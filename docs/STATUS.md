@@ -1,5 +1,21 @@
 # État du prototype AGI-R
 
+## Lot GR-2 : Normal dessine la même image que Qualité, à 20 images par seconde (2026-12-09)
+
+Branche `claude/project-thread-fh8mqn`. Demande de greg ; [ADR 0144](adr/0144-normal-meme-image-que-qualite.md), docs/03 mis à jour.
+
+**État : implémenté et testé (unitaire ; navigateur : voir la passe complète ci-dessous). Non qualifié sur matériel.**
+
+- `GRAPHICS_PROFILES.normal` = Qualité sauf la cadence (20 au lieu de 30) : 6 lumières dynamiques, 3 ombres, cartes 1024². `fullLook()` remplace les tests « Qualité seulement » (lampes par pixel, reflets d'environnement, Resource Monitor). Éco seul garde le chemin fixe des lampes au sommet. Pire cas de Normal : 9 lumières, 6 cartes d'ombre.
+- Réglages : « Normal · 20 FPS (même image que Qualité) ».
+- Tests mis au nouveau contrat : `fixed-lights` (le chemin fixe se teste en Éco), `shadow-plan`, `floor-plan-v9`, `level-manifest`, `graphics-profiles` (Normal = Qualité à la cadence près), `resource-monitor` (Low Spec par pixel, Ultra Low au sommet).
+
+## Lot OP-4 : moins d'allocations dans les tests de collision (2026-12-09)
+
+- `World.position(entity, values, out?)` écrit la place dans `out` quand on le lui donne ; `hits` (chaque corps, chaque pas) lit la place d'un corps qui bouge dans un tableau de travail au lieu d'en créer un. Les autres appels gardent une copie (rien ne garde un tableau partagé).
+- **Mesure** (`npm run bench:alloc`, scène de physique en conduite) : 26 285 → 25 972 octets par pas ; `position` 5 061 → 3 968. Gain modeste : le reste vient d'itérateurs et de tests de terrain, à reprendre si le jeu montre des à-coups de ramasse-miettes.
+- `tests/mechanism-families.test.ts` construit sa salle à terminaux lui-même (plus de dépendance aux scènes d'exemple, qui vont être supprimées).
+
 ## Lot GR-1 : relief gratuit du kit (2026-12-09)
 
 Branche `claude/project-thread-fh8mqn`. [docs/61](61-optimisation-et-rendu-du-jeu.md), docs/engine/32 R2/L3.

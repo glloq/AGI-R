@@ -26,10 +26,17 @@ export interface GraphicsProfileSettings {
 export const GRAPHICS_PROFILES: Readonly<Record<GraphicsProfile, GraphicsProfileSettings>> = {
   // Eco keeps one room light beside the head lamp: a room lit by a single lamp stays playable.
   eco: { rate: 20, scale: 0.65, dynamic: 2, shadows: 1, map: 512 },
-  // 512 since the comic look (ADR 0135): a quarter of the texels to redraw and to keep.
-  normal: { rate: 20, scale: 1, dynamic: 3, shadows: 2, map: 512 },
+  // Normal draws the image of Qualité at 20 frames a second (greg, 2026-12-09, docs/61 § GR-2):
+  // its old PC runs Qualité well and the image is cleaner. Before: 3 lights, 2 shadows, 512 maps.
+  normal: { rate: 20, scale: 1, dynamic: 6, shadows: 3, map: 1024 },
   fluid: { rate: 30, scale: 1, dynamic: 6, shadows: 3, map: 1024 },
 };
+
+/**
+ * Profiles that draw the full image (per-pixel lamps, environment reflections): Normal and Qualité
+ * draw the same, only their frame rate differs (20 or 30). Éco keeps its lighter image.
+ */
+export const fullLook = (profile: GraphicsProfile) => profile !== 'eco';
 
 /** A stored or typed profile name, or `normal` for anything else. */
 export function graphicsProfileOf(value: string): GraphicsProfile {

@@ -1,6 +1,6 @@
 import type { Entity } from './room';
 import type { LampShadowRule } from './engine-settings';
-import { GRAPHICS_PROFILES, type GraphicsProfile } from '../core/graphics-profiles';
+import { fullLook, GRAPHICS_PROFILES, type GraphicsProfile } from '../core/graphics-profiles';
 
 export type LightProfile = GraphicsProfile;
 
@@ -66,9 +66,9 @@ export function planLights(lights: readonly PlannedLight[], profile: LightProfil
       fixed.push(false);
       continue;
     }
-    // A lamp without a shadow never moves a shadow: Éco and Normal light it by the fixed path
-    // (ADR 0045 § 4). Qualité keeps its highlights, within its dynamic budget.
-    const on = dynamic > 0 && (item.wantsShadow || profile === 'fluid' || !fixedPath);
+    // A lamp without a shadow never moves a shadow: Éco lights it by the fixed path (ADR 0045 § 4).
+    // Normal and Qualité keep its highlights, within their dynamic budget (docs/61 § GR-2).
+    const on = dynamic > 0 && (item.wantsShadow || fullLook(profile) || !fixedPath);
     if (on) dynamic--;
     // Any lamp without a dynamic slot is lit by the fixed path rather than left out.
     const still = !on && fixedLeft > 0;

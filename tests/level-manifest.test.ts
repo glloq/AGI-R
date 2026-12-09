@@ -58,7 +58,8 @@ describe('compilateur de niveau', () => {
     // Eco computes one room lamp of six per pixel (the one that asks for a shadow); the five
     // others are lit at the vertices, outside the budget (docs/engine/22): none is left dark.
     expect(manifest.lighting.profiles.eco).toMatchObject({ roomLights: 1, fixedLights: 5, culled: 0 });
-    expect(manifest.lighting.profiles.normal).toMatchObject({ roomLights: 1, fixedLights: 5, culled: 0 });
+    // Normal draws the image of Qualité (ADR 0144).
+    expect(manifest.lighting.profiles.normal).toMatchObject({ roomLights: 5, fixedLights: 1, culled: 0 });
     expect(manifest.lighting.profiles.fluid).toMatchObject({ roomLights: 5, fixedLights: 1, culled: 0 });
     expect(manifest.alerts.some(alert => alert.section === 'lighting' && alert.text.includes('luminaire'))).toBe(false);
     // Beyond the lamps lit at the vertices at once, a lamp keeps its fixture only: the author is told.

@@ -1,11 +1,18 @@
 // Familles de mécanismes chargées à la demande (lot OP-1, docs/61 ; ADR 0101 DP4, DP12).
-import { readFileSync } from 'node:fs';
 import { expect, test, vi } from 'vitest';
 import { familiesOf, familyLoaded, loadFamilies } from '../src/runtime/families';
 import { World } from '../src/runtime/world';
-import { terminalsLabRoom } from '../src/content/terminals-lab';
+import { createClosedRoom } from '../src/content/room-builder';
+import { fromTemplate } from '../src/content/terminal-templates';
 
-const terminalScene = () => terminalsLabRoom();
+/** A closed room with one terminal and its program: built here, it depends on no example scene. */
+function terminalRoom(templates: typeof fromTemplate = fromTemplate, closed: typeof createClosedRoom = createClosedRoom) {
+  const shell = closed('familles', 'Familles', { width: 4, depth: 4, height: 2.6 });
+  const terminal = { id: 'term', label: 'Terminal', position: [0, 0.6, -1.5], size: [0.6, 1.2, 0.4], color: '#3a4a5a', solid: true,
+    mechanism: { type: 'terminal', prompt: 'Code ?', answers: ['1234'] } };
+  return { ...shell, entities: [...shell.entities, terminal], terminals: [templates('password', 'programme', 'term')] };
+}
+const terminalScene = () => terminalRoom();
 
 test('une salle sans programme ne demande aucune famille ; une salle à terminaux demande la leur', () => {
   expect(familiesOf({ entities: [] })).toEqual([]);
@@ -26,12 +33,13 @@ test('sans sa famille, un monde à terminaux refuse de démarrer avec un message
   vi.resetModules();
   const families = await import('../src/runtime/families');
   const { World: FreshWorld } = await import('../src/runtime/world');
-  const { terminalsLabRoom: freshRoom } = await import('../src/content/terminals-lab');
-  const terminalScene = () => freshRoom();
+  const { fromTemplate: freshTemplate } = await import('../src/content/terminal-templates');
+  const { createClosedRoom: freshClosed } = await import('../src/content/room-builder');
+  const terminalScene = () => terminalRoom(freshTemplate, freshClosed);
   expect(families.familyLoaded('terminals')).toBe(false);
   expect(() => new FreshWorld(terminalScene())).toThrow(/Mécanisme non chargé : terminaux programmables/);
   // A room without programs needs nothing.
-  expect(() => new FreshWorld(JSON.parse(readFileSync('public/game/levels/annex.json', 'utf8')))).not.toThrow();
+  expect(() => new FreshWorld({ ...terminalScene(), terminals: [] })).not.toThrow();
   await families.loadFamilies([terminalScene()]);
   expect(families.familyLoaded('terminals')).toBe(true);
   expect(new FreshWorld(terminalScene()).terminals?.engines.size).toBeGreaterThan(0);

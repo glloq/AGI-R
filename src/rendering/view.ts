@@ -1,5 +1,5 @@
 import { fillHarmonics } from './fill-light';
-import type { GraphicsProfile } from '../core/graphics-profiles';
+import { fullLook, type GraphicsProfile } from '../core/graphics-profiles';
 import { DEFAULT_REFLECTIONS, operated } from '../content/room';
 import { ACTIVE_GLOW, blinkOn, blinkPhase, blinks, nightGlow } from '../content/light-language';
 import { nextPaint } from '../loading/browser';
@@ -1279,7 +1279,7 @@ export class View {
     // (5.7 against 13.7 images per second in the same room), and old PCs come first (docs/03).
     // Eco and normal keep the per-asset finishes, lit by the room lights, without the environment.
     // In « Qualité » only the reflective materials read it (reflections.ts): the others never showed it.
-    const reflections = this.profile === 'fluid' ? lighting?.reflections ?? defaultReflections(lighting, DEFAULT_REFLECTIONS) : 0;
+    const reflections = fullLook(this.profile) ? lighting?.reflections ?? defaultReflections(lighting, DEFAULT_REFLECTIONS) : 0;
     this.kit.setReflective(reflections > 0);
     if (reflections > 0 && !this.environment) {
       // Built once per renderer, so by the first « Qualité » room of a visit only. The time read

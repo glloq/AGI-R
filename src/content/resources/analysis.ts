@@ -1,4 +1,4 @@
-import { pointShadowSide, shadowMapBytes, type GraphicsProfile } from '../../core/graphics-profiles';
+import { fullLook, pointShadowSide, shadowMapBytes, type GraphicsProfile } from '../../core/graphics-profiles';
 import { compileLevel } from '../level-manifest';
 import { LIGHT_BUDGET } from '../light-budget';
 import { planRoomGroups } from '../room-groups';
@@ -167,9 +167,9 @@ function shareOf(entity: Entity, runtime: GraphicsProfile, animated: ReadonlySet
   const mechanism = entity.mechanism;
   const type = mechanism?.type;
   if (mechanism?.type === 'light') {
-    // The planner of light-budget.ts: a lamp without a shadow is lit by the fixed path in Éco
-    // and Normal, per pixel in Qualité; a spot with a shadow is the clue (gameplay).
-    if (mechanism.shadows || runtime === 'fluid') share.lights = 1;
+    // The planner of light-budget.ts: a lamp without a shadow is lit by the fixed path in Éco,
+    // per pixel in Normal and Qualité (docs/61 § GR-2); a spot with a shadow is the clue (gameplay).
+    if (mechanism.shadows || fullLook(runtime)) share.lights = 1;
     else share.fixed = 1;
     if (mechanism.shadows && mechanism.kind === 'spot') share.gameplay = 1;
     if (mechanism.shadows && mechanism.kind === 'point') share.decorative = 1;

@@ -9,18 +9,21 @@
 - Les indices fonctionnels restent lisibles et résolubles dans tous les profils. Ne pas réduire les textures critiques, désactiver les ombres requises ni remplacer une géométrie utile au zoom. Proposer fallback ciblé (projection locale/masque haute précision, LOD verrouillé) et qualifier par test.
 
 ## Budgets initiaux (non mesurés)
+
+Depuis l'[ADR 0144](adr/0144-normal-meme-image-que-qualite.md) (2026-12-09), **Normal dessine la même image que Qualité**, à 20 images par seconde au lieu de 30 : mêmes lumières, ombres, cartes et reflets. Les lampes de salle éclairées au sommet ne servent plus qu'en Éco.
+
 | Ressource salle visible | Eco | Normal | Qualité |
 |---|---:|---:|---:|
 | FPS cible | 20 | 20 | 30 max |
 | Triangles principaux | 30k | 75k | 200k |
 | Draw calls principaux | 50 | 100 | 200 |
-| Lumières dynamiques | 2 | 3 | 6 |
-| Lumières avec ombres | 1, demandée par l'auteur (spot d'indice, lampe à `shadows`) ; ni soleil ni lampe du robot ([ADR 0037](adr/0037-chargement-selon-les-besoins-du-niveau.md)), sauf la lampe du robot dans une salle sombre ou dans un niveau dont le plan a une pièce sombre : +1 ([ADR 0045](adr/0045-budget-lumiere-complet-et-lumieres-fixes.md), [ADR 0137](adr/0137-lumiere-sans-soleil-lampes-traces.md)) | 2 | 3 |
+| Lumières dynamiques | 2 | 6 ([ADR 0144](adr/0144-normal-meme-image-que-qualite.md)) | 6 |
+| Lumières avec ombres | 1, demandée par l'auteur (spot d'indice, lampe à `shadows`) ; ni soleil ni lampe du robot ([ADR 0037](adr/0037-chargement-selon-les-besoins-du-niveau.md)), sauf la lampe du robot dans une salle sombre ou dans un niveau dont le plan a une pièce sombre : +1 ([ADR 0045](adr/0045-budget-lumiere-complet-et-lumieres-fixes.md), [ADR 0137](adr/0137-lumiere-sans-soleil-lampes-traces.md)) | 3 | 3 |
 | Lampes de salle éclairées au sommet, hors budget dynamique : sans ombre ni reflet, aucune lumière du moteur de rendu ([ADR 0056](adr/0056-lampes-fixes-au-sommet.md)) | 8 | 8 | 8 |
 | Spots du projecteur photo (créneaux réservés, avec ombre, comptés dans le total, [ADR 0045](adr/0045-budget-lumiere-complet-et-lumieres-fixes.md)) | 3 | 3 | 3 |
-| **Total lumières dynamiques, pire cas** | 5 | 6 | 9 |
-| **Total cartes d'ombre, pire cas** | 5 (salle sombre) | 5 | 6 |
-| Shadow map (plafond ; en service : 512², 512², 1024², [ADR 0135](adr/0135-style-bd-nettete-ombres-aplats.md)) | 512² | 1024² | 2048² |
+| **Total lumières dynamiques, pire cas** | 5 | 9 | 9 |
+| **Total cartes d'ombre, pire cas** | 5 (salle sombre) | 6 | 6 |
+| Shadow map (plafond ; en service : 512², 1024², 1024², [ADR 0135](adr/0135-style-bd-nettete-ombres-aplats.md), [ADR 0144](adr/0144-normal-meme-image-que-qualite.md)) | 512² | 1024² | 2048² |
 | Textures courantes | 512² | 1024² | 2048² |
 | Corps dynamiques | 5 | 15 | 30 |
 | Particules | 50 | 200 | 1000 |
