@@ -38,8 +38,9 @@ describe('langage lumineux du niveau (schéma v23)', () => {
     expect(settings({ colors: {} })).toBe(false);
   });
 
-  it('sans réglage : veilleuse à 0,12 et clignotement', () => {
-    expect(nightGlow()).toBe(0.12);
+  it('sans réglage : pas de veilleuse (seul l’auteur rend une chose visible dans le noir, GR-5a) et clignotement', () => {
+    expect(nightGlow()).toBe(0);
+    expect(nightGlow({ nightGlow: 0.12 })).toBe(0.12);
     expect(nightGlow({ nightGlow: 0 })).toBe(0);
     expect(blinks()).toBe(true);
     expect(blinks({ blink: false })).toBe(false);
@@ -184,7 +185,9 @@ describe('vérification du niveau : salle sombre', () => {
     expect(off.some(text => text.includes('veilleuse des commandes à 0') && text.includes('2 commande(s)'))).toBe(true);
     expect(texts(room({ settings: { ...glowless, capabilities: { lamp: 'disk' } } })).some(text => text.includes('à installer'))).toBe(true);
     // The glow is enough: with it, the lamp may be missing.
-    expect(texts(room({ settings: { capabilities: { lamp: 'disk' } } })).some(text => text.includes('veilleuse'))).toBe(false);
+    expect(texts(room({ settings: { lightLanguage: { nightGlow: 0.12 }, capabilities: { lamp: 'disk' } } })).some(text => text.includes('veilleuse'))).toBe(false);
+    // Without a setting there is no glow (GR-5a): the check speaks.
+    expect(texts(room({ settings: { capabilities: { lamp: 'disk' } } })).some(text => text.includes('veilleuse'))).toBe(true);
   });
 
   it('ambiance sous le plancher de noir : avertie, jamais corrigée', () => {

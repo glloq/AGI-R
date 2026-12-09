@@ -1,5 +1,18 @@
 # État du prototype AGI-R
 
+## Lots GR-5a à GR-5d : salles noires, LED du robot, lumière par les ouvertures, lampe entre deux salles (2026-12-09)
+
+Branche `claude/project-thread-fh8mqn`. Demande de greg ; étude [docs/61 § 5](61-optimisation-et-rendu-du-jeu.md).
+
+**État : implémenté et testé (unitaire, navigateur ciblé en rendu logiciel). Aspect à valider à l'œil par greg ; non qualifié sur matériel. GR-5e (bords des ronds de lumière) en attente de sa réponse.**
+
+- **GR-5a** : une pièce sombre du plan n'a plus d'ambiance (`DARK_PART` 0,3 → 0, mode « sombre » 3 % → 0) ; les reflets d'environnement (Normal et Qualité depuis l'ADR 0144) suivent l'ambiance de la pièce, ajoutés après leurs cartes (`lights_fragment_end`) : ils éclairaient le métal d'une pièce noire. Lueur de nuit des commandes : 0 par défaut (`NIGHT_GLOW.default`), seulement si l'auteur la règle ; la vérification du niveau prévient toujours quand les commandes d'une salle sombre ne se voient pas. Mesure : luminance moyenne de l'image de Noir 5,6 → 3,6 (le panneau de l'auteur reste).
+- **GR-5b** : deux LED à l'avant de R-01 (22 cm devant, 10 cm du sol, ±9 cm), toujours allumées, portée 30 cm : un terme du morceau de shader des pièces (fenêtre sur la distance à deux points, `agiLeds`), aucune lumière Three.js en plus.
+- **GR-5c** : chaque porte ou passage entre deux pièces de lumière différente (au plus 8) éclaire un disque de 1,6 m au pas de l'ouverture, de la teinte du côté éclairé, et un peu plus loin (×3, 12 %) ; une porte à battant ferme cette lumière en se fermant (avancement du battant dessiné). Calculé aux sommets avec l'ambiance des pièces ; les faces proches d'une ouverture sont découpées en cellules de 50 cm.
+- **GR-5d** : la lampe du robot, quand elle a sa carte d'ombre (toujours dans un plan qui a une pièce sombre), n'est plus coupée à la limite de sa pièce : elle éclaire à travers la porte où se tient le robot, les murs l'arrêtent par l'ombre.
+- **Mesure** : jeu 408,7 → 409,9 ko gz, plafond 409 → 410. Images : `/mnt/project-files/optimisation/gr5-noir-et-debordement.png`.
+- **Vérifications** : typecheck, lint, unitaires en entier (284 fichiers, 3 667 réussis), dont `room-mask` (+3 tests) et `light-language` (veilleuse à 0 par défaut). Navigateur ciblé (GR-4 et GR-5 ensemble, 117 tests : plan, cartes, réglages moteur, Player, bac à sable, tubes, contour, ombres, cycles de salles, vue robot, Studio, bordures, optique, conduits, capsule) : 105 réussis ; rejoués seuls, 9 réussis (charge de la machine pendant la passe) ; les 2 tests de veilleuse mis au nouveau défaut (0, l’auteur la règle) ; `player:296` attend désormais l’ouverture de Complexe 20 s (5,2 s sans GR-4/5, 5,6 s avec, mesuré sur le build : le test vise le routage des ateliers, pas le temps de chargement).
+
 ## Lot GR-4 : contour plus fin au loin, trait au pied des murs, portes et objets (2026-12-09)
 
 Branche `claude/project-thread-fh8mqn`. Demande de greg ; [docs/61](61-optimisation-et-rendu-du-jeu.md).

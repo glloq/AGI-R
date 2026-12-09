@@ -294,13 +294,16 @@ test('ouvre le Lab directement en édition avec edit=1', async ({ page }) => {
 });
 
 test('ouvre le Lab directement dans un atelier avec atelier=… ; un nom inconnu est signalé', async ({ page }) => {
+  // Each link loads Complexe, the largest map (about 5 s in software rendering): the atelier is
+  // checked once it is open, not against the load time.
+  const loaded = { timeout: 20_000 };
   await page.goto('./?page=studio&scene=complexe&atelier=meshs');
-  await expect(page.locator('[data-edit-mode]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-edit-mode]')).toHaveAttribute('aria-pressed', 'true', loaded);
   await expect(page.locator('[data-mesh-dock]')).toBeVisible();
   await page.goto('./?page=studio&scene=complexe&atelier=animer');
-  await expect(page.locator('[data-animate-mode]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-animate-mode]')).toHaveAttribute('aria-pressed', 'true', loaded);
   await page.goto('./?page=studio&scene=complexe&atelier=constructor');
-  await expect(page.locator('[data-edit-mode]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-edit-mode]')).toHaveAttribute('aria-pressed', 'true', loaded);
   await expect(page.locator('[data-edit-status]')).toContainText('Atelier « constructor » inconnu');
 });
 
