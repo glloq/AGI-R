@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { barrierSchema, routeIssues, routesOf, type Barrier } from '../src/content/route-schema';
+import { barrierSchema, glowSchema, routeIssues, routesOf, type Barrier } from '../src/content/route-schema';
 import { barrierBodies, withSolidBodies } from '../src/content/tube-solid';
-import { BARRIER_PRESETS } from '../src/content/route-presets';
-import { BARRIER, tubesMesh } from '../src/rendering/tube-mesh';
+import { BARRIER_PRESETS, GLOW_PRESETS } from '../src/content/route-presets';
+import { BARRIER, GLOW, glowMesh, tubesMesh, tubeTriangles } from '../src/rendering/tube-mesh';
 
 const barrier = (input: Partial<Barrier> & Pick<Barrier, 'points'>): Barrier => barrierSchema.parse({ id: 'bordure-1', profile: 'barrier', ...input });
 
@@ -76,5 +76,32 @@ describe('bordures (v71, docs/60 § 6, lot TR-2)', () => {
 
   it('les modèles du catalogue sont valides', () => {
     for (const preset of BARRIER_PRESETS) expect(barrierSchema.safeParse({ id: 'b', profile: 'barrier', ...preset.settings, points: [[0, 0, 0], [1, 0, 0]] }).success).toBe(true);
+  });
+});
+
+describe('balisage lumineux (v71, docs/60 § 7, lot TR-3)', () => {
+  const glow = (input: Record<string, unknown>) => glowSchema.parse({ id: 'balisage-1', profile: 'glow', ...input });
+
+  it('veilleuses : une par espacement le long des points ; hors du maillage des tubes', () => {
+    const one = glowMesh([glow({ points: [[0, 0, 0, 3], [1, 0, 0, 3]], spacing: 1 })]).triangles;
+    const four = glowMesh([glow({ points: [[0, 0, 0, 3], [3, 0, 0, 3]], spacing: 1 })]).triangles;
+    // 2 lights, then 4: the same count each.
+    expect(four).toBe(2 * one);
+    expect(tubesMesh([glow({ points: [[0, 0, 0, 3], [3, 0, 0, 3]] })]).triangles).toBe(0);
+    expect(tubeTriangles(glow({ points: [[0, 0, 0, 3], [3, 0, 0, 3]], spacing: 1 }))).toBe(four);
+  });
+
+  it('bandeau : une bande à plat sur sa surface, quelques triangles par partie ; faces vers l’extérieur', () => {
+    const strip = glowMesh([glow({ kind: 'strip', radius: 0.01, points: [[0, 2, 0, 5], [3, 2, 0, 5], [3, 2.5, 0, 5]] })]);
+    expect(strip.triangles).toBe(2 * 3 * 2);
+    let maxZ = -Infinity;
+    for (let i = 2; i < strip.positions.length; i += 3) maxZ = Math.max(maxZ, strip.positions[i]!);
+    expect(maxZ).toBeCloseTo(0.01 * GLOW.strip, 5);
+  });
+
+  it('schéma : sortes et couleurs fermées ; les modèles du catalogue sont valides', () => {
+    expect(glow({ points: [[0, 0, 0], [1, 0, 0]] })).toMatchObject({ kind: 'dots', color: 'warm', spacing: 0.5 });
+    expect(glowSchema.safeParse({ id: 'g', profile: 'glow', color: 'pink', points: [[0, 0, 0], [1, 0, 0]] }).success).toBe(false);
+    for (const preset of GLOW_PRESETS) expect(glowSchema.safeParse({ id: 'g', profile: 'glow', ...preset.settings, points: [[0, 0, 0], [1, 0, 0]] }).success).toBe(true);
   });
 });

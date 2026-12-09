@@ -23,13 +23,14 @@ export interface RouteHost extends FloorLineHost {
   surfaces(): readonly Entity[];
 }
 
-const ASSETS: readonly (readonly [RouteAsset, RouteProfile])[] = [['marking', 'floor-line'], ['cable', 'cable'], ['pipe', 'pipe'], ['barrier', 'barrier']];
+const ASSETS: readonly (readonly [RouteAsset, RouteProfile])[] = [['marking', 'floor-line'], ['cable', 'cable'], ['pipe', 'pipe'], ['barrier', 'barrier'], ['glow', 'glow']];
 const assetOf = (profile: RouteProfile): RouteAsset => (profile === 'floor-line' ? 'marking' : profile);
 const profileOf = (asset: RouteAsset): RouteProfile => (asset === 'marking' ? 'floor-line' : asset);
 const ASSET_ICONS: Record<RouteAsset, string> = {
   marking: FLOOR_LINE_ICON,
   cable: '<svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 6c5 0 4 12 9 12s4-12 9-12"/></svg>',
   pipe: '<svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h10v12M3 15h4v6"/><path d="M2 8v8M12 21h8"/></svg>',
+  glow: '<svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="17" r="1.6"/><circle cx="12" cy="17" r="1.6"/><circle cx="19" cy="17" r="1.6"/><path d="M5 11v2M12 11v2M19 11v2M3 9l1.4 1.4M10 9l1.4 1.4M17 9l1.4 1.4"/></svg>',
   barrier: '<svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 7h18M3 13h18M5 7v13M12 7v13M19 7v13"/></svg>',
 };
 /** A sentence for each rule, in the steps of « Relier deux objets ». */
@@ -50,6 +51,7 @@ export const presetSwatch = (preset: RoutePreset) => swatchOf({ profile: profile
 function routeName(route: Route): string {
   if (route.profile === 'floor-line') return `Marquage « ${route.id} »`;
   if (route.profile === 'pipe') return `Tuyau${route.solid ? ' solide' : ''} « ${route.id} »`;
+  if (route.profile === 'glow') return `${route.kind === 'dots' ? 'Veilleuses' : 'Bandeau LED'} « ${route.id} »`;
   if (route.profile === 'barrier') return `${({ plinth: 'Plinthe', railing: 'Rambarde', cord: 'Cordon', handrail: 'Main courante' })[route.kind]} « ${route.id} »`;
   const kind = route.look === 'busbar' ? 'Canalisation' : route.look === 'conduit' ? 'Câble sous gaine' : route.signal ? 'Câble de signal' : 'Câble';
   return `${kind} « ${route.id} »`;
@@ -76,7 +78,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
   let active = false;
   let profile: RouteProfile = 'floor-line';
   let method: Method = 'draw';
-  const presets: Record<RouteAsset, string | undefined> = { marking: undefined, cable: undefined, pipe: undefined, barrier: undefined };
+  const presets: Record<RouteAsset, string | undefined> = { marking: undefined, cable: undefined, pipe: undefined, barrier: undefined, glow: undefined };
   let lineRoutes: readonly RouteData[] | undefined;
   let tubeRoutes: readonly RouteData[] | undefined;
   let lineGuides: readonly Guide[] = [];
@@ -229,7 +231,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
       return {
         items: [
           first ? `Départ : « ${first.label} ».` : 'Cliquez le premier objet (ou un mur).',
-          `Cliquez le second : le ${asset() === 'marking' ? 'marquage' : asset() === 'cable' ? 'câble' : asset() === 'pipe' ? 'tuyau' : 'bordure'} se pose ${RULE_TEXT(chosenPreset.rule)}.`,
+          `Cliquez le second : le ${asset() === 'marking' ? 'marquage' : asset() === 'cable' ? 'câble' : asset() === 'pipe' ? 'tuyau' : asset() === 'barrier' ? 'bordure' : 'balisage'} se pose ${RULE_TEXT(chosenPreset.rule)}.`,
           'Ajustez-le s’il le faut : glissez ses croix, ou changez ses réglages.',
         ],
         now: first ? 1 : 0,

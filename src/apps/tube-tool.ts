@@ -1,5 +1,5 @@
 import type { Entity, Room, RouteData } from '../content/room';
-import { BARRIER_COLORS, BARRIER_KINDS, CABLE_COLORS, CABLE_LOOKS, PIPE_COLORS, ROUTE_LIMITS, routesOf, isTube, type Barrier, type Cable, type Pipe, type Tube, type TubePoint } from '../content/route-schema';
+import { BARRIER_COLORS, BARRIER_KINDS, CABLE_COLORS, CABLE_LOOKS, GLOW_COLORS, GLOW_KINDS, PIPE_COLORS, ROUTE_LIMITS, routesOf, isTube, type Barrier, type Cable, type Glow, type Pipe, type Tube, type TubePoint } from '../content/route-schema';
 import {
   FACE_NORMALS, insertTubePoint, newTubeId, removeTubePoint, squareLeg, squareTube, surfaceHit, tubeAt, tubeLength, tubePointAt, tubeTooClose,
 } from '../content/tube-route';
@@ -16,7 +16,12 @@ type CableSettings = Pick<Cable, 'color' | 'radius' | 'sag' | 'look'>;
 type Look = Cable['look'];
 type PipeSettings = Pick<Pipe, 'color' | 'radius' | 'clamps' | 'solid'>;
 type BarrierSettings = Pick<Barrier, 'kind' | 'color' | 'radius' | 'height' | 'solid'>;
-type AnySettings = Partial<Omit<CableSettings, 'color'> & Omit<PipeSettings, 'color'> & Omit<BarrierSettings, 'color'>> & { color?: string; signal?: string };
+type GlowSettings = Pick<Glow, 'kind' | 'color' | 'radius' | 'spacing'>;
+type AnySettings = Partial<Omit<CableSettings, 'color'> & Omit<PipeSettings, 'color'> & Omit<BarrierSettings, 'color' | 'kind'> & Omit<GlowSettings, 'color' | 'kind'>> & { color?: string; signal?: string; kind?: string };
+/** Kinds of glowing lines (lot TR-3) and the spacings offered for night lights. */
+const GLOW_NAMES: Record<Glow['kind'], string> = { dots: 'Veilleuses', strip: 'Bandeau LED' };
+const GLOW_SPACINGS = [0.25, 0.5, 1, 2] as const;
+const GLOW_HELP = 'Veilleuses : petits points lumineux espacés · Bandeau LED : bande lumineuse continue ; ils brillent sans éclairer (aucune lampe en plus)';
 /** Kinds of barriers (lot TR-2) and their usual heights, offered in the bar. */
 const BARRIER_NAMES: Record<Barrier['kind'], string> = { plinth: 'Plinthe', railing: 'Rambarde', cord: 'Cordon', handrail: 'Main courante' };
 const BARRIER_HEIGHTS: Record<Barrier['kind'], readonly number[]> = {
@@ -43,13 +48,14 @@ export interface TubeHost {
 
 const COLOR_NAMES: Record<string, string> = {
   black: 'Noir', grey: 'Gris', red: 'Rouge', blue: 'Bleu', yellow: 'Jaune', earth: 'Vert et jaune : terre',
-  green: 'Vert : eau', orange: 'Orange : électricité', metal: 'Métal nu', white: 'Blanc', wood: 'Bois',
+  green: 'Vert : eau', orange: 'Orange : électricité', metal: 'Métal nu', white: 'Blanc', wood: 'Bois', warm: 'Blanc chaud', amber: 'Ambre',
 };
 const PIPE_NAMES: Record<string, string> = { red: 'Rouge : incendie', yellow: 'Jaune : gaz', blue: 'Bleu : air', grey: 'Gris : vapeur' };
 /** Radii offered: a bare cable, a conduit (standard diameters, 16 to 50 mm), a busbar trunk (half-thickness), a pipe. */
-const RADII: Record<Look | 'pipe' | 'barrier', readonly number[]> = {
+const RADII: Record<Look | 'pipe' | 'barrier' | 'glow', readonly number[]> = {
   bare: [0.005, 0.008, 0.012, 0.02], conduit: [0.008, 0.01, 0.0125, 0.016, 0.02, 0.025], busbar: [0.015, 0.02, 0.025, 0.03], pipe: [0.02, 0.03, 0.04, 0.06, 0.08, 0.12],
   barrier: [0.008, 0.012, 0.02, 0.03],
+  glow: [0.01, 0.015, 0.02, 0.03],
 };
 /** The settings without their keys left undefined (a strict schema refuses them). */
 const defined = <T extends object>(value: T): T => Object.fromEntries(Object.entries(value).filter(([, item]) => item !== undefined)) as T;
@@ -81,7 +87,7 @@ const HANDLE = 0.05;
 const hexRgb = (hex: string) => [1, 3, 5].map(offset => Number.parseInt(hex.slice(offset, offset + 2), 16) / 255) as unknown as [number, number, number];
 const label = (profile: TubeProfile, color: string) => (profile === 'pipe' ? PIPE_NAMES[color] : undefined) ?? COLOR_NAMES[color] ?? color;
 /** How far off its surface a point is laid: a radius for a cable or a pipe, none for a barrier (it stands on it). */
-const liftOf = (settings: { profile: TubeProfile; radius: number }) => (settings.profile === 'barrier' ? 0 : settings.radius);
+const liftOf = (settings: { profile: TubeProfile; radius: number }) => (settings.profile === 'barrier' || settings.profile === 'glow' ? 0 : settings.radius);
 const section = (radius: number) => `${Math.round(radius * 400)} × ${Math.round(radius * 200)} cm`;
 const size = (radius: number) => (radius < 0.015 ? `${Math.round(radius * 2000)} mm` : `${(radius * 200).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} cm`);
 const metres = (value: number) => `${value.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} m`;
@@ -114,7 +120,9 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     <span class="line-bar-title"><span data-tube-title>Nouveau câble</span></span>
     <span class="line-colors" role="group" aria-label="Couleur" data-tube-colors></span>
     <select data-tube-kind aria-label="Sorte de bordure" title="${BARRIER_HELP}">${BARRIER_KINDS.map(kind => `<option value="${kind}">${BARRIER_NAMES[kind]}</option>`).join('')}</select>
+    <select data-tube-glow aria-label="Sorte de balisage" title="${GLOW_HELP}">${GLOW_KINDS.map(kind => `<option value="${kind}">${GLOW_NAMES[kind]}</option>`).join('')}</select>
     <select data-tube-height aria-label="Hauteur de la bordure" title="Hauteur de la bordure"></select>
+    <select data-tube-spacing aria-label="Espacement des veilleuses" title="Espacement des veilleuses">${GLOW_SPACINGS.map(value => `<option value="${value}">tous les ${String(value).replace('.', ',')} m</option>`).join('')}</select>
     <select data-tube-look aria-label="Rendu" title="${LOOK_HELP}">${CABLE_LOOKS.map(look => `<option value="${look}">${LOOK_NAMES[look]}</option>`).join('')}</select>
     <select data-tube-radius aria-label="Diamètre" title="Diamètre"></select>
     <label class="line-avoid" data-tube-sag-label title="Mou : creux du câble entre deux points en l’air (0 : tendu)">Mou <input type="range" min="0" max="0.5" step="0.05" data-tube-sag></label>
@@ -135,6 +143,8 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
   const lookSelect = q<HTMLSelectElement>('[data-tube-look]');
   const kindSelect = q<HTMLSelectElement>('[data-tube-kind]');
   const heightSelect = q<HTMLSelectElement>('[data-tube-height]');
+  const glowSelect = q<HTMLSelectElement>('[data-tube-glow]');
+  const spacingSelect = q<HTMLSelectElement>('[data-tube-spacing]');
   const sagInput = q<HTMLInputElement>('[data-tube-sag]');
   const sagLabel = q<HTMLElement>('[data-tube-sag-label]');
   const clampsBox = q<HTMLInputElement>('[data-tube-clamps]');
@@ -158,6 +168,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
   let cable: CableSettings = { color: 'black', radius: 0.012, sag: 0.15, look: 'bare' };
   let pipe: PipeSettings = { color: 'grey', radius: 0.04, clamps: false };
   let barrier: BarrierSettings = { kind: 'railing', color: 'metal', radius: 0.02, height: 1, solid: true };
+  let glow: GlowSettings = { kind: 'dots', color: 'warm', radius: 0.02, spacing: 0.5 };
   /** The tube being drawn: its points, and how many each click added (Retour arrière removes them). */
   let draft: { points: TubePoint[]; groups: number[] } | undefined;
   let hover: TubePoint | undefined;
@@ -182,10 +193,10 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     const settings = shown();
     return settings.profile === 'pipe' || (settings.profile === 'cable' && settings.look !== 'bare');
   };
-  const shown = (): Cable | Pipe | Barrier | ({ profile: 'cable' } & CableSettings) | ({ profile: 'pipe' } & PipeSettings) | ({ profile: 'barrier' } & BarrierSettings) => {
+  const shown = (): Tube | ({ profile: 'cable' } & CableSettings) | ({ profile: 'pipe' } & PipeSettings) | ({ profile: 'barrier' } & BarrierSettings) | ({ profile: 'glow' } & GlowSettings) => {
     const tube = chosen();
     if (tube) return tube;
-    return profile === 'cable' ? { profile, ...cable } : profile === 'pipe' ? { profile, ...pipe } : { profile, ...barrier };
+    return profile === 'cable' ? { profile, ...cable } : profile === 'pipe' ? { profile, ...pipe } : profile === 'barrier' ? { profile, ...barrier } : { profile, ...glow };
   };
 
   /** The surface under the pointer and the point a tube of `radius` goes through there. */
@@ -236,7 +247,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     if (!draft) return undefined;
     const points = extra ? [...draft.points, ...legTo(extra, free, hoverHost)] : draft.points;
     if (points.length < 2 || points.length > ROUTE_LIMITS.tubePoints || tubeTooClose(points)) return undefined;
-    const settings = profile === 'cable' ? cable : profile === 'pipe' ? pipe : barrier;
+    const settings = profile === 'cable' ? cable : profile === 'pipe' ? pipe : profile === 'barrier' ? barrier : glow;
     return { id: 'tube-en-cours', profile, ...settings, points } as Tube;
   }
 
@@ -309,7 +320,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     bar.hidden = !active && !tube;
     const settings = shown();
     const kind = settings.profile;
-    const palette: readonly string[] = kind === 'cable' ? CABLE_COLORS : kind === 'pipe' ? PIPE_COLORS : BARRIER_COLORS;
+    const palette: readonly string[] = kind === 'cable' ? CABLE_COLORS : kind === 'pipe' ? PIPE_COLORS : kind === 'barrier' ? BARRIER_COLORS : GLOW_COLORS;
     const hex = TUBE_HEX[kind] as Record<string, string>;
     if (colors.dataset.profile !== kind) {
       colors.dataset.profile = kind;
@@ -321,7 +332,14 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     const radii = [...RADII[look]];
     if (!radii.includes(settings.radius)) radii.push(settings.radius);
     radiusSelect.innerHTML = radii.sort((a, b) => a - b).map(value => `<option value="${value}"${value === settings.radius ? ' selected' : ''}>${look === 'busbar' ? section(value) : size(value)}</option>`).join('');
-    radiusSelect.title = radiusSelect.ariaLabel = look === 'busbar' ? 'Section' : look === 'barrier' ? 'Épaisseur des poteaux et barres' : 'Diamètre';
+    radiusSelect.title = radiusSelect.ariaLabel = look === 'busbar' ? 'Section' : look === 'barrier' ? 'Épaisseur des poteaux et barres' : look === 'glow' ? 'Taille des veilleuses ou largeur du bandeau' : 'Diamètre';
+    glowSelect.hidden = kind !== 'glow';
+    spacingSelect.hidden = !(settings.profile === 'glow' && settings.kind === 'dots');
+    if (settings.profile === 'glow') {
+      glowSelect.value = settings.kind;
+      if (![...spacingSelect.options].some(option => Number(option.value) === settings.spacing)) spacingSelect.add(new Option(`tous les ${String(settings.spacing).replace('.', ',')} m`, String(settings.spacing)));
+      spacingSelect.value = String(settings.spacing);
+    }
     lookSelect.hidden = kind !== 'cable';
     kindSelect.hidden = heightSelect.hidden = kind !== 'barrier';
     if (settings.profile === 'barrier') {
@@ -334,7 +352,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     if (settings.profile === 'cable') lookSelect.value = settings.look;
     sagLabel.hidden = look !== 'bare';
     clampsLabel.hidden = kind !== 'pipe';
-    solidLabel.hidden = kind === 'cable';
+    solidLabel.hidden = kind === 'cable' || kind === 'glow';
     // A chosen cable may show an object's state: the sources of the room's links first, then its other mechanisms.
     signalSelect.hidden = !(tube && tube.profile === 'cable');
     if (tube && tube.profile === 'cable') {
@@ -347,11 +365,15 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
       signalSelect.value = tube.signal ?? '';
     }
     if (settings.profile === 'cable') sagInput.value = String(settings.sag);
-    else {
+    else if (settings.profile !== 'glow') {
       if (settings.profile === 'pipe') clampsBox.checked = settings.clamps;
       solidBox.checked = settings.solid === true;
     }
-    if (settings.profile === 'barrier') {
+    if (settings.profile === 'glow') {
+      const name = GLOW_NAMES[settings.kind];
+      title.textContent = tube ? `${name} « ${tube.id} »` : settings.kind === 'dots' ? 'Nouvelles veilleuses' : 'Nouveau bandeau LED';
+      remove.title = `Supprimer ${settings.kind === 'dots' ? 'les veilleuses' : 'le bandeau'} (Suppr)`;
+    } else if (settings.profile === 'barrier') {
       const name = BARRIER_NAMES[settings.kind];
       const feminine = settings.kind !== 'cord';
       title.textContent = tube ? `${name} « ${tube.id} »` : `${feminine ? 'Nouvelle' : 'Nouveau'} ${name.toLowerCase()}`;
@@ -461,7 +483,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
       save(tube.id, item => {
         const radius = change.radius ?? item.radius;
         // A barrier stands on its surfaces: its points do not move with its thickness.
-        const points = item.profile === 'barrier' ? item.points : offset(item.points, radius - item.radius);
+        const points = item.profile === 'barrier' || item.profile === 'glow' ? item.points : offset(item.points, radius - item.radius);
         const next = { ...item, ...change, points } as Tube & { signal?: string; solid?: boolean };
         if (next.signal === undefined) delete next.signal;
         if (!next.solid) delete next.solid;
@@ -471,10 +493,12 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
       delete (change as { signal?: string }).signal;
       if (tube.profile === 'cable') cable = defined({ color: tube.color, radius: tube.radius, sag: tube.sag, look: tube.look, ...change }) as CableSettings;
       else if (tube.profile === 'pipe') pipe = defined({ color: tube.color, radius: tube.radius, clamps: tube.clamps, solid: tube.solid, ...change }) as PipeSettings;
-      else barrier = defined({ kind: tube.kind, color: tube.color, radius: tube.radius, height: tube.height, solid: tube.solid, ...change }) as BarrierSettings;
+      else if (tube.profile === 'barrier') barrier = defined({ kind: tube.kind, color: tube.color, radius: tube.radius, height: tube.height, solid: tube.solid, ...change }) as BarrierSettings;
+      else glow = defined({ kind: tube.kind, color: tube.color, radius: tube.radius, spacing: tube.spacing, ...change }) as GlowSettings;
     } else if (profile === 'cable') cable = defined({ ...cable, ...change }) as CableSettings;
     else if (profile === 'pipe') pipe = defined({ ...pipe, ...change }) as PipeSettings;
-    else barrier = defined({ ...barrier, ...change }) as BarrierSettings;
+    else if (profile === 'barrier') barrier = defined({ ...barrier, ...change }) as BarrierSettings;
+    else glow = defined({ ...glow, ...change }) as GlowSettings;
     refresh();
   }
   radiusSelect.onchange = () => apply({ radius: Number(radiusSelect.value) });
@@ -490,6 +514,8 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     apply({ kind, height: heights[Math.min(1, heights.length - 1)]!, solid: kind === 'railing' || kind === 'cord' ? true : undefined });
   };
   heightSelect.onchange = () => apply({ height: Number(heightSelect.value) });
+  glowSelect.onchange = () => apply({ kind: glowSelect.value });
+  spacingSelect.onchange = () => apply({ spacing: Number(spacingSelect.value) });
   clampsBox.onchange = () => apply({ clamps: clampsBox.checked });
   // A solid pipe's boxes are computed by the editor's commit (docs/55 § 8.3).
   solidBox.onchange = () => apply({ solid: solidBox.checked || undefined });
@@ -632,14 +658,14 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     back,
     cancel,
     /** A preset of the « Tracés » window: the next tube's settings, and the chosen tube's. */
-    usePreset(next: TubeProfile, settings: Partial<CableSettings> | Partial<PipeSettings> | Partial<BarrierSettings>) {
+    usePreset(next: TubeProfile, settings: Partial<CableSettings> | Partial<PipeSettings> | Partial<BarrierSettings> | Partial<GlowSettings>) {
       if (selected && chosen()?.profile !== next) selected = undefined;
       if (next !== profile && !selected) {
         profile = next;
         draft = undefined;
       }
       // A pipe preset says whether it is solid (absent: not); a cable has no such setting.
-      apply((next === 'cable' ? settings : { ...settings, solid: (settings as PipeSettings).solid }) as AnySettings);
+      apply((next === 'cable' || next === 'glow' ? settings : { ...settings, solid: (settings as PipeSettings).solid }) as AnySettings);
     },
     /** A tube computed elsewhere (« Relier deux objets »): recorded like a drawn one. */
     place(points: readonly TubePoint[]): string | undefined {

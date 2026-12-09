@@ -1,5 +1,15 @@
 # État du prototype AGI-R
 
+## Lot TR-3 : balisage lumineux — veilleuses et bandeau LED (2026-12-09)
+
+Branche `claude/project-thread-hg0dmk`. [docs/60 § 7](60-traces-points-3d-et-generations.md), schéma v71 (avec TR-2).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Coût mesuré en triangles ; images par seconde non qualifiées sur matériel.**
+
+- Profil de tracé `glow` (veilleuses espacées, bandeau), un maillage non éclairé pour toute la salle : +1 appel de dessin, +1 programme (non éclairé), aucune lumière.
+- Catalogue « Tracés » : groupe « Balisage lumineux » (4 modèles) ; fenêtre « Tracés » : sorte, espacement, taille, couleur.
+- Tests : `tests/barriers.test.ts` (balisage), `tests/tube-winding.test.ts`, `tests/e2e/construire-bordures.spec.ts`.
+
 ## Lot TR-2 : bordures — plinthe, rambarde, cordon, main courante (2026-12-09)
 
 Branche `claude/project-thread-hg0dmk`. [docs/60 § 6](60-traces-points-3d-et-generations.md), schéma v71.

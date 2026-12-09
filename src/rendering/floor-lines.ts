@@ -2,7 +2,7 @@ import * as T from 'three';
 import type { Entity, RouteData } from '../content/room';
 import { isFloorLine, isTube, routesOf } from '../content/route-schema';
 import { floorLinesMesh, type GroundRules, type LineMesh } from './floor-line-mesh';
-import { tubesMesh } from './tube-mesh';
+import { glowMesh, tubesMesh } from './tube-mesh';
 import { patchTones } from './bd-tones';
 
 /** Glow of a signal cable whose object is active (docs/55 § 8.2): the green of what is validated. */
@@ -31,13 +31,16 @@ export function buildFloorLines(routes: readonly RouteData[], entities: readonly
   const signalTubes = allTubes.filter(tube => tube.profile === 'cable' && tube.signal !== undefined);
   const tubes = tubesMesh(allTubes.filter(tube => !signalTubes.includes(tube)));
   const signalMeshes = signalTubes.map(tube => ({ tube, mesh: tubesMesh([tube]) }));
+  // Glowing lines (lot TR-3): one unlit mesh for the room, whatever their number.
+  const glows = allTubes.some(tube => tube.profile === 'glow') ? glowMesh(allTubes) : undefined;
   const tubeTriangles = tubes.triangles + signalMeshes.reduce((sum, item) => sum + item.mesh.triangles, 0);
   const lineTriangles = built.triangles + built.movers.reduce((sum, item) => sum + item.mesh.triangles, 0);
-  const triangles = lineTriangles + tubeTriangles;
+  const triangles = lineTriangles + tubeTriangles + (glows?.triangles ?? 0);
   // Diagnostic for tests: the triangles of the level's lines and of its tubes, on the canvas when given.
   if (canvas) {
     canvas.dataset.floorLines = String(lineTriangles);
     canvas.dataset.tubes = String(tubeTriangles);
+    canvas.dataset.glow = String(glows?.triangles ?? 0);
   }
   if (!triangles) return undefined;
   const material = new T.MeshStandardMaterial({
@@ -71,6 +74,13 @@ export function buildFloorLines(routes: readonly RouteData[], entities: readonly
   patchTones(tubeMaterial);
   const tubeMesh = tubes.triangles ? meshOf(tubes, 'tubes', tubeMaterial) : undefined;
   tubeMesh?.updateMatrix();
+  // Unlit: their colour is what they show, in the dark as in full light; no light of the engine.
+  const glowMaterial = glows?.triangles ? new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false, name: 'glow' }) : undefined;
+  const glowObject = glows && glowMaterial ? meshOf(glows, 'glow', glowMaterial) : undefined;
+  if (glowObject) {
+    glowObject.receiveShadow = false;
+    glowObject.updateMatrix();
+  }
   const signals = signalMeshes.map(({ tube, mesh }) => {
     const glow = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0, emissive: SIGNAL_GLOW, emissiveIntensity: 0, name: `signal:${tube.id}` });
     patchTones(glow);
@@ -87,7 +97,7 @@ export function buildFloorLines(routes: readonly RouteData[], entities: readonly
   });
   const up = new T.Vector3();
   const lines: FloorLines = {
-    meshes: [...(level ? [level] : []), ...movers.map(item => item.mesh), ...(tubeMesh ? [tubeMesh] : []), ...signals.map(item => item.mesh)],
+    meshes: [...(level ? [level] : []), ...movers.map(item => item.mesh), ...(tubeMesh ? [tubeMesh] : []), ...(glowObject ? [glowObject] : []), ...signals.map(item => item.mesh)],
     movers,
     signals,
     light(glow) {

@@ -14,6 +14,8 @@ import * as z from 'zod/mini';
  * - `pipe`: a rigid pipe, straight between its points, with a rounded bend at each of them.
  * - `barrier` (v71, docs/60 § 6, lot TR-2): a plinth, a low railing, a rope barrier or a handrail
  *   along its points, generated in the tubes' mesh (no draw call of its own).
+ * - `glow` (v71, docs/60 § 7, lot TR-3): night lights spaced along the points, or a LED strip:
+ *   lit without lighting (unlit colour), all of a room in one more draw call.
  *
  * Routes are not entities: they use none of the 150 objects of a room.
  */
@@ -42,6 +44,10 @@ export const PIPE_COLORS = ['green', 'red', 'yellow', 'blue', 'grey', 'orange', 
 export const BARRIER_KINDS = ['plinth', 'railing', 'cord', 'handrail'] as const;
 /** Colours of barriers: painted metal, bare metal and wood. */
 export const BARRIER_COLORS = ['grey', 'black', 'white', 'yellow', 'red', 'metal', 'wood'] as const;
+/** Kinds of glowing lines (docs/60 § 7): spaced night lights, or a continuous LED strip. */
+export const GLOW_KINDS = ['dots', 'strip'] as const;
+/** Colours of glowing lines: LED colours. */
+export const GLOW_COLORS = ['white', 'warm', 'blue', 'green', 'red', 'amber'] as const;
 export const ROUTE_LIMITS = { routes: 32, points: 64, anchors: 16, segment: 0.02, tubePoints: 32, signals: 8, bodies: 64 } as const;
 
 const groundPoint = z.tuple([coordinate, coordinate]);
@@ -132,14 +138,32 @@ export const barrierSchema = z.strictObject({
   bodies: z.optional(list(z.strictObject({ position: z.tuple([coordinate, coordinate, coordinate]), size: z.tuple([num(0.001, 200), num(0.001, 200), num(0.001, 200)]) }), 1, ROUTE_LIMITS.bodies)),
 });
 
-export const routeSchema = z.discriminatedUnion('profile', [floorLineSchema, cableSchema, pipeSchema, barrierSchema]);
+/**
+ * A glowing line (v71, docs/60 § 7, lot TR-3): night lights every `spacing` metres along its
+ * points (`dots`), or a LED strip along them (`strip`), laid on the surfaces (a point in the air: a
+ * lit rod). They glow without lighting anything: an unlit colour, no light of the engine, so they
+ * cost no light whatever their number. `radius`: of a light, or half the strip's width.
+ */
+export const glowSchema = z.strictObject({
+  id,
+  profile: z.literal('glow'),
+  kind: z._default(z.enum(GLOW_KINDS), 'dots'),
+  color: z._default(z.enum(GLOW_COLORS), 'warm'),
+  radius: z._default(num(0.004, 0.04), 0.02),
+  spacing: z._default(num(0.1, 3), 0.5),
+  points: list(tubePoint, 2, ROUTE_LIMITS.tubePoints),
+  attach,
+});
+
+export const routeSchema = z.discriminatedUnion('profile', [floorLineSchema, cableSchema, pipeSchema, barrierSchema, glowSchema]);
 
 export type Route = z.output<typeof routeSchema>;
 export type FloorLine = z.output<typeof floorLineSchema>;
 export type Cable = z.output<typeof cableSchema>;
 export type Pipe = z.output<typeof pipeSchema>;
 export type Barrier = z.output<typeof barrierSchema>;
-export type Tube = Cable | Pipe | Barrier;
+export type Glow = z.output<typeof glowSchema>;
+export type Tube = Cable | Pipe | Barrier | Glow;
 export type TubePoint = Tube['points'][number];
 
 export const isFloorLine = (route: Route): route is FloorLine => route.profile === 'floor-line';
@@ -152,7 +176,7 @@ export interface RouteIssue {
   readonly message: string;
 }
 
-const PROFILE_NAMES: Record<string, string> = { 'floor-line': 'Cette ligne au sol', cable: 'Ce câble', pipe: 'Ce tuyau', barrier: 'Cette bordure' };
+const PROFILE_NAMES: Record<string, string> = { 'floor-line': 'Cette ligne au sol', cable: 'Ce câble', pipe: 'Ce tuyau', barrier: 'Cette bordure', glow: 'Ce balisage lumineux' };
 
 /**
  * The problems of a room's routes: one that does not match its profile's schema, two with the

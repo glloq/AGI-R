@@ -34,7 +34,7 @@ export const catalogParts = [
   { id: 'routes', label: 'Tracés', title: 'Marquages au sol, câbles et tuyaux : un clic par point de passage dans la vue' },
 ] as const;
 export type CatalogPart = (typeof catalogParts)[number]['id'];
-const ROUTE_ASSETS: readonly RouteAsset[] = ['marking', 'cable', 'pipe', 'barrier'];
+const ROUTE_ASSETS: readonly RouteAsset[] = ['marking', 'cable', 'pipe', 'barrier', 'glow'];
 
 export interface CatalogEntry {
   readonly value: string;
@@ -263,7 +263,7 @@ export function mountCatalog(root: HTMLElement, actions: {
       element.dataset.catalogSection = `routes/${asset}`;
       const heading = document.createElement('summary');
       const title = document.createElement('span');
-      title.textContent = asset === 'marking' ? 'Marquages au sol' : asset === 'cable' ? 'Câbles' : asset === 'pipe' ? 'Tuyaux' : 'Bordures et rambardes';
+      title.textContent = asset === 'marking' ? 'Marquages au sol' : asset === 'cable' ? 'Câbles' : asset === 'pipe' ? 'Tuyaux' : asset === 'barrier' ? 'Bordures et rambardes' : 'Balisage lumineux';
       const badge = document.createElement('span');
       badge.className = 'catalog-count';
       badge.textContent = String(ROUTE_PRESETS[asset].length);

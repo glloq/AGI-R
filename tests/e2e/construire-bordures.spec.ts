@@ -59,3 +59,29 @@ test('bordures : rambarde et cordon posés depuis le catalogue, dans le maillage
   await expect(window.getByRole('button', { name: /Cordon « bordure-2 »/ })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('bordures.png') });
 });
+
+test('balisage lumineux : veilleuses au sol et bandeau, un seul maillage non éclairé (lot TR-3)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await page.goto('./?page=studio&scene=cables-et-tuyaux&edit=1&atelier=construire');
+  const view = page.locator('canvas[data-robot-model]');
+  await expect(view).toHaveAttribute('data-tubes', '828');
+  await expect(view).toHaveAttribute('data-glow', '0');
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('button', { name: 'Tracés' }).click();
+  await left.locator('[data-catalog-route="glow:veilleuses"]').click();
+  for (const [x, y] of await screen(view, [[-1.8, 0, 0.2], [0, 0, 0.2]])) await page.mouse.click(x, y);
+  await page.keyboard.press('Enter');
+  await expect(view).toHaveAttribute('data-tube-selected', 'balisage-1');
+  await expect(view).not.toHaveAttribute('data-glow', '0');
+  const dots = Number(await view.getAttribute('data-glow'));
+  // Every 25 cm: more lights, the same mesh.
+  const window = page.locator('[data-window="routes"]');
+  await window.getByLabel('Espacement des veilleuses').selectOption('0.25');
+  await expect.poll(async () => Number(await view.getAttribute('data-glow'))).toBeGreaterThan(dots);
+  // A strip instead: a flat band, a few triangles; the tubes are untouched.
+  await window.getByLabel('Sorte de balisage').selectOption('strip');
+  await expect(window.getByLabel('Espacement des veilleuses')).toBeHidden();
+  await expect.poll(async () => Number(await view.getAttribute('data-glow'))).toBeLessThan(dots);
+  await expect(view).toHaveAttribute('data-tubes', '828');
+  await expect(window.getByRole('button', { name: /Bandeau LED « balisage-1 »/ })).toBeVisible();
+});

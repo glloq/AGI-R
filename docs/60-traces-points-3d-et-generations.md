@@ -89,3 +89,23 @@ Un profil de tracé de plus, `barrier` (« Bordure », schéma v71), avec quatre
 2. Cordon : poteaux à chaque clic (pas de poteaux intermédiaires) — d'accord ?
 3. Plinthe : posée au sol le long d'un mur (clic au pied du mur) : naturel, ou faut-il cliquer sur le mur ?
 4. Faut-il une **rambarde amovible** (une partie qui s'ouvre sur un signal) avant TR-3 ?
+
+## 7. Lot TR-3 : balisage lumineux (fait)
+
+Profil de tracé `glow` (« Balisage lumineux », schéma v71) :
+
+| Sorte | Ce qui est généré |
+|---|---|
+| `dots` (Veilleuses) | petits disques de 2 à 6 cm debout sur leur surface, tous les 25 cm à 2 m (`spacing`) |
+| `strip` (Bandeau LED) | bande plate de 2 à 6 cm de large posée sur sa surface, le long des points |
+
+- **Coût** : tous les balisages d'une salle forment **un seul maillage**, dessiné avec un matériau non éclairé (`MeshBasicMaterial`, couleurs aux sommets, sans tonalité) : **+1 appel de dessin** et **+1 programme de shader** pour la salle (le programme non éclairé, très simple, sans lumière), quel que soit leur nombre ; **aucune lumière** du moteur. Une veilleuse : 18 triangles ; un bandeau : 4 triangles par partie.
+- Ils gardent leur couleur dans le noir (ADR 0137) : un chemin à suivre dans une pièce sombre, le bord d'une marche, une sortie.
+- Couleurs : blanc, blanc chaud, bleu, vert, rouge, ambre. Modèles : Veilleuses (au sol, 50 cm), Balisage de sortie (vert, le long des murs à 30 cm), Bandeau LED (blanc, murs à 2 m), Bandeau bleu (au sol).
+- Diagnostic : `data-glow` (triangles du balisage) sur le canevas.
+
+### Questions de retour (TR-3)
+
+1. Taille par défaut des veilleuses (4 cm) et largeur du bandeau (3 cm) : assez visibles de loin ?
+2. Faut-il un léger halo autour des veilleuses (un disque transparent : +1 appel de dessin, transparence) ou rester sans ?
+3. TR-4 : un balisage allumé par un signal — clignotant quand l'état est temporaire, comme les câbles de signal ?

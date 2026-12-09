@@ -1,4 +1,4 @@
-import type { Barrier, Cable, Pipe, Tube, TubePoint } from '../content/route-schema';
+import type { Barrier, Cable, Glow, Pipe, Tube, TubePoint } from '../content/route-schema';
 import { pipeJunctions, type PipeJunction } from '../content/tube-junctions';
 import type { LineMesh } from './floor-line-mesh';
 
@@ -36,6 +36,7 @@ export const TUBE_HEX = {
   cable: { black: '#202224', grey: '#8a8f93', red: '#c23a2e', blue: '#2f64b8', yellow: '#e0b62a', earth: '#3f9a46' },
   pipe: { green: '#3d8f4e', red: '#b8352b', yellow: '#d9ae2c', blue: '#3b74b5', grey: '#80878c', orange: '#d4732a', metal: '#b4bbc0' },
   barrier: { grey: '#6f767b', black: '#26282a', white: '#d9dcd8', yellow: '#e0b62a', red: '#b23a30', metal: '#b4bbc0', wood: '#8a6440' },
+  glow: { white: '#f4f7ff', warm: '#ffd08a', blue: '#6fb4ff', green: '#6dff9e', red: '#ff5a4e', amber: '#ffae2e' },
 } as const;
 const EARTH_STRIPE = '#e3c22a';
 
@@ -513,6 +514,52 @@ function addBarrier(builder: TubeBuilder, barrier: Barrier) {
   }
 }
 
+/** Height of a night light or of a LED strip off its surface, in radii. */
+export const GLOW = { dot: 0.6, strip: 0.35 } as const;
+
+/**
+ * A glowing line (v71, docs/60 § 7, lot TR-3): night lights (short discs standing off their
+ * surface) every `spacing` metres, or a flat strip on the surface. Off any surface: along `up`.
+ */
+function addGlow(builder: TubeBuilder, glow: Glow) {
+  const color = linear(TUBE_HEX.glow[glow.color]);
+  const base = glow.points.map(centre);
+  const normalOf = (index: number): V3 => faceOf(glow.points[index]!) ?? [0, 1, 0];
+  const { radius } = glow;
+  if (glow.kind === 'dots') {
+    for (const { at, part } of spaced(base, glow.spacing)) {
+      const normal = normalOf(part);
+      const u = across(normal, [0, 1, 0]);
+      const w = cross(normal, u);
+      const ring = (point: V3): Ring => ({ at: point, u, w, stretch: 1 });
+      const top = ring(add(at, scale(normal, radius * GLOW.dot)));
+      builder.segment(ring(at), top, PROFILES.pipe.whole, radius, color, color);
+      builder.cap(top, PROFILES.pipe.whole, radius, normal, color);
+    }
+    return;
+  }
+  const thick = GLOW.strip;
+  const flat: Profile = {
+    closed: false,
+    corners: [corner(0, -1, 0, -1), corner(thick, -1, 0, -1, true), corner(thick, -1, 1, 0), corner(thick, 1, 1, 0, true), corner(thick, 1, 0, 1), corner(0, 1, 0, 1)],
+  };
+  for (let index = 1; index < base.length; index++) {
+    const a = base[index - 1]!;
+    const b = base[index]!;
+    const along = unit(sub(b, a));
+    const u = across(along, normalOf(index - 1));
+    const w = cross(along, u);
+    builder.segment({ at: a, u, w, stretch: 1 }, { at: b, u, w, stretch: 1 }, flat, radius, color, color);
+  }
+}
+
+/** Every glowing line of a level as one mesh (an unlit material: one draw call for them all). */
+export function glowMesh(tubes: readonly Tube[]): LineMesh {
+  const builder = new TubeBuilder();
+  for (const tube of tubes) if (tube.profile === 'glow') addGlow(builder, tube);
+  return builder.mesh();
+}
+
 /** Every cable, pipe and barrier of a level as one mesh: positions, normals, colours (linear), indices. */
 export function tubesMesh(tubes: readonly Tube[]): LineMesh {
   const builder = new TubeBuilder();
@@ -520,11 +567,11 @@ export function tubesMesh(tubes: readonly Tube[]): LineMesh {
   const byId = new Map(tubes.map(tube => [tube.id, tube]));
   for (const tube of tubes) {
     if (tube.profile === 'barrier') addBarrier(builder, tube);
-    else addTube(builder, tube, new Set(junctions.filter(item => item.branch === tube.id).map(item => item.end)));
+    else if (tube.profile !== 'glow') addTube(builder, tube, new Set(junctions.filter(item => item.branch === tube.id).map(item => item.end)));
   }
   for (const junction of junctions) addTee(builder, junction, byId.get(junction.host) as Pipe, byId.get(junction.branch) as Pipe);
   return builder.mesh();
 }
 
 /** Triangles of one tube, for the tests and the Resource Monitor. */
-export const tubeTriangles = (tube: Tube) => tubesMesh([tube]).triangles;
+export const tubeTriangles = (tube: Tube) => (tube.profile === 'glow' ? glowMesh([tube]) : tubesMesh([tube])).triangles;

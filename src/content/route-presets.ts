@@ -1,4 +1,4 @@
-import type { Barrier, Cable, FloorLine, Pipe } from './route-schema';
+import type { Barrier, Cable, FloorLine, Glow, Pipe } from './route-schema';
 
 /**
  * Presets of the three route assets (docs/55 § 5.6): what the author picks in the « Tracés »
@@ -7,7 +7,7 @@ import type { Barrier, Cable, FloorLine, Pipe } from './route-schema';
  * list per asset: a new kind of route is a new entry, nothing else changes.
  */
 
-export type RouteAsset = 'marking' | 'cable' | 'pipe' | 'barrier';
+export type RouteAsset = 'marking' | 'cable' | 'pipe' | 'barrier' | 'glow';
 
 /**
  * How a route goes from one object to another:
@@ -25,6 +25,7 @@ export type MarkingSettings = Pick<FloorLine, 'color' | 'width' | 'style' | 'arr
 export type CableSettings = Pick<Cable, 'color' | 'radius' | 'sag' | 'look'>;
 export type PipeSettings = Pick<Pipe, 'color' | 'radius' | 'clamps' | 'solid'>;
 export type BarrierSettings = Pick<Barrier, 'kind' | 'color' | 'radius' | 'height' | 'solid'>;
+export type GlowSettings = Pick<Glow, 'kind' | 'color' | 'radius' | 'spacing'>;
 
 interface PresetBase<A extends RouteAsset, S> {
   readonly id: string;
@@ -39,7 +40,8 @@ export type MarkingPreset = PresetBase<'marking', MarkingSettings>;
 export type CablePreset = PresetBase<'cable', CableSettings>;
 export type PipePreset = PresetBase<'pipe', PipeSettings>;
 export type BarrierPreset = PresetBase<'barrier', BarrierSettings>;
-export type RoutePreset = MarkingPreset | CablePreset | PipePreset | BarrierPreset;
+export type GlowPreset = PresetBase<'glow', GlowSettings>;
+export type RoutePreset = MarkingPreset | CablePreset | PipePreset | BarrierPreset | GlowPreset;
 
 const FLOOR = { kind: 'floor' } as const;
 
@@ -79,9 +81,20 @@ export const BARRIER_PRESETS: readonly BarrierPreset[] = [
   { id: 'main-courante', asset: 'barrier', label: 'Main courante', help: 'Barre en bois sur pattes, contre un mur à 90 cm', settings: { kind: 'handrail', color: 'wood', radius: 0.02, height: 0.9 }, rule: { kind: 'walls', height: 0.9 } },
 ];
 
-export const ROUTE_PRESETS: Readonly<Record<RouteAsset, readonly RoutePreset[]>> = { marking: MARKING_PRESETS, cable: CABLE_PRESETS, pipe: PIPE_PRESETS, barrier: BARRIER_PRESETS };
+/**
+ * Glowing lines (v71, docs/60 § 7, lot TR-3): lit without lighting, one draw call for all of a room.
+ * Useful in a dark room (ADR 0137): a path to follow, the edge of a step.
+ */
+export const GLOW_PRESETS: readonly GlowPreset[] = [
+  { id: 'veilleuses', asset: 'glow', label: 'Veilleuses', help: 'Points blanc chaud tous les 50 cm au sol : un chemin à suivre dans le noir', settings: { kind: 'dots', color: 'warm', radius: 0.02, spacing: 0.5 }, rule: FLOOR },
+  { id: 'balisage', asset: 'glow', label: 'Balisage de sortie', help: 'Points verts tous les mètres, le long des murs à 30 cm', settings: { kind: 'dots', color: 'green', radius: 0.025, spacing: 1 }, rule: { kind: 'walls', height: 0.3 } },
+  { id: 'bandeau', asset: 'glow', label: 'Bandeau LED', help: 'Bande blanche continue, le long des murs à 2 m', settings: { kind: 'strip', color: 'white', radius: 0.015, spacing: 0.5 }, rule: { kind: 'walls', height: 2 } },
+  { id: 'bandeau-bleu', asset: 'glow', label: 'Bandeau bleu', help: 'Bande bleue au sol : le bord d’une marche, d’une zone', settings: { kind: 'strip', color: 'blue', radius: 0.015, spacing: 0.5 }, rule: FLOOR },
+];
 
-export const ASSET_NAMES: Readonly<Record<RouteAsset, string>> = { marking: 'Marquage au sol', cable: 'Câble', pipe: 'Tuyau', barrier: 'Bordure' };
+export const ROUTE_PRESETS: Readonly<Record<RouteAsset, readonly RoutePreset[]>> = { marking: MARKING_PRESETS, cable: CABLE_PRESETS, pipe: PIPE_PRESETS, barrier: BARRIER_PRESETS, glow: GLOW_PRESETS };
+
+export const ASSET_NAMES: Readonly<Record<RouteAsset, string>> = { marking: 'Marquage au sol', cable: 'Câble', pipe: 'Tuyau', barrier: 'Bordure', glow: 'Balisage lumineux' };
 
 /** The preset of an asset by id, or its first. */
 export function presetOf<A extends RouteAsset>(asset: A, id: string | undefined): Extract<RoutePreset, { asset: A }> {
