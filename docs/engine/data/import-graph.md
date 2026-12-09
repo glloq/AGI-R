@@ -2,7 +2,7 @@
 
 Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers source (pas de la documentation). Ne pas modifier à la main.
 
-- 526 modules TypeScript, 128048 lignes.
+- 526 modules TypeScript, 128141 lignes.
 - Arêtes entre modules : 1640 statiques, 152 dynamiques (`import()`), 536 de types seuls (effacées au build).
 - Cycles d’imports statiques : **0**.
 - Frontières de couches franchies : **0**.
@@ -14,7 +14,7 @@ flowchart LR
   racine["(racine)<br/>2 modules · 86 lignes"]
   apps["apps<br/>154 modules · 46261 lignes"]
   audio["audio<br/>2 modules · 209 lignes"]
-  content["content<br/>165 modules · 32992 lignes"]
+  content["content<br/>165 modules · 33085 lignes"]
   core["core<br/>11 modules · 1159 lignes"]
   geometry["geometry<br/>13 modules · 3834 lignes"]
   loading["loading<br/>20 modules · 1102 lignes"]
@@ -76,9 +76,9 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | Entrée | Fichier | Modules | Lignes | Atteint three |
 |---|---|---|---|---|
 | game | `game.ts` | 189 | 39427 | oui |
-| player | `apps/play.ts` | 190 | 41519 | oui |
-| lab | `apps/lab.ts` | 199 | 43541 | oui |
-| studio2d | `apps/studio.ts` | 77 | 18036 | oui |
+| player | `apps/play.ts` | 190 | 41585 | oui |
+| lab | `apps/lab.ts` | 199 | 43615 | oui |
+| studio2d | `apps/studio.ts` | 77 | 18044 | oui |
 | benchmark | `apps/benchmark.ts` | 173 | 38064 | oui |
 | session | `apps/session.ts` | 169 | 37475 | oui |
 | boot | `main.ts` | 6 | 407 | non |
@@ -99,17 +99,17 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | `content/room.ts` | 1376 | 18 | 53 |
 | `runtime/terminal-engine.ts` | 1334 | 3 | 2 |
 | `apps/floor-plan-dialog.ts` | 1278 | 16 | 1 |
-| `content/floor-plan.ts` | 1254 | 5 | 14 |
+| `content/floor-plan.ts` | 1267 | 5 | 14 |
 | `apps/automation-editor/index.ts` | 1234 | 23 | 1 |
 | `apps/mesh-editor/viewport.ts` | 1192 | 12 | 1 |
 | `runtime/animation/engine.ts` | 980 | 3 | 2 |
 | `content/terminals.ts` | 934 | 5 | 21 |
 | `content/asset-kit.ts` | 924 | 0 | 30 |
+| `content/floor-plan-ducts.ts` | 903 | 1 | 6 |
 | `apps/mesh-editor/inspector.ts` | 901 | 10 | 1 |
 | `apps/animation-editor/gesture-pane.ts` | 877 | 18 | 1 |
 | `apps/mesh-editor/index.ts` | 865 | 25 | 1 |
 | `apps/tube-tool.ts` | 857 | 7 | 1 |
-| `content/floor-plan-ducts.ts` | 850 | 1 | 6 |
 | `apps/terminal-editor/index.ts` | 808 | 18 | 1 |
 | `apps/level-dialog.ts` | 792 | 21 | 1 |
 

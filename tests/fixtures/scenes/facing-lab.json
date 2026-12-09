@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 74,
+  "schemaVersion": 75,
   "id": "facing-lab",
   "title": "Alignement du robot",
   "spawn": [0,0,1.7],

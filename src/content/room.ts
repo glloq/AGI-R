@@ -595,7 +595,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 150, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 74;
+export const ROOM_SCHEMA_VERSION = 75;
 /** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
 export const MAX_LEVEL_PALETTE = 16;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
@@ -712,8 +712,8 @@ export const floorPlanSchema = z.strictObject({
      * folded up). Under 0.30, R-01 does not get in.
      */
     height: z.optional(num(0.23, 1.5)),
-    /** Look of its shell (v68, PL-10c): a metal of `DUCT_LOOKS`; absent, brushed aluminium. */
-    look: z.optional(z.enum(['alu', 'galva', 'painted', 'inox', 'rust'])),
+    /** Look of its shell (v68, PL-10c; stone and brick v75, PL-16): one of `DUCT_LOOKS`; absent, brushed aluminium. */
+    look: z.optional(z.enum(['alu', 'galva', 'painted', 'inox', 'rust', 'stone', 'brick'])),
     /** Strip lights under its roof, one per side (v68, PL-10c). */
     light: z.optional(z.boolean()),
     /**

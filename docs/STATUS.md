@@ -153,6 +153,18 @@ Branche `claude/project-thread-4ocmgm`. [docs/59](59-onglet-meshs.md), [ADR 0142
 - « Ouvrir dans Meshs » sur un objet déjà ouvert retrouve son onglet.
 - **Vérifications** : typecheck, lint, `npm test` (264 fichiers, 3 539 réussis, 2 ignorés) ; `npm run build`, `npm run budget:game` (411,7 ko, inchangé), `import-graph --check` ; navigateur ciblé (build + preview) : tous les `meshs-*`, `mesh-config`, `construire-*` (52 tests) puis `construire-inspecteur` corrigé (l'objet déjà ouvert retrouve son onglet) et `meshs-tabs` : réussis.
 
+## Plan 2D : conduits tracés librement et habillages refaits (lot PL-16, schéma v75) (2026-12-09)
+
+Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3d, retour du concepteur du 2026-12-09 au matin.
+
+**État : implémenté et testé (unitaire et navigateur). Non qualifié sur matériel.**
+
+- **Murs percés** : `wallHoles` (floor-plan-ducts) ; les murs de `floorPlanEntities` se découpent autour de l'intérieur de chaque conduit qui les traverse ; plus de passage bas ajouté par l'outil Conduits. Refus restant : porte à battant ou coulissante sur le trajet (nommée), mur plus bas que le conduit.
+- **Bouts** : un bout posé sur un mur ou à moins de 50 cm avant est porté dans la pièce derrière.
+- **Embranchements** : clic toléré à 15 cm du conduit ; « Embranchement trop près d'un coude ou d'un bout » au lieu de « croise un autre conduit ».
+- **Habillages** : `DUCT_LOOKS` donne parois, toit et sol ; métal mat (le métal brillant restait noir sans reflets) ; `stone` et `brick` (schéma v75, `toV75` sans changement) ; « Lumière » cochée par défaut à la pose.
+- **Tests** : 4 unitaires (plan Appartement : chambre → séjour, porte à battant refusée, passage accepté ; bout ramené ; embranchement cliqué à côté), tests existants adaptés (plus de passage bas ajouté).
+
 ## Plan 2D : impasses qui téléportent (lot PL-14d, schéma v73) (2026-12-09)
 
 Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3d.

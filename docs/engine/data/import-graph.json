@@ -1,7 +1,7 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
  "modules": 526,
- "lines": 128048,
+ "lines": 128141,
  "edges": {
   "static": 1640,
   "type": 536,
@@ -26,7 +26,7 @@
   {
    "folder": "content",
    "modules": 165,
-   "lines": 32992
+   "lines": 33085
   },
   {
    "folder": "core",
@@ -287,7 +287,7 @@
   },
   {
    "file": "content/floor-plan.ts",
-   "lines": 1254,
+   "lines": 1267,
    "fanOut": 5,
    "fanIn": 14
   },
@@ -322,6 +322,12 @@
    "fanIn": 30
   },
   {
+   "file": "content/floor-plan-ducts.ts",
+   "lines": 903,
+   "fanOut": 1,
+   "fanIn": 6
+  },
+  {
    "file": "apps/mesh-editor/inspector.ts",
    "lines": 901,
    "fanOut": 10,
@@ -344,12 +350,6 @@
    "lines": 857,
    "fanOut": 7,
    "fanIn": 1
-  },
-  {
-   "file": "content/floor-plan-ducts.ts",
-   "lines": 850,
-   "fanOut": 1,
-   "fanIn": 6
   },
   {
    "file": "apps/terminal-editor/index.ts",
@@ -779,7 +779,7 @@
   },
   "player": {
    "modules": 190,
-   "lines": 41519,
+   "lines": 41585,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -976,7 +976,7 @@
   },
   "lab": {
    "modules": 199,
-   "lines": 43541,
+   "lines": 43615,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1182,7 +1182,7 @@
   },
   "studio2d": {
    "modules": 77,
-   "lines": 18036,
+   "lines": 18044,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
