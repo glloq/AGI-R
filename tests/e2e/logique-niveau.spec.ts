@@ -2,7 +2,7 @@
 // ce qui programme le niveau (réactions, câblage, animations, terminal, mémoires, messages,
 // objectifs), se filtre sur l'objet choisi et ouvre chaque ligne là où elle se modifie.
 import { expect, test, type Page } from '@playwright/test';
-import { selectEntity, switchMode } from './helpers';
+import { frameSelection, selectEntity, switchMode } from './helpers';
 
 async function openAutomatiser(page: Page, scene: string) {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -205,4 +205,42 @@ test('copier une logique : la réaction du sas copiée pour les objets libres, s
   await expect(card.locator('[data-rx-step]')).toHaveCount(8);
   await page.keyboard.press('Control+z');
   await expect(card.locator('[data-rx-step]')).toHaveCount(1);
+});
+
+test('clic droit dans la vue : « Le commander… » et « Ce qui le commande » sur l’objet visé ; un glisser droit ne l’ouvre pas', async ({ page }) => {
+  await openAutomatiser(page, 'reactions');
+  await page.locator('[data-left-tab="tree"]').click();
+  await selectEntity(page, 'free-door');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await frameSelection(page);
+  // Le point de la vue où se trouve la porte : l'ancre de la sélection, une fois la caméra posée.
+  let previous = '';
+  await expect.poll(async () => {
+    const now = await canvas.getAttribute('data-edit-anchor') ?? '';
+    const stable = now === previous && /^\d+,\d+$/.test(now);
+    previous = now;
+    return stable;
+  }, { intervals: [700], timeout: 15_000 }).toBe(true);
+  const [x, y] = previous.split(',').map(Number) as [number, number];
+  const point = { x, y };
+  const menu = page.locator('[data-view-menu]');
+  await selectEntity(page, '');
+  await page.mouse.click(x, y, { button: 'right' });
+  await expect(canvas).toHaveAttribute('data-edit-selection', 'free-door');
+  await expect(menu.locator('.view-menu-title')).toHaveText('Porte libre');
+  await expect(menu.locator('[data-view-menu-item]')).toHaveText(['Le commander…', 'Ce qui le commande, ce qu’il déclenche']);
+  await menu.locator('[data-view-menu-item="do"]').click();
+  await expect(menu).toBeHidden();
+  await expect(page.locator('[data-rx-card] [data-key="label"]')).toHaveValue('Commander Porte libre');
+  // « Ce qui le commande » : « Logique du niveau », filtrée sur la porte.
+  await page.mouse.click(point.x, point.y, { button: 'right' });
+  await menu.locator('[data-view-menu-item="logic"]').click();
+  await expect(page.locator('[data-logic-index]')).toBeVisible();
+  await expect(page.locator('[data-logic-summary]')).toContainText('Commander Porte libre');
+  // Un glisser du bouton droit tourne la caméra, sans menu.
+  await page.mouse.move(point.x, point.y);
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(point.x + 60, point.y - 20, { steps: 5 });
+  await page.mouse.up({ button: 'right' });
+  await expect(menu).toBeHidden();
 });

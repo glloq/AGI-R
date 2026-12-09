@@ -22,6 +22,7 @@ import { mountStackEditor } from './stack-editor';
 import { mountRulesView } from './rules-view';
 import { mountTestTools } from './test-tools';
 import { mountReactionsPanel } from './reactions-panel';
+import { mountViewMenu } from './view-menu';
 import { mountLogicIndex } from './logic-index';
 import type { LogicOpen } from '../../content/level-logic';
 
@@ -797,6 +798,16 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       else if (target.at === 'terminal') lab.terminal?.(target.entity);
       else lab.objectives?.();
     },
+  }, signal);
+  // A right click on an object of the view: what can be programmed with it (docs/62, PM-6).
+  mountViewMenu(host, {
+    active: () => on && editor.editing,
+    room,
+    ray: (x, y) => lab.session().edit.ray(x, y),
+    pickable: id => !editor.isHidden(id) && !editor.isLocked(id) && !lab.session().edit.cutaway.has(id),
+    select: id => editor.select(id),
+    create: mode => { showView('reactions'); reactionsPanel.create(mode); },
+    logic: () => { host.querySelector<HTMLButtonElement>('[data-left-tab="logic"]')?.click(); logicIndex.focus(); },
   }, signal);
   for (const tab of host.querySelectorAll<HTMLButtonElement>('[data-left-tab="logic"], [data-left-tab="tree"]')) {
     tab.addEventListener('click', () => {

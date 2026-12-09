@@ -136,6 +136,12 @@ export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal:
       if (!force && host.room() === room && host.selected() === selected) return;
       render();
     },
+    /** « Ce qui le commande » (right click in the view, PM-6): the list filtered on the selection. */
+    focus() {
+      only.checked = true;
+      render();
+      root.querySelector<HTMLElement>('[data-logic-summary]')?.scrollIntoView({ block: 'nearest' });
+    },
   };
 }
 export type LogicIndex = ReturnType<typeof mountLogicIndex>;

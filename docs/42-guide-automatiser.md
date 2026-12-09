@@ -17,6 +17,10 @@ Une réaction **fait** quelque chose à un instant, et ce qu'elle fait reste fai
 
 **Convertir en réaction.** Une règle qui dit un événement — « … et le garder », « … en l'inversant à chaque fois », « … pendant N s » — ou une suite d'actions se lit mieux en réaction. Sa fiche (dans « Règles » ou dans « Liens d'état ») propose alors **Convertir en réaction** : la réaction écrite fait la même chose au jeu, sans bloc en coulisses, et s'ouvre aussitôt. Ctrl+Z revient à la règle. Le bouton n'apparaît que si la conversion est exacte.
 
+## Clic droit sur un objet de la vue
+
+Dans Automatiser, un clic droit sur un objet de la vue 3D le choisit et ouvre un petit menu : **Nouvelle réaction quand il …** (s'il est actionné ou détecte quelque chose), **Le commander…** (s'il obéit à une action), et **Ce qui le commande, ce qu'il déclenche**, qui ouvre « Logique » filtrée sur lui. Un glisser du bouton droit tourne toujours la caméra, sans menu. Échap ferme le menu.
+
 ## Copier une logique
 
 **Pour d'autres objets.** Dans la fiche d'une réaction, le bouton **Copier pour d'autres objets** (icône de branche) liste chaque objet qu'elle nomme et propose les objets du même genre de la salle (un interrupteur pour un interrupteur, une porte pour une porte). Choisissez ce que devient chacun, puis **Créer la copie** : la nouvelle réaction fait la même chose aux nouveaux objets, et son nom suit (« Ouvrir Porte A » devient « Ouvrir Porte B »). Ctrl+Z revient.

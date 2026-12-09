@@ -1,6 +1,6 @@
 # État du prototype AGI-R
 
-## Lots PM-1 à PM-5, PM-7 et PM-8 : « Logique du niveau », « Liens d'état », « Convertir en réaction », « Pourquoi ? », fiche de mémoire, « Je veux… » (2026-12-09)
+## Lots PM-1 à PM-8 : « Logique du niveau », « Liens d'état », « Convertir en réaction », « Pourquoi ? », fiche de mémoire, « Je veux… » (2026-12-09)
 
 Branche `claude/project-thread-of3m52`. Étude et questions de retour : [docs/62](62-mecanismes-faciles-a-programmer.md) ; guide [docs/42](42-guide-automatiser.md) (deux sections en tête).
 
@@ -15,6 +15,7 @@ Branche `claude/project-thread-of3m52`. Étude et questions de retour : [docs/62
 - **PM-7 (partie mémoire)** : la fiche d'une mémoire dans Réactions dit qui l'écrit et qui la lit, à travers les ateliers (réactions, terminal, objectifs), lu dans l'index de PM-1. Restent la fiche d'un message et « renommer partout ».
 - **PM-8 « Je veux… »** : sur la fiche vide de Réactions, sept besoins menant chacun au bon outil (réaction, lien d'état, modèle, mémoire ; ambiance en boucle, dialogue au terminal, cinématique expliqués en une ligne).
 - **PM-5 « Copier une logique »** : « Copier pour d'autres objets » dans la fiche d'une réaction (chaque objet nommé devient un objet du même genre, le nom suit ; `src/content/reaction-retarget.ts`, pur) ; « Copier les actions », Ctrl+C sur une action, « Coller » sous chaque liste et Ctrl+V. Reste : proposer la copie quand on duplique un objet dans Construire.
+- **PM-6 clic droit dans la vue** : dans Automatiser, sur un objet (même choix que la sélection de Construire : ni masqué, ni verrouillé, ni coupé) : « Nouvelle réaction quand il … », « Le commander… », « Ce qui le commande, ce qu'il déclenche » (« Logique » filtrée). Un glisser du bouton droit ne l'ouvre pas (menu ouvert au relâché sur Linux, où le navigateur l'annonce à l'appui). `src/apps/automation-editor/view-menu.ts`.
 - **Fixtures** : les tests unitaires de ces lots écrivent leurs salles eux-mêmes (les scènes d'exemple vont être retirées, fil « Refaire les cartes d'exemple ») ; les tests navigateur ouvrent encore `?scene=reactions` et `?scene=automates`, à recâbler sur le futur `openTestRoom`.
 - **Vérifications** :
   - `npm run typecheck`, `npm run lint` : aucune erreur ; `npm test` : 275 fichiers, 3 596 réussis, 2 ignorés (nouveaux : `tests/level-logic.test.ts` 3, `tests/state-links.test.ts` 2, `tests/rule-conversion.test.ts` 3, `tests/why-reactions.test.ts` 1) ; `npm run audit:imports` : 0 cycle ;
@@ -23,7 +24,8 @@ Branche `claude/project-thread-of3m52`. Étude et questions de retour : [docs/62
   - suite navigateur complète (rendu logiciel, en huit tranches successives, un seul processus) : tous les tests réussis, aucun rejoué.
 - **Mesures** : budget du jeu inchangé, **411,8 ko** (code d'éditeur seulement). Morceau `automation-editor` 243,8 → 266,6 ko (80,5 → 87,5 ko gzip), sa feuille 36,2 → 38,9 ko (7,7 → 8,2 gzip), chargés à l'ouverture de l'atelier. Calcul de l'index sur une salle chargée (86 objets, 20 fils, 64 réactions de 40 actions, 32 mémoires) : **3,5 ms en médiane**, 13 ms au pire sur 30 passes (Node, machine de développement) ; refait seulement quand la salle ou la sélection change, et pas quand l'onglet est caché.
 - **Limites** : la liste des réactions apparaît à gauche et dans le panneau du bas (question 7 de docs/62) ; pas encore de lien d'état depuis l'inspecteur de Construire ; les animations lancées par une piste d'événements d'une autre animation sont lues, pas celles d'une sous-séquence imbriquée plus loin ; « Pourquoi ? » ne remonte pas d'une réaction à son propre déclencheur ; la conversion se fait règle par règle.
-- **Prochaines tâches** : PM-5, PM-6, fin de PM-7 (messages, renommer partout) (docs/62 § 3) ; retour de greg sur les questions du § 5.
+- **Vérifications PM-5 et PM-6** : `npm test` 280 fichiers, 3 629 réussis, 2 ignorés (nouveau `tests/reaction-retarget.test.ts`, 2) ; navigateur ciblé `logique-niveau` (9), `reactions`, `automation-editor`, `construire-vue`, `lab-ateliers-bar` : 33 réussis ; suite complète à refaire avant leur fusion.
+- **Prochaines tâches** : fin de PM-5 (proposer la copie en dupliquant un objet), fin de PM-7 (messages, renommer partout) (docs/62 § 3) ; retour de greg sur les questions du § 5.
 
 
 ## Lots EX-1 et EX-2 : éclairage par pièce, cartes « Complexe » et « Noir » (2026-12-09)
