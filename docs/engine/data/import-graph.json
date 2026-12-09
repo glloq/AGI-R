@@ -1,22 +1,22 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 562,
- "lines": 128841,
+ "modules": 564,
+ "lines": 129154,
  "edges": {
-  "static": 1704,
-  "type": 560,
+  "static": 1709,
+  "type": 561,
   "dynamic": 237
  },
  "folders": [
   {
    "folder": "(racine)",
    "modules": 2,
-   "lines": 91
+   "lines": 89
   },
   {
    "folder": "apps",
    "modules": 150,
-   "lines": 45377
+   "lines": 45420
   },
   {
    "folder": "audio",
@@ -25,13 +25,13 @@
   },
   {
    "folder": "content",
-   "modules": 205,
-   "lines": 35403
+   "modules": 206,
+   "lines": 35608
   },
   {
    "folder": "core",
    "modules": 11,
-   "lines": 1158
+   "lines": 1165
   },
   {
    "folder": "geometry",
@@ -45,13 +45,13 @@
   },
   {
    "folder": "rendering",
-   "modules": 102,
-   "lines": 27322
+   "modules": 103,
+   "lines": 27367
   },
   {
    "folder": "runtime",
    "modules": 57,
-   "lines": 14345
+   "lines": 14360
   }
  ],
  "folderEdges": [
@@ -66,13 +66,6 @@
    "from": "(racine)",
    "to": "loading",
    "static": 4,
-   "type": 0,
-   "dynamic": 1
-  },
-  {
-   "from": "(racine)",
-   "to": "runtime",
-   "static": 1,
    "type": 0,
    "dynamic": 1
   },
@@ -121,7 +114,7 @@
   {
    "from": "apps",
    "to": "runtime",
-   "static": 59,
+   "static": 61,
    "type": 27,
    "dynamic": 1
   },
@@ -177,8 +170,8 @@
   {
    "from": "rendering",
    "to": "core",
-   "static": 2,
-   "type": 1,
+   "static": 3,
+   "type": 0,
    "dynamic": 0
   },
   {
@@ -218,14 +211,11 @@
   }
  ],
  "cycles": [],
- "violations": [
-  "game.ts → runtime/families.ts (static)",
-  "main.ts → runtime/families.ts (dynamic)"
- ],
+ "violations": [],
  "largest": [
   {
    "file": "runtime/world.ts",
-   "lines": 3017,
+   "lines": 3032,
    "fanOut": 51,
    "fanIn": 6
   },
@@ -244,7 +234,7 @@
   {
    "file": "rendering/view.ts",
    "lines": 1873,
-   "fanOut": 49,
+   "fanOut": 50,
    "fanIn": 1
   },
   {
@@ -273,9 +263,15 @@
   },
   {
    "file": "apps/object-panel.ts",
-   "lines": 1517,
+   "lines": 1521,
    "fanOut": 28,
    "fanIn": 1
+  },
+  {
+   "file": "content/room.ts",
+   "lines": 1336,
+   "fanOut": 18,
+   "fanIn": 55
   },
   {
    "file": "runtime/terminal-engine.ts",
@@ -284,20 +280,14 @@
    "fanIn": 2
   },
   {
-   "file": "content/room.ts",
-   "lines": 1330,
-   "fanOut": 18,
-   "fanIn": 55
-  },
-  {
    "file": "content/floor-plan.ts",
-   "lines": 1223,
+   "lines": 1234,
    "fanOut": 5,
    "fanIn": 16
   },
   {
    "file": "apps/floor-plan-dialog.ts",
-   "lines": 1192,
+   "lines": 1210,
    "fanOut": 16,
    "fanIn": 1
   },
@@ -558,6 +548,7 @@
   "content/lab-catalog.ts ⇢ content/asset-galleries.ts",
   "content/lab-catalog.ts ⇢ content/automation-blocks-lab.ts",
   "content/lab-catalog.ts ⇢ content/capabilities-lab.ts",
+  "content/lab-catalog.ts ⇢ content/climbing-duct-lab.ts",
   "content/lab-catalog.ts ⇢ content/combination-lab.ts",
   "content/lab-catalog.ts ⇢ content/demos/bureaux.ts",
   "content/lab-catalog.ts ⇢ content/demos/hangar.ts",
@@ -643,7 +634,6 @@
   "main.ts ⇢ apps/studio-test.ts",
   "main.ts ⇢ apps/studio.ts",
   "main.ts ⇢ loading/texture-store.ts",
-  "main.ts ⇢ runtime/families.ts",
   "rendering/floor-lines-loader.ts ⇢ rendering/floor-lines.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-10.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-11.ts",
@@ -677,8 +667,8 @@
  ],
  "reach": {
   "game": {
-   "modules": 186,
-   "lines": 37427,
+   "modules": 187,
+   "lines": 37502,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -787,6 +777,7 @@
     "rendering/kit/footprint.ts",
     "rendering/kit/mesher.ts",
     "rendering/kit/parts.ts",
+    "rendering/kit/relief.ts",
     "rendering/kit/scene.ts",
     "rendering/kit/solids.ts",
     "rendering/lease.ts",
@@ -870,8 +861,8 @@
    ]
   },
   "player": {
-   "modules": 187,
-   "lines": 39173,
+   "modules": 188,
+   "lines": 39392,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -981,6 +972,7 @@
     "rendering/kit/footprint.ts",
     "rendering/kit/mesher.ts",
     "rendering/kit/parts.ts",
+    "rendering/kit/relief.ts",
     "rendering/kit/scene.ts",
     "rendering/kit/solids.ts",
     "rendering/lease.ts",
@@ -1064,8 +1056,8 @@
    ]
   },
   "lab": {
-   "modules": 197,
-   "lines": 41355,
+   "modules": 198,
+   "lines": 41581,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1187,6 +1179,7 @@
     "rendering/kit/footprint.ts",
     "rendering/kit/mesher.ts",
     "rendering/kit/parts.ts",
+    "rendering/kit/relief.ts",
     "rendering/kit/scene.ts",
     "rendering/kit/solids.ts",
     "rendering/lease.ts",
@@ -1269,7 +1262,7 @@
   },
   "studio2d": {
    "modules": 78,
-   "lines": 18127,
+   "lines": 18150,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1353,8 +1346,8 @@
    ]
   },
   "benchmark": {
-   "modules": 171,
-   "lines": 36264,
+   "modules": 172,
+   "lines": 36339,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1450,6 +1443,7 @@
     "rendering/kit/footprint.ts",
     "rendering/kit/mesher.ts",
     "rendering/kit/parts.ts",
+    "rendering/kit/relief.ts",
     "rendering/kit/scene.ts",
     "rendering/kit/solids.ts",
     "rendering/lease.ts",
@@ -1531,8 +1525,8 @@
    ]
   },
   "session": {
-   "modules": 166,
-   "lines": 35475,
+   "modules": 167,
+   "lines": 35548,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1623,6 +1617,7 @@
     "rendering/kit/footprint.ts",
     "rendering/kit/mesher.ts",
     "rendering/kit/parts.ts",
+    "rendering/kit/relief.ts",
     "rendering/kit/scene.ts",
     "rendering/kit/solids.ts",
     "rendering/lease.ts",
@@ -1705,7 +1700,7 @@
   },
   "boot": {
    "modules": 6,
-   "lines": 409,
+   "lines": 408,
    "three": false,
    "files": [
     "loading/author-textures.ts",
@@ -5332,6 +5327,10 @@
      "kind": "static"
     },
     {
+     "to": "runtime/families.ts",
+     "kind": "static"
+    },
+    {
      "to": "apps/active-models.ts",
      "kind": "static"
     },
@@ -6183,6 +6182,10 @@
    "imports": [
     {
      "to": "rendering/kit/decor-lots.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/families.ts",
      "kind": "static"
     }
    ]
@@ -7640,6 +7643,23 @@
    ]
   },
   {
+   "file": "content/climbing-duct-lab.ts",
+   "imports": [
+    {
+     "to": "content/demos/demo-kit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/floor-plan-data.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
    "file": "content/collision-bake.ts",
    "imports": [
     {
@@ -8430,6 +8450,10 @@
     },
     {
      "to": "content/outside-duct-lab.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/climbing-duct-lab.ts",
      "kind": "dynamic"
     },
     {
@@ -10904,10 +10928,6 @@
     {
      "to": "apps/player.ts",
      "kind": "static"
-    },
-    {
-     "to": "runtime/families.ts",
-     "kind": "static"
     }
    ]
   },
@@ -11326,10 +11346,6 @@
     },
     {
      "to": "apps/studio-decor.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "runtime/families.ts",
      "kind": "dynamic"
     }
    ]
@@ -12397,6 +12413,15 @@
    ]
   },
   {
+   "file": "rendering/kit/relief.ts",
+   "imports": [
+    {
+     "to": "rendering/kit/mesher.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
    "file": "rendering/kit/scene.ts",
    "imports": [
     {
@@ -12449,6 +12474,10 @@
     },
     {
      "to": "rendering/kit/build.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/kit/relief.ts",
      "kind": "static"
     },
     {
@@ -13066,7 +13095,7 @@
     },
     {
      "to": "core/graphics-profiles.ts",
-     "kind": "type"
+     "kind": "static"
     },
     {
      "to": "content/room.ts",
