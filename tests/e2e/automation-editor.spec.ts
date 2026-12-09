@@ -216,6 +216,9 @@ test('atelier « Automatiser » : graphe du câblage, règle en phrase, bloc, fi
 test('atelier « Automatiser » : une scène câblée s’ouvre en énigmes, à 1024 × 600 comme à 1440 × 900', async ({ page }) => {
   for (const [width, height] of [[1024, 600], [1440, 900]] as const) {
     await page.setViewportSize({ width, height });
+    // A fresh Studio at each size, as a direct link would give.
+    await page.goto('./?page=sandbox');
+    await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
     await openTestRoom(page, fixtureRoom('salles/logique'), { start: 'sandbox' });
     await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
     await switchMode(page);

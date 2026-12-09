@@ -200,7 +200,7 @@ test.describe('atelier d’animation', () => {
     expect(room.links).toContainEqual({ from: 'lamp-switch', to: block.id, input: 'start' });
 
     // 18. Re-import in a fresh Studio: the document comes back identical.
-    await openTestRoom(page, fixtureRoom('salles/switch'), { start: 'sandbox' });
+    await page.goto('./?page=sandbox');
     await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
     const load = await openFiles(page, 'Charger');
     await load.locator('[data-room-file]').setInputFiles({ name: 'animee.json', mimeType: 'application/json', buffer: Buffer.from(exported) });
