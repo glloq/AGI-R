@@ -1,4 +1,5 @@
 import { fillHarmonics } from './fill-light';
+import { shellOf } from './ink-feet';
 import { fullLook, type GraphicsProfile } from '../core/graphics-profiles';
 import { DEFAULT_REFLECTIONS, operated } from '../content/room';
 import { ACTIVE_GLOW, blinkOn, blinkPhase, blinks, nightGlow } from '../content/light-language';
@@ -428,6 +429,8 @@ export class View {
 
     // Before any visual is built: decor that stands on something casts a shadow.
     markStanding(standingDecor(world.room.entities));
+    // The walls the faces of the shell measure their corners against (lot GR-7).
+    this.kit.shell = shellOf(world.room.entities);
     const statics = [];
     let backstage = 0;
     for (const entity of world.room.entities) {
@@ -1482,6 +1485,7 @@ export class View {
     if (!this.editable) throw new Error('La vue n’est pas en mode édition.');
     this.removeEntity(entity.id);
     markStanding(standingDecor([...this.dynamic.map(item => item.entity), entity]));
+    this.kit.shell = shellOf([...this.dynamic.map(item => item.entity), entity]);
     this.addEntity(entity);
     this.contactDirty = true;
     this.invalidateShadows();

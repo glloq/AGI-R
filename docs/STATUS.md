@@ -1,5 +1,11 @@
 # État du prototype AGI-R
 
+## Lot GR-7 : traits aux angles des pièces et sous le plafond (2026-12-09)
+
+- Demande de greg (lisibilité du monde 3D) : trait noir dans les angles des pièces, aux jambages des ouvertures et sous le plafond. Même astuce que le trait du pied : `agiFoot` passe à 4 flottants (docs/61 § 6), sans passe ni texture.
+- Joints de deux segments d'un même mur sans trait ; linteaux exclus ; faces étroites sans trait vertical.
+- Vérifications : typecheck, lint, unitaires en entier (3681) ; navigateur ciblé (contour, plinthes, réglages moteur) : 9 réussis ; différence d'image avant/après : seuls les angles et le haut des murs changent.
+
 ## Lot OP-5 : ouverture du Lab (2026-12-09)
 
 - Mesure (build, rendu logiciel SwiftShader, Complexe en édition, temps dans la page jusqu'à « prêt ») : Éco 3,7-4,4 → 2,4-2,6 s ; Normal 3,7-4,0 → 2,2-2,4 s (avant la PR 31 : 2,0-2,2 s).
