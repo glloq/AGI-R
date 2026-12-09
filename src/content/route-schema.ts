@@ -153,6 +153,12 @@ export const glowSchema = z.strictObject({
   spacing: z._default(num(0.1, 3), 0.5),
   points: list(tubePoint, 2, ROUTE_LIMITS.tubePoints),
   attach,
+  /**
+   * Lit by an object (lot TR-4): the id of the object whose state it shows. Dim while it is off,
+   * lit while it is active, blinking when the state is temporary, like a signal cable. Drawn apart
+   * (one draw each); with the signal cables, at most 8 a level.
+   */
+  signal: z.optional(z.string().check(z.minLength(1), z.maxLength(96))),
 });
 
 export const routeSchema = z.discriminatedUnion('profile', [floorLineSchema, cableSchema, pipeSchema, barrierSchema, glowSchema]);
@@ -212,8 +218,8 @@ export function routeIssues(routes: readonly unknown[] | undefined): RouteIssue[
         : Math.hypot(point[0]! - previous[0]!, point[1]! - previous[1]!, point[2]! - previous[2]!);
       if (gap < ROUTE_LIMITS.segment) issues.push({ index, path: ['routes', index, 'points', at], message: 'Deux points consécutifs d’un tracé sont à moins de 2 cm : retirez-en un.' });
     });
-    if (route.profile === 'cable' && route.signal !== undefined && ++signals > ROUTE_LIMITS.signals) {
-      issues.push({ index, path: ['routes', index, 'signal'], message: `Une salle a au plus ${ROUTE_LIMITS.signals} câbles de signal.` });
+    if ((route.profile === 'cable' || route.profile === 'glow') && route.signal !== undefined && ++signals > ROUTE_LIMITS.signals) {
+      issues.push({ index, path: ['routes', index, 'signal'], message: `Une salle a au plus ${ROUTE_LIMITS.signals} câbles ou balisages de signal.` });
     }
     if (isTube(route)) {
       const held = new Set<number>();

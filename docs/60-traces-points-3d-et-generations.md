@@ -108,4 +108,13 @@ Profil de tracé `glow` (« Balisage lumineux », schéma v71) :
 
 1. Taille par défaut des veilleuses (4 cm) et largeur du bandeau (3 cm) : assez visibles de loin ?
 2. Faut-il un léger halo autour des veilleuses (un disque transparent : +1 appel de dessin, transparence) ou rester sans ?
-3. TR-4 : un balisage allumé par un signal — clignotant quand l'état est temporaire, comme les câbles de signal ?
+3. TR-4 (fait, § 8) : faible quand l'objet est éteint (18 %), allumé quand il est actif, clignotant quand l'état est temporaire — la bonne lecture, ou éteint complètement ?
+
+## 8. Lot TR-4 : balisage allumé par un signal (fait)
+
+- Un balisage (veilleuses ou bandeau) peut montrer l'état d'un objet (`signal`, comme un câble de signal) : **faible** (18 % de sa couleur) tant que l'objet est éteint, **allumé** quand il est actif, **clignotant** quand l'état est temporaire.
+- Coût : un maillage et un matériau non éclairé par balisage relié (+1 appel de dessin chacun) ; avec les câbles de signal, **8 au plus par salle** (vérification du niveau). Le reste du balisage garde son maillage commun.
+- Réglage : liste « Signal » de la fenêtre « Tracés », comme pour un câble.
+- Mesure (rendu logiciel, salle « veilleuse ») : un bandeau vert de 2 m devant le robot passe de 0 à environ 12 900 pixels verts à l'image quand l'interrupteur est actionné (`construire-bordures.spec.ts`).
+
+Usages d'énigme : le chemin qui s'allume quand une porte s'ouvre, l'état d'un circuit visible de loin, un code à lire dans l'ordre d'allumage.

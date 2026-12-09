@@ -1,5 +1,14 @@
 # État du prototype AGI-R
 
+## Lot TR-4 : balisage allumé par un signal (2026-12-09)
+
+Branche `claude/project-thread-hg0dmk`. [docs/60 § 8](60-traces-points-3d-et-generations.md).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel, lisibilité mesurée à l'image). Non qualifié sur matériel.**
+
+- `signal` sur un balisage : faible (18 %) éteint, allumé actif, clignotant si temporaire ; un maillage non éclairé chacun ; 8 tracés de signal au plus par salle, câbles compris.
+- Tests : `tests/barriers.test.ts` (limite), `tests/e2e/construire-bordures.spec.ts` (0 → ~12 900 pixels verts).
+
 ## Lot TR-3 : balisage lumineux — veilleuses et bandeau LED (2026-12-09)
 
 Branche `claude/project-thread-hg0dmk`. [docs/60 § 7](60-traces-points-3d-et-generations.md), schéma v71 (avec TR-2).

@@ -105,3 +105,13 @@ describe('balisage lumineux (v71, docs/60 § 7, lot TR-3)', () => {
     for (const preset of GLOW_PRESETS) expect(glowSchema.safeParse({ id: 'g', profile: 'glow', ...preset.settings, points: [[0, 0, 0], [1, 0, 0]] }).success).toBe(true);
   });
 });
+
+describe('balisage de signal (lot TR-4)', () => {
+  it('compte avec les câbles de signal : au plus 8 par salle', () => {
+    const routes = Array.from({ length: 9 }, (_, index) => index < 5
+      ? { id: `cable-${index}`, profile: 'cable', signal: 'porte', points: [[0, 1, index], [1, 1, index]] }
+      : { id: `balisage-${index}`, profile: 'glow', signal: 'porte', points: [[0, 0, index], [1, 0, index]] });
+    expect(routeIssues(routes).map(issue => issue.message)).toEqual(['Une salle a au plus 8 câbles ou balisages de signal.']);
+    expect(routeIssues(routes.slice(0, 8))).toEqual([]);
+  });
+});

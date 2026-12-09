@@ -7,6 +7,8 @@ import { patchTones } from './bd-tones';
 
 /** Glow of a signal cable whose object is active (docs/55 § 8.2): the green of what is validated. */
 export const SIGNAL_GLOW = '#5df08f';
+/** Brightness of a glowing line lit by an object while that object is off (lot TR-4). */
+export const GLOW_OFF = 0.18;
 
 /**
  * The floor lines of a room as one mesh (docs/54 § 4.2, ADR 0129): vertex colours, one material,
@@ -31,16 +33,21 @@ export function buildFloorLines(routes: readonly RouteData[], entities: readonly
   const signalTubes = allTubes.filter(tube => tube.profile === 'cable' && tube.signal !== undefined);
   const tubes = tubesMesh(allTubes.filter(tube => !signalTubes.includes(tube)));
   const signalMeshes = signalTubes.map(tube => ({ tube, mesh: tubesMesh([tube]) }));
-  // Glowing lines (lot TR-3): one unlit mesh for the room, whatever their number.
-  const glows = allTubes.some(tube => tube.profile === 'glow') ? glowMesh(allTubes) : undefined;
+  // Glowing lines (lot TR-3): one unlit mesh for the room, whatever their number; one lit by an
+  // object (lot TR-4), a mesh of its own.
+  const signalGlows = allTubes.filter(tube => tube.profile === 'glow' && tube.signal !== undefined);
+  const plainGlows = allTubes.filter(tube => tube.profile === 'glow' && tube.signal === undefined);
+  const glows = plainGlows.length ? glowMesh(plainGlows) : undefined;
+  const glowSignalMeshes = signalGlows.map(tube => ({ tube, mesh: glowMesh([tube]) }));
+  const glowTriangles = (glows?.triangles ?? 0) + glowSignalMeshes.reduce((sum, item) => sum + item.mesh.triangles, 0);
   const tubeTriangles = tubes.triangles + signalMeshes.reduce((sum, item) => sum + item.mesh.triangles, 0);
   const lineTriangles = built.triangles + built.movers.reduce((sum, item) => sum + item.mesh.triangles, 0);
-  const triangles = lineTriangles + tubeTriangles + (glows?.triangles ?? 0);
+  const triangles = lineTriangles + tubeTriangles + glowTriangles;
   // Diagnostic for tests: the triangles of the level's lines and of its tubes, on the canvas when given.
   if (canvas) {
     canvas.dataset.floorLines = String(lineTriangles);
     canvas.dataset.tubes = String(tubeTriangles);
-    canvas.dataset.glow = String(glows?.triangles ?? 0);
+    canvas.dataset.glow = String(glowTriangles);
   }
   if (!triangles) return undefined;
   const material = new T.MeshStandardMaterial({
@@ -86,8 +93,27 @@ export function buildFloorLines(routes: readonly RouteData[], entities: readonly
     patchTones(glow);
     const object = meshOf(mesh, `tubes:signal:${tube.id}`, glow);
     object.updateMatrix();
-    return { id: tube.id, source: (tube as { signal: string }).signal, mesh: object, material: glow, lit: false };
-  });
+    const set = (intensity: number) => {
+      if (glow.emissiveIntensity === intensity) return false;
+      glow.emissiveIntensity = intensity;
+      return true;
+    };
+    return { id: tube.id, source: (tube as { signal: string }).signal, mesh: object, lit: false, set };
+  }).concat(glowSignalMeshes.map(({ tube, mesh }) => {
+    // Dim while its object is off: the colour of an unlit LED, still readable in the dark.
+    const material = new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false, name: `glow:signal:${tube.id}` });
+    material.color.setScalar(GLOW_OFF);
+    const object = meshOf(mesh, `glow:signal:${tube.id}`, material);
+    object.receiveShadow = false;
+    object.updateMatrix();
+    const set = (intensity: number) => {
+      const level = intensity > 0 ? 1 : GLOW_OFF;
+      if (material.color.r === level) return false;
+      material.color.setScalar(level);
+      return true;
+    };
+    return { id: tube.id, source: (tube as { signal: string }).signal, mesh: object, lit: false, set };
+  }));
   const movers = built.movers.flatMap(({ id, mesh }) => {
     const support = supportOf(id);
     if (!support) return [];
@@ -105,9 +131,9 @@ export function buildFloorLines(routes: readonly RouteData[], entities: readonly
       for (const signal of signals) {
         const intensity = glow(signal.source);
         const on = intensity > 0;
-        if (on === signal.lit && signal.material.emissiveIntensity === intensity) continue;
+        const moved = signal.set(intensity);
+        if (on === signal.lit && !moved) continue;
         signal.lit = on;
-        signal.material.emissiveIntensity = intensity;
         changed = true;
       }
       // Diagnostic for tests: the signal cables lit in the last frame drawn.

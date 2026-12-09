@@ -128,7 +128,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     <label class="line-avoid" data-tube-sag-label title="Mou : creux du câble entre deux points en l’air (0 : tendu)">Mou <input type="range" min="0" max="0.5" step="0.05" data-tube-sag></label>
     <label class="line-avoid" data-tube-clamps-label title="Colliers de fixation sur les parties posées contre une surface, environ un par mètre"><input type="checkbox" data-tube-clamps> Colliers</label>
     <label class="line-avoid" data-tube-solid-label title="Solide : le robot, la caméra et la lumière le heurtent comme un mur (une boîte par partie droite)"><input type="checkbox" data-tube-solid> Solide</label>
-    <select data-tube-signal aria-label="Signal" title="Câble de signal : il s’allume en vert quand cet objet est actif (au plus 8 par salle)"></select>
+    <select data-tube-signal aria-label="Signal" title="Signal : le câble s’allume en vert, le balisage s’allume, quand cet objet est actif (au plus 8 par salle)"></select>
     <span class="line-bar-info" data-tube-info></span>
     <button class="has-icon" type="button" data-tube-delete aria-label="Supprimer" title="Supprimer (Suppr)" hidden>${icon('trash')}</button>
     <p class="line-bar-hint" data-tube-hint></p>
@@ -354,8 +354,9 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     clampsLabel.hidden = kind !== 'pipe';
     solidLabel.hidden = kind === 'cable' || kind === 'glow';
     // A chosen cable may show an object's state: the sources of the room's links first, then its other mechanisms.
-    signalSelect.hidden = !(tube && tube.profile === 'cable');
-    if (tube && tube.profile === 'cable') {
+    // A glowing line too (lot TR-4): dim while its object is off, lit while it is active.
+    signalSelect.hidden = !(tube && (tube.profile === 'cable' || tube.profile === 'glow'));
+    if (tube && (tube.profile === 'cable' || tube.profile === 'glow')) {
       const room = host.room();
       const sources = new Set(room?.links.map(link => link.from) ?? []);
       const choices = (room?.entities ?? []).filter(entity => sources.has(entity.id) || entity.mechanism).sort((a, b) => Number(sources.has(b.id)) - Number(sources.has(a.id)));

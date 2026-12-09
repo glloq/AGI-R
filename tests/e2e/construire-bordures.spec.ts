@@ -85,3 +85,47 @@ test('balisage lumineux : veilleuses au sol et bandeau, un seul maillage non éc
   await expect(view).toHaveAttribute('data-tubes', '828');
   await expect(window.getByRole('button', { name: /Bandeau LED « balisage-1 »/ })).toBeVisible();
 });
+
+test('balisage de signal : un bandeau s’allume avec l’interrupteur, éteint il reste lisible (lot TR-4)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 60_000);
+  const { readFileSync } = await import('node:fs');
+  const fixture = JSON.parse(readFileSync('tests/e2e/fixtures/veilleuse.json', 'utf8'));
+  // A green strip on the north wall, at the robot's eye level, in front of it.
+  const room = {
+    ...fixture, spawn: [-0.5, 0, 1.25], lighting: undefined,
+    routes: [{ id: 'bandeau-signal', profile: 'glow', kind: 'strip', color: 'green', radius: 0.03, signal: 'interrupteur', points: [[-1.4, 0.5, -3, 5], [0.6, 0.5, -3, 5]] }],
+  };
+  const canvas = page.locator('canvas[data-robot-model]');
+  await page.goto('./?page=studio');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Charger' }).click();
+  await page.locator('[data-room-file]').setInputFiles({ name: 'signal.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(room)) });
+  await expect(canvas).toHaveAttribute('data-glow', /^[1-9]/);
+  await page.getByRole('button', { name: 'Tester', exact: true }).click();
+  await expect(page.locator('[data-sandbox-editor]')).toBeHidden();
+  await canvas.focus();
+  await expect(page.locator('[data-status]')).toContainText('Interrupteur');
+  await page.waitForTimeout(400);
+  const green = async () => {
+    const shot = await canvas.screenshot();
+    return page.evaluate(async bytes => {
+      const image = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: 'image/png' }));
+      const context = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+      context.drawImage(image, 0, 0);
+      const data = context.getImageData(0, 0, image.width, image.height).data;
+      let count = 0;
+      for (let i = 0; i < data.length; i += 4) if (data[i + 1]! > data[i]! + 60 && data[i + 1]! > 120) count++;
+      return count;
+    }, [...shot]);
+  };
+  const off = await green();
+  await expect(canvas).not.toHaveAttribute('data-signal-cables', /./);
+  await page.keyboard.press('e');
+  await expect(canvas).toHaveAttribute('data-signal-cables', 'bandeau-signal');
+  await page.waitForTimeout(400);
+  const on = await green();
+  console.log(`balisage de signal ${JSON.stringify({ off, on })}`);
+  expect(on).toBeGreaterThan(off + 100);
+  await page.keyboard.press('e');
+  await expect(canvas).toHaveAttribute('data-signal-cables', '');
+});
