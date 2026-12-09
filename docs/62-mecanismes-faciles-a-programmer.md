@@ -80,7 +80,9 @@ Conséquences pour l'auteur :
 
 **État au 2026-12-09** : PM-1, PM-2 et PM-3 implémentés et testés (unitaires, navigateur en rendu
 logiciel), non qualifiés sur matériel ; PM-4 et PM-8 implémentés et testés aussi ; PM-7 fait pour les mémoires
-(messages et « renommer partout » à faire) ; PM-5 et PM-6 à faire.
+(messages et « renommer partout » à faire) ; PM-5 fait pour une réaction (copier pour
+d'autres objets du même genre, copier-coller d'actions ; la proposition au moment de dupliquer un
+objet dans Construire reste à faire) ; PM-6 à faire.
 
 L'ordre suit la valeur pour l'auteur : d'abord **voir** (PM-1), puis **écrire sans circuit**
 (PM-2, PM-3), puis **comprendre en jouant** (PM-4), puis les gestes de confort.

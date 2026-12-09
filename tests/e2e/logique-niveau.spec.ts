@@ -181,3 +181,28 @@ test('fiche d’une mémoire : écrite par, lue par, à travers les ateliers', a
   await page.locator('[data-logic-line="memory:alarm-raised"]').click();
   await expect(page.locator('[data-rx-memory-chain]')).toHaveText('écrite par réaction « Alarme » ; lue par les objectifs.');
 });
+
+test('copier une logique : la réaction du sas copiée pour les objets libres, ses actions collées ailleurs', async ({ page }) => {
+  await openAutomatiser(page, 'reactions');
+  await page.locator('[data-logic-line="reaction:open-hall"]').click();
+  const card = page.locator('[data-rx-card]');
+  await card.locator('[data-rx-retarget-open]').click();
+  const box = card.locator('[data-rx-retarget]');
+  await box.locator('[data-rx-retarget-from="hall-switch"]').selectOption('free-switch');
+  await box.locator('[data-rx-retarget-from="hall-lamp"]').selectOption('free-lamp');
+  await box.locator('[data-rx-retarget-from="hall-door"]').selectOption('free-door');
+  await box.locator('[data-rx-retarget-create]').click();
+  await expect(card.locator('[data-key="label"]')).toHaveValue('Ouvrir le sas (Interrupteur libre, Voyant libre, Porte libre)');
+  await expect(card.locator('[data-rx-sentence]')).toContainText('Interrupteur libre');
+  await expect(card.locator('[data-rx-sentence]')).toContainText('Porte libre');
+  await expect(card.locator('[data-rx-sentence]')).not.toContainText('du sas');
+  // Copier les actions de « Faire », les coller dans « Intro » ; Ctrl+Z revient.
+  await card.locator('[data-rx-copy-steps]').click();
+  await page.locator('[data-logic-line="reaction:intro"]').click();
+  await expect(card.locator('[data-key="label"]')).toHaveValue('Intro');
+  await expect(card.locator('[data-rx-step]')).toHaveCount(1);
+  await card.locator('[data-key="do.paste"]').click();
+  await expect(card.locator('[data-rx-step]')).toHaveCount(8);
+  await page.keyboard.press('Control+z');
+  await expect(card.locator('[data-rx-step]')).toHaveCount(1);
+});

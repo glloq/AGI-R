@@ -563,3 +563,8 @@
 .rx-want span { font-size: .88rem; }
 .rx-want small { color: var(--muted); text-align: right; }
 .rx-want button { flex: none; }
+/* PM-5 : copier une logique pour d'autres objets, coller des actions. */
+.rx-retarget { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0; padding: 6px 8px; border: 1px dashed var(--line, #556); border-radius: 6px; }
+.rx-retarget-help { flex-basis: 100%; margin: 0; }
+.rx-retarget-row { display: inline-flex; align-items: center; gap: 4px; }
+.rx-step-add .rx-paste { margin-left: 6px; }

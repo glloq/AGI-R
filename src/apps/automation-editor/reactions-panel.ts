@@ -29,6 +29,7 @@ import { timelineView } from './reaction-timeline-view';
 import { stateLinkCard, stateLinkRows, type StateLinkHost } from './state-link-card';
 import { linkTargets, type LinkDraft } from '../../content/state-links';
 import { levelLogic } from '../../content/level-logic';
+import { retargetChoices, retargetReaction } from '../../content/reaction-retarget';
 import { capabilityCatalog } from '../../content/capability-catalog';
 import { capabilityOpLabels, capabilityOps } from '../../content/level-settings';
 
@@ -219,6 +220,10 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   let optionsOpen = false;
   /** Where « + action » is open: a list of actions and the place of the new one. */
   let picker: { readonly list: string; readonly at: number } | undefined;
+  /** PM-5: actions copied (Ctrl+C on an action, « Copier les actions »), pasted in any card of the room. */
+  let copied: Step[] | undefined;
+  /** PM-5: the card's « Copier pour d’autres objets » box is open, with the objects chosen so far. */
+  let retarget: { readonly reaction: string; readonly swap: Map<string, string> } | undefined;
   /** The action being dragged by its handle. */
   let dragging: { readonly list: string; readonly index: number } | undefined;
   /** The card being written: the stored reaction, or a change not valid yet. */
@@ -464,6 +469,26 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if (reactions().length >= REACTION_LIMITS.reactions) return host.report(`Une salle compte au plus ${REACTION_LIMITS.reactions} réactions.`);
     const copy: Reaction = { ...structuredClone(reaction), id: freshId(reaction.id, roomIds(room)), label: `${reaction.label} (copie)`.slice(0, 80) };
     if (save({ ...room, reactions: [...reactions(), copy] }, `Réaction copiée : « ${copy.label} ».`)) choose({ kind: 'reaction', id: copy.id });
+  }
+  /** PM-5: « Copier pour d’autres objets » — each object of the reaction, and the one it becomes. */
+  function retargetBox(reaction: Reaction, choices: ReturnType<typeof retargetChoices>) {
+    const swap = retarget!.swap;
+    const box = el('div', { class: 'rx-retarget', 'data-rx-retarget': '' },
+      el('p', { class: 'rx-retarget-help', text: 'Une copie de cette réaction pour d’autres objets du même genre : choisissez ce que devient chaque objet.' }));
+    for (const choice of choices) {
+      const pick = select(`retarget-${choice.id}`, choice.options.map(option => [option.id, option.id === choice.id ? `${option.label} (inchangé)` : option.label] as const),
+        swap.get(choice.id) ?? choice.id, value => { swap.set(choice.id, value); }, `Ce que devient ${choice.label}`);
+      pick.dataset.rxRetargetFrom = choice.id;
+      box.append(el('label', { class: 'rx-retarget-row' }, el('span', { text: `${choice.label} →` }), pick));
+    }
+    box.append(button('Créer la copie', { class: 'rx-add', 'data-rx-retarget-create': '' }, () => {
+      if (!room || !editing()) return;
+      const made = retargetReaction(room, reaction, swap);
+      if ('refusal' in made) return host.report(`Copie impossible : ${made.refusal}.`);
+      retarget = undefined;
+      if (save({ ...room, reactions: [...reactions(), made.reaction] }, made.text)) choose({ kind: 'reaction', id: made.reaction.id });
+    }), button('Annuler', { 'data-rx-retarget-cancel': '' }, () => { retarget = undefined; renderCard(); }));
+    return box;
   }
   function removeMemory(id: string) {
     if (!room || !editing()) return;
@@ -811,8 +836,28 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       renderCard();
       card.querySelector<HTMLElement>(`[data-rx-picker="${CSS.escape(key)}"] [data-rx-pick]`)?.focus();
     }));
+    if (copied?.length && editing()) {
+      const many = copied.length > 1 ? `${copied.length} actions` : 'l’action';
+      add.append(button(`Coller ${many}`, { class: 'rx-add rx-paste', 'data-key': `${key}.paste`, title: 'Coller à la fin de cette liste les actions copiées (Ctrl+V sur une action : en dessous d’elle)' }, () => pasteSteps(path, steps.length)));
+    }
     box.append(add);
     return box;
+  }
+  /** Pastes the copied actions in the list at `path`, at `at`. */
+  function pasteSteps(path: ListPath, at: number) {
+    if (!copied?.length) return host.report('Rien à coller : copiez d’abord une action (Ctrl+C) ou « Copier les actions ».');
+    const steps = structuredClone(copied);
+    let full = false;
+    changeSteps(path, items => {
+      if (items.length + steps.length > REACTION_LIMITS.steps) { full = true; return items; }
+      return [...items.slice(0, at), ...steps, ...items.slice(at)];
+    }, `${steps.length > 1 ? `${steps.length} actions collées` : 'Action collée'} (Ctrl+Z pour revenir).`);
+    if (full) host.report(`Une liste a au plus ${REACTION_LIMITS.steps} actions.`);
+  }
+  function copySteps(steps: readonly Step[]) {
+    copied = structuredClone([...steps]);
+    host.report(`${steps.length > 1 ? `${steps.length} actions copiées` : 'Action copiée'} : « Coller » sous chaque liste d’actions, ou Ctrl+V sur une action.`);
+    renderCard();
   }
   function stepRow(path: ListPath, step: Step, index: number, count: number, now: string | undefined) {
     // The reaction as stored (the arrival is read from it), when the card is valid.
@@ -972,6 +1017,14 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     );
     line.append(tools);
     line.onkeydown = event => {
+      const ctrl = event.ctrlKey || event.metaKey;
+      const typing = event.target instanceof HTMLElement && event.target.closest('input, textarea, select');
+      if (ctrl && !typing && (event.key.toLowerCase() === 'c' || event.key.toLowerCase() === 'v')) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.key.toLowerCase() === 'c') copySteps([step]); else pasteSteps(path, index + 1);
+        return;
+      }
       if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
       const by = event.key === 'ArrowUp' ? -1 : 1;
       if (index + by < 0 || index + by >= count) return;
@@ -1181,9 +1234,18 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       tryButton.innerHTML = `${icon('play')}<span>Essayer</span>`;
       head.append(tryButton);
     }
+    const choices = room ? retargetChoices(room, reaction).filter(choice => choice.options.length > 1) : [];
     head.append(iconButton('copy', 'Dupliquer la réaction', { 'data-key': 'duplicate' }, () => duplicateReaction(reaction.id)),
+      iconButton('branch', choices.length ? 'Copier pour d’autres objets (même logique, autres objets du même genre)' : 'Copier pour d’autres objets : aucun objet du même genre dans la salle',
+        { 'data-rx-retarget-open': '', ...(choices.length ? {} : { 'aria-disabled': 'true' }), 'aria-expanded': String(retarget?.reaction === reaction.id) }, () => {
+          if (!choices.length) return host.report('Aucun objet de la salle n’est du même genre que ceux de cette réaction.');
+          retarget = retarget?.reaction === reaction.id ? undefined : { reaction: reaction.id, swap: new Map() };
+          renderCard();
+        }),
+      iconButton('paste', 'Copier les actions de « Faire » (à coller dans une autre réaction)', { 'data-rx-copy-steps': '' }, () => copySteps(reaction.do)),
       iconButton('trash', 'Supprimer la réaction', { 'data-key': 'delete', class: 'rx-icon-button rx-danger' }, () => removeReaction(reaction.id)));
     fieldset.append(head);
+    if (retarget?.reaction === reaction.id && choices.length) fieldset.append(retargetBox(reaction, choices));
     fieldset.append(el('div', { class: 'rx-meta' }, el('label', { class: 'auto-field' }, 'Énigme ', textField('group', reaction.group ?? '', text => changeReaction(item => { const rest = without(item, 'group'); return text ? { ...rest, group: text.slice(0, 40) } : rest; }), { label: 'Énigme', list: 'rx-groups', max: 40, placeholder: '(aucune)' }))));
     fieldset.append(sentenceNode(reaction));
     if (issue) fieldset.append(el('p', { class: 'rx-issue', role: 'alert', text: issue }));

@@ -17,6 +17,12 @@ Une réaction **fait** quelque chose à un instant, et ce qu'elle fait reste fai
 
 **Convertir en réaction.** Une règle qui dit un événement — « … et le garder », « … en l'inversant à chaque fois », « … pendant N s » — ou une suite d'actions se lit mieux en réaction. Sa fiche (dans « Règles » ou dans « Liens d'état ») propose alors **Convertir en réaction** : la réaction écrite fait la même chose au jeu, sans bloc en coulisses, et s'ouvre aussitôt. Ctrl+Z revient à la règle. Le bouton n'apparaît que si la conversion est exacte.
 
+## Copier une logique
+
+**Pour d'autres objets.** Dans la fiche d'une réaction, le bouton **Copier pour d'autres objets** (icône de branche) liste chaque objet qu'elle nomme et propose les objets du même genre de la salle (un interrupteur pour un interrupteur, une porte pour une porte). Choisissez ce que devient chacun, puis **Créer la copie** : la nouvelle réaction fait la même chose aux nouveaux objets, et son nom suit (« Ouvrir Porte A » devient « Ouvrir Porte B »). Ctrl+Z revient.
+
+**Des actions d'une fiche à l'autre.** **Copier les actions** (en tête de fiche) copie toute la liste « Faire » ; Ctrl+C sur une action n'en copie qu'une. Sous chaque liste d'actions, **Coller** les ajoute à la fin ; Ctrl+V sur une action les insère juste en dessous.
+
 ## Réactions : « Quand… seulement si… faire… »
 
 L'atelier s'ouvre sur l'onglet **Réactions** ([docs/45](45-audit-et-refonte-automatiser.md), [ADR 0078](adr/0078-les-reactions-sont-stockees-et-jouees.md)). Une réaction dit **ce qui se passe** : *quand* quelque chose arrive, *seulement si* c'est le moment, *faire* une liste d'actions, dans l'ordre. Elle est enregistrée telle que vous l'écrivez : aucun bloc caché n'est posé dans la salle. Le graphe des fils reste dans l'onglet **Câblage avancé** (la suite de ce guide). Une salle qui n'a encore que des fils s'ouvre sur lui, tant que vous n'avez pas choisi un onglet ; l'atelier retient ensuite votre choix.

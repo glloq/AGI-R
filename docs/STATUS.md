@@ -1,6 +1,6 @@
 # État du prototype AGI-R
 
-## Lots PM-1 à PM-4, PM-7 et PM-8 : « Logique du niveau », « Liens d'état », « Convertir en réaction », « Pourquoi ? », fiche de mémoire, « Je veux… » (2026-12-09)
+## Lots PM-1 à PM-5, PM-7 et PM-8 : « Logique du niveau », « Liens d'état », « Convertir en réaction », « Pourquoi ? », fiche de mémoire, « Je veux… » (2026-12-09)
 
 Branche `claude/project-thread-of3m52`. Étude et questions de retour : [docs/62](62-mecanismes-faciles-a-programmer.md) ; guide [docs/42](42-guide-automatiser.md) (deux sections en tête).
 
@@ -14,6 +14,7 @@ Branche `claude/project-thread-of3m52`. Étude et questions de retour : [docs/62
 - **PM-4 « Pourquoi ? » à travers les réactions** : pour un objet commandé par des réactions, « Pourquoi ? » dit la réaction, l'action et l'instant qui l'ont commandé en dernier, et celles en cours (`src/apps/why-reactions.ts`, lu dans le journal de l'exécuteur, allumé à la première question). Aucun changement du moteur.
 - **PM-7 (partie mémoire)** : la fiche d'une mémoire dans Réactions dit qui l'écrit et qui la lit, à travers les ateliers (réactions, terminal, objectifs), lu dans l'index de PM-1. Restent la fiche d'un message et « renommer partout ».
 - **PM-8 « Je veux… »** : sur la fiche vide de Réactions, sept besoins menant chacun au bon outil (réaction, lien d'état, modèle, mémoire ; ambiance en boucle, dialogue au terminal, cinématique expliqués en une ligne).
+- **PM-5 « Copier une logique »** : « Copier pour d'autres objets » dans la fiche d'une réaction (chaque objet nommé devient un objet du même genre, le nom suit ; `src/content/reaction-retarget.ts`, pur) ; « Copier les actions », Ctrl+C sur une action, « Coller » sous chaque liste et Ctrl+V. Reste : proposer la copie quand on duplique un objet dans Construire.
 - **Fixtures** : les tests unitaires de ces lots écrivent leurs salles eux-mêmes (les scènes d'exemple vont être retirées, fil « Refaire les cartes d'exemple ») ; les tests navigateur ouvrent encore `?scene=reactions` et `?scene=automates`, à recâbler sur le futur `openTestRoom`.
 - **Vérifications** :
   - `npm run typecheck`, `npm run lint` : aucune erreur ; `npm test` : 275 fichiers, 3 596 réussis, 2 ignorés (nouveaux : `tests/level-logic.test.ts` 3, `tests/state-links.test.ts` 2, `tests/rule-conversion.test.ts` 3, `tests/why-reactions.test.ts` 1) ; `npm run audit:imports` : 0 cycle ;
