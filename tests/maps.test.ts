@@ -4,7 +4,9 @@ import { darkRooms } from '../src/content/engine-settings';
 import { checkFloorPlan } from '../src/content/floor-plan';
 import { complexePlan, complexeRoom, COMPLEXE_CODE } from '../src/content/maps/complexe';
 import { noirPlan, noirRoom, NOIR_CODE } from '../src/content/maps/noir';
-import { floorPlanSchema } from '../src/content/room';
+import { floorPlanSchema, ROOM_LIMITS } from '../src/content/room';
+import { fixedPosters } from '../src/content/static-entity';
+import { compileLevel } from '../src/content/level-manifest';
 import { World } from '../src/runtime/world';
 
 beforeAll(loadStudioDecor);
@@ -33,6 +35,18 @@ describe('Complexe (EX-1)', () => {
     expect(room.animations?.clips.map(clip => clip.id).sort()).toHaveLength(2);
     // Plusieurs objets du même modèle (atelier Meshs : « Cet objet seul » ou « Tous »).
     expect(room.entities.filter(entity => entity.model === room.entities.find(item => item.id === 'accueil-chaise-1')!.model)).toHaveLength(4);
+  });
+
+  it('a des affiches dans chaque pièce, toutes fusionnées par le jeu, en gardant de la place sous la limite d’objets', () => {
+    const room = complexeRoom();
+    const posters = room.entities.filter(entity => entity.id.startsWith('affiche-'));
+    expect(posters.length).toBeGreaterThanOrEqual(25);
+    expect(room.entities.length).toBeLessThanOrEqual(ROOM_LIMITS.entities - 8);
+    for (const id of ['accueil', 'couloir', 'serveurs', 'chaufferie', 'reserve', 'sas']) expect(posters.some(entity => entity.id.startsWith(`affiche-${id}-`))).toBe(true);
+    // Fixes et nommées nulle part : le jeu les dessine en un seul lot depuis l’atlas commun.
+    const fixed = fixedPosters(room);
+    expect(posters.every(entity => fixed.has(entity.id))).toBe(true);
+    expect(compileLevel(room).counts.statics).toBeGreaterThanOrEqual(posters.length);
   });
 
   it('se joue de bout en bout : couloir, disjoncteur, caisse sur la plaque, code sous la lampe, sortie', () => {
