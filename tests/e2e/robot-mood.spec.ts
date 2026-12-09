@@ -152,11 +152,15 @@ test('démarrage (B3) à l’arrivée dans la salle, puis « hors de portée » 
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await expect.poll(moods).toContain('boot');
-  await expect(canvas).toHaveAttribute('data-robot-mood', 'none', { timeout: 3_000 });
+  // The mood ends on the first frame drawn after its second: Normal draws the image of Qualité
+  // (ADR 0144), and the software rendering of the CI runners draws its first frames several
+  // times slower than a workstation (playwright.config.ts gives them 10 s too).
+  const ends = { timeout: process.env.CI ? 10_000 : 3_000 };
+  await expect(canvas).toHaveAttribute('data-robot-mood', 'none', ends);
   await canvas.focus();
   await page.keyboard.press('e');
   await expect.poll(moods).toContain('reach');
-  await expect(canvas).toHaveAttribute('data-robot-mood', 'none', { timeout: 3_000 });
+  await expect(canvas).toHaveAttribute('data-robot-mood', 'none', ends);
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
