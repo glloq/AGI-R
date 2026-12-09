@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { bakeEntity } from '../src/apps/collision-geometry';
 import { kitColliders } from '../src/content/asset-kit';
 import { meshKind, meshSettings } from '../src/content/mesh-config';
-import { meshConfigRoom, TABLE_PRECISE } from '../src/content/mesh-config-lab';
+import { meshConfigRoom, TABLE_PRECISE } from './fixtures/scenes/mesh-config-lab';
 import { World } from '../src/runtime/world';
 
 const room = meshConfigRoom();

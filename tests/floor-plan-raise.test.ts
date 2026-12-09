@@ -80,7 +80,7 @@ describe('sol de pièce surélevé (PL-10b-3a)', () => {
 
 describe('scène « Plan : sols surélevés » (PL-10b-3a)', () => {
   it('plan sans problème ; l’interrupteur est posé sur le sol du contrôle ; R-01 monte les marches et passe la porte', async () => {
-    const { raisedFloorPlan, raisedFloorLabRoom } = await import('../src/content/raised-floor-lab');
+    const { raisedFloorPlan, raisedFloorLabRoom } = await import('./fixtures/scenes/raised-floor-lab');
     const { planElementOf } = await import('../src/content/floor-plan-element');
     expect(checkFloorPlan(floorPlanSchema.parse(raisedFloorPlan()))).toEqual([]);
     const room = roomSchema.parse(raisedFloorLabRoom());
@@ -169,7 +169,7 @@ describe('conduit sous un sol surélevé, sortie par le sol (PL-10b-3b)', () => 
 
 describe('scène « Plan : sols surélevés » : le conduit sous le contrôle (PL-10b-3b)', () => {
   it('trappe ouverte, R-01 replié passe sous le sol et sort dans le contrôle', async () => {
-    const { raisedFloorLabRoom } = await import('../src/content/raised-floor-lab');
+    const { raisedFloorLabRoom } = await import('./fixtures/scenes/raised-floor-lab');
     const room = raisedFloorLabRoom();
     const open = roomSchema.parse({ ...room, settings: { ...room.settings, robotModes: { allowed: ['compact', 'tall'], start: 'compact' } },
       entities: room.entities.map(item => item.id === 'interrupteur-trappe' ? { ...item, mechanism: { ...item.mechanism, initial: true } } : item) });

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import * as T from 'three';
-import { singleLampRoom } from '../src/content/single-lamp-room';
+import { singleLampRoom } from './fixtures/scenes/single-lamp-room';
 import { RoomLights } from '../src/rendering/room-lights';
 import { World } from '../src/runtime/world';
 

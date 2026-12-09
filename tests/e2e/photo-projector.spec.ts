@@ -1,7 +1,7 @@
 // Projecteur fixe à disquette (docs/engine/20) : la disquette insérée se projette sans le robot,
 // dans tous les profils, et la disquette rendue revient à l'inventaire.
 import { expect, test, type Page } from '@playwright/test';
-import { approachPrompt, robotPosition, setProfile, stationFrame } from './helpers';
+import { approachPrompt, fixtureRoom, openTestRoom, robotPosition, setProfile, stationFrame } from './helpers';
 
 /** Heading from the robot towards a floor point. */
 async function headingTo(page: Page, x: number, z: number) {
@@ -34,7 +34,7 @@ async function changed(page: Page, before: Buffer, after: Buffer) {
 
 test('projecteur à disquette : la disquette insérée se projette sur le lecteur, rendue elle revient au robot', async ({ page }, info) => {
   test.setTimeout(process.env.CI ? 150_000 : 60_000);
-  await page.goto('./#/lab?scene=photo-projector');
+  await openTestRoom(page, fixtureRoom('salles/photo-projector'));
   const canvas = page.locator('canvas[data-robot-model]');
   await canvas.focus();
   const at = await stationFrame(page, [0, 1.2]);

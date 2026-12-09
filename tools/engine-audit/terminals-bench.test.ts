@@ -15,7 +15,7 @@ import { TICK_SECONDS } from '../../src/core/clock';
 import { type Room } from '../../src/content/room';
 import { roomSchema } from '../../src/content/room-migrations';
 import { lintTerminals } from '../../src/content/terminal-lint';
-import { terminalsLabRoom } from '../../src/content/terminals-lab';
+import { terminalsLabRoom } from '../../tests/fixtures/scenes/terminals-lab';
 import { roomFingerprint, simulateTick } from '../../src/runtime/replay';
 import { TerminalSimulator } from '../../src/runtime/terminal-sim';
 import { World } from '../../src/runtime/world';

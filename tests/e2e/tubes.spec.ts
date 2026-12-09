@@ -1,10 +1,11 @@
 // Câbles et tuyaux (docs/55, lot T0) : un seul appel de dessin pour tous les tubes du niveau, et
 // une salle qui s'ouvre quand même si leur module ne se télécharge pas.
 import { expect, test, type Page } from '@playwright/test';
+import { fixtureRoom, openTestRoom } from './helpers';
 
 /** Opens the qualification scene and returns its view once a frame is drawn. */
 async function open(page: Page) {
-  await page.goto('./?page=studio&scene=cables-et-tuyaux');
+  await openTestRoom(page, fixtureRoom('salles/cables-et-tuyaux'));
   const view = page.locator('canvas[data-robot-model]');
   await expect(view).toHaveAttribute('data-robot-position', /,/);
   await expect(view).toHaveAttribute('data-draw-calls', /\d+/);

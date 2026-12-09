@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fixture from '../src/content/reference.json';
 import { ROOM_SCHEMA_VERSION } from '../src/content/room';
 import { migrateRoom, roomSchema } from '../src/content/room-migrations';
-import { numberControlsRoom } from '../src/content/number-controls-lab';
+import { numberControlsRoom } from './fixtures/scenes/number-controls-lab';
 import { World } from '../src/runtime/world';
 
 /** The robot in front of a control (north of it, facing it). */

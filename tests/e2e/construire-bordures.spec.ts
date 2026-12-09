@@ -1,6 +1,7 @@
 // Lot TR-2 (docs/60 § 6) : bordures posées depuis « Tracés » du catalogue — rambarde, cordon,
 // plinthe, main courante — dans le maillage des tubes ; une rambarde solide arrête le robot.
 import { expect, test, type Locator } from '@playwright/test';
+import { fixtureRoom, openTestRoom } from './helpers';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -16,7 +17,7 @@ const path = async (view: Locator) => (await view.getAttribute('data-tube-path')
 
 test('bordures : rambarde et cordon posés depuis le catalogue, dans le maillage des tubes', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
-  await page.goto('./?page=studio&scene=cables-et-tuyaux&edit=1&atelier=construire');
+  await openTestRoom(page, fixtureRoom('salles/cables-et-tuyaux'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   await expect(view).toHaveAttribute('data-tubes', '828');
   const left = page.locator('[data-panel="left"]');
@@ -62,7 +63,7 @@ test('bordures : rambarde et cordon posés depuis le catalogue, dans le maillage
 
 test('balisage lumineux : veilleuses au sol et bandeau, un seul maillage non éclairé (lot TR-3)', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
-  await page.goto('./?page=studio&scene=cables-et-tuyaux&edit=1&atelier=construire');
+  await openTestRoom(page, fixtureRoom('salles/cables-et-tuyaux'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   await expect(view).toHaveAttribute('data-tubes', '828');
   await expect(view).toHaveAttribute('data-glow', '0');

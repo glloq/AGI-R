@@ -114,8 +114,8 @@ test('une sauvegarde d’un autre jeu n’est pas proposée : l’accueil le dit
 });
 
 test('les anciens liens du Studio et du Lab mènent sous studio/, avec leur scène', async ({ page }) => {
-  await page.goto('./?page=studio&scene=switch');
-  await expect(page).toHaveURL(/\/studio\/\?page=studio&scene=switch$/);
+  await page.goto('./?page=studio&scene=complexe');
+  await expect(page).toHaveURL(/\/studio\/\?page=studio&scene=complexe$/);
   await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
   await page.goto('./#/play');
   await expect(page).toHaveURL(/\/studio\/#\/play$/);

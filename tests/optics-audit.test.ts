@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { Entity } from '../src/content/room';
 import { createClosedRoom } from '../src/content/room-builder';
-import { photoDoubleMirrorRoom } from '../src/content/photo-optics-scenes';
+import { photoDoubleMirrorRoom } from './fixtures/scenes/photo-optics-scenes';
 import { opticalScene } from '../src/runtime/optics/elements';
 import { lights } from '../src/runtime/optics/photo-path';
 import { traceOptics } from '../src/runtime/optics/trace';

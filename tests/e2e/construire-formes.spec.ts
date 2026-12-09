@@ -1,12 +1,13 @@
 // Lot FP-1 (docs/61, ADR 0144) : formes paramétriques posées depuis le catalogue, leurs cotes
 // réglables dans l'inspecteur, construites à la demande et dessinées comme un modèle.
 import { expect, test } from '@playwright/test';
+import { fixtureRoom, openTestRoom } from './helpers';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
 test('formes : un engrenage posé depuis le catalogue garde ses cotes réglables', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
-  await page.goto('./?page=studio&scene=cables-et-tuyaux&edit=1&atelier=construire');
+  await openTestRoom(page, fixtureRoom('salles/cables-et-tuyaux'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   await expect(view).toHaveAttribute('data-tubes', /\d/);
   const left = page.locator('[data-panel="left"]');

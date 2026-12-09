@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import room from '../src/content/weight-lab.json';
+import room from './fixtures/scenes/weight-lab.json';
 import { World } from '../src/runtime/world';
 
 it('pousse par pas de 5 cm, détecte la masse sur la plaque et libère la porte', () => {

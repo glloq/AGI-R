@@ -1,6 +1,7 @@
 // Barre des capacités du robot (ADR 0087) : états, infobulle, changements en jeu, synchronisation
 // avec « Réglages niveau » du Lab et l'atelier « Automatiser ».
 import { expect, test, type Page } from '@playwright/test';
+import { fixtureRoom, openTestRoom } from './helpers';
 
 async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');
@@ -16,7 +17,7 @@ async function downloadRoom(page: Page) {
 const START = 'gripper:available camera:locked lamp:faulty';
 
 test('jeu : états au départ, infobulle, refus expliqué, terminal qui installe ; aucune écriture au repos', async ({ page }) => {
-  await page.goto('./?page=sandbox&scene=capacites');
+  await openTestRoom(page, fixtureRoom('salles/capacites'), { start: 'sandbox' });
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   const bar = page.locator('[data-capability-hud]');
@@ -85,7 +86,7 @@ test('jeu : états au départ, infobulle, refus expliqué, terminal qui installe
 });
 
 test('Lab : « Réglages niveau » règle les états de départ, l’essai les montre ; l’atelier lit l’action', async ({ page }) => {
-  await page.goto('./?page=studio&scene=capacites');
+  await openTestRoom(page, fixtureRoom('salles/capacites'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await expect(canvas).toHaveAttribute('data-capabilities', START);

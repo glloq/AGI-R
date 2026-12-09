@@ -2,7 +2,7 @@
 // phrase, bloc logique, fil tiré à la souris, fil coupé, sélection liée à la vue, valeurs en direct.
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { openFiles, selectEntity, switchMode } from './helpers';
+import { fixtureRoom, openFiles, openTestRoom, selectEntity, switchMode } from './helpers';
 
 const shots = process.env.AGI_R_AUTO_SHOTS;
 async function shot(page: Page, testInfo: { outputPath: (name: string) => string }, name: string) {
@@ -24,7 +24,7 @@ type Ports = Record<string, { out?: [number, number]; in: Record<string, [number
 
 test('atelier « Automatiser » : graphe du câblage, règle en phrase, bloc, fil tiré et coupé, valeurs en direct', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('./?page=sandbox&scene=lampe');
+  await openTestRoom(page, fixtureRoom('salles/lampe'), { start: 'sandbox' });
   const view = page.locator('canvas[data-robot-model]');
   await expect(view).toHaveAttribute('data-robot-position', /,/);
   const shell = page.locator('.studio-shell');
@@ -216,7 +216,10 @@ test('atelier « Automatiser » : graphe du câblage, règle en phrase, bloc, fi
 test('atelier « Automatiser » : une scène câblée s’ouvre en énigmes, à 1024 × 600 comme à 1440 × 900', async ({ page }) => {
   for (const [width, height] of [[1024, 600], [1440, 900]] as const) {
     await page.setViewportSize({ width, height });
-    await page.goto('./?page=sandbox&scene=logique');
+    // A fresh Studio at each size, as a direct link would give.
+    await page.goto('./?page=sandbox');
+    await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+    await openTestRoom(page, fixtureRoom('salles/logique'), { start: 'sandbox' });
     await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
     await switchMode(page);
     await page.locator('[data-automate-mode]').click();
@@ -244,7 +247,7 @@ test('atelier « Automatiser » : une scène câblée s’ouvre en énigmes, à 
 /** Opens the atelier on a scene of the Lab, in the editor. */
 async function openAtelier(page: Page, scene: string) {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`./?page=sandbox&scene=${scene}`);
+  await openTestRoom(page, fixtureRoom(`salles/${scene}`), { start: 'sandbox' });
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await switchMode(page);
   await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Automatiser' }).click();

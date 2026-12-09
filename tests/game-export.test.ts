@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findLabScene, labCatalog } from '../src/content/lab-catalog';
+import { findLabScene, labCatalog } from './fixtures/scenes/catalog';
 import { type Room } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
 import { gameTerminals } from '../src/content/terminals';

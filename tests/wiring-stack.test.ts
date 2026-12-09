@@ -7,8 +7,8 @@ import { ruleSentences, stackText, wiringWarnings } from '../src/content/wiring-
 import { ruleSources, type Rule } from '../src/content/wiring-rules';
 import { readStack, STACK, stackTimeline, type Stack, type StackStep } from '../src/content/wiring-stack';
 import { nextStackLabel, removeStack, rewriteStack, stackAction, stackIssue, stackOptions, writeStack } from '../src/content/wiring-stack-write';
-import { withLabObjectives } from '../src/content/sandbox-objectives';
-import { stackLabRoom } from '../src/content/stack-lab';
+import { withLabObjectives } from './fixtures/scenes/sandbox-objectives';
+import { stackLabRoom } from './fixtures/scenes/stack-lab';
 import { World } from '../src/runtime/world';
 import { animatedRoom, clipState, light, logic, prop, TICK, ticks, toggle } from './animation-helpers';
 

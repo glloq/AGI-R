@@ -1,6 +1,6 @@
 // Optique photographique (docs/27) : disquettes photo, photo d'une projection.
 import { expect, test, type Page } from '@playwright/test';
-import { aim, approachPrompt, east, face, followSignals, robotPosition, selectEntity, signalState, stationFrame, turnSteps, west, ROOM_SCHEMA_VERSION } from './helpers';
+import { aim, approachPrompt, east, face, fixtureRoom, followSignals, openTestRoom, robotPosition, ROOM_SCHEMA_VERSION, selectEntity, signalState, stationFrame, turnSteps, west } from './helpers';
 
 /** Heading from the robot towards a floor point. */
 async function headingTo(page: Page, x: number, z: number) {
@@ -10,7 +10,7 @@ async function headingTo(page: Page, x: number, z: number) {
 
 test('disquettes photo : la photo d’auteur ouvre le lecteur, une photo par disquette, protection et annulation', async ({ page }) => {
   test.setTimeout(process.env.CI ? 150_000 : 60_000);
-  await page.goto('./#/lab?scene=photo-floppy');
+  await openTestRoom(page, fixtureRoom('salles/photo-floppy'));
   const canvas = page.locator('canvas[data-robot-model]');
   await canvas.focus();
   const at = await stationFrame(page, [0, 0.8]);
@@ -57,7 +57,7 @@ test('disquettes photo : la photo d’auteur ouvre le lecteur, une photo par dis
 
 test('photo d’une projection : la photo de A projetée sur B garde l’image A et se cale sur l’écran C', async ({ page }) => {
   test.setTimeout(process.env.CI ? 150_000 : 60_000);
-  await page.goto('./#/lab?scene=photo-recursive');
+  await openTestRoom(page, fixtureRoom('salles/photo-recursive'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-imported-textures', /^[1-9]/);
   await canvas.focus();
@@ -114,7 +114,7 @@ test('disquette photo de la campagne : sa photo survit au rechargement du naviga
 });
 
 test('Studio : une disquette photo reçoit une photo d’auteur et une protection en écriture', async ({ page }) => {
-  await page.goto('./?page=studio&scene=photo-floppy');
+  await openTestRoom(page, fixtureRoom('salles/photo-floppy'));
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
   await selectEntity(page, 'photo-floppy-1-blank');
@@ -142,7 +142,7 @@ test('photo et miroir : la photo réfléchie atteint le lecteur caché, deux mir
   page.on('console', message => {
     if (message.type() === 'error' && /WebGLProgram|shader|GL_INVALID/i.test(message.text())) gpuErrors.push(message.text());
   });
-  await page.goto('./#/lab?scene=photo-mirror');
+  await openTestRoom(page, fixtureRoom('salles/photo-mirror'));
   const canvas = page.locator('canvas[data-robot-model]');
   await canvas.focus();
   const at = await stationFrame(page, [0, 0.8]);
@@ -164,7 +164,7 @@ test('photo et miroir : la photo réfléchie atteint le lecteur caché, deux mir
   await expect(page.locator('[data-trace]')).toContainText('door · actif');
   if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/photo-mirror.png` });
   // Two mirrors: the projector-sensitive sensor lights up.
-  await page.goto('./#/lab?scene=photo-double-mirror');
+  await openTestRoom(page, fixtureRoom('salles/photo-double-mirror'));
   await canvas.focus();
   const second = await stationFrame(page, [0, 0.6]);
   await page.keyboard.press('KeyQ');
@@ -184,7 +184,7 @@ test('photo et miroir : la photo réfléchie atteint le lecteur caché, deux mir
 });
 
 test('Studio : un capteur de lumière propose « voit le projecteur du robot »', async ({ page }) => {
-  await page.goto('./?page=studio&scene=photo-double-mirror');
+  await openTestRoom(page, fixtureRoom('salles/photo-double-mirror'));
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
   await selectEntity(page, 'photo-double-mirror-1-sensor');
@@ -199,7 +199,7 @@ test('lentilles : le laser se concentre au foyer, la photo s’étire par la len
   page.on('console', message => {
     if (message.type() === 'error' && /WebGLProgram|shader|GL_INVALID/i.test(message.text())) gpuErrors.push(message.text());
   });
-  await page.goto('./#/lab?scene=lens-convergent');
+  await openTestRoom(page, fixtureRoom('salles/lens-convergent'));
   const canvas = page.locator('canvas[data-robot-model]');
   await canvas.focus();
   const at = await stationFrame(page, [0.6, 1.2]);
@@ -212,7 +212,7 @@ test('lentilles : le laser se concentre au foyer, la photo s’étire par la len
   await expect(page.locator('[data-trace]')).toContainText('door · actif');
   if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/lens-convergent.png` });
   // Cylindrical lens: the photo stretched across lights both side sensors.
-  await page.goto('./#/lab?scene=lens-cylinder');
+  await openTestRoom(page, fixtureRoom('salles/lens-cylinder'));
   await canvas.focus();
   const cylinder = await stationFrame(page, [0, 1.0]);
   await face(page, await headingTo(page, ...cylinder(0.6, 0.6)));
@@ -251,12 +251,12 @@ test('filtre partiel, diaphragme et matrice photosensible', async ({ page }) => 
     await page.keyboard.press('p');
     await expect(canvas).toHaveAttribute('data-projection', 'visible');
   };
-  await page.goto('./#/lab?scene=photo-filter');
+  await openTestRoom(page, fixtureRoom('salles/photo-filter'));
   await photoNorth();
   await expect(canvas).toHaveAttribute('data-projections', /^direct;[a-z0-9-]*filter$/);
   await expect(page.locator('[data-trace]')).toContainText('door · actif');
   if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/photo-filter.png` });
-  await page.goto('./#/lab?scene=photo-matrix');
+  await openTestRoom(page, fixtureRoom('salles/photo-matrix'));
   // While the robot aims, its beam sweeps the sensors of the station next door: their lines fill
   // the twelve-line trace and push the door's line out (one run in four). Follow each state instead.
   await followSignals(page);
@@ -275,7 +275,7 @@ test('séparateur et prisme : deux détecteurs à la fois, les couleurs du laser
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   const canvas = page.locator('canvas[data-robot-model]');
   for (const scene of ['beam-splitter', 'optical-prism']) {
-    await page.goto(`./#/lab?scene=${scene}`);
+    await openTestRoom(page, fixtureRoom(`salles/${scene}`));
     await canvas.focus();
     const at = await stationFrame(page, [0.6, 1.2]);
     await face(page, await headingTo(page, ...at(0.35, 1.3)));
@@ -291,7 +291,7 @@ test('séparateur et prisme : deux détecteurs à la fois, les couleurs du laser
 test('banc optique : cardan sur deux axes et chariot de lentille sur le rail', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   const canvas = page.locator('canvas[data-robot-model]');
-  await page.goto('./#/lab?scene=optical-bench');
+  await openTestRoom(page, fixtureRoom('salles/optical-bench'));
   await canvas.focus();
   const at = await stationFrame(page, [0, 1.5]);
   await approachPrompt(page, await headingTo(page, ...at(-0.65, 0.75)), 'E · Interrupteur du laser');

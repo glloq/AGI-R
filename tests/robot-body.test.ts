@@ -61,7 +61,7 @@ test('la batterie se vide en roulant et avec la lampe, puis bloque déplacements
 });
 
 test('la démo Bureaux, sur batterie limitée, se vide à errer et arrête le robot', async () => {
-  const { bureauxRoom } = await import('../src/content/demos/bureaux');
+  const { bureauxRoom } = await import('./fixtures/scenes/demos/bureaux');
   const wander = new World(bureauxRoom());
   let ticks = 0;
   for (; ticks < 30 * 600 && !wander.body.empty; ticks++) wander.drive(1, ticks % 120 < 60 ? 1 : -1, 1 / 30);

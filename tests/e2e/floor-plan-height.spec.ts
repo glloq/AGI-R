@@ -1,7 +1,7 @@
 // Hauteur des pièces (PL-15, docs/57 § 2.3e) : dans le plan, « Plafond » dans la barre d'une pièce ;
 // dans l'inspecteur 3D, « Plafond (m) » d'un sol choisi.
 import { expect, test, type Page } from '@playwright/test';
-import { selectEntity } from './helpers';
+import { fixtureRoom, openTestRoom, selectEntity } from './helpers';
 
 async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');
@@ -16,9 +16,7 @@ async function downloadRoom(page: Page) {
 test('plan : la hauteur sous plafond d’une pièce, dans le plan puis dans l’inspecteur', async ({ page }) => {
   test.setTimeout(process.env.CI ? 120_000 : 60_000);
   // One room of 6 × 5 m (x −3..3, z −2.5..2.5), 2,6 m high.
-  await page.goto('./?page=studio&scene=lampe');
-  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('button', { name: 'Éditer' }).click();
+  await openTestRoom(page, fixtureRoom('salles/lampe'), { edit: true });
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
   const plan = dialog.locator('canvas[data-plan-canvas]');

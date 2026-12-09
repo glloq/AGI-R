@@ -1,9 +1,9 @@
 // Player et campagne.
 import { expect, test } from '@playwright/test';
-import { west, face, approachPrompt, driveUntil, goTo, faceTowards, pushUntil, robotPosition, turnSteps, untilPlayable } from './helpers';
+import { approachPrompt, driveUntil, face, faceTowards, fixtureRoom, goTo, openTestRoom, pushUntil, robotPosition, turnSteps, untilPlayable, west } from './helpers';
 
 test('joue la liaison et passe de Lab à Player avec un seul canvas', async ({ page }) => {
-  await page.goto('./?page=studio&scene=switch');
+  await openTestRoom(page, fixtureRoom('salles/switch'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toBeVisible();
   await expect(page.locator('[data-hud]')).toContainText(/\d+ appels/);
@@ -276,37 +276,36 @@ test('visite l’annexe du Player et retraverse la porte déjà ouverte', async 
 });
 
 test('joue une salle de démo sans aucun outil du Lab', async ({ page }) => {
-  await page.goto('./?page=jouer&scene=switch');
+  await page.goto('./?page=jouer&scene=complexe');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Interrupteur et porte');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Complexe');
   // Only the game's buttons: notebook, restart, help, settings.
   await expect(page.locator('.game-actions button')).toHaveText(['Carnet (N)', 'Recommencer', 'Aide', 'Réglages']);
   await expect(page.locator('[data-edit-mode], [data-open-load], [data-open-export], [data-open-why]')).toHaveCount(0);
   await canvas.focus();
-  await approachPrompt(page, -Math.PI / 4, /E · Interrupteur$/);
   await page.getByRole('button', { name: 'Recommencer' }).click();
   await expect(canvas).toHaveCount(1);
 });
 
 test('ouvre le Lab directement en édition avec edit=1', async ({ page }) => {
-  await page.goto('./?page=studio&scene=reveil&edit=1');
+  await page.goto('./?page=studio&scene=complexe&edit=1');
   await expect(page.locator('[data-edit-mode]')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('ouvre le Lab directement dans un atelier avec atelier=… ; un nom inconnu est signalé', async ({ page }) => {
-  await page.goto('./?page=studio&scene=reveil&atelier=meshs');
+  await page.goto('./?page=studio&scene=complexe&atelier=meshs');
   await expect(page.locator('[data-edit-mode]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-mesh-dock]')).toBeVisible();
-  await page.goto('./?page=studio&scene=reveil&atelier=animer');
+  await page.goto('./?page=studio&scene=complexe&atelier=animer');
   await expect(page.locator('[data-animate-mode]')).toHaveAttribute('aria-pressed', 'true');
-  await page.goto('./?page=studio&scene=reveil&atelier=constructor');
+  await page.goto('./?page=studio&scene=complexe&atelier=constructor');
   await expect(page.locator('[data-edit-mode]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-edit-status]')).toContainText('Atelier « constructor » inconnu');
 });
 
 test('page joueur : pas de bouton d’exposition ; le clic droit allume la lampe du robot, sans bouger la caméra', async ({ page }) => {
-  await page.goto('./?page=jouer&scene=reveil');
+  await page.goto('./?page=jouer&scene=complexe');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await expect(canvas).toHaveAttribute('data-robot-lamp', 'off');
@@ -332,8 +331,8 @@ test('page joueur : pas de bouton d’exposition ; le clic droit allume la lampe
   expect(await camera()).toEqual(before);
 });
 
-test('page joueur : le clic droit respecte la capacité « Lampe » du niveau', async ({ page }) => {
-  await page.goto('./?page=jouer&scene=hangar');
+test('le clic droit respecte la capacité « Lampe » du niveau', async ({ page }) => {
+  await openTestRoom(page, fixtureRoom('salles/hangar'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   const box = (await canvas.boundingBox())!;

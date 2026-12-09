@@ -2,8 +2,8 @@
 
 Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers source (pas de la documentation). Ne pas modifier à la main.
 
-- 565 modules TypeScript, 130458 lignes.
-- Arêtes entre modules : 1727 statiques, 239 dynamiques (`import()`), 564 de types seuls (effacées au build).
+- 517 modules TypeScript, 126219 lignes.
+- Arêtes entre modules : 1614 statiques, 152 dynamiques (`import()`), 520 de types seuls (effacées au build).
 - Cycles d’imports statiques : **0**.
 - Frontières de couches franchies : **0**.
 
@@ -14,8 +14,8 @@ flowchart LR
   racine["(racine)<br/>2 modules · 86 lignes"]
   apps["apps<br/>151 modules · 45661 lignes"]
   audio["audio<br/>2 modules · 209 lignes"]
-  content["content<br/>209 modules · 36512 lignes"]
-  core["core<br/>11 modules · 1158 lignes"]
+  content["content<br/>161 modules · 32272 lignes"]
+  core["core<br/>11 modules · 1159 lignes"]
   geometry["geometry<br/>13 modules · 3834 lignes"]
   loading["loading<br/>20 modules · 1102 lignes"]
   rendering["rendering<br/>103 modules · 27633 lignes"]
@@ -75,12 +75,12 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 
 | Entrée | Fichier | Modules | Lignes | Atteint three |
 |---|---|---|---|---|
-| game | `game.ts` | 186 | 38886 | oui |
-| player | `apps/play.ts` | 187 | 40978 | oui |
-| lab | `apps/lab.ts` | 197 | 43208 | oui |
-| studio2d | `apps/studio.ts` | 81 | 18848 | oui |
-| benchmark | `apps/benchmark.ts` | 171 | 37723 | oui |
-| session | `apps/session.ts` | 166 | 36927 | oui |
+| game | `game.ts` | 186 | 38882 | oui |
+| player | `apps/play.ts` | 187 | 40974 | oui |
+| lab | `apps/lab.ts` | 196 | 42996 | oui |
+| studio2d | `apps/studio.ts` | 80 | 18636 | oui |
+| benchmark | `apps/benchmark.ts` | 170 | 37512 | oui |
+| session | `apps/session.ts` | 166 | 36923 | oui |
 | boot | `main.ts` | 6 | 407 | non |
 
 ## Modules les plus gros
@@ -96,10 +96,10 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | `apps/animation-editor/index.ts` | 1596 | 32 | 1 |
 | `apps/automation-editor/reactions-panel.ts` | 1550 | 20 | 1 |
 | `apps/object-panel.ts` | 1525 | 29 | 1 |
-| `content/room.ts` | 1369 | 18 | 55 |
+| `content/room.ts` | 1365 | 18 | 52 |
 | `runtime/terminal-engine.ts` | 1334 | 3 | 2 |
 | `apps/floor-plan-dialog.ts` | 1278 | 16 | 1 |
-| `content/floor-plan.ts` | 1254 | 5 | 16 |
+| `content/floor-plan.ts` | 1254 | 5 | 14 |
 | `apps/mesh-editor/viewport.ts` | 1192 | 12 | 1 |
 | `apps/automation-editor/index.ts` | 1186 | 21 | 1 |
 | `runtime/animation/engine.ts` | 980 | 3 | 2 |
@@ -117,9 +117,7 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 
 | Fichier | Importé par |
 |---|---|
-| `content/room.ts` | 55 |
-| `content/room-migrations.ts` | 46 |
-| `content/room-builder.ts` | 38 |
+| `content/room.ts` | 52 |
 | `content/asset-kit.ts` | 30 |
 | `apps/dom.ts` | 29 |
 | `rendering/kit/mesher.ts` | 29 |
@@ -130,8 +128,10 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | `content/surface-materials.ts` | 20 |
 | `content/level-settings.ts` | 19 |
 | `geometry/mesh.ts` | 19 |
-| `content/animation/schema.ts` | 18 |
 | `content/model-manifest.ts` | 18 |
+| `content/room-edit.ts` | 18 |
+| `content/validation-messages.ts` | 18 |
+| `apps/layout.ts` | 17 |
 
 ## Cycles
 
@@ -141,7 +141,7 @@ Aucun.
 
 Aucune.
 
-## Imports dynamiques (239)
+## Imports dynamiques (152)
 
 - `apps/active-kit.ts ⇢ rendering/kit/pack.ts`
 - `apps/active-kit.ts ⇢ rendering/kit/pack.ts`
@@ -246,100 +246,13 @@ Aucune.
 - `apps/studio.ts ⇢ rendering/glb.ts`
 - `apps/studio.ts ⇢ rendering/glb.ts`
 - `apps/studio.ts ⇢ rendering/kit/pack.ts`
-- `content/asset-galleries.ts ⇢ content/sandbox-objectives.ts`
 - `content/asset-gallery-specs.ts ⇢ content/kit-gallery.ts`
 - `content/asset-gallery-specs.ts ⇢ content/puzzle-basics-lab.ts`
 - `content/asset-gallery-specs.ts ⇢ content/speaker-lab.ts`
 - `content/asset-gallery-specs.ts ⇢ content/surveillance-lab.ts`
-- `content/lab-catalog.ts ⇢ content/animation-scenes.ts`
-- `content/lab-catalog.ts ⇢ content/animation-scenes.ts`
-- `content/lab-catalog.ts ⇢ content/animation-scenes.ts`
-- `content/lab-catalog.ts ⇢ content/animation-scenes.ts`
-- `content/lab-catalog.ts ⇢ content/animation-scenes.ts`
-- `content/lab-catalog.ts ⇢ content/animation-scenes.ts`
-- `content/lab-catalog.ts ⇢ content/animation-stress.ts`
-- `content/lab-catalog.ts ⇢ content/archives-lab.ts`
-- `content/lab-catalog.ts ⇢ content/archives-lab.ts`
-- `content/lab-catalog.ts ⇢ content/asset-galleries.ts`
-- `content/lab-catalog.ts ⇢ content/asset-galleries.ts`
-- `content/lab-catalog.ts ⇢ content/automation-blocks-lab.ts`
-- `content/lab-catalog.ts ⇢ content/capabilities-lab.ts`
-- `content/lab-catalog.ts ⇢ content/climbing-duct-lab.ts`
-- `content/lab-catalog.ts ⇢ content/combination-lab.ts`
-- `content/lab-catalog.ts ⇢ content/demos/bureaux.ts`
-- `content/lab-catalog.ts ⇢ content/demos/hangar.ts`
-- `content/lab-catalog.ts ⇢ content/demos/optique.ts`
-- `content/lab-catalog.ts ⇢ content/demos/reveil.ts`
-- `content/lab-catalog.ts ⇢ content/door-gallery-2-lab.ts`
-- `content/lab-catalog.ts ⇢ content/door-gallery-lab.ts`
-- `content/lab-catalog.ts ⇢ content/duct-plan-lab.ts`
-- `content/lab-catalog.ts ⇢ content/floor-lines-lab.ts`
-- `content/lab-catalog.ts ⇢ content/focus-lab.ts`
-- `content/lab-catalog.ts ⇢ content/heights-room.ts`
-- `content/lab-catalog.ts ⇢ content/interior-plan-lab.ts`
 - `content/lab-catalog.ts ⇢ content/maps/complexe.ts`
 - `content/lab-catalog.ts ⇢ content/maps/noir.ts`
-- `content/lab-catalog.ts ⇢ content/mesh-config-lab.ts`
-- `content/lab-catalog.ts ⇢ content/mood-lab.ts`
-- `content/lab-catalog.ts ⇢ content/motions-lab.ts`
-- `content/lab-catalog.ts ⇢ content/number-controls-lab.ts`
-- `content/lab-catalog.ts ⇢ content/outside-duct-lab.ts`
-- `content/lab-catalog.ts ⇢ content/physics-lab.ts`
-- `content/lab-catalog.ts ⇢ content/portal-plan-lab.ts`
-- `content/lab-catalog.ts ⇢ content/presentation-maps.ts`
-- `content/lab-catalog.ts ⇢ content/presentation-maps.ts`
-- `content/lab-catalog.ts ⇢ content/presentation-maps.ts`
-- `content/lab-catalog.ts ⇢ content/presentation-maps.ts`
-- `content/lab-catalog.ts ⇢ content/presentation-maps.ts`
-- `content/lab-catalog.ts ⇢ content/presentation-maps.ts`
-- `content/lab-catalog.ts ⇢ content/presentation-maps.ts`
-- `content/lab-catalog.ts ⇢ content/presentation-maps.ts`
-- `content/lab-catalog.ts ⇢ content/presentation-maps.ts`
-- `content/lab-catalog.ts ⇢ content/presentation-maps.ts`
-- `content/lab-catalog.ts ⇢ content/presentation-maps.ts`
-- `content/lab-catalog.ts ⇢ content/presentation-maps.ts`
-- `content/lab-catalog.ts ⇢ content/presentation-maps.ts`
-- `content/lab-catalog.ts ⇢ content/push-lab.ts`
-- `content/lab-catalog.ts ⇢ content/raised-duct-lab.ts`
-- `content/lab-catalog.ts ⇢ content/raised-floor-lab.ts`
-- `content/lab-catalog.ts ⇢ content/reactions-lab.ts`
-- `content/lab-catalog.ts ⇢ content/robot-arm-lab.ts`
-- `content/lab-catalog.ts ⇢ content/robot-modes-lab.ts`
 - `content/lab-catalog.ts ⇢ content/sandbox-objectives.ts`
-- `content/lab-catalog.ts ⇢ content/single-lamp-room.ts`
-- `content/lab-catalog.ts ⇢ content/stack-lab.ts`
-- `content/lab-catalog.ts ⇢ content/terminals-lab.ts`
-- `content/lab-catalog.ts ⇢ content/tubes-lab.ts`
-- `content/presentation-maps.ts ⇢ content/console-lab.ts`
-- `content/presentation-maps.ts ⇢ content/elevator-lab.ts`
-- `content/presentation-maps.ts ⇢ content/lab-prefab-scenes.ts`
-- `content/presentation-maps.ts ⇢ content/lab-prefab-scenes.ts`
-- `content/presentation-maps.ts ⇢ content/lab-prefab-scenes.ts`
-- `content/presentation-maps.ts ⇢ content/lab-prefab-scenes.ts`
-- `content/presentation-maps.ts ⇢ content/lab-prefab-scenes.ts`
-- `content/presentation-maps.ts ⇢ content/lab-prefab-scenes.ts`
-- `content/presentation-maps.ts ⇢ content/lens-scenes.ts`
-- `content/presentation-maps.ts ⇢ content/lens-scenes.ts`
-- `content/presentation-maps.ts ⇢ content/lens-scenes.ts`
-- `content/presentation-maps.ts ⇢ content/lens-scenes.ts`
-- `content/presentation-maps.ts ⇢ content/lens-scenes.ts`
-- `content/presentation-maps.ts ⇢ content/lens-scenes.ts`
-- `content/presentation-maps.ts ⇢ content/lens-scenes.ts`
-- `content/presentation-maps.ts ⇢ content/lens-scenes.ts`
-- `content/presentation-maps.ts ⇢ content/lens-scenes.ts`
-- `content/presentation-maps.ts ⇢ content/lighting-lab.ts`
-- `content/presentation-maps.ts ⇢ content/mask-scenes.ts`
-- `content/presentation-maps.ts ⇢ content/mask-scenes.ts`
-- `content/presentation-maps.ts ⇢ content/mask-scenes.ts`
-- `content/presentation-maps.ts ⇢ content/materials-lab.ts`
-- `content/presentation-maps.ts ⇢ content/photo-optics-scenes.ts`
-- `content/presentation-maps.ts ⇢ content/photo-optics-scenes.ts`
-- `content/presentation-maps.ts ⇢ content/photo-optics-scenes.ts`
-- `content/presentation-maps.ts ⇢ content/photo-optics-scenes.ts`
-- `content/presentation-maps.ts ⇢ content/photo-optics-scenes.ts`
-- `content/presentation-maps.ts ⇢ content/photo-optics-scenes.ts`
-- `content/presentation-maps.ts ⇢ content/sandbox-objectives.ts`
-- `content/presentation-maps.ts ⇢ content/terrain-lab.ts`
 - `loading/author-pictures.ts ⇢ content/poster-library.ts`
 - `loading/author-pictures.ts ⇢ loading/texture-store.ts`
 - `loading/texture-store.ts ⇢ loading/webp-optimizer.ts`

@@ -2,10 +2,10 @@
 // by the world while the level is tested, and explained by « Pourquoi ? ».
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { approachPrompt, ROOM_SCHEMA_VERSION } from './helpers';
+import { approachPrompt, fixtureRoom, openTestRoom, ROOM_SCHEMA_VERSION } from './helpers';
 
 test('Lab : un objectif écrit dans les réglages est suivi en essai et expliqué par « Pourquoi ? »', async ({ page }) => {
-  await page.goto('./?page=studio&scene=switch');
+  await openTestRoom(page, fixtureRoom('salles/switch'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   const why = page.getByRole('button', { name: 'Pourquoi ?' });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pushLabRoom } from '../src/content/push-lab';
+import { pushLabRoom } from './fixtures/scenes/push-lab';
 import { World } from '../src/runtime/world';
 
 const TICK = 1 / 30;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { moodRoom } from '../src/content/mood-lab';
+import { moodRoom } from './fixtures/scenes/mood-lab';
 import { type Room } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
 import { lintTerminals } from '../src/content/terminal-lint';
