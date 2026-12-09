@@ -1,11 +1,11 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 563,
- "lines": 129560,
+ "modules": 566,
+ "lines": 130000,
  "edges": {
-  "static": 1715,
-  "type": 563,
-  "dynamic": 235
+  "static": 1726,
+  "type": 567,
+  "dynamic": 236
  },
  "folders": [
   {
@@ -15,8 +15,8 @@
   },
   {
    "folder": "apps",
-   "modules": 152,
-   "lines": 45730
+   "modules": 153,
+   "lines": 45839
   },
   {
    "folder": "audio",
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 207,
-   "lines": 35856
+   "modules": 209,
+   "lines": 36187
   },
   {
    "folder": "core",
@@ -79,7 +79,7 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 390,
+   "static": 393,
    "type": 106,
    "dynamic": 13
   },
@@ -115,7 +115,7 @@
    "from": "apps",
    "to": "runtime",
    "static": 59,
-   "type": 27,
+   "type": 28,
    "dynamic": 1
   },
   {
@@ -257,15 +257,21 @@
   },
   {
    "file": "apps/automation-editor/reactions-panel.ts",
-   "lines": 1583,
+   "lines": 1584,
    "fanOut": 22,
    "fanIn": 1
   },
   {
    "file": "apps/object-panel.ts",
-   "lines": 1517,
+   "lines": 1521,
    "fanOut": 28,
    "fanIn": 1
+  },
+  {
+   "file": "content/room.ts",
+   "lines": 1336,
+   "fanOut": 18,
+   "fanIn": 56
   },
   {
    "file": "runtime/terminal-engine.ts",
@@ -274,26 +280,20 @@
    "fanIn": 2
   },
   {
-   "file": "content/room.ts",
-   "lines": 1330,
-   "fanOut": 18,
-   "fanIn": 56
-  },
-  {
    "file": "content/floor-plan.ts",
-   "lines": 1223,
+   "lines": 1234,
    "fanOut": 5,
    "fanIn": 16
   },
   {
    "file": "apps/automation-editor/index.ts",
-   "lines": 1222,
+   "lines": 1223,
    "fanOut": 22,
    "fanIn": 1
   },
   {
    "file": "apps/floor-plan-dialog.ts",
-   "lines": 1192,
+   "lines": 1210,
    "fanOut": 16,
    "fanIn": 1
   },
@@ -548,6 +548,7 @@
   "content/lab-catalog.ts ⇢ content/asset-galleries.ts",
   "content/lab-catalog.ts ⇢ content/automation-blocks-lab.ts",
   "content/lab-catalog.ts ⇢ content/capabilities-lab.ts",
+  "content/lab-catalog.ts ⇢ content/climbing-duct-lab.ts",
   "content/lab-catalog.ts ⇢ content/combination-lab.ts",
   "content/lab-catalog.ts ⇢ content/demos/bureaux.ts",
   "content/lab-catalog.ts ⇢ content/demos/hangar.ts",
@@ -666,7 +667,7 @@
  "reach": {
   "game": {
    "modules": 186,
-   "lines": 38799,
+   "lines": 38805,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -859,7 +860,7 @@
   },
   "player": {
    "modules": 187,
-   "lines": 40548,
+   "lines": 40697,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1053,7 +1054,7 @@
   },
   "lab": {
    "modules": 197,
-   "lines": 42733,
+   "lines": 42892,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1257,7 +1258,7 @@
   },
   "studio2d": {
    "modules": 78,
-   "lines": 18127,
+   "lines": 18143,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1342,7 +1343,7 @@
   },
   "benchmark": {
    "modules": 171,
-   "lines": 37639,
+   "lines": 37647,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1520,7 +1521,7 @@
   },
   "session": {
    "modules": 166,
-   "lines": 36850,
+   "lines": 36856,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -3112,6 +3113,10 @@
      "kind": "type"
     },
     {
+     "to": "content/rule-conversion.ts",
+     "kind": "static"
+    },
+    {
      "to": "content/wiring-edit.ts",
      "kind": "static"
     },
@@ -3192,6 +3197,10 @@
     },
     {
      "to": "content/wiring-edit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/rule-conversion.ts",
      "kind": "static"
     },
     {
@@ -7081,8 +7090,25 @@
      "kind": "type"
     },
     {
+     "to": "apps/why-reactions.ts",
+     "kind": "static"
+    },
+    {
      "to": "apps/why.ts",
      "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/why-reactions.ts",
+   "imports": [
+    {
+     "to": "content/reaction-words.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/world.ts",
+     "kind": "type"
     }
    ]
   },
@@ -7681,6 +7707,23 @@
     },
     {
      "to": "content/kit-catalog.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "content/climbing-duct-lab.ts",
+   "imports": [
+    {
+     "to": "content/demos/demo-kit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/floor-plan-data.ts",
      "kind": "static"
     },
     {
@@ -8480,6 +8523,10 @@
     },
     {
      "to": "content/outside-duct-lab.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/climbing-duct-lab.ts",
      "kind": "dynamic"
     },
     {
@@ -10097,6 +10144,39 @@
   {
    "file": "content/route-schema.ts",
    "imports": []
+  },
+  {
+   "file": "content/rule-conversion.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/reactions.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/reaction-words.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/wiring-reading.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/wiring-edit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/wiring-stack.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/wiring-stack-write.ts",
+     "kind": "static"
+    }
+   ]
   },
   {
    "file": "content/sandbox-objectives.ts",

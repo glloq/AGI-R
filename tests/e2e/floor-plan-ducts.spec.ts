@@ -119,6 +119,38 @@ test('plan : un conduit qui sort de la pièce, passe dehors et revient (PL-10d),
   expect(ids).toContain('plan-duct-conduit-1-zone-2');
 });
 
+test('plan : un conduit qui monte puis redescend, réglé point par point (PL-14a)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 120_000 : 45_000);
+  await page.goto('./?page=studio&scene=lampe');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
+  const plan = dialog.locator('canvas[data-plan-canvas]');
+  await plan.focus();
+  await page.keyboard.press('d');
+  const box = (await plan.boundingBox())!;
+  const scale = Math.min(box.width / 10, box.height / 9);
+  const click = async (x: number, z: number) => page.mouse.click(box.x + box.width / 2 + x * scale, box.y + box.height / 2 + z * scale);
+  await click(-2.5, 1);
+  await click(0.5, 1);
+  await click(0.5, -1.5);
+  await page.keyboard.press('Enter');
+  await expect(plan).toHaveAttribute('data-plan-selection', 'duct:conduit-1');
+  const bar = dialog.locator('[data-plan-context]');
+  await bar.locator('summary', { hasText: 'Plus…' }).click();
+  await bar.locator('[data-plan-duct-level="1"]').selectOption('0.25');
+  await expect(plan).toHaveAttribute('data-plan-valid', 'true');
+  await expect(dialog.locator('[data-plan-context] [data-plan-duct-elevation-of]')).toHaveValue('');
+  if (process.env.AGI_R_SAVE_PHOTOS) await dialog.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/plan-duct-levels.png` });
+  await dialog.getByRole('button', { name: 'Appliquer à la salle en cours' }).click();
+  await expect(dialog).toBeHidden();
+  const room = await downloadRoom(page);
+  expect(room.floorPlan.ducts).toEqual([{ id: 'conduit-1', points: [[-2.5, 1], [0.5, 1], [0.5, -1.5]], levels: [0, 0.25, 0] }]);
+  const ids = (room.entities as { id: string; shape?: string }[]);
+  expect(ids.filter(item => item.id.startsWith('plan-duct-conduit-1-climb-')).map(item => item.shape)).toEqual(['ramp', 'ramp']);
+});
+
 test('conduit joué : R-01 debout bute, replié il entre et voit par ses yeux, la vue revient en sortant', async ({ page }) => {
   test.setTimeout(process.env.CI ? 240_000 : 120_000);
   await page.clock.install({ time: new Date('2026-12-08T12:00:00Z') });

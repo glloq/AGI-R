@@ -6,6 +6,7 @@ import { floorPlanSchema, ROOM_SCHEMA_VERSION, type Entity, type FloorPlan } fro
 import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 import { World } from '../src/runtime/world';
 import { outsideDuctPlan } from '../src/content/outside-duct-lab';
+import { climbingDuctPlan } from '../src/content/climbing-duct-lab';
 
 /** Two rooms (x −3..3 and 3..7, z −2.5..2.5), a low passage of 60 × 50 cm at x = 3, z = 1.5. */
 const twoRooms = (ducts: FloorPlan['ducts'] = [], width = 0.6): FloorPlan => {
@@ -380,5 +381,77 @@ describe('conduits hors des pièces (PL-10d)', () => {
     expect(inside).toBe(true);
     expect(world.player[0]).toBeGreaterThan(3.7);
     expect(world.player[2]).toBeGreaterThan(1.9);
+  });
+});
+
+describe('conduits qui montent et descendent (PL-14a)', () => {
+  /** Three rooms in a row (x −3..3, 3..7, 7..12, z −2.5..2.5), no opening. */
+  const three = () => {
+    const base = singleRoomPlan(6, 5);
+    return floorPlanSchema.parse({ ...base, rooms: [...base.rooms, { ...base.rooms[0]!, id: 'piece-2', label: 'Milieu', x: 3, width: 4 }, { ...base.rooms[0]!, id: 'piece-3', label: 'Est', x: 7, width: 5 }], doors: [] });
+  };
+  const drive = (plan: FloorPlan, until: number) => {
+    const base = floorPlanRoom(plan, 'conduit', 'Conduit');
+    const world = new World(roomSchema.parse({ ...base, settings: { ...base.settings, robotModes: { allowed: ['compact', 'tall'], start: 'compact' } } }));
+    world.player[0] = -2.6;
+    world.player[2] = 1.5;
+    let [highest, inside] = [0, false];
+    for (let i = 0; i < 900 && world.player[0] < until; i++) {
+      world.step(1, 0, 1 / 30);
+      highest = Math.max(highest, world.player[1]);
+      inside ||= world.inDuct;
+    }
+    return { world, highest, inside };
+  };
+
+  it('schéma v70 : une hauteur à chaque point ; un point entre deux côtés alignés reste', () => {
+    expect(ROOM_SCHEMA_VERSION).toBeGreaterThanOrEqual(70);
+    const result = interpretDuct(three(), [[-2, 1.5], [5, 1.5], [11.4, 1.5]], undefined, DUCT.height, 0, { levels: [0, 0.5, 0] });
+    expect(result).toMatchObject({ kind: 'duct', passages: 2 });
+    if (result.kind !== 'duct') return;
+    expect(result.plan.ducts[0]).toEqual({ id: 'conduit-1', points: [[-2, 1.5], [5, 1.5], [11.4, 1.5]], levels: [0, 0.5, 0] });
+    expect(checkFloorPlan(result.plan)).toEqual([]);
+    // The low passages open to the top of the duct where it crosses them: past its climb, at 0.5 m.
+    expect(result.plan.doors.map(door => [door.x, door.height])).toEqual([[3, 0.84], [7, 0.84]]);
+  });
+
+  it('monte au milieu d’un côté par des marches, redescend ; les parois suivent ; R-01 replié passe d’une salle à l’autre', () => {
+    const result = interpretDuct(three(), [[-2, 1.5], [5, 1.5], [11.4, 1.5]], undefined, DUCT.height, 0, { levels: [0, 0.5, 0] });
+    if (result.kind !== 'duct') throw new Error(result.kind === 'invalid' ? result.reason : 'conduit');
+    expect(checkFloorPlan(result.plan)).toEqual([]);
+    const entities = floorPlanEntities(result.plan);
+    const climbs = entities.filter(item => item.id.startsWith('plan-duct-conduit-1-climb-'));
+    expect(climbs.map(item => [item.id, item.shape, item.slope])).toEqual([['plan-duct-conduit-1-climb-1', 'stairs', '+x'], ['plan-duct-conduit-1-climb-2', 'stairs', '-x']]);
+    expect(climbs[0]!.size[1]).toBe(0.5);
+    // At x = 5 the inside floor is at 0.5 m: a socle under it, a roof at 0.84.
+    const at5 = entities.filter(item => item.id.startsWith('plan-duct-') && box(item).min[0]! <= 5 && box(item).max[0]! >= 5 && box(item).min[2]! < 1.5 && box(item).max[2]! > 1.5);
+    expect(at5.some(item => item.label.startsWith('Socle') && item.size[1] === 0.5)).toBe(true);
+    expect(at5.some(item => item.label.startsWith('Toit') && Math.abs(item.position[1] - (0.84 + DUCT.shell / 2)) < 1e-6)).toBe(true);
+    const walls = entities.filter(item => item.id.startsWith('plan-duct-') && item.structure === 'wall');
+    for (const a of walls) for (const b of walls.filter(item => item !== a)) expect(overlap(a, b), `${a.id} / ${b.id}`).toBe(false);
+    const { world, highest, inside } = drive(result.plan, 11.6);
+    expect(inside).toBe(true);
+    expect(highest).toBeGreaterThan(0.45);
+    expect(world.player[0]).toBeGreaterThan(11.5);
+    expect(world.player[1]).toBeLessThan(0.05);
+  });
+
+  it('refuse une pente dans un mur, un côté trop court, une sortie par le sol d’un conduit qui monte', () => {
+    const problem = (plan: FloorPlan) => checkFloorPlan(plan).join(' ');
+    const base = interpretDuct(three(), [[-2, 1.5], [5, 1.5], [11.4, 1.5]]);
+    if (base.kind !== 'duct') throw new Error('conduit');
+    // From x = 1 to 5 the middle is x = 3: the wall between the first two rooms.
+    expect(problem({ ...base.plan, ducts: [{ ...base.plan.ducts[0]!, points: [[1, 1.5], [5, 1.5]], levels: [0, 0.3] }] })).toMatch(/dans un mur/);
+    expect(problem({ ...base.plan, ducts: [{ ...base.plan.ducts[0]!, points: [[4, 1.5], [5, 1.5], [11.4, 1.5]], levels: [0, 0.3, 0.3] }] })).toMatch(/trop court/);
+    expect(problem({ ...base.plan, ducts: [{ ...base.plan.ducts[0]!, levels: [0, 0.5] }] })).toMatch(/une hauteur pour chacun/);
+  });
+
+  it('la scène « conduit en pente » est valide ; R-01 replié la traverse', () => {
+    const plan = floorPlanSchema.parse(climbingDuctPlan());
+    expect(checkFloorPlan(plan)).toEqual([]);
+    const { world, highest, inside } = drive(plan, 11.6);
+    expect(inside).toBe(true);
+    expect(highest).toBeGreaterThan(0.45);
+    expect(world.player[0]).toBeGreaterThan(11.5);
   });
 });

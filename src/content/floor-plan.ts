@@ -323,11 +323,22 @@ const MIN_HEADROOM = 1.2;
  * A room given another ceiling height (PL-15), in metres within 2 to 8; the plan's height clears
  * the room's own.
  */
-export function withRoomHeight<T extends { height?: number | undefined }>(plan: Pick<FloorPlan, 'height'>, room: T, value: number): T {
-  const height = Math.round(Math.min(8, Math.max(2, Number.isFinite(value) ? value : plan.height)) * 100) / 100;
+export function withRoomHeight<T extends { height?: number | undefined; raise?: number | undefined }>(plan: Pick<FloorPlan, 'height'>, room: T, value: number): T {
+  // Never under the headroom over its floor (decision of 2026-12-09: the ceiling adapts).
+  const least = roomRaise(room) + MIN_HEADROOM;
+  const height = Math.round(Math.min(8, Math.max(2, least, Number.isFinite(value) ? value : plan.height)) * 100) / 100;
   const next = { ...room, height };
   if (Math.abs(height - plan.height) < EPS) delete (next as { height?: number }).height;
   return next;
+}
+/**
+ * A room given another floor height (PL-10b-3): its ceiling rises with it when the floor would
+ * come within 1.20 m of it (decision of 2026-12-09), and the floor on the ground clears `raise`.
+ */
+export function withRoomRaise<T extends { height?: number | undefined; raise?: number | undefined }>(plan: Pick<FloorPlan, 'height'>, room: T, value: number): T {
+  const next = { ...room, raise: value };
+  if (!(value > EPS)) delete (next as { raise?: number }).raise;
+  return roomHeight(plan, next) - roomRaise(next) < MIN_HEADROOM - EPS ? withRoomHeight(plan, next, roomRaise(next) + MIN_HEADROOM) : next;
 }
 /** The ceiling heights offered for a room (m); any value from 2 to 8 may be typed. */
 export const ROOM_HEIGHTS = [2.2, 2.6, 3, 3.5, 4, 5, 6] as const;

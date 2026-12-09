@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkFloorPlan, floorPlanEntities, floorPlanRoom, roomHeight, singleRoomPlan, withRoomHeight } from '../src/content/floor-plan';
+import { checkFloorPlan, floorPlanEntities, floorPlanRoom, roomHeight, singleRoomPlan, withRoomHeight, withRoomRaise } from '../src/content/floor-plan';
 import { floorPlanSchema, ROOM_SCHEMA_VERSION, type FloorPlan } from '../src/content/room';
 import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 
@@ -16,7 +16,7 @@ const top = (entity: { position: readonly number[]; size: readonly number[] }) =
 
 describe('hauteur des pièces (PL-15)', () => {
   it('schéma v69 : un plan v68 migre sans changement ; la hauteur de la pièce vaut celle du plan par défaut', () => {
-    expect(ROOM_SCHEMA_VERSION).toBe(69);
+    expect(ROOM_SCHEMA_VERSION).toBeGreaterThanOrEqual(69);
     const room = floorPlanRoom(twoRooms(), 'h', 'H');
     const migrated = roomSchema.parse(migrateRoom({ ...structuredClone(room), schemaVersion: 68 }));
     expect(migrated.floorPlan).toEqual(room.floorPlan);
@@ -51,5 +51,13 @@ describe('hauteur des pièces (PL-15)', () => {
     expect(checkFloorPlan(low).join(' ')).toMatch(/plus haute que les murs \(2 m\)/);
     const cramped = floorPlanSchema.parse({ ...twoRooms(2), doors: [], rooms: twoRooms(2).rooms.map(room => room.id === 'piece-2' ? { ...room, raise: 1 } : room) });
     expect(checkFloorPlan(cramped).join(' ')).toMatch(/moins de 120 cm sous son plafond/);
+  });
+
+  it('le plafond s’adapte : un sol surélevé le remonte pour garder 1,20 m, une hauteur trop basse est relevée', () => {
+    const plan = twoRooms(2);
+    expect(withRoomRaise(plan, plan.rooms[1]!, 1)).toMatchObject({ raise: 1, height: 2.2 });
+    expect(withRoomRaise(plan, plan.rooms[1]!, 0.5)).toMatchObject({ raise: 0.5, height: 2 });
+    expect('raise' in withRoomRaise(plan, { ...plan.rooms[1]!, raise: 0.5 }, 0)).toBe(false);
+    expect(withRoomHeight(plan, { ...plan.rooms[1]!, raise: 1 }, 2).height).toBe(2.2);
   });
 });

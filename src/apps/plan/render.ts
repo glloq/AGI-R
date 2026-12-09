@@ -1,5 +1,5 @@
 import { doorClimbs, doorPlacement, ductThrough, floorPlanEntities, LAMP_LOOK_SPECS, leadsNowhere, partitionBoxes, planLamps, planSegments, roomArea, roomAt, roomRaise, roomRects, THEME_LIGHTS, type OpeningKind, type WallRun } from '../../content/floor-plan';
-import { ductElevation, ductEnds, ductFootprint, ductMiddle, ductRamps, DUCT, portalArrow } from '../../content/floor-plan-ducts';
+import { ductClimbs, ductElevation, ductEnds, ductLevels, sideClimb, ductFootprint, ductMiddle, ductRamps, DUCT, portalArrow } from '../../content/floor-plan-ducts';
 import type { Stroke } from '../../content/floor-plan-ops';
 import type { FloorPlan } from '../../content/room';
 import type { Route } from '../../content/route-schema';
@@ -208,7 +208,22 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
         ctx.strokeRect(x, z, end.exit.open.width * view.scale, end.exit.open.depth * view.scale);
       }
     }
-    const rise = ductElevation(duct);
+    // A duct that climbs (PL-14a): its ramps or stairs inside, and its height at each point.
+    if (ductClimbs(duct)) {
+      duct.points.slice(1).forEach((_, index) => {
+        const inside = sideClimb(duct, index);
+        if (inside) climb({ rect: inside.rect, slope: `${inside.up > 0 ? '+' : '-'}${duct.points[index]![1] === duct.points[index + 1]![1] ? 'x' : 'z'}`, stairs: inside.stairs }, 'rgba(155, 225, 93, 0.12)', 'rgba(155, 225, 93, 0.7)');
+      });
+      ctx.fillStyle = '#9be15d';
+      ctx.font = '11px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ductLevels(duct).forEach((level, index) => {
+        const [px, pz] = at(...duct.points[index]!);
+        ctx.fillText(`${Math.round(level * 100)} cm`, px, pz - 10);
+      });
+      ctx.font = '12px system-ui, sans-serif';
+    }
+    const rise = ductClimbs(duct) ? 0 : ductElevation(duct);
     if (rise > 0) {
       const [mx, mz] = at(...ductMiddle(duct));
       ctx.fillStyle = '#9be15d';
