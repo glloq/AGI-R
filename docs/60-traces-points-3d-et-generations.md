@@ -81,13 +81,13 @@ Un profil de tracé de plus, `barrier` (« Bordure », schéma v71), avec quatre
 - **Données** (`route-schema.ts`) : `kind`, `color` (gris, noir, blanc, jaune, rouge, métal, bois), `height`, `radius`, `points` (posés sur les surfaces, sans décalage), `solid`, `bodies`, `attach`.
 - **Rendu** (`tube-mesh.ts`) : avec les pièces des tubes (poteaux, barres à coudes arrondis, corde qui pend), dans le **même maillage** que les câbles et tuyaux : aucun appel de dessin, aucune texture, aucun programme de shader en plus. Une rambarde de 3 m : environ 300 triangles.
 - **Collision** (`tube-solid.ts`) : toutes les bordures du catalogue sont solides (réponse de greg du 2026-12-09 : plinthe et main courante bloquent aussi le robot). Une bordure solide reçoit des boîtes du sol à sa hauteur (main courante au mur : du sol à la barre, aussi profonde que ses pattes), 4 cm d'épaisseur au moins, une par partie droite (morceaux de 25 cm pour une partie en biais), tenues à jour par le Studio comme celles des tuyaux solides. Le jeu les lit sans le schéma des tracés.
-- **Outil** : « Bordures et rambardes » dans « Tracés » du catalogue et dans la fenêtre « Tracés » (modèles Plinthe, Rambarde, Rambarde basse, Cordon, Main courante) ; réglages sorte, hauteur, épaisseur, couleur, solide ; les gestes des points du lot TR-1.
+- **Outil** : « Bordures et rambardes » dans « Tracés » du catalogue et dans la fenêtre « Tracés » (modèles Rambarde, Rambarde basse, Cordon, Main courante ; la plinthe en est retirée le 2026-12-09 à la demande de greg : elle deviendra une option de la pièce dans le plan 2D, avec deux styles, et la sorte `plinth` reste lue pour les tracés déjà posés) ; réglages sorte, hauteur, épaisseur, couleur, solide ; les gestes des points du lot TR-1.
 
 ### Questions de retour (TR-2)
 
 1. Rambarde à 1 m avec lisse à mi-hauteur : la bonne silhouette, ou une lisse de plus (bas) ?
 2. Cordon : poteaux à chaque clic (pas de poteaux intermédiaires) — d'accord ?
-3. Plinthe : posée au sol le long d'un mur (clic au pied du mur) : naturel, ou faut-il cliquer sur le mur ?
+3. ~~Plinthe~~ : réponse de greg (2026-12-09) : pas dans les tracés, mais une option de la pièce dans le plan 2D.
 4. Faut-il une **rambarde amovible** (une partie qui s'ouvre sur un signal) avant TR-3 ?
 
 ## 7. Lot TR-3 : balisage lumineux (fait)

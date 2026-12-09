@@ -26,6 +26,11 @@ const pieces = {
   bump: { label: 'Latte (bosse de 5 cm)', solid: true, size: [0.3, 0.05, 0.24], y: 0.025 },
   // 12 cm: above a step (7 cm), reached with a hop (Space).
   'jump-step': { label: 'Marche haute (saut)', solid: true, size: [1, 0.12, 0.6], y: 0.06 },
+  // Workshop capsule of R-01 (ADR 0148): where it starts, and a recharge station (facade only).
+  capsule: { label: 'Capsule de départ de R-01', solid: true, size: [0.855, 0.675, 0.9], y: 0.3375,
+    mechanism: { type: 'capsule', start: true, opening: 'full', openSeconds: 1.6, reserve: 100000, rechargeSeconds: 8, light: true } },
+  'capsule-station': { label: 'Station de recharge (capsule)', solid: true, size: [0.855, 0.675, 0.9], y: 0.3375,
+    mechanism: { type: 'capsule', start: false, opening: 'facade', openSeconds: 1.6, reserve: 100000, rechargeSeconds: 8, light: true } },
   lift: { label: 'Ascenseur', solid: true, size: [0.8, 0.06, 0.8], y: 0.03,
     mechanism: { type: 'elevator', mode: 'auto', travel: 0.8, speed: 0.4, dwell: 2 } },
   'ceiling-light': { label: 'Plafonnier', solid: false, size: [0.8, 0.08, 0.4], y: 2.3,

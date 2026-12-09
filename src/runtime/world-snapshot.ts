@@ -106,6 +106,12 @@ export const worldSnapshotSchema = z.strictObject({
   printers: z.optional(z.record(id, z.strictObject({ last: z.boolean(), elapsed: finite, printed: z.boolean() }))),
   /** Speakers: last input, seconds spoken (−1 when silent), announcements made; absent without speakers. */
   speakers: z.optional(z.record(id, z.strictObject({ last: z.boolean(), elapsed: finite, plays: z.int().check(z.gte(0)) }))),
+  /** Workshop capsules (v74, ADR 0148): phase, opening run and energy reserve; absent without capsules. */
+  capsules: z.optional(z.record(id, z.strictObject({
+    phase: z.enum(['closed', 'opening', 'open']), progress: z.number().check(z.gte(0), z.lte(1)), reserve: positive,
+  }))),
+  /** The mode R-01 takes again once out of its start capsule (folded to fit inside). */
+  capsuleMode: z.optional(z.enum(robotModeIds)),
   /** Reactions and memories of the room (v33, docs/45). */
   reactions: z.optional(reactionStateSchema),
   /** Programmable terminals (v36, docs/47): sessions, histories, queues, variables. */
@@ -160,4 +166,6 @@ export type WorldAction =
    */
   | { readonly type: 'terminal'; readonly entity: string; readonly op: 'approach' | 'cancel' | 'connect' | 'disconnect' | 'submit' | 'choose' | 'hint'; readonly text?: string; readonly choice?: string }
   /** Jumps a skippable cinematic to its end (docs/39): the only action a control lock lets through. */
-  | { readonly type: 'cinematic-skip' };
+  | { readonly type: 'cinematic-skip' }
+  /** Opens the start capsule (v74, ADR 0148): a click on the picture; the first move does it too. */
+  | { readonly type: 'capsule-start' };

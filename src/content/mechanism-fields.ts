@@ -89,6 +89,14 @@ export const mechanismFields: MechanismFields = {
   plate: {},
   zone: { duct: custom('Conduit de ventilation') },
   teleport: { axis: custom('Téléportation'), direction: custom('Téléportation'), target: custom('Téléportation'), turn: custom('Téléportation') },
+  capsule: {
+    start: { kind: 'toggle', label: 'R-01 démarre dedans', help: 'Le niveau commence dans cette capsule fermée : un clic ou une commande de déplacement l’ouvre. Une seule par niveau.' },
+    opening: { kind: 'choice', label: 'Ouverture', options: [['full', 'Totale (le capot monte)'], ['facade', 'Façade seule']] },
+    openSeconds: seconds('Durée de l’ouverture', 0.5, 5),
+    reserve: { kind: 'number', label: 'Réserve d’énergie', min: 0, max: 1000000, step: 10, unit: 'u', help: 'En unités de batterie : la capsule recharge R-01 tant qu’elle en a. Une batterie de 30 se recharge réserve ÷ 30 fois.' },
+    rechargeSeconds: { ...seconds('Durée d’une recharge complète', 1, 9.9), advanced: true },
+    light: { kind: 'toggle', label: 'Lumière douce une fois ouverte' },
+  },
   'push-block': { weight: custom('Bloc à pousser'), step: custom('Bloc à pousser') },
   'weight-plate': { threshold: custom('Plaque de poids') },
   'facing-sensor': {
@@ -309,6 +317,7 @@ export const mechanismHints: Partial<Record<Mechanism['type'], string>> = {
   conveyor: 'Transporte ce qui est posé sur sa bande. Entrées : in (marche), reverse (sens inverse), speed (m/s). Sortie : quelque chose est sur la bande.',
   plate: 'Active tant que le robot ou un bloc est posé dessus.',
   zone: 'Volume invisible en jeu : actif tant que le robot est dedans.',
+  capsule: 'Capsule atelier de R-01 : point de départ (fermée, elle s’ouvre au premier clic ou déplacement) et station de recharge. Garé sur les deux contacts et immobile, R-01 se recharge sur la réserve. Sortie : capsule ouverte.',
   teleport: 'Générée par le plan entre deux conduits : R-01 qui la traverse continue dans l’autre conduit, sans que rien ne bouge à l’image. Se règle dans le plan (flèche).',
   lamp: 'S’allume quand son entrée est active.',
   articulated: 'Les pièces et animations du modèle importé suivent l’entrée oui/non « in » et le nombre « value ».',

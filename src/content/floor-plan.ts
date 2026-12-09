@@ -1,5 +1,5 @@
 import { DOOR_LOOK_SPECS, doorLook, ROOM_LIGHT_MODES, type RoomLightMode, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme } from './floor-plan-data';
-import { DUCT_DECK, ductEnds, ductEntities, ductFootprint, ductProblem, ductRamps, junctionAt, portalEntities, portalPlacement, type DuctSurroundings } from './floor-plan-ducts';
+import { DUCT_DECK, ductEnds, ductEntities, ductFootprint, ductProblem, ductRamps, junctionAt, portalEntities, portalPlacement, wallHoles, type DuctSurroundings } from './floor-plan-ducts';
 import { kitColors } from './asset-kit';
 import { area, bounds, connected, contains, intersection, normalize, subtractAll, type Rect } from './plan-rects';
 import { currentRoomSchema, floorPlanSchema, ROOM_SCHEMA_VERSION, STANDARD_LIGHTING, type Entity, type FloorPlan, type FloorPlanInput, type Room } from './room';
@@ -321,7 +321,7 @@ export function ductSurroundings(plan: FloorPlan, segments: readonly Segment[] =
     inRoom: (x, z) => Boolean(roomAt(plan, x, z)),
     raiseAt: (x, z) => roomRaise(roomAt(plan, x, z)),
     ducts: plan.ducts,
-    walls: segments.map(item => ({ axis: item.axis, line: item.line, from: item.from, to: item.to, crawl: item.door?.kind === 'crawl', height: item.door?.height })),
+    walls: segments.map(item => ({ axis: item.axis, line: item.line, from: item.from, to: item.to, crawl: item.door?.kind === 'crawl', height: item.door?.height, ...(item.door ? { door: item.door.kind, doorId: item.door.id } : {}), top: segmentHeight(plan, item) })),
     thickness: plan.wall,
     obstacles: [
       ...plan.pillars.map(pillar => ({ x: pillar.x - pillar.size / 2, z: pillar.z - pillar.size / 2, width: pillar.size, depth: pillar.size })),
@@ -437,7 +437,7 @@ function structureCount(plan: FloorPlan, segments: readonly Segment[]) {
   const leaves = new Set(openings.filter(item => hasLeaf(item.door!) || (item.door!.kind === 'crawl' && leadsNowhere(plan, item.door!, segments) && !ductThrough(plan, item.door!, segments))).map(item => item.door!.id)).size;
   const zones = plan.doors.filter(door => hasLeaf(door) && door.auto && !leadsNowhere(plan, door, segments)).length;
   const partitions = plan.partitions.reduce((sum, partition) => sum + partitionBoxes(plan, partition, segments).length, 0);
-  return plan.rooms.reduce((sum, room) => sum + roomRects(room).reduce((count, item) => count + 1 + roomFloor(plan, room, item, '', '').length, 0), 0) + segments.filter(item => item.kind === 'wall').length + lintels + leaves +
+  return plan.rooms.reduce((sum, room) => sum + roomRects(room).reduce((count, item) => count + 1 + roomFloor(plan, room, item, '', '').length, 0), 0) + segments.filter(item => item.kind === 'wall').reduce((sum, item) => sum + 1 + wallHoles(plan.ducts, item.axis, item.line, item.from, item.to).reduce((holes, hole) => holes + 2 + (hole.bottom > EPS ? 1 : 0), 0), 0) + lintels + leaves +
     plan.pillars.length + roomLights(plan).length + zones + partitions +
     (plan.ducts.length ? plan.ducts.reduce((sum, duct) => sum + ductEntities(duct, ductSurroundings(plan, segments)).length, 0) : 0) +
     plan.portals.reduce((sum, portal) => sum + (portal.both && portal.fromEnd === undefined ? 2 : 1), 0) + climbs;
@@ -658,17 +658,30 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
   for (const segment of segments) {
     if (segment.kind === 'wall') {
       const [from, to] = trimmed(segment, segments, wall / 2);
-      // Exact centre and length (a rounded centre would make neighbouring runs overlap).
-      const middle = (from + to) / 2;
       const height = segmentHeight(plan, segment);
-      const position: Vec3 = segment.axis === 'x' ? [middle, height / 2, segment.line] : [segment.line, height / 2, middle];
-      const size: Vec3 = segment.axis === 'x' ? [to - from, height, wall] : [wall, height, to - from];
       const names = [segment.before, segment.after].filter(Boolean).map(room => room!.label);
-      entities.push({
-        id: `plan-wall-${++count}`, label: `Mur · ${names.join(' / ')}`, structure: 'wall', solid: true,
-        position, size, color: colourOf((segment.before ?? segment.after)!.walls, '#b9b4aa'),
-        surface: wallSurface(plan, position, size),
-      } as Entity);
+      // A box of the wall: along it from `a` to `b`, from `low` to `high` (a whole height without ducts).
+      const piece = (a: number, b: number, low: number, high: number) => {
+        if (b - a < EPS || high - low < EPS) return;
+        // Exact centre and length (a rounded centre would make neighbouring runs overlap).
+        const middle = (a + b) / 2;
+        const position: Vec3 = segment.axis === 'x' ? [middle, (low + high) / 2, segment.line] : [segment.line, (low + high) / 2, middle];
+        const size: Vec3 = segment.axis === 'x' ? [b - a, high - low, wall] : [wall, high - low, b - a];
+        entities.push({
+          id: `plan-wall-${++count}`, label: `Mur · ${names.join(' / ')}`, structure: 'wall', solid: true,
+          position, size, color: colourOf((segment.before ?? segment.after)!.walls, '#b9b4aa'),
+          surface: wallSurface(plan, position, size),
+        } as Entity);
+      };
+      // The ducts that cross it go through holes of their inside (PL-16): the wall stands around them.
+      let at = from;
+      for (const hole of wallHoles(plan.ducts, segment.axis, segment.line, from, to)) {
+        piece(at, hole.from, 0, height);
+        piece(hole.from, hole.to, 0, hole.bottom);
+        piece(hole.from, hole.to, Math.min(height, hole.top), height);
+        at = Math.max(at, hole.to);
+      }
+      piece(at, to, 0, height);
     } else if (hasLintel(plan, segment.door!, doorBase(segment.door!, segments), segmentHeight(plan, segment))) {
       const door = segment.door!;
       const height = segmentHeight(plan, segment);

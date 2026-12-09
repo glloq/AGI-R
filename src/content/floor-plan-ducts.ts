@@ -30,13 +30,22 @@ export const clampDuctHeight = (centimetres: number) => Math.round(Math.min(DUCT
 /** What the author reads of that fit. */
 export const DUCT_FIT_TEXT = { closed: 'R-01 n’y entre pas', folded: 'R-01 replié', standing: 'R-01 debout' } as const;
 /** Looks of a duct's shell (PL-10c): a metal each, from the surface materials. */
+/** A face finish of a duct: a procedural material, its tint, and the size of its pattern. */
+interface DuctFinish { readonly material: string; readonly tint: string; readonly scale?: number }
+/**
+ * Looks of a duct's shell (PL-10c, redone in PL-16 after greg's feedback « ça doit ressembler à
+ * un conduit, métal ou pierre au choix »): sheet metal with seams and a tread plate underfoot, or
+ * masonry; walls, roof and floor each their own finish, metal kept dull enough to stay lit inside.
+ */
 export const DUCT_LOOKS = {
-  alu: { label: 'Alu brossé', material: 'brushed-metal', tint: '#8d969c' },
-  galva: { label: 'Tôle galvanisée', material: 'corrugated', tint: '#a9b2b7' },
-  painted: { label: 'Tôle peinte', material: 'panels', tint: '#4f6f7f' },
-  inox: { label: 'Inox', material: 'brushed-metal', tint: '#d3d9dc' },
-  rust: { label: 'Métal rouillé', material: 'rust', tint: '#9a6a4a' },
-} as const;
+  alu: { label: 'Alu brossé', tint: '#a3acb1', metal: true, wall: { material: 'panels', tint: '#a7b0b5', scale: 0.5 }, roof: { material: 'plaster', tint: '#eef2f4', scale: 0.6 }, floor: { material: 'tread-plate', tint: '#8f989e', scale: 0.6 } },
+  galva: { label: 'Tôle galvanisée', tint: '#a9b2b7', metal: true, wall: { material: 'corrugated', tint: '#b3bcc1', scale: 0.5 }, roof: { material: 'plaster', tint: '#f2f5f7', scale: 0.6 }, floor: { material: 'tread-plate', tint: '#9aa3a8', scale: 0.6 } },
+  painted: { label: 'Tôle peinte', tint: '#4f6f7f', metal: true, wall: { material: 'panels', tint: '#5d8193', scale: 0.5 }, roof: { material: 'plaster', tint: '#d5e6ee', scale: 0.6 }, floor: { material: 'rubber-floor', tint: '#3d4b52', scale: 0.6 } },
+  inox: { label: 'Inox', tint: '#d3d9dc', metal: true, wall: { material: 'brushed-metal', tint: '#d7dde0', scale: 0.4 }, roof: { material: 'plaster', tint: '#f4f7f8', scale: 0.6 }, floor: { material: 'grating', tint: '#a8b0b4', scale: 0.6 } },
+  rust: { label: 'Métal rouillé', tint: '#9a6a4a', metal: true, wall: { material: 'rust', tint: '#a8724f', scale: 0.5 }, roof: { material: 'plaster', tint: '#e6b896', scale: 0.6 }, floor: { material: 'tread-plate', tint: '#7a5640', scale: 0.6 } },
+  stone: { label: 'Pierre', tint: '#9a9286', metal: false, wall: { material: 'stone', tint: '#a39b8f', scale: 0.5 }, roof: { material: 'stone', tint: '#ece4d8', scale: 0.6 }, floor: { material: 'concrete', tint: '#857e74', scale: 0.6 } },
+  brick: { label: 'Brique', tint: '#a0634b', metal: false, wall: { material: 'brick', tint: '#d9c8bd', scale: 0.5 }, roof: { material: 'concrete', tint: '#ece6de', scale: 0.6 }, floor: { material: 'concrete', tint: '#7d776f', scale: 0.6 } },
+} as const satisfies Record<string, { label: string; tint: string; metal: boolean; wall: DuctFinish; roof: DuctFinish; floor: DuctFinish }>;
 export type DuctLook = keyof typeof DUCT_LOOKS;
 export const ductLook = (duct: { readonly look?: DuctLook | undefined }): DuctLook => duct.look ?? 'alu';
 /** A duct's inside height. */
@@ -53,13 +62,13 @@ export const DUCT_CLIMB = { ramp: 0.3, rampSlope: 0.3, stairsSlope: 0.5 } as con
 const EPS = 1e-6;
 const round = (value: number) => Math.round(value * 1000) / 1000;
 const HALF = DUCT.width / 2;
-const OUTER = HALF + DUCT.shell;
+export const OUTER = HALF + DUCT.shell;
 
 /** What a duct needs to know of its plan: which room a point is in, and the walls with their openings. */
 export interface DuctSurroundings {
   readonly inRoom: (x: number, z: number) => boolean;
   /** Walls and openings (from `planSegments`), with the low passage of each opening. */
-  readonly walls: readonly { readonly axis: 'x' | 'z'; readonly line: number; readonly from: number; readonly to: number; readonly crawl: boolean; readonly height?: number }[];
+  readonly walls: readonly { readonly axis: 'x' | 'z'; readonly line: number; readonly from: number; readonly to: number; readonly crawl: boolean; readonly height?: number; readonly door?: string; readonly doorId?: string; readonly top?: number }[];
   readonly thickness: number;
   /** What a duct may not cross: pillars, interior walls. */
   readonly obstacles: readonly Rect[];
@@ -304,16 +313,24 @@ export function ductProblem(duct: Pick<PlanDuct, 'points' | 'height' | 'elevatio
             (wall.axis === 'x' ? px : pz) > wall.from + EPS && (wall.axis === 'x' ? px : pz) < wall.to - EPS)) return 'longe un mur dans son épaisseur : écartez-le du mur, ou traversez-le tout droit.';
           continue;
         }
+        // A door's leaf would shut on it, or on its walls (PL-16).
+        if (crossed.door === 'door' || crossed.door === 'sliding') return `traverse la porte ${crossed.doorId} : un battant se fermerait dessus. Déplacez le conduit, ou faites de la porte un passage.`;
         // Its own walls end in the wall it crosses: only the inside needs the passage.
         if (Math.abs(offset) > HALF) continue;
-        if (!crossed.crawl) return 'traverse un mur sans passage bas : posez un passage bas de 60 cm où il passe.';
+        const along = side.axis === 'x' ? x : z;
+        if (climb && along > climb.shell[0] - half - EPS && along < climb.shell[1] + half + EPS) return 'monte ou descend dans un mur : la pente se fait au milieu d’un côté, loin des murs qu’il traverse.';
+        const top = round(levelAlong(duct, index, along) + ductHeight(duct));
+        // A plain wall (PL-16): the duct goes through a hole of its own; an opening without a leaf
+        // lets it through; a door's leaf would shut on it.
+        if (!crossed.door) {
+          if (crossed.top !== undefined && top > crossed.top - 0.1 + EPS) return `traverse un mur plus bas que lui : son toit à ${Math.round(top * 100)} cm, le mur à ${Math.round(crossed.top * 100)} cm.`;
+          continue;
+        }
+        if (!crossed.crawl) continue;
         const across = side.axis === 'x' ? z : x;
         const opening = around.walls.filter(wall => wall.crawl && wall.axis === crossed.axis && Math.abs(wall.line - crossed.line) < EPS);
         const through = opening.filter(wall => wall.from <= across - HALF + EPS && wall.to >= across + HALF - EPS);
         if (!through.length) return 'est plus large que le passage bas qu’il traverse.';
-        const along = side.axis === 'x' ? x : z;
-        if (climb && along > climb.shell[0] - half - EPS && along < climb.shell[1] + half + EPS) return 'monte ou descend dans un mur : la pente se fait au milieu d’un côté, loin des murs qu’il traverse.';
-        const top = round(levelAlong(duct, index, along) + ductHeight(duct));
         if (through.every(wall => (wall.height ?? Infinity) < top - EPS)) return `est plus haut que le passage bas qu’il traverse : ouvrez-le à ${Math.round(top * 100)} cm.`;
       }
     }
@@ -473,16 +490,22 @@ function sideWalls(sides: readonly Side[], index: number): Rect[] {
 export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[] {
   const sides = ductSides(duct);
   const slabs = wallSlabs(around);
-  const solidSlabs = wallSlabs({ ...around, walls: around.walls.filter(wall => !wall.crawl) });
   const height = ductHeight(duct);
   const entities: Entity[] = [];
   const look = DUCT_LOOKS[ductLook(duct)];
-  const shell = { structure: 'wall', solid: true, color: look.tint, surface: { material: look.material, tint: look.tint } } as const;
+  // Metal stays dull enough to be lit by the room's light inside (a glossy metal shows black there);
+  // the underside of the roof is pale and smooth: only the ground's share of the ambience reaches it
+  // (its lights, « Lumière », on by default for a new duct, light it from inside).
+  const finish = (face: DuctFinish) => ({ material: face.material, tint: face.tint, ...(face.scale ? { scale: face.scale } : {}), metalness: 0.02, roughness: look.metal ? 0.6 : 0.95 });
   let count = 0;
-  const box = (rect: Rect, y: number, height: number, label: string, structure: 'wall' | 'floor' = 'wall') => entities.push({
-    id: `plan-duct-${duct.id}-${++count}`, label: `${label} · conduit ${duct.id}`, ...shell, structure,
-    position: [rect.x + rect.width / 2, y + height / 2, rect.z + rect.depth / 2], size: [rect.width, height, rect.depth],
-  } as Entity);
+  const box = (rect: Rect, y: number, height: number, label: string, structure: 'wall' | 'floor' = 'wall') => {
+    const face = label === 'Toit' ? look.roof : structure === 'floor' ? look.floor : look.wall;
+    entities.push({
+      id: `plan-duct-${duct.id}-${++count}`, label: `${label} · conduit ${duct.id}`, structure, solid: true, color: face.tint,
+      surface: label === 'Toit' ? { ...finish(look.wall), faces: { bottom: finish(look.roof) } } : structure === 'floor' ? { ...finish(look.wall), faces: { top: finish(look.floor) } } : finish(look.wall),
+      position: [rect.x + rect.width / 2, y + height / 2, rect.z + rect.depth / 2], size: [rect.width, height, rect.depth],
+    } as Entity);
+  };
   const levels = ductLevels(duct);
   const raiseAt = around.raiseAt ?? (() => 0);
   const ducts = around.ducts ?? [];
@@ -538,8 +561,8 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
     for (const piece of normalize(subtractAll([footprint(sides, index, OUTER)], [...slabs, ...parentOuter]))) {
       for (const part of parts(index, piece)) if (part.floor > EPS) box(part.rect, 0, part.floor, 'Socle', 'floor');
     }
-    // The plate runs on through the low passages (PL-10d: outside the rooms, nothing else is under them).
-    for (const piece of normalize(subtractAll([footprint(sides, index, HALF)], [...solidSlabs, ...parentInside]))) {
+    // The plate runs on through the walls it crosses (PL-10d, PL-16: the hole of the wall is its own).
+    for (const piece of normalize(subtractAll([footprint(sides, index, HALF)], parentInside))) {
       for (const part of parts(index, piece)) if (part.floor <= EPS) box(part.rect, 0, PLATE, 'Fond', 'floor');
     }
   });
@@ -666,6 +689,36 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
     } as Entity);
   });
   return entities;
+}
+
+/** A hole a duct makes in a wall it crosses (PL-16): along the wall, and from its inside floor to its roof. */
+export interface WallHole {
+  readonly from: number;
+  readonly to: number;
+  readonly bottom: number;
+  readonly top: number;
+}
+
+/**
+ * The holes ducts make in a wall (PL-16, greg's feedback of 2026-12-09: « placer un conduit entre
+ * 2 points directement et ça doit faire les ouvertures dans les murs »): where a side crosses the
+ * wall's line straight, the inside of the duct (its width, from its inside floor to under its
+ * roof); its own walls and roof stop against the wall. No door needed, so no door rule applies.
+ */
+export function wallHoles(ducts: readonly PlanDuct[], axis: 'x' | 'z', line: number, from: number, to: number): WallHole[] {
+  const holes: WallHole[] = [];
+  for (const duct of ducts) {
+    ductSides(duct).forEach((side, index) => {
+      if (side.axis === axis) return;
+      const [a, b] = side.axis === 'x' ? [side.from[0], side.to[0]] : [side.from[1], side.to[1]];
+      if (line <= Math.min(a, b) + EPS || line >= Math.max(a, b) - EPS) return;
+      const across = side.axis === 'x' ? side.from[1] : side.from[0];
+      if (across + HALF <= from + EPS || across - HALF >= to - EPS) return;
+      const bottom = levelAlong(duct, index, line);
+      holes.push({ from: round(Math.max(from, across - HALF)), to: round(Math.min(to, across + HALF)), bottom, top: round(bottom + ductHeight(duct)) });
+    });
+  }
+  return holes.sort((p, q) => p.from - q.from);
 }
 
 export type PlanPortal = FloorPlan['portals'][number];

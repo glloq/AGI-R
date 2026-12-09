@@ -78,7 +78,7 @@ test('plan : un conduit tracé avec l’outil Conduits, une trappe au départ', 
   await dialog.getByRole('button', { name: 'Créer la salle' }).click();
   await expect(dialog).toBeHidden();
   const room = await downloadRoom(page);
-  expect(room.floorPlan.ducts).toEqual([{ id: 'conduit-1', points: [[-2, 1.5], [1, 1.5], [1, -1]], hatch: [true, false], height: 0.45, elevation: 0.25 }]);
+  expect(room.floorPlan.ducts).toEqual([{ id: 'conduit-1', points: [[-2, 1.5], [1, 1.5], [1, -1]], hatch: [true, false], height: 0.45, elevation: 0.25, light: true }]);
   const ids = (room.entities as { id: string }[]).map(entity => entity.id);
   expect(ids).toContain('plan-duct-conduit-1-hatch-1');
   expect(ids).toContain('plan-duct-conduit-1-zone-1');
@@ -86,7 +86,7 @@ test('plan : un conduit tracé avec l’outil Conduits, une trappe au départ', 
   expect(ids).toContain('plan-duct-conduit-1-ramp-2');
 });
 
-test('plan : un conduit qui sort de la pièce, passe dehors et revient (PL-10d), sans clapet aux passages', async ({ page }) => {
+test('plan : un conduit qui sort de la pièce, passe dehors et revient (PL-10d), les murs percés sans porte (PL-16)', async ({ page }) => {
   test.setTimeout(process.env.CI ? 120_000 : 45_000);
   // One room of 6 × 5 m (x −3..3, z −2.5..2.5): out through the north wall, back in a little further.
   await openTestRoom(page, fixtureRoom('salles/lampe'), { edit: true });
@@ -108,8 +108,9 @@ test('plan : un conduit qui sort de la pièce, passe dehors et revient (PL-10d),
   await dialog.getByRole('button', { name: 'Créer la salle' }).click();
   await expect(dialog).toBeHidden();
   const room = await downloadRoom(page);
-  expect(room.floorPlan.ducts).toEqual([{ id: 'conduit-1', points: [[-1, 0], [-1, -3.5], [1, -3.5], [1, 0]] }]);
-  expect(room.floorPlan.doors).toEqual([expect.objectContaining({ x: -1, z: -2.5, kind: 'crawl' }), expect.objectContaining({ x: 1, z: -2.5, kind: 'crawl' })]);
+  // Lit by default (PL-16); the wall is pierced where it crosses it, no door added.
+  expect(room.floorPlan.ducts).toEqual([{ id: 'conduit-1', points: [[-1, 0], [-1, -3.5], [1, -3.5], [1, 0]], light: true }]);
+  expect(room.floorPlan.doors).toEqual([]);
   const ids = (room.entities as { id: string }[]).map(entity => entity.id);
   expect(ids.filter(id => id.startsWith('plan-door-'))).toEqual([]);
   expect(ids).toContain('plan-duct-conduit-1-zone-2');
@@ -140,7 +141,7 @@ test('plan : un conduit qui monte puis redescend, réglé point par point (PL-14
   await dialog.getByRole('button', { name: 'Appliquer à la salle en cours' }).click();
   await expect(dialog).toBeHidden();
   const room = await downloadRoom(page);
-  expect(room.floorPlan.ducts).toEqual([{ id: 'conduit-1', points: [[-2.5, 1], [0.5, 1], [0.5, -1.5]], levels: [0, 0.25, 0] }]);
+  expect(room.floorPlan.ducts).toEqual([{ id: 'conduit-1', points: [[-2.5, 1], [0.5, 1], [0.5, -1.5]], levels: [0, 0.25, 0], light: true }]);
   const ids = (room.entities as { id: string; shape?: string }[]);
   expect(ids.filter(item => item.id.startsWith('plan-duct-conduit-1-climb-')).map(item => item.shape)).toEqual(['ramp', 'ramp']);
 });
@@ -168,7 +169,7 @@ test('plan : un ventilateur bloque un conduit, prêt à câbler (PL-14b)', async
   await dialog.getByRole('button', { name: 'Appliquer à la salle en cours' }).click();
   await expect(dialog).toBeHidden();
   const room = await downloadRoom(page);
-  expect(room.floorPlan.ducts).toEqual([{ id: 'conduit-1', points: [[-2.5, 1.5], [2, 1.5]], fans: [0] }]);
+  expect(room.floorPlan.ducts).toEqual([{ id: 'conduit-1', points: [[-2.5, 1.5], [2, 1.5]], fans: [0], light: true }]);
   const fan = (room.entities as { id: string; model?: string; mechanism?: { type: string } }[]).find(item => item.id === 'plan-duct-conduit-1-fan-1');
   expect(fan).toMatchObject({ model: 'fan', mechanism: { type: 'door' } });
 });
