@@ -147,7 +147,7 @@ export const kitColors: Readonly<Record<string, string>> = {
   portcullis: '#3d4247', 'elevator-leaf': '#a9b3b9', 'barrier-arm': '#c0392b', 'barrier-post': '#e0b030', drawbridge: '#8a5a3a',
   'tilt-hatch': '#7d8790', fuse: '#e9e1cf', 'fuse-box': '#8d979e', handwheel: '#c0392b',
   'security-camera': '#e8eef0', 'camera-bracket': '#8d979e', 'pa-horn': '#d9dde0', 'wall-speaker': '#2c343a', 'ceiling-speaker': '#e8eef0',
-  'round-column': '#c9c4b8', 'plinth-column': '#d8d2c4', 'octagonal-column': '#b9b4aa',
+  'round-column': '#c9c4b8', 'plinth-column': '#d8d2c4', 'octagonal-column': '#b9b4aa', 'capsule-crate': '#d8d2bf',
   'pendant-cone': '#2f4f5f', 'pendant-globe': '#e8eef0', 'led-panel': '#e3e6e2', 'twin-tube': '#e3e6e2', 'cage-lamp': '#3a4148',
 };
 
@@ -714,6 +714,8 @@ export const kitAssetRules = {
   'round-column': DECOR,
   'plinth-column': DECOR,
   'octagonal-column': DECOR,
+  /** The workshop capsule closed, decor only (ADR 0148): stacks, no inside, no behaviour. */
+  'capsule-crate': DECOR,
 } as const satisfies Record<string, KitAssetRule>;
 
 export type KitAssetId = keyof typeof kitAssetRules;
@@ -914,7 +916,7 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   portcullis: 'metal', 'elevator-leaf': 'metal', 'barrier-arm': 'gloss', 'barrier-post': 'paint', drawbridge: 'matte',
   'tilt-hatch': 'paint', fuse: 'gloss', 'fuse-box': 'paint', handwheel: 'paint',
   'security-camera': 'gloss', 'camera-bracket': 'paint', 'pa-horn': 'paint', 'wall-speaker': 'matte', 'ceiling-speaker': 'paint',
-  'round-column': 'matte', 'plinth-column': 'matte', 'octagonal-column': 'matte',
+  'round-column': 'matte', 'plinth-column': 'matte', 'octagonal-column': 'matte', 'capsule-crate': 'paint',
   'pendant-cone': 'paint', 'pendant-globe': 'gloss', 'led-panel': 'matte', 'twin-tube': 'matte', 'cage-lamp': 'paint',
 };
 

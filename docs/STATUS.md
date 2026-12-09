@@ -1,5 +1,24 @@
 # État du prototype AGI-R
 
+## Lot CA-3 : tête repliée du tank compact, sortie de la capsule façade en vue robot (2026-12-09)
+
+Branche `claude/project-thread-52t5xd`. Demande de greg ; [ADR 0150](adr/0150-tete-repliee-du-tank-compact.md), [docs/66](66-capsule-de-depart.md) § Réponses.
+
+**État : implémenté et testé (unitaire, navigateur ciblé en rendu logiciel). Non qualifié sur matériel.**
+
+- Compact : tête repliée à l'avant (dessin low poly), vue robot imposée, visée 30° en bas, 85° en haut, 12° de côté, sans inclinaison ; œil et lampe 17 cm devant le centre.
+- Capsule de départ « façade seule » : départ en compact si le niveau l'autorise (sinon tête baissée), vue robot jusqu'à la sortie, puis le mode et la vue de départ reviennent.
+- **Vérifications** : typecheck, lint, unitaires (`robot-modes`, `capsule` : 24), navigateur ciblé `capsule`, `robot-modes`, `floor-plan-ducts` ; budget du jeu 408,3 ko ; après fusion de main (GR-4, GR-5, PL-17, PL-18, schéma v77) 411,2 ko après la dernière fusion de main (schéma v78, plafond 412), unitaires en entier, navigateur ciblé rejoué ; graphe d'imports. Suite navigateur complète : CI de la PR.
+
+## Lot CA-2 : batterie à la pose d'une capsule, caisse de capsule en décor (2026-12-09)
+
+Branche `claude/project-thread-52t5xd`. Réponses de greg : [docs/66](66-capsule-de-depart.md) § Réponses.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- La première capsule posée dans un niveau sans batterie donne à R-01 une batterie de 30 (réglages par défaut), dans le même pas d'annulation.
+- `kit:capsule-crate` : la capsule fermée en décor (30 triangles, lot 27 chargé à la demande), rubrique « Départ et recharge de R-01 ».
+- **Vérifications** : typecheck, lint, unitaires (284 fichiers, réussis), `tests/capsule.test.ts` (13) ; capture de deux caisses empilées à côté de la capsule ; budget du jeu 407,9 ko (plafond 408) ; graphe d'imports. Suite navigateur complète : CI de la PR.
 ## Lot GR-8 (partie rendu) : encadrements de porte et bords de trappe (2026-12-09)
 
 - `src/content/opening-frame.ts` : `frameFor` (porte, passage, passage bas ; jambages et tête en mètres, 36 triangles, entre de 12 mm dans l'ouverture, s'arrête au plafond) et `hatchFrameFor` (quatre planches de 6 mm, sans collision). Styles bois, peint clair, peint sombre, métal.
