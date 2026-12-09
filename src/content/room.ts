@@ -773,6 +773,12 @@ export const floorPlanSchema = z.strictObject({
     auto: z._default(z.boolean(), true),
     /** Look of the leaf (door, sliding door) or of the flap that shuts a low passage leading nowhere. */
     look: z.optional(z.enum(DOOR_LOOKS)),
+    /**
+     * Frame round the opening (v79, GR-8 and PL-24 of docs/57): its jambs and head in one of
+     * `FRAME_STYLES` (opening-frame.ts), sized for a door or, round a low passage, smaller.
+     * Absent or `none`: no frame. The plan's tool gives a new opening the default of its kind.
+     */
+    frame: z.optional(z.enum(['none', 'wood', 'painted', 'dark', 'metal'])),
   })).check(z.maxLength(64)),
 });
 export type FloorPlan = z.output<typeof floorPlanSchema>;
