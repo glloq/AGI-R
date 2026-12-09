@@ -37,6 +37,10 @@ Aucun test supprimé, désactivé ni mis en quarantaine : tous tournent au moins
 
 Estimations sur les branches actives du 9 décembre : 1 à 5 runners de suite légère (8 à 42 min de tests au total au lieu de 122).
 
+## Machines inégales et délai des tests
+
+Sur un run complet, chaque runner a mis de 0,65 à 1,33 fois la durée mesurée de ses tests : les machines de GitHub ne vont pas toutes à la même vitesse. Le run dure donc environ 1,3 × 12 min ≈ 16 min de tests au pire. Les scénarios d'environ 55 s (console de maintenance `terminals.spec.ts:39`, pavillon `speaker.spec.ts:6`, flèche de conduit `floor-plan-portals.spec.ts:160`) dépassaient le délai de 60 s sur les machines lentes et échouaient trois fois de suite : le délai d'un test en CI passe à 120 s (30 s en local, inchangé).
+
 ## Rafraîchir les durées
 
 Quand des tests sont ajoutés ou deviennent plus lents, l'équilibre se dégrade doucement. Pour le refaire à partir d'un run complet :

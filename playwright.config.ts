@@ -11,8 +11,12 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   // In CI, a JSON report next to the dots: its durations rebalance the runners (tools/e2e-durations.mjs).
   reporter: process.env.CI ? [['dot'], ['json']] : 'list',
-  // Same reason: real-time scenarios take several times longer there than on a workstation.
-  timeout: process.env.CI ? 60_000 : 30_000,
+  // Same reason: real-time scenarios take several times longer there than on a workstation. And the
+  // runners are not alike: on one CI run, the same tests took from 0.65 to 1.33 times their usual
+  // time depending on the machine (docs/68). At 60 s, the scenarios of about 55 s (maintenance
+  // console, speaker, duct arrow) failed on the slow machines; 120 s leaves them room. Locally a
+  // test still has 30 s.
+  timeout: process.env.CI ? 120_000 : 30_000,
   // A scene reload (chunk, session, first frame) takes several seconds there: assertions wait 10 s.
   expect: { timeout: process.env.CI ? 10_000 : 5_000 },
   use: {
