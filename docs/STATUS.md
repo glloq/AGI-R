@@ -5,6 +5,7 @@
 - Retour de greg : avec l'outil Tourner, l'objet ne tournait que d'un cran au relâchement. Maintenant, appuyer sur un cercle d'axe puis glisser fait tourner la sélection en suivant la souris (au pas du réglage Rotation pour Y, quart de tour pour X et Z) ; le message dit l'angle ; le relâchement garde la rotation en une seule étape d'annulation ; un clic sans glisser tourne encore d'un pas ; Maj+clic dans l'autre sens.
 - Le cercle de la sélection passe avant un tracé dessiné dessous (un tuyau sous le bureau prenait le clic).
 - Test : tests/e2e/construire-rotation.spec.ts.
+- **Vérifications** (avec TR-5 à TR-7, après fusion de main PR 44/45) : typecheck, lint, `vitest` en entier ; suite navigateur complète en 4 tranches au calme : 374 sur 381. Rejoués seuls : agir-studio:642, construire-bordures:95, maps:61, meshs-apparence:6 passent ; `studio.spec.ts:126` échoue aussi sur main ; `meshs-cout:5` et `meshs-bibliotheque:5` attendent l'accueil de Meshs 5 s alors qu'il arrive en 5 à 5,5 s ici : échec aussi sur main (1 fois sur 3 pour meshs-cout).
 
 ## Lots TR-5 à TR-7 : tracés par images, barre d'édition, marquage en pictogrammes (2026-12-09)
 
