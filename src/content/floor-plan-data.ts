@@ -52,7 +52,7 @@ export const ROOM_LIGHT_MODES: Record<RoomLightMode, { readonly label: string; r
 
 /** Skirting styles of a room (PL-17): the boards along the foot of its walls. */
 export const SKIRTING_STYLES: Record<SkirtingStyle, { readonly label: string; readonly height: number; readonly thickness: number; readonly material: string; readonly tint: string }> = {
-  painted: { label: 'Peintes (blanches, 8 cm)', height: 0.08, thickness: 0.015, material: 'painted', tint: '#eeebe4' },
+  painted: { label: 'Peintes (blanches, 8 cm)', height: 0.08, thickness: 0.015, material: 'plaster', tint: '#f4f2ec' },
   wood: { label: 'Bois (12 cm)', height: 0.12, thickness: 0.02, material: 'wood', tint: '#8a5d3b' },
 };
 export type SkirtingStyle = NonNullable<FloorPlan['rooms'][number]['skirting']>;
