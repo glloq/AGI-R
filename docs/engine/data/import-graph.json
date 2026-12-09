@@ -1,11 +1,11 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 554,
- "lines": 128043,
+ "modules": 559,
+ "lines": 128860,
  "edges": {
-  "static": 1683,
-  "type": 550,
-  "dynamic": 230
+  "static": 1701,
+  "type": 555,
+  "dynamic": 236
  },
  "folders": [
   {
@@ -15,8 +15,8 @@
   },
   {
    "folder": "apps",
-   "modules": 148,
-   "lines": 44950
+   "modules": 150,
+   "lines": 45349
   },
   {
    "folder": "audio",
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 202,
-   "lines": 35145
+   "modules": 205,
+   "lines": 35537
   },
   {
    "folder": "core",
@@ -41,12 +41,12 @@
   {
    "folder": "loading",
    "modules": 20,
-   "lines": 1100
+   "lines": 1102
   },
   {
    "folder": "rendering",
    "modules": 102,
-   "lines": 27298
+   "lines": 27322
   },
   {
    "folder": "runtime",
@@ -79,9 +79,9 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 380,
-   "type": 101,
-   "dynamic": 12
+   "static": 385,
+   "type": 102,
+   "dynamic": 13
   },
   {
    "from": "apps",
@@ -100,15 +100,15 @@
   {
    "from": "apps",
    "to": "loading",
-   "static": 10,
+   "static": 13,
    "type": 6,
-   "dynamic": 35
+   "dynamic": 36
   },
   {
    "from": "apps",
    "to": "rendering",
    "static": 31,
-   "type": 25,
+   "type": 26,
    "dynamic": 32
   },
   {
@@ -143,7 +143,7 @@
    "from": "content",
    "to": "geometry",
    "static": 13,
-   "type": 1,
+   "type": 2,
    "dynamic": 0
   },
   {
@@ -151,7 +151,7 @@
    "to": "content",
    "static": 14,
    "type": 2,
-   "dynamic": 0
+   "dynamic": 1
   },
   {
    "from": "loading",
@@ -227,8 +227,8 @@
   },
   {
    "file": "apps/mesh-editor/model.ts",
-   "lines": 2413,
-   "fanOut": 16,
+   "lines": 2436,
+   "fanOut": 17,
    "fanIn": 3
   },
   {
@@ -263,9 +263,15 @@
   },
   {
    "file": "apps/object-panel.ts",
-   "lines": 1517,
+   "lines": 1521,
    "fanOut": 28,
    "fanIn": 1
+  },
+  {
+   "file": "content/room.ts",
+   "lines": 1336,
+   "fanOut": 18,
+   "fanIn": 55
   },
   {
    "file": "runtime/terminal-engine.ts",
@@ -274,27 +280,21 @@
    "fanIn": 2
   },
   {
-   "file": "content/room.ts",
-   "lines": 1330,
-   "fanOut": 18,
-   "fanIn": 55
-  },
-  {
    "file": "content/floor-plan.ts",
-   "lines": 1223,
+   "lines": 1234,
    "fanOut": 5,
    "fanIn": 16
   },
   {
    "file": "apps/floor-plan-dialog.ts",
-   "lines": 1192,
+   "lines": 1210,
    "fanOut": 16,
    "fanIn": 1
   },
   {
    "file": "apps/mesh-editor/viewport.ts",
-   "lines": 1187,
-   "fanOut": 11,
+   "lines": 1192,
+   "fanOut": 12,
    "fanIn": 1
   },
   {
@@ -322,6 +322,12 @@
    "fanIn": 30
   },
   {
+   "file": "apps/mesh-editor/inspector.ts",
+   "lines": 901,
+   "fanOut": 10,
+   "fanIn": 1
+  },
+  {
    "file": "apps/animation-editor/gesture-pane.ts",
    "lines": 877,
    "fanOut": 18,
@@ -329,14 +335,8 @@
   },
   {
    "file": "apps/mesh-editor/index.ts",
-   "lines": 863,
-   "fanOut": 23,
-   "fanIn": 1
-  },
-  {
-   "file": "apps/mesh-editor/inspector.ts",
-   "lines": 838,
-   "fanOut": 7,
+   "lines": 865,
+   "fanOut": 25,
    "fanIn": 1
   },
   {
@@ -406,6 +406,10 @@
    "fanIn": 20
   },
   {
+   "file": "content/surface-materials.ts",
+   "fanIn": 20
+  },
+  {
    "file": "content/level-settings.ts",
    "fanIn": 19
   },
@@ -420,10 +424,6 @@
   {
    "file": "content/validation-messages.ts",
    "fanIn": 18
-  },
-  {
-   "file": "apps/layout.ts",
-   "fanIn": 17
   }
  ],
  "dynamicImports": [
@@ -465,10 +465,12 @@
   "apps/lab.ts ⇢ loading/texture-store.ts",
   "apps/lab.ts ⇢ loading/texture-store.ts",
   "apps/lab.ts ⇢ rendering/glb.ts",
+  "apps/mesh-editor/index.ts ⇢ apps/mesh-editor/picture-picker.ts",
   "apps/mesh-editor/index.ts ⇢ loading/mesh-asset-store.ts",
   "apps/mesh-editor/index.ts ⇢ loading/model-store.ts",
   "apps/mesh-editor/index.ts ⇢ rendering/kit/decor-lots.ts",
   "apps/mesh-editor/index.ts ⇢ rendering/mesh-asset/kit-source.ts",
+  "apps/mesh-editor/inspector.ts ⇢ apps/mesh-editor/picture-picker.ts",
   "apps/mesh-editor/library.ts ⇢ loading/model-store.ts",
   "apps/mesh-editor/library.ts ⇢ rendering/kit/decor-lots.ts",
   "apps/mesh-editor/library.ts ⇢ rendering/mesh-asset/kit-source.ts",
@@ -478,6 +480,8 @@
   "apps/mesh-editor/persistence.ts ⇢ rendering/mesh-asset/glb.ts",
   "apps/mesh-editor/persistence.ts ⇢ rendering/mesh-asset/glb.ts",
   "apps/mesh-editor/persistence.ts ⇢ rendering/mesh-asset/glb.ts",
+  "apps/mesh-editor/picture-picker.ts ⇢ content/poster-library.ts",
+  "apps/mesh-editor/pictures.ts ⇢ loading/pictures.ts",
   "apps/model-dialog.ts ⇢ content/model-manifest.ts",
   "apps/model-dialog.ts ⇢ loading/model-store.ts",
   "apps/model-dialog.ts ⇢ rendering/imported-model.ts",
@@ -544,6 +548,7 @@
   "content/lab-catalog.ts ⇢ content/asset-galleries.ts",
   "content/lab-catalog.ts ⇢ content/automation-blocks-lab.ts",
   "content/lab-catalog.ts ⇢ content/capabilities-lab.ts",
+  "content/lab-catalog.ts ⇢ content/climbing-duct-lab.ts",
   "content/lab-catalog.ts ⇢ content/combination-lab.ts",
   "content/lab-catalog.ts ⇢ content/demos/bureaux.ts",
   "content/lab-catalog.ts ⇢ content/demos/hangar.ts",
@@ -617,6 +622,7 @@
   "content/presentation-maps.ts ⇢ content/photo-optics-scenes.ts",
   "content/presentation-maps.ts ⇢ content/sandbox-objectives.ts",
   "content/presentation-maps.ts ⇢ content/terrain-lab.ts",
+  "loading/author-pictures.ts ⇢ content/poster-library.ts",
   "loading/author-pictures.ts ⇢ loading/texture-store.ts",
   "loading/texture-store.ts ⇢ loading/webp-optimizer.ts",
   "loading/texture-store.ts ⇢ loading/webp-optimizer.ts",
@@ -661,7 +667,7 @@
  "reach": {
   "game": {
    "modules": 186,
-   "lines": 38792,
+   "lines": 38805,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -854,7 +860,7 @@
   },
   "player": {
    "modules": 187,
-   "lines": 40541,
+   "lines": 40697,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1048,7 +1054,7 @@
   },
   "lab": {
    "modules": 197,
-   "lines": 42723,
+   "lines": 42889,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1252,7 +1258,7 @@
   },
   "studio2d": {
    "modules": 78,
-   "lines": 18120,
+   "lines": 18143,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1337,7 +1343,7 @@
   },
   "benchmark": {
    "modules": 171,
-   "lines": 37632,
+   "lines": 37647,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1515,7 +1521,7 @@
   },
   "session": {
    "modules": 166,
-   "lines": 36843,
+   "lines": 36856,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -4368,6 +4374,10 @@
      "kind": "static"
     },
     {
+     "to": "apps/mesh-editor/pictures.ts",
+     "kind": "static"
+    },
+    {
      "to": "apps/mesh-editor/welcome.ts",
      "kind": "static"
     },
@@ -4385,6 +4395,10 @@
     },
     {
      "to": "loading/mesh-asset-store.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "apps/mesh-editor/picture-picker.ts",
      "kind": "dynamic"
     },
     {
@@ -4439,6 +4453,18 @@
     {
      "to": "apps/mesh-editor/cost.ts",
      "kind": "static"
+    },
+    {
+     "to": "content/mesh-asset-pictures.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/mesh-editor/pictures.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/mesh-editor/picture-picker.ts",
+     "kind": "dynamic"
     }
    ]
   },
@@ -4512,6 +4538,14 @@
      "kind": "type"
     },
     {
+     "to": "apps/mesh-editor/picture-picker.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/mesh-asset-pictures.ts",
+     "kind": "static"
+    },
+    {
      "to": "rendering/mesh-asset/kit-source.ts",
      "kind": "dynamic"
     },
@@ -4550,6 +4584,10 @@
     },
     {
      "to": "content/model-manifest.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/mesh-asset-pictures.ts",
      "kind": "static"
     },
     {
@@ -4618,6 +4656,10 @@
      "kind": "type"
     },
     {
+     "to": "apps/mesh-editor/pictures.ts",
+     "kind": "static"
+    },
+    {
      "to": "loading/mesh-asset-store.ts",
      "kind": "dynamic"
     },
@@ -4639,6 +4681,56 @@
     },
     {
      "to": "rendering/mesh-asset/glb.ts",
+     "kind": "dynamic"
+    }
+   ]
+  },
+  {
+   "file": "apps/mesh-editor/picture-picker.ts",
+   "imports": [
+    {
+     "to": "apps/terminal-editor/dom.ts",
+     "kind": "static"
+    },
+    {
+     "to": "loading/texture-store.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/poster-library.ts",
+     "kind": "dynamic"
+    }
+   ]
+  },
+  {
+   "file": "apps/mesh-editor/pictures.ts",
+   "imports": [
+    {
+     "to": "content/mesh-asset-pictures.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/mesh-asset.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/mesh-asset/three-asset.ts",
+     "kind": "type"
+    },
+    {
+     "to": "loading/texture-store.ts",
+     "kind": "static"
+    },
+    {
+     "to": "loading/game-images.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/surface-materials.ts",
+     "kind": "static"
+    },
+    {
+     "to": "loading/pictures.ts",
      "kind": "dynamic"
     }
    ]
@@ -4776,6 +4868,10 @@
     },
     {
      "to": "apps/edit-pivot-pref.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/mesh-editor/pictures.ts",
      "kind": "static"
     }
    ]
@@ -7529,6 +7625,23 @@
    ]
   },
   {
+   "file": "content/climbing-duct-lab.ts",
+   "imports": [
+    {
+     "to": "content/demos/demo-kit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/floor-plan-data.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
    "file": "content/collision-bake.ts",
    "imports": [
     {
@@ -8322,6 +8435,10 @@
      "kind": "dynamic"
     },
     {
+     "to": "content/climbing-duct-lab.ts",
+     "kind": "dynamic"
+    },
+    {
      "to": "content/raised-floor-lab.ts",
      "kind": "dynamic"
     },
@@ -8737,10 +8854,27 @@
    ]
   },
   {
+   "file": "content/mesh-asset-pictures.ts",
+   "imports": [
+    {
+     "to": "content/mesh-asset.ts",
+     "kind": "static"
+    },
+    {
+     "to": "geometry/mesh.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
    "file": "content/mesh-asset.ts",
    "imports": [
     {
      "to": "content/model-manifest.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/surface-materials.ts",
      "kind": "static"
     },
     {
@@ -9086,6 +9220,15 @@
   {
    "file": "content/positions.ts",
    "imports": []
+  },
+  {
+   "file": "content/poster-library.ts",
+   "imports": [
+    {
+     "to": "content/surface-materials.ts",
+     "kind": "static"
+    }
+   ]
   },
   {
    "file": "content/prefabs.ts",
@@ -10918,6 +11061,10 @@
     },
     {
      "to": "loading/texture-store.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/poster-library.ts",
      "kind": "dynamic"
     }
    ]
