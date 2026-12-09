@@ -1,10 +1,10 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 538,
- "lines": 130625,
+ "modules": 539,
+ "lines": 130773,
  "edges": {
-  "static": 1685,
-  "type": 548,
+  "static": 1687,
+  "type": 549,
   "dynamic": 156
  },
  "folders": [
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 158,
-   "lines": 46951
+   "lines": 46998
   },
   {
    "folder": "audio",
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 167,
-   "lines": 33781
+   "modules": 168,
+   "lines": 33863
   },
   {
    "folder": "core",
@@ -46,7 +46,7 @@
   {
    "folder": "rendering",
    "modules": 107,
-   "lines": 28864
+   "lines": 28883
   },
   {
    "folder": "runtime",
@@ -79,7 +79,7 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 403,
+   "static": 405,
    "type": 111,
    "dynamic": 13
   },
@@ -163,7 +163,7 @@
   {
    "from": "rendering",
    "to": "content",
-   "static": 62,
+   "static": 63,
    "type": 71,
    "dynamic": 0
   },
@@ -394,12 +394,12 @@
    "fanIn": 21
   },
   {
-   "file": "content/surface-materials.ts",
+   "file": "content/terminals.ts",
    "fanIn": 21
   },
   {
-   "file": "content/terminals.ts",
-   "fanIn": 21
+   "file": "content/surface-materials.ts",
+   "fanIn": 20
   },
   {
    "file": "content/level-settings.ts",
@@ -587,7 +587,7 @@
  "reach": {
   "game": {
    "modules": 191,
-   "lines": 38905,
+   "lines": 38916,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -785,7 +785,7 @@
   },
   "player": {
    "modules": 193,
-   "lines": 41415,
+   "lines": 41426,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -985,7 +985,7 @@
   },
   "lab": {
    "modules": 203,
-   "lines": 43693,
+   "lines": 43704,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1282,7 +1282,7 @@
   },
   "benchmark": {
    "modules": 175,
-   "lines": 37525,
+   "lines": 37536,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1464,7 +1464,7 @@
   },
   "session": {
    "modules": 171,
-   "lines": 36936,
+   "lines": 36947,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -7158,6 +7158,14 @@
      "kind": "type"
     },
     {
+     "to": "content/collision-bodies.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/collision-tiers.ts",
+     "kind": "static"
+    },
+    {
      "to": "apps/view-aids-pref.ts",
      "kind": "static"
     }
@@ -7698,6 +7706,15 @@
   },
   {
    "file": "content/collision-bodies.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "content/collision-tiers.ts",
    "imports": [
     {
      "to": "content/room.ts",
@@ -8337,10 +8354,6 @@
     },
     {
      "to": "content/tube-solid.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/surface-materials.ts",
      "kind": "static"
     },
     {
@@ -10727,6 +10740,10 @@
   {
    "file": "rendering/debug-layers.ts",
    "imports": [
+    {
+     "to": "content/collision-tiers.ts",
+     "kind": "static"
+    },
     {
      "to": "content/room.ts",
      "kind": "type"

@@ -44,13 +44,13 @@ const MECHANISM_USE: Partial<Record<string, string>> = {
  * « Config Mesh » (ADR 0079): what the selected meshes are to each subsystem — the robot, the
  * camera, light, shadows, the picture — with only the settings their kind uses. Every change is one
  * validated document change (one undo step); a multiple selection changes all the objects that
- * accept it, never a locked LOD. `debug` shows the collision boxes in the view.
+ * accept it, never a locked LOD. `collisionView` is the collision view, shared with the button of the
+ * view aids: `set` turns it on or off, `apply` draws it again in a rebuilt view.
  */
-export function mountMeshPanel(section: HTMLDetailsElement, editor: Editor, debug: (on: boolean) => void) {
+export function mountMeshPanel(section: HTMLDetailsElement, editor: Editor, collisionView: { shown(): boolean; set(on: boolean): void; apply(on: boolean): void }) {
   const body = section.querySelector<HTMLElement>('[data-mesh-body]')!;
   const summary = section.querySelector<HTMLElement>('[data-mesh-summary]')!;
   let shown = '';
-  let showing = false;
 
   /** The selected entities, the active one first. */
   const selection = (): Entity[] => {
@@ -120,7 +120,7 @@ export function mountMeshPanel(section: HTMLDetailsElement, editor: Editor, debu
   function render(force = false) {
     const room = editor.editing ? editor.document : undefined;
     // The view is rebuilt after each change: the collision boxes stay shown in the new one.
-    if (showing) debug(Boolean(room));
+    if (collisionView.shown()) collisionView.apply(Boolean(room));
     const entities = room ? selection() : [];
     const active = entities[0];
     section.hidden = !active;
@@ -235,11 +235,10 @@ export function mountMeshPanel(section: HTMLDetailsElement, editor: Editor, debu
     if (kind === 'trigger') nodes.push(hint('Invisible en jeu : actif tant que le robot est dedans. Sa sortie se relie dans « Fonctionnement ».'));
 
     // Debug view of the colliders (the engine's boxes, coloured by kind).
-    const view = el('button', { type: 'button', className: 'mesh-debug', title: 'Montre dans la vue les boîtes que teste le moteur : vert simplifiée, bleu géométrique, jaune déclencheur.' }, showing ? 'Masquer les collisions' : 'Voir les collisions');
-    view.setAttribute('aria-pressed', String(showing));
+    const view = el('button', { type: 'button', className: 'mesh-debug', title: 'Montre dans la vue les boîtes que teste le moteur : vert 1 boîte, jaune 2 à 4, orange 5 à 12, rouge plus ; cyan le robot passe ; gris sans collision ; violet déclencheur.' }, collisionView.shown() ? 'Masquer les collisions' : 'Voir les collisions');
+    view.setAttribute('aria-pressed', String(collisionView.shown()));
     view.onclick = () => {
-      showing = !showing;
-      debug(showing);
+      collisionView.set(!collisionView.shown());
       render(true);
     };
     nodes.push(view);
@@ -253,7 +252,7 @@ export function mountMeshPanel(section: HTMLDetailsElement, editor: Editor, debu
     render: () => render(true),
     dispose() {
       stop();
-      if (showing) debug(false);
+      if (collisionView.shown()) collisionView.set(false);
     },
   };
 }
