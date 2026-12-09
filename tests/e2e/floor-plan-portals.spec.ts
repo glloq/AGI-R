@@ -168,9 +168,11 @@ test('plan : la pointe de la flèche se tire sur un autre conduit, l’arrivée 
   const box = (await plan.boundingBox())!;
   const scale = Math.min(box.width / 12, box.height / 16);
   const at = (x: number, z: number) => ({ x: box.x + box.width / 2 + x * scale, y: box.y + box.height / 2 + z * scale });
-  // A third duct in the hall, of the same shape, 4 m east.
+  // A third duct in the hall, of the same shape, 4 m east, unlit like the other two.
   await plan.focus();
   await page.keyboard.press('d');
+  await dialog.locator('[data-plan-duct-light]').uncheck();
+  await plan.focus();
   for (const [x, z] of [[0.5, 4.5], [0.5, 3], [3.5, 3], [3.5, 1]] as const) await page.mouse.click(at(x, z).x, at(x, z).y);
   await page.keyboard.press('Enter');
   await expect(plan).toHaveAttribute('data-plan-ducts', '3');

@@ -313,6 +313,8 @@ export function ductProblem(duct: Pick<PlanDuct, 'points' | 'height' | 'elevatio
             (wall.axis === 'x' ? px : pz) > wall.from + EPS && (wall.axis === 'x' ? px : pz) < wall.to - EPS)) return 'longe un mur dans son épaisseur : écartez-le du mur, ou traversez-le tout droit.';
           continue;
         }
+        // A door's leaf would shut on it, or on its walls (PL-16).
+        if (crossed.door === 'door' || crossed.door === 'sliding') return `traverse la porte ${crossed.doorId} : un battant se fermerait dessus. Déplacez le conduit, ou faites de la porte un passage.`;
         // Its own walls end in the wall it crosses: only the inside needs the passage.
         if (Math.abs(offset) > HALF) continue;
         const along = side.axis === 'x' ? x : z;
@@ -324,7 +326,6 @@ export function ductProblem(duct: Pick<PlanDuct, 'points' | 'height' | 'elevatio
           if (crossed.top !== undefined && top > crossed.top - 0.1 + EPS) return `traverse un mur plus bas que lui : son toit à ${Math.round(top * 100)} cm, le mur à ${Math.round(crossed.top * 100)} cm.`;
           continue;
         }
-        if (crossed.door === 'door' || crossed.door === 'sliding') return `traverse la porte ${crossed.doorId} : un battant se fermerait dessus. Déplacez le conduit, ou faites de la porte un passage.`;
         if (!crossed.crawl) continue;
         const across = side.axis === 'x' ? z : x;
         const opening = around.walls.filter(wall => wall.crawl && wall.axis === crossed.axis && Math.abs(wall.line - crossed.line) < EPS);

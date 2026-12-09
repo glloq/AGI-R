@@ -4,6 +4,7 @@ import { DUCT, ductRamps, wallHoles } from '../src/content/floor-plan-ducts';
 import { interpretDuct, setDuctHeight, setDuctLayout } from '../src/content/floor-plan-ops';
 import { floorPlanSchema, ROOM_SCHEMA_VERSION, type Entity, type FloorPlan } from '../src/content/room';
 import { migrateRoom, roomSchema } from '../src/content/room-migrations';
+import { PLAN_PRESETS } from '../src/content/floor-plan-presets';
 import { World } from '../src/runtime/world';
 import { outsideDuctPlan } from './fixtures/scenes/outside-duct-lab';
 import { climbingDuctPlan } from './fixtures/scenes/climbing-duct-lab';
@@ -610,5 +611,42 @@ describe('impasses qui téléportent (PL-14d)', () => {
     expect(problem([main, { ...branch, capped: [false, false] }], [-2, 1])).toMatch(/pas une impasse/);
     expect(problem([main, branch], [-2.9, 1])).toMatch(/trop près d’un coude ou d’un bout/);
     expect(problem([{ ...main, elevation: 0.25 }, { id: 'c2', points: [[-1, -1], [-1, -2.4]], capped: [false, true] }], [-2, 1])).toMatch(/autre hauteur|hauteur/);
+  });
+});
+
+describe('conduits tracés d’une pièce à l’autre (PL-16, retour de greg du 2026-12-09)', () => {
+  const apartment = () => PLAN_PRESETS.find(item => item.id === 'apartment')!.make();
+
+  it('de la chambre au séjour : le mur est percé, aucune porte ajoutée ; contre le battant d’une porte, refus expliqué', () => {
+    const result = interpretDuct(apartment(), [[-4, 1.5], [1, 1.5]]);
+    expect(result.kind).toBe('duct');
+    if (result.kind !== 'duct') return;
+    expect(result.plan.doors).toEqual(apartment().doors);
+    expect(checkFloorPlan(result.plan)).toEqual([]);
+    // Its walls would run through the bedroom door (z 0.05..0.95): refused, with the door named.
+    expect(interpretDuct(apartment(), [[-4, 1], [1, 1]])).toMatchObject({ kind: 'invalid', reason: expect.stringMatching(/porte-chambre : un battant/) });
+    // Through the plain passage of the living room (x −0.45..0.45): allowed.
+    const through = interpretDuct(apartment(), [[0, -3], [0, 0]]);
+    expect(through.kind === 'duct' && checkFloorPlan(through.plan)).toEqual([]);
+  });
+
+  it('un bout posé sur un mur ou juste avant : ramené dans la pièce derrière', () => {
+    // From the bedroom, out of the building to the west, back in to the north wall of the bedroom (z = −1.5).
+    const result = interpretDuct(apartment(), [[-4, -0.5], [-6.5, -0.5], [-6.5, -2.5], [-3.5, -2.5], [-3.5, -1.55]]);
+    expect(result.kind).toBe('duct');
+    if (result.kind !== 'duct') return;
+    expect(result.plan.ducts[0]!.points.at(-1)).toEqual([-3.5, -1.15]);
+    expect(checkFloorPlan(result.plan)).toEqual([]);
+  });
+
+  it('un embranchement part d’un conduit existant, même cliqué un peu à côté', () => {
+    const first = interpretDuct(apartment(), [[-4, 1.5], [3.5, 1.5]]);
+    if (first.kind !== 'duct') throw new Error('premier conduit refusé');
+    const branch = interpretDuct(first.plan, [[1, 1.8], [1, -1]]);
+    expect(branch.kind).toBe('duct');
+    if (branch.kind !== 'duct') return;
+    expect(branch.plan.ducts[1]!.points[0]).toEqual([1, 1.5]);
+    expect(checkFloorPlan(branch.plan)).toEqual([]);
+    expect(interpretDuct(first.plan, [[3.2, 1.5], [3.2, -1]])).toMatchObject({ kind: 'invalid', reason: expect.stringMatching(/^Embranchement trop près/) });
   });
 });
