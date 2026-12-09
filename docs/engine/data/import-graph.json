@@ -1,10 +1,10 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
  "modules": 535,
- "lines": 129835,
+ "lines": 130218,
  "edges": {
-  "static": 1674,
-  "type": 546,
+  "static": 1681,
+  "type": 545,
   "dynamic": 154
  },
  "folders": [
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 155,
-   "lines": 46638
+   "lines": 46650
   },
   {
    "folder": "audio",
@@ -26,7 +26,7 @@
   {
    "folder": "content",
    "modules": 167,
-   "lines": 33635
+   "lines": 33747
   },
   {
    "folder": "core",
@@ -46,12 +46,12 @@
   {
    "folder": "rendering",
    "modules": 107,
-   "lines": 28589
+   "lines": 28798
   },
   {
    "folder": "runtime",
    "modules": 58,
-   "lines": 14573
+   "lines": 14623
   }
  ],
  "folderEdges": [
@@ -79,7 +79,7 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 402,
+   "static": 403,
    "type": 109,
    "dynamic": 13
   },
@@ -163,7 +163,7 @@
   {
    "from": "rendering",
    "to": "content",
-   "static": 60,
+   "static": 62,
    "type": 71,
    "dynamic": 0
   },
@@ -215,7 +215,7 @@
  "largest": [
   {
    "file": "runtime/world.ts",
-   "lines": 3119,
+   "lines": 3144,
    "fanOut": 53,
    "fanIn": 6
   },
@@ -233,19 +233,19 @@
   },
   {
    "file": "rendering/view.ts",
-   "lines": 1987,
-   "fanOut": 53,
+   "lines": 1997,
+   "fanOut": 54,
    "fanIn": 1
   },
   {
    "file": "apps/sandbox-editor.ts",
-   "lines": 1752,
-   "fanOut": 35,
+   "lines": 1754,
+   "fanOut": 36,
    "fanIn": 1
   },
   {
    "file": "apps/session.ts",
-   "lines": 1694,
+   "lines": 1704,
    "fanOut": 47,
    "fanIn": 6
   },
@@ -277,7 +277,7 @@
    "file": "content/room.ts",
    "lines": 1393,
    "fanOut": 18,
-   "fanIn": 53
+   "fanIn": 54
   },
   {
    "file": "runtime/terminal-engine.ts",
@@ -323,7 +323,7 @@
   },
   {
    "file": "content/asset-kit.ts",
-   "lines": 924,
+   "lines": 926,
    "fanOut": 0,
    "fanIn": 30
   },
@@ -367,18 +367,18 @@
  "mostImported": [
   {
    "file": "content/room.ts",
-   "fanIn": 53
+   "fanIn": 54
   },
   {
    "file": "content/asset-kit.ts",
    "fanIn": 30
   },
   {
-   "file": "apps/dom.ts",
-   "fanIn": 29
+   "file": "rendering/kit/mesher.ts",
+   "fanIn": 30
   },
   {
-   "file": "rendering/kit/mesher.ts",
+   "file": "apps/dom.ts",
    "fanIn": 29
   },
   {
@@ -394,12 +394,12 @@
    "fanIn": 21
   },
   {
-   "file": "content/terminals.ts",
+   "file": "content/surface-materials.ts",
    "fanIn": 21
   },
   {
-   "file": "content/surface-materials.ts",
-   "fanIn": 20
+   "file": "content/terminals.ts",
+   "fanIn": 21
   },
   {
    "file": "content/level-settings.ts",
@@ -585,7 +585,7 @@
  "reach": {
   "game": {
    "modules": 191,
-   "lines": 38670,
+   "lines": 38964,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -783,7 +783,7 @@
   },
   "player": {
    "modules": 193,
-   "lines": 41180,
+   "lines": 41474,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -983,7 +983,7 @@
   },
   "lab": {
    "modules": 203,
-   "lines": 43453,
+   "lines": 43747,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1193,7 +1193,7 @@
   },
   "studio2d": {
    "modules": 80,
-   "lines": 18718,
+   "lines": 18721,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1280,7 +1280,7 @@
   },
   "benchmark": {
    "modules": 175,
-   "lines": 37290,
+   "lines": 37584,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1462,7 +1462,7 @@
   },
   "session": {
    "modules": 171,
-   "lines": 36701,
+   "lines": 36995,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -5750,6 +5750,10 @@
    "file": "apps/sandbox-editor.ts",
    "imports": [
     {
+     "to": "content/capsule.ts",
+     "kind": "static"
+    },
+    {
      "to": "content/mesh-palette.ts",
      "kind": "static"
     },
@@ -8265,7 +8269,7 @@
     },
     {
      "to": "content/room.ts",
-     "kind": "type"
+     "kind": "static"
     },
     {
      "to": "content/room-migrations.ts",
@@ -8281,6 +8285,10 @@
     },
     {
      "to": "content/tube-solid.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/surface-materials.ts",
      "kind": "static"
     },
     {
@@ -11218,6 +11226,10 @@
     {
      "to": "rendering/kit/parts.ts",
      "kind": "static"
+    },
+    {
+     "to": "rendering/kit/mesher.ts",
+     "kind": "static"
     }
    ]
   },
@@ -12119,6 +12131,10 @@
      "kind": "type"
     },
     {
+     "to": "content/static-entity.ts",
+     "kind": "static"
+    },
+    {
      "to": "rendering/surfaces/artworks.ts",
      "kind": "static"
     },
@@ -12344,6 +12360,10 @@
     },
     {
      "to": "rendering/kit/scene.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/static-entity.ts",
      "kind": "static"
     },
     {
@@ -13097,6 +13117,10 @@
     },
     {
      "to": "runtime/head-sight.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/robot-body.ts",
      "kind": "static"
     },
     {

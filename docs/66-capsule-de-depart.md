@@ -25,10 +25,13 @@ Taille par défaut : la V4 à 75 % (0,86 × 0,68 × 0,90 m) pour R-01 (38 cm, 40
 
 `tests/e2e/fixtures/salles/capsule.json` : hangar sombre, capsule de départ (ouverture totale, réserve 120), station tournée vers l'est (façade seule, réserve 60), batterie de 30. Tests : `tests/capsule.test.ts`, `tests/e2e/capsule.spec.ts`.
 
-## Questions de retour pour greg
+## Réponses de greg (2026-12-09) et lot CA-2
 
-1. Réserve par défaut : 100 000 unités (≈ 3 300 recharges d'une batterie de 30). Faut-il une valeur plus parlante, par exemple un nombre de recharges ?
-2. Une batterie de robot qui n'est pas réglée dans le niveau : la capsule s'ouvre et éclaire mais ne recharge rien. Faut-il activer la batterie automatiquement dès qu'une capsule est posée ?
-3. Mode « façade seule » : vue du robot au moment de sortir, comme le proposait la référence, ou la caméra habituelle (fait aujourd'hui) ?
-4. Taille à 75 % de la V4 : à garder, ou plus près de R-01 ?
-5. Variante décor empilable (30 triangles) : à ajouter au catalogue comme simple caisse ?
+1. La grosse batterie est bien celle de la capsule (réserve, 100 000 par défaut) : gardé.
+2. Batterie de R-01 activée d'elle-même à la pose d'une capsule : fait (`withCapsuleBattery`, au premier ajout d'une capsule dans un niveau sans batterie : capacité 30, réglages par défaut de « Réglages niveau » ; un auteur qui la retire ensuite la garde retirée).
+3. Taille à 75 % de la V4 : gardée.
+4. Variante décor : « Caisse de capsule (décor) » (`kit:capsule-crate`, lot de décor 27, 30 triangles comme la variante `decor` de la maquette), dans la même rubrique du catalogue ; elle s'empile comme toute caisse.
+
+5. Sortie en mode « façade seule » : uniquement en vue robot, tête baissée (lot CA-3, [ADR 0150](adr/0150-tete-repliee-du-tank-compact.md)). R-01 y part en tank compact, tête repliée, si le niveau l'autorise, sinon la tête baissée de 30° ; il se redresse une fois dehors.
+
+Design validé de la tête repliée (mode compact, ADR 0150) : vérin rentré replié de 90° vers l'avant, tête posée à l'avant du tank, vue robot imposée, 30° vers le bas, 85° vers le haut, 12° sur les côtés.

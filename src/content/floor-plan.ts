@@ -26,7 +26,7 @@ type Vec3 = [number, number, number];
 export const SLAB = 0.15;
 /** Outside faces of the walls (never seen from inside a room). */
 export const EXTERIOR: Finish = { material: 'concrete', tint: '#8a9399' };
-/** Structure entities a plan may generate: room for content within the 150 entities of a room. */
+/** Structure entities a plan may generate: room for content within the 250 entities of a room. */
 export const MAX_STRUCTURE = 110;
 
 const EPS = 1e-6;
@@ -303,7 +303,7 @@ export function checkFloorPlan(input: FloorPlanInput): string[] {
   });
   if (!problems.length) {
     const count = structureCount(plan, segments);
-    if (count > MAX_STRUCTURE) problems.push(`Plan trop grand : ${count} éléments de structure (${MAX_STRUCTURE} au plus, pour garder de la place au contenu dans les 150 entités d’une salle).`);
+    if (count > MAX_STRUCTURE) problems.push(`Plan trop grand : ${count} éléments de structure (${MAX_STRUCTURE} au plus, pour garder de la place au contenu dans les 250 entités d’une salle).`);
   }
   return problems;
 }
