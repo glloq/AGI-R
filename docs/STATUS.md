@@ -235,6 +235,16 @@ Branche `claude/project-thread-4ocmgm`. [docs/59](59-onglet-meshs.md), [ADR 0142
 - « Ouvrir dans Meshs » sur un objet déjà ouvert retrouve son onglet.
 - **Vérifications** : typecheck, lint, `npm test` (264 fichiers, 3 539 réussis, 2 ignorés) ; `npm run build`, `npm run budget:game` (411,7 ko, inchangé), `import-graph --check` ; navigateur ciblé (build + preview) : tous les `meshs-*`, `mesh-config`, `construire-*` (52 tests) puis `construire-inspecteur` corrigé (l'objet déjà ouvert retrouve son onglet) et `meshs-tabs` : réussis.
 
+## Plan 2D : plinthes autour des murs intérieurs et des piliers (lot PL-17b) (2026-12-09)
+
+Fiche : [docs/57](57-refonte-plan-2d.md), réponses du concepteur du 2026-12-09.
+
+**État : implémenté et testé (unitaire et navigateur). Non qualifié sur matériel.**
+
+- `skirtingRings` (floor-plan) : bordure autour du pied de chaque mur intérieur et pilier d'une pièce à plinthes, découpée contre murs, pieds et plinthes des murs ; entité `plan-skirting-<pièce>-partition-<id>` ou `-pillar-<id>` à `colliders`. `skirtingBoards` coupe les plinthes des murs au pied d'un mur intérieur ou d'un pilier.
+- Plinthes peintes : enduit (`plaster`) blanc au lieu de « peinture écaillée ».
+- **Tests** : unitaire (pilier entouré de 4 morceaux, mur intérieur, aucun chevauchement entre plinthes, murs et pieds).
+
 ## Plan 2D : conduit compact et conduit dehors de Complexe (lot PL-18) (2026-12-09)
 
 Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3e (feuille de route du réseau de conduits, PL-18 à PL-23).
