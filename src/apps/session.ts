@@ -96,6 +96,8 @@ export function startSession(
     onInterval?: (interval: number | undefined, rate: number, floor: boolean) => void;
     /** Studio test: R-01 starts here instead of the room's start (`World.placeRobot`, heading in radians). */
     start?: { readonly x: number; readonly z: number; readonly heading: number };
+    /** The graphics profile shown first (OP-5): the view is built in it, not in « Normal » first. */
+    profile?: string;
   } = {},
 ) {
   const loadingStarted = performance.now();
@@ -143,7 +145,7 @@ export function startSession(
   const { signal } = controller;
   // Pictures (bundled images, imported textures) load only when a room actually uses one.
   const view = new View(host, world, photo, model, options.kit, id => import('../loading/pictures').then(pictures => pictures.pictureImage(id)),
-    options.editable);
+    options.editable, options.profile === undefined ? undefined : graphicsProfileOf(options.profile));
   // Floor lines (docs/54): their module on demand. The game loads it before the visit (`player.ts`);
   // elsewhere a room with lines draws them as soon as it arrives, a frame or two later.
   if (hasFloorLines(world.room) && !floorLines()) {
