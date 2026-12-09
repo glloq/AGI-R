@@ -761,7 +761,8 @@ test('les textures résidentes estimées restent sous 128 Mio dans les salles de
 test('fenêtre Exporter : exporte la salle et le pack de kit en GLB, active un pack et revient au kit procédural', async ({ page }) => {
   // A Blender round trip, two room exports and two room rebuilds: longer than a usual test.
   test.setTimeout(process.env.CI ? 240_000 : 90_000);
-  await openTestRoom(page, fixtureRoom('salles/portes'));
+  // In edition: a room opened from a file is rebuilt from its document (in play, « reset » reloads the catalogue scene).
+  await openTestRoom(page, fixtureRoom('salles/portes'), { edit: true });
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await openFiles(page, 'Exporter');
