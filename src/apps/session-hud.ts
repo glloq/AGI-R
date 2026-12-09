@@ -57,7 +57,9 @@ export function statusLine(world: World, state: StatusState) {
     : world.carriedCount === 1 ? ' · Module transporté' : '';
   const prompt = targetPrompt(world, target, targets) + cargo;
   const message = state.firstPerson
-    ? `Vue du robot · E · Photographier le cadre${state.captureFailed ? ' · Capture indisponible, réessayez' : state.photos ? ' · Photo disponible · P · Projeter' : ''}`
+    ? (world.can('camera')
+      ? `Vue du robot · E · Photographier le cadre${state.captureFailed ? ' · Capture indisponible, réessayez' : state.photos ? ' · Photo disponible · P · Projeter' : ''}`
+      : 'Vue du robot · A · Vue extérieure')
     : prompt + (state.projecting ? ` · Projecteur actif · angle ${projectionAngle(state.projectionThrow)}° (Page↑ / Page↓)` : '');
   const held = world.heldObject;
   const grip = held ? ` · Pince : ${held.label}${held.mechanism?.type === 'mirror'

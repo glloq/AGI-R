@@ -1,5 +1,5 @@
 // Retour de greg (2026-12-09) : la rotation à la souris suit le cercle de l'axe pendant qu'on glisse
-// (au pas du réglage Rotation), au lieu de tourner d'un cran au relâchement ; un clic tourne encore d'un pas.
+// (libre au degré près, par crans du réglage Rotation sous Maj), au lieu de tourner d'un cran au relâchement ; un clic tourne encore d'un pas.
 import { expect, test } from '@playwright/test';
 import { editorTool, fixtureRoom, frameSelection, openTestRoom, selectEntity } from './helpers';
 
@@ -42,13 +42,26 @@ test('tourner à la souris : l’objet suit le cercle vertical pendant le glisse
   await page.mouse.down();
   const message = page.locator('[data-edit-message]');
   await page.mouse.move(...at(start, reach * 1.6), { steps: 4 });
-  let shown = '';
-  for (let step = 1; step <= 30 && !/[+-]?90°/.test(shown); step++) {
-    await page.mouse.move(...at(start + step * 6, reach * 1.6), { steps: 2 });
-    shown = (await message.textContent()) ?? '';
+  // Free, to the degree, while the mouse goes round (greg, 2026-12-09)…
+  const angleShown = async () => Number(/Rotation Y : ([+-]?\d+)°/.exec((await message.textContent()) ?? '')?.[1] ?? 'NaN');
+  const seen = new Set<number>();
+  for (let step = 1; step <= 4; step++) {
+    await page.mouse.move(...at(start + step * 7, reach * 1.6), { steps: 2 });
+    seen.add(await angleShown());
   }
-  expect(shown).toMatch(/Rotation Y : [+-]?90° \(relâchez pour garder\)/);
+  expect([...seen].some(value => Number.isFinite(value) && value % 90 !== 0)).toBe(true);
+  await expect(message).toContainText('Maj : par crans');
+  // … and by steps of « Rotation » (90° here) with Shift held.
+  await page.keyboard.down('Shift');
+  let shown = NaN;
+  for (let step = 5; step <= 40 && Math.abs(shown) !== 90; step++) {
+    await page.mouse.move(...at(start + step * 6, reach * 1.6), { steps: 2 });
+    shown = await angleShown();
+    expect(Number.isNaN(shown) || shown % 90 === 0).toBe(true);
+  }
+  expect(Math.abs(shown)).toBe(90);
   await page.mouse.up();
+  await page.keyboard.up('Shift');
   // Turned by quarter turns: its width and depth swapped; one undo brings it back.
   await expect.poll(width).toBe(0.8);
   await canvas.focus();

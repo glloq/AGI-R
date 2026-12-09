@@ -5,11 +5,12 @@ import { DEFAULT_REFLECTIONS, operated } from '../content/room';
 import { ACTIVE_GLOW, blinkOn, blinkPhase, blinks, nightGlow } from '../content/light-language';
 import { nextPaint } from '../loading/browser';
 import { castsShadow, drawnInPlay, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, markStanding, receivesShadow, type Indicator } from './kit/scene';
+import { fixedPosters } from '../content/static-entity';
 import { PushedShadows } from './pushed-shadows';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
 import { ROBOT_LAMP, robotLampEmitter } from '../runtime/lighting';
 import { HEAD_LAMP_PENUMBRA, visualAngle, visualRange } from '../content/light-shape';
-import { AIM, HEAD, REST_AIM, ROBOT_MODES } from '../runtime/robot-body';
+import { aimRange, HEAD, REST_AIM, ROBOT_MODES } from '../runtime/robot-body';
 import { PhotoProjection, type RobotPhoto, type SlideAdjust } from './robot-photo';
 import { installProjectionClip, OPTIC_LAYER, setProjectionClip } from './projection-clip';
 import { applyShadowFilter, installShadowFilter, SHADOW_RADIUS } from './shadow-filter';
@@ -57,7 +58,6 @@ import { FIXED_GRID, reachedByLamps } from './fixed-lights';
 import { SuspensionRig } from './suspension-rig';
 import { NEUTRAL_MOOD, type MoodPose } from '../runtime/robot-mood';
 
-const clampAngle = (value: number, max: number) => Math.max(-max, Math.min(max, value));
 /** World x, y and z: the axes a hinged leaf turns about (docs/engine/28). */
 const WORLD_AXES = [new T.Vector3(1, 0, 0), new T.Vector3(0, 1, 0), new T.Vector3(0, 0, 1)] as const;
 
@@ -152,6 +152,8 @@ export class View {
   /** Edit mode: the engine of the Studio's preview (the document's animations, never the world's). */
   private previewEngine: AnimationEngine | undefined;
   private statics: World['room']['entities'] = [];
+  /** Plain posters that never change: merged with the static decor (one draw call from the atlas). */
+  private fixedPosters: ReadonlySet<string> = new Set();
   private staticMeshes: T.Mesh[] = [];
   /** Static props drawn with a kit pack or an imported model instead of the merged batches. */
   private packed: { entity: Entity; object: T.Object3D; own?: boolean }[] = [];
@@ -432,6 +434,7 @@ export class View {
     // The walls the faces of the shell measure their corners against (lot GR-7).
     this.kit.shell = shellOf(world.room.entities);
     const statics = [];
+    this.fixedPosters = fixedPosters(world.room);
     let backstage = 0;
     for (const entity of world.room.entities) {
       // Backstage logic blocks are part of the simulation only: in play they have no object at all,
@@ -558,8 +561,8 @@ export class View {
   }
 
   /** The head lamp in the robot's own frame (heading applied by its group): eye, aim, neck. */
-  private placeLamp(aim: readonly number[], head: number) {
-    const lamp = robotLampEmitter([0, 0, 0], 0, head, aim);
+  private placeLamp(aim: readonly number[], head: number, ahead = 0) {
+    const lamp = robotLampEmitter([0, 0, 0], 0, head, aim, ahead);
     this.lamp.position.set(...lamp.origin);
     this.lamp.target.position.set(...lamp.origin.map((value, axis) => value + lamp.cone!.direction[axis]! * 2) as [number, number, number]);
   }
@@ -819,7 +822,7 @@ export class View {
     this.expose('suspension', [pose.left.lift, pose.right.lift, pose.chassis.roll, pose.chassis.pitch].map(value => value.toFixed(3)).join(','));
     this.lamp.intensity = lamp ? 6 : 0;
     // The lamp is in the head, on the camera and projector axis (same emitter as the game logic).
-    this.placeLamp(world.body.aim, world.body.head);
+    this.placeLamp(world.body.aim, world.body.head, ROBOT_MODES[world.body.mode].ahead);
     if (this.roomLights.update(world, this.editable && this.editLight === 'lit')) this.shadowsDirty = true;
     // The dynamic lights of the budget go to the robot's room (to the camera's in the editor).
     if (this.roomLights.follow(this.editable ? this.camera.position.toArray() : world.player)) {
@@ -876,8 +879,12 @@ export class View {
     const express = (mood: MoodPose) => {
       this.lowPoly.express(mood);
       this.lowPoly.closeEyes(mood.eyes);
+      // The folded head (compact, ADR 0150) keeps its own limits; a mood does not unfold it.
+      const range = aimRange(world.body.mode);
+      const bound = (value: number, [min, max]: readonly [number, number]) => Math.max(min, Math.min(max, value));
+      this.lowPoly.fold(ROBOT_MODES[world.body.mode].folded);
       this.lowPoly.pointHead(Math.max(HEAD.min, world.body.head + mood.neck),
-        clampAngle(look.yaw + mood.yaw, AIM.yaw), clampAngle(look.pitch + mood.headPitch, AIM.pitch), clampAngle((look.roll ?? 0) + mood.headRoll, AIM.roll));
+        bound(look.yaw + mood.yaw, range.yaw), bound(look.pitch + mood.headPitch, range.pitch), bound((look.roll ?? 0) + mood.headRoll, range.roll));
     };
     // « Pelure d'oignon » of a gesture (editor only): the robot is posed in each key around the one
     // shown and its outline kept, then posed as shown. Only when what it depends on changed.
@@ -1048,11 +1055,14 @@ export class View {
   /**
    * Roots of what the view draws for the level, for the Lab's scene census (docs/51): one object
    * per entity (all of them in the edit view; the moving and packed ones in play), the merged
-   * static batches and the robot. Never the Lab's helpers (gizmo, selection, wires, guides).
+   * static batches and the robot. Never the Lab's helpers (gizmo, selection, wires, guides), nor
+   * what the game never draws: trigger volumes, hidden teleports and backstage logic blocks.
    */
   censusRoots() {
     return {
-      entities: [...this.dynamic, ...this.packed].map(item => ({ id: item.entity.id, object: item.object })),
+      entities: [...this.dynamic, ...this.packed]
+        .filter(item => !volume(item.entity) && drawnInPlay(item.entity))
+        .map(item => ({ id: item.entity.id, object: item.object })),
       global: [
         { id: 'robot', label: 'Robot R-01', object: this.robot as T.Object3D },
         ...this.staticMeshes.map((mesh, index) => ({ id: `decor:${index}`, label: `Décor fusionné ${index + 1}`, object: mesh as T.Object3D })),
@@ -1387,7 +1397,7 @@ export class View {
     const instance = glb || own || !packable(entity) ? undefined : this.kitPack?.instantiate(entity);
     const packed = own ? this.lease.adopt(own.object) : instance && this.lease.adopt(instance);
     const source = glb ?? packed;
-    if (!source && isStatic(entity) && !this.editable && !this.animated.has(entity.id)) return false;
+    if (!source && (isStatic(entity) || this.fixedPosters.has(entity.id)) && !this.editable && !this.animated.has(entity.id)) return false;
     this.bindingDirty = true;
     if (volume(entity)) {
       // Trigger volumes and hidden teleports (PL-11) are invisible in play; the editor shows a

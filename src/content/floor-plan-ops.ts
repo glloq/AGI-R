@@ -1,4 +1,4 @@
-import { checkFloorPlan, doorLook, doorPlacement, lampProblem, mayLeadNowhere, OPENING_DEFAULTS, partitionProblem, partitionRoom, planSegments, roomAt, roomRects, withRects, type DoorLook, type LampLook, type OpeningKind, type Segment } from './floor-plan';
+import { checkFloorPlan, doorLook, doorPlacement, lampProblem, mayLeadNowhere, OPENING_DEFAULTS, OPENING_FRAMES, partitionProblem, partitionRoom, planSegments, roomAt, roomRects, withRects, type DoorLook, type LampLook, type OpeningKind, type Segment } from './floor-plan';
 import { area, closePath, connected, contains, cut, intersection, narrowest, polygonProblem, polygonRects, regions, subtractAll, touching, type Barrier, type Point, type Rect } from './plan-rects';
 import { DUCT, ductElevation, ductFootprint, ductHeight, ductSides, junctionAt, levelAlong, OUTER, type DuctLook } from './floor-plan-ducts';
 
@@ -120,7 +120,7 @@ function opening(plan: FloorPlan, segment: Segment, centre: number, width: numbe
   const at = segment.axis === 'x' ? { x: centre, z: segment.line } : { x: segment.line, z: centre };
   // The chosen look, when it fits (a flap needs a low passage leading nowhere; a bricked doorway too).
   const fits = look && doorLook({ kind, look }, outside) === look;
-  const next = floorPlanSchema.parse({ ...plan, doors: [...plan.doors, { id, ...at, kind, width, height, ...(fits ? { look } : {}) }] });
+  const next = floorPlanSchema.parse({ ...plan, doors: [...plan.doors, { id, ...at, kind, width, height, ...(fits ? { look } : {}), ...(OPENING_FRAMES[kind] !== 'none' ? { frame: OPENING_FRAMES[kind] } : {}) }] });
   const problem = problemOf(next);
   if (problem) return { kind: 'invalid', reason: problem.replace(/^La porte \d+/, 'L’ouverture'), segment: shown };
   return note ? { kind: 'opening', segment: shown, plan: next, id, note } : { kind: 'opening', segment: shown, plan: next, id };

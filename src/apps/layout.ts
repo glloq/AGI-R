@@ -24,6 +24,20 @@ export function showMetrics(on?: boolean) {
   return on;
 }
 
+const keyHintsKey = 'agi-r-key-hints';
+
+/** « Touches à l'écran » (docs/69): the PC keys in the corners of the robot view, on unless turned off. */
+export function keyHintsShown(on?: boolean) {
+  try {
+    if (on === undefined) on = localStorage.getItem(keyHintsKey) !== 'off';
+    else localStorage.setItem(keyHintsKey, on ? 'on' : 'off');
+  } catch {
+    on ??= true;
+  }
+  document.body.dataset.keyHints = on ? 'on' : 'off';
+  return on;
+}
+
 const soundKey = 'agi-r-sound';
 
 /** Sound cues of the game (on unless the player turned them off); remembered by the browser. */
@@ -145,6 +159,7 @@ export const profileField = `<label>Profil <select data-profile>
 /** The player's own preferences (kept by the browser), in the order « Réglages » shows them. */
 const PREFERENCES = [
   { data: 'show-metrics', label: 'Afficher les mesures (images par seconde, appels de rendu)', value: showMetrics },
+  { data: 'key-hints', label: 'Touches à l’écran en vue robot (commandes du clavier dans les coins)', value: keyHintsShown },
   { data: 'sound', label: 'Sons (commandes, portes, plaques, réponses)', value: soundEnabled },
   { data: 'terminal-typing', label: 'Texte des terminaux lettre par lettre (un clic ou Espace l’affiche d’un coup)', value: terminalTyping },
   { data: 'reduced-motion', label: 'Animations réduites (le robot ne s’ennuie pas, ne dort pas, n’a pas le vertige)', value: reducedAnimations },

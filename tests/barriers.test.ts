@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { barrierSchema, glowSchema, routeIssues, routesOf, type Barrier } from '../src/content/route-schema';
+import { BARRIER_KIND_STYLES, barrierSchema, glowSchema, routeIssues, routesOf, type Barrier } from '../src/content/route-schema';
 import { barrierBodies, withSolidBodies } from '../src/content/tube-solid';
 import { BARRIER_PRESETS, GLOW_PRESETS } from '../src/content/route-presets';
 import { BARRIER, GLOW, glowMesh, tubesMesh, tubeTriangles } from '../src/rendering/tube-mesh';
@@ -80,6 +80,44 @@ describe('bordures (v71, docs/60 § 6, lot TR-2)', () => {
   it('les modèles du catalogue sont valides, et tous solides (choix du 2026-12-09)', () => {
     for (const preset of BARRIER_PRESETS) expect(barrierSchema.safeParse({ id: 'b', profile: 'barrier', ...preset.settings, points: [[0, 0, 0], [1, 0, 0]] }).success).toBe(true);
     expect(BARRIER_PRESETS.every(preset => preset.settings.solid === true)).toBe(true);
+  });
+});
+
+describe('styles de bordures (v79, docs/67, lot TR-8)', () => {
+  const points: Barrier['points'] = [[0, 0, 0, 3], [3, 0, 0, 3]];
+
+  it('chaque style de chaque sorte se construit, reste bon marché, et change le maillage', () => {
+    const kinds = { railing: BARRIER_KIND_STYLES.railing, cord: BARRIER_KIND_STYLES.cord, handrail: BARRIER_KIND_STYLES.handrail } as const;
+    for (const [kind, styles] of Object.entries(kinds)) {
+      const plain = tubesMesh([barrier({ kind: kind as Barrier['kind'], points })]);
+      for (const style of styles) {
+        const mesh = tubesMesh([barrier({ kind: kind as Barrier['kind'], style, points })]);
+        expect(mesh.triangles, `${kind}/${style}`).toBeGreaterThan(0);
+        // 3 m of any style: under 800 triangles (bars are the dearest).
+        expect(mesh.triangles, `${kind}/${style}`).toBeLessThan(800);
+        expect([...mesh.positions].join(), `${kind}/${style}`).not.toBe([...plain.positions].join());
+      }
+    }
+    expect(BARRIER_KIND_STYLES.railing).toHaveLength(8);
+  });
+
+  it('vitre : teintée quelle que soit la couleur ; un style hors de sa sorte est refusé par l’interface, pas par le schéma', () => {
+    const glass = tubesMesh([barrier({ style: 'glass', color: 'red', points })]);
+    const red = tubesMesh([barrier({ color: 'red', points })]);
+    const colours = (mesh: ReturnType<typeof tubesMesh>) => new Set(Array.from({ length: mesh.colors.length / 3 }, (_, i) => [...mesh.colors.slice(i * 3, i * 3 + 3)].map(value => value.toFixed(3)).join()));
+    expect(colours(glass).size).toBeGreaterThan(colours(red).size);
+    expect(barrierSchema.safeParse({ id: 'b', profile: 'barrier', style: 'fence', points: [[0, 0, 0], [1, 0, 0]] }).success).toBe(false);
+  });
+
+  it('rail anti-choc (greg) : bande contre le mur autour de 30 cm, boîte du sol à son bord haut', () => {
+    const wall: Barrier['points'] = [[0, 0.3, 0, 5], [2, 0.3, 0, 5]];
+    const bumper = barrier({ kind: 'bumper', height: 0.12, radius: 0.02, points: wall });
+    const [low, high] = span(tubesMesh([bumper]));
+    expect(low).toBeCloseTo(0.24, 2);
+    expect(high).toBeCloseTo(0.36, 2);
+    expect(barrierBodies(bumper)).toEqual([{ position: [1, 0.18, 0], size: [2.16, 0.36, 0.16] }]);
+    const preset = BARRIER_PRESETS.find(item => item.id === 'anti-choc')!;
+    expect(preset.rule).toEqual({ kind: 'walls', height: 0.3 });
   });
 });
 

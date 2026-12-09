@@ -1,4 +1,4 @@
-import type { Entity, Mechanism } from './room';
+import type { Entity, Mechanism, Room } from './room';
 
 /**
  * Workshop capsule of R-01 (v74, ADR 0148, docs/66): the crate the robot starts in, and a
@@ -163,3 +163,18 @@ export function capsuleTransfer(capacity: number, charge: number, reserve: numbe
 
 /** Full recharges a reserve still holds for a battery of `capacity`. */
 export const capsuleRecharges = (reserve: number, capacity: number) => (capacity > 0 ? Math.floor(reserve / capacity + 1e-9) : 0);
+
+/** The battery R-01 gets when a capsule is placed in a level that had none (the Level settings' defaults). */
+export const CAPSULE_BATTERY: NonNullable<Room['battery']> = { capacity: 30, perMetre: 1, perRadian: 0.2, lampPerSecond: 0.5, perAction: 2, idlePerSecond: 0 };
+
+const hasCapsule = (room: Pick<Room, 'entities'>) => room.entities.some(entity => entity.mechanism?.type === 'capsule');
+
+/**
+ * A capsule placed in a level without battery gives R-01 one (greg, 2026-12-09): a capsule exists
+ * to recharge it. Only when the edit brings the level its first capsule, so that an author who
+ * then removes the battery keeps the level as set.
+ */
+export function withCapsuleBattery<R extends Pick<Room, 'entities' | 'battery'>>(previous: Pick<Room, 'entities'> | undefined, next: R): R {
+  if (next.battery || !hasCapsule(next) || (previous && hasCapsule(previous))) return next;
+  return { ...next, battery: { ...CAPSULE_BATTERY } };
+}

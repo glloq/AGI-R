@@ -75,8 +75,9 @@ test('Complexe : replié, R-01 passe de l’accueil à la réserve noire par le 
   await goTo(page, -0.8, 4.5);
   expect((await robotPosition(page)).z).toBeGreaterThan(4.1);
   if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/complexe-duct-in.png` });
-  await goTo(page, 1.5, 4.55);
-  await goTo(page, 1.5, 3.6);
+  // Clear of the duct's end (x 1.3) before turning north: the folded body must not brush its corner.
+  await goTo(page, 2, 4.55);
+  await goTo(page, 2, 3.6);
   const here = await robotPosition(page);
   expect(here.x > 0 && here.z < 5, `dans la réserve (${here.x}, ${here.z})`).toBe(true);
   if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/complexe-duct-out.png` });
