@@ -1,5 +1,15 @@
 # État du prototype AGI-R
 
+## Lots EX-1 et EX-2 : éclairage par pièce, cartes « Complexe » et « Noir » (2026-12-09)
+
+Branche `claude/project-thread-p09wyg`. Étude et questions de retour : [docs/63](63-cartes-exemple.md), ADR 0145.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- Schéma de salle v72 : `rooms[].light` du plan (néons froids, chaud, secours rouge, pénombre, noir complet). Les lampes de la pièce suivent le mode ; l'ambiance de la pièce est teintée au sommet (`agiDarkTints`, `vec3` au lieu d'un `float`, même boucle). Liste « Éclairage » dans la barre de pièce du plan 2D.
+- Cartes `complexe` (six salles, six éclairages, câbles, tuyaux, lignes au sol, sol surélevé, conduits jumeaux avec téléportation, terminal, réactions, ambiances « Animer ») et `noir` (aucune lampe : lampe du robot, lueur des commandes, câble de signal guide), jouées de bout en bout dans `tests/maps.test.ts`. Elles s'ajoutent au catalogue ; les anciennes scènes partent au lot EX-4 (décision de greg : tout supprimer, tests compris).
+- Helper e2e `openTestRoom(page, room)` / `fixtureRoom(name)` : charge une salle de test par « Charger » sans passer par le catalogue.
+- Budget du jeu : 412,0 ko (plafond 412) ; les teintes vivent dans `room-rects.ts` (module déjà chargé par le jeu) pour ne pas ajouter de fichier initial.
 ## Lot TR-4 : balisage allumé par un signal (2026-12-09)
 
 Branche `claude/project-thread-hg0dmk`. [docs/60 § 8](60-traces-points-3d-et-generations.md).
@@ -91,7 +101,7 @@ Branche `claude/project-thread-4ocmgm`. [docs/59](59-onglet-meshs.md), [ADR 0142
 - « Ouvrir dans Meshs » sur un objet déjà ouvert retrouve son onglet.
 - **Vérifications** : typecheck, lint, `npm test` (264 fichiers, 3 539 réussis, 2 ignorés) ; `npm run build`, `npm run budget:game` (411,7 ko, inchangé), `import-graph --check` ; navigateur ciblé (build + preview) : tous les `meshs-*`, `mesh-config`, `construire-*` (52 tests) puis `construire-inspecteur` corrigé (l'objet déjà ouvert retrouve son onglet) et `meshs-tabs` : réussis.
 
-## Plan 2D : impasses qui téléportent (lot PL-14d, schéma v72) (2026-12-09)
+## Plan 2D : impasses qui téléportent (lot PL-14d, schéma v73) (2026-12-09)
 
 Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3d.
 
@@ -112,13 +122,13 @@ Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3d.
 - Refus : autre hauteur intérieure, autre hauteur de pose à cet endroit, sur une pente, contre un ventilateur, à moins de 65 cm d'un coude. La règle « croise un autre conduit » ne compte plus l'embranchement.
 - **Tests** : 3 unitaires (dont R-01 qui prend la branche puis le conduit principal), 1 navigateur.
 
-## Plan 2D : ventilateurs qui bloquent un conduit (lot PL-14b, schéma v72) (2026-12-09)
+## Plan 2D : ventilateurs qui bloquent un conduit (lot PL-14b, schéma v73) (2026-12-09)
 
 Branche `claude/project-thread-hjje55`. Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3d, demande du concepteur du 2026-12-09.
 
 **État : implémenté et testé (unitaire et navigateur). Non qualifié sur matériel.**
 
-- **Schéma v72** (`toV72` sans changement du document ; v71 pris par le fil Construire) : `ducts[].fans` (ventilateurs), `ducts[].capped` (impasses), `portals[].fromEnd` et `at` (téléportation depuis une impasse).
+- **Schéma v73** (`toV73` sans changement du document ; v71 et v72 pris par les fils Construire et cartes) : `ducts[].fans` (ventilateurs), `ducts[].capped` (impasses), `portals[].fromEnd` et `at` (téléportation depuis une impasse).
 - **Génération** : `plan-duct-<id>-fan-<n>`, modèle `fan` (le kit l'accepte maintenant avec un mécanisme `door`), vantail battant en travers de l'intérieur, gonds sur une paroi ; un signal l'ouvre (ventilateur arrêté, rabattu contre la paroi).
 - **Refus** : côté en pente, côté de moins de 1,9 m, à moins de 60 cm d'un mur traversé, deux sur un côté ; la téléportation évite les côtés à ventilateur. Changer la hauteur d'un conduit garde ses ventilateurs.
 - **Plan** : cases « Ventilateurs » par côté dans « Plus… » de la barre du conduit ; symbole au milieu du côté.

@@ -1,4 +1,4 @@
-import { DOOR_LOOK_SPECS, doorLook, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme } from './floor-plan-data';
+import { DOOR_LOOK_SPECS, doorLook, ROOM_LIGHT_MODES, type RoomLightMode, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme } from './floor-plan-data';
 import { DUCT_DECK, ductEnds, ductEntities, ductFootprint, ductProblem, ductRamps, junctionAt, portalEntities, portalPlacement, type DuctSurroundings } from './floor-plan-ducts';
 import { kitColors } from './asset-kit';
 import { area, bounds, connected, contains, intersection, normalize, subtractAll, type Rect } from './plan-rects';
@@ -13,7 +13,7 @@ import { currentRoomSchema, floorPlanSchema, ROOM_SCHEMA_VERSION, STANDARD_LIGHT
  * slides into the wall), an arch (no lintel) or a low passage for the robot.
  */
 
-export { DOOR_LOOK_SPECS, doorLook, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme };
+export { DOOR_LOOK_SPECS, doorLook, ROOM_LIGHT_MODES, type RoomLightMode, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme };
 
 type PlanRoom = FloorPlan['rooms'][number];
 type PlanDoor = FloorPlan['doors'][number];
@@ -828,6 +828,9 @@ export function lampProblem(plan: FloorPlan, lamp: Pick<PlanLampData, 'x' | 'z'>
   return undefined;
 }
 
+/** The look of a lamp of a room without its own: its light mode's (EX-1), else its theme's. */
+const roomLamp = (room: Pick<PlanRoom, 'theme' | 'light'>) => (room.light && ROOM_LIGHT_MODES[room.light].lamp) || themeLamp(room.theme);
+
 /** A lamp of the plan as the editor shows it: generated (`own` absent) or placed (`own`: its id). */
 export interface PlanLamp {
   readonly entity: string;
@@ -843,8 +846,9 @@ export interface PlanLamp {
 export function planLamps(input: FloorPlanInput): PlanLamp[] {
   const plan = floorPlanSchema.parse(input);
   const lamps: PlanLamp[] = [];
-  for (const room of plan.rooms.filter(item => item.lights)) {
-    const look = themeLamp(room.theme);
+  // A pitch dark room (EX-1) gets no lamp of its own grid; lamps placed there by hand stay.
+  for (const room of plan.rooms.filter(item => item.lights && !(item.light && ROOM_LIGHT_MODES[item.light].dark))) {
+    const look = roomLamp(room);
     let count = 0;
     for (const item of roomRects(room)) {
       // A full grid (no lone light in a corner), its cells as square as the rectangle allows.
@@ -862,7 +866,7 @@ export function planLamps(input: FloorPlanInput): PlanLamp[] {
   for (const lamp of plan.lamps) {
     const room = roomAt(plan, lamp.x, lamp.z);
     if (!room) continue;
-    lamps.push({ entity: `plan-lamp-${lamp.id}`, x: lamp.x, z: lamp.z, look: lamp.look ?? themeLamp(room.theme), turn: Boolean(lamp.turn), room: room.id, own: lamp.id });
+    lamps.push({ entity: `plan-lamp-${lamp.id}`, x: lamp.x, z: lamp.z, look: lamp.look ?? roomLamp(room), turn: Boolean(lamp.turn), room: room.id, own: lamp.id });
   }
   return lamps;
 }
@@ -874,6 +878,7 @@ export function roomLights(input: FloorPlanInput): Entity[] {
   return planLamps(plan).map(lamp => {
     const room = plan.rooms.find(item => item.id === lamp.room)!;
     const theme = THEME_LIGHTS[room.theme ?? 'none'];
+    const mode = room.light ? ROOM_LIGHT_MODES[room.light] : undefined;
     const spec = LAMP_LOOK_SPECS[lamp.look];
     const size = (lamp.turn ? [spec.size[2], spec.size[1], spec.size[0]] : [...spec.size]) as Vec3;
     // A bulb hangs below the ceiling (as it always did); the other lamps touch it.
@@ -884,8 +889,8 @@ export function roomLights(input: FloorPlanInput): Entity[] {
     lit.add(room.id);
     return {
       id: lamp.entity, label: `Lumière · ${room.label}`, structure: 'light', solid: false, castShadow: false,
-      position: [lamp.x, round(y), lamp.z], size, color: theme.color, ...(spec.model ? { model: spec.model } : {}),
-      mechanism: { type: 'light', kind: 'point', style: spec.style, intensity: theme.intensity, range: theme.range, on: true, shadows: Boolean(plan.ambience?.shadows) && first },
+      position: [lamp.x, round(y), lamp.z], size, color: mode?.color ?? theme.color, ...(spec.model ? { model: spec.model } : {}),
+      mechanism: { type: 'light', kind: 'point', style: spec.style, intensity: mode?.intensity ?? theme.intensity, range: theme.range, on: true, shadows: Boolean(plan.ambience?.shadows) && first },
     } as Entity;
   });
 }
