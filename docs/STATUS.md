@@ -16,6 +16,7 @@ Branche `claude/project-thread-fh8mqn`. Demande de greg ; [ADR 0144](adr/0144-no
   - `floor-plan-portals.spec.ts:119` (écart d'image au saut 2,24 pour 2) et `game-export.spec.ts:6` (téléchargement en délai) : réussis seuls, échecs de charge pendant la passe ;
   - `loading.spec.ts:248` (B03/B05) : le commit lu fait 8 caractères dans ce clone (`git rev-parse --short` = `cba42f01`), le test en attend 7 : propre à l'environnement, sans lien avec ces lots (bancs B03-B06 en cours de suppression par le fil des cartes d'exemple).
 - Unitaires en entier après corrections : 275 fichiers, 3 603 réussis, 2 ignorés ; typecheck, lint ; budget du jeu 404,4 ko.
+- Fusion de `main` (tracés TR-2 à TR-4, un seul lot déjà passé en entier sur sa branche) : unitaires en entier (276 fichiers, 3 619 réussis), typecheck, lint, budget 404,4 ko ; navigateur ciblé sur ce que la fusion croise (tracés, tubes, jeu, Player, ombres, réglages moteur, contour) : 36 réussis. Pas de seconde passe complète : la fusion n'ajoute qu'un lot vérifié, sans lien avec les profils.
 
 ## Lot OP-4 : moins d'allocations dans les tests de collision (2026-12-09)
 
