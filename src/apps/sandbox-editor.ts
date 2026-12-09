@@ -121,6 +121,8 @@ export interface EditorHost {
   reactions?(request: { readonly open: string } | { readonly create: 'when' | 'do' }): void;
   /** Opens the atelier Meshs on the model that draws this entity (lot C1). */
   openMeshes?(entity: Entity): void;
+  /** The route tool was turned on: the catalogue shows « Tracés » (its tools, models and list; lot TR-5). */
+  routesOpened?(): void;
 }
 
 /**
@@ -211,6 +213,13 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   let drag: { pointer: number; id: string; offset: [number, number]; height: number; preview?: Vec3; members: Map<string, Vec3> } | undefined;
   /** Drag along one gizmo arrow: the selection slides along X, Y or Z, on the grid. */
   let axisDrag: { pointer: number; axis: Axis; t0: number; center: Vec3; members: Map<string, Vec3>; delta: number } | undefined;
+  /**
+   * Drag round one ring of the turn tool (greg, 2026-12-09): the selection follows the pointer
+   * round the ring's axis, by steps of the Rotation setting (quarter turns about X and Z, and for
+   * what turns by quarters only), shown live; one step of undo on release. A click without a drag
+   * still turns by one step.
+   */
+  let turnDrag: { pointer: number; axis: Axis; center: Vec3; start: number; total: number; steps: number; moved: boolean; back: boolean; originals: Entity[] } | undefined;
   /** Drag along one scale handle: the selection grows or shrinks along X, Y or Z (or on all three). */
   let scaleDrag: { pointer: number; axis: Axis; t0: number; center: Vec3; box: { min: Vec3; size: Vec3 }; members: Map<string, { position: Vec3; size: Vec3 }>; factor: number } | undefined;
   /**
@@ -258,7 +267,15 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       && !hidden.has(item.id) && !host.session().edit.cutaway.has(item.id)),
     chose: () => select(undefined),
     leave: () => setTool('select'),
+    draw: (asset, presetId) => drawRoute(asset, presetId),
+    opened: () => host.routesOpened?.(),
   });
+  function drawRoute(asset: 'marking' | 'cable' | 'pipe' | 'barrier' | 'glow', presetId: string) {
+    if (!editing()) return;
+    select(undefined);
+    setTool('line');
+    lines.start(asset, presetId);
+  }
   // Settings and actions on the selection: a thin bar over the top of the view.
   const topBar = document.createElement('div');
   topBar.className = 'editor-topbar';
@@ -364,6 +381,48 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     } catch (error) {
       message.textContent = describeError(error);
     }
+  }
+  /**
+   * Where the pointer is round a ring (radians, right-handed about the axis, as the quarter turns
+   * of `room-edit`), or undefined when the ring is seen edge-on.
+   */
+  function ringAngle(x: number, y: number, axis: Axis, center: Vec3): number | undefined {
+    const { origin, direction } = host.session().edit.ray(x, y);
+    const k = { x: 0, y: 1, z: 2 }[axis];
+    if (Math.abs(direction[k]!) < 0.08) return undefined;
+    const t = (center[k]! - origin[k]!) / direction[k]!;
+    if (t <= 0) return undefined;
+    const v = [0, 1, 2].map(i => origin[i]! + direction[i]! * t - center[i]!) as [number, number, number];
+    // Right over the centre the angle means nothing: the drag waits for the pointer to leave it.
+    if (Math.hypot(...v) < 0.02) return undefined;
+    // +90° sends +X to −Z about Y, +Y to +Z about X, +X to +Y about Z.
+    return axis === 'y' ? Math.atan2(-v[2], v[0]) : axis === 'x' ? Math.atan2(v[2], v[1]) : Math.atan2(v[1], v[0]);
+  }
+  /** The selection of a ring drag turned by `steps` (undefined when it cannot turn so). */
+  function turnedBy(state: NonNullable<typeof turnDrag>, steps: number): Entity[] | undefined {
+    try {
+      return state.originals.map(item => {
+        if (state.axis !== 'y') return tiltEntity(item, state.axis, steps);
+        const degrees = steps * turnStep();
+        // What turns by quarter turns only (mechanisms…) takes the nearest one.
+        return freelyTurnable(item) || degrees % 90 === 0 ? turnEntity(item, degrees) : turnEntity(item, Math.round(degrees / 90) * 90);
+      });
+    } catch (error) {
+      message.textContent = describeError(error);
+      return undefined;
+    }
+  }
+  /** Shows a ring drag at `steps`, in the view only (the room changes on release). */
+  function showTurn(state: NonNullable<typeof turnDrag>, steps: number) {
+    const turned = turnedBy(state, steps);
+    if (!turned) return;
+    state.steps = steps;
+    for (const item of turned) host.session().edit.upsert(item);
+    const box = groupBox(turned);
+    host.session().edit.select(box);
+    host.session().edit.gizmo('rotate', box?.position, state.axis);
+    const degrees = state.axis === 'y' ? steps * turnStep() : steps * 90;
+    message.textContent = `Rotation ${state.axis.toUpperCase()} : ${degrees > 0 ? '+' : ''}${degrees}° (relâchez pour garder)`;
   }
   /** Other selected entities (Shift+click): moved, turned, duplicated and deleted with the main one. */
   const extra = new Set<string>();
@@ -951,6 +1010,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // Ceilings hidden from the start unless the author chose to see them (greg, 2026-12-09).
     if (viewAids().ceilings) for (const id of ceilingsOf(room.entities)) hidden.add(id);
     applyVisibility();
+    // The catalogue's « Tracés » list follows the room opened (lot TR-5).
+    lines.roomChanged();
     unlocked.clear();
     locked.clear();
     pinned.clear();
@@ -980,7 +1041,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     panel.hidden = true;
     cameraBar.show(false);
     toolBar.hidden = topBar.hidden = true;
-    axisDrag = scaleDrag = undefined;
+    axisDrag = scaleDrag = turnDrag = undefined;
     lines.hide();
     for (const listener of listeners) listener();
     toggle.innerHTML = `${icon('edit')}<span>Éditer</span>`;
@@ -998,19 +1059,28 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   // Pointer: capture phase on the stage, before the session's orbit handler on the canvas.
   stage.addEventListener('pointerdown', event => {
     if (!editing() || event.button !== 0 || !(event.target instanceof HTMLCanvasElement)) return;
-    if (lines.pointerDown(event, tool)) {
+    // A gizmo handle of the selection wins over a route cross drawn under it.
+    const handle = selected ? handleAt(event.clientX, event.clientY) : undefined;
+    if (!handle && lines.pointerDown(event, tool)) {
       event.stopPropagation();
       event.preventDefault();
       event.target.focus();
       return;
     }
-    const handle = selected ? handleAt(event.clientX, event.clientY) : undefined;
     if (handle) {
       event.stopPropagation();
       event.preventDefault();
       event.target.focus();
       if (tool === 'rotate') {
-        turnSelection(handle.axis, event.shiftKey ? -1 : 1);
+        const start = ringAngle(event.clientX, event.clientY, handle.axis, handle.center);
+        if (blocked()) return;
+        // Recording a pose, or a ring seen edge-on: a click turns by one step, as before.
+        if (pose || start === undefined) {
+          turnSelection(handle.axis, event.shiftKey ? -1 : 1);
+          return;
+        }
+        turnDrag = { pointer: event.pointerId, axis: handle.axis, center: handle.center, start, total: 0, steps: 0, moved: false, back: event.shiftKey, originals: group() };
+        event.target.setPointerCapture(event.pointerId);
         return;
       }
       const start = rayAxis(handle.origin, handle.direction, handle.center, handle.axis);
@@ -1105,6 +1175,23 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       if (main) sizes.forEach((field, i) => { field.value = String(main.size[i]); });
       return;
     }
+    if (turnDrag && event.pointerId === turnDrag.pointer) {
+      event.stopPropagation();
+      const angle = ringAngle(event.clientX, event.clientY, turnDrag.axis, turnDrag.center);
+      if (angle === undefined) return;
+      // Accumulated angle, in degrees, so that a drag can go round more than half a turn.
+      let change = (angle - turnDrag.start) * 180 / Math.PI;
+      change = ((change % 360) + 540) % 360 - 180;
+      turnDrag.start = angle;
+      turnDrag.total += change;
+      const delta = turnDrag.total;
+      if (Math.abs(delta) > 3) turnDrag.moved = true;
+      if (!turnDrag.moved) return;
+      const step = turnDrag.axis === 'y' ? turnStep() : 90;
+      const steps = Math.round(delta / step);
+      if (steps !== turnDrag.steps) showTurn(turnDrag, steps);
+      return;
+    }
     if (axisDrag && event.pointerId === axisDrag.pointer) {
       event.stopPropagation();
       const { origin, direction } = host.session().edit.ray(event.clientX, event.clientY);
@@ -1180,7 +1267,29 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     } else showSelection();
     return true;
   };
+  const endTurnDrag = (event: PointerEvent, keep: boolean) => {
+    if (!turnDrag || event.pointerId !== turnDrag.pointer) return false;
+    event.stopPropagation();
+    const state = turnDrag;
+    turnDrag = undefined;
+    if (!state.moved) {
+      // A click on the ring: one step, as the key R.
+      if (keep) turnSelection(state.axis, state.back ? -1 : 1);
+      return true;
+    }
+    const turned = keep && state.steps ? turnedBy(state, state.steps) : undefined;
+    if (turned && draft) {
+      // The view shows the turned entities already: committing them changes nothing more to draw.
+      const map = new Map(turned.map(item => [item.id, item]));
+      commitGroup({ ...draft, entities: draft.entities.map(item => map.get(item.id) ?? item) });
+    } else {
+      for (const item of state.originals) host.session().edit.upsert(item);
+      showSelection();
+    }
+    return true;
+  };
   const endAxisDrag = (event: PointerEvent, keep: boolean) => {
+    if (endTurnDrag(event, keep)) return true;
     if (endScaleDrag(event, keep)) return true;
     if (!axisDrag || event.pointerId !== axisDrag.pointer) return false;
     event.stopPropagation();
@@ -1567,12 +1676,9 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     commitPlan(candidate: unknown, id?: string) { return commit(candidate, id ?? selected, true); },
     select(id: string | undefined) { select(id); },
     /** From the catalogue (lot C3): draws a marking, cable or pipe of this model, point by point. */
-    drawRoute(asset: 'marking' | 'cable' | 'pipe' | 'barrier' | 'glow', presetId: string) {
-      if (!editing()) return;
-      select(undefined);
-      setTool('line');
-      lines.start(asset, presetId);
-    },
+    drawRoute(asset: 'marking' | 'cable' | 'pipe' | 'barrier' | 'glow', presetId: string) { drawRoute(asset, presetId); },
+    /** The catalogue's « Tracés » part: tool cards, models, routes of the room (lot TR-5). */
+    get routePanel() { return lines.side; },
     /** From the scene tree (lot C5): chooses a route; its window shows its settings and points. */
     selectRoute(id: string) {
       if (!editing()) return;

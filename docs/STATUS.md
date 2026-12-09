@@ -20,6 +20,26 @@
 - Taille de l'environnement (256, 128, 64) : sans effet mesurable, gardée.
 - Vérifications : typecheck, unitaires en entier (3673), navigateur ciblé (réglages moteur, cycles de salles, nouveau test « reflets dans l'éditeur ») : 7 réussis.
 
+## Correctif : rotation à la souris dans Construire (2026-12-09)
+
+- Retour de greg : avec l'outil Tourner, l'objet ne tournait que d'un cran au relâchement. Maintenant, appuyer sur un cercle d'axe puis glisser fait tourner la sélection en suivant la souris (au pas du réglage Rotation pour Y, quart de tour pour X et Z) ; le message dit l'angle ; le relâchement garde la rotation en une seule étape d'annulation ; un clic sans glisser tourne encore d'un pas ; Maj+clic dans l'autre sens.
+- Le cercle de la sélection passe avant un tracé dessiné dessous (un tuyau sous le bureau prenait le clic).
+- Test : tests/e2e/construire-rotation.spec.ts.
+- **Vérifications** (avec TR-5 à TR-7, après fusion de main PR 44/45) : typecheck, lint, `vitest` en entier ; suite navigateur complète en 4 tranches au calme : 374 sur 381. Rejoués seuls : agir-studio:642, construire-bordures:95, maps:61, meshs-apparence:6 passent ; `studio.spec.ts:126` échoue aussi sur main ; `meshs-cout:5` et `meshs-bibliotheque:5` attendent l'accueil de Meshs 5 s alors qu'il arrive en 5 à 5,5 s ici : échec aussi sur main (1 fois sur 3 pour meshs-cout).
+
+## Lots TR-5 à TR-7 : tracés par images, barre d'édition, marquage en pictogrammes (2026-12-09)
+
+Branche `claude/project-thread-hg0dmk`. Demande de greg du 2026-12-09 ; étude, lots suivants et feuille de route de Construire : [docs/67](67-traces-par-images-et-feuille-de-route.md).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- TR-5 : « Catalogue › Tracés » montre 5 cartes dessinées (SVG, aucun rendu) : Marquage, Électrique, Tuyaux, Bordures et rambardes, Balisage lumineux ; dessous, les modèles de l'outil choisi ; en bas, « Tracés de la salle (N) » avec une icône par sorte (choisir, supprimer). La touche T ou une carte ouvre « Tracés » dans le catalogue. La fenêtre garde l'outil en petites icônes, sans modèles ni liste.
+- TR-6 : barre d'édition en haut de la fenêtre : « Valider » (termine ou lâche le tracé, la fenêtre reste pour le suivant), « + Point » (au milieu du tronçon après le point choisi), « − Point » (le point choisi seulement, deux points au moins), « Tracé » (supprime le tracé choisi).
+- TR-7 : marquage en pictogrammes : type (plein, tirets, double, hachuré), largeur (3, 5, 8, 12, 20 cm), flèches (aucune, une, deux) et leur pointe (pleine ou chevron), puis la couleur. Schéma v78 : `routes[].head` (chevron), migration identité ; un chevron = deux bras convexes, sans triangle en plus. Murs et plafond : à l'étude (docs/67 § 3).
+- Correctif : l'attribut des couleurs de tube devient `data-tube-profile` (il croisait le sélecteur de profil du jeu, `[data-profile]`).
+- Budget du jeu : 410,2 ko affichés (main : 410,1 ; plafond 410 accepté par l'outil).
+- **Vérifications** : typecheck, lint, `vitest` en entier (286 fichiers, 3678 réussis) ; navigateur ciblé sur le build final (tracés, catalogue, bordures, lignes au sol, tubes, niveau, profil, ombres, Meshs, campagne : 41 sur 42) ; `floor-plan-portals.spec.ts:116` (écart d'image 2,2 à 2,35 pour un seuil de 2) passe une fois sur deux ici, comme déjà noté pour ce test. `loading.spec.ts:253` attendait un commit abrégé à 7 caractères (git en donne 8) : corrigé ; `studio.spec.ts:126` échoue aussi sur main.
+
 ## CI plus rapide : un run par push, suite légère sur les branches, complète sur main et la nuit (2026-12-09)
 
 Branche `claude/project-thread-lmh7yf`. Demande de greg ; [docs/68](68-ci-rapide.md).

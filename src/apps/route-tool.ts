@@ -1,6 +1,6 @@
 import type { Entity, RouteData } from '../content/room';
 import { routesOf, type Route } from '../content/route-schema';
-import { ASSET_NAMES, presetOf, ROUTE_PRESETS, type ConnectRule, type MarkingPreset, type RouteAsset, type RoutePreset } from '../content/route-presets';
+import { presetOf, ROUTE_PRESETS, type ConnectRule, type MarkingPreset, type RouteAsset, type RoutePreset } from '../content/route-presets';
 import { connectMarking, connectTube, type ConnectBox, type ConnectRoom } from '../content/route-connect';
 import { surfaceHit } from '../content/tube-route';
 import { avoidLeg, fieldOf, type Field } from '../content/floor-line-avoid';
@@ -21,6 +21,10 @@ type Method = 'draw' | 'connect';
 /** What « Tracé » needs of the editor: the floor-line tool's needs, and the surfaces tubes are laid on. */
 export interface RouteHost extends FloorLineHost {
   surfaces(): readonly Entity[];
+  /** A tool card or a model of the side panel (lot TR-5): turn the editor's « line » tool on and draw it. */
+  draw?(asset: RouteAsset, presetId: string): void;
+  /** The tool was turned on (key T, a card): the catalogue shows « Tracés », where its models and list are. */
+  opened?(): void;
 }
 
 const ASSETS: readonly (readonly [RouteAsset, RouteProfile])[] = [['marking', 'floor-line'], ['cable', 'cable'], ['pipe', 'pipe'], ['barrier', 'barrier'], ['glow', 'glow']];
@@ -32,6 +36,27 @@ const ASSET_ICONS: Record<RouteAsset, string> = {
   pipe: '<svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h10v12M3 15h4v6"/><path d="M2 8v8M12 21h8"/></svg>',
   glow: '<svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="17" r="1.6"/><circle cx="12" cy="17" r="1.6"/><circle cx="19" cy="17" r="1.6"/><path d="M5 11v2M12 11v2M19 11v2M3 9l1.4 1.4M10 9l1.4 1.4M17 9l1.4 1.4"/></svg>',
   barrier: '<svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 7h18M3 13h18M5 7v13M12 7v13M19 7v13"/></svg>',
+};
+/** Icons of the edit bar kept here (the shared icon set is in the game's first load). */
+const EDIT_CHECK = '<svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>';
+const EDIT_MINUS = '<svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>';
+/** The tools as the catalogue names them (lot TR-5, docs/67): « Câbles » is « Électrique ». */
+const TOOL_NAMES: Record<RouteAsset, string> = { marking: 'Marquage', cable: 'Électrique', pipe: 'Tuyaux', barrier: 'Bordures et rambardes', glow: 'Balisage lumineux' };
+const TOOL_HELP: Record<RouteAsset, string> = {
+  marking: 'Lignes peintes au sol : allées, zones, flèches',
+  cable: 'Câbles, gaines et canalisations électriques',
+  pipe: 'Tuyaux à angle droit, colliers, tés',
+  barrier: 'Rambardes, cordons et mains courantes : le robot bute dessus',
+  glow: 'Veilleuses et bandeaux qui brillent sans éclairer',
+};
+/** A small drawing per tool (lot TR-5): plain SVG, nothing rendered. */
+const svg = (body: string) => `<svg class="route-tool-picture" viewBox="0 0 72 44" aria-hidden="true">${body}</svg>`;
+const TOOL_PICTURES: Record<RouteAsset, string> = {
+  marking: svg('<path d="M4 38 L22 8 H70 L52 38 Z" fill="#33454f"/><path d="M14 30 H34 M40 30 H50" stroke="#f2c230" stroke-width="3.2"/><path d="M28 18 H56" stroke="#4fb36c" stroke-width="3"/><path d="M52 13 L60 18 L52 23 Z" fill="#4fb36c"/>'),
+  cable: svg('<rect x="50" y="6" width="16" height="22" rx="2" fill="#5d6a72"/><circle cx="55" cy="14" r="1.6" fill="#1b252b"/><circle cx="61" cy="14" r="1.6" fill="#1b252b"/><path d="M58 28 C58 40 30 40 30 26 S8 12 6 38" fill="none" stroke="#1d1d1d" stroke-width="3.4"/><path d="M58 28 C58 40 30 40 30 26 S8 12 6 38" fill="none" stroke="#f2c230" stroke-width="1" stroke-dasharray="3 4"/>'),
+  pipe: svg('<path d="M4 14 H40 V40" fill="none" stroke="#c8473d" stroke-width="7" stroke-linejoin="round"/><path d="M40 22 H68" fill="none" stroke="#c8473d" stroke-width="5"/><rect x="14" y="9" width="3" height="10" fill="#d8dde0"/><rect x="36" y="30" width="10" height="3" fill="#d8dde0"/><circle cx="58" cy="30" r="3" fill="#d8dde0"/><path d="M58 33 V38 M54 38 H62" stroke="#d8dde0" stroke-width="1.5"/>'),
+  barrier: svg('<path d="M4 40 H68" stroke="#33454f" stroke-width="3"/><path d="M8 12 V40 M26 12 V40 M44 12 V40 M62 12 V40" stroke="#c9d1d6" stroke-width="2.6"/><path d="M6 12 H66 M6 24 H66" stroke="#c9d1d6" stroke-width="2.6"/><path d="M8 32 Q17 38 26 32" fill="none" stroke="#c8473d" stroke-width="2"/>'),
+  glow: svg('<rect x="2" y="2" width="68" height="40" rx="4" fill="#0f1a20"/><path d="M6 36 H66" stroke="#33454f" stroke-width="2"/><g fill="#ffd9a0"><circle cx="10" cy="32" r="2.4"/><circle cx="24" cy="32" r="2.4"/><circle cx="38" cy="32" r="2.4"/><circle cx="52" cy="32" r="2.4"/><circle cx="66" cy="32" r="2.4"/></g><g fill="#ffd9a0" opacity=".22"><circle cx="10" cy="32" r="6"/><circle cx="24" cy="32" r="6"/><circle cx="38" cy="32" r="6"/><circle cx="52" cy="32" r="6"/><circle cx="66" cy="32" r="6"/></g><path d="M6 12 H66" stroke="#7fd3ff" stroke-width="3"/><path d="M6 12 H66" stroke="#7fd3ff" stroke-width="9" opacity=".18"/>'),
 };
 /** A sentence for each rule, in the steps of « Relier deux objets ». */
 const RULE_TEXT = (rule: ConnectRule) => rule.kind === 'floor' ? 'au sol, à angle droit, depuis le flanc qui fait face'
@@ -101,9 +126,14 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
 
   const win = createFloatingWindow(stage, { key: 'routes', title: 'Tracés', label: 'Tracés : marquages, câbles et tuyaux', x: 12, y: 46, onClose: () => host.leave() });
   win.body.innerHTML = `
-    <div class="route-assets" role="group" aria-label="Que tracer">${ASSETS.map(([asset, key]) =>
-      `<button type="button" class="has-icon" data-route-profile="${key}" title="${ASSET_NAMES[asset]}">${ASSET_ICONS[asset]}<span>${asset === 'marking' ? 'Marquage' : ASSET_NAMES[asset]}</span></button>`).join('')}</div>
-    <div class="route-presets" role="group" aria-label="Modèle" data-route-presets></div>
+    <div class="route-assets" role="group" aria-label="Outil de tracé">${ASSETS.map(([asset, key]) =>
+      `<button type="button" class="has-icon" data-route-profile="${key}" aria-label="${TOOL_NAMES[asset]}" title="${TOOL_NAMES[asset]} : ${TOOL_HELP[asset]}">${ASSET_ICONS[asset]}</button>`).join('')}<span class="route-tool-name" data-route-tool-name></span></div>
+    <div class="route-edit" role="toolbar" aria-label="Édition du tracé">
+      <button type="button" class="has-icon" data-route-validate title="Valider : termine le tracé en cours ou lâche le tracé choisi ; la fenêtre reste ouverte pour en tracer un autre (Entrée)">${EDIT_CHECK}<span>Valider</span></button>
+      <button type="button" class="has-icon" data-route-add-point title="Ajouter un point au tracé choisi, au milieu du tronçon après le point choisi (ou du dernier) ; glissez-le ensuite">${icon('plus')}<span>Point</span></button>
+      <button type="button" class="has-icon" data-route-remove-point title="Supprimer le point choisi seulement (cliquez d’abord sa croix) ; le tracé garde deux points au moins">${EDIT_MINUS}<span>Point</span></button>
+      <button type="button" class="has-icon" data-route-delete title="Supprimer le tracé choisi (une étape d’annulation)">${icon('trash')}<span>Tracé</span></button>
+    </div>
     <div class="route-methods" role="group" aria-label="Méthode">
       <button type="button" data-route-method="draw" title="Un clic par point, sur le sol, un mur ou un objet">Point par point</button>
       <button type="button" data-route-method="connect" title="Deux clics sur deux objets : le tracé se pose selon la règle du modèle">Relier deux objets</button>
@@ -115,17 +145,46 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
       <button type="button" data-route-cancel title="Abandonner le tracé en cours (Échap)">× Annuler</button>
     </div>
     <p class="route-message" role="status" data-route-message></p>
-    <details class="route-settings" open><summary>Réglages</summary><div data-route-settings></div></details>
-    <details class="route-list" open><summary data-route-list-title>Dans la salle</summary><ul data-route-list></ul></details>`;
+    <details class="route-settings" open><summary>Réglages</summary><div data-route-settings></div></details>`;
   const q = <T extends Element>(selector: string) => win.body.querySelector<T>(selector)!;
-  const presetBox = q<HTMLElement>('[data-route-presets]');
+  /**
+   * The catalogue's « Tracés » part (lot TR-5, docs/67): a card with a drawing per tool, the models
+   * of the tool shown, and the routes of the room at the bottom. Kept by this tool, shown by the catalogue.
+   */
+  const side = document.createElement('div');
+  side.className = 'route-side';
+  side.dataset.routeSide = '';
+  side.innerHTML = `
+    <div class="route-tool-cards" role="group" aria-label="Outils de tracé">${ASSETS.map(([asset]) =>
+      `<button type="button" class="route-tool-card" data-route-tool="${asset}" title="${TOOL_NAMES[asset]} : ${TOOL_HELP[asset]}">${TOOL_PICTURES[asset]}<span>${TOOL_NAMES[asset]}</span></button>`).join('')}</div>
+    <section class="route-models"><h4 data-route-models-title>Modèles</h4><div class="route-presets" role="group" aria-label="Modèle" data-route-presets></div></section>
+    <section class="route-list"><h4 data-route-list-title>Tracés de la salle</h4><ul data-route-list></ul></section>`;
+  const sq = <T extends Element>(selector: string) => side.querySelector<T>(selector)!;
+  /** The model last used of each tool, or its first. */
+  const draw = (chosen: RouteAsset, presetId = presets[chosen] ?? ROUTE_PRESETS[chosen][0]!.id) => {
+    if (host.draw) host.draw(chosen, presetId);
+    else api.start(chosen, presetId);
+  };
+  // Tool on: a card switches the tool as the window's icons do (the method stays); off: it turns it on.
+  for (const button of side.querySelectorAll<HTMLButtonElement>('[data-route-tool]')) button.onclick = () => {
+    const chosen = button.dataset.routeTool as RouteAsset;
+    if (!active) return draw(chosen);
+    switchTo(profileOf(chosen));
+  };
+  const presetBox = sq<HTMLElement>('[data-route-presets]');
   const steps = q<HTMLOListElement>('[data-route-steps]');
   const finishButton = q<HTMLButtonElement>('[data-route-finish]');
+  const validateButton = q<HTMLButtonElement>('[data-route-validate]');
+  const addPointButton = q<HTMLButtonElement>('[data-route-add-point]');
+  const removePointButton = q<HTMLButtonElement>('[data-route-remove-point]');
+  const deleteButton = q<HTMLButtonElement>('[data-route-delete]');
   const backButton = q<HTMLButtonElement>('[data-route-back]');
   const cancelButton = q<HTMLButtonElement>('[data-route-cancel]');
   const messageBox = q<HTMLElement>('[data-route-message]');
-  const listTitle = q<HTMLElement>('[data-route-list-title]');
-  const list = q<HTMLUListElement>('[data-route-list]');
+  const listTitle = sq<HTMLElement>('[data-route-list-title]');
+  const list = sq<HTMLUListElement>('[data-route-list]');
+  const modelsTitle = sq<HTMLElement>('[data-route-models-title]');
+  const toolName = q<HTMLElement>('[data-route-tool-name]');
 
   // The window shows itself again whenever a tool's state changes; at most once per frame.
   let queued = false;
@@ -194,15 +253,15 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     render();
   }
 
-  for (const button of win.body.querySelectorAll<HTMLButtonElement>('.route-assets [data-route-profile]')) button.onclick = () => {
+  function switchTo(next: RouteProfile) {
     lines.select(undefined);
     tubes.select(undefined);
-    const next = button.dataset.routeProfile as RouteProfile;
     setProfile(next);
     // The asset's preset last picked, if any, is what the next route looks like.
     const last = presets[assetOf(next)];
     if (last) usePreset(presetOf(assetOf(next), last));
-  };
+  }
+  for (const button of win.body.querySelectorAll<HTMLButtonElement>('.route-assets [data-route-profile]')) button.onclick = () => switchTo(button.dataset.routeProfile as RouteProfile);
   for (const button of win.body.querySelectorAll<HTMLButtonElement>('[data-route-method]')) button.onclick = () => {
     method = button.dataset.routeMethod as Method;
     tool().cancel();
@@ -216,6 +275,22 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     render();
   };
   backButton.onclick = () => tool().back();
+  /** The tool that holds the chosen route (the marking or the tube tool). */
+  const owner = () => (lines.selected !== undefined ? lines : tubes.selected !== undefined ? tubes : undefined);
+  // Edit bar (lot TR-6, docs/67): nothing chosen afterwards, the window stays for the next route.
+  validateButton.onclick = () => {
+    if (method === 'draw' && tool().drawing >= 2) message = tool().finish();
+    else if (method === 'draw' && tool().drawing > 0) tool().cancel();
+    lines.select(undefined);
+    tubes.select(undefined);
+    first = undefined;
+    if (!active) host.draw?.(asset(), preset().id);
+    render();
+    guides();
+  };
+  addPointButton.onclick = () => owner()?.addPoint();
+  removePointButton.onclick = () => owner()?.removePoint();
+  deleteButton.onclick = () => owner()?.removeRoute();
   cancelButton.onclick = () => {
     if (method === 'connect') first = undefined;
     tool().cancel();
@@ -249,39 +324,31 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     };
   }
 
-  function render() {
+  /** The catalogue's side (lot TR-5): kept up to date even while the window is closed. */
+  function renderSide() {
     const room = host.room();
     const chosenId = lines.selected ?? tubes.selected;
-    win.show(active || chosenId !== undefined);
-    if (win.root.hidden) return;
-    for (const button of win.body.querySelectorAll<HTMLButtonElement>('.route-assets [data-route-profile]')) button.setAttribute('aria-pressed', String(button.dataset.routeProfile === profile));
-    for (const button of win.body.querySelectorAll<HTMLButtonElement>('[data-route-method]')) button.setAttribute('aria-pressed', String(button.dataset.routeMethod === method));
+    const shownAsset = asset();
+    for (const button of side.querySelectorAll<HTMLButtonElement>('[data-route-tool]')) button.setAttribute('aria-pressed', String(active && button.dataset.routeTool === shownAsset));
     // The preset whose look is that of the chosen route, or of the next one.
-    const shownSettings = (asset() === 'marking' ? lines.settings : tubes.settings) as Record<string, unknown>;
+    const shownSettings = (shownAsset === 'marking' ? lines.settings : tubes.settings) as Record<string, unknown>;
     const matches = (item: RoutePreset) => Object.entries(item.settings).every(([key, value]) => key === 'avoid' || shownSettings[key] === value)
       && (item.asset !== 'pipe' && item.asset !== 'barrier' || Boolean(shownSettings.solid) === Boolean((item.settings as { solid?: boolean }).solid));
-    presetBox.innerHTML = ROUTE_PRESETS[asset()].map(item => `<button type="button" data-route-preset="${item.id}" aria-pressed="${matches(item)}" title="${item.help}">
+    modelsTitle.textContent = `Modèles · ${TOOL_NAMES[shownAsset]}`;
+    presetBox.innerHTML = ROUTE_PRESETS[shownAsset].map(item => `<button type="button" data-route-preset="${item.id}" data-catalog-route="${item.asset}:${item.id}" aria-pressed="${matches(item)}" title="${item.label} : ${item.help}">
       <span class="route-swatch" style="--swatch:${presetSwatch(item)}"${item.asset === 'marking' && (item as MarkingPreset).settings.style === 'hazard' ? ' data-hazard' : ''}></span>${item.label}</button>`).join('');
-    for (const button of presetBox.querySelectorAll<HTMLButtonElement>('[data-route-preset]')) button.onclick = () => usePreset(presetOf(asset(), button.dataset.routePreset));
-    const { items, now } = stepsOf();
-    steps.innerHTML = items.map((text, index) => `<li${index === now && active ? ' aria-current="step"' : index < now ? ' data-done' : ''}>${text}</li>`).join('');
-    steps.hidden = !active;
-    const drawing = method === 'draw' ? tool().drawing : 0;
-    finishButton.disabled = drawing < 2;
-    backButton.disabled = drawing < 1;
-    cancelButton.disabled = drawing < 1 && !(method === 'connect' && first);
-    finishButton.parentElement!.hidden = !active;
-    const notice = message ?? tool().notice;
-    messageBox.textContent = notice ?? '';
-    messageBox.hidden = !notice;
-    messageBox.dataset.kind = message && messageKind === 'info' ? 'info' : 'error';
+    // Tool on: the model of the next route (the method stays); off: it turns the tool on with it.
+    for (const button of presetBox.querySelectorAll<HTMLButtonElement>('[data-route-preset]')) button.onclick = () => {
+      if (active) usePreset(presetOf(shownAsset, button.dataset.routePreset));
+      else draw(shownAsset, button.dataset.routePreset);
+    };
     // The routes of the room: choose one, or remove it.
     const routes = routesOf(room?.routes);
-    listTitle.textContent = `Dans la salle (${routes.length})`;
+    listTitle.textContent = `Tracés de la salle (${routes.length})`;
     list.innerHTML = routes.length ? routes.map(route => `<li${route.id === chosenId ? ' aria-current="true"' : ''}>
-      <button type="button" class="route-item" data-route-item="${route.id}" title="Choisir ce tracé"><span class="route-swatch" style="--swatch:${swatchOf(route)}"></span>${routeName(route)}</button>
+      <button type="button" class="route-item" data-route-item="${route.id}" title="Choisir ce tracé">${ASSET_ICONS[assetOf(route.profile)]}<span class="route-swatch" style="--swatch:${swatchOf(route)}"></span><span class="route-item-name">${routeName(route)}</span></button>
       <button type="button" class="has-icon" data-route-remove="${route.id}" aria-label="Supprimer ${route.id}" title="Supprimer ce tracé">${icon('trash')}</button></li>`).join('')
-      : '<li class="route-empty">Aucun tracé : choisissez un modèle, puis cliquez dans la vue.</li>';
+      : '<li class="route-empty">Aucun tracé : choisissez un outil, puis cliquez dans la vue.</li>';
     for (const button of list.querySelectorAll<HTMLButtonElement>('[data-route-item]')) button.onclick = () => {
       const route = routes.find(item => item.id === button.dataset.routeItem);
       if (!route) return;
@@ -298,6 +365,32 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
       if (!latest) return;
       host.commit({ ...latest, routes: (latest.routes ?? []).filter(route => route.id !== button.dataset.routeRemove) });
     };
+  }
+
+  function render() {
+    renderSide();
+    const chosenId = lines.selected ?? tubes.selected;
+    win.show(active || chosenId !== undefined);
+    if (win.root.hidden) return;
+    for (const button of win.body.querySelectorAll<HTMLButtonElement>('.route-assets [data-route-profile]')) button.setAttribute('aria-pressed', String(button.dataset.routeProfile === profile));
+    toolName.textContent = TOOL_NAMES[asset()];
+    for (const button of win.body.querySelectorAll<HTMLButtonElement>('[data-route-method]')) button.setAttribute('aria-pressed', String(button.dataset.routeMethod === method));
+    const { items, now } = stepsOf();
+    steps.innerHTML = items.map((text, index) => `<li${index === now && active ? ' aria-current="step"' : index < now ? ' data-done' : ''}>${text}</li>`).join('');
+    steps.hidden = !active;
+    const drawing = method === 'draw' ? tool().drawing : 0;
+    const chosenTool = owner();
+    validateButton.disabled = drawing === 0 && !chosenTool;
+    addPointButton.disabled = removePointButton.disabled = deleteButton.disabled = !chosenTool;
+    removePointButton.disabled ||= !chosenTool?.pointChosen;
+    finishButton.disabled = drawing < 2;
+    backButton.disabled = drawing < 1;
+    cancelButton.disabled = drawing < 1 && !(method === 'connect' && first);
+    finishButton.parentElement!.hidden = !active;
+    const notice = message ?? tool().notice;
+    messageBox.textContent = notice ?? '';
+    messageBox.hidden = !notice;
+    messageBox.dataset.kind = message && messageKind === 'info' ? 'info' : 'error';
     const view = stage.querySelector('canvas');
     if (view) {
       view.dataset.routeMethod = method;
@@ -366,7 +459,10 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     return tubes.place(points);
   }
 
-  return {
+  renderSide();
+  const api = {
+    /** The catalogue's « Tracés » part (lot TR-5). */
+    side,
     get profile() { return profile; },
     setProfile,
     /**
@@ -383,6 +479,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     setActive(on: boolean) {
       if (active === on) return;
       active = on;
+      if (on) host.opened?.();
       first = hovered = undefined;
       setProfile(profile);
       guides();
@@ -472,4 +569,5 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
       win.show(false);
     },
   };
+  return api;
 }

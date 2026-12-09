@@ -66,6 +66,8 @@ export function mountLabEditing(lab: LabEditingHost) {
     reactions: request => void (async () => { await (await automationMode())?.reactions(request); })(),
     // From the inspector: « Meshs », on the model that draws the selection (lot C1).
     openMeshes: entity => void (async () => { await (await meshesMode())?.openEntity(entity); })(),
+    // The route tool on (key T or a card): the catalogue shows « Tracés » (lot TR-5).
+    routesOpened: () => catalog.showPart('routes'),
   });
   const tools = mountStudioTools(stage, editor, lab.session);
   const shell = host.querySelector<HTMLElement>('[data-studio]')!;
@@ -262,6 +264,7 @@ export function mountLabEditing(lab: LabEditingHost) {
       }
       editor.drawRoute(asset, preset);
     },
+    routePanel: () => editor.routePanel,
     ...(lab.impact ? { hover: (value: string | undefined, label?: string, anchor?: HTMLElement) => hoverImpact(value, label, anchor) } : {}),
   });
   // On a catalogue entry (pointer or keyboard), what adding it at the view centre would cost: a
