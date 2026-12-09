@@ -10,12 +10,13 @@ export function staticEntity(entity: Pick<Entity, 'mechanism' | 'grippable' | 'a
 }
 
 /**
- * A plain poster: a bundled artwork, always shown, that neither glows (clue) nor serves as a
- * projection screen. Every such poster can share one picture atlas and one material.
+ * A plain poster: a bundled artwork or a picture (bundled or imported), always shown, that
+ * neither glows (clue) nor serves as a projection screen. Such posters share the pages of one
+ * picture atlas, each picture reduced to its size in the world.
  */
 export function atlasPoster(entity: Pick<Entity, 'mechanism'>) {
   const marking = entity.mechanism;
-  return marking?.type === 'decal' && marking.content === 'artwork' && marking.artwork !== undefined
+  return marking?.type === 'decal' && (marking.content === 'artwork' ? marking.artwork !== undefined : marking.content === 'texture' && marking.texture !== undefined)
     && marking.reveal === 'always' && !marking.clue && !marking.match;
 }
 

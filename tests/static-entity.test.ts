@@ -14,6 +14,9 @@ describe('Affiches fixes (atlas commun, un seul lot)', () => {
     expect(atlasPoster(poster('c', { reveal: 'robot-lamp' }))).toBe(false);
     expect(atlasPoster(poster('d', { match: { image: 'img-test', snap: true } }))).toBe(false);
     expect(atlasPoster(poster('e', { content: 'document', artwork: undefined, document: { title: 'Note', lines: [] } }))).toBe(false);
+    // Une image de la bibliothèque ou importée aussi : l'atlas la réduit à sa taille dans le monde.
+    expect(atlasPoster(poster('f', { content: 'texture', artwork: undefined, texture: 'img-poster-agir-cap' }))).toBe(true);
+    expect(atlasPoster(poster('g', { content: 'texture', artwork: undefined }))).toBe(false);
   });
 
   it('laisse à part une affiche nommée ailleurs (liaison, autre objet) ou tournée', () => {
