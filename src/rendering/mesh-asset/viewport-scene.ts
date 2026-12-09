@@ -6,7 +6,7 @@ import {
 import { edgeFaces, edgeEnds, shownMesh, type EditableMesh } from '../../geometry/mesh';
 import { triangulateFace } from '../../geometry/triangulate';
 import { hiddenInTree, meshOf, worldMatrix, type AssetResolver, type MeshAsset } from '../../content/mesh-asset';
-import { compileFor, geometryOf, materialFor, mergedAssetObject } from './three-asset';
+import { compileFor, geometryOf, materialFor, mergedAssetObject, type PictureMaps } from './three-asset';
 import { TransformGizmo } from '../transform-gizmo';
 import { EditorPivot } from '../editor-pivot';
 
@@ -119,6 +119,8 @@ export class AssetViewportScene {
   private readonly boxes: Box3Helper[] = [];
   private readonly raycaster = new Raycaster();
   private asset: MeshAsset | undefined;
+  /** Panels' pictures (lot MR-6), drawn by the Lab at the game's size. */
+  private pictures: PictureMaps | undefined;
   /** What the last frame cost (renderer counters, measured). */
   measured = { calls: 0, triangles: 0, frames: 0 };
   /** Move arrows, rotation rings or scale handles on the selection (the rooms' gizmo). */
@@ -155,7 +157,7 @@ export class AssetViewportScene {
         case 'checker': return new MeshBasicMaterial({ map: this.checker ??= checkerTexture(), side: material.doubleSided ? DoubleSide : FrontSide });
         case 'normals': return this.normalMaterial;
         default: {
-          const made = materialFor(material);
+          const made = materialFor(material, material.picture ? this.pictures?.(material) : undefined);
           if (this.display === 'flat') made.flatShading = true;
           if (this.display === 'wire') { made.transparent = true; made.opacity = 0.55; }
           return made;
@@ -172,6 +174,22 @@ export class AssetViewportScene {
     }
     this.materialSource = asset.materials;
     for (const entry of this.nodes.values()) if (!entry.ref && !entry.collider) entry.object.material = this.materials;
+  }
+
+  /**
+   * The panels' pictures: `maps` gives a material's picture when drawn. `redraw`: a picture became
+   * ready, materials and referenced assets are made again at the next `sync`.
+   */
+  setPictures(maps: PictureMaps | undefined, redraw = false) {
+    this.pictures = maps;
+    if (!redraw) return;
+    this.materialSource = undefined;
+    for (const [id, entry] of this.nodes) {
+      if (!entry.ref) continue;
+      entry.dispose();
+      this.root.remove(entry.object);
+      this.nodes.delete(id);
+    }
   }
 
   setXray(on: boolean) {
@@ -227,7 +245,7 @@ export class AssetViewportScene {
           entry = { object, mesh, faceOfTriangle, ...(hidden ? { hidden } : {}), dispose: () => geometry.dispose() };
         } else if (node.asset) {
           const other = resolve?.(node.asset.id, node.asset.revision);
-          const merged = other ? mergedAssetObject(other, resolve) : undefined;
+          const merged = other ? mergedAssetObject(other, resolve, undefined, this.pictures) : undefined;
           const object = merged ? merged.object : new Mesh(new BufferGeometry(), new MeshBasicMaterial({ color: 0xc0392b, wireframe: true }));
           entry = { object, ...(ref ? { ref } : {}), dispose: () => { if (merged) merged.dispose(); else { object.geometry.dispose(); (object.material as Material).dispose(); } } };
         } else continue;

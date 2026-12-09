@@ -43,7 +43,7 @@ describe('matrices', () => {
 describe('document d’asset', () => {
   test('un asset vide est valide, versionné, migrable ; un format inconnu est refusé', () => {
     const asset = empty();
-    expect(asset).toMatchObject({ format: 'agi-r-mesh-asset', version: 6, revision: 1, status: 'draft', family: 'decor' });
+    expect(asset).toMatchObject({ format: 'agi-r-mesh-asset', version: 7, revision: 1, status: 'draft', family: 'decor' });
     expect(migrateMeshAsset(JSON.parse(JSON.stringify(asset)))).toEqual(asset);
     // Version 2 (before collision boxes): read and migrated, with none.
     expect(migrateMeshAsset({ ...JSON.parse(JSON.stringify(asset)), version: 2 })).toEqual(asset);

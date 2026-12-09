@@ -53,8 +53,8 @@ describe('clips d’un asset (document v5)', () => {
     const { asset } = cabinet();
     const old = JSON.parse(JSON.stringify({ ...asset, version: 4, config: { ...asset.config, clips: undefined } }));
     const migrated = migrateMeshAsset(old);
-    expect(MESH_ASSET_VERSION).toBe(6);
-    expect(migrated.version).toBe(6);
+    expect(MESH_ASSET_VERSION).toBe(7);
+    expect(migrated.version).toBe(7);
     expect(migrated.config.clips).toEqual([]);
     expect(migrated.config.parts).toHaveLength(2);
   });
@@ -63,7 +63,7 @@ describe('clips d’un asset (document v5)', () => {
     const { asset } = cabinet();
     const v5 = JSON.parse(JSON.stringify({ ...asset, version: 5 }));
     const migrated = migrateMeshAsset(v5);
-    expect(migrated.version).toBe(6);
+    expect(migrated.version).toBe(7);
     expect(migrated.config.clips).toEqual(asset.config.clips);
     expect(migrated.config.clips.flatMap(clip => clip.keys).every(key => key.ease === undefined)).toBe(true);
   });

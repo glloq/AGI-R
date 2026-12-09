@@ -1,6 +1,6 @@
 import * as z from 'zod/mini';
 import { kitAssetFits, kitAssetIds, logicMechanisms } from './asset-kit';
-import { artworkIds, faces, frameStyles, IMAGE_ID, isPictureId, isSurfaceMaterial, markingSymbols } from './surface-materials';
+import { artworkIds, faces, frameStyles, IMAGE_ID, isPictureId, POSTER_ID, isSurfaceMaterial, markingSymbols } from './surface-materials';
 import { bundledImage } from './image-library';
 import { faceIds } from './console-faces';
 import { capabilityIds, capabilitySourcesSchema, capabilityStartSchema, IDLE_DELAY } from './level-settings';
@@ -33,7 +33,7 @@ export const calculations = ['add', 'subtract', 'multiply', 'min', 'max'] as con
 export const timerModes = ['hold', 'pulse', 'repeat'] as const;
 const color = z.string().check(z.regex(/^#[0-9a-f]{6}$/i));
 /** Bundled images must exist in the library; imported textures are checked when loaded. */
-const knownPicture = (id: string) => !IMAGE_ID.test(id) || bundledImage(id) !== undefined;
+const knownPicture = (id: string) => !IMAGE_ID.test(id) || bundledImage(id) !== undefined || POSTER_ID.test(id);
 const surfaceId = z.string().check(z.refine(id => isSurfaceMaterial(id) && knownPicture(id), 'Matériau de surface inconnu.'));
 const pictureId = z.string().check(z.refine(id => isPictureId(id) && knownPicture(id), 'Image inconnue : texture importée (tex-…) ou image de la bibliothèque (img-…).'));
 const coordinate = num(-100, 100);

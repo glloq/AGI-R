@@ -1,5 +1,5 @@
 import { bundledImage } from '../content/image-library';
-import { IMAGE_ID } from '../content/surface-materials';
+import { IMAGE_ID, POSTER_ID } from '../content/surface-materials';
 import { authorTextures } from './author-textures';
 
 /** URLs of the bundled images (hashed by Vite, fetched only when a room shows one). */
@@ -7,8 +7,9 @@ const files = import.meta.glob<string>('../content/images/*.png', { query: '?url
 const loaded = new Map<string, Promise<HTMLCanvasElement | undefined>>();
 
 async function loadBundled(id: string) {
-  const image = bundledImage(id);
-  const url = image && files[`../content/images/${image.file}`];
+  // Affiches: their list and files load with them, never with the game (docs/59 § 7 ter).
+  const image = bundledImage(id) ?? (POSTER_ID.test(id) ? (await import('../content/poster-library')).poster(id) : undefined);
+  const url = image && (files[`../content/images/${image.file}`] ?? (POSTER_ID.test(id) ? (await import('../content/poster-library')).posterUrl(id) : undefined));
   if (!image || !url) return undefined;
   const response = await fetch(url);
   if (!response.ok) return undefined;

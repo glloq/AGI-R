@@ -11,6 +11,7 @@ import {
 } from '../../content/mesh-asset-edit';
 import { manifestColliders } from '../../content/mesh-asset-colliders';
 import { MODEL_LIMITS } from '../../content/model-manifest';
+import { DEFAULT_DENSITY, panelMesh } from '../../content/mesh-asset-pictures';
 import { invert, transformPoint } from '../../geometry/matrix';
 import { bounds, edgeEnds, edgeKey, faceCenter, faceIndex, shownMesh, vertex as vertexOf, verticesOf, type EditableMesh, type MeshFace, type Vec3 } from '../../geometry/mesh';
 import { bevelEdges, bevelVertices } from '../../geometry/bevel';
@@ -1942,6 +1943,28 @@ export class MeshEditorModel {
       this.material = made.index;
       return { asset: next, select: this.selection, message: `${faces.length} face(s) dans « ${label} »${emissive ? ', lumineuse en jeu' : ''}.` };
     });
+  }
+
+  /**
+   * Panneau (lot MR-6, docs/59 § 10): a flat panel `width` × `height` m carrying an image of the
+   * texture store or a text, on a zone of its own (the picture is drawn at the game's size when
+   * published). Placed like a primitive, selected.
+   */
+  addPanel(picture: NonNullable<AssetMaterial['picture']>, size: { width: number; height: number }, label: string) {
+    const mesh = panelMesh(size.width, size.height);
+    return this.apply(`Ajouter ${label}`, asset => {
+      const made = addMaterial(asset, {
+        label, color: picture.kind === 'text' ? 0xf4f1e8 : 0xffffff, roughness: 0.8, metalness: 0, picture: { ...picture, density: picture.density ?? DEFAULT_DENSITY },
+      });
+      const placed = addMeshNode(made.asset, { ...mesh, faces: mesh.faces.map(face => ({ ...face, material: made.index })) }, label);
+      this.material = made.index;
+      return { asset: placed.asset, select: { nodes: [placed.id], active: placed.id, faces: [], vertices: [] }, message: `« ${label} » ajouté : l’image est réduite à sa taille en jeu à la publication (réglez la netteté dans Apparence).` };
+    });
+  }
+
+  /** Changes what a zone's panel shows (its picture), or removes it (`undefined`). */
+  setPicture(index: number, picture: AssetMaterial['picture'], key?: string) {
+    return this.apply(picture ? 'Modifier le panneau' : 'Retirer l’image', asset => updateMaterial(asset, index, { picture }), key);
   }
 
   // ——— UV ———

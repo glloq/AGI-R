@@ -21,6 +21,7 @@ import { ask } from './ask';
 import { assetKind, assetKinds, kindIcon } from './kind';
 import { applyPiece, pieceAsset, type PieceLink } from './piece-tab';
 import { assetCost } from './cost';
+import { pictureCost } from './pictures';
 import { levelObjects, mountWelcome } from './welcome';
 import { copyAsset } from '../../content/mesh-asset-edit';
 import type { KitAssetId } from '../../content/asset-kit';
@@ -166,6 +167,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     },
     status: text => model.report(text),
     editPiece: node => void editPiece(node),
+    pickImage: async () => (await import('./picture-picker')).pickImage(dock),
     confirm: async (title, text, yes) => await ask(dock, { title, text, choices: [{ id: 'yes', label: yes, tone: 'danger' }, { id: 'no', label: 'Annuler' }], focus: 'no' }) === 'yes',
   });
   /** The strip of tabs: type icon, name, « • » when modified, ×. */
@@ -388,7 +390,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     const picked = model.mode === 'assemble' ? `${selection.nodes.length} élément(s)` : model.element === 'face' ? `${selection.faces.length} face(s)` : model.element === 'edge' ? `${model.edges.length} arête(s)` : `${selection.vertices.length} sommet(s)`;
     status.textContent = `${summary.triangles} tri. · ${asset.nodes.length} élément(s) · ${summary.materials} mat. · vue ${measured.calls} appel(s) · ${picked} · historique ${(model.historyBytes / 1024 / 1024).toFixed(1)} Mio`;
     status.dataset.triangles = String(summary.triangles);
-    const cost = assetCost(asset, summary);
+    const cost = assetCost(asset, summary, pictureCost(asset, model.resolve).bytes);
     costLine.dataset.state = cost.state;
     costLine.dataset.share = String(Math.round(cost.share * 100));
     costFill.style.width = `${Math.min(100, Math.round(cost.share * 100))}%`;
@@ -536,7 +538,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
       left.reveal('mine');
       await lab.published(result.model);
       const applied = applyToSource(result.model);
-      return `${applied}Publié : ${result.triangles} triangles, ${result.drawCalls} appel(s) de dessin, ${(result.bytes / 1024).toFixed(1)} Kio${result.manifest.parts.length ? `, ${result.manifest.parts.length} pièce(s) mobile(s) (${result.manifest.parts.map(part => part.id).join(', ')})` : ''}${result.manifest.clips.length ? `, ${result.manifest.clips.length} clip(s) (${result.manifest.clips.map(clip => clip.id).join(', ')})` : ''}${result.manifest.colliders.length ? `, ${result.manifest.colliders.length} boîte(s) de collision` : ''} — catalogue › Mes modèles.`;
+      return `${applied}Publié : ${result.triangles} triangles, ${result.drawCalls} appel(s) de dessin, ${(result.bytes / 1024).toFixed(1)} Kio${result.manifest.parts.length ? `, ${result.manifest.parts.length} pièce(s) mobile(s) (${result.manifest.parts.map(part => part.id).join(', ')})` : ''}${result.manifest.clips.length ? `, ${result.manifest.clips.length} clip(s) (${result.manifest.clips.map(clip => clip.id).join(', ')})` : ''}${result.manifest.colliders.length ? `, ${result.manifest.colliders.length} boîte(s) de collision` : ''}${result.pictures.length ? `, ${result.pictures.length} image(s) de panneau (${result.pictures.map(size => `${size.width}×${size.height}`).join(', ')} px)` : ''} — catalogue › Mes modèles.${result.missingPictures.length ? ` Image absente de ce navigateur, panneau en couleur unie : ${result.missingPictures.join(', ')}.` : ''}`;
     });
   }
 

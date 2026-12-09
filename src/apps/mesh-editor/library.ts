@@ -8,6 +8,8 @@ import { kitGroupOf, kitGroups, noteRecent, readRecent, RECENT_KEY, searchEntrie
 import { button, h } from '../terminal-editor/dom';
 import type { MeshEditorModel } from './model';
 import type { AssetLibrary } from './persistence';
+import type { PickedImage } from './picture-picker';
+import { panelFor } from '../../content/mesh-asset-pictures';
 
 /**
  * Left column of the Meshs atelier (docs/53 § 5.1–5.2): the library (primitives with their
@@ -23,6 +25,8 @@ export interface LibraryActions {
   confirm(title: string, text: string, yes: string): Promise<boolean>;
   /** A piece of the assembly in a tab of its own (docs/59 § 4.3): a mesh, or the asset it references. */
   editPiece(node: string): void;
+  /** Panneau image (lot MR-6): an image of the Lab's store, or a new one imported into it. */
+  pickImage(): Promise<PickedImage | undefined>;
 }
 
 const hex = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
@@ -106,6 +110,20 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
     return control;
   }
 
+  /** Panneaux (lot MR-6, docs/59 § 10): a flat panel carrying a text or an image. */
+  function panelItem(kind: 'text' | 'image') {
+    const label = kind === 'text' ? 'Panneau texte' : 'Panneau image…';
+    return item(label, () => { remember(`panel:${kind}`); void addPanel(kind); }, kind === 'text'
+      ? 'Un panneau avec un texte court (écrit à la taille vue en jeu, réglable dans Apparence)'
+      : 'Un panneau avec une image du Lab ou importée : réduite et convertie selon sa taille en jeu', { meshPanel: kind });
+  }
+
+  async function addPanel(kind: 'text' | 'image') {
+    if (kind === 'text') { model.addPanel({ kind: 'text', text: 'Texte', ink: 0x1d2a33 }, { width: 0.8, height: 0.4 }, 'Panneau texte'); return; }
+    const picked = await actions.pickImage();
+    if (picked) model.addPanel({ kind: 'image', texture: picked.id }, panelFor(picked.width, picked.height), `Panneau ${picked.label}`.slice(0, 40));
+  }
+
   function kitItem(id: KitAssetId, where = false) {
     const control = item(kitAssets[id].label, () => { remember(`kit:${id}`); void addKit(id); }, `${kitAssets[id].label} (${kitGroupOf(id) || kitAssets[id].category}) : une copie éditable, au sol`, { meshKit: id });
     if (where) {
@@ -136,6 +154,7 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
     const familyLabel = { primitives: 'Primitives forme', profiles: 'Profilés forme', mechanical: 'Pièces mécaniques forme' } as const;
     return [
       ...(Object.keys(primitives) as PrimitiveId[]).map(id => ({ key: `shape:${id}`, label: primitives[id].label, where: familyLabel[primitives[id].family], source: 'shapes' as const, make: () => primitiveItem(id) })),
+      ...(['text', 'image'] as const).map(kind => ({ key: `panel:${kind}`, label: kind === 'text' ? 'Panneau texte' : 'Panneau image', where: 'Panneaux forme affiche écriteau étiquette', source: 'shapes' as const, make: () => panelItem(kind) })),
       ...kitAssetIds.map(id => ({ key: `kit:${id}`, label: kitAssets[id].label, where: `${kitGroupOf(id)} ${kitAssets[id].category} kit`, source: 'kit' as const, make: () => kitItem(id, true) })),
       ...library.list.map(record => ({ key: `mine:${record.id}`, label: record.asset.label, where: 'Mes créations', source: 'mine' as const, make: () => mineRow(record) })),
       ...models.map(stored => ({ key: `model:${stored.id}`, label: stored.label, where: 'Modèles importés', source: 'models' as const, make: () => modelItem(stored) })),
@@ -190,14 +209,14 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
       // Named by their key, not by the attributes of their own section: one control per entry.
       const items = recent.map(key => all.get(key)).filter(entry => entry !== undefined).map(entry => {
         const control = entry.make();
-        for (const name of ['meshPrimitive', 'meshKit', 'meshAsset', 'meshModel']) delete control.dataset[name];
+        for (const name of ['meshPrimitive', 'meshKit', 'meshAsset', 'meshModel', 'meshPanel']) delete control.dataset[name];
         control.dataset.meshRecent = entry.key;
         return control;
       });
       if (items.length) parts.push(section('recent', 'Récents', items));
     }
     if (shows('shapes')) {
-      parts.push(section('primitives', 'Primitives', primitiveItems('primitives')), section('profiles', 'Profilés', primitiveItems('profiles')), section('mechanical', 'Pièces mécaniques', primitiveItems('mechanical')));
+      parts.push(section('primitives', 'Primitives', primitiveItems('primitives')), section('profiles', 'Profilés', primitiveItems('profiles')), section('mechanical', 'Pièces mécaniques', primitiveItems('mechanical')), section('panels', 'Panneaux', [panelItem('text'), panelItem('image')]));
     }
     if (shows('kit')) {
       // The kit as the catalogue of « Construire » sorts it: one folded group per section.
