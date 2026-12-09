@@ -8,9 +8,9 @@ Branche `claude/project-thread-hg0dmk`. [docs/61](61-formes-parametriques.md), [
 
 - `entities[].form` (forme, axe, paramètres) : les 25 formes de la bibliothèque de Meshs posées depuis « Objets › Formes », leurs cotes réglables dans l'inspecteur (section « Forme », en haut), la boîte suit la forme.
 - Rendu par la bibliothèque des modèles importés (`ImportedModels.addForm`), clé partagée par forme et couleur, un mesh par objet ; `rendering/form-models.ts` chargé à la demande. Règle d'imports : le Player peut charger `geometry/primitives`, `mesh`, `compile`, `triangulate` (ADR 0144), pas le reste de l'atelier.
-- Budget du jeu : 411,9 ko gz sous le plafond 412 (forme et clé : +0,1 ko).
+- Budget du jeu : +127 octets gz au premier chargement (champ `form`, clé des formes) : 412,15 ko, au-dessus du plafond 412 tant que le retrait du moteur des terminaux (PR 31, plafond 405) n'est pas sur main ; fusion après elle.
 - Tests : `tests/forms.test.ts` (6), `tests/e2e/construire-formes.spec.ts`.
-- **Vérifications** : voir la fusion.
+- **Vérifications** : typecheck, lint, `vitest` en entier (3634 réussis, 2 ignorés) ; suite navigateur complète une fois sur l'état final (355 réussis, 57 min).
 
 ## Lots EX-1 et EX-2 : éclairage par pièce, cartes « Complexe » et « Noir » (2026-12-09)
 
