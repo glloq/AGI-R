@@ -1,5 +1,12 @@
 # État du prototype AGI-R
 
+## Vue des collisions dans Construire (2026-12-09)
+
+- Demande de greg : un bouton de la barre du haut de la vue 3D montre ou cache les collisions, avec un code couleur pour ce qui en a, ce qui n'en a pas, et la complexité du mesh de collision.
+- Bouton « Collisions » dans les aides de la vue (après « Pièce seule ») ; même état que « Voir les collisions » de Config Mesh. Couleur de chaque objet selon le nombre de boîtes que le moteur teste pour lui (content/collision-tiers.ts) : vert 1 boîte, jaune 2 à 4, orange 5 à 12, rouge plus de 12 (un objet tourné librement compte ses tranches) ; cyan quand le robot le traverse ; gris sans collision ; déclencheurs en violet. Une légende en bas à gauche de la vue compte chaque sorte.
+- Coût : rien quand c'est éteint (le calque de debug se charge au premier affichage, une ligne par calque) ; les sortes sont calculées une fois par salle.
+- Tests : tests/collision-tiers.test.ts, tests/e2e/construire-collisions.spec.ts.
+
 ## Rotation libre au degré près, crans sous Maj (2026-12-09)
 
 - Réponse de greg au correctif de rotation : pendant le glisser sur le cercle Y, l'objet tourne librement au degré près ; Maj tenue le ramène aux crans du réglage Rotation. Les cercles X et Z restent au quart de tour (seule façon de coucher un objet) ; ce qui ne tourne que par quarts (mécanismes, rampes) prend le quart le plus proche. Le message rappelle « Maj : par crans ».
