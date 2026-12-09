@@ -1,10 +1,10 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 536,
- "lines": 130398,
+ "modules": 537,
+ "lines": 130583,
  "edges": {
-  "static": 1681,
-  "type": 547,
+  "static": 1683,
+  "type": 548,
   "dynamic": 155
  },
  "folders": [
@@ -15,8 +15,8 @@
   },
   {
    "folder": "apps",
-   "modules": 156,
-   "lines": 46824
+   "modules": 157,
+   "lines": 46909
   },
   {
    "folder": "audio",
@@ -26,7 +26,7 @@
   {
    "folder": "content",
    "modules": 167,
-   "lines": 33747
+   "lines": 33781
   },
   {
    "folder": "core",
@@ -46,7 +46,7 @@
   {
    "folder": "rendering",
    "modules": 107,
-   "lines": 28798
+   "lines": 28864
   },
   {
    "folder": "runtime",
@@ -80,7 +80,7 @@
    "from": "apps",
    "to": "content",
    "static": 403,
-   "type": 110,
+   "type": 111,
    "dynamic": 13
   },
   {
@@ -239,7 +239,7 @@
   },
   {
    "file": "apps/sandbox-editor.ts",
-   "lines": 1754,
+   "lines": 1756,
    "fanOut": 36,
    "fanIn": 1
   },
@@ -335,8 +335,8 @@
   },
   {
    "file": "apps/tube-tool.ts",
-   "lines": 880,
-   "fanOut": 7,
+   "lines": 901,
+   "fanOut": 8,
    "fanIn": 1
   },
   {
@@ -984,7 +984,7 @@
   },
   "lab": {
    "modules": 203,
-   "lines": 43850,
+   "lines": 43855,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1194,7 +1194,7 @@
   },
   "studio2d": {
    "modules": 80,
-   "lines": 18736,
+   "lines": 18741,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -3227,6 +3227,15 @@
     {
      "to": "apps/icons.ts",
      "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/barrier-pictures.ts",
+   "imports": [
+    {
+     "to": "content/route-schema.ts",
+     "kind": "type"
     }
    ]
   },
@@ -5746,6 +5755,10 @@
      "kind": "static"
     },
     {
+     "to": "apps/barrier-pictures.ts",
+     "kind": "static"
+    },
+    {
      "to": "apps/icons.ts",
      "kind": "static"
     },
@@ -7061,6 +7074,10 @@
     },
     {
      "to": "rendering/tube-mesh.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/barrier-pictures.ts",
      "kind": "static"
     },
     {

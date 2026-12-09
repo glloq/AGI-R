@@ -74,9 +74,11 @@ export function barrierBodies(barrier: Pick<Barrier, 'points' | 'radius' | 'heig
   const { points } = barrier;
   // A handrail on a wall (points off the floor) stands off it on brackets: its box goes from the
   // floor up to the rail, as deep as the bracket and the rail, so the robot cannot hug the wall.
-  const onWall = barrier.kind === 'handrail' && points.every(point => point[1] > 0.05);
-  const half = onWall ? 0.05 + barrier.radius * 2 : Math.max(0.02, barrier.radius * (barrier.kind === 'cord' ? 1.5 : 1));
-  const height = onWall ? barrier.radius : barrier.height;
+  const onWall = (barrier.kind === 'handrail' || barrier.kind === 'bumper') && points.every(point => point[1] > 0.05);
+  // An anti-shock rail (lot TR-8) is a band centred on its points, 4 radii off its wall.
+  const bumper = barrier.kind === 'bumper';
+  const half = onWall ? (bumper ? barrier.radius * 4 : 0.05 + barrier.radius * 2) : Math.max(0.02, barrier.radius * (barrier.kind === 'cord' ? 1.5 : 1));
+  const height = onWall ? (bumper ? barrier.height / 2 : barrier.radius) : barrier.height;
   const parts = points.slice(1).map((b, index) => {
     const a = points[index]!;
     const along = [0, 2].filter(axis => Math.abs(b[axis]! - a[axis]!) > ALIGNED).length;

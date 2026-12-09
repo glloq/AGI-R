@@ -1,5 +1,18 @@
 # État du prototype AGI-R
 
+## Rotation libre au degré près, crans sous Maj (2026-12-09)
+
+- Réponse de greg au correctif de rotation : pendant le glisser sur le cercle Y, l'objet tourne librement au degré près ; Maj tenue le ramène aux crans du réglage Rotation. Les cercles X et Z restent au quart de tour (seule façon de coucher un objet) ; ce qui ne tourne que par quarts (mécanismes, rampes) prend le quart le plus proche. Le message rappelle « Maj : par crans ».
+- Test : tests/e2e/construire-rotation.spec.ts (angle libre vu pendant le glisser, puis 90° sous Maj, une étape d'annulation, clic = un cran).
+
+## Lot TR-8 : rambardes, cordons et mains courantes en images, rail anti-choc (2026-12-09)
+
+- Choix de greg : 8 à 10 styles de rambarde ; rail anti-choc industriel à ~30 cm le long des murs.
+- « Bordures et rambardes » propose 18 modèles dessinés (SVG, aucun rendu) : 9 rambardes (lisses, barreaux, tôle perforée, câbles tendus, vitrée, verre feuilleté, tube simple, grillage, planches) et la rambarde basse, 4 cordons (corde, sangle, double, chaîne), 3 mains courantes (ronde, carrée, double), rail anti-choc. Dans la fenêtre Tracés, le style d'une bordure se change par images (`[data-tube-styles]`), en une étape d'annulation.
+- Schéma v80 : `barrier.style` optionnel, sorte `bumper` (v79 réservé au fil Plan 2D pour `doors[].frame`), migrations identité. Le rail anti-choc est solide du sol au haut de la bande.
+- Ressources : chaque style reste dans le maillage commun des tubes (moins de 800 triangles par tronçon de test, aucun draw call en plus) ; vitres teintées par couleur de sommet. Budget du jeu 410,2 ko (plafond 411).
+- **Vérifications** : typecheck, lint, `vitest` en entier ; suite navigateur complète en 4 tranches au calme (avec la rotation libre) : 380 sur 382, `maps.spec.ts:61` et `player.spec.ts:32` passent rejoués seuls. Après fusion de main (v79, 39 commits) : `vitest` entier (3707 réussis), budget 412 ko (outil vert), navigateur ciblé sur le build (encadrements, rambardes, bordures, rotation, tubes, tracés, cartes : 20 sur 20, maps:61 rejoué seul) ; la suite complète repasse avec le lot suivant (vue des collisions).
+
 ## Lots VR-1 et VR-2 : interface de la vue robot (2026-12-09)
 
 Branche `claude/project-thread-3ftczm`. Demande de greg ; étude et décisions [docs/69](69-interface-vue-robot.md).

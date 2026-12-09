@@ -72,3 +72,14 @@
 .route-settings .line-pictures, .route-settings .line-widths, .route-settings .line-colors { flex-basis: 100%; }
 /* The edit bar of the window deletes the chosen route (lot TR-6): no second button in the settings. */
 .route-settings :is([data-line-delete], [data-tube-delete]) { display: none !important; }
+
+/* Barrier and glow models as pictures of their style (lot TR-8, docs/67). */
+.route-presets.route-presets-pictures { grid-template-columns: repeat(3, 1fr); }
+.route-presets-pictures button { flex-direction: column; justify-content: center; gap: 2px; height: auto; padding: 4px 2px 3px; white-space: normal; text-align: center; font-size: 11px; line-height: 1.1; }
+.route-presets-pictures .style-picture { width: 56px; height: 34px; border-radius: 3px; }
+.route-preset-name { overflow: hidden; text-overflow: ellipsis; }
+.tube-styles { display: inline-flex; flex-wrap: wrap; gap: 3px; flex-basis: 100%; }
+.tube-styles:empty, .tube-styles[hidden] { display: none; }
+.tube-styles button { display: grid; place-items: center; width: 50px; height: 36px; margin: 0; padding: 0; }
+.tube-styles .style-picture { width: 46px; height: 28px; }
+.tube-styles button[aria-pressed="true"] { border-color: #d7a464; box-shadow: inset 0 0 0 1px #d7a464; }

@@ -220,7 +220,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
    * what turns by quarters only), shown live; one step of undo on release. A click without a drag
    * still turns by one step.
    */
-  let turnDrag: { pointer: number; axis: Axis; center: Vec3; start: number; total: number; steps: number; moved: boolean; back: boolean; originals: Entity[] } | undefined;
+  let turnDrag: { pointer: number; axis: Axis; center: Vec3; start: number; total: number; degrees: number; moved: boolean; back: boolean; originals: Entity[] } | undefined;
   /** Drag along one scale handle: the selection grows or shrinks along X, Y or Z (or on all three). */
   let scaleDrag: { pointer: number; axis: Axis; t0: number; center: Vec3; box: { min: Vec3; size: Vec3 }; members: Map<string, { position: Vec3; size: Vec3 }>; factor: number } | undefined;
   /**
@@ -400,11 +400,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     return axis === 'y' ? Math.atan2(-v[2], v[0]) : axis === 'x' ? Math.atan2(v[2], v[1]) : Math.atan2(v[1], v[0]);
   }
   /** The selection of a ring drag turned by `steps` (undefined when it cannot turn so). */
-  function turnedBy(state: NonNullable<typeof turnDrag>, steps: number): Entity[] | undefined {
+  function turnedBy(state: NonNullable<typeof turnDrag>, degrees: number): Entity[] | undefined {
     try {
       return state.originals.map(item => {
-        if (state.axis !== 'y') return tiltEntity(item, state.axis, steps);
-        const degrees = steps * turnStep();
+        // Lying on a side goes by quarter turns only.
+        if (state.axis !== 'y') return tiltEntity(item, state.axis, Math.round(degrees / 90));
         // What turns by quarter turns only (mechanisms…) takes the nearest one.
         return freelyTurnable(item) || degrees % 90 === 0 ? turnEntity(item, degrees) : turnEntity(item, Math.round(degrees / 90) * 90);
       });
@@ -413,17 +413,17 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       return undefined;
     }
   }
-  /** Shows a ring drag at `steps`, in the view only (the room changes on release). */
-  function showTurn(state: NonNullable<typeof turnDrag>, steps: number) {
-    const turned = turnedBy(state, steps);
+  /** Shows a ring drag turned by `degrees`, in the view only (the room changes on release). */
+  function showTurn(state: NonNullable<typeof turnDrag>, degrees: number) {
+    const turned = turnedBy(state, degrees);
     if (!turned) return;
-    state.steps = steps;
+    state.degrees = degrees;
     for (const item of turned) host.session().edit.upsert(item);
     const box = groupBox(turned);
     host.session().edit.select(box);
     host.session().edit.gizmo('rotate', box?.position, state.axis);
-    const degrees = state.axis === 'y' ? steps * turnStep() : steps * 90;
-    message.textContent = `Rotation ${state.axis.toUpperCase()} : ${degrees > 0 ? '+' : ''}${degrees}° (relâchez pour garder)`;
+    const hint = state.axis === 'y' ? 'Maj : par crans, relâchez pour garder' : 'relâchez pour garder';
+    message.textContent = `Rotation ${state.axis.toUpperCase()} : ${degrees > 0 ? '+' : ''}${degrees}° (${hint})`;
   }
   /** Other selected entities (Shift+click): moved, turned, duplicated and deleted with the main one. */
   const extra = new Set<string>();
@@ -1081,7 +1081,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
           turnSelection(handle.axis, event.shiftKey ? -1 : 1);
           return;
         }
-        turnDrag = { pointer: event.pointerId, axis: handle.axis, center: handle.center, start, total: 0, steps: 0, moved: false, back: event.shiftKey, originals: group() };
+        turnDrag = { pointer: event.pointerId, axis: handle.axis, center: handle.center, start, total: 0, degrees: 0, moved: false, back: event.shiftKey, originals: group() };
         event.target.setPointerCapture(event.pointerId);
         return;
       }
@@ -1189,9 +1189,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       const delta = turnDrag.total;
       if (Math.abs(delta) > 3) turnDrag.moved = true;
       if (!turnDrag.moved) return;
-      const step = turnDrag.axis === 'y' ? turnStep() : 90;
-      const steps = Math.round(delta / step);
-      if (steps !== turnDrag.steps) showTurn(turnDrag, steps);
+      // About Y: free, to the degree; Shift holds it to the step of « Rotation » (greg, 2026-12-09).
+      // About X and Z: quarter turns, the only way an object lies on its side.
+      const step = turnDrag.axis !== 'y' ? 90 : event.shiftKey ? turnStep() : 1;
+      const degrees = Math.round(delta / step) * step;
+      if (degrees !== turnDrag.degrees) showTurn(turnDrag, degrees);
       return;
     }
     if (axisDrag && event.pointerId === axisDrag.pointer) {
@@ -1279,7 +1281,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       if (keep) turnSelection(state.axis, state.back ? -1 : 1);
       return true;
     }
-    const turned = keep && state.steps ? turnedBy(state, state.steps) : undefined;
+    const turned = keep && state.degrees ? turnedBy(state, state.degrees) : undefined;
     if (turned && draft) {
       // The view shows the turned entities already: committing them changes nothing more to draw.
       const map = new Map(turned.map(item => [item.id, item]));

@@ -43,7 +43,18 @@ export const CABLE_COLORS = ['black', 'grey', 'red', 'blue', 'yellow', 'earth'] 
 export const CABLE_LOOKS = ['bare', 'conduit', 'busbar'] as const;
 export const PIPE_COLORS = ['green', 'red', 'yellow', 'blue', 'grey', 'orange', 'metal'] as const;
 /** Kinds of barriers (docs/60 § 6): what is generated along the points. */
-export const BARRIER_KINDS = ['plinth', 'railing', 'cord', 'handrail'] as const;
+export const BARRIER_KINDS = ['plinth', 'railing', 'cord', 'handrail', 'bumper'] as const;
+/**
+ * Styles of barriers (v79, lot TR-8, docs/67): absent, the kind's first look (railing: rails;
+ * cord: a rope; handrail: a round rail). Railing: `bars`, `panel` (perforated sheet), `cables`,
+ * `glass`, `tube` (top rail alone), `frame` (laminated glass in a frame), `mesh` (wire mesh),
+ * `planks` (wooden boards); handrail: `square`, `double`; cord: `belt`, `double`, `chain`.
+ */
+export const BARRIER_STYLES = ['bars', 'panel', 'cables', 'glass', 'tube', 'frame', 'mesh', 'planks', 'square', 'double', 'belt', 'chain'] as const;
+/** The styles each kind may take (the first, absent from the room, is the kind's own). */
+export const BARRIER_KIND_STYLES = {
+  plinth: [], railing: ['bars', 'panel', 'cables', 'glass', 'tube', 'frame', 'mesh', 'planks'], cord: ['belt', 'double', 'chain'], handrail: ['square', 'double'], bumper: [],
+} as const satisfies Record<(typeof BARRIER_KINDS)[number], readonly (typeof BARRIER_STYLES)[number][]>;
 /** Colours of barriers: painted metal, bare metal and wood. */
 export const BARRIER_COLORS = ['grey', 'black', 'white', 'yellow', 'red', 'metal', 'wood'] as const;
 /** Kinds of glowing lines (docs/60 § 7): spaced night lights, or a continuous LED strip. */
@@ -133,6 +144,8 @@ export const barrierSchema = z.strictObject({
   id,
   profile: z.literal('barrier'),
   kind: z._default(z.enum(BARRIER_KINDS), 'railing'),
+  /** Look within the kind (v79, lot TR-8): absent, the kind's own. */
+  style: z.optional(z.enum(BARRIER_STYLES)),
   color: z._default(z.enum(BARRIER_COLORS), 'metal'),
   height: z._default(num(0.03, 1.6), 1),
   radius: z._default(num(0.005, 0.05), 0.02),

@@ -37,8 +37,8 @@ describe('schéma des tracés (v55, v56)', () => {
   it('une salle v54 passe à la version courante sans autre changement que sa lumière (v62, ADR 0137)', () => {
     const shell = createClosedRoom('old', 'Ancienne', { width: 4, depth: 4, height: 2.4 });
     const old = { ...shell, schemaVersion: 54 };
-    expect(ROOM_SCHEMA_VERSION).toBe(79);
-    // The steps of the routes (v55 to v61) change nothing; v62 rewrites the light alone (tests/standard-light.test.ts); v63 (ducts), v64 (teleports) v65 (duct heights) v66 (raised ducts) v67 (raised floors) v68 (duct looks) v69 (room heights) v70 (duct levels), v71 (barriers, glows), v72 (room light modes) v73 (fans, dead ends), v74 (workshop capsule) and v75 (stone and brick ducts) and v76 (forms) and v77 (skirting boards) and v78 (chevron arrows) and v79 (opening frames) change nothing.
+    expect(ROOM_SCHEMA_VERSION).toBe(80);
+    // The steps of the routes (v55 to v61) change nothing; v62 rewrites the light alone (tests/standard-light.test.ts); v63 (ducts), v64 (teleports) v65 (duct heights) v66 (raised ducts) v67 (raised floors) v68 (duct looks) v69 (room heights) v70 (duct levels), v71 (barriers, glows), v72 (room light modes) v73 (fans, dead ends), v74 (workshop capsule) and v75 (stone and brick ducts) and v76 (forms) and v77 (skirting boards) and v78 (chevron arrows), v79 (opening frames) and v80 (barrier styles, bumper rail) change nothing.
     const migrated = migrateRoom(old) as typeof old;
     expect({ ...migrated, lighting: old.lighting }).toEqual({ ...old, schemaVersion: ROOM_SCHEMA_VERSION });
   });

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 79,
+  "schemaVersion": 80,
   "id": "sequence-lab",
   "title": "Séquence de commandes",
   "spawn": [0,0,1.7],
