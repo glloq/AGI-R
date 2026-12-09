@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { hexColor } from '../content/animation/easing';
 import type { Entity } from '../content/room';
+import { CAPSULE_LAMP, capsuleToWorld } from '../content/capsule';
 import { followPlan, LIGHT_BUDGET, planLights, type LightPlan, type LightProfile } from '../content/light-budget';
 import { pointShadowSide } from '../core/graphics-profiles';
 import { gridRoom, roomGrid, type RoomGrid } from './room-mask';
@@ -27,6 +28,8 @@ export interface ShadowPlan {
  */
 const CANDELA_PER_POWER = { point: 9, spot: 16 } as const;
 const DECAY = FIXED_DECAY;
+/** The capsule's light (ADR 0148): warm, soft, short. */
+const CAPSULE_LIGHT = { color: '#ffc98a', intensity: 1.6, range: 2.6, closed: 0.35 } as const;
 
 interface RoomLight {
   readonly entity: Entity;
@@ -43,6 +46,8 @@ interface RoomLight {
   readonly still: FixedLight;
   /** Lit by the fixed path: not a Three.js light of the scene. */
   fixed: boolean;
+  /** The light of a workshop capsule: dim while it waits closed, full once open (not a signal). */
+  readonly capsule?: true;
   on?: boolean;
   /** Written by an animation: intensity factor, colour, and (Studio preview only) the lit state. */
   factor?: number | undefined;
@@ -75,6 +80,10 @@ export class RoomLights {
     if (plan?.rooms.length) this.grid = roomGrid(plan);
     for (const entity of world.room.entities) {
       const mechanism = entity.mechanism;
+      if (mechanism?.type === 'capsule' && mechanism.light) {
+        this.addCapsule(scene, entity);
+        continue;
+      }
       if (mechanism?.type !== 'light') continue;
       const color = new T.Color(entity.color);
       let light: T.PointLight | T.SpotLight;
@@ -115,6 +124,24 @@ export class RoomLights {
         group: `${mechanism.kind}|${mechanism.shadows}`,
       });
     }
+  }
+
+  /**
+   * The soft light of a workshop capsule (ADR 0148): a warm point light at its mouth, short, never
+   * casting: dim while a start capsule waits closed (the player sees it in a dark room), full once open. It shares the room lights' budget and
+   * fixed path; the light puzzles never see it (the World does not read it).
+   */
+  private addCapsule(scene: T.Scene, entity: Entity) {
+    const reach = CAPSULE_LIGHT.range;
+    const light = new T.PointLight(new T.Color(CAPSULE_LIGHT.color), 0, reach, DECAY);
+    light.position.set(...capsuleToWorld(entity, CAPSULE_LAMP));
+    light.visible = false;
+    scene.add(light);
+    const room = this.grid ? gridRoom(this.grid, light.position.x, light.position.z) : 0;
+    this.lights.push({
+      entity, light, room, fixed: false, capsule: true, still: { position: light.position, color: new T.Color(), range: reach, room },
+      intensity: CAPSULE_LIGHT.intensity * CANDELA_PER_POWER.point, wantsShadow: false, clue: false, group: 'point|false',
+    });
   }
 
   /**
@@ -193,6 +220,17 @@ export class RoomLights {
     let changed = false;
     for (const item of this.lights) {
       // `allOn`: the editor previews every light lit, whatever its wiring says.
+      if (item.capsule && item.forced === undefined && !allOn) {
+        // A capsule glows at a third while it waits closed, then brightens as it opens (ADR 0148).
+        const progress = world.capsules.state(item.entity.id)?.progress ?? 1;
+        const factor = Math.round((CAPSULE_LIGHT.closed + (1 - CAPSULE_LIGHT.closed) * progress) * 20) / 20;
+        if (item.on && item.factor === factor) continue;
+        item.on = true;
+        item.factor = factor;
+        item.light.intensity = item.intensity * factor;
+        changed = true;
+        continue;
+      }
       const on = item.forced ?? (allOn || world.active(item.entity.id));
       if (on === item.on) continue;
       item.on = on;

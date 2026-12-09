@@ -24,7 +24,7 @@ export const mechanismNames: Record<Mechanism['type'], string> = {
   'boolean-select': 'Sélecteur de signal', 'number-select': 'Sélecteur de nombre', 'to-number': 'Valeur', lamp: 'Voyant', articulated: 'Modèle articulé',
   'photo-clue': 'Indice photo', 'photo-reader': 'Lecteur photo', item: 'Objet à collecter', 'ai-console': 'Console AGI-R',
   socket: 'Socle', not: 'Porte logique NON', and: 'Porte logique ET', or: 'Porte logique OU', xor: 'Porte logique OU exclusif',
-  sum: 'Calcul', compare: 'Comparateur', plate: 'Plaque de présence', zone: 'Zone de présence', teleport: 'Téléportation cachée',
+  sum: 'Calcul', compare: 'Comparateur', plate: 'Plaque de présence', zone: 'Zone de présence', teleport: 'Téléportation cachée', capsule: 'Capsule de R-01',
   'push-block': 'Bloc à pousser', 'weight-plate': 'Plaque de poids', 'facing-sensor': 'Balise à viser', 'security-camera': 'Caméra de surveillance', printer: 'Imprimante', speaker: 'Haut-parleur',
   'signal-timer': 'Minuterie', latch: 'Bascule', 'tick-delay': 'Délai', sequence: 'Séquence', counter: 'Compteur', count: 'Compteur de signaux', 'game-state': 'État du jeu',
   'timed-button': 'Bouton temporisé', selector: 'Sélecteur rotatif', 'step-button': 'Bouton à crans', keypad: 'Clavier à chiffres', projector: 'Projecteur de rayon', 'photo-projector': 'Projecteur à disquette', receiver: 'Détecteur de rayon',

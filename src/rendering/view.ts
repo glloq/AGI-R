@@ -74,6 +74,9 @@ import type { FloorLines } from './floor-lines';
 import { kitAssetRules, type KitAssetRule } from '../content/asset-kit';
 import { sheetPosition } from './print-motion';
 import { floorLines, loadFloorLines } from './floor-lines-loader';
+import { capsuleVisual, loadCapsuleVisual } from './capsule-loader';
+import { capsuleScale } from '../content/capsule';
+import type { CapsuleMaterials, CapsuleVisual } from './capsule-visual';
 
 export interface RobotLook extends PhotoAim {
   firstPerson: boolean;
@@ -130,7 +133,11 @@ export class View {
     door?: { motion: DoorMotion; rest: T.Quaternion; turn: number };
     /** Field of view of a surveillance camera (animation/view-cone.ts). */
     cone?: ViewCone;
+    /** Workshop capsule (ADR 0148): its parts follow the World's pose (capsule-visual.ts). */
+    capsule?: CapsuleVisual;
   }[] = [];
+  /** Materials of the capsules, created with the first one. */
+  private capsuleMaterials?: CapsuleMaterials;
   /** Entities an animation moves, turns or recolours: never merged into the static batches. */
   private readonly animated: ReadonlySet<string>;
   private readonly binder: AnimationBinder;
@@ -701,6 +708,13 @@ export class View {
             object.rotation.x = tilt;
             this.shadowsDirty ||= castsShadow(entity);
           }
+        }
+      }
+      if (item.capsule) {
+        const pose = world.capsules.pose(entity.id);
+        if (pose && item.capsule.update(pose)) {
+          this.shadowsDirty ||= castsShadow(entity);
+          this.changes++;
         }
       }
       // The belt's surface scrolls by what the simulation ran (still in the editor).
@@ -1340,6 +1354,7 @@ export class View {
       this.scene.add(zone);
       return true;
     }
+    if (entity.mechanism?.type === 'capsule' && !source) return this.addCapsule(entity);
     let object: T.Object3D;
     let indicator: Indicator | undefined;
     const clue = entity.mechanism !== undefined && emissiveMechanisms.has(entity.mechanism.type);
@@ -1380,6 +1395,37 @@ export class View {
     this.dynamic.push({ entity, object, indicator: clue ? indicator : undefined, imported: glb !== undefined, ...(own ? { own: true } : {}), ...(own?.rig ? { rig: own.rig } : {}), ...(belt ? { belt } : {}), ...(cone ? { cone } : {}) });
     this.scene.add(object);
     if (outlinedEntity(entity)) this.outlines.add(object);
+    this.reflectionsDirty = true;
+    return true;
+  }
+
+  /**
+   * A workshop capsule (ADR 0148): drawn by its module, loaded on demand. Until it arrives the
+   * capsule is an empty group, filled when the module is there.
+   */
+  private addCapsule(entity: Entity) {
+    const group = new T.Group();
+    group.name = entity.id;
+    group.position.set(...entity.position);
+    const item: View['dynamic'][number] = { entity, object: group };
+    const build = () => {
+      const module = capsuleVisual()!;
+      this.capsuleMaterials ??= new module.CapsuleMaterials();
+      item.capsule = new module.CapsuleVisual(entity, capsuleScale(entity), this.capsuleMaterials, castsShadow(entity));
+      group.add(item.capsule.object);
+    };
+    if (capsuleVisual()) build();
+    else {
+      void loadCapsuleVisual().then(() => {
+        if (this.disposed || !this.dynamic.includes(item) || item.capsule) return;
+        build();
+        this.shadowsDirty = true;
+        this.changes++;
+      }, () => undefined);
+    }
+    this.dynamic.push(item);
+    this.scene.add(group);
+    if (outlinedEntity(entity)) this.outlines.add(group);
     this.reflectionsDirty = true;
     return true;
   }
@@ -1454,6 +1500,7 @@ export class View {
     item!.rig?.dispose();
     item!.belt?.dispose();
     item!.cone?.dispose();
+    item!.capsule?.dispose();
     this.kit.releaseInstance(item!.object);
     this.screens.get(id)?.screen.dispose();
     this.screens.delete(id);
@@ -1841,7 +1888,9 @@ export class View {
       item.rig?.dispose();
       item.belt?.dispose();
       item.cone?.dispose();
+      item.capsule?.dispose();
     }
+    this.capsuleMaterials?.dispose();
     this.binder.dispose();
     this.roomLights.dispose();
     this.roomMask.dispose();

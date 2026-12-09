@@ -1,5 +1,19 @@
 # État du prototype AGI-R
 
+## Lot CA-1 : capsule de départ de R-01 (2026-12-09)
+
+Branche `claude/project-thread-52t5xd` (depuis `asset/capsule-atelier-v4`). [docs/66](66-capsule-de-depart.md), [ADR 0148](adr/0148-capsule-de-depart-de-r01.md).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- Mécanisme `capsule` (schéma v74, migration identité) : R-01 démarre dans la capsule fermée, caméra de face et invite « Cliquez pour commencer ou avancez avec les commandes de déplacement. » ; le clic ou la première avance l'ouvre (totale ou façade seule), R-01 sort par la rampe ; la caméra habituelle reprend une fois dehors.
+- Recharge sur les deux contacts, à l'arrêt, prise sur la réserve de la capsule (100 000 unités par défaut), pleine en 8 s ; statut « Recharge en cours (réserve : N recharges) » ; réserve et phase dans l'instantané.
+- Lumière chaude sans ombre dans le budget des lumières, au tiers fermée, pleine ouverte. Dessin V4 (~110 triangles) chargé à la demande.
+- Catalogue « Départ et recharge de R-01 » : capsule de départ, station de recharge.
+- **Vérifications** : référence `node --test prototypes/capsule-atelier-v4/reference.test.mjs` (3 réussis) ; typecheck, lint, unitaires (276 fichiers, 3 638 réussis) ; `tests/capsule.test.ts` (11) ; navigateur ciblé `capsule.spec.ts` (2 réussis), captures fermée, à mi-ouverture et ouverte vérifiées ; graphe d'imports. Suite navigateur complète : CI de la PR.
+- **Budget du jeu** : 415,1 ko (plafond relevé 412 → 416 par l'ADR 0148) ; le dessin (2,2 ko) est à la demande.
+- Limites : pas de variante décor empilable, pas de vue robot à la sortie du mode façade, invite non réglable ; la réserve n'est gardée que par l'instantané de la salle.
+
 ## Lots PM-1 à PM-8 : « Logique du niveau », « Liens d'état », « Convertir en réaction », « Pourquoi ? », fiche de mémoire, « Je veux… » (2026-12-09)
 
 Branche `claude/project-thread-of3m52`. Étude et questions de retour : [docs/62](62-mecanismes-faciles-a-programmer.md) ; guide [docs/42](42-guide-automatiser.md) (deux sections en tête).
@@ -139,7 +153,7 @@ Branche `claude/project-thread-4ocmgm`. [docs/59](59-onglet-meshs.md), [ADR 0142
 - « Ouvrir dans Meshs » sur un objet déjà ouvert retrouve son onglet.
 - **Vérifications** : typecheck, lint, `npm test` (264 fichiers, 3 539 réussis, 2 ignorés) ; `npm run build`, `npm run budget:game` (411,7 ko, inchangé), `import-graph --check` ; navigateur ciblé (build + preview) : tous les `meshs-*`, `mesh-config`, `construire-*` (52 tests) puis `construire-inspecteur` corrigé (l'objet déjà ouvert retrouve son onglet) et `meshs-tabs` : réussis.
 
-## Plan 2D : conduits tracés librement et habillages refaits (lot PL-16, schéma v74) (2026-12-09)
+## Plan 2D : conduits tracés librement et habillages refaits (lot PL-16, schéma v75) (2026-12-09)
 
 Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3d, retour du concepteur du 2026-12-09 au matin.
 
@@ -148,7 +162,7 @@ Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3d, retour du concepteur du 2026-1
 - **Murs percés** : `wallHoles` (floor-plan-ducts) ; les murs de `floorPlanEntities` se découpent autour de l'intérieur de chaque conduit qui les traverse ; plus de passage bas ajouté par l'outil Conduits. Refus restant : porte à battant ou coulissante sur le trajet (nommée), mur plus bas que le conduit.
 - **Bouts** : un bout posé sur un mur ou à moins de 50 cm avant est porté dans la pièce derrière.
 - **Embranchements** : clic toléré à 15 cm du conduit ; « Embranchement trop près d'un coude ou d'un bout » au lieu de « croise un autre conduit ».
-- **Habillages** : `DUCT_LOOKS` donne parois, toit et sol ; métal mat (le métal brillant restait noir sans reflets) ; `stone` et `brick` (schéma v74, `toV74` sans changement) ; « Lumière » cochée par défaut à la pose.
+- **Habillages** : `DUCT_LOOKS` donne parois, toit et sol ; métal mat (le métal brillant restait noir sans reflets) ; `stone` et `brick` (schéma v75, `toV75` sans changement) ; « Lumière » cochée par défaut à la pose.
 - **Tests** : 4 unitaires (plan Appartement : chambre → séjour, porte à battant refusée, passage accepté ; bout ramené ; embranchement cliqué à côté), tests existants adaptés (plus de passage bas ajouté).
 
 ## Plan 2D : impasses qui téléportent (lot PL-14d, schéma v73) (2026-12-09)
