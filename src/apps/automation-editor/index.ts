@@ -22,6 +22,9 @@ import { mountStackEditor } from './stack-editor';
 import { mountRulesView } from './rules-view';
 import { mountTestTools } from './test-tools';
 import { mountReactionsPanel } from './reactions-panel';
+import { mountViewMenu } from './view-menu';
+import { mountLogicIndex } from './logic-index';
+import type { LogicOpen } from '../../content/level-logic';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
 type Session = ReturnType<typeof startSession>;
@@ -33,13 +36,17 @@ export interface AutomationEditorHost {
   session(): Session;
   /** Leaves for the mode « Animer », on this animation when one is named. */
   animate(clip?: string): void;
+  /** Leaves for the page « Terminaux », on the terminal driven by this object (docs/62, PM-1). */
+  terminal?(entity: string): void;
+  /** Opens the objectives of the level (« Réglages du niveau »). */
+  objectives?(): void;
 }
 export type AutomationEditor = ReturnType<typeof mountAutomationEditor>;
 
 /** `view`: « Réactions » (docs/45) or « Câblage avancé » (the graph); absent until the author chose one. */
 type View = 'reactions' | 'wiring';
 /** `share`: the panel's part of the height for the graph; `rxShare` for « Réactions », where the card needs more. */
-interface Prefs { share: number; rxShare: number; collapsed: boolean; fit: boolean; all: boolean; big: boolean; zoom: number; view?: View }
+interface Prefs { share: number; rxShare: number; collapsed: boolean; fit: boolean; all: boolean; big: boolean; zoom: number; view?: View; left?: 'logic' | 'tree' }
 const PREFS_KEY = 'agi-r.automation-editor.v1';
 const SHARE = { min: 0.3, max: 0.78, fallback: 0.58, reactions: 0.66 } as const;
 const VIEW_MIN = 200;
@@ -99,6 +106,7 @@ function loadPrefs(): Prefs {
     prefs.big = stored.big === true;
     if (typeof stored.zoom === 'number' && Number.isFinite(stored.zoom)) prefs.zoom = Math.max(ZOOM.min, Math.min(ZOOM.max, stored.zoom));
     if (stored.view === 'reactions' || stored.view === 'wiring') prefs.view = stored.view;
+    if (stored.left === 'logic' || stored.left === 'tree') prefs.left = stored.left;
   } catch { /* Private browsing or a damaged entry: the default layout. */ }
   return prefs;
 }
@@ -667,6 +675,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       return true;
     },
     stack: editStack,
+    reaction: id => { setRead(false); showView('reactions'); const current = room(); if (current) reactionsPanel.fill(current); reactionsPanel.open(id); },
   });
   /** The rule that ends at a wire, opened in « Règles » to be changed there. */
   function openRule(edge: { readonly to: string; readonly input: string }) {
@@ -770,7 +779,44 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     // The card's timeline shows the reaction at its play head in the edit view (docs/46 § 6.3).
     preview: engine => { lab.session().edit.animation(engine); editor.refreshSelection(); },
     camera: pose => lab.session().edit.camera(pose),
+    openRule: edge => { showView('wiring'); openRule(edge); },
   }, signal);
+  /**
+   * « Logique » in the left panel (docs/62, PM-1): every system that programs the level in one
+   * list; a line opens in the view, the atelier or the dialog that edits it.
+   */
+  const showView = (wanted: View) => { if (currentView() !== wanted) dock.querySelector<HTMLButtonElement>(`[data-auto-view="${wanted}"]`)!.click(); };
+  const logicIndex = mountLogicIndex(host.querySelector<HTMLElement>('[data-logic-index]')!, {
+    room,
+    selected: () => editor.selection?.id,
+    create: mode => { showView('reactions'); reactionsPanel.create(mode); },
+    open(target: LogicOpen) {
+      if (target.at === 'reaction') { showView('reactions'); reactionsPanel.open(target.id); }
+      else if (target.at === 'memory') { showView('reactions'); reactionsPanel.openMemory(target.id); }
+      else if (target.at === 'rule') { showView('wiring'); openRule(target); }
+      else if (target.at === 'animation') lab.animate(target.clip);
+      else if (target.at === 'terminal') lab.terminal?.(target.entity);
+      else lab.objectives?.();
+    },
+  }, signal);
+  // A right click on an object of the view: what can be programmed with it (docs/62, PM-6).
+  mountViewMenu(host, {
+    active: () => on && editor.editing,
+    room,
+    ray: (x, y) => lab.session().edit.ray(x, y),
+    pickable: id => !editor.isHidden(id) && !editor.isLocked(id) && !lab.session().edit.cutaway.has(id),
+    select: id => editor.select(id),
+    create: mode => { showView('reactions'); reactionsPanel.create(mode); },
+    logic: () => { host.querySelector<HTMLButtonElement>('[data-left-tab="logic"]')?.click(); logicIndex.focus(); },
+  }, signal);
+  for (const tab of host.querySelectorAll<HTMLButtonElement>('[data-left-tab="logic"], [data-left-tab="tree"]')) {
+    tab.addEventListener('click', () => {
+      if (!on) return;
+      prefs.left = tab.dataset.leftTab as 'logic' | 'tree';
+      savePrefs();
+      logicIndex.fill(true);
+    }, { signal });
+  }
   /** The view shown: the author's choice; before any, the wiring for a room built with wires only. */
   const currentView = (): View => {
     const current = room();
@@ -865,6 +911,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       choice = 'all';
       return render();
     }
+    logicIndex.fill();
     if (editing) {
       reactionsPanel.selection(chosen);
       view.select(chosen, true);
@@ -1123,7 +1170,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       dock.hidden = false;
       // The catalogue belongs to « Construire »: the tree stays, to pick objects by name.
       leftBefore = host.querySelector<HTMLElement>('[data-left-tab][aria-selected="true"]');
-      host.querySelector<HTMLElement>('[data-left-tab="tree"]')?.click();
+      host.querySelector<HTMLElement>(`[data-left-tab="${prefs.left ?? 'logic'}"]`)?.click();
       shownRoom = undefined;
       wasEditing = undefined;
       sync();
@@ -1156,7 +1203,8 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     closeWhy();
     stackPanel.close();
     for (const name of ['--auto-dock', '--auto-view', '--auto-all']) shell.style.removeProperty(name);
-    if (leftBefore?.isConnected && leftBefore.dataset.leftTab !== 'animations') leftBefore.click();
+    if (leftBefore?.isConnected && leftBefore.dataset.leftTab !== 'animations' && leftBefore.dataset.leftTab !== 'logic') leftBefore.click();
+    else host.querySelector<HTMLElement>('[data-left-tab="tree"]')?.click();
     leftBefore = null;
   }
 
