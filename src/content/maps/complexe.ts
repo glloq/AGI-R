@@ -36,7 +36,8 @@ export const COMPLEXE_CODE = '4127';
  *        x 0          6          12      (Accueil: x −8..0, z −3..4)
  *
  * The storeroom has no door from the hall: a duct in the hall carries R-01 to its twin in the
- * storeroom (teleport), from light into the dark.
+ * storeroom (teleport), from light into the dark; another (PL-18) leaves the hall through its
+ * south wall, runs outside along it and enters the storeroom through its west wall.
  */
 export function complexePlan(): FloorPlanInput {
   return {
@@ -60,7 +61,9 @@ export function complexePlan(): FloorPlanInput {
     // Twin ducts of the same shape (down, across, down): the hall's leads into the storeroom's.
     ducts: [
       { id: 'conduit-accueil', points: [[-7.4, 3.5], [-7.4, 2.2], [-4.4, 2.2], [-4.4, 1]] },
-      { id: 'conduit-reserve', points: [[0.6, 4.5], [0.6, 3.2], [3.6, 3.2], [3.6, 2]] },
+      { id: 'conduit-reserve', points: [[2.2, 4.5], [2.2, 3.2], [5.2, 3.2], [5.2, 2]] },
+      // A duct outside the rooms: out through the hall's south wall, along it, into the storeroom.
+      { id: 'conduit-dehors', points: [[-0.8, 2.4], [-0.8, 4.55], [1.3, 4.55]], look: 'galva', light: true },
     ],
     portals: [{ id: 'teleport-reserve', from: 'conduit-accueil', to: 'conduit-reserve', both: true }],
     // Lamps placed one by one (fewer than the generated grids: the room keeps room for content);

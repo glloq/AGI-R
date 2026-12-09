@@ -187,6 +187,17 @@ Branche `claude/project-thread-4ocmgm`. [docs/59](59-onglet-meshs.md), [ADR 0142
 - « Ouvrir dans Meshs » sur un objet déjà ouvert retrouve son onglet.
 - **Vérifications** : typecheck, lint, `npm test` (264 fichiers, 3 539 réussis, 2 ignorés) ; `npm run build`, `npm run budget:game` (411,7 ko, inchangé), `import-graph --check` ; navigateur ciblé (build + preview) : tous les `meshs-*`, `mesh-config`, `construire-*` (52 tests) puis `construire-inspecteur` corrigé (l'objet déjà ouvert retrouve son onglet) et `meshs-tabs` : réussis.
 
+## Plan 2D : conduit compact et conduit dehors de Complexe (lot PL-18) (2026-12-09)
+
+Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3e (feuille de route du réseau de conduits, PL-18 à PL-23).
+
+**État : implémenté et testé (unitaire et navigateur). Non qualifié sur matériel.**
+
+- **Coque d'un côté = une entité** : `ductEntities` réunit parois et toit d'un côté (12 boîtes au plus par entité) en `colliders` ; `surfacePatches` peint chaque boîte de collision d'une entité qui en a ; la vue 2D dessine les boîtes (`collisionBodies`).
+- **Murs** : `wallHoles` découpe le mur autour de toute la coque (±35 cm, jusqu'au-dessus du toit) ; la coque n'est plus coupée par les murs qu'elle traverse (sauf un passage bas).
+- **Complexe** : `conduit-dehors` (Accueil → dehors → Réserve noire), habillage tôle galvanisée, lumière ; jumeaux de la téléportation décalés de 1,6 m dans la réserve.
+- **Tests** : unitaires des conduits lus boîte par boîte (aide `floorPlanEntities` du test), trous de 70 cm ; navigateur `maps.spec.ts` « conduit du dehors » (R-01 replié traverse de l'accueil à la réserve).
+
 ## Plan 2D : plinthes d'une pièce (lot PL-17, schéma v77) (2026-12-09)
 
 Fiche : [docs/57](57-refonte-plan-2d.md), demande du concepteur du 2026-12-09.
