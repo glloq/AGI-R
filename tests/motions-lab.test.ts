@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { motionsLabRoom } from '../src/content/motions-lab';
+import { motionsLabRoom } from './fixtures/scenes/motions-lab';
 import { reactionClips } from '../src/content/reaction-clips';
 import { World } from '../src/runtime/world';
 import { at, ticks } from './animation-helpers';

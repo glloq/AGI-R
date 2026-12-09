@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { lensCombinationRoom, lensConvergentRoom, lensCylinderRoom, lensDivergentRoom, mirrorConcaveRoom, mirrorConvexRoom } from '../src/content/lens-scenes';
+import { lensCombinationRoom, lensConvergentRoom, lensCylinderRoom, lensDivergentRoom, mirrorConcaveRoom, mirrorConvexRoom } from './fixtures/scenes/lens-scenes';
 import { World } from '../src/runtime/world';
 
 /** Switch on the laser, then step the lever: the door opens on `solution`, not before. */
@@ -94,7 +94,7 @@ it.each([1.5, 0.96])('lentille cylindrique : la photo étirée allume les deux c
 });
 
 it('séparateur : à 45°, les deux détecteurs reçoivent chacun une moitié du laser', async () => {
-  const { beamSplitterRoom } = await import('../src/content/lens-scenes');
+  const { beamSplitterRoom } = await import('./fixtures/scenes/lens-scenes');
   const world = new World(beamSplitterRoom());
   world.player.splice(0, 3, 0.35, 0, 1.05);
   world.interact('laser-switch');
@@ -112,7 +112,7 @@ it('séparateur : à 45°, les deux détecteurs reçoivent chacun une moitié du
 });
 
 it('prisme : les couleurs se séparent, rouge et bleu atteignent leurs détecteurs', async () => {
-  const { opticalPrismRoom } = await import('../src/content/lens-scenes');
+  const { opticalPrismRoom } = await import('./fixtures/scenes/lens-scenes');
   const world = new World(opticalPrismRoom());
   world.player.splice(0, 3, 0.35, 0, 1.05);
   world.interact('laser-switch');
@@ -144,7 +144,7 @@ it('les branches restent bornées : jamais plus de 8 par source', async () => {
 });
 
 it('banc optique : chariot au bon cran, cardan tourné et incliné, le détecteur en hauteur s’allume', async () => {
-  const { opticalBenchRoom } = await import('../src/content/lens-scenes');
+  const { opticalBenchRoom } = await import('./fixtures/scenes/lens-scenes');
   const world = new World(opticalBenchRoom());
   const reach = (x: number, z: number) => world.player.splice(0, 3, x, 0, z);
   reach(-0.65, 1.1);

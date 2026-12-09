@@ -14,7 +14,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { TICK_SECONDS } from '../../src/core/clock';
-import { physicsLabRoom } from '../../src/content/physics-lab';
+import { physicsLabRoom } from '../../tests/fixtures/scenes/physics-lab';
 import { createClosedRoom } from '../../src/content/room-builder';
 import { type Room } from '../../src/content/room';
 import { roomSchema } from '../../src/content/room-migrations';

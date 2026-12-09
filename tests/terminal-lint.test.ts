@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type Room } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
-import { terminalsLabRoom } from '../src/content/terminals-lab';
+import { terminalsLabRoom } from './fixtures/scenes/terminals-lab';
 import { lintTerminals, lintCounts } from '../src/content/terminal-lint';
 import { terminalTemplates, fromTemplate, duplicateProgram } from '../src/content/terminal-templates';
 import { TerminalSimulator } from '../src/runtime/terminal-sim';

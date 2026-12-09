@@ -3,11 +3,11 @@ import { readFileSync } from 'node:fs';
 import { Box3, Matrix4 } from 'three';
 import { expect, it } from 'vitest';
 import { bundledModel, bundledModels, ROBOT_ARM_MODEL, ROBOT_ARM_POSES } from '../src/content/bundled-models';
-import { labCatalog } from '../src/content/lab-catalog';
+import { labCatalog } from './fixtures/scenes/catalog';
 import { MODEL_ID } from '../src/content/model-manifest';
 import { ROBOT_ARM_BASE, ROBOT_ARM_SCALE, robotArmPrefabs } from '../src/content/robot-arm-prefabs';
-import { robotArmRoom } from '../src/content/robot-arm-lab';
-import { sandboxObjectives } from '../src/content/sandbox-objectives';
+import { robotArmRoom } from './fixtures/scenes/robot-arm-lab';
+import { sandboxObjectives } from './fixtures/scenes/sandbox-objectives';
 import { analyseModel, findPartNode, ModelRig } from '../src/rendering/imported-model';
 import { World } from '../src/runtime/world';
 

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { kitAssetFits, kitAssetFor } from '../src/content/asset-kit';
-import { doorGalleryRoom } from '../src/content/door-gallery-lab';
+import { doorGalleryRoom } from './fixtures/scenes/door-gallery-lab';
 import { doorPrefabs } from '../src/content/door-prefabs';
 import { insertPrefab } from '../src/content/prefabs';
 import { createClosedRoom } from '../src/content/room-builder';

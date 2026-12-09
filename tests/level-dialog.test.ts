@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fixture from '../src/content/reference.json';
-import { archivesRoom } from '../src/content/archives-lab';
+import { archivesRoom } from './fixtures/scenes/archives-lab';
 import { levelIssues } from '../src/content/level-checks';
 import { ROOM_SCHEMA_VERSION, type Room } from '../src/content/room';
 import { migrateRoom, roomSchema } from '../src/content/room-migrations';

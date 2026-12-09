@@ -6,8 +6,8 @@ import { applyModel, reactionModels } from '../src/content/reaction-models';
 import {
   commandableInputs, freshId, objectActions, objectRoles, objectTriggers, reactionSentence, reactionsCommanding, reactionsOf, reactionWarnings, sentenceParts, stepFamily, stepText, toId, triggerFamily,
 } from '../src/content/reaction-words';
-import { reactionsLabRoom } from '../src/content/reactions-lab';
-import { labObjectives, withLabObjectives } from '../src/content/sandbox-objectives';
+import { reactionsLabRoom } from './fixtures/scenes/reactions-lab';
+import { labObjectives, withLabObjectives } from './fixtures/scenes/sandbox-objectives';
 import { World } from '../src/runtime/world';
 import { animatedRoom, ticks, toggle } from './animation-helpers';
 

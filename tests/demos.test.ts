@@ -1,9 +1,9 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { bakeEntity } from '../src/apps/collision-geometry';
-import { bureauxRoom, BUREAUX_CODE, MEETING_TABLE_PRECISE } from '../src/content/demos/bureaux';
-import { hangarRoom, MEZZANINE } from '../src/content/demos/hangar';
-import { optiqueRoom, OPTIQUE_PHOTO } from '../src/content/demos/optique';
-import { reveilRoom, REVEIL_CODE } from '../src/content/demos/reveil';
+import { bureauxRoom, BUREAUX_CODE, MEETING_TABLE_PRECISE } from './fixtures/scenes/demos/bureaux';
+import { hangarRoom, MEZZANINE } from './fixtures/scenes/demos/hangar';
+import { optiqueRoom, OPTIQUE_PHOTO } from './fixtures/scenes/demos/optique';
+import { reveilRoom, REVEIL_CODE } from './fixtures/scenes/demos/reveil';
 import { World } from '../src/runtime/world';
 import { loadStudioDecor } from '../src/apps/studio-decor';
 

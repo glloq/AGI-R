@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { photoMatrixRoom } from '../src/content/mask-scenes';
+import { photoMatrixRoom } from './fixtures/scenes/mask-scenes';
 import { insertPrefab } from '../src/content/prefabs';
 import { type Room } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';

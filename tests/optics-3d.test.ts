@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import room from '../src/content/vertical-light-lab.json';
+import room from './fixtures/scenes/vertical-light-lab.json';
 import { World } from '../src/runtime/world';
 
 it('réfléchit un rayon horizontal vers un détecteur en hauteur', () => {

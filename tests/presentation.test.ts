@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
 import { campaignRooms } from '../src/content/campaign';
-import { labCatalog, resolveLabScene } from '../src/content/lab-catalog';
-import { buildPresentation } from '../src/content/presentation';
-import { presentationSpecs, stationSource } from '../src/content/presentation-maps';
+import { labCatalog, resolveLabScene } from './fixtures/scenes/catalog';
+import { buildPresentation } from './fixtures/scenes/presentation';
+import { presentationSpecs, stationSource } from './fixtures/scenes/presentation-maps';
 import { type Entity, type Room } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
 import { World } from '../src/runtime/world';

@@ -19,7 +19,7 @@ import { Session } from 'node:inspector';
 import { expect, it } from 'vitest';
 import { TICK_SECONDS } from '../../src/core/clock';
 import { animatedEntities } from '../../src/content/animation/validate';
-import { animationStressRoom, stressCapacity, stressKinds, stressLevels, type StressKind } from '../../src/content/animation-stress';
+import { animationStressRoom, stressCapacity, stressKinds, stressLevels, type StressKind } from '../../tests/fixtures/scenes/animation-stress';
 import { AnimationBinder, type AnimatedItem } from '../../src/rendering/animation/binder';
 import { RoomLights } from '../../src/rendering/room-lights';
 import { World } from '../../src/runtime/world';

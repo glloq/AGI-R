@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import room from '../src/content/memory-lab.json';
+import room from './fixtures/scenes/memory-lab.json';
 import { World } from '../src/runtime/world';
 
 const tick = (world: World) => world.step(0, 0, 1 / 30);

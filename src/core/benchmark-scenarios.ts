@@ -19,12 +19,13 @@ export interface BenchmarkScenario {
 }
 
 export const BENCHMARK_SCENARIOS: readonly BenchmarkScenario[] = [
-  { id: 'B01', title: 'Géométrie, matériaux et instances', focus: 'Kit low poly complet : décor fusionné, mécanismes, matériaux par fini.', scenes: ['kit'], seed: 101 },
-  { id: 'B02', title: 'Lumières et ombres', focus: 'Trois niveaux, lumière principale avec carte d’ombre, plafonniers, ascenseurs et ombres mobiles.', scenes: ['hauteurs'], seed: 202 },
-  { id: 'B03', title: 'Robot et collisions', focus: 'Démo Bureaux : étage à taille humaine, murs, mobilier franchissable (sous les bureaux et la table), contacts répétés.', scenes: ['bureaux'], seed: 303 },
-  { id: 'B04', title: 'Optique et shaders', focus: 'Sept baies optiques : rayons, miroirs, filtres, détecteurs, nuit.', scenes: ['optique'], seed: 404 },
-  { id: 'B05', title: 'Transitions et fuites', focus: 'Changement de salle toutes les 6 s entre cinq salles texturées ; croissance des ressources.', scenes: ['portes', 'lumieres', 'photo', 'hauteurs', 'plateformes'], dwell: 6, seed: 505 },
-  { id: 'B06', title: 'Salle mixte, boucle complète', focus: 'Démo Hangar : hall à piliers, mezzanine, ascenseur, console, terrain accidenté, panneaux, lumières et décor.', scenes: ['hangar'], seed: 606 },
+  // On the example maps (docs/63): the measures before EX-4 were taken on the former Lab scenes.
+  { id: 'B01', title: 'Géométrie, matériaux et instances', focus: 'Carte Complexe : six salles du kit, décor fusionné, câbles, tuyaux et lignes au sol.', scenes: ['complexe'], seed: 101 },
+  { id: 'B02', title: 'Lumières et ombres', focus: 'Carte Complexe : un éclairage par pièce (chaud, froid, pénombre, secours, noir), lampes posées et clignotantes.', scenes: ['complexe'], seed: 202 },
+  { id: 'B03', title: 'Robot et collisions', focus: 'Carte Complexe : murs, portes, sol surélevé, tuyaux solides et caisse, contacts répétés.', scenes: ['complexe'], seed: 303 },
+  { id: 'B04', title: 'Obscurité et lampe du robot', focus: 'Carte Noir : aucune lampe, la lampe du robot, la lueur des commandes et un câble lumineux.', scenes: ['noir'], seed: 404 },
+  { id: 'B05', title: 'Transitions et fuites', focus: 'Changement de carte toutes les 6 s, de la lumière au noir ; croissance des ressources.', scenes: ['complexe', 'noir'], dwell: 6, seed: 505 },
+  { id: 'B06', title: 'Carte complète, boucle longue', focus: 'Carte Complexe : toutes les salles, conduit, réactions, objectifs, lumières et décor.', scenes: ['complexe'], seed: 606 },
 ];
 
 /** The protocol of docs/03 and a short trial for checks (CI, a quick look on a machine). */
