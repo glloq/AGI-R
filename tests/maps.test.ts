@@ -40,7 +40,10 @@ describe('Complexe (EX-1)', () => {
   it('a des affiches dans chaque pièce, toutes fusionnées par le jeu, en gardant de la place sous la limite d’objets', () => {
     const room = complexeRoom();
     const posters = room.entities.filter(entity => entity.id.startsWith('affiche-'));
-    expect(posters.length).toBeGreaterThanOrEqual(25);
+    // La moitié des 103 qui faisaient ramer la Qualité à 30 FPS ; chacune une affiche AGI-R différente.
+    expect(posters).toHaveLength(51);
+    expect(new Set(posters.map(entity => entity.mechanism?.type === 'decal' && entity.mechanism.texture)).size).toBe(51);
+    expect(posters.every(entity => entity.mechanism?.type === 'decal' && entity.mechanism.texture?.startsWith('img-poster-'))).toBe(true);
     expect(room.entities.length).toBeLessThanOrEqual(ROOM_LIMITS.entities - 8);
     for (const id of ['accueil', 'couloir', 'serveurs', 'chaufferie', 'reserve', 'sas']) expect(posters.some(entity => entity.id.startsWith(`affiche-${id}-`))).toBe(true);
     // Fixes et nommées nulle part : le jeu les dessine en un seul lot depuis l’atlas commun.

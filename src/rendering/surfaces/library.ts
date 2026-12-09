@@ -55,24 +55,30 @@ export class SurfaceLibrary {
     texture.colorSpace = SRGBColorSpace;
     this.textures.add(texture);
     this.pictures.set(id, texture);
-    if (!procedural && this.source) {
-      const loaded = texture;
-      const load = this.source(id).then(image => {
-        if (!image || this.disposed) return;
+    if (!procedural) {
+      this.draw(id, image => {
         // The GPU storage was allocated at the fallback size: release it so the picture is
         // uploaded at its own size (same Texture object, so no material recompiles).
-        loaded.dispose();
-        loaded.image = image;
-        loaded.needsUpdate = true;
-        this.onChange?.();
-      }).catch(() => undefined).finally(() => this.loading.delete(load));
-      this.loading.add(load);
+        texture!.dispose();
+        texture!.image = image;
+        texture!.needsUpdate = true;
+      });
     }
     return texture;
   }
 
   get count() {
     return this.materials.size;
+  }
+
+  /** Hands an imported picture, once loaded, to `use` (posters of the shared atlas); none without a source. */
+  draw(id: string, use: (image: CanvasImageSource) => void) {
+    const load = this.source?.(id).then(image => {
+      if (!image || this.disposed) return;
+      use(image);
+      this.onChange?.();
+    }).catch(() => undefined).finally(() => this.loading.delete(load!));
+    if (load) this.loading.add(load);
   }
 
   /** Settles once every imported picture asked so far is loaded (or kept as its fallback). */

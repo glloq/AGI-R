@@ -1,11 +1,11 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 538,
- "lines": 130697,
+ "modules": 539,
+ "lines": 130773,
  "edges": {
-  "static": 1686,
+  "static": 1687,
   "type": 549,
-  "dynamic": 155
+  "dynamic": 156
  },
  "folders": [
   {
@@ -15,8 +15,8 @@
   },
   {
    "folder": "apps",
-   "modules": 157,
-   "lines": 46956
+   "modules": 158,
+   "lines": 46998
   },
   {
    "folder": "audio",
@@ -26,7 +26,7 @@
   {
    "folder": "content",
    "modules": 168,
-   "lines": 33839
+   "lines": 33863
   },
   {
    "folder": "core",
@@ -46,7 +46,7 @@
   {
    "folder": "rendering",
    "modules": 107,
-   "lines": 28873
+   "lines": 28883
   },
   {
    "folder": "runtime",
@@ -383,7 +383,7 @@
   },
   {
    "file": "apps/icons.ts",
-   "fanIn": 27
+   "fanIn": 28
   },
   {
    "file": "rendering/kit/parts.ts",
@@ -394,12 +394,12 @@
    "fanIn": 21
   },
   {
-   "file": "content/surface-materials.ts",
+   "file": "content/terminals.ts",
    "fanIn": 21
   },
   {
-   "file": "content/terminals.ts",
-   "fanIn": 21
+   "file": "content/surface-materials.ts",
+   "fanIn": 20
   },
   {
    "file": "content/level-settings.ts",
@@ -497,6 +497,7 @@
   "apps/plan/kit-pictures.ts ⇢ rendering/thumbnails.ts",
   "apps/resource-monitor/monitor.ts ⇢ loading/model-store.ts",
   "apps/resource-monitor/monitor.ts ⇢ loading/texture-store.ts",
+  "apps/robot-view-hud.ts ⇢ apps/robot-view-controls.ts",
   "apps/sandbox-editor.ts ⇢ apps/why-dialog.ts",
   "apps/sandbox-editor.ts ⇢ loading/author-pictures.ts",
   "apps/sandbox-editor.ts ⇢ loading/author-pictures.ts",
@@ -586,7 +587,7 @@
  "reach": {
   "game": {
    "modules": 191,
-   "lines": 39067,
+   "lines": 38916,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -784,7 +785,7 @@
   },
   "player": {
    "modules": 193,
-   "lines": 41577,
+   "lines": 41426,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -984,7 +985,7 @@
   },
   "lab": {
    "modules": 203,
-   "lines": 43855,
+   "lines": 43704,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1281,7 +1282,7 @@
   },
   "benchmark": {
    "modules": 175,
-   "lines": 37687,
+   "lines": 37536,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1463,7 +1464,7 @@
   },
   "session": {
    "modules": 171,
-   "lines": 37098,
+   "lines": 36947,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -5657,6 +5658,19 @@
    ]
   },
   {
+   "file": "apps/robot-view-controls.ts",
+   "imports": [
+    {
+     "to": "apps/icons.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/robot-view-hud.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
    "file": "apps/robot-view-hud.ts",
    "imports": [
     {
@@ -5666,6 +5680,10 @@
     {
      "to": "apps/icons.ts",
      "kind": "static"
+    },
+    {
+     "to": "apps/robot-view-controls.ts",
+     "kind": "dynamic"
     }
    ]
   },
@@ -8336,10 +8354,6 @@
     },
     {
      "to": "content/tube-solid.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/surface-materials.ts",
      "kind": "static"
     },
     {

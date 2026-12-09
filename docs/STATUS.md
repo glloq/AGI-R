@@ -6,6 +6,15 @@
 - Bouton « Collisions » dans les aides de la vue (après « Pièce seule ») ; même état que « Voir les collisions » de Config Mesh. Couleur de chaque objet selon le nombre de boîtes que le moteur teste pour lui (content/collision-tiers.ts) : vert 1 boîte, jaune 2 à 4, orange 5 à 12, rouge plus de 12 (un objet tourné librement compte ses tranches) ; cyan quand le robot le traverse ; gris sans collision ; déclencheurs en violet. Une légende en bas à gauche de la vue compte chaque sorte.
 - Coût : rien quand c'est éteint (le calque de debug se charge au premier affichage, une ligne par calque) ; les sortes sont calculées une fois par salle.
 - Tests : tests/collision-tiers.test.ts, tests/e2e/construire-collisions.spec.ts.
+- **Vérifications** : typecheck, lint, `vitest` en entier (3714 réussis) ; suite navigateur complète en 4 tranches sur l'état fusionné avec main (PR 54) : 384 sur 387 ; construire-vue:6 attendait l'ancien ordre de la barre (corrigé, vert), meshs-apparence:6 passe rejoué seul, `studio.spec.ts:126` échoue aussi sur main. Après fusion de main (EX-6, vue robot, 4 commits sans lien avec ce lot) : typecheck, vitest, build, budget et tests ciblés.
+
+## Vue robot : commandes chargées au premier passage (2026-12-09)
+
+Branche `claude/project-thread-3ftczm`. Réponse de greg (« 34 ok ») ; [docs/69](69-interface-vue-robot.md).
+
+- La colonne photo (déclencheur, zoom, projecteur) et le cadran de la tête quittent le départ du jeu : `robot-view-controls.ts`, chargé à la première vue robot (comme les touches PC). Les photos en haut à droite restent dans `robot-view-hud.ts` (visibles dans les deux vues).
+- **Poids** : jeu 413,1 → 411,0 ko gz ; plafond 414 → 411.
+- **Vérifications** : typecheck, lint, unitaires en entier (290 fichiers, 3 711 réussis), graphe des imports (0 cycle) ; navigateur ciblé (vue robot, capacités, capsule, optique photo, barre des capacités, conduits du plan) : 28 réussis.
 
 ## Rotation libre au degré près, crans sous Maj (2026-12-09)
 
@@ -258,6 +267,17 @@ Branche `claude/project-thread-of3m52`. Étude et questions de retour : [docs/62
 - **Vérifications PM-5 et PM-6** : `npm test` 280 fichiers, 3 629 réussis, 2 ignorés (nouveau `tests/reaction-retarget.test.ts`, 2) ; navigateur ciblé `logique-niveau` (9), `reactions`, `automation-editor`, `construire-vue`, `lab-ateliers-bar` : 33 réussis ; suite complète à refaire avant leur fusion.
 - **Prochaines tâches** : fin de PM-5 (proposer la copie en dupliquant un objet), fin de PM-7 (messages, renommer partout) (docs/62 § 3) ; retour de greg sur les questions du § 5.
 
+
+
+## Lot EX-6 : moitié moins d'affiches sur Complexe, images AGI-R dans l'atlas (2026-12-09)
+
+Branche `claude/project-thread-p09wyg`. Détail : [docs/63 § EX-6](63-cartes-exemple.md).
+
+**État : implémenté et testé (unitaire, navigateur ciblé en rendu logiciel). Non qualifié sur matériel.**
+
+- 51 affiches (la moitié des 103 d'EX-5, charge visée pour la Qualité à 20 FPS), chacune une affiche AGI-R différente de la bibliothèque, au hasard (graine fixe).
+- L'atlas d'affiches prend les images de la bibliothèque et les textures importées, réduites à 244 px au plus (taille dans le monde), sur des pages de 16 ; un dessin par page en jeu.
+- Coût mesuré (couloir et voisines, PC modeste) : 93/100 objets dessinés, 33/40 matériaux, 16/40 textures, 27,3 Mio de textures (4 pages). Budget du jeu 411,1 ko (plafond 412).
 
 
 ## Lot EX-5 : affiches sur toute la carte Complexe, atlas commun (2026-12-09)

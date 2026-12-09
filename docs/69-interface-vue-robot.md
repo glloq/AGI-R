@@ -29,8 +29,9 @@ Maquettes de l'étude (dossier du projet `vue-robot/`) : `maquette-pc-1366.png`,
 ## Lots
 
 - **VR-1** (fait) : `robot-view-hud.ts` (cadran de la tête, zoom vertical, présence des commandes), molette sur la vue, ligne d'état sans « Photographier » quand il n'y a pas d'appareil.
+- **Allègement** (fait) : colonne photo et cadran dans `robot-view-controls.ts`, chargé à la première vue robot (−2 ko au départ du jeu).
 - **VR-2** (fait) : `key-hints-hud.ts`, chargé à la première vue robot (le poids initial du jeu a un plafond) ; réglage dans `layout.ts`.
-- **VR-3** (à venir) : commandes tactiles dans les deux coins (joystick, glisser, boutons), activées sur écran tactile (`pointer: coarse`), les touches PC cachées.
+- **VR-3** (plus tard, selon greg) : commandes tactiles dans les deux coins (joystick, glisser, boutons), activées sur écran tactile (`pointer: coarse`), les touches PC cachées.
 
 8. (Rappel du 2026-12-09 au soir) L'angle à lire d'abord est Rz, la rotation de la tête sur le châssis : il est écrit en grand sous le cadran.
 
