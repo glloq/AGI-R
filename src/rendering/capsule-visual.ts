@@ -1,0 +1,271 @@
+import * as T from 'three';
+import type { Entity } from '../content/room';
+import { patchTones } from './bd-tones';
+
+/**
+ * Drawing of the workshop capsule (ADR 0148), loaded on demand with the first level that has
+ * one (`capsule-loader.ts`). The extra low-poly V4 model (prototypes/capsule-atelier-v4) built
+ * once per view in three parts: the fixed shell, the lid (turning about its back hinge) and the
+ * facade (turning about the front of the lid), plus the lit strip and the reserve gauge on the
+ * inside of the facade. A pose only moves groups: no geometry is rebuilt while it opens; the
+ * gauge is rebuilt when its fifth changes. About 110 triangles, 4 draw calls.
+ */
+type Vec3 = [number, number, number];
+/** The V4 envelope (m), as `CAPSULE_REFERENCE` of content/capsule.ts (not imported: that module stays in the game's chunk). */
+const CAPSULE_REFERENCE = { width: 1.14, height: 0.9, hinge: 0.78, floor: 0.15 } as const;
+type Hex = string;
+
+const C = {
+  cream: '#d8d2bf', orange: '#de792d', dark: '#343c42', steel: '#8c999d', gold: '#d9a83b',
+  green: '#89e45d', off: '#34463d', red: '#f06a52', lamp: '#ffe4b2',
+} as const;
+
+/** Triangles with flat colours, in one frame of the model. */
+class Faces {
+  readonly positions: number[] = [];
+  readonly colors: number[] = [];
+  private readonly color = new T.Color();
+
+  face(points: readonly Vec3[], hex: Hex) {
+    this.color.set(hex);
+    for (let i = 1; i < points.length - 1; i++) {
+      for (const point of [points[0]!, points[i]!, points[i + 1]!]) {
+        this.positions.push(...point);
+        this.colors.push(this.color.r, this.color.g, this.color.b);
+      }
+    }
+  }
+
+  /** A box (centre, size); `bevel` cuts its vertical edges (the V4's chamfered posts). */
+  box(x: number, y: number, z: number, w: number, h: number, d: number, hex: Hex) {
+    const q = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]];
+    const low = q.map(([a, c]) => [x + a!, y - h / 2, z + c!] as Vec3);
+    const high = q.map(([a, c]) => [x + a!, y + h / 2, z + c!] as Vec3);
+    this.face(low, hex);
+    this.face([...high].reverse(), hex);
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      this.face([low[i]!, high[i]!, high[j]!, low[j]!], hex);
+    }
+  }
+
+  /** A flat band on the front (z constant). */
+  band(x0: number, x1: number, y0: number, y1: number, z: number, hex: Hex) {
+    this.face([[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]], hex);
+  }
+
+  geometry() {
+    const geometry = new T.BufferGeometry();
+    geometry.setAttribute('position', new T.Float32BufferAttribute(this.positions, 3));
+    geometry.setAttribute('color', new T.Float32BufferAttribute(this.colors, 3));
+    geometry.computeVertexNormals();
+    return geometry;
+  }
+}
+
+/** The fixed shell: two sides, the back, the floor with its ramp, the two contacts. */
+function shell() {
+  const f = new Faces();
+  const { hinge: Y, floor } = CAPSULE_REFERENCE;
+  for (const sign of [-1, 1]) {
+    f.box(sign * 0.525, Y / 2, 0, 0.09, Y, 1.2, C.cream);
+    const x = sign * 0.5706;
+    f.face([[x, 0.035, -0.6], [x, 0.035, 0.6], [x, 0.15, 0.6], [x, 0.15, -0.6]], C.dark);
+    f.band(sign < 0 ? -0.57 : 0.48, sign < 0 ? -0.48 : 0.57, 0.035, 0.15, 0.6006, C.dark);
+  }
+  f.box(0, Y / 2, -0.55, 0.96, Y, 0.1, C.cream);
+  f.band(-0.57, 0.57, 0.035, 0.15, -0.6006, C.dark);
+  f.box(0, floor / 2, -0.17, 0.96, floor, 0.66, C.dark);
+  // The ramp inside the envelope, with two steel strips.
+  const x = 0.48;
+  const [z0, z1, y0, y1] = [0.16, 0.6, floor, 0.012];
+  f.face([[-x, y1, z1], [x, y1, z1], [x, y0, z0], [-x, y0, z0]], C.dark);
+  f.face([[-x, 0, z0], [-x, y0, z0], [-x, y1, z1], [-x, 0, z1]], C.dark);
+  f.face([[x, 0, z0], [x, 0, z1], [x, y1, z1], [x, y0, z0]], C.dark);
+  f.face([[-x, 0, z1], [-x, y1, z1], [x, y1, z1], [x, 0, z1]], C.dark);
+  const rise = (z: number) => y0 + (y1 - y0) * (z - z0) / (z1 - z0) + 0.002;
+  for (const t of [0.32, 0.66]) {
+    const z = z0 + (z1 - z0) * t;
+    f.face([[-0.4, rise(z + 0.025), z + 0.025], [0.4, rise(z + 0.025), z + 0.025], [0.4, rise(z), z], [-0.4, rise(z), z]], C.steel);
+  }
+  for (const cx of [-0.26, 0.26]) f.face([[cx - 0.11, floor + 0.002, -0.3], [cx - 0.11, floor + 0.002, 0.02], [cx + 0.11, floor + 0.002, 0.02], [cx + 0.11, floor + 0.002, -0.3]], C.gold);
+  return f;
+}
+
+/** The lid, in its own frame: origin on the back hinge, extending towards +Z. */
+function lid() {
+  const f = new Faces();
+  const { width: W, height, hinge } = CAPSULE_REFERENCE;
+  const thick = height - hinge;
+  f.box(0, thick / 2, 0.6, W, thick, 1.2, C.cream);
+  // The seam between lid and base, on the front and the sides.
+  f.band(-0.57, 0.57, 0.001, 0.01, 1.2006, C.steel);
+  for (const sign of [-1, 1]) f.face([[sign * 0.5706, 0.001, 0], [sign * 0.5706, 0.001, 1.2], [sign * 0.5706, 0.01, 1.2], [sign * 0.5706, 0.01, 0]], C.steel);
+  return f;
+}
+
+/** The facade, in its own frame: origin on the front edge of the lid, hanging down. */
+function facade() {
+  const f = new Faces();
+  f.box(0, -0.39, -0.025, 0.96, 0.78, 0.05, C.cream);
+  f.band(-0.48, 0.48, -0.745, -0.63, 0.0006, C.dark);
+  f.band(-0.38, 0.38, -0.58, -0.535, 0.0006, C.orange);
+  return f;
+}
+
+/**
+ * The lit parts on the inside of the facade (its frame): the warm strip, the gauge's plate and its
+ * five cells filled to `gauge` (0..1), red under one fifth.
+ */
+function glow(gauge: number) {
+  const f = new Faces();
+  f.face([[-0.3, -0.52, -0.0506], [0.3, -0.52, -0.0506], [0.3, -0.56, -0.0506], [-0.3, -0.56, -0.0506]], C.lamp);
+  // The gauge lies on the inner face: (x, y, z) of the V4 drawing → (x, −0.18 − (z − 0.54), −0.05 + y).
+  const at = (x: number, depth: number, z: number): Vec3 => [x, -0.18 - (z - 0.54), -0.05 + depth];
+  f.face([at(-0.24, -0.001, 0.54), at(0.24, -0.001, 0.54), at(0.24, -0.001, 0.78), at(-0.24, -0.001, 0.78)], C.dark);
+  const charge = Math.max(0, Math.min(1, gauge)) * 100;
+  for (let i = 0; i < 5; i++) {
+    const x = -0.205 + i * 0.083;
+    f.face([at(x, -0.002, 0.59), at(x + 0.071, -0.002, 0.59), at(x + 0.071, -0.002, 0.73), at(x, -0.002, 0.73)], C.off);
+    const k = Math.max(0, Math.min(1, (charge - i * 20) / 20));
+    if (k > 0) f.face([at(x, -0.003, 0.59), at(x + 0.071 * k, -0.003, 0.59), at(x + 0.071 * k, -0.003, 0.73), at(x, -0.003, 0.73)], charge <= 20 ? C.red : C.green);
+  }
+  return f;
+}
+
+/** What the capsule's pose is made of, as the World gives it (`Capsules.pose`). */
+export interface CapsuleVisualPose {
+  readonly lift: number;
+  readonly angle: number;
+  readonly flap: number;
+  readonly progress: number;
+  readonly gauge: number;
+}
+
+/** Materials shared by every capsule of a view. */
+export class CapsuleMaterials {
+  readonly body = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.05, side: T.DoubleSide });
+  readonly lit = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide });
+  private shared?: { shell: T.BufferGeometry; lid: T.BufferGeometry; facade: T.BufferGeometry; post: T.BufferGeometry };
+
+  constructor() {
+    this.body.name = 'capsule';
+    patchTones(this.body);
+  }
+
+  /** The fixed geometries, built once for every capsule (the gauge is each capsule's own). */
+  geometries() {
+    this.shared ??= {
+      shell: shell().geometry(), lid: lid().geometry(), facade: facade().geometry(),
+      post: new T.BoxGeometry(1, 1, 1).translate(0, 0.5, 0),
+    };
+    return this.shared;
+  }
+
+  dispose() {
+    this.body.dispose();
+    this.lit.dispose();
+    if (this.shared) for (const geometry of Object.values(this.shared)) geometry.dispose();
+    this.shared = undefined;
+  }
+}
+
+const UP = new T.Vector3(0, 1, 0);
+
+/** One capsule in the scene: a group sized like its entity, whose parts follow the pose. */
+export class CapsuleVisual {
+  readonly object = new T.Group();
+  private readonly lid = new T.Group();
+  private readonly facade = new T.Group();
+  private readonly glow: T.Mesh;
+  private readonly posts: T.Mesh[] = [];
+  private readonly struts: T.Mesh[] = [];
+  private gaugeStep = -1;
+  private last = '';
+  private readonly strut = new T.Vector3();
+
+  /** `scale`: stretch of the reference on each local axis (`capsuleScale`). */
+  constructor(entity: Entity, scale: readonly [number, number, number], materials: CapsuleMaterials, cast: boolean) {
+    const parts = materials.geometries();
+    const mesh = (geometry: T.BufferGeometry, material: T.Material) => {
+      const item = new T.Mesh(geometry, material);
+      item.castShadow = cast && material === materials.body;
+      item.receiveShadow = material === materials.body;
+      return item;
+    };
+    const inner = new T.Group();
+    inner.scale.set(...scale);
+    // The model stands on y = 0; the entity's position is its centre.
+    inner.position.y = -entity.size[1] / 2;
+    this.object.add(inner);
+    this.object.rotation.y = ((entity.yaw ?? 0) % 4) * Math.PI / 2;
+    this.object.name = entity.id;
+    inner.add(mesh(parts.shell, materials.body), this.lid);
+    this.lid.position.set(0, CAPSULE_REFERENCE.hinge, -0.6);
+    this.lid.add(mesh(parts.lid, materials.body), this.facade);
+    this.facade.position.set(0, 0, 1.2);
+    this.facade.add(mesh(parts.facade, materials.body));
+    this.glow = mesh(new T.BufferGeometry(), materials.lit);
+    this.facade.add(this.glow);
+    for (const x of [-0.525, 0.525]) {
+      const post = mesh(parts.post, materials.body);
+      post.position.set(x, CAPSULE_REFERENCE.hinge, -0.55);
+      const strut = mesh(parts.post, materials.body);
+      this.posts.push(post);
+      this.struts.push(strut);
+      inner.add(post, strut);
+    }
+  }
+
+  /** Applies a pose; returns true when something moved (a new picture is due). */
+  update(pose: CapsuleVisualPose) {
+    const key = `${pose.lift},${pose.angle},${pose.flap},${Math.round(pose.gauge * 20)}`;
+    if (key === this.last) return false;
+    this.last = key;
+    const { hinge } = CAPSULE_REFERENCE;
+    const angle = -pose.angle * Math.PI / 180;
+    this.lid.position.y = hinge + pose.lift;
+    this.lid.rotation.x = angle;
+    this.facade.rotation.x = -pose.flap * Math.PI / 180;
+    const open = pose.progress > 0.001;
+    this.glow.visible = open;
+    const step = Math.round(Math.max(0, Math.min(1, pose.gauge)) * 20);
+    if (open && step !== this.gaugeStep) {
+      this.gaugeStep = step;
+      this.glow.geometry.dispose();
+      this.glow.geometry = glow(step / 20).geometry();
+    }
+    // Telescopic posts (only their length out of the walls) and the struts from the walls to the lid.
+    for (const post of this.posts) {
+      post.visible = pose.lift > 0.002;
+      post.scale.set(0.045, Math.max(0.001, pose.lift), 0.045);
+    }
+    this.struts.forEach((strut, index) => {
+      const x = index ? 0.525 : -0.525;
+      // The lid point (x, 0, 0.34) of its frame, in the model.
+      const by = hinge + pose.lift - 0.34 * Math.sin(angle);
+      const bz = -0.6 + 0.34 * Math.cos(angle);
+      const [ay, az] = [0.29, -0.4];
+      if (by <= hinge + 0.012) {
+        strut.visible = false;
+        return;
+      }
+      // Only the part above the wall shows: from where the strut leaves the wall to the lid.
+      const t = (hinge - ay) / (by - ay);
+      const my = hinge;
+      const mz = az + (bz - az) * t;
+      this.strut.set(0, by - my, bz - mz);
+      const length = this.strut.length();
+      strut.visible = true;
+      strut.position.set(x, my, mz);
+      strut.scale.set(0.034, length, 0.034);
+      strut.quaternion.setFromUnitVectors(UP, this.strut.normalize());
+    });
+    return true;
+  }
+
+  dispose() {
+    this.glow.geometry.dispose();
+    this.object.removeFromParent();
+  }
+}

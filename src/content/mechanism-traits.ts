@@ -83,6 +83,8 @@ export const mechanismTraits: Record<MechanismType, MechanismTraits> = {
   'photo-projector': { showsState: true, initial: off },
   zone: { initial: off },
   teleport: {},
+  /** v74: a start capsule waits closed; a recharge station is open from the start. */
+  capsule: { showsState: true, initial: mechanism => mechanism.type === 'capsule' && !mechanism.start },
   /** v25 (docs/39): outputs owned by the animation engine, written at each tick. */
   animation: { showsState: true, initial: off },
   'animation-state': { showsState: true, initial: off },
