@@ -1,5 +1,11 @@
 # État du prototype AGI-R
 
+## Lot GR-8 (partie rendu) : encadrements de porte et bords de trappe (2026-12-09)
+
+- `src/content/opening-frame.ts` : `frameFor` (porte, passage, passage bas ; jambages et tête en mètres, 36 triangles, entre de 12 mm dans l'ouverture, s'arrête au plafond) et `hatchFrameFor` (quatre planches de 6 mm, sans collision). Styles bois, peint clair, peint sombre, métal.
+- Branchement au plan (schéma, `floor-plan.ts`, inspecteur) : fil Plan 2D (docs/61 § 7).
+- Vérifications : 4 tests unitaires (tailles fixes, mur selon z, validation dans une salle, faces) ; essai visuel dans le Lab (hangar) : encadrements visibles et cernés.
+
 ## Lot GR-7 : traits aux angles des pièces et sous le plafond (2026-12-09)
 
 - Demande de greg (lisibilité du monde 3D) : trait noir dans les angles des pièces, aux jambages des ouvertures et sous le plafond. Même astuce que le trait du pied : `agiFoot` passe à 4 flottants (docs/61 § 6), sans passe ni texture.
