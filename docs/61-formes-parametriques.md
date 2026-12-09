@@ -18,7 +18,7 @@ Date : 2026-12-09. Demande du concepteur (2026-12-08) : « une interface simple 
 
 ## 2. Dans le moteur
 
-- Donnée : `entities[].form = { shape, axis?, params }` (schéma v72). Les collisions restent la boîte de l'objet, comme pour un objet du kit sans « Plateau et pieds ».
+- Donnée : `entities[].form = { shape, axis?, params }` (schéma v74). Les collisions restent la boîte de l'objet, comme pour un objet du kit sans « Plateau et pieds ».
 - Rendu : un mesh par forme. Les objets de même forme, mêmes cotes et même couleur partagent la géométrie. Le module des formes est chargé à la demande, seulement si la salle en montre une. Avant son arrivée, et dans une version qui ne connaît pas la forme, la boîte grise du kit la remplace.
 - Coût : +0,1 ko gz au premier chargement du jeu (411,9 / 412 ko).
 

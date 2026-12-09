@@ -8,7 +8,7 @@ Le concepteur veut une interface simple pour les assets paramétriques dans Cons
 
 ## Décision
 
-1. **Données** : `entities[].form = { shape, axis?, params }` (schéma v72, migration identité). La boîte (`size`) suit les cotes de la forme ; l'auteur peut encore l'étirer. Les collisions restent la boîte de l'objet. `importedModel` passe avant `form`, `form` avant le kit (`model: 'block'` sert de repli).
+1. **Données** : `entities[].form = { shape, axis?, params }` (schéma v74, migration identité). La boîte (`size`) suit les cotes de la forme ; l'auteur peut encore l'étirer. Les collisions restent la boîte de l'objet. `importedModel` passe avant `form`, `form` avant le kit (`model: 'block'` sert de repli).
 2. **Rendu** : une forme est dessinée comme un modèle importé, par la même bibliothèque (`ImportedModels.addForm`) et le même habillage après la première image. Sa clé (`form:` + forme et couleur) réunit les objets identiques en une seule géométrie ; un seul mesh, donc un appel de dessin par objet, comme un objet du kit.
 3. **Chargement** : `rendering/form-models.ts` construit la forme avec les générateurs purs de `geometry/` (`primitives`, `mesh`, `compile`, `triangulate`). Il n'est chargé que si la salle montre une forme. La règle « Player sans code d'édition » garde dehors l'atelier Meshs, son historique et les autres opérations de `geometry/` (biseau, booléens, décimation…).
 4. **Studio** : groupe « Formes » du catalogue (3 sections), section « Forme » de l'inspecteur (curseurs, orientation, couleur, « Retirer l'étirement »).

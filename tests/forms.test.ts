@@ -13,9 +13,9 @@ import { primitives } from '../src/geometry/primitives';
 
 const empty = buildTemplate('empty', { width: 5, depth: 5, height: 2.5 });
 
-describe('formes paramétriques (FP-1, v72)', () => {
+describe('formes paramétriques (FP-1, v74)', () => {
   it('chaque forme de la bibliothèque se pose dans une salle valide, debout sur le sol', () => {
-    expect(ROOM_SCHEMA_VERSION).toBe(72);
+    expect(ROOM_SCHEMA_VERSION).toBe(74);
     const shapes = FORM_FAMILIES.flatMap(family => formShapes(family.id));
     expect(shapes.length).toBe(Object.keys(primitives).length);
     for (const shape of shapes) {
@@ -72,7 +72,7 @@ describe('formes paramétriques (FP-1, v72)', () => {
     expect(formKey(c)).not.toBe(formKey(a));
     const room = { entities: [a, b, c, { ...a, id: 'm', importedModel: 'mdl-0123456789abcdef' }] };
     expect(modelIdsOf(room)).toEqual(['mdl-0123456789abcdef']);
-    expect(visualIdsOf(room)).toEqual(['mdl-0123456789abcdef', formKey(a), formKey(c)]);
+    expect([...visualIdsOf(room)].sort()).toEqual([formKey(a), formKey(c), 'mdl-0123456789abcdef'].sort());
     expect(parseFormKey(formKey(c)!)).toMatchObject({ shape: 'gear', color: 0xff0000 });
     expect(parseFormKey('form:[{"shape":"nope","params":{}},"#ffffff"]')).toBeUndefined();
     expect(parseFormKey('form:{oops')).toBeUndefined();

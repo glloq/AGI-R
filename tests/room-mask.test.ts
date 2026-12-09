@@ -5,7 +5,8 @@ import { darkRooms } from '../src/content/engine-settings';
 import { hangarRoom } from '../src/content/demos/hangar';
 import { reveilRoom } from '../src/content/demos/reveil';
 import { KitLibrary } from '../src/rendering/kit/scene';
-import { acrossDark, AHEAD, CELL_ATTRIBUTE, DARK_PART, DARK_SLACK, darkRects, gridRoom, HALO, MAX_DARK_RECTS, patchMaterial, rendererLightOrder, RoomLightMask, roomGrid, roomMaskUniforms } from '../src/rendering/room-mask';
+import { ROOM_LIGHT_MODES } from '../src/content/floor-plan-data';
+import { acrossDark, AHEAD, CELL_ATTRIBUTE, DARK_PART, DARK_SLACK, darkRects, darkTints, gridRoom, HALO, MAX_DARK_RECTS, patchMaterial, rendererLightOrder, RoomLightMask, roomGrid, roomMaskUniforms } from '../src/rendering/room-mask';
 
 describe('lampes gardées dans leur pièce', () => {
   it('la grille des pièces sépare les deux faces d’un mur et suit les pièces composées', () => {
@@ -85,7 +86,23 @@ describe('lampes gardées dans leur pièce', () => {
     mask.prepare(scene, new T.PerspectiveCamera());
     expect(mesh.material.defines).toMatchObject({ AGI_ROOMS: '', AGI_DARK: 2 });
     expect([...roomMaskUniforms.agiDarkRooms.value]).toEqual([2, 1, 2, 1, 1, 3, 1, 1]);
+    expect([...roomMaskUniforms.agiDarkTints.value].map(value => Math.round(value * 100) / 100)).toEqual([DARK_PART, DARK_PART, DARK_PART, DARK_PART, DARK_PART, DARK_PART]);
     mask.dispose();
+  });
+
+  it('une pièce en mode d’éclairage teinte son ambiance, sombre ou non (EX-1)', () => {
+    const plan = officeFloorPlan();
+    const [first, second] = plan.rooms;
+    const moded = { rooms: [{ ...first!, light: 'emergency' as const }, { ...second!, light: 'warm' as const }, ...plan.rooms.slice(2)] };
+    // A room with a mode is tinted even when it is not dark; a dark room without one is grey.
+    const dark = moded.rooms.map((_, index) => index === 2);
+    expect(darkRects(moded, dark)).toHaveLength(12);
+    const tints = darkTints(moded, dark);
+    expect(tints.slice(0, 3)).toEqual([...ROOM_LIGHT_MODES.emergency.tint]);
+    expect(tints.slice(3, 6)).toEqual([...ROOM_LIGHT_MODES.warm.tint]);
+    expect(tints.slice(6, 9)).toEqual([DARK_PART, DARK_PART, DARK_PART]);
+    // The pitch dark mode leaves almost nothing of the ambience.
+    expect(Math.max(...ROOM_LIGHT_MODES.dark.tint)).toBeLessThan(0.05);
   });
 
   it('le correctif baisse l’ambiance d’une pièce sombre et donne son halo à la lampe du robot (ADR 0137)', () => {
@@ -96,7 +113,9 @@ describe('lampes gardées dans leur pièce', () => {
     material.onBeforeCompile(shader as never, {} as never);
     expect(shader.uniforms).toHaveProperty('agiRoomDim');
     expect(shader.uniforms).toHaveProperty('agiDarkRooms');
-    expect(roomMaskUniforms.agiRoomDim.value).toBe(DARK_PART);
+    expect(shader.uniforms).toHaveProperty('agiDarkTints');
+    // Full strength in the game (the work light of the editor sets 0).
+    expect(roomMaskUniforms.agiRoomDim.value).toBe(1);
     expect(DARK_PART).toBeGreaterThan(0);
     expect(DARK_PART).toBeLessThan(0.5);
     // The test is made at the vertices, at the centre of the cell of the decor, just in front of
@@ -104,10 +123,10 @@ describe('lampes gardées dans leur pièce', () => {
     // of the frame rate in software rendering).
     expect(shader.vertexShader).toContain(`vAgiAmbient = agiAmbientAt( ( vAgiWorld + mat3( modelMatrix ) * ${CELL_ATTRIBUTE} + inverseTransformDirection( transformedNormal, viewMatrix ) * ${AHEAD.toFixed(2)} ).xz, ${DARK_SLACK} );`);
     expect(shader.vertexShader).toContain(`attribute vec3 ${CELL_ATTRIBUTE};`);
-    const test = shader.vertexShader.slice(shader.vertexShader.indexOf('float agiAmbientAt'), shader.vertexShader.indexOf('varying float vAgiAmbient;'));
+    const test = shader.vertexShader.slice(shader.vertexShader.indexOf('vec3 agiAmbientAt'), shader.vertexShader.indexOf('varying vec3 vAgiAmbient;'));
     expect(test).toContain('vec2 away = abs( p - agiDarkRooms[ i ].xy ) - agiDarkRooms[ i ].zw;');
-    expect(test).toContain('dark += step( max( away.x, away.y ), slack );');
-    expect(test).toContain('return mix( 1.0, agiRoomDim, min( dark, 1.0 ) );');
+    expect(test).toContain('tint = mix( tint, agiDarkTints[ i ], step( max( away.x, away.y ), slack ) );');
+    expect(test).toContain('return mix( vec3( 1.0 ), tint, agiRoomDim );');
     expect(test).not.toMatch(/texture2D|agiRoomAt|\bif\b/);
     const dim = shader.fragmentShader.slice(shader.fragmentShader.indexOf('#if defined( AGI_DARK ) && defined( RE_IndirectDiffuse )'));
     expect(dim.replace(/\s+/g, ' ')).toContain('#ifdef AGI_DARK_EXACT irradiance *= agiAmbientAt( vAgiWorld.xz, 0.0 ); #else irradiance *= vAgiAmbient; #endif');

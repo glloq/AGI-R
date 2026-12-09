@@ -582,7 +582,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 150, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 72;
+export const ROOM_SCHEMA_VERSION = 74;
 /** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
 export const MAX_LEVEL_PALETTE = 16;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
@@ -648,6 +648,12 @@ export const floorPlanSchema = z.strictObject({
      * plan's. A wall between two rooms rises to the higher ceiling.
      */
     height: z.optional(num(2, 8)),
+    /**
+     * Light mode of the room (EX-1): the colour and strength of its lamps and of the ambience
+     * inside it (`ROOM_LIGHT_MODES`): cold neon, warm, red emergency, dim, or pitch dark (no lamp,
+     * only the robot's lamp and the glow of the controls). Absent: its theme's light.
+     */
+    light: z.optional(z.enum(['cold', 'warm', 'emergency', 'dim', 'dark'])),
   })).check(z.minLength(1), z.maxLength(32)),
   /**
    * Pillars from floor to ceiling (centre, side or diameter in metres). `shape` (v36): `square`
@@ -708,6 +714,16 @@ export const floorPlanSchema = z.strictObject({
      * the side. Absent, `elevation` everywhere.
      */
     levels: z.optional(z.array(num(0, 2)).check(z.maxLength(16))),
+    /**
+     * Fans that block it (PL-14b), by side (0 for the first): one in the middle of each, across
+     * its inside; a signal stops it and swings it against the duct's wall, out of the way.
+     */
+    fans: z.optional(z.array(z.int().check(z.minimum(0), z.maximum(14))).check(z.maxLength(15))),
+    /**
+     * Ends closed by a wall (PL-14d, a dead end): no mouth there, and it may stand outside the
+     * rooms; a teleport (`portals[].fromEnd`) may send R-01 back elsewhere from it.
+     */
+    capped: z.optional(z.tuple([z.boolean(), z.boolean()])),
   })).check(z.maxLength(8)), []),
   /**
    * Hidden teleports between two ducts (v64, docs/57 § 2.3): R-01 going along `from` is moved, at
@@ -716,6 +732,13 @@ export const floorPlanSchema = z.strictObject({
    */
   portals: z._default(z.array(z.strictObject({
     id, from: id, to: id, both: z._default(z.boolean(), false),
+    /**
+     * A teleport at a dead end of `from` (PL-14d): R-01 going into that closed end (0 its start,
+     * 1 its end) comes out at `at`, a point of `to`'s middle line (absent: halfway along `to`),
+     * going along it. Not hidden: the author picks where it leads.
+     */
+    fromEnd: z.optional(z.union([z.literal(0), z.literal(1)])),
+    at: z.optional(z.tuple([coordinate, coordinate])),
   })).check(z.maxLength(8)), []),
   /** Light of the whole level: ambient level, and whether the generated lights cast shadows. */
   ambience: z.optional(z.strictObject({ level: z._default(num(0, 2), 0.9), shadows: z._default(z.boolean(), false) })),
@@ -968,15 +991,11 @@ export const roomDocumentSchema = z.strictObject({
      */
     importedModel: z.optional(z.string().check(z.regex(MODEL_ID))),
     /**
-     * Parametric form (v72, lot FP-1, docs/61): a shape of the Studio's library (`geometry/primitives`)
+     * Parametric form (v74, lot FP-1, docs/61): a shape of the Studio's library (`geometry/primitives`)
      * and its parameters, built when the room is shown and fitted to the box. Visual only, like
      * `importedModel` (which wins); an unknown shape keeps the kit visual.
      */
-    form: z.optional(z.strictObject({
-      shape: z.string().check(z.regex(/^[a-z][a-z-]{1,23}$/)),
-      axis: z.optional(z.enum(['x', 'y', 'z'])),
-      params: z.record(z.string().check(z.regex(/^[a-z]{1,6}$/)), num(0, 100)),
-    })),
+    form: z.optional(z.strictObject({ shape: id, axis: z.optional(z.enum(['x', 'y', 'z'])), params: z.record(id, num(0, 100)) })),
     castShadow: z.optional(z.boolean()),
     /** Mesh configuration (v34, ADR 0079, content/mesh-config.ts): collisions, light, shadows, visibility. */
     mesh: z.optional(meshSchema),

@@ -472,3 +472,26 @@ export const slowDrawing = (page: Page, ms: number) => page.evaluate(least => { 
  * switched off (playwright.config.ts), so that an image never depends on the speed of the runner.
  */
 export const FIRST_VISIT = { cookies: [], origins: [] };
+
+/**
+ * Opens a test room in the Lab without the scene catalogue (EX-3): a room document (a fixture of
+ * `tests/e2e/fixtures/`, read with `fixtureRoom`, or an object written in the test), loaded by
+ * « Charger » → « Ouvrir un fichier de niveau » as an author would. `edit`: then « Éditer ».
+ */
+export async function openTestRoom(page: Page, room: { readonly title: string } & Record<string, unknown>, { edit = false } = {}) {
+  const canvas = page.locator('canvas[data-robot-model]');
+  if (!/[?&]page=studio/.test(page.url())) {
+    await page.goto('./?page=studio');
+    await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  }
+  const dialog = await openFiles(page, 'Charger');
+  await dialog.locator('[data-room-file]').setInputFiles({ name: 'salle-de-test.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(room)) });
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(room.title);
+  if (await dialog.isVisible()) await dialog.getByRole('button', { name: 'Fermer' }).click();
+  if (edit) await switchMode(page);
+}
+
+/** A room fixture of `tests/e2e/fixtures/` (a JSON room document; the Lab migrates an older one). */
+export function fixtureRoom(name: string): { title: string } & Record<string, unknown> {
+  return JSON.parse(readFileSync(`tests/e2e/fixtures/${name}.json`, 'utf8'));
+}

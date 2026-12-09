@@ -32,7 +32,7 @@ export function modelIdsOf(room: Pick<Room, 'entities'>): string[] {
 }
 
 /** What the view draws instead of the kit: imported model ids, then the keys of forms without one. */
-export const visualIdsOf = (room: Pick<Room, 'entities'>) => [...new Set([...modelIdsOf(room), ...room.entities.map(formKey).filter(key => key !== undefined)])];
+export const visualIdsOf = (room: Pick<Room, 'entities'>) => [...new Set(room.entities.flatMap(entity => entity.importedModel ?? formKey(entity) ?? []))];
 
 function freeId(room: Pick<Room, 'entities'>, prefix: string) {
   let serial = 1;

@@ -2,8 +2,8 @@
 
 Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers source (pas de la documentation). Ne pas modifier à la main.
 
-- 563 modules TypeScript, 129703 lignes.
-- Arêtes entre modules : 1718 statiques, 237 dynamiques (`import()`), 558 de types seuls (effacées au build).
+- 565 modules TypeScript, 130458 lignes.
+- Arêtes entre modules : 1727 statiques, 239 dynamiques (`import()`), 564 de types seuls (effacées au build).
 - Cycles d’imports statiques : **0**.
 - Frontières de couches franchies : **0**.
 
@@ -12,13 +12,13 @@ Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers so
 ```mermaid
 flowchart LR
   racine["(racine)<br/>2 modules · 86 lignes"]
-  apps["apps<br/>151 modules · 45564 lignes"]
+  apps["apps<br/>151 modules · 45661 lignes"]
   audio["audio<br/>2 modules · 209 lignes"]
-  content["content<br/>207 modules · 35878 lignes"]
+  content["content<br/>209 modules · 36512 lignes"]
   core["core<br/>11 modules · 1158 lignes"]
   geometry["geometry<br/>13 modules · 3834 lignes"]
   loading["loading<br/>20 modules · 1102 lignes"]
-  rendering["rendering<br/>103 modules · 27609 lignes"]
+  rendering["rendering<br/>103 modules · 27633 lignes"]
   runtime["runtime<br/>54 modules · 14263 lignes"]
   racine -->|1 · 7 dyn.| apps
   racine -->|4 · 1 dyn.| loading
@@ -75,12 +75,12 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 
 | Entrée | Fichier | Modules | Lignes | Atteint three |
 |---|---|---|---|---|
-| game | `game.ts` | 186 | 38825 | oui |
-| player | `apps/play.ts` | 187 | 40717 | oui |
-| lab | `apps/lab.ts` | 197 | 42925 | oui |
-| studio2d | `apps/studio.ts` | 81 | 18786 | oui |
-| benchmark | `apps/benchmark.ts` | 171 | 37657 | oui |
-| session | `apps/session.ts` | 166 | 36866 | oui |
+| game | `game.ts` | 186 | 38886 | oui |
+| player | `apps/play.ts` | 187 | 40978 | oui |
+| lab | `apps/lab.ts` | 197 | 43208 | oui |
+| studio2d | `apps/studio.ts` | 81 | 18848 | oui |
+| benchmark | `apps/benchmark.ts` | 171 | 37723 | oui |
+| session | `apps/session.ts` | 166 | 36927 | oui |
 | boot | `main.ts` | 6 | 407 | non |
 
 ## Modules les plus gros
@@ -96,29 +96,29 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | `apps/animation-editor/index.ts` | 1596 | 32 | 1 |
 | `apps/automation-editor/reactions-panel.ts` | 1550 | 20 | 1 |
 | `apps/object-panel.ts` | 1525 | 29 | 1 |
-| `content/room.ts` | 1346 | 18 | 55 |
+| `content/room.ts` | 1369 | 18 | 55 |
 | `runtime/terminal-engine.ts` | 1334 | 3 | 2 |
-| `content/floor-plan.ts` | 1234 | 5 | 16 |
-| `apps/floor-plan-dialog.ts` | 1210 | 16 | 1 |
+| `apps/floor-plan-dialog.ts` | 1278 | 16 | 1 |
+| `content/floor-plan.ts` | 1254 | 5 | 16 |
 | `apps/mesh-editor/viewport.ts` | 1192 | 12 | 1 |
 | `apps/automation-editor/index.ts` | 1186 | 21 | 1 |
 | `runtime/animation/engine.ts` | 980 | 3 | 2 |
 | `content/terminals.ts` | 934 | 5 | 21 |
-| `content/asset-kit.ts` | 923 | 0 | 30 |
+| `content/asset-kit.ts` | 924 | 0 | 30 |
 | `apps/mesh-editor/inspector.ts` | 901 | 10 | 1 |
 | `apps/animation-editor/gesture-pane.ts` | 877 | 18 | 1 |
 | `apps/mesh-editor/index.ts` | 865 | 25 | 1 |
 | `apps/tube-tool.ts` | 857 | 7 | 1 |
+| `content/floor-plan-ducts.ts` | 850 | 1 | 6 |
 | `apps/terminal-editor/index.ts` | 808 | 18 | 1 |
 | `apps/level-dialog.ts` | 792 | 21 | 1 |
-| `geometry/operations.ts` | 778 | 1 | 11 |
 
 ## Modules les plus importés
 
 | Fichier | Importé par |
 |---|---|
 | `content/room.ts` | 55 |
-| `content/room-migrations.ts` | 45 |
+| `content/room-migrations.ts` | 46 |
 | `content/room-builder.ts` | 38 |
 | `content/asset-kit.ts` | 30 |
 | `apps/dom.ts` | 29 |
@@ -141,7 +141,7 @@ Aucun.
 
 Aucune.
 
-## Imports dynamiques (237)
+## Imports dynamiques (239)
 
 - `apps/active-kit.ts ⇢ rendering/kit/pack.ts`
 - `apps/active-kit.ts ⇢ rendering/kit/pack.ts`
@@ -277,6 +277,8 @@ Aucune.
 - `content/lab-catalog.ts ⇢ content/focus-lab.ts`
 - `content/lab-catalog.ts ⇢ content/heights-room.ts`
 - `content/lab-catalog.ts ⇢ content/interior-plan-lab.ts`
+- `content/lab-catalog.ts ⇢ content/maps/complexe.ts`
+- `content/lab-catalog.ts ⇢ content/maps/noir.ts`
 - `content/lab-catalog.ts ⇢ content/mesh-config-lab.ts`
 - `content/lab-catalog.ts ⇢ content/mood-lab.ts`
 - `content/lab-catalog.ts ⇢ content/motions-lab.ts`

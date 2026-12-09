@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { darkRooms, lampShadowRule } from '../src/content/engine-settings';
 import { applyFloorPlan, floorPlanRoom, planLighting, singleRoomPlan } from '../src/content/floor-plan';
-import { THEME_LIGHTS } from '../src/content/floor-plan-data';
+import { ROOM_LIGHT_MODES, THEME_LIGHTS } from '../src/content/floor-plan-data';
 import { floorPlanSchema, ROOM_SCHEMA_VERSION, STANDARD_LIGHTING, type Entity } from '../src/content/room';
 import { createClosedRoom } from '../src/content/room-builder';
 import { migrateRoom, roomSchema } from '../src/content/room-migrations';
@@ -113,6 +113,19 @@ describe('pièce sombre d’un plan (ADR 0137)', () => {
     expect(darkRooms(plan, [...built.entities, ...light(9)])).toEqual([false, true, false]);
     // A lamp off at the start leaves its room dark.
     expect(darkRooms(plan, [...built.entities, ...light(9, false)])).toEqual([false, true, true]);
+  });
+
+  it('une pièce en mode secours, pénombre ou noir est sombre, ses lampes suivent le mode (EX-1)', () => {
+    const moded = floorPlanSchema.parse({ ...plan, rooms: plan.rooms.map((room, index) => index === 0 ? { ...room, light: 'emergency' } : index === 1 ? { ...room, lights: true, light: 'dark' } : { ...room, lights: true, light: 'cold' }) });
+    const built = floorPlanRoom(moded, 'plan', 'Plan');
+    expect(darkRooms(moded, built.entities)).toEqual([true, true, false]);
+    const lamps = built.entities.filter(entity => entity.mechanism?.type === 'light');
+    // Red cage lamps in the emergency room, tubes in the cold one, none in the pitch dark one.
+    const of = (room: string) => lamps.filter(entity => entity.id.startsWith(`plan-light-${room}-`));
+    expect(of('atelier').every(entity => entity.color === ROOM_LIGHT_MODES.emergency.color && entity.model === 'cage-lamp')).toBe(true);
+    expect(of('atelier').length).toBeGreaterThan(0);
+    expect(of('reserve')).toEqual([]);
+    expect(of('couloir').every(entity => entity.model === 'twin-tube' && (entity.mechanism as { intensity: number }).intensity === ROOM_LIGHT_MODES.cold.intensity)).toBe(true);
   });
 
   it('un plan sans aucune lampe n’a pas de pièce sombre : sa lumière est celle du niveau', () => {
