@@ -1,6 +1,7 @@
-import { DOOR_LOOK_SPECS, doorLook, ROOM_LIGHT_MODES, type RoomLightMode, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, SKIRTING_STYLES, type SkirtingStyle, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme } from './floor-plan-data';
+import { DOOR_LOOK_SPECS, doorLook, ROOM_LIGHT_MODES, type RoomLightMode, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, OPENING_FRAMES, type DoorFrame, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, SKIRTING_STYLES, type SkirtingStyle, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme } from './floor-plan-data';
 import { DUCT_DECK, ductEnds, ductEntities, ductFootprint, ductProblem, ductRamps, junctionAt, portalEntities, portalPlacement, wallHoles, type DuctSurroundings } from './floor-plan-ducts';
 import { kitColors } from './asset-kit';
+import { FRAME_SIZES, frameFor } from './opening-frame';
 import { area, bounds, connected, contains, intersection, normalize, subtractAll, type Rect } from './plan-rects';
 import { currentRoomSchema, floorPlanSchema, ROOM_SCHEMA_VERSION, STANDARD_LIGHTING, type Entity, type FloorPlan, type FloorPlanInput, type Room } from './room';
 
@@ -13,7 +14,7 @@ import { currentRoomSchema, floorPlanSchema, ROOM_SCHEMA_VERSION, STANDARD_LIGHT
  * slides into the wall), an arch (no lintel) or a low passage for the robot.
  */
 
-export { DOOR_LOOK_SPECS, doorLook, ROOM_LIGHT_MODES, SKIRTING_STYLES, type SkirtingStyle, type RoomLightMode, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme };
+export { DOOR_LOOK_SPECS, doorLook, ROOM_LIGHT_MODES, SKIRTING_STYLES, type SkirtingStyle, type RoomLightMode, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, OPENING_FRAMES, type DoorFrame, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme };
 
 type PlanRoom = FloorPlan['rooms'][number];
 type PlanDoor = FloorPlan['doors'][number];
@@ -443,7 +444,7 @@ function skirtingBoards(plan: FloorPlan, segments: readonly Segment[]): Skirting
   const boards: SkirtingBoard[] = [];
   if (!plan.rooms.some(room => room.skirting)) return boards;
   const half = plan.wall / 2;
-  const feet = skirtedFeet(plan, segments).flatMap(foot => foot.boxes);
+  const feet = [...skirtedFeet(plan, segments).flatMap(foot => foot.boxes), ...frameFootprints(plan, segments)];
   for (const segment of segments) {
     if (segment.kind !== 'wall') continue;
     ([[segment.before, -1], [segment.after, 1]] as const).forEach(([room, side]) => {
@@ -491,6 +492,33 @@ function skirtedFeet(plan: FloorPlan, segments: readonly Segment[]): { id: strin
     ...plan.partitions.map(partition => ({ id: `partition-${partition.id}`, room: partitionRoom(plan, partition), boxes: partitionBoxes(plan, partition, segments) })),
     ...plan.pillars.map(pillar => ({ id: `pillar-${pillar.id}`, room: roomAt(plan, pillar.x, pillar.z), boxes: [{ x: pillar.x - pillar.size / 2, z: pillar.z - pillar.size / 2, width: pillar.size, depth: pillar.size }] })),
   ];
+}
+
+/** The frames of the plan's openings (GR-8): each framed door's opening along its wall. */
+function doorFrames(plan: FloorPlan, segments: readonly Segment[]) {
+  return plan.doors.flatMap(door => {
+    if (!door.frame || door.frame === 'none') return [];
+    const pieces = segments.filter(item => item.door === door);
+    if (!pieces.length) return [];
+    const first = pieces[0]!;
+    const opening = {
+      id: door.id, axis: first.axis, line: first.line, from: Math.min(...pieces.map(item => item.from)), to: Math.max(...pieces.map(item => item.to)),
+      base: doorBase(door, segments), height: door.height, wall: plan.wall, ceiling: segmentHeight(plan, first),
+    };
+    const size = door.kind === 'crawl' ? 'crawl' as const : 'door' as const;
+    return [{ door, opening, size, entity: { ...frameFor(opening, { style: door.frame, size }), id: `plan-frame-${door.id}`, label: `Encadrement · ${door.id}`, structure: 'lintel' } as Entity }];
+  });
+}
+
+/** Where a frame covers the foot of its wall, on both faces (the skirting stops there). */
+function frameFootprints(plan: FloorPlan, segments: readonly Segment[]): Rect[] {
+  return doorFrames(plan, segments).filter(frame => frame.opening.base < 0.2).map(({ opening, size }) => {
+    const { jamb, proud } = FRAME_SIZES[size];
+    const across = plan.wall / 2 + proud;
+    return opening.axis === 'x'
+      ? { x: opening.from - jamb, z: opening.line - across, width: opening.to - opening.from + 2 * jamb, depth: 2 * across }
+      : { x: opening.line - across, z: opening.from - jamb, width: 2 * across, depth: opening.to - opening.from + 2 * jamb };
+  });
 }
 
 /** Skirting around an interior wall or a pillar of a room with skirting (PL-17b): its pieces. */
@@ -582,7 +610,7 @@ function structureCount(plan: FloorPlan, segments: readonly Segment[]) {
   return plan.rooms.reduce((sum, room) => sum + roomRects(room).reduce((count, item) => count + 1 + roomFloor(plan, room, item, '', '').length, 0), 0) + segments.filter(item => item.kind === 'wall').reduce((sum, item) => sum + 1 + wallHoles(plan.ducts, item.axis, item.line, item.from, item.to).reduce((holes, hole) => holes + 2 + (hole.bottom > EPS ? 1 : 0), 0), 0) + lintels + leaves +
     plan.pillars.length + roomLights(plan).length + zones + partitions +
     (plan.ducts.length ? plan.ducts.reduce((sum, duct) => sum + ductEntities(duct, ductSurroundings(plan, segments)).length, 0) : 0) +
-    plan.portals.reduce((sum, portal) => sum + (portal.both && portal.fromEnd === undefined ? 2 : 1), 0) + climbs + skirtingEntities(plan, segments).length;
+    plan.portals.reduce((sum, portal) => sum + (portal.both && portal.fromEnd === undefined ? 2 : 1), 0) + climbs + skirtingEntities(plan, segments).length + doorFrames(plan, segments).length;
 }
 
 /** Whether two rectangles overlap (touching is not overlapping). */
@@ -841,6 +869,8 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
       } as Entity);
     }
   }
+  // Frames round the openings (GR-8): jambs and head in one painted entity.
+  for (const frame of doorFrames(plan, segments)) entities.push(frame.entity);
   // Skirting (PL-17, PL-17b): the boards of a room gathered into a few entities (PL-17c).
   entities.push(...skirtingEntities(plan, segments));
   // Interior walls: one box per side, floor to ceiling, in the walls' finish of their room on every face.
