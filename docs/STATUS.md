@@ -1,5 +1,10 @@
 # État du prototype AGI-R
 
+## Rotation libre au degré près, crans sous Maj (2026-12-09)
+
+- Réponse de greg au correctif de rotation : pendant le glisser sur le cercle Y, l'objet tourne librement au degré près ; Maj tenue le ramène aux crans du réglage Rotation. Les cercles X et Z restent au quart de tour (seule façon de coucher un objet) ; ce qui ne tourne que par quarts (mécanismes, rampes) prend le quart le plus proche. Le message rappelle « Maj : par crans ».
+- Test : tests/e2e/construire-rotation.spec.ts (angle libre vu pendant le glisser, puis 90° sous Maj, une étape d'annulation, clic = un cran).
+
 ## Lot TR-8 : rambardes, cordons et mains courantes en images, rail anti-choc (2026-12-09)
 
 - Choix de greg : 8 à 10 styles de rambarde ; rail anti-choc industriel à ~30 cm le long des murs.
