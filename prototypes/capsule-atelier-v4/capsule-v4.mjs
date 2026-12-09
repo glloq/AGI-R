@@ -59,7 +59,7 @@ stripeFront(-.48,.48,-.745,-.63,.0006,F,C.dark);stripeFront(-.38,.38,-.58,-.535,
 if(state.flap>1 || state.angle>1){part='lamp';face([[-.30,-.52,-.0506],[.30,-.52,-.0506],[.30,-.56,-.0506],[-.30,-.56,-.0506]],hex('ffe4b2'),F,true);}
 part='gauge';
 // Jauge intérieure : aplats sans volume. Disparait lorsque la caisse est fermée.
-if(state.angle>0.1||H>.001||state.flap>1){const G=(state.angle<.1&&H<.001)?([x,y,z])=>F([x,-.18-(z-.54),-.05+y]):T;face([[-.24,-.001,.54],[.24,-.001,.54],[.24,-.001,.78],[-.24,-.001,.78]],C.dark,G);for(let i=0;i<5;i++){let x=-.205+i*.083,k=clamp((state.charge-i*20)/20,0,1);face([[x,-.002,.59],[x+.071,-.002,.59],[x+.071,-.002,.73],[x,-.002,.73]],C.off,G,true);if(k>0)face([[x,-.003,.59],[x+.071*k,-.003,.59],[x+.071*k,-.003,.73],[x,-.003,.73]],state.charge<=20?hex('f06a52'):C.green,G,true);}}
+if(state.angle>0.1||H>.001||state.flap>1){const G=([x,y,z])=>F([x,-.18-(z-.54),-.05+y]);face([[-.24,-.001,.54],[.24,-.001,.54],[.24,-.001,.78],[-.24,-.001,.78]],C.dark,G);for(let i=0;i<5;i++){let x=-.205+i*.083,k=clamp((state.charge-i*20)/20,0,1);face([[x,-.002,.59],[x+.071,-.002,.59],[x+.071,-.002,.73],[x,-.002,.73]],C.off,G,true);if(k>0)face([[x,-.003,.59],[x+.071*k,-.003,.59],[x+.071*k,-.003,.73],[x,-.003,.73]],state.charge<=20?hex('f06a52'):C.green,G,true);}}
 part='actuators';
 // Aucun creux, aucun cylindre caché. Seule la longueur émergente est générée.
 for(let x of [-.525,.525]){if(H>.002)box(x,Y+H/2,-.55,.045,H,.045,C.steel);let A=[x,.29,-.40],B=T([x,0,.34]);if(B[1]>Y+.012){let M=add(A,mul(sub(B,A),(Y-A[1])/(B[1]-A[1])));beam(M,B,.034,.034,C.steel);}}
