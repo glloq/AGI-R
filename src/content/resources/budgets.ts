@@ -45,7 +45,7 @@ export const RUNTIME_PROFILE: Readonly<Record<DesignProfile, LightProfile>> = {
 };
 
 /** Version of the thresholds below: bumped when a figure changes (no level data changes). */
-export const RESOURCE_BUDGETS_VERSION = 1;
+export const RESOURCE_BUDGETS_VERSION = 2;
 
 export const resourceCategories = ['gpu', 'cpu', 'memory', 'export'] as const;
 export type ResourceCategory = typeof resourceCategories[number];
@@ -109,9 +109,9 @@ export const METRICS = [
     method: 'Matériaux distincts des objets actifs (un matériau partagé compte une fois).' },
   { id: 'gpu.textures', label: 'Textures uniques actives', plain: 'Textures différentes', excess: 'trop de textures différentes', category: 'gpu', unit: 'count', reach: 'scenario', budgets: b(20, 40, 60, 100),
     method: 'Textures distinctes des matériaux actifs (une texture partagée compte une fois).' },
-  { id: 'gpu.lights', label: 'Lumières dynamiques actives', plain: 'Lampes calculées en direct', excess: 'trop de lampes calculées en direct', category: 'gpu', unit: 'count', reach: 'scenario', budgets: b(2, 4, 6, 8),
-    contract: { eco: 2, normal: 3, fluid: 6 },
-    method: 'Lampes calculées par pixel dans le profil graphique comparé (lampes à ombre, toutes en Qualité) et lampe du robot. Les lampes sans ombre d’Éco et Normal passent par l’éclairage fixe.' },
+  { id: 'gpu.lights', label: 'Lumières dynamiques actives', plain: 'Lampes calculées en direct', excess: 'trop de lampes calculées en direct', category: 'gpu', unit: 'count', reach: 'scenario', budgets: b(2, 6, 6, 8),
+    contract: { eco: 2, normal: 6, fluid: 6 },
+    method: 'Lampes calculées par pixel dans le profil graphique comparé (lampes à ombre en Éco, toutes en Normal et Qualité, ADR 0144) et lampe du robot. Les lampes sans ombre d’Éco passent par l’éclairage fixe.' },
   { id: 'gpu.fixed-lights', label: 'Lampes à éclairage fixe', plain: 'Lampes simples (éclairage fixe)', excess: 'beaucoup de lampes simples', category: 'gpu', unit: 'count', reach: 'scenario',
     method: 'Lampes éclairées aux sommets, hors budget par pixel (docs/engine/22) ; au-delà de 8 à la fois, elles suivent le robot.' },
   { id: 'gpu.decorative-shadows', label: 'Ombres dynamiques décoratives', plain: 'Ombres décoratives', excess: 'trop d’ombres décoratives', category: 'gpu', unit: 'count', reach: 'scenario', budgets: b(0, 2, 2, 3),
@@ -119,7 +119,7 @@ export const METRICS = [
   { id: 'gpu.gameplay-shadows', label: 'Ombres indispensables (indices)', plain: 'Ombres d’indice', excess: 'des ombres d’indice', category: 'gpu', unit: 'count', reach: 'scenario',
     method: 'Spots à ombre : l’indice de la salle, gardé dans tous les profils. Jamais réduit par une recommandation.' },
   { id: 'gpu.shadow-maps', label: 'Cartes d’ombre au pire cas', plain: 'Ombres au pire moment', excess: 'trop d’ombres à la fois', category: 'gpu', unit: 'count', reach: 'level',
-    contract: { eco: 5, normal: 5, fluid: 6 },
+    contract: { eco: 5, normal: 6, fluid: 6 },
     method: 'Plan d’éclairage du manifeste (compileLevel) dans le profil graphique comparé, trois projections réservées comprises (docs/03).' },
   { id: 'gpu.render-targets', label: 'Cibles de rendu et écrans', plain: 'Écrans et projections', excess: 'trop d’écrans et de projections', category: 'gpu', unit: 'count', reach: 'level', budgets: b(4, 6, 8, 10),
     method: 'Créneaux de projection du robot (3 s’il est permis), projecteurs fixes, écrans de consoles et caméras de surveillance.' },

@@ -84,7 +84,7 @@ export function ambienceControls(room: Room, editor: Editor) {
       field('Intensité', keyIntensity), field('Couleur', keyColor), field('Orientation (azimut, °)', azimuth), field('Hauteur dans le ciel (°)', elevation)),
     part('shadows', 'Ombres et reflets',
       el('label', { className: 'inline' }, contact, ' Ombres de contact sous les objets et le robot (très léger)'),
-      field('Reflets de l’environnement (faces brillantes, métal, profil Qualité)', reflections)),
+      field('Reflets de l’environnement (faces brillantes, métal, profils Normal et Qualité)', reflections)),
   ];
 }
 

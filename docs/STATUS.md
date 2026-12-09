@@ -4,11 +4,18 @@
 
 Branche `claude/project-thread-fh8mqn`. Demande de greg ; [ADR 0144](adr/0144-normal-meme-image-que-qualite.md), docs/03 mis à jour.
 
-**État : implémenté et testé (unitaire ; navigateur : voir la passe complète ci-dessous). Non qualifié sur matériel.**
+**État : implémenté et testé (unitaire, navigateur complet en rendu logiciel). Non qualifié sur matériel.**
 
 - `GRAPHICS_PROFILES.normal` = Qualité sauf la cadence (20 au lieu de 30) : 6 lumières dynamiques, 3 ombres, cartes 1024². `fullLook()` remplace les tests « Qualité seulement » (lampes par pixel, reflets d'environnement, Resource Monitor). Éco seul garde le chemin fixe des lampes au sommet. Pire cas de Normal : 9 lumières, 6 cartes d'ombre.
 - Réglages : « Normal · 20 FPS (même image que Qualité) ».
 - Tests mis au nouveau contrat : `fixed-lights` (le chemin fixe se teste en Éco), `shadow-plan`, `floor-plan-v9`, `level-manifest`, `graphics-profiles` (Normal = Qualité à la cadence près), `resource-monitor` (Low Spec par pixel, Ultra Low au sommet).
+- Resource Monitor : budgets de conception v2 (lampes par pixel de Low Spec 4 → 6, contrat de Normal 3 → 6 lampes et 5 → 6 cartes d'ombre) ; les lampes au-delà du budget dynamique du profil comptent dans l'éclairage fixe, comme le planificateur les traite (avant, Qualité les comptait toutes par pixel).
+- Réglages de la lumière : « Reflets … (profils Normal et Qualité) ».
+- **Passe navigateur complète** (build + preview, 1 worker, état final de la branche après fusion de `main` PL-14a) : **348 réussis, 10 échecs** (57 min). Rejoués seuls après correction :
+  - attendus du changement de contrat, tests mis à jour : `agir-studio` (lampe au sommet ×2 en Éco, sources lumineuses), `engine-settings` (reflets en Normal), `shadow-target` ×2 (cartes 1024 en Normal), `resource-monitor` (pourcentage Low Spec) : 8 réussis ;
+  - `floor-plan-portals.spec.ts:119` (écart d'image au saut 2,24 pour 2) et `game-export.spec.ts:6` (téléchargement en délai) : réussis seuls, échecs de charge pendant la passe ;
+  - `loading.spec.ts:248` (B03/B05) : le commit lu fait 8 caractères dans ce clone (`git rev-parse --short` = `cba42f01`), le test en attend 7 : propre à l'environnement, sans lien avec ces lots (bancs B03-B06 en cours de suppression par le fil des cartes d'exemple).
+- Unitaires en entier après corrections : 275 fichiers, 3 603 réussis, 2 ignorés ; typecheck, lint ; budget du jeu 404,4 ko.
 
 ## Lot OP-4 : moins d'allocations dans les tests de collision (2026-12-09)
 

@@ -900,7 +900,7 @@ async function gridLuminance(page: Page) {
 test('lampes et murs en jeu : éclairée au sommet, la lampe reste dans sa pièce comme la lampe par pixel', async ({ page }) => {
   // The fixture, the robot moved next to the shared wall of the east room: ahead of it, the wall
   // whose first cell starts on the axis of that wall. The lamp hangs in the west room, 60 cm
-  // behind. Without a shadow, « Normal » lights it at the vertices of the cut decor
+  // behind. Without a shadow, « Économique » lights it at the vertices of the cut decor
   // (docs/engine/22); with a shadow it is a light of the renderer, tested at every fragment.
   const { readFileSync } = await import('node:fs');
   const fixture = JSON.parse(readFileSync('tests/e2e/fixtures/lampe-et-mur.json', 'utf8'));
@@ -923,6 +923,8 @@ test('lampes et murs en jeu : éclairée au sommet, la lampe reste dans sa pièc
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Lampe et mur');
     await page.getByRole('button', { name: 'Tester', exact: true }).click();
     await expect(page.locator('[data-sandbox-editor]')).toBeHidden();
+    // Normal draws the image of Qualité (ADR 0144): the fixed path is Éco's.
+    await setProfile(page, 'eco');
     await expect(canvas).toHaveAttribute('data-fixed-lights', shadows ? '0' : '1');
     await expect(canvas).toHaveAttribute('data-lights-culled', '0');
     await expect(canvas).toHaveAttribute('data-robot-position', /^0\.9/);
@@ -1121,7 +1123,7 @@ test('une seule lampe : salle noire, l’interrupteur allume la lampe centrale e
   await expect(canvas).toHaveAttribute('data-shadow-lights', '1,0,1');
 });
 
-test('lampe sans ombre : éclairée au sommet en Éco et Normal, allumée sans compiler de shader, par pixel en Qualité', async ({ page }) => {
+test('lampe sans ombre : éclairée au sommet en Éco, allumée sans compiler de shader, par pixel en Normal et Qualité', async ({ page }) => {
   // Counts the shader programs linked by the page.
   await page.addInitScript(() => {
     const counter = window as unknown as { agiLinks: number };
@@ -1134,6 +1136,8 @@ test('lampe sans ombre : éclairée au sommet en Éco et Normal, allumée sans c
     };
   });
   const links = () => page.evaluate(() => (window as unknown as { agiLinks: number }).agiLinks);
+  // « Économique » from the start: the fixed path is Éco's (ADR 0144), and its shaders are warmed up.
+  await page.addInitScript(() => localStorage.setItem('agi-r-graphics-profile', JSON.stringify({ version: 1, profile: 'eco', source: 'manual' })));
   await page.goto('./?page=studio&scene=lampe');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
@@ -1152,10 +1156,9 @@ test('lampe sans ombre : éclairée au sommet en Éco et Normal, allumée sans c
   await expect(canvas).toHaveAttribute('data-fixed-lights', '0');
   await page.getByRole('button', { name: 'Tester', exact: true }).click();
   await expect(page.locator('[data-sandbox-editor]')).toBeHidden();
-  // In play, « Normal » lights it at the vertices: no light of the renderer, nothing put out.
+  // In play, « Économique » lights it at the vertices: no light of the renderer, nothing put out.
   await expect(canvas).toHaveAttribute('data-fixed-lights', '1');
   await expect(canvas).toHaveAttribute('data-lights-culled', '0');
-  await expect(canvas).toHaveAttribute('data-shadow-lights', '0,0,1');
   await expect(canvas).toHaveAttribute('data-shader-warmup', 'done', { timeout: 30_000 });
   await canvas.focus();
   await approachPrompt(page, 1.107, 'Interrupteur de la lampe');
@@ -1172,8 +1175,9 @@ test('lampe sans ombre : éclairée au sommet en Éco et Normal, allumée sans c
   expect(lit).toBeGreaterThan(dark * 2.5);
   // Switching a lamp of the fixed path writes uniforms: no program is built.
   expect(after - before).toBe(0);
-  await setProfile(page, 'eco');
-  await expect(canvas).toHaveAttribute('data-fixed-lights', '1');
+  // « Normal » draws the image of Qualité (ADR 0144): the lamp is per pixel.
+  await setProfile(page, 'normal');
+  await expect(canvas).toHaveAttribute('data-fixed-lights', '0');
   await expect(canvas).toHaveAttribute('data-lights-culled', '0');
   // « Qualité » has the budget to compute it per pixel, with its highlight.
   await setProfile(page, 'fluid');
@@ -1208,8 +1212,10 @@ test('sources lumineuses : toutes les lumières, ombres par profil, réglage imm
   const intensity = panel.getByLabel('Lampe centrale : intensité');
   await intensity.fill('9');
   await panel.getByLabel('Lampe centrale : ombre portée').uncheck();
-  // Without a shadow, the bulb is lit at the vertices in « Normal » (docs/engine/22).
-  await expect(panel.locator('[data-shadow-profile="normal"]')).toHaveText('Normal : lampe du robot · 1 lampe(s) éclairée(s) au sommet, sans reflet ni ombre');
+  // Without a shadow, the bulb is lit at the vertices in « Économique » (docs/engine/22); Normal
+  // draws the image of Qualité (ADR 0144): per pixel, no shadow.
+  await expect(panel.locator('[data-shadow-profile="eco"]')).toHaveText('Économique : lampe du robot · 1 lampe(s) éclairée(s) au sommet, sans reflet ni ombre');
+  await expect(panel.locator('[data-shadow-profile="normal"]')).toHaveText('Normal : lampe du robot');
   await panel.getByRole('button', { name: 'Fermer les sources lumineuses' }).click();
   await expect(panel).toBeHidden();
   // The edit view lighting is a tool of the tab « Ambiance ».

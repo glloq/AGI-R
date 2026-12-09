@@ -1,4 +1,4 @@
-import { fullLook, pointShadowSide, shadowMapBytes, type GraphicsProfile } from '../../core/graphics-profiles';
+import { fullLook, GRAPHICS_PROFILES, pointShadowSide, shadowMapBytes, type GraphicsProfile } from '../../core/graphics-profiles';
 import { compileLevel } from '../level-manifest';
 import { LIGHT_BUDGET } from '../light-budget';
 import { planRoomGroups } from '../room-groups';
@@ -277,6 +277,13 @@ export function analyzeLevel(input: AnalysisInput): ResourceReport {
   function activeMetrics(members: readonly string[]): Metric[] {
     const memberShares = members.map(id => shares.get(id)!);
     const total = sumShares([...memberShares, globalShare]);
+    // Like the planner (light-budget.ts): the lamps beyond the dynamic budget of the profile are
+    // lit by the fixed path, never more per pixel than the profile computes (ADR 0144).
+    const dynamic = GRAPHICS_PROFILES[runtime].dynamic;
+    if (total.lights > dynamic) {
+      total.fixed += total.lights - dynamic;
+      total.lights = dynamic;
+    }
     const lightsInScope = total.lights + total.fixed;
     total.raycasts += total.lightSensors * (lightsInScope + 1);
     const metrics: Metric[] = (Object.keys(SHARE_METRIC) as (keyof typeof SHARE_METRIC)[]).map(key => {
