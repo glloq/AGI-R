@@ -62,8 +62,9 @@ export function complexePlan(): FloorPlanInput {
     ducts: [
       { id: 'conduit-accueil', points: [[-7.4, 3.5], [-7.4, 2.2], [-4.4, 2.2], [-4.4, 1]] },
       { id: 'conduit-reserve', points: [[2.2, 4.5], [2.2, 3.2], [5.2, 3.2], [5.2, 2]] },
-      // A duct outside the rooms: out through the hall's south wall, along it, into the storeroom.
-      { id: 'conduit-dehors', points: [[-0.8, 2.4], [-0.8, 4.55], [1.3, 4.55]], look: 'galva', light: true },
+      // A duct outside the rooms: out through the hall's south wall, along it, into the storeroom (in
+      // the twins' look, without lights: the corridor, which sees both rooms, is at its draw-call budget).
+      { id: 'conduit-dehors', points: [[-0.8, 2.4], [-0.8, 4.55], [1.3, 4.55]] },
     ],
     portals: [{ id: 'teleport-reserve', from: 'conduit-accueil', to: 'conduit-reserve', both: true }],
     // Lamps placed one by one (fewer than the generated grids: the room keeps room for content);
