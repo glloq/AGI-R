@@ -61,6 +61,29 @@ Branche `claude/project-thread-4ocmgm`. [docs/59](59-onglet-meshs.md), [ADR 0142
 - « Ouvrir dans Meshs » sur un objet déjà ouvert retrouve son onglet.
 - **Vérifications** : typecheck, lint, `npm test` (264 fichiers, 3 539 réussis, 2 ignorés) ; `npm run build`, `npm run budget:game` (411,7 ko, inchangé), `import-graph --check` ; navigateur ciblé (build + preview) : tous les `meshs-*`, `mesh-config`, `construire-*` (52 tests) puis `construire-inspecteur` corrigé (l'objet déjà ouvert retrouve son onglet) et `meshs-tabs` : réussis.
 
+## Plan 2D : hauteur propre à chaque pièce (lot PL-15, schéma v69) (2026-12-09)
+
+Branche `claude/project-thread-hjje55`. Fiche : [docs/57](57-refonte-plan-2d.md), demande du concepteur du 2026-12-09.
+
+**État : implémenté et testé (unitaire et navigateur). Non qualifié sur matériel.**
+
+- **Schéma v69** (`toV69` sans changement du document) : `rooms[].height`, de 2 à 8 m ; absente, la hauteur du plan. Les salles JSON passent en v69.
+- **Génération** : plafond, murs intérieurs, piliers et lampes à la hauteur de leur pièce ; un mur entre deux pièces et son linteau montent au plafond le plus haut. Validation : une ouverture sous le plafond le plus bas de ses pièces, 1,20 m au moins sous le plafond d'un sol surélevé.
+- **Plan** : champ « Plafond (m) » dans la barre d'une pièce (valeurs proposées 2,2 à 6 m), note « Plafond N m » sous la pièce. **Inspecteur 3D** : « Plafond (m) » d'un sol choisi.
+- **Tests** : `tests/floor-plan-height.test.ts` (3), `tests/e2e/floor-plan-height.spec.ts`.
+
+## Plan 2D : conduits qui passent hors des pièces (lot PL-10d) (2026-12-09)
+
+Branche `claude/project-thread-hjje55`, base `main` `03792d4`. Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3d, retour du concepteur du 2026-12-09.
+
+**État : implémenté et testé (unitaire et navigateur). Non qualifié sur matériel.**
+
+- **Règle** : un conduit peut passer hors des pièces entre ses bouches (avant : refusé, « sort des pièces »). Ses bouches restent dans des pièces. Refusés : longer un mur dans son épaisseur, une bouche dehors.
+- **Murs** : l'outil Conduits pose toujours un passage bas à chaque mur traversé ; sur un mur extérieur, plus de clapet quand un conduit passe dedans (le conduit est derrière), et le plan le dessine comme un passage normal. Le fond métallique du conduit continue à travers le mur.
+- **Plan** : la vue se cadre sur les pièces et les conduits.
+- **Scène** `conduits-dehors` : deux pièces à 2 m l'une de l'autre, un conduit droit éclairé et un conduit en U par le nord.
+- **Sans schéma** (aucun champ nouveau).
+
 ## Plan 2D : hauteur libre, habillage et lumière des conduits, flèche à tirer (lot PL-10c, schéma v68) (2026-12-08)
 
 Branche `claude/project-thread-hjje55`, base `main` `1194a5f`. Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3b, réponses du concepteur du 2026-12-08. [ADR 0141](adr/0141-teleportation-cachee-entre-conduits.md) révisé.

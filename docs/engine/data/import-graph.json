@@ -1,11 +1,11 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 546,
- "lines": 126760,
+ "modules": 554,
+ "lines": 128043,
  "edges": {
-  "static": 1660,
-  "type": 543,
-  "dynamic": 229
+  "static": 1683,
+  "type": 550,
+  "dynamic": 230
  },
  "folders": [
   {
@@ -15,8 +15,8 @@
   },
   {
    "folder": "apps",
-   "modules": 141,
-   "lines": 43801
+   "modules": 148,
+   "lines": 44950
   },
   {
    "folder": "audio",
@@ -25,13 +25,13 @@
   },
   {
    "folder": "content",
-   "modules": 201,
-   "lines": 35024
+   "modules": 202,
+   "lines": 35145
   },
   {
    "folder": "core",
    "modules": 11,
-   "lines": 1146
+   "lines": 1158
   },
   {
    "folder": "geometry",
@@ -46,7 +46,7 @@
   {
    "folder": "rendering",
    "modules": 102,
-   "lines": 27297
+   "lines": 27298
   },
   {
    "folder": "runtime",
@@ -79,8 +79,8 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 371,
-   "type": 96,
+   "static": 380,
+   "type": 101,
    "dynamic": 12
   },
   {
@@ -227,9 +227,9 @@
   },
   {
    "file": "apps/mesh-editor/model.ts",
-   "lines": 2343,
+   "lines": 2413,
    "fanOut": 16,
-   "fanIn": 2
+   "fanIn": 3
   },
   {
    "file": "rendering/view.ts",
@@ -263,7 +263,7 @@
   },
   {
    "file": "apps/object-panel.ts",
-   "lines": 1513,
+   "lines": 1517,
    "fanOut": 28,
    "fanIn": 1
   },
@@ -275,9 +275,21 @@
   },
   {
    "file": "content/room.ts",
-   "lines": 1325,
+   "lines": 1330,
    "fanOut": 18,
    "fanIn": 55
+  },
+  {
+   "file": "content/floor-plan.ts",
+   "lines": 1223,
+   "fanOut": 5,
+   "fanIn": 16
+  },
+  {
+   "file": "apps/floor-plan-dialog.ts",
+   "lines": 1192,
+   "fanOut": 16,
+   "fanIn": 1
   },
   {
    "file": "apps/mesh-editor/viewport.ts",
@@ -290,18 +302,6 @@
    "lines": 1186,
    "fanOut": 21,
    "fanIn": 1
-  },
-  {
-   "file": "apps/floor-plan-dialog.ts",
-   "lines": 1183,
-   "fanOut": 16,
-   "fanIn": 1
-  },
-  {
-   "file": "content/floor-plan.ts",
-   "lines": 1174,
-   "fanOut": 5,
-   "fanIn": 16
   },
   {
    "file": "runtime/animation/engine.ts",
@@ -319,12 +319,24 @@
    "file": "content/asset-kit.ts",
    "lines": 923,
    "fanOut": 0,
-   "fanIn": 28
+   "fanIn": 30
   },
   {
    "file": "apps/animation-editor/gesture-pane.ts",
    "lines": 877,
    "fanOut": 18,
+   "fanIn": 1
+  },
+  {
+   "file": "apps/mesh-editor/index.ts",
+   "lines": 863,
+   "fanOut": 23,
+   "fanIn": 1
+  },
+  {
+   "file": "apps/mesh-editor/inspector.ts",
+   "lines": 838,
+   "fanOut": 7,
    "fanIn": 1
   },
   {
@@ -346,22 +358,10 @@
    "fanIn": 11
   },
   {
-   "file": "apps/mesh-editor/inspector.ts",
-   "lines": 757,
-   "fanOut": 6,
-   "fanIn": 1
-  },
-  {
    "file": "runtime/robot-mood.ts",
    "lines": 756,
    "fanOut": 0,
    "fanIn": 5
-  },
-  {
-   "file": "content/animation/edit.ts",
-   "lines": 740,
-   "fanOut": 4,
-   "fanIn": 17
   }
  ],
  "mostImported": [
@@ -378,15 +378,15 @@
    "fanIn": 38
   },
   {
+   "file": "content/asset-kit.ts",
+   "fanIn": 30
+  },
+  {
    "file": "rendering/kit/mesher.ts",
    "fanIn": 29
   },
   {
    "file": "apps/dom.ts",
-   "fanIn": 28
-  },
-  {
-   "file": "content/asset-kit.ts",
    "fanIn": 28
   },
   {
@@ -414,15 +414,15 @@
    "fanIn": 18
   },
   {
+   "file": "content/model-manifest.ts",
+   "fanIn": 18
+  },
+  {
    "file": "content/validation-messages.ts",
    "fanIn": 18
   },
   {
    "file": "apps/layout.ts",
-   "fanIn": 17
-  },
-  {
-   "file": "content/animation/edit.ts",
    "fanIn": 17
   }
  ],
@@ -560,6 +560,7 @@
   "content/lab-catalog.ts ⇢ content/mood-lab.ts",
   "content/lab-catalog.ts ⇢ content/motions-lab.ts",
   "content/lab-catalog.ts ⇢ content/number-controls-lab.ts",
+  "content/lab-catalog.ts ⇢ content/outside-duct-lab.ts",
   "content/lab-catalog.ts ⇢ content/physics-lab.ts",
   "content/lab-catalog.ts ⇢ content/portal-plan-lab.ts",
   "content/lab-catalog.ts ⇢ content/presentation-maps.ts",
@@ -660,7 +661,7 @@
  "reach": {
   "game": {
    "modules": 186,
-   "lines": 38787,
+   "lines": 38792,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -853,7 +854,7 @@
   },
   "player": {
    "modules": 187,
-   "lines": 40477,
+   "lines": 40541,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1047,7 +1048,7 @@
   },
   "lab": {
    "modules": 197,
-   "lines": 42649,
+   "lines": 42723,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1251,7 +1252,7 @@
   },
   "studio2d": {
    "modules": 78,
-   "lines": 18105,
+   "lines": 18120,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1336,7 +1337,7 @@
   },
   "benchmark": {
    "modules": 171,
-   "lines": 37625,
+   "lines": 37632,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1514,7 +1515,7 @@
   },
   "session": {
    "modules": 166,
-   "lines": 36838,
+   "lines": 36843,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -4254,6 +4255,28 @@
    ]
   },
   {
+   "file": "apps/mesh-editor/ask.ts",
+   "imports": [
+    {
+     "to": "apps/terminal-editor/dom.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/mesh-editor/cost.ts",
+   "imports": [
+    {
+     "to": "content/mesh-asset.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/model-manifest.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
    "file": "apps/mesh-editor/index.ts",
    "imports": [
     {
@@ -4329,6 +4352,38 @@
      "kind": "static"
     },
     {
+     "to": "apps/mesh-editor/ask.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/mesh-editor/kind.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/mesh-editor/piece-tab.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/mesh-editor/cost.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/mesh-editor/welcome.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/mesh-asset-edit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/asset-kit.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/mesh-editor/tabs.ts",
+     "kind": "static"
+    },
+    {
      "to": "loading/mesh-asset-store.ts",
      "kind": "dynamic"
     },
@@ -4380,6 +4435,36 @@
     {
      "to": "apps/mesh-editor/model.ts",
      "kind": "type"
+    },
+    {
+     "to": "apps/mesh-editor/cost.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/mesh-editor/kind.ts",
+   "imports": [
+    {
+     "to": "content/mesh-asset.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "apps/mesh-editor/library-index.ts",
+   "imports": [
+    {
+     "to": "content/asset-kit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/catalog-sections.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/kit-catalog.ts",
+     "kind": "static"
     }
    ]
   },
@@ -4396,7 +4481,7 @@
     },
     {
      "to": "content/mesh-asset.ts",
-     "kind": "static"
+     "kind": "type"
     },
     {
      "to": "geometry/primitives.ts",
@@ -4408,6 +4493,10 @@
     },
     {
      "to": "content/validation-messages.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/mesh-editor/library-index.ts",
      "kind": "static"
     },
     {
@@ -4555,6 +4644,28 @@
    ]
   },
   {
+   "file": "apps/mesh-editor/piece-tab.ts",
+   "imports": [
+    {
+     "to": "content/mesh-asset.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/mesh-editor/tabs.ts",
+   "imports": [
+    {
+     "to": "content/mesh-asset.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/mesh-editor/model.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
    "file": "apps/mesh-editor/topbar.ts",
    "imports": [
     {
@@ -4666,6 +4777,39 @@
     {
      "to": "apps/edit-pivot-pref.ts",
      "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/mesh-editor/welcome.ts",
+   "imports": [
+    {
+     "to": "content/asset-kit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/inspector-profile.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/kit-catalog.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/terminal-editor/dom.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/mesh-editor/kind.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/mesh-editor/persistence.ts",
+     "kind": "type"
     }
    ]
   },
@@ -8174,6 +8318,10 @@
      "kind": "dynamic"
     },
     {
+     "to": "content/outside-duct-lab.ts",
+     "kind": "dynamic"
+    },
+    {
      "to": "content/raised-floor-lab.ts",
      "kind": "dynamic"
     },
@@ -8780,6 +8928,23 @@
     {
      "to": "content/room-migrations.ts",
      "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/outside-duct-lab.ts",
+   "imports": [
+    {
+     "to": "content/demos/demo-kit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/floor-plan-data.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
     }
    ]
   },

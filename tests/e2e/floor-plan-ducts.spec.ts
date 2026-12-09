@@ -88,6 +88,37 @@ test('plan : un conduit tracé avec l’outil Conduits, une trappe au départ', 
   expect(ids).toContain('plan-duct-conduit-1-ramp-2');
 });
 
+test('plan : un conduit qui sort de la pièce, passe dehors et revient (PL-10d), sans clapet aux passages', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 120_000 : 45_000);
+  // One room of 6 × 5 m (x −3..3, z −2.5..2.5): out through the north wall, back in a little further.
+  await page.goto('./?page=studio&scene=lampe');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
+  const plan = dialog.locator('canvas[data-plan-canvas]');
+  await plan.focus();
+  await page.keyboard.press('d');
+  const box = (await plan.boundingBox())!;
+  const scale = Math.min(box.width / 10, box.height / 9);
+  const click = async (x: number, z: number) => page.mouse.click(box.x + box.width / 2 + x * scale, box.y + box.height / 2 + z * scale);
+  await click(-1, 0);
+  await click(-1, -3.5);
+  await click(1, -3.5);
+  await click(1, 0);
+  await page.keyboard.press('Enter');
+  await expect(plan).toHaveAttribute('data-plan-ducts', '1');
+  await expect(plan).toHaveAttribute('data-plan-valid', 'true');
+  await dialog.getByRole('button', { name: 'Créer la salle' }).click();
+  await expect(dialog).toBeHidden();
+  const room = await downloadRoom(page);
+  expect(room.floorPlan.ducts).toEqual([{ id: 'conduit-1', points: [[-1, 0], [-1, -3.5], [1, -3.5], [1, 0]] }]);
+  expect(room.floorPlan.doors).toEqual([expect.objectContaining({ x: -1, z: -2.5, kind: 'crawl' }), expect.objectContaining({ x: 1, z: -2.5, kind: 'crawl' })]);
+  const ids = (room.entities as { id: string }[]).map(entity => entity.id);
+  expect(ids.filter(id => id.startsWith('plan-door-'))).toEqual([]);
+  expect(ids).toContain('plan-duct-conduit-1-zone-2');
+});
+
 test('conduit joué : R-01 debout bute, replié il entre et voit par ses yeux, la vue revient en sortant', async ({ page }) => {
   test.setTimeout(process.env.CI ? 240_000 : 120_000);
   await page.clock.install({ time: new Date('2026-12-08T12:00:00Z') });

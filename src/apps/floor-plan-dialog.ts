@@ -1,5 +1,5 @@
 import { levelPaletteFields } from './palette-fields';
-import { applyRoomTheme, checkFloorPlan, DOOR_LOOK_SPECS, editLamp, LAMP_LOOK_SPECS, planLamps, restyleDoor, roomLampLook, doorPlacement, floorPlanEntities, leadsNowhere, MAX_STRUCTURE, movePartition, movePillar, moveRoom, moveWall, OPENING_DEFAULTS, partitionBoxes, partitionRoom, planBounds, planSegments, roomAt, roomLights, roomRaise, ROOM_RAISES, roomRects, singleRoomPlan, slideOpening, wallAt, type DoorLook, type LampLook, type OpeningKind, type PillarShape, type RoomTheme, type WallRun } from '../content/floor-plan';
+import { applyRoomTheme, checkFloorPlan, DOOR_LOOK_SPECS, editLamp, LAMP_LOOK_SPECS, planLamps, restyleDoor, roomLampLook, doorPlacement, floorPlanEntities, leadsNowhere, MAX_STRUCTURE, movePartition, movePillar, moveRoom, moveWall, OPENING_DEFAULTS, partitionBoxes, partitionRoom, planBounds, planSegments, roomAt, roomLights, roomHeight, ROOM_HEIGHTS, roomRaise, ROOM_RAISES, roomRects, withRoomHeight, singleRoomPlan, slideOpening, wallAt, type DoorLook, type LampLook, type OpeningKind, type PillarShape, type RoomTheme, type WallRun } from '../content/floor-plan';
 import { clampDuctHeight, DUCT_FIT_TEXT, ductElevation, ductFit, ductFootprint, ductHeight, ductLook, DUCT_ELEVATIONS, DUCT_LOOKS, type DuctLook, portalArrow, portalPlacement } from '../content/floor-plan-ducts';
 import { interpretDuct, interpretPartition, interpretPolygon, interpretStroke, mergeRooms, nextId, setDuctLayout, type Stroke, placeLamp } from '../content/floor-plan-ops';
 import type { PlanElement } from '../content/floor-plan-element';
@@ -863,7 +863,16 @@ export function mountFloorPlan(host: HTMLElement, actions: {
         if (!next.raise) delete (next as { raise?: number }).raise;
         return next;
       });
-      context.append(name, theme, raise, lit, more, trash);
+      // A ceiling of its own (PL-15): any height from 2 to 8 m, a few offered; the walls follow.
+      const ceiling = el('input', { type: 'number', min: '2', max: '8', step: '0.1', value: String(roomHeight(plan, chosenRoom)), ariaLabel: 'Hauteur sous plafond (m)',
+        title: 'Hauteur du plafond de la pièce (m) : un mur entre deux pièces monte au plafond le plus haut' });
+      ceiling.dataset.planRoomHeight = '';
+      ceiling.setAttribute('list', 'floor-plan-room-heights');
+      ceiling.style.width = '4.5em';
+      ceiling.onchange = () => updateRoom(item => withRoomHeight(plan, item, ceiling.valueAsNumber));
+      const heights = el('datalist', { id: 'floor-plan-room-heights' });
+      for (const value of ROOM_HEIGHTS) heights.append(el('option', { value: String(value) }));
+      context.append(name, theme, raise, el('label', { title: ceiling.title }, 'Plafond (m)', ceiling, heights), lit, more, trash);
     } else if (opening) {
       // Kinds and looks in pictures, as the wall allows: with a room behind, what opens; on an
       // outside wall, what stays shut (a door, a bricked doorway, a flap…).
