@@ -123,9 +123,9 @@ test('angles de la pièce (GR-7) : le trait est au coin visible, pas dans le mur
   const rim = rimOf(face(-0.1, 6), [0, 0, 1], shell);
   // Vertex 0: x = -0.1, inside the wall across: its start distance is negative (hidden), linear.
   expect(rim[1]! - RIM).toBeCloseTo(-0.2, 6);
-  // Vertex 1: x = 6, the free east end: 5.9 m from the corner (x = 0.1), 0 from its end.
+  // Vertex 1: x = 6, the free east end: 5.9 m from the corner (x = 0.1); the free end takes no line.
   expect(rim[4]! - RIM).toBeCloseTo(5.9, 6);
-  expect(rim[5]! - RIM).toBeCloseTo(0, 6);
+  expect(rim[5]).toBe(0);
   // Under the ceiling: 3 m below the top at the floor, 0 at the top.
   expect(rim[0]! - RIM).toBeCloseTo(3, 6);
   expect(rim[6]! - RIM).toBeCloseTo(0, 6);
@@ -134,12 +134,24 @@ test('angles de la pièce (GR-7) : le trait est au coin visible, pas dans le mur
 test('angles (GR-7) : deux segments dans le même plan continuent le mur, sans trait au joint', () => {
   const shell = shellOf([wall([0, 0, -0.1], [4, 3, 0.1]), wall([4, 0, -0.1], [8, 3, 0.1])]);
   const rim = rimOf(face(0, 4), [0, 0, 1], shell);
-  // The start at x = 0 is free (a jamb): inked; the end at x = 4 goes on in the next segment: none.
-  expect(rim[1]).toBeGreaterThan(2);
+  // Neither the free start at x = 0 (the side of an opening) nor the joint at x = 4 takes a line:
+  // only a wall turned across the face makes a corner (greg, 2026-12-09).
+  expect(rim[1]).toBe(0);
   expect(rim[2]).toBe(0);
-  // A lower piece over a doorway (a lintel) does not continue a full-height wall.
+  // Beside a lower piece over a doorway (a lintel), nor the piece itself: no vertical line.
   const lintel = shellOf([wall([0, 0, -0.1], [4, 3, 0.1]), wall([4, 2.2, -0.1], [5, 3, 0.1])]);
-  expect(rimOf(face(0, 4), [0, 0, 1], lintel)[2]).toBeGreaterThan(2);
+  expect(rimOf(face(0, 4), [0, 0, 1], lintel)[2]).toBe(0);
+  const over = rimOf([4, 2.2, 0.1, 5, 2.2, 0.1, 5, 3, 0.1, 4, 2.2, 0.1, 5, 3, 0.1, 4, 3, 0.1], [0, 0, 1], lintel);
+  expect(over.filter((_, index) => index % 3 !== 0).every(value => value === 0)).toBe(true);
+});
+
+test('angles (GR-7) : un mur qui bute contre l’extrémité d’une face en fait un coin', () => {
+  // A wall along x from 0 to 4; a wall across, from x = 4 to 4.2, standing in front of the face.
+  const shell = shellOf([wall([0, 0, -0.1], [4, 3, 0.1]), wall([4, 0, -0.1], [4.2, 3, 5])]);
+  const rim = rimOf(face(0, 4), [0, 0, 1], shell);
+  expect(rim[1]).toBe(0);
+  expect(rim[2]! - RIM).toBeCloseTo(4, 6);
+  expect(rim[5]! - RIM).toBeCloseTo(0, 6);
 });
 
 test('angles (GR-7) : les faces étroites et horizontales n’ont pas de trait vertical', () => {
@@ -157,9 +169,9 @@ test('angles (GR-7) : les faces peintes d’un mur portent leurs coins là où i
   const south = surfacePatches(walls[0]!).find(patch => patch.face === 'south')!;
   const world = south.positions.map((value, index) => value + walls[0]!.position[index % 3]!);
   const rim = rimOf(world, south.normals.slice(0, 3), shell);
-  // Every vertex: the corner at x = 0.1 (start), the free end at x = 6.
+  // Every vertex: the corner at x = 0.1 (start); the free end at x = 6 takes no line.
   for (let v = 0; v < world.length / 3; v++) {
     expect(rim[v * 3 + 1]! - RIM).toBeCloseTo(world[v * 3]! - 0.1, 6);
-    expect(rim[v * 3 + 2]! - RIM).toBeCloseTo(6 - world[v * 3]!, 6);
+    expect(rim[v * 3 + 2]).toBe(0);
   }
 });

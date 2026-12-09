@@ -1,5 +1,10 @@
 # État du prototype AGI-R
 
+## GR-7 : traits verticaux seulement aux vrais coins (2026-12-09)
+
+- Retour de greg : des traits noirs revenaient sur les morceaux de mur autour et au-dessus d'une ouverture. Le trait vertical d'une face n'est plus tracé qu'où un mur en travers la touche (coin de la pièce, y compris un mur qui bute contre son extrémité) ; fins libres (jambages, linteau) et joints dans le même plan n'en ont plus. Calcul fait une fois à la construction du décor, pas d'angle mesuré.
+- Vérifications : unitaires en entier, lint ; navigateur ciblé (contour, plinthes du plan, Config Mesh) ; image avant/après dans Complexe.
+
 ## Lot GR-6 : contour noir retirable par objet, schéma v81 (2026-12-09)
 
 - Demande de greg : le contour des objets (et des objets accrochés aux murs) doit pouvoir être désactivé pour une énigme. Champ `mesh.outline: false` (v81, migration sans changement) ; case « Contour noir » dans Config Mesh, pour les objets qui ont un contour (pas les murs ni la maçonnerie). Retire le contour et le trait du pied.
