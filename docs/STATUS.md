@@ -1,5 +1,11 @@
 # État du prototype AGI-R
 
+## Correctif : rotation à la souris dans Construire (2026-12-09)
+
+- Retour de greg : avec l'outil Tourner, l'objet ne tournait que d'un cran au relâchement. Maintenant, appuyer sur un cercle d'axe puis glisser fait tourner la sélection en suivant la souris (au pas du réglage Rotation pour Y, quart de tour pour X et Z) ; le message dit l'angle ; le relâchement garde la rotation en une seule étape d'annulation ; un clic sans glisser tourne encore d'un pas ; Maj+clic dans l'autre sens.
+- Le cercle de la sélection passe avant un tracé dessiné dessous (un tuyau sous le bureau prenait le clic).
+- Test : tests/e2e/construire-rotation.spec.ts.
+
 ## Lots TR-5 à TR-7 : tracés par images, barre d'édition, marquage en pictogrammes (2026-12-09)
 
 Branche `claude/project-thread-hg0dmk`. Demande de greg du 2026-12-09 ; étude, lots suivants et feuille de route de Construire : [docs/67](67-traces-par-images-et-feuille-de-route.md).
