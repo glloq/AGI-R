@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Balanced split of the browser tests over the CI runners (docs/67).
+// Balanced split of the browser tests over the CI runners (docs/68).
 //
 // Playwright's own `--shard` cuts the ordered list of tests into equal counts: the runner that
 // gets the long playthroughs of sandbox.spec.ts took 30 min while another took 18. This script

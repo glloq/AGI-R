@@ -2,7 +2,7 @@ name: CI
 on:
   # One run per push, on any branch: the pull request shows the checks of its last commit. Also
   # running on « pull_request » played the whole suite twice for each push to a branch with a PR
-  # and filled the 20 runners the account gets at once (docs/67).
+  # and filled the 20 runners the account gets at once (docs/68).
   push:
     # Documentation alone changes nothing the checks look at.
     paths-ignore: ['docs/**', '**/*.md']
@@ -39,7 +39,7 @@ jobs:
           retention-days: 14
   # The browser tests dominate (about 2 h in a row with software WebGL). tools/e2e-shard.mjs deals
   # them out over eight runners by measured duration (tests/e2e/durations.json), longest first, so
-  # that all runners end together; a test missing from the file still runs (docs/67).
+  # that all runners end together; a test missing from the file still runs (docs/68).
   e2e:
     name: e2e ${{ matrix.shard }}/8
     runs-on: ubuntu-latest
@@ -80,7 +80,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       # Durations of this runner's tests, in its log: `node tools/e2e-durations.mjs <logs>` rebalances
-      # the runners from them (docs/67).
+      # the runners from them (docs/68).
       - name: Durations of the tests
         if: always()
         run: node tools/e2e-durations.mjs --print e2e-report/shard-${{ matrix.shard }}.json

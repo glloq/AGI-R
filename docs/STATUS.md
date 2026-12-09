@@ -1,5 +1,18 @@
 # État du prototype AGI-R
 
+## CI plus rapide : un run par push, huit runners équilibrés par durée (2026-12-09)
+
+Branche `claude/project-thread-lmh7yf`. Demande de greg ; [docs/68](68-ci-rapide.md).
+
+**État : implémenté et vérifié sur la CI (deux runs complets de la branche).**
+
+- `ci.yml` : déclenché par `push` seulement (plus de doublon `pull_request`), `workflow_dispatch` en plus ; e2e sur 8 runners au lieu de 2 + 5, chacun lancé avec les `fichier:ligne` que lui donne `tools/e2e-shard.mjs`.
+- `tools/e2e-shard.mjs` (répartition, `--plan`, `--check`), `tools/e2e-durations.mjs` (durées depuis les rapports JSON ou les journaux de la CI), `tests/e2e/durations.json` (377 tests, 122 min mesurées sur la CI).
+- `playwright.config.ts` : en CI, rapport JSON à côté des points.
+- Mesures : avant, runner le plus lent 30 min, run 25–31 min sans attente ; run de la branche avec répartition à la médiane : runners de 13,4 à 19,6 min ; avec les durées mesurées, plan à 15,3 min par runner.
+- Tests instables vus pendant ces runs (réussis au rejeu, sans lien avec le changement) : `terminals.spec.ts:39` (dépasse 60 s, 3 échecs sur un run), `player.spec.ts:32`, `speaker.spec.ts:6`, `floor-plan-portals.spec.ts:160`.
+- Aucun test supprimé ni sauté.
+
 ## Lot GR-2 : Normal dessine la même image que Qualité, à 20 images par seconde (2026-12-09)
 
 Branche `claude/project-thread-fh8mqn`. Demande de greg ; [ADR 0149](adr/0149-normal-meme-image-que-qualite.md), docs/03 mis à jour.

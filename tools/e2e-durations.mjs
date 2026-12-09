@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Rewrites tests/e2e/durations.json from Playwright JSON reports (docs/67): the CI uploads one per
+// Rewrites tests/e2e/durations.json from Playwright JSON reports (docs/68): the CI uploads one per
 // runner (artefacts « e2e-report-* »). A test keeps the duration of its first try (a retried test
 // would otherwise weigh its retries); a test absent from the reports keeps its old duration, and a
 // test that no longer exists drops out. Only the balance of the CI runners depends on this file.
