@@ -28,8 +28,10 @@ const DIST = 'dist';
  * 409 → 410: lots GR-5a to GR-5d (docs/61), black dark rooms, LEDs of R-01, light through openings (410.0 measured with FP-1).
  * 410 → 411: lot OP-5 (docs/61), each view built in its profile, the editor's reflections after its first frame (410.1
  *   measured on main after PR 40; the line came with that lot and was lost in its merge).
+ * 411 → 412: lots VR-1 and VR-2 (docs/69), head dial, vertical zoom, controls shown by the level's
+ *   capabilities (411.2 measured; the PC keys of the robot view load on demand, 0.5 ko out of the start).
  */
-export const GAME_BUDGET = { target: 350, ceiling: 411 };
+export const GAME_BUDGET = { target: 350, ceiling: 412 };
 
 const gz = path => gzipSync(readFileSync(path), { level: 9 }).byteLength;
 const kb = bytes => Math.round(bytes / 102.4) / 10;

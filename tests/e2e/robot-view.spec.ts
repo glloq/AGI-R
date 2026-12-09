@@ -94,6 +94,7 @@ test('vue robot : obturateur et zoom, tête penchée, projecteur, photo gardée 
   await expect(canvas).toHaveAttribute('data-view-mode', 'orbit');
   await expect(shutter).toBeHidden();
   await expect(page.locator('[data-robot-head]')).toBeHidden();
+  await expect(page.locator('[data-key-corner="left"]')).toBeHidden();
   await expect(page.locator('button[data-photo-slot="last"]')).toBeVisible();
 });
 
@@ -113,6 +114,31 @@ test('vue robot : appareil, zoom et projecteur selon le niveau (caché, cadenas,
   await expect(shutter.locator('.control-lock')).toBeVisible();
   await expect(page.locator('[data-robot-zoom]')).toBeHidden();
   await expect(page.locator('[data-robot-projector]')).toHaveAttribute('data-presence', 'ready');
+  // The PC keys in the lower corners: only what the level allows (no photo key, the lamp is out of order).
+  const left = page.locator('[data-key-corner="left"]');
+  const right = page.locator('[data-key-corner="right"]');
+  await expect(left).toBeVisible();
+  await expect(left).toContainText('Rouler');
+  await expect(right).toContainText('Saisir');
+  await expect(right).not.toContainText('Photo');
+  await expect(right).not.toContainText('Lampe');
+  await expect(page.locator('[data-status]')).toHaveText(/^Vue du robot · A · Vue extérieure/);
+  const stage = (await page.locator('.stage').boundingBox())!;
+  const leftBox = (await left.boundingBox())!;
+  const rightBox = (await right.boundingBox())!;
+  expect(leftBox.x - stage.x).toBeLessThan(24);
+  expect(stage.x + stage.width - (rightBox.x + rightBox.width)).toBeLessThan(24);
+  expect(stage.y + stage.height - (leftBox.y + leftBox.height)).toBeLessThan(24);
+  // « Réglages » turns them off (kept by the browser), and on again.
+  await page.locator('[data-open-settings]').click();
+  const box = page.locator('input[data-key-hints]');
+  await expect(box).toBeChecked();
+  await box.uncheck();
+  await expect(left).toBeHidden();
+  await box.check();
+  await expect(left).toBeVisible();
+  await page.keyboard.press('Escape');
+  await canvas.focus();
   // No zoom: the wheel leaves the lens as it is.
   const before = await canvas.getAttribute('data-view-zoom');
   const view = (await canvas.boundingBox())!;

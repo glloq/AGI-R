@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { controlPresence } from '../src/apps/robot-view-hud';
+import { keyHints } from '../src/apps/key-hints-hud';
 import { RobotCapabilities } from '../src/runtime/capabilities';
 
 describe('commandes de la vue robot selon le niveau (docs/69)', () => {
@@ -25,5 +26,18 @@ describe('commandes de la vue robot selon le niveau (docs/69)', () => {
     expect(presence('zoom')).toBe('hidden');
     expect(presence('projector')).toBe('hidden');
     expect(presence('lamp')).toBe('ready');
+  });
+});
+
+describe('touches PC dans les coins de la vue robot (docs/69)', () => {
+  const labels = (hints: readonly { label: string }[]) => hints.map(hint => hint.label);
+  it('à gauche rouler et regarder, à droite les actions que le niveau permet', () => {
+    const all = keyHints({ modes: true, neck: true, turn: true, lean: true, photo: true, can: () => true });
+    expect(labels(all.left)).toEqual(['Rouler', 'Vue extérieure', 'Mode du robot', 'Monter, baisser la tête', 'Tourner la tête', 'Pencher la tête']);
+    expect(labels(all.right)).toEqual(['Photo', 'Saisir', 'Tourner l’objet', 'Lampe', 'Zoom · molette', 'Projecteur', 'Carnet']);
+    // Compact tank of a level without photo: no mode, no neck, no turn; the projector waits for a photo.
+    const bare = keyHints({ modes: false, neck: false, turn: false, lean: false, photo: false, can: id => id === 'projector' || id === 'lamp' });
+    expect(labels(bare.left)).toEqual(['Rouler', 'Vue extérieure']);
+    expect(labels(bare.right)).toEqual(['Lampe']);
   });
 });

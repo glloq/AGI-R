@@ -32,7 +32,7 @@ export interface RobotViewState {
   readonly projector: ControlPresence;
   /** Head aim relative to the body (yaw, pitch, roll, radians) and the limits of the robot's mode. */
   readonly aim: readonly [number, number, number];
-  readonly limits: { readonly yaw: number; readonly pitch: number; readonly down?: number };
+  readonly limits: { readonly yaw: number; readonly pitch: number; readonly roll: number; readonly down?: number };
 }
 
 export interface RobotViewActions {
@@ -138,24 +138,12 @@ export function mountRobotViewHud(host: HTMLElement, actions: RobotViewActions) 
   // Head dial: the body from above (front up), the sight cone turned by the head's yaw.
   const head = el('div', { className: 'robot-head', hidden: true });
   head.dataset.robotHead = '';
-  const ns = 'http://www.w3.org/2000/svg';
-  const svg = (tag: string, attributes: Record<string, string | number>) => {
-    const node = document.createElementNS(ns, tag);
-    for (const [name, text] of Object.entries(attributes)) node.setAttribute(name, String(text));
-    return node;
-  };
   const c = DIAL.size / 2;
-  const dial = svg('svg', { viewBox: `0 0 ${DIAL.size} ${DIAL.size}`, class: 'head-dial', 'aria-hidden': 'true' });
-  const travel = svg('path', { class: 'head-travel' });
-  const cone = svg('path', { class: 'head-cone' });
-  const sight = svg('g', {});
-  sight.append(cone, svg('circle', { cx: c, cy: c, r: 5, class: 'head-eye' }));
-  dial.append(
-    svg('circle', { cx: c, cy: c, r: c - 1, class: 'head-face' }), travel,
-    svg('rect', { x: c - 9, y: c - 8, width: 18, height: 26, rx: 3, class: 'head-body' }),
-    svg('path', { d: `M${c} ${c - 13}l-4 4h8z`, class: 'head-front' }), sight,
-    svg('path', { class: 'head-pitch' }));
-  const pitchMark = dial.lastElementChild!;
+  head.innerHTML = `<svg viewBox="0 0 ${DIAL.size} ${DIAL.size}" class="head-dial" aria-hidden="true"><circle cx="${c}" cy="${c}" r="${c - 1}" class="head-face"/><path class="head-travel"/>`
+    + `<rect x="${c - 9}" y="${c - 8}" width="18" height="26" rx="3" class="head-body"/><path d="M${c} ${c - 13}l-4 4h8z" class="head-front"/>`
+    + `<g><path class="head-cone"/><circle cx="${c}" cy="${c}" r="5" class="head-eye"/></g><path class="head-pitch"/></svg>`;
+  const [travel, cone, pitchMark] = head.querySelectorAll('.head-travel, .head-cone, .head-pitch');
+  const sight = cone!.parentElement!;
   const lean = (direction: -1 | 0 | 1, label: string, text: string) => {
     const button = el('button', { type: 'button', className: direction ? 'head-lean' : 'head-readout', title: label, ariaLabel: label }, text);
     button.dataset.robotLean = String(direction);
@@ -167,7 +155,7 @@ export function mountRobotViewHud(host: HTMLElement, actions: RobotViewActions) 
   const readout = lean(0, 'Redresser la tête', '');
   const leans = el('div', { className: 'head-leans' });
   leans.append(lean(-1, 'Pencher la tête à gauche (C)', 'C'), readout, lean(1, 'Pencher la tête à droite (V)', 'V'));
-  head.append(dial, leans);
+  head.append(leans);
   head.title = 'Orientation de la tête par rapport au corps (1 / 2 : monter, baisser · 3 / 4 : tourner)';
 
   // Photo slots: the last photo in front, the kept one behind it (right and lower).
@@ -248,7 +236,7 @@ export function mountRobotViewHud(host: HTMLElement, actions: RobotViewActions) 
         next.firstPerson, next.frame.x, next.frame.y, next.frame.width, next.frame.height, next.zoom, next.projecting, next.last, next.memory,
         next.selected, next.canMemorize, next.disk?.label, next.disk?.index, next.disk?.count, next.disk?.protected, next.undo.last, next.undo.memory,
         next.keystone[0], next.keystone[1], next.flip[0], next.flip[1], next.camera, next.zoomable, next.projector,
-        next.aim[0], next.aim[1], next.aim[2], next.limits.yaw, next.limits.pitch, next.limits.down,
+        next.aim[0], next.aim[1], next.aim[2], next.limits.yaw, next.limits.pitch, next.limits.roll, next.limits.down,
       ];
       if (drawn && fields.every((field, index) => field === drawn![index])) return;
       drawn = fields;
@@ -274,19 +262,20 @@ export function mountRobotViewHud(host: HTMLElement, actions: RobotViewActions) 
         sight.setAttribute('transform', `rotate(${(-yaw * 180 / Math.PI).toFixed(1)} ${c} ${c})`);
         const half = 0.42;
         const point = (angle: number, radius: number) => `${(c + Math.sin(angle) * radius).toFixed(1)} ${(c - Math.cos(angle) * radius).toFixed(1)}`;
-        cone.setAttribute('d', `M${c} ${c}L${point(-half, DIAL.cone)}A${DIAL.cone} ${DIAL.cone} 0 0 1 ${point(half, DIAL.cone)}Z`);
+        cone!.setAttribute('d', `M${c} ${c}L${point(-half, DIAL.cone)}A${DIAL.cone} ${DIAL.cone} 0 0 1 ${point(half, DIAL.cone)}Z`);
         const reach = next.limits.yaw + half;
         const r = c - 4;
-        travel.setAttribute('d', next.limits.yaw > 0.01 ? `M${point(-reach, r)}A${r} ${r} 0 ${reach > Math.PI / 2 ? 1 : 0} 1 ${point(reach, r)}` : '');
+        travel!.setAttribute('d', next.limits.yaw > 0.01 ? `M${point(-reach, r)}A${r} ${r} 0 ${reach > Math.PI / 2 ? 1 : 0} 1 ${point(reach, r)}` : '');
         // Up or down: a short mark on the right edge of the dial, higher when the head looks up.
         const lift = Math.max(-1, Math.min(1, pitch / (pitch >= 0 ? next.limits.pitch || 1 : next.limits.down ?? (next.limits.pitch || 1))));
         const y = c - lift * (c - 10);
-        pitchMark.setAttribute('d', `M${DIAL.size - 9} ${y.toFixed(1)}h7`);
+        pitchMark!.setAttribute('d', `M${DIAL.size - 9} ${y.toFixed(1)}h7`);
         const side = (angle: number, left: string, rightSide: string) => (Math.abs(deg(angle)) < 1 ? '' : `${Math.abs(deg(angle))}° ${angle > 0 ? left : rightSide}`);
         const turned = side(yaw, 'à gauche', 'à droite');
         const raised = Math.abs(deg(pitch)) < 1 ? '' : `${pitch > 0 ? '↑' : '↓'} ${Math.abs(deg(pitch))}°`;
         const leaned = Math.abs(deg(roll)) < 1 ? '' : `penchée ${Math.abs(deg(roll))}°`;
         readout.textContent = [turned, raised, leaned].filter(Boolean).join(' · ') || 'Tête droite';
+        for (const button of leans.querySelectorAll<HTMLElement>('.head-lean')) button.hidden = next.limits.roll <= 0;
         head.dataset.headAim = `${deg(yaw)},${deg(pitch)},${deg(roll)}`;
       }
       projector.setAttribute('aria-pressed', String(next.projecting));

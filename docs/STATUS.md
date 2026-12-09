@@ -1,5 +1,16 @@
 # État du prototype AGI-R
 
+## Lots VR-1 et VR-2 : interface de la vue robot (2026-12-09)
+
+Branche `claude/project-thread-3ftczm`. Demande de greg ; étude et décisions [docs/69](69-interface-vue-robot.md).
+
+**État : implémenté et testé (unitaire, navigateur). Aspect à valider à l'œil par greg ; commandes tactiles (VR-3) à faire.**
+
+- **VR-1** : cadran de la tête en haut au centre (corps vu de dessus, cône de visée, course du mode, repère haut/bas, C / lecture / V ; la colonne « pencher » de gauche disparaît) ; zoom vertical à la place de l'anneau (glisser, molette, flèches) ; la molette zoome partout en vue robot si le zoom est accessible ; déclencheur, zoom et projecteur cachés, grisés avec cadenas ou utilisables selon la capacité du niveau (`controlPresence`, `RobotCapabilities.isDefault`) ; ligne d'état sans « Photographier » quand il n'y a pas d'appareil.
+- **VR-2** : touches PC dans les deux coins du bas en vue robot (gauche : rouler et regarder ; droite : actions permises), seulement celles que le niveau et le mode permettent ; réglage « Touches à l'écran en vue robot » dans Réglages ; module chargé à la première vue robot ; la ligne d'état passe au centre en vue robot.
+- **Poids** : jeu 410,1 → 411,2 ko gz (les touches PC, 0,5 ko, sont hors du départ) ; plafond 411 → 412.
+- **Vérifications** : typecheck, lint, unitaires en entier ; navigateur : voir la passe complète ci-dessous.
+
 ## Retours de greg sur GR-4 et GR-5 ; lot GR-5e (2026-12-09)
 
 - Trait du loin plus fin (réponse 1) : pleine largeur jusqu'à 2,5 m (au lieu de 3), plancher 20 % (au lieu de 30 %).

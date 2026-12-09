@@ -203,6 +203,19 @@ canvas[data-view-mode="robot"] ~ .robot-aim { display: block; }
 .projection-adjust .icon-button svg { width: 18px; height: 18px; }
 .projection-adjust [aria-pressed="true"] { background: #f2b632; color: #10181d; }
 .projection-values { grid-column: 1 / -1; position: static; padding: 0; background: none; color: #e9eef0; font-size: .7rem; text-align: center; }
+/* PC keys of the robot view (docs/69), in the corners the thumbs will take on a phone. */
+.key-hints { position: absolute; bottom: 16px; z-index: 2; display: grid; gap: 4px; margin: 0; padding: 8px 10px; max-width: 46%; list-style: none; border-radius: 10px; background: #0a1015a8; color: #c9d7de; font-size: .74rem; pointer-events: none; }
+.key-hints-left { left: 16px; }
+.key-hints-right { right: 16px; }
+.key-hints[hidden], body[data-key-hints="off"] .key-hints { display: none; }
+.key-hints li { display: flex; align-items: center; gap: 3px; }
+.key-hints-right li { justify-content: flex-end; }
+.key-hints span { margin-left: 5px; white-space: nowrap; }
+.key-hints kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 4px; border: 1px solid #5d7480; border-bottom-width: 2px; background: #10181d; color: #e9eef0; font: 700 .7rem system-ui, sans-serif; }
+/* In the robot view the corners belong to the keys (and later the thumbs): the status goes to the centre. */
+.stage:has(> canvas[data-view-mode="robot"]) > [data-status] { left: 50%; transform: translateX(-50%); }
+.studio-shell[data-mode="edit"] .stage > .key-hints { display: none !important; }
+
 /* Head dial: the body from above, the head's sight cone, its travel and the lean keys. */
 .robot-head { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
 .robot-head[hidden] { display: none; }
@@ -214,6 +227,7 @@ canvas[data-view-mode="robot"] ~ .robot-aim { display: block; }
 .head-cone { fill: #7fe8ff38; stroke: #7fe8ff; stroke-width: 1.2; }
 .head-eye { fill: #7fe8ff; }
 .head-pitch { stroke: #f2b632; stroke-width: 3; stroke-linecap: round; }
+.head-lean[hidden] { display: none; }
 .head-leans { display: flex; align-items: center; gap: 4px; pointer-events: auto; }
 .head-lean, .head-readout { height: 22px; padding: 0 7px; border-radius: 5px; border: 1px solid #5d7480; background: #0a1015cc; color: #e9eef0; font-size: .72rem; line-height: 1; }
 .head-lean { font-weight: 700; border-bottom-width: 2px; }

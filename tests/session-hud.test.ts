@@ -15,6 +15,12 @@ it('la ligne d’état annonce l’action de E, puis la vue du robot et la photo
   expect(statusLine(world, { ...base, projecting: true })).toContain(`angle ${projectionAngle(1.5)}°`);
 });
 
+it('vue du robot sans appareil photo : la ligne d’état ne propose pas de photo', () => {
+  const room = heightsRoom();
+  const world = new World({ ...room, settings: { ...room.settings, capabilities: { ...room.settings?.capabilities, camera: 'off' } } });
+  expect(statusLine(world, { ...base, firstPerson: true })).toBe('Vue du robot · A · Vue extérieure');
+});
+
 it('angle de projection et compteur de mesures', () => {
   expect(projectionAngle(1.5)).toBe(37);
   expect(metricsLine({ fps: 19.96, calls: 42, software: true }, false)).toBe('20.0 FPS · 42 appels · rendu logiciel');

@@ -41,6 +41,7 @@ import type { DebugLayers } from '../rendering/debug-layers';
 import { metricsLine, statusLine } from './session-hud';
 import { capturePhoto } from './session-photo';
 import { controlPresence, LENS, mountRobotViewHud } from './robot-view-hud';
+import type { mountKeyHints } from './key-hints-hud';
 import { mountCapabilityHud } from './capability-hud';
 import { mountRobotModeHud } from './robot-mode-hud';
 import { robotModeRefusal, type RobotModeId } from '../content/robot-modes';
@@ -194,6 +195,10 @@ export function startSession(
   // Robot view controls and the two photo slots (last photo, photo memory).
   const pictures = { last: '', memory: '', lastRevision: -1, memoryCanvas: undefined as HTMLCanvasElement | undefined };
   const announcementHud = mountAnnouncementHud(host);
+  // PC keys of the robot view: loaded at the first robot view, then written when their list changes.
+  let keyHintsHud: ReturnType<typeof mountKeyHints> | undefined;
+  let keyHintsLoading = false;
+  let keyHintsKey = '';
   const robotHud = mountRobotViewHud(host, {
     shoot: () => { if (firstPerson && readyToSimulate() && !paused && allowed('camera')) capturePending = true; },
     zoom: fov => { if (allowed('zoom')) viewZoom = clamp(fov, LENS.min, LENS.max); },
@@ -1197,6 +1202,26 @@ export function startSession(
         camera: presence('camera'), zoomable: presence('zoom'), projector: presence('projector'),
         aim: world.body.aim, limits: ROBOT_MODES[world.body.mode].aim,
       });
+      // The PC keys in the lower corners (robot view): rebuilt only when what they list changes.
+      const mode = ROBOT_MODES[world.body.mode];
+      const hintSource = {
+        modes: world.robotModes.length > 1, neck: mode.neck.min !== mode.neck.max, turn: mode.aim.yaw > 0, lean: mode.aim.roll > 0,
+        can: (id: CapabilityId) => presence(id) === 'ready', photo: Boolean(pictures.last || pictures.memory),
+      };
+      const hintKey = firstPerson ? [hintSource.modes, hintSource.neck, hintSource.turn, hintSource.lean, hintSource.photo, ...(['camera', 'zoom', 'projector', 'lamp', 'gripper', 'notebook'] as const).map(hintSource.can)].map(Number).join('') : '';
+      if (firstPerson && !keyHintsHud && !keyHintsLoading) {
+        keyHintsLoading = true;
+        void import('./key-hints-hud').then(module => {
+          if (signal.aborted) return;
+          keyHintsHud = module.mountKeyHints(host);
+          keyHintsKey = '-';
+          wake();
+        }, () => { keyHintsLoading = false; });
+      }
+      if (keyHintsHud && hintKey !== keyHintsKey) {
+        keyHintsKey = hintKey;
+        keyHintsHud.update(firstPerson, hintSource);
+      }
       exposeNumbers('projectionAdjust', () => `${projector.keystone.join(',')}|${projector.flip.map(Number).join('')}`, ...projector.keystone, ...projector.flip.map(Number));
       const nextFrame = firstPerson ? `${size.width}x${size.height}` : '';
       if (nextFrame !== frameKey) {
@@ -1677,6 +1702,7 @@ export function startSession(
       clearTimeout(pivotTimer);
       photo.dropPending();
       robotHud.dispose();
+      keyHintsHud?.dispose();
       stopCapabilities();
       capabilityHud.dispose();
       modeHud.dispose();
