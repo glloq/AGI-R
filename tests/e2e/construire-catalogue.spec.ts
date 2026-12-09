@@ -30,16 +30,25 @@ test('catalogue : objets, assemblages et tracés ; un tuyau du catalogue se pose
   await parts.getByRole('button', { name: 'Assemblages' }).click();
   await expect(left.locator('[data-catalog-section="assemblies/portes"]')).toBeVisible();
   await expect(left.locator('[data-catalog-family="construction"]')).toBeHidden();
-  // Routes: markings, cables, pipes, barriers and glows (15 + 5 + 4); no « Tracé » button left in the tools of the view.
+  // Routes (lot TR-5): five tool cards with a drawing, the models of the tool shown (marking first: 5),
+  // the routes of the room at the bottom; no « Tracé » button left in the tools of the view.
   await parts.getByRole('button', { name: 'Tracés' }).click();
-  await expect(left.locator('[data-catalog-route]')).toHaveCount(23);
+  await expect(left.locator('[data-route-tool]')).toHaveCount(5);
+  await expect(left.locator('[data-route-tool="cable"]')).toHaveText('Électrique');
+  await expect(left.locator('[data-route-tool] svg')).toHaveCount(5);
+  await expect(left.locator('[data-catalog-route]')).toHaveCount(5);
+  await expect(left.locator('[data-route-list-title]')).toHaveText('Tracés de la salle (24)');
+  await expect(left.locator('[data-route-item]').first().locator('svg')).toBeVisible();
   await expect(page.locator('.editor-tools [data-tool-mode="line"]')).toHaveCount(0);
-  await left.locator('[data-catalog-route="pipe:incendie"]').click();
+  await left.locator('[data-route-tool="pipe"]').click();
   await expect(view).toHaveAttribute('data-edit-tool', 'line');
+  await expect(left.locator('[data-route-tool="pipe"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(left.locator('[data-catalog-route]')).toHaveCount(5);
+  await left.locator('[data-catalog-route="pipe:incendie"]').click();
   await expect(view).toHaveAttribute('data-route-profile', 'pipe');
   const win = page.locator('[data-window="routes"]');
   await expect(win).toBeVisible();
-  await expect(win.locator('[data-route-preset="incendie"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-route-side] [data-route-preset="incendie"]')).toHaveAttribute('aria-pressed', 'true');
   for (const [x, y] of await screen(view, [[-0.5, 0, 0.5], [2.2, 1.2, -2.925]])) await page.mouse.click(x, y);
   await page.keyboard.press('Enter');
   await expect(view).toHaveAttribute('data-tube-selected', /^tuyau-/);
