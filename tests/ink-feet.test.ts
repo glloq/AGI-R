@@ -3,7 +3,8 @@ import { expect, test } from 'vitest';
 import { bdTones, patchTones } from '../src/rendering/bd-tones';
 import { FOOT, FOOT_ITEMS, INK_FAR, INK_FULL, RIM, footOf, inkWidth, patchFeet, rimOf, setFoot, shellOf } from '../src/rendering/ink-feet';
 import { KitLibrary } from '../src/rendering/kit/scene';
-import { OUTLINE_WIDTH, Outlines, inkedFoot } from '../src/rendering/outline';
+import { OUTLINE_WIDTH, Outlines, inkedFoot, outlinable, outlinedEntity } from '../src/rendering/outline';
+import { meshSchema } from '../src/content/mesh-config';
 import { subdivide } from '../src/rendering/subdivide';
 import { surfacePatches } from '../src/rendering/surfaces/patches';
 import type { Entity } from '../src/content/room';
@@ -83,6 +84,13 @@ test('les corps du kit portent le trait du pied, les objets posés comme les mur
   expect(inkedFoot(entity({ structure: 'lintel' }))).toBe(false);
   expect(inkedFoot(entity({ mechanism: { type: 'door' } } as Partial<Entity>))).toBe(true);
   expect(inkedFoot(entity({ mechanism: { type: 'door' }, tilt: [90, 0] } as Partial<Entity>))).toBe(false);
+  // GR-6: an author takes the outline away from one object (a puzzle piece): no hull, no foot line.
+  const hidden = entity({ mechanism: { type: 'door' }, mesh: { outline: false } } as Partial<Entity>);
+  expect(outlinedEntity(hidden)).toBe(false);
+  expect(inkedFoot(hidden)).toBe(false);
+  expect(outlinable(hidden)).toBe(true);
+  expect(meshSchema.parse({ outline: false })).toEqual({ outline: false });
+  expect(() => meshSchema.parse({ outline: true })).toThrow();
   kit.dispose();
 });
 
