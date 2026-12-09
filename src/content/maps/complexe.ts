@@ -149,7 +149,7 @@ function pipes(): RouteData[] {
  */
 export function complexeRoom(): Room {
   const built = demoRoom(complexePlan(), 'carte-complexe', 'Complexe', {
-    spawn: [-5.5, 0, 2.6],
+    spawn: [-3.5, 0, 0.6],
     settings: {
       capabilities: { lamp: 'start', jump: 'off', camera: 'off', projector: 'off', gripper: 'off' },
       robotModes: { allowed: ['compact', 'tall'], start: 'tall' },
@@ -200,7 +200,6 @@ export function complexeRoom(): Room {
       { from: 'plaque-sas', to: 'plan-door-porte-sas' },
       { from: 'terminal', to: 'sortie', input: 'in' },
     ],
-    memories: [{ id: 'reserve-vue', label: 'Réserve visitée', kind: 'flag' }],
     reactions: [
       { id: 'intro', label: 'Accueil', when: [{ on: 'level-starts' }], do: [say('Station technique. Ouvrez le couloir, puis suivez la ligne jaune.', 5)] },
       { id: 'ouvrir-couloir', label: 'Ouvrir le couloir', group: 'Portes', once: true, when: [{ on: 'activated', entity: 'interrupteur-couloir' }],

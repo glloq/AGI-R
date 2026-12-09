@@ -1,6 +1,5 @@
 import * as T from 'three';
-import { ROOM_LIGHT_MODES } from '../content/room-light-modes';
-import { roomRects } from '../content/room-rects';
+import { ROOM_LIGHT_TINTS, roomRects } from '../content/room-rects';
 import type { FloorPlan } from '../content/room';
 import { patchShader } from './shader-patch';
 import type { FaceTest } from './subdivide';
@@ -63,7 +62,7 @@ export function darkRects(plan: Pick<FloorPlan, 'rooms'>, dark: readonly boolean
  * the tint of the room's light mode (EX-1), else `DARK_PART` (a dark room without a mode).
  */
 export function darkTints(plan: Pick<FloorPlan, 'rooms'>, dark: readonly boolean[] = []) {
-  return tinted(plan, dark).flatMap(({ room }) => room.light ? [...ROOM_LIGHT_MODES[room.light].tint] : [DARK_PART, DARK_PART, DARK_PART]);
+  return tinted(plan, dark).flatMap(({ room }) => room.light ? [...ROOM_LIGHT_TINTS[room.light]] : [DARK_PART, DARK_PART, DARK_PART]);
 }
 
 /**
@@ -190,19 +189,16 @@ const DARK = 'AGI_DARK';
 const EXACT = 'AGI_DARK_EXACT';
 /**
  * The ambience at a ground point, as a colour: the tint of the first rectangle of a dark or tinted
- * room it lies in (or within `slack` of), white elsewhere; `agiRoomDim` scales the change.
+ * room it lies in (looked at from the last, so that the first one found is written last) (or within `slack` of), white elsewhere; `agiRoomDim` scales the change.
  */
 const AMBIENT_AT = `uniform float agiRoomDim;
 uniform vec4 agiDarkRooms[ ${DARK} ];
 uniform vec3 agiDarkTints[ ${DARK} ];
 vec3 agiAmbientAt( vec2 p, float slack ) {
   vec3 tint = vec3( 1.0 );
-  float found = 0.0;
-  for ( int i = 0; i < ${DARK}; i ++ ) {
+  for ( int i = ${DARK} - 1; i >= 0; i -- ) {
     vec2 away = abs( p - agiDarkRooms[ i ].xy ) - agiDarkRooms[ i ].zw;
-    float inside = step( max( away.x, away.y ), slack ) * ( 1.0 - found );
-    tint = mix( tint, agiDarkTints[ i ], inside );
-    found = max( found, inside );
+    tint = mix( tint, agiDarkTints[ i ], step( max( away.x, away.y ), slack ) );
   }
   return mix( vec3( 1.0 ), tint, agiRoomDim );
 }

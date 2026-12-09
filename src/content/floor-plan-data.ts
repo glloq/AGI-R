@@ -34,7 +34,21 @@ export const THEME_LIGHTS: Record<RoomTheme | 'none', { style: 'ceiling' | 'bulb
   none: { style: 'ceiling', color: '#f4f1ea', intensity: 1.2, range: 3 },
 };
 
-export { ROOM_LIGHT_MODES, type RoomLightMode } from './room-light-modes';
+import { ROOM_LIGHT_TINTS, type RoomLightMode } from './room-rects';
+export type { RoomLightMode };
+
+/**
+ * Light modes of a room (EX-1, ADR 0145): what its lamps look like and what its ambience becomes.
+ * `lamp`: the look of its generated lamps (absent: its theme's); `color` and `intensity`: its
+ * lamps' light (absent: its theme's); `tint`: its ambience (`ROOM_LIGHT_TINTS`); `dark`: no lamp.
+ */
+export const ROOM_LIGHT_MODES: Record<RoomLightMode, { readonly label: string; readonly lamp?: LampLook; readonly color?: string; readonly intensity?: number; readonly tint: readonly [number, number, number]; readonly dark?: true }> = {
+  cold: { label: 'Néons froids', lamp: 'tubes', color: '#d4e6ff', intensity: 1.6, tint: ROOM_LIGHT_TINTS.cold },
+  warm: { label: 'Lumière chaude', lamp: 'globe', color: '#ffc98a', intensity: 1.2, tint: ROOM_LIGHT_TINTS.warm },
+  emergency: { label: 'Secours (rouge)', lamp: 'cage', color: '#ff3424', intensity: 1.4, tint: ROOM_LIGHT_TINTS.emergency },
+  dim: { label: 'Pénombre', intensity: 0.6, tint: ROOM_LIGHT_TINTS.dim },
+  dark: { label: 'Noir complet', tint: ROOM_LIGHT_TINTS.dark, dark: true },
+};
 
 /** Style presets of a room: its floor, ceiling and wall finishes (editable afterwards). */
 export const ROOM_THEMES: Record<RoomTheme, { readonly label: string; readonly floor: Finish; readonly ceiling: Finish; readonly walls: Finish }> = {

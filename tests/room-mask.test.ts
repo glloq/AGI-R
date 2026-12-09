@@ -5,7 +5,7 @@ import { darkRooms } from '../src/content/engine-settings';
 import { hangarRoom } from '../src/content/demos/hangar';
 import { reveilRoom } from '../src/content/demos/reveil';
 import { KitLibrary } from '../src/rendering/kit/scene';
-import { ROOM_LIGHT_MODES } from '../src/content/room-light-modes';
+import { ROOM_LIGHT_MODES } from '../src/content/floor-plan-data';
 import { acrossDark, AHEAD, CELL_ATTRIBUTE, DARK_PART, DARK_SLACK, darkRects, darkTints, gridRoom, HALO, MAX_DARK_RECTS, patchMaterial, rendererLightOrder, RoomLightMask, roomGrid, roomMaskUniforms } from '../src/rendering/room-mask';
 
 describe('lampes gardées dans leur pièce', () => {
@@ -125,8 +125,7 @@ describe('lampes gardées dans leur pièce', () => {
     expect(shader.vertexShader).toContain(`attribute vec3 ${CELL_ATTRIBUTE};`);
     const test = shader.vertexShader.slice(shader.vertexShader.indexOf('vec3 agiAmbientAt'), shader.vertexShader.indexOf('varying vec3 vAgiAmbient;'));
     expect(test).toContain('vec2 away = abs( p - agiDarkRooms[ i ].xy ) - agiDarkRooms[ i ].zw;');
-    expect(test).toContain('float inside = step( max( away.x, away.y ), slack ) * ( 1.0 - found );');
-    expect(test).toContain('tint = mix( tint, agiDarkTints[ i ], inside );');
+    expect(test).toContain('tint = mix( tint, agiDarkTints[ i ], step( max( away.x, away.y ), slack ) );');
     expect(test).toContain('return mix( vec3( 1.0 ), tint, agiRoomDim );');
     expect(test).not.toMatch(/texture2D|agiRoomAt|\bif\b/);
     const dim = shader.fragmentShader.slice(shader.fragmentShader.indexOf('#if defined( AGI_DARK ) && defined( RE_IndirectDiffuse )'));
