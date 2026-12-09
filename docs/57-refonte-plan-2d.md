@@ -99,6 +99,21 @@ Retour du concepteur (2026-12-09) : poser les points entre deux murs, et que le 
 - **PL-10d (livré)** : un conduit va d'une pièce à une autre (ou ressort dans la même) en passant dehors ; ses bouches restent dans des pièces (dehors il n'y a pas de sol pour en sortir).
 - **PL-14 (accepté le 2026-12-09)** : un réseau de conduits, en lots : 14a montées et descentes à travers 1 à N salles (livré), 14b ventilateurs qui bloquent un conduit, 14c embranchements (un conduit qui part d'un autre), 14d impasses qui ramènent par téléportation à un point choisi du réseau.
 
+### 2.3e Réseau de conduits : feuille de route (demandes du concepteur du 2026-12-09, 10 h 29 à 10 h 43)
+
+Demandes : un conduit dehors entre deux pièces sur la carte Complexe ; éditer facilement les conduits dans le plan (embranchements, téléportations, culs-de-sac) ; des points 3D avec leur hauteur, reliés automatiquement ; des conduits au ras du sol, sur toute la hauteur d'un mur, sous le sol (trou avec ou sans rampe), au-dessus d'une salle (avec ou sans grille pour la voir), en hauteur dans une salle (grilles sur les côtés ou dessous, en reprenant les modèles `duct-straight`, `duct-elbow`, `vent-cover`) ; grilles et ouvertures commandées ou automatiques ; culs-de-sac par une pente trop raide (le robot glisse et revient, ADR 0132) ou une montée à 90° ; trous vers un fond noir : la chute déclenche la fin de partie « déconnexion » ou une téléportation.
+
+Constat (2026-12-09) : un conduit coûte cher en éléments de structure. Sur Complexe (97 sur 110), un conduit de deux côtés qui sort par un mur et entre dans une autre pièce ajoute 24 éléments (parois, toit et fond coupés à chaque mur traversé, lumière, zones) : 121, refusé. Un réseau ne tiendra pas sans changer la façon de construire un conduit.
+
+| Lot | Contenu | Prérequis |
+|---|---|---|
+| **PL-18** | Conduit compact : un côté droit = une entité (forme `duct`, coque ouverte aux deux bouts : parois, toit, fond avec leurs habillages ; boîtes de collision tirées de la forme), qui traverse les murs sans être coupée. Environ 4 fois moins d'éléments. Puis le conduit dehors de Complexe (Accueil → Réserve noire). | — |
+| **PL-19** | Édition dans le plan : points 3D (x, z, hauteur) posés et déplacés à la souris, chemin tracé tout seul entre deux points (coudes droits, montées), insérer ou retirer un point, embranchement depuis n'importe quel point, téléportation et cul-de-sac dans la barre du conduit. | PL-18 |
+| **PL-20** | Placements : au ras du sol, gaine verticale sur toute la hauteur d'un mur, sous le sol (trou avec ou sans rampe), dans le plénum au-dessus d'une salle, suspendu dans une salle ; habillage tiré des modèles de gaine du kit. | PL-19 |
+| **PL-21** | Grilles et ouvertures : grille fixe (on voit la salle à travers, côtés ou dessous), ouverture commandée par un signal ou automatique à l'approche. | PL-20 |
+| **PL-22** | Culs-de-sac physiques : pente qui devient trop raide (transition douce, le robot glisse et revient), montée à 90°. | PL-19 |
+| **PL-23** | Trou vers le noir : un trou dans le fond d'un conduit ou d'une salle ; la chute déclenche « déconnexion » (fin de partie) ou une téléportation vers un point choisi. | PL-18 |
+
 ### 2.4 Toute action du plan réglable en 3D (PL-12)
 
 - Ce que le plan crée (pièce, mur intérieur, pilier, porte, lampe, conduit, flèche de téléportation) se choisit dans la vue 3D, et l'inspecteur montre **la même barre de réglages** que le plan (une seule source : les fonctions de la barre contextuelle du plan, partagées). Un changement reconstruit depuis le plan, en un pas d'annulation, comme les portes aujourd'hui.
