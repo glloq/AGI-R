@@ -50,6 +50,19 @@ Branche `claude/project-thread-4ocmgm`. [docs/59](59-onglet-meshs.md), [ADR 0142
 - « Ouvrir dans Meshs » sur un objet déjà ouvert retrouve son onglet.
 - **Vérifications** : typecheck, lint, `npm test` (264 fichiers, 3 539 réussis, 2 ignorés) ; `npm run build`, `npm run budget:game` (411,7 ko, inchangé), `import-graph --check` ; navigateur ciblé (build + preview) : tous les `meshs-*`, `mesh-config`, `construire-*` (52 tests) puis `construire-inspecteur` corrigé (l'objet déjà ouvert retrouve son onglet) et `meshs-tabs` : réussis.
 
+## Plan 2D : conduits qui montent et descendent (lot PL-14a, schéma v70) (2026-12-09)
+
+Branche `claude/project-thread-hjje55`, base `main` `ea88e5e`. Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3d, réponses du concepteur du 2026-12-09.
+
+**État : implémenté et testé (unitaire et navigateur). Non qualifié sur matériel.**
+
+- **Schéma v70** (`toV70` sans changement du document) : `ducts[].levels`, hauteur à chaque point (0 à 2 m) ; absente, `elevation` partout.
+- **Génération** : sur un côté entre deux hauteurs, rampe (jusqu'à 30 cm) ou marches au milieu (`plan-duct-<id>-climb-<n>`), parois de la hauteur basse au toit haut, toit haut sur la pente et 40 cm de part et d'autre ; socle sous chaque partie à sa hauteur ; seuil et passage bas à la hauteur du conduit là où il traverse un mur. Un point entre deux côtés alignés n'est plus fusionné (il porte une hauteur) ; les coins ne s'étendent qu'aux vrais coudes.
+- **Refus** : pente dans un mur, côté trop court pour la pente, sortie par le sol d'un conduit en pente, `levels` d'une autre longueur que `points`. Téléportation : sur des côtés à plat de même hauteur.
+- **Plan** : « Hauteur aux points » (Plus… de la barre du conduit), « Posé à » affiche « en pente » et remet une hauteur unique ; hauteurs écrites à chaque point, pentes hachurées. **Inspecteur 3D** : « en pente (0 → 50 → 0 cm) ».
+- **Plafond adaptatif** (réponse du 2026-12-09) : un sol surélevé remonte le plafond de sa pièce pour garder 1,20 m ; une hauteur de plafond trop basse est relevée.
+- **Scène** `conduit-pente` : trois pièces sans porte, un conduit galvanisé éclairé qui monte à 50 cm et redescend.
+
 ## Plan 2D : hauteur propre à chaque pièce (lot PL-15, schéma v69) (2026-12-09)
 
 Branche `claude/project-thread-hjje55`. Fiche : [docs/57](57-refonte-plan-2d.md), demande du concepteur du 2026-12-09.

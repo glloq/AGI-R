@@ -1,6 +1,6 @@
 import { levelPaletteFields } from './palette-fields';
-import { applyRoomTheme, checkFloorPlan, DOOR_LOOK_SPECS, editLamp, LAMP_LOOK_SPECS, planLamps, restyleDoor, roomLampLook, doorPlacement, floorPlanEntities, leadsNowhere, MAX_STRUCTURE, movePartition, movePillar, moveRoom, moveWall, OPENING_DEFAULTS, partitionBoxes, partitionRoom, planBounds, planSegments, roomAt, roomLights, roomHeight, ROOM_HEIGHTS, roomRaise, ROOM_RAISES, roomRects, withRoomHeight, singleRoomPlan, slideOpening, wallAt, type DoorLook, type LampLook, type OpeningKind, type PillarShape, type RoomTheme, type WallRun } from '../content/floor-plan';
-import { clampDuctHeight, DUCT_FIT_TEXT, ductElevation, ductFit, ductFootprint, ductHeight, ductLook, DUCT_ELEVATIONS, DUCT_LOOKS, type DuctLook, portalArrow, portalPlacement } from '../content/floor-plan-ducts';
+import { applyRoomTheme, checkFloorPlan, DOOR_LOOK_SPECS, editLamp, LAMP_LOOK_SPECS, planLamps, restyleDoor, roomLampLook, doorPlacement, floorPlanEntities, leadsNowhere, MAX_STRUCTURE, movePartition, movePillar, moveRoom, moveWall, OPENING_DEFAULTS, partitionBoxes, partitionRoom, planBounds, planSegments, roomAt, roomLights, roomHeight, ROOM_HEIGHTS, roomRaise, ROOM_RAISES, roomRects, withRoomHeight, withRoomRaise, singleRoomPlan, slideOpening, wallAt, type DoorLook, type LampLook, type OpeningKind, type PillarShape, type RoomTheme, type WallRun } from '../content/floor-plan';
+import { clampDuctHeight, ductClimbs, DUCT_FIT_TEXT, DUCT_LEVELS, ductElevation, ductFit, ductLevels, ductFootprint, ductHeight, ductLook, DUCT_ELEVATIONS, DUCT_LOOKS, type DuctLook, portalArrow, portalPlacement } from '../content/floor-plan-ducts';
 import { interpretDuct, interpretPartition, interpretPolygon, interpretStroke, mergeRooms, nextId, setDuctLayout, type Stroke, placeLamp } from '../content/floor-plan-ops';
 import type { PlanElement } from '../content/floor-plan-element';
 import { PLAN_PRESETS } from '../content/floor-plan-presets';
@@ -858,11 +858,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       const raise = el('select', { ariaLabel: 'Sol surélevé', title: 'Hauteur du sol de la pièce : ses ouvertures vers une pièce plus basse prennent un seuil, et une rampe (jusqu’à 30 cm) ou des marches de l’autre côté' });
       raise.dataset.planRoomRaise = '';
       for (const value of ROOM_RAISES) raise.append(el('option', { value: String(value), textContent: value ? `Sol à ${Math.round(value * 100)} cm` : 'Sol au niveau 0', selected: Math.abs(roomRaise(chosenRoom) - value) < 1e-6 }));
-      raise.onchange = () => updateRoom(item => {
-        const next = { ...item, raise: Number(raise.value) };
-        if (!next.raise) delete (next as { raise?: number }).raise;
-        return next;
-      });
+      raise.onchange = () => updateRoom(item => withRoomRaise(plan, item, Number(raise.value)));
       // A ceiling of its own (PL-15): any height from 2 to 8 m, a few offered; the walls follow.
       const ceiling = el('input', { type: 'number', min: '2', max: '8', step: '0.1', value: String(roomHeight(plan, chosenRoom)), ariaLabel: 'Hauteur sous plafond (m)',
         title: 'Hauteur du plafond de la pièce (m) : un mur entre deux pièces monte au plafond le plus haut' });
@@ -992,7 +988,9 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       const glow = checkbox('Lumière', Boolean(tunnel.light), 'planDuctLightOf', value => restyle({ light: value }), 'Réglettes au plafond du conduit, une par tronçon');
       const laid = el('select', { ariaLabel: 'Hauteur de pose', title: 'Au sol, ou sur un socle, avec une rampe (jusqu’à 30 cm) ou des marches à chaque bouche. Les passages bas suivent.' });
       laid.dataset.planDuctElevationOf = '';
-      for (const value of DUCT_ELEVATIONS) laid.append(el('option', { value: String(value), textContent: value ? `${Math.round(value * 100)} cm` : 'au sol', selected: Math.abs(ductElevation(tunnel) - value) < 1e-6 }));
+      for (const value of DUCT_ELEVATIONS) laid.append(el('option', { value: String(value), textContent: value ? `${Math.round(value * 100)} cm` : 'au sol', selected: !ductClimbs(tunnel) && Math.abs(ductElevation(tunnel) - value) < 1e-6 }));
+      // A duct that climbs (PL-14a): « Posé à » sets one height everywhere again.
+      if (ductClimbs(tunnel)) laid.prepend(el('option', { value: '', textContent: 'en pente', selected: true, disabled: true }));
       laid.onchange = () => {
         const next = setDuctLayout(plan, tunnel.id, { elevation: Number(laid.value) });
         if ('reason' in next) {
@@ -1000,8 +998,28 @@ export function mountFloorPlan(host: HTMLElement, actions: {
           refresh();
         } else change(next.plan);
       };
+      // Its height at each point (PL-14a): between two points of different heights it climbs, by
+      // a ramp or stairs in the middle of the side.
+      const levels = ductLevels(tunnel);
+      const heights = el('div', { className: 'floor-plan-levels', title: 'Hauteur du conduit à chaque point : entre deux hauteurs différentes, il monte ou descend au milieu du côté (rampe jusqu’à 30 cm, marches au-delà)' });
+      heights.append('Hauteur aux points ');
+      levels.forEach((level, index) => {
+        const pick = el('select', { ariaLabel: index === 0 ? 'Hauteur au départ' : index === levels.length - 1 ? 'Hauteur à l’arrivée' : `Hauteur au point ${index + 1}` });
+        pick.dataset.planDuctLevel = String(index);
+        for (const value of DUCT_LEVELS) pick.append(el('option', { value: String(value), textContent: value ? `${Math.round(value * 100)}` : '0', selected: Math.abs(level - value) < 1e-6 }));
+        if (!DUCT_LEVELS.some(value => Math.abs(level - value) < 1e-6)) pick.append(el('option', { value: String(level), textContent: String(Math.round(level * 100)), selected: true }));
+        pick.onchange = () => {
+          const next = setDuctLayout(plan, tunnel.id, { levels: levels.map((value, at) => at === index ? Number(pick.value) : value) });
+          if ('reason' in next) {
+            refusal = next.reason;
+            refresh();
+          } else change(next.plan);
+        };
+        heights.append(pick);
+      });
+      heights.append(' cm');
       // Its look and lights in « Plus… », like a room's finishes: the bar stays one line.
-      const more = el('details', { className: 'floor-plan-more' }, el('summary', {}, 'Plus…'), el('label', {}, 'Habillage ', dress), glow);
+      const more = el('details', { className: 'floor-plan-more' }, el('summary', {}, 'Plus…'), el('label', {}, 'Habillage ', dress), glow, heights);
       more.open = context.dataset.planDuctMore === tunnel.id;
       more.ontoggle = () => { context.dataset.planDuctMore = more.open ? tunnel.id : ''; };
       context.append(el('span', {}, `Conduit · ${fixed(length)} m`), el('label', {}, 'Hauteur ', tall, ' cm'), el('label', {}, 'Posé à ', laid), more, hatch(0, 'Trappe au départ'), hatch(1, 'Trappe à l’arrivée'), trash);

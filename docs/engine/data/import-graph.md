@@ -2,8 +2,8 @@
 
 Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers source (pas de la documentation). Ne pas modifier à la main.
 
-- 554 modules TypeScript, 128043 lignes.
-- Arêtes entre modules : 1683 statiques, 230 dynamiques (`import()`), 550 de types seuls (effacées au build).
+- 559 modules TypeScript, 128860 lignes.
+- Arêtes entre modules : 1701 statiques, 236 dynamiques (`import()`), 555 de types seuls (effacées au build).
 - Cycles d’imports statiques : **0**.
 - Frontières de couches franchies : **0**.
 
@@ -12,28 +12,28 @@ Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers so
 ```mermaid
 flowchart LR
   racine["(racine)<br/>2 modules · 86 lignes"]
-  apps["apps<br/>148 modules · 44950 lignes"]
+  apps["apps<br/>150 modules · 45349 lignes"]
   audio["audio<br/>2 modules · 209 lignes"]
-  content["content<br/>202 modules · 35145 lignes"]
+  content["content<br/>205 modules · 35537 lignes"]
   core["core<br/>11 modules · 1158 lignes"]
   geometry["geometry<br/>13 modules · 3834 lignes"]
-  loading["loading<br/>20 modules · 1100 lignes"]
-  rendering["rendering<br/>102 modules · 27298 lignes"]
+  loading["loading<br/>20 modules · 1102 lignes"]
+  rendering["rendering<br/>102 modules · 27322 lignes"]
   runtime["runtime<br/>54 modules · 14263 lignes"]
   racine -->|1 · 7 dyn.| apps
   racine -->|4 · 1 dyn.| loading
   apps -->|3| audio
-  apps -->|380 · 12 dyn. · 101 types| content
+  apps -->|385 · 13 dyn. · 102 types| content
   apps -->|13 · 1 types| core
   apps -->|15 · 3 types| geometry
-  apps -->|10 · 35 dyn. · 6 types| loading
-  apps -->|31 · 32 dyn. · 25 types| rendering
+  apps -->|13 · 36 dyn. · 6 types| loading
+  apps -->|31 · 32 dyn. · 26 types| rendering
   apps -->|59 · 1 dyn. · 27 types| runtime
   audio -.-|1 types| content
   audio -->|1| runtime
   content -->|3 · 1 types| core
-  content -->|13 · 1 types| geometry
-  loading -->|14 · 2 types| content
+  content -->|13 · 2 types| geometry
+  loading -->|14 · 1 dyn. · 2 types| content
   loading -.-|2 types| core
   rendering -->|56 · 68 types| content
   rendering -->|2 · 1 types| core
@@ -51,17 +51,17 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | (racine) | apps | 1 | 7 | 0 |
 | (racine) | loading | 4 | 1 | 0 |
 | apps | audio | 3 | 0 | 0 |
-| apps | content | 380 | 12 | 101 |
+| apps | content | 385 | 13 | 102 |
 | apps | core | 13 | 0 | 1 |
 | apps | geometry | 15 | 0 | 3 |
-| apps | loading | 10 | 35 | 6 |
-| apps | rendering | 31 | 32 | 25 |
+| apps | loading | 13 | 36 | 6 |
+| apps | rendering | 31 | 32 | 26 |
 | apps | runtime | 59 | 1 | 27 |
 | audio | content | 0 | 0 | 1 |
 | audio | runtime | 1 | 0 | 0 |
 | content | core | 3 | 0 | 1 |
-| content | geometry | 13 | 0 | 1 |
-| loading | content | 14 | 0 | 2 |
+| content | geometry | 13 | 0 | 2 |
+| loading | content | 14 | 1 | 2 |
 | loading | core | 0 | 0 | 2 |
 | rendering | content | 56 | 0 | 68 |
 | rendering | core | 2 | 0 | 1 |
@@ -75,12 +75,12 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 
 | Entrée | Fichier | Modules | Lignes | Atteint three |
 |---|---|---|---|---|
-| game | `game.ts` | 186 | 38792 | oui |
-| player | `apps/play.ts` | 187 | 40541 | oui |
-| lab | `apps/lab.ts` | 197 | 42723 | oui |
-| studio2d | `apps/studio.ts` | 78 | 18120 | oui |
-| benchmark | `apps/benchmark.ts` | 171 | 37632 | oui |
-| session | `apps/session.ts` | 166 | 36843 | oui |
+| game | `game.ts` | 186 | 38805 | oui |
+| player | `apps/play.ts` | 187 | 40697 | oui |
+| lab | `apps/lab.ts` | 197 | 42889 | oui |
+| studio2d | `apps/studio.ts` | 78 | 18143 | oui |
+| benchmark | `apps/benchmark.ts` | 171 | 37647 | oui |
+| session | `apps/session.ts` | 166 | 36856 | oui |
 | boot | `main.ts` | 6 | 407 | non |
 
 ## Modules les plus gros
@@ -89,25 +89,25 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 |---|---|---|---|
 | `runtime/world.ts` | 3015 | 51 | 6 |
 | `rendering/kit/assets.ts` | 2645 | 5 | 2 |
-| `apps/mesh-editor/model.ts` | 2413 | 16 | 3 |
+| `apps/mesh-editor/model.ts` | 2436 | 17 | 3 |
 | `rendering/view.ts` | 1873 | 49 | 1 |
 | `apps/session.ts` | 1658 | 46 | 6 |
 | `apps/sandbox-editor.ts` | 1643 | 34 | 1 |
 | `apps/animation-editor/index.ts` | 1596 | 32 | 1 |
 | `apps/automation-editor/reactions-panel.ts` | 1550 | 20 | 1 |
-| `apps/object-panel.ts` | 1517 | 28 | 1 |
+| `apps/object-panel.ts` | 1521 | 28 | 1 |
+| `content/room.ts` | 1336 | 18 | 55 |
 | `runtime/terminal-engine.ts` | 1334 | 3 | 2 |
-| `content/room.ts` | 1330 | 18 | 55 |
-| `content/floor-plan.ts` | 1223 | 5 | 16 |
-| `apps/floor-plan-dialog.ts` | 1192 | 16 | 1 |
-| `apps/mesh-editor/viewport.ts` | 1187 | 11 | 1 |
+| `content/floor-plan.ts` | 1234 | 5 | 16 |
+| `apps/floor-plan-dialog.ts` | 1210 | 16 | 1 |
+| `apps/mesh-editor/viewport.ts` | 1192 | 12 | 1 |
 | `apps/automation-editor/index.ts` | 1186 | 21 | 1 |
 | `runtime/animation/engine.ts` | 980 | 3 | 2 |
 | `content/terminals.ts` | 934 | 5 | 21 |
 | `content/asset-kit.ts` | 923 | 0 | 30 |
+| `apps/mesh-editor/inspector.ts` | 901 | 10 | 1 |
 | `apps/animation-editor/gesture-pane.ts` | 877 | 18 | 1 |
-| `apps/mesh-editor/index.ts` | 863 | 23 | 1 |
-| `apps/mesh-editor/inspector.ts` | 838 | 7 | 1 |
+| `apps/mesh-editor/index.ts` | 865 | 25 | 1 |
 | `apps/terminal-editor/index.ts` | 808 | 18 | 1 |
 | `apps/level-dialog.ts` | 792 | 21 | 1 |
 | `geometry/operations.ts` | 778 | 1 | 11 |
@@ -127,11 +127,11 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | `apps/icons.ts` | 26 |
 | `content/terminals.ts` | 21 |
 | `content/reactions.ts` | 20 |
+| `content/surface-materials.ts` | 20 |
 | `content/level-settings.ts` | 19 |
 | `content/animation/schema.ts` | 18 |
 | `content/model-manifest.ts` | 18 |
 | `content/validation-messages.ts` | 18 |
-| `apps/layout.ts` | 17 |
 
 ## Cycles
 
@@ -141,7 +141,7 @@ Aucun.
 
 Aucune.
 
-## Imports dynamiques (230)
+## Imports dynamiques (236)
 
 - `apps/active-kit.ts ⇢ rendering/kit/pack.ts`
 - `apps/active-kit.ts ⇢ rendering/kit/pack.ts`
@@ -181,10 +181,12 @@ Aucune.
 - `apps/lab.ts ⇢ loading/texture-store.ts`
 - `apps/lab.ts ⇢ loading/texture-store.ts`
 - `apps/lab.ts ⇢ rendering/glb.ts`
+- `apps/mesh-editor/index.ts ⇢ apps/mesh-editor/picture-picker.ts`
 - `apps/mesh-editor/index.ts ⇢ loading/mesh-asset-store.ts`
 - `apps/mesh-editor/index.ts ⇢ loading/model-store.ts`
 - `apps/mesh-editor/index.ts ⇢ rendering/kit/decor-lots.ts`
 - `apps/mesh-editor/index.ts ⇢ rendering/mesh-asset/kit-source.ts`
+- `apps/mesh-editor/inspector.ts ⇢ apps/mesh-editor/picture-picker.ts`
 - `apps/mesh-editor/library.ts ⇢ loading/model-store.ts`
 - `apps/mesh-editor/library.ts ⇢ rendering/kit/decor-lots.ts`
 - `apps/mesh-editor/library.ts ⇢ rendering/mesh-asset/kit-source.ts`
@@ -194,6 +196,8 @@ Aucune.
 - `apps/mesh-editor/persistence.ts ⇢ rendering/mesh-asset/glb.ts`
 - `apps/mesh-editor/persistence.ts ⇢ rendering/mesh-asset/glb.ts`
 - `apps/mesh-editor/persistence.ts ⇢ rendering/mesh-asset/glb.ts`
+- `apps/mesh-editor/picture-picker.ts ⇢ content/poster-library.ts`
+- `apps/mesh-editor/pictures.ts ⇢ loading/pictures.ts`
 - `apps/model-dialog.ts ⇢ content/model-manifest.ts`
 - `apps/model-dialog.ts ⇢ loading/model-store.ts`
 - `apps/model-dialog.ts ⇢ rendering/imported-model.ts`
@@ -260,6 +264,7 @@ Aucune.
 - `content/lab-catalog.ts ⇢ content/asset-galleries.ts`
 - `content/lab-catalog.ts ⇢ content/automation-blocks-lab.ts`
 - `content/lab-catalog.ts ⇢ content/capabilities-lab.ts`
+- `content/lab-catalog.ts ⇢ content/climbing-duct-lab.ts`
 - `content/lab-catalog.ts ⇢ content/combination-lab.ts`
 - `content/lab-catalog.ts ⇢ content/demos/bureaux.ts`
 - `content/lab-catalog.ts ⇢ content/demos/hangar.ts`
@@ -333,6 +338,7 @@ Aucune.
 - `content/presentation-maps.ts ⇢ content/photo-optics-scenes.ts`
 - `content/presentation-maps.ts ⇢ content/sandbox-objectives.ts`
 - `content/presentation-maps.ts ⇢ content/terrain-lab.ts`
+- `loading/author-pictures.ts ⇢ content/poster-library.ts`
 - `loading/author-pictures.ts ⇢ loading/texture-store.ts`
 - `loading/texture-store.ts ⇢ loading/webp-optimizer.ts`
 - `loading/texture-store.ts ⇢ loading/webp-optimizer.ts`

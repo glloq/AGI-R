@@ -20,9 +20,9 @@ const ROOM_CHECKS = 4;
 /** « Mécanismes de la salle » starts open up to this many. */
 const ROOM_MECHANISMS_OPEN = 24;
 import { PUSH_SPEED, PUSH_STEP, PUSH_STEP_RANGE, PushBlocks } from '../runtime/push-blocks';
-import { applyFloorPlan, applyRoomTheme, editLamp, LAMP_LOOK_SPECS, leadsNowhere, planLamps, restyleDoor, roomHeight, roomRaise, ROOM_RAISES, withRoomHeight, type LampLook } from '../content/floor-plan';
+import { applyFloorPlan, applyRoomTheme, editLamp, LAMP_LOOK_SPECS, leadsNowhere, planLamps, restyleDoor, roomHeight, roomRaise, ROOM_RAISES, withRoomHeight, withRoomRaise, type LampLook } from '../content/floor-plan';
 import { PILLAR_LOOKS, ROOM_THEMES, type PillarShape, type RoomTheme } from '../content/floor-plan-data';
-import { clampDuctHeight, DUCT_ELEVATIONS, DUCT_FIT_TEXT, DUCT_HEIGHTS, DUCT_LOOKS, ductElevation, ductFit, ductHeight, ductLook, type DuctLook } from '../content/floor-plan-ducts';
+import { clampDuctHeight, DUCT_ELEVATIONS, DUCT_FIT_TEXT, DUCT_HEIGHTS, DUCT_LOOKS, ductClimbs, ductElevation, ductFit, ductLevels, ductHeight, ductLook, type DuctLook } from '../content/floor-plan-ducts';
 import { planElementLabel, planElementOf, type PlanElement } from '../content/floor-plan-element';
 import { setDuctLayout } from '../content/floor-plan-ops';
 import { lampPicker } from './plan/lamp-picker';
@@ -809,9 +809,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       for (const value of ROOM_RAISES) raise.add(new Option(value ? `${Math.round(value * 100)} cm` : 'au niveau 0', String(value), false, Math.abs(roomRaise(target) - value) < 1e-6));
       raise.onchange = () => commitPlan(current => ({ ...current, rooms: current.rooms.map(item => {
         if (item.id !== roomId) return item;
-        const next = { ...item, raise: Number(raise.value) };
-        if (!next.raise) delete (next as { raise?: number }).raise;
-        return next;
+        return withRoomRaise(current, item, Number(raise.value));
       }) }), 'Sol de la pièce changé');
       // A ceiling of its own (PL-15).
       const ceiling = el('input', { type: 'number', min: '2', max: '8', step: '0.1', value: String(roomHeight(plan, target)) });
@@ -851,7 +849,13 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       }, 'Hauteur du conduit changée');
       const laid = el('select', {});
       laid.dataset.planDuctElevation = '';
-      for (const value of DUCT_ELEVATIONS) laid.add(new Option(value ? `${Math.round(value * 100)} cm` : 'au sol', String(value), false, Math.abs(ductElevation(duct) - value) < 1e-6));
+      for (const value of DUCT_ELEVATIONS) laid.add(new Option(value ? `${Math.round(value * 100)} cm` : 'au sol', String(value), false, !ductClimbs(duct) && Math.abs(ductElevation(duct) - value) < 1e-6));
+      // A duct that climbs (PL-14a): its heights at the points are set in the plan; one height here sets it everywhere.
+      if (ductClimbs(duct)) {
+        const slope = new Option(`en pente (${ductLevels(duct).map(level => Math.round(level * 100)).join(' → ')} cm)`, '', true, true);
+        slope.disabled = true;
+        laid.add(slope, 0);
+      }
       laid.onchange = () => commitPlan(current => {
         const next = setDuctLayout(current, duct.id, { elevation: Number(laid.value) });
         if ('reason' in next) throw new Error(next.reason);
