@@ -19,6 +19,19 @@ Branche `claude/project-thread-52t5xd`. Réponses de greg : [docs/66](66-capsule
 - La première capsule posée dans un niveau sans batterie donne à R-01 une batterie de 30 (réglages par défaut), dans le même pas d'annulation.
 - `kit:capsule-crate` : la capsule fermée en décor (30 triangles, lot 27 chargé à la demande), rubrique « Départ et recharge de R-01 ».
 - **Vérifications** : typecheck, lint, unitaires (284 fichiers, réussis), `tests/capsule.test.ts` (13) ; capture de deux caisses empilées à côté de la capsule ; budget du jeu 407,9 ko (plafond 408) ; graphe d'imports. Suite navigateur complète : CI de la PR.
+## CI plus rapide : un run par push, suite légère sur les branches, complète sur main et la nuit (2026-12-09)
+
+Branche `claude/project-thread-lmh7yf`. Demande de greg ; [docs/68](68-ci-rapide.md).
+
+**État : implémenté et vérifié sur la CI (deux runs complets de la branche).**
+
+- `ci.yml` : déclenché par `push` seulement (plus de doublon `pull_request`), chaque nuit et à la main ; un job `plan` (`tools/e2e-plan.mjs`) choisit les tests : suite complète sur `main`, la nuit et à la demande, sur 10 runners ; suite légère sur les branches (parties touchées, fumée, jeu moteur, sans les tests de plus d'une minute). Choix 10 à 13 validés par greg.
+- `tools/e2e-plan.mjs` (choix des tests), `tools/e2e-shard.mjs` (répartition, `--plan`, `--check`), `tools/e2e-durations.mjs` (durées depuis les rapports JSON ou les journaux de la CI), `tests/e2e/durations.json` (377 tests, 122 min mesurées sur la CI).
+- `playwright.config.ts` : en CI, rapport JSON à côté des points ; délai d'un test 60 → 120 s en CI (machines jusqu'à 1,33 fois plus lentes : `terminals.spec.ts:39` y échouait à 60 s).
+- Mesures : avant, runner le plus lent 30 min, run 25–31 min sans attente ; run de la branche avec répartition à la médiane : runners de 13,4 à 19,6 min ; avec les durées mesurées, plan à 15,3 min par runner.
+- Tests instables vus pendant ces runs (réussis au rejeu, sans lien avec le changement) : `terminals.spec.ts:39` (dépasse 60 s, 3 échecs sur un run), `player.spec.ts:32`, `speaker.spec.ts:6`, `floor-plan-portals.spec.ts:160`.
+- Aucun test supprimé ni sauté.
+
 ## Retours de greg sur GR-4 et GR-5 ; lot GR-5e (2026-12-09)
 
 - Trait du loin plus fin (réponse 1) : pleine largeur jusqu'à 2,5 m (au lieu de 3), plancher 20 % (au lieu de 30 %).

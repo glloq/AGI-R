@@ -17,5 +17,5 @@ Design validé par le concepteur pour le mode replié : la tête est sur un vér
 ## Conséquences
 
 - Les anciens instantanés en compact avec une tête tournée restaient à 0 de lacet : toujours valides. Un instantané en compact qui regarde plus bas que 30° (permis jusqu'à 45° avant) est refusé à la restauration.
-- Poids du jeu : +0,4 ko (407,9 → 408,3 sur sa branche) ; après fusion de main (GR-4, GR-5) 410,7 ko, plafond 410 → 411.
+- Poids du jeu : +0,4 ko (407,9 → 408,3 sur sa branche) ; après fusion de main (GR-4, GR-5, OP-5) 410,7 ko, sous le plafond de 411 déjà fixé par OP-5.
 - Pas encore : le modèle 3D définitif du mode compact (le low poly montre la pose), animation du repli entre deux modes (changement instantané comme avant).

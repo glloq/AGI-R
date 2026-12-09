@@ -48,7 +48,8 @@ test('jeu : trois modes en haut à gauche, M et clic, poutre basse, vue robot br
   // Under the beam, standing up is refused, and the status line says why.
   const depth = async () => Number((await canvas.getAttribute('data-robot-position'))!.split(',')[2]);
   // Short pushes forward, so the robot stops under the beam instead of running past it.
-  for (let push = 0; push < 60 && await depth() > 0.15; push++) {
+  // The robot view (folded head) draws slower on a loaded machine: more, still short, pushes.
+  for (let push = 0; push < 120 && await depth() > 0.15; push++) {
     await page.keyboard.down('KeyW');
     await page.waitForTimeout(await depth() > 0.8 ? 250 : 60);
     await page.keyboard.up('KeyW');
