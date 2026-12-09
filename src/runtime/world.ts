@@ -1,4 +1,6 @@
 import { swingBodies } from '../content/door-swing';
+import { capsuleBodies, capsuleDock, capsuleExitHeading, insideCapsule, onCapsuleContacts } from '../content/capsule';
+import { Capsules } from './capsules';
 import { Gripper, gripHeight } from './gripper';
 import { collisionBodies, routeBodies } from '../content/collision-bodies';
 import { ambience } from '../content/engine-settings';
@@ -225,6 +227,12 @@ export class World {
   private readonly sayings: { text: string; start: number; seconds: number; style?: 'title' | 'note' }[] = [];
   private readonly blocks: PushBlocks;
   private readonly elevators: Elevators;
+  /** Workshop capsules of R-01 (v74, ADR 0148): opening run and energy reserve of each. */
+  readonly capsules: Capsules;
+  /** The mode R-01 takes once out of its start capsule, when it was folded to fit inside. */
+  private capsuleMode?: RobotModeId;
+  /** The capsule R-01 is charging in at this tick, if any. */
+  charging?: string;
   /** Source entity of each elevator `in` port (signal mode). */
   private readonly liftInputs = new Map<string, string>();
   private readonly gripper = new Gripper();
@@ -417,7 +425,8 @@ export class World {
     this.body.head = ROBOT_MODES[this.body.mode].neck.rest;
     this.graph = new SignalGraph(this.room, links);
     // A hinged door collides in two states, closed and open (content/door-swing.ts).
-    this.bodies = [...collisionBodies(this.room.entities).flatMap(swingBodies), ...routeBodies(this.room)];
+    this.bodies = [...collisionBodies(this.room.entities).flatMap(swingBodies).flatMap(capsuleBodies), ...routeBodies(this.room)];
+    this.capsules = new Capsules(this.room.entities);
     this.optical = hasOptics(this.bodies);
     this.layers = meshRegistry(this.bodies);
     this.pushables = this.layers.robot.filter(body => body.mechanism?.type === 'push-block');
@@ -585,7 +594,69 @@ export class World {
       if (this.entities.get(program.entity)?.mechanism?.type === 'terminal') this.terminals!.powers.set(program.entity, program.power);
       for (const variable of program.variables) if (variable.scope === 'game' && !this.globals.has(variable.id) && variable.initial !== undefined) this.globals.set(variable.id, variable.initial);
     }
+    if (this.capsules.start) this.startInCapsule(this.capsules.start);
     this.touch();
+  }
+
+  /**
+   * R-01 starts docked in its capsule (v74, ADR 0148), facing the exit. A mode too tall for the
+   * capsule gives way to the tallest allowed mode that fits; R-01 takes the level's start mode
+   * again once out, where it fits. Never a mode the level forbids.
+   */
+  private startInCapsule(capsule: Entity) {
+    const [x, y, z] = capsuleDock(capsule);
+    this.player.splice(0, 3, x, y, z);
+    this.heading = capsuleExitHeading(capsule);
+    if (!this.collides(x, z, y)) return;
+    const wanted = this.body.mode;
+    for (const mode of (['tall', 'compact'] as const)) {
+      if (mode === wanted || !this.robotModes.includes(mode)) continue;
+      this.body.mode = mode;
+      this.body.head = ROBOT_MODES[mode].neck.rest;
+      this.body.aim = clampAimFor(mode, this.body.aim);
+      if (!this.collides(x, z, y)) {
+        this.capsuleMode = wanted;
+        return;
+      }
+    }
+    this.body.mode = wanted;
+    this.body.head = ROBOT_MODES[wanted].neck.rest;
+  }
+
+  /**
+   * The capsules at each tick: the start one opens, R-01 docked and still on an open one takes
+   * energy from its reserve, and once out of the start capsule it stands up as the level asks.
+   */
+  private stepCapsules(seconds: number) {
+    if (this.capsules.starting === 'opening' || this.capsules.entities.some(item => item.state.phase === 'opening')) this.changes++;
+    for (const id of this.capsules.advance(seconds)) this.commitOutput(id, true);
+    const previous = this.charging;
+    this.charging = undefined;
+    const battery = this.room.battery;
+    if (battery && this.body.charge !== null && this.fall === 0) {
+      for (const { entity, state } of this.capsules.entities) {
+        if (state.phase !== 'open' || !onCapsuleContacts(entity, this.player)) continue;
+        if (this.moving) break;
+        const full = this.body.charge >= battery.capacity - 1e-9;
+        const amount = full ? 0 : this.capsules.recharge(entity.id, battery.capacity, this.body.charge, seconds);
+        if (amount > 0) {
+          const percent = Math.ceil(this.body.level * 100);
+          this.body.charge = Math.min(battery.capacity, this.body.charge + amount);
+          if (Math.ceil(this.body.level * 100) !== percent) this.changes++;
+          this.charging = entity.id;
+        }
+        break;
+      }
+    }
+    if (previous !== this.charging) this.changes++;
+    const start = this.capsules.start;
+    if (this.capsuleMode && start && !insideCapsule(start, this.player, 0.25)) {
+      const mode = this.capsuleMode;
+      if (this.modeRefusal(mode) === undefined) {
+        this.capsuleMode = undefined;
+        this.switchMode(mode);
+      }
+    }
   }
 
   /** What a terminal reads of the world and asks of it (intentions only, docs/47 § 3). */
@@ -673,6 +744,8 @@ export class World {
   get controlLock(): 'none' | 'move' | 'all' {
     const clip = this.animation?.cinematic?.lock ?? 'none';
     const reaction = this.reactions?.lock;
+    // A start capsule not open yet: the player's actions wait for R-01 to drive out (v74).
+    if (this.capsules.starting) return clip === 'all' || reaction === 'all' ? 'all' : 'move';
     return clip === 'all' || reaction === 'all' ? 'all' : clip === 'move' || reaction === 'move' ? 'move' : 'none';
   }
 
@@ -838,6 +911,7 @@ export class World {
       ...(this.cameras.count ? { cameras: this.cameras.state } : {}),
       ...(this.printers.count ? { printers: this.printers.state } : {}),
       ...(this.speakers.count ? { speakers: this.speakers.state } : {}),
+      ...(this.capsules.count ? { capsules: this.capsules.snapshot, ...(this.capsuleMode ? { capsuleMode: this.capsuleMode } : {}) } : {}),
       ...(this.reactions ? { reactions: this.reactions.snapshot() } : {}),
       ...(this.terminals ? { terminals: { ...this.terminals.snapshot(), globals: this.terminalGlobals() } } : {}),
       ...(this.sayings.length ? { sayings: this.sayings.map(item => ({ ...item })) } : {}),
@@ -906,6 +980,10 @@ export class World {
     if (!this.cameras.restore(state.cameras)) return false;
     if (!this.printers.restore(state.printers)) return false;
     if (!this.speakers.restore(state.speakers)) return false;
+    if (state.capsules && !this.capsules.count) return false;
+    if (!this.capsules.restore(state.capsules)) return false;
+    if (state.capsuleMode && !this.robotModes.includes(state.capsuleMode)) return false;
+    this.capsuleMode = state.capsuleMode;
     if (state.animations && !this.animation) return false;
     if (this.animation && !this.animation.restore(state.animations)) return false;
     if (!this.robotModes.includes(state.body.mode ?? DEFAULT_ROBOT_MODE)) return false;
@@ -1014,6 +1092,7 @@ export class World {
     // An empty battery stops every powered action; the room has to be restarted.
     if (this.body.empty) return false;
     if (action.type === 'cinematic-skip') return this.animation?.skip(TICK_SECONDS) === true && this.changed(true);
+    if (action.type === 'capsule-start') return this.capsules.begin() && this.changed(true);
     // A cinematic that locks the controls refuses the player's actions (the head still follows the
     // camera when only driving and actions are locked).
     const lock = this.controlLock;
@@ -1069,7 +1148,7 @@ export class World {
       const target = this.entities.get(action.entity);
       return target ? this.readPhoto(target, action.code) : false;
     }
-    if (action.type === 'cinematic-skip') return false;
+    if (action.type === 'cinematic-skip' || action.type === 'capsule-start') return false;
     return this.rotateGrip(action.direction);
   }
 
@@ -2213,6 +2292,13 @@ export class World {
     const directed = this.animation?.robotDrive();
     if (directed) ({ throttle, steering } = directed);
     else if (this.animation?.locked || this.reactions?.lock) throttle = steering = 0;
+    // Closed in its start capsule (v74): the first move opens it; R-01 waits, spending nothing.
+    const starting = this.capsules.starting;
+    if (starting) {
+      if (starting === 'closed' && (throttle || steering) && this.capsules.begin()) this.changes++;
+      this.driveStep(0, 0, seconds);
+      return;
+    }
     const heading = this.heading;
     const [x, , z] = this.player;
     const empty = this.body.empty;
@@ -2434,6 +2520,7 @@ export class World {
     const still = this.player[0] === startX && this.player[2] === startZ;
     this.riding = grounded && this.fall === 0 && still && Math.abs(rise) > 1e-6 ? Math.sign(rise) as 1 | -1 : 0;
     if (this.teleports.length) this.teleport(startX, startZ);
+    if (this.capsules.count) this.stepCapsules(seconds);
     for (const plate of this.plates) this.commitOutput(plate.id, this.onPlate(plate));
     for (const zone of this.zones) this.commitOutput(zone.id, this.inZone(zone));
     // Fixed projectors before the sensors their light may reach.

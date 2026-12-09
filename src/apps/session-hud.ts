@@ -1,3 +1,4 @@
+import { capsuleRecharges } from '../content/capsule';
 import type { Entity } from '../content/room';
 import { ports } from '../content/room';
 import type { World } from '../runtime/world';
@@ -40,6 +41,15 @@ export const projectionAngle = (projectionThrow: number) => Math.round(2 * Math.
  * The line under the view: the action E would do (or why it cannot), what the robot carries and
  * holds, the photo and projector state, the battery. Rebuilt every frame, written only on change.
  */
+/** R-01 docked in a capsule (ADR 0148): charging, and the full recharges its reserve still holds. */
+function charging(world: World) {
+  const id = world.charging;
+  const reserve = id ? world.capsules.state(id)?.reserve : undefined;
+  if (reserve === undefined || !world.room.battery) return '';
+  const left = capsuleRecharges(reserve, world.room.battery.capacity);
+  return ` · Recharge en cours (réserve : ${left > 1 ? `${left} recharges` : left === 1 ? '1 recharge' : 'presque vide'})`;
+}
+
 export function statusLine(world: World, state: StatusState) {
   const targets = state.targets ?? world.interactables();
   const target = state.target ?? targets[0];
@@ -53,7 +63,7 @@ export function statusLine(world: World, state: StatusState) {
   const grip = held ? ` · Pince : ${held.label}${held.mechanism?.type === 'mirror'
     ? ` (${Math.round(world.angle(held.id) * 180 / Math.PI)}°)` : ''}` : '';
   const battery = world.room.battery
-    ? world.body.empty ? ' · Batterie épuisée : recommencez la salle' : ` · Batterie ${Math.ceil(world.body.level * 100)} %`
+    ? world.body.empty ? ' · Batterie épuisée : recommencez la salle' : ` · Batterie ${Math.ceil(world.body.level * 100)} %${charging(world)}`
     : '';
   return message + grip + state.gripNotice + battery;
 }

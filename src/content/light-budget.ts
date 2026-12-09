@@ -124,10 +124,11 @@ export function followPlan(lights: readonly (PlannedLight & { readonly group: st
   return { enabled, casting, fixed };
 }
 
-/** The lights of a room as the planner sees them, in document order. */
+/** The lights of a room as the planner sees them, in document order (a capsule's soft light too, ADR 0148). */
 export function plannedLights(entities: readonly Entity[]) {
   return entities.flatMap(entity => {
     const mechanism = entity.mechanism;
+    if (mechanism?.type === 'capsule') return mechanism.light ? [{ entity, clue: false, wantsShadow: false }] : [];
     return mechanism?.type === 'light' ? [{ entity, clue: mechanism.kind === 'spot' && mechanism.shadows, wantsShadow: mechanism.shadows }] : [];
   });
 }

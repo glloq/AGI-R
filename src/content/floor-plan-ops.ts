@@ -1,6 +1,8 @@
 import { checkFloorPlan, doorLook, doorPlacement, lampProblem, mayLeadNowhere, OPENING_DEFAULTS, partitionProblem, partitionRoom, planSegments, roomAt, roomRects, withRects, type DoorLook, type LampLook, type OpeningKind, type Segment } from './floor-plan';
 import { area, closePath, connected, contains, cut, intersection, narrowest, polygonProblem, polygonRects, regions, subtractAll, touching, type Barrier, type Point, type Rect } from './plan-rects';
-import { DUCT, ductElevation, ductFootprint, ductHeight, ductSides, levelAlong, type DuctLook } from './floor-plan-ducts';
+import { DUCT, ductElevation, ductFootprint, ductHeight, ductSides, junctionAt, levelAlong, OUTER, type DuctLook } from './floor-plan-ducts';
+
+const grown = (rect: Rect, by: number): Rect => ({ x: rect.x - by, z: rect.z - by, width: rect.width + by * 2, depth: rect.depth + by * 2 });
 import { floorPlanSchema, type FloorPlan, type FloorPlanInput } from './room';
 
 /**
@@ -432,10 +434,30 @@ export function interpretDuct(input: FloorPlanInput, corners: readonly Point[], 
     const next = points[end ? end - 1 : 1]!;
     const axis = Math.abs(point[1] - next[1]) < EPS ? 'x' : 'z';
     for (const other of plan.ducts) {
+      // A click a little beside the other duct counts too (PL-16).
       const side = ductSides(other).find((item, index) => item.axis !== axis && ductFootprint(other)[index] !== undefined &&
-        contains(ductFootprint(other)[index]!, point[0], point[1]));
+        contains(grown(ductFootprint(other)[index]!, 0.15), point[0], point[1]));
       if (!side) continue;
       points[end] = axis === 'x' ? [side.from[0], point[1]] : [point[0], side.from[1]];
+      if (!junctionAt({ points: points as [number, number][] }, end ? 1 : 0, [other])) {
+        return { kind: 'invalid', reason: `Embranchement trop près d’un coude ou d’un bout du conduit ${other.id} : posez-le à ${Math.round((OUTER + DUCT.width / 2) * 100)} cm au moins de ses coudes et de ses bouts.`, points };
+      }
+      break;
+    }
+  }
+  // An end clicked on a wall or just before it (PL-16): carried through the wall into the room
+  // behind, so that the duct opens there (its mouth, open unless it has a hatch).
+  for (const end of [0, points.length - 1]) {
+    const point = points[end]!;
+    if (roomAt(plan, point[0], point[1]) || plan.ducts.some(other => ductFootprint(other).some(item => contains(item, point[0], point[1])))) continue;
+    const next = points[end ? end - 1 : 1]!;
+    const axis = Math.abs(point[1] - next[1]) < EPS ? 'x' : 'z';
+    const way = Math.sign(axis === 'x' ? point[0] - next[0] : point[1] - next[1]);
+    for (let reach = 0.05; reach <= plan.wall + 0.5 + EPS; reach += 0.05) {
+      const probe: Point = axis === 'x' ? [point[0] + way * reach, point[1]] : [point[0], point[1] + way * reach];
+      if (!roomAt(plan, probe[0], probe[1])) continue;
+      const into = Math.ceil((reach + 0.3) / 0.05) * 0.05;
+      points[end] = axis === 'x' ? [round(point[0] + way * into), point[1]] : [point[0], round(point[1] + way * into)];
       break;
     }
   }
@@ -446,7 +468,7 @@ export function interpretDuct(input: FloorPlanInput, corners: readonly Point[], 
   // The walls it crosses straight through: a low passage there, unless one already spans the duct;
   // it opens from the floor to the top of its inside there.
   const doors = [...plan.doors];
-  let passages = 0;
+  const passages = 0;
   const segments = planSegments(plan);
   for (const [index, to] of points.slice(1).entries()) {
     const from = points[index]!;
@@ -467,10 +489,7 @@ export function interpretDuct(input: FloorPlanInput, corners: readonly Point[], 
         doors.splice(doors.findIndex(item => item.id === raised.id), 1, { ...raised, height: top });
         continue;
       }
-      if (segment.door) return { kind: 'invalid', reason: 'Le conduit passerait par une ouverture qui n’est pas un passage bas.', points };
-      const at = segment.axis === 'x' ? { x: across, z: segment.line } : { x: segment.line, z: across };
-      doors.push({ id: nextId('porte', doors), ...at, kind: 'crawl', width: DUCT.width, height: top, auto: true });
-      passages++;
+      // A plain wall or an opening: the duct makes its own hole (PL-16), no door to add.
     }
   }
   const id = nextId('conduit', plan.ducts);

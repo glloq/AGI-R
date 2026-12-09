@@ -1,11 +1,11 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 526,
- "lines": 127358,
+ "modules": 530,
+ "lines": 128307,
  "edges": {
-  "static": 1637,
-  "type": 535,
-  "dynamic": 152
+  "static": 1647,
+  "type": 541,
+  "dynamic": 153
  },
  "folders": [
   {
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 154,
-   "lines": 46220
+   "lines": 46267
   },
   {
    "folder": "audio",
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 164,
-   "lines": 32791
+   "modules": 165,
+   "lines": 33093
   },
   {
    "folder": "core",
@@ -45,13 +45,13 @@
   },
   {
    "folder": "rendering",
-   "modules": 103,
-   "lines": 27587
+   "modules": 105,
+   "lines": 27974
   },
   {
    "folder": "runtime",
-   "modules": 57,
-   "lines": 14360
+   "modules": 58,
+   "lines": 14573
   }
  ],
  "folderEdges": [
@@ -79,7 +79,7 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 396,
+   "static": 398,
    "type": 107,
    "dynamic": 13
   },
@@ -107,7 +107,7 @@
   {
    "from": "apps",
    "to": "rendering",
-   "static": 31,
+   "static": 32,
    "type": 26,
    "dynamic": 32
   },
@@ -163,8 +163,8 @@
   {
    "from": "rendering",
    "to": "content",
-   "static": 56,
-   "type": 68,
+   "static": 58,
+   "type": 70,
    "dynamic": 0
   },
   {
@@ -198,8 +198,8 @@
   {
    "from": "runtime",
    "to": "content",
-   "static": 46,
-   "type": 46,
+   "static": 48,
+   "type": 47,
    "dynamic": 1
   },
   {
@@ -215,8 +215,8 @@
  "largest": [
   {
    "file": "runtime/world.ts",
-   "lines": 3032,
-   "fanOut": 51,
+   "lines": 3119,
+   "fanOut": 53,
    "fanIn": 6
   },
   {
@@ -233,21 +233,21 @@
   },
   {
    "file": "rendering/view.ts",
-   "lines": 1873,
-   "fanOut": 50,
+   "lines": 1922,
+   "fanOut": 52,
    "fanIn": 1
+  },
+  {
+   "file": "apps/session.ts",
+   "lines": 1692,
+   "fanOut": 47,
+   "fanIn": 6
   },
   {
    "file": "apps/automation-editor/reactions-panel.ts",
    "lines": 1667,
    "fanOut": 24,
    "fanIn": 1
-  },
-  {
-   "file": "apps/session.ts",
-   "lines": 1658,
-   "fanOut": 46,
-   "fanIn": 6
   },
   {
    "file": "apps/sandbox-editor.ts",
@@ -269,7 +269,7 @@
   },
   {
    "file": "content/room.ts",
-   "lines": 1359,
+   "lines": 1376,
    "fanOut": 18,
    "fanIn": 53
   },
@@ -287,7 +287,7 @@
   },
   {
    "file": "content/floor-plan.ts",
-   "lines": 1254,
+   "lines": 1267,
    "fanOut": 5,
    "fanIn": 14
   },
@@ -322,6 +322,12 @@
    "fanIn": 30
   },
   {
+   "file": "content/floor-plan-ducts.ts",
+   "lines": 903,
+   "fanOut": 1,
+   "fanIn": 6
+  },
+  {
    "file": "apps/mesh-editor/inspector.ts",
    "lines": 901,
    "fanOut": 10,
@@ -344,12 +350,6 @@
    "lines": 857,
    "fanOut": 7,
    "fanIn": 1
-  },
-  {
-   "file": "content/floor-plan-ducts.ts",
-   "lines": 850,
-   "fanOut": 1,
-   "fanIn": 6
   },
   {
    "file": "apps/terminal-editor/index.ts",
@@ -549,6 +549,7 @@
   "main.ts ⇢ apps/studio-test.ts",
   "main.ts ⇢ apps/studio.ts",
   "main.ts ⇢ loading/texture-store.ts",
+  "rendering/capsule-loader.ts ⇢ rendering/capsule-visual.ts",
   "rendering/floor-lines-loader.ts ⇢ rendering/floor-lines.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-10.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-11.ts",
@@ -582,8 +583,8 @@
  ],
  "reach": {
   "game": {
-   "modules": 187,
-   "lines": 37563,
+   "modules": 190,
+   "lines": 38124,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -617,6 +618,7 @@
     "content/asset-kit.ts",
     "content/campaign-manifest.ts",
     "content/capability-catalog.ts",
+    "content/capsule.ts",
     "content/collision-bodies.ts",
     "content/console-faces.ts",
     "content/door-swing.ts",
@@ -672,6 +674,7 @@
     "rendering/animation/binder.ts",
     "rendering/animation/view-cone.ts",
     "rendering/bd-tones.ts",
+    "rendering/capsule-loader.ts",
     "rendering/casts-shadow.ts",
     "rendering/console/face-painter.ts",
     "rendering/console/paint.ts",
@@ -732,6 +735,7 @@
     "runtime/animation/engine.ts",
     "runtime/announcements.ts",
     "runtime/capabilities.ts",
+    "runtime/capsules.ts",
     "runtime/checkpoint.ts",
     "runtime/console-screen.ts",
     "runtime/consoles.ts",
@@ -776,8 +780,8 @@
    ]
   },
   "player": {
-   "modules": 188,
-   "lines": 39653,
+   "modules": 191,
+   "lines": 40280,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -817,6 +821,7 @@
     "content/campaign/levels-room.ts",
     "content/campaign/rooms.ts",
     "content/capability-catalog.ts",
+    "content/capsule.ts",
     "content/collision-bodies.ts",
     "content/console-faces.ts",
     "content/door-swing.ts",
@@ -867,6 +872,7 @@
     "rendering/animation/binder.ts",
     "rendering/animation/view-cone.ts",
     "rendering/bd-tones.ts",
+    "rendering/capsule-loader.ts",
     "rendering/casts-shadow.ts",
     "rendering/console/face-painter.ts",
     "rendering/console/paint.ts",
@@ -927,6 +933,7 @@
     "runtime/animation/engine.ts",
     "runtime/announcements.ts",
     "runtime/capabilities.ts",
+    "runtime/capsules.ts",
     "runtime/checkpoint.ts",
     "runtime/console-screen.ts",
     "runtime/consoles.ts",
@@ -971,8 +978,8 @@
    ]
   },
   "lab": {
-   "modules": 197,
-   "lines": 41667,
+   "modules": 200,
+   "lines": 42307,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1017,6 +1024,7 @@
     "content/answers.ts",
     "content/asset-kit.ts",
     "content/capability-catalog.ts",
+    "content/capsule.ts",
     "content/collision-bodies.ts",
     "content/console-faces.ts",
     "content/door-swing.ts",
@@ -1074,6 +1082,7 @@
     "rendering/animation/binder.ts",
     "rendering/animation/view-cone.ts",
     "rendering/bd-tones.ts",
+    "rendering/capsule-loader.ts",
     "rendering/casts-shadow.ts",
     "rendering/console/face-painter.ts",
     "rendering/console/paint.ts",
@@ -1133,6 +1142,7 @@
     "runtime/animation/engine.ts",
     "runtime/announcements.ts",
     "runtime/capabilities.ts",
+    "runtime/capsules.ts",
     "runtime/console-screen.ts",
     "runtime/consoles.ts",
     "runtime/drive-feel.ts",
@@ -1176,7 +1186,7 @@
   },
   "studio2d": {
    "modules": 77,
-   "lines": 18012,
+   "lines": 18051,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1259,8 +1269,8 @@
    ]
   },
   "benchmark": {
-   "modules": 171,
-   "lines": 36198,
+   "modules": 174,
+   "lines": 36756,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1291,6 +1301,7 @@
     "content/answers.ts",
     "content/asset-kit.ts",
     "content/capability-catalog.ts",
+    "content/capsule.ts",
     "content/collision-bodies.ts",
     "content/console-faces.ts",
     "content/door-swing.ts",
@@ -1336,6 +1347,7 @@
     "rendering/animation/binder.ts",
     "rendering/animation/view-cone.ts",
     "rendering/bd-tones.ts",
+    "rendering/capsule-loader.ts",
     "rendering/casts-shadow.ts",
     "rendering/console/face-painter.ts",
     "rendering/console/paint.ts",
@@ -1395,6 +1407,7 @@
     "runtime/animation/engine.ts",
     "runtime/announcements.ts",
     "runtime/capabilities.ts",
+    "runtime/capsules.ts",
     "runtime/console-screen.ts",
     "runtime/consoles.ts",
     "runtime/drive-feel.ts",
@@ -1437,8 +1450,8 @@
    ]
   },
   "session": {
-   "modules": 167,
-   "lines": 35609,
+   "modules": 170,
+   "lines": 36167,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1467,6 +1480,7 @@
     "content/answers.ts",
     "content/asset-kit.ts",
     "content/capability-catalog.ts",
+    "content/capsule.ts",
     "content/collision-bodies.ts",
     "content/console-faces.ts",
     "content/door-swing.ts",
@@ -1510,6 +1524,7 @@
     "rendering/animation/binder.ts",
     "rendering/animation/view-cone.ts",
     "rendering/bd-tones.ts",
+    "rendering/capsule-loader.ts",
     "rendering/casts-shadow.ts",
     "rendering/console/face-painter.ts",
     "rendering/console/paint.ts",
@@ -1569,6 +1584,7 @@
     "runtime/animation/engine.ts",
     "runtime/announcements.ts",
     "runtime/capabilities.ts",
+    "runtime/capsules.ts",
     "runtime/console-screen.ts",
     "runtime/consoles.ts",
     "runtime/drive-feel.ts",
@@ -5342,6 +5358,10 @@
      "kind": "static"
     },
     {
+     "to": "rendering/capsule-loader.ts",
+     "kind": "static"
+    },
+    {
      "to": "runtime/families.ts",
      "kind": "static"
     },
@@ -5875,6 +5895,10 @@
    "file": "apps/session-hud.ts",
    "imports": [
     {
+     "to": "content/capsule.ts",
+     "kind": "static"
+    },
+    {
      "to": "content/room.ts",
      "kind": "type"
     },
@@ -6023,6 +6047,10 @@
     {
      "to": "runtime/animation/engine.ts",
      "kind": "type"
+    },
+    {
+     "to": "content/capsule.ts",
+     "kind": "static"
     },
     {
      "to": "runtime/replay.ts",
@@ -7524,6 +7552,15 @@
     {
      "to": "content/robot-modes.ts",
      "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/capsule.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
     }
    ]
   },
@@ -10421,6 +10458,36 @@
    ]
   },
   {
+   "file": "rendering/capsule-loader.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/capsule-visual.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/capsule-visual.ts",
+     "kind": "dynamic"
+    }
+   ]
+  },
+  {
+   "file": "rendering/capsule-visual.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/bd-tones.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
    "file": "rendering/casts-shadow.ts",
    "imports": [
     {
@@ -11797,6 +11864,10 @@
      "kind": "type"
     },
     {
+     "to": "content/capsule.ts",
+     "kind": "static"
+    },
+    {
      "to": "content/light-budget.ts",
      "kind": "static"
     },
@@ -12309,6 +12380,18 @@
      "kind": "static"
     },
     {
+     "to": "rendering/capsule-loader.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/capsule.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/capsule-visual.ts",
+     "kind": "type"
+    },
+    {
      "to": "rendering/debug-layers.ts",
      "kind": "type"
     },
@@ -12425,6 +12508,19 @@
     },
     {
      "to": "content/level-settings.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "runtime/capsules.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/capsule.ts",
      "kind": "static"
     }
    ]
@@ -13237,6 +13333,14 @@
    "imports": [
     {
      "to": "content/door-swing.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/capsule.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/capsules.ts",
      "kind": "static"
     },
     {

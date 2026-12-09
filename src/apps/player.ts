@@ -8,6 +8,7 @@ import { loadKitAssets } from '../rendering/kit/decor-lots';
 import { graphicsProfile, layout } from './layout';
 import { initialProfile, ProfileAdvisor, type GraphicsProfile, type ProfileSource } from '../core/profile-advisor';
 import { hasFloorLines, loadFloorLines, startSession } from './session';
+import { hasCapsule, loadCapsuleVisual } from '../rendering/capsule-loader';
 
 /** The families of mechanisms a visit uses (lot OP-1, docs/61), loaded by the game before `mountPlayer`. */
 export { loadFamilies } from '../runtime/families';
@@ -226,6 +227,8 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
     await loadKitAssets(journey.roomDocuments.flatMap(room => room.entities.map(kitAssetFor))).catch(() => undefined);
     // The floor lines' module (docs/54), only for a visit that has some: without it, no line is drawn.
     if (journey.roomDocuments.some(hasFloorLines)) await loadFloorLines().catch(() => undefined);
+    // The workshop capsule's drawing (ADR 0148), only for a visit that has one.
+    if (journey.roomDocuments.some(hasCapsule)) await loadCapsuleVisual().catch(() => undefined);
     if (lifecycle.signal.aborted) return;
     try {
       session = startSession(stage, journey.active, undefined, transition, photo, sessionOptions);

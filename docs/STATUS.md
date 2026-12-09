@@ -17,7 +17,7 @@ Branche `claude/project-thread-fh8mqn`. Demande de greg ; [ADR 0144](adr/0144-no
   - `loading.spec.ts:248` (B03/B05) : le commit lu fait 8 caractères dans ce clone (`git rev-parse --short` = `cba42f01`), le test en attend 7 : propre à l'environnement, sans lien avec ces lots (bancs B03-B06 en cours de suppression par le fil des cartes d'exemple).
 - Unitaires en entier après corrections : 275 fichiers, 3 603 réussis, 2 ignorés ; typecheck, lint ; budget du jeu 404,4 ko.
 - Fusion de `main` (tracés TR-2 à TR-4, un seul lot déjà passé en entier sur sa branche) : unitaires en entier (276 fichiers, 3 619 réussis), typecheck, lint, budget 404,4 ko ; navigateur ciblé sur ce que la fusion croise (tracés, tubes, jeu, Player, ombres, réglages moteur, contour) : 36 réussis. Pas de seconde passe complète : la fusion n'ajoute qu'un lot vérifié, sans lien avec les profils.
-- **Seconde passe navigateur complète** (après fusion de `main` : cartes d'exemple EX-1 à EX-4, formes) : **358 réussis, 7 échecs** (1 h 36). Rejoués seuls : `agir-studio:1024` (bouton temporisé), `meshs-apparence:6`, `meshs-cout:5`, `player:296`, `terminals:39` réussis (charge) ; `loading:253` (B03/B05) propre au clone (hash de 8 caractères) ; `studio.spec.ts:126` (modèle temporisé) dépasse ses 30 s en rendu logiciel **aussi sur `main`** (réussi en 1,2 min avec un délai de 90 s), il réussit en CI. Fusion suivante de `main` (PM-1 à PM-8, déjà passés en entier sur leur branche) : unitaires en entier, typecheck, lint, graphe d'imports.
+- **Seconde passe navigateur complète** (après fusion de `main` : cartes d'exemple EX-1 à EX-4, formes) : **358 réussis, 7 échecs** (1 h 36). Rejoués seuls : `agir-studio:1024` (bouton temporisé), `meshs-apparence:6`, `meshs-cout:5`, `player:296`, `terminals:39` réussis (charge) ; `loading:253` (B03/B05) propre au clone (hash de 8 caractères) ; `studio.spec.ts:126` (modèle temporisé) dépasse ses 30 s en rendu logiciel **aussi sur `main`** (réussi en 1,2 min avec un délai de 90 s), il réussit en CI. Fusion suivante de `main` (PM-1 à PM-8, déjà passés en entier sur leur branche) : unitaires en entier, typecheck, lint, graphe d'imports. Puis fusion de `main` (capsule CA-1, PL-16, schéma v75) : unitaires en entier (283 fichiers, 3 659 réussis), budget 407,6 ko (OP-1 + capsule, plafond 416 → 408), navigateur ciblé sur ce qu'elle croise (voir le lot GR-4 pour la suite).
 
 ## Lot OP-4 : moins d'allocations dans les tests de collision (2026-12-09)
 
@@ -47,6 +47,20 @@ Branche `claude/project-thread-fh8mqn`. Étude : [docs/61](61-optimisation-et-re
 - Le schéma de l'état sauvegardé des terminaux passe dans `runtime/terminals-state.ts` : une sauvegarde se lit sans le moteur.
 - **Mesure** (build, gzip 9) : JavaScript initial du jeu **411,8 → 404,1 ko** ; le moteur des terminaux (10,2 ko gz) n'est téléchargé que pour une visite qui a des programmes (la campagne publiée n'en a pas). Plafond du jeu abaissé de 412 à 405 ko.
 - **Vérifications** : typecheck, lint, unitaires en entier (274 fichiers, 3 595 réussis, 2 ignorés), dont `tests/mechanism-families.test.ts` (3) et un test d'architecture (le moteur des terminaux hors du premier téléchargement) ; navigateur ciblé : `game-entry`, `game-export`, `player`, `terminals`, `terminal-editor` (21 réussis).
+
+## Lot CA-1 : capsule de départ de R-01 (2026-12-09)
+
+Branche `claude/project-thread-52t5xd` (depuis `asset/capsule-atelier-v4`). [docs/66](66-capsule-de-depart.md), [ADR 0148](adr/0148-capsule-de-depart-de-r01.md).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- Mécanisme `capsule` (schéma v74, migration identité) : R-01 démarre dans la capsule fermée, caméra de face et invite « Cliquez pour commencer ou avancez avec les commandes de déplacement. » ; le clic ou la première avance l'ouvre (totale ou façade seule), R-01 sort par la rampe ; la caméra habituelle reprend une fois dehors.
+- Recharge sur les deux contacts, à l'arrêt, prise sur la réserve de la capsule (100 000 unités par défaut), pleine en 8 s ; statut « Recharge en cours (réserve : N recharges) » ; réserve et phase dans l'instantané.
+- Lumière chaude sans ombre dans le budget des lumières, au tiers fermée, pleine ouverte. Dessin V4 (~110 triangles) chargé à la demande.
+- Catalogue « Départ et recharge de R-01 » : capsule de départ, station de recharge.
+- **Vérifications** : référence `node --test prototypes/capsule-atelier-v4/reference.test.mjs` (3 réussis) ; typecheck, lint, unitaires (276 fichiers, 3 638 réussis) ; `tests/capsule.test.ts` (11) ; navigateur ciblé `capsule.spec.ts` (2 réussis), captures fermée, à mi-ouverture et ouverte vérifiées ; graphe d'imports. Suite navigateur complète : CI de la PR.
+- **Budget du jeu** : 415,1 ko (plafond relevé 412 → 416 par l'ADR 0148) ; le dessin (2,2 ko) est à la demande.
+- Limites : pas de variante décor empilable, pas de vue robot à la sortie du mode façade, invite non réglable ; la réserve n'est gardée que par l'instantané de la salle.
 
 ## Lots PM-1 à PM-8 : « Logique du niveau », « Liens d'état », « Convertir en réaction », « Pourquoi ? », fiche de mémoire, « Je veux… » (2026-12-09)
 
@@ -186,6 +200,18 @@ Branche `claude/project-thread-4ocmgm`. [docs/59](59-onglet-meshs.md), [ADR 0142
 - Onglets d'assets dans l'en-tête de Meshs (6 au plus, onglets inactifs réduits à 20 pas d'annulation et 4 Mio), icône du type (pièce, assemblage, mécanisme), boîte de confirmation de l'atelier à la fermeture d'un onglet modifié et à la suppression d'un asset ; plus de `window.confirm` dans l'atelier.
 - « Ouvrir dans Meshs » sur un objet déjà ouvert retrouve son onglet.
 - **Vérifications** : typecheck, lint, `npm test` (264 fichiers, 3 539 réussis, 2 ignorés) ; `npm run build`, `npm run budget:game` (411,7 ko, inchangé), `import-graph --check` ; navigateur ciblé (build + preview) : tous les `meshs-*`, `mesh-config`, `construire-*` (52 tests) puis `construire-inspecteur` corrigé (l'objet déjà ouvert retrouve son onglet) et `meshs-tabs` : réussis.
+
+## Plan 2D : conduits tracés librement et habillages refaits (lot PL-16, schéma v75) (2026-12-09)
+
+Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3d, retour du concepteur du 2026-12-09 au matin.
+
+**État : implémenté et testé (unitaire et navigateur). Non qualifié sur matériel.**
+
+- **Murs percés** : `wallHoles` (floor-plan-ducts) ; les murs de `floorPlanEntities` se découpent autour de l'intérieur de chaque conduit qui les traverse ; plus de passage bas ajouté par l'outil Conduits. Refus restant : porte à battant ou coulissante sur le trajet (nommée), mur plus bas que le conduit.
+- **Bouts** : un bout posé sur un mur ou à moins de 50 cm avant est porté dans la pièce derrière.
+- **Embranchements** : clic toléré à 15 cm du conduit ; « Embranchement trop près d'un coude ou d'un bout » au lieu de « croise un autre conduit ».
+- **Habillages** : `DUCT_LOOKS` donne parois, toit et sol ; métal mat (le métal brillant restait noir sans reflets) ; `stone` et `brick` (schéma v75, `toV75` sans changement) ; « Lumière » cochée par défaut à la pose.
+- **Tests** : 4 unitaires (plan Appartement : chambre → séjour, porte à battant refusée, passage accepté ; bout ramené ; embranchement cliqué à côté), tests existants adaptés (plus de passage bas ajouté).
 
 ## Plan 2D : impasses qui téléportent (lot PL-14d, schéma v73) (2026-12-09)
 

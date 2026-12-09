@@ -26,6 +26,10 @@ import { adjustOrbit, defaultOrbit, EDITOR_LIMITS, interiorReach, orbitDirection
 import { robotDimensions } from '../runtime/robot';
 import { World } from '../runtime/world';
 import type { AnimationEngine, CameraPose } from '../runtime/animation/engine';
+import { capsuleIntroCamera, insideCapsule } from '../content/capsule';
+
+/** What the start capsule asks of the player (ADR 0148). */
+const CAPSULE_PROMPT = 'Cliquez pour commencer ou avancez avec les commandes de déplacement.';
 import { roomFingerprint, simulateTick, type ReplayEntry } from '../runtime/replay';
 import type { WorldAction } from '../runtime/world-snapshot';
 import { Metrics } from '../rendering/metrics';
@@ -745,10 +749,33 @@ export function startSession(
    */
   let previewTick: ((seconds: number) => void) | undefined;
   const previewClock = new EngineClock();
+  /** The start capsule's shot (ADR 0148), placed once. */
+  let introShot: { position: [number, number, number]; target: [number, number, number] } | undefined;
+  let introDone = false;
   /** The camera of the playing cinematic, when one frames the picture now. */
   function cinematicCamera() {
     if (options.editable) return studioCamera;
-    return world.animation?.cameraPose(cinematicPose) ? cinematicPose : undefined;
+    if (world.animation?.cameraPose(cinematicPose)) return cinematicPose;
+    // R-01 in its start capsule (ADR 0148): the picture faces the capsule while it opens and until
+    // R-01 has driven out of it; then the usual camera, behind R-01, takes over for good.
+    const start = world.capsules.start;
+    if (!start || introDone) return undefined;
+    if (!world.capsules.starting && !insideCapsule(start, world.player)) {
+      introDone = true;
+      return undefined;
+    }
+    if (!introShot) {
+      // In front of the capsule, brought closer when a wall stands between (the camera stays in the room).
+      const shot = capsuleIntroCamera(start);
+      const clear = world.obstruction(shot.target, shot.position, 0.1, start.id, 'camera');
+      const keep = clear < 1 ? Math.max(0.2, clear - 0.05) : 1;
+      introShot = { target: shot.target, position: shot.target.map((value, axis) => value + (shot.position[axis]! - value) * keep) as typeof shot.position };
+    }
+    cinematicPose.position = introShot.position;
+    cinematicPose.target = introShot.target;
+    cinematicPose.fov = 50;
+    cinematicPose.roll = 0;
+    return cinematicPose;
   }
   /** Control lock of the playing cinematic (`none` outside one). */
   const cinematicLock = () => (options.editable ? 'none' : world.animation?.cinematic?.lock ?? 'none');
@@ -1186,7 +1213,8 @@ export function startSession(
         clipTransitions = clips.transitions;
         expose('animationClips', clips.describe().filter(clip => !clip.ambient).map(clip => `${clip.id}:${clip.status}`).join(' '));
       }
-      const statusMessage = playing && (playing.camera || playing.lock !== 'none') ? `Cinématique${playing.skippable ? ' · Entrée : passer' : ''}` : statusLine(world, { firstPerson, captureFailed, photos: photo.revision, projecting: projector.on, projectionThrow: projector.throwRatio, gripNotice: gripNotice + capabilityNotice, target, targets: list });
+      const statusMessage = world.capsules.starting === 'closed' ? CAPSULE_PROMPT : world.capsules.starting === 'opening' ? 'Ouverture de la capsule…'
+        : playing && (playing.camera || playing.lock !== 'none') ? `Cinématique${playing.skippable ? ' · Entrée : passer' : ''}` : statusLine(world, { firstPerson, captureFailed, photos: photo.revision, projecting: projector.on, projectionThrow: projector.throwRatio, gripNotice: gripNotice + capabilityNotice, target, targets: list });
       if (statusShown !== statusMessage) status.textContent = statusShown = statusMessage;
       expose('target', target?.id ?? '');
       expose('targets', String(list.length));
@@ -1370,7 +1398,13 @@ export function startSession(
   canvas.addEventListener('pointerup', event => {
     // A click (no drag) on something in reach chooses it and opens its panel (play only).
     const click = drag && !drag.pan && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 6;
-    if (!click || editorCamera() || firstPerson || !readyToSimulate() || paused) return;
+    if (!click || editorCamera() || !readyToSimulate() || paused) return;
+    // The first click opens the start capsule (ADR 0148).
+    if (world.capsules.starting === 'closed') {
+      queue.push({ type: 'capsule-start' });
+      return;
+    }
+    if (firstPerson) return;
     const { origin, direction } = view.ray(event.clientX, event.clientY);
     let hit: { entity: Entity; distance: number } | undefined;
     const list = world.interactables();
