@@ -40,7 +40,7 @@ import { View, type EditLight } from '../rendering/view';
 import type { DebugLayers } from '../rendering/debug-layers';
 import { metricsLine, statusLine } from './session-hud';
 import { capturePhoto } from './session-photo';
-import { LENS, mountRobotViewHud } from './robot-view-hud';
+import { controlPresence, LENS, mountRobotViewHud } from './robot-view-hud';
 import { mountCapabilityHud } from './capability-hud';
 import { mountRobotModeHud } from './robot-mode-hud';
 import { robotModeRefusal, type RobotModeId } from '../content/robot-modes';
@@ -629,6 +629,8 @@ export function startSession(
     expose('capabilities', capabilityHud.describe());
   });
   /** In use on the session's side; `flush` delivers the changes at once (an input, not a tick). */
+  /** How a capability's control shows in the robot view (hidden, locked or usable). */
+  const presence = (id: CapabilityId) => controlPresence(capabilities.status(id), capabilities.isKnown(id), capabilities.isDefault(id));
   function presentActivity(flush = true) {
     capabilities.setActive('camera', firstPerson);
     capabilities.setActive('zoom', binoculars || (firstPerson && viewZoom < DEFAULT_VIEW_ZOOM));
@@ -1186,13 +1188,14 @@ export function startSession(
       robotHud.update({
         firstPerson, frame: photoFrame(size.width, size.height), zoom: viewZoom, projecting: projector.on,
         last: pictures.last || undefined, memory: pictures.memory || undefined, selected: photo.selected,
-        canMemorize: projector.canMemorize, roll: world.body.aim[2], keystone: projector.keystone, flip: projector.flip,
+        canMemorize: projector.canMemorize, keystone: projector.keystone, flip: projector.flip,
         disk: activeDisk ? {
           label: world.room.entities.find(entity => entity.id === activeDisk)?.label ?? activeDisk,
           index: projector.carriedDisks.indexOf(activeDisk), count: projector.carriedDisks.length, protected: !projector.canMemorize,
         } : undefined,
         undo: { last: projector.last?.previous !== undefined, memory: projector.memory?.previous !== undefined && projector.canMemorize },
-        camera: world.can('camera'), zoomable: world.can('zoom'), projector: world.can('projector'),
+        camera: presence('camera'), zoomable: presence('zoom'), projector: presence('projector'),
+        aim: world.body.aim, limits: ROBOT_MODES[world.body.mode].aim,
       });
       exposeNumbers('projectionAdjust', () => `${projector.keystone.join(',')}|${projector.flip.map(Number).join('')}`, ...projector.keystone, ...projector.flip.map(Number));
       const nextFrame = firstPerson ? `${size.width}x${size.height}` : '';
@@ -1428,7 +1431,12 @@ export function startSession(
     queue.push({ type: 'lamp' });
   }, { signal });
   canvas.addEventListener('wheel', event => {
-    if (firstPerson) return;
+    if (firstPerson) {
+      // Robot view: the wheel zooms the lens, anywhere on the view (silent when there is no zoom).
+      event.preventDefault();
+      if (presence('zoom') === 'ready') viewZoom = clamp(viewZoom + Math.sign(event.deltaY) * 3, LENS.min, LENS.max);
+      return;
+    }
     event.preventDefault();
     if (binoculars) zoom = Math.max(12, Math.min(38, zoom + Math.sign(event.deltaY) * 2));
     // Editor: zoom in proportion to the distance, so far and near views both react.

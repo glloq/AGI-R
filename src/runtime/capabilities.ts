@@ -77,6 +77,12 @@ export class RobotCapabilities {
     });
   }
 
+  /** Left at the engine default by the level and the campaign: usable, but out of the bar. */
+  isDefault(id: CapabilityId) {
+    const { sources, campaign, start } = this.setup;
+    return (sources?.[id] ?? campaign?.[id]) === undefined && !start?.[id]?.faulty;
+  }
+
   isKnown(id: CapabilityId) {
     return this.known.has(id);
   }

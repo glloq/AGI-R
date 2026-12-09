@@ -22,12 +22,34 @@ test('vue robot : obturateur et zoom, tête penchée, projecteur, photo gardée 
   const projector = page.locator('[data-robot-projector]');
   await expect(shutter).toBeVisible();
   await expect(projector).toBeDisabled();
-  // Zoom with the ring around the shutter.
-  const ring = page.locator('[data-robot-zoom]');
+  // Zoom with the vertical slider under the shutter: a click near its top zooms in, the wheel too.
+  const slider = page.locator('[data-robot-zoom]');
   const before = Number(await canvas.getAttribute('data-view-zoom'));
-  await ring.hover({ position: { x: 8, y: 46 } });
+  await slider.hover();
   await page.mouse.wheel(0, -100);
   await expect.poll(async () => Number(await canvas.getAttribute('data-view-zoom'))).toBeLessThan(before);
+  const sliderBox = (await slider.boundingBox())!;
+  await page.mouse.click(sliderBox.x + sliderBox.width / 2, sliderBox.y + 24);
+  await expect.poll(async () => Number(await canvas.getAttribute('data-view-zoom'))).toBeLessThan(16);
+  await expect(slider).toHaveAttribute('aria-valuetext', /^[34],\d ×$/);
+  // The wheel anywhere on the view zooms out again.
+  const view = (await canvas.boundingBox())!;
+  await page.mouse.move(view.x + view.width / 2, view.y + view.height / 2);
+  for (let turn = 0; turn < 20; turn++) await page.mouse.wheel(0, 100);
+  await expect.poll(async () => Number(await canvas.getAttribute('data-view-zoom'))).toBeGreaterThan(60);
+  // The head dial, at the top centre: the head turned to the right shows on it.
+  const head = page.locator('[data-robot-head]');
+  await expect(head).toBeVisible();
+  await expect(head).toHaveAttribute('data-head-aim', '0,0,0');
+  await expect(head.locator('[data-robot-lean="0"]')).toHaveText('Tête droite');
+  await canvas.focus();
+  for (let step = 0; step < 3; step++) await page.keyboard.press('Digit4');
+  await expect.poll(async () => Number((await head.getAttribute('data-head-aim'))!.split(',')[0])).toBeGreaterThan(15);
+  await expect(head.locator('[data-robot-lean="0"]')).toHaveText(/^\d+° à gauche$/);
+  const headBox = (await head.boundingBox())!;
+  expect(Math.abs(headBox.x + headBox.width / 2 - (view.x + view.width / 2))).toBeLessThan(4);
+  for (let step = 0; step < 3; step++) await page.keyboard.press('Digit3');
+  await expect(head).toHaveAttribute('data-head-aim', /^0,/);
   // Lean the head right, then straighten it.
   await page.locator('[data-robot-lean="1"]').click();
   await expect.poll(async () => Number((await canvas.getAttribute('data-head-aim'))!.split(',')[2])).toBeGreaterThan(0.1);
@@ -71,7 +93,33 @@ test('vue robot : obturateur et zoom, tête penchée, projecteur, photo gardée 
   await page.keyboard.press('KeyQ');
   await expect(canvas).toHaveAttribute('data-view-mode', 'orbit');
   await expect(shutter).toBeHidden();
+  await expect(page.locator('[data-robot-head]')).toBeHidden();
   await expect(page.locator('button[data-photo-slot="last"]')).toBeVisible();
+});
+
+test('vue robot : appareil, zoom et projecteur selon le niveau (caché, cadenas, utilisable)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 120_000 : 45_000);
+  // The camera waits for its floppy (known: padlock), the zoom is not known yet (hidden), the projector is a default (usable).
+  await openTestRoom(page, fixtureRoom('salles/capacites'), { start: 'sandbox' });
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await canvas.focus();
+  await page.keyboard.press('KeyQ');
+  await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
+  const shutter = page.locator('[data-robot-shutter]');
+  await expect(shutter).toBeVisible();
+  await expect(shutter).toHaveAttribute('data-presence', 'locked');
+  await expect(shutter).toBeDisabled();
+  await expect(shutter.locator('.control-lock')).toBeVisible();
+  await expect(page.locator('[data-robot-zoom]')).toBeHidden();
+  await expect(page.locator('[data-robot-projector]')).toHaveAttribute('data-presence', 'ready');
+  // No zoom: the wheel leaves the lens as it is.
+  const before = await canvas.getAttribute('data-view-zoom');
+  const view = (await canvas.boundingBox())!;
+  await page.mouse.move(view.x + view.width / 2, view.y + view.height / 2);
+  await page.mouse.wheel(0, -300);
+  await page.waitForTimeout(200);
+  await expect(canvas).toHaveAttribute('data-view-zoom', before!);
 });
 
 test('saut chargé : appui court = petit saut, trois secondes d’appui = saut d’environ 45 cm', async ({ page }) => {
