@@ -8,9 +8,20 @@ type Vec3 = [number, number, number];
 
 /**
  * The six faces of a surfaced entity box, each with its own material. The box is the collision
- * box (world axes), so painting follows the collider exactly. Triangles are wound outward.
+ * box (world axes), so painting follows the collider exactly. Triangles are wound outward. With
+ * colliders (a duct's shell, PL-18), each collision box is painted instead of the whole box.
  */
-export function surfacePatches(entity: Pick<Entity, 'surface' | 'size' | 'position'>): FacePatch[] {
+export function surfacePatches(entity: Pick<Entity, 'surface' | 'size' | 'position'> & { readonly colliders?: Entity['colliders'] }): FacePatch[] {
+  if (!entity.colliders) return boxPatches(entity, [0, 0, 0]);
+  return entity.colliders.flatMap(({ min, max }) => {
+    const offset = [0, 1, 2].map(axis => ((min[axis]! + max[axis]!) / 2 - 0.5) * entity.size[axis]!) as Vec3;
+    const size = [0, 1, 2].map(axis => (max[axis]! - min[axis]!) * entity.size[axis]!) as Vec3;
+    return boxPatches({ surface: entity.surface, size, position: entity.position.map((value, axis) => value + offset[axis]!) as Vec3 }, offset);
+  });
+}
+
+/** The faces of one box (`entity`, world centre), positions relative to that centre plus `offset`. */
+function boxPatches(entity: Pick<Entity, 'surface' | 'size' | 'position'>, offset: Vec3): FacePatch[] {
   const patches: FacePatch[] = [];
   const half = entity.size.map(value => value / 2) as Vec3;
   for (const face of Object.keys(layout) as Face[]) {
@@ -41,7 +52,7 @@ export function surfacePatches(entity: Pick<Entity, 'surface' | 'size' | 'positi
     const faceSize = [entity.size[u]!, entity.size[v]!] as const;
     for (const index of [0, 1, 2, 0, 2, 3]) {
       const point = corners[index]!;
-      positions.push(...point);
+      positions.push(point[0] + offset[0], point[1] + offset[1], point[2] + offset[2]);
       normals.push(...normal);
       // Same placement as the « Placement de la texture » preview (content/uv.ts).
       uvs.push(...faceUv(face, { local: [point[u]!, point[v]!], world: [point[u]! + entity.position[u]!, point[v]! + entity.position[v]!] },
