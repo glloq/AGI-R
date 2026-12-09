@@ -1,0 +1,243 @@
+// « Logique du niveau » (docs/62, lot PM-1) : dans « Automatiser », la colonne de gauche liste tout
+// ce qui programme le niveau (réactions, câblage, animations, terminal, mémoires, messages,
+// objectifs), se filtre sur l'objet choisi et ouvre chaque ligne là où elle se modifie.
+import { expect, test, type Page } from '@playwright/test';
+import { fixtureRoom, frameSelection, openTestRoom, selectEntity } from './helpers';
+
+async function openAutomatiser(page: Page, scene: string) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openTestRoom(page, fixtureRoom(`salles/${scene}`), { atelier: 'automatiser', start: 'sandbox' });
+  await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
+}
+
+test('logique du niveau : liste de tout ce qui programme le niveau, filtre par objet, lignes ouvertes au bon endroit', async ({ page }) => {
+  await openAutomatiser(page, 'reactions');
+  const index = page.locator('[data-logic-index]');
+  const tab = page.locator('[data-left-tab="logic"]');
+  // L'atelier s'ouvre sur « Logique » ; l'arborescence reste un onglet.
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+  await expect(index).toBeVisible();
+  await expect(page.locator('[data-scene-tree]')).toBeHidden();
+  await expect(index.locator('[data-logic-section]')).toHaveCount(4);
+  await expect(index.locator('[data-logic-section="reaction"] [data-logic-line]')).toHaveCount(6);
+  await expect(index.locator('[data-logic-section="memory"] [data-logic-line]')).toHaveCount(2);
+  await expect(index.locator('[data-logic-line="message:alarme"]')).toContainText('envoyé par réaction « Alarme » · reçu par réaction « Message d’alarme »');
+  await expect(index.locator('[data-logic-warnings]')).toBeHidden();
+
+  // Une réaction s'ouvre dans sa fiche ; une mémoire dans la sienne.
+  await index.locator('[data-logic-line="reaction:open-hall"]').click();
+  await expect(page.locator('[data-rx-card] [data-rx-sentence]')).toContainText('Interrupteur du sas');
+  await index.locator('[data-logic-line="memory:presses"]').click();
+  await expect(page.locator('[data-rx-memory="presses"]')).toHaveAttribute('aria-current', 'true');
+
+  // La recherche garde les lignes qui en parlent.
+  await index.locator('[data-logic-search]').fill('alarme');
+  await expect(index.locator('[data-logic-line="reaction:alarm"]')).toBeVisible();
+  await expect(index.locator('[data-logic-line="message:alarme"]')).toBeVisible();
+  await expect(index.locator('[data-logic-line="memory:alarm-raised"]')).toBeVisible();
+  await expect(index.locator('[data-logic-line="reaction:open-hall"]')).toHaveCount(0);
+  await index.locator('[data-logic-search]').fill('');
+
+  // Un objet choisi : « Le commandent », « Il déclenche », et la liste filtrée sur lui.
+  await selectEntity(page, 'hall-switch');
+  const summary = index.locator('[data-logic-summary]');
+  await expect(summary).toBeVisible();
+  await expect(summary.locator('[data-logic-role="listens"] [data-logic-line]')).toHaveText([/Ouvrir le sas/]);
+  await expect(index.locator('[data-logic-sections] [data-logic-line]')).toHaveCount(1);
+  // Décocher « Seulement… » rend la vue d'ensemble.
+  await index.locator('[data-logic-only]').uncheck();
+  await expect(summary).toBeHidden();
+  await expect(index.locator('[data-logic-sections] [data-logic-line]')).toHaveCount(13);
+  await index.locator('[data-logic-only]').check();
+
+  // Un objet que rien ne programme : deux façons de commencer.
+  const free = await page.evaluate(() => {
+    const ids = [...document.querySelectorAll<HTMLElement>('[data-tree-item]')].map(item => item.dataset.treeItem!);
+    return ids.find(id => id.startsWith('free') || id.includes('libre')) ?? '';
+  });
+  if (free) {
+    await selectEntity(page, free);
+    await expect(summary).toContainText('Rien ne programme encore cet objet.');
+  }
+
+  // Le choix d'onglet est retenu ; en quittant l'atelier, la colonne revient à l'arborescence.
+  await page.locator('[data-left-tab="tree"]').click();
+  await expect(page.locator('[data-scene-tree]')).toBeVisible();
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Construire' }).click();
+  await expect(page.locator('.studio-shell')).not.toHaveAttribute('data-automate', /./);
+  await expect(tab).toBeHidden();
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Automatiser' }).click();
+  await expect(page.locator('[data-left-tab="tree"]')).toHaveAttribute('aria-selected', 'true');
+  await tab.click();
+});
+
+test('logique du niveau : une règle du câblage s’ouvre dans « Câblage avancé »', async ({ page }) => {
+  await openAutomatiser(page, 'automates');
+  const index = page.locator('[data-logic-index]');
+  if (await page.locator('[data-left-tab="logic"]').getAttribute('aria-selected') !== 'true') await page.locator('[data-left-tab="logic"]').click();
+  const rules = index.locator('[data-logic-section="rule"] [data-logic-line]');
+  await expect(rules.first()).toBeVisible();
+  await page.locator('[data-auto-view="reactions"]').click();
+  await expect(page.locator('[data-auto-dock]')).toHaveAttribute('data-view', 'reactions');
+  await rules.first().click();
+  await expect(page.locator('[data-auto-dock]')).toHaveAttribute('data-view', 'wiring');
+  await expect(page.locator('[data-auto-rules]')).toBeVisible();
+});
+
+test('liens d’état : « … tant que … » écrit depuis « Réactions », relu, supprimé, annulé', async ({ page }) => {
+  await openAutomatiser(page, 'reactions');
+  const status = page.locator('[data-auto-message]');
+  await page.locator('[data-rx-tab="links"]').click();
+  await expect(page.locator('[data-rx-count="links"]')).toHaveText('0');
+  await page.locator('[data-rx-link-new]').click();
+  const card = page.locator('[data-rx-link-card="new"]');
+  await expect(card.locator('[data-rx-link-create]')).toBeDisabled();
+  // L'entrée tenue par une réaction (la porte du sas) n'est pas offerte : un seul maître par entrée.
+  await expect(card.locator('[data-key="link-target"] option[value="hall-door/in"]')).toHaveCount(0);
+  await card.locator('[data-key="link-target"]').selectOption('free-door/in');
+  await card.locator('[data-key="link-source-0"]').selectOption('alarm-plate');
+  await expect(card.locator('[data-key="link-state-0"]')).toHaveValue('on');
+  await card.locator('[data-rx-link-create]').click();
+  await expect(status).toContainText('Lien d’état créé');
+  await expect(page.locator('[data-rx-count="links"]')).toHaveText('1');
+  await expect(page.locator('[data-rx-link-sentence]')).toHaveText('Ouvrir « Porte libre », tant que « Plaque d’alarme » est actif.');
+  // « Logique du niveau » le range avec le câblage, avec le même mot.
+  await expect(page.locator('[data-logic-line="rule:free-door/in"]')).toContainText('tant que « Plaque d’alarme » est actif');
+  // Deux conditions, « au moins une » : une porte logique en coulisses, toujours relue en une phrase.
+  await page.locator('[data-rx-link-new]').click();
+  await card.locator('[data-key="link-target"]').selectOption('free-lamp/in');
+  await card.locator('[data-key="link-source-0"]').selectOption('free-switch');
+  await card.locator('[data-rx-link-more]').click();
+  await card.locator('[data-key="link-source-1"]').selectOption('alarm-plate');
+  await card.locator('[data-key="link-join"]').selectOption('or');
+  await card.locator('[data-rx-link-create]').click();
+  await expect(page.locator('[data-rx-count="links"]')).toHaveText('2');
+  await expect(page.locator('[data-rx-link-sentence]')).toContainText('Allumer « Voyant libre »');
+  await expect(page.locator('[data-rx-link-sentence]')).toContainText('ou');
+  // Supprimer, puis Ctrl+Z.
+  await page.locator('[data-rx-link-delete]').click();
+  await expect(page.locator('[data-rx-count="links"]')).toHaveText('1');
+  await page.locator('[data-edit-undo]').click();
+  await expect(page.locator('[data-rx-count="links"]')).toHaveText('2');
+  // « Câblage avancé » ouvre la règle.
+  await page.locator('[data-rx-link="free-door/in"]').click();
+  await page.locator('[data-rx-link-open]').click();
+  await expect(page.locator('[data-auto-dock]')).toHaveAttribute('data-view', 'wiring');
+  await expect(page.locator('[data-auto-rules]')).toBeVisible();
+});
+
+test('convertir en réaction : une règle « pendant 4 s » et une bascule deviennent des réactions', async ({ page }) => {
+  await openAutomatiser(page, 'automates');
+  const index = page.locator('[data-logic-index]');
+  if (await page.locator('[data-left-tab="logic"]').getAttribute('aria-selected') !== 'true') await page.locator('[data-left-tab="logic"]').click();
+  // Depuis « Logique » : la règle s'ouvre dans « Règles », « Convertir en réaction » écrit la réaction et l'ouvre.
+  await index.locator('[data-logic-line="rule:pulse-door/in"]').click();
+  await expect(page.locator('[data-auto-rules]')).toBeVisible();
+  await page.locator('[data-auto-convert]').click();
+  await expect(page.locator('[data-auto-dock]')).toHaveAttribute('data-view', 'reactions');
+  await expect(page.locator('[data-rx-card] [data-rx-sentence]')).toContainText('Plaque de la porte');
+  await expect(page.locator('[data-auto-message]')).toContainText('convertie en réaction');
+  await expect(index.locator('[data-logic-line="rule:pulse-door/in"]')).toHaveCount(0);
+  await expect(index.locator('[data-logic-section="reaction"] [data-logic-line]')).toHaveCount(1);
+  // Depuis « Liens d'état » : le voyant à bascule.
+  await page.locator('[data-rx-tab="links"]').click();
+  await page.locator('[data-rx-link="flip-lamp/in"]').click();
+  await page.locator('[data-rx-link-convert]').click();
+  await expect(page.locator('[data-rx-card] [data-rx-sentence]')).toContainText('Basculer');
+  await expect(index.locator('[data-logic-section="reaction"] [data-logic-line]')).toHaveCount(2);
+  // Ctrl+Z rend la règle.
+  await page.locator('[data-edit-undo]').click();
+  await expect(index.locator('[data-logic-section="reaction"] [data-logic-line]')).toHaveCount(1);
+  await expect(index.locator('[data-logic-line="rule:flip-lamp/in"]')).toBeVisible();
+});
+
+test('« Pourquoi ? » à travers les réactions : la porte est expliquée par la réaction et l’action qui l’ont ouverte', async ({ page }) => {
+  await openAutomatiser(page, 'reactions');
+  await page.locator('[data-rx-reaction="open-hall"]').click();
+  await page.locator('[data-rx-card] [data-rx-try]').click();
+  await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'test');
+  // La porte s'ouvre une seconde après le voyant : on attend qu'elle le soit.
+  await expect(page.locator('[data-rx-log]')).toContainText('Ouvrir « Porte du sas »', { timeout: 10_000 });
+  await page.locator('[data-open-why]').click();
+  const dialog = page.locator('[data-why-dialog]');
+  await expect(dialog).toBeVisible();
+  await dialog.locator('[data-why-target]').selectOption('hall-door');
+  await expect(dialog.locator('[data-why-reactions]')).toContainText('par la réaction « Ouvrir le sas » : Ouvrir « Porte du sas »');
+});
+
+test('« Je veux… » : du besoin à l’outil, depuis la fiche vide de « Réactions »', async ({ page }) => {
+  await openAutomatiser(page, 'reactions');
+  const wants = page.locator('[data-rx-wants]');
+  await expect(wants.locator('[data-rx-want]')).toHaveCount(7);
+  await wants.locator('[data-rx-want="link"] button').click();
+  await expect(page.locator('[data-rx-link-card="new"]')).toBeVisible();
+});
+
+test('fiche d’une mémoire : écrite par, lue par, à travers les ateliers', async ({ page }) => {
+  await openAutomatiser(page, 'reactions');
+  await page.locator('[data-logic-line="memory:alarm-raised"]').click();
+  await expect(page.locator('[data-rx-memory-chain]')).toHaveText('écrite par réaction « Alarme » ; lue par les objectifs.');
+});
+
+test('copier une logique : la réaction du sas copiée pour les objets libres, ses actions collées ailleurs', async ({ page }) => {
+  await openAutomatiser(page, 'reactions');
+  await page.locator('[data-logic-line="reaction:open-hall"]').click();
+  const card = page.locator('[data-rx-card]');
+  await card.locator('[data-rx-retarget-open]').click();
+  const box = card.locator('[data-rx-retarget]');
+  await box.locator('[data-rx-retarget-from="hall-switch"]').selectOption('free-switch');
+  await box.locator('[data-rx-retarget-from="hall-lamp"]').selectOption('free-lamp');
+  await box.locator('[data-rx-retarget-from="hall-door"]').selectOption('free-door');
+  await box.locator('[data-rx-retarget-create]').click();
+  await expect(card.locator('[data-key="label"]')).toHaveValue('Ouvrir le sas (Interrupteur libre, Voyant libre, Porte libre)');
+  await expect(card.locator('[data-rx-sentence]')).toContainText('Interrupteur libre');
+  await expect(card.locator('[data-rx-sentence]')).toContainText('Porte libre');
+  await expect(card.locator('[data-rx-sentence]')).not.toContainText('du sas');
+  // Copier les actions de « Faire », les coller dans « Intro » ; Ctrl+Z revient.
+  await card.locator('[data-rx-copy-steps]').click();
+  await page.locator('[data-logic-line="reaction:intro"]').click();
+  await expect(card.locator('[data-key="label"]')).toHaveValue('Intro');
+  await expect(card.locator('[data-rx-step]')).toHaveCount(1);
+  await card.locator('[data-key="do.paste"]').click();
+  await expect(card.locator('[data-rx-step]')).toHaveCount(8);
+  await page.keyboard.press('Control+z');
+  await expect(card.locator('[data-rx-step]')).toHaveCount(1);
+});
+
+test('clic droit dans la vue : « Le commander… » et « Ce qui le commande » sur l’objet visé ; un glisser droit ne l’ouvre pas', async ({ page }) => {
+  await openAutomatiser(page, 'reactions');
+  await page.locator('[data-left-tab="tree"]').click();
+  await selectEntity(page, 'free-door');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await frameSelection(page);
+  // Le point de la vue où se trouve la porte : l'ancre de la sélection, une fois la caméra posée.
+  let previous = '';
+  await expect.poll(async () => {
+    const now = await canvas.getAttribute('data-edit-anchor') ?? '';
+    const stable = now === previous && /^\d+,\d+$/.test(now);
+    previous = now;
+    return stable;
+  }, { intervals: [700], timeout: 15_000 }).toBe(true);
+  const [x, y] = previous.split(',').map(Number) as [number, number];
+  const point = { x, y };
+  const menu = page.locator('[data-view-menu]');
+  await selectEntity(page, '');
+  await page.mouse.click(x, y, { button: 'right' });
+  await expect(canvas).toHaveAttribute('data-edit-selection', 'free-door');
+  await expect(menu.locator('.view-menu-title')).toHaveText('Porte libre');
+  await expect(menu.locator('[data-view-menu-item]')).toHaveText(['Le commander…', 'Ce qui le commande, ce qu’il déclenche']);
+  await menu.locator('[data-view-menu-item="do"]').click();
+  await expect(menu).toBeHidden();
+  await expect(page.locator('[data-rx-card] [data-key="label"]')).toHaveValue('Commander Porte libre');
+  // « Ce qui le commande » : « Logique du niveau », filtrée sur la porte.
+  await page.mouse.click(point.x, point.y, { button: 'right' });
+  await menu.locator('[data-view-menu-item="logic"]').click();
+  await expect(page.locator('[data-logic-index]')).toBeVisible();
+  await expect(page.locator('[data-logic-summary]')).toContainText('Commander Porte libre');
+  // Un glisser du bouton droit tourne la caméra, sans menu.
+  await page.mouse.move(point.x, point.y);
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(point.x + 60, point.y - 20, { steps: 5 });
+  await page.mouse.up({ button: 'right' });
+  await expect(menu).toBeHidden();
+});
