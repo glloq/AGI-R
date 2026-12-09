@@ -6,10 +6,39 @@ Branche `claude/project-thread-p09wyg`. Étude et questions de retour : [docs/63
 
 **État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
 
-- Schéma de salle v71 : `rooms[].light` du plan (néons froids, chaud, secours rouge, pénombre, noir complet). Les lampes de la pièce suivent le mode ; l'ambiance de la pièce est teintée au sommet (`agiDarkTints`, `vec3` au lieu d'un `float`, même boucle). Liste « Éclairage » dans la barre de pièce du plan 2D.
+- Schéma de salle v72 : `rooms[].light` du plan (néons froids, chaud, secours rouge, pénombre, noir complet). Les lampes de la pièce suivent le mode ; l'ambiance de la pièce est teintée au sommet (`agiDarkTints`, `vec3` au lieu d'un `float`, même boucle). Liste « Éclairage » dans la barre de pièce du plan 2D.
 - Cartes `complexe` (six salles, six éclairages, câbles, tuyaux, lignes au sol, sol surélevé, conduits jumeaux avec téléportation, terminal, réactions, ambiances « Animer ») et `noir` (aucune lampe : lampe du robot, lueur des commandes, câble de signal guide), jouées de bout en bout dans `tests/maps.test.ts`. Elles s'ajoutent au catalogue ; les anciennes scènes partent au lot EX-4 (décision de greg : tout supprimer, tests compris).
 - Helper e2e `openTestRoom(page, room)` / `fixtureRoom(name)` : charge une salle de test par « Charger » sans passer par le catalogue.
 - Budget du jeu : 412,0 ko (plafond 412) ; les teintes vivent dans `room-rects.ts` (module déjà chargé par le jeu) pour ne pas ajouter de fichier initial.
+## Lot TR-4 : balisage allumé par un signal (2026-12-09)
+
+Branche `claude/project-thread-hg0dmk`. [docs/60 § 8](60-traces-points-3d-et-generations.md).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel, lisibilité mesurée à l'image). Non qualifié sur matériel.**
+
+- `signal` sur un balisage : faible (18 %) éteint, allumé actif, clignotant si temporaire ; un maillage non éclairé chacun ; 8 tracés de signal au plus par salle, câbles compris.
+- Tests : `tests/barriers.test.ts` (limite), `tests/e2e/construire-bordures.spec.ts` (0 → ~12 900 pixels verts).
+
+## Lot TR-3 : balisage lumineux — veilleuses et bandeau LED (2026-12-09)
+
+Branche `claude/project-thread-hg0dmk`. [docs/60 § 7](60-traces-points-3d-et-generations.md), schéma v71 (avec TR-2).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Coût mesuré en triangles ; images par seconde non qualifiées sur matériel.**
+
+- Profil de tracé `glow` (veilleuses espacées, bandeau), un maillage non éclairé pour toute la salle : +1 appel de dessin, +1 programme (non éclairé), aucune lumière.
+- Catalogue « Tracés » : groupe « Balisage lumineux » (4 modèles) ; fenêtre « Tracés » : sorte, espacement, taille, couleur.
+- Tests : `tests/barriers.test.ts` (balisage), `tests/tube-winding.test.ts`, `tests/e2e/construire-bordures.spec.ts`.
+
+## Lot TR-2 : bordures — plinthe, rambarde, cordon, main courante (2026-12-09)
+
+Branche `claude/project-thread-hg0dmk`. [docs/60 § 6](60-traces-points-3d-et-generations.md), schéma v71.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- Profil de tracé `barrier` (4 sortes), généré dans le maillage commun des tubes (0 appel de dessin en plus) ; boîtes de collision des bordures solides (`barrierBodies`).
+- Catalogue « Tracés » : groupe « Bordures et rambardes » (5 modèles) ; fenêtre « Tracés » : sorte, hauteur, épaisseur, couleur, solide.
+- Tests : `tests/barriers.test.ts`, cas « rambarde, plinthe, cordon, main courante » de `tests/tube-winding.test.ts`, `tests/e2e/construire-bordures.spec.ts`.
+- **Vérifications (TR-2 à TR-4, schéma v71)** : typecheck, lint, `vitest` en entier (3612 réussis, 2 ignorés) ; budget du jeu 411,8 ko gz sous 412 ; suite navigateur complète une fois sur l'état final (360 réussis, 1 échec : `construire-catalogue.spec.ts` attendait 15 modèles de tracés au lieu de 24, test corrigé puis rejoué seul, réussi).
 
 ## Lot TR-1 : points des tracés manipulés en 3D (2026-12-09)
 
