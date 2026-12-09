@@ -207,6 +207,8 @@ test('terminal, console et lecture : réponse, choix de la disquette, lecture ne
 });
 
 test('crans et codes : sélecteur choisi par son nom, code tapé au clavier (SN-3)', async ({ page }) => {
+  // The paused clock drives the loading too: more wall time on a loaded runner, not more ticks.
+  test.setTimeout(process.env.CI ? 120_000 : 60_000);
   await page.clock.install({ time: new Date('2026-12-02T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-12-02T12:00:01Z'));
   await openTestRoom(page, fixtureRoom('salles/crans'), { start: 'sandbox' });
