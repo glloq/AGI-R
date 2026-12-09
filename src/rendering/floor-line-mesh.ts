@@ -225,7 +225,12 @@ export function routeShapes(route: FloorLine): Shape[] {
   for (const arrow of arrows) {
     const base = arrow.reversed ? arrow.to : arrow.from;
     const tip = arrow.reversed ? arrow.from : arrow.to;
-    shapes.push({ points: [[base, -route.width], [base, route.width], [tip, 0]], color });
+    if (route.head === 'chevron') {
+      // An open chevron: two arms as thick as the band, each a parallelogram (convex).
+      const arm = (tip - base) * 0.4;
+      shapes.push({ points: [[base, -route.width], [base + arm, -route.width], [tip, 0], [tip - arm, 0]], color });
+      shapes.push({ points: [[base, route.width], [tip - arm, 0], [tip, 0], [base + arm, route.width]], color });
+    } else shapes.push({ points: [[base, -route.width], [base, route.width], [tip, 0]], color });
   }
   return shapes;
 }

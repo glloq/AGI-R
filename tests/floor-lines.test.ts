@@ -37,8 +37,8 @@ describe('schéma des tracés (v55, v56)', () => {
   it('une salle v54 passe à la version courante sans autre changement que sa lumière (v62, ADR 0137)', () => {
     const shell = createClosedRoom('old', 'Ancienne', { width: 4, depth: 4, height: 2.4 });
     const old = { ...shell, schemaVersion: 54 };
-    expect(ROOM_SCHEMA_VERSION).toBe(77);
-    // The steps of the routes (v55 to v61) change nothing; v62 rewrites the light alone (tests/standard-light.test.ts); v63 (ducts), v64 (teleports) v65 (duct heights) v66 (raised ducts) v67 (raised floors) v68 (duct looks) v69 (room heights) v70 (duct levels), v71 (barriers, glows), v72 (room light modes) v73 (fans, dead ends), v74 (workshop capsule) and v75 (stone and brick ducts) and v76 (forms) and v77 (skirting boards) change nothing.
+    expect(ROOM_SCHEMA_VERSION).toBe(78);
+    // The steps of the routes (v55 to v61) change nothing; v62 rewrites the light alone (tests/standard-light.test.ts); v63 (ducts), v64 (teleports) v65 (duct heights) v66 (raised ducts) v67 (raised floors) v68 (duct looks) v69 (room heights) v70 (duct levels), v71 (barriers, glows), v72 (room light modes) v73 (fans, dead ends), v74 (workshop capsule) and v75 (stone and brick ducts) and v76 (forms) and v77 (skirting boards) and v78 (chevron arrows) change nothing.
     const migrated = migrateRoom(old) as typeof old;
     expect({ ...migrated, lighting: old.lighting }).toEqual({ ...old, schemaVersion: ROOM_SCHEMA_VERSION });
   });
@@ -133,6 +133,16 @@ describe('génération des rubans', () => {
       const s = arrow.points.map(point => point[0]);
       expect(Math.min(...s) >= 1.1 + 0.08 || Math.max(...s) <= 1.1 - 0.08).toBe(true);
     }
+  });
+
+  it('flèches en chevron (lot TR-7) : deux bras convexes par flèche, à la place du triangle', () => {
+    const plain = routeShapes(route({ points: [[0, 0], [6, 0]], arrows: 'forward' }));
+    const chevron = routeShapes(route({ points: [[0, 0], [6, 0]], arrows: 'forward', head: 'chevron' }));
+    expect(chevron.filter(shape => shape.points.length === 3)).toHaveLength(0);
+    expect(chevron.length).toBe(plain.length + 3);
+    // Each arm ends on the axis at the tip, ahead of its base.
+    const arms = chevron.slice(-6);
+    for (const arm of arms) expect(Math.max(...arm.points.map(point => point[0]))).toBeGreaterThan(Math.min(...arm.points.map(point => point[0])));
   });
 
   it('déterministe, et bon marché : 12 lignes de 30 m de styles mêlés sous 2 000 triangles', () => {
