@@ -529,6 +529,49 @@ function skirtingRings(plan: FloorPlan, segments: readonly Segment[]): SkirtingR
   return rings;
 }
 
+/**
+ * The skirting of each room in as few entities as can hold it (PL-17c): its boards along the walls
+ * and round the interior walls and pillars, 12 pieces per entity (one collider each, painted
+ * alone), so that skirting costs a room one structure element or two instead of one per board.
+ */
+function skirtingEntities(plan: FloorPlan, segments: readonly Segment[]): Entity[] {
+  const byRoom = new Map<PlanRoom, Rect[]>();
+  const add = (room: PlanRoom, rect: Rect) => {
+    if (!byRoom.has(room)) byRoom.set(room, []);
+    byRoom.get(room)!.push(rect);
+  };
+  for (const board of skirtingBoards(plan, segments)) {
+    const { thickness } = SKIRTING_STYLES[board.room.skirting!];
+    add(board.room, board.axis === 'x'
+      ? { x: board.from, z: board.line - thickness / 2, width: board.to - board.from, depth: thickness }
+      : { x: board.line - thickness / 2, z: board.from, width: thickness, depth: board.to - board.from });
+  }
+  for (const ring of skirtingRings(plan, segments)) for (const rect of ring.rects) add(ring.room, rect);
+  const entities: Entity[] = [];
+  for (const [room, rects] of byRoom) {
+    const style = SKIRTING_STYLES[room.skirting!];
+    const base = roomRaise(room);
+    for (let start = 0; start < rects.length; start += 12) {
+      const chunk = rects.slice(start, start + 12);
+      const { minX, maxX, minZ, maxZ } = bounds(chunk);
+      const box = { x: minX, z: minZ, width: maxX - minX, depth: maxZ - minZ };
+      const fraction = (value: number, from: number, size: number) => Math.min(1, Math.max(0, (value - from) / size));
+      entities.push({
+        id: `plan-skirting-${room.id}-${start / 12 + 1}`, label: `Plinthes · ${room.label}`, structure: 'wall', solid: true, castShadow: false,
+        position: [box.x + box.width / 2, base + style.height / 2, box.z + box.depth / 2], size: [box.width, style.height, box.depth],
+        color: style.tint, surface: { material: style.material, tint: style.tint },
+        ...(chunk.length > 1 ? {
+          colliders: chunk.map(rect => ({
+            min: [fraction(rect.x, box.x, box.width), 0, fraction(rect.z, box.z, box.depth)],
+            max: [fraction(rect.x + rect.width, box.x, box.width), 1, fraction(rect.z + rect.depth, box.z, box.depth)],
+          })),
+        } : {}),
+      } as Entity);
+    }
+  }
+  return entities;
+}
+
 function structureCount(plan: FloorPlan, segments: readonly Segment[]) {
   const openings = segments.filter(item => item.kind === 'door');
   const lintels = openings.filter(item => hasLintel(plan, item.door!, doorBase(item.door!, segments), segmentHeight(plan, item))).length;
@@ -539,7 +582,7 @@ function structureCount(plan: FloorPlan, segments: readonly Segment[]) {
   return plan.rooms.reduce((sum, room) => sum + roomRects(room).reduce((count, item) => count + 1 + roomFloor(plan, room, item, '', '').length, 0), 0) + segments.filter(item => item.kind === 'wall').reduce((sum, item) => sum + 1 + wallHoles(plan.ducts, item.axis, item.line, item.from, item.to).reduce((holes, hole) => holes + 2 + (hole.bottom > EPS ? 1 : 0), 0), 0) + lintels + leaves +
     plan.pillars.length + roomLights(plan).length + zones + partitions +
     (plan.ducts.length ? plan.ducts.reduce((sum, duct) => sum + ductEntities(duct, ductSurroundings(plan, segments)).length, 0) : 0) +
-    plan.portals.reduce((sum, portal) => sum + (portal.both && portal.fromEnd === undefined ? 2 : 1), 0) + climbs + skirtingBoards(plan, segments).length + skirtingRings(plan, segments).length;
+    plan.portals.reduce((sum, portal) => sum + (portal.both && portal.fromEnd === undefined ? 2 : 1), 0) + climbs + skirtingEntities(plan, segments).length;
 }
 
 /** Whether two rectangles overlap (touching is not overlapping). */
@@ -798,39 +841,8 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
       } as Entity);
     }
   }
-  // Skirting boards (PL-17): thin boards at the foot of the walls of the rooms that have some.
-  const skirted = new Map<string, number>();
-  for (const board of skirtingBoards(plan, segments)) {
-    const index = skirted.get(board.room.id) ?? 0;
-    skirted.set(board.room.id, index + 1);
-    const style = SKIRTING_STYLES[board.room.skirting!];
-    const middle = (board.from + board.to) / 2;
-    const y = board.base + style.height / 2;
-    entities.push({
-      id: `plan-skirting-${board.room.id}-${index + 1}`, label: `Plinthe · ${board.room.label}`, structure: 'wall', solid: true, castShadow: false,
-      position: board.axis === 'x' ? [middle, y, board.line] : [board.line, y, middle],
-      size: board.axis === 'x' ? [board.to - board.from, style.height, style.thickness] : [style.thickness, style.height, board.to - board.from],
-      color: style.tint, surface: { material: style.material, tint: style.tint },
-    } as Entity);
-  }
-  // Skirting round the interior walls and pillars (PL-17b): one entity per foot, a collider per piece.
-  for (const ring of skirtingRings(plan, segments)) {
-    const style = SKIRTING_STYLES[ring.room.skirting!];
-    const { minX, maxX, minZ, maxZ } = bounds(ring.rects);
-    const box = { x: minX, z: minZ, width: maxX - minX, depth: maxZ - minZ };
-    const fraction = (value: number, from: number, size: number) => Math.min(1, Math.max(0, (value - from) / size));
-    entities.push({
-      id: `plan-skirting-${ring.room.id}-${ring.id}`, label: `Plinthe · ${ring.room.label}`, structure: 'wall', solid: true, castShadow: false,
-      position: [box.x + box.width / 2, ring.base + style.height / 2, box.z + box.depth / 2], size: [box.width, style.height, box.depth],
-      color: style.tint, surface: { material: style.material, tint: style.tint },
-      ...(ring.rects.length > 1 ? {
-        colliders: ring.rects.map(rect => ({
-          min: [fraction(rect.x, box.x, box.width), 0, fraction(rect.z, box.z, box.depth)],
-          max: [fraction(rect.x + rect.width, box.x, box.width), 1, fraction(rect.z + rect.depth, box.z, box.depth)],
-        })),
-      } : {}),
-    } as Entity);
-  }
+  // Skirting (PL-17, PL-17b): the boards of a room gathered into a few entities (PL-17c).
+  entities.push(...skirtingEntities(plan, segments));
   // Interior walls: one box per side, floor to ceiling, in the walls' finish of their room on every face.
   for (const partition of plan.partitions) {
     const room = partitionRoom(plan, partition);

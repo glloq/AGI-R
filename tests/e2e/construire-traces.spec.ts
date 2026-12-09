@@ -24,6 +24,7 @@ test('tracés : points de passage tapés, ajoutés, retirés ; un tuyau raccord�
   await left.getByRole('button', { name: 'Tracés' }).click();
 
   // A fire pipe: from the floor to the north wall.
+  await left.locator('[data-route-tool="pipe"]').click();
   await left.locator('[data-catalog-route="pipe:incendie"]').click();
   for (const [x, y] of await screen(view, [[-0.5, 0, 0.5], [2.2, 1.2, -2.925]])) await page.mouse.click(x, y);
   await page.keyboard.press('Enter');
@@ -52,6 +53,7 @@ test('tracés : points de passage tapés, ajoutés, retirés ; un tuyau raccord�
 
   // A water pipe ending on the fire pipe's vertical part: a tee, joined square to it.
   await page.keyboard.press('Escape');
+  await left.locator('[data-route-tool="pipe"]').click();
   await left.locator('[data-catalog-route="pipe:eau"]').click();
   const top = host.at(-1)!;
   const [start, joint] = await screen(view, [[1.2, 0, -1.5], [top[0]!, 0.6, top[2]!]]);
@@ -78,6 +80,7 @@ test('tracés : point levé à Maj, glissé à sa hauteur, décalé aux flèches
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('button', { name: 'Tracés' }).click();
   // A cable on the floor, two points.
+  await left.locator('[data-route-tool="cable"]').click();
   await left.locator('[data-catalog-route="cable:cable-sol"]').click();
   for (const [x, y] of await screen(view, [[-1, 0, 0.5], [1, 0, 0.5]])) await page.mouse.click(x, y);
   await page.keyboard.press('Enter');

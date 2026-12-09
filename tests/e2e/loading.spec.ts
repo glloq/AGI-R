@@ -268,7 +268,8 @@ test('scénarios B03 et B05 en essai court : passe mesurée, critères, export J
     expect(download.suggestedFilename()).toBe(`agi-r-${id.toLowerCase()}-short.json`);
     const report = JSON.parse(readFileSync((await download.path())!, 'utf8'));
     expect(report).toMatchObject({ format: 'agi-r-benchmark', scenario: id, protocol: 'short', qualification: 'NON QUALIFIÉ' });
-    expect(report.commit).toMatch(/^[0-9a-f]{7}$|^inconnu$/);
+    // git abbreviates to 7 characters or more as the history grows.
+  expect(report.commit).toMatch(/^[0-9a-f]{7,12}$|^inconnu$/);
     const [run] = report.runs;
     expect(run.frames).toBeGreaterThan(5);
     expect(run.fps).toBeGreaterThan(0);

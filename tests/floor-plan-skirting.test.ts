@@ -5,7 +5,9 @@ import { collisionBodies } from '../src/content/collision-bodies';
 import { floorPlanSchema, type Entity, type FloorPlan } from '../src/content/room';
 
 const finish = { floor: { material: 'concrete' }, ceiling: { material: 'plaster' }, walls: { material: 'plaster' } };
-const boards = (plan: FloorPlan) => floorPlanEntities(plan).filter(entity => entity.id.startsWith('plan-skirting-'));
+/** The pieces of skirting (PL-17c: a room's pieces are the colliders of one or two entities). */
+const skirtingOf = (plan: FloorPlan) => floorPlanEntities(plan).filter(entity => entity.id.startsWith('plan-skirting-'));
+const boards = (plan: FloorPlan) => collisionBodies(skirtingOf(plan)).map((piece, index) => ({ ...piece, id: `${piece.id}#${index}` }) as Entity);
 const span = (entity: Entity, axis: 0 | 2) => [entity.position[axis] - entity.size[axis] / 2, entity.position[axis] + entity.size[axis] / 2].map(value => Math.round(value * 1000) / 1000);
 
 describe('plinthes d’une pièce (PL-17)', () => {
@@ -72,22 +74,33 @@ describe('plinthes d’une pièce (PL-17)', () => {
     expect(checkFloorPlan(plan)).toEqual([]);
     const t = SKIRTING_STYLES.painted.thickness;
     const list = boards(plan);
-    const pillar = list.find(entity => entity.id === 'plan-skirting-a-pillar-p1')!;
-    expect(pillar.size[0]).toBeCloseTo(0.4 + 2 * t);
-    expect(pillar.size[2]).toBeCloseTo(0.4 + 2 * t);
-    expect(pillar.colliders).toHaveLength(4);
-    const wall = list.find(entity => entity.id === 'plan-skirting-a-partition-m1')!;
-    expect(wall).toBeDefined();
+    // Round the pillar (4.5, 2; 40 cm): four pieces in a band as thick as the boards.
+    const around = list.filter(piece => Math.abs(piece.position[0] - 4.5) < 0.3 && Math.abs(piece.position[2] - 2) < 0.3);
+    expect(around).toHaveLength(4);
+    const xs = around.flatMap(piece => span(piece, 0));
+    expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(0.4 + 2 * t);
+    // The whole room's skirting is one entity (PL-17c): fewer than 12 pieces.
+    expect(skirtingOf(plan)).toHaveLength(1);
     // Every piece of skirting stays clear of the others, of the walls and of the feet it surrounds.
-    const pieces = collisionBodies(list);
+    const pieces = list;
     const solids = collisionBodies(floorPlanEntities(plan).filter(entity => entity.solid && !entity.id.startsWith('plan-skirting-') && entity.structure !== 'floor' && entity.structure !== 'ceiling'));
     const overlap = (a: Entity, b: Entity) => [0, 1, 2].every(axis => Math.abs(a.position[axis]! - b.position[axis]!) < (a.size[axis]! + b.size[axis]!) / 2 - 1e-6);
     for (const [i, a] of pieces.entries()) {
       for (const b of pieces.slice(i + 1)) expect(overlap(a, b), `${a.id} / ${b.id}`).toBe(false);
       for (const b of solids) expect(overlap(a, b), `${a.id} / ${b.id}`).toBe(false);
     }
-    // The partition's ring: its two long sides and its free end (its foot on the wall is cut there).
-    const ring = pieces.filter(piece => piece.id === wall.id);
+    // The partition's ring (x 1.95..2.05, z 0..2.5): its two long sides and its free end.
+    const ring = pieces.filter(piece => Math.abs(piece.position[0] - 2) < 0.1 && piece.position[2] > 0.1);
     expect(ring.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('des plinthes dans toutes les pièces de chaque plan modèle ne coûtent qu’un ou deux éléments par pièce (PL-17c)', () => {
+    for (const preset of PLAN_PRESETS) {
+      const bare = preset.make();
+      const all = { ...bare, rooms: bare.rooms.map(room => ({ ...room, skirting: 'wood' as const })) };
+      const added = floorPlanEntities(all).length - floorPlanEntities(bare).length;
+      expect(added, preset.id).toBeLessThanOrEqual(2 * bare.rooms.length);
+      expect(checkFloorPlan(all), preset.id).toEqual(checkFloorPlan(bare));
+    }
   });
 });
