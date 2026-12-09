@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest';
 import fixture from './e2e/fixtures/salles/capsule.json';
-import { capsuleBodies, capsuleDock, capsuleExitHeading, capsuleFromWorld, capsulePose, capsuleRecharges, capsuleToWorld, capsuleTransfer, insideCapsule, onCapsuleContacts } from '../src/content/capsule';
+import { buildKitAsset } from '../src/rendering/kit/build';
+import { loadKitAssets } from '../src/rendering/kit/decor-lots';
+import { CAPSULE_BATTERY, withCapsuleBattery, capsuleBodies, capsuleDock, capsuleExitHeading, capsuleFromWorld, capsulePose, capsuleRecharges, capsuleToWorld, capsuleTransfer, insideCapsule, onCapsuleContacts } from '../src/content/capsule';
 import { roomSchema } from '../src/content/room-migrations';
 
 /** The capsule's test room (tests/e2e/fixtures/salles/capsule.json), a fresh copy each time. */
@@ -156,4 +158,22 @@ test('un mode trop haut pour la capsule cède la place, puis revient une fois de
   tick(world, 60);
   tick(world, 60, 1);
   expect(world.body.mode).toBe('humanoid');
+});
+
+test('une première capsule posée donne une batterie à R-01, une seule fois', () => {
+  const room = capsuleLabRoom();
+  const plain = { ...room, battery: undefined, entities: room.entities.filter(item => item.mechanism?.type !== 'capsule') };
+  const placed = withCapsuleBattery(plain, { ...plain, entities: room.entities });
+  expect(placed.battery).toEqual(CAPSULE_BATTERY);
+  // The author then removes the battery: a later edit keeps it off.
+  const off = { ...placed, battery: undefined };
+  expect(withCapsuleBattery(off, { ...off }).battery).toBeUndefined();
+  // A battery already set stays as it is.
+  expect(withCapsuleBattery(plain, room).battery).toEqual(room.battery);
+});
+
+test('caisse de capsule en décor : 30 triangles, comme la variante de la maquette V4', async () => {
+  await loadKitAssets(['capsule-crate']);
+  const crate = buildKitAsset('capsule-crate', { size: [0.855, 0.675, 0.9], color: '#d8d2bf' });
+  expect(crate.body.triangles + crate.light.triangles).toBe(30);
 });

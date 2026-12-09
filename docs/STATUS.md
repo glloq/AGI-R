@@ -1,5 +1,15 @@
 # État du prototype AGI-R
 
+## Lot CA-2 : batterie à la pose d'une capsule, caisse de capsule en décor (2026-12-09)
+
+Branche `claude/project-thread-52t5xd`. Réponses de greg : [docs/66](66-capsule-de-depart.md) § Réponses.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- La première capsule posée dans un niveau sans batterie donne à R-01 une batterie de 30 (réglages par défaut), dans le même pas d'annulation.
+- `kit:capsule-crate` : la capsule fermée en décor (30 triangles, lot 27 chargé à la demande), rubrique « Départ et recharge de R-01 ».
+- **Vérifications** : typecheck, lint, unitaires (284 fichiers, réussis), `tests/capsule.test.ts` (13) ; capture de deux caisses empilées à côté de la capsule ; budget du jeu 407,9 ko (plafond 408) ; graphe d'imports. Suite navigateur complète : CI de la PR.
+
 ## Lot GR-2 : Normal dessine la même image que Qualité, à 20 images par seconde (2026-12-09)
 
 Branche `claude/project-thread-fh8mqn`. Demande de greg ; [ADR 0149](adr/0149-normal-meme-image-que-qualite.md), docs/03 mis à jour.

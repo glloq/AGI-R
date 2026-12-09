@@ -1,9 +1,9 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
  "modules": 533,
- "lines": 128629,
+ "lines": 128674,
  "edges": {
-  "static": 1664,
+  "static": 1666,
   "type": 543,
   "dynamic": 154
  },
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 155,
-   "lines": 46356
+   "lines": 46358
   },
   {
    "folder": "audio",
@@ -26,7 +26,7 @@
   {
    "folder": "content",
    "modules": 166,
-   "lines": 33237
+   "lines": 33255
   },
   {
    "folder": "core",
@@ -46,7 +46,7 @@
   {
    "folder": "rendering",
    "modules": 106,
-   "lines": 28063
+   "lines": 28088
   },
   {
    "folder": "runtime",
@@ -79,7 +79,7 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 401,
+   "static": 402,
    "type": 108,
    "dynamic": 13
   },
@@ -251,8 +251,8 @@
   },
   {
    "file": "apps/sandbox-editor.ts",
-   "lines": 1646,
-   "fanOut": 35,
+   "lines": 1648,
+   "fanOut": 36,
    "fanIn": 1
   },
   {
@@ -317,7 +317,7 @@
   },
   {
    "file": "content/asset-kit.ts",
-   "lines": 924,
+   "lines": 926,
    "fanOut": 0,
    "fanIn": 30
   },
@@ -374,11 +374,11 @@
    "fanIn": 30
   },
   {
-   "file": "apps/dom.ts",
-   "fanIn": 29
+   "file": "rendering/kit/mesher.ts",
+   "fanIn": 30
   },
   {
-   "file": "rendering/kit/mesher.ts",
+   "file": "apps/dom.ts",
    "fanIn": 29
   },
   {
@@ -585,7 +585,7 @@
  "reach": {
   "game": {
    "modules": 190,
-   "lines": 38140,
+   "lines": 38157,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -782,7 +782,7 @@
   },
   "player": {
    "modules": 191,
-   "lines": 40296,
+   "lines": 40313,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -980,7 +980,7 @@
   },
   "lab": {
    "modules": 201,
-   "lines": 42547,
+   "lines": 42564,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1188,7 +1188,7 @@
   },
   "studio2d": {
    "modules": 80,
-   "lines": 18682,
+   "lines": 18685,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1275,7 +1275,7 @@
   },
   "benchmark": {
    "modules": 174,
-   "lines": 36762,
+   "lines": 36779,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1456,7 +1456,7 @@
   },
   "session": {
    "modules": 170,
-   "lines": 36173,
+   "lines": 36190,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -5734,6 +5734,10 @@
   {
    "file": "apps/sandbox-editor.ts",
    "imports": [
+    {
+     "to": "content/capsule.ts",
+     "kind": "static"
+    },
     {
      "to": "content/mesh-palette.ts",
      "kind": "static"
@@ -11172,6 +11176,10 @@
     },
     {
      "to": "rendering/kit/parts.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/kit/mesher.ts",
      "kind": "static"
     }
    ]
