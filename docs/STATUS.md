@@ -1,5 +1,13 @@
 # État du prototype AGI-R
 
+## Retours de greg sur GR-4 et GR-5 ; lot GR-5e (2026-12-09)
+
+- Trait du loin plus fin (réponse 1) : pleine largeur jusqu'à 2,5 m (au lieu de 3), plancher 20 % (au lieu de 30 %).
+- **GR-5e** (réponse 4, adoucir le bord des cercles de lumière) : pénombre des spots de la salle 0,35 → 0,5 (la moitié de la lumière reste à l'angle logique : la logique ne change pas, `light-parity`), bord des aplats BD 0,12 → 0,18 (les anneaux d'un rond de lumière se fondent un peu). Coût nul.
+- Voyants allumés gardés lumineux dans le noir (réponse 3).
+- Objets accrochés au mur (réponse 2) : un contour, désactivable par objet pour les énigmes : demande un champ du schéma, lot suivant (GR-6).
+- Vérifications : typecheck, lint, unitaires en entier ; navigateur ciblé (contour, optique, lisibilité des indices, réglages moteur, lampes du plan, projecteur photo) : 20 réussis.
+
 ## Lots GR-5a à GR-5d : salles noires, LED du robot, lumière par les ouvertures, lampe entre deux salles (2026-12-09)
 
 Branche `claude/project-thread-fh8mqn`. Demande de greg ; étude [docs/61 § 5](61-optimisation-et-rendu-du-jeu.md).

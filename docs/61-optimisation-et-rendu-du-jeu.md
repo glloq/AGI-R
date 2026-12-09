@@ -53,7 +53,7 @@ Ordre : OP-1, OP-2 (gagnent la marge qui manque au budget), puis GR-1 (ce que le
 | OP-4 | fait (première passe) | scène de physique en conduite 26 285 → 25 972 octets par pas |
 | GR-2 | fait | Normal = Qualité à 20 images/s |
 | GR-5a à GR-5d | fait, à valider à l'œil | Noir : luminance 5,6 → 3,6 ; jeu +1,2 ko gz (plafond 409 → 410) |
-| GR-5e | attend la réponse à la question 5 | |
+| GR-5e | fait (réponse de greg : adoucir le bord des cercles) | pénombre des spots 0,5, bord des aplats 0,18 |
 | GR-4 | fait, à valider à l'œil | jeu +0,8 ko gz (plafond 408 → 409) ; 0 appel de dessin en plus ; image avant/après dans les fichiers du projet |
 | OP-3, GR-3 | à faire | |
 

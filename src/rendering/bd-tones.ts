@@ -17,8 +17,8 @@ import { patchShader } from './shader-patch';
  * « lit, half-lit, in shadow », and it is what the shader reads for free in a float (see TONES).
  */
 
-/** Share of a tone, on a logarithmic scale, over which it turns into the next (0: a hard edge, which shimmers). */
-const TONE_EDGE = 0.12;
+/** Share of a tone, on a logarithmic scale, over which it turns into the next (0: a hard edge, which shimmers; 0.12 → 0.18, lot GR-5e: the rings of a pool of light blend a little). */
+const TONE_EDGE = 0.18;
 /** Share of the flat tone in the result; the rest keeps the plain gradient. */
 const TONE_STRENGTH = 0.7;
 

@@ -91,7 +91,7 @@ describe('parité d’éclairage entre la logique et l’image', () => {
     const spot = rendered(lamp('s', 'spot', 0.5, 6)) as T.SpotLight;
     expect(spot.angle).toBeCloseTo(visualAngle(0.5, SPOT_PENUMBRA), 9);
     expect(spot.angle).toBeGreaterThan(0.59);
-    expect(spot.angle).toBeLessThan(0.62);
+    expect(spot.angle).toBeLessThan(0.66); // wider edge since GR-5e (penumbra 0.5): half the light still at 0.5 rad
     expect(spot.penumbra).toBe(SPOT_PENUMBRA);
     expect(spot.distance).toBeCloseTo(7.5, 9);
     const point = rendered(lamp('p', 'point', 0.6, 4)) as T.PointLight;

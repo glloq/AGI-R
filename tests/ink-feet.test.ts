@@ -90,10 +90,10 @@ test('le contour s’affine au loin, sans passer sous un pixel dessiné', () => 
   // Rendered at half size: the line counts half as many drawn pixels.
   outlines.setViewport(1280, 720, 360);
   expect(inkWidth.value).toBeCloseTo(OUTLINE_WIDTH / 2, 6);
-  // The scale: full near the eye, a third at 10 m, never under INK_FAR.
+  // The scale: full near the eye, a quarter at 10 m, never under INK_FAR (thinner far away, greg).
   const scale = (depth: number) => Math.min(1, Math.max(INK_FAR, INK_FULL / depth));
   expect(scale(2)).toBe(1);
-  expect(scale(10)).toBeCloseTo(0.3, 6);
+  expect(scale(10)).toBeCloseTo(0.25, 6);
   expect(scale(40)).toBe(INK_FAR);
   outlines.dispose();
 });

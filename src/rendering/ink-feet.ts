@@ -27,8 +27,8 @@ export const FOOT = 'agiFoot';
  * {@link INK_FULL}, then thinner with the distance, down to {@link INK_FAR} of it. Far objects
  * keep their details visible (lot GR-4). Shared by the outline and the foot line.
  */
-export const INK_FULL = 3;
-export const INK_FAR = 0.3;
+export const INK_FULL = 2.5;
+export const INK_FAR = 0.2;
 export const INK_GLSL = `float agiInkScale( float depth ) { return clamp( ${INK_FULL.toFixed(1)} / max( depth, 0.01 ), ${INK_FAR.toFixed(2)}, 1.0 ); }`;
 
 /** Width of the full line in drawn pixels (the outline sets it with the size of the picture). */
