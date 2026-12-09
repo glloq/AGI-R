@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyFloorPlan, checkFloorPlan, floorPlanEntities, floorPlanRoom, singleRoomPlan } from '../src/content/floor-plan';
-import { DUCT, ductRamps } from '../src/content/floor-plan-ducts';
+import { DUCT, ductRamps, wallHoles } from '../src/content/floor-plan-ducts';
 import { interpretDuct, setDuctHeight, setDuctLayout } from '../src/content/floor-plan-ops';
 import { floorPlanSchema, ROOM_SCHEMA_VERSION, type Entity, type FloorPlan } from '../src/content/room';
 import { migrateRoom, roomSchema } from '../src/content/room-migrations';
@@ -65,9 +65,13 @@ describe('conduits de ventilation (PL-10)', () => {
     expect(walls.some(wall => { const { min, max } = box(wall); return min[0]! < 1 && max[0]! > 1 && min[2]! < 1.5 && max[2]! > 1.5 && min[1]! < 0.2; })).toBe(false);
   });
 
-  it('refuse un mur sans passage bas, un passage trop étroit, un côté en biais, un pilier sur le chemin', () => {
+  it('perce un mur sans passage bas ; refuse une porte à battant, un passage trop étroit, un côté en biais, un pilier sur le chemin', () => {
     const problem = (plan: FloorPlan) => checkFloorPlan(plan).join(' ');
-    expect(problem(twoRooms([{ id: 'c1', points: [[1, -1], [5, -1]] }]))).toMatch(/sans passage bas/);
+    // A plain wall (PL-16): the duct makes its own hole.
+    expect(problem(twoRooms([{ id: 'c1', points: [[1, -1], [5, -1]] }]))).toBe('');
+    expect(problem(floorPlanSchema.parse({ ...twoRooms([{ id: 'c1', points: [[1, -1], [5, -1]] }]), doors: [{ id: 'p', x: 3, z: -1, kind: 'door', width: 0.9, height: 2 }] }))).toMatch(/traverse la porte p : un battant/);
+    // Through a plain passage: allowed.
+    expect(problem(floorPlanSchema.parse({ ...twoRooms([{ id: 'c1', points: [[1, -1], [5, -1]] }]), doors: [{ id: 'p', x: 3, z: -1, kind: 'passage', width: 0.9, height: 2 }] }))).toBe('');
     expect(problem(twoRooms([{ id: 'c1', points: [[1, 1.5], [5, 1.5]] }], 0.5))).toMatch(/plus large/);
     expect(problem(twoRooms([{ id: 'c1', points: [[1, 1], [2, 2]] }]))).toMatch(/biais/);
     expect(interpretDuct(twoRooms(), [[-4, 1.5], [1, 1.5]])).toMatchObject({ kind: 'invalid', reason: expect.stringMatching(/son départ hors des pièces/) });
@@ -111,17 +115,21 @@ describe('conduits de ventilation (PL-10)', () => {
     expect(folded.body.mode).toBe('compact');
   });
 
-  it('l’outil Conduits pose un passage bas là où le conduit traverse un mur', () => {
+  it('l’outil Conduits perce les murs qu’il traverse, sans porte à poser (PL-16)', () => {
     const base = singleRoomPlan(6, 5);
     const plan = floorPlanSchema.parse({ ...base, rooms: [...base.rooms, { ...base.rooms[0]!, id: 'piece-2', label: 'Est', x: 3, width: 4 }], doors: [] });
     const result = interpretDuct(plan, [[1, -1], [1, -1], [5, -1]], [false, true]);
     expect(result.kind).toBe('duct');
     if (result.kind !== 'duct') return;
-    expect(result.passages).toBe(1);
-    expect(result.plan.doors).toEqual([expect.objectContaining({ x: 3, z: -1, kind: 'crawl', width: DUCT.width, height: DUCT.height })]);
+    expect(result.plan.doors).toEqual([]);
     expect(result.plan.ducts).toEqual([{ id: 'conduit-1', points: [[1, -1], [5, -1]], hatch: [false, true] }]);
-    // Through the passage it made: none more.
-    expect(interpretDuct(result.plan, [[1, 1.5], [5, 1.5]])).toMatchObject({ kind: 'duct', passages: 1 });
+    // The wall at x = 3: open inside the duct (60 × 34 cm), standing above and beside it.
+    const walls = floorPlanEntities(result.plan).filter(item => item.id.startsWith('plan-wall-'));
+    const solidAt = (x: number, y: number, z: number) => walls.some(wall => { const { min, max } = box(wall); return min[0]! < x && max[0]! > x && min[1]! < y && max[1]! > y && min[2]! < z && max[2]! > z; });
+    expect(solidAt(3, 0.15, -1)).toBe(false);
+    expect(solidAt(3, 0.6, -1)).toBe(true);
+    expect(solidAt(3, 0.15, -1.5)).toBe(true);
+    expect(solidAt(3, 0.15, -0.5)).toBe(true);
     expect(interpretDuct(result.plan, [[2, -2], [2, 0]])).toMatchObject({ kind: 'invalid', reason: expect.stringMatching(/^Le conduit croise/) });
   });
 
@@ -332,9 +340,9 @@ describe('conduits hors des pièces (PL-10d)', () => {
     return { world, inside };
   };
 
-  it('d’une pièce à l’autre par dehors : deux passages bas sans clapet, un fond continu ; R-01 replié passe', () => {
+  it('d’une pièce à l’autre par dehors : deux murs percés sans clapet, un fond continu ; R-01 replié passe', () => {
     const result = interpretDuct(apart(), [[1, 1.5], [7, 1.5]]);
-    expect(result).toMatchObject({ kind: 'duct', passages: 2 });
+    expect(result).toMatchObject({ kind: 'duct' });
     if (result.kind !== 'duct') return;
     expect(checkFloorPlan(result.plan)).toEqual([]);
     const entities = floorPlanEntities(result.plan);
@@ -354,7 +362,7 @@ describe('conduits hors des pièces (PL-10d)', () => {
     const base = singleRoomPlan(6, 5);
     const plan = floorPlanSchema.parse({ ...base, rooms: [...base.rooms, { ...base.rooms[0]!, id: 'piece-2', label: 'Est', x: 3, width: 4 }], doors: [] });
     const result = interpretDuct(plan, [[1, 0], [1, -4], [5, -4], [5, 0]], [true, true]);
-    expect(result).toMatchObject({ kind: 'duct', passages: 2 });
+    expect(result).toMatchObject({ kind: 'duct' });
     if (result.kind !== 'duct') return;
     expect(checkFloorPlan(result.plan)).toEqual([]);
     // The hatches shut both mouths: without them, R-01 goes through.
@@ -407,12 +415,12 @@ describe('conduits qui montent et descendent (PL-14a)', () => {
   it('schéma v70 : une hauteur à chaque point ; un point entre deux côtés alignés reste', () => {
     expect(ROOM_SCHEMA_VERSION).toBeGreaterThanOrEqual(70);
     const result = interpretDuct(three(), [[-2, 1.5], [5, 1.5], [11.4, 1.5]], undefined, DUCT.height, 0, { levels: [0, 0.5, 0] });
-    expect(result).toMatchObject({ kind: 'duct', passages: 2 });
+    expect(result).toMatchObject({ kind: 'duct' });
     if (result.kind !== 'duct') return;
     expect(result.plan.ducts[0]).toEqual({ id: 'conduit-1', points: [[-2, 1.5], [5, 1.5], [11.4, 1.5]], levels: [0, 0.5, 0] });
     expect(checkFloorPlan(result.plan)).toEqual([]);
-    // The low passages open to the top of the duct where it crosses them: past its climb, at 0.5 m.
-    expect(result.plan.doors.map(door => [door.x, door.height])).toEqual([[3, 0.84], [7, 0.84]]);
+    // The holes in the walls it crosses follow its height there: past its climb, from 0.5 m to 0.84 m.
+    expect([3, 7].map(line => wallHoles(result.plan.ducts, 'z', line, -2.5, 2.5))).toEqual([[{ from: 1.2, to: 1.8, bottom: 0.5, top: 0.84 }], [{ from: 1.2, to: 1.8, bottom: 0.5, top: 0.84 }]]);
   });
 
   it('monte au milieu d’un côté par des marches, redescend ; les parois suivent ; R-01 replié passe d’une salle à l’autre', () => {

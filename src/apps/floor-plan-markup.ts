@@ -80,7 +80,7 @@ export const floorPlanMarkup = `
         <label class="floor-plan-inline" title="Hauteur intérieure, de 23 cm à 1,5 m : sous 30 cm R-01 n’entre pas ; jusqu’à 45 cm il se replie (M) ; au-delà il passe debout">Hauteur <input type="number" data-plan-duct-height min="23" max="150" step="1" value="34" list="plan-duct-heights"> cm</label>
         <datalist id="plan-duct-heights">${ductHeightOptions}</datalist>
         <label class="floor-plan-inline" title="Habillage métallique du conduit (les deux conduits d’une téléportation ont le même)">Habillage <select data-plan-duct-look>${ductLookOptions}</select></label>
-        <label class="floor-plan-inline" title="Réglettes au plafond du conduit, une par tronçon"><input type="checkbox" data-plan-duct-light> Lumière</label>
+        <label class="floor-plan-inline" title="Réglettes au plafond du conduit, une par tronçon"><input type="checkbox" data-plan-duct-light checked> Lumière</label>
         <label class="floor-plan-inline" title="Hauteur de pose : au sol, ou sur un socle jusqu’à 1 m, avec une rampe (jusqu’à 30 cm) ou des marches à chaque bouche">Posé à <select data-plan-duct-elevation>${elevationOptions}</select></label>
       </span>
       <span class="floor-plan-options" data-plan-pillarbar>
