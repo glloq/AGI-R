@@ -1018,8 +1018,19 @@ export function mountFloorPlan(host: HTMLElement, actions: {
         heights.append(pick);
       });
       heights.append(' cm');
+      // Fans (PL-14b): one in the middle of a side, stopped by a signal (wired in Automatiser).
+      const fans = el('div', { className: 'floor-plan-levels', title: 'Un ventilateur au milieu du côté bloque le conduit ; un signal l’arrête et l’écarte contre la paroi (à câbler dans Automatiser)' });
+      fans.append('Ventilateurs ');
+      tunnel.points.slice(1).forEach((_, index) => {
+        fans.append(checkbox(`côté ${index + 1}`, tunnel.fans?.includes(index) === true, `planDuctFan${index}`, value => {
+          const next = [...new Set([...(tunnel.fans ?? []).filter(item => item !== index), ...(value ? [index] : [])])].sort((a, b) => a - b);
+          const { fans: _old, ...rest } = tunnel;
+          void _old;
+          change({ ...plan, ducts: plan.ducts.map(item => item === tunnel ? (next.length ? { ...rest, fans: next } : rest) : item) });
+        }, `Ventilateur au milieu du côté ${index + 1}`));
+      });
       // Its look and lights in « Plus… », like a room's finishes: the bar stays one line.
-      const more = el('details', { className: 'floor-plan-more' }, el('summary', {}, 'Plus…'), el('label', {}, 'Habillage ', dress), glow, heights);
+      const more = el('details', { className: 'floor-plan-more' }, el('summary', {}, 'Plus…'), el('label', {}, 'Habillage ', dress), glow, heights, fans);
       more.open = context.dataset.planDuctMore === tunnel.id;
       more.ontoggle = () => { context.dataset.planDuctMore = more.open ? tunnel.id : ''; };
       context.append(el('span', {}, `Conduit · ${fixed(length)} m`), el('label', {}, 'Hauteur ', tall, ' cm'), el('label', {}, 'Posé à ', laid), more, hatch(0, 'Trappe au départ'), hatch(1, 'Trappe à l’arrivée'), trash);

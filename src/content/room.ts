@@ -708,6 +708,11 @@ export const floorPlanSchema = z.strictObject({
      * the side. Absent, `elevation` everywhere.
      */
     levels: z.optional(z.array(num(0, 2)).check(z.maxLength(16))),
+    /**
+     * Fans that block it (PL-14b), by side (0 for the first): one in the middle of each, across
+     * its inside; a signal stops it and swings it against the duct's wall, out of the way.
+     */
+    fans: z.optional(z.array(z.int().check(z.minimum(0), z.maximum(14))).check(z.maxLength(15))),
   })).check(z.maxLength(8)), []),
   /**
    * Hidden teleports between two ducts (v64, docs/57 § 2.3): R-01 going along `from` is moved, at

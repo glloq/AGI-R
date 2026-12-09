@@ -455,3 +455,52 @@ describe('conduits qui montent et descendent (PL-14a)', () => {
     expect(world.player[0]).toBeGreaterThan(11.5);
   });
 });
+
+describe('ventilateurs dans les conduits (PL-14b)', () => {
+  const fanned = (fans: number[] = [0]) => twoRooms([{ id: 'c1', points: [[-2, 1.5], [5, 1.5]], fans }]);
+  const play = (plan: FloorPlan, stopped = false) => {
+    const base = floorPlanRoom(plan, 'conduit', 'Conduit');
+    return new World(roomSchema.parse({
+      ...base, settings: { ...base.settings, robotModes: { allowed: ['compact', 'tall'], start: 'compact' } },
+      entities: [...base.entities, { id: 'arret', label: 'Arrêt du ventilateur', position: [0, 0.4, -2], size: [0.1, 0.1, 0.1], color: '#cccccc', solid: false, mechanism: { type: 'switch', initial: stopped } }],
+      links: [...base.links, { from: 'arret', to: 'plan-duct-c1-fan-1', input: 'in' }],
+    }));
+  };
+  const east = (world: World, until: number) => {
+    for (let i = 0; i < 600 && world.player[0] < until; i++) world.step(1, 0, 1 / 30);
+  };
+
+  it('un ventilateur au milieu du côté, en travers ; refus sur une pente, un côté trop court, près d’un mur', () => {
+    const plan = fanned();
+    expect(checkFloorPlan(plan)).toEqual([]);
+    const fan = floorPlanEntities(plan).find(item => item.id === 'plan-duct-c1-fan-1')!;
+    expect(fan).toMatchObject({ model: 'fan', solid: true, position: [1.5, DUCT.height / 2, 1.5], mechanism: { type: 'door', swing: { hinge: '+z', toward: '+x' } } });
+    const problem = (plan: FloorPlan) => checkFloorPlan(plan).join(' ');
+    expect(problem(twoRooms([{ id: 'c1', points: [[1, 1.5], [5, 1.5]], fans: [0] }]))).toMatch(/trop près d’un mur/);
+    expect(problem(twoRooms([{ id: 'c1', points: [[-2, 1.5], [5, 1.5]], fans: [1] }]))).toMatch(/côté qu’il n’a pas/);
+    expect(problem(twoRooms([{ id: 'c1', points: [[-2, 1.5], [-1, 1.5], [5, 1.5]], fans: [0] }]))).toMatch(/trop court/);
+  });
+
+  it('le ventilateur arrête R-01 ; arrêté par un signal, il s’écarte contre la paroi et R-01 passe', () => {
+    const blocked = play(fanned());
+    blocked.player[0] = -2.6;
+    blocked.player[2] = 1.5;
+    east(blocked, 5.6);
+    expect(blocked.player[0]).toBeLessThan(1.5);
+    // The switch on: the fan stopped, swung against the duct's wall.
+    const open = play(fanned(), true);
+    open.player[0] = -2.6;
+    open.player[2] = 1.5;
+    for (let i = 0; i < 30; i++) open.step(0, 0, 1 / 30);
+    east(open, 5.6);
+    expect(open.player[0]).toBeGreaterThan(5.5);
+  });
+});
+
+describe('ventilateurs : réglages gardés (PL-14b)', () => {
+  it('changer la hauteur d’un conduit garde ses ventilateurs', () => {
+    const plan = twoRooms([{ id: 'c1', points: [[-2, 1.5], [5, 1.5]], fans: [0] }]);
+    const next = setDuctLayout(plan, 'c1', { height: 0.45 });
+    expect('plan' in next && next.plan.ducts[0]).toMatchObject({ id: 'c1', height: 0.45, fans: [0] });
+  });
+});

@@ -223,6 +223,22 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
       });
       ctx.font = '12px system-ui, sans-serif';
     }
+    // Fans (PL-14b): a circle with a cross in the middle of their side.
+    for (const index of duct.fans ?? []) {
+      const [a, b] = [duct.points[index], duct.points[index + 1]];
+      if (!a || !b) continue;
+      const [fx, fz] = at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+      const r = Math.max(5, DUCT.width * view.scale * 0.4);
+      ctx.strokeStyle = '#ffd98a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(fx, fz, r, 0, Math.PI * 2);
+      ctx.moveTo(fx - r * 0.7, fz - r * 0.7);
+      ctx.lineTo(fx + r * 0.7, fz + r * 0.7);
+      ctx.moveTo(fx + r * 0.7, fz - r * 0.7);
+      ctx.lineTo(fx - r * 0.7, fz + r * 0.7);
+      ctx.stroke();
+    }
     const rise = ductClimbs(duct) ? 0 : ductElevation(duct);
     if (rise > 0) {
       const [mx, mz] = at(...ductMiddle(duct));

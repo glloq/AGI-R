@@ -230,7 +230,7 @@ const wallSlabs = (around: DuctSurroundings): Rect[] => around.walls.map(wall =>
  * as wide as the duct, and end in rooms; between, they may run outside the rooms (PL-10d), never
  * in a wall's thickness; no pillar or interior wall in the way.
  */
-export function ductProblem(duct: Pick<PlanDuct, 'points' | 'height' | 'elevation' | 'levels'>, around: DuctSurroundings): string | undefined {
+export function ductProblem(duct: Pick<PlanDuct, 'points' | 'height' | 'elevation' | 'levels' | 'fans'>, around: DuctSurroundings): string | undefined {
   const sides = ductSides(duct);
   for (const [index, side] of sides.entries()) {
     const dx = side.to[0] - side.from[0];
@@ -287,6 +287,19 @@ export function ductProblem(duct: Pick<PlanDuct, 'points' | 'height' | 'elevatio
       }
     }
   }
+  // Its fans (PL-14b): one a side, in the middle of a side at one height, room to swing aside.
+  for (const index of duct.fans ?? []) {
+    const side = sides[index];
+    if (!side) return `a un ventilateur sur un côté qu’il n’a pas (côté ${index + 1}).`;
+    if (sideClimb(duct, index)) return `a un ventilateur sur son côté ${index + 1}, qui monte ou descend : posez-le sur un côté à plat.`;
+    const length = Math.hypot(side.to[0] - side.from[0], side.to[1] - side.from[1]);
+    if (length < DUCT.width * 2 + OUTER * 2 - EPS) return `a un ventilateur sur son côté ${index + 1}, trop court pour qu’il s’écarte : il faut ${Math.round((DUCT.width * 2 + OUTER * 2) * 100)} cm.`;
+    const along = side.axis === 'x' ? (side.from[0] + side.to[0]) / 2 : (side.from[1] + side.to[1]) / 2;
+    if (around.walls.some(wall => wall.axis !== side.axis && Math.abs(wall.line - along) < DUCT.width + around.thickness / 2 && (side.axis === 'x' ? side.from[1] : side.from[0]) >= wall.from - EPS && (side.axis === 'x' ? side.from[1] : side.from[0]) <= wall.to + EPS)) {
+      return `a un ventilateur sur son côté ${index + 1} trop près d’un mur qu’il traverse.`;
+    }
+  }
+  if (new Set(duct.fans ?? []).size !== (duct.fans ?? []).length) return 'a deux ventilateurs sur le même côté.';
   // Its ends (PL-10b-3b): never buried in a raised floor; a way out through a floor fits in the
   // last side, under that floor.
   const raiseAt = around.raiseAt ?? (() => 0);
@@ -542,6 +555,23 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
       color: '#a3abb0', mechanism: { type: 'door', travel: [0, round(height * 0.95), 0] },
     } as Entity);
   });
+  // Fans (PL-14b): a fan across the inside in the middle of its side, hinged on a side wall; a
+  // signal stops it and swings it flat against that wall (a door leaf that swings, ADR 0141).
+  for (const index of duct.fans ?? []) {
+    const side = sides[index];
+    if (!side) continue;
+    const level = levels[index]!;
+    const sign = direction(side);
+    const along = side.axis === 'x' ? [round((side.from[0] + side.to[0]) / 2), side.from[1]] : [side.from[0], round((side.from[1] + side.to[1]) / 2)];
+    const thick = 0.05;
+    entities.push({
+      id: `plan-duct-${duct.id}-fan-${index + 1}`, label: `Ventilateur ${index + 1} · conduit ${duct.id}`, structure: 'door', solid: true, model: 'fan',
+      position: [along[0]!, round(level + height / 2), along[1]!],
+      size: side.axis === 'x' ? [thick, round(height - 0.01), round(DUCT.width - 0.02)] : [round(DUCT.width - 0.02), round(height - 0.01), thick],
+      color: look.tint,
+      mechanism: { type: 'door', travel: [0, 0, 0], swing: side.axis === 'x' ? { hinge: '+z', toward: sign > 0 ? '+x' : '-x' } : { hinge: '+x', toward: sign > 0 ? '+z' : '-z' }, seconds: 0.6 },
+    } as Entity);
+  }
   // Lights (PL-10c): a strip under the roof in the middle of each side, a faint trace light.
   if (duct.light) {
     sides.forEach((side, index) => {
@@ -630,6 +660,8 @@ export function portalPlacement(ducts: readonly PlanDuct[], portal: Pick<PlanPor
     for (let j = 1; j < sb.length - 1; j++) {
       const [from, to] = [end(sa, i), end(sb, j)];
       if (!flat(la, i) || !flat(lb, j) || !same(la[i]!, lb[j]!)) continue;
+      // A fan stands in the middle of its side (PL-14b): no teleport there.
+      if (a.fans?.includes(i) || b.fans?.includes(j)) continue;
       if (!same(from.length, to.length) || turnAt(sa, i) !== turnAt(sb, j) || turnAt(sa, i + 1) !== turnAt(sb, j + 1)) continue;
       // Past a bend R-01 sees a little of the next side: sides alike on both sides come first.
       const alike = same(end(sa, i - 1).length, end(sb, j - 1).length) && same(end(sa, i + 1).length, end(sb, j + 1).length);
