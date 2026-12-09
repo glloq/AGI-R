@@ -1,5 +1,5 @@
 # Capsule atelier compacte V4 — référence de conception
-Branche : `asset/capsule-atelier-v4` (base main). Cette branche est un lot de référence, non une intégration runtime ou un changement de la campagne.
+Branche : `asset/capsule-atelier-v4` (base main). Lot de référence ; **intégré au moteur par le lot CA-1** (mécanisme `capsule`, schéma v74, [ADR 0148](../../docs/adr/0148-capsule-de-depart-de-r01.md), [docs/66](../../docs/66-capsule-de-depart.md)). Les fichiers ci-dessous restent la référence de conception.
 
 ## Fichiers
 - `AGI-R_capsule_atelier_compacte_V4.html` : maquette originale validée, conservée.

@@ -1,5 +1,19 @@
 # État du prototype AGI-R
 
+## Lot CA-1 : capsule de départ de R-01 (2026-12-09)
+
+Branche `claude/project-thread-52t5xd` (depuis `asset/capsule-atelier-v4`). [docs/66](66-capsule-de-depart.md), [ADR 0148](adr/0148-capsule-de-depart-de-r01.md).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- Mécanisme `capsule` (schéma v74, migration identité) : R-01 démarre dans la capsule fermée, caméra de face et invite « Cliquez pour commencer ou avancez avec les commandes de déplacement. » ; le clic ou la première avance l'ouvre (totale ou façade seule), R-01 sort par la rampe ; la caméra habituelle reprend une fois dehors.
+- Recharge sur les deux contacts, à l'arrêt, prise sur la réserve de la capsule (100 000 unités par défaut), pleine en 8 s ; statut « Recharge en cours (réserve : N recharges) » ; réserve et phase dans l'instantané.
+- Lumière chaude sans ombre dans le budget des lumières, au tiers fermée, pleine ouverte. Dessin V4 (~110 triangles) chargé à la demande.
+- Catalogue « Départ et recharge de R-01 » : capsule de départ, station de recharge.
+- **Vérifications** : référence `node --test prototypes/capsule-atelier-v4/reference.test.mjs` (3 réussis) ; typecheck, lint, unitaires (276 fichiers, 3 638 réussis) ; `tests/capsule.test.ts` (11) ; navigateur ciblé `capsule.spec.ts` (2 réussis), captures fermée, à mi-ouverture et ouverte vérifiées ; graphe d'imports. Suite navigateur complète : CI de la PR.
+- **Budget du jeu** : 415,1 ko (plafond relevé 412 → 416 par l'ADR 0148) ; le dessin (2,2 ko) est à la demande.
+- Limites : pas de variante décor empilable, pas de vue robot à la sortie du mode façade, invite non réglable ; la réserve n'est gardée que par l'instantané de la salle.
+
 ## Lot EX-4 : les anciennes scènes quittent le Lab (2026-12-09)
 
 Branche `claude/project-thread-p09wyg`. Détail : [docs/63 § EX-4](63-cartes-exemple.md).
