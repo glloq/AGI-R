@@ -39,6 +39,7 @@ Constat utile : **la campagne publiée n'a aucun programme de terminal** (7 sall
 | **GR-1** | Relief gratuit du kit (docs/engine/32 R2/L3) : bas des objets assombri, dessus éclairci, dans les couleurs de sommet, à la génération, avec un plafond de noirceur pour ne jamais masquer un marquage ; dans tous les profils | 0 au rendu, relief visible sous toutes les lampes | Moyen : changement d'aspect à valider à l'œil par greg |
 | **GR-3** | Chanfreins low-poly des boîtes du kit (R3) | 0 au rendu (12 → 44 triangles par boîte) | Moyen : nombre de triangles à surveiller dans le Resource Monitor |
 | **GR-2** (ajouté le 2026-12-09, demande de greg) | Normal dessine la même image que Qualité, à 20 images par seconde ([ADR 0149](adr/0149-normal-meme-image-que-qualite.md)) | Image plus propre en Normal | Charge GPU de Normal = Qualité à 2/3 des images |
+| **GR-4** (ajouté le 2026-12-09, demande de greg) | Contour BD : trait plus fin au loin (pleine largeur jusqu'à 3 m, puis proportionnel à la distance, jamais sous 30 % ni sous un pixel) ; trait au pied des murs, des portes et des objets, dessiné par le matériau de l'objet lui-même (`rendering/ink-feet.ts`) | Détails lisibles au loin, objets posés « tenus » au sol ; aucune passe, aucun appel de dessin, aucune texture en plus | Faible : un flottant par sommet du décor, quelques opérations par pixel |
 
 Ordre : OP-1, OP-2 (gagnent la marge qui manque au budget), puis GR-1 (ce que le joueur voit), OP-4, OP-3, GR-3.
 
@@ -51,9 +52,44 @@ Ordre : OP-1, OP-2 (gagnent la marge qui manque au budget), puis GR-1 (ce que le
 | GR-1 | fait, à valider à l'œil | 0 coût de rendu ; image avant/après dans les fichiers du projet |
 | OP-4 | fait (première passe) | scène de physique en conduite 26 285 → 25 972 octets par pas |
 | GR-2 | fait | Normal = Qualité à 20 images/s |
+| GR-4 | fait, à valider à l'œil | jeu +0,8 ko gz (plafond 408 → 409) ; 0 appel de dessin en plus ; image avant/après dans les fichiers du projet |
 | OP-3, GR-3 | à faire | |
 
 ## 4. Questions de retour pour greg
 
 1. GR-1 change l'aspect de tout le kit (bas des objets plus sombre, dessus plus clair) : plus fort, plus léger, ou un réglage par niveau ?
 2. Les gains de poids abaissent le plafond du jeu : d'accord pour garder cette règle (chaque ko gagné est rendu au budget des futures mécaniques) ?
+3. GR-4 : le trait au loin descend à 30 % de sa largeur à partir de 10 m. Plus fin encore, ou plus épais de près ? Le trait du pied a la largeur du contour à la même distance : il s'applique aussi au bas des objets accrochés aux murs (boutons, panneaux), où il double le contour. À garder ou réserver aux objets posés au sol ?
+
+## 5. GR-5 : salles noires et transitions entre salles (demande de greg, 2026-12-09)
+
+Retour de greg en jouant la carte Noir et les transitions sombre ↔ éclairé : sans lumière le monde doit être **quasi noir** ; l'émissif est **un choix du créateur seulement** ; le robot n'a que **deux petites LED avant qui éclairent 20 à 30 cm** ; le passage d'une pièce à l'autre est **trop brutal**, sans **débordement de lumière** par une porte ouverte ou une ouverture ; penser à la **lampe du robot entre deux salles** ; un **léger flou** entre les ronds de lumière, très bon marché, sans changer le style.
+
+### Ce qui éclaire aujourd'hui une pièce sans lampe (lu dans le code)
+
+| Source | Où | Valeur |
+|---|---|---|
+| Ambiance d'une pièce sombre du plan (`darkRooms`, ADR 0137) | `rendering/room-mask.ts`, `DARK_PART` | 30 % de l'ambiance du niveau |
+| Mode de lumière « sombre » d'une pièce (EX-1) | `content/room-rects.ts`, `ROOM_LIGHT_TINTS.dark` | 3 % (le « plancher noir » conseillé, `BLACK_FLOOR`) |
+| Lueur de nuit des commandes (ADR 0045 § 3) | `content/light-language.ts`, `NIGHT_GLOW.default` | 12 % d'émissif par défaut, sans que l'auteur l'ait demandé |
+| Voyants allumés des mécanismes à état (indices fonctionnels) | `kit/scene.ts`, `ACTIVE_GLOW` | 65 % |
+| Halo de la lampe du robot (ADR 0137) | `room-mask.ts`, `HALO` | 10 % sur 3 m, **lampe allumée seulement** |
+| Limite entre pièces | `agiAmbientAt` : rectangle dedans ou dehors | marche franche, même porte ouverte |
+| Lampe du robot | une lampe reste dans la pièce de son sommet (`agiSpotRooms`) | coupée net au seuil quand le robot passe une porte |
+
+### Lots proposés
+
+| Lot | Contenu | Coût de rendu |
+|---|---|---|
+| **GR-5a** Noir vrai | Pièce sombre du plan et mode « sombre » : ambiance à ~0 (plus 30 % ni 3 %). Lueur de nuit : 0 par défaut, elle n'existe que si l'auteur la règle (les niveaux qui comptent dessus la reçoivent écrite dans leurs données, pour garder leur image). Reflets d'environnement nuls dans une pièce noire | aucun |
+| **GR-5b** LED du robot | Deux points de lumière à l'avant du robot, portée 25 cm, toujours allumés : un terme ajouté au morceau de shader qui fait déjà le halo (une position en uniforme, quelques opérations), pas une lumière Three.js de plus | quelques opérations par pixel |
+| **GR-5c** Débordement par les ouvertures | Le plan connaît ses portes et ouvertures : pour chacune entre une pièce éclairée et une plus sombre, un disque de lumière au pas de la porte côté sombre (rayon ~1,5 m, teinte de la pièce éclairée, force suivant l'ouverture de la porte) et une petite hausse de l'ambiance de la pièce sombre. Calculé aux sommets avec le masque des pièces (déjà là), au plus 8 ouvertures | une boucle courte par sommet |
+| **GR-5d** Lampe entre deux salles | Une lampe qui a sa carte d'ombre (la lampe du robot dans un plan sombre) n'est plus coupée par le masque des pièces : les murs l'arrêtent déjà par l'ombre, la porte la laisse passer | aucun |
+| **GR-5e** Flou léger des ronds de lumière | Pénombre des cônes plus large et bord des aplats plus doux dans le noir (paramètres existants) | aucun |
+
+Ordre : GR-5a et GR-5b ensemble (ce que greg voit tout de suite dans Noir), puis GR-5d, GR-5c, GR-5e. Chaque lot : mesure de luminance moyenne de l'image de Noir avant/après, images jointes.
+
+### Questions pour greg
+
+4. Les voyants **allumés** des mécanismes (un bouton actif, une porte déverrouillée) restent lumineux dans le noir : ce sont des indices de l'état du jeu, pas un choix de décor. On les garde ?
+5. « Flou entre les ronds de lumière » : il s'agit bien d'adoucir le bord des cercles de lumière des lampes (au sol, aux murs), pas de flouter l'image ?

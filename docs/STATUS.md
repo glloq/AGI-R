@@ -1,5 +1,17 @@
 # État du prototype AGI-R
 
+## Lot GR-4 : contour plus fin au loin, trait au pied des murs, portes et objets (2026-12-09)
+
+Branche `claude/project-thread-fh8mqn`. Demande de greg ; [docs/61](61-optimisation-et-rendu-du-jeu.md).
+
+**État : implémenté et testé (unitaire, navigateur ciblé en rendu logiciel). Aspect à valider à l'œil par greg ; non qualifié sur matériel.**
+
+- Contour (`rendering/outline.ts`) : la poussée de l'enveloppe est multipliée par `agiInkScale(profondeur)` : pleine largeur jusqu'à 3 m, puis 3/d, jamais sous 30 % ni sous un pixel dessiné. Une division de plus par sommet d'enveloppe.
+- Pied (`rendering/ink-feet.ts`) : l'enveloppe ne peut pas tracer le pied d'un objet (le sol, plus proche de l'œil, la cache). Le pied est encré par le matériau de l'objet : chaque sommet porte sa hauteur au-dessus de la base (`agiFoot`, un flottant, calculé au maillage ; 0 = pas d'encre, dessus et dessous jamais encrés) ; le fragment compare avec la largeur du contour à la même distance, mesurée en pixels par `fwidth`. Murs, piliers du plan, portes et tous les objets à contour ; pas les sols, plafonds, linteaux, marquages, ni un objet couché. Suit le « mode BD ». Aucune passe, aucun appel de dessin, aucune texture ; les programmes restent partagés (kit, robot, lignes au sol, tubes portent le même correctif).
+- Découpe des grandes faces (lampes au sommet) et fusion du décor statique portent la hauteur du pied (`subdivide`, `BatchBuffer`).
+- **Mesure** : jeu +0,8 ko gz (404,6 → 405,4 avant la capsule ; après elle, voir ci-dessous), plafond 408 → 409. Image avant/après : `/mnt/project-files/optimisation/gr4-contours-avant-apres.png`.
+- **Vérifications** : typecheck, lint, unitaires en entier (283 fichiers, 3 650 réussis), dont `tests/ink-feet.test.ts` (5) ; navigateur ciblé : voir ci-dessous.
+
 ## Lot GR-2 : Normal dessine la même image que Qualité, à 20 images par seconde (2026-12-09)
 
 Branche `claude/project-thread-fh8mqn`. Demande de greg ; [ADR 0149](adr/0149-normal-meme-image-que-qualite.md), docs/03 mis à jour.

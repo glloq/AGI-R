@@ -27,6 +27,8 @@ const TONE_STRENGTH = 0.7;
  * material: switching the mode rebuilds no shader.
  */
 export const bdTones = { value: 1 };
+/** Its declaration in a shader: the foot ink (rendering/ink-feet.ts) reads it too, declared once. */
+export const BD_UNIFORM = 'uniform float agiBdTones;';
 
 const ANCHOR = 'vec3 totalDiffuse = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;';
 const LUMA = 'vec3( 0.2126, 0.7152, 0.0722 )';
@@ -64,7 +66,7 @@ export function patchTones(material: MeshStandardMaterial) {
   return patchShader(material, 'agiBdTones', ANCHOR, shader => {
     shader.uniforms.agiBdTones = bdTones;
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float agiBdTones;')
+      .replace('#include <common>', shader.fragmentShader.includes(BD_UNIFORM) ? '#include <common>' : `#include <common>\n${BD_UNIFORM}`)
       .replace(ANCHOR, `${TONES}${ANCHOR}`);
   });
 }
