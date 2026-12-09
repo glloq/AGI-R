@@ -68,7 +68,7 @@ export const floorLineSchema = z.strictObject({
   width: z._default(num(0.03, 0.2), 0.08),
   style: z._default(z.enum(ROUTE_STYLES), 'solid'),
   arrows: z._default(z.enum(ROUTE_ARROWS), 'none'),
-  /** Arrow head (v77, lot TR-7): absent, a filled triangle. */
+  /** Arrow head (v78, lot TR-7): absent, a filled triangle. */
   head: z.optional(z.enum(ROUTE_HEADS)),
   points: list(groundPoint, 2, ROUTE_LIMITS.points),
   anchors: z.optional(list(groundPoint, 2, ROUTE_LIMITS.anchors)),

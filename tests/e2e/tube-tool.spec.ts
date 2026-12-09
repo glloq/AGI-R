@@ -101,8 +101,8 @@ test('tracé : câble et tuyau à angle droit, point déplacé, diamètre, annul
   await page.keyboard.press('Control+z');
   await expect.poll(async () => (await path(view)).at(-1)).toEqual(at(2.2, 1.2, NORTH + 0.04, 5));
 
-  // Suppr on the bar's button: the pipe is gone; then the cable is chosen by a click on it.
-  await bar.locator('[data-tube-delete]').click();
+  // « Supprimer le tracé » of the window's edit bar (lot TR-6): the pipe is gone; then the cable is chosen by a click on it.
+  await page.locator('[data-window="routes"] [data-route-delete]').click();
   await expect(view).not.toHaveAttribute('data-tube-selected', /./);
   const [[cx, cy]] = await screen(view, [[1.25, 0.012, -0.5]]) as [[number, number]];
   await page.keyboard.press('Escape');

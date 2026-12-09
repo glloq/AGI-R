@@ -1,5 +1,18 @@
 # État du prototype AGI-R
 
+## Lots TR-5 à TR-7 : tracés par images, barre d'édition, marquage en pictogrammes (2026-12-09)
+
+Branche `claude/project-thread-hg0dmk`. Demande de greg du 2026-12-09 ; étude, lots suivants et feuille de route de Construire : [docs/67](67-traces-par-images-et-feuille-de-route.md).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- TR-5 : « Catalogue › Tracés » montre 5 cartes dessinées (SVG, aucun rendu) : Marquage, Électrique, Tuyaux, Bordures et rambardes, Balisage lumineux ; dessous, les modèles de l'outil choisi ; en bas, « Tracés de la salle (N) » avec une icône par sorte (choisir, supprimer). La touche T ou une carte ouvre « Tracés » dans le catalogue. La fenêtre garde l'outil en petites icônes, sans modèles ni liste.
+- TR-6 : barre d'édition en haut de la fenêtre : « Valider » (termine ou lâche le tracé, la fenêtre reste pour le suivant), « + Point » (au milieu du tronçon après le point choisi), « − Point » (le point choisi seulement, deux points au moins), « Tracé » (supprime le tracé choisi).
+- TR-7 : marquage en pictogrammes : type (plein, tirets, double, hachuré), largeur (3, 5, 8, 12, 20 cm), flèches (aucune, une, deux) et leur pointe (pleine ou chevron), puis la couleur. Schéma v78 : `routes[].head` (chevron), migration identité ; un chevron = deux bras convexes, sans triangle en plus. Murs et plafond : à l'étude (docs/67 § 3).
+- Correctif : l'attribut des couleurs de tube devient `data-tube-profile` (il croisait le sélecteur de profil du jeu, `[data-profile]`).
+- Budget du jeu : 410,2 ko affichés (main : 410,1 ; plafond 410 accepté par l'outil).
+- **Vérifications** : typecheck, lint, `vitest` en entier (286 fichiers, 3678 réussis) ; navigateur ciblé sur le build final (tracés, catalogue, bordures, lignes au sol, tubes, niveau, profil, ombres, Meshs, campagne : 41 sur 42) ; `floor-plan-portals.spec.ts:116` (écart d'image 2,2 à 2,35 pour un seuil de 2) passe une fois sur deux ici, comme déjà noté pour ce test. `loading.spec.ts:253` attendait un commit abrégé à 7 caractères (git en donne 8) : corrigé ; `studio.spec.ts:126` échoue aussi sur main.
+
 ## Retours de greg sur GR-4 et GR-5 ; lot GR-5e (2026-12-09)
 
 - Trait du loin plus fin (réponse 1) : pleine largeur jusqu'à 2,5 m (au lieu de 3), plancher 20 % (au lieu de 30 %).
