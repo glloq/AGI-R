@@ -1,10 +1,10 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 537,
- "lines": 130583,
+ "modules": 538,
+ "lines": 130697,
  "edges": {
-  "static": 1683,
-  "type": 548,
+  "static": 1686,
+  "type": 549,
   "dynamic": 155
  },
  "folders": [
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 157,
-   "lines": 46909
+   "lines": 46956
   },
   {
    "folder": "audio",
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 167,
-   "lines": 33781
+   "modules": 168,
+   "lines": 33839
   },
   {
    "folder": "core",
@@ -46,7 +46,7 @@
   {
    "folder": "rendering",
    "modules": 107,
-   "lines": 28864
+   "lines": 28873
   },
   {
    "folder": "runtime",
@@ -79,7 +79,7 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 403,
+   "static": 405,
    "type": 111,
    "dynamic": 13
   },
@@ -163,7 +163,7 @@
   {
    "from": "rendering",
    "to": "content",
-   "static": 62,
+   "static": 63,
    "type": 71,
    "dynamic": 0
   },
@@ -7140,6 +7140,14 @@
      "kind": "type"
     },
     {
+     "to": "content/collision-bodies.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/collision-tiers.ts",
+     "kind": "static"
+    },
+    {
      "to": "apps/view-aids-pref.ts",
      "kind": "static"
     }
@@ -7680,6 +7688,15 @@
   },
   {
    "file": "content/collision-bodies.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "content/collision-tiers.ts",
    "imports": [
     {
      "to": "content/room.ts",
@@ -10709,6 +10726,10 @@
   {
    "file": "rendering/debug-layers.ts",
    "imports": [
+    {
+     "to": "content/collision-tiers.ts",
+     "kind": "static"
+    },
     {
      "to": "content/room.ts",
      "kind": "type"

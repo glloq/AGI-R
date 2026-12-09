@@ -258,7 +258,7 @@ export class DebugOverlay {
           for (let vertex = 0; vertex < edges.length / 3; vertex++) colors.push(...colour);
         }
         this.set('colliders', positions, colors);
-        this.counts = { ...this.counts, colliders: boxes.length };
+        this.counts = { ...this.counts, colliders: solids.length };
         changed = true;
       }
     }
