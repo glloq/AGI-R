@@ -30,8 +30,11 @@ const DIST = 'dist';
  *   after its first frame (410.3), GR-7 (ink in the corners of the rooms and under the ceiling) measured with it (410.6).
  * 411 → 412: ADR 0150 (folded head of the compact tank, robot view out of a front-opening start capsule; 411.2 measured).
  * Lot EX-5 (docs/63), shared poster atlas and fixed posters merged in one draw call, measured with it (412.0), ceiling unchanged.
+ * 412 → 414: lots VR-1 and VR-2 (docs/69), head dial, vertical zoom, controls shown by the level's
+ *   capabilities (+1.1; the PC keys of the robot view load on demand, 0.5 ko out of the start); 413.1 measured
+ *   with EX-5. Next saving: load the robot view controls at the first robot view, like the PC keys.
  */
-export const GAME_BUDGET = { target: 350, ceiling: 412 };
+export const GAME_BUDGET = { target: 350, ceiling: 414 };
 
 const gz = path => gzipSync(readFileSync(path), { level: 9 }).byteLength;
 const kb = bytes => Math.round(bytes / 102.4) / 10;
