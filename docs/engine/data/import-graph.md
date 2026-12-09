@@ -2,8 +2,8 @@
 
 Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers source (pas de la documentation). Ne pas modifier à la main.
 
-- 518 modules TypeScript, 126075 lignes.
-- Arêtes entre modules : 1605 statiques, 152 dynamiques (`import()`), 523 de types seuls (effacées au build).
+- 526 modules TypeScript, 127358 lignes.
+- Arêtes entre modules : 1637 statiques, 152 dynamiques (`import()`), 535 de types seuls (effacées au build).
 - Cycles d’imports statiques : **0**.
 - Frontières de couches franchies : **0**.
 
@@ -12,9 +12,9 @@ Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers so
 ```mermaid
 flowchart LR
   racine["(racine)<br/>2 modules · 89 lignes"]
-  apps["apps<br/>150 modules · 45588 lignes"]
+  apps["apps<br/>154 modules · 46220 lignes"]
   audio["audio<br/>2 modules · 209 lignes"]
-  content["content<br/>160 modules · 32140 lignes"]
+  content["content<br/>164 modules · 32791 lignes"]
   core["core<br/>11 modules · 1166 lignes"]
   geometry["geometry<br/>13 modules · 3834 lignes"]
   loading["loading<br/>20 modules · 1102 lignes"]
@@ -23,12 +23,12 @@ flowchart LR
   racine -->|1 · 7 dyn.| apps
   racine -->|4 · 1 dyn.| loading
   apps -->|3| audio
-  apps -->|386 · 13 dyn. · 102 types| content
+  apps -->|396 · 13 dyn. · 107 types| content
   apps -->|13 · 1 types| core
   apps -->|15 · 3 types| geometry
   apps -->|13 · 36 dyn. · 6 types| loading
   apps -->|31 · 32 dyn. · 26 types| rendering
-  apps -->|61 · 1 dyn. · 27 types| runtime
+  apps -->|62 · 1 dyn. · 28 types| runtime
   audio -.-|1 types| content
   audio -->|1| runtime
   content -->|3 · 1 types| core
@@ -51,12 +51,12 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | (racine) | apps | 1 | 7 | 0 |
 | (racine) | loading | 4 | 1 | 0 |
 | apps | audio | 3 | 0 | 0 |
-| apps | content | 386 | 13 | 102 |
+| apps | content | 396 | 13 | 107 |
 | apps | core | 13 | 0 | 1 |
 | apps | geometry | 15 | 0 | 3 |
 | apps | loading | 13 | 36 | 6 |
 | apps | rendering | 31 | 32 | 26 |
-| apps | runtime | 61 | 1 | 27 |
+| apps | runtime | 62 | 1 | 28 |
 | audio | content | 0 | 0 | 1 |
 | audio | runtime | 1 | 0 | 0 |
 | content | core | 3 | 0 | 1 |
@@ -77,7 +77,7 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 |---|---|---|---|---|
 | game | `game.ts` | 187 | 37563 | oui |
 | player | `apps/play.ts` | 188 | 39653 | oui |
-| lab | `apps/lab.ts` | 197 | 41664 | oui |
+| lab | `apps/lab.ts` | 197 | 41667 | oui |
 | studio2d | `apps/studio.ts` | 77 | 18012 | oui |
 | benchmark | `apps/benchmark.ts` | 171 | 36198 | oui |
 | session | `apps/session.ts` | 167 | 35609 | oui |
@@ -91,17 +91,17 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | `rendering/kit/assets.ts` | 2645 | 5 | 2 |
 | `apps/mesh-editor/model.ts` | 2436 | 17 | 3 |
 | `rendering/view.ts` | 1873 | 50 | 1 |
+| `apps/automation-editor/reactions-panel.ts` | 1667 | 24 | 1 |
 | `apps/session.ts` | 1658 | 46 | 6 |
 | `apps/sandbox-editor.ts` | 1643 | 34 | 1 |
 | `apps/animation-editor/index.ts` | 1596 | 32 | 1 |
-| `apps/automation-editor/reactions-panel.ts` | 1550 | 20 | 1 |
 | `apps/object-panel.ts` | 1521 | 28 | 1 |
-| `content/room.ts` | 1359 | 18 | 52 |
+| `content/room.ts` | 1359 | 18 | 53 |
 | `runtime/terminal-engine.ts` | 1334 | 3 | 2 |
 | `apps/floor-plan-dialog.ts` | 1278 | 16 | 1 |
 | `content/floor-plan.ts` | 1254 | 5 | 14 |
+| `apps/automation-editor/index.ts` | 1234 | 23 | 1 |
 | `apps/mesh-editor/viewport.ts` | 1192 | 12 | 1 |
-| `apps/automation-editor/index.ts` | 1186 | 21 | 1 |
 | `runtime/animation/engine.ts` | 980 | 3 | 2 |
 | `content/terminals.ts` | 934 | 5 | 21 |
 | `content/asset-kit.ts` | 924 | 0 | 30 |
@@ -117,14 +117,14 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 
 | Fichier | Importé par |
 |---|---|
-| `content/room.ts` | 52 |
+| `content/room.ts` | 53 |
 | `content/asset-kit.ts` | 30 |
 | `rendering/kit/mesher.ts` | 29 |
 | `apps/dom.ts` | 28 |
+| `apps/icons.ts` | 27 |
 | `rendering/kit/parts.ts` | 27 |
-| `apps/icons.ts` | 26 |
+| `content/reactions.ts` | 21 |
 | `content/terminals.ts` | 21 |
-| `content/reactions.ts` | 20 |
 | `content/surface-materials.ts` | 20 |
 | `content/level-settings.ts` | 19 |
 | `content/model-manifest.ts` | 18 |
