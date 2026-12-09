@@ -1,5 +1,25 @@
 # État du prototype AGI-R
 
+## Lot GR-8 (partie rendu) : encadrements de porte et bords de trappe (2026-12-09)
+
+- `src/content/opening-frame.ts` : `frameFor` (porte, passage, passage bas ; jambages et tête en mètres, 36 triangles, entre de 12 mm dans l'ouverture, s'arrête au plafond) et `hatchFrameFor` (quatre planches de 6 mm, sans collision). Styles bois, peint clair, peint sombre, métal.
+- Branchement au plan (schéma, `floor-plan.ts`, inspecteur) : fil Plan 2D (docs/61 § 7).
+- Vérifications : 4 tests unitaires (tailles fixes, mur selon z, validation dans une salle, faces) ; essai visuel dans le Lab (hangar) : encadrements visibles et cernés.
+
+## Lot GR-7 : traits aux angles des pièces et sous le plafond (2026-12-09)
+
+- Demande de greg (lisibilité du monde 3D) : trait noir dans les angles des pièces, aux jambages des ouvertures et sous le plafond. Même astuce que le trait du pied : `agiFoot` passe à 4 flottants (docs/61 § 6), sans passe ni texture.
+- Joints de deux segments d'un même mur sans trait ; linteaux exclus ; faces étroites sans trait vertical.
+- Vérifications : typecheck, lint, unitaires en entier (3681) ; navigateur ciblé (contour, plinthes, réglages moteur) : 9 réussis ; différence d'image avant/après : seuls les angles et le haut des murs changent.
+
+## Lot OP-5 : ouverture du Lab (2026-12-09)
+
+- Mesure (build, rendu logiciel SwiftShader, Complexe en édition, temps dans la page jusqu'à « prêt ») : Éco 3,7-4,4 → 2,4-2,6 s ; Normal 3,7-4,0 → 2,2-2,4 s (avant la PR 31 : 2,0-2,2 s).
+- Cause 1 : chaque vue était bâtie en Normal puis passée au profil choisi ; en Éco, l'environnement des reflets et les ombres de Normal étaient préparés pour rien. `startSession({ profile })` bâtit la vue dans son profil (Lab, Joueur, démo, test du Studio).
+- Cause 2 : l'environnement des reflets (≈ 1,5 s en logiciel, filtrage et programmes). L'éditeur le bâtit juste après sa première image ; le jeu le garde pendant son chargement (pas de recompilation en jouant).
+- Taille de l'environnement (256, 128, 64) : sans effet mesurable, gardée.
+- Vérifications : typecheck, unitaires en entier (3673), navigateur ciblé (réglages moteur, cycles de salles, nouveau test « reflets dans l'éditeur ») : 7 réussis.
+
 ## Retours de greg sur GR-4 et GR-5 ; lot GR-5e (2026-12-09)
 
 - Trait du loin plus fin (réponse 1) : pleine largeur jusqu'à 2,5 m (au lieu de 3), plancher 20 % (au lieu de 30 %).

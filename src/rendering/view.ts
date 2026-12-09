@@ -1,4 +1,5 @@
 import { fillHarmonics } from './fill-light';
+import { shellOf } from './ink-feet';
 import { fullLook, type GraphicsProfile } from '../core/graphics-profiles';
 import { DEFAULT_REFLECTIONS, operated } from '../content/room';
 import { ACTIVE_GLOW, blinkOn, blinkPhase, blinks, nightGlow } from '../content/light-language';
@@ -257,6 +258,8 @@ export class View {
   private editLight: EditLight = 'work';
   private sunOn = true;
   private environment: T.Texture | undefined;
+  /** The editor's environment, waited for until its first frame is drawn (OP-5). */
+  private environmentLater = false;
   private profile: GraphicsProfile = 'normal';
   private engine: EngineSettings | undefined;
   private world: World | undefined;
@@ -360,7 +363,13 @@ export class View {
     private kitPack?: KitPack, textures?: TextureSource,
     /** Edit mode (E1): no merged batches, every entity is its own object and can be replaced in place. */
     readonly editable = false,
+    /**
+     * The graphics profile of the first frame (OP-5): built in the profile it is shown in, the
+     * view never builds the lights, shadow maps or reflections of another profile first.
+     */
+    profile?: GraphicsProfile,
   ) {
+    if (profile) this.profile = profile;
     // The view also draws the lenses' layer (lot O3).
     this.camera.layers.enable(OPTIC_LAYER);
     // Imported textures arrive after the first frame: a loaded image asks for one more frame.
@@ -420,6 +429,8 @@ export class View {
 
     // Before any visual is built: decor that stands on something casts a shadow.
     markStanding(standingDecor(world.room.entities));
+    // The walls the faces of the shell measure their corners against (lot GR-7).
+    this.kit.shell = shellOf(world.room.entities);
     const statics = [];
     let backstage = 0;
     for (const entity of world.room.entities) {
@@ -609,6 +620,7 @@ export class View {
     setProjectionClip(this.projection.clips, this.camera);
     if (this.reflectionsDirty) this.applyReflections();
     this.renderer.render(this.scene, this.camera);
+    if (this.environmentLater) this.buildEnvironmentLater();
     // Diagnostics: lit materials that keep lamps in their room (« off » without a floor plan).
     const mask = this.roomMask.active ? String(this.roomMask.patched) : 'off';
     if (this.renderer.domElement.dataset.roomMask !== mask) this.renderer.domElement.dataset.roomMask = mask;
@@ -1330,7 +1342,10 @@ export class View {
     // In « Qualité » only the reflective materials read it (reflections.ts): the others never showed it.
     const reflections = fullLook(this.profile) ? lighting?.reflections ?? defaultReflections(lighting, DEFAULT_REFLECTIONS) : 0;
     this.kit.setReflective(reflections > 0);
-    if (reflections > 0 && !this.environment) {
+    // The editor shows its room first and builds the environment after its first frame (OP-5): in
+    // software rendering it held the Lab's opening for two seconds (4.9 against 3.0 s, Complexe).
+    this.environmentLater = reflections > 0 && !this.environment && this.editable && !hasReflectionEnvironment(this.renderer);
+    if (reflections > 0 && !this.environment && !this.environmentLater) {
       // Built once per renderer, so by the first « Qualité » room of a visit only. The time read
       // here is the time to issue the commands: the graphics process filters afterwards, and the
       // page waits for it at the next presentation (docs/engine/11 § 8).
@@ -1470,6 +1485,7 @@ export class View {
     if (!this.editable) throw new Error('La vue n’est pas en mode édition.');
     this.removeEntity(entity.id);
     markStanding(standingDecor([...this.dynamic.map(item => item.entity), entity]));
+    this.kit.shell = shellOf([...this.dynamic.map(item => item.entity), entity]);
     this.addEntity(entity);
     this.contactDirty = true;
     this.invalidateShadows();
@@ -1772,6 +1788,20 @@ export class View {
    * Done before the next frame once something that holds materials entered the scene or the
    * lighting changed; the materials shared between views are reset by the next view the same way.
    */
+  /** The editor's environment, once its first frame is on screen (OP-5). */
+  private buildEnvironmentLater() {
+    this.environmentLater = false;
+    // After the frame callback that reports the room ready (session.ts), never inside it.
+    requestAnimationFrame(() => setTimeout(() => {
+      if (this.disposed || this.environment || this.reflections <= 0 || this.renderer.getContext().isContextLost()) return;
+      const started = performance.now();
+      this.environment = reflectionEnvironment(this.renderer);
+      this.expose('environmentMs', (performance.now() - started).toFixed(0));
+      this.reflectionsDirty = true;
+      this.changes++;
+    }, 0));
+  }
+
   private applyReflections() {
     this.reflectionsDirty = false;
     const reading = applyReflections(this.scene, this.reflections > 0 ? this.environment ?? null : null, this.reflections);

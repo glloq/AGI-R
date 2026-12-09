@@ -41,7 +41,7 @@ export function mount(host: HTMLElement) {
       }
       model = imported;
       kit = pack || undefined;
-      const started = session = startSession(stage, room, model, undefined, undefined, { kit });
+      const started = session = startSession(stage, room, model, undefined, undefined, { kit, profile: profile.value });
       models.dress(started, room, () => session === started);
       title.textContent = room.title;
       session.setProfile(profile.value);
