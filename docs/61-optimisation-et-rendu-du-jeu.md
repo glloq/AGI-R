@@ -121,5 +121,5 @@ Partage décidé avec le fil Plan 2D. Ce fil fournit le maillage et l'API (`src/
 - **Recouvrement de la coupe du mur.** L'encadrement entre de 12 mm dans l'ouverture et couvre ainsi la coupe du mur, sans deux faces au même endroit.
 - **Tête.** Elle s'arrête au plafond. Une ouverture qui monte jusqu'au plafond n'a pas de tête.
 - **`hatchFrameFor(hatch)`** pose quatre planches de 6 mm autour d'une trappe au sol. Elles ne bloquent pas le robot.
-- **Styles (`FRAME_STYLES`)** : bois, peint clair, peint sombre, métal. Ce sont les matériaux peints du plan.
+- **Styles (`FRAME_STYLES`)** : bois, peint clair, peint sombre (enduit, pas la « peinture écaillée »), métal.
 - **Aucune modification du schéma des salles.** L'entité est un décor solide peint, déjà valide.

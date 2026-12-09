@@ -41,8 +41,8 @@ export interface FramedHatch {
 /** Looks of a frame: a painted surface of the kit (the materials of the floor plan's finishes). */
 export const FRAME_STYLES = {
   wood: { label: 'Bois', material: 'wood', tint: '#8a5d3b' },
-  painted: { label: 'Peint clair', material: 'painted', tint: '#e8e4da' },
-  dark: { label: 'Peint sombre', material: 'painted', tint: '#3d4449' },
+  painted: { label: 'Peint clair', material: 'plaster', tint: '#e8e4da' },
+  dark: { label: 'Peint sombre', material: 'plaster', tint: '#3d4449' },
   metal: { label: 'Métal', material: 'panels', tint: '#9aa3a8' },
 } as const;
 export type FrameStyle = keyof typeof FRAME_STYLES;
