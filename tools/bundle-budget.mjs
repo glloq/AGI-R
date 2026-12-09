@@ -21,6 +21,7 @@ const DIST = 'dist';
  * 411 → 412: ADR 0139 (ventilation ducts of the floor plan, PL-10: schema v63, robot view held in a duct).
  * 411.7 measured with the pipe tees of lot C4 (ADR 0140) and PL-11, ceiling unchanged.
  * 412 → 416: ADR 0148 (workshop capsule of R-01: schema v74, start, recharge; its drawing loads on demand).
+ * FP-1 (ADR 0144, parametric forms, schema v76) fits under 416 without a change.
  */
 export const GAME_BUDGET = { target: 350, ceiling: 416 };
 

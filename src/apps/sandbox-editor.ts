@@ -11,7 +11,8 @@ import { createPiece } from '../content/pieces';
 import { entityKind, inspectorProfile, isConstruction, materialRefusal } from '../content/inspector-profile';
 import { entityConnections, signalName } from '../content/connections';
 import { structureChange } from '../content/floor-plan';
-import { icon } from './icons';
+import { icon, iconSvg } from './icons';
+import { ceilingsOf, viewAids } from './view-aids-pref';
 import { copyEntities, freelyTurnable, tiltEntity, turnEntity } from '../content/room-edit';
 import { worldBox } from '../content/collision-bodies';
 import { attach, carryChildren, descendants, detach, inferParents } from '../content/hierarchy';
@@ -46,12 +47,13 @@ const stepName = (metres: number) => metres === 0 ? 'Libre' : metres >= 1 ? `${m
  * selection, greyed out while nothing is selected. Keyboard: Ctrl+C, Ctrl+V, Suppr, K, Maj+K,
  * Ctrl+H, Alt+H; also R (turn), F (frame the selection), I (isolate), L (not pickable).
  */
+const GRID_ICON = '<path d="M4 4h16v16H4z"/><path d="M9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16" opacity=".6"/>';
 const topBarMarkup = `
   <button class="has-icon" type="button" data-edit-pivot aria-label="Pivot de la caméra" aria-pressed="true" title="Repère de rotation de la caméra : montré pendant que la caméra bouge (encore un clic pour ne plus le montrer)">${icon('pivot')}</button>
   <span class="editor-topbar-sep" aria-hidden="true"></span>
-  <label class="editor-setting" title="Pas de la grille : déplacements, flèches, échelle et poses depuis le catalogue">Grille
+  <label class="editor-setting" title="Pas de la grille : déplacements, flèches, échelle et poses depuis le catalogue">${iconSvg(GRID_ICON)}
     <select data-edit-snap aria-label="Grille">${SNAPS.map(step => `<option value="${step}"${step === DEFAULT_SNAP ? ' selected' : ''}>${stepName(step)}</option>`).join('')}</select></label>
-  <label class="editor-setting" title="Pas de rotation de l’anneau vertical et de R : décor, mobilier et blocs tournent librement ; les mécanismes par quarts de tour">Rotation
+  <label class="editor-setting" title="Pas de rotation de l’anneau vertical et de R : décor, mobilier et blocs tournent librement ; les mécanismes par quarts de tour">${icon('rotate')}
     <select data-edit-turn aria-label="Rotation">${TURNS.map(step => `<option value="${step}"${step === DEFAULT_TURN ? ' selected' : ''}>${step}°</option>`).join('')}</select></label>
   <span class="editor-topbar-sep" aria-hidden="true"></span>
   <button class="has-icon" type="button" data-edit-copy aria-label="Copier" title="Copier la sélection et ce qui lui est lié (Ctrl+C)">${icon('copy')}</button>
@@ -216,7 +218,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
    * scale (handles) or draw a floor line (docs/54, one click per anchor). With « Sélection », a
    * click chooses and a drag still turns the view, even when it starts on an object.
    */
-  let tool: 'view' | 'select' | 'move' | 'rotate' | 'scale' | 'line' = 'select';
+  // No « Vue » tool (greg, 2026-12-09): « Sélection » chooses on a click and navigates on a drag.
+  let tool: 'select' | 'move' | 'rotate' | 'scale' | 'line' = 'select';
   /** « Sélection »: the object under a press, chosen when the press ends without a drag. */
   let pendingPick: { pointer: number; x: number; y: number; id: string; face: Face | undefined } | undefined;
   let hoverAxis: Axis | undefined;
@@ -228,7 +231,6 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   toolBar.setAttribute('aria-orientation', 'vertical');
   toolBar.setAttribute('aria-label', 'Outil de la vue');
   toolBar.innerHTML = `
-    <button class="has-icon" type="button" data-tool-mode="view" aria-label="Vue" title="Déplacer la vue : glisser pour tourner autour, clic droit pour glisser, sans rien choisir">${icon('hand')}</button>
     <button class="has-icon" type="button" data-tool-mode="select" aria-label="Sélection" title="Sélection : clic pour choisir un objet ou une face">${icon('pointer')}</button>
     <button class="has-icon" type="button" data-tool-mode="move" aria-label="Déplacer" title="Déplacer : flèches X (rouge), Y (vert), Z (bleu) sur un axe ; glisser l’objet au sol">${icon('move')}</button>
     <button class="has-icon" type="button" data-tool-mode="rotate" aria-label="Tourner" title="Tourner : clic sur un anneau ; l’anneau vertical tourne du pas de rotation, les autres d’un quart de tour (Maj : sens inverse)">${icon('rotate')}</button>
@@ -498,7 +500,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     appearance.hidden = !profile || !construction || (!profile.color && !profile.material && !profile.marking);
     const kindText = current ? entityKind(current) : '';
     kind.textContent = kindText;
-    openMeshes.hidden = !current || construction || current.mechanism?.type === 'decal' || !host.openMeshes;
+    // A parametric form (lot FP-1) is edited by its parameters, in « Fonctionnement › Forme ».
+    openMeshes.hidden = !current || construction || current.mechanism?.type === 'decal' || Boolean(current.form) || !host.openMeshes;
     kind.hidden = !current || !openMeshes.hidden;
     q<HTMLElement>('[data-open-meshes-kind]').textContent = kindText;
     openMeshes.title = current ? `Ouvrir le modèle de « ${current.label} » dans l’atelier Meshs : forme, couleurs, matériaux` : '';
@@ -945,6 +948,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // Backstage logic blocks are not part of the picture: hidden until the author asks for them
     // (eye of the scene tree, « Tout montrer »).
     for (const item of room.entities) if (item.backstage) hidden.add(item.id);
+    // Ceilings hidden from the start unless the author chose to see them (greg, 2026-12-09).
+    if (viewAids().ceilings) for (const id of ceilingsOf(room.entities)) hidden.add(id);
     applyVisibility();
     unlocked.clear();
     locked.clear();
@@ -999,8 +1004,6 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       event.target.focus();
       return;
     }
-    // « Vue »: every drag navigates, nothing is chosen.
-    if (tool === 'view' && !event.shiftKey) return;
     const handle = selected ? handleAt(event.clientX, event.clientY) : undefined;
     if (handle) {
       event.stopPropagation();

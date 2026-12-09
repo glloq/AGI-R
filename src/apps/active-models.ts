@@ -1,6 +1,6 @@
 import type { Room } from '../content/room';
 import type { ImportedModels } from '../rendering/imported-model';
-import { modelIdsOf } from '../content/model-pieces';
+import { visualIdsOf } from '../content/model-pieces';
 import type { ModelManifest } from '../content/model-manifest';
 
 /**
@@ -27,7 +27,8 @@ export function modelCache(signal: AbortSignal, readAuthorModel?: ModelReader) {
       // Models shipped with the game first (ADR 0065), then the author's own (Studio only).
       const readModel = async (id: string) => await readBundledModel(id) ?? await readAuthorModel?.(id);
       library ??= new ImportedModels();
-      const wanted = ids.filter(id => !library!.manifest(id) && !failed.has(id));
+      // Parametric forms (lot FP-1) are built by the loader from their key: no store, no file.
+      const wanted = ids.filter(id => !library!.has(id) && !failed.has(id));
       if (wanted.length) {
         const { library: loaded, missing } = await loadImportedModels(wanted, readModel);
         for (const id of missing) failed.add(id);
@@ -59,7 +60,7 @@ export function modelCache(signal: AbortSignal, readAuthorModel?: ModelReader) {
      * session was not dressed with yet.
      */
     dress(session: { applyModels(models: ImportedModels): number }, room: Pick<Room, 'entities'>, current: () => boolean) {
-      const ids = modelIdsOf(room);
+      const ids = visualIdsOf(room);
       const known = dressed.get(session);
       if (!ids.length || (known !== undefined && ids.every(id => known.has(id)))) return;
       void ensure(ids).then(result => {

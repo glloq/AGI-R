@@ -595,7 +595,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 150, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 75;
+export const ROOM_SCHEMA_VERSION = 76;
 /** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
 export const MAX_LEVEL_PALETTE = 16;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
@@ -1008,6 +1008,12 @@ export const roomDocumentSchema = z.strictObject({
      * importer. Visual only; when it is missing, the kit visual (`model`) is drawn.
      */
     importedModel: z.optional(z.string().check(z.regex(MODEL_ID))),
+    /**
+     * Parametric form (v76, lot FP-1, docs/61): a shape of the Studio's library (`geometry/primitives`)
+     * and its parameters, built when the room is shown and fitted to the box. Visual only, like
+     * `importedModel` (which wins); an unknown shape keeps the kit visual.
+     */
+    form: z.optional(z.strictObject({ shape: id, axis: z.optional(z.enum(['x', 'y', 'z'])), params: z.record(id, num(0, 100)) })),
     castShadow: z.optional(z.boolean()),
     /** Mesh configuration (v34, ADR 0079, content/mesh-config.ts): collisions, light, shadows, visibility. */
     mesh: z.optional(meshSchema),

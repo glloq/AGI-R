@@ -1,10 +1,12 @@
-import { AmbientLight, Box3, DirectionalLight, Group, PerspectiveCamera, Scene, Vector3, WebGLRenderer, type Object3D } from 'three';
+import { AmbientLight, Box3, DirectionalLight, Group, Mesh, PerspectiveCamera, type Material, Scene, Vector3, WebGLRenderer, type Object3D } from 'three';
 import { createPiece } from '../content/pieces';
 import { insertPrefab } from '../content/prefabs';
 import { buildTemplate, type TemplateId } from '../content/room-templates';
 import { ROOM_SCHEMA_VERSION, type Room } from '../content/room';
 import { roomSchema } from '../content/room-migrations';
 import { KitLibrary } from './kit/scene';
+import { buildFormTemplate } from './form-models';
+import { formKey } from '../content/model-pieces';
 import { nextPaint } from '../loading/browser';
 
 const SIZE = 96;
@@ -29,6 +31,14 @@ function stillPiece(value: string) {
 /** The objects a catalogue entry would add, built with the same kit as the game. */
 function build(value: string, kit: KitLibrary): Object3D | undefined {
   const group = new Group();
+  if (value.startsWith('form:')) {
+    // A parametric form (lot FP-1) at its default parameters, as the room will build it.
+    const built = buildFormTemplate(formKey(createPiece(empty, value, 0, 0))!);
+    if (!built) return undefined;
+    built.scene.position.set(...built.box.center.map(value => -value) as [number, number, number]);
+    group.add(built.scene);
+    return group;
+  }
   // Room models: seen from the south-east corner, without the ceiling and the two near walls.
   const entities = value.startsWith('template:')
     ? buildTemplate(value.slice(9) as TemplateId, { width: 4, depth: 4, height: 2.5 }).entities
@@ -49,7 +59,7 @@ function build(value: string, kit: KitLibrary): Object3D | undefined {
  * end. `ready` is called per picture so the catalogue fills progressively. Returns the pictures
  * already known synchronously through `pictureOf`.
  */
-export async function renderThumbnails(values: readonly string[], ready: (value: string, url: string) => void, signal: AbortSignal) {
+export async function renderThumbnails(values: readonly string[], ready: (value: string, url: string) => void, signal: AbortSignal, first?: () => readonly string[]) {
   const missing = values.filter(value => !cache.has(value));
   const models = missing;
   if (!models.length) return;
@@ -72,9 +82,12 @@ export async function renderThumbnails(values: readonly string[], ready: (value:
   const centre = new Vector3();
   const extent = new Vector3();
   try {
-    for (let index = 0; index < models.length; index++) {
+    // `first` names what is on screen now (the family the author just chose): drawn next.
+    const waiting = new Set(models);
+    while (waiting.size) {
       if (signal.aborted) return;
-      const value = models[index]!;
+      const value = first?.().find(item => waiting.has(item)) ?? waiting.values().next().value!;
+      waiting.delete(value);
       let object: Object3D | undefined;
       try {
         object = build(value, kit);
@@ -96,6 +109,8 @@ export async function renderThumbnails(values: readonly string[], ready: (value:
       renderer.render(scene, camera);
       const url = canvas.toDataURL('image/png');
       scene.remove(object);
+      // A form owns its geometry and material (the kit's stay shared).
+      if (value.startsWith('form:')) object.traverse(node => { if (node instanceof Mesh) { node.geometry.dispose(); (node.material as Material).dispose(); } });
       cache.set(value, url);
       ready(value, url);
       // One picture per frame: the page and the main view stay responsive.

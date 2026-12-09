@@ -6,6 +6,7 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { localSize, visualQuarterTurns } from '../content/room-edit';
 import type { Entity } from '../content/room';
+import { formKey } from '../content/model-pieces';
 import {
   clipTarget, eased, MODEL_LIMITS, modelLabel, modelManifestSchema, nodeRole, partIdOf, partTarget,
   type ModelClip, type ModelManifest, type ModelManifestInput, type ModelPart, type NodeRole,
@@ -356,7 +357,11 @@ export class ModelRig {
   }
 }
 
-interface Template { readonly scene: Object3D; readonly manifest: ModelManifest; readonly animations: AnimationClip[]; readonly skinned: boolean }
+/** `box`: the model's size and centre at rest; `manifest` only for an imported model (a form has none). */
+interface Template {
+  readonly scene: Object3D; readonly manifest?: ModelManifest; readonly box: Pick<ModelManifest, 'size' | 'center'>;
+  readonly animations: AnimationClip[]; readonly skinned: boolean;
+}
 
 /**
  * The imported models a room uses, loaded once per visit: each entity that names one
@@ -376,7 +381,22 @@ export class ImportedModels {
     model.scene.traverse(node => { if (node instanceof SkinnedMesh) skinned = true; });
     const previous = this.templates.get(id);
     if (previous) disposeModel(previous.scene);
-    this.templates.set(id, { scene: model.scene, manifest, animations: model.animations, skinned });
+    this.templates.set(id, { scene: model.scene, manifest, box: manifest, animations: model.animations, skinned });
+  }
+
+  /**
+   * Adds a form built by the Studio's parametric shapes (`form:` key, lot FP-1): drawn like a
+   * model, never articulated. The library owns `scene` from now on.
+   */
+  addForm(key: string, scene: Object3D, box: Pick<ModelManifest, 'size' | 'center'>) {
+    const previous = this.templates.get(key);
+    if (previous) disposeModel(previous.scene);
+    this.templates.set(key, { scene, box, animations: [], skinned: false });
+  }
+
+  /** Whether a model or form is loaded under this id. */
+  has(id: string) {
+    return this.templates.has(id);
   }
 
   manifest(id: string) {
@@ -395,23 +415,23 @@ export class ImportedModels {
 
   /** A fitted copy for this entity (its box, quarter turns and tilt), or undefined to keep the kit. */
   instantiate(entity: Entity): { object: Object3D; rig?: ModelRig } | undefined {
-    const id = entity.importedModel;
+    const id = entity.importedModel ?? formKey(entity);
     const template = id ? this.templates.get(id) : undefined;
     if (!template) return undefined;
-    const { manifest } = template;
+    const { manifest, box } = template;
     const wrapper = new Group();
     wrapper.name = entity.id;
     const copy = template.skinned ? cloneSkinned(template.scene) : template.scene.clone(true);
     const quarters = visualQuarterTurns(entity);
     const size = quarters || entity.tilt ? localSize(entity) : entity.size;
-    const scale = size.map((value, k) => value / manifest.size[k]!) as Vec3;
+    const scale = size.map((value, k) => value / box.size[k]!) as Vec3;
     copy.scale.set(...scale);
     // The model's box centre sits on the entity centre.
-    copy.position.set(...manifest.center.map((value, k) => -value * scale[k]!) as Vec3);
+    copy.position.set(...box.center.map((value, k) => -value * scale[k]!) as Vec3);
     wrapper.add(copy);
     wrapper.rotation.y = quarters * Math.PI / 2;
     if (entity.tilt) wrapper.rotation.set(entity.tilt[0] * Math.PI / 2, (entity.yaw ?? 0) * Math.PI / 2, entity.tilt[1] * Math.PI / 2, 'ZXY');
-    const rig = entity.mechanism?.type === 'articulated' ? new ModelRig(copy, manifest, template.animations) : undefined;
+    const rig = entity.mechanism?.type === 'articulated' && manifest ? new ModelRig(copy, manifest, template.animations) : undefined;
     return { object: wrapper, ...(rig && !rig.empty ? { rig } : {}) };
   }
 
@@ -429,6 +449,13 @@ export async function loadImportedModels(ids: readonly string[], read: (id: stri
   const library = new ImportedModels();
   const missing: string[] = [];
   for (const id of new Set(ids)) {
+    // A parametric form (lot FP-1): built from its key, its code loaded only now.
+    if (id.startsWith('form:')) {
+      const built = (await import('./form-models')).buildFormTemplate(id);
+      if (built) library.addForm(id, built.scene, built.box);
+      else missing.push(id);
+      continue;
+    }
     const stored = await read(id);
     if (!stored) {
       missing.push(id);

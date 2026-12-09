@@ -1,5 +1,36 @@
 # État du prototype AGI-R
 
+## Barre de la vue 3D : aides de la vue en haut (2026-12-09)
+
+Branche `claude/project-thread-hg0dmk`. Demande de greg du 2026-12-09 (lot C2, [docs/58](58-onglet-construire.md)).
+
+- Les aides de la vue quittent la colonne d'outils pour la barre au-dessus de la vue, de gauche à droite : pivot de la caméra (actif), caméra au sol ou libre | lumière de travail (active) | plafonds masqués (actif), murs devant la caméra coupés (actif), pièce seule | grille et rotation, puis les actions sur la sélection.
+- Grille et rotation : une icône au lieu du mot, pour tenir dans la barre.
+- Outil « Vue » (la main) retiré de la colonne d'outils : « Sélection » choisit d'un clic et déplace la vue en glissant (demande de greg du 2026-12-09).
+- Les plafonds sont masqués dès l'ouverture d'une salle. Le choix « montrés » ou « masqués » est gardé dans le navigateur pour la salle suivante.
+- Tests : `tests/e2e/construire-vue.spec.ts` (ordre, états par défaut), `agir-studio.spec.ts` (plafonds déjà masqués), tests voisins de la barre (Animer, tracés, lignes au sol, catalogue).
+
+## Retour de greg sur les tracés (2026-12-09)
+
+Branche `claude/project-thread-hg0dmk`. [docs/60 § 6 et § 8](60-traces-points-3d-et-generations.md).
+
+- Plinthe et main courante bloquent le robot : tous les modèles de bordure sont solides, et la sorte choisie dans la fenêtre « Tracés » reste solide. Une main courante au mur a une boîte du sol à la barre, aussi profonde que ses pattes.
+- La plinthe n'est plus proposée dans les tracés (ni modèle ni sorte) : elle deviendra une option de la pièce dans le plan 2D (demande de greg). Une plinthe déjà posée reste lisible et modifiable.
+- Un balisage lié à un signal disparaît quand l'objet est éteint : le maillage n'est plus dessiné, au lieu d'une couleur à 18 %.
+- Tests : `tests/barriers.test.ts` (boîte de la main courante, modèles solides), `tests/e2e/construire-bordures.spec.ts`, `tests/e2e/tubes.spec.ts:39`.
+
+## Lot FP-1 : formes paramétriques dans Construire (2026-12-09)
+
+Branche `claude/project-thread-hg0dmk`. [docs/61](61-formes-parametriques.md), [ADR 0144](adr/0144-formes-parametriques-dans-la-salle.md), schéma v76 (v74 capsule, v75 conduits pierre et brique).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- `entities[].form` (forme, axe, paramètres) : les 25 formes de la bibliothèque de Meshs posées depuis « Objets › Formes », leurs cotes réglables dans l'inspecteur (section « Forme », en haut), la boîte suit la forme.
+- Rendu par la bibliothèque des modèles importés (`ImportedModels.addForm`), clé partagée par forme et couleur, un mesh par objet ; `rendering/form-models.ts` chargé à la demande. Règle d'imports : le Player peut charger `geometry/primitives`, `mesh`, `compile`, `triangulate` (ADR 0144), pas le reste de l'atelier.
+- Budget du jeu : +127 octets gz au premier chargement (champ `form`, clé des formes), sous le plafond de 416 ko de l'ADR 0148 (greg avait accepté 412,2 ko avant la capsule).
+- Tests : `tests/forms.test.ts` (6), `tests/e2e/construire-formes.spec.ts`.
+- **Vérifications** : typecheck, lint, `vitest` en entier (3634 réussis, 2 ignorés) ; suite navigateur complète une fois sur l'état final (355 réussis, 57 min).
+
 ## Lot CA-1 : capsule de départ de R-01 (2026-12-09)
 
 Branche `claude/project-thread-52t5xd` (depuis `asset/capsule-atelier-v4`). [docs/66](66-capsule-de-depart.md), [ADR 0148](adr/0148-capsule-de-depart-de-r01.md).
@@ -42,6 +73,7 @@ Branche `claude/project-thread-of3m52`. Étude et questions de retour : [docs/62
 - **Prochaines tâches** : fin de PM-5 (proposer la copie en dupliquant un objet), fin de PM-7 (messages, renommer partout) (docs/62 § 3) ; retour de greg sur les questions du § 5.
 
 
+
 ## Lot EX-4 : les anciennes scènes quittent le Lab (2026-12-09)
 
 Branche `claude/project-thread-p09wyg`. Détail : [docs/63 § EX-4](63-cartes-exemple.md).
@@ -51,6 +83,7 @@ Branche `claude/project-thread-p09wyg`. Détail : [docs/63 § EX-4](63-cartes-ex
 - Catalogue du Lab : Complexe et Noir seulement (lien public, README, `?page=jouer` par défaut). Les 64 modules des anciennes scènes et leurs objectifs vivent sous `tests/fixtures/scenes/` (catalogue de test à la même API) ; les bancs `tools/engine-audit` y lisent leurs salles.
 - Tests navigateur sur 70 salles figées (`tests/e2e/fixtures/salles/`) ouvertes par « Charger → fichier » ; `openTestRoom` fait avancer une horloge simulée et donne le clavier à la vue.
 - Bancs B01–B06 réécrits sur Complexe et Noir (B05 : alternance lumière → noir) ; mesures antérieures non comparables.
+
 
 ## Lots EX-1 et EX-2 : éclairage par pièce, cartes « Complexe » et « Noir » (2026-12-09)
 
@@ -62,6 +95,7 @@ Branche `claude/project-thread-p09wyg`. Étude et questions de retour : [docs/63
 - Cartes `complexe` (six salles, cinq éclairages, câbles, tuyaux, lignes au sol, sol surélevé, conduits jumeaux avec téléportation, terminal, réactions, ambiances « Animer ») et `noir` (aucune lampe : lampe du robot, lueur des commandes, câble de signal guide), jouées de bout en bout dans `tests/maps.test.ts`. Elles s'ajoutent au catalogue ; les anciennes scènes partent au lot EX-4 (décision de greg : tout supprimer, tests compris).
 - Helper e2e `openTestRoom(page, room)` / `fixtureRoom(name)` : charge une salle de test par « Charger » sans passer par le catalogue.
 - Budget du jeu : 412,0 ko (plafond 412) ; les teintes vivent dans `room-rects.ts` (module déjà chargé par le jeu) pour ne pas ajouter de fichier initial.
+
 ## Lot TR-4 : balisage allumé par un signal (2026-12-09)
 
 Branche `claude/project-thread-hg0dmk`. [docs/60 § 8](60-traces-points-3d-et-generations.md).
