@@ -9,7 +9,7 @@ Branche `claude/project-thread-hg0dmk`. Étude et questions de retour : [docs/60
 - Maj en glissant une croix : le point monte ou descend hors de sa surface ; un point en l'air glisse à sa hauteur, Ctrl le repose sur une surface ; « + » bleus au milieu des parties, glissés, ajoutent un point ; flèches et Page↑ Page↓ décalent le point choisi (5 cm, Alt 1 cm) ; axes colorés sur le point choisi.
 - `content/tube-points.ts` (pur) et `tests/tube-points.test.ts` ; test navigateur dans `construire-traces.spec.ts`.
 - docs/60 liste aussi les nouveaux tracés proposés, classés par coût (plinthe, rambarde, cordon, main courante, veilleuses, bandeau LED…), sans les implémenter.
-- **Vérifications** : voir la suite complète avant fusion ci-dessous.
+- **Vérifications** : unitaires 273 fichiers réussis ; suite navigateur complète 355 réussis (57 min) ; après fusion de main (plan 2D, sans lien avec les tracés) : unitaires, `construire-traces`, `tube-tool`, `tubes` repassés (12 réussis) ; budget du jeu 411,8 ko (outil Studio seulement).
 
 ## Lot MR-6 : panneaux image ou texte dans Meshs (2026-12-08)
 
