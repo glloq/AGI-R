@@ -512,7 +512,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
   kindSelect.onchange = () => {
     const kind = kindSelect.value as Barrier['kind'];
     const heights = BARRIER_HEIGHTS[kind];
-    apply({ kind, height: heights[Math.min(1, heights.length - 1)]!, solid: kind === 'railing' || kind === 'cord' ? true : undefined });
+    apply({ kind, height: heights[Math.min(1, heights.length - 1)]!, solid: true });
   };
   heightSelect.onchange = () => apply({ height: Number(heightSelect.value) });
   glowSelect.onchange = () => apply({ kind: glowSelect.value });

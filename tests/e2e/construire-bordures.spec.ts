@@ -42,10 +42,10 @@ test('bordures : rambarde et cordon posés depuis le catalogue, dans le maillage
   await window.getByLabel('Hauteur de la bordure').selectOption('1.2');
   await expect(window.getByLabel('Hauteur de la bordure')).toHaveValue('1.2');
   expect(await path(view)).toEqual(railing);
-  // Another kind: a plinth takes its usual height and is no longer solid.
+  // Another kind: a plinth takes its usual height and stays solid (every barrier blocks, 2026-12-09).
   await window.getByLabel('Sorte de bordure').selectOption('plinth');
   await expect(window.getByLabel('Hauteur de la bordure')).toHaveValue('0.08');
-  await expect(window.locator('[data-tube-solid]')).not.toBeChecked();
+  await expect(window.locator('[data-tube-solid]')).toBeChecked();
   await page.keyboard.press('Control+z');
   await expect(window.getByLabel('Sorte de bordure')).toHaveValue('railing');
   // A rope barrier, then a plinth.

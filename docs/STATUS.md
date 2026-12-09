@@ -1,5 +1,13 @@
 # État du prototype AGI-R
 
+## Retour de greg sur les tracés (2026-12-09)
+
+Branche `claude/project-thread-hg0dmk`. [docs/60 § 6 et § 8](60-traces-points-3d-et-generations.md).
+
+- Plinthe et main courante bloquent le robot : tous les modèles de bordure sont solides, et la sorte choisie dans la fenêtre « Tracés » reste solide. Une main courante au mur a une boîte du sol à la barre, aussi profonde que ses pattes.
+- Un balisage lié à un signal disparaît quand l'objet est éteint : le maillage n'est plus dessiné, au lieu d'une couleur à 18 %.
+- Tests : `tests/barriers.test.ts` (boîte de la main courante, modèles solides), `tests/e2e/construire-bordures.spec.ts`, `tests/e2e/tubes.spec.ts:39`.
+
 ## Lot FP-1 : formes paramétriques dans Construire (2026-12-09)
 
 Branche `claude/project-thread-hg0dmk`. [docs/61](61-formes-parametriques.md), [ADR 0144](adr/0144-formes-parametriques-dans-la-salle.md), schéma v74.

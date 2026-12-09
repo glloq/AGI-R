@@ -80,7 +80,7 @@ Un profil de tracé de plus, `barrier` (« Bordure », schéma v71), avec quatre
 
 - **Données** (`route-schema.ts`) : `kind`, `color` (gris, noir, blanc, jaune, rouge, métal, bois), `height`, `radius`, `points` (posés sur les surfaces, sans décalage), `solid`, `bodies`, `attach`.
 - **Rendu** (`tube-mesh.ts`) : avec les pièces des tubes (poteaux, barres à coudes arrondis, corde qui pend), dans le **même maillage** que les câbles et tuyaux : aucun appel de dessin, aucune texture, aucun programme de shader en plus. Une rambarde de 3 m : environ 300 triangles.
-- **Collision** (`tube-solid.ts`) : une bordure solide reçoit des boîtes du sol à sa hauteur, 4 cm d'épaisseur au moins, une par partie droite (morceaux de 25 cm pour une partie en biais), tenues à jour par le Studio comme celles des tuyaux solides. Le jeu les lit sans le schéma des tracés.
+- **Collision** (`tube-solid.ts`) : toutes les bordures du catalogue sont solides (réponse de greg du 2026-12-09 : plinthe et main courante bloquent aussi le robot). Une bordure solide reçoit des boîtes du sol à sa hauteur (main courante au mur : du sol à la barre, aussi profonde que ses pattes), 4 cm d'épaisseur au moins, une par partie droite (morceaux de 25 cm pour une partie en biais), tenues à jour par le Studio comme celles des tuyaux solides. Le jeu les lit sans le schéma des tracés.
 - **Outil** : « Bordures et rambardes » dans « Tracés » du catalogue et dans la fenêtre « Tracés » (modèles Plinthe, Rambarde, Rambarde basse, Cordon, Main courante) ; réglages sorte, hauteur, épaisseur, couleur, solide ; les gestes des points du lot TR-1.
 
 ### Questions de retour (TR-2)
@@ -112,7 +112,7 @@ Profil de tracé `glow` (« Balisage lumineux », schéma v71) :
 
 ## 8. Lot TR-4 : balisage allumé par un signal (fait)
 
-- Un balisage (veilleuses ou bandeau) peut montrer l'état d'un objet (`signal`, comme un câble de signal) : **faible** (18 % de sa couleur) tant que l'objet est éteint, **allumé** quand il est actif, **clignotant** quand l'état est temporaire.
+- Un balisage (veilleuses ou bandeau) peut montrer l'état d'un objet (`signal`, comme un câble de signal) : **absent** (non dessiné, réponse de greg du 2026-12-09 ; d'abord faible à 18 %) tant que l'objet est éteint, **allumé** quand il est actif, **clignotant** quand l'état est temporaire.
 - Coût : un maillage et un matériau non éclairé par balisage relié (+1 appel de dessin chacun) ; avec les câbles de signal, **8 au plus par salle** (vérification du niveau). Le reste du balisage garde son maillage commun.
 - Réglage : liste « Signal » de la fenêtre « Tracés », comme pour un câble.
 - Mesure (rendu logiciel, salle « veilleuse ») : un bandeau vert de 2 m devant le robot passe de 0 à environ 12 900 pixels verts à l'image quand l'interrupteur est actionné (`construire-bordures.spec.ts`).
