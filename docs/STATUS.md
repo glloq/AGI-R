@@ -1,5 +1,16 @@
 # État du prototype AGI-R
 
+## Lot GR-1 : relief gratuit du kit (2026-12-09)
+
+Branche `claude/project-thread-fh8mqn`. [docs/61](61-optimisation-et-rendu-du-jeu.md), docs/engine/32 R2/L3.
+
+**État : implémenté et testé (unitaire). Aspect à valider à l'œil par greg ; non qualifié sur matériel.**
+
+- `rendering/kit/relief.ts` : au maillage d'un objet du kit, ses couleurs de sommet sont ombrées une fois : les 50 cm du bas s'assombrissent vers la base (plafond de noirceur 0,62, teinte gardée), le dessus s'éclaircit (×1,1), le dessous s'assombrit (×0,75), les côtés x d'un cran (×0,92). Coût de rendu nul, aucun triangle ni programme en plus.
+- La partie lumineuse (voyants, indices) n'est jamais touchée, ni un corps dessiné tout entier comme indice lumineux. Meshs (`kit-source`) et la collision lisent le kit sans relief.
+- Comparaison avant/après dans la galerie du kit (rendu logiciel) : `/mnt/project-files/optimisation/gr1-relief-avant-apres.png`.
+- **Vérifications** : typecheck, lint, unitaires en entier (275 fichiers), dont `tests/kit-relief.test.ts` (3) ; navigateur ciblé (rendus lus au pixel) : `outline`, `optics`, `sandbox` (dont la lisibilité des indices en Éco et Normal), `engine-settings`, `profile`, `photo-projector`, `light*` : 61 réussis ; budget du jeu 404,3 ko.
+
 ## Lot OP-1 : les terminaux programmables, famille chargée à la demande par le jeu (2026-12-09)
 
 Branche `claude/project-thread-fh8mqn`. Étude : [docs/61](61-optimisation-et-rendu-du-jeu.md) (ADR 0101 DP4, DP12).

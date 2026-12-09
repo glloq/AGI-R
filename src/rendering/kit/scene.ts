@@ -15,6 +15,7 @@ import { operated, type Entity } from '../../content/room';
 import { ACTIVE_GLOW } from '../../content/light-language';
 import { makeWallFinish } from '../wall-finish';
 import { buildKitAsset } from './build';
+import { shadeRelief } from './relief';
 import type { Mesher } from './mesher';
 import { subdivide, type FaceTest } from '../subdivide';
 import { FIXED_CELL } from '../fixed-lights';
@@ -210,6 +211,8 @@ export class KitLibrary {
     const size = visualQuarterTurns(entity) || entity.tilt ? localSize(entity) : [...entity.size] as [number, number, number];
     const { body, light } = buildKitAsset(asset, { size, color: entity.color, mechanism: entity.mechanism, slope: entity.slope });
     const emissive = clue;
+    // Free relief of the body (lot GR-1), except a body drawn whole as a clue light (below).
+    if (!emissive || light.triangles) shadeRelief(body, size[1]);
     let parts: Parts;
     if ((emissive || glows) && light.triangles) {
       parts = { body: geometryOf(body), light: light.geometry(false), whole: false };
@@ -351,6 +354,7 @@ export class KitLibrary {
       let geometries = built.get(key);
       if (!geometries) {
         const { body, light } = buildKitAsset(asset, { size, color: entity.color, slope: entity.slope });
+        shadeRelief(body, size[1]);
         geometries = [body, light].flatMap(mesher => mesher.geometry(true) ?? []);
         built.set(key, geometries);
       }
