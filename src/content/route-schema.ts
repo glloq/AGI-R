@@ -17,7 +17,7 @@ import * as z from 'zod/mini';
  * - `glow` (v71, docs/60 § 7, lot TR-3): night lights spaced along the points, or a LED strip:
  *   lit without lighting (unlit colour), all of a room in one more draw call.
  *
- * Routes are not entities: they use none of the 150 objects of a room.
+ * Routes are not entities: they use none of the 250 objects of a room.
  */
 
 const num = (min: number, max: number) => z.number().check(z.gte(min), z.lte(max));

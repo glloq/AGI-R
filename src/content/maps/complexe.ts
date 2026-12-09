@@ -1,11 +1,12 @@
 import { setAmbiance } from '../ambiance';
 import { animationPresets } from '../animation/presets';
 import { ROOM_THEMES, type RoomLightMode, type RoomTheme } from '../floor-plan-data';
-import type { Entity, FloorPlanInput, Room } from '../room';
+import { ROOM_LIMITS, type Entity, type FloorPlanInput, type Room } from '../room';
 import { roomSchema } from '../room-migrations';
 import type { RouteData } from '../room';
 import type { TubePoint } from '../route-schema';
 import { withSolidBodies } from '../tube-solid';
+import { artworkIds } from '../surface-materials';
 import { board, content, cue, demoRoom, say, turnOn } from '../demos/demo-kit';
 
 /** Ceiling height of the plan (m) and the raised floor of the server room. */
@@ -19,6 +20,16 @@ const room = (id: string, label: string, [x, z, width, depth]: Rect, theme: Room
   floor: ROOM_THEMES[theme].floor, ceiling: ROOM_THEMES[theme].ceiling, walls: ROOM_THEMES[theme].walls,
   ...(light ? { light } : {}), ...extra,
 });
+
+/** The six rooms of the plan, each in its light mode (EX-1). */
+const ROOMS = [
+  room('accueil', 'Accueil', [-8, -3, 8, 7], 'office', 'warm'),
+  room('couloir', 'Couloir technique', [0, -3, 12, 3], 'technical', 'cold'),
+  room('serveurs', 'Salle serveurs', [0, -9, 6, 6], 'technical', 'dim', { raise: RAISE }),
+  room('chaufferie', 'Chaufferie', [6, -9, 6, 6], 'storage', 'emergency'),
+  room('reserve', 'Réserve noire', [0, 0, 6, 5], 'storage', 'dark'),
+  room('sas', 'Sas de sortie', [6, 0, 6, 4], 'technical', 'cold'),
+];
 
 /** Code painted on the floor of the dark storeroom, read with the robot's lamp. */
 export const COMPLEXE_CODE = '4127';
@@ -43,14 +54,7 @@ export function complexePlan(): FloorPlanInput {
   return {
     version: 1, height: HEIGHT, wall: WALL,
     ambience: { level: 0.8, shadows: false },
-    rooms: [
-      room('accueil', 'Accueil', [-8, -3, 8, 7], 'office', 'warm'),
-      room('couloir', 'Couloir technique', [0, -3, 12, 3], 'technical', 'cold'),
-      room('serveurs', 'Salle serveurs', [0, -9, 6, 6], 'technical', 'dim', { raise: RAISE }),
-      room('chaufferie', 'Chaufferie', [6, -9, 6, 6], 'storage', 'emergency'),
-      room('reserve', 'Réserve noire', [0, 0, 6, 5], 'storage', 'dark'),
-      room('sas', 'Sas de sortie', [6, 0, 6, 4], 'technical', 'cold'),
-    ],
+    rooms: [...ROOMS],
     doors: [
       { id: 'porte-couloir', x: 0, z: -1.5, kind: 'door', auto: false, look: 'office' },
       { id: 'passage-serveurs', x: 3, z: -3, kind: 'passage', width: 1.2, height: 2.1 },
@@ -88,6 +92,60 @@ const on = {
   west: (y: number, z: number, wall: number, r: number): TubePoint => [wall + WALL / 2 + r, y, z, 1],
   east: (y: number, z: number, wall: number, r: number): TubePoint => [wall - WALL / 2 - r, y, z, 2],
 };
+
+/**
+ * Posters on every wall of every room (greg, 2026-12-09): a load test of the whole map. One every
+ * `POSTER_STEP` m along each wall, at eye height for a person, kept clear of doors, ducts, cables
+ * coming down a wall, boards and switches. The twelve artworks of the kit take turns.
+ */
+const POSTER_STEP = 0.8;
+const POSTER_SIZE = { width: 0.6, height: 0.85 };
+/** Spots of a wall where nothing is hung: centre on the ground and half length along the wall. */
+const POSTER_CLEAR: readonly [number, number, number][] = [
+  [0, -1.5, 1], [3, -3, 1.1], [9, -3, 1], [9, 0, 1.1], [4.5, 0, 1],
+  [-7.4, 3.5, 1.1], [0.6, 4.5, 1.1], [-4.5, 3.92, 1.3], [-0.6, -2.905, 0.6],
+  [5.905, -4.6, 0.6], [5.92, -6.5, 1], [6, -5.2, 0.6], [6, -3.6, 0.6], [8.5, -8.92, 1.2], [9, -0.12, 0.6],
+  [6, -8.2, 0.5], [6, -4, 0.5], [6, -6.1, 0.5],
+];
+/** Objects left free under the limit of a level, so an author can still add to Complexe in the Lab. */
+const POSTER_MARGIN = 8;
+/** Up to `most` posters, spread evenly over every free spot of every wall. */
+function posters(most: number): Entity[] {
+  const list: Entity[] = [];
+  const free = (x: number, z: number) => POSTER_CLEAR.every(([cx, cz, r]) => Math.hypot(x - cx, z - cz) > r);
+  const face = WALL / 2 + 0.006;
+  for (const item of ROOMS) {
+    const { id, x: x0, z: z0, width, depth } = item;
+    const base = 'raise' in item ? Number(item.raise) : 0;
+    const walls: [number, number, number, number, '+x' | '-x' | '+z' | '-z'][] = [
+      [x0, z0 + face, x0 + width, z0 + face, '+z'], [x0, z0 + depth - face, x0 + width, z0 + depth - face, '-z'],
+      [x0 + face, z0, x0 + face, z0 + depth, '+x'], [x0 + width - face, z0, x0 + width - face, z0 + depth, '-x'],
+    ];
+    for (const [ax, az, bx, bz, facing] of walls) {
+      const length = Math.hypot(bx - ax, bz - az);
+      const count = Math.floor((length - 1) / POSTER_STEP);
+      for (let n = 0; n < count; n++) {
+        const t = (length - (count - 1) * POSTER_STEP) / 2 + n * POSTER_STEP;
+        const x = ax + (bx - ax) * t / length;
+        const z = az + (bz - az) * t / length;
+        if (!free(x, z)) continue;
+        const across = facing[1] === 'x';
+        const artwork = artworkIds[list.length % artworkIds.length]!;
+        list.push({
+          id: `affiche-${id}-${list.length + 1}`, label: 'Affiche', position: [x, base + 1.45, z],
+          size: across ? [0.01, POSTER_SIZE.height, POSTER_SIZE.width] : [POSTER_SIZE.width, POSTER_SIZE.height, 0.01], color: '#ffffff', solid: false,
+          mechanism: { type: 'decal', facing, content: 'artwork', artwork, frame: 'thin', clue: false, reveal: 'always' },
+        } as Entity);
+      }
+    }
+  }
+  const keep = Math.max(0, Math.min(most, list.length));
+  return Array.from({ length: keep }, (_, n) => {
+    const poster = list[Math.floor(n * list.length / keep)]!;
+    const artwork = artworkIds[n % artworkIds.length]!;
+    return { ...poster, id: `${poster.id.replace(/-\d+$/, '')}-${n + 1}`, mechanism: { ...poster.mechanism!, artwork } } as Entity;
+  });
+}
 
 /** Floor lines: the way through the corridor, hazard round the boiler, stop line, exit. */
 function floorLines(): RouteData[] {
@@ -196,6 +254,7 @@ export function complexeRoom(): Room {
         mechanism: { type: 'terminal', prompt: 'Code de sortie ?', answers: [COMPLEXE_CODE], hint: 'La réserve noire : allumez la lampe et regardez le sol.' },
       });
       put('exit', 'sortie', 'Trappe de sortie', [11, 3.2], { model: 'exit-hatch', mechanism: { type: 'exit', locked: true } });
+      add(...posters(ROOM_LIMITS.entities - structure.entities.length - entities.length - POSTER_MARGIN));
       return entities;
     },
     links: [

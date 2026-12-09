@@ -152,14 +152,13 @@ export function mountRobotViewHud(host: HTMLElement, actions: RobotViewActions) 
     button.onclick = () => actions.lean(direction);
     return button;
   };
-  const readout = lean(0, 'Redresser la tête', '');
+  const readout = lean(0, 'Redresser la tête (Rz : rotation de la tête sur le châssis)', '');
   const rz = el('b', { className: 'head-rz' });
   const rest = el('span', { className: 'head-rest' });
   readout.append(rz, rest);
   const leans = el('div', { className: 'head-leans' });
   leans.append(lean(-1, 'Pencher la tête à gauche (C)', 'C'), readout, lean(1, 'Pencher la tête à droite (V)', 'V'));
   head.append(leans);
-  head.title = 'Orientation de la tête par rapport au corps (1 / 2 : monter, baisser · 3 / 4 : tourner)';
 
   // Photo slots: the last photo in front, the kept one behind it (right and lower).
   const slots = el('div', { className: 'photo-slots' });

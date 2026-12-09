@@ -9,7 +9,7 @@ Branche `claude/project-thread-3ftczm`. Demande de greg ; étude et décisions [
 - **VR-1** : cadran de la tête en haut au centre (corps vu de dessus, cône de visée, course du mode, repère haut/bas, C / lecture / V ; la colonne « pencher » de gauche disparaît) ; zoom vertical à la place de l'anneau (glisser, molette, flèches) ; la molette zoome partout en vue robot si le zoom est accessible ; déclencheur, zoom et projecteur cachés, grisés avec cadenas ou utilisables selon la capacité du niveau (`controlPresence`, `RobotCapabilities.isDefault`) ; ligne d'état sans « Photographier » quand il n'y a pas d'appareil.
 - **VR-2** : touches PC dans les deux coins du bas en vue robot (gauche : rouler et regarder ; droite : actions permises), seulement celles que le niveau et le mode permettent ; réglage « Touches à l'écran en vue robot » dans Réglages ; module chargé à la première vue robot ; la ligne d'état passe au centre en vue robot.
 - **Rz en grand** (rappel de greg) : sous le cadran, « Rz 21° à gauche » (rotation de la tête sur le châssis) en gros, orange dès que la tête est tournée (le cône aussi) ; haut/bas et penché en petit à côté. En mode compact (tête repliée, ADR 0150) : course ±12°, C/V cachés.
-- **Poids** : +1,1 ko gz (les touches PC, 0,5 ko, sont hors du départ) ; après fusion de main (capsule CA-3 à 412) : 412,2 ko, plafond 412 → 413.
+- **Poids** : +1,1 ko gz (les touches PC, 0,5 ko, sont hors du départ) ; après fusion de main (capsule CA-3, affiches EX-5 à 412,0) : 413,1 ko, plafond 412 → 414. Prochaine économie possible : charger aussi les commandes de la vue robot à la première vue robot.
 - **Vérifications** : typecheck, lint, unitaires en entier (288 fichiers, 3 700 réussis). Navigateur complet sur la branche avant la fusion de main (en plusieurs passes, la machine ayant redémarré au milieu) : tout réussi sauf 3 tests qui échouent aussi sur `main` dans cet environnement (benchmark B03/B05 : hash git court à 8 caractères ici ; Studio « modèle temporisé » et console de maintenance : délai de 30 s dépassé en rendu logiciel) ; 5 échecs de charge rejoués seuls et réussis (humeur T10, conduit de Complexe, campagne, capteur du bac à sable, câble de signal). Après la fusion de main (38 commits, mode compact) : navigateur ciblé (vue robot, capacités, capsule, barre des capacités, cartes, humeurs, disquettes photo) 24 réussis ; la suite complète tourne sur `main` dans la CI après fusion.
 
 ## Lot CA-3 : tête repliée du tank compact, sortie de la capsule façade en vue robot (2026-12-09)
@@ -238,6 +238,17 @@ Branche `claude/project-thread-of3m52`. Étude et questions de retour : [docs/62
 - **Vérifications PM-5 et PM-6** : `npm test` 280 fichiers, 3 629 réussis, 2 ignorés (nouveau `tests/reaction-retarget.test.ts`, 2) ; navigateur ciblé `logique-niveau` (9), `reactions`, `automation-editor`, `construire-vue`, `lab-ateliers-bar` : 33 réussis ; suite complète à refaire avant leur fusion.
 - **Prochaines tâches** : fin de PM-5 (proposer la copie en dupliquant un objet), fin de PM-7 (messages, renommer partout) (docs/62 § 3) ; retour de greg sur les questions du § 5.
 
+
+
+## Lot EX-5 : affiches sur toute la carte Complexe, atlas commun (2026-12-09)
+
+Branche `claude/project-thread-p09wyg`. Détail : [docs/63 § EX-5](63-cartes-exemple.md).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- 103 affiches sur les murs des six pièces de Complexe (215 objets ; limite d'un niveau relevée de 150 à 250, décision de greg) ; une texture, un matériau et, en jeu, un seul dessin pour toutes (atlas `SharedDecals`, règle `fixedPosters` partagée par la vue, le manifeste et l'analyse).
+- Le recensement des ressources ignore ce que le jeu ne dessine jamais (volumes, téléportations cachées, coulisses).
+- Coût mesuré (couloir et voisines, PC modeste) : +1 objet dessiné, +1 matériau, +1 texture, +5,3 Mio de mémoire de textures ; Complexe à 100 % (lampes en direct 6/6, inchangé). Budget du jeu 411,2 → 412,0 ko (plafond 412, inchangé).
 
 
 ## Lot EX-4 : les anciennes scènes quittent le Lab (2026-12-09)

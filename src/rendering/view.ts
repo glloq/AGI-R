@@ -5,6 +5,7 @@ import { DEFAULT_REFLECTIONS, operated } from '../content/room';
 import { ACTIVE_GLOW, blinkOn, blinkPhase, blinks, nightGlow } from '../content/light-language';
 import { nextPaint } from '../loading/browser';
 import { castsShadow, drawnInPlay, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, markStanding, receivesShadow, type Indicator } from './kit/scene';
+import { fixedPosters } from '../content/static-entity';
 import { PushedShadows } from './pushed-shadows';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
 import { ROBOT_LAMP, robotLampEmitter } from '../runtime/lighting';
@@ -151,6 +152,8 @@ export class View {
   /** Edit mode: the engine of the Studio's preview (the document's animations, never the world's). */
   private previewEngine: AnimationEngine | undefined;
   private statics: World['room']['entities'] = [];
+  /** Plain posters that never change: merged with the static decor (one draw call from the atlas). */
+  private fixedPosters: ReadonlySet<string> = new Set();
   private staticMeshes: T.Mesh[] = [];
   /** Static props drawn with a kit pack or an imported model instead of the merged batches. */
   private packed: { entity: Entity; object: T.Object3D; own?: boolean }[] = [];
@@ -431,6 +434,7 @@ export class View {
     // The walls the faces of the shell measure their corners against (lot GR-7).
     this.kit.shell = shellOf(world.room.entities);
     const statics = [];
+    this.fixedPosters = fixedPosters(world.room);
     let backstage = 0;
     for (const entity of world.room.entities) {
       // Backstage logic blocks are part of the simulation only: in play they have no object at all,
@@ -1051,11 +1055,14 @@ export class View {
   /**
    * Roots of what the view draws for the level, for the Lab's scene census (docs/51): one object
    * per entity (all of them in the edit view; the moving and packed ones in play), the merged
-   * static batches and the robot. Never the Lab's helpers (gizmo, selection, wires, guides).
+   * static batches and the robot. Never the Lab's helpers (gizmo, selection, wires, guides), nor
+   * what the game never draws: trigger volumes, hidden teleports and backstage logic blocks.
    */
   censusRoots() {
     return {
-      entities: [...this.dynamic, ...this.packed].map(item => ({ id: item.entity.id, object: item.object })),
+      entities: [...this.dynamic, ...this.packed]
+        .filter(item => !volume(item.entity) && drawnInPlay(item.entity))
+        .map(item => ({ id: item.entity.id, object: item.object })),
       global: [
         { id: 'robot', label: 'Robot R-01', object: this.robot as T.Object3D },
         ...this.staticMeshes.map((mesh, index) => ({ id: `decor:${index}`, label: `Décor fusionné ${index + 1}`, object: mesh as T.Object3D })),
@@ -1388,7 +1395,7 @@ export class View {
     const instance = glb || own || !packable(entity) ? undefined : this.kitPack?.instantiate(entity);
     const packed = own ? this.lease.adopt(own.object) : instance && this.lease.adopt(instance);
     const source = glb ?? packed;
-    if (!source && isStatic(entity) && !this.editable && !this.animated.has(entity.id)) return false;
+    if (!source && (isStatic(entity) || this.fixedPosters.has(entity.id)) && !this.editable && !this.animated.has(entity.id)) return false;
     this.bindingDirty = true;
     if (volume(entity)) {
       // Trigger volumes and hidden teleports (PL-11) are invisible in play; the editor shows a

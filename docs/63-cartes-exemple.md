@@ -65,3 +65,24 @@ Champ `rooms[].light` du plan : `cold` (néons froids), `warm` (lumière chaude)
 - Les tests navigateur ouvrent des **salles figées** (`tests/e2e/fixtures/salles/*.json`, 70 fichiers, produites depuis ces scènes) par « Charger → fichier » (`openTestRoom`, `fixtureRoom` dans `tests/e2e/helpers.ts`) ; ce qui teste les liens, le chargement et l’endurance passe par `?scene=complexe` et `?scene=noir`.
 - Bancs B01–B06 : sur Complexe (B01, B02, B03, B06), Noir (B04) et l’alternance Complexe ↔ Noir (B05, transition lumière → noir). Les mesures antérieures portaient sur les anciennes scènes : elles ne se comparent pas.
 - README : « Jouer aux cartes d’exemple » (Complexe, Noir) remplace les démos et les salles de présentation.
+
+## EX-5 : des affiches partout sur Complexe, en un seul dessin (2026-12-09)
+
+Demande de greg : « un maximum de posters répartis sur la map afin de tester la charge et le rendu global ».
+
+- **Complexe** reçoit des affiches (`affiche-<pièce>-<n>`) sur les murs des six pièces, à 1,45 m, en sautant portes, conduits, panneaux, interrupteurs, câbles et tuyaux au mur. Une affiche tous les 0,8 m : **103 affiches** (215 objets). La limite d'objets d'un niveau passe de 150 à 250 (décision de greg, 2026-12-09) ; la carte garde au moins 8 places libres pour l'auteur. Les 12 œuvres fournies alternent.
+- **Atlas commun** (`SharedDecals`, `src/rendering/surfaces/decal.ts`) : chaque image distincte (œuvre, cadre, taille) est peinte une fois dans une case d'un atlas de 1024 × 1024 (16 cases, bord répété contre les fuites de mipmaps). Toutes les affiches simples (œuvre toujours visible, sans éclat d'indice ni écran de superposition, `atlasPoster`) partagent **une texture et un matériau**, dans l'éditeur comme en jeu. Une image qui ne tient plus garde la sienne.
+- **Un seul dessin en jeu** : une affiche simple, non tournée et nommée nulle part ailleurs dans la salle (liaison, réaction, animation, imprimante, logique : `fixedPosters`, `src/content/static-entity.ts`) est fusionnée avec le décor statique ; le manifeste et l'analyse des ressources comptent avec la même règle.
+- **Recensement** : les volumes de déclenchement, téléportations cachées et blocs de logique en coulisse ne sont plus comptés dans les objets dessinés ni les matériaux (le jeu ne les dessine jamais). Complexe perd ainsi 10 objets et 10 matériaux qu'il ne coûtait pas vraiment.
+
+| Complexe, couloir et voisines (PC modeste) | sans affiches | avec 103 affiches |
+|---|---|---|
+| Objets dessinés | 89 / 100 | 90 / 100 |
+| Matériaux différents | 29 / 40 | 30 / 40 |
+| Textures différentes | 12 / 40 | 13 / 40 |
+| Triangles visibles | 23 171 | 23 308 |
+| Mémoire des textures | 5,95 Mio | 11,3 Mio (atlas + mipmaps) |
+
+La salle la plus chargée reste à 100 % sur les **lampes calculées en direct** (6/6), comme avant. Sans atlas, 30 affiches coûtaient déjà 30 objets dessinés, 30 matériaux et 30 textures (130 % du budget).
+
+**Où ça coince** : les murs libres (une affiche tous les 0,8 m) plafonnent le nombre d'affiches, plus la limite d'objets ; le poids du jeu passe de 411,2 à 412,0 ko, au plafond de 412 ; l'atlas tient 16 images distinctes (12 œuvres × une taille aujourd'hui).

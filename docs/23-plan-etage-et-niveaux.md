@@ -29,7 +29,7 @@ Objectif : créer et modifier simplement des salles faites de pièces de toutes 
 5. **Fenêtre 2D** : pas de zoom ni de déplacement de la vue, pas de poignées pour redimensionner, pas de déplacement d’un mur partagé, pas de cotes, pas d’annulation, pas de raccourcis, et un problème listé ne sélectionne pas l’élément fautif.
 6. **Arborescence** : les murs, sols et plafonds sont des racines à plat. Une pièce n’existe pas comme nœud.
 7. **Parent disparu** (corrigé avec cet audit) : supprimer une pièce dont le sol portait des objets faisait échouer « Appliquer », car le schéma refuse un parent absent. Les objets concernés sont maintenant libérés (test).
-8. **Budget** : 150 entités par salle, dont 110 de structure au plus. Plusieurs niveaux dans un document se partagent ce budget.
+8. **Budget** : 250 entités par salle (150 avant EX-6), dont 110 de structure au plus. Plusieurs niveaux dans un document se partagent ce budget.
 9. **Collisions alignées sur les axes** (AABB) : un mur en biais ne collisionne pas juste. Tant que les boîtes orientées (S6) n’existent pas, toutes les formes restent orthogonales.
 10. **Ancien outil 2D en double** : à retirer une fois ses usages portés (voir PL-8).
 
