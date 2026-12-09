@@ -440,7 +440,7 @@ function structureCount(plan: FloorPlan, segments: readonly Segment[]) {
   return plan.rooms.reduce((sum, room) => sum + roomRects(room).reduce((count, item) => count + 1 + roomFloor(plan, room, item, '', '').length, 0), 0) + segments.filter(item => item.kind === 'wall').length + lintels + leaves +
     plan.pillars.length + roomLights(plan).length + zones + partitions +
     (plan.ducts.length ? plan.ducts.reduce((sum, duct) => sum + ductEntities(duct, ductSurroundings(plan, segments)).length, 0) : 0) +
-    plan.portals.reduce((sum, portal) => sum + (portal.both ? 2 : 1), 0) + climbs;
+    plan.portals.reduce((sum, portal) => sum + (portal.both && portal.fromEnd === undefined ? 2 : 1), 0) + climbs;
 }
 
 /** Whether two rectangles overlap (touching is not overlapping). */

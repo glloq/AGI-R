@@ -551,3 +551,56 @@ describe('embranchements (PL-14c)', () => {
     expect(problem([main, { id: 'c2', points: [[2.9, -2], [2.9, 1]] }])).toMatch(/croise/);
   });
 });
+
+describe('impasses qui téléportent (PL-14d)', () => {
+  /** One room of 8 × 6 m: a duct along x at z = 1, a branch from it down to a dead end at z = −2.4. */
+  const room = (ducts: FloorPlan['ducts'], portals: FloorPlan['portals'] = []) => floorPlanSchema.parse({ ...singleRoomPlan(8, 6), ducts, portals });
+  const main = { id: 'c1', points: [[-3, 1], [3, 1]] as [number, number][] };
+  const branch = { id: 'c2', points: [[0, 1], [0, -2.4]] as [number, number][], capped: [false, true] as [boolean, boolean] };
+  const play = (plan: FloorPlan) => {
+    const base = floorPlanRoom(plan, 'conduit', 'Conduit');
+    return new World(roomSchema.parse({ ...base, settings: { ...base.settings, robotModes: { allowed: ['compact', 'tall'], start: 'compact' } } }));
+  };
+
+  it('un bout fermé : une paroi au fond, pas de bouche ni de trappe', () => {
+    const plan = room([main, branch]);
+    expect(checkFloorPlan(plan)).toEqual([]);
+    const entities = floorPlanEntities(plan);
+    const cap = entities.filter(item => item.id.startsWith('plan-duct-c2') && item.label.startsWith('Fond de l’impasse'));
+    expect(cap.length).toBeGreaterThan(0);
+    expect(entities.some(item => item.id === 'plan-duct-c2-hatch-2')).toBe(false);
+    // Without a teleport, R-01 stops at the closed end.
+    const world = play(plan);
+    world.player[0] = 0;
+    world.player[2] = 0.5;
+    for (let i = 0; i < 300; i++) world.step(0, -1, 1 / 30);
+    expect(world.player[2]).toBeGreaterThan(-2.4);
+  });
+
+  it('R-01 qui entre dans l’impasse ressort au point choisi du réseau, tourné le long du conduit', () => {
+    const plan = room([main, branch], [{ id: 'teleport-1', from: 'c2', to: 'c1', both: false, fromEnd: 1, at: [-2, 1.2] }]);
+    expect(checkFloorPlan(plan)).toEqual([]);
+    const gate = floorPlanEntities(plan).find(item => item.id === 'plan-portal-teleport-1')!;
+    expect(gate).toMatchObject({ position: [0, DUCT.height / 2, -1.9], mechanism: { type: 'teleport', axis: 'z', direction: -1, target: [-2, 0, 1] } });
+    const world = play(plan);
+    world.player[0] = 0;
+    world.player[2] = 0.5;
+    let x = 0;
+    for (let i = 0; i < 300 && world.player[0] > -1.5; i++) { world.step(0, -1, 1 / 30); x = world.player[0]; }
+    expect(x).toBeLessThan(-1.5);
+    expect(world.player[2]).toBeCloseTo(1, 0);
+  });
+
+  it('une impasse peut finir hors des pièces ; un bout ouvert, non', () => {
+    const outside = (capped: [boolean, boolean]) => checkFloorPlan(floorPlanSchema.parse({ ...singleRoomPlan(8, 6), doors: [{ id: 'p', x: -1, z: -3, kind: 'crawl', width: 0.6, height: DUCT.height }], ducts: [{ id: 'c1', points: [[-1, 0], [-1, -5], [2, -5]], capped }] }));
+    expect(outside([false, true])).toEqual([]);
+    expect(outside([false, false]).join(' ')).toMatch(/hors des pièces/);
+  });
+
+  it('refuse un bout ouvert, une arrivée sur un coude, une autre hauteur', () => {
+    const problem = (ducts: FloorPlan['ducts'], at: [number, number], fromEnd: 0 | 1 = 1) => checkFloorPlan(room(ducts, [{ id: 't', from: 'c2', to: 'c1', both: false, fromEnd, at }])).join(' ');
+    expect(problem([main, { ...branch, capped: [false, false] }], [-2, 1])).toMatch(/pas une impasse/);
+    expect(problem([main, branch], [-2.9, 1])).toMatch(/trop près d’un coude ou d’un bout/);
+    expect(problem([{ ...main, elevation: 0.25 }, { id: 'c2', points: [[-1, -1], [-1, -2.4]], capped: [false, true] }], [-2, 1])).toMatch(/autre hauteur|hauteur/);
+  });
+});

@@ -61,6 +61,17 @@ Branche `claude/project-thread-4ocmgm`. [docs/59](59-onglet-meshs.md), [ADR 0142
 - « Ouvrir dans Meshs » sur un objet déjà ouvert retrouve son onglet.
 - **Vérifications** : typecheck, lint, `npm test` (264 fichiers, 3 539 réussis, 2 ignorés) ; `npm run build`, `npm run budget:game` (411,7 ko, inchangé), `import-graph --check` ; navigateur ciblé (build + preview) : tous les `meshs-*`, `mesh-config`, `construire-*` (52 tests) puis `construire-inspecteur` corrigé (l'objet déjà ouvert retrouve son onglet) et `meshs-tabs` : réussis.
 
+## Plan 2D : impasses qui téléportent (lot PL-14d, schéma v73) (2026-12-09)
+
+Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3d.
+
+**État : implémenté et testé (unitaire et navigateur). Non qualifié sur matériel.**
+
+- `ducts[].capped` : un bout fermé par une paroi de la coque (bout `cap` de `ductEnds`), sans bouche ni trappe, possible hors des pièces.
+- `portals[].fromEnd` et `at` : une téléportation 50 cm avant le fond de l'impasse (`DEAD_END_GATE`) vers un point de la ligne médiane d'un conduit, R-01 tourné le long de ce côté ; pas de retour (« Dans les deux sens » masqué). Contrôles dans `endPortalPlacement` (appelé par `portalPlacement`).
+- Plan : cases « Impasse » dans « Plus… » de la barre du conduit ; l'outil Téléportation part d'un bout fermé (à moins d'un mètre) et se relâche au point d'arrivée ; décocher l'impasse retire sa téléportation.
+- **Tests** : 4 unitaires (paroi qui arrête R-01, R-01 renvoyé au point choisi, impasse dehors, refus), 1 navigateur.
+
 ## Plan 2D : embranchements de conduits (lot PL-14c, sans schéma) (2026-12-09)
 
 Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3d.

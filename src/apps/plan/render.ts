@@ -199,6 +199,16 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
     for (const ramp of ductRamps(duct, raiseAt, plan.ducts)) climb(ramp, 'rgba(155, 225, 93, 0.12)', 'rgba(155, 225, 93, 0.7)');
     // A way out through a raised floor (PL-10b-3b): its stairs, and its floor hatch outlined.
     for (const end of ductEnds(duct, raiseAt, plan.ducts)) {
+      // A dead end (PL-14d): a thick bar across its closed end.
+      if (end.kind === 'cap') {
+        const [px, pz] = at(...end.point);
+        const half = DUCT.width / 2 * view.scale + 2;
+        ctx.strokeStyle = '#ffd98a';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        if (end.axis === 'x') { ctx.moveTo(px, pz - half); ctx.lineTo(px, pz + half); } else { ctx.moveTo(px - half, pz); ctx.lineTo(px + half, pz); }
+        ctx.stroke();
+      }
       if (!end.exit) continue;
       climb({ rect: end.exit.rect, slope: `+${end.axis}`, stairs: true }, 'rgba(155, 225, 93, 0.3)', 'rgba(155, 225, 93, 0.9)');
       if (duct.hatch?.[end.end]) {
