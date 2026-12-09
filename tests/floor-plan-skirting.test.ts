@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkFloorPlan, floorPlanEntities, SKIRTING_STYLES } from '../src/content/floor-plan';
 import { PLAN_PRESETS } from '../src/content/floor-plan-presets';
+import { collisionBodies } from '../src/content/collision-bodies';
 import { floorPlanSchema, type Entity, type FloorPlan } from '../src/content/room';
 
 const finish = { floor: { material: 'concrete' }, ceiling: { material: 'plaster' }, walls: { material: 'plaster' } };
@@ -59,5 +60,34 @@ describe('plinthes d’une pièce (PL-17)', () => {
     }
     expect(north.length).toBeGreaterThanOrEqual(3);
     expect(checkFloorPlan(skirted)).toEqual([]);
+  });
+
+  it('entoure un pilier et longe un mur intérieur sans chevaucher les autres plinthes (PL-17b)', () => {
+    const plan = floorPlanSchema.parse({
+      version: 1, height: 2.6, wall: 0.1, doors: [],
+      rooms: [{ id: 'a', label: 'A', x: 0, z: 0, width: 6, depth: 4, ...finish, skirting: 'painted' }],
+      pillars: [{ id: 'p1', x: 4.5, z: 2, size: 0.4 }],
+      partitions: [{ id: 'm1', points: [[2, 0], [2, 2.5]] }],
+    });
+    expect(checkFloorPlan(plan)).toEqual([]);
+    const t = SKIRTING_STYLES.painted.thickness;
+    const list = boards(plan);
+    const pillar = list.find(entity => entity.id === 'plan-skirting-a-pillar-p1')!;
+    expect(pillar.size[0]).toBeCloseTo(0.4 + 2 * t);
+    expect(pillar.size[2]).toBeCloseTo(0.4 + 2 * t);
+    expect(pillar.colliders).toHaveLength(4);
+    const wall = list.find(entity => entity.id === 'plan-skirting-a-partition-m1')!;
+    expect(wall).toBeDefined();
+    // Every piece of skirting stays clear of the others, of the walls and of the feet it surrounds.
+    const pieces = collisionBodies(list);
+    const solids = collisionBodies(floorPlanEntities(plan).filter(entity => entity.solid && !entity.id.startsWith('plan-skirting-') && entity.structure !== 'floor' && entity.structure !== 'ceiling'));
+    const overlap = (a: Entity, b: Entity) => [0, 1, 2].every(axis => Math.abs(a.position[axis]! - b.position[axis]!) < (a.size[axis]! + b.size[axis]!) / 2 - 1e-6);
+    for (const [i, a] of pieces.entries()) {
+      for (const b of pieces.slice(i + 1)) expect(overlap(a, b), `${a.id} / ${b.id}`).toBe(false);
+      for (const b of solids) expect(overlap(a, b), `${a.id} / ${b.id}`).toBe(false);
+    }
+    // The partition's ring: its two long sides and its free end (its foot on the wall is cut there).
+    const ring = pieces.filter(piece => piece.id === wall.id);
+    expect(ring.length).toBeGreaterThanOrEqual(3);
   });
 });
