@@ -1,5 +1,15 @@
 # État du prototype AGI-R
 
+## Lot CA-3 : tête repliée du tank compact, sortie de la capsule façade en vue robot (2026-12-09)
+
+Branche `claude/project-thread-52t5xd`. Demande de greg ; [ADR 0150](adr/0150-tete-repliee-du-tank-compact.md), [docs/66](66-capsule-de-depart.md) § Réponses.
+
+**État : implémenté et testé (unitaire, navigateur ciblé en rendu logiciel). Non qualifié sur matériel.**
+
+- Compact : tête repliée à l'avant (dessin low poly), vue robot imposée, visée 30° en bas, 85° en haut, 12° de côté, sans inclinaison ; œil et lampe 17 cm devant le centre.
+- Capsule de départ « façade seule » : départ en compact si le niveau l'autorise (sinon tête baissée), vue robot jusqu'à la sortie, puis le mode et la vue de départ reviennent.
+- **Vérifications** : typecheck, lint, unitaires (`robot-modes`, `capsule` : 24), navigateur ciblé `capsule`, `robot-modes`, `floor-plan-ducts` ; budget du jeu 408,3 ko (plafond 409) ; graphe d'imports. Suite navigateur complète : CI de la PR.
+
 ## Lot CA-2 : batterie à la pose d'une capsule, caisse de capsule en décor (2026-12-09)
 
 Branche `claude/project-thread-52t5xd`. Réponses de greg : [docs/66](66-capsule-de-depart.md) § Réponses.

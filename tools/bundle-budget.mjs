@@ -24,8 +24,9 @@ const DIST = 'dist';
  * 405 → 416: ADR 0148 (workshop capsule of R-01: schema v74, start, recharge; its drawing loads on demand), merged before OP-1.
  * 416 → 408: OP-1 and the capsule together (407.6 measured).
  * FP-1 (parametric forms, schema v76) measured with them.
+ * 408 → 409: ADR 0150 (folded head of the compact tank, robot view out of a front-opening start capsule; 408.3 measured).
  */
-export const GAME_BUDGET = { target: 350, ceiling: 408 };
+export const GAME_BUDGET = { target: 350, ceiling: 409 };
 
 const gz = path => gzipSync(readFileSync(path), { level: 9 }).byteLength;
 const kb = bytes => Math.round(bytes / 102.4) / 10;

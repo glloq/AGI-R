@@ -2,8 +2,8 @@
 
 Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers source (pas de la documentation). Ne pas modifier à la main.
 
-- 533 modules TypeScript, 128674 lignes.
-- Arêtes entre modules : 1666 statiques, 154 dynamiques (`import()`), 543 de types seuls (effacées au build).
+- 533 modules TypeScript, 128762 lignes.
+- Arêtes entre modules : 1667 statiques, 154 dynamiques (`import()`), 543 de types seuls (effacées au build).
 - Cycles d’imports statiques : **0**.
 - Frontières de couches franchies : **0**.
 
@@ -12,14 +12,14 @@ Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers so
 ```mermaid
 flowchart LR
   racine["(racine)<br/>2 modules · 89 lignes"]
-  apps["apps<br/>155 modules · 46358 lignes"]
+  apps["apps<br/>155 modules · 46368 lignes"]
   audio["audio<br/>2 modules · 209 lignes"]
   content["content<br/>166 modules · 33255 lignes"]
   core["core<br/>11 modules · 1166 lignes"]
   geometry["geometry<br/>13 modules · 3834 lignes"]
   loading["loading<br/>20 modules · 1102 lignes"]
-  rendering["rendering<br/>106 modules · 28088 lignes"]
-  runtime["runtime<br/>58 modules · 14573 lignes"]
+  rendering["rendering<br/>106 modules · 28116 lignes"]
+  runtime["runtime<br/>58 modules · 14623 lignes"]
   racine -->|1 · 7 dyn.| apps
   racine -->|4 · 1 dyn.| loading
   apps -->|3| audio
@@ -75,23 +75,23 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 
 | Entrée | Fichier | Modules | Lignes | Atteint three |
 |---|---|---|---|---|
-| game | `game.ts` | 190 | 38157 | oui |
-| player | `apps/play.ts` | 191 | 40313 | oui |
-| lab | `apps/lab.ts` | 201 | 42564 | oui |
+| game | `game.ts` | 190 | 38245 | oui |
+| player | `apps/play.ts` | 191 | 40401 | oui |
+| lab | `apps/lab.ts` | 201 | 42652 | oui |
 | studio2d | `apps/studio.ts` | 80 | 18685 | oui |
-| benchmark | `apps/benchmark.ts` | 174 | 36779 | oui |
-| session | `apps/session.ts` | 170 | 36190 | oui |
+| benchmark | `apps/benchmark.ts` | 174 | 36867 | oui |
+| session | `apps/session.ts` | 170 | 36278 | oui |
 | boot | `main.ts` | 6 | 408 | non |
 
 ## Modules les plus gros
 
 | Fichier | Lignes | Imports sortants | Importé par |
 |---|---|---|---|
-| `runtime/world.ts` | 3119 | 53 | 6 |
+| `runtime/world.ts` | 3144 | 53 | 6 |
 | `rendering/kit/assets.ts` | 2645 | 5 | 2 |
 | `apps/mesh-editor/model.ts` | 2436 | 17 | 3 |
-| `rendering/view.ts` | 1922 | 52 | 1 |
-| `apps/session.ts` | 1692 | 47 | 6 |
+| `rendering/view.ts` | 1925 | 52 | 1 |
+| `apps/session.ts` | 1702 | 47 | 6 |
 | `apps/automation-editor/reactions-panel.ts` | 1667 | 24 | 1 |
 | `apps/sandbox-editor.ts` | 1648 | 36 | 1 |
 | `apps/animation-editor/index.ts` | 1596 | 32 | 1 |

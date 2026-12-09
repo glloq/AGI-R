@@ -32,4 +32,6 @@ Taille par défaut : la V4 à 75 % (0,86 × 0,68 × 0,90 m) pour R-01 (38 cm, 40
 3. Taille à 75 % de la V4 : gardée.
 4. Variante décor : « Caisse de capsule (décor) » (`kit:capsule-crate`, lot de décor 27, 30 triangles comme la variante `decor` de la maquette), dans la même rubrique du catalogue ; elle s'empile comme toute caisse.
 
-Encore ouvert : vue du robot à la sortie en mode « façade seule » (aujourd'hui la caméra habituelle).
+5. Sortie en mode « façade seule » : uniquement en vue robot, tête baissée (lot CA-3, [ADR 0150](adr/0150-tete-repliee-du-tank-compact.md)). R-01 y part en tank compact, tête repliée, si le niveau l'autorise, sinon la tête baissée de 30° ; il se redresse une fois dehors.
+
+Design validé de la tête repliée (mode compact, ADR 0150) : vérin rentré replié de 90° vers l'avant, tête posée à l'avant du tank, vue robot imposée, 30° vers le bas, 85° vers le haut, 12° sur les côtés.

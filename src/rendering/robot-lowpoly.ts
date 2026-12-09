@@ -22,6 +22,12 @@ const steel = rgb('#4e585e');
 /** Track axle height (centre of the end wheels) at rest, and the chassis pivot height. */
 const AXLE = 0.068;
 const CHASSIS_PIVOT = 0.1;
+/**
+ * The folded head (ADR 0150), from the feet: the neck's base on the deck, the head's centre just
+ * below the eye height of the compact tank (0.24 m) and in front of the centre, past the bumper by
+ * 3 cm; the retracted neck reaches its back.
+ */
+const FOLDED = { neck: 0.255, head: 0.237, ahead: -0.15, length: 0.09 } as const;
 /** Height of the visor's lenses in the head's tilt frame (they shut towards it). */
 const EYE_MIDDLE = 0.003;
 /** How far the hull sinks onto the tracks while a jump charges (m). */
@@ -142,6 +148,8 @@ export class LowPolyRobot {
   private readonly materials: MeshStandardMaterial[];
   private readonly restHead = robotDimensions.eyeHeight - 0.005;
   private previous: { position: Vector3Tuple; heading: number; spin: number } | undefined;
+  /** The head folded down on the front of the tank (compact, ADR 0150). */
+  private folded = false;
   private readonly phases = [0, 0];
 
   constructor() {
@@ -329,12 +337,29 @@ export class LowPolyRobot {
     this.eyes.position.y = EYE_MIDDLE * (1 - open);
   }
 
+  /**
+   * Folds the head down on the front of the tank (compact, ADR 0150), or raises it on its neck:
+   * the telescopic neck retracted, its base at the centre of the deck, turned 90° forwards.
+   */
+  fold(folded: boolean) {
+    if (folded === this.folded) return;
+    this.folded = folded;
+    this.neck.position.y = (folded ? FOLDED.neck : 0.28) - CHASSIS_PIVOT;
+    this.neck.rotation.x = folded ? -Math.PI / 2 : 0;
+  }
+
   /** Neck height offset (metres, from the rest pose), head yaw, pitch and lean to the right (radians). */
   pointHead(lift: number, yaw: number, pitch: number, roll = 0) {
-    // Heights in the chassis frame (its pivot is CHASSIS_PIVOT above the feet).
-    const height = this.restHead + lift - CHASSIS_PIVOT;
-    this.head.position.set(0, height, 0.01);
-    this.neck.scale.y = Math.max(0.01, height - 0.04 - this.neck.position.y);
+    if (this.folded) {
+      // Folded: the head lies on the front, the neck does not slide (its lift is the fixed one).
+      this.head.position.set(0, FOLDED.head - CHASSIS_PIVOT, FOLDED.ahead);
+      this.neck.scale.y = FOLDED.length;
+    } else {
+      // Heights in the chassis frame (its pivot is CHASSIS_PIVOT above the feet).
+      const height = this.restHead + lift - CHASSIS_PIVOT;
+      this.head.position.set(0, height, 0.01);
+      this.neck.scale.y = Math.max(0.01, height - 0.04 - this.neck.position.y);
+    }
     this.head.rotation.y = yaw;
     // Pitch about the head's own side axis, then the lean about its line of sight.
     this.tilt.rotation.set(pitch, 0, -roll, 'XYZ');
