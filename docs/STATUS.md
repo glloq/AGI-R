@@ -20,6 +20,39 @@
 - Taille de l'environnement (256, 128, 64) : sans effet mesurable, gardée.
 - Vérifications : typecheck, unitaires en entier (3673), navigateur ciblé (réglages moteur, cycles de salles, nouveau test « reflets dans l'éditeur ») : 7 réussis.
 
+## Correctif : rotation à la souris dans Construire (2026-12-09)
+
+- Retour de greg : avec l'outil Tourner, l'objet ne tournait que d'un cran au relâchement. Maintenant, appuyer sur un cercle d'axe puis glisser fait tourner la sélection en suivant la souris (au pas du réglage Rotation pour Y, quart de tour pour X et Z) ; le message dit l'angle ; le relâchement garde la rotation en une seule étape d'annulation ; un clic sans glisser tourne encore d'un pas ; Maj+clic dans l'autre sens.
+- Le cercle de la sélection passe avant un tracé dessiné dessous (un tuyau sous le bureau prenait le clic).
+- Test : tests/e2e/construire-rotation.spec.ts.
+- **Vérifications** (avec TR-5 à TR-7, après fusion de main PR 44/45) : typecheck, lint, `vitest` en entier ; suite navigateur complète en 4 tranches au calme : 374 sur 381. Rejoués seuls : agir-studio:642, construire-bordures:95, maps:61, meshs-apparence:6 passent ; `studio.spec.ts:126` échoue aussi sur main ; `meshs-cout:5` et `meshs-bibliotheque:5` attendent l'accueil de Meshs 5 s alors qu'il arrive en 5 à 5,5 s ici : échec aussi sur main (1 fois sur 3 pour meshs-cout).
+
+## Lots TR-5 à TR-7 : tracés par images, barre d'édition, marquage en pictogrammes (2026-12-09)
+
+Branche `claude/project-thread-hg0dmk`. Demande de greg du 2026-12-09 ; étude, lots suivants et feuille de route de Construire : [docs/67](67-traces-par-images-et-feuille-de-route.md).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- TR-5 : « Catalogue › Tracés » montre 5 cartes dessinées (SVG, aucun rendu) : Marquage, Électrique, Tuyaux, Bordures et rambardes, Balisage lumineux ; dessous, les modèles de l'outil choisi ; en bas, « Tracés de la salle (N) » avec une icône par sorte (choisir, supprimer). La touche T ou une carte ouvre « Tracés » dans le catalogue. La fenêtre garde l'outil en petites icônes, sans modèles ni liste.
+- TR-6 : barre d'édition en haut de la fenêtre : « Valider » (termine ou lâche le tracé, la fenêtre reste pour le suivant), « + Point » (au milieu du tronçon après le point choisi), « − Point » (le point choisi seulement, deux points au moins), « Tracé » (supprime le tracé choisi).
+- TR-7 : marquage en pictogrammes : type (plein, tirets, double, hachuré), largeur (3, 5, 8, 12, 20 cm), flèches (aucune, une, deux) et leur pointe (pleine ou chevron), puis la couleur. Schéma v78 : `routes[].head` (chevron), migration identité ; un chevron = deux bras convexes, sans triangle en plus. Murs et plafond : à l'étude (docs/67 § 3).
+- Correctif : l'attribut des couleurs de tube devient `data-tube-profile` (il croisait le sélecteur de profil du jeu, `[data-profile]`).
+- Budget du jeu : 410,2 ko affichés (main : 410,1 ; plafond 410 accepté par l'outil).
+- **Vérifications** : typecheck, lint, `vitest` en entier (286 fichiers, 3678 réussis) ; navigateur ciblé sur le build final (tracés, catalogue, bordures, lignes au sol, tubes, niveau, profil, ombres, Meshs, campagne : 41 sur 42) ; `floor-plan-portals.spec.ts:116` (écart d'image 2,2 à 2,35 pour un seuil de 2) passe une fois sur deux ici, comme déjà noté pour ce test. `loading.spec.ts:253` attendait un commit abrégé à 7 caractères (git en donne 8) : corrigé ; `studio.spec.ts:126` échoue aussi sur main.
+
+## CI plus rapide : un run par push, suite légère sur les branches, complète sur main et la nuit (2026-12-09)
+
+Branche `claude/project-thread-lmh7yf`. Demande de greg ; [docs/68](68-ci-rapide.md).
+
+**État : implémenté et vérifié sur la CI (deux runs complets de la branche).**
+
+- `ci.yml` : déclenché par `push` seulement (plus de doublon `pull_request`), chaque nuit et à la main ; un job `plan` (`tools/e2e-plan.mjs`) choisit les tests : suite complète sur `main`, la nuit et à la demande, sur 10 runners ; suite légère sur les branches (parties touchées, fumée, jeu moteur, sans les tests de plus d'une minute). Choix 10 à 13 validés par greg.
+- `tools/e2e-plan.mjs` (choix des tests), `tools/e2e-shard.mjs` (répartition, `--plan`, `--check`), `tools/e2e-durations.mjs` (durées depuis les rapports JSON ou les journaux de la CI), `tests/e2e/durations.json` (377 tests, 122 min mesurées sur la CI).
+- `playwright.config.ts` : en CI, rapport JSON à côté des points ; délai d'un test 60 → 120 s en CI (machines jusqu'à 1,33 fois plus lentes : `terminals.spec.ts:39` y échouait à 60 s).
+- Mesures : avant, runner le plus lent 30 min, run 25–31 min sans attente ; run de la branche avec répartition à la médiane : runners de 13,4 à 19,6 min ; avec les durées mesurées, plan à 15,3 min par runner.
+- Tests instables vus pendant ces runs (réussis au rejeu, sans lien avec le changement) : `terminals.spec.ts:39` (dépasse 60 s, 3 échecs sur un run), `player.spec.ts:32`, `speaker.spec.ts:6`, `floor-plan-portals.spec.ts:160`.
+- Aucun test supprimé ni sauté.
+
 ## Retours de greg sur GR-4 et GR-5 ; lot GR-5e (2026-12-09)
 
 - Trait du loin plus fin (réponse 1) : pleine largeur jusqu'à 2,5 m (au lieu de 3), plancher 20 % (au lieu de 30 %).
@@ -298,6 +331,14 @@ Fiche : [docs/57](57-refonte-plan-2d.md) ; maillage : docs/61 § 7 (GR-8, `src/c
 - **Schéma** : `doors[].frame` (v79, `toV79` sans changement) ; absent = sans encadrement.
 - **Plan** : `doorFrames` (floor-plan) appelle `frameFor` pour chaque ouverture encadrée (taille `crawl` autour d'un passage bas), entité `plan-frame-<porte>` de structure `lintel` ; les plinthes s'arrêtent contre son pied. L'outil Portes pose l'encadrement par défaut du type (`OPENING_FRAMES`). Liste « Encadrement » dans la barre de la porte.
 - **Tests** : 5 unitaires (`floor-plan-frames.test.ts`), 1 navigateur (`floor-plan-frames.spec.ts`).
+
+## Plan 2D : plinthes regroupées par pièce (lot PL-17c) (2026-12-09)
+
+**État : implémenté et testé (unitaire et navigateur complet). Non qualifié sur matériel.**
+
+- `skirtingEntities` (floor-plan) : les morceaux de plinthes d'une pièce (le long des murs, autour des murs intérieurs et des piliers) en entités de 12 `colliders` au plus, `plan-skirting-<pièce>-N` ; `structureCount` les compte ainsi.
+- **Tests** : `floor-plan-skirting.test.ts` lu morceau par morceau ; plans modèles avec plinthes partout : 2 éléments par pièce au plus, même validation qu'avant.
+- **Vérifications** : typecheck, lint, `npm test` (3 679 réussis), build, budget 410,1/411 ; navigateur complet en 8 tranches à 2 navigateurs. Échouent aussi sur main en local, rejoués seuls : `game-export:6` (ouverture de Complexe > 5 s en rendu logiciel), `meshs-apparence:6`, `meshs-bibliotheque:5`, `meshs-cout:5`. Autres échecs sous charge passés rejoués seuls (Studio, Meshs, `sandbox:85`, `sandbox:492`, `campaign`, `construire-bordures`, `texture-webp`, `tubes:40`) ; `studio:126` et `terminals:39` échouent aussi sur main en local.
 
 ## Plan 2D : plinthes autour des murs intérieurs et des piliers (lot PL-17b) (2026-12-09)
 
