@@ -2,8 +2,8 @@
 
 Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers source (pas de la documentation). Ne pas modifier à la main.
 
-- 533 modules TypeScript, 128762 lignes.
-- Arêtes entre modules : 1667 statiques, 154 dynamiques (`import()`), 543 de types seuls (effacées au build).
+- 534 modules TypeScript, 129319 lignes.
+- Arêtes entre modules : 1675 statiques, 154 dynamiques (`import()`), 543 de types seuls (effacées au build).
 - Cycles d’imports statiques : **0**.
 - Frontières de couches franchies : **0**.
 
@@ -12,18 +12,18 @@ Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers so
 ```mermaid
 flowchart LR
   racine["(racine)<br/>2 modules · 89 lignes"]
-  apps["apps<br/>155 modules · 46368 lignes"]
+  apps["apps<br/>155 modules · 46380 lignes"]
   audio["audio<br/>2 modules · 209 lignes"]
-  content["content<br/>166 modules · 33255 lignes"]
+  content["content<br/>166 modules · 33446 lignes"]
   core["core<br/>11 modules · 1166 lignes"]
   geometry["geometry<br/>13 modules · 3834 lignes"]
   loading["loading<br/>20 modules · 1102 lignes"]
-  rendering["rendering<br/>106 modules · 28116 lignes"]
+  rendering["rendering<br/>107 modules · 28470 lignes"]
   runtime["runtime<br/>58 modules · 14623 lignes"]
   racine -->|1 · 7 dyn.| apps
   racine -->|4 · 1 dyn.| loading
   apps -->|3| audio
-  apps -->|402 · 13 dyn. · 108 types| content
+  apps -->|403 · 13 dyn. · 108 types| content
   apps -->|13 · 1 types| core
   apps -->|15 · 3 types| geometry
   apps -->|13 · 36 dyn. · 6 types| loading
@@ -51,7 +51,7 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | (racine) | apps | 1 | 7 | 0 |
 | (racine) | loading | 4 | 1 | 0 |
 | apps | audio | 3 | 0 | 0 |
-| apps | content | 402 | 13 | 108 |
+| apps | content | 403 | 13 | 108 |
 | apps | core | 13 | 0 | 1 |
 | apps | geometry | 15 | 0 | 3 |
 | apps | loading | 13 | 36 | 6 |
@@ -75,12 +75,12 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 
 | Entrée | Fichier | Modules | Lignes | Atteint three |
 |---|---|---|---|---|
-| game | `game.ts` | 190 | 38245 | oui |
-| player | `apps/play.ts` | 191 | 40401 | oui |
-| lab | `apps/lab.ts` | 201 | 42652 | oui |
-| studio2d | `apps/studio.ts` | 80 | 18685 | oui |
-| benchmark | `apps/benchmark.ts` | 174 | 36867 | oui |
-| session | `apps/session.ts` | 170 | 36278 | oui |
+| game | `game.ts` | 191 | 38598 | oui |
+| player | `apps/play.ts` | 192 | 40927 | oui |
+| lab | `apps/lab.ts` | 202 | 43186 | oui |
+| studio2d | `apps/studio.ts` | 80 | 18699 | oui |
+| benchmark | `apps/benchmark.ts` | 175 | 37220 | oui |
+| session | `apps/session.ts` | 171 | 36631 | oui |
 | boot | `main.ts` | 6 | 408 | non |
 
 ## Modules les plus gros
@@ -90,22 +90,22 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | `runtime/world.ts` | 3144 | 53 | 6 |
 | `rendering/kit/assets.ts` | 2645 | 5 | 2 |
 | `apps/mesh-editor/model.ts` | 2436 | 17 | 3 |
-| `rendering/view.ts` | 1925 | 52 | 1 |
+| `rendering/view.ts` | 1960 | 52 | 1 |
 | `apps/session.ts` | 1702 | 47 | 6 |
 | `apps/automation-editor/reactions-panel.ts` | 1667 | 24 | 1 |
 | `apps/sandbox-editor.ts` | 1648 | 36 | 1 |
 | `apps/animation-editor/index.ts` | 1596 | 32 | 1 |
 | `apps/object-panel.ts` | 1525 | 29 | 1 |
-| `content/room.ts` | 1382 | 18 | 53 |
+| `content/floor-plan.ts` | 1399 | 5 | 14 |
+| `content/room.ts` | 1387 | 18 | 53 |
 | `runtime/terminal-engine.ts` | 1334 | 3 | 2 |
-| `apps/floor-plan-dialog.ts` | 1278 | 16 | 1 |
-| `content/floor-plan.ts` | 1267 | 5 | 14 |
+| `apps/floor-plan-dialog.ts` | 1288 | 16 | 1 |
 | `apps/automation-editor/index.ts` | 1234 | 23 | 1 |
 | `apps/mesh-editor/viewport.ts` | 1192 | 12 | 1 |
 | `runtime/animation/engine.ts` | 980 | 3 | 2 |
+| `content/floor-plan-ducts.ts` | 937 | 1 | 6 |
 | `content/terminals.ts` | 934 | 5 | 21 |
 | `content/asset-kit.ts` | 926 | 0 | 30 |
-| `content/floor-plan-ducts.ts` | 903 | 1 | 6 |
 | `apps/mesh-editor/inspector.ts` | 901 | 10 | 1 |
 | `apps/animation-editor/gesture-pane.ts` | 877 | 18 | 1 |
 | `apps/mesh-editor/index.ts` | 865 | 25 | 1 |

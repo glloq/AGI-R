@@ -19,8 +19,9 @@ import { shadeRelief } from './relief';
 import type { Mesher } from './mesher';
 import { subdivide, type FaceTest } from '../subdivide';
 import { FIXED_CELL } from '../fixed-lights';
-import { NO_OUTLINE, OUTLINE_WHOLE, outlinedEntity } from '../outline';
+import { NO_OUTLINE, OUTLINE_WHOLE, inkedFoot, outlinedEntity } from '../outline';
 import { patchTones } from '../bd-tones';
+import { FOOT, footOf, patchFeet, setFoot } from '../ink-feet';
 
 /** Mechanisms whose state is a functional clue: their indicator must light up when active. */
 export const emissiveMechanisms: ReadonlySet<string> = new Set(
@@ -54,6 +55,13 @@ class BatchBuffer {
   readonly normals: number[] = [];
   readonly colors: number[] = [];
   readonly uvs: number[] = [];
+  /** Foot ink per vertex (rendering/ink-feet.ts): 0 where none; empty while no part has any. */
+  readonly feet: number[] = [];
+
+  /** Pads the feet of the vertices appended before the first footed part. */
+  private footed(added: number) {
+    if (this.feet.length === 0) for (let i = 0; i < this.positions.length / 3 - added; i++) this.feet.push(0);
+  }
 
   /** Appends a geometry turned by `quarters` quarter turns around Y, then moved to `offset`. */
   /** `turn`: quarter turns about Y, or a row-major rotation matrix (props lying on a side). */
@@ -62,6 +70,7 @@ class BatchBuffer {
     const normal = geometry.getAttribute('normal');
     const colors = geometry.getAttribute('color');
     const uv = geometry.getAttribute('uv');
+    const foot = geometry.getAttribute(FOOT);
     // +90° around Y maps (x, z) to (z, -x), like Object3D.rotation.y.
     const rotate = (x: number, y: number, z: number): [number, number, number] => {
       if (typeof turn !== 'number') return [turn[0]! * x + turn[1]! * y + turn[2]! * z, turn[3]! * x + turn[4]! * y + turn[5]! * z, turn[6]! * x + turn[7]! * y + turn[8]! * z];
@@ -77,16 +86,26 @@ class BatchBuffer {
       else this.colors.push(colors.getX(i), colors.getY(i), colors.getZ(i));
       if (uv) this.uvs.push(uv.getX(i), uv.getY(i));
     }
+    if (foot) this.footed(position.count);
+    if (foot || this.feet.length) for (let i = 0; i < position.count; i++) this.feet.push(foot ? foot.getX(i) : 0);
   }
 
-  /** Appends a painted face moved to `offset` (UVs are already in world texture repeats). */
-  appendPatch(patch: FacePatch, offset: readonly number[]) {
+  /**
+   * Appends a painted face moved to `offset` (UVs are already in world texture repeats).
+   * `height`: the height of its box, when its foot takes ink.
+   */
+  appendPatch(patch: FacePatch, offset: readonly number[], height?: number) {
+    const count = patch.positions.length / 3;
     for (let i = 0; i < patch.positions.length; i += 3) {
       this.positions.push(patch.positions[i]! + offset[0]!, patch.positions[i + 1]! + offset[1]!, patch.positions[i + 2]! + offset[2]!);
       this.normals.push(patch.normals[i]!, patch.normals[i + 1]!, patch.normals[i + 2]!);
       this.colors.push(...patch.tint);
     }
     this.uvs.push(...patch.uvs);
+    if (height !== undefined) this.footed(count);
+    if (height !== undefined || this.feet.length) {
+      for (let i = 0; i < patch.positions.length; i += 3) this.feet.push(height === undefined ? 0 : footOf(patch.positions[i + 1]!, patch.normals[i + 1]!, height));
+    }
   }
 
   /** `grid`: the large flat faces it wants are cut into cells of that size (lamps lit at the vertices). */
@@ -98,6 +117,7 @@ class BatchBuffer {
     geometry.setAttribute('normal', new Float32BufferAttribute(soup.normals, 3));
     geometry.setAttribute('color', new Float32BufferAttribute(soup.colors, 3));
     if (soup.uvs.length) geometry.setAttribute('uv', new Float32BufferAttribute(soup.uvs, 2));
+    if (soup.feet?.length) geometry.setAttribute(FOOT, new Float32BufferAttribute(soup.feet, 1));
     // Where each vertex looks up its room of the floor plan (rendering/fixed-lights.ts).
     if ('cells' in soup) geometry.setAttribute(FIXED_CELL, new Float32BufferAttribute(soup.cells, 3));
     geometry.computeBoundingSphere();
@@ -148,6 +168,7 @@ export class KitLibrary {
       material = new MeshStandardMaterial({ vertexColors: true, roughness, metalness: this.reflective ? metalness : metalness * 0.4 });
       material.name = `kit:${finish}`;
       patchTones(material);
+      patchFeet(material);
       this.finishes.set(finish, material);
     }
     return material;
@@ -166,6 +187,7 @@ export class KitLibrary {
   constructor(private surfaceLibrary?: SurfaceLibrary) {
     // Flat tones of the comic look on the bodies of the kit (the surfaces get theirs in SurfaceLibrary; not screens or glows).
     patchTones(this.bodyMaterial);
+    patchFeet(this.bodyMaterial);
     if (surfaceLibrary) this.owned.add(surfaceLibrary);
   }
 
@@ -184,7 +206,7 @@ export class KitLibrary {
     for (const patch of surfacePatches(entity)) {
       let buffer = byMaterial.get(patch.material);
       if (!buffer) byMaterial.set(patch.material, buffer = new BatchBuffer());
-      buffer.appendPatch(patch, [0, 0, 0]);
+      buffer.appendPatch(patch, [0, 0, 0], inkedFoot(entity) ? entity.size[1] : undefined);
     }
     for (const [material, buffer] of byMaterial) {
       const geometry = buffer.geometry()!;
@@ -204,7 +226,8 @@ export class KitLibrary {
     // An operated control keeps its light part apart too: it carries the night glow.
     const glows = operated(entity);
     // Clue status decides how the indicator is split off: it must be part of the cache key.
-    const key = `${asset}|${entity.size.join(',')}|${entity.color}|${axis}|${entity.slope ?? ''}|${clue}|${glows}|${visualQuarterTurns(entity) % 2}|${entity.tilt?.join(',') ?? ''}`;
+    const foot = inkedFoot(entity);
+    const key = `${asset}|${entity.size.join(',')}|${entity.color}|${axis}|${entity.slope ?? ''}|${clue}|${glows}|${visualQuarterTurns(entity) % 2}|${entity.tilt?.join(',') ?? ''}|${foot}`;
     const cached = this.cache.get(key);
     if (cached) return cached;
     // Turned visuals are modelled in their local size, then rotated by the instance.
@@ -214,14 +237,15 @@ export class KitLibrary {
     // Free relief of the body (lot GR-1), except a body drawn whole as a clue light (below).
     if (!emissive || light.triangles) shadeRelief(body, size[1]);
     let parts: Parts;
+    const footed = (geometry: BufferGeometry | undefined) => geometry && foot ? setFoot(geometry, size[1]) : geometry;
     if ((emissive || glows) && light.triangles) {
-      parts = { body: geometryOf(body), light: light.geometry(false), whole: false };
+      parts = { body: footed(geometryOf(body)), light: light.geometry(false), whole: false };
     } else if (emissive) {
       parts = { light: body.geometry(false), whole: true };
     } else {
       // Non-functional highlights (lens, glass) simply join the body.
       const merged = new BatchBuffer();
-      const bodyGeometry = geometryOf(body);
+      const bodyGeometry = footed(geometryOf(body));
       const lightGeometry = geometryOf(light);
       for (const geometry of [bodyGeometry, lightGeometry]) if (geometry) merged.append(geometry, [0, 0, 0]);
       bodyGeometry?.dispose();
@@ -336,12 +360,14 @@ export class KitLibrary {
       const cast = `${castsShadow(entity) ? 'cast' : 'none'}${receivesShadow(entity) ? '' : '-unlit'}`;
       // The shell of the room (walls, floors, ceilings) gets no ink outline: its batches stay apart.
       const ink = outlinedEntity(entity) ? 'object' : 'shell';
+      const foot = inkedFoot(entity);
       if (entity.surface) {
-        for (const patch of surfacePatches(entity)) batch(`surface|${cast}|${patch.material}|${ink}`).appendPatch(patch, entity.position);
+        for (const patch of surfacePatches(entity)) batch(`surface|${cast}|${patch.material}|${ink}`).appendPatch(patch, entity.position, foot ? entity.size[1] : undefined);
         continue;
       }
       if (entity.finish && !entity.model) {
         const box = new BoxGeometry(...entity.size).toNonIndexed();
+        if (foot) setFoot(box, entity.size[1]);
         batch(`finish|${cast}`).append(box, entity.position, linear(entity.color));
         box.dispose();
         continue;
@@ -350,12 +376,14 @@ export class KitLibrary {
       const size = quarters || entity.tilt ? localSize(entity) : [...entity.size] as [number, number, number];
       // Repeated props (same asset, size and colour) are meshed once for the whole merge.
       const asset = kitAssetFor(entity);
-      const key = `${asset}|${size.join(',')}|${entity.color}|${entity.slope ?? ''}`;
+      const key = `${asset}|${size.join(',')}|${entity.color}|${entity.slope ?? ''}|${foot}`;
       let geometries = built.get(key);
       if (!geometries) {
         const { body, light } = buildKitAsset(asset, { size, color: entity.color, slope: entity.slope });
         shadeRelief(body, size[1]);
-        geometries = [body, light].flatMap(mesher => mesher.geometry(true) ?? []);
+        const bodyGeometry = body.geometry(true);
+        if (bodyGeometry && foot) setFoot(bodyGeometry, size[1]);
+        geometries = [bodyGeometry, light.geometry(true)].flatMap(geometry => geometry ?? []);
         built.set(key, geometries);
       }
       for (const geometry of geometries) {
@@ -385,6 +413,7 @@ export class KitLibrary {
     if (!this.finishMaterial) {
       this.finishTexture = makeWallFinish();
       this.finishMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.86, map: this.finishTexture });
+      patchFeet(this.finishMaterial);
       this.owned.add(this.finishTexture);
       this.owned.add(this.finishMaterial);
     }

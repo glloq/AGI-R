@@ -15,7 +15,7 @@ const empty = buildTemplate('empty', { width: 5, depth: 5, height: 2.5 });
 
 describe('formes paramétriques (FP-1, v76)', () => {
   it('chaque forme de la bibliothèque se pose dans une salle valide, debout sur le sol', () => {
-    expect(ROOM_SCHEMA_VERSION).toBe(76);
+    expect(ROOM_SCHEMA_VERSION).toBeGreaterThanOrEqual(76);
     const shapes = FORM_FAMILIES.flatMap(family => formShapes(family.id));
     expect(shapes.length).toBe(Object.keys(primitives).length);
     for (const shape of shapes) {

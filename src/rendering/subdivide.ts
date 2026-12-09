@@ -20,6 +20,8 @@ export interface Soup {
   readonly colors: readonly number[];
   /** Empty when the soup has no texture coordinates. */
   readonly uvs: readonly number[];
+  /** One per vertex, when the soup carries the foot ink (rendering/ink-feet.ts); else empty. */
+  readonly feet?: readonly number[];
 }
 
 export interface CutSoup extends Soup {
@@ -30,7 +32,7 @@ export interface CutSoup extends Soup {
 /** Cells along one edge of a face, at most: a bound on the vertices one face can become. */
 const MAX_CELLS = 48;
 
-type Corner = readonly [position: readonly number[], normal: readonly number[], color: readonly number[], uv: readonly number[]];
+type Corner = readonly [position: readonly number[], normal: readonly number[], color: readonly number[], uv: readonly number[], foot: readonly number[]];
 
 const length = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
 const same = (a: readonly number[], b: readonly number[]) => a.every((value, index) => value === b[index]);
@@ -56,14 +58,17 @@ export type FaceTest = (corners: readonly (readonly number[])[], normal: readonl
 /** `wanted`: only the faces it accepts are cut (the others are copied as they are). */
 export function subdivide(soup: Soup, maxEdge: number, wanted?: FaceTest): CutSoup {
   const textured = soup.uvs.length > 0;
+  const footed = (soup.feet?.length ?? 0) > 0;
   const corner = (vertex: number): Corner => [
     soup.positions.slice(vertex * 3, vertex * 3 + 3), soup.normals.slice(vertex * 3, vertex * 3 + 3),
     soup.colors.slice(vertex * 3, vertex * 3 + 3), textured ? soup.uvs.slice(vertex * 2, vertex * 2 + 2) : [],
+    footed ? soup.feet!.slice(vertex, vertex + 1) : [],
   ];
   const positions: number[] = [];
   const normals: number[] = [];
   const colors: number[] = [];
   const uvs: number[] = [];
+  const feet: number[] = [];
   const centres: number[] = [];
   /** One cell: a triangle, or the two triangles of a parallelogram (their mean is its centre). */
   const push = (cell: readonly Corner[]) => {
@@ -73,6 +78,7 @@ export function subdivide(soup: Soup, maxEdge: number, wanted?: FaceTest): CutSo
       normals.push(...item[1]);
       colors.push(...item[2]);
       uvs.push(...item[3]);
+      feet.push(...item[4]);
       centres.push(centre[0]! - item[0][0]!, centre[1]! - item[0][1]!, centre[2]! - item[0][2]!);
     }
   };
@@ -98,7 +104,7 @@ export function subdivide(soup: Soup, maxEdge: number, wanted?: FaceTest): CutSo
       fan(first, cells(longest, maxEdge), push);
     }
   }
-  return { positions, normals, colors, uvs, cells: centres };
+  return { positions, normals, colors, uvs, feet, cells: centres };
 }
 
 /**
@@ -137,7 +143,7 @@ function grid([o, u, v, d]: readonly [Corner, Corner, Corner, Corner], maxEdge: 
     else position = o[0].map((value, index) => value + (u[0][index]! - value) * (i / nu) + (v[0][index]! - value) * (j / nv));
     const s = i / nu;
     const t = j / nv;
-    return [position, mix(o[1], u[1], v[1], d[1], s, t), mix(o[2], u[2], v[2], d[2], s, t), mix(o[3], u[3], v[3], d[3], s, t)];
+    return [position, mix(o[1], u[1], v[1], d[1], s, t), mix(o[2], u[2], v[2], d[2], s, t), mix(o[3], u[3], v[3], d[3], s, t), mix(o[4], u[4], v[4], d[4], s, t)];
   };
   for (let j = 0; j < nv; j++) {
     for (let i = 0; i < nu; i++) {
@@ -159,8 +165,8 @@ function fan([a, b, c]: readonly Corner[], n: number, push: (cell: readonly Corn
     else if (i + j === n) position = along(b![0], c![0], j, n);
     else position = a![0].map((value, index) => value + (b![0][index]! - value) * (i / n) + (c![0][index]! - value) * (j / n));
     const weights = [1 - (i + j) / n, i / n, j / n] as const;
-    const blend = (slot: 1 | 2 | 3) => a![slot].map((value, index) => value * weights[0] + b![slot][index]! * weights[1] + c![slot][index]! * weights[2]);
-    return [position, blend(1), blend(2), blend(3)];
+    const blend = (slot: 1 | 2 | 3 | 4) => a![slot].map((value, index) => value * weights[0] + b![slot][index]! * weights[1] + c![slot][index]! * weights[2]);
+    return [position, blend(1), blend(2), blend(3), blend(4)];
   };
   for (let j = 0; j < n; j++) {
     for (let i = 0; i < n - j; i++) {

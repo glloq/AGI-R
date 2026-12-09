@@ -98,6 +98,11 @@ const VIEW_TRANSITION = 450;
 /** Surfaced boxes and markings keep their authored look: a kit pack never replaces them. */
 const packable = (entity: Entity) => !entity.surface && entity.mechanism?.type !== 'decal';
 
+/** The LEDs of R-01 in its own frame (m): ahead of its centre, above the ground, either side (lot GR-5b). */
+const LED_AHEAD = 0.22;
+const LED_HEIGHT = 0.1;
+const LED_SIDE = 0.09;
+
 export class View {
   readonly renderer: T.WebGLRenderer;
   readonly camera = new T.PerspectiveCamera(52, 1, 0.1, 100);
@@ -222,7 +227,7 @@ export class View {
    * plan with a dark room: its vertices then know the centre of their cell.
    */
   private get cutsStatics() {
-    return this.roomLights.fixable.length > 0 || this.darkPlan;
+    return this.roomLights.fixable.length > 0 || this.darkPlan || this.roomMask.spills.length > 0;
   }
 
   /**
@@ -234,7 +239,7 @@ export class View {
     for (const mesh of this.staticMeshes) this.kit.release(mesh);
     this.staticCut = this.cutsStatics;
     const reached = reachedByLamps(this.roomLights.fixable);
-    const across = acrossDark(this.roomMask.dark);
+    const across = acrossDark(this.roomMask.dark, undefined, this.roomMask.spills);
     this.staticMeshes = this.kit.buildStatic(this.statics, this.staticCut ? { maxEdge: FIXED_GRID, wanted: (corners, normal) => reached(corners, normal) || across(corners, normal) } : undefined);
     for (const mesh of this.staticMeshes) this.scene.add(mesh);
     this.decorHull = this.outlines.decor(this.scene, this.staticMeshes);
@@ -403,7 +408,7 @@ export class View {
     this.roomMask = new RoomLightMask(world.room.floorPlan, dark, editable);
     // Every render (the frame, a photo, a thumbnail) first gives each lamp its room.
     this.scene.onBeforeRender = (_renderer, scene, camera) => {
-      this.roomMask.prepare(scene as T.Scene, camera, this.lamp);
+      this.roomMask.prepare(scene as T.Scene, camera, this.lamp, this.leds());
       this.roomLights.prepare(scene as T.Scene);
     };
     sun.shadow.mapSize.set(1024, 1024);
@@ -511,6 +516,33 @@ export class View {
     mesh.position.set(x, y, z);
     mesh.scale.set(w, h, d);
     return mesh;
+  }
+
+  /** How open each door leaf is drawn (0 to 1), by entity: the light through it follows (GR-5c). */
+  private readonly leaves = new Map<string, number>();
+  private readonly ledPoints = [new T.Vector3(), new T.Vector3()] as const;
+  /**
+   * The two LEDs of R-01 in the world (lot GR-5b): low at the front of the chassis, either side,
+   * ahead along the aim of the head lamp. Nothing while the robot is not drawn.
+   */
+  private leds() {
+    if (!this.robot.visible || !this.robot.parent) return undefined;
+    this.robot.updateMatrixWorld();
+    // Ahead: the aim of the head lamp, in the world, on the ground.
+    const [base, aim] = this.ledPoints;
+    this.lamp.target.getWorldPosition(aim);
+    this.lamp.getWorldPosition(base);
+    let x = aim.x - base.x;
+    let z = aim.z - base.z;
+    const length = Math.hypot(x, z) || 1;
+    x /= length; z /= length;
+    this.robot.getWorldPosition(base);
+    const { x: cx, y: cy, z: cz } = base;
+    for (const [index, point] of this.ledPoints.entries()) {
+      const side = index ? LED_SIDE : -LED_SIDE;
+      point.set(cx + x * LED_AHEAD - z * side, cy + LED_HEIGHT, cz + z * LED_AHEAD + x * side);
+    }
+    return this.ledPoints;
   }
 
   /** The head lamp in the robot's own frame (heading applied by its group): eye, aim, neck. */
@@ -655,6 +687,7 @@ export class View {
         const open = world.active(entity.id);
         item.door ??= { motion: new DoorMotion(open, world.seconds), rest: object.quaternion.clone(), turn: 0 };
         const { progress, moving } = item.door.motion.update(open, world.seconds, doorSeconds(entity));
+        this.leaves.set(entity.id, progress);
         const closed: [number, number, number] = open && !mechanism.swing
           ? [x - mechanism.travel[0], y - mechanism.travel[1], z - mechanism.travel[2]] : [x, y, z];
         const pose = doorPose(entity, closed, progress);
@@ -739,6 +772,8 @@ export class View {
         }
       }
     }
+    // Light through the openings follows their leaves (lot GR-5c); in the editor, every door is open.
+    if (this.roomMask.openSpills(leaf => this.editable ? 1 : this.leaves.get(leaf))) this.changes++;
     // Pieces of line on a floor hatch follow it (docs/54 § 4.3).
     this.lines?.follow();
     // Signal cables glow with their object, blinking like its indicator (docs/55 § 8.2).
