@@ -29,7 +29,7 @@ Branche `claude/project-thread-hg0dmk`. [docs/61](61-formes-parametriques.md), [
 - Rendu par la bibliothèque des modèles importés (`ImportedModels.addForm`), clé partagée par forme et couleur, un mesh par objet ; `rendering/form-models.ts` chargé à la demande. Règle d'imports : le Player peut charger `geometry/primitives`, `mesh`, `compile`, `triangulate` (ADR 0144), pas le reste de l'atelier.
 - Budget du jeu : +127 octets gz au premier chargement (champ `form`, clé des formes), sous le plafond de 416 ko de l'ADR 0148 (greg avait accepté 412,2 ko avant la capsule).
 - Tests : `tests/forms.test.ts` (6), `tests/e2e/construire-formes.spec.ts`.
-- **Vérifications** : typecheck, lint, `vitest` en entier (3634 réussis, 2 ignorés) ; suite navigateur complète une fois sur l'état final (355 réussis, 57 min).
+- **Vérifications** (après fusion de main, schéma v76) : typecheck, lint, `vitest` en entier (282 fichiers, 3658 réussis, 2 ignorés) ; suite navigateur complète une fois (376 réussis sur 377, 1,2 h). Le seul échec, `meshs-view-tools.spec.ts:217`, venait des séparateurs resserrés de la barre de Construire, partagés par la barre de Meshs (qui se replie selon sa largeur) ; corrigé, puis rejoué sur le build final avec ses voisins : `meshs-view-tools`, `construire-vue`, `construire-bordures`, `construire-catalogue` (11 réussis). Budget du jeu 415,1 ko sous 416.
 
 ## Lot CA-1 : capsule de départ de R-01 (2026-12-09)
 

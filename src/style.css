@@ -496,7 +496,9 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .editor-topbar select { flex: none; height: 26px; padding: 0 4px; font-size: .78rem; color: inherit; background: #101c25; border: 1px solid #3d535e; border-radius: 4px; }
 .editor-topbar select:disabled { opacity: .38; }
 .editor-setting { display: inline-flex; align-items: center; gap: 4px; flex: none; color: var(--muted); }
-.editor-topbar-sep { flex: none; width: 1px; height: 20px; margin: 0 2px; background: #3d535e; }
+.editor-topbar-sep { flex: none; width: 1px; height: 20px; margin: 0 4px; background: #3d535e; }
+/* Construire's bar holds the view aids too (2026-12-09): narrower separators there only (Meshs folds its bar by width). */
+.editor-topbar:not(.mesh-topbar) .editor-topbar-sep { margin: 0 2px; }
 /* Edit mode is not play: the game overlays of the view (interaction prompt « E · … », photo slots
    and exposure, robot view controls, aim, jump gauge, photo frame, touch button) are hidden. */
 .studio-shell[data-mode="edit"] .stage > :is([data-status], .photo-slots, .robot-view-controls, .robot-aim, .jump-charge, .photo-frame, .interact-button, .robot-hud) { display: none !important; }
