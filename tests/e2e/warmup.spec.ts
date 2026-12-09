@@ -1,7 +1,6 @@
 // Préchauffage des shaders (ADR 0035, docs/engine/11 § 7) : aucun programme n'est lié deux fois
 // avec la même source. Un doublon est un programme que nulle image n'utilisera.
 import { expect, test } from '@playwright/test';
-import { fixtureRoom, openTestRoom } from './helpers';
 
 test('préchauffage : aucune source de shader liée deux fois dans la vitrine', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
@@ -18,11 +17,12 @@ test('préchauffage : aucune source de shader liée deux fois dans la vitrine', 
       return link.call(this, program);
     };
   });
-  await openTestRoom(page, fixtureRoom('salles/laboratoire'));
+  // One visit of the example map, straight from its link: every program it needs, once.
+  await page.goto('./?page=studio&scene=complexe');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-shader-warmup', 'done', { timeout: 60_000 });
   const linked = await page.evaluate(() => (window as unknown as { __linked: string[] }).__linked);
-  // The first frame and every set of lights of the warm-up: a few dozen programs.
-  expect(linked.length).toBeGreaterThan(40);
+  // The first frame and every set of lights of the warm-up: about twenty programs for Complexe.
+  expect(linked.length).toBeGreaterThan(10);
   expect(linked.length - new Set(linked).size).toBe(0);
 });

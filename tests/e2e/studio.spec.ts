@@ -126,8 +126,8 @@ test('ajoute un décor low poly depuis le Studio et choisit son modèle', async 
 test('ouvre le modèle temporisé dans Studio et inspecte les ports utilisés', async ({ page }) => {
   await page.goto('./?page=atelier');
   await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
-  await page.getByLabel('Exemple', { exact: true }).selectOption('timed');
-  await page.getByRole('button', { name: 'Remplacer le JSON par l’exemple' }).click();
+  // The timed room, pasted as JSON (the « Exemple » list now offers the example maps only).
+  await page.getByLabel('Salle JSON v4').fill(JSON.stringify(fixtureRoom('salles/timed'), null, 2));
   await expect(page.getByLabel('Salle JSON v4')).toHaveValue(/"timed-button"/);
   await page.getByText('Catalogue des mécanismes et ports', { exact: true }).click();
   await expect(page.locator('[data-catalog]')).toContainText('and · entrées a (boolean), b (boolean)');
