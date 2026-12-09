@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ROOM_SCHEMA_VERSION, type Room } from '../src/content/room';
 import { migrateRoom, roomSchema } from '../src/content/room-migrations';
-import { terminalsLabRoom } from '../src/content/terminals-lab';
+import { terminalsLabRoom } from './fixtures/scenes/terminals-lab';
 import { lintTerminals } from '../src/content/terminal-lint';
 import { refChoices, termKinds } from '../src/content/terminal-parts';
 import { blockSentence, conditionSentence, topicSentence } from '../src/content/terminal-sentences';

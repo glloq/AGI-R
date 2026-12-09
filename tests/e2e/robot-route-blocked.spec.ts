@@ -1,12 +1,12 @@
 // Trajet barré (docs/39 § 10.3 et § 10.5) : un « Aller à » tout droit à travers un solide fixe est
 // rouge dans la vue à partir de l'obstacle, dit au diagnostic, et « Contourner » ajoute le détour.
 import { expect, test } from '@playwright/test';
-import { selectEntity, switchMode } from './helpers';
+import { fixtureRoom, openTestRoom, selectEntity, switchMode } from './helpers';
 
 test('Animer : « Aller à » à travers une caisse — trait rouge, remarque, « Contourner » en une étape', async ({ page }, testInfo) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('./?page=sandbox&scene=materials');
+  await openTestRoom(page, fixtureRoom('salles/materials'), { start: 'sandbox' });
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   const [sx, , sz] = (await canvas.getAttribute('data-robot-position'))!.split(',').map(Number) as [number, number, number];

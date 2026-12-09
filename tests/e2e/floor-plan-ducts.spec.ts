@@ -2,7 +2,7 @@
 // (passage bas posé tout seul, trappe au choix) ; joués : trop bas pour R-01 debout, il y entre
 // replié (M) et vu par ses yeux ; en sortant la vue d'avant revient, il reste replié.
 import { expect, test, type Page } from '@playwright/test';
-import { face, faceTowards, goTo, robotPosition, untilPlayable } from './helpers';
+import { face, faceTowards, fixtureRoom, goTo, openTestRoom, robotPosition, untilPlayable } from './helpers';
 
 /** Turns on the paused clock, in short taps, until R-01 faces (x, z) within `tolerance`. */
 async function aimAt(page: Page, x: number, z: number, tolerance = 0.03) {
@@ -41,9 +41,7 @@ async function downloadRoom(page: Page) {
 test('plan : un conduit tracé avec l’outil Conduits, une trappe au départ', async ({ page }) => {
   test.setTimeout(process.env.CI ? 120_000 : 45_000);
   // One room of 6 × 5 m (x −3..3, z −2.5..2.5).
-  await page.goto('./?page=studio&scene=lampe');
-  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('button', { name: 'Éditer' }).click();
+  await openTestRoom(page, fixtureRoom('salles/lampe'), { edit: true });
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
   const plan = dialog.locator('canvas[data-plan-canvas]');
@@ -91,9 +89,7 @@ test('plan : un conduit tracé avec l’outil Conduits, une trappe au départ', 
 test('plan : un conduit qui sort de la pièce, passe dehors et revient (PL-10d), sans clapet aux passages', async ({ page }) => {
   test.setTimeout(process.env.CI ? 120_000 : 45_000);
   // One room of 6 × 5 m (x −3..3, z −2.5..2.5): out through the north wall, back in a little further.
-  await page.goto('./?page=studio&scene=lampe');
-  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('button', { name: 'Éditer' }).click();
+  await openTestRoom(page, fixtureRoom('salles/lampe'), { edit: true });
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
   const plan = dialog.locator('canvas[data-plan-canvas]');
@@ -121,9 +117,7 @@ test('plan : un conduit qui sort de la pièce, passe dehors et revient (PL-10d),
 
 test('plan : un conduit qui monte puis redescend, réglé point par point (PL-14a)', async ({ page }) => {
   test.setTimeout(process.env.CI ? 120_000 : 45_000);
-  await page.goto('./?page=studio&scene=lampe');
-  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('button', { name: 'Éditer' }).click();
+  await openTestRoom(page, fixtureRoom('salles/lampe'), { edit: true });
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
   const plan = dialog.locator('canvas[data-plan-canvas]');
@@ -153,9 +147,7 @@ test('plan : un conduit qui monte puis redescend, réglé point par point (PL-14
 
 test('plan : un ventilateur bloque un conduit, prêt à câbler (PL-14b)', async ({ page }) => {
   test.setTimeout(process.env.CI ? 120_000 : 45_000);
-  await page.goto('./?page=studio&scene=lampe');
-  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('button', { name: 'Éditer' }).click();
+  await openTestRoom(page, fixtureRoom('salles/lampe'), { edit: true });
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
   const plan = dialog.locator('canvas[data-plan-canvas]');
@@ -183,9 +175,7 @@ test('plan : un ventilateur bloque un conduit, prêt à câbler (PL-14b)', async
 
 test('plan : un embranchement tracé jusque sur un autre conduit (PL-14c)', async ({ page }) => {
   test.setTimeout(process.env.CI ? 120_000 : 45_000);
-  await page.goto('./?page=studio&scene=lampe');
-  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('button', { name: 'Éditer' }).click();
+  await openTestRoom(page, fixtureRoom('salles/lampe'), { edit: true });
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
   const plan = dialog.locator('canvas[data-plan-canvas]');
@@ -214,9 +204,7 @@ test('plan : un embranchement tracé jusque sur un autre conduit (PL-14c)', asyn
 
 test('plan : une impasse qui renvoie R-01 à un point choisi du réseau (PL-14d)', async ({ page }) => {
   test.setTimeout(process.env.CI ? 120_000 : 45_000);
-  await page.goto('./?page=studio&scene=lampe');
-  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('button', { name: 'Éditer' }).click();
+  await openTestRoom(page, fixtureRoom('salles/lampe'), { edit: true });
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
   const plan = dialog.locator('canvas[data-plan-canvas]');
@@ -264,7 +252,7 @@ test('plan : une impasse qui renvoie R-01 à un point choisi du réseau (PL-14d)
 test('conduit joué : R-01 debout bute, replié il entre et voit par ses yeux, la vue revient en sortant', async ({ page }) => {
   test.setTimeout(process.env.CI ? 240_000 : 120_000);
   await page.clock.install({ time: new Date('2026-12-08T12:00:00Z') });
-  await page.goto('./?page=studio&scene=conduit');
+  await openTestRoom(page, fixtureRoom('salles/conduit'));
   await untilPlayable(page);
   const view = page.locator('canvas[data-robot-model]');
   const attribute = (name: string) => expect.poll(async () => {

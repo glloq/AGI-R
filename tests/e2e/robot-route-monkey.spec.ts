@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 // Every read of an element has a timeout: a panel drawn again can take away the element just
 // counted, and a read without a timeout would then wait until the end of the test.
-import { switchMode } from './helpers';
+import { fixtureRoom, openTestRoom, switchMode } from './helpers';
 // Robustesse du volet « Robot » d'Animer (docs/39 § 10.3) : 120 actions au hasard (graine fixe) —
 // actions ajoutées, champs, listes, « Dans la vue » puis un clic, destinations et caps pris et glissés
 // dans la vue (parfois rendus par Échap), glissers de caméra, Ctrl+Z, Ctrl+Y, temps changé, onglets —
@@ -12,7 +12,7 @@ test('Animer : le volet Robot et son trajet résistent à 120 actions au hasard'
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(String(error.stack ?? error)));
   page.on('console', message => { if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(message.text()); });
-  await page.goto('./?page=sandbox&scene=lampe');
+  await openTestRoom(page, fixtureRoom('salles/lampe'), { start: 'sandbox' });
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await switchMode(page);
   await page.locator('[data-animate-mode]').click();

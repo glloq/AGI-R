@@ -14,7 +14,7 @@ import { readAuthorModel } from './author-sources';
  * tool.
  */
 export function mount(host: HTMLElement) {
-  const requested = resolveLabScene(new URLSearchParams(location.search).get('scene')) ?? resolveLabScene('reveil')!;
+  const requested = resolveLabScene(new URLSearchParams(location.search).get('scene')) ?? resolveLabScene('complexe')!;
   const station = requested.station ? requested.scene.stations?.find(item => item.key === requested.station) : undefined;
   const stage = layout(host, station?.label ?? requested.scene.label, 'AGI-R · Démo', '', `
     <button type="button" data-open-notebook title="Questions, indices, disquettes et photos notés (touche N)">Carnet (N)</button>

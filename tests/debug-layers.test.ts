@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { heightsRoom } from '../src/content/heights-room';
+import { heightsRoom } from './fixtures/scenes/heights-room';
 import { boxEdges, DebugOverlay, lightLines } from '../src/rendering/debug-layers';
 import { World } from '../src/runtime/world';
 

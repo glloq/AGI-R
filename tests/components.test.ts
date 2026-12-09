@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import slider from '../src/content/slider-lab.json';
-import terminal from '../src/content/terminal-lab.json';
+import slider from './fixtures/scenes/slider-lab.json';
+import terminal from './fixtures/scenes/terminal-lab.json';
 import optics from './fixtures/legacy-v1/optics-lab.json';
 import { World } from '../src/runtime/world';
 import { roomSchema } from '../src/content/room-migrations';
@@ -45,7 +45,7 @@ it('refuse une rétroaction sans mémoire du détecteur vers son miroir', () => 
 });
 
 it('allume un projecteur et libère son faisceau avec un obstacle mobile', async () => {
-  const { default: room } = await import('../src/content/shutter-lab.json');
+  const { default: room } = await import('./fixtures/scenes/shutter-lab.json');
   const world = new World(room);
   expect(world.beams).toHaveLength(0);
   world.player[0] = -0.55;
@@ -61,7 +61,7 @@ it('allume un projecteur et libère son faisceau avec un obstacle mobile', async
 });
 
 it('temporise un signal continu, mémorise sa sortie et privilégie la remise à zéro', async () => {
-  const { default: room } = await import('../src/content/relay-lab.json');
+  const { default: room } = await import('./fixtures/scenes/relay-lab.json');
   const world = new World(room);
   const step = (ticks: number) => {
     for (let i = 0; i < ticks; i++) world.step(0, 0, 1 / 30);
@@ -91,7 +91,7 @@ it('temporise un signal continu, mémorise sa sortie et privilégie la remise à
 });
 
 it('transporte simultanément deux modules et les affecte aux bons socles', async () => {
-  const { default: room } = await import('../src/content/inventory-lab.json');
+  const { default: room } = await import('./fixtures/scenes/inventory-lab.json');
   const world = new World(room);
   world.player.splice(0, 3, -0.4, 0, 1.5);
   expect(world.interact('amber')).toBe(true);
@@ -114,7 +114,7 @@ it('transporte simultanément deux modules et les affecte aux bons socles', asyn
 });
 
 it('refuse un cinquième module sans le consommer', async () => {
-  const { default: room } = await import('../src/content/inventory-lab.json');
+  const { default: room } = await import('./fixtures/scenes/inventory-lab.json');
   const items = Array.from({ length: 5 }, (_, i) => ({
     id: `item-${i}`, label: `Module ${i}`, position: [i * 2, 0.34, 0],
     size: [0.1, 0.1, 0.1], color: '#88cbdf', solid: false, mechanism: { type: 'item' },
@@ -131,7 +131,7 @@ it('refuse un cinquième module sans le consommer', async () => {
 });
 
 it('détecte le robot orienté à portée et exige une ligne de vue', async () => {
-  const { default: room } = await import('../src/content/facing-lab.json');
+  const { default: room } = await import('./fixtures/scenes/facing-lab.json');
   const world = new World(room);
   world.step(0, 0, 1 / 30);
   expect(world.active('target')).toBe(false);

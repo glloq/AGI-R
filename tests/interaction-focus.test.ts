@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { focusRoom } from '../src/content/focus-lab';
+import { focusRoom } from './fixtures/scenes/focus-lab';
 import { affordanceKey, crankIndex, detentIndex, reading } from '../src/runtime/affordance';
 import { replay, type ReplayEntry } from '../src/runtime/replay';
 import { World } from '../src/runtime/world';

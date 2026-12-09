@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { galleryRoom, OBJECT_GALLERY, VOICE_GALLERY, wingOffsets, type GallerySpec } from '../src/content/asset-galleries';
-import { labObjectives } from '../src/content/sandbox-objectives';
+import { galleryRoom, OBJECT_GALLERY, VOICE_GALLERY, wingOffsets, type GallerySpec } from './fixtures/scenes/asset-galleries';
+import { labObjectives } from './fixtures/scenes/sandbox-objectives';
 import { World } from '../src/runtime/world';
 
 /** Drives R-01 to (x, z) in world directions; false if it gets stuck. */

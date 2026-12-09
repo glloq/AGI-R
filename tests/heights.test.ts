@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { heightsRoom, LEVELS } from '../src/content/heights-room';
+import { heightsRoom, LEVELS } from './fixtures/scenes/heights-room';
 import { World } from '../src/runtime/world';
 
 const at = (world: World, x: number, y: number, z: number) => {

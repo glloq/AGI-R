@@ -4,29 +4,19 @@ import { createClosedRoom } from '../src/content/room-builder';
 import { readRoom, roomSchema } from '../src/content/room-migrations';
 import { isLevelContainer, levelFile, unpackLevelContainer } from '../src/content/level-container';
 
-describe('« Charger » : un choix court et trié (ADR 0096)', () => {
-  it('offre 5 à 10 niveaux complets et 5 à 10 démos techniques, toutes connues et sans doublon', () => {
+describe('« Charger » : les cartes d’exemple (docs/63)', () => {
+  it('offre Complexe puis Noir, salles entières, et rien d’autre', () => {
     const groups = labShowcase();
-    expect(groups.map(group => group.label)).toEqual(['Niveaux de démonstration', 'Démos techniques']);
-    for (const group of groups) {
-      expect(group.scenes.length, group.label).toBeGreaterThanOrEqual(5);
-      expect(group.scenes.length, group.label).toBeLessThanOrEqual(10);
-      for (const scene of group.scenes) expect(scene, group.label).toBeDefined();
-    }
-    const keys = Object.values(LAB_SHOWCASE).flatMap(group => group.keys);
-    expect(new Set(keys).size).toBe(keys.length);
-  });
-
-  it('les niveaux de démonstration sont des salles entières, les démos techniques regroupent un mécanisme', () => {
+    expect(groups.map(group => group.label)).toEqual(['Cartes d’exemple']);
+    expect(groups[0]!.scenes.map(scene => scene.key)).toEqual(['complexe', 'noir']);
     for (const key of LAB_SHOWCASE.levels.keys) expect(findLabScene(key)!.stations, key).toBeUndefined();
-    expect(LAB_SHOWCASE.techniques.keys.filter(key => findLabScene(key)!.stations).length).toBeGreaterThanOrEqual(5);
+    expect(labCatalog.every(scene => inShowcase(scene.key))).toBe(true);
   });
 
-  it('les autres scènes restent ouvrables par leur lien et dans la liste de développement', () => {
-    expect(labCatalog.some(scene => !inShowcase(scene.key))).toBe(true);
+  it('la liste « Exemple » donne les mêmes entrées, sans groupe de développement vide', () => {
     const listed = groupedLabEntries().flatMap(group => group.scenes.map(entry => entry.key));
     expect([...listed].sort()).toEqual(labEntries.map(entry => entry.key).sort());
-    expect(groupedLabEntries().at(-1)!.label).toBe('Autres scènes (développement)');
+    expect(groupedLabEntries().map(group => group.label)).toEqual(['Cartes d’exemple']);
   });
 });
 

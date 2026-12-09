@@ -215,7 +215,7 @@ describe('les lignes épousent le relief', () => {
 
 describe('scène de qualification « Lignes au sol »', () => {
   it('se valide, tient sous 4 000 triangles et se génère vite', async () => {
-    const { floorLinesLabRoom } = await import('../src/content/floor-lines-lab');
+    const { floorLinesLabRoom } = await import('./fixtures/scenes/floor-lines-lab');
     const room = floorLinesLabRoom();
     expect(room.routes).toHaveLength(7);
     expect(new Set(room.routes!.map(item => item.color))).toEqual(new Set(['yellow', 'white', 'green', 'red', 'blue', 'orange']));
@@ -274,7 +274,7 @@ describe('supports mobiles : trappes (lot L3)', () => {
   });
 
   it('scène de qualification : la ligne jaune passe sur la trappe', async () => {
-    const { floorLinesLabRoom } = await import('../src/content/floor-lines-lab');
+    const { floorLinesLabRoom } = await import('./fixtures/scenes/floor-lines-lab');
     const room = floorLinesLabRoom();
     const mesh = floorLinesMesh(floorLinesOf(room.routes), room.entities);
     expect(mesh.movers.map(item => [item.id, item.mesh.triangles])).toEqual([['trappe', 5]]);

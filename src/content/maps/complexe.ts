@@ -44,11 +44,11 @@ export function complexePlan(): FloorPlanInput {
     ambience: { level: 0.8, shadows: false },
     rooms: [
       room('accueil', 'Accueil', [-8, -3, 8, 7], 'office', 'warm'),
-      room('couloir', 'Couloir technique', [0, -3, 12, 3], 'corridor', 'cold'),
+      room('couloir', 'Couloir technique', [0, -3, 12, 3], 'technical', 'cold'),
       room('serveurs', 'Salle serveurs', [0, -9, 6, 6], 'technical', 'dim', { raise: RAISE }),
       room('chaufferie', 'Chaufferie', [6, -9, 6, 6], 'storage', 'emergency'),
       room('reserve', 'Réserve noire', [0, 0, 6, 5], 'storage', 'dark'),
-      room('sas', 'Sas de sortie', [6, 0, 6, 4], 'lab', undefined),
+      room('sas', 'Sas de sortie', [6, 0, 6, 4], 'technical', 'cold'),
     ],
     doors: [
       { id: 'porte-couloir', x: 0, z: -1.5, kind: 'door', auto: false, look: 'office' },
@@ -67,9 +67,9 @@ export function complexePlan(): FloorPlanInput {
     // each takes the look and the light of its room's mode.
     lamps: [
       { id: 'accueil-1', x: -6, z: 0 }, { id: 'accueil-2', x: -2.5, z: 1.5 },
-      { id: 'couloir-1', x: 2, z: -1.5, turn: false }, { id: 'couloir-2', x: 6, z: -1.5 }, { id: 'couloir-3', x: 10, z: -1.5 },
-      { id: 'serveurs-1', x: 1.8, z: -6 }, { id: 'serveurs-2', x: 4.2, z: -6 },
-      { id: 'chaufferie-1', x: 8, z: -5 }, { id: 'chaufferie-2', x: 10.5, z: -7.5 },
+      { id: 'couloir-1', x: 2.5, z: -1.5, turn: false }, { id: 'couloir-2', x: 8.5, z: -1.5 },
+      { id: 'serveurs-1', x: 3, z: -6 },
+      { id: 'chaufferie-1', x: 9, z: -6.5 },
       { id: 'sas-1', x: 9, z: 2.5 },
     ],
   };
@@ -161,7 +161,8 @@ export function complexeRoom(): Room {
       // Hall (warm): two desks, chairs of one model, the switch of the corridor door.
       put('kit:desk', 'accueil-bureau-1', 'Bureau d’accueil', [-6, -2.2]);
       put('kit:desk', 'accueil-bureau-2', 'Bureau d’accueil', [-3, -2.2]);
-      for (const [n, x] of [[1, -6], [2, -3], [3, -1.6]] as const) put('kit:office-chair', `accueil-chaise-${n}`, 'Fauteuil', [x, -1.2]);
+      // Four chairs of one model round the low table (atelier Meshs: « Cet objet seul » or « Tous »).
+      for (const [n, x, z] of [[1, -2.9, 2.6], [2, -1.5, 2.6], [3, -2.2, 1.9], [4, -2.2, 3.3]] as const) put('kit:meeting-chair', `accueil-chaise-${n}`, 'Chaise', [x, z]);
       put('kit:coffee-table', 'accueil-table', 'Table basse', [-2.2, 2.6]);
       put('kit:wall-switch', 'interrupteur-couloir', 'Interrupteur du couloir', [-0.6, -2.905], { position: [-0.6, 0.35, -2.905] });
       add(board('panneau-accueil', 'Complexe', [
@@ -178,10 +179,9 @@ export function complexeRoom(): Room {
       put('kit:wall-switch', 'disjoncteur', 'Disjoncteur de la chaufferie', [5.905, -4.6], { position: [5.905, RAISE + 0.35, -4.6] }, 1);
       put('lamp', 'voyant-disjoncteur', 'Voyant du disjoncteur', [5.75, -5.2], { position: [5.75, RAISE + 0.7, -5.2] });
       add(board('panneau-serveurs', 'Salle serveurs', ['Le disjoncteur alimente', 'le câble rouge de la chaufferie.'], [5.92, RAISE + 1.4, -6.5], '-x', 1.4));
-      // Boiler room (red emergency): the crate, its plate, the beacon.
+      // Boiler room (red emergency, its lamp in « Urgence »): the crate and its plate.
       put('push-block', 'caisse', 'Caisse à pousser', [7.6, -7.8]);
       put('weight-plate', 'plaque-sas', 'Plaque : ouvre le sas', [10.4, -6.3]);
-      put('lamp', 'gyrophare', 'Gyrophare', [6.4, -8.6], { position: [6.4, 2.2, -8.6] });
       add(board('panneau-chaufferie', 'Chaufferie', ['Poussez la caisse sur la plaque :', 'le sas s’ouvre.', 'Le tuyau jaune au sol bloque la caisse.'], [8.5, 1.3, -8.92], '+z', 1.7));
       // Storeroom (pitch dark): the code on the floor, shelves.
       put('kit:cardboard-box', 'cartons', 'Cartons', [5, 4.3]);
@@ -220,5 +220,5 @@ export function complexeRoom(): Room {
   });
   // « Animer »: a faulty neon in the corridor, the alarm lamp of the boiler room (ambiances, docs/46 § 6.6).
   const preset = (id: string) => animationPresets.find(item => item.id === id)!;
-  return roomSchema.parse(setAmbiance(setAmbiance(built, 'plan-lamp-couloir-2', preset('neon'), 'always'), 'gyrophare', preset('blink'), 'always'));
+  return roomSchema.parse(setAmbiance(setAmbiance(built, 'plan-lamp-couloir-2', preset('neon'), 'always'), 'plan-lamp-chaufferie-1', preset('emergency'), 'always'));
 }

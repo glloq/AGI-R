@@ -93,7 +93,7 @@ it('un miroir hors de l’image ou masqué ne renvoie rien', () => {
 });
 
 it('scènes O2 : la photo passe par le miroir jusqu’au lecteur caché, puis par deux miroirs jusqu’au capteur', async () => {
-  const { photoMirrorRoom, photoDoubleMirrorRoom } = await import('../src/content/photo-optics-scenes');
+  const { photoMirrorRoom, photoDoubleMirrorRoom } = await import('./fixtures/scenes/photo-optics-scenes');
   const { World } = await import('../src/runtime/world');
   const content = (code?: string) => ({ ...(code ? { code } : {}), images: [], throwRatio: 1.5, aspect: 4 / 3 });
   // One mirror: wrong detent, then the right one opens the door.
@@ -133,7 +133,7 @@ it('scènes O2 : la photo passe par le miroir jusqu’au lecteur caché, puis pa
 });
 
 it('combinaison : photo, miroir puis filtre rouge jusqu’au capteur rouge', async () => {
-  const { opticalCombinationRoom } = await import('../src/content/photo-optics-scenes');
+  const { opticalCombinationRoom } = await import('./fixtures/scenes/photo-optics-scenes');
   const { World } = await import('../src/runtime/world');
   const world = new World(opticalCombinationRoom());
   world.apply({ type: 'photo', content: { images: [], throwRatio: 0.96, aspect: 4 / 3 } });
@@ -157,7 +157,7 @@ it('un élément caché derrière un miroir plus proche ne reçoit pas la lumiè
 });
 
 it('salle « Photo : miroirs » : la chaîne A → B n’est pas détournée vers le miroir de la station voisine', async () => {
-  const { presentationRoom } = await import('../src/content/presentation-maps');
+  const { presentationRoom } = await import('./fixtures/scenes/presentation-maps');
   const { World } = await import('../src/runtime/world');
   const room = await presentationRoom('photoMirrors', 'photo-double-mirror');
   for (const heading of [0, 0.03, -0.03]) {

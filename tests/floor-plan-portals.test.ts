@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkFloorPlan, floorPlanEntities, floorPlanRoom, singleRoomPlan } from '../src/content/floor-plan';
 import { portalArrow, portalPlacement } from '../src/content/floor-plan-ducts';
-import { portalPlan, portalPlanLabRoom } from '../src/content/portal-plan-lab';
+import { portalPlan, portalPlanLabRoom } from './fixtures/scenes/portal-plan-lab';
 import { floorPlanSchema, ROOM_SCHEMA_VERSION, type FloorPlan } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
 import { World } from '../src/runtime/world';

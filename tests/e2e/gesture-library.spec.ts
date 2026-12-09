@@ -1,9 +1,10 @@
 // « Mes gestes » (docs/36 § 12.10) : un geste de R-01 gardé dans le navigateur, mis dans une autre
 // salle sans fichier ; mis deux fois, il est renommé ; retiré, les salles qui l'ont le gardent.
 import { expect, test, type Page } from '@playwright/test';
+import { fixtureRoom, openTestRoom } from './helpers';
 
 async function openGestures(page: Page, scene: string) {
-  await page.goto(`./?page=sandbox&scene=${scene}&atelier=animer`);
+  await openTestRoom(page, fixtureRoom(`salles/${scene}`), { start: 'sandbox', atelier: 'animer' });
   await expect(page.locator('[data-anim-dock]')).toBeVisible({ timeout: 20_000 });
   await page.locator('[data-anim-tab="robot"]').click();
   const section = page.locator('[data-anim-gestures]');

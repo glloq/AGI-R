@@ -2,12 +2,13 @@
 // déclencheur rapide, sa condition lue en phrase puis gardée comme bloc logique réutilisable, ses
 // mots, et l'aperçu qui le raconte dès que la salle change (mémoire cochée, robot dans la zone).
 import { expect, test } from '@playwright/test';
+import { fixtureRoom, openTestRoom } from './helpers';
 
 test('fils de discussion : QUAND / SI / ALORS, bloc logique, aperçu', async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.clock.install({ time: new Date('2026-12-06T12:00:00Z') });
-  await page.goto('./?page=sandbox&scene=terminals');
+  await openTestRoom(page, fixtureRoom('salles/terminals'), { start: 'sandbox' });
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   const dock = page.locator('[data-term-dock]');
   const panel = page.locator('[data-term-panel]');

@@ -1,6 +1,6 @@
 // Studio et pipeline Blender.
 import { expect, test } from '@playwright/test';
-import { east, west, approachPrompt, ROOM_SCHEMA_VERSION } from './helpers';
+import { approachPrompt, east, fixtureRoom, openTestRoom, ROOM_SCHEMA_VERSION, west } from './helpers';
 
 test('exporte et réimporte le GLB sans écraser les liaisons JSON', async ({ page }, testInfo) => {
   await page.goto('./?page=atelier');
@@ -94,7 +94,7 @@ test('active le pack de kit pour le Sandbox après le premier rendu puis le dés
   await expect(page.locator('[data-kit]')).toContainText('Pack de kit chargé');
   await page.getByRole('button', { name: 'Activer ce pack dans le Sandbox et le Player' }).click();
   await expect(page.locator('[data-kit-active]')).toContainText('Pack actif dans le jeu : atelier-kit.glb');
-  await page.goto('./?page=sandbox&scene=switch');
+  await openTestRoom(page, fixtureRoom('salles/switch'), { start: 'sandbox' });
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-kit-pack', /^[1-9]\d*$/);
   await canvas.focus();
@@ -105,7 +105,7 @@ test('active le pack de kit pour le Sandbox après le premier rendu puis le dés
   await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
   await page.getByRole('button', { name: 'Désactiver le pack actif' }).click();
   await expect(page.locator('[data-kit-active]')).toContainText('Aucun pack actif');
-  await page.goto('./?page=sandbox&scene=switch');
+  await openTestRoom(page, fixtureRoom('salles/switch'), { start: 'sandbox' });
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-render-state', /idle|active/);
   await expect(page.locator('canvas[data-robot-model]')).not.toHaveAttribute('data-kit-pack', /.*/);
 });
@@ -126,8 +126,8 @@ test('ajoute un décor low poly depuis le Studio et choisit son modèle', async 
 test('ouvre le modèle temporisé dans Studio et inspecte les ports utilisés', async ({ page }) => {
   await page.goto('./?page=atelier');
   await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
-  await page.getByLabel('Exemple', { exact: true }).selectOption('timed');
-  await page.getByRole('button', { name: 'Remplacer le JSON par l’exemple' }).click();
+  // The timed room, pasted as JSON (the « Exemple » list now offers the example maps only).
+  await page.getByLabel('Salle JSON v4').fill(JSON.stringify(fixtureRoom('salles/timed'), null, 2));
   await expect(page.getByLabel('Salle JSON v4')).toHaveValue(/"timed-button"/);
   await page.getByText('Catalogue des mécanismes et ports', { exact: true }).click();
   await expect(page.locator('[data-catalog]')).toContainText('and · entrées a (boolean), b (boolean)');

@@ -5,8 +5,8 @@ import { interpretDuct, setDuctHeight, setDuctLayout } from '../src/content/floo
 import { floorPlanSchema, ROOM_SCHEMA_VERSION, type Entity, type FloorPlan } from '../src/content/room';
 import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 import { World } from '../src/runtime/world';
-import { outsideDuctPlan } from '../src/content/outside-duct-lab';
-import { climbingDuctPlan } from '../src/content/climbing-duct-lab';
+import { outsideDuctPlan } from './fixtures/scenes/outside-duct-lab';
+import { climbingDuctPlan } from './fixtures/scenes/climbing-duct-lab';
 
 /** Two rooms (x −3..3 and 3..7, z −2.5..2.5), a low passage of 60 × 50 cm at x = 3, z = 1.5. */
 const twoRooms = (ducts: FloorPlan['ducts'] = [], width = 0.6): FloorPlan => {
@@ -253,7 +253,7 @@ describe('conduits posés en hauteur (PL-10b-2)', () => {
 
 describe('scène « Plan : conduits surélevés » (PL-10b-2)', () => {
   it('plan sans problème ; R-01 replié passe par les marches, debout par la rampe', async () => {
-    const { raisedDuctPlan, raisedDuctLabRoom } = await import('../src/content/raised-duct-lab');
+    const { raisedDuctPlan, raisedDuctLabRoom } = await import('./fixtures/scenes/raised-duct-lab');
     expect(checkFloorPlan(floorPlanSchema.parse(raisedDuctPlan()))).toEqual([]);
     const room = roomSchema.parse(raisedDuctLabRoom());
     const cross = (z: number, mode: 'compact' | 'tall') => {

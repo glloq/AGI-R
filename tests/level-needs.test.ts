@@ -1,10 +1,10 @@
 import { expect, it } from 'vitest';
 import { levelNeeds } from '../src/content/level-needs';
-import { presentationRoom } from '../src/content/presentation-maps';
+import { presentationRoom } from './fixtures/scenes/presentation-maps';
 import { buildTemplate } from '../src/content/room-templates';
 import { roomSchema } from '../src/content/room-migrations';
-import { hangarRoom } from '../src/content/demos/hangar';
-import { optiqueRoom } from '../src/content/demos/optique';
+import { hangarRoom } from './fixtures/scenes/demos/hangar';
+import { optiqueRoom } from './fixtures/scenes/demos/optique';
 
 const none = { photo: false, opticImages: false, lasers: false, consoles: false, floorPlan: false, shadowClue: false };
 

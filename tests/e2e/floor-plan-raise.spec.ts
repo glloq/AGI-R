@@ -2,7 +2,7 @@
 // d'une pièce ; la rampe ou les marches de ses ouvertures apparaissent ; dans l'inspecteur 3D, le
 // réglage « Sol » d'un sol choisi.
 import { expect, test, type Page } from '@playwright/test';
-import { entityCount, selectEntity } from './helpers';
+import { entityCount, fixtureRoom, openTestRoom, selectEntity } from './helpers';
 
 async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');
@@ -16,8 +16,7 @@ async function downloadRoom(page: Page) {
 
 test('plan : une pièce au sol surélevé, ses marches et son seuil ; l’inspecteur règle le sol', async ({ page }) => {
   test.setTimeout(process.env.CI ? 120_000 : 60_000);
-  await page.goto('./?page=studio&scene=sols-sureleves&edit=1');
-  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await openTestRoom(page, fixtureRoom('salles/sols-sureleves'), { edit: true });
   expect(await entityCount(page, 'plan-step-porte-controle-1')).toBe(1);
   // The duct under the control room's floor comes out through a floor hatch (PL-10b-3b).
   expect(await entityCount(page, 'plan-duct-conduit-sous-sol-hatch-2')).toBe(1);

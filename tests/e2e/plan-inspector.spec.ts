@@ -2,12 +2,11 @@
 // règle comme dans le plan (hauteur, trappes), « Modifier dans le plan » ouvre le plan sur lui ; le
 // sol d'une pièce se renomme, son cadenas s'ouvre et reste ouvert jusqu'à ce qu'on le referme.
 import { expect, test } from '@playwright/test';
-import { entityCount, selectEntity } from './helpers';
+import { entityCount, fixtureRoom, openTestRoom, selectEntity } from './helpers';
 
 test('inspecteur : un conduit et une pièce du plan se règlent en 3D ; « Modifier dans le plan » ; cadenas', async ({ page }) => {
   test.setTimeout(process.env.CI ? 120_000 : 60_000);
-  await page.goto('./?page=studio&scene=conduits-jumeaux&edit=1');
-  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await openTestRoom(page, fixtureRoom('salles/conduits-jumeaux'), { edit: true });
   const view = page.locator('canvas[data-robot-model]');
   // A piece of the hall's duct: the section « Plan d'étage » with the duct's settings.
   await selectEntity(page, 'plan-duct-conduit-hall-3');
@@ -46,8 +45,7 @@ test('inspecteur : un conduit et une pièce du plan se règlent en 3D ; « Modif
 
 test('inspecteur : la hauteur de pose d’un conduit surélevé se règle en 3D, ses rampes suivent (PL-10b-2)', async ({ page }) => {
   test.setTimeout(process.env.CI ? 120_000 : 60_000);
-  await page.goto('./?page=studio&scene=conduits-sureleves&edit=1');
-  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await openTestRoom(page, fixtureRoom('salles/conduits-sureleves'), { edit: true });
   expect(await entityCount(page, 'plan-duct-conduit-rampe-ramp-1')).toBe(1);
   await selectEntity(page, 'plan-duct-conduit-rampe-ramp-1');
   const section = page.locator('[data-plan-element="duct:conduit-rampe"]');

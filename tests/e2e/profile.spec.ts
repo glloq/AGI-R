@@ -1,7 +1,7 @@
 // Profil graphique d'un premier lancement du Player (docs/engine/21).
 import { expect, test } from '@playwright/test';
 import type { Locator } from '@playwright/test';
-import { FIRST_VISIT, installSlowDrawing, setProfile, slowDrawing, untilPlayable } from './helpers';
+import { FIRST_VISIT, fixtureRoom, installSlowDrawing, openTestRoom, setProfile, slowDrawing, untilPlayable } from './helpers';
 
 /** Drawn pixels per displayed pixel, per device pixel: 0.65 in « Économique », 1 otherwise. */
 function drawnScale(canvas: Locator) {
@@ -29,7 +29,7 @@ test('Player, rendu logiciel : premier lancement en Économique, annoncé ; le c
   await expect(page.locator('[data-profile]')).toHaveValue('normal');
   await expect(page.locator('[data-profile-note]')).toBeHidden();
   // The Lab keeps the same choice and never chooses by itself.
-  await page.goto('./?page=studio&scene=switch');
+  await openTestRoom(page, fixtureRoom('salles/switch'));
   await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
   await expect(page.locator('[data-profile]')).toHaveValue('normal');
 });

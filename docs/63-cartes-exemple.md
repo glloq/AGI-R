@@ -19,7 +19,7 @@ sont réécrits sur les nouvelles cartes.
 | EX-1 | Éclairage par pièce du plan (`rooms[].light`), carte « Complexe », helper `openTestRoom` | fait |
 | EX-2 | Carte « Noir » (aucune lampe) | fait |
 | EX-3 | Transition entre la carte éclairée et la carte noire | à préciser avec greg |
-| EX-4 | Tests e2e et bancs réécrits sur les nouvelles cartes, suppression des 55 scènes, README | à faire |
+| EX-4 | Tests e2e et bancs réécrits sur les nouvelles cartes, suppression des 55 scènes, README | fait (voir § EX-4) |
 
 ## Éclairage par pièce (EX-1, ADR 0145)
 
@@ -36,9 +36,11 @@ Champ `rooms[].light` du plan : `cold` (néons froids), `warm` (lumière chaude)
 
 ## Cartes
 
-- **Complexe** (`?scene=complexe`) : accueil chaud, couloir aux néons froids (un néon défectueux,
-  ambiance « Animer »), salle serveurs surélevée de 30 cm en pénombre, chaufferie en secours rouge
-  (voyant clignotant), réserve noire, sas. Câbles (dont un câble de signal qui s'allume avec le
+- **Complexe** (`?scene=complexe`) : accueil chaud, couloir et sas aux néons froids (un néon
+  défectueux, ambiance « Animer »), salle serveurs surélevée de 30 cm en pénombre, chaufferie en
+  secours rouge (sa lampe en « Urgence »), réserve noire. Dix lampes posées au départ, sept depuis
+  EX-4 : la carte tient sous le budget « PC modeste » (98 %, matériaux différents) et s'exporte pour
+  le jeu sans confirmation de dépassement. Câbles (dont un câble de signal qui s'allume avec le
   disjoncteur), tuyaux (dont un tuyau solide au sol), lignes au sol, panneaux, conduits jumeaux avec
   téléportation de l'accueil vers la réserve noire, terminal, réactions, mémoire et objectifs.
   Trois fauteuils du même modèle pour l'atelier Meshs (« Cet objet seul » / « Tous »).
@@ -55,3 +57,11 @@ Champ `rooms[].light` du plan : `cold` (néons froids), `warm` (lumière chaude)
    (aujourd'hui la limite est nette, à la porte) ?
 3. « Noir complet » garde un fond de 3 % d'ambiance pour que les volumes se devinent (docs/engine/24,
    `BLACK_FLOOR`). Faut-il descendre à 0 ?
+
+## EX-4 : les anciennes scènes quittent le Lab (2026-12-09)
+
+- Le catalogue du Lab (`src/content/lab-catalog.ts`) ne garde que **Complexe** et **Noir** ; « Charger » les montre sous « Cartes d’exemple », sans groupe de développement. Un lien vers une ancienne clé ouvre la scène par défaut (Complexe).
+- Les 64 modules des anciennes scènes (démos, salles de présentation, galeries, salles de qualification) et leurs objectifs passent sous `tests/fixtures/scenes/`, avec un catalogue de test (`catalog.ts`) à la même API : les tests unitaires et les bancs du moteur (`tools/engine-audit`) gardent leurs salles exactes, hors du jeu.
+- Les tests navigateur ouvrent des **salles figées** (`tests/e2e/fixtures/salles/*.json`, 70 fichiers, produites depuis ces scènes) par « Charger → fichier » (`openTestRoom`, `fixtureRoom` dans `tests/e2e/helpers.ts`) ; ce qui teste les liens, le chargement et l’endurance passe par `?scene=complexe` et `?scene=noir`.
+- Bancs B01–B06 : sur Complexe (B01, B02, B03, B06), Noir (B04) et l’alternance Complexe ↔ Noir (B05, transition lumière → noir). Les mesures antérieures portaient sur les anciennes scènes : elles ne se comparent pas.
+- README : « Jouer aux cartes d’exemple » (Complexe, Noir) remplace les démos et les salles de présentation.

@@ -1,14 +1,14 @@
 // Poussée au contact (ADR 0086) : R-01 roule contre la caisse et la pousse sur la plaque ; les
 // cartes d'ombre ne se redessinent qu'au plus cinq fois par seconde pendant la poussée.
 import { expect, test } from '@playwright/test';
-import { followSignals, robotPosition, signalState, untilPlayable } from './helpers';
+import { fixtureRoom, followSignals, openTestRoom, robotPosition, signalState, untilPlayable } from './helpers';
 
 test('poussee : la caisse avance devant R-01 jusqu’à la plaque, ombres à 5 images/s au plus', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(String(error)));
   await page.clock.install({ time: new Date('2026-12-05T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-12-05T12:00:01Z'));
-  await page.goto('./?page=sandbox&scene=poussee');
+  await openTestRoom(page, fixtureRoom('salles/poussee'), { start: 'sandbox' });
   await untilPlayable(page);
   await followSignals(page);
   const canvas = page.locator('canvas[data-robot-model]');
