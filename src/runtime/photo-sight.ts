@@ -1,5 +1,6 @@
 import { intersectBox } from '../core/segment';
 import { headSight } from './head-sight';
+import { ROBOT_MODES } from './robot-body';
 import type { World } from './world';
 
 type Position = [number, number, number];
@@ -57,7 +58,7 @@ export interface PhotoAim {
  * head. Camera, lamp and projector share it.
  */
 export function robotSight(world: World, aim: PhotoAim) {
-  const sight = headSight(world.player, world.heading, 0, [aim.yaw, aim.pitch, aim.roll ?? 0]);
+  const sight = headSight(world.player, world.heading, 0, [aim.yaw, aim.pitch, aim.roll ?? 0], ROBOT_MODES[world.body.mode].ahead);
   const eye = sight.eye;
   // A lowered neck (the compact tank) always lowers the eye: nothing above can stop it, and the
   // test from the rest height would start inside a low roof (a duct, PL-10) and keep the eye there.

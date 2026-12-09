@@ -385,7 +385,6 @@ export class KitLibrary {
     const meshes: Mesh[] = [];
     // Fixed posters (view.ts): one batch drawn from the shared atlas, never outlined.
     const posters = new BatchBuffer();
-    const handles: { dispose(): void }[] = [];
     let atlas: Material | undefined;
     const alone = (mesh: Mesh, resources: readonly { dispose(): void }[]) => {
       mesh.userData[NO_OUTLINE] = true;
@@ -402,7 +401,6 @@ export class KitLibrary {
           posters.append(soup, entity.position, WHITE);
           soup.dispose();
           poster.geometry.dispose();
-          handles.push(poster.handle);
           atlas = poster.material;
         } else {
           // The atlas is full: this one is drawn alone.
@@ -453,7 +451,7 @@ export class KitLibrary {
       mesh.name = 'static-posters';
       mesh.receiveShadow = true;
       mesh.renderOrder = 1;
-      alone(mesh, [posterGeometry, ...handles]);
+      alone(mesh, [posterGeometry]);
     }
     for (const [key, buffer] of batches) {
       const geometry = buffer.geometry(grid);
@@ -497,6 +495,7 @@ export class KitLibrary {
   }
 
   dispose() {
+    this.decals.dispose();
     for (const resource of this.owned) resource.dispose();
     this.owned.clear();
     this.perObject.clear();

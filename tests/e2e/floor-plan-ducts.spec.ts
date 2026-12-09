@@ -283,6 +283,8 @@ test('conduit joué : R-01 debout bute, replié il entre et voit par ses yeux, l
   // M: folded up (compact), it goes in, lined up with the mouth again.
   await page.keyboard.press('m');
   await attribute('data-head-height').toBe('-0.10');
+  // Folded, the head on the front of the tank: the robot view (ADR 0150).
+  await attribute('data-view-mode').toBe('robot');
   await goTo(page, 0, 4.8);
   await aimAt(page, 0, 3);
   await page.keyboard.down('w');
@@ -307,7 +309,11 @@ test('conduit joué : R-01 debout bute, replié il entre et voit par ses yeux, l
   }
   await page.clock.runFor(500);
   expect((await robotPosition(page)).z).toBeLessThan(-2.6);
-  await attribute('data-view-mode').toBe('orbit');
-  // Still folded up: the player stands it up when they want.
+  // Still folded up: the folded head keeps the robot view (ADR 0150) until the player stands it
+  // up; then the view of before comes back.
   await expect(view).toHaveAttribute('data-head-height', '-0.10');
+  await expect(view).toHaveAttribute('data-view-mode', 'robot');
+  await page.keyboard.press('m');
+  await attribute('data-head-height').toBe('0.00');
+  await attribute('data-view-mode').toBe('orbit');
 });

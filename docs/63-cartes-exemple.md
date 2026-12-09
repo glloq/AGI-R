@@ -85,4 +85,4 @@ Demande de greg : « un maximum de posters répartis sur la map afin de tester l
 
 La salle la plus chargée reste à 100 % sur les **lampes calculées en direct** (6/6), comme avant. Sans atlas, 30 affiches coûtaient déjà 30 objets dessinés, 30 matériaux et 30 textures (130 % du budget).
 
-**Où ça coince** : les murs libres (une affiche tous les 0,8 m) plafonnent le nombre d'affiches, plus la limite d'objets ; le poids du jeu passe de 410,6 à 411,5 ko (plafond relevé de 411 à 412) ; l'atlas tient 16 images distinctes (12 œuvres × une taille aujourd'hui).
+**Où ça coince** : les murs libres (une affiche tous les 0,8 m) plafonnent le nombre d'affiches, plus la limite d'objets ; le poids du jeu passe de 411,2 à 412,0 ko, au plafond de 412 ; l'atlas tient 16 images distinctes (12 œuvres × une taille aujourd'hui).

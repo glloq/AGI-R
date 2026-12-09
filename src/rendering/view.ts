@@ -10,7 +10,7 @@ import { PushedShadows } from './pushed-shadows';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
 import { ROBOT_LAMP, robotLampEmitter } from '../runtime/lighting';
 import { HEAD_LAMP_PENUMBRA, visualAngle, visualRange } from '../content/light-shape';
-import { AIM, HEAD, REST_AIM, ROBOT_MODES } from '../runtime/robot-body';
+import { aimRange, HEAD, REST_AIM, ROBOT_MODES } from '../runtime/robot-body';
 import { PhotoProjection, type RobotPhoto, type SlideAdjust } from './robot-photo';
 import { installProjectionClip, OPTIC_LAYER, setProjectionClip } from './projection-clip';
 import { applyShadowFilter, installShadowFilter, SHADOW_RADIUS } from './shadow-filter';
@@ -58,7 +58,6 @@ import { FIXED_GRID, reachedByLamps } from './fixed-lights';
 import { SuspensionRig } from './suspension-rig';
 import { NEUTRAL_MOOD, type MoodPose } from '../runtime/robot-mood';
 
-const clampAngle = (value: number, max: number) => Math.max(-max, Math.min(max, value));
 /** World x, y and z: the axes a hinged leaf turns about (docs/engine/28). */
 const WORLD_AXES = [new T.Vector3(1, 0, 0), new T.Vector3(0, 1, 0), new T.Vector3(0, 0, 1)] as const;
 
@@ -562,8 +561,8 @@ export class View {
   }
 
   /** The head lamp in the robot's own frame (heading applied by its group): eye, aim, neck. */
-  private placeLamp(aim: readonly number[], head: number) {
-    const lamp = robotLampEmitter([0, 0, 0], 0, head, aim);
+  private placeLamp(aim: readonly number[], head: number, ahead = 0) {
+    const lamp = robotLampEmitter([0, 0, 0], 0, head, aim, ahead);
     this.lamp.position.set(...lamp.origin);
     this.lamp.target.position.set(...lamp.origin.map((value, axis) => value + lamp.cone!.direction[axis]! * 2) as [number, number, number]);
   }
@@ -823,7 +822,7 @@ export class View {
     this.expose('suspension', [pose.left.lift, pose.right.lift, pose.chassis.roll, pose.chassis.pitch].map(value => value.toFixed(3)).join(','));
     this.lamp.intensity = lamp ? 6 : 0;
     // The lamp is in the head, on the camera and projector axis (same emitter as the game logic).
-    this.placeLamp(world.body.aim, world.body.head);
+    this.placeLamp(world.body.aim, world.body.head, ROBOT_MODES[world.body.mode].ahead);
     if (this.roomLights.update(world, this.editable && this.editLight === 'lit')) this.shadowsDirty = true;
     // The dynamic lights of the budget go to the robot's room (to the camera's in the editor).
     if (this.roomLights.follow(this.editable ? this.camera.position.toArray() : world.player)) {
@@ -880,8 +879,12 @@ export class View {
     const express = (mood: MoodPose) => {
       this.lowPoly.express(mood);
       this.lowPoly.closeEyes(mood.eyes);
+      // The folded head (compact, ADR 0150) keeps its own limits; a mood does not unfold it.
+      const range = aimRange(world.body.mode);
+      const bound = (value: number, [min, max]: readonly [number, number]) => Math.max(min, Math.min(max, value));
+      this.lowPoly.fold(ROBOT_MODES[world.body.mode].folded);
       this.lowPoly.pointHead(Math.max(HEAD.min, world.body.head + mood.neck),
-        clampAngle(look.yaw + mood.yaw, AIM.yaw), clampAngle(look.pitch + mood.headPitch, AIM.pitch), clampAngle((look.roll ?? 0) + mood.headRoll, AIM.roll));
+        bound(look.yaw + mood.yaw, range.yaw), bound(look.pitch + mood.headPitch, range.pitch), bound((look.roll ?? 0) + mood.headRoll, range.roll));
     };
     // « Pelure d'oignon » of a gesture (editor only): the robot is posed in each key around the one
     // shown and its outline kept, then posed as shown. Only when what it depends on changed.

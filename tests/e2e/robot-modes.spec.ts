@@ -1,5 +1,5 @@
 // Sélecteur des modes du robot (ADR 0092) : icônes en haut à gauche, M et clic, refus expliqué,
-// vue robot bridée en tank compact, « Réglages niveau » du Lab.
+// vue robot imposée et bridée en tank compact (tête repliée), « Réglages niveau » du Lab.
 import { expect, test } from '@playwright/test';
 import { fixtureRoom, openTestRoom } from './helpers';
 
@@ -35,19 +35,21 @@ test('jeu : trois modes en haut à gauche, M et clic, poutre basse, vue robot br
   await expect(canvas).toHaveAttribute('data-head-height', '-0.10');
   await expect(canvas).toBeFocused();
 
-  // Robot view in compact: the camera only tilts; turning the head does nothing.
+  // Compact, the head folded on the front (ADR 0150): the robot view is held (A does not leave
+  // it) and the head turns only 12° to a side.
+  await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
   await page.keyboard.press('KeyQ');
+  await page.waitForTimeout(200);
   await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
   await page.keyboard.press('Digit4');
   await page.keyboard.press('Digit4');
-  await page.waitForTimeout(300);
-  await expect(canvas).toHaveAttribute('data-head-yaw', '0.00');
-  await page.keyboard.press('KeyQ');
+  await expect(canvas).toHaveAttribute('data-head-yaw', '0.21');
 
   // Under the beam, standing up is refused, and the status line says why.
   const depth = async () => Number((await canvas.getAttribute('data-robot-position'))!.split(',')[2]);
   // Short pushes forward, so the robot stops under the beam instead of running past it.
-  for (let push = 0; push < 60 && await depth() > 0.15; push++) {
+  // The robot view (folded head) draws slower on a loaded machine: more, still short, pushes.
+  for (let push = 0; push < 120 && await depth() > 0.15; push++) {
     await page.keyboard.down('KeyW');
     await page.waitForTimeout(await depth() > 0.8 ? 250 : 60);
     await page.keyboard.up('KeyW');

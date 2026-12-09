@@ -23,7 +23,7 @@ type Rect = readonly [number, number, number, number];
  * into a single draw call (KitLibrary.buildStatic). A picture that no longer fits keeps its own.
  */
 export class SharedDecals {
-  private atlas: { canvas: HTMLCanvasElement; texture: CanvasTexture; material: MeshStandardMaterial; cells: Map<string, Rect>; refs: number } | undefined;
+  private atlas: { canvas: HTMLCanvasElement; texture: CanvasTexture; material: MeshStandardMaterial; cells: Map<string, Rect> } | undefined;
 
   /** The atlas material and the UV rectangle of a poster's picture, or undefined when the atlas is full. */
   acquire(key: string, paint: (resolution: number) => HTMLCanvasElement) {
@@ -31,10 +31,7 @@ export class SharedDecals {
     let rect = atlas.cells.get(key);
     if (!rect) {
       const index = atlas.cells.size;
-      if (index >= ATLAS_CELLS * ATLAS_CELLS) {
-        if (!atlas.refs) this.close();
-        return undefined;
-      }
+      if (index >= ATLAS_CELLS * ATLAS_CELLS) return undefined;
       const picture = paint(ATLAS_CELL - 2 * ATLAS_PAD);
       const x = (index % ATLAS_CELLS) * ATLAS_CELL + ATLAS_PAD;
       const y = Math.floor(index / ATLAS_CELLS) * ATLAS_CELL + ATLAS_PAD;
@@ -51,12 +48,7 @@ export class SharedDecals {
       atlas.cells.set(key, rect);
       atlas.texture.needsUpdate = true;
     }
-    atlas.refs += 1;
-    // Each handle is disposed once (KitLibrary forgets it as it frees it).
-    const dispose = () => {
-      if (--atlas.refs <= 0 && this.atlas === atlas) this.close();
-    };
-    return { material: atlas.material, rect, handle: { dispose } };
+    return { material: atlas.material, rect };
   }
 
   private open() {
@@ -66,11 +58,12 @@ export class SharedDecals {
     texture.colorSpace = SRGBColorSpace;
     const material = decalMaterial(texture, false, false);
     material.name = 'marking:atlas';
-    this.atlas = { canvas, texture, material, cells: new Map(), refs: 0 };
+    this.atlas = { canvas, texture, material, cells: new Map() };
     return this.atlas;
   }
 
-  private close() {
+  /** Frees the atlas with its library (KitLibrary.dispose): its pictures live as long as the view. */
+  dispose() {
     this.atlas?.material.dispose();
     this.atlas?.texture.dispose();
     this.atlas = undefined;
@@ -112,7 +105,7 @@ function atlasKey(marking: Decal, extent: [number, number]) {
 
 /**
  * A poster drawn from the shared atlas: its plane (local to the entity) and the atlas material,
- * plus the handle that gives its picture back. Undefined for any other marking or a full atlas.
+ * Undefined for any other marking or a full atlas.
  */
 export function atlasDecal(entity: Entity, shared: SharedDecals) {
   const marking = entity.mechanism;
@@ -121,7 +114,7 @@ export function atlasDecal(entity: Entity, shared: SharedDecals) {
   const extent = decalExtent(entity, marking.facing);
   const acquired = shared.acquire(atlasKey(marking, extent), resolution => paintArtwork(artwork, extent, marking.frame, resolution));
   if (!acquired) return undefined;
-  return { geometry: decalGeometry(entity, marking, extent, acquired.rect), material: acquired.material, handle: acquired.handle };
+  return { geometry: decalGeometry(entity, marking, extent, acquired.rect), material: acquired.material };
 }
 
 /**
@@ -140,7 +133,7 @@ export function buildDecal(entity: Entity, imported?: (id: string) => Texture, s
   let resources: { dispose(): void }[];
   if (poster) {
     ({ geometry, material } = poster);
-    resources = [geometry, poster.handle];
+    resources = [geometry];
   } else {
     const picture = marking.content === 'artwork' && marking.artwork ? paintArtwork(marking.artwork, extent, marking.frame)
       : marking.content === 'document' && marking.document ? paintDocument(marking.document, extent)
