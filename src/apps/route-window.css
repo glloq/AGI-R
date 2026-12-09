@@ -1,9 +1,16 @@
 /* « Tracés » window (route-tool.ts): assets, presets, method, steps, actions, settings, routes. */
 .floating-window[data-window="routes"] { width: 300px; }
-.route-assets, .route-methods { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
-.route-methods { grid-template-columns: 1fr 1fr; }
-.route-assets button, .route-assets button.has-icon { display: flex; flex-direction: column; align-items: center; gap: 2px; height: auto; margin: 0; padding: 6px 2px; font-size: 12px; }
-.route-assets button svg { width: 22px; height: 22px; }
+.route-edit { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; gap: 4px; }
+.route-edit button { display: inline-flex; align-items: center; justify-content: center; gap: 3px; height: 28px; margin: 0; padding: 0 4px; font-size: 12px; white-space: nowrap; }
+.route-edit button .icon { width: 15px; height: 15px; }
+.route-edit [data-route-validate]:not(:disabled) { background: #2f7a5c; border-color: #6fd3a8; color: #f2fff9; font-weight: 700; }
+.route-edit button:disabled { opacity: .4; }
+.route-methods { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+/* The tool shown, as small icons (lot TR-5): the cards with drawings are in the catalogue. */
+.route-assets { display: flex; align-items: center; gap: 3px; }
+.route-assets button, .route-assets button.has-icon { display: grid; place-items: center; width: 30px; height: 28px; margin: 0; padding: 0; }
+.route-assets button svg { width: 18px; height: 18px; }
+.route-tool-name { margin-left: 6px; font-weight: 700; color: #f3d6a8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .route-methods button { height: 28px; margin: 0; padding: 0 4px; font-size: 12px; }
 .route-assets button[aria-pressed="true"], .route-methods button[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
 .route-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
@@ -22,15 +29,25 @@
 .route-actions [data-route-finish]:not(:disabled) { background: #2f7a5c; border-color: #6fd3a8; color: #f2fff9; font-weight: 700; }
 .route-message { margin: 0; padding: 5px 8px; border-left: 3px solid #e0a24c; border-radius: 4px; background: #2b2216; color: #f6e2c2; }
 .route-message[hidden] { display: none; }
-.route-settings > summary, .route-list > summary { cursor: pointer; font-weight: 700; color: #b8c7d1; }
+.route-settings > summary { cursor: pointer; font-weight: 700; color: #b8c7d1; }
 /* The tools' bars, inside the window: no longer over the view. */
 .route-settings .line-bar { position: static; transform: none; max-width: none; justify-content: flex-start; margin-top: 4px; padding: 0; background: none; }
 .route-settings .line-bar-hint { display: none; }
 .route-settings .line-bar-title { flex-basis: 100%; }
-.route-list ul { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 180px; overflow: auto; }
+/* The catalogue's « Tracés » part (lot TR-5, docs/67): tool cards, models, routes of the room. */
+.route-side { display: flex; flex-direction: column; gap: 10px; }
+.route-side h4 { margin: 0 0 4px; font-size: 12px; color: #b8c7d1; }
+.route-tool-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.route-tool-card { min-height: 78px; justify-content: center; display: flex; flex-direction: column; align-items: center; gap: 3px; height: auto; margin: 0; padding: 6px 4px 5px; font-size: 12px; line-height: 1.15; text-align: center; }
+.route-tool-card:last-child { grid-column: 1 / -1; }
+.route-tool-picture { width: 72px; height: 44px; border-radius: 4px; background: #1a2a33; }
+.route-tool-card[aria-pressed="true"] { border-color: #d7a464; box-shadow: inset 0 0 0 1px #d7a464; color: #f3d6a8; font-weight: 700; }
+.route-list ul { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow: auto; }
 .route-list li { display: flex; gap: 2px; }
 .route-list li[aria-current="true"] .route-item { border-color: #d7a464; }
-.route-list .route-item { flex: 1; display: flex; align-items: center; gap: 6px; height: 26px; margin: 0; padding: 0 6px; text-align: left; font-size: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.route-list .route-item .icon { flex: none; width: 15px; height: 15px; opacity: .8; }
+.route-item-name { overflow: hidden; text-overflow: ellipsis; }
+.route-list .route-item { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 26px; margin: 0; padding: 0 6px; text-align: left; font-size: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .route-list button.has-icon { display: grid; place-items: center; width: 28px; height: 26px; margin: 0; padding: 0; }
 .route-empty { opacity: .7; font-style: italic; }
 .route-message[data-kind="info"] { border-left-color: #6fd3a8; background: #15291f; color: #d6f5e6; }

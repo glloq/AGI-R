@@ -121,6 +121,8 @@ export interface EditorHost {
   reactions?(request: { readonly open: string } | { readonly create: 'when' | 'do' }): void;
   /** Opens the atelier Meshs on the model that draws this entity (lot C1). */
   openMeshes?(entity: Entity): void;
+  /** The route tool was turned on: the catalogue shows « Tracés » (its tools, models and list; lot TR-5). */
+  routesOpened?(): void;
 }
 
 /**
@@ -258,7 +260,15 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       && !hidden.has(item.id) && !host.session().edit.cutaway.has(item.id)),
     chose: () => select(undefined),
     leave: () => setTool('select'),
+    draw: (asset, presetId) => drawRoute(asset, presetId),
+    opened: () => host.routesOpened?.(),
   });
+  function drawRoute(asset: 'marking' | 'cable' | 'pipe' | 'barrier' | 'glow', presetId: string) {
+    if (!editing()) return;
+    select(undefined);
+    setTool('line');
+    lines.start(asset, presetId);
+  }
   // Settings and actions on the selection: a thin bar over the top of the view.
   const topBar = document.createElement('div');
   topBar.className = 'editor-topbar';
@@ -951,6 +961,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // Ceilings hidden from the start unless the author chose to see them (greg, 2026-12-09).
     if (viewAids().ceilings) for (const id of ceilingsOf(room.entities)) hidden.add(id);
     applyVisibility();
+    // The catalogue's « Tracés » list follows the room opened (lot TR-5).
+    lines.roomChanged();
     unlocked.clear();
     locked.clear();
     pinned.clear();
@@ -1567,12 +1579,9 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     commitPlan(candidate: unknown, id?: string) { return commit(candidate, id ?? selected, true); },
     select(id: string | undefined) { select(id); },
     /** From the catalogue (lot C3): draws a marking, cable or pipe of this model, point by point. */
-    drawRoute(asset: 'marking' | 'cable' | 'pipe' | 'barrier' | 'glow', presetId: string) {
-      if (!editing()) return;
-      select(undefined);
-      setTool('line');
-      lines.start(asset, presetId);
-    },
+    drawRoute(asset: 'marking' | 'cable' | 'pipe' | 'barrier' | 'glow', presetId: string) { drawRoute(asset, presetId); },
+    /** The catalogue's « Tracés » part: tool cards, models, routes of the room (lot TR-5). */
+    get routePanel() { return lines.side; },
     /** From the scene tree (lot C5): chooses a route; its window shows its settings and points. */
     selectRoute(id: string) {
       if (!editing()) return;

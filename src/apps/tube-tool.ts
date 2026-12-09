@@ -645,6 +645,27 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
 
   return {
     bar,
+    /** Edit bar of the « Tracés » window (lot TR-6): a point is chosen (it may be removed). */
+    get pointChosen() { return chosen() !== undefined && point !== undefined; },
+    /** A point after the chosen one (or in the last part); it is chosen. */
+    addPoint() {
+      const tube = chosen();
+      if (tube) addPointAfter(tube, Math.min(point ?? tube.points.length - 2, tube.points.length - 1));
+    },
+    /** The chosen point only: a tube keeps two at least. */
+    removePoint() {
+      const tube = chosen();
+      if (!tube || point === undefined) return;
+      const fewer = removeTubePoint(tube.points, point);
+      if (!fewer || fewer.length < 2) notice = 'Un tube garde deux points au moins : supprimez le tracé pour l’enlever.';
+      else if (tubeTooClose(fewer)) notice = 'Sans ce point, ses voisins se toucheraient : il reste.';
+      else {
+        save(tube.id, item => ({ ...item, points: fewer }));
+        point = undefined;
+      }
+      refresh();
+    },
+    removeRoute() { removeChosen(true); },
     get profile() { return profile; },
     /** Points of the tube being drawn (0: none). */
     get drawing() { return draft?.points.length ?? 0; },

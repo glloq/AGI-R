@@ -32,7 +32,8 @@ test('arborescence : « Niveau » ouvre le plan 2D, un onglet des réglages et c
   const id = (await first.getAttribute('data-tree-item'))!.slice(6);
   await first.locator(':scope > .scene-tree-row').click();
   await expect(page.locator('[data-window="routes"]')).toBeVisible();
-  await expect(page.locator('[data-window="routes"] [data-route-item="' + id + '"]').locator('..')).toHaveAttribute('aria-current', 'true');
+  // (the catalogue's list of routes is not shown while the tree is: the view says which route is chosen)
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute(id.startsWith('ligne') ? 'data-line-selected' : 'data-tube-selected', id);
 
   // The 2D plan opens from its row.
   await tree.locator('[data-tree-item="level:plan"] > .scene-tree-row').click();

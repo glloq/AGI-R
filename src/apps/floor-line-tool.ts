@@ -413,6 +413,34 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
 
   return {
     bar,
+    /** Edit bar of the « Tracés » window (lot TR-6): an anchor is chosen (it may be removed). */
+    get pointChosen() { return chosen() !== undefined && anchor !== undefined; },
+    /** A new anchor halfway along the leg after the chosen anchor (or the last leg); it is chosen. */
+    addPoint() {
+      const route = chosen();
+      if (!route) return;
+      const legs = legsOf(route);
+      const leg = Math.min(anchor ?? legs.anchors.length - 2, legs.anchors.length - 2);
+      const a = legs.anchors[leg]!;
+      const b = legs.anchors[leg + 1]!;
+      const changed = routed(route, insertAnchor(legs, leg, snapped([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2])));
+      if (tooClose(changed.points)) notice = 'Pas de point ici : il tomberait sur son voisin.';
+      else if (save(route.id, () => changed)) anchor = leg + 1;
+      refresh();
+    },
+    /** The chosen anchor only: a line keeps two at least. */
+    removePoint() {
+      const route = chosen();
+      if (!route || anchor === undefined) return;
+      const fewer = removeAnchor(legsOf(route), anchor);
+      if (!fewer) notice = 'Un marquage garde deux points au moins : supprimez le tracé pour l’enlever.';
+      else {
+        save(route.id, item => routed(item, fewer));
+        anchor = undefined;
+      }
+      refresh();
+    },
+    removeRoute() { removeChosen(true); },
     /** Anchors of the line being drawn (0: none). */
     get drawing() { return draft?.anchors.length ?? 0; },
     get hint() { return hint.textContent ?? ''; },

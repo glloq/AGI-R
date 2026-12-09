@@ -3,8 +3,7 @@ import { prefabLibrary } from '../content/prefabs';
 import { knownModels } from '../content/model-pieces';
 import { FORM_FAMILIES, formLabel, formShapes } from '../content/forms';
 import type { KitAssetId } from '../content/asset-kit';
-import { ASSET_NAMES, ROUTE_PRESETS, type RouteAsset } from '../content/route-presets';
-import { presetSwatch } from './route-tool';
+import type { RouteAsset } from '../content/route-presets';
 
 /** Words an author may search for that the element's name does not say (docs/48, U1). */
 const searchAliases: Readonly<Record<string, string>> = { 'ai-console': 'terminal du niveau programmable ordinateur', 'form:box': 'forme paramétrique', 'form:profile-i': 'poutrelle IPN', 'form:gear': 'roue dentée pignon' };
@@ -33,10 +32,9 @@ export const catalogFamilies: readonly { id: string; label: string }[] = [
 export const catalogParts = [
   { id: 'objects', label: 'Objets', title: 'Objets du kit, mécanismes et modèles : glisser dans la vue' },
   { id: 'assemblies', label: 'Assemblages', title: 'Assemblages prêts : portes, énigmes, ateliers' },
-  { id: 'routes', label: 'Tracés', title: 'Marquages au sol, câbles et tuyaux : un clic par point de passage dans la vue' },
+  { id: 'routes', label: 'Tracés', title: 'Marquage, électrique, tuyaux, bordures, balisage : un clic par point de passage dans la vue' },
 ] as const;
 export type CatalogPart = (typeof catalogParts)[number]['id'];
-const ROUTE_ASSETS: readonly RouteAsset[] = ['marking', 'cable', 'pipe', 'barrier', 'glow'];
 
 export interface CatalogEntry {
   readonly value: string;
@@ -103,6 +101,8 @@ export function mountCatalog(root: HTMLElement, actions: {
   hover?(value: string | undefined, label?: string, anchor?: HTMLElement): void;
   /** A route model chosen in « Tracés »: draw it in the view, point by point (lot C3). */
   route?(asset: RouteAsset, preset: string): void;
+  /** The « Tracés » part, kept by the route tool (lot TR-5): tool cards, models, routes of the room. */
+  routePanel?(): HTMLElement;
 }) {
   const groups = root.querySelector<HTMLElement>('[data-catalog-groups]')!;
   const search = root.querySelector<HTMLInputElement>('[data-catalog-search]')!;
@@ -263,45 +263,17 @@ export function mountCatalog(root: HTMLElement, actions: {
     return row;
   }
 
-  /** « Tracés »: one section per asset, one tile per model; a click starts drawing it in the view. */
+  /** « Tracés » (lot TR-5, docs/67): the route tool's own panel; without one (tests), a hint. */
   function renderRoutes() {
-    groups.replaceChildren(...ROUTE_ASSETS.map(asset => {
-      const element = document.createElement('details');
-      element.open = true;
-      element.dataset.catalogSection = `routes/${asset}`;
-      const heading = document.createElement('summary');
-      const title = document.createElement('span');
-      title.textContent = asset === 'marking' ? 'Marquages au sol' : asset === 'cable' ? 'Câbles' : asset === 'pipe' ? 'Tuyaux' : asset === 'barrier' ? 'Bordures et rambardes' : 'Balisage lumineux';
-      const badge = document.createElement('span');
-      badge.className = 'catalog-count';
-      badge.textContent = String(ROUTE_PRESETS[asset].length);
-      heading.append(title, badge);
-      const list = document.createElement('ul');
-      for (const preset of ROUTE_PRESETS[asset]) {
-        const row = document.createElement('li');
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'catalog-route';
-        button.dataset.catalogRoute = `${asset}:${preset.id}`;
-        button.title = `${ASSET_NAMES[asset]} « ${preset.label} » : ${preset.help}. Cliquez puis posez ses points dans la vue (Entrée pour terminer)`;
-        const swatch = document.createElement('span');
-        swatch.className = 'route-swatch';
-        swatch.style.setProperty('--swatch', presetSwatch(preset));
-        if (asset === 'marking' && (preset.settings as { style?: string }).style === 'hazard') swatch.dataset.hazard = '';
-        const caption = document.createElement('span');
-        caption.textContent = preset.label;
-        button.append(swatch, caption);
-        button.onclick = () => actions.route?.(asset, preset.id);
-        row.append(button);
-        list.append(row);
-      }
-      element.append(heading, list);
-      return element;
-    }));
+    const panel = actions.routePanel?.();
+    if (panel) {
+      groups.replaceChildren(panel);
+      return;
+    }
     const hint = document.createElement('p');
     hint.className = 'hint catalog-route-hint';
-    hint.textContent = 'Choisissez un modèle, puis cliquez dans la vue un point par passage ; la fenêtre « Tracés » donne les étapes, « Relier deux objets » et la liste des tracés de la salle.';
-    groups.append(hint);
+    hint.textContent = 'Passez en « Éditer » pour tracer.';
+    groups.replaceChildren(hint);
   }
 
   function render() {
@@ -374,5 +346,14 @@ export function mountCatalog(root: HTMLElement, actions: {
   }
   search.oninput = () => render();
   render();
-  return { refresh: () => render(), dispose: () => { watch?.disconnect(); controller.abort(); } };
+  return {
+    refresh: () => render(),
+    /** Shows a part (the route tool was turned on: « Tracés »). */
+    showPart(next: CatalogPart) {
+      if (part === next) return;
+      part = next;
+      search.value = '';
+      render();
+    },
+    dispose: () => { watch?.disconnect(); controller.abort(); } };
 }
