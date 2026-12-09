@@ -23,6 +23,7 @@ const DIST = 'dist';
  * 412 → 405: lot OP-1 (docs/61), the terminals' engine loaded only for a visit that has programs (404.1 measured).
  * 405 → 416: ADR 0148 (workshop capsule of R-01: schema v74, start, recharge; its drawing loads on demand), merged before OP-1.
  * 416 → 408: OP-1 and the capsule together (407.6 measured).
+ * FP-1 (parametric forms, schema v76) measured with them.
  */
 export const GAME_BUDGET = { target: 350, ceiling: 408 };
 

@@ -170,7 +170,7 @@ test('reflets : en Normal et Qualité, seuls les matériaux lisses ou métalliqu
   await openTestRoom(page, fixtureRoom('salles/hangar'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-shader-warmup', 'done', { timeout: 60_000 });
-  // « Normal » draws the image of Qualité (ADR 0144): the same few reflective materials.
+  // « Normal » draws the image of Qualité (ADR 0149): the same few reflective materials.
   await expect(canvas).toHaveAttribute('data-reflective-materials', /^[1-9]$/);
   await setProfile(page, 'fluid');
   await expect(canvas).toHaveAttribute('data-environment-ms', /^\d+$|^shared$/);

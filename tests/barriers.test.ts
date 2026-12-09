@@ -72,10 +72,14 @@ describe('bordures (v71, docs/60 § 6, lot TR-2)', () => {
     expect(room.routes![0]!.bodies).toHaveLength(2);
     const plain = withSolidBodies({ routes: [{ ...barrier({ kind: 'plinth', points: [[0, 0, 0, 3], [1, 0, 0, 3]] }) }] });
     expect(plain.routes![0]!.bodies).toBeUndefined();
+    // A handrail on a wall (choice of greg, 2026-12-09): from the floor up to its rail, as deep as its brackets.
+    const rail = barrierBodies(barrier({ kind: 'handrail', radius: 0.02, points: [[0, 0.9, 0, 5], [2, 0.9, 0, 5]] }));
+    expect(rail).toEqual([{ position: [1, 0.46, 0], size: [2.18, 0.92, 0.18] }]);
   });
 
-  it('les modèles du catalogue sont valides', () => {
+  it('les modèles du catalogue sont valides, et tous solides (choix du 2026-12-09)', () => {
     for (const preset of BARRIER_PRESETS) expect(barrierSchema.safeParse({ id: 'b', profile: 'barrier', ...preset.settings, points: [[0, 0, 0], [1, 0, 0]] }).success).toBe(true);
+    expect(BARRIER_PRESETS.every(preset => preset.settings.solid === true)).toBe(true);
   });
 });
 

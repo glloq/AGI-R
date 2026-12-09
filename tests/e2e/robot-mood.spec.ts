@@ -4,7 +4,7 @@ import { fixtureRoom, goTo, openTestRoom, stationFrame, untilPlayable } from './
 
 /**
  * A mood ends on the first frame drawn after its time. Normal draws the image of Qualité
- * (ADR 0144): the software rendering of the CI runners (2 cores, SwiftShader) draws those frames
+ * (ADR 0149): the software rendering of the CI runners (2 cores, SwiftShader) draws those frames
  * several times slower than a workstation, as playwright.config.ts already allows for.
  */
 const within = (ms: number) => ({ timeout: process.env.CI ? ms * 3 : ms });

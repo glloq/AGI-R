@@ -1,0 +1,64 @@
+import type { Entity } from '../content/room';
+import { formAxis, formLabel, formParams, formSize, withFormChange, withNaturalSize } from '../content/forms';
+import { localSize } from '../content/room-edit';
+import { el } from './dom';
+
+type Update = (id: string, change: (entity: Entity) => Entity, live?: boolean) => void;
+
+const AXES = [['y', 'Axe vertical'], ['x', 'Axe gauche-droite'], ['z', 'Axe avant-arrière']] as const;
+const cm = (metres: number) => metres >= 1 ? `${Math.round(metres * 100) / 100} m` : `${Math.round(metres * 1000) / 10} cm`;
+
+/**
+ * « Forme » of the inspector (lot FP-1, docs/61): the parameters of a parametric form, always
+ * editable. A slider previews live (one undo step per gesture); the box follows the shape. The
+ * colour sits here too: a form has no kit model to open in Meshs.
+ */
+export function formSection(entity: Entity, update: Update): HTMLElement | undefined {
+  const form = entity.form;
+  if (!form) return undefined;
+  const section = el('section', { className: 'form-settings' }, el('h3', {}, `Forme : ${formLabel(form.shape)}`));
+  section.dataset.formSettings = form.shape;
+  const params = formParams(form.shape);
+  if (!params.length) {
+    section.append(el('p', { className: 'hint' }, 'Forme inconnue de cette version du Studio : la boîte grise la remplace.'));
+    return section;
+  }
+  for (const param of params) {
+    const value = form.params[param.key] ?? param.value;
+    const counted = param.step === 1;
+    // Lengths in centimetres on the slider when the range is small: a 5 mm step stays reachable.
+    const range = el('input', { type: 'range', min: String(param.min), max: String(Math.min(param.max, counted ? param.max : Math.max(2, value * 3))), step: String(param.step), value: String(value) });
+    const number = el('input', { type: 'number', min: String(param.min), max: String(param.max), step: String(param.step), value: String(value) });
+    number.setAttribute('aria-label', `${param.label} (${counted ? 'nombre' : 'mètres'})`);
+    range.setAttribute('aria-label', param.label);
+    range.dataset.formParam = param.key;
+    const output = el('output', {}, counted ? String(value) : cm(value));
+    const change = (next: number, live: boolean) => {
+      if (!Number.isFinite(next)) return;
+      output.textContent = counted ? String(Math.round(next)) : cm(next);
+      update(entity.id, item => withFormChange(item, { param: [param.key, next] }), live);
+    };
+    range.oninput = () => { number.value = range.value; change(range.valueAsNumber, true); };
+    number.onchange = () => { range.value = number.value; change(number.valueAsNumber, false); };
+    section.append(el('label', { className: 'settings-slider form-param' }, param.label, range, output, number));
+  }
+  const axis = el('select', {}, ...AXES.map(([value, label]) => el('option', { value, selected: formAxis(form) === value }, label)));
+  axis.dataset.formAxis = '';
+  axis.onchange = () => update(entity.id, item => withFormChange(item, { axis: axis.value as 'x' | 'y' | 'z' }));
+  section.append(el('label', {}, 'Orientation ', axis));
+  const color = el('input', { type: 'color', value: entity.color });
+  color.dataset.formColor = '';
+  color.oninput = () => update(entity.id, item => ({ ...item, color: color.value }), true);
+  section.append(el('label', {}, 'Couleur ', color));
+  // Stretched by « Place et taille » (or the gizmo): one click gives the shape its own proportions back.
+  const natural = formSize(form);
+  const local = localSize(entity);
+  if (local.some((value, k) => Math.abs(value - natural[k]!) > 0.002)) {
+    const reset = el('button', { type: 'button', title: 'La boîte reprend les cotes de la forme (ses paramètres), sans étirement' }, 'Retirer l’étirement');
+    reset.dataset.formNatural = '';
+    reset.onclick = () => update(entity.id, withNaturalSize);
+    section.append(el('p', { className: 'hint' }, `Boîte étirée : ${local.map(cm).join(' × ')} au lieu de ${natural.map(cm).join(' × ')}.`), reset);
+  }
+  section.append(el('p', { className: 'hint' }, 'Collisions : la boîte de l’objet. La forme est construite au chargement de la salle, sans fichier.'));
+  return section;
+}

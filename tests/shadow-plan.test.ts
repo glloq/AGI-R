@@ -21,7 +21,7 @@ const casting = (scene: T.Scene) => scene.children.filter(child => (child as T.L
 
 it('une lampe ponctuelle à ombre passe avant le soleil, la lampe du robot prend le créneau restant', () => {
   const { room, scene } = lights(light('centre', 'point', true));
-  // Normal (the image of Qualité, ADR 0144): three slots — the bulb, the sun, the robot lamp.
+  // Normal (the image of Qualité, ADR 0149): three slots — the bulb, the sun, the robot lamp.
   expect(room.setBudget('normal', true)).toEqual({ sun: true, robotLamp: true, roomLights: 1 });
   expect(room.setBudget('normal', false)).toEqual({ sun: false, robotLamp: true, roomLights: 1 });
   expect(casting(scene)).toBe(1);

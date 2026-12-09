@@ -13,7 +13,7 @@ it('cadence 20 FPS, plafond 30 dans tous les profils ; Éco réduit l’échelle
   expect(GRAPHICS_PROFILES.normal.rate).toBe(20);
   expect(GRAPHICS_PROFILES.eco.scale).toBeLessThan(GRAPHICS_PROFILES.normal.scale);
   expect(GRAPHICS_PROFILES.eco.shadows).toBeLessThan(GRAPHICS_PROFILES.normal.shadows);
-  // ADR 0144 : Normal dessine l'image de Qualité à 20 images par seconde ; Éco garde 512.
+  // ADR 0149 : Normal dessine l'image de Qualité à 20 images par seconde ; Éco garde 512.
   expect(GRAPHICS_PROFILE_IDS.map(id => GRAPHICS_PROFILES[id].map)).toEqual([512, 1024, 1024]);
   expect({ ...GRAPHICS_PROFILES.normal, rate: 30 }).toEqual(GRAPHICS_PROFILES.fluid);
   expect(GRAPHICS_PROFILES.fluid.rate).toBe(30);

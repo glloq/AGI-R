@@ -50,7 +50,7 @@ test('la carte d’ombre du soleil garde sa profondeur et perd son image de coul
   await openTestRoom(page, fixtureRoom('salles/hauteurs'));
   await ready(page);
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-shadow-lights', /^\d+,1,/);
-  // « Normal » draws the image of « Qualité » (ADR 0144): the sun map of 1024, with a colour image
+  // « Normal » draws the image of « Qualité » (ADR 0149): the sun map of 1024, with a colour image
   // of one byte per texel, never four. (Éco keeps no sun shadow: only those the author asked for.)
   const normal = (await read(page)).allocations;
   expect(normal).toContain('DEPTH24 1024×1024');
@@ -69,7 +69,7 @@ test('les cubes d’ombre des lampes ponctuelles aussi, et un changement de prof
   await ready(page);
   const first = await read(page);
   // Two point lights cast: a cube each (one call for the whole cube, or one per face).
-  // Faces of 512 in Normal: half the side of its maps of 1024 (ADR 0135, ADR 0144).
+  // Faces of 512 in Normal: half the side of its maps of 1024 (ADR 0135, ADR 0149).
   expect(first.allocations.filter(item => item === 'DEPTH24 512×512 cube').length).toBeGreaterThanOrEqual(2);
   expect(first.allocations.filter(item => item === 'R8 512×512 cube').length).toBeGreaterThanOrEqual(2);
   expect(first.allocations.filter(item => item.startsWith('RGBA8') && item.endsWith('cube'))).toEqual([]);

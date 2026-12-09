@@ -20,10 +20,19 @@ export function knownModel(id: string) {
   return known.get(id);
 }
 
+/**
+ * The key of a parametric form (lot FP-1): shape, parameters and colour. Entities with the same
+ * key share one built geometry, loaded like an imported model (rendering/form-models).
+ */
+export const formKey = (entity: Pick<Entity, 'form' | 'color'>) => entity.form && `form:${JSON.stringify([entity.form, entity.color])}`;
+
 /** Imported model ids a room names. */
 export function modelIdsOf(room: Pick<Room, 'entities'>): string[] {
   return [...new Set(room.entities.flatMap(entity => entity.importedModel ? [entity.importedModel] : []))].sort();
 }
+
+/** What the view draws instead of the kit: imported model ids, then the keys of forms without one. */
+export const visualIdsOf = (room: Pick<Room, 'entities'>) => [...new Set(room.entities.flatMap(entity => entity.importedModel ?? formKey(entity) ?? []))];
 
 function freeId(room: Pick<Room, 'entities'>, prefix: string) {
   let serial = 1;

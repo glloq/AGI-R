@@ -492,17 +492,18 @@ test('un clic sur une face la choisit dans « Apparence » et son matériau chan
   expect(placed.surface.faces.south.material).toBe('wallpaper');
 });
 
-test('outils de la vue : sélection par défaut, flèche Y pour monter un objet, échelle, bloquer, cacher, mode Vue sans sélection', async ({ page }) => {
+test('outils de la vue : sélection par défaut, flèche Y pour monter un objet, échelle, bloquer, cacher, plus d’outil Vue', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/reveil'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
-  // Top right of the view, from top to bottom: the hand, selection (selected, ADR 0138), move, rotate, scale.
+  // Top right of the view, from top to bottom: selection (selected, ADR 0138), move, rotate, scale
+  // (the hand « Vue » left on 2026-12-09: « Sélection » also navigates).
   const tools = page.getByRole('toolbar', { name: 'Outil de la vue' });
   // The editing tools load on « Éditer »: wait for them before reading their order.
   // « Tracé » left the column for the catalogue's « Tracés » (lot C3); T still starts it.
-  await expect(tools.locator('[data-tool-mode]')).toHaveCount(5);
-  expect(await tools.locator('[data-tool-mode]').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')))).toEqual(['Vue', 'Sélection', 'Déplacer', 'Tourner', 'Échelle']);
+  await expect(tools.locator('[data-tool-mode]')).toHaveCount(4);
+  expect(await tools.locator('[data-tool-mode]').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')))).toEqual(['Sélection', 'Déplacer', 'Tourner', 'Échelle']);
   await expect(tools.getByRole('button', { name: 'Sélection' })).toHaveAttribute('aria-pressed', 'true');
   // « Garder les proportions » only shows with the scale tool.
   await expect(tools.getByRole('button', { name: 'Garder les proportions' })).toBeHidden();
@@ -590,11 +591,8 @@ test('outils de la vue : sélection par défaut, flèche Y pour monter un objet,
   await expect(panel.locator('[data-edit-message]')).toContainText('caché');
   await page.keyboard.press('Alt+h');
   await expect(panel.locator('[data-edit-message]')).toContainText('Tout est montré');
-  // « Vue »: a click on an object does not choose it.
-  await selectEntity(page, '');
-  await tools.getByRole('button', { name: 'Vue' }).click();
-  await canvas.click({ position: { x: x - (await canvas.boundingBox())!.x, y: y - (await canvas.boundingBox())!.y } });
-  await expect(canvas).toHaveAttribute('data-edit-selection', '');
+  // No « Vue » tool any more (2026-12-09): « Sélection » chooses on a click, navigates on a drag.
+  await expect(tools.getByRole('button', { name: 'Vue', exact: true })).toHaveCount(0);
   const room = await downloadRoom(page);
   expect(room.entities.find((entity: { id: string }) => entity.id === 'caisse').position[1]).toBeGreaterThan(before + 0.2);
 });
@@ -861,7 +859,8 @@ test('lampes et murs : le plafonnier d’une pièce n’éclaire pas la pièce v
   await expect(canvas).toHaveAttribute('data-room-mask', /^[1-9]\d*$/);
   // Seen from above, ceilings hidden: the west half is lit, the east half stays in the dark.
   await page.getByRole('tab', { name: 'Arborescence' }).click();
-  await page.getByRole('button', { name: 'Masquer les plafonds' }).click();
+  // Ceilings are hidden from the start in the editor (2026-12-09).
+  await expect(page.getByRole('button', { name: 'Masquer les plafonds' })).toHaveAttribute('aria-pressed', 'true');
   await page.locator('[data-view="plan"]').click();
   await page.waitForTimeout(1500);
   const west = await bandLuminance(page, { x0: 0.25, x1: 0.45, y0: 0.4, y1: 0.6 });
@@ -924,7 +923,7 @@ test('lampes et murs en jeu : éclairée au sommet, la lampe reste dans sa pièc
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Lampe et mur');
     await page.getByRole('button', { name: 'Tester', exact: true }).click();
     await expect(page.locator('[data-sandbox-editor]')).toBeHidden();
-    // Normal draws the image of Qualité (ADR 0144): the fixed path is Éco's.
+    // Normal draws the image of Qualité (ADR 0149): the fixed path is Éco's.
     await setProfile(page, 'eco');
     await expect(canvas).toHaveAttribute('data-fixed-lights', shadows ? '0' : '1');
     await expect(canvas).toHaveAttribute('data-lights-culled', '0');
@@ -1137,7 +1136,7 @@ test('lampe sans ombre : éclairée au sommet en Éco, allumée sans compiler de
     };
   });
   const links = () => page.evaluate(() => (window as unknown as { agiLinks: number }).agiLinks);
-  // « Économique » from the start: the fixed path is Éco's (ADR 0144), and its shaders are warmed up.
+  // « Économique » from the start: the fixed path is Éco's (ADR 0149), and its shaders are warmed up.
   await page.addInitScript(() => localStorage.setItem('agi-r-graphics-profile', JSON.stringify({ version: 1, profile: 'eco', source: 'manual' })));
   await openTestRoom(page, fixtureRoom('salles/lampe'));
   const canvas = page.locator('canvas[data-robot-model]');
@@ -1176,7 +1175,7 @@ test('lampe sans ombre : éclairée au sommet en Éco, allumée sans compiler de
   expect(lit).toBeGreaterThan(dark * 2.5);
   // Switching a lamp of the fixed path writes uniforms: no program is built.
   expect(after - before).toBe(0);
-  // « Normal » draws the image of Qualité (ADR 0144): the lamp is per pixel.
+  // « Normal » draws the image of Qualité (ADR 0149): the lamp is per pixel.
   await setProfile(page, 'normal');
   await expect(canvas).toHaveAttribute('data-fixed-lights', '0');
   await expect(canvas).toHaveAttribute('data-lights-culled', '0');
@@ -1214,7 +1213,7 @@ test('sources lumineuses : toutes les lumières, ombres par profil, réglage imm
   await intensity.fill('9');
   await panel.getByLabel('Lampe centrale : ombre portée').uncheck();
   // Without a shadow, the bulb is lit at the vertices in « Économique » (docs/engine/22); Normal
-  // draws the image of Qualité (ADR 0144): per pixel, no shadow.
+  // draws the image of Qualité (ADR 0149): per pixel, no shadow.
   await expect(panel.locator('[data-shadow-profile="eco"]')).toHaveText('Économique : lampe du robot · 1 lampe(s) éclairée(s) au sommet, sans reflet ni ombre');
   await expect(panel.locator('[data-shadow-profile="normal"]')).toHaveText('Normal : lampe du robot');
   await panel.getByRole('button', { name: 'Fermer les sources lumineuses' }).click();

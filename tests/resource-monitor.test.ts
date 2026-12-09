@@ -155,7 +155,7 @@ describe('analyse du niveau', () => {
     const room = office([light('fixe', -6, -3, 'point', false), light('deco', -6, -3.5, 'point', true), light('indice', -6, -4, 'spot', true)]);
     const report = analyzeLevel({ room });
     const bureau = report.rooms.find(item => item.id === 'bureau-1')!;
-    // Low Spec joue en Normal, qui dessine l'image de Qualité (ADR 0144) : la lampe sans ombre est par pixel.
+    // Low Spec joue en Normal, qui dessine l'image de Qualité (ADR 0149) : la lampe sans ombre est par pixel.
     expect(metric(bureau, 'gpu.lights').contributors.map(item => item.id)).toContain('fixe');
     // Ultra Low joue en Éco : les lampes sans ombre passent par l'éclairage fixe.
     const ecoBureau = analyzeLevel({ room, profile: 'ultra-low' }).rooms.find(item => item.id === 'bureau-1')!;

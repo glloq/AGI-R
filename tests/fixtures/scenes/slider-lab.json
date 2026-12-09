@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 75,
+  "schemaVersion": 76,
   "id": "slider-lab",
   "title": "Coulisse et sélecteur",
   "spawn": [0,0,1.7],

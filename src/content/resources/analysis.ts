@@ -278,7 +278,7 @@ export function analyzeLevel(input: AnalysisInput): ResourceReport {
     const memberShares = members.map(id => shares.get(id)!);
     const total = sumShares([...memberShares, globalShare]);
     // Like the planner (light-budget.ts): the lamps beyond the dynamic budget of the profile are
-    // lit by the fixed path, never more per pixel than the profile computes (ADR 0144).
+    // lit by the fixed path, never more per pixel than the profile computes (ADR 0149).
     const dynamic = GRAPHICS_PROFILES[runtime].dynamic;
     if (total.lights > dynamic) {
       total.fixed += total.lights - dynamic;

@@ -38,7 +38,7 @@ Constat utile : **la campagne publiée n'a aucun programme de terminal** (7 sall
 | **OP-4** | Côté joueur : allocations par image et coût du tick mesurés (`bench:alloc`, `bench:sim`), corrections des points chauds trouvés | Moins de ramassage de mémoire, image plus régulière sur ancien PC | Faible |
 | **GR-1** | Relief gratuit du kit (docs/engine/32 R2/L3) : bas des objets assombri, dessus éclairci, dans les couleurs de sommet, à la génération, avec un plafond de noirceur pour ne jamais masquer un marquage ; dans tous les profils | 0 au rendu, relief visible sous toutes les lampes | Moyen : changement d'aspect à valider à l'œil par greg |
 | **GR-3** | Chanfreins low-poly des boîtes du kit (R3) | 0 au rendu (12 → 44 triangles par boîte) | Moyen : nombre de triangles à surveiller dans le Resource Monitor |
-| **GR-2** (ajouté le 2026-12-09, demande de greg) | Normal dessine la même image que Qualité, à 20 images par seconde ([ADR 0144](adr/0144-normal-meme-image-que-qualite.md)) | Image plus propre en Normal | Charge GPU de Normal = Qualité à 2/3 des images |
+| **GR-2** (ajouté le 2026-12-09, demande de greg) | Normal dessine la même image que Qualité, à 20 images par seconde ([ADR 0149](adr/0149-normal-meme-image-que-qualite.md)) | Image plus propre en Normal | Charge GPU de Normal = Qualité à 2/3 des images |
 
 Ordre : OP-1, OP-2 (gagnent la marge qui manque au budget), puis GR-1 (ce que le joueur voit), OP-4, OP-3, GR-3.
 

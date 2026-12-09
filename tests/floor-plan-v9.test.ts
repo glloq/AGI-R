@@ -87,7 +87,7 @@ describe('budget de lumières qui suit le robot', () => {
     const eco = planLights(lights, 'eco', false);
     const near = followPlan(lights, eco, [10, 1, 10, 1, 50]);
     expect(near.enabled).toEqual([false, false, false, false, true]);
-    // Normal draws like Qualité (ADR 0144): the four lamps per pixel. Éco: the lamps without a
+    // Normal draws like Qualité (ADR 0149): the four lamps per pixel. Éco: the lamps without a
     // shadow are lit at the vertices (docs/engine/22), the dynamic slot goes to a shadowed lamp.
     const four = planLights(lights.slice(0, 4), 'normal', false);
     expect(four.enabled).toEqual([true, true, true, true]);

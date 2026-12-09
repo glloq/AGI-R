@@ -14,7 +14,7 @@ const shadowed = { clue: false, wantsShadow: true };
 const clue = { clue: true, wantsShadow: true };
 
 describe('plan de lumière : le chemin fixe (ADR 0056)', () => {
-  it('Éco : une lampe sans ombre ne prend aucun créneau dynamique et n’est jamais éteinte par le budget ; Normal dessine comme Qualité (ADR 0144)', () => {
+  it('Éco : une lampe sans ombre ne prend aucun créneau dynamique et n’est jamais éteinte par le budget ; Normal dessine comme Qualité (ADR 0149)', () => {
     const plan = planLights([plain, plain, plain, plain], 'eco', true);
     expect(plan.enabled).toEqual([false, false, false, false]);
     expect(plan.fixed).toEqual([true, true, true, true]);
@@ -23,7 +23,7 @@ describe('plan de lumière : le chemin fixe (ADR 0056)', () => {
   });
 
   it('les lampes à ombre gardent les créneaux dynamiques, que les lampes sans ombre ne leur prennent plus', () => {
-    // Normal (the image of Qualité, ADR 0144): five room lights beside the head lamp, the plain
+    // Normal (the image of Qualité, ADR 0149): five room lights beside the head lamp, the plain
     // lamps per pixel too; only those asking for a shadow cast one.
     const normal = planLights([plain, plain, shadowed, shadowed], 'normal', false);
     expect(normal.enabled).toEqual([true, true, true, true]);

@@ -1,4 +1,4 @@
-# ADR 0144 — Normal dessine la même image que Qualité, à 20 images par seconde
+# ADR 0149 — Normal dessine la même image que Qualité, à 20 images par seconde
 
 Date : 2026-12-09. Statut : accepté (demande de greg). Lot GR-2 ([docs/61](../61-optimisation-et-rendu-du-jeu.md)).
 

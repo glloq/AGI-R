@@ -2,7 +2,7 @@
 
 ## Lot GR-2 : Normal dessine la même image que Qualité, à 20 images par seconde (2026-12-09)
 
-Branche `claude/project-thread-fh8mqn`. Demande de greg ; [ADR 0144](adr/0144-normal-meme-image-que-qualite.md), docs/03 mis à jour.
+Branche `claude/project-thread-fh8mqn`. Demande de greg ; [ADR 0149](adr/0149-normal-meme-image-que-qualite.md), docs/03 mis à jour.
 
 **État : implémenté et testé (unitaire, navigateur complet en rendu logiciel). Non qualifié sur matériel.**
 
@@ -17,7 +17,7 @@ Branche `claude/project-thread-fh8mqn`. Demande de greg ; [ADR 0144](adr/0144-no
   - `loading.spec.ts:248` (B03/B05) : le commit lu fait 8 caractères dans ce clone (`git rev-parse --short` = `cba42f01`), le test en attend 7 : propre à l'environnement, sans lien avec ces lots (bancs B03-B06 en cours de suppression par le fil des cartes d'exemple).
 - Unitaires en entier après corrections : 275 fichiers, 3 603 réussis, 2 ignorés ; typecheck, lint ; budget du jeu 404,4 ko.
 - Fusion de `main` (tracés TR-2 à TR-4, un seul lot déjà passé en entier sur sa branche) : unitaires en entier (276 fichiers, 3 619 réussis), typecheck, lint, budget 404,4 ko ; navigateur ciblé sur ce que la fusion croise (tracés, tubes, jeu, Player, ombres, réglages moteur, contour) : 36 réussis. Pas de seconde passe complète : la fusion n'ajoute qu'un lot vérifié, sans lien avec les profils.
-- **Seconde passe navigateur complète** (après fusion de `main` : cartes d'exemple EX-1 à EX-4, formes) : **358 réussis, 7 échecs** (1 h 36). Rejoués seuls : `agir-studio:1024` (bouton temporisé), `meshs-apparence:6`, `meshs-cout:5`, `player:296`, `terminals:39` réussis (charge) ; `loading:253` (B03/B05) propre au clone (hash de 8 caractères) ; `studio.spec.ts:126` (modèle temporisé) dépasse ses 30 s en rendu logiciel **aussi sur `main`** (réussi en 1,2 min avec un délai de 90 s), il réussit en CI. Fusion suivante de `main` (PM-1 à PM-8, déjà passés en entier sur leur branche) : unitaires en entier, typecheck, lint, graphe d'imports. Puis fusion de `main` (capsule CA-1, PL-16, schéma v75) : unitaires en entier (283 fichiers, 3 659 réussis), budget 407,6 ko (OP-1 + capsule, plafond 416 → 408), navigateur ciblé sur ce qu'elle croise (voir le lot GR-4 pour la suite).
+- **Seconde passe navigateur complète** (après fusion de `main` : cartes d'exemple EX-1 à EX-4, formes) : **358 réussis, 7 échecs** (1 h 36). Rejoués seuls : `agir-studio:1024` (bouton temporisé), `meshs-apparence:6`, `meshs-cout:5`, `player:296`, `terminals:39` réussis (charge) ; `loading:253` (B03/B05) propre au clone (hash de 8 caractères) ; `studio.spec.ts:126` (modèle temporisé) dépasse ses 30 s en rendu logiciel **aussi sur `main`** (réussi en 1,2 min avec un délai de 90 s), il réussit en CI. Fusion suivante de `main` (PM-1 à PM-8, déjà passés en entier sur leur branche) : unitaires en entier, typecheck, lint, graphe d'imports. Puis fusion de `main` (formes FP-1, vue 3D ; mon ADR renuméroté 0149, le 0144 étant pris par les formes) : unitaires en entier, budget 407,8 ko. Avant : fusion de `main` (capsule CA-1, PL-16, schéma v75) : unitaires en entier (283 fichiers, 3 659 réussis), budget 407,6 ko (OP-1 + capsule, plafond 416 → 408), navigateur ciblé sur ce qu'elle croise (voir le lot GR-4 pour la suite).
 
 ## Lot OP-4 : moins d'allocations dans les tests de collision (2026-12-09)
 
@@ -47,6 +47,37 @@ Branche `claude/project-thread-fh8mqn`. Étude : [docs/61](61-optimisation-et-re
 - Le schéma de l'état sauvegardé des terminaux passe dans `runtime/terminals-state.ts` : une sauvegarde se lit sans le moteur.
 - **Mesure** (build, gzip 9) : JavaScript initial du jeu **411,8 → 404,1 ko** ; le moteur des terminaux (10,2 ko gz) n'est téléchargé que pour une visite qui a des programmes (la campagne publiée n'en a pas). Plafond du jeu abaissé de 412 à 405 ko.
 - **Vérifications** : typecheck, lint, unitaires en entier (274 fichiers, 3 595 réussis, 2 ignorés), dont `tests/mechanism-families.test.ts` (3) et un test d'architecture (le moteur des terminaux hors du premier téléchargement) ; navigateur ciblé : `game-entry`, `game-export`, `player`, `terminals`, `terminal-editor` (21 réussis).
+
+## Barre de la vue 3D : aides de la vue en haut (2026-12-09)
+
+Branche `claude/project-thread-hg0dmk`. Demande de greg du 2026-12-09 (lot C2, [docs/58](58-onglet-construire.md)).
+
+- Les aides de la vue quittent la colonne d'outils pour la barre au-dessus de la vue, de gauche à droite : pivot de la caméra (actif), caméra au sol ou libre | lumière de travail (active) | plafonds masqués (actif), murs devant la caméra coupés (actif), pièce seule | grille et rotation, puis les actions sur la sélection.
+- Grille et rotation : une icône au lieu du mot, pour tenir dans la barre.
+- Outil « Vue » (la main) retiré de la colonne d'outils : « Sélection » choisit d'un clic et déplace la vue en glissant (demande de greg du 2026-12-09).
+- Les plafonds sont masqués dès l'ouverture d'une salle. Le choix « montrés » ou « masqués » est gardé dans le navigateur pour la salle suivante.
+- Tests : `tests/e2e/construire-vue.spec.ts` (ordre, états par défaut), `agir-studio.spec.ts` (plafonds déjà masqués), tests voisins de la barre (Animer, tracés, lignes au sol, catalogue).
+
+## Retour de greg sur les tracés (2026-12-09)
+
+Branche `claude/project-thread-hg0dmk`. [docs/60 § 6 et § 8](60-traces-points-3d-et-generations.md).
+
+- Plinthe et main courante bloquent le robot : tous les modèles de bordure sont solides, et la sorte choisie dans la fenêtre « Tracés » reste solide. Une main courante au mur a une boîte du sol à la barre, aussi profonde que ses pattes.
+- La plinthe n'est plus proposée dans les tracés (ni modèle ni sorte) : elle deviendra une option de la pièce dans le plan 2D (demande de greg). Une plinthe déjà posée reste lisible et modifiable.
+- Un balisage lié à un signal disparaît quand l'objet est éteint : le maillage n'est plus dessiné, au lieu d'une couleur à 18 %.
+- Tests : `tests/barriers.test.ts` (boîte de la main courante, modèles solides), `tests/e2e/construire-bordures.spec.ts`, `tests/e2e/tubes.spec.ts:39`.
+
+## Lot FP-1 : formes paramétriques dans Construire (2026-12-09)
+
+Branche `claude/project-thread-hg0dmk`. [docs/61](61-formes-parametriques.md), [ADR 0144](adr/0144-formes-parametriques-dans-la-salle.md), schéma v76 (v74 capsule, v75 conduits pierre et brique).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- `entities[].form` (forme, axe, paramètres) : les 25 formes de la bibliothèque de Meshs posées depuis « Objets › Formes », leurs cotes réglables dans l'inspecteur (section « Forme », en haut), la boîte suit la forme.
+- Rendu par la bibliothèque des modèles importés (`ImportedModels.addForm`), clé partagée par forme et couleur, un mesh par objet ; `rendering/form-models.ts` chargé à la demande. Règle d'imports : le Player peut charger `geometry/primitives`, `mesh`, `compile`, `triangulate` (ADR 0144), pas le reste de l'atelier.
+- Budget du jeu : +127 octets gz au premier chargement (champ `form`, clé des formes), sous le plafond de 416 ko de l'ADR 0148 (greg avait accepté 412,2 ko avant la capsule).
+- Tests : `tests/forms.test.ts` (6), `tests/e2e/construire-formes.spec.ts`.
+- **Vérifications** (après fusion de main, schéma v76) : typecheck, lint, `vitest` en entier (282 fichiers, 3658 réussis, 2 ignorés) ; suite navigateur complète une fois (376 réussis sur 377, 1,2 h). Le seul échec, `meshs-view-tools.spec.ts:217`, venait des séparateurs resserrés de la barre de Construire, partagés par la barre de Meshs (qui se replie selon sa largeur) ; corrigé, puis rejoué sur le build final avec ses voisins : `meshs-view-tools`, `construire-vue`, `construire-bordures`, `construire-catalogue` (11 réussis). Budget du jeu 415,1 ko sous 416.
 
 ## Lot CA-1 : capsule de départ de R-01 (2026-12-09)
 
@@ -90,6 +121,7 @@ Branche `claude/project-thread-of3m52`. Étude et questions de retour : [docs/62
 - **Prochaines tâches** : fin de PM-5 (proposer la copie en dupliquant un objet), fin de PM-7 (messages, renommer partout) (docs/62 § 3) ; retour de greg sur les questions du § 5.
 
 
+
 ## Lot EX-4 : les anciennes scènes quittent le Lab (2026-12-09)
 
 Branche `claude/project-thread-p09wyg`. Détail : [docs/63 § EX-4](63-cartes-exemple.md).
@@ -99,6 +131,7 @@ Branche `claude/project-thread-p09wyg`. Détail : [docs/63 § EX-4](63-cartes-ex
 - Catalogue du Lab : Complexe et Noir seulement (lien public, README, `?page=jouer` par défaut). Les 64 modules des anciennes scènes et leurs objectifs vivent sous `tests/fixtures/scenes/` (catalogue de test à la même API) ; les bancs `tools/engine-audit` y lisent leurs salles.
 - Tests navigateur sur 70 salles figées (`tests/e2e/fixtures/salles/`) ouvertes par « Charger → fichier » ; `openTestRoom` fait avancer une horloge simulée et donne le clavier à la vue.
 - Bancs B01–B06 réécrits sur Complexe et Noir (B05 : alternance lumière → noir) ; mesures antérieures non comparables.
+
 
 ## Lots EX-1 et EX-2 : éclairage par pièce, cartes « Complexe » et « Noir » (2026-12-09)
 
@@ -110,6 +143,7 @@ Branche `claude/project-thread-p09wyg`. Étude et questions de retour : [docs/63
 - Cartes `complexe` (six salles, cinq éclairages, câbles, tuyaux, lignes au sol, sol surélevé, conduits jumeaux avec téléportation, terminal, réactions, ambiances « Animer ») et `noir` (aucune lampe : lampe du robot, lueur des commandes, câble de signal guide), jouées de bout en bout dans `tests/maps.test.ts`. Elles s'ajoutent au catalogue ; les anciennes scènes partent au lot EX-4 (décision de greg : tout supprimer, tests compris).
 - Helper e2e `openTestRoom(page, room)` / `fixtureRoom(name)` : charge une salle de test par « Charger » sans passer par le catalogue.
 - Budget du jeu : 412,0 ko (plafond 412) ; les teintes vivent dans `room-rects.ts` (module déjà chargé par le jeu) pour ne pas ajouter de fichier initial.
+
 ## Lot TR-4 : balisage allumé par un signal (2026-12-09)
 
 Branche `claude/project-thread-hg0dmk`. [docs/60 § 8](60-traces-points-3d-et-generations.md).
