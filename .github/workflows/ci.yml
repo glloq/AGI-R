@@ -79,11 +79,8 @@ jobs:
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7
-      # Durations of this runner's tests: `node tools/e2e-durations.mjs` refreshes the balance from them.
-      - uses: actions/upload-artifact@v4
+      # Durations of this runner's tests, in its log: `node tools/e2e-durations.mjs <logs>` rebalances
+      # the runners from them (docs/67).
+      - name: Durations of the tests
         if: always()
-        with:
-          name: e2e-report-${{ matrix.shard }}
-          path: e2e-report/
-          if-no-files-found: ignore
-          retention-days: 14
+        run: node tools/e2e-durations.mjs --print e2e-report/shard-${{ matrix.shard }}.json
