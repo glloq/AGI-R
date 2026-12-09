@@ -1,6 +1,7 @@
-import { DOOR_LOOK_SPECS, doorLook, ROOM_LIGHT_MODES, type RoomLightMode, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, SKIRTING_STYLES, type SkirtingStyle, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme } from './floor-plan-data';
+import { DOOR_LOOK_SPECS, doorLook, ROOM_LIGHT_MODES, type RoomLightMode, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, OPENING_FRAMES, type DoorFrame, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, SKIRTING_STYLES, type SkirtingStyle, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme } from './floor-plan-data';
 import { DUCT_DECK, ductEnds, ductEntities, ductFootprint, ductProblem, ductRamps, junctionAt, portalEntities, portalPlacement, wallHoles, type DuctSurroundings } from './floor-plan-ducts';
 import { kitColors } from './asset-kit';
+import { FRAME_SIZES, frameFor } from './opening-frame';
 import { area, bounds, connected, contains, intersection, normalize, subtractAll, type Rect } from './plan-rects';
 import { currentRoomSchema, floorPlanSchema, ROOM_SCHEMA_VERSION, STANDARD_LIGHTING, type Entity, type FloorPlan, type FloorPlanInput, type Room } from './room';
 
@@ -13,7 +14,7 @@ import { currentRoomSchema, floorPlanSchema, ROOM_SCHEMA_VERSION, STANDARD_LIGHT
  * slides into the wall), an arch (no lintel) or a low passage for the robot.
  */
 
-export { DOOR_LOOK_SPECS, doorLook, ROOM_LIGHT_MODES, SKIRTING_STYLES, type SkirtingStyle, type RoomLightMode, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme };
+export { DOOR_LOOK_SPECS, doorLook, ROOM_LIGHT_MODES, SKIRTING_STYLES, type SkirtingStyle, type RoomLightMode, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, OPENING_FRAMES, type DoorFrame, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme };
 
 type PlanRoom = FloorPlan['rooms'][number];
 type PlanDoor = FloorPlan['doors'][number];
@@ -25,7 +26,7 @@ type Vec3 = [number, number, number];
 export const SLAB = 0.15;
 /** Outside faces of the walls (never seen from inside a room). */
 export const EXTERIOR: Finish = { material: 'concrete', tint: '#8a9399' };
-/** Structure entities a plan may generate: room for content within the 150 entities of a room. */
+/** Structure entities a plan may generate: room for content within the 250 entities of a room. */
 export const MAX_STRUCTURE = 110;
 
 const EPS = 1e-6;
@@ -302,7 +303,7 @@ export function checkFloorPlan(input: FloorPlanInput): string[] {
   });
   if (!problems.length) {
     const count = structureCount(plan, segments);
-    if (count > MAX_STRUCTURE) problems.push(`Plan trop grand : ${count} éléments de structure (${MAX_STRUCTURE} au plus, pour garder de la place au contenu dans les 150 entités d’une salle).`);
+    if (count > MAX_STRUCTURE) problems.push(`Plan trop grand : ${count} éléments de structure (${MAX_STRUCTURE} au plus, pour garder de la place au contenu dans les 250 entités d’une salle).`);
   }
   return problems;
 }
@@ -443,7 +444,7 @@ function skirtingBoards(plan: FloorPlan, segments: readonly Segment[]): Skirting
   const boards: SkirtingBoard[] = [];
   if (!plan.rooms.some(room => room.skirting)) return boards;
   const half = plan.wall / 2;
-  const feet = skirtedFeet(plan, segments).flatMap(foot => foot.boxes);
+  const feet = [...skirtedFeet(plan, segments).flatMap(foot => foot.boxes), ...frameFootprints(plan, segments)];
   for (const segment of segments) {
     if (segment.kind !== 'wall') continue;
     ([[segment.before, -1], [segment.after, 1]] as const).forEach(([room, side]) => {
@@ -493,6 +494,33 @@ function skirtedFeet(plan: FloorPlan, segments: readonly Segment[]): { id: strin
   ];
 }
 
+/** The frames of the plan's openings (GR-8): each framed door's opening along its wall. */
+function doorFrames(plan: FloorPlan, segments: readonly Segment[]) {
+  return plan.doors.flatMap(door => {
+    if (!door.frame || door.frame === 'none') return [];
+    const pieces = segments.filter(item => item.door === door);
+    if (!pieces.length) return [];
+    const first = pieces[0]!;
+    const opening = {
+      id: door.id, axis: first.axis, line: first.line, from: Math.min(...pieces.map(item => item.from)), to: Math.max(...pieces.map(item => item.to)),
+      base: doorBase(door, segments), height: door.height, wall: plan.wall, ceiling: segmentHeight(plan, first),
+    };
+    const size = door.kind === 'crawl' ? 'crawl' as const : 'door' as const;
+    return [{ door, opening, size, entity: { ...frameFor(opening, { style: door.frame, size }), id: `plan-frame-${door.id}`, label: `Encadrement · ${door.id}`, structure: 'lintel' } as Entity }];
+  });
+}
+
+/** Where a frame covers the foot of its wall, on both faces (the skirting stops there). */
+function frameFootprints(plan: FloorPlan, segments: readonly Segment[]): Rect[] {
+  return doorFrames(plan, segments).filter(frame => frame.opening.base < 0.2).map(({ opening, size }) => {
+    const { jamb, proud } = FRAME_SIZES[size];
+    const across = plan.wall / 2 + proud;
+    return opening.axis === 'x'
+      ? { x: opening.from - jamb, z: opening.line - across, width: opening.to - opening.from + 2 * jamb, depth: 2 * across }
+      : { x: opening.line - across, z: opening.from - jamb, width: 2 * across, depth: opening.to - opening.from + 2 * jamb };
+  });
+}
+
 /** Skirting around an interior wall or a pillar of a room with skirting (PL-17b): its pieces. */
 interface SkirtingRing { readonly id: string; readonly room: PlanRoom; readonly rects: readonly Rect[]; readonly base: number }
 
@@ -529,6 +557,49 @@ function skirtingRings(plan: FloorPlan, segments: readonly Segment[]): SkirtingR
   return rings;
 }
 
+/**
+ * The skirting of each room in as few entities as can hold it (PL-17c): its boards along the walls
+ * and round the interior walls and pillars, 12 pieces per entity (one collider each, painted
+ * alone), so that skirting costs a room one structure element or two instead of one per board.
+ */
+function skirtingEntities(plan: FloorPlan, segments: readonly Segment[]): Entity[] {
+  const byRoom = new Map<PlanRoom, Rect[]>();
+  const add = (room: PlanRoom, rect: Rect) => {
+    if (!byRoom.has(room)) byRoom.set(room, []);
+    byRoom.get(room)!.push(rect);
+  };
+  for (const board of skirtingBoards(plan, segments)) {
+    const { thickness } = SKIRTING_STYLES[board.room.skirting!];
+    add(board.room, board.axis === 'x'
+      ? { x: board.from, z: board.line - thickness / 2, width: board.to - board.from, depth: thickness }
+      : { x: board.line - thickness / 2, z: board.from, width: thickness, depth: board.to - board.from });
+  }
+  for (const ring of skirtingRings(plan, segments)) for (const rect of ring.rects) add(ring.room, rect);
+  const entities: Entity[] = [];
+  for (const [room, rects] of byRoom) {
+    const style = SKIRTING_STYLES[room.skirting!];
+    const base = roomRaise(room);
+    for (let start = 0; start < rects.length; start += 12) {
+      const chunk = rects.slice(start, start + 12);
+      const { minX, maxX, minZ, maxZ } = bounds(chunk);
+      const box = { x: minX, z: minZ, width: maxX - minX, depth: maxZ - minZ };
+      const fraction = (value: number, from: number, size: number) => Math.min(1, Math.max(0, (value - from) / size));
+      entities.push({
+        id: `plan-skirting-${room.id}-${start / 12 + 1}`, label: `Plinthes · ${room.label}`, structure: 'wall', solid: true, castShadow: false,
+        position: [box.x + box.width / 2, base + style.height / 2, box.z + box.depth / 2], size: [box.width, style.height, box.depth],
+        color: style.tint, surface: { material: style.material, tint: style.tint },
+        ...(chunk.length > 1 ? {
+          colliders: chunk.map(rect => ({
+            min: [fraction(rect.x, box.x, box.width), 0, fraction(rect.z, box.z, box.depth)],
+            max: [fraction(rect.x + rect.width, box.x, box.width), 1, fraction(rect.z + rect.depth, box.z, box.depth)],
+          })),
+        } : {}),
+      } as Entity);
+    }
+  }
+  return entities;
+}
+
 function structureCount(plan: FloorPlan, segments: readonly Segment[]) {
   const openings = segments.filter(item => item.kind === 'door');
   const lintels = openings.filter(item => hasLintel(plan, item.door!, doorBase(item.door!, segments), segmentHeight(plan, item))).length;
@@ -539,7 +610,7 @@ function structureCount(plan: FloorPlan, segments: readonly Segment[]) {
   return plan.rooms.reduce((sum, room) => sum + roomRects(room).reduce((count, item) => count + 1 + roomFloor(plan, room, item, '', '').length, 0), 0) + segments.filter(item => item.kind === 'wall').reduce((sum, item) => sum + 1 + wallHoles(plan.ducts, item.axis, item.line, item.from, item.to).reduce((holes, hole) => holes + 2 + (hole.bottom > EPS ? 1 : 0), 0), 0) + lintels + leaves +
     plan.pillars.length + roomLights(plan).length + zones + partitions +
     (plan.ducts.length ? plan.ducts.reduce((sum, duct) => sum + ductEntities(duct, ductSurroundings(plan, segments)).length, 0) : 0) +
-    plan.portals.reduce((sum, portal) => sum + (portal.both && portal.fromEnd === undefined ? 2 : 1), 0) + climbs + skirtingBoards(plan, segments).length + skirtingRings(plan, segments).length;
+    plan.portals.reduce((sum, portal) => sum + (portal.both && portal.fromEnd === undefined ? 2 : 1), 0) + climbs + skirtingEntities(plan, segments).length + doorFrames(plan, segments).length;
 }
 
 /** Whether two rectangles overlap (touching is not overlapping). */
@@ -798,39 +869,10 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
       } as Entity);
     }
   }
-  // Skirting boards (PL-17): thin boards at the foot of the walls of the rooms that have some.
-  const skirted = new Map<string, number>();
-  for (const board of skirtingBoards(plan, segments)) {
-    const index = skirted.get(board.room.id) ?? 0;
-    skirted.set(board.room.id, index + 1);
-    const style = SKIRTING_STYLES[board.room.skirting!];
-    const middle = (board.from + board.to) / 2;
-    const y = board.base + style.height / 2;
-    entities.push({
-      id: `plan-skirting-${board.room.id}-${index + 1}`, label: `Plinthe · ${board.room.label}`, structure: 'wall', solid: true, castShadow: false,
-      position: board.axis === 'x' ? [middle, y, board.line] : [board.line, y, middle],
-      size: board.axis === 'x' ? [board.to - board.from, style.height, style.thickness] : [style.thickness, style.height, board.to - board.from],
-      color: style.tint, surface: { material: style.material, tint: style.tint },
-    } as Entity);
-  }
-  // Skirting round the interior walls and pillars (PL-17b): one entity per foot, a collider per piece.
-  for (const ring of skirtingRings(plan, segments)) {
-    const style = SKIRTING_STYLES[ring.room.skirting!];
-    const { minX, maxX, minZ, maxZ } = bounds(ring.rects);
-    const box = { x: minX, z: minZ, width: maxX - minX, depth: maxZ - minZ };
-    const fraction = (value: number, from: number, size: number) => Math.min(1, Math.max(0, (value - from) / size));
-    entities.push({
-      id: `plan-skirting-${ring.room.id}-${ring.id}`, label: `Plinthe · ${ring.room.label}`, structure: 'wall', solid: true, castShadow: false,
-      position: [box.x + box.width / 2, ring.base + style.height / 2, box.z + box.depth / 2], size: [box.width, style.height, box.depth],
-      color: style.tint, surface: { material: style.material, tint: style.tint },
-      ...(ring.rects.length > 1 ? {
-        colliders: ring.rects.map(rect => ({
-          min: [fraction(rect.x, box.x, box.width), 0, fraction(rect.z, box.z, box.depth)],
-          max: [fraction(rect.x + rect.width, box.x, box.width), 1, fraction(rect.z + rect.depth, box.z, box.depth)],
-        })),
-      } : {}),
-    } as Entity);
-  }
+  // Frames round the openings (GR-8): jambs and head in one painted entity.
+  for (const frame of doorFrames(plan, segments)) entities.push(frame.entity);
+  // Skirting (PL-17, PL-17b): the boards of a room gathered into a few entities (PL-17c).
+  entities.push(...skirtingEntities(plan, segments));
   // Interior walls: one box per side, floor to ceiling, in the walls' finish of their room on every face.
   for (const partition of plan.partitions) {
     const room = partitionRoom(plan, partition);

@@ -5,7 +5,7 @@ import { levelNeeds, type LevelNeeds } from './level-needs';
 import { capabilitySource } from './level-settings';
 import { FIXED_LIGHTS, planLights, plannedLights, type LightProfile } from './light-budget';
 import { ports, type Room } from './room';
-import { staticEntity } from './static-entity';
+import { fixedPosters, staticEntity } from './static-entity';
 import { animatedEntities } from './animation/validate';
 
 /**
@@ -173,7 +173,8 @@ function compile(room: LevelData): LevelManifest {
   const markings = mechanisms('decal');
   // An animated prop is its own object (the view keeps it out of the merged batches).
   const animated = animatedEntities(room);
-  const statics = room.entities.filter(entity => staticEntity(entity) && !animated.has(entity.id)).length;
+  const posters = fixedPosters(room);
+  const statics = room.entities.filter(entity => (staticEntity(entity) || posters.has(entity.id)) && !animated.has(entity.id)).length;
   const counts = {
     entities: room.entities.length,
     statics,

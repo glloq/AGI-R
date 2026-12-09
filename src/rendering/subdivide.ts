@@ -1,3 +1,4 @@
+import { FOOT_ITEMS } from './ink-feet';
 /**
  * Cuts the large flat faces of a triangle soup into a grid (docs/engine/22). The fixed lamps are
  * computed at the vertices: a wall made of two triangles would only know the light of its four
@@ -20,7 +21,7 @@ export interface Soup {
   readonly colors: readonly number[];
   /** Empty when the soup has no texture coordinates. */
   readonly uvs: readonly number[];
-  /** One per vertex, when the soup carries the foot ink (rendering/ink-feet.ts); else empty. */
+  /** Four per vertex, when the soup carries the edge ink (rendering/ink-feet.ts); else empty. */
   readonly feet?: readonly number[];
 }
 
@@ -62,7 +63,7 @@ export function subdivide(soup: Soup, maxEdge: number, wanted?: FaceTest): CutSo
   const corner = (vertex: number): Corner => [
     soup.positions.slice(vertex * 3, vertex * 3 + 3), soup.normals.slice(vertex * 3, vertex * 3 + 3),
     soup.colors.slice(vertex * 3, vertex * 3 + 3), textured ? soup.uvs.slice(vertex * 2, vertex * 2 + 2) : [],
-    footed ? soup.feet!.slice(vertex, vertex + 1) : [],
+    footed ? soup.feet!.slice(vertex * FOOT_ITEMS, vertex * FOOT_ITEMS + FOOT_ITEMS) : [],
   ];
   const positions: number[] = [];
   const normals: number[] = [];

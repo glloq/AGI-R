@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest';
 import fixture from './e2e/fixtures/salles/capsule.json';
-import { capsuleBodies, capsuleDock, capsuleExitHeading, capsuleFromWorld, capsulePose, capsuleRecharges, capsuleToWorld, capsuleTransfer, insideCapsule, onCapsuleContacts } from '../src/content/capsule';
+import { buildKitAsset } from '../src/rendering/kit/build';
+import { loadKitAssets } from '../src/rendering/kit/decor-lots';
+import { CAPSULE_BATTERY, withCapsuleBattery, capsuleBodies, capsuleDock, capsuleExitHeading, capsuleFromWorld, capsulePose, capsuleRecharges, capsuleToWorld, capsuleTransfer, insideCapsule, onCapsuleContacts } from '../src/content/capsule';
 import { roomSchema } from '../src/content/room-migrations';
 
 /** The capsule's test room (tests/e2e/fixtures/salles/capsule.json), a fresh copy each time. */
@@ -156,4 +158,52 @@ test('un mode trop haut pour la capsule cède la place, puis revient une fois de
   tick(world, 60);
   tick(world, 60, 1);
   expect(world.body.mode).toBe('humanoid');
+});
+
+test('une première capsule posée donne une batterie à R-01, une seule fois', () => {
+  const room = capsuleLabRoom();
+  const plain = { ...room, battery: undefined, entities: room.entities.filter(item => item.mechanism?.type !== 'capsule') };
+  const placed = withCapsuleBattery(plain, { ...plain, entities: room.entities });
+  expect(placed.battery).toEqual(CAPSULE_BATTERY);
+  // The author then removes the battery: a later edit keeps it off.
+  const off = { ...placed, battery: undefined };
+  expect(withCapsuleBattery(off, { ...off }).battery).toBeUndefined();
+  // A battery already set stays as it is.
+  expect(withCapsuleBattery(plain, room).battery).toEqual(room.battery);
+});
+
+test('caisse de capsule en décor : 30 triangles, comme la variante de la maquette V4', async () => {
+  await loadKitAssets(['capsule-crate']);
+  const crate = buildKitAsset('capsule-crate', { size: [0.855, 0.675, 0.9], color: '#d8d2bf' });
+  expect(crate.body.triangles + crate.light.triangles).toBe(30);
+});
+
+/** The test room with its start capsule opening only at the front (ADR 0150). */
+const facadeStart = (robotModes?: { allowed: ('compact' | 'tall' | 'humanoid')[]; start: 'compact' | 'tall' | 'humanoid' }) => {
+  const room = capsuleLabRoom();
+  const start = room.entities.find(item => item.id === 'capsule-depart')!;
+  if (start.mechanism?.type === 'capsule') start.mechanism.opening = 'facade';
+  return roomSchema.parse(robotModes ? { ...room, settings: { ...room.settings, robotModes } } : room);
+};
+
+test('capsule ouverte en façade : R-01 en sort tête repliée (compact), en vue robot, puis se redresse', () => {
+  const world = new World(facadeStart({ allowed: ['compact', 'tall'], start: 'tall' }));
+  expect(world.body.mode).toBe('compact');
+  expect(world.body.aim).toEqual([0, -0.524, 0]);
+  expect(world.capsuleView).toBe(true);
+  world.apply({ type: 'capsule-start' });
+  tick(world, 60);
+  tick(world, 75, 1);
+  expect(insideCapsule(entity('capsule-depart'), world.player, 0.25)).toBe(false);
+  expect(world.capsuleView).toBe(false);
+  expect(world.body.mode).toBe('tall');
+  // The full capsule keeps the outside shot: no robot view held there.
+  expect(new World(capsuleLabRoom()).capsuleView).toBe(false);
+});
+
+test('capsule ouverte en façade sans le mode compact : R-01 sort en regardant vers le bas', () => {
+  const world = new World(facadeStart());
+  expect(world.body.mode).toBe('tall');
+  expect(world.body.aim).toEqual([0, -0.524, 0]);
+  expect(world.capsuleView).toBe(true);
 });

@@ -55,7 +55,7 @@ export const catalogFamilies: readonly CatalogFamily[] = [
       { id: 'leviers', label: 'Leviers et manivelles', items: ['lever', group('crank', 'kit:padlock-dial'), 'gear', 'kit:padlock-body'] },
       { id: 'claviers', label: 'Claviers, terminaux et consoles', items: [group('terminal', 'kit:digicode'), group('keypad', 'kit:keypad'), 'ai-console'] },
       { id: 'sol', label: 'Plaques, zones et blocs', items: ['plate', 'weight-plate', 'zone', 'push-block', 'lift', 'conveyor'] },
-      { id: 'capsule', label: 'Départ et recharge de R-01', items: ['capsule', 'capsule-station'] },
+      { id: 'capsule', label: 'Départ et recharge de R-01', items: ['capsule', 'capsule-station', 'kit:capsule-crate'] },
       { id: 'capteurs', label: 'Caméras et capteurs', items: ['security-camera', 'kit:camera-bracket', 'facing-sensor', 'kit:badge-reader'] },
       { id: 'annonces', label: 'Haut-parleurs', items: [group('speaker', 'kit:pa-horn', 'kit:ceiling-speaker', 'kit:intercom')] },
       { id: 'objets', label: 'Objets à prendre et socles', items: ['module', 'portable', group('floppy', 'photo-floppy'), ...kit('fuse', 'fuse-box', 'screw-socket', 'access-card')] },

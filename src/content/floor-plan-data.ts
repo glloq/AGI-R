@@ -78,6 +78,11 @@ export const OPENING_DEFAULTS: Record<OpeningKind, { readonly label: string; rea
   crawl: { label: 'Passage bas (robot)', width: 0.6, height: 0.55 },
 };
 
+/** Frame given to a new opening of each kind by the plan's tool (GR-8): none round an arch. */
+export const OPENING_FRAMES: Record<OpeningKind, DoorFrame> = { passage: 'painted', door: 'painted', sliding: 'metal', arch: 'none', crawl: 'dark' };
+/** The frame of an opening: `none` or a style of `FRAME_STYLES`. */
+export type DoorFrame = NonNullable<FloorPlan['doors'][number]['frame']>;
+
 /** A look of a door (ADR 0084): absent, the plain panel of a door, or the robot flap of a low passage. */
 export type DoorLook = NonNullable<FloorPlan['doors'][number]['look']>;
 
