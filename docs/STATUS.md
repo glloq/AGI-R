@@ -11,7 +11,7 @@
 - « Bordures et rambardes » propose 18 modèles dessinés (SVG, aucun rendu) : 9 rambardes (lisses, barreaux, tôle perforée, câbles tendus, vitrée, verre feuilleté, tube simple, grillage, planches) et la rambarde basse, 4 cordons (corde, sangle, double, chaîne), 3 mains courantes (ronde, carrée, double), rail anti-choc. Dans la fenêtre Tracés, le style d'une bordure se change par images (`[data-tube-styles]`), en une étape d'annulation.
 - Schéma v80 : `barrier.style` optionnel, sorte `bumper` (v79 réservé au fil Plan 2D pour `doors[].frame`), migrations identité. Le rail anti-choc est solide du sol au haut de la bande.
 - Ressources : chaque style reste dans le maillage commun des tubes (moins de 800 triangles par tronçon de test, aucun draw call en plus) ; vitres teintées par couleur de sommet. Budget du jeu 410,2 ko (plafond 411).
-- **Vérifications** : typecheck, lint, `vitest` en entier (3682 réussis) ; navigateur ciblé : construire-rambardes (nouveau), construire-bordures, tube-tool, construire-traces, construire-traces-edition, construire-catalogue.
+- **Vérifications** : typecheck, lint, `vitest` en entier ; suite navigateur complète en 4 tranches au calme (avec la rotation libre) : 380 sur 382, `maps.spec.ts:61` et `player.spec.ts:32` passent rejoués seuls. Après fusion de main (v79, 39 commits) : `vitest` entier (3707 réussis), budget 412 ko (outil vert), navigateur ciblé sur le build (encadrements, rambardes, bordures, rotation, tubes, tracés, cartes : 20 sur 20, maps:61 rejoué seul) ; la suite complète repasse avec le lot suivant (vue des collisions).
 
 ## Lot CA-3 : tête repliée du tank compact, sortie de la capsule façade en vue robot (2026-12-09)
 
