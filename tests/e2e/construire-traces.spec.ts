@@ -67,3 +67,67 @@ test('tracés : points de passage tapés, ajoutés, retirés ; un tuyau raccord�
   // The last part runs square to the vertical host: level.
   expect(branch.at(-2)![1]).toBeCloseTo(end[1]!, 3);
 });
+
+// Lot TR-1 (docs/60 § 1) : les points se manipulent en 3D dans la vue.
+test('tracés : point levé à Maj, glissé à sa hauteur, décalé aux flèches ; « + » glissé ajoute un point', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await page.goto('./?page=studio&scene=cables-et-tuyaux&edit=1&atelier=construire');
+  const view = page.locator('canvas[data-robot-model]');
+  await expect(view).toHaveAttribute('data-tubes', '828');
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('button', { name: 'Tracés' }).click();
+  // A cable on the floor, two points.
+  await left.locator('[data-catalog-route="cable:cable-sol"]').click();
+  for (const [x, y] of await screen(view, [[-1, 0, 0.5], [1, 0, 0.5]])) await page.mouse.click(x, y);
+  await page.keyboard.press('Enter');
+  await expect(view).toHaveAttribute('data-tube-selected', /cable-\d/);
+  const start = await path(view);
+  expect(start).toHaveLength(2);
+  expect(start[1]).toHaveLength(4);
+
+  // Maj + drag of the second point upwards on screen: it leaves the floor, straight up.
+  const [b, above] = await screen(view, [start[1]!.slice(0, 3) as [number, number, number], [start[1]![0]!, 0.6, start[1]![2]!]]);
+  await page.mouse.move(b![0], b![1]);
+  await page.keyboard.down('Shift');
+  await page.mouse.down();
+  await page.mouse.move((b![0] + above![0]) / 2, (b![1] + above![1]) / 2, { steps: 4 });
+  await page.mouse.move(above![0], above![1], { steps: 4 });
+  await page.mouse.up();
+  await page.keyboard.up('Shift');
+  const lifted = (await path(view))[1]!;
+  expect(lifted).toHaveLength(3);
+  expect(lifted[0]).toBeCloseTo(start[1]![0]!, 3);
+  expect(lifted[2]).toBeCloseTo(start[1]![2]!, 3);
+  expect(lifted[1]).toBeGreaterThan(0.4);
+
+  // In the air, a plain drag keeps its height.
+  const [from, to] = await screen(view, [lifted as [number, number, number], [lifted[0]! + 0.5, lifted[1]!, lifted[2]! - 0.5]]);
+  await page.mouse.move(from![0], from![1]);
+  await page.mouse.down();
+  await page.mouse.move(to![0], to![1], { steps: 6 });
+  await page.mouse.up();
+  const glided = (await path(view))[1]!;
+  expect(glided).toHaveLength(3);
+  expect(glided[1]).toBeCloseTo(lifted[1]!, 3);
+  expect(glided[0]).toBeCloseTo(lifted[0]! + 0.5, 1);
+  expect(glided[2]).toBeCloseTo(lifted[2]! - 0.5, 1);
+
+  // Arrows nudge the chosen point: 5 cm, Alt 1 cm; Page↑ raises it.
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Alt+PageUp');
+  await expect.poll(async () => (await path(view))[1]!.join()).toBe([glided[0]! + 0.05, glided[1]! + 0.01, glided[2]!].map(value => Math.round(value * 1e4) / 1e4).join());
+  // One step of undo each.
+  await page.keyboard.press('Control+z');
+  await expect.poll(async () => (await path(view))[1]![1]).toBeCloseTo(glided[1]!, 3);
+
+  // The blue « + » in the middle of the part, dragged: a third point, where it was let go.
+  const now = await path(view);
+  const middle: [number, number, number] = [(now[0]![0]! + now[1]![0]!) / 2, (now[0]![1]! + now[1]![1]!) / 2, (now[0]![2]! + now[1]![2]!) / 2];
+  const [plus, drop] = await screen(view, [middle, [middle[0], 0, 1.5]]);
+  await page.mouse.move(plus![0], plus![1]);
+  await page.mouse.down();
+  await page.mouse.move(drop![0], drop![1], { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(async () => (await path(view)).length).toBe(3);
+  await expect(page.locator('[data-tube-points-title]')).toHaveText('Points de passage (3)');
+});
