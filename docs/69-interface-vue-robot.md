@@ -9,7 +9,7 @@ Maquettes de l'étude (dossier du projet `vue-robot/`) : `maquette-pc-1366.png`,
 | Zone | PC (fait) | Smartphone (plus tard) |
 |---|---|---|
 | Haut gauche | barre des capacités et modes (inchangée, la lampe y reste) | idem |
-| Haut centre | cadran de la tête : corps vu de dessus, cône de visée tourné comme la tête, course de la tête dans le mode, repère haut/bas ; dessous C, lecture (« 21° à droite · ↑ 8° »), V | idem, sans touches |
+| Haut centre | cadran de la tête : corps vu de dessus, cône de visée tourné comme la tête, course de la tête dans le mode, repère haut/bas ; dessous C, lecture « Rz 21° à droite » en grand (orange dès que la tête est tournée) puis « ↑ 8° » en petit, V | idem, sans touches |
 | Haut droite | photos (dernière, disquette) | idem |
 | À droite du cadre photo | colonne : déclencheur, zoom vertical (×0,8 à ×4), projecteur et ses réglages | idem, à portée du pouce droit |
 | Bas gauche | touches de déplacement et de regard (ZQSD, A, M, 1/2, 3/4, C/V) | joystick, bouton vue |
@@ -32,7 +32,9 @@ Maquettes de l'étude (dossier du projet `vue-robot/`) : `maquette-pc-1366.png`,
 - **VR-2** (fait) : `key-hints-hud.ts`, chargé à la première vue robot (le poids initial du jeu a un plafond) ; réglage dans `layout.ts`.
 - **VR-3** (à venir) : commandes tactiles dans les deux coins (joystick, glisser, boutons), activées sur écran tactile (`pointer: coarse`), les touches PC cachées.
 
+8. (Rappel du 2026-12-09 au soir) L'angle à lire d'abord est Rz, la rotation de la tête sur le châssis : il est écrit en grand sous le cadran.
+
 ## Limites
 
-- Le mode compact tête repliée (PR 41, ADR 0150) n'est pas encore sur main : le cadran lit déjà les limites du mode (`aim.yaw`, `aim.pitch`, `aim.down` s'il existe) et cache C/V quand la tête ne penche pas.
+- Mode compact tête repliée (ADR 0150) : le cadran lit les limites du mode (course ±12°, `aim.down`) et cache C/V, la tête ne penchant pas.
 - En vue robot, E ne sert qu'à la photo (comportement existant) : sans appareil, aucune touche E n'est listée.
