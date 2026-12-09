@@ -10,8 +10,8 @@
  * end of the range. Pure: the renderer reads these shapes, the logic never does.
  */
 
-/** Soft edge of a room spot: share of its visual angle over which the light fades out. */
-export const SPOT_PENUMBRA = 0.35;
+/** Soft edge of a room spot: share of its visual angle over which the light fades out (0.35 → 0.5, lot GR-5e, docs/61: softer circles of light). */
+export const SPOT_PENUMBRA = 0.5;
 /** Soft edge of R-01's head lamp. */
 export const HEAD_LAMP_PENUMBRA = 0.6;
 /** The logical range, as a share of the visual one. */

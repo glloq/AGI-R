@@ -1,5 +1,39 @@
 # État du prototype AGI-R
 
+## Retours de greg sur GR-4 et GR-5 ; lot GR-5e (2026-12-09)
+
+- Trait du loin plus fin (réponse 1) : pleine largeur jusqu'à 2,5 m (au lieu de 3), plancher 20 % (au lieu de 30 %).
+- **GR-5e** (réponse 4, adoucir le bord des cercles de lumière) : pénombre des spots de la salle 0,35 → 0,5 (la moitié de la lumière reste à l'angle logique : la logique ne change pas, `light-parity`), bord des aplats BD 0,12 → 0,18 (les anneaux d'un rond de lumière se fondent un peu). Coût nul.
+- Voyants allumés gardés lumineux dans le noir (réponse 3).
+- Objets accrochés au mur (réponse 2) : un contour, désactivable par objet pour les énigmes : demande un champ du schéma, lot suivant (GR-6).
+- Vérifications : typecheck, lint, unitaires en entier ; navigateur ciblé (contour, optique, lisibilité des indices, réglages moteur, lampes du plan, projecteur photo) : 20 réussis.
+- **Temps d'ouverture du Lab sur Complexe** (build, rendu logiciel SwiftShader, mesuré) : 2,3 s avant la PR 31, 4,5 s après. Le profil CPU montre le surplus dans le travail natif (compilation des programmes) : Normal compile désormais les programmes de Qualité (ADR 0149). Les tests qui attendent l'ouverture de Complexe en 5 s échouaient en local (`meshs-accueil:9`, signalé par le fil Plan 2D ; `player:296`) : ils l'attendent maintenant 20 s. À mesurer sur un vrai GPU ; piste si besoin : moins de jeux de lumières préchauffés dans l'éditeur.
+
+## Lots GR-5a à GR-5d : salles noires, LED du robot, lumière par les ouvertures, lampe entre deux salles (2026-12-09)
+
+Branche `claude/project-thread-fh8mqn`. Demande de greg ; étude [docs/61 § 5](61-optimisation-et-rendu-du-jeu.md).
+
+**État : implémenté et testé (unitaire, navigateur ciblé en rendu logiciel). Aspect à valider à l'œil par greg ; non qualifié sur matériel. GR-5e (bords des ronds de lumière) en attente de sa réponse.**
+
+- **GR-5a** : une pièce sombre du plan n'a plus d'ambiance (`DARK_PART` 0,3 → 0, mode « sombre » 3 % → 0) ; les reflets d'environnement (Normal et Qualité depuis l’ADR 0149) suivent l'ambiance de la pièce, ajoutés après leurs cartes (`lights_fragment_end`) : ils éclairaient le métal d'une pièce noire. Lueur de nuit des commandes : 0 par défaut (`NIGHT_GLOW.default`), seulement si l'auteur la règle ; la vérification du niveau prévient toujours quand les commandes d'une salle sombre ne se voient pas. Mesure : luminance moyenne de l'image de Noir 5,6 → 3,6 (le panneau de l'auteur reste).
+- **GR-5b** : deux LED à l'avant de R-01 (22 cm devant, 10 cm du sol, ±9 cm), toujours allumées, portée 30 cm : un terme du morceau de shader des pièces (fenêtre sur la distance à deux points, `agiLeds`), aucune lumière Three.js en plus.
+- **GR-5c** : chaque porte ou passage entre deux pièces de lumière différente (au plus 8) éclaire un disque de 1,6 m au pas de l'ouverture, de la teinte du côté éclairé, et un peu plus loin (×3, 12 %) ; une porte à battant ferme cette lumière en se fermant (avancement du battant dessiné). Calculé aux sommets avec l'ambiance des pièces ; les faces proches d'une ouverture sont découpées en cellules de 50 cm.
+- **GR-5d** : la lampe du robot, quand elle a sa carte d'ombre (toujours dans un plan qui a une pièce sombre), n'est plus coupée à la limite de sa pièce : elle éclaire à travers la porte où se tient le robot, les murs l'arrêtent par l'ombre.
+- **Mesure** : jeu 408,7 → 409,9 ko gz, plafond 409 → 410. Images : `/mnt/project-files/optimisation/gr5-noir-et-debordement.png`.
+- **Vérifications** : typecheck, lint, unitaires en entier (284 fichiers, 3 667 réussis), dont `room-mask` (+3 tests) et `light-language` (veilleuse à 0 par défaut). Navigateur ciblé (GR-4 et GR-5 ensemble, 117 tests : plan, cartes, réglages moteur, Player, bac à sable, tubes, contour, ombres, cycles de salles, vue robot, Studio, bordures, optique, conduits, capsule) : 105 réussis ; rejoués seuls, 9 réussis (charge de la machine pendant la passe) ; les 2 tests de veilleuse mis au nouveau défaut (0, l’auteur la règle) ; `player:296` attend désormais l’ouverture de Complexe 20 s (5,2 s sans GR-4/5, 5,6 s avec, mesuré sur le build : le test vise le routage des ateliers, pas le temps de chargement).
+
+## Lot GR-4 : contour plus fin au loin, trait au pied des murs, portes et objets (2026-12-09)
+
+Branche `claude/project-thread-fh8mqn`. Demande de greg ; [docs/61](61-optimisation-et-rendu-du-jeu.md).
+
+**État : implémenté et testé (unitaire, navigateur ciblé en rendu logiciel). Aspect à valider à l'œil par greg ; non qualifié sur matériel.**
+
+- Contour (`rendering/outline.ts`) : la poussée de l'enveloppe est multipliée par `agiInkScale(profondeur)` : pleine largeur jusqu'à 3 m, puis 3/d, jamais sous 30 % ni sous un pixel dessiné. Une division de plus par sommet d'enveloppe.
+- Pied (`rendering/ink-feet.ts`) : l'enveloppe ne peut pas tracer le pied d'un objet (le sol, plus proche de l'œil, la cache). Le pied est encré par le matériau de l'objet : chaque sommet porte sa hauteur au-dessus de la base (`agiFoot`, un flottant, calculé au maillage ; 0 = pas d'encre, dessus et dessous jamais encrés) ; le fragment compare avec la largeur du contour à la même distance, mesurée en pixels par `fwidth`. Murs, piliers du plan, portes et tous les objets à contour ; pas les sols, plafonds, linteaux, marquages, ni un objet couché. Suit le « mode BD ». Aucune passe, aucun appel de dessin, aucune texture ; les programmes restent partagés (kit, robot, lignes au sol, tubes portent le même correctif).
+- Découpe des grandes faces (lampes au sommet) et fusion du décor statique portent la hauteur du pied (`subdivide`, `BatchBuffer`).
+- **Mesure** : jeu +0,8 ko gz (404,6 → 405,4 avant la capsule ; après elle, voir ci-dessous), plafond 408 → 409. Image avant/après : `/mnt/project-files/optimisation/gr4-contours-avant-apres.png`.
+- **Vérifications** : typecheck, lint, unitaires en entier (283 fichiers, 3 650 réussis), dont `tests/ink-feet.test.ts` (5) ; navigateur ciblé : voir ci-dessous.
+
 ## Lot GR-2 : Normal dessine la même image que Qualité, à 20 images par seconde (2026-12-09)
 
 Branche `claude/project-thread-fh8mqn`. Demande de greg ; [ADR 0149](adr/0149-normal-meme-image-que-qualite.md), docs/03 mis à jour.
