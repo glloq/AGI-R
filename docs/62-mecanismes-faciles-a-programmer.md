@@ -79,7 +79,8 @@ Conséquences pour l'auteur :
 | **PM-8** | **« Je veux… »** : un guide de choix dans l'aide d'Automatiser et l'accueil d'une salle vide (« quand le joueur fait X » → réaction ; « tant que » → lien d'état ; « en boucle » → ambiance ; « dialogue » → terminal) | PM-2 | `reactions-panel.ts`, docs/42 |
 
 **État au 2026-12-09** : PM-1, PM-2 et PM-3 implémentés et testés (unitaires, navigateur en rendu
-logiciel), non qualifiés sur matériel ; PM-4 implémenté et testé aussi ; PM-5 à PM-8 à faire.
+logiciel), non qualifiés sur matériel ; PM-4 et PM-8 implémentés et testés aussi ; PM-7 fait pour les mémoires
+(messages et « renommer partout » à faire) ; PM-5 et PM-6 à faire.
 
 L'ordre suit la valeur pour l'auteur : d'abord **voir** (PM-1), puis **écrire sans circuit**
 (PM-2, PM-3), puis **comprendre en jouant** (PM-4), puis les gestes de confort.
