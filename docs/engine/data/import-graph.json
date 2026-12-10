@@ -1,11 +1,11 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 542,
- "lines": 131639,
+ "modules": 553,
+ "lines": 132735,
  "edges": {
-  "static": 1695,
-  "type": 555,
-  "dynamic": 158
+  "static": 1722,
+  "type": 574,
+  "dynamic": 165
  },
  "folders": [
   {
@@ -15,8 +15,8 @@
   },
   {
    "folder": "apps",
-   "modules": 158,
-   "lines": 47022
+   "modules": 159,
+   "lines": 47322
   },
   {
    "folder": "audio",
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 169,
-   "lines": 34166
+   "modules": 172,
+   "lines": 34558
   },
   {
    "folder": "core",
@@ -45,13 +45,13 @@
   },
   {
    "folder": "rendering",
-   "modules": 107,
-   "lines": 28924
+   "modules": 112,
+   "lines": 29112
   },
   {
    "folder": "runtime",
-   "modules": 60,
-   "lines": 15107
+   "modules": 62,
+   "lines": 15323
   }
  ],
  "folderEdges": [
@@ -79,7 +79,7 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 405,
+   "static": 411,
    "type": 111,
    "dynamic": 13
   },
@@ -108,14 +108,14 @@
    "from": "apps",
    "to": "rendering",
    "static": 32,
-   "type": 26,
-   "dynamic": 32
+   "type": 29,
+   "dynamic": 35
   },
   {
    "from": "apps",
    "to": "runtime",
    "static": 63,
-   "type": 28,
+   "type": 29,
    "dynamic": 1
   },
   {
@@ -163,8 +163,8 @@
   {
    "from": "rendering",
    "to": "content",
-   "static": 63,
-   "type": 71,
+   "static": 64,
+   "type": 74,
    "dynamic": 0
   },
   {
@@ -191,15 +191,15 @@
   {
    "from": "rendering",
    "to": "runtime",
-   "static": 22,
-   "type": 13,
+   "static": 24,
+   "type": 14,
    "dynamic": 0
   },
   {
    "from": "runtime",
    "to": "content",
-   "static": 48,
-   "type": 47,
+   "static": 51,
+   "type": 49,
    "dynamic": 1
   },
   {
@@ -215,15 +215,9 @@
  "largest": [
   {
    "file": "runtime/world.ts",
-   "lines": 3241,
+   "lines": 3242,
    "fanOut": 52,
    "fanIn": 6
-  },
-  {
-   "file": "rendering/kit/assets.ts",
-   "lines": 2645,
-   "fanOut": 5,
-   "fanIn": 2
   },
   {
    "file": "apps/mesh-editor/model.ts",
@@ -269,27 +263,27 @@
   },
   {
    "file": "content/floor-plan.ts",
-   "lines": 1454,
+   "lines": 1465,
    "fanOut": 7,
    "fanIn": 14
   },
   {
+   "file": "apps/floor-plan-dialog.ts",
+   "lines": 1421,
+   "fanOut": 18,
+   "fanIn": 1
+  },
+  {
    "file": "content/room.ts",
-   "lines": 1401,
+   "lines": 1411,
    "fanOut": 18,
    "fanIn": 54
   },
   {
    "file": "runtime/terminal-engine.ts",
-   "lines": 1334,
-   "fanOut": 3,
+   "lines": 1358,
+   "fanOut": 2,
    "fanIn": 2
-  },
-  {
-   "file": "apps/floor-plan-dialog.ts",
-   "lines": 1300,
-   "fanOut": 17,
-   "fanIn": 1
   },
   {
    "file": "apps/automation-editor/index.ts",
@@ -302,6 +296,12 @@
    "lines": 1192,
    "fanOut": 12,
    "fanIn": 1
+  },
+  {
+   "file": "rendering/kit/assets.ts",
+   "lines": 1132,
+   "fanOut": 5,
+   "fanIn": 3
   },
   {
    "file": "content/floor-plan-ducts.ts",
@@ -317,8 +317,8 @@
   },
   {
    "file": "content/terminals.ts",
-   "lines": 934,
-   "fanOut": 5,
+   "lines": 957,
+   "fanOut": 6,
    "fanIn": 21
   },
   {
@@ -371,6 +371,10 @@
   },
   {
    "file": "rendering/kit/mesher.ts",
+   "fanIn": 33
+  },
+  {
+   "file": "rendering/kit/parts.ts",
    "fanIn": 30
   },
   {
@@ -384,10 +388,6 @@
   {
    "file": "apps/icons.ts",
    "fanIn": 28
-  },
-  {
-   "file": "rendering/kit/parts.ts",
-   "fanIn": 27
   },
   {
    "file": "content/reactions.ts",
@@ -532,6 +532,9 @@
   "apps/studio.ts ⇢ rendering/glb.ts",
   "apps/studio.ts ⇢ rendering/glb.ts",
   "apps/studio.ts ⇢ rendering/kit/pack.ts",
+  "apps/terminal-editor/face-preview.ts ⇢ rendering/console/face-painter.ts",
+  "apps/terminal-editor/face-preview.ts ⇢ rendering/console/motion.ts",
+  "apps/terminal-editor/face-preview.ts ⇢ rendering/console/paint.ts",
   "content/asset-gallery-specs.ts ⇢ content/kit-gallery.ts",
   "content/asset-gallery-specs.ts ⇢ content/puzzle-basics-lab.ts",
   "content/asset-gallery-specs.ts ⇢ content/speaker-lab.ts",
@@ -552,8 +555,10 @@
   "main.ts ⇢ apps/studio.ts",
   "main.ts ⇢ loading/texture-store.ts",
   "rendering/capsule-loader.ts ⇢ rendering/capsule-visual.ts",
+  "rendering/console/screen.ts ⇢ rendering/console/motion.ts",
   "rendering/floor-lines-loader.ts ⇢ rendering/floor-lines.ts",
   "rendering/imported-model.ts ⇢ rendering/form-models.ts",
+  "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-1.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-10.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-11.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-12.ts",
@@ -564,6 +569,7 @@
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-17.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-18.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-19.ts",
+  "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-2.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-20.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-21.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-22.ts",
@@ -572,6 +578,7 @@
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-25.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-26.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-27.ts",
+  "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-29.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-3.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-4.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-5.ts",
@@ -588,8 +595,8 @@
  ],
  "reach": {
   "game": {
-   "modules": 189,
-   "lines": 37256,
+   "modules": 190,
+   "lines": 35896,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -630,6 +637,7 @@
     "content/engine-settings.ts",
     "content/fingerprint.ts",
     "content/game-package.ts",
+    "content/gesture-ids.ts",
     "content/glb-json.ts",
     "content/image-library.ts",
     "content/level-container.ts",
@@ -784,8 +792,8 @@
    ]
   },
   "player": {
-   "modules": 192,
-   "lines": 40015,
+   "modules": 193,
+   "lines": 38743,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -835,6 +843,7 @@
     "content/floor-plan-ducts.ts",
     "content/floor-plan-storeys.ts",
     "content/floor-plan.ts",
+    "content/gesture-ids.ts",
     "content/image-library.ts",
     "content/level-needs.ts",
     "content/level-settings.ts",
@@ -983,8 +992,8 @@
    ]
   },
   "lab": {
-   "modules": 202,
-   "lines": 42316,
+   "modules": 203,
+   "lines": 41053,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1040,6 +1049,7 @@
     "content/floor-plan-preset-list.ts",
     "content/floor-plan-storeys.ts",
     "content/floor-plan.ts",
+    "content/gesture-ids.ts",
     "content/hierarchy.ts",
     "content/image-library.ts",
     "content/lab-catalog.ts",
@@ -1192,8 +1202,8 @@
    ]
   },
   "studio2d": {
-   "modules": 80,
-   "lines": 18783,
+   "modules": 81,
+   "lines": 17378,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1226,6 +1236,7 @@
     "content/engine-settings.ts",
     "content/filter-assembly.ts",
     "content/forms.ts",
+    "content/gesture-ids.ts",
     "content/image-library.ts",
     "content/inspector-profile.ts",
     "content/kit-catalog.ts",
@@ -1279,8 +1290,8 @@
    ]
   },
   "benchmark": {
-   "modules": 173,
-   "lines": 35876,
+   "modules": 174,
+   "lines": 34513,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1317,6 +1328,7 @@
     "content/door-swing.ts",
     "content/engine-settings.ts",
     "content/fingerprint.ts",
+    "content/gesture-ids.ts",
     "content/image-library.ts",
     "content/lab-catalog.ts",
     "content/level-needs.ts",
@@ -1459,8 +1471,8 @@
    ]
   },
   "session": {
-   "modules": 169,
-   "lines": 35287,
+   "modules": 170,
+   "lines": 33924,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1495,6 +1507,7 @@
     "content/door-swing.ts",
     "content/engine-settings.ts",
     "content/fingerprint.ts",
+    "content/gesture-ids.ts",
     "content/image-library.ts",
     "content/level-needs.ts",
     "content/level-settings.ts",
@@ -3619,6 +3632,10 @@
      "kind": "static"
     },
     {
+     "to": "content/floor-plan-storeys.ts",
+     "kind": "static"
+    },
+    {
      "to": "content/floor-plan-ducts.ts",
      "kind": "static"
     },
@@ -5314,6 +5331,10 @@
      "kind": "static"
     },
     {
+     "to": "content/floor-plan-storeys.ts",
+     "kind": "static"
+    },
+    {
      "to": "content/floor-plan-ducts.ts",
      "kind": "static"
     },
@@ -6754,6 +6775,47 @@
    "imports": []
   },
   {
+   "file": "apps/terminal-editor/face-preview.ts",
+   "imports": [
+    {
+     "to": "content/gesture-ids.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/console-screen.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/terminal-editor/dom.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/console/motion.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/console/paint.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/console/face-painter.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/console/motion.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "rendering/console/paint.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "rendering/console/face-painter.ts",
+     "kind": "dynamic"
+    }
+   ]
+  },
+  {
    "file": "apps/terminal-editor/fiches.ts",
    "imports": [
     {
@@ -6786,6 +6848,18 @@
     },
     {
      "to": "apps/terminal-editor/dom.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/terminal-editor/face-preview.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/face-gestures.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/gesture-ids.ts",
      "kind": "static"
     },
     {
@@ -7021,6 +7095,10 @@
    "imports": [
     {
      "to": "content/console-faces.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/face-gestures.ts",
      "kind": "static"
     },
     {
@@ -7815,6 +7893,28 @@
    ]
   },
   {
+   "file": "content/face-gestures.ts",
+   "imports": [
+    {
+     "to": "content/console-faces.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/gesture-ids.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "content/face-poses.ts",
+   "imports": [
+    {
+     "to": "content/console-faces.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
    "file": "content/filter-assembly.ts",
    "imports": [
     {
@@ -7950,6 +8050,10 @@
    "file": "content/floor-plan-storeys.ts",
    "imports": [
     {
+     "to": "content/plan-rects.ts",
+     "kind": "static"
+    },
+    {
      "to": "content/room.ts",
      "kind": "type"
     }
@@ -8048,6 +8152,15 @@
     {
      "to": "content/room.ts",
      "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/gesture-ids.ts",
+   "imports": [
+    {
+     "to": "content/console-faces.ts",
+     "kind": "type"
     }
    ]
   },
@@ -9538,6 +9651,14 @@
      "kind": "static"
     },
     {
+     "to": "content/face-gestures.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/gesture-ids.ts",
+     "kind": "static"
+    },
+    {
      "to": "content/asset-kit.ts",
      "kind": "static"
     },
@@ -9686,6 +9807,10 @@
     },
     {
      "to": "content/console-faces.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/gesture-ids.ts",
      "kind": "static"
     },
     {
@@ -10686,6 +10811,40 @@
    ]
   },
   {
+   "file": "rendering/console/motion-painter.ts",
+   "imports": [
+    {
+     "to": "runtime/face-motion.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/console/face-painter.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "rendering/console/motion.ts",
+   "imports": [
+    {
+     "to": "runtime/face-motion.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/face-gestures.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/console/motion-painter.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/face-track.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
    "file": "rendering/console/paint.ts",
    "imports": [
     {
@@ -10722,8 +10881,20 @@
      "kind": "static"
     },
     {
+     "to": "rendering/console/face-painter.ts",
+     "kind": "static"
+    },
+    {
      "to": "rendering/console/paint.ts",
      "kind": "static"
+    },
+    {
+     "to": "rendering/console/motion.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/console/motion.ts",
+     "kind": "dynamic"
     }
    ]
   },
@@ -11008,6 +11179,27 @@
    ]
   },
   {
+   "file": "rendering/kit/assets-decor-1.ts",
+   "imports": [
+    {
+     "to": "content/asset-kit.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/kit/mesher.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/kit/parts.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/kit/assets.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
    "file": "rendering/kit/assets-decor-10.ts",
    "imports": [
     {
@@ -11182,6 +11374,23 @@
    ]
   },
   {
+   "file": "rendering/kit/assets-decor-2.ts",
+   "imports": [
+    {
+     "to": "content/asset-kit.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/kit/mesher.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/kit/parts.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
    "file": "rendering/kit/assets-decor-20.ts",
    "imports": [
     {
@@ -11313,6 +11522,23 @@
     },
     {
      "to": "rendering/kit/mesher.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "rendering/kit/assets-decor-29.ts",
+   "imports": [
+    {
+     "to": "content/asset-kit.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/kit/mesher.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/kit/parts.ts",
      "kind": "static"
     }
    ]
@@ -11540,6 +11766,14 @@
      "kind": "type"
     },
     {
+     "to": "rendering/kit/assets-decor-1.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "rendering/kit/assets-decor-2.ts",
+     "kind": "dynamic"
+    },
+    {
      "to": "rendering/kit/assets-decor-3.ts",
      "kind": "dynamic"
     },
@@ -11637,6 +11871,10 @@
     },
     {
      "to": "rendering/kit/assets-decor-27.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "rendering/kit/assets-decor-29.ts",
      "kind": "dynamic"
     }
    ]
@@ -12842,6 +13080,10 @@
      "kind": "type"
     },
     {
+     "to": "content/gesture-ids.ts",
+     "kind": "static"
+    },
+    {
      "to": "content/room.ts",
      "kind": "type"
     },
@@ -12920,6 +13162,40 @@
     },
     {
      "to": "runtime/optics/trace.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "runtime/face-motion.ts",
+   "imports": [
+    {
+     "to": "content/console-faces.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/face-poses.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "runtime/face-track.ts",
+   "imports": [
+    {
+     "to": "content/face-poses.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/face-gestures.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/console-screen.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/face-motion.ts",
      "kind": "type"
     }
    ]
@@ -13478,8 +13754,8 @@
      "kind": "static"
     },
     {
-     "to": "content/console-faces.ts",
-     "kind": "static"
+     "to": "content/gesture-ids.ts",
+     "kind": "type"
     },
     {
      "to": "content/level-settings.ts",
@@ -13772,6 +14048,10 @@
     },
     {
      "to": "content/terminals.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/console-screen.ts",
      "kind": "type"
     },
     {

@@ -157,7 +157,7 @@ Questions au concepteur :
 
 Réponses (2026-12-10, 3 h 30) : un seul fichier ; 3 étages au plus ; d'abord escalier et conduit entre étages (avec ou sans téléportation), ascenseur et monte-charge plus tard ; étage du dessus caché quand le robot est dessous ; filigrane suffisant.
 
-Livré (lots PL-13a, PL-5a/b, PL-6a, schéma v82) :
+Livré (lots PL-13a, PL-5a/b, PL-6a, schéma v83) :
 - **Schéma** : `floorPlan.storeys` (1 à 3, `{label}`), `storey` (1 ou 2, absent = rez-de-chaussée) sur pièces, piliers, lampes, murs intérieurs, conduits, portes ; `floorPlan.stairs[]` (`x`, `z`, `direction`, `width` 0,8–2 m, 4 au plus). Altitude d'un étage = plus haute pièce de l'étage du dessous (hauteur + sol surélevé) + dalle 15 cm (`storeyElevation`).
 - **Génération** (`floor-plan-storeys.ts`) : chaque étage construit seul puis monté à son altitude, ids en double suffixés `-e<k>` ; escalier = forme `stairs` (pente 1/2) + 3 rampes, dalles du sol du dessus et du plafond du dessous découpées sur son emprise ; contrôle : départ dans une pièce de l'étage, arrivée dans une pièce de l'étage du dessus.
 - **Plan 2D** : barre groupée (Main, Structure, Passages, Éclairage ; libellés courts, masqués sous 1440 px), onglets d'étages, « + Étage » (copie les pièces de l'étage du dessous), « Retirer l'étage » (dernier seulement), filigrane en pointillés de l'étage du dessous, outil Escalier (E) : posé dans le sens long de la pièce vers son centre, clic sur un escalier = quart de tour, Suppr avec la Main.

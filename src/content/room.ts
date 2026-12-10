@@ -595,7 +595,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 250, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 82;
+export const ROOM_SCHEMA_VERSION = 83;
 /** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
 export const MAX_LEVEL_PALETTE = 16;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
@@ -638,7 +638,7 @@ export const floorPlanSchema = z.strictObject({
   version: z.literal(1),
   height: z._default(num(2, 8), 2.6),
   /**
-   * Storeys of the building (v82, PL-5, docs/57 § 2.6): their names, from the ground up, at most
+   * Storeys of the building (v83, PL-5, docs/57 § 2.6): their names, from the ground up, at most
    * 3 in one file; absent, one storey. Rooms, walls, pillars, lamps, openings and ducts name theirs
    * (`storey`); each storey stands on the one under it.
    */
@@ -646,7 +646,7 @@ export const floorPlanSchema = z.strictObject({
   wall: z._default(num(0.05, 0.5), 0.15),
   rooms: z.array(z.strictObject({
     id, label: text(1, 40),
-    /** Storey (v82, PL-5): 1 or 2 above the ground storey; absent, the ground storey. */
+    /** Storey (v83, PL-5): 1 or 2 above the ground storey; absent, the ground storey. */
     storey: z.optional(z.int().check(z.minimum(1), z.maximum(2))), 
     x: coordinate, z: coordinate, width: num(1, 100), depth: num(1, 100),
     floor: planFinish, ceiling: planFinish, walls: planFinish,
@@ -767,7 +767,7 @@ export const floorPlanSchema = z.strictObject({
     at: z.optional(z.tuple([coordinate, coordinate])),
   })).check(z.maxLength(8)), []),
   /**
-   * Stairs between two storeys (v82, PL-6a, docs/57 § 2.6): from the floor of `storey` (absent:
+   * Stairs between two storeys (v83, PL-6a, docs/57 § 2.6): from the floor of `storey` (absent:
    * the ground storey) up to the floor of the one above, their first step centred on (x, z), rising
    * towards `direction`; the slab above is opened over them (a stairwell) and railed on its sides.
    */
