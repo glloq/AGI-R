@@ -60,50 +60,27 @@ export const floorPlanMarkup = `
   <dialog class="studio-modal floor-plan" data-floor-plan aria-label="Plan d’étage">
     <header class="floor-plan-head">
       <h2>Plan d’étage</h2>
-      <div class="floor-plan-presets" role="group" aria-label="Modèles de plan">
-        ${PLAN_PRESET_LIST.map(preset => `<button type="button" data-plan-preset="${preset.id}" title="${preset.summary} (remplace le plan, annulable)">${preset.label}</button>`).join('')}
-      </div>
-      <button type="button" class="icon-button has-icon" data-plan-undo aria-label="Annuler" title="Annuler (Ctrl+Z)">${icon('undo')}</button>
-      <button type="button" class="icon-button has-icon" data-plan-redo aria-label="Rétablir" title="Rétablir (Ctrl+Y)">${icon('redo')}</button>
-      <button type="button" class="icon-button has-icon" data-plan-fit aria-label="Tout voir" title="Tout voir (F)">${icon('overview')}</button>
-      <button type="button" class="icon-button" data-plan-close aria-label="Fermer le plan" title="Fermer">×</button>
+      <div class="floor-plan-storeys" role="group" aria-label="Étages" data-plan-storeys></div>
+      <span class="floor-plan-head-tools">
+        <button type="button" class="icon-button has-icon" data-plan-undo aria-label="Annuler" title="Annuler (Ctrl+Z)">${icon('undo')}</button>
+        <button type="button" class="icon-button has-icon" data-plan-redo aria-label="Rétablir" title="Rétablir (Ctrl+Y)">${icon('redo')}</button>
+        <button type="button" class="icon-button has-icon" data-plan-fit aria-label="Tout voir" title="Tout voir (F)">${icon('overview')}</button>
+        <button type="button" class="icon-button has-icon" data-plan-panel="settings" aria-pressed="false" aria-label="${PANELS.settings.label}" title="${PANELS.settings.label} du plan : hauteur, murs, grille, modèles">${icon(PANELS.settings.icon)}</button>
+        <button type="button" class="icon-button" data-plan-close aria-label="Fermer le plan" title="Fermer">×</button>
+      </span>
     </header>
     <div class="floor-plan-tools">
       <div class="floor-plan-modes" role="toolbar" aria-label="Outils du plan">
-        ${TOOL_GROUPS.map(group => `<div class="floor-plan-group" role="group"${group.label ? ` aria-label="${group.label}"><span class="floor-plan-group-label" aria-hidden="true">${group.label}</span>` : ' aria-label="Choisir">'}${group.tools.map(toolButton).join('')}</div>`).join('')}
+        ${TOOL_GROUPS.map(group => `<div class="floor-plan-group" role="group" aria-label="${group.label ?? 'Choisir'}"><span class="floor-plan-group-label" aria-hidden="true">${group.label ?? 'Choisir'}</span><div class="floor-plan-group-tools">${group.tools.map(toolButton).join('')}</div></div>`).join('')}
       </div>
-      <div class="floor-plan-storeys" role="group" aria-label="Étages" data-plan-storeys></div>
-      <div class="floor-plan-panels" role="group" aria-label="Volets du plan">
-        ${(Object.keys(PANELS) as Panel[]).map(id => `<button class="has-icon" type="button" data-plan-panel="${id}" aria-pressed="false" aria-label="${PANELS[id].label}" title="${PANELS[id].label}">${icon(PANELS[id].icon)}<span>${PANELS[id].label}</span></button>`).join('')}
+      <div class="floor-plan-panels floor-plan-group" role="group" aria-label="Niveau">
+        <span class="floor-plan-group-label" aria-hidden="true">Niveau</span>
+        <div class="floor-plan-group-tools">${(['styles', 'light'] as Panel[]).map(id => `<button class="has-icon" type="button" data-plan-panel="${id}" aria-pressed="false" aria-label="${PANELS[id].label}" title="${PANELS[id].label}">${icon(PANELS[id].icon)}<span>${PANELS[id].label}</span></button>`).join('')}</div>
       </div>
-    </div>
-    <div class="floor-plan-penbar" data-plan-penbar>
-      <span class="floor-plan-options floor-plan-doorbar" data-plan-doorbar role="group" aria-label="Ouverture">
-        <span class="floor-plan-door-picker" data-plan-door-picker></span>
-        <label class="floor-plan-inline" title="Largeur de l’ouverture, en mètres">Largeur <input data-plan-opening-width type="number" min="0.4" max="8" step="0.05" value="0.9"></label>
-        <label class="floor-plan-inline" title="Les portes à battant ou coulissantes s’ouvrent quand le robot s’approche ; décochez pour une porte commandée par un signal (interrupteur, code…)"><input type="checkbox" data-plan-auto checked> S’ouvre à l’approche</label>
-      </span>
-      <span class="floor-plan-options floor-plan-lampbar" data-plan-lampbar role="group" aria-label="Lampe à poser">
-        <span data-plan-lamp-picker></span>
-      </span>
-      <span class="floor-plan-options" data-plan-ductbar role="group" aria-label="Conduit">
-        <label class="floor-plan-inline" title="Une trappe fermée au premier point du conduit, qui s’ouvre sur un signal (à câbler dans Automatiser)"><input type="checkbox" data-plan-duct-hatch="0"> Trappe au départ</label>
-        <label class="floor-plan-inline" title="Une trappe fermée au dernier point du conduit, qui s’ouvre sur un signal"><input type="checkbox" data-plan-duct-hatch="1"> Trappe à l’arrivée</label>
-        <label class="floor-plan-inline" title="Hauteur intérieure, de 23 cm à 1,5 m : sous 30 cm R-01 n’entre pas ; jusqu’à 45 cm il se replie (M) ; au-delà il passe debout">Hauteur <input type="number" data-plan-duct-height min="23" max="150" step="1" value="34" list="plan-duct-heights"> cm</label>
-        <datalist id="plan-duct-heights">${ductHeightOptions}</datalist>
-        <label class="floor-plan-inline" title="Habillage métallique du conduit (les deux conduits d’une téléportation ont le même)">Habillage <select data-plan-duct-look>${ductLookOptions}</select></label>
-        <label class="floor-plan-inline" title="Réglettes au plafond du conduit, une par tronçon"><input type="checkbox" data-plan-duct-light checked> Lumière</label>
-        <label class="floor-plan-inline" title="Hauteur de pose : au sol, ou sur un socle jusqu’à 1 m, avec une rampe (jusqu’à 30 cm) ou des marches à chaque bouche">Posé à <select data-plan-duct-elevation>${elevationOptions}</select></label>
-      </span>
-      <span class="floor-plan-options" data-plan-pillarbar>
-        <label class="floor-plan-inline">Forme <select data-plan-pillar-shape>${pillarShapeOptions}</select></label>
-        <label class="floor-plan-inline">Côté du pilier (m) <input data-plan-pillar-size type="number" min="0.1" max="2" step="0.05" value="0.3"></label>
-      </span>
-      <span class="floor-plan-hint" data-plan-hint></span>
     </div>
     <div class="floor-plan-body">
-      <aside class="floor-plan-side" data-plan-side hidden>
-        <section data-plan-side-panel="styles" aria-label="Styles">
+      <aside class="floor-plan-side" data-plan-side aria-label="Réglages">
+        <section data-plan-side-panel="styles" hidden aria-label="Styles">
           <h3>Styles</h3>
           <p class="hint" data-plan-style-target></p>
           <label class="floor-plan-check"><input type="checkbox" data-plan-style-lights checked> Avec les lumières du style, selon la taille de la pièce</label>
@@ -113,7 +90,7 @@ export const floorPlanMarkup = `
               <span>${ROOM_THEMES[id].label}</span><small>${LIGHT_STYLES[THEME_LIGHTS[id].style]}</small></button>`).join('')}
           </div>
         </section>
-        <section data-plan-side-panel="light" aria-label="Lumière">
+        <section data-plan-side-panel="light" hidden aria-label="Lumière">
           <h3>Lumière</h3>
           <label class="floor-plan-range">Lumière ambiante <input type="range" data-plan-ambient min="0" max="2" step="0.05" value="0.9"><output data-plan-ambient-out>0.9</output></label>
           <p class="hint">Éclaire tout le niveau, partout et sans ombre. Baissez-la pour une ambiance sombre où les lampes comptent.</p>
@@ -126,18 +103,49 @@ export const floorPlanMarkup = `
           </p>
           <p class="hint">Le profil allume au plus 1 à 5 lumières à la fois : celles de la pièce du robot, puis les plus proches. Les autres gardent leur luminaire allumé.</p>
         </section>
-        <section data-plan-side-panel="settings" aria-label="Paramètres">
+        <section data-plan-side-panel="settings" hidden aria-label="Paramètres">
           <h3>Paramètres</h3>
           <label class="floor-plan-field">Hauteur sous plafond (m) <input data-plan-height type="number" min="2" max="8" step="0.1"></label>
           <label class="floor-plan-field">Épaisseur des murs (m) <input data-plan-wall type="number" min="0.05" max="0.5" step="0.01"></label>
           <label class="floor-plan-field">Grille <select data-plan-grid><option value="0.5">50 cm</option><option value="0.25">25 cm</option><option value="1">1 m</option><option value="0.1">10 cm</option></select></label>
           <p class="hint">Chaque changement se voit tout de suite sur le plan et s’annule avec Ctrl+Z.</p>
+          <h3>Repartir d’un modèle</h3>
+          <div class="floor-plan-presets" role="group" aria-label="Modèles de plan">
+            ${PLAN_PRESET_LIST.map(preset => `<button type="button" data-plan-preset="${preset.id}" title="${preset.summary} (remplace le plan, annulable)">${preset.label}</button>`).join('')}
+          </div>
         </section>
+        <section class="floor-plan-tool" data-plan-tool-panel aria-label="Réglages de l’outil">
+          <h3 data-plan-tool-title></h3>
+          <p class="floor-plan-hint" data-plan-hint></p>
+        <div class="floor-plan-penbar" data-plan-penbar>
+          <span class="floor-plan-options floor-plan-doorbar" data-plan-doorbar role="group" aria-label="Ouverture">
+            <span class="floor-plan-door-picker" data-plan-door-picker></span>
+            <label class="floor-plan-inline" title="Largeur de l’ouverture, en mètres">Largeur <input data-plan-opening-width type="number" min="0.4" max="8" step="0.05" value="0.9"></label>
+            <label class="floor-plan-inline" title="Les portes à battant ou coulissantes s’ouvrent quand le robot s’approche ; décochez pour une porte commandée par un signal (interrupteur, code…)"><input type="checkbox" data-plan-auto checked> S’ouvre à l’approche</label>
+          </span>
+          <span class="floor-plan-options floor-plan-lampbar" data-plan-lampbar role="group" aria-label="Lampe à poser">
+            <span data-plan-lamp-picker></span>
+          </span>
+          <span class="floor-plan-options" data-plan-ductbar role="group" aria-label="Conduit">
+            <label class="floor-plan-inline" title="Une trappe fermée au premier point du conduit, qui s’ouvre sur un signal (à câbler dans Automatiser)"><input type="checkbox" data-plan-duct-hatch="0"> Trappe au départ</label>
+            <label class="floor-plan-inline" title="Une trappe fermée au dernier point du conduit, qui s’ouvre sur un signal"><input type="checkbox" data-plan-duct-hatch="1"> Trappe à l’arrivée</label>
+            <label class="floor-plan-inline" title="Hauteur intérieure, de 23 cm à 1,5 m : sous 30 cm R-01 n’entre pas ; jusqu’à 45 cm il se replie (M) ; au-delà il passe debout">Hauteur <input type="number" data-plan-duct-height min="23" max="150" step="1" value="34" list="plan-duct-heights"> cm</label>
+            <datalist id="plan-duct-heights">${ductHeightOptions}</datalist>
+            <label class="floor-plan-inline" title="Habillage métallique du conduit (les deux conduits d’une téléportation ont le même)">Habillage <select data-plan-duct-look>${ductLookOptions}</select></label>
+            <label class="floor-plan-inline" title="Réglettes au plafond du conduit, une par tronçon"><input type="checkbox" data-plan-duct-light checked> Lumière</label>
+            <label class="floor-plan-inline" title="Hauteur de pose : au sol, ou sur un socle jusqu’à 1 m, avec une rampe (jusqu’à 30 cm) ou des marches à chaque bouche">Posé à <select data-plan-duct-elevation>${elevationOptions}</select></label>
+          </span>
+          <span class="floor-plan-options" data-plan-pillarbar>
+            <label class="floor-plan-inline">Forme <select data-plan-pillar-shape>${pillarShapeOptions}</select></label>
+            <label class="floor-plan-inline">Côté du pilier (m) <input data-plan-pillar-size type="number" min="0.1" max="2" step="0.05" value="0.3"></label>
+          </span>
+        </div>
+        </section>
+        <section class="floor-plan-context" data-plan-context aria-label="Élément choisi" hidden></section>
       </aside>
       <div class="floor-plan-stage" data-plan-stage>
         <ul class="floor-plan-problems" data-plan-problems role="status"></ul>
         <canvas data-plan-canvas width="960" height="540" tabindex="0" aria-label="Plan d’étage : un outil pour créer, la main pour modifier ; molette pour zoomer, clic droit pour déplacer la vue"></canvas>
-        <div class="floor-plan-context" data-plan-context hidden></div>
       </div>
     </div>
     <footer class="floor-plan-foot">

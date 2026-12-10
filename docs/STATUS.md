@@ -11,6 +11,17 @@
 - Famille « Industrie » : convoyeur, cellule de bras, bras d'atelier (décor), caisse à pousser ; la liste donne la vitesse et l'axe de chaque convoyeur (« 0,6 m/s selon x, arrêté »), les bras, robots mobiles et caisses, avec leurs commandes (« Tourne seul, sans commande » sinon).
 - Famille « Plateformes » : ascenseur, rampe, caillebotis, passerelle ; la liste donne la course de chaque ascenseur (« Monte de 0,8 m, sur commande »). Le reste de CO-4 (ressorts, toboggans, pièges, tapis pour les sauts) demande la physique du déplacement : étude à part.
 - Plus aucune famille grisée dans le rail. Studio seulement, sans changement de schéma.
+## Plan 2D : modal refait, menu de réglages à gauche (lot PL-26) (2026-12-10)
+
+Fiche : [docs/57](57-refonte-plan-2d.md) § 2.5. Maquette validée par greg (questions 90 à 93).
+
+**État : implémenté et testé (unitaire et navigateur). Non qualifié sur matériel.**
+
+- En-tête : onglets d'étages (nombre de pièces), « ＋ Ajouter un étage », annuler/rétablir/tout voir, roue dentée (Paramètres du plan, avec les modèles de plan retirés de l'en-tête), fermer.
+- Barre d'outils en grandes icônes par groupe (Choisir, Structure, Passages, Éclairage) ; Styles et Lumière à droite sous « Niveau ».
+- Menu de gauche toujours ouvert : nom, aide et réglages de l'outil choisi ; l'élément choisi y prend sa fiche (plus de fenêtre flottante). Pièce : chiffres clés, style en images, hauteurs en pastilles, sol, lumière, plinthes, ajouter porte/lampe/pilier/escalier, supprimer.
+- **Tests** : navigateur plan 2D (34), `agir-studio` plan d'étage (modèles sous la roue dentée, style en image), `maps`.
+
 
 ## Lot TF-4 : tri des expressions du visage du terminal (2026-12-10)
 

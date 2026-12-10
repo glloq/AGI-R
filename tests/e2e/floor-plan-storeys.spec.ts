@@ -11,9 +11,9 @@ test('plan : un étage ajouté au-dessus, dessiné sur le filigrane du rez-de-ch
   const plan = dialog.locator('canvas[data-plan-canvas]');
   await expect(plan).toHaveAttribute('data-plan-rooms', '1');
   const storeys = dialog.getByRole('group', { name: 'Étages' });
-  // One storey: no tabs, only « + Étage ».
-  await expect(storeys.locator('[data-plan-storey]')).toHaveCount(0);
-  await storeys.getByRole('button', { name: '+ Étage' }).click();
+  // One storey: its tab, and « Ajouter un étage ».
+  await expect(storeys.locator('[data-plan-storey]')).toHaveCount(1);
+  await storeys.getByRole('button', { name: 'Ajouter un étage' }).click();
   await expect(storeys.locator('[data-plan-storey]')).toHaveCount(2);
   await expect(storeys.getByRole('button', { name: 'Étage 1' })).toHaveAttribute('aria-pressed', 'true');
   // The new storey starts empty: a room drawn over the watermark of the ground storey (x −3..3).
