@@ -2,8 +2,8 @@
 
 Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers source (pas de la documentation). Ne pas modifier à la main.
 
-- 561 modules TypeScript, 134781 lignes.
-- Arêtes entre modules : 1748 statiques, 167 dynamiques (`import()`), 580 de types seuls (effacées au build).
+- 561 modules TypeScript, 134920 lignes.
+- Arêtes entre modules : 1751 statiques, 167 dynamiques (`import()`), 581 de types seuls (effacées au build).
 - Cycles d’imports statiques : **0**.
 - Frontières de couches franchies : **0**.
 
@@ -14,12 +14,12 @@ flowchart LR
   racine["(racine)<br/>2 modules · 89 lignes"]
   apps["apps<br/>161 modules · 48062 lignes"]
   audio["audio<br/>2 modules · 209 lignes"]
-  content["content<br/>176 modules · 35275 lignes"]
+  content["content<br/>176 modules · 35405 lignes"]
   core["core<br/>11 modules · 1186 lignes"]
   geometry["geometry<br/>13 modules · 3834 lignes"]
   loading["loading<br/>20 modules · 1102 lignes"]
   rendering["rendering<br/>112 modules · 29598 lignes"]
-  runtime["runtime<br/>64 modules · 15426 lignes"]
+  runtime["runtime<br/>64 modules · 15435 lignes"]
   racine -->|1 · 7 dyn.| apps
   racine -->|4 · 1 dyn.| loading
   apps -->|3| audio
@@ -75,12 +75,12 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 
 | Entrée | Fichier | Modules | Lignes | Atteint three |
 |---|---|---|---|---|
-| game | `game.ts` | 193 | 36480 | oui |
-| player | `apps/play.ts` | 196 | 39497 | oui |
-| lab | `apps/lab.ts` | 207 | 41874 | oui |
-| studio2d | `apps/studio.ts` | 83 | 17513 | oui |
-| benchmark | `apps/benchmark.ts` | 177 | 35097 | oui |
-| session | `apps/session.ts` | 173 | 34508 | oui |
+| game | `game.ts` | 193 | 36493 | oui |
+| player | `apps/play.ts` | 196 | 39525 | oui |
+| lab | `apps/lab.ts` | 207 | 41902 | oui |
+| studio2d | `apps/studio.ts` | 83 | 17517 | oui |
+| benchmark | `apps/benchmark.ts` | 177 | 35110 | oui |
+| session | `apps/session.ts` | 173 | 34521 | oui |
 | boot | `main.ts` | 6 | 408 | non |
 
 ## Modules les plus gros
@@ -96,7 +96,7 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | `apps/floor-plan-dialog.ts` | 1602 | 19 | 1 |
 | `apps/animation-editor/index.ts` | 1596 | 32 | 1 |
 | `apps/object-panel.ts` | 1566 | 30 | 1 |
-| `content/floor-plan.ts` | 1472 | 7 | 15 |
+| `content/floor-plan.ts` | 1487 | 7 | 15 |
 | `content/room.ts` | 1421 | 19 | 54 |
 | `runtime/terminal-engine.ts` | 1361 | 3 | 2 |
 | `apps/automation-editor/index.ts` | 1234 | 23 | 1 |

@@ -1,5 +1,19 @@
 # État du prototype AGI-R
 
+<<<<<<< HEAD
+## Complexe devient la carte crash test (2026-12-10)
+
+Demande de greg : à chaque grosse évolution, Complexe montre la nouveauté pour qu'il la teste vite ; sa logique peut changer. Règle ajoutée à AGENTS.md (« Carte Complexe : la carte crash test »).
+
+- Deux étages : escalier de l'accueil vers la « Salle de ZIA » (étage 1, pénombre). Trois écrans de ZIA (vert, ambre, bleu), convoyeur, bras d'atelier, ascenseur sur caillebotis, chemin de câbles au plafond, passe-câble au sol, bande hachurée au mur.
+- Conduits : à l'étage, un conduit monte de 40 cm (hauteur par point) et finit fermé au-dessus du conduit de la réserve : R-01 tombe dedans, dans le noir. Dans le sas, une impasse téléporte R-01 dans le conduit de la salle de ZIA. La téléportation cachée accueil → réserve ne va plus que dans ce sens.
+- Lumière : le sas passe en lumière jaune (chaude), relié à la réserve noire par une porte coulissante automatique ; la réserve garde la porte automatique du couloir ; étagère, fûts, palette et pile de cartons à pousser dans le noir.
+- Accueil élargi à 9 m (passage d'un mètre au bout haut de l'escalier), départ au nord de l'escalier. 5 grandes affiches de 50 % à 100 % de la hauteur du mur, images tirées (graine fixe) dans la bibliothèque ; 46 affiches ailleurs (51 en tout). Prises murales sur le mur est ; flèches vertes peintes dans le sas ; sprinklers générés depuis le tuyau vert du couloir.
+- Défauts trouvés par la carte et corrigés : les sprinklers servaient aussi les pièces de l'étage, à la hauteur du rez-de-chaussée (`sprinklerBranches` ne sert plus que l'étage de la conduite) ; le moniteur de ressources et l'arbre de la scène rangeaient les objets de l'étage dans la pièce du dessous (`roomAtPoint`, étages distingués) ; convertir un écran de ZIA en zone ou en bloc poussé gardait `zia` (refusé par le schéma). ; les marches d'un conduit de l'étage arrêtaient R-01 dans un conduit du rez-de-chaussée sous elles (`rampTop` ignore une rampe dont le pied est à plus de 2 m au-dessus du robot, `OTHER_STOREY`).
+- Tests du Lab qui ouvrent la carte par défaut et la rechargent (`lab-ateliers-bar`, `room-recovery`) : en CI, 25 s au lieu de 10 pour ce rechargement (Complexe plus lourde : chargement local +12 %, 27 programmes de shader au lieu de 25).
+- Mesures : 235 objets sur 250 ; budget « PC modeste » 100 % (lampes en direct 6/6 au couloir, comme avant) ; jeu 395,3 ko gz (plafond 396).
+- Tests : unitaires en entier (301 fichiers, 3 804 réussis) ; `terrain.test.ts` (rampe d'un autre étage) ; `tests/maps.test.ts` joue l'escalier, la chute et la téléportation vers l'étage ; navigateur ciblé sur les spécifications qui ouvrent Complexe.
+=======
 ## Lot Z-3 (première partie) : la boîte de messages de ZIA (2026-12-10, réponses 113 à 115)
 
 - `runtime/zia-reach.ts` : les supports de ZIA (haut-parleurs, écrans de ZIA) et celui à portée du robot : 3 m au plus, même pièce du plan, à une hauteur plausible (de 1 m sous ses pieds à 3,2 m au-dessus).
@@ -7,6 +21,7 @@
 - Un haut-parleur à portée qui parle devient un message de ZIA. Le sous-titre s'efface pendant que la boîte est ouverte. Un trait pointillé va du rond vers le haut-parleur tant qu'il parle et qu'il est dans l'image (`View.projectVisible`).
 - Diagnostic : `data-zia-box` = `état|non lus|support`. Tests : `tests/zia-screens.test.ts` (portée), `tests/e2e/zia-boite.spec.ts`. Budget du jeu : 395,9 ko, plafond passé à 397.
 - Reste pour Z-3 : dialogues et choix du programme de ZIA dans la boîte (et la saisie quand c'est permis), place de la boîte au choix de l'auteur (Z-5).
+>>>>>>> origin/main
 
 ## Plan 2D : chute d'un étage dans un conduit, repères d'étage (lot PL-6c) (2026-12-10, réponses 120, 121)
 

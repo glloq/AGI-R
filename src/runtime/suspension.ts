@@ -73,7 +73,7 @@ export function sampleTracks(entities: readonly Entity[], locate: Locate, positi
   const rightX = Math.cos(heading);
   const rightZ = -Math.sin(heading);
   // On a slope the contacts follow it; elsewhere a track over a drop hangs at full travel.
-  const onSlope = rampTop(near, locate, x, z, TRACKS.span / 2 + 0.05) > -Infinity;
+  const onSlope = rampTop(near, locate, x, z, TRACKS.span / 2 + 0.05, y) > -Infinity;
   const floor = y - (onSlope ? TRACKS.slopeReach : TRACKS.travel);
   const ceiling = y + STEP_HEIGHT;
   const halfSpan = TRACKS.span / 2;

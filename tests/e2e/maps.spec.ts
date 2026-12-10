@@ -70,7 +70,11 @@ test('Complexe : replié, R-01 passe de l’accueil à la réserve noire par le 
   // Folded up (M), in front of the mouth of the duct (x −0.8, from z 2.4 out through the south wall).
   await page.keyboard.press('m');
   await page.clock.runFor(800);
-  await goTo(page, -0.8, 1.7);
+  // Round the high end of the stairs (x −1,05), along the hall's east wall.
+  await goTo(page, -0.55, -0.9);
+  await goTo(page, -0.55, 1);
+  await goTo(page, -0.8, 1.4);
+  await goTo(page, -0.8, 2);
   // Down the duct, out of the hall, then east along the outside into the storeroom.
   await goTo(page, -0.8, 4.5);
   expect((await robotPosition(page)).z).toBeGreaterThan(4.1);

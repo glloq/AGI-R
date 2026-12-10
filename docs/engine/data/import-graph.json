@@ -1,10 +1,10 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
  "modules": 561,
- "lines": 134781,
+ "lines": 134920,
  "edges": {
-  "static": 1748,
-  "type": 580,
+  "static": 1751,
+  "type": 581,
   "dynamic": 167
  },
  "folders": [
@@ -26,7 +26,7 @@
   {
    "folder": "content",
    "modules": 176,
-   "lines": 35275
+   "lines": 35405
   },
   {
    "folder": "core",
@@ -51,7 +51,7 @@
   {
    "folder": "runtime",
    "modules": 64,
-   "lines": 15426
+   "lines": 15435
   }
  ],
  "folderEdges": [
@@ -269,7 +269,7 @@
   },
   {
    "file": "content/floor-plan.ts",
-   "lines": 1472,
+   "lines": 1487,
    "fanOut": 7,
    "fanIn": 15
   },
@@ -598,7 +598,7 @@
  "reach": {
   "game": {
    "modules": 193,
-   "lines": 36480,
+   "lines": 36493,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -798,7 +798,7 @@
   },
   "player": {
    "modules": 196,
-   "lines": 39497,
+   "lines": 39525,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1001,7 +1001,7 @@
   },
   "lab": {
    "modules": 207,
-   "lines": 41874,
+   "lines": 41902,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1215,7 +1215,7 @@
   },
   "studio2d": {
    "modules": 83,
-   "lines": 17513,
+   "lines": 17517,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1305,7 +1305,7 @@
   },
   "benchmark": {
    "modules": 177,
-   "lines": 35097,
+   "lines": 35110,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1489,7 +1489,7 @@
   },
   "session": {
    "modules": 173,
-   "lines": 34508,
+   "lines": 34521,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -8572,6 +8572,10 @@
      "kind": "static"
     },
     {
+     "to": "content/floor-plan-storeys.ts",
+     "kind": "static"
+    },
+    {
      "to": "content/room-migrations.ts",
      "kind": "static"
     },
@@ -8589,6 +8593,14 @@
     },
     {
      "to": "content/demos/demo-kit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/route-schema.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/sprinklers.ts",
      "kind": "static"
     }
    ]
@@ -9640,6 +9652,10 @@
     },
     {
      "to": "content/room-rects.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/floor-plan-storeys.ts",
      "kind": "static"
     },
     {

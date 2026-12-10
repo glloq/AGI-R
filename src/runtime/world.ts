@@ -2099,7 +2099,7 @@ export class World {
   /** Free of walls and not against the high side of a ramp. */
   private canStand(x: number, z: number) {
     return !this.collides(x, z) &&
-      rampTop(this.layers.slopes, this.locate, x, z, robotDimensions.radius) <= this.player[1] + STEP_HEIGHT + 1e-9;
+      rampTop(this.layers.slopes, this.locate, x, z, robotDimensions.radius, this.player[1]) <= this.player[1] + STEP_HEIGHT + 1e-9;
   }
 
   /**
