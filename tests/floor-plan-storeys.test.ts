@@ -205,4 +205,54 @@ describe('escalier entre deux étages (PL-6a)', () => {
     expect(Math.abs(world.player[2] - 1)).toBeLessThan(0.3);
     expect(world.player[0]).toBeGreaterThan(1.4);
   });
+
+  /** A room of 10 m with human or robot stairs rising +x from its west part, played in `mode`. */
+  function climb(stairs: Record<string, unknown>, mode: 'tall' | 'humanoid' | 'compact') {
+    const base = twoStoreys();
+    const room = base.rooms[0]!;
+    const plan = floorPlanSchema.parse({ ...base, rooms: base.rooms.map(item => ({ ...item, width: 10 })), stairs: [{ id: 'esc', x: room.x + 1, z: room.z + 1, direction: '+x', ...stairs }] });
+    expect(checkFloorPlan(plan)).toEqual([]);
+    const made = floorPlanRoom(plan, 'esc', 'Escalier');
+    const world = new World(roomSchema.parse({ ...made, settings: { ...made.settings, robotModes: { allowed: ['compact', 'tall', 'humanoid'], start: mode } } }));
+    return { plan, room, world, entity: made.entities.find(entity => entity.id === 'plan-stairs-esc')! };
+  }
+
+  it('marches humaines : 17 cm, plus court ; l’humanoïde monte, le tank reste en bas (ES-2)', () => {
+    const human = climb({ steps: 'human' }, 'humanoid');
+    expect(human.entity.riser).toBeGreaterThan(0.15);
+    expect(human.entity.riser).toBeLessThanOrEqual(0.17);
+    const robot = climb({}, 'humanoid');
+    expect(robot.entity.riser).toBeUndefined();
+    expect(human.entity.size[0]).toBeLessThan(robot.entity.size[0]);
+    const up = storeyElevation(human.plan, 1);
+    for (const [mode, reaches] of [['humanoid', true], ['tall', false]] as const) {
+      const { world, room } = climb({ steps: 'human' }, mode);
+      world.player[0] = room.x + 0.4;
+      world.player[2] = room.z + 1;
+      (world as unknown as { heading: number }).heading = -Math.PI / 2;
+      for (let i = 0; i < 400 && world.player[1] < up - 0.01; i++) world.step(1, 0, 1 / 30);
+      if (reaches) expect(world.player[1]).toBeCloseTo(up, 2);
+      else expect(world.player[1]).toBeLessThan(0.08);
+    }
+  });
+
+  it('dessous ouvert : R-01 passe sous la volée là où elle est assez haute, pas sous son pied (ES-1)', () => {
+    for (const [open, under] of [[true, true], [false, false]] as const) {
+      const { world, room, entity } = climb({ steps: 'human', open }, 'tall');
+      expect(entity.open === true).toBe(open);
+      // Across the flight (along z), 3 m up the run: the underside is far above the tank.
+      world.player[0] = room.x + 4;
+      world.player[2] = room.z + 2.6;
+      for (let i = 0; i < 120; i++) world.step(0, -1, 1 / 30);
+      expect(world.player[2] < room.z + 0.6).toBe(under);
+      expect(world.player[1]).toBeLessThan(0.08);
+    }
+    // At its foot (the underside under the tank's head), the flight still stops it.
+    const { world, room } = climb({ steps: 'human', open: true }, 'tall');
+    world.player[0] = room.x + 1.4;
+    world.player[2] = room.z + 2.6;
+    for (let i = 0; i < 120; i++) world.step(0, -1, 1 / 30);
+    expect(world.player[2]).toBeGreaterThan(room.z + 1.4);
+  });
 });
+

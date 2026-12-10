@@ -115,6 +115,8 @@ export function storeyEntities(plan: FloorPlan, build: (plan: FloorPlan, storey:
 
 /** Steepest stairs R-01 climbs (as the ducts' stairs, `DUCT_CLIMB.stairsSlope`): 1 up for 2 along. */
 export const STAIRS_SLOPE = 0.5;
+/** Human steps (lot ES-2, greg 2026-12-10): 17 cm high, 28 cm deep; only the humanoid climbs them. */
+export const HUMAN_STEP = { riser: 0.17, tread: 0.28 } as const;
 const RAIL = { height: 0.9, thickness: 0.05 } as const;
 
 export type PlanStairs = FloorPlan['stairs'][number];
@@ -124,7 +126,11 @@ export function stairsShape(plan: Pick<FloorPlan, 'height' | 'rooms'> & Partial<
   const storey = stairs.storey ?? 0;
   const bottom = storeyElevation(plan, storey);
   const rise = round(storeyElevation(plan, storey + 1) - bottom);
-  const run = round(Math.ceil(rise / STAIRS_SLOPE / 0.05 - 1e-6) * 0.05);
+  const human = stairs.steps === 'human';
+  // Human steps: as many as 17 cm allow, each 28 cm deep; robot steps: a slope of 1/2.
+  const count = Math.ceil(rise / HUMAN_STEP.riser - 1e-6);
+  const run = human ? round(count * HUMAN_STEP.tread) : round(Math.ceil(rise / STAIRS_SLOPE / 0.05 - 1e-6) * 0.05);
+  const riser = human ? round(rise / count) : undefined;
   const sign = stairs.direction[0] === '+' ? 1 : -1;
   const alongX = stairs.direction[1] === 'x';
   const [a, b] = alongX ? [stairs.x, stairs.x + sign * run] : [stairs.z, stairs.z + sign * run];
@@ -134,7 +140,7 @@ export function stairsShape(plan: Pick<FloorPlan, 'height' | 'rooms'> & Partial<
     ? { x: round(low), z: round(stairs.z - half), width: run, depth: stairs.width }
     : { x: round(stairs.x - half), z: round(low), width: stairs.width, depth: run };
   const top: readonly [number, number] = alongX ? [round(stairs.x + sign * run), stairs.z] : [stairs.x, round(stairs.z + sign * run)];
-  return { storey, bottom, rise, run, rect, top, alongX, sign };
+  return { storey, bottom, rise, run, rect, top, alongX, sign, riser };
 }
 
 /**
@@ -167,6 +173,7 @@ export function withStairs(plan: FloorPlan, entities: readonly Entity[]): Entity
     const { rect, alongX, sign } = shape;
     all.push({
       id: `plan-stairs-${stairs.id}`, label: `Escalier · ${stairs.id}`, structure: 'floor', solid: false, shape: 'stairs', slope: stairs.direction,
+      ...(shape.riser ? { riser: shape.riser } : {}), ...(stairs.open ? { open: true } : {}),
       color: '#9aa1a6', position: [round(rect.x + rect.width / 2), round(shape.bottom + shape.rise / 2), round(rect.z + rect.depth / 2)],
       size: [rect.width, shape.rise, rect.depth],
     } as Entity);

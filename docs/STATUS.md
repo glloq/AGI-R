@@ -7,6 +7,21 @@
 - Un conduit se déplace en entier à la Main (le prendre ailleurs que sur ses points) : `moveDuct`, l'arrivée des téléportations suit.
 - Jumeaux d'une téléportation : hauteur, hauteur de pose, habillage et lumière passent aux conduits reliés (`linkedDucts`, `restyleDuct`) ; avant, l'inspecteur 3D refusait (« le saut se verrait ») en laissant la case cochée. Un refus redessine maintenant l'inspecteur. « Modifier dans le plan » ouvre l'étage de l'élément.
 - Tests : `tests/floor-plan-duct-edits.test.ts`, `tests/e2e/floor-plan-duct-edits.spec.ts` (sur Complexe), suites unitaires entières.
+## Escaliers : marches humaines et dessous ouvert (lots ES-1, ES-2) (2026-12-10, réponses 160–167)
+
+- Schéma **v87** (`toV87`, identité) : `entities[].riser` (hauteur de marche, 6 cm si absent), `entities[].open` (rampe ou escalier ouvert dessous) ; `floorPlan.stairs[].steps` (`human` ou `robot`) et `.open`.
+- Moteur (`terrain.ts`) : des marches de plus de 7 cm ne se montent qu'en mode humanoïde (`extraClimb`). Pour les tanks, c'est un mur. Sous une volée ouverte, R-01 passe là où sa tête est sous la sous-face (`slopeUnderside`, 12 cm sous la ligne des nez de marche).
+- Plan 2D, fiche Escalier : « Marches » (humaines, humanoïde seul / du robot, tous les modes), « Dessous ouvert », longueur affichée. Un nouvel escalier a des marches humaines : 17 cm sur 28, environ 5,3 m pour un étage au lieu de 6,3 m.
+- Kit : flancs arrêtés à la sous-face et sous-face en pente quand c'est ouvert ; nombre de marches selon `riser`.
+- Budget du jeu : 396,9 ko, plafond passé à 398.
+- **Tests** : `floor-plan-storeys.test.ts` (l'humanoïde monte, le tank reste en bas ; passage sous la volée ouverte, pas sous son pied ni sous une volée pleine).
+
+## Escaliers et rampes allégés, « Étage seul » dans Construire (2026-12-10, retours de greg 20 h 34)
+
+- Kit : `stairs` est une peau en marches (contremarches, marches, flancs découpés, fond), 8 triangles par marche au lieu d'un pavé de 12 par marche, sans face cachée. `ramp` est une surface en bandes avec 2 flancs et un fond : 20 triangles au lieu de 96. Les marches restent alignées sur la surface du moteur (6 cm).
+- Construire, barre de la vue 3D : bouton « Étage seul » (après « Pièce seule »). Chaque clic montre l'étage suivant, puis tout revient. Les autres étages sont cachés dans l'éditeur seulement. `content/storey-view.ts` attribue chaque objet à un étage : la dalle à l'étage qu'elle porte, le plafond et l'escalier à l'étage du dessous.
+- Étude docs/74 (escalier à dessous ouvert, en Z, colimaçon carré, cage d'escalier ; questions 160–163).
+- **Tests** : `storey-view.test.ts`, `construire-etage-seul.spec.ts` (fixture `salles/etages`), ordre de la barre dans `construire-vue.spec.ts`.
 
 ## Lot P-1 : aide au saut dans la vue 3D de Construire (2026-12-10, docs/73, réponses 130–137)
 
@@ -30,6 +45,7 @@ Demande de greg : à chaque grosse évolution, Complexe montre la nouveauté pou
 - Tests du Lab qui ouvrent la carte par défaut et la rechargent (`lab-ateliers-bar`, `room-recovery`) : en CI, 25 s au lieu de 10 pour ce rechargement (Complexe plus lourde : chargement local +12 %, 27 programmes de shader au lieu de 25).
 - Mesures : 235 objets sur 250 ; budget « PC modeste » 100 % (lampes en direct 6/6 au couloir, comme avant) ; jeu 395,3 ko gz (plafond 396).
 - Tests : unitaires en entier (301 fichiers, 3 804 réussis) ; `terrain.test.ts` (rampe d'un autre étage) ; `tests/maps.test.ts` joue l'escalier, la chute et la téléportation vers l'étage ; navigateur ciblé sur les spécifications qui ouvrent Complexe.
+
 ## Lot Z-3 (première partie) : la boîte de messages de ZIA (2026-12-10, réponses 113 à 115)
 
 - `runtime/zia-reach.ts` : les supports de ZIA (haut-parleurs, écrans de ZIA) et celui à portée du robot : 3 m au plus, même pièce du plan, à une hauteur plausible (de 1 m sous ses pieds à 3,2 m au-dessus).
