@@ -12,6 +12,14 @@ const rail = (c: string, y: number, w = 2.4) => `<path d="M5 ${y}H51" stroke="${
 
 export function barrierPicture(kind: Barrier['kind'], style: Barrier['style'], c: string): string {
   if (kind === 'bumper') return svg(`${WALL}${GROUND}<rect x="4" y="17" width="48" height="6" rx="1.5" fill="${c}"/><path d="M8 20h40" stroke="#111" stroke-width="1" opacity=".45"/>`);
+  if (kind === 'paint') {
+    // A band on a wall: plain, dashed, hazard stripes or arrows.
+    const band = style === 'dashes' ? `<path d="M4 16h48" stroke="${c}" stroke-width="5" stroke-dasharray="8 5"/>`
+      : style === 'hazard' ? `<rect x="4" y="13" width="48" height="6" fill="${c}"/><path d="M4 13h48" stroke="#111" stroke-width="6" stroke-dasharray="5 5" transform="translate(0 3)"/>`
+        : style === 'arrows' ? `<path d="M6 14h9v-3l6 5-6 5v-3H6zM28 14h9v-3l6 5-6 5v-3h-9z" fill="${c}"/>`
+          : `<rect x="4" y="13" width="48" height="6" fill="${c}"/>`;
+    return svg(`${WALL}${band}`);
+  }
   if (kind === 'plinth') return svg(`${WALL}${GROUND}<rect x="4" y="26" width="48" height="4" fill="${c}"/>`);
   if (kind === 'handrail') {
     const square = style === 'square';

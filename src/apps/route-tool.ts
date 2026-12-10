@@ -1,6 +1,6 @@
 import type { Entity, RouteData } from '../content/room';
 import { routesOf, type Route } from '../content/route-schema';
-import { presetOf, ROUTE_PRESETS, type ConnectRule, type MarkingPreset, type RouteAsset, type RoutePreset } from '../content/route-presets';
+import { PAINT_PRESETS, presetOf, ROUTE_PRESETS, type ConnectRule, type MarkingPreset, type RouteAsset, type RoutePreset } from '../content/route-presets';
 import { connectMarking, connectTube, type ConnectBox, type ConnectRoom } from '../content/route-connect';
 import { surfaceHit } from '../content/tube-route';
 import { avoidLeg, fieldOf, type Field } from '../content/floor-line-avoid';
@@ -85,7 +85,7 @@ function routeName(route: Route): string {
   if (route.profile === 'floor-line') return `Marquage « ${route.id} »`;
   if (route.profile === 'pipe') return `Tuyau${route.solid ? ' solide' : ''} « ${route.id} »`;
   if (route.profile === 'glow') return `${route.kind === 'dots' ? 'Veilleuses' : 'Bandeau LED'} « ${route.id} »`;
-  if (route.profile === 'barrier') return `${({ plinth: 'Plinthe', railing: 'Rambarde', cord: 'Cordon', handrail: 'Main courante', bumper: 'Rail anti-choc' })[route.kind]} « ${route.id} »`;
+  if (route.profile === 'barrier') return `${({ plinth: 'Plinthe', railing: 'Rambarde', cord: 'Cordon', handrail: 'Main courante', bumper: 'Rail anti-choc', paint: 'Bande peinte' })[route.kind]} « ${route.id} »`;
   const kind = route.look === 'busbar' ? 'Canalisation' : route.look === 'tray' ? 'Chemin de câbles' : route.look === 'protector' ? 'Passe-câble' : route.look === 'conduit' ? 'Câble sous gaine' : route.signal ? 'Câble de signal' : 'Câble';
   return `${kind} « ${route.id} »`;
 }
@@ -336,23 +336,31 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
   function renderSide() {
     const room = host.room();
     const chosenId = lines.selected ?? tubes.selected;
-    const shownAsset = asset();
+    // A painted band (lot TR-7b) belongs to « Marquage », though the barriers' tool draws it.
+    const paint = profile === 'barrier' && (tubes.settings as { kind?: string }).kind === 'paint';
+    const shownAsset = paint ? 'marking' : asset();
     for (const button of side.querySelectorAll<HTMLButtonElement>('[data-route-tool]')) button.setAttribute('aria-pressed', String(active && button.dataset.routeTool === shownAsset));
     // The preset whose look is that of the chosen route, or of the next one.
-    const shownSettings = (shownAsset === 'marking' ? lines.settings : tubes.settings) as Record<string, unknown>;
-    const matches = (item: RoutePreset) => Object.entries(item.settings).every(([key, value]) => key === 'avoid' || shownSettings[key] === value)
+    const settingsOf = (item: RoutePreset) => (item.asset === 'marking' ? (profile === 'floor-line' ? lines.settings : {}) : profile === 'floor-line' ? {} : tubes.settings) as Record<string, unknown>;
+    const matches = (item: RoutePreset) => {
+      const shownSettings = settingsOf(item);
+      return Object.entries(item.settings).every(([key, value]) => key === 'avoid' || shownSettings[key] === value)
       && (item.asset !== 'pipe' && item.asset !== 'barrier' || Boolean(shownSettings.solid) === Boolean((item.settings as { solid?: boolean }).solid))
       && (item.asset !== 'barrier' || shownSettings.style === (item.settings as { style?: string }).style);
+    };
     modelsTitle.textContent = `Modèles · ${TOOL_NAMES[shownAsset]}`;
     // Barriers and glows as pictures of their style (lot TR-8); the others as a colour swatch.
     const pictured = shownAsset === 'barrier' || shownAsset === 'glow';
     presetBox.classList.toggle('route-presets-pictures', pictured);
-    presetBox.innerHTML = ROUTE_PRESETS[shownAsset].map(item => `<button type="button" data-route-preset="${item.id}" data-catalog-route="${item.asset}:${item.id}" aria-pressed="${matches(item)}" title="${item.label} : ${item.help}">
-      ${pictured ? pictureOf(item) : `<span class="route-swatch" style="--swatch:${presetSwatch(item)}"${item.asset === 'marking' && (item as MarkingPreset).settings.style === 'hazard' ? ' data-hazard' : ''}></span>`}<span class="route-preset-name">${item.label}</span></button>`).join('');
+    const shownPresets: readonly RoutePreset[] = shownAsset === 'marking' ? [...ROUTE_PRESETS.marking, ...PAINT_PRESETS] : ROUTE_PRESETS[shownAsset];
+    presetBox.innerHTML = shownPresets.map(item => `<button type="button" data-route-preset="${item.id}" data-catalog-route="${item.asset}:${item.id}" aria-pressed="${matches(item)}" title="${item.label} : ${item.help}">
+      ${pictured ? pictureOf(item) : `<span class="route-swatch" style="--swatch:${presetSwatch(item)}"${item.asset === 'marking' && (item as MarkingPreset).settings.style === 'hazard' || (item.settings as { style?: string }).style === 'hazard' ? ' data-hazard' : ''}></span>`}<span class="route-preset-name">${item.label}</span></button>`).join('');
     // Tool on: the model of the next route (the method stays); off: it turns the tool on with it.
     for (const button of presetBox.querySelectorAll<HTMLButtonElement>('[data-route-preset]')) button.onclick = () => {
-      if (active) usePreset(presetOf(shownAsset, button.dataset.routePreset));
-      else draw(shownAsset, button.dataset.routePreset);
+      const item = shownPresets.find(preset => preset.id === button.dataset.routePreset)!;
+      // Another tool (a painted band from the floor lines, or back): it starts with that model.
+      if (active && item.asset === asset()) usePreset(item);
+      else draw(item.asset, item.id);
     };
     // The routes of the room: choose one, or remove it.
     const routes = routesOf(room?.routes);

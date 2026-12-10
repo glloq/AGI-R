@@ -1,5 +1,11 @@
 # État du prototype AGI-R
 
+## Lot TR-7b : bandes et flèches peintes sur les murs et plafonds (2026-12-10)
+
+- Choix de greg (carte du 2026-12-10) : « Bandes et flèches peintes ». Sous « Marquage » du catalogue, après les lignes au sol : Bande murale (jaune, 1,2 m), Danger au mur (hachurée jaune et noir, 40 cm), Flèches au mur (vertes, 1,5 m), Bande au plafond (tirets blancs).
+- Une bande peinte est une bordure de sorte `paint` (styles pleine, tirets, hachurée, flèches ; couleurs vert et bleu en plus) : des quadrilatères plats collés à la face (3 mm devant), dans le maillage commun des tubes (2 triangles pour une bande pleine, aucun draw call en plus). Jamais solide, même si le fichier le dit. La fenêtre cache la sorte, la hauteur et « Solide », et règle la largeur (5, 8 ou 10 cm).
+- Schéma : même version v82 que TR-9/TR-10 (pas encore sur main). Tests : tests/paint-bands.test.ts, tests/e2e/construire-marquage-murs.spec.ts.
+
 ## Lot TR-10 (première partie) : chemins de câbles et passe-câbles au sol (2026-12-10)
 
 - « Électrique » (docs/67) : deux rendus de câble de plus, `tray` (chemin de câbles : gouttière ouverte, 6 rayons de large, bords de 1,6 rayon) et `protector` (passe-câble au sol : rampe basse de 8 rayons de large, posée sur le sol). Modèles « Chemin de câbles » (plafond, 15 cm), « Chemin de câbles mural » (murs à 2,2 m, 12 cm) et « Passe-câble au sol » (jaune, 12 cm) ; la largeur se choisit en centimètres. Rigides à angle droit comme la canalisation. Le passe-câble n'est pas signalé « sur le trajet du robot » : il est fait pour être franchi.

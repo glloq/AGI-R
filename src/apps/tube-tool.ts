@@ -25,13 +25,15 @@ const GLOW_NAMES: Record<Glow['kind'], string> = { dots: 'Veilleuses', strip: 'B
 const GLOW_SPACINGS = [0.25, 0.5, 1, 2] as const;
 const GLOW_HELP = 'Veilleuses : petits points lumineux espacés · Bandeau LED : bande lumineuse continue ; ils brillent sans éclairer (aucune lampe en plus)';
 /** Kinds of barriers (lot TR-2) and their usual heights, offered in the bar. */
-const BARRIER_NAMES: Record<Barrier['kind'], string> = { plinth: 'Plinthe', railing: 'Rambarde', cord: 'Cordon', handrail: 'Main courante', bumper: 'Rail anti-choc' };
+const BARRIER_NAMES: Record<Barrier['kind'], string> = { plinth: 'Plinthe', railing: 'Rambarde', cord: 'Cordon', handrail: 'Main courante', bumper: 'Rail anti-choc', paint: 'Bande peinte' };
 /** Names of the styles of a kind (lot TR-8): the kind's own first (absent from the room). */
-const STYLE_NAMES: Record<Barrier['kind'], string> = { plinth: 'Plinthe', railing: 'Lisses', cord: 'Corde', handrail: 'Ronde', bumper: 'Rail' };
-const BARRIER_STYLE_NAMES: Record<NonNullable<Barrier['style']>, string> = { bars: 'Barreaux', panel: 'Tôle perforée', cables: 'Câbles tendus', glass: 'Vitre', tube: 'Tube simple', frame: 'Verre feuilleté', mesh: 'Grillage', planks: 'Planches', square: 'Carrée', double: 'Double', belt: 'Sangle', chain: 'Chaîne' };
+const STYLE_NAMES: Record<Barrier['kind'], string> = { plinth: 'Plinthe', railing: 'Lisses', cord: 'Corde', handrail: 'Ronde', bumper: 'Rail', paint: 'Pleine' };
+const BARRIER_STYLE_NAMES: Record<NonNullable<Barrier['style']>, string> = { bars: 'Barreaux', panel: 'Tôle perforée', cables: 'Câbles tendus', glass: 'Vitre', tube: 'Tube simple', frame: 'Verre feuilleté', mesh: 'Grillage', planks: 'Planches', square: 'Carrée', double: 'Double', belt: 'Sangle', chain: 'Chaîne', dashes: 'Tirets', hazard: 'Hachurée', arrows: 'Flèches' };
 const BARRIER_HEIGHTS: Record<Barrier['kind'], readonly number[]> = {
-  plinth: [0.05, 0.08, 0.12, 0.2], railing: [0.5, 0.8, 1, 1.2], cord: [0.8, 0.9, 1], handrail: [0.8, 0.9, 1], bumper: [0.08, 0.12, 0.2],
+  plinth: [0.05, 0.08, 0.12, 0.2], railing: [0.5, 0.8, 1, 1.2], cord: [0.8, 0.9, 1], handrail: [0.8, 0.9, 1], bumper: [0.08, 0.12, 0.2], paint: [0.03],
 };
+/** Widths of a painted band (half-widths, m): 5, 8 and 10 cm. */
+const PAINT_RADII = [0.025, 0.04, 0.05] as const;
 const BARRIER_HELP = 'Rambarde : poteaux et lisses, le robot bute mais voit à travers · Cordon : poteaux et corde qui pend · Main courante : barre sur pattes, contre un mur · Rail anti-choc : bande épaisse contre le mur, vers 30 cm';
 
 /** What the tool needs of the editor (as « Ligne au sol », with the surfaces a click can land on). */
@@ -124,7 +126,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
   bar.innerHTML = `
     <span class="line-bar-title"><span data-tube-title>Nouveau câble</span></span>
     <span class="line-colors" role="group" aria-label="Couleur" data-tube-colors></span>
-    <select data-tube-kind aria-label="Sorte de bordure" title="${BARRIER_HELP}">${BARRIER_KINDS.map(kind => `<option value="${kind}"${kind === 'plinth' ? ' hidden' : ''}>${BARRIER_NAMES[kind]}</option>`).join('')}</select>
+    <select data-tube-kind aria-label="Sorte de bordure" title="${BARRIER_HELP}">${BARRIER_KINDS.map(kind => `<option value="${kind}"${kind === 'plinth' || kind === 'paint' ? ' hidden' : ''}>${BARRIER_NAMES[kind]}</option>`).join('')}</select>
     <span class="tube-styles" role="group" aria-label="Style de la bordure" data-tube-styles></span>
     <select data-tube-glow aria-label="Sorte de balisage" title="${GLOW_HELP}">${GLOW_KINDS.map(kind => `<option value="${kind}">${GLOW_NAMES[kind]}</option>`).join('')}</select>
     <select data-tube-height aria-label="Hauteur de la bordure" title="Hauteur de la bordure"></select>
@@ -339,11 +341,12 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
       for (const button of colors.querySelectorAll<HTMLButtonElement>('[data-tube-color]')) button.onclick = () => apply({ color: button.dataset.tubeColor });
     }
     for (const button of colors.querySelectorAll<HTMLButtonElement>('[data-tube-color]')) button.setAttribute('aria-pressed', String(button.dataset.tubeColor === settings.color));
+    const paint = settings.profile === 'barrier' && settings.kind === 'paint';
     const look = settings.profile === 'cable' ? settings.look : settings.profile;
-    const radii = [...RADII[look]];
+    const radii = paint ? [...PAINT_RADII] : [...RADII[look]];
     if (!radii.includes(settings.radius)) radii.push(settings.radius);
-    radiusSelect.innerHTML = radii.sort((a, b) => a - b).map(value => `<option value="${value}"${value === settings.radius ? ' selected' : ''}>${look === 'busbar' ? section(value) : look === 'tray' ? `${Math.round(value * 2 * TRAY.half * 100)} cm de large` : look === 'protector' ? `${Math.round(value * 2 * PROTECTOR.half * 100)} cm de large` : size(value)}</option>`).join('');
-    radiusSelect.title = radiusSelect.ariaLabel = look === 'tray' || look === 'protector' ? 'Largeur' : look === 'busbar' ? 'Section' : look === 'barrier' ? 'Épaisseur des poteaux et barres' : look === 'glow' ? 'Taille des veilleuses ou largeur du bandeau' : 'Diamètre';
+    radiusSelect.innerHTML = radii.sort((a, b) => a - b).map(value => `<option value="${value}"${value === settings.radius ? ' selected' : ''}>${paint ? `${Math.round(value * 200)} cm de large` : look === 'busbar' ? section(value) : look === 'tray' ? `${Math.round(value * 2 * TRAY.half * 100)} cm de large` : look === 'protector' ? `${Math.round(value * 2 * PROTECTOR.half * 100)} cm de large` : size(value)}</option>`).join('');
+    radiusSelect.title = radiusSelect.ariaLabel = paint || look === 'tray' || look === 'protector' ? 'Largeur' : look === 'busbar' ? 'Section' : look === 'barrier' ? 'Épaisseur des poteaux et barres' : look === 'glow' ? 'Taille des veilleuses ou largeur du bandeau' : 'Diamètre';
     glowSelect.hidden = kind !== 'glow';
     spacingSelect.hidden = !(settings.profile === 'glow' && settings.kind === 'dots');
     if (settings.profile === 'glow') {
@@ -353,6 +356,8 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     }
     lookSelect.hidden = kind !== 'cable';
     kindSelect.hidden = heightSelect.hidden = styleBox.hidden = kind !== 'barrier';
+    // A painted band (lot TR-7b) is chosen in « Marquage »: neither a kind nor a height of its own.
+    if (paint) kindSelect.hidden = heightSelect.hidden = true;
     if (settings.profile === 'barrier') {
       // Plinths belong to the room in the floor plan (greg, 2026-12-09): offered only to an old route that is one.
       kindSelect.querySelector<HTMLOptionElement>('option[value="plinth"]')!.hidden = settings.kind !== 'plinth';
@@ -378,7 +383,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     if (settings.profile === 'cable') lookSelect.value = settings.look;
     sagLabel.hidden = look !== 'bare';
     clampsLabel.hidden = kind !== 'pipe';
-    solidLabel.hidden = kind === 'cable' || kind === 'glow';
+    solidLabel.hidden = kind === 'cable' || kind === 'glow' || paint;
     // A main pipe generates its sprinklers (lot TR-9); a branch says where it comes from.
     const generated = tube?.profile === 'pipe' ? tube.from : undefined;
     sprinklersBox.hidden = !(tube && tube.profile === 'pipe' && !generated);

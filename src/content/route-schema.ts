@@ -45,20 +45,22 @@ export const CABLE_COLORS = ['black', 'grey', 'red', 'blue', 'yellow', 'earth'] 
 export const CABLE_LOOKS = ['bare', 'conduit', 'busbar', 'tray', 'protector'] as const;
 export const PIPE_COLORS = ['green', 'red', 'yellow', 'blue', 'grey', 'orange', 'metal'] as const;
 /** Kinds of barriers (docs/60 § 6): what is generated along the points. */
-export const BARRIER_KINDS = ['plinth', 'railing', 'cord', 'handrail', 'bumper'] as const;
+/** (v82, lot TR-7b) `paint`: a band painted on a wall or a ceiling (its points on it), not solid. */
+export const BARRIER_KINDS = ['plinth', 'railing', 'cord', 'handrail', 'bumper', 'paint'] as const;
 /**
  * Styles of barriers (v79, lot TR-8, docs/67): absent, the kind's first look (railing: rails;
  * cord: a rope; handrail: a round rail). Railing: `bars`, `panel` (perforated sheet), `cables`,
  * `glass`, `tube` (top rail alone), `frame` (laminated glass in a frame), `mesh` (wire mesh),
- * `planks` (wooden boards); handrail: `square`, `double`; cord: `belt`, `double`, `chain`.
+ * `planks` (wooden boards); handrail: `square`, `double`; cord: `belt`, `double`, `chain`; paint
+ * (v82, lot TR-7b): `dashes`, `hazard` (stripes of its colour and black), `arrows` (painted arrows).
  */
-export const BARRIER_STYLES = ['bars', 'panel', 'cables', 'glass', 'tube', 'frame', 'mesh', 'planks', 'square', 'double', 'belt', 'chain'] as const;
+export const BARRIER_STYLES = ['bars', 'panel', 'cables', 'glass', 'tube', 'frame', 'mesh', 'planks', 'square', 'double', 'belt', 'chain', 'dashes', 'hazard', 'arrows'] as const;
 /** The styles each kind may take (the first, absent from the room, is the kind's own). */
 export const BARRIER_KIND_STYLES = {
-  plinth: [], railing: ['bars', 'panel', 'cables', 'glass', 'tube', 'frame', 'mesh', 'planks'], cord: ['belt', 'double', 'chain'], handrail: ['square', 'double'], bumper: [],
+  plinth: [], railing: ['bars', 'panel', 'cables', 'glass', 'tube', 'frame', 'mesh', 'planks'], cord: ['belt', 'double', 'chain'], handrail: ['square', 'double'], bumper: [], paint: ['dashes', 'hazard', 'arrows'],
 } as const satisfies Record<(typeof BARRIER_KINDS)[number], readonly (typeof BARRIER_STYLES)[number][]>;
 /** Colours of barriers: painted metal, bare metal and wood. */
-export const BARRIER_COLORS = ['grey', 'black', 'white', 'yellow', 'red', 'metal', 'wood'] as const;
+export const BARRIER_COLORS = ['grey', 'black', 'white', 'yellow', 'red', 'metal', 'wood', 'green', 'blue'] as const;
 /** Kinds of glowing lines (docs/60 § 7): spaced night lights, or a continuous LED strip. */
 export const GLOW_KINDS = ['dots', 'strip'] as const;
 /** Colours of glowing lines: LED colours. */
