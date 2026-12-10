@@ -47,8 +47,10 @@ const DIST = 'dist';
  * 393 → 394: GR-11 with TF-2 (animated terminal face) on main (393.3 measured).
  * 394 → 395: lot GR-12 (docs/61 § 11), the light kept on its storey and the storey above cut away
  *   (394.1 measured; the editor's storey module is not loaded).
+ * 395 → 396: lot Z-2 (docs/72), the face of ZIA on the screens of the kit (395.3 measured; greg
+ *   2026-12-10: the game may grow towards 1 MB while his old PC keeps up).
  */
-export const GAME_BUDGET = { target: 350, ceiling: 395 };
+export const GAME_BUDGET = { target: 350, ceiling: 396 };
 
 const gz = path => gzipSync(readFileSync(path), { level: 9 }).byteLength;
 const kb = bytes => Math.round(bytes / 102.4) / 10;

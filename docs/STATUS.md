@@ -5,7 +5,7 @@
 - Schéma **v86** (`toV86`, identité) : `entities[].zia` `{ tint: green|amber|blue, gaze, react }`, refusé hors des écrans du kit. Écrans : moniteur, meuble télé, moniteur de surveillance, écran de visioconférence, écran de réservation, mur d'écrans (écran du milieu) ; vitre de chacun dans `content/zia-screens.ts` (aussi lue par `screenFace`).
 - Rendu : même écran que la console (`ConsoleScreen`) sur la vitre, canevas de 96 px de haut à la largeur du format (64 à 256), teinte de ZIA ; visage animé (TF-1) chargé à la demande. `runtime/zia-screen.ts` : au repos elle cligne toutes les 4 s ; robot devant à moins de 3 m → « friendly » ; ses yeux suivent la tête du robot par pas de 0,5 (repeint seulement quand il en franchit un). Au plus 3 visages bougent à la fois (les plus proches, à moins de 6 m) ; les autres gardent leur image. Un écran de ZIA n'est plus fusionné dans le décor statique (son propre objet).
 - Lab : section « ZIA » de l'inspecteur sur ces écrans (afficher, teinte en pastilles, suit des yeux, réagit) ; rail › « Écrans et machines » : « Écran de ZIA », « Grand écran de ZIA » ; la liste marque « ZIA · teinte ».
-- Tests : `tests/zia-screens.test.ts`, `tests/e2e/zia-ecrans.spec.ts`. Budget du jeu : 395 ko (plafond 395).
+- Tests : `tests/zia-screens.test.ts`, `tests/e2e/zia-ecrans.spec.ts`. Budget du jeu : 395,3 ko, plafond passé à 396 (greg : le jeu peut grandir vers 1 Mo).
 
 ## Lot Z-1 : l'IA s'appelle ZIA (2026-12-10, réponse 110 de greg)
 
