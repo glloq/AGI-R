@@ -241,6 +241,8 @@ function kindOf(entity: Convertible, kind: MeshKind, boxes?: readonly Collider[]
       next = { ...next, solid: false, mechanism: { type: 'zone' } };
       delete next.mesh;
       delete next.castShadow;
+      // A zone shows nothing: no face of ZIA on it (Complexe, 2026-12-10, the crash test map).
+      delete (next as { zia?: unknown }).zia;
       return next;
     case 'simple':
       next = withMesh({ ...next, solid: true }, { geometric: undefined, lod: undefined });
@@ -265,6 +267,8 @@ export function toLod(entity: Convertible, lod: Exclude<CollisionLod, 'none'>, b
 /** Static decor becomes a block the robot pushes (dynamic), and back (pure). */
 export function toPhysics(entity: Convertible, mode: 'static' | 'dynamic', weight = 10): Convertible {
   const rest = boxless(entity);
+  // A pushed block carries no face of ZIA (the schema keeps her to the kit's still screens).
+  if (mode === 'dynamic') delete (rest as { zia?: unknown }).zia;
   if (mode === 'dynamic') return fitted(withMesh({ ...rest, solid: true, mechanism: { type: 'push-block', weight } }, { geometric: undefined, lod: undefined }));
   if (entity.mechanism?.type !== 'push-block') return entity;
   const next = { ...rest };

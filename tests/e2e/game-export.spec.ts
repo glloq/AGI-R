@@ -5,13 +5,16 @@ import { faceTowards, goTo, openFiles } from './helpers';
 
 test('carte Complexe exportée pour le jeu : fichier réduit, rouvert puis joué avec les mêmes noms de commandes', async ({ page }) => {
   // Three loads of the level (Studio, the file in edition, then in play) and a walk: 25 to 29 s
-  // of the default 30 s before any other test shared the processor.
-  test.setTimeout(process.env.CI ? 120_000 : 60_000);
+  // of the default 30 s before any other test shared the processor; 78 to 121 s on a slow CI
+  // runner (2026-12-10), Complexe growing with each big change (AGENTS.md).
+  test.setTimeout(process.env.CI ? 240_000 : 90_000);
+  // Each load of Complexe (its shaders prepared again) may take well over the 10 s of an expect.
+  const load = { timeout: 45_000 };
   // Fake timers from the start, flowing in real time until the walk: `goTo` steps a paused clock.
   await page.clock.install({ time: new Date('2026-12-05T12:00:00Z') });
   await page.goto('./?page=studio&scene=complexe');
   const canvas = page.locator('canvas[data-robot-model]');
-  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/, load);
   const exporting = await openFiles(page, 'Exporter');
   const pending = page.waitForEvent('download');
   await exporting.getByRole('button', { name: 'Exporter pour le jeu' }).click();
@@ -29,10 +32,10 @@ test('carte Complexe exportée pour le jeu : fichier réduit, rouvert puis joué
   // Opened again as a level file, then played: the switch keeps its name in the prompt.
   const loading = await openFiles(page, 'Charger');
   await loading.getByLabel('Ouvrir un fichier de niveau').setInputFiles({ name: 'complexe-jeu.json', mimeType: 'application/json', buffer: Buffer.from(text) });
-  await expect(page.locator('[data-edit-status]')).toContainText('ouverte en édition');
+  await expect(page.locator('[data-edit-status]')).toContainText('ouverte en édition', load);
   await page.locator('[data-edit-mode]').click();
-  await expect(page.locator('[data-sandbox-editor]')).toBeHidden();
-  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await expect(page.locator('[data-sandbox-editor]')).toBeHidden(load);
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/, load);
   await canvas.focus();
   // The same walk as the map test (tests/e2e/maps.spec.ts), on a paused clock as there: the
   // switch is offered by its name.
@@ -44,5 +47,10 @@ test('carte Complexe exportée pour le jeu : fichier réduit, rouvert puis joué
   await page.keyboard.press('e');
   await page.clock.runFor(500);
   // Its reaction (labels of reactions are not written: they never show) still opens the corridor.
-  await expect(page.locator('.announcement-message')).toContainText('Le couloir s’ouvre');
+  // The clock is paused: each try runs it a little, so a late reaction still shows.
+  await expect.poll(async () => {
+    const text = await page.locator('.announcement-message').textContent() ?? '';
+    if (!text.includes('Le couloir s’ouvre')) await page.clock.runFor(250);
+    return text;
+  }, { timeout: 30_000, intervals: [50] }).toContain('Le couloir s’ouvre');
 });

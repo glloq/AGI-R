@@ -131,12 +131,21 @@ export function groundContact(entities: readonly Entity[], locate: Locate, x: nu
   return out;
 }
 
-/** Highest ramp or stairs surface under the footprint: a high edge must be climbed, not crossed sideways. */
-export function rampTop(entities: readonly Entity[], locate: Locate, x: number, z: number, radius: number) {
+/**
+ * A ramp or stairs whose foot is this far above the robot's floor is on another storey (storeys
+ * are 2 m apart at least): neither ground nor an edge to climb for it (Complexe, 2026-12-10: the
+ * steps inside a duct upstairs stopped R-01 in a duct of the ground storey under them).
+ */
+export const OTHER_STOREY = 2;
+
+/** Highest ramp or stairs surface under the footprint: a high edge must be climbed, not crossed sideways. Slopes of a storey above `floor` (when given) are left out. */
+export function rampTop(entities: readonly Entity[], locate: Locate, x: number, z: number, radius: number, floor = Infinity) {
   let top = -Infinity;
   for (const entity of entities) {
     if (!isSlope(entity)) continue;
-    const surface = surfaceUnder(entity, locate(entity), x, z, radius);
+    const at = locate(entity);
+    if (at[1] - entity.size[1] / 2 > floor + OTHER_STOREY) continue;
+    const surface = surfaceUnder(entity, at, x, z, radius);
     if (surface !== undefined) top = Math.max(top, surface);
   }
   return top;

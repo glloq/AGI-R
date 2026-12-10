@@ -2,7 +2,7 @@ import { DOOR_LOOK_SPECS, doorLook, ROOM_LIGHT_MODES, type RoomLightMode, doorLo
 import { DUCT_DECK, ductEnds, ductEntities, ductFootprint, ductProblem, ductRamps, junctionAt, portalEntities, portalPlacement, wallHoles, type DuctSurroundings } from './floor-plan-ducts';
 import { kitColors } from './asset-kit';
 import { FRAME_SIZES, frameFor } from './opening-frame';
-import { crossStoreyProblems, fallRoofHoles, stairsShape, storeyCount, storeyEntities, storeyLabel, storeyPlan, withStairs, withStoreyFalls, withStoreyPortals } from './floor-plan-storeys';
+import { crossStoreyProblems, fallRoofHoles, stairsShape, storeyCount, storeyElevation, storeyEntities, storeyLabel, storeyPlan, withStairs, withStoreyFalls, withStoreyPortals } from './floor-plan-storeys';
 import { area, bounds, connected, contains, intersection, normalize, subtractAll, type Rect } from './plan-rects';
 import { currentRoomSchema, floorPlanSchema, ROOM_SCHEMA_VERSION, STANDARD_LIGHTING, type Entity, type FloorPlan, type FloorPlanInput, type Room } from './room';
 
@@ -79,6 +79,21 @@ export const roomArea = (room: PlanRoom) => roomRects(room).reduce((sum, item) =
 /** The room strictly containing a point of the ground, if any. */
 export function roomAt(plan: Pick<FloorPlan, 'rooms'>, x: number, z: number) {
   return plan.rooms.find(room => roomRects(room).some(item => contains(item, x, z)));
+}
+
+/**
+ * The room at a point of the world, storeys told apart (Complexe, 2026-12-10: the screens of a
+ * room upstairs were counted in the hall under it): the room of the highest storey whose floor is
+ * under the point (15 cm of margin for its slab) that holds (x, z), else of a storey below.
+ */
+export function roomAtPoint(plan: Pick<FloorPlan, 'rooms' | 'height'> & Partial<Pick<FloorPlan, 'storeys'>>, x: number, y: number, z: number) {
+  if (storeyCount(plan) < 2) return roomAt(plan, x, z);
+  for (let storey = storeyCount(plan) - 1; storey >= 0; storey--) {
+    if (storey && storeyElevation(plan, storey) > y + 0.15) continue;
+    const found = plan.rooms.find(room => (room.storey ?? 0) === storey && roomRects(room).some(item => contains(item, x, z)));
+    if (found) return found;
+  }
+  return undefined;
 }
 
 /** Every room edge as a line with its range: 'x' edges (north, south), 'z' edges (west, east). */

@@ -1,4 +1,4 @@
-import { roomAt } from './floor-plan';
+import { roomAtPoint } from './floor-plan';
 import type { Entity, Room } from './room';
 
 /** One room of the floor plan as a group of the scene tree: its structure and what is in it. */
@@ -11,11 +11,11 @@ export interface RoomGroup {
 
 /** Rooms a wall faces (the rooms just outside its side faces). */
 function facedRooms(plan: NonNullable<Room['floorPlan']>, entity: Entity) {
-  const [x, , z] = entity.position;
+  const [x, y, z] = entity.position;
   const [w, , d] = entity.size;
   const points = [[x, z - d / 2 - 0.02], [x, z + d / 2 + 0.02], [x - w / 2 - 0.02, z], [x + w / 2 + 0.02, z]] as const;
   return new Set(points.flatMap(([px, pz]) => {
-    const room = roomAt(plan, px, pz);
+    const room = roomAtPoint(plan, px, y, pz);
     return room ? [room.id] : [];
   }));
 }
@@ -35,7 +35,7 @@ export function planRoomGroups(room: Pick<Room, 'entities' | 'floorPlan'>) {
   for (const entity of room.entities) {
     if (entity.structure === 'floor' || entity.structure === 'ceiling') {
       // A floor or ceiling lies over one rectangle of its room (a composite room has several).
-      const id = roomAt(plan, entity.position[0], entity.position[2])?.id;
+      const id = roomAtPoint(plan, entity.position[0], entity.position[1], entity.position[2])?.id;
       if (id) owner.set(entity.id, id);
     } else if (entity.structure) {
       const faced = facedRooms(plan, entity);
@@ -52,7 +52,7 @@ export function planRoomGroups(room: Pick<Room, 'entities' | 'floorPlan'>) {
       const found = contentRoom(parent, depth + 1);
       if (found) return found;
     }
-    return roomAt(plan, entity.position[0], entity.position[2])?.id;
+    return roomAtPoint(plan, entity.position[0], entity.position[1], entity.position[2])?.id;
   };
   for (const entity of room.entities) {
     if (entity.structure) continue;
@@ -101,5 +101,5 @@ export function roomOfPoint(room: Pick<Room, 'entities' | 'floorPlan'>, entityId
     const found = planRoomGroups(room)?.groups.find(item => item.members.includes(entityId));
     if (found) return found.id;
   }
-  return point ? roomAt(plan, point[0]!, point[2]!)?.id : undefined;
+  return point ? roomAtPoint(plan, point[0]!, point[1] ?? 0, point[2]!)?.id : undefined;
 }

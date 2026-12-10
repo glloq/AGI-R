@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { createClosedRoom } from '../src/content/room-builder';
 import { replay } from '../src/runtime/replay';
 import { World } from '../src/runtime/world';
-import { surfaceUnder } from '../src/runtime/terrain';
+import { OTHER_STOREY, rampTop, surfaceUnder } from '../src/runtime/terrain';
 
 const shell = createClosedRoom('terrain', 'Terrain', { width: 6, depth: 6, height: 2.4 });
 /** Ramp rising towards -Z onto a 0.3 m platform at the north side. */
@@ -134,4 +134,13 @@ test('le schéma refuse un escalier trop raide, solide ou sans sens de montée',
   expect(() => roomSchema.parse(withStairs({ shape: 'stairs' }))).toThrow(/pente/);
   expect(() => roomSchema.parse({ ...stairsRoom, entities: [...stairsRoom.entities.map(entity => entity.id === 'stairs' ? { ...entity, solid: true } : entity)] })).toThrow(/surface de marche/);
   expect(roomSchema.safeParse(stairsRoom).success).toBe(true);
+});
+
+test('une rampe ou des marches d’un étage au-dessus ne sont ni sol ni bord à gravir pour le robot dessous (Complexe, 2026-12-10)', () => {
+  const steps = { id: 'haut', label: 'Marches', position: [0, 3.41, 0], size: [1, 0.3, 0.6], color: '#888', solid: false, shape: 'ramp', slope: '+x' } as never;
+  const locate = (entity: { position: [number, number, number] }) => entity.position;
+  expect(rampTop([steps], locate as never, 0, 0, 0.2)).toBeGreaterThan(3);
+  expect(rampTop([steps], locate as never, 0, 0, 0.2, 0)).toBe(-Infinity);
+  expect(rampTop([steps], locate as never, 0, 0, 0.2, 3.26)).toBeGreaterThan(3);
+  expect(OTHER_STOREY).toBeGreaterThan(0.4);
 });

@@ -1,7 +1,7 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 562,
- "lines": 135030,
+ "modules": 561,
+ "lines": 134920,
  "edges": {
   "static": 1751,
   "type": 581,
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 161,
-   "lines": 48129
+   "lines": 48062
   },
   {
    "folder": "audio",
@@ -26,7 +26,7 @@
   {
    "folder": "content",
    "modules": 176,
-   "lines": 35275
+   "lines": 35405
   },
   {
    "folder": "core",
@@ -46,12 +46,12 @@
   {
    "folder": "rendering",
    "modules": 112,
-   "lines": 29629
+   "lines": 29598
   },
   {
    "folder": "runtime",
-   "modules": 65,
-   "lines": 15577
+   "modules": 64,
+   "lines": 15435
   }
  ],
  "folderEdges": [
@@ -114,7 +114,7 @@
   {
    "from": "apps",
    "to": "runtime",
-   "static": 65,
+   "static": 64,
    "type": 30,
    "dynamic": 1
   },
@@ -199,7 +199,7 @@
    "from": "runtime",
    "to": "content",
    "static": 55,
-   "type": 52,
+   "type": 51,
    "dynamic": 1
   },
   {
@@ -227,20 +227,20 @@
   },
   {
    "file": "rendering/view.ts",
-   "lines": 2117,
+   "lines": 2086,
    "fanOut": 56,
    "fanIn": 1
   },
   {
    "file": "apps/session.ts",
-   "lines": 1826,
+   "lines": 1787,
    "fanOut": 51,
    "fanIn": 6
   },
   {
    "file": "apps/sandbox-editor.ts",
-   "lines": 1790,
-   "fanOut": 37,
+   "lines": 1762,
+   "fanOut": 36,
    "fanIn": 1
   },
   {
@@ -269,7 +269,7 @@
   },
   {
    "file": "content/floor-plan.ts",
-   "lines": 1472,
+   "lines": 1487,
    "fanOut": 7,
    "fanIn": 15
   },
@@ -598,7 +598,7 @@
  "reach": {
   "game": {
    "modules": 193,
-   "lines": 36550,
+   "lines": 36493,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -798,7 +798,7 @@
   },
   "player": {
    "modules": 196,
-   "lines": 39567,
+   "lines": 39525,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1001,7 +1001,7 @@
   },
   "lab": {
    "modules": 207,
-   "lines": 41944,
+   "lines": 41902,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1215,7 +1215,7 @@
   },
   "studio2d": {
    "modules": 83,
-   "lines": 17513,
+   "lines": 17517,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1305,7 +1305,7 @@
   },
   "benchmark": {
    "modules": 177,
-   "lines": 35167,
+   "lines": 35110,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1489,7 +1489,7 @@
   },
   "session": {
    "modules": 173,
-   "lines": 34578,
+   "lines": 34521,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -5986,10 +5986,6 @@
      "kind": "static"
     },
     {
-     "to": "runtime/jump-reach.ts",
-     "kind": "static"
-    },
-    {
      "to": "apps/studio-markup.ts",
      "kind": "static"
     },
@@ -8576,6 +8572,10 @@
      "kind": "static"
     },
     {
+     "to": "content/floor-plan-storeys.ts",
+     "kind": "static"
+    },
+    {
      "to": "content/room-migrations.ts",
      "kind": "static"
     },
@@ -8593,6 +8593,14 @@
     },
     {
      "to": "content/demos/demo-kit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/route-schema.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/sprinklers.ts",
      "kind": "static"
     }
    ]
@@ -9644,6 +9652,10 @@
     },
     {
      "to": "content/room-rects.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/floor-plan-storeys.ts",
      "kind": "static"
     },
     {
@@ -13462,23 +13474,6 @@
     {
      "to": "runtime/checkpoint-legacy.ts",
      "kind": "dynamic"
-    }
-   ]
-  },
-  {
-   "file": "runtime/jump-reach.ts",
-   "imports": [
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    },
-    {
-     "to": "runtime/robot.ts",
-     "kind": "static"
-    },
-    {
-     "to": "runtime/terrain.ts",
-     "kind": "static"
     }
    ]
   },
