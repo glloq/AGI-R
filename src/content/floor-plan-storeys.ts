@@ -165,6 +165,8 @@ export function withStairs(plan: FloorPlan, entities: readonly Entity[]): Entity
     // A stairwell (lot ES-3) opens the slabs over its inside only: its walls stand through them.
     const hole = shape.cage ? shape.cage.inside : shape.rect;
     const cut: Entity[] = [];
+    // A slab cut by two stairs: the pieces of the second take its id too, so that none repeats.
+    const taken = new Set(all.map(entity => entity.id));
     for (const entity of all) {
       const [x, y, z] = entity.position;
       const [w, h, d] = entity.size;
@@ -175,7 +177,7 @@ export function withStairs(plan: FloorPlan, entities: readonly Entity[]): Entity
         continue;
       }
       subtractAll([box], [hole]).forEach((piece, index) => cut.push({
-        ...entity, id: index ? `${entity.id}-t${index + 1}` : entity.id,
+        ...entity, id: !index ? entity.id : taken.has(`${entity.id}-t${index + 1}`) ? `${entity.id}-${stairs.id}-t${index + 1}` : `${entity.id}-t${index + 1}`,
         position: [round(piece.x + piece.width / 2), y, round(piece.z + piece.depth / 2)], size: [round(piece.width), h, round(piece.depth)],
       } as Entity));
     }
@@ -268,6 +270,8 @@ export function withStoreyFalls(plan: FloorPlan, entities: Entity[]): Entity[] {
   for (const fall of falls) {
     const { hole, top, bottom } = fall;
     const cut: Entity[] = [];
+    // A slab cut by two stairs: the pieces of the second take its id too, so that none repeats.
+    const taken = new Set(all.map(entity => entity.id));
     for (const entity of all) {
       const [x, y, z] = entity.position;
       const [w, h, d] = entity.size;

@@ -117,7 +117,8 @@ describe('Complexe, carte crash test (étages, conduits, ZIA, tracés)', () => {
   it('a un escalier vers l’étage de ZIA, une chute vers la réserve et une téléportation du sas vers l’étage', () => {
     const room = complexeRoom();
     const plan = floorPlanSchema.parse(complexePlan());
-    expect(plan.stairs).toHaveLength(1);
+    // Stairs for the humanoid, and a stairwell of the tank (ES-3) on moving belts (ES-5).
+    expect(plan.stairs.map(stairs => stairs.steps ?? 'robot')).toEqual(['robot', 'switchback']);
     expect(room.entities.some(entity => entity.id.startsWith('plan-stairs'))).toBe(true);
     expect(storeyFall(plan, plan.portals.find(portal => portal.id === 'chute-reserve')!)).toBeDefined();
     expect(room.entities.some(entity => entity.id === 'plan-fall-chute-reserve')).toBe(true);

@@ -595,7 +595,7 @@ export function signalOrder(
 }
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
-export const ROOM_LIMITS = { entities: 250, links: 150 } as const;
+export const ROOM_LIMITS = { entities: 280, links: 150 } as const;
 export const ROOM_SCHEMA_VERSION = 89;
 /** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
 export const MAX_LEVEL_PALETTE = 16;
@@ -824,7 +824,7 @@ export type FloorPlanInput = z.input<typeof floorPlanSchema>;
  * Routes of the level (v55, docs/54 and docs/55): floor lines, cables and pipes. The room checks
  * only their id and profile; the schema of each profile is in `route-schema.ts`, read by the
  * module that draws them and by the Studio, so that it stays out of the game's first download
- * (ADR 0131). Routes are not entities: they use none of the 250 objects of a room.
+ * (ADR 0131). Routes are not entities: they use none of the 280 objects of a room.
  * `bodies` (v61, docs/55 § 8.3): the collision boxes of a solid pipe, computed by the Studio from
  * its points; the game reads them here, the only part of a route it checks.
  */

@@ -54,7 +54,8 @@ export const COMPLEXE_CODE = '4127';
  *     z  5 └──────────┴──────────┘
  *        x 0          6          12      (Accueil: x −9..0, z −3..4, stairs up)
  *
- *  Storey 1: « Salle de ZIA », x −9..2, z −3..4 (over the hall), reached by the stairs.
+ *  Storey 1: « Salle de ZIA », x −9..2, z −3..4 (over the hall), reached by the stairs (humanoid)
+ *  or by the tank's stairwell (switchbacks, x −4.6..−1, z −3..−1.4).
  *
  * Ducts: the hall's duct leads into the storeroom's twin (hidden teleport, one way); another
  * (PL-18) leaves the hall through its south wall and enters the storeroom. Upstairs, a duct leaves
@@ -77,7 +78,9 @@ export function complexePlan(): FloorPlanInput {
       { id: 'porte-reserve-sas', x: 6, z: 1, kind: 'sliding', width: 1, look: 'airlock' },
     ],
     // Stairs from the hall up to ZIA's room (PL-6a): 6,55 m of steps, the slab opened over them.
-    stairs: [{ id: 'escalier', x: -7.6, z: -0.2, direction: '+x', width: 1 }],
+    // and a stairwell of the tank (ES-3) by the corridor door, in switchbacks on moving belts (ES-5):
+    // E in front of its way in folds R-01 up (ES-4).
+    stairs: [{ id: 'escalier', x: -7.6, z: -0.2, direction: '+x', width: 1 }, { id: 'cage', x: -1, z: -2.55, direction: '-x', width: 1, steps: 'switchback', belt: true }],
     // Twin ducts of the same shape (down, across, down): the hall's leads into the storeroom's.
     ducts: [
       { id: 'conduit-accueil', points: [[-7.4, 3.5], [-7.4, 2.2], [-4.4, 2.2], [-4.4, 1]] },

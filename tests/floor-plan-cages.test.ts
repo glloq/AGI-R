@@ -19,7 +19,7 @@ function twoStoreys(cage: Record<string, unknown>): FloorPlan {
 }
 
 describe('cage d’escalier du tank (ES-3)', () => {
-  for (const [kind, turns, flights] of [['spiral', 2, 8], ['spiral', 3, 12], ['switchback', 2, 3], ['switchback', 1, 2]] as const) {
+  for (const [kind, turns, flights] of [['spiral', 2, 8], ['spiral', 3, 12], ['spiral', 4, 16], ['switchback', 2, 3], ['switchback', 1, 2], ['switchback', 4, 5]] as const) {
     it(`${kind}, ${turns} : ${flights} volées à pente 1/2 au plus, sans chevauchement, dans la pièce`, () => {
       const plan = twoStoreys({ steps: kind, turns });
       expect(checkFloorPlan(plan)).toEqual([]);
@@ -40,6 +40,8 @@ describe('cage d’escalier du tank (ES-3)', () => {
       }));
       expect(shape.landings.at(-1)!.top).toBeCloseTo(rise, 6);
       const entities = floorPlanEntities(plan);
+      // Every entity valid (12 colliders at most), the stairwell in a few of them.
+      expect(() => roomSchema.parse(floorPlanRoom(plan, 'cage', 'Cage'))).not.toThrow();
       expect(entities.filter(item => item.id.startsWith('plan-stairs-cage-volee-'))).toHaveLength(flights);
       const ids = entities.map(item => item.id);
       expect(new Set(ids).size).toBe(ids.length);
