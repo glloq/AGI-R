@@ -1,4 +1,5 @@
 import { makeMesh, type EditableMesh } from './mesh';
+import { buildPlatform } from './platform';
 
 /**
  * Parametric low-poly primitives (docs/53 § 7.1). Two generators cover almost every shape:
@@ -205,11 +206,12 @@ export interface PrimitiveParam {
 
 export type PrimitiveId =
   | 'box' | 'plane' | 'cylinder' | 'cone' | 'frustum' | 'prism' | 'pyramid' | 'sphere' | 'icosphere' | 'tube' | 'ring' | 'torus' | 'polygon'
-  | 'profile-u' | 'profile-l' | 'profile-t' | 'profile-i' | 'profile-h' | 'square-tube' | 'ramp' | 'gear' | 'wheel' | 'knob' | 'pulley' | 'axle';
+  | 'profile-u' | 'profile-l' | 'profile-t' | 'profile-i' | 'profile-h' | 'square-tube' | 'ramp' | 'gear' | 'wheel' | 'knob' | 'pulley' | 'axle'
+  | 'platform';
 
 export interface PrimitiveSpec {
   readonly label: string;
-  readonly family: 'primitives' | 'profiles' | 'mechanical';
+  readonly family: 'primitives' | 'profiles' | 'mechanical' | 'platforms';
   readonly params: readonly PrimitiveParam[];
   /** Main axis of the generator, turned by the `axis` parameter. */
   readonly axis: Axis;
@@ -275,6 +277,10 @@ export const primitives: Record<PrimitiveId, PrimitiveSpec> = {
     build: p => lathe([[p.r!, -p.h! / 2], [p.r! * 0.8, 0], [p.r!, p.h! / 2]], p.n!) },
   axle: { label: 'Axe', family: 'mechanical', axis: 'x', params: [size('r', 'Rayon', 0.015), size('h', 'Longueur', 0.4), count('n', 'Segments', 8, 3, 24)],
     build: p => lathe([[p.r!, -p.h! / 2], [p.r!, p.h! / 2]], p.n!) },
+  // Lot P-0 (docs/73): a platform of « Plateformes », its form, style and edge as numbers.
+  platform: { label: 'Plateforme', family: 'platforms', axis: 'y',
+    params: [size('w', 'Largeur', 1), size('d', 'Profondeur', 1), size('h', 'Hauteur', 0.3, 2), count('kind', 'Forme', 0, 0, 4), count('style', 'Style', 0, 0, 4), count('edge', 'Bords', 0, 0, 2)],
+    build: p => buildPlatform(p) },
 };
 
 /** Default parameters of a primitive. */

@@ -1,10 +1,10 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 562,
- "lines": 135187,
+ "modules": 564,
+ "lines": 135594,
  "edges": {
-  "static": 1754,
-  "type": 582,
+  "static": 1763,
+  "type": 583,
   "dynamic": 167
  },
  "folders": [
@@ -15,8 +15,8 @@
   },
   {
    "folder": "apps",
-   "modules": 161,
-   "lines": 48129
+   "modules": 162,
+   "lines": 48247
   },
   {
    "folder": "audio",
@@ -26,7 +26,7 @@
   {
    "folder": "content",
    "modules": 176,
-   "lines": 35411
+   "lines": 35444
   },
   {
    "folder": "core",
@@ -35,8 +35,8 @@
   },
   {
    "folder": "geometry",
-   "modules": 13,
-   "lines": 3834
+   "modules": 14,
+   "lines": 4073
   },
   {
    "folder": "loading",
@@ -51,7 +51,7 @@
   {
    "folder": "runtime",
    "modules": 65,
-   "lines": 15598
+   "lines": 15615
   }
  ],
  "folderEdges": [
@@ -79,8 +79,8 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 417,
-   "type": 111,
+   "static": 418,
+   "type": 112,
    "dynamic": 14
   },
   {
@@ -93,7 +93,7 @@
   {
    "from": "apps",
    "to": "geometry",
-   "static": 15,
+   "static": 16,
    "type": 3,
    "dynamic": 0
   },
@@ -142,7 +142,7 @@
   {
    "from": "content",
    "to": "geometry",
-   "static": 15,
+   "static": 16,
    "type": 2,
    "dynamic": 0
   },
@@ -198,7 +198,7 @@
   {
    "from": "runtime",
    "to": "content",
-   "static": 55,
+   "static": 56,
    "type": 52,
    "dynamic": 1
   },
@@ -239,7 +239,7 @@
   },
   {
    "file": "apps/sandbox-editor.ts",
-   "lines": 1790,
+   "lines": 1789,
    "fanOut": 37,
    "fanIn": 1
   },
@@ -374,12 +374,12 @@
    "fanIn": 33
   },
   {
-   "file": "rendering/kit/parts.ts",
+   "file": "apps/dom.ts",
    "fanIn": 30
   },
   {
-   "file": "apps/dom.ts",
-   "fanIn": 29
+   "file": "rendering/kit/parts.ts",
+   "fanIn": 30
   },
   {
    "file": "content/asset-kit.ts",
@@ -402,11 +402,11 @@
    "fanIn": 21
   },
   {
-   "file": "content/level-settings.ts",
-   "fanIn": 19
+   "file": "geometry/mesh.ts",
+   "fanIn": 20
   },
   {
-   "file": "geometry/mesh.ts",
+   "file": "content/level-settings.ts",
    "fanIn": 19
   },
   {
@@ -1214,8 +1214,8 @@
    ]
   },
   "studio2d": {
-   "modules": 83,
-   "lines": 17517,
+   "modules": 84,
+   "lines": 17768,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1288,6 +1288,7 @@
     "core/graphics-profiles.ts",
     "core/profile-advisor.ts",
     "geometry/mesh.ts",
+    "geometry/platform.ts",
     "geometry/primitives.ts",
     "rendering/kit/assets-lamps-28.ts",
     "rendering/kit/assets.ts",
@@ -3834,6 +3835,10 @@
     {
      "to": "apps/dom.ts",
      "kind": "static"
+    },
+    {
+     "to": "apps/platform-panel.ts",
+     "kind": "static"
     }
    ]
   },
@@ -5412,6 +5417,27 @@
   {
    "file": "apps/plan/view.ts",
    "imports": []
+  },
+  {
+   "file": "apps/platform-panel.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/forms.ts",
+     "kind": "static"
+    },
+    {
+     "to": "geometry/platform.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/dom.ts",
+     "kind": "static"
+    }
+   ]
   },
   {
    "file": "apps/play.ts",
@@ -8217,6 +8243,10 @@
     {
      "to": "content/room-edit.ts",
      "kind": "static"
+    },
+    {
+     "to": "geometry/platform.ts",
+     "kind": "static"
     }
    ]
   },
@@ -8605,6 +8635,10 @@
     },
     {
      "to": "content/sprinklers.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/forms.ts",
      "kind": "static"
     }
    ]
@@ -10533,10 +10567,23 @@
    ]
   },
   {
+   "file": "geometry/platform.ts",
+   "imports": [
+    {
+     "to": "geometry/mesh.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
    "file": "geometry/primitives.ts",
    "imports": [
     {
      "to": "geometry/mesh.ts",
+     "kind": "static"
+    },
+    {
+     "to": "geometry/platform.ts",
      "kind": "static"
     }
    ]
@@ -13484,6 +13531,10 @@
   {
    "file": "runtime/jump-reach.ts",
    "imports": [
+    {
+     "to": "content/collision-bodies.ts",
+     "kind": "static"
+    },
     {
      "to": "content/room.ts",
      "kind": "type"

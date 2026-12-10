@@ -55,3 +55,7 @@ Chaque énigme a une **récompense** choisie en une liste : ouvrir une porte, al
 ## 5. Réponses de greg (2026-12-10, 18 h 34)
 
 130 ordre validé ; 131 chute : choix de l'auteur pour chaque niveau (retour au point de reprise ou déconnexion) ; 132 plateforme mobile à **plusieurs points** ; 133 le plancher revient seul ; 134 tremplin à 3 hauteurs ; 135 remise à zéro ; 136 indice posé près du clavier ; 137 vue de dessus en dernier.
+
+## 6. P-0 : plateforme paramétrique (greg, 20 h 12, question 158)
+
+Ajoutée avant P-2 : une carte « Plateforme » dans « Plateformes », taille (hauteurs qui disent ce que R-01 peut faire), forme (carrée, ronde, en L, marches, pont), style (béton, caillebotis, bois, caisse, industriel), bords (aucun, rambarde, bande jaune), réglables à tout moment. Géométrie construite par le module des formes, un objet, collisions par boîtes. P-2 (plateformes mobiles à plusieurs points) s'appuiera dessus.

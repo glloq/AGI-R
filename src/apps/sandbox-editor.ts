@@ -31,7 +31,7 @@ import { followTubes } from '../content/tube-follow';
 import { withSolidBodies } from '../content/tube-solid';
 import { reroute } from '../content/floor-line-avoid';
 import { isSlope } from '../runtime/terrain';
-import { CLIMB_COLOURS, jumpLinks, linkLabel, topOf } from '../runtime/jump-reach';
+import { CLIMB_COLOURS, jumpLinks, linkLabel, mainTop } from '../runtime/jump-reach';
 export { sandboxEditorMarkup } from './studio-markup';
 
 type Session = ReturnType<typeof startSession>;
@@ -510,13 +510,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const session = host.session();
     const main = moved ? moved.find(item => item.id === selected) : entity();
     const alone = moved ? moved.length === 1 : group().length === 1;
-    const flat = (item: Entity) => (item.angle ? { ...item, ...worldBox(item) } : item) as Entity;
-    const top = editing() && draft && main && alone ? topOf(flat(main)) : undefined;
+    const top = editing() && draft && main && alone ? mainTop(main) : undefined;
     if (!top) {
       session.edit.jumps([]);
       return;
     }
-    const others = draft!.entities.filter(item => item.id !== main!.id).map(flat);
+    const others = draft!.entities.filter(item => item.id !== main!.id);
     const canvas = stage.querySelector('canvas');
     const rect = canvas?.getBoundingClientRect();
     const camera = rect ? session.edit.ray(rect.left + rect.width / 2, rect.top + rect.height / 2).origin : undefined;
