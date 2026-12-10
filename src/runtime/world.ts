@@ -12,7 +12,7 @@ import { PUSH_SPEED } from './push-limits';
 import type { BoxContact } from './boxes2d';
 import { robotDimensions } from './robot';
 import { TICK_SECONDS } from '../core/clock';
-import { AnimationEngine, type AnimationHost } from './animation/engine';
+import type { AnimationEngine, AnimationHost } from './animation/engine';
 import { Conveyors } from './animation/conveyors';
 import { Speakers } from './announcements';
 import { Cameras, Printers } from './surveillance';
@@ -473,7 +473,8 @@ export class World {
     const made = this.reactionClips?.clips.length ? this.reactionClips : undefined;
     const animations = made ? { clips: [...(this.room.animations?.clips ?? []), ...made.clips], cameras: [...(this.room.animations?.cameras ?? []), ...made.cameras] } : this.room.animations;
     const usesAnimation = animations !== undefined && (animations.clips.length > 0 || animations.cameras.length > 0);
-    this.animation = usesAnimation ? new AnimationEngine(animations, this.room.entities, this.animationHost()) : undefined;
+    // Its engine is a family loaded on demand (lot OP-6): `familiesOf` asks for it with animations or reactions.
+    this.animation = usesAnimation ? new (family('animation'))(animations, this.room.entities, this.animationHost()) : undefined;
     for (const id of this.animation?.offsets.keys() ?? []) this.animatedBodies.set(id, this.bodies.filter(body => body.id === id));
     this.elevators = new Elevators(this.room.entities);
     for (const link of links) {
