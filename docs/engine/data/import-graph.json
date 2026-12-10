@@ -1,7 +1,7 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
  "modules": 559,
- "lines": 134311,
+ "lines": 134496,
  "edges": {
   "static": 1742,
   "type": 577,
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 160,
-   "lines": 47775
+   "lines": 47830
   },
   {
    "folder": "audio",
@@ -26,7 +26,7 @@
   {
    "folder": "content",
    "modules": 176,
-   "lines": 35145
+   "lines": 35275
   },
   {
    "folder": "core",
@@ -250,15 +250,15 @@
    "fanIn": 1
   },
   {
-   "file": "apps/animation-editor/index.ts",
-   "lines": 1596,
-   "fanOut": 32,
+   "file": "apps/floor-plan-dialog.ts",
+   "lines": 1602,
+   "fanOut": 19,
    "fanIn": 1
   },
   {
-   "file": "apps/floor-plan-dialog.ts",
-   "lines": 1578,
-   "fanOut": 19,
+   "file": "apps/animation-editor/index.ts",
+   "lines": 1596,
+   "fanOut": 32,
    "fanIn": 1
   },
   {
@@ -269,7 +269,7 @@
   },
   {
    "file": "content/floor-plan.ts",
-   "lines": 1470,
+   "lines": 1472,
    "fanOut": 7,
    "fanIn": 15
   },
@@ -305,7 +305,7 @@
   },
   {
    "file": "content/floor-plan-ducts.ts",
-   "lines": 1064,
+   "lines": 1100,
    "fanOut": 2,
    "fanIn": 7
   },
@@ -796,7 +796,7 @@
   },
   "player": {
    "modules": 195,
-   "lines": 39276,
+   "lines": 39406,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -998,7 +998,7 @@
   },
   "lab": {
    "modules": 206,
-   "lines": 41653,
+   "lines": 41783,
    "three": true,
    "files": [
     "apps/active-kit.ts",

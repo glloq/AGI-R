@@ -1,15 +1,21 @@
 # État du prototype AGI-R
 
-<<<<<<< HEAD
+## Plan 2D : chute d'un étage dans un conduit, repères d'étage (lot PL-6c) (2026-12-10, réponses 120, 121)
+
+- Un bout fermé d'un conduit relié à un conduit d'un étage plus bas qui passe juste dessous : R-01 tombe dedans (il ne remonte pas ; seule une pente le permettrait). Ailleurs, la liaison reste une téléportation. Sans schéma : c'est la téléportation de PL-6b (`portals[].fromEnd`), lue comme une chute quand le carré du bout est au-dessus de l'intérieur du conduit du bas (`storeyFall`).
+- Génération : `withStoreyFalls` perce les sols et plafonds entre les deux conduits (et le fond du conduit du haut), `roofHoles` ouvre le toit du conduit du bas ; un puits de l'habillage du conduit (1 entité, 4 boîtes) relie les deux.
+- Plan 2D : la liste « Départ/Arrivée vers » dit « (chute) » ou « (téléportation) » ; repère violet au bout du conduit (« ↓ chute vers Rez-de-chaussée : bas ») et à l'arrivée sur l'autre étage (« chute depuis… », « arrivée depuis… »), le puits en pointillés.
+- **Tests** : unitaires `floor-plan-storeys.test.ts` (chute reconnue, rien ne ferme le puits ; joué : R-01 roule au bout du conduit de l'étage et tombe dans celui du bas).
+
 ## Plan 2D : conduit entre deux étages par téléportation (lot PL-6b) (2026-12-10)
 
 Fiche : [docs/57](57-refonte-plan-2d.md) § 2.6 (liaisons : conduit entre étages, avec téléportation).
 
 - Fiche du conduit, groupe « Bouts » : un bout fermé (impasse) peut mener vers un conduit d'un autre étage ; R-01 ressort au milieu de ce conduit.
 - Génération : `withStoreyPortals` (floor-plan-storeys) pose la porte de téléportation à l'altitude de son étage ; la cible porte la montée (Y), ajoutée par `World.teleport`. Contrôle : `crossStoreyProblems`.
-- Sans téléportation (gaine verticale) : pas encore.
+- Sans téléportation : la chute (PL-6c, ci-dessous) ; pas de gaine pour monter (greg, réponse 120).
 - **Tests** : unitaires `floor-plan-storeys.test.ts` (porte levée, cible qui monte ; joué : R-01 entre au rez-de-chaussée et ressort à l'étage).
-=======
+
 ## Lot Z-2 : le visage de ZIA sur les écrans du kit (2026-12-10, réponses 104, 105, 111, 114, 118)
 
 - Schéma **v86** (`toV86`, identité) : `entities[].zia` `{ tint: green|amber|blue, gaze, react }`, refusé hors des écrans du kit. Écrans : moniteur, meuble télé, moniteur de surveillance, écran de visioconférence, écran de réservation, mur d'écrans (écran du milieu) ; vitre de chacun dans `content/zia-screens.ts` (aussi lue par `screenFace`).
@@ -20,7 +26,6 @@ Fiche : [docs/57](57-refonte-plan-2d.md) § 2.6 (liaisons : conduit entre étage
 ## Lot Z-1 : l'IA s'appelle ZIA (2026-12-10, réponse 110 de greg)
 
 - L'atelier « Terminaux » devient « ZIA » (le paramètre d'URL `atelier=terminaux` ne change pas) ; la console AGI-R devient « Terminal de ZIA » dans le catalogue, l'inspecteur et les messages du Lab. Les niveaux existants gardent le nom de leurs objets. Étude : [docs/72](72-ecran-interactif.md).
->>>>>>> origin/main
 
 ## Plan 2D : points des conduits glissés, ajoutés, retirés, hauteur par point (lot PL-19) (2026-12-10)
 

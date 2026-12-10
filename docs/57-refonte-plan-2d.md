@@ -165,6 +165,7 @@ Livré (lots PL-13a, PL-5a/b, PL-6a, schéma v83) :
 - **Plan 2D** : barre groupée (Main, Structure, Passages, Éclairage ; libellés courts, masqués sous 1440 px), onglets d'étages, « + Étage » (copie les pièces de l'étage du dessous), « Retirer l'étage » (dernier seulement), filigrane en pointillés de l'étage du dessous, outil Escalier (E) : posé dans le sens long de la pièce vers son centre, clic sur un escalier = quart de tour, Suppr avec la Main.
 - **Réponses du concepteur (2026-12-10, 10 h 41, questions 64 à 66)** : pente 1/2 et largeur 1 m OK ; garde-corps des deux côtés (gardé) ; « + Étage » crée un étage **vide**, à dessiner sur le filigrane (fait : un plan d'étage peut être vide, signalé « aucune pièce » tant qu'il l'est, et rien n'y est construit ; une pièce dessinée reprend les finitions de la dernière pièce du plan).
 - **Reste** : étage du dessus caché en jeu (fil Optimisation : masque des pièces par étage), conduit entre étages, test en jeu de la montée.
+- Livré ensuite : PL-6b (conduit entre étages par téléportation) et PL-6c (chute d'un étage dans un conduit du dessous, repères d'étage sur le plan). greg (réponse 120) : pas de gaine pour monter ; on ne remonte que par une pente.
 
 ## 3. Lots
 
