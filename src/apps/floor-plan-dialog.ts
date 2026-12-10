@@ -215,7 +215,8 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   }
 
   function draw() {
-    drawPlan(ctx, size(), view, plan, { step: step(), below: storey ? storeyPlan(whole, storey - 1) : undefined, selection, routes, stroke: stroke?.result, from: stroke?.from, to: stroke?.to, pillar: pillarHover, lamp: lampHover, lights: lampsShown(), portalDrag: linkOverlay(), ...pathOverlay() });
+    // The routes of the level (cables, pipes, paint) are drawn on the ground storey only.
+    drawPlan(ctx, size(), view, plan, { step: step(), below: storey ? storeyPlan(whole, storey - 1) : undefined, selection, routes: storey ? [] : routes, stroke: stroke?.result, from: stroke?.from, to: stroke?.to, pillar: pillarHover, lamp: lampHover, lights: lampsShown(), portalDrag: linkOverlay(), ...pathOverlay() });
     hint.textContent = path
       ? pathKind(path) === 'duct'
         ? `Conduit : ${path.length} point(s). Cliquez le point suivant ; Entrée ou un double-clic valide le conduit ; Échap retire le dernier point.`
