@@ -1,5 +1,11 @@
 # État du prototype AGI-R
 
+## Lot CO-9 : objets et socles dans le rail de Tracés (2026-12-10)
+
+- Famille « Objets et socles » du rail : module, portable, disquette, socle, et trois paires prêtes (fusible + boîte, clé + serrure, carte + lecteur, avec leur porte).
+- La liste dit pour chaque objet dans quel socle il se pose (« Aucun socle ne l'attend » sinon ; une disquette « se lit dans une console »), et pour chaque socle quel objet il attend (« Son objet est introuvable » sinon), avec ses fils et réactions ; « ⚡ » ouvre « Automatiser » sur ce que le socle déclenche.
+- Les fusibles, cartes et socles du kit restent du décor dans le catalogue (règle d'origine) : le rail propose les versions qui marchent. Studio seulement, sans changement de schéma.
+
 ## Lots CO-7 et CO-8 : haut-parleurs et caméras dans le rail de Tracés (2026-12-10)
 
 - Feuille de route docs/67, en autonomie pendant l'absence de greg (« même rail », réponse 57). Les familles « Haut-parleurs » et « Caméras » du rail sont actives ; affiches, écrans, objets et plateformes restent grisés.

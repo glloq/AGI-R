@@ -70,7 +70,7 @@ const SOON: readonly (readonly [string, string, EquipmentFamily?])[] = [
   ['Écrans et machines', g('<rect x="14" y="6" width="44" height="26" rx="2"/><path d="M28 38 H44 M36 32 V38"/>')],
   ['Haut-parleurs', g('<path d="M16 16 H26 L38 6 V38 L26 28 H16 Z"/><path d="M46 14 Q54 22 46 30"/>'), 'speaker'],
   ['Caméras', g('<rect x="12" y="14" width="34" height="18" rx="2"/><path d="M46 20 L60 13 V33 L46 26"/>'), 'camera'],
-  ['Objets à collecter', g('<path d="M22 16 H50 L46 40 H26 Z"/><path d="M28 16 V12 A8 8 0 0 1 44 12 V16"/>')],
+  ['Objets et socles', g('<path d="M22 16 H50 L46 40 H26 Z"/><path d="M28 16 V12 A8 8 0 0 1 44 12 V16"/>'), 'item'],
   ['Plateformes', g('<rect x="8" y="24" width="56" height="8"/><path d="M16 24 V14 H56 V24"/>')],
 ];
 /** A sentence for each rule, in the steps of « Relier deux objets ». */

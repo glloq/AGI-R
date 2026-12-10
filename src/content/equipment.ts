@@ -4,7 +4,7 @@
  */
 import { reactionEntities, type Reaction } from './reactions';
 
-export type EquipmentFamily = 'speaker' | 'camera';
+export type EquipmentFamily = 'speaker' | 'camera' | 'item';
 
 export interface EquipmentModel { readonly value: string; readonly label: string }
 
@@ -38,10 +38,28 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
     next: 'when',
     unlinked: 'Ne commande rien encore',
   },
+  // Lot CO-9: objects R-01 picks up and the sockets they go into.
+  item: {
+    name: 'Objets et socles',
+    help: 'R-01 ramasse un objet et le pose dans le socle qui l’attend : le socle donne alors un signal.',
+    types: ['item', 'socket'],
+    models: [
+      { value: 'module', label: 'Module' },
+      { value: 'portable', label: 'Portable' },
+      { value: 'floppy', label: 'Disquette' },
+      { value: 'socket', label: 'Socle' },
+      // Ready pairs: the object, what takes it, and the door it opens.
+      { value: 'prefab:door-fuse', label: 'Fusible + boîte' },
+      { value: 'prefab:door-key', label: 'Clé + serrure' },
+      { value: 'prefab:model-safe', label: 'Carte + lecteur' },
+    ],
+    next: 'when',
+    unlinked: 'Ne commande rien encore',
+  },
 };
 
 interface EquipmentRoom {
-  readonly entities: readonly { readonly id: string; readonly label?: string; readonly mechanism?: { readonly type: string; readonly message?: string } | undefined }[];
+  readonly entities: readonly { readonly id: string; readonly label?: string; readonly mechanism?: { readonly type: string; readonly message?: string; readonly item?: string; readonly disk?: unknown } | undefined }[];
   readonly links?: readonly { readonly from: string; readonly to: string }[] | undefined;
   readonly reactions?: readonly Pick<Reaction, 'when' | 'if' | 'do'>[] | undefined;
 }
@@ -51,6 +69,11 @@ export interface EquipmentItem {
   readonly label: string;
   /** A speaker's message, cut to a line. */
   readonly detail?: string;
+  /** An object: the sockets waiting for it; a socket: the object it waits for (lot CO-9). */
+  readonly pair?: string;
+  /** Nothing pairs with it: no socket for the object, or the socket's object is missing. */
+  readonly lonely?: boolean;
+  readonly kind?: 'item' | 'socket';
   /** Wires into a speaker or out of a camera, and reactions that name it. */
   readonly wires: number;
   readonly reactions: number;
@@ -63,10 +86,19 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
   const named = (room.reactions ?? []).map(reaction => reactionEntities(reaction));
   return room.entities.filter(entity => entity.mechanism && types.includes(entity.mechanism.type)).map(entity => {
     const message = entity.mechanism?.message?.trim();
+    const label = (id: string) => { const found = room.entities.find(other => other.id === id); return found ? `« ${found.label || found.id} »` : undefined; };
+    const kind = entity.mechanism?.type === 'item' ? 'item' as const : entity.mechanism?.type === 'socket' ? 'socket' as const : undefined;
+    const sockets = kind === 'item' ? room.entities.filter(other => other.mechanism?.type === 'socket' && other.mechanism.item === entity.id).map(other => label(other.id)!) : [];
+    const wanted = kind === 'socket' && entity.mechanism?.item ? label(entity.mechanism.item) : undefined;
+    // A disk is read by a console, not set in a socket.
+    const disk = kind === 'item' && entity.mechanism?.disk !== undefined;
+    const pair = disk ? 'Se lit dans une console' : kind === 'item' ? (sockets.length ? `Se pose dans ${sockets.join(', ')}` : 'Aucun socle ne l’attend')
+      : kind === 'socket' ? (wanted ? `Attend ${wanted}` : 'Son objet est introuvable') : undefined;
     return {
       id: entity.id,
       label: entity.label || entity.id,
       ...(message ? { detail: message.length > 48 ? `${message.slice(0, 47)}…` : message } : {}),
+      ...(kind ? { kind, pair: pair!, lonely: kind === 'item' ? !disk && !sockets.length : !wanted } : {}),
       wires: (room.links ?? []).filter(link => (next === 'do' ? link.to : link.from) === entity.id).length,
       reactions: named.filter(set => set.has(entity.id)).length,
     };
