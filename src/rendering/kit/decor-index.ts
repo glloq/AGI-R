@@ -4,6 +4,8 @@
  * Kept exact by `tests/kit-decor-lots.test.ts`.
  */
 export const DECOR_LOTS: Readonly<Record<number, readonly string[]>> = {
+  1: ['desk', 'office-chair', 'printer', 'water-cooler', 'coat-rack', 'corkboard', 'cardboard-box', 'fridge', 'kitchen-counter', 'mug', 'coffee-machine', 'microwave', 'vending-machine', 'armchair', 'coffee-table', 'rug', 'tv-stand', 'storage-rack', 'stacked-boxes', 'whiteboard', 'filing-cabinet', 'plant-snake', 'plant-cactus', 'plant', 'sofa', 'bookcase', 'clock', 'trash-bin'],
+  2: ['microscope', 'beaker-rack', 'computer-tower', 'drill-press', 'conveyor', 'optical-table', 'laser-emitter', 'lens-mount', 'key', 'keyhole', 'time-clock', 'timecard-rack', 'shortwave-radio', 'cassette-recorder', 'dictaphone', 'key-cabinet', 'pressure-gauge', 'cast-iron-radiator', 'wall-ac', 'floor-tape', 'emergency-stop'],
   3: ['pipe-elbow', 'pipe-tee', 'pipe-flange', 'fire-extinguisher', 'jerrycan', 'gas-bottle', 'chain-posts', 'site-barrier', 'exit-sign', 'rotating-beacon', 'floor-nightlight', 'instant-photo', 'sticky-note', 'wall-calendar', 'planning-board', 'chessboard', 'dartboard', 'umbrella', 'backpack', 'camp-bed', 'mop-bucket', 'cleaning-cart', 'stepladder'],
   4: ['old-robot', 'charging-dock', 'robot-arm', 'parts-bin', 'evacuation-plan', 'room-plate', 'floor-arrow', 'typewriter', 'rubber-stamp', 'file-stack', 'investigation-board', 'drafting-table', 'photo-enlarger', 'developing-trays', 'drying-line', 'safelight', 'overhead-projector', 'cable-protector', 'book-stack', 'wall-hatch'],
   5: ['transformer', 'patch-panel', 'industrial-socket', 'disconnect-switch', 'danger-sign', 'battery-rack', 'cable-coil', 'card-rack', 'circuit-card', 'soldering-station', 'magnifier-lamp', 'multimeter', 'oscilloscope', 'power-strip', 'tape-drive', 'compressor', 'pump', 'boiler'],
@@ -28,5 +30,6 @@ export const DECOR_LOTS: Readonly<Record<number, readonly string[]>> = {
   24: ['portcullis', 'elevator-leaf', 'barrier-arm', 'barrier-post', 'drawbridge', 'tilt-hatch', 'fuse', 'fuse-box', 'handwheel'],
   25: ['security-camera', 'camera-bracket'],
   26: ['pa-horn', 'wall-speaker', 'ceiling-speaker'],
+  29: ['letter-tray', 'architect-lamp', 'breaker-panel', 'electric-meter', 'junction-box', 'pedestal-fan', 'extractor-fan', 'manhole-cover', 'drain-grate', 'bench-vise', 'tool-pegboard', 'hammer', 'adjustable-wrench', 'screwdriver', 'hand-truck', 'welding-cart', 'hanging-cables', 'fallen-ceiling-tile', 'rubble-pile', 'alarm-clock', 'thermos', 'boombox', 'playing-cards', 'desk-globe'],
   27: ['round-column', 'plinth-column', 'octagonal-column', 'capsule-crate'],
 };

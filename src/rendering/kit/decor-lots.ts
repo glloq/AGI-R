@@ -9,6 +9,8 @@ import type { Builder } from './parts';
  * it, the Studio loads them all when it starts.
  */
 const loaders: Readonly<Record<number, () => Promise<Readonly<Record<string, Builder>>>>> = {
+  1: () => import('./assets-decor-1').then(module => module.decorLot1Builders),
+  2: () => import('./assets-decor-2').then(module => module.decorLot2Builders),
   3: () => import('./assets-decor-3').then(module => module.decorLot3Builders),
   4: () => import('./assets-decor-4').then(module => module.decorLot4Builders),
   5: () => import('./assets-decor-5').then(module => module.decorLot5Builders),
@@ -34,6 +36,7 @@ const loaders: Readonly<Record<number, () => Promise<Readonly<Record<string, Bui
   25: () => import('./assets-decor-25').then(module => module.decorLot25Builders),
   26: () => import('./assets-decor-26').then(module => module.decorLot26Builders),
   27: () => import('./assets-decor-27').then(module => module.decorLot27Builders),
+  29: () => import('./assets-decor-29').then(module => module.decorLot29Builders),
 };
 
 const lotOf = new Map<string, number>(Object.entries(DECOR_LOTS).flatMap(([lot, ids]) => ids.map(id => [id, Number(lot)] as const)));
