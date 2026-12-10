@@ -6,6 +6,7 @@ import {
 import { rigidTube, withAttach } from '../content/tube-follow';
 import { joinPoint, onAxis } from '../content/tube-junctions';
 import { alongAxis, liftAxis, middleOf, nudged, onLevel, withCoordinate } from '../content/tube-points';
+import { branchesOf, REACH, withSprinklers } from '../content/sprinklers';
 import { TUBE_HEX } from '../rendering/tube-mesh';
 import { barrierPicture } from './barrier-pictures';
 import { icon } from './icons';
@@ -133,6 +134,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     <label class="line-avoid" data-tube-sag-label title="Mou : creux du câble entre deux points en l’air (0 : tendu)">Mou <input type="range" min="0" max="0.5" step="0.05" data-tube-sag></label>
     <label class="line-avoid" data-tube-clamps-label title="Colliers de fixation sur les parties posées contre une surface, environ un par mètre"><input type="checkbox" data-tube-clamps> Colliers</label>
     <label class="line-avoid" data-tube-solid-label title="Solide : le robot, la caméra et la lumière le heurtent comme un mur (une boîte par partie droite)"><input type="checkbox" data-tube-solid> Solide</label>
+    <span class="tube-sprinklers" data-tube-sprinklers-box hidden><button type="button" data-tube-sprinklers title="Une branche sous le plafond de chaque pièce voisine du même niveau, une tête de sprinkler pour environ 9 m² (générer à nouveau remplace les branches)">Générer les sprinklers</button><button type="button" data-tube-sprinklers-off title="Retirer les branches générées depuis ce tuyau">Retirer</button></span>
     <select data-tube-signal aria-label="Signal" title="Signal : le câble s’allume en vert, le balisage s’allume, quand cet objet est actif (au plus 8 par salle)"></select>
     <span class="line-bar-info" data-tube-info></span>
     <button class="has-icon" type="button" data-tube-delete aria-label="Supprimer" title="Supprimer (Suppr)" hidden>${icon('trash')}</button>
@@ -158,6 +160,9 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
   const solidBox = q<HTMLInputElement>('[data-tube-solid]');
   const solidLabel = q<HTMLElement>('[data-tube-solid-label]');
   const signalSelect = q<HTMLSelectElement>('[data-tube-signal]');
+  const sprinklersBox = q<HTMLElement>('[data-tube-sprinklers-box]');
+  const sprinklersButton = q<HTMLButtonElement>('[data-tube-sprinklers]');
+  const sprinklersOff = q<HTMLButtonElement>('[data-tube-sprinklers-off]');
   const info = q<HTMLElement>('[data-tube-info]');
   const hint = q<HTMLElement>('[data-tube-hint]');
   const title = q<HTMLElement>('[data-tube-title]');
@@ -374,6 +379,14 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     sagLabel.hidden = look !== 'bare';
     clampsLabel.hidden = kind !== 'pipe';
     solidLabel.hidden = kind === 'cable' || kind === 'glow';
+    // A main pipe generates its sprinklers (lot TR-9); a branch says where it comes from.
+    const generated = tube?.profile === 'pipe' ? tube.from : undefined;
+    sprinklersBox.hidden = !(tube && tube.profile === 'pipe' && !generated);
+    if (tube && tube.profile === 'pipe' && !generated) {
+      const count = branchesOf(host.room()?.routes, tube.id).length;
+      sprinklersButton.textContent = count ? `Régénérer les sprinklers (${count})` : 'Générer les sprinklers';
+      sprinklersOff.hidden = !count;
+    }
     // A chosen cable may show an object's state: the sources of the room's links first, then its other mechanisms.
     // A glowing line too (lot TR-4): dim while its object is off, lit while it is active.
     signalSelect.hidden = !(tube && (tube.profile === 'cable' || tube.profile === 'glow'));
@@ -408,7 +421,8 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     }
     remove.hidden = !tube;
     info.textContent = tube ? `${metres(tubeLength(tube.points))} · ${tube.points.length} points` : draft ? `${draft.points.length} point(s)` : '';
-    hint.textContent = hint.title = notice ?? (tube && !draft ? HINT_SELECTED : HINT_DRAW[rigid() ? 'rigid' : 'cable']);
+    const from = tube?.profile === 'pipe' ? tube.from : undefined;
+    hint.textContent = hint.title = notice ?? (from && !draft ? `Branche de sprinklers générée depuis « ${from} » : choisissez ce tuyau pour la régénérer.` : tube && !draft ? HINT_SELECTED : HINT_DRAW[rigid() ? 'rigid' : 'cable']);
     showPoints(tube && !draft ? tube : undefined);
   }
 
@@ -530,6 +544,25 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
   // One step of undo per gesture: the slider is read when it is let go.
   sagInput.onchange = () => apply({ sag: Number(sagInput.value) });
   signalSelect.onchange = () => apply({ signal: signalSelect.value || undefined } as AnySettings);
+  // Sprinklers (lot TR-9): the branches of the chosen main pipe, generated again or removed, in one step.
+  const sprinklers = (generate: boolean) => {
+    const room = host.room();
+    const main = chosen();
+    if (!room || !main || main.profile !== 'pipe') return;
+    if (generate && !room.floorPlan) notice = 'Sprinklers : la salle n’a pas de plan d’étage (ses pièces donnent où mettre les branches).';
+    else {
+      const routes = withSprinklers(room.routes ?? [], main, room.floorPlan, generate);
+      const count = branchesOf(routes, main.id).length;
+      if (generate && !count) notice = `Sprinklers : aucune pièce à moins de ${String(REACH).replace('.', ',')} m de ce tuyau.`;
+      else if (host.commit({ ...room, routes: routes as Room['routes'] })) {
+        const heads = branchesOf(routes, main.id).reduce((sum, branch) => sum + ((branch as { heads?: readonly unknown[] }).heads?.length ?? 0), 0);
+        notice = generate ? `Sprinklers : ${count} branche${count > 1 ? 's' : ''}, ${heads} tête${heads > 1 ? 's' : ''}.` : 'Sprinklers retirés.';
+      }
+    }
+    refresh();
+  };
+  sprinklersButton.onclick = () => sprinklers(true);
+  sprinklersOff.onclick = () => sprinklers(false);
   // Another kind takes its usual height (the first offered that is not the smallest, or the only one).
   kindSelect.onchange = () => {
     const kind = kindSelect.value as Barrier['kind'];
@@ -593,7 +626,11 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
   }
 
   function select(id: string | undefined) {
-    if (id !== selected) point = undefined;
+    if (id !== selected) {
+      point = undefined;
+      // A message about the last tube does not follow to another one.
+      notice = undefined;
+    }
     selected = id;
     const tube = chosen();
     if (tube) {

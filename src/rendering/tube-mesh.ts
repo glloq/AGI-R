@@ -440,6 +440,20 @@ function addPost(builder: TubeBuilder, base: V3, height: number, radius: number,
   builder.cap(ring(top), PROFILES.pipe.whole, radius, [0, 1, 0], color);
 }
 
+/** Sprinkler heads (lot TR-9): a short metal drop under the pipe and its deflector disc. */
+export const HEAD = { drop: 0.07, radius: 0.008, deflector: 0.025, thick: 0.006 } as const;
+function addHeads(builder: TubeBuilder, heads: readonly V3[], pipeRadius: number) {
+  const metal = linear(TUBE_HEX.pipe.metal);
+  for (const head of heads) {
+    const bottom: V3 = [head[0], head[1] - pipeRadius - HEAD.drop, head[2]];
+    addPost(builder, bottom, HEAD.drop, HEAD.radius, metal);
+    const ring = (at: V3): Ring => ({ at, u: [1, 0, 0], w: [0, 0, -1], stretch: 1 });
+    const disc: V3 = [bottom[0], bottom[1] - HEAD.thick, bottom[2]];
+    builder.segment(ring(disc), ring(bottom), PROFILES.pipe.whole, HEAD.deflector, metal, metal);
+    builder.cap(ring(disc), PROFILES.pipe.whole, HEAD.deflector, [0, -1, 0], metal);
+  }
+}
+
 /** A flat band standing on its points, `height` tall and `2 × radius` thick (a plinth). */
 function addBand(builder: TubeBuilder, points: readonly V3[], height: number, radius: number, color: V3) {
   const top = height / radius;
@@ -633,7 +647,10 @@ export function tubesMesh(tubes: readonly Tube[]): LineMesh {
   const byId = new Map(tubes.map(tube => [tube.id, tube]));
   for (const tube of tubes) {
     if (tube.profile === 'barrier') addBarrier(builder, tube);
-    else if (tube.profile !== 'glow') addTube(builder, tube, new Set(junctions.filter(item => item.branch === tube.id).map(item => item.end)));
+    else if (tube.profile !== 'glow') {
+      addTube(builder, tube, new Set(junctions.filter(item => item.branch === tube.id).map(item => item.end)));
+      if (tube.profile === 'pipe' && tube.heads) addHeads(builder, tube.heads, tube.radius);
+    }
   }
   for (const junction of junctions) addTee(builder, junction, byId.get(junction.host) as Pipe, byId.get(junction.branch) as Pipe);
   return builder.mesh();

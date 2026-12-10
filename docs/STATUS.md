@@ -1,5 +1,12 @@
 # État du prototype AGI-R
 
+## Lot TR-9 : sprinklers générés depuis une conduite (2026-12-10)
+
+- Demande de greg (docs/67) : tracer la conduite principale, puis « Générer » des tuyaux plus petits dans les pièces voisines du même niveau, répartis selon leur taille.
+- Un tuyau choisi dans la fenêtre Tracés offre « Générer les sprinklers » : une branche (tuyau ordinaire de 3 cm, couleur de la conduite) par pièce du plan d'étage que la conduite traverse ou longe à moins de 3 m (plus grand rectangle de la pièce) ; elle part de la conduite (té automatique, ADR 0140), monte à 25 cm sous le plafond de la pièce (hauteur de la pièce, PL-15) et la parcourt en rangées le long du grand côté, une tête tous les ~3 m (une pour ~9 m²). « Régénérer » remplace les branches, « Retirer » les enlève, chaque fois en une étape d'annulation ; une branche choisie dit de quelle conduite elle vient. Sans plan d'étage ou sans pièce proche, un message l'explique.
+- Schéma v82 : `pipe.from` (la conduite) et `pipe.heads` (têtes), optionnels ; migration identité. Têtes dans le maillage commun des tubes (aucun draw call en plus) ; au plus 32 tracés par salle, comme avant.
+- Tests : tests/sprinklers.test.ts, tests/e2e/construire-sprinklers.spec.ts.
+
 ## GR-10 : puissance de la lampe au choix du joueur (2026-12-10)
 
 - Demande de greg : touche L (faible 4 m, normale 8 m, forte 11 m) ; la batterie paie la lampe ×0,5, ×1 ou ×2,5. Détails : docs/61 § 9.

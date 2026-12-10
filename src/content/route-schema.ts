@@ -131,6 +131,12 @@ export const pipeSchema = z.strictObject({
    */
   solid: z.optional(z.boolean()),
   bodies: z.optional(list(z.strictObject({ position: z.tuple([coordinate, coordinate, coordinate]), size: z.tuple([num(0.001, 200), num(0.001, 200), num(0.001, 200)]) }), 1, ROUTE_LIMITS.bodies)),
+  /**
+   * Sprinklers (v82, lot TR-9, docs/67): a branch generated from the main pipe `from`, generated
+   * again or removed with it (content/sprinklers.ts); `heads`, the sprinkler heads hung under it.
+   */
+  from: z.optional(id),
+  heads: z.optional(list(z.tuple([coordinate, coordinate, coordinate]), 1, ROUTE_LIMITS.tubePoints)),
 });
 
 /**
