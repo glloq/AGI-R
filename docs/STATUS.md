@@ -1,5 +1,11 @@
 # État du prototype AGI-R
 
+## Lots CO-5 et CO-4 (première partie) : industrie et plateformes dans le rail de Tracés (2026-12-10)
+
+- Famille « Industrie » : convoyeur, cellule de bras, bras d'atelier (décor), caisse à pousser ; la liste donne la vitesse et l'axe de chaque convoyeur (« 0,6 m/s selon x, arrêté »), les bras, robots mobiles et caisses, avec leurs commandes (« Tourne seul, sans commande » sinon).
+- Famille « Plateformes » : ascenseur, rampe, caillebotis, passerelle ; la liste donne la course de chaque ascenseur (« Monte de 0,8 m, sur commande »). Le reste de CO-4 (ressorts, toboggans, pièges, tapis pour les sauts) demande la physique du déplacement : étude à part.
+- Plus aucune famille grisée dans le rail. Studio seulement, sans changement de schéma.
+
 ## Lot CO-2 : écrans et machines dans le rail de Tracés (2026-12-10)
 
 - Famille « Écrans et machines » du rail : écran à texte (nouvelle pièce, texte vert sur écran sombre, aussi au catalogue), écran de bureau, unité centrale, grand écran, pupitre, mur d'écrans, vidéoprojecteur, projecteur à disquette.

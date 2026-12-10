@@ -5,7 +5,7 @@
 import { reactionEntities, type Reaction } from './reactions';
 import { artworkNames } from './surface-materials';
 
-export type EquipmentFamily = 'speaker' | 'camera' | 'item' | 'display' | 'machine';
+export type EquipmentFamily = 'speaker' | 'camera' | 'item' | 'display' | 'machine' | 'industry' | 'platform';
 
 export interface EquipmentModel { readonly value: string; readonly label: string }
 
@@ -95,10 +95,40 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       { value: 'photo-projector', label: 'Projecteur à disquette' },
     ],
   },
+  // Lot CO-5: what moves in a workshop, from the engine's conveyor and articulated parts.
+  industry: {
+    name: 'Industrie',
+    help: 'Convoyeurs qui portent caisses et robot, bras d’atelier, caisses à pousser : de quoi monter une ligne de production.',
+    types: ['conveyor', 'articulated', 'push-block'],
+    assets: ['robot-arm', 'agv'],
+    models: [
+      { value: 'conveyor', label: 'Convoyeur' },
+      { value: 'prefab:robot-arm-cell', label: 'Cellule de bras' },
+      { value: 'kit:robot-arm', label: 'Bras (décor)' },
+      { value: 'push-block', label: 'Caisse à pousser' },
+    ],
+    next: 'do',
+    unlinked: 'Tourne seul, sans commande',
+  },
+  // Lot CO-4 (first part): what carries R-01 up and down, from the engine's elevator and ramps.
+  platform: {
+    name: 'Plateformes',
+    help: 'Ascenseurs, rampes et caillebotis : changer de niveau dans une salle.',
+    types: ['elevator'],
+    assets: ['floor-grating', 'roof-walkway'],
+    models: [
+      { value: 'lift', label: 'Ascenseur' },
+      { value: 'prefab:ramp', label: 'Rampe' },
+      { value: 'kit:floor-grating', label: 'Caillebotis' },
+      { value: 'kit:roof-walkway', label: 'Passerelle' },
+    ],
+    next: 'do',
+    unlinked: 'Va et vient seul',
+  },
 };
 
 interface EquipmentRoom {
-  readonly entities: readonly { readonly id: string; readonly label?: string; readonly model?: string; readonly mechanism?: { readonly type: string; readonly message?: string; readonly item?: string; readonly disk?: unknown; readonly content?: string; readonly text?: string; readonly document?: { readonly title: string }; readonly artwork?: string; readonly symbol?: string; readonly clue?: boolean; readonly reveal?: string; readonly textStyle?: { readonly background?: string } } | undefined }[];
+  readonly entities: readonly { readonly id: string; readonly label?: string; readonly model?: string; readonly mechanism?: { readonly type: string; readonly message?: string; readonly item?: string; readonly disk?: unknown; readonly content?: string; readonly text?: string; readonly document?: { readonly title: string }; readonly artwork?: string; readonly symbol?: string; readonly clue?: boolean; readonly reveal?: string; readonly textStyle?: { readonly background?: string }; readonly speed?: number; readonly axis?: string; readonly on?: boolean; readonly travel?: unknown; readonly mode?: string } | undefined }[];
   readonly links?: readonly { readonly from: string; readonly to: string }[] | undefined;
   readonly reactions?: readonly Pick<Reaction, 'when' | 'if' | 'do'>[] | undefined;
 }
@@ -135,7 +165,10 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
     const shown = mechanism.type !== 'decal' ? undefined : mechanism.content === 'text' ? mechanism.text?.replace(/\n/g, ' · ')
       : mechanism.content === 'document' ? mechanism.document?.title : mechanism.content === 'artwork' ? artworkNames[mechanism.artwork as keyof typeof artworkNames]
         : mechanism.content === 'symbol' ? `Symbole ${mechanism.symbol ?? ''}`.trim() : 'Image';
-    const message = (mechanism.message ?? shown)?.trim();
+    // A conveyor or an elevator (lots CO-5, CO-4): its speed, its run.
+    const motion = mechanism.type === 'conveyor' ? `${String(Math.abs(mechanism.speed ?? 0)).replace('.', ',')} m/s selon ${mechanism.axis ?? 'x'}${mechanism.on === false ? ', arrêté' : ''}`
+      : mechanism.type === 'elevator' ? `Monte de ${String(typeof mechanism.travel === 'number' ? mechanism.travel : 0).replace('.', ',')} m${mechanism.mode === 'signal' ? ', sur commande' : mechanism.mode === 'cycle' ? ', en boucle' : ''}` : undefined;
+    const message = (mechanism.message ?? shown ?? motion)?.trim();
     const label = (id: string) => { const found = room.entities.find(other => other.id === id); return found ? `« ${found.label || found.id} »` : undefined; };
     const kind = entity.mechanism?.type === 'item' ? 'item' as const : entity.mechanism?.type === 'socket' ? 'socket' as const : undefined;
     const sockets = kind === 'item' ? room.entities.filter(other => other.mechanism?.type === 'socket' && other.mechanism.item === entity.id).map(other => label(other.id)!) : [];

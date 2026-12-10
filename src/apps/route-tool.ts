@@ -71,7 +71,8 @@ const SOON: readonly (readonly [string, string, EquipmentFamily?])[] = [
   ['Haut-parleurs', g('<path d="M16 16 H26 L38 6 V38 L26 28 H16 Z"/><path d="M46 14 Q54 22 46 30"/>'), 'speaker'],
   ['Caméras', g('<rect x="12" y="14" width="34" height="18" rx="2"/><path d="M46 20 L60 13 V33 L46 26"/>'), 'camera'],
   ['Objets et socles', g('<path d="M22 16 H50 L46 40 H26 Z"/><path d="M28 16 V12 A8 8 0 0 1 44 12 V16"/>'), 'item'],
-  ['Plateformes', g('<rect x="8" y="24" width="56" height="8"/><path d="M16 24 V14 H56 V24"/>')],
+  ['Plateformes', g('<rect x="8" y="24" width="56" height="8"/><path d="M16 24 V14 H56 V24"/>'), 'platform'],
+  ['Industrie', g('<rect x="6" y="26" width="60" height="8" rx="4"/><path d="M20 26 V12 L34 8 L44 16"/><rect x="40" y="16" width="10" height="10"/>'), 'industry'],
 ];
 /** A sentence for each rule, in the steps of « Relier deux objets ». */
 const RULE_TEXT = (rule: ConnectRule) => rule.kind === 'floor' ? 'au sol, à angle droit, depuis le flanc qui fait face'

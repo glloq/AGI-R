@@ -105,3 +105,17 @@ test('rail : écrans et machines, un écran à texte ajouté (CO-2)', async ({ p
   await left.getByRole('button', { name: 'Affiches et papiers', exact: true }).click();
   await expect(side.locator('[data-equipment-item]', { hasText: 'SYSTÈME PRÊT' })).toHaveCount(0);
 });
+
+test('rail : industrie et plateformes, un convoyeur et un ascenseur ajoutés (CO-5, CO-4)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/haut-parleurs'), { atelier: 'construire' });
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('button', { name: 'Tracés' }).click();
+  const side = left.locator('[data-equipment-side]');
+  await left.getByRole('button', { name: 'Industrie', exact: true }).click();
+  await side.locator('[data-equipment-model="conveyor"]').click();
+  await expect(side.locator('[data-equipment-item]').last()).toContainText('0,6 m/s selon x');
+  await left.getByRole('button', { name: 'Plateformes', exact: true }).click();
+  await side.locator('[data-equipment-model="lift"]').click();
+  await expect(side.locator('[data-equipment-item]').last()).toContainText('Monte de 0,8 m');
+});
