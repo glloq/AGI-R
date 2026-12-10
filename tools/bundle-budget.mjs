@@ -44,8 +44,9 @@ const DIST = 'dist';
  *   decor lots loaded on demand (390.5 measured).
  * 392 → 393: lot GR-11 (docs/61 § 10), dark ducts lit at their mouths, read from the room's
  *   entities rather than the duct module (392.2 measured).
+ * 393 → 394: GR-11 with TF-2 (animated terminal face) on main (393.3 measured).
  */
-export const GAME_BUDGET = { target: 350, ceiling: 393 };
+export const GAME_BUDGET = { target: 350, ceiling: 394 };
 
 const gz = path => gzipSync(readFileSync(path), { level: 9 }).byteLength;
 const kb = bytes => Math.round(bytes / 102.4) / 10;

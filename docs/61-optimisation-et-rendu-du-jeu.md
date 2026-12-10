@@ -149,5 +149,5 @@ Partage décidé avec le fil Plan 2D. Ce fil fournit le maillage et l'API (`src/
 - Dans un conduit fermé, l'ambiance de la pièce ne passe pas, ni ses lampes (la paroi les arrête ; leurs ombres sont éteintes) : seules la LED et la lampe du robot l'éclairent.
 - À chaque bouche sur une pièce éclairée, la lumière de la pièce entre sur 0,9 m en s'éteignant (80 % au bord) ; une trappe la ferme en se fermant. Une bouche sur une pièce sombre n'apporte rien.
 - Les boîtes noires viennent de `ductDarkBoxes` (`floor-plan-ducts.ts`), les bouches de `ductOpenings`, testées en 3D : le toit vu de la pièce et les parois vues de dehors gardent la lumière de la pièce.
-- Jeu 390,6 → 392,2 ko gz (plafond 393) : les boîtes et bouches sont lues dans les entités de la salle, sans charger le module des conduits.
+- Jeu 390,6 → 392,2 ko gz (393,3 avec le visage animé TF-2 de main, plafond 394) : les boîtes et bouches sont lues dans les entités de la salle, sans charger le module des conduits.
 - Coût : la grille des pièces porte un repère (+128) sur les cases au-dessus d'un conduit ; seuls ces pixels testent les boîtes (au plus 24) et les bouches (au plus 12). Le décor n'est pas découpé pour les conduits ; un plan sans conduit ne compile rien de plus.
