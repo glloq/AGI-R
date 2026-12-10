@@ -11,6 +11,7 @@ import type { LevelDialog, LevelTab } from './level-dialog';
 import type { AnimationEditor } from './animation-editor';
 import type { AutomationEditor } from './automation-editor';
 import type { TerminalEditor } from './terminal-editor';
+import type { SoundEditor } from './sound-editor';
 import type { MeshEditor } from './mesh-editor';
 import { buildTemplate, roomTemplates, type TemplateId } from '../content/room-templates';
 import { imagePicker } from './image-picker';
@@ -157,11 +158,14 @@ export function mountLabEditing(lab: LabEditingHost) {
     selectRoute: id => editor.selectRoute(id),
   });
   host.querySelector<HTMLButtonElement>('[data-open-level]')!.onclick = () => void openLevel();
+  let sounds: SoundEditor | undefined;
+  let soundsLoading: Promise<SoundEditor> | undefined;
   // Mode « Animer » (docs/39): dock, library and inspector of the animations, loaded on first use.
   let animation: AnimationEditor | undefined;
   let animationLoading: Promise<AnimationEditor> | undefined;
   /** « Animer », loaded; one atelier at a time: asking for this one closes « Automatiser ». */
   async function animationMode() {
+    sounds?.setOn(false);
     if (automation?.on) await automation.setOn(false);
     if (terminals?.on) await terminals.setOn(false);
     if (meshes?.on) await meshes.setOn(false);
@@ -190,6 +194,7 @@ export function mountLabEditing(lab: LabEditingHost) {
   let automation: AutomationEditor | undefined;
   let automationLoading: Promise<AutomationEditor> | undefined;
   async function automationMode() {
+    sounds?.setOn(false);
     if (animation?.on) await animation.setOn(false);
     if (terminals?.on) await terminals.setOn(false);
     if (meshes?.on) await meshes.setOn(false);
@@ -218,6 +223,7 @@ export function mountLabEditing(lab: LabEditingHost) {
   let terminals: TerminalEditor | undefined;
   let terminalsLoading: Promise<TerminalEditor> | undefined;
   async function terminalsMode() {
+    sounds?.setOn(false);
     if (animation?.on) await animation.setOn(false);
     if (automation?.on) await automation.setOn(false);
     if (meshes?.on) await meshes.setOn(false);
@@ -234,6 +240,7 @@ export function mountLabEditing(lab: LabEditingHost) {
   let meshes: MeshEditor | undefined;
   let meshesLoading: Promise<MeshEditor> | undefined;
   async function meshesMode() {
+    sounds?.setOn(false);
     if (animation?.on) await animation.setOn(false);
     if (automation?.on) await automation.setOn(false);
     if (terminals?.on) await terminals.setOn(false);
@@ -249,6 +256,17 @@ export function mountLabEditing(lab: LabEditingHost) {
     return meshes;
   }
   host.querySelector<HTMLButtonElement>('[data-meshes-mode]')!.onclick = async () => { await (await meshesMode())?.toggle(); };
+  // Atelier « Sons » : préécoute et plan, chargés à la demande.
+  host.querySelector<HTMLButtonElement>('[data-sounds-mode]')!.onclick = async () => {
+    if (animation?.on) await animation.setOn(false);
+    if (automation?.on) await automation.setOn(false);
+    if (terminals?.on) await terminals.setOn(false);
+    if (meshes?.on) await meshes.setOn(false);
+    soundsLoading ??= import('./sound-editor').then(({ mountSoundEditor }) => mountSoundEditor({ host, editor }));
+    sounds = await soundsLoading;
+    if (disposed) sounds.dispose();
+    else if (editor.editing) sounds.toggle();
+  };
   // « Config Mesh » (ADR 0079), just above « Apparence »: collisions, light, shadows, visibility.
   const meshPanel = mountMeshPanel(host.querySelector<HTMLDetailsElement>('[data-mesh-config]')!, editor, collisions);
   // Right panel: settings of the selection adapted to its type, or a summary of the room.
@@ -432,6 +450,7 @@ export function mountLabEditing(lab: LabEditingHost) {
       automation?.dispose();
       terminals?.dispose();
       meshes?.dispose();
+      sounds?.dispose();
       settings.dispose();
       meshPanel.dispose();
       sceneTreePanel.dispose();

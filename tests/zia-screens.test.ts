@@ -78,6 +78,7 @@ describe('portée de ZIA (lot Z-3)', () => {
     const { ziaReach, ziaSupports } = await import('../src/runtime/zia-reach');
     const supports = ziaSupports([
       { id: 'hp', label: 'HP', position: [1, 2.4, 0], mechanism: { type: 'speaker', message: 'Bonjour', tones: '', seconds: 4 } },
+      { id: 'ambiance', label: 'Ambiance', position: [0, 1, 0], soundPurpose: 'ambience', mechanism: { type: 'speaker', message: 'Décor', tones: '', seconds: 4 } },
       { id: 'ecran', label: 'Écran', position: [-2.5, 1, 0], model: 'monitor', zia: { tint: 'green', gaze: true, react: true } },
       { id: 'moniteur', label: 'Sans ZIA', position: [0, 1, 0], model: 'monitor' },
       { id: 'haut', label: 'Étage', position: [0.5, 4.5, 0], mechanism: { type: 'speaker', message: 'Là-haut', tones: '', seconds: 4 } },

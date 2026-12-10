@@ -1,6 +1,5 @@
 # État du prototype AGI-R
 
-<<<<<<< HEAD
 ## Complexe devient la carte crash test (2026-12-10)
 
 Demande de greg : à chaque grosse évolution, Complexe montre la nouveauté pour qu'il la teste vite ; sa logique peut changer. Règle ajoutée à AGENTS.md (« Carte Complexe : la carte crash test »).
@@ -13,7 +12,13 @@ Demande de greg : à chaque grosse évolution, Complexe montre la nouveauté pou
 - Tests du Lab qui ouvrent la carte par défaut et la rechargent (`lab-ateliers-bar`, `room-recovery`) : en CI, 25 s au lieu de 10 pour ce rechargement (Complexe plus lourde : chargement local +12 %, 27 programmes de shader au lieu de 25).
 - Mesures : 235 objets sur 250 ; budget « PC modeste » 100 % (lampes en direct 6/6 au couloir, comme avant) ; jeu 395,3 ko gz (plafond 396).
 - Tests : unitaires en entier (301 fichiers, 3 804 réussis) ; `terrain.test.ts` (rampe d'un autre étage) ; `tests/maps.test.ts` joue l'escalier, la chute et la téléportation vers l'étage ; navigateur ciblé sur les spécifications qui ouvrent Complexe.
-=======
+## Atelier Sons (2026-12-10)
+
+- Plan sonore 2D, synthèse multicouche, variantes nommées, réglages d’objets et d’interactions, adressage d’annonces et déclenchement d’ambiances.
+- Intégration avec la boîte de ZIA : les haut-parleurs d’ambiance ne servent pas de points de connexion. Le routage des annonces se charge avec la boîte. Le budget de démarrage du jeu reste sous le plafond de 397 ko de JavaScript compressé.
+- Les tests couvrent les variantes lors de l’export joueur, le JSON Schema, la portée et la transmission par les portes.
+- [Guide de l’atelier](engine/low-resource/07-atelier-sons.md) · [Audit du coût dans le Lab et dans le jeu](engine/low-resource/08-audit-cout-sons.md).
+
 ## Lot Z-3 (première partie) : la boîte de messages de ZIA (2026-12-10, réponses 113 à 115)
 
 - `runtime/zia-reach.ts` : les supports de ZIA (haut-parleurs, écrans de ZIA) et celui à portée du robot : 3 m au plus, même pièce du plan, à une hauteur plausible (de 1 m sous ses pieds à 3,2 m au-dessus).
@@ -21,7 +26,6 @@ Demande de greg : à chaque grosse évolution, Complexe montre la nouveauté pou
 - Un haut-parleur à portée qui parle devient un message de ZIA. Le sous-titre s'efface pendant que la boîte est ouverte. Un trait pointillé va du rond vers le haut-parleur tant qu'il parle et qu'il est dans l'image (`View.projectVisible`).
 - Diagnostic : `data-zia-box` = `état|non lus|support`. Tests : `tests/zia-screens.test.ts` (portée), `tests/e2e/zia-boite.spec.ts`. Budget du jeu : 395,9 ko, plafond passé à 397.
 - Reste pour Z-3 : dialogues et choix du programme de ZIA dans la boîte (et la saisie quand c'est permis), place de la boîte au choix de l'auteur (Z-5).
->>>>>>> origin/main
 
 ## Plan 2D : chute d'un étage dans un conduit, repères d'étage (lot PL-6c) (2026-12-10, réponses 120, 121)
 

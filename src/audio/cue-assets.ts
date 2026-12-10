@@ -1,0 +1,42 @@
+import type { Cue } from './cues';
+
+export interface ToneLayer {
+  /** Start and end frequency (Hz) of the sweep. */
+  readonly from: number;
+  readonly to: number;
+  readonly seconds: number;
+  readonly wave: Exclude<OscillatorType, 'custom'>;
+  readonly attack?: number;
+  readonly gain: number;
+  /** Delay before this tone (s), for two-note chimes. */
+  readonly delay?: number;
+}
+
+export interface NoiseLayer {
+  readonly seconds: number;
+  readonly cutoff: number;
+  readonly filter?: 'lowpass' | 'highpass';
+  readonly gain: number;
+  readonly delay?: number;
+}
+
+export type SynthAsset = readonly (ToneLayer | NoiseLayer)[];
+
+/** Built-in recipes, keyed by the cue identifiers used in existing levels. */
+export const CUE_ASSETS: Readonly<Record<Cue, SynthAsset>> = {
+  thud: [{ seconds: 0.18, cutoff: 220, gain: 0.35 }],
+  shutter: [{ seconds: 0.07, cutoff: 4000, gain: 0.15 }],
+  click: [{ from: 1800, to: 1200, seconds: 0.03, wave: 'square', gain: 0.12 }],
+  'door-open': [{ from: 180, to: 420, seconds: 0.45, wave: 'sawtooth', gain: 0.06 }],
+  'door-close': [{ from: 420, to: 160, seconds: 0.4, wave: 'sawtooth', gain: 0.06 }],
+  unlock: [{ from: 660, to: 660, seconds: 0.12, wave: 'sine', gain: 0.18 }, { from: 990, to: 990, seconds: 0.2, wave: 'sine', gain: 0.18, delay: 0.11 }],
+  success: [{ from: 523, to: 523, seconds: 0.12, wave: 'triangle', gain: 0.2 }, { from: 784, to: 784, seconds: 0.25, wave: 'triangle', gain: 0.2, delay: 0.12 }],
+  error: [{ from: 160, to: 140, seconds: 0.25, wave: 'square', gain: 0.08 }],
+  insert: [{ from: 520, to: 880, seconds: 0.09, wave: 'triangle', gain: 0.16 }],
+  lift: [{ from: 90, to: 110, seconds: 0.6, wave: 'triangle', gain: 0.12 }],
+  detect: [{ from: 1320, to: 1320, seconds: 0.15, wave: 'sine', gain: 0.12 }],
+  lamp: [{ from: 2400, to: 2000, seconds: 0.05, wave: 'sine', gain: 0.06 }],
+  hop: [{ from: 300, to: 620, seconds: 0.12, wave: 'triangle', gain: 0.12 }],
+  // Announcement: ding-dong, before the message and its tune (docs/engine/30).
+  chime: [{ from: 784, to: 784, seconds: 0.35, wave: 'sine', gain: 0.16 }, { from: 622, to: 622, seconds: 0.45, wave: 'sine', gain: 0.16, delay: 0.32 }],
+};

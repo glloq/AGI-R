@@ -59,7 +59,7 @@ export const categoryHints: Readonly<Record<ResourceCategory, string>> = {
   export: 'Poids (export) : ce que le joueur télécharge pour ce niveau.',
 };
 
-export type MetricUnit = 'count' | 'triangles' | 'calls' | 'MiB' | 'MB' | 'per-tick' | 'depth';
+export type MetricUnit = 'count' | 'triangles' | 'calls' | 'KiB' | 'MiB' | 'MB' | 'per-tick' | 'depth';
 
 /**
  * Where a metric is read: `scenario`, what is active at once around the robot (its room and the
@@ -153,6 +153,10 @@ export const METRICS = [
     method: 'Salle « pour le jeu » compressée (gzip) + textures importées + modèles importés. Sans compression mesurée : taille brute (majorant).' },
   { id: 'export.dependencies', label: 'Dépendances exportées', plain: 'Fichiers importés', excess: 'beaucoup de fichiers importés', category: 'export', unit: 'count', reach: 'level',
     method: 'Textures et modèles importés que la salle nomme.' },
+  { id: 'export.audio-recipes', label: 'Sons personnalisés', plain: 'Sons personnalisés', excess: 'trop de sons personnalisés', category: 'export', unit: 'count', reach: 'level', budgets: b(4, 8, 12, 14),
+    method: 'Nombre de réglages de synthèse enregistrés dans le niveau. Ce budget ne compte pas les voix simultanées.' },
+  { id: 'export.audio-size', label: 'Réglages audio', plain: 'Taille des réglages audio', excess: 'trop de données audio', category: 'export', unit: 'KiB', reach: 'level', budgets: b(0.25, 0.5, 0.75, 1),
+    method: 'Taille JSON brute des réglages de synthèse, sans fichier audio ni estimation de la mémoire Web Audio.' },
   { id: 'export.audio', label: 'Sources audio', plain: 'Sources sonores', excess: 'trop de sources sonores', category: 'export', unit: 'count', reach: 'level', budgets: b(4, 8, 12, 16),
     method: 'Haut-parleurs (mélodies synthétisées, aucun fichier audio dans le moteur).' },
 ] as const satisfies readonly MetricDefinition[];

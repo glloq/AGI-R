@@ -12,9 +12,9 @@ async function openEditor(page: Page) {
   await expect(page.locator('[data-edit-mode]')).toHaveAttribute('aria-pressed', 'true', { timeout: process.env.CI ? 25_000 : 10_000 });
 }
 
-const NAMES = ['Construire', 'Animer', 'Automatiser', 'ZIA', 'Meshs'];
+const NAMES = ['Construire', 'Animer', 'Automatiser', 'ZIA', 'Meshs', 'Sons'];
 
-test('En 1366 px, les cinq ateliers montrent leur nom et l’en-tête tient sur une ligne', async ({ page }) => {
+test('En 1366 px, les six ateliers montrent leur nom et l’en-tête tient sur une ligne', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await openEditor(page);
   const ateliers = page.getByRole('group', { name: 'Ateliers' });

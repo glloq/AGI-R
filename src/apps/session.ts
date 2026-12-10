@@ -1,3 +1,5 @@
+import { actionSoundEvent, resolvedActionSound } from '../audio/action-sounds';
+import { soundBarriers, spatialSoundGain } from '../audio/occlusion';
 import { PerspectiveCamera, Vector2, Vector3, type WebGLRenderer } from 'three';
 import { levelNeeds } from '../content/level-needs';
 import { adaptiveResolutionAllowed } from '../content/engine-settings';
@@ -12,8 +14,8 @@ import { AIM, aimRange, clampAimFor, REST_AIM, ROBOT_MODES } from '../runtime/ro
 import { RobotPhoto, type DiskRecord } from '../rendering/robot-photo';
 import { announcementNote, diskNote, Notebook, photoNote, readingNote, terminalNotes } from '../runtime/notebook';
 import { mountAnnouncementHud } from './announcement-hud';
-import type { ZiaBox } from './zia-box';
-import { ziaReach, ziaSupports } from '../runtime/zia-reach';
+import type { ZiaAnnouncements } from './zia-box';
+import { ziaSupports } from '../runtime/zia-reach';
 import { mountNotebookDialog } from './notebook-dialog';
 import { mountInteractionFocus } from './interaction-focus';
 import type { TerminalCamera, TerminalUi } from './terminal-ui';
@@ -50,7 +52,7 @@ import { mountRobotModeHud } from './robot-mode-hud';
 import { robotModeRefusal, type RobotModeId } from '../content/robot-modes';
 import { estimateTextureMemory } from '../rendering/texture-memory';
 import { GpuTimer } from '../rendering/gpu-timer';
-import { cueForAction, cueForSignal } from '../audio/cues';
+import { cueForSignal, resolveCue } from '../audio/cues';
 import { SoundPlayer } from '../audio/sound-player';
 import { adaptiveResolution, comicMode, reducedAnimations, soundEnabled } from './layout';
 import { bodyOnly, EDGE_DROP, inclineOf, LOW_BATTERY, PERCHED_HEIGHT, reactionForAction, RobotMood, STARTLING, type MoodPose, type Reaction } from '../runtime/robot-mood';
@@ -290,7 +292,9 @@ export function startSession(
   let logTruncated = false;
 
   // Sound cues by mechanism type (none in the editor, nor for a benchmark's autopilot).
-  const sounds = new SoundPlayer(() => !options.editable && !options.autopilot && soundEnabled());
+  const sounds = new SoundPlayer(() => !options.editable && !options.autopilot && soundEnabled(), world.room.settings?.audio, world.room.settings?.soundLibrary);
+  const audioBarriers = soundBarriers(world.room.entities);
+  const openForAudio = (door: Entity) => world.active(door.id);
   const entityById = new Map(world.room.entities.map(item => [item.id, item]));
   // R-01's moods (docs/36): played only where a player watches the robot in third person; never
   // in the editor nor for a benchmark. Presentation only: the world and the replay ignore them.
@@ -376,13 +380,18 @@ export function startSession(
     if (event.kind !== 'signal') return;
     const { entity, value } = event;
     browserEvent('signal', entity, value);
-    if (sounds.play(cueForSignal(entityById.get(entity), value))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
     const changed = entityById.get(entity);
-    const type = changed?.mechanism?.type;
-    if (changed?.mechanism?.type === 'speaker' && value === true) {
-      // An announcement: its tune after the chime, and its message in the notebook (docs/engine/30).
-      sounds.tune(changed.mechanism.tones);
-      note(announcementNote(world.room.id, changed));
+    const cue = cueForSignal(changed, value);
+    const assigned = cue && resolveCue(cue, changed?.soundCues?.[cue]);
+    const mechanism = changed?.mechanism;
+    const type = mechanism?.type;
+    const speaking = mechanism?.type === 'speaker' && value === true;
+    const gain = changed && (assigned || (speaking && mechanism.tones)) && !options.editable && !options.autopilot
+      ? spatialSoundGain(changed, world.player, audioBarriers, openForAudio) : 0;
+    if (gain > 0 && sounds.play(assigned, undefined, gain)) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
+    if (changed && speaking) {
+      sounds.tune(mechanism.tones, gain);
+      if (!changed.soundDecor) note(announcementNote(world.room.id, changed));
     }
     if (type === 'light') shade = undefined;
     if (type === 'exit' && (value === true || (typeof value === 'number' && value !== 0))) react('victory');
@@ -490,7 +499,8 @@ export function startSession(
       applied.push(action);
       const result = world.apply(action);
       const entity = entityById.get(action.entity);
-      if (sounds.play(cueForAction(action, result, entity))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
+      const soundEvent = actionSoundEvent(action, result, entity);
+      if (soundEvent && sounds.play(resolvedActionSound(world.room, soundEvent))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
       react(reactionForAction(action, result, entity?.mechanism?.type));
       return result;
     },
@@ -532,35 +542,13 @@ export function startSession(
    * speaker or a screen. Announcements of a speaker in reach become her messages.
    */
   const ziaSupportList = options.editable || options.autopilot ? [] : ziaSupports(world.room.entities);
-  let ziaBox: ZiaBox | undefined;
+  let ziaAnnouncements: ZiaAnnouncements | undefined;
   if (ziaSupportList.length) {
-    void import('./zia-box').then(({ mountZiaBox }) => {
+    void import('./zia-box').then(({ mountZiaAnnouncements }) => {
       if (signal.aborted) return;
-      ziaBox = mountZiaBox(host);
+      ziaAnnouncements = mountZiaAnnouncements(host, ziaSupportList, world, point => view.projectVisible(point), value => expose('ziaBox', value));
       wake();
     });
-  }
-  /** Announcements of ZIA being said (their keys): each one is a new message only once. */
-  let ziaSaying = new Set<string>();
-  /** The announcements to show as subtitles: all of them, but those of ZIA while her box is open. */
-  function ziaAnnouncements(current: ReturnType<typeof world.announcements>) {
-    if (!ziaBox) return current;
-    const reach = ziaReach(ziaSupportList, world.player, world.room.floorPlan);
-    const near = new Set(ziaSupportList.filter(support => support.kind === 'speaker' && ziaReach([support], world.player, world.room.floorPlan)).map(support => support.id));
-    const hers = current.filter(item => near.has(item.entity.id));
-    const keys = new Set(hers.map(item => `${item.entity.id}|${item.message}`));
-    const incoming = hers.filter(item => !ziaSaying.has(`${item.entity.id}|${item.message}`)).map(item => ({ key: `${item.entity.id}|${item.message}`, text: item.message, from: item.entity.label }));
-    ziaSaying = keys;
-    const speaking = hers[0] ? ziaSupportList.find(support => support.id === hers[0]!.entity.id) : undefined;
-    let source: [number, number] | undefined;
-    const seen = speaking && view.projectVisible(speaking.position);
-    if (seen) {
-      const rect = host.getBoundingClientRect();
-      source = [seen[0] - rect.left, seen[1] - rect.top];
-    }
-    const open = ziaBox.update(reach, incoming, source, world.seconds);
-    expose('ziaBox', `${ziaBox.state}|${ziaBox.unread}|${reach?.id ?? ''}`);
-    return open ? current.filter(item => !near.has(item.entity.id)) : current;
   }
   let terminalUi: TerminalUi | undefined;
   let terminalFov: number | undefined;
@@ -922,7 +910,8 @@ export function startSession(
         if (record) options.onPhotoDisk?.(record);
       }
       const acted = 'entity' in action ? entityById.get(action.entity) : undefined;
-      if (sounds.play(cueForAction(action, result, acted))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
+      const soundEvent = actionSoundEvent(action, result, acted);
+      if (soundEvent && sounds.play(resolvedActionSound(world.room, soundEvent))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
       react(reactionForAction(action, result, acted?.mechanism?.type));
       // A refusal for want of a capability explains itself; any action that works clears it.
       const needs: CapabilityId | undefined = action.type === 'lamp' ? 'lamp' : action.type === 'jump' ? 'jump'
@@ -1175,7 +1164,7 @@ export function startSession(
           const marker = photoTarget()?.mechanism;
           const shot = capturePhoto(world, view.renderer.getContext(), view.camera, photo, marker?.type === 'photo-clue' ? marker.code : undefined);
           captureFailed = !shot;
-          if (shot && sounds.play('shutter')) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
+          if (shot && sounds.play(resolvedActionSound(world.room, 'photo'))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
           if (shot) {
             for (const clue of shot.clues) note(photoNote(world.room.id, clue));
             // The logic learns what the photo shows (geometry only); World sets the 1:1 throw.
@@ -1191,7 +1180,8 @@ export function startSession(
       exposeNumbers('robotHeading', () => world.heading.toFixed(3), world.heading);
       exposeNumbers('robotPosition', () => fixed(3, world.player), ...world.player);
       expose('photos', String(photo.revision));
-      expose('announcement', announcementHud.update(ziaAnnouncements(world.announcements())));
+      const announcements = world.announcements();
+      expose('announcement', announcementHud.update(ziaAnnouncements?.update(announcements) ?? announcements));
       // The pixels shown follow what World projects: the slot and the floppy it reads.
       const activeDisk = projector.activeDisk;
       const diskKey = activeDisk ? world.photoDiskKey(activeDisk) : undefined;
@@ -1768,7 +1758,7 @@ export function startSession(
       modeHud.dispose();
       robotControls.remove();
       announcementHud.dispose();
-      ziaBox?.dispose();
+      ziaAnnouncements?.dispose();
       chargeGauge.remove();
       interactButton.remove();
       focusPanel.dispose();

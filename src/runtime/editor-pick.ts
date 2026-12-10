@@ -48,7 +48,7 @@ export function pickHit(room: Pick<Room, 'entities'>, origin: Vec3, direction: V
 }
 
 /** The ray in the frame of a freely turned entity (turned back by its angle about its centre). */
-function rayTurnedBox(origin: Vec3, direction: Vec3, entity: Entity) {
+export function rayTurnedBox(origin: Vec3, direction: Vec3, entity: Entity) {
   const radians = -(entity.angle ?? 0) * Math.PI / 180;
   const turn = ([x, y, z]: Vec3): Vec3 => [x * Math.cos(radians) + z * Math.sin(radians), y, -x * Math.sin(radians) + z * Math.cos(radians)];
   const [cx, cy, cz] = entity.position;
