@@ -1,6 +1,6 @@
 import { doorClimbs, doorPlacement, ductThrough, floorPlanEntities, LAMP_LOOK_SPECS, leadsNowhere, partitionBoxes, planLamps, planSegments, roomArea, roomAt, roomRaise, roomRects, THEME_LIGHTS, type OpeningKind, type WallRun } from '../../content/floor-plan';
 import { stairsShape } from '../../content/floor-plan-storeys';
-import { ductClimbs, ductElevation, ductEnds, ductLevels, sideClimb, ductFootprint, ductMiddle, ductRamps, DUCT, portalArrow } from '../../content/floor-plan-ducts';
+import { ductClimbs, ductElevation, ductEnds, ductLevels, sideClimb, ductFootprint, ductMiddle, ductRamps, DUCT, openingPlaces, portalArrow } from '../../content/floor-plan-ducts';
 import type { Stroke } from '../../content/floor-plan-ops';
 import type { FloorPlan } from '../../content/room';
 import { collisionBodies } from '../../content/collision-bodies';
@@ -14,7 +14,7 @@ export interface PlanOverlay {
   readonly step: number;
   /** The storey under the one drawn (PL-5): its rooms and walls in watermark, to line walls up. */
   readonly below?: FloorPlan;
-  readonly selection?: { kind: 'room' | 'door' | 'pillar' | 'partition' | 'duct' | 'portal' | 'lamp' | 'stairs'; id: string; point?: number } | { kind: 'wall'; run: WallRun };
+  readonly selection?: { kind: 'room' | 'door' | 'pillar' | 'partition' | 'duct' | 'portal' | 'lamp' | 'stairs'; id: string; point?: number; spot?: { side: number; at: number } | undefined } | { kind: 'wall'; run: WallRun };
   /** Whether the ceiling lights are drawn (the « Lumière » panel or the lamp tool). */
   readonly lights?: boolean;
   /** The lamp the lamp tool would place under the pointer (green: it may). */
@@ -287,6 +287,38 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
       ctx.moveTo(fx + r * 0.7, fz - r * 0.7);
       ctx.lineTo(fx - r * 0.7, fz + r * 0.7);
       ctx.stroke();
+    }
+    // Openings (PL-21): in the roof, an outlined square (barred for a grate); in the floor, black.
+    for (const place of openingPlaces(duct)) {
+      const [ox, oz] = at(place.inside.x, place.inside.z);
+      const [ow, od] = [place.inside.width * view.scale, place.inside.depth * view.scale];
+      if (place.opening.face === 'bottom') {
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(ox, oz, ow, od);
+        ctx.strokeStyle = '#c58cff';
+      } else ctx.strokeStyle = '#e6f4ff';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(ox, oz, ow, od);
+      if (place.opening.grate) {
+        ctx.beginPath();
+        for (let i = 1; i < 5; i++) {
+          if (place.axis === 'x') { ctx.moveTo(ox + ow * i / 5, oz); ctx.lineTo(ox + ow * i / 5, oz + od); } else { ctx.moveTo(ox, oz + od * i / 5); ctx.lineTo(ox + ow, oz + od * i / 5); }
+        }
+        ctx.stroke();
+      }
+    }
+    // Where « + Ouverture » would go: the spot clicked on the chosen duct.
+    const spot = chosen && overlay.selection?.kind === 'duct' ? overlay.selection.spot : undefined;
+    if (spot) {
+      const [mark] = openingPlaces({ ...duct, openings: [{ side: spot.side, at: spot.at, face: 'top' }] });
+      if (mark) {
+        const [ox, oz] = at(mark.inside.x, mark.inside.z);
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = '#ffd98a';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(ox, oz, mark.inside.width * view.scale, mark.inside.depth * view.scale);
+        ctx.setLineDash([]);
+      }
     }
     const rise = ductClimbs(duct) ? 0 : ductElevation(duct);
     if (rise > 0) {

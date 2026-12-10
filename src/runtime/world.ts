@@ -266,6 +266,11 @@ export class World {
   private readonly zones: Entity[];
   /** Hidden teleports between ducts (PL-11). */
   private readonly teleports: Entity[];
+  /** Where R-01 stood when the level began (PL-21): a « déconnexion » sends it back there. */
+  private start: { position: Position; heading: number } | undefined;
+  /** « Déconnexions » (PL-21, a hole into the dark): how many, and the time of the last. */
+  disconnections = 0;
+  disconnectedAt = -Infinity;
   private readonly facingSensors: Entity[];
   private readonly lights: Entity[];
   private readonly lightSensors: Entity[];
@@ -2491,6 +2496,17 @@ export class World {
       const after = (this.player[axis] - gate.position[axis]) * mechanism.direction;
       const across = axis ? this.player[0] - gx : this.player[2] - gz;
       if (before >= 0 || after < 0 || Math.abs(across) > gate.size[axis ? 0 : 2] / 2 || Math.abs(this.player[1] + 0.05 - gy) > gate.size[1] / 2) continue;
+      // A hole into the dark (PL-21): « déconnexion », R-01 starts again where the level began.
+      if (mechanism.lost) {
+        const start = this.start ?? { position: this.room.spawn, heading: 0 };
+        [this.player[0], this.player[1], this.player[2]] = start.position;
+        this.heading = start.heading;
+        this.traction.restore({ speed: 0, angularSpeed: 0 });
+        this.disconnections++;
+        this.disconnectedAt = this.time;
+        this.changes++;
+        return;
+      }
       // A quarter turn of a ground vector, the way the heading turns: (x, z) → (z, −x).
       const turned = ([x, z]: readonly [number, number]): [number, number] => {
         for (let i = 0; i < mechanism.turn; i++) [x, z] = [z, -x];
@@ -2526,6 +2542,8 @@ export class World {
   }
 
   private driveStep(throttle: number, steering: number, seconds: number) {
+    // The pose of the first step is the level's start (PL-21: where a « déconnexion » sends R-01 back).
+    this.start ??= { position: [...this.player], heading: this.heading };
     const profile = ROBOT_MODES[this.body.mode].drive;
     const surface = this.surface;
     const neutral = surface === NEUTRAL_SURFACE;

@@ -80,11 +80,13 @@ export function complexePlan(): FloorPlanInput {
     stairs: [{ id: 'escalier', x: -7.6, z: -0.2, direction: '+x', width: 1 }],
     // Twin ducts of the same shape (down, across, down): the hall's leads into the storeroom's.
     ducts: [
-      { id: 'conduit-accueil', points: [[-7.4, 3.5], [-7.4, 2.2], [-4.4, 2.2], [-4.4, 1]] },
+      // A grate in its roof (PL-21): the hall's ceiling shows through.
+      { id: 'conduit-accueil', points: [[-7.4, 3.5], [-7.4, 2.2], [-4.4, 2.2], [-4.4, 1]], openings: [{ side: 0, at: 0.65, face: 'top', grate: true }] },
       { id: 'conduit-reserve', points: [[2.2, 4.5], [2.2, 3.2], [5.2, 3.2], [5.2, 2]] },
       // A duct outside the rooms: out through the hall's south wall, along it, into the storeroom (in
       // the twins' look, without lights: the corridor, which sees both rooms, is at its draw-call budget).
-      { id: 'conduit-dehors', points: [[-0.8, 2.4], [-0.8, 4.55], [1.3, 4.55]] },
+      // A hole in its floor (PL-21), into the dark: R-01 comes out in the storeroom's duct.
+      { id: 'conduit-dehors', points: [[-0.8, 2.4], [-0.8, 4.55], [1.3, 4.55]], openings: [{ side: 0, at: 1, face: 'bottom', to: 'conduit-reserve' }] },
       // Upstairs: out of ZIA's room through its east wall, up 40 cm (steps inside: a height per
       // point, PL-19), closed over the storeroom's duct (a fall, PL-6c).
       { id: 'conduit-chute', storey: 1, points: [[-2.8, 3.2], [0, 3.2], [3, 3.2]], levels: [0, 0.4, 0.4], capped: [false, true] },

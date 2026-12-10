@@ -1,5 +1,13 @@
 # État du prototype AGI-R
 
+## Plan 2D : ouvertures en haut et en bas des conduits (lot PL-21, schéma v90, réponses 190 à 192)
+
+- `ducts[].openings` : un côté, une place le long du côté, `top` ou `bottom`, 60 cm par défaut. Dans le plan, choisir le conduit, cliquer sur un de ses côtés, puis « + Ouverture ici » dans la fiche (place gardée loin des coudes et des bouts).
+- En haut : le toit est ouvert, ou une grille (barreaux, une seule entité). En bas : R-01 tombe dans la pièce quand 50 cm au moins sont libres dessous (conduit posé à 50 cm : son socle est coupé ; à l'étage, au-dessus d'une pièce de l'étage du dessous : dalles coupées, `withOpeningFalls`). Sinon un trou vers le noir : carré noir et deux portes de téléportation, vers le conduit choisi (`to`, `toAt`) ou « déconnexion » (`teleport.lost` : R-01 revient à son point de départ, message « Connexion perdue » 3 s, `data-disconnections`).
+- Refus expliqués : près d'un coude ou d'un bout, sur une pente, sur un ventilateur, dans un mur, chevauchement, grille en bas. Un point ajouté ou retiré garde les ouvertures à leur place.
+- **Complexe** : grille dans le toit du conduit de l'accueil ; trou noir dans le conduit qui sort de l'accueil, R-01 ressort dans le conduit de la réserve. Le rez-de-chaussée est à la limite de 110 éléments ; 50 affiches au lieu de 51.
+- Tests : `tests/floor-plan-duct-openings.test.ts` (grille, chute dans la pièce, déconnexion, téléportation, refus), `tests/e2e/floor-plan-duct-edits.spec.ts`.
+
 ## Plan 2D : conduits modifiables partout (lot PL-27, retour de greg du 2026-12-10)
 
 - Cause principale : sur un étage qui a un escalier (le rez-de-chaussée de Complexe), chaque modification du plan était vérifiée sans l'étage du dessus, donc refusée (« il n'y a pas d'étage au-dessus ») : conduit, embranchement, point déplacé, réglages de la fiche. L'escalier est maintenant vérifié avec le bâtiment entier seulement (`problemOf` de `floor-plan-ops.ts`).

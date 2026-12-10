@@ -649,6 +649,21 @@ export function moveDuct(input: FloorPlanInput, id: string, dx: number, dz: numb
   return setDuctLayout({ ...plan, portals }, id, { points });
 }
 
+/**
+ * The openings of a duct's roof and floor (PL-21) replaced: checked with the plan (on a side it
+ * has, clear of its bends, climbs and fans), or the reason they cannot be.
+ */
+export function setDuctOpenings(input: FloorPlanInput, id: string, openings: NonNullable<FloorPlan['ducts'][number]['openings']>): { plan: FloorPlan } | { reason: string } {
+  const plan = floorPlanSchema.parse(input);
+  if (!plan.ducts.some(item => item.id === id)) return { reason: 'Ce conduit n’existe plus.' };
+  return attempt(() => ({ ...plan, ducts: plan.ducts.map(item => {
+    if (item.id !== id) return item;
+    const next = { ...item, openings: [...openings] };
+    if (!openings.length) delete (next as { openings?: unknown }).openings;
+    return next;
+  }) }));
+}
+
 /** A point added on a side of a duct (PL-19), where it was clicked: the side is cut in two, at the height of its start. */
 export function insertDuctPoint(input: FloorPlanInput, id: string, side: number, at: Point): { plan: FloorPlan; index: number } | { reason: string } {
   const duct = floorPlanSchema.parse(input).ducts.find(item => item.id === id);
@@ -665,7 +680,10 @@ export function insertDuctPoint(input: FloorPlanInput, id: string, side: number,
   const levels = duct.levels ? [...duct.levels.slice(0, side + 1), duct.levels[side]!, ...duct.levels.slice(side + 1)] : undefined;
   // The fans after the new point move one side on.
   const fans = duct.fans?.map(item => (item > side ? item + 1 : item));
-  const made = setDuctLayout(input, id, { points, ...(levels ? { levels } : {}), ...(fans ? { fans } : {}) });
+  // Openings (PL-21): those after the new point move one side on, or onto its second half.
+  const cut = Math.abs(t - (alongX ? a[0] : a[1]));
+  const openings = duct.openings?.map(item => (item.side > side ? { ...item, side: item.side + 1 } : item.side === side && item.at > cut ? { ...item, side: side + 1, at: Math.round((item.at - cut) * 1000) / 1000 } : item));
+  const made = setDuctLayout(openings ? { ...floorPlanSchema.parse(input), ducts: floorPlanSchema.parse(input).ducts.map(item => item.id === id ? { ...item, openings } : item) } : input, id, { points, ...(levels ? { levels } : {}), ...(fans ? { fans } : {}) });
   return 'reason' in made ? made : { plan: made.plan, index: side + 1 };
 }
 
@@ -682,7 +700,19 @@ export function removeDuctPoint(input: FloorPlanInput, id: string, index: number
   // Fans: the side that disappears loses its fan, the ones after it move back.
   const gone = index === 0 ? 0 : index - 1;
   const fans = duct.fans?.filter(item => item !== gone || (index > 0 && index < duct.points.length - 1)).map(item => (item > gone ? item - 1 : item)).filter(item => item < points.length - 1);
-  return setDuctLayout(input, id, { points, ...(levels ? { levels } : {}), ...(fans ? { fans: [...new Set(fans)] } : {}) });
+  // Openings (PL-21): on a straight point taken off, the second side's go onto the first; at an end, the end side's go.
+  const first = index === 0;
+  const last = index === duct.points.length - 1;
+  const firstLength = !first && !last ? Math.hypot(duct.points[index]![0] - duct.points[index - 1]![0], duct.points[index]![1] - duct.points[index - 1]![1]) : 0;
+  const openings = duct.openings?.flatMap(item => {
+    if (first) return item.side === 0 ? [] : [{ ...item, side: item.side - 1 }];
+    if (last) return item.side === index - 1 ? [] : [item];
+    if (item.side < index) return [item];
+    return [{ ...item, side: item.side - 1, ...(item.side === index ? { at: Math.round((item.at + firstLength) * 1000) / 1000 } : {}) }];
+  });
+  const plan = floorPlanSchema.parse(input);
+  const base = openings ? { ...plan, ducts: plan.ducts.map(item => item.id === id ? { ...item, openings } : item) } : plan;
+  return setDuctLayout(base, id, { points, ...(levels ? { levels } : {}), ...(fans ? { fans: [...new Set(fans)] } : {}) });
 }
 
 /** A duct at another inside height (PL-10b-1). */

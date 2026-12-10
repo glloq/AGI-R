@@ -79,6 +79,8 @@ export interface DuctSurroundings {
   readonly ducts?: readonly PlanDuct[];
   /** Holes of a duct's roof by duct id (PL-6c): where a duct of the storey above falls into it. */
   readonly roofHoles?: Readonly<Record<string, readonly Rect[]>>;
+  /** Whether a room of the storey below lies under a rectangle (PL-21): an opening of the floor falls into it. */
+  readonly below?: (rect: Rect) => boolean;
 }
 
 /** Open length before the stairs of a way out through the floor: R-01's length, and a little more. */
@@ -316,7 +318,7 @@ const wallSlabs = (around: DuctSurroundings): Rect[] => around.walls.map(wall =>
  * as wide as the duct, and end in rooms; between, they may run outside the rooms (PL-10d), never
  * in a wall's thickness; no pillar or interior wall in the way.
  */
-export function ductProblem(duct: Pick<PlanDuct, 'points' | 'height' | 'elevation' | 'levels' | 'fans' | 'capped'>, around: DuctSurroundings): string | undefined {
+export function ductProblem(duct: Pick<PlanDuct, 'points' | 'height' | 'elevation' | 'levels' | 'fans' | 'capped' | 'openings'>, around: DuctSurroundings): string | undefined {
   const sides = ductSides(duct);
   for (const [index, side] of sides.entries()) {
     const dx = side.to[0] - side.from[0];
@@ -394,6 +396,8 @@ export function ductProblem(duct: Pick<PlanDuct, 'points' | 'height' | 'elevatio
     }
   }
   if (new Set(duct.fans ?? []).size !== (duct.fans ?? []).length) return 'a deux ventilateurs sur le même côté.';
+  const opened = openingProblem(duct, around);
+  if (opened) return opened;
   // Its ends (PL-10b-3b): never buried in a raised floor; a way out through a floor fits in the
   // last side, under that floor.
   const raiseAt = around.raiseAt ?? (() => 0);
@@ -462,6 +466,75 @@ export function ductProblem(duct: Pick<PlanDuct, 'points' | 'height' | 'elevatio
   const outer = [...sides.map((_, index) => footprint(sides, index, OUTER)), ...ductRamps(duct, raiseAt, around.ducts).map(ramp => ramp.rect)];
   if (outer.some(box => around.obstacles.some(item => Math.min(box.x + box.width, item.x + item.width) - Math.max(box.x, item.x) > EPS &&
     Math.min(box.z + box.depth, item.z + item.depth) - Math.max(box.z, item.z) > EPS))) return 'touche un pilier ou un mur intérieur.';
+  return undefined;
+}
+
+/** Default length of an opening in a duct's roof or floor (PL-21, réponse 190 de greg). */
+export const OPENING_LENGTH = 0.6;
+/** Free height under a duct's floor that R-01 falls into a room through (réponse 192): else the dark. */
+export const FALL_CLEAR = 0.5;
+
+export type PlanOpening = NonNullable<PlanDuct['openings']>[number];
+
+/** Where an opening of a duct stands (PL-21): its side, centre along the side's axis, inside and outer rectangles, floor level. */
+export interface OpeningPlace {
+  readonly opening: PlanOpening;
+  readonly index: number;
+  readonly axis: 'x' | 'z';
+  readonly centre: Point;
+  readonly inside: Rect;
+  readonly outer: Rect;
+  readonly level: number;
+}
+
+export function openingPlaces(duct: Pick<PlanDuct, 'points' | 'elevation' | 'levels' | 'openings'>): OpeningPlace[] {
+  const sides = ductSides(duct);
+  return (duct.openings ?? []).flatMap(opening => {
+    const side = sides[opening.side];
+    if (!side) return [];
+    const length = opening.length ?? OPENING_LENGTH;
+    const way = direction(side);
+    const start = side.axis === 'x' ? side.from[0] : side.from[1];
+    const along = round(start + way * opening.at);
+    const across = side.axis === 'x' ? side.from[1] : side.from[0];
+    const box = (half: number): Rect => side.axis === 'x'
+      ? { x: round(along - length / 2), z: round(across - half), width: round(length), depth: round(half * 2) }
+      : { x: round(across - half), z: round(along - length / 2), width: round(half * 2), depth: round(length) };
+    const centre: Point = side.axis === 'x' ? [along, across] : [across, along];
+    return [{ opening, index: opening.side, axis: side.axis, centre, inside: box(HALF), outer: box(OUTER), level: levelAlong(duct, opening.side, along) }];
+  });
+}
+
+/** What R-01 meets under an opening of a duct's floor (réponse 192): the room under it, a room of the storey below, or the dark. */
+export function openingFall(place: OpeningPlace, around: Pick<DuctSurroundings, 'below'>): 'room' | 'storey' | 'dark' {
+  if (place.level >= FALL_CLEAR - EPS) return 'room';
+  return around.below?.(place.inside) ? 'storey' : 'dark';
+}
+
+/** Why the openings of a duct cannot be (PL-21): on a side it has, clear of its ends, bends, climbs and fans. */
+function openingProblem(duct: Pick<PlanDuct, 'points' | 'elevation' | 'levels' | 'fans' | 'openings'>, around: DuctSurroundings): string | undefined {
+  const sides = ductSides(duct);
+  const places = openingPlaces(duct);
+  for (const [number, opening] of (duct.openings ?? []).entries()) {
+    const side = sides[opening.side];
+    const name = `a une ouverture (${number + 1})`;
+    if (!side) return `${name} sur un côté qu’il n’a pas (côté ${opening.side + 1}).`;
+    const length = Math.hypot(side.to[0] - side.from[0], side.to[1] - side.from[1]);
+    const half = (opening.length ?? OPENING_LENGTH) / 2;
+    if (opening.at - half < OUTER - EPS || opening.at + half > length - OUTER + EPS) return `${name} trop près d’un coude ou d’un bout : posez-la au milieu d’un côté.`;
+    const climb = sideClimb(duct, opening.side);
+    const place = places.find(item => item.opening === opening)!;
+    const along = place.axis === 'x' ? place.centre[0] : place.centre[1];
+    if (climb && along + half > climb.shell[0] - EPS && along - half < climb.shell[1] + EPS) return `${name} sur sa pente : posez-la sur une partie à plat.`;
+    if (duct.fans?.includes(opening.side) && Math.abs(opening.at - length / 2) < half + DUCT.width) return `${name} sur son ventilateur : éloignez-la.`;
+    if (opening.face === 'top' && (opening.to || opening.toAt)) return `${name} en haut qui mène ailleurs : seule une ouverture en bas fait tomber R-01.`;
+    if (opening.face === 'bottom' && opening.grate) return `${name} en bas avec une grille : la grille est pour une ouverture en haut.`;
+    if (opening.to && (opening.to === (duct as { id?: string }).id || !(around.ducts ?? []).some(item => item.id === opening.to))) return `${name} qui mène au conduit ${opening.to}, qui n’existe pas sur cet étage.`;
+    if (opening.to && openingFall(place, around) !== 'dark') return `${name} en bas qui mène à un conduit : R-01 tombe déjà dans la pièce dessous.`;
+    const slabs = wallSlabs(around);
+    if (slabs.some(item => overlap(item, place.outer))) return `${name} dans un mur : posez-la dans une pièce ou dehors.`;
+    if (places.some(other => other !== place && other.index === place.index && overlap(other.outer, place.outer))) return `${name} qui chevauche une autre ouverture.`;
+  }
   return undefined;
 }
 
@@ -695,6 +768,13 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
       : { x: round(mouth.across - side), z: low, width: round(side * 2), depth: round(high - low) };
   });
   const rise = levels[0]!;
+  // Openings of its roof and floor (PL-21): a hole in the roof (a grate may close it); in the floor,
+  // the slab under it cut through (into the room) or a hole into the dark (its plate opened).
+  const places = openingPlaces(duct);
+  const topHoles = places.filter(place => place.opening.face === 'top').map(place => place.inside);
+  const bottoms = places.filter(place => place.opening.face === 'bottom').map(place => ({ place, fall: openingFall(place, around) }));
+  const roomFalls = bottoms.filter(item => item.fall === 'room').map(item => item.place.outer);
+  const floorHoles = bottoms.filter(item => item.fall !== 'room').map(item => item.place.inside);
   /**
    * A piece of a side cut where it climbs (PL-14a): out of the climb, at the height of its end of
    * the side; over the climb, from the lower floor to under the higher roof.
@@ -720,7 +800,7 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
     // passage (crawl door) still cuts it, its lintel stays above the inside.
     shell = [];
     for (const piece of subtractAll(sideWalls(sides, index), [...lowSlabs, ...parentOuter, ...branchInside, ...mouthSlabs])) for (const part of parts(index, piece)) box(part.rect, part.floor, round(part.top - part.floor), 'Paroi');
-    for (const piece of normalize(subtractAll([footprint(sides, index, OUTER)], [...lowSlabs, ...parentOuter, ...exits.map(exit => exit.outer), ...mouthSlabs, ...(around.roofHoles?.[duct.id] ?? [])]))) for (const part of parts(index, piece)) box(part.rect, part.top, DUCT.shell, 'Toit');
+    for (const piece of normalize(subtractAll([footprint(sides, index, OUTER)], [...lowSlabs, ...parentOuter, ...exits.map(exit => exit.outer), ...mouthSlabs, ...(around.roofHoles?.[duct.id] ?? []), ...topHoles]))) for (const part of parts(index, piece)) box(part.rect, part.top, DUCT.shell, 'Toit');
     for (const exit of exits) {
       const top = exit.floor - DUCT_DECK - rise - height;
       if (top <= EPS) continue;
@@ -734,11 +814,11 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
     // A raised duct stands on a slab (its floor), cut by the walls like its roof; under a climb,
     // the slab of its lower floor carries the ramp or stairs. On the ground, a metal plate of its
     // look (PL-10c): inside, nothing of the room shows but past its mouths.
-    for (const piece of normalize(subtractAll([footprint(sides, index, OUTER)], [...slabs, ...parentOuter]))) {
+    for (const piece of normalize(subtractAll([footprint(sides, index, OUTER)], [...slabs, ...parentOuter, ...roomFalls]))) {
       for (const part of parts(index, piece)) if (part.floor > EPS) box(part.rect, 0, part.floor, 'Socle', 'floor');
     }
     // The plate runs on through the walls it crosses (PL-10d, PL-16: the hole of the wall is its own).
-    for (const piece of normalize(subtractAll([footprint(sides, index, HALF)], parentInside))) {
+    for (const piece of normalize(subtractAll([footprint(sides, index, HALF)], [...parentInside, ...floorHoles]))) {
       for (const part of parts(index, piece)) if (part.floor <= EPS) box(part.rect, 0, PLATE, 'Fond', 'floor');
     }
   });
@@ -864,6 +944,7 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
       } as Entity);
     });
   }
+  entities.push(...openingEntities(duct, places, bottoms, around));
   // The volume: the inside of each side, from mouth to mouth.
   sides.forEach((_, index) => {
     const volume = footprint(sides, index, HALF);
@@ -875,6 +956,74 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
     } as Entity);
   });
   return entities;
+}
+
+/**
+ * What the openings of a duct add (PL-21): a grate over a hole of the roof (bars painted one by
+ * one, one entity); over a hole into the dark, a black square and a gate on each side of its
+ * middle: R-01 crossing it goes to the duct `to`, or is « déconnecté » (back at its start).
+ */
+function openingEntities(duct: PlanDuct, places: readonly OpeningPlace[], bottoms: readonly { place: OpeningPlace; fall: 'room' | 'storey' | 'dark' }[], around: DuctSurroundings): Entity[] {
+  const height = ductHeight(duct);
+  const entities: Entity[] = [];
+  for (const [number, place] of places.entries()) {
+    const { opening, inside } = place;
+    const key = `plan-duct-${duct.id}-opening-${number + 1}`;
+    if (opening.face === 'top' && opening.grate) {
+      const top = round(place.level + height);
+      const bars = 5;
+      entities.push({
+        id: key, label: `Grille · conduit ${duct.id}`, structure: 'wall', solid: true, color: '#3b4247',
+        surface: { material: 'tread-plate', tint: '#3b4247', metalness: 0.3, roughness: 0.6 },
+        position: [round(inside.x + inside.width / 2), round(top + DUCT.shell / 2), round(inside.z + inside.depth / 2)], size: [inside.width, DUCT.shell, inside.depth],
+        // Bars across the hole, a gap of more than their width between them: the room shows through.
+        colliders: Array.from({ length: bars }, (_, i) => {
+          const from = (i + 0.3) / bars;
+          const to = (i + 0.7) / bars;
+          return place.axis === 'x' ? { min: [from, 0, 0], max: [to, 1, 1] } : { min: [0, 0, from], max: [1, 1, to] };
+        }),
+      } as Entity);
+    }
+    const bottom = bottoms.find(item => item.place === place);
+    if (bottom?.fall !== 'dark') continue;
+    entities.push({
+      id: `${key}-dark`, label: `Trou noir · conduit ${duct.id}`, structure: 'floor', solid: false, color: '#000000', castShadow: false,
+      surface: { material: 'painted', tint: '#000000', metalness: 0, roughness: 1 },
+      position: [round(inside.x + inside.width / 2), round(place.level + 0.001), round(inside.z + inside.depth / 2)], size: [inside.width, 0.002, inside.depth],
+    } as Entity);
+    // The way it leads: halfway along the chosen duct, or at its point nearest `toAt`.
+    const target = opening.to ? (around.ducts ?? []).find(item => item.id === opening.to) : undefined;
+    const arrival = target ? arrivalOn(target, opening.toAt ?? ductMiddle(target)) : undefined;
+    for (const way of [1, -1] as const) {
+      const turn = arrival ? [0, 1, 2, 3].find(q => {
+        const [x, z] = quarterTurn(place.axis === 'x' ? [way, 0] : [0, way], q);
+        return Math.abs(x - arrival.way[0]) < EPS && Math.abs(z - arrival.way[1]) < EPS;
+      }) ?? 0 : 0;
+      entities.push({
+        id: `${key}-gate${way > 0 ? '' : '-back'}`, label: `${arrival ? 'Chute vers' : 'Déconnexion'} · conduit ${duct.id}`, structure: 'trigger', solid: false,
+        position: [place.centre[0], round(place.level + height / 2), place.centre[1]],
+        size: place.axis === 'x' ? [0.1, height, DUCT.width] : [DUCT.width, height, 0.1],
+        color: '#000000',
+        mechanism: arrival
+          ? { type: 'teleport', axis: place.axis, direction: way, target: [arrival.point[0], round(arrival.level - place.level), arrival.point[1]], turn }
+          : { type: 'teleport', axis: place.axis, direction: way, target: [0, 0, 0], turn: 0, lost: true },
+      } as Entity);
+    }
+  }
+  return entities;
+}
+
+/** The point of a duct's middle line nearest `wanted`, its floor there, and the way along its side. */
+function arrivalOn(duct: PlanDuct, wanted: Point): { point: Point; level: number; way: [number, number] } {
+  let best: { point: Point; level: number; way: [number, number]; distance: number } | undefined;
+  ductSides(duct).forEach((side, index) => {
+    const [x, z] = side.axis === 'x'
+      ? [Math.min(Math.max(wanted[0], Math.min(side.from[0], side.to[0])), Math.max(side.from[0], side.to[0])), side.from[1]]
+      : [side.from[0], Math.min(Math.max(wanted[1], Math.min(side.from[1], side.to[1])), Math.max(side.from[1], side.to[1]))];
+    const distance = Math.hypot(x - wanted[0], z - wanted[1]);
+    if (!best || distance < best.distance - EPS) best = { point: [round(x), round(z)], level: levelAlong(duct, index, side.axis === 'x' ? x : z), way: side.axis === 'x' ? [direction(side), 0] : [0, direction(side)], distance };
+  });
+  return best ?? { point: duct.points[0]!, level: 0, way: [1, 0] };
 }
 
 /** A hole a duct makes in a wall it crosses (PL-16): along the wall, and from its inside floor to its roof. */

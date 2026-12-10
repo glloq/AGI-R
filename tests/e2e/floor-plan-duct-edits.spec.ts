@@ -2,7 +2,7 @@
 // escalier accepte un conduit, un conduit se déplace en entier, ses jumeaux suivent son habillage.
 import { expect, test } from '@playwright/test';
 
-test('plan de Complexe : un conduit vers une impasse, un conduit glissé en entier, la lumière d’un jumeau', async ({ page }) => {
+test('plan de Complexe : un conduit vers une impasse, un conduit glissé en entier, l’habillage d’un jumeau, une ouverture', async ({ page }) => {
   test.setTimeout(process.env.CI ? 150_000 : 90_000);
   await page.goto('./?page=studio&scene=complexe&edit=1');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/, { timeout: 60_000 });
@@ -33,9 +33,23 @@ test('plan de Complexe : un conduit vers une impasse, un conduit glissé en enti
   await page.mouse.up();
   await expect(plan).toHaveAttribute('data-plan-duct-points', '6.8 1.9,6.8 3.05,9.6 3.05');
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');
-  // The hall's duct lit: its twin of the storeroom too, the plan stays valid.
+  // The hall's duct in stainless steel: its twin of the storeroom too, the plan stays valid.
   await page.mouse.click(...at(-7.4, 3));
   await expect(plan).toHaveAttribute('data-plan-selection', 'duct:conduit-accueil');
-  await dialog.locator('[data-plan-context] [data-plan-duct-light-of]').check();
+  await dialog.locator('[data-plan-context] [data-plan-duct-look-of]').selectOption('inox');
+  await expect(plan).toHaveAttribute('data-plan-valid', 'true');
+  // An opening (PL-21), upstairs (the ground storey is at its 110 elements): a click on a side of
+  // the chosen duct marks the spot, « + Ouverture » opens its roof there; turned to the floor, over
+  // the hall, R-01 would fall into it, or into the dark elsewhere.
+  await dialog.getByRole('button', { name: /Étage de ZIA/ }).click();
+  await expect(plan).toHaveAttribute('data-plan-ducts', '2');
+  await page.mouse.click(...at(-7.4, 2.9));
+  await expect(plan).toHaveAttribute('data-plan-selection', 'duct:conduit-zia');
+  await page.mouse.click(...at(-7.4, 2.8));
+  await dialog.locator('[data-plan-context] [data-plan-duct-opening-add]').click();
+  await expect(dialog.locator('[data-plan-context] [data-plan-duct-opening]')).toHaveCount(1);
+  await expect(plan).toHaveAttribute('data-plan-valid', 'true');
+  await dialog.locator('[data-plan-context] [data-plan-duct-opening="0"] [data-plan-duct-opening-face]').selectOption('bottom');
+  await expect(dialog.locator('[data-plan-context] [data-plan-duct-opening="0"] [data-plan-duct-opening-to]')).toHaveValue('');
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');
 });

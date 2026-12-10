@@ -2,8 +2,8 @@ import { levelPaletteFields } from './palette-fields';
 import { FRAME_STYLES } from '../content/opening-frame';
 import { applyRoomTheme, checkFloorPlan, DOOR_LOOK_SPECS, editLamp, LAMP_LOOK_SPECS, planLamps, restyleDoor, roomLampLook, doorPlacement, floorPlanEntities, leadsNowhere, MAX_STRUCTURE, movePartition, movePillar, moveRoom, moveWall, OPENING_DEFAULTS, partitionBoxes, partitionRoom, planBounds, planSegments, roomAt, roomLights, roomHeight, ROOM_HEIGHTS, roomRaise, ROOM_RAISES, roomRects, ROOM_LIGHT_MODES, type RoomLightMode, type DoorFrame, SKIRTING_STYLES, type SkirtingStyle, withRoomHeight, withRoomRaise, singleRoomPlan, slideOpening, wallAt, type DoorLook, type LampLook, type OpeningKind, type PillarShape, type RoomTheme, type WallRun } from '../content/floor-plan';
 import { stairsShape, storeyCount, storeyFall, storeyLabel, storeyPlan, withStorey } from '../content/floor-plan-storeys';
-import { clampDuctHeight, ductClimbs, DUCT_FIT_TEXT, DUCT_LEVELS, ductElevation, ductFit, ductLevels, junctionAt, ductFootprint, ductHeight, ductLook, DUCT_ELEVATIONS, DUCT_LOOKS, type DuctLook, ductEnds, ductMiddle, portalArrow, portalPlacement } from '../content/floor-plan-ducts';
-import { insertDuctPoint, interpretDuct, moveDuct, moveDuctPoint, restyleDuct, removeDuctPoint, interpretPartition, interpretPolygon, interpretStroke, mergeRooms, nextId, setDuctLayout, type Stroke, placeLamp } from '../content/floor-plan-ops';
+import { clampDuctHeight, ductClimbs, DUCT_FIT_TEXT, DUCT_LEVELS, ductElevation, ductFit, ductLevels, junctionAt, ductFootprint, ductHeight, ductLook, DUCT_ELEVATIONS, DUCT_LOOKS, type DuctLook, ductEnds, ductMiddle, openingFall, openingPlaces, OPENING_LENGTH, OUTER, portalArrow, portalPlacement } from '../content/floor-plan-ducts';
+import { insertDuctPoint, interpretDuct, moveDuct, moveDuctPoint, restyleDuct, setDuctOpenings, removeDuctPoint, interpretPartition, interpretPolygon, interpretStroke, mergeRooms, nextId, setDuctLayout, type Stroke, placeLamp } from '../content/floor-plan-ops';
 import type { PlanElement } from '../content/floor-plan-element';
 import { PLAN_PRESETS } from '../content/floor-plan-presets';
 import { bounds, nextCorner } from '../content/plan-rects';
@@ -21,7 +21,7 @@ import { el } from './dom';
 
 type PlanRoom = FloorPlan['rooms'][number];
 type Side = 'floor' | 'ceiling' | 'walls';
-type Selection = { kind: 'room' | 'door' | 'pillar' | 'partition' | 'duct' | 'portal' | 'lamp' | 'stairs'; id: string; point?: number } | { kind: 'wall'; run: WallRun } | undefined;
+type Selection = { kind: 'room' | 'door' | 'pillar' | 'partition' | 'duct' | 'portal' | 'lamp' | 'stairs'; id: string; point?: number; spot?: { side: number; at: number } } | { kind: 'wall'; run: WallRun } | undefined;
 const LEAF_KINDS: readonly OpeningKind[] = ['door', 'sliding'];
 
 
@@ -693,7 +693,19 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       refresh();
       return;
     }
+    // A side of the chosen duct clicked (PL-21): the spot where « + Ouverture » puts one.
+    const sideHit = ductSideAt(point);
     selection = pick(...point);
+    if (sideHit && selection?.kind === 'duct' && selection.id === sideHit.id) {
+      const side = plan.ducts.find(item => item.id === sideHit.id)!.points;
+      const [a, b] = [side[sideHit.side]!, side[sideHit.side + 1]!];
+      const at = Math.abs(a[1] - b[1]) < 1e-6 ? Math.abs(point[0] - a[0]) : Math.abs(point[1] - a[1]);
+      // Kept clear of the side's bends and ends, where an opening fits.
+      const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const margin = OUTER + OPENING_LENGTH / 2;
+      const clear = length < margin * 2 ? length / 2 : Math.min(length - margin, Math.max(margin, at));
+      selection = { ...selection, spot: { side: sideHit.side, at: Math.round(clear * 20) / 20 } };
+    }
     const chosen = room();
     const post = pillar();
     const inner = partition();
@@ -1375,12 +1387,63 @@ export function mountFloorPlan(host: HTMLElement, actions: {
         };
         return el('label', {}, end ? 'Arrivée vers' : 'Départ vers', goes);
       });
+      // Openings of its roof and floor (PL-21, réponses 190 à 192) : each with its settings; a click
+      // on a side of the duct marks where « + Ouverture » puts the next one.
+      const openings = tunnel.openings ?? [];
+      const setOpenings = (next: typeof openings) => {
+        const made = setDuctOpenings(plan, tunnel.id, next);
+        if ('reason' in made) {
+          refusal = made.reason.replace(/^Le conduit \d+/, 'Le conduit');
+          refresh();
+        } else change(made.plan);
+      };
+      const others = plan.ducts.filter(item => item.id !== tunnel.id);
+      const holes = el('div', { className: 'floor-plan-openings' });
+      openings.forEach((opening, number) => {
+        const row = el('div', { className: 'floor-plan-opening' });
+        row.dataset.planDuctOpening = String(number);
+        const replace = (patch: Partial<typeof opening>) => setOpenings(openings.map((item, at) => {
+          if (at !== number) return item;
+          const next = { ...item, ...patch } as Record<string, unknown>;
+          for (const key of Object.keys(next)) if (next[key] === undefined || next[key] === false) delete next[key];
+          return next as typeof opening;
+        }));
+        const face = el('select', { ariaLabel: `Ouverture ${number + 1}` });
+        face.dataset.planDuctOpeningFace = '';
+        face.append(el('option', { value: 'top', textContent: 'en haut', selected: opening.face === 'top' }), el('option', { value: 'bottom', textContent: 'en bas', selected: opening.face === 'bottom' }));
+        face.onchange = () => replace({ face: face.value as 'top' | 'bottom', grate: undefined, to: undefined, toAt: undefined });
+        const take = el('button', { type: 'button', className: 'icon-button', title: 'Retirer cette ouverture', ariaLabel: 'Retirer cette ouverture' }, '×');
+        take.onclick = () => setOpenings(openings.filter((_, at) => at !== number));
+        row.append(el('span', {}, `Côté ${opening.side + 1}`), face);
+        if (opening.face === 'top') row.append(checkbox('Grille', Boolean(opening.grate), `planDuctOpeningGrate${number}`, value => replace({ grate: value || undefined }), 'Une grille : on voit à travers, R-01 ne passe pas'));
+        else {
+          // Into the room under it when 50 cm are free (laid high, or upstairs over a room); else the dark.
+          const place = openingPlaces(tunnel).find(item => item.opening === opening);
+          const fall = place && storey === 0 ? openingFall(place, {}) : undefined;
+          if (fall === 'room') row.append(el('span', { className: 'hint' }, 'R-01 tombe dans la pièce'));
+          else {
+            const lead = el('select', { ariaLabel: 'Où mène le trou', title: storey ? 'Au-dessus d’une pièce de l’étage du dessous, R-01 y tombe ; ailleurs, le noir' : 'Un trou vers le noir : déconnexion, ou un conduit où R-01 ressort' });
+            lead.dataset.planDuctOpeningTo = '';
+            lead.append(el('option', { value: '', textContent: 'noir : déconnexion', selected: !opening.to }), ...others.map(item => el('option', { value: item.id, textContent: `noir : vers ${item.id}`, selected: opening.to === item.id })));
+            lead.onchange = () => replace({ to: lead.value || undefined, toAt: undefined });
+            row.append(lead);
+          }
+        }
+        row.append(take);
+        holes.append(row);
+      });
+      const spot = selection?.kind === 'duct' ? selection.spot : undefined;
+      const addHole = el('button', { type: 'button', title: spot ? `Une ouverture de 60 cm au point cliqué du côté ${spot.side + 1}` : 'Cliquez d’abord sur un côté du conduit, là où l’ouvrir' }, spot ? `+ Ouverture ici (côté ${spot.side + 1})` : '+ Ouverture : cliquez sur un côté');
+      addHole.dataset.planDuctOpeningAdd = '';
+      addHole.disabled = !spot || openings.length >= 8;
+      addHole.onclick = () => { if (spot) setOpenings([...openings, { side: spot.side, at: spot.at, face: 'top' }]); };
+      holes.append(addHole);
       // The card of the duct (greg 2026-12-10): every setting in view, by group.
       const hatches = [...(junctionAt(tunnel, 0, plan.ducts) || tunnel.capped?.[0] ? [] : [hatch(0, 'Trappe au départ')]), ...(junctionAt(tunnel, 1, plan.ducts) || tunnel.capped?.[1] ? [] : [hatch(1, 'Trappe à l’arrivée')])];
       context.append(heading('Conduit'), el('span', { className: 'hint' }, `${fixed(length)} m, ${tunnel.points.length} points, ${DUCT_FIT_TEXT[ductFit(ductHeight(tunnel))]}`),
         pointGroup, group('Taille et pose', el('label', {}, 'Hauteur intérieure (cm)', tall), el('label', {}, 'Posé à', laid), heights),
         group('Habillage', el('label', {}, 'Matière', dress), glow),
-        group('Bouts', ...hatches, caps, ...upstairs), group('Ventilateurs', fans), deleting('Supprimer le conduit'));
+        group('Bouts', ...hatches, caps, ...upstairs), group('Ventilateurs', fans), group('Ouvertures (haut, bas)', holes), deleting('Supprimer le conduit'));
       // The button takes the whole duct, even with one of its points chosen (Suppr takes the point).
       trash.onclick = () => {
         selection = { kind: 'duct', id: tunnel.id };

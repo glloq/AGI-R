@@ -88,7 +88,7 @@ export const mechanismFields: MechanismFields = {
   compare: { mode: custom('Comparateur'), value: custom('Comparateur'), max: custom('Comparateur'), values: custom('Comparateur'), tolerance: custom('Comparateur') },
   plate: {},
   zone: { duct: custom('Conduit de ventilation') },
-  teleport: { axis: custom('Téléportation'), direction: custom('Téléportation'), target: custom('Téléportation'), turn: custom('Téléportation') },
+  teleport: { axis: custom('Téléportation'), direction: custom('Téléportation'), target: custom('Téléportation'), turn: custom('Téléportation'), lost: custom('Téléportation') },
   capsule: {
     start: { kind: 'toggle', label: 'R-01 démarre dedans', help: 'Le niveau commence dans cette capsule fermée : un clic ou une commande de déplacement l’ouvre. Une seule par niveau.' },
     opening: { kind: 'choice', label: 'Ouverture', options: [['full', 'Totale (le capot monte)'], ['facade', 'Façade seule']] },
