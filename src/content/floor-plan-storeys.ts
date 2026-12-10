@@ -270,8 +270,6 @@ export function withStoreyFalls(plan: FloorPlan, entities: Entity[]): Entity[] {
   for (const fall of falls) {
     const { hole, top, bottom } = fall;
     const cut: Entity[] = [];
-    // A slab cut by two stairs: the pieces of the second take its id too, so that none repeats.
-    const taken = new Set(all.map(entity => entity.id));
     for (const entity of all) {
       const [x, y, z] = entity.position;
       const [w, h, d] = entity.size;
