@@ -12,10 +12,11 @@ import { routesOf } from '../content/route-schema';
 import { doorPicker } from './plan/door-picker';
 import { lampPicker } from './plan/lamp-picker';
 import { icon } from './icons';
-import { KINDS, materialOptions, pillarShapeOptions, themeOptions, TOOLS, type Panel, type Tool } from './floor-plan-markup';
+import { KINDS, materialOptions, pillarShapeOptions, swatch, TOOLS, type Panel, type Tool } from './floor-plan-markup';
+import { ROOM_THEMES } from '../content/floor-plan-data';
 import { History } from './plan/history';
 import { drawPlan } from './plan/render';
-import { fitView, panBy, toGround, toScreen, zoomAt, type PlanView } from './plan/view';
+import { fitView, panBy, toGround, zoomAt, type PlanView } from './plan/view';
 import { el } from './dom';
 
 type PlanRoom = FloorPlan['rooms'][number];
@@ -63,7 +64,8 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   const undoButton = q<HTMLButtonElement>('[data-plan-undo]');
   const redoButton = q<HTMLButtonElement>('[data-plan-redo]');
   const hint = q<HTMLElement>('[data-plan-hint]');
-  const side = q<HTMLElement>('[data-plan-side]');
+  const toolTitle = q<HTMLElement>('[data-plan-tool-title]');
+  const storeyBar = q<HTMLElement>('[data-plan-storeys]');
   const ambient = q<HTMLInputElement>('[data-plan-ambient]');
   const shadows = q<HTMLInputElement>('[data-plan-shadows]');
   const styleLights = q<HTMLInputElement>('[data-plan-style-lights]');
@@ -253,7 +255,6 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     canvas.dataset.planPath = String(path?.length ?? 0);
     canvas.dataset.planScale = view.scale.toFixed(1);
     canvas.dataset.planCentre = `${view.x.toFixed(3)},${view.z.toFixed(3)}`;
-    placeContext();
   }
 
   /** Validation, counts, buttons, side panel, then the context bar of the selection. */
@@ -285,6 +286,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     const chosenDuct = chosenId ? plan.ducts.find(item => item.id === chosenId) : undefined;
     canvas.dataset.planDuctPoints = chosenDuct ? chosenDuct.points.map(point => point.map(fixed).join(' ')).join(',') : '';
     create.disabled = issues.length > 0;
+    renderStoreys();
     apply.disabled = issues.length > 0 || !actions.current();
     height.value = String(plan.height);
     wall.value = String(plan.wall);
@@ -347,6 +349,9 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     q<HTMLElement>('[data-plan-lampbar]').hidden = next !== 'lamp';
     q<HTMLElement>('[data-plan-ductbar]').hidden = next !== 'duct';
     canvas.dataset.planTool = next;
+    // The left menu (greg 2026-12-10): the name of the tool, its help, then its settings.
+    q<HTMLElement>('[data-plan-tool-panel]').toggleAttribute('data-plan-hand', next === 'hand');
+    toolTitle.replaceChildren(el('span', { innerHTML: icon(TOOLS[next].icon) }), document.createTextNode(` ${TOOLS[next].label}`));
     draw();
   }
   // The kinds and looks of the next opening, in pictures: every one (the wall is not known yet).
@@ -373,7 +378,6 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   /** Opens a side panel, or closes it when it is the open one. */
   function setPanel(next: Panel | undefined) {
     panel = next;
-    side.hidden = !next;
     for (const section of dialog.querySelectorAll<HTMLElement>('[data-plan-side-panel]')) section.hidden = section.dataset.planSidePanel !== next;
     for (const button of dialog.querySelectorAll<HTMLButtonElement>('[data-plan-panel]')) button.setAttribute('aria-pressed', String(button.dataset.planPanel === next));
     // The canvas is narrower or wider: its buffer follows before the next drawing (the lights
@@ -506,7 +510,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       return;
     }
     if (storey + 1 >= storeyCount(whole)) {
-      refusal = 'Escalier : ajoutez d’abord un étage au-dessus (« + Étage »).';
+      refusal = 'Escalier : ajoutez d’abord un étage au-dessus (« Ajouter un étage »).';
       return;
     }
     const inside = roomAt(plan, point[0], point[1]);
@@ -983,20 +987,36 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     context.dataset.planFor = chosenRoom?.id ?? '';
     context.replaceChildren();
     context.hidden = !selection;
+    // With the hand, a chosen element takes the whole menu (its help is in the tool's title).
+    q<HTMLElement>('[data-plan-side]').toggleAttribute('data-plan-chosen', Boolean(selection));
+    q<HTMLElement>('[data-plan-tool-panel]').toggleAttribute('data-plan-hand', mode === 'hand');
     const trash = el('button', { type: 'button', className: 'icon-button', title: 'Supprimer (Suppr)', ariaLabel: 'Supprimer' }, '🗑');
     trash.onclick = () => remove();
+    const stairsId = selection?.kind === 'stairs' ? selection.id : undefined;
+    const stairsChosen = stairsId ? plan.stairs.find(item => item.id === stairsId) : undefined;
+    // Every card of the left menu (greg 2026-12-10): a title, labelled groups, deleting last.
+    const group = (title: string, ...children: (Node | string)[]) => el('div', { className: 'floor-plan-field-group' }, el('b', {}, title), ...children);
+    const heading = (text: string) => el('span', {}, text);
+    const deleting = (text: string) => {
+      trash.textContent = `🗑 ${text}`;
+      trash.className = 'floor-plan-danger';
+      return el('div', { className: 'floor-plan-actions-grid' }, trash);
+    };
     if (chosenRoom) {
       const name = el('input', { value: chosenRoom.label, maxLength: 40, ariaLabel: 'Nom de la pièce' });
       name.dataset.planRoomLabel = '';
       name.onchange = () => { if (name.value.trim()) updateRoom(item => ({ ...item, label: name.value.trim() })); };
-      const theme = el('select', { ariaLabel: 'Thème de la pièce' });
-      theme.dataset.planTheme = '';
-      theme.innerHTML = `<option value="">Personnalisé</option>${themeOptions}`;
-      theme.value = chosenRoom.theme ?? '';
-      theme.onchange = () => {
-        if (theme.value) change(applyRoomTheme(plan, chosenRoom.id, theme.value as RoomTheme));
-        else updateRoom(item => { const custom = { ...item }; delete custom.theme; return custom; });
-      };
+      // The style of the room in pictures (greg 2026-12-10): floor, walls and ceiling of each theme.
+      const theme = el('div', { className: 'floor-plan-theme-cards', role: 'group', ariaLabel: 'Style de la pièce' });
+      for (const id of Object.keys(ROOM_THEMES) as RoomTheme[]) {
+        const card = el('button', { type: 'button', title: `Sol, murs et plafond « ${ROOM_THEMES[id].label} »` },
+          el('span', { className: 'floor-plan-swatches' }, ...(['floor', 'walls', 'ceiling'] as const).map(part => el('i', { style: `background:${swatch(ROOM_THEMES[id][part])}` }))),
+          el('span', {}, ROOM_THEMES[id].label));
+        card.dataset.planThemeCard = id;
+        card.setAttribute('aria-pressed', String(chosenRoom.theme === id));
+        card.onclick = () => change(applyRoomTheme(plan, chosenRoom.id, id));
+        theme.append(card);
+      }
       const lit = checkbox('Lumières', Boolean(chosenRoom.lights), 'planRoomLights', value => updateRoom(item => ({ ...item, lights: value })),
         'Lumières au plafond dans le style du thème, une pour 9 m² environ');
       // Light mode of the room (EX-1): its lamps and the colour of its ambience.
@@ -1053,7 +1073,39 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       ceiling.onchange = () => updateRoom(item => withRoomHeight(plan, item, ceiling.valueAsNumber));
       const heights = el('datalist', { id: 'floor-plan-room-heights' });
       for (const value of ROOM_HEIGHTS) heights.append(el('option', { value: String(value) }));
-      context.append(name, theme, raise, el('label', { title: ceiling.title }, 'Plafond (m)', ceiling, heights), lit, mode, skirting, more, trash);
+      // Heights offered as chips, any other in the field (PL-15).
+      const chips = el('div', { className: 'floor-plan-chips', role: 'group', ariaLabel: 'Hauteurs proposées' });
+      for (const value of ROOM_HEIGHTS) {
+        const chip = el('button', { type: 'button', textContent: `${String(value).replace('.', ',')} m` });
+        chip.setAttribute('aria-pressed', String(Math.abs(roomHeight(plan, chosenRoom) - value) < 1e-6));
+        chip.onclick = () => updateRoom(item => withRoomHeight(plan, item, value));
+        chips.append(chip);
+      }
+      // What the room holds, at a glance.
+      const rects = roomRects(chosenRoom);
+      const area = rects.reduce((sum, item) => sum + item.width * item.depth, 0);
+      const box = bounds(rects);
+      const inside = (x: number, z: number) => roomAt(plan, x, z) === chosenRoom;
+      const lamps = plan.lamps.filter(item => inside(item.x, item.z)).length;
+      const pillars = plan.pillars.filter(item => inside(item.x, item.z)).length;
+      const stats = el('div', { className: 'floor-plan-stats' },
+        el('span', {}, el('b', {}, `${fixed((box.maxX - box.minX))} × ${fixed((box.maxZ - box.minZ))} m`), `${fixed(area)} m²`),
+        el('span', {}, el('b', {}, `${fixed(roomHeight(plan, chosenRoom))} m`), roomRaise(chosenRoom) ? `sol ↑ ${Math.round(roomRaise(chosenRoom) * 100)} cm` : 'sous plafond'),
+        el('span', {}, el('b', {}, `${lamps} lampe${lamps > 1 ? 's' : ''}`), `${pillars} pilier${pillars > 1 ? 's' : ''}`));
+      // Quick actions: the tool to add to the room, then deleting it.
+      const actions = el('div', { className: 'floor-plan-actions-grid' });
+      for (const [tool, text] of [['door', '＋ Porte'], ['lamp', '＋ Lampe'], ['pillar', '＋ Pilier'], ['stairs', '＋ Escalier']] as [Tool, string][]) {
+        const button = el('button', { type: 'button', textContent: text, title: TOOLS[tool].help });
+        button.onclick = () => setMode(tool);
+        actions.append(button);
+      }
+      trash.textContent = '🗑 Supprimer la pièce';
+      trash.className = 'floor-plan-danger';
+      actions.append(trash);
+      context.append(el('span', {}, chosenRoom.label), stats,
+        group('Nom', name), group('Style (sol, murs, plafond)', theme),
+        group('Hauteur sous plafond', chips, el('label', { title: ceiling.title }, 'Autre (m)', ceiling, heights)),
+        group('Sol', raise), group('Lumière', lit, mode), group('Plinthes', skirting), more, group('Ajouter, supprimer', actions));
     } else if (opening) {
       // Kinds and looks in pictures, as the wall allows: with a room behind, what opens; on an
       // outside wall, what stays shut (a door, a bricked doorway, a flap…).
@@ -1077,19 +1129,24 @@ export function mountFloorPlan(host: HTMLElement, actions: {
         if (next.frame === 'none') delete next.frame;
         return next;
       }) });
-      context.append(kind.element, number('width', 'Largeur', 0.4), number('height', 'Hauteur', 0.4), frame);
+      const wallOf = doorPlacement(plan, opening);
+      const sides = [roomAt(plan, opening.x - (wallOf?.axis === 'z' ? 0.3 : 0), opening.z - (wallOf?.axis === 'x' ? 0.3 : 0)), roomAt(plan, opening.x + (wallOf?.axis === 'z' ? 0.3 : 0), opening.z + (wallOf?.axis === 'x' ? 0.3 : 0))]
+        .filter((item): item is PlanRoom => Boolean(item)).map(item => item.label);
+      context.append(heading(OPENING_DEFAULTS[opening.kind].label),
+        el('span', { className: 'hint' }, sides.length > 1 ? `Entre ${sides.join(' et ')}` : sides.length ? `Mur extérieur de ${sides[0]}` : 'Sur un mur'),
+        group('Type et modèle', kind.element), group('Taille', number('width', 'Largeur (m)', 0.4), number('height', 'Hauteur (m)', 0.4)), group('Encadrement', frame));
       if ((LEAF_KINDS.includes(opening.kind) || opening.kind === 'crawl') && leadsNowhere(plan, opening)) {
         const crawl = opening.kind === 'crawl';
         const note = el('span', { className: 'floor-plan-note', title: crawl
           ? 'Aucune pièce derrière : le passage bas est fermé par une chatière, sans mécanisme. Ajoutez une pièce derrière pour qu’il s’ouvre.'
           : 'Aucune pièce derrière : la porte est posée fermée, sans mécanisme. Ajoutez une pièce derrière pour qu’elle s’ouvre.' }, crawl ? 'Chatière condamnée : ne mène nulle part' : 'Condamnée : ne mène nulle part');
         note.dataset.planDoorNowhere = '';
-        context.append(note);
+        context.append(group('Ouverture', note));
       } else if (LEAF_KINDS.includes(opening.kind)) {
-        context.append(checkbox('S’ouvre à l’approche', opening.auto, 'planDoorAuto', value => change({ ...plan, doors: plan.doors.map(item => item === opening ? { ...item, auto: value } : item) }),
-          'Décochée : la porte attend un signal (interrupteur, code…) à câbler dans l’éditeur'));
+        context.append(group('Ouverture', checkbox('S’ouvre à l’approche', opening.auto, 'planDoorAuto', value => change({ ...plan, doors: plan.doors.map(item => item === opening ? { ...item, auto: value } : item) }),
+          'Décochée : la porte attend un signal (interrupteur, code…) à câbler dans l’éditeur')));
       }
-      context.append(trash);
+      context.append(deleting('Supprimer l’ouverture'));
     } else if (post) {
       const input = el('input', { type: 'number', min: '0.1', max: '2', step: '0.05', value: String(post.size), ariaLabel: 'Côté du pilier (m)' });
       input.dataset.planPillarField = '';
@@ -1104,7 +1161,9 @@ export function mountFloorPlan(host: HTMLElement, actions: {
         if (next.shape === 'square') delete next.shape;
         return next;
       }) });
-      context.append(el('span', {}, 'Pilier'), shape, el('label', {}, 'Côté (m)', input), trash);
+      const inRoom = roomAt(plan, post.x, post.z);
+      context.append(heading('Pilier'), el('span', { className: 'hint' }, `${inRoom ? `${inRoom.label}, ` : ''}x ${fixed(post.x)} m, z ${fixed(post.z)} m ; glissez-le pour le déplacer`),
+        group('Forme', shape), group('Taille', el('label', {}, 'Côté (m)', input)), deleting('Supprimer le pilier'));
     } else if (selection?.kind === 'lamp' && lamp()) {
       // A lamp: its model in pictures (the room's style first), a quarter turn for a long one, the
       // same lamp for its whole room. A generated lamp makes its room's lamps placed ones.
@@ -1145,7 +1204,11 @@ export function mountFloorPlan(host: HTMLElement, actions: {
         change(next);
       };
       trash.title = 'Retirer la lampe (Suppr)';
-      context.append(picker.element, turn, all, trash);
+      turn.append(' Tourner');
+      all.append(' Toute la pièce');
+      const lampRoom = plan.rooms.find(item => item.id === chosenLamp.room);
+      context.append(heading('Lampe'), el('span', { className: 'hint' }, `${lampRoom ? `${lampRoom.label} ; ` : ''}${own ? 'posée à la main' : 'générée par le style de la pièce'} ; glissez-la pour la déplacer`),
+        group('Modèle', picker.element), group('Réglages', el('div', { className: 'floor-plan-actions-grid' }, turn, all)), deleting('Retirer la lampe'));
     } else if (ductChosen()) {
       const tunnel = ductChosen()!;
       const length = tunnel.points.slice(1).reduce((sum, point, index) => sum + Math.hypot(point[0] - tunnel.points[index]![0], point[1] - tunnel.points[index]![1]), 0);
@@ -1235,10 +1298,9 @@ export function mountFloorPlan(host: HTMLElement, actions: {
         };
         pointGroup.append(el('b', {}, at === 0 ? 'Point de départ' : at === tunnel.points.length - 1 ? 'Point d’arrivée' : `Point ${at + 1}`),
           el('span', { className: 'hint' }, `x ${fixed(px)} m, z ${fixed(pz)} m`), el('label', {}, 'Hauteur', level), takeOff);
-      } else pointGroup.append(el('span', { className: 'hint' }, 'Glissez un point rond pour le déplacer ; double-clic sur un côté pour ajouter un point.'));
+      } else pointGroup.append(el('b', {}, 'Points'), el('span', { className: 'hint' }, 'Glissez un point rond pour le déplacer ; double-clic sur un côté pour ajouter un point ; un point choisi : sa hauteur ici, Suppr le retire.'));
       // Fans (PL-14b): one in the middle of a side, stopped by a signal (wired in Automatiser).
       const fans = el('div', { className: 'floor-plan-levels', title: 'Un ventilateur au milieu du côté bloque le conduit ; un signal l’arrête et l’écarte contre la paroi (à câbler dans Automatiser)' });
-      fans.append('Ventilateurs ');
       tunnel.points.slice(1).forEach((_, index) => {
         fans.append(checkbox(`côté ${index + 1}`, tunnel.fans?.includes(index) === true, `planDuctFan${index}`, value => {
           const next = [...new Set([...(tunnel.fans ?? []).filter(item => item !== index), ...(value ? [index] : [])])].sort((a, b) => a - b);
@@ -1262,13 +1324,17 @@ export function mountFloorPlan(host: HTMLElement, actions: {
             portals: value ? plan.portals : plan.portals.filter(item => !(item.from === tunnel.id && item.fromEnd === end)) });
         }, end ? 'Le bout d’arrivée fermé : une impasse' : 'Le bout de départ fermé : une impasse'));
       });
-      // Its look and lights in « Plus… », like a room's finishes: the bar stays one line.
-      const more = el('details', { className: 'floor-plan-more' }, el('summary', {}, 'Plus…'), el('label', {}, 'Habillage ', dress), glow, heights, fans, caps);
-      more.open = context.dataset.planDuctMore === tunnel.id;
-      more.ontoggle = () => { context.dataset.planDuctMore = more.open ? tunnel.id : ''; };
-      context.append(el('span', {}, `Conduit · ${fixed(length)} m`), pointGroup, el('label', {}, 'Hauteur intérieure ', tall, ' cm'), el('label', {}, 'Posé à ', laid), more,
-        // An end on another duct (PL-14c, a branch) has no hatch.
-        ...(junctionAt(tunnel, 0, plan.ducts) || tunnel.capped?.[0] ? [] : [hatch(0, 'Trappe au départ')]), ...(junctionAt(tunnel, 1, plan.ducts) || tunnel.capped?.[1] ? [] : [hatch(1, 'Trappe à l’arrivée')]), trash);
+      // The card of the duct (greg 2026-12-10): every setting in view, by group.
+      const hatches = [...(junctionAt(tunnel, 0, plan.ducts) || tunnel.capped?.[0] ? [] : [hatch(0, 'Trappe au départ')]), ...(junctionAt(tunnel, 1, plan.ducts) || tunnel.capped?.[1] ? [] : [hatch(1, 'Trappe à l’arrivée')])];
+      context.append(heading('Conduit'), el('span', { className: 'hint' }, `${fixed(length)} m, ${tunnel.points.length} points, ${DUCT_FIT_TEXT[ductFit(ductHeight(tunnel))]}`),
+        pointGroup, group('Taille et pose', el('label', {}, 'Hauteur intérieure (cm)', tall), el('label', {}, 'Posé à', laid), heights),
+        group('Habillage', el('label', {}, 'Matière', dress), glow),
+        group('Bouts', ...hatches, caps), group('Ventilateurs', fans), deleting('Supprimer le conduit'));
+      // The button takes the whole duct, even with one of its points chosen (Suppr takes the point).
+      trash.onclick = () => {
+        selection = { kind: 'duct', id: tunnel.id };
+        remove();
+      };
     } else if (portalChosen()) {
       const jump = portalChosen()!;
       trash.title = 'Retirer la téléportation (Suppr) ; les conduits restent';
@@ -1292,13 +1358,35 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       const both = checkbox('Dans les deux sens', jump.both, 'planPortalBoth', value => {
         change({ ...plan, portals: plan.portals.map(item => item === jump ? { ...item, both: value } : item) });
       }, 'R-01 revient aussi par le même endroit, dans l’autre sens');
-      context.append(el('span', {}, dead ? `Impasse · ${jump.from} (${jump.fromEnd ? 'arrivée' : 'départ'}) →` : `Téléportation · ${jump.from} →`), arrival, ...(dead ? [] : [both]),
-        ...('reason' in place ? [el('span', { title: dead ? place.reason : 'Les deux conduits n’ont plus de côté pareil : voir les problèmes' }, dead ? '⚠ arrivée refusée' : '⚠ aucun endroit caché')] : []), trash);
+      context.append(heading(dead ? 'Impasse téléportée' : 'Téléportation'),
+        el('span', { className: 'hint' }, dead ? `Depuis le bout ${jump.fromEnd ? 'd’arrivée' : 'de départ'} de ${jump.from}` : `Depuis ${jump.from}`),
+        group('Arrivée', arrival, ...(dead ? [] : [both])),
+        ...('reason' in place ? [el('span', { className: 'floor-plan-note', title: dead ? place.reason : 'Les deux conduits n’ont plus de côté pareil : voir les problèmes' }, dead ? '⚠ arrivée refusée' : '⚠ aucun endroit caché')] : []), deleting('Retirer la téléportation'));
+    } else if (stairsChosen) {
+      // Stairs (PL-6a): their width, a quarter turn, deleting.
+      const steps = stairsChosen;
+      const width = el('input', { type: 'number', min: '0.8', max: '2', step: '0.1', value: String(steps.width), ariaLabel: 'Largeur de l’escalier (m)' });
+      width.dataset.planStairsWidth = '';
+      width.onchange = () => {
+        if (!Number.isFinite(width.valueAsNumber)) return;
+        const next = { ...plan, stairs: plan.stairs.map(item => (item === steps ? { ...item, width: Math.min(2, Math.max(0.8, width.valueAsNumber)) } : item)) };
+        const issues = checkFloorPlan(withStorey(whole, storey, floorPlanSchema.parse(next))).filter(problem => problem.startsWith('Escalier'));
+        if (issues.length) {
+          refusal = issues[0]!;
+          refresh();
+        } else change(next);
+      };
+      const turn = el('button', { type: 'button', textContent: '↻ Quart de tour' });
+      turn.dataset.planStairsTurn = '';
+      turn.onclick = () => placeStairs([steps.x, steps.z]);
+      const inRoom = roomAt(plan, steps.x, steps.z);
+      context.append(heading('Escalier'), el('span', { className: 'hint' }, `${inRoom ? `${inRoom.label}, ` : ''}monte vers ${storeyLabel(whole, storey + 1)}`),
+        group('Largeur', el('label', {}, 'Largeur (m)', width)), group('Sens', el('div', { className: 'floor-plan-actions-grid' }, turn)), deleting('Supprimer l’escalier'));
     } else if (inner) {
       const length = partitionBoxes(plan, inner).reduce((sum, box) => sum + Math.max(box.width, box.depth), 0);
       trash.title = 'Supprimer le mur intérieur (Suppr)';
       const room = partitionRoom(plan, inner);
-      context.append(el('span', {}, `Mur intérieur · ${fixed(length)} m${room ? ` · ${room.label}` : ''}`), trash);
+      context.append(heading('Mur intérieur'), el('span', { className: 'hint' }, `${fixed(length)} m${room ? `, dans ${room.label}` : ''} ; glissez-le pour le déplacer`), deleting('Supprimer le mur'));
     } else if (selection?.kind === 'wall') {
       const run = selection.run;
       const line = el('input', { type: 'number', step: '0.05', value: String(fixed(run.line)), ariaLabel: 'Position du mur (m)' });
@@ -1314,60 +1402,11 @@ export function mountFloorPlan(host: HTMLElement, actions: {
         }
       };
       trash.title = 'Supprimer le mur : ses deux pièces n’en font plus qu’une (Suppr)';
-      context.append(el('span', {}, `Mur de ${fixed(run.to - run.from)} m`), el('label', {}, 'Position', line), trash);
+      context.append(heading('Mur'), el('span', { className: 'hint' }, `${fixed(run.to - run.from)} m ; glissez-le pour le déplacer`), group('Position', el('label', {}, 'Ligne (m)', line)), deleting('Supprimer le mur'));
     }
   }
 
-  /** The context bar sits under the selection, inside the plan. */
-  function placeContext() {
-    if (context.hidden || !selection) return;
-    const sz = size();
-    let box: [number, number, number, number] | undefined;
-    const chosenRoom = room();
-    const opening = door();
-    const post = pillar();
-    const inner = partition();
-    if (chosenRoom) {
-      const around = bounds(roomRects(chosenRoom));
-      const [x0, z0] = toScreen(view, sz, around.minX, around.minZ);
-      const [x1, z1] = toScreen(view, sz, around.maxX, around.maxZ);
-      box = [x0, z0, x1, z1];
-    } else if (portalChosen()) {
-      const line = portalArrow(plan.ducts, portalChosen()!);
-      if (line) {
-        const [x0, z0] = toScreen(view, sz, Math.min(line.from[0], line.to[0]), Math.min(line.from[1], line.to[1]));
-        const [x1, z1] = toScreen(view, sz, Math.max(line.from[0], line.to[0]), Math.max(line.from[1], line.to[1]));
-        box = [x0, z0, x1, z1];
-      }
-    } else if (ductChosen()) {
-      const around = bounds(ductFootprint(ductChosen()!));
-      const [x0, z0] = toScreen(view, sz, around.minX, around.minZ);
-      const [x1, z1] = toScreen(view, sz, around.maxX, around.maxZ);
-      box = [x0, z0, x1, z1];
-    } else if (inner) {
-      const around = bounds(partitionBoxes(plan, inner));
-      const [x0, z0] = toScreen(view, sz, around.minX, around.minZ);
-      const [x1, z1] = toScreen(view, sz, around.maxX, around.maxZ);
-      box = [x0, z0, x1, z1];
-    } else if (opening || post || lamp()) {
-      const at = (opening ?? post ?? lamp())!;
-      const [x, z] = toScreen(view, sz, at.x, at.z);
-      box = [x, z, x, z];
-    } else if (selection.kind === 'wall') {
-      const { run } = selection;
-      const [x0, z0] = run.axis === 'x' ? toScreen(view, sz, run.from, run.line) : toScreen(view, sz, run.line, run.from);
-      const [x1, z1] = run.axis === 'x' ? toScreen(view, sz, run.to, run.line) : toScreen(view, sz, run.line, run.to);
-      box = [x0, z0, x1, z1];
-    }
-    if (!box) return;
-    const rect = canvas.getBoundingClientRect();
-    const ratio = rect.width / canvas.width;
-    const left = Math.max(4, Math.min(rect.width - context.offsetWidth - 4, ((box[0] + box[2]) / 2) * ratio - context.offsetWidth / 2));
-    const below = box[3] * ratio + 10;
-    const top = below + context.offsetHeight > rect.height - 4 ? Math.max(4, box[1] * ratio - context.offsetHeight - 10) : below;
-    context.style.left = `${left}px`;
-    context.style.top = `${top}px`;
-  }
+
 
   // Styles: the theme of the chosen room (or of every room), with its lights when asked.
   for (const button of dialog.querySelectorAll<HTMLButtonElement>('[data-plan-style]')) {
@@ -1416,7 +1455,6 @@ export function mountFloorPlan(host: HTMLElement, actions: {
 
   // Storeys (PL-5, docs/57 § 2.6): a tab per storey, « + Étage » (up to 3: a new storey starts
   // empty, drawn over the watermark of the one under it; greg 2026-12-10), « Retirer » for the top one. Undo stays within a storey.
-  const storeyBar = q<HTMLElement>('[data-plan-storeys]');
   function goToStorey(next: number) {
     whole = full();
     storey = next;
@@ -1431,13 +1469,15 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   function renderStoreys() {
     const count = storeyCount(whole);
     const tabs = Array.from({ length: count }, (_, index) => {
-      const tab = el('button', { type: 'button', textContent: storeyLabel(whole, index), title: `Dessiner ${storeyLabel(whole, index)}` });
+      // Each storey says how many rooms it has (the one drawn: as it is now).
+      const rooms = index === storey ? plan.rooms.length : whole.rooms.filter(item => (item.storey ?? 0) === index).length;
+      const tab = el('button', { type: 'button', title: `Dessiner ${storeyLabel(whole, index)}` }, storeyLabel(whole, index), el('small', {}, ` ${rooms} pièce${rooms > 1 ? 's' : ''}`));
       tab.dataset.planStorey = String(index);
       tab.setAttribute('aria-pressed', String(index === storey));
       tab.onclick = () => { if (index !== storey) goToStorey(index); };
       return tab;
     });
-    const add = el('button', { type: 'button', textContent: '+ Étage', title: 'Ajouter un étage vide au-dessus (3 au plus), à dessiner sur le filigrane de l’étage du dessous' });
+    const add = el('button', { type: 'button', textContent: '＋ Ajouter un étage', title: 'Ajouter un étage vide au-dessus (3 au plus), à dessiner sur le filigrane de l’étage du dessous' });
     add.dataset.planStoreyAdd = '';
     add.hidden = count >= 3;
     add.onclick = () => {
@@ -1462,7 +1502,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       plan = storeyPlan(whole, storey);
       goToStorey(storey);
     };
-    storeyBar.replaceChildren(...(count > 1 ? tabs : []), add, remove);
+    storeyBar.replaceChildren(...tabs, add, remove);
   }
 
   create.onclick = async () => {
