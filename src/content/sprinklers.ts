@@ -1,6 +1,7 @@
 import type { FloorPlan } from './room';
 import { roomHeight } from './floor-plan';
 import { roomRects } from './room-rects';
+import { storeyCount, storeyElevation } from './floor-plan-storeys';
 import { ROUTE_LIMITS, type Pipe } from './route-schema';
 
 /**
@@ -88,13 +89,20 @@ export function sprinklerBranches(main: Pipe, plan: FloorPlan | undefined, route
     const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / 0.5));
     return Array.from({ length: steps }, (_, k) => [a[0] + (b[0] - a[0]) * (k + 1) / steps, a[2] + (b[2] - a[2]) * (k + 1) / steps] as const);
   });
+  // Only the rooms of the main pipe's storey (the highest one whose floor is under its lowest point),
+  // their ceiling at that storey's height (Complexe, 2026-12-10: a room upstairs got a branch).
+  const lowest = Math.min(...path.map(item => item[1]));
+  let storey = 0;
+  while (storey + 1 < storeyCount(plan) && storeyElevation(plan, storey + 1) <= lowest + 0.01) storey++;
+  const base = storeyElevation(plan, storey);
   const served = plan.rooms
+    .filter(item => (item.storey ?? 0) === storey)
     .map(item => ({ item, rect: roomRects(item).reduce((best, rect) => (rect.width * rect.depth > best.width * best.depth ? rect : best)) }))
     .map(entry => ({ ...entry, near: Math.min(...samples.map(([x, z]) => toRect(entry.rect, x, z))) }))
     .filter(entry => entry.near <= REACH)
     .slice(0, room);
   return served.flatMap(({ item, rect }, index) => {
-    const y = roomHeight(plan, item) - UNDER_CEILING;
+    const y = base + roomHeight(plan, item) - UNDER_CEILING;
     const rows = headRows(rect);
     const first = rows[0]![0]!;
     const start = closest(path, first[0], first[1]).at;

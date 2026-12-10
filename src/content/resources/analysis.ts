@@ -2,7 +2,7 @@ import { fullLook, GRAPHICS_PROFILES, pointShadowSide, shadowMapBytes, type Grap
 import { compileLevel } from '../level-manifest';
 import { LIGHT_BUDGET } from '../light-budget';
 import { planRoomGroups } from '../room-groups';
-import { planSegments, roomAt } from '../floor-plan';
+import { planSegments, roomAtPoint } from '../floor-plan';
 import { animatedEntities } from '../animation/validate';
 import { darkRoom } from '../engine-settings';
 import { fixedPosters, staticEntity } from '../static-entity';
@@ -185,10 +185,10 @@ function shareOf(entity: Entity, runtime: GraphicsProfile, animated: ReadonlySet
 
 /** Rooms a wall faces, as room-groups.ts finds them (the rooms just outside its side faces). */
 function facedRooms(plan: NonNullable<Room['floorPlan']>, entity: Entity) {
-  const [x, , z] = entity.position;
+  const [x, y, z] = entity.position;
   const [w, , d] = entity.size;
   const points = [[x, z - d / 2 - 0.02], [x, z + d / 2 + 0.02], [x - w / 2 - 0.02, z], [x + w / 2 + 0.02, z]] as const;
-  return [...new Set(points.flatMap(([px, pz]) => roomAt(plan, px, pz)?.id ?? []))];
+  return [...new Set(points.flatMap(([px, pz]) => roomAtPoint(plan, px, y, pz)?.id ?? []))];
 }
 
 /** Rooms of each entity (planRoomGroups, shared walls to every room they face); none: global. */

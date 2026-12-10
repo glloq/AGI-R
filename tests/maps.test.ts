@@ -5,6 +5,8 @@ import { checkFloorPlan } from '../src/content/floor-plan';
 import { complexePlan, complexeRoom, COMPLEXE_CODE } from '../src/content/maps/complexe';
 import { noirPlan, noirRoom, NOIR_CODE } from '../src/content/maps/noir';
 import { floorPlanSchema, ROOM_LIMITS } from '../src/content/room';
+import { storeyElevation, storeyFall } from '../src/content/floor-plan-storeys';
+import { planRoomGroups } from '../src/content/room-groups';
 import { fixedPosters } from '../src/content/static-entity';
 import { compileLevel } from '../src/content/level-manifest';
 import { World } from '../src/runtime/world';
@@ -19,13 +21,17 @@ function at(world: World, x: number, z: number, heading = 0) {
 const settle = (world: World, seconds = 0.5) => { for (let t = 0; t < seconds * 30; t++) world.step(0, 0, 1 / 30); };
 
 describe('Complexe (EX-1)', () => {
-  it('a six pièces valides en cinq modes d’éclairage (le sas reprend les néons du couloir), sous le budget « PC modeste »', () => {
+  it('a sept pièces valides sur deux étages en cinq modes d’éclairage, la réserve noire entre le couloir et le sas jaune', () => {
     const plan = floorPlanSchema.parse(complexePlan());
     expect(checkFloorPlan(plan)).toEqual([]);
-    expect(plan.rooms.map(room => room.light ?? 'thème')).toEqual(['warm', 'cold', 'dim', 'emergency', 'dark', 'cold']);
+    expect(plan.rooms.map(room => room.light ?? 'thème')).toEqual(['warm', 'cold', 'dim', 'emergency', 'dark', 'warm', 'dim']);
+    expect(plan.rooms.map(room => room.storey ?? 0)).toEqual([0, 0, 0, 0, 0, 0, 1]);
     const room = complexeRoom();
     // Pénombre, secours et noir sont sombres ; la réserve noire n’a aucune lampe.
-    expect(darkRooms(room.floorPlan!, room.entities)).toEqual([false, false, true, true, true, false]);
+    expect(darkRooms(room.floorPlan!, room.entities).slice(0, 6)).toEqual([false, false, true, true, true, false]);
+    // La réserve noire touche une pièce éclairée de chaque côté par une porte qui s’ouvre seule.
+    for (const id of ['porte-reserve', 'porte-reserve-sas']) expect(plan.doors.find(door => door.id === id)!.auto).toBe(true);
+    expect(room.entities.filter(entity => entity.id.startsWith('reserve-')).length).toBeGreaterThanOrEqual(5);
     expect(room.entities.some(entity => entity.id.startsWith('plan-lamp-') && entity.position[0] > 0 && entity.position[0] < 6 && entity.position[2] > 0)).toBe(false);
     // Câbles, tuyaux et lignes au sol ; le tuyau jaune au sol est solide.
     const profiles = (room.routes ?? []).map(route => route.profile);
@@ -46,6 +52,12 @@ describe('Complexe (EX-1)', () => {
     expect(posters.every(entity => entity.mechanism?.type === 'decal' && entity.mechanism.texture?.startsWith('img-poster-'))).toBe(true);
     expect(room.entities.length).toBeLessThanOrEqual(ROOM_LIMITS.entities - 8);
     for (const id of ['accueil', 'couloir', 'serveurs', 'chaufferie', 'reserve', 'sas']) expect(posters.some(entity => entity.id.startsWith(`affiche-${id}-`))).toBe(true);
+    // Salle d’arrivée : 5 grandes affiches, de la moitié du mur à toute sa hauteur.
+    const big = posters.filter(entity => entity.id.startsWith('affiche-accueil-'));
+    expect(big).toHaveLength(5);
+    expect(Math.min(...big.map(entity => entity.size[1]))).toBeCloseTo(1.4, 2);
+    expect(Math.max(...big.map(entity => entity.size[1]))).toBeCloseTo(2.8, 2);
+    for (const entity of big) expect(entity.position[1] + entity.size[1] / 2).toBeLessThanOrEqual(2.8 + 1e-6);
     // Fixes et nommées nulle part : le jeu les dessine en un seul lot depuis l’atlas commun.
     const fixed = fixedPosters(room);
     expect(posters.every(entity => fixed.has(entity.id))).toBe(true);
@@ -95,6 +107,71 @@ describe('Complexe (EX-1)', () => {
     settle(world);
     expect(world.canExit(world.room.entities.find(entity => entity.id === 'sortie')!)).toBe(true);
     expect(world.objectiveProgress?.complete).toBe(true);
+  });
+});
+
+describe('Complexe, carte crash test (étages, conduits, ZIA, tracés)', () => {
+  const up = storeyElevation(floorPlanSchema.parse(complexePlan()), 1);
+
+  it('a un escalier vers l’étage de ZIA, une chute vers la réserve et une téléportation du sas vers l’étage', () => {
+    const room = complexeRoom();
+    const plan = floorPlanSchema.parse(complexePlan());
+    expect(plan.stairs).toHaveLength(1);
+    expect(room.entities.some(entity => entity.id.startsWith('plan-stairs'))).toBe(true);
+    expect(storeyFall(plan, plan.portals.find(portal => portal.id === 'chute-reserve')!)).toBeDefined();
+    expect(room.entities.some(entity => entity.id === 'plan-fall-chute-reserve')).toBe(true);
+    expect(room.entities.some(entity => entity.id === 'plan-portal-monte-zia')).toBe(true);
+    // Un conduit à hauteur par point (PL-19).
+    expect(plan.ducts.find(duct => duct.id === 'conduit-chute')!.levels).toEqual([0, 0.4, 0.4]);
+  });
+
+  it('montre ZIA en trois teintes à l’étage, et ses objets comptent pour la salle de ZIA, pas pour l’accueil dessous', () => {
+    const room = complexeRoom();
+    const screens = room.entities.filter(entity => entity.zia);
+    expect(screens.map(entity => entity.zia!.tint).sort()).toEqual(['amber', 'blue', 'green']);
+    for (const entity of screens) expect(entity.position[1]).toBeGreaterThan(up);
+    const zia = planRoomGroups(room)!.groups.find(group => group.id === 'zia')!;
+    for (const id of ['zia-ecran-vert', 'zia-ecran-bleu', 'zia-ecran-ambre', 'zia-convoyeur', 'zia-ascenseur']) expect(zia.members).toContain(id);
+  });
+
+  it('a des sprinklers générés depuis le tuyau vert, au rez-de-chaussée seulement, et les tracés électriques et peints', () => {
+    const room = complexeRoom();
+    const branches = (room.routes ?? []).filter(route => route.from === 'retour');
+    expect(branches.length).toBeGreaterThanOrEqual(5);
+    for (const branch of branches) for (const point of branch.points as readonly (readonly number[])[]) expect(point[1]).toBeLessThan(up);
+    const routes = room.routes ?? [];
+    expect(routes.some(route => route.profile === 'cable' && route.look === 'tray')).toBe(true);
+    expect(routes.some(route => route.profile === 'cable' && route.look === 'protector')).toBe(true);
+    expect(routes.filter(route => route.profile === 'barrier' && route.kind === 'paint')).toHaveLength(2);
+  });
+
+  // `step(x, z)` : la direction voulue dans le monde.
+  it('joué : R-01 monte l’escalier jusqu’à l’étage de ZIA', () => {
+    const world = new World(complexeRoom());
+    world.placeRobot(-7.5, -0.2, 0);
+    for (let i = 0; i < 300 && world.player[1] < up - 0.05; i++) world.step(1, 0, 1 / 30);
+    expect(world.player[1]).toBeGreaterThan(up - 0.05);
+  });
+
+  it('joué : replié dans le conduit de l’étage, R-01 tombe dans celui de la réserve noire', () => {
+    const world = new World(complexeRoom());
+    world.placeRobot(-3.6, 3.2, 0);
+    world.player[1] = up;
+    expect(world.apply({ type: 'mode', mode: 'compact' })).toBe(true);
+    for (let i = 0; i < 400 && world.player[1] > 0.05; i++) world.step(1, 0, 1 / 30);
+    expect(world.player[1]).toBeLessThan(0.05);
+    expect(world.player[0]).toBeGreaterThan(2);
+    expect(world.player[0]).toBeLessThan(6);
+  });
+
+  it('joué : l’impasse du conduit du sas envoie R-01 dans le conduit de la salle de ZIA', () => {
+    const world = new World(complexeRoom());
+    world.placeRobot(6.8, 1.6, 0);
+    expect(world.apply({ type: 'mode', mode: 'compact' })).toBe(true);
+    for (let i = 0; i < 90; i++) world.step(0, 1, 1 / 30);
+    for (let i = 0; i < 300 && world.player[1] < up - 0.05; i++) world.step(1, 0, 1 / 30);
+    expect(world.player[1]).toBeGreaterThan(up - 0.05);
+    expect(world.player[0]).toBeLessThan(-6.5);
   });
 });
 

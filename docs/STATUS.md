@@ -1,5 +1,17 @@
 # État du prototype AGI-R
 
+## Complexe devient la carte crash test (2026-12-10)
+
+Demande de greg : à chaque grosse évolution, Complexe montre la nouveauté pour qu'il la teste vite ; sa logique peut changer. Règle ajoutée à AGENTS.md (« Carte Complexe : la carte crash test »).
+
+- Deux étages : escalier de l'accueil vers la « Salle de ZIA » (étage 1, pénombre). Trois écrans de ZIA (vert, ambre, bleu), convoyeur, bras d'atelier, ascenseur sur caillebotis, chemin de câbles au plafond, passe-câble au sol, bande hachurée au mur.
+- Conduits : à l'étage, un conduit monte de 40 cm (hauteur par point) et finit fermé au-dessus du conduit de la réserve : R-01 tombe dedans, dans le noir. Dans le sas, une impasse téléporte R-01 dans le conduit de la salle de ZIA. La téléportation cachée accueil → réserve ne va plus que dans ce sens.
+- Lumière : le sas passe en lumière jaune (chaude), relié à la réserve noire par une porte coulissante automatique ; la réserve garde la porte automatique du couloir ; étagère, fûts, palette et caisse dans le noir.
+- Accueil : 5 grandes affiches de 50 % à 100 % de la hauteur du mur, images tirées (graine fixe) dans la bibliothèque ; 46 affiches ailleurs (51 en tout). Prises murales sur le mur est ; flèches vertes peintes dans le sas ; sprinklers générés depuis le tuyau vert du couloir.
+- Défauts trouvés par la carte et corrigés : les sprinklers servaient aussi les pièces de l'étage, à la hauteur du rez-de-chaussée (`sprinklerBranches` ne sert plus que l'étage de la conduite) ; le moniteur de ressources et l'arbre de la scène rangeaient les objets de l'étage dans la pièce du dessous (`roomAtPoint`, étages distingués) ; convertir un écran de ZIA en zone ou en bloc poussé gardait `zia` (refusé par le schéma).
+- Mesures : 235 objets sur 250 ; budget « PC modeste » 100 % (lampes en direct 6/6 au couloir, comme avant) ; jeu 395,3 ko gz (plafond 396).
+- Tests : unitaires en entier (une passe, puis `mesh-config`, `maps`, `sprinklers` rejoués après correction) ; `tests/maps.test.ts` joue l'escalier, la chute et la téléportation vers l'étage ; navigateur ciblé sur les spécifications qui ouvrent Complexe.
+
 ## Plan 2D : chute d'un étage dans un conduit, repères d'étage (lot PL-6c) (2026-12-10, réponses 120, 121)
 
 - Un bout fermé d'un conduit relié à un conduit d'un étage plus bas qui passe juste dessous : R-01 tombe dedans (il ne remonte pas ; seule une pente le permettrait). Ailleurs, la liaison reste une téléportation. Sans schéma : c'est la téléportation de PL-6b (`portals[].fromEnd`), lue comme une chute quand le carré du bout est au-dessus de l'intérieur du conduit du bas (`storeyFall`).
