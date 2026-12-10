@@ -21,6 +21,14 @@ test('plan : un étage ajouté au-dessus, dessiné sur le filigrane du rez-de-ch
   await expect(storeys.getByRole('button', { name: 'Retirer l’étage' })).toBeVisible();
   await storeys.getByRole('button', { name: 'Rez-de-chaussée' }).click();
   await expect(storeys.getByRole('button', { name: 'Retirer l’étage' })).toBeHidden();
+  // Stairs (PL-6a): a click near the west wall of the room (x −3..3), rising east to the storey above.
+  await plan.focus();
+  await page.keyboard.press('e');
+  await expect(plan).toHaveAttribute('data-plan-tool', 'stairs');
+  const box = (await plan.boundingBox())!;
+  const scale = Math.min(box.width / 10, box.height / 9);
+  await page.mouse.click(box.x + box.width / 2 - 2.75 * scale, box.y + box.height / 2);
+  await expect(plan).toHaveAttribute('data-plan-stairs', '1');
   await dialog.getByRole('button', { name: 'Appliquer à la salle en cours' }).click();
   await expect(dialog).toBeHidden();
   // Opened again: the two storeys are there.

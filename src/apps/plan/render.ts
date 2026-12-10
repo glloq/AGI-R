@@ -1,4 +1,5 @@
 import { doorClimbs, doorPlacement, ductThrough, floorPlanEntities, LAMP_LOOK_SPECS, leadsNowhere, partitionBoxes, planLamps, planSegments, roomArea, roomAt, roomRaise, roomRects, THEME_LIGHTS, type OpeningKind, type WallRun } from '../../content/floor-plan';
+import { stairsShape } from '../../content/floor-plan-storeys';
 import { ductClimbs, ductElevation, ductEnds, ductLevels, sideClimb, ductFootprint, ductMiddle, ductRamps, DUCT, portalArrow } from '../../content/floor-plan-ducts';
 import type { Stroke } from '../../content/floor-plan-ops';
 import type { FloorPlan } from '../../content/room';
@@ -13,7 +14,7 @@ export interface PlanOverlay {
   readonly step: number;
   /** The storey under the one drawn (PL-5): its rooms and walls in watermark, to line walls up. */
   readonly below?: FloorPlan;
-  readonly selection?: { kind: 'room' | 'door' | 'pillar' | 'partition' | 'duct' | 'portal' | 'lamp'; id: string } | { kind: 'wall'; run: WallRun };
+  readonly selection?: { kind: 'room' | 'door' | 'pillar' | 'partition' | 'duct' | 'portal' | 'lamp' | 'stairs'; id: string } | { kind: 'wall'; run: WallRun };
   /** Whether the ceiling lights are drawn (the « Lumière » panel or the lamp tool). */
   readonly lights?: boolean;
   /** The lamp the lamp tool would place under the pointer (green: it may). */
@@ -330,6 +331,43 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
   for (const zone of built.filter(item => item.structure === 'trigger')) {
     const [x, z] = at(zone.position[0] - zone.size[0] / 2, zone.position[2] - zone.size[2] / 2);
     ctx.fillRect(x, z, zone.size[0] * view.scale, zone.size[2] * view.scale);
+  }
+  // Stairs (PL-6a): their footprint, a line per step across it, an arrow up the way they rise.
+  for (const stairs of plan.stairs) {
+    const { rect, alongX, sign, run } = stairsShape(plan, stairs);
+    const chosen = overlay.selection?.kind === 'stairs' && overlay.selection.id === stairs.id;
+    const [x, z] = at(rect.x, rect.z);
+    ctx.fillStyle = 'rgba(200, 210, 216, 0.35)';
+    ctx.fillRect(x, z, rect.width * view.scale, rect.depth * view.scale);
+    ctx.strokeStyle = chosen ? '#ffd27a' : '#c8d2d8';
+    ctx.lineWidth = chosen ? 2.5 : 1.5;
+    ctx.strokeRect(x, z, rect.width * view.scale, rect.depth * view.scale);
+    ctx.lineWidth = 1;
+    const steps = Math.max(1, Math.round(run / 0.3));
+    for (let index = 1; index < steps; index++) {
+      const share = index / steps;
+      ctx.beginPath();
+      if (alongX) {
+        const [sx] = at(rect.x + rect.width * share, 0);
+        ctx.moveTo(sx, z); ctx.lineTo(sx, z + rect.depth * view.scale);
+      } else {
+        const [, sz] = at(0, rect.z + rect.depth * share);
+        ctx.moveTo(x, sz); ctx.lineTo(x + rect.width * view.scale, sz);
+      }
+      ctx.stroke();
+    }
+    const [fx, fz] = at(stairs.x, stairs.z);
+    const [tx, tz] = at(alongX ? stairs.x + sign * run * 0.85 : stairs.x, alongX ? stairs.z : stairs.z + sign * run * 0.85);
+    ctx.strokeStyle = '#ffd27a';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(fx, fz); ctx.lineTo(tx, tz); ctx.stroke();
+    const angle = Math.atan2(tz - fz, tx - fx);
+    ctx.beginPath();
+    ctx.moveTo(tx, tz);
+    ctx.lineTo(tx - 9 * Math.cos(angle - 0.5), tz - 9 * Math.sin(angle - 0.5));
+    ctx.moveTo(tx, tz);
+    ctx.lineTo(tx - 9 * Math.cos(angle + 0.5), tz - 9 * Math.sin(angle + 0.5));
+    ctx.stroke();
   }
   // Pillars, solid like the walls, in their shape: round ones as discs (with their base square),
   // octagonal ones with cut corners.

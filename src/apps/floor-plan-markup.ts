@@ -10,7 +10,7 @@ import { icon } from './icons';
  * is first needed (docs/32 § 9, N2).
  */
 /** Tools of the plan: the hand modifies, the others create one kind of thing each. */
-export type Tool = 'hand' | 'rect' | 'walls' | 'pillar' | 'door' | 'duct' | 'portal' | 'lamp';
+export type Tool = 'hand' | 'rect' | 'walls' | 'pillar' | 'door' | 'duct' | 'portal' | 'stairs' | 'lamp';
 export type Panel = 'styles' | 'light' | 'settings';
 
 export const KINDS = Object.keys(OPENING_DEFAULTS) as OpeningKind[];
@@ -31,13 +31,14 @@ export const TOOLS: Record<Tool, { label: string; key: string; icon: Parameters<
   door: { label: 'Portes et ouvertures', key: 'O', icon: 'door', help: 'Clic sur un mur : une ouverture du type choisi ; glisser le long du mur : aussi large que le geste. Sur un mur extérieur : une porte (ou une chatière pour le passage bas), fermée tant qu’aucune pièce n’est derrière.' },
   duct: { label: 'Conduits', key: 'D', icon: 'duct', help: 'Clic dans une pièce puis à chaque angle (dehors aussi) : un conduit de ventilation de 60 cm de large ; Entrée le valide. Il perce tout seul les murs qu’il traverse ; un bout posé sur un mur s’y arrête : depuis la pièce, on ne voit que sa bouche encadrée (une trappe au bout la ferme sur un signal). Commencé ou fini sur un autre conduit : un embranchement. À 34 cm, trop bas pour R-01 debout : le joueur le replie (M) pour entrer ; dedans, la vue passe par ses yeux.' },
   portal: { label: 'Téléportation', key: 'T', icon: 'portal', help: 'Glisser d’un conduit à un autre : R-01 passe de l’un à l’autre sans le voir. Le plan choisit l’endroit (au milieu d’un côté de même longueur entre deux coudes pareils) ; la flèche violette le montre. Choisir la flèche : son sens, son arrivée, Suppr la retire.' },
+  stairs: { label: 'Escalier', key: 'E', icon: 'up', help: 'Clic dans une pièce d’un étage qui en a un au-dessus : un escalier jusqu’au sol de l’étage du dessus, dans le sens de la plus grande longueur de la pièce ; l’étage du dessus est ouvert au-dessus de lui, avec un garde-corps. Clic sur un escalier : un quart de tour. Main puis Suppr : le retirer.' },
   lamp: { label: 'Lampes', key: 'L', icon: 'bulb', help: 'Clic dans une pièce : une lampe au plafond, du modèle choisi en image ; clic sur une lampe : la choisir, la glisser ; Suppr la retire. Les lampes générées d’une pièce deviennent les siennes dès qu’on en change une.' },
 };
 /** The tools in groups (PL-13, docs/57 § 2.5): the hand alone, then what each group makes. */
 export const TOOL_GROUPS: readonly { readonly label?: string; readonly tools: readonly Tool[] }[] = [
   { tools: ['hand'] },
   { label: 'Structure', tools: ['rect', 'walls', 'pillar'] },
-  { label: 'Passages', tools: ['door', 'duct', 'portal'] },
+  { label: 'Passages', tools: ['door', 'duct', 'portal', 'stairs'] },
   { label: 'Éclairage', tools: ['lamp'] },
 ];
 /** Shorter names on the buttons, the group saying the rest (their full name stays their accessible name). */
