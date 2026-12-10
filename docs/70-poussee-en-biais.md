@@ -1,6 +1,6 @@
 # 70 — Poussée des caisses en biais : état du moteur et trois prototypes
 
-Date : 2026-12-09. Statut : **étude, rien d'intégré**. Choix à faire par le concepteur (questions 26 à 30).
+Date : 2026-12-09. Statut : **choix fait le 2026-12-10 : B (pivot), intégré** (ADR 0151). Questions 27 à 30 sans réponse : recommandations appliquées.
 
 Demande : pousser une caisse doit suivre l'angle du tank, et non plus seulement deux axes, en tenant compte des frottements du sol et de la caisse. Le tout doit rester très économe et adapté au moteur (plafond du jeu ≈ 412 ko).
 

@@ -1,5 +1,13 @@
 # État du prototype AGI-R
 
+## Poussée en biais : les caisses suivent l'angle du tank et pivotent (2026-12-10)
+
+Branche `claude/project-thread-ftzud7` ; étude [docs/70](70-poussee-en-biais.md), [ADR 0151](adr/0151-caisses-qui-pivotent.md). Choix de greg : B (pivot).
+
+- Poussée quasi statique de Lynch : la caisse tourne jusqu'à se mettre à plat contre l'avant du tank, puis suit son cap ; une poussée droite décalée avance droit. Frottement avant/caisse tiré du matériau de la caisse ; capacité de poussée × adhérence des chenilles (le tank patine sur la glace). Lacet sauvegardé, modèle tourné dans la vue, caisse tournée exacte contre les murs.
+- Caisses et plaques de poids chargées à la demande (famille `blocks`) : jeu 411,1 → 409,3 ko gz, plafond 412 → 410.
+- **Vérifications** : typecheck, lint, unitaires en entier (291 fichiers, 3 721 réussis) ; banc de poussée comparé à `origin/main` (pas de surcoût mesurable) ; navigateur ciblé (poussée, physique, campagne, entrée du jeu, chargement, export du jeu) : 20 réussis (`game-export` rejoué seul après un dépassement de temps sous 2 workers) ; suite navigateur complète : voir ci-dessous.
+
 ## GR-7 : traits verticaux seulement aux vrais coins (2026-12-09)
 
 - Retour de greg : des traits noirs revenaient sur les morceaux de mur autour et au-dessus d'une ouverture. Le trait vertical d'une face n'est plus tracé qu'où un mur en travers la touche (coin de la pièce, y compris un mur qui bute contre son extrémité) ; fins libres (jambages, linteau) et joints dans le même plan n'en ont plus. Calcul fait une fois à la construction du décor, pas d'angle mesuré.
