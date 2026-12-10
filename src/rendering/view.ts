@@ -8,7 +8,7 @@ import { castsShadow, drawnInPlay, emissiveMechanisms, glbIndicator, isStatic, K
 import { fixedPosters } from '../content/static-entity';
 import { PushedShadows } from './pushed-shadows';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
-import { ROBOT_LAMP, robotLampEmitter } from '../runtime/lighting';
+import { lampPower, ROBOT_LAMP, robotLampEmitter } from '../runtime/lighting';
 import { HEAD_LAMP_PENUMBRA, visualAngle, visualRange } from '../content/light-shape';
 import { aimRange, HEAD, REST_AIM, ROBOT_MODES } from '../runtime/robot-body';
 import { PhotoProjection, type RobotPhoto, type SlideAdjust } from './robot-photo';
@@ -821,7 +821,16 @@ export class View {
     this.lowPoly.setPose(pose);
     if (this.suspension.moving) this.changes++;
     this.expose('suspension', [pose.left.lift, pose.right.lift, pose.chassis.roll, pose.chassis.pitch].map(value => value.toFixed(3)).join(','));
-    this.lamp.intensity = lamp ? 6 : 0;
+    // The power the player chose (L, GR-10): brighter and further, or fainter and nearer.
+    const power = lampPower(world.body.lampPower);
+    this.lamp.intensity = lamp ? power.intensity : 0;
+    const distance = visualRange(power.range);
+    if (this.lamp.distance !== distance) {
+      this.lamp.distance = distance;
+      this.lamp.shadow.camera.far = distance;
+      this.lamp.shadow.camera.updateProjectionMatrix();
+      this.lampShadowKey = '';
+    }
     if (this.roomLights.update(world, this.editable && this.editLight === 'lit')) this.shadowsDirty = true;
     // The dynamic lights of the budget go to the robot's room (to the camera's in the editor).
     if (this.roomLights.follow(this.editable ? this.camera.position.toArray() : world.player)) {

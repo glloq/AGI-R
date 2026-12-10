@@ -419,7 +419,7 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
       el('label', { className: 'inline' }, enabled, ' Exploration à batterie limitée'),
       el('div', { className: 'level-numbers' },
         field('Capacité', numbers.capacity), field('Par mètre parcouru', numbers.perMetre), field('Par radian tourné', numbers.perRadian),
-        field('Par seconde de lampe', numbers.lampPerSecond), field('Par action', numbers.perAction), field('Par seconde au repos', numbers.idlePerSecond)),
+        field('Par seconde de lampe (normale ; faible ×0,5, forte ×2,5)', numbers.lampPerSecond), field('Par action', numbers.perAction), field('Par seconde au repos', numbers.idlePerSecond)),
       hint(reach || 'Batterie vide : l’essai s’arrête et la salle se recommence.'));
     return [el('div', { className: 'level-columns' }, block, batteryBlock)];
   }

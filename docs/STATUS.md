@@ -1,5 +1,10 @@
 # État du prototype AGI-R
 
+## GR-10 : puissance de la lampe au choix du joueur (2026-12-10)
+
+- Demande de greg : touche L (faible 4 m, normale 8 m, forte 11 m) ; la batterie paie la lampe ×0,5, ×1 ou ×2,5. Détails : docs/61 § 9.
+- Vérifications : typecheck, lint, unitaires en entier ; navigateur : tests/e2e/lampe-puissance.spec.ts.
+
 ## Poussée en biais : les caisses suivent l'angle du tank et pivotent (2026-12-10)
 
 Branche `claude/project-thread-ftzud7` ; étude [docs/70](70-poussee-en-biais.md), [ADR 0151](adr/0151-caisses-qui-pivotent.md). Choix de greg : B (pivot).
