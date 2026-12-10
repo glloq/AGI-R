@@ -6,6 +6,7 @@ import { complexePlan, complexeRoom, COMPLEXE_CODE } from '../src/content/maps/c
 import { noirPlan, noirRoom, NOIR_CODE } from '../src/content/maps/noir';
 import { floorPlanSchema, ROOM_LIMITS } from '../src/content/room';
 import { storeyElevation, storeyFall } from '../src/content/floor-plan-storeys';
+import { cageShape } from '../src/content/floor-plan-cages';
 import { planRoomGroups } from '../src/content/room-groups';
 import { fixedPosters } from '../src/content/static-entity';
 import { compileLevel } from '../src/content/level-manifest';
@@ -183,6 +184,35 @@ describe('Complexe, carte crash test (étages, conduits, ZIA, tracés)', () => {
     world.placeRobot(-8.2, -0.2, 0);
     for (let i = 0; i < 300 && world.player[1] < up - 0.05; i++) world.step(1, 0, 1 / 30);
     expect(world.player[1]).toBeGreaterThan(up - 0.05);
+  });
+
+  it('joué : E replie R-01 devant la cage du tank, les tapis et ses volées le montent à l’étage de ZIA (ES-3 à ES-5)', () => {
+    const world = new World(complexeRoom());
+    const plan = floorPlanSchema.parse(complexePlan());
+    const stairs = plan.stairs.find(item => item.id === 'cage')!;
+    const shape = cageShape(stairs, up);
+    // In front of the way in, facing it: E folds it up.
+    world.placeRobot(stairs.x + 0.35, stairs.z, 0);
+    world.step(-1, 0, 1 / 60);
+    expect(world.apply({ type: 'fold' })).toBe(true);
+    expect(world.body.mode).toBe('compact');
+    const route: [number, number][] = [];
+    for (const flight of shape.flights) {
+      const { rect } = flight;
+      const [mx, mz] = [rect.x + rect.width / 2, rect.z + rect.depth / 2];
+      const ends = { '+x': [[rect.x - 0.15, mz], [rect.x + rect.width + 0.3, mz]], '-x': [[rect.x + rect.width + 0.15, mz], [rect.x - 0.3, mz]], '+z': [[mx, rect.z - 0.15], [mx, rect.z + rect.depth + 0.3]], '-z': [[mx, rect.z + rect.depth + 0.15], [mx, rect.z - 0.3]] }[flight.slope] as [number, number][];
+      route.push(...ends);
+    }
+    route.push([shape.top[0], shape.top[1]]);
+    for (const [tx, tz] of route) {
+      for (let i = 0; i < 600; i++) {
+        const [dx, dz] = [tx - world.player[0], tz - world.player[2]];
+        const d = Math.hypot(dx, dz);
+        if (d < 0.05) break;
+        world.step(dx / d, dz / d, 1 / 30);
+      }
+    }
+    expect(world.player[1]).toBeCloseTo(up, 2);
   });
 
   it('joué : replié dans le conduit de l’étage, R-01 tombe dans celui de la réserve noire', () => {
