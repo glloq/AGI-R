@@ -133,7 +133,6 @@ test('plan : un conduit qui monte puis redescend, réglé point par point (PL-14
   await page.keyboard.press('Enter');
   await expect(plan).toHaveAttribute('data-plan-selection', 'duct:conduit-1');
   const bar = dialog.locator('[data-plan-context]');
-  await bar.locator('summary', { hasText: 'Plus…' }).click();
   await bar.locator('[data-plan-duct-level="1"]').selectOption('0.25');
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');
   await expect(dialog.locator('[data-plan-context] [data-plan-duct-elevation-of]')).toHaveValue('');
@@ -162,7 +161,6 @@ test('plan : un ventilateur bloque un conduit, prêt à câbler (PL-14b)', async
   await page.keyboard.press('Enter');
   await expect(plan).toHaveAttribute('data-plan-selection', 'duct:conduit-1');
   const bar = dialog.locator('[data-plan-context]');
-  await bar.locator('summary', { hasText: 'Plus…' }).click();
   await bar.locator('[data-plan-duct-fan0]').check();
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');
   if (process.env.AGI_R_SAVE_PHOTOS) await dialog.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/plan-duct-fan.png` });
@@ -225,10 +223,8 @@ test('plan : une impasse qui renvoie R-01 à un point choisi du réseau (PL-14d)
   await expect(plan).toHaveAttribute('data-plan-selection', 'duct:conduit-2');
   // Its free end closed: a dead end.
   const bar = dialog.locator('[data-plan-context]');
-  await bar.locator('summary', { hasText: 'Plus…' }).click();
   await bar.locator('[data-plan-duct-cap0]').check();
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');
-  await bar.locator('summary', { hasText: 'Plus…' }).click();
   // The teleport tool, from the dead end to the point where R-01 comes out.
   await plan.focus();
   await page.keyboard.press('t');
