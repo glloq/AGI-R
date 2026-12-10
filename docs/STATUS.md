@@ -1,5 +1,12 @@
 # État du prototype AGI-R
 
+## Escaliers et rampes allégés, « Étage seul » dans Construire (2026-12-10, retours de greg 20 h 34)
+
+- Kit : `stairs` est une peau en marches (contremarches, marches, flancs découpés, fond), 8 triangles par marche au lieu d'un pavé de 12 par marche, sans face cachée. `ramp` est une surface en bandes avec 2 flancs et un fond : 20 triangles au lieu de 96. Les marches restent alignées sur la surface du moteur (6 cm).
+- Construire, barre de la vue 3D : bouton « Étage seul » (après « Pièce seule »). Chaque clic montre l'étage suivant, puis tout revient. Les autres étages sont cachés dans l'éditeur seulement. `content/storey-view.ts` attribue chaque objet à un étage : la dalle à l'étage qu'elle porte, le plafond et l'escalier à l'étage du dessous.
+- Étude docs/73 (escalier à dessous ouvert, en Z, colimaçon carré, cage d'escalier ; questions 160–163).
+- **Tests** : `storey-view.test.ts`, `construire-etage-seul.spec.ts` (fixture `salles/etages`), ordre de la barre dans `construire-vue.spec.ts`.
+
 <<<<<<< HEAD
 ## Complexe devient la carte crash test (2026-12-10)
 
