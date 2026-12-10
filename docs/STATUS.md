@@ -12,6 +12,14 @@
 - Réponse 67 (carte) : `lampPerSecond` par défaut 0,5 → 0,02 : sur la batterie de la capsule (30), lampe normale 25 min, forte 10 min. Les niveaux qui fixent leur valeur la gardent.
 - Vérifications : typecheck, lint, unitaires en entier, `lampe-puissance.spec.ts`.
 
+## Plan 2D : fiches de tous les éléments dans le menu de gauche (lot PL-26b) (2026-12-10)
+
+Fiche : [docs/57](57-refonte-plan-2d.md) § 2.5. Réponses de greg 94 (fiches d'abord) et 95 (aide sur 2 lignes).
+
+- Aide de l'outil sur 2 lignes, le texte entier au survol.
+- Fiches au même design que la pièce (titre, ligne d'état, groupes nommés, suppression en bas) : porte (pièces de part et d'autre, type et modèle en images, taille, encadrement, ouverture), conduit (taille et pose, hauteurs aux points, habillage, bouts, ventilateurs ; plus de « Plus… »), pilier, lampe (tourner, toute la pièce), escalier (largeur, quart de tour : nouvelle fiche), mur, mur intérieur, téléportation.
+- **Tests** : navigateur plan 2D (`floor-plan-*`, `plan-inspector`, `level-palette`, `agir-studio` plan d'étage).
+
 ## Plan 2D : modal refait, menu de réglages à gauche (lot PL-26) (2026-12-10)
 
 Fiche : [docs/57](57-refonte-plan-2d.md) § 2.5. Maquette validée par greg (questions 90 à 93).
