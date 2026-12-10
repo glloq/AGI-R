@@ -29,10 +29,20 @@ export const TOOLS: Record<Tool, { label: string; key: string; icon: Parameters<
   walls: { label: 'Murs', key: 'M', icon: 'walls', help: 'Clic dans le vide puis à chaque angle : une pièce de toute forme (le premier point ou Entrée la ferme). Clic dans une pièce puis à chaque angle : un mur intérieur (Entrée le valide). D’un mur à l’autre d’une pièce : une cloison qui la divise.' },
   pillar: { label: 'Pilier', key: 'I', icon: 'pillar', help: 'Clic dans une pièce : un pilier du sol au plafond, de la forme choisie, à distance des murs.' },
   door: { label: 'Portes et ouvertures', key: 'O', icon: 'door', help: 'Clic sur un mur : une ouverture du type choisi ; glisser le long du mur : aussi large que le geste. Sur un mur extérieur : une porte (ou une chatière pour le passage bas), fermée tant qu’aucune pièce n’est derrière.' },
-  duct: { label: 'Conduits', key: 'D', icon: 'duct', help: 'Clic dans une pièce puis à chaque angle (dehors aussi) : un conduit de ventilation de 60 cm de large ; Entrée le valide. Il perce tout seul les murs qu’il traverse ; un bout posé sur un mur entre dans la pièce derrière, ouvert (une trappe au bout le ferme sur un signal). Commencé ou fini sur un autre conduit : un embranchement. À 34 cm, trop bas pour R-01 debout : le joueur le replie (M) pour entrer ; dedans, la vue passe par ses yeux.' },
+  duct: { label: 'Conduits', key: 'D', icon: 'duct', help: 'Clic dans une pièce puis à chaque angle (dehors aussi) : un conduit de ventilation de 60 cm de large ; Entrée le valide. Il perce tout seul les murs qu’il traverse ; un bout posé sur un mur s’y arrête : depuis la pièce, on ne voit que sa bouche encadrée (une trappe au bout la ferme sur un signal). Commencé ou fini sur un autre conduit : un embranchement. À 34 cm, trop bas pour R-01 debout : le joueur le replie (M) pour entrer ; dedans, la vue passe par ses yeux.' },
   portal: { label: 'Téléportation', key: 'T', icon: 'portal', help: 'Glisser d’un conduit à un autre : R-01 passe de l’un à l’autre sans le voir. Le plan choisit l’endroit (au milieu d’un côté de même longueur entre deux coudes pareils) ; la flèche violette le montre. Choisir la flèche : son sens, son arrivée, Suppr la retire.' },
   lamp: { label: 'Lampes', key: 'L', icon: 'bulb', help: 'Clic dans une pièce : une lampe au plafond, du modèle choisi en image ; clic sur une lampe : la choisir, la glisser ; Suppr la retire. Les lampes générées d’une pièce deviennent les siennes dès qu’on en change une.' },
 };
+/** The tools in groups (PL-13, docs/57 § 2.5): the hand alone, then what each group makes. */
+export const TOOL_GROUPS: readonly { readonly label?: string; readonly tools: readonly Tool[] }[] = [
+  { tools: ['hand'] },
+  { label: 'Structure', tools: ['rect', 'walls', 'pillar'] },
+  { label: 'Passages', tools: ['door', 'duct', 'portal'] },
+  { label: 'Éclairage', tools: ['lamp'] },
+];
+/** Shorter names on the buttons, the group saying the rest (their full name stays their accessible name). */
+const SHORT: Partial<Record<Tool, string>> = { rect: 'Pièce', door: 'Portes', portal: 'Téléport' };
+const toolButton = (id: Tool) => `<button class="has-icon" type="button" data-plan-mode="${id}" aria-pressed="false" aria-label="${TOOLS[id].label}" title="${TOOLS[id].label} (${TOOLS[id].key}) : ${TOOLS[id].help}">${icon(TOOLS[id].icon)}<span>${SHORT[id] ?? TOOLS[id].label}</span></button>`;
 export const PANELS: Record<Panel, { label: string; icon: Parameters<typeof icon>[0] }> = {
   styles: { label: 'Styles', icon: 'palette' },
   light: { label: 'Lumière', icon: 'bulb' },
@@ -59,10 +69,10 @@ export const floorPlanMarkup = `
     </header>
     <div class="floor-plan-tools">
       <div class="floor-plan-modes" role="toolbar" aria-label="Outils du plan">
-        ${(Object.keys(TOOLS) as Tool[]).map(id => `<button class="has-icon" type="button" data-plan-mode="${id}" aria-pressed="false" title="${TOOLS[id].label} (${TOOLS[id].key}) : ${TOOLS[id].help}">${icon(TOOLS[id].icon)}<span>${TOOLS[id].label}</span></button>`).join('')}
+        ${TOOL_GROUPS.map(group => `<div class="floor-plan-group" role="group"${group.label ? ` aria-label="${group.label}"><span class="floor-plan-group-label" aria-hidden="true">${group.label}</span>` : ' aria-label="Choisir">'}${group.tools.map(toolButton).join('')}</div>`).join('')}
       </div>
       <div class="floor-plan-panels" role="group" aria-label="Volets du plan">
-        ${(Object.keys(PANELS) as Panel[]).map(id => `<button class="has-icon" type="button" data-plan-panel="${id}" aria-pressed="false">${icon(PANELS[id].icon)}<span>${PANELS[id].label}</span></button>`).join('')}
+        ${(Object.keys(PANELS) as Panel[]).map(id => `<button class="has-icon" type="button" data-plan-panel="${id}" aria-pressed="false" aria-label="${PANELS[id].label}" title="${PANELS[id].label}">${icon(PANELS[id].icon)}<span>${PANELS[id].label}</span></button>`).join('')}
       </div>
     </div>
     <div class="floor-plan-penbar" data-plan-penbar>
