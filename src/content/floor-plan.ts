@@ -205,9 +205,14 @@ export function checkFloorPlan(input: FloorPlanInput): string[] {
       if (!roomAt(above, shape.top[0], shape.top[1])) return [`Escalier ${item.id} : son arrivée n’est dans aucune pièce de ${storeyLabel(plan, storey + 1)}.`];
       return [];
     });
-    return [...stairs, ...Array.from({ length: storeyCount(plan) }, (_, storey) => checkFloorPlan({ ...storeyPlan(plan, storey), stairs: [] })
-      .map(problem => (storeyCount(plan) > 1 ? `${storeyLabel(plan, storey)} : ${problem}` : problem))).flat()];
+    return [...stairs, ...Array.from({ length: storeyCount(plan) }, (_, storey) => {
+      const own = storeyPlan(plan, storey);
+      // An empty storey (« + Étage », greg 2026-12-10: a new storey starts empty) waits for its first room.
+      const problems = own.rooms.length ? checkFloorPlan({ ...own, stairs: [] }) : ['aucune pièce : dessinez-en une, ou retirez l’étage.'];
+      return problems.map(problem => (storeyCount(plan) > 1 ? `${storeyLabel(plan, storey)} : ${problem}` : problem));
+    }).flat()];
   }
+  if (!plan.rooms.length) return ['Le plan n’a aucune pièce : dessinez-en une.'];
   const problems: string[] = [];
   const ids = new Set<string>();
   for (const room of plan.rooms) {

@@ -69,6 +69,7 @@ Fiche : [docs/57](57-refonte-plan-2d.md) § 2.5 et 2.6.
 - Barre d'outils du plan groupée (Structure, Passages, Éclairage), libellés courts avec nom complet en `aria-label`.
 - Étages : 1 à 3 dans un même fichier (`floorPlan.storeys`, `storey` par élément), onglets, « + Étage », « Retirer l'étage », filigrane de l'étage du dessous ; chaque étage généré à son altitude (`floor-plan-storeys.ts`).
 - Escaliers (`floorPlan.stairs`, outil E) : forme `stairs` + rampes, dalles découpées, contrôle départ/arrivée.
+- « + Étage » crée un étage vide (réponse 66 de greg) : signalé « aucune pièce » tant qu'il l'est, rien n'y est construit.
 - Pas encore : étage du dessus caché en jeu, conduit entre étages, montée testée en jeu.
 - **Tests** : unitaires `floor-plan-storeys.test.ts` (6) ; navigateur `floor-plan-storeys.spec.ts` (ajout d'étage, escalier posé, appliqué, rouvert).
 

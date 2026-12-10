@@ -180,7 +180,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     const shown = pathHover ? [...path, pathHover] : path;
     if (pathKind(shown) === 'duct') return { path: shown, pathInterior: true, pathDuct: true, pathResult: shown.length >= 2 ? interpretDuct(plan, shown, hatches(), newDuctHeight(), newDuctElevation(), newDuctStyle()) : undefined };
     if (pathKind(shown) === 'interior') return { path: shown, pathInterior: true, pathResult: shown.length >= 2 ? interpretPartition(plan, shown) : undefined };
-    return { path: shown, pathResult: shown.length >= 3 ? interpretPolygon(plan, shown, { model: room() ?? plan.rooms.at(-1) }) : undefined };
+    return { path: shown, pathResult: shown.length >= 3 ? interpretPolygon(plan, shown, { model: modelRoom() }) : undefined };
   }
 
   /** The arrow of the teleport being dragged: green over another duct. */
@@ -356,10 +356,18 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   for (const button of dialog.querySelectorAll<HTMLButtonElement>('[data-plan-mode]')) button.onclick = () => setMode(button.dataset.planMode as Tool);
   for (const button of dialog.querySelectorAll<HTMLButtonElement>('[data-plan-panel]')) button.onclick = () => setPanel(panel === button.dataset.planPanel ? undefined : button.dataset.planPanel as Panel);
 
+  /** The finishes of a new room: the chosen one, the last one, or on an empty storey the last of the plan. */
+  function modelRoom(): PlanRoom | undefined {
+    const model = room() ?? plan.rooms.at(-1) ?? whole.rooms.at(-1);
+    if (!model) return undefined;
+    const copy = { ...model };
+    delete copy.storey;
+    return copy;
+  }
   const strokeOptions = () => ({
     step: step(), reach: Math.max(0.12, metres(8)), click: Math.max(0.1, metres(6)), opening: openingKind, look: openingLook,
     width: Number.isFinite(openingWidth.valueAsNumber) ? openingWidth.valueAsNumber : OPENING_DEFAULTS[openingKind].width,
-    model: room() ?? plan.rooms.at(-1),
+    model: modelRoom(),
   });
   /** What a stroke gives with the current tool: each tool keeps its own results (and refusals). */
   function forTool(result: Stroke): Stroke {
@@ -392,7 +400,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     path = undefined;
     pathHover = undefined;
     const result = kind === 'duct' ? interpretDuct(plan, corners, hatches(), newDuctHeight(), newDuctElevation(), newDuctStyle()) : interior ? interpretPartition(plan, corners)
-      : corners.length >= 2 ? interpretPolygon(plan, corners, { model: room() ?? plan.rooms.at(-1) }) : undefined;
+      : corners.length >= 2 ? interpretPolygon(plan, corners, { model: modelRoom() }) : undefined;
     if (result?.kind === 'room') {
       change(result.plan);
       selection = { kind: 'room', id: result.id };
@@ -1317,7 +1325,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   }
 
   // Storeys (PL-5, docs/57 § 2.6): a tab per storey, « + Étage » (up to 3: a new storey starts
-  // with the rooms of the one under it), « Retirer » for the top one. Undo stays within a storey.
+  // empty, drawn over the watermark of the one under it; greg 2026-12-10), « Retirer » for the top one. Undo stays within a storey.
   const storeyBar = q<HTMLElement>('[data-plan-storeys]');
   function goToStorey(next: number) {
     whole = full();
@@ -1339,14 +1347,13 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       tab.onclick = () => { if (index !== storey) goToStorey(index); };
       return tab;
     });
-    const add = el('button', { type: 'button', textContent: '+ Étage', title: 'Ajouter un étage au-dessus (3 au plus), avec les pièces de l’étage du dessous' });
+    const add = el('button', { type: 'button', textContent: '+ Étage', title: 'Ajouter un étage vide au-dessus (3 au plus), à dessiner sur le filigrane de l’étage du dessous' });
     add.dataset.planStoreyAdd = '';
     add.hidden = count >= 3;
     add.onclick = () => {
       whole = full();
-      const below = storeyPlan(whole, count - 1);
       const labels = whole.storeys ?? [{ label: storeyLabel(whole, 0) }];
-      whole = withStorey({ ...whole, storeys: [...labels, { label: `Étage ${count}` }] }, count, { ...below, pillars: [], lamps: [], partitions: [], ducts: [], doors: [], portals: [] });
+      whole = withStorey({ ...whole, storeys: [...labels, { label: `Étage ${count}` }] }, count, { ...whole, rooms: [], pillars: [], lamps: [], partitions: [], ducts: [], doors: [], portals: [], stairs: [] });
       storey = count;
       plan = storeyPlan(whole, storey);
       goToStorey(count);
