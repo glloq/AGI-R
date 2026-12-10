@@ -1518,7 +1518,7 @@ export class View {
     }
     let belt: BeltVisual | undefined;
     if (entity.mechanism?.type === 'conveyor') {
-      belt = new BeltVisual(entity.mechanism.axis, entity.size);
+      belt = new BeltVisual(entity.mechanism.axis, entity.size, entity.slope);
       this.scene.add(belt.mesh);
     }
     let cone: ViewCone | undefined;

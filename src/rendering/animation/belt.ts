@@ -53,10 +53,16 @@ export class BeltVisual {
   private readonly material: T.MeshStandardMaterial;
   private shown = Number.NaN;
 
-  constructor(axis: 'x' | 'z', private readonly size: readonly [number, number, number]) {
+  /** Height of the quad over the middle of the entity: its top, or over the nosing line of a slope. */
+  private readonly lift: number;
+
+  /** `slope`: a belt up a flight of stairs or a ramp (ES-5), laid along its rise. */
+  constructor(axis: 'x' | 'z', private readonly size: readonly [number, number, number], slope?: '+x' | '-x' | '+z' | '-z') {
     this.map = chevrons().clone();
     this.map.needsUpdate = true;
-    const along = axis === 'x' ? size[0] : size[2];
+    const run = axis === 'x' ? size[0] : size[2];
+    const tilted = slope !== undefined && slope[1] === axis;
+    const along = tilted ? Math.hypot(run, size[1]) : run;
     const across = axis === 'x' ? size[2] : size[0];
     this.map.repeat.set(along / PERIOD, Math.max(1, Math.round(across / 0.3)));
     this.material = new T.MeshStandardMaterial({ map: this.map, roughness: 0.92, metalness: 0 });
@@ -64,6 +70,9 @@ export class BeltVisual {
     this.mesh.scale.set(along, 1, across * 0.8);
     // Local +x on world +z for a belt that runs along z.
     if (axis === 'z') this.mesh.rotation.y = -Math.PI / 2;
+    // Raised towards the way it rises (turned about the belt's width before its own turn).
+    if (tilted) this.mesh.rotation.z = Math.atan2(size[1], run) * (slope[0] === '+' ? 1 : -1);
+    this.lift = tilted ? 0.035 : size[1] / 2 + 0.004;
     this.mesh.receiveShadow = true;
     this.mesh.name = 'belt';
   }
@@ -71,7 +80,7 @@ export class BeltVisual {
   /** Follows its conveyor; returns true when the picture changed (the belt ran). */
   update(position: { readonly x: number; readonly y: number; readonly z: number }, travel: number, visible: boolean) {
     this.mesh.visible = visible;
-    this.mesh.position.set(position.x, position.y + this.size[1] / 2 + 0.004, position.z);
+    this.mesh.position.set(position.x, position.y + this.lift, position.z);
     if (travel === this.shown) return false;
     this.shown = travel;
     // The pattern moves with the belt: a mark at texture u sits at x = (u − offset) × PERIOD.

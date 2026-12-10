@@ -12,7 +12,7 @@ import type { Entity, FloorPlan } from './room';
 
 const round = (value: number) => Math.round(value * 10000) / 10000;
 /** Width of the lane R-01 climbs in (it turns in place on a landing), of the walls and the divider. */
-export const CAGE = { lane: 0.6, wall: 0.08, divider: 0.1, slope: 0.5, landing: 0.1, rail: 1 } as const;
+export const CAGE = { lane: 0.6, wall: 0.08, divider: 0.1, slope: 0.5, landing: 0.1, rail: 1, belt: 0.6 } as const;
 
 export type CageKind = 'spiral' | 'switchback';
 type Stairs = FloorPlan['stairs'][number];
@@ -142,7 +142,7 @@ function walls(id: string, label: string, shape: CageShape, opening: Rect, botto
  * open underneath), landings, core or divider, its walls on the storey below (up through the slab)
  * and a rail of walls round its hole on the storey above, each with its opening.
  */
-export function cageEntities(stairs: Pick<Stairs, 'id' | 'x' | 'z' | 'direction' | 'steps' | 'turns' | 'hand'>, bottom: number, rise: number): Entity[] {
+export function cageEntities(stairs: Pick<Stairs, 'id' | 'x' | 'z' | 'direction' | 'steps' | 'turns' | 'hand' | 'belt'>, bottom: number, rise: number): Entity[] {
   const shape = cageShape(stairs, rise);
   const id = `plan-stairs-${stairs.id}`;
   const label = shape.kind === 'spiral' ? 'Cage en spirale' : 'Cage en lacets';
@@ -151,6 +151,8 @@ export function cageEntities(stairs: Pick<Stairs, 'id' | 'x' | 'z' | 'direction'
     id: `${id}-volee-${index + 1}`, label: `Volée ${index + 1} · ${label} ${stairs.id}`, structure: 'floor', solid: false, shape: 'stairs', slope: flight.slope, open: true,
     color: '#9aa1a6', position: [round(flight.rect.x + flight.rect.width / 2), round(bottom + flight.bottom + flight.rise / 2), round(flight.rect.z + flight.rect.depth / 2)],
     size: [flight.rect.width, flight.rise, flight.rect.depth],
+    // ES-5: a moving belt up the flight (the engine's conveyor, on a slope), R-01 driving or not.
+    ...(stairs.belt ? { mechanism: { type: 'conveyor', axis: flight.slope[1], speed: flight.slope[0] === '+' ? CAGE.belt : -CAGE.belt, acceleration: 2, on: true } } : {}),
   } as Entity));
   shape.landings.forEach((landing, index) => entities.push({
     id: `${id}-palier-${index + 1}`, label: `Palier ${index + 1} · ${label} ${stairs.id}`, structure: 'floor', solid: true, color: '#7d868c',

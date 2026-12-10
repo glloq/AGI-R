@@ -1902,7 +1902,10 @@ export class World {
         const top = cy + belt.size[1] / 2;
         const over = (x: number, z: number) => Math.abs(x - cx) <= belt.size[0] / 2 && Math.abs(z - cz) <= belt.size[2] / 2;
         let occupied = false;
-        if (this.fall === 0 && Math.abs(this.player[1] - top) < 0.02 && over(this.player[0], this.player[2])) {
+        // On a sloped belt (ES-5, stairwell of the tank), anywhere between its foot and its top.
+        const on = belt.slope && (belt.shape === 'stairs' || belt.shape === 'ramp')
+          ? this.player[1] >= cy - belt.size[1] / 2 - 0.02 && this.player[1] <= top + 0.02 : Math.abs(this.player[1] - top) < 0.02;
+        if (this.fall === 0 && on && over(this.player[0], this.player[2])) {
           occupied = true;
           if (dx !== 0 && this.canStand(this.player[0] + dx, this.player[2])) { this.player[0] += dx; this.moving = true; }
           if (dz !== 0 && this.canStand(this.player[0], this.player[2] + dz)) { this.player[2] += dz; this.moving = true; }

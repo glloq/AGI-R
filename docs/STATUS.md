@@ -2,6 +2,7 @@
 
 ## Repli automatique devant un conduit ou une cage (lot ES-4) (2026-12-10, réponse 166)
 
+- Tapis roulant (lot ES-5, réponse 165) : `stairs[].belt` (v89) fait des volées d'une cage des convoyeurs du moteur sur la pente (0,6 m/s vers le haut). Le moteur porte R-01 sur toute la hauteur d'une volée en pente. Le schéma permet un convoyeur, et seulement lui, sur une rampe ou un escalier. La bande à chevrons suit la pente (`BeltVisual` avec `slope`). Case « Tapis roulant » dans la fiche de la cage. Test : le tank arrêté sur la volée est porté vers le haut.
 - Schéma **v89** (`toV89`, identité) : `settings.robotModes.autoFold` (`false` pour une énigme, sinon actif) ; zone `fold` (volume intérieur d'une cage d'escalier du tank).
 - Moteur : `World.foldOffer()` (le mode que prendrait E) et l'action `fold`. Devant un conduit ou une cage (à 45–70 cm devant), E replie R-01 en tank compact. Une fois sorti, E le redresse dans son mode d'avant, si la place le permet. Un changement de mode à la main (M) annule ce retour.
 - Jeu : E sans objet à portée replie ou redresse le robot ; le bouton tactile affiche « E · Se replier » ou « E · Se redresser ».

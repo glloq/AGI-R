@@ -117,4 +117,19 @@ describe('cage d’escalier du tank (ES-3)', () => {
     puzzle.player[0] = x;
     expect(puzzle.foldOffer()).toBeUndefined();
   });
+  it('tapis roulant (ES-5) : sur une volée, le tank immobile est porté vers le haut', () => {
+    const plan = twoStoreys({ steps: 'spiral', belt: true });
+    const made = floorPlanRoom(plan, 'cage', 'Cage');
+    expect(made.entities.filter(item => item.mechanism?.type === 'conveyor')).toHaveLength(8);
+    const world = new World(roomSchema.parse({ ...made, settings: { ...made.settings, robotModes: { allowed: ['compact'], start: 'compact' } } }));
+    const flight = cageShape(plan.stairs[0]!, storeyElevation(plan, 1)).flights[0]!;
+    world.player[0] = flight.rect.x - 0.25;
+    world.player[2] = flight.rect.z + flight.rect.depth / 2;
+    // Drives onto the foot of the flight, then stops: the belt goes on carrying it up.
+    for (let i = 0; i < 9; i++) world.step(1, 0, 1 / 30);
+    const reached = world.player[0];
+    for (let i = 0; i < 60; i++) world.step(0, 0, 1 / 30);
+    expect(world.player[0]).toBeGreaterThan(reached + 0.3);
+    expect(world.player[1]).toBeGreaterThan(0.25);
+  });
 });

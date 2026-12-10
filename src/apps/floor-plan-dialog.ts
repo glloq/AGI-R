@@ -1462,9 +1462,10 @@ export function mountFloorPlan(host: HTMLElement, actions: {
         hand.append(new Option('à gauche', 'left'), new Option('à droite', 'right'));
         hand.value = steps.hand ?? 'left';
         hand.onchange = () => edit({ hand: hand.value as 'left' | 'right' });
+        const belt = checkbox('Tapis roulant', steps.belt === true, 'planStairsBelt', value => edit({ belt: value ? true : undefined }), 'Les volées avancent seules vers le haut (0,6 m/s) : R-01 monte plus vite, même à l’arrêt');
         const size = shape.cage ? `${fixed(shape.cage.rect.width)} × ${fixed(shape.cage.rect.depth)} m` : '';
         context.append(heading('Cage d’escalier du tank'), el('span', { className: 'hint' }, `${where} · ${size}, ${shape.cage?.flights.length ?? 0} volées`),
-          group('Type', el('label', {}, 'Type', kind), el('label', {}, spiral ? 'Tours par étage' : 'Virages', turns), el('label', {}, 'Tourne', hand)),
+          group('Type', el('label', {}, 'Type', kind), el('label', {}, spiral ? 'Tours par étage' : 'Virages', turns), el('label', {}, 'Tourne', hand), belt),
           group('Sens', el('div', { className: 'floor-plan-actions-grid' }, turn)), deleting('Supprimer la cage'));
       } else {
         const open = checkbox('Dessous ouvert', steps.open === true, 'planStairsOpen', value => edit({ open: value }), 'Une volée sur une sous-face en pente : R-01 passe dessous là où il y a la place');

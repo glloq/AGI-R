@@ -788,6 +788,8 @@ export const floorPlanSchema = z.strictObject({
      */
     turns: z.optional(z.int().check(z.minimum(1), z.maximum(4))),
     hand: z.optional(z.enum(['left', 'right'])),
+    /** ES-5 (v89): the flights of a stairwell are moving belts that carry R-01 up. */
+    belt: z.optional(z.literal(true)),
     /** Open underneath (v87, lot ES-1): R-01 passes under the flight where it is high enough. */
     open: z.optional(z.boolean()),
   })).check(z.maxLength(4)), []),
@@ -1360,8 +1362,9 @@ export const roomDocumentSchema = z.strictObject({
         context.addIssue({ code: 'custom', path: ['entities', index, 'size'], message: 'Escalier trop raide : 60 cm de montée par mètre au maximum.' });
       }
     }
-    if ((shape === 'ramp' || shape === 'stairs') && (solid || mechanism)) {
-      context.addIssue({ code: 'custom', path: ['entities', index], message: 'Une rampe ou un escalier est une surface de marche : ni solide ni mécanisme.' });
+    // A moving belt up a slope (ES-5, v89) is the one mechanism they may carry.
+    if ((shape === 'ramp' || shape === 'stairs') && (solid || (mechanism && mechanism.type !== 'conveyor'))) {
+      context.addIssue({ code: 'custom', path: ['entities', index], message: 'Une rampe ou un escalier est une surface de marche : ni solide ni mécanisme (sauf un tapis roulant).' });
     }
     if (mechanism?.type === 'elevator' && !solid) {
       context.addIssue({ code: 'custom', path: ['entities', index], message: 'Un ascenseur doit être une plateforme solide.' });
