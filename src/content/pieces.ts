@@ -168,6 +168,16 @@ export function createPiece(room: Pick<Room, 'entities'>, choice: string, x = 0.
     if (!model) throw new Error('Modèle importé inconnu : importez-le d’abord (Charger › Modèles importés).');
     return createModelPiece(room, choice.slice(6), model.manifest, x, z);
   }
+  // A poster of the game's library (greg 2026-12-10: some sixty already in the repository), as
+  // `poster:<name>:<width>x<height>` so that it keeps the picture's shape, 60 cm wide.
+  const poster = /^poster:([a-z0-9-]+):(\d+)x(\d+)$/.exec(choice);
+  if (poster) {
+    const height = Math.round(0.6 * Number(poster[3]) / Math.max(1, Number(poster[2])) * 100) / 100;
+    return {
+      id: freeId(room, 'affiche'), label: 'Affiche', position: [x, 1.45, z], size: [0.6, height, 0.01], color: '#ffffff', solid: false,
+      mechanism: { type: 'decal', facing: '+z', content: 'texture', texture: `img-poster-${poster[1]}`, frame: 'none', clue: false, reveal: 'always' },
+    } as Entity;
+  }
   // A parametric form (lot FP-1): its parameters stay editable in the inspector.
   if (choice.startsWith('form:')) return createFormPiece(room, choice.slice(5), x, z);
   if (choice.startsWith('kit:')) {
@@ -227,13 +237,13 @@ export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any'
   if (choice === 'ceiling-light') return 'ceiling';
   if (['switch', 'lamp', 'decal', 'spot-light', 'light-sensor', 'document', 'photo', 'lever', 'crank', 'gear', 'timed-button', 'counter', 'selector', 'step-button', 'keypad',
     'receiver', 'facing-sensor', 'security-camera', 'speaker', 'and', 'or', 'xor', 'not', 'latch', 'signal-timer', 'sequence', 'compare', 'sum', 'number-select', 'to-number', 'count', 'game-state'].includes(choice)) return 'any';
-  if (['poster', 'painting', 'plan'].includes(choice)) return 'wall';
+  if (['poster', 'painting', 'plan'].includes(choice) || choice.startsWith('poster:')) return 'wall';
   if (['kit:vent', 'kit:keypad', 'kit:sign', 'kit:fan', 'kit:ladder', 'kit:valve', 'kit:whiteboard', 'kit:clock', 'kit:corkboard',
     'kit:time-clock', 'kit:timecard-rack', 'kit:key-cabinet', 'kit:pressure-gauge', 'kit:wall-ac', 'kit:emergency-stop',
     'kit:breaker-panel', 'kit:electric-meter', 'kit:junction-box', 'kit:extractor-fan', 'kit:tool-pegboard',
     'kit:exit-sign', 'kit:wall-calendar', 'kit:planning-board', 'kit:dartboard',
     'kit:evacuation-plan', 'kit:room-plate', 'kit:investigation-board', 'kit:drying-line', 'kit:safelight', 'kit:wall-hatch',
-    'kit:patch-panel', 'kit:industrial-socket', 'kit:disconnect-switch', 'kit:danger-sign', 'kit:boiler',
+    'kit:patch-panel', 'kit:industrial-socket', 'kit:wall-outlet', 'kit:disconnect-switch', 'kit:danger-sign', 'kit:boiler',
     'kit:first-aid-cabinet', 'kit:eye-chart', 'kit:defibrillator', 'kit:xray-viewer',
     'kit:periodic-table', 'kit:lab-coat', 'kit:queue-display', 'kit:pneumatic-station',
     'kit:urinal', 'kit:hand-dryer', 'kit:towel-dispenser', 'kit:soap-dispenser', 'kit:restroom-sign', 'kit:dry-riser',
