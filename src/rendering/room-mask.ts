@@ -27,12 +27,14 @@ import type { FaceTest } from './subdivide';
  */
 export const HALO = { share: 0.1, range: 3 };
 /**
- * The two LEDs at the front of R-01 (lot GR-5b, docs/61): always lit, they show a few centimetres
- * around them, so the robot can be told in a black room. Not lights of Three.js (each one would
- * cost every pixel of every material): a term of this chunk, a window on the squared distance to
- * two points, like the halo. `range` in metres; `light`: linear colour, as irradiance.
+ * The LED of R-01 (lots GR-5b, GR-9, docs/61): one, round the camera of its head (greg's cyclops,
+ * 2026-12-10), always lit, faint: it shows about a metre ahead of the head, half as much aside,
+ * nothing behind, so the robot can be told and steered in a black room; the head lamp is what
+ * lights far. Not a light of Three.js (it would cost every pixel of every material): a term of
+ * this chunk, a window on the squared distance to one point, turned with the head. `range` in
+ * metres; `light`: linear colour, as irradiance.
  */
-export const LEDS = { range: 0.3, light: [1.6, 2.0, 2.5] as const };
+export const LEDS = { range: 1, light: [1.1, 1.4, 1.75] as const };
 /** Added to the room of a spot light in `agiSpotRooms` to say it has a halo (rooms are whole numbers). */
 const HALO_MARK = 0.25;
 
@@ -243,8 +245,9 @@ export const roomMaskUniforms = {
   /** Openings that spill light (`spills`): x, z, unused, how open (w); and the light of their lit side. */
   agiSpills: { value: new Float32Array(0) },
   agiSpillTints: { value: new Float32Array(0) },
-  /** The LEDs of R-01 in view space (xyz) and whether they are lit (w). */
-  agiLeds: { value: [new T.Vector4(), new T.Vector4()] },
+  /** The LED of R-01 in view space (xyz) and whether it is lit (w); where the head looks (view space). */
+  agiLed: { value: new T.Vector4() },
+  agiLedAim: { value: new T.Vector3(0, 0, -1) },
 };
 
 /** Define of a material drawn in a room with a plan: without it the room test is not compiled at all. */
@@ -307,7 +310,8 @@ vAgiAmbient = agiAmbientAt( ( vAgiWorld + mat3( modelMatrix ) * ${CELL_ATTRIBUTE
 #endif
 `;
 const FRAGMENT_DECLARATIONS = `
-uniform vec4 agiLeds[ 2 ];
+uniform vec4 agiLed;
+uniform vec3 agiLedAim;
 #if NUM_SPOT_LIGHTS > 0
 uniform float agiSpotRooms[ NUM_SPOT_LIGHTS ];
 #endif
@@ -366,10 +370,13 @@ function maskedLights() {
 	#endif
 #endif
 #if defined( RE_IndirectDiffuse )
-	for ( int i = 0; i < 2; i ++ ) {
-		vec3 agiToLed = agiLeds[ i ].xyz - geometryPosition;
-		float agiLed = max( 0.0, 1.0 - dot( agiToLed, agiToLed ) * ${(1 / LEDS.range ** 2).toFixed(4)} ) * agiLeds[ i ].w;
-		irradiance += vec3( ${LEDS.light.map(value => value.toFixed(3)).join(', ')} ) * ( agiLed * agiLed * max( dot( geometryNormal, normalize( agiToLed ) ), 0.0 ) );
+	if ( agiLed.w > 0.5 ) {
+		vec3 agiToLed = agiLed.xyz - geometryPosition;
+		float agiNearLed = max( 0.0, 1.0 - dot( agiToLed, agiToLed ) * ${(1 / LEDS.range ** 2).toFixed(4)} );
+		vec3 agiFromLed = normalize( agiToLed );
+		// Ahead of the head: full; aside: a quarter; behind: none.
+		float agiAhead = clamp( 0.25 - 0.75 * dot( agiFromLed, agiLedAim ), 0.0, 1.0 );
+		irradiance += vec3( ${LEDS.light.map(value => value.toFixed(3)).join(', ')} ) * ( agiNearLed * agiNearLed * agiAhead * max( dot( geometryNormal, agiFromLed ), 0.0 ) );
 	}
 #endif
 `;
@@ -498,16 +505,16 @@ export class RoomLightMask {
    * is the spot light that also lights faintly all around itself (the robot's head lamp).
    */
   /**
-   * `leds`: where the LEDs of R-01 are, in the world, or nothing (no robot drawn).
+   * `led`: where the LED of R-01 is, in the world, and where the head looks (a unit vector), or
+   * nothing (no robot drawn).
    */
-  prepare(scene: T.Scene, camera: T.Camera, halo?: T.Light, leds?: readonly T.Vector3[]) {
-    const [first, second] = roomMaskUniforms.agiLeds.value as [T.Vector4, T.Vector4];
-    for (const [index, led] of [first, second].entries()) {
-      const at = leds?.[index];
-      if (!at) { led.w = 0; continue; }
-      this.position.copy(at).applyMatrix4(camera.matrixWorldInverse);
-      led.set(this.position.x, this.position.y, this.position.z, 1);
-    }
+  prepare(scene: T.Scene, camera: T.Camera, halo?: T.Light, led?: { readonly at: T.Vector3; readonly aim: T.Vector3 }) {
+    const uniform = roomMaskUniforms.agiLed.value;
+    if (led) {
+      this.position.copy(led.at).applyMatrix4(camera.matrixWorldInverse);
+      uniform.set(this.position.x, this.position.y, this.position.z, 1);
+      roomMaskUniforms.agiLedAim.value.copy(led.aim).transformDirection(camera.matrixWorldInverse);
+    } else uniform.w = 0;
     // Every room patches its materials (the halo lives in the same chunk); the room test is
     // compiled only where there is a plan.
     const rooms = Boolean(this.grid);

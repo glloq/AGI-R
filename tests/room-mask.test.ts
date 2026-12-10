@@ -137,8 +137,8 @@ describe('lampes gardées dans leur pièce', () => {
     expect(before).toContain('radiance *= vAgiAmbient;');
     expect(before.lastIndexOf('#include <lights_fragment_maps>')).toBeLessThan(before.lastIndexOf('iblIrradiance *= vAgiAmbient;'));
     // The LEDs of R-01 (GR-5b): a window on the distance to two points, no light of Three.js.
-    expect(shader.uniforms).toHaveProperty('agiLeds');
-    expect(shader.fragmentShader).toContain('vec3 agiToLed = agiLeds[ i ].xyz - geometryPosition;');
+    expect(shader.uniforms).toHaveProperty('agiLed');
+    expect(shader.fragmentShader).toContain('vec3 agiToLed = agiLed.xyz - geometryPosition;');
     // The editor does not cut its decor: its materials test per fragment (`exact`), only with dark rooms.
     const exact = new T.MeshLambertMaterial();
     patchMaterial(exact, true, 2, true);
@@ -215,16 +215,17 @@ describe('lampes gardées dans leur pièce', () => {
     mask.prepare(scene, camera, head);
     // (the renderer puts the lights with a shadow first)
     expect([...roomMaskUniforms.agiSpotRooms.value]).toEqual([0.25, kept]);
-    // The LEDs, in view space, lit only with a robot.
+    // The LED of the head, in view space, lit only with a robot; its aim turned with the view.
     camera.position.set(0, 0, 5);
     camera.updateMatrixWorld();
-    mask.prepare(scene, camera, head, [new T.Vector3(1, 0, 0), new T.Vector3(-1, 0, 0)]);
-    const [left, right] = roomMaskUniforms.agiLeds.value;
-    expect(left!.toArray()).toEqual([1, 0, -5, 1]);
-    expect(right!.w).toBe(1);
+    mask.prepare(scene, camera, head, { at: new T.Vector3(1, 0, 0), aim: new T.Vector3(0, 0, -1) });
+    expect(roomMaskUniforms.agiLed.value.toArray()).toEqual([1, 0, -5, 1]);
+    expect(roomMaskUniforms.agiLedAim.value.toArray().map(value => Math.round(value * 1e6) / 1e6 + 0)).toEqual([0, 0, -1]);
     mask.prepare(scene, camera, head);
-    expect(roomMaskUniforms.agiLeds.value.map(led => led.w)).toEqual([0, 0]);
-    expect(LEDS.range).toBeLessThanOrEqual(0.3);
+    expect(roomMaskUniforms.agiLed.value.w).toBe(0);
+    // A faint LED, about a metre (greg, 2026-12-10): the head lamp lights far.
+    expect(LEDS.range).toBeGreaterThanOrEqual(0.5);
+    expect(LEDS.range).toBeLessThanOrEqual(1);
     mask.dispose();
   });
 

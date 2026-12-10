@@ -10,7 +10,8 @@ type Light = Extract<Mechanism, { type: 'light' }>;
  * front of the eye along the aim), with its reach and half-angle (30°: looking straight ahead,
  * it lights the floor from about 60 cm in front of the robot).
  */
-export const ROBOT_LAMP = { ahead: 0.08, range: 4, angle: Math.PI / 6 };
+/** The head lamp: it really lights far (8 m, greg 2026-12-10, lot GR-9); the LED of the head lights about 1 m. */
+export const ROBOT_LAMP = { ahead: 0.08, range: 8, angle: Math.PI / 6 };
 
 /** Beam direction of a spot from its yaw and pitch (same convention as projectors). */
 export function lightDirection(light: Pick<Light, 'yaw' | 'pitch'>): Vec3 {
