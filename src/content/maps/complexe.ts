@@ -357,11 +357,6 @@ export function complexeRoom(): Room {
       // Boiler room (red emergency, its lamp in « Urgence »): the crate and its plate.
       put('push-block', 'caisse', 'Caisse à pousser', [7.6, -7.8]);
       put('weight-plate', 'plaque-sas', 'Plaque : ouvre le sas', [10.4, -6.3]);
-      // Its alarm (atelier Sons, SO-7): an ambience speaker heard within 9 m, 20 % through a wall.
-      put('speaker', 'chaufferie-alarme', 'Alarme de la chaufferie', [11.5, -8.82], {
-        position: [11.5, 2.2, -8.82], soundPurpose: 'ambience', soundDecor: true, soundReach: 9,
-        mechanism: { type: 'speaker', message: 'Alarme de la chaufferie.', tones: '9393', seconds: 2 },
-      });
       add(board('panneau-chaufferie', 'Chaufferie', ['Poussez la caisse sur la plaque :', 'le sas s’ouvre.', 'Le tuyau jaune au sol bloque la caisse.'], [8.5, 1.3, -8.92], '+z', 1.7));
       // Storeroom (pitch dark): the code on the floor, shelves.
       put('kit:cardboard-box', 'cartons', 'Cartons', [5, 4.3]);
@@ -397,6 +392,12 @@ export function complexeRoom(): Room {
         position: [-7, 0.8, -2.82], soundReach: 9,
         mechanism: { type: 'speaker', message: 'Ici ZIA. Le conduit à l’est descend vers la réserve noire.', tones: '', seconds: 4 },
       })));
+      // The hum of her machines (SO-7): an ambience speaker every 10 s, heard within 9 m and 20 %
+      // through a wall. Upstairs: the corridor below is at its 100 objects drawn (« PC modeste »).
+      add(up(piece(structure, 'speaker', 'zia-ventilation', 'Ventilation de la salle de ZIA', [1.8, 1.5], {
+        position: [1.82, 2.2, 1.5], soundPurpose: 'ambience', soundDecor: true, soundReach: 9,
+        mechanism: { type: 'speaker', message: 'Ventilation de la salle de ZIA.', tones: '1212', seconds: 2 },
+      }, 3)));
       add(up(board('panneau-zia', 'Salle de ZIA', ['ZIA vous suit des yeux.', 'Le convoyeur vous porte.', 'Le conduit à l’est : la chute', 'vers la réserve noire.'], [0.9, 1.3, -2.92], '+z', 1.6)));
       add(...posters(Math.min(POSTER_COUNT, ROOM_LIMITS.entities - structure.entities.length - entities.length - POSTER_MARGIN)));
       return entities;
@@ -412,8 +413,8 @@ export function complexeRoom(): Room {
       { id: 'ouvrir-couloir', label: 'Ouvrir le couloir', group: 'Portes', once: true, when: [{ on: 'activated', entity: 'interrupteur-couloir' }],
         do: [turnOn('plan-door-porte-couloir'), say('Le couloir s’ouvre.')] },
       { id: 'courant', label: 'Courant rétabli', once: true, when: [{ on: 'turns-on', entity: 'disjoncteur' }], do: [cue('success'), say('Le câble rouge s’allume : la chaufferie s’ouvre.')] },
-      { id: 'ambiance-alarme', label: 'Ambiance · Alarme de la chaufferie', group: 'Ambiances du Plan sonore', rerun: 'ignore',
-        when: [{ on: 'level-starts' }, { on: 'every', seconds: 10 }], do: [{ do: 'pulse', entity: 'chaufferie-alarme', input: 'in' }] },
+      { id: 'ambiance-zia', label: 'Ambiance · Ventilation de la salle de ZIA', group: 'Ambiances du Plan sonore', rerun: 'ignore',
+        when: [{ on: 'level-starts' }, { on: 'every', seconds: 10 }], do: [{ do: 'pulse', entity: 'zia-ventilation', input: 'in' }] },
       { id: 'sas', label: 'Sas ouvert', once: true, when: [{ on: 'turns-on', entity: 'plaque-sas' }], do: [cue('success'), say('Le sas s’ouvre. Il demande un code.')] },
     ],
     objectives: {

@@ -193,29 +193,29 @@ describe('Complexe, carte crash test : l’atelier Sons (SO-7, docs/74)', () => 
     expect(redrawn.entities.find(entity => entity.id === 'plan-door-porte-sas')!.soundCues).toEqual(door.soundCues);
   });
 
-  it('joué : l’alarme de la chaufferie sonne au départ puis toutes les 10 s, sans sous-titre ; on l’entend à 20 % derrière un mur, plus du tout de loin', () => {
+  it('joué : la ventilation de la salle de ZIA sonne au départ puis toutes les 10 s, sans sous-titre ; à 20 % derrière son mur, plus du tout de loin', () => {
     const world = new World(complexeRoom());
     let rings = 0;
     let was = false;
     for (let t = 0; t < 21 * 30; t++) {
       world.step(0, 0, 1 / 30);
-      const now = world.active('chaufferie-alarme');
+      const now = world.active('zia-ventilation');
       if (now && !was) rings++;
       was = now;
-      expect(world.announcements().some(item => item.entity.id === 'chaufferie-alarme')).toBe(false);
+      expect(world.announcements().some(item => item.entity.id === 'zia-ventilation')).toBe(false);
     }
     expect(rings).toBe(3);
     const room = world.room;
-    const alarm = room.entities.find(entity => entity.id === 'chaufferie-alarme')!;
+    const hum = room.entities.find(entity => entity.id === 'zia-ventilation')!;
     const barriers = soundBarriers(room.entities);
     const closed = () => false;
-    const inside = spatialSoundGain(alarm, [10, 0.5, -7], barriers, closed);
-    const corridor = spatialSoundGain(alarm, [11, 0.5, -2], barriers, closed);
-    expect(inside).toBeGreaterThan(0.4);
-    expect(corridor).toBeGreaterThan(0);
-    // Through the boiler room's north wall: 20 % of what the distance leaves.
-    expect(corridor).toBeLessThan(0.2 * 0.25);
-    expect(spatialSoundGain(alarm, [-5, 0.5, 0], barriers, closed)).toBe(0);
+    const inside = spatialSoundGain(hum, [0, up + 0.5, 1.5], barriers, closed);
+    const behind = spatialSoundGain(hum, [3.5, up + 0.5, 1.5], barriers, closed);
+    expect(inside).toBeGreaterThan(0.5);
+    // Through the east wall of her room: 20 % of what the distance leaves.
+    expect(behind).toBeGreaterThan(0);
+    expect(behind).toBeLessThanOrEqual(0.2);
+    expect(spatialSoundGain(hum, [10, 0.5, -7], barriers, closed)).toBe(0);
   });
 
   it('joué : à l’étage, le haut-parleur de ZIA est un support de sa boîte et parle quand R-01 appuie sur E', () => {
