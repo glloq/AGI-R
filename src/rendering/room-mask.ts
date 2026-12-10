@@ -354,13 +354,17 @@ function maskedLights() {
   const rooms = (code: string) => `\n#ifdef ${ROOMS}\n${code}\n#endif`;
   return chunk
     .replace(start, start + rooms(`float agiFragmentRoom = agiRoomAt( vAgiWorld + inverseTransformDirection( normal, viewMatrix ) * ${AHEAD.toFixed(2)} );`))
-    .replace(point, point + rooms('\t\tdirectLight.color *= agiLit( agiPointRooms[ i ], agiFragmentRoom );'))
+    // A light of another room is cut: no shadow lookup (\`visible\`) and no lighting term for it.
+    .replace(point, point + rooms('\t\tdirectLight.color *= agiLit( agiPointRooms[ i ], agiFragmentRoom );\n\t\tdirectLight.visible = directLight.visible && agiLit( agiPointRooms[ i ], agiFragmentRoom ) > 0.5;'))
     .replace(spot, `${spot}
 		if ( fract( agiSpotRooms[ i ] ) > 0.1 ) {
 			vec3 agiTo = spotLight.position - geometryPosition;
 			float agiNear = max( 0.0, 1.0 - dot( agiTo, agiTo ) * ${(1 / HALO.range ** 2).toFixed(4)} );
 			directLight.color = max( directLight.color, spotLight.color * ( ${HALO.share} * agiNear * agiNear ) );
-		}${rooms('\t\tdirectLight.color *= agiLit( agiSpotRooms[ i ], agiFragmentRoom );')}`)
+		}${rooms('\t\tdirectLight.color *= agiLit( agiSpotRooms[ i ], agiFragmentRoom );\n\t\tdirectLight.visible = directLight.visible && agiLit( agiSpotRooms[ i ], agiFragmentRoom ) > 0.5;')}`)
+    // A light that brings nothing here (out of its range, its cone or its room) skips the lighting
+    // model (lot OP-8): the same image, the BRDF of each such light saved per pixel.
+    .replaceAll('RE_Direct( directLight,', 'if ( directLight.color != vec3( 0.0 ) ) RE_Direct( directLight,')
     + `
 #if defined( ${DARK} ) && defined( RE_IndirectDiffuse )
 	#ifdef ${EXACT}
