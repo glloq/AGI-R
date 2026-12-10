@@ -1,11 +1,11 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
  "modules": 557,
- "lines": 133683,
+ "lines": 133822,
  "edges": {
-  "static": 1733,
+  "static": 1734,
   "type": 575,
-  "dynamic": 165
+  "dynamic": 166
  },
  "folders": [
   {
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 160,
-   "lines": 47494
+   "lines": 47569
   },
   {
    "folder": "audio",
@@ -26,7 +26,7 @@
   {
    "folder": "content",
    "modules": 175,
-   "lines": 34923
+   "lines": 34975
   },
   {
    "folder": "core",
@@ -46,7 +46,7 @@
   {
    "folder": "rendering",
    "modules": 112,
-   "lines": 29520
+   "lines": 29532
   },
   {
    "folder": "runtime",
@@ -79,9 +79,9 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 414,
+   "static": 415,
    "type": 111,
-   "dynamic": 13
+   "dynamic": 14
   },
   {
    "from": "apps",
@@ -263,14 +263,14 @@
   },
   {
    "file": "content/floor-plan.ts",
-   "lines": 1465,
+   "lines": 1470,
    "fanOut": 7,
    "fanIn": 15
   },
   {
    "file": "apps/floor-plan-dialog.ts",
-   "lines": 1421,
-   "fanOut": 18,
+   "lines": 1464,
+   "fanOut": 19,
    "fanIn": 1
   },
   {
@@ -329,7 +329,7 @@
   },
   {
    "file": "content/asset-kit.ts",
-   "lines": 926,
+   "lines": 927,
    "fanOut": 0,
    "fanIn": 29
   },
@@ -437,6 +437,7 @@
   "apps/entity-fields.ts ⇢ loading/pictures.ts",
   "apps/entity-fields.ts ⇢ loading/pictures.ts",
   "apps/entity-fields.ts ⇢ loading/pictures.ts",
+  "apps/equipment-side.ts ⇢ content/poster-library.ts",
   "apps/focus-panels.ts ⇢ loading/pictures.ts",
   "apps/interaction-focus.ts ⇢ apps/focus-panels.ts",
   "apps/interaction-focus.ts ⇢ apps/focus-panels.ts",
@@ -596,7 +597,7 @@
  "reach": {
   "game": {
    "modules": 190,
-   "lines": 36170,
+   "lines": 36171,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -793,7 +794,7 @@
   },
   "player": {
    "modules": 193,
-   "lines": 39017,
+   "lines": 39025,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -993,7 +994,7 @@
   },
   "lab": {
    "modules": 204,
-   "lines": 41381,
+   "lines": 41397,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1204,7 +1205,7 @@
   },
   "studio2d": {
    "modules": 82,
-   "lines": 17426,
+   "lines": 17438,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1293,7 +1294,7 @@
   },
   "benchmark": {
    "modules": 174,
-   "lines": 34787,
+   "lines": 34788,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1474,7 +1475,7 @@
   },
   "session": {
    "modules": 170,
-   "lines": 34198,
+   "lines": 34199,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -3583,6 +3584,10 @@
     {
      "to": "content/equipment.ts",
      "kind": "static"
+    },
+    {
+     "to": "content/poster-library.ts",
+     "kind": "dynamic"
     }
    ]
   },
@@ -3688,6 +3693,10 @@
     },
     {
      "to": "apps/floor-plan-markup.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/floor-plan-data.ts",
      "kind": "static"
     },
     {

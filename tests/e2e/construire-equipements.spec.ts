@@ -85,6 +85,15 @@ test('rail : affiches et papiers, une affiche à titre ajoutée, les indices sig
   await side.locator('[data-equipment-model="poster-title"]').click();
   await expect(side.locator('[data-equipment-item]')).toHaveCount(before + 1);
   await expect(side.locator('[data-equipment-item]').last()).toContainText('ZONE B · ACCÈS · RÉSERVÉ');
+  // The game's posters (greg 2026-12-10): loaded when the list opens, one added with its picture.
+  await side.locator('[data-equipment-posters] summary').click();
+  await expect(side.locator('[data-equipment-poster]')).toHaveCount(60);
+  await expect(side.locator('[data-equipment-posters] summary')).toHaveText('Affiches du jeu (60)');
+  await side.locator('[data-equipment-poster^="poster:agir-cap:"]').click();
+  await expect(side.locator('[data-equipment-item]')).toHaveCount(before + 2);
+  await expect(side.locator('[data-equipment-item]').last()).toContainText('Affiche du jeu « agir-cap »');
+  // The list stays open to add another.
+  await expect(side.locator('[data-equipment-poster]')).toHaveCount(60);
   await page.screenshot({ path: test.info().outputPath('affiches.png') });
 });
 
@@ -104,4 +113,35 @@ test('rail : écrans et machines, un écran à texte ajouté (CO-2)', async ({ p
   // Not a poster: the posters' list does not count it.
   await left.getByRole('button', { name: 'Affiches et papiers', exact: true }).click();
   await expect(side.locator('[data-equipment-item]', { hasText: 'SYSTÈME PRÊT' })).toHaveCount(0);
+});
+
+test('rail : industrie et plateformes, un convoyeur et un ascenseur ajoutés (CO-5, CO-4)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/haut-parleurs'), { atelier: 'construire' });
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('button', { name: 'Tracés' }).click();
+  const side = left.locator('[data-equipment-side]');
+  await left.getByRole('button', { name: 'Industrie', exact: true }).click();
+  await side.locator('[data-equipment-model="conveyor"]').click();
+  await expect(side.locator('[data-equipment-item]').last()).toContainText('0,6 m/s selon x');
+  await left.getByRole('button', { name: 'Plateformes', exact: true }).click();
+  await side.locator('[data-equipment-model="lift"]').click();
+  await expect(side.locator('[data-equipment-item]').last()).toContainText('Monte de 0,8 m');
+});
+
+test('Électrique : prises et boîtiers en décor mural, ajoutés au centre de la vue (point 74)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/haut-parleurs'), { atelier: 'construire' });
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('button', { name: 'Tracés' }).click();
+  const decor = left.locator('[data-route-decor-box]');
+  await left.locator('[data-route-tool="pipe"]').click();
+  await expect(decor).toBeHidden();
+  await left.locator('[data-route-tool="cable"]').click();
+  await expect(decor).toBeVisible();
+  await expect(decor.locator('[data-route-decor]')).toHaveCount(5);
+  await page.keyboard.press('Escape');
+  const view = page.locator('canvas[data-robot-model]');
+  await decor.locator('[data-route-decor="kit:wall-outlet"]').click();
+  await expect(view).toHaveAttribute('data-edit-selection', /^wall-outlet-\d+$/);
 });
