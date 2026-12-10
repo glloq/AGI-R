@@ -41,7 +41,7 @@ const pieces = {
     mechanism: { type: 'light-sensor', robotLamp: true } },
   decal: { label: 'Marquage', solid: false, size: [0.4, 0.4, 0.01], y: 0.6,
     mechanism: { type: 'decal', facing: '+z', content: 'symbol', symbol: 'arrow', clue: false, reveal: 'always' } },
-  'ai-console': { label: 'Console AGI-R', solid: true, size: [0.5, 0.5, 0.32], y: 0.25,
+  'ai-console': { label: 'Terminal de ZIA', solid: true, size: [0.5, 0.5, 0.32], y: 0.25,
     mechanism: { type: 'ai-console', power: false, faces: ['neutral', 'friendly', 'blink', 'loading', 'complete', 'error', 'confused'], idle: 'neutral', accepts: [] } },
   floppy: { label: 'Disquette', solid: false, size: [0.12, 0.02, 0.12], y: 0.01,
     mechanism: { type: 'item', disk: { kind: 'memory', label: 'MÉMOIRE' } } },
@@ -178,6 +178,8 @@ export function createPiece(room: Pick<Room, 'entities'>, choice: string, x = 0.
       mechanism: { type: 'decal', facing: '+z', content: 'texture', texture: `img-poster-${poster[1]}`, frame: 'none', clue: false, reveal: 'always' },
     } as Entity;
   }
+  // A screen of the kit where ZIA shows her face (lot Z-2, docs/72).
+  if (choice.startsWith('zia:')) return { ...createPiece(room, `kit:${choice.slice(4)}`, x, z), zia: { tint: 'green', gaze: true, react: true } } as Entity;
   // A parametric form (lot FP-1): its parameters stay editable in the inspector.
   if (choice.startsWith('form:')) return createFormPiece(room, choice.slice(5), x, z);
   if (choice.startsWith('kit:')) {
@@ -238,6 +240,7 @@ export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any'
   if (['switch', 'lamp', 'decal', 'spot-light', 'light-sensor', 'document', 'photo', 'lever', 'crank', 'gear', 'timed-button', 'counter', 'selector', 'step-button', 'keypad',
     'receiver', 'facing-sensor', 'security-camera', 'speaker', 'and', 'or', 'xor', 'not', 'latch', 'signal-timer', 'sequence', 'compare', 'sum', 'number-select', 'to-number', 'count', 'game-state'].includes(choice)) return 'any';
   if (['poster', 'painting', 'plan'].includes(choice) || choice.startsWith('poster:')) return 'wall';
+  if (choice.startsWith('zia:')) return pieceMount(`kit:${choice.slice(4)}`);
   if (['kit:vent', 'kit:keypad', 'kit:sign', 'kit:fan', 'kit:ladder', 'kit:valve', 'kit:whiteboard', 'kit:clock', 'kit:corkboard',
     'kit:time-clock', 'kit:timecard-rack', 'kit:key-cabinet', 'kit:pressure-gauge', 'kit:wall-ac', 'kit:emergency-stop',
     'kit:breaker-panel', 'kit:electric-meter', 'kit:junction-box', 'kit:extractor-fan', 'kit:tool-pegboard',

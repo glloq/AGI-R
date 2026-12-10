@@ -387,7 +387,7 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
         flag('faulty', 'En panne', 'Refusée jusqu’à ce qu’une réaction la répare ou que sa disquette soit réinstallée'), by);
     }
     block.append(el('h3', {}, 'Capacités du robot'),
-      hint('« Par disquette » : la capacité s’installe en insérant une disquette de capacité qui l’accorde dans une console AGI-R qui l’accepte. « Désactivée » l’interdit dans ce niveau sans retirer une capacité acquise.'),
+      hint('« Par disquette » : la capacité s’installe en insérant une disquette de capacité qui l’accorde dans un terminal de ZIA qui l’accepte. « Désactivée » l’interdit dans ce niveau sans retirer une capacité acquise.'),
       hint('La barre des capacités (en haut à gauche) ne montre que ce que le niveau propose : « Dès le début » ou « Par disquette ». « Défaut » garde la capacité utilisable sans l’afficher ; « Désactivée » la retire. « Inconnue » : proposée mais absente de la barre au départ. « En panne » : refusée et affichée en rouge. Les réactions (action « Capacité du robot ») les changent en jeu : faire connaître, cacher, mettre en panne, réparer, couper, rétablir, installer.'),
       table, modesBlock(room), idleBlock(room));
     const battery = room.battery;

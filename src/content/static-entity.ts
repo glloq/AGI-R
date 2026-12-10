@@ -5,8 +5,9 @@ import type { Entity } from './room';
  * and the level manifest counts them with this same rule. Kept in its own module so that the
  * Player's view does not load the level compiler for it.
  */
-export function staticEntity(entity: Pick<Entity, 'mechanism' | 'grippable' | 'angle'>) {
-  return !entity.mechanism && !entity.grippable && !entity.angle;
+export function staticEntity(entity: Pick<Entity, 'mechanism' | 'grippable' | 'angle'> & { readonly zia?: unknown }) {
+  // A screen where ZIA shows (lot Z-2) is its own object: her face is drawn on it.
+  return !entity.mechanism && !entity.grippable && !entity.angle && !entity.zia;
 }
 
 /**

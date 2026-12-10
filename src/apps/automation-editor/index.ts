@@ -36,7 +36,7 @@ export interface AutomationEditorHost {
   session(): Session;
   /** Leaves for the mode « Animer », on this animation when one is named. */
   animate(clip?: string): void;
-  /** Leaves for the page « Terminaux », on the terminal driven by this object (docs/62, PM-1). */
+  /** Leaves for the page « ZIA », on the terminal driven by this object (docs/62, PM-1). */
   terminal?(entity: string): void;
   /** Opens the objectives of the level (« Réglages du niveau »). */
   objectives?(): void;

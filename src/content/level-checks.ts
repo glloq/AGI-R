@@ -76,7 +76,7 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
     }
     const accepted = granting.filter(disk => consoles.some(item => item.mechanism?.type === 'ai-console' && item.mechanism.accepts.includes(disk.id)));
     if (!accepted.length) {
-      issues.push({ severity: 'warning', text: `${capabilityLabels[id]} : aucune console AGI-R de la salle n’accepte « ${granting[0]!.label} ».`, entity: granting[0]!.id });
+      issues.push({ severity: 'warning', text: `${capabilityLabels[id]} : aucun terminal de ZIA de la salle n’accepte « ${granting[0]!.label} ».`, entity: granting[0]!.id });
     }
   }
 

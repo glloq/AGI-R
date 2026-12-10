@@ -10,7 +10,7 @@ async function openEditor(page: Page) {
   await expect(page.locator('[data-edit-mode]')).toHaveAttribute('aria-pressed', 'true');
 }
 
-const NAMES = ['Construire', 'Animer', 'Automatiser', 'Terminaux', 'Meshs'];
+const NAMES = ['Construire', 'Animer', 'Automatiser', 'ZIA', 'Meshs'];
 
 test('En 1366 px, les cinq ateliers montrent leur nom et l’en-tête tient sur une ligne', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
@@ -61,7 +61,7 @@ test('Terminaux et Meshs : pas de « Fermer » ni de flèches à eux ; l’en-t�
   await openEditor(page);
   const ateliers = page.getByRole('group', { name: 'Ateliers' });
 
-  await ateliers.getByRole('button', { name: 'Terminaux' }).click();
+  await ateliers.getByRole('button', { name: 'ZIA' }).click();
   const terminals = page.locator('[data-term-dock]');
   await expect(terminals).toBeVisible();
   await expect(terminals.getByRole('button', { name: 'Fermer' })).toHaveCount(0);

@@ -47,6 +47,6 @@ export function track(motion: FaceMotion, view: ScreenView, seconds: number) {
     // Over: the last expression stays, under the speaking mouths if any.
     if (view.gesture) return motion.show(face && facePoses[face].mouthOnly ? face : restingFace(gesture.id), seconds);
   }
-  return motion.show(face, seconds);
+  return motion.show(face, seconds, view.gaze ? { gaze: view.gaze } : undefined);
 }
 

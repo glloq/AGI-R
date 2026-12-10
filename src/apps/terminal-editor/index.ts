@@ -57,7 +57,7 @@ const advanced: readonly Section[] = [
 ];
 
 /**
- * The « Terminaux » page of the Lab (docs/47 § 12, docs/48): the level's terminal — one program per
+ * The « ZIA » page of the Lab (docs/47 § 12, docs/48): the level's terminal — one program per
  * level, on a Console AGI-R or a terminal of the room — edited as data, in the same document and
  * the same undo history as the rest of the editor. Left, the sections (« Avancé » folded); centre,
  * the section's elements read as sentences, the form of the one chosen below (every field — effects,
@@ -195,16 +195,16 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
   const entitySelect = h('select');
   entitySelect.setAttribute('aria-label', 'Console ou terminal');
   entitySelect.dataset.termEntity = '';
-  const noObject = h('p', { className: 'term-hint', textContent: 'Aucune console AGI-R ni aucun terminal dans la salle : placez une « Console AGI-R » depuis le catalogue de « Construire », puis revenez ici (ou sélectionnez-la et « Programmer… » dans son inspecteur).' });
+  const noObject = h('p', { className: 'term-hint', textContent: 'Aucun terminal de ZIA ni aucun terminal dans la salle : placez une « Terminal de ZIA » depuis le catalogue de « Construire », puis revenez ici (ou sélectionnez-la et « Programmer… » dans son inspecteur).' });
   noObject.dataset.termNoObject = '';
   const create = h('section', { className: 'term-create', ariaLabel: 'Programmer le terminal du niveau' },
     h('h3', { textContent: 'Programmer le terminal du niveau' }),
-    h('p', { className: 'term-hint', textContent: 'Un seul terminal par niveau : le programme se pose sur une Console AGI-R ou un terminal de la salle. Le joueur s’en approche et l’utilise comme dans le jeu.' }),
+    h('p', { className: 'term-hint', textContent: 'Un seul terminal par niveau : le programme se pose sur le terminal de ZIA ou un terminal de la salle. Le joueur s’en approche et l’utilise comme dans le jeu.' }),
     field('Objet', entitySelect), noObject,
     field('Rôle', templateSelect), templateSummary, ask,
     h('div', { className: 'term-row' },
       button('Programmer', () => createProgram(), 'Pose le modèle choisi sur l’objet choisi', { termCreateProgram: '' }),
-      button('Aller à « Construire »', () => void toBuild(), 'Ferme la page pour placer une Console AGI-R')));
+      button('Aller à « Construire »', () => void toBuild(), 'Ferme la page pour placer un terminal de ZIA')));
   create.dataset.termCreate = '';
 
   // A program: its object in the title, everything else rare in the menu « ⋯ ».
@@ -322,7 +322,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
   function createProgram() {
     const document = room();
     if (!document) return;
-    if (!entitySelect.value) return report('Aucune console AGI-R ni aucun terminal libre dans la salle : placez-en un depuis « Construire ».');
+    if (!entitySelect.value) return report('Aucun terminal de ZIA ni aucun terminal libre dans la salle : placez-en un depuis « Construire ».');
     try {
       const password = templateSelect.value === 'password';
       const result = password
@@ -338,7 +338,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
   function moveTo() {
     const document = room();
     const target = program();
-    if (!document || !target || !moveSelect.value) return report('Aucun autre objet libre : placez une Console AGI-R depuis « Construire ».');
+    if (!document || !target || !moveSelect.value) return report('Aucun autre objet libre : placez un terminal de ZIA depuis « Construire ».');
     const label = moveSelect.selectedOptions[0]?.textContent ?? moveSelect.value;
     try {
       if (commitRoom(moveProgram(document, target.id, moveSelect.value))) { menu.open = false; report(`Le programme est maintenant sur « ${label} ».`); }

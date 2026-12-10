@@ -16,7 +16,7 @@ import {
 } from './terminals';
 
 /**
- * The parts of a terminal program the « Terminaux » page edits with forms instead of JSON
+ * The parts of a terminal program the « ZIA » page edits with forms instead of JSON
  * (docs/47 § 12): effects, condition terms, inbound triggers, scenario steps and the fields of the
  * simple nodes. Each part is described as data — a fixed base (`{ do: 'send' }`) and typed fields
  * — so a single renderer draws every form, and every default, choice list and dependent reset is

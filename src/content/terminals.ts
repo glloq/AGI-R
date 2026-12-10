@@ -811,7 +811,7 @@ export function validateTerminals(room: TerminalRoom, issue: (path: (string | nu
     const issueAt = (path: (string | number)[], message: string) => issue([...base, ...path], message);
     const entity = entities.get(program.entity);
     if (!entity) issueAt(['entity'], 'Ce terminal pilote un objet absent de la salle.');
-    else if (!(terminalEntityTypes as readonly string[]).includes(entity.mechanism?.type ?? '')) issueAt(['entity'], `« ${entity.label} » n’est ni une console AGI-R ni un terminal.`);
+    else if (!(terminalEntityTypes as readonly string[]).includes(entity.mechanism?.type ?? '')) issueAt(['entity'], `« ${entity.label} » n’est ni un terminal de ZIA ni un terminal.`);
     if (driven.has(program.entity)) issueAt(['entity'], 'Un objet est piloté par un seul programme de terminal.');
     driven.add(program.entity);
     unique(program.dialogues, [...base, 'dialogues'], 'dialogues');

@@ -21,15 +21,21 @@ export class ConsoleScreen {
   private key = '';
   private motionApi: Motion | undefined;
   private motion: InstanceType<Motion['FaceMotion']> | undefined;
+  private readonly colours: { readonly ink: string; readonly background: string } | undefined;
 
-  constructor(size: readonly [number, number, number]) {
-    const rect = consoleScreenRect(size);
-    this.canvas.width = 256;
-    this.canvas.height = 176;
+  /**
+   * `size`: the console's box. Lot Z-2: or the glass of another screen of the kit, its canvas
+   * fitted to the format, painted in the ink of ZIA's tint.
+   */
+  constructor(size: readonly [number, number, number], glass?: { readonly rect: { readonly center: readonly [number, number, number]; readonly width: number; readonly height: number }; readonly canvas: readonly [number, number]; readonly colours: { readonly ink: string; readonly background: string } }) {
+    const rect = glass?.rect ?? consoleScreenRect(size);
+    this.colours = glass?.colours;
+    this.canvas.width = glass?.canvas[0] ?? 256;
+    this.canvas.height = glass?.canvas[1] ?? 176;
     this.texture = new CanvasTexture(this.canvas);
     this.texture.colorSpace = SRGBColorSpace;
     this.mesh = new Mesh(new PlaneGeometry(rect.width, rect.height), new MeshBasicMaterial({ map: this.texture, toneMapped: false }));
-    this.mesh.position.set(...rect.center);
+    this.mesh.position.set(rect.center[0], rect.center[1], rect.center[2]);
     this.mesh.position.z += 0.002;
     this.mesh.name = 'agir-screen';
     this.mesh.userData.agirScreen = true;
@@ -62,7 +68,7 @@ export class ConsoleScreen {
     this.key = screenKey(view) + this.motionKey(view, seconds);
     const { motion, motionApi } = this;
     const frame = motion && motionApi && faceOf(view) ? motion.frame(seconds) : undefined;
-    paintConsoleScreen(this.canvas, view, true, frame && motionApi ? (g, cx, cy, size, color) => motionApi.paintFaceFrame(g, frame, cx, cy, size, color, drawMark) : undefined);
+    paintConsoleScreen(this.canvas, view, true, frame && motionApi ? (g, cx, cy, size, color) => motionApi.paintFaceFrame(g, frame, cx, cy, size, color, drawMark) : undefined, this.colours);
     this.texture.needsUpdate = true;
   }
 

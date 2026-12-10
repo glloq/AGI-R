@@ -105,7 +105,7 @@ test('rail : écrans et machines, un écran à texte ajouté (CO-2)', async ({ p
   await left.getByRole('button', { name: 'Écrans et machines', exact: true }).click();
   await expect(left.locator('[data-route-family]')).toHaveText('Écrans et machines');
   const side = left.locator('[data-equipment-side]');
-  await expect(side.locator('[data-equipment-model]')).toHaveCount(8);
+  await expect(side.locator('[data-equipment-model]')).toHaveCount(10);
   const before = await side.locator('[data-equipment-item]').count();
   await side.locator('[data-equipment-model="screen-text"]').click();
   await expect(side.locator('[data-equipment-item]')).toHaveCount(before + 1);
