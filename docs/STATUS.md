@@ -6,7 +6,9 @@
 - `runtime/jump-reach.ts` (calcul pur, d'après `terrain.ts` et `robot.ts` : marche 7 cm, petit saut 8 cm, saut chargé 45 cm, vitesse 1,3 m/s) ; `View.setJumpGuides` (1 appel de dessin, vue d'édition seulement) ; cotes HTML placées à chaque image dessinée (`session.edit.jumps`). Rien en jeu.
 - Prudent : un trajet marqué possible l'est au jeu (vérifié en simulant R-01 dans le moteur : 9 cas).
 - **Tests** : unitaires `tests/jump-reach.test.ts` (classement, liens, 9 sauts joués), suite unitaire entière (3808) ; navigateur ciblé `construire-saut` (salle d'essai `fixtures/salles/parcours.json`), `construire-vue`, `construire-rotation`, `construire-collisions`. Budget du jeu : 396,4 / 397 ko.
-- Reste : salle de parcours dans Complexe (après la refonte de Complexe d'un autre fil) ; P-2 plateformes mobiles à plusieurs points (réponse 132).
+- Le sol sous la sélection est la plus haute surface sous elle (étage, pièce surélevée), pas toujours 0 ; une dalle de plus de 2,5 m de côté compte comme un sol, pas comme un bloc.
+- **Complexe** (carte crash test) : trois blocs dans la salle de ZIA, à l'étage (marche 12 cm, caisse 30 cm, palier 50 cm, en x −1,7 à 0,2, z 1) ; le saut est permis dès le départ (`jump: 'start'`, il était coupé) ; le panneau de la salle le dit. `tests/maps.test.ts` : l'aide les classe, et R-01 saute de bloc en bloc jusqu'au palier. Navigateur : `maps`, `resource-monitor` (maps:61 a échoué une fois en charge locale, réussi seul).
+- Reste : P-2 plateformes mobiles à plusieurs points (réponse 132).
 
 ## Complexe devient la carte crash test (2026-12-10)
 

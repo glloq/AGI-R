@@ -319,7 +319,8 @@ export function complexeRoom(): Room {
     // North of the stairs, by the corridor door: the way to the switch stays straight.
     spawn: [-2, 0, -1.2],
     settings: {
-      capabilities: { lamp: 'start', jump: 'off', camera: 'off', projector: 'off', gripper: 'off' },
+      // Jump from the start: the blocks of ZIA's room (lot P-1).
+      capabilities: { lamp: 'start', jump: 'start', camera: 'off', projector: 'off', gripper: 'off' },
       robotModes: { allowed: ['compact', 'tall'], start: 'tall' },
       idleReactions: { enabled: true, delay: 30 },
       loading: { title: 'Complexe', mode: 'mix', transmissions: [{ id: 'complexe-1', text: 'Station technique : alimentation partielle, éclairage de secours.' }] },
@@ -379,7 +380,12 @@ export function complexeRoom(): Room {
       add(up(piece(structure, 'kit:robot-arm', 'zia-bras', 'Bras d’atelier', [-4.2, 2.3])));
       add(up(piece(structure, 'kit:floor-grating', 'zia-caillebotis', 'Caillebotis', [0.6, -1.9])));
       add(up(piece(structure, 'lift', 'zia-ascenseur', 'Ascenseur', [0.6, -1.9]), 0.04));
-      add(up(board('panneau-zia', 'Salle de ZIA', ['ZIA vous suit des yeux.', 'Le convoyeur vous porte.', 'Le conduit à l’est : la chute', 'vers la réserve noire.'], [0.9, 1.3, -2.92], '+z', 1.6)));
+      // Jumps (lot P-1): a step (small hop), a crate (charged jump), a landing (charged jump, higher).
+      // Chosen in « Construire », each one shows its coloured lines and heights to the others.
+      for (const [id, label, x, height, color] of [['saut-marche', 'Marche (12 cm)', -1.7, 0.12, '#3d7a4a'], ['saut-caisse', 'Caisse (30 cm)', -0.8, 0.3, '#c98a2b'], ['saut-palier', 'Palier (50 cm)', 0.2, 0.5, '#7a4a3d']] as const) {
+        add(up({ id, label, position: [x, height / 2, 1], size: [0.6, height, 0.6], color, solid: true } as Entity));
+      }
+      add(up(board('panneau-zia', 'Salle de ZIA', ['ZIA vous suit des yeux.', 'Le convoyeur vous porte.', 'Trois blocs : sautez, [Espace]', 'tenu pour un saut chargé.', 'Le conduit à l’est : la chute', 'vers la réserve noire.'], [0.9, 1.3, -2.92], '+z', 1.6)));
       add(...posters(Math.min(POSTER_COUNT, ROOM_LIMITS.entities - structure.entities.length - entities.length - POSTER_MARGIN)));
       return entities;
     },

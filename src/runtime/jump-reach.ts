@@ -20,6 +20,8 @@ export interface Top {
   readonly z0: number;
   readonly z1: number;
   readonly y: number;
+  /** Height of its underside (what it stands on is at most this high). */
+  readonly bottom: number;
 }
 
 export interface JumpLink {
@@ -73,9 +75,7 @@ export function topOf(entity: Entity, at: readonly number[] = entity.position): 
   if (!entity.solid || isSlope(entity) || (entity.structure && HIDDEN.has(entity.structure))) return undefined;
   const [w, h, d] = entity.size;
   if (Math.min(w, d) < 0.12) return undefined;
-  const y = at[1]! + h / 2;
-  if (y > 3) return undefined;
-  return { id: entity.id, x0: at[0]! - w / 2, x1: at[0]! + w / 2, z0: at[2]! - d / 2, z1: at[2]! + d / 2, y };
+  return { id: entity.id, x0: at[0]! - w / 2, x1: at[0]! + w / 2, z0: at[2]! - d / 2, z1: at[2]! + d / 2, y: at[1]! + h / 2, bottom: at[1]! - h / 2 };
 }
 
 /** Closest points of two intervals: where each one is nearest the other. */
@@ -99,25 +99,37 @@ export function linkOf(a: Top, b: Top): JumpLink {
 }
 
 /**
- * The links of a selected top: to the floor under it (when it is raised) and to the nearest tops
+ * The links of a selected top: to the floor under it (when it is raised above it) and to the nearest tops
  * around it (at most six, edges at most 1,6 m apart, ±1,2 m high). `toward` places the floor link
  * on the edge facing it (the camera, say).
  */
 export function jumpLinks(selected: Top, entities: readonly Entity[], toward?: readonly number[], at?: (entity: Entity) => readonly number[]): JumpLink[] {
   const links: JumpLink[] = [];
+  // The floor under the selection: the highest top under its footprint (a storey's floor, a
+  // raised room, a table), the base floor (0) when there is none.
+  let under = 0;
   for (const entity of entities) {
     if (entity.id === selected.id) continue;
     const top = topOf(entity, at?.(entity));
-    if (!top || top.y < 0.02 || Math.abs(top.y - selected.y) > SPAN) continue;
+    if (!top || top.y > selected.bottom + 0.01) continue;
+    const overlap = top.x0 < selected.x1 && selected.x0 < top.x1 && top.z0 < selected.z1 && selected.z0 < top.z1;
+    if (overlap) under = Math.max(under, top.y);
+  }
+  for (const entity of entities) {
+    if (entity.id === selected.id || entity.structure === 'floor') continue;
+    const top = topOf(entity, at?.(entity));
+    if (!top || top.y < under + 0.02 || Math.abs(top.y - selected.y) > SPAN) continue;
     // A top under the selection, or over it: what the robot stands on or under, not a jump.
     const overlap = top.x0 < selected.x1 && selected.x0 < top.x1 && top.z0 < selected.z1 && selected.z0 < top.z1;
     if (overlap) continue;
+    // Floors and slabs (a room wide or more): the floor, not a block to jump onto.
+    if (Math.min(top.x1 - top.x0, top.z1 - top.z0) > 2.5) continue;
     const link = linkOf(selected, top);
     if (link.gap <= NEAR) links.push(link);
   }
   links.sort((a, b) => a.gap - b.gap || Math.abs(a.rise) - Math.abs(b.rise));
   const near = links.slice(0, MOST);
-  if (selected.y > STEP_HEIGHT) {
+  if (selected.y - under > STEP_HEIGHT) {
     // From the floor, at the middle of the edge that faces `toward` (the room's floor is at 0).
     const cx = (selected.x0 + selected.x1) / 2;
     const cz = (selected.z0 + selected.z1) / 2;
@@ -125,8 +137,8 @@ export function jumpLinks(selected: Top, entities: readonly Entity[], toward?: r
     const alongX = Math.abs(tx - cx) * (selected.z1 - selected.z0) > Math.abs(tz - cz) * (selected.x1 - selected.x0);
     const edge: [number, number] = alongX ? [tx > cx ? selected.x1 : selected.x0, cz] : [cx, tz > cz ? selected.z1 : selected.z0];
     near.unshift({
-      to: 'floor', from: [edge[0], selected.y, edge[1]], end: [edge[0], 0, edge[1]],
-      rise: -selected.y, gap: 0, up: climb(selected.y, 0), down: true,
+      to: 'floor', from: [edge[0], selected.y, edge[1]], end: [edge[0], under, edge[1]],
+      rise: under - selected.y, gap: 0, up: climb(selected.y - under, 0), down: true,
     });
   }
   return near;
