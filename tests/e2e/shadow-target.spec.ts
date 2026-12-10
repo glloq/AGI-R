@@ -4,26 +4,37 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fixtureRoom, openTestRoom } from './helpers';
 
-/** Counts the textures alive and records every texture allocation, before any script of the page. */
+/** Counts the shadow textures alive and records every texture allocation, before any script of the page. */
 async function ledger(page: Page) {
   await page.addInitScript(() => {
     const GL = WebGL2RenderingContext;
     const names = new Map<number, string>([[GL.RGBA8, 'RGBA8'], [GL.R8, 'R8'], [GL.DEPTH_COMPONENT24, 'DEPTH24'], [GL.DEPTH_COMPONENT16, 'DEPTH16'], [GL.DEPTH_COMPONENT32F, 'DEPTH32F']]);
-    const record = { alive: 0, allocations: [] as string[] };
+    // « alive » counts the depth and one-byte textures alive (the shadow maps), not the pictures,
+    // which arrive as their images load, at any time.
+    const shadows = new Set<WebGLTexture>();
+    const record = { get alive() { return shadows.size; }, allocations: [] as string[] };
     Object.defineProperty(window, '__shadowLedger', { value: record });
     const proto = GL.prototype;
-    const create = proto.createTexture;
-    proto.createTexture = function () { record.alive++; return create.call(this); };
+    const bound = new Map<number, WebGLTexture | null>();
+    const bind = proto.bindTexture;
+    proto.bindTexture = function (target, texture) { bound.set(target === GL.TEXTURE_2D ? GL.TEXTURE_2D : GL.TEXTURE_CUBE_MAP, texture); return bind.call(this, target, texture); };
+    const keep = (target: number) => { const texture = bound.get(target === GL.TEXTURE_2D ? GL.TEXTURE_2D : GL.TEXTURE_CUBE_MAP); if (texture) shadows.add(texture); };
     const remove = proto.deleteTexture;
-    proto.deleteTexture = function (texture) { if (texture) record.alive--; return remove.call(this, texture); };
+    proto.deleteTexture = function (texture) { if (texture) shadows.delete(texture); return remove.call(this, texture); };
     const image = proto.texImage2D as (...rest: unknown[]) => void;
     (proto as unknown as { texImage2D: (...rest: unknown[]) => void }).texImage2D = function (this: WebGL2RenderingContext, ...rest: unknown[]) {
-      if (rest.length >= 9 && names.has(rest[2] as number)) record.allocations.push(`${names.get(rest[2] as number)} ${rest[3]}×${rest[4]}${(rest[0] as number) !== GL.TEXTURE_2D ? ' cube' : ''}`);
+      if (rest.length >= 9 && names.has(rest[2] as number)) {
+        record.allocations.push(`${names.get(rest[2] as number)} ${rest[3]}×${rest[4]}${(rest[0] as number) !== GL.TEXTURE_2D ? ' cube' : ''}`);
+        if (rest[2] !== GL.RGBA8) keep(rest[0] as number);
+      }
       return image.apply(this, rest);
     };
     const storage = proto.texStorage2D;
     proto.texStorage2D = function (target, levels, format, width, height) {
-      if (names.has(format)) record.allocations.push(`${names.get(format)} ${width}×${height}${target !== GL.TEXTURE_2D ? ' cube' : ''}`);
+      if (names.has(format)) {
+        record.allocations.push(`${names.get(format)} ${width}×${height}${target !== GL.TEXTURE_2D ? ' cube' : ''}`);
+        if (format !== GL.RGBA8) keep(target);
+      }
       return storage.call(this, target, levels, format, width, height);
     };
   });
@@ -73,7 +84,7 @@ test('les cubes d’ombre des lampes ponctuelles aussi, et un changement de prof
   expect(first.allocations.filter(item => item === 'DEPTH24 512×512 cube').length).toBeGreaterThanOrEqual(2);
   expect(first.allocations.filter(item => item === 'R8 512×512 cube').length).toBeGreaterThanOrEqual(2);
   expect(first.allocations.filter(item => item.startsWith('RGBA8') && item.endsWith('cube'))).toEqual([]);
-  // Eco frees the maps of Normal, Normal allocates them again: the same textures alive each time.
+  // Eco frees the maps of Normal, Normal allocates them again: the same shadow textures alive each time.
   await profile(page, 'eco');
   const eco = (await read(page)).alive;
   await profile(page, 'normal');
