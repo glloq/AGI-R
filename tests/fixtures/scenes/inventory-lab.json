@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 84,
+  "schemaVersion": 85,
   "id": "inventory-lab",
   "title": "Deux modules et deux socles",
   "spawn": [0,0,1.7],

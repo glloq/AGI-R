@@ -51,3 +51,18 @@ Décision : reprendre le **moteur de mouvement** et le **vocabulaire** du V9D, r
 1. Cadence du visage : **5 images/s** (réponse de greg).
 2. Animations spontanées : **tirées au hasard (déterministe) dans une liste définie par l’auteur dans l’atelier Terminaux** (réponse de greg).
 3. Toutes les expressions sont gardées pour l’instant ; un tri viendra plus tard (réponse de greg).
+
+## 7. Tri des expressions (lot TF-4, 2026-12-10)
+
+greg a validé les 5 points du tri (questions 59 à 63) : 52 → **41 visages**, 35 → **27 gestes**. Chaque expression retirée devient celle qui l'absorbe (`content/retired-expressions.ts`) :
+
+| Retiré | Devient |
+|---|---|
+| inquiet (`worried`), déçu, détendu, confiant, contrarié, enthousiaste | préoccupé, triste, content, fier, fâché, rire |
+| parole E, parole M/B/P | parole A, bouche fermée (A et O suffisent à 5 images/s) |
+| traitement, calcul, synchronisation | chargement, analyse, connexion |
+| double clignement, s'impatienter, lutter contre le sommeil, frimer | regarder autour, s'ennuyer, bâiller, faire le charmeur |
+| pannes : désynchronisation, perte de signal, crash, mémoire saturée | corruption, bug / redémarrage (×2), boucle infinie |
+
+- Schéma **v85** (`toV85`) : les noms retirés sont remplacés partout où un visage se choisit (visages et repos d'une console, `idleFace`, réponses, réactions, gestes spontanés sans doublon, étapes `face` des réactions, tests de programme). Une sauvegarde d'un terminal qui montre un nom retiré se recharge avec son remplaçant.
+- Poids : jeu 394,1 → 393,9 ko gz ; étapes des gestes à la demande 1,8 → 1,5 ko.

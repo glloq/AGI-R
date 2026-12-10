@@ -1,9 +1,9 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 556,
- "lines": 133750,
+ "modules": 557,
+ "lines": 133779,
  "edges": {
-  "static": 1731,
+  "static": 1733,
   "type": 575,
   "dynamic": 166
  },
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 160,
-   "lines": 47518
+   "lines": 47526
   },
   {
    "folder": "audio",
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 174,
-   "lines": 34957
+   "modules": 175,
+   "lines": 34975
   },
   {
    "folder": "core",
@@ -51,7 +51,7 @@
   {
    "folder": "runtime",
    "modules": 62,
-   "lines": 15323
+   "lines": 15326
   }
  ],
  "folderEdges": [
@@ -198,7 +198,7 @@
   {
    "from": "runtime",
    "to": "content",
-   "static": 51,
+   "static": 52,
    "type": 49,
    "dynamic": 1
   },
@@ -263,13 +263,13 @@
   },
   {
    "file": "content/floor-plan.ts",
-   "lines": 1465,
+   "lines": 1470,
    "fanOut": 7,
    "fanIn": 15
   },
   {
    "file": "apps/floor-plan-dialog.ts",
-   "lines": 1421,
+   "lines": 1429,
    "fanOut": 18,
    "fanIn": 1
   },
@@ -281,8 +281,8 @@
   },
   {
    "file": "runtime/terminal-engine.ts",
-   "lines": 1358,
-   "fanOut": 2,
+   "lines": 1361,
+   "fanOut": 3,
    "fanIn": 2
   },
   {
@@ -358,10 +358,10 @@
    "fanIn": 3
   },
   {
-   "file": "apps/terminal-editor/index.ts",
-   "lines": 808,
-   "fanOut": 18,
-   "fanIn": 1
+   "file": "content/room-migrations.ts",
+   "lines": 827,
+   "fanOut": 4,
+   "fanIn": 17
   }
  ],
  "mostImported": [
@@ -597,7 +597,7 @@
  "reach": {
   "game": {
    "modules": 190,
-   "lines": 36190,
+   "lines": 36171,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -794,7 +794,7 @@
   },
   "player": {
    "modules": 193,
-   "lines": 39037,
+   "lines": 39025,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -993,8 +993,8 @@
    ]
   },
   "lab": {
-   "modules": 203,
-   "lines": 41352,
+   "modules": 204,
+   "lines": 41389,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1070,6 +1070,7 @@
     "content/reaction-clips.ts",
     "content/reactions.ts",
     "content/resources/profile.ts",
+    "content/retired-expressions.ts",
     "content/robot-modes.ts",
     "content/room-edit.ts",
     "content/room-migrations.ts",
@@ -1203,8 +1204,8 @@
    ]
   },
   "studio2d": {
-   "modules": 81,
-   "lines": 17408,
+   "modules": 82,
+   "lines": 17438,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1255,6 +1256,7 @@
     "content/reaction-clips.ts",
     "content/reactions.ts",
     "content/resources/profile.ts",
+    "content/retired-expressions.ts",
     "content/robot-arm-prefabs.ts",
     "content/robot-modes.ts",
     "content/room-builder.ts",
@@ -1292,7 +1294,7 @@
   },
   "benchmark": {
    "modules": 174,
-   "lines": 34807,
+   "lines": 34788,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1473,7 +1475,7 @@
   },
   "session": {
    "modules": 170,
-   "lines": 34218,
+   "lines": 34199,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -9191,6 +9193,10 @@
    ]
   },
   {
+   "file": "content/retired-expressions.ts",
+   "imports": []
+  },
+  {
    "file": "content/robot-arm-prefabs.ts",
    "imports": [
     {
@@ -9288,6 +9294,10 @@
     },
     {
      "to": "content/signal-migration.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/retired-expressions.ts",
      "kind": "static"
     }
    ]
@@ -13811,6 +13821,10 @@
     },
     {
      "to": "content/terminals.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/retired-expressions.ts",
      "kind": "static"
     },
     {

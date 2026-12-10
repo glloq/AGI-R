@@ -22,6 +22,15 @@ describe('étages (PL-5)', () => {
     expect(storeyPlan(plan, 0).rooms).toHaveLength(1);
   });
 
+  it('un étage vide (« + Étage ») : signalé tant qu’il n’a pas de pièce, sans rien construire', () => {
+    const ground = floorPlanSchema.parse(singleRoomPlan(6, 5));
+    const plan = withStorey({ ...ground, storeys: [{ label: 'Rez-de-chaussée' }, { label: 'Étage 1' }] }, 1, { ...ground, rooms: [] });
+    expect(storeyCount(plan)).toBe(2);
+    expect(storeyPlan(plan, 1).rooms).toHaveLength(0);
+    expect(checkFloorPlan(plan)).toEqual(['Étage 1 : aucune pièce : dessinez-en une, ou retirez l’étage.']);
+    expect(floorPlanEntities(plan).length).toBe(floorPlanEntities(ground).length);
+  });
+
   it('chaque étage est posé sur le plafond du dessous, sans face commune', () => {
     const plan = twoStoreys();
     expect(storeyElevation(plan, 0)).toBe(0);

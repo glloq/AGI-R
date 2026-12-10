@@ -595,7 +595,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 250, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 84;
+export const ROOM_SCHEMA_VERSION = 85;
 /** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
 export const MAX_LEVEL_PALETTE = 16;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
@@ -680,7 +680,7 @@ export const floorPlanSchema = z.strictObject({
      * `SKIRTING_STYLES`: painted (white, 8 cm) or wood (12 cm). Absent: none.
      */
     skirting: z.optional(z.enum(['painted', 'wood'])),
-  })).check(z.minLength(1), z.maxLength(32)),
+  })).check(z.maxLength(32)), // a storey just added is empty (greg 2026-12-10) ; `checkFloorPlan` asks for a room
   /**
    * Pillars from floor to ceiling (centre, side or diameter in metres). `shape` (v36): `square`
    * (a box in the walls' finish, the default), `round` (low-poly round column), `base` (round

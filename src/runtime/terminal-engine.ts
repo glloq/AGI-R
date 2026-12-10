@@ -5,6 +5,7 @@ import {
   type Dialogue, type DialogueNode, type Matcher, type TerminalBlock, type TerminalCommand, type TerminalCondition, type TerminalEffect, type TerminalHint,
   type TerminalInbound, type TerminalMode, type TerminalProgram, type TerminalResponse, type TerminalTerm, type TerminalTopic, type VariableValue,
 } from '../content/terminals';
+import { currentExpression } from '../content/retired-expressions';
 import type { ExpressionId } from '../content/gesture-ids';
 import type { CapabilityId } from '../content/level-settings';
 import type { animationCues } from '../content/animation/schema';
@@ -77,7 +78,9 @@ const waitSchema = z.strictObject({
   message: z.optional(z.string()),
   until: z.optional(finite),
 });
-const lineSchema = z.strictObject({ n: z.int(), from: z.enum(speakerKinds), text: z.string(), at: finite, face: z.optional(z.enum(expressionIds)) });
+/** An expression of a saved state; one retired since (TF-4) reads as its replacement. */
+const savedFace = z.pipe(z.transform((value: unknown) => typeof value === 'string' ? currentExpression(value) : value), z.enum(expressionIds));
+const lineSchema = z.strictObject({ n: z.int(), from: z.enum(speakerKinds), text: z.string(), at: finite, face: z.optional(savedFace) });
 const sessionSchema = z.strictObject({
   since: finite, input: finite, idleFired: z.boolean(),
   vars: z.record(z.string(), value),
@@ -94,7 +97,7 @@ export const terminalStateSchema = z.strictObject({
   inboundDone: z.array(z.string()), inboundLast: z.record(z.string(), finite),
   vars: z.record(z.string(), value),
   received: z.array(z.string()),
-  face: z.nullable(z.enum(expressionIds)), image: z.nullable(z.string()), speaking: finite,
+  face: z.nullable(savedFace), image: z.nullable(z.string()), speaking: finite,
   /** v82 (TF-2): when the face was last asked (a gesture plays from then). */
   faceAt: z._default(finite, 0),
   lines: z.array(lineSchema), seq: z.int(),

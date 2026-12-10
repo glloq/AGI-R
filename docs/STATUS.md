@@ -12,6 +12,17 @@
 - Famille « Plateformes » : ascenseur, rampe, caillebotis, passerelle ; la liste donne la course de chaque ascenseur (« Monte de 0,8 m, sur commande »). Le reste de CO-4 (ressorts, toboggans, pièges, tapis pour les sauts) demande la physique du déplacement : étude à part.
 - Plus aucune famille grisée dans le rail. Studio seulement, sans changement de schéma.
 
+## Lot TF-4 : tri des expressions du visage du terminal (2026-12-10)
+
+Validé par greg (questions 59 à 63) ; [docs/71 § 7](71-visage-anime-du-terminal.md).
+
+**État : implémenté et testé (unitaire en entier, navigateur ciblé). Suite complète en CI avant fusion.**
+
+- 52 → 41 visages, 35 → 27 gestes ; chaque nom retiré devient celui qui l'absorbe (`content/retired-expressions.ts`).
+- Schéma **v85** (`toV85`) : remplacement dans les consoles, terminaux, réactions et gestes spontanés ; les sauvegardes de terminal relisent aussi les anciens noms.
+- Mesure : jeu 394,1 → 393,9 ko gz ; gestes à la demande 1,8 → 1,5 ko.
+- Tests : `tests/face-gestures.test.ts` (tri, migration v84 → v85, sauvegarde), unitaires en entier (299 fichiers, 3 777 réussis) ; navigateur `terminal-face`, `terminal-editor`, `terminals`.
+
 ## Lot CO-2 : écrans et machines dans le rail de Tracés (2026-12-10)
 
 - Famille « Écrans et machines » du rail : écran à texte (nouvelle pièce, texte vert sur écran sombre, aussi au catalogue), écran de bureau, unité centrale, grand écran, pupitre, mur d'écrans, vidéoprojecteur, projecteur à disquette.
@@ -81,6 +92,7 @@ Fiche : [docs/57](57-refonte-plan-2d.md) § 2.5 et 2.6.
 - Barre d'outils du plan groupée (Structure, Passages, Éclairage), libellés courts avec nom complet en `aria-label`.
 - Étages : 1 à 3 dans un même fichier (`floorPlan.storeys`, `storey` par élément), onglets, « + Étage », « Retirer l'étage », filigrane de l'étage du dessous ; chaque étage généré à son altitude (`floor-plan-storeys.ts`).
 - Escaliers (`floorPlan.stairs`, outil E) : forme `stairs` + rampes, dalles découpées, contrôle départ/arrivée.
+- « + Étage » crée un étage vide (réponse 66 de greg) : signalé « aucune pièce » tant qu'il l'est, rien n'y est construit.
 - Pas encore : étage du dessus caché en jeu, conduit entre étages, montée testée en jeu.
 - **Tests** : unitaires `floor-plan-storeys.test.ts` (6) ; navigateur `floor-plan-storeys.spec.ts` (ajout d'étage, escalier posé, appliqué, rouvert).
 

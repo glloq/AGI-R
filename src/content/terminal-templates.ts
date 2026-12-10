@@ -104,7 +104,7 @@ export const terminalTemplates: readonly TerminalTemplate[] = [
       commands: [
         { id: 'status', name: 'status', aliases: ['etat'], description: 'état de l’installation', responses: [say('status', 'Tous les systèmes répondent.')] },
         { id: 'open', name: 'open', aliases: ['ouvrir'], description: 'demande l’ouverture',
-          responses: [{ id: 'request', text: ['Demande transmise.'], face: 'processing', effects: [{ do: 'send', message: `${id}-ouvrir` }],
+          responses: [{ id: 'request', text: ['Demande transmise.'], face: 'loading', effects: [{ do: 'send', message: `${id}-ouvrir` }],
             await: { message: `${id}-ouvert`, text: 'Confirmation : ouvert.', face: 'complete', timeout: 6, timeoutText: 'Aucune confirmation.' } }] },
         { id: 'close', name: 'close', aliases: ['fermer'], description: 'demande la fermeture', responses: [{ id: 'request', text: ['Demande transmise.'], effects: [{ do: 'send', message: `${id}-fermer` }] }] },
       ],
@@ -155,7 +155,7 @@ export const terminalTemplates: readonly TerminalTemplate[] = [
       greeting: [say('ready', 'Module de diagnostic prêt. Tapez test.', { as: 'system', face: 'analyzing' })],
       commands: [
         { id: 'test', name: 'test', aliases: ['diag'], description: 'lance les tests',
-          responses: [{ id: 'run', text: ['Test en cours…'], face: 'processing', effects: [{ do: 'send', message: `${id}-test` }],
+          responses: [{ id: 'run', text: ['Test en cours…'], face: 'loading', effects: [{ do: 'send', message: `${id}-test` }],
             await: { message: `${id}-ok`, text: 'Tous les tests sont passés.', face: 'complete', timeout: 5, timeoutText: 'Test sans réponse : vérifiez le câblage.' } }] },
         { id: 'report', name: 'rapport', aliases: ['report'], description: 'dernier rapport', responses: [say('report', 'Aucune panne enregistrée.', { if: { received: `${id}-ok` } }), say('none', 'Aucun test lancé.')] },
       ],
