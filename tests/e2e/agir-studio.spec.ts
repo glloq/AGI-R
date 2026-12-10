@@ -1442,7 +1442,8 @@ test('plan d’étage : étage de bureau en 2D, murs verrouillés en 3D, plafond
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
   const plan = dialog.locator('canvas[data-plan-canvas]');
-  // Five ready plans in the header.
+  // Five ready plans, under the plan's settings (the gear of the header).
+  await dialog.getByRole('button', { name: 'Paramètres', exact: true }).click();
   await expect(dialog.locator('[data-plan-preset]')).toHaveCount(5);
   await dialog.getByRole('button', { name: 'Étage de bureau' }).click();
   await expect(plan).toHaveAttribute('data-plan-rooms', '8');
@@ -1543,7 +1544,7 @@ test('plan d’étage : étage de bureau en 2D, murs verrouillés en 3D, plafond
   // The new room gets the « Local technique » theme from its context bar.
   await page.mouse.click(at(9.5, 0.5).x, at(9.5, 0.5).y);
   await expect(plan).toHaveAttribute('data-plan-selection', 'room:piece-9');
-  await dialog.locator('[data-plan-theme]').selectOption('technical');
+  await dialog.locator('[data-plan-theme-card="technical"]').click();
   // Shapes. From inside the new room to the south, beyond its wall: it grows into an L.
   await dialog.getByRole('button', { name: 'Pièce rectangle' }).click();
   await stroke([8.6, 0], [10, 3]);
@@ -1605,6 +1606,7 @@ test('plan d’étage : modèles, piliers, styles avec lumières, lumière du ni
   const plan = dialog.locator('canvas[data-plan-canvas]');
   // A new plan starts with the rectangle tool; the hall model brings its six pillars and lights.
   await expect(dialog.getByRole('button', { name: 'Pièce rectangle' })).toHaveAttribute('aria-pressed', 'true');
+  await dialog.getByRole('button', { name: 'Paramètres', exact: true }).click();
   await dialog.getByRole('button', { name: 'Hall à piliers' }).click();
   await expect(plan).toHaveAttribute('data-plan-rooms', '3');
   await expect(plan).toHaveAttribute('data-plan-pillars', '6');
