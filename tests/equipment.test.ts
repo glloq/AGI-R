@@ -76,3 +76,19 @@ describe('Affiches et papiers (CO-1)', () => {
     }
   });
 });
+
+describe('Écrans et machines (CO-2)', () => {
+  it('les écrans du kit, les écrans à texte et le projecteur à disquette ; un écran à texte n’est pas une affiche', async () => {
+    const { createPiece } = await import('../src/content/pieces');
+    const screen = createPiece({ entities: [] }, 'screen-text');
+    const lab = { entities: [
+      screen,
+      { id: 'pc', label: 'Écran', model: 'monitor' },
+      { id: 'proj', label: 'Projecteur', mechanism: { type: 'photo-projector' } },
+      { id: 'note', label: 'Note', mechanism: { type: 'decal', content: 'text', text: 'Bonjour' } },
+    ] };
+    expect(equipmentOf(lab as never, 'machine').map(item => item.id)).toEqual([screen.id, 'pc', 'proj']);
+    expect(equipmentOf(lab as never, 'display').map(item => item.id)).toEqual(['note']);
+    expect(equipmentOf(lab as never, 'machine')[0]!.detail).toBe('SYSTÈME PRÊT · > attente du badge_');
+  });
+});

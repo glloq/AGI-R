@@ -1,5 +1,11 @@
 # État du prototype AGI-R
 
+## Lot CO-2 : écrans et machines dans le rail de Tracés (2026-12-10)
+
+- Famille « Écrans et machines » du rail : écran à texte (nouvelle pièce, texte vert sur écran sombre, aussi au catalogue), écran de bureau, unité centrale, grand écran, pupitre, mur d'écrans, vidéoprojecteur, projecteur à disquette.
+- La liste regroupe les modèles d'écrans et de machines du kit, les écrans à texte (fond du style « Écran ») et les projecteurs à disquette ; un écran à texte n'apparaît plus dans « Affiches et papiers ». Il ne reste en gris que « Plateformes » (CO-4, à mesurer).
+- Studio seulement, sans changement de schéma. Tests : tests/equipment.test.ts, tests/e2e/construire-equipements.spec.ts.
+
 ## Lot CO-1 : affiches et papiers dans le rail de Tracés (2026-12-10)
 
 - Famille « Affiches et papiers » du rail. Quatre pièces de texte prêtes à remplir, aussi dans le catalogue (Indices) : affiche à titre (fond jaune, 3 lignes), consigne (serif sur papier, liste), panneau (bandeau bleu), post-it (mono sur jaune, indice). Leur texte prend la couleur de la pièce (`createPiece` garde désormais la couleur d'une pièce qui en porte une).
