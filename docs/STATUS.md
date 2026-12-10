@@ -1,5 +1,11 @@
 # État du prototype AGI-R
 
+## OP-7 : 70 objets de décor du kit chargés à la demande (2026-12-10)
+
+- Mesure : les modèles du kit sont déjà sobres (517 modèles, au plus 552 triangles, faces cachées retirées à la construction). En revanche 70 objets de décor (bureau, cuisine, maison, labo, horloges, radios, atelier, électricité, outils, débris) étaient toujours téléchargés alors que la campagne n'en utilise aucun.
+- Ils passent dans trois lots de décor chargés à la demande (`assets-decor-1`, `-2`, `-29`), comme les lots 3 à 27 (ADR 0106). Jeu 402,1 → 390,5 ko gz, plafond 392.
+- Vérifications : typecheck, lint, unitaires en entier ; navigateur : galerie du kit, joueur, catalogue, bibliothèque Meshs (14).
+
 ## OP-6 : moteur des animations chargé à la demande ; test T10 stable (2026-12-10)
 
 - Le moteur des animations et des réactions devient une famille chargée à la demande (`runtime/families.ts`, `animation`) : demandé par une salle qui a des clips, des caméras ou des réactions. JavaScript initial du jeu 409,7 → 401,9 ko gz, plafond 403.

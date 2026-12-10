@@ -1,0 +1,83 @@
+{
+  "label": "base",
+  "commit": "9f178841",
+  "dist": "dist",
+  "date": "2026-12-10T04:02:37.442Z",
+  "viewport": "1280×720",
+  "renderer": "Chromium sans tête, SwiftShader (NON QUALIFIÉ pour les images par seconde)",
+  "seconds": 4,
+  "rows": [
+    {
+      "scene": "complexe",
+      "profile": "eco",
+      "pass": 1,
+      "leastCalls": 31,
+      "mostCalls": 91,
+      "callsPerImage": 53.4,
+      "reportedCalls": 72,
+      "triangles": 21745,
+      "imagesPerSecond": 20.03,
+      "scriptMsPerImage": 1.414
+    },
+    {
+      "scene": "complexe",
+      "profile": "normal",
+      "pass": 1,
+      "leastCalls": 31,
+      "mostCalls": 91,
+      "callsPerImage": 52.2,
+      "reportedCalls": 66,
+      "triangles": 21304,
+      "imagesPerSecond": 10.78,
+      "scriptMsPerImage": 2.107
+    },
+    {
+      "scene": "showcase",
+      "profile": "eco",
+      "pass": 1,
+      "leastCalls": 31,
+      "mostCalls": 91,
+      "callsPerImage": 53.2,
+      "reportedCalls": 69,
+      "triangles": 21346,
+      "imagesPerSecond": 19.97,
+      "scriptMsPerImage": 1.394
+    },
+    {
+      "scene": "showcase",
+      "profile": "normal",
+      "pass": 1,
+      "leastCalls": 31,
+      "mostCalls": 91,
+      "callsPerImage": 52.5,
+      "reportedCalls": 86,
+      "triangles": 22355,
+      "imagesPerSecond": 11.05,
+      "scriptMsPerImage": 2.281
+    },
+    {
+      "scene": "noir",
+      "profile": "eco",
+      "pass": 1,
+      "leastCalls": 23,
+      "mostCalls": 50,
+      "callsPerImage": 35.2,
+      "reportedCalls": 35,
+      "triangles": 4272,
+      "imagesPerSecond": 19.71,
+      "scriptMsPerImage": 1.073
+    },
+    {
+      "scene": "noir",
+      "profile": "normal",
+      "pass": 1,
+      "leastCalls": 23,
+      "mostCalls": 50,
+      "callsPerImage": 35.6,
+      "reportedCalls": 45,
+      "triangles": 4964,
+      "imagesPerSecond": 19.88,
+      "scriptMsPerImage": 0.972
+    }
+  ]
+}

@@ -58,6 +58,7 @@ Ordre : OP-1, OP-2 (gagnent la marge qui manque au budget), puis GR-1 (ce que le
 | GR-7 | fait, à valider à l'œil | traits aux angles des pièces et sous le plafond, sans passe en plus (§ 6) |
 | GR-8 | maillage et API faits ; branchement au plan par le fil Plan 2D | encadrements en mètres, 36 triangles, bords de trappe (§ 7) |
 | GR-6 | fait (schéma v81) | contour et trait du pied retirables par objet (`mesh.outline: false`, Config Mesh) |
+| OP-7 | fait | 70 objets de décor du kit (lots 1, 2, 29) chargés à la demande : jeu 402,1 → 390,5 ko, plafond 392 |
 | OP-6 | fait | moteur des animations et réactions chargé à la demande (famille `animation`) : jeu 409,7 → 401,9 ko, plafond 403 |
 | GR-10 | fait | puissance de la lampe au choix du joueur (L), consommation de batterie selon la puissance (§ 9) |
 | GR-9 | fait, à valider à l'œil | LED unique de la tête (cyclope), lampe à 8 m qui suit la tête, plus de lumière derrière une porte fermée (§ 8) |
