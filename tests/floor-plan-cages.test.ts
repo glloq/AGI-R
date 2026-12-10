@@ -1,0 +1,86 @@
+// Cage d'escalier du tank (lot ES-3, docs/74, greg 2026-12-10) : spirale ou lacets, montée par le tank.
+import { describe, expect, it } from 'vitest';
+import { checkFloorPlan, floorPlanEntities, floorPlanRoom, singleRoomPlan } from '../src/content/floor-plan';
+import { CAGE, cageShape } from '../src/content/floor-plan-cages';
+import { storeyElevation } from '../src/content/floor-plan-storeys';
+import { intersection } from '../src/content/plan-rects';
+import { floorPlanSchema, type FloorPlan } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
+import { World } from '../src/runtime/world';
+
+function twoStoreys(cage: Record<string, unknown>): FloorPlan {
+  const ground = floorPlanSchema.parse(singleRoomPlan(8, 6));
+  const room = ground.rooms[0]!;
+  return floorPlanSchema.parse({
+    ...ground, storeys: [{ label: 'Rez-de-chaussée' }, { label: 'Étage' }],
+    rooms: [room, { ...room, id: 'haut', label: 'Haut', storey: 1 }],
+    stairs: [{ id: 'cage', x: room.x + 0.5, z: room.z + 3, direction: '+x', ...cage }],
+  });
+}
+
+describe('cage d’escalier du tank (ES-3)', () => {
+  for (const [kind, turns, flights] of [['spiral', 2, 8], ['spiral', 3, 12], ['switchback', 2, 3], ['switchback', 1, 2]] as const) {
+    it(`${kind}, ${turns} : ${flights} volées à pente 1/2 au plus, sans chevauchement, dans la pièce`, () => {
+      const plan = twoStoreys({ steps: kind, turns });
+      expect(checkFloorPlan(plan)).toEqual([]);
+      const rise = storeyElevation(plan, 1);
+      const shape = cageShape(plan.stairs[0]!, rise);
+      expect(shape.flights).toHaveLength(flights);
+      for (const flight of shape.flights) {
+        const [run, across] = flight.slope[1] === 'x' ? [flight.rect.width, flight.rect.depth] : [flight.rect.depth, flight.rect.width];
+        expect(flight.rise / run).toBeLessThanOrEqual(CAGE.slope + 1e-9);
+        expect(across).toBeCloseTo(CAGE.lane, 6);
+      }
+      // Flights and landings at the same height never overlap; one above another leaves room under it.
+      const parts = [...shape.flights.map(item => ({ rect: item.rect, low: item.bottom, high: item.bottom + item.rise })), ...shape.landings.map(item => ({ rect: item.rect, low: item.top - CAGE.landing, high: item.top }))];
+      parts.forEach((a, i) => parts.slice(i + 1).forEach(b => {
+        const common = intersection(a.rect, b.rect);
+        if (!common || common.width < 1e-3 || common.depth < 1e-3) return;
+        expect(Math.max(b.low - a.high, a.low - b.high)).toBeGreaterThan(0.5);
+      }));
+      expect(shape.landings.at(-1)!.top).toBeCloseTo(rise, 6);
+      const entities = floorPlanEntities(plan);
+      expect(entities.filter(item => item.id.startsWith('plan-stairs-cage-volee-'))).toHaveLength(flights);
+      const ids = entities.map(item => item.id);
+      expect(new Set(ids).size).toBe(ids.length);
+    });
+  }
+
+  it('refusée si elle dépasse de la pièce', () => {
+    const plan = twoStoreys({ steps: 'spiral', direction: '-x' });
+    expect(checkFloorPlan(plan).some(problem => problem.includes('la cage'))).toBe(true);
+  });
+
+  for (const kind of ['spiral', 'switchback'] as const) {
+    it(`joué : le tank replié monte la cage en ${kind === 'spiral' ? 'spirale' : 'lacets'} jusqu’à l’étage`, () => {
+      const plan = twoStoreys({ steps: kind });
+      const made = floorPlanRoom(plan, 'cage', 'Cage');
+      const world = new World(roomSchema.parse({ ...made, settings: { ...made.settings, robotModes: { allowed: ['compact'], start: 'compact' } } }));
+      const shape = cageShape(plan.stairs[0]!, storeyElevation(plan, 1));
+      // Up each flight along its middle line, from just before its foot to the middle of the landing at its head.
+      const route: [number, number][] = [[plan.stairs[0]!.x - 0.1, plan.stairs[0]!.z]];
+      for (const flight of shape.flights) {
+        const { rect } = flight;
+        const [x0, x1, z0, z1] = [rect.x, rect.x + rect.width, rect.z, rect.z + rect.depth];
+        const [mx, mz] = [(x0 + x1) / 2, (z0 + z1) / 2];
+        const ends = { '+x': [[x0 - 0.15, mz], [x1 + 0.3, mz]], '-x': [[x1 + 0.15, mz], [x0 - 0.3, mz]], '+z': [[mx, z0 - 0.15], [mx, z1 + 0.3]], '-z': [[mx, z1 + 0.15], [mx, z0 - 0.3]] }[flight.slope] as [number, number][];
+        route.push(...ends);
+      }
+      route.push([shape.top[0], shape.top[1]]);
+      world.player[0] = route[0]![0];
+      world.player[2] = route[0]![1];
+      if (process.env.DEBUG_CAGE) console.log(JSON.stringify(route), JSON.stringify(shape.flights));
+      for (const [tx, tz] of route.slice(1)) {
+        for (let i = 0; i < 600; i++) {
+          const dx = tx - world.player[0];
+          const dz = tz - world.player[2];
+          const d = Math.hypot(dx, dz);
+          if (d < 0.05) break;
+          world.step(dx / d, dz / d, 1 / 30);
+        }
+        if (process.env.DEBUG_CAGE) console.log(tx, tz, world.player.map(v => v.toFixed(2)).join(' '));
+      }
+      expect(world.player[1]).toBeCloseTo(storeyElevation(plan, 1), 2);
+    });
+  }
+});

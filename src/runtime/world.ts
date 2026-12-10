@@ -2099,7 +2099,7 @@ export class World {
   /** Free of walls and not against the high side of a ramp. */
   private canStand(x: number, z: number) {
     return !this.collides(x, z) &&
-      rampTop(this.layers.slopes, this.locate, x, z, robotDimensions.radius, this.player[1]) <= this.player[1] + STEP_HEIGHT + 1e-9;
+      rampTop(this.layers.slopes, this.locate, x, z, robotDimensions.radius, this.player[1], this.player[1] + this.body.height, this.body.mode === 'humanoid') <= this.player[1] + STEP_HEIGHT + 1e-9;
   }
 
   /**
@@ -2129,7 +2129,7 @@ export class World {
   private settle(seconds: number) {
     const floor = this.player[1];
     this.groundQueries++;
-    const ground = groundContact(this.layers.ground, this.locate, this.player[0], this.player[2], robotDimensions.radius, floor, this.contact, this.barred).height;
+    const ground = groundContact(this.layers.ground, this.locate, this.player[0], this.player[2], robotDimensions.radius, floor, this.contact, this.barred, this.body.mode === 'humanoid').height;
     let next: number;
     // Rising (a hop) never lands: the climb is over when gravity has turned the speed down.
     if (this.fall <= 0 && (ground >= floor - 1e-9 || (this.fall === 0 && floor - ground <= STEP_HEIGHT))) {
@@ -2155,7 +2155,7 @@ export class World {
 
   /** What the robot stands on, looked up afresh (a new world, a restored one, a robot put elsewhere). */
   private touch() {
-    groundContact(this.layers.ground, this.locate, this.player[0], this.player[2], robotDimensions.radius, this.player[1], this.contact, this.barred);
+    groundContact(this.layers.ground, this.locate, this.player[0], this.player[2], robotDimensions.radius, this.player[1], this.contact, this.barred, this.body.mode === 'humanoid');
     this.grounded();
   }
 

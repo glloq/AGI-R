@@ -51,8 +51,10 @@ const DIST = 'dist';
  *   2026-12-10: the game may grow towards 1 MB while his old PC keeps up).
  * 396 → 397: lot Z-3 (docs/72), the reach of ZIA read every frame; her box itself loads on demand
  *   (395.9 measured).
- * 397 → 400: atelier Sons (docs/74, SO-1; greg 2026-12-10, answer 152: raise the ceiling), the
- *   bounded audio player, reach and walls, sound settings in the schema (397.0 measured).
+ * 397 → 398: lots ES-1, ES-2 (docs/74), the stairs drawn as one skin, human steps and open
+ *   undersides in the terrain (396.9 measured).
+ * 398 → 400: atelier Sons (docs/76, SO-1; greg 2026-12-10, answer 152: raise the ceiling), the
+ *   bounded audio player, reach and walls, sound settings in the schema (398.1 measured).
  */
 export const GAME_BUDGET = { target: 350, ceiling: 400 };
 

@@ -31,6 +31,7 @@ import { followTubes } from '../content/tube-follow';
 import { withSolidBodies } from '../content/tube-solid';
 import { reroute } from '../content/floor-line-avoid';
 import { isSlope } from '../runtime/terrain';
+import { CLIMB_COLOURS, jumpLinks, linkLabel, topOf } from '../runtime/jump-reach';
 export { sandboxEditorMarkup } from './studio-markup';
 
 type Session = ReturnType<typeof startSession>;
@@ -499,6 +500,30 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     return [(Math.min(...xs) + Math.max(...xs)) / 2, 0.8, (Math.min(...zs) + Math.max(...zs)) / 2];
   }
 
+  /**
+   * Aide au saut (lot P-1, docs/73) : une plateforme choisie (seule) montre, par des traits
+   * colorés et des cotes, si R-01 l'atteint depuis le sol et depuis les surfaces voisines : vert à
+   * pied ou d'un petit saut, orange en saut chargé, rouge impossible. `moved`: the selection
+   * where a drag puts it now. Nothing in play: the edit view only.
+   */
+  function showJumps(moved?: readonly Entity[]) {
+    const session = host.session();
+    const main = moved ? moved.find(item => item.id === selected) : entity();
+    const alone = moved ? moved.length === 1 : group().length === 1;
+    const flat = (item: Entity) => (item.angle ? { ...item, ...worldBox(item) } : item) as Entity;
+    const top = editing() && draft && main && alone ? topOf(flat(main)) : undefined;
+    if (!top) {
+      session.edit.jumps([]);
+      return;
+    }
+    const others = draft!.entities.filter(item => item.id !== main!.id).map(flat);
+    const canvas = stage.querySelector('canvas');
+    const rect = canvas?.getBoundingClientRect();
+    const camera = rect ? session.edit.ray(rect.left + rect.width / 2, rect.top + rect.height / 2).origin : undefined;
+    const links = jumpLinks(top, others, camera);
+    session.edit.jumps(links.map(link => ({ from: link.from, end: link.end, color: CLIMB_COLOURS[link.up], label: linkLabel(link), to: link.to })));
+  }
+
   const listeners = new Set<() => void>();
   function showSelection() {
     queueMicrotask(() => { for (const listener of listeners) listener(); });
@@ -519,6 +544,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     showSections(current);
     drawHistory();
     showLinks();
+    showJumps();
     stage.querySelector('canvas')?.setAttribute('data-edit-selection', current?.id ?? '');
     stage.querySelector('canvas')?.setAttribute('data-edit-group', String(group().length));
   }
@@ -1220,6 +1246,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       const box = groupBox(moved);
       host.session().edit.select(box);
       host.session().edit.gizmo('move', box?.position, axisDrag.axis);
+      showJumps(moved);
       const main = moved.find(item => item.id === selected);
       if (main) positions.forEach((field, i) => { field.value = String(main.position[i]); });
       return;
@@ -1252,6 +1279,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       if (item) moved.push({ ...item, position });
     }
     host.session().edit.select(groupBox(moved));
+    showJumps(moved);
     positions[0]!.value = String(drag.preview[0]);
     positions[2]!.value = String(drag.preview[2]);
   }, { capture: true, signal });

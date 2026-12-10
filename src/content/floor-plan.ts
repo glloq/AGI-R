@@ -218,6 +218,12 @@ export function checkFloorPlan(input: FloorPlanInput): string[] {
       const above = storeyPlan(plan, storey + 1);
       if (!roomAt(below, item.x, item.z)) return [`Escalier ${item.id} : son départ n’est dans aucune pièce de ${storeyLabel(plan, storey)}.`];
       if (!roomAt(above, shape.top[0], shape.top[1])) return [`Escalier ${item.id} : son arrivée n’est dans aucune pièce de ${storeyLabel(plan, storey + 1)}.`];
+      // A stairwell of the tank (lot ES-3) stands wholly inside a room, on both storeys.
+      if (shape.cage) {
+        const { rect } = shape;
+        const corners = [[rect.x + 0.01, rect.z + 0.01], [rect.x + rect.width - 0.01, rect.z + 0.01], [rect.x + 0.01, rect.z + rect.depth - 0.01], [rect.x + rect.width - 0.01, rect.z + rect.depth - 0.01]] as const;
+        if (!corners.every(([x, z]) => roomAt(below, x, z) && roomAt(above, x, z))) return [`Escalier ${item.id} : la cage (${rect.width.toFixed(2)} × ${rect.depth.toFixed(2)} m) doit tenir dans une pièce, en bas comme en haut.`];
+      }
       return [];
     });
     return [...stairs, ...crossStoreyProblems(plan), ...Array.from({ length: storeyCount(plan) }, (_, storey) => {
@@ -1261,7 +1267,7 @@ export function applyFloorPlan(room: Room, input: FloorPlanInput): Room {
   // A door leaf keeps what the author set on it (its signal settings), the plan gives its place.
   const structure = floorPlanEntities(plan).map(generated => {
     const before = previous.get(generated.id);
-    // Its sounds too (atelier Sons, docs/74): a door of the plan keeps its sound, reach and transmission.
+    // Its sounds too (atelier Sons, docs/76): a door of the plan keeps its sound, reach and transmission.
     const entity = before ? withSoundOf(generated, before) : generated;
     // A floor of the plan keeps its physical material (v60): its id is the room's, whatever the plan redraws.
     if (entity.structure === 'floor' && before?.structure === 'floor' && before.physics) return { ...entity, physics: before.physics } as Entity;

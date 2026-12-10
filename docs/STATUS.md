@@ -1,16 +1,49 @@
 # État du prototype AGI-R
 
-## Atelier Sons : reprise et lots SO-0, SO-1, SO-2, SO-7 (2026-12-10, docs/74, réponses 150 à 157)
+## Atelier Sons : reprise et lots SO-0, SO-1, SO-2, SO-7 (2026-12-10, docs/76, réponses 150 à 157)
 
-- Reprise de la branche `feat/audio-studio-low-resource` (Codex) : lecteur audio borné (32 voix d'effets, 12 notes d'annonce, un seul tampon de bruit), atelier **Sons** du Lab (plan sonore par étage, synthé, variantes, interactions, haut-parleurs, ambiances), portée et murs. Audit et lots : [docs/74](74-atelier-sons-integration.md) ; guide : [docs/75](75-atelier-sons.md) ; ADR 0156.
-- **SO-0** : schéma **v87** (`toV87`, identité) pour les réglages audio du niveau et des objets ; fixtures et `public/game` régénérés (`npm run game:package`). Bouton « Sons » avec info-bulle, en fin de barre (réponse 153). Tout haut-parleur peut servir à ZIA, d'ambiance compris (réponse 156). Docs de la branche renumérotées (`docs/75`, `engine/low-resource/10` et `11`). `docs/STATUS.md` de `main` gardait des marqueurs de conflit : retirés.
-- **SO-1** : plafond du jeu 397 → **400 ko** (réponse 152) ; mesuré 397,0 ko gz après fusion.
+- Reprise de la branche `feat/audio-studio-low-resource` (Codex) : lecteur audio borné (32 voix d'effets, 12 notes d'annonce, un seul tampon de bruit), atelier **Sons** du Lab (plan sonore par étage, synthé, variantes, interactions, haut-parleurs, ambiances), portée et murs. Audit et lots : [docs/76](76-atelier-sons-integration.md) ; guide : [docs/75](75-atelier-sons.md) ; ADR 0156.
+- **SO-0** : schéma **v89** (`toV89`, identité ; v87 et v88 prises par les escaliers ES) pour les réglages audio du niveau et des objets ; fixtures et `public/game` régénérés (`npm run game:package`). Bouton « Sons » avec info-bulle, en fin de barre (réponse 153). Tout haut-parleur peut servir à ZIA, d'ambiance compris (réponse 156). Docs de la branche renumérotées (`docs/75`, `engine/low-resource/10` et `11`). `docs/STATUS.md` de `main` gardait des marqueurs de conflit : retirés.
+- **SO-1** : plafond du jeu 398 → **400 ko** (réponse 152) ; mesuré 398,1 ko gz après fusion de main (escaliers ES compris).
 - **SO-2** : par défaut un mur ou une porte fermée laisse passer **20 %** du son (réponse 151 ; `DEFAULT_SOUND_TRANSMISSION`), réglable de 0 à 100 % par source dans l'atelier ; un objet encastré dans un mur n'est plus caché par ce mur ; un mur structuré n'est jamais reconnu par son nom (les murs sans structure de `createClosedRoom` et des anciens niveaux le restent). `applyFloorPlan` garde les réglages sonores d'une porte du plan quand le plan est redessiné (ils étaient perdus).
 - **SO-7, Complexe** : ventilation d'ambiance dans la salle de ZIA (bips 1212 toutes les 10 s, sans sous-titre, portée 9 m, sur le mur est) ; haut-parleur de ZIA bas sur le mur nord de sa salle (E dessus : « Ici ZIA… », support de sa boîte) ; variante « Sas hydraulique » sur la porte du sas, variante « Carton poussé » pour la poussée. 237 objets sur 250 ; réglages audio 0,46 Kio (« PC modeste » : 0,5). Un haut-parleur est un mécanisme, donc dessiné à part : posé au rez-de-chaussée, il faisait passer le couloir à 101-102 objets dessinés pour 100 (« PC modeste ») et l'export pour le jeu demandait une confirmation ; d'où l'ambiance à l'étage.
 - Où tester dans Complexe : à l'étage, écouter la ventilation dans la salle de ZIA, puis replié dans le conduit à l'est (faible, à travers le mur) ; pousser la caisse ou les cartons (son plus grave) ; ouvrir le sas (porte plus lourde) ; à l'étage, E sur le haut-parleur près du bureau. Dans le Lab : **Sons**, chaque source est sur le plan.
 - Tests : typecheck, lint, unitaires en entier (303 fichiers) ; `tests/maps.test.ts` (3 parties jouées : variantes à l'export et au plan redessiné, ventilation et murs, haut-parleur de ZIA), `tests/sound-level.test.ts` (20 %, objet encastré, murs par structure), `tests/zia-screens.test.ts`.
 - Limite vue avec Complexe : un plancher ne coupe pas le son (seuls murs, linteaux et portes) ; la ventilation s'entend dans l'accueil dessous. À traiter avec SO-8.
-- Reste (docs/74) : SO-3 barre et placement communs avec Construire, SO-4 découpe de l'atelier, SO-5 bips de ZIA, SO-6 variantes dans la logique, SO-8 vieux PC et budgets du moniteur, SO-9 tests navigateur ; après CO-4 et CO-3.
+- Reste (docs/76) : SO-3 barre et placement communs avec Construire, SO-4 découpe de l'atelier, SO-5 bips de ZIA, SO-6 variantes dans la logique, SO-8 vieux PC et budgets du moniteur, SO-9 tests navigateur ; après CO-4 et CO-3.
+## Cage d'escalier du tank : spirale et lacets (lot ES-3) (2026-12-10, réponses 162, 165, 167)
+
+- Schéma **v88** (`toV88`, identité) : `floorPlan.stairs[].steps` prend aussi `spiral` et `switchback` (cage du tank), `.turns` (1 à 4, 2 par défaut) et `.hand` (`left`/`right`).
+- `content/floor-plan-cages.ts` : la cage est une pièce spéciale fermée. Dedans, des volées de marches du tank (pente 1/2, couloir de 60 cm, ouvertes dessous), des paliers, un noyau ou une séparation, des murs au niveau du bas (avec l'entrée) et une rambarde autour du trou en haut (avec la sortie). Rien de nouveau dans le moteur, ce sont ses escaliers et ses solides.
+- Spirale : 4 volées par tour, 2 tours par étage, environ 2,1 × 2,1 m, sortie au-dessus de l'entrée. Lacets : `turns`+1 volées en aller-retour, environ 3,5 × 1,5 m.
+- Plan 2D, fiche Escalier : « Type » (humain, du robot, cage en spirale, cage en lacets), tours ou virages, sens de rotation. Si la place manque, la cage est avancée jusqu'à 1 m dans la pièce. Le dessin montre le noyau, les paliers, une flèche par volée et l'entrée. La cage doit tenir dans une pièce en bas comme en haut.
+- **Tests** : `floor-plan-cages.test.ts` (géométrie, refus, montée en jeu du tank replié dans les deux cages), `floor-plan-storeys.spec.ts` (choix de la cage dans la fiche).
+
+## Escaliers : marches humaines et dessous ouvert (lots ES-1, ES-2) (2026-12-10, réponses 160–167)
+
+- Schéma **v87** (`toV87`, identité) : `entities[].riser` (hauteur de marche, 6 cm si absent), `entities[].open` (rampe ou escalier ouvert dessous) ; `floorPlan.stairs[].steps` (`human` ou `robot`) et `.open`.
+- Moteur (`terrain.ts`) : des marches de plus de 7 cm ne se montent qu'en mode humanoïde (`extraClimb`). Pour les tanks, c'est un mur. Sous une volée ouverte, R-01 passe là où sa tête est sous la sous-face (`slopeUnderside`, 12 cm sous la ligne des nez de marche).
+- Plan 2D, fiche Escalier : « Marches » (humaines, humanoïde seul / du robot, tous les modes), « Dessous ouvert », longueur affichée. Un nouvel escalier a des marches humaines : 17 cm sur 28, environ 5,3 m pour un étage au lieu de 6,3 m.
+- Kit : flancs arrêtés à la sous-face et sous-face en pente quand c'est ouvert ; nombre de marches selon `riser`.
+- Budget du jeu : 396,9 ko, plafond passé à 398.
+- **Tests** : `floor-plan-storeys.test.ts` (l'humanoïde monte, le tank reste en bas ; passage sous la volée ouverte, pas sous son pied ni sous une volée pleine).
+
+## Escaliers et rampes allégés, « Étage seul » dans Construire (2026-12-10, retours de greg 20 h 34)
+
+- Kit : `stairs` est une peau en marches (contremarches, marches, flancs découpés, fond), 8 triangles par marche au lieu d'un pavé de 12 par marche, sans face cachée. `ramp` est une surface en bandes avec 2 flancs et un fond : 20 triangles au lieu de 96. Les marches restent alignées sur la surface du moteur (6 cm).
+- Construire, barre de la vue 3D : bouton « Étage seul » (après « Pièce seule »). Chaque clic montre l'étage suivant, puis tout revient. Les autres étages sont cachés dans l'éditeur seulement. `content/storey-view.ts` attribue chaque objet à un étage : la dalle à l'étage qu'elle porte, le plafond et l'escalier à l'étage du dessous.
+- Étude docs/74 (escalier à dessous ouvert, en Z, colimaçon carré, cage d'escalier ; questions 160–163).
+- **Tests** : `storey-view.test.ts`, `construire-etage-seul.spec.ts` (fixture `salles/etages`), ordre de la barre dans `construire-vue.spec.ts`.
+
+## Lot P-1 : aide au saut dans la vue 3D de Construire (2026-12-10, docs/73, réponses 130–137)
+
+- Une plateforme choisie seule (un solide plat, pas un mur, une rampe ou un plafond) montre un trait vers le sol sous elle et vers les surfaces voisines (6 au plus, bords à 1,6 m au plus, ±1,2 m) ; au milieu de chaque trait, une cote : hauteur et écart vus de la sélection, et comment R-01 monte de la plus basse à la plus haute. Vert : à pied ou d'un petit saut ; orange : saut chargé ; rouge : descente seule ou trop loin. Le trait suit le glisser (déplacement libre et par flèche).
+- `runtime/jump-reach.ts` (calcul pur, d'après `terrain.ts` et `robot.ts` : marche 7 cm, petit saut 8 cm, saut chargé 45 cm, vitesse 1,3 m/s) ; `View.setJumpGuides` (1 appel de dessin, vue d'édition seulement) ; cotes HTML placées à chaque image dessinée (`session.edit.jumps`). Rien en jeu.
+- Prudent : un trajet marqué possible l'est au jeu (vérifié en simulant R-01 dans le moteur : 9 cas).
+- **Tests** : unitaires `tests/jump-reach.test.ts` (classement, liens, 9 sauts joués), suite unitaire entière (3808) ; navigateur ciblé `construire-saut` (salle d'essai `fixtures/salles/parcours.json`), `construire-vue`, `construire-rotation`, `construire-collisions`. Budget du jeu : 396,4 / 397 ko.
+- Le sol sous la sélection est la plus haute surface sous elle (étage, pièce surélevée), pas toujours 0 ; une dalle de plus de 2,5 m de côté compte comme un sol, pas comme un bloc.
+- **Complexe** (carte crash test) : trois blocs dans la salle de ZIA, à l'étage (marche 12 cm, caisse 30 cm, palier 50 cm, en x −1,7 à 0,2, z 1,2 : 55 cm de la rambarde de l'escalier) ; le saut est permis dès le départ (`jump: 'start'`, il était coupé) ; le panneau de la salle le dit. `tests/maps.test.ts` : l'aide les classe, et R-01 saute de bloc en bloc jusqu'au palier. Navigateur : `maps`, `resource-monitor` (maps:61 a échoué une fois en charge locale, réussi seul).
+- Reste : P-2 plateformes mobiles à plusieurs points (réponse 132).
 
 ## Complexe devient la carte crash test (2026-12-10)
 
@@ -24,6 +57,7 @@ Demande de greg : à chaque grosse évolution, Complexe montre la nouveauté pou
 - Tests du Lab qui ouvrent la carte par défaut et la rechargent (`lab-ateliers-bar`, `room-recovery`) : en CI, 25 s au lieu de 10 pour ce rechargement (Complexe plus lourde : chargement local +12 %, 27 programmes de shader au lieu de 25).
 - Mesures : 235 objets sur 250 ; budget « PC modeste » 100 % (lampes en direct 6/6 au couloir, comme avant) ; jeu 395,3 ko gz (plafond 396).
 - Tests : unitaires en entier (301 fichiers, 3 804 réussis) ; `terrain.test.ts` (rampe d'un autre étage) ; `tests/maps.test.ts` joue l'escalier, la chute et la téléportation vers l'étage ; navigateur ciblé sur les spécifications qui ouvrent Complexe.
+
 ## Lot Z-3 (première partie) : la boîte de messages de ZIA (2026-12-10, réponses 113 à 115)
 
 - `runtime/zia-reach.ts` : les supports de ZIA (haut-parleurs, écrans de ZIA) et celui à portée du robot : 3 m au plus, même pièce du plan, à une hauteur plausible (de 1 m sous ses pieds à 3,2 m au-dessus).

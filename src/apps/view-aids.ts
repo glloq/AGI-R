@@ -7,6 +7,7 @@ import type { startSession } from './session';
 import { collisionBodies, routeBodies } from '../content/collision-bodies';
 import { COLLISION_TIERS, collisionTiers, TIER_COLOURS, TIER_LABELS } from '../content/collision-tiers';
 import { ceilingsOf, setViewAids, viewAids } from './view-aids-pref';
+import { levelStoreys, otherStoreys } from '../content/storey-view';
 
 /** View aids icons (lot C2), kept here: icons.ts is in the game's bundle. */
 const AID_ICONS = {
@@ -14,6 +15,7 @@ const AID_ICONS = {
   nearWalls: '<path d="M4 20V6l8-3 8 3v14"/><path d="M4 6l8 3 8-3M12 9v11" opacity=".55"/>',
   oneRoom: '<rect x="3" y="4" width="8" height="8" rx="1"/><rect x="13" y="4" width="8" height="8" rx="1" stroke-dasharray="2 2"/><rect x="3" y="14" width="18" height="6" rx="1" stroke-dasharray="2 2"/>',
   collisions: '<rect x="4" y="9" width="9" height="9" rx="1"/><rect x="11" y="5" width="9" height="9" rx="1" stroke-dasharray="2 2"/><path d="M13 9h-2v4"/>',
+  storey: '<path d="M4 20h16M4 14h16" stroke-dasharray="2 2"/><path d="M4 8h16"/><path d="M6 8v6M18 8v6"/>',
   orbitFree: '<circle cx="12" cy="12" r="2"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><path d="M9 4.5 12 3l3 1.5M9 19.5l3 1.5 3-1.5"/>',
 } as const;
 
@@ -48,13 +50,15 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
     <button class="has-icon" type="button" data-aid="light" aria-label="Éclairage : travail ou jeu" aria-pressed="true">${iconSvg(iconPaths('bulb'))}</button>${sep}
     <button class="has-icon" type="button" data-aid="ceilings" aria-label="Masquer les plafonds" aria-pressed="false">${iconSvg(AID_ICONS.ceilings)}</button>
     <button class="has-icon" type="button" data-aid="cutaway" aria-label="Couper les murs devant la caméra" aria-pressed="true">${iconSvg(AID_ICONS.nearWalls)}</button>
-    <button class="has-icon" type="button" data-aid="room" aria-label="Pièce seule" aria-pressed="false">${iconSvg(AID_ICONS.oneRoom)}</button>${sep}
+    <button class="has-icon" type="button" data-aid="room" aria-label="Pièce seule" aria-pressed="false">${iconSvg(AID_ICONS.oneRoom)}</button>
+    <button class="has-icon" type="button" data-aid="storey" aria-label="Étage seul" aria-pressed="false">${iconSvg(AID_ICONS.storey)}</button>${sep}
     <button class="has-icon" type="button" data-aid="collisions" aria-label="Collisions" aria-pressed="false">${iconSvg(AID_ICONS.collisions)}</button>`;
   pivot.after(group);
   const button = (name: string) => group.querySelector<HTMLButtonElement>(`[data-aid="${name}"]`)!;
   const ceilings = button('ceilings');
   const cutaway = button('cutaway');
   const roomButton = button('room');
+  const storeyButton = button('storey');
   const camera = button('camera');
   const lightButton = button('light');
   const collisionButton = button('collisions');
@@ -67,6 +71,8 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
 
   /** The room shown alone, and what was hidden for it (shown again when it ends). */
   let alone: { id: string; hidden: string[] } | undefined;
+  /** The storey shown alone (« Étage seul »), and what was hidden for it. */
+  let floor: { storey: number; hidden: string[] } | undefined;
 
   function draw() {
     const room = editor.document;
@@ -85,6 +91,14 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
     roomButton.title = !room?.floorPlan ? 'Pièce seule : le niveau n’a pas de plan d’étage'
       : alone ? 'Seule une pièce est montrée ; choisir un objet d’une autre pièce la montre à son tour. Cliquer pour tout montrer'
         : 'Montrer seulement la pièce de la sélection (ou celle au centre de la vue), cacher les autres';
+    const storeys = room ? levelStoreys(room) : [];
+    if (floor && floor.storey >= storeys.length) showStorey(undefined);
+    storeyButton.disabled = storeys.length < 2;
+    storeyButton.setAttribute('aria-pressed', String(Boolean(floor)));
+    storeyButton.dataset.storey = floor ? String(floor.storey) : '';
+    storeyButton.title = storeys.length < 2 ? 'Étage seul : le niveau n’a qu’un étage'
+      : floor ? `Seul « ${storeys[floor.storey]!.label} » est montré. Cliquer pour ${floor.storey + 1 < storeys.length ? `« ${storeys[floor.storey + 1]!.label} »` : 'tout montrer'}`
+        : `Montrer un seul étage pour y travailler (les autres sont cachés dans l’éditeur) : cliquer pour « ${storeys[0]!.label} », encore pour le suivant`;
     camera.setAttribute('aria-pressed', String(aids.camera === 'free'));
     camera.title = aids.camera === 'free'
       ? 'Caméra libre, comme dans Meshs : clic droit (ou Maj) glisse la vue dans le plan de l’écran, en hauteur aussi. Cliquer pour revenir à la caméra au sol'
@@ -163,6 +177,25 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
     }
     draw();
   }
+  /** Shows one storey alone (the others hidden in the editor); undefined: every storey again. */
+  function showStorey(storey: number | undefined) {
+    if (floor) editor.setHidden(floor.hidden, false);
+    floor = undefined;
+    const room = editor.document;
+    if (room && storey !== undefined) {
+      const hide = otherStoreys(room, storey).filter(id => !editor.isHidden(id));
+      floor = { storey, hidden: hide };
+      editor.setHidden(hide, true);
+    }
+  }
+  storeyButton.onclick = () => {
+    const room = editor.document;
+    const storeys = room ? levelStoreys(room) : [];
+    const next = floor ? floor.storey + 1 : 0;
+    showStorey(next < storeys.length ? next : undefined);
+    editor.report(floor ? `Étage seul : « ${storeys[floor.storey]!.label} ». Les autres étages sont cachés dans l’éditeur ; le jeu les garde.` : 'Tous les étages sont montrés.');
+    draw();
+  };
   roomButton.onclick = () => {
     if (alone) {
       showAlone(undefined);
@@ -193,6 +226,7 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
     /** Leaving the editor: everything shown again. */
     reset() {
       alone = undefined;
+      floor = undefined;
       draw();
     },
     dispose() {

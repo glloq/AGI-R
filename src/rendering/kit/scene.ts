@@ -262,7 +262,7 @@ export class KitLibrary {
     if (cached) return cached;
     // Turned visuals are modelled in their local size, then rotated by the instance.
     const size = visualQuarterTurns(entity) || entity.tilt ? localSize(entity) : [...entity.size] as [number, number, number];
-    const { body, light } = buildKitAsset(asset, { size, color: entity.color, mechanism: entity.mechanism, slope: entity.slope });
+    const { body, light } = buildKitAsset(asset, { size, color: entity.color, mechanism: entity.mechanism, slope: entity.slope, riser: entity.riser, open: entity.open });
     const emissive = clue;
     // Free relief of the body (lot GR-1), except a body drawn whole as a clue light (below).
     if (!emissive || light.triangles) shadeRelief(body, size[1]);
@@ -434,7 +434,7 @@ export class KitLibrary {
       const key = `${asset}|${size.join(',')}|${entity.color}|${entity.slope ?? ''}|${foot}`;
       let geometries = built.get(key);
       if (!geometries) {
-        const { body, light } = buildKitAsset(asset, { size, color: entity.color, slope: entity.slope });
+        const { body, light } = buildKitAsset(asset, { size, color: entity.color, slope: entity.slope, riser: entity.riser, open: entity.open });
         shadeRelief(body, size[1]);
         const bodyGeometry = body.geometry(true);
         if (bodyGeometry && foot) setFoot(bodyGeometry, size[1]);

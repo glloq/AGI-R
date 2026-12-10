@@ -38,7 +38,7 @@ it('coupe un mur réglé à 0 % et applique la transmission des portes ouvertes'
   expect(spatialSoundGain(source, [5, 1, 0], barriers, () => true)).toBe(0);
 });
 
-it('un mur laisse passer 20 % par défaut ; un objet encastré dans un mur n’est pas caché par lui (docs/74, réponse 151)', () => {
+it('un mur laisse passer 20 % par défaut ; un objet encastré dans un mur n’est pas caché par lui (docs/76, réponse 151)', () => {
   const room = roomSchema.parse({ ...base(), entities: [...base().entities, {
     id: 'source', label: 'Source', position: [0, 1, 0], size: [0.2, 0.3, 0.2], color: '#ffffff', solid: false,
   }, {

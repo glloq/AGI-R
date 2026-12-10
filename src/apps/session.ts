@@ -550,6 +550,38 @@ export function startSession(
       wake();
     });
   }
+  /** Labels of the jump aid (edit mode, lot P-1): where each one stands in the room. */
+  let jumpLabels: { element: HTMLElement; at: readonly [number, number, number] }[] = [];
+  let jumpLayer: HTMLElement | undefined;
+  function showJumpLabels(links: readonly { from: readonly [number, number, number]; end: readonly [number, number, number]; color: readonly [number, number, number]; label: string; to: string }[]) {
+    if (!links.length && !jumpLayer) return;
+    if (!jumpLayer) {
+      jumpLayer = document.createElement('div');
+      jumpLayer.className = 'jump-labels';
+      jumpLayer.dataset.jumpLabels = '';
+      host.append(jumpLayer);
+    }
+    jumpLayer.replaceChildren();
+    jumpLabels = links.map(link => {
+      const element = document.createElement('span');
+      element.className = 'jump-label';
+      element.dataset.jumpLabel = link.to;
+      element.textContent = link.label;
+      element.style.borderColor = `rgb(${link.color.map(value => Math.round(value * 255)).join(',')})`;
+      jumpLayer!.append(element);
+      const at = [0, 1, 2].map(k => (link.from[k]! + link.end[k]!) / 2) as unknown as [number, number, number];
+      return { element, at };
+    });
+    placeJumpLabels();
+  }
+  function placeJumpLabels() {
+    const rect = host.getBoundingClientRect();
+    for (const { element, at } of jumpLabels) {
+      const seen = view.projectVisible(at);
+      element.hidden = !seen;
+      if (seen) element.style.transform = `translate(${(seen[0] - rect.left).toFixed(0)}px, ${(seen[1] - rect.top).toFixed(0)}px) translate(-50%, -50%)`;
+    }
+  }
   let terminalUi: TerminalUi | undefined;
   let terminalFov: number | undefined;
   /** During a session the robot's head looks at the screen (replayable `aim` actions). */
@@ -1119,6 +1151,7 @@ export function startSession(
           return;
         }
         drawnSignature = signature;
+        if (jumpLabels.length) placeJumpLabels();
         if (idle) {
           metrics.interrupt();
           resolution.interrupt();
@@ -1578,6 +1611,11 @@ export function startSession(
       ghost: (box?: Parameters<View['setGhost']>[0], valid?: boolean) => view.setGhost(box, valid),
       hide: (ids: ReadonlySet<string>) => view.setHidden(ids),
       links: (segments: Parameters<View['setLinks']>[0]) => view.setLinks(segments),
+      /** Jump aid of the selection (lot P-1): coloured lines, and their labels placed at each drawn frame. */
+      jumps(links: readonly { from: readonly [number, number, number]; end: readonly [number, number, number]; color: readonly [number, number, number]; label: string; to: string }[]) {
+        view.setJumpGuides(links);
+        showJumpLabels(links);
+      },
       gizmo: (mode: 'move' | 'rotate' | 'scale' | undefined, center?: readonly number[], hot?: 'x' | 'y' | 'z') => view.setGizmo(mode, center, hot),
       /** Live room lighting (ambient, key light, contact shadows, reflections). */
       lighting: (lighting: Parameters<View['setLighting']>[0]) => view.setLighting(lighting, world),
@@ -1759,6 +1797,7 @@ export function startSession(
       robotControls.remove();
       announcementHud.dispose();
       ziaAnnouncements?.dispose();
+      jumpLayer?.remove();
       chargeGauge.remove();
       interactButton.remove();
       focusPanel.dispose();

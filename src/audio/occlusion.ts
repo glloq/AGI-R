@@ -6,7 +6,7 @@ type Point = Entity['position'];
 
 /**
  * What a wall or a closed door lets through when the source says nothing (greg, answer 151,
- * docs/74): 20 %, the next room is still faintly heard; an open door lets everything through.
+ * docs/76): 20 %, the next room is still faintly heard; an open door lets everything through.
  */
 export const DEFAULT_SOUND_TRANSMISSION = { wall: 0.2, openDoor: 1 } as const;
 

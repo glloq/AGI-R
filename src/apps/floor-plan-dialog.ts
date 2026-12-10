@@ -544,7 +544,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     const centre = alongX ? inside.x + inside.width / 2 : inside.z + inside.depth / 2;
     const direction = alongX ? (point[0] <= centre ? '+x' : '-x') : (point[1] <= centre ? '+z' : '-z');
     const [x, z] = [fixed(snapTo(point[0], step() / 2)), fixed(snapTo(point[1], step() / 2))];
-    const next = { ...plan, stairs: [...plan.stairs, { id: nextId('escalier', [...whole.stairs, ...plan.stairs]), x, z, direction, width: 1 }] };
+    const next = { ...plan, stairs: [...plan.stairs, { id: nextId('escalier', [...whole.stairs, ...plan.stairs]), x, z, direction, width: 1, steps: 'human' as const }] };
     const issues = checkFloorPlan(withStorey(whole, storey, floorPlanSchema.parse(next))).filter(problem => problem.startsWith('Escalier'));
     if (issues.length) {
       refusal = issues[0]!;
@@ -1423,9 +1423,54 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       const turn = el('button', { type: 'button', textContent: '↻ Quart de tour' });
       turn.dataset.planStairsTurn = '';
       turn.onclick = () => placeStairs([steps.x, steps.z]);
+      // Steps and underside (lots ES-1, ES-2, greg 2026-12-10): checked like the width (a longer flight may no longer fit).
+      const edit = (patch: Partial<typeof steps>) => {
+        const next = { ...plan, stairs: plan.stairs.map(item => (item === steps ? { ...item, ...patch } : item)) };
+        const issues = checkFloorPlan(withStorey(whole, storey, floorPlanSchema.parse(next))).filter(problem => problem.startsWith('Escalier'));
+        if (issues.length) {
+          refusal = issues[0]!;
+          refresh();
+        } else change(next);
+      };
+      const kind = el('select', { ariaLabel: 'Type d’escalier', title: 'Marches humaines (17 cm) : seul le mode humanoïde les monte ; marches du robot (6 cm) : tous les modes, plus long ; cage du tank : une pièce spéciale compacte que le tank replié monte (spirale ou lacets)' });
+      kind.dataset.planStairsSteps = '';
+      kind.append(new Option('humain (humanoïde seul)', 'human'), new Option('du robot (tous les modes)', 'robot'), new Option('cage du tank en spirale', 'spiral'), new Option('cage du tank en lacets', 'switchback'));
+      kind.value = steps.steps ?? 'robot';
+      kind.onchange = () => {
+        const value = kind.value as NonNullable<typeof steps.steps>;
+        // A stairwell needs room before its way in (and its way out above it): moved in by up to 1 m when it lacks it.
+        const fits = (patch: Partial<typeof steps>) => !checkFloorPlan(withStorey(whole, storey, floorPlanSchema.parse({ ...plan, stairs: plan.stairs.map(item => (item === steps ? { ...item, ...patch } : item)) }))).some(problem => problem.startsWith('Escalier'));
+        const sign = steps.direction[0] === '+' ? 1 : -1;
+        const moved = [0, 0.25, 0.5, 0.75, 1].map(shift => (steps.direction[1] === 'x' ? { x: fixed(steps.x + sign * shift) } : { z: fixed(steps.z + sign * shift) }))
+          .find(place => fits({ steps: value, ...place }));
+        edit({ steps: value, ...(moved ?? {}) });
+      };
+      const cage = steps.steps === 'spiral' || steps.steps === 'switchback';
       const inRoom = roomAt(plan, steps.x, steps.z);
-      context.append(heading('Escalier'), el('span', { className: 'hint' }, `${inRoom ? `${inRoom.label}, ` : ''}monte vers ${storeyLabel(whole, storey + 1)}`),
-        group('Largeur', el('label', {}, 'Largeur (m)', width)), group('Sens', el('div', { className: 'floor-plan-actions-grid' }, turn)), deleting('Supprimer l’escalier'));
+      const shape = stairsShape(whole, { ...steps, storey: storey || undefined });
+      const where = `${inRoom ? `${inRoom.label}, ` : ''}monte vers ${storeyLabel(whole, storey + 1)}`;
+      if (cage) {
+        // Stairwells of the tank (lot ES-3, greg 2026-12-10): turns per storey and the hand they turn to.
+        const spiral = steps.steps === 'spiral';
+        const turns = el('select', { ariaLabel: spiral ? 'Tours par étage' : 'Virages', title: spiral ? 'Moins de tours : des volées plus longues, la cage grandit' : 'Moins de virages : des volées plus longues, la cage s’allonge' });
+        turns.dataset.planStairsTurns = '';
+        for (const count of [1, 2, 3, 4]) turns.append(new Option(spiral ? `${count} tour${count > 1 ? 's' : ''}` : `${count} virage${count > 1 ? 's' : ''}`, String(count)));
+        turns.value = String(steps.turns ?? 2);
+        turns.onchange = () => edit({ turns: Number(turns.value) });
+        const hand = el('select', { ariaLabel: 'Sens de rotation' });
+        hand.dataset.planStairsHand = '';
+        hand.append(new Option('à gauche', 'left'), new Option('à droite', 'right'));
+        hand.value = steps.hand ?? 'left';
+        hand.onchange = () => edit({ hand: hand.value as 'left' | 'right' });
+        const size = shape.cage ? `${fixed(shape.cage.rect.width)} × ${fixed(shape.cage.rect.depth)} m` : '';
+        context.append(heading('Cage d’escalier du tank'), el('span', { className: 'hint' }, `${where} · ${size}, ${shape.cage?.flights.length ?? 0} volées`),
+          group('Type', el('label', {}, 'Type', kind), el('label', {}, spiral ? 'Tours par étage' : 'Virages', turns), el('label', {}, 'Tourne', hand)),
+          group('Sens', el('div', { className: 'floor-plan-actions-grid' }, turn)), deleting('Supprimer la cage'));
+      } else {
+        const open = checkbox('Dessous ouvert', steps.open === true, 'planStairsOpen', value => edit({ open: value }), 'Une volée sur une sous-face en pente : R-01 passe dessous là où il y a la place');
+        context.append(heading('Escalier'), el('span', { className: 'hint' }, `${where} · ${fixed(shape.run)} m de long`),
+          group('Marches', el('label', {}, 'Type', kind), open), group('Largeur', el('label', {}, 'Largeur (m)', width)), group('Sens', el('div', { className: 'floor-plan-actions-grid' }, turn)), deleting('Supprimer l’escalier'));
+      }
     } else if (inner) {
       const length = partitionBoxes(plan, inner).reduce((sum, box) => sum + Math.max(box.width, box.depth), 0);
       trash.title = 'Supprimer le mur intérieur (Suppr)';

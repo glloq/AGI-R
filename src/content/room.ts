@@ -598,7 +598,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 250, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 87;
+export const ROOM_SCHEMA_VERSION = 89;
 /** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
 export const MAX_LEVEL_PALETTE = 16;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
@@ -778,6 +778,20 @@ export const floorPlanSchema = z.strictObject({
     id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(1))), x: coordinate, z: coordinate,
     direction: z.enum(['+x', '-x', '+z', '-z']),
     width: z._default(num(0.8, 2), 1),
+    /**
+     * Steps (v87, lot ES-2, greg 2026-12-10): `human` (17 cm, only the humanoid climbs them; a
+     * human slope, shorter) or `robot` (6 cm, every mode). Absent: robot, as before.
+     */
+    steps: z.optional(z.enum(['robot', 'human', 'spiral', 'switchback'])),
+    /**
+     * A stairwell of the tank (v88, lot ES-3, docs/74): `spiral` or `switchback` in `steps`, entered
+     * at (x, z) towards `direction`; `turns` per storey (spiral turns, or U-turns: 2 when absent),
+     * turning to the left or `right` (`hand`).
+     */
+    turns: z.optional(z.int().check(z.minimum(1), z.maximum(4))),
+    hand: z.optional(z.enum(['left', 'right'])),
+    /** Open underneath (v87, lot ES-1): R-01 passes under the flight where it is high enough. */
+    open: z.optional(z.boolean()),
   })).check(z.maxLength(4)), []),
   /** Light of the whole level: ambient level, and whether the generated lights cast shadows. */
   ambience: z.optional(z.strictObject({ level: z._default(num(0, 2), 0.9), shadows: z._default(z.boolean(), false) })),
@@ -995,6 +1009,16 @@ export const roomDocumentSchema = z.strictObject({
      */
     shape: z.optional(z.enum(['box', 'ramp', 'stairs'])),
     slope: z.optional(z.enum(['+x', '-x', '+z', '-z'])),
+    /**
+     * Stairs (v87, lot ES-2, greg 2026-12-10): the height of each step, 6 cm when absent (the tank
+     * climbs them); over a step (7 cm), human steps that only the humanoid climbs (17 cm).
+     */
+    riser: z.optional(num(0.03, 0.2)),
+    /**
+     * Ramp or stairs open underneath (v87, lot ES-1): a flight on a sloped underside; R-01 passes
+     * under it where its head clears that underside. Absent: a full block down to the floor.
+     */
+    open: z.optional(z.boolean()),
     /**
      * Quarter turns around Y (visual only). `size` always stays the world-axis box used for
      * collisions: rotating an entity swaps its width and depth instead of tilting its collider.
