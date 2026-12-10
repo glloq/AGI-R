@@ -59,8 +59,7 @@ export const LIGHT_STYLES = { ceiling: 'plafonniers', bulb: 'ampoules', strip: '
 export const floorPlanMarkup = `
   <dialog class="studio-modal floor-plan" data-floor-plan aria-label="Plan d’étage">
     <header class="floor-plan-head">
-      <h2>Plan d’étage</h2>
-      <div class="floor-plan-storeys" role="group" aria-label="Étages" data-plan-storeys></div>
+      <label class="floor-plan-name" title="Nom de la salle (son titre dans le Lab et le jeu)"><span class="visually-hidden">Nom</span><input data-plan-title maxlength="60" value="Plan d’étage" aria-label="Nom de la salle"></label>
       <span class="floor-plan-head-tools">
         <button type="button" class="icon-button has-icon" data-plan-undo aria-label="Annuler" title="Annuler (Ctrl+Z)">${icon('undo')}</button>
         <button type="button" class="icon-button has-icon" data-plan-redo aria-label="Rétablir" title="Rétablir (Ctrl+Y)">${icon('redo')}</button>
@@ -149,7 +148,7 @@ export const floorPlanMarkup = `
       </div>
     </div>
     <footer class="floor-plan-foot">
-      <label class="floor-plan-inline">Nom <input data-plan-title maxlength="60" value="Plan d’étage"></label>
+      <div class="floor-plan-storeys" role="group" aria-label="Étages" data-plan-storeys></div>
       <output data-plan-summary></output>
       <span class="floor-plan-actions">
         <button type="button" data-plan-create>Créer la salle</button>

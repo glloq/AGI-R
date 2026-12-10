@@ -11,6 +11,15 @@
 - Tests : typecheck, lint, unitaires en entier (303 fichiers) ; `tests/maps.test.ts` (3 parties jouées : variantes à l'export et au plan redessiné, ventilation et murs, haut-parleur de ZIA), `tests/sound-level.test.ts` (20 %, objet encastré, murs par structure), `tests/zia-screens.test.ts`.
 - Limite vue avec Complexe : un plancher ne coupe pas le son (seuls murs, linteaux et portes) ; la ventilation s'entend dans l'accueil dessous. À traiter avec SO-8.
 - Reste (docs/76) : SO-3 barre et placement communs avec Construire, SO-4 découpe de l'atelier, SO-5 bips de ZIA, SO-6 variantes dans la logique, SO-8 vieux PC et budgets du moniteur, SO-9 tests navigateur ; après CO-4 et CO-3.
+
+## Plan 2D : conduits modifiables partout (lot PL-27, retour de greg du 2026-12-10)
+
+- Cause principale : sur un étage qui a un escalier (le rez-de-chaussée de Complexe), chaque modification du plan était vérifiée sans l'étage du dessus, donc refusée (« il n'y a pas d'étage au-dessus ») : conduit, embranchement, point déplacé, réglages de la fiche. L'escalier est maintenant vérifié avec le bâtiment entier seulement (`problemOf` de `floor-plan-ops.ts`).
+- Un bout de conduit tracé loin de toute pièce devient une impasse (au lieu d'un refus) ; une impasse garde « Impasse » quand on change le conduit (hauteur, points, ventilateurs) ; un conduit de l'étage reste à son étage (`setDuctLayout` travaille sur l'étage du conduit dans le bâtiment entier).
+- Un conduit se déplace en entier à la Main (le prendre ailleurs que sur ses points) : `moveDuct`, l'arrivée des téléportations suit.
+- Jumeaux d'une téléportation : hauteur, hauteur de pose, habillage et lumière passent aux conduits reliés (`linkedDucts`, `restyleDuct`) ; avant, l'inspecteur 3D refusait (« le saut se verrait ») en laissant la case cochée. Un refus redessine maintenant l'inspecteur. « Modifier dans le plan » ouvre l'étage de l'élément.
+- Disposition (greg) : le nom de la salle en haut à gauche, comme un titre modifiable ; les étages en bas à gauche.
+- Tests : `tests/floor-plan-duct-edits.test.ts`, `tests/e2e/floor-plan-duct-edits.spec.ts` (sur Complexe), suites unitaires entières.
 ## Cage d'escalier du tank : spirale et lacets (lot ES-3) (2026-12-10, réponses 162, 165, 167)
 
 - Schéma **v88** (`toV88`, identité) : `floorPlan.stairs[].steps` prend aussi `spiral` et `switchback` (cage du tank), `.turns` (1 à 4, 2 par défaut) et `.hand` (`left`/`right`).

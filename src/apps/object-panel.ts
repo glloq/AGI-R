@@ -25,7 +25,7 @@ import { applyFloorPlan, applyRoomTheme, editLamp, LAMP_LOOK_SPECS, leadsNowhere
 import { PILLAR_LOOKS, ROOM_THEMES, type PillarShape, type RoomTheme } from '../content/floor-plan-data';
 import { clampDuctHeight, DUCT_ELEVATIONS, DUCT_FIT_TEXT, DUCT_HEIGHTS, DUCT_LOOKS, ductClimbs, ductElevation, ductFit, ductLevels, ductHeight, ductLook, type DuctLook } from '../content/floor-plan-ducts';
 import { planElementLabel, planElementOf, type PlanElement } from '../content/floor-plan-element';
-import { setDuctLayout } from '../content/floor-plan-ops';
+import { restyleDuct, setDuctLayout } from '../content/floor-plan-ops';
 import { lampPicker } from './plan/lamp-picker';
 import { doorPicker } from './plan/door-picker';
 import { formSection } from './form-panel';
@@ -807,8 +807,11 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       try {
         const next = make(current.floorPlan);
         if (next && editor.commitPlan(applyFloorPlan(current, next as never), entity.id)) editor.report(`${done} (Ctrl+Z pour revenir).`);
+        else void render(true);
       } catch (error) {
         editor.report(error instanceof Error ? error.message : String(error));
+        // Refused: the fields show the plan as it stays (a box ticked for nothing misled greg, 2026-12-10).
+        void render(true);
       }
     };
     const open = el('button', { type: 'button', className: 'inspector-open-meshes', title: 'Ouvrir le plan d’étage sur cet élément, choisi' },
@@ -917,13 +920,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       const dress = el('select', {});
       dress.dataset.planDuctLook = '';
       for (const [id, info] of Object.entries(DUCT_LOOKS)) dress.add(new Option(info.label, id, false, ductLook(duct) === id));
-      const restyle = (patch: { look?: DuctLook; light?: boolean }, what: string) => commitPlan(current => ({ ...current, ducts: current.ducts.map(item => {
-        if (item.id !== duct.id) return item;
-        const next = { ...item, ...patch };
-        if (next.look === 'alu') delete next.look;
-        if (!next.light) delete next.light;
-        return next;
-      }) }), what);
+      // Its twins (joined by a teleport) take the same look (greg 2026-12-10).
+      const restyle = (patch: { look?: DuctLook; light?: boolean }, what: string) => commitPlan(current => restyleDuct(current, duct.id, patch), what);
       dress.onchange = () => restyle({ look: dress.value as DuctLook }, 'Habillage du conduit changé');
       const glow = el('input', { type: 'checkbox', checked: Boolean(duct.light) });
       glow.dataset.planDuctLight = '';
