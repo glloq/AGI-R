@@ -2,8 +2,8 @@
 
 Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers source (pas de la documentation). Ne pas modifier à la main.
 
-- 557 modules TypeScript, 133683 lignes.
-- Arêtes entre modules : 1733 statiques, 165 dynamiques (`import()`), 575 de types seuls (effacées au build).
+- 557 modules TypeScript, 133822 lignes.
+- Arêtes entre modules : 1734 statiques, 166 dynamiques (`import()`), 575 de types seuls (effacées au build).
 - Cycles d’imports statiques : **0**.
 - Frontières de couches franchies : **0**.
 
@@ -12,18 +12,18 @@ Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers so
 ```mermaid
 flowchart LR
   racine["(racine)<br/>2 modules · 89 lignes"]
-  apps["apps<br/>160 modules · 47494 lignes"]
+  apps["apps<br/>160 modules · 47569 lignes"]
   audio["audio<br/>2 modules · 209 lignes"]
-  content["content<br/>175 modules · 34923 lignes"]
+  content["content<br/>175 modules · 34975 lignes"]
   core["core<br/>11 modules · 1186 lignes"]
   geometry["geometry<br/>13 modules · 3834 lignes"]
   loading["loading<br/>20 modules · 1102 lignes"]
-  rendering["rendering<br/>112 modules · 29520 lignes"]
+  rendering["rendering<br/>112 modules · 29532 lignes"]
   runtime["runtime<br/>62 modules · 15326 lignes"]
   racine -->|1 · 7 dyn.| apps
   racine -->|4 · 1 dyn.| loading
   apps -->|3| audio
-  apps -->|414 · 13 dyn. · 111 types| content
+  apps -->|415 · 14 dyn. · 111 types| content
   apps -->|13 · 1 types| core
   apps -->|15 · 3 types| geometry
   apps -->|13 · 36 dyn. · 6 types| loading
@@ -51,7 +51,7 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | (racine) | apps | 1 | 7 | 0 |
 | (racine) | loading | 4 | 1 | 0 |
 | apps | audio | 3 | 0 | 0 |
-| apps | content | 414 | 13 | 111 |
+| apps | content | 415 | 14 | 111 |
 | apps | core | 13 | 0 | 1 |
 | apps | geometry | 15 | 0 | 3 |
 | apps | loading | 13 | 36 | 6 |
@@ -75,12 +75,12 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 
 | Entrée | Fichier | Modules | Lignes | Atteint three |
 |---|---|---|---|---|
-| game | `game.ts` | 190 | 36170 | oui |
-| player | `apps/play.ts` | 193 | 39017 | oui |
-| lab | `apps/lab.ts` | 204 | 41381 | oui |
-| studio2d | `apps/studio.ts` | 82 | 17426 | oui |
-| benchmark | `apps/benchmark.ts` | 174 | 34787 | oui |
-| session | `apps/session.ts` | 170 | 34198 | oui |
+| game | `game.ts` | 190 | 36171 | oui |
+| player | `apps/play.ts` | 193 | 39025 | oui |
+| lab | `apps/lab.ts` | 204 | 41397 | oui |
+| studio2d | `apps/studio.ts` | 82 | 17438 | oui |
+| benchmark | `apps/benchmark.ts` | 174 | 34788 | oui |
+| session | `apps/session.ts` | 170 | 34199 | oui |
 | boot | `main.ts` | 6 | 408 | non |
 
 ## Modules les plus gros
@@ -95,8 +95,8 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | `apps/automation-editor/reactions-panel.ts` | 1667 | 24 | 1 |
 | `apps/animation-editor/index.ts` | 1596 | 32 | 1 |
 | `apps/object-panel.ts` | 1525 | 29 | 1 |
-| `content/floor-plan.ts` | 1465 | 7 | 15 |
-| `apps/floor-plan-dialog.ts` | 1421 | 18 | 1 |
+| `content/floor-plan.ts` | 1470 | 7 | 15 |
+| `apps/floor-plan-dialog.ts` | 1464 | 19 | 1 |
 | `content/room.ts` | 1411 | 18 | 54 |
 | `runtime/terminal-engine.ts` | 1361 | 3 | 2 |
 | `apps/automation-editor/index.ts` | 1234 | 23 | 1 |
@@ -106,7 +106,7 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | `runtime/animation/engine.ts` | 980 | 3 | 3 |
 | `content/terminals.ts` | 957 | 6 | 21 |
 | `apps/tube-tool.ts` | 943 | 9 | 1 |
-| `content/asset-kit.ts` | 926 | 0 | 29 |
+| `content/asset-kit.ts` | 927 | 0 | 29 |
 | `apps/mesh-editor/inspector.ts` | 901 | 10 | 1 |
 | `apps/animation-editor/gesture-pane.ts` | 877 | 18 | 1 |
 | `apps/mesh-editor/index.ts` | 865 | 25 | 1 |
@@ -141,7 +141,7 @@ Aucun.
 
 Aucune.
 
-## Imports dynamiques (165)
+## Imports dynamiques (166)
 
 - `apps/active-kit.ts ⇢ rendering/kit/pack.ts`
 - `apps/active-kit.ts ⇢ rendering/kit/pack.ts`
@@ -153,6 +153,7 @@ Aucune.
 - `apps/entity-fields.ts ⇢ loading/pictures.ts`
 - `apps/entity-fields.ts ⇢ loading/pictures.ts`
 - `apps/entity-fields.ts ⇢ loading/pictures.ts`
+- `apps/equipment-side.ts ⇢ content/poster-library.ts`
 - `apps/focus-panels.ts ⇢ loading/pictures.ts`
 - `apps/interaction-focus.ts ⇢ apps/focus-panels.ts`
 - `apps/interaction-focus.ts ⇢ apps/focus-panels.ts`

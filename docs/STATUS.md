@@ -12,6 +12,18 @@
 - Réponse 67 (carte) : `lampPerSecond` par défaut 0,5 → 0,02 : sur la batterie de la capsule (30), lampe normale 25 min, forte 10 min. Les niveaux qui fixent leur valeur la gardent.
 - Vérifications : typecheck, lint, unitaires en entier, `lampe-puissance.spec.ts`.
 
+
+## Prises murales en décor et affiches du jeu dans le rail (2026-12-10, points 74 et 75)
+
+- « Électrique » montre un groupe « Décor mural » : prise murale (nouvel élément du kit, `kit:wall-outlet`, quelques triangles), prises industrielles, multiprise, boîte de dérivation, tableau électrique ; ajoutés au centre de la vue, décor seulement (greg, point 74).
+- « Affiches et papiers » : « Affiches du jeu » liste les 60 affiches du dépôt (vignettes chargées à l'ouverture, hors du jeu) ; un clic pose l'affiche au mur à sa proportion (`poster:<nom>:<l>x<h>` dans `createPiece`, décor `texture` `img-poster-…`).
+- Tests : `construire-equipements.spec.ts` (affiches du jeu, décor mural).
+
+## Lots CO-5 et CO-4 (première partie) : industrie et plateformes dans le rail de Tracés (2026-12-10)
+
+- Famille « Industrie » : convoyeur, cellule de bras, bras d'atelier (décor), caisse à pousser ; la liste donne la vitesse et l'axe de chaque convoyeur (« 0,6 m/s selon x, arrêté »), les bras, robots mobiles et caisses, avec leurs commandes (« Tourne seul, sans commande » sinon).
+- Famille « Plateformes » : ascenseur, rampe, caillebotis, passerelle ; la liste donne la course de chaque ascenseur (« Monte de 0,8 m, sur commande »). Le reste de CO-4 (ressorts, toboggans, pièges, tapis pour les sauts) demande la physique du déplacement : étude à part.
+- Plus aucune famille grisée dans le rail. Studio seulement, sans changement de schéma.
 ## Plan 2D : fiches de tous les éléments dans le menu de gauche (lot PL-26b) (2026-12-10)
 
 Fiche : [docs/57](57-refonte-plan-2d.md) § 2.5. Réponses de greg 94 (fiches d'abord) et 95 (aide sur 2 lignes).

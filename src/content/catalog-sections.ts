@@ -128,7 +128,7 @@ export const catalogFamilies: readonly CatalogFamily[] = [
         'kit:storage-rack', 'kit:cable-reel', kits('jerrycan', 'gas-bottle'), 'kit:soldering-station', 'kit:magnifier-lamp', kits('multimeter', 'oscilloscope'), kits('card-rack', 'circuit-card'), 'kit:power-strip', 'kit:cable-coil',
       ] },
       { id: 'technique', label: 'Électricité et machines', items: [
-        'kit:generator', 'kit:transformer', 'kit:battery-rack', 'kit:ups-unit', kits('breaker-panel', 'junction-box'), 'kit:electric-meter', 'kit:disconnect-switch', 'kit:industrial-socket', 'kit:patch-panel',
+        'kit:generator', 'kit:transformer', 'kit:battery-rack', 'kit:ups-unit', kits('breaker-panel', 'junction-box'), 'kit:electric-meter', 'kit:disconnect-switch', 'kit:industrial-socket', 'kit:wall-outlet', 'kit:patch-panel',
         kits('server-rack', 'tape-drive'), 'kit:tank', 'kit:compressor', 'kit:pump', 'kit:boiler', 'kit:valve', 'kit:pressure-gauge', 'kit:belt-drive', 'kit:electric-winch', 'kit:chain-hoist',
         'kit:motorized-valve', 'kit:centrifugal-fan', 'kit:cam-timer', 'kit:mechanical-counter',
       ] },

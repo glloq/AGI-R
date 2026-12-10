@@ -92,3 +92,26 @@ describe('Écrans et machines (CO-2)', () => {
     expect(equipmentOf(lab as never, 'machine')[0]!.detail).toBe('SYSTÈME PRÊT · > attente du badge_');
   });
 });
+
+describe('Industrie et plateformes (CO-5, CO-4)', () => {
+  it('un convoyeur dit sa vitesse et son axe, un ascenseur sa course ; les commandes comptent', () => {
+    const shop = {
+      entities: [
+        { id: 'belt', label: 'Convoyeur', mechanism: { type: 'conveyor', axis: 'z', speed: -0.6, on: false } },
+        { id: 'arm', label: 'Bras', model: 'robot-arm' },
+        { id: 'lift', label: 'Ascenseur', mechanism: { type: 'elevator', mode: 'signal', travel: 1.2 } },
+        { id: 'grate', label: 'Caillebotis', model: 'floor-grating' },
+        { id: 'switch', label: 'Interrupteur', mechanism: { type: 'switch' } },
+      ],
+      links: [{ from: 'switch', to: 'lift' }],
+    };
+    const industry = equipmentOf(shop as never, 'industry');
+    expect(industry.map(item => item.id)).toEqual(['belt', 'arm']);
+    expect(industry[0]!.detail).toBe('0,6 m/s selon z, arrêté');
+    expect(equipmentTie(industry[0]!, 'industry')).toBe('Tourne seul, sans commande');
+    const platforms = equipmentOf(shop as never, 'platform');
+    expect(platforms.map(item => item.id)).toEqual(['lift', 'grate']);
+    expect(platforms[0]!.detail).toBe('Monte de 1,2 m, sur commande');
+    expect(equipmentTie(platforms[0]!, 'platform')).toBe('Relié : 1 fil');
+  });
+});
