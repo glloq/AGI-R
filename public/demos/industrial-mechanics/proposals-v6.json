@@ -1,0 +1,200 @@
+{
+  "schemaVersion": 1,
+  "scope": "research-prototypes-only",
+  "catalogue": "catalogue-v6.html",
+  "proposals": [
+    {
+      "id": 1,
+      "name": "SCARA industriel compact",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated",
+      "triangles": 344,
+      "commands": 4
+    },
+    {
+      "id": 2,
+      "name": "Bras anthropomorphe à trois pivots",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated",
+      "triangles": 264,
+      "commands": 4
+    },
+    {
+      "id": 3,
+      "name": "Bras hydraulique à flèche oscillante",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated",
+      "triangles": 484,
+      "commands": 4
+    },
+    {
+      "id": 4,
+      "name": "Robot polaire à bras télescopique",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated",
+      "triangles": 320,
+      "commands": 4
+    },
+    {
+      "id": 5,
+      "name": "Robot compact repliable en Z",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated",
+      "triangles": 388,
+      "commands": 4
+    },
+    {
+      "id": 6,
+      "name": "Robot à pantographe radial",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated",
+      "triangles": 680,
+      "commands": 4
+    },
+    {
+      "id": 7,
+      "name": "Robot mural télescopique orientable",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated",
+      "triangles": 380,
+      "commands": 4
+    },
+    {
+      "id": 8,
+      "name": "Potence mobile à double articulation",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated",
+      "triangles": 444,
+      "commands": 4
+    },
+    {
+      "id": 9,
+      "name": "Robot vertical à fourche extensible",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated",
+      "triangles": 132,
+      "commands": 3
+    },
+    {
+      "id": 10,
+      "name": "Robot mural à bras repliable double",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated",
+      "triangles": 428,
+      "commands": 3
+    },
+    {
+      "id": 11,
+      "name": "Robot parallèle à trois coulisses",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated",
+      "triangles": 420,
+      "commands": 3
+    },
+    {
+      "id": 12,
+      "name": "Robot parallèle Delta vertical",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated",
+      "triangles": 636,
+      "commands": 2
+    },
+    {
+      "id": 13,
+      "name": "AGV à mât télescopique",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated",
+      "triangles": 260,
+      "commands": 4
+    },
+    {
+      "id": 14,
+      "name": "AGV à bras SCARA",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated",
+      "triangles": 484,
+      "commands": 4
+    },
+    {
+      "id": 15,
+      "name": "Robot mobile à plateau ciseaux",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated",
+      "triangles": 676,
+      "commands": 2
+    },
+    {
+      "id": 16,
+      "name": "Robot double bras opposés",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated",
+      "triangles": 644,
+      "commands": 4
+    },
+    {
+      "id": 17,
+      "name": "Robot à tourelle et outils interchangeables",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated",
+      "triangles": 276,
+      "commands": 3
+    },
+    {
+      "id": 18,
+      "name": "Banc dynamique R-01 sur plateforme 3 points",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated",
+      "triangles": 512,
+      "commands": 3
+    }
+  ],
+  "sharedReferences": 33,
+  "newPieceReferences": 0,
+  "verification": {
+    "environment": "Chromium Canvas fallback",
+    "cycleSamples": 1818,
+    "manualGridSamples": 7550,
+    "numericErrors": 0,
+    "observedJsErrors": 0,
+    "collisionValidation": false,
+    "hardwareQualification": false,
+    "webglQualification": false
+  },
+  "limitations": "Prescribed motion; carried cubes are fixed visual witnesses, not physical grip. Some joint orientations and hydraulic cylinder strokes are schematic. R-01 proxy is attached to platform; acceleration, friction, slip and tipping physics not simulated. Suspended telescopic deferred. V4 and V5 geometry status unchanged."
+}
