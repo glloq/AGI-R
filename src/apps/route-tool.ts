@@ -12,6 +12,8 @@ import { FLOOR_LINE_ICON, mountFloorLineTool, type FloorLineHost } from './floor
 import { barrierPicture, glowPicture } from './barrier-pictures';
 import { icon } from './icons';
 import { mountTubeTool, type TubeProfile } from './tube-tool';
+import { mountEquipmentSide, type EquipmentHost } from './equipment-side';
+import { EQUIPMENT, type EquipmentFamily } from '../content/equipment';
 import './route-window.css';
 
 type Guide = Parameters<FloorLineHost['guides']>[0][number];
@@ -20,7 +22,7 @@ export type RouteProfile = 'floor-line' | TubeProfile;
 type Method = 'draw' | 'connect';
 
 /** What « Tracé » needs of the editor: the floor-line tool's needs, and the surfaces tubes are laid on. */
-export interface RouteHost extends FloorLineHost {
+export interface RouteHost extends FloorLineHost, EquipmentHost {
   surfaces(): readonly Entity[];
   /** A tool card or a model of the side panel (lot TR-5): turn the editor's « line » tool on and draw it. */
   draw?(asset: RouteAsset, presetId: string): void;
@@ -63,11 +65,11 @@ const TOOL_PICTURES: Record<RouteAsset, string> = {
  * Families to come in the same rail (greg 2026-12-10, docs/67 CO-1 to CO-9): shown greyed, not usable yet.
  */
 const g = (body: string) => svg(`<g fill="none" stroke="#c9d1d6" stroke-width="3" stroke-linejoin="round">${body}</g>`);
-const SOON: readonly (readonly [string, string])[] = [
+const SOON: readonly (readonly [string, string, EquipmentFamily?])[] = [
   ['Affiches et papiers', g('<rect x="22" y="4" width="28" height="36"/><path d="M28 14 H44 M28 22 H44 M28 30 H38"/>')],
   ['Écrans et machines', g('<rect x="14" y="6" width="44" height="26" rx="2"/><path d="M28 38 H44 M36 32 V38"/>')],
-  ['Haut-parleurs', g('<path d="M16 16 H26 L38 6 V38 L26 28 H16 Z"/><path d="M46 14 Q54 22 46 30"/>')],
-  ['Caméras', g('<rect x="12" y="14" width="34" height="18" rx="2"/><path d="M46 20 L60 13 V33 L46 26"/>')],
+  ['Haut-parleurs', g('<path d="M16 16 H26 L38 6 V38 L26 28 H16 Z"/><path d="M46 14 Q54 22 46 30"/>'), 'speaker'],
+  ['Caméras', g('<rect x="12" y="14" width="34" height="18" rx="2"/><path d="M46 20 L60 13 V33 L46 26"/>'), 'camera'],
   ['Objets à collecter', g('<path d="M22 16 H50 L46 40 H26 Z"/><path d="M28 16 V12 A8 8 0 0 1 44 12 V16"/>')],
   ['Plateformes', g('<rect x="8" y="24" width="56" height="8"/><path d="M16 24 V14 H56 V24"/>')],
 ];
@@ -179,7 +181,9 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
   side.innerHTML = `
     <div class="route-side-top"><div class="route-rail" role="group" aria-label="Outils de tracé">${ASSETS.map(([asset]) =>
       `<button type="button" class="route-rail-button" data-route-tool="${asset}" aria-label="${TOOL_NAMES[asset]}" title="${TOOL_NAMES[asset]} : ${TOOL_HELP[asset]}">${TOOL_PICTURES[asset]}</button>`).join('')}
-      <hr class="route-rail-sep">${SOON.map(([name, picture]) => `<button type="button" class="route-rail-button route-rail-soon" data-route-soon disabled aria-label="${name} (bientôt)" title="Bientôt : ${name}">${picture}</button>`).join('')}</div>
+      <hr class="route-rail-sep">${SOON.map(([name, picture, family]) => family
+        ? `<button type="button" class="route-rail-button" data-route-equipment="${family}" aria-label="${name}" title="${name} : ${EQUIPMENT[family].help}">${picture}</button>`
+        : `<button type="button" class="route-rail-button route-rail-soon" data-route-soon disabled aria-label="${name} (bientôt)" title="Bientôt : ${name}">${picture}</button>`).join('')}</div>
     <div class="route-side-main">
       <h3 class="route-family" data-route-family></h3>
       <div class="route-free" role="group" aria-label="Tracer sans modèle">
@@ -195,14 +199,25 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     if (host.draw) host.draw(chosen, presetId);
     else api.start(chosen, presetId);
   };
+  // Speakers and cameras (lots CO-7, CO-8): their own part of the side, the route tool off.
+  let equipment: EquipmentFamily | undefined;
+  const equipmentSide = mountEquipmentSide(host);
+  sq<HTMLElement>('.route-side-main').append(equipmentSide.element);
+  for (const button of side.querySelectorAll<HTMLButtonElement>('[data-route-equipment]')) button.onclick = () => {
+    equipment = button.dataset.routeEquipment as EquipmentFamily;
+    if (active) host.leave();
+    renderSide();
+  };
   // Tool on: a card switches the tool as the window's icons do (the method stays); off: it turns it on.
   for (const button of side.querySelectorAll<HTMLButtonElement>('[data-route-tool]')) button.onclick = () => {
+    equipment = undefined;
     const chosen = button.dataset.routeTool as RouteAsset;
     if (!active) return draw(chosen);
     switchTo(profileOf(chosen));
   };
   // « Tracé libre » and « Relier » (lot TR-11): the tool shown, with its last settings, in that method.
   for (const button of side.querySelectorAll<HTMLButtonElement>('[data-route-free]')) button.onclick = () => {
+    equipment = undefined;
     if (!active) draw(asset());
     win.body.querySelector<HTMLButtonElement>(`[data-route-method="${button.dataset.routeFree}"]`)?.click();
   };
@@ -367,7 +382,17 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     // A painted band (lot TR-7b) belongs to « Marquage », though the barriers' tool draws it.
     const paint = profile === 'barrier' && (tubes.settings as { kind?: string }).kind === 'paint';
     const shownAsset = paint ? 'marking' : asset();
+    // The route tool turned on (key T, a model) shows the routes again.
+    if (active) equipment = undefined;
     for (const button of side.querySelectorAll<HTMLButtonElement>('[data-route-tool]')) button.setAttribute('aria-pressed', String(active && button.dataset.routeTool === shownAsset));
+    for (const button of side.querySelectorAll<HTMLButtonElement>('[data-route-equipment]')) button.setAttribute('aria-pressed', String(button.dataset.routeEquipment === equipment));
+    for (const part of side.querySelectorAll<HTMLElement>('.route-free, .route-side-main > .route-models, .route-side > .route-list')) part.hidden = equipment !== undefined;
+    equipmentSide.element.hidden = equipment === undefined;
+    if (equipment) {
+      familyTitle.textContent = EQUIPMENT[equipment].name;
+      equipmentSide.render(room, equipment);
+      return;
+    }
     // The preset whose look is that of the chosen route, or of the next one.
     const settingsOf = (item: RoutePreset) => (item.asset === 'marking' ? (profile === 'floor-line' ? lines.settings : {}) : profile === 'floor-line' ? {} : tubes.settings) as Record<string, unknown>;
     const matches = (item: RoutePreset) => {

@@ -1,5 +1,11 @@
 # État du prototype AGI-R
 
+## Lots CO-7 et CO-8 : haut-parleurs et caméras dans le rail de Tracés (2026-12-10)
+
+- Feuille de route docs/67, en autonomie pendant l'absence de greg (« même rail », réponse 57). Les familles « Haut-parleurs » et « Caméras » du rail sont actives ; affiches, écrans, objets et plateformes restent grisés.
+- Une famille montre : une phrase d'aide, ses modèles (haut-parleur mural, pavillon, plafonnier, interphone ; caméra orientable), ajoutés au centre de la vue comme un clic du catalogue, puis la liste de la salle : nom, message du haut-parleur, liens à la logique (« Relié : 2 fils, 1 réaction », sinon « Seulement quand R-01 appuie sur E » ou « Ne commande rien encore »). Un clic choisit l'objet ; « ⚡ » ouvre « Automatiser » sur une nouvelle réaction qui le commande (haut-parleur) ou qu'elle déclenche (caméra).
+- Code : src/content/equipment.ts (liste et liens, testée), src/apps/equipment-side.ts. Studio seulement, aucun coût pour le jeu ; aucun changement de schéma. Tests : tests/equipment.test.ts, tests/e2e/construire-equipements.spec.ts.
+
 ## Lot TR-11 : panneau Tracés compact, rail d'outils (2026-12-10)
 
 - Demande de greg (2026-12-10, 3 h 36) : icônes beaucoup trop grosses, outils en libre, place pour les éléments à venir. Maquette : /mnt/project-files/maquettes/traces-panneau-compact.png ; réponses 54 à 57 : rail vertical à gauche, « Tracé libre » oui, familles à venir en gris dès maintenant, même rail.

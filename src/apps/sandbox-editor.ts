@@ -124,6 +124,8 @@ export interface EditorHost {
   openMeshes?(entity: Entity): void;
   /** The route tool was turned on: the catalogue shows « Tracés » (its tools, models and list; lot TR-5). */
   routesOpened?(): void;
+  /** Adds a catalogue item at the view centre (the rail's speakers and cameras, lots CO-7 and CO-8). */
+  addItem?(value: string): void;
 }
 
 /**
@@ -270,6 +272,10 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     leave: () => setTool('select'),
     draw: (asset, presetId) => drawRoute(asset, presetId),
     opened: () => host.routesOpened?.(),
+    // Speakers and cameras of the rail (lots CO-7, CO-8).
+    add: value => host.addItem?.(value),
+    select: id => { setTool('select'); select(id); },
+    automate: (id, next) => { setTool('select'); select(id); host.reactions?.({ create: next }); },
   });
   function drawRoute(asset: 'marking' | 'cable' | 'pipe' | 'barrier' | 'glow', presetId: string) {
     if (!editing()) return;
