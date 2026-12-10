@@ -1,11 +1,7 @@
 import type { Entity } from '../content/room';
+import { ACTION_SOUNDS, type ActionSound, type Cue, type CueAssignment, type SoundKey, type VariantId } from '../content/sound-cues';
 
-/**
- * Sound cues of the engine, chosen by mechanism type (never by room): what the robot touches
- * answers with a short synthesized sound. Pure: the session decides when, the player how.
- */
-export const CUES = ['click', 'door-open', 'door-close', 'unlock', 'success', 'error', 'thud', 'insert', 'lift', 'detect', 'shutter', 'lamp', 'hop', 'chime'] as const;
-export type Cue = typeof CUES[number];
+export { ACTION_SOUNDS, CUES, type ActionSound, type Cue, type CueAssignment, type SoundKey, type VariantId } from '../content/sound-cues';
 
 type Signal = boolean | number;
 
@@ -47,21 +43,6 @@ export function cueForSignal(entity: Entity | undefined, value: Signal): Cue | u
   }
 }
 
-export const ACTION_SOUNDS = {
-  'grip-ok': 'click',
-  'grip-error': 'error',
-  jump: 'hop',
-  photo: 'shutter',
-  push: 'thud',
-  pickup: 'insert',
-  'console-error': 'error',
-  'console-disk': 'insert',
-  'console-ok': 'click',
-  'control-error': 'error',
-  'answer-error': 'error',
-} as const satisfies Record<string, Cue>;
-
-export type ActionSound = keyof typeof ACTION_SOUNDS;
 type SoundedAction = { type: string; entity?: string; op?: string };
 
 export function actionSoundEvent(action: SoundedAction, result: unknown, entity: Entity | undefined): ActionSound | undefined {
@@ -84,10 +65,6 @@ export function cueForAction(action: SoundedAction, result: unknown, entity: Ent
   const event = actionSoundEvent(action, result, entity);
   return event && ACTION_SOUNDS[event];
 }
-
-export type VariantId = `son-${string}`;
-export type SoundKey = Cue | VariantId;
-export type CueAssignment = SoundKey | 'silent';
 
 export function isVariant(id: SoundKey): id is VariantId {
   return id.startsWith('son-');

@@ -4,7 +4,7 @@ import { ACTION_SOUNDS, resolvedActionSound, type ActionSound } from '../../audi
 import { soundGainAt } from '../../audio/reach';
 import { soundBarriers, spatialSoundGain } from '../../audio/occlusion';
 import { synthControls } from './synth-controls';
-import { MAX_SOUND_REACH, MIN_SOUND_REACH } from '../../audio/reach';
+import { MAX_SOUND_REACH, MIN_SOUND_REACH } from '../../content/sound-cues';
 import { audioCost, MAX_AUDIO_SETTINGS_KIB } from '../../content/resources/audio-cost';
 import { designBudget, designProfileOf } from '../../content/resources/budgets';
 import { formatValue } from '../../content/resources/metrics';

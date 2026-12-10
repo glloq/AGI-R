@@ -3,6 +3,8 @@
 ## Atelier Sons (2026-12-10)
 
 - Plan sonore 2D, synthèse multicouche, variantes nommées, réglages d’objets et d’interactions, adressage d’annonces et déclenchement d’ambiances.
+- Intégration avec la boîte de ZIA : les haut-parleurs d’ambiance ne servent pas de points de connexion. Le routage des annonces se charge avec la boîte. Le budget de démarrage du jeu reste sous le plafond de 397 ko de JavaScript compressé.
+- Les tests couvrent les variantes lors de l’export joueur, le JSON Schema, la portée et la transmission par les portes.
 - [Guide de l’atelier](engine/low-resource/07-atelier-sons.md) · [Audit du coût dans le Lab et dans le jeu](engine/low-resource/08-audit-cout-sons.md).
 
 ## Lot Z-3 (première partie) : la boîte de messages de ZIA (2026-12-10, réponses 113 à 115)

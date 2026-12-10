@@ -1,6 +1,5 @@
-import { MAX_SOUND_REACH, MIN_SOUND_REACH } from '../audio/reach';
 import { audioCost, MAX_AUDIO_SETTINGS_KIB } from './resources/audio-cost';
-import { ACTION_SOUNDS, CUES, type VariantId } from '../audio/cues';
+import { ACTION_SOUNDS, CUES, MAX_SOUND_REACH, MIN_SOUND_REACH, type VariantId } from './sound-cues';
 import * as z from 'zod/mini';
 import { kitAssetFits, kitAssetIds, logicMechanisms } from './asset-kit';
 import { artworkIds, faces, frameStyles, IMAGE_ID, isPictureId, POSTER_ID, isSurfaceMaterial, markingSymbols } from './surface-materials';
@@ -868,9 +867,9 @@ const lightingSchema = z.strictObject({
   reflections: z.optional(num(0, 1)),
 });
 
-/** Current document schema, without migration: used for exports and JSON Schema. */
 export const MAX_SOUND_VARIANTS = 24;
-const variantId = z.custom<VariantId>(value => typeof value === 'string' && /^son-[a-z0-9][a-z0-9-]{0,47}$/.test(value));
+// The regex narrows every accepted string to VariantId and is exported in the JSON Schema.
+const variantId = z.string().check(z.regex(/^son-[a-z0-9][a-z0-9-]{0,47}$/)) as z.ZodMiniType<VariantId, string>;
 const soundAssignment = z.union([z.enum([...CUES, 'silent']), variantId]);
 const soundLayer = { seconds: num(0.02, 2), gain: num(0, 0.6), delay: z.optional(num(0, 1)) };
 const soundHz = num(20, 8000);
@@ -885,6 +884,7 @@ const soundRecipe = z.strictObject({
   ]), 1, 4)),
 });
 
+/** Current document schema, without migration: used for exports and JSON Schema. */
 export const roomDocumentSchema = z.strictObject({
   schemaVersion: z.literal(ROOM_SCHEMA_VERSION),
   id,

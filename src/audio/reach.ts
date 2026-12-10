@@ -1,6 +1,3 @@
-export const MIN_SOUND_REACH = 0.5;
-export const MAX_SOUND_REACH = 50;
-
 type Point3 = readonly [number, number, number];
 
 /** Linear falloff from the source, evaluated once per sound trigger. */

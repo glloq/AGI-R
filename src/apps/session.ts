@@ -14,8 +14,8 @@ import { AIM, aimRange, clampAimFor, REST_AIM, ROBOT_MODES } from '../runtime/ro
 import { RobotPhoto, type DiskRecord } from '../rendering/robot-photo';
 import { announcementNote, diskNote, Notebook, photoNote, readingNote, terminalNotes } from '../runtime/notebook';
 import { mountAnnouncementHud } from './announcement-hud';
-import type { ZiaBox } from './zia-box';
-import { ziaReach, ziaSupports } from '../runtime/zia-reach';
+import type { ZiaAnnouncements } from './zia-box';
+import { ziaSupports } from '../runtime/zia-reach';
 import { mountNotebookDialog } from './notebook-dialog';
 import { mountInteractionFocus } from './interaction-focus';
 import type { TerminalCamera, TerminalUi } from './terminal-ui';
@@ -542,35 +542,13 @@ export function startSession(
    * speaker or a screen. Announcements of a speaker in reach become her messages.
    */
   const ziaSupportList = options.editable || options.autopilot ? [] : ziaSupports(world.room.entities);
-  let ziaBox: ZiaBox | undefined;
+  let ziaAnnouncements: ZiaAnnouncements | undefined;
   if (ziaSupportList.length) {
-    void import('./zia-box').then(({ mountZiaBox }) => {
+    void import('./zia-box').then(({ mountZiaAnnouncements }) => {
       if (signal.aborted) return;
-      ziaBox = mountZiaBox(host);
+      ziaAnnouncements = mountZiaAnnouncements(host, ziaSupportList, world, point => view.projectVisible(point), value => expose('ziaBox', value));
       wake();
     });
-  }
-  /** Announcements of ZIA being said (their keys): each one is a new message only once. */
-  let ziaSaying = new Set<string>();
-  /** The announcements to show as subtitles: all of them, but those of ZIA while her box is open. */
-  function ziaAnnouncements(current: ReturnType<typeof world.announcements>) {
-    if (!ziaBox) return current;
-    const reach = ziaReach(ziaSupportList, world.player, world.room.floorPlan);
-    const near = new Set(ziaSupportList.filter(support => support.kind === 'speaker' && ziaReach([support], world.player, world.room.floorPlan)).map(support => support.id));
-    const hers = current.filter(item => near.has(item.entity.id));
-    const keys = new Set(hers.map(item => `${item.entity.id}|${item.message}`));
-    const incoming = hers.filter(item => !ziaSaying.has(`${item.entity.id}|${item.message}`)).map(item => ({ key: `${item.entity.id}|${item.message}`, text: item.message, from: item.entity.label }));
-    ziaSaying = keys;
-    const speaking = hers[0] ? ziaSupportList.find(support => support.id === hers[0]!.entity.id) : undefined;
-    let source: [number, number] | undefined;
-    const seen = speaking && view.projectVisible(speaking.position);
-    if (seen) {
-      const rect = host.getBoundingClientRect();
-      source = [seen[0] - rect.left, seen[1] - rect.top];
-    }
-    const open = ziaBox.update(reach, incoming, source, world.seconds);
-    expose('ziaBox', `${ziaBox.state}|${ziaBox.unread}|${reach?.id ?? ''}`);
-    return open ? current.filter(item => !near.has(item.entity.id)) : current;
   }
   let terminalUi: TerminalUi | undefined;
   let terminalFov: number | undefined;
@@ -1202,7 +1180,8 @@ export function startSession(
       exposeNumbers('robotHeading', () => world.heading.toFixed(3), world.heading);
       exposeNumbers('robotPosition', () => fixed(3, world.player), ...world.player);
       expose('photos', String(photo.revision));
-      expose('announcement', announcementHud.update(ziaAnnouncements(world.announcements())));
+      const announcements = world.announcements();
+      expose('announcement', announcementHud.update(ziaAnnouncements?.update(announcements) ?? announcements));
       // The pixels shown follow what World projects: the slot and the floppy it reads.
       const activeDisk = projector.activeDisk;
       const diskKey = activeDisk ? world.photoDiskKey(activeDisk) : undefined;
@@ -1779,7 +1758,7 @@ export function startSession(
       modeHud.dispose();
       robotControls.remove();
       announcementHud.dispose();
-      ziaBox?.dispose();
+      ziaAnnouncements?.dispose();
       chargeGauge.remove();
       interactButton.remove();
       focusPanel.dispose();
