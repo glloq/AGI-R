@@ -858,6 +858,9 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .floor-plan-head-tools { display: inline-flex; gap: 4px; margin-left: auto; }
 .floor-plan-head-tools [aria-pressed='true'] { background: #d7a464; border-color: #d7a464; color: #10181d; }
 .floor-plan-head h2 { margin: 0 8px 0 0; font-size: 1.05rem; }
+/* Name of the room at the top left, as a title (greg 2026-12-10); storeys at the bottom left. */
+.floor-plan-name input { font-size: 1.05rem; font-weight: 700; background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 4px 8px; min-width: 16ch; color: inherit; }
+.floor-plan-name input:hover, .floor-plan-name input:focus { border-color: #2c3f4a; background: #0d1418; }
 .floor-plan-modes { display: inline-flex; gap: 12px; align-items: flex-end; }
 .floor-plan-group { display: inline-flex; flex-direction: column; gap: 3px; }
 .floor-plan-group-tools { display: inline-flex; gap: 4px; }
