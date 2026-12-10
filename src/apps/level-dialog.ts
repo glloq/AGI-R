@@ -446,7 +446,18 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
       grid.append(el('span', { className: 'level-robot-mode' }, icon, ` ${mode.label}`),
         el('label', { className: 'inline' }, box, ' Autorisé'), el('label', { className: 'inline' }, radio, ' Au départ'));
     }
-    return el('div', {}, el('h3', {}, 'Modes du robot'), grid,
+    // ES-4 (greg 2026-12-10, q. 166): E folds R-01 in front of a duct or a stairwell; off for a puzzle.
+    const fold = el('input', { type: 'checkbox', checked: room.settings?.robotModes?.autoFold !== false, disabled: !allowed.includes('compact') });
+    fold.dataset.robotAutoFold = '';
+    fold.onchange = () => {
+      const latest = editor.document!;
+      const modes = latest.settings?.robotModes ?? { allowed: [...allowedRobotModes(undefined)] };
+      commit(withSettings(latest, { robotModes: { allowed: modes.allowed, ...(modes.start ? { start: modes.start } : {}), ...(fold.checked ? {} : { autoFold: false as const }) } }));
+      render(true);
+    };
+    const folding = el('label', { className: 'inline', title: 'Devant un conduit ou une cage d’escalier du tank, E replie le robot (tank compact), puis le redresse une fois sorti. À décocher pour une énigme où le joueur doit y penser seul.' },
+      fold, ' Repli automatique : E devant un conduit ou une cage d’escalier');
+    return el('div', {}, el('h3', {}, 'Modes du robot'), grid, folding,
       hint('Tank compact : tête repliée à l’avant du châssis, le robot passe plus bas ; toujours en vue robot, la tête regarde 30° en bas, 85° en haut et 12° sur les côtés. Tank debout : le robot actuel. Humanoïde : les yeux à hauteur de table. Deux modes ou plus : le sélecteur apparaît en haut à gauche du joueur (touche M ou clic). Un seul : pas de sélecteur. Le modèle 3D définitif de chaque mode reste à faire.'));
   }
 
@@ -462,7 +473,8 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
     const modes = robotModeIds.filter(mode => allowed.has(mode));
     if (!allowed.has(start)) start = modes.includes(DEFAULT_ROBOT_MODE) ? DEFAULT_ROBOT_MODE : modes[0]!;
     const plain = modes.length === 1 && modes[0] === DEFAULT_ROBOT_MODE;
-    commit(withSettings(latest, { robotModes: plain ? undefined : { allowed: modes, start } }));
+    const autoFold = latest.settings?.robotModes?.autoFold;
+    commit(withSettings(latest, { robotModes: plain ? undefined : { allowed: modes, start, ...(autoFold === false ? { autoFold } : {}) } }));
     render(true);
   }
 

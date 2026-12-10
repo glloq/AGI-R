@@ -65,7 +65,8 @@ test('affiche le démarrage avant le moteur et joue en chargement économique', 
     await expect.poll(async () => {
       const here = await robotPosition(page);
       return Math.hypot(here.x - start.x, here.z - start.z);
-    }).toBeGreaterThan(0.2);
+      // A slow runner still compiles Complexe's materials in the first seconds of play.
+    }, { timeout: process.env.CI ? 20_000 : 5_000 }).toBeGreaterThan(0.2);
     await page.keyboard.up('w');
   } finally {
     resumeImport();

@@ -14,12 +14,12 @@ function twoStoreys(cage: Record<string, unknown>): FloorPlan {
   return floorPlanSchema.parse({
     ...ground, storeys: [{ label: 'Rez-de-chaussée' }, { label: 'Étage' }],
     rooms: [room, { ...room, id: 'haut', label: 'Haut', storey: 1 }],
-    stairs: [{ id: 'cage', x: room.x + 0.5, z: room.z + 3, direction: '+x', ...cage }],
+    stairs: [{ id: 'cage', x: room.x + 1, z: room.z + 3, direction: '+x', ...cage }],
   });
 }
 
 describe('cage d’escalier du tank (ES-3)', () => {
-  for (const [kind, turns, flights] of [['spiral', 2, 8], ['spiral', 3, 12], ['switchback', 2, 3], ['switchback', 1, 2]] as const) {
+  for (const [kind, turns, flights] of [['spiral', 2, 8], ['spiral', 3, 12], ['spiral', 4, 16], ['switchback', 2, 3], ['switchback', 1, 2], ['switchback', 4, 5]] as const) {
     it(`${kind}, ${turns} : ${flights} volées à pente 1/2 au plus, sans chevauchement, dans la pièce`, () => {
       const plan = twoStoreys({ steps: kind, turns });
       expect(checkFloorPlan(plan)).toEqual([]);
@@ -40,6 +40,8 @@ describe('cage d’escalier du tank (ES-3)', () => {
       }));
       expect(shape.landings.at(-1)!.top).toBeCloseTo(rise, 6);
       const entities = floorPlanEntities(plan);
+      // Every entity valid (12 colliders at most), the stairwell in a few of them.
+      expect(() => roomSchema.parse(floorPlanRoom(plan, 'cage', 'Cage'))).not.toThrow();
       expect(entities.filter(item => item.id.startsWith('plan-stairs-cage-volee-'))).toHaveLength(flights);
       const ids = entities.map(item => item.id);
       expect(new Set(ids).size).toBe(ids.length);
@@ -83,4 +85,53 @@ describe('cage d’escalier du tank (ES-3)', () => {
       expect(world.player[1]).toBeCloseTo(storeyElevation(plan, 1), 2);
     });
   }
+  it('repli automatique (ES-4) : E devant l’entrée replie le tank debout, et le redresse une fois sorti', () => {
+    const plan = twoStoreys({ steps: 'spiral' });
+    const made = floorPlanRoom(plan, 'cage', 'Cage');
+    const make = (autoFold?: false) => new World(roomSchema.parse({ ...made, settings: { ...made.settings, robotModes: { allowed: ['compact', 'tall'], start: 'tall', ...(autoFold === false ? { autoFold } : {}) } } }));
+    const world = make();
+    const [x, z] = [plan.stairs[0]!.x - 0.25, plan.stairs[0]!.z];
+    world.player[0] = x;
+    world.player[2] = z;
+    // Facing away: nothing; facing the way in: fold up.
+    world.step(-1, 0, 1 / 60);
+    world.player[0] = x;
+    expect(world.foldOffer()).toBeUndefined();
+    world.step(1, 0, 1 / 60);
+    world.player[0] = x;
+    expect(world.foldOffer()).toBe('compact');
+    expect(world.apply({ type: 'fold' })).toBe(true);
+    expect(world.body.mode).toBe('compact');
+    // Inside the stairwell: no standing up.
+    world.player[0] = x + 0.6;
+    expect(world.foldOffer()).toBeUndefined();
+    // Out again, facing out: stands up as it was.
+    world.player[0] = x;
+    world.step(-1, 0, 1 / 60);
+    expect(world.foldOffer()).toBe('tall');
+    expect(world.apply({ type: 'fold' })).toBe(true);
+    expect(world.body.mode).toBe('tall');
+    // Turned off for a puzzle.
+    const puzzle = make(false);
+    puzzle.player[0] = x;
+    puzzle.player[2] = z;
+    puzzle.step(1, 0, 1 / 60);
+    puzzle.player[0] = x;
+    expect(puzzle.foldOffer()).toBeUndefined();
+  });
+  it('tapis roulant (ES-5) : sur une volée, le tank immobile est porté vers le haut', () => {
+    const plan = twoStoreys({ steps: 'spiral', belt: true });
+    const made = floorPlanRoom(plan, 'cage', 'Cage');
+    expect(made.entities.filter(item => item.mechanism?.type === 'conveyor')).toHaveLength(8);
+    const world = new World(roomSchema.parse({ ...made, settings: { ...made.settings, robotModes: { allowed: ['compact'], start: 'compact' } } }));
+    const flight = cageShape(plan.stairs[0]!, storeyElevation(plan, 1)).flights[0]!;
+    world.player[0] = flight.rect.x - 0.25;
+    world.player[2] = flight.rect.z + flight.rect.depth / 2;
+    // Drives onto the foot of the flight, then stops: the belt goes on carrying it up.
+    for (let i = 0; i < 9; i++) world.step(1, 0, 1 / 30);
+    const reached = world.player[0];
+    for (let i = 0; i < 60; i++) world.step(0, 0, 1 / 30);
+    expect(world.player[0]).toBeGreaterThan(reached + 0.3);
+    expect(world.player[1]).toBeGreaterThan(0.25);
+  });
 });

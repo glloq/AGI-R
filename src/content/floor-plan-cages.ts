@@ -12,7 +12,7 @@ import type { Entity, FloorPlan } from './room';
 
 const round = (value: number) => Math.round(value * 10000) / 10000;
 /** Width of the lane R-01 climbs in (it turns in place on a landing), of the walls and the divider. */
-export const CAGE = { lane: 0.6, wall: 0.08, divider: 0.1, slope: 0.5, landing: 0.1, rail: 1 } as const;
+export const CAGE = { lane: 0.6, wall: 0.08, divider: 0.1, slope: 0.5, landing: 0.1, rail: 1, belt: 0.6 } as const;
 
 export type CageKind = 'spiral' | 'switchback';
 type Stairs = FloorPlan['stairs'][number];
@@ -121,20 +121,48 @@ export function cageShape(stairs: Pick<Stairs, 'x' | 'z' | 'direction' | 'steps'
 
 const centre = (rect: Rect): readonly [number, number] => [round(rect.x + rect.width / 2), round(rect.z + rect.depth / 2)];
 
-/** The four walls round the inside, less an opening: one entity whose boxes are its colliders. */
-function walls(id: string, label: string, shape: CageShape, opening: Rect, bottom: number, height: number): Entity {
-  const { rect, inside } = shape;
-  const ring = subtractAll([rect], [inside]);
-  const boxes = subtractAll(ring, [opening]).filter(item => item.width > 1e-3 && item.depth > 1e-3);
-  const part = (value: number, from: number, size: number) => round((value - from) / size);
+type Box = { readonly rect: Rect; readonly low: number; readonly high: number };
+
+/** One solid entity of several boxes (its colliders, each painted): fewer entities in the level. */
+function boxes(id: string, label: string, color: string, parts: readonly Box[]): Entity {
+  const x0 = Math.min(...parts.map(item => item.rect.x));
+  const z0 = Math.min(...parts.map(item => item.rect.z));
+  const x1 = Math.max(...parts.map(item => item.rect.x + item.rect.width));
+  const z1 = Math.max(...parts.map(item => item.rect.z + item.rect.depth));
+  const y0 = Math.min(...parts.map(item => item.low));
+  const y1 = Math.max(...parts.map(item => item.high));
+  const size = [round(x1 - x0), round(y1 - y0), round(z1 - z0)] as const;
+  const part = (value: number, from: number, length: number) => round((value - from) / length);
   return {
-    id, label, structure: 'wall', solid: true, color: '#8a949b', surface: { material: 'brushed-metal', tint: '#8a949b' },
-    position: [round(rect.x + rect.width / 2), round(bottom + height / 2), round(rect.z + rect.depth / 2)], size: [rect.width, round(height), rect.depth],
-    colliders: boxes.map(item => ({
-      min: [part(item.x, rect.x, rect.width), 0, part(item.z, rect.z, rect.depth)],
-      max: [part(item.x + item.width, rect.x, rect.width), 1, part(item.z + item.depth, rect.z, rect.depth)],
+    id, label, structure: 'wall', solid: true, color, surface: { material: 'brushed-metal', tint: color },
+    position: [round((x0 + x1) / 2), round((y0 + y1) / 2), round((z0 + z1) / 2)], size: [...size],
+    colliders: parts.map(item => ({
+      min: [part(item.rect.x, x0, size[0]), part(item.low, y0, size[1]), part(item.rect.z, z0, size[2])],
+      max: [part(item.rect.x + item.rect.width, x0, size[0]), part(item.high, y0, size[1]), part(item.rect.z + item.rect.depth, z0, size[2])],
     })),
   } as Entity;
+}
+
+const same = (a: Rect, b: Rect) => Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.z - b.z) < 1e-6 && Math.abs(a.width - b.width) < 1e-6 && Math.abs(a.depth - b.depth) < 1e-6;
+
+/**
+ * The frame of a stairwell: its walls up to the storey above (less the way in), a rail round its
+ * hole on that storey (less the way out) and its core; a wall the same in both goes up in one box.
+ */
+function frame(shape: CageShape, bottom: number, rise: number): Box[] {
+  const ring = subtractAll([shape.rect], [shape.inside]);
+  const cut = (opening: Rect) => subtractAll(ring, [opening]).filter(item => item.width > 1e-3 && item.depth > 1e-3);
+  const high = bottom + rise + CAGE.rail;
+  const lower = cut(shape.entrance);
+  const upper = cut(shape.exit);
+  const parts: Box[] = [];
+  for (const rect of lower) {
+    if (upper.some(other => same(other, rect))) parts.push({ rect, low: bottom, high });
+    else parts.push({ rect, low: bottom, high: bottom + rise });
+  }
+  for (const rect of upper) if (!lower.some(other => same(other, rect))) parts.push({ rect, low: bottom + rise, high });
+  parts.push({ rect: shape.core, low: bottom, high });
+  return parts;
 }
 
 /**
@@ -142,7 +170,7 @@ function walls(id: string, label: string, shape: CageShape, opening: Rect, botto
  * open underneath), landings, core or divider, its walls on the storey below (up through the slab)
  * and a rail of walls round its hole on the storey above, each with its opening.
  */
-export function cageEntities(stairs: Pick<Stairs, 'id' | 'x' | 'z' | 'direction' | 'steps' | 'turns' | 'hand'>, bottom: number, rise: number): Entity[] {
+export function cageEntities(stairs: Pick<Stairs, 'id' | 'x' | 'z' | 'direction' | 'steps' | 'turns' | 'hand' | 'belt'>, bottom: number, rise: number): Entity[] {
   const shape = cageShape(stairs, rise);
   const id = `plan-stairs-${stairs.id}`;
   const label = shape.kind === 'spiral' ? 'Cage en spirale' : 'Cage en lacets';
@@ -151,20 +179,22 @@ export function cageEntities(stairs: Pick<Stairs, 'id' | 'x' | 'z' | 'direction'
     id: `${id}-volee-${index + 1}`, label: `Volée ${index + 1} · ${label} ${stairs.id}`, structure: 'floor', solid: false, shape: 'stairs', slope: flight.slope, open: true,
     color: '#9aa1a6', position: [round(flight.rect.x + flight.rect.width / 2), round(bottom + flight.bottom + flight.rise / 2), round(flight.rect.z + flight.rect.depth / 2)],
     size: [flight.rect.width, flight.rise, flight.rect.depth],
+    // ES-5: a moving belt up the flight (the engine's conveyor, on a slope), R-01 driving or not.
+    ...(stairs.belt ? { mechanism: { type: 'conveyor', axis: flight.slope[1], speed: flight.slope[0] === '+' ? CAGE.belt : -CAGE.belt, acceleration: 2, on: true } } : {}),
   } as Entity));
-  shape.landings.forEach((landing, index) => entities.push({
-    id: `${id}-palier-${index + 1}`, label: `Palier ${index + 1} · ${label} ${stairs.id}`, structure: 'floor', solid: true, color: '#7d868c',
-    surface: { material: 'brushed-metal', tint: '#7d868c' },
-    position: [round(landing.rect.x + landing.rect.width / 2), round(bottom + landing.top - CAGE.landing / 2), round(landing.rect.z + landing.rect.depth / 2)],
-    size: [landing.rect.width, CAGE.landing, landing.rect.depth],
-  } as Entity));
-  const high = rise + CAGE.rail;
+  // Landings in one entity, the walls, rail and core in another (each box a collider, ES-3).
+  // (12 colliders at most an entity: a spiral of 4 turns takes two.)
+  const landings = shape.landings.map(landing => ({ rect: landing.rect, low: bottom + landing.top - CAGE.landing, high: bottom + landing.top }));
+  for (let from = 0; from < landings.length; from += 12) {
+    entities.push(boxes(`${id}-paliers${from ? `-${from / 12 + 1}` : ''}`, `Paliers · ${label} ${stairs.id}`, '#7d868c', landings.slice(from, from + 12)));
+  }
+  entities.push(boxes(`${id}-murs`, `Murs · ${label} ${stairs.id}`, '#8a949b', frame(shape, bottom, rise)));
+  // Its inside, a zone where R-01 folds up when the level allows it (ES-4: E in front of the way in).
   entities.push({
-    id: `${id}-noyau`, label: `${shape.kind === 'spiral' ? 'Noyau' : 'Séparation'} · ${label} ${stairs.id}`, structure: 'wall', solid: true, color: '#6f7a81',
-    position: [round(shape.core.x + shape.core.width / 2), round(bottom + high / 2), round(shape.core.z + shape.core.depth / 2)], size: [shape.core.width, round(high), shape.core.depth],
+    id: `${id}-zone`, label: `Volume · ${label} ${stairs.id}`, structure: 'trigger', solid: false, color: '#9be15d', mechanism: { type: 'zone', fold: true },
+    position: [round(shape.inside.x + shape.inside.width / 2), round(bottom + (rise + 0.5) / 2), round(shape.inside.z + shape.inside.depth / 2)],
+    size: [shape.inside.width, round(rise + 0.5), shape.inside.depth],
   } as Entity);
-  entities.push(walls(`${id}-murs`, `Murs · ${label} ${stairs.id}`, shape, shape.entrance, bottom, rise));
-  entities.push(walls(`${id}-rambarde`, `Rambarde · ${label} ${stairs.id}`, shape, shape.exit, bottom + rise, CAGE.rail));
   return entities;
 }
 

@@ -43,6 +43,9 @@ test('plan : un étage ajouté au-dessus, dessiné sur le filigrane du rez-de-ch
   await dialog.locator('[data-plan-stairs-steps]').selectOption('spiral');
   await expect(dialog.getByText('Cage d’escalier du tank', { exact: true })).toBeVisible();
   await expect(dialog.locator('[data-plan-stairs-turns]')).toHaveValue('2');
+  // ES-5: its flights as moving belts.
+  await dialog.locator('[data-plan-stairs-belt]').check();
+  await expect(dialog.locator('[data-plan-stairs-belt]')).toBeChecked();
   await dialog.getByRole('button', { name: 'Appliquer à la salle en cours' }).click();
   await expect(dialog).toBeHidden();
   // Opened again: the two storeys are there.

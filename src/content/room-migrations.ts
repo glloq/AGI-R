@@ -740,7 +740,7 @@ function toV88(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 88 };
 }
 
-/** v89 (lot ES-4 of the stairs thread, reserved): nothing to convert. */
+/** v89 (lot ES-4, docs/74): auto fold at ducts and stairwells (`robotModes.autoFold`, zone `fold`); nothing to convert. */
 function toV89(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 89 };
 }

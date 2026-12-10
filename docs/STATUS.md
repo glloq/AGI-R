@@ -5,8 +5,18 @@
 - `ducts[].openings` : un côté, une place le long du côté, `top` ou `bottom`, 60 cm par défaut. Dans le plan, choisir le conduit, cliquer sur un de ses côtés, puis « + Ouverture ici » dans la fiche (place gardée loin des coudes et des bouts).
 - En haut : le toit est ouvert, ou une grille (barreaux, une seule entité). En bas : R-01 tombe dans la pièce quand 50 cm au moins sont libres dessous (conduit posé à 50 cm : son socle est coupé ; à l'étage, au-dessus d'une pièce de l'étage du dessous : dalles coupées, `withOpeningFalls`). Sinon un trou vers le noir : carré noir et deux portes de téléportation, vers le conduit choisi (`to`, `toAt`) ou « déconnexion » (`teleport.lost` : R-01 revient à son point de départ, message « Connexion perdue » 3 s, `data-disconnections`).
 - Refus expliqués : près d'un coude ou d'un bout, sur une pente, sur un ventilateur, dans un mur, chevauchement, grille en bas. Un point ajouté ou retiré garde les ouvertures à leur place.
-- **Complexe** : grille dans le toit du conduit du dehors (premier côté) ; trou noir au début du conduit de l'accueil, R-01 ressort dans le conduit de la réserve (hors du chemin testé par le conduit du dehors). Le rez-de-chaussée est à la limite de 110 éléments ; 50 affiches au lieu de 51.
+- **Complexe** : grille dans le toit du conduit du dehors (premier côté) ; trou noir au début du conduit de l'accueil, R-01 ressort dans le conduit de la réserve (hors du chemin testé par le conduit du dehors). Le rez-de-chaussée est à la limite de 110 éléments.
 - Tests : `tests/floor-plan-duct-openings.test.ts` (grille, chute dans la pièce, déconnexion, téléportation, refus), `tests/e2e/floor-plan-duct-edits.spec.ts`.
+## Repli automatique devant un conduit ou une cage (lot ES-4) (2026-12-10, réponse 166)
+
+- Complexe : une cage du tank en lacets, avec tapis, dans le coin nord-ouest de l'accueil (x −8,4..−4,9, z −3..−1,4, entrée à l'est), monte à la salle de ZIA. Le premier bureau va au sud de l'escalier, et la grande affiche du coin passe sur le mur ouest. Test joué : E replie R-01, puis il monte. La cage tient en 6 objets : 3 volées, les paliers en un objet, murs, rambarde et séparation en un autre, et la zone. Les morceaux de dalle coupés par deux escaliers ont des ids uniques. **Limite d'objets d'un niveau passée de 250 à 280**, sinon Complexe perdait 8 affiches (question 183).
+- Tapis roulant (lot ES-5, réponse 165) : `stairs[].belt` (v89) fait des volées d'une cage des convoyeurs du moteur sur la pente (0,6 m/s vers le haut). Le moteur porte R-01 sur toute la hauteur d'une volée en pente. Le schéma permet un convoyeur, et seulement lui, sur une rampe ou un escalier. La bande à chevrons suit la pente (`BeltVisual` avec `slope`). Case « Tapis roulant » dans la fiche de la cage. Test : le tank arrêté sur la volée est porté vers le haut.
+- Schéma **v89** (`toV89`, identité) : `settings.robotModes.autoFold` (`false` pour une énigme, sinon actif) ; zone `fold` (volume intérieur d'une cage d'escalier du tank).
+- Moteur : `World.foldOffer()` (le mode que prendrait E) et l'action `fold`. Devant un conduit ou une cage (à 45–70 cm devant), E replie R-01 en tank compact. Une fois sorti, E le redresse dans son mode d'avant, si la place le permet. Un changement de mode à la main (M) annule ce retour.
+- Jeu : E sans objet à portée replie ou redresse le robot ; le bouton tactile affiche « E · Se replier » ou « E · Se redresser ».
+- Réglages du niveau, onglet Robot : case « Repli automatique » (cochée par défaut, grisée sans le tank compact).
+- **Tests** : `floor-plan-cages.test.ts` (dos tourné : rien ; face à l'entrée : repli ; dedans : pas de redressement ; sorti : redressé ; désactivé : rien), `robot-modes.spec.ts` (la case).
+
 
 ## Plan 2D : conduits modifiables partout (lot PL-27, retour de greg du 2026-12-10)
 
