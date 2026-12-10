@@ -26,7 +26,7 @@
     {
       "id": 3,
       "name": "AGV tricycle directeur",
-      "selection": "proposed",
+      "selection": "prevalidated",
       "geometry": "pending-user-validation",
       "kinematics": "prototype",
       "integration": "not-integrated",
@@ -36,7 +36,7 @@
     {
       "id": 4,
       "name": "Chariot direction Ackermann",
-      "selection": "proposed",
+      "selection": "prevalidated",
       "geometry": "pending-user-validation",
       "kinematics": "prototype",
       "integration": "not-integrated",
@@ -56,7 +56,7 @@
     {
       "id": 6,
       "name": "AGV Swerve quatre modules",
-      "selection": "proposed",
+      "selection": "prevalidated",
       "geometry": "pending-user-validation",
       "kinematics": "prototype",
       "integration": "not-integrated",
@@ -66,7 +66,7 @@
     {
       "id": 7,
       "name": "AGV Mecanum quatre roues",
-      "selection": "proposed",
+      "selection": "prevalidated",
       "geometry": "pending-user-validation",
       "kinematics": "prototype",
       "integration": "not-integrated",
@@ -76,7 +76,7 @@
     {
       "id": 8,
       "name": "Robot omnidirectionnel triangulaire",
-      "selection": "proposed",
+      "selection": "prevalidated",
       "geometry": "pending-user-validation",
       "kinematics": "prototype",
       "integration": "not-integrated",
@@ -106,7 +106,7 @@
     {
       "id": 11,
       "name": "Robot articulé à deux châssis",
-      "selection": "proposed",
+      "selection": "prevalidated",
       "geometry": "pending-user-validation",
       "kinematics": "prototype",
       "integration": "not-integrated",
@@ -166,7 +166,7 @@
     {
       "id": 17,
       "name": "Chariot élévateur robotisé",
-      "selection": "proposed",
+      "selection": "prevalidated",
       "geometry": "pending-user-validation",
       "kinematics": "prototype",
       "integration": "not-integrated",
@@ -216,5 +216,18 @@
     "hardwareQualification": false,
     "webglQualification": false
   },
-  "limitations": "Prescribed pose and route, not drive physics, navigation or collision simulation. Steering and wheel rotations are analytic or illustrative depending on architecture. Mecanum rollers, track cleats, rocker suspension and trailer articulation are schematic; no terrain contact. Loads are visual witnesses. No production runtime modifications. Previous 37 prevalidations unchanged. Dynamic R-01 bench priority noted in V6."
+  "limitations": "Prescribed pose and route, not drive physics, navigation or collision simulation. Steering and wheel rotations are analytic or illustrative depending on architecture. Mecanum rollers, track cleats, rocker suspension and trailer articulation are schematic; no terrain contact. Loads are visual witnesses. No production runtime modifications. Previous 37 prevalidations unchanged. Dynamic R-01 bench priority noted in V6.",
+  "selectionUpdate": {
+    "date": "2026-12-10",
+    "selectedIds": [
+      3,
+      4,
+      6,
+      7,
+      8,
+      11,
+      17
+    ],
+    "meaning": "Principe mécanique retenu ; modèles 3D à valider."
+  }
 }
