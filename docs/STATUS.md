@@ -11,6 +11,14 @@
 - Famille « Industrie » : convoyeur, cellule de bras, bras d'atelier (décor), caisse à pousser ; la liste donne la vitesse et l'axe de chaque convoyeur (« 0,6 m/s selon x, arrêté »), les bras, robots mobiles et caisses, avec leurs commandes (« Tourne seul, sans commande » sinon).
 - Famille « Plateformes » : ascenseur, rampe, caillebotis, passerelle ; la liste donne la course de chaque ascenseur (« Monte de 0,8 m, sur commande »). Le reste de CO-4 (ressorts, toboggans, pièges, tapis pour les sauts) demande la physique du déplacement : étude à part.
 - Plus aucune famille grisée dans le rail. Studio seulement, sans changement de schéma.
+## Plan 2D : fiches de tous les éléments dans le menu de gauche (lot PL-26b) (2026-12-10)
+
+Fiche : [docs/57](57-refonte-plan-2d.md) § 2.5. Réponses de greg 94 (fiches d'abord) et 95 (aide sur 2 lignes).
+
+- Aide de l'outil sur 2 lignes, le texte entier au survol.
+- Fiches au même design que la pièce (titre, ligne d'état, groupes nommés, suppression en bas) : porte (pièces de part et d'autre, type et modèle en images, taille, encadrement, ouverture), conduit (taille et pose, hauteurs aux points, habillage, bouts, ventilateurs ; plus de « Plus… »), pilier, lampe (tourner, toute la pièce), escalier (largeur, quart de tour : nouvelle fiche), mur, mur intérieur, téléportation.
+- **Tests** : navigateur plan 2D (`floor-plan-*`, `plan-inspector`, `level-palette`, `agir-studio` plan d'étage).
+
 ## Plan 2D : modal refait, menu de réglages à gauche (lot PL-26) (2026-12-10)
 
 Fiche : [docs/57](57-refonte-plan-2d.md) § 2.5. Maquette validée par greg (questions 90 à 93).

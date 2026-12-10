@@ -1,7 +1,7 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
  "modules": 557,
- "lines": 133782,
+ "lines": 133822,
  "edges": {
   "static": 1734,
   "type": 575,
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 160,
-   "lines": 47529
+   "lines": 47569
   },
   {
    "folder": "audio",
@@ -269,7 +269,7 @@
   },
   {
    "file": "apps/floor-plan-dialog.ts",
-   "lines": 1424,
+   "lines": 1464,
    "fanOut": 19,
    "fanIn": 1
   },
