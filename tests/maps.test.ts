@@ -10,6 +10,11 @@ import { planRoomGroups } from '../src/content/room-groups';
 import { fixedPosters } from '../src/content/static-entity';
 import { compileLevel } from '../src/content/level-manifest';
 import { World } from '../src/runtime/world';
+import { applyFloorPlan } from '../src/content/floor-plan';
+import { gameLevel } from '../src/content/game-export';
+import { soundBarriers, spatialSoundGain } from '../src/audio/occlusion';
+import { resolvedActionSound } from '../src/audio/action-sounds';
+import { ziaReach, ziaSupports } from '../src/runtime/zia-reach';
 
 beforeAll(loadStudioDecor);
 
@@ -172,6 +177,58 @@ describe('Complexe, carte crash test (étages, conduits, ZIA, tracés)', () => {
     for (let i = 0; i < 300 && world.player[1] < up - 0.05; i++) world.step(1, 0, 1 / 30);
     expect(world.player[1]).toBeGreaterThan(up - 0.05);
     expect(world.player[0]).toBeLessThan(-6.5);
+  });
+});
+
+describe('Complexe, carte crash test : l’atelier Sons (SO-7, docs/74)', () => {
+  const up = storeyElevation(floorPlanSchema.parse(complexePlan()), 1);
+
+  it('a une variante sur la porte du sas, une sur la poussée des cartons, toutes deux gardées à l’export et au plan redessiné', () => {
+    const room = complexeRoom();
+    const door = room.entities.find(entity => entity.id === 'plan-door-porte-sas')!;
+    expect(door.soundCues).toEqual({ 'door-open': 'son-sas-hydraulique', 'door-close': 'son-sas-hydraulique' });
+    expect(resolvedActionSound(room, 'push')).toBe('son-carton');
+    expect(Object.keys(gameLevel(room).room.settings?.soundLibrary ?? {}).sort()).toEqual(['son-carton', 'son-sas-hydraulique']);
+    const redrawn = applyFloorPlan(room, room.floorPlan!);
+    expect(redrawn.entities.find(entity => entity.id === 'plan-door-porte-sas')!.soundCues).toEqual(door.soundCues);
+  });
+
+  it('joué : l’alarme de la chaufferie sonne au départ puis toutes les 10 s, sans sous-titre ; on l’entend à 20 % derrière un mur, plus du tout de loin', () => {
+    const world = new World(complexeRoom());
+    let rings = 0;
+    let was = false;
+    for (let t = 0; t < 21 * 30; t++) {
+      world.step(0, 0, 1 / 30);
+      const now = world.active('chaufferie-alarme');
+      if (now && !was) rings++;
+      was = now;
+      expect(world.announcements().some(item => item.entity.id === 'chaufferie-alarme')).toBe(false);
+    }
+    expect(rings).toBe(3);
+    const room = world.room;
+    const alarm = room.entities.find(entity => entity.id === 'chaufferie-alarme')!;
+    const barriers = soundBarriers(room.entities);
+    const closed = () => false;
+    const inside = spatialSoundGain(alarm, [10, 0.5, -7], barriers, closed);
+    const corridor = spatialSoundGain(alarm, [11, 0.5, -2], barriers, closed);
+    expect(inside).toBeGreaterThan(0.4);
+    expect(corridor).toBeGreaterThan(0);
+    // Through the boiler room's north wall: 20 % of what the distance leaves.
+    expect(corridor).toBeLessThan(0.2 * 0.25);
+    expect(spatialSoundGain(alarm, [-5, 0.5, 0], barriers, closed)).toBe(0);
+  });
+
+  it('joué : à l’étage, le haut-parleur de ZIA est un support de sa boîte et parle quand R-01 appuie sur E', () => {
+    const world = new World(complexeRoom());
+    const supports = ziaSupports(world.room.entities);
+    expect(supports.some(support => support.id === 'zia-haut-parleur' && support.kind === 'speaker')).toBe(true);
+    world.placeRobot(-7, -2.4, Math.PI);
+    world.player[1] = up;
+    settle(world, 0.2);
+    expect(ziaReach(supports, world.player, world.room.floorPlan)?.id).toBe('zia-haut-parleur');
+    expect(world.interact('zia-haut-parleur')).toBe(true);
+    settle(world, 0.2);
+    expect(world.announcements().find(item => item.entity.id === 'zia-haut-parleur')?.message).toMatch(/Ici ZIA/);
   });
 });
 

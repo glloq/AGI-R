@@ -51,8 +51,10 @@ const DIST = 'dist';
  *   2026-12-10: the game may grow towards 1 MB while his old PC keeps up).
  * 396 → 397: lot Z-3 (docs/72), the reach of ZIA read every frame; her box itself loads on demand
  *   (395.9 measured).
+ * 397 → 400: atelier Sons (docs/74, SO-1; greg 2026-12-10, answer 152: raise the ceiling), the
+ *   bounded audio player, reach and walls, sound settings in the schema (397.0 measured).
  */
-export const GAME_BUDGET = { target: 350, ceiling: 397 };
+export const GAME_BUDGET = { target: 350, ceiling: 400 };
 
 const gz = path => gzipSync(readFileSync(path), { level: 9 }).byteLength;
 const kb = bytes => Math.round(bytes / 102.4) / 10;

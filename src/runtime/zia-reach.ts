@@ -14,8 +14,8 @@ export interface ZiaSupport {
 }
 
 /** The supports of ZIA in a room: its speakers and the screens where she shows. */
-export function ziaSupports(entities: readonly Pick<Entity, 'id' | 'label' | 'position' | 'mechanism' | 'model' | 'zia' | 'soundPurpose'>[]): ZiaSupport[] {
-  return entities.flatMap((entity): ZiaSupport[] => entity.mechanism?.type === 'speaker' && entity.soundPurpose !== 'ambience' ? [{ id: entity.id, label: entity.label, kind: 'speaker' as const, position: entity.position }]
+export function ziaSupports(entities: readonly Pick<Entity, 'id' | 'label' | 'position' | 'mechanism' | 'model' | 'zia'>[]): ZiaSupport[] {
+  return entities.flatMap((entity): ZiaSupport[] => entity.mechanism?.type === 'speaker' ? [{ id: entity.id, label: entity.label, kind: 'speaker' as const, position: entity.position }]
     : entity.zia && isZiaScreenModel(entity.model) ? [{ id: entity.id, label: entity.label, kind: 'screen' as const, position: entity.position }] : []);
 }
 

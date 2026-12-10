@@ -1,5 +1,16 @@
 # État du prototype AGI-R
 
+## Atelier Sons : reprise et lots SO-0, SO-1, SO-2, SO-7 (2026-12-10, docs/74, réponses 150 à 157)
+
+- Reprise de la branche `feat/audio-studio-low-resource` (Codex) : lecteur audio borné (32 voix d'effets, 12 notes d'annonce, un seul tampon de bruit), atelier **Sons** du Lab (plan sonore par étage, synthé, variantes, interactions, haut-parleurs, ambiances), portée et murs. Audit et lots : [docs/74](74-atelier-sons-integration.md) ; guide : [docs/75](75-atelier-sons.md) ; ADR 0156.
+- **SO-0** : schéma **v87** (`toV87`, identité) pour les réglages audio du niveau et des objets ; fixtures et `public/game` régénérés (`npm run game:package`). Bouton « Sons » avec info-bulle, en fin de barre (réponse 153). Tout haut-parleur peut servir à ZIA, d'ambiance compris (réponse 156). Docs de la branche renumérotées (`docs/75`, `engine/low-resource/10` et `11`). `docs/STATUS.md` de `main` gardait des marqueurs de conflit : retirés.
+- **SO-1** : plafond du jeu 397 → **400 ko** (réponse 152) ; mesuré 397,0 ko gz après fusion.
+- **SO-2** : par défaut un mur ou une porte fermée laisse passer **20 %** du son (réponse 151 ; `DEFAULT_SOUND_TRANSMISSION`), réglable de 0 à 100 % par source dans l'atelier ; un objet encastré dans un mur n'est plus caché par ce mur ; un mur structuré n'est jamais reconnu par son nom (les murs sans structure de `createClosedRoom` et des anciens niveaux le restent). `applyFloorPlan` garde les réglages sonores d'une porte du plan quand le plan est redessiné (ils étaient perdus).
+- **SO-7, Complexe** : alarme d'ambiance dans la chaufferie (bips 9393 toutes les 10 s, sans sous-titre, portée 9 m) ; haut-parleur de ZIA à l'étage (E dessus : « Ici ZIA… », support de sa boîte) ; variante « Sas hydraulique » sur la porte du sas, variante « Carton poussé » pour la poussée. 237 objets sur 250 ; réglages audio 0,46 Kio (« PC modeste » : 0,5).
+- Où tester dans Complexe : écouter l'alarme dans la chaufferie, puis depuis le couloir (faible, à travers le mur) ; pousser la caisse ou les cartons (son plus grave) ; ouvrir le sas (porte plus lourde) ; à l'étage, E sur le haut-parleur près du bureau. Dans le Lab : **Sons**, chaque source est sur le plan.
+- Tests : typecheck, lint, unitaires en entier (303 fichiers) ; `tests/maps.test.ts` (3 parties jouées : variantes à l'export et au plan redessiné, alarme et murs, haut-parleur de ZIA), `tests/sound-level.test.ts` (20 %, objet encastré, murs par structure), `tests/zia-screens.test.ts`.
+- Reste (docs/74) : SO-3 barre et placement communs avec Construire, SO-4 découpe de l'atelier, SO-5 bips de ZIA, SO-6 variantes dans la logique, SO-8 vieux PC et budgets du moniteur, SO-9 tests navigateur ; après CO-4 et CO-3.
+
 ## Complexe devient la carte crash test (2026-12-10)
 
 Demande de greg : à chaque grosse évolution, Complexe montre la nouveauté pour qu'il la teste vite ; sa logique peut changer. Règle ajoutée à AGENTS.md (« Carte Complexe : la carte crash test »).
@@ -12,13 +23,6 @@ Demande de greg : à chaque grosse évolution, Complexe montre la nouveauté pou
 - Tests du Lab qui ouvrent la carte par défaut et la rechargent (`lab-ateliers-bar`, `room-recovery`) : en CI, 25 s au lieu de 10 pour ce rechargement (Complexe plus lourde : chargement local +12 %, 27 programmes de shader au lieu de 25).
 - Mesures : 235 objets sur 250 ; budget « PC modeste » 100 % (lampes en direct 6/6 au couloir, comme avant) ; jeu 395,3 ko gz (plafond 396).
 - Tests : unitaires en entier (301 fichiers, 3 804 réussis) ; `terrain.test.ts` (rampe d'un autre étage) ; `tests/maps.test.ts` joue l'escalier, la chute et la téléportation vers l'étage ; navigateur ciblé sur les spécifications qui ouvrent Complexe.
-## Atelier Sons (2026-12-10)
-
-- Plan sonore 2D, synthèse multicouche, variantes nommées, réglages d’objets et d’interactions, adressage d’annonces et déclenchement d’ambiances.
-- Intégration avec la boîte de ZIA : les haut-parleurs d’ambiance ne servent pas de points de connexion. Le routage des annonces se charge avec la boîte. Le budget de démarrage du jeu reste sous le plafond de 397 ko de JavaScript compressé.
-- Les tests couvrent les variantes lors de l’export joueur, le JSON Schema, la portée et la transmission par les portes.
-- [Guide de l’atelier](engine/low-resource/07-atelier-sons.md) · [Audit du coût dans le Lab et dans le jeu](engine/low-resource/08-audit-cout-sons.md).
-
 ## Lot Z-3 (première partie) : la boîte de messages de ZIA (2026-12-10, réponses 113 à 115)
 
 - `runtime/zia-reach.ts` : les supports de ZIA (haut-parleurs, écrans de ZIA) et celui à portée du robot : 3 m au plus, même pièce du plan, à une hauteur plausible (de 1 m sous ses pieds à 3,2 m au-dessus).

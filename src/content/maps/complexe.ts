@@ -323,6 +323,13 @@ export function complexeRoom(): Room {
       robotModes: { allowed: ['compact', 'tall'], start: 'tall' },
       idleReactions: { enabled: true, delay: 30 },
       loading: { title: 'Complexe', mode: 'mix', transmissions: [{ id: 'complexe-1', text: 'Station technique : alimentation partielle, éclairage de secours.' }] },
+      // Atelier Sons (docs/74, SO-7): two variants of the level, one on the airlock door, one on
+      // the push of a crate (« Interactions »).
+      soundLibrary: {
+        'son-sas-hydraulique': { label: 'Sas hydraulique', base: 'door-open', recipe: { pitch: 0.55, gain: 1, speed: 0.7 } },
+        'son-carton': { label: 'Carton poussé', base: 'thud', recipe: { pitch: 0.7, gain: 0.8 } },
+      },
+      actionSounds: { push: 'son-carton' },
     },
     entities: structure => {
       const { entities, add, put } = content(structure);
@@ -350,6 +357,11 @@ export function complexeRoom(): Room {
       // Boiler room (red emergency, its lamp in « Urgence »): the crate and its plate.
       put('push-block', 'caisse', 'Caisse à pousser', [7.6, -7.8]);
       put('weight-plate', 'plaque-sas', 'Plaque : ouvre le sas', [10.4, -6.3]);
+      // Its alarm (atelier Sons, SO-7): an ambience speaker heard within 9 m, 20 % through a wall.
+      put('speaker', 'chaufferie-alarme', 'Alarme de la chaufferie', [11.5, -8.82], {
+        position: [11.5, 2.2, -8.82], soundPurpose: 'ambience', soundDecor: true, soundReach: 9,
+        mechanism: { type: 'speaker', message: 'Alarme de la chaufferie.', tones: '9393', seconds: 2 },
+      });
       add(board('panneau-chaufferie', 'Chaufferie', ['Poussez la caisse sur la plaque :', 'le sas s’ouvre.', 'Le tuyau jaune au sol bloque la caisse.'], [8.5, 1.3, -8.92], '+z', 1.7));
       // Storeroom (pitch dark): the code on the floor, shelves.
       put('kit:cardboard-box', 'cartons', 'Cartons', [5, 4.3]);
@@ -379,6 +391,12 @@ export function complexeRoom(): Room {
       add(up(piece(structure, 'kit:robot-arm', 'zia-bras', 'Bras d’atelier', [-4.2, 2.3])));
       add(up(piece(structure, 'kit:floor-grating', 'zia-caillebotis', 'Caillebotis', [0.6, -1.9])));
       add(up(piece(structure, 'lift', 'zia-ascenseur', 'Ascenseur', [0.6, -1.9]), 0.04));
+      // Her speaker (SO-7), low on the wall within reach of the arm: E on it, she speaks; within 3 m
+      // her box connects to it (Z-3).
+      add(up(piece(structure, 'speaker', 'zia-haut-parleur', 'Haut-parleur de ZIA', [-7, -2.82], {
+        position: [-7, 0.8, -2.82], soundReach: 9,
+        mechanism: { type: 'speaker', message: 'Ici ZIA. Le conduit à l’est descend vers la réserve noire.', tones: '', seconds: 4 },
+      })));
       add(up(board('panneau-zia', 'Salle de ZIA', ['ZIA vous suit des yeux.', 'Le convoyeur vous porte.', 'Le conduit à l’est : la chute', 'vers la réserve noire.'], [0.9, 1.3, -2.92], '+z', 1.6)));
       add(...posters(Math.min(POSTER_COUNT, ROOM_LIMITS.entities - structure.entities.length - entities.length - POSTER_MARGIN)));
       return entities;
@@ -394,6 +412,8 @@ export function complexeRoom(): Room {
       { id: 'ouvrir-couloir', label: 'Ouvrir le couloir', group: 'Portes', once: true, when: [{ on: 'activated', entity: 'interrupteur-couloir' }],
         do: [turnOn('plan-door-porte-couloir'), say('Le couloir s’ouvre.')] },
       { id: 'courant', label: 'Courant rétabli', once: true, when: [{ on: 'turns-on', entity: 'disjoncteur' }], do: [cue('success'), say('Le câble rouge s’allume : la chaufferie s’ouvre.')] },
+      { id: 'ambiance-alarme', label: 'Ambiance · Alarme de la chaufferie', group: 'Ambiances du Plan sonore', rerun: 'ignore',
+        when: [{ on: 'level-starts' }, { on: 'every', seconds: 10 }], do: [{ do: 'pulse', entity: 'chaufferie-alarme', input: 'in' }] },
       { id: 'sas', label: 'Sas ouvert', once: true, when: [{ on: 'turns-on', entity: 'plaque-sas' }], do: [cue('success'), say('Le sas s’ouvre. Il demande un code.')] },
     ],
     objectives: {
@@ -409,5 +429,8 @@ export function complexeRoom(): Room {
   });
   // « Animer »: a faulty neon in the corridor, the alarm lamp of the boiler room (ambiances, docs/46 § 6.6).
   const preset = (id: string) => animationPresets.find(item => item.id === id)!;
-  return roomSchema.parse(setAmbiance(setAmbiance(built, 'plan-lamp-couloir-2', preset('neon'), 'always'), 'plan-lamp-chaufferie-1', preset('emergency'), 'always'));
+  const ambiances = setAmbiance(setAmbiance(built, 'plan-lamp-couloir-2', preset('neon'), 'always'), 'plan-lamp-chaufferie-1', preset('emergency'), 'always');
+  // The airlock door sounds heavier: a variant of the level on its opening and closing (SO-7).
+  const airlock = { 'door-open': 'son-sas-hydraulique', 'door-close': 'son-sas-hydraulique' } as const;
+  return roomSchema.parse({ ...ambiances, entities: ambiances.entities.map(entity => entity.id === 'plan-door-porte-sas' ? { ...entity, soundCues: airlock } : entity) });
 }

@@ -41,7 +41,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
           <button class="has-icon" type="button" data-automate-mode aria-pressed="false" title="Automatiser : le câblage de la salle en graphe — ce qui déclenche quoi, de gauche à droite">${icon('chain')}<span>Automatiser</span></button>
           <button class="has-icon" type="button" data-terminals-mode aria-pressed="false" title="ZIA : programmer l’IA du niveau et son terminal — dialogues, commandes, indices, réactions, test sans la salle 3D">${icon('terminal')}<span>ZIA</span></button>
           <button class="has-icon" type="button" data-meshes-mode aria-pressed="false" title="Meshs : créer et modifier des objets 3D low-poly (primitives, kit, modèles importés), les peindre, les vérifier et les publier dans le catalogue">${icon('mesh')}<span>Meshs</span></button>
-          <button class="has-icon" type="button" data-sounds-mode aria-pressed="false">${icon('sound')}<span>Sons</span></button>
+          <button class="has-icon" type="button" data-sounds-mode aria-pressed="false" title="Sons : les sons des objets, des actions du robot, des haut-parleurs et des ambiances sur un plan sonore ; portée, murs, variantes">${icon('sound')}<span>Sons</span></button>
         </div>
         <div class="studio-actions">
           <button class="icon-button has-icon" type="button" data-open-plan data-edit-only data-animate-hide aria-label="Plan" title="Plan d’étage : créer ou modifier les pièces, les murs et les portes de la salle">${icon('plan')}</button>

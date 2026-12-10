@@ -1245,14 +1245,24 @@ export function floorPlanRoom(input: FloorPlanInput, id: string, title: string):
  * Rebuilds the structure of a room from a plan: entities marked `structure` are replaced, every
  * other entity, link and setting stays. R-01 moves to the first room if its start is now outside.
  */
+const SOUND_FIELDS = ['soundCues', 'soundGain', 'soundReach', 'soundTransmission', 'soundPurpose', 'soundDecor'] as const;
+
+/** `entity` with the sound settings of `before` (the same object of the plan, redrawn). */
+function withSoundOf(entity: Entity, before: Entity): Entity {
+  const kept = SOUND_FIELDS.filter(field => before[field] !== undefined);
+  return kept.length ? { ...entity, ...Object.fromEntries(kept.map(field => [field, before[field]])) } : entity;
+}
+
 export function applyFloorPlan(room: Room, input: FloorPlanInput): Room {
   const plan = floorPlanSchema.parse(input);
   const problems = checkFloorPlan(plan);
   if (problems.length) throw new Error(problems.join(' '));
   const previous = new Map(room.entities.map(entity => [entity.id, entity]));
   // A door leaf keeps what the author set on it (its signal settings), the plan gives its place.
-  const structure = floorPlanEntities(plan).map(entity => {
-    const before = previous.get(entity.id);
+  const structure = floorPlanEntities(plan).map(generated => {
+    const before = previous.get(generated.id);
+    // Its sounds too (atelier Sons, docs/74): a door of the plan keeps its sound, reach and transmission.
+    const entity = before ? withSoundOf(generated, before) : generated;
     // A floor of the plan keeps its physical material (v60): its id is the room's, whatever the plan redraws.
     if (entity.structure === 'floor' && before?.structure === 'floor' && before.physics) return { ...entity, physics: before.physics } as Entity;
     if (!entity.mechanism || before?.mechanism?.type !== entity.mechanism.type) return entity;

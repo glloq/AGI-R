@@ -2,7 +2,7 @@ import { ambienceTrigger, ambienceZone } from './ambience-trigger';
 import { announcementAddress } from './announcement-address';
 import { ACTION_SOUNDS, resolvedActionSound, type ActionSound } from '../../audio/action-sounds';
 import { soundGainAt } from '../../audio/reach';
-import { soundBarriers, spatialSoundGain } from '../../audio/occlusion';
+import { DEFAULT_SOUND_TRANSMISSION, soundBarriers, spatialSoundGain } from '../../audio/occlusion';
 import { synthControls } from './synth-controls';
 import { MAX_SOUND_REACH, MIN_SOUND_REACH } from '../../content/sound-cues';
 import { audioCost, MAX_AUDIO_SETTINGS_KIB } from '../../content/resources/audio-cost';
@@ -755,19 +755,17 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
           if (reach.reportValidity()) update({ ...active, soundReach: reach.value === '' ? undefined : reach.valueAsNumber });
         };
         inspector.append(field('Volume en jeu', volume), field('Portée (m)', reach));
-        const transmission = active.soundTransmission ?? { wall: 0, openDoor: 1 };
+        const transmission = active.soundTransmission ?? DEFAULT_SOUND_TRANSMISSION;
         const acoustics = el('details', { open: acousticsOpen === true }, el('summary', {}, 'Transmission acoustique'));
         acoustics.dataset.soundTransmission = '';
         const saveTransmission = (next: { wall: number; openDoor: number }) => {
-          update({ ...active, soundTransmission: next.wall === 0 && next.openDoor === 1 ? undefined : next });
+          const usual = next.wall === DEFAULT_SOUND_TRANSMISSION.wall && next.openDoor === DEFAULT_SOUND_TRANSMISSION.openDoor;
+          update({ ...active, soundTransmission: usual ? undefined : next });
         };
-        const allowWall = el('input', { type: 'checkbox', checked: transmission.wall > 0 });
-        allowWall.onchange = () => saveTransmission({ ...transmission, wall: allowWall.checked ? 0.25 : 0 });
-        acoustics.append(field('Laisser passer le son à travers les murs et portes fermées', allowWall));
-        for (const [key, label] of [['wall', 'Volume transmis par un mur (%)'], ['openDoor', 'Volume transmis par une porte ouverte (%)']] as const) {
-          if (key === 'wall' && !allowWall.checked) continue;
-          const input = el('input', { type: 'number', required: true, min: key === 'wall' ? '1' : '0', max: '100', step: '1',
-            value: String(Math.max(key === 'wall' ? 1 : 0, Math.round(transmission[key] * 100))) });
+        // 20 % through a wall unless the author says otherwise (greg, answer 151); 0 cuts it.
+        for (const [key, label] of [['wall', 'Volume transmis par un mur ou une porte fermée (%)'], ['openDoor', 'Volume transmis par une porte ouverte (%)']] as const) {
+          const input = el('input', { type: 'number', required: true, min: '0', max: '100', step: '1',
+            value: String(Math.round(transmission[key] * 100)) });
           input.onchange = () => {
             if (input.reportValidity()) saveTransmission({ ...transmission, [key]: input.valueAsNumber / 100 });
           };
