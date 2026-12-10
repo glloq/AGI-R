@@ -1,5 +1,14 @@
 # État du prototype AGI-R
 
+## Plan 2D : conduit entre deux étages par téléportation (lot PL-6b) (2026-12-10)
+
+Fiche : [docs/57](57-refonte-plan-2d.md) § 2.6 (liaisons : conduit entre étages, avec téléportation).
+
+- Fiche du conduit, groupe « Bouts » : un bout fermé (impasse) peut mener vers un conduit d'un autre étage ; R-01 ressort au milieu de ce conduit.
+- Génération : `withStoreyPortals` (floor-plan-storeys) pose la porte de téléportation à l'altitude de son étage ; la cible porte la montée (Y), ajoutée par `World.teleport`. Contrôle : `crossStoreyProblems`.
+- Sans téléportation (gaine verticale) : pas encore.
+- **Tests** : unitaires `floor-plan-storeys.test.ts` (porte levée, cible qui monte ; joué : R-01 entre au rez-de-chaussée et ressort à l'étage).
+
 ## Plan 2D : points des conduits glissés, ajoutés, retirés, hauteur par point (lot PL-19) (2026-12-10)
 
 Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3e (PL-19).

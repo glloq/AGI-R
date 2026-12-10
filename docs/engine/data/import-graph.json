@@ -1,9 +1,9 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
  "modules": 557,
- "lines": 133822,
+ "lines": 134041,
  "edges": {
-  "static": 1734,
+  "static": 1735,
   "type": 575,
   "dynamic": 166
  },
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 160,
-   "lines": 47569
+   "lines": 47697
   },
   {
    "folder": "audio",
@@ -26,7 +26,7 @@
   {
    "folder": "content",
    "modules": 175,
-   "lines": 34975
+   "lines": 35064
   },
   {
    "folder": "core",
@@ -51,7 +51,7 @@
   {
    "folder": "runtime",
    "modules": 62,
-   "lines": 15326
+   "lines": 15328
   }
  ],
  "folderEdges": [
@@ -215,7 +215,7 @@
  "largest": [
   {
    "file": "runtime/world.ts",
-   "lines": 3242,
+   "lines": 3244,
    "fanOut": 52,
    "fanIn": 6
   },
@@ -256,6 +256,12 @@
    "fanIn": 1
   },
   {
+   "file": "apps/floor-plan-dialog.ts",
+   "lines": 1578,
+   "fanOut": 19,
+   "fanIn": 1
+  },
+  {
    "file": "apps/object-panel.ts",
    "lines": 1525,
    "fanOut": 29,
@@ -266,12 +272,6 @@
    "lines": 1470,
    "fanOut": 7,
    "fanIn": 15
-  },
-  {
-   "file": "apps/floor-plan-dialog.ts",
-   "lines": 1464,
-   "fanOut": 19,
-   "fanIn": 1
   },
   {
    "file": "content/room.ts",
@@ -307,7 +307,7 @@
    "file": "content/floor-plan-ducts.ts",
    "lines": 1064,
    "fanOut": 2,
-   "fanIn": 6
+   "fanIn": 7
   },
   {
    "file": "runtime/animation/engine.ts",
@@ -597,7 +597,7 @@
  "reach": {
   "game": {
    "modules": 190,
-   "lines": 36171,
+   "lines": 36173,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -794,7 +794,7 @@
   },
   "player": {
    "modules": 193,
-   "lines": 39025,
+   "lines": 39060,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -994,7 +994,7 @@
   },
   "lab": {
    "modules": 204,
-   "lines": 41397,
+   "lines": 41432,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1294,7 +1294,7 @@
   },
   "benchmark": {
    "modules": 174,
-   "lines": 34788,
+   "lines": 34790,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1475,7 +1475,7 @@
   },
   "session": {
    "modules": 170,
-   "lines": 34199,
+   "lines": 34201,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -8094,6 +8094,10 @@
   {
    "file": "content/floor-plan-storeys.ts",
    "imports": [
+    {
+     "to": "content/floor-plan-ducts.ts",
+     "kind": "static"
+    },
     {
      "to": "content/plan-rects.ts",
      "kind": "static"

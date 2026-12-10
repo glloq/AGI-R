@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { checkFloorPlan, floorPlanEntities, floorPlanRoom, singleRoomPlan } from '../src/content/floor-plan';
 import { storeyCount, storeyElevation, storeyLabel, storeyPlan, withStorey } from '../src/content/floor-plan-storeys';
 import { floorPlanSchema, type FloorPlan } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
+import { World } from '../src/runtime/world';
 
 function twoStoreys(): FloorPlan {
   const ground = floorPlanSchema.parse(singleRoomPlan(6, 5));
@@ -109,4 +111,46 @@ describe('escalier entre deux étages (PL-6a)', () => {
     const short = floorPlanSchema.parse({ ...base, stairs: [{ id: 'esc', x: room.x + 1, z: room.z + 1, direction: '-x' }] });
     expect(checkFloorPlan(short).some(problem => problem.includes('arrivée'))).toBe(true);
   });
+
+  it('une téléportation d’un conduit du rez-de-chaussée vers un conduit de l’étage : porte levée, cible qui monte (PL-6b)', () => {
+    const base = twoStoreys();
+    const plan = floorPlanSchema.parse({
+      ...base,
+      ducts: [
+        { id: 'bas', points: [[-2, 0], [2, 0]], capped: [false, true] },
+        { id: 'haut', storey: 1, points: [[-2, 1], [2, 1]] },
+      ],
+      portals: [{ id: 'monte', from: 'bas', fromEnd: 1, to: 'haut' }],
+    });
+    expect(checkFloorPlan(plan).filter(problem => problem.includes('monte'))).toEqual([]);
+    const gate = floorPlanEntities(plan).find(entity => entity.id === 'plan-portal-monte')!;
+    expect(gate).toBeDefined();
+    expect(gate.position[1]).toBeLessThan(storeyElevation(plan, 1));
+    const mechanism = gate.mechanism as { type: 'teleport'; target: [number, number, number] };
+    expect(mechanism.target[1]).toBeCloseTo(storeyElevation(plan, 1), 4);
+    // The edited storeys keep it: the plan of one storey leaves it out, the whole plan keeps it.
+    expect(storeyPlan(plan, 0).portals).toEqual([]);
+    expect(withStorey(plan, 0, storeyPlan(plan, 0)).portals).toHaveLength(1);
+  });
+
+  it('joué : R-01 debout entre dans le conduit du bas et ressort dans celui de l’étage (PL-6b)', () => {
+    const base = twoStoreys();
+    const plan = floorPlanSchema.parse({
+      ...base,
+      ducts: [
+        { id: 'bas', points: [[-2, 0], [2, 0]], capped: [false, true], height: 0.45 },
+        { id: 'haut', storey: 1, points: [[-2, 1], [2, 1]], height: 0.45 },
+      ],
+      portals: [{ id: 'monte', from: 'bas', fromEnd: 1, to: 'haut' }],
+    });
+    const made = floorPlanRoom(plan, 'etages', 'Étages');
+    const world = new World(roomSchema.parse({ ...made, settings: { ...made.settings, robotModes: { allowed: ['compact', 'tall'], start: 'tall' } } }));
+    world.player[0] = -2.6;
+    world.player[2] = 0;
+    (world as unknown as { heading: number }).heading = -Math.PI / 2;
+    for (let i = 0; i < 300 && world.player[1] < 1; i++) world.step(1, 0, 1 / 30);
+    expect(world.player[1]).toBeGreaterThan(storeyElevation(plan, 1) - 0.1);
+    expect(Math.abs(world.player[2] - 1)).toBeLessThan(0.3);
+  });
 });
+
