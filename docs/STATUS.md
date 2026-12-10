@@ -14,6 +14,11 @@
 - Schéma v82 : `pipe.from` (la conduite) et `pipe.heads` (têtes), optionnels, et les rendus de câble de TR-10 ; migration identité. Têtes dans le maillage commun des tubes (aucun draw call en plus) ; au plus 32 tracés par salle, comme avant.
 - Tests : tests/sprinklers.test.ts, tests/e2e/construire-sprinklers.spec.ts.
 
+## Caisse tournée : lumière, ombre et vue des collisions (2026-12-10)
+
+- Réponse de greg (question 43) à la limite de l'ADR 0151 : un faisceau et une ligne de vue s'arrêtent sur la boîte tournée d'une caisse qui a pivoté ; son ombre douce et ses arêtes dans la vue des collisions tournent avec elle. Les projections de photos testent encore la boîte alignée.
+- **Vérifications** : typecheck, lint, unitaires en entier (3 724 réussis, dont `tests/turned-blocks.test.ts`) ; budget 409,4 ko ; navigateur ciblé (vue des collisions, poussée, optique, ombres) : 14 réussis.
+
 ## GR-10 : puissance de la lampe au choix du joueur (2026-12-10)
 
 - Demande de greg : touche L (faible 4 m, normale 8 m, forte 11 m) ; la batterie paie la lampe ×0,5, ×1 ou ×2,5. Détails : docs/61 § 9.

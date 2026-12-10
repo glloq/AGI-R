@@ -2,7 +2,7 @@
 
 Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers source (pas de la documentation). Ne pas modifier à la main.
 
-- 542 modules TypeScript, 131511 lignes.
+- 542 modules TypeScript, 131589 lignes.
 - Arêtes entre modules : 1697 statiques, 157 dynamiques (`import()`), 553 de types seuls (effacées au build).
 - Cycles d’imports statiques : **0**.
 - Frontières de couches franchies : **0**.
@@ -14,12 +14,12 @@ flowchart LR
   racine["(racine)<br/>2 modules · 89 lignes"]
   apps["apps<br/>158 modules · 47049 lignes"]
   audio["audio<br/>2 modules · 209 lignes"]
-  content["content<br/>169 modules · 34042 lignes"]
-  core["core<br/>11 modules · 1166 lignes"]
+  content["content<br/>169 modules · 34048 lignes"]
+  core["core<br/>11 modules · 1186 lignes"]
   geometry["geometry<br/>13 modules · 3834 lignes"]
   loading["loading<br/>20 modules · 1102 lignes"]
-  rendering["rendering<br/>107 modules · 28933 lignes"]
-  runtime["runtime<br/>60 modules · 15087 lignes"]
+  rendering["rendering<br/>107 modules · 28981 lignes"]
+  runtime["runtime<br/>60 modules · 15091 lignes"]
   racine -->|1 · 7 dyn.| apps
   racine -->|4 · 1 dyn.| loading
   apps -->|3| audio
@@ -75,19 +75,19 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 
 | Entrée | Fichier | Modules | Lignes | Atteint three |
 |---|---|---|---|---|
-| game | `game.ts` | 191 | 38556 | oui |
-| player | `apps/play.ts` | 193 | 41066 | oui |
-| lab | `apps/lab.ts` | 203 | 43354 | oui |
+| game | `game.ts` | 191 | 38582 | oui |
+| player | `apps/play.ts` | 193 | 41092 | oui |
+| lab | `apps/lab.ts` | 203 | 43380 | oui |
 | studio2d | `apps/studio.ts` | 80 | 18772 | oui |
-| benchmark | `apps/benchmark.ts` | 175 | 37176 | oui |
-| session | `apps/session.ts` | 171 | 36587 | oui |
+| benchmark | `apps/benchmark.ts` | 175 | 37202 | oui |
+| session | `apps/session.ts` | 171 | 36613 | oui |
 | boot | `main.ts` | 6 | 408 | non |
 
 ## Modules les plus gros
 
 | Fichier | Lignes | Imports sortants | Importé par |
 |---|---|---|---|
-| `runtime/world.ts` | 3239 | 53 | 6 |
+| `runtime/world.ts` | 3240 | 53 | 6 |
 | `rendering/kit/assets.ts` | 2645 | 5 | 2 |
 | `apps/mesh-editor/model.ts` | 2436 | 17 | 3 |
 | `rendering/view.ts` | 2016 | 54 | 1 |

@@ -26,7 +26,7 @@ export type OpticalElement =
   | { readonly kind: 'aperture'; readonly entity: Entity; readonly centre: Vec3; readonly size: ReadVec3; readonly frame: MirrorFrame; readonly opening: number; readonly round: boolean }
   | { readonly kind: 'receiver'; readonly entity: Entity; readonly centre: Vec3; readonly size: ReadVec3; readonly spectrum?: SpectrumName; readonly threshold?: number }
   /** Anything solid that stops light (walls, props, a light-blocking slider). */
-  | { readonly kind: 'blocker'; readonly entity: Entity; readonly centre: Vec3; readonly size: ReadVec3 };
+  | { readonly kind: 'blocker'; readonly entity: Entity; readonly centre: Vec3; readonly size: ReadVec3; readonly yaw?: number };
 
 /** A ray source (laser emitter, mechanism `projector`): origin, unit direction, reach, colour. */
 export interface OpticalSource {
@@ -117,6 +117,8 @@ export function opticalScene(
   held?: Entity,
   /** Value at a named input of an entity (a gimbal mirror's `tilt`), if linked. */
   input: (id: string, port: string) => Signal = () => undefined,
+  /** Turn about the vertical of a body that pivoted (a pushed block, ADR 0151), 0 otherwise. */
+  turn: (entity: Entity) => number = () => 0,
 ) {
   const elements: OpticalElement[] = [];
   const sources: OpticalSource[] = [];
@@ -161,7 +163,8 @@ export function opticalScene(
       elements.push({ kind: 'receiver', entity, centre, size: entity.size, spectrum: mechanism.spectrum, ...(mechanism.threshold !== undefined ? { threshold: mechanism.threshold } : {}) });
     } else if (stopsLight(entity) && mechanism?.type !== 'door' && (mechanism?.type !== 'slider' || mechanism.blocksLight)) {
       // Classic doors stay transparent to the beam (historical rule of the optics lab).
-      elements.push({ kind: 'blocker', entity, centre, size: entity.size });
+      const yaw = turn(entity);
+      elements.push(yaw ? { kind: 'blocker', entity, centre, size: entity.size, yaw } : { kind: 'blocker', entity, centre, size: entity.size });
     }
   }
   return { elements, sources };
