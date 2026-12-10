@@ -1,0 +1,23 @@
+# Atelier Sons — audit initial
+
+Référence `6055c98a`. Le jeu et le Lab partagent `session.ts` et son `SoundPlayer`. La session reçoit les changements de signaux, résultats d’action, annonces, clés d’animation et réactions. `cues.ts` décide du son à partir du type de mécanisme. Les terminaux et les réactions parlent déjà en identifiants de cues. Les annonces doublent leurs notes et messages par des sous-titres. La préécoute d’Animer utilise également `SoundPlayer` avec son propre cycle de vie.
+
+Le contexte audio est créé à la demande et fermé avec la session. Le moteur déduplique chaque cue pendant 120 ms et crée les nœuds sur événement. Chaque choc ou obturateur alloue et remplit un tampon. Les voix et les notes programmées n’ont pas de limite commune. L’arrêt du contexte est le seul mécanisme de libération explicite.
+
+Le document [01b](01b-audit-audio-interfaces-animations.md) inventorie également les coûts statiques et les zones à mesurer.
+
+## Référence mesurée
+
+Depuis le serveur Vite de développement, exécuter `AGI_R_CHROMIUM=/usr/bin/chromium node tools/audio/benchmark.mjs`. Le scénario soumet 120 fois un choc, un obturateur et une porte sans attendre le rendu audio. Chromium 156.0.8078.79 a créé 240 tampons totalisant 5 292 480 octets PCM, 240 sources de tampon et 120 oscillateurs. La programmation synchrone a pris 158,2 ms sur cette exécution. Le cumul PCM mesure les allocations et la durée mesure le temps mural de programmation. Il reste à mesurer la mémoire résidente, le coût de mixage et les scénarios en temps réel sur matériel cible.
+
+## Intégration par lots
+
+1. Extraire les recettes synthétiques de `SoundPlayer`, conserver les identifiants de cues et borner les ressources de lecture. Mesurer le même scénario après changement.
+2. Intégrer le chargement à la demande dans `lab-editing.ts` et les boutons de `studio-shell.ts`. S’appuyer sur `floor-plan-dialog.ts` pour la projection, les étages et les interactions du plan. Le plan possède sa propre histoire locale avant validation. Les affectations sonores doivent passer par l’historique de l’éditeur de salle.
+3. Développer les outils de préécoute et de création autour du même lecteur. Générer les formes d’onde à la demande et fermer les voix à la fermeture de l’atelier.
+4. Brancher les profils et les liaisons là où la session traite déjà les signaux et actions. Garder les cues compatibles pour les salles anciennes et les indices accessibles.
+5. Intégrer les données importées, les composites, les matériaux et les intégrations d’ateliers. Valider les références et cycles à l’import.
+6. Raccorder le comptage au Resource Monitor, puis inclure la fermeture transitive des dépendances sonores dans l’export joueur. Vérifier la taille de l’entrée de jeu et l’absence de modules éditeur.
+7. Qualifier les presets et la salle de démonstration. La future musique pourra utiliser un bus dédié et conserver sa propre logique de séquencement.
+
+Points de vigilance pour les lots suivants : budget de démarrage joueur, voix retardées après un changement de salle, absence de spatialisation sur les annonces essentielles, et migration des données audio facultatives des anciens niveaux.
