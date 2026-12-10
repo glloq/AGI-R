@@ -1,0 +1,370 @@
+{
+  "schemaVersion": 1,
+  "scope": "research-prototypes-only",
+  "selected": [
+    {
+      "v3Id": 1,
+      "v4Id": 1,
+      "name": "Vérin à tige",
+      "selection": "prevalidated",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "v3Id": 2,
+      "v4Id": 2,
+      "name": "Vérin sans tige / rail linéaire",
+      "selection": "prevalidated",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "v3Id": 6,
+      "v4Id": 3,
+      "name": "Vérin télescopique",
+      "selection": "prevalidated",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "v3Id": 8,
+      "v4Id": 4,
+      "name": "Vérin rotatif",
+      "selection": "prevalidated",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "v3Id": 9,
+      "v4Id": 5,
+      "name": "Plateau indexeur",
+      "selection": "prevalidated",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "v3Id": 10,
+      "v4Id": 6,
+      "name": "Articulation motorisée",
+      "selection": "prevalidated",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "v3Id": 11,
+      "v4Id": 7,
+      "name": "Cardan 2 axes",
+      "selection": "prevalidated",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "v3Id": 12,
+      "v4Id": 8,
+      "name": "Élévateur à ciseaux",
+      "selection": "prevalidated",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "v3Id": 14,
+      "v4Id": 9,
+      "name": "Bielle-manivelle",
+      "selection": "prevalidated",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "v3Id": 15,
+      "v4Id": 10,
+      "name": "Came excentrique",
+      "selection": "prevalidated",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "v3Id": 16,
+      "v4Id": 11,
+      "name": "Genouillère",
+      "selection": "prevalidated",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "v3Id": 17,
+      "v4Id": 12,
+      "name": "Croix de Malte",
+      "selection": "prevalidated",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "v3Id": 18,
+      "v4Id": 13,
+      "name": "Treuil et câble",
+      "selection": "prevalidated",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "v3Id": 19,
+      "v4Id": 14,
+      "name": "Pince parallèle",
+      "selection": "prevalidated",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "v3Id": 20,
+      "v4Id": 15,
+      "name": "Pince angulaire",
+      "selection": "prevalidated",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "v3Id": 23,
+      "v4Id": 16,
+      "name": "Ventouse",
+      "selection": "prevalidated",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "v3Id": 24,
+      "v4Id": 17,
+      "name": "Électroaimant",
+      "selection": "prevalidated",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "v3Id": 25,
+      "v4Id": 18,
+      "name": "Fourche à largeur variable",
+      "selection": "prevalidated",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "v3Id": 32,
+      "v4Id": 19,
+      "name": "Robot mural télescopique",
+      "selection": "prevalidated",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "v3Id": 33,
+      "v4Id": 20,
+      "name": "Robot à potence mobile",
+      "selection": "prevalidated",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    }
+  ],
+  "proposals": [
+    {
+      "v4Id": 21,
+      "name": "Double rail synchronisé",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "v4Id": 22,
+      "name": "Vérins opposés auto-centreurs",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "v4Id": 23,
+      "name": "Télescopique sur pivot",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "v4Id": 24,
+      "name": "Rotatif et linéaire coaxiaux",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "v4Id": 25,
+      "name": "Potence à deux articulations",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "v4Id": 26,
+      "name": "Articulation double en plan vertical",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "v4Id": 27,
+      "name": "Ciseaux double étage",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "v4Id": 28,
+      "name": "Ciseaux sur chariot",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "v4Id": 29,
+      "name": "Plateau rotatif sur ciseaux",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "v4Id": 30,
+      "name": "Double bielle opposée",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "v4Id": 31,
+      "name": "Double came déphasée",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "v4Id": 32,
+      "name": "Double genouillère de serrage",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "v4Id": 33,
+      "name": "Pince à quatre mâchoires",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "v4Id": 34,
+      "name": "Double pince sur traverse",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "v4Id": 35,
+      "name": "Pince angulaire sur chariot",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "v4Id": 36,
+      "name": "Treuil à deux câbles",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "v4Id": 37,
+      "name": "Fourche orientable télescopique",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "v4Id": 38,
+      "name": "Tête double ventouse extensible",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "v4Id": 39,
+      "name": "Tourelle à trois effecteurs",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "v4Id": 40,
+      "name": "Cardan avec bras télescopique",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    }
+  ],
+  "deferred": [
+    {
+      "name": "Télescopique suspendu",
+      "status": "deferred"
+    }
+  ],
+  "archive": {
+    "file": "catalogue-v3.html",
+    "unselected": "not prevalidated"
+  },
+  "demo": "catalogue-v4.html",
+  "verification": {
+    "environment": "Chromium Canvas fallback",
+    "models": 40,
+    "samplesPerModel": 101,
+    "totalSamples": 4040,
+    "invalidGeometryStates": 0,
+    "observedJsErrors": 0,
+    "collisionValidation": false,
+    "hardwareQualification": false,
+    "webglQualification": false
+  }
+}
