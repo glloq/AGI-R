@@ -1,5 +1,17 @@
 # État du prototype AGI-R
 
+## Plan 2D : barre groupée, étages et escaliers (lots PL-13a, PL-5a/b, PL-6a, schéma v82) (2026-12-10)
+
+Fiche : [docs/57](57-refonte-plan-2d.md) § 2.5 et 2.6.
+
+**État : implémenté et testé (unitaire et navigateur). Non qualifié sur matériel.**
+
+- Barre d'outils du plan groupée (Structure, Passages, Éclairage), libellés courts avec nom complet en `aria-label`.
+- Étages : 1 à 3 dans un même fichier (`floorPlan.storeys`, `storey` par élément), onglets, « + Étage », « Retirer l'étage », filigrane de l'étage du dessous ; chaque étage généré à son altitude (`floor-plan-storeys.ts`).
+- Escaliers (`floorPlan.stairs`, outil E) : forme `stairs` + rampes, dalles découpées, contrôle départ/arrivée.
+- Pas encore : étage du dessus caché en jeu, conduit entre étages, montée testée en jeu.
+- **Tests** : unitaires `floor-plan-storeys.test.ts` (6) ; navigateur `floor-plan-storeys.spec.ts` (ajout d'étage, escalier posé, appliqué, rouvert).
+
 ## Plan 2D : bouches murales des conduits (lot PL-25) (2026-12-10)
 
 Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3e.
