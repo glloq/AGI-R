@@ -5,6 +5,7 @@ import { gestureIds, isGesture } from '../src/content/gesture-ids';
 import { expressionIds, terminalsSchema, type TerminalProgramInput } from '../src/content/terminals';
 
 import { roomSchema } from '../src/content/room-migrations';
+import { retiredExpressions } from '../src/content/retired-expressions';
 import { consoleScreen, screenKey } from '../src/runtime/console-screen';
 import { FaceMotion } from '../src/runtime/face-motion';
 import { spontaneousAt, SPONTANEOUS_REST, track } from '../src/runtime/face-track';
@@ -99,13 +100,53 @@ describe('réactions du visage d’un programme (TF-2)', () => {
     expect(sim.engine.face).toBe('gesture-leave');
   });
 
-  it('refuse un geste inconnu ou des gestes spontanés vides ; une salle v81 passe à la version courante (v83) sans changement', () => {
+  it('refuse un geste inconnu ou des gestes spontanés vides ; une salle v81 passe à la version courante sans changement', () => {
     expect(() => terminalsSchema.parse([{ id: 't', entity: 'screen', label: 'T', faceReactions: { connect: 'gesture-dance' } }])).toThrow();
     expect(() => terminalsSchema.parse([{ id: 't', entity: 'screen', label: 'T', spontaneous: { gestures: [] } }])).toThrow();
     const parsed = terminalsSchema.parse([{ id: 't', entity: 'screen', label: 'T', spontaneous: { gestures: ['gesture-yawn'] } }])[0]!;
     expect(parsed.spontaneous).toEqual({ gestures: ['gesture-yawn'], every: 15 });
     const upgraded = roomSchema.parse({ ...consoleRoom(), schemaVersion: 81 });
-    expect(upgraded.schemaVersion).toBe(84);
-    expect(upgraded).toEqual(roomSchema.parse({ ...consoleRoom(), schemaVersion: 84 }));
+    expect(upgraded.schemaVersion).toBe(85);
+    expect(upgraded).toEqual(roomSchema.parse({ ...consoleRoom(), schemaVersion: 85 }));
+  });
+
+  it('tri TF-4 : 41 visages et 27 gestes ; une salle v84 voit ses expressions retirées remplacées', () => {
+    expect(faceIds).toHaveLength(41);
+    expect(gestureIds).toHaveLength(27);
+    for (const [old, now] of Object.entries(retiredExpressions)) {
+      expect(expressionIds).not.toContain(old);
+      expect(expressionIds).toContain(now);
+    }
+    for (const gesture of Object.values(faceGestures)) for (const [face] of gesture.steps) expect(faceIds).toContain(face);
+    const room = consoleRoom();
+    const consoleEntity = room.entities.find(entity => entity.id === 'console')!;
+    const old = {
+      ...room, schemaVersion: 84,
+      entities: room.entities.map(entity => entity === consoleEntity
+        ? { ...entity, mechanism: { ...entity.mechanism, faces: ['friendly', 'worried', 'concerned', 'processing', 'relaxed'], idle: 'relaxed' } }
+        : entity),
+      terminals: [{ id: 't', entity: 'console', label: 'T', idleFace: 'excited', faceReactions: { connect: 'gesture-smug', message: 'upset' },
+        spontaneous: { gestures: ['gesture-yawn', 'gesture-exhausted', 'gesture-doubleblink'] } }]
+    };
+    const upgraded = roomSchema.parse(old);
+    const mechanism = upgraded.entities.find(entity => entity.id === 'console')!.mechanism as { faces: string[]; idle: string };
+    expect(mechanism.faces).toEqual(['friendly', 'concerned', 'loading', 'content']);
+    expect(mechanism.idle).toBe('content');
+    const terminal = upgraded.terminals![0]!;
+    expect(terminal.idleFace).toBe('laugh');
+    expect(terminal.faceReactions).toEqual({ connect: 'gesture-flirt', message: 'angry' });
+    expect(terminal.spontaneous!.gestures).toEqual(['gesture-yawn', 'gesture-lookaround']);
+    expect(upgraded.entities.find(entity => entity.id === 'console')!.label).toBe(consoleEntity.label);
+  });
+
+  it('une sauvegarde qui montre une expression retirée se recharge avec son remplaçant', () => {
+    const sim = make({ mode: 'command', commands: [{ id: 'ok', name: 'ok', responses: [{ id: 'r', text: ['bien'], face: 'happy' }] }] });
+    sim.act({ do: 'connect' });
+    sim.act({ do: 'type', text: 'ok' });
+    const saved = sim.engine.snapshot();
+    const old = { ...saved, face: 'worried', lines: saved.lines.map(line => ({ ...line, face: 'gesture-crash' })) };
+    expect(sim.engine.restore(old)).toBe(true);
+    expect(sim.engine.face).toBe('concerned');
+    expect(sim.engine.snapshot().lines.every(line => line.face === 'gesture-glitch')).toBe(true);
   });
 });
