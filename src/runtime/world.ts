@@ -27,6 +27,7 @@ import { family } from './families';
 import type { TerminalHost } from './terminal-engine';
 import { worldEventKey, type WorldEvent } from './world-events';
 import type { TerminalProgram } from '../content/terminals';
+import type { ProgramFace } from './console-screen';
 import { reactionClips, type ReactionClips } from '../content/reaction-clips';
 import type { animationCues } from '../content/animation/schema';
 import { defaultPositions, positionAt } from '../content/positions';
@@ -2995,10 +2996,10 @@ export class World {
   }
 
   /** What the screen of a console driven by a program shows: its face, speaking or not (docs/47 § 12). */
-  terminalFace(entity: string): { face?: string | undefined; speaking: boolean; image?: string | null | undefined } | undefined {
+  terminalFace(entity: string): ProgramFace | undefined {
     const engine = this.terminals?.of(entity);
     if (!engine || !engine.powered) return undefined;
-    return { face: engine.face, speaking: this.time < engine.speakingUntil, image: engine.image };
+    return { face: engine.face, faceAt: engine.faceAt, speaking: this.time < engine.speakingUntil, image: engine.image, spontaneous: engine.program.spontaneous };
   }
 
   /**

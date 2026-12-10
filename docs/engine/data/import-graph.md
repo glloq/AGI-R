@@ -2,8 +2,8 @@
 
 Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers source (pas de la documentation). Ne pas modifier à la main.
 
-- 541 modules TypeScript, 131320 lignes.
-- Arêtes entre modules : 1693 statiques, 158 dynamiques (`import()`), 554 de types seuls (effacées au build).
+- 552 modules TypeScript, 132308 lignes.
+- Arêtes entre modules : 1718 statiques, 165 dynamiques (`import()`), 573 de types seuls (effacées au build).
 - Cycles d’imports statiques : **0**.
 - Frontières de couches franchies : **0**.
 
@@ -12,35 +12,35 @@ Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers so
 ```mermaid
 flowchart LR
   racine["(racine)<br/>2 modules · 89 lignes"]
-  apps["apps<br/>158 modules · 47012 lignes"]
+  apps["apps<br/>159 modules · 47133 lignes"]
   audio["audio<br/>2 modules · 209 lignes"]
-  content["content<br/>168 modules · 33889 lignes"]
-  core["core<br/>11 modules · 1166 lignes"]
+  content["content<br/>171 modules · 34320 lignes"]
+  core["core<br/>11 modules · 1186 lignes"]
   geometry["geometry<br/>13 modules · 3834 lignes"]
   loading["loading<br/>20 modules · 1102 lignes"]
-  rendering["rendering<br/>107 modules · 28916 lignes"]
-  runtime["runtime<br/>60 modules · 15103 lignes"]
+  rendering["rendering<br/>112 modules · 29112 lignes"]
+  runtime["runtime<br/>62 modules · 15323 lignes"]
   racine -->|1 · 7 dyn.| apps
   racine -->|4 · 1 dyn.| loading
   apps -->|3| audio
-  apps -->|405 · 13 dyn. · 111 types| content
+  apps -->|409 · 13 dyn. · 111 types| content
   apps -->|13 · 1 types| core
   apps -->|15 · 3 types| geometry
   apps -->|13 · 36 dyn. · 6 types| loading
-  apps -->|32 · 32 dyn. · 26 types| rendering
-  apps -->|63 · 1 dyn. · 28 types| runtime
+  apps -->|32 · 35 dyn. · 29 types| rendering
+  apps -->|63 · 1 dyn. · 29 types| runtime
   audio -.-|1 types| content
   audio -->|1| runtime
   content -->|3 · 1 types| core
   content -->|15 · 2 types| geometry
   loading -->|14 · 1 dyn. · 2 types| content
   loading -.-|2 types| core
-  rendering -->|63 · 71 types| content
+  rendering -->|64 · 74 types| content
   rendering -->|3| core
   rendering -->|10 · 1 types| geometry
   rendering -->|2| loading
-  rendering -->|22 · 13 types| runtime
-  runtime -->|48 · 1 dyn. · 47 types| content
+  rendering -->|24 · 14 types| runtime
+  runtime -->|51 · 1 dyn. · 49 types| content
   runtime -->|10 · 2 types| core
 ```
 
@@ -51,44 +51,43 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | (racine) | apps | 1 | 7 | 0 |
 | (racine) | loading | 4 | 1 | 0 |
 | apps | audio | 3 | 0 | 0 |
-| apps | content | 405 | 13 | 111 |
+| apps | content | 409 | 13 | 111 |
 | apps | core | 13 | 0 | 1 |
 | apps | geometry | 15 | 0 | 3 |
 | apps | loading | 13 | 36 | 6 |
-| apps | rendering | 32 | 32 | 26 |
-| apps | runtime | 63 | 1 | 28 |
+| apps | rendering | 32 | 35 | 29 |
+| apps | runtime | 63 | 1 | 29 |
 | audio | content | 0 | 0 | 1 |
 | audio | runtime | 1 | 0 | 0 |
 | content | core | 3 | 0 | 1 |
 | content | geometry | 15 | 0 | 2 |
 | loading | content | 14 | 1 | 2 |
 | loading | core | 0 | 0 | 2 |
-| rendering | content | 63 | 0 | 71 |
+| rendering | content | 64 | 0 | 74 |
 | rendering | core | 3 | 0 | 0 |
 | rendering | geometry | 10 | 0 | 1 |
 | rendering | loading | 2 | 0 | 0 |
-| rendering | runtime | 22 | 0 | 13 |
-| runtime | content | 48 | 1 | 47 |
+| rendering | runtime | 24 | 0 | 14 |
+| runtime | content | 51 | 1 | 49 |
 | runtime | core | 10 | 0 | 2 |
 
 ## Ce que chaque entrée atteint sans import dynamique
 
 | Entrée | Fichier | Modules | Lignes | Atteint three |
 |---|---|---|---|---|
-| game | `game.ts` | 189 | 37222 | oui |
-| player | `apps/play.ts` | 191 | 39732 | oui |
-| lab | `apps/lab.ts` | 201 | 42015 | oui |
-| studio2d | `apps/studio.ts` | 80 | 18767 | oui |
-| benchmark | `apps/benchmark.ts` | 173 | 35842 | oui |
-| session | `apps/session.ts` | 169 | 35253 | oui |
+| game | `game.ts` | 190 | 35878 | oui |
+| player | `apps/play.ts` | 192 | 38517 | oui |
+| lab | `apps/lab.ts` | 202 | 40807 | oui |
+| studio2d | `apps/studio.ts` | 81 | 17352 | oui |
+| benchmark | `apps/benchmark.ts` | 174 | 34495 | oui |
+| session | `apps/session.ts` | 170 | 33906 | oui |
 | boot | `main.ts` | 6 | 408 | non |
 
 ## Modules les plus gros
 
 | Fichier | Lignes | Imports sortants | Importé par |
 |---|---|---|---|
-| `runtime/world.ts` | 3240 | 52 | 6 |
-| `rendering/kit/assets.ts` | 2645 | 5 | 2 |
+| `runtime/world.ts` | 3242 | 52 | 6 |
 | `apps/mesh-editor/model.ts` | 2436 | 17 | 3 |
 | `rendering/view.ts` | 2016 | 54 | 1 |
 | `apps/sandbox-editor.ts` | 1756 | 36 | 1 |
@@ -96,15 +95,16 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | `apps/automation-editor/reactions-panel.ts` | 1667 | 24 | 1 |
 | `apps/animation-editor/index.ts` | 1596 | 32 | 1 |
 | `apps/object-panel.ts` | 1525 | 29 | 1 |
-| `content/floor-plan.ts` | 1441 | 6 | 14 |
+| `content/floor-plan.ts` | 1443 | 6 | 14 |
 | `content/room.ts` | 1393 | 18 | 54 |
-| `runtime/terminal-engine.ts` | 1334 | 3 | 2 |
+| `runtime/terminal-engine.ts` | 1358 | 2 | 2 |
 | `apps/floor-plan-dialog.ts` | 1300 | 17 | 1 |
 | `apps/automation-editor/index.ts` | 1234 | 23 | 1 |
 | `apps/mesh-editor/viewport.ts` | 1192 | 12 | 1 |
+| `rendering/kit/assets.ts` | 1132 | 5 | 3 |
+| `content/floor-plan-ducts.ts` | 1064 | 2 | 6 |
 | `runtime/animation/engine.ts` | 980 | 3 | 3 |
-| `content/floor-plan-ducts.ts` | 937 | 1 | 6 |
-| `content/terminals.ts` | 934 | 5 | 21 |
+| `content/terminals.ts` | 957 | 6 | 21 |
 | `content/asset-kit.ts` | 926 | 0 | 29 |
 | `apps/mesh-editor/inspector.ts` | 901 | 10 | 1 |
 | `apps/tube-tool.ts` | 901 | 8 | 1 |
@@ -118,11 +118,11 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | Fichier | Importé par |
 |---|---|
 | `content/room.ts` | 54 |
-| `rendering/kit/mesher.ts` | 30 |
+| `rendering/kit/mesher.ts` | 33 |
+| `rendering/kit/parts.ts` | 30 |
 | `apps/dom.ts` | 29 |
 | `content/asset-kit.ts` | 29 |
 | `apps/icons.ts` | 28 |
-| `rendering/kit/parts.ts` | 27 |
 | `content/reactions.ts` | 21 |
 | `content/terminals.ts` | 21 |
 | `content/surface-materials.ts` | 20 |
@@ -141,7 +141,7 @@ Aucun.
 
 Aucune.
 
-## Imports dynamiques (158)
+## Imports dynamiques (165)
 
 - `apps/active-kit.ts ⇢ rendering/kit/pack.ts`
 - `apps/active-kit.ts ⇢ rendering/kit/pack.ts`
@@ -248,6 +248,9 @@ Aucune.
 - `apps/studio.ts ⇢ rendering/glb.ts`
 - `apps/studio.ts ⇢ rendering/glb.ts`
 - `apps/studio.ts ⇢ rendering/kit/pack.ts`
+- `apps/terminal-editor/face-preview.ts ⇢ rendering/console/face-painter.ts`
+- `apps/terminal-editor/face-preview.ts ⇢ rendering/console/motion.ts`
+- `apps/terminal-editor/face-preview.ts ⇢ rendering/console/paint.ts`
 - `content/asset-gallery-specs.ts ⇢ content/kit-gallery.ts`
 - `content/asset-gallery-specs.ts ⇢ content/puzzle-basics-lab.ts`
 - `content/asset-gallery-specs.ts ⇢ content/speaker-lab.ts`
@@ -268,8 +271,10 @@ Aucune.
 - `main.ts ⇢ apps/studio.ts`
 - `main.ts ⇢ loading/texture-store.ts`
 - `rendering/capsule-loader.ts ⇢ rendering/capsule-visual.ts`
+- `rendering/console/screen.ts ⇢ rendering/console/motion.ts`
 - `rendering/floor-lines-loader.ts ⇢ rendering/floor-lines.ts`
 - `rendering/imported-model.ts ⇢ rendering/form-models.ts`
+- `rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-1.ts`
 - `rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-10.ts`
 - `rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-11.ts`
 - `rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-12.ts`
@@ -280,6 +285,7 @@ Aucune.
 - `rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-17.ts`
 - `rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-18.ts`
 - `rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-19.ts`
+- `rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-2.ts`
 - `rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-20.ts`
 - `rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-21.ts`
 - `rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-22.ts`
@@ -288,6 +294,7 @@ Aucune.
 - `rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-25.ts`
 - `rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-26.ts`
 - `rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-27.ts`
+- `rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-29.ts`
 - `rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-3.ts`
 - `rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-4.ts`
 - `rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-5.ts`

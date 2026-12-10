@@ -3,6 +3,8 @@ import { animationCues } from './animation/schema';
 import { cueLabels } from './animation/words';
 import { artworkIds, artworkNames } from './surface-materials';
 import { consoleFaces, faceIds } from './console-faces';
+import { faceGestures } from './face-gestures';
+import { gestureIds } from './gesture-ids';
 import { logicMechanisms } from './asset-kit';
 import { comparisonWords, comparisons } from './reactions';
 import { objectSignal, reactionObjects } from './reaction-words';
@@ -77,8 +79,11 @@ export const strategyWords = {
 } as const;
 const compareChoices = pairs(comparisons, comparisonWords);
 const speakerChoices = pairs(speakers, speakerWords);
-/** Faces by their French name (the id stays in the data). */
-export const faceChoices: Pair[] = faceIds.map(face => [face, consoleFaces[face].label] as const);
+/** Faces by their French name (the id stays in the data), then the gestures of the face (TF-2). */
+export const faceChoices: Pair[] = [
+  ...faceIds.map(face => [face, consoleFaces[face].label] as const),
+  ...gestureIds.map(gesture => [gesture, `Geste : ${faceGestures[gesture].label}`] as const),
+];
 const cueChoices = pairs(animationCues, cueLabels);
 /** Dialogue node types in words (docs/48, U7). */
 export const nodeTypeWords: Readonly<Record<NodeType, string>> = {

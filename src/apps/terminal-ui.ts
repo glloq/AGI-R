@@ -1,4 +1,5 @@
-import { consoleFaces, type FaceId } from '../content/console-faces';
+import { consoleFaces } from '../content/console-faces';
+import { restingFace, type ExpressionId } from '../content/face-gestures';
 import type { Entity } from '../content/room';
 import { isChatTheme, terminalModeWords, type TerminalViewMode } from '../content/terminals';
 import { screenFace } from '../content/terminal-screen';
@@ -252,7 +253,7 @@ export function mountTerminalUi(host: HTMLElement, options: TerminalUiOptions) {
   }
 
   /** The console's face in the header of a messenger theme: drawn only when it changes. */
-  function renderAvatar(face: FaceId | undefined) {
+  function renderAvatar(face: ExpressionId | undefined) {
     if (!state || !isChatTheme(state.engine.program.theme)) return;
     const id = face ?? 'friendly';
     const ink = getComputedStyle(overlay).getPropertyValue('--c-ink').trim() || '#1f3d1c';
@@ -262,7 +263,7 @@ export function mountTerminalUi(host: HTMLElement, options: TerminalUiOptions) {
     if (!g) return;
     g.clearRect(0, 0, avatar.width, avatar.height);
     const side = avatar.width;
-    paintFace(g, consoleFaces[id], side / 2, side / 2, side * 0.34, ink);
+    paintFace(g, consoleFaces[restingFace(id)], side / 2, side / 2, side * 0.34, ink);
   }
 
   function renderControls(view: TerminalView) {

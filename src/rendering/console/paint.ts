@@ -4,15 +4,19 @@ import { paintFace } from './face-painter';
 import { paintArtwork } from '../surfaces/artworks';
 import type { artworkIds } from '../../content/surface-materials';
 
+/** Draws a face centred on (cx, cy), `size` being half its width in pixels. */
+export type FacePainter = (g: CanvasRenderingContext2D, cx: number, cy: number, size: number, color: string) => void;
+
 const PHOSPHOR = '#a6ff3a';
 const BACKGROUND = '#041a0b';
 
 /**
  * Paints one console screen view into a canvas (256 × 176 in the room). Shared by the screen in
  * the 3D view and the console focus panel: both show the same pixels from the same function.
- * `scanlines: false` is the panel's readable mode (scanlines must never hide a clue).
+ * `scanlines: false` is the panel's readable mode (scanlines must never hide a clue). `face`, when
+ * given, draws the face instead of the discrete painter (the animated face of lot TF-1).
  */
-export function paintConsoleScreen(canvas: HTMLCanvasElement, view: ScreenView, scanlines = true) {
+export function paintConsoleScreen(canvas: HTMLCanvasElement, view: ScreenView, scanlines = true, face?: FacePainter) {
   const g = canvas.getContext('2d');
   if (!g) return;
   const { width, height } = canvas;
@@ -29,9 +33,10 @@ export function paintConsoleScreen(canvas: HTMLCanvasElement, view: ScreenView, 
   } else if (view.mode === 'image' && view.image) {
     paintPicture(g, view.image as (typeof artworkIds)[number], view.colour ?? false, view.title, width, height);
   } else {
-    const face = view.face ? consoleFaces[view.face] : undefined;
     const compact = view.mode === 'disk' || view.text !== undefined;
-    if (face) paintFace(g, face, width / 2, compact ? height * 0.36 : height / 2, compact ? height * 0.28 : height * 0.4, PHOSPHOR);
+    const [cx, cy, size] = [width / 2, compact ? height * 0.36 : height / 2, compact ? height * 0.28 : height * 0.4];
+    if (face) face(g, cx, cy, size, PHOSPHOR);
+    else if (view.face) paintFace(g, consoleFaces[view.face], cx, cy, size, PHOSPHOR);
     g.fillStyle = PHOSPHOR;
     g.textAlign = 'center';
     g.textBaseline = 'middle';

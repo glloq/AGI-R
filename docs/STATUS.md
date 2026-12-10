@@ -1,5 +1,26 @@
 # État du prototype AGI-R
 
+## Lot TF-2 : gestes du visage, réactions et gestes spontanés réglés dans « Terminaux » (2026-12-09)
+
+Branche `claude/project-thread-cxvzfa`. Demande de greg (réponses : 5 images/s, gestes spontanés tirés dans une liste de l'auteur, garder toutes les expressions) ; [docs/71 § 5](71-visage-anime-du-terminal.md), ADR [0155](adr/0155-visage-anime-de-la-console.md).
+
+**État : implémenté et testé (unitaire en entier, navigateur ciblé). Aspect à valider par greg ; non qualifié sur matériel.**
+
+- Schéma **v82** (v78 à v81 pris par d’autres lots entre-temps) : 10 expressions du V9D, 35 gestes (`gesture-…`) partout où une expression se choisit, `terminals[].faceReactions`, `terminals[].spontaneous`. Migration sans transformation ; salles livrées et fixtures passées en v82.
+- `content/face-gestures.ts` (étapes, à la demande), `content/gesture-ids.ts` (noms, dans le schéma), `runtime/face-track.ts` (étape en cours, tirage spontané déterministe), `TerminalEngine.faceAt` et réactions aux événements, `consoleScreen` nomme le geste, `apps/terminal-editor/face-preview.ts` et pli « Visage » de la section Apparence.
+- Mesure : jeu 390,5 → 391,8 ko gz après OP-7 (plafond 392 inchangé) ; à la demande : visage 2,7 ko, gestes 1,8 ko.
+- Tests : `tests/face-gestures.test.ts` (6), `tests/face-motion.test.ts` (7), unitaires en entier (288 fichiers, 3 691 réussis) ; navigateur `tests/e2e/terminal-face.spec.ts` (module chargé à la demande, écran au repos, aperçu, réactions et gestes spontanés réglés).
+
+## Lot TF-1 : visage animé de la console, repris du prototype V9D (2026-12-09)
+
+Branche `claude/project-thread-cxvzfa`. Demande de greg ; [docs/71](71-visage-anime-du-terminal.md), ADR [0155](adr/0155-visage-anime-de-la-console.md).
+
+**État : implémenté et testé (unitaire, navigateur). Aspect à valider à l'œil par greg ; non qualifié sur matériel.**
+
+- Comparaison mesurée du prototype V9D et de l'existant (docs/71 § 3) : 16,1 ko gz contre 2,3 ; 0,17–0,24 ms par image contre 0,04 ; ~1 ms/s de CPU pour un écran. Choix A de greg : porter le moteur.
+- `content/face-poses.ts` (pose continue de chaque visage), `runtime/face-motion.ts` (mouvement pur du temps du monde : glissement 0,45 s, clignement sur le visage courant, bouche de parole sous les yeux de l'expression, symboles en fondu, 5 images/s comptées depuis chaque mouvement), `rendering/console/motion-painter.ts`, chargés à la demande par `ConsoleScreen` (`motion.ts`). `View.consoleKey` inclut l'étape d'animation ; au repos, aucune image.
+- Mesure (TF-1 seul, avant la fusion de main) : jeu 410,1 → 410,4 ko gz, module à la demande 2,0 ko gz.
+- Pas de changement de schéma. Prochains lots : TF-2 (réactions réglables dans l'atelier Terminal, nouvelles expressions, schéma), TF-3 (spontané, regard, pannes).
 ## OP-8 : les lumières inutiles à un pixel sautent le calcul d'éclairage (2026-12-10)
 
 - Dans le morceau d'éclairage patché par `room-mask.ts` : une lumière ponctuelle ou spot d'une autre pièce n'est plus « visible » (pas de lecture de sa carte d'ombre), et une lumière dont la couleur est nulle à ce pixel (hors portée, hors cône, autre pièce) saute le modèle d'éclairage (BRDF).
@@ -12,6 +33,7 @@
 - Vérifications : typecheck, lint, unitaires en entier ; navigateur : galerie du kit, joueur, catalogue, bibliothèque Meshs (14).
 
 
+
 ## Plan 2D : bouches murales des conduits (lot PL-25) (2026-12-10)
 
 Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3e.
@@ -22,6 +44,7 @@ Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3e.
 - Mur percé à la taille de l'intérieur seulement (`wallHoles` avec l'épaisseur, trou `mouth`), coque arrêtée sur l'autre face, encadrement métal `plan-duct-<id>-frame-<bout>` (`frameFor`, taille `crawl`), trappe dans le plan du mur ; plinthes arrêtées aux montants.
 - PL-25b (lumière des conduits) : données `ductDarkBoxes` et `ductOpenings` ; le rendu (intérieur noir, débordement aux bouches) est demandé au fil Optimisation.
 - **Tests** : unitaires (bouche murale : trou, coque, encadrement, trappe ; données de lumière) ; navigateur `floor-plan-ducts.spec.ts` « bouches murales » (R-01 replié passe de l'atelier à la réserve par deux bouches murales).
+
 ## OP-6 : moteur des animations chargé à la demande ; test T10 stable (2026-12-10)
 
 - Le moteur des animations et des réactions devient une famille chargée à la demande (`runtime/families.ts`, `animation`) : demandé par une salle qui a des clips, des caméras ou des réactions. JavaScript initial du jeu 409,7 → 401,9 ko gz, plafond 403.
@@ -111,7 +134,7 @@ Branche `claude/project-thread-52t5xd`. Demande de greg ; [ADR 0150](adr/0150-te
 
 - Compact : tête repliée à l'avant (dessin low poly), vue robot imposée, visée 30° en bas, 85° en haut, 12° de côté, sans inclinaison ; œil et lampe 17 cm devant le centre.
 - Capsule de départ « façade seule » : départ en compact si le niveau l'autorise (sinon tête baissée), vue robot jusqu'à la sortie, puis le mode et la vue de départ reviennent.
-- **Vérifications** : typecheck, lint, unitaires (`robot-modes`, `capsule` : 24), navigateur ciblé `capsule`, `robot-modes`, `floor-plan-ducts` ; budget du jeu 408,3 ko ; après fusion de main (GR-4, GR-5, PL-17, PL-18, schéma v77) 411,2 ko après la dernière fusion de main (schéma v78, plafond 412), unitaires en entier, navigateur ciblé rejoué ; graphe d'imports. Suite navigateur complète : CI de la PR.
+- **Vérifications** : typecheck, lint, unitaires (`robot-modes`, `capsule` : 24), navigateur ciblé `capsule`, `robot-modes`, `floor-plan-ducts` ; budget du jeu 408,3 ko ; après fusion de main (GR-4, GR-5, PL-17, PL-18, schéma v77) 411,2 ko après la dernière fusion de main (schéma v82, plafond 412), unitaires en entier, navigateur ciblé rejoué ; graphe d'imports. Suite navigateur complète : CI de la PR.
 
 ## Lot CA-2 : batterie à la pose d'une capsule, caisse de capsule en décor (2026-12-09)
 
@@ -157,7 +180,7 @@ Branche `claude/project-thread-hg0dmk`. Demande de greg du 2026-12-09 ; étude, 
 
 - TR-5 : « Catalogue › Tracés » montre 5 cartes dessinées (SVG, aucun rendu) : Marquage, Électrique, Tuyaux, Bordures et rambardes, Balisage lumineux ; dessous, les modèles de l'outil choisi ; en bas, « Tracés de la salle (N) » avec une icône par sorte (choisir, supprimer). La touche T ou une carte ouvre « Tracés » dans le catalogue. La fenêtre garde l'outil en petites icônes, sans modèles ni liste.
 - TR-6 : barre d'édition en haut de la fenêtre : « Valider » (termine ou lâche le tracé, la fenêtre reste pour le suivant), « + Point » (au milieu du tronçon après le point choisi), « − Point » (le point choisi seulement, deux points au moins), « Tracé » (supprime le tracé choisi).
-- TR-7 : marquage en pictogrammes : type (plein, tirets, double, hachuré), largeur (3, 5, 8, 12, 20 cm), flèches (aucune, une, deux) et leur pointe (pleine ou chevron), puis la couleur. Schéma v78 : `routes[].head` (chevron), migration identité ; un chevron = deux bras convexes, sans triangle en plus. Murs et plafond : à l'étude (docs/67 § 3).
+- TR-7 : marquage en pictogrammes : type (plein, tirets, double, hachuré), largeur (3, 5, 8, 12, 20 cm), flèches (aucune, une, deux) et leur pointe (pleine ou chevron), puis la couleur. Schéma v82 : `routes[].head` (chevron), migration identité ; un chevron = deux bras convexes, sans triangle en plus. Murs et plafond : à l'étude (docs/67 § 3).
 - Correctif : l'attribut des couleurs de tube devient `data-tube-profile` (il croisait le sélecteur de profil du jeu, `[data-profile]`).
 - Budget du jeu : 410,2 ko affichés (main : 410,1 ; plafond 410 accepté par l'outil).
 - **Vérifications** : typecheck, lint, `vitest` en entier (286 fichiers, 3678 réussis) ; navigateur ciblé sur le build final (tracés, catalogue, bordures, lignes au sol, tubes, niveau, profil, ombres, Meshs, campagne : 41 sur 42) ; `floor-plan-portals.spec.ts:116` (écart d'image 2,2 à 2,35 pour un seuil de 2) passe une fois sur deux ici, comme déjà noté pour ce test. `loading.spec.ts:253` attendait un commit abrégé à 7 caractères (git en donne 8) : corrigé ; `studio.spec.ts:126` échoue aussi sur main.
