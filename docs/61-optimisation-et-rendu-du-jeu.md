@@ -58,6 +58,7 @@ Ordre : OP-1, OP-2 (gagnent la marge qui manque au budget), puis GR-1 (ce que le
 | GR-7 | fait, à valider à l'œil | traits aux angles des pièces et sous le plafond, sans passe en plus (§ 6) |
 | GR-8 | maillage et API faits ; branchement au plan par le fil Plan 2D | encadrements en mètres, 36 triangles, bords de trappe (§ 7) |
 | GR-6 | fait (schéma v81) | contour et trait du pied retirables par objet (`mesh.outline: false`, Config Mesh) |
+| GR-9 | fait, à valider à l'œil | LED unique de la tête (cyclope), lampe à 8 m qui suit la tête, plus de lumière derrière une porte fermée (§ 8) |
 | GR-4 | fait, à valider à l'œil | jeu +0,8 ko gz (plafond 408 → 409) ; 0 appel de dessin en plus ; image avant/après dans les fichiers du projet |
 | OP-3, GR-3 | à faire | |
 
@@ -124,3 +125,10 @@ Partage décidé avec le fil Plan 2D. Ce fil fournit le maillage et l'API (`src/
 - **`hatchFrameFor(hatch)`** pose quatre planches de 6 mm autour d'une trappe au sol. Elles ne bloquent pas le robot.
 - **Styles (`FRAME_STYLES`)** : bois, peint clair, peint sombre (enduit, pas la « peinture écaillée »), métal.
 - **Aucune modification du schéma des salles.** L'entité est un décor solide peint, déjà valide.
+
+## 8. GR-9 : LED de la tête, lampe lointaine, portes fermées (retours de greg, 2026-12-10)
+
+- **Une LED sur la tête.** Les deux LED basses de l'avant ne sont plus des sources : une seule, autour de la caméra de la tête (design cyclope), toujours allumée et faible. Elle éclaire environ 1 m devant la tête, un quart sur les côtés et rien derrière, et tourne avec la tête. C'est un terme du même morceau de shader que l'ancienne paire (une boucle de 2 devient un test), pas une lumière de Three.js : coût par pixel en baisse.
+- **Lampe lointaine.** Portée logique 8 m (4 avant), soit environ 10 m dessinés. Elle décroît comme la distance (decay 1) et non son carré : même éclat à 1 m, nettement plus loin. Les capteurs et marquages répondent aussi jusqu'à 8 m.
+- **La lampe suit la tête dessinée.** Elle est placée sur la tête telle qu'elle est dessinée (visée, cou et humeurs : hocher, baisser, balayer), en haut et en bas comme sur les côtés. La logique du jeu (capteurs) garde la visée du joueur.
+- **Porte fermée.** L'ombre de la lampe s'arrêtait à 4 m alors que sa lumière allait plus loin : au-delà, Three.js éclaire tout, à travers murs et portes. Le plan lointain de l'ombre suit maintenant la portée dessinée. L'ombre est aussi redessinée quand un battant bouge, même si le robot ne bouge pas.

@@ -1,5 +1,10 @@
 # État du prototype AGI-R
 
+## GR-9 : LED de la tête, lampe lointaine, portes fermées (2026-12-10)
+
+- Retours de greg : une seule LED sur la tête (cyclope), faible, environ 1 m ; lampe qui éclaire loin (8 m) et suit la tête en haut et en bas ; plus de lumière derrière une porte fermée. Détails : docs/61 § 8.
+- Vérifications : typecheck, lint, unitaires en entier ; navigateur ciblé (humeurs, ombres, lampes du plan, réglages moteur) : 18 réussis ; images avant/après dans la salle Noir.
+
 ## GR-7 : traits verticaux seulement aux vrais coins (2026-12-09)
 
 - Retour de greg : des traits noirs revenaient sur les morceaux de mur autour et au-dessus d'une ouverture. Le trait vertical d'une face n'est plus tracé qu'où un mur en travers la touche (coin de la pièce, y compris un mur qui bute contre son extrémité) ; fins libres (jambages, linteau) et joints dans le même plan n'en ont plus. Calcul fait une fois à la construction du décor, pas d'angle mesuré.
