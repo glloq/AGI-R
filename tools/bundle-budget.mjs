@@ -40,11 +40,10 @@ const DIST = 'dist';
  *   loaded only for a visit that has them (409.3 measured).
  * 410 → 403: lot OP-6 (docs/61), the engine of animations and reactions is a family loaded on demand
  *   (401.9 measured).
- * 403 → 404: ADR 0155 (animated console face, lots TF-1 and TF-2, docs/71): schema v82 with ten console expressions
- *   and the names of the 35 face gestures; the motion, the gestures' steps and the Lab preview load on demand
- *   (403.3 measured with OP-6).
+ * 403 → 392: lot OP-7 (docs/61), 70 decor objects of the kit never used by the campaign go to three
+ *   decor lots loaded on demand (390.5 measured).
  */
-export const GAME_BUDGET = { target: 350, ceiling: 404 };
+export const GAME_BUDGET = { target: 350, ceiling: 392 };
 
 const gz = path => gzipSync(readFileSync(path), { level: 9 }).byteLength;
 const kb = bytes => Math.round(bytes / 102.4) / 10;

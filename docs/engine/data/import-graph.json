@@ -1,11 +1,11 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 549,
- "lines": 132266,
+ "modules": 552,
+ "lines": 132308,
  "edges": {
-  "static": 1711,
-  "type": 570,
-  "dynamic": 162
+  "static": 1718,
+  "type": 573,
+  "dynamic": 165
  },
  "folders": [
   {
@@ -45,8 +45,8 @@
   },
   {
    "folder": "rendering",
-   "modules": 109,
-   "lines": 29070
+   "modules": 112,
+   "lines": 29112
   },
   {
    "folder": "runtime",
@@ -164,7 +164,7 @@
    "from": "rendering",
    "to": "content",
    "static": 64,
-   "type": 71,
+   "type": 74,
    "dynamic": 0
   },
   {
@@ -218,12 +218,6 @@
    "lines": 3242,
    "fanOut": 52,
    "fanIn": 6
-  },
-  {
-   "file": "rendering/kit/assets.ts",
-   "lines": 2645,
-   "fanOut": 5,
-   "fanIn": 2
   },
   {
    "file": "apps/mesh-editor/model.ts",
@@ -304,6 +298,12 @@
    "fanIn": 1
   },
   {
+   "file": "rendering/kit/assets.ts",
+   "lines": 1132,
+   "fanOut": 5,
+   "fanIn": 3
+  },
+  {
    "file": "content/floor-plan-ducts.ts",
    "lines": 1064,
    "fanOut": 2,
@@ -371,6 +371,10 @@
   },
   {
    "file": "rendering/kit/mesher.ts",
+   "fanIn": 33
+  },
+  {
+   "file": "rendering/kit/parts.ts",
    "fanIn": 30
   },
   {
@@ -384,10 +388,6 @@
   {
    "file": "apps/icons.ts",
    "fanIn": 28
-  },
-  {
-   "file": "rendering/kit/parts.ts",
-   "fanIn": 27
   },
   {
    "file": "content/reactions.ts",
@@ -558,6 +558,7 @@
   "rendering/console/screen.ts ⇢ rendering/console/motion.ts",
   "rendering/floor-lines-loader.ts ⇢ rendering/floor-lines.ts",
   "rendering/imported-model.ts ⇢ rendering/form-models.ts",
+  "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-1.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-10.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-11.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-12.ts",
@@ -568,6 +569,7 @@
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-17.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-18.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-19.ts",
+  "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-2.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-20.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-21.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-22.ts",
@@ -576,6 +578,7 @@
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-25.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-26.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-27.ts",
+  "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-29.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-3.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-4.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-5.ts",
@@ -593,7 +596,7 @@
  "reach": {
   "game": {
    "modules": 190,
-   "lines": 37381,
+   "lines": 35878,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -790,7 +793,7 @@
   },
   "player": {
    "modules": 192,
-   "lines": 40020,
+   "lines": 38517,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -989,7 +992,7 @@
   },
   "lab": {
    "modules": 202,
-   "lines": 42313,
+   "lines": 40807,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1198,7 +1201,7 @@
   },
   "studio2d": {
    "modules": 81,
-   "lines": 18862,
+   "lines": 17352,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1286,7 +1289,7 @@
   },
   "benchmark": {
    "modules": 174,
-   "lines": 36001,
+   "lines": 34495,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1467,7 +1470,7 @@
   },
   "session": {
    "modules": 170,
-   "lines": 35412,
+   "lines": 33906,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -11149,6 +11152,27 @@
    ]
   },
   {
+   "file": "rendering/kit/assets-decor-1.ts",
+   "imports": [
+    {
+     "to": "content/asset-kit.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/kit/mesher.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/kit/parts.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/kit/assets.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
    "file": "rendering/kit/assets-decor-10.ts",
    "imports": [
     {
@@ -11323,6 +11347,23 @@
    ]
   },
   {
+   "file": "rendering/kit/assets-decor-2.ts",
+   "imports": [
+    {
+     "to": "content/asset-kit.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/kit/mesher.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/kit/parts.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
    "file": "rendering/kit/assets-decor-20.ts",
    "imports": [
     {
@@ -11454,6 +11495,23 @@
     },
     {
      "to": "rendering/kit/mesher.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "rendering/kit/assets-decor-29.ts",
+   "imports": [
+    {
+     "to": "content/asset-kit.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/kit/mesher.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/kit/parts.ts",
      "kind": "static"
     }
    ]
@@ -11681,6 +11739,14 @@
      "kind": "type"
     },
     {
+     "to": "rendering/kit/assets-decor-1.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "rendering/kit/assets-decor-2.ts",
+     "kind": "dynamic"
+    },
+    {
      "to": "rendering/kit/assets-decor-3.ts",
      "kind": "dynamic"
     },
@@ -11778,6 +11844,10 @@
     },
     {
      "to": "rendering/kit/assets-decor-27.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "rendering/kit/assets-decor-29.ts",
      "kind": "dynamic"
     }
    ]

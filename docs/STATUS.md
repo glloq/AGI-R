@@ -8,7 +8,7 @@ Branche `claude/project-thread-cxvzfa`. Demande de greg (réponses : 5 images/s,
 
 - Schéma **v82** (v78 à v81 pris par d’autres lots entre-temps) : 10 expressions du V9D, 35 gestes (`gesture-…`) partout où une expression se choisit, `terminals[].faceReactions`, `terminals[].spontaneous`. Migration sans transformation ; salles livrées et fixtures passées en v82.
 - `content/face-gestures.ts` (étapes, à la demande), `content/gesture-ids.ts` (noms, dans le schéma), `runtime/face-track.ts` (étape en cours, tirage spontané déterministe), `TerminalEngine.faceAt` et réactions aux événements, `consoleScreen` nomme le geste, `apps/terminal-editor/face-preview.ts` et pli « Visage » de la section Apparence.
-- Mesure : jeu 401,9 → 403,3 ko gz (plafond 403 → 404, ADR 0155) ; à la demande : visage 2,7 ko, gestes 1,8 ko.
+- Mesure : jeu 390,5 → 391,8 ko gz après OP-7 (plafond 392 inchangé) ; à la demande : visage 2,7 ko, gestes 1,8 ko.
 - Tests : `tests/face-gestures.test.ts` (6), `tests/face-motion.test.ts` (7), unitaires en entier (288 fichiers, 3 691 réussis) ; navigateur `tests/e2e/terminal-face.spec.ts` (module chargé à la demande, écran au repos, aperçu, réactions et gestes spontanés réglés).
 
 ## Lot TF-1 : visage animé de la console, repris du prototype V9D (2026-12-09)
@@ -21,6 +21,18 @@ Branche `claude/project-thread-cxvzfa`. Demande de greg ; [docs/71](71-visage-an
 - `content/face-poses.ts` (pose continue de chaque visage), `runtime/face-motion.ts` (mouvement pur du temps du monde : glissement 0,45 s, clignement sur le visage courant, bouche de parole sous les yeux de l'expression, symboles en fondu, 5 images/s comptées depuis chaque mouvement), `rendering/console/motion-painter.ts`, chargés à la demande par `ConsoleScreen` (`motion.ts`). `View.consoleKey` inclut l'étape d'animation ; au repos, aucune image.
 - Mesure (TF-1 seul, avant la fusion de main) : jeu 410,1 → 410,4 ko gz, module à la demande 2,0 ko gz.
 - Pas de changement de schéma. Prochains lots : TF-2 (réactions réglables dans l'atelier Terminal, nouvelles expressions, schéma), TF-3 (spontané, regard, pannes).
+## OP-8 : les lumières inutiles à un pixel sautent le calcul d'éclairage (2026-12-10)
+
+- Dans le morceau d'éclairage patché par `room-mask.ts` : une lumière ponctuelle ou spot d'une autre pièce n'est plus « visible » (pas de lecture de sa carte d'ombre), et une lumière dont la couleur est nulle à ce pixel (hors portée, hors cône, autre pièce) saute le modèle d'éclairage (BRDF).
+- Mesure (rendu logiciel, Complexe, profil Normal, 2 passes alternées) : 10,3-10,5 → 11,2-11,8 images/s. Images Éco et Normal de Complexe et Lumières identiques au pixel près (écart max 1/255).
+
+## OP-7 : 70 objets de décor du kit chargés à la demande (2026-12-10)
+
+- Mesure : les modèles du kit sont déjà sobres (517 modèles, au plus 552 triangles, faces cachées retirées à la construction). En revanche 70 objets de décor (bureau, cuisine, maison, labo, horloges, radios, atelier, électricité, outils, débris) étaient toujours téléchargés alors que la campagne n'en utilise aucun.
+- Ils passent dans trois lots de décor chargés à la demande (`assets-decor-1`, `-2`, `-29`), comme les lots 3 à 27 (ADR 0106). Jeu 402,1 → 390,5 ko gz, plafond 392.
+- Vérifications : typecheck, lint, unitaires en entier ; navigateur : galerie du kit, joueur, catalogue, bibliothèque Meshs (14).
+
+
 
 ## Plan 2D : bouches murales des conduits (lot PL-25) (2026-12-10)
 
