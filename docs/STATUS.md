@@ -1,5 +1,10 @@
 # État du prototype AGI-R
 
+## OP-8 : les lumières inutiles à un pixel sautent le calcul d'éclairage (2026-12-10)
+
+- Dans le morceau d'éclairage patché par `room-mask.ts` : une lumière ponctuelle ou spot d'une autre pièce n'est plus « visible » (pas de lecture de sa carte d'ombre), et une lumière dont la couleur est nulle à ce pixel (hors portée, hors cône, autre pièce) saute le modèle d'éclairage (BRDF).
+- Mesure (rendu logiciel, Complexe, profil Normal, 2 passes alternées) : 10,3-10,5 → 11,2-11,8 images/s. Images Éco et Normal de Complexe et Lumières identiques au pixel près (écart max 1/255).
+
 ## OP-7 : 70 objets de décor du kit chargés à la demande (2026-12-10)
 
 - Mesure : les modèles du kit sont déjà sobres (517 modèles, au plus 552 triangles, faces cachées retirées à la construction). En revanche 70 objets de décor (bureau, cuisine, maison, labo, horloges, radios, atelier, électricité, outils, débris) étaient toujours téléchargés alors que la campagne n'en utilise aucun.
