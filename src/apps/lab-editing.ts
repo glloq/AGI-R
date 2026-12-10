@@ -207,7 +207,7 @@ export function mountLabEditing(lab: LabEditingHost) {
         await mode.setOn(true);
         if (clip !== undefined) mode.open(clip);
       })(),
-      // « Logique du niveau » (docs/62): a terminal opens in « Terminaux », the objectives in the level's settings.
+      // « Logique du niveau » (docs/62): a terminal opens in « ZIA », the objectives in the level's settings.
       terminal: entity => void terminalsMode().then(page => page?.open(entity)),
       objectives: () => void openLevel('objectives'),
     }));
@@ -219,7 +219,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     return automation;
   }
   host.querySelector<HTMLButtonElement>('[data-automate-mode]')!.onclick = async () => { await (await automationMode())?.toggle(); };
-  // Page « Terminaux » (docs/47 § 12): the programs of the room's consoles, loaded on first use.
+  // Page « ZIA » (docs/47 § 12): the programs of the room's consoles, loaded on first use.
   let terminals: TerminalEditor | undefined;
   let terminalsLoading: Promise<TerminalEditor> | undefined;
   async function terminalsMode() {

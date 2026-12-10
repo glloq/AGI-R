@@ -497,7 +497,7 @@ export async function openTestRoom(page: Page, room: { readonly title: string } 
   await until(() => page.evaluate(() => (document.querySelector('[data-edit-status]')?.textContent ?? '').includes('ouverte en édition')));
   if (await dialog.isVisible()) await dialog.getByRole('button', { name: 'Fermer' }).click();
   if (atelier) {
-    const name = { construire: 'Construire', animer: 'Animer', automatiser: 'Automatiser', terminaux: 'Terminaux', meshs: 'Meshs' }[atelier];
+    const name = { construire: 'Construire', animer: 'Animer', automatiser: 'Automatiser', terminaux: 'ZIA', meshs: 'Meshs' }[atelier];
     const button = page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name });
     // The bar is rebuilt with the loaded room: click again until the atelier is the pressed one.
     await expect(async () => {

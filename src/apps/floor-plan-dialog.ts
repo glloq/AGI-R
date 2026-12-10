@@ -1,8 +1,8 @@
 import { levelPaletteFields } from './palette-fields';
 import { FRAME_STYLES } from '../content/opening-frame';
 import { applyRoomTheme, checkFloorPlan, DOOR_LOOK_SPECS, editLamp, LAMP_LOOK_SPECS, planLamps, restyleDoor, roomLampLook, doorPlacement, floorPlanEntities, leadsNowhere, MAX_STRUCTURE, movePartition, movePillar, moveRoom, moveWall, OPENING_DEFAULTS, partitionBoxes, partitionRoom, planBounds, planSegments, roomAt, roomLights, roomHeight, ROOM_HEIGHTS, roomRaise, ROOM_RAISES, roomRects, ROOM_LIGHT_MODES, type RoomLightMode, type DoorFrame, SKIRTING_STYLES, type SkirtingStyle, withRoomHeight, withRoomRaise, singleRoomPlan, slideOpening, wallAt, type DoorLook, type LampLook, type OpeningKind, type PillarShape, type RoomTheme, type WallRun } from '../content/floor-plan';
-import { stairsShape, storeyCount, storeyLabel, storeyPlan, withStorey } from '../content/floor-plan-storeys';
-import { clampDuctHeight, ductClimbs, DUCT_FIT_TEXT, DUCT_LEVELS, ductElevation, ductFit, ductLevels, junctionAt, ductFootprint, ductHeight, ductLook, DUCT_ELEVATIONS, DUCT_LOOKS, type DuctLook, portalArrow, portalPlacement } from '../content/floor-plan-ducts';
+import { stairsShape, storeyCount, storeyFall, storeyLabel, storeyPlan, withStorey } from '../content/floor-plan-storeys';
+import { clampDuctHeight, ductClimbs, DUCT_FIT_TEXT, DUCT_LEVELS, ductElevation, ductFit, ductLevels, junctionAt, ductFootprint, ductHeight, ductLook, DUCT_ELEVATIONS, DUCT_LOOKS, type DuctLook, ductEnds, ductMiddle, portalArrow, portalPlacement } from '../content/floor-plan-ducts';
 import { insertDuctPoint, interpretDuct, moveDuctPoint, removeDuctPoint, interpretPartition, interpretPolygon, interpretStroke, mergeRooms, nextId, setDuctLayout, type Stroke, placeLamp } from '../content/floor-plan-ops';
 import type { PlanElement } from '../content/floor-plan-element';
 import { PLAN_PRESETS } from '../content/floor-plan-presets';
@@ -239,9 +239,31 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     });
   }
 
+  /** Marks of the links to other storeys (PL-6b, PL-6c; greg's answer 121) on the storey shown. */
+  function storeyLinks() {
+    if (storeyCount(whole) < 2) return [];
+    const all = full();
+    const byId = new Map(all.ducts.map(item => [item.id, item] as const));
+    const links: { at: readonly [number, number]; text: string; hole?: { x: number; z: number; width: number; depth: number } }[] = [];
+    for (const portal of all.portals) {
+      const [from, to] = [byId.get(portal.from), byId.get(portal.to)];
+      if (!from || !to || (from.storey ?? 0) === (to.storey ?? 0) || portal.fromEnd === undefined) continue;
+      const [here, there] = [from.storey ?? 0, to.storey ?? 0];
+      const way = there > here ? '↑' : '↓';
+      const fall = storeyFall(all, portal);
+      if (here === storey) {
+        links.push({ at: ductEnds(from)[portal.fromEnd]!.point, text: `${way} ${fall ? 'chute vers' : 'vers'} ${storeyLabel(all, there)} : ${to.id}`, ...(fall ? { hole: fall.hole } : {}) });
+      } else if (there === storey) {
+        const at = fall ? [fall.hole.x + fall.hole.width / 2, fall.hole.z + fall.hole.depth / 2] as const : portal.at ?? ductMiddle(to);
+        links.push({ at, text: `${fall ? 'chute' : 'arrivée'} depuis ${storeyLabel(all, here)} : ${from.id}`, ...(fall ? { hole: fall.hole } : {}) });
+      }
+    }
+    return links;
+  }
+
   function draw() {
     // The routes of the level (cables, pipes, paint) are drawn on the ground storey only.
-    drawPlan(ctx, size(), view, plan, { step: step(), below: storey ? storeyPlan(whole, storey - 1) : undefined, selection, routes: storey ? [] : routes, stroke: stroke?.result, from: stroke?.from, to: stroke?.to, pillar: pillarHover, lamp: lampHover, lights: lampsShown(), portalDrag: linkOverlay(), ...pathOverlay() });
+    drawPlan(ctx, size(), view, plan, { step: step(), below: storey ? storeyPlan(whole, storey - 1) : undefined, selection, routes: storey ? [] : routes, stroke: stroke?.result, from: stroke?.from, to: stroke?.to, pillar: pillarHover, lamp: lampHover, lights: lampsShown(), portalDrag: linkOverlay(), storeyLinks: storeyLinks(), ...pathOverlay() });
     hint.textContent = path
       ? pathKind(path) === 'duct'
         ? `Conduit : ${path.length} point(s). Cliquez le point suivant ; Entrée ou un double-clic valide le conduit ; Échap retire le dernier point.`
@@ -1325,12 +1347,33 @@ export function mountFloorPlan(host: HTMLElement, actions: {
             portals: value ? plan.portals : plan.portals.filter(item => !(item.from === tunnel.id && item.fromEnd === end)) });
         }, end ? 'Le bout d’arrivée fermé : une impasse' : 'Le bout de départ fermé : une impasse'));
       });
+      // A dead end to another storey (PL-6b): R-01 comes out halfway along a duct of that storey.
+      const upstairs = storeyCount(whole) < 2 ? [] : ([0, 1] as const).filter(end => tunnel.capped?.[end]).map(end => {
+        const others = full().ducts.filter(item => (item.storey ?? 0) !== storey);
+        const mine = full().portals.find(item => item.from === tunnel.id && item.fromEnd === end);
+        const goes = el('select', { ariaLabel: `Bout ${end ? 'd’arrivée' : 'de départ'} : vers un autre étage`, title: 'Vers un conduit d’un étage plus bas qui passe juste dessous, R-01 tombe dedans (sans pouvoir remonter) ; sinon il est téléporté au milieu du conduit choisi' });
+        goes.dataset.planDuctStorey = String(end);
+        // A duct of a lower storey right under the end: a fall (PL-6c); any other, a teleport.
+        const falls = (to: string) => storeyFall(full(), { id: 'essai', from: tunnel.id, fromEnd: end, to, both: false }) !== undefined;
+        goes.append(new Option('reste à cet étage', ''), ...others.map(item => new Option(`${storeyLabel(whole, item.storey ?? 0)} : ${item.id}${falls(item.id) ? ' (chute)' : ' (téléportation)'}`, item.id)));
+        goes.value = mine && others.some(item => item.id === mine.to) ? mine.to : '';
+        goes.onchange = () => {
+          const all = full();
+          const kept = all.portals.filter(item => !(item.from === tunnel.id && item.fromEnd === end));
+          const portals = goes.value ? [...kept, { id: nextId('etage', all.portals), from: tunnel.id, fromEnd: end, to: goes.value, both: false }] : kept;
+          // Between storeys: the whole building changes (not undone with the storey's own history).
+          whole = { ...all, portals };
+          plan = storeyPlan(whole, storey);
+          refresh();
+        };
+        return el('label', {}, end ? 'Arrivée vers' : 'Départ vers', goes);
+      });
       // The card of the duct (greg 2026-12-10): every setting in view, by group.
       const hatches = [...(junctionAt(tunnel, 0, plan.ducts) || tunnel.capped?.[0] ? [] : [hatch(0, 'Trappe au départ')]), ...(junctionAt(tunnel, 1, plan.ducts) || tunnel.capped?.[1] ? [] : [hatch(1, 'Trappe à l’arrivée')])];
       context.append(heading('Conduit'), el('span', { className: 'hint' }, `${fixed(length)} m, ${tunnel.points.length} points, ${DUCT_FIT_TEXT[ductFit(ductHeight(tunnel))]}`),
         pointGroup, group('Taille et pose', el('label', {}, 'Hauteur intérieure (cm)', tall), el('label', {}, 'Posé à', laid), heights),
         group('Habillage', el('label', {}, 'Matière', dress), glow),
-        group('Bouts', ...hatches, caps), group('Ventilateurs', fans), deleting('Supprimer le conduit'));
+        group('Bouts', ...hatches, caps, ...upstairs), group('Ventilateurs', fans), deleting('Supprimer le conduit'));
       // The button takes the whole duct, even with one of its points chosen (Suppr takes the point).
       trash.onclick = () => {
         selection = { kind: 'duct', id: tunnel.id };

@@ -600,7 +600,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       { group: 'Objets', options: objectOptions(item => objectTriggers(item).length > 0) },
       { group: 'Mémoires', options: memoryOptions() },
       { group: 'Animations', options: clipOptions() },
-      { group: 'Terminaux', options: terminalOptions() },
+      { group: 'ZIA', options: terminalOptions() },
       { group: 'Autres', options: [['level', 'le niveau'], ['msg', 'un message'], ['time', 'le temps qui passe']] },
     ], subject, value => { const first = triggerEvents(value)[0]; if (first) set(first[2]()); }, 'Ce qui déclenche'));
     if ('entity' in trigger) row.append(pipetteButton(`${key}.subject`, id => { const entity = entityOf(id); const made = entity ? objectTriggers(entity).find(choice => choice.value === trigger.on) ?? objectTriggers(entity)[0] : undefined; if (!made) return false; set(made.make()); return true; }));
@@ -765,7 +765,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if (id === 'memory' && !memories().length) return 'créez d’abord une mémoire';
     if (id === 'clip' && !room?.animations?.clips.length) return 'aucune animation dans la salle';
     if (id === 'object' && !objectStep()) return 'aucun objet à commander';
-    if (id === 'terminal' && !terminals().length) return 'aucun terminal programmé (page « Terminaux »)';
+    if (id === 'terminal' && !terminals().length) return 'aucun terminal programmé (page « ZIA »)';
     if ((id === 'wait-until' || id === 'if') && !defaultTerm()) return 'rien à lire dans la salle';
     return undefined;
   }
@@ -891,7 +891,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       { group: 'Sons et textes', options: [['sound', 'Jouer un son'], ['say', 'Afficher un message au joueur']] },
       { group: 'Capacités du robot', options: capabilityCatalog.map(item => [`k:${item.id}`, item.label] as const) },
       { group: 'Messages', options: [['send', 'Envoyer un message']] },
-      { group: 'Terminaux', options: terminalOptions() },
+      { group: 'ZIA', options: terminalOptions() },
       { group: 'Déroulement', options: [...control, ['stop-reaction', 'Arrêter une réaction']] },
     ], subject, value => {
       const next = subjectStep(value, 'entity' in step ? step.entity : host.selected());
@@ -1149,7 +1149,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     want('model', 'une énigme courante : code, appuis comptés, porte temporisée, alarme', 'Modèles…', () => openModels());
     want('memory', 'retenir quelque chose : une étape, un compteur, un oui/non', '+ Mémoire', () => newMemory());
     want('ambiance', 'qu’un objet bouge ou clignote en boucle', 'Construire › Ambiance de l’objet, ou Animer');
-    want('terminal', 'un dialogue, un mot de passe, une commande à taper', 'Terminaux');
+    want('terminal', 'un dialogue, un mot de passe, une commande à taper', 'ZIA');
     want('cinematic', 'une cinématique ou une séquence filmée', 'Animer › Cinématiques, puis « Jouer » dans une réaction');
     const tips = el('ul', { class: 'rx-tips' },
       el('li', {}, 'Dans une fiche, l’icône ', el('span', { class: 'rx-inline-icon', 'aria-hidden': 'true' }), ' désigne un objet dans la vue ; ', el('strong', { text: '▶ Essayer' }), ' lance la réaction dans le test.'),

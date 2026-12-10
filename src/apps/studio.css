@@ -85,3 +85,8 @@
 .inspector-plan .plan-element { display: grid; gap: 6px; margin: 0 0 10px; padding: 8px; border: 1px solid var(--line, #2c3a44); border-radius: 6px; }
 .inspector-plan .plan-element h3 { margin: 0; font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 .inspector-plan .plan-element .inspector-open-meshes { margin: 0; }
+/* ZIA on a screen of the kit (lot Z-2): the three tints as swatches. */
+.zia-tints { display: flex; gap: 4px; flex-wrap: wrap; margin: 4px 0; }
+.zia-tints > button { display: flex; align-items: center; gap: 4px; font-size: 12px; padding: 2px 6px; }
+.zia-tints > button[aria-pressed="true"] { outline: 2px solid #e8a33d; }
+.zia-tints .zia-tint { display: inline-block; flex: none; width: 14px; min-width: 14px; height: 10px; border-radius: 2px; padding: 0; }

@@ -6,6 +6,7 @@ import { kitAssetFits, kitAssetIds, logicMechanisms } from './asset-kit';
 import { artworkIds, faces, frameStyles, IMAGE_ID, isPictureId, POSTER_ID, isSurfaceMaterial, markingSymbols } from './surface-materials';
 import { bundledImage } from './image-library';
 import { faceIds } from './console-faces';
+import { isZiaScreenModel, ziaTints } from './zia-screens';
 import { capabilityIds, capabilitySourcesSchema, capabilityStartSchema, IDLE_DELAY } from './level-settings';
 import { robotModesSchema } from './robot-modes';
 import { engineSettingsSchema } from './engine-settings';
@@ -598,7 +599,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 250, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 85;
+export const ROOM_SCHEMA_VERSION = 86;
 /** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
 export const MAX_LEVEL_PALETTE = 16;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
@@ -978,7 +979,7 @@ export const roomDocumentSchema = z.strictObject({
   battery: z.optional(z.strictObject({
     capacity: num(1, 100000),
     perMetre: z._default(num(0, 1000), 1), perRadian: z._default(num(0, 1000), 0.2),
-    lampPerSecond: z._default(num(0, 1000), 0.5), perAction: z._default(num(0, 1000), 2),
+    lampPerSecond: z._default(num(0, 1000), 0.02), perAction: z._default(num(0, 1000), 2),
     idlePerSecond: z._default(num(0, 1000), 0),
   })),
   entities: z.array(z.strictObject({
@@ -1051,6 +1052,11 @@ export const roomDocumentSchema = z.strictObject({
     grippable: z.optional(z.literal(true)),
     finish: z.optional(z.literal('industrial-wall')),
     model: z.optional(z.enum(kitAssetIds)),
+    /**
+     * v86 (lot Z-2, docs/72): ZIA may show her face on this screen of the kit (`zia-screens.ts`),
+     * in one of three tints; by default her eyes follow the robot and she reacts when it comes near.
+     */
+    zia: z.optional(z.strictObject({ tint: z._default(z.enum(ziaTints), 'green'), gaze: flag(true), react: flag(true) })),
     /**
      * Imported model drawn instead of the kit (v19, docs/37): the id of a model stored with the
      * importer. Visual only; when it is missing, the kit visual (`model`) is drawn.
@@ -1230,6 +1236,10 @@ export const roomDocumentSchema = z.strictObject({
   if (room.entities.filter(entity => entity.mechanism?.type === 'capsule' && entity.mechanism.start).length > 1) {
     context.addIssue({ code: 'custom', path: ['entities'], message: 'Une seule capsule de départ par niveau : R-01 ne démarre que dans l’une d’elles.' });
   }
+  // ZIA shows only on a screen of the kit (v86).
+  room.entities.forEach((entity, index) => {
+    if (entity.zia && !isZiaScreenModel(entity.model)) context.addIssue({ code: 'custom', path: ['entities', index, 'zia'], message: 'ZIA ne s’affiche que sur un écran du kit (moniteur, télé, écran mural…).' });
+  });
   // Backstage: pure logic only, and nothing the robot could bump into.
   room.entities.forEach((entity, index) => {
     if (!entity.backstage) return;

@@ -29,7 +29,7 @@ for (const [width, height] of [[1024, 600], [1366, 768], [1440, 900]] as const) 
       await expect(control).toHaveText('');
       await expect(control).toHaveAttribute('title', new RegExp(`^${name}`));
     }
-    await expect(ateliers.getByRole('button')).toHaveText(['Construire', 'Animer', 'Automatiser', 'Terminaux', 'Meshs']);
+    await expect(ateliers.getByRole('button')).toHaveText(['Construire', 'Animer', 'Automatiser', 'ZIA', 'Meshs']);
     const build = ateliers.getByRole('button', { name: 'Construire' });
     const animate = ateliers.getByRole('button', { name: 'Animer' });
     await expect(build).toHaveAttribute('aria-pressed', 'true');

@@ -47,7 +47,7 @@ export function nodePreview(node: DialogueNode): string {
 }
 
 /**
- * The dialogue graph of the « Terminaux » page: the same nodes as the list, drawn where their
+ * The dialogue graph of the « ZIA » page: the same nodes as the list, drawn where their
  * `at` says (or laid out by depth). Drag a node to move it, « Relier » then two clicks to set a
  * node's next, wheel to zoom, drag the background to pan. SVG: a handful of nodes, redrawn only
  * when the dialogue, the selection or the search change.

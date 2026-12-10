@@ -77,6 +77,8 @@ export interface DuctSurroundings {
   readonly raiseAt?: (x: number, z: number) => number;
   /** Every duct of the plan (PL-14c): a branch joins another's side. */
   readonly ducts?: readonly PlanDuct[];
+  /** Holes of a duct's roof by duct id (PL-6c): where a duct of the storey above falls into it. */
+  readonly roofHoles?: Readonly<Record<string, readonly Rect[]>>;
 }
 
 /** Open length before the stairs of a way out through the floor: R-01's length, and a little more. */
@@ -464,6 +466,40 @@ export function ductProblem(duct: Pick<PlanDuct, 'points' | 'height' | 'elevatio
 }
 
 /** The ground a duct covers, walls included (one rectangle per side). */
+/**
+ * The inside square at a dead end (PL-6c), against its closing wall: where a duct of a storey above
+ * opens down into one below.
+ */
+export function capHole(end: Pick<DuctEnd, 'point' | 'axis' | 'way'>): Rect {
+  const along = end.axis === 'x' ? end.point[0] : end.point[1];
+  const across = end.axis === 'x' ? end.point[1] : end.point[0];
+  const near = along - end.way * DUCT.shell;
+  const far = near - end.way * DUCT.width;
+  const [low, high] = [round(Math.min(near, far)), round(Math.max(near, far))];
+  return end.axis === 'x'
+    ? { x: low, z: round(across - HALF), width: round(high - low), depth: round(HALF * 2) }
+    : { x: round(across - HALF), z: low, width: round(HALF * 2), depth: round(high - low) };
+}
+
+/**
+ * The side of a duct whose inside holds a square (PL-6c), out of its climbs: that side and the
+ * height of its inside floor there; nothing when the square is not wholly in one straight inside.
+ */
+export function insideUnder(duct: PlanDuct, square: Rect): { index: number; level: number } | undefined {
+  const sides = ductSides(duct);
+  for (let index = 0; index < sides.length; index++) {
+    const inside = footprint(sides, index, HALF);
+    const common = intersection(inside, square);
+    if (!common || Math.abs(common.width - square.width) > 0.01 || Math.abs(common.depth - square.depth) > 0.01) continue;
+    const climb = sideClimb(duct, index);
+    const axis = sides[index]!.axis;
+    const [a, b] = axis === 'x' ? [square.x, square.x + square.width] : [square.z, square.z + square.depth];
+    if (climb && b > climb.shell[0] - EPS && a < climb.shell[1] + EPS) continue;
+    return { index, level: levelAlong(duct, index, (a + b) / 2) };
+  }
+  return undefined;
+}
+
 export function ductFootprint(duct: Pick<PlanDuct, 'points'>): Rect[] {
   const sides = ductSides(duct);
   return sides.map((_, index) => footprint(sides, index, OUTER));
@@ -684,7 +720,7 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
     // passage (crawl door) still cuts it, its lintel stays above the inside.
     shell = [];
     for (const piece of subtractAll(sideWalls(sides, index), [...lowSlabs, ...parentOuter, ...branchInside, ...mouthSlabs])) for (const part of parts(index, piece)) box(part.rect, part.floor, round(part.top - part.floor), 'Paroi');
-    for (const piece of normalize(subtractAll([footprint(sides, index, OUTER)], [...lowSlabs, ...parentOuter, ...exits.map(exit => exit.outer), ...mouthSlabs]))) for (const part of parts(index, piece)) box(part.rect, part.top, DUCT.shell, 'Toit');
+    for (const piece of normalize(subtractAll([footprint(sides, index, OUTER)], [...lowSlabs, ...parentOuter, ...exits.map(exit => exit.outer), ...mouthSlabs, ...(around.roofHoles?.[duct.id] ?? [])]))) for (const part of parts(index, piece)) box(part.rect, part.top, DUCT.shell, 'Toit');
     for (const exit of exits) {
       const top = exit.floor - DUCT_DECK - rise - height;
       if (top <= EPS) continue;

@@ -1,8 +1,10 @@
 // Plan sur plusieurs étages (PL-5, docs/57 § 2.6) : un seul fichier, 3 étages au plus.
 import { describe, expect, it } from 'vitest';
 import { checkFloorPlan, floorPlanEntities, floorPlanRoom, singleRoomPlan } from '../src/content/floor-plan';
-import { storeyCount, storeyElevation, storeyLabel, storeyPlan, withStorey } from '../src/content/floor-plan-storeys';
+import { storeyCount, storeyElevation, storeyFall, storeyLabel, storeyPlan, withStorey } from '../src/content/floor-plan-storeys';
 import { floorPlanSchema, type FloorPlan } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
+import { World } from '../src/runtime/world';
 
 function twoStoreys(): FloorPlan {
   const ground = floorPlanSchema.parse(singleRoomPlan(6, 5));
@@ -108,5 +110,99 @@ describe('escalier entre deux étages (PL-6a)', () => {
     const room = base.rooms[0]!;
     const short = floorPlanSchema.parse({ ...base, stairs: [{ id: 'esc', x: room.x + 1, z: room.z + 1, direction: '-x' }] });
     expect(checkFloorPlan(short).some(problem => problem.includes('arrivée'))).toBe(true);
+  });
+
+  it('une téléportation d’un conduit du rez-de-chaussée vers un conduit de l’étage : porte levée, cible qui monte (PL-6b)', () => {
+    const base = twoStoreys();
+    const plan = floorPlanSchema.parse({
+      ...base,
+      ducts: [
+        { id: 'bas', points: [[-2, 0], [2, 0]], capped: [false, true] },
+        { id: 'haut', storey: 1, points: [[-2, 1], [2, 1]] },
+      ],
+      portals: [{ id: 'monte', from: 'bas', fromEnd: 1, to: 'haut' }],
+    });
+    expect(checkFloorPlan(plan).filter(problem => problem.includes('monte'))).toEqual([]);
+    const gate = floorPlanEntities(plan).find(entity => entity.id === 'plan-portal-monte')!;
+    expect(gate).toBeDefined();
+    expect(gate.position[1]).toBeLessThan(storeyElevation(plan, 1));
+    const mechanism = gate.mechanism as { type: 'teleport'; target: [number, number, number] };
+    expect(mechanism.target[1]).toBeCloseTo(storeyElevation(plan, 1), 4);
+    // The edited storeys keep it: the plan of one storey leaves it out, the whole plan keeps it.
+    expect(storeyPlan(plan, 0).portals).toEqual([]);
+    expect(withStorey(plan, 0, storeyPlan(plan, 0)).portals).toHaveLength(1);
+  });
+
+  it('joué : R-01 debout entre dans le conduit du bas et ressort dans celui de l’étage (PL-6b)', () => {
+    const base = twoStoreys();
+    const plan = floorPlanSchema.parse({
+      ...base,
+      ducts: [
+        { id: 'bas', points: [[-2, 0], [2, 0]], capped: [false, true], height: 0.45 },
+        { id: 'haut', storey: 1, points: [[-2, 1], [2, 1]], height: 0.45 },
+      ],
+      portals: [{ id: 'monte', from: 'bas', fromEnd: 1, to: 'haut' }],
+    });
+    const made = floorPlanRoom(plan, 'etages', 'Étages');
+    const world = new World(roomSchema.parse({ ...made, settings: { ...made.settings, robotModes: { allowed: ['compact', 'tall'], start: 'tall' } } }));
+    world.player[0] = -2.6;
+    world.player[2] = 0;
+    (world as unknown as { heading: number }).heading = -Math.PI / 2;
+    for (let i = 0; i < 300 && world.player[1] < 1; i++) world.step(1, 0, 1 / 30);
+    expect(world.player[1]).toBeGreaterThan(storeyElevation(plan, 1) - 0.1);
+    expect(Math.abs(world.player[2] - 1)).toBeLessThan(0.3);
+  });
+
+  it('une chute : le bout fermé d’un conduit de l’étage au-dessus du conduit du bas ; dalles et toit percés, puits (PL-6c)', () => {
+    const base = twoStoreys();
+    const plan = floorPlanSchema.parse({
+      ...base,
+      ducts: [
+        { id: 'haut', storey: 1, points: [[-2, 0], [1, 0]], capped: [false, true] },
+        { id: 'bas', points: [[-1, -2], [-1, 1], [2, 1], [2, -1]] },
+      ],
+      portals: [{ id: 'chute', from: 'haut', fromEnd: 1, to: 'bas' }],
+    });
+    // The end at x 1 is over nothing of « bas » (x 0,35 to 0,95, z −0,3 to 0,3): a teleport.
+    expect(storeyFall(plan, plan.portals[0]!)).toBeUndefined();
+    const over = floorPlanSchema.parse({ ...plan, ducts: [{ ...plan.ducts[0]!, points: [[-2, 1], [2.3, 1]] }, plan.ducts[1]!] });
+    // Now over the side of « bas » along z at x 2 (z −1 to 1)? No: over its side along x, z 1.
+    const fall = storeyFall(over, over.portals[0]!)!;
+    expect(fall).toBeDefined();
+    expect(checkFloorPlan(over).filter(problem => problem.includes('chute'))).toEqual([]);
+    const entities = floorPlanEntities(over);
+    expect(entities.find(entity => entity.id === 'plan-portal-chute')).toBeUndefined();
+    const shaft = entities.find(entity => entity.id === 'plan-fall-chute')!;
+    expect(shaft.position[1] - shaft.size[1] / 2).toBeCloseTo(fall.bottom, 4);
+    expect(shaft.position[1] + shaft.size[1] / 2).toBeCloseTo(storeyElevation(over, 1), 4);
+    // Nothing flat closes the hole between the two ducts.
+    const [cx, cz] = [fall.hole.x + fall.hole.width / 2, fall.hole.z + fall.hole.depth / 2];
+    const closing = entities.filter(entity => entity.solid !== false && !entity.colliders && Math.abs(entity.position[0] - cx) < entity.size[0] / 2 && Math.abs(entity.position[2] - cz) < entity.size[2] / 2 &&
+      entity.position[1] - entity.size[1] / 2 < fall.top + 0.01 && entity.position[1] + entity.size[1] / 2 > fall.bottom);
+    expect(closing.map(entity => entity.id)).toEqual([]);
+  });
+
+  it('joué : R-01 roule au bout du conduit de l’étage et tombe dans celui du bas, sans pouvoir remonter (PL-6c)', () => {
+    const base = twoStoreys();
+    const plan = floorPlanSchema.parse({
+      ...base,
+      ducts: [
+        { id: 'haut', storey: 1, points: [[-2, 1], [2.3, 1]], capped: [false, true], height: 0.45 },
+        { id: 'bas', points: [[-1, -2], [-1, 1], [2, 1], [2, -1]], height: 0.45 },
+      ],
+      portals: [{ id: 'chute', from: 'haut', fromEnd: 1, to: 'bas' }],
+    });
+    const made = floorPlanRoom(plan, 'chute', 'Chute');
+    const world = new World(roomSchema.parse({ ...made, settings: { ...made.settings, robotModes: { allowed: ['compact', 'tall'], start: 'tall' } } }));
+    const upstairs = storeyElevation(plan, 1);
+    world.player[0] = -2.6;
+    world.player[1] = upstairs;
+    world.player[2] = 1;
+    (world as unknown as { heading: number }).heading = -Math.PI / 2;
+    for (let i = 0; i < 400 && world.player[1] > upstairs - 1; i++) world.step(1, 0, 1 / 30);
+    for (let i = 0; i < 60; i++) world.step(0, 0, 1 / 30);
+    expect(world.player[1]).toBeLessThan(0.05);
+    expect(Math.abs(world.player[2] - 1)).toBeLessThan(0.3);
+    expect(world.player[0]).toBeGreaterThan(1.4);
   });
 });

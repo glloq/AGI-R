@@ -19,8 +19,8 @@ for (const [width, height] of [[1440, 900], [1366, 768]] as const) {
       await expect.poll(async () => (await canvas.boundingBox())!.height).toBeGreaterThan(0.8 * (height - top.y - top.height));
     };
 
-    const docks: Record<string, [string, string]> = { Terminaux: ['[data-term-dock]', 'data-terminals'], Meshs: ['[data-mesh-dock]', 'data-meshes'] };
-    for (const [name, fold] of [['Animer', '[data-anim-collapse]'], ['Automatiser', '[data-auto-collapse]'], ['Terminaux', ''], ['Meshs', '']] as const) {
+    const docks: Record<string, [string, string]> = { ZIA: ['[data-term-dock]', 'data-terminals'], Meshs: ['[data-mesh-dock]', 'data-meshes'] };
+    for (const [name, fold] of [['Animer', '[data-anim-collapse]'], ['Automatiser', '[data-auto-collapse]'], ['ZIA', ''], ['Meshs', '']] as const) {
       await ateliers.getByRole('button', { name }).click();
       await expect(ateliers.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
       await file.getByRole('button', { name: 'Tester' }).click();

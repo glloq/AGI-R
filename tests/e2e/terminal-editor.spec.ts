@@ -51,7 +51,7 @@ test('page « Terminaux » : énigme créée, modifiée, simulée, validée puis
 
   // 1. The page belongs to the editor: one atelier at a time.
   await page.locator('[data-edit-mode]').click();
-  await ateliers.getByRole('button', { name: 'Terminaux' }).click();
+  await ateliers.getByRole('button', { name: 'ZIA' }).click();
   await expect(shell).toHaveAttribute('data-terminals', 'edit', { timeout: 20_000 });
   await expect(ateliers.getByRole('button', { name: 'Construire' })).toHaveAttribute('aria-pressed', 'false');
   await expect(message).toContainText('Aucun terminal programmé');

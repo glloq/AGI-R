@@ -1,3 +1,4 @@
+import { capHole, DUCT, DUCT_LOOKS, ductEnds, ductHeight, ductLevels, ductLook, insideUnder, portalEntities, portalPlacement, type PlanDuct } from './floor-plan-ducts';
 import { intersection, subtractAll, type Rect } from './plan-rects';
 import type { Entity, FloorPlan } from './room';
 
@@ -95,15 +96,15 @@ export function withStorey(plan: FloorPlan, storey: number, edited: FloorPlan): 
  * The entities of every storey (`build` makes those of one storey's plan): raised to their
  * storey's elevation, an id that a lower storey already has suffixed with its storey.
  */
-export function storeyEntities(plan: FloorPlan, build: (plan: FloorPlan) => Entity[]): Entity[] {
-  if (storeyCount(plan) <= 1) return build(plan);
+export function storeyEntities(plan: FloorPlan, build: (plan: FloorPlan, storey: number) => Entity[]): Entity[] {
+  if (storeyCount(plan) <= 1) return build(plan, 0);
   const seen = new Set<string>();
   const all: Entity[] = [];
   for (let storey = 0; storey < storeyCount(plan); storey++) {
     const rise = storeyElevation(plan, storey);
     const own = storeyPlan(plan, storey);
     if (!own.rooms.length) continue; // a storey just added (« + Étage ») builds nothing until it has a room
-    for (const entity of build(own)) {
+    for (const entity of build(own, storey)) {
       const id = seen.has(entity.id) ? `${entity.id}-e${storey}` : entity.id;
       seen.add(id);
       all.push(rise ? { ...entity, id, position: [entity.position[0], round(entity.position[1] + rise), entity.position[2]] } : { ...entity, id });
@@ -184,4 +185,128 @@ export function withStairs(plan: FloorPlan, entities: readonly Entity[]): Entity
     } as Entity));
   }
   return all;
+}
+
+/** The teleports between two storeys (PL-6b): a portal whose two ducts are on different storeys. */
+export function crossStoreyPortals(plan: FloorPlan): FloorPlan['portals'] {
+  const storeyOfDuct = new Map(plan.ducts.map(duct => [duct.id, storeyOf(duct)] as const));
+  return plan.portals.filter(portal => storeyOfDuct.has(portal.from) && storeyOfDuct.has(portal.to) && storeyOfDuct.get(portal.from) !== storeyOfDuct.get(portal.to) && !storeyFall(plan, portal));
+}
+
+/**
+ * A fall between storeys (PL-6c, greg's answer of 2026-12-10, 14 h 39): the dead end of a duct
+ * linked to a duct of a lower storey that runs right under it opens down into it. Its floor (and
+ * the slabs under it, and the lower duct's roof) are cut over the inside square at the end, a
+ * shaft of the duct's look runs down between them; R-01 falls in and never climbs back.
+ */
+export interface StoreyFall {
+  readonly portal: FloorPlan['portals'][number];
+  readonly upper: PlanDuct;
+  readonly lower: PlanDuct;
+  readonly lowerStorey: number;
+  /** The inside square, on the ground. */
+  readonly hole: Rect;
+  /** Height above the ground of the upper duct's inside floor, and of the lower one's inside top. */
+  readonly top: number;
+  readonly bottom: number;
+}
+
+export function storeyFall(plan: FloorPlan, portal: FloorPlan['portals'][number]): StoreyFall | undefined {
+  if (portal.fromEnd === undefined) return undefined;
+  const upper = plan.ducts.find(duct => duct.id === portal.from);
+  const lower = plan.ducts.find(duct => duct.id === portal.to);
+  if (!upper || !lower || !upper.capped?.[portal.fromEnd] || storeyOf(lower) >= storeyOf(upper)) return undefined;
+  const end = ductEnds(upper)[portal.fromEnd]!;
+  const hole = capHole(end);
+  const under = insideUnder(lower, hole);
+  if (!under) return undefined;
+  const levels = ductLevels(upper);
+  const top = round(storeyElevation(plan, storeyOf(upper)) + (portal.fromEnd ? levels.at(-1)! : levels[0]!));
+  const bottom = round(storeyElevation(plan, storeyOf(lower)) + under.level + ductHeight(lower));
+  return bottom < top - 0.1 ? { portal, upper, lower, lowerStorey: storeyOf(lower), hole, top, bottom } : undefined;
+}
+
+export const storeyFalls = (plan: FloorPlan) => plan.portals.flatMap(portal => storeyFall(plan, portal) ?? []);
+
+/** The holes of the ducts' roofs on a storey (PL-6c), by duct id: where a duct above falls in. */
+export function fallRoofHoles(plan: FloorPlan, storey: number): Record<string, Rect[]> {
+  const holes: Record<string, Rect[]> = {};
+  for (const fall of storeyFalls(plan)) if (fall.lowerStorey === storey) (holes[fall.lower.id] ??= []).push(fall.hole);
+  return holes;
+}
+
+/**
+ * The shafts of the falls (PL-6c): the floors and ceilings between the two ducts cut over the hole
+ * (the upper duct's own floor too), and the shaft's four walls from the lower duct's roof up to the
+ * upper duct's floor, one entity of four boxes.
+ */
+export function withStoreyFalls(plan: FloorPlan, entities: Entity[]): Entity[] {
+  const falls = storeyFalls(plan);
+  if (!falls.length) return entities;
+  let all = entities;
+  for (const fall of falls) {
+    const { hole, top, bottom } = fall;
+    const cut: Entity[] = [];
+    for (const entity of all) {
+      const [x, y, z] = entity.position;
+      const [w, h, d] = entity.size;
+      const slab = (entity.structure === 'floor' || entity.structure === 'ceiling') && !entity.shape && !entity.mechanism && y - h / 2 < top + 0.02 && y + h / 2 > bottom + 0.01;
+      const box: Rect = { x: x - w / 2, z: z - d / 2, width: w, depth: d };
+      const over = slab ? intersection(box, hole) : undefined;
+      if (!over || over.width < 0.001 || over.depth < 0.001) {
+        cut.push(entity);
+        continue;
+      }
+      subtractAll([box], [hole]).forEach((piece, index) => cut.push({
+        ...entity, id: index ? `${entity.id}-f${index + 1}` : entity.id,
+        position: [round(piece.x + piece.width / 2), y, round(piece.z + piece.depth / 2)], size: [round(piece.width), h, round(piece.depth)],
+      } as Entity));
+    }
+    all = cut;
+    const s = DUCT.shell;
+    const outer: Rect = { x: round(hole.x - s), z: round(hole.z - s), width: round(hole.width + 2 * s), depth: round(hole.depth + 2 * s) };
+    const rings: Rect[] = [
+      { x: outer.x, z: outer.z, width: outer.width, depth: s }, { x: outer.x, z: round(hole.z + hole.depth), width: outer.width, depth: s },
+      { x: outer.x, z: hole.z, width: s, depth: hole.depth }, { x: round(hole.x + hole.width), z: hole.z, width: s, depth: hole.depth },
+    ];
+    const height = round(top - bottom);
+    const look = DUCT_LOOKS[ductLook(fall.upper)];
+    const part = (value: number, from: number, size: number) => round((value - from) / size);
+    all = [...all, {
+      id: `plan-fall-${fall.portal.id}`, label: `Puits · ${fall.upper.id} → ${fall.lower.id}`, structure: 'wall', solid: true, color: look.wall.tint,
+      surface: { material: look.wall.material, tint: look.wall.tint, metalness: 0.02, roughness: look.metal ? 0.6 : 0.95 },
+      position: [round(outer.x + outer.width / 2), round(bottom + height / 2), round(outer.z + outer.depth / 2)], size: [outer.width, height, outer.depth],
+      colliders: rings.map(ring => ({
+        min: [part(ring.x, outer.x, outer.width), 0, part(ring.z, outer.z, outer.depth)],
+        max: [part(ring.x + ring.width, outer.x, outer.width), 1, part(ring.z + ring.depth, outer.z, outer.depth)],
+      })),
+    } as Entity];
+  }
+  return all;
+}
+
+/** Why a teleport between storeys cannot be placed (as within a storey), or nothing. */
+export function crossStoreyProblems(plan: FloorPlan): string[] {
+  return crossStoreyPortals(plan).flatMap(portal => {
+    const place = portalPlacement(plan.ducts, portal);
+    return 'reason' in place ? [`Téléportation ${portal.id} entre étages : elle ${place.reason}`] : [];
+  });
+}
+
+/**
+ * The gates of the teleports between storeys (PL-6b): placed as within a storey, raised to the
+ * storey of their duct; the target carries the climb to the other storey (its Y, added in play).
+ */
+export function withStoreyPortals(plan: FloorPlan, entities: Entity[]): Entity[] {
+  const portals = crossStoreyPortals(plan);
+  if (!portals.length) return entities;
+  const storeyOfDuct = new Map(plan.ducts.map(duct => [duct.id, storeyOf(duct)] as const));
+  const gates = portals.flatMap(portal => portalEntities(plan.ducts, portal).map(gate => {
+    const back = gate.id.endsWith('-back');
+    const here = storeyElevation(plan, storeyOfDuct.get(back ? portal.to : portal.from)!);
+    const there = storeyElevation(plan, storeyOfDuct.get(back ? portal.from : portal.to)!);
+    const mechanism = gate.mechanism?.type === 'teleport' ? { ...gate.mechanism, target: [gate.mechanism.target[0], round(there - here), gate.mechanism.target[2]] as [number, number, number] } : gate.mechanism;
+    return { ...gate, position: [gate.position[0], round(gate.position[1] + here), gate.position[2]], mechanism } as Entity;
+  }));
+  return [...entities, ...gates];
 }

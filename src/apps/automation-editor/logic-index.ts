@@ -19,14 +19,14 @@ const systemHelp: Readonly<Record<LogicSystem, string>> = {
   reaction: 'Quand un événement : faire des actions. Écrites dans « Réactions ».',
   rule: 'Tant qu’un état dure : un autre état. Le circuit des fils, dans « Câblage avancé ».',
   animation: 'Écrites dans « Animer » : ce qu’elles bougent, et ce qui les lance.',
-  terminal: 'Le programme du terminal du niveau, dans « Terminaux » : ce qu’il écrit et envoie.',
+  terminal: 'Le programme du terminal du niveau, dans « ZIA » : ce qu’il écrit et envoie.',
   memory: 'Les valeurs que réactions, terminal et objectifs se partagent.',
   message: 'Les signaux nommés : qui les envoie, qui les attend.',
   objective: 'Ce que le niveau attend du joueur (Réglages du niveau).',
 };
 const openWords: Readonly<Record<LogicOpen['at'], string>> = {
   reaction: 'Ouvrir la fiche dans « Réactions »', memory: 'Ouvrir la fiche de la mémoire', rule: 'Ouvrir la règle dans « Câblage avancé »',
-  animation: 'Ouvrir l’animation dans « Animer »', terminal: 'Ouvrir le terminal dans « Terminaux »', objectives: 'Ouvrir les objectifs du niveau',
+  animation: 'Ouvrir l’animation dans « Animer »', terminal: 'Ouvrir le terminal dans « ZIA »', objectives: 'Ouvrir les objectifs du niveau',
 };
 
 /**

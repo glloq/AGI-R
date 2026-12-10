@@ -7,7 +7,7 @@ import type { RecipeChoice } from '../../content/terminal-recipes';
 import { area, button, check, choice, field, h, input, keyed, lines, options, without, type Pair } from './dom';
 
 /**
- * The forms of the « Terminaux » page that replace JSON (docs/47 § 12): any part described by
+ * The forms of the « ZIA » page that replace JSON (docs/47 § 12): any part described by
  * `content/terminal-parts.ts` (effects, condition terms, triggers, scenario steps, node fields),
  * the condition tree (« toutes » / « au moins une » / NON, three levels), the lists of effects,
  * the responses (text, variants, condition, effects, destination, request awaiting confirmation)

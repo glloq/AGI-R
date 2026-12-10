@@ -1,15 +1,44 @@
 # État du prototype AGI-R
 
-## Socle audio et préécoute dans le Lab (2026-12-10)
+## Atelier Sons (2026-12-10)
 
-- Branche `feat/audio-studio-low-resource` issue de `6055c98a`. Audit de référence `b80bc87f` et lecteur optimisé `3fd294d8`.
-- Les effets historiques utilisent des recettes synthétiques multicouches. Les tampons de bruit sont partagés par contexte et les voix sont libérées à leur fin et à la fermeture du lecteur.
-- Le Plan sonore présente les mécanismes sonorisés sur changement de signal avec la projection du plan 2D et la sélection de l’éditeur. Les cues intégrés peuvent être préécoutés avec un volume local.
-- Banc de 360 déclenchements Chromium : 2 tampons et 44 104 octets de PCM alloués, contre 240 tampons et 5 292 480 octets sur la référence. Le coût CPU et le mixage en temps réel restent à qualifier.
-- Vitest avec deux workers : 3 789 réussis, deux ignorés. Le premier lancement parallèle avait dépassé le délai d’un test d’export, qui a réussi seul et lors de la seconde passe complète.
-- Build, contrôle TypeScript et budget joueur réussis (393,2 ko de JavaScript initial compressé, plafond de 395 ko). Le scénario Playwright Sons sur Noir confirme l’alignement de la barre à 1 366 px, la sélection plan/liste et la fermeture du contexte de préécoute. Le test du pavillon passe aussi.
-- Plusieurs tests voisins qui démarrent le Complexe expirent avant l’apparition du canvas. Le test d’en-tête du Complexe échoue au même endroit sur la référence `6055c98a`. La suite navigateur complète reste à exécuter.
-- [Audit et plan d’intégration](engine/low-resource/06-audit-atelier-sons.md) · [Guide de préécoute](engine/low-resource/07-atelier-sons.md).
+- Plan sonore 2D, synthèse multicouche, variantes nommées, réglages d’objets et d’interactions, adressage d’annonces et déclenchement d’ambiances.
+- [Guide de l’atelier](engine/low-resource/07-atelier-sons.md) · [Audit du coût dans le Lab et dans le jeu](engine/low-resource/08-audit-cout-sons.md).
+
+## Lot Z-3 (première partie) : la boîte de messages de ZIA (2026-12-10, réponses 113 à 115)
+
+- `runtime/zia-reach.ts` : les supports de ZIA (haut-parleurs, écrans de ZIA) et celui à portée du robot : 3 m au plus, même pièce du plan, à une hauteur plausible (de 1 m sous ses pieds à 3,2 m au-dessus).
+- `apps/zia-box.ts` (chargé à la demande, seulement en jeu dans une salle qui a un support) : fenêtre de messagerie en trois tailles. Ouverte : la conversation (20 derniers messages). En-tête : rond avec son visage (hors de portée, au repos, souriante après un message), « ZIA », par quel support elle parle, pastille des non-lus, « – », croix rouge. Fermée : rien, sauf le bouton flottant « Se connecter » quand un support est à portée. Un nouveau message rouvre la boîte réduite à l'en-tête (réponse 115). Le joueur peut toujours ouvrir, réduire ou fermer.
+- Un haut-parleur à portée qui parle devient un message de ZIA. Le sous-titre s'efface pendant que la boîte est ouverte. Un trait pointillé va du rond vers le haut-parleur tant qu'il parle et qu'il est dans l'image (`View.projectVisible`).
+- Diagnostic : `data-zia-box` = `état|non lus|support`. Tests : `tests/zia-screens.test.ts` (portée), `tests/e2e/zia-boite.spec.ts`. Budget du jeu : 395,9 ko, plafond passé à 397.
+- Reste pour Z-3 : dialogues et choix du programme de ZIA dans la boîte (et la saisie quand c'est permis), place de la boîte au choix de l'auteur (Z-5).
+
+## Plan 2D : chute d'un étage dans un conduit, repères d'étage (lot PL-6c) (2026-12-10, réponses 120, 121)
+
+- Un bout fermé d'un conduit relié à un conduit d'un étage plus bas qui passe juste dessous : R-01 tombe dedans (il ne remonte pas ; seule une pente le permettrait). Ailleurs, la liaison reste une téléportation. Sans schéma : c'est la téléportation de PL-6b (`portals[].fromEnd`), lue comme une chute quand le carré du bout est au-dessus de l'intérieur du conduit du bas (`storeyFall`).
+- Génération : `withStoreyFalls` perce les sols et plafonds entre les deux conduits (et le fond du conduit du haut), `roofHoles` ouvre le toit du conduit du bas ; un puits de l'habillage du conduit (1 entité, 4 boîtes) relie les deux.
+- Plan 2D : la liste « Départ/Arrivée vers » dit « (chute) » ou « (téléportation) » ; repère violet au bout du conduit (« ↓ chute vers Rez-de-chaussée : bas ») et à l'arrivée sur l'autre étage (« chute depuis… », « arrivée depuis… »), le puits en pointillés.
+- **Tests** : unitaires `floor-plan-storeys.test.ts` (chute reconnue, rien ne ferme le puits ; joué : R-01 roule au bout du conduit de l'étage et tombe dans celui du bas).
+
+## Plan 2D : conduit entre deux étages par téléportation (lot PL-6b) (2026-12-10)
+
+Fiche : [docs/57](57-refonte-plan-2d.md) § 2.6 (liaisons : conduit entre étages, avec téléportation).
+
+- Fiche du conduit, groupe « Bouts » : un bout fermé (impasse) peut mener vers un conduit d'un autre étage ; R-01 ressort au milieu de ce conduit.
+- Génération : `withStoreyPortals` (floor-plan-storeys) pose la porte de téléportation à l'altitude de son étage ; la cible porte la montée (Y), ajoutée par `World.teleport`. Contrôle : `crossStoreyProblems`.
+- Sans téléportation : la chute (PL-6c, ci-dessous) ; pas de gaine pour monter (greg, réponse 120).
+- **Tests** : unitaires `floor-plan-storeys.test.ts` (porte levée, cible qui monte ; joué : R-01 entre au rez-de-chaussée et ressort à l'étage).
+
+## Lot Z-2 : le visage de ZIA sur les écrans du kit (2026-12-10, réponses 104, 105, 111, 114, 118)
+
+- Schéma **v86** (`toV86`, identité) : `entities[].zia` `{ tint: green|amber|blue, gaze, react }`, refusé hors des écrans du kit. Écrans : moniteur, meuble télé, moniteur de surveillance, écran de visioconférence, écran de réservation, mur d'écrans (écran du milieu) ; vitre de chacun dans `content/zia-screens.ts` (aussi lue par `screenFace`).
+- Rendu : même écran que la console (`ConsoleScreen`) sur la vitre, canevas de 96 px de haut à la largeur du format (64 à 256), teinte de ZIA ; visage animé (TF-1) chargé à la demande. `runtime/zia-screen.ts` : au repos elle cligne toutes les 4 s ; robot devant à moins de 3 m → « friendly » ; ses yeux suivent la tête du robot par pas de 0,5 (repeint seulement quand il en franchit un). Au plus 3 visages bougent à la fois (les plus proches, à moins de 6 m) ; les autres gardent leur image. Un écran de ZIA n'est plus fusionné dans le décor statique (son propre objet).
+- Lab : section « ZIA » de l'inspecteur sur ces écrans (afficher, teinte en pastilles, suit des yeux, réagit) ; rail › « Écrans et machines » : « Écran de ZIA », « Grand écran de ZIA » ; la liste marque « ZIA · teinte ».
+- Tests : `tests/zia-screens.test.ts`, `tests/e2e/zia-ecrans.spec.ts`. Budget du jeu : 395,3 ko, plafond passé à 396 (greg : le jeu peut grandir vers 1 Mo).
+
+## Lot Z-1 : l'IA s'appelle ZIA (2026-12-10, réponse 110 de greg)
+
+- L'atelier « Terminaux » devient « ZIA » (le paramètre d'URL `atelier=terminaux` ne change pas) ; la console AGI-R devient « Terminal de ZIA » dans le catalogue, l'inspecteur et les messages du Lab. Les niveaux existants gardent le nom de leurs objets. Étude : [docs/72](72-ecran-interactif.md).
 
 ## Plan 2D : points des conduits glissés, ajoutés, retirés, hauteur par point (lot PL-19) (2026-12-10)
 
@@ -19,6 +48,18 @@ Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3e (PL-19).
 - Double-clic sur un côté : un point de plus, à 60 cm au moins des bouts (`insertDuctPoint`) ; Suppr sur un point choisi le retire (bout ou point en ligne droite ; un coin se déplace, `removeDuctPoint`).
 - Fiche du conduit : groupe du point choisi (position, hauteur, « Retirer ce point ») ; le bouton de suppression en bas retire tout le conduit.
 - **Tests** : unitaires `floor-plan-duct-points.test.ts` (5) ; navigateur `floor-plan-duct-points.spec.ts`.
+
+## OP-9 : ouverture du Lab rendue à sa vitesse (2026-12-10)
+
+- Lenteur signalée par greg (ouverture du Lab 2 à 3 fois plus lente). Cause : GR-2 donnait à l'éditeur l'image complète de Qualité (6 lumières, 3 ombres, reflets) : 72 programmes de shader au lieu de 56 ; [docs/61 § 12](61-optimisation-et-rendu-du-jeu.md).
+- La lumière de travail de l'éditeur prend le budget d'Éco ; « allumé », « au départ » et le jeu gardent l'image complète. Mesure (Complexe, rendu logiciel) : tâches longues 4,5 → 2,8 s, 72 → 56 shaders.
+- Vérifications : typecheck, unitaires en entier ; navigateur `agir-studio`, `animation-editor`, `construire-vue`, `engine-settings`.
+
+## GR-10 suite : bouton tactile de la lampe, lampe bien plus sobre (2026-12-10)
+
+- Réponse 68 de greg : bouton en haut à gauche (portée 4/8/11 m, appui = puissance suivante, comme L) ; un appui sur l'icône de la lampe l'allume (comme F).
+- Réponse 67 (carte) : `lampPerSecond` par défaut 0,5 → 0,02 : sur la batterie de la capsule (30), lampe normale 25 min, forte 10 min. Les niveaux qui fixent leur valeur la gardent.
+- Vérifications : typecheck, lint, unitaires en entier, `lampe-puissance.spec.ts`.
 
 ## Prises murales en décor et affiches du jeu dans le rail (2026-12-10, points 74 et 75)
 
@@ -49,7 +90,6 @@ Fiche : [docs/57](57-refonte-plan-2d.md) § 2.5. Maquette validée par greg (que
 - Barre d'outils en grandes icônes par groupe (Choisir, Structure, Passages, Éclairage) ; Styles et Lumière à droite sous « Niveau ».
 - Menu de gauche toujours ouvert : nom, aide et réglages de l'outil choisi ; l'élément choisi y prend sa fiche (plus de fenêtre flottante). Pièce : chiffres clés, style en images, hauteurs en pastilles, sol, lumière, plinthes, ajouter porte/lampe/pilier/escalier, supprimer.
 - **Tests** : navigateur plan 2D (34), `agir-studio` plan d'étage (modèles sous la roue dentée, style en image), `maps`.
-
 
 ## Lot TF-4 : tri des expressions du visage du terminal (2026-12-10)
 
@@ -166,8 +206,6 @@ Branche `claude/project-thread-cxvzfa`. Demande de greg ; [docs/71](71-visage-an
 - Mesure : les modèles du kit sont déjà sobres (517 modèles, au plus 552 triangles, faces cachées retirées à la construction). En revanche 70 objets de décor (bureau, cuisine, maison, labo, horloges, radios, atelier, électricité, outils, débris) étaient toujours téléchargés alors que la campagne n'en utilise aucun.
 - Ils passent dans trois lots de décor chargés à la demande (`assets-decor-1`, `-2`, `-29`), comme les lots 3 à 27 (ADR 0106). Jeu 402,1 → 390,5 ko gz, plafond 392.
 - Vérifications : typecheck, lint, unitaires en entier ; navigateur : galerie du kit, joueur, catalogue, bibliothèque Meshs (14).
-
-
 
 ## Plan 2D : bouches murales des conduits (lot PL-25) (2026-12-10)
 
@@ -487,8 +525,6 @@ Branche `claude/project-thread-of3m52`. Étude et questions de retour : [docs/62
 - **Vérifications PM-5 et PM-6** : `npm test` 280 fichiers, 3 629 réussis, 2 ignorés (nouveau `tests/reaction-retarget.test.ts`, 2) ; navigateur ciblé `logique-niveau` (9), `reactions`, `automation-editor`, `construire-vue`, `lab-ateliers-bar` : 33 réussis ; suite complète à refaire avant leur fusion.
 - **Prochaines tâches** : fin de PM-5 (proposer la copie en dupliquant un objet), fin de PM-7 (messages, renommer partout) (docs/62 § 3) ; retour de greg sur les questions du § 5.
 
-
-
 ## Lot EX-6 : moitié moins d'affiches sur Complexe, images AGI-R dans l'atlas (2026-12-09)
 
 Branche `claude/project-thread-p09wyg`. Détail : [docs/63 § EX-6](63-cartes-exemple.md).
@@ -498,7 +534,6 @@ Branche `claude/project-thread-p09wyg`. Détail : [docs/63 § EX-6](63-cartes-ex
 - 51 affiches (la moitié des 103 d'EX-5, charge visée pour la Qualité à 20 FPS), chacune une affiche AGI-R différente de la bibliothèque, au hasard (graine fixe).
 - L'atlas d'affiches prend les images de la bibliothèque et les textures importées, réduites à 244 px au plus (taille dans le monde), sur des pages de 16 ; un dessin par page en jeu.
 - Coût mesuré (couloir et voisines, PC modeste) : 93/100 objets dessinés, 33/40 matériaux, 16/40 textures, 27,3 Mio de textures (4 pages). Budget du jeu 411,1 ko (plafond 412).
-
 
 ## Lot EX-5 : affiches sur toute la carte Complexe, atlas commun (2026-12-09)
 
@@ -510,7 +545,6 @@ Branche `claude/project-thread-p09wyg`. Détail : [docs/63 § EX-5](63-cartes-ex
 - Le recensement des ressources ignore ce que le jeu ne dessine jamais (volumes, téléportations cachées, coulisses).
 - Coût mesuré (couloir et voisines, PC modeste) : +1 objet dessiné, +1 matériau, +1 texture, +5,3 Mio de mémoire de textures ; Complexe à 100 % (lampes en direct 6/6, inchangé). Budget du jeu 411,2 → 412,0 ko (plafond 412, inchangé).
 
-
 ## Lot EX-4 : les anciennes scènes quittent le Lab (2026-12-09)
 
 Branche `claude/project-thread-p09wyg`. Détail : [docs/63 § EX-4](63-cartes-exemple.md).
@@ -520,7 +554,6 @@ Branche `claude/project-thread-p09wyg`. Détail : [docs/63 § EX-4](63-cartes-ex
 - Catalogue du Lab : Complexe et Noir seulement (lien public, README, `?page=jouer` par défaut). Les 64 modules des anciennes scènes et leurs objectifs vivent sous `tests/fixtures/scenes/` (catalogue de test à la même API) ; les bancs `tools/engine-audit` y lisent leurs salles.
 - Tests navigateur sur 70 salles figées (`tests/e2e/fixtures/salles/`) ouvertes par « Charger → fichier » ; `openTestRoom` fait avancer une horloge simulée et donne le clavier à la vue.
 - Bancs B01–B06 réécrits sur Complexe et Noir (B05 : alternance lumière → noir) ; mesures antérieures non comparables.
-
 
 ## Lots EX-1 et EX-2 : éclairage par pièce, cartes « Complexe » et « Noir » (2026-12-09)
 

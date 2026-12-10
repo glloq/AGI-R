@@ -1,4 +1,5 @@
 import type { Entity } from './room';
+import { isZiaScreenModel, ziaScreenRect } from './zia-screens';
 
 type Vec3 = readonly [number, number, number];
 
@@ -46,7 +47,7 @@ const add = (a: Vec3, b: Vec3, k = 1): Vec3 => [a[0] + b[0] * k, a[1] + b[1] * k
  * screen; any other object is read as a panel on the upper part of its front (+Z) face. The quarter
  * turns (`yaw`) and the free angle turn it like the visual; a tilted entity keeps its front.
  */
-export function screenFace(entity: Pick<Entity, 'position' | 'size' | 'yaw' | 'angle' | 'mechanism'>): ScreenFace {
+export function screenFace(entity: Pick<Entity, 'position' | 'size' | 'yaw' | 'angle' | 'mechanism'> & { readonly model?: string | undefined }): ScreenFace {
   const quarters = entity.yaw ?? 0;
   const [w, h, d] = quarters % 2 ? [entity.size[2], entity.size[1], entity.size[0]] : entity.size;
   let local: { center: Vec3; normal: Vec3; up: Vec3; width: number; height: number };
@@ -56,6 +57,10 @@ export function screenFace(entity: Pick<Entity, 'position' | 'size' | 'yaw' | 'a
   } else if (entity.mechanism?.type === 'terminal') {
     const layout = terminalScreenLayout([w, h, d]);
     local = { center: add(layout.center, layout.axes[2], layout.half[2]), normal: layout.axes[2], up: layout.axes[1], width: layout.glass.width, height: layout.glass.height };
+  } else if (isZiaScreenModel(entity.model)) {
+    // A screen of the kit (lot Z-2): its own glass.
+    const rect = ziaScreenRect(entity.model, [w, h, d]);
+    local = { center: rect.center, normal: [0, 0, 1], up: [0, 1, 0], width: rect.width, height: rect.height };
   } else {
     local = { center: [0, 0.15 * h, d / 2], normal: [0, 0, 1], up: [0, 1, 0], width: 0.8 * w, height: 0.5 * h };
   }

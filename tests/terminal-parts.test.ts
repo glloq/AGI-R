@@ -234,7 +234,7 @@ describe('formulaires : salle entière (messages, visages, chemins, notes v37)',
     const withFaces = valid(addConsoleFaces(current, program.entity, ['happy', 'error']));
     const faces = (withFaces.entities.find(entity => entity.id === program.entity)!.mechanism as { faces: string[] }).faces;
     expect(faces).toEqual(expect.arrayContaining(['happy', 'error']));
-    expect(() => addConsoleFaces(current, 'maint-door', ['happy'])).toThrow(/console AGI-R/);
+    expect(() => addConsoleFaces(current, 'maint-door', ['happy'])).toThrow(/terminal de ZIA/);
     const path = ['commands', 0, 'showIf'];
     const changed = setIn(program, path, { mode: 'command' });
     expect(getIn(changed, path)).toEqual({ mode: 'command' });

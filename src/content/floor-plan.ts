@@ -2,7 +2,7 @@ import { DOOR_LOOK_SPECS, doorLook, ROOM_LIGHT_MODES, type RoomLightMode, doorLo
 import { DUCT_DECK, ductEnds, ductEntities, ductFootprint, ductProblem, ductRamps, junctionAt, portalEntities, portalPlacement, wallHoles, type DuctSurroundings } from './floor-plan-ducts';
 import { kitColors } from './asset-kit';
 import { FRAME_SIZES, frameFor } from './opening-frame';
-import { stairsShape, storeyCount, storeyEntities, storeyLabel, storeyPlan, withStairs } from './floor-plan-storeys';
+import { crossStoreyProblems, fallRoofHoles, stairsShape, storeyCount, storeyEntities, storeyLabel, storeyPlan, withStairs, withStoreyFalls, withStoreyPortals } from './floor-plan-storeys';
 import { area, bounds, connected, contains, intersection, normalize, subtractAll, type Rect } from './plan-rects';
 import { currentRoomSchema, floorPlanSchema, ROOM_SCHEMA_VERSION, STANDARD_LIGHTING, type Entity, type FloorPlan, type FloorPlanInput, type Room } from './room';
 
@@ -205,7 +205,7 @@ export function checkFloorPlan(input: FloorPlanInput): string[] {
       if (!roomAt(above, shape.top[0], shape.top[1])) return [`Escalier ${item.id} : son arrivée n’est dans aucune pièce de ${storeyLabel(plan, storey + 1)}.`];
       return [];
     });
-    return [...stairs, ...Array.from({ length: storeyCount(plan) }, (_, storey) => {
+    return [...stairs, ...crossStoreyProblems(plan), ...Array.from({ length: storeyCount(plan) }, (_, storey) => {
       const own = storeyPlan(plan, storey);
       // An empty storey (« + Étage », greg 2026-12-10: a new storey starts empty) waits for its first room.
       const problems = own.rooms.length ? checkFloorPlan({ ...own, stairs: [] }) : ['aucune pièce : dessinez-en une, ou retirez l’étage.'];
@@ -833,10 +833,12 @@ function roomFloor(plan: FloorPlan, room: PlanRoom, item: Rect, id: string, labe
 export function floorPlanEntities(input: FloorPlanInput): Entity[] {
   // Storeys (PL-5): each built as a plan of its own, raised to its elevation.
   const plan = floorPlanSchema.parse(input);
-  return withStairs(plan, storeyEntities(plan, storeyFloorEntities));
+  // Falls between storeys (PL-6c): the lower duct's roof is opened where the upper one falls in.
+  const built = storeyEntities(plan, (own, storey) => storeyFloorEntities(own, fallRoofHoles(plan, storey)));
+  return withStoreyPortals(plan, withStoreyFalls(plan, withStairs(plan, built)));
 }
 
-function storeyFloorEntities(plan: FloorPlan): Entity[] {
+function storeyFloorEntities(plan: FloorPlan, roofHoles: Readonly<Record<string, readonly Rect[]>> = {}): Entity[] {
   const { wall } = plan;
   const segments = planSegments(plan);
   const entities: Entity[] = [];
@@ -1000,7 +1002,7 @@ function storeyFloorEntities(plan: FloorPlan): Entity[] {
   }
   // Ventilation ducts (PL-10): walls, roof, hatches and the volume that keeps R-01 folded up.
   if (plan.ducts.length) {
-    const around = ductSurroundings(plan, segments);
+    const around = { ...ductSurroundings(plan, segments), roofHoles };
     for (const duct of plan.ducts) entities.push(...ductEntities(duct, around));
     // Hidden teleports between ducts (PL-11).
     for (const portal of plan.portals) entities.push(...portalEntities(plan.ducts, portal));

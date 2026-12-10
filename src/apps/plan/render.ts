@@ -37,6 +37,11 @@ export interface PlanOverlay {
   /** A teleport being dragged from one duct (PL-11): green over a duct it may join, red elsewhere. */
   readonly portalDrag?: { readonly from: readonly [number, number]; readonly to: readonly [number, number]; readonly ok: boolean };
   /**
+   * Links to other storeys (PL-6b, PL-6c; greg's answer 121): a mark at a dead end that leads to
+   * another storey, or where R-01 arrives from one, with its text; `hole`, the shaft of a fall.
+   */
+  readonly storeyLinks?: readonly { readonly at: readonly [number, number]; readonly text: string; readonly hole?: { readonly x: number; readonly z: number; readonly width: number; readonly depth: number } }[];
+  /**
    * Resource Monitor (docs/51 § 8): each room filled with the colour of its use of the budget and
    * labelled with its percentage instead of its size. Read-only: no tool reads it.
    */
@@ -340,6 +345,32 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
     arrow(line.from, line.to, chosen ? '#ffffff' : line.ok ? '#c58cff' : '#ff6b5e', !line.ok, portal.both);
   }
   if (overlay.portalDrag) arrow(overlay.portalDrag.from, overlay.portalDrag.to, overlay.portalDrag.ok ? VALID : INVALID, !overlay.portalDrag.ok);
+  // Links to other storeys: a purple disc with its text on a dark label; a fall's shaft hatched.
+  ctx.font = '11px system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  for (const link of overlay.storeyLinks ?? []) {
+    if (link.hole) {
+      const [hx, hz] = at(link.hole.x, link.hole.z);
+      ctx.fillStyle = 'rgba(10, 10, 14, 0.85)';
+      ctx.fillRect(hx, hz, link.hole.width * view.scale, link.hole.depth * view.scale);
+      ctx.strokeStyle = '#c58cff';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 3]);
+      ctx.strokeRect(hx, hz, link.hole.width * view.scale, link.hole.depth * view.scale);
+      ctx.setLineDash([]);
+    }
+    const [x, z] = at(link.at[0], link.at[1]);
+    ctx.fillStyle = '#c58cff';
+    ctx.beginPath();
+    ctx.arc(x, z, 5, 0, Math.PI * 2);
+    ctx.fill();
+    const width = ctx.measureText(link.text).width;
+    ctx.fillStyle = 'rgba(14, 18, 24, 0.85)';
+    ctx.fillRect(x + 8, z - 9, width + 8, 17);
+    ctx.fillStyle = '#e8d8ff';
+    ctx.fillText(link.text, x + 12, z + 4);
+  }
+  ctx.textAlign = 'center';
   // Approach volumes of the doors that open by themselves: a faint band across the opening.
   ctx.fillStyle = 'rgba(76, 217, 255, 0.14)';
   for (const zone of built.filter(item => item.structure === 'trigger')) {

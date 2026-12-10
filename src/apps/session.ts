@@ -14,6 +14,8 @@ import { AIM, aimRange, clampAimFor, REST_AIM, ROBOT_MODES } from '../runtime/ro
 import { RobotPhoto, type DiskRecord } from '../rendering/robot-photo';
 import { announcementNote, diskNote, Notebook, photoNote, readingNote, terminalNotes } from '../runtime/notebook';
 import { mountAnnouncementHud } from './announcement-hud';
+import type { ZiaBox } from './zia-box';
+import { ziaReach, ziaSupports } from '../runtime/zia-reach';
 import { mountNotebookDialog } from './notebook-dialog';
 import { mountInteractionFocus } from './interaction-focus';
 import type { TerminalCamera, TerminalUi } from './terminal-ui';
@@ -535,6 +537,41 @@ export function startSession(
    * Programmable terminals (docs/47): loaded only in a room that has some. E on one of them walks
    * the robot there and opens the split view; the other targets keep their focus panels.
    */
+  /**
+   * The message box of ZIA (lot Z-3, docs/72): loaded only in play, in a room where ZIA has a
+   * speaker or a screen. Announcements of a speaker in reach become her messages.
+   */
+  const ziaSupportList = options.editable || options.autopilot ? [] : ziaSupports(world.room.entities);
+  let ziaBox: ZiaBox | undefined;
+  if (ziaSupportList.length) {
+    void import('./zia-box').then(({ mountZiaBox }) => {
+      if (signal.aborted) return;
+      ziaBox = mountZiaBox(host);
+      wake();
+    });
+  }
+  /** Announcements of ZIA being said (their keys): each one is a new message only once. */
+  let ziaSaying = new Set<string>();
+  /** The announcements to show as subtitles: all of them, but those of ZIA while her box is open. */
+  function ziaAnnouncements(current: ReturnType<typeof world.announcements>) {
+    if (!ziaBox) return current;
+    const reach = ziaReach(ziaSupportList, world.player, world.room.floorPlan);
+    const near = new Set(ziaSupportList.filter(support => support.kind === 'speaker' && ziaReach([support], world.player, world.room.floorPlan)).map(support => support.id));
+    const hers = current.filter(item => near.has(item.entity.id));
+    const keys = new Set(hers.map(item => `${item.entity.id}|${item.message}`));
+    const incoming = hers.filter(item => !ziaSaying.has(`${item.entity.id}|${item.message}`)).map(item => ({ key: `${item.entity.id}|${item.message}`, text: item.message, from: item.entity.label }));
+    ziaSaying = keys;
+    const speaking = hers[0] ? ziaSupportList.find(support => support.id === hers[0]!.entity.id) : undefined;
+    let source: [number, number] | undefined;
+    const seen = speaking && view.projectVisible(speaking.position);
+    if (seen) {
+      const rect = host.getBoundingClientRect();
+      source = [seen[0] - rect.left, seen[1] - rect.top];
+    }
+    const open = ziaBox.update(reach, incoming, source, world.seconds);
+    expose('ziaBox', `${ziaBox.state}|${ziaBox.unread}|${reach?.id ?? ''}`);
+    return open ? current.filter(item => !near.has(item.entity.id)) : current;
+  }
   let terminalUi: TerminalUi | undefined;
   let terminalFov: number | undefined;
   /** During a session the robot's head looks at the screen (replayable `aim` actions). */
@@ -641,7 +678,10 @@ export function startSession(
     if (modeHud.set(world.robotModes, world.body.mode)) expose('robotModes', modeHud.describe());
   }
   presentMode();
-  const capabilityHud = mountCapabilityHud(robotControls);
+  const nextLampPower = () => {
+    if (world.can('lamp')) queue.push({ type: 'lamp-power', power: ((world.body.lampPower + 1) % LAMP_POWERS.length) as LampPower });
+  };
+  const capabilityHud = mountCapabilityHud(robotControls, { lamp: () => queue.push({ type: 'lamp' }), lampPower: nextLampPower });
   const capabilities = world.capabilities;
   const stopCapabilities = capabilities.events.subscribe(change => {
     capabilityHud.set(change);
@@ -1162,7 +1202,7 @@ export function startSession(
       exposeNumbers('robotHeading', () => world.heading.toFixed(3), world.heading);
       exposeNumbers('robotPosition', () => fixed(3, world.player), ...world.player);
       expose('photos', String(photo.revision));
-      expose('announcement', announcementHud.update(world.announcements()));
+      expose('announcement', announcementHud.update(ziaAnnouncements(world.announcements())));
       // The pixels shown follow what World projects: the slot and the floppy it reads.
       const activeDisk = projector.activeDisk;
       const diskKey = activeDisk ? world.photoDiskKey(activeDisk) : undefined;
@@ -1182,6 +1222,7 @@ export function startSession(
       expose('viewZoom', String(viewZoom));
       expose('robotLamp', world.body.lamp ? 'on' : 'off');
       expose('lampPower', lampPower(world.body.lampPower).id);
+      capabilityHud.lampPower(lampPower(world.body.lampPower).label, lampPower(world.body.lampPower).range, world.can('lamp'));
       exposeNumbers('headHeight', () => world.body.head.toFixed(2), world.body.head);
       if (world.room.battery) exposeNumbers('battery', () => world.body.level.toFixed(3), world.body.level);
       else expose('battery', 'none');
@@ -1412,10 +1453,7 @@ export function startSession(
     }
     if (key === 'f' && !event.repeat) queue.push({ type: 'lamp' });
     // L: the next power of the head lamp (faible, normale, forte; GR-10): further, and the battery goes faster.
-    if (key === 'l' && !event.repeat && world.can('lamp')) {
-      const power = ((world.body.lampPower + 1) % LAMP_POWERS.length) as LampPower;
-      queue.push({ type: 'lamp-power', power });
-    }
+    if (key === 'l' && !event.repeat) nextLampPower();
     if (key === ' ') {
       // Space hops (and never scrolls the page while playing); held, it charges a higher jump.
       event.preventDefault();
@@ -1741,6 +1779,7 @@ export function startSession(
       modeHud.dispose();
       robotControls.remove();
       announcementHud.dispose();
+      ziaBox?.dispose();
       chargeGauge.remove();
       interactButton.remove();
       focusPanel.dispose();
