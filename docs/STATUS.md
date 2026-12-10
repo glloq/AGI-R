@@ -1,5 +1,11 @@
 # État du prototype AGI-R
 
+## GR-12 : étages, lumière tenue par étage et étage du dessus caché (2026-12-10)
+
+- Les plans sur plusieurs étages (PR 66) : la grille des pièces, les pièces sombres, les débordements de lumière et les lampes sont tenus à leur étage (`room-mask.ts`, `StoreyFold`).
+- En jeu, l'étage au-dessus du robot est coupé (plan de coupe sous son sol) tant que le robot est dessous ; attribut de test `data-storey-cut` sur la vue. Docs/61 § 11.
+- Vérifications : unitaires en entier ; salle « conduit » avec un étage ajouté : même image au rez-de-chaussée qu'avec un seul étage, coupe à 2,75 m.
+
 ## GR-11 : intérieur des conduits noir, lumière aux bouches (2026-12-10)
 
 - Demande de greg (fil Plan 2D) : l'intérieur d'un conduit fermé est noir même dans une pièce éclairée ; seules la LED et la lampe du robot l'éclairent ; chaque bouche ouverte sur une pièce éclairée laisse entrer un peu de sa lumière (0,9 m), fermée par sa trappe.

@@ -51,6 +51,7 @@ const shared = {
   agiFixedRoomOn: roomMaskUniforms.agiRoomOn,
   agiFixedRoomMap: roomMaskUniforms.agiRoomMap,
   agiFixedRoomBox: roomMaskUniforms.agiRoomBox,
+  agiFixedStoreys: roomMaskUniforms.agiStoreys,
 };
 
 /**
@@ -98,7 +99,10 @@ uniform vec3 agiFixedAxis[ ${FIXED_LIGHTS} ];
 uniform float agiFixedRoomOn;
 uniform sampler2D agiFixedRoomMap;
 uniform vec4 agiFixedRoomBox;
+uniform vec4 agiFixedStoreys;
 float agiFixedRoomAt( vec3 p ) {
+  // Each storey in its own rows of the grid (lot GR-12, room-mask.ts \`foldZ\`).
+  p.z += agiFixedStoreys.w * ( step( agiFixedStoreys.x, p.y ) + step( agiFixedStoreys.y, p.y ) );
   vec2 uv = ( p.xz - agiFixedRoomBox.xy ) / agiFixedRoomBox.zw;
   if ( agiFixedRoomOn < 0.5 || uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0 ) return 0.0;
   return mod( floor( texture2D( agiFixedRoomMap, uv ).r * 255.0 + 0.5 ), ${DUCT_CELL.toFixed(1)} );

@@ -116,7 +116,7 @@ export class RoomLights {
       light.position.set(entity.position[0], entity.position[1] - drop, entity.position[2]);
       light.visible = false;
       scene.add(light);
-      const room = this.grid ? gridRoom(this.grid, entity.position[0], entity.position[2]) : 0;
+      const room = this.grid ? gridRoom(this.grid, entity.position[0], entity.position[2], entity.position[1]) : 0;
       this.lights.push({
         entity, light, room, fixed: false, still: { position: light.position, color: new T.Color(), range: reach, spot, room },
         intensity: mechanism.intensity * CANDELA_PER_POWER[mechanism.kind],
@@ -137,7 +137,7 @@ export class RoomLights {
     light.position.set(...capsuleToWorld(entity, CAPSULE_LAMP));
     light.visible = false;
     scene.add(light);
-    const room = this.grid ? gridRoom(this.grid, light.position.x, light.position.z) : 0;
+    const room = this.grid ? gridRoom(this.grid, light.position.x, light.position.z, light.position.y) : 0;
     this.lights.push({
       entity, light, room, fixed: false, capsule: true, still: { position: light.position, color: new T.Color(), range: reach, room },
       intensity: CAPSULE_LIGHT.intensity * CANDELA_PER_POWER.point, wantsShadow: false, clue: false, group: 'point|false',
@@ -187,8 +187,8 @@ export class RoomLights {
    */
   follow(position: readonly number[]) {
     if (!this.base || this.lights.length < 2) return false;
-    const [x, , z] = position as [number, number, number];
-    const room = this.grid ? gridRoom(this.grid, x, z) : 0;
+    const [x, y, z] = position as [number, number, number];
+    const room = this.grid ? gridRoom(this.grid, x, z, y) : 0;
     if (this.followed && this.followed.room === room && Math.hypot(x - this.followed.x, z - this.followed.z) < 0.5) return false;
     this.followed = { room, x, z };
     // The author's lights keep their slots in document order (a puzzle may rely on them); the
