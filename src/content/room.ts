@@ -680,7 +680,7 @@ export const floorPlanSchema = z.strictObject({
      * `SKIRTING_STYLES`: painted (white, 8 cm) or wood (12 cm). Absent: none.
      */
     skirting: z.optional(z.enum(['painted', 'wood'])),
-  })).check(z.minLength(1), z.maxLength(32)),
+  })).check(z.maxLength(32)), // a storey just added is empty (greg 2026-12-10) ; `checkFloorPlan` asks for a room
   /**
    * Pillars from floor to ceiling (centre, side or diameter in metres). `shape` (v36): `square`
    * (a box in the walls' finish, the default), `round` (low-poly round column), `base` (round
