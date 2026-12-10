@@ -32,9 +32,17 @@ Le concepteur a demandé que la poussée des caisses tienne compte de l'angle du
 - **Comportement changé** : une caisse poussée en biais ne glisse plus selon la seule normale de la face ; le test « en biais » de `contact-push` décrit désormais la rotation. Les énigmes existantes restent faisables : une poussée droite, centrée ou décalée, ne fait pas tourner une caisse.
 - **Limites** :
   - le robot reste une boîte alignée contre tout le reste (murs, objets) ; seule une caisse voit son avant tourné ;
-  - l'optique, l'ombre douce de contact et la vue des collisions voient la caisse sans sa rotation ;
+  - ~~l'optique, l'ombre douce de contact et la vue des collisions voient la caisse sans sa rotation~~ : corrigé le 2026-12-10 (question 43, voir « Suite ») ; les projections de photos (`photo-path`, `photo-sight`) testent encore la boîte alignée ;
   - une caisse pivote dans l'équilibre instable d'une poussée exactement par le coin, sans la petite perturbation qui la ferait tourner dans la réalité ;
   - ce qui est posé sur une caisse qui tourne tourne avec elle autour de son centre.
+
+## Suite (2026-12-10, question 43)
+
+- **Rayons lumineux et lignes de vue** : un faisceau, une ligne de vue (caméras, regard du robot, portée) s'arrêtent sur la boîte tournée (`intersectTurnedBox`, `core/segment.ts` : le segment est ramené dans le repère de la boîte). L'élément optique `blocker` porte le lacet ; `opticalScene` le lit par `turn`.
+- **Ombre douce** : la tache sous une caisse qui a pivoté tourne avec elle (`ContactShadows.moveMovers`).
+- **Vue des collisions** : les arêtes d'une caisse qui a pivoté sont tracées tournées (`boxEdges(…, yaw)`).
+- Coût : rien pour une boîte qui n'a pas tourné (même fonction qu'avant) ; jeu inchangé, 409,4 ko gz.
+- Tests : `tests/turned-blocks.test.ts`.
 
 ## Tests
 
