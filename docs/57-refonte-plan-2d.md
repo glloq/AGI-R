@@ -136,6 +136,25 @@ Les outils passent de six à huit (Conduits, Téléportation). Pour rester lisib
 
 Et on termine ce que PL-2c/PL-2d prévoyaient : cotes en direct et saisie au clavier pendant un geste, problèmes hachurés sur le plan avec ⚠ cliquable, jauge de budget, sélection multiple et copier/coller.
 
+### 2.6 Plan sur plusieurs étages (PL-5, priorité du concepteur le 2026-12-10)
+
+Base : [docs/23](23-plan-etage-et-niveaux.md) § 2 et 3 (niveaux, dalles, trémies, liaisons). Ce qui existe déjà et sert : sol surélevé d'une pièce (`rooms[].raise`), hauteur par pièce (`rooms[].height`), conduits qui montent (`ducts[].levels`), limite de 250 objets par salle.
+
+Proposition (à valider) :
+- **Un seul document** pour 2 à 3 étages (simulés et dessinés ensemble) ; les grands bâtiments en plusieurs documents restent pour PL-8.
+- **Schéma** : `floorPlan.levels: [{ id, label, elevation, height }]` et `level` sur pièces, piliers, murs intérieurs, ouvertures, lampes, conduits (absent : niveau 0) ; migration sans changement des plans existants.
+- **Plan 2D** : onglets d'étages en haut (−1, 0, +1, ajouter, dupliquer, supprimer), l'étage du dessous en filigrane, les outils agissent sur l'étage choisi.
+- **3D** : chaque étage généré à son altitude ; dalle entre deux étages (sol du dessus, plafond du dessous) percée d'une trémie là où passe une liaison.
+- **Liaisons** (PL-6, juste après) : escalier, rampe, ascenseur (plateforme du kit), trappe avec échelle ; conduit vertical entre étages.
+- **Coût** : un étage caché (au-dessus de la caméra) ne se dessine pas ; budget compté par étage et au total.
+
+Questions au concepteur :
+1. Un seul fichier pour 2 à 3 étages d'abord (plusieurs fichiers plus tard) ?
+2. Combien d'étages au plus dans un fichier : 3 ?
+3. Première liaison à livrer avec les étages : escalier, ascenseur, trappe avec échelle, ou conduit vertical ?
+4. En jeu, l'étage du dessus est-il caché quand le robot est dessous (vue de dessus lisible), ou toujours dessiné ?
+5. Dans le plan 2D, l'étage du dessous en filigrane suffit-il pour aligner les murs ?
+
 ## 3. Lots
 
 | Lot | Contenu | Critères |
