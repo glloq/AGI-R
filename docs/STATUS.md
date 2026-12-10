@@ -1,5 +1,13 @@
 # État du prototype AGI-R
 
+## Lot Z-3 (première partie) : la boîte de messages de ZIA (2026-12-10, réponses 113 à 115)
+
+- `runtime/zia-reach.ts` : les supports de ZIA (haut-parleurs, écrans de ZIA) et celui à portée du robot : 3 m au plus, même pièce du plan, à une hauteur plausible (de 1 m sous ses pieds à 3,2 m au-dessus).
+- `apps/zia-box.ts` (chargé à la demande, seulement en jeu dans une salle qui a un support) : fenêtre de messagerie en trois tailles. Ouverte : la conversation (20 derniers messages). En-tête : rond avec son visage (hors de portée, au repos, souriante après un message), « ZIA », par quel support elle parle, pastille des non-lus, « – », croix rouge. Fermée : rien, sauf le bouton flottant « Se connecter » quand un support est à portée. Un nouveau message rouvre la boîte réduite à l'en-tête (réponse 115). Le joueur peut toujours ouvrir, réduire ou fermer.
+- Un haut-parleur à portée qui parle devient un message de ZIA. Le sous-titre s'efface pendant que la boîte est ouverte. Un trait pointillé va du rond vers le haut-parleur tant qu'il parle et qu'il est dans l'image (`View.projectVisible`).
+- Diagnostic : `data-zia-box` = `état|non lus|support`. Tests : `tests/zia-screens.test.ts` (portée), `tests/e2e/zia-boite.spec.ts`. Budget du jeu : 395,9 ko, plafond passé à 397.
+- Reste pour Z-3 : dialogues et choix du programme de ZIA dans la boîte (et la saisie quand c'est permis), place de la boîte au choix de l'auteur (Z-5).
+
 ## Plan 2D : chute d'un étage dans un conduit, repères d'étage (lot PL-6c) (2026-12-10, réponses 120, 121)
 
 - Un bout fermé d'un conduit relié à un conduit d'un étage plus bas qui passe juste dessous : R-01 tombe dedans (il ne remonte pas ; seule une pente le permettrait). Ailleurs, la liaison reste une téléportation. Sans schéma : c'est la téléportation de PL-6b (`portals[].fromEnd`), lue comme une chute quand le carré du bout est au-dessus de l'intérieur du conduit du bas (`storeyFall`).
