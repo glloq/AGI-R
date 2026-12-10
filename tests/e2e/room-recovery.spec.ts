@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { openFiles, switchMode } from './helpers';
 
 async function open(page: Page) {
-  await page.goto('./?page=sandbox');
+  await page.goto('./?page=sandbox&scene=noir');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
 }
 
