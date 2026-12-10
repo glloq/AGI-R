@@ -1,0 +1,24 @@
+/* The message box of ZIA (lot Z-3, docs/72): a messenger window, recognisable at every size. */
+.zia-box { position: absolute; left: 16px; top: 64px; z-index: 7; width: min(320px, calc(100% - 32px)); border-radius: 14px; background: rgba(12, 20, 16, 0.94); color: #eaf5ec; box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45); border: 1px solid rgba(166, 255, 58, 0.35); font-size: 14px; overflow: hidden; }
+.zia-box[hidden], .zia-connect[hidden], .zia-box [hidden] { display: none !important; }
+.zia-box-header { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 8px; background: rgba(28, 46, 32, 0.95); }
+.zia-box-avatar, .zia-connect { padding: 0; border: 2px solid #a6ff3a; border-radius: 50%; width: 36px; height: 36px; overflow: hidden; background: #041a0b; cursor: pointer; flex: none; display: grid; place-items: center; }
+.zia-box-avatar canvas, .zia-connect canvas { width: 32px; height: 32px; display: block; border-radius: 50%; }
+.zia-box-titles { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.15; }
+.zia-box-name { font-size: 15px; letter-spacing: 0.06em; color: #a6ff3a; }
+.zia-box-status { font-size: 11px; opacity: 0.7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zia-box-unread { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: #2f8cff; color: #fff; font-size: 12px; font-weight: 700; display: inline-grid; place-items: center; flex: none; }
+.zia-box-reduce, .zia-box-close { flex: none; width: 28px; height: 28px; border-radius: 50%; border: none; cursor: pointer; font-size: 15px; font-weight: 700; display: grid; place-items: center; padding: 0; }
+.zia-box-reduce { background: rgba(255, 255, 255, 0.12); color: #eaf5ec; }
+.zia-box-close { background: #d83a3a; color: #fff; }
+.zia-box-messages { list-style: none; margin: 0; padding: 8px; max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.zia-box-message { align-self: flex-start; max-width: 88%; padding: 6px 10px; border-radius: 4px 12px 12px 12px; background: rgba(166, 255, 58, 0.12); }
+.zia-box-from { display: block; font-size: 10px; opacity: 0.6; }
+.zia-box-text { margin: 0; white-space: pre-line; }
+.zia-connect { position: absolute; left: 16px; top: 64px; z-index: 7; width: auto; height: 40px; border-radius: 20px; display: flex; gap: 6px; padding: 2px 10px 2px 2px; color: #a6ff3a; font-size: 13px; font-weight: 600; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4); animation: zia-pulse 2.4s ease-in-out infinite; }
+.zia-connect canvas { flex: none; }
+@keyframes zia-pulse { 50% { box-shadow: 0 0 0 4px rgba(166, 255, 58, 0.25); } }
+@media (prefers-reduced-motion: reduce) { .zia-connect { animation: none; } }
+.zia-line { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 6; pointer-events: none; display: none; }
+.zia-line.zia-line-on { display: block; }
+.zia-line line { stroke: rgba(166, 255, 58, 0.55); stroke-width: 1.5; stroke-dasharray: 4 4; }

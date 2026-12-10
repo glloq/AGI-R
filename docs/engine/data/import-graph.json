@@ -1,11 +1,11 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 559,
- "lines": 134625,
+ "modules": 561,
+ "lines": 134920,
  "edges": {
-  "static": 1745,
-  "type": 578,
-  "dynamic": 166
+  "static": 1751,
+  "type": 581,
+  "dynamic": 167
  },
  "folders": [
   {
@@ -15,8 +15,8 @@
   },
   {
    "folder": "apps",
-   "modules": 160,
-   "lines": 47830
+   "modules": 161,
+   "lines": 48062
   },
   {
    "folder": "audio",
@@ -26,7 +26,7 @@
   {
    "folder": "content",
    "modules": 176,
-   "lines": 35404
+   "lines": 35405
   },
   {
    "folder": "core",
@@ -46,12 +46,12 @@
   {
    "folder": "rendering",
    "modules": 112,
-   "lines": 29590
+   "lines": 29598
   },
   {
    "folder": "runtime",
-   "modules": 63,
-   "lines": 15381
+   "modules": 64,
+   "lines": 15435
   }
  ],
  "folderEdges": [
@@ -79,7 +79,7 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 416,
+   "static": 417,
    "type": 111,
    "dynamic": 14
   },
@@ -107,15 +107,15 @@
   {
    "from": "apps",
    "to": "rendering",
-   "static": 32,
+   "static": 33,
    "type": 29,
    "dynamic": 35
   },
   {
    "from": "apps",
    "to": "runtime",
-   "static": 63,
-   "type": 29,
+   "static": 64,
+   "type": 30,
    "dynamic": 1
   },
   {
@@ -198,8 +198,8 @@
   {
    "from": "runtime",
    "to": "content",
-   "static": 53,
-   "type": 50,
+   "static": 55,
+   "type": 51,
    "dynamic": 1
   },
   {
@@ -227,21 +227,21 @@
   },
   {
    "file": "rendering/view.ts",
-   "lines": 2078,
+   "lines": 2086,
    "fanOut": 56,
    "fanIn": 1
+  },
+  {
+   "file": "apps/session.ts",
+   "lines": 1787,
+   "fanOut": 51,
+   "fanIn": 6
   },
   {
    "file": "apps/sandbox-editor.ts",
    "lines": 1762,
    "fanOut": 36,
    "fanIn": 1
-  },
-  {
-   "file": "apps/session.ts",
-   "lines": 1749,
-   "fanOut": 49,
-   "fanIn": 6
   },
   {
    "file": "apps/automation-editor/reactions-panel.ts",
@@ -506,6 +506,7 @@
   "apps/session.ts ⇢ apps/browser-protocol.ts",
   "apps/session.ts ⇢ apps/key-hints-hud.ts",
   "apps/session.ts ⇢ apps/terminal-ui.ts",
+  "apps/session.ts ⇢ apps/zia-box.ts",
   "apps/session.ts ⇢ loading/pictures.ts",
   "apps/session.ts ⇢ loading/pictures.ts",
   "apps/studio-catalog.ts ⇢ rendering/thumbnails.ts",
@@ -596,8 +597,8 @@
  ],
  "reach": {
   "game": {
-   "modules": 192,
-   "lines": 36393,
+   "modules": 193,
+   "lines": 36493,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -791,12 +792,13 @@
     "runtime/world-events.ts",
     "runtime/world-snapshot.ts",
     "runtime/world.ts",
+    "runtime/zia-reach.ts",
     "runtime/zia-screen.ts"
    ]
   },
   "player": {
-   "modules": 195,
-   "lines": 39425,
+   "modules": 196,
+   "lines": 39525,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -993,12 +995,13 @@
     "runtime/world-events.ts",
     "runtime/world-snapshot.ts",
     "runtime/world.ts",
+    "runtime/zia-reach.ts",
     "runtime/zia-screen.ts"
    ]
   },
   "lab": {
-   "modules": 206,
-   "lines": 41802,
+   "modules": 207,
+   "lines": 41902,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1206,6 +1209,7 @@
     "runtime/world-events.ts",
     "runtime/world-snapshot.ts",
     "runtime/world.ts",
+    "runtime/zia-reach.ts",
     "runtime/zia-screen.ts"
    ]
   },
@@ -1300,8 +1304,8 @@
    ]
   },
   "benchmark": {
-   "modules": 176,
-   "lines": 35010,
+   "modules": 177,
+   "lines": 35110,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1479,12 +1483,13 @@
     "runtime/world-events.ts",
     "runtime/world-snapshot.ts",
     "runtime/world.ts",
+    "runtime/zia-reach.ts",
     "runtime/zia-screen.ts"
    ]
   },
   "session": {
-   "modules": 172,
-   "lines": 34421,
+   "modules": 173,
+   "lines": 34521,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1658,6 +1663,7 @@
     "runtime/world-events.ts",
     "runtime/world-snapshot.ts",
     "runtime/world.ts",
+    "runtime/zia-reach.ts",
     "runtime/zia-screen.ts"
    ]
   },
@@ -6144,6 +6150,14 @@
      "kind": "static"
     },
     {
+     "to": "apps/zia-box.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/zia-reach.ts",
+     "kind": "static"
+    },
+    {
      "to": "apps/notebook-dialog.ts",
      "kind": "static"
     },
@@ -6317,6 +6331,10 @@
     },
     {
      "to": "apps/browser-protocol.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "apps/zia-box.ts",
      "kind": "dynamic"
     },
     {
@@ -7358,6 +7376,23 @@
     {
      "to": "apps/signal-text.ts",
      "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/zia-box.ts",
+   "imports": [
+    {
+     "to": "content/console-faces.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/console/face-painter.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/zia-reach.ts",
+     "kind": "type"
     }
    ]
   },
@@ -14322,6 +14357,27 @@
     {
      "to": "content/reactions.ts",
      "kind": "dynamic"
+    }
+   ]
+  },
+  {
+   "file": "runtime/zia-reach.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-rects.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/zia-screens.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/zia-screen.ts",
+     "kind": "static"
     }
    ]
   },

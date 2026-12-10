@@ -1921,6 +1921,14 @@ export class View {
     return key;
   }
 
+  /** Client coordinates of a world point in the last frame's picture, or undefined behind the camera or out of the frame. */
+  projectVisible(point: readonly [number, number, number]) {
+    const ndc = new T.Vector3(...point).project(this.camera);
+    if (ndc.z > 1 || Math.abs(ndc.x) > 1 || Math.abs(ndc.y) > 1) return undefined;
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    return [rect.left + (ndc.x + 1) / 2 * rect.width, rect.top + (1 - ndc.y) / 2 * rect.height] as const;
+  }
+
   /** Client coordinates of a world point seen by the last frame's camera. */
   project(point: readonly [number, number, number]) {
     const rect = this.renderer.domElement.getBoundingClientRect();

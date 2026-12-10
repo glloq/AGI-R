@@ -36,7 +36,8 @@ test('Lab : brouillon de secours — un geste créé dans Animer survit au recha
   await expect(offer).toContainText('modifiée à');
   await expect(offer).toContainText('non exportée');
   await offer.getByRole('button', { name: 'Reprendre' }).click();
-  await expect(region).toBeHidden();
+  // Taking the draft back reloads the default map (Complexe, the crash test map): slow on CI.
+  await expect(region).toBeHidden({ timeout: process.env.CI ? 25_000 : 10_000 });
   await expect(page.locator('[data-edit-status]')).toContainText('reprise telle qu’elle était');
   section = await gestures(page);
   await expect(section).toHaveAttribute('data-anim-gestures', '1');

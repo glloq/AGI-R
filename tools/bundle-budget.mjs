@@ -49,8 +49,10 @@ const DIST = 'dist';
  *   (394.1 measured; the editor's storey module is not loaded).
  * 395 → 396: lot Z-2 (docs/72), the face of ZIA on the screens of the kit (395.3 measured; greg
  *   2026-12-10: the game may grow towards 1 MB while his old PC keeps up).
+ * 396 → 397: lot Z-3 (docs/72), the reach of ZIA read every frame; her box itself loads on demand
+ *   (395.9 measured).
  */
-export const GAME_BUDGET = { target: 350, ceiling: 396 };
+export const GAME_BUDGET = { target: 350, ceiling: 397 };
 
 const gz = path => gzipSync(readFileSync(path), { level: 9 }).byteLength;
 const kb = bytes => Math.round(bytes / 102.4) / 10;

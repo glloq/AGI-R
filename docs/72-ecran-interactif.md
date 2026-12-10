@@ -47,7 +47,7 @@ Il ne faut donc pas un nouveau moteur. Il faut **sortir ZIA du terminal** : la m
 |---|---|---|---|
 | **Z-1 Nom** (fait) | « ZIA » comme nom de l'IA à l'écran (bulles, en-tête, sous-titres) ; atelier « Terminaux » renommé (110) | — | 0 |
 | **Z-2 Visage sur les écrans** (fait) | case « ZIA peut s'y afficher » sur les écrans du kit et `screen-text` ; visage centré, adapté au format ; 3 teintes ; au plus 3 visages animés, les autres figés | TF-1/2 | ~0,5 ko, 0 draw call |
-| **Z-3 Boîte de messages** | fenêtre messagerie flottante ouverte par la logique (réaction « ZIA écrit… » ou dialogue du programme) près d'un haut-parleur ; choix multiples ; bouton rouge ; la question est reposée à chaque fois (106) | Z-1 | ~3 ko (UI chargée à la demande) |
+| **Z-3 Boîte de messages** (1re partie faite : tailles, messages des haut-parleurs, se connecter) | fenêtre messagerie flottante ouverte par la logique (réaction « ZIA écrit… » ou dialogue du programme) près d'un haut-parleur ; choix multiples ; bouton rouge ; la question est reposée à chaque fois (106) | Z-1 | ~3 ko (UI chargée à la demande) |
 | **Z-4 Capacités par lieu** | haut-parleur → boîte de messages ; écran ZIA → visage ; caméra → ZIA voit le robot (conditions « ZIA voit… ») ; sans support, ZIA se tait | Z-2, Z-3 | ~1 ko |
 | **Z-5 Comportements de la boîte** | ancrage (haut-parleur, point, coin de l'écran), vibration, petit déplacement, apparition ; réglés dans le Lab | Z-3 | ~1 ko |
 | **Z-6 Réseau** | 0–3 barres ; mauvais réseau = lettres en retard, parasites, choix grisés, messages perdus | Z-3 | ~1 ko |

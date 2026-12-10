@@ -7,7 +7,9 @@ async function openEditor(page: Page) {
   await page.goto('./?page=sandbox');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('group', { name: 'Fichier de la salle' }).getByRole('button', { name: 'Éditer' }).click();
-  await expect(page.locator('[data-edit-mode]')).toHaveAttribute('aria-pressed', 'true');
+  // The default map (Complexe, the crash test map) is rebuilt for editing: on a slow CI runner
+  // that reload takes more than the usual 10 s (two storeys, 235 objects, 2026-12-10).
+  await expect(page.locator('[data-edit-mode]')).toHaveAttribute('aria-pressed', 'true', { timeout: process.env.CI ? 25_000 : 10_000 });
 }
 
 const NAMES = ['Construire', 'Animer', 'Automatiser', 'ZIA', 'Meshs'];
