@@ -1,5 +1,11 @@
 # État du prototype AGI-R
 
+## OP-9 : ouverture du Lab rendue à sa vitesse (2026-12-10)
+
+- Lenteur signalée par greg (ouverture du Lab 2 à 3 fois plus lente). Cause : GR-2 donnait à l'éditeur l'image complète de Qualité (6 lumières, 3 ombres, reflets) : 72 programmes de shader au lieu de 56 ; [docs/61 § 12](61-optimisation-et-rendu-du-jeu.md).
+- La lumière de travail de l'éditeur prend le budget d'Éco ; « allumé », « au départ » et le jeu gardent l'image complète. Mesure (Complexe, rendu logiciel) : tâches longues 4,5 → 2,8 s, 72 → 56 shaders.
+- Vérifications : typecheck, unitaires en entier ; navigateur `agir-studio`, `animation-editor`, `construire-vue`, `engine-settings`.
+
 ## GR-10 suite : bouton tactile de la lampe, lampe bien plus sobre (2026-12-10)
 
 - Réponse 68 de greg : bouton en haut à gauche (portée 4/8/11 m, appui = puissance suivante, comme L) ; un appui sur l'icône de la lampe l'allume (comme F).

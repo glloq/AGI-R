@@ -180,10 +180,18 @@ test('reflets : en Normal et Qualité, seuls les matériaux lisses ou métalliqu
   await expect(canvas).toHaveAttribute('data-reflective-materials', '0');
 });
 
-test('reflets dans l’éditeur : bâtis après la première image, ils arrivent sans geste (OP-5)', async ({ page }) => {
+test('reflets dans l’éditeur : aucun sous la lumière de travail (OP-9), bâtis sans geste à l’aperçu allumé (OP-5)', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/hangar'), { edit: true });
   const canvas = page.locator('canvas[data-robot-model]');
-  // The editor shows its room first, then gives the reflective materials their environment.
+  // The work light is a working view with the light budget (OP-9): no reflections, few shaders.
+  await expect(canvas).toHaveAttribute('data-edit-light', 'work');
+  await expect(canvas).toHaveAttribute('data-reflective-materials', '0', { timeout: 20_000 });
+  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: /^Réglages du niveau/ });
+  await dialog.getByRole('tab', { name: 'Ambiance' }).click();
+  await dialog.locator('select', { has: page.locator('option[value="lit"]') }).selectOption('lit');
+  await expect(canvas).toHaveAttribute('data-edit-light', 'lit');
+  // The lit preview shows the game's image: the environment is built then, without another gesture.
   await expect(canvas).toHaveAttribute('data-environment-ms', /^\d+$|^shared$/, { timeout: 20_000 });
   await expect(canvas).toHaveAttribute('data-reflective-materials', /^[1-9]$/, { timeout: 20_000 });
 });
