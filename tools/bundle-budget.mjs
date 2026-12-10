@@ -36,8 +36,10 @@ const DIST = 'dist';
  * 414 → 411: the robot view controls (photo column, head dial) load at the first robot view (411.0 measured).
  * 411 → 412: lot EX-6 (docs/63), pictures of the library and imported ones in the poster atlas, reduced to
  *   their size in the world, on pages of 16 (411.1 measured).
+ * 412 → 410: ADR 0151 (pushed blocks that pivot, docs/70); the blocks and weight plates become a family
+ *   loaded only for a visit that has them (409.3 measured).
  */
-export const GAME_BUDGET = { target: 350, ceiling: 412 };
+export const GAME_BUDGET = { target: 350, ceiling: 410 };
 
 const gz = path => gzipSync(readFileSync(path), { level: 9 }).byteLength;
 const kb = bytes => Math.round(bytes / 102.4) / 10;

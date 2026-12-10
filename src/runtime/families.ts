@@ -1,4 +1,5 @@
 import type { Terminals } from './terminals';
+import type { PushBlocks } from './push-blocks';
 
 /**
  * Families of mechanisms loaded on demand (ADR 0101 DP4, lot OP-1, docs/61). The world asks the
@@ -10,6 +11,8 @@ import type { Terminals } from './terminals';
 export interface MechanismFamilies {
   /** Programmable terminals (docs/47): their engine, about 10 kB gz. */
   readonly terminals: typeof Terminals;
+  /** Pushed blocks and weight plates (ADR 0086, 0132, 0151): their dynamics and pivots, about 6 kB gz. */
+  readonly blocks: typeof PushBlocks;
 }
 export type FamilyId = keyof MechanismFamilies;
 
@@ -17,9 +20,10 @@ const registered: { -readonly [K in FamilyId]?: MechanismFamilies[K] } = {};
 
 const loaders: { readonly [K in FamilyId]: () => Promise<MechanismFamilies[K]> } = {
   terminals: () => import('./terminals').then(module => module.Terminals),
+  blocks: () => import('./push-blocks').then(module => module.PushBlocks),
 };
 
-const names: Readonly<Record<FamilyId, string>> = { terminals: 'terminaux programmables' };
+const names: Readonly<Record<FamilyId, string>> = { terminals: 'terminaux programmables', blocks: 'caisses à pousser et plaques de poids' };
 
 /** Registers a family already in hand (tests, a module imported statically). */
 export function registerFamily<K extends FamilyId>(id: K, code: MechanismFamilies[K]) {
@@ -40,6 +44,8 @@ export function familiesOf(room: unknown): FamilyId[] {
   const found: FamilyId[] = [];
   const terminals = room && typeof room === 'object' ? (room as { terminals?: unknown }).terminals : undefined;
   if (Array.isArray(terminals) && terminals.length > 0) found.push('terminals');
+  // Wherever they come from in the document (an entity, a prefab, a kit): read as text, once per visit.
+  if (room && typeof room === 'object' && /"(push-block|weight-plate)"/.test(JSON.stringify(room))) found.push('blocks');
   return found;
 }
 

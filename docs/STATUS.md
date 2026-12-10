@@ -1,5 +1,13 @@
 # État du prototype AGI-R
 
+## Poussée en biais : les caisses suivent l'angle du tank et pivotent (2026-12-10)
+
+Branche `claude/project-thread-ftzud7` ; étude [docs/70](70-poussee-en-biais.md), [ADR 0151](adr/0151-caisses-qui-pivotent.md). Choix de greg : B (pivot).
+
+- Poussée quasi statique de Lynch : la caisse tourne jusqu'à se mettre à plat contre l'avant du tank, puis suit son cap ; une poussée droite décalée avance droit. Frottement avant/caisse tiré du matériau de la caisse ; capacité de poussée × adhérence des chenilles (le tank patine sur la glace). Lacet sauvegardé, modèle tourné dans la vue, caisse tournée exacte contre les murs.
+- Caisses et plaques de poids chargées à la demande (famille `blocks`) : jeu 411,1 → 409,3 ko gz, plafond 412 → 410.
+- **Vérifications** : typecheck, lint, unitaires en entier (291 fichiers, 3 721 réussis) ; banc de poussée comparé à `origin/main` (pas de surcoût mesurable) ; navigateur ciblé (poussée, physique, campagne, entrée du jeu, chargement, export du jeu) : 20 réussis (`game-export` rejoué seul après un dépassement de temps sous 2 workers) ; suite navigateur complète en CI sur la branche (run 48445362770) : 10 jobs sur 10, après un rejeu de deux jobs (installation du runner ; `floor-plan-portals:116`, rouge aussi sur main en local). Après fusion de main (GR-9, 2 commits) : typecheck, unitaires, budget 409,4 ko.
+
 ## GR-9 : LED de la tête, lampe lointaine, portes fermées (2026-12-10)
 
 - Retours de greg : une seule LED sur la tête (cyclope), faible, environ 1 m ; lampe qui éclaire loin (8 m) et suit la tête en haut et en bas ; plus de lumière derrière une porte fermée. Détails : docs/61 § 8.
