@@ -631,7 +631,10 @@ export function startSession(
     if (modeHud.set(world.robotModes, world.body.mode)) expose('robotModes', modeHud.describe());
   }
   presentMode();
-  const capabilityHud = mountCapabilityHud(robotControls);
+  const nextLampPower = () => {
+    if (world.can('lamp')) queue.push({ type: 'lamp-power', power: ((world.body.lampPower + 1) % LAMP_POWERS.length) as LampPower });
+  };
+  const capabilityHud = mountCapabilityHud(robotControls, { lamp: () => queue.push({ type: 'lamp' }), lampPower: nextLampPower });
   const capabilities = world.capabilities;
   const stopCapabilities = capabilities.events.subscribe(change => {
     capabilityHud.set(change);
@@ -1171,6 +1174,7 @@ export function startSession(
       expose('viewZoom', String(viewZoom));
       expose('robotLamp', world.body.lamp ? 'on' : 'off');
       expose('lampPower', lampPower(world.body.lampPower).id);
+      capabilityHud.lampPower(lampPower(world.body.lampPower).label, lampPower(world.body.lampPower).range, world.can('lamp'));
       exposeNumbers('headHeight', () => world.body.head.toFixed(2), world.body.head);
       if (world.room.battery) exposeNumbers('battery', () => world.body.level.toFixed(3), world.body.level);
       else expose('battery', 'none');
@@ -1401,10 +1405,7 @@ export function startSession(
     }
     if (key === 'f' && !event.repeat) queue.push({ type: 'lamp' });
     // L: the next power of the head lamp (faible, normale, forte; GR-10): further, and the battery goes faster.
-    if (key === 'l' && !event.repeat && world.can('lamp')) {
-      const power = ((world.body.lampPower + 1) % LAMP_POWERS.length) as LampPower;
-      queue.push({ type: 'lamp-power', power });
-    }
+    if (key === 'l' && !event.repeat) nextLampPower();
     if (key === ' ') {
       // Space hops (and never scrolls the page while playing); held, it charges a higher jump.
       event.preventDefault();
