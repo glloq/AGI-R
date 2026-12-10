@@ -1,5 +1,6 @@
 import type { KitAssetId } from '../../content/asset-kit';
 import { mix, rgb, type Axis, type Mesher, type RGB, type Vec3 } from './mesher';
+import { OPEN_UNDERSIDE, STAIR_RISER } from '../../runtime/terrain';
 import { consoleScreenRect, terminalScreenLayout } from './console-layout';
 import {
   black, darkSteel, fitted, glass, hazard, shades, skin, steel, white, wood,
@@ -920,68 +921,92 @@ const pallet: Builder = ({ body }, { size, color }) => {
   }
 };
 
-/** Wedge cut in bands along the slope: anti-slip stripes without leaving the entity box. */
-const ramp: Builder = ({ body }, { size, color, slope = '+z' }) => {
-  const c = shades(color);
+/**
+ * A point of a ramp or stairs from its own coordinates: `t` along the run (0 at the low edge, 1 at
+ * the high one), `y` from the bottom, `side` across (−0.5 to 0.5).
+ */
+function slopeFrame(size: readonly [number, number, number], slope: string) {
   const axis: Axis = slope[1] === 'x' ? 0 : 2;
   const rising = slope[0] === '+' ? 1 : -1;
-  const [w, h, d] = size;
-  const run = size[axis];
+  const across: Axis = axis === 0 ? 2 : 0;
+  const point = (t: number, y: number, side: number): Vec3 => {
+    const p: Vec3 = [0, -size[1] / 2 + y, 0];
+    p[axis] = (t - 0.5) * size[axis] * rising;
+    p[across] = side * size[across];
+    return p;
+  };
+  const toward = (a: Axis, sign: number): Vec3 => {
+    const v: Vec3 = [0, 0, 0];
+    v[a] = sign;
+    return v;
+  };
+  return { axis, across, point, up: toward(1, 1), high: toward(axis, rising), low: toward(axis, -rising), side: (sign: number) => toward(across, sign) };
+}
+
+/**
+ * Ramp (greg 2026-12-10 : « pas des cubes étirés ») : one sloped surface in bands (anti-slip
+ * stripes, hazard at both edges), a triangle on each side and the high end's face; nothing under
+ * it, nothing between the bands: 20 triangles instead of 96.
+ */
+const ramp: Builder = ({ body }, { size, color, slope = '+z', open = false }) => {
+  const c = shades(color);
+  const h = size[1];
+  const f = slopeFrame(size, slope);
   const bands = 8;
   for (let band = 0; band < bands; band++) {
-    const a = band / bands;
-    const b = (band + 1) / bands;
-    // Positions along the slope axis, from the low edge, and their surface heights.
-    const at = (t: number) => (t - 0.5) * run * rising;
-    const corners: Vec3[] = [];
-    for (let index = 0; index < 8; index++) {
-      const far = (index & 1) !== 0;
-      const high = (index & 2) !== 0;
-      const side = (index & 4) !== 0 ? 0.5 : -0.5;
-      const t = far ? b : a;
-      const corner: Vec3 = [0, high ? -h / 2 + t * h : -h / 2, 0];
-      corner[axis] = at(t);
-      corner[axis === 0 ? 2 : 0] = side * (axis === 0 ? d : w);
-      corners.push(corner);
-    }
+    const [a, b] = [band / bands, (band + 1) / bands];
     const tone = band === 0 || band === bands - 1 ? hazard : band % 2 ? c.base : c.dark;
-    body.hexahedron(corners, tone);
+    // Facing up and towards the low edge (the surface's own normal side).
+    body.quad(f.point(a, a * h, -0.5), f.point(b, b * h, -0.5), f.point(b, b * h, 0.5), f.point(a, a * h, 0.5), tone, [f.low[0] + f.up[0], f.low[1] + f.up[1], f.low[2] + f.up[2]]);
   }
+  // Open underneath (lot ES-1): a slab of OPEN_UNDERSIDE along the slope; else down to the floor.
+  const under = (t: number) => open ? Math.max(0, t * h - OPEN_UNDERSIDE) : 0;
+  const meets = open ? Math.min(1, OPEN_UNDERSIDE / h) : 1;
+  for (const side of [-0.5, 0.5]) {
+    const a = f.point(0, 0, side);
+    if (open) body.quad(f.point(meets, 0, side), f.point(1, under(1), side), f.point(1, h, side), f.point(meets, meets * h, side), c.dark, f.side(Math.sign(side)));
+    body.quad(a, f.point(meets, 0, side), f.point(meets, meets * h, side), a, c.dark, f.side(Math.sign(side)));
+  }
+  if (open) body.quad(f.point(meets, 0, -0.5), f.point(meets, 0, 0.5), f.point(1, under(1), 0.5), f.point(1, under(1), -0.5), c.dark, [f.high[0], -1, f.high[2]]);
+  body.quad(f.point(1, under(1), -0.5), f.point(1, under(1), 0.5), f.point(1, h, 0.5), f.point(1, h, -0.5), c.dark, f.high);
 };
 
 /**
- * Stairs: one block per tread, from the floor to its top, with a dark nosing on each tread
- * edge (read from afar as steps). Same tread count as the walking surface (risers of 6 cm).
+ * Stairs (greg 2026-12-10 : « pas des cubes étirés ») : a staircase skin, treads and risers, each
+ * side one staircase outline, the high end's face, a dark nosing on each tread edge while it fits
+ * the triangle budget; no hidden face between the steps, none under them. Same tread count as the
+ * walking surface (risers of 6 cm).
  */
-const stairs: Builder = ({ body }, { size, color, slope = '+z' }) => {
+const stairs: Builder = ({ body }, { size, color, slope = '+z', riser = STAIR_RISER, open = false }) => {
   const c = shades(color);
-  const axis: Axis = slope[1] === 'x' ? 0 : 2;
-  const rising = slope[0] === '+' ? 1 : -1;
-  const [w, h, d] = size;
-  const run = size[axis];
-  const across = axis === 0 ? d : w;
-  // Every riser drawn up to 48 steps (2.9 m); the nosing only while it fits the triangle budget.
-  const steps = Math.min(48, Math.max(1, Math.ceil(h / 0.06 - 1e-9)));
+  const h = size[1];
+  const f = slopeFrame(size, slope);
+  const steps = Math.min(48, Math.max(1, Math.ceil(h / riser - 1e-9)));
   const nosing = steps <= 24;
+  // Open underneath (lot ES-1): the sides stop at a sloped underside, OPEN_UNDERSIDE under the
+  // nosing line, which closes the flight from below.
+  const under = (t: number) => open ? Math.max(0, t * h - OPEN_UNDERSIDE) : 0;
+  // Every tread lies a hair under its painted nosing stripe: no shared plane, all in the box.
+  const lift = Math.min(skin, 0.1 * h / steps);
+  const tread = (step: number) => step < 0 ? 0 : (step + 1) / steps * h - lift;
   for (let step = 0; step < steps; step++) {
-    // Tread `step` covers the run from step/steps to (step + 1)/steps, at height (step + 1)/steps.
-    const top = (step + 1) / steps * h;
-    // The tread lies just under its painted nosing stripe: no shared plane.
-    const lip = Math.min(skin, 0.1 * h / steps);
-    const centre: Vec3 = [0, -h / 2 + (top - lip) / 2, 0];
-    centre[axis] = ((step + 0.5) / steps - 0.5) * run * rising;
-    const extent: Vec3 = [0, top - lip, 0];
-    extent[axis] = run / steps;
-    extent[axis === 0 ? 2 : 0] = across;
-    body.box(centre, extent, step % 2 ? c.base : c.light);
+    const [a, b] = [step / steps, (step + 1) / steps];
+    const [low, top] = [tread(step - 1), tread(step)];
+    const tone = step % 2 ? c.base : c.light;
+    // Riser at the front of the tread, then the tread.
+    body.quad(f.point(a, low, -0.5), f.point(a, low, 0.5), f.point(a, top, 0.5), f.point(a, top, -0.5), tone, f.low);
+    body.quad(f.point(a, top, -0.5), f.point(a, top, 0.5), f.point(b, top, 0.5), f.point(b, top, -0.5), tone, f.up);
+    // Sides: the column of this step, from the floor to its tread.
+    for (const side of [-0.5, 0.5]) body.quad(f.point(a, under(a), side), f.point(b, under(b), side), f.point(b, top, side), f.point(a, top, side), c.dark, f.side(Math.sign(side)));
     if (!nosing && step < steps - 1) continue;
-    const nose: Vec3 = [0, -h / 2 + top - 0.006, 0];
-    nose[axis] = centre[axis]! - rising * (run / steps) * 0.42;
-    const noseSize: Vec3 = [0, 0.012, 0];
-    noseSize[axis] = (run / steps) * 0.16;
-    noseSize[axis === 0 ? 2 : 0] = across * 0.98;
-    body.face(nose, noseSize, 1, 1, step === steps - 1 ? hazard : c.dark);
+    const nose = a + 0.16 / steps;
+    body.quad(f.point(a, top + lift, -0.49), f.point(a, top + lift, 0.49), f.point(nose, top + lift, 0.49), f.point(nose, top + lift, -0.49), step === steps - 1 ? hazard : c.dark, f.up);
   }
+  if (open) {
+    const meets = Math.min(1, OPEN_UNDERSIDE / h);
+    body.quad(f.point(meets, 0, -0.5), f.point(meets, 0, 0.5), f.point(1, under(1), 0.5), f.point(1, under(1), -0.5), c.dark, [f.high[0], -1, f.high[2]]);
+  }
+  body.quad(f.point(1, under(1), -0.5), f.point(1, under(1), 0.5), f.point(1, tread(steps - 1), 0.5), f.point(1, tread(steps - 1), -0.5), c.dark, f.high);
 };
 
 const platformPlate: Builder = ({ body }, { size: [w, h, d], color }) => {
