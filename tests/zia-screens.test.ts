@@ -72,3 +72,23 @@ describe('ZIA sur les écrans du kit (lot Z-2, docs/72)', () => {
     expect(items.find(item => item.id === piece.id)?.tags).toEqual(['ZIA · Vert phosphore']);
   });
 });
+
+describe('portée de ZIA (lot Z-3)', () => {
+  it('un haut-parleur ou un écran de ZIA à moins de 3 m, dans la même pièce et à une hauteur plausible', async () => {
+    const { ziaReach, ziaSupports } = await import('../src/runtime/zia-reach');
+    const supports = ziaSupports([
+      { id: 'hp', label: 'HP', position: [1, 2.4, 0], mechanism: { type: 'speaker', message: 'Bonjour', tones: '', seconds: 4 } },
+      { id: 'ecran', label: 'Écran', position: [-2.5, 1, 0], model: 'monitor', zia: { tint: 'green', gaze: true, react: true } },
+      { id: 'moniteur', label: 'Sans ZIA', position: [0, 1, 0], model: 'monitor' },
+      { id: 'haut', label: 'Étage', position: [0.5, 4.5, 0], mechanism: { type: 'speaker', message: 'Là-haut', tones: '', seconds: 4 } },
+    ] as never);
+    expect(supports.map(item => `${item.id}:${item.kind}`)).toEqual(['hp:speaker', 'ecran:screen', 'haut:speaker']);
+    expect(ziaReach(supports, [0, 0, 0])?.id).toBe('hp');
+    expect(ziaReach(supports, [-2, 0, 0])?.id).toBe('ecran');
+    expect(ziaReach(supports, [6, 0, 0])).toBeUndefined();
+    // Another room of the plan: out of reach, even close.
+    const plan = { rooms: [{ id: 'a', x: -3, z: -2, width: 3.5, depth: 4 }, { id: 'b', x: 0.5, z: -2, width: 3, depth: 4 }] };
+    expect(ziaReach(supports, [0, 0, 0], plan as never)?.id).toBe('ecran');
+    expect(ziaReach(supports, [1.5, 0, 0], plan as never)?.id).toBe('hp');
+  });
+});
