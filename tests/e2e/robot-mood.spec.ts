@@ -178,6 +178,7 @@ test('entrée dans le noir (T10) : lampe éteinte, R-01 quitte la lumière du la
   });
   const canvas = page.locator('canvas[data-robot-model]');
   const seen = () => page.evaluate(() => (window as unknown as { moodsSeen: string[] }).moodsSeen);
+  const robotZ = async () => Number((await canvas.getAttribute('data-robot-position'))!.split(',')[2]);
   const drive = async (lamp: boolean) => {
     await openTestRoom(page, fixtureRoom('salles/lighting'), { start: 'sandbox' });
     await expect(canvas).toHaveAttribute('data-robot-position', /,/);
@@ -191,7 +192,9 @@ test('entrée dans le noir (T10) : lampe éteinte, R-01 quitte la lumière du la
     }
     // From the floor lamp's light towards the middle of the room, out of reach of every light on.
     await page.keyboard.down('w');
-    await page.waitForTimeout(lamp ? 2_500 : 0);
+    // With the lamp: as far as the dark part of the room, however slow the machine (a fixed wait
+    // left the robot short of it on slow runners).
+    if (lamp) await expect.poll(robotZ, { timeout: 30_000 }).toBeLessThan(0.7);
   };
   await drive(false);
   try {
@@ -200,11 +203,13 @@ test('entrée dans le noir (T10) : lampe éteinte, R-01 quitte la lumière du la
     await page.keyboard.up('w');
   }
   await expect(canvas).toHaveAttribute('data-robot-mood', 'none', within(3_000));
-  await drive(true);
-  await page.keyboard.up('w');
-  // It did drive into the dark part of the room.
-  const z = Number((await canvas.getAttribute('data-robot-position'))!.split(',')[2]);
-  expect(z).toBeLessThan(0.7);
+  try {
+    await drive(true);
+  } finally {
+    await page.keyboard.up('w');
+  }
+  // It drove into the dark part of the room, lamp on, and stays there a moment: no fear of the dark.
+  await page.waitForTimeout(2_000);
   expect(await seen()).not.toContain('dark');
 });
 
