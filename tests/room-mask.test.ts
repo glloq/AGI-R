@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import * as T from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { officeFloorPlan } from '../src/content/floor-plan';
@@ -6,7 +7,7 @@ import { hangarRoom } from './fixtures/scenes/demos/hangar';
 import { reveilRoom } from './fixtures/scenes/demos/reveil';
 import { KitLibrary } from '../src/rendering/kit/scene';
 import { ROOM_LIGHT_MODES } from '../src/content/floor-plan-data';
-import { spills, acrossDark, AHEAD, CELL_ATTRIBUTE, DARK_PART, DARK_SLACK, darkRects, darkTints, gridRoom, HALO, LEDS, MAX_DARK_RECTS, patchMaterial, rendererLightOrder, RoomLightMask, roomGrid, roomMaskUniforms } from '../src/rendering/room-mask';
+import { DUCT_CELL, ductBoxes, ductSpills, spills, acrossDark, AHEAD, CELL_ATTRIBUTE, DARK_PART, DARK_SLACK, darkRects, darkTints, gridRoom, HALO, LEDS, MAX_DARK_RECTS, patchMaterial, rendererLightOrder, RoomLightMask, roomGrid, roomMaskUniforms } from '../src/rendering/room-mask';
 
 describe('lampes gardées dans leur pièce', () => {
   it('la grille des pièces sépare les deux faces d’un mur et suit les pièces composées', () => {
@@ -121,7 +122,7 @@ describe('lampes gardées dans leur pièce', () => {
     // The test is made at the vertices, at the centre of the cell of the decor, just in front of
     // the face; a fragment only multiplies its ambience (tested per fragment, it cost 5 to 15 %
     // of the frame rate in software rendering).
-    expect(shader.vertexShader).toContain(`vAgiAmbient = agiAmbientAt( ( vAgiWorld + mat3( modelMatrix ) * ${CELL_ATTRIBUTE} + inverseTransformDirection( transformedNormal, viewMatrix ) * ${AHEAD.toFixed(2)} ).xz, ${DARK_SLACK} );`);
+    expect(shader.vertexShader).toContain(`vAgiAmbient = agiAmbientAt( vAgiWorld + mat3( modelMatrix ) * ${CELL_ATTRIBUTE} + inverseTransformDirection( transformedNormal, viewMatrix ) * ${AHEAD.toFixed(2)}, ${DARK_SLACK} );`);
     expect(shader.vertexShader).toContain(`attribute vec3 ${CELL_ATTRIBUTE};`);
     const test = shader.vertexShader.slice(shader.vertexShader.indexOf('vec3 agiAmbientAt'), shader.vertexShader.indexOf('varying vec3 vAgiAmbient;'));
     expect(test).toContain('vec2 away = abs( p - agiDarkRooms[ i ].xy ) - agiDarkRooms[ i ].zw;');
@@ -129,7 +130,7 @@ describe('lampes gardées dans leur pièce', () => {
     expect(test).toContain('return mix( vec3( 1.0 ), tint, agiRoomDim );');
     expect(test).not.toMatch(/texture2D|agiRoomAt|\bif\b/);
     const dim = shader.fragmentShader.slice(shader.fragmentShader.indexOf('#if defined( AGI_DARK ) && defined( RE_IndirectDiffuse )'));
-    expect(dim.replace(/\s+/g, ' ')).toContain('#ifdef AGI_DARK_EXACT irradiance *= agiAmbientAt( vAgiWorld.xz, 0.0 ); #else irradiance *= vAgiAmbient; #endif');
+    expect(dim.replace(/\s+/g, ' ')).toContain('#ifdef AGI_DARK_EXACT irradiance *= agiAmbientAt( vAgiWorld, 0.0 ); #else irradiance *= vAgiAmbient; #endif');
     // The light of the environment (reflections, Normal and Qualité) follows the ambience, after its maps (GR-5a).
     const end = shader.fragmentShader.indexOf('#include <lights_fragment_end>');
     const before = shader.fragmentShader.slice(0, end).replace(/\s+/g, ' ');
@@ -254,7 +255,7 @@ describe('lampes gardées dans leur pièce', () => {
       expect(outside(source)).not.toMatch(/vAgiWorld|agiRoomAt|agiRoomMap|agiFragmentRoom|agiRoomCell/);
     }
     expect(outside(shader.fragmentShader)).toContain('agiNear');
-    // The dark rooms are read only between `AGI_DARK` blocks, themselves inside `AGI_ROOMS`.
+    // The dark rooms (and the dark ducts, GR-11) are read only between `AGI_DARK` (`AGI_DUCTS`) blocks, themselves inside `AGI_ROOMS`.
     const lit = (source: string) => {
       let depth = 0;
       return source.split('\n').filter(line => {
@@ -264,7 +265,7 @@ describe('lampes gardées dans leur pièce', () => {
           else if (text.startsWith('#endif') || (depth === 1 && text === '#else')) depth--;
           return false;
         }
-        if (/^#if.*AGI_DARK/.test(text)) depth = 1;
+        if (/^#if.*AGI_(DARK|DUCTS)/.test(text)) depth = 1;
         return true;
       }).join('\n');
     };
@@ -381,5 +382,78 @@ describe('lumière qui déborde par les ouvertures (GR-5c, docs/61)', () => {
     patchMaterial(material, true, mask.dark.length / 4, false, mask.spills.length);
     expect(material.defines).toMatchObject({ AGI_SPILLS: 2 });
     mask.dispose();
+  });
+});
+
+describe('intérieur des conduits noir, lumière aux bouches (GR-11, docs/61)', () => {
+  // Salle de test « conduit » : un conduit du hall au local, trappe à son premier bout.
+  const room = JSON.parse(readFileSync('tests/e2e/fixtures/salles/conduit.json', 'utf8')) as { floorPlan: never; entities: { id: string; position: [number, number, number]; size: [number, number, number]; solid?: boolean; mechanism?: { type: string } }[] };
+  const plan = room.floorPlan as { rooms: never[] };
+  const entities = room.entities;
+
+  it('chaque côté du conduit est une boîte noire ; chaque bouche sur une pièce éclairée en reçoit la lumière', () => {
+    const boxes = ductBoxes(entities as never);
+    expect(boxes).toEqual([{ x: 0, z: 0.5, halfX: 0.3, halfZ: 2.5, bottom: 0, top: 0.34 }]);
+    const mouths = ductSpills(plan, entities as never, [false, false]);
+    expect(mouths).toEqual([
+      { x: 0, y: 0.15, z: 3, tint: [1, 1, 1], hatch: 'plan-duct-conduit-1-hatch-1' },
+      { x: 0, y: 0.15, z: -2, tint: [1, 1, 1] },
+    ]);
+    // Une bouche sur une pièce sombre n'apporte rien.
+    expect(ductSpills(plan, entities as never, [true, true])).toEqual([]);
+    // Un conduit éclairé par ses propres bandeaux n'est pas noir.
+    expect(ductBoxes([...entities, { id: 'plan-duct-conduit-1-light-1', position: [0, 0.3, 0.5], size: [0.1, 0.03, 1], solid: false }] as never)).toEqual([]);
+    // Un bout fermé par une pièce pleine du conduit (bouchon) n'est pas une bouche.
+    const capped = [...entities, { id: 'plan-duct-conduit-1-8', position: [0, 0.17, -2.025], size: [0.7, 0.34, 0.05], solid: true }];
+    expect(ductSpills(plan, capped as never, [false, false]).map(item => item.z)).toEqual([3]);
+  });
+
+  it('sans pièce sombre, le conduit active son test ; la trappe ferme sa bouche', () => {
+    const mask = new RoomLightMask(plan as never, [false, false], false, entities as never);
+    expect(mask.dark).toHaveLength(0);
+    expect(mask.ducts).toHaveLength(1);
+    const material = new T.MeshLambertMaterial();
+    const scene = new T.Scene();
+    scene.add(new T.Mesh(new T.BoxGeometry(), material));
+    const camera = new T.PerspectiveCamera();
+    camera.updateMatrixWorld();
+    mask.prepare(scene, camera);
+    expect(material.defines).toMatchObject({ AGI_DUCTS: 1, AGI_DUCT_SPILLS: 2 });
+    expect(material.defines).not.toHaveProperty('AGI_DARK');
+    expect(roomMaskUniforms.agiDucts.value).toHaveLength(8);
+    const hatch = mask.ductSpills.findIndex(item => item.hatch);
+    expect(roomMaskUniforms.agiDuctSpills.value[hatch * 4 + 3]).toBe(0);
+    expect(mask.openSpills(leaf => leaf === 'plan-duct-conduit-1-hatch-1' ? 1 : undefined)).toBe(true);
+    expect(roomMaskUniforms.agiDuctSpills.value[hatch * 4 + 3]).toBe(1);
+    mask.dispose();
+    // Sans conduit ni pièce sombre : rien n'est compilé.
+    const plain = new RoomLightMask({ rooms: plan.rooms } as never, [false, false]);
+    const other = new T.MeshLambertMaterial();
+    const lone = new T.Scene();
+    lone.add(new T.Mesh(new T.BoxGeometry(), other));
+    plain.prepare(lone, camera);
+    expect(other.defines).not.toHaveProperty('AGI_DARK');
+    expect(other.defines).not.toHaveProperty('AGI_DUCTS');
+    plain.dispose();
+  });
+
+  it('seuls les fragments au-dessus d’un conduit testent ses boîtes, au pixel : le décor n’est pas découpé pour lui', () => {
+    const boxes = ductBoxes(entities as never);
+    const grid = roomGrid(plan as never, boxes);
+    // Au-dessus du conduit : la pièce, plus le repère du conduit ; la pièce reste lue sans lui.
+    const at = (x: number, z: number) => grid.data[Math.floor((z - grid.z) / grid.cell) * grid.columns + Math.floor((x - grid.x) / grid.cell)]!;
+    expect(at(0, 1)).toBe(1 + DUCT_CELL);
+    expect(gridRoom(grid, 0, 1)).toBe(1);
+    expect(at(-2, 1)).toBe(1);
+    expect(gridRoom(grid, 0, -1)).toBe(2);
+    const material = new T.MeshLambertMaterial();
+    patchMaterial(material, true, 0, false, 0, 1, 2);
+    const shader = { uniforms: {} as Record<string, unknown>, vertexShader: T.ShaderLib.lambert.vertexShader, fragmentShader: T.ShaderLib.lambert.fragmentShader };
+    material.onBeforeCompile(shader as never, {} as never);
+    expect(shader.fragmentShader).toContain(`if ( agiFragmentCell > ${DUCT_CELL - 0.5} ) {`);
+    expect(shader.fragmentShader).toContain('irradiance *= agiDuctAmbient;');
+    // Les lampes des pièces s'arrêtent à la paroi ; la lampe du robot (son halo) passe.
+    expect(shader.fragmentShader).toContain('if ( agiSpotRooms[ i ] > 0.5 && fract( agiSpotRooms[ i ] ) < 0.1 ) {');
+    expect(shader.vertexShader).not.toContain('agiInDuctAt');
   });
 });

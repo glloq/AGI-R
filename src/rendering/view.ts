@@ -413,7 +413,7 @@ export class View {
     this.animated = animatedEntities(world.room);
     const dark = world.room.floorPlan ? darkRooms(world.room.floorPlan, world.room.entities) : [];
     this.darkPlan = dark.includes(true);
-    this.roomMask = new RoomLightMask(world.room.floorPlan, dark, editable);
+    this.roomMask = new RoomLightMask(world.room.floorPlan, dark, editable, world.room.entities);
     // Every render (the frame, a photo, a thumbnail) first gives each lamp its room.
     this.scene.onBeforeRender = (_renderer, scene, camera) => {
       this.roomMask.prepare(scene as T.Scene, camera, this.lamp, this.led());

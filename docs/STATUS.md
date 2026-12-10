@@ -1,5 +1,11 @@
 # État du prototype AGI-R
 
+## GR-11 : intérieur des conduits noir, lumière aux bouches (2026-12-10)
+
+- Demande de greg (fil Plan 2D) : l'intérieur d'un conduit fermé est noir même dans une pièce éclairée ; seules la LED et la lampe du robot l'éclairent ; chaque bouche ouverte sur une pièce éclairée laisse entrer un peu de sa lumière (0,9 m), fermée par sa trappe.
+- `room-mask.ts` : boîtes des conduits et bouches en uniforms, test au pixel seulement sur les cases de la grille au-dessus d'un conduit (repère +128) ; les lampes des pièces (y compris celles calculées aux sommets) s'arrêtent dans le conduit, pas la lampe du robot. Docs/61 § 10.
+- Vérifications : unitaires en entier, images dans la salle de test « conduit » (dedans lampe éteinte : noir, bouche éclairée au fond ; lampe allumée : conduit éclairé ; dehors : inchangé).
+
 ## OP-8 : les lumières inutiles à un pixel sautent le calcul d'éclairage (2026-12-10)
 
 - Dans le morceau d'éclairage patché par `room-mask.ts` : une lumière ponctuelle ou spot d'une autre pièce n'est plus « visible » (pas de lecture de sa carte d'ombre), et une lumière dont la couleur est nulle à ce pixel (hors portée, hors cône, autre pièce) saute le modèle d'éclairage (BRDF).
