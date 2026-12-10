@@ -843,7 +843,7 @@ export class View {
         const entity = this.moving.get(id);
         if (!entity) return undefined;
         const [x, y, z] = world.position(entity);
-        return [x, y - entity.size[1] / 2, z];
+        return [x, y - entity.size[1] / 2, z, world.blockAngle(entity)];
       });
     }
     // The robot's shadow: under the chassis, and stretched away from the key light when it is on.
