@@ -48,8 +48,10 @@ describe('points d’un conduit (PL-19)', () => {
     expect(removeDuctPoint(shorter.plan, id, 0)).toMatchObject({ reason: expect.stringMatching(/deux points/) });
   });
 
-  it('un point déplacé hors des pièces ou en biais est refusé', () => {
+  it('un bout déplacé hors des pièces devient une impasse (greg 2026-12-10)', () => {
     const { plan, id } = withL();
-    expect(moveDuctPoint(plan, id, 0, [-9, -2])).toHaveProperty('reason');
+    const moved = moveDuctPoint(plan, id, 0, [-9, -2]);
+    expect(moved).toHaveProperty('plan');
+    expect(('plan' in moved ? moved.plan : plan).ducts.find(item => item.id === id)?.capped).toEqual([true, false]);
   });
 });

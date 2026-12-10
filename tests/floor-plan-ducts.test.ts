@@ -90,7 +90,8 @@ describe('conduits de ventilation (PL-10)', () => {
     expect(problem(floorPlanSchema.parse({ ...twoRooms([{ id: 'c1', points: [[1, -1], [5, -1]] }]), doors: [{ id: 'p', x: 3, z: -1, kind: 'passage', width: 0.9, height: 2 }] }))).toBe('');
     expect(problem(twoRooms([{ id: 'c1', points: [[1, 1.5], [5, 1.5]] }], 0.5))).toMatch(/plus large/);
     expect(problem(twoRooms([{ id: 'c1', points: [[1, 1], [2, 2]] }]))).toMatch(/biais/);
-    expect(interpretDuct(twoRooms(), [[-4, 1.5], [1, 1.5]])).toMatchObject({ kind: 'invalid', reason: expect.stringMatching(/son départ hors des pièces/) });
+    // An end drawn away from every room: a dead end (greg 2026-12-10), no longer refused.
+    expect(interpretDuct(twoRooms(), [[-4, 1.5], [1, 1.5]])).toMatchObject({ kind: 'duct', plan: { ducts: [{ capped: [true, false] }] } });
     expect(problem(twoRooms([{ id: 'c1', points: [[1, -2.5], [5, -2.5]] }]))).toMatch(/longe un mur/);
     const pillared = floorPlanSchema.parse({ ...twoRooms([{ id: 'c1', points: [[-2, 1.5], [1, 1.5]] }]), pillars: [{ id: 'p', x: 0, z: 1.5, size: 0.3 }] });
     expect(problem(pillared)).toMatch(/pilier/);
