@@ -10,6 +10,12 @@ Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3e.
 - Mur percé à la taille de l'intérieur seulement (`wallHoles` avec l'épaisseur, trou `mouth`), coque arrêtée sur l'autre face, encadrement métal `plan-duct-<id>-frame-<bout>` (`frameFor`, taille `crawl`), trappe dans le plan du mur ; plinthes arrêtées aux montants.
 - PL-25b (lumière des conduits) : données `ductDarkBoxes` et `ductOpenings` ; le rendu (intérieur noir, débordement aux bouches) est demandé au fil Optimisation.
 - **Tests** : unitaires (bouche murale : trou, coque, encadrement, trappe ; données de lumière) ; navigateur `floor-plan-ducts.spec.ts` « bouches murales » (R-01 replié passe de l'atelier à la réserve par deux bouches murales).
+## OP-6 : moteur des animations chargé à la demande ; test T10 stable (2026-12-10)
+
+- Le moteur des animations et des réactions devient une famille chargée à la demande (`runtime/families.ts`, `animation`) : demandé par une salle qui a des clips, des caméras ou des réactions. JavaScript initial du jeu 409,7 → 401,9 ko gz, plafond 403.
+- Test T10 (humeur dans le noir, `robot-mood.spec.ts`) : avec la lampe, le robot roule jusqu'à la partie sombre (attente d'une position) au lieu d'une durée fixe, trop courte sur les runners lents.
+- Vérifications : typecheck, lint, unitaires en entier, graphe des imports ; navigateur : joueur, campagne, éditeur d'animation (25), T10 trois fois.
+
 ## Caisse tournée : lumière, ombre et vue des collisions (2026-12-10)
 
 - Réponse de greg (question 43) à la limite de l'ADR 0151 : un faisceau et une ligne de vue s'arrêtent sur la boîte tournée d'une caisse qui a pivoté ; son ombre douce et ses arêtes dans la vue des collisions tournent avec elle. Les projections de photos testent encore la boîte alignée.

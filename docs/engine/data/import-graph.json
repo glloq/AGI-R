@@ -1,11 +1,11 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 539,
- "lines": 130813,
+ "modules": 541,
+ "lines": 131320,
  "edges": {
-  "static": 1687,
-  "type": 549,
-  "dynamic": 156
+  "static": 1693,
+  "type": 554,
+  "dynamic": 158
  },
  "folders": [
   {
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 158,
-   "lines": 47002
+   "lines": 47012
   },
   {
    "folder": "audio",
@@ -46,12 +46,12 @@
   {
    "folder": "rendering",
    "modules": 107,
-   "lines": 28893
+   "lines": 28916
   },
   {
    "folder": "runtime",
-   "modules": 58,
-   "lines": 14629
+   "modules": 60,
+   "lines": 15103
   }
  ],
  "folderEdges": [
@@ -114,7 +114,7 @@
   {
    "from": "apps",
    "to": "runtime",
-   "static": 62,
+   "static": 63,
    "type": 28,
    "dynamic": 1
   },
@@ -215,8 +215,8 @@
  "largest": [
   {
    "file": "runtime/world.ts",
-   "lines": 3144,
-   "fanOut": 53,
+   "lines": 3240,
+   "fanOut": 52,
    "fanIn": 6
   },
   {
@@ -233,7 +233,7 @@
   },
   {
    "file": "rendering/view.ts",
-   "lines": 2000,
+   "lines": 2016,
    "fanOut": 54,
    "fanIn": 1
   },
@@ -245,8 +245,8 @@
   },
   {
    "file": "apps/session.ts",
-   "lines": 1738,
-   "fanOut": 48,
+   "lines": 1748,
+   "fanOut": 49,
    "fanIn": 6
   },
   {
@@ -307,7 +307,7 @@
    "file": "runtime/animation/engine.ts",
    "lines": 980,
    "fanOut": 3,
-   "fanIn": 2
+   "fanIn": 3
   },
   {
    "file": "content/floor-plan-ducts.ts",
@@ -580,14 +580,16 @@
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-8.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-9.ts",
   "rendering/view.ts ⇢ rendering/debug-layers.ts",
+  "runtime/families.ts ⇢ runtime/animation/engine.ts",
+  "runtime/families.ts ⇢ runtime/push-blocks.ts",
   "runtime/families.ts ⇢ runtime/terminals.ts",
   "runtime/journey.ts ⇢ runtime/checkpoint-legacy.ts",
   "runtime/world.ts ⇢ content/reactions.ts"
  ],
  "reach": {
   "game": {
-   "modules": 191,
-   "lines": 38947,
+   "modules": 189,
+   "lines": 37222,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -734,9 +736,7 @@
     "rendering/view.ts",
     "rendering/wall-finish.ts",
     "runtime/affordance.ts",
-    "runtime/animation/compile.ts",
     "runtime/animation/conveyors.ts",
-    "runtime/animation/engine.ts",
     "runtime/announcements.ts",
     "runtime/capabilities.ts",
     "runtime/capsules.ts",
@@ -763,7 +763,7 @@
     "runtime/photo-match.ts",
     "runtime/photo-projectors.ts",
     "runtime/photo-sight.ts",
-    "runtime/push-blocks.ts",
+    "runtime/push-limits.ts",
     "runtime/reactions.ts",
     "runtime/replay.ts",
     "runtime/robot-body.ts",
@@ -784,8 +784,8 @@
    ]
   },
   "player": {
-   "modules": 193,
-   "lines": 41457,
+   "modules": 191,
+   "lines": 39732,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -934,9 +934,7 @@
     "rendering/view.ts",
     "rendering/wall-finish.ts",
     "runtime/affordance.ts",
-    "runtime/animation/compile.ts",
     "runtime/animation/conveyors.ts",
-    "runtime/animation/engine.ts",
     "runtime/announcements.ts",
     "runtime/capabilities.ts",
     "runtime/capsules.ts",
@@ -963,7 +961,7 @@
     "runtime/photo-match.ts",
     "runtime/photo-projectors.ts",
     "runtime/photo-sight.ts",
-    "runtime/push-blocks.ts",
+    "runtime/push-limits.ts",
     "runtime/reactions.ts",
     "runtime/replay.ts",
     "runtime/robot-body.ts",
@@ -984,8 +982,8 @@
    ]
   },
   "lab": {
-   "modules": 203,
-   "lines": 43740,
+   "modules": 201,
+   "lines": 42015,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1146,9 +1144,7 @@
     "rendering/view.ts",
     "rendering/wall-finish.ts",
     "runtime/affordance.ts",
-    "runtime/animation/compile.ts",
     "runtime/animation/conveyors.ts",
-    "runtime/animation/engine.ts",
     "runtime/announcements.ts",
     "runtime/capabilities.ts",
     "runtime/capsules.ts",
@@ -1173,7 +1169,7 @@
     "runtime/photo-match.ts",
     "runtime/photo-projectors.ts",
     "runtime/photo-sight.ts",
-    "runtime/push-blocks.ts",
+    "runtime/push-limits.ts",
     "runtime/reactions.ts",
     "runtime/replay.ts",
     "runtime/robot-body.ts",
@@ -1281,8 +1277,8 @@
    ]
   },
   "benchmark": {
-   "modules": 175,
-   "lines": 37567,
+   "modules": 173,
+   "lines": 35842,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1415,9 +1411,7 @@
     "rendering/view.ts",
     "rendering/wall-finish.ts",
     "runtime/affordance.ts",
-    "runtime/animation/compile.ts",
     "runtime/animation/conveyors.ts",
-    "runtime/animation/engine.ts",
     "runtime/announcements.ts",
     "runtime/capabilities.ts",
     "runtime/capsules.ts",
@@ -1442,7 +1436,7 @@
     "runtime/photo-match.ts",
     "runtime/photo-projectors.ts",
     "runtime/photo-sight.ts",
-    "runtime/push-blocks.ts",
+    "runtime/push-limits.ts",
     "runtime/reactions.ts",
     "runtime/replay.ts",
     "runtime/robot-body.ts",
@@ -1463,8 +1457,8 @@
    ]
   },
   "session": {
-   "modules": 171,
-   "lines": 36978,
+   "modules": 169,
+   "lines": 35253,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1593,9 +1587,7 @@
     "rendering/view.ts",
     "rendering/wall-finish.ts",
     "runtime/affordance.ts",
-    "runtime/animation/compile.ts",
     "runtime/animation/conveyors.ts",
-    "runtime/animation/engine.ts",
     "runtime/announcements.ts",
     "runtime/capabilities.ts",
     "runtime/capsules.ts",
@@ -1620,7 +1612,7 @@
     "runtime/photo-match.ts",
     "runtime/photo-projectors.ts",
     "runtime/photo-sight.ts",
-    "runtime/push-blocks.ts",
+    "runtime/push-limits.ts",
     "runtime/reactions.ts",
     "runtime/replay.ts",
     "runtime/robot-body.ts",
@@ -6135,6 +6127,10 @@
     },
     {
      "to": "runtime/world.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/lighting.ts",
      "kind": "static"
     },
     {
@@ -12756,6 +12752,10 @@
    ]
   },
   {
+   "file": "runtime/boxes2d.ts",
+   "imports": []
+  },
+  {
    "file": "runtime/capabilities.ts",
    "imports": [
     {
@@ -12915,6 +12915,14 @@
     {
      "to": "runtime/terminals.ts",
      "kind": "static"
+    },
+    {
+     "to": "runtime/push-blocks.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/animation/engine.ts",
+     "kind": "static"
     }
    ]
   },
@@ -12926,7 +12934,23 @@
      "kind": "type"
     },
     {
+     "to": "runtime/push-blocks.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/animation/engine.ts",
+     "kind": "type"
+    },
+    {
      "to": "runtime/terminals.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "runtime/push-blocks.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "runtime/animation/engine.ts",
      "kind": "dynamic"
     }
    ]
@@ -13258,8 +13282,24 @@
     {
      "to": "runtime/terrain.ts",
      "kind": "static"
+    },
+    {
+     "to": "runtime/boxes2d.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/push-limits.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/push-limits.ts",
+     "kind": "static"
     }
    ]
+  },
+  {
+   "file": "runtime/push-limits.ts",
+   "imports": []
   },
   {
    "file": "runtime/reactions.ts",
@@ -13306,6 +13346,10 @@
   {
    "file": "runtime/robot-body.ts",
    "imports": [
+    {
+     "to": "runtime/lighting.ts",
+     "kind": "static"
+    },
     {
      "to": "content/room.ts",
      "kind": "type"
@@ -13633,7 +13677,15 @@
     },
     {
      "to": "runtime/push-blocks.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/push-limits.ts",
      "kind": "static"
+    },
+    {
+     "to": "runtime/boxes2d.ts",
+     "kind": "type"
     },
     {
      "to": "runtime/robot.ts",
@@ -13645,7 +13697,7 @@
     },
     {
      "to": "runtime/animation/engine.ts",
-     "kind": "static"
+     "kind": "type"
     },
     {
      "to": "runtime/animation/conveyors.ts",

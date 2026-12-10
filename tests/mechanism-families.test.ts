@@ -22,6 +22,15 @@ test('une salle sans programme ne demande aucune famille ; une salle à terminau
   expect(familiesOf('texte')).toEqual([]);
 });
 
+test('animations et réactions (lot OP-6) : leur moteur n’est demandé que par une salle qui en a', () => {
+  expect(familiesOf({ animations: { clips: [], cameras: [] }, reactions: [] })).toEqual([]);
+  expect(familiesOf({ animations: { clips: [{ id: 'c' }], cameras: [] } })).toEqual(['animation']);
+  expect(familiesOf({ animations: { clips: [], cameras: [{ id: 'cam' }] } })).toEqual(['animation']);
+  // The moves of R-01 played by reactions are clips of the same engine.
+  expect(familiesOf({ reactions: [{ id: 'r' }] })).toEqual(['animation']);
+  expect(familiesOf({ animations: 'non', reactions: 'non' })).toEqual([]);
+});
+
 test('les tests enregistrent toutes les familles, comme le Studio : un monde à terminaux démarre', async () => {
   expect(familyLoaded('terminals')).toBe(true);
   await loadFamilies([{ terminals: [{ id: 't' }] }]);
