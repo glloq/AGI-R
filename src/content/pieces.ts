@@ -67,6 +67,9 @@ const pieces = {
     mechanism: { type: 'decal', facing: '+z', content: 'text', text: 'SALLE DES MACHINES', textStyle: { font: 'sans', bold: true, align: 'center', background: '#2f74d0' }, frame: 'none', clue: false, reveal: 'always' } },
   'post-it': { label: 'Post-it', solid: false, size: [0.08, 0.08, 0.005], y: 1.1, color: '#2a2a2a',
     mechanism: { type: 'decal', facing: '+z', content: 'text', text: 'mdp :\n0451', textStyle: { font: 'mono', bold: false, align: 'left', background: '#f4e285' }, frame: 'none', clue: true, reveal: 'always' } },
+  // A screen that shows text (lot CO-2, docs/67): mono green on a dark screen, as the « Écran » style.
+  'screen-text': { label: 'Écran à texte', solid: false, size: [0.5, 0.32, 0.01], y: 1.2, color: '#a6ff3a',
+    mechanism: { type: 'decal', facing: '+z', content: 'text', text: 'SYSTÈME PRÊT\n> attente du badge_', textStyle: { font: 'mono', bold: false, align: 'left', size: 0.75, background: '#06140a' }, frame: 'metal', clue: false, reveal: 'always' } },
   laser: { label: 'Émetteur laser', solid: false, size: [0.18, 0.16, 0.3], y: 0.08, model: 'laser-emitter',
     mechanism: { type: 'projector', radians: 0, range: 6, controlled: false } },
   // Mechanisms and logic with sensible defaults: every engine contract is reachable from the palette.

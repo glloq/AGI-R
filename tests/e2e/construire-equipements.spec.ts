@@ -87,3 +87,21 @@ test('rail : affiches et papiers, une affiche à titre ajoutée, les indices sig
   await expect(side.locator('[data-equipment-item]').last()).toContainText('ZONE B · ACCÈS · RÉSERVÉ');
   await page.screenshot({ path: test.info().outputPath('affiches.png') });
 });
+
+test('rail : écrans et machines, un écran à texte ajouté (CO-2)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/haut-parleurs'), { atelier: 'construire' });
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('button', { name: 'Tracés' }).click();
+  await left.getByRole('button', { name: 'Écrans et machines', exact: true }).click();
+  await expect(left.locator('[data-route-family]')).toHaveText('Écrans et machines');
+  const side = left.locator('[data-equipment-side]');
+  await expect(side.locator('[data-equipment-model]')).toHaveCount(8);
+  const before = await side.locator('[data-equipment-item]').count();
+  await side.locator('[data-equipment-model="screen-text"]').click();
+  await expect(side.locator('[data-equipment-item]')).toHaveCount(before + 1);
+  await expect(side.locator('[data-equipment-item]').last()).toContainText('SYSTÈME PRÊT');
+  // Not a poster: the posters' list does not count it.
+  await left.getByRole('button', { name: 'Affiches et papiers', exact: true }).click();
+  await expect(side.locator('[data-equipment-item]', { hasText: 'SYSTÈME PRÊT' })).toHaveCount(0);
+});

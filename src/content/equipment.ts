@@ -5,7 +5,7 @@
 import { reactionEntities, type Reaction } from './reactions';
 import { artworkNames } from './surface-materials';
 
-export type EquipmentFamily = 'speaker' | 'camera' | 'item' | 'display';
+export type EquipmentFamily = 'speaker' | 'camera' | 'item' | 'display' | 'machine';
 
 export interface EquipmentModel { readonly value: string; readonly label: string }
 
@@ -13,6 +13,10 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   readonly name: string;
   readonly help: string;
   readonly types: readonly string[];
+  /** Models of the kit that belong to the family whatever their mechanism (screens, machines). */
+  readonly assets?: readonly string[];
+  /** A display belongs here when it shows text on this background (the screen of lot CO-2). */
+  readonly background?: string;
   readonly models: readonly EquipmentModel[];
   /** What the author does next in « Automatiser »: what commands a speaker, what a camera commands. */
   readonly next?: 'do' | 'when';
@@ -73,10 +77,28 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       { value: 'photo', label: 'Photo' },
     ],
   },
+  // Lot CO-2: screens and machines, from the kit, a screen with text and the disk projector.
+  machine: {
+    name: 'Écrans et machines',
+    help: 'Écrans, ordinateurs, pupitres et projecteurs. Un écran à texte affiche un message, un projecteur à disquette montre une photo.',
+    types: ['photo-projector'],
+    assets: ['monitor', 'computer-tower', 'video-conference-screen', 'tv-stand', 'ceiling-projector', 'overhead-projector', 'monitor-wall', 'control-console', 'supervision-desk', 'mimic-board', 'patient-monitor'],
+    background: '#06140a',
+    models: [
+      { value: 'screen-text', label: 'Écran à texte' },
+      { value: 'kit:monitor', label: 'Écran de bureau' },
+      { value: 'kit:computer-tower', label: 'Unité centrale' },
+      { value: 'kit:video-conference-screen', label: 'Grand écran' },
+      { value: 'kit:control-console', label: 'Pupitre' },
+      { value: 'kit:monitor-wall', label: 'Mur d’écrans' },
+      { value: 'kit:ceiling-projector', label: 'Vidéoprojecteur' },
+      { value: 'photo-projector', label: 'Projecteur à disquette' },
+    ],
+  },
 };
 
 interface EquipmentRoom {
-  readonly entities: readonly { readonly id: string; readonly label?: string; readonly mechanism?: { readonly type: string; readonly message?: string; readonly item?: string; readonly disk?: unknown; readonly content?: string; readonly text?: string; readonly document?: { readonly title: string }; readonly artwork?: string; readonly symbol?: string; readonly clue?: boolean; readonly reveal?: string } | undefined }[];
+  readonly entities: readonly { readonly id: string; readonly label?: string; readonly model?: string; readonly mechanism?: { readonly type: string; readonly message?: string; readonly item?: string; readonly disk?: unknown; readonly content?: string; readonly text?: string; readonly document?: { readonly title: string }; readonly artwork?: string; readonly symbol?: string; readonly clue?: boolean; readonly reveal?: string; readonly textStyle?: { readonly background?: string } } | undefined }[];
   readonly links?: readonly { readonly from: string; readonly to: string }[] | undefined;
   readonly reactions?: readonly Pick<Reaction, 'when' | 'if' | 'do'>[] | undefined;
 }
@@ -101,10 +123,14 @@ export interface EquipmentItem {
 /** The equipment of a family in the room, with its ties to the logic. */
 export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFamily): EquipmentItem[] {
   if (!room) return [];
-  const { types, next } = EQUIPMENT[family];
+  const { types, next, assets, background } = EQUIPMENT[family];
   const named = (room.reactions ?? []).map(reaction => reactionEntities(reaction));
-  return room.entities.filter(entity => entity.mechanism && types.includes(entity.mechanism.type)).map(entity => {
-    const mechanism = entity.mechanism!;
+  // A text screen belongs to the screens, not to the posters.
+  const screen = (entity: EquipmentRoom['entities'][number]) => entity.mechanism?.type === 'decal' && entity.mechanism.content === 'text' && entity.mechanism.textStyle?.background === EQUIPMENT.machine.background;
+  const belongs = (entity: EquipmentRoom['entities'][number]) => (entity.mechanism && types.includes(entity.mechanism.type) && !(family === 'display' && screen(entity)))
+    || (entity.model !== undefined && assets?.includes(entity.model)) || (background !== undefined && screen(entity));
+  return room.entities.filter(belongs).map(entity => {
+    const mechanism = entity.mechanism ?? { type: '' };
     // A display (lot CO-1): what it shows, on one line.
     const shown = mechanism.type !== 'decal' ? undefined : mechanism.content === 'text' ? mechanism.text?.replace(/\n/g, ' · ')
       : mechanism.content === 'document' ? mechanism.document?.title : mechanism.content === 'artwork' ? artworkNames[mechanism.artwork as keyof typeof artworkNames]

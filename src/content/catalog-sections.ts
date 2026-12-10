@@ -102,7 +102,7 @@ export const catalogFamilies: readonly CatalogFamily[] = [
       { id: 'accueil', label: 'Accueil et réunion', items: [
         'kit:reception-counter', 'kit:visitor-register', 'kit:ticket-dispenser', 'kit:queue-display', 'kit:switchboard', kits('waiting-bench', 'sofa', 'armchair'), 'kit:coffee-table',
         'kit:brochure-rack', 'kit:umbrella-stand', 'kit:logo-wall', 'kit:site-model', 'kit:trophy-cabinet', kits('conference-table', 'meeting-chair'), 'kit:lectern', 'kit:carafe-tray',
-        kits('video-conference-screen', 'tv-stand'), kits('ceiling-projector', 'overhead-projector'), 'kit:room-booking-panel',
+        kits('video-conference-screen', 'tv-stand'), 'screen-text', kits('ceiling-projector', 'overhead-projector'), 'kit:room-booking-panel',
       ] },
       { id: 'pause', label: 'Cuisine, cantine et pause', items: [
         'kit:kitchen-counter', 'kit:fridge', 'kit:microwave', 'kit:coffee-machine', 'kit:vending-machine', 'kit:water-cooler', 'kit:drink-dispenser', kits('canteen-table', 'stacked-chairs'),
