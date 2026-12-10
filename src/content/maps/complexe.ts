@@ -383,7 +383,7 @@ export function complexeRoom(): Room {
       // Jumps (lot P-1): a step (small hop), a crate (charged jump), a landing (charged jump, higher).
       // Chosen in « Construire », each one shows its coloured lines and heights to the others.
       for (const [id, label, x, height, color] of [['saut-marche', 'Marche (12 cm)', -1.7, 0.12, '#3d7a4a'], ['saut-caisse', 'Caisse (30 cm)', -0.8, 0.3, '#c98a2b'], ['saut-palier', 'Palier (50 cm)', 0.2, 0.5, '#7a4a3d']] as const) {
-        add(up({ id, label, position: [x, height / 2, 1], size: [0.6, height, 0.6], color, solid: true } as Entity));
+        add(up({ id, label, position: [x, height / 2, 1.2], size: [0.6, height, 0.6], color, solid: true } as Entity));
       }
       add(up(board('panneau-zia', 'Salle de ZIA', ['ZIA vous suit des yeux.', 'Le convoyeur vous porte.', 'Trois blocs : sautez, [Espace]', 'tenu pour un saut chargé.', 'Le conduit à l’est : la chute', 'vers la réserve noire.'], [0.9, 1.3, -2.92], '+z', 1.6)));
       add(...posters(Math.min(POSTER_COUNT, ROOM_LIMITS.entities - structure.entities.length - entities.length - POSTER_MARGIN)));

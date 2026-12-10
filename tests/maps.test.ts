@@ -160,7 +160,7 @@ describe('Complexe, carte crash test (étages, conduits, ZIA, tracés)', () => {
 
   it('joué : R-01 saute de bloc en bloc jusqu’au palier de 50 cm (P-1)', () => {
     const world = new World(complexeRoom());
-    world.placeRobot(-2.6, 1, Math.PI / 2);
+    world.placeRobot(-2.6, 1.2, Math.PI / 2);
     world.player[1] = up;
     let last = -Infinity;
     for (let i = 0, landed = 0; i < 400 && landed < 3; i++) {
