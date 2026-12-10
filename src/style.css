@@ -1370,6 +1370,13 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .capability-tip-note[hidden] { display: none; }
 .capability-tip-keys { color: #8fd486; }
 .capability:hover .capability-tip { display: block; }
+/* Touch (GR-10): the lamp switches on a tap; the button after it shows and changes its power. */
+.capability-tappable { cursor: pointer; }
+.capability-power {
+  padding: 0; border: 0; background: none; cursor: pointer;
+  font: 700 .72rem/1 ui-monospace, monospace; color: var(--cap-ready); text-shadow: 0 0 3px currentColor;
+}
+.capability-power:hover { background: rgba(125, 255, 106, .12); }
 /* Level settings: the same glyph, as the player will see it at the start. */
 .level-capability-icon { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 4px; background: #041a0b; color: #7dff6a; vertical-align: middle; position: relative; }
 .level-capability-icon .capability-glyph { width: 24px; height: 24px; }

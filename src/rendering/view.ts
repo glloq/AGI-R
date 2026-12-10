@@ -570,8 +570,11 @@ export class View {
   /** Edit view lighting (work light, every lamp lit, or the room as it starts). */
   setEditLight(mode: EditLight) {
     if (!this.editable || mode === this.editLight) return;
+    const look = this.lookProfile;
     this.editLight = mode;
     this.renderer.domElement.dataset.editLight = mode;
+    // Leaving the work light (or coming back to it) changes the look budget: lights, shadows, filter.
+    if (look !== this.lookProfile) this.applyShadowPlan();
     if (this.world && this.lighting) this.setLighting(this.lighting, this.world);
     this.changes++;
   }
@@ -602,7 +605,7 @@ export class View {
       if (!this.castingLights) {
         this.castingLights = this.lights();
         // Lights created since the last plan (projection spots) take the level's filter too.
-        const radius = SHADOW_RADIUS[shadowFilter(this.profile, this.engine)];
+        const radius = SHADOW_RADIUS[shadowFilter(this.lookProfile, this.engine)];
         for (const light of this.castingLights) light.shadow.radius = radius;
       }
       for (const light of this.castingLights) {
@@ -1294,6 +1297,17 @@ export class View {
     this.shadowsDirty = true;
   }
 
+  /**
+   * Profile whose look the view draws. The editor's work light is a working view, not the game's
+   * picture: it takes the light budget (eco: two dynamic lights, one shadow, no reflections), so
+   * the Lab opens without compiling the full look's shader programs. Since GR-2 (Normal = image of
+   * Qualité) they doubled the Lab's opening work (1.7 against 3.5 s of long tasks, Complexe). The
+   * « lit » and « start » previews and the game keep the profile's full look.
+   */
+  private get lookProfile(): GraphicsProfile {
+    return this.editable && this.editLight === 'work' ? 'eco' : this.profile;
+  }
+
   /** Shadow map texels follow the graphics budget (GRAPHICS_PROFILES.map). */
   /** Profile budget for room lights (dynamic count, shadow casters, map size). */
   setLightProfile(profile: GraphicsProfile) {
@@ -1311,7 +1325,7 @@ export class View {
    */
   private applyShadowPlan() {
     // The editor keeps every object apart, uncut: its lamps stay computed per pixel.
-    this.shadowPlan = this.roomLights.setBudget(this.profile, this.sunOn, lampShadowRule(this.lighting, this.engine, this.darkPlan), !this.editable);
+    this.shadowPlan = this.roomLights.setBudget(this.lookProfile, this.sunOn, lampShadowRule(this.lighting, this.engine, this.darkPlan), !this.editable);
     if (this.staticMeshes.length && this.staticCut !== this.cutsStatics) {
       this.buildStatics();
       this.contactDirty = true;
@@ -1349,7 +1363,7 @@ export class View {
    * a profile change nor a light created later (projection spots) compiles a shader for it.
    */
   private applyShadowFilter() {
-    const filter = shadowFilter(this.profile, this.engine);
+    const filter = shadowFilter(this.lookProfile, this.engine);
     this.renderer.domElement.dataset.shadowFilter = filter;
     if (applyShadowFilter(this.scene, filter)) this.changes++;
   }
@@ -1397,7 +1411,7 @@ export class View {
     // (5.7 against 13.7 images per second in the same room), and old PCs come first (docs/03).
     // Eco and normal keep the per-asset finishes, lit by the room lights, without the environment.
     // In « Qualité » only the reflective materials read it (reflections.ts): the others never showed it.
-    const reflections = fullLook(this.profile) ? lighting?.reflections ?? defaultReflections(lighting, DEFAULT_REFLECTIONS) : 0;
+    const reflections = fullLook(this.lookProfile) ? lighting?.reflections ?? defaultReflections(lighting, DEFAULT_REFLECTIONS) : 0;
     this.kit.setReflective(reflections > 0);
     // The editor shows its room first and builds the environment after its first frame (OP-5): in
     // software rendering it held the Lab's opening for two seconds (4.9 against 3.0 s, Complexe).

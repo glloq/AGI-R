@@ -396,7 +396,7 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
       capacity: el('input', { type: 'number', min: '1', max: '100000', step: '1', value: String(battery?.capacity ?? 30) }),
       perMetre: el('input', { type: 'number', min: '0', max: '1000', step: '0.1', value: String(battery?.perMetre ?? 1) }),
       perRadian: el('input', { type: 'number', min: '0', max: '1000', step: '0.05', value: String(battery?.perRadian ?? 0.2) }),
-      lampPerSecond: el('input', { type: 'number', min: '0', max: '1000', step: '0.1', value: String(battery?.lampPerSecond ?? 0.5) }),
+      lampPerSecond: el('input', { type: 'number', min: '0', max: '1000', step: '0.01', value: String(battery?.lampPerSecond ?? 0.02) }),
       perAction: el('input', { type: 'number', min: '0', max: '1000', step: '0.5', value: String(battery?.perAction ?? 2) }),
       idlePerSecond: el('input', { type: 'number', min: '0', max: '1000', step: '0.05', value: String(battery?.idlePerSecond ?? 0) }),
     };

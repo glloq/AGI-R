@@ -143,6 +143,8 @@ Partage décidé avec le fil Plan 2D. Ce fil fournit le maillage et l'API (`src/
 
 - Touche **L** : faible (4 m), normale (8 m), forte (11 m), en boucle ; la barre d'état l'annonce. Changer de puissance ne coûte pas d'action.
 - La batterie paie `lampPerSecond` du niveau multiplié par 0,5, 1 ou 2,5 : une lampe forte longtemps oblige à repasser par une borne de recharge.
+- Réponse de greg (2026-12-10) : batterie très longue à vider. `lampPerSecond` par défaut 0,5 → 0,02 (schéma, batterie donnée par une capsule, Réglages niveau) : sur la batterie de 30 de la capsule, lampe normale 25 min, forte 10 min, faible 50 min. Un niveau qui fixe sa valeur la garde.
+- Bouton tactile (réponse 68) : en haut à gauche, il montre la portée (4, 8, 11 m) et passe à la puissance suivante ; un appui sur l'icône de la lampe l'allume.
 - La portée logique (capteurs, marquages) et la lampe dessinée (éclat, portée, plan lointain de l'ombre) suivent la puissance. Elle fait partie de l'état sauvegardé (`body.lampPower`, absent : normale).
 
 ## 10. GR-11 : intérieur des conduits noir (demande de greg via le fil Plan 2D, 2026-12-10)
@@ -159,3 +161,11 @@ Partage décidé avec le fil Plan 2D. Ce fil fournit le maillage et l'API (`src/
 - Chaque étage est rangé dans ses propres rangées de la grille, comme posé à côté des autres (décalage en Z d'un pas égal à la profondeur du plan) ; un point prend l'étage de sa hauteur (à partir de 8 cm sous le sol de l'étage). Pièces sombres, débordements aux portes, bouches de conduits et lampes calculées aux sommets suivent. Une salle d'un étage : pas de décalage.
 - Règle de greg : l'étage du dessus est caché tant que le robot est dessous. Un plan de coupe juste sous le sol de l'étage au-dessus du robot (le plafond de son étage reste), en jeu seulement ; le robot compte comme à l'étage dès 1 m sous son sol (haut de l'escalier). Le plan reste en place sur l'étage du haut (pas de recompilation des shaders en changeant d'étage).
 - Jeu 393,4 → 394,1 ko gz, plafond 395 : la hauteur des étages est recalculée ici plutôt que de charger le module des étages de l'éditeur (4 ko) ; un test garde les deux calculs égaux.
+
+## 12. OP-9 : ouverture du Lab rendue à sa vitesse (lenteur signalée par greg, 2026-12-10)
+
+- Constat de greg : le Lab s'ouvre 2 à 3 fois plus lentement qu'avant ; l'usage reste fluide.
+- Mesure (Complexe, `studio/?page=studio&edit=1`, rendu logiciel, réseau bridé à 20 Mbit/s et 80 ms) : tâches longues 1,7 s au 9 décembre midi, 4,5 s le 10 au matin ; 56 → 72 programmes de shader compilés. Octets réseau inchangés (JS 2,6 Mo, 60 images WebP).
+- Bissection : la marche vient de GR-2 (§ 2, Normal = image de Qualité). L'éditeur, ouvert en Normal, prenait 6 lumières dynamiques, 3 ombres de 1024 px et les reflets, donc bien plus de variantes de shader à compiler avant la première image. Sur un vrai GPU, la compilation de shaders est la partie la plus lente d'une ouverture.
+- Correction : sous la lumière de travail (état par défaut de l'éditeur), la vue prend le budget d'Éco (`View.lookProfile` : lumières, ombres, filtre d'ombre, pas de reflets). Les aperçus « allumé » et « au départ » et le jeu gardent l'image complète du profil ; passer de l'un à l'autre refait le plan d'ombres une fois.
+- Après : tâches longues 2,8 s, 56 programmes. Le reste de l'écart (≈ 1 s en rendu logiciel) vient surtout des 51 affiches de Complexe, dessinées une par une dans l'éditeur (75 → 373 appels de dessin à l'ouverture), coût faible sur un vrai GPU ; en jeu elles restent fusionnées en un dessin.
