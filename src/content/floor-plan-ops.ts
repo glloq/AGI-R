@@ -517,14 +517,14 @@ export function interpretDuct(input: FloorPlanInput, corners: readonly Point[], 
  * passages it crosses are raised to it when needed; the duct keeps its id, place in the list,
  * hatches and teleports.
  */
-export function setDuctLayout(input: FloorPlanInput, id: string, change: { readonly height?: number; readonly elevation?: number; readonly levels?: readonly number[] }): { plan: FloorPlan } | { reason: string } {
+export function setDuctLayout(input: FloorPlanInput, id: string, change: { readonly height?: number; readonly elevation?: number; readonly levels?: readonly number[]; readonly points?: readonly Point[]; readonly fans?: readonly number[] }): { plan: FloorPlan } | { reason: string } {
   const plan = floorPlanSchema.parse(input);
   const index = plan.ducts.findIndex(item => item.id === id);
   const duct = plan.ducts[index];
   if (!duct) return { reason: 'Ce conduit n’existe plus.' };
   const without = { ...plan, ducts: plan.ducts.filter(item => item !== duct) };
-  const made = interpretDuct(without, duct.points, duct.hatch, change.height ?? ductHeight(duct), change.elevation ?? ductElevation(duct), {
-    look: duct.look, light: duct.light, fans: duct.fans,
+  const made = interpretDuct(without, change.points ?? duct.points, duct.hatch, change.height ?? ductHeight(duct), change.elevation ?? ductElevation(duct), {
+    look: duct.look, light: duct.light, fans: change.fans ?? duct.fans,
     // One height for the whole duct clears its heights at the points (PL-14a).
     levels: change.levels ?? (change.elevation === undefined ? duct.levels : undefined),
   });
@@ -533,6 +533,62 @@ export function setDuctLayout(input: FloorPlanInput, id: string, change: { reado
   const ducts = [...plan.ducts];
   ducts[index] = rebuilt;
   return attempt(() => ({ ...made.plan, ducts }));
+}
+
+/**
+ * A point of a duct moved (PL-19): its sides stay along X or Z, so the neighbours of the point
+ * follow it across (a side along X keeps one Z: the neighbour on it takes the new Z).
+ */
+export function moveDuctPoint(input: FloorPlanInput, id: string, index: number, to: Point): { plan: FloorPlan } | { reason: string } {
+  const duct = floorPlanSchema.parse(input).ducts.find(item => item.id === id);
+  if (!duct || !duct.points[index]) return { reason: 'Ce point n’existe plus.' };
+  const from = duct.points[index]!;
+  const points = duct.points.map(point => [point[0], point[1]] as [number, number]);
+  points[index] = [to[0], to[1]];
+  for (const near of [index - 1, index + 1]) {
+    const point = points[near];
+    if (!point) continue;
+    // A side along X (same Z as the point was): the neighbour takes the new Z; along Z, the new X.
+    if (Math.abs(point[1] - from[1]) < 1e-6) point[1] = to[1];
+    else if (Math.abs(point[0] - from[0]) < 1e-6) point[0] = to[0];
+  }
+  return setDuctLayout(input, id, { points });
+}
+
+/** A point added on a side of a duct (PL-19), where it was clicked: the side is cut in two, at the height of its start. */
+export function insertDuctPoint(input: FloorPlanInput, id: string, side: number, at: Point): { plan: FloorPlan; index: number } | { reason: string } {
+  const duct = floorPlanSchema.parse(input).ducts.find(item => item.id === id);
+  const a = duct?.points[side];
+  const b = duct?.points[side + 1];
+  if (!duct || !a || !b) return { reason: 'Ce côté n’existe plus.' };
+  // On the side itself: X or Z of the side, the other from the click, kept off its two ends.
+  const alongX = Math.abs(a[1] - b[1]) < 1e-6;
+  const [low, high] = alongX ? [Math.min(a[0], b[0]), Math.max(a[0], b[0])] : [Math.min(a[1], b[1]), Math.max(a[1], b[1])];
+  const t = Math.min(high - 0.6, Math.max(low + 0.6, alongX ? at[0] : at[1]));
+  if (high - low < 1.2) return { reason: 'Côté trop court pour un point de plus : il faut 60 cm de chaque côté.' };
+  const point: Point = alongX ? [t, a[1]] : [a[0], t];
+  const points = [...duct.points.slice(0, side + 1), point, ...duct.points.slice(side + 1)];
+  const levels = duct.levels ? [...duct.levels.slice(0, side + 1), duct.levels[side]!, ...duct.levels.slice(side + 1)] : undefined;
+  // The fans after the new point move one side on.
+  const fans = duct.fans?.map(item => (item > side ? item + 1 : item));
+  const made = setDuctLayout(input, id, { points, ...(levels ? { levels } : {}), ...(fans ? { fans } : {}) });
+  return 'reason' in made ? made : { plan: made.plan, index: side + 1 };
+}
+
+/** A point taken off a duct (PL-19): an end (the duct is shorter), or a point in a straight line; a bend stays. */
+export function removeDuctPoint(input: FloorPlanInput, id: string, index: number): { plan: FloorPlan } | { reason: string } {
+  const duct = floorPlanSchema.parse(input).ducts.find(item => item.id === id);
+  if (!duct || !duct.points[index]) return { reason: 'Ce point n’existe plus.' };
+  if (duct.points.length <= 2) return { reason: 'Un conduit garde au moins deux points : supprimez le conduit.' };
+  const before = duct.points[index - 1];
+  const after = duct.points[index + 1];
+  if (before && after && Math.abs(before[0] - after[0]) > 1e-6 && Math.abs(before[1] - after[1]) > 1e-6) return { reason: 'Un coin ne se retire pas : déplacez-le, ou retirez un point en ligne droite.' };
+  const points = duct.points.filter((_, at) => at !== index);
+  const levels = duct.levels?.filter((_, at) => at !== index);
+  // Fans: the side that disappears loses its fan, the ones after it move back.
+  const gone = index === 0 ? 0 : index - 1;
+  const fans = duct.fans?.filter(item => item !== gone || (index > 0 && index < duct.points.length - 1)).map(item => (item > gone ? item - 1 : item)).filter(item => item < points.length - 1);
+  return setDuctLayout(input, id, { points, ...(levels ? { levels } : {}), ...(fans ? { fans: [...new Set(fans)] } : {}) });
 }
 
 /** A duct at another inside height (PL-10b-1). */

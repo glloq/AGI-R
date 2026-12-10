@@ -14,7 +14,7 @@ export interface PlanOverlay {
   readonly step: number;
   /** The storey under the one drawn (PL-5): its rooms and walls in watermark, to line walls up. */
   readonly below?: FloorPlan;
-  readonly selection?: { kind: 'room' | 'door' | 'pillar' | 'partition' | 'duct' | 'portal' | 'lamp' | 'stairs'; id: string } | { kind: 'wall'; run: WallRun };
+  readonly selection?: { kind: 'room' | 'door' | 'pillar' | 'partition' | 'duct' | 'portal' | 'lamp' | 'stairs'; id: string; point?: number } | { kind: 'wall'; run: WallRun };
   /** Whether the ceiling lights are drawn (the « Lumière » panel or the lamp tool). */
   readonly lights?: boolean;
   /** The lamp the lamp tool would place under the pointer (green: it may). */
@@ -213,6 +213,20 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
         ctx.lineWidth = 2;
         ctx.strokeRect(x - 2, z - 2, rect.width * view.scale + 4, rect.depth * view.scale + 4);
       }
+    }
+    // The chosen duct's points (PL-19): handles to drag, the chosen one filled.
+    if (chosen) {
+      const pointIndex = overlay.selection?.kind === 'duct' ? overlay.selection.point : undefined;
+      duct.points.forEach((point, index) => {
+        const [px, pz] = at(...point);
+        ctx.beginPath();
+        ctx.arc(px, pz, index === pointIndex ? 7 : 5, 0, Math.PI * 2);
+        ctx.fillStyle = index === pointIndex ? '#f2c68f' : '#10181d';
+        ctx.fill();
+        ctx.strokeStyle = index === pointIndex ? '#ffffff' : '#f2c68f';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      });
     }
     // A raised duct (PL-10b-2): its ramps or stairs at the mouths, lines across the way up, and its height.
     const raiseAt = (x: number, z: number) => roomRaise(roomAt(plan, x, z));
