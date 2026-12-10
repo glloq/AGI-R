@@ -1,0 +1,53 @@
+# 73 — Plateformes (CO-4 suite) et mini-jeux d'énigme (CO-3)
+
+Étude courte, 2026-12-10. Demande de greg (18 h 09) : se concentrer sur la construction du niveau et la rendre **extrêmement simple** ; plateformes d'abord, puis mini-jeux. ZIA est en pause (Z-1, Z-2, Z-3 boîte sur main).
+
+## 1. Principe commun : « une carte = une chose qui marche »
+
+Aujourd'hui, un parcours ou une énigme demande de poser plusieurs pièces, puis de les câbler dans Automatiser. La règle proposée pour CO-4 et CO-3 :
+
+- **une carte du rail** pose un élément **déjà réglé et déjà relié** (plateforme + son trajet, clavier + porte + indice) ;
+- l'inspecteur montre **une seule section** en français simple (« Trajet », « Solution », « Récompense ») ;
+- l'éditeur **montre ce que le robot peut faire** (hauteur et longueur de saut) au lieu de laisser l'auteur deviner ;
+- rien de nouveau dans le moteur quand une pièce existante suffit (léger en ressources).
+
+## 2. Plateformes (CO-4 suite)
+
+Déjà là : famille « Plateformes » (ascenseur, rampe, caillebotis, passerelle de toit), convoyeur (famille Industrie). Le moteur sait déjà **porter le robot** sur un solide animé (`animatedBodies`, `ridesOn`), sauter (8 cm) et faire un saut chargé (jusqu'à 45 cm), tomber (`fall`).
+
+| Lot | Contenu | Coût jeu |
+|---|---|---|
+| **P-1 Aide au saut** | Quand on pose ou déplace une plateforme : marques vert / orange / rouge sur les bords (atteignable à pied, en saut chargé, impossible), et une cote de hauteur et d'écart. Uniquement dans l'éditeur. | 0 |
+| **P-2 Plateforme mobile** | Carte « Plateforme mobile » : l'ascenseur reçoit un axe (`x`, `y`, `z`) ; on règle la fin du trajet en tirant une flèche bleue en 3D (comme les points des tracés). Modes : va-et-vient seul, sur signal, quand le robot monte dessus. | très faible (schéma v87) |
+| **P-3 Pièges simples** | Plancher qui s'effondre après N secondes sous le robot, plateforme qui disparaît sur signal, trou vers le noir (partagé avec PL-23 du fil Plan 2D). Chute → retour au dernier point de reprise. | faible |
+| **P-4 Ressort et toboggan** | Tremplin (saut forcé plus haut que le saut chargé), toboggan (rampe glissante : le robot ne peut pas remonter), tapis roulant posé au sol dans « Plateformes ». | faible |
+| **P-5 Parcours en un clic** | Cartes d'assemblages : « escalier de plateformes », « pont mobile au-dessus d'un trou », « salle de sauts ». Pose un groupe déjà réglé, modifiable ensuite. | 0 (contenu) |
+
+**Reco** : P-1 d'abord (le plus utile pour « simple », coût nul), puis P-2, P-3, P-4, P-5. Adapter Complexe à chaque lot : une petite salle de parcours (crash test).
+
+## 3. Mini-jeux d'énigme (CO-3)
+
+Le moteur a déjà les pièces : `keypad`, `sequence`, `selector`, `gear`, `push-block` + `zone`, `projector` / `mirror` / `receiver`, portes logiques (`and`, `or`, `not`, `xor`), `counter`, `timed-button`. Ce qui manque, c'est la carte « énigme » qui pose tout relié, et une récompense en un choix.
+
+| Lot | Énigme | Pièces existantes |
+|---|---|---|
+| **E-1 Code** | Clavier + porte + indice (affiche, note ou écran) ; la solution se règle dans l'inspecteur. | keypad, door, decal |
+| **E-2 Boutons dans l'ordre** | 3 à 6 boutons, ordre au choix ; erreur = tout se remet à zéro. | sequence, step-button |
+| **E-3 Pousser à sa place** | Caisse + case cible au sol ; plusieurs caisses possibles. | push-block, zone |
+| **E-4 Rayon sur récepteur** | Projecteur, miroirs à tourner, récepteur. | projector, mirror, receiver |
+| **E-5 Engrenages** | Chaîne d'engrenages à compléter pour faire tourner une sortie. | gear |
+| **E-6 Circuit logique** | Leviers + portes logiques visibles au mur ; bonne combinaison = ouverture. | lever, and/or/not |
+| **E-7 Vue de dessus** | Pièces sur grille à placer/tourner dans une vue 2D dédiée. Seul lot qui demande une nouvelle interface de jeu. | nouveau |
+
+Chaque énigme a une **récompense** choisie en une liste : ouvrir une porte, allumer une lumière, activer une plateforme, donner un objet. **Reco** : E-1, E-2, E-3 en premier (le plus simple à poser et à tester), E-7 en dernier.
+
+## 4. Questions à valider (130–137)
+
+- **130** Ordre : P-1 → P-5, puis E-1 → E-7 ? (reco : oui)
+- **131** Chute dans un trou ou hors d'une plateforme : retour au dernier point de reprise (reco), ou fin de partie « déconnexion » au choix de l'auteur ?
+- **132** Plateforme mobile : trajet en ligne droite entre 2 points (reco, simple), ou plusieurs points ?
+- **133** Plancher qui s'effondre : revient tout seul après quelques secondes (reco), ou reste tombé ?
+- **134** Tremplin : hauteur réglable par l'auteur (reco : 3 valeurs, 0,5 / 1 / 1,5 m) ?
+- **135** Énigme ratée : remise à zéro immédiate (reco), ou nombre d'essais limité au choix ?
+- **136** Indice d'un code : posé automatiquement près du clavier (reco), ou l'auteur le place où il veut ?
+- **137** Mini-jeux en vue de dessus (E-7) : le gardez-vous pour plus tard (reco), ou en priorité ?
