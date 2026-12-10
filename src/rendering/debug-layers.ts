@@ -70,8 +70,13 @@ export function opticLines(world: World): number[] {
 type Vec3 = readonly [number, number, number];
 
 /** The 12 edges of a box, as line segment pairs. */
-export function boxEdges([x, y, z]: Vec3, [w, h, d]: Vec3): number[] {
-  const corner = (i: number) => [x + (i & 1 ? w : -w) / 2, y + (i & 2 ? h : -h) / 2, z + (i & 4 ? d : -d) / 2];
+export function boxEdges([x, y, z]: Vec3, [w, h, d]: Vec3, yaw = 0): number[] {
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  // Turned about the vertical like Three.js `rotation.y`: local x along (c, −s), local z along (s, c).
+  const corner = (i: number) => {
+    const lx = (i & 1 ? w : -w) / 2, lz = (i & 4 ? d : -d) / 2;
+    return [x + lx * c + lz * s, y + (i & 2 ? h : -h) / 2, z - lx * s + lz * c];
+  };
   const edges = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
   return edges.flatMap(([a, b]) => [...corner(a!), ...corner(b!)]);
 }
@@ -246,14 +251,15 @@ export class DebugOverlay {
       const colour = (entity: Entity) => TIER_COLOURS[tiers.get(entity.id) ?? 'one'];
       // Objects without collision are drawn too (grey), where the room puts them.
       const loose = world.room.entities.filter(entity => tiers.get(entity.id) === 'none');
-      const boxes = [...solids, ...loose].map(entity => ({ at: world.position(entity) as Vec3, size: entity.size as Vec3, colour: colour(entity) }));
-      const signature = boxes.map(({ at }) => at.map(value => value.toFixed(3)).join(',')).join('|');
+      // A pushed block that pivoted is drawn turned, as the engine tests it (ADR 0151).
+      const boxes = [...solids, ...loose].map(entity => ({ at: world.position(entity) as Vec3, size: entity.size as Vec3, yaw: world.blockAngle(entity), colour: colour(entity) }));
+      const signature = boxes.map(({ at, yaw }) => `${at.map(value => value.toFixed(3)).join(',')},${yaw.toFixed(3)}`).join('|');
       if (signature !== this.signature) {
         this.signature = signature;
         const positions: number[] = [];
         const colors: number[] = [];
-        for (const { at, size, colour } of boxes) {
-          const edges = boxEdges(at, size);
+        for (const { at, size, yaw, colour } of boxes) {
+          const edges = boxEdges(at, size, yaw);
           positions.push(...edges);
           for (let vertex = 0; vertex < edges.length / 3; vertex++) colors.push(...colour);
         }

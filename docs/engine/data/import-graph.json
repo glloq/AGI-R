@@ -1,11 +1,11 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
  "modules": 549,
- "lines": 132077,
+ "lines": 132125,
  "edges": {
   "static": 1710,
-  "type": 568,
-  "dynamic": 161
+  "type": 570,
+  "dynamic": 162
  },
  "folders": [
   {
@@ -31,7 +31,7 @@
   {
    "folder": "core",
    "modules": 11,
-   "lines": 1166
+   "lines": 1186
   },
   {
    "folder": "geometry",
@@ -46,12 +46,12 @@
   {
    "folder": "rendering",
    "modules": 109,
-   "lines": 29062
+   "lines": 29070
   },
   {
    "folder": "runtime",
    "modules": 62,
-   "lines": 15303
+   "lines": 15323
   }
  ],
  "folderEdges": [
@@ -215,8 +215,8 @@
  "largest": [
   {
    "file": "runtime/world.ts",
-   "lines": 3240,
-   "fanOut": 53,
+   "lines": 3242,
+   "fanOut": 52,
    "fanIn": 6
   },
   {
@@ -307,7 +307,7 @@
    "file": "runtime/animation/engine.ts",
    "lines": 980,
    "fanOut": 3,
-   "fanIn": 2
+   "fanIn": 3
   },
   {
    "file": "content/terminals.ts",
@@ -584,6 +584,7 @@
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-8.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-9.ts",
   "rendering/view.ts ⇢ rendering/debug-layers.ts",
+  "runtime/families.ts ⇢ runtime/animation/engine.ts",
   "runtime/families.ts ⇢ runtime/push-blocks.ts",
   "runtime/families.ts ⇢ runtime/terminals.ts",
   "runtime/journey.ts ⇢ runtime/checkpoint-legacy.ts",
@@ -591,8 +592,8 @@
  ],
  "reach": {
   "game": {
-   "modules": 192,
-   "lines": 38689,
+   "modules": 190,
+   "lines": 37381,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -740,9 +741,7 @@
     "rendering/view.ts",
     "rendering/wall-finish.ts",
     "runtime/affordance.ts",
-    "runtime/animation/compile.ts",
     "runtime/animation/conveyors.ts",
-    "runtime/animation/engine.ts",
     "runtime/announcements.ts",
     "runtime/capabilities.ts",
     "runtime/capsules.ts",
@@ -790,8 +789,8 @@
    ]
   },
   "player": {
-   "modules": 194,
-   "lines": 41199,
+   "modules": 192,
+   "lines": 39891,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -941,9 +940,7 @@
     "rendering/view.ts",
     "rendering/wall-finish.ts",
     "runtime/affordance.ts",
-    "runtime/animation/compile.ts",
     "runtime/animation/conveyors.ts",
-    "runtime/animation/engine.ts",
     "runtime/announcements.ts",
     "runtime/capabilities.ts",
     "runtime/capsules.ts",
@@ -991,8 +988,8 @@
    ]
   },
   "lab": {
-   "modules": 204,
-   "lines": 43492,
+   "modules": 202,
+   "lines": 42184,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1154,9 +1151,7 @@
     "rendering/view.ts",
     "rendering/wall-finish.ts",
     "runtime/affordance.ts",
-    "runtime/animation/compile.ts",
     "runtime/animation/conveyors.ts",
-    "runtime/animation/engine.ts",
     "runtime/announcements.ts",
     "runtime/capabilities.ts",
     "runtime/capsules.ts",
@@ -1290,8 +1285,8 @@
    ]
   },
   "benchmark": {
-   "modules": 176,
-   "lines": 37309,
+   "modules": 174,
+   "lines": 36001,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1425,9 +1420,7 @@
     "rendering/view.ts",
     "rendering/wall-finish.ts",
     "runtime/affordance.ts",
-    "runtime/animation/compile.ts",
     "runtime/animation/conveyors.ts",
-    "runtime/animation/engine.ts",
     "runtime/announcements.ts",
     "runtime/capabilities.ts",
     "runtime/capsules.ts",
@@ -1473,8 +1466,8 @@
    ]
   },
   "session": {
-   "modules": 172,
-   "lines": 36720,
+   "modules": 170,
+   "lines": 35412,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1604,9 +1597,7 @@
     "rendering/view.ts",
     "rendering/wall-finish.ts",
     "runtime/affordance.ts",
-    "runtime/animation/compile.ts",
     "runtime/animation/conveyors.ts",
-    "runtime/animation/engine.ts",
     "runtime/announcements.ts",
     "runtime/capabilities.ts",
     "runtime/capsules.ts",
@@ -13122,6 +13113,10 @@
     {
      "to": "runtime/push-blocks.ts",
      "kind": "static"
+    },
+    {
+     "to": "runtime/animation/engine.ts",
+     "kind": "static"
     }
    ]
   },
@@ -13137,11 +13132,19 @@
      "kind": "type"
     },
     {
+     "to": "runtime/animation/engine.ts",
+     "kind": "type"
+    },
+    {
      "to": "runtime/terminals.ts",
      "kind": "dynamic"
     },
     {
      "to": "runtime/push-blocks.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "runtime/animation/engine.ts",
      "kind": "dynamic"
     }
    ]
@@ -13888,7 +13891,7 @@
     },
     {
      "to": "runtime/animation/engine.ts",
-     "kind": "static"
+     "kind": "type"
     },
     {
      "to": "runtime/animation/conveyors.ts",

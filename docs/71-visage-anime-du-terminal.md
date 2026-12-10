@@ -43,7 +43,7 @@ Décision : reprendre le **moteur de mouvement** et le **vocabulaire** du V9D, r
   - Programme : `faceReactions` (connexion, message reçu, commande inconnue, indice, départ : une expression ou un geste quand la réponse n'en donne pas) et `spontaneous` (gestes tirés au hasard dans la liste de l'auteur, environ toutes les N secondes, jamais dans les 3 s qui suivent une demande du programme). Le tirage dépend seulement du temps du monde (`runtime/face-track.ts`) : le simulateur du Lab, les rejeux et le jeu voient les mêmes gestes, sans état à sauvegarder.
   - Moteur : l'instant de chaque demande de visage est gardé (`faceAt`, instantané rétrocompatible).
   - Atelier « Terminaux », section **Apparence**, pli « Visage : réactions et gestes spontanés » : aperçu animé (même mouvement et même peintre que l'écran du jeu, ne dessine que pendant un mouvement), « Essayer » et « Rejouer », une réaction par événement, cases des gestes spontanés et intervalle. Chaque choix se joue dans l'aperçu.
-  - Poids : jeu 409,7 → 410,9 ko gz mesurés sur main au moment de la fusion (noms des gestes et des expressions dans le schéma) ; plafond 410 → 411 (ADR 0155) ; à la demande : visage 2,7 ko, gestes 1,8 ko.
+  - Poids : jeu 401,9 → 403,3 ko gz mesurés sur main au moment de la fusion (noms des gestes et des expressions dans le schéma, +1,4) ; plafond 403 → 404 (ADR 0155) ; à la demande : visage 2,7 ko, gestes 1,8 ko.
 - **TF-3** : regard vers le robot, pannes avec leurs effets CRT (textes « ERR », bandes, sous-tension), démarrage et extinction animés, tri des expressions avec greg.
 
 ## 6. Questions ouvertes (posées à greg)

@@ -378,8 +378,8 @@ export class ContactShadows {
   }
 
   /**
-   * Places the moving patches under their objects (`bottom`: centre x, bottom y, centre z);
-   * returns whether one changed.
+   * Places the moving patches under their objects (`bottom`: centre x, bottom y, centre z, and the
+   * turn about the vertical of a pushed block that pivoted, ADR 0151); returns whether one changed.
    */
   moveMovers(bottom: (id: string) => readonly number[] | undefined) {
     let changed = false;
@@ -388,8 +388,10 @@ export class ContactShadows {
       if (!at) continue;
       const opacity = mover.rests ? mover.opacity : moverOpacity(mover.opacity, at[1]! - mover.rest);
       const y = (mover.rests ? at[1]! : mover.support) + LIFT;
-      if (mesh.position.x !== at[0] || mesh.position.y !== y || mesh.position.z !== at[2] || mesh.material.uniforms.opacity!.value !== opacity) changed = true;
+      const yaw = at[3] ?? 0;
+      if (mesh.position.x !== at[0] || mesh.position.y !== y || mesh.position.z !== at[2] || mesh.rotation.y !== yaw || mesh.material.uniforms.opacity!.value !== opacity) changed = true;
       mesh.position.set(at[0]!, y, at[2]!);
+      mesh.rotation.y = yaw;
       mesh.material.uniforms.opacity!.value = opacity;
       mesh.visible = opacity > 0.01;
     }

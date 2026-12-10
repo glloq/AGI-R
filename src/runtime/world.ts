@@ -12,7 +12,7 @@ import { PUSH_SPEED } from './push-limits';
 import type { BoxContact } from './boxes2d';
 import { robotDimensions } from './robot';
 import { TICK_SECONDS } from '../core/clock';
-import { AnimationEngine, type AnimationHost } from './animation/engine';
+import type { AnimationEngine, AnimationHost } from './animation/engine';
 import { Conveyors } from './animation/conveyors';
 import { Speakers } from './announcements';
 import { Cameras, Printers } from './surveillance';
@@ -34,7 +34,7 @@ import { defaultPositions, positionAt } from '../content/positions';
 import { hasOptics, opticalScene, type OpticalElement } from './optics/elements';
 import { followRay, photoProjections, lights as photoLights, projectorFrame, type PhotoScene, type ProjectorFrame, type VirtualProjector } from './optics/photo-path';
 import { traceOptics, type OpticalResult } from './optics/trace';
-import { intersectBox } from '../core/segment';
+import { intersectTurnedBox } from '../core/segment';
 import { CommandBus, EventBus } from '../core/bus';
 import { SandboxCheck, type ExpectedSignal } from '../core/sandbox-check';
 import { currentRoomSchema, ports, type Entity, type Mechanism, type Room } from '../content/room';
@@ -474,7 +474,8 @@ export class World {
     const made = this.reactionClips?.clips.length ? this.reactionClips : undefined;
     const animations = made ? { clips: [...(this.room.animations?.clips ?? []), ...made.clips], cameras: [...(this.room.animations?.cameras ?? []), ...made.cameras] } : this.room.animations;
     const usesAnimation = animations !== undefined && (animations.clips.length > 0 || animations.cameras.length > 0);
-    this.animation = usesAnimation ? new AnimationEngine(animations, this.room.entities, this.animationHost()) : undefined;
+    // Its engine is a family loaded on demand (lot OP-6): `familiesOf` asks for it with animations or reactions.
+    this.animation = usesAnimation ? new (family('animation'))(animations, this.room.entities, this.animationHost()) : undefined;
     for (const id of this.animation?.offsets.keys() ?? []) this.animatedBodies.set(id, this.bodies.filter(body => body.id === id));
     this.elevators = new Elevators(this.room.entities);
     for (const link of links) {
@@ -1649,7 +1650,7 @@ export class World {
       const value = direct.get(id);
       const offset = this.gripper.angle(id, this.heading);
       return offset ? Number(value ?? 0) + offset : value;
-    }, entity => this.position(entity, direct), this.gripper.held, (id, port) => this.inputValue(id, port, direct));
+    }, entity => this.position(entity, direct), this.gripper.held, (id, port) => this.inputValue(id, port, direct), entity => this.blocks.angle(entity));
     this.optics = traceOptics(scene.elements, scene.sources);
     this.photoOptics = scene.elements.filter(element => ['mirror', 'lens', 'filter', 'splitter', 'prism'].includes(element.kind)) as typeof this.photoOptics;
     this.apertures = scene.elements.filter(element => element.kind === 'aperture') as typeof this.apertures;
@@ -2709,7 +2710,8 @@ export class World {
     let fraction = 1;
     for (const entity of this.layers[layer]) {
       if (entity.id === ignored || (Array.isArray(ignored) && ignored.includes(entity.id))) continue;
-      const contact = intersectBox(start, end, this.where(entity), entity.size, margin);
+      // A pushed block that pivoted stops a sight line where its turned box is (ADR 0151).
+      const contact = intersectTurnedBox(start, end, this.where(entity), entity.size, this.blocks.angle(entity), margin);
       if (contact !== null) fraction = Math.min(fraction, contact);
     }
     return fraction;

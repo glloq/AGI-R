@@ -2,8 +2,8 @@
 
 Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers source (pas de la documentation). Ne pas modifier à la main.
 
-- 549 modules TypeScript, 132077 lignes.
-- Arêtes entre modules : 1710 statiques, 161 dynamiques (`import()`), 568 de types seuls (effacées au build).
+- 549 modules TypeScript, 132125 lignes.
+- Arêtes entre modules : 1710 statiques, 162 dynamiques (`import()`), 570 de types seuls (effacées au build).
 - Cycles d’imports statiques : **0**.
 - Frontières de couches franchies : **0**.
 
@@ -15,11 +15,11 @@ flowchart LR
   apps["apps<br/>159 modules · 47133 lignes"]
   audio["audio<br/>2 modules · 209 lignes"]
   content["content<br/>171 modules · 34179 lignes"]
-  core["core<br/>11 modules · 1166 lignes"]
+  core["core<br/>11 modules · 1186 lignes"]
   geometry["geometry<br/>13 modules · 3834 lignes"]
   loading["loading<br/>20 modules · 1102 lignes"]
-  rendering["rendering<br/>109 modules · 29062 lignes"]
-  runtime["runtime<br/>62 modules · 15303 lignes"]
+  rendering["rendering<br/>109 modules · 29070 lignes"]
+  runtime["runtime<br/>62 modules · 15323 lignes"]
   racine -->|1 · 7 dyn.| apps
   racine -->|4 · 1 dyn.| loading
   apps -->|3| audio
@@ -75,19 +75,19 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 
 | Entrée | Fichier | Modules | Lignes | Atteint three |
 |---|---|---|---|---|
-| game | `game.ts` | 192 | 38689 | oui |
-| player | `apps/play.ts` | 194 | 41199 | oui |
-| lab | `apps/lab.ts` | 204 | 43492 | oui |
+| game | `game.ts` | 190 | 37381 | oui |
+| player | `apps/play.ts` | 192 | 39891 | oui |
+| lab | `apps/lab.ts` | 202 | 42184 | oui |
 | studio2d | `apps/studio.ts` | 81 | 18862 | oui |
-| benchmark | `apps/benchmark.ts` | 176 | 37309 | oui |
-| session | `apps/session.ts` | 172 | 36720 | oui |
+| benchmark | `apps/benchmark.ts` | 174 | 36001 | oui |
+| session | `apps/session.ts` | 170 | 35412 | oui |
 | boot | `main.ts` | 6 | 408 | non |
 
 ## Modules les plus gros
 
 | Fichier | Lignes | Imports sortants | Importé par |
 |---|---|---|---|
-| `runtime/world.ts` | 3240 | 53 | 6 |
+| `runtime/world.ts` | 3242 | 52 | 6 |
 | `rendering/kit/assets.ts` | 2645 | 5 | 2 |
 | `apps/mesh-editor/model.ts` | 2436 | 17 | 3 |
 | `rendering/view.ts` | 2016 | 54 | 1 |
@@ -102,7 +102,7 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | `apps/floor-plan-dialog.ts` | 1300 | 17 | 1 |
 | `apps/automation-editor/index.ts` | 1234 | 23 | 1 |
 | `apps/mesh-editor/viewport.ts` | 1192 | 12 | 1 |
-| `runtime/animation/engine.ts` | 980 | 3 | 2 |
+| `runtime/animation/engine.ts` | 980 | 3 | 3 |
 | `content/terminals.ts` | 957 | 6 | 21 |
 | `content/floor-plan-ducts.ts` | 937 | 1 | 6 |
 | `content/asset-kit.ts` | 926 | 0 | 29 |
@@ -141,7 +141,7 @@ Aucun.
 
 Aucune.
 
-## Imports dynamiques (161)
+## Imports dynamiques (162)
 
 - `apps/active-kit.ts ⇢ rendering/kit/pack.ts`
 - `apps/active-kit.ts ⇢ rendering/kit/pack.ts`
@@ -300,6 +300,7 @@ Aucune.
 - `rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-8.ts`
 - `rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-9.ts`
 - `rendering/view.ts ⇢ rendering/debug-layers.ts`
+- `runtime/families.ts ⇢ runtime/animation/engine.ts`
 - `runtime/families.ts ⇢ runtime/push-blocks.ts`
 - `runtime/families.ts ⇢ runtime/terminals.ts`
 - `runtime/journey.ts ⇢ runtime/checkpoint-legacy.ts`

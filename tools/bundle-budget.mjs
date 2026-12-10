@@ -38,11 +38,13 @@ const DIST = 'dist';
  *   their size in the world, on pages of 16 (411.1 measured).
  * 412 → 410: ADR 0151 (pushed blocks that pivot, docs/70); the blocks and weight plates become a family
  *   loaded only for a visit that has them (409.3 measured).
- * 410 → 411: ADR 0155 (animated console face, lots TF-1 and TF-2, docs/71): schema v82 with ten console expressions
+ * 410 → 403: lot OP-6 (docs/61), the engine of animations and reactions is a family loaded on demand
+ *   (401.9 measured).
+ * 403 → 404: ADR 0155 (animated console face, lots TF-1 and TF-2, docs/71): schema v82 with ten console expressions
  *   and the names of the 35 face gestures; the motion, the gestures' steps and the Lab preview load on demand
- *   (409.7 measured on main, 410.9 with them).
+ *   (403.3 measured with OP-6).
  */
-export const GAME_BUDGET = { target: 350, ceiling: 411 };
+export const GAME_BUDGET = { target: 350, ceiling: 404 };
 
 const gz = path => gzipSync(readFileSync(path), { level: 9 }).byteLength;
 const kb = bytes => Math.round(bytes / 102.4) / 10;

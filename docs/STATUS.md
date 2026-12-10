@@ -8,7 +8,7 @@ Branche `claude/project-thread-cxvzfa`. Demande de greg (réponses : 5 images/s,
 
 - Schéma **v82** (v78 à v81 pris par d’autres lots entre-temps) : 10 expressions du V9D, 35 gestes (`gesture-…`) partout où une expression se choisit, `terminals[].faceReactions`, `terminals[].spontaneous`. Migration sans transformation ; salles livrées et fixtures passées en v82.
 - `content/face-gestures.ts` (étapes, à la demande), `content/gesture-ids.ts` (noms, dans le schéma), `runtime/face-track.ts` (étape en cours, tirage spontané déterministe), `TerminalEngine.faceAt` et réactions aux événements, `consoleScreen` nomme le geste, `apps/terminal-editor/face-preview.ts` et pli « Visage » de la section Apparence.
-- Mesure : jeu 409,7 → 410,9 ko gz (plafond 410 → 411, ADR 0155) ; à la demande : visage 2,7 ko, gestes 1,8 ko.
+- Mesure : jeu 401,9 → 403,3 ko gz (plafond 403 → 404, ADR 0155) ; à la demande : visage 2,7 ko, gestes 1,8 ko.
 - Tests : `tests/face-gestures.test.ts` (6), `tests/face-motion.test.ts` (7), unitaires en entier (288 fichiers, 3 691 réussis) ; navigateur `tests/e2e/terminal-face.spec.ts` (module chargé à la demande, écran au repos, aperçu, réactions et gestes spontanés réglés).
 
 ## Lot TF-1 : visage animé de la console, repris du prototype V9D (2026-12-09)
@@ -21,6 +21,17 @@ Branche `claude/project-thread-cxvzfa`. Demande de greg ; [docs/71](71-visage-an
 - `content/face-poses.ts` (pose continue de chaque visage), `runtime/face-motion.ts` (mouvement pur du temps du monde : glissement 0,45 s, clignement sur le visage courant, bouche de parole sous les yeux de l'expression, symboles en fondu, 5 images/s comptées depuis chaque mouvement), `rendering/console/motion-painter.ts`, chargés à la demande par `ConsoleScreen` (`motion.ts`). `View.consoleKey` inclut l'étape d'animation ; au repos, aucune image.
 - Mesure (TF-1 seul, avant la fusion de main) : jeu 410,1 → 410,4 ko gz, module à la demande 2,0 ko gz.
 - Pas de changement de schéma. Prochains lots : TF-2 (réactions réglables dans l'atelier Terminal, nouvelles expressions, schéma), TF-3 (spontané, regard, pannes).
+
+## OP-6 : moteur des animations chargé à la demande ; test T10 stable (2026-12-10)
+
+- Le moteur des animations et des réactions devient une famille chargée à la demande (`runtime/families.ts`, `animation`) : demandé par une salle qui a des clips, des caméras ou des réactions. JavaScript initial du jeu 409,7 → 401,9 ko gz, plafond 403.
+- Test T10 (humeur dans le noir, `robot-mood.spec.ts`) : avec la lampe, le robot roule jusqu'à la partie sombre (attente d'une position) au lieu d'une durée fixe, trop courte sur les runners lents.
+- Vérifications : typecheck, lint, unitaires en entier, graphe des imports ; navigateur : joueur, campagne, éditeur d'animation (25), T10 trois fois.
+
+## Caisse tournée : lumière, ombre et vue des collisions (2026-12-10)
+
+- Réponse de greg (question 43) à la limite de l'ADR 0151 : un faisceau et une ligne de vue s'arrêtent sur la boîte tournée d'une caisse qui a pivoté ; son ombre douce et ses arêtes dans la vue des collisions tournent avec elle. Les projections de photos testent encore la boîte alignée.
+- **Vérifications** : typecheck, lint, unitaires en entier (3 724 réussis, dont `tests/turned-blocks.test.ts`) ; budget 409,4 ko ; navigateur ciblé (vue des collisions, poussée, optique, ombres) : 14 réussis.
 
 ## GR-10 : puissance de la lampe au choix du joueur (2026-12-10)
 
