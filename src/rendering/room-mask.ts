@@ -129,7 +129,7 @@ export function ductBoxes(entities: readonly Piece[]): DuctDarkBox[] {
  * that open neither on another side nor on a solid piece of the duct (a cap), with the hatch
  * that shuts it, if any.
  */
-export function ductSpills(plan: Pick<FloorPlan, 'rooms'>, entities: readonly Piece[], dark: readonly boolean[] = []): DuctSpill[] {
+export function ductSpills(plan: Pick<FloorPlan, 'rooms'>, entities: readonly Piece[], dark: readonly boolean[] = [], fold: StoreyFold = FLAT): DuctSpill[] {
   const tints = roomTints(plan, dark);
   const zones = entities.filter(item => item.mechanism?.type === 'zone' && item.mechanism.duct && ZONE.test(item.id));
   const boxes = ductBoxes(entities);
@@ -149,7 +149,7 @@ export function ductSpills(plan: Pick<FloorPlan, 'rooms'>, entities: readonly Pi
       const [cx, cz] = step(0.025);
       if (pieces.some(item => item.solid !== false && !/-(zone|hatch|light|ramp)-\d+$/.test(item.id) && within(boxOf(item), cx, y, cz))) return [];
       const [rx, rz] = step(0.4);
-      const room = plan.rooms.findIndex(item => inRoom(item, rx, rz));
+      const room = plan.rooms.findIndex(item => roomStorey(item) === storeyAt(fold, y) && inRoom(item, rx, rz));
       const tint = room < 0 ? [1, 1, 1] as const : tints[room]!;
       if (luma(tint) < 0.02) return [];
       const hatch = pieces.find(item => /-hatch-\d+$/.test(item.id) && Math.hypot(item.position[0] - x, item.position[2] - z) < 0.3);
@@ -175,19 +175,20 @@ export interface Spill {
 }
 
 /** The openings of a plan between two rooms of different light (pure). */
-export function spills(plan: Pick<FloorPlan, 'rooms' | 'doors'>, dark: readonly boolean[] = []): Spill[] {
+export function spills(plan: Pick<FloorPlan, 'rooms' | 'doors'>, dark: readonly boolean[] = [], fold: StoreyFold = FLAT): Spill[] {
   const tints = roomTints(plan, dark);
-  const roomAt = (x: number, z: number) => plan.rooms.findIndex(room => inRoom(room, x, z));
+  const roomAt = (x: number, z: number, storey: number) => plan.rooms.findIndex(room => roomStorey(room) === storey && inRoom(room, x, z));
   const found: Spill[] = [];
   for (const door of plan.doors ?? []) {
-    // The two sides: a little across the opening, whichever wall it is in.
-    const sides = [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].map(([dx, dz]) => roomAt(door.x + dx!, door.z + dz!)).filter(index => index >= 0);
+    // The two sides: a little across the opening, whichever wall it is in, on its storey.
+    const storey = roomStorey(door);
+    const sides = [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].map(([dx, dz]) => roomAt(door.x + dx!, door.z + dz!, storey)).filter(index => index >= 0);
     const rooms = [...new Set(sides)];
     if (rooms.length !== 2) continue;
     const [a, b] = rooms.map(index => tints[index]!) as [readonly [number, number, number], readonly [number, number, number]];
     if (Math.abs(luma(a) - luma(b)) < 0.1) continue;
     const kind = door.kind ?? 'passage';
-    found.push({ x: door.x, z: door.z, tint: luma(a) > luma(b) ? a : b, ...(kind === 'door' || kind === 'sliding' ? { leaf: `plan-door-${door.id}` } : {}) });
+    found.push({ x: door.x, z: door.z + storey * fold.stride, tint: luma(a) > luma(b) ? a : b, ...(kind === 'door' || kind === 'sliding' ? { leaf: `plan-door-${door.id}` } : {}) });
     if (found.length === MAX_SPILLS) break;
   }
   return found;
@@ -197,9 +198,9 @@ export function spills(plan: Pick<FloorPlan, 'rooms' | 'doors'>, dark: readonly 
 const tinted = (plan: Pick<FloorPlan, 'rooms'>, dark: readonly boolean[]) =>
   plan.rooms.flatMap((room, index) => dark[index] || room.light ? roomRects(room).map(item => ({ item, room })) : []).slice(0, MAX_DARK_RECTS);
 
-/** The rectangles of the dark rooms of a plan, as centre and half size on the ground (x, z, hx, hz), flat. */
-export function darkRects(plan: Pick<FloorPlan, 'rooms'>, dark: readonly boolean[] = []) {
-  return tinted(plan, dark).flatMap(({ item }) => [item.x + item.width / 2, item.z + item.depth / 2, item.width / 2, item.depth / 2]);
+/** The rectangles of the dark rooms of a plan, as centre and half size on the ground (x, z, hx, hz), flat; each storey moved by `fold`. */
+export function darkRects(plan: Pick<FloorPlan, 'rooms'>, dark: readonly boolean[] = [], fold: StoreyFold = FLAT) {
+  return tinted(plan, dark).flatMap(({ item, room }) => [item.x + item.width / 2, item.z + item.depth / 2 + roomStorey(room) * fold.stride, item.width / 2, item.depth / 2]);
 }
 
 /**
@@ -270,44 +271,90 @@ export interface RoomGrid {
   readonly rows: number;
   /** Room index + 1 per cell, row by row along Z (0: outside every room). */
   readonly data: Uint8Array;
+  /** The storeys (lot GR-12): `foldZ`. */
+  readonly fold: StoreyFold;
 }
 
+/**
+ * A plan of several storeys (PL-5) has rooms over rooms: the grid, the dark rectangles and the
+ * openings are kept apart by moving each storey along Z by `stride` (the depth of the plan), as
+ * if the storeys lay side by side on the ground (lot GR-12, docs/61 § 11). `levels`: the height
+ * from which a point is on storey 1, 2 (its floor, less a little: the ceiling under it stays below).
+ */
+export interface StoreyFold {
+  readonly levels: readonly number[];
+  readonly stride: number;
+}
+export const FLAT: StoreyFold = { levels: [], stride: 0 };
+/** How far under its floor a storey begins (m): between the ceiling below (−0.16) and the floor (0). */
+export const STOREY_SLACK = 0.08;
+/** The storey of a height. */
+export const storeyAt = (fold: StoreyFold, y: number) => fold.levels.reduce((count, level) => count + (y >= level ? 1 : 0), 0);
+/** Z of a point moved to its storey's place. */
+export const foldZ = (fold: StoreyFold, y: number, z: number) => z + storeyAt(fold, y) * fold.stride;
+/** How far under the floor of a storey the robot counts as on it (m): the top of the stairs. */
+export const STOREY_REACH = 1;
+/**
+ * Height of the floor of a storey: \`storeyElevation\` of floor-plan-storeys.ts (each storey on
+ * the ceiling of the one under it, its tallest room, a 15 cm slab and 1 cm), written again here
+ * so that the game does not load that module of the editor (4 ko); a test keeps them equal.
+ */
+export function storeyFloor(plan: Storeyed, storey: number) {
+  let elevation = 0;
+  for (let below = 0; below < storey; below++) {
+    const height = plan.height ?? 2.6;
+    elevation += Math.max(height, ...plan.rooms.filter(room => roomStorey(room) === below).map(room => (room.height ?? height) + (room.raise ?? 0))) + 0.16;
+  }
+  return Math.round(elevation * 10000) / 10000;
+}
+const roomStorey = (room: { readonly storey?: number | undefined }) => room.storey ?? 0;
+type Storeyed = Pick<FloorPlan, 'rooms'> & Partial<Pick<FloorPlan, 'storeys' | 'height'>>;
+
 /** The room grid of a floor plan (pure). */
-export function roomGrid(plan: Pick<FloorPlan, 'rooms'>, ducts: readonly DuctDarkBox[] = []): RoomGrid {
+export function roomGrid(plan: Storeyed, ducts: readonly DuctDarkBox[] = []): RoomGrid {
   const rects = plan.rooms.flatMap(roomRects);
   const x = Math.min(...rects.map(item => item.x)) - 0.5;
   const z = Math.min(...rects.map(item => item.z)) - 0.5;
   const width = Math.max(...rects.map(item => item.x + item.width)) + 0.5 - x;
   const depth = Math.max(...rects.map(item => item.z + item.depth)) + 0.5 - z;
-  const cell = Math.max(CELL, width / MAX_TEXELS, depth / MAX_TEXELS);
+  // Each storey below the one above it, in rows of its own (lot GR-12).
+  const storeys = Math.max(1, plan.storeys?.length ?? 1, ...plan.rooms.map(room => roomStorey(room) + 1));
+  const cell = Math.max(CELL, width / MAX_TEXELS, depth * storeys / MAX_TEXELS);
   const columns = Math.ceil(width / cell);
-  const rows = Math.ceil(depth / cell);
+  const each = Math.ceil(depth / cell);
+  const rows = each * storeys;
+  const fold: StoreyFold = storeys > 1 ? {
+    stride: each * cell,
+    levels: Array.from({ length: storeys - 1 }, (_, index) => storeyFloor(plan, index + 1) - STOREY_SLACK),
+  } : FLAT;
   const data = new Uint8Array(columns * rows);
   plan.rooms.forEach((room, index) => {
+    const shift = roomStorey(room) * fold.stride;
     for (const item of roomRects(room)) {
       // Cells whose centre lies in the rectangle.
       const c0 = Math.max(0, Math.round((item.x - x) / cell));
       const c1 = Math.min(columns, Math.round((item.x + item.width - x) / cell));
-      const r0 = Math.max(0, Math.round((item.z - z) / cell));
-      const r1 = Math.min(rows, Math.round((item.z + item.depth - z) / cell));
+      const r0 = Math.max(0, Math.round((item.z + shift - z) / cell));
+      const r1 = Math.min(rows, Math.round((item.z + shift + item.depth - z) / cell));
       for (let row = r0; row < r1; row++) data.fill(index + 1, row * columns + c0, row * columns + c1);
     }
   });
   // Cells over a duct, a cell beyond its sides (lot GR-11): their fragments test its boxes.
   for (const box of ducts) {
+    const centre = foldZ(fold, box.bottom + 0.01, box.z);
     const c0 = Math.max(0, Math.floor((box.x - box.halfX - x) / cell) - 1);
     const c1 = Math.min(columns, Math.ceil((box.x + box.halfX - x) / cell) + 1);
-    const r0 = Math.max(0, Math.floor((box.z - box.halfZ - z) / cell) - 1);
-    const r1 = Math.min(rows, Math.ceil((box.z + box.halfZ - z) / cell) + 1);
+    const r0 = Math.max(0, Math.floor((centre - box.halfZ - z) / cell) - 1);
+    const r1 = Math.min(rows, Math.ceil((centre + box.halfZ - z) / cell) + 1);
     for (let row = r0; row < r1; row++) for (let column = c0; column < c1; column++) data[row * columns + column]! |= DUCT_CELL;
   }
-  return { x, z, cell, columns, rows, data };
+  return { x, z, cell, columns, rows, data, fold };
 }
 
-/** The room index (+1) of a ground point in the grid, 0 outside every room. */
-export function gridRoom(grid: RoomGrid, x: number, z: number) {
+/** The room index (+1) of a point in the grid (at height `y`: its storey), 0 outside every room. */
+export function gridRoom(grid: RoomGrid, x: number, z: number, y = 0) {
   const column = Math.floor((x - grid.x) / grid.cell);
-  const row = Math.floor((z - grid.z) / grid.cell);
+  const row = Math.floor((foldZ(grid.fold, y, z) - grid.z) / grid.cell);
   if (column < 0 || row < 0 || column >= grid.columns || row >= grid.rows) return 0;
   return grid.data[row * grid.columns + column]! % DUCT_CELL;
 }
@@ -352,6 +399,8 @@ export const roomMaskUniforms = {
   /** The LED of R-01 in view space (xyz) and whether it is lit (w); where the head looks (view space). */
   agiLed: { value: new T.Vector4() },
   agiLedAim: { value: new T.Vector3(0, 0, -1) },
+  /** The storeys (`StoreyFold`): the levels of storeys 1 and 2, and the stride (0: one storey). */
+  agiStoreys: { value: new T.Vector4(1e6, 1e6, 1e6, 0) },
 };
 
 /** Define of a material drawn in a room with a plan: without it the room test is not compiled at all. */
@@ -369,7 +418,16 @@ const EXACT = 'AGI_DARK_EXACT';
  * The ambience at a ground point, as a colour: the tint of the first rectangle of a dark or tinted
  * room it lies in (looked at from the last, so that the first one found is written last) (or within `slack` of), white elsewhere; `agiRoomDim` scales the change.
  */
-const AMBIENT_AT = `uniform float agiRoomDim;
+/** A point moved to its storey's place (\`foldZ\`); declared once, whichever chunk asks first. */
+const FLAT_DECLARATION = `#ifndef AGI_FLAT
+#define AGI_FLAT
+uniform vec4 agiStoreys;
+vec3 agiFlat( vec3 p ) {
+  return vec3( p.x, p.y, p.z + agiStoreys.w * ( step( agiStoreys.x, p.y ) + step( agiStoreys.y, p.y ) ) );
+}
+#endif
+`;
+const AMBIENT_AT = `${FLAT_DECLARATION}uniform float agiRoomDim;
 uniform vec4 agiDarkRooms[ ${DARK} ];
 uniform vec3 agiDarkTints[ ${DARK} ];
 #ifdef ${SPILLS}
@@ -377,7 +435,7 @@ uniform vec4 agiSpills[ ${SPILLS} ];
 uniform vec3 agiSpillTints[ ${SPILLS} ];
 #endif
 vec3 agiAmbientAt( vec3 at, float slack ) {
-  vec2 p = at.xz;
+  vec2 p = agiFlat( at ).xz;
   vec3 tint = vec3( 1.0 );
   for ( int i = ${DARK} - 1; i >= 0; i -- ) {
     vec2 away = abs( p - agiDarkRooms[ i ].xy ) - agiDarkRooms[ i ].zw;
@@ -437,8 +495,8 @@ uniform vec4 agiRoomBox;
 uniform float agiPointRooms[ NUM_POINT_LIGHTS ];
 #endif
 /** The cell of the grid at a point: its room (index + 1), plus ${DUCT_CELL} over a duct. */
-float agiCellAt( vec3 p ) {
-  vec2 uv = ( p.xz - agiRoomBox.xy ) / agiRoomBox.zw;
+${FLAT_DECLARATION}float agiCellAt( vec3 p ) {
+  vec2 uv = ( agiFlat( p ).xz - agiRoomBox.xy ) / agiRoomBox.zw;
   if ( uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0 ) return 0.0;
   return floor( texture2D( agiRoomMap, uv ).r * 255.0 + 0.5 );
 }
@@ -648,25 +706,45 @@ export class RoomLightMask {
   private readonly ductData = new Float32Array(0);
   private readonly ductSpillData = new Float32Array(0);
   private readonly ductSpillTints = new Float32Array(0);
+  /** The storeys for the shaders (`agiStoreys`): levels of storeys 1 and 2, and the stride. */
+  private readonly storeys = new T.Vector4(1e6, 1e6, 1e6, 0);
 
-  constructor(plan: Pick<FloorPlan, 'rooms'> & Partial<Pick<FloorPlan, 'doors'>> | undefined, dark?: readonly boolean[], private readonly exact = false, entities: readonly Piece[] = []) {
+  /**
+   * Where the drawing is cut above a robot standing at height `y` (lot GR-12, greg: the storey
+   * above is hidden while the robot is under it): just under the floor of the next storey; none
+   * on the top storey or in a plan of one storey. The robot counts as upstairs from `REACH`
+   * under its floor (on the last steps of the stairs).
+   */
+  cutAbove(y: number) {
+    const fold = this.grid?.fold ?? FLAT;
+    const level = fold.levels[storeyAt(fold, y + STOREY_REACH)];
+    return level === undefined ? undefined : level + STOREY_SLACK - 0.005;
+  }
+
+  get storeyed() {
+    return (this.grid?.fold.levels.length ?? 0) > 0;
+  }
+
+  constructor(plan: Storeyed & Partial<Pick<FloorPlan, 'doors'>> | undefined, dark?: readonly boolean[], private readonly exact = false, entities: readonly Piece[] = []) {
     if (!plan) return;
-    this.dark = new Float32Array(darkRects(plan, dark));
-    this.tints = new Float32Array(darkTints(plan, dark));
     this.ducts = ductBoxes(entities);
+    this.grid = roomGrid(plan, this.ducts);
+    const fold = this.grid.fold;
+    this.dark = new Float32Array(darkRects(plan, dark, fold));
+    this.tints = new Float32Array(darkTints(plan, dark));
     if (this.ducts.length) {
       this.ductData = new Float32Array(this.ducts.flatMap(box => [box.x, box.z, box.halfX, box.halfZ, box.bottom, box.top, 0, 0]));
-      this.ductSpills = ductSpills(plan, entities, dark);
+      this.ductSpills = ductSpills(plan, entities, dark, fold);
       this.ductSpillData = new Float32Array(this.ductSpills.flatMap(item => [item.x, item.y, item.z, item.hatch ? 0 : 1]));
       this.ductSpillTints = new Float32Array(this.ductSpills.flatMap(item => [...item.tint]));
     }
     // Only between rooms whose ambience the mask changes.
     if (this.dark.length) {
-      this.spills = spills({ rooms: plan.rooms, doors: plan.doors ?? [] }, dark);
+      this.spills = spills({ rooms: plan.rooms, doors: plan.doors ?? [] }, dark, fold);
       this.spillData = new Float32Array(this.spills.flatMap(item => [item.x, item.z, 0, item.leaf ? 0 : 1]));
       this.spillTints = new Float32Array(this.spills.flatMap(item => [...item.tint]));
     }
-    this.grid = roomGrid(plan, this.ducts);
+    this.storeys.set(fold.levels[0] ?? 1e6, fold.levels[1] ?? 1e6, 1e6, fold.stride);
     const texture = new T.DataTexture(this.grid.data, this.grid.columns, this.grid.rows, T.RedFormat, T.UnsignedByteType);
     texture.magFilter = T.NearestFilter;
     texture.minFilter = T.NearestFilter;
@@ -725,6 +803,7 @@ export class RoomLightMask {
     if (this.grid) {
       roomMaskUniforms.agiRoomMap.value = this.texture!;
       roomMaskUniforms.agiRoomBox.value.set(this.grid.x, this.grid.z, this.grid.columns * this.grid.cell, this.grid.rows * this.grid.cell);
+      roomMaskUniforms.agiStoreys.value.copy(this.storeys);
     }
     roomMaskUniforms.agiRoomOn.value = this.grid ? 1 : 0;
     roomMaskUniforms.agiDarkRooms.value = this.dark;
@@ -743,7 +822,7 @@ export class RoomLightMask {
       // The head lamp with its shadow map is kept by the walls themselves: it is not cut at the
       // limit of its room, and lights through a door the robot stands in (lot GR-5d, docs/61).
       const free = light === halo && light.castShadow;
-      const room = this.grid && !free ? gridRoom(this.grid, this.position.x, this.position.z) : 0;
+      const room = this.grid && !free ? gridRoom(this.grid, this.position.x, this.position.z, this.position.y) : 0;
       ((light as T.PointLight).isPointLight ? points : spots).push(room + (light === halo ? HALO_MARK : 0));
     }
     if (roomMaskUniforms.agiPointRooms.value.length !== points.length) roomMaskUniforms.agiPointRooms.value = new Float32Array(points.length);

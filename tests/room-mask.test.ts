@@ -2,12 +2,13 @@ import { readFileSync } from 'node:fs';
 import * as T from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { officeFloorPlan } from '../src/content/floor-plan';
+import { storeyElevation } from '../src/content/floor-plan-storeys';
 import { darkRooms } from '../src/content/engine-settings';
 import { hangarRoom } from './fixtures/scenes/demos/hangar';
 import { reveilRoom } from './fixtures/scenes/demos/reveil';
 import { KitLibrary } from '../src/rendering/kit/scene';
 import { ROOM_LIGHT_MODES } from '../src/content/floor-plan-data';
-import { DUCT_CELL, ductBoxes, ductSpills, spills, acrossDark, AHEAD, CELL_ATTRIBUTE, DARK_PART, DARK_SLACK, darkRects, darkTints, gridRoom, HALO, LEDS, MAX_DARK_RECTS, patchMaterial, rendererLightOrder, RoomLightMask, roomGrid, roomMaskUniforms } from '../src/rendering/room-mask';
+import { storeyFloor, STOREY_SLACK, DUCT_CELL, ductBoxes, ductSpills, spills, acrossDark, AHEAD, CELL_ATTRIBUTE, DARK_PART, DARK_SLACK, darkRects, darkTints, gridRoom, HALO, LEDS, MAX_DARK_RECTS, patchMaterial, rendererLightOrder, RoomLightMask, roomGrid, roomMaskUniforms } from '../src/rendering/room-mask';
 
 describe('lampes gardées dans leur pièce', () => {
   it('la grille des pièces sépare les deux faces d’un mur et suit les pièces composées', () => {
@@ -455,5 +456,77 @@ describe('intérieur des conduits noir, lumière aux bouches (GR-11, docs/61)', 
     // Les lampes des pièces s'arrêtent à la paroi ; la lampe du robot (son halo) passe.
     expect(shader.fragmentShader).toContain('if ( agiSpotRooms[ i ] > 0.5 && fract( agiSpotRooms[ i ] ) < 0.1 ) {');
     expect(shader.vertexShader).not.toContain('agiInDuctAt');
+  });
+});
+
+describe('étages tenus à part (GR-12, docs/61 § 11)', () => {
+  // Deux pièces l'une au-dessus de l'autre : en bas éclairée, en haut sombre, une porte à chaque étage.
+  const plan = {
+    height: 2.6,
+    storeys: [{ label: 'Rez-de-chaussée' }, { label: 'Étage 1' }],
+    rooms: [
+      { id: 'bas', label: 'Bas', x: 0, z: 0, width: 4, depth: 4 },
+      { id: 'cote', label: 'Côté', x: 4, z: 0, width: 4, depth: 4, light: 'warm' as const },
+      { id: 'haut', label: 'Haut', x: 0, z: 0, width: 4, depth: 4, storey: 1 },
+    ],
+    doors: [
+      { id: 'p0', x: 4, z: 2, kind: 'passage' as const, width: 0.9, height: 2.1, auto: true },
+    ],
+  };
+
+  it('la grille garde chaque étage dans ses rangées ; une hauteur dit l’étage', () => {
+    const grid = roomGrid(plan as never);
+    expect(grid.fold.levels).toEqual([2.76 - STOREY_SLACK]);
+    expect(grid.fold.stride).toBeGreaterThanOrEqual(5);
+    expect(gridRoom(grid, 2, 2, 0)).toBe(1);
+    expect(gridRoom(grid, 2, 2, 1.5)).toBe(1);
+    expect(gridRoom(grid, 2, 2, 2.6)).toBe(1);
+    expect(gridRoom(grid, 2, 2, 2.76)).toBe(3);
+    expect(gridRoom(grid, 2, 2, 4)).toBe(3);
+    // À l'étage, rien au-dessus de la pièce voisine du bas.
+    expect(gridRoom(grid, 6, 2, 3)).toBe(0);
+    expect(gridRoom(grid, 6, 2, 1)).toBe(2);
+    // La hauteur d'un étage est celle du plan (écrite deux fois : le jeu ne charge pas l'éditeur).
+    const tall = { ...plan, storeys: [...plan.storeys, { label: 'Étage 2' }], rooms: [...plan.rooms, { id: 'grand', label: 'G', x: 0, z: 0, width: 2, depth: 2, height: 3.4, raise: 0.3 }, { id: 'h2', label: 'H2', x: 0, z: 0, width: 2, depth: 2, storey: 2 }] };
+    for (const storey of [1, 2]) expect(storeyFloor(tall as never, storey)).toBe(storeyElevation(tall as never, storey));
+    // Une salle d'un étage : rien ne bouge.
+    expect(roomGrid({ rooms: plan.rooms.slice(0, 2) } as never).fold).toEqual({ levels: [], stride: 0 });
+  });
+
+  it('une pièce sombre à l’étage n’assombrit pas celle du dessous ; la porte du bas déborde en bas', () => {
+    const grid = roomGrid(plan as never);
+    const rects = darkRects(plan as never, [false, false, true], grid.fold);
+    // Le haut (sombre) et le côté (teinté) : le haut est déplacé d'un pas.
+    expect(rects).toEqual([6, 2, 2, 2, 2, 2 + grid.fold.stride, 2, 2]);
+    const found = spills(plan as never, [false, false, true], grid.fold);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({ x: 4, z: 2 });
+  });
+
+  it('le dessin est coupé sous l’étage du dessus tant que le robot est dessous', () => {
+    const mask = new RoomLightMask(plan as never, [false, false, true]);
+    expect(mask.storeyed).toBe(true);
+    expect(mask.cutAbove(0)).toBeCloseTo(2.755, 3);
+    expect(mask.cutAbove(1.5)).toBeCloseTo(2.755, 3);
+    // Sur les dernières marches, puis à l'étage : plus rien au-dessus.
+    expect(mask.cutAbove(2)).toBeUndefined();
+    expect(mask.cutAbove(2.76)).toBeUndefined();
+    mask.dispose();
+    const single = new RoomLightMask({ rooms: plan.rooms.slice(0, 2) } as never, []);
+    expect(single.storeyed).toBe(false);
+    expect(single.cutAbove(0)).toBeUndefined();
+    single.dispose();
+  });
+
+  it('les shaders lisent la grille à l’étage du point', () => {
+    const material = new T.MeshLambertMaterial();
+    patchMaterial(material, true, 1);
+    const shader = { uniforms: {} as Record<string, unknown>, vertexShader: T.ShaderLib.lambert.vertexShader, fragmentShader: T.ShaderLib.lambert.fragmentShader };
+    material.onBeforeCompile(shader as never, {} as never);
+    expect(shader.uniforms).toHaveProperty('agiStoreys');
+    expect(shader.vertexShader).toContain('vec2 p = agiFlat( at ).xz;');
+    expect(shader.fragmentShader).toContain('vec2 uv = ( agiFlat( p ).xz - agiRoomBox.xy ) / agiRoomBox.zw;');
+    // Déclaré une fois par shader, quel que soit le morceau qui le demande d'abord.
+    expect(shader.fragmentShader).toContain('#ifndef AGI_FLAT\n#define AGI_FLAT\nuniform vec4 agiStoreys;');
   });
 });
