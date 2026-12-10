@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "scope": "research-prototypes-only",
+  "status": "archive",
+  "date": "2026-12-10",
+  "refonteLot01": {
+    "status": "proposed",
+    "models": [
+      {
+        "name": "SCARA industriel",
+        "beforeTriangles": 344,
+        "afterTriangles": 172,
+        "geometry": "pending-user-validation",
+        "integration": "not-integrated"
+      },
+      {
+        "name": "Robot mural télescopique",
+        "beforeTriangles": 380,
+        "afterTriangles": 176,
+        "geometry": "pending-user-validation",
+        "integration": "not-integrated"
+      },
+      {
+        "name": "Potence à double articulation",
+        "beforeTriangles": 444,
+        "afterTriangles": 196,
+        "geometry": "pending-user-validation",
+        "integration": "not-integrated"
+      },
+      {
+        "name": "Delta à trois coulisses",
+        "beforeTriangles": 420,
+        "afterTriangles": 288,
+        "geometry": "pending-user-validation",
+        "integration": "not-integrated"
+      },
+      {
+        "name": "AGV à mât télescopique",
+        "beforeTriangles": 260,
+        "afterTriangles": 244,
+        "geometry": "pending-user-validation",
+        "integration": "not-integrated"
+      },
+      {
+        "name": "AGV à bras SCARA",
+        "beforeTriangles": 484,
+        "afterTriangles": 308,
+        "geometry": "pending-user-validation",
+        "integration": "not-integrated"
+      },
+      {
+        "name": "AGV à plateau ciseaux",
+        "beforeTriangles": 676,
+        "afterTriangles": 332,
+        "geometry": "pending-user-validation",
+        "integration": "not-integrated"
+      },
+      {
+        "name": "Banc dynamique R-01",
+        "beforeTriangles": 512,
+        "afterTriangles": 240,
+        "geometry": "pending-user-validation",
+        "integration": "not-integrated"
+      }
+    ],
+    "viewer": "AGI-R_refonte_robots_01.html",
+    "limits": "Procedural candidates; no physical simulation or WebGL qualification. Numeric tests reported in prior comparison; not rerun by archive."
+  },
+  "truckBeta": "camion-z-beta/validation.json",
+  "legacyV8": "Known broken; archived only. Use AGI-R_vehicules_V8_corrigee.html.",
+  "styleComparator": "AGI-R_comparateur_style_validation.html",
+  "previousStatusesUnchanged": true
+}

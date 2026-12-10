@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AGI-R · Véhicules robotisés V8</title>
+<style>
+:root{--bg:#0f1419;--panel:#182029;--soft:#22303c;--text:#e6edf3;--muted:#96a8b8;--accent:#f2b84b;--ok:#66c27c;--pro:#59a6ff;--warn:#ff8f66}
+*{box-sizing:border-box}body{margin:0;font:14px/1.4 system-ui,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:var(--text)}
+header{padding:12px 16px;border-bottom:1px solid #253140;background:#121920;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+header h1{font-size:18px;margin:0}.sub{color:var(--muted)}
+main{display:grid;grid-template-columns:320px 1fr 320px;min-height:calc(100vh - 62px)}
+aside,.right{background:var(--panel);border-right:1px solid #253140;overflow:auto}.right{border-right:0;border-left:1px solid #253140}
+.controls{padding:12px;border-bottom:1px solid #253140;display:grid;gap:8px}.controls label{display:grid;gap:4px;font-size:12px;color:var(--muted)}
+select,input,button{width:100%;background:var(--soft);color:var(--text);border:1px solid #304050;border-radius:8px;padding:8px}button{cursor:pointer}
+button:hover{filter:brightness(1.07)}
+.list{padding:10px;display:grid;gap:8px}.card{background:#11181f;border:1px solid #2a3948;border-radius:12px;padding:10px;cursor:pointer}.card.active{outline:2px solid var(--accent)}.card h3{margin:0 0 6px;font-size:14px}.meta{font-size:12px;color:var(--muted)}.badge{display:inline-block;padding:2px 7px;border-radius:999px;font-size:11px;margin-right:6px}.badge.pre{background:rgba(102,194,124,.18);color:#8ee2a0}.badge.new{background:rgba(89,166,255,.18);color:#9ac6ff}.badge.heavy{background:rgba(255,143,102,.18);color:#ffb299}
+.viewer{display:grid;grid-template-rows:auto 1fr auto;background:linear-gradient(#10171e,#0d1217)}
+.canvasWrap{position:relative}.overlay{position:absolute;left:12px;top:12px;background:rgba(12,18,24,.72);backdrop-filter:blur(4px);border:1px solid #2b3845;border-radius:10px;padding:8px 10px;font-size:12px;display:grid;gap:4px;color:var(--muted)}
+canvas{display:block;width:100%;height:100%}.toolbar{padding:10px;border-top:1px solid #253140;display:flex;gap:8px;flex-wrap:wrap;align-items:center}.toolbar button{width:auto}.toolbar .sp{flex:1}
+.info{padding:14px;display:grid;gap:12px}.info h2{margin:0 0 4px;font-size:18px}.info p{margin:0;color:var(--muted)}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tile{background:#11181f;border:1px solid #2a3948;border-radius:10px;padding:10px}.tile strong{display:block;color:#fff;font-size:12px}.small{font-size:12px;color:var(--muted)}
+ul{margin:6px 0 0 18px;padding:0}.legend{font-size:12px;color:var(--muted)}
+@media (max-width:1200px){main{grid-template-columns:300px 1fr}.right{display:none}}
+@media (max-width:860px){main{grid-template-columns:1fr}.right,.left{display:none}.viewer{min-height:calc(100vh - 62px)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>AGI-R · Véhicules robotisés V8</h1>
+  <div class="sub">Sélection V7 enregistrée + nouvelles propositions de véhicules d'usine et gros porteurs robotisés.</div>
+</header>
+<main>
+  <aside class="left">
+    <div class="controls">
+      <label>Afficher
+        <select id="filterGroup"><option value="all">Tous</option><option value="selected">Sélection V7</option><option value="omni">Omnidirectionnels</option><option value="steer">Direction classique</option><option value="heavy">Gros porteurs</option><option value="handler">Manutention embarquée</option><option value="train">Trains / convois</option></select>
+      </label>
+      <label>Recherche
+        <input id="search" placeholder="nom du véhicule">
+      </label>
+      <label>Vitesse animation
+        <input id="speed" type="range" min="0" max="2" step="0.01" value="1">
+      </label>
+      <label>Échelle de vue
+        <input id="zoom" type="range" min="0.6" max="1.8" step="0.01" value="1.0">
+      </label>
+    </div>
+    <div id="list" class="list"></div>
+  </aside>
+  <section class="viewer">
+    <div class="toolbar">
+      <button id="prev">◀ Précédent</button>
+      <button id="play">⏸ Pause</button>
+      <button id="next">Suivant ▶</button>
+      <div class="sp"></div>
+      <button data-view="iso">Iso</button>
+      <button data-view="front">Face</button>
+      <button data-view="top">Dessus</button>
+    </div>
+    <div class="canvasWrap">
+      <canvas id="cv" width="1200" height="700"></canvas>
+      <div class="overlay">
+        <div><strong id="ovTitle">—</strong></div>
+        <div id="ovMeta">—</div>
+        <div class="legend">Drag souris : rotation · molette : zoom · lecture auto des cycles.</div>
+      </div>
+    </div>
+    <div class="toolbar legend" id="statusBar">Moteur logiciel simple · pièces réutilisées · aucune dépendance externe.</div>
+  </section>
+  <aside class="right">
+    <div class="info">
+      <div>
+        <h2 id="title">—</h2>
+        <p id="desc">—</p>
+      </div>
+      <div class="grid2">
+        <div class="tile"><strong>Statut</strong><span id="stat" class="small"></span></div>
+        <div class="tile"><strong>Famille</strong><span id="family" class="small"></span></div>
+        <div class="tile"><strong>Commandes</strong><span id="controlsCount" class="small"></span></div>
+        <div class="tile"><strong>Triangles</strong><span id="tris" class="small"></span></div>
+      </div>
+      <div class="tile"><strong>Pièces réutilisées</strong><div id="parts" class="small"></div></div>
+      <div class="tile"><strong>Intérêt AGI-R</strong><div id="use" class="small"></div></div>
+      <div class="tile"><strong>Notes</strong><div id="notes" class="small"></div></div>
+      <div class="tile"><strong>Nouvelles propositions utiles</strong>
+        <ul id="suggestions"></ul>
+      </div>
+    </div>
+  </aside>
+</main>
+<script>
+const vehicles = [
+  {id:1,name:'AGV tricycle directeur',group:'selected',family:'Direction classique',status:'Prévalidé (sélection V7)',tri:308,cmd:2,tag:'pre',
+   desc:'Petit AGV simple avec roue avant directrice et deux roues motrices arrière.',
+   use:'Navigation lisible, silhouette industrielle classique, bonne base pour petit porteur.',
+   notes:'Direction avant + propulsion arrière. Idéal pour transport léger et chariots simples.',
+   parts:['châssis simple','roues','support avant','motorisations'], base:'tricycle'},
+  {id:2,name:'Chariot direction Ackermann',group:'selected',family:'Direction classique',status:'Prévalidé (sélection V7)',tri:408,cmd:2,tag:'pre',
+   desc:'Châssis 4 roues avec direction type automobile, utile pour transposer des véhicules d’usine crédibles.',
+   use:'Facile à reconnaître, pratique pour véhicules moyens ou lourds.',
+   notes:'Bonne base pour camion robot simplifié, utilitaire, transporteur de palettes.',
+   parts:['châssis long','4 roues','essieu directeur','plateau'], base:'ackermann'},
+  {id:3,name:'AGV Swerve 4 modules',group:'selected',family:'Omnidirectionnels',status:'Prévalidé (sélection V7)',tri:472,cmd:3,tag:'pre',
+   desc:'Quatre roues orientables indépendantes pour translation libre et rotation sur place.',
+   use:'Très bon candidat pour véhicule technique agile dans les zones serrées.',
+   notes:'Le rendu low-poly reste simple en représentant seulement les porte-moyeux et roues.',
+   parts:['châssis carré','4 modules orientables','roues','plateforme'], base:'swerve'},
+  {id:4,name:'AGV Mecanum 4 roues',group:'selected',family:'Omnidirectionnels',status:'Prévalidé (sélection V7)',tri:1064,cmd:2,tag:'pre',
+   desc:'Déplacement omnidirectionnel via roues Mecanum.',
+   use:'Montre une famille visuelle très différente, utile pour démonstrations et transport fin.',
+   notes:'Version low-poly possible avec rouleaux schématiques.',
+   parts:['châssis rectangle','4 roues mecanum','batterie','capot'], base:'mecanum'},
+  {id:5,name:'Robot omnidirectionnel triangulaire',group:'selected',family:'Omnidirectionnels',status:'Prévalidé (sélection V7)',tri:820,cmd:2,tag:'pre',
+   desc:'Plateforme à trois roues omni à 120°, silhouette forte et compacte.',
+   use:'Robot de service, porteur léger, base très lisible pour AGI-R.',
+   notes:'Bonne personnalité visuelle pour petits robots assistants.',
+   parts:['plateforme triangulaire','3 roues omni','capot central'], base:'triomni'},
+  {id:6,name:'Robot articulé à 2 châssis',group:'selected',family:'Gros porteurs',status:'Prévalidé (sélection V7)',tri:436,cmd:2,tag:'pre',
+   desc:'Deux demi-châssis reliés par un pivot central.',
+   use:'Base d’engins lourds, transporteurs d’usine, véhicules de traction.',
+   notes:'Très intéressant pour donner une impression de puissance industrielle.',
+   parts:['2 demi-châssis','pivot central','4 roues larges','plateau'], base:'articulated'},
+  {id:7,name:'Chariot élévateur robotisé',group:'selected',family:'Manutention embarquée',status:'Prévalidé (sélection V7)',tri:404,cmd:3,tag:'pre',
+   desc:'Forklift autonome simplifié avec mât, fourches et poste avant.',
+   use:'Indispensable pour palette, rack, logistique interne.',
+   notes:'Très reconnaissable et utile dans un univers d’usine.',
+   parts:['châssis court','mât','fourches','contrepoids'], base:'forklift'},
+
+  {id:8,name:'Gros transporteur d’usine à écran frontal',group:'heavy',family:'Gros porteurs',status:'Proposition V8',tri:708,cmd:2,tag:'heavy',
+   desc:'Gros camion robot simplifié avec écran en façade, cabine intégrée et plateau bas.',
+   use:'Véhicule signature pour l’usine AGI-R, clairement reconnaissable et personnalisable.',
+   notes:'Le visage/écran avant permet d’humaniser le transporteur sans alourdir la géométrie.',
+   parts:['châssis lourd','cabine-écran','6 roues','plateau'], base:'truckscreen'},
+  {id:9,name:'Porte-conteneur usine à cabine avancée',group:'heavy',family:'Gros porteurs',status:'Proposition V8',tri:812,cmd:2,tag:'heavy',
+   desc:'Véhicule long avec cabine avancée et zone de chargement centrale.',
+   use:'Transport de modules, grosses caisses, éléments de décor technique.',
+   notes:'Peut servir de navette logistique ou de scène mobile dans le jeu.',
+   parts:['châssis long','cabine','plateau conteneur','6 roues'], base:'container'},
+  {id:10,name:'Train logistique robotisé',group:'train',family:'Trains / convois',status:'Proposition V8',tri:764,cmd:2,tag:'new',
+   desc:'Tracteur robot + deux remorques simples.',
+   use:'Donne de la vie à l’usine avec une silhouette de convoi très lisible.',
+   notes:'Chaque remorque peut utiliser les mêmes modules de roues et de plateau.',
+   parts:['tracteur','2 remorques','attelages','roues'], base:'train'},
+  {id:11,name:'AGV porte-palette extra-large',group:'handler',family:'Manutention embarquée',status:'Proposition V8',tri:528,cmd:2,tag:'new',
+   desc:'Plateforme très basse capable de soulever une palette entière.',
+   use:'Transport simple et très crédible dans une usine automatisée.',
+   notes:'Compatible avec la famille extra-plate déjà esquissée en V7.',
+   parts:['plateforme basse','lift discret','4 roues','pare-chocs'], base:'pallet'},
+  {id:12,name:'Reach truck compact à mât déporté',group:'handler',family:'Manutention embarquée',status:'Proposition V8',tri:544,cmd:3,tag:'new',
+   desc:'Chariot à mât avancé pour aller chercher une charge dans un rack.',
+   use:'Bonne variation autour du chariot élévateur, avec logique de manutention plus spécialisée.',
+   notes:'Peut réutiliser le mât et les fourches avec un châssis différent.',
+   parts:['châssis étroit','mât avancé','fourches','roues'], base:'reach'},
+  {id:13,name:'Side-loader robotisé',group:'handler',family:'Manutention embarquée',status:'Proposition V8',tri:596,cmd:3,tag:'new',
+   desc:'Véhicule qui charge latéralement des éléments longs.',
+   use:'Très utile pour tubes, poutres, grandes caisses, et change vraiment la silhouette.',
+   notes:'Apporte une lecture industrielle moins classique.',
+   parts:['châssis latéral','support charge','roues','bras latéral'], base:'sideload'},
+  {id:14,name:'Tugger compact à écran avant',group:'train',family:'Trains / convois',status:'Proposition V8',tri:452,cmd:2,tag:'new',
+   desc:'Petit tracteur autonome à écran/visage avant, prêt à tirer des chariots.',
+   use:'Parfait pour lier les wagonnets logistiques à un personnage-machine identifiable.',
+   notes:'Bonne base pour variantes de remorquage.',
+   parts:['petit châssis','écran frontal','attelage','roues'], base:'tugger'},
+  {id:15,name:'Plateforme ciseaux lourde sur châssis routier',group:'heavy',family:'Gros porteurs',status:'Proposition V8',tri:844,cmd:3,tag:'heavy',
+   desc:'Transporteur doté d’un plateau à ciseaux pour lever une grosse charge.',
+   use:'Combine logistique et maintenance, très visible dans des pièces de grande taille.',
+   notes:'Réutilise l’élévateur à ciseaux déjà retenu.',
+   parts:['châssis camion','ciseaux','plateau','6 roues'], base:'scissortruck'},
+  {id:16,name:'AGV à convoyeur traversant',group:'handler',family:'Manutention embarquée',status:'Proposition V8',tri:612,cmd:2,tag:'new',
+   desc:'Véhicule qui embarque et transfère des caisses via un petit convoyeur.',
+   use:'Très adapté aux puzzles logistiques automatisés.',
+   notes:'Réutilisation directe des modules de convoyeur et de plateau.',
+   parts:['châssis','convoyeur','roues','guides'], base:'conveyor'},
+  {id:17,name:'Robot de quai omnidirectionnel',group:'omni',family:'Omnidirectionnels',status:'Proposition V8',tri:692,cmd:2,tag:'new',
+   desc:'Plateforme de transfert pour quai, compacte mais apte aux mouvements latéraux.',
+   use:'Déplacement précis de bacs ou palettes devant les postes fixes.',
+   notes:'Peut être décliné en version swerve ou mecanum.',
+   parts:['plateforme carrée','4 modules omni','butées','capot'], base:'dockbot'},
+  {id:18,name:'Transporteur modulaire 8 roues',group:'heavy',family:'Gros porteurs',status:'Proposition V8',tri:948,cmd:2,tag:'heavy',
+   desc:'Grand porteur à 8 roues pour machines et modules lourds.',
+   use:'Très bon véhicule de fond de scène pour l’usine et transport exceptionnel.',
+   notes:'Peut être simplifié en deux bogies identiques.',
+   parts:['plateforme lourde','8 roues','bogies','pare-chocs'], base:'eightwheels'},
+  {id:19,name:'Camion robot citerne technique',group:'heavy',family:'Gros porteurs',status:'Proposition V8',tri:736,cmd:2,tag:'heavy',
+   desc:'Camion robot simplifié avec cuve ou réservoir dorsal.',
+   use:'Maintenance, fluides, usine chimique ou énergétique.',
+   notes:'Silhouette immédiatement reconnaissable.',
+   parts:['châssis','cuve','cabine-écran','6 roues'], base:'tanker'},
+  {id:20,name:'Straddle carrier low-poly simplifié',group:'heavy',family:'Gros porteurs',status:'Proposition V8',tri:980,cmd:3,tag:'heavy',
+   desc:'Grand portique roulant capable d’encercler et déplacer une charge.',
+   use:'Véhicule très spectaculaire pour modules ou grosses caisses.',
+   notes:'Réutilise beaucoup de pièces de portique déjà travaillées.',
+   parts:['portique roulant','4 jambes','roues','palonnier'], base:'straddle'}
+];
+const suggestions = ['Camion robot atelier avec caisse ouvrante','Dumper robotisé industriel','Porte-bobines latéral','Véhicule incendie usine','Mini-bus de maintenance autonome','Camion plateau à double remorque'];
+
+const cv = document.getElementById('cv'); const ctx = cv.getContext('2d');
+const listEl = document.getElementById('list'); const searchEl = document.getElementById('search'); const filterEl = document.getElementById('filterGroup');
+const speedEl = document.getElementById('speed'); const zoomEl = document.getElementById('zoom');
+let state={i:0,playing:true,time:0,yaw:-0.9,pitch:0.55,zoom:1,drag:false,lastX:0,lastY:0,view:'iso'};
+function filtered(){ const q=searchEl.value.toLowerCase().trim(),g=filterEl.value; return vehicles.filter(v=>(g==='all'||(g==='selected'&&v.tag==='pre')||v.group===g||v.family.toLowerCase().includes(g))&&(!q||v.name.toLowerCase().includes(q)||v.family.toLowerCase().includes(q))); }
+function card(v,idx){ const active=idx===state.i?'active':''; return `<div class="card ${active}" data-id="${v.id}"><div>${v.tag==='pre'?'<span class="badge pre">prévalidé</span>':v.tag==='heavy'?'<span class="badge heavy">gros porteur</span>':'<span class="badge new">proposé</span>'}</div><h3>${v.name}</h3><div class="meta">${v.family} · ${v.cmd} commandes · ${v.tri} tris</div></div>`; }
+function renderList(){ const arr=filtered(); if(!arr.length){ listEl.innerHTML='<div class="card">Aucun résultat</div>'; return; } const cur = arr[Math.min(state.i,arr.length-1)]||arr[0]; state.i = arr.indexOf(cur); listEl.innerHTML=arr.map((v,idx)=>card(v,idx)).join(''); [...listEl.querySelectorAll('.card[data-id]')].forEach((el,idx)=>el.onclick=()=>{state.i=idx; syncInfo(); renderList();}); syncInfo(); }
+function current(){ const arr=filtered(); return arr[Math.max(0,Math.min(state.i,arr.length-1))]||vehicles[0]; }
+function syncInfo(){ const v=current(); document.getElementById('title').textContent=v.name; document.getElementById('desc').textContent=v.desc; document.getElementById('stat').textContent=v.status; document.getElementById('family').textContent=v.family; document.getElementById('controlsCount').textContent=v.cmd+' commandes'; document.getElementById('tris').textContent=v.tri+' triangles'; document.getElementById('parts').textContent=v.parts.join(' · '); document.getElementById('use').textContent=v.use; document.getElementById('notes').textContent=v.notes; document.getElementById('ovTitle').textContent=v.name; document.getElementById('ovMeta').textContent=`${v.family} · ${v.cmd} cmd · ${v.tri} tris`; document.getElementById('suggestions').innerHTML=suggestions.map(s=>`<li>${s}</li>`).join(''); document.getElementById('statusBar').textContent=`${v.status} · Pièces partagées : ${v.parts.join(', ')}.`; }
+function resize(){ cv.width=cv.clientWidth*devicePixelRatio; cv.height=(cv.clientHeight||700)*devicePixelRatio; ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0); }
+window.addEventListener('resize',resize);
+
+function proj(p){ let [x,y,z]=p; const cy=Math.cos(state.yaw), sy=Math.sin(state.yaw); let x1=cy*x+sy*z, z1=-sy*x+cy*z; const cp=Math.cos(state.pitch), sp=Math.sin(state.pitch); let y1=cp*y-sp*z1, z2=sp*y+cp*z1; const s=85*state.zoom*parseFloat(zoomEl.value); return [cv.clientWidth/2 + x1*s, cv.clientHeight*0.67 - y1*s, z2]; }
+function quad(pts,color,stroke='#0b1015'){ const ps=pts.map(proj); ctx.beginPath(); ctx.moveTo(ps[0][0],ps[0][1]); for(let i=1;i<ps.length;i++)ctx.lineTo(ps[i][0],ps[i][1]); ctx.closePath(); ctx.fillStyle=color; ctx.fill(); ctx.strokeStyle=stroke; ctx.stroke(); }
+function box(x,y,z,w,h,d,color){ const X=x-w/2, X2=x+w/2, Y=y, Y2=y+h, Z=z-d/2, Z2=z+d/2; return [
+ {pts:[[X,Y,Z],[X2,Y,Z],[X2,Y2,Z],[X,Y2,Z]],c:shade(color,-0.06)}, {pts:[[X2,Y,Z],[X2,Y,Z2],[X2,Y2,Z2],[X2,Y2,Z]],c:shade(color,-0.14)}, {pts:[[X,Y,Z2],[X2,Y,Z2],[X2,Y2,Z2],[X,Y2,Z2]],c:color}, {pts:[[X,Y2,Z],[X2,Y2,Z],[X2,Y2,Z2],[X,Y2,Z2]],c:shade(color,0.08)}
+ ]; }
+function cylX(x,y,z,r,len,color,seg=8){ const parts=[]; for(let i=0;i<seg;i++){ const a=i*Math.PI*2/seg,b=(i+1)*Math.PI*2/seg; const p1=[x-len/2,y+r*Math.sin(a),z+r*Math.cos(a)], p2=[x+len/2,y+r*Math.sin(a),z+r*Math.cos(a)], p3=[x+len/2,y+r*Math.sin(b),z+r*Math.cos(b)], p4=[x-len/2,y+r*Math.sin(b),z+r*Math.cos(b)]; parts.push({pts:[p1,p2,p3,p4],c:shade(color,Math.cos(a)*0.07)}); } return parts; }
+function cylY(x,y,z,r,len,color,seg=8){ const parts=[]; for(let i=0;i<seg;i++){ const a=i*Math.PI*2/seg,b=(i+1)*Math.PI*2/seg; const p1=[x+r*Math.cos(a),y-len/2,z+r*Math.sin(a)], p2=[x+r*Math.cos(a),y+len/2,z+r*Math.sin(a)], p3=[x+r*Math.cos(b),y+len/2,z+r*Math.sin(b)], p4=[x+r*Math.cos(b),y-len/2,z+r*Math.sin(b)]; parts.push({pts:[p1,p2,p3,p4],c:shade(color,Math.cos(a)*0.07)}); } return parts; }
+function shade(hex,amt){ const c=hex.replace('#',''); const n=parseInt(c,16); let r=(n>>16)&255,g=(n>>8)&255,b=n&255; const f=v=>Math.max(0,Math.min(255,Math.round(v+(amt*255)))); return `rgb(${f(r)},${f(g)},${f(b)})`; }
+function rotY(p,a){ const c=Math.cos(a),s=Math.sin(a); return [c*p[0]+s*p[2],p[1],-s*p[0]+c*p[2]]; }
+function rotX(p,a){ const c=Math.cos(a),s=Math.sin(a); return [p[0],c*p[1]-s*p[2],s*p[1]+c*p[2]]; }
+function trans(parts,dx,dy,dz){ return parts.map(o=>({pts:o.pts.map(p=>[p[0]+dx,p[1]+dy,p[2]+dz]),c:o.c})); }
+function rotPartsY(parts,a,origin=[0,0,0]){ return parts.map(o=>({pts:o.pts.map(p=>{const q=[p[0]-origin[0],p[1]-origin[1],p[2]-origin[2]]; const r=rotY(q,a); return [r[0]+origin[0],r[1]+origin[1],r[2]+origin[2]]}),c:o.c})); }
+function rotPartsX(parts,a,origin=[0,0,0]){ return parts.map(o=>({pts:o.pts.map(p=>{const q=[p[0]-origin[0],p[1]-origin[1],p[2]-origin[2]]; const r=rotX(q,a); return [r[0]+origin[0],r[1]+origin[1],r[2]+origin[2]]}),c:o.c})); }
+function push(arr,...items){ items.flat().forEach(i=>arr.push(i)); }
+function wheel(x,y,z,r,w,color='#29343e'){ return cylX(x,y,z,r,w,color,8); }
+function omniWheel(x,y,z,r,w,color='#2a3948'){ return cylX(x,y,z,r,w,color,8).concat(box(x,y-r,z,0.18,r*0.5,w+0.02,'#8ba0ad')); }
+function chassisBase(w,l,h,color='#d0a24a'){ return box(0,0,0,w,h,l,color); }
+function mast(x,z,h){ return box(x,h/2,z,0.14,h,0.18,'#d7dce0').concat(box(x+0.08,h/2,z,0.1,h,0.08,'#8da0ad')); }
+function forks(x,z,h,spread=0.4){ return box(x+0.25,h,z-spread/2,0.5,0.06,0.08,'#8797a2').concat(box(x+0.25,h,z+spread/2,0.5,0.06,0.08,'#8797a2')); }
+function screenCab(x,y,z,w,h,d){ return box(x,y,z,w,h,d,'#f0ba4a').concat(box(x,y+h*0.35,z+d*0.34,w*0.78,h*0.42,d*0.08,'#61df9e')); }
+function modelParts(v,t){ const parts=[]; const a=Math.sin(t*0.8), b=Math.sin(t*1.2), c=Math.cos(t); switch(v.base){
+ case 'tricycle': push(parts, chassisBase(1.5,2.2,0.35), wheel(-0.5,0.16,-0.8,0.23,0.16), wheel(-0.5,0.16,0.8,0.23,0.16), rotPartsY(wheel(0.75,0.16,0,0.23,0.16),0.45*a,[0.75,0.16,0]), screenCab(0.05,0.35,0,0.7,0.45,0.7)); break;
+ case 'ackermann': push(parts,chassisBase(1.6,2.7,0.32), wheel(-0.55,0.16,-1.0,0.23,0.18), wheel(-0.55,0.16,1.0,0.23,0.18), rotPartsY(wheel(0.55,0.16,-1.0,0.23,0.18),0.35*a,[0.55,0.16,-1]), rotPartsY(wheel(0.55,0.16,1.0,0.23,0.18),0.35*a,[0.55,0.16,1]), screenCab(0.15,0.32,0,0.8,0.5,0.9)); break;
+ case 'swerve': push(parts,chassisBase(1.7,2.5,0.28), screenCab(0,0.28,0,0.8,0.45,0.8)); [[-0.65,-0.95],[-0.65,0.95],[0.65,-0.95],[0.65,0.95]].forEach(([x,z],i)=>push(parts, box(x,0.1,z,0.16,0.22,0.16,'#8aa2b3'), rotPartsY(wheel(x,0.05,z,0.22,0.15),0.8*a+(i%2?0.4:-0.4),[x,0.05,z]))); break;
+ case 'mecanum': push(parts,chassisBase(1.8,2.6,0.3), screenCab(0,0.3,0,0.8,0.45,0.8)); [[-0.68,-0.95],[-0.68,0.95],[0.68,-0.95],[0.68,0.95]].forEach(([x,z])=>push(parts, wheel(x,0.16,z,0.24,0.2,'#31414e'), box(x,0.16,z,0.16,0.22,0.28,'#5f7380'))); break;
+ case 'triomni': push(parts,box(0,0,0,1.9,0.28,1.9,'#d0a24a'),screenCab(0,0.28,0,0.8,0.45,0.8), rotPartsY(omniWheel(0.88,0.12,0,0.23,0.14),0.3*a,[0.88,0.12,0]), rotPartsY(omniWheel(-0.44,0.12,-0.76,0.23,0.14),0.3*b,[-0.44,0.12,-0.76]), rotPartsY(omniWheel(-0.44,0.12,0.76,0.23,0.14),0.3*c,[-0.44,0.12,0.76])); break;
+ case 'articulated': { const front=trans(chassisBase(1.5,1.8,0.34),0.7,0,0); const rear=trans(rotPartsY(chassisBase(1.5,2.1,0.34),0.35*a,[0,0,0]),-0.7,0,0); push(parts,front,rear,box(0,0.08,0,0.25,0.18,0.28,'#6b7f8a'), screenCab(0.9,0.34,0,0.72,0.45,0.8)); [[1.2,-0.65],[1.2,0.65],[0.1,-0.75],[0.1,0.75],[-1.45,-0.8],[-1.45,0.8]].forEach(([x,z])=>push(parts,wheel(x,0.16,z,0.24,0.18))); } break;
+ case 'forklift': push(parts, chassisBase(1.5,2.2,0.34), screenCab(-0.25,0.34,0,0.7,0.5,0.7), mast(0.6,0,1.6), forks(0.64,0,0.6+0.25*(a+1),0.42), wheel(-0.48,0.16,-0.7,0.23,0.18), wheel(-0.48,0.16,0.7,0.23,0.18), wheel(0.45,0.14,-0.65,0.18,0.12), wheel(0.45,0.14,0.65,0.18,0.12)); break;
+ case 'truckscreen': push(parts, box(0,0,0,2.2,0.32,4.8,'#d0a24a'), screenCab(0.75,0.32,0,1.0,0.7,1.1), box(-0.55,0.32,0,1.7,0.18,3.4,'#909ea6')); [[1.0,-1.5],[1.0,1.5],[0.2,-1.6],[0.2,1.6],[-0.9,-1.3],[-0.9,1.3]].forEach(([x,z])=>push(parts,wheel(x,0.18,z,0.25,0.22))); break;
+ case 'container': push(parts, box(0,0,0,2.1,0.32,5.1,'#d0a24a'), screenCab(0.85,0.32,0,0.95,0.65,1.0), box(-0.35,0.32,0,2.2,0.8,2.6,'#6aa2d8')); [[1.0,-1.65],[1.0,1.65],[0.1,-1.65],[0.1,1.65],[-0.9,-1.35],[-0.9,1.35]].forEach(([x,z])=>push(parts,wheel(x,0.18,z,0.25,0.22))); break;
+ case 'train': push(parts, screenCab(1.4,0.26,0,0.8,0.45,0.9), box(0.7,0,0,1.3,0.28,1.8,'#d0a24a'), box(-0.9,0,0,1.2,0.22,1.6,'#7e9caf'), box(-2.4,0,0,1.2,0.22,1.6,'#8eb593')); [[1.65,-0.5],[1.65,0.5],[0.8,-0.55],[0.8,0.55],[-0.9,-0.5],[-0.9,0.5],[-2.4,-0.5],[-2.4,0.5]].forEach(([x,z])=>push(parts,wheel(x,0.14,z,0.18,0.12))); break;
+ case 'pallet': push(parts, box(0,0,0,2.0,0.18,2.8,'#d0a24a'), box(0,0.18,0,1.7,0.12,2.3,'#6b7f8a'), screenCab(0.55,0.3,0,0.7,0.35,0.7)); [[0.85,-1.0],[0.85,1.0],[-0.85,-1.0],[-0.85,1.0]].forEach(([x,z])=>push(parts,wheel(x,0.12,z,0.2,0.14))); break;
+ case 'reach': push(parts, box(0,0,0,1.35,0.3,2.3,'#d0a24a'), mast(0.55,0,1.7), forks(0.58,0,0.78+0.18*(a+1),0.38), screenCab(-0.2,0.3,0,0.65,0.42,0.65)); [[-0.4,-0.75],[-0.4,0.75],[0.4,-0.7],[0.4,0.7]].forEach(([x,z])=>push(parts,wheel(x,0.14,z,0.18,0.12))); break;
+ case 'sideload': push(parts, box(0,0,0,1.7,0.3,3.2,'#d0a24a'), screenCab(0.55,0.3,0,0.7,0.42,0.75), box(-0.15,0.3,0.9,0.35,0.35,1.1,'#94a7b4'), forks(-0.1,1.0,0.65,0.28)); [[0.75,-1.1],[0.75,1.1],[-0.75,-1.1],[-0.75,1.1]].forEach(([x,z])=>push(parts,wheel(x,0.16,z,0.2,0.15))); break;
+ case 'tugger': push(parts, box(0,0,0,1.5,0.26,2.0,'#d0a24a'), screenCab(0.45,0.26,0,0.72,0.46,0.8), box(-0.72,0.18,0,0.25,0.1,0.18,'#8797a2')); [[0.55,-0.7],[0.55,0.7],[-0.55,-0.7],[-0.55,0.7]].forEach(([x,z])=>push(parts,wheel(x,0.15,z,0.18,0.14))); break;
+ case 'scissortruck': { const lift=0.55+0.25*(a+1); push(parts, box(0,0,0,2.1,0.32,4.2,'#d0a24a'), screenCab(0.8,0.32,0,0.95,0.65,1.0), box(-0.25,lift+0.42,0,1.8,0.16,2.6,'#7e9caf')); const s1=rotPartsZ(box(-0.25,0.32,0,0.08,0.92,0.12,'#d7dce0'),0.9,[ -0.25,0.32,0 ]); } break;
+ case 'conveyor': push(parts, box(0,0,0,1.9,0.3,3.0,'#d0a24a'), screenCab(0.55,0.3,0,0.7,0.42,0.75), box(-0.15,0.3,0,1.2,0.16,2.0,'#6b7f8a')); [[0.8,-1.0],[0.8,1.0],[-0.8,-1.0],[-0.8,1.0]].forEach(([x,z])=>push(parts,wheel(x,0.15,z,0.2,0.14))); break;
+ case 'dockbot': push(parts, box(0,0,0,1.9,0.28,2.2,'#d0a24a'), screenCab(0,0.28,0,0.8,0.44,0.8)); [[-0.65,-0.78],[-0.65,0.78],[0.65,-0.78],[0.65,0.78]].forEach(([x,z],i)=>push(parts, rotPartsY(omniWheel(x,0.12,z,0.21,0.14),0.4*Math.sin(t+i),[x,0.12,z]))); break;
+ case 'eightwheels': push(parts, box(0,0,0,2.2,0.32,4.4,'#d0a24a'), box(0,0.32,0,2.0,0.18,3.0,'#919ea7'), screenCab(0.75,0.32,0,0.9,0.6,0.95)); [[1.0,-1.5],[1.0,-0.55],[1.0,0.55],[1.0,1.5],[-1.0,-1.5],[-1.0,-0.55],[-1.0,0.55],[-1.0,1.5]].forEach(([x,z])=>push(parts,wheel(x,0.18,z,0.24,0.18))); break;
+ case 'tanker': push(parts, box(0,0,0,2.1,0.32,4.4,'#d0a24a'), screenCab(0.8,0.32,0,0.92,0.62,1.0), cylY(-0.3,0.65,0,0.58,2.2,'#8cb9d5',10)); [[0.95,-1.45],[0.95,1.45],[0.1,-1.55],[0.1,1.55],[-0.9,-1.3],[-0.9,1.3]].forEach(([x,z])=>push(parts,wheel(x,0.18,z,0.24,0.2))); break;
+ case 'straddle': push(parts, box(0,1.45,0,2.8,0.28,2.0,'#d0a24a'), box(0,0.7,-0.9,0.18,1.4,0.18,'#d7dce0'), box(0,0.7,0.9,0.18,1.4,0.18,'#d7dce0'), box(-1.15,0.7,-0.9,0.18,1.4,0.18,'#d7dce0'), box(-1.15,0.7,0.9,0.18,1.4,0.18,'#d7dce0'), box(-0.6,0.36,0,1.0,0.18,1.2,'#8eb593')); [[0.25, -1.1],[0.25,1.1],[-1.4,-1.1],[-1.4,1.1]].forEach(([x,z])=>push(parts,wheel(x,0.16,z,0.22,0.14))); break;
+ default: push(parts,chassisBase(1.6,2.4,0.3),screenCab(0,0.3,0,0.8,0.4,0.8)); [[-0.6,-0.9],[-0.6,0.9],[0.6,-0.9],[0.6,0.9]].forEach(([x,z])=>push(parts,wheel(x,0.16,z,0.22,0.15)));
+ }
+ return parts;
+}
+function rotPartsZ(parts,a,origin=[0,0,0]){ const c=Math.cos(a),s=Math.sin(a); return parts.map(o=>({pts:o.pts.map(p=>{const x=p[0]-origin[0],y=p[1]-origin[1]; return [c*x-s*y+origin[0], s*x+c*y+origin[1], p[2]]}),c:o.c})); }
+
+function ground(){ ctx.fillStyle='#0b1015'; ctx.fillRect(0,0,cv.clientWidth,cv.clientHeight); for(let i=-8;i<=8;i++){ line3([-8,0,i],[8,0,i],'#18232d'); line3([i,0,-8],[i,0,8],'#18232d'); } }
+function line3(a,b,color){ const p1=proj(a),p2=proj(b); ctx.beginPath(); ctx.moveTo(p1[0],p1[1]); ctx.lineTo(p2[0],p2[1]); ctx.strokeStyle=color; ctx.stroke(); }
+function draw(){ ground(); const v=current(); const parts=modelParts(v,state.time*parseFloat(speedEl.value)); const drawList=parts.map(o=>({o,z:o.pts.reduce((s,p)=>s+p[2],0)/o.pts.length})).sort((A,B)=>A.z-B.z); drawList.forEach(it=>quad(it.o.pts,it.o.c)); }
+function loop(ts){ if(!loop.last) loop.last=ts; const dt=Math.min(0.04,(ts-loop.last)/1000); loop.last=ts; if(state.playing) state.time+=dt; draw(); requestAnimationFrame(loop); }
+cv.addEventListener('mousedown',e=>{state.drag=true;state.lastX=e.clientX;state.lastY=e.clientY}); window.addEventListener('mouseup',()=>state.drag=false); window.addEventListener('mousemove',e=>{ if(!state.drag) return; state.yaw+=(e.clientX-state.lastX)*0.01; state.pitch=Math.max(-1.2,Math.min(1.2,state.pitch+(e.clientY-state.lastY)*0.01)); state.lastX=e.clientX; state.lastY=e.clientY; }); cv.addEventListener('wheel',e=>{ e.preventDefault(); zoomEl.value=Math.max(0.6,Math.min(1.8,parseFloat(zoomEl.value)+(e.deltaY>0?-0.05:0.05))); },{passive:false});
+document.getElementById('prev').onclick=()=>{ const arr=filtered(); state.i=(state.i-1+arr.length)%arr.length; renderList(); };
+document.getElementById('next').onclick=()=>{ const arr=filtered(); state.i=(state.i+1)%arr.length; renderList(); };
+document.getElementById('play').onclick=(e)=>{ state.playing=!state.playing; e.target.textContent=state.playing?'⏸ Pause':'▶ Lecture'; };
+[...document.querySelectorAll('[data-view]')].forEach(b=>b.onclick=()=>{ const v=b.dataset.view; state.view=v; if(v==='iso'){state.yaw=-0.9;state.pitch=0.55}else if(v==='front'){state.yaw=0;state.pitch=0}else{state.yaw=0;state.pitch=1.55} });
+searchEl.oninput=filterEl.onchange=()=>{ state.i=0; renderList(); };
+resize(); renderList(); requestAnimationFrame(loop);
+</script>
+</body>
+</html>

@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AGI-R — Comparateur style / modèles</title>
+<style>
+:root{
+  --bg:#0d1217;--panel:#141c24;--panel2:#1a2530;--soft:#253444;--line:#304253;
+  --text:#edf3f8;--muted:#9fb1c3;--accent:#f1b845;--ok:#68c77f;--warn:#f79a62;--info:#77b4ff;
+}
+*{box-sizing:border-box} html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,Segoe UI,Roboto,Arial,sans-serif}
+a{color:#9ecbff;text-decoration:none} a:hover{text-decoration:underline}
+header{padding:14px 18px;border-bottom:1px solid var(--line);background:#0f161d;display:flex;gap:18px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+header h1{margin:0;font-size:26px} .sub{color:var(--muted);max-width:1000px}
+main{display:grid;grid-template-columns:310px 1fr 360px;min-height:calc(100vh - 90px)}
+aside,.right{background:var(--panel);overflow:auto}.right{border-left:1px solid var(--line)}
+.left{border-right:1px solid var(--line)}
+.controls{padding:12px;display:grid;gap:10px;border-bottom:1px solid var(--line)}
+label{display:grid;gap:4px;color:var(--muted);font-size:12px}
+select,input,textarea,button{width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit}
+textarea{min-height:92px;resize:vertical}
+button{cursor:pointer} button:hover{filter:brightness(1.06)}
+button.primary{background:linear-gradient(180deg,#f1b845,#cc9b36);color:#111;font-weight:700}
+button.ghost{background:transparent}
+.list{padding:10px;display:grid;gap:8px}
+.card{padding:10px;border:1px solid var(--line);background:#10171d;border-radius:12px;cursor:pointer}
+.card.active{outline:2px solid var(--accent)}
+.card h3{margin:0 0 4px;font-size:14px}.meta{font-size:12px;color:var(--muted)}
+.badges{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}.badge{font-size:11px;padding:2px 8px;border-radius:999px;background:#243241;color:#cfe0f2}.badge.ok{background:rgba(104,199,127,.18);color:#9ff0b2}.badge.beta{background:rgba(241,184,69,.18);color:#ffd47b}.badge.pending{background:rgba(119,180,255,.18);color:#bcd8ff}
+.center{display:grid;grid-template-rows:auto auto 1fr;overflow:auto}
+.summary{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#10171d}
+.summary .chip{padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);font-size:12px;color:var(--muted)}
+.styleRules{padding:12px 16px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:1.2fr .8fr;gap:12px;background:#0f161d}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+.panel h2,.panel h3{margin:0 0 8px}.small{font-size:12px;color:var(--muted)}
+.rules{display:grid;grid-template-columns:1fr 1fr;gap:8px}.rule{background:#111920;border:1px solid var(--line);border-radius:10px;padding:8px}
+.compare{padding:14px 16px;display:grid;gap:14px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.figure{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;display:grid;grid-template-rows:auto 1fr auto;gap:8px;min-height:390px}
+.figure h3{margin:0;font-size:16px}.imgWrap{background:#0c1014;border:1px solid #1f2b36;border-radius:10px;display:flex;align-items:center;justify-content:center;overflow:hidden;min-height:250px}
+.figure img{max-width:100%;max-height:330px;display:block}
+.actions{display:flex;gap:8px;flex-wrap:wrap}.actions a,.actions button{width:auto}
+.right .section{padding:14px;border-bottom:1px solid var(--line)}
+.checks{display:grid;gap:7px;margin-top:8px}.check{display:flex;gap:8px;align-items:flex-start;background:#10171d;border:1px solid var(--line);padding:8px 10px;border-radius:10px}
+.check input{width:16px;height:16px;margin-top:2px}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:8px}.k{background:#10171d;border:1px solid var(--line);border-radius:10px;padding:8px 10px}.k strong{display:block;font-size:12px}.k span{color:var(--muted);font-size:12px}
+.progress{height:9px;background:#0f161d;border-radius:999px;border:1px solid var(--line);overflow:hidden}.bar{height:100%;background:linear-gradient(90deg,#f1b845,#69c77f);width:0%}
+footer{padding:10px 16px;color:var(--muted);border-top:1px solid var(--line);font-size:12px}
+@media (max-width:1280px){main{grid-template-columns:300px 1fr}.right{display:none}.styleRules{grid-template-columns:1fr}.grid3{grid-template-columns:1fr}}
+@media (max-width:900px){main{grid-template-columns:1fr}.left,.right{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>AGI-R — Comparateur style / modèles</h1>
+    <div class="sub">Interface locale pour comparer les anciens modèles, la cible visuelle AGI-R plus cubique, et les versions améliorées. Utilise les images et prototypes HTML déjà créés. Les validations sont enregistrées en local dans le navigateur.</div>
+  </div>
+  <div class="small">Objectif : harmoniser robots, véhicules et actionneurs avec le style AGI-R<br>Palette jaune / blanc cassé / gris ardoise / CRT vert · silhouettes cubiques · low poly au maximum.</div>
+</header>
+<main>
+  <aside class="left">
+    <div class="controls">
+      <label>Famille
+        <select id="familyFilter">
+          <option value="all">Toutes</option>
+          <option value="vehicules">Robots & véhicules</option>
+          <option value="mecanismes">Mécanismes & actionneurs</option>
+          <option value="beta">Bêta / validés</option>
+          <option value="pending">À améliorer</option>
+        </select>
+      </label>
+      <label>Recherche
+        <input id="search" placeholder="nom du modèle">
+      </label>
+      <button id="resetLocal" class="ghost">Réinitialiser les validations locales</button>
+    </div>
+    <div class="list" id="assetList"></div>
+  </aside>
+
+  <section class="center">
+    <div class="summary">
+      <span class="chip" id="sumName">—</span>
+      <span class="chip" id="sumFamily">—</span>
+      <span class="chip" id="sumState">—</span>
+      <span class="chip" id="sumTri">—</span>
+      <span class="chip" id="sumSrc">—</span>
+    </div>
+    <div class="styleRules">
+      <div class="panel">
+        <h2>Règles de style AGI-R à respecter</h2>
+        <div class="rules">
+          <div class="rule"><strong>Cubique au maximum</strong><div class="small">Priorité aux volumes carrés, facettés, massifs. Éviter les détails réalistes inutiles.</div></div>
+          <div class="rule"><strong>Silhouette lisible</strong><div class="small">On doit reconnaître l’objet en un coup d’œil, même petit ou de loin.</div></div>
+          <div class="rule"><strong>Palette courte</strong><div class="small">Jaune industriel, blanc cassé, gris ardoise, accents CRT verts.</div></div>
+          <div class="rule"><strong>Low poly strict</strong><div class="small">Chaque pièce doit rester économisée et réutilisable.</div></div>
+          <div class="rule"><strong>Pièces mobiles séparées</strong><div class="small">Roues, vérins, pivots, pinces, fourches, plateaux.</div></div>
+          <div class="rule"><strong>Compatibilité Lab</strong><div class="small">Les meshes serviront aussi à tester les outils de simplification du Mesh Lab.</div></div>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>Références de style</h2>
+        <div class="small" style="margin-bottom:8px">Les deux planches générées servent de cible visuelle globale.</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <a href="planche_agi_r_robots_et_véhicules.png" target="_blank"><img src="planche_agi_r_robots_et_véhicules.png" style="width:100%;border-radius:10px;border:1px solid var(--line)"></a>
+          <a href="catalogue_agi_r_mécanismes_industriels.png" target="_blank"><img src="catalogue_agi_r_mécanismes_industriels.png" style="width:100%;border-radius:10px;border:1px solid var(--line)"></a>
+        </div>
+      </div>
+    </div>
+
+    <div class="compare">
+      <div class="grid3">
+        <div class="figure">
+          <h3>Cible visuelle</h3>
+          <div class="imgWrap"><img id="targetImg" alt="cible"></div>
+          <div class="small" id="targetCaption">—</div>
+          <div class="actions"><a id="targetLink" href="#" target="_blank"><button>Ouvrir la référence</button></a></div>
+        </div>
+        <div class="figure">
+          <h3>Modèle précédent</h3>
+          <div class="imgWrap"><img id="legacyImg" alt="précédent"></div>
+          <div class="small" id="legacyCaption">—</div>
+          <div class="actions"><a id="legacyLink" href="#" target="_blank"><button>Ouvrir source / viewer</button></a></div>
+        </div>
+        <div class="figure">
+          <h3>Modèle amélioré</h3>
+          <div class="imgWrap"><img id="improvedImg" alt="amélioré"></div>
+          <div class="small" id="improvedCaption">—</div>
+          <div class="actions">
+            <a id="improvedLink" href="#" target="_blank"><button>Ouvrir amélioré</button></a>
+            <label style="margin:0;font-size:11px">Image locale candidate
+              <input type="file" id="localImage" accept="image/*">
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Checklist de validation</h3>
+        <div class="kv" style="margin-bottom:10px">
+          <div class="k"><strong>Source actuelle</strong><span id="infoSource"></span></div>
+          <div class="k"><strong>Usage prévu</strong><span id="infoUse"></span></div>
+          <div class="k"><strong>Budget / statut</strong><span id="infoBudget"></span></div>
+          <div class="k"><strong>Pièces clés</strong><span id="infoParts"></span></div>
+        </div>
+        <div class="progress"><div class="bar" id="progressBar"></div></div>
+      </div>
+    </div>
+    <footer>Astuce : tu peux charger une image locale candidate dans la colonne « modèle amélioré » pour un asset donné, puis valider localement. Les notes et cases restent mémorisées.</footer>
+  </section>
+
+  <aside class="right">
+    <div class="section">
+      <h3>Validation locale</h3>
+      <div class="checks" id="checks"></div>
+    </div>
+    <div class="section">
+      <label>Note de travail
+        <textarea id="notes" placeholder="Ce qu'il faut encore corriger, optimiser ou conserver..."></textarea>
+      </label>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button id="save" class="primary">Enregistrer</button>
+        <button id="markBeta">Marquer bêta</button>
+      </div>
+    </div>
+    <div class="section">
+      <h3>Liens utiles</h3>
+      <div class="small">
+        <div><a href="AGI-R_robots_V6.html" target="_blank">Catalogue robots V6</a></div>
+        <div><a href="AGI-R_vehicules_V7.html" target="_blank">Catalogue véhicules V7</a></div>
+        <div><a href="AGI-R_actionneurs_V3.html" target="_blank">Catalogue actionneurs V3</a></div>
+        <div><a href="camion_Z_visualiseur.html" target="_blank">Visualiseur camion Z</a></div>
+      </div>
+    </div>
+  </aside>
+</main>
+<script>
+const targetRobotSheet='planche_agi_r_robots_et_véhicules.png';
+const targetMechSheet='catalogue_agi_r_mécanismes_industriels.png';
+const assets=[
+  {id:'robot-mural',name:'Robot mural télescopique',family:'vehicules',state:'À améliorer',tris:'V6',source:'AGI-R_robots_V6.html',use:'robot / manutention',parts:'rail, télescope, support mural, effecteur',targetImg:targetRobotSheet,targetCaption:'Cible : style de la planche robots & véhicules, version très cubique et compacte.',legacyImg:'AGI-R_robots_V6_apercu.png',legacyCaption:'Source actuelle dans le catalogue V6.',legacyLink:'AGI-R_robots_V6.html',improvedImg:targetRobotSheet,improvedCaption:'Slot pour future version améliorée issue de la même silhouette.',improvedLink:'AGI-R_robots_V6.html'},
+  {id:'potence',name:'Potence mobile articulée',family:'vehicules',state:'Prévalidé concept',tris:'V6',source:'AGI-R_robots_V6.html',use:'robot / portique mobile',parts:'base roulante, colonne, bras, articulation, effecteur',targetImg:targetRobotSheet,targetCaption:'Cible : potence mobile plus massive et cubique.',legacyImg:'AGI-R_robots_V6_apercu.png',legacyCaption:'Version catalogue actuelle.',legacyLink:'AGI-R_robots_V6.html',improvedImg:targetRobotSheet,improvedCaption:'À refaire dans le style plus propre de la planche.',improvedLink:'AGI-R_robots_V6.html'},
+  {id:'scara',name:'SCARA compact',family:'vehicules',state:'Prévalidé concept',tris:'V6',source:'AGI-R_robots_V6.html',use:'robot / pick and place',parts:'socle, deux bras, poignet, support',targetImg:targetRobotSheet,targetCaption:'Cible : SCARA très lisible, bras épais, peu de détails.',legacyImg:'AGI-R_robots_V6_apercu.png',legacyCaption:'Prototype existant dans V6.',legacyLink:'AGI-R_robots_V6.html',improvedImg:targetRobotSheet,improvedCaption:'Doit gagner en cohérence de palette et en formes planes.',improvedLink:'AGI-R_robots_V6.html'},
+  {id:'delta',name:'Robot delta 3 coulisses',family:'vehicules',state:'Prévalidé concept',tris:'V6',source:'AGI-R_robots_V6.html',use:'robot parallèle',parts:'cadre, coulisses, biellettes, effecteur',targetImg:targetRobotSheet,targetCaption:'Cible : structure rectiligne, pièces très simplifiées.',legacyImg:'AGI-R_robots_V6_apercu.png',legacyCaption:'Version prototype issue du catalogue.',legacyLink:'AGI-R_robots_V6.html',improvedImg:targetRobotSheet,improvedCaption:'À retoucher pour un meilleur équilibre des volumes.',improvedLink:'AGI-R_robots_V6.html'},
+  {id:'agv-tri',name:'AGV tricycle directeur',family:'vehicules',state:'Prévalidé',tris:'308 tris',source:'AGI-R_vehicules_V7.html',use:'AGV simple',parts:'plateforme, roue directrice, essieu arrière, charge',targetImg:targetRobotSheet,targetCaption:'Cible : AGV tricycle de la planche, très propre et très cubique.',legacyImg:'AGI-R_vehicules_V7_apercu.png',legacyCaption:'Version actuelle du catalogue V7.',legacyLink:'AGI-R_vehicules_V7.html',improvedImg:targetRobotSheet,improvedCaption:'À faire avec proportions mieux harmonisées.',improvedLink:'AGI-R_vehicules_V7.html'},
+  {id:'ackermann',name:'Chariot utilitaire Ackermann',family:'vehicules',state:'Prévalidé',tris:'408 tris',source:'AGI-R_vehicules_V7.html',use:'petit utilitaire',parts:'cabine, plateau, roues, direction avant',targetImg:targetRobotSheet,targetCaption:'Cible : petit utilitaire avec cabine simple et écran CRT.',legacyImg:'AGI-R_vehicules_V7_apercu.png',legacyCaption:'Version actuelle du catalogue V7.',legacyLink:'AGI-R_vehicules_V7.html',improvedImg:targetRobotSheet,improvedCaption:'Version améliorée à styliser comme la planche.',improvedLink:'AGI-R_vehicules_V7.html'},
+  {id:'swerve',name:'AGV Swerve 4 modules',family:'vehicules',state:'Prévalidé',tris:'472 tris',source:'AGI-R_vehicules_V7.html',use:'AGV omnidirectionnel',parts:'châssis, 4 modules, roue / galets, charge',targetImg:targetRobotSheet,targetCaption:'Cible : modules plus gros, silhouette très claire.',legacyImg:'AGI-R_vehicules_V7_apercu.png',legacyCaption:'Version V7.',legacyLink:'AGI-R_vehicules_V7.html',improvedImg:targetRobotSheet,improvedCaption:'À rapprocher des visuels générés.',improvedLink:'AGI-R_vehicules_V7.html'},
+  {id:'mecanum',name:'AGV Mecanum 4 roues',family:'vehicules',state:'Prévalidé',tris:'1064 tris proto',source:'AGI-R_vehicules_V7.html',use:'AGV omnidirectionnel',parts:'châssis, 4 roues mecanum, plateau',targetImg:targetRobotSheet,targetCaption:'Cible : roues très stylisées, peu de rouleaux visibles.',legacyImg:'AGI-R_vehicules_V7_apercu.png',legacyCaption:'Version existante.',legacyLink:'AGI-R_vehicules_V7.html',improvedImg:targetRobotSheet,improvedCaption:'Optimisation probable nécessaire.',improvedLink:'AGI-R_vehicules_V7.html'},
+  {id:'omni-tri',name:'Robot omnidirectionnel triangulaire',family:'vehicules',state:'Prévalidé',tris:'820 tris proto',source:'AGI-R_vehicules_V7.html',use:'plateforme légère',parts:'base triangulaire, 3 modules omni',targetImg:targetRobotSheet,targetCaption:'Cible : forme triangulaire nette et très lisible.',legacyImg:'AGI-R_vehicules_V7_apercu.png',legacyCaption:'Prototype V7.',legacyLink:'AGI-R_vehicules_V7.html',improvedImg:targetRobotSheet,improvedCaption:'Peut devenir encore plus cubique.',improvedLink:'AGI-R_vehicules_V7.html'},
+  {id:'articulated2',name:'Véhicule articulé (2 châssis)',family:'vehicules',state:'Prévalidé',tris:'436 tris',source:'AGI-R_vehicules_V7.html',use:'transport lourd',parts:'2 châssis, pivot central, roues, plateau',targetImg:targetRobotSheet,targetCaption:'Cible : silhouette de convoi très simple et robuste.',legacyImg:'AGI-R_vehicules_V7_apercu.png',legacyCaption:'Version V7.',legacyLink:'AGI-R_vehicules_V7.html',improvedImg:targetRobotSheet,improvedCaption:'À styliser davantage comme sur la planche.',improvedLink:'AGI-R_vehicules_V7.html'},
+  {id:'forklift',name:'Chariot élévateur robotisé',family:'vehicules',state:'Prévalidé',tris:'404 tris',source:'AGI-R_vehicules_V7.html',use:'manutention palette',parts:'mât, fourches, cabine, roues, contrepoids',targetImg:targetRobotSheet,targetCaption:'Cible : visage CRT et mât très lisible.',legacyImg:'AGI-R_vehicules_V7_apercu.png',legacyCaption:'Version V7.',legacyLink:'AGI-R_vehicules_V7.html',improvedImg:targetRobotSheet,improvedCaption:'Bon candidat à refaire plus propre.',improvedLink:'AGI-R_vehicules_V7.html'},
+  {id:'camion-z',name:'Camion Z bêta',family:'beta',state:'Bêta validée usage / découpage',tris:'744 tris',source:'camion_Z_visualiseur.html',use:'camion d’usine intelligent',parts:'cabine, écran CRT, 6 roues, pivots AV, plateau',targetImg:targetRobotSheet,targetCaption:'Cible : camion intelligent de la planche, cabine plus simple et cubique.',legacyImg:'camion_Z_analyse.png',legacyCaption:'Premier jet analysé.',legacyLink:'camion_Z_visualiseur.html',improvedImg:'camion_Z_modifie_apercu.png',improvedCaption:'Version modifiée articulée actuellement en bêta.',improvedLink:'camion_Z_visualiseur.html'},
+
+  {id:'verin-tige',name:'Vérin à tige',family:'mecanismes',state:'À améliorer',tris:'V3',source:'AGI-R_actionneurs_V3.html',use:'actionneur linéaire',parts:'corps, tige, fixations',targetImg:targetMechSheet,targetCaption:'Cible : actionneur très cubique, corps jaune bloc, tige grise nette.',legacyImg:'AGI-R_actionneurs_V3_apercu.png',legacyCaption:'Prototype mécanismes V3.',legacyLink:'AGI-R_actionneurs_V3.html',improvedImg:targetMechSheet,improvedCaption:'À refaire selon la planche mécanismes.',improvedLink:'AGI-R_actionneurs_V3.html'},
+  {id:'sans-tige',name:'Actionneur linéaire sans tige',family:'mecanismes',state:'À améliorer',tris:'V3',source:'AGI-R_actionneurs_V3.html',use:'rail / glissière',parts:'corps, chariot, guides',targetImg:targetMechSheet,targetCaption:'Cible : rail très simple avec un chariot massif.',legacyImg:'AGI-R_actionneurs_V3_apercu.png',legacyCaption:'Prototype V3.',legacyLink:'AGI-R_actionneurs_V3.html',improvedImg:targetMechSheet,improvedCaption:'À refaire plus propre et plus carré.',improvedLink:'AGI-R_actionneurs_V3.html'},
+  {id:'verin-telescope',name:'Vérin télescopique',family:'mecanismes',state:'Prévalidé concept',tris:'V3',source:'AGI-R_actionneurs_V3.html',use:'actionneur télescopique',parts:'corps, étages, sortie',targetImg:targetMechSheet,targetCaption:'Cible : étages imbriqués rectangulaires.',legacyImg:'AGI-R_actionneurs_V3_apercu.png',legacyCaption:'Version V3.',legacyLink:'AGI-R_actionneurs_V3.html',improvedImg:targetMechSheet,improvedCaption:'À refaire selon la planche.',improvedLink:'AGI-R_actionneurs_V3.html'},
+  {id:'plateau-index',name:'Plateau indexeur',family:'mecanismes',state:'Prévalidé concept',tris:'V3',source:'AGI-R_actionneurs_V3.html',use:'rotation indexée',parts:'socle, plateau, axe',targetImg:targetMechSheet,targetCaption:'Cible : plateau circulaire très simple, base carrée.',legacyImg:'AGI-R_actionneurs_V3_apercu.png',legacyCaption:'Version V3.',legacyLink:'AGI-R_actionneurs_V3.html',improvedImg:targetMechSheet,improvedCaption:'À harmoniser avec la palette.',improvedLink:'AGI-R_actionneurs_V3.html'},
+  {id:'cardan2',name:'Cardan 2 axes',family:'mecanismes',state:'Prévalidé concept',tris:'V3',source:'AGI-R_actionneurs_V3.html',use:'orientation 2 axes',parts:'base, cadre, pivots, charge',targetImg:targetMechSheet,targetCaption:'Cible : cardan stylisé et très géométrique.',legacyImg:'AGI-R_actionneurs_V3_apercu.png',legacyCaption:'Version V3.',legacyLink:'AGI-R_actionneurs_V3.html',improvedImg:targetMechSheet,improvedCaption:'À redessiner plus cubique.',improvedLink:'AGI-R_actionneurs_V3.html'},
+  {id:'ciseaux',name:'Élévateur à ciseaux',family:'mecanismes',state:'Prévalidé concept',tris:'V3',source:'AGI-R_actionneurs_V3.html',use:'levage',parts:'socle, ciseaux, plateau',targetImg:targetMechSheet,targetCaption:'Cible : croisillons simples, gros pivots, plateforme massive.',legacyImg:'AGI-R_actionneurs_V3_apercu.png',legacyCaption:'Prototype V3.',legacyLink:'AGI-R_actionneurs_V3.html',improvedImg:targetMechSheet,improvedCaption:'À nettoyer / simplifier.',improvedLink:'AGI-R_actionneurs_V3.html'},
+  {id:'bielle',name:'Bielle-manivelle',family:'mecanismes',state:'Prévalidé concept',tris:'V3',source:'AGI-R_actionneurs_V3.html',use:'transformation de mouvement',parts:'disque, bielle, coulisseau',targetImg:targetMechSheet,targetCaption:'Cible : mécanisme de démonstration très propre.',legacyImg:'AGI-R_actionneurs_V3_apercu.png',legacyCaption:'Version V3.',legacyLink:'AGI-R_actionneurs_V3.html',improvedImg:targetMechSheet,improvedCaption:'Peut devenir un très bon asset pédagogique.',improvedLink:'AGI-R_actionneurs_V3.html'},
+  {id:'came',name:'Came excentrique et galet',family:'mecanismes',state:'Prévalidé concept',tris:'V3',source:'AGI-R_actionneurs_V3.html',use:'transformation de mouvement',parts:'came, support, galet',targetImg:targetMechSheet,targetCaption:'Cible : came simple, roue jaune massive.',legacyImg:'AGI-R_actionneurs_V3_apercu.png',legacyCaption:'Version V3.',legacyLink:'AGI-R_actionneurs_V3.html',improvedImg:targetMechSheet,improvedCaption:'Doit gagner en lisibilité.',improvedLink:'AGI-R_actionneurs_V3.html'},
+  {id:'genou',name:'Genouillère',family:'mecanismes',state:'Prévalidé concept',tris:'V3',source:'AGI-R_actionneurs_V3.html',use:'serrage / presse',parts:'leviers, base, poussoir',targetImg:targetMechSheet,targetCaption:'Cible : bras et pivots lisibles même en petit.',legacyImg:'AGI-R_actionneurs_V3_apercu.png',legacyCaption:'Version V3.',legacyLink:'AGI-R_actionneurs_V3.html',improvedImg:targetMechSheet,improvedCaption:'À mieux facetter.',improvedLink:'AGI-R_actionneurs_V3.html'},
+  {id:'geneva',name:'Mécanisme de Genève',family:'mecanismes',state:'Prévalidé concept',tris:'V3',source:'AGI-R_actionneurs_V3.html',use:'indexation',parts:'étoile, roue motrice, base',targetImg:targetMechSheet,targetCaption:'Cible : roue étoile très graphique.',legacyImg:'AGI-R_actionneurs_V3_apercu.png',legacyCaption:'Version V3.',legacyLink:'AGI-R_actionneurs_V3.html',improvedImg:targetMechSheet,improvedCaption:'À clarifier encore.',improvedLink:'AGI-R_actionneurs_V3.html'},
+  {id:'treuil',name:'Treuil et câble',family:'mecanismes',state:'Prévalidé concept',tris:'V3',source:'AGI-R_actionneurs_V3.html',use:'levage',parts:'corps, tambour, câble, crochet',targetImg:targetMechSheet,targetCaption:'Cible : treuil compact avec crochet très simple.',legacyImg:'AGI-R_actionneurs_V3_apercu.png',legacyCaption:'Version V3.',legacyLink:'AGI-R_actionneurs_V3.html',improvedImg:targetMechSheet,improvedCaption:'À rapprocher de la planche.',improvedLink:'AGI-R_actionneurs_V3.html'},
+  {id:'pince-par',name:'Pince parallèle',family:'mecanismes',state:'Prévalidé concept',tris:'V3',source:'AGI-R_actionneurs_V3.html',use:'préhension',parts:'corps, 2 mors',targetImg:targetMechSheet,targetCaption:'Cible : 2 doigts très simples et un bloc jaune massif.',legacyImg:'AGI-R_actionneurs_V3_apercu.png',legacyCaption:'Version V3.',legacyLink:'AGI-R_actionneurs_V3.html',improvedImg:targetMechSheet,improvedCaption:'À refaire plus brut / industriel.',improvedLink:'AGI-R_actionneurs_V3.html'},
+  {id:'pince-ang',name:'Pince angulaire',family:'mecanismes',state:'Prévalidé concept',tris:'V3',source:'AGI-R_actionneurs_V3.html',use:'préhension',parts:'corps, 2 doigts articulés',targetImg:targetMechSheet,targetCaption:'Cible : doigts simples et grands pans plats.',legacyImg:'AGI-R_actionneurs_V3_apercu.png',legacyCaption:'Version V3.',legacyLink:'AGI-R_actionneurs_V3.html',improvedImg:targetMechSheet,improvedCaption:'À rendre plus cubique.',improvedLink:'AGI-R_actionneurs_V3.html'},
+  {id:'ventouse',name:'Ventouse',family:'mecanismes',state:'Prévalidé concept',tris:'V3',source:'AGI-R_actionneurs_V3.html',use:'préhension',parts:'corps, tige, cupule',targetImg:targetMechSheet,targetCaption:'Cible : ventouse très simple en 3 volumes.',legacyImg:'AGI-R_actionneurs_V3_apercu.png',legacyCaption:'Version V3.',legacyLink:'AGI-R_actionneurs_V3.html',improvedImg:targetMechSheet,improvedCaption:'Asset très facile à aligner.',improvedLink:'AGI-R_actionneurs_V3.html'},
+  {id:'aimant',name:'Électro-aimant',family:'mecanismes',state:'Prévalidé concept',tris:'V3',source:'AGI-R_actionneurs_V3.html',use:'préhension magnétique',parts:'corps, noyau, semelle',targetImg:targetMechSheet,targetCaption:'Cible : forme ronde très simple ou carrée arrondie.',legacyImg:'AGI-R_actionneurs_V3_apercu.png',legacyCaption:'Version V3.',legacyLink:'AGI-R_actionneurs_V3.html',improvedImg:targetMechSheet,improvedCaption:'À harmoniser.',improvedLink:'AGI-R_actionneurs_V3.html'},
+  {id:'fourche',name:'Fourche à écartement réglable',family:'mecanismes',state:'Prévalidé concept',tris:'V3',source:'AGI-R_actionneurs_V3.html',use:'manutention',parts:'chariot, glissières, 2 fourches',targetImg:targetMechSheet,targetCaption:'Cible : fourches très lisibles et support minimal.',legacyImg:'AGI-R_actionneurs_V3_apercu.png',legacyCaption:'Version V3.',legacyLink:'AGI-R_actionneurs_V3.html',improvedImg:targetMechSheet,improvedCaption:'À rendre plus propre.',improvedLink:'AGI-R_actionneurs_V3.html'}
+];
+const checklistItems=[
+  'Style cubique / facetté respecté',
+  'Silhouette lisible de loin',
+  'Palette AGI-R respectée',
+  'Pièces mobiles séparées correctement',
+  'Budget poly cohérent / économique',
+  'Meilleur que l’ancien modèle',
+  'Prêt pour essais Mesh Lab',
+  'Prêt pour prévalidation utilisateur'
+];
+const listEl=document.getElementById('assetList');
+const searchEl=document.getElementById('search'); const familyEl=document.getElementById('familyFilter');
+const checksEl=document.getElementById('checks'); const notesEl=document.getElementById('notes'); const progressBar=document.getElementById('progressBar');
+const localImageInput=document.getElementById('localImage');
+let currentId=assets[0].id;
+function storageKey(id,suffix){return `agir_compare_${id}_${suffix}`}
+function stateFor(id){return {
+  checks:JSON.parse(localStorage.getItem(storageKey(id,'checks'))||'[]'),
+  notes:localStorage.getItem(storageKey(id,'notes'))||'',
+  status:localStorage.getItem(storageKey(id,'status'))||'',
+  localImage:localStorage.getItem(storageKey(id,'localImage'))||''
+}}
+function filteredAssets(){const q=searchEl.value.toLowerCase().trim(), f=familyEl.value; return assets.filter(a=>{
+  const famMatch=f==='all'||(f==='beta'&&a.family==='beta')||(f==='pending'&&a.state.includes('À améliorer'))||(f==='vehicules'&&a.family==='vehicules')||(f==='mecanismes'&&a.family==='mecanismes');
+  const qMatch=!q||a.name.toLowerCase().includes(q)||a.use.toLowerCase().includes(q)||a.parts.toLowerCase().includes(q);
+  return famMatch && qMatch;
+});}
+function badgeClass(a){if(a.family==='beta')return 'beta'; if(a.state.includes('Prévalidé')) return 'ok'; return 'pending';}
+function renderList(){ const arr=filteredAssets(); if(!arr.find(a=>a.id===currentId)) currentId=arr[0]?.id||assets[0].id; listEl.innerHTML=arr.map(a=>`<div class="card ${a.id===currentId?'active':''}" data-id="${a.id}">
+  <div class="badges"><span class="badge ${badgeClass(a)}">${a.state}</span><span class="badge">${a.family}</span></div>
+  <h3>${a.name}</h3><div class="meta">${a.use} · ${a.tris}</div></div>`).join('');
+  listEl.querySelectorAll('.card').forEach(el=>el.onclick=()=>{currentId=el.dataset.id; renderList(); renderCurrent();});
+}
+function renderChecks(a){ const st=stateFor(a.id); checksEl.innerHTML=checklistItems.map((label,i)=>`<label class="check"><input type="checkbox" data-idx="${i}" ${st.checks[i]?'checked':''}><span>${label}</span></label>`).join(''); checksEl.querySelectorAll('input').forEach(inp=>inp.onchange=saveState); const ratio=(st.checks.filter(Boolean).length/checklistItems.length)*100; progressBar.style.width=`${ratio}%`; }
+function renderCurrent(){ const a=assets.find(x=>x.id===currentId)||assets[0]; const st=stateFor(a.id);
+ document.getElementById('sumName').textContent=a.name; document.getElementById('sumFamily').textContent=a.family; document.getElementById('sumState').textContent=st.status||a.state; document.getElementById('sumTri').textContent=a.tris; document.getElementById('sumSrc').textContent=a.source;
+ document.getElementById('targetImg').src=a.targetImg; document.getElementById('targetCaption').textContent=a.targetCaption; document.getElementById('targetLink').href=a.targetImg;
+ document.getElementById('legacyImg').src=a.legacyImg; document.getElementById('legacyCaption').textContent=a.legacyCaption; document.getElementById('legacyLink').href=a.legacyLink;
+ document.getElementById('improvedImg').src=st.localImage || a.improvedImg; document.getElementById('improvedCaption').textContent=st.localImage ? 'Image locale candidate chargée pour cette comparaison.' : a.improvedCaption; document.getElementById('improvedLink').href=a.improvedLink;
+ document.getElementById('infoSource').textContent=a.source; document.getElementById('infoUse').textContent=a.use; document.getElementById('infoBudget').textContent=`${a.tris} · ${st.status||a.state}`; document.getElementById('infoParts').textContent=a.parts;
+ notesEl.value=st.notes; renderChecks(a);
+}
+function saveState(){ const a=assets.find(x=>x.id===currentId); const checks=[...checksEl.querySelectorAll('input')].map(i=>i.checked); localStorage.setItem(storageKey(a.id,'checks'),JSON.stringify(checks)); localStorage.setItem(storageKey(a.id,'notes'),notesEl.value); renderChecks(a); }
+function saveStatus(status){ const a=assets.find(x=>x.id===currentId); localStorage.setItem(storageKey(a.id,'status'),status); renderCurrent(); renderList(); }
+document.getElementById('save').onclick=()=>{saveState(); saveStatus('Validation locale en cours');};
+document.getElementById('markBeta').onclick=()=>{saveState(); saveStatus('Bêta locale retenue');};
+document.getElementById('resetLocal').onclick=()=>{ if(!confirm('Réinitialiser toutes les validations locales ?')) return; Object.keys(localStorage).filter(k=>k.startsWith('agir_compare_')).forEach(k=>localStorage.removeItem(k)); renderCurrent(); renderList(); };
+searchEl.oninput=familyEl.onchange=()=>{renderList(); renderCurrent();};
+localImageInput.onchange=(e)=>{ const file=e.target.files[0]; if(!file) return; const reader=new FileReader(); reader.onload=()=>{ localStorage.setItem(storageKey(currentId,'localImage'), reader.result); renderCurrent(); }; reader.readAsDataURL(file); };
+notesEl.oninput=()=>saveState();
+renderList(); renderCurrent();
+</script>
+</body>
+</html>
