@@ -1,0 +1,226 @@
+{
+  "schemaVersion": 1,
+  "scope": "research-prototypes-only",
+  "catalogue": "catalogue-v5.html",
+  "previousSelection": "prevalidation.json",
+  "proposals": [
+    {
+      "id": 1,
+      "name": "Pantographe extensible",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "id": 2,
+      "name": "Parallélogramme motorisé",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "id": 3,
+      "name": "Mécanisme de Watt",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "id": 4,
+      "name": "Scott Russell — renvoi à 90°",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "id": 5,
+      "name": "Coulisse de Scotch Yoke",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "id": 6,
+      "name": "Retour rapide à levier fendu",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "id": 7,
+      "name": "Compas à ouverture symétrique",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "id": 8,
+      "name": "Cliquet et roue à rochet",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "id": 9,
+      "name": "Came trilobée",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "id": 10,
+      "name": "Came tambour à rainure",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "id": 11,
+      "name": "Mécanisme à roue excentrée et levier",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "id": 12,
+      "name": "Cardan de transmission",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "id": 13,
+      "name": "Vérin à double tige traversante",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "id": 14,
+      "name": "Vérin oscillant sur chape",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "id": 15,
+      "name": "Basculeur à deux vérins antagonistes",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "id": 16,
+      "name": "Bras articulé repliable en Z",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "id": 17,
+      "name": "Poignet à rotation et bascule",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "id": 18,
+      "name": "Pince à doigts parallélogrammes",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "id": 19,
+      "name": "Pince à genouillère",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "id": 20,
+      "name": "Pince à mors en V",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "id": 21,
+      "name": "Pince à deux doigts rotatifs de retournement",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "id": 22,
+      "name": "Préhenseur à fourches basculantes",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "id": 23,
+      "name": "Robot parallèle à trois bras — levage",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "id": 24,
+      "name": "Plateforme parallèle 3 points",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    },
+    {
+      "id": 25,
+      "name": "Plateforme de Stewart simplifiée",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated"
+    }
+  ],
+  "sharedGeometry": [
+    "cube",
+    "cylinder-8"
+  ],
+  "sharedReferences": 33,
+  "newPieceReferences": 0,
+  "verification": {
+    "environment": "Chromium Canvas fallback, HTML loaded in browser via set_content",
+    "models": 25,
+    "cycleSamples": 2525,
+    "manualGridSamples": 425,
+    "numericErrors": 0,
+    "observedJsErrors": 0,
+    "collisionValidation": false,
+    "hardwareQualification": false,
+    "webglQualification": false
+  },
+  "limitations": "Some contact mechanisms are schematic. Delta is vertical-only, Stewart pose is prescribed with three controls; no full physical validation. All V4 selection statuses unchanged."
+}
