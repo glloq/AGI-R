@@ -71,6 +71,7 @@ export const floorPlanMarkup = `
       <div class="floor-plan-modes" role="toolbar" aria-label="Outils du plan">
         ${TOOL_GROUPS.map(group => `<div class="floor-plan-group" role="group"${group.label ? ` aria-label="${group.label}"><span class="floor-plan-group-label" aria-hidden="true">${group.label}</span>` : ' aria-label="Choisir">'}${group.tools.map(toolButton).join('')}</div>`).join('')}
       </div>
+      <div class="floor-plan-storeys" role="group" aria-label="Étages" data-plan-storeys></div>
       <div class="floor-plan-panels" role="group" aria-label="Volets du plan">
         ${(Object.keys(PANELS) as Panel[]).map(id => `<button class="has-icon" type="button" data-plan-panel="${id}" aria-pressed="false" aria-label="${PANELS[id].label}" title="${PANELS[id].label}">${icon(PANELS[id].icon)}<span>${PANELS[id].label}</span></button>`).join('')}
       </div>

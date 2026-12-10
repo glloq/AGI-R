@@ -41,12 +41,14 @@ export function storeyElevation(plan: Pick<FloorPlan, 'height' | 'rooms'> & Part
 /** The plan of one storey: its own rooms, walls, pillars, lamps, openings, ducts, and the teleports between its ducts. */
 export function storeyPlan(plan: FloorPlan, storey: number): FloorPlan {
   const mine = <T extends Storeyed>(items: readonly T[]) => items.filter(item => storeyOf(item) === storey).map(item => {
-    const { storey: _, ...rest } = item as T & { storey?: number };
-    return rest as unknown as T;
+    const copy = { ...item } as T & { storey?: number };
+    delete copy.storey;
+    return copy as T;
   });
   const ducts = mine(plan.ducts);
   const ids = new Set(ducts.map(duct => duct.id));
-  const { storeys: _, ...rest } = plan;
+  const rest = { ...plan };
+  delete rest.storeys;
   return {
     ...rest, rooms: mine(plan.rooms), pillars: mine(plan.pillars), lamps: mine(plan.lamps), partitions: mine(plan.partitions),
     ducts, doors: mine(plan.doors), portals: plan.portals.filter(portal => ids.has(portal.from) && ids.has(portal.to)),

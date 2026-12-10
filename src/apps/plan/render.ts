@@ -11,6 +11,8 @@ import { toScreen, type CanvasSize, type PlanView } from './view';
 /** What the plan shows besides the plan itself: selection, hover, the stroke being drawn. */
 export interface PlanOverlay {
   readonly step: number;
+  /** The storey under the one drawn (PL-5): its rooms and walls in watermark, to line walls up. */
+  readonly below?: FloorPlan;
   readonly selection?: { kind: 'room' | 'door' | 'pillar' | 'partition' | 'duct' | 'portal' | 'lamp'; id: string } | { kind: 'wall'; run: WallRun };
   /** Whether the ceiling lights are drawn (the « Lumière » panel or the lamp tool). */
   readonly lights?: boolean;
@@ -121,6 +123,22 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
   for (let z = Math.floor(top / gridStep) * gridStep; z < top + size.height / view.scale; z += gridStep) {
     const [, sz] = at(0, z);
     ctx.beginPath(); ctx.moveTo(0, sz); ctx.lineTo(size.width, sz); ctx.stroke();
+  }
+  // The storey below, in watermark (PL-5): its rooms' outlines, dashed.
+  if (overlay.below) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(160, 190, 210, 0.45)';
+    ctx.fillStyle = 'rgba(160, 190, 210, 0.06)';
+    ctx.setLineDash([6, 4]);
+    ctx.lineWidth = 1.5;
+    for (const room of overlay.below.rooms) {
+      for (const item of roomRects(room)) {
+        const [x, z] = at(item.x, item.z);
+        ctx.fillRect(x, z, item.width * view.scale, item.depth * view.scale);
+        ctx.strokeRect(x, z, item.width * view.scale, item.depth * view.scale);
+      }
+    }
+    ctx.restore();
   }
   // Rooms, with their name and size while there is room for them.
   ctx.textAlign = 'center';
