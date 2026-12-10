@@ -469,7 +469,9 @@ function skirtingBoards(plan: FloorPlan, segments: readonly Segment[]): Skirting
         ? { x: from, z: line - style.thickness / 2, width: to - from, depth: style.thickness }
         : { x: line - style.thickness / 2, z: from, width: style.thickness, depth: to - from };
       const cuts = [
-        ...wallHoles(plan.ducts, segment.axis, segment.line, from, to).filter(hole => hole.bottom < base + style.height - EPS && hole.top > base + EPS),
+        ...wallHoles(plan.ducts, segment.axis, segment.line, from, to, plan.wall).filter(hole => hole.bottom < base + style.height - EPS && hole.top > base + EPS)
+          // A wall mouth's frame (PL-25) covers the foot of the wall beside its hole.
+          .map(hole => (hole.mouth ? { ...hole, from: hole.from - FRAME_SIZES.crawl.jamb, to: hole.to + FRAME_SIZES.crawl.jamb } : hole)),
         ...feet.flatMap(rect => {
           const met = intersection(rect, strip);
           return met ? [segment.axis === 'x' ? { from: met.x, to: met.x + met.width } : { from: met.z, to: met.z + met.depth }] : [];
@@ -607,7 +609,7 @@ function structureCount(plan: FloorPlan, segments: readonly Segment[]) {
   const leaves = new Set(openings.filter(item => hasLeaf(item.door!) || (item.door!.kind === 'crawl' && leadsNowhere(plan, item.door!, segments) && !ductThrough(plan, item.door!, segments))).map(item => item.door!.id)).size;
   const zones = plan.doors.filter(door => hasLeaf(door) && door.auto && !leadsNowhere(plan, door, segments)).length;
   const partitions = plan.partitions.reduce((sum, partition) => sum + partitionBoxes(plan, partition, segments).length, 0);
-  return plan.rooms.reduce((sum, room) => sum + roomRects(room).reduce((count, item) => count + 1 + roomFloor(plan, room, item, '', '').length, 0), 0) + segments.filter(item => item.kind === 'wall').reduce((sum, item) => sum + 1 + wallHoles(plan.ducts, item.axis, item.line, item.from, item.to).reduce((holes, hole) => holes + 2 + (hole.bottom > EPS ? 1 : 0), 0), 0) + lintels + leaves +
+  return plan.rooms.reduce((sum, room) => sum + roomRects(room).reduce((count, item) => count + 1 + roomFloor(plan, room, item, '', '').length, 0), 0) + segments.filter(item => item.kind === 'wall').reduce((sum, item) => sum + 1 + wallHoles(plan.ducts, item.axis, item.line, item.from, item.to, plan.wall).reduce((holes, hole) => holes + 2 + (hole.bottom > EPS ? 1 : 0), 0), 0) + lintels + leaves +
     plan.pillars.length + roomLights(plan).length + zones + partitions +
     (plan.ducts.length ? plan.ducts.reduce((sum, duct) => sum + ductEntities(duct, ductSurroundings(plan, segments)).length, 0) : 0) +
     plan.portals.reduce((sum, portal) => sum + (portal.both && portal.fromEnd === undefined ? 2 : 1), 0) + climbs + skirtingEntities(plan, segments).length + doorFrames(plan, segments).length;
@@ -845,7 +847,7 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
       };
       // The ducts that cross it go through holes of their inside (PL-16): the wall stands around them.
       let at = from;
-      for (const hole of wallHoles(plan.ducts, segment.axis, segment.line, from, to)) {
+      for (const hole of wallHoles(plan.ducts, segment.axis, segment.line, from, to, plan.wall)) {
         piece(at, hole.from, 0, height);
         piece(hole.from, hole.to, 0, hole.bottom);
         piece(hole.from, hole.to, Math.min(height, hole.top), height);

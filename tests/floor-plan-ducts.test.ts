@@ -645,13 +645,37 @@ describe('conduits tracés d’une pièce à l’autre (PL-16, retour de greg du
     expect(through.kind === 'duct' && checkFloorPlan(through.plan)).toEqual([]);
   });
 
-  it('un bout posé sur un mur ou juste avant : ramené dans la pièce derrière', () => {
+  it('un bout posé sur un mur ou juste avant : bouche murale sur la face du mur côté pièce (PL-25)', () => {
     // From the bedroom, out of the building to the west, back in to the north wall of the bedroom (z = −1.5).
     const result = interpretDuct(apartment(), [[-4, -0.5], [-6.5, -0.5], [-6.5, -2.5], [-3.5, -2.5], [-3.5, -1.55]]);
     expect(result.kind).toBe('duct');
     if (result.kind !== 'duct') return;
-    expect(result.plan.ducts[0]!.points.at(-1)).toEqual([-3.5, -1.15]);
+    const face = -1.5 + result.plan.wall / 2;
+    expect(result.plan.ducts[0]!.points.at(-1)).toEqual([-3.5, face]);
     expect(checkFloorPlan(result.plan)).toEqual([]);
+  });
+
+  it('bouche murale (PL-25) : le mur percé à la taille de l’intérieur, la coque arrêtée derrière, encadrée, trappe dans le plan du mur', () => {
+    const result = interpretDuct(apartment(), [[-4, -0.5], [-6.5, -0.5], [-6.5, -2.5], [-3.5, -2.5], [-3.5, -1.55]], [false, true]);
+    if (result.kind !== 'duct') throw new Error('conduit refusé');
+    const plan = result.plan;
+    const half = plan.wall / 2;
+    // The hole of the north wall of the bedroom: the inside only (60 cm wide, 34 cm high).
+    const hole = wallHoles(plan.ducts, 'x', -1.5, -6, 0, plan.wall).find(item => item.mouth);
+    expect(hole).toEqual({ from: -3.8, to: -3.2, bottom: 0, top: DUCT.height, mouth: true });
+    const entities = planEntities(plan);
+    // The shell stops at the far face of the wall: no box of it in the wall's thickness.
+    const shell = collisionBodies(entities.filter(entity => entity.label.startsWith('Coque · conduit')));
+    const span = (body: Entity, axis: number) => [body.position[axis]! - body.size[axis]! / 2, body.position[axis]! + body.size[axis]! / 2] as const;
+    const inWall = shell.filter(body => span(body, 2)[1] > -1.5 - half + 0.001 && span(body, 2)[0] < -1.5 + half - 0.001 && span(body, 0)[1] > -3.85 && span(body, 0)[0] < -3.15);
+    expect(inWall).toEqual([]);
+    // Framed, its hatch flush with the room's face, inside the hole.
+    const frame = entities.find(entity => entity.id.endsWith('-frame-2'));
+    expect(frame?.structure).toBe('lintel');
+    const hatch = entities.find(entity => entity.id.endsWith('-hatch-2'))!;
+    expect(hatch.position[2]).toBeLessThan(-1.5 + half);
+    expect(hatch.position[2]).toBeGreaterThan(-1.5);
+    expect(checkFloorPlan(plan)).toEqual([]);
   });
 
   it('un embranchement part d’un conduit existant, même cliqué un peu à côté', () => {
@@ -663,5 +687,19 @@ describe('conduits tracés d’une pièce à l’autre (PL-16, retour de greg du
     expect(branch.plan.ducts[1]!.points[0]).toEqual([1, 1.5]);
     expect(checkFloorPlan(branch.plan)).toEqual([]);
     expect(interpretDuct(first.plan, [[3.2, 1.5], [3.2, -1]])).toMatchObject({ kind: 'invalid', reason: expect.stringMatching(/^Embranchement trop près/) });
+  });
+});
+
+describe('lumière des conduits (PL-25b) : données pour le rendu', () => {
+  it('l’intérieur de chaque côté est une boîte noire ; les bouches s’ouvrent sur la pièce, avec leur trappe', async () => {
+    const { ductDarkBoxes, ductOpenings } = await import('../src/content/floor-plan-ducts');
+    const duct = { id: 'c', points: [[0, 3], [0, -2]] as [number, number][], hatch: [true, false] as [boolean, boolean] };
+    expect(ductDarkBoxes(duct)).toEqual([{ x: 0, z: 0.5, halfX: DUCT.width / 2, halfZ: 2.5, bottom: 0, top: DUCT.height }]);
+    expect(ductOpenings(duct)).toEqual([
+      { duct: 'c', end: 0, x: 0, z: 3, axis: 'z', way: 1, bottom: 0, hatch: 'plan-duct-c-hatch-1' },
+      { duct: 'c', end: 1, x: 0, z: -2, axis: 'z', way: -1, bottom: 0 },
+    ]);
+    // A dead end opens on nothing.
+    expect(ductOpenings({ ...duct, capped: [false, true] })).toHaveLength(1);
   });
 });
