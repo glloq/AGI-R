@@ -1,5 +1,6 @@
 import type { Terminals } from './terminals';
 import type { PushBlocks } from './push-blocks';
+import type { AnimationEngine } from './animation/engine';
 
 /**
  * Families of mechanisms loaded on demand (ADR 0101 DP4, lot OP-1, docs/61). The world asks the
@@ -13,6 +14,8 @@ export interface MechanismFamilies {
   readonly terminals: typeof Terminals;
   /** Pushed blocks and weight plates (ADR 0086, 0132, 0151): their dynamics and pivots, about 6 kB gz. */
   readonly blocks: typeof PushBlocks;
+  /** Clips, cameras and the moves of R-01 played by reactions (docs/46): their engine, about 8 kB gz (lot OP-6). */
+  readonly animation: typeof AnimationEngine;
 }
 export type FamilyId = keyof MechanismFamilies;
 
@@ -21,9 +24,10 @@ const registered: { -readonly [K in FamilyId]?: MechanismFamilies[K] } = {};
 const loaders: { readonly [K in FamilyId]: () => Promise<MechanismFamilies[K]> } = {
   terminals: () => import('./terminals').then(module => module.Terminals),
   blocks: () => import('./push-blocks').then(module => module.PushBlocks),
+  animation: () => import('./animation/engine').then(module => module.AnimationEngine),
 };
 
-const names: Readonly<Record<FamilyId, string>> = { terminals: 'terminaux programmables', blocks: 'caisses à pousser et plaques de poids' };
+const names: Readonly<Record<FamilyId, string>> = { terminals: 'terminaux programmables', blocks: 'caisses à pousser et plaques de poids', animation: 'animations et réactions' };
 
 /** Registers a family already in hand (tests, a module imported statically). */
 export function registerFamily<K extends FamilyId>(id: K, code: MechanismFamilies[K]) {
@@ -46,6 +50,15 @@ export function familiesOf(room: unknown): FamilyId[] {
   if (Array.isArray(terminals) && terminals.length > 0) found.push('terminals');
   // Wherever they come from in the document (an entity, a prefab, a kit): read as text, once per visit.
   if (room && typeof room === 'object' && /"(push-block|weight-plate)"/.test(JSON.stringify(room))) found.push('blocks');
+  // Animations of the level, or reactions (their moves of R-01 are clips of the same engine).
+  const listed = (key: string) => {
+    const value = room && typeof room === 'object' ? (room as Record<string, unknown>)[key] : undefined;
+    return value && typeof value === 'object' ? value as Record<string, unknown> : undefined;
+  };
+  const animations = listed('animations');
+  const reactions = room && typeof room === 'object' ? (room as { reactions?: unknown }).reactions : undefined;
+  if ((Array.isArray(animations?.clips) && animations.clips.length > 0) || (Array.isArray(animations?.cameras) && animations.cameras.length > 0)
+    || (Array.isArray(reactions) && reactions.length > 0)) found.push('animation');
   return found;
 }
 
