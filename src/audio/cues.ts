@@ -4,9 +4,8 @@ import type { Entity } from '../content/room';
  * Sound cues of the engine, chosen by mechanism type (never by room): what the robot touches
  * answers with a short synthesized sound. Pure: the session decides when, the player how.
  */
-export type Cue = 'click' | 'door-open' | 'door-close' | 'unlock' | 'success' | 'error' | 'thud' | 'insert' | 'lift' | 'detect' | 'shutter' | 'lamp' | 'hop' | 'chime';
-
-export const CUES: readonly Cue[] = ['click', 'door-open', 'door-close', 'unlock', 'success', 'error', 'thud', 'insert', 'lift', 'detect', 'shutter', 'lamp', 'hop', 'chime'];
+export const CUES = ['click', 'door-open', 'door-close', 'unlock', 'success', 'error', 'thud', 'insert', 'lift', 'detect', 'shutter', 'lamp', 'hop', 'chime'] as const;
+export type Cue = typeof CUES[number];
 
 type Signal = boolean | number;
 
@@ -48,15 +47,52 @@ export function cueForSignal(entity: Entity | undefined, value: Signal): Cue | u
   }
 }
 
-/** The cue of a player action's result, when the signal alone does not say it. */
-export function cueForAction(action: { type: string; entity?: string; op?: string }, result: unknown, entity: Entity | undefined): Cue | undefined {
-  // Focus panels: a refused step or console operation says so; a floppy slides in or out.
-  if (action.type === 'set-step' || action.type === 'enter-number') return result ? undefined : 'error';
-  if (action.type === 'console') return !result ? 'error' : action.op === 'insert' || action.op === 'eject' ? 'insert' : 'click';
-  if (action.type === 'answer') return result === 'incorrect' || result === 'ghost' ? 'error' : undefined;
-  if (action.type === 'interact' && result && entity?.mechanism?.type === 'push-block') return 'thud';
-  if (action.type === 'interact' && result && entity?.mechanism?.type === 'item') return 'insert';
-  if (action.type === 'jump') return result ? 'hop' : undefined;
-  if (action.type === 'grip') return result === 'blocked' || result === 'empty' ? 'error' : 'click';
-  return undefined;
+export const ACTION_SOUNDS = {
+  'grip-ok': 'click',
+  'grip-error': 'error',
+  jump: 'hop',
+  photo: 'shutter',
+  push: 'thud',
+  pickup: 'insert',
+  'console-error': 'error',
+  'console-disk': 'insert',
+  'console-ok': 'click',
+  'control-error': 'error',
+  'answer-error': 'error',
+} as const satisfies Record<string, Cue>;
+
+export type ActionSound = keyof typeof ACTION_SOUNDS;
+type SoundedAction = { type: string; entity?: string; op?: string };
+
+export function actionSoundEvent(action: SoundedAction, result: unknown, entity: Entity | undefined): ActionSound | undefined {
+  switch (action.type) {
+    case 'set-step': case 'enter-number': return result ? undefined : 'control-error';
+    case 'console': return !result ? 'console-error' : action.op === 'insert' || action.op === 'eject' ? 'console-disk' : 'console-ok';
+    case 'answer': return result === 'incorrect' || result === 'ghost' ? 'answer-error' : undefined;
+    case 'interact':
+      if (!result) return undefined;
+      if (entity?.mechanism?.type === 'push-block') return 'push';
+      return entity?.mechanism?.type === 'item' ? 'pickup' : undefined;
+    case 'jump': return result ? 'jump' : undefined;
+    case 'grip': return result === 'blocked' || result === 'empty' ? 'grip-error' : 'grip-ok';
+    default: return undefined;
+  }
+}
+
+/** The cue of a player action's result, when its signal alone does not say it. */
+export function cueForAction(action: SoundedAction, result: unknown, entity: Entity | undefined): Cue | undefined {
+  const event = actionSoundEvent(action, result, entity);
+  return event && ACTION_SOUNDS[event];
+}
+
+export type VariantId = `son-${string}`;
+export type SoundKey = Cue | VariantId;
+export type CueAssignment = SoundKey | 'silent';
+
+export function isVariant(id: SoundKey): id is VariantId {
+  return id.startsWith('son-');
+}
+
+export function resolveCue(original: Cue, assignment?: CueAssignment): SoundKey | undefined {
+  return assignment === 'silent' ? undefined : assignment ?? original;
 }

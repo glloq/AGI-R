@@ -35,6 +35,17 @@ export function gameLevel(input: Room) {
   const before = JSON.stringify(input).length;
   const edited = withoutEditData(roomSchema.parse(gameTerminals(input)));
   const { room: kept, removed } = withoutUnused(edited);
+  const library = kept.settings?.soundLibrary;
+  if (library) {
+    const assigned = new Set([
+      ...Object.values(kept.settings?.actionSounds ?? {}),
+      ...kept.entities.flatMap(entity => Object.values(entity.soundCues ?? {})),
+    ]);
+    for (const id of Object.keys(library) as (keyof typeof library)[]) {
+      if (!assigned.has(id)) delete library[id];
+    }
+    if (!Object.keys(library).length) delete kept.settings!.soundLibrary;
+  }
   const used = roomSchema.parse(withPlanForPlay(withoutHiddenNames(kept)));
   const reference = roomSchema.parse(used);
   // Checked, never assumed: a pass that changes the level read back is not applied.

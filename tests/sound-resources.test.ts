@@ -46,7 +46,7 @@ it('mutualise les tampons et libère les voix et le contexte à la sortie', () =
     player.play('thud', index * 120);
     player.play('shutter', index * 120);
   }
-  expect(createBuffer).toHaveBeenCalledTimes(2);
+  expect(createBuffer).toHaveBeenCalledTimes(1);
   expect(sources.filter(source => source.onended)).toHaveLength(32);
   expect(sources[0]!.disconnect).toHaveBeenCalledOnce();
 
@@ -59,7 +59,7 @@ it('mutualise les tampons et libère les voix et le contexte à la sortie', () =
   expect(sources.every(source => source.onended === null)).toBe(true);
   expect(close).toHaveBeenCalledOnce();
   player.play('thud', 0);
-  expect(createBuffer).toHaveBeenCalledTimes(3);
+  expect(createBuffer).toHaveBeenCalledTimes(2);
   player.dispose();
 });
 

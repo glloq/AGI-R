@@ -1,3 +1,4 @@
+import { audioCost } from './audio-cost';
 import { fullLook, GRAPHICS_PROFILES, pointShadowSide, shadowMapBytes, type GraphicsProfile } from '../../core/graphics-profiles';
 import { compileLevel } from '../level-manifest';
 import { LIGHT_BUDGET } from '../light-budget';
@@ -403,6 +404,7 @@ export function analyzeLevel(input: AnalysisInput): ResourceReport {
     const shadowBytes = worstShadowBytes(plan, LIGHT_BUDGET[runtime].map);
     levelMetrics.push(metric('memory.shadow-maps', shadowBytes / MIB, 'estimated', []));
   }
+  const audio = audioCost(room);
   const count = (type: string) => room.entities.filter(entity => entity.mechanism?.type === type);
   const targets = [
     ...(manifest.lighting.projector ? [{ id: 'engine:projection', label: 'Créneaux de projection du robot', family: 'projector' as const, value: 3 }] : []),
@@ -413,6 +415,8 @@ export function analyzeLevel(input: AnalysisInput): ResourceReport {
     metric('gpu.render-targets', targets.reduce((acc, item) => acc + item.value, 0), 'estimated', targets),
     metric('cpu.links', room.links.length, 'calculated', []),
     metric('cpu.chain', manifest.dependencies.depth, 'calculated', []),
+    metric('export.audio-recipes', audio.recipes, 'calculated', []),
+    metric('export.audio-size', audio.kib, 'calculated', []),
     metric('export.audio', count('speaker').length, 'calculated', count('speaker').map(entity => contributor(entity.id, 1))),
   );
   // Export: measured when the export dialog computed it, else the room's JSON (an upper bound).

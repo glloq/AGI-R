@@ -5,7 +5,8 @@ export interface ToneLayer {
   readonly from: number;
   readonly to: number;
   readonly seconds: number;
-  readonly wave: OscillatorType;
+  readonly wave: Exclude<OscillatorType, 'custom'>;
+  readonly attack?: number;
   readonly gain: number;
   /** Delay before this tone (s), for two-note chimes. */
   readonly delay?: number;
@@ -14,6 +15,7 @@ export interface ToneLayer {
 export interface NoiseLayer {
   readonly seconds: number;
   readonly cutoff: number;
+  readonly filter?: 'lowpass' | 'highpass';
   readonly gain: number;
   readonly delay?: number;
 }
