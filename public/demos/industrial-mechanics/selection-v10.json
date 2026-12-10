@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "catalogue": "catalogue-v10.html",
+  "scope": "research-prototypes-only",
+  "selected": {
+    "id": 6,
+    "name": "Cabine à visière",
+    "selection": "prevalidated",
+    "geometry": "pending-user-validation",
+    "kinematics": "prototype",
+    "integration": "not-integrated",
+    "requirements": [
+      "Deux roues avant directrices",
+      "Quatre roues arrière sur deux essieux rapprochés",
+      "Plateau nu, sans accessoires",
+      "Cabine basse avec visière et écran frontal CRT",
+      "Style industriel low-poly, jaune et blanc cassé"
+    ]
+  },
+  "otherVariants": {
+    "ids": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      7,
+      8
+    ],
+    "selection": "proposed",
+    "geometry": "pending-user-validation"
+  },
+  "limitations": "Source procédurale, pas de GLB final. WebGL, physique et ouverture file:// non qualifiés. Accessoires reportés."
+}
