@@ -954,7 +954,7 @@ export const roomDocumentSchema = z.strictObject({
   battery: z.optional(z.strictObject({
     capacity: num(1, 100000),
     perMetre: z._default(num(0, 1000), 1), perRadian: z._default(num(0, 1000), 0.2),
-    lampPerSecond: z._default(num(0, 1000), 0.5), perAction: z._default(num(0, 1000), 2),
+    lampPerSecond: z._default(num(0, 1000), 0.02), perAction: z._default(num(0, 1000), 2),
     idlePerSecond: z._default(num(0, 1000), 0),
   })),
   entities: z.array(z.strictObject({

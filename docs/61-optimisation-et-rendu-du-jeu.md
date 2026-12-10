@@ -143,6 +143,8 @@ Partage décidé avec le fil Plan 2D. Ce fil fournit le maillage et l'API (`src/
 
 - Touche **L** : faible (4 m), normale (8 m), forte (11 m), en boucle ; la barre d'état l'annonce. Changer de puissance ne coûte pas d'action.
 - La batterie paie `lampPerSecond` du niveau multiplié par 0,5, 1 ou 2,5 : une lampe forte longtemps oblige à repasser par une borne de recharge.
+- Réponse de greg (2026-12-10) : batterie très longue à vider. `lampPerSecond` par défaut 0,5 → 0,02 (schéma, batterie donnée par une capsule, Réglages niveau) : sur la batterie de 30 de la capsule, lampe normale 25 min, forte 10 min, faible 50 min. Un niveau qui fixe sa valeur la garde.
+- Bouton tactile (réponse 68) : en haut à gauche, il montre la portée (4, 8, 11 m) et passe à la puissance suivante ; un appui sur l'icône de la lampe l'allume.
 - La portée logique (capteurs, marquages) et la lampe dessinée (éclat, portée, plan lointain de l'ombre) suivent la puissance. Elle fait partie de l'état sauvegardé (`body.lampPower`, absent : normale).
 
 ## 10. GR-11 : intérieur des conduits noir (demande de greg via le fil Plan 2D, 2026-12-10)

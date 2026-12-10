@@ -1,5 +1,11 @@
 # État du prototype AGI-R
 
+## GR-10 suite : bouton tactile de la lampe, lampe bien plus sobre (2026-12-10)
+
+- Réponse 68 de greg : bouton en haut à gauche (portée 4/8/11 m, appui = puissance suivante, comme L) ; un appui sur l'icône de la lampe l'allume (comme F).
+- Réponse 67 (carte) : `lampPerSecond` par défaut 0,5 → 0,02 : sur la batterie de la capsule (30), lampe normale 25 min, forte 10 min. Les niveaux qui fixent leur valeur la gardent.
+- Vérifications : typecheck, lint, unitaires en entier, `lampe-puissance.spec.ts`.
+
 
 ## Lot TF-4 : tri des expressions du visage du terminal (2026-12-10)
 
