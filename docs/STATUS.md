@@ -1,5 +1,17 @@
 # État du prototype AGI-R
 
+
+## Lot TF-4 : tri des expressions du visage du terminal (2026-12-10)
+
+Validé par greg (questions 59 à 63) ; [docs/71 § 7](71-visage-anime-du-terminal.md).
+
+**État : implémenté et testé (unitaire en entier, navigateur ciblé). Suite complète en CI avant fusion.**
+
+- 52 → 41 visages, 35 → 27 gestes ; chaque nom retiré devient celui qui l'absorbe (`content/retired-expressions.ts`).
+- Schéma **v85** (`toV85`) : remplacement dans les consoles, terminaux, réactions et gestes spontanés ; les sauvegardes de terminal relisent aussi les anciens noms.
+- Mesure : jeu 394,1 → 393,9 ko gz ; gestes à la demande 1,8 → 1,5 ko.
+- Tests : `tests/face-gestures.test.ts` (tri, migration v84 → v85, sauvegarde), unitaires en entier (299 fichiers, 3 777 réussis) ; navigateur `terminal-face`, `terminal-editor`, `terminals`.
+
 ## Lot CO-2 : écrans et machines dans le rail de Tracés (2026-12-10)
 
 - Famille « Écrans et machines » du rail : écran à texte (nouvelle pièce, texte vert sur écran sombre, aussi au catalogue), écran de bureau, unité centrale, grand écran, pupitre, mur d'écrans, vidéoprojecteur, projecteur à disquette.
