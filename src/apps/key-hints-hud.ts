@@ -34,7 +34,7 @@ export function keyHints(source: KeyHintSource): { left: KeyHint[]; right: KeyHi
   // In the robot view E takes the photo (the controls are reached from the view outside).
   const right: KeyHint[] = source.can('camera') ? [{ keys: ['E'], label: 'Photo' }] : [];
   if (source.can('gripper')) right.push({ keys: ['G'], label: 'Saisir' }, { keys: ['R', 'T'], label: 'Tourner l’objet' });
-  if (source.can('lamp')) right.push({ keys: ['F'], label: 'Lampe' });
+  if (source.can('lamp')) right.push({ keys: ['F'], label: 'Lampe' }, { keys: ['L'], label: 'Puissance de la lampe' });
   if (source.can('zoom')) right.push({ keys: ['+', '−'], label: 'Zoom · molette' });
   if (source.can('projector') && source.photo) right.push({ keys: ['P'], label: 'Projecteur' });
   if (source.can('notebook')) right.push({ keys: ['N'], label: 'Carnet' });

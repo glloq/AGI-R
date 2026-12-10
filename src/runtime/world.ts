@@ -46,7 +46,7 @@ import { NEUTRAL_SURFACE, resolveSurface, type SurfacePhysics } from '../content
 import { meshRegistry, type MeshRegistry, type SightLayer } from './mesh-registry';
 import { sampleTracks, type TrackSamples } from './suspension';
 import { Elevators } from './elevators';
-import { illuminates, illumination, lightEmitter, robotLampEmitter, type Illumination } from './lighting';
+import { illuminates, illumination, LAMP_POWERS, lampPower, lightEmitter, robotLampEmitter, type Illumination } from './lighting';
 import { headSight } from './head-sight';
 import { crankIndex, describe, detentIndex, INSPECT_RANGE, inspectable, type Affordance } from './affordance';
 import { normalizeAnswer } from '../content/answers';
@@ -141,7 +141,7 @@ export const GHOST_MESSAGE = 'Code d’une ancienne installation du complexe : i
 /** Explicit console operations of the focus panel (E alone chains them, see `useConsole`). */
 export type ConsoleOp = 'power-on' | 'power-off' | 'eject' | 'insert';
 /** Actions that cost no battery: the head, the lamp switch, the camera and the projector. */
-const FREE_ACTIONS: ReadonlySet<WorldAction['type']> = new Set(['head', 'lamp', 'read-photo', 'aim', 'photo', 'memorize', 'photo-undo', 'projector', 'terminal']);
+const FREE_ACTIONS: ReadonlySet<WorldAction['type']> = new Set(['head', 'lamp', 'lamp-power', 'read-photo', 'aim', 'photo', 'memorize', 'photo-undo', 'projector', 'terminal']);
 
 
 
@@ -1149,6 +1149,13 @@ export class World {
       // Switching off always works; switching on needs the capability.
       if (!this.body.lamp && !this.can('lamp')) return false;
       this.body.lamp = !this.body.lamp;
+      this.changes++;
+      return true;
+    }
+    if (action.type === 'lamp-power') {
+      if (!LAMP_POWERS[action.power]) return false;
+      if (this.body.lampPower === action.power) return true;
+      this.body.lampPower = action.power;
       this.changes++;
       return true;
     }
@@ -2232,7 +2239,7 @@ export class World {
     const axis = marking.facing[1] === 'x' ? 0 : marking.facing[1] === 'y' ? 1 : 2;
     point[axis] += (marking.facing[0] === '+' ? 1 : -1) * (decal.size[axis] / 2 + 0.01);
     const blocked = (start: Position, end: Position, ignore?: string) => this.obstruction(start, end, 0, ignore);
-    if (marking.reveal === 'robot-lamp') return this.body.lamp && illuminates(robotLampEmitter(this.player, this.heading, this.body.head, this.body.aim, ROBOT_MODES[this.body.mode].ahead), point, blocked);
+    if (marking.reveal === 'robot-lamp') return this.body.lamp && illuminates(robotLampEmitter(this.player, this.heading, this.body.head, this.body.aim, ROBOT_MODES[this.body.mode].ahead, this.body.lampPower), point, blocked);
     const light = this.lights.find(entity => entity.id === marking.light);
     return light !== undefined && this.active(light.id) && illuminates(lightEmitter(light, this.position(light)), point, blocked);
   }
@@ -2243,7 +2250,7 @@ export class World {
     const blocked = (start: Position, end: Position, ignore?: string) =>
       this.obstruction(start, end, 0, ignore ? [ignore, sensor.id] : sensor.id);
     if (sensor.mechanism?.type === 'light-sensor' && sensor.mechanism.robotLamp && this.body.lamp &&
-        illuminates(robotLampEmitter(this.player, this.heading, this.body.head, this.body.aim, ROBOT_MODES[this.body.mode].ahead), point, blocked)) return true;
+        illuminates(robotLampEmitter(this.player, this.heading, this.body.head, this.body.aim, ROBOT_MODES[this.body.mode].ahead, this.body.lampPower), point, blocked)) return true;
     if (sensor.mechanism?.type === 'light-sensor' && sensor.mechanism.projector && this.projectorLights(sensor)) return true;
     return this.lights.some(light => this.active(light.id) && illuminates(lightEmitter(light, this.position(light)), point, blocked));
   }
@@ -2403,7 +2410,7 @@ export class World {
       const percent = Math.ceil(this.body.level * 100);
       const turned = Math.abs(Math.atan2(Math.sin(this.heading - heading), Math.cos(this.heading - heading)));
       this.body.spend(Math.hypot(this.player[0] - x, this.player[2] - z) * battery.perMetre + turned * battery.perRadian +
-        (this.body.lamp ? battery.lampPerSecond * seconds : 0) + battery.idlePerSecond * seconds);
+        (this.body.lamp ? battery.lampPerSecond * lampPower(this.body.lampPower).use * seconds : 0) + battery.idlePerSecond * seconds);
       if (this.body.empty) {
         this.body.lamp = false;
         this.traction.stop();

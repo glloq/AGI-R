@@ -25,6 +25,7 @@ import { controlKey } from './controls';
 import { adjustOrbit, defaultOrbit, EDITOR_LIMITS, interiorReach, orbitDirection, placeOrbit, type Orbit } from '../runtime/orbit-camera';
 import { robotDimensions } from '../runtime/robot';
 import { World } from '../runtime/world';
+import { LAMP_POWERS, lampPower, type LampPower } from '../runtime/lighting';
 import type { AnimationEngine, CameraPose } from '../runtime/animation/engine';
 import { capsuleIntroCamera, insideCapsule } from '../content/capsule';
 
@@ -891,6 +892,9 @@ export function startSession(
               : undefined;
       if (needs && (result === false || result === 'blocked') && !world.can(needs)) allowed(needs);
       else if (result === true || result === 'picked' || result === 'placed' || result === 'accepted') capabilityNotice = '';
+      if (action.type === 'lamp-power' && result === true) {
+        capabilityNotice = ` · Lampe ${lampPower(action.power).label} (${lampPower(action.power).range} m)`;
+      }
       if (action.type === 'grip') {
         gripNotice = result === 'blocked' && !world.can('gripper') ? ''
           : result === 'blocked' ? ' · Pince : emplacement bloqué'
@@ -1166,6 +1170,7 @@ export function startSession(
       }
       expose('viewZoom', String(viewZoom));
       expose('robotLamp', world.body.lamp ? 'on' : 'off');
+      expose('lampPower', lampPower(world.body.lampPower).id);
       exposeNumbers('headHeight', () => world.body.head.toFixed(2), world.body.head);
       if (world.room.battery) exposeNumbers('battery', () => world.body.level.toFixed(3), world.body.level);
       else expose('battery', 'none');
@@ -1395,6 +1400,11 @@ export function startSession(
       }
     }
     if (key === 'f' && !event.repeat) queue.push({ type: 'lamp' });
+    // L: the next power of the head lamp (faible, normale, forte; GR-10): further, and the battery goes faster.
+    if (key === 'l' && !event.repeat && world.can('lamp')) {
+      const power = ((world.body.lampPower + 1) % LAMP_POWERS.length) as LampPower;
+      queue.push({ type: 'lamp-power', power });
+    }
     if (key === ' ') {
       // Space hops (and never scrolls the page while playing); held, it charges a higher jump.
       event.preventDefault();

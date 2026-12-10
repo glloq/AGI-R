@@ -1,3 +1,4 @@
+import { DEFAULT_LAMP_POWER, type LampPower } from './lighting';
 import type { Room } from '../content/room';
 import { DEFAULT_ROBOT_MODE, robotModeIds, type RobotModeId } from '../content/robot-modes';
 import { robotDimensions } from './robot';
@@ -105,6 +106,8 @@ export type BatteryConfig = NonNullable<Room['battery']>;
 export interface BodyState {
   head: number;
   lamp: boolean;
+  /** Power of the head lamp (GR-10, `LAMP_POWERS`); absent: normal. */
+  lampPower?: LampPower;
   /** Head aim (yaw, pitch, roll); absent in older snapshots (the rest aim). */
   aim?: Aim;
   /** Robot mode (v44, ADR 0092); absent: the tall tank (older snapshots, or that mode now). */
@@ -120,6 +123,8 @@ export interface BodyState {
 export class RobotBody {
   head = 0;
   lamp = false;
+  /** Power of the head lamp chosen by the player (GR-10). */
+  lampPower: LampPower = DEFAULT_LAMP_POWER;
   aim: Aim = [...REST_AIM];
   mode: RobotModeId = DEFAULT_ROBOT_MODE;
   charge: number | null;
@@ -151,7 +156,7 @@ export class RobotBody {
   }
 
   get state(): BodyState {
-    return { head: this.head, lamp: this.lamp, charge: this.charge, aim: [...this.aim], ...(this.mode !== DEFAULT_ROBOT_MODE ? { mode: this.mode } : {}) };
+    return { head: this.head, lamp: this.lamp, charge: this.charge, aim: [...this.aim], ...(this.mode !== DEFAULT_ROBOT_MODE ? { mode: this.mode } : {}), ...(this.lampPower !== DEFAULT_LAMP_POWER ? { lampPower: this.lampPower } : {}) };
   }
 
   restore(state: BodyState) {
@@ -166,6 +171,7 @@ export class RobotBody {
     this.mode = mode;
     this.head = state.head;
     this.lamp = state.lamp;
+    this.lampPower = state.lampPower ?? DEFAULT_LAMP_POWER;
     this.aim = clampAimFor(mode, aim);
     this.charge = state.charge;
     return true;

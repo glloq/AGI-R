@@ -13,6 +13,20 @@ type Light = Extract<Mechanism, { type: 'light' }>;
 /** The head lamp: it really lights far (8 m, greg 2026-12-10, lot GR-9); the LED of the head lights about 1 m. */
 export const ROBOT_LAMP = { ahead: 0.08, range: 8, angle: Math.PI / 6 };
 
+/**
+ * Power settings of the head lamp, chosen by the player (L, lot GR-10, greg 2026-12-10): how far it
+ * lights (logical range, m), how bright it is drawn, and how much of the level's `lampPerSecond`
+ * it draws from the battery. A strong lamp empties the battery: back to a charging dock.
+ */
+export const LAMP_POWERS = [
+  { id: 'low', label: 'faible', range: 4, intensity: 3, use: 0.5 },
+  { id: 'normal', label: 'normale', range: ROBOT_LAMP.range, intensity: 6, use: 1 },
+  { id: 'high', label: 'forte', range: 11, intensity: 10, use: 2.5 },
+] as const;
+export type LampPower = 0 | 1 | 2;
+export const DEFAULT_LAMP_POWER: LampPower = 1;
+export const lampPower = (power: number | undefined) => LAMP_POWERS[power ?? DEFAULT_LAMP_POWER] ?? LAMP_POWERS[DEFAULT_LAMP_POWER];
+
 /** Beam direction of a spot from its yaw and pitch (same convention as projectors). */
 export function lightDirection(light: Pick<Light, 'yaw' | 'pitch'>): Vec3 {
   const horizontal = Math.cos(light.pitch);
@@ -32,10 +46,10 @@ export interface Emitter {
  * Robot head lamp as an emitter, from the robot pose. The lamp sits on the head: it rises and
  * lowers with the neck (`head`, metres from the rest pose) and keeps its aim.
  */
-export function robotLampEmitter(player: Vec3, heading: number, head = 0, aim: readonly number[] = [0, 0, 0], ahead = 0): Emitter {
+export function robotLampEmitter(player: Vec3, heading: number, head = 0, aim: readonly number[] = [0, 0, 0], ahead = 0, power: LampPower = DEFAULT_LAMP_POWER): Emitter {
   const { eye, direction } = headSight(player, heading, head, aim, ahead);
   const origin = eye.map((value, axis) => value + direction[axis]! * ROBOT_LAMP.ahead) as Vec3;
-  return { origin, range: ROBOT_LAMP.range, cone: { direction, angle: ROBOT_LAMP.angle } };
+  return { origin, range: lampPower(power).range, cone: { direction, angle: ROBOT_LAMP.angle } };
 }
 
 export function lightEmitter(entity: Entity, position: Vec3): Emitter {

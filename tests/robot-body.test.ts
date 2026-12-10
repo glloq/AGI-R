@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { createClosedRoom } from '../src/content/room-builder';
 import { replay } from '../src/runtime/replay';
 import { World } from '../src/runtime/world';
+import { LAMP_POWERS, ROBOT_LAMP, robotLampEmitter } from '../src/runtime/lighting';
 
 const shell = createClosedRoom('body', 'Corps', { width: 4, depth: 4, height: 2.4 });
 /** Wall across the room with a 0.32 m high opening: too low for R-01 with its head at rest. */
@@ -77,4 +78,33 @@ test('la jauge se redessine quand la lampe vide la batterie à l’arrêt', () =
   const revision = world.revision;
   for (let i = 0; i < 10; i++) world.drive(0, 0, 1 / 30);
   expect(world.revision).toBeGreaterThan(revision);
+});
+
+test('puissance de la lampe (GR-10) : la forte vide la batterie plus vite, la faible moins, l’état se sauvegarde', () => {
+  const drain = (power?: 0 | 1 | 2) => {
+    const world = new World({ ...shell, spawn: [0, 0, 1.5], battery: { capacity: 100, lampPerSecond: 1 } });
+    if (power !== undefined) expect(world.apply({ type: 'lamp-power', power })).toBe(true);
+    world.apply({ type: 'lamp' });
+    for (let i = 0; i < 30; i++) world.drive(0, 0, 1 / 30);
+    return { spent: 100 - world.body.charge!, world };
+  };
+  const normal = drain().spent;
+  expect(normal).toBeCloseTo(1, 1);
+  expect(drain(0).spent).toBeCloseTo(normal * LAMP_POWERS[0].use, 3);
+  const strong = drain(2);
+  expect(strong.spent).toBeCloseTo(normal * LAMP_POWERS[2].use, 3);
+  // Changing the power costs no action; it is part of the saved state.
+  const snapshot = strong.world.snapshot();
+  expect(snapshot.body.lampPower).toBe(2);
+  const again = World.restore({ ...shell, spawn: [0, 0, 1.5], battery: { capacity: 100, lampPerSecond: 1 } }, JSON.parse(JSON.stringify(snapshot)))!;
+  expect(again.body.lampPower).toBe(2);
+  expect(again.apply({ type: 'lamp-power', power: 3 as 0 })).toBe(false);
+});
+
+test('puissance de la lampe (GR-10) : la portée suit la puissance', () => {
+  const at = (power: 0 | 1 | 2) => robotLampEmitter([0, 0, 0], 0, 0, [0, 0, 0], 0, power).range;
+  expect([at(0), at(1), at(2)]).toEqual(LAMP_POWERS.map(item => item.range));
+  expect(at(0)).toBeLessThan(at(1));
+  expect(at(2)).toBeGreaterThan(at(1));
+  expect(at(1)).toBe(ROBOT_LAMP.range);
 });
