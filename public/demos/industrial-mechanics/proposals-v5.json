@@ -7,7 +7,7 @@
     {
       "id": 1,
       "name": "Pantographe extensible",
-      "selection": "proposed",
+      "selection": "prevalidated",
       "geometry": "pending-user-validation",
       "kinematics": "prototype",
       "integration": "not-integrated"
@@ -31,7 +31,7 @@
     {
       "id": 4,
       "name": "Scott Russell — renvoi à 90°",
-      "selection": "proposed",
+      "selection": "prevalidated",
       "geometry": "pending-user-validation",
       "kinematics": "prototype",
       "integration": "not-integrated"
@@ -39,7 +39,7 @@
     {
       "id": 5,
       "name": "Coulisse de Scotch Yoke",
-      "selection": "proposed",
+      "selection": "prevalidated",
       "geometry": "pending-user-validation",
       "kinematics": "prototype",
       "integration": "not-integrated"
@@ -47,7 +47,7 @@
     {
       "id": 6,
       "name": "Retour rapide à levier fendu",
-      "selection": "proposed",
+      "selection": "prevalidated",
       "geometry": "pending-user-validation",
       "kinematics": "prototype",
       "integration": "not-integrated"
@@ -103,7 +103,7 @@
     {
       "id": 13,
       "name": "Vérin à double tige traversante",
-      "selection": "proposed",
+      "selection": "prevalidated",
       "geometry": "pending-user-validation",
       "kinematics": "prototype",
       "integration": "not-integrated"
@@ -111,7 +111,7 @@
     {
       "id": 14,
       "name": "Vérin oscillant sur chape",
-      "selection": "proposed",
+      "selection": "prevalidated",
       "geometry": "pending-user-validation",
       "kinematics": "prototype",
       "integration": "not-integrated"
@@ -127,7 +127,7 @@
     {
       "id": 16,
       "name": "Bras articulé repliable en Z",
-      "selection": "proposed",
+      "selection": "prevalidated",
       "geometry": "pending-user-validation",
       "kinematics": "prototype",
       "integration": "not-integrated"
@@ -143,7 +143,7 @@
     {
       "id": 18,
       "name": "Pince à doigts parallélogrammes",
-      "selection": "proposed",
+      "selection": "prevalidated",
       "geometry": "pending-user-validation",
       "kinematics": "prototype",
       "integration": "not-integrated"
@@ -183,7 +183,7 @@
     {
       "id": 23,
       "name": "Robot parallèle à trois bras — levage",
-      "selection": "proposed",
+      "selection": "prevalidated",
       "geometry": "pending-user-validation",
       "kinematics": "prototype",
       "integration": "not-integrated"
@@ -191,10 +191,11 @@
     {
       "id": 24,
       "name": "Plateforme parallèle 3 points",
-      "selection": "proposed",
+      "selection": "prevalidated",
       "geometry": "pending-user-validation",
       "kinematics": "prototype",
-      "integration": "not-integrated"
+      "integration": "not-integrated",
+      "note": "Retenu notamment pour un banc de test dynamique de R-01 (accélération, inclinaison, adhérence, glissement et basculement)."
     },
     {
       "id": 25,
@@ -222,5 +223,21 @@
     "hardwareQualification": false,
     "webglQualification": false
   },
-  "limitations": "Some contact mechanisms are schematic. Delta is vertical-only, Stewart pose is prescribed with three controls; no full physical validation. All V4 selection statuses unchanged."
+  "limitations": "Some contact mechanisms are schematic. Delta is vertical-only, Stewart pose is prescribed with three controls; no full physical validation. All V4 selection statuses unchanged.",
+  "selectionUpdate": {
+    "date": "2026-12-10",
+    "selectedIds": [
+      1,
+      4,
+      5,
+      6,
+      13,
+      14,
+      16,
+      18,
+      23,
+      24
+    ],
+    "meaning": "Principe mécanique retenu par l'utilisateur, géométrie non validée. V4 inchangée."
+  }
 }
