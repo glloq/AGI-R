@@ -456,6 +456,18 @@ export function interpretDuct(input: FloorPlanInput, corners: readonly Point[], 
     for (let reach = 0.05; reach <= plan.wall + 0.5 + EPS; reach += 0.05) {
       const probe: Point = axis === 'x' ? [point[0] + way * reach, point[1]] : [point[0], point[1] + way * reach];
       if (!roomAt(plan, probe[0], probe[1])) continue;
+      // A plain wall there (PL-25): the end stops on its face, a wall mouth (only the framed hole
+      // shows from the room); through an opening, carried on into the room as before.
+      const [along, ahead] = axis === 'x' ? [point[0], probe[0]] : [point[1], probe[1]];
+      const across = axis === 'x' ? point[1] : point[0];
+      const wall = planSegments(plan).find(item => item.kind === 'wall' && item.axis !== axis &&
+        item.line >= Math.min(along, ahead) - plan.wall / 2 - EPS && item.line <= Math.max(along, ahead) + EPS &&
+        across - OUTER >= item.from - EPS && across + OUTER <= item.to + EPS);
+      if (wall) {
+        const face = round(wall.line + way * plan.wall / 2);
+        points[end] = axis === 'x' ? [face, point[1]] : [point[0], face];
+        break;
+      }
       const into = Math.ceil((reach + 0.3) / 0.05) * 0.05;
       points[end] = axis === 'x' ? [round(point[0] + way * into), point[1]] : [point[0], round(point[1] + way * into)];
       break;
