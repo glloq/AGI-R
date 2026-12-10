@@ -100,10 +100,6 @@ const VIEW_TRANSITION = 450;
 /** Surfaced boxes and markings keep their authored look: a kit pack never replaces them. */
 const packable = (entity: Entity) => !entity.surface && entity.mechanism?.type !== 'decal';
 
-/** The LEDs of R-01 in its own frame (m): ahead of its centre, above the ground, either side (lot GR-5b). */
-const LED_AHEAD = 0.22;
-const LED_HEIGHT = 0.1;
-const LED_SIDE = 0.09;
 
 export class View {
   readonly renderer: T.WebGLRenderer;
@@ -420,7 +416,7 @@ export class View {
     this.roomMask = new RoomLightMask(world.room.floorPlan, dark, editable);
     // Every render (the frame, a photo, a thumbnail) first gives each lamp its room.
     this.scene.onBeforeRender = (_renderer, scene, camera) => {
-      this.roomMask.prepare(scene as T.Scene, camera, this.lamp, this.leds());
+      this.roomMask.prepare(scene as T.Scene, camera, this.lamp, this.led());
       this.roomLights.prepare(scene as T.Scene);
     };
     sun.shadow.mapSize.set(1024, 1024);
@@ -496,7 +492,11 @@ export class View {
     // starting past the robot's own head, redrawn only while the lamp is on and the robot moves.
     this.lamp.shadow.mapSize.set(512, 512);
     this.lamp.shadow.camera.near = 0.12;
-    this.lamp.shadow.camera.far = 4;
+    // As far as the lamp's light goes: past the far plane of its shadow, three.js lights every
+    // fragment, and the lamp lit through walls and shut doors there (greg, 2026-12-10).
+    this.lamp.shadow.camera.far = this.lamp.distance;
+    // Falling off as the distance (not its square): as bright near the robot, it lights far (GR-9).
+    this.lamp.decay = 1;
     this.lamp.shadow.bias = -0.0008;
     this.lamp.shadow.normalBias = 0.02;
     this.robot.add(this.placeholder, this.lamp, this.lamp.target);
@@ -535,29 +535,21 @@ export class View {
 
   /** How open each door leaf is drawn (0 to 1), by entity: the light through it follows (GR-5c). */
   private readonly leaves = new Map<string, number>();
-  private readonly ledPoints = [new T.Vector3(), new T.Vector3()] as const;
+  private readonly ledAt = { at: new T.Vector3(), aim: new T.Vector3() };
+  /** The head as last drawn (neck height, aim with the mood): the lamp follows it. */
+  private readonly drawnHead: { lift: number; aim: [number, number, number] } = { lift: 0, aim: [0, 0, 0] };
   /**
-   * The two LEDs of R-01 in the world (lot GR-5b): low at the front of the chassis, either side,
-   * ahead along the aim of the head lamp. Nothing while the robot is not drawn.
+   * The LED of R-01 in the world (lots GR-5b, GR-9): round the camera of the head, where the head
+   * lamp is, looking where it looks. Nothing while the robot is not drawn.
    */
-  private leds() {
+  private led() {
     if (!this.robot.visible || !this.robot.parent) return undefined;
     this.robot.updateMatrixWorld();
-    // Ahead: the aim of the head lamp, in the world, on the ground.
-    const [base, aim] = this.ledPoints;
+    const { at, aim } = this.ledAt;
+    this.lamp.getWorldPosition(at);
     this.lamp.target.getWorldPosition(aim);
-    this.lamp.getWorldPosition(base);
-    let x = aim.x - base.x;
-    let z = aim.z - base.z;
-    const length = Math.hypot(x, z) || 1;
-    x /= length; z /= length;
-    this.robot.getWorldPosition(base);
-    const { x: cx, y: cy, z: cz } = base;
-    for (const [index, point] of this.ledPoints.entries()) {
-      const side = index ? LED_SIDE : -LED_SIDE;
-      point.set(cx + x * LED_AHEAD - z * side, cy + LED_HEIGHT, cz + z * LED_AHEAD + x * side);
-    }
-    return this.ledPoints;
+    aim.sub(at).normalize();
+    return this.ledAt;
   }
 
   /** The head lamp in the robot's own frame (heading applied by its group): eye, aim, neck. */
@@ -830,21 +822,11 @@ export class View {
     if (this.suspension.moving) this.changes++;
     this.expose('suspension', [pose.left.lift, pose.right.lift, pose.chassis.roll, pose.chassis.pitch].map(value => value.toFixed(3)).join(','));
     this.lamp.intensity = lamp ? 6 : 0;
-    // The lamp is in the head, on the camera and projector axis (same emitter as the game logic).
-    this.placeLamp(world.body.aim, world.body.head, ROBOT_MODES[world.body.mode].ahead);
     if (this.roomLights.update(world, this.editable && this.editLight === 'lit')) this.shadowsDirty = true;
     // The dynamic lights of the budget go to the robot's room (to the camera's in the editor).
     if (this.roomLights.follow(this.editable ? this.camera.position.toArray() : world.player)) {
       this.shadowsDirty = true;
       this.changes++;
-    }
-    if (this.lamp.castShadow) {
-      // The lamp's shadow follows the robot: redrawn when the lit robot has moved or turned.
-      const key = lamp ? `${world.player.map(value => value.toFixed(3)).join(',')}|${world.heading.toFixed(3)}|${world.body.head.toFixed(3)}|${world.body.aim.join(',')}` : 'off';
-      if (key !== this.lampShadowKey) {
-        this.lampShadowKey = key;
-        this.dirtyLights.add(this.lamp);
-      }
     }
     if (this.contactDirty) {
       // Play: merged patches of the props that never move; editor: of every solid (rebuilt on edits).
@@ -892,8 +874,10 @@ export class View {
       const range = aimRange(world.body.mode);
       const bound = (value: number, [min, max]: readonly [number, number]) => Math.max(min, Math.min(max, value));
       this.lowPoly.fold(ROBOT_MODES[world.body.mode].folded);
-      this.lowPoly.pointHead(Math.max(HEAD.min, world.body.head + mood.neck),
-        bound(look.yaw + mood.yaw, range.yaw), bound(look.pitch + mood.headPitch, range.pitch), bound((look.roll ?? 0) + mood.headRoll, range.roll));
+      const head = this.drawnHead;
+      head.lift = Math.max(HEAD.min, world.body.head + mood.neck);
+      head.aim = [bound(look.yaw + mood.yaw, range.yaw), bound(look.pitch + mood.headPitch, range.pitch), bound((look.roll ?? 0) + mood.headRoll, range.roll)];
+      this.lowPoly.pointHead(head.lift, ...head.aim);
     };
     // « Pelure d'oignon » of a gesture (editor only): the robot is posed in each key around the one
     // shown and its outline kept, then posed as shown. Only when what it depends on changed.
@@ -917,6 +901,20 @@ export class View {
     }
     this.robotGhosts.visible = this.editable && this.ghostMoods.length > 0;
     express(look.mood ?? NEUTRAL_MOOD);
+    // The lamp is in the head, on the camera and projector axis: it follows the head as drawn
+    // (aim, neck and the moods that turn, raise or nod it), up and down as well as aside (greg).
+    this.placeLamp(this.drawnHead.aim, this.drawnHead.lift, ROBOT_MODES[world.body.mode].ahead);
+    if (this.lamp.castShadow) {
+      // The lamp's shadow follows the robot: redrawn when the lit robot has moved or turned, or a
+      // door leaf has moved (a door shut in front of a still robot stops its light).
+      let leaves = '';
+      for (const progress of this.leaves.values()) leaves += `${progress.toFixed(2)},`;
+      const key = lamp ? `${world.player.map(value => value.toFixed(3)).join(',')}|${world.heading.toFixed(3)}|${this.drawnHead.lift.toFixed(3)}|${this.drawnHead.aim.map(value => value.toFixed(3)).join(',')}|${leaves}` : 'off';
+      if (key !== this.lampShadowKey) {
+        this.lampShadowKey = key;
+        this.dirtyLights.add(this.lamp);
+      }
+    }
     this.lamp.visible = lamp;
     // Switching views: the camera glides from where it was to its new place (VIEW_TRANSITION ms).
     const now = performance.now();
