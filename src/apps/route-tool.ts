@@ -66,7 +66,7 @@ const TOOL_PICTURES: Record<RouteAsset, string> = {
  */
 const g = (body: string) => svg(`<g fill="none" stroke="#c9d1d6" stroke-width="3" stroke-linejoin="round">${body}</g>`);
 const SOON: readonly (readonly [string, string, EquipmentFamily?])[] = [
-  ['Affiches et papiers', g('<rect x="22" y="4" width="28" height="36"/><path d="M28 14 H44 M28 22 H44 M28 30 H38"/>')],
+  ['Affiches et papiers', g('<rect x="22" y="4" width="28" height="36"/><path d="M28 14 H44 M28 22 H44 M28 30 H38"/>'), 'display'],
   ['Écrans et machines', g('<rect x="14" y="6" width="44" height="26" rx="2"/><path d="M28 38 H44 M36 32 V38"/>')],
   ['Haut-parleurs', g('<path d="M16 16 H26 L38 6 V38 L26 28 H16 Z"/><path d="M46 14 Q54 22 46 30"/>'), 'speaker'],
   ['Caméras', g('<rect x="12" y="14" width="34" height="18" rx="2"/><path d="M46 20 L60 13 V33 L46 26"/>'), 'camera'],

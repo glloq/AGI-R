@@ -1,5 +1,11 @@
 # État du prototype AGI-R
 
+## Lot CO-1 : affiches et papiers dans le rail de Tracés (2026-12-10)
+
+- Famille « Affiches et papiers » du rail. Quatre pièces de texte prêtes à remplir, aussi dans le catalogue (Indices) : affiche à titre (fond jaune, 3 lignes), consigne (serif sur papier, liste), panneau (bandeau bleu), post-it (mono sur jaune, indice). Leur texte prend la couleur de la pièce (`createPiece` garde désormais la couleur d'une pièce qui en porte une).
+- La liste dit ce que montre chaque affichage (texte sur une ligne, titre du document, nom de l'œuvre) et ses marques : « Indice », « Lampe de R-01 », « Éclairé seulement ». Pas de « ⚡ » : un affichage ne commande rien.
+- Les affiches d'usine illustrées (bibliothèque d'images) attendent : elles ajoutent des peintres au jeu (budget à mesurer), question posée à greg.
+
 ## Lot CO-9 : objets et socles dans le rail de Tracés (2026-12-10)
 
 - Famille « Objets et socles » du rail : module, portable, disquette, socle, et trois paires prêtes (fusible + boîte, clé + serrure, carte + lecteur, avec leur porte).

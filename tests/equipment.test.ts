@@ -56,3 +56,23 @@ it('une disquette se lit dans une console : pas d’avertissement de socle (CO-9
   const [disk] = equipmentOf({ entities: [{ id: 'd', label: 'Disquette', mechanism: { type: 'item', disk: {} } }] }, 'item');
   expect(disk).toMatchObject({ pair: 'Se lit dans une console', lonely: false });
 });
+
+describe('Affiches et papiers (CO-1)', () => {
+  it('chaque affichage dit ce qu’il montre et s’il est un indice', () => {
+    const items = equipmentOf(room, 'display');
+    const sheet = items.find(item => item.id === 'printer-code-1-sheet')!;
+    expect(sheet.detail).toBe('CODE · 2718');
+    expect(sheet.tags).toEqual(['Indice']);
+    expect(items.find(item => item.id === 'printer-code-1-hint')!.tags).toEqual([]);
+  });
+
+  it('les nouvelles affiches de texte sont prêtes à remplir, leur texte à la couleur de la pièce', async () => {
+    const { createPiece } = await import('../src/content/pieces');
+    for (const kind of ['poster-title', 'poster-notice', 'poster-sign', 'post-it']) {
+      const entity = createPiece({ entities: [] }, kind) as unknown as { color: string; mechanism: { type: string; content: string; text: string } };
+      expect(entity.mechanism).toMatchObject({ type: 'decal', content: 'text' });
+      expect(entity.color).not.toBe('#d8a45f');
+      for (const line of entity.mechanism.text.split('\n')) expect(line.length).toBeLessThanOrEqual(40);
+    }
+  });
+});

@@ -70,3 +70,20 @@ test('rail : objets et socles de la salle, chacun avec sa paire (CO-9)', async (
   await expect(side.locator('[data-equipment-pair]', { hasText: 'Attend « Fusible' }).last()).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('objets.png') });
 });
+
+test('rail : affiches et papiers, une affiche à titre ajoutée, les indices signalés (CO-1)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/haut-parleurs'), { atelier: 'construire' });
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('button', { name: 'Tracés' }).click();
+  await left.getByRole('button', { name: 'Affiches et papiers', exact: true }).click();
+  const side = left.locator('[data-equipment-side]');
+  await expect(side.locator('[data-equipment-item="printer-code-1-sheet"]')).toContainText('CODE · 2718');
+  await expect(side.locator('[data-equipment-item="printer-code-1-sheet"] [data-equipment-tags]')).toHaveText('Indice');
+  await expect(side.locator('[data-equipment-automate]')).toHaveCount(0);
+  const before = await side.locator('[data-equipment-item]').count();
+  await side.locator('[data-equipment-model="poster-title"]').click();
+  await expect(side.locator('[data-equipment-item]')).toHaveCount(before + 1);
+  await expect(side.locator('[data-equipment-item]').last()).toContainText('ZONE B · ACCÈS · RÉSERVÉ');
+  await page.screenshot({ path: test.info().outputPath('affiches.png') });
+});
