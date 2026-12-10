@@ -1,10 +1,10 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 561,
- "lines": 134781,
+ "modules": 562,
+ "lines": 135030,
  "edges": {
-  "static": 1748,
-  "type": 580,
+  "static": 1751,
+  "type": 581,
   "dynamic": 167
  },
  "folders": [
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 161,
-   "lines": 48062
+   "lines": 48129
   },
   {
    "folder": "audio",
@@ -46,12 +46,12 @@
   {
    "folder": "rendering",
    "modules": 112,
-   "lines": 29598
+   "lines": 29629
   },
   {
    "folder": "runtime",
-   "modules": 64,
-   "lines": 15426
+   "modules": 65,
+   "lines": 15577
   }
  ],
  "folderEdges": [
@@ -114,7 +114,7 @@
   {
    "from": "apps",
    "to": "runtime",
-   "static": 64,
+   "static": 65,
    "type": 30,
    "dynamic": 1
   },
@@ -199,7 +199,7 @@
    "from": "runtime",
    "to": "content",
    "static": 55,
-   "type": 51,
+   "type": 52,
    "dynamic": 1
   },
   {
@@ -227,20 +227,20 @@
   },
   {
    "file": "rendering/view.ts",
-   "lines": 2086,
+   "lines": 2117,
    "fanOut": 56,
    "fanIn": 1
   },
   {
    "file": "apps/session.ts",
-   "lines": 1787,
+   "lines": 1826,
    "fanOut": 51,
    "fanIn": 6
   },
   {
    "file": "apps/sandbox-editor.ts",
-   "lines": 1762,
-   "fanOut": 36,
+   "lines": 1790,
+   "fanOut": 37,
    "fanIn": 1
   },
   {
@@ -598,7 +598,7 @@
  "reach": {
   "game": {
    "modules": 193,
-   "lines": 36480,
+   "lines": 36550,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -798,7 +798,7 @@
   },
   "player": {
    "modules": 196,
-   "lines": 39497,
+   "lines": 39567,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1001,7 +1001,7 @@
   },
   "lab": {
    "modules": 207,
-   "lines": 41874,
+   "lines": 41944,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1305,7 +1305,7 @@
   },
   "benchmark": {
    "modules": 177,
-   "lines": 35097,
+   "lines": 35167,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1489,7 +1489,7 @@
   },
   "session": {
    "modules": 173,
-   "lines": 34508,
+   "lines": 34578,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -5983,6 +5983,10 @@
     },
     {
      "to": "runtime/terrain.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/jump-reach.ts",
      "kind": "static"
     },
     {
@@ -13458,6 +13462,23 @@
     {
      "to": "runtime/checkpoint-legacy.ts",
      "kind": "dynamic"
+    }
+   ]
+  },
+  {
+   "file": "runtime/jump-reach.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/robot.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/terrain.ts",
+     "kind": "static"
     }
    ]
   },

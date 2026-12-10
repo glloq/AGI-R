@@ -187,6 +187,8 @@ export class View {
   private readonly wires = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, opacity: 0.9 }));
   /** Edit mode: helper lines of the animation mode (paths, pivots, ghost poses, virtual cameras). Never drawn in play. */
   private readonly guides = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, opacity: 0.85 }));
+  /** Edit mode: jump aid of the selection (lot P-1): one coloured line per reachable surface. Never drawn in play. */
+  private readonly jumps = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, opacity: 0.95 }));
   /** Edit mode: outlines of R-01 in the keys around the one shown (« pelure d'oignon » of a gesture). */
   private readonly robotGhosts = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ color: 0x8cc8ff, depthTest: false, transparent: true, opacity: 0.55 }));
   private ghostMoods: readonly MoodPose[] = [];
@@ -468,6 +470,10 @@ export class View {
     this.guides.renderOrder = 2;
     this.guides.frustumCulled = false;
     this.scene.add(this.guides);
+    this.jumps.visible = false;
+    this.jumps.renderOrder = 2;
+    this.jumps.frustumCulled = false;
+    this.scene.add(this.jumps);
     this.robotGhosts.visible = false;
     this.robotGhosts.renderOrder = 2;
     this.robotGhosts.frustumCulled = false;
@@ -1755,6 +1761,29 @@ export class View {
   }
 
   /**
+   * Edit mode: lines of the jump aid (lot P-1), from an edge of the selection to each surface
+   * around it, with a short tick at each end. One draw call; an empty list hides them.
+   */
+  setJumpGuides(links: readonly { readonly from: readonly number[]; readonly end: readonly number[]; readonly color: readonly [number, number, number] }[]) {
+    const positions: number[] = [];
+    const colors: number[] = [];
+    const TICK = 0.05;
+    for (const { from, end, color } of links) {
+      const [ax, ay, az] = from as [number, number, number];
+      const [bx, by, bz] = end as [number, number, number];
+      // Doubled 1 cm higher: lines are one pixel wide in WebGL, two read better from afar.
+      positions.push(ax, ay, az, bx, by, bz, ax, ay + 0.01, az, bx, by + 0.01, bz, ax, ay, az, ax, ay + TICK, az, bx, by, bz, bx, by + TICK, bz);
+      for (let k = 0; k < 8; k++) colors.push(color[0], color[1], color[2]);
+    }
+    this.jumps.geometry.dispose();
+    this.jumps.geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+    this.jumps.geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+    this.jumps.visible = this.editable && positions.length > 0;
+    this.renderer.domElement.dataset.jumpGuides = String(links.length);
+    this.changes++;
+  }
+
+  /**
    * Edit mode: helper lines of the animation mode, as coloured segments in room coordinates
    * (`points`: x, y, z of each end, two ends per segment). One draw call, replaced as a whole
    * when the Studio changes them; an empty list hides them.
@@ -2069,6 +2098,8 @@ export class View {
     this.wires.material.dispose();
     this.guides.geometry.dispose();
     this.guides.material.dispose();
+    this.jumps.geometry.dispose();
+    this.jumps.material.dispose();
     if (this.lines) floorLines()?.disposeFloorLines(this.lines);
     this.robotGhosts.geometry.dispose();
     this.robotGhosts.material.dispose();

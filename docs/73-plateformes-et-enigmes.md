@@ -51,3 +51,7 @@ Chaque énigme a une **récompense** choisie en une liste : ouvrir une porte, al
 - **135** Énigme ratée : remise à zéro immédiate (reco), ou nombre d'essais limité au choix ?
 - **136** Indice d'un code : posé automatiquement près du clavier (reco), ou l'auteur le place où il veut ?
 - **137** Mini-jeux en vue de dessus (E-7) : le gardez-vous pour plus tard (reco), ou en priorité ?
+
+## 5. Réponses de greg (2026-12-10, 18 h 34)
+
+130 ordre validé ; 131 chute : choix de l'auteur pour chaque niveau (retour au point de reprise ou déconnexion) ; 132 plateforme mobile à **plusieurs points** ; 133 le plancher revient seul ; 134 tremplin à 3 hauteurs ; 135 remise à zéro ; 136 indice posé près du clavier ; 137 vue de dessus en dernier.
