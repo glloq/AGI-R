@@ -113,7 +113,7 @@ function drawMouth(g: G, mouth: Mouth, x: number, y: number) {
   }
 }
 
-function drawMark(g: G, mark: Mark, withFace: boolean) {
+export function drawMark(g: G, mark: Mark, withFace: boolean) {
   const glyph = (text: string, x: number, y: number, size: number) => {
     g.save();
     g.font = `bold ${size}px monospace`;

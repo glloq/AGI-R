@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { expect, test } from 'vitest';
 import { ROOM_SCHEMA_VERSION } from '../src/content/room';
+import { DECOR_LOTS } from '../src/rendering/kit/decor-index';
 
 /**
  * Layers of the engine (docs/engine/01-audit-structurel.md § 9–10): core ← content ← runtime ← rendering ←
@@ -103,7 +104,7 @@ test('les lots de décor du kit ne sont pas dans le premier téléchargement du 
   const initial = staticClosure('src/game.ts');
   expect(initial).toContain('rendering/kit/assets.ts');
   expect(initial.filter(path => /kit\/assets-decor-/.test(path))).toEqual([]);
-  expect(staticClosure('src/game.ts', { dynamic: true }).filter(path => /kit\/assets-decor-/.test(path))).toHaveLength(25);
+  expect(staticClosure('src/game.ts', { dynamic: true }).filter(path => /kit\/assets-decor-/.test(path))).toHaveLength(Object.keys(DECOR_LOTS).length);
 });
 
 test('les anciennes sauvegardes (v1, v2) ne sont pas dans le premier téléchargement du jeu (DP9)', () => {

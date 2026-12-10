@@ -1,11 +1,11 @@
 import * as z from 'zod/mini';
 import { compareValue, termHolds, type Memory, type TerminalEvent, type TerminalOp } from '../content/reactions';
 import {
-  commandNames, DEFAULT_MATCHING, expandedTerms, hintLevels, nextNode, normalizeInput, TERMINAL_LIMITS, typingModes, variableStart,
+  commandNames, DEFAULT_MATCHING, expressionIds, expandedTerms, hintLevels, nextNode, normalizeInput, TERMINAL_LIMITS, typingModes, variableStart,
   type Dialogue, type DialogueNode, type Matcher, type TerminalBlock, type TerminalCommand, type TerminalCondition, type TerminalEffect, type TerminalHint,
   type TerminalInbound, type TerminalMode, type TerminalProgram, type TerminalResponse, type TerminalTerm, type TerminalTopic, type VariableValue,
 } from '../content/terminals';
-import { faceIds, type FaceId } from '../content/console-faces';
+import type { ExpressionId } from '../content/gesture-ids';
 import type { CapabilityId } from '../content/level-settings';
 import type { animationCues } from '../content/animation/schema';
 
@@ -66,7 +66,7 @@ export interface TerminalLine {
   readonly from: (typeof speakerKinds)[number];
   readonly text: string;
   readonly at: number;
-  readonly face?: FaceId | undefined;
+  readonly face?: ExpressionId | undefined;
 }
 
 const finite = z.number();
@@ -77,7 +77,7 @@ const waitSchema = z.strictObject({
   message: z.optional(z.string()),
   until: z.optional(finite),
 });
-const lineSchema = z.strictObject({ n: z.int(), from: z.enum(speakerKinds), text: z.string(), at: finite, face: z.optional(z.enum(faceIds)) });
+const lineSchema = z.strictObject({ n: z.int(), from: z.enum(speakerKinds), text: z.string(), at: finite, face: z.optional(z.enum(expressionIds)) });
 const sessionSchema = z.strictObject({
   since: finite, input: finite, idleFired: z.boolean(),
   vars: z.record(z.string(), value),
@@ -94,7 +94,9 @@ export const terminalStateSchema = z.strictObject({
   inboundDone: z.array(z.string()), inboundLast: z.record(z.string(), finite),
   vars: z.record(z.string(), value),
   received: z.array(z.string()),
-  face: z.nullable(z.enum(faceIds)), image: z.nullable(z.string()), speaking: finite,
+  face: z.nullable(z.enum(expressionIds)), image: z.nullable(z.string()), speaking: finite,
+  /** v82 (TF-2): when the face was last asked (a gesture plays from then). */
+  faceAt: z._default(finite, 0),
   lines: z.array(lineSchema), seq: z.int(),
   session: z.nullable(sessionSchema),
   suspended: z.nullable(z.strictObject({ frame: frameSchema, stack: z.array(frameSchema) })),
@@ -140,7 +142,7 @@ export interface TerminalView {
   /** Locked by an effect or an order of Automatiser: nothing typed is interpreted. */
   readonly locked: boolean;
   readonly waiting?: 'signal' | 'time' | 'confirmation' | undefined;
-  readonly face?: FaceId | undefined;
+  readonly face?: ExpressionId | undefined;
   readonly image?: string | null | undefined;
   /** Messages kept for the next connection (and discreet notices). */
   readonly stored: number;
@@ -239,7 +241,7 @@ export class TerminalEngine {
       visits: 0, attempts: 0, typed: 0, uses: {}, used: [], seen: [], shown: [], unlocked: [], enabled: {}, responses: {},
       inboundDone: [], inboundLast: {},
       vars: Object.fromEntries(this.program.variables.filter(variable => variable.scope === 'terminal').map(variable => [variable.id, variableStart(variable)])),
-      received: [], face: null, image: null, speaking: -1, lines: [], seq: 0, session: null, suspended: null,
+      received: [], face: null, faceAt: 0, image: null, speaking: -1, lines: [], seq: 0, session: null, suspended: null,
       queue: [], notices: 0, awaits: [], delayed: [], correlation: 0,
       told: [], pending: [], armed: [],
     };
@@ -255,8 +257,25 @@ export class TerminalEngine {
     return this.state.session !== null;
   }
 
-  get face(): FaceId | undefined {
+  get face(): ExpressionId | undefined {
     return this.state.face ?? this.program.idleFace;
+  }
+
+  /** World time the face was last asked at: a gesture plays from then (TF-2). */
+  get faceAt() {
+    return this.state.faceAt;
+  }
+
+  /** Shows an expression or starts a gesture. */
+  private showFace(face: ExpressionId) {
+    this.state.face = face;
+    this.state.faceAt = this.now;
+  }
+
+  /** The face reaction of the program to an event (TF-2), if it sets one. */
+  private react(event: keyof NonNullable<TerminalProgram['faceReactions']>) {
+    const face = this.program.faceReactions?.[event];
+    if (face) this.showFace(face);
   }
 
   /** Until when the face « speaks » (the screen moves its mouth while text appears). */
@@ -407,12 +426,12 @@ export class TerminalEngine {
 
   // ---- Output ----------------------------------------------------------------------------------
 
-  private print(from: TerminalLine['from'], text: string, face?: FaceId) {
+  private print(from: TerminalLine['from'], text: string, face?: ExpressionId) {
     const line: TerminalLine = { n: ++this.state.seq, from, text, at: this.now, ...(face ? { face } : {}) };
     this.state.lines.push(line);
     if (this.state.lines.length > LINES_KEPT) this.state.lines.splice(0, this.state.lines.length - LINES_KEPT);
     if (from === 'terminal') this.state.speaking = this.now + Math.min(8, text.length * SPEAK_SECONDS_PER_CHAR);
-    if (face) this.state.face = face;
+    if (face) this.showFace(face);
     this.revision++;
     if (from !== 'player') this.host.event('shown', from);
   }
@@ -429,14 +448,14 @@ export class TerminalEngine {
   private respond(key: string, response: TerminalResponse, correlation = this.nextCorrelation(), replace = true) {
     if (response.delay && response.delay > 0) {
       this.state.delayed.push({ key, at: this.now + response.delay, correlation });
-      if (this.program.idleFace === undefined) this.state.face = 'thinking';
+      if (this.program.idleFace === undefined) this.showFace('thinking');
       this.diagnose('response', `réponse « ${response.id} » différée de ${response.delay} s`, { correlation });
       this.revision++;
       return;
     }
     const text = this.variant(key, response.text, response.repeat);
     this.state.responses[key] = (this.state.responses[key] ?? 0) + 1;
-    if (response.face) this.state.face = response.face;
+    if (response.face) this.showFace(response.face);
     if (text) this.print(response.as, text, response.face);
     for (const effect of response.effects) this.apply(effect, correlation);
     if (response.await) {
@@ -481,7 +500,7 @@ export class TerminalEngine {
         if (typeof current === 'number') this.setVariable(effect.var, current + effect.value);
         break;
       }
-      case 'face': this.state.face = effect.face; break;
+      case 'face': this.showFace(effect.face); break;
       case 'sound': this.host.sound(effect.cue); break;
       case 'play': case 'stop': this.host.clipCommand(effect.do, effect.clip); break;
       case 'image': this.state.image = effect.image; break;
@@ -527,6 +546,7 @@ export class TerminalEngine {
     };
     this.host.event('connected');
     this.diagnose('event', `connexion (visite ${this.state.visits})`);
+    this.react('connect');
     if (this.state.locked && this.program.lockedText) this.print('system', this.program.lockedText);
     // Greeting: the first response that applies (first visit, a later one, after a given step…).
     const greeting = this.select(this.program.greeting.map(response => ({ key: `g:${response.id}`, response })));
@@ -562,6 +582,7 @@ export class TerminalEngine {
     if (frame && (session.wait?.kind === 'choice' || session.wait?.kind === 'input')) this.state.suspended = { frame, stack: session.stack };
     this.state.session = null;
     this.state.face = null;
+    this.react('disconnect');
     this.host.event('disconnected', why);
     this.diagnose('event', `déconnexion (${why})`);
     this.revision++;
@@ -666,7 +687,7 @@ export class TerminalEngine {
           return;
         case 'hint': this.showHint(); go(node.next); break;
         case 'animation':
-          if (node.face) this.state.face = node.face;
+          if (node.face) this.showFace(node.face);
           if (node.clip) this.host.clipCommand('play', node.clip);
           go(node.next);
           break;
@@ -879,6 +900,7 @@ export class TerminalEngine {
       this.state.attempts++;
       this.diagnose('rejected', `Commande inconnue : ${line}`);
       this.host.event('command', 'unknown');
+      this.react('unknown');
       const chosen = this.select(this.program.unknown.map(response => ({ key: `u:${response.id}`, response })));
       if (chosen) this.respond(chosen.key, chosen.response);
       else this.print('error', `Commande inconnue : « ${head} ». Tapez help.`);
@@ -1026,6 +1048,7 @@ export class TerminalEngine {
       return false;
     }
     if (!this.state.shown.includes(hint.id)) this.state.shown.push(hint.id);
+    this.react('hint');
     if (hint.image) this.state.image = hint.image;
     this.print('terminal', `[Indice ${hint.level} — ${hintLevels[hint.level - 1]}] ${hint.text}`, hint.face);
     this.host.event('hint', hint.id);
@@ -1052,13 +1075,14 @@ export class TerminalEngine {
     if (event.kind === 'message') {
       if (!this.state.received.includes(event.message)) this.state.received.push(event.message);
       this.host.event('received', event.message);
+      this.react('message');
       this.diagnose('signal-in', `Événement reçu : ${event.message}`, { correlation });
       // A confirmation of a request: the real execution, not the request.
       for (const wait of this.state.awaits.filter(item => item.message === event.message)) {
         this.state.awaits.splice(this.state.awaits.indexOf(wait), 1);
         const response = this.responsesByKey.get(wait.key);
         this.diagnose('confirm', `confirmation reçue : ${event.message}`, { correlation: wait.correlation });
-        if (response?.await?.face) this.state.face = response.await.face;
+        if (response?.await?.face) this.showFace(response.await.face);
         if (response?.await?.text) this.say(response.await.text, response.await.face);
       }
       const session = this.state.session;
@@ -1084,7 +1108,7 @@ export class TerminalEngine {
   }
 
   /** Says text where the player sees it now, or keeps it for the next connection. */
-  private say(text: string, face?: FaceId) {
+  private say(text: string, face?: ExpressionId) {
     this.print('terminal', text, face);
   }
 
@@ -1109,7 +1133,7 @@ export class TerminalEngine {
     this.diagnose('inbound', `Réaction exécutée : ${inbound.id} (${inbound.strategy})`, { correlation, condition });
     switch (inbound.strategy) {
       case 'visual':
-        if (inbound.response.face) this.state.face = inbound.response.face;
+        if (inbound.response.face) this.showFace(inbound.response.face);
         for (const effect of inbound.response.effects) this.apply(effect, correlation);
         break;
       case 'sound':
@@ -1193,7 +1217,7 @@ export class TerminalEngine {
       case 'enable-command': if (target) this.state.enabled[target] = true; break;
       case 'disable-command': if (target) this.state.enabled[target] = false; break;
       case 'unlock-hint': if (target && !this.state.unlocked.includes(target)) this.state.unlocked.push(target); break;
-      case 'face': if (text && (faceIds as readonly string[]).includes(text)) this.state.face = text as FaceId; break;
+      case 'face': if (text && (expressionIds as readonly string[]).includes(text)) this.showFace(text as ExpressionId); break;
       case 'image': this.state.image = text ?? null; break;
       case 'power-on': this.host.power(true); if (this.mode === 'off') this.setMode(this.program.mode === 'off' ? 'hybrid' : this.program.mode); break;
       case 'power-off': this.host.power(false); this.close('power'); break;

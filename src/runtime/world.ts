@@ -12,7 +12,7 @@ import { PUSH_SPEED } from './push-limits';
 import type { BoxContact } from './boxes2d';
 import { robotDimensions } from './robot';
 import { TICK_SECONDS } from '../core/clock';
-import { AnimationEngine, type AnimationHost } from './animation/engine';
+import type { AnimationEngine, AnimationHost } from './animation/engine';
 import { Conveyors } from './animation/conveyors';
 import { Speakers } from './announcements';
 import { Cameras, Printers } from './surveillance';
@@ -27,6 +27,7 @@ import { family } from './families';
 import type { TerminalHost } from './terminal-engine';
 import { worldEventKey, type WorldEvent } from './world-events';
 import type { TerminalProgram } from '../content/terminals';
+import type { ProgramFace } from './console-screen';
 import { reactionClips, type ReactionClips } from '../content/reaction-clips';
 import type { animationCues } from '../content/animation/schema';
 import { defaultPositions, positionAt } from '../content/positions';
@@ -473,7 +474,8 @@ export class World {
     const made = this.reactionClips?.clips.length ? this.reactionClips : undefined;
     const animations = made ? { clips: [...(this.room.animations?.clips ?? []), ...made.clips], cameras: [...(this.room.animations?.cameras ?? []), ...made.cameras] } : this.room.animations;
     const usesAnimation = animations !== undefined && (animations.clips.length > 0 || animations.cameras.length > 0);
-    this.animation = usesAnimation ? new AnimationEngine(animations, this.room.entities, this.animationHost()) : undefined;
+    // Its engine is a family loaded on demand (lot OP-6): `familiesOf` asks for it with animations or reactions.
+    this.animation = usesAnimation ? new (family('animation'))(animations, this.room.entities, this.animationHost()) : undefined;
     for (const id of this.animation?.offsets.keys() ?? []) this.animatedBodies.set(id, this.bodies.filter(body => body.id === id));
     this.elevators = new Elevators(this.room.entities);
     for (const link of links) {
@@ -2994,10 +2996,10 @@ export class World {
   }
 
   /** What the screen of a console driven by a program shows: its face, speaking or not (docs/47 § 12). */
-  terminalFace(entity: string): { face?: string | undefined; speaking: boolean; image?: string | null | undefined } | undefined {
+  terminalFace(entity: string): ProgramFace | undefined {
     const engine = this.terminals?.of(entity);
     if (!engine || !engine.powered) return undefined;
-    return { face: engine.face, speaking: this.time < engine.speakingUntil, image: engine.image };
+    return { face: engine.face, faceAt: engine.faceAt, speaking: this.time < engine.speakingUntil, image: engine.image, spontaneous: engine.program.spontaneous };
   }
 
   /**

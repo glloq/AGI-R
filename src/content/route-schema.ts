@@ -39,20 +39,20 @@ export const CABLE_COLORS = ['black', 'grey', 'red', 'blue', 'yellow', 'earth'] 
  * How a cable is drawn (docs/55 § 3.2): `bare`, a supple cable; `conduit`, in a round conduit
  * (rigid, at right angles, the cable's radius is the conduit's); `busbar`, a prefabricated busbar
  * trunk (a flat rectangular duct, twice as wide as thick: the radius is its half-thickness);
- * (v82, lot TR-10) `tray`, an open cable tray (a U three radii wide each side of its centre);
+ * (v84, lot TR-10) `tray`, an open cable tray (a U three radii wide each side of its centre);
  * `protector`, a floor cable protector (a low ramp four radii wide each side, laid on the floor).
  */
 export const CABLE_LOOKS = ['bare', 'conduit', 'busbar', 'tray', 'protector'] as const;
 export const PIPE_COLORS = ['green', 'red', 'yellow', 'blue', 'grey', 'orange', 'metal'] as const;
 /** Kinds of barriers (docs/60 § 6): what is generated along the points. */
-/** (v82, lot TR-7b) `paint`: a band painted on a wall or a ceiling (its points on it), not solid. */
+/** (v84, lot TR-7b) `paint`: a band painted on a wall or a ceiling (its points on it), not solid. */
 export const BARRIER_KINDS = ['plinth', 'railing', 'cord', 'handrail', 'bumper', 'paint'] as const;
 /**
  * Styles of barriers (v79, lot TR-8, docs/67): absent, the kind's first look (railing: rails;
  * cord: a rope; handrail: a round rail). Railing: `bars`, `panel` (perforated sheet), `cables`,
  * `glass`, `tube` (top rail alone), `frame` (laminated glass in a frame), `mesh` (wire mesh),
  * `planks` (wooden boards); handrail: `square`, `double`; cord: `belt`, `double`, `chain`; paint
- * (v82, lot TR-7b): `dashes`, `hazard` (stripes of its colour and black), `arrows` (painted arrows).
+ * (v84, lot TR-7b): `dashes`, `hazard` (stripes of its colour and black), `arrows` (painted arrows).
  */
 export const BARRIER_STYLES = ['bars', 'panel', 'cables', 'glass', 'tube', 'frame', 'mesh', 'planks', 'square', 'double', 'belt', 'chain', 'dashes', 'hazard', 'arrows'] as const;
 /** The styles each kind may take (the first, absent from the room, is the kind's own). */
@@ -136,7 +136,7 @@ export const pipeSchema = z.strictObject({
   solid: z.optional(z.boolean()),
   bodies: z.optional(list(z.strictObject({ position: z.tuple([coordinate, coordinate, coordinate]), size: z.tuple([num(0.001, 200), num(0.001, 200), num(0.001, 200)]) }), 1, ROUTE_LIMITS.bodies)),
   /**
-   * Sprinklers (v82, lot TR-9, docs/67): a branch generated from the main pipe `from`, generated
+   * Sprinklers (v84, lot TR-9, docs/67): a branch generated from the main pipe `from`, generated
    * again or removed with it (content/sprinklers.ts); `heads`, the sprinkler heads hung under it.
    */
   from: z.optional(id),

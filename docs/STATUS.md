@@ -28,12 +28,12 @@
 
 - Choix de greg (carte du 2026-12-10) : « Bandes et flèches peintes ». Sous « Marquage » du catalogue, après les lignes au sol : Bande murale (jaune, 1,2 m), Danger au mur (hachurée jaune et noir, 40 cm), Flèches au mur (vertes, 1,5 m), Bande au plafond (tirets blancs).
 - Une bande peinte est une bordure de sorte `paint` (styles pleine, tirets, hachurée, flèches ; couleurs vert et bleu en plus) : des quadrilatères plats collés à la face (3 mm devant), dans le maillage commun des tubes (2 triangles pour une bande pleine, aucun draw call en plus). Jamais solide, même si le fichier le dit. La fenêtre cache la sorte, la hauteur et « Solide », et règle la largeur (5, 8 ou 10 cm).
-- Schéma : même version v82 que TR-9/TR-10 (pas encore sur main). Tests : tests/paint-bands.test.ts, tests/e2e/construire-marquage-murs.spec.ts.
+- Schéma : schéma v84 avec TR-9/TR-10 (v82 et v83 pris par le visage animé et les étages). Tests : tests/paint-bands.test.ts, tests/e2e/construire-marquage-murs.spec.ts.
 
 ## Lot TR-10 (première partie) : chemins de câbles et passe-câbles au sol (2026-12-10)
 
 - « Électrique » (docs/67) : deux rendus de câble de plus, `tray` (chemin de câbles : gouttière ouverte, 6 rayons de large, bords de 1,6 rayon) et `protector` (passe-câble au sol : rampe basse de 8 rayons de large, posée sur le sol). Modèles « Chemin de câbles » (plafond, 15 cm), « Chemin de câbles mural » (murs à 2,2 m, 12 cm) et « Passe-câble au sol » (jaune, 12 cm) ; la largeur se choisit en centimètres. Rigides à angle droit comme la canalisation. Le passe-câble n'est pas signalé « sur le trajet du robot » : il est fait pour être franchi.
-- Schéma : `CABLE_LOOKS` gagne `tray` et `protector` (même version v82 que TR-9, pas encore sur main). Coût : profils à faces plates dans le maillage commun des tubes (moins de 80 triangles pour 2 m de gouttière), aucun draw call en plus.
+- Schéma : `CABLE_LOOKS` gagne `tray` et `protector` (schéma v84 avec TR-9). Coût : profils à faces plates dans le maillage commun des tubes (moins de 80 triangles pour 2 m de gouttière), aucun draw call en plus.
 - Reste de TR-10 : prises murales et points de raccordement (à décider avec greg).
 - Tests : tests/cable-trays.test.ts, tests/e2e/construire-electrique.spec.ts.
 
@@ -41,8 +41,58 @@
 
 - Demande de greg (docs/67) : tracer la conduite principale, puis « Générer » des tuyaux plus petits dans les pièces voisines du même niveau, répartis selon leur taille.
 - Un tuyau choisi dans la fenêtre Tracés offre « Générer les sprinklers » : une branche (tuyau ordinaire de 3 cm, couleur de la conduite) par pièce du plan d'étage que la conduite traverse ou longe à moins de 3 m (plus grand rectangle de la pièce) ; elle part de la conduite (té automatique, ADR 0140), monte à 25 cm sous le plafond de la pièce (hauteur de la pièce, PL-15) et la parcourt en rangées le long du grand côté, une tête tous les ~3 m (une pour ~9 m²). « Régénérer » remplace les branches, « Retirer » les enlève, chaque fois en une étape d'annulation ; une branche choisie dit de quelle conduite elle vient. Sans plan d'étage ou sans pièce proche, un message l'explique.
-- Schéma v82 : `pipe.from` (la conduite) et `pipe.heads` (têtes), optionnels, et les rendus de câble de TR-10 ; migration identité. Têtes dans le maillage commun des tubes (aucun draw call en plus) ; au plus 32 tracés par salle, comme avant.
+- Schéma v84 (v82 = visage animé, v83 réservée aux étages du plan 2D) : `pipe.from` (la conduite) et `pipe.heads` (têtes), optionnels, et les rendus de câble de TR-10 ; migration identité. Têtes dans le maillage commun des tubes (aucun draw call en plus) ; au plus 32 tracés par salle, comme avant.
 - Tests : tests/sprinklers.test.ts, tests/e2e/construire-sprinklers.spec.ts.
+## Lot TF-2 : gestes du visage, réactions et gestes spontanés réglés dans « Terminaux » (2026-12-09)
+
+Branche `claude/project-thread-cxvzfa`. Demande de greg (réponses : 5 images/s, gestes spontanés tirés dans une liste de l'auteur, garder toutes les expressions) ; [docs/71 § 5](71-visage-anime-du-terminal.md), ADR [0155](adr/0155-visage-anime-de-la-console.md).
+
+**État : implémenté et testé (unitaire en entier, navigateur ciblé). Aspect à valider par greg ; non qualifié sur matériel.**
+
+- Schéma **v82** (v78 à v81 pris par d’autres lots entre-temps) : 10 expressions du V9D, 35 gestes (`gesture-…`) partout où une expression se choisit, `terminals[].faceReactions`, `terminals[].spontaneous`. Migration sans transformation ; salles livrées et fixtures passées en v82.
+- `content/face-gestures.ts` (étapes, à la demande), `content/gesture-ids.ts` (noms, dans le schéma), `runtime/face-track.ts` (étape en cours, tirage spontané déterministe), `TerminalEngine.faceAt` et réactions aux événements, `consoleScreen` nomme le geste, `apps/terminal-editor/face-preview.ts` et pli « Visage » de la section Apparence.
+- Mesure : jeu 390,5 → 391,8 ko gz après OP-7 (plafond 392 inchangé) ; à la demande : visage 2,7 ko, gestes 1,8 ko.
+- Tests : `tests/face-gestures.test.ts` (6), `tests/face-motion.test.ts` (7), unitaires en entier (288 fichiers, 3 691 réussis) ; navigateur `tests/e2e/terminal-face.spec.ts` (module chargé à la demande, écran au repos, aperçu, réactions et gestes spontanés réglés).
+
+## Lot TF-1 : visage animé de la console, repris du prototype V9D (2026-12-09)
+
+Branche `claude/project-thread-cxvzfa`. Demande de greg ; [docs/71](71-visage-anime-du-terminal.md), ADR [0155](adr/0155-visage-anime-de-la-console.md).
+
+**État : implémenté et testé (unitaire, navigateur). Aspect à valider à l'œil par greg ; non qualifié sur matériel.**
+
+- Comparaison mesurée du prototype V9D et de l'existant (docs/71 § 3) : 16,1 ko gz contre 2,3 ; 0,17–0,24 ms par image contre 0,04 ; ~1 ms/s de CPU pour un écran. Choix A de greg : porter le moteur.
+- `content/face-poses.ts` (pose continue de chaque visage), `runtime/face-motion.ts` (mouvement pur du temps du monde : glissement 0,45 s, clignement sur le visage courant, bouche de parole sous les yeux de l'expression, symboles en fondu, 5 images/s comptées depuis chaque mouvement), `rendering/console/motion-painter.ts`, chargés à la demande par `ConsoleScreen` (`motion.ts`). `View.consoleKey` inclut l'étape d'animation ; au repos, aucune image.
+- Mesure (TF-1 seul, avant la fusion de main) : jeu 410,1 → 410,4 ko gz, module à la demande 2,0 ko gz.
+- Pas de changement de schéma. Prochains lots : TF-2 (réactions réglables dans l'atelier Terminal, nouvelles expressions, schéma), TF-3 (spontané, regard, pannes).
+## OP-8 : les lumières inutiles à un pixel sautent le calcul d'éclairage (2026-12-10)
+
+- Dans le morceau d'éclairage patché par `room-mask.ts` : une lumière ponctuelle ou spot d'une autre pièce n'est plus « visible » (pas de lecture de sa carte d'ombre), et une lumière dont la couleur est nulle à ce pixel (hors portée, hors cône, autre pièce) saute le modèle d'éclairage (BRDF).
+- Mesure (rendu logiciel, Complexe, profil Normal, 2 passes alternées) : 10,3-10,5 → 11,2-11,8 images/s. Images Éco et Normal de Complexe et Lumières identiques au pixel près (écart max 1/255).
+
+## OP-7 : 70 objets de décor du kit chargés à la demande (2026-12-10)
+
+- Mesure : les modèles du kit sont déjà sobres (517 modèles, au plus 552 triangles, faces cachées retirées à la construction). En revanche 70 objets de décor (bureau, cuisine, maison, labo, horloges, radios, atelier, électricité, outils, débris) étaient toujours téléchargés alors que la campagne n'en utilise aucun.
+- Ils passent dans trois lots de décor chargés à la demande (`assets-decor-1`, `-2`, `-29`), comme les lots 3 à 27 (ADR 0106). Jeu 402,1 → 390,5 ko gz, plafond 392.
+- Vérifications : typecheck, lint, unitaires en entier ; navigateur : galerie du kit, joueur, catalogue, bibliothèque Meshs (14).
+
+
+
+## Plan 2D : bouches murales des conduits (lot PL-25) (2026-12-10)
+
+Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3e.
+
+**État : implémenté et testé (unitaire et navigateur). Non qualifié sur matériel.**
+
+- `wallMouths` (floor-plan-ducts) : un bout de conduit sur la face d'un mur, le conduit venant de derrière ; `interpretDuct` y pose le bout cliqué sur un mur plein (à travers une ouverture, toujours porté dans la pièce).
+- Mur percé à la taille de l'intérieur seulement (`wallHoles` avec l'épaisseur, trou `mouth`), coque arrêtée sur l'autre face, encadrement métal `plan-duct-<id>-frame-<bout>` (`frameFor`, taille `crawl`), trappe dans le plan du mur ; plinthes arrêtées aux montants.
+- PL-25b (lumière des conduits) : données `ductDarkBoxes` et `ductOpenings` ; le rendu (intérieur noir, débordement aux bouches) est demandé au fil Optimisation.
+- **Tests** : unitaires (bouche murale : trou, coque, encadrement, trappe ; données de lumière) ; navigateur `floor-plan-ducts.spec.ts` « bouches murales » (R-01 replié passe de l'atelier à la réserve par deux bouches murales).
+
+## OP-6 : moteur des animations chargé à la demande ; test T10 stable (2026-12-10)
+
+- Le moteur des animations et des réactions devient une famille chargée à la demande (`runtime/families.ts`, `animation`) : demandé par une salle qui a des clips, des caméras ou des réactions. JavaScript initial du jeu 409,7 → 401,9 ko gz, plafond 403.
+- Test T10 (humeur dans le noir, `robot-mood.spec.ts`) : avec la lampe, le robot roule jusqu'à la partie sombre (attente d'une position) au lieu d'une durée fixe, trop courte sur les runners lents.
+- Vérifications : typecheck, lint, unitaires en entier, graphe des imports ; navigateur : joueur, campagne, éditeur d'animation (25), T10 trois fois.
 
 ## Caisse tournée : lumière, ombre et vue des collisions (2026-12-10)
 
@@ -127,7 +177,7 @@ Branche `claude/project-thread-52t5xd`. Demande de greg ; [ADR 0150](adr/0150-te
 
 - Compact : tête repliée à l'avant (dessin low poly), vue robot imposée, visée 30° en bas, 85° en haut, 12° de côté, sans inclinaison ; œil et lampe 17 cm devant le centre.
 - Capsule de départ « façade seule » : départ en compact si le niveau l'autorise (sinon tête baissée), vue robot jusqu'à la sortie, puis le mode et la vue de départ reviennent.
-- **Vérifications** : typecheck, lint, unitaires (`robot-modes`, `capsule` : 24), navigateur ciblé `capsule`, `robot-modes`, `floor-plan-ducts` ; budget du jeu 408,3 ko ; après fusion de main (GR-4, GR-5, PL-17, PL-18, schéma v77) 411,2 ko après la dernière fusion de main (schéma v78, plafond 412), unitaires en entier, navigateur ciblé rejoué ; graphe d'imports. Suite navigateur complète : CI de la PR.
+- **Vérifications** : typecheck, lint, unitaires (`robot-modes`, `capsule` : 24), navigateur ciblé `capsule`, `robot-modes`, `floor-plan-ducts` ; budget du jeu 408,3 ko ; après fusion de main (GR-4, GR-5, PL-17, PL-18, schéma v77) 411,2 ko après la dernière fusion de main (schéma v82, plafond 412), unitaires en entier, navigateur ciblé rejoué ; graphe d'imports. Suite navigateur complète : CI de la PR.
 
 ## Lot CA-2 : batterie à la pose d'une capsule, caisse de capsule en décor (2026-12-09)
 
@@ -173,7 +223,7 @@ Branche `claude/project-thread-hg0dmk`. Demande de greg du 2026-12-09 ; étude, 
 
 - TR-5 : « Catalogue › Tracés » montre 5 cartes dessinées (SVG, aucun rendu) : Marquage, Électrique, Tuyaux, Bordures et rambardes, Balisage lumineux ; dessous, les modèles de l'outil choisi ; en bas, « Tracés de la salle (N) » avec une icône par sorte (choisir, supprimer). La touche T ou une carte ouvre « Tracés » dans le catalogue. La fenêtre garde l'outil en petites icônes, sans modèles ni liste.
 - TR-6 : barre d'édition en haut de la fenêtre : « Valider » (termine ou lâche le tracé, la fenêtre reste pour le suivant), « + Point » (au milieu du tronçon après le point choisi), « − Point » (le point choisi seulement, deux points au moins), « Tracé » (supprime le tracé choisi).
-- TR-7 : marquage en pictogrammes : type (plein, tirets, double, hachuré), largeur (3, 5, 8, 12, 20 cm), flèches (aucune, une, deux) et leur pointe (pleine ou chevron), puis la couleur. Schéma v78 : `routes[].head` (chevron), migration identité ; un chevron = deux bras convexes, sans triangle en plus. Murs et plafond : à l'étude (docs/67 § 3).
+- TR-7 : marquage en pictogrammes : type (plein, tirets, double, hachuré), largeur (3, 5, 8, 12, 20 cm), flèches (aucune, une, deux) et leur pointe (pleine ou chevron), puis la couleur. Schéma v82 : `routes[].head` (chevron), migration identité ; un chevron = deux bras convexes, sans triangle en plus. Murs et plafond : à l'étude (docs/67 § 3).
 - Correctif : l'attribut des couleurs de tube devient `data-tube-profile` (il croisait le sélecteur de profil du jeu, `[data-profile]`).
 - Budget du jeu : 410,2 ko affichés (main : 410,1 ; plafond 410 accepté par l'outil).
 - **Vérifications** : typecheck, lint, `vitest` en entier (286 fichiers, 3678 réussis) ; navigateur ciblé sur le build final (tracés, catalogue, bordures, lignes au sol, tubes, niveau, profil, ombres, Meshs, campagne : 41 sur 42) ; `floor-plan-portals.spec.ts:116` (écart d'image 2,2 à 2,35 pour un seuil de 2) passe une fois sur deux ici, comme déjà noté pour ce test. `loading.spec.ts:253` attendait un commit abrégé à 7 caractères (git en donne 8) : corrigé ; `studio.spec.ts:126` échoue aussi sur main.

@@ -38,8 +38,12 @@ const DIST = 'dist';
  *   their size in the world, on pages of 16 (411.1 measured).
  * 412 → 410: ADR 0151 (pushed blocks that pivot, docs/70); the blocks and weight plates become a family
  *   loaded only for a visit that has them (409.3 measured).
+ * 410 → 403: lot OP-6 (docs/61), the engine of animations and reactions is a family loaded on demand
+ *   (401.9 measured).
+ * 403 → 392: lot OP-7 (docs/61), 70 decor objects of the kit never used by the campaign go to three
+ *   decor lots loaded on demand (390.5 measured).
  */
-export const GAME_BUDGET = { target: 350, ceiling: 410 };
+export const GAME_BUDGET = { target: 350, ceiling: 392 };
 
 const gz = path => gzipSync(readFileSync(path), { level: 9 }).byteLength;
 const kb = bytes => Math.round(bytes / 102.4) / 10;
