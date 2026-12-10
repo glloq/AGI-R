@@ -563,7 +563,8 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     if (mode !== 'hand') return;
     const at = ductSideAt(groundOf(event));
     if (!at) return;
-    const added = insertDuctPoint(plan, at.id, at.side, groundOf(event));
+    const [x, z] = groundOf(event);
+    const added = insertDuctPoint(plan, at.id, at.side, [fixed(snapTo(x, step() / 2)), fixed(snapTo(z, step() / 2))]);
     if ('reason' in added) refusal = added.reason;
     else {
       change(added.plan);

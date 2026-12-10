@@ -30,6 +30,11 @@ test('plan : le coin d’un conduit glissé entraîne ses côtés ; un point ajo
   await expect(plan).toHaveAttribute('data-plan-duct-points', '-2 1.5,2 1.5,2 -1');
   await expect(dialog.locator('[data-plan-context] [data-plan-duct-point="1"]')).toContainText('Point 2');
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');
+  // The chosen point raised to 25 cm: the duct climbs on the side before it.
+  await dialog.locator('[data-plan-context] [data-plan-duct-point-level]').selectOption('0.25');
+  await expect(plan).toHaveAttribute('data-plan-valid', 'true');
+  await expect(dialog.locator('[data-plan-context] [data-plan-duct-level="1"]')).toHaveValue('0.25');
+  await dialog.locator('[data-plan-context] [data-plan-duct-point-level]').selectOption('0');
   // A point more on the first side, then taken off.
   await page.mouse.dblclick(...at(0, 1.5));
   await expect(plan).toHaveAttribute('data-plan-selection', 'duct:conduit-1#1');

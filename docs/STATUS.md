@@ -1,5 +1,14 @@
 # État du prototype AGI-R
 
+## Plan 2D : points des conduits glissés, ajoutés, retirés, hauteur par point (lot PL-19) (2026-12-10)
+
+Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3e (PL-19).
+
+- Main sur un conduit choisi : ses points en ronds ; un point glissé (sur la grille) entraîne ses voisins, les côtés restent droits (`moveDuctPoint`) ; refusé là où le conduit ne passe pas.
+- Double-clic sur un côté : un point de plus, à 60 cm au moins des bouts (`insertDuctPoint`) ; Suppr sur un point choisi le retire (bout ou point en ligne droite ; un coin se déplace, `removeDuctPoint`).
+- Fiche du conduit : groupe du point choisi (position, hauteur, « Retirer ce point ») ; le bouton de suppression en bas retire tout le conduit.
+- **Tests** : unitaires `floor-plan-duct-points.test.ts` (5) ; navigateur `floor-plan-duct-points.spec.ts`.
+
 ## Plan 2D : fiches de tous les éléments dans le menu de gauche (lot PL-26b) (2026-12-10)
 
 Fiche : [docs/57](57-refonte-plan-2d.md) § 2.5. Réponses de greg 94 (fiches d'abord) et 95 (aide sur 2 lignes).
