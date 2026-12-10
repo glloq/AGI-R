@@ -1,0 +1,220 @@
+{
+  "schemaVersion": 1,
+  "scope": "research-prototypes-only",
+  "catalogue": "catalogue-v7.html",
+  "proposals": [
+    {
+      "id": 1,
+      "name": "AGV différentiel à deux roues",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated",
+      "triangles": 308,
+      "commands": 2
+    },
+    {
+      "id": 2,
+      "name": "AGV à quatre roues différentielles",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated",
+      "triangles": 344,
+      "commands": 2
+    },
+    {
+      "id": 3,
+      "name": "AGV tricycle directeur",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated",
+      "triangles": 308,
+      "commands": 2
+    },
+    {
+      "id": 4,
+      "name": "Chariot direction Ackermann",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated",
+      "triangles": 408,
+      "commands": 2
+    },
+    {
+      "id": 5,
+      "name": "AGV quatre roues orientables — crabe",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated",
+      "triangles": 472,
+      "commands": 2
+    },
+    {
+      "id": 6,
+      "name": "AGV Swerve quatre modules",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated",
+      "triangles": 472,
+      "commands": 3
+    },
+    {
+      "id": 7,
+      "name": "AGV Mecanum quatre roues",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated",
+      "triangles": 1064,
+      "commands": 2
+    },
+    {
+      "id": 8,
+      "name": "Robot omnidirectionnel triangulaire",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated",
+      "triangles": 820,
+      "commands": 2
+    },
+    {
+      "id": 9,
+      "name": "Robot chenillé compact",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated",
+      "triangles": 960,
+      "commands": 2
+    },
+    {
+      "id": 10,
+      "name": "Rover six roues à balanciers",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated",
+      "triangles": 704,
+      "commands": 3
+    },
+    {
+      "id": 11,
+      "name": "Robot articulé à deux châssis",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated",
+      "triangles": 436,
+      "commands": 2
+    },
+    {
+      "id": 12,
+      "name": "Transporteur lourd à quatre chenilles",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated",
+      "triangles": 1848,
+      "commands": 1
+    },
+    {
+      "id": 13,
+      "name": "AGV extra-plat sous palette",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated",
+      "triangles": 492,
+      "commands": 2
+    },
+    {
+      "id": 14,
+      "name": "Tracteur AGV avec remorque",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated",
+      "triangles": 552,
+      "commands": 2
+    },
+    {
+      "id": 15,
+      "name": "Navette industrielle sur rails",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated",
+      "triangles": 476,
+      "commands": 1
+    },
+    {
+      "id": 16,
+      "name": "AGV à convoyeur embarqué",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated",
+      "triangles": 568,
+      "commands": 2
+    },
+    {
+      "id": 17,
+      "name": "Chariot élévateur robotisé",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated",
+      "triangles": 404,
+      "commands": 3
+    },
+    {
+      "id": 18,
+      "name": "AGV à ciseaux et plateau rotatif",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated",
+      "triangles": 888,
+      "commands": 3
+    },
+    {
+      "id": 19,
+      "name": "AGV à bras SCARA latéral",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated",
+      "triangles": 652,
+      "commands": 4
+    },
+    {
+      "id": 20,
+      "name": "Robot chenillé à bras télescopique",
+      "selection": "proposed",
+      "geometry": "pending-user-validation",
+      "kinematics": "prototype",
+      "integration": "not-integrated",
+      "triangles": 1108,
+      "commands": 4
+    }
+  ],
+  "sharedReferences": 33,
+  "newPieceReferences": 0,
+  "verification": {
+    "environment": "Chromium Canvas fallback",
+    "cycleSamples": 2020,
+    "manualGridSamples": 2060,
+    "numericErrors": 0,
+    "observedJsErrors": 0,
+    "collisionValidation": false,
+    "hardwareQualification": false,
+    "webglQualification": false
+  },
+  "limitations": "Prescribed pose and route, not drive physics, navigation or collision simulation. Steering and wheel rotations are analytic or illustrative depending on architecture. Mecanum rollers, track cleats, rocker suspension and trailer articulation are schematic; no terrain contact. Loads are visual witnesses. No production runtime modifications. Previous 37 prevalidations unchanged. Dynamic R-01 bench priority noted in V6."
+}
