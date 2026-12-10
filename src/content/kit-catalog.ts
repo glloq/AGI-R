@@ -202,6 +202,7 @@ const kitAssetLabels = {
   transformer: { label: 'Transformateur', size: [0.8, 1, 0.6], category: 'décor' },
   'patch-panel': { label: 'Panneau de brassage', size: [0.5, 0.2, 0.1], category: 'décor' },
   'industrial-socket': { label: 'Prises industrielles', size: [0.22, 0.3, 0.14], category: 'décor' },
+  'wall-outlet': { label: 'Prise murale', size: [0.08, 0.08, 0.025], category: 'décor' },
   'disconnect-switch': { label: 'Sectionneur rotatif', size: [0.25, 0.4, 0.18], category: 'décor' },
   'danger-sign': { label: 'Panneau danger électrique', size: [0.3, 0.27, 0.01], category: 'décor' },
   'battery-rack': { label: 'Rack de batteries', size: [0.8, 0.45, 0.4], category: 'décor' },

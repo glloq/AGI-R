@@ -1,11 +1,11 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
  "modules": 556,
- "lines": 133640,
+ "lines": 133750,
  "edges": {
   "static": 1731,
   "type": 575,
-  "dynamic": 165
+  "dynamic": 166
  },
  "folders": [
   {
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 160,
-   "lines": 47494
+   "lines": 47518
   },
   {
    "folder": "audio",
@@ -26,7 +26,7 @@
   {
    "folder": "content",
    "modules": 174,
-   "lines": 34883
+   "lines": 34957
   },
   {
    "folder": "core",
@@ -46,7 +46,7 @@
   {
    "folder": "rendering",
    "modules": 112,
-   "lines": 29520
+   "lines": 29532
   },
   {
    "folder": "runtime",
@@ -81,7 +81,7 @@
    "to": "content",
    "static": 414,
    "type": 111,
-   "dynamic": 13
+   "dynamic": 14
   },
   {
    "from": "apps",
@@ -329,7 +329,7 @@
   },
   {
    "file": "content/asset-kit.ts",
-   "lines": 926,
+   "lines": 927,
    "fanOut": 0,
    "fanIn": 29
   },
@@ -437,6 +437,7 @@
   "apps/entity-fields.ts ⇢ loading/pictures.ts",
   "apps/entity-fields.ts ⇢ loading/pictures.ts",
   "apps/entity-fields.ts ⇢ loading/pictures.ts",
+  "apps/equipment-side.ts ⇢ content/poster-library.ts",
   "apps/focus-panels.ts ⇢ loading/pictures.ts",
   "apps/interaction-focus.ts ⇢ apps/focus-panels.ts",
   "apps/interaction-focus.ts ⇢ apps/focus-panels.ts",
@@ -596,7 +597,7 @@
  "reach": {
   "game": {
    "modules": 190,
-   "lines": 36189,
+   "lines": 36190,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -793,7 +794,7 @@
   },
   "player": {
    "modules": 193,
-   "lines": 39036,
+   "lines": 39037,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -993,7 +994,7 @@
   },
   "lab": {
    "modules": 203,
-   "lines": 41351,
+   "lines": 41352,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1203,7 +1204,7 @@
   },
   "studio2d": {
    "modules": 81,
-   "lines": 17393,
+   "lines": 17408,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1291,7 +1292,7 @@
   },
   "benchmark": {
    "modules": 174,
-   "lines": 34806,
+   "lines": 34807,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1472,7 +1473,7 @@
   },
   "session": {
    "modules": 170,
-   "lines": 34217,
+   "lines": 34218,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -3581,6 +3582,10 @@
     {
      "to": "content/equipment.ts",
      "kind": "static"
+    },
+    {
+     "to": "content/poster-library.ts",
+     "kind": "dynamic"
     }
    ]
   },

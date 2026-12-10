@@ -44,6 +44,9 @@ const ASSET_ICONS: Record<RouteAsset, string> = {
 const EDIT_CHECK = '<svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>';
 const EDIT_MINUS = '<svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>';
 /** The tools as the catalogue names them (lot TR-5, docs/67): « Câbles » is « Électrique ». */
+/** Sockets and boxes beside « Électrique » (greg 2026-12-10, point 74: decor only, nothing to wire). */
+const WALL_DECOR = [['kit:wall-outlet', 'Prise murale'], ['kit:industrial-socket', 'Prises industrielles'], ['kit:power-strip', 'Multiprise'],
+  ['kit:junction-box', 'Boîte de dérivation'], ['kit:breaker-panel', 'Tableau électrique']] as const;
 const TOOL_NAMES: Record<RouteAsset, string> = { marking: 'Marquage', cable: 'Électrique', pipe: 'Tuyaux', barrier: 'Bordures et rambardes', glow: 'Balisage lumineux' };
 const TOOL_HELP: Record<RouteAsset, string> = {
   marking: 'Lignes peintes au sol : allées, zones, flèches',
@@ -192,6 +195,8 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
         <button type="button" data-route-free="connect" title="Relier deux objets : deux clics, le tracé se pose selon la règle du modèle">⟷ Relier</button>
       </div>
       <section class="route-models"><h4 data-route-models-title>Modèles</h4><div class="route-presets" role="group" aria-label="Modèle" data-route-presets></div></section>
+      <section class="route-models" data-route-decor-box hidden><h4>Décor mural</h4><div class="route-presets" role="group" aria-label="Décor mural">${WALL_DECOR.map(([value, label]) =>
+        `<button type="button" data-route-decor="${value}" title="${label} : décor seulement, ajouté au centre de la vue"><span class="route-preset-name">${label}</span></button>`).join('')}</div></section>
     </div></div>
     <section class="route-list"><h4 data-route-list-title>Tracés de la salle</h4><ul data-route-list></ul></section>`;
   const sq = <T extends Element>(selector: string) => side.querySelector<T>(selector)!;
@@ -223,6 +228,8 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     win.body.querySelector<HTMLButtonElement>(`[data-route-method="${button.dataset.routeFree}"]`)?.click();
   };
   const presetBox = sq<HTMLElement>('[data-route-presets]');
+  const decorBox = sq<HTMLElement>('[data-route-decor-box]');
+  for (const button of decorBox.querySelectorAll<HTMLButtonElement>('[data-route-decor]')) button.onclick = () => host.add?.(button.dataset.routeDecor!);
   const steps = q<HTMLOListElement>('[data-route-steps]');
   const finishButton = q<HTMLButtonElement>('[data-route-finish]');
   const validateButton = q<HTMLButtonElement>('[data-route-validate]');
@@ -403,6 +410,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
       && (item.asset !== 'barrier' || shownSettings.style === (item.settings as { style?: string }).style);
     };
     familyTitle.textContent = TOOL_NAMES[shownAsset];
+    decorBox.hidden = shownAsset !== 'cable';
     modelsTitle.textContent = 'Modèles';
     for (const button of side.querySelectorAll<HTMLButtonElement>('[data-route-free]')) button.setAttribute('aria-pressed', String(active && button.dataset.routeFree === method));
     // Barriers and glows as pictures of their style (lot TR-8); the others as a colour swatch.

@@ -109,6 +109,18 @@ const industrialSocket: Builder = ({ body }, { size: [w, h, d], color }) => {
   }
 };
 
+/** Wall outlet (greg 2026-12-10, point 74: decor only): square white plate, round well, two pin holes and the earth pin. */
+const wallOutlet: Builder = ({ body }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  const put = fitted([w, h, d]);
+  put(body, [-0.5, 0.5], [0, 1], [-0.5, 0.1], c.base);
+  const z = 0.1 * d;
+  const r = 0.33 * Math.min(w, h);
+  body.disc([0, 0, z + skin], 2, r, 10, c.dark, 1);
+  for (const x of [-0.4, 0.4]) body.face([x * r, 0, z + 2 * skin], [0.16 * r, 0.16 * r, 0], 2, 1, black);
+  body.face([0, 0.78 * r, z + 2 * skin], [0.12 * r, 0.22 * r, 0], 2, 1, steel);
+};
+
 /** Rotary main disconnect: grey box, yellow plate marked 0 and I, red handle turned to 0, padlocked, two cable glands. */
 const disconnectSwitch: Builder = ({ body }, { size: [w, h, d], color }) => {
   const c = shades(color);
@@ -491,7 +503,7 @@ const boiler: Builder = ({ body, light: lamp }, { size, color }) => {
 };
 
 export const decorLot5Builders = {
-  transformer, 'patch-panel': patchPanel, 'industrial-socket': industrialSocket,
+  transformer, 'patch-panel': patchPanel, 'industrial-socket': industrialSocket, 'wall-outlet': wallOutlet,
   'disconnect-switch': disconnectSwitch, 'danger-sign': dangerSign, 'battery-rack': batteryRack, 'cable-coil': cableCoil,
   'card-rack': cardRack, 'circuit-card': circuitCard, 'soldering-station': solderingStation, 'magnifier-lamp': magnifierLamp,
   multimeter, oscilloscope, 'power-strip': powerStrip, 'tape-drive': tapeDrive, compressor, pump, boiler,

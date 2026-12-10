@@ -128,7 +128,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
 };
 
 interface EquipmentRoom {
-  readonly entities: readonly { readonly id: string; readonly label?: string; readonly model?: string; readonly mechanism?: { readonly type: string; readonly message?: string; readonly item?: string; readonly disk?: unknown; readonly content?: string; readonly text?: string; readonly document?: { readonly title: string }; readonly artwork?: string; readonly symbol?: string; readonly clue?: boolean; readonly reveal?: string; readonly textStyle?: { readonly background?: string }; readonly speed?: number; readonly axis?: string; readonly on?: boolean; readonly travel?: unknown; readonly mode?: string } | undefined }[];
+  readonly entities: readonly { readonly id: string; readonly label?: string; readonly model?: string; readonly mechanism?: { readonly type: string; readonly message?: string; readonly item?: string; readonly disk?: unknown; readonly content?: string; readonly text?: string; readonly document?: { readonly title: string }; readonly artwork?: string; readonly texture?: string; readonly symbol?: string; readonly clue?: boolean; readonly reveal?: string; readonly textStyle?: { readonly background?: string }; readonly speed?: number; readonly axis?: string; readonly on?: boolean; readonly travel?: unknown; readonly mode?: string } | undefined }[];
   readonly links?: readonly { readonly from: string; readonly to: string }[] | undefined;
   readonly reactions?: readonly Pick<Reaction, 'when' | 'if' | 'do'>[] | undefined;
 }
@@ -164,7 +164,7 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
     // A display (lot CO-1): what it shows, on one line.
     const shown = mechanism.type !== 'decal' ? undefined : mechanism.content === 'text' ? mechanism.text?.replace(/\n/g, ' · ')
       : mechanism.content === 'document' ? mechanism.document?.title : mechanism.content === 'artwork' ? artworkNames[mechanism.artwork as keyof typeof artworkNames]
-        : mechanism.content === 'symbol' ? `Symbole ${mechanism.symbol ?? ''}`.trim() : 'Image';
+        : mechanism.content === 'symbol' ? `Symbole ${mechanism.symbol ?? ''}`.trim() : mechanism.texture?.startsWith('img-poster-') ? `Affiche du jeu « ${mechanism.texture.slice(11)} »` : 'Image';
     // A conveyor or an elevator (lots CO-5, CO-4): its speed, its run.
     const motion = mechanism.type === 'conveyor' ? `${String(Math.abs(mechanism.speed ?? 0)).replace('.', ',')} m/s selon ${mechanism.axis ?? 'x'}${mechanism.on === false ? ', arrêté' : ''}`
       : mechanism.type === 'elevator' ? `Monte de ${String(typeof mechanism.travel === 'number' ? mechanism.travel : 0).replace('.', ',')} m${mechanism.mode === 'signal' ? ', sur commande' : mechanism.mode === 'cycle' ? ', en boucle' : ''}` : undefined;
