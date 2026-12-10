@@ -6,6 +6,7 @@
 - Un bout de conduit tracé loin de toute pièce devient une impasse (au lieu d'un refus) ; une impasse garde « Impasse » quand on change le conduit (hauteur, points, ventilateurs) ; un conduit de l'étage reste à son étage (`setDuctLayout` travaille sur l'étage du conduit dans le bâtiment entier).
 - Un conduit se déplace en entier à la Main (le prendre ailleurs que sur ses points) : `moveDuct`, l'arrivée des téléportations suit.
 - Jumeaux d'une téléportation : hauteur, hauteur de pose, habillage et lumière passent aux conduits reliés (`linkedDucts`, `restyleDuct`) ; avant, l'inspecteur 3D refusait (« le saut se verrait ») en laissant la case cochée. Un refus redessine maintenant l'inspecteur. « Modifier dans le plan » ouvre l'étage de l'élément.
+- Disposition (greg) : le nom de la salle en haut à gauche, comme un titre modifiable ; les étages en bas à gauche.
 - Tests : `tests/floor-plan-duct-edits.test.ts`, `tests/e2e/floor-plan-duct-edits.spec.ts` (sur Complexe), suites unitaires entières.
 ## Escaliers : marches humaines et dessous ouvert (lots ES-1, ES-2) (2026-12-10, réponses 160–167)
 
