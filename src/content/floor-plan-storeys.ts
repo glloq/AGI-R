@@ -101,7 +101,9 @@ export function storeyEntities(plan: FloorPlan, build: (plan: FloorPlan) => Enti
   const all: Entity[] = [];
   for (let storey = 0; storey < storeyCount(plan); storey++) {
     const rise = storeyElevation(plan, storey);
-    for (const entity of build(storeyPlan(plan, storey))) {
+    const own = storeyPlan(plan, storey);
+    if (!own.rooms.length) continue; // a storey just added (« + Étage ») builds nothing until it has a room
+    for (const entity of build(own)) {
       const id = seen.has(entity.id) ? `${entity.id}-e${storey}` : entity.id;
       seen.add(id);
       all.push(rise ? { ...entity, id, position: [entity.position[0], round(entity.position[1] + rise), entity.position[2]] } : { ...entity, id });

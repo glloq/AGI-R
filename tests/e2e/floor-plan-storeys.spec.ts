@@ -1,5 +1,5 @@
-// Plan sur plusieurs étages (PL-5, docs/57 § 2.6) : onglets d'étages, « + Étage » avec les pièces
-// du dessous, filigrane, appliqué à la salle puis rouvert.
+// Plan sur plusieurs étages (PL-5, docs/57 § 2.6) : onglets d'étages, « + Étage » vide (greg
+// 2026-12-10), pièce dessinée sur le filigrane, appliqué à la salle puis rouvert.
 import { expect, test } from '@playwright/test';
 import { fixtureRoom, openTestRoom } from './helpers';
 
@@ -16,7 +16,19 @@ test('plan : un étage ajouté au-dessus, dessiné sur le filigrane du rez-de-ch
   await storeys.getByRole('button', { name: '+ Étage' }).click();
   await expect(storeys.locator('[data-plan-storey]')).toHaveCount(2);
   await expect(storeys.getByRole('button', { name: 'Étage 1' })).toHaveAttribute('aria-pressed', 'true');
-  // The new storey starts with the rooms of the one under it.
+  // The new storey starts empty: a room drawn over the watermark of the ground storey (x −3..3).
+  await expect(plan).toHaveAttribute('data-plan-rooms', '0');
+  const box = (await plan.boundingBox())!;
+  const scale = Math.min(box.width / 10, box.height / 9);
+  const at = (x: number, z: number) => [box.x + box.width / 2 + x * scale, box.y + box.height / 2 + z * scale] as const;
+  await plan.focus();
+  await page.keyboard.press('r');
+  await expect(plan).toHaveAttribute('data-plan-tool', 'rect');
+  await page.mouse.move(...at(-3, -2));
+  await page.mouse.down();
+  await page.mouse.move(...at(0, 0), { steps: 4 });
+  await page.mouse.move(...at(3, 2), { steps: 4 });
+  await page.mouse.up();
   await expect(plan).toHaveAttribute('data-plan-rooms', '1');
   await expect(storeys.getByRole('button', { name: 'Retirer l’étage' })).toBeVisible();
   await storeys.getByRole('button', { name: 'Rez-de-chaussée' }).click();
@@ -25,9 +37,7 @@ test('plan : un étage ajouté au-dessus, dessiné sur le filigrane du rez-de-ch
   await plan.focus();
   await page.keyboard.press('e');
   await expect(plan).toHaveAttribute('data-plan-tool', 'stairs');
-  const box = (await plan.boundingBox())!;
-  const scale = Math.min(box.width / 10, box.height / 9);
-  await page.mouse.click(box.x + box.width / 2 - 2.75 * scale, box.y + box.height / 2);
+  await page.mouse.click(...at(-2.75, 0));
   await expect(plan).toHaveAttribute('data-plan-stairs', '1');
   await dialog.getByRole('button', { name: 'Appliquer à la salle en cours' }).click();
   await expect(dialog).toBeHidden();

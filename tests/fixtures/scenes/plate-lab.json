@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 84,
+  "schemaVersion": 85,
   "id": "plate-lab",
   "title": "Plaque et compteur",
   "spawn": [0,0,1.7],
