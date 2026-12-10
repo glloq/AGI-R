@@ -5,4 +5,3 @@ export { ACTION_SOUNDS, actionSoundEvent, type ActionSound } from './cues';
 export function resolvedActionSound(room: Room, event: ActionSound) {
   return resolveCue(ACTION_SOUNDS[event], room.settings?.actionSounds?.[event]);
 }
-
