@@ -3,7 +3,7 @@ import { FRAME_STYLES } from '../content/opening-frame';
 import { applyRoomTheme, checkFloorPlan, DOOR_LOOK_SPECS, editLamp, LAMP_LOOK_SPECS, planLamps, restyleDoor, roomLampLook, doorPlacement, floorPlanEntities, leadsNowhere, MAX_STRUCTURE, movePartition, movePillar, moveRoom, moveWall, OPENING_DEFAULTS, partitionBoxes, partitionRoom, planBounds, planSegments, roomAt, roomLights, roomHeight, ROOM_HEIGHTS, roomRaise, ROOM_RAISES, roomRects, ROOM_LIGHT_MODES, type RoomLightMode, type DoorFrame, SKIRTING_STYLES, type SkirtingStyle, withRoomHeight, withRoomRaise, singleRoomPlan, slideOpening, wallAt, type DoorLook, type LampLook, type OpeningKind, type PillarShape, type RoomTheme, type WallRun } from '../content/floor-plan';
 import { stairsShape, storeyCount, storeyLabel, storeyPlan, withStorey } from '../content/floor-plan-storeys';
 import { clampDuctHeight, ductClimbs, DUCT_FIT_TEXT, DUCT_LEVELS, ductElevation, ductFit, ductLevels, junctionAt, ductFootprint, ductHeight, ductLook, DUCT_ELEVATIONS, DUCT_LOOKS, type DuctLook, portalArrow, portalPlacement } from '../content/floor-plan-ducts';
-import { interpretDuct, interpretPartition, interpretPolygon, interpretStroke, mergeRooms, nextId, setDuctLayout, type Stroke, placeLamp } from '../content/floor-plan-ops';
+import { insertDuctPoint, interpretDuct, moveDuctPoint, removeDuctPoint, interpretPartition, interpretPolygon, interpretStroke, mergeRooms, nextId, setDuctLayout, type Stroke, placeLamp } from '../content/floor-plan-ops';
 import type { PlanElement } from '../content/floor-plan-element';
 import { PLAN_PRESETS } from '../content/floor-plan-presets';
 import { bounds, nextCorner } from '../content/plan-rects';
@@ -20,7 +20,7 @@ import { el } from './dom';
 
 type PlanRoom = FloorPlan['rooms'][number];
 type Side = 'floor' | 'ceiling' | 'walls';
-type Selection = { kind: 'room' | 'door' | 'pillar' | 'partition' | 'duct' | 'portal' | 'lamp' | 'stairs'; id: string } | { kind: 'wall'; run: WallRun } | undefined;
+type Selection = { kind: 'room' | 'door' | 'pillar' | 'partition' | 'duct' | 'portal' | 'lamp' | 'stairs'; id: string; point?: number } | { kind: 'wall'; run: WallRun } | undefined;
 const LEAF_KINDS: readonly OpeningKind[] = ['door', 'sliding'];
 
 
@@ -93,6 +93,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   /** A hand drag in progress: what moves, the plan before it, and whether it changed. */
   let drag: { pointer: number; base: FloorPlan; kind: 'room' | 'pillar' | 'partition'; id: string; dx: number; dz: number }
     | { pointer: number; base: FloorPlan; kind: 'wall'; run: WallRun }
+    | { pointer: number; base: FloorPlan; kind: 'ductPoint'; id: string; index: number }
     | { pointer: number; base: FloorPlan; kind: 'door'; id: string }
     | { pointer: number; base: FloorPlan; kind: 'lamp'; id: string; dx: number; dz: number } | undefined;
   let panning: { pointer: number; x: number; y: number } | undefined;
@@ -127,6 +128,28 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   const step = () => Number(grid.value);
   /** Pixel distances turned into metres at the current zoom. */
   const metres = (pixels: number) => pixels / view.scale;
+  /** The point of the chosen duct under the pointer (PL-19), within 10 pixels. */
+  function ductHandleAt([x, z]: readonly [number, number]): { id: string; index: number } | undefined {
+    if (selection?.kind !== 'duct') return undefined;
+    const id = selection.id;
+    const duct = plan.ducts.find(item => item.id === id);
+    const index = duct?.points.findIndex(point => Math.hypot(point[0] - x, point[1] - z) <= metres(10)) ?? -1;
+    return index >= 0 ? { id, index } : undefined;
+  }
+  /** The side of the chosen duct nearest the pointer (PL-19), within half its width and 6 pixels. */
+  function ductSideAt([x, z]: readonly [number, number]): { id: string; side: number } | undefined {
+    if (selection?.kind !== 'duct') return undefined;
+    const id = selection.id;
+    const duct = plan.ducts.find(item => item.id === id);
+    if (!duct) return undefined;
+    for (let side = 0; side < duct.points.length - 1; side++) {
+      const [a, b] = [duct.points[side]!, duct.points[side + 1]!];
+      const within = (value: number, p: number, q: number) => value >= Math.min(p, q) - 1e-6 && value <= Math.max(p, q) + 1e-6;
+      const reach = 0.3 + metres(6);
+      if (Math.abs(a[1] - b[1]) < 1e-6 ? within(x, a[0], b[0]) && Math.abs(z - a[1]) <= reach : within(z, a[1], b[1]) && Math.abs(x - a[0]) <= reach) return { id, side };
+    }
+    return undefined;
+  }
   const room = () => (selection?.kind === 'room' ? plan.rooms.find(item => item.id === (selection as { id: string }).id) : undefined);
   const door = () => (selection?.kind === 'door' ? plan.doors.find(item => item.id === (selection as { id: string }).id) : undefined);
   const pillar = () => (selection?.kind === 'pillar' ? plan.pillars.find(item => item.id === (selection as { id: string }).id) : undefined);
@@ -256,7 +279,11 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     canvas.dataset.planLamps = String(plan.lamps.length);
     canvas.dataset.planLights = String(lights);
     canvas.dataset.planValid = String(!issues.length);
-    canvas.dataset.planSelection = selection ? selection.kind === 'wall' ? `wall:${selection.run.axis}:${fixed(selection.run.line)}` : `${selection.kind}:${selection.id}` : '';
+    canvas.dataset.planSelection = selection ? selection.kind === 'wall' ? `wall:${selection.run.axis}:${fixed(selection.run.line)}` : `${selection.kind}:${selection.id}${selection.point !== undefined ? `#${selection.point}` : ''}` : '';
+    // The points of the chosen duct (PL-19), for the tests.
+    const chosenId = selection?.kind === 'duct' ? selection.id : undefined;
+    const chosenDuct = chosenId ? plan.ducts.find(item => item.id === chosenId) : undefined;
+    canvas.dataset.planDuctPoints = chosenDuct ? chosenDuct.points.map(point => point.map(fixed).join(' ')).join(',') : '';
     create.disabled = issues.length > 0;
     apply.disabled = issues.length > 0 || !actions.current();
     height.value = String(plan.height);
@@ -526,7 +553,20 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   }
 
   canvas.addEventListener('contextmenu', event => event.preventDefault());
-  canvas.addEventListener('dblclick', () => { if (path) closePath(); });
+  canvas.addEventListener('dblclick', event => {
+    if (path) return closePath();
+    // On a side of the chosen duct, with the hand: a point more (PL-19).
+    if (mode !== 'hand') return;
+    const at = ductSideAt(groundOf(event));
+    if (!at) return;
+    const added = insertDuctPoint(plan, at.id, at.side, groundOf(event));
+    if ('reason' in added) refusal = added.reason;
+    else {
+      change(added.plan);
+      selection = { kind: 'duct', id: at.id, point: added.index };
+    }
+    refresh();
+  });
   canvas.addEventListener('wheel', event => {
     event.preventDefault();
     const [px, pz] = pixelOf(event);
@@ -616,6 +656,15 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       draw();
       return;
     }
+    // A point of the chosen duct (PL-19): chosen, and dragged.
+    const handle = ductHandleAt(point);
+    if (handle) {
+      selection = { kind: 'duct', id: handle.id, point: handle.index };
+      drag = { pointer: event.pointerId, base: plan, kind: 'ductPoint', id: handle.id, index: handle.index };
+      canvas.setPointerCapture(event.pointerId);
+      refresh();
+      return;
+    }
     selection = pick(...point);
     const chosen = room();
     const post = pillar();
@@ -691,6 +740,14 @@ export function mountFloorPlan(host: HTMLElement, actions: {
         if (!checkFloorPlan({ ...moved.plan, stairs: [] }).length && moved.entity) {
           plan = moved.plan;
           selection = { kind: 'lamp', id: moved.entity };
+        }
+      } else if (drag.kind === 'ductPoint') {
+        // A point of a duct (PL-19): on the grid; refused where the duct cannot go, it stays put.
+        const moved = moveDuctPoint(drag.base, drag.id, drag.index, [fixed(snapTo(point[0], step() / 2)), fixed(snapTo(point[1], step() / 2))]);
+        if ('reason' in moved) refusal = moved.reason;
+        else {
+          plan = moved.plan;
+          refusal = '';
         }
       } else if (drag.kind === 'wall') {
         const line = fixed(snapTo(drag.run.axis === 'x' ? point[1] : point[0], step()));
@@ -859,6 +916,16 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       selection = undefined;
       // A generated lamp: its room's other lamps stay, as placed lamps.
       change(editLamp(plan, id, () => undefined).plan);
+    } else if (selection?.kind === 'duct' && selection.point !== undefined) {
+      // A chosen point (PL-19): only that point goes.
+      const { id, point } = selection;
+      const next = removeDuctPoint(plan, id, point);
+      if ('reason' in next) refusal = next.reason;
+      else {
+        selection = { kind: 'duct', id };
+        change(next.plan);
+      }
+      refresh();
     } else if (selection?.kind === 'duct') {
       const id = selection.id;
       selection = undefined;
@@ -1147,6 +1214,28 @@ export function mountFloorPlan(host: HTMLElement, actions: {
         heights.append(pick);
       });
       heights.append(' cm');
+      // The chosen point (PL-19): its height, and taking it off.
+      const at = selection?.kind === 'duct' ? selection.point : undefined;
+      const pointGroup = el('div', { className: 'floor-plan-field-group' });
+      pointGroup.dataset.planDuctPoint = at === undefined ? '' : String(at);
+      if (at !== undefined && tunnel.points[at]) {
+        const [px, pz] = tunnel.points[at]!;
+        const takeOff = el('button', { type: 'button', textContent: 'Retirer ce point', title: 'Un bout ou un point en ligne droite (Suppr) ; un coin se déplace' });
+        takeOff.dataset.planDuctPointRemove = '';
+        takeOff.onclick = () => remove();
+        const level = el('select', { ariaLabel: 'Hauteur du point (cm)', title: 'Entre deux points de hauteurs différentes, le conduit monte ou descend au milieu du côté' });
+        level.dataset.planDuctPointLevel = '';
+        for (const value of DUCT_LEVELS) level.append(el('option', { value: String(value), textContent: value ? `${Math.round(value * 100)} cm` : 'au sol', selected: Math.abs(levels[at]! - value) < 1e-6 }));
+        level.onchange = () => {
+          const next = setDuctLayout(plan, tunnel.id, { levels: levels.map((value, index) => index === at ? Number(level.value) : value) });
+          if ('reason' in next) {
+            refusal = next.reason;
+            refresh();
+          } else change(next.plan);
+        };
+        pointGroup.append(el('b', {}, at === 0 ? 'Point de départ' : at === tunnel.points.length - 1 ? 'Point d’arrivée' : `Point ${at + 1}`),
+          el('span', { className: 'hint' }, `x ${fixed(px)} m, z ${fixed(pz)} m`), el('label', {}, 'Hauteur', level), takeOff);
+      } else pointGroup.append(el('span', { className: 'hint' }, 'Glissez un point rond pour le déplacer ; double-clic sur un côté pour ajouter un point.'));
       // Fans (PL-14b): one in the middle of a side, stopped by a signal (wired in Automatiser).
       const fans = el('div', { className: 'floor-plan-levels', title: 'Un ventilateur au milieu du côté bloque le conduit ; un signal l’arrête et l’écarte contre la paroi (à câbler dans Automatiser)' });
       fans.append('Ventilateurs ');
@@ -1177,7 +1266,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       const more = el('details', { className: 'floor-plan-more' }, el('summary', {}, 'Plus…'), el('label', {}, 'Habillage ', dress), glow, heights, fans, caps);
       more.open = context.dataset.planDuctMore === tunnel.id;
       more.ontoggle = () => { context.dataset.planDuctMore = more.open ? tunnel.id : ''; };
-      context.append(el('span', {}, `Conduit · ${fixed(length)} m`), el('label', {}, 'Hauteur ', tall, ' cm'), el('label', {}, 'Posé à ', laid), more,
+      context.append(el('span', {}, `Conduit · ${fixed(length)} m`), pointGroup, el('label', {}, 'Hauteur intérieure ', tall, ' cm'), el('label', {}, 'Posé à ', laid), more,
         // An end on another duct (PL-14c, a branch) has no hatch.
         ...(junctionAt(tunnel, 0, plan.ducts) || tunnel.capped?.[0] ? [] : [hatch(0, 'Trappe au départ')]), ...(junctionAt(tunnel, 1, plan.ducts) || tunnel.capped?.[1] ? [] : [hatch(1, 'Trappe à l’arrivée')]), trash);
     } else if (portalChosen()) {
