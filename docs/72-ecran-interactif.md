@@ -1,79 +1,73 @@
-# 72 — Écran interactif (CO-10) : étude du besoin
+# 72 — ZIA partout : visage sur les écrans, boîte de messages, humeur (CO-10, v2)
 
-Date : 2026-12-10. Demande de greg : « objet à écran interactif, écran qui parle avec le smiley du terminal » (feuille de route docs/67, CO-10). Étude seulement, **rien n'est codé avant sa validation**. Questions numérotées à partir de 100.
+Date : 2026-12-10. Version 2 de l'étude, refaite après les réponses de greg aux questions 100 à 107 (12 h 50). **Rien n'est codé avant sa validation.** Questions à partir de 110.
 
-## 1. Le besoin
+## 1. La vision de greg (résumé)
 
-Un objet du décor (écran mural, moniteur de bureau, borne, écran de machine) qui :
-- montre le **visage animé** d'AGI-R (le moteur TF-1/TF-2 du terminal) ;
-- **parle** au robot : une suite de répliques courtes, chacune avec son expression ;
-- peut **poser une question** et laisser choisir une réponse, dont le choix pilote la salle (porte, lumière, haut-parleur…).
+- L'IA s'appelle **ZIA**. Le terminal à disquettes **reste tel quel** : c'est seulement le support de ZIA, le seul PC avec un lecteur adapté au vieux robot (lore du niveau tuto).
+- ZIA peut **s'afficher sur n'importe quel écran** du niveau : visage centré, adapté au format de l'écran, en 3 teintes.
+- Ses **capacités dépendent du lieu** : un haut-parleur à proximité lui permet de parler, une caméra lui permet de voir.
+- Une **boîte de messages flottante** (style messagerie de téléphone) montre ce que dit ZIA, même loin du terminal, là où il y a un haut-parleur.
+  - On la ferme avec un gros bouton rouge.
+  - Elle a des comportements : elle vibre, bouge un peu, reste près d'un haut-parleur ou d'un point.
+  - Elle est déclenchée par la logique du moteur et se règle facilement dans le Lab.
+- ZIA comprend des **choix**, des **mots** et des **codes**. Une réponse déclenche une action du niveau, ou une réponse ciblée, ou une réponse au hasard.
+- La boîte a une **qualité de réseau** : un mauvais réseau donne moins de possibilités. Plus tard : appels visio, bizarreries, prise de contrôle de la vue première personne.
+- ZIA est **attachiante** : beaucoup d'émotions, des humeurs qui tournent au hasard en dehors de la logique des énigmes.
+- **Sons** : un petit bip est prévu. Il sera branché quand l'onglet Sons (autre chantier) existera.
 
-Usages visés : guide qui accueille et donne un indice, gardien qui demande un mot de passe à choix, PNJ d'ambiance (« Je surveille le couloir B depuis 812 jours »), écran qui commente ce qui se passe (« Porte ouverte ! » quand un signal arrive), fausse piste.
+## 2. Ce qui existe déjà (bonne nouvelle)
 
-Règle à garder : **un seul terminal par niveau** (docs/48). L'écran interactif n'est donc pas un second terminal : pas de saisie de texte libre, pas de Ghost Protocol, pas de page « Terminaux ».
+Le **moteur de programmes du terminal** (docs/47, ADR 0088, `content/terminals.ts`, `runtime/terminal-engine.ts`) fait déjà une grande partie du besoin :
 
-## 2. Ce qui existe déjà
-
-| Brique | Ce qu'elle fait | Ce qui manque pour CO-10 |
+| Besoin de greg | Déjà là | Manque |
 |---|---|---|
-| `ai-console` | visage, disquettes, `greeting` (1 phrase) | une seule phrase, pas de dialogue ni de choix |
-| `terminal` | question + réponses tapées au clavier | unique par niveau, saisie libre |
-| `speaker` | annonce + sous-titre, déclenchée par un signal | pas de visage, pas de choix |
-| `screen-text` (CO-2) | texte fixe sur un écran | ni visage ni interaction |
-| `selector`, `step-button`, `keypad` | choix ou code, sortie nombre/signal | pas de texte ni de visage |
-| Visage animé (TF-1/TF-2, docs/71) | 41 visages, 27 gestes, chargé à la demande (2 ko gz), 5 images/s pendant un mouvement, rien au repos | prévu pour un écran ; à borner pour plusieurs |
-| Sous-titres des annonces | bandeau en bas de l'écran du joueur | réutilisable tel quel pour les répliques |
+| Choix multiples | nœuds `choices` (8 max) | — |
+| Mots et codes dans les réponses | `commands` + `aliases`, modes Commande, Hybride, Authentification | seulement au terminal |
+| Réponse au hasard ou ciblée | `repeat: random / cycle / evolve`, 6 variantes, conditions | — |
+| Déclencher une action du niveau | effets → messages → réactions d'Automatiser | — |
+| Fenêtre de messagerie | thèmes `chat-green` / `chat-brown` : bulles, visage en en-tête, réponses rapides | fenêtre liée au terminal, plein cadrage caméra |
+| Visage expressif | 41 visages, 27 gestes, gestes spontanés (TF-1, TF-2) | seulement sur la console |
+| Réagir à la salle | `inbound` (événements de la salle) | — |
 
-Conclusion : tout est là sauf **une mécanique qui enchaîne des répliques et des choix**. C'est un petit ajout, pas un nouveau moteur.
+Il ne faut donc pas un nouveau moteur. Il faut **sortir ZIA du terminal** : la même conversation, affichée ailleurs (écrans, boîte flottante).
 
-## 3. Proposition
+## 3. Architecture proposée
 
-### 3.1 Une mécanique « Écran qui parle » (`talk-screen`)
+- **ZIA = un seul programme**, celui du terminal du niveau. Il reste « un seul terminal par niveau ».
+- **Supports** : le terminal à disquettes (conversation complète, frappe au clavier), les **écrans ZIA** (visage) et les **haut-parleurs** (boîte de messages).
+- **Présence** : à chaque instant, ZIA « est » là où un support la porte près du robot (même salle). Le moteur choisit le support : terminal si le robot y est connecté, sinon haut-parleur ou écran le plus proche.
+- **Boîte de messages** : la vue messagerie du terminal, réutilisée en petite fenêtre flottante dans la vue 3D (pas de cadrage caméra, le robot garde la main), avec un bouton rouge ✕ en haut à droite. Elle ne propose que les choix ; mots et codes restent au terminal (à confirmer en 112).
+- **Qualité de réseau** : une valeur de 0 à 3 barres, lue et changée par la logique (mémoire du niveau). Elle filtre ce que la boîte peut faire.
+- **Humeur** : une valeur d'humeur et une banque de répliques génériques. Le tirage est déterministe (graine), pour que le simulateur du Lab et les rejeux voient la même chose.
 
-- **Répliques** : 1 à 12, chacune = texte (≤ 120 car.) + visage + geste facultatif.
-- **Déclenchement** : sur E (par défaut) ou à l'approche (≤ 1,5 m), une fois ou à chaque fois.
-- **Choix** (facultatif) : 2 à 4 réponses sous la dernière réplique, choisies au clavier (↑ ↓ ou 1–4, E pour valider) ; chaque réponse peut avoir sa réplique de suite.
-- **Réaction à un signal** : une réplique dite quand une entrée s'allume (« Merci, la porte est ouverte »).
-- **Sorties** : « a tout dit » (oui/non) et « choix » (numéro 1–4, 0 avant), branchables dans Automatiser comme un sélecteur.
-- **Mémoire** : l'écran se souvient du choix ; E le fait redire.
+## 4. Lots, du plus simple au plus ambitieux
 
-### 3.2 Affichage
+| Lot | Contenu | Dépend de | Coût jeu |
+|---|---|---|---|
+| **Z-1 Nom** | « ZIA » comme nom de l'IA à l'écran (bulles, en-tête, sous-titres) ; atelier « Terminaux » renommé (110) | — | 0 |
+| **Z-2 Visage sur les écrans** | case « ZIA peut s'y afficher » sur les écrans du kit et `screen-text` ; visage centré, adapté au format ; 3 teintes ; au plus 3 visages animés, les autres figés | TF-1/2 | ~0,5 ko, 0 draw call |
+| **Z-3 Boîte de messages** | fenêtre messagerie flottante ouverte par la logique (réaction « ZIA écrit… » ou dialogue du programme) près d'un haut-parleur ; choix multiples ; bouton rouge ; la question est reposée à chaque fois (106) | Z-1 | ~3 ko (UI chargée à la demande) |
+| **Z-4 Capacités par lieu** | haut-parleur → boîte de messages ; écran ZIA → visage ; caméra → ZIA voit le robot (conditions « ZIA voit… ») ; sans support, ZIA se tait | Z-2, Z-3 | ~1 ko |
+| **Z-5 Comportements de la boîte** | ancrage (haut-parleur, point, coin de l'écran), vibration, petit déplacement, apparition ; réglés dans le Lab | Z-3 | ~1 ko |
+| **Z-6 Réseau** | 0–3 barres ; mauvais réseau = lettres en retard, parasites, choix grisés, messages perdus | Z-3 | ~1 ko |
+| **Z-7 Humeur** | 5–6 humeurs, répliques génériques au hasard (graine), gestes spontanés selon l'humeur ; jamais pendant une énigme active | Z-3 | ~2 ko + textes |
+| **Z-8 (plus tard)** | appel visio, bizarreries, prise de contrôle de la vue première personne | Z-6 | à étudier |
 
-- Le **visage** sur l'écran 3D de l'objet (même peintre que le terminal, canvas réduit 128 × 96).
-- Le **texte** dans le bandeau de sous-titres existant (lisible à toute distance et en mode compact), avec le nom de l'écran.
-- Les **choix** dans une petite liste au-dessus du bandeau, seulement pendant la question.
+**Attend l'onglet Sons** : le bip de ZIA. Z-3 émet seulement un événement « ZIA parle », silencieux tant que l'onglet Sons n'existe pas.
 
-### 3.3 Coût (cible : PC modeste, 20 FPS)
+**Ne bouge pas** : le terminal à disquettes, son programme et sa page de l'atelier. Ses dialogues servent aussi à la boîte de messages.
 
-- Aucun draw call de plus : l'écran est une texture sur le modèle, comme la console.
-- Visage animé seulement pour les écrans **visibles et à moins de ~6 m**, au plus **3 à la fois** ; les autres gardent leur dernière image (0 calcul).
-- Poids : mécanique + liste de choix ≈ 1,5 à 2 ko gz dans le jeu ; visage déjà chargé à la demande.
-- Une texture de 128 × 96 par écran (48 Kio de mémoire graphique).
+Budget : tout le chantier tient sous ~10 ko dans le jeu, sur une marge d'environ 600 ko.
 
-### 3.4 Dans le Lab
+## 5. Questions (réponds par numéro, ma reco en premier)
 
-- Rail de Tracés › « Écrans et machines » : modèle « Écran qui parle » (moniteur, écran mural, borne).
-- Inspecteur › Fonctionnement : liste des répliques (texte + vignette du visage choisie en images), choix et leurs suites, aperçu animé dans l'inspecteur.
-- Automatiser : sorties « a tout dit » et « choix », entrée « réagir à ».
-
-### 3.5 Schéma
-
-Nouvelle mécanique, version suivante libre (v86 au moment d'écrire), migration identité.
-
-## 4. Lots proposés
-
-- **CO-10a** : mécanique, répliques sur E, visage sur l'écran, sous-titres, sortie « a tout dit », limite d'écrans animés. Tests unitaires + 1 test navigateur.
-- **CO-10b** : édition (rail, inspecteur en images, aperçu).
-- **CO-10c** : choix (2–4), sortie « choix », mémoire, réplique sur signal.
-
-## 5. Questions (réponds par numéro)
-
-- **100. Portée** — A : écran qui parle seulement ; **B : parle + choix à 2–4 réponses (recommandé)** ; C : B + code chiffré (doublon du digicode).
-- **101. Déclenchement** — **sur E (recommandé), avec option « à l'approche » pour un accueil** ; ou toujours à l'approche.
-- **102. Où s'affiche le texte** — **visage sur l'écran 3D + texte en sous-titre (recommandé)** ; ou tout sur l'écran 3D (plus immersif, illisible de loin).
-- **103. Son** — **petits bips à chaque réplique, coupables (recommandé)** ; ou silence.
-- **104. Écrans animés à la fois** — **3 au plus, les autres figés (recommandé)** ; ou tous (plus cher).
-- **105. Couleur de l'écran** — **3 teintes au choix : vert phosphore, ambre, bleu (recommandé)** ; ou toujours celle du terminal.
-- **106. Mémoire du choix** — **l'écran retient la réponse, E la fait redire (recommandé)** ; ou il repose la question à chaque fois.
-- **107. Modèles** — **moniteur de bureau, écran mural, borne sur pied (recommandé)** ; en plus, d'autres modèles du kit (écran de visioconférence, mur d'écrans) ?
+- **110. Nom** — L'IA s'appelle « ZIA » à l'écran, l'atelier « Terminaux » devient « ZIA », la console devient « Terminal de ZIA » ; ou on garde « Terminaux » pour l'atelier.
+- **111. (reformulation de 101)** — Quand le robot passe devant un écran ZIA *sans appuyer sur E*, ZIA le salue-t-elle d'elle-même ? Reco : non par défaut, avec une case « Salue au passage » par écran ; ou toujours.
+- **112. Boîte de messages** — Choix multiples seulement, mots et codes tapés réservés au terminal ; ou on peut aussi taper dans la boîte.
+- **113. Où flotte la boîte** — Près du haut-parleur qui parle, en restant lisible ; ou toujours dans un coin de l'écran du joueur ; ou au choix de l'auteur.
+- **114. « À proximité »** — La même salle que le robot ; ou un rayon réglable (par défaut 6 m).
+- **115. Bouton rouge** — Fermer cache la boîte, et ZIA peut la rouvrir après un délai, un peu vexée (humeur) ; ou fermée jusqu'au prochain message.
+- **116. Réseau** — 4 niveaux (excellent, moyen, faible, coupé), changés par la logique ; ou un réseau qui varie tout seul selon la salle.
+- **117. Humeur** — Une banque de répliques génériques livrée avec le jeu, que l'auteur complète ou coupe par niveau ; ou tout écrit par l'auteur.
+- **118. Ordre** — Z-1 → Z-2 → Z-3, puis Z-4 à Z-7 ; ou d'abord la boîte de messages (Z-3), puis les écrans.
