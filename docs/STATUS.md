@@ -1,5 +1,11 @@
 # État du prototype AGI-R
 
+## OP-6 : moteur des animations chargé à la demande ; test T10 stable (2026-12-10)
+
+- Le moteur des animations et des réactions devient une famille chargée à la demande (`runtime/families.ts`, `animation`) : demandé par une salle qui a des clips, des caméras ou des réactions. JavaScript initial du jeu 409,7 → 401,9 ko gz, plafond 403.
+- Test T10 (humeur dans le noir, `robot-mood.spec.ts`) : avec la lampe, le robot roule jusqu'à la partie sombre (attente d'une position) au lieu d'une durée fixe, trop courte sur les runners lents.
+- Vérifications : typecheck, lint, unitaires en entier, graphe des imports ; navigateur : joueur, campagne, éditeur d'animation (25), T10 trois fois.
+
 ## GR-10 : puissance de la lampe au choix du joueur (2026-12-10)
 
 - Demande de greg : touche L (faible 4 m, normale 8 m, forte 11 m) ; la batterie paie la lampe ×0,5, ×1 ou ×2,5. Détails : docs/61 § 9.
