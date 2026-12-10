@@ -54,7 +54,8 @@ export const COMPLEXE_CODE = '4127';
  *     z  5 └──────────┴──────────┘
  *        x 0          6          12      (Accueil: x −9..0, z −3..4, stairs up)
  *
- *  Storey 1: « Salle de ZIA », x −9..2, z −3..4 (over the hall), reached by the stairs.
+ *  Storey 1: « Salle de ZIA », x −9..2, z −3..4 (over the hall), reached by the stairs (humanoid)
+ *  or by the tank's stairwell (switchbacks, x −8.4..−4.9, z −3..−1.4).
  *
  * Ducts: the hall's duct leads into the storeroom's twin (hidden teleport, one way); another
  * (PL-18) leaves the hall through its south wall and enters the storeroom. Upstairs, a duct leaves
@@ -77,7 +78,9 @@ export function complexePlan(): FloorPlanInput {
       { id: 'porte-reserve-sas', x: 6, z: 1, kind: 'sliding', width: 1, look: 'airlock' },
     ],
     // Stairs from the hall up to ZIA's room (PL-6a): 6,55 m of steps, the slab opened over them.
-    stairs: [{ id: 'escalier', x: -7.6, z: -0.2, direction: '+x', width: 1 }],
+    // and a stairwell of the tank (ES-3) in the hall's north-west corner, in switchbacks on moving belts (ES-5):
+    // E in front of its way in folds R-01 up (ES-4).
+    stairs: [{ id: 'escalier', x: -7.6, z: -0.2, direction: '+x', width: 1 }, { id: 'cage', x: -4.9, z: -2.55, direction: '-x', width: 1, steps: 'switchback', belt: true }],
     // Twin ducts of the same shape (down, across, down): the hall's leads into the storeroom's.
     ducts: [
       { id: 'conduit-accueil', points: [[-7.4, 3.5], [-7.4, 2.2], [-4.4, 2.2], [-4.4, 1]] },
@@ -157,7 +160,8 @@ const POSTER_CLEAR: readonly [number, number, number][] = [
 const ARRIVAL = 'accueil';
 /** Big posters of the arrival room: where along its wall, which wall, and their share of the wall's height. */
 const BIG_POSTERS: readonly [number, 'north' | 'south' | 'west', number][] = [
-  [-6.6, 'north', 1], [-4.5, 'north', 0.5], [-2.2, 'north', 0.75], [-2.4, 'south', 0.6], [-2, 'west', 0.9],
+  // (The north-west corner is the stairwell of the tank, ES-3: its posters moved to the west wall and east along the north one.)
+  [2.2, 'west', 1], [-4.1, 'north', 0.5], [-2.2, 'north', 0.75], [-2.4, 'south', 0.6], [-2, 'west', 0.9],
 ];
 /** Objects left free under the limit of a level, so an author can still add to Complexe in the Lab. */
 const POSTER_MARGIN = 8;
@@ -327,8 +331,9 @@ export function complexeRoom(): Room {
     },
     entities: structure => {
       const { entities, add, put } = content(structure);
-      // Hall (warm): two desks, chairs of one model, the switch of the corridor door.
-      put('kit:desk', 'accueil-bureau-1', 'Bureau d’accueil', [-6, -2.2]);
+      // Hall (warm): two desks (one south of the stairs: the stairwell of the tank takes the north-west
+      // corner), chairs of one model, the switch of the corridor door.
+      put('kit:desk', 'accueil-bureau-1', 'Bureau d’accueil', [-5.5, 1.1]);
       put('kit:desk', 'accueil-bureau-2', 'Bureau d’accueil', [-3, -2.2]);
       // Four chairs of one model round the low table (atelier Meshs: « Cet objet seul » or « Tous »).
       for (const [n, x, z] of [[1, -2.9, 2.6], [2, -1.5, 2.6], [3, -2.2, 1.9], [4, -2.2, 3.3]] as const) put('kit:meeting-chair', `accueil-chaise-${n}`, 'Chaise', [x, z]);

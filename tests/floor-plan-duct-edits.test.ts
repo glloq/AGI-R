@@ -12,7 +12,8 @@ const complexe = () => floorPlanSchema.parse(complexePlan());
 describe('conduits modifiables (greg 2026-12-10)', () => {
   it('un étage qui a un escalier accepte un nouveau conduit, un embranchement, une impasse', () => {
     const ground = storeyPlan(complexe(), 0);
-    expect(ground.stairs.length).toBe(1);
+    // Stairs for the humanoid and the stairwell of the tank (ES-3).
+    expect(ground.stairs.length).toBe(2);
     // In the airlock, onto the dead end's side: a branch.
     expect(interpretDuct(ground, [[7.5, 1.5], [7.5, 3.55]])).toMatchObject({ kind: 'duct' });
     // Out of the airlock to nowhere: a dead end, no longer refused.

@@ -1,5 +1,16 @@
 # État du prototype AGI-R
 
+## Repli automatique devant un conduit ou une cage (lot ES-4) (2026-12-10, réponse 166)
+
+- Complexe : une cage du tank en lacets, avec tapis, dans le coin nord-ouest de l'accueil (x −8,4..−4,9, z −3..−1,4, entrée à l'est), monte à la salle de ZIA. Le premier bureau va au sud de l'escalier, et la grande affiche du coin passe sur le mur ouest. Test joué : E replie R-01, puis il monte. La cage tient en 6 objets : 3 volées, les paliers en un objet, murs, rambarde et séparation en un autre, et la zone. Les morceaux de dalle coupés par deux escaliers ont des ids uniques. **Limite d'objets d'un niveau passée de 250 à 280**, sinon Complexe perdait 8 affiches (question 183).
+- Tapis roulant (lot ES-5, réponse 165) : `stairs[].belt` (v89) fait des volées d'une cage des convoyeurs du moteur sur la pente (0,6 m/s vers le haut). Le moteur porte R-01 sur toute la hauteur d'une volée en pente. Le schéma permet un convoyeur, et seulement lui, sur une rampe ou un escalier. La bande à chevrons suit la pente (`BeltVisual` avec `slope`). Case « Tapis roulant » dans la fiche de la cage. Test : le tank arrêté sur la volée est porté vers le haut.
+- Schéma **v89** (`toV89`, identité) : `settings.robotModes.autoFold` (`false` pour une énigme, sinon actif) ; zone `fold` (volume intérieur d'une cage d'escalier du tank).
+- Moteur : `World.foldOffer()` (le mode que prendrait E) et l'action `fold`. Devant un conduit ou une cage (à 45–70 cm devant), E replie R-01 en tank compact. Une fois sorti, E le redresse dans son mode d'avant, si la place le permet. Un changement de mode à la main (M) annule ce retour.
+- Jeu : E sans objet à portée replie ou redresse le robot ; le bouton tactile affiche « E · Se replier » ou « E · Se redresser ».
+- Réglages du niveau, onglet Robot : case « Repli automatique » (cochée par défaut, grisée sans le tank compact).
+- **Tests** : `floor-plan-cages.test.ts` (dos tourné : rien ; face à l'entrée : repli ; dedans : pas de redressement ; sorti : redressé ; désactivé : rien), `robot-modes.spec.ts` (la case).
+
+
 ## Plan 2D : conduits modifiables partout (lot PL-27, retour de greg du 2026-12-10)
 
 - Cause principale : sur un étage qui a un escalier (le rez-de-chaussée de Complexe), chaque modification du plan était vérifiée sans l'étage du dessus, donc refusée (« il n'y a pas d'étage au-dessus ») : conduit, embranchement, point déplacé, réglages de la fiche. L'escalier est maintenant vérifié avec le bâtiment entier seulement (`problemOf` de `floor-plan-ops.ts`).
