@@ -1,5 +1,13 @@
 # État du prototype AGI-R
 
+## Cage d'escalier du tank : spirale et lacets (lot ES-3) (2026-12-10, réponses 162, 165, 167)
+
+- Schéma **v88** (`toV88`, identité) : `floorPlan.stairs[].steps` prend aussi `spiral` et `switchback` (cage du tank), `.turns` (1 à 4, 2 par défaut) et `.hand` (`left`/`right`).
+- `content/floor-plan-cages.ts` : la cage est une pièce spéciale fermée. Dedans, des volées de marches du tank (pente 1/2, couloir de 60 cm, ouvertes dessous), des paliers, un noyau ou une séparation, des murs au niveau du bas (avec l'entrée) et une rambarde autour du trou en haut (avec la sortie). Rien de nouveau dans le moteur, ce sont ses escaliers et ses solides.
+- Spirale : 4 volées par tour, 2 tours par étage, environ 2,1 × 2,1 m, sortie au-dessus de l'entrée. Lacets : `turns`+1 volées en aller-retour, environ 3,5 × 1,5 m.
+- Plan 2D, fiche Escalier : « Type » (humain, du robot, cage en spirale, cage en lacets), tours ou virages, sens de rotation. Si la place manque, la cage est avancée jusqu'à 1 m dans la pièce. Le dessin montre le noyau, les paliers, une flèche par volée et l'entrée. La cage doit tenir dans une pièce en bas comme en haut.
+- **Tests** : `floor-plan-cages.test.ts` (géométrie, refus, montée en jeu du tank replié dans les deux cages), `floor-plan-storeys.spec.ts` (choix de la cage dans la fiche).
+
 ## Escaliers : marches humaines et dessous ouvert (lots ES-1, ES-2) (2026-12-10, réponses 160–167)
 
 - Schéma **v87** (`toV87`, identité) : `entities[].riser` (hauteur de marche, 6 cm si absent), `entities[].open` (rampe ou escalier ouvert dessous) ; `floorPlan.stairs[].steps` (`human` ou `robot`) et `.open`.
