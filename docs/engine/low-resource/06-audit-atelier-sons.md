@@ -6,6 +6,13 @@ Le contexte audio est créé à la demande et fermé avec la session. Le moteur 
 
 Le document [01b](01b-audit-audio-interfaces-animations.md) inventorie également les coûts statiques et les zones à mesurer.
 
+## Points d’intégration
+
+- **Ateliers.** `studio-shell.ts` porte la barre commune. `lab-editing.ts` charge les ateliers à la demande et ferme l’atelier concurrent lors du changement de mode. Animer dispose déjà d’une préécoute. Automatiser édite les réactions déclenchées par le moteur, qui ont déjà une action sonore. Le choix de l’objet et les commandes d’annulation appartiennent à l’éditeur de salle. Meshs prend la main sur l’historique de son document d’asset via `setHistoryOwner`, point de comparaison pour les futurs Sound Assets.
+- **Plan.** `apps/plan/view.ts` convertit les coordonnées sol et écran. `apps/plan/render.ts` dessine la géométrie et les couches du plan. `floor-plan-dialog.ts` construit un plan par étage, applique sa géométrie via `commitPlan` et maintient l’édition structurelle dans son historique local. Les marqueurs du futur plan sonore se projettent avec les mêmes calculs.
+- **Matériaux.** `physics-materials.ts` résout les surfaces et leurs contacts, tandis que `surface-materials.ts` porte les finitions de rendu. Une référence acoustique doit rester indépendante de ces propriétés et être consommée seulement à l’occasion d’un événement de contact.
+- **Ressources et fichiers.** Le Resource Monitor exploite le recensement et les budgets de `content/resources/`. `room-migrations.ts` charge les documents anciens. `game-export.ts` retire les données d’édition, puis revalide et compacte le niveau. `game-package.ts` lit la version du document et vérifie le paquet au chargement. Les liens audio devront survivre à la reconstruction du plan et au cycle sauvegarde, réouverture et export, y compris les dépendances transitives et les données de licence des sons importés.
+
 ## Référence mesurée
 
 Depuis le serveur Vite de développement, exécuter `AGI_R_CHROMIUM=/usr/bin/chromium node tools/audio/benchmark.mjs`. Le scénario soumet 120 fois un choc, un obturateur et une porte sans attendre le rendu audio. Chromium 156.0.8078.79 a créé 240 tampons totalisant 5 292 480 octets PCM, 240 sources de tampon et 120 oscillateurs. La programmation synchrone a pris 158,2 ms sur cette exécution. Le cumul PCM mesure les allocations et la durée mesure le temps mural de programmation. Il reste à mesurer la mémoire résidente, le coût de mixage et les scénarios en temps réel sur matériel cible.

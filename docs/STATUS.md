@@ -1,5 +1,16 @@
 # État du prototype AGI-R
 
+## Socle audio et préécoute dans le Lab (2026-12-10)
+
+- Branche `feat/audio-studio-low-resource` issue de `6055c98a`. Audit de référence `b80bc87f` et lecteur optimisé `3fd294d8`.
+- Les effets historiques utilisent des recettes synthétiques multicouches. Les tampons de bruit sont partagés par contexte et les voix sont libérées à leur fin et à la fermeture du lecteur.
+- Le Plan sonore présente les mécanismes sonorisés sur changement de signal avec la projection du plan 2D et la sélection de l’éditeur. Les cues intégrés peuvent être préécoutés avec un volume local.
+- Banc de 360 déclenchements Chromium : 2 tampons et 44 104 octets de PCM alloués, contre 240 tampons et 5 292 480 octets sur la référence. Le coût CPU et le mixage en temps réel restent à qualifier.
+- Vitest avec deux workers : 3 789 réussis, deux ignorés. Le premier lancement parallèle avait dépassé le délai d’un test d’export, qui a réussi seul et lors de la seconde passe complète.
+- Build, contrôle TypeScript et budget joueur réussis (393,2 ko de JavaScript initial compressé, plafond de 395 ko). Le scénario Playwright Sons sur Noir confirme l’alignement de la barre à 1 366 px, la sélection plan/liste et la fermeture du contexte de préécoute. Le test du pavillon passe aussi.
+- Plusieurs tests voisins qui démarrent le Complexe expirent avant l’apparition du canvas. Le test d’en-tête du Complexe échoue au même endroit sur la référence `6055c98a`. La suite navigateur complète reste à exécuter.
+- [Audit et plan d’intégration](engine/low-resource/06-audit-atelier-sons.md) · [Guide de préécoute](engine/low-resource/07-atelier-sons.md).
+
 ## Plan 2D : points des conduits glissés, ajoutés, retirés, hauteur par point (lot PL-19) (2026-12-10)
 
 Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3e (PL-19).
