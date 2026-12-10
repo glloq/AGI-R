@@ -1,7 +1,7 @@
 import type { FaceId, Mark } from './console-faces';
 
 /**
- * Animated poses of the console faces (lot TF-1, docs/69). Every face of `console-faces.ts` is
+ * Animated poses of the console faces (lot TF-1, docs/71). Every face of `console-faces.ts` is
  * also a point in one continuous space of a few numbers, so the screen can slide from one
  * expression to the next instead of jumping. The numbers come from the V9D prototype
  * (`prototype/terminal-face-v9d`); the discrete drawings of `console-faces.ts` stay the fallback

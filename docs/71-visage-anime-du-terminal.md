@@ -1,4 +1,4 @@
-# 69 — Visage animé du terminal (reprise du prototype V9D)
+# 71 — Visage animé du terminal (reprise du prototype V9D)
 
 Date : 2026-12-09. Demande de greg : comparer le prototype `prototype/terminal-face-v9d` au visage de la console sur `main` (taille, mémoire, calcul, modularité, expressivité) et l'intégrer si le bilan est positif, réglable depuis l'atelier Terminal. Choix de greg : **A, porter le moteur V9D** (réécriture modulaire et déterministe). ADR [0155](adr/0155-visage-anime-de-la-console.md).
 
@@ -24,7 +24,7 @@ Un fichier unique (`createTerminalFace(canvas)`, 54 Kio) : pose continue de 13 n
 | Tas JS par écran | ~0 | ~17 Kio (90 Kio pour le premier) |
 | Canvas | 256 × 176 (176 Kio) | 128 × 96 (48 Kio) |
 
-Banc : `/mnt/project-files/terminal-smiley/bench-run.mjs` (copie du script). Planche : `docs/assets/69-comparaison-visages.png`.
+Banc : `/mnt/project-files/terminal-smiley/bench-run.mjs` (copie du script). Planche : `docs/assets/71-comparaison-visages.png`.
 
 ## 4. Bilan
 
@@ -37,13 +37,13 @@ Décision : reprendre le **moteur de mouvement** et le **vocabulaire** du V9D, r
 ## 5. Lots
 
 - **TF-1 (fait)** : poses continues pour les 41 visages existants (`content/face-poses.ts`), mouvement pur (`runtime/face-motion.ts` : glissement 0,45 s, clignement sur le visage courant, bouche de parole qui garde les yeux de l'expression, symboles système en fondu), peintre (`rendering/console/motion-painter.ts`, yeux capsule/arc, sourcils, bouche, joues). Chargé à la demande par le premier écran de console (`rendering/console/motion.ts`, 2,0 ko gz). Cadence 5 images/s (choix de greg) comptée depuis le début de chaque mouvement ; aucune image au repos. Aucun changement de schéma.
-- **TF-2 (fait)**, schéma v78 :
+- **TF-2 (fait)**, schéma v82 :
   - 10 expressions du V9D ajoutées (malicieux, rire, bâillement, vertige, dégoûté, ennuyé, furieux, méfiant, parasite, panique), chacune avec son dessin fixe de repli et sa pose.
   - 35 **gestes** (`content/face-gestures.ts`) : les 25 séquences du V9D (accueillir, réussite, échec, s'ennuyer, analyser, au revoir, regarder autour, fou rire, éternuer…) et ses 10 pannes comiques, réécrits sur les visages du jeu, avec où regardent les yeux. Un geste se choisit partout où l'on choisit une expression (réponses, nœuds, indices, effet « Changer d'expression »). Seuls leurs noms entrent dans le schéma (`content/gesture-ids.ts`) ; leurs étapes se chargent avec le visage.
   - Programme : `faceReactions` (connexion, message reçu, commande inconnue, indice, départ : une expression ou un geste quand la réponse n'en donne pas) et `spontaneous` (gestes tirés au hasard dans la liste de l'auteur, environ toutes les N secondes, jamais dans les 3 s qui suivent une demande du programme). Le tirage dépend seulement du temps du monde (`runtime/face-track.ts`) : le simulateur du Lab, les rejeux et le jeu voient les mêmes gestes, sans état à sauvegarder.
   - Moteur : l'instant de chaque demande de visage est gardé (`faceAt`, instantané rétrocompatible).
   - Atelier « Terminaux », section **Apparence**, pli « Visage : réactions et gestes spontanés » : aperçu animé (même mouvement et même peintre que l'écran du jeu, ne dessine que pendant un mouvement), « Essayer » et « Rejouer », une réaction par événement, cases des gestes spontanés et intervalle. Chaque choix se joue dans l'aperçu.
-  - Poids : jeu 410,4 → 411,5 ko gz (noms des gestes et des expressions dans le schéma, découpe des modules partagés) ; plafond 411 → 412 (ADR 0155) ; à la demande : visage 2,7 ko, gestes 1,8 ko.
+  - Poids : jeu 409,7 → 410,9 ko gz mesurés sur main au moment de la fusion (noms des gestes et des expressions dans le schéma) ; plafond 410 → 411 (ADR 0155) ; à la demande : visage 2,7 ko, gestes 1,8 ko.
 - **TF-3** : regard vers le robot, pannes avec leurs effets CRT (textes « ERR », bandes, sous-tension), démarrage et extinction animés, tri des expressions avec greg.
 
 ## 6. Questions ouvertes (posées à greg)

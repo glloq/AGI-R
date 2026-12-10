@@ -52,7 +52,9 @@ export const worldSnapshotSchema = z.strictObject({
   /** Velocities of the awake blocks (ADR 0132: gliding, falling, sliding); absent: all at rest. */
   blockMotion: z.optional(z.record(id, z.tuple([finite, finite, finite]))),
   /** The block pushed ahead at the last tick (ADR 0132): it keeps part of that speed when let go. */
-  push: z.optional(z.strictObject({ block: id, axis: z.union([z.literal(0), z.literal(2)]), velocity: finite })),
+  push: z.optional(z.strictObject({ block: id, axis: z.union([z.literal(0), z.literal(2)]), velocity: finite, across: z.optional(finite) })),
+  /** Turns of the pushed blocks that pivoted (ADR 0151), radians; absent: none did. */
+  blockYaw: z.optional(z.record(id, finite)),
   /** Balance at an edge (ADR 0132): how far gone, and the way the robot tips off; absent: steady. */
   balance: z.optional(z.strictObject({ teeter: z.number().check(z.gte(0), z.lte(1)), tip: z.optional(z.tuple([finite, finite])), tipTime: z.optional(positive) })),
   /** Added with the robot body; older snapshots restore the rest pose without battery. */
@@ -64,6 +66,8 @@ export const worldSnapshotSchema = z.strictObject({
     head: finite, lamp: z.boolean(), charge: z.nullable(positive), aim: z.optional(z.tuple([finite, finite, finite])),
     /** Robot mode (v44, ADR 0092); absent: the tall tank. */
     mode: z.optional(z.enum(robotModeIds)),
+    /** Power of the head lamp (GR-10); absent: normal. */
+    lampPower: z.optional(z.union([z.literal(0), z.literal(1), z.literal(2)])),
   }), { head: 0, lamp: false, charge: null }),
   /** Fixed photo projectors: the floppy in each slot (null: empty); absent without projectors. */
   photoProjectors: z.optional(z.record(id, z.nullable(id))),
@@ -153,6 +157,8 @@ export type WorldAction =
   /** Takes another robot mode allowed by the level (ADR 0092); refused if rising would hit something. */
   | { readonly type: 'mode'; readonly mode: RobotModeId }
   | { readonly type: 'lamp' }
+  /** Power of the head lamp (GR-10, `LAMP_POWERS`): how far it lights and what it draws from the battery. */
+  | { readonly type: 'lamp-power'; readonly power: 0 | 1 | 2 }
   /** Head aim (radians: yaw, pitch, roll), clamped to its limits: camera, lamp and projector follow it. */
   | { readonly type: 'aim'; readonly yaw: number; readonly pitch: number; readonly roll: number }
   /**

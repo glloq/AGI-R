@@ -26,13 +26,23 @@ const DIST = 'dist';
  * FP-1 (parametric forms, schema v76) measured with them.
  * 408 → 409: lot GR-4 (docs/61), ink at the foot of walls and objects, outline thinner with the distance (+0.8).
  * 409 → 410: lots GR-5a to GR-5d (docs/61), black dark rooms, LEDs of R-01, light through openings (410.0 measured with FP-1).
- * 410 → 411: lot OP-5 (docs/61), each view built in its profile, the editor's reflections after its first frame (410.1
- *   measured on main after PR 40; the line came with that lot and was lost in its merge).
- * 410.4 measured with lot TF-1 (ADR 0155, animated console face loaded on demand, 2.0 kB lazy), ceiling unchanged.
- * 411 → 412: ADR 0155 § TF-2 (schema v78: ten console expressions and the names of the 35 face gestures in the room
- *   schema; their steps, the motion and the preview load on demand). 411.5 measured.
+ * 410 → 411: main at 410.1 after PR 40; lot OP-5 (docs/61), each view built in its profile, the editor's reflections
+ *   after its first frame (410.3), GR-7 (ink in the corners of the rooms and under the ceiling) measured with it (410.6).
+ * 411 → 412: ADR 0150 (folded head of the compact tank, robot view out of a front-opening start capsule; 411.2 measured).
+ * Lot EX-5 (docs/63), shared poster atlas and fixed posters merged in one draw call, measured with it (412.0), ceiling unchanged.
+ * 412 → 414: lots VR-1 and VR-2 (docs/69), head dial, vertical zoom, controls shown by the level's
+ *   capabilities (+1.1; the PC keys of the robot view load on demand, 0.5 ko out of the start); 413.1 measured
+ *   with EX-5.
+ * 414 → 411: the robot view controls (photo column, head dial) load at the first robot view (411.0 measured).
+ * 411 → 412: lot EX-6 (docs/63), pictures of the library and imported ones in the poster atlas, reduced to
+ *   their size in the world, on pages of 16 (411.1 measured).
+ * 412 → 410: ADR 0151 (pushed blocks that pivot, docs/70); the blocks and weight plates become a family
+ *   loaded only for a visit that has them (409.3 measured).
+ * 410 → 411: ADR 0155 (animated console face, lots TF-1 and TF-2, docs/71): schema v82 with ten console expressions
+ *   and the names of the 35 face gestures; the motion, the gestures' steps and the Lab preview load on demand
+ *   (409.7 measured on main, 410.9 with them).
  */
-export const GAME_BUDGET = { target: 350, ceiling: 412 };
+export const GAME_BUDGET = { target: 350, ceiling: 411 };
 
 const gz = path => gzipSync(readFileSync(path), { level: 9 }).byteLength;
 const kb = bytes => Math.round(bytes / 102.4) / 10;

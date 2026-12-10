@@ -1,11 +1,11 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 542,
- "lines": 129951,
+ "modules": 549,
+ "lines": 132077,
  "edges": {
-  "static": 1690,
-  "type": 556,
-  "dynamic": 157
+  "static": 1710,
+  "type": 568,
+  "dynamic": 161
  },
  "folders": [
   {
@@ -15,8 +15,8 @@
   },
   {
    "folder": "apps",
-   "modules": 156,
-   "lines": 46487
+   "modules": 159,
+   "lines": 47133
   },
   {
    "folder": "audio",
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 169,
-   "lines": 33716
+   "modules": 171,
+   "lines": 34179
   },
   {
    "folder": "core",
@@ -46,12 +46,12 @@
   {
    "folder": "rendering",
    "modules": 109,
-   "lines": 28559
+   "lines": 29062
   },
   {
    "folder": "runtime",
-   "modules": 60,
-   "lines": 14789
+   "modules": 62,
+   "lines": 15303
   }
  ],
  "folderEdges": [
@@ -79,8 +79,8 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 406,
-   "type": 108,
+   "static": 409,
+   "type": 111,
    "dynamic": 13
   },
   {
@@ -108,13 +108,13 @@
    "from": "apps",
    "to": "rendering",
    "static": 32,
-   "type": 28,
-   "dynamic": 34
+   "type": 29,
+   "dynamic": 35
   },
   {
    "from": "apps",
    "to": "runtime",
-   "static": 62,
+   "static": 63,
    "type": 29,
    "dynamic": 1
   },
@@ -163,8 +163,8 @@
   {
    "from": "rendering",
    "to": "content",
-   "static": 61,
-   "type": 70,
+   "static": 64,
+   "type": 71,
    "dynamic": 0
   },
   {
@@ -198,8 +198,8 @@
   {
    "from": "runtime",
    "to": "content",
-   "static": 52,
-   "type": 48,
+   "static": 51,
+   "type": 49,
    "dynamic": 1
   },
   {
@@ -215,7 +215,7 @@
  "largest": [
   {
    "file": "runtime/world.ts",
-   "lines": 3120,
+   "lines": 3240,
    "fanOut": 53,
    "fanIn": 6
   },
@@ -233,26 +233,26 @@
   },
   {
    "file": "rendering/view.ts",
-   "lines": 1957,
-   "fanOut": 52,
+   "lines": 2016,
+   "fanOut": 54,
+   "fanIn": 1
+  },
+  {
+   "file": "apps/sandbox-editor.ts",
+   "lines": 1756,
+   "fanOut": 36,
    "fanIn": 1
   },
   {
    "file": "apps/session.ts",
-   "lines": 1692,
-   "fanOut": 47,
+   "lines": 1748,
+   "fanOut": 49,
    "fanIn": 6
   },
   {
    "file": "apps/automation-editor/reactions-panel.ts",
    "lines": 1667,
    "fanOut": 24,
-   "fanIn": 1
-  },
-  {
-   "file": "apps/sandbox-editor.ts",
-   "lines": 1646,
-   "fanOut": 35,
    "fanIn": 1
   },
   {
@@ -269,26 +269,26 @@
   },
   {
    "file": "content/floor-plan.ts",
-   "lines": 1399,
-   "fanOut": 5,
+   "lines": 1441,
+   "fanOut": 6,
    "fanIn": 14
   },
   {
    "file": "content/room.ts",
-   "lines": 1387,
+   "lines": 1393,
    "fanOut": 18,
-   "fanIn": 53
+   "fanIn": 54
   },
   {
    "file": "runtime/terminal-engine.ts",
    "lines": 1358,
-   "fanOut": 3,
+   "fanOut": 2,
    "fanIn": 2
   },
   {
    "file": "apps/floor-plan-dialog.ts",
-   "lines": 1288,
-   "fanOut": 16,
+   "lines": 1300,
+   "fanOut": 17,
    "fanIn": 1
   },
   {
@@ -311,8 +311,8 @@
   },
   {
    "file": "content/terminals.ts",
-   "lines": 954,
-   "fanOut": 5,
+   "lines": 957,
+   "fanOut": 6,
    "fanIn": 21
   },
   {
@@ -323,14 +323,20 @@
   },
   {
    "file": "content/asset-kit.ts",
-   "lines": 924,
+   "lines": 926,
    "fanOut": 0,
-   "fanIn": 30
+   "fanIn": 29
   },
   {
    "file": "apps/mesh-editor/inspector.ts",
    "lines": 901,
    "fanOut": 10,
+   "fanIn": 1
+  },
+  {
+   "file": "apps/tube-tool.ts",
+   "lines": 901,
+   "fanOut": 8,
    "fanIn": 1
   },
   {
@@ -343,12 +349,6 @@
    "file": "apps/mesh-editor/index.ts",
    "lines": 865,
    "fanOut": 25,
-   "fanIn": 1
-  },
-  {
-   "file": "apps/tube-tool.ts",
-   "lines": 859,
-   "fanOut": 7,
    "fanIn": 1
   },
   {
@@ -367,10 +367,10 @@
  "mostImported": [
   {
    "file": "content/room.ts",
-   "fanIn": 53
+   "fanIn": 54
   },
   {
-   "file": "content/asset-kit.ts",
+   "file": "rendering/kit/mesher.ts",
    "fanIn": 30
   },
   {
@@ -378,12 +378,12 @@
    "fanIn": 29
   },
   {
-   "file": "rendering/kit/mesher.ts",
+   "file": "content/asset-kit.ts",
    "fanIn": 29
   },
   {
    "file": "apps/icons.ts",
-   "fanIn": 27
+   "fanIn": 28
   },
   {
    "file": "rendering/kit/parts.ts",
@@ -497,11 +497,13 @@
   "apps/plan/kit-pictures.ts ⇢ rendering/thumbnails.ts",
   "apps/resource-monitor/monitor.ts ⇢ loading/model-store.ts",
   "apps/resource-monitor/monitor.ts ⇢ loading/texture-store.ts",
+  "apps/robot-view-hud.ts ⇢ apps/robot-view-controls.ts",
   "apps/sandbox-editor.ts ⇢ apps/why-dialog.ts",
   "apps/sandbox-editor.ts ⇢ loading/author-pictures.ts",
   "apps/sandbox-editor.ts ⇢ loading/author-pictures.ts",
   "apps/sandbox-editor.ts ⇢ runtime/world.ts",
   "apps/session.ts ⇢ apps/browser-protocol.ts",
+  "apps/session.ts ⇢ apps/key-hints-hud.ts",
   "apps/session.ts ⇢ apps/terminal-ui.ts",
   "apps/session.ts ⇢ loading/pictures.ts",
   "apps/session.ts ⇢ loading/pictures.ts",
@@ -530,6 +532,7 @@
   "apps/studio.ts ⇢ rendering/glb.ts",
   "apps/studio.ts ⇢ rendering/glb.ts",
   "apps/studio.ts ⇢ rendering/kit/pack.ts",
+  "apps/terminal-editor/face-preview.ts ⇢ rendering/console/face-painter.ts",
   "apps/terminal-editor/face-preview.ts ⇢ rendering/console/motion.ts",
   "apps/terminal-editor/face-preview.ts ⇢ rendering/console/paint.ts",
   "content/asset-gallery-specs.ts ⇢ content/kit-gallery.ts",
@@ -581,6 +584,7 @@
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-8.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-9.ts",
   "rendering/view.ts ⇢ rendering/debug-layers.ts",
+  "runtime/families.ts ⇢ runtime/push-blocks.ts",
   "runtime/families.ts ⇢ runtime/terminals.ts",
   "runtime/journey.ts ⇢ runtime/checkpoint-legacy.ts",
   "runtime/world.ts ⇢ content/reactions.ts"
@@ -588,7 +592,7 @@
  "reach": {
   "game": {
    "modules": 192,
-   "lines": 38623,
+   "lines": 38689,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -765,7 +769,7 @@
     "runtime/photo-match.ts",
     "runtime/photo-projectors.ts",
     "runtime/photo-sight.ts",
-    "runtime/push-blocks.ts",
+    "runtime/push-limits.ts",
     "runtime/reactions.ts",
     "runtime/replay.ts",
     "runtime/robot-body.ts",
@@ -786,8 +790,8 @@
    ]
   },
   "player": {
-   "modules": 193,
-   "lines": 40952,
+   "modules": 194,
+   "lines": 41199,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -847,6 +851,7 @@
     "content/mesh-config.ts",
     "content/model-manifest.ts",
     "content/model-pieces.ts",
+    "content/opening-frame.ts",
     "content/physics-materials.ts",
     "content/plan-rects.ts",
     "content/positions.ts",
@@ -965,7 +970,7 @@
     "runtime/photo-match.ts",
     "runtime/photo-projectors.ts",
     "runtime/photo-sight.ts",
-    "runtime/push-blocks.ts",
+    "runtime/push-limits.ts",
     "runtime/reactions.ts",
     "runtime/replay.ts",
     "runtime/robot-body.ts",
@@ -986,8 +991,8 @@
    ]
   },
   "lab": {
-   "modules": 203,
-   "lines": 43221,
+   "modules": 204,
+   "lines": 43492,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1055,6 +1060,7 @@
     "content/mesh-config.ts",
     "content/model-manifest.ts",
     "content/model-pieces.ts",
+    "content/opening-frame.ts",
     "content/physics-materials.ts",
     "content/plan-rects.ts",
     "content/positions.ts",
@@ -1175,7 +1181,7 @@
     "runtime/photo-match.ts",
     "runtime/photo-projectors.ts",
     "runtime/photo-sight.ts",
-    "runtime/push-blocks.ts",
+    "runtime/push-limits.ts",
     "runtime/reactions.ts",
     "runtime/replay.ts",
     "runtime/robot-body.ts",
@@ -1197,7 +1203,7 @@
   },
   "studio2d": {
    "modules": 81,
-   "lines": 18789,
+   "lines": 18862,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1285,7 +1291,7 @@
   },
   "benchmark": {
    "modules": 176,
-   "lines": 37245,
+   "lines": 37309,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1446,7 +1452,7 @@
     "runtime/photo-match.ts",
     "runtime/photo-projectors.ts",
     "runtime/photo-sight.ts",
-    "runtime/push-blocks.ts",
+    "runtime/push-limits.ts",
     "runtime/reactions.ts",
     "runtime/replay.ts",
     "runtime/robot-body.ts",
@@ -1468,7 +1474,7 @@
   },
   "session": {
    "modules": 172,
-   "lines": 36656,
+   "lines": 36720,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1625,7 +1631,7 @@
     "runtime/photo-match.ts",
     "runtime/photo-projectors.ts",
     "runtime/photo-sight.ts",
-    "runtime/push-blocks.ts",
+    "runtime/push-limits.ts",
     "runtime/reactions.ts",
     "runtime/replay.ts",
     "runtime/robot-body.ts",
@@ -3237,6 +3243,15 @@
    ]
   },
   {
+   "file": "apps/barrier-pictures.ts",
+   "imports": [
+    {
+     "to": "content/route-schema.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
    "file": "apps/benchmark-runner.ts",
    "imports": [
     {
@@ -3613,6 +3628,10 @@
      "kind": "static"
     },
     {
+     "to": "content/opening-frame.ts",
+     "kind": "static"
+    },
+    {
      "to": "content/floor-plan.ts",
      "kind": "static"
     },
@@ -3828,6 +3847,10 @@
   },
   {
    "file": "apps/kept-prefs.ts",
+   "imports": []
+  },
+  {
+   "file": "apps/key-hints-hud.ts",
    "imports": []
   },
   {
@@ -5646,11 +5669,32 @@
    ]
   },
   {
-   "file": "apps/robot-view-hud.ts",
+   "file": "apps/robot-view-controls.ts",
    "imports": [
     {
      "to": "apps/icons.ts",
      "kind": "static"
+    },
+    {
+     "to": "apps/robot-view-hud.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/robot-view-hud.ts",
+   "imports": [
+    {
+     "to": "content/level-settings.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/icons.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/robot-view-controls.ts",
+     "kind": "dynamic"
     }
    ]
   },
@@ -5740,6 +5784,10 @@
      "kind": "static"
     },
     {
+     "to": "apps/barrier-pictures.ts",
+     "kind": "static"
+    },
+    {
      "to": "apps/icons.ts",
      "kind": "static"
     },
@@ -5752,6 +5800,10 @@
   {
    "file": "apps/sandbox-editor.ts",
    "imports": [
+    {
+     "to": "content/capsule.ts",
+     "kind": "static"
+    },
     {
      "to": "content/mesh-palette.ts",
      "kind": "static"
@@ -6097,6 +6149,10 @@
      "kind": "static"
     },
     {
+     "to": "runtime/lighting.ts",
+     "kind": "static"
+    },
+    {
      "to": "runtime/animation/engine.ts",
      "kind": "type"
     },
@@ -6147,6 +6203,10 @@
     {
      "to": "apps/robot-view-hud.ts",
      "kind": "static"
+    },
+    {
+     "to": "apps/key-hints-hud.ts",
+     "kind": "type"
     },
     {
      "to": "apps/capability-hud.ts",
@@ -6215,6 +6275,10 @@
     {
      "to": "apps/terminal-ui.ts",
      "kind": "dynamic"
+    },
+    {
+     "to": "apps/key-hints-hud.ts",
+     "kind": "dynamic"
     }
    ]
   },
@@ -6256,11 +6320,7 @@
     },
     {
      "to": "content/route-presets.ts",
-     "kind": "static"
-    },
-    {
-     "to": "apps/route-tool.ts",
-     "kind": "static"
+     "kind": "type"
     },
     {
      "to": "content/catalog-sections.ts",
@@ -6734,11 +6794,19 @@
      "kind": "type"
     },
     {
+     "to": "rendering/console/face-painter.ts",
+     "kind": "type"
+    },
+    {
      "to": "rendering/console/motion.ts",
      "kind": "dynamic"
     },
     {
      "to": "rendering/console/paint.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "rendering/console/face-painter.ts",
      "kind": "dynamic"
     }
    ]
@@ -7099,6 +7167,10 @@
      "kind": "static"
     },
     {
+     "to": "apps/barrier-pictures.ts",
+     "kind": "static"
+    },
+    {
      "to": "apps/icons.ts",
      "kind": "static"
     }
@@ -7156,6 +7228,14 @@
     {
      "to": "apps/session.ts",
      "kind": "type"
+    },
+    {
+     "to": "content/collision-bodies.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/collision-tiers.ts",
+     "kind": "static"
     },
     {
      "to": "apps/view-aids-pref.ts",
@@ -7706,6 +7786,15 @@
    ]
   },
   {
+   "file": "content/collision-tiers.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
    "file": "content/connections.ts",
    "imports": [
     {
@@ -7965,6 +8054,10 @@
      "kind": "static"
     },
     {
+     "to": "content/opening-frame.ts",
+     "kind": "static"
+    },
+    {
      "to": "content/plan-rects.ts",
      "kind": "static"
     },
@@ -8042,7 +8135,7 @@
    "imports": [
     {
      "to": "content/console-faces.ts",
-     "kind": "static"
+     "kind": "type"
     }
    ]
   },
@@ -8348,7 +8441,7 @@
     },
     {
      "to": "content/room.ts",
-     "kind": "type"
+     "kind": "static"
     },
     {
      "to": "content/room-migrations.ts",
@@ -8624,6 +8717,15 @@
     {
      "to": "content/reactions.ts",
      "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/opening-frame.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
     }
    ]
   },
@@ -9680,7 +9782,7 @@
     },
     {
      "to": "content/console-faces.ts",
-     "kind": "type"
+     "kind": "static"
     },
     {
      "to": "content/gesture-ids.ts",
@@ -10692,7 +10794,7 @@
     },
     {
      "to": "rendering/console/face-painter.ts",
-     "kind": "static"
+     "kind": "type"
     }
    ]
   },
@@ -10754,6 +10856,10 @@
      "kind": "static"
     },
     {
+     "to": "rendering/console/face-painter.ts",
+     "kind": "static"
+    },
+    {
      "to": "rendering/console/paint.ts",
      "kind": "static"
     },
@@ -10795,6 +10901,10 @@
   {
    "file": "rendering/debug-layers.ts",
    "imports": [
+    {
+     "to": "content/collision-tiers.ts",
+     "kind": "static"
+    },
     {
      "to": "content/room.ts",
      "kind": "type"
@@ -11029,6 +11139,10 @@
   {
    "file": "rendering/ink-feet.ts",
    "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
     {
      "to": "rendering/bd-tones.ts",
      "kind": "static"
@@ -11341,6 +11455,10 @@
     },
     {
      "to": "rendering/kit/parts.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/kit/mesher.ts",
      "kind": "static"
     }
    ]
@@ -11992,7 +12110,7 @@
    "file": "rendering/outline.ts",
    "imports": [
     {
-     "to": "content/asset-kit.ts",
+     "to": "content/mesh-config.ts",
      "kind": "static"
     },
     {
@@ -12219,7 +12337,12 @@
   },
   {
    "file": "rendering/subdivide.ts",
-   "imports": []
+   "imports": [
+    {
+     "to": "rendering/ink-feet.ts",
+     "kind": "static"
+    }
+   ]
   },
   {
    "file": "rendering/surfaces/artworks.ts",
@@ -12236,6 +12359,10 @@
     {
      "to": "content/room.ts",
      "kind": "type"
+    },
+    {
+     "to": "content/static-entity.ts",
+     "kind": "static"
     },
     {
      "to": "rendering/surfaces/artworks.ts",
@@ -12442,6 +12569,10 @@
      "kind": "static"
     },
     {
+     "to": "rendering/ink-feet.ts",
+     "kind": "static"
+    },
+    {
      "to": "core/graphics-profiles.ts",
      "kind": "static"
     },
@@ -12459,6 +12590,10 @@
     },
     {
      "to": "rendering/kit/scene.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/static-entity.ts",
      "kind": "static"
     },
     {
@@ -12782,6 +12917,10 @@
    ]
   },
   {
+   "file": "runtime/boxes2d.ts",
+   "imports": []
+  },
+  {
    "file": "runtime/capabilities.ts",
    "imports": [
     {
@@ -12979,6 +13118,10 @@
     {
      "to": "runtime/terminals.ts",
      "kind": "static"
+    },
+    {
+     "to": "runtime/push-blocks.ts",
+     "kind": "static"
     }
    ]
   },
@@ -12990,7 +13133,15 @@
      "kind": "type"
     },
     {
+     "to": "runtime/push-blocks.ts",
+     "kind": "type"
+    },
+    {
      "to": "runtime/terminals.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "runtime/push-blocks.ts",
      "kind": "dynamic"
     }
    ]
@@ -13253,6 +13404,10 @@
      "kind": "static"
     },
     {
+     "to": "runtime/robot-body.ts",
+     "kind": "static"
+    },
+    {
      "to": "runtime/world.ts",
      "kind": "type"
     }
@@ -13318,8 +13473,24 @@
     {
      "to": "runtime/terrain.ts",
      "kind": "static"
+    },
+    {
+     "to": "runtime/boxes2d.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/push-limits.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/push-limits.ts",
+     "kind": "static"
     }
    ]
+  },
+  {
+   "file": "runtime/push-limits.ts",
+   "imports": []
   },
   {
    "file": "runtime/reactions.ts",
@@ -13366,6 +13537,10 @@
   {
    "file": "runtime/robot-body.ts",
    "imports": [
+    {
+     "to": "runtime/lighting.ts",
+     "kind": "static"
+    },
     {
      "to": "content/room.ts",
      "kind": "type"
@@ -13476,7 +13651,7 @@
     },
     {
      "to": "content/gesture-ids.ts",
-     "kind": "static"
+     "kind": "type"
     },
     {
      "to": "content/level-settings.ts",
@@ -13693,7 +13868,15 @@
     },
     {
      "to": "runtime/push-blocks.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/push-limits.ts",
      "kind": "static"
+    },
+    {
+     "to": "runtime/boxes2d.ts",
+     "kind": "type"
     },
     {
      "to": "runtime/robot.ts",

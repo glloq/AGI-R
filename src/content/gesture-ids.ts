@@ -1,7 +1,7 @@
-import { faceIds, type FaceId } from './console-faces';
+import type { FaceId } from './console-faces';
 
 /**
- * Names of the gestures of the console face (lot TF-2, docs/69). Only the names live here, in
+ * Names of the gestures of the console face (lot TF-2, docs/71). Only the names live here, in
  * the game's first load (the room schema validates them); their steps (`face-gestures.ts`) load
  * with the animated face, on demand.
  */
@@ -45,7 +45,6 @@ export const gestureIds = [
 export type GestureId = (typeof gestureIds)[number];
 /** What an author may ask of the face: an expression, or a gesture that ends on one. */
 export type ExpressionId = FaceId | GestureId;
-export const expressionIds = [...faceIds, ...gestureIds] as [ExpressionId, ...ExpressionId[]];
 
 const gestures: ReadonlySet<string> = new Set(gestureIds);
 export const isGesture = (id: string | undefined): id is GestureId => id !== undefined && gestures.has(id);

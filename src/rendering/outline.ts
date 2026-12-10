@@ -1,5 +1,5 @@
 import { BackSide, BufferAttribute, BufferGeometry, MeshBasicMaterial, Mesh, Vector2, Vector3, type Material, type Object3D } from 'three';
-import { kitAssetFor } from '../content/asset-kit';
+import { outlinable } from '../content/mesh-config';
 import type { Entity } from '../content/room';
 import { needsLights } from './lit-material';
 import { INK_GLSL, inkWidth } from './ink-feet';
@@ -91,27 +91,21 @@ export function outlineNormals(geometry: BufferGeometry) {
 }
 
 /**
- * The shell of the room is not an object: walls, floors, ceilings, lintels and the pillars of
- * the plan get no outline. A pillar of the plan stands in a wall, its faces in the planes of the
- * wall: its line came out there in dashes, where the two surfaces fight for the depth test.
+ * Whether the visual of an entity is outlined: an object that can be (`outlinable`, content/mesh-config.ts), unless
+ * its author took the outline away (`mesh.outline: false`, lot GR-6): a piece of a puzzle meant to
+ * blend into the decor, a prop that must not stand out.
  */
-const SHELL: ReadonlySet<Entity['structure']> = new Set(['wall', 'floor', 'ceiling', 'lintel', 'pillar'] as const);
-/**
- * Whether the visual of an entity is outlined: every object, that is neither the shell, nor a
- * marking, nor a trigger volume, nor bare masonry. A plain block without model (of the kit or
- * imported) nor mechanism is masonry: rooms older than the plan build their walls, floors and partitions with such blocks,
- * laid flush against each other.
- */
-export const outlinedEntity = (entity: Pick<Entity, 'structure' | 'mechanism' | 'model' | 'importedModel' | 'shape' | 'size'>) =>
-  !SHELL.has(entity.structure) && entity.mechanism?.type !== 'decal' && entity.mechanism?.type !== 'zone' &&
-  (entity.mechanism !== undefined || entity.importedModel !== undefined || kitAssetFor(entity) !== 'block');
+export { outlinable };
+export const outlinedEntity = (entity: Pick<Entity, 'structure' | 'mechanism' | 'model' | 'importedModel' | 'shape' | 'size' | 'mesh'>) =>
+  entity.mesh?.outline !== false && outlinable(entity);
 
 /**
  * Whether the foot of an entity takes ink (rendering/ink-feet.ts): every outlined object, walls
- * and the pillars of the plan; not an object lying on a side (its base is not its bottom).
+ * and the pillars of the plan; not an object lying on a side (its base is not its bottom), nor
+ * one whose author took the outline away (lot GR-6).
  */
-export const inkedFoot = (entity: Pick<Entity, 'structure' | 'mechanism' | 'model' | 'importedModel' | 'shape' | 'size' | 'tilt'>) =>
-  !entity.tilt && (entity.structure === 'wall' || entity.structure === 'pillar' || outlinedEntity(entity));
+export const inkedFoot = (entity: Pick<Entity, 'structure' | 'mechanism' | 'model' | 'importedModel' | 'shape' | 'size' | 'tilt' | 'mesh'>) =>
+  !entity.tilt && entity.mesh?.outline !== false && (entity.structure === 'wall' || entity.structure === 'pillar' || outlinedEntity(entity));
 
 /** A material that takes ink: lit (neither a screen nor a beam), opaque and written in the depth buffer. */
 const inkedOne = (material: Material) => needsLights(material) && !material.transparent && material.depthWrite;
@@ -264,6 +258,11 @@ export class Outlines {
     }
     // A copy: the hull just added must not be walked.
     for (const child of [...node.children]) this.visit(child);
+  }
+
+  /** Counts out the hulls under `root`, an object leaving the scene (the diagnostic `data-outline`). */
+  forget(root: Object3D) {
+    root.traverse(node => { if (node.userData[HULL]) this.hulls--; });
   }
 
   /** Gives a hull to every lit, opaque mesh under `root` that has none yet. */

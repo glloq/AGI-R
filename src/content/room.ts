@@ -594,8 +594,8 @@ export function signalOrder(
 }
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
-export const ROOM_LIMITS = { entities: 150, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 78;
+export const ROOM_LIMITS = { entities: 250, links: 150 } as const;
+export const ROOM_SCHEMA_VERSION = 82;
 /** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
 export const MAX_LEVEL_PALETTE = 16;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
@@ -773,6 +773,12 @@ export const floorPlanSchema = z.strictObject({
     auto: z._default(z.boolean(), true),
     /** Look of the leaf (door, sliding door) or of the flap that shuts a low passage leading nowhere. */
     look: z.optional(z.enum(DOOR_LOOKS)),
+    /**
+     * Frame round the opening (v79, GR-8 and PL-24 of docs/57): its jambs and head in one of
+     * `FRAME_STYLES` (opening-frame.ts), sized for a door or, round a low passage, smaller.
+     * Absent or `none`: no frame. The plan's tool gives a new opening the default of its kind.
+     */
+    frame: z.optional(z.enum(['none', 'wood', 'painted', 'dark', 'metal'])),
   })).check(z.maxLength(64)),
 });
 export type FloorPlan = z.output<typeof floorPlanSchema>;
@@ -783,7 +789,7 @@ export type FloorPlanInput = z.input<typeof floorPlanSchema>;
  * Routes of the level (v55, docs/54 and docs/55): floor lines, cables and pipes. The room checks
  * only their id and profile; the schema of each profile is in `route-schema.ts`, read by the
  * module that draws them and by the Studio, so that it stays out of the game's first download
- * (ADR 0131). Routes are not entities: they use none of the 150 objects of a room.
+ * (ADR 0131). Routes are not entities: they use none of the 250 objects of a room.
  * `bodies` (v61, docs/55 § 8.3): the collision boxes of a solid pipe, computed by the Studio from
  * its points; the game reads them here, the only part of a route it checks.
  */

@@ -66,6 +66,8 @@ export function mountLabEditing(lab: LabEditingHost) {
     reactions: request => void (async () => { await (await automationMode())?.reactions(request); })(),
     // From the inspector: « Meshs », on the model that draws the selection (lot C1).
     openMeshes: entity => void (async () => { await (await meshesMode())?.openEntity(entity); })(),
+    // The route tool on (key T or a card): the catalogue shows « Tracés » (lot TR-5).
+    routesOpened: () => catalog.showPart('routes'),
   });
   const tools = mountStudioTools(stage, editor, lab.session);
   const shell = host.querySelector<HTMLElement>('[data-studio]')!;
@@ -92,13 +94,26 @@ export function mountLabEditing(lab: LabEditingHost) {
     },
   };
   // View aids at the right of the bar over the view (lot C2): ceilings, near walls, one room, camera, light.
+  // The collision view (greg, 2026-12-09): one state for the button of the view aids and the one of
+  // « Config Mesh »; the debug layer loads on its first showing, nothing is drawn while it is off.
+  let collisionsShown = false;
+  const collisions = {
+    shown: () => collisionsShown,
+    apply: (on: boolean) => lab.debug({ colliders: on, zones: on }),
+    set(on: boolean) {
+      collisionsShown = on;
+      collisions.apply(on);
+      meshPanel.render();
+      aids.sync();
+    },
+  };
   const aids = mountViewAids(stage, editor, lab.session, {
     get: () => lab.editLight.get(),
     set: mode => {
       lab.editLight.set(mode);
       if (lab.active() && editor.editing) lab.session().edit.lightingView(mode);
     },
-  });
+  }, collisions);
   // Every light of the room, editable at once (floating panel opened from « Ambiance »).
   const lightingPanel = mountLightingPanel(host, editor);
   // « Réglages niveau » (docs/33): one modal with tabs, loaded on its first opening.
@@ -234,9 +249,7 @@ export function mountLabEditing(lab: LabEditingHost) {
   }
   host.querySelector<HTMLButtonElement>('[data-meshes-mode]')!.onclick = async () => { await (await meshesMode())?.toggle(); };
   // « Config Mesh » (ADR 0079), just above « Apparence »: collisions, light, shadows, visibility.
-  const meshPanel = mountMeshPanel(host.querySelector<HTMLDetailsElement>('[data-mesh-config]')!, editor, on => {
-    lab.debug({ colliders: on, zones: on });
-  });
+  const meshPanel = mountMeshPanel(host.querySelector<HTMLDetailsElement>('[data-mesh-config]')!, editor, collisions);
   // Right panel: settings of the selection adapted to its type, or a summary of the room.
   const settings = mountObjectPanel(host.querySelector<HTMLElement>('[data-object-settings]')!, editor, {
     openPlan: focus => { if (editor.editing) floorPlan.open(focus); }, planSlot: host.querySelector<HTMLElement>('[data-plan-element-slot]')!, openLevel: tab => void openLevel(tab), openTerminal: id => void terminalsMode().then(page => page?.open(id)), arm: kind => tools.arm(kind), reading: host.querySelector<HTMLElement>('[data-reading-slot]')!,
@@ -262,6 +275,7 @@ export function mountLabEditing(lab: LabEditingHost) {
       }
       editor.drawRoute(asset, preset);
     },
+    routePanel: () => editor.routePanel,
     ...(lab.impact ? { hover: (value: string | undefined, label?: string, anchor?: HTMLElement) => hoverImpact(value, label, anchor) } : {}),
   });
   // On a catalogue entry (pointer or keyboard), what adding it at the view centre would cost: a

@@ -1,15 +1,12 @@
 import type { Entity } from '../content/room';
 import { combineSurfaces, NEUTRAL_SURFACE, resolveBlock, resolveSurface, type BlockPhysics, type SurfacePhysics } from '../content/physics-materials';
 import { GRAVITY, isSlope, surfaceUnderRect } from './terrain';
+import { boxesMeet, extentX, extentZ } from './boxes2d';
 
 type Position = Entity['position'];
 type Locate = (entity: Entity) => Position;
-/** Default step of one press of E (v39, ADR 0086): fine placement, 5 cm. */
-export const PUSH_STEP = 0.05;
-/** Range of the step an author may give a block (`mechanism.step`), in metres. */
-export const PUSH_STEP_RANGE = [0.02, 0.1] as const;
-/** Top speed of the robot while it pushes a block by driving into it (m/s, ADR 0086). */
-export const PUSH_SPEED = 0.45;
+import { PUSH_STEP } from './push-limits';
+export { PUSH_SPEED, PUSH_STEP, PUSH_STEP_RANGE } from './push-limits';
 const EPSILON = 1e-8;
 /** Gap left between a block pushed up to contact and the solid that stops it (m). */
 const CONTACT = 1e-6;
@@ -27,6 +24,10 @@ const CENTRE = 0.1;
  */
 const GLIDE = 0.25;
 const NO_CARGO: Entity[] = [];
+/** Friction between the front of R-01 and a block of the reference material (ADR 0151, μ ≈ 0.5). */
+export const CONTACT_FRICTION = 0.5;
+/** Steps of the search for the contact of a turned block (each halves the gap left: 1.5 cm → 0.1 mm). */
+const SEARCH = 8;
 
 /** A block with `physics` (v60, ADR 0132): its dynamics, its underside, and what it last rested on. */
 interface Dynamic {
@@ -69,6 +70,19 @@ export class PushBlocks {
   private under: Entity | undefined;
   /** Diagnostics (Lab): swept or support tests of solids made by the dynamics since the world was made. */
   tests = 0;
+  /**
+   * Turn of the blocks that pivoted (ADR 0151), in radians; a block that never turned is not in it.
+   * `boxes`: their box along the axes, enclosing the turned one (what the tests along the axes use).
+   */
+  private readonly yaws = new Map<string, number>();
+  private readonly boxes = new Map<string, Position>();
+  private readonly savedYaws = new Map<string, number | undefined>();
+  /** Lever of each block (mean distance of its footprint to its centre), worked out once. */
+  private readonly levers = new Map<Entity, number>();
+  /** When set, `slide` and `turn` add to what `revert` puts back instead of starting afresh. */
+  private batch = false;
+  /** Velocity (x, z, turn rate) that `twist` gives a pushed block. */
+  readonly twisted = { vx: 0, vz: 0, w: 0 };
 
   /** `surface`: the resolved physical material of a body (undefined: the base floor), from the world. */
   constructor(entities: Entity[], private readonly surface: (entity: Entity | undefined) => SurfacePhysics = () => NEUTRAL_SURFACE) {
@@ -87,6 +101,41 @@ export class PushBlocks {
 
   get state(): Record<string, Position> {
     return Object.fromEntries(this.positions);
+  }
+
+  /** Turns of the blocks that pivoted (snapshot); empty when none did. */
+  get yawState(): Record<string, number> {
+    return Object.fromEntries(this.yaws);
+  }
+
+  /** Two boxes seen from above (`boxesMeet`), for the world: the hull of R-01 against a block. */
+  readonly meet = boxesMeet;
+
+  /** Whether a block has pivoted (the snapshot then keeps the turns). */
+  get angled() {
+    return this.yaws.size > 0;
+  }
+
+  /** Turn of a block about the vertical (radians, 0: as authored). */
+  angle(entity: Entity) {
+    return this.yaws.size ? this.yaws.get(entity.id) ?? 0 : 0;
+  }
+
+  /** The box along the axes of a body: its own, or the one enclosing a block that pivoted. */
+  box(entity: Entity): Position {
+    return this.boxes.size ? this.boxes.get(entity.id) ?? entity.size : entity.size;
+  }
+
+  private setYaw(block: Entity, yaw: number) {
+    const turned = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+    if (Math.abs(turned) < 1e-9) {
+      this.yaws.delete(block.id);
+      this.boxes.delete(block.id);
+      return;
+    }
+    this.yaws.set(block.id, turned);
+    const [width, height, depth] = block.size;
+    this.boxes.set(block.id, [2 * extentX(width / 2, depth / 2, turned), height, 2 * extentZ(width / 2, depth / 2, turned)]);
   }
 
   /** Velocities of the awake blocks (snapshot); empty when all sleep. */
@@ -115,8 +164,12 @@ export class PushBlocks {
     return this.dynamics.has(block);
   }
 
-  restore(state: Record<string, Position>, motion?: Record<string, BlockMotion>) {
+  restore(state: Record<string, Position>, motion?: Record<string, BlockMotion>, yaws?: Record<string, number>) {
     if (!Object.keys(state).every(id => this.blocks.some(block => block.id === id))) return false;
+    if (yaws && !Object.keys(yaws).every(id => this.blocks.some(block => block.id === id))) return false;
+    this.yaws.clear();
+    this.boxes.clear();
+    for (const [id, yaw] of Object.entries(yaws ?? {})) this.setYaw(this.blocks.find(block => block.id === id)!, yaw);
     if (motion && !Object.keys(motion).every(id => this.blocks.some(block => block.id === id && this.dynamics.has(block)))) return false;
     this.positions.clear();
     for (const [id, position] of Object.entries(state)) this.positions.set(id, [...position]);
@@ -143,14 +196,14 @@ export class PushBlocks {
       const [width, height, depth] = plate.size;
       const top = y + height / 2;
       const counted = new Set(placed.filter(({ block, at: [bx, by, bz] }) =>
-        Math.abs(bx - x) <= width / 2 && Math.abs(bz - z) <= depth / 2 && Math.abs(by - block.size[1] / 2 - top) <= 0.05));
+        Math.abs(bx - x) <= width / 2 && Math.abs(bz - z) <= depth / 2 && Math.abs(by - this.box(block)[1] / 2 - top) <= 0.05));
       for (let grown = true; grown;) {
         grown = false;
         for (const item of placed) {
           if (counted.has(item)) continue;
-          const bottom = item.at[1] - item.block.size[1] / 2;
-          if ([...counted].some(below => Math.abs(below.at[1] + below.block.size[1] / 2 - bottom) <= 0.05 &&
-              footprint(item.at, item.block.size, below.at, below.block.size))) {
+          const bottom = item.at[1] - this.box(item.block)[1] / 2;
+          if ([...counted].some(below => Math.abs(below.at[1] + this.box(below.block)[1] / 2 - bottom) <= 0.05 &&
+              footprint(item.at, this.box(item.block), below.at, this.box(below.block)))) {
             counted.add(item);
             grown = true;
           }
@@ -179,7 +232,7 @@ export class PushBlocks {
       const from = before(entity);
       const to = after(entity);
       if (from.every((value, axis) => value === to[axis])) return false;
-      return this.blocks.some(block => overlaps(to, entity.size, after(block), block.size));
+      return this.blocks.some(block => overlaps(to, this.box(entity), after(block), this.box(block)));
     });
   }
 
@@ -189,17 +242,17 @@ export class PushBlocks {
    * on ramps and stairs. `share`: only that share of the footprint, around its centre.
    */
   private supportUnder(block: Entity, at: Position, locate: Locate, reach = 0, dynamic?: Dynamic, share = 1) {
-    const bottom = at[1] - block.size[1] / 2;
-    const sizeX = share === 1 ? block.size[0] : block.size[0] * share;
-    const sizeZ = share === 1 ? block.size[2] : block.size[2] * share;
+    const bottom = at[1] - this.box(block)[1] / 2;
+    const sizeX = share === 1 ? this.box(block)[0] : this.box(block)[0] * share;
+    const sizeZ = share === 1 ? this.box(block)[2] : this.box(block)[2] * share;
     let support = 0;
     this.under = undefined;
     for (const entity of this.solids) {
       if (entity.id === block.id) continue;
       const position = locate(entity);
-      if (Math.abs(position[0] - at[0]) >= (entity.size[0] + sizeX) / 2 - EPSILON ||
-          Math.abs(position[2] - at[2]) >= (entity.size[2] + sizeZ) / 2 - EPSILON) continue;
-      const top = position[1] + entity.size[1] / 2;
+      if (Math.abs(position[0] - at[0]) >= (this.box(entity)[0] + sizeX) / 2 - EPSILON ||
+          Math.abs(position[2] - at[2]) >= (this.box(entity)[2] + sizeZ) / 2 - EPSILON) continue;
+      const top = position[1] + this.box(entity)[1] / 2;
       if (top <= bottom + reach + 1e-6 && top > support) {
         support = top;
         this.under = entity;
@@ -223,7 +276,7 @@ export class PushBlocks {
    * and wakes: it falls from there, tick by tick, instead of dropping at once.
    */
   private rest(block: Entity, to: Position, from: number, locate: Locate, dynamic: Dynamic | undefined) {
-    const y = this.supportUnder(block, to, locate, BLOCK_STEP, dynamic) + block.size[1] / 2;
+    const y = this.supportUnder(block, to, locate, BLOCK_STEP, dynamic) + this.box(block)[1] / 2;
     return dynamic?.physics.gravity && y < from - REST ? from : y;
   }
 
@@ -271,12 +324,137 @@ export class PushBlocks {
     return { start: dynamic.physics.mass * surface.grip + dynamic.physics.threshold, keep: dynamic.physics.mass * surface.friction, grip: surface.grip, friction: surface.friction };
   }
 
-  /** The robot lets go of a block it pushed at `velocity` along `axis`: it keeps its share of it (`inertia`). */
-  release(block: Entity, axis: 0 | 2, velocity: number) {
+  /** The robot lets go of a block it pushed at (`vx`, `vz`): it keeps its share of it (`inertia`). */
+  release(block: Entity, vx: number, vz: number) {
     const dynamic = this.dynamics.get(block);
     if (!dynamic || !(dynamic.physics.inertia > 0)) return;
     this.wake(block);
-    this.motion.get(block.id)![axis] = velocity * dynamic.physics.inertia;
+    const motion = this.motion.get(block.id)!;
+    motion[0] = vx * dynamic.physics.inertia;
+    motion[2] = vz * dynamic.physics.inertia;
+  }
+
+  /** Friction between the front of the robot and the block: its underside's, against a fixed bumper. */
+  contactFriction(block: Entity) {
+    const dynamic = this.dynamics.get(block);
+    return CONTACT_FRICTION * Math.min(1, dynamic ? dynamic.contact.friction : 1);
+  }
+
+  /**
+   * How a block pushed at the point (`px`, `pz`) by a pusher going at (`vpx`, `vpz`) moves, the
+   * contact normal (`nx`, `nz`) pointing into it (ADR 0151, quasi-static pushing with an ellipsoidal
+   * limit surface, Lynch 1992). Inside the motion cone the point follows the pusher (it sticks);
+   * outside, the robot slides along the block at the edge of the friction cone. The friction of the
+   * floor sets how hard the push is (`effort`), not where the block goes. Result in `twisted`.
+   */
+  twist(block: Entity, locate: Locate, px: number, pz: number, vpx: number, vpz: number, nx: number, nz: number) {
+    const at = locate(block);
+    const rx = px - at[0], rz = pz - at[2];
+    let lever = this.levers.get(block);
+    if (lever === undefined) {
+      lever = 0;
+      const [width, , depth] = block.size;
+      for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) lever += Math.hypot(((i + 0.5) / 8 - 0.5) * width, ((j + 0.5) / 8 - 0.5) * depth) / 64;
+      this.levers.set(block, lever);
+    }
+    const c2 = lever * lever;
+    const mu = this.contactFriction(block);
+    const tx = -nz, tz = nx;
+    // The two edges of the friction cone, and how each moves the contact point (v + ω × r).
+    const lx = nx + mu * tx, lz = nz + mu * tz, lw = (rx * lz - rz * lx) / c2;
+    const qx = nx - mu * tx, qz = nz - mu * tz, qw = (rx * qz - rz * qx) / c2;
+    const lpx = lx - lw * rz, lpz = lz + lw * rx;
+    const qpx = qx - qw * rz, qpz = qz + qw * rx;
+    const span = lpx * qpz - lpz * qpx;
+    const out = this.twisted;
+    if ((lpx * vpz - lpz * vpx) * span >= 0 && (qpx * vpz - qpz * vpx) * -span >= 0) {
+      const d = c2 + rx * rx + rz * rz;
+      out.vx = ((c2 + rx * rx) * vpx + rx * rz * vpz) / d;
+      out.vz = (rx * rz * vpx + (c2 + rz * rz) * vpz) / d;
+      out.w = (rx * out.vz - rz * out.vx) / c2;
+    } else {
+      // Outside the cone on the side of the left edge when the pusher turns away from it.
+      const left = (lpx * vpz - lpz * vpx) * span < 0;
+      const ex = left ? lpx : qpx, ez = left ? lpz : qpz;
+      const k = (vpx * nx + vpz * nz) / (ex * nx + ez * nz || 1e-9);
+      out.vx = k * (left ? lx : qx);
+      out.vz = k * (left ? lz : qz);
+      out.w = k * (left ? lw : qw);
+    }
+    return out;
+  }
+
+  /**
+   * Turns `block` (and what rests on it, about its centre) by `delta` radians when nothing is in
+   * the way; `revert` puts it back. Returns whether it turned.
+   */
+  turn(block: Entity, delta: number, locate: Locate) {
+    if (!(Math.abs(delta) > 1e-9)) return false;
+    if (!this.batch) { this.saved.clear(); this.savedYaws.clear(); }
+    const dynamic = this.dynamics.get(block);
+    const cargo = dynamic && !dynamic.physics.carry ? NO_CARGO : this.cargo(block, locate);
+    const centre = locate(block);
+    const items = [block, ...cargo];
+    const before = items.map(item => [this.positions.get(item.id), this.yaws.get(item.id)] as const);
+    const keep = (item: Entity) => {
+      if (!this.saved.has(item.id)) this.saved.set(item.id, this.positions.get(item.id));
+      if (!this.savedYaws.has(item.id)) this.savedYaws.set(item.id, this.yaws.get(item.id));
+    };
+    keep(block);
+    this.setYaw(block, this.angle(block) + delta);
+    const c = Math.cos(delta), s = Math.sin(delta);
+    for (const item of cargo) {
+      keep(item);
+      const [x, y, z] = locate(item);
+      const dx = x - centre[0], dz = z - centre[2];
+      this.positions.set(item.id, [centre[0] + dx * c + dz * s, y, centre[2] - dx * s + dz * c]);
+      this.setYaw(item, this.angle(item) + delta);
+    }
+    const lifted: Position = [centre[0], centre[1] + BLOCK_STEP / 2, centre[2]];
+    if (this.meets(block, lifted, this.box(block)[1] - BLOCK_STEP, block, cargo, locate) ||
+        cargo.some(item => this.meets(item, locate(item), this.box(item)[1], block, cargo, locate))) {
+      // Only this turn is put back (inside a batch, the earlier moves stay).
+      items.forEach((item, index) => {
+        const [position, yaw] = before[index]!;
+        if (position) this.positions.set(item.id, position); else this.positions.delete(item.id);
+        if (yaw === undefined) { this.yaws.delete(item.id); this.boxes.delete(item.id); } else this.setYaw(item, yaw);
+      });
+      if (!this.batch) { this.saved.clear(); this.savedYaws.clear(); }
+      return false;
+    }
+    if (dynamic) this.wake(block);
+    return true;
+  }
+
+  /** Starts a push made of several moves (`slide`, `turn`): `revert` puts them all back. */
+  begin() {
+    this.saved.clear();
+    this.savedYaws.clear();
+    this.batch = true;
+  }
+
+  end() {
+    this.batch = false;
+  }
+
+  /**
+   * Whether `item` (a block, turned or not) with its centre at `at` and this height overlaps a solid
+   * other than the block and its cargo: exactly for turned boxes, along the axes otherwise.
+   */
+  private meets(item: Entity, at: Position, height: number, block: Entity, cargo: readonly Entity[], locate: Locate) {
+    const yaw = this.angle(item);
+    const [width, , depth] = item.size;
+    for (const entity of this.solids) {
+      if (entity === block || entity === item || (cargo.length > 0 && cargo.includes(entity))) continue;
+      const position = locate(entity);
+      const size = entity.size;
+      if (Math.abs(position[1] - at[1]) >= (size[1] + height) / 2 - EPSILON) continue;
+      const other = this.angle(entity);
+      if (yaw === 0 && other === 0) {
+        if (Math.abs(position[0] - at[0]) < (size[0] + width) / 2 - EPSILON && Math.abs(position[2] - at[2]) < (size[2] + depth) / 2 - EPSILON) return true;
+      } else if (boxesMeet(at[0], at[2], width / 2, depth / 2, yaw, position[0], position[2], size[0] / 2, size[2] / 2, other, undefined, EPSILON)) return true;
+    }
+    return false;
   }
 
   /**
@@ -293,7 +471,7 @@ export class PushBlocks {
       const dynamic = this.dynamics.get(block)!;
       const { physics } = dynamic;
       const at = locate(block);
-      const half = block.size[1] / 2;
+      const half = this.box(block)[1] / 2;
       const bottom = at[1] - half;
       // A block that follows slopes is lifted onto the surface under it (a lip's height at most).
       const floor = this.supportUnder(block, at, locate, physics.slide && velocity[1] === 0 ? BLOCK_STEP : 0, dynamic);
@@ -312,7 +490,7 @@ export class PushBlocks {
         } else drop = floor - bottom;
         const cargo = physics.carry ? this.cargo(block, locate) : NO_CARGO;
         const to: Position = [at[0], at[1] + drop, at[2]];
-        if (free(to, block.size)) {
+        if (free(to, this.box(block))) {
           this.positions.set(id, to);
           if (cargo.length) this.raise(cargo, drop, locate);
           moved = busy = true;
@@ -325,8 +503,8 @@ export class PushBlocks {
         if (physics.gravity && !slope && under && bottom - this.supportUnder(block, at, locate, 0, dynamic, CENTRE) > REST) {
           // Its centre is past the edge: it tips off, away from what still holds it.
           const base = locate(under);
-          const dx = (at[0] - base[0]) / under.size[0];
-          const dz = (at[2] - base[2]) / under.size[2];
+          const dx = (at[0] - base[0]) / this.box(under)[0];
+          const dz = (at[2] - base[2]) / this.box(under)[2];
           const axis = Math.abs(dx) >= Math.abs(dz) ? 0 : 2;
           const sign = Math.sign(axis === 0 ? dx : dz) || 1;
           if (velocity[axis] * sign < TIP_SPEED) velocity[axis] = sign * TIP_SPEED;
@@ -367,7 +545,7 @@ export class PushBlocks {
         }
         this.tests += this.solids.length;
         let done = this.slide(block, axis, step, locate, true);
-        if (done !== 0 && !free(locate(block), block.size)) {
+        if (done !== 0 && !free(locate(block), this.box(block))) {
           this.revert();
           done = 0;
         }
@@ -386,13 +564,13 @@ export class PushBlocks {
     while (queue.length) {
       const below = queue.shift()!;
       const at = locate(below);
-      const top = at[1] + below.size[1] / 2;
+      const top = at[1] + this.box(below)[1] / 2;
       for (const block of this.blocks) {
         if (block === base || found.includes(block)) continue;
         const position = locate(block);
-        if (Math.abs(position[1] - block.size[1] / 2 - top) > REST) continue;
-        if (Math.abs(position[0] - at[0]) >= (below.size[0] + block.size[0]) / 2 - EPSILON ||
-            Math.abs(position[2] - at[2]) >= (below.size[2] + block.size[2]) / 2 - EPSILON) continue;
+        if (Math.abs(position[1] - this.box(block)[1] / 2 - top) > REST) continue;
+        if (Math.abs(position[0] - at[0]) >= (this.box(below)[0] + this.box(block)[0]) / 2 - EPSILON ||
+            Math.abs(position[2] - at[2]) >= (this.box(below)[2] + this.box(block)[2]) / 2 - EPSILON) continue;
         found.push(block);
         queue.push(block);
       }
@@ -408,7 +586,7 @@ export class PushBlocks {
     const from = locate(block);
     const to: Position = [from[0] + dx, from[1], from[2] + dz];
     const others = this.solids.filter(entity => entity.id !== block.id);
-    if (!free(to, block.size) || others.some(entity => overlaps(to, block.size, locate(entity), entity.size))) return false;
+    if (!free(to, this.box(block)) || others.some(entity => overlaps(to, this.box(block), locate(entity), this.box(entity)))) return false;
     const dynamic = this.dynamics.get(block);
     to[1] = this.rest(block, to, from[1], locate, dynamic);
     this.positions.set(block.id, to);
@@ -438,12 +616,37 @@ export class PushBlocks {
    * contact: the solids are scanned in place (no filtered copy), the scratch boxes are reused.
    */
   slide(block: Entity, axis: 0 | 2, delta: number, locate: Locate, upToContact = false): number {
-    this.saved.clear();
+    if (!this.batch) { this.saved.clear(); this.savedYaws.clear(); }
     const dynamic = this.dynamics.get(block);
     // `physics.carry: false`: what is stacked on it stays behind, and is put down or falls after.
     const riders = this.cargo(block, locate);
     const cargo = dynamic && !dynamic.physics.carry ? NO_CARGO : riders;
     const from = locate(block);
+    if (this.yaws.size) {
+      // A block has pivoted (ADR 0151): exact tests of the turned boxes where the move ends (a tick
+      // moves a block 1.5 cm at most); up to contact, the farthest free place by halving the gap.
+      const clear = (move: number) => {
+        const lifted: Position = [from[0], from[1] + BLOCK_STEP / 2, from[2]];
+        lifted[axis] += move;
+        if (this.meets(block, lifted, this.box(block)[1] - BLOCK_STEP, block, cargo, locate)) return false;
+        for (const item of cargo) {
+          const at: Position = [...locate(item)];
+          at[axis] += move;
+          if (this.meets(item, at, this.box(item)[1], block, cargo, locate)) return false;
+        }
+        return true;
+      };
+      if (!clear(delta)) {
+        if (!upToContact) return 0;
+        let free = 0;
+        for (let step = 0, blocked = delta; step < SEARCH; step++) {
+          const middle = (free + blocked) / 2;
+          if (clear(middle)) free = middle; else blocked = middle;
+        }
+        delta = free;
+      }
+      if (!(Math.abs(delta) > EPSILON)) return 0;
+    } else {
     // Up to contact (a push by driving): as far as the nearest solid in the way, short of touching it.
     if (upToContact) delta = Math.sign(delta) * Math.min(Math.abs(delta), this.room(block, block, cargo, axis, delta, locate, BLOCK_STEP),
       ...cargo.map(item => this.room(item, block, cargo, axis, delta, locate, 0)));
@@ -453,24 +656,27 @@ export class PushBlocks {
     const swept = this.swept;
     center[0] = from[0]; center[1] = from[1] + BLOCK_STEP / 2; center[2] = from[2];
     center[axis] += delta / 2;
-    swept[0] = block.size[0]; swept[1] = block.size[1] - BLOCK_STEP; swept[2] = block.size[2];
+    swept[0] = this.box(block)[0]; swept[1] = this.box(block)[1] - BLOCK_STEP; swept[2] = this.box(block)[2];
     swept[axis] += Math.abs(delta);
     if (this.blocked(center, swept, block, cargo, locate)) return 0;
     for (const item of cargo) {
       const at = locate(item);
       center[0] = at[0]; center[1] = at[1]; center[2] = at[2];
       center[axis] += delta / 2;
-      swept[0] = item.size[0]; swept[1] = item.size[1]; swept[2] = item.size[2];
+      swept[0] = this.box(item)[0]; swept[1] = this.box(item)[1]; swept[2] = this.box(item)[2];
       swept[axis] += Math.abs(delta);
       if (this.blocked(center, swept, block, cargo, locate)) return 0;
+    }
     }
     const to: Position = [from[0], from[1], from[2]];
     to[axis] += delta;
     // Onto a lip, or off a ledge: the block rests on the highest solid under it (or the floor).
     to[1] = this.rest(block, to, from[1], locate, dynamic);
     const rise = to[1] - from[1];
-    this.saved.set(block.id, this.positions.get(block.id));
-    for (const item of cargo) this.saved.set(item.id, this.positions.get(item.id));
+    const before = cargo.map(item => this.positions.get(item.id));
+    const own = this.positions.get(block.id);
+    if (!this.saved.has(block.id)) this.saved.set(block.id, own);
+    for (const item of cargo) if (!this.saved.has(item.id)) this.saved.set(item.id, this.positions.get(item.id));
     const moved: Position[] = cargo.map(item => {
       const at = locate(item);
       const next: Position = [at[0], at[1] + rise, at[2]];
@@ -479,9 +685,13 @@ export class PushBlocks {
     });
     this.positions.set(block.id, to);
     cargo.forEach((item, index) => this.positions.set(item.id, moved[index]!));
-    if (this.blocked(to, block.size, block, cargo, locate) ||
-        cargo.some((item, index) => this.blocked(moved[index]!, item.size, block, cargo, locate))) {
-      this.revert();
+    if (this.yaws.size
+      ? this.meets(block, to, this.box(block)[1], block, cargo, locate) || cargo.some((item, index) => this.meets(item, moved[index]!, this.box(item)[1], block, cargo, locate))
+      : this.blocked(to, this.box(block), block, cargo, locate) || cargo.some((item, index) => this.blocked(moved[index]!, this.box(item), block, cargo, locate))) {
+      // Only this move is put back (inside a batch, the earlier ones stay).
+      if (own) this.positions.set(block.id, own); else this.positions.delete(block.id);
+      cargo.forEach((item, index) => { const at = before[index]; if (at) this.positions.set(item.id, at); else this.positions.delete(item.id); });
+      if (!this.batch) this.saved.clear();
       return 0;
     }
     if (dynamic) this.wake(block);
@@ -494,8 +704,8 @@ export class PushBlocks {
           continue;
         }
         const at = locate(rider);
-        this.saved.set(rider.id, this.positions.get(rider.id));
-        this.positions.set(rider.id, [at[0], this.supportUnder(rider, at, locate, 0, riderDynamic) + rider.size[1] / 2, at[2]]);
+        if (!this.saved.has(rider.id)) this.saved.set(rider.id, this.positions.get(rider.id));
+        this.positions.set(rider.id, [at[0], this.supportUnder(rider, at, locate, 0, riderDynamic) + this.box(rider)[1] / 2, at[2]]);
       }
     } else if (this.dynamics.size) for (const item of cargo) this.wake(item);
     return delta;
@@ -513,14 +723,14 @@ export class PushBlocks {
     const swept = this.swept;
     center[0] = at[0]; center[1] = at[1] + lip / 2; center[2] = at[2];
     center[axis] += delta / 2;
-    swept[0] = item.size[0]; swept[1] = item.size[1] - lip; swept[2] = item.size[2];
+    swept[0] = this.box(item)[0]; swept[1] = this.box(item)[1] - lip; swept[2] = this.box(item)[2];
     swept[axis] += Math.abs(delta);
     let room = Math.abs(delta);
     for (const entity of this.solids) {
       if (entity === block || (cargo.length > 0 && cargo.includes(entity))) continue;
       const position = locate(entity);
-      if (!overlaps(center, swept, position, entity.size)) continue;
-      const gap = sign * (position[axis] - at[axis]) - (entity.size[axis] + item.size[axis]) / 2;
+      if (!overlaps(center, swept, position, this.box(entity))) continue;
+      const gap = sign * (position[axis] - at[axis]) - (this.box(entity)[axis] + this.box(item)[axis]) / 2;
       room = Math.min(room, Math.max(0, gap - CONTACT));
     }
     return room;
@@ -532,14 +742,19 @@ export class PushBlocks {
       if (position) this.positions.set(id, position);
       else this.positions.delete(id);
     }
+    for (const [id, yaw] of this.savedYaws) {
+      const block = this.blocks.find(candidate => candidate.id === id)!;
+      if (yaw === undefined) { this.yaws.delete(id); this.boxes.delete(id); } else this.setYaw(block, yaw);
+    }
     this.saved.clear();
+    this.savedYaws.clear();
   }
 
   /** Whether the box overlaps a solid other than the block and its cargo. */
   private blocked(at: Position, size: Position, block: Entity, cargo: readonly Entity[], locate: Locate) {
     for (const entity of this.solids) {
       if (entity === block || (cargo.length > 0 && cargo.includes(entity))) continue;
-      if (overlaps(at, size, locate(entity), entity.size)) return true;
+      if (overlaps(at, size, locate(entity), this.box(entity))) return true;
     }
     return false;
   }

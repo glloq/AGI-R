@@ -1,3 +1,4 @@
+import { DEFAULT_LAMP_POWER, type LampPower } from './lighting';
 import type { Room } from '../content/room';
 import { DEFAULT_ROBOT_MODE, robotModeIds, type RobotModeId } from '../content/robot-modes';
 import { robotDimensions } from './robot';
@@ -20,6 +21,13 @@ export function clampAim([yaw, pitch, roll]: readonly number[]): Aim {
 }
 
 /**
+ * The folded head of the compact tank (ADR 0150): the telescopic neck retracted and folded 90°
+ * forwards, the head lying on the front of the tank. It looks down about 30°, up about 85° and
+ * only 12° to either side; it does not lean.
+ */
+export const FOLDED_AIM = { yaw: Math.PI / 15, pitch: Math.PI * 85 / 180, roll: 0, down: Math.PI / 6 } as const;
+
+/**
  * Neck lift of the humanoid mode (ADR 0092): the eyes at table height (0.34 + 0.42 = 0.76 m), the
  * robot 0.80 m tall. Until the humanoid model exists, the telescopic neck carries the head there.
  */
@@ -28,8 +36,17 @@ export const HUMANOID_LIFT = 0.42;
 export interface RobotModeProfile {
   /** Neck travel allowed in this mode, and where the neck goes when the robot takes it. */
   readonly neck: { readonly min: number; readonly max: number; readonly rest: number };
-  /** Head aim limits (radians); 0: that axis is locked straight. */
-  readonly aim: { readonly yaw: number; readonly pitch: number; readonly roll: number };
+  /**
+   * Head aim limits (radians); 0: that axis is locked straight. `pitch` bounds looking up, and
+   * looking down too unless `down` bounds it apart (the folded head, ADR 0150).
+   */
+  readonly aim: { readonly yaw: number; readonly pitch: number; readonly roll: number; readonly down?: number };
+  /**
+   * The head folded down on the front of the tank (compact, ADR 0150): the robot view only, the
+   * eye `ahead` metres in front of the centre of the robot (0: the head above the centre).
+   */
+  readonly folded: boolean;
+  readonly ahead: number;
   /** How the mode carries its weight (ADR 0132). None of it changes a drive on level concrete. */
   readonly drive: RobotDriveProfile;
 }
@@ -57,25 +74,31 @@ export interface RobotDriveProfile {
 }
 
 /**
- * What each robot mode changes in the World (ADR 0092). Compact: the head sunk into the chassis
- * (lowest neck, fixed), in the robot view the camera only tilts. Tall: the tank as before the
+ * What each robot mode changes in the World (ADR 0092). Compact: the head folded down on the front
+ * of the tank (lowest neck, fixed, ADR 0150), seen only from the robot view. Tall: the tank as before the
  * modes. Humanoid: the eyes at table height (fixed neck). The drive is the same in every mode.
  */
 export const ROBOT_MODES: Readonly<Record<RobotModeId, RobotModeProfile>> = {
-  compact: { neck: { min: HEAD.min, max: HEAD.min, rest: HEAD.min }, aim: { yaw: 0, pitch: AIM.pitch, roll: 0 },
+  compact: { neck: { min: HEAD.min, max: HEAD.min, rest: HEAD.min }, aim: FOLDED_AIM, folded: true, ahead: 0.17,
     drive: { cog: 0.12, grip: 1.15, climb: 0.45, push: 60, lead: 0.03, tip: 0.5, lean: 0.6 } },
-  tall: { neck: { min: HEAD.min, max: HEAD.max, rest: 0 }, aim: AIM,
+  tall: { neck: { min: HEAD.min, max: HEAD.max, rest: 0 }, aim: AIM, folded: false, ahead: 0,
     drive: { cog: 0.2, grip: 1, climb: 0.6, push: 40, lead: 0.06, tip: 0.35, lean: 1 } },
-  humanoid: { neck: { min: HUMANOID_LIFT, max: HUMANOID_LIFT, rest: HUMANOID_LIFT }, aim: AIM,
+  humanoid: { neck: { min: HUMANOID_LIFT, max: HUMANOID_LIFT, rest: HUMANOID_LIFT }, aim: AIM, folded: false, ahead: 0,
     drive: { cog: 0.38, grip: 0.85, climb: 0.9, push: 25, lead: 0.12, tip: 0.22, lean: 1.5 } },
 };
 
+/** Bounds of the head aim of a mode, per axis: [min, max] in radians. */
+export function aimRange(mode: RobotModeId) {
+  const { yaw, pitch, roll, down = pitch } = ROBOT_MODES[mode].aim;
+  return { yaw: [-yaw, yaw], pitch: [-down, pitch], roll: [-roll, roll] } as const;
+}
+
 /** An aim within the limits of a mode, rounded to the millirad. */
 export function clampAimFor(mode: RobotModeId, aim: readonly number[]): Aim {
-  const limits = ROBOT_MODES[mode].aim;
-  const [yaw, pitch, roll] = clampAim(aim);
-  const limit = (value: number, max: number) => Math.round(Math.max(-max, Math.min(max, value)) * 1000) / 1000;
-  return [limit(yaw, limits.yaw), limit(pitch, limits.pitch), limit(roll, limits.roll)];
+  const range = aimRange(mode);
+  const limit = (value: number | undefined, [min, max]: readonly [number, number]) =>
+    Math.round(Math.max(min, Math.min(max, Number.isFinite(value) ? value! : 0)) * 1000) / 1000;
+  return [limit(aim[0], range.yaw), limit(aim[1], range.pitch), limit(aim[2], range.roll)];
 }
 
 export type BatteryConfig = NonNullable<Room['battery']>;
@@ -83,6 +106,8 @@ export type BatteryConfig = NonNullable<Room['battery']>;
 export interface BodyState {
   head: number;
   lamp: boolean;
+  /** Power of the head lamp (GR-10, `LAMP_POWERS`); absent: normal. */
+  lampPower?: LampPower;
   /** Head aim (yaw, pitch, roll); absent in older snapshots (the rest aim). */
   aim?: Aim;
   /** Robot mode (v44, ADR 0092); absent: the tall tank (older snapshots, or that mode now). */
@@ -98,6 +123,8 @@ export interface BodyState {
 export class RobotBody {
   head = 0;
   lamp = false;
+  /** Power of the head lamp chosen by the player (GR-10). */
+  lampPower: LampPower = DEFAULT_LAMP_POWER;
   aim: Aim = [...REST_AIM];
   mode: RobotModeId = DEFAULT_ROBOT_MODE;
   charge: number | null;
@@ -129,7 +156,7 @@ export class RobotBody {
   }
 
   get state(): BodyState {
-    return { head: this.head, lamp: this.lamp, charge: this.charge, aim: [...this.aim], ...(this.mode !== DEFAULT_ROBOT_MODE ? { mode: this.mode } : {}) };
+    return { head: this.head, lamp: this.lamp, charge: this.charge, aim: [...this.aim], ...(this.mode !== DEFAULT_ROBOT_MODE ? { mode: this.mode } : {}), ...(this.lampPower !== DEFAULT_LAMP_POWER ? { lampPower: this.lampPower } : {}) };
   }
 
   restore(state: BodyState) {
@@ -144,6 +171,7 @@ export class RobotBody {
     this.mode = mode;
     this.head = state.head;
     this.lamp = state.lamp;
+    this.lampPower = state.lampPower ?? DEFAULT_LAMP_POWER;
     this.aim = clampAimFor(mode, aim);
     this.charge = state.charge;
     return true;

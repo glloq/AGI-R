@@ -121,7 +121,7 @@ const faceEvents = [
 ] as const;
 
 /**
- * « Visage » (TF-2, docs/69): an animated preview, what the face does at each event of the program
+ * « Visage » (TF-2, docs/71): an animated preview, what the face does at each event of the program
  * (an expression or a gesture), and the gestures it plays by itself at rest, drawn at random in the
  * author's list about every N seconds. Each choice plays in the preview.
  */

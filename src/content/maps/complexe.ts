@@ -1,7 +1,7 @@
 import { setAmbiance } from '../ambiance';
 import { animationPresets } from '../animation/presets';
 import { ROOM_THEMES, type RoomLightMode, type RoomTheme } from '../floor-plan-data';
-import type { Entity, FloorPlanInput, Room } from '../room';
+import { ROOM_LIMITS, type Entity, type FloorPlanInput, type Room } from '../room';
 import { roomSchema } from '../room-migrations';
 import type { RouteData } from '../room';
 import type { TubePoint } from '../route-schema';
@@ -19,6 +19,16 @@ const room = (id: string, label: string, [x, z, width, depth]: Rect, theme: Room
   floor: ROOM_THEMES[theme].floor, ceiling: ROOM_THEMES[theme].ceiling, walls: ROOM_THEMES[theme].walls,
   ...(light ? { light } : {}), ...extra,
 });
+
+/** The six rooms of the plan, each in its light mode (EX-1). */
+const ROOMS = [
+  room('accueil', 'Accueil', [-8, -3, 8, 7], 'office', 'warm'),
+  room('couloir', 'Couloir technique', [0, -3, 12, 3], 'technical', 'cold'),
+  room('serveurs', 'Salle serveurs', [0, -9, 6, 6], 'technical', 'dim', { raise: RAISE }),
+  room('chaufferie', 'Chaufferie', [6, -9, 6, 6], 'storage', 'emergency'),
+  room('reserve', 'Réserve noire', [0, 0, 6, 5], 'storage', 'dark'),
+  room('sas', 'Sas de sortie', [6, 0, 6, 4], 'technical', 'cold'),
+];
 
 /** Code painted on the floor of the dark storeroom, read with the robot's lamp. */
 export const COMPLEXE_CODE = '4127';
@@ -43,14 +53,7 @@ export function complexePlan(): FloorPlanInput {
   return {
     version: 1, height: HEIGHT, wall: WALL,
     ambience: { level: 0.8, shadows: false },
-    rooms: [
-      room('accueil', 'Accueil', [-8, -3, 8, 7], 'office', 'warm'),
-      room('couloir', 'Couloir technique', [0, -3, 12, 3], 'technical', 'cold'),
-      room('serveurs', 'Salle serveurs', [0, -9, 6, 6], 'technical', 'dim', { raise: RAISE }),
-      room('chaufferie', 'Chaufferie', [6, -9, 6, 6], 'storage', 'emergency'),
-      room('reserve', 'Réserve noire', [0, 0, 6, 5], 'storage', 'dark'),
-      room('sas', 'Sas de sortie', [6, 0, 6, 4], 'technical', 'cold'),
-    ],
+    rooms: [...ROOMS],
     doors: [
       { id: 'porte-couloir', x: 0, z: -1.5, kind: 'door', auto: false, look: 'office' },
       { id: 'passage-serveurs', x: 3, z: -3, kind: 'passage', width: 1.2, height: 2.1 },
@@ -88,6 +91,84 @@ const on = {
   west: (y: number, z: number, wall: number, r: number): TubePoint => [wall + WALL / 2 + r, y, z, 1],
   east: (y: number, z: number, wall: number, r: number): TubePoint => [wall - WALL / 2 - r, y, z, 2],
 };
+
+/**
+ * Posters on every wall of every room (greg, 2026-12-09): a load test of the whole map, at the
+ * load greg aims at for the Quality profile at 20 FPS (half of the 103 that slowed it at 30 FPS).
+ * Spread evenly over the free spots (one every `POSTER_STEP` m along each wall, at eye height,
+ * kept clear of doors, ducts, cables coming down a wall, boards and switches). Each shows an
+ * AGI-R poster of the game's library drawn at random (seeded: the map never changes), sized to
+ * its picture: the atlas reduces each to the size it shows in the world.
+ */
+const POSTER_STEP = 0.8;
+const POSTER_COUNT = 51;
+const POSTER_WIDTH = 0.6;
+/** The library's posters (src/content/images/posters.json, `img-poster-…`): square ones, then upright ones (≈ 3:4). */
+const SQUARE_POSTERS = ['agir-adapter', 'agir-balance', 'agir-boite-idee', 'agir-cables', 'agir-cadence-jaune', 'agir-cap', 'agir-chemin',
+  'agir-cible', 'agir-controle', 'agir-couleur', 'agir-discipline', 'agir-donees', 'agir-eco', 'agir-energie', 'agir-engrenages-1',
+  'agir-engrenages-2', 'agir-equilibre', 'agir-idee', 'agir-interupteurs', 'agir-labyrinth', 'agir-leviers', 'agir-logique-2',
+  'agir-logique-3', 'agir-logique', 'agir-loin', 'agir-maint-zone', 'agir-pause', 'agir-performances', 'agir-plan', 'agir-porte',
+  'agir-prisme', 'agir-qualite', 'agir-recharger-jaune-2', 'agir-recharger-jaune-3', 'agir-reseau', 'agir-style-elec', 'agir-vite-2',
+  'agir-vite', 'agir-z-jaune', 'collectif', 'effort', 'energie', 'pause'];
+const UPRIGHT_POSTERS = ['agir-engrenages', 'agir-maint-rouge', 'agir-recharger', 'agir-sourir', 'agir-style-1', 'agir-style-10',
+  'agir-style-2', 'agir-style-3', 'agir-style-4', 'agir-style-5', 'agir-style-6', 'agir-style-7', 'agir-style-8', 'agir-style-9',
+  'agir-style-rouge-1', 'agir-style-rouge-2', 'agir-z'];
+/** Spots of a wall where nothing is hung: centre on the ground and half length along the wall. */
+const POSTER_CLEAR: readonly [number, number, number][] = [
+  [0, -1.5, 1], [3, -3, 1.1], [9, -3, 1], [9, 0, 1.1], [4.5, 0, 1],
+  [-7.4, 3.5, 1.1], [0.6, 4.5, 1.1], [-4.5, 3.92, 1.3], [-0.6, -2.905, 0.6],
+  [5.905, -4.6, 0.6], [5.92, -6.5, 1], [6, -5.2, 0.6], [6, -3.6, 0.6], [8.5, -8.92, 1.2], [9, -0.12, 0.6],
+  [6, -8.2, 0.5], [6, -4, 0.5], [6, -6.1, 0.5],
+];
+/** Objects left free under the limit of a level, so an author can still add to Complexe in the Lab. */
+const POSTER_MARGIN = 8;
+/** Up to `most` posters, spread evenly over every free spot of every wall. */
+function posters(most: number): Entity[] {
+  const list: Entity[] = [];
+  const free = (x: number, z: number) => POSTER_CLEAR.every(([cx, cz, r]) => Math.hypot(x - cx, z - cz) > r);
+  const face = WALL / 2 + 0.006;
+  for (const item of ROOMS) {
+    const { id, x: x0, z: z0, width, depth } = item;
+    const base = 'raise' in item ? Number(item.raise) : 0;
+    const walls: [number, number, number, number, '+x' | '-x' | '+z' | '-z'][] = [
+      [x0, z0 + face, x0 + width, z0 + face, '+z'], [x0, z0 + depth - face, x0 + width, z0 + depth - face, '-z'],
+      [x0 + face, z0, x0 + face, z0 + depth, '+x'], [x0 + width - face, z0, x0 + width - face, z0 + depth, '-x'],
+    ];
+    for (const [ax, az, bx, bz, facing] of walls) {
+      const length = Math.hypot(bx - ax, bz - az);
+      const count = Math.floor((length - 1) / POSTER_STEP);
+      for (let n = 0; n < count; n++) {
+        const t = (length - (count - 1) * POSTER_STEP) / 2 + n * POSTER_STEP;
+        const x = ax + (bx - ax) * t / length;
+        const z = az + (bz - az) * t / length;
+        if (!free(x, z)) continue;
+        list.push({
+          id: `affiche-${id}`, label: 'Affiche', position: [x, base + 1.45, z], size: [0, 0, 0], color: '#ffffff', solid: false,
+          mechanism: { type: 'decal', facing, content: 'texture', frame: 'none', clue: false, reveal: 'always' },
+        } as Entity);
+      }
+    }
+  }
+  const keep = Math.max(0, Math.min(most, list.length));
+  // Every picture of the library once, in a shuffled order (seeded), before any comes back.
+  const all = [...SQUARE_POSTERS, ...UPRIGHT_POSTERS];
+  let seed = 4127;
+  for (let i = all.length - 1; i > 0; i--) {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    const j = Math.floor(seed / 65536) % (i + 1);
+    [all[i], all[j]] = [all[j]!, all[i]!];
+  }
+  return Array.from({ length: keep }, (_, n) => {
+    const poster = list[Math.floor(n * list.length / keep)]!;
+    const name = all[n % all.length]!;
+    const height = UPRIGHT_POSTERS.includes(name) ? 0.8 : POSTER_WIDTH;
+    const across = poster.mechanism?.type === 'decal' && poster.mechanism.facing[1] === 'x';
+    return {
+      ...poster, id: `${poster.id}-${n + 1}`, size: across ? [0.01, height, POSTER_WIDTH] : [POSTER_WIDTH, height, 0.01],
+      mechanism: { ...poster.mechanism!, texture: `img-poster-${name}` },
+    } as Entity;
+  });
+}
 
 /** Floor lines: the way through the corridor, hazard round the boiler, stop line, exit. */
 function floorLines(): RouteData[] {
@@ -196,6 +277,7 @@ export function complexeRoom(): Room {
         mechanism: { type: 'terminal', prompt: 'Code de sortie ?', answers: [COMPLEXE_CODE], hint: 'La réserve noire : allumez la lampe et regardez le sol.' },
       });
       put('exit', 'sortie', 'Trappe de sortie', [11, 3.2], { model: 'exit-hatch', mechanism: { type: 'exit', locked: true } });
+      add(...posters(Math.min(POSTER_COUNT, ROOM_LIMITS.entities - structure.entities.length - entities.length - POSTER_MARGIN)));
       return entities;
     },
     links: [

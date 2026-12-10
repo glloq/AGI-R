@@ -8,7 +8,7 @@ import { loadingMode, reportBoot } from '../loading/browser';
 import { firstPhotoSurface, photoFrame, robotSight } from '../runtime/photo-sight';
 import { jumpPower } from '../runtime/terrain';
 import { floorLines, hasFloorLines, loadFloorLines } from '../rendering/floor-lines-loader';
-import { AIM, clampAimFor, REST_AIM, ROBOT_MODES } from '../runtime/robot-body';
+import { AIM, aimRange, clampAimFor, REST_AIM, ROBOT_MODES } from '../runtime/robot-body';
 import { RobotPhoto, type DiskRecord } from '../rendering/robot-photo';
 import { announcementNote, diskNote, Notebook, photoNote, readingNote, terminalNotes } from '../runtime/notebook';
 import { mountAnnouncementHud } from './announcement-hud';
@@ -25,6 +25,7 @@ import { controlKey } from './controls';
 import { adjustOrbit, defaultOrbit, EDITOR_LIMITS, interiorReach, orbitDirection, placeOrbit, type Orbit } from '../runtime/orbit-camera';
 import { robotDimensions } from '../runtime/robot';
 import { World } from '../runtime/world';
+import { LAMP_POWERS, lampPower, type LampPower } from '../runtime/lighting';
 import type { AnimationEngine, CameraPose } from '../runtime/animation/engine';
 import { capsuleIntroCamera, insideCapsule } from '../content/capsule';
 
@@ -40,7 +41,8 @@ import { View, type EditLight } from '../rendering/view';
 import type { DebugLayers } from '../rendering/debug-layers';
 import { metricsLine, statusLine } from './session-hud';
 import { capturePhoto } from './session-photo';
-import { LENS, mountRobotViewHud } from './robot-view-hud';
+import { controlPresence, LENS, mountRobotViewHud } from './robot-view-hud';
+import type { mountKeyHints } from './key-hints-hud';
 import { mountCapabilityHud } from './capability-hud';
 import { mountRobotModeHud } from './robot-mode-hud';
 import { robotModeRefusal, type RobotModeId } from '../content/robot-modes';
@@ -96,6 +98,8 @@ export function startSession(
     onInterval?: (interval: number | undefined, rate: number, floor: boolean) => void;
     /** Studio test: R-01 starts here instead of the room's start (`World.placeRobot`, heading in radians). */
     start?: { readonly x: number; readonly z: number; readonly heading: number };
+    /** The graphics profile shown first (OP-5): the view is built in it, not in « Normal » first. */
+    profile?: string;
   } = {},
 ) {
   const loadingStarted = performance.now();
@@ -143,7 +147,7 @@ export function startSession(
   const { signal } = controller;
   // Pictures (bundled images, imported textures) load only when a room actually uses one.
   const view = new View(host, world, photo, model, options.kit, id => import('../loading/pictures').then(pictures => pictures.pictureImage(id)),
-    options.editable);
+    options.editable, options.profile === undefined ? undefined : graphicsProfileOf(options.profile));
   // Floor lines (docs/54): their module on demand. The game loads it before the visit (`player.ts`);
   // elsewhere a room with lines draws them as soon as it arrives, a frame or two later.
   if (hasFloorLines(world.room) && !floorLines()) {
@@ -166,8 +170,11 @@ export function startSession(
   let binoculars = false;
   let drag: { x: number; y: number; pan?: boolean; startX: number; startY: number } | undefined;
   let firstPerson = false;
-  /** In a ventilation duct (PL-10): the view to go back to on leaving it; undefined outside. */
-  let ductView: boolean | undefined;
+  /**
+   * The robot view held (a ventilation duct, PL-10; the folded head of the compact tank or a start
+   * capsule open only at the front, ADR 0150): the view to go back to after; undefined otherwise.
+   */
+  let heldView: boolean | undefined;
   /**
    * Head aim asked for (yaw, pitch, roll): the robot view drags it, the third-person camera sets
    * its yaw. The head turns towards it tick by tick (an `aim` action, replayable); camera, lamp
@@ -194,6 +201,10 @@ export function startSession(
   // Robot view controls and the two photo slots (last photo, photo memory).
   const pictures = { last: '', memory: '', lastRevision: -1, memoryCanvas: undefined as HTMLCanvasElement | undefined };
   const announcementHud = mountAnnouncementHud(host);
+  // PC keys of the robot view: loaded at the first robot view, then written when their list changes.
+  let keyHintsHud: ReturnType<typeof mountKeyHints> | undefined;
+  let keyHintsLoading = false;
+  let keyHintsKey = '';
   const robotHud = mountRobotViewHud(host, {
     shoot: () => { if (firstPerson && readyToSimulate() && !paused && allowed('camera')) capturePending = true; },
     zoom: fov => { if (allowed('zoom')) viewZoom = clamp(fov, LENS.min, LENS.max); },
@@ -212,7 +223,7 @@ export function startSession(
       // Only the choice of floppy: a blank one has no photo to project yet (the change is all or nothing).
       if (next) queue.push({ type: 'projector', disk: next });
     },
-  });
+  }, () => wake());
   // Jump charge gauge: shown while Space is held.
   const chargeGauge = Object.assign(document.createElement('span'), { className: 'jump-charge', hidden: true });
   chargeGauge.setAttribute('aria-hidden', 'true');
@@ -629,6 +640,8 @@ export function startSession(
     expose('capabilities', capabilityHud.describe());
   });
   /** In use on the session's side; `flush` delivers the changes at once (an input, not a tick). */
+  /** How a capability's control shows in the robot view (hidden, locked or usable). */
+  const presence = (id: CapabilityId) => controlPresence(capabilities.status(id), capabilities.isKnown(id), capabilities.isDefault(id));
   function presentActivity(flush = true) {
     capabilities.setActive('camera', firstPerson);
     capabilities.setActive('zoom', binoculars || (firstPerson && viewZoom < DEFAULT_VIEW_ZOOM));
@@ -760,6 +773,11 @@ export function startSession(
     // R-01 has driven out of it; then the usual camera, behind R-01, takes over for good.
     const start = world.capsules.start;
     if (!start || introDone) return undefined;
+    // A capsule open only at the front: R-01 leaves it seen through its own eyes (ADR 0150).
+    if (start.mechanism?.type === 'capsule' && start.mechanism.opening === 'facade') {
+      introDone = true;
+      return undefined;
+    }
     if (!world.capsules.starting && !insideCapsule(start, world.player)) {
       introDone = true;
       return undefined;
@@ -789,10 +807,10 @@ export function startSession(
   const chargeSeconds = () => (charging ? charging.ticks / 30 : 0);
   /** Robot view: turns the head (within its limits) by `yaw` and `pitch` radians. */
   function turnHead(yaw: number, pitch: number) {
-    // The mode bounds the head: compact, the camera only tilts up and down (ADR 0092).
-    const limits = ROBOT_MODES[world.body.mode].aim;
-    aimGoal[0] = clamp(aimGoal[0] + yaw, -limits.yaw, limits.yaw);
-    aimGoal[1] = clamp(aimGoal[1] + pitch, -limits.pitch, limits.pitch);
+    // The mode bounds the head (ADR 0092): folded (compact), 30° down, 85° up, 12° aside (ADR 0150).
+    const range = aimRange(world.body.mode);
+    aimGoal[0] = clamp(aimGoal[0] + yaw, ...range.yaw);
+    aimGoal[1] = clamp(aimGoal[1] + pitch, ...range.pitch);
   }
   /** Leans the head by one step to the left (−1) or the right (1), or straightens it (0). */
   function leanHead(direction: -1 | 0 | 1) {
@@ -874,6 +892,9 @@ export function startSession(
               : undefined;
       if (needs && (result === false || result === 'blocked') && !world.can(needs)) allowed(needs);
       else if (result === true || result === 'picked' || result === 'placed' || result === 'accepted') capabilityNotice = '';
+      if (action.type === 'lamp-power' && result === true) {
+        capabilityNotice = ` · Lampe ${lampPower(action.power).label} (${lampPower(action.power).range} m)`;
+      }
       if (action.type === 'grip') {
         gripNotice = result === 'blocked' && !world.can('gripper') ? ''
           : result === 'blocked' ? ' · Pince : emplacement bloqué'
@@ -896,20 +917,22 @@ export function startSession(
         else if (sounds.play(cue.cue)) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
       }
     }
-    // A ventilation duct holds the robot view (PL-10); leaving it gives back the view of before.
-    if (world.inDuct && ductView === undefined) {
-      ductView = firstPerson;
+    // A ventilation duct (PL-10), the folded head or a front-opening start capsule (ADR 0150)
+    // hold the robot view; once none does, the view of before comes back.
+    const hold = world.inDuct || ROBOT_MODES[world.body.mode].folded || world.capsuleView;
+    if (hold && heldView === undefined) {
+      heldView = firstPerson;
       setFirstPerson(true);
-    } else if (!world.inDuct && ductView !== undefined) {
-      const back = ductView;
-      ductView = undefined;
+    } else if (!hold && heldView !== undefined) {
+      const back = heldView;
+      heldView = undefined;
       setFirstPerson(back);
     }
     if (world.body.mode !== (aimMode ??= world.body.mode)) {
       // A new mode: the head goal keeps within its limits (compact: straight ahead, no lean).
       aimMode = world.body.mode;
-      const limits = ROBOT_MODES[aimMode].aim;
-      aimGoal.splice(0, 3, clamp(aimGoal[0], -limits.yaw, limits.yaw), clamp(aimGoal[1], -limits.pitch, limits.pitch), clamp(aimGoal[2], -limits.roll, limits.roll));
+      const range = aimRange(aimMode);
+      aimGoal.splice(0, 3, clamp(aimGoal[0], ...range.yaw), clamp(aimGoal[1], ...range.pitch), clamp(aimGoal[2], ...range.roll));
       presentMode();
     }
     // Sounds the reactions asked for (docs/45), heard the same way.
@@ -1147,6 +1170,7 @@ export function startSession(
       }
       expose('viewZoom', String(viewZoom));
       expose('robotLamp', world.body.lamp ? 'on' : 'off');
+      expose('lampPower', lampPower(world.body.lampPower).id);
       exposeNumbers('headHeight', () => world.body.head.toFixed(2), world.body.head);
       if (world.room.battery) exposeNumbers('battery', () => world.body.level.toFixed(3), world.body.level);
       else expose('battery', 'none');
@@ -1186,14 +1210,35 @@ export function startSession(
       robotHud.update({
         firstPerson, frame: photoFrame(size.width, size.height), zoom: viewZoom, projecting: projector.on,
         last: pictures.last || undefined, memory: pictures.memory || undefined, selected: photo.selected,
-        canMemorize: projector.canMemorize, roll: world.body.aim[2], keystone: projector.keystone, flip: projector.flip,
+        canMemorize: projector.canMemorize, keystone: projector.keystone, flip: projector.flip,
         disk: activeDisk ? {
           label: world.room.entities.find(entity => entity.id === activeDisk)?.label ?? activeDisk,
           index: projector.carriedDisks.indexOf(activeDisk), count: projector.carriedDisks.length, protected: !projector.canMemorize,
         } : undefined,
         undo: { last: projector.last?.previous !== undefined, memory: projector.memory?.previous !== undefined && projector.canMemorize },
-        camera: world.can('camera'), zoomable: world.can('zoom'), projector: world.can('projector'),
+        camera: presence('camera'), zoomable: presence('zoom'), projector: presence('projector'),
+        aim: world.body.aim, limits: ROBOT_MODES[world.body.mode].aim,
       });
+      // The PC keys in the lower corners (robot view): rebuilt only when what they list changes.
+      const mode = ROBOT_MODES[world.body.mode];
+      const hintSource = {
+        modes: world.robotModes.length > 1, neck: mode.neck.min !== mode.neck.max, turn: mode.aim.yaw > 0, lean: mode.aim.roll > 0,
+        can: (id: CapabilityId) => presence(id) === 'ready', photo: Boolean(pictures.last || pictures.memory),
+      };
+      const hintKey = firstPerson ? [hintSource.modes, hintSource.neck, hintSource.turn, hintSource.lean, hintSource.photo, ...(['camera', 'zoom', 'projector', 'lamp', 'gripper', 'notebook'] as const).map(hintSource.can)].map(Number).join('') : '';
+      if (firstPerson && !keyHintsHud && !keyHintsLoading) {
+        keyHintsLoading = true;
+        void import('./key-hints-hud').then(module => {
+          if (signal.aborted) return;
+          keyHintsHud = module.mountKeyHints(host);
+          keyHintsKey = '-';
+          wake();
+        }, () => { keyHintsLoading = false; });
+      }
+      if (keyHintsHud && hintKey !== keyHintsKey) {
+        keyHintsKey = hintKey;
+        keyHintsHud.update(firstPerson, hintSource);
+      }
       exposeNumbers('projectionAdjust', () => `${projector.keystone.join(',')}|${projector.flip.map(Number).join('')}`, ...projector.keystone, ...projector.flip.map(Number));
       const nextFrame = firstPerson ? `${size.width}x${size.height}` : '';
       if (nextFrame !== frameKey) {
@@ -1310,9 +1355,9 @@ export function startSession(
         return;
       }
       binoculars = false;
-      if (ductView === undefined) setFirstPerson(false);
+      if (heldView === undefined) setFirstPerson(false);
     }
-    if (key === 'a' && !event.repeat && ductView === undefined) setFirstPerson(!firstPerson);
+    if (key === 'a' && !event.repeat && heldView === undefined) setFirstPerson(!firstPerson);
     if (key === '+' || key === '-') {
       const delta = key === '+' ? -3 : 3;
       if (firstPerson) { if (allowed('zoom')) viewZoom = clamp(viewZoom + delta, LENS.min, LENS.max); }
@@ -1355,6 +1400,11 @@ export function startSession(
       }
     }
     if (key === 'f' && !event.repeat) queue.push({ type: 'lamp' });
+    // L: the next power of the head lamp (faible, normale, forte; GR-10): further, and the battery goes faster.
+    if (key === 'l' && !event.repeat && world.can('lamp')) {
+      const power = ((world.body.lampPower + 1) % LAMP_POWERS.length) as LampPower;
+      queue.push({ type: 'lamp-power', power });
+    }
     if (key === ' ') {
       // Space hops (and never scrolls the page while playing); held, it charges a higher jump.
       event.preventDefault();
@@ -1428,7 +1478,12 @@ export function startSession(
     queue.push({ type: 'lamp' });
   }, { signal });
   canvas.addEventListener('wheel', event => {
-    if (firstPerson) return;
+    if (firstPerson) {
+      // Robot view: the wheel zooms the lens, anywhere on the view (silent when there is no zoom).
+      event.preventDefault();
+      if (presence('zoom') === 'ready') viewZoom = clamp(viewZoom + Math.sign(event.deltaY) * 3, LENS.min, LENS.max);
+      return;
+    }
     event.preventDefault();
     if (binoculars) zoom = Math.max(12, Math.min(38, zoom + Math.sign(event.deltaY) * 2));
     // Editor: zoom in proportion to the distance, so far and near views both react.
@@ -1669,6 +1724,7 @@ export function startSession(
       clearTimeout(pivotTimer);
       photo.dropPending();
       robotHud.dispose();
+      keyHintsHud?.dispose();
       stopCapabilities();
       capabilityHud.dispose();
       modeHud.dispose();

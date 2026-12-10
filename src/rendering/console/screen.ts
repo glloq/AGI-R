@@ -1,6 +1,7 @@
 import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
 import { screenKey, type ScreenView } from '../../runtime/console-screen';
 import { consoleScreenRect } from '../kit/console-layout';
+import { drawMark } from './face-painter';
 import { paintConsoleScreen } from './paint';
 
 type Motion = typeof import('./motion');
@@ -61,7 +62,7 @@ export class ConsoleScreen {
     this.key = screenKey(view) + this.motionKey(view, seconds);
     const { motion, motionApi } = this;
     const frame = motion && motionApi && faceOf(view) ? motion.frame(seconds) : undefined;
-    paintConsoleScreen(this.canvas, view, true, frame && motionApi ? (g, cx, cy, size, color) => motionApi.paintFaceFrame(g, frame, cx, cy, size, color) : undefined);
+    paintConsoleScreen(this.canvas, view, true, frame && motionApi ? (g, cx, cy, size, color) => motionApi.paintFaceFrame(g, frame, cx, cy, size, color, drawMark) : undefined);
     this.texture.needsUpdate = true;
   }
 

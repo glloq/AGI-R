@@ -1,8 +1,11 @@
+import './view-aids.css';
 import { roomAlone, roomOfPoint } from '../content/room-groups';
 import type { EditLight } from '../rendering/view';
 import { iconPaths, iconSvg } from './icons';
 import type { mountSandboxEditor } from './sandbox-editor';
 import type { startSession } from './session';
+import { collisionBodies, routeBodies } from '../content/collision-bodies';
+import { COLLISION_TIERS, collisionTiers, TIER_COLOURS, TIER_LABELS } from '../content/collision-tiers';
 import { ceilingsOf, setViewAids, viewAids } from './view-aids-pref';
 
 /** View aids icons (lot C2), kept here: icons.ts is in the game's bundle. */
@@ -10,6 +13,7 @@ const AID_ICONS = {
   ceilings: '<path d="M3 6h18"/><path d="M5 6v13h14V6"/><path d="M9 10h6" stroke-dasharray="2 2"/>',
   nearWalls: '<path d="M4 20V6l8-3 8 3v14"/><path d="M4 6l8 3 8-3M12 9v11" opacity=".55"/>',
   oneRoom: '<rect x="3" y="4" width="8" height="8" rx="1"/><rect x="13" y="4" width="8" height="8" rx="1" stroke-dasharray="2 2"/><rect x="3" y="14" width="18" height="6" rx="1" stroke-dasharray="2 2"/>',
+  collisions: '<rect x="4" y="9" width="9" height="9" rx="1"/><rect x="11" y="5" width="9" height="9" rx="1" stroke-dasharray="2 2"/><path d="M13 9h-2v4"/>',
   orbitFree: '<circle cx="12" cy="12" r="2"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><path d="M9 4.5 12 3l3 1.5M9 19.5l3 1.5 3-1.5"/>',
 } as const;
 
@@ -29,7 +33,7 @@ const LIGHTS: readonly { mode: EditLight; label: string }[] = [
  * Ceilings hidden, near walls cut away or not, one room alone, the camera of Meshs, the light of
  * the view. Editor only: the game never sees any of it.
  */
-export function mountViewAids(stage: HTMLElement, editor: Editor, session: () => Session, light: { get(): EditLight; set(mode: EditLight): void }) {
+export function mountViewAids(stage: HTMLElement, editor: Editor, session: () => Session, light: { get(): EditLight; set(mode: EditLight): void }, collisions: { shown(): boolean; set(on: boolean): void }) {
   // In the bar over the view (greg, 2026-12-09), from the left: the camera pivot (already there),
   // the camera | the work light | ceilings, near walls, one room | then grid, rotation and the rest.
   const pivot = stage.querySelector<HTMLElement>('[data-edit-pivot]')!;
@@ -44,7 +48,8 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
     <button class="has-icon" type="button" data-aid="light" aria-label="Éclairage : travail ou jeu" aria-pressed="true">${iconSvg(iconPaths('bulb'))}</button>${sep}
     <button class="has-icon" type="button" data-aid="ceilings" aria-label="Masquer les plafonds" aria-pressed="false">${iconSvg(AID_ICONS.ceilings)}</button>
     <button class="has-icon" type="button" data-aid="cutaway" aria-label="Couper les murs devant la caméra" aria-pressed="true">${iconSvg(AID_ICONS.nearWalls)}</button>
-    <button class="has-icon" type="button" data-aid="room" aria-label="Pièce seule" aria-pressed="false">${iconSvg(AID_ICONS.oneRoom)}</button>`;
+    <button class="has-icon" type="button" data-aid="room" aria-label="Pièce seule" aria-pressed="false">${iconSvg(AID_ICONS.oneRoom)}</button>${sep}
+    <button class="has-icon" type="button" data-aid="collisions" aria-label="Collisions" aria-pressed="false">${iconSvg(AID_ICONS.collisions)}</button>`;
   pivot.after(group);
   const button = (name: string) => group.querySelector<HTMLButtonElement>(`[data-aid="${name}"]`)!;
   const ceilings = button('ceilings');
@@ -52,6 +57,13 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
   const roomButton = button('room');
   const camera = button('camera');
   const lightButton = button('light');
+  const collisionButton = button('collisions');
+  // Legend of the collision view, over the view's bottom left corner; built only when shown.
+  const legend = document.createElement('div');
+  legend.className = 'collision-legend';
+  legend.dataset.collisionLegend = '';
+  legend.hidden = true;
+  stage.append(legend);
 
   /** The room shown alone, and what was hidden for it (shown again when it ends). */
   let alone: { id: string; hidden: string[] } | undefined;
@@ -81,6 +93,24 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
     lightButton.dataset.mode = mode.mode;
     lightButton.setAttribute('aria-pressed', String(mode.mode === 'work'));
     lightButton.title = `${mode.label}. Cliquer pour passer à l’éclairage suivant`;
+    const shown = collisions.shown();
+    collisionButton.setAttribute('aria-pressed', String(shown));
+    collisionButton.title = shown
+      ? 'Collisions montrées : couleur selon le nombre de boîtes que le moteur teste, gris sans collision. Cliquer pour les cacher'
+      : 'Montrer les collisions : ce qui arrête le robot, coloré selon sa complexité, et ce qui n’a pas de collision';
+    legend.hidden = !shown || !room;
+    if (shown && room) {
+      // What the engine tests: the boxes of each object (props split into their colliders, routes).
+      const { counts } = collisionTiers([...collisionBodies(room.entities), ...routeBodies(room)], room.entities);
+      const zones = room.entities.filter(entity => entity.mechanism?.type === 'zone').length;
+      const rgb = (colour: readonly number[]) => `rgb(${colour.map(value => Math.round(value * 255)).join(' ')})`;
+      legend.replaceChildren(...COLLISION_TIERS.filter(tier => counts[tier]).map(tier => {
+        const row = document.createElement('span');
+        row.dataset.collisionTier = tier;
+        row.innerHTML = `<i style="background:${rgb(TIER_COLOURS[tier])}"></i>${TIER_LABELS[tier]} · ${counts[tier]}`;
+        return row;
+      }), ...(zones ? [Object.assign(document.createElement('span'), { innerHTML: `<i style="background:rgb(176 124 255)"></i>déclencheur · ${zones}` })] : []));
+    }
   }
 
   ceilings.onclick = () => {
@@ -103,6 +133,12 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
     setViewAids({ camera: style });
     session().edit.cameraStyle = style;
     editor.report(style === 'free' ? 'Caméra libre (comme Meshs) : clic droit pour glisser la vue, en hauteur aussi.' : 'Caméra au sol : clic droit pour glisser la vue sur le sol.');
+    draw();
+  };
+  collisionButton.onclick = () => {
+    const on = !collisions.shown();
+    collisions.set(on);
+    editor.report(on ? 'Collisions montrées : vert 1 boîte, jaune 2 à 4, orange 5 à 12, rouge plus ; cyan le robot passe ; gris sans collision ; violet déclencheur.' : 'Collisions cachées.');
     draw();
   };
   lightButton.onclick = () => {
@@ -162,6 +198,7 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
     dispose() {
       stop();
       group.remove();
+      legend.remove();
     },
   };
 }

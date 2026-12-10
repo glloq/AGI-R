@@ -1,0 +1,1472 @@
+{
+ "cost": {
+  "axes": {
+   "nsParPas": 133,
+   "octetsParPas": 27
+  },
+  "coulomb": {
+   "nsParPas": 156,
+   "octetsParPas": 83
+  },
+  "pivot": {
+   "nsParPas": 287,
+   "octetsParPas": 84
+  },
+  "forces": {
+   "nsParPas": 199,
+   "octetsParPas": 156
+  }
+ },
+ "behaviour": {
+  "caisse bois 20 kg, béton": {
+   "axes": {
+    "0° décalé 0 cm": {
+     "distance": 1.593,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "0° décalé 12 cm": {
+     "distance": 1.593,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "15° décalé 0 cm": {
+     "distance": 0.61,
+     "ecart": 15,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.4
+    },
+    "15° décalé 12 cm": {
+     "distance": 0.767,
+     "ecart": 15,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.5
+    },
+    "30° décalé 0 cm": {
+     "distance": 0.389,
+     "ecart": 30,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.25
+    },
+    "30° décalé 12 cm": {
+     "distance": 0.474,
+     "ecart": 30,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.31
+    },
+    "45° décalé 0 cm": {
+     "distance": 0.363,
+     "ecart": 45,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.22
+    },
+    "45° décalé 12 cm": {
+     "distance": 0.323,
+     "ecart": -45,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.21
+    },
+    "60° décalé 0 cm": {
+     "distance": 0.403,
+     "ecart": -30,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.26
+    },
+    "60° décalé 12 cm": {
+     "distance": 0.353,
+     "ecart": -30,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.24
+    }
+   },
+   "coulomb": {
+    "0° décalé 0 cm": {
+     "distance": 1.593,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "0° décalé 12 cm": {
+     "distance": 1.593,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "15° décalé 0 cm": {
+     "distance": 1.578,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.99
+    },
+    "15° décalé 12 cm": {
+     "distance": 1.578,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.99
+    },
+    "30° décalé 0 cm": {
+     "distance": 1.516,
+     "ecart": 5.8,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "30° décalé 12 cm": {
+     "distance": 1.516,
+     "ecart": 5.8,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "45° décalé 0 cm": {
+     "distance": 1.273,
+     "ecart": 20.8,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "45° décalé 12 cm": {
+     "distance": 1.232,
+     "ecart": -20.8,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "60° décalé 0 cm": {
+     "distance": 1.516,
+     "ecart": -5.8,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "60° décalé 12 cm": {
+     "distance": 1.467,
+     "ecart": -5.8,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.99
+    }
+   },
+   "pivot": {
+    "0° décalé 0 cm": {
+     "distance": 1.625,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "0° décalé 12 cm": {
+     "distance": 1.167,
+     "ecart": 4.3,
+     "lacet": 1.3,
+     "glisse": 0,
+     "contact": 1
+    },
+    "15° décalé 0 cm": {
+     "distance": 0.997,
+     "ecart": -1.1,
+     "lacet": 15.4,
+     "glisse": 0,
+     "contact": 1
+    },
+    "15° décalé 12 cm": {
+     "distance": 1.398,
+     "ecart": 0.7,
+     "lacet": 16.4,
+     "glisse": 0,
+     "contact": 0.98
+    },
+    "30° décalé 0 cm": {
+     "distance": 1.235,
+     "ecart": -1.5,
+     "lacet": 28.9,
+     "glisse": 0,
+     "contact": 0.99
+    },
+    "30° décalé 12 cm": {
+     "distance": 1.175,
+     "ecart": -15.8,
+     "lacet": 111.8,
+     "glisse": 0,
+     "contact": 0.93
+    },
+    "45° décalé 0 cm": {
+     "distance": 1.654,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "45° décalé 12 cm": {
+     "distance": 1.625,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "60° décalé 0 cm": {
+     "distance": 1.235,
+     "ecart": 1.5,
+     "lacet": -28.9,
+     "glisse": 0,
+     "contact": 0.99
+    },
+    "60° décalé 12 cm": {
+     "distance": 1.107,
+     "ecart": 4.1,
+     "lacet": -28.4,
+     "glisse": 0,
+     "contact": 0.98
+    }
+   },
+   "forces": {
+    "0° décalé 0 cm": {
+     "distance": 1.177,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0.006,
+     "contact": 1
+    },
+    "0° décalé 12 cm": {
+     "distance": 1.177,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0.006,
+     "contact": 1
+    },
+    "15° décalé 0 cm": {
+     "distance": 1.223,
+     "ecart": 0.7,
+     "lacet": 0,
+     "glisse": 0.007,
+     "contact": 1
+    },
+    "15° décalé 12 cm": {
+     "distance": 1.223,
+     "ecart": 0.7,
+     "lacet": 0,
+     "glisse": 0.007,
+     "contact": 1
+    },
+    "30° décalé 0 cm": {
+     "distance": 1.282,
+     "ecart": 5.8,
+     "lacet": 0,
+     "glisse": 0.008,
+     "contact": 1
+    },
+    "30° décalé 12 cm": {
+     "distance": 1.282,
+     "ecart": 5.8,
+     "lacet": 0,
+     "glisse": 0.008,
+     "contact": 1
+    },
+    "45° décalé 0 cm": {
+     "distance": 1.172,
+     "ecart": 20.3,
+     "lacet": 0,
+     "glisse": 0.005,
+     "contact": 1
+    },
+    "45° décalé 12 cm": {
+     "distance": 1.112,
+     "ecart": 18,
+     "lacet": 0,
+     "glisse": 0.005,
+     "contact": 1
+    },
+    "60° décalé 0 cm": {
+     "distance": 0.719,
+     "ecart": 27.3,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.81
+    },
+    "60° décalé 12 cm": {
+     "distance": 0.777,
+     "ecart": 24.6,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.88
+    }
+   }
+  },
+  "caisse bois 20 kg, glace": {
+   "axes": {
+    "0° décalé 0 cm": {
+     "distance": 1.677,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "0° décalé 12 cm": {
+     "distance": 1.677,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "15° décalé 0 cm": {
+     "distance": 0.644,
+     "ecart": 15,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.4
+    },
+    "15° décalé 12 cm": {
+     "distance": 0.809,
+     "ecart": 15,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.5
+    },
+    "30° décalé 0 cm": {
+     "distance": 0.411,
+     "ecart": 30,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.25
+    },
+    "30° décalé 12 cm": {
+     "distance": 0.501,
+     "ecart": 30,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.31
+    },
+    "45° décalé 0 cm": {
+     "distance": 0.382,
+     "ecart": 45,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.22
+    },
+    "45° décalé 12 cm": {
+     "distance": 0.34,
+     "ecart": -45,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.21
+    },
+    "60° décalé 0 cm": {
+     "distance": 0.426,
+     "ecart": -30,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.26
+    },
+    "60° décalé 12 cm": {
+     "distance": 0.373,
+     "ecart": -30,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.24
+    }
+   },
+   "coulomb": {
+    "0° décalé 0 cm": {
+     "distance": 1.677,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "0° décalé 12 cm": {
+     "distance": 1.677,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "15° décalé 0 cm": {
+     "distance": 1.663,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.99
+    },
+    "15° décalé 12 cm": {
+     "distance": 1.663,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.99
+    },
+    "30° décalé 0 cm": {
+     "distance": 1.597,
+     "ecart": 5.8,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "30° décalé 12 cm": {
+     "distance": 1.597,
+     "ecart": 5.8,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "45° décalé 0 cm": {
+     "distance": 1.341,
+     "ecart": 20.8,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "45° décalé 12 cm": {
+     "distance": 1.297,
+     "ecart": -20.8,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "60° décalé 0 cm": {
+     "distance": 1.597,
+     "ecart": -5.8,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "60° décalé 12 cm": {
+     "distance": 1.546,
+     "ecart": -5.8,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.99
+    }
+   },
+   "pivot": {
+    "0° décalé 0 cm": {
+     "distance": 1.708,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "0° décalé 12 cm": {
+     "distance": 1.214,
+     "ecart": 4.2,
+     "lacet": 1.2,
+     "glisse": 0,
+     "contact": 1
+    },
+    "15° décalé 0 cm": {
+     "distance": 1.019,
+     "ecart": -0.9,
+     "lacet": 14.8,
+     "glisse": 0,
+     "contact": 1
+    },
+    "15° décalé 12 cm": {
+     "distance": 1.393,
+     "ecart": 2,
+     "lacet": 15.9,
+     "glisse": 0,
+     "contact": 0.98
+    },
+    "30° décalé 0 cm": {
+     "distance": 1.28,
+     "ecart": -1.5,
+     "lacet": 30.5,
+     "glisse": 0,
+     "contact": 0.99
+    },
+    "30° décalé 12 cm": {
+     "distance": 1.172,
+     "ecart": -15.8,
+     "lacet": 112,
+     "glisse": 0,
+     "contact": 0.88
+    },
+    "45° décalé 0 cm": {
+     "distance": 1.738,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "45° décalé 12 cm": {
+     "distance": 1.708,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "60° décalé 0 cm": {
+     "distance": 1.28,
+     "ecart": 1.5,
+     "lacet": -30.5,
+     "glisse": 0,
+     "contact": 0.99
+    },
+    "60° décalé 12 cm": {
+     "distance": 1.136,
+     "ecart": 4.2,
+     "lacet": -31.3,
+     "glisse": 0,
+     "contact": 0.98
+    }
+   },
+   "forces": {
+    "0° décalé 0 cm": {
+     "distance": 1.428,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0.262,
+     "contact": 1
+    },
+    "0° décalé 12 cm": {
+     "distance": 1.428,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0.262,
+     "contact": 1
+    },
+    "15° décalé 0 cm": {
+     "distance": 1.501,
+     "ecart": -1.3,
+     "lacet": 0,
+     "glisse": 0.284,
+     "contact": 1
+    },
+    "15° décalé 12 cm": {
+     "distance": 1.501,
+     "ecart": -1.3,
+     "lacet": 0,
+     "glisse": 0.284,
+     "contact": 1
+    },
+    "30° décalé 0 cm": {
+     "distance": 1.572,
+     "ecart": 5.8,
+     "lacet": 0,
+     "glisse": 0.312,
+     "contact": 1
+    },
+    "30° décalé 12 cm": {
+     "distance": 1.572,
+     "ecart": 5.8,
+     "lacet": 0,
+     "glisse": 0.312,
+     "contact": 1
+    },
+    "45° décalé 0 cm": {
+     "distance": 1.532,
+     "ecart": 20.8,
+     "lacet": 0,
+     "glisse": 0.292,
+     "contact": 1
+    },
+    "45° décalé 12 cm": {
+     "distance": 1.59,
+     "ecart": 10.2,
+     "lacet": 0,
+     "glisse": 0.308,
+     "contact": 1
+    },
+    "60° décalé 0 cm": {
+     "distance": 1.604,
+     "ecart": 19.6,
+     "lacet": 0,
+     "glisse": 0.276,
+     "contact": 1
+    },
+    "60° décalé 12 cm": {
+     "distance": 1.574,
+     "ecart": 17.4,
+     "lacet": 0,
+     "glisse": 0.283,
+     "contact": 1
+    }
+   }
+  },
+  "caisse caoutchouc 20 kg, béton": {
+   "axes": {
+    "0° décalé 0 cm": {
+     "distance": 1.369,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "0° décalé 12 cm": {
+     "distance": 1.369,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "15° décalé 0 cm": {
+     "distance": 0.52,
+     "ecart": 15,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.4
+    },
+    "15° décalé 12 cm": {
+     "distance": 0.655,
+     "ecart": 15,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.5
+    },
+    "30° décalé 0 cm": {
+     "distance": 0.331,
+     "ecart": 30,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.25
+    },
+    "30° décalé 12 cm": {
+     "distance": 0.404,
+     "ecart": 30,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.31
+    },
+    "45° décalé 0 cm": {
+     "distance": 0.311,
+     "ecart": 45,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.22
+    },
+    "45° décalé 12 cm": {
+     "distance": 0.277,
+     "ecart": -45,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.21
+    },
+    "60° décalé 0 cm": {
+     "distance": 0.343,
+     "ecart": -30,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.26
+    },
+    "60° décalé 12 cm": {
+     "distance": 0.299,
+     "ecart": -30,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.24
+    }
+   },
+   "coulomb": {
+    "0° décalé 0 cm": {
+     "distance": 1.369,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "0° décalé 12 cm": {
+     "distance": 1.369,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "15° décalé 0 cm": {
+     "distance": 1.352,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.99
+    },
+    "15° décalé 12 cm": {
+     "distance": 1.352,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.99
+    },
+    "30° décalé 0 cm": {
+     "distance": 1.325,
+     "ecart": 3.4,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.99
+    },
+    "30° décalé 12 cm": {
+     "distance": 1.325,
+     "ecart": 3.4,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.99
+    },
+    "45° décalé 0 cm": {
+     "distance": 1.115,
+     "ecart": 18.4,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "45° décalé 12 cm": {
+     "distance": 1.079,
+     "ecart": -18.4,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "60° décalé 0 cm": {
+     "distance": 1.325,
+     "ecart": -3.4,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.99
+    },
+    "60° décalé 12 cm": {
+     "distance": 1.281,
+     "ecart": -3.4,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.99
+    }
+   },
+   "pivot": {
+    "0° décalé 0 cm": {
+     "distance": 1.403,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "0° décalé 12 cm": {
+     "distance": 1.095,
+     "ecart": 3.3,
+     "lacet": -0.1,
+     "glisse": 0,
+     "contact": 1
+    },
+    "15° décalé 0 cm": {
+     "distance": 0.909,
+     "ecart": -1.1,
+     "lacet": 15.1,
+     "glisse": 0,
+     "contact": 1
+    },
+    "15° décalé 12 cm": {
+     "distance": 1.335,
+     "ecart": -2,
+     "lacet": 16,
+     "glisse": 0,
+     "contact": 0.98
+    },
+    "30° décalé 0 cm": {
+     "distance": 1.144,
+     "ecart": -3.4,
+     "lacet": 29.6,
+     "glisse": 0,
+     "contact": 0.99
+    },
+    "30° décalé 12 cm": {
+     "distance": 1.085,
+     "ecart": -17.2,
+     "lacet": 111.8,
+     "glisse": 0,
+     "contact": 0.97
+    },
+    "45° décalé 0 cm": {
+     "distance": 1.428,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "45° décalé 12 cm": {
+     "distance": 1.403,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "60° décalé 0 cm": {
+     "distance": 1.144,
+     "ecart": 3.4,
+     "lacet": -29.6,
+     "glisse": 0,
+     "contact": 0.99
+    },
+    "60° décalé 12 cm": {
+     "distance": 1.021,
+     "ecart": 4.4,
+     "lacet": -28.9,
+     "glisse": 0,
+     "contact": 0.98
+    }
+   },
+   "forces": {
+    "0° décalé 0 cm": {
+     "distance": 0.953,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0.001,
+     "contact": 1
+    },
+    "0° décalé 12 cm": {
+     "distance": 0.953,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0.001,
+     "contact": 1
+    },
+    "15° décalé 0 cm": {
+     "distance": 0.988,
+     "ecart": 0.8,
+     "lacet": 0,
+     "glisse": 0.002,
+     "contact": 1
+    },
+    "15° décalé 12 cm": {
+     "distance": 0.988,
+     "ecart": 0.8,
+     "lacet": 0,
+     "glisse": 0.002,
+     "contact": 1
+    },
+    "30° décalé 0 cm": {
+     "distance": 1.056,
+     "ecart": 3.4,
+     "lacet": 0,
+     "glisse": 0.002,
+     "contact": 1
+    },
+    "30° décalé 12 cm": {
+     "distance": 1.056,
+     "ecart": 3.4,
+     "lacet": 0,
+     "glisse": 0.002,
+     "contact": 1
+    },
+    "45° décalé 0 cm": {
+     "distance": 0.817,
+     "ecart": 18.4,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.93
+    },
+    "45° décalé 12 cm": {
+     "distance": 0.837,
+     "ecart": 15.8,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "60° décalé 0 cm": {
+     "distance": 0.377,
+     "ecart": 21.4,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.72
+    },
+    "60° décalé 12 cm": {
+     "distance": 0.42,
+     "ecart": 18.7,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.78
+    }
+   }
+  },
+  "caisse métal 45 kg, béton": {
+   "axes": {
+    "0° décalé 0 cm": {
+     "distance": 1.089,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "0° décalé 12 cm": {
+     "distance": 1.089,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "15° décalé 0 cm": {
+     "distance": 0.407,
+     "ecart": 15,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.4
+    },
+    "15° décalé 12 cm": {
+     "distance": 0.515,
+     "ecart": 15,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.5
+    },
+    "30° décalé 0 cm": {
+     "distance": 0.258,
+     "ecart": 30,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.25
+    },
+    "30° décalé 12 cm": {
+     "distance": 0.317,
+     "ecart": 30,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.31
+    },
+    "45° décalé 0 cm": {
+     "distance": 0.246,
+     "ecart": 45,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.22
+    },
+    "45° décalé 12 cm": {
+     "distance": 0.219,
+     "ecart": -45,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.21
+    },
+    "60° décalé 0 cm": {
+     "distance": 0.268,
+     "ecart": -30,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.26
+    },
+    "60° décalé 12 cm": {
+     "distance": 0.231,
+     "ecart": -30,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.24
+    }
+   },
+   "coulomb": {
+    "0° décalé 0 cm": {
+     "distance": 1.089,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "0° décalé 12 cm": {
+     "distance": 1.089,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "15° décalé 0 cm": {
+     "distance": 1.069,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.99
+    },
+    "15° décalé 12 cm": {
+     "distance": 1.069,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.99
+    },
+    "30° décalé 0 cm": {
+     "distance": 1.011,
+     "ecart": 8.2,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.99
+    },
+    "30° décalé 12 cm": {
+     "distance": 1.011,
+     "ecart": 8.2,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.99
+    },
+    "45° décalé 0 cm": {
+     "distance": 0.853,
+     "ecart": 23.2,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "45° décalé 12 cm": {
+     "distance": 0.826,
+     "ecart": -23.2,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "60° décalé 0 cm": {
+     "distance": 1.011,
+     "ecart": -8.2,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.99
+    },
+    "60° décalé 12 cm": {
+     "distance": 0.975,
+     "ecart": -8.2,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.99
+    }
+   },
+   "pivot": {
+    "0° décalé 0 cm": {
+     "distance": 1.126,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "0° décalé 12 cm": {
+     "distance": 0.838,
+     "ecart": 4.9,
+     "lacet": 1.2,
+     "glisse": 0,
+     "contact": 1
+    },
+    "15° décalé 0 cm": {
+     "distance": 0.673,
+     "ecart": -1.8,
+     "lacet": 14.7,
+     "glisse": 0,
+     "contact": 1
+    },
+    "15° décalé 12 cm": {
+     "distance": 1.049,
+     "ecart": -0.4,
+     "lacet": 14.9,
+     "glisse": 0,
+     "contact": 0.97
+    },
+    "30° décalé 0 cm": {
+     "distance": 0.879,
+     "ecart": -3.4,
+     "lacet": 31,
+     "glisse": 0,
+     "contact": 0.99
+    },
+    "30° décalé 12 cm": {
+     "distance": 1.125,
+     "ecart": -9.9,
+     "lacet": 58.3,
+     "glisse": 0,
+     "contact": 0.97
+    },
+    "45° décalé 0 cm": {
+     "distance": 1.145,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "45° décalé 12 cm": {
+     "distance": 1.126,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "60° décalé 0 cm": {
+     "distance": 0.879,
+     "ecart": 3.4,
+     "lacet": -31,
+     "glisse": 0,
+     "contact": 0.99
+    },
+    "60° décalé 12 cm": {
+     "distance": 0.812,
+     "ecart": 6,
+     "lacet": -29.3,
+     "glisse": 0,
+     "contact": 0.97
+    }
+   },
+   "forces": {
+    "0° décalé 0 cm": {
+     "distance": 0.666,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0.002,
+     "contact": 1
+    },
+    "0° décalé 12 cm": {
+     "distance": 0.666,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0.002,
+     "contact": 1
+    },
+    "15° décalé 0 cm": {
+     "distance": 0.75,
+     "ecart": -5.6,
+     "lacet": 0,
+     "glisse": 0.002,
+     "contact": 1
+    },
+    "15° décalé 12 cm": {
+     "distance": 0.75,
+     "ecart": -5.6,
+     "lacet": 0,
+     "glisse": 0.002,
+     "contact": 1
+    },
+    "30° décalé 0 cm": {
+     "distance": 0.649,
+     "ecart": 8.2,
+     "lacet": 0,
+     "glisse": 0.001,
+     "contact": 1
+    },
+    "30° décalé 12 cm": {
+     "distance": 0.649,
+     "ecart": 8.2,
+     "lacet": 0,
+     "glisse": 0.001,
+     "contact": 1
+    },
+    "45° décalé 0 cm": {
+     "distance": 0.278,
+     "ecart": 23.2,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.72
+    },
+    "45° décalé 12 cm": {
+     "distance": 0.307,
+     "ecart": 19.6,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.83
+    },
+    "60° décalé 0 cm": {
+     "distance": 0.098,
+     "ecart": -4.2,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.68
+    },
+    "60° décalé 12 cm": {
+     "distance": 0.138,
+     "ecart": -5.3,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.76
+    }
+   }
+  },
+  "caisse longue 0,8 × 0,4 bois 20 kg, béton": {
+   "axes": {
+    "0° décalé 0 cm": {
+     "distance": 1.593,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "0° décalé 12 cm": {
+     "distance": 1.593,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "15° décalé 0 cm": {
+     "distance": 0.866,
+     "ecart": 15,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.56
+    },
+    "15° décalé 12 cm": {
+     "distance": 1.023,
+     "ecart": 15,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.65
+    },
+    "30° décalé 0 cm": {
+     "distance": 0.517,
+     "ecart": 30,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.33
+    },
+    "30° décalé 12 cm": {
+     "distance": 0.603,
+     "ecart": 30,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.39
+    },
+    "45° décalé 0 cm": {
+     "distance": 0.448,
+     "ecart": 45,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.28
+    },
+    "45° décalé 12 cm": {
+     "distance": 0.505,
+     "ecart": 45,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.31
+    },
+    "60° décalé 0 cm": {
+     "distance": 0.487,
+     "ecart": -30,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.29
+    },
+    "60° décalé 12 cm": {
+     "distance": 0.437,
+     "ecart": -30,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.28
+    }
+   },
+   "coulomb": {
+    "0° décalé 0 cm": {
+     "distance": 1.593,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "0° décalé 12 cm": {
+     "distance": 1.593,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "15° décalé 0 cm": {
+     "distance": 1.578,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.99
+    },
+    "15° décalé 12 cm": {
+     "distance": 1.578,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 0.99
+    },
+    "30° décalé 0 cm": {
+     "distance": 1.516,
+     "ecart": 5.8,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "30° décalé 12 cm": {
+     "distance": 1.516,
+     "ecart": 5.8,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "45° décalé 0 cm": {
+     "distance": 1.273,
+     "ecart": 20.8,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "45° décalé 12 cm": {
+     "distance": 1.273,
+     "ecart": 20.8,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "60° décalé 0 cm": {
+     "distance": 1.597,
+     "ecart": -5.8,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "60° décalé 12 cm": {
+     "distance": 1.549,
+     "ecart": -5.8,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    }
+   },
+   "pivot": {
+    "0° décalé 0 cm": {
+     "distance": 1.625,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0,
+     "contact": 1
+    },
+    "0° décalé 12 cm": {
+     "distance": 1.277,
+     "ecart": 2.6,
+     "lacet": -0.3,
+     "glisse": 0,
+     "contact": 1
+    },
+    "15° décalé 0 cm": {
+     "distance": 1.226,
+     "ecart": -1,
+     "lacet": 15.9,
+     "glisse": 0,
+     "contact": 0.98
+    },
+    "15° décalé 12 cm": {
+     "distance": 1.319,
+     "ecart": 1.3,
+     "lacet": 15.7,
+     "glisse": 0,
+     "contact": 0.98
+    },
+    "30° décalé 0 cm": {
+     "distance": 1.209,
+     "ecart": -0.8,
+     "lacet": 29.5,
+     "glisse": 0,
+     "contact": 0.98
+    },
+    "30° décalé 12 cm": {
+     "distance": 1.488,
+     "ecart": -3.1,
+     "lacet": 30.6,
+     "glisse": 0,
+     "contact": 0.99
+    },
+    "45° décalé 0 cm": {
+     "distance": 1.507,
+     "ecart": -7,
+     "lacet": 45.4,
+     "glisse": 0,
+     "contact": 0.98
+    },
+    "45° décalé 12 cm": {
+     "distance": 1.182,
+     "ecart": -18.7,
+     "lacet": 117.1,
+     "glisse": 0,
+     "contact": 0.98
+    },
+    "60° décalé 0 cm": {
+     "distance": 1.501,
+     "ecart": -11.7,
+     "lacet": 62.9,
+     "glisse": 0,
+     "contact": 0.99
+    },
+    "60° décalé 12 cm": {
+     "distance": 1.488,
+     "ecart": -11.8,
+     "lacet": 62.3,
+     "glisse": 0,
+     "contact": 0.98
+    }
+   },
+   "forces": {
+    "0° décalé 0 cm": {
+     "distance": 1.177,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0.006,
+     "contact": 1
+    },
+    "0° décalé 12 cm": {
+     "distance": 1.177,
+     "ecart": 0,
+     "lacet": 0,
+     "glisse": 0.006,
+     "contact": 1
+    },
+    "15° décalé 0 cm": {
+     "distance": 1.223,
+     "ecart": 0.7,
+     "lacet": 0,
+     "glisse": 0.007,
+     "contact": 1
+    },
+    "15° décalé 12 cm": {
+     "distance": 1.223,
+     "ecart": 0.7,
+     "lacet": 0,
+     "glisse": 0.007,
+     "contact": 1
+    },
+    "30° décalé 0 cm": {
+     "distance": 1.282,
+     "ecart": 5.8,
+     "lacet": 0,
+     "glisse": 0.008,
+     "contact": 1
+    },
+    "30° décalé 12 cm": {
+     "distance": 1.282,
+     "ecart": 5.8,
+     "lacet": 0,
+     "glisse": 0.008,
+     "contact": 1
+    },
+    "45° décalé 0 cm": {
+     "distance": 1.167,
+     "ecart": 20.8,
+     "lacet": 0,
+     "glisse": 0.005,
+     "contact": 1
+    },
+    "45° décalé 12 cm": {
+     "distance": 1.167,
+     "ecart": 20.8,
+     "lacet": 0,
+     "glisse": 0.005,
+     "contact": 1
+    },
+    "60° décalé 0 cm": {
+     "distance": 0.902,
+     "ecart": 33.3,
+     "lacet": 0,
+     "glisse": 0.003,
+     "contact": 1
+    },
+    "60° décalé 12 cm": {
+     "distance": 0.889,
+     "ecart": 30.4,
+     "lacet": 0,
+     "glisse": 0.003,
+     "contact": 1
+    }
+   }
+  }
+ }
+}

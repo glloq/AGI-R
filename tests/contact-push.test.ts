@@ -70,13 +70,19 @@ describe('poussée au contact (ADR 0086)', () => {
     expect(gap(world)).toBeLessThan(1e-5);
   });
 
-  it('en biais, la caisse glisse selon la face poussée et le robot longe la caisse', () => {
+  it('en biais, la caisse part vers le cap du tank et pivote contre son avant (ADR 0151)', () => {
     const world = new World(room([crate('crate', [0, 0.2, -0.5])]));
-    // Turned 30° to the left (towards −x as well as −z): the crate goes −z only.
+    // Turned 30° to the left (towards −x as well as −z): the crate goes that way too, and turns.
     world.heading = Math.PI / 6;
-    for (let tick = 0; tick < 60; tick++) world.drive(1, 0, TICK);
-    expect(at(world, 'crate')[0]).toBe(0);
-    expect(at(world, 'crate')[2]).toBeLessThan(-0.5);
+    for (let tick = 0; tick < 90; tick++) world.drive(1, 0, TICK);
+    const block = world.room.entities.find(entity => entity.id === 'crate')!;
+    expect(at(world, 'crate')[0]).toBeLessThan(-0.05);
+    expect(at(world, 'crate')[2]).toBeLessThan(-0.7);
+    // It turns until a face lies nearly flat against the tank's front (a square every quarter turn).
+    const quarter = Math.PI / 2;
+    const off = (yaw: number) => Math.abs(((yaw - Math.PI / 6) % quarter + quarter * 1.5) % quarter - quarter / 2);
+    expect(off(0)).toBeCloseTo(Math.PI / 6, 9);
+    expect(off(world.blockAngle(block))).toBeLessThan(0.15);
     expect(world.player[0]).toBeLessThan(0);
   });
 
@@ -177,5 +183,80 @@ describe('effort de R-01 (T7, docs/36 § 6.3) : lecture seule', () => {
     expect(free.straining).toBe(true);
     drive(free, 0.5, 0);
     expect(free.straining).toBe(false);
+  });
+});
+
+describe('poussée en biais et rotation des caisses (ADR 0151)', () => {
+  const block = (world: World, id = 'crate') => world.room.entities.find(entity => entity.id === id)!;
+
+  it('poussée droite décalée : la caisse avance droit, sans tourner (contact à plat)', () => {
+    const world = new World(room([crate('crate', [0.12, 0.2, -0.5])]));
+    drive(world, 3);
+    expect(at(world, 'crate')[0]).toBeCloseTo(0.12, 6);
+    expect(at(world, 'crate')[2]).toBeLessThan(-1.5);
+    expect(world.blockAngle(block(world))).toBe(0);
+  });
+
+  it('à 15°, la caisse se met à plat contre l’avant du tank puis suit son cap', () => {
+    const world = new World(room([crate('crate', [0, 0.2, -0.5])]));
+    world.heading = Math.PI / 12;
+    drive(world, 4);
+    expect(world.blockAngle(block(world))).toBeCloseTo(Math.PI / 12, 2);
+    const [x, , z] = at(world, 'crate');
+    // Its way since it lay flat: along the heading (−sin, −cos).
+    expect(Math.abs(Math.atan2(-x, -z) - Math.PI / 12)).toBeLessThan(0.1);
+  });
+
+  it('une caisse tournée s’arrête contre un mur au contact, sans le traverser ni rester à distance', () => {
+    const world = new World(room([crate('crate', [0, 0.2, -0.5]), wall('stop', [0, 0.5, -1.6], [3, 1, 0.1])]));
+    world.heading = Math.PI / 12;
+    drive(world, 6);
+    const yaw = world.blockAngle(block(world));
+    expect(Math.abs(yaw)).toBeGreaterThan(0.1);
+    const [, , z] = at(world, 'crate');
+    // The turned box's farthest corner along −z, against the wall's face at z −1.55.
+    const reach = 0.2 * (Math.abs(Math.cos(yaw)) + Math.abs(Math.sin(yaw)));
+    expect(z - reach).toBeGreaterThanOrEqual(-1.55 - 1e-6);
+    expect(z - reach).toBeLessThan(-1.55 + 0.003);
+  });
+
+  it('tourner sur place contre une caisse la pousse ; contre un mur, le robot ne tourne pas', () => {
+    const free = new World(room([crate('crate', [0, 0.2, -0.5])]));
+    free.player[2] = -0.09;
+    drive(free, 1, 0, 1);
+    expect(at(free, 'crate')[2]).toBeLessThan(-0.5);
+    expect(Math.abs(free.heading)).toBeGreaterThan(1);
+    const stuck = new World(room([crate('crate', [0, 0.2, -0.5]), wall('stop', [0, 0.5, -0.75], [3, 1, 0.1])]));
+    stuck.player[2] = -0.09;
+    drive(stuck, 1, 0, 1);
+    expect(at(stuck, 'crate')[2]).toBe(-0.5);
+    expect(Math.abs(stuck.heading)).toBeLessThan(0.1);
+  });
+
+  it('le lacet se sauvegarde et se rejoue à l’identique', () => {
+    const make = () => new World(room([crate('crate', [0, 0.2, -0.5])]));
+    const world = make();
+    world.heading = Math.PI / 12;
+    drive(world, 1);
+    const snapshot = JSON.parse(JSON.stringify(world.snapshot()));
+    expect(snapshot.blockYaw.crate).not.toBe(0);
+    const again = World.restore(make().room, snapshot)!;
+    drive(world, 1);
+    drive(again, 1);
+    expect(again.snapshot()).toEqual(world.snapshot());
+  });
+
+  it('sur la glace, les chenilles patinent : une caisse que le compact pousse depuis le béton ne part pas', () => {
+    const heavy = { physics: { material: 'wood', mass: 40 } };
+    const slab = (id: string, z: number, depth: number, material: string) => ({ id, label: id, position: [0, 0.01, z], size: [5, 0.02, depth], color: '#ddeeff', solid: true, physics: { material } });
+    const push = (under: string) => {
+      // The crate on a rubber mat; the robot behind it on `under`.
+      const world = new World(room([slab('mat', -1.35, 2.3, 'rubber'), slab('tiles', 1.05, 2.5, under), crate('crate', [0, 0.22, -0.5], heavy)]));
+      world.player.splice(0, 3, 0, 0.02, 0.3);
+      drive(world, 1.5);
+      return at(world, 'crate')[2];
+    };
+    expect(push('concrete')).toBeLessThan(-0.6);
+    expect(push('ice')).toBe(-0.5);
   });
 });

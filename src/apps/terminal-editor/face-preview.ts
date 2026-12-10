@@ -6,7 +6,7 @@ type Motion = typeof import('../../rendering/console/motion');
 let motionModule: Promise<Motion> | undefined;
 
 /**
- * Animated preview of the console face in the « Terminaux » page (lot TF-2, docs/69): the same
+ * Animated preview of the console face in the « Terminaux » page (lot TF-2, docs/71): the same
  * motion and painter as the game screen, on a small canvas, so the author sees an expression or a
  * gesture as the player will. It draws only while something moves (at the face's own cadence),
  * then stops; nothing runs while the preview rests.
@@ -26,16 +26,17 @@ export function facePreview(idle: ExpressionId | undefined) {
 
   const draw = () => {
     timer = 0;
-    if (!api || !motion || !paint) return;
+    if (!api || !motion || !paint || !marks) return;
     const t = seconds();
     api.track(motion, view, t);
     const frame = motion.frame(t);
     const painter = api.paintFaceFrame;
-    paint.paintConsoleScreen(canvas, view, true, (g, cx, cy, size, color) => painter(g, frame, cx, cy, size, color));
+    paint.paintConsoleScreen(canvas, view, true, (g, cx, cy, size, color) => painter(g, frame, cx, cy, size, color, marks!));
     canvas.dataset.termFacePreview = view.gesture?.id ?? view.face ?? '';
     if (canvas.isConnected && (motion.moving(t) || t < until)) timer = window.setTimeout(draw, 1000 / api.FACE_RATE);
   };
   let paint: typeof import('../../rendering/console/paint') | undefined;
+  let marks: typeof import('../../rendering/console/face-painter')['drawMark'] | undefined;
 
   /** Shows an expression, or plays a gesture from now. */
   const play = (face: ExpressionId | undefined) => {
@@ -50,9 +51,10 @@ export function facePreview(idle: ExpressionId | undefined) {
   };
 
   motionModule ??= import('../../rendering/console/motion');
-  void Promise.all([motionModule, import('../../rendering/console/paint')]).then(([loaded, painter]) => {
+  void Promise.all([motionModule, import('../../rendering/console/paint'), import('../../rendering/console/face-painter')]).then(([loaded, painter, faces]) => {
     api = loaded;
     paint = painter;
+    marks = faces.drawMark;
     motion = new loaded.FaceMotion();
     play(idle);
   });

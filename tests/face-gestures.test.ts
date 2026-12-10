@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { consoleFaces, faceIds } from '../src/content/console-faces';
 import { faceGestures, gestureLength, gestureStep, restingFace } from '../src/content/face-gestures';
-import { expressionIds, gestureIds, isGesture } from '../src/content/gesture-ids';
-import { terminalsSchema, type TerminalProgramInput } from '../src/content/terminals';
+import { gestureIds, isGesture } from '../src/content/gesture-ids';
+import { expressionIds, terminalsSchema, type TerminalProgramInput } from '../src/content/terminals';
+
 import { roomSchema } from '../src/content/room-migrations';
 import { consoleScreen, screenKey } from '../src/runtime/console-screen';
 import { FaceMotion } from '../src/runtime/face-motion';
@@ -98,13 +99,13 @@ describe('réactions du visage d’un programme (TF-2)', () => {
     expect(sim.engine.face).toBe('gesture-leave');
   });
 
-  it('refuse un geste inconnu ou des gestes spontanés vides ; une salle v77 passe en v78 sans changement', () => {
+  it('refuse un geste inconnu ou des gestes spontanés vides ; une salle v81 passe en v82 sans changement', () => {
     expect(() => terminalsSchema.parse([{ id: 't', entity: 'screen', label: 'T', faceReactions: { connect: 'gesture-dance' } }])).toThrow();
     expect(() => terminalsSchema.parse([{ id: 't', entity: 'screen', label: 'T', spontaneous: { gestures: [] } }])).toThrow();
     const parsed = terminalsSchema.parse([{ id: 't', entity: 'screen', label: 'T', spontaneous: { gestures: ['gesture-yawn'] } }])[0]!;
     expect(parsed.spontaneous).toEqual({ gestures: ['gesture-yawn'], every: 15 });
-    const upgraded = roomSchema.parse({ ...consoleRoom(), schemaVersion: 77 });
-    expect(upgraded.schemaVersion).toBe(78);
-    expect(upgraded).toEqual(roomSchema.parse({ ...consoleRoom(), schemaVersion: 78 }));
+    const upgraded = roomSchema.parse({ ...consoleRoom(), schemaVersion: 81 });
+    expect(upgraded.schemaVersion).toBe(82);
+    expect(upgraded).toEqual(roomSchema.parse({ ...consoleRoom(), schemaVersion: 82 }));
   });
 });

@@ -1,10 +1,12 @@
 import { BoxGeometry, MeshStandardMaterial } from 'three';
 import { expect, test } from 'vitest';
 import { bdTones, patchTones } from '../src/rendering/bd-tones';
-import { FOOT, INK_FAR, INK_FULL, footOf, inkWidth, patchFeet, setFoot } from '../src/rendering/ink-feet';
+import { FOOT, FOOT_ITEMS, INK_FAR, INK_FULL, RIM, footOf, inkWidth, patchFeet, rimOf, setFoot, shellOf } from '../src/rendering/ink-feet';
 import { KitLibrary } from '../src/rendering/kit/scene';
-import { OUTLINE_WIDTH, Outlines, inkedFoot } from '../src/rendering/outline';
+import { OUTLINE_WIDTH, Outlines, inkedFoot, outlinable, outlinedEntity } from '../src/rendering/outline';
+import { meshSchema } from '../src/content/mesh-config';
 import { subdivide } from '../src/rendering/subdivide';
+import { surfacePatches } from '../src/rendering/surfaces/patches';
 import type { Entity } from '../src/content/room';
 
 const FRAGMENT = '#include <common>\nvoid main() {\nvec3 totalDiffuse = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;\n#include <tonemapping_fragment>\n}';
@@ -21,6 +23,8 @@ test('le pied d’un objet : hauteur au-dessus de sa base sur les côtés, rien 
   const position = box.getAttribute('position');
   const normal = box.getAttribute('normal');
   for (let i = 0; i < position.count; i++) {
+    expect(foot.itemSize).toBe(FOOT_ITEMS);
+    expect([foot.getY(i), foot.getZ(i), foot.getW(i)]).toEqual([0, 0, 0]);
     if (Math.abs(normal.getY(i)) > 0.5) expect(foot.getX(i)).toBe(0);
     // Plus one: 0 is kept for « no ink » (meshes without the attribute read 0).
     else expect(foot.getX(i)).toBeCloseTo(position.getY(i) + 1 + 1, 6);
@@ -34,10 +38,14 @@ test('le pied suit le découpage des grandes faces (lampes au sommet)', () => {
   const positions = [0, 0, 0, 4, 0, 0, 4, 3, 0, 0, 0, 0, 4, 3, 0, 0, 3, 0];
   const normals = Array.from({ length: 6 }, () => [0, 0, 1]).flat();
   const colors = Array.from({ length: 18 }, () => 1);
-  const feet = positions.filter((_, index) => index % 3 === 1).map(y => y + 1);
+  // Foot and the edge distances of GR-7: all linear on the face, all interpolated exactly.
+  const feet = Array.from({ length: 6 }, (_, v) => [positions[v * 3 + 1]! + 1, 3 - positions[v * 3 + 1]! + RIM, positions[v * 3]! + RIM, 4 - positions[v * 3]! + RIM]).flat();
   const cut = subdivide({ positions, normals, colors, uvs: [], feet }, 1);
-  expect(cut.feet!.length).toBe(cut.positions.length / 3);
-  for (let i = 0; i < cut.feet!.length; i++) expect(cut.feet![i]).toBeCloseTo(cut.positions[i * 3 + 1]! + 1, 6);
+  expect(cut.feet!.length).toBe(cut.positions.length / 3 * FOOT_ITEMS);
+  for (let i = 0; i < cut.positions.length / 3; i++) {
+    const [x, y] = [cut.positions[i * 3]!, cut.positions[i * 3 + 1]!];
+    expect(cut.feet!.slice(i * 4, i * 4 + 4).map(value => +value.toFixed(6))).toEqual([y + 1, 3 - y + RIM, x + RIM, 4 - x + RIM].map(value => +value.toFixed(6)));
+  }
   // A soup without feet stays without.
   expect(subdivide({ positions, normals, colors, uvs: [] }, 1).feet).toEqual([]);
 });
@@ -52,7 +60,7 @@ test('le trait du pied : une fois, avant le rendu des tons, sous l’interrupteu
   expect(shader.uniforms.agiInkWidth).toBe(inkWidth);
   // The uniform of the mode is declared once, whichever patch declares it.
   expect(shader.fragmentShader.match(/uniform float agiBdTones;/g)).toHaveLength(1);
-  expect(shader.vertexShader).toContain(`attribute float ${FOOT};`);
+  expect(shader.vertexShader).toContain(`attribute vec4 ${FOOT};`);
   expect(shader.vertexShader).toContain(`vAgiFoot = ${FOOT};`);
   const ink = shader.fragmentShader.indexOf('fwidth( vAgiFoot )');
   expect(ink).toBeGreaterThan(0);
@@ -76,6 +84,13 @@ test('les corps du kit portent le trait du pied, les objets posés comme les mur
   expect(inkedFoot(entity({ structure: 'lintel' }))).toBe(false);
   expect(inkedFoot(entity({ mechanism: { type: 'door' } } as Partial<Entity>))).toBe(true);
   expect(inkedFoot(entity({ mechanism: { type: 'door' }, tilt: [90, 0] } as Partial<Entity>))).toBe(false);
+  // GR-6: an author takes the outline away from one object (a puzzle piece): no hull, no foot line.
+  const hidden = entity({ mechanism: { type: 'door' }, mesh: { outline: false } } as Partial<Entity>);
+  expect(outlinedEntity(hidden)).toBe(false);
+  expect(inkedFoot(hidden)).toBe(false);
+  expect(outlinable(hidden)).toBe(true);
+  expect(meshSchema.parse({ outline: false })).toEqual({ outline: false });
+  expect(() => meshSchema.parse({ outline: true })).toThrow();
   kit.dispose();
 });
 
@@ -96,4 +111,67 @@ test('le contour s’affine au loin, sans passer sous un pixel dessiné', () => 
   expect(scale(10)).toBeCloseTo(0.25, 6);
   expect(scale(40)).toBe(INK_FAR);
   outlines.dispose();
+});
+
+/** The inner face of a wall along x, at z = `z`, from `a` to `b`, 3 m high (outward normal +z). */
+const face = (a: number, b: number, z = 0.1) => [a, 0, z, b, 0, z, b, 3, z, a, 0, z, b, 3, z, a, 3, z];
+const wall = (min: [number, number, number], max: [number, number, number]) => ({ structure: 'wall' as const, position: min.map((value, axis) => (value + max[axis]!) / 2) as [number, number, number], size: min.map((value, axis) => max[axis]! - value) as [number, number, number] });
+
+test('angles de la pièce (GR-7) : le trait est au coin visible, pas dans le mur voisin', () => {
+  // A wall along x (z from -0.1 to 0.1), a wall across its west end (x from -0.1 to 0.1), going in front.
+  const shell = shellOf([wall([-0.1, 0, -0.1], [6, 3, 0.1]), wall([-0.1, 0, -0.1], [0.1, 3, 5])]);
+  const rim = rimOf(face(-0.1, 6), [0, 0, 1], shell);
+  // Vertex 0: x = -0.1, inside the wall across: its start distance is negative (hidden), linear.
+  expect(rim[1]! - RIM).toBeCloseTo(-0.2, 6);
+  // Vertex 1: x = 6, the free east end: 5.9 m from the corner (x = 0.1); the free end takes no line.
+  expect(rim[4]! - RIM).toBeCloseTo(5.9, 6);
+  expect(rim[5]).toBe(0);
+  // Under the ceiling: 3 m below the top at the floor, 0 at the top.
+  expect(rim[0]! - RIM).toBeCloseTo(3, 6);
+  expect(rim[6]! - RIM).toBeCloseTo(0, 6);
+});
+
+test('angles (GR-7) : deux segments dans le même plan continuent le mur, sans trait au joint', () => {
+  const shell = shellOf([wall([0, 0, -0.1], [4, 3, 0.1]), wall([4, 0, -0.1], [8, 3, 0.1])]);
+  const rim = rimOf(face(0, 4), [0, 0, 1], shell);
+  // Neither the free start at x = 0 (the side of an opening) nor the joint at x = 4 takes a line:
+  // only a wall turned across the face makes a corner (greg, 2026-12-09).
+  expect(rim[1]).toBe(0);
+  expect(rim[2]).toBe(0);
+  // Beside a lower piece over a doorway (a lintel), nor the piece itself: no vertical line.
+  const lintel = shellOf([wall([0, 0, -0.1], [4, 3, 0.1]), wall([4, 2.2, -0.1], [5, 3, 0.1])]);
+  expect(rimOf(face(0, 4), [0, 0, 1], lintel)[2]).toBe(0);
+  const over = rimOf([4, 2.2, 0.1, 5, 2.2, 0.1, 5, 3, 0.1, 4, 2.2, 0.1, 5, 3, 0.1, 4, 3, 0.1], [0, 0, 1], lintel);
+  expect(over.filter((_, index) => index % 3 !== 0).every(value => value === 0)).toBe(true);
+});
+
+test('angles (GR-7) : un mur qui bute contre l’extrémité d’une face en fait un coin', () => {
+  // A wall along x from 0 to 4; a wall across, from x = 4 to 4.2, standing in front of the face.
+  const shell = shellOf([wall([0, 0, -0.1], [4, 3, 0.1]), wall([4, 0, -0.1], [4.2, 3, 5])]);
+  const rim = rimOf(face(0, 4), [0, 0, 1], shell);
+  expect(rim[1]).toBe(0);
+  expect(rim[2]! - RIM).toBeCloseTo(4, 6);
+  expect(rim[5]! - RIM).toBeCloseTo(0, 6);
+});
+
+test('angles (GR-7) : les faces étroites et horizontales n’ont pas de trait vertical', () => {
+  // The end of a wall, 0.2 m wide: the line under the ceiling only.
+  const end = rimOf([0, 0, -0.1, 0, 0, 0.1, 0, 3, 0.1], [-1, 0, 0], []);
+  expect(end[0]).toBeGreaterThan(2);
+  expect([end[1], end[2]]).toEqual([0, 0]);
+  // The top of a wall: nothing.
+  expect(rimOf([0, 3, 0, 4, 3, 0, 4, 3, 1], [0, 1, 0], []).every(value => value === 0)).toBe(true);
+});
+
+test('angles (GR-7) : les faces peintes d’un mur portent leurs coins là où il touche ses voisins', () => {
+  const walls = [wall([-0.1, 0, -0.1], [6, 3, 0.1]), wall([-0.1, 0, -0.1], [0.1, 3, 5])].map(item => ({ ...item, surface: { material: 'concrete' } }));
+  const shell = shellOf(walls);
+  const south = surfacePatches(walls[0]!).find(patch => patch.face === 'south')!;
+  const world = south.positions.map((value, index) => value + walls[0]!.position[index % 3]!);
+  const rim = rimOf(world, south.normals.slice(0, 3), shell);
+  // Every vertex: the corner at x = 0.1 (start); the free end at x = 6 takes no line.
+  for (let v = 0; v < world.length / 3; v++) {
+    expect(rim[v * 3 + 1]! - RIM).toBeCloseTo(world[v * 3]! - 0.1, 6);
+    expect(rim[v * 3 + 2]).toBe(0);
+  }
 });

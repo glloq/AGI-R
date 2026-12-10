@@ -1,7 +1,7 @@
 import type { FaceId, Mark } from '../content/console-faces';
 import { facePoses, GAZE, MOUTH_ONLY, POSE_SIZE, type Pose } from '../content/face-poses';
 
-/** Frames per second of the face animation: a retro CRT cadence chosen by greg (5), also its whole cost (docs/69 § 3). */
+/** Frames per second of the face animation: a retro CRT cadence chosen by greg (5), also its whole cost (docs/71 § 3). */
 export const FACE_RATE = 5;
 /** Seconds to slide from one expression to the next. */
 export const FACE_SLIDE = 0.45;

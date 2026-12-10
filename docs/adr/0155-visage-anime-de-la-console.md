@@ -1,6 +1,6 @@
 # ADR 0155 — Visage animé de la console, déterministe et chargé à la demande
 
-Date : 2026-12-09. Statut : accepté (choix A de greg). Lot TF-1 ([docs/69](../69-visage-anime-du-terminal.md)).
+Date : 2026-12-09. Statut : accepté (choix A de greg). Lot TF-1 ([docs/71](../71-visage-anime-du-terminal.md)).
 
 ## Contexte
 
@@ -17,4 +17,4 @@ Le prototype V9D anime le visage du terminal (transitions, clignement, bouche, s
 
 - Jeu : +0,3 ko initial (410,4 ko mesurés), module à la demande 2,0 ko gz.
 - Un visage `blink` n'est plus un visage mais un geste : les yeux se ferment sur l'expression courante.
-- TF-2 (schéma v78, sans transformation des documents) : 10 expressions, 35 gestes nommés `gesture-…` acceptés partout où une expression l'est, `faceReactions` et `spontaneous` du programme. Les gestes sont des données ; leur tirage spontané est un hachage du créneau de temps du monde (pas d'état, même tirage au rejeu). Seuls leurs noms vont dans le schéma (chargé au départ) : le plafond du jeu passe de 411 à 412 ko (411,5 mesurés).
+- TF-2 (schéma v82, sans transformation des documents) : 10 expressions, 35 gestes nommés `gesture-…` acceptés partout où une expression l'est, `faceReactions` et `spontaneous` du programme. Les gestes sont des données ; leur tirage spontané est un hachage du créneau de temps du monde (pas d'état, même tirage au rejeu). Seuls leurs noms vont dans le schéma (chargé au départ) : le plafond du jeu passe de 410 à 411 ko (409,7 sur main, 410,9 avec ces lots).

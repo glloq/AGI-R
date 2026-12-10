@@ -1,11 +1,11 @@
 import * as z from 'zod/mini';
 import { compareValue, termHolds, type Memory, type TerminalEvent, type TerminalOp } from '../content/reactions';
 import {
-  commandNames, DEFAULT_MATCHING, expandedTerms, hintLevels, nextNode, normalizeInput, TERMINAL_LIMITS, typingModes, variableStart,
+  commandNames, DEFAULT_MATCHING, expressionIds, expandedTerms, hintLevels, nextNode, normalizeInput, TERMINAL_LIMITS, typingModes, variableStart,
   type Dialogue, type DialogueNode, type Matcher, type TerminalBlock, type TerminalCommand, type TerminalCondition, type TerminalEffect, type TerminalHint,
   type TerminalInbound, type TerminalMode, type TerminalProgram, type TerminalResponse, type TerminalTerm, type TerminalTopic, type VariableValue,
 } from '../content/terminals';
-import { expressionIds, type ExpressionId } from '../content/gesture-ids';
+import type { ExpressionId } from '../content/gesture-ids';
 import type { CapabilityId } from '../content/level-settings';
 import type { animationCues } from '../content/animation/schema';
 
@@ -95,7 +95,7 @@ export const terminalStateSchema = z.strictObject({
   vars: z.record(z.string(), value),
   received: z.array(z.string()),
   face: z.nullable(z.enum(expressionIds)), image: z.nullable(z.string()), speaking: finite,
-  /** v78 (TF-2): when the face was last asked (a gesture plays from then). */
+  /** v82 (TF-2): when the face was last asked (a gesture plays from then). */
   faceAt: z._default(finite, 0),
   lines: z.array(lineSchema), seq: z.int(),
   session: z.nullable(sessionSchema),

@@ -5,13 +5,15 @@ type Vec3 = [number, number, number];
 /**
  * The robot's line of sight (pure): eye at the head (neck `head` metres above its rest height),
  * looking along the heading turned by the head aim (yaw left positive, pitch up positive), and the
- * up direction of the head leaning by `roll` (positive: to the right). The camera of the robot
+ * up direction of the head leaning by `roll` (positive: to the right). `ahead`: the eye moved
+ * forwards along the heading (the folded head of the compact tank). The camera of the robot
  * view, its head lamp and its projector all use this one axis.
  */
-export function headSight(player: readonly number[], heading: number, head: number, aim: readonly number[]) {
+export function headSight(player: readonly number[], heading: number, head: number, aim: readonly number[], ahead = 0) {
   const [yaw = 0, pitch = 0, roll = 0] = aim;
   const turn = heading + yaw;
-  const eye: Vec3 = [player[0]!, player[1]! + robotDimensions.eyeHeight + head, player[2]!];
+  // A folded head (ADR 0150) sits `ahead` metres in front of the centre, along the heading.
+  const eye: Vec3 = [player[0]! - Math.sin(heading) * ahead, player[1]! + robotDimensions.eyeHeight + head, player[2]! - Math.cos(heading) * ahead];
   const direction: Vec3 = [-Math.sin(turn) * Math.cos(pitch), Math.sin(pitch), -Math.cos(turn) * Math.cos(pitch)];
   // Up without roll (pitched with the head), and right (forward × up); roll turns up towards right.
   const level: Vec3 = [-Math.sin(turn) * -Math.sin(pitch), Math.cos(pitch), -Math.cos(turn) * -Math.sin(pitch)];

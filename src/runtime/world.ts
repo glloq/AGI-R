@@ -1,5 +1,5 @@
 import { swingBodies } from '../content/door-swing';
-import { capsuleBodies, capsuleDock, capsuleExitHeading, insideCapsule, onCapsuleContacts } from '../content/capsule';
+import { capsuleBodies, capsuleDock, capsuleExitHeading, insideCapsule, onCapsuleContacts, type CapsuleMechanism } from '../content/capsule';
 import { Capsules } from './capsules';
 import { Gripper, gripHeight } from './gripper';
 import { collisionBodies, routeBodies } from '../content/collision-bodies';
@@ -7,7 +7,9 @@ import { ambience } from '../content/engine-settings';
 import { Consoles } from './consoles';
 import { fixedProjectorFrame, PhotoProjectors, shareProjections } from './photo-projectors';
 import { slopeFactor, TrackedDrive } from './tracked-drive';
-import { PUSH_SPEED, PushBlocks } from './push-blocks';
+import type { PushBlocks } from './push-blocks';
+import { PUSH_SPEED } from './push-limits';
+import type { BoxContact } from './boxes2d';
 import { robotDimensions } from './robot';
 import { TICK_SECONDS } from '../core/clock';
 import { AnimationEngine, type AnimationHost } from './animation/engine';
@@ -38,14 +40,14 @@ import { SandboxCheck, type ExpectedSignal } from '../core/sandbox-check';
 import { currentRoomSchema, ports, type Entity, type Mechanism, type Room } from '../content/room';
 import { mechanismTraits } from '../content/mechanism-traits';
 import { worldSnapshotSchema, type WorldAction, type WorldSnapshot } from './world-snapshot';
-import { clampAimFor, HEAD, ROBOT_MODES, RobotBody } from './robot-body';
+import { clampAimFor, FOLDED_AIM, HEAD, ROBOT_MODES, RobotBody } from './robot-body';
 import { allowedRobotModes, DEFAULT_ROBOT_MODE, startRobotMode, type RobotModeId } from '../content/robot-modes';
 import { BASE_FLOOR, GRAVITY, groundAt, groundContact, groundNormal, isSlope, JUMP_HEIGHT, jumpHeight, rampTop, slopeNormal, STEP_HEIGHT, type GroundContact } from './terrain';
 import { NEUTRAL_SURFACE, resolveSurface, type SurfacePhysics } from '../content/physics-materials';
 import { meshRegistry, type MeshRegistry, type SightLayer } from './mesh-registry';
 import { sampleTracks, type TrackSamples } from './suspension';
 import { Elevators } from './elevators';
-import { illuminates, illumination, lightEmitter, robotLampEmitter, type Illumination } from './lighting';
+import { illuminates, illumination, LAMP_POWERS, lampPower, lightEmitter, robotLampEmitter, type Illumination } from './lighting';
 import { headSight } from './head-sight';
 import { crankIndex, describe, detentIndex, INSPECT_RANGE, inspectable, type Affordance } from './affordance';
 import { normalizeAnswer } from '../content/answers';
@@ -93,6 +95,17 @@ function place(out: Position | undefined, x: number, y: number, z: number): Posi
 }
 type Interaction<K extends Mechanism['type']> = (entity: Entity, mechanism: Extract<Mechanism, { type: K }>, prior: Signal | undefined) => boolean;
 const INVENTORY_CAPACITY = 4;
+/**
+ * A room without pushed blocks nor weight plates: what the world asks of them, answered empty,
+ * without their code (ADR 0151). Nothing else is ever called: there is no block to push or carry.
+ */
+const NO_BLOCKS = {
+  state: {}, motionState: {}, yawState: {}, activeCount: 0, dynamicCount: 0, angled: false, tests: 0,
+  restore: (state: object, motion?: object, yaws?: object) => !Object.keys(state).length && !Object.keys(motion ?? {}).length && !Object.keys(yaws ?? {}).length,
+  position: () => undefined, signals: () => [], load: () => undefined, intersectsMovedActuator: () => false,
+  cargo: () => [], raise: () => undefined, revert: () => undefined, angle: () => 0,
+} as unknown as PushBlocks;
+
 /** Gap left between R-01 and the block it pushes by contact, so that the next tick starts free (m). */
 const CONTACT_GAP = 1e-6;
 
@@ -129,7 +142,7 @@ export const GHOST_MESSAGE = 'Code d’une ancienne installation du complexe : i
 /** Explicit console operations of the focus panel (E alone chains them, see `useConsole`). */
 export type ConsoleOp = 'power-on' | 'power-off' | 'eject' | 'insert';
 /** Actions that cost no battery: the head, the lamp switch, the camera and the projector. */
-const FREE_ACTIONS: ReadonlySet<WorldAction['type']> = new Set(['head', 'lamp', 'read-photo', 'aim', 'photo', 'memorize', 'photo-undo', 'projector', 'terminal']);
+const FREE_ACTIONS: ReadonlySet<WorldAction['type']> = new Set(['head', 'lamp', 'lamp-power', 'read-photo', 'aim', 'photo', 'memorize', 'photo-undo', 'projector', 'terminal']);
 
 
 
@@ -367,8 +380,10 @@ export class World {
   private tip: [number, number] | undefined;
   private tipTime = 0;
   /** The block pushed ahead at the last tick, to give it its residual speed when the robot lets go. */
-  private pushing: { block: Entity; axis: 0 | 2; velocity: number } | undefined;
-  private pushedNow: { block: Entity; axis: 0 | 2; velocity: number } | undefined;
+  private pushing: { block: Entity; vx: number; vz: number } | undefined;
+  private pushedNow: { block: Entity; vx: number; vz: number } | undefined;
+  /** Where R-01 meets the block it pushes (ADR 0151), worked out in place at each tick of a push. */
+  private readonly meet: BoxContact = { nx: 0, nz: 0, depth: 0, px: 0, pz: 0, t0: 0, t1: 0 };
   readonly motion: RobotMotion = { wheel: 0, forward: 0, lateral: 0, turn: 0, sliding: false, teeter: 0, tipping: false, lean: [0, 0], spin: 0, grip: 1, friction: 1, rough: NEUTRAL_SURFACE.rough, damping: NEUTRAL_SURFACE.damping };
   /** Diagnostics (Lab, Resource Monitor): ground queries of the robot since the world was made. */
   groundQueries = 0;
@@ -445,7 +460,10 @@ export class World {
       if (!surface.support && body.solid) (barred ??= new Set()).add(body);
     }
     this.barred = barred;
-    this.blocks = new PushBlocks(this.bodies, this.surfaces.size ? entity => (entity && this.surfaces.get(entity)) || NEUTRAL_SURFACE : undefined);
+    // Their mechanism is a family loaded on demand (ADR 0151): a room without blocks nor plates runs without it.
+    this.blocks = this.bodies.some(body => body.mechanism?.type === 'push-block' || body.mechanism?.type === 'weight-plate')
+      ? new (family('blocks'))(this.bodies, this.surfaces.size ? entity => (entity && this.surfaces.get(entity)) || NEUTRAL_SURFACE : undefined)
+      : NO_BLOCKS;
     this.conveyors = new Conveyors(this.room.entities);
     this.cameras = new Cameras(this.room.entities);
     this.printers = new Printers(this.room.entities);
@@ -608,8 +626,24 @@ export class World {
     const [x, y, z] = capsuleDock(capsule);
     this.player.splice(0, 3, x, y, z);
     this.heading = capsuleExitHeading(capsule);
-    if (!this.collides(x, z, y)) return;
     const wanted = this.body.mode;
+    // A capsule that opens only at the front (ADR 0150): R-01 leaves it with its head folded
+    // (compact) where the level allows that mode, or else looking down.
+    if ((capsule.mechanism as CapsuleMechanism).opening === 'facade') {
+      if (wanted !== 'compact' && this.robotModes.includes('compact')) {
+        this.body.mode = 'compact';
+        this.body.head = ROBOT_MODES.compact.neck.rest;
+        this.body.aim = clampAimFor('compact', [0, -FOLDED_AIM.down, 0]);
+        if (!this.collides(x, z, y)) {
+          this.capsuleMode = wanted;
+          return;
+        }
+        this.body.mode = wanted;
+        this.body.head = ROBOT_MODES[wanted].neck.rest;
+      }
+      this.body.aim = clampAimFor(this.body.mode, [0, -FOLDED_AIM.down, 0]);
+    }
+    if (!this.collides(x, z, y)) return;
     for (const mode of (['tall', 'compact'] as const)) {
       if (mode === wanted || !this.robotModes.includes(mode)) continue;
       this.body.mode = mode;
@@ -896,7 +930,8 @@ export class World {
       gripper: this.gripper.state,
       blocks: this.blocks.state,
       ...(this.blocks.activeCount ? { blockMotion: this.blocks.motionState } : {}),
-      ...(this.pushing ? { push: { block: this.pushing.block.id, axis: this.pushing.axis, velocity: this.pushing.velocity } } : {}),
+      ...(this.blocks.angled ? { blockYaw: this.blocks.yawState } : {}),
+      ...(this.pushing ? { push: { block: this.pushing.block.id, axis: 0 as const, velocity: this.pushing.vx, across: this.pushing.vz } } : {}),
       ...(this.teeter > 0 || this.tip ? { balance: { teeter: this.teeter, ...(this.tip ? { tip: [...this.tip] as [number, number], tipTime: this.tipTime } : {}) } } : {}),
       elevators: this.elevators.state,
       body: this.body.state,
@@ -975,7 +1010,7 @@ export class World {
     };
     if (!away.every(travelling)) return false;
     if (!this.gripper.restore(state.gripper, id => entities.get(id)?.grippable ? entities.get(id) : undefined)) return false;
-    if (!this.blocks.restore(state.blocks, state.blockMotion)) return false;
+    if (!this.blocks.restore(state.blocks, state.blockMotion, state.blockYaw)) return false;
     if (!this.elevators.restore(state.elevators)) return false;
     if (!this.conveyors.restore(state.conveyors)) return false;
     if (!this.cameras.restore(state.cameras)) return false;
@@ -1012,7 +1047,8 @@ export class World {
     this.tipTime = state.balance?.tipTime ?? 0;
     const pushed = state.push && this.pushables.find(block => block.id === state.push!.block);
     if (state.push && !pushed) return false;
-    this.pushing = pushed ? { block: pushed, axis: state.push!.axis, velocity: state.push!.velocity } : undefined;
+    const push = state.push;
+    this.pushing = pushed && push ? { block: pushed, vx: push.axis === 0 ? push.velocity : push.across ?? 0, vz: push.axis === 2 ? push.velocity : push.across ?? 0 } : undefined;
     for (const [id, value] of Object.entries(state.outputs)) this.outputs.set(id, state.version === 1 ? this.stepOf(id, value) : value);
     const assign = (map: Map<string, number>, values: Record<string, number>) => {
       map.clear();
@@ -1114,6 +1150,13 @@ export class World {
       // Switching off always works; switching on needs the capability.
       if (!this.body.lamp && !this.can('lamp')) return false;
       this.body.lamp = !this.body.lamp;
+      this.changes++;
+      return true;
+    }
+    if (action.type === 'lamp-power') {
+      if (!LAMP_POWERS[action.power]) return false;
+      if (this.body.lampPower === action.power) return true;
+      this.body.lampPower = action.power;
       this.changes++;
       return true;
     }
@@ -1475,6 +1518,11 @@ export class World {
    * the number it receives; a mirror, lens, splitter or prism by the orientation its own
    * positions give (its value in the signal graph).
    */
+  /** Turn of a pushed block about the vertical (radians, ADR 0151): the view turns its model by it. */
+  blockAngle(entity: Entity) {
+    return this.blocks.angle(entity);
+  }
+
   angle(id: string): number {
     const offset = this.gripper.angle(id, this.heading);
     const value = this.signal(id);
@@ -1663,9 +1711,13 @@ export class World {
     const at = this.where(entity, this.hitScratch);
     const size = entity.size;
     // Ledges up to a step are climbed (terrain), not walls.
-    return at[1] - size[1] / 2 < floor + this.body.height &&
-      at[1] + size[1] / 2 > floor + (this.barred !== undefined && this.barred.has(entity) ? 0 : STEP_HEIGHT) + 1e-9 &&
-      Math.abs(x - at[0]) < robotDimensions.radius + size[0] / 2 &&
+    if (!(at[1] - size[1] / 2 < floor + this.body.height &&
+      at[1] + size[1] / 2 > floor + (this.barred !== undefined && this.barred.has(entity) ? 0 : STEP_HEIGHT) + 1e-9)) return false;
+    // A block to push meets the hull turned with the robot, and its own turn (ADR 0151).
+    if (entity.mechanism?.type === 'push-block') {
+      return this.blocks.meet(x, z, robotDimensions.radius, robotDimensions.radius, this.heading, at[0], at[2], size[0] / 2, size[2] / 2, this.blocks.angle(entity));
+    }
+    return Math.abs(x - at[0]) < robotDimensions.radius + size[0] / 2 &&
       Math.abs(z - at[2]) < robotDimensions.radius + size[2] / 2;
   }
 
@@ -1926,52 +1978,101 @@ export class World {
   }
 
   /**
-   * The robot drives into a pushable block along one axis (0: x, 2: z) and could not go to `next`:
-   * when that block alone is in the way, it slides ahead so that the robot, slowed to PUSH_SPEED,
-   * stays against it (ADR 0086). Returns where the robot goes, or undefined (it stays). Nothing
-   * runs while the robot drives freely: only a refused move looks for a block (« sommeil »).
+   * The robot drives at (`dx`, `dz`) into a pushable block (ADR 0151): when that block alone is in
+   * the way, it moves as the quasi-static push of the robot's front gives (`PushBlocks.twist`):
+   * along the heading when the front's friction holds it, sliding along the front otherwise, turning
+   * when pushed off its centre. The friction of the floor and the robot's mode set the pace (ADR
+   * 0132), the grip of the tracks on the floor what they can push. Returns the speed the robot then
+   * drives at. Nothing runs while the robot drives freely: only a move into a block looks further.
    */
-  private pushAhead(axis: 0 | 2, next: number, seconds: number): number | undefined {
-    const from = this.player[axis];
-    const sign = Math.sign(next - from);
-    if (sign === 0) return undefined;
-    const x = axis === 0 ? next : this.player[0];
-    const z = axis === 2 ? next : this.player[2];
+  private pushPivot(dx: number, dz: number, speed: number, seconds: number) {
+    const x = this.player[0] + dx * speed * seconds;
+    const z = this.player[2] + dz * speed * seconds;
     const floor = this.player[1];
-    // The few pushable blocks first: against a wall, nothing else is looked at.
     let block: Entity | undefined;
     for (const entity of this.pushables) {
       if (!this.hits(entity, x, z, floor)) continue;
-      // Two blocks side by side: nothing moves (no push in a chain).
-      if (block) return undefined;
+      // Two blocks at once: nothing moves (no push in a chain).
+      if (block) return speed;
       block = entity;
     }
-    if (!block) return undefined;
-    // A wall in the way as well: nothing moves.
-    for (const entity of this.layers.robot) if (entity !== block && this.hits(entity, x, z, floor)) return undefined;
-    // A block with a physical mass (ADR 0132): too heavy for this mode it stays, heavy it goes slower.
-    const share = this.blocks.dynamicCount ? this.blocks.effort(block, ROBOT_MODES[this.body.mode].drive.push, this.pushing?.block === block, this.locate) : 1;
-    if (share === 0) return undefined;
-    const pace = share === 1 ? PUSH_SPEED : PUSH_SPEED * share;
+    if (!block) return speed;
+    // A block with a physical mass (ADR 0132): too heavy for this mode it stays, heavy it goes slower;
+    // on a slippery floor the tracks spin before they push their full load.
+    const drive = ROBOT_MODES[this.body.mode].drive;
+    const share = this.blocks.dynamicCount
+      ? this.blocks.effort(block, drive.push * Math.min(1, this.surface === NEUTRAL_SURFACE ? 1 : this.surface.grip * drive.grip), this.pushing?.block === block, this.locate)
+      : 1;
+    if (share === 0) return 0;
+    const pace = Math.min(speed, share === 1 ? PUSH_SPEED : PUSH_SPEED * share);
     this.traction.limit(pace);
-    const target = from + sign * Math.min(Math.abs(next - from), pace * seconds);
-    // The block's near face goes just past the robot's front at `target` (hits() is strict).
-    const at = this.position(block)[axis];
-    const delta = target + sign * (robotDimensions.radius + block.size[axis] / 2 + CONTACT_GAP) - at;
-    const free = (value: number) => axis === 0 ? this.canStand(value, this.player[2]) : this.canStand(this.player[0], value);
-    if (delta * sign <= 0) return free(target) ? target : undefined;
-    // Up to contact: against a wall, the block goes as far as it, and the robot up to the block.
-    const moved = this.blocks.slide(block, axis, delta, this.locate, true);
-    if (moved === 0) return undefined;
-    const reached = moved === delta ? target : target - (delta - moved);
-    if (!free(reached) || !this.commitOutputs(this.blocks.signals(), true)) {
+    const touch = this.meet;
+    const at = this.position(block);
+    // Where the front meets the block once it has moved at that pace.
+    if (!this.blocks.meet(this.player[0] + dx * pace * seconds, this.player[2] + dz * pace * seconds, robotDimensions.radius, robotDimensions.radius, this.heading,
+      at[0], at[2], block.size[0] / 2, block.size[2] / 2, this.blocks.angle(block), touch)) return pace;
+    // Two faces flat together push through the point of their contact nearest the block's centre:
+    // through the centre itself when it lies in front of the contact (a steady push, no turn).
+    const tx = -touch.nz, tz = touch.nx;
+    const along = Math.min(touch.t1, Math.max(touch.t0, at[0] * tx + at[2] * tz));
+    const normal = touch.px * touch.nx + touch.pz * touch.nz;
+    const twist = this.blocks.twist(block, this.locate, touch.nx * normal + tx * along, touch.nz * normal + tz * along, dx * pace, dz * pace, touch.nx, touch.nz);
+    // Only what the front would sink into the block moves it: the robot ends the tick against it,
+    // a hair away (CONTACT_GAP), whatever gap was left at the last tick.
+    const into = (dx * touch.nx + dz * touch.nz) * pace * seconds;
+    const scale = into > 1e-12 ? Math.min(1, (touch.depth + CONTACT_GAP) / into) : 1;
+    const vx = twist.vx * scale, vz = twist.vz * scale, w = twist.w * scale;
+    this.blocks.begin();
+    const movedX = this.blocks.slide(block, 0, vx * seconds, this.locate, true);
+    const movedZ = this.blocks.slide(block, 2, vz * seconds, this.locate, true);
+    // The turn rate is about the vertical with x towards z; the block's yaw turns x towards −z.
+    const turned = this.blocks.turn(block, -w * seconds, this.locate);
+    this.blocks.end();
+    if (movedX === 0 && movedZ === 0 && !turned) return pace;
+    if (!this.commitOutputs(this.blocks.signals(), true)) {
       this.blocks.revert();
-      return undefined;
+      return 0;
     }
     this.pushed = true;
-    this.pushedNow = { block, axis, velocity: moved / seconds };
+    this.pushedNow = { block, vx: movedX / seconds, vz: movedZ / seconds };
     this.changes++;
-    return reached;
+    return pace;
+  }
+
+  /**
+   * A turn on the spot that swings the hull into a block shoves it out of the way; a block that
+   * cannot go keeps the robot from turning (ADR 0151). Returns whether the turn may stand.
+   */
+  private turnClear() {
+    for (const block of this.pushables) {
+      const at = this.position(block);
+      if (!this.hits(block, this.player[0], this.player[2], this.player[1])) continue;
+      this.blocks.meet(this.player[0], this.player[2], robotDimensions.radius, robotDimensions.radius, this.heading,
+        at[0], at[2], block.size[0] / 2, block.size[2] / 2, this.blocks.angle(block), this.meet);
+      const depth = this.meet.depth + CONTACT_GAP;
+      this.blocks.begin();
+      this.blocks.slide(block, 0, this.meet.nx * depth, this.locate);
+      this.blocks.slide(block, 2, this.meet.nz * depth, this.locate);
+      this.blocks.end();
+      if (this.hits(block, this.player[0], this.player[2], this.player[1]) || !this.commitOutputs(this.blocks.signals(), true)) {
+        this.blocks.revert();
+        return false;
+      }
+      this.changes++;
+    }
+    return true;
+  }
+
+  /** The farthest the robot gets towards `next` along `axis` while it pushes: up to the block. */
+  private creep(axis: 0 | 2, next: number) {
+    const from = this.player[axis];
+    const stand = (value: number) => axis === 0 ? this.canStand(value, this.player[2]) : this.canStand(this.player[0], value);
+    let free = from;
+    for (let step = 0, blocked = next; step < 12; step++) {
+      const middle = (free + blocked) / 2;
+      if (stand(middle)) free = middle; else blocked = middle;
+    }
+    return free === from ? undefined : free;
   }
 
   /** Whether a box is clear of the robot: a block is never carried, slid or dropped into it. */
@@ -2139,7 +2240,7 @@ export class World {
     const axis = marking.facing[1] === 'x' ? 0 : marking.facing[1] === 'y' ? 1 : 2;
     point[axis] += (marking.facing[0] === '+' ? 1 : -1) * (decal.size[axis] / 2 + 0.01);
     const blocked = (start: Position, end: Position, ignore?: string) => this.obstruction(start, end, 0, ignore);
-    if (marking.reveal === 'robot-lamp') return this.body.lamp && illuminates(robotLampEmitter(this.player, this.heading, this.body.head, this.body.aim), point, blocked);
+    if (marking.reveal === 'robot-lamp') return this.body.lamp && illuminates(robotLampEmitter(this.player, this.heading, this.body.head, this.body.aim, ROBOT_MODES[this.body.mode].ahead, this.body.lampPower), point, blocked);
     const light = this.lights.find(entity => entity.id === marking.light);
     return light !== undefined && this.active(light.id) && illuminates(lightEmitter(light, this.position(light)), point, blocked);
   }
@@ -2150,7 +2251,7 @@ export class World {
     const blocked = (start: Position, end: Position, ignore?: string) =>
       this.obstruction(start, end, 0, ignore ? [ignore, sensor.id] : sensor.id);
     if (sensor.mechanism?.type === 'light-sensor' && sensor.mechanism.robotLamp && this.body.lamp &&
-        illuminates(robotLampEmitter(this.player, this.heading, this.body.head, this.body.aim), point, blocked)) return true;
+        illuminates(robotLampEmitter(this.player, this.heading, this.body.head, this.body.aim, ROBOT_MODES[this.body.mode].ahead, this.body.lampPower), point, blocked)) return true;
     if (sensor.mechanism?.type === 'light-sensor' && sensor.mechanism.projector && this.projectorLights(sensor)) return true;
     return this.lights.some(light => this.active(light.id) && illuminates(lightEmitter(light, this.position(light)), point, blocked));
   }
@@ -2310,7 +2411,7 @@ export class World {
       const percent = Math.ceil(this.body.level * 100);
       const turned = Math.abs(Math.atan2(Math.sin(this.heading - heading), Math.cos(this.heading - heading)));
       this.body.spend(Math.hypot(this.player[0] - x, this.player[2] - z) * battery.perMetre + turned * battery.perRadian +
-        (this.body.lamp ? battery.lampPerSecond * seconds : 0) + battery.idlePerSecond * seconds);
+        (this.body.lamp ? battery.lampPerSecond * lampPower(this.body.lampPower).use * seconds : 0) + battery.idlePerSecond * seconds);
       if (this.body.empty) {
         this.body.lamp = false;
         this.traction.stop();
@@ -2354,6 +2455,15 @@ export class World {
     this.body.aim = clampAimFor(mode, this.body.aim);
     this.changes++;
     return true;
+  }
+
+  /**
+   * R-01 in or at the mouth of a start capsule that opens only at the front (ADR 0150): the
+   * player sees through its eyes until it is out.
+   */
+  get capsuleView() {
+    const start = this.capsules.start;
+    return Boolean(start && (start.mechanism as CapsuleMechanism).opening === 'facade' && insideCapsule(start, this.player, 0.25));
   }
 
   /**
@@ -2426,7 +2536,11 @@ export class World {
     const { speed, turn } = this.traction.advance(throttle, steering, seconds, factor);
     const middle = this.heading + turn / 2;
     // Normalising through atan2 is not idempotent to the last bit: only do it when turning.
-    if (turn !== 0) this.heading = Math.atan2(Math.sin(this.heading + turn), Math.cos(this.heading + turn));
+    if (turn !== 0) {
+      const before = this.heading;
+      this.heading = Math.atan2(Math.sin(this.heading + turn), Math.cos(this.heading + turn));
+      if (this.pushables.length && !this.turnClear()) this.heading = before;
+    }
     const sign = Math.sign(speed);
     const bumps = this.bumps;
     const fx = -Math.sin(middle);
@@ -2484,16 +2598,22 @@ export class World {
     this.pushedNow = undefined;
     if (length > 0) {
       const [fromX, , fromZ] = this.player;
-      const nextX = this.player[0] + x / length * speed * seconds;
-      const nextZ = this.player[2] + z / length * speed * seconds;
+      let nextX = this.player[0] + x / length * speed * seconds;
+      let nextZ = this.player[2] + z / length * speed * seconds;
       if (turn) this.heading = Math.atan2(-x, -z);
-      // Against a pushable block, the robot pushes it ahead (slower), axis by axis (ADR 0086).
-      const reachedX = this.canStand(nextX, this.player[2]) ? nextX : this.pushAhead(0, nextX, seconds);
+      // Against a pushable block, the robot pushes it ahead, slower, at its angle (ADR 0151); then
+      // drives axis by axis as before, up to the block it pushed.
+      const pace = this.pushables.length ? this.pushPivot(x / length, z / length, speed, seconds) : speed;
+      if (pace !== speed) {
+        nextX = this.player[0] + x / length * pace * seconds;
+        nextZ = this.player[2] + z / length * pace * seconds;
+      }
+      const reachedX = this.canStand(nextX, this.player[2]) ? nextX : this.pushed ? this.creep(0, nextX) : undefined;
       if (reachedX !== undefined) {
         this.moving ||= this.player[0] !== reachedX;
         this.player[0] = reachedX;
       }
-      const reachedZ = this.canStand(this.player[0], nextZ) ? nextZ : this.pushAhead(2, nextZ, seconds);
+      const reachedZ = this.canStand(this.player[0], nextZ) ? nextZ : this.pushed ? this.creep(2, nextZ) : undefined;
       if (reachedZ !== undefined) {
         this.moving ||= this.player[2] !== reachedZ;
         this.player[2] = reachedZ;
@@ -2512,7 +2632,7 @@ export class World {
     this.straining = this.pushed || this.pressing > STRAIN_DELAY;
     // Let go of a block: it keeps the share of its speed its inertia gives it.
     const ahead = this.pushedNow as World['pushing'];
-    if (this.pushing && ahead?.block !== this.pushing.block) this.blocks.release(this.pushing.block, this.pushing.axis, this.pushing.velocity);
+    if (this.pushing && ahead?.block !== this.pushing.block) this.blocks.release(this.pushing.block, this.pushing.vx, this.pushing.vz);
     this.pushing = ahead;
     this.settle(seconds);
     if (this.player[1] > BASE_FLOOR + 1e-6 || this.teeter > 0) this.balance(seconds, (this.player[0] - startX) / seconds, (this.player[2] - startZ) / seconds);

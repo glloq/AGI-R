@@ -1,4 +1,4 @@
-// Visage animé de la console (TF-1, TF-2, docs/69) : dans la salle, l'écran charge le module du
+// Visage animé de la console (TF-1, TF-2, docs/71) : dans la salle, l'écran charge le module du
 // visage à la demande et ne redessine pas au repos ; dans la page « Terminaux », l'aperçu joue un
 // geste, et les réactions aux événements et les gestes spontanés se règlent sans code.
 import { expect, test } from '@playwright/test';

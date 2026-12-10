@@ -1,7 +1,10 @@
 import * as z from 'zod/mini';
 import { comparisons, termSchema, type Comparison, type Term } from './reactions';
-import type { FaceId } from './console-faces';
-import { expressionIds, gestureIds } from './gesture-ids';
+import { faceIds, type FaceId } from './console-faces';
+import { gestureIds, type ExpressionId } from './gesture-ids';
+
+/** What an author may ask of the face (v82, TF-2): an expression, or a gesture that ends on one. */
+export const expressionIds = [...faceIds, ...gestureIds] as [ExpressionId, ...ExpressionId[]];
 import { capabilityIds, type CapabilityId } from './level-settings';
 import { animationCues } from './animation/schema';
 import { artworkIds } from './surface-materials';
@@ -566,7 +569,7 @@ const programSchema = z.strictObject({
   blocks: z._default(list(blockSchema, 0, TERMINAL_LIMITS.blocks), []),
   idleFace: z.optional(z.enum(expressionIds)),
   /**
-   * v78 (TF-2, docs/69): what the face does at the program's events, when no response says
+   * v82 (TF-2, docs/71): what the face does at the program's events, when no response says
    * otherwise: an expression or a gesture (« Accueillir », « Au revoir »…).
    */
   faceReactions: z.optional(z.strictObject({
@@ -577,7 +580,7 @@ const programSchema = z.strictObject({
     message: z.optional(z.enum(expressionIds)),
   })),
   /**
-   * v78 (TF-2): gestures the face plays by itself at rest, drawn at random (the same draw for
+   * v82 (TF-2): gestures the face plays by itself at rest, drawn at random (the same draw for
    * the same world time: replays and the Lab see the same) about every `every` seconds.
    */
   spontaneous: z.optional(z.strictObject({

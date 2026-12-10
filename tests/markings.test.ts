@@ -1,3 +1,4 @@
+import { ROBOT_LAMP } from '../src/runtime/lighting';
 import { expect, test } from 'vitest';
 import { Texture } from 'three';
 import { roomSchema } from '../src/content/room-migrations';
@@ -34,9 +35,9 @@ test('l’œil n’apparaît que sous la lampe du robot, à portée et dans le c
   world.heading = Math.PI / 2;
   world.drive(0, 0, 1 / 30);
   expect(world.active('uv-mark')).toBe(false);
-  // Facing it again but too far (lamp range 4 m).
+  // Facing it again but too far (lamp range 8 m since GR-9: 4 m further than the 2.2 m of a 4 m lamp).
   world.heading = 0;
-  world.player.splice(0, 3, 0, 0, 2.2);
+  world.player.splice(0, 3, 0, 0, 2.2 + ROBOT_LAMP.range - 4);
   world.drive(0, 0, 1 / 30);
   expect(world.active('uv-mark')).toBe(false);
 });

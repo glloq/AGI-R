@@ -72,7 +72,7 @@ export const consoleFaces = {
   angry: { label: 'En colère', eyes: bar(0.9, 0.8), mouth: { shape: 'curve', width: 0.22, curve: -0.5 } },
   embarrassed: { label: 'Gêné', eyes: bar(), mouth: { shape: 'line', width: 0.14 }, mark: 'blush' },
   relieved: { label: 'Soulagé', eyes: arc(-0.7), mouth: { shape: 'curve', width: 0.2, curve: 0.3 }, mark: 'sweat' },
-  // v78 (lot TF-2, docs/69): expressions of the V9D prototype
+  // v82 (lot TF-2, docs/71): expressions of the V9D prototype
   mischief: { label: 'Malicieux', eyes: [arc(-0.5), bar(0.8, 0.5)], mouth: { shape: 'curve', width: 0.26, curve: 0.6 } },
   laugh: { label: 'Rire', eyes: arc(1), mouth: { shape: 'open', width: 0.26, open: 0.4 }, mark: 'blush' },
   yawn: { label: 'Bâillement', eyes: arc(-0.8), mouth: { shape: 'o', width: 0.16 } },

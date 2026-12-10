@@ -1,5 +1,8 @@
 import type { FaceFrame } from '../../runtime/face-motion';
-import { drawMark } from './face-painter';
+import type { drawMark } from './face-painter';
+
+/** The marks' painter, given by the caller (it lives with the discrete faces, already loaded). */
+type MarkPainter = typeof drawMark;
 
 type G = CanvasRenderingContext2D;
 
@@ -12,7 +15,7 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
  * screen, face centred on 128, 96), scaled so that `size` matches the discrete painter's unit:
  * the face keeps its place and its size on the screen when the motion module arrives.
  */
-export function paintFaceFrame(g: G, frame: FaceFrame, cx: number, cy: number, size: number, color: string) {
+export function paintFaceFrame(g: G, frame: FaceFrame, cx: number, cy: number, size: number, color: string, drawMark: MarkPainter) {
   const [open, arc, tilt, brow, browSlope, smile, mouthOpen, mouthWidth, leftEye, rightEye, spacing, lean, cheek, visible, gazeX, gazeY] = frame.pose;
   // Where the eyes look moves the eyes most, the mouth a little less (V9D: 52 and 33 units).
   const [eyeX, eyeY] = [gazeX * 40, gazeY * 26];

@@ -4,7 +4,7 @@ import type { ExpressionId, GestureId } from './gesture-ids';
 export type { ExpressionId, GestureId };
 
 /**
- * Gestures of the console face (lot TF-2, docs/69): short sequences of expressions taken from the
+ * Gestures of the console face (lot TF-2, docs/71): short sequences of expressions taken from the
  * V9D prototype (`prototype/terminal-face-v9d`), with the time to slide to each expression, the
  * time it is held and, for some, where the eyes look (x, y from -1 to 1). A gesture is chosen
  * wherever an expression is (responses, nodes, hints, reactions of the program): the screen plays

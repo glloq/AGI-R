@@ -20,9 +20,9 @@ export interface ScreenView {
   readonly colour?: boolean;
   readonly title?: string;
   readonly text?: string;
-  /** v78 (TF-2): a gesture of the program, played from `at` (world seconds) by the face motion. */
+  /** v82 (TF-2): a gesture of the program, played from `at` (world seconds) by the face motion. */
   readonly gesture?: { readonly id: GestureId; readonly at: number };
-  /** v78 (TF-2): gestures the face may play by itself at rest, not before `after`. */
+  /** v82 (TF-2): gestures the face may play by itself at rest, not before `after`. */
   readonly spontaneous?: { readonly gestures: readonly GestureId[]; readonly every: number; readonly after: number };
 }
 

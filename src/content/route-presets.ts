@@ -24,7 +24,7 @@ export type ConnectRule = { readonly kind: 'floor' } | { readonly kind: 'top' } 
 export type MarkingSettings = Pick<FloorLine, 'color' | 'width' | 'style' | 'arrows'> & { avoid: boolean };
 export type CableSettings = Pick<Cable, 'color' | 'radius' | 'sag' | 'look'>;
 export type PipeSettings = Pick<Pipe, 'color' | 'radius' | 'clamps' | 'solid'>;
-export type BarrierSettings = Pick<Barrier, 'kind' | 'color' | 'radius' | 'height' | 'solid'>;
+export type BarrierSettings = Pick<Barrier, 'kind' | 'color' | 'radius' | 'height' | 'solid'> & { style?: Barrier['style'] };
 export type GlowSettings = Pick<Glow, 'kind' | 'color' | 'radius' | 'spacing'>;
 
 interface PresetBase<A extends RouteAsset, S> {
@@ -76,9 +76,23 @@ export const PIPE_PRESETS: readonly PipePreset[] = [
  */
 export const BARRIER_PRESETS: readonly BarrierPreset[] = [
   { id: 'rambarde', asset: 'barrier', label: 'Rambarde', help: 'Poteaux et lisses à 1 m, solide : le robot bute mais voit la salle à travers', settings: { kind: 'railing', color: 'metal', radius: 0.02, height: 1, solid: true }, rule: FLOOR },
+  { id: 'rambarde-barreaux', asset: 'barrier', label: 'À barreaux', help: 'Barreaux serrés entre deux lisses, à 1 m', settings: { kind: 'railing', style: 'bars', color: 'black', radius: 0.02, height: 1, solid: true }, rule: FLOOR },
+  { id: 'rambarde-tole', asset: 'barrier', label: 'Tôle perforée', help: 'Panneau de tôle percée entre les poteaux, à 1 m', settings: { kind: 'railing', style: 'panel', color: 'grey', radius: 0.02, height: 1, solid: true }, rule: FLOOR },
+  { id: 'rambarde-cables', asset: 'barrier', label: 'Câbles tendus', help: 'Trois câbles tendus sous la lisse, à 1 m', settings: { kind: 'railing', style: 'cables', color: 'metal', radius: 0.02, height: 1, solid: true }, rule: FLOOR },
+  { id: 'rambarde-vitree', asset: 'barrier', label: 'Vitrée', help: 'Vitre teintée entre les poteaux, à 1 m', settings: { kind: 'railing', style: 'glass', color: 'metal', radius: 0.02, height: 1, solid: true }, rule: FLOOR },
+  { id: 'rambarde-feuillete', asset: 'barrier', label: 'Verre feuilleté', help: 'Grande vitre dans un cadre, à 1,1 m', settings: { kind: 'railing', style: 'frame', color: 'black', radius: 0.02, height: 1.1, solid: true }, rule: FLOOR },
+  { id: 'rambarde-tube', asset: 'barrier', label: 'Tube simple', help: 'Une seule lisse sur ses poteaux, à 1 m', settings: { kind: 'railing', style: 'tube', color: 'yellow', radius: 0.025, height: 1, solid: true }, rule: FLOOR },
+  { id: 'rambarde-grillage', asset: 'barrier', label: 'Grillage', help: 'Grillage tendu entre les poteaux, à 1,2 m', settings: { kind: 'railing', style: 'mesh', color: 'grey', radius: 0.02, height: 1.2, solid: true }, rule: FLOOR },
+  { id: 'rambarde-planches', asset: 'barrier', label: 'Planches', help: 'Trois planches de bois sur des poteaux, à 1 m', settings: { kind: 'railing', style: 'planks', color: 'black', radius: 0.02, height: 1, solid: true }, rule: FLOOR },
   { id: 'rambarde-basse', asset: 'barrier', label: 'Rambarde basse', help: 'Jaune, à 50 cm, solide : bord de fosse ou de quai', settings: { kind: 'railing', color: 'yellow', radius: 0.02, height: 0.5, solid: true }, rule: FLOOR },
   { id: 'cordon', asset: 'barrier', label: 'Cordon', help: 'Poteaux chromés et corde rouge qui pend, solide : zone interdite, file d’attente', settings: { kind: 'cord', color: 'red', radius: 0.012, height: 0.9, solid: true }, rule: FLOOR },
+  { id: 'cordon-sangle', asset: 'barrier', label: 'Sangle', help: 'Sangle tendue entre poteaux chromés : file d’attente', settings: { kind: 'cord', style: 'belt', color: 'black', radius: 0.012, height: 0.9, solid: true }, rule: FLOOR },
+  { id: 'cordon-double', asset: 'barrier', label: 'Double cordon', help: 'Deux cordes qui pendent entre les poteaux', settings: { kind: 'cord', style: 'double', color: 'red', radius: 0.012, height: 0.9, solid: true }, rule: FLOOR },
+  { id: 'cordon-chaine', asset: 'barrier', label: 'Chaîne', help: 'Chaîne métallique entre les poteaux : accès fermé', settings: { kind: 'cord', style: 'chain', color: 'yellow', radius: 0.012, height: 0.8, solid: true }, rule: FLOOR },
   { id: 'main-courante', asset: 'barrier', label: 'Main courante', help: 'Barre en bois sur pattes, contre un mur à 90 cm, solide : le robot la longe sans s’y coller', settings: { kind: 'handrail', color: 'wood', radius: 0.02, height: 0.9, solid: true }, rule: { kind: 'walls', height: 0.9 } },
+  { id: 'main-courante-carree', asset: 'barrier', label: 'Main courante carrée', help: 'Barre carrée en métal, contre un mur à 90 cm', settings: { kind: 'handrail', style: 'square', color: 'metal', radius: 0.02, height: 0.9, solid: true }, rule: { kind: 'walls', height: 0.9 } },
+  { id: 'main-courante-double', asset: 'barrier', label: 'Double main courante', help: 'Deux barres, à 90 et 65 cm, contre un mur', settings: { kind: 'handrail', style: 'double', color: 'grey', radius: 0.02, height: 0.9, solid: true }, rule: { kind: 'walls', height: 0.9 } },
+  { id: 'anti-choc', asset: 'barrier', label: 'Rail anti-choc', help: 'Rail industriel jaune à 30 cm le long des murs : protège les murs des chariots et du robot', settings: { kind: 'bumper', color: 'yellow', radius: 0.02, height: 0.12, solid: true }, rule: { kind: 'walls', height: 0.3 } },
 ];
 
 /**

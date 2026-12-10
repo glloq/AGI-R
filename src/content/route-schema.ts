@@ -17,7 +17,7 @@ import * as z from 'zod/mini';
  * - `glow` (v71, docs/60 § 7, lot TR-3): night lights spaced along the points, or a LED strip:
  *   lit without lighting (unlit colour), all of a room in one more draw call.
  *
- * Routes are not entities: they use none of the 150 objects of a room.
+ * Routes are not entities: they use none of the 250 objects of a room.
  */
 
 const num = (min: number, max: number) => z.number().check(z.gte(min), z.lte(max));
@@ -30,6 +30,8 @@ export const ROUTE_COLORS = ['yellow', 'white', 'red', 'green', 'blue', 'orange'
 /** Styles of floor lines: `hazard` is always yellow and black stripes. */
 export const ROUTE_STYLES = ['solid', 'dashed', 'double', 'hazard'] as const;
 export const ROUTE_ARROWS = ['none', 'forward', 'both'] as const;
+/** Head of a marking's arrows (lot TR-7, docs/67): a filled triangle (default) or an open chevron. */
+export const ROUTE_HEADS = ['triangle', 'chevron'] as const;
 /** Colours of cables (docs/55 § 3.1); `earth` is green and yellow. */
 export const CABLE_COLORS = ['black', 'grey', 'red', 'blue', 'yellow', 'earth'] as const;
 /** Colours of pipes, after the colours that identify fluids (docs/55 § 3.1), and bare metal. */
@@ -41,7 +43,18 @@ export const CABLE_COLORS = ['black', 'grey', 'red', 'blue', 'yellow', 'earth'] 
 export const CABLE_LOOKS = ['bare', 'conduit', 'busbar'] as const;
 export const PIPE_COLORS = ['green', 'red', 'yellow', 'blue', 'grey', 'orange', 'metal'] as const;
 /** Kinds of barriers (docs/60 § 6): what is generated along the points. */
-export const BARRIER_KINDS = ['plinth', 'railing', 'cord', 'handrail'] as const;
+export const BARRIER_KINDS = ['plinth', 'railing', 'cord', 'handrail', 'bumper'] as const;
+/**
+ * Styles of barriers (v79, lot TR-8, docs/67): absent, the kind's first look (railing: rails;
+ * cord: a rope; handrail: a round rail). Railing: `bars`, `panel` (perforated sheet), `cables`,
+ * `glass`, `tube` (top rail alone), `frame` (laminated glass in a frame), `mesh` (wire mesh),
+ * `planks` (wooden boards); handrail: `square`, `double`; cord: `belt`, `double`, `chain`.
+ */
+export const BARRIER_STYLES = ['bars', 'panel', 'cables', 'glass', 'tube', 'frame', 'mesh', 'planks', 'square', 'double', 'belt', 'chain'] as const;
+/** The styles each kind may take (the first, absent from the room, is the kind's own). */
+export const BARRIER_KIND_STYLES = {
+  plinth: [], railing: ['bars', 'panel', 'cables', 'glass', 'tube', 'frame', 'mesh', 'planks'], cord: ['belt', 'double', 'chain'], handrail: ['square', 'double'], bumper: [],
+} as const satisfies Record<(typeof BARRIER_KINDS)[number], readonly (typeof BARRIER_STYLES)[number][]>;
 /** Colours of barriers: painted metal, bare metal and wood. */
 export const BARRIER_COLORS = ['grey', 'black', 'white', 'yellow', 'red', 'metal', 'wood'] as const;
 /** Kinds of glowing lines (docs/60 § 7): spaced night lights, or a continuous LED strip. */
@@ -66,6 +79,8 @@ export const floorLineSchema = z.strictObject({
   width: z._default(num(0.03, 0.2), 0.08),
   style: z._default(z.enum(ROUTE_STYLES), 'solid'),
   arrows: z._default(z.enum(ROUTE_ARROWS), 'none'),
+  /** Arrow head (v78, lot TR-7): absent, a filled triangle. */
+  head: z.optional(z.enum(ROUTE_HEADS)),
   points: list(groundPoint, 2, ROUTE_LIMITS.points),
   anchors: z.optional(list(groundPoint, 2, ROUTE_LIMITS.anchors)),
   avoid: z.optional(z.boolean()),
@@ -129,6 +144,8 @@ export const barrierSchema = z.strictObject({
   id,
   profile: z.literal('barrier'),
   kind: z._default(z.enum(BARRIER_KINDS), 'railing'),
+  /** Look within the kind (v79, lot TR-8): absent, the kind's own. */
+  style: z.optional(z.enum(BARRIER_STYLES)),
   color: z._default(z.enum(BARRIER_COLORS), 'metal'),
   height: z._default(num(0.03, 1.6), 1),
   radius: z._default(num(0.005, 0.05), 0.02),
