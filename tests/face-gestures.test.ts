@@ -99,13 +99,13 @@ describe('réactions du visage d’un programme (TF-2)', () => {
     expect(sim.engine.face).toBe('gesture-leave');
   });
 
-  it('refuse un geste inconnu ou des gestes spontanés vides ; une salle v81 passe en v82 sans changement', () => {
+  it('refuse un geste inconnu ou des gestes spontanés vides ; une salle v81 passe à la version courante (v83) sans changement', () => {
     expect(() => terminalsSchema.parse([{ id: 't', entity: 'screen', label: 'T', faceReactions: { connect: 'gesture-dance' } }])).toThrow();
     expect(() => terminalsSchema.parse([{ id: 't', entity: 'screen', label: 'T', spontaneous: { gestures: [] } }])).toThrow();
     const parsed = terminalsSchema.parse([{ id: 't', entity: 'screen', label: 'T', spontaneous: { gestures: ['gesture-yawn'] } }])[0]!;
     expect(parsed.spontaneous).toEqual({ gestures: ['gesture-yawn'], every: 15 });
     const upgraded = roomSchema.parse({ ...consoleRoom(), schemaVersion: 81 });
-    expect(upgraded.schemaVersion).toBe(82);
-    expect(upgraded).toEqual(roomSchema.parse({ ...consoleRoom(), schemaVersion: 82 }));
+    expect(upgraded.schemaVersion).toBe(83);
+    expect(upgraded).toEqual(roomSchema.parse({ ...consoleRoom(), schemaVersion: 83 }));
   });
 });

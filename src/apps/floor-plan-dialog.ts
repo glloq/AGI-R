@@ -1,6 +1,7 @@
 import { levelPaletteFields } from './palette-fields';
 import { FRAME_STYLES } from '../content/opening-frame';
 import { applyRoomTheme, checkFloorPlan, DOOR_LOOK_SPECS, editLamp, LAMP_LOOK_SPECS, planLamps, restyleDoor, roomLampLook, doorPlacement, floorPlanEntities, leadsNowhere, MAX_STRUCTURE, movePartition, movePillar, moveRoom, moveWall, OPENING_DEFAULTS, partitionBoxes, partitionRoom, planBounds, planSegments, roomAt, roomLights, roomHeight, ROOM_HEIGHTS, roomRaise, ROOM_RAISES, roomRects, ROOM_LIGHT_MODES, type RoomLightMode, type DoorFrame, SKIRTING_STYLES, type SkirtingStyle, withRoomHeight, withRoomRaise, singleRoomPlan, slideOpening, wallAt, type DoorLook, type LampLook, type OpeningKind, type PillarShape, type RoomTheme, type WallRun } from '../content/floor-plan';
+import { stairsShape, storeyCount, storeyLabel, storeyPlan, withStorey } from '../content/floor-plan-storeys';
 import { clampDuctHeight, ductClimbs, DUCT_FIT_TEXT, DUCT_LEVELS, ductElevation, ductFit, ductLevels, junctionAt, ductFootprint, ductHeight, ductLook, DUCT_ELEVATIONS, DUCT_LOOKS, type DuctLook, portalArrow, portalPlacement } from '../content/floor-plan-ducts';
 import { interpretDuct, interpretPartition, interpretPolygon, interpretStroke, mergeRooms, nextId, setDuctLayout, type Stroke, placeLamp } from '../content/floor-plan-ops';
 import type { PlanElement } from '../content/floor-plan-element';
@@ -19,7 +20,7 @@ import { el } from './dom';
 
 type PlanRoom = FloorPlan['rooms'][number];
 type Side = 'floor' | 'ceiling' | 'walls';
-type Selection = { kind: 'room' | 'door' | 'pillar' | 'partition' | 'duct' | 'portal' | 'lamp'; id: string } | { kind: 'wall'; run: WallRun } | undefined;
+type Selection = { kind: 'room' | 'door' | 'pillar' | 'partition' | 'duct' | 'portal' | 'lamp' | 'stairs'; id: string } | { kind: 'wall'; run: WallRun } | undefined;
 const LEAF_KINDS: readonly OpeningKind[] = ['door', 'sliding'];
 
 
@@ -70,6 +71,11 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   levelPaletteFields(context, () => actions.current());
   const history = new History<FloorPlan>();
   let plan: FloorPlan = singleRoomPlan();
+  /** The whole plan with its storeys (PL-5); `plan` is the storey being edited, `storey` its number. */
+  let whole: FloorPlan = plan;
+  let storey = 0;
+  /** The whole plan with the storey being edited put back. */
+  const full = () => withStorey(whole, storey, plan);
   let routes: ReturnType<typeof routesOf> = [];
   let mode: Tool = 'rect';
   let panel: Panel | undefined;
@@ -209,7 +215,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   }
 
   function draw() {
-    drawPlan(ctx, size(), view, plan, { step: step(), selection, routes, stroke: stroke?.result, from: stroke?.from, to: stroke?.to, pillar: pillarHover, lamp: lampHover, lights: lampsShown(), portalDrag: linkOverlay(), ...pathOverlay() });
+    drawPlan(ctx, size(), view, plan, { step: step(), below: storey ? storeyPlan(whole, storey - 1) : undefined, selection, routes, stroke: stroke?.result, from: stroke?.from, to: stroke?.to, pillar: pillarHover, lamp: lampHover, lights: lampsShown(), portalDrag: linkOverlay(), ...pathOverlay() });
     hint.textContent = path
       ? pathKind(path) === 'duct'
         ? `Conduit : ${path.length} point(s). Cliquez le point suivant ; Entrée ou un double-clic valide le conduit ; Échap retire le dernier point.`
@@ -230,7 +236,8 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   function refresh() {
     let issues: string[];
     try {
-      issues = checkFloorPlan(plan);
+      // The whole building (PL-5): its stairs are checked against the storeys they join.
+      issues = checkFloorPlan(full());
     } catch (error) {
       issues = [error instanceof Error ? error.message : String(error)];
     }
@@ -241,6 +248,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     canvas.dataset.planRooms = String(plan.rooms.length);
     canvas.dataset.planDoors = String(plan.doors.length);
     canvas.dataset.planPillars = String(plan.pillars.length);
+    canvas.dataset.planStairs = String(plan.stairs.length);
     canvas.dataset.planPartitions = String(plan.partitions.length);
     canvas.dataset.planDucts = String(plan.ducts.length);
     canvas.dataset.planPortals = plan.portals.map(item => `${item.from}${item.fromEnd !== undefined ? `#${item.fromEnd}` : ''}>${item.to}${item.both ? '<' : ''}`).join(',');
@@ -360,7 +368,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       const fits = mode === 'door' ? Boolean(result.segment) : mode === 'rect' ? Boolean(result.rects) : mode === 'walls' && !result.segment && !result.rects;
       return fits ? result : { kind: 'none' };
     }
-    const allowed: Record<Tool, readonly Stroke['kind'][]> = { hand: [], pillar: [], lamp: [], duct: [], portal: [], rect: ['room', 'grow', 'notch'], walls: ['partition'], door: ['opening'] };
+    const allowed: Record<Tool, readonly Stroke['kind'][]> = { hand: [], pillar: [], lamp: [], duct: [], portal: [], stairs: [], rect: ['room', 'grow', 'notch'], walls: ['partition'], door: ['opening'] };
     return allowed[mode].includes(result.kind) ? result : { kind: 'none' };
   }
   const read = (from: [number, number], to: [number, number]) => forTool(interpretStroke(plan, from, to, strokeOptions()));
@@ -421,8 +429,8 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     const [x, z] = [fixed(snapTo(point[0], step() / 2)), fixed(snapTo(point[1], step() / 2))];
     const shape = pillarShape.value as PillarShape;
     const next = { ...plan, pillars: [...plan.pillars, { id: nextId('pilier', plan.pillars), x, z, size: side, ...(shape === 'square' ? {} : { shape }) }] };
-    const before = checkFloorPlan(plan).length;
-    const issues = checkFloorPlan(next);
+    const before = checkFloorPlan({ ...plan, stairs: [] }).length;
+    const issues = checkFloorPlan({ ...next, stairs: [] });
     const reason = !roomAt(plan, x, z) ? 'Un pilier se pose dans une pièce.' : issues.length > before ? issues.at(-1)! : '';
     return { x, z, size: side, next, reason };
   }
@@ -441,6 +449,49 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     const at: [number, number] = [fixed(snapTo(point[0], step() / 2)), fixed(snapTo(point[1], step() / 2))];
     return { at, result: placeLamp(plan, at, lampLook) };
   }
+  /** The stairs whose footprint holds a ground point (PL-6a). */
+  function stairsAt(x: number, z: number) {
+    return plan.stairs.find(item => {
+      const { rect } = stairsShape(plan, item);
+      return x >= rect.x && x <= rect.x + rect.width && z >= rect.z && z <= rect.z + rect.depth;
+    });
+  }
+  /**
+   * The stairs tool (PL-6a): a click on stairs turns them a quarter; a click in a room of a storey
+   * with one above sets stairs there, along the room's longer side, towards its middle.
+   */
+  function placeStairs(point: [number, number]) {
+    const turned = stairsAt(...point);
+    const order = ['+x', '+z', '-x', '-z'] as const;
+    if (turned) {
+      const direction = order[(order.indexOf(turned.direction) + 1) % 4]!;
+      change({ ...plan, stairs: plan.stairs.map(item => (item === turned ? { ...item, direction } : item)) });
+      selection = { kind: 'stairs', id: turned.id };
+      return;
+    }
+    if (storey + 1 >= storeyCount(whole)) {
+      refusal = 'Escalier : ajoutez d’abord un étage au-dessus (« + Étage »).';
+      return;
+    }
+    const inside = roomAt(plan, point[0], point[1]);
+    if (!inside) {
+      refusal = 'Escalier : cliquez dans une pièce.';
+      return;
+    }
+    const alongX = inside.width >= inside.depth;
+    const centre = alongX ? inside.x + inside.width / 2 : inside.z + inside.depth / 2;
+    const direction = alongX ? (point[0] <= centre ? '+x' : '-x') : (point[1] <= centre ? '+z' : '-z');
+    const [x, z] = [fixed(snapTo(point[0], step() / 2)), fixed(snapTo(point[1], step() / 2))];
+    const next = { ...plan, stairs: [...plan.stairs, { id: nextId('escalier', [...whole.stairs, ...plan.stairs]), x, z, direction, width: 1 }] };
+    const issues = checkFloorPlan(withStorey(whole, storey, floorPlanSchema.parse(next))).filter(problem => problem.startsWith('Escalier'));
+    if (issues.length) {
+      refusal = issues[0]!;
+      return;
+    }
+    change(next);
+    selection = { kind: 'stairs', id: next.stairs.at(-1)!.id };
+  }
+
   /** Hand: the pillar under the pointer, the opening, then the wall, then the room. */
   function pick(x: number, z: number): Selection {
     const reach = metres(6);
@@ -448,6 +499,8 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     if (light) return { kind: 'lamp', id: light.entity };
     const post = plan.pillars.find(item => Math.abs(item.x - x) <= item.size / 2 + reach && Math.abs(item.z - z) <= item.size / 2 + reach);
     if (post) return { kind: 'pillar', id: post.id };
+    const steps = stairsAt(x, z);
+    if (steps) return { kind: 'stairs', id: steps.id };
     const near = plan.doors.find(item => Math.hypot(item.x - x, item.z - z) <= Math.max(metres(10), item.width / 2));
     if (near) return { kind: 'door', id: near.id };
     const jump = portalAt(x, z);
@@ -530,6 +583,11 @@ export function mountFloorPlan(host: HTMLElement, actions: {
         canvas.setPointerCapture(event.pointerId);
       } else if (jump) selection = { kind: 'portal', id: jump.id };
       else refusal = plan.ducts.length < 2 ? 'Téléportation : il faut deux conduits (outil Conduits), puis glisser de l’un à l’autre.' : 'Téléportation : commencez le geste sur un conduit.';
+      refresh();
+      return;
+    }
+    if (mode === 'stairs') {
+      placeStairs(point);
       refresh();
       return;
     }
@@ -621,7 +679,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
         const [x, z] = [fixed(snapTo(point[0] + dx, step() / 2)), fixed(snapTo(point[1] + dz, step() / 2))];
         const moved = editLamp(drag.base, drag.id, item => ({ ...item, x, z }));
         // Out of the rooms or over a pillar: the lamp stays at its last good place.
-        if (!checkFloorPlan(moved.plan).length && moved.entity) {
+        if (!checkFloorPlan({ ...moved.plan, stairs: [] }).length && moved.entity) {
           plan = moved.plan;
           selection = { kind: 'lamp', id: moved.entity };
         }
@@ -752,7 +810,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     if (event.key === ' ') { spaceDown = true; event.preventDefault(); }
   });
   canvas.addEventListener('keyup', event => { if (event.key === ' ') spaceDown = false; });
-  const keys: Record<string, Tool> = { v: 'hand', r: 'rect', m: 'walls', i: 'pillar', o: 'door', d: 'duct', t: 'portal', l: 'lamp' };
+  const keys: Record<string, Tool> = { v: 'hand', r: 'rect', m: 'walls', i: 'pillar', o: 'door', d: 'duct', t: 'portal', e: 'stairs', l: 'lamp' };
   dialog.addEventListener('keydown', event => {
     const target = event.target as HTMLElement;
     if (target !== canvas && target.closest('input, select, textarea')) return;
@@ -801,6 +859,10 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       const id = selection.id;
       selection = undefined;
       change({ ...plan, portals: plan.portals.filter(item => item.id !== id) });
+    } else if (selection?.kind === 'stairs') {
+      const id = selection.id;
+      selection = undefined;
+      change({ ...plan, stairs: plan.stairs.filter(item => item.id !== id) });
     } else if (selection?.kind === 'door' || selection?.kind === 'pillar' || selection?.kind === 'partition') {
       const { id, kind } = selection;
       selection = undefined;
@@ -1240,6 +1302,10 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       const preset = PLAN_PRESETS.find(item => item.id === button.dataset.planPreset)!;
       history.record(plan);
       plan = preset.make();
+      // A model replaces the whole building: one storey again.
+      whole = plan;
+      storey = 0;
+      renderStoreys();
       title.value = preset.label;
       selection = undefined;
       path = undefined;
@@ -1250,10 +1316,62 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     };
   }
 
+  // Storeys (PL-5, docs/57 § 2.6): a tab per storey, « + Étage » (up to 3: a new storey starts
+  // with the rooms of the one under it), « Retirer » for the top one. Undo stays within a storey.
+  const storeyBar = q<HTMLElement>('[data-plan-storeys]');
+  function goToStorey(next: number) {
+    whole = full();
+    storey = next;
+    plan = storeyPlan(whole, storey);
+    selection = undefined;
+    path = undefined;
+    refusal = '';
+    history.clear();
+    renderStoreys();
+    refresh();
+  }
+  function renderStoreys() {
+    const count = storeyCount(whole);
+    const tabs = Array.from({ length: count }, (_, index) => {
+      const tab = el('button', { type: 'button', textContent: storeyLabel(whole, index), title: `Dessiner ${storeyLabel(whole, index)}` });
+      tab.dataset.planStorey = String(index);
+      tab.setAttribute('aria-pressed', String(index === storey));
+      tab.onclick = () => { if (index !== storey) goToStorey(index); };
+      return tab;
+    });
+    const add = el('button', { type: 'button', textContent: '+ Étage', title: 'Ajouter un étage au-dessus (3 au plus), avec les pièces de l’étage du dessous' });
+    add.dataset.planStoreyAdd = '';
+    add.hidden = count >= 3;
+    add.onclick = () => {
+      whole = full();
+      const below = storeyPlan(whole, count - 1);
+      const labels = whole.storeys ?? [{ label: storeyLabel(whole, 0) }];
+      whole = withStorey({ ...whole, storeys: [...labels, { label: `Étage ${count}` }] }, count, { ...below, pillars: [], lamps: [], partitions: [], ducts: [], doors: [], portals: [] });
+      storey = count;
+      plan = storeyPlan(whole, storey);
+      goToStorey(count);
+    };
+    const remove = el('button', { type: 'button', textContent: 'Retirer l’étage', title: 'Retire l’étage du haut et tout ce qu’il contient' });
+    remove.dataset.planStoreyRemove = '';
+    remove.hidden = count < 2 || storey !== count - 1;
+    remove.onclick = () => {
+      const keep = (item: { readonly storey?: number | undefined }) => (item.storey ?? 0) !== storey;
+      const { storeys: labels = [], ...rest } = whole;
+      const ducts = whole.ducts.filter(keep);
+      const ids = new Set(ducts.map(duct => duct.id));
+      whole = { ...rest, ...(count > 2 ? { storeys: labels.slice(0, -1) } : {}), rooms: whole.rooms.filter(keep), pillars: whole.pillars.filter(keep), lamps: whole.lamps.filter(keep),
+        partitions: whole.partitions.filter(keep), ducts, doors: whole.doors.filter(keep), portals: whole.portals.filter(portal => ids.has(portal.from) && ids.has(portal.to)) } as FloorPlan;
+      storey = count - 2;
+      plan = storeyPlan(whole, storey);
+      goToStorey(storey);
+    };
+    storeyBar.replaceChildren(...(count > 1 ? tabs : []), add, remove);
+  }
+
   create.onclick = async () => {
     const name = title.value.trim() || 'Plan d’étage';
     try {
-      const built = actions.build(plan, slug(name), name);
+      const built = actions.build(full(), slug(name), name);
       dialog.close();
       await actions.create(built);
     } catch (error) {
@@ -1261,7 +1379,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     }
   };
   apply.onclick = () => {
-    if (actions.apply(plan)) dialog.close();
+    if (actions.apply(full())) dialog.close();
   };
   q<HTMLButtonElement>('[data-plan-close]').onclick = () => dialog.close();
 
@@ -1273,7 +1391,10 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     open(focus?: PlanElement) {
       const current = actions.current();
       const existing = current?.floorPlan;
-      plan = existing ? structuredClone(existing) : singleRoomPlan();
+      whole = existing ? structuredClone(existing) : singleRoomPlan();
+      storey = 0;
+      plan = storeyPlan(whole, 0);
+      renderStoreys();
       // The room's lines and tubes over its own plan (docs/55 lot T2), read-only.
       routes = existing ? routesOf(current?.routes) : [];
       roomAmbient = existing ? current?.lighting?.ambient ?? 0.9 : 0.9;
