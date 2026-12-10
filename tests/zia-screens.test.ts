@@ -17,7 +17,7 @@ describe('ZIA sur les écrans du kit (lot Z-2, docs/72)', () => {
     const room = consoleRoom();
     const parsed = roomSchema.parse({ ...room, entities: [...room.entities, screen('ecran-zia', [1, 0.2, 1])] });
     expect(parsed.schemaVersion).toBe(ROOM_SCHEMA_VERSION);
-    expect(ROOM_SCHEMA_VERSION).toBe(87);
+    expect(ROOM_SCHEMA_VERSION).toBe(88);
     expect(parsed.entities.find(entity => entity.id === 'ecran-zia')!.zia).toEqual({ tint: 'amber', gaze: true, react: true });
     expect(() => roomSchema.parse({ ...room, entities: [...room.entities, screen('bloc', [1, 0.2, 1], { model: 'block' })] })).toThrow(/ZIA ne s’affiche que sur un écran du kit/);
     expect(roomSchema.parse({ ...room, schemaVersion: 85 })).toEqual(roomSchema.parse(room));

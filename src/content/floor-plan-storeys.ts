@@ -1,5 +1,6 @@
 import { capHole, DUCT, DUCT_LOOKS, ductEnds, ductHeight, ductLevels, ductLook, insideUnder, portalEntities, portalPlacement, type PlanDuct } from './floor-plan-ducts';
 import { intersection, subtractAll, type Rect } from './plan-rects';
+import { cageEntities, cageShape, isCage } from './floor-plan-cages';
 import type { Entity, FloorPlan } from './room';
 
 /*
@@ -127,6 +128,13 @@ export function stairsShape(plan: Pick<FloorPlan, 'height' | 'rooms'> & Partial<
   const bottom = storeyElevation(plan, storey);
   const rise = round(storeyElevation(plan, storey + 1) - bottom);
   const human = stairs.steps === 'human';
+  // A stairwell of the tank (lot ES-3): its own footprint, the way out on the storey above.
+  if (isCage(stairs)) {
+    const cage = cageShape(stairs, rise);
+    const sign = stairs.direction[0] === '+' ? 1 : -1;
+    const alongX = stairs.direction[1] === 'x';
+    return { storey, bottom, rise, run: alongX ? cage.rect.width : cage.rect.depth, rect: cage.rect, top: cage.top, alongX, sign, riser: undefined, cage };
+  }
   // Human steps: as many as 17 cm allow, each 28 cm deep; robot steps: a slope of 1/2.
   const count = Math.ceil(rise / HUMAN_STEP.riser - 1e-6);
   const run = human ? round(count * HUMAN_STEP.tread) : round(Math.ceil(rise / STAIRS_SLOPE / 0.05 - 1e-6) * 0.05);
@@ -140,7 +148,7 @@ export function stairsShape(plan: Pick<FloorPlan, 'height' | 'rooms'> & Partial<
     ? { x: round(low), z: round(stairs.z - half), width: run, depth: stairs.width }
     : { x: round(stairs.x - half), z: round(low), width: stairs.width, depth: run };
   const top: readonly [number, number] = alongX ? [round(stairs.x + sign * run), stairs.z] : [stairs.x, round(stairs.z + sign * run)];
-  return { storey, bottom, rise, run, rect, top, alongX, sign, riser };
+  return { storey, bottom, rise, run, rect, top, alongX, sign, riser, cage: undefined };
 }
 
 /**
@@ -154,22 +162,28 @@ export function withStairs(plan: FloorPlan, entities: readonly Entity[]): Entity
   for (const stairs of plan.stairs) {
     const shape = stairsShape(plan, stairs);
     const upper = shape.bottom + shape.rise;
+    // A stairwell (lot ES-3) opens the slabs over its inside only: its walls stand through them.
+    const hole = shape.cage ? shape.cage.inside : shape.rect;
     const cut: Entity[] = [];
     for (const entity of all) {
       const [x, y, z] = entity.position;
       const [w, h, d] = entity.size;
-      const slab = (entity.structure === 'floor' || entity.structure === 'ceiling') && !entity.shape && y > shape.bottom + 1 && y - h / 2 < upper + 0.01;
+      const slab = (entity.structure === 'floor' || entity.structure === 'ceiling') && !entity.shape && y > shape.bottom + 1 && y - h / 2 < upper + 0.01 && !entity.id.startsWith(`plan-stairs-${stairs.id}-`);
       const box: Rect = { x: x - w / 2, z: z - d / 2, width: w, depth: d };
-      if (!slab || !intersection(box, shape.rect)) {
+      if (!slab || !intersection(box, hole)) {
         cut.push(entity);
         continue;
       }
-      subtractAll([box], [shape.rect]).forEach((piece, index) => cut.push({
+      subtractAll([box], [hole]).forEach((piece, index) => cut.push({
         ...entity, id: index ? `${entity.id}-t${index + 1}` : entity.id,
         position: [round(piece.x + piece.width / 2), y, round(piece.z + piece.depth / 2)], size: [round(piece.width), h, round(piece.depth)],
       } as Entity));
     }
     all = cut;
+    if (shape.cage) {
+      all.push(...cageEntities(stairs, shape.bottom, shape.rise));
+      continue;
+    }
     const { rect, alongX, sign } = shape;
     all.push({
       id: `plan-stairs-${stairs.id}`, label: `Escalier · ${stairs.id}`, structure: 'floor', solid: false, shape: 'stairs', slope: stairs.direction,
