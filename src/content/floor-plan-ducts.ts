@@ -1,4 +1,5 @@
 import { intersection, normalize, subtractAll, type Point, type Rect } from './plan-rects';
+import { frameFor } from './opening-frame';
 import type { Entity, FloorPlan } from './room';
 
 /**
@@ -225,6 +226,49 @@ export function ductEnds(duct: Pick<PlanDuct, 'points' | 'height' | 'elevation' 
   });
 }
 
+
+/**
+ * A wall mouth (PL-25, greg's request of 2026-12-09, 17 h 07): an end of a duct laid on the face
+ * of a room's wall, the duct coming from behind that wall. The duct stops at the wall's other face;
+ * the wall is pierced only to the size of its inside and framed on the room's side, its hatch in
+ * the plane of the wall: from the room, only the mouth shows.
+ */
+export interface WallMouth {
+  readonly end: 0 | 1;
+  /** Axis of the duct's last side (across the wall), and the way out of the duct into the room. */
+  readonly axis: 'x' | 'z';
+  readonly way: 1 | -1;
+  /** The wall's centre line, and the duct's centre along the wall. */
+  readonly line: number;
+  readonly across: number;
+  /** Floor of the duct's inside there. */
+  readonly bottom: number;
+}
+
+type WallLike = { readonly axis: 'x' | 'z'; readonly line: number; readonly from: number; readonly to: number; readonly crawl?: boolean };
+
+/** The wall mouths of a duct (PL-25): its ends on the face of a wall it comes through. */
+export function wallMouths(duct: Pick<PlanDuct, 'points' | 'elevation' | 'levels'> & { readonly capped?: readonly [boolean, boolean] | undefined }, walls: readonly WallLike[], thickness: number): WallMouth[] {
+  const sides = ductSides(duct);
+  if (!sides.length) return [];
+  const levels = ductLevels(duct);
+  return ([0, 1] as const).flatMap(end => {
+    if (duct.capped?.[end]) return [];
+    const side = end ? sides.at(-1)! : sides[0]!;
+    const point = end ? duct.points.at(-1)! : duct.points[0]!;
+    const way = (end ? direction(side) : -direction(side)) as 1 | -1;
+    const along = side.axis === 'x' ? point[0] : point[1];
+    const across = side.axis === 'x' ? point[1] : point[0];
+    const line = round(along - way * thickness / 2);
+    const [a, b] = side.axis === 'x' ? [side.from[0], side.to[0]] : [side.from[1], side.to[1]];
+    // The side reaches through the wall: it starts behind it.
+    if (Math.min(a, b) > line - thickness / 2 + EPS && Math.max(a, b) < line + thickness / 2 - EPS) return [];
+    const wall = walls.find(item => item.axis !== side.axis && !item.crawl && Math.abs(item.line - line) < EPS &&
+      across - OUTER >= item.from - EPS && across + OUTER <= item.to + EPS);
+    if (!wall) return [];
+    return [{ end, axis: side.axis, way, line: wall.line, across, bottom: end ? levels.at(-1)! : levels[0]! }];
+  });
+}
 
 export function ductSides(duct: Pick<PlanDuct, 'points'>): Side[] {
   return duct.points.slice(1).map((to, index) => {
@@ -551,6 +595,15 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
   // A way out through a raised floor (PL-10b-3b): no roof over its stairs, its walls up to the floor
   // (only in a duct at one height: a climbing duct may not leave through a floor).
   const exits = ends.flatMap(end => (end.exit ? [{ ...end.exit, floor: end.floor }] : []));
+  // Wall mouths (PL-25): the shell stops at the wall's far face (the wall's own hole is the inside).
+  const mouths = wallMouths(duct, around.walls, around.thickness);
+  const mouthSlabs = mouths.map(mouth => {
+    const [low, high] = [round(mouth.line - around.thickness / 2), round(mouth.line + around.thickness / 2)];
+    const side = round(OUTER + 0.01);
+    return mouth.axis === 'x'
+      ? { x: low, z: round(mouth.across - side), width: round(high - low), depth: round(side * 2) }
+      : { x: round(mouth.across - side), z: low, width: round(side * 2), depth: round(high - low) };
+  });
   const rise = levels[0]!;
   /**
    * A piece of a side cut where it climbs (PL-14a): out of the climb, at the height of its end of
@@ -576,8 +629,8 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
     // The shell runs on through the walls it crosses: their hole is cut around it (PL-18); a low
     // passage (crawl door) still cuts it, its lintel stays above the inside.
     shell = [];
-    for (const piece of subtractAll(sideWalls(sides, index), [...lowSlabs, ...parentOuter, ...branchInside])) for (const part of parts(index, piece)) box(part.rect, part.floor, round(part.top - part.floor), 'Paroi');
-    for (const piece of normalize(subtractAll([footprint(sides, index, OUTER)], [...lowSlabs, ...parentOuter, ...exits.map(exit => exit.outer)]))) for (const part of parts(index, piece)) box(part.rect, part.top, DUCT.shell, 'Toit');
+    for (const piece of subtractAll(sideWalls(sides, index), [...lowSlabs, ...parentOuter, ...branchInside, ...mouthSlabs])) for (const part of parts(index, piece)) box(part.rect, part.floor, round(part.top - part.floor), 'Paroi');
+    for (const piece of normalize(subtractAll([footprint(sides, index, OUTER)], [...lowSlabs, ...parentOuter, ...exits.map(exit => exit.outer), ...mouthSlabs]))) for (const part of parts(index, piece)) box(part.rect, part.top, DUCT.shell, 'Toit');
     for (const exit of exits) {
       const top = exit.floor - DUCT_DECK - rise - height;
       if (top <= EPS) continue;
@@ -665,12 +718,22 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
       return;
     }
     const side = { axis };
+    // At a wall mouth (PL-25), the leaf stands in the hole, flush with the room's face.
+    const flush = mouths.some(mouth => mouth.end === end) ? -way * 0.016 : 0;
+    const at: Point = axis === 'x' ? [round(point[0] + flush), point[1]] : [point[0], round(point[1] + flush)];
     entities.push({
       id: `plan-duct-${duct.id}-hatch-${end + 1}`, label: `Trappe ${end + 1} · conduit ${duct.id}`, structure: 'door', solid: true,
-      position: [point[0], round((end ? levels.at(-1)! : levels[0]!) + height / 2), point[1]], size: side.axis === 'x' ? [0.03, height, DUCT.width] : [DUCT.width, height, 0.03],
+      position: [at[0], round((end ? levels.at(-1)! : levels[0]!) + height / 2), at[1]], size: side.axis === 'x' ? [0.03, height, DUCT.width] : [DUCT.width, height, 0.03],
       color: '#a3abb0', mechanism: { type: 'door', travel: [0, round(height * 0.95), 0] },
     } as Entity);
   });
+  // The frame of each wall mouth (PL-25): a metal casing round the hole, on both faces of the wall.
+  for (const mouth of mouths) {
+    entities.push({
+      ...frameFor({ id: `${duct.id}-${mouth.end + 1}`, axis: mouth.axis === 'x' ? 'z' : 'x', line: mouth.line, from: round(mouth.across - HALF), to: round(mouth.across + HALF), base: mouth.bottom, height, wall: around.thickness }, { style: 'metal', size: 'crawl' }),
+      id: `plan-duct-${duct.id}-frame-${mouth.end + 1}`, label: `Encadrement ${mouth.end + 1} · conduit ${duct.id}`, structure: 'lintel',
+    } as Entity);
+  }
   // Dead ends (PL-14d): a wall of the duct's shell across the end.
   for (const end of ends) {
     if (end.kind !== 'cap') continue;
@@ -730,6 +793,8 @@ export interface WallHole {
   readonly to: number;
   readonly bottom: number;
   readonly top: number;
+  /** A wall mouth's hole (PL-25), framed on both faces. */
+  readonly mouth?: true;
 }
 
 /**
@@ -738,10 +803,18 @@ export interface WallHole {
  * wall's line straight, the inside of the duct (its width, from its inside floor to under its
  * roof); its own walls and roof stop against the wall. No door needed, so no door rule applies.
  */
-export function wallHoles(ducts: readonly PlanDuct[], axis: 'x' | 'z', line: number, from: number, to: number): WallHole[] {
+export function wallHoles(ducts: readonly PlanDuct[], axis: 'x' | 'z', line: number, from: number, to: number, thickness?: number): WallHole[] {
   const holes: WallHole[] = [];
   for (const duct of ducts) {
+    // A wall mouth (PL-25): the wall is only pierced to the size of the inside.
+    const mouths = thickness === undefined ? [] : wallMouths(duct, [{ axis, line, from, to }], thickness);
+    for (const mouth of mouths) {
+      if (mouth.across + HALF <= from + EPS || mouth.across - HALF >= to - EPS) continue;
+      holes.push({ from: round(Math.max(from, mouth.across - HALF)), to: round(Math.min(to, mouth.across + HALF)), bottom: mouth.bottom, top: round(mouth.bottom + ductHeight(duct)), mouth: true });
+    }
+    const last = ductSides(duct).length - 1;
     ductSides(duct).forEach((side, index) => {
+      if (mouths.some(mouth => (mouth.end ? last : 0) === index)) return;
       if (side.axis === axis) return;
       const [a, b] = side.axis === 'x' ? [side.from[0], side.to[0]] : [side.from[1], side.to[1]];
       if (line <= Math.min(a, b) + EPS || line >= Math.max(a, b) - EPS) return;

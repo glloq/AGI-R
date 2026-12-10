@@ -317,3 +317,24 @@ test('conduit joué : R-01 debout bute, replié il entre et voit par ses yeux, l
   await attribute('data-head-height').toBe('0.00');
   await attribute('data-view-mode').toBe('orbit');
 });
+
+test('bouches murales (PL-25) : replié, R-01 entre par le trou encadré de l’atelier et ressort dans la réserve', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 240_000 : 120_000);
+  await page.clock.install({ time: new Date('2026-12-05T12:00:00Z') });
+  // Two rooms without a door; a duct out of the workshop's north wall (z 0), along it outside, and
+  // back in through the store's: both ends on the face of the wall, only their framed hole shows.
+  await openTestRoom(page, fixtureRoom('salles/bouche-murale'));
+  await untilPlayable(page);
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 2000));
+  const view = page.locator('canvas[data-robot-model]');
+  await view.focus();
+  await page.keyboard.press('m');
+  await page.clock.runFor(800);
+  await goTo(page, -2, 1.2);
+  await aimAt(page, -2, 0);
+  await goTo(page, -2, -1.5);
+  await goTo(page, 4, -1.5);
+  await goTo(page, 4, 1);
+  const here = await robotPosition(page);
+  expect(here.x > 2 && here.z > 0.5, `dans la réserve (${here.x}, ${here.z})`).toBe(true);
+});
