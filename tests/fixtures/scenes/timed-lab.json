@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 80,
+  "schemaVersion": 81,
   "id": "timed-lab",
   "title": "Double commande temporisée",
   "spawn": [0,0,1.7],

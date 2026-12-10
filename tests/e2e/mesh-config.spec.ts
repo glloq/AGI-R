@@ -88,3 +88,26 @@ test('Config Mesh : type dans l’arborescence, réglages par type, annulation, 
   await expect(canvas).toHaveAttribute('data-debug-layers', /^[1-9]\d*,/);
   await section.getByRole('button', { name: 'Masquer les collisions' }).click();
 });
+
+test('Config Mesh : contour noir retiré d’un objet (GR-6), annulable, exporté', async ({ page }) => {
+  await openTestRoom(page, fixtureRoom('salles/config-mesh'), { edit: true });
+  const canvas = page.locator('canvas[data-robot-model]');
+  await selectEntity(page, 'desk');
+  const section = page.locator('[data-mesh-config]');
+  const outline = section.locator('[data-mesh-setting="outline"]');
+  await expect(outline).toBeChecked();
+  const outlined = async () => Number(await canvas.getAttribute('data-outline'));
+  await expect.poll(outlined).toBeGreaterThan(0);
+  const before = await outlined();
+  await outline.uncheck();
+  // The desk loses its hull: one outlined object less.
+  await expect.poll(outlined).toBe(before - 1);
+  const room = await downloadRoom(page);
+  expect(room.entities.find((entity: { id: string }) => entity.id === 'desk').mesh).toEqual({ outline: false });
+  await canvas.focus();
+  await page.keyboard.press('Control+z');
+  await expect.poll(outlined).toBe(before);
+  // The walls of the room are not objects: no outline to take away.
+  await selectEntity(page, 'north');
+  await expect(section.locator('[data-mesh-setting="outline"]')).toHaveCount(0);
+});

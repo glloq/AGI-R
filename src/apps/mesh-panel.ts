@@ -1,7 +1,7 @@
 import type { Entity, Room } from '../content/room';
 import {
   allowedKinds, allowedLods, chosenLod, effectiveLod, lodLabels, meshKind, meshKindLabels, meshSettings, physicsLabels, physicsMode,
-  toKind, toLod, toPhysics, withMesh, type CollisionLod, type MeshKind,
+  outlinable, toKind, toLod, toPhysics, withMesh, type CollisionLod, type MeshKind,
 } from '../content/mesh-config';
 import { compoundBoxes, hasBakeGeometry, lodBoxes } from './collision-geometry';
 import { el, hint } from './dom';
@@ -232,6 +232,10 @@ export function mountMeshPanel(section: HTMLDetailsElement, editor: Editor, coll
 
     if (settings.visibility) nodes.push(check('Mesh visible en jeu', 'Décoché : non dessiné en jeu (un mur invisible garde ses collisions). L’éditeur le montre toujours.', entities, entity => !entity.mesh?.hidden,
       on => apply(entity => (meshSettings(entity, room).visibility ? withMesh(entity, { hidden: on ? undefined : true }) : undefined), 'Visibilité'), 'visible'));
+    // The comic outline of an object (lot GR-6): taken away for a piece meant to blend in.
+    const outlined = entities.filter(entity => outlinable(entity));
+    if (outlined.length) nodes.push(check('Contour noir', 'Trait du mode BD autour de l’objet et à son pied. Décoché : l’objet se fond dans le décor (énigme).', outlined, entity => entity.mesh?.outline !== false,
+      on => apply(entity => (outlinable(entity) ? withMesh(entity, { outline: on ? undefined : false }) : undefined), 'Contour'), 'outline'));
     if (kind === 'trigger') nodes.push(hint('Invisible en jeu : actif tant que le robot est dedans. Sa sortie se relie dans « Fonctionnement ».'));
 
     // Debug view of the colliders (the engine's boxes, coloured by kind).

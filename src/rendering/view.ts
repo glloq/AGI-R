@@ -1150,6 +1150,7 @@ export class View {
       replacement.position.copy(item.object.position);
       replacement.rotation.copy(item.object.rotation);
       replacement.visible = item.object.visible;
+      this.outlines.forget(item.object);
       item.object.removeFromParent();
       item.rig?.dispose();
       const screen = this.screens.get(item.entity.id)?.screen;
@@ -1177,6 +1178,7 @@ export class View {
         packed.push(item);
         continue;
       }
+      this.outlines.forget(item.object);
       item.object.removeFromParent();
       const replacement = prepare(item.entity, made.object);
       replacement.position.set(...item.entity.position);
@@ -1557,6 +1559,7 @@ export class View {
     const [item] = this.dynamic.splice(index, 1);
     this.contactDirty = true;
     this.bindingDirty = true;
+    this.outlines.forget(item!.object);
     item!.object.removeFromParent();
     item!.rig?.dispose();
     item!.belt?.dispose();

@@ -1,7 +1,7 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
  "modules": 539,
- "lines": 130773,
+ "lines": 130813,
  "edges": {
   "static": 1687,
   "type": 549,
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 158,
-   "lines": 46998
+   "lines": 47002
   },
   {
    "folder": "audio",
@@ -26,7 +26,7 @@
   {
    "folder": "content",
    "modules": 168,
-   "lines": 33863
+   "lines": 33889
   },
   {
    "folder": "core",
@@ -46,7 +46,7 @@
   {
    "folder": "rendering",
    "modules": 107,
-   "lines": 28883
+   "lines": 28893
   },
   {
    "folder": "runtime",
@@ -233,7 +233,7 @@
   },
   {
    "file": "rendering/view.ts",
-   "lines": 1997,
+   "lines": 2000,
    "fanOut": 54,
    "fanIn": 1
   },
@@ -325,7 +325,7 @@
    "file": "content/asset-kit.ts",
    "lines": 926,
    "fanOut": 0,
-   "fanIn": 30
+   "fanIn": 29
   },
   {
    "file": "apps/mesh-editor/inspector.ts",
@@ -370,15 +370,15 @@
    "fanIn": 54
   },
   {
-   "file": "content/asset-kit.ts",
-   "fanIn": 30
-  },
-  {
    "file": "rendering/kit/mesher.ts",
    "fanIn": 30
   },
   {
    "file": "apps/dom.ts",
+   "fanIn": 29
+  },
+  {
+   "file": "content/asset-kit.ts",
    "fanIn": 29
   },
   {
@@ -587,7 +587,7 @@
  "reach": {
   "game": {
    "modules": 191,
-   "lines": 38916,
+   "lines": 38947,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -785,7 +785,7 @@
   },
   "player": {
    "modules": 193,
-   "lines": 41426,
+   "lines": 41457,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -985,7 +985,7 @@
   },
   "lab": {
    "modules": 203,
-   "lines": 43704,
+   "lines": 43740,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1195,7 +1195,7 @@
   },
   "studio2d": {
    "modules": 80,
-   "lines": 18741,
+   "lines": 18767,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1282,7 +1282,7 @@
   },
   "benchmark": {
    "modules": 175,
-   "lines": 37536,
+   "lines": 37567,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1464,7 +1464,7 @@
   },
   "session": {
    "modules": 171,
-   "lines": 36947,
+   "lines": 36978,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -11949,7 +11949,7 @@
    "file": "rendering/outline.ts",
    "imports": [
     {
-     "to": "content/asset-kit.ts",
+     "to": "content/mesh-config.ts",
      "kind": "static"
     },
     {

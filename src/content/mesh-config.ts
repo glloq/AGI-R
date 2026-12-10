@@ -1,5 +1,5 @@
 import * as z from 'zod/mini';
-import { kitAssetFits } from './asset-kit';
+import { kitAssetFits, kitAssetFor } from './asset-kit';
 import { fitPhysics } from './physics-materials';
 import type { Entity, Room } from './room';
 import { walkSteps } from './reactions';
@@ -45,6 +45,11 @@ export const meshSchema = z.strictObject({
   receiveShadow: z.optional(z.literal(false)),
   /** Not drawn in play (it still collides when solid): an invisible wall, a hidden stop. */
   hidden: z.optional(z.literal(true)),
+  /**
+   * No ink outline nor foot line (lot GR-6, docs/61): an object meant to blend into the decor (a
+   * puzzle piece hidden in plain sight). Absent: the outline of its kind.
+   */
+  outline: z.optional(z.literal(false)),
 });
 export type MeshConfig = z.infer<typeof meshSchema>;
 
@@ -266,3 +271,19 @@ export function toPhysics(entity: Convertible, mode: 'static' | 'dynamic', weigh
   delete next.mechanism;
   return fitted(next);
 }
+
+/**
+ * The shell of the room is not an object: walls, floors, ceilings, lintels and the pillars of
+ * the plan get no outline. A pillar of the plan stands in a wall, its faces in the planes of the
+ * wall: its line came out there in dashes, where the two surfaces fight for the depth test.
+ */
+const SHELL: ReadonlySet<Entity['structure']> = new Set(['wall', 'floor', 'ceiling', 'lintel', 'pillar'] as const);
+/**
+ * Whether the visual of an entity is outlined: every object, that is neither the shell, nor a
+ * marking, nor a trigger volume, nor bare masonry. A plain block without model (of the kit or
+ * imported) nor mechanism is masonry: rooms older than the plan build their walls, floors and partitions with such blocks,
+ * laid flush against each other.
+ */
+export const outlinable = (entity: Pick<Entity, 'structure' | 'mechanism' | 'model' | 'importedModel' | 'shape' | 'size'>) =>
+  !SHELL.has(entity.structure) && entity.mechanism?.type !== 'decal' && entity.mechanism?.type !== 'zone' &&
+  (entity.mechanism !== undefined || entity.importedModel !== undefined || kitAssetFor(entity) !== 'block');
