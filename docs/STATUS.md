@@ -1,10 +1,17 @@
 # État du prototype AGI-R
 
+## Lot TR-10 (première partie) : chemins de câbles et passe-câbles au sol (2026-12-10)
+
+- « Électrique » (docs/67) : deux rendus de câble de plus, `tray` (chemin de câbles : gouttière ouverte, 6 rayons de large, bords de 1,6 rayon) et `protector` (passe-câble au sol : rampe basse de 8 rayons de large, posée sur le sol). Modèles « Chemin de câbles » (plafond, 15 cm), « Chemin de câbles mural » (murs à 2,2 m, 12 cm) et « Passe-câble au sol » (jaune, 12 cm) ; la largeur se choisit en centimètres. Rigides à angle droit comme la canalisation. Le passe-câble n'est pas signalé « sur le trajet du robot » : il est fait pour être franchi.
+- Schéma : `CABLE_LOOKS` gagne `tray` et `protector` (même version v82 que TR-9, pas encore sur main). Coût : profils à faces plates dans le maillage commun des tubes (moins de 80 triangles pour 2 m de gouttière), aucun draw call en plus.
+- Reste de TR-10 : prises murales et points de raccordement (à décider avec greg).
+- Tests : tests/cable-trays.test.ts, tests/e2e/construire-electrique.spec.ts.
+
 ## Lot TR-9 : sprinklers générés depuis une conduite (2026-12-10)
 
 - Demande de greg (docs/67) : tracer la conduite principale, puis « Générer » des tuyaux plus petits dans les pièces voisines du même niveau, répartis selon leur taille.
 - Un tuyau choisi dans la fenêtre Tracés offre « Générer les sprinklers » : une branche (tuyau ordinaire de 3 cm, couleur de la conduite) par pièce du plan d'étage que la conduite traverse ou longe à moins de 3 m (plus grand rectangle de la pièce) ; elle part de la conduite (té automatique, ADR 0140), monte à 25 cm sous le plafond de la pièce (hauteur de la pièce, PL-15) et la parcourt en rangées le long du grand côté, une tête tous les ~3 m (une pour ~9 m²). « Régénérer » remplace les branches, « Retirer » les enlève, chaque fois en une étape d'annulation ; une branche choisie dit de quelle conduite elle vient. Sans plan d'étage ou sans pièce proche, un message l'explique.
-- Schéma v82 : `pipe.from` (la conduite) et `pipe.heads` (têtes), optionnels ; migration identité. Têtes dans le maillage commun des tubes (aucun draw call en plus) ; au plus 32 tracés par salle, comme avant.
+- Schéma v82 : `pipe.from` (la conduite) et `pipe.heads` (têtes), optionnels, et les rendus de câble de TR-10 ; migration identité. Têtes dans le maillage commun des tubes (aucun draw call en plus) ; au plus 32 tracés par salle, comme avant.
 - Tests : tests/sprinklers.test.ts, tests/e2e/construire-sprinklers.spec.ts.
 
 ## GR-10 : puissance de la lampe au choix du joueur (2026-12-10)

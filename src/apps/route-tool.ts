@@ -86,7 +86,7 @@ function routeName(route: Route): string {
   if (route.profile === 'pipe') return `Tuyau${route.solid ? ' solide' : ''} « ${route.id} »`;
   if (route.profile === 'glow') return `${route.kind === 'dots' ? 'Veilleuses' : 'Bandeau LED'} « ${route.id} »`;
   if (route.profile === 'barrier') return `${({ plinth: 'Plinthe', railing: 'Rambarde', cord: 'Cordon', handrail: 'Main courante', bumper: 'Rail anti-choc' })[route.kind]} « ${route.id} »`;
-  const kind = route.look === 'busbar' ? 'Canalisation' : route.look === 'conduit' ? 'Câble sous gaine' : route.signal ? 'Câble de signal' : 'Câble';
+  const kind = route.look === 'busbar' ? 'Canalisation' : route.look === 'tray' ? 'Chemin de câbles' : route.look === 'protector' ? 'Passe-câble' : route.look === 'conduit' ? 'Câble sous gaine' : route.signal ? 'Câble de signal' : 'Câble';
   return `${kind} « ${route.id} »`;
 }
 

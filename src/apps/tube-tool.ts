@@ -7,7 +7,7 @@ import { rigidTube, withAttach } from '../content/tube-follow';
 import { joinPoint, onAxis } from '../content/tube-junctions';
 import { alongAxis, liftAxis, middleOf, nudged, onLevel, withCoordinate } from '../content/tube-points';
 import { branchesOf, REACH, withSprinklers } from '../content/sprinklers';
-import { TUBE_HEX } from '../rendering/tube-mesh';
+import { PROTECTOR, TRAY, TUBE_HEX } from '../rendering/tube-mesh';
 import { barrierPicture } from './barrier-pictures';
 import { icon } from './icons';
 
@@ -58,16 +58,16 @@ const COLOR_NAMES: Record<string, string> = {
 const PIPE_NAMES: Record<string, string> = { red: 'Rouge : incendie', yellow: 'Jaune : gaz', blue: 'Bleu : air', grey: 'Gris : vapeur' };
 /** Radii offered: a bare cable, a conduit (standard diameters, 16 to 50 mm), a busbar trunk (half-thickness), a pipe. */
 const RADII: Record<Look | 'pipe' | 'barrier' | 'glow', readonly number[]> = {
-  bare: [0.005, 0.008, 0.012, 0.02], conduit: [0.008, 0.01, 0.0125, 0.016, 0.02, 0.025], busbar: [0.015, 0.02, 0.025, 0.03], pipe: [0.02, 0.03, 0.04, 0.06, 0.08, 0.12],
+  bare: [0.005, 0.008, 0.012, 0.02], conduit: [0.008, 0.01, 0.0125, 0.016, 0.02, 0.025], busbar: [0.015, 0.02, 0.025, 0.03], tray: [0.015, 0.02, 0.025, 0.03], protector: [0.01, 0.015, 0.02], pipe: [0.02, 0.03, 0.04, 0.06, 0.08, 0.12],
   barrier: [0.008, 0.012, 0.02, 0.03],
   glow: [0.01, 0.015, 0.02, 0.03],
 };
 /** The settings without their keys left undefined (a strict schema refuses them). */
 const defined = <T extends object>(value: T): T => Object.fromEntries(Object.entries(value).filter(([, item]) => item !== undefined)) as T;
 /** Radius a cable takes when it changes look. */
-const LOOK_RADIUS: Record<Look, number> = { bare: 0.012, conduit: 0.01, busbar: 0.025 };
-const LOOK_NAMES: Record<Look, string> = { bare: 'Câble nu', conduit: 'Sous gaine', busbar: 'Canalisation' };
-const LOOK_HELP = 'Rendu du câble : nu (souple, il pend), sous gaine (tube rond rigide, à angle droit) ou canalisation préfabriquée (conduit plat, rigide, à angle droit)';
+const LOOK_RADIUS: Record<Look, number> = { bare: 0.012, conduit: 0.01, busbar: 0.025, tray: 0.025, protector: 0.015 };
+const LOOK_NAMES: Record<Look, string> = { bare: 'Câble nu', conduit: 'Sous gaine', busbar: 'Canalisation', tray: 'Chemin de câbles', protector: 'Passe-câble au sol' };
+const LOOK_HELP = 'Rendu du câble : nu (souple, il pend), sous gaine (tube rond rigide, à angle droit) canalisation préfabriquée (conduit plat, rigide, à angle droit), chemin de câbles (gouttière ouverte) ou passe-câble au sol (rampe basse que le robot franchit)';
 /** Grid along the surface a point is laid on (docs/55 § 5.1). */
 const SURFACE_GRID = 0.05;
 /** A tube's points with one moved: a pipe, a conduit or a busbar at right angles again (docs/55 § 5.4). */
@@ -342,8 +342,8 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     const look = settings.profile === 'cable' ? settings.look : settings.profile;
     const radii = [...RADII[look]];
     if (!radii.includes(settings.radius)) radii.push(settings.radius);
-    radiusSelect.innerHTML = radii.sort((a, b) => a - b).map(value => `<option value="${value}"${value === settings.radius ? ' selected' : ''}>${look === 'busbar' ? section(value) : size(value)}</option>`).join('');
-    radiusSelect.title = radiusSelect.ariaLabel = look === 'busbar' ? 'Section' : look === 'barrier' ? 'Épaisseur des poteaux et barres' : look === 'glow' ? 'Taille des veilleuses ou largeur du bandeau' : 'Diamètre';
+    radiusSelect.innerHTML = radii.sort((a, b) => a - b).map(value => `<option value="${value}"${value === settings.radius ? ' selected' : ''}>${look === 'busbar' ? section(value) : look === 'tray' ? `${Math.round(value * 2 * TRAY.half * 100)} cm de large` : look === 'protector' ? `${Math.round(value * 2 * PROTECTOR.half * 100)} cm de large` : size(value)}</option>`).join('');
+    radiusSelect.title = radiusSelect.ariaLabel = look === 'tray' || look === 'protector' ? 'Largeur' : look === 'busbar' ? 'Section' : look === 'barrier' ? 'Épaisseur des poteaux et barres' : look === 'glow' ? 'Taille des veilleuses ou largeur du bandeau' : 'Diamètre';
     glowSelect.hidden = kind !== 'glow';
     spacingSelect.hidden = !(settings.profile === 'glow' && settings.kind === 'dots');
     if (settings.profile === 'glow') {
@@ -414,8 +414,8 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
       title.textContent = tube ? `${name} « ${tube.id} »` : `${feminine ? 'Nouvelle' : 'Nouveau'} ${name.toLowerCase()}`;
       remove.title = `Supprimer ${feminine ? 'la' : 'le'} ${name.toLowerCase()} (Suppr)`;
     } else {
-      const noun = look === 'busbar' ? 'canalisation' : kind === 'cable' ? 'câble' : 'tuyau';
-      const name = look === 'busbar' ? 'Canalisation' : look === 'conduit' ? 'Câble sous gaine' : kind === 'cable' ? 'Câble' : 'Tuyau';
+      const noun = look === 'busbar' ? 'canalisation' : look === 'tray' ? 'chemin de câbles' : look === 'protector' ? 'passe-câble' : kind === 'cable' ? 'câble' : 'tuyau';
+      const name = look === 'busbar' ? 'Canalisation' : look === 'conduit' ? 'Câble sous gaine' : look === 'tray' ? 'Chemin de câbles' : look === 'protector' ? 'Passe-câble' : kind === 'cable' ? 'Câble' : 'Tuyau';
       title.textContent = tube ? `${name} « ${tube.id} »` : look === 'busbar' ? 'Nouvelle canalisation' : `Nouveau ${look === 'conduit' ? 'câble sous gaine' : noun}`;
       remove.title = `Supprimer ${look === 'busbar' ? 'la' : 'le'} ${noun} (Suppr)`;
     }

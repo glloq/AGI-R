@@ -115,12 +115,52 @@ const BOX_HALF: Profile = {
   corners: [corner(-1, -W, 0, -1), corner(1, -W, 0, -1, true), corner(1, -W, 1, 0), corner(1, W, 1, 0, true), corner(1, W, 0, 1), corner(-1, W, 0, 1)],
 };
 
+/**
+ * A profile with flat faces from a polygon of (u, w) points: each edge its own face, its normal
+ * outward (whichever way the polygon turns). `closed`: the last point joins the first.
+ */
+function flatProfile(points: readonly (readonly [number, number])[], closed: boolean): Profile {
+  let area = 0;
+  for (let k = 0; k < points.length; k++) {
+    const [u0, w0] = points[k]!;
+    const [u1, w1] = points[(k + 1) % points.length]!;
+    area += u0 * w1 - u1 * w0;
+  }
+  const sign = area >= 0 ? 1 : -1;
+  const corners: Corner[] = [];
+  const edges = closed ? points.length : points.length - 1;
+  for (let k = 0; k < edges; k++) {
+    const [u0, w0] = points[k]!;
+    const [u1, w1] = points[(k + 1) % points.length]!;
+    const length = Math.hypot(u1 - u0, w1 - w0) || 1;
+    const nu = (sign * (w1 - w0)) / length;
+    const nw = (-sign * (u1 - u0)) / length;
+    corners.push(corner(u0, w0, nu, nw), corner(u1, w1, nu, nw, true));
+  }
+  return { corners, closed };
+}
+
+/**
+ * Cable tray (lot TR-10): an open U, three radii each side of its centre, its bottom on the
+ * surface (or under the cable in the air), thin sides 1.6 radii tall: the cables are seen in it.
+ */
+export const TRAY = { half: 3, side: 0.6, thick: 0.25 } as const;
+const TRAY_SHAPE: readonly (readonly [number, number])[] = [
+  [-1, -TRAY.half], [-1, TRAY.half], [TRAY.side, TRAY.half], [TRAY.side, TRAY.half - TRAY.thick],
+  [-1 + TRAY.thick, TRAY.half - TRAY.thick], [-1 + TRAY.thick, -TRAY.half + TRAY.thick], [TRAY.side, -TRAY.half + TRAY.thick], [TRAY.side, -TRAY.half],
+];
+/** Floor cable protector (lot TR-10): a low ramp four radii each side, its top 1.5 radii wide. */
+export const PROTECTOR = { half: 4, top: 1.5, height: 0.8 } as const;
+const PROTECTOR_SHAPE: readonly (readonly [number, number])[] = [[-1, -PROTECTOR.half], [PROTECTOR.height, -PROTECTOR.top], [PROTECTOR.height, PROTECTOR.top], [-1, PROTECTOR.half]];
+
 const PROFILES = {
   cable: { whole: wholeProfile(TUBE_SIDES.cable), half: halfProfile(2) },
   pipe: { whole: wholeProfile(TUBE_SIDES.pipe), half: halfProfile(TUBE_SIDES.pipe / 2) },
   clamp: { whole: wholeProfile(4), half: halfProfile(2) },
   conduit: { whole: wholeProfile(TUBE_SIDES.conduit), half: halfProfile(TUBE_SIDES.conduit / 2) },
   busbar: { whole: BOX, half: BOX_HALF },
+  tray: { whole: flatProfile(TRAY_SHAPE, true), half: flatProfile(TRAY_SHAPE, true) },
+  protector: { whole: flatProfile(PROTECTOR_SHAPE, true), half: flatProfile(PROTECTOR_SHAPE, false) },
 };
 
 /** Whether the part from `a` to `b` lies against one surface: same face, running along it. */
@@ -306,7 +346,7 @@ function addTube(builder: TubeBuilder, tube: Cable | Pipe, joined: ReadonlySet<0
   const kind = tube.profile;
   const look = kind === 'cable' ? tube.look : 'pipe';
   // A conduit bends like a pipe; a busbar turns with mitred corners, like a straight cable.
-  const nodes = look === 'bare' || look === 'busbar' ? cablePath(tube.points, look === 'bare' && kind === 'cable' ? tube.sag : 0) : pipePath(tube.points, tube.radius);
+  const nodes = look === 'bare' || look === 'busbar' || look === 'tray' || look === 'protector' ? cablePath(tube.points, look === 'bare' && kind === 'cable' ? tube.sag : 0) : pipePath(tube.points, tube.radius);
   if (nodes.length < 2) return;
   // An end that goes into the surface its point is on (whose centre is a radius off it) reaches it.
   for (const [end, inner, point] of [[0, 1, tube.points[0]!], [nodes.length - 1, nodes.length - 2, tube.points.at(-1)!]] as const) {

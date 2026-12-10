@@ -38,9 +38,11 @@ export const CABLE_COLORS = ['black', 'grey', 'red', 'blue', 'yellow', 'earth'] 
 /**
  * How a cable is drawn (docs/55 § 3.2): `bare`, a supple cable; `conduit`, in a round conduit
  * (rigid, at right angles, the cable's radius is the conduit's); `busbar`, a prefabricated busbar
- * trunk (a flat rectangular duct, twice as wide as thick: the radius is its half-thickness).
+ * trunk (a flat rectangular duct, twice as wide as thick: the radius is its half-thickness);
+ * (v82, lot TR-10) `tray`, an open cable tray (a U three radii wide each side of its centre);
+ * `protector`, a floor cable protector (a low ramp four radii wide each side, laid on the floor).
  */
-export const CABLE_LOOKS = ['bare', 'conduit', 'busbar'] as const;
+export const CABLE_LOOKS = ['bare', 'conduit', 'busbar', 'tray', 'protector'] as const;
 export const PIPE_COLORS = ['green', 'red', 'yellow', 'blue', 'grey', 'orange', 'metal'] as const;
 /** Kinds of barriers (docs/60 § 6): what is generated along the points. */
 export const BARRIER_KINDS = ['plinth', 'railing', 'cord', 'handrail', 'bumper'] as const;

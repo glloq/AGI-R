@@ -59,6 +59,9 @@ export const CABLE_PRESETS: readonly CablePreset[] = [
   { id: 'gaine', asset: 'cable', label: 'Câble sous gaine', help: 'Gaine grise le long des murs, à 1 m', settings: { color: 'grey', radius: 0.01, sag: 0, look: 'conduit' }, rule: { kind: 'walls', height: 1 } },
   { id: 'canalisation', asset: 'cable', label: 'Canalisation', help: 'Gaine plate au plafond, descend sur les objets', settings: { color: 'grey', radius: 0.025, sag: 0, look: 'busbar' }, rule: { kind: 'ceiling' } },
   { id: 'terre', asset: 'cable', label: 'Câble de terre', help: 'Vert et jaune, au sol', settings: { color: 'earth', radius: 0.008, sag: 0, look: 'bare' }, rule: FLOOR },
+  { id: 'chemin-de-cables', asset: 'cable', label: 'Chemin de câbles', help: 'Gouttière métallique ouverte de 15 cm, au plafond, descend sur les objets', settings: { color: 'grey', radius: 0.025, sag: 0, look: 'tray' }, rule: { kind: 'ceiling' } },
+  { id: 'chemin-mural', asset: 'cable', label: 'Chemin de câbles mural', help: 'Gouttière ouverte de 12 cm le long des murs, à 2,2 m', settings: { color: 'grey', radius: 0.02, sag: 0, look: 'tray' }, rule: { kind: 'walls', height: 2.2 } },
+  { id: 'passe-cable', asset: 'cable', label: 'Passe-câble au sol', help: 'Rampe jaune de 12 cm sur le sol : le robot la franchit', settings: { color: 'yellow', radius: 0.015, sag: 0, look: 'protector' }, rule: FLOOR },
 ];
 
 export const PIPE_PRESETS: readonly PipePreset[] = [

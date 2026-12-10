@@ -669,7 +669,7 @@ function toV81(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 81 };
 }
 
-/** v82 (TR-9) : sprinklers, `pipe.from` et `pipe.heads` optionnels ; rien à changer. */
+/** v82 (TR-9, TR-10) : sprinklers (`pipe.from`, `pipe.heads`), câbles `tray` et `protector` ; rien à changer. */
 function toV82(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 82 };
 }
