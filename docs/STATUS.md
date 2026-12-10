@@ -1,6 +1,15 @@
 # État du prototype AGI-R
 
-<<<<<<< HEAD
+## Lot P-1 : aide au saut dans la vue 3D de Construire (2026-12-10, docs/73, réponses 130–137)
+
+- Une plateforme choisie seule (un solide plat, pas un mur, une rampe ou un plafond) montre un trait vers le sol sous elle et vers les surfaces voisines (6 au plus, bords à 1,6 m au plus, ±1,2 m) ; au milieu de chaque trait, une cote : hauteur et écart vus de la sélection, et comment R-01 monte de la plus basse à la plus haute. Vert : à pied ou d'un petit saut ; orange : saut chargé ; rouge : descente seule ou trop loin. Le trait suit le glisser (déplacement libre et par flèche).
+- `runtime/jump-reach.ts` (calcul pur, d'après `terrain.ts` et `robot.ts` : marche 7 cm, petit saut 8 cm, saut chargé 45 cm, vitesse 1,3 m/s) ; `View.setJumpGuides` (1 appel de dessin, vue d'édition seulement) ; cotes HTML placées à chaque image dessinée (`session.edit.jumps`). Rien en jeu.
+- Prudent : un trajet marqué possible l'est au jeu (vérifié en simulant R-01 dans le moteur : 9 cas).
+- **Tests** : unitaires `tests/jump-reach.test.ts` (classement, liens, 9 sauts joués), suite unitaire entière (3808) ; navigateur ciblé `construire-saut` (salle d'essai `fixtures/salles/parcours.json`), `construire-vue`, `construire-rotation`, `construire-collisions`. Budget du jeu : 396,4 / 397 ko.
+- Le sol sous la sélection est la plus haute surface sous elle (étage, pièce surélevée), pas toujours 0 ; une dalle de plus de 2,5 m de côté compte comme un sol, pas comme un bloc.
+- **Complexe** (carte crash test) : trois blocs dans la salle de ZIA, à l'étage (marche 12 cm, caisse 30 cm, palier 50 cm, en x −1,7 à 0,2, z 1,2 : 55 cm de la rambarde de l'escalier) ; le saut est permis dès le départ (`jump: 'start'`, il était coupé) ; le panneau de la salle le dit. `tests/maps.test.ts` : l'aide les classe, et R-01 saute de bloc en bloc jusqu'au palier. Navigateur : `maps`, `resource-monitor` (maps:61 a échoué une fois en charge locale, réussi seul).
+- Reste : P-2 plateformes mobiles à plusieurs points (réponse 132).
+
 ## Complexe devient la carte crash test (2026-12-10)
 
 Demande de greg : à chaque grosse évolution, Complexe montre la nouveauté pour qu'il la teste vite ; sa logique peut changer. Règle ajoutée à AGENTS.md (« Carte Complexe : la carte crash test »).
@@ -13,7 +22,6 @@ Demande de greg : à chaque grosse évolution, Complexe montre la nouveauté pou
 - Tests du Lab qui ouvrent la carte par défaut et la rechargent (`lab-ateliers-bar`, `room-recovery`) : en CI, 25 s au lieu de 10 pour ce rechargement (Complexe plus lourde : chargement local +12 %, 27 programmes de shader au lieu de 25).
 - Mesures : 235 objets sur 250 ; budget « PC modeste » 100 % (lampes en direct 6/6 au couloir, comme avant) ; jeu 395,3 ko gz (plafond 396).
 - Tests : unitaires en entier (301 fichiers, 3 804 réussis) ; `terrain.test.ts` (rampe d'un autre étage) ; `tests/maps.test.ts` joue l'escalier, la chute et la téléportation vers l'étage ; navigateur ciblé sur les spécifications qui ouvrent Complexe.
-=======
 ## Lot Z-3 (première partie) : la boîte de messages de ZIA (2026-12-10, réponses 113 à 115)
 
 - `runtime/zia-reach.ts` : les supports de ZIA (haut-parleurs, écrans de ZIA) et celui à portée du robot : 3 m au plus, même pièce du plan, à une hauteur plausible (de 1 m sous ses pieds à 3,2 m au-dessus).
@@ -21,7 +29,6 @@ Demande de greg : à chaque grosse évolution, Complexe montre la nouveauté pou
 - Un haut-parleur à portée qui parle devient un message de ZIA. Le sous-titre s'efface pendant que la boîte est ouverte. Un trait pointillé va du rond vers le haut-parleur tant qu'il parle et qu'il est dans l'image (`View.projectVisible`).
 - Diagnostic : `data-zia-box` = `état|non lus|support`. Tests : `tests/zia-screens.test.ts` (portée), `tests/e2e/zia-boite.spec.ts`. Budget du jeu : 395,9 ko, plafond passé à 397.
 - Reste pour Z-3 : dialogues et choix du programme de ZIA dans la boîte (et la saisie quand c'est permis), place de la boîte au choix de l'auteur (Z-5).
->>>>>>> origin/main
 
 ## Plan 2D : chute d'un étage dans un conduit, repères d'étage (lot PL-6c) (2026-12-10, réponses 120, 121)
 
