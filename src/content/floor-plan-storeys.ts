@@ -125,7 +125,7 @@ export function stairsShape(plan: Pick<FloorPlan, 'height' | 'rooms'> & Partial<
   const sign = stairs.direction[0] === '+' ? 1 : -1;
   const alongX = stairs.direction[1] === 'x';
   const [a, b] = alongX ? [stairs.x, stairs.x + sign * run] : [stairs.z, stairs.z + sign * run];
-  const [low, high] = [Math.min(a, b), Math.max(a, b)];
+  const low = Math.min(a, b);
   const half = stairs.width / 2;
   const rect: Rect = alongX
     ? { x: round(low), z: round(stairs.z - half), width: run, depth: stairs.width }
