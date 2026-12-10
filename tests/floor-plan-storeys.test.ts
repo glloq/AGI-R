@@ -63,3 +63,41 @@ describe('étages (PL-5)', () => {
     expect(checkFloorPlan(clash).length).toBeGreaterThan(0);
   });
 });
+
+describe('escalier entre deux étages (PL-6a)', () => {
+  it('monte du sol du rez-de-chaussée au sol de l’étage ; trémie découpée dans les dalles ; garde-corps sur trois côtés', async () => {
+    const { stairsShape } = await import('../src/content/floor-plan-storeys');
+    const base = twoStoreys();
+    const room = base.rooms[0]!;
+    // Along +x from the west part of the room.
+    const plan = floorPlanSchema.parse({ ...base, rooms: base.rooms.map(item => ({ ...item, width: 10 })), stairs: [{ id: 'esc', x: room.x + 1, z: room.z + 1, direction: '+x' }] });
+    expect(checkFloorPlan(plan)).toEqual([]);
+    const shape = stairsShape(plan, plan.stairs[0]!);
+    expect(shape.rise).toBeCloseTo(storeyElevation(plan, 1), 6);
+    expect(shape.run).toBeGreaterThanOrEqual(shape.rise / 0.5 - 1e-6);
+    const entities = floorPlanEntities(plan);
+    const stairs = entities.find(entity => entity.id === 'plan-stairs-esc')!;
+    expect(stairs).toMatchObject({ shape: 'stairs', slope: '+x', solid: false });
+    expect(stairs.position[1] - stairs.size[1] / 2).toBeCloseTo(0, 6);
+    expect(stairs.position[1] + stairs.size[1] / 2).toBeCloseTo(storeyElevation(plan, 1), 6);
+    // No slab over the stairs: neither the ceiling under the storey nor its floor.
+    const over = entities.filter(entity => (entity.structure === 'floor' || entity.structure === 'ceiling') && !entity.shape && entity.position[1] > 1 && entity.position[1] < storeyElevation(plan, 1) + 0.5).filter(entity => {
+      const [x, , z] = entity.position;
+      const [w, , d] = entity.size;
+      return x + w / 2 > shape.rect.x + 0.01 && x - w / 2 < shape.rect.x + shape.rect.width - 0.01 && z + d / 2 > shape.rect.z + 0.01 && z - d / 2 < shape.rect.z + shape.rect.depth - 0.01;
+    });
+    expect(over).toEqual([]);
+    expect(entities.filter(entity => entity.id.startsWith('plan-stairs-esc-rail-'))).toHaveLength(3);
+    const ids = entities.map(entity => entity.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('refusé sans étage au-dessus, ou s’il n’arrive dans aucune pièce', () => {
+    const one = floorPlanSchema.parse({ ...floorPlanSchema.parse(singleRoomPlan(6, 5)), stairs: [{ id: 'esc', x: -2, z: 0, direction: '+x' }] });
+    expect(checkFloorPlan(one).some(problem => problem.startsWith('Escalier esc : il n’y a pas d’étage'))).toBe(true);
+    const base = twoStoreys();
+    const room = base.rooms[0]!;
+    const short = floorPlanSchema.parse({ ...base, stairs: [{ id: 'esc', x: room.x + 1, z: room.z + 1, direction: '-x' }] });
+    expect(checkFloorPlan(short).some(problem => problem.includes('arrivée'))).toBe(true);
+  });
+});

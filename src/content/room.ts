@@ -766,6 +766,16 @@ export const floorPlanSchema = z.strictObject({
     fromEnd: z.optional(z.union([z.literal(0), z.literal(1)])),
     at: z.optional(z.tuple([coordinate, coordinate])),
   })).check(z.maxLength(8)), []),
+  /**
+   * Stairs between two storeys (v82, PL-6a, docs/57 § 2.6): from the floor of `storey` (absent:
+   * the ground storey) up to the floor of the one above, their first step centred on (x, z), rising
+   * towards `direction`; the slab above is opened over them (a stairwell) and railed on its sides.
+   */
+  stairs: z._default(z.array(z.strictObject({
+    id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(1))), x: coordinate, z: coordinate,
+    direction: z.enum(['+x', '-x', '+z', '-z']),
+    width: z._default(num(0.8, 2), 1),
+  })).check(z.maxLength(4)), []),
   /** Light of the whole level: ambient level, and whether the generated lights cast shadows. */
   ambience: z.optional(z.strictObject({ level: z._default(num(0, 2), 0.9), shadows: z._default(z.boolean(), false) })),
   /**

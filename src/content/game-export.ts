@@ -118,9 +118,9 @@ function withPlanForPlay(room: Room): Room {
   return {
     ...room,
     floorPlan: {
-      version: plan.version, height: plan.height, wall: plan.wall,
-      rooms: plan.rooms.map(({ id, label, x, z, width, depth, parts, floor, ceiling, walls }) => ({ id, label, x, z, width, depth, parts, floor, ceiling, walls })),
-      pillars: [], lamps: [], partitions: [], ducts: [], portals: [], doors: [],
+      version: plan.version, height: plan.height, wall: plan.wall, ...(plan.storeys ? { storeys: plan.storeys } : {}),
+      rooms: plan.rooms.map(({ id, label, storey, x, z, width, depth, parts, floor, ceiling, walls }) => ({ id, label, ...(storey ? { storey } : {}), x, z, width, depth, parts, floor, ceiling, walls })),
+      pillars: [], lamps: [], partitions: [], ducts: [], portals: [], doors: [], stairs: [],
     },
   } as Room;
 }

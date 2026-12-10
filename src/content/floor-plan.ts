@@ -2,7 +2,7 @@ import { DOOR_LOOK_SPECS, doorLook, ROOM_LIGHT_MODES, type RoomLightMode, doorLo
 import { DUCT_DECK, ductEnds, ductEntities, ductFootprint, ductProblem, ductRamps, junctionAt, portalEntities, portalPlacement, wallHoles, type DuctSurroundings } from './floor-plan-ducts';
 import { kitColors } from './asset-kit';
 import { FRAME_SIZES, frameFor } from './opening-frame';
-import { storeyCount, storeyEntities, storeyLabel, storeyPlan } from './floor-plan-storeys';
+import { stairsShape, storeyCount, storeyEntities, storeyLabel, storeyPlan, withStairs } from './floor-plan-storeys';
 import { area, bounds, connected, contains, intersection, normalize, subtractAll, type Rect } from './plan-rects';
 import { currentRoomSchema, floorPlanSchema, ROOM_SCHEMA_VERSION, STANDARD_LIGHTING, type Entity, type FloorPlan, type FloorPlanInput, type Room } from './room';
 
@@ -194,9 +194,19 @@ function ductsCross(plan: FloorPlan, a: FloorPlan['ducts'][number], b: FloorPlan
 export function checkFloorPlan(input: FloorPlanInput): string[] {
   const plan = floorPlanSchema.parse(input);
   // Storeys (PL-5): each is checked as a plan of its own, its problems named after it.
-  if (storeyCount(plan) > 1) {
-    return Array.from({ length: storeyCount(plan) }, (_, storey) => checkFloorPlan(storeyPlan(plan, storey))
-      .map(problem => `${storeyLabel(plan, storey)} : ${problem}`)).flat();
+  if (storeyCount(plan) > 1 || plan.stairs.length) {
+    const stairs = plan.stairs.flatMap(item => {
+      const storey = item.storey ?? 0;
+      if (storey + 1 >= storeyCount(plan)) return [`Escalier ${item.id} : il n’y a pas d’étage au-dessus de ${storeyLabel(plan, storey)}.`];
+      const shape = stairsShape(plan, item);
+      const below = storeyPlan(plan, storey);
+      const above = storeyPlan(plan, storey + 1);
+      if (!roomAt(below, item.x, item.z)) return [`Escalier ${item.id} : son départ n’est dans aucune pièce de ${storeyLabel(plan, storey)}.`];
+      if (!roomAt(above, shape.top[0], shape.top[1])) return [`Escalier ${item.id} : son arrivée n’est dans aucune pièce de ${storeyLabel(plan, storey + 1)}.`];
+      return [];
+    });
+    return [...stairs, ...Array.from({ length: storeyCount(plan) }, (_, storey) => checkFloorPlan({ ...storeyPlan(plan, storey), stairs: [] })
+      .map(problem => (storeyCount(plan) > 1 ? `${storeyLabel(plan, storey)} : ${problem}` : problem))).flat()];
   }
   const problems: string[] = [];
   const ids = new Set<string>();
@@ -817,7 +827,8 @@ function roomFloor(plan: FloorPlan, room: PlanRoom, item: Rect, id: string, labe
 /** The structure entities of a plan: floors, ceilings, walls and lintels, with stable ids. */
 export function floorPlanEntities(input: FloorPlanInput): Entity[] {
   // Storeys (PL-5): each built as a plan of its own, raised to its elevation.
-  return storeyEntities(floorPlanSchema.parse(input), storeyFloorEntities);
+  const plan = floorPlanSchema.parse(input);
+  return withStairs(plan, storeyEntities(plan, storeyFloorEntities));
 }
 
 function storeyFloorEntities(plan: FloorPlan): Entity[] {
