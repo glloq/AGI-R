@@ -107,7 +107,7 @@ const same = (left: readonly PipeBody[] | undefined, right: readonly PipeBody[])
 function wanted(raw: unknown): PipeBody[] | undefined {
   if ((raw as { profile?: unknown } | null)?.profile === 'barrier') {
     const barrier = barrierSchema.safeParse(raw);
-    return barrier.success && barrier.data.solid ? barrierBodies(barrier.data) : undefined;
+    return barrier.success && barrier.data.solid && barrier.data.kind !== 'paint' ? barrierBodies(barrier.data) : undefined;
   }
   const parsed = pipeSchema.safeParse(raw);
   return parsed.success && parsed.data.solid ? pipeBodies(parsed.data) : undefined;

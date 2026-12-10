@@ -35,7 +35,7 @@ export const CLAMP = { spacing: 1, length: 0.025, radius: 1.18 } as const;
 export const TUBE_HEX = {
   cable: { black: '#202224', grey: '#8a8f93', red: '#c23a2e', blue: '#2f64b8', yellow: '#e0b62a', earth: '#3f9a46' },
   pipe: { green: '#3d8f4e', red: '#b8352b', yellow: '#d9ae2c', blue: '#3b74b5', grey: '#80878c', orange: '#d4732a', metal: '#b4bbc0' },
-  barrier: { grey: '#6f767b', black: '#26282a', white: '#d9dcd8', yellow: '#e0b62a', red: '#b23a30', metal: '#b4bbc0', wood: '#8a6440' },
+  barrier: { grey: '#6f767b', black: '#26282a', white: '#d9dcd8', yellow: '#e0b62a', red: '#b23a30', metal: '#b4bbc0', wood: '#8a6440', green: '#2fa65a', blue: '#2f74d0' },
   glow: { white: '#f4f7ff', warm: '#ffd08a', blue: '#6fb4ff', green: '#6dff9e', red: '#ff5a4e', amber: '#ffae2e' },
 } as const;
 const EARTH_STRIPE = '#e3c22a';
@@ -115,12 +115,52 @@ const BOX_HALF: Profile = {
   corners: [corner(-1, -W, 0, -1), corner(1, -W, 0, -1, true), corner(1, -W, 1, 0), corner(1, W, 1, 0, true), corner(1, W, 0, 1), corner(-1, W, 0, 1)],
 };
 
+/**
+ * A profile with flat faces from a polygon of (u, w) points: each edge its own face, its normal
+ * outward (whichever way the polygon turns). `closed`: the last point joins the first.
+ */
+function flatProfile(points: readonly (readonly [number, number])[], closed: boolean): Profile {
+  let area = 0;
+  for (let k = 0; k < points.length; k++) {
+    const [u0, w0] = points[k]!;
+    const [u1, w1] = points[(k + 1) % points.length]!;
+    area += u0 * w1 - u1 * w0;
+  }
+  const sign = area >= 0 ? 1 : -1;
+  const corners: Corner[] = [];
+  const edges = closed ? points.length : points.length - 1;
+  for (let k = 0; k < edges; k++) {
+    const [u0, w0] = points[k]!;
+    const [u1, w1] = points[(k + 1) % points.length]!;
+    const length = Math.hypot(u1 - u0, w1 - w0) || 1;
+    const nu = (sign * (w1 - w0)) / length;
+    const nw = (-sign * (u1 - u0)) / length;
+    corners.push(corner(u0, w0, nu, nw), corner(u1, w1, nu, nw, true));
+  }
+  return { corners, closed };
+}
+
+/**
+ * Cable tray (lot TR-10): an open U, three radii each side of its centre, its bottom on the
+ * surface (or under the cable in the air), thin sides 1.6 radii tall: the cables are seen in it.
+ */
+export const TRAY = { half: 3, side: 0.6, thick: 0.25 } as const;
+const TRAY_SHAPE: readonly (readonly [number, number])[] = [
+  [-1, -TRAY.half], [-1, TRAY.half], [TRAY.side, TRAY.half], [TRAY.side, TRAY.half - TRAY.thick],
+  [-1 + TRAY.thick, TRAY.half - TRAY.thick], [-1 + TRAY.thick, -TRAY.half + TRAY.thick], [TRAY.side, -TRAY.half + TRAY.thick], [TRAY.side, -TRAY.half],
+];
+/** Floor cable protector (lot TR-10): a low ramp four radii each side, its top 1.5 radii wide. */
+export const PROTECTOR = { half: 4, top: 1.5, height: 0.8 } as const;
+const PROTECTOR_SHAPE: readonly (readonly [number, number])[] = [[-1, -PROTECTOR.half], [PROTECTOR.height, -PROTECTOR.top], [PROTECTOR.height, PROTECTOR.top], [-1, PROTECTOR.half]];
+
 const PROFILES = {
   cable: { whole: wholeProfile(TUBE_SIDES.cable), half: halfProfile(2) },
   pipe: { whole: wholeProfile(TUBE_SIDES.pipe), half: halfProfile(TUBE_SIDES.pipe / 2) },
   clamp: { whole: wholeProfile(4), half: halfProfile(2) },
   conduit: { whole: wholeProfile(TUBE_SIDES.conduit), half: halfProfile(TUBE_SIDES.conduit / 2) },
   busbar: { whole: BOX, half: BOX_HALF },
+  tray: { whole: flatProfile(TRAY_SHAPE, true), half: flatProfile(TRAY_SHAPE, true) },
+  protector: { whole: flatProfile(PROTECTOR_SHAPE, true), half: flatProfile(PROTECTOR_SHAPE, false) },
 };
 
 /** Whether the part from `a` to `b` lies against one surface: same face, running along it. */
@@ -239,6 +279,19 @@ class TubeBuilder {
     return first;
   }
 
+  /** A flat polygon (convex, its points in order) facing `normal`. */
+  polygon(points: readonly V3[], normal: V3, color: V3) {
+    const first = this.positions.length / 3;
+    for (const at of points) {
+      this.positions.push(at[0], at[1], at[2]);
+      this.normals.push(normal[0], normal[1], normal[2]);
+      this.colors.push(color[0], color[1], color[2]);
+    }
+    // Wound counter-clockwise seen from the normal's side.
+    const turn = dot(cross(sub(points[1]!, points[0]!), sub(points[2]!, points[0]!)), normal) >= 0;
+    for (let k = 1; k < points.length - 1; k++) this.indices.push(first, turn ? first + k : first + k + 1, turn ? first + k + 1 : first + k);
+  }
+
   /** The side of a tube between two rings. */
   segment(from: Ring, to: Ring, profile: Profile, radius: number, color: V3, stripe: V3) {
     const a = this.ring(from, profile, radius, color, stripe);
@@ -306,7 +359,7 @@ function addTube(builder: TubeBuilder, tube: Cable | Pipe, joined: ReadonlySet<0
   const kind = tube.profile;
   const look = kind === 'cable' ? tube.look : 'pipe';
   // A conduit bends like a pipe; a busbar turns with mitred corners, like a straight cable.
-  const nodes = look === 'bare' || look === 'busbar' ? cablePath(tube.points, look === 'bare' && kind === 'cable' ? tube.sag : 0) : pipePath(tube.points, tube.radius);
+  const nodes = look === 'bare' || look === 'busbar' || look === 'tray' || look === 'protector' ? cablePath(tube.points, look === 'bare' && kind === 'cable' ? tube.sag : 0) : pipePath(tube.points, tube.radius);
   if (nodes.length < 2) return;
   // An end that goes into the surface its point is on (whose centre is a radius off it) reaches it.
   for (const [end, inner, point] of [[0, 1, tube.points[0]!], [nodes.length - 1, nodes.length - 2, tube.points.at(-1)!]] as const) {
@@ -440,6 +493,62 @@ function addPost(builder: TubeBuilder, base: V3, height: number, radius: number,
   builder.cap(ring(top), PROFILES.pipe.whole, radius, [0, 1, 0], color);
 }
 
+/** Painted bands (lot TR-7b): lift off their surface, dashes, hazard stripes and arrows (m). */
+export const PAINT = { lift: 0.003, dash: 0.3, gap: 0.2, stripe: 0.15, arrow: 1, arrowLength: 0.6 } as const;
+/**
+ * A band painted on a wall or a ceiling (lot TR-7b): flat quads a few millimetres off the surface
+ * its points are on, `2 × radius` wide; dashed, in hazard stripes, or as arrows pointing on.
+ */
+function addPaint(builder: TubeBuilder, barrier: Barrier, color: V3) {
+  const black = linear(TUBE_HEX.barrier.black);
+  const base = barrier.points.map(centre);
+  const half = barrier.radius;
+  for (let index = 1; index < base.length; index++) {
+    const normal = faceOf(barrier.points[index - 1]!) ?? faceOf(barrier.points[index]!) ?? [0, 1, 0];
+    const a = add(base[index - 1]!, scale(normal, PAINT.lift));
+    const b = add(base[index]!, scale(normal, PAINT.lift));
+    const length = Math.hypot(...sub(b, a));
+    if (length < 1e-6) continue;
+    const along = scale(sub(b, a), 1 / length);
+    const side = unit(cross(normal, along));
+    const at = (s: number, o: number): V3 => add(add(a, scale(along, s)), scale(side, o));
+    const piece = (s0: number, s1: number, tint: V3) => builder.polygon([at(s0, -half), at(s1, -half), at(s1, half), at(s0, half)], normal, tint);
+    if (barrier.style === 'arrows') {
+      const count = Math.max(1, Math.floor(length / PAINT.arrow));
+      const step = length / count;
+      const head = Math.min(PAINT.arrowLength, step * 0.8);
+      for (let k = 0; k < count; k++) {
+        const s0 = k * step + (step - head) / 2;
+        // A shaft then a wider head, pointing from the first point to the last.
+        piece(s0, s0 + head * 0.55, color);
+        builder.polygon([at(s0 + head * 0.55, -half * 2.2), at(s0 + head, 0), at(s0 + head * 0.55, half * 2.2)], normal, color);
+      }
+    } else if (barrier.style === 'dashes' || barrier.style === 'hazard') {
+      const on = barrier.style === 'dashes' ? PAINT.dash : PAINT.stripe;
+      const off = barrier.style === 'dashes' ? PAINT.gap : PAINT.stripe;
+      for (let s = 0, k = 0; s < length; s += k % 2 ? off : on, k++) {
+        const e = Math.min(length, s + (k % 2 ? off : on));
+        if (k % 2 === 0) piece(s, e, color);
+        else if (barrier.style === 'hazard') piece(s, e, black);
+      }
+    } else piece(0, length, color);
+  }
+}
+
+/** Sprinkler heads (lot TR-9): a short metal drop under the pipe and its deflector disc. */
+export const HEAD = { drop: 0.07, radius: 0.008, deflector: 0.025, thick: 0.006 } as const;
+function addHeads(builder: TubeBuilder, heads: readonly V3[], pipeRadius: number) {
+  const metal = linear(TUBE_HEX.pipe.metal);
+  for (const head of heads) {
+    const bottom: V3 = [head[0], head[1] - pipeRadius - HEAD.drop, head[2]];
+    addPost(builder, bottom, HEAD.drop, HEAD.radius, metal);
+    const ring = (at: V3): Ring => ({ at, u: [1, 0, 0], w: [0, 0, -1], stretch: 1 });
+    const disc: V3 = [bottom[0], bottom[1] - HEAD.thick, bottom[2]];
+    builder.segment(ring(disc), ring(bottom), PROFILES.pipe.whole, HEAD.deflector, metal, metal);
+    builder.cap(ring(disc), PROFILES.pipe.whole, HEAD.deflector, [0, -1, 0], metal);
+  }
+}
+
 /** A flat band standing on its points, `height` tall and `2 × radius` thick (a plinth). */
 function addBand(builder: TubeBuilder, points: readonly V3[], height: number, radius: number, color: V3) {
   const top = height / radius;
@@ -468,6 +577,9 @@ function addBarrier(builder: TubeBuilder, barrier: Barrier) {
   const base = barrier.points.map(centre);
   const up = (points: readonly V3[], lift: number) => points.map(point => add(point, [0, lift, 0]));
   switch (barrier.kind) {
+    case 'paint':
+      addPaint(builder, barrier, color);
+      return;
     case 'plinth': {
       // Against a wall (a point on a side face), the band stands a thickness off it, not in it.
       const off = barrier.points.map((point, index) => {
@@ -633,7 +745,10 @@ export function tubesMesh(tubes: readonly Tube[]): LineMesh {
   const byId = new Map(tubes.map(tube => [tube.id, tube]));
   for (const tube of tubes) {
     if (tube.profile === 'barrier') addBarrier(builder, tube);
-    else if (tube.profile !== 'glow') addTube(builder, tube, new Set(junctions.filter(item => item.branch === tube.id).map(item => item.end)));
+    else if (tube.profile !== 'glow') {
+      addTube(builder, tube, new Set(junctions.filter(item => item.branch === tube.id).map(item => item.end)));
+      if (tube.profile === 'pipe' && tube.heads) addHeads(builder, tube.heads, tube.radius);
+    }
   }
   for (const junction of junctions) addTee(builder, junction, byId.get(junction.host) as Pipe, byId.get(junction.branch) as Pipe);
   return builder.mesh();

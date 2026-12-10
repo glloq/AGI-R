@@ -30,19 +30,25 @@ test('catalogue : objets, assemblages et tracés ; un tuyau du catalogue se pose
   await parts.getByRole('button', { name: 'Assemblages' }).click();
   await expect(left.locator('[data-catalog-section="assemblies/portes"]')).toBeVisible();
   await expect(left.locator('[data-catalog-family="construction"]')).toBeHidden();
-  // Routes (lot TR-5): five tool cards with a drawing, the models of the tool shown (marking first: 5),
+  // Routes (lots TR-5, TR-11): a rail of five small tool pictures, the family shown with its free
+  // drawing and its models (marking first: 5 on the floor, 4 painted on the walls and ceiling),
   // the routes of the room at the bottom; no « Tracé » button left in the tools of the view.
   await parts.getByRole('button', { name: 'Tracés' }).click();
   await expect(left.locator('[data-route-tool]')).toHaveCount(5);
-  await expect(left.locator('[data-route-tool="cable"]')).toHaveText('Électrique');
+  await expect(left.locator('[data-route-tool="cable"]')).toHaveAttribute('aria-label', 'Électrique');
   await expect(left.locator('[data-route-tool] svg')).toHaveCount(5);
-  await expect(left.locator('[data-catalog-route]')).toHaveCount(5);
+  expect((await left.locator('[data-route-tool="cable"]').boundingBox())!.height).toBeLessThanOrEqual(32);
+  await expect(left.locator('[data-route-family]')).toHaveText('Marquage');
+  await expect(left.locator('[data-route-free]')).toHaveCount(2);
+  await expect(left.locator('[data-catalog-route]')).toHaveCount(9);
+  await expect(left.locator('.route-group')).toHaveText(['Au sol', 'Murs et plafond']);
   await expect(left.locator('[data-route-list-title]')).toHaveText('Tracés de la salle (24)');
   await expect(left.locator('[data-route-item]').first().locator('svg')).toBeVisible();
   await expect(page.locator('.editor-tools [data-tool-mode="line"]')).toHaveCount(0);
   await left.locator('[data-route-tool="pipe"]').click();
   await expect(view).toHaveAttribute('data-edit-tool', 'line');
   await expect(left.locator('[data-route-tool="pipe"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(left.locator('[data-route-family]')).toHaveText('Tuyaux');
   await expect(left.locator('[data-catalog-route]')).toHaveCount(5);
   await left.locator('[data-catalog-route="pipe:incendie"]').click();
   await expect(view).toHaveAttribute('data-route-profile', 'pipe');

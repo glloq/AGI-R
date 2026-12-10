@@ -68,6 +68,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     openMeshes: entity => void (async () => { await (await meshesMode())?.openEntity(entity); })(),
     // The route tool on (key T or a card): the catalogue shows « Tracés » (lot TR-5).
     routesOpened: () => catalog.showPart('routes'),
+    addItem: value => catalogAdd(value),
   });
   const tools = mountStudioTools(stage, editor, lab.session);
   const shell = host.querySelector<HTMLElement>('[data-studio]')!;
@@ -255,18 +256,19 @@ export function mountLabEditing(lab: LabEditingHost) {
     openPlan: focus => { if (editor.editing) floorPlan.open(focus); }, planSlot: host.querySelector<HTMLElement>('[data-plan-element-slot]')!, openLevel: tab => void openLevel(tab), openTerminal: id => void terminalsMode().then(page => page?.open(id)), arm: kind => tools.arm(kind), reading: host.querySelector<HTMLElement>('[data-reading-slot]')!,
   });
   // Catalogue: drag into the view (surface-aware preview), or click to drop at the view centre.
+  function catalogAdd(value: string) {
+    if (!editor.editing) {
+      editor.report('Passez en « Éditer » pour ajouter des éléments.');
+      return;
+    }
+    const rect = stage.getBoundingClientRect();
+    tools.add(value, rect.left + rect.width / 2, rect.top + rect.height * 0.62);
+  }
   let dragged: string | undefined;
   const catalog = mountCatalog(host, {
     dragStart: value => { dragged = value; },
     dragEnd: () => { dragged = undefined; tools.clear(); },
-    add: value => {
-      if (!editor.editing) {
-        editor.report('Passez en « Éditer » pour ajouter des éléments.');
-        return;
-      }
-      const rect = stage.getBoundingClientRect();
-      tools.add(value, rect.left + rect.width / 2, rect.top + rect.height * 0.62);
-    },
+    add: value => catalogAdd(value),
     // « Tracés » (lot C3): a marking, cable or pipe model, drawn point by point in the view.
     route: (asset, preset) => {
       if (!editor.editing) {

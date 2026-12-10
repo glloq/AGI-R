@@ -59,6 +59,9 @@ export const CABLE_PRESETS: readonly CablePreset[] = [
   { id: 'gaine', asset: 'cable', label: 'Câble sous gaine', help: 'Gaine grise le long des murs, à 1 m', settings: { color: 'grey', radius: 0.01, sag: 0, look: 'conduit' }, rule: { kind: 'walls', height: 1 } },
   { id: 'canalisation', asset: 'cable', label: 'Canalisation', help: 'Gaine plate au plafond, descend sur les objets', settings: { color: 'grey', radius: 0.025, sag: 0, look: 'busbar' }, rule: { kind: 'ceiling' } },
   { id: 'terre', asset: 'cable', label: 'Câble de terre', help: 'Vert et jaune, au sol', settings: { color: 'earth', radius: 0.008, sag: 0, look: 'bare' }, rule: FLOOR },
+  { id: 'chemin-de-cables', asset: 'cable', label: 'Chemin de câbles', help: 'Gouttière métallique ouverte de 15 cm, au plafond, descend sur les objets', settings: { color: 'grey', radius: 0.025, sag: 0, look: 'tray' }, rule: { kind: 'ceiling' } },
+  { id: 'chemin-mural', asset: 'cable', label: 'Chemin de câbles mural', help: 'Gouttière ouverte de 12 cm le long des murs, à 2,2 m', settings: { color: 'grey', radius: 0.02, sag: 0, look: 'tray' }, rule: { kind: 'walls', height: 2.2 } },
+  { id: 'passe-cable', asset: 'cable', label: 'Passe-câble au sol', help: 'Rampe jaune de 12 cm sur le sol : le robot la franchit', settings: { color: 'yellow', radius: 0.015, sag: 0, look: 'protector' }, rule: FLOOR },
 ];
 
 export const PIPE_PRESETS: readonly PipePreset[] = [
@@ -106,6 +109,17 @@ export const GLOW_PRESETS: readonly GlowPreset[] = [
   { id: 'bandeau-bleu', asset: 'glow', label: 'Bandeau bleu', help: 'Bande bleue au sol : le bord d’une marche, d’une zone', settings: { kind: 'strip', color: 'blue', radius: 0.015, spacing: 0.5 }, rule: FLOOR },
 ];
 
+/**
+ * Bands painted on the walls and ceilings (lot TR-7b, greg 2026-12-10): barriers of kind `paint`,
+ * shown under « Marquage » after the floor lines, drawn with the tool of the barriers.
+ */
+export const PAINT_PRESETS: readonly BarrierPreset[] = [
+  { id: 'bande-murale', asset: 'barrier', label: 'Bande murale', help: 'Bande jaune de 5 cm peinte le long des murs, à 1,2 m', settings: { kind: 'paint', color: 'yellow', radius: 0.025, height: 0.03, solid: false }, rule: { kind: 'walls', height: 1.2 } },
+  { id: 'bande-hachuree-murale', asset: 'barrier', label: 'Danger au mur', help: 'Hachurée jaune et noir, 10 cm, au bas des murs : un bord, une machine', settings: { kind: 'paint', style: 'hazard', color: 'yellow', radius: 0.05, height: 0.03, solid: false }, rule: { kind: 'walls', height: 0.4 } },
+  { id: 'fleches-murales', asset: 'barrier', label: 'Flèches au mur', help: 'Flèches vertes peintes sur les murs : le chemin de la sortie', settings: { kind: 'paint', style: 'arrows', color: 'green', radius: 0.04, height: 0.03, solid: false }, rule: { kind: 'walls', height: 1.5 } },
+  { id: 'bande-plafond', asset: 'barrier', label: 'Bande au plafond', help: 'Tirets blancs de 8 cm peints au plafond : une allée vue d’en haut', settings: { kind: 'paint', style: 'dashes', color: 'white', radius: 0.04, height: 0.03, solid: false }, rule: { kind: 'ceiling' } },
+];
+
 export const ROUTE_PRESETS: Readonly<Record<RouteAsset, readonly RoutePreset[]>> = { marking: MARKING_PRESETS, cable: CABLE_PRESETS, pipe: PIPE_PRESETS, barrier: BARRIER_PRESETS, glow: GLOW_PRESETS };
 
 export const ASSET_NAMES: Readonly<Record<RouteAsset, string>> = { marking: 'Marquage au sol', cable: 'Câble', pipe: 'Tuyau', barrier: 'Bordure', glow: 'Balisage lumineux' };
@@ -113,5 +127,7 @@ export const ASSET_NAMES: Readonly<Record<RouteAsset, string>> = { marking: 'Mar
 /** The preset of an asset by id, or its first. */
 export function presetOf<A extends RouteAsset>(asset: A, id: string | undefined): Extract<RoutePreset, { asset: A }> {
   const list = ROUTE_PRESETS[asset] as readonly Extract<RoutePreset, { asset: A }>[];
-  return list.find(preset => preset.id === id) ?? list[0]!;
+  // The painted bands of « Marquage » are barriers too.
+  const extra = (asset === 'barrier' ? PAINT_PRESETS : []) as readonly Extract<RoutePreset, { asset: A }>[];
+  return list.find(preset => preset.id === id) ?? extra.find(preset => preset.id === id) ?? list[0]!;
 }

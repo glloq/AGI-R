@@ -58,6 +58,15 @@ const pieces = {
     mechanism: { type: 'decal', facing: '+z', content: 'artwork', artwork: 'blueprint', frame: 'metal', clue: false, reveal: 'always' } },
   document: { label: 'Document', solid: false, size: [0.21, 0.297, 0.01], y: 1.1,
     mechanism: { type: 'decal', facing: '+z', content: 'document', document: { title: 'Note', lines: ['Code du casier : 4 1 7', 'Ne pas oublier.'] }, frame: 'none', clue: true, reveal: 'always' } },
+  // Posters and papers with text, ready to fill in (lot CO-1, docs/67): three layouts and a post-it.
+  'poster-title': { label: 'Affiche à titre', solid: false, size: [0.6, 0.85, 0.01], y: 1.3, color: '#1d2b33',
+    mechanism: { type: 'decal', facing: '+z', content: 'text', text: 'ZONE B\nACCÈS\nRÉSERVÉ', textStyle: { font: 'sans', bold: true, align: 'center', background: '#f2c230' }, frame: 'thin', clue: false, reveal: 'always' } },
+  'poster-notice': { label: 'Consigne', solid: false, size: [0.42, 0.3, 0.01], y: 1.3, color: '#22313a',
+    mechanism: { type: 'decal', facing: '+z', content: 'text', text: 'CONSIGNE\n1. Couper le courant\n2. Attendre 10 s\n3. Réarmer', textStyle: { font: 'serif', bold: false, align: 'left', background: '#f4f1e8' }, frame: 'paper', clue: false, reveal: 'always' } },
+  'poster-sign': { label: 'Panneau', solid: false, size: [0.5, 0.18, 0.01], y: 1.9, color: '#ffffff',
+    mechanism: { type: 'decal', facing: '+z', content: 'text', text: 'SALLE DES MACHINES', textStyle: { font: 'sans', bold: true, align: 'center', background: '#2f74d0' }, frame: 'none', clue: false, reveal: 'always' } },
+  'post-it': { label: 'Post-it', solid: false, size: [0.08, 0.08, 0.005], y: 1.1, color: '#2a2a2a',
+    mechanism: { type: 'decal', facing: '+z', content: 'text', text: 'mdp :\n0451', textStyle: { font: 'mono', bold: false, align: 'left', background: '#f4e285' }, frame: 'none', clue: true, reveal: 'always' } },
   laser: { label: 'Émetteur laser', solid: false, size: [0.18, 0.16, 0.3], y: 0.08, model: 'laser-emitter',
     mechanism: { type: 'projector', radians: 0, range: 6, controlled: false } },
   // Mechanisms and logic with sensible defaults: every engine contract is reachable from the palette.
@@ -193,7 +202,8 @@ export function createPiece(room: Pick<Room, 'entities'>, choice: string, x = 0.
   void _y;
   return structuredClone({
     ...definition, id: freeId(room, kind), position: [x, y, z],
-    size, color: kind === 'portable-mirror' ? '#75aea9' : kind === 'floppy' ? '#3a6fd8' : kind === 'photo-floppy' ? '#d83a3a' : kind === 'ai-console' ? '#9aa63a' : '#d8a45f',
+    // A piece may carry its colour (the text colour of a poster, lot CO-1).
+    size, color: 'color' in definition ? definition.color : kind === 'portable-mirror' ? '#75aea9' : kind === 'floppy' ? '#3a6fd8' : kind === 'photo-floppy' ? '#d83a3a' : kind === 'ai-console' ? '#9aa63a' : '#d8a45f',
   }) as unknown as Entity;
 }
 

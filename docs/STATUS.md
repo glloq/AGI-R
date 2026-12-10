@@ -1,5 +1,48 @@
 # État du prototype AGI-R
 
+## Lot CO-1 : affiches et papiers dans le rail de Tracés (2026-12-10)
+
+- Famille « Affiches et papiers » du rail. Quatre pièces de texte prêtes à remplir, aussi dans le catalogue (Indices) : affiche à titre (fond jaune, 3 lignes), consigne (serif sur papier, liste), panneau (bandeau bleu), post-it (mono sur jaune, indice). Leur texte prend la couleur de la pièce (`createPiece` garde désormais la couleur d'une pièce qui en porte une).
+- La liste dit ce que montre chaque affichage (texte sur une ligne, titre du document, nom de l'œuvre) et ses marques : « Indice », « Lampe de R-01 », « Éclairé seulement ». Pas de « ⚡ » : un affichage ne commande rien.
+- Les affiches d'usine illustrées (bibliothèque d'images) attendent : elles ajoutent des peintres au jeu (budget à mesurer), question posée à greg.
+
+## Lot CO-9 : objets et socles dans le rail de Tracés (2026-12-10)
+
+- Famille « Objets et socles » du rail : module, portable, disquette, socle, et trois paires prêtes (fusible + boîte, clé + serrure, carte + lecteur, avec leur porte).
+- La liste dit pour chaque objet dans quel socle il se pose (« Aucun socle ne l'attend » sinon ; une disquette « se lit dans une console »), et pour chaque socle quel objet il attend (« Son objet est introuvable » sinon), avec ses fils et réactions ; « ⚡ » ouvre « Automatiser » sur ce que le socle déclenche.
+- Les fusibles, cartes et socles du kit restent du décor dans le catalogue (règle d'origine) : le rail propose les versions qui marchent. Studio seulement, sans changement de schéma.
+
+## Lots CO-7 et CO-8 : haut-parleurs et caméras dans le rail de Tracés (2026-12-10)
+
+- Feuille de route docs/67, en autonomie pendant l'absence de greg (« même rail », réponse 57). Les familles « Haut-parleurs » et « Caméras » du rail sont actives ; affiches, écrans, objets et plateformes restent grisés.
+- Une famille montre : une phrase d'aide, ses modèles (haut-parleur mural, pavillon, plafonnier, interphone ; caméra orientable), ajoutés au centre de la vue comme un clic du catalogue, puis la liste de la salle : nom, message du haut-parleur, liens à la logique (« Relié : 2 fils, 1 réaction », sinon « Seulement quand R-01 appuie sur E » ou « Ne commande rien encore »). Un clic choisit l'objet ; « ⚡ » ouvre « Automatiser » sur une nouvelle réaction qui le commande (haut-parleur) ou qu'elle déclenche (caméra).
+- Code : src/content/equipment.ts (liste et liens, testée), src/apps/equipment-side.ts. Studio seulement, aucun coût pour le jeu ; aucun changement de schéma. Tests : tests/equipment.test.ts, tests/e2e/construire-equipements.spec.ts.
+
+## Lot TR-11 : panneau Tracés compact, rail d'outils (2026-12-10)
+
+- Demande de greg (2026-12-10, 3 h 36) : icônes beaucoup trop grosses, outils en libre, place pour les éléments à venir. Maquette : /mnt/project-files/maquettes/traces-panneau-compact.png ; réponses 54 à 57 : rail vertical à gauche, « Tracé libre » oui, familles à venir en gris dès maintenant, même rail.
+- Les 5 cartes de 78 px deviennent un rail d'images de 36 × 30 px ; puis, grisées, les familles à venir (affiches, écrans, haut-parleurs, caméras, objets à collecter, plateformes). À droite : le nom de la famille, « Tracé libre » (point par point, derniers réglages, sans modèle) et « Relier », les modèles en puces de 24 px (Marquage en deux groupes : au sol, murs et plafond).
+- La liste des tracés de la salle montre d'abord ceux de la famille ouverte (« Tuyaux (7) »), puis « Autres tracés ». Les étapes de la fenêtre d'édition sont repliées sous « ? Étapes ». Studio seulement : aucun coût pour le jeu.
+
+## Lot TR-7b : bandes et flèches peintes sur les murs et plafonds (2026-12-10)
+
+- Choix de greg (carte du 2026-12-10) : « Bandes et flèches peintes ». Sous « Marquage » du catalogue, après les lignes au sol : Bande murale (jaune, 1,2 m), Danger au mur (hachurée jaune et noir, 40 cm), Flèches au mur (vertes, 1,5 m), Bande au plafond (tirets blancs).
+- Une bande peinte est une bordure de sorte `paint` (styles pleine, tirets, hachurée, flèches ; couleurs vert et bleu en plus) : des quadrilatères plats collés à la face (3 mm devant), dans le maillage commun des tubes (2 triangles pour une bande pleine, aucun draw call en plus). Jamais solide, même si le fichier le dit. La fenêtre cache la sorte, la hauteur et « Solide », et règle la largeur (5, 8 ou 10 cm).
+- Schéma : schéma v84 avec TR-9/TR-10 (v82 = visage animé, v83 = étages). Tests : tests/paint-bands.test.ts, tests/e2e/construire-marquage-murs.spec.ts.
+
+## Lot TR-10 (première partie) : chemins de câbles et passe-câbles au sol (2026-12-10)
+
+- « Électrique » (docs/67) : deux rendus de câble de plus, `tray` (chemin de câbles : gouttière ouverte, 6 rayons de large, bords de 1,6 rayon) et `protector` (passe-câble au sol : rampe basse de 8 rayons de large, posée sur le sol). Modèles « Chemin de câbles » (plafond, 15 cm), « Chemin de câbles mural » (murs à 2,2 m, 12 cm) et « Passe-câble au sol » (jaune, 12 cm) ; la largeur se choisit en centimètres. Rigides à angle droit comme la canalisation. Le passe-câble n'est pas signalé « sur le trajet du robot » : il est fait pour être franchi.
+- Schéma : `CABLE_LOOKS` gagne `tray` et `protector` (schéma v84 avec TR-9). Coût : profils à faces plates dans le maillage commun des tubes (moins de 80 triangles pour 2 m de gouttière), aucun draw call en plus.
+- Reste de TR-10 : prises murales et points de raccordement (à décider avec greg).
+- Tests : tests/cable-trays.test.ts, tests/e2e/construire-electrique.spec.ts.
+
+## Lot TR-9 : sprinklers générés depuis une conduite (2026-12-10)
+
+- Demande de greg (docs/67) : tracer la conduite principale, puis « Générer » des tuyaux plus petits dans les pièces voisines du même niveau, répartis selon leur taille.
+- Un tuyau choisi dans la fenêtre Tracés offre « Générer les sprinklers » : une branche (tuyau ordinaire de 3 cm, couleur de la conduite) par pièce du plan d'étage que la conduite traverse ou longe à moins de 3 m (plus grand rectangle de la pièce) ; elle part de la conduite (té automatique, ADR 0140), monte à 25 cm sous le plafond de la pièce (hauteur de la pièce, PL-15) et la parcourt en rangées le long du grand côté, une tête tous les ~3 m (une pour ~9 m²). « Régénérer » remplace les branches, « Retirer » les enlève, chaque fois en une étape d'annulation ; une branche choisie dit de quelle conduite elle vient. Sans plan d'étage ou sans pièce proche, un message l'explique.
+- Schéma v84 (v82 = visage animé, v83 = étages du plan 2D) : `pipe.from` (la conduite) et `pipe.heads` (têtes), optionnels, et les rendus de câble de TR-10 ; migration identité. Têtes dans le maillage commun des tubes (aucun draw call en plus) ; au plus 32 tracés par salle, comme avant.
+- Tests : tests/sprinklers.test.ts, tests/e2e/construire-sprinklers.spec.ts.
 ## GR-12 : étages, lumière tenue par étage et étage du dessus caché (2026-12-10)
 
 - Les plans sur plusieurs étages (PR 66) : la grille des pièces, les pièces sombres, les débordements de lumière et les lampes sont tenus à leur étage (`room-mask.ts`, `StoreyFold`).

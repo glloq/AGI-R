@@ -22,7 +22,7 @@ test('bordures : rambarde et cordon posés depuis le catalogue, dans le maillage
   await expect(view).toHaveAttribute('data-tubes', '828');
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('button', { name: 'Tracés' }).click();
-  await expect(left.getByText('Bordures et rambardes')).toBeVisible();
+  await expect(left.getByRole('button', { name: 'Bordures et rambardes' })).toBeVisible();
   const tubes = async () => Number(await view.getAttribute('data-tubes'));
 
   // A railing across the room: its points are on the floor (no radius off it), it is solid.
