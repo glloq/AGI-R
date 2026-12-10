@@ -15,7 +15,7 @@ import { gestureIds, type ExpressionId, type GestureId } from '../../content/ges
 import { conditionForm, effectsForm, fold, partEditor, responseForm, responsesForm, type FormContext } from './forms';
 
 /**
- * The fiches of the « Terminaux » page for the program and its elements (docs/47 § 12): every
+ * The fiches of the « ZIA » page for the program and its elements (docs/47 § 12): every
  * field as a form — commands with their responses, conditions and arguments; hints with their
  * conditions; reactions with their trigger and response; variables with their starting value;
  * the greeting, the unknown command and the approach. The JSON stays below, folded, for the rare

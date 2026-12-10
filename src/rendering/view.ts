@@ -68,6 +68,8 @@ import type { World } from '../runtime/world';
 import type { Entity } from '../content/room';
 import { localSize } from '../content/room-edit';
 import { consoleScreen, insertedDisk, screenKey } from '../runtime/console-screen';
+import { animatedZiaScreens, ziaScreenView } from '../runtime/zia-screen';
+import { isZiaScreenModel, ziaCanvasSize, ziaColours, ziaScreenRect } from '../content/zia-screens';
 import { ConsoleScreen } from './console/screen';
 import { acrossDark, RoomLightMask, roomMaskUniforms } from './room-mask';
 import { DoorMotion, doorPose, doorSeconds } from './door-motion';
@@ -176,6 +178,8 @@ export class View {
   private readonly previews = new Map<string, readonly [number, number, number]>();
   /** CRT screens of AGI-R consoles, children of their console visual. */
   private readonly screens = new Map<string, { entity: Entity; screen: ConsoleScreen }>();
+  /** Lot Z-2 (docs/72): the screens of the kit where ZIA shows her face; `painted` once drawn. */
+  private readonly ziaScreens = new Map<string, { entity: Entity; screen: ConsoleScreen; painted: boolean }>();
   private readonly selection = new T.Box3Helper(new T.Box3(), 0xffd166);
   /** Catalogue drop preview: green when the placement is valid, red otherwise. */
   private readonly ghost = new T.Box3Helper(new T.Box3(), 0x4cd964);
@@ -566,8 +570,11 @@ export class View {
   /** Edit view lighting (work light, every lamp lit, or the room as it starts). */
   setEditLight(mode: EditLight) {
     if (!this.editable || mode === this.editLight) return;
+    const look = this.lookProfile;
     this.editLight = mode;
     this.renderer.domElement.dataset.editLight = mode;
+    // Leaving the work light (or coming back to it) changes the look budget: lights, shadows, filter.
+    if (look !== this.lookProfile) this.applyShadowPlan();
     if (this.world && this.lighting) this.setLighting(this.lighting, this.world);
     this.changes++;
   }
@@ -598,7 +605,7 @@ export class View {
       if (!this.castingLights) {
         this.castingLights = this.lights();
         // Lights created since the last plan (projection spots) take the level's filter too.
-        const radius = SHADOW_RADIUS[shadowFilter(this.profile, this.engine)];
+        const radius = SHADOW_RADIUS[shadowFilter(this.lookProfile, this.engine)];
         for (const light of this.castingLights) light.shadow.radius = radius;
       }
       for (const light of this.castingLights) {
@@ -808,6 +815,19 @@ export class View {
       if (view && screen.update(view, world.seconds)) this.changes++;
     }
     if (this.screens.size) this.expose('consoleScreens', this.consoleKey(world));
+    if (this.ziaScreens.size) {
+      // Only the nearest few move (greg, answer 104); the others keep their last picture.
+      const moving = animatedZiaScreens(this.ziaScreens.values(), world.player);
+      let key = '';
+      for (const item of this.ziaScreens.values()) {
+        if (item.painted && !moving.has(item)) continue;
+        const view = ziaScreenView(item.entity, world.player, world.seconds);
+        if (item.screen.update(view, world.seconds)) this.changes++;
+        item.painted = true;
+        key += `${item.entity.id}:${view.face}${view.gaze ? `@${view.gaze.join(',')}` : ''};`;
+      }
+      this.expose('ziaScreens', key);
+    }
     if (this.lastOptics !== world.opticalResult) {
       this.lastOptics = world.opticalResult;
       this.beam.geometry.dispose();
@@ -1181,7 +1201,7 @@ export class View {
       this.outlines.forget(item.object);
       item.object.removeFromParent();
       item.rig?.dispose();
-      const screen = this.screens.get(item.entity.id)?.screen;
+      const screen = this.screens.get(item.entity.id)?.screen ?? this.ziaScreens.get(item.entity.id)?.screen;
       if (screen) replacement.add(screen.mesh);
       item.object = replacement;
       item.own = own;
@@ -1277,6 +1297,17 @@ export class View {
     this.shadowsDirty = true;
   }
 
+  /**
+   * Profile whose look the view draws. The editor's work light is a working view, not the game's
+   * picture: it takes the light budget (eco: two dynamic lights, one shadow, no reflections), so
+   * the Lab opens without compiling the full look's shader programs. Since GR-2 (Normal = image of
+   * Qualité) they doubled the Lab's opening work (1.7 against 3.5 s of long tasks, Complexe). The
+   * « lit » and « start » previews and the game keep the profile's full look.
+   */
+  private get lookProfile(): GraphicsProfile {
+    return this.editable && this.editLight === 'work' ? 'eco' : this.profile;
+  }
+
   /** Shadow map texels follow the graphics budget (GRAPHICS_PROFILES.map). */
   /** Profile budget for room lights (dynamic count, shadow casters, map size). */
   setLightProfile(profile: GraphicsProfile) {
@@ -1294,7 +1325,7 @@ export class View {
    */
   private applyShadowPlan() {
     // The editor keeps every object apart, uncut: its lamps stay computed per pixel.
-    this.shadowPlan = this.roomLights.setBudget(this.profile, this.sunOn, lampShadowRule(this.lighting, this.engine, this.darkPlan), !this.editable);
+    this.shadowPlan = this.roomLights.setBudget(this.lookProfile, this.sunOn, lampShadowRule(this.lighting, this.engine, this.darkPlan), !this.editable);
     if (this.staticMeshes.length && this.staticCut !== this.cutsStatics) {
       this.buildStatics();
       this.contactDirty = true;
@@ -1332,7 +1363,7 @@ export class View {
    * a profile change nor a light created later (projection spots) compiles a shader for it.
    */
   private applyShadowFilter() {
-    const filter = shadowFilter(this.profile, this.engine);
+    const filter = shadowFilter(this.lookProfile, this.engine);
     this.renderer.domElement.dataset.shadowFilter = filter;
     if (applyShadowFilter(this.scene, filter)) this.changes++;
   }
@@ -1380,7 +1411,7 @@ export class View {
     // (5.7 against 13.7 images per second in the same room), and old PCs come first (docs/03).
     // Eco and normal keep the per-asset finishes, lit by the room lights, without the environment.
     // In « Qualité » only the reflective materials read it (reflections.ts): the others never showed it.
-    const reflections = fullLook(this.profile) ? lighting?.reflections ?? defaultReflections(lighting, DEFAULT_REFLECTIONS) : 0;
+    const reflections = fullLook(this.lookProfile) ? lighting?.reflections ?? defaultReflections(lighting, DEFAULT_REFLECTIONS) : 0;
     this.kit.setReflective(reflections > 0);
     // The editor shows its room first and builds the environment after its first frame (OP-5): in
     // software rendering it held the Lab's opening for two seconds (4.9 against 3.0 s, Complexe).
@@ -1471,6 +1502,13 @@ export class View {
       const screen = new ConsoleScreen(localSize(entity));
       object.add(screen.mesh);
       this.screens.set(entity.id, { entity, screen });
+    }
+    else if (entity.zia && isZiaScreenModel(entity.model) && !glb) {
+      const size = localSize(entity);
+      const rect = ziaScreenRect(entity.model, size);
+      const screen = new ConsoleScreen(size, { rect, canvas: ziaCanvasSize(rect), colours: ziaColours[entity.zia.tint] });
+      object.add(screen.mesh);
+      this.ziaScreens.set(entity.id, { entity, screen, painted: false });
     }
     let belt: BeltVisual | undefined;
     if (entity.mechanism?.type === 'conveyor') {
@@ -1596,6 +1634,8 @@ export class View {
     this.kit.releaseInstance(item!.object);
     this.screens.get(id)?.screen.dispose();
     this.screens.delete(id);
+    this.ziaScreens.get(id)?.screen.dispose();
+    this.ziaScreens.delete(id);
     this.previews.delete(id);
     this.invalidateShadows();
   }
@@ -1869,6 +1909,15 @@ export class View {
       const view = this.screenView(world, entity);
       if (view) key += screenKey(view) + screen.motionKey(view, world.seconds) + ';';
     }
+    // ZIA's faces (lot Z-2): those that move, and those never drawn yet.
+    if (this.ziaScreens.size) {
+      const moving = animatedZiaScreens(this.ziaScreens.values(), world.player);
+      for (const item of this.ziaScreens.values()) {
+        if (item.painted && !moving.has(item)) continue;
+        const view = ziaScreenView(item.entity, world.player, world.seconds);
+        key += item.painted ? screenKey(view) + item.screen.motionKey(view, world.seconds) + ';' : 'new;';
+      }
+    }
     return key;
   }
 
@@ -2017,6 +2066,7 @@ export class View {
     this.robotGhosts.material.dispose();
     for (const resource of this.zoneResources) resource.dispose();
     for (const { screen } of this.screens.values()) screen.dispose();
+    for (const { screen } of this.ziaScreens.values()) screen.dispose();
     for (const material of this.materials.values()) material.dispose();
     this.scene.traverse(object => {
       if (object instanceof T.DirectionalLight) object.shadow.dispose();

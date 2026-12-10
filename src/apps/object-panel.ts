@@ -1,4 +1,5 @@
 import { consoleFaces, faceIds, type FaceId } from '../content/console-faces';
+import { isZiaScreenModel, ziaColours, ziaTints, ziaTintWords } from '../content/zia-screens';
 import type { Entity, Mechanism, Room } from '../content/room';
 import { roomSize } from '../content/room-edit';
 import { artworkIds, artworkNames, type artworkIds as ArtworkIds } from '../content/surface-materials';
@@ -40,7 +41,7 @@ type Artwork = (typeof ArtworkIds)[number];
  * (entity-fields.ts). Every change applies at once through the editor: schema validation and one
  * undo step; there is no « Apply » button.
  * `openLevel`: opens « Réglages niveau » (every setting of the level, docs/33).
- * `openTerminal`: opens the page « Terminaux » on an object — its program, or the creation panel on it (docs/48, U1).
+ * `openTerminal`: opens the page « ZIA » on an object — its program, or the creation panel on it (docs/48, U1).
  */
 export function mountObjectPanel(container: HTMLElement, editor: Editor, actions: { openPlan?: (focus?: PlanElement) => void; planSlot?: HTMLElement; openLevel?: (tab?: LevelTab) => void; openTerminal?: (entity: string) => void; arm?: (tool: 'aim' | 'spawn') => void; reading?: HTMLElement } = {}) {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -230,15 +231,15 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const open = () => actions.openTerminal!(entity.id);
     if (here) {
       card.append(el('p', { className: 'hint' }, `Cet objet est le terminal du niveau : programme « ${here.label} » (dialogues, commandes, indices, réactions).`),
-        action('Ouvrir le terminal du niveau', 'Page « Terminaux » : le programme de cet objet', 'open', open));
+        action('Ouvrir le terminal du niveau', 'Page « ZIA » : le programme de cet objet', 'open', open));
     } else if (program) {
       const holder = room.entities.find(item => item.id === program.entity)?.label ?? program.entity;
       card.append(el('p', { className: 'hint' }, `Un seul terminal par niveau : le programme « ${program.label} » est sur « ${holder} ».`),
-        action('Ouvrir le terminal du niveau', 'Page « Terminaux »', 'open', () => actions.openTerminal!(program.entity)),
+        action('Ouvrir le terminal du niveau', 'Page « ZIA »', 'open', () => actions.openTerminal!(program.entity)),
         action('Déplacer le programme ici', 'Le programme quitte « ' + holder + ' » pour cet objet (Ctrl+Z pour revenir)', 'move', () => void moveHere(program.id)));
     } else {
       card.append(el('p', { className: 'hint' }, 'Cet objet peut devenir le terminal du niveau (un seul par niveau) : un programme depuis un modèle, modifiable sans code.'),
-        action('Programmer…', 'Page « Terminaux » : choisir un rôle pour cet objet', 'program', open));
+        action('Programmer…', 'Page « ZIA » : choisir un rôle pour cet objet', 'program', open));
       // A plain terminal's question, at once a password program (never with Ghost codes: they stay as they are).
       const plain = entity.mechanism?.type === 'terminal' ? entity.mechanism : undefined;
       if (plain && !plain.ghost) card.append(action('Convertir en mot de passe', 'Sa question, ses réponses et son indice deviennent le terminal du niveau (Ctrl+Z pour revenir)', 'convert', () => void convert()));
@@ -265,9 +266,47 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     return card;
   }
 
+  /** ZIA on a screen of the kit (lot Z-2, docs/72): shown or not, her tint, her eyes, her reaction. */
+  function ziaSection(entity: Entity) {
+    const section = el('section', { className: 'zia-section' }, el('h3', {}, 'ZIA'));
+    section.dataset.ziaSection = '';
+    const zia = entity.zia;
+    const set = (patch: Partial<NonNullable<Entity['zia']>> | undefined) => {
+      update(entity.id, item => {
+        const { zia: _old, ...rest } = item;
+        void _old;
+        return (patch === undefined ? rest : { ...rest, zia: { tint: 'green', gaze: true, react: true, ...item.zia, ...patch } }) as Entity;
+      });
+      // Shown or hidden: the section follows at once.
+      const fresh = editor.document?.entities.find(item => item.id === entity.id);
+      if (fresh && (patch === undefined || !entity.zia)) section.replaceWith(ziaSection(fresh));
+    };
+    section.append(checkbox('ZIA peut s’afficher sur cet écran', zia !== undefined, on => set(on ? {} : undefined)));
+    if (zia) {
+      const tints = el('div', { className: 'zia-tints', role: 'group' });
+      tints.setAttribute('aria-label', 'Teinte de l’écran');
+      for (const tint of ziaTints) {
+        const button = el('button', { type: 'button', title: ziaTintWords[tint] }, el('span', { className: 'zia-tint' }), ziaTintWords[tint]);
+        button.dataset.ziaTint = tint;
+        (button.firstElementChild as HTMLElement).style.cssText = `background:${ziaColours[tint].background};border:2px solid ${ziaColours[tint].ink}`;
+        button.setAttribute('aria-pressed', String(zia.tint === tint));
+        button.onclick = () => {
+          for (const other of tints.querySelectorAll('button')) other.setAttribute('aria-pressed', String(other === button));
+          set({ tint });
+        };
+        tints.append(button);
+      }
+      section.append(tints,
+        checkbox('Suit le robot des yeux', zia.gaze, on => set({ gaze: on })),
+        checkbox('Réagit quand le robot s’approche (3 m)', zia.react, on => set({ react: on })),
+        el('p', { className: 'hint' }, 'Son visage reste figé hors de portée : au plus 3 écrans de ZIA bougent à la fois, les plus proches du robot.'));
+    }
+    return section;
+  }
+
   async function consoleSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'ai-console' }>) {
     const { paintFace } = await import('../rendering/console/face-painter');
-    const section = el('section', {}, el('h3', {}, 'Console AGI-R'));
+    const section = el('section', {}, el('h3', {}, 'Terminal de ZIA'));
     const power = checkbox('Allumée au départ', mechanism.power, on => withMechanism<typeof mechanism>(entity, { power: on }));
     const chosen = new Set<FaceId>(mechanism.faces);
     const count = el('h4', {}, '');
@@ -333,7 +372,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   async function diskSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'item' }>) {
     const { paintArtwork } = await import('../rendering/surfaces/artworks');
     const disk = mechanism.disk!;
-    const section = el('section', {}, el('h3', {}, 'Disquette'), el('p', { className: 'hint' }, 'Lue par une console AGI-R ; son image s’affiche à l’écran (sauf disquette corrompue).'));
+    const section = el('section', {}, el('h3', {}, 'Disquette'), el('p', { className: 'hint' }, 'Lue par un terminal de ZIA ; son image s’affiche à l’écran (sauf disquette corrompue).'));
     /** Applies the floppy fields at once; the rest of the item (a travelling key) is kept. */
     const save = () => update(entity.id, item => {
       const current = (item.mechanism as typeof mechanism).disk!;
@@ -1488,6 +1527,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       else if (mechanism?.type === 'weight-plate') section = weightPlateSection(entity, mechanism);
       else if (mechanism) section = genericSection(entity, mechanism);
       if (section) body.append(section);
+      // A screen of the kit (lot Z-2): ZIA may show her face on it.
+      if (isZiaScreenModel(entity.model)) body.append(ziaSection(entity));
       if (mechanism && logicMechanisms.includes(mechanism.type)) body.append(backstageSection(entity));
       const driven = mechanism ? drivenLine(entity, mechanism) : undefined;
       if (driven) (section ?? body).append(driven);

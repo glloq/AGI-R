@@ -1,10 +1,10 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 557,
- "lines": 134041,
+ "modules": 559,
+ "lines": 134206,
  "edges": {
-  "static": 1735,
-  "type": 575,
+  "static": 1741,
+  "type": 577,
   "dynamic": 166
  },
  "folders": [
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 160,
-   "lines": 47697
+   "lines": 47719
   },
   {
    "folder": "audio",
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 175,
-   "lines": 35064
+   "modules": 176,
+   "lines": 35112
   },
   {
    "folder": "core",
@@ -46,12 +46,12 @@
   {
    "folder": "rendering",
    "modules": 112,
-   "lines": 29532
+   "lines": 29576
   },
   {
    "folder": "runtime",
-   "modules": 62,
-   "lines": 15328
+   "modules": 63,
+   "lines": 15379
   }
  ],
  "folderEdges": [
@@ -79,7 +79,7 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 415,
+   "static": 416,
    "type": 111,
    "dynamic": 14
   },
@@ -163,7 +163,7 @@
   {
    "from": "rendering",
    "to": "content",
-   "static": 64,
+   "static": 65,
    "type": 74,
    "dynamic": 0
   },
@@ -191,15 +191,15 @@
   {
    "from": "rendering",
    "to": "runtime",
-   "static": 24,
+   "static": 25,
    "type": 14,
    "dynamic": 0
   },
   {
    "from": "runtime",
    "to": "content",
-   "static": 52,
-   "type": 49,
+   "static": 53,
+   "type": 50,
    "dynamic": 1
   },
   {
@@ -215,7 +215,7 @@
  "largest": [
   {
    "file": "runtime/world.ts",
-   "lines": 3244,
+   "lines": 3242,
    "fanOut": 52,
    "fanIn": 6
   },
@@ -227,8 +227,8 @@
   },
   {
    "file": "rendering/view.ts",
-   "lines": 2028,
-   "fanOut": 54,
+   "lines": 2064,
+   "fanOut": 56,
    "fanIn": 1
   },
   {
@@ -256,15 +256,15 @@
    "fanIn": 1
   },
   {
-   "file": "apps/floor-plan-dialog.ts",
-   "lines": 1578,
-   "fanOut": 19,
+   "file": "apps/object-panel.ts",
+   "lines": 1566,
+   "fanOut": 30,
    "fanIn": 1
   },
   {
-   "file": "apps/object-panel.ts",
-   "lines": 1525,
-   "fanOut": 29,
+   "file": "apps/floor-plan-dialog.ts",
+   "lines": 1559,
+   "fanOut": 19,
    "fanIn": 1
   },
   {
@@ -275,8 +275,8 @@
   },
   {
    "file": "content/room.ts",
-   "lines": 1411,
-   "fanOut": 18,
+   "lines": 1421,
+   "fanOut": 19,
    "fanIn": 54
   },
   {
@@ -307,7 +307,7 @@
    "file": "content/floor-plan-ducts.ts",
    "lines": 1064,
    "fanOut": 2,
-   "fanIn": 7
+   "fanIn": 6
   },
   {
    "file": "runtime/animation/engine.ts",
@@ -359,7 +359,7 @@
   },
   {
    "file": "content/room-migrations.ts",
-   "lines": 827,
+   "lines": 832,
    "fanOut": 4,
    "fanIn": 17
   }
@@ -596,8 +596,8 @@
  ],
  "reach": {
   "game": {
-   "modules": 190,
-   "lines": 36173,
+   "modules": 192,
+   "lines": 36336,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -670,6 +670,7 @@
     "content/texture-import.ts",
     "content/uv.ts",
     "content/visual-secret.ts",
+    "content/zia-screens.ts",
     "core/bus.ts",
     "core/clock.ts",
     "core/graphics-profiles.ts",
@@ -789,12 +790,13 @@
     "runtime/tracked-drive.ts",
     "runtime/world-events.ts",
     "runtime/world-snapshot.ts",
-    "runtime/world.ts"
+    "runtime/world.ts",
+    "runtime/zia-screen.ts"
    ]
   },
   "player": {
-   "modules": 193,
-   "lines": 39060,
+   "modules": 195,
+   "lines": 39190,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -873,6 +875,7 @@
     "content/terminals.ts",
     "content/uv.ts",
     "content/visual-secret.ts",
+    "content/zia-screens.ts",
     "core/bus.ts",
     "core/clock.ts",
     "core/graphics-profiles.ts",
@@ -989,12 +992,13 @@
     "runtime/tracked-drive.ts",
     "runtime/world-events.ts",
     "runtime/world-snapshot.ts",
-    "runtime/world.ts"
+    "runtime/world.ts",
+    "runtime/zia-screen.ts"
    ]
   },
   "lab": {
-   "modules": 204,
-   "lines": 41432,
+   "modules": 206,
+   "lines": 41567,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1087,6 +1091,7 @@
     "content/uv.ts",
     "content/validation-messages.ts",
     "content/visual-secret.ts",
+    "content/zia-screens.ts",
     "core/bus.ts",
     "core/clock.ts",
     "core/graphics-profiles.ts",
@@ -1200,12 +1205,13 @@
     "runtime/tracked-drive.ts",
     "runtime/world-events.ts",
     "runtime/world-snapshot.ts",
-    "runtime/world.ts"
+    "runtime/world.ts",
+    "runtime/zia-screen.ts"
    ]
   },
   "studio2d": {
-   "modules": 82,
-   "lines": 17438,
+   "modules": 83,
+   "lines": 17513,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1274,6 +1280,7 @@
     "content/texture-optimize.ts",
     "content/uv.ts",
     "content/validation-messages.ts",
+    "content/zia-screens.ts",
     "core/graphics-profiles.ts",
     "core/profile-advisor.ts",
     "geometry/mesh.ts",
@@ -1293,8 +1300,8 @@
    ]
   },
   "benchmark": {
-   "modules": 174,
-   "lines": 34790,
+   "modules": 176,
+   "lines": 34953,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1358,6 +1365,7 @@
     "content/terminals.ts",
     "content/uv.ts",
     "content/visual-secret.ts",
+    "content/zia-screens.ts",
     "core/benchmark-scenarios.ts",
     "core/bus.ts",
     "core/clock.ts",
@@ -1470,12 +1478,13 @@
     "runtime/tracked-drive.ts",
     "runtime/world-events.ts",
     "runtime/world-snapshot.ts",
-    "runtime/world.ts"
+    "runtime/world.ts",
+    "runtime/zia-screen.ts"
    ]
   },
   "session": {
-   "modules": 170,
-   "lines": 34201,
+   "modules": 172,
+   "lines": 34364,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1536,6 +1545,7 @@
     "content/terminals.ts",
     "content/uv.ts",
     "content/visual-secret.ts",
+    "content/zia-screens.ts",
     "core/bus.ts",
     "core/clock.ts",
     "core/graphics-profiles.ts",
@@ -1647,7 +1657,8 @@
     "runtime/tracked-drive.ts",
     "runtime/world-events.ts",
     "runtime/world-snapshot.ts",
-    "runtime/world.ts"
+    "runtime/world.ts",
+    "runtime/zia-screen.ts"
    ]
   },
   "boot": {
@@ -5128,6 +5139,10 @@
      "kind": "static"
     },
     {
+     "to": "content/zia-screens.ts",
+     "kind": "static"
+    },
+    {
      "to": "content/room.ts",
      "kind": "type"
     },
@@ -7934,6 +7949,10 @@
     {
      "to": "content/surface-materials.ts",
      "kind": "static"
+    },
+    {
+     "to": "content/zia-screens.ts",
+     "kind": "static"
     }
    ]
   },
@@ -8094,10 +8113,6 @@
   {
    "file": "content/floor-plan-storeys.ts",
    "imports": [
-    {
-     "to": "content/floor-plan-ducts.ts",
-     "kind": "static"
-    },
     {
      "to": "content/plan-rects.ts",
      "kind": "static"
@@ -9381,6 +9396,10 @@
      "kind": "static"
     },
     {
+     "to": "content/zia-screens.ts",
+     "kind": "static"
+    },
+    {
      "to": "content/level-settings.ts",
      "kind": "static"
     },
@@ -9814,6 +9833,10 @@
     {
      "to": "content/room.ts",
      "kind": "type"
+    },
+    {
+     "to": "content/zia-screens.ts",
+     "kind": "static"
     }
    ]
   },
@@ -10266,6 +10289,10 @@
      "kind": "static"
     }
    ]
+  },
+  {
+   "file": "content/zia-screens.ts",
+   "imports": []
   },
   {
    "file": "content/zip.ts",
@@ -12943,6 +12970,14 @@
      "kind": "static"
     },
     {
+     "to": "runtime/zia-screen.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/zia-screens.ts",
+     "kind": "static"
+    },
+    {
      "to": "rendering/console/screen.ts",
      "kind": "static"
     },
@@ -14267,6 +14302,23 @@
     {
      "to": "content/reactions.ts",
      "kind": "dynamic"
+    }
+   ]
+  },
+  {
+   "file": "runtime/zia-screen.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/terminal-screen.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/console-screen.ts",
+     "kind": "type"
     }
    ]
   }

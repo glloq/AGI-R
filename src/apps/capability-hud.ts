@@ -14,7 +14,14 @@ const statusNotes: Readonly<Partial<Record<CapabilityStatus, string>>> = {
  * not installed. Hovering an icon shows its name, state and keys. HTML over the canvas, glyphs
  * from the shared sprite; written only when a state changes (`set`), never per frame.
  */
-export function mountCapabilityHud(host: HTMLElement) {
+export interface CapabilityHudActions {
+  /** A tap on the lamp: switches it on or off (as F). */
+  readonly lamp?: () => void;
+  /** A tap on the button next to it: the next power of the lamp (as L, GR-10). */
+  readonly lampPower?: () => void;
+}
+
+export function mountCapabilityHud(host: HTMLElement, actions: CapabilityHudActions = {}) {
   ensureCapabilitySprite(host.ownerDocument);
   const bar = document.createElement('div');
   bar.className = 'capability-hud';
@@ -22,6 +29,9 @@ export function mountCapabilityHud(host: HTMLElement) {
   bar.setAttribute('role', 'list');
   bar.setAttribute('aria-label', 'Capacités du robot');
   bar.hidden = true;
+  // The power of the lamp (GR-10): a button that shows its range, right after the lamp.
+  const power = Object.assign(document.createElement('button'), { type: 'button', className: 'capability capability-power', tabIndex: -1 });
+  power.dataset.lampPowerButton = '';
   const items = new Map<CapabilityId, { item: HTMLElement; state: HTMLElement; note: HTMLElement; shown?: string }>();
   for (const descriptor of capabilityCatalog) {
     const item = document.createElement('div');
@@ -42,6 +52,20 @@ export function mountCapabilityHud(host: HTMLElement) {
     item.append(capabilityGlyph(descriptor.glyph, 'capability-glyph'), capabilityGlyph('lock', 'capability-lock', 14), tip);
     bar.append(item);
     items.set(descriptor.id, { item, state, note });
+    if (descriptor.id === 'lamp') {
+      // Playable by touch (greg, 2026-12-10): the lamp switches on a tap, its power on the button next to it.
+      if (actions.lamp) {
+        item.classList.add('capability-tappable');
+        item.addEventListener('pointerdown', event => event.preventDefault());
+        item.addEventListener('click', () => actions.lamp!());
+      }
+      if (actions.lampPower) {
+        power.hidden = true;
+        power.addEventListener('pointerdown', event => event.preventDefault());
+        power.addEventListener('click', () => actions.lampPower!());
+        bar.append(power);
+      }
+    }
   }
   host.append(bar);
   host.dataset.capabilityBar = '';
@@ -66,7 +90,7 @@ export function mountCapabilityHud(host: HTMLElement) {
   }
 
   function refreshBar() {
-    const empty = [...items.values()].every(entry => entry.item.hidden);
+    const empty = [...items.values()].every(entry => entry.item.hidden) && power.hidden;
     if (bar.hidden !== empty) bar.hidden = empty;
   }
 
@@ -83,6 +107,18 @@ export function mountCapabilityHud(host: HTMLElement) {
       for (const view of views) written = set(view) || written;
       if (written) refreshBar();
       return written;
+    },
+    /** The power of the lamp: its name, range (m), and whether the lamp can be used; returns whether the page was written. */
+    lampPower(label: string, range: number, usable: boolean) {
+      const text = `${range} m`;
+      const hidden = !actions.lampPower || !usable;
+      if (power.textContent === text && power.hidden === hidden) return false;
+      power.hidden = hidden;
+      refreshBar();
+      power.textContent = text;
+      power.setAttribute('aria-label', `Puissance de la lampe : ${label} (${range} m). Touche : L`);
+      power.title = `Lampe ${label} (${range} m) · L`;
+      return true;
     },
     /** Visible states, as `id:state` (browser tests, diagnostics). */
     describe() {

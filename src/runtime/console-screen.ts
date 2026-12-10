@@ -24,6 +24,8 @@ export interface ScreenView {
   readonly gesture?: { readonly id: GestureId; readonly at: number };
   /** v82 (TF-2): gestures the face may play by itself at rest, not before `after`. */
   readonly spontaneous?: { readonly gestures: readonly GestureId[]; readonly every: number; readonly after: number };
+  /** Z-2 (docs/72): where the eyes look, x and y from -1 to 1 (ZIA following the robot). */
+  readonly gaze?: readonly [number, number];
 }
 
 /** A face the room did not declare is never drawn: the console falls back to its idle face. */
@@ -81,7 +83,7 @@ export function consoleScreen(config: AiConsole, state: Readonly<ConsoleState>, 
 
 /** Stable key of a screen view: the canvas is redrawn only when it changes. */
 export function screenKey(view: ScreenView) {
-  return `${view.mode}|${view.face ?? ''}|${view.title ?? ''}|${view.text ?? ''}|${view.image ?? ''}|${view.colour ? 1 : 0}|${view.gesture ? `${view.gesture.id}@${view.gesture.at}` : ''}`;
+  return `${view.mode}|${view.face ?? ''}|${view.title ?? ''}|${view.text ?? ''}|${view.image ?? ''}|${view.colour ? 1 : 0}|${view.gesture ? `${view.gesture.id}@${view.gesture.at}` : ''}|${view.gaze ? view.gaze.join(',') : ''}`;
 }
 
 /** The floppy currently in a console, with its content. */

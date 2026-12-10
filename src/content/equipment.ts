@@ -4,6 +4,7 @@
  */
 import { reactionEntities, type Reaction } from './reactions';
 import { artworkNames } from './surface-materials';
+import { ziaTintWords, type ZiaTint } from './zia-screens';
 
 export type EquipmentFamily = 'speaker' | 'camera' | 'item' | 'display' | 'machine' | 'industry' | 'platform';
 
@@ -80,12 +81,15 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   // Lot CO-2: screens and machines, from the kit, a screen with text and the disk projector.
   machine: {
     name: 'Écrans et machines',
-    help: 'Écrans, ordinateurs, pupitres et projecteurs. Un écran à texte affiche un message, un projecteur à disquette montre une photo.',
+    help: 'Écrans, ordinateurs, pupitres et projecteurs. Un écran à texte affiche un message, un écran de ZIA montre son visage, un projecteur à disquette montre une photo.',
     types: ['photo-projector'],
-    assets: ['monitor', 'computer-tower', 'video-conference-screen', 'tv-stand', 'ceiling-projector', 'overhead-projector', 'monitor-wall', 'control-console', 'supervision-desk', 'mimic-board', 'patient-monitor'],
+    assets: ['monitor', 'computer-tower', 'video-conference-screen', 'tv-stand', 'ceiling-projector', 'overhead-projector', 'monitor-wall', 'control-console', 'supervision-desk', 'mimic-board', 'patient-monitor', 'room-booking-panel'],
     background: '#06140a',
     models: [
       { value: 'screen-text', label: 'Écran à texte' },
+      // Lot Z-2: the screens where ZIA shows her face.
+      { value: 'zia:monitor', label: 'Écran de ZIA' },
+      { value: 'zia:video-conference-screen', label: 'Grand écran de ZIA' },
       { value: 'kit:monitor', label: 'Écran de bureau' },
       { value: 'kit:computer-tower', label: 'Unité centrale' },
       { value: 'kit:video-conference-screen', label: 'Grand écran' },
@@ -128,7 +132,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
 };
 
 interface EquipmentRoom {
-  readonly entities: readonly { readonly id: string; readonly label?: string; readonly model?: string; readonly mechanism?: { readonly type: string; readonly message?: string; readonly item?: string; readonly disk?: unknown; readonly content?: string; readonly text?: string; readonly document?: { readonly title: string }; readonly artwork?: string; readonly texture?: string; readonly symbol?: string; readonly clue?: boolean; readonly reveal?: string; readonly textStyle?: { readonly background?: string }; readonly speed?: number; readonly axis?: string; readonly on?: boolean; readonly travel?: unknown; readonly mode?: string } | undefined }[];
+  readonly entities: readonly { readonly id: string; readonly label?: string; readonly model?: string; readonly zia?: { readonly tint: string } | undefined; readonly mechanism?: { readonly type: string; readonly message?: string; readonly item?: string; readonly disk?: unknown; readonly content?: string; readonly text?: string; readonly document?: { readonly title: string }; readonly artwork?: string; readonly texture?: string; readonly symbol?: string; readonly clue?: boolean; readonly reveal?: string; readonly textStyle?: { readonly background?: string }; readonly speed?: number; readonly axis?: string; readonly on?: boolean; readonly travel?: unknown; readonly mode?: string } | undefined }[];
   readonly links?: readonly { readonly from: string; readonly to: string }[] | undefined;
   readonly reactions?: readonly Pick<Reaction, 'when' | 'if' | 'do'>[] | undefined;
 }
@@ -182,6 +186,7 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
       label: entity.label || entity.id,
       ...(message ? { detail: message.length > 48 ? `${message.slice(0, 47)}…` : message } : {}),
       ...(kind ? { kind, pair: pair!, lonely: kind === 'item' ? !disk && !sockets.length : !wanted } : {}),
+      ...(entity.zia ? { tags: [`ZIA · ${ziaTintWords[entity.zia.tint as ZiaTint] ?? ''}`] } : {}),
       ...(mechanism.type === 'decal' ? { tags: [mechanism.clue ? 'Indice' : '', mechanism.reveal === 'robot-lamp' ? 'Lampe de R-01' : mechanism.reveal === 'light' ? 'Éclairé seulement' : ''].filter(Boolean) } : {}),
       wires: (room.links ?? []).filter(link => (next === 'do' ? link.to : link.from) === entity.id).length,
       reactions: named.filter(set => set.has(entity.id)).length,

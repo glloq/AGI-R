@@ -1,0 +1,59 @@
+// Lot Z-2 (docs/72 ; greg 2026-12-10, réponses 104, 105, 111) : le visage de ZIA sur un écran du kit,
+// posé depuis le rail, réglé dans l'inspecteur (teinte, regard, réaction), animé dans la vue.
+import { expect, test } from '@playwright/test';
+import { fixtureRoom, openTestRoom } from './helpers';
+
+test.use({ viewport: { width: 1680, height: 960 } });
+
+test('écran de ZIA : posé depuis le rail, teinte réglée, son visage dans la vue', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/haut-parleurs'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('button', { name: 'Tracés' }).click();
+  await left.getByRole('button', { name: 'Écrans et machines', exact: true }).click();
+  const side = left.locator('[data-equipment-side]');
+  await side.locator('[data-equipment-model="zia:monitor"]').click();
+  await expect(view).toHaveAttribute('data-edit-selection', /^monitor-\d+$/);
+  const id = await view.getAttribute('data-edit-selection');
+  await expect(side.locator(`[data-equipment-item="${id}"] [data-equipment-tags]`)).toHaveText('ZIA · Vert phosphore');
+  // The view draws her face on it.
+  await expect(view).toHaveAttribute('data-zia-screens', new RegExp(`${id}:(neutral|friendly|blink)`));
+  // The inspector: her tint, her eyes, her reaction.
+  const section = page.locator('[data-zia-section]');
+  await expect(section).toBeVisible();
+  await section.locator('[data-zia-tint="amber"]').click();
+  await expect(section.locator('[data-zia-tint="amber"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(side.locator(`[data-equipment-item="${id}"] [data-equipment-tags]`)).toHaveText('ZIA · Ambre');
+  await page.screenshot({ path: test.info().outputPath('zia-ecran.png') });
+  // Turned off: no face on that screen any more.
+  await section.getByLabel('ZIA peut s’afficher sur cet écran').uncheck();
+  await expect(section.locator('[data-zia-tint]')).toHaveCount(0);
+  await expect(side.locator(`[data-equipment-item="${id}"] [data-equipment-tags]`)).toHaveCount(0);
+});
+
+test('en jeu : son visage sur deux écrans, elle regarde le robot qui s’approche', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const { readFileSync } = await import('node:fs');
+  const fixture = JSON.parse(readFileSync('tests/e2e/fixtures/veilleuse.json', 'utf8'));
+  const room = {
+    ...fixture, title: 'ZIA sur les écrans',
+    entities: [...fixture.entities,
+      { id: 'socle', label: 'Socle', position: [0.7, 0.35, 0.6], size: [0.6, 0.7, 0.4], color: '#5f6b75', solid: true },
+      { id: 'ecran-zia', label: 'Écran', position: [0.7, 0.9, 0.6], size: [0.5, 0.4, 0.2], color: '#2c343a', solid: true, model: 'monitor', zia: { tint: 'green' } },
+      { id: 'mur-zia', label: 'Grand écran', position: [-0.6, 1.4, -2.94], size: [1.4, 0.95, 0.12], color: '#2c343a', solid: true, model: 'video-conference-screen', zia: { tint: 'blue' } },
+    ],
+  };
+  await openTestRoom(page, room, { start: 'sandbox' });
+  const view = page.locator('canvas[data-robot-model]');
+  // Near and in front: she smiles at the robot and looks at it (to her right, the robot's left).
+  await expect(view).toHaveAttribute('data-zia-screens', /ecran-zia:(friendly|blink)/);
+  await expect(view).toHaveAttribute('data-zia-screens', /ecran-zia:friendly@-?[0-9.]+,-?[0-9.]+/);
+  await expect(view).toHaveAttribute('data-zia-screens', /mur-zia:(neutral|blink)/);
+  // Closer, to the robot's left: her eyes follow it.
+  await view.click({ position: { x: 20, y: 400 } });
+  await page.keyboard.down('ArrowUp');
+  await page.waitForTimeout(900);
+  await page.keyboard.up('ArrowUp');
+  await page.screenshot({ path: test.info().outputPath('zia-en-jeu.png') });
+});

@@ -1,0 +1,50 @@
+import type { Entity } from '../content/room';
+import { screenFace } from '../content/terminal-screen';
+import type { ScreenView } from './console-screen';
+
+type Vec3 = readonly [number, number, number];
+
+/** Distance (m) under which ZIA reacts to the robot in front of her screen (greg, answer 114: 2 to 3 m). */
+export const ZIA_REACH = 3;
+/** Screens farther than this from the robot keep their last picture: nothing is computed for them. */
+export const ZIA_RANGE = 6;
+/** At most this many ZIA faces move at once (greg, answer 104); the others stay still. */
+export const ZIA_ANIMATED = 3;
+const BLINK_PERIOD = 4;
+const BLINK_SECONDS = 0.15;
+/** Height of the robot's head above its position, what her eyes follow. */
+const HEAD = 0.45;
+/** Gaze steps: the face is repainted only when the robot crosses one, never per frame. */
+const GAZE_STEP = 0.5;
+
+const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const step = (value: number) => Math.max(-1, Math.min(1, Math.round(value / GAZE_STEP) * GAZE_STEP)) || 0;
+
+/**
+ * What a screen of the room shows of ZIA (lot Z-2, docs/72): her face at rest, blinking every few
+ * seconds; friendlier when the robot comes near in front of it (`react`), her eyes following it
+ * (`gaze`). A pure function of the entity, the robot's position and the time.
+ */
+export function ziaScreenView(entity: Pick<Entity, 'position' | 'size' | 'yaw' | 'angle' | 'mechanism' | 'model' | 'zia'>, robot: Vec3, seconds: number): ScreenView {
+  const zia = entity.zia ?? { tint: 'green', gaze: true, react: true };
+  const screen = screenFace(entity);
+  const to: Vec3 = [robot[0] - screen.center[0], robot[1] + HEAD - screen.center[1], robot[2] - screen.center[2]];
+  const distance = Math.hypot(...to) || 1;
+  const front = dot(to, screen.normal) > 0;
+  const near = front && distance <= ZIA_REACH;
+  const blinking = seconds % BLINK_PERIOD < BLINK_SECONDS;
+  const face = blinking ? 'blink' : zia.react && near ? 'friendly' : 'neutral';
+  const gaze: [number, number] | undefined = zia.gaze && front && distance <= ZIA_RANGE
+    ? [step(1.6 * dot(to, screen.right) / distance), step(1.6 * dot(to, screen.up) / distance)] : undefined;
+  return { mode: 'face', face, ...(gaze && (gaze[0] || gaze[1]) ? { gaze } : {}) };
+}
+
+/** The ZIA screens that move now: in range of the robot, the nearest first, `ZIA_ANIMATED` at most. */
+export function animatedZiaScreens<T extends { readonly entity: Pick<Entity, 'position'> }>(screens: Iterable<T>, robot: Vec3): Set<T> {
+  return new Set([...screens]
+    .map(item => ({ item, distance: Math.hypot(item.entity.position[0] - robot[0], item.entity.position[2] - robot[2]) }))
+    .filter(({ distance }) => distance <= ZIA_RANGE)
+    .sort((a, b) => a.distance - b.distance)
+    .slice(0, ZIA_ANIMATED)
+    .map(({ item }) => item));
+}

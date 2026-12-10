@@ -6,7 +6,7 @@ type Motion = typeof import('../../rendering/console/motion');
 let motionModule: Promise<Motion> | undefined;
 
 /**
- * Animated preview of the console face in the « Terminaux » page (lot TF-2, docs/71): the same
+ * Animated preview of the console face in the « ZIA » page (lot TF-2, docs/71): the same
  * motion and painter as the game screen, on a small canvas, so the author sees an expression or a
  * gesture as the player will. It draws only while something moves (at the face's own cadence),
  * then stops; nothing runs while the preview rests.

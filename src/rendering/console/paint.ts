@@ -16,11 +16,11 @@ const BACKGROUND = '#041a0b';
  * `scanlines: false` is the panel's readable mode (scanlines must never hide a clue). `face`, when
  * given, draws the face instead of the discrete painter (the animated face of lot TF-1).
  */
-export function paintConsoleScreen(canvas: HTMLCanvasElement, view: ScreenView, scanlines = true, face?: FacePainter) {
+export function paintConsoleScreen(canvas: HTMLCanvasElement, view: ScreenView, scanlines = true, face?: FacePainter, colours: { readonly ink: string; readonly background: string } = { ink: PHOSPHOR, background: BACKGROUND }) {
   const g = canvas.getContext('2d');
   if (!g) return;
   const { width, height } = canvas;
-  g.fillStyle = view.mode === 'off' ? '#0b0f0c' : BACKGROUND;
+  g.fillStyle = view.mode === 'off' ? '#0b0f0c' : colours.background;
   g.fillRect(0, 0, width, height);
   if (view.mode === 'off') {
     // A dark glass with a faint reflection: the console is visibly off, not missing.
@@ -35,9 +35,11 @@ export function paintConsoleScreen(canvas: HTMLCanvasElement, view: ScreenView, 
   } else {
     const compact = view.mode === 'disk' || view.text !== undefined;
     const [cx, cy, size] = [width / 2, compact ? height * 0.36 : height / 2, compact ? height * 0.28 : height * 0.4];
-    if (face) face(g, cx, cy, size, PHOSPHOR);
-    else if (view.face) paintFace(g, consoleFaces[view.face], cx, cy, size, PHOSPHOR);
-    g.fillStyle = PHOSPHOR;
+    // A wide screen keeps the face its height allows (lot Z-2: any screen of the kit).
+    const fitted = Math.min(size, width * 0.4);
+    if (face) face(g, cx, cy, fitted, colours.ink);
+    else if (view.face) paintFace(g, consoleFaces[view.face], cx, cy, fitted, colours.ink);
+    g.fillStyle = colours.ink;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     if (view.title) {

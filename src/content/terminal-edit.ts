@@ -6,7 +6,7 @@ import {
 } from './terminals';
 
 /**
- * Pure edits of the terminal programs of a room, for the Lab's « Terminaux » page (docs/47 § 12).
+ * Pure edits of the terminal programs of a room, for the Lab's « ZIA » page (docs/47 § 12).
  * Each returns a new room (the editor validates it with the room schema and keeps it as one undo
  * step); nothing here touches the DOM, so every edit is tested without a browser.
  */
@@ -80,7 +80,7 @@ function refuseSecond(room: EditRoom) {
 export function addProgram<R extends EditRoom>(room: R, template: string, entity: string, label?: string): { room: R; id: string } {
   refuseSecond(room);
   const target = freeTerminalEntities(room).find(item => item.id === entity);
-  if (!target) throw new Error('Cet objet ne peut pas recevoir de programme (ni console AGI-R, ni terminal libre).');
+  if (!target) throw new Error('Cet objet ne peut pas recevoir de programme (ni terminal de ZIA, ni terminal libre).');
   const id = uniqueId(entity, (room.terminals ?? []).map(program => program.id));
   const program = fromTemplate(template, id, entity, label ?? target.label);
   return { room: withTerminals(room, [...(room.terminals ?? []), program]), id };
@@ -91,7 +91,7 @@ export function moveProgram<R extends EditRoom>(room: R, id: string, entity: str
   const program = room.terminals?.find(item => item.id === id);
   if (!program) throw new Error(`Terminal inconnu : ${id}`);
   if (program.entity === entity) return room;
-  if (!freeTerminalEntities(room).some(item => item.id === entity)) throw new Error('Choisissez une console AGI-R ou un terminal sans programme.');
+  if (!freeTerminalEntities(room).some(item => item.id === entity)) throw new Error('Choisissez un terminal de ZIA ou un terminal sans programme.');
   return setProgram(room, { ...program, entity });
 }
 
@@ -109,7 +109,7 @@ export function removeProgram<R extends EditRoom>(room: R, id: string): R {
 export function importProgram<R extends EditRoom>(room: R, program: TerminalProgram, entity?: string): { room: R; id: string } {
   const existing = levelProgram(room);
   if (existing) return { room: setProgram(room, { ...structuredClone(program), id: existing.id, entity: existing.entity }, existing.id), id: existing.id };
-  if (!entity || !freeTerminalEntities(room).some(item => item.id === entity)) throw new Error('Choisissez une console AGI-R ou un terminal sans programme.');
+  if (!entity || !freeTerminalEntities(room).some(item => item.id === entity)) throw new Error('Choisissez un terminal de ZIA ou un terminal sans programme.');
   return { room: withTerminals(room, [{ ...structuredClone(program), entity }]), id: program.id };
 }
 
@@ -417,7 +417,7 @@ export function renameMessage<R extends EditRoom & { readonly reactions?: readon
 /** Faces added to what an AGI-R console draws (16 at most): the « Animations » tab. */
 export function addConsoleFaces<R extends EditRoom>(room: R, entity: string, faces: readonly string[]): R {
   const target = room.entities.find(item => item.id === entity);
-  if (target?.mechanism?.type !== 'ai-console') throw new Error('Seule une console AGI-R dessine des visages.');
+  if (target?.mechanism?.type !== 'ai-console') throw new Error('Seul un terminal de ZIA dessine des visages.');
   const mechanism = target.mechanism as { readonly type: string; readonly faces: readonly string[] };
   const next = [...new Set([...mechanism.faces, ...faces])];
   if (next.length > 16) throw new Error('Une console dessine 16 visages au plus : retirez-en dans l’inspecteur de « Construire ».');
