@@ -1,5 +1,13 @@
 # État du prototype AGI-R
 
+## Plan 2D : conduits modifiables partout (lot PL-27, retour de greg du 2026-12-10)
+
+- Cause principale : sur un étage qui a un escalier (le rez-de-chaussée de Complexe), chaque modification du plan était vérifiée sans l'étage du dessus, donc refusée (« il n'y a pas d'étage au-dessus ») : conduit, embranchement, point déplacé, réglages de la fiche. L'escalier est maintenant vérifié avec le bâtiment entier seulement (`problemOf` de `floor-plan-ops.ts`).
+- Un bout de conduit tracé loin de toute pièce devient une impasse (au lieu d'un refus) ; une impasse garde « Impasse » quand on change le conduit (hauteur, points, ventilateurs) ; un conduit de l'étage reste à son étage (`setDuctLayout` travaille sur l'étage du conduit dans le bâtiment entier).
+- Un conduit se déplace en entier à la Main (le prendre ailleurs que sur ses points) : `moveDuct`, l'arrivée des téléportations suit.
+- Jumeaux d'une téléportation : hauteur, hauteur de pose, habillage et lumière passent aux conduits reliés (`linkedDucts`, `restyleDuct`) ; avant, l'inspecteur 3D refusait (« le saut se verrait ») en laissant la case cochée. Un refus redessine maintenant l'inspecteur. « Modifier dans le plan » ouvre l'étage de l'élément.
+- Tests : `tests/floor-plan-duct-edits.test.ts`, `tests/e2e/floor-plan-duct-edits.spec.ts` (sur Complexe), suites unitaires entières.
+
 ## Lot P-1 : aide au saut dans la vue 3D de Construire (2026-12-10, docs/73, réponses 130–137)
 
 - Une plateforme choisie seule (un solide plat, pas un mur, une rampe ou un plafond) montre un trait vers le sol sous elle et vers les surfaces voisines (6 au plus, bords à 1,6 m au plus, ±1,2 m) ; au milieu de chaque trait, une cote : hauteur et écart vus de la sélection, et comment R-01 monte de la plus basse à la plus haute. Vert : à pied ou d'un petit saut ; orange : saut chargé ; rouge : descente seule ou trop loin. Le trait suit le glisser (déplacement libre et par flèche).
