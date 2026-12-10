@@ -148,7 +148,7 @@ describe('Complexe, carte crash test (étages, conduits, ZIA, tracés)', () => {
   // `step(x, z)` : la direction voulue dans le monde.
   it('joué : R-01 monte l’escalier jusqu’à l’étage de ZIA', () => {
     const world = new World(complexeRoom());
-    world.placeRobot(-7.5, -0.2, 0);
+    world.placeRobot(-8.2, -0.2, 0);
     for (let i = 0; i < 300 && world.player[1] < up - 0.05; i++) world.step(1, 0, 1 / 30);
     expect(world.player[1]).toBeGreaterThan(up - 0.05);
   });

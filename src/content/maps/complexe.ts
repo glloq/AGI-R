@@ -25,7 +25,7 @@ const room = (id: string, label: string, [x, z, width, depth]: Rect, theme: Room
 
 /** The six rooms of the ground storey, each in its light mode (EX-1). */
 const ROOMS = [
-  room('accueil', 'Accueil', [-8, -3, 8, 7], 'office', 'warm'),
+  room('accueil', 'Accueil', [-9, -3, 9, 7], 'office', 'warm'),
   room('couloir', 'Couloir technique', [0, -3, 12, 3], 'technical', 'cold'),
   room('serveurs', 'Salle serveurs', [0, -9, 6, 6], 'technical', 'dim', { raise: RAISE }),
   room('chaufferie', 'Chaufferie', [6, -9, 6, 6], 'storage', 'emergency'),
@@ -35,7 +35,7 @@ const ROOMS = [
 ];
 
 /** The room of the storey above (PL-5): over the hall and a little beyond, ZIA's screens, a conveyor, a lift. */
-const UPSTAIRS = room('zia', 'Salle de ZIA', [-8, -3, 10, 7], 'office', 'dim', { storey: 1 });
+const UPSTAIRS = room('zia', 'Salle de ZIA', [-9, -3, 11, 7], 'office', 'dim', { storey: 1 });
 
 /** Code painted on the floor of the dark storeroom, read with the robot's lamp. */
 export const COMPLEXE_CODE = '4127';
@@ -52,9 +52,9 @@ export const COMPLEXE_CODE = '4127';
  *     z  0 ├──────────┬──────────┤
  *          │ Réserve  ⇆   Sas    │   pitch dark · yellow (warm), door opening by itself
  *     z  5 └──────────┴──────────┘
- *        x 0          6          12      (Accueil: x −8..0, z −3..4, stairs up)
+ *        x 0          6          12      (Accueil: x −9..0, z −3..4, stairs up)
  *
- *  Storey 1: « Salle de ZIA », x −8..2, z −3..4 (over the hall), reached by the stairs.
+ *  Storey 1: « Salle de ZIA », x −9..2, z −3..4 (over the hall), reached by the stairs.
  *
  * Ducts: the hall's duct leads into the storeroom's twin (hidden teleport, one way); another
  * (PL-18) leaves the hall through its south wall and enters the storeroom. Upstairs, a duct leaves
@@ -77,7 +77,7 @@ export function complexePlan(): FloorPlanInput {
       { id: 'porte-reserve-sas', x: 6, z: 1, kind: 'sliding', width: 1, look: 'airlock' },
     ],
     // Stairs from the hall up to ZIA's room (PL-6a): 6,55 m of steps, the slab opened over them.
-    stairs: [{ id: 'escalier', x: -7.2, z: -0.2, direction: '+x', width: 1 }],
+    stairs: [{ id: 'escalier', x: -7.6, z: -0.2, direction: '+x', width: 1 }],
     // Twin ducts of the same shape (down, across, down): the hall's leads into the storeroom's.
     ducts: [
       { id: 'conduit-accueil', points: [[-7.4, 3.5], [-7.4, 2.2], [-4.4, 2.2], [-4.4, 1]] },
@@ -208,7 +208,7 @@ function posters(most: number): Entity[] {
     const height = Math.round(HEIGHT * share * 100) / 100;
     const width = Math.round(height * (UPRIGHT_POSTERS.includes(name) ? 0.75 : 1) * 100) / 100;
     const face = WALL / 2 + 0.006;
-    const [x, z, facing] = wall === 'north' ? [along, -3 + face, '+z'] : wall === 'south' ? [along, 4 - face, '-z'] : [-8 + face, along, '+x'];
+    const [x, z, facing] = wall === 'north' ? [along, -3 + face, '+z'] : wall === 'south' ? [along, 4 - face, '-z'] : [-9 + face, along, '+x'];
     const across = facing === '+x';
     return {
       id: `affiche-${ARRIVAL}-${keep + n + 1}`, label: `Grande affiche (${Math.round(share * 100)} % du mur)`,
@@ -316,7 +316,8 @@ function traced(): RouteData[] {
  */
 export function complexeRoom(): Room {
   const built = demoRoom(complexePlan(), 'carte-complexe', 'Complexe', {
-    spawn: [-6, 0, 1],
+    // North of the stairs, by the corridor door: the way to the switch stays straight.
+    spawn: [-2, 0, -1.2],
     settings: {
       capabilities: { lamp: 'start', jump: 'off', camera: 'off', projector: 'off', gripper: 'off' },
       robotModes: { allowed: ['compact', 'tall'], start: 'tall' },
@@ -357,7 +358,7 @@ export function complexeRoom(): Room {
       put('kit:barrel', 'reserve-fut-1', 'Fût', [3.4, 1.5]);
       put('kit:barrel', 'reserve-fut-2', 'Fût', [3.95, 1.2]);
       put('kit:pallet', 'reserve-palette', 'Palette', [1.1, 3.4]);
-      put('push-block', 'reserve-caisse', 'Caisse dans le noir', [4.2, 2.6]);
+      put('push-block', 'reserve-cartons', 'Cartons à pousser', [4.1, 2.5], { model: 'stacked-boxes', size: [0.8, 0.9, 0.6], position: [4.1, 0.45, 2.5] });
       add({ id: 'code-sol', label: 'Code peint au sol', position: [2, 0.002, 1.2], size: [0.6, 0.01, 0.3], color: '#f4f1e8', solid: false,
         mechanism: { type: 'decal', facing: '+y', content: 'text', text: COMPLEXE_CODE, clue: true, reveal: 'robot-lamp', frame: 'none' } } as Entity);
       // Airlock: terminal and exit.
@@ -373,7 +374,7 @@ export function complexeRoom(): Room {
       add(up(piece(structure, 'kit:desk', 'zia-bureau', 'Bureau', [-5, -2.4])));
       add(up(piece(structure, 'zia:monitor', 'zia-ecran-vert', 'Écran de ZIA (vert)', [-5, -2.4]), 0.75));
       add(up(piece(structure, 'zia:video-conference-screen', 'zia-ecran-bleu', 'Grand écran de ZIA (bleu)', [-2, -2.85], { zia: { tint: 'blue', gaze: true, react: true } }), 0.9));
-      add(up(piece(structure, 'zia:tv-stand', 'zia-ecran-ambre', 'Écran de ZIA (ambre)', [-7.7, -1.8], { zia: { tint: 'amber', gaze: true, react: true } }, 1)));
+      add(up(piece(structure, 'zia:tv-stand', 'zia-ecran-ambre', 'Écran de ZIA (ambre)', [-8.7, -1.8], { zia: { tint: 'amber', gaze: true, react: true } }, 1)));
       add(up(piece(structure, 'conveyor', 'zia-convoyeur', 'Convoyeur', [-4.2, 1.6])));
       add(up(piece(structure, 'kit:robot-arm', 'zia-bras', 'Bras d’atelier', [-4.2, 2.3])));
       add(up(piece(structure, 'kit:floor-grating', 'zia-caillebotis', 'Caillebotis', [0.6, -1.9])));
