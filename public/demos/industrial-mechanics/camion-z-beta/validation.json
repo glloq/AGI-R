@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "asset": "Camion_Z",
+  "date": "2026-12-10",
+  "status": "beta",
+  "validation": {
+    "usage": "validated-by-user",
+    "mesh": "validated-for-beta-by-user",
+    "partSeparation": "validated-by-user",
+    "optimization": "pending",
+    "productionIntegration": "not-integrated",
+    "physics": "not-qualified",
+    "webglPerformance": "not-qualified"
+  },
+  "files": {
+    "model": "camion_Z_articule.glb",
+    "viewer": "camion_Z_visualiseur.html",
+    "benchmark": "README.md"
+  },
+  "baseline": {
+    "triangles": 744,
+    "bytes": 55544,
+    "materials": 9,
+    "textures": 0,
+    "nodes": 16,
+    "meshes": 12,
+    "meshPrimitives": 21,
+    "sha256": "052d78b0d467425d06b9618934bc5d1c1480dc8d44924426b26bbdae5b0ffe52",
+    "gitBlobSha": "7272dd64ff24f0ab247540f71bc8a2ba1982687f",
+    "triangleBudget": 1000,
+    "embeddedAnimationClips": 0
+  },
+  "originalReference": {
+    "filename": "camion Z.glb",
+    "triangles": 662,
+    "bytes": 28052,
+    "materials": 3,
+    "sha256": "d2d5b7c888cec9488c538fa6b86986a247d724642546f1836445010bb232230d",
+    "storedInThisFolder": false
+  },
+  "protectedNodes": [
+    "Camion_Z",
+    "Carrosserie",
+    "Ecran_CRT",
+    "Pare_chocs_AV",
+    "Essieux_et_chassis_AR",
+    "Phares",
+    "Pivot_Direction_AV_G",
+    "Roue_AV_G",
+    "Pivot_Direction_AV_D",
+    "Roue_AV_D",
+    "Roue_AR1_G",
+    "Roue_AR1_D",
+    "Roue_AR2_G",
+    "Roue_AR2_D",
+    "Expression_CRT",
+    "Support_Equipement"
+  ],
+  "protectedParentLinks": {
+    "Roue_AV_G": "Pivot_Direction_AV_G",
+    "Roue_AV_D": "Pivot_Direction_AV_D"
+  },
+  "benchmark": {
+    "role": "Mesh Lab simplification fixture",
+    "immutableBaseline": true,
+    "proposedExperiments": [
+      "merge-fixed-geometry-by-material",
+      "wheel-mesh-reuse",
+      "material-deduplication",
+      "weld-vertices-within-part",
+      "remove-hidden-or-degenerate-faces",
+      "coplanar-simplification",
+      "controlled-decimation",
+      "quantization-and-compression"
+    ],
+    "requiredChecks": [
+      "preserve-wheel-pivots-and-parenting",
+      "preserve-screen-and-expression",
+      "preserve-equipment-mount",
+      "preserve-ground-contact-and-silhouette",
+      "compare-triangles-vertices-bytes-and-primitives",
+      "measure-runtime-draw-calls-and-memory",
+      "visual-compare-and-test-steering"
+    ],
+    "result": "not-run"
+  }
+}
