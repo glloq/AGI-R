@@ -856,7 +856,10 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .floor-plan { width: min(1120px, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); padding: 10px 14px; overflow: hidden; }
 .floor-plan-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; }
 .floor-plan-head h2 { margin: 0 8px 0 0; font-size: 1.05rem; }
-.floor-plan-modes { display: inline-flex; gap: 3px; }
+.floor-plan-modes { display: inline-flex; gap: 8px; align-items: stretch; }
+.floor-plan-group { display: inline-flex; gap: 3px; align-items: center; padding-left: 8px; border-left: 1px solid rgba(255, 255, 255, .14); }
+.floor-plan-group:first-child { padding-left: 0; border-left: 0; }
+.floor-plan-group-label { font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; opacity: .6; margin-right: 2px; }
 .floor-plan-modes [aria-pressed='true'], .floor-plan-penbar [aria-pressed='true'], .floor-plan-panels [aria-pressed='true'] { background: #d7a464; border-color: #d7a464; color: #10181d; font-weight: 700; }
 .floor-plan-head [data-plan-close] { margin-left: auto; font-size: 1.2rem; }
 .floor-plan-penbar { display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: 4px; min-height: 3.2rem; margin-bottom: 6px; font-size: .8rem; }
@@ -895,6 +898,12 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .floor-plan-modes button, .floor-plan-panels button { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; font-size: .8rem; }
 .floor-plan-modes svg, .floor-plan-panels svg { width: 16px; height: 16px; }
 .floor-plan-panels { display: inline-flex; gap: 3px; margin-left: auto; }
+.floor-plan-storeys { display: inline-flex; gap: 3px; align-items: center; margin-left: auto; }
+.floor-plan-storeys + .floor-plan-panels { margin-left: 8px; }
+.floor-plan-storeys button { padding: 4px 8px; font-size: .78rem; }
+.floor-plan-storeys [aria-pressed='true'] { background: #5f8fa8; border-color: #5f8fa8; color: #0d1418; font-weight: 700; }
+/* Narrow windows: the panels show their icons only (their names stay in the tooltip). */
+@media (max-width: 1440px) { .floor-plan-panels button span { display: none; } }
 .floor-plan-options { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .floor-plan-body { display: flex; gap: 8px; align-items: stretch; }
 .floor-plan-side { flex: 0 0 15.5rem; max-height: clamp(260px, calc(100vh - 262px), 720px); overflow: auto; padding: 8px 10px; border: 1px solid #2c3f4a; border-radius: 6px; background: #121c22; font-size: .82rem; }

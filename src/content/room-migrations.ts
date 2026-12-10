@@ -679,7 +679,10 @@ function toV82(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 82 };
 }
 
-/** v83: kept for the floors and stairs of the floor plan (PR 66, other thread), which bring their own; nothing to change here. */
+/**
+ * v83 (PL-5, docs/57 § 2.6): a floor plan may have storeys (`floorPlan.storeys`, `storey` on its
+ * rooms, walls, pillars, lamps, openings and ducts). New and optional: the document is unchanged.
+ */
 function toV83(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 83 };
 }

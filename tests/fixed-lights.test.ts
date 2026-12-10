@@ -103,7 +103,9 @@ describe('chemin fixe : correctif des matériaux éclairés', () => {
     expect(shader.vertexShader).toContain('vAgiFixed = agiFixedLight( agiFixedWorld.xyz, inverseTransformDirection( transformedNormal, viewMatrix ), agiFixedWorld.xyz + mat3( modelMatrix ) * agiFixedCell );');
     expect(shader.vertexShader).toContain('attribute vec3 agiFixedCell;');
     expect(shader.vertexShader).toContain('for ( int i = 0; i < agiFixedCount; i ++ )');
-    expect(shader.fragmentShader).toContain('reflectedLight.directDiffuse += vAgiFixed * BRDF_Lambert( material.diffuseColor );\n#include <lights_fragment_maps>');
+    expect(shader.fragmentShader).toContain('reflectedLight.directDiffuse += vAgiFixed * BRDF_Lambert( material.diffuseColor );\n#endif\n#include <lights_fragment_maps>');
+    // Inside a duct (GR-11), the lamps lit at the vertices do not reach either.
+    expect(shader.fragmentShader).toContain('reflectedLight.directDiffuse += vAgiFixed * agiOpenAir * BRDF_Lambert( material.diffuseColor );');
     // One program for the patched materials, another for the others.
     expect(material.customProgramCacheKey()).toContain('agiFixedLights');
     // Nothing per pixel but the sum: no lamp loop in the fragment shader.

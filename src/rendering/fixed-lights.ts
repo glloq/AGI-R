@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { FIXED_LIGHTS } from '../content/light-budget';
-import { AHEAD, CELL_ATTRIBUTE, CELL_DECLARATION, roomMaskUniforms } from './room-mask';
+import { AHEAD, CELL_ATTRIBUTE, CELL_DECLARATION, DUCT_CELL, roomMaskUniforms } from './room-mask';
 import { patchShader } from './shader-patch';
 import type { FaceTest } from './subdivide';
 
@@ -51,6 +51,7 @@ const shared = {
   agiFixedRoomOn: roomMaskUniforms.agiRoomOn,
   agiFixedRoomMap: roomMaskUniforms.agiRoomMap,
   agiFixedRoomBox: roomMaskUniforms.agiRoomBox,
+  agiFixedStoreys: roomMaskUniforms.agiStoreys,
 };
 
 /**
@@ -98,10 +99,13 @@ uniform vec3 agiFixedAxis[ ${FIXED_LIGHTS} ];
 uniform float agiFixedRoomOn;
 uniform sampler2D agiFixedRoomMap;
 uniform vec4 agiFixedRoomBox;
+uniform vec4 agiFixedStoreys;
 float agiFixedRoomAt( vec3 p ) {
+  // Each storey in its own rows of the grid (lot GR-12, room-mask.ts \`foldZ\`).
+  p.z += agiFixedStoreys.w * ( step( agiFixedStoreys.x, p.y ) + step( agiFixedStoreys.y, p.y ) );
   vec2 uv = ( p.xz - agiFixedRoomBox.xy ) / agiFixedRoomBox.zw;
   if ( agiFixedRoomOn < 0.5 || uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0 ) return 0.0;
-  return floor( texture2D( agiFixedRoomMap, uv ).r * 255.0 + 0.5 );
+  return mod( floor( texture2D( agiFixedRoomMap, uv ).r * 255.0 + 0.5 ), ${DUCT_CELL.toFixed(1)} );
 }
 vec3 agiFixedLight( vec3 point, vec3 normal, vec3 cell ) {
   vec3 sum = vec3( 0.0 );
@@ -153,7 +157,7 @@ export function patchFixedLights(material: T.Material) {
       .replace('#include <project_vertex>', `#include <project_vertex>\n${WORLD}vAgiFixed = agiFixedLight( agiFixedWorld.xyz, inverseTransformDirection( transformedNormal, viewMatrix ), agiFixedWorld.xyz + mat3( modelMatrix ) * ${FIXED_CELL} );\n`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vAgiFixed;')
-      .replace(ANCHOR, `reflectedLight.directDiffuse += vAgiFixed * BRDF_Lambert( material.diffuseColor );\n${ANCHOR}`);
+      .replace(ANCHOR, `#ifdef AGI_DUCTS\nreflectedLight.directDiffuse += vAgiFixed * agiOpenAir * BRDF_Lambert( material.diffuseColor );\n#else\nreflectedLight.directDiffuse += vAgiFixed * BRDF_Lambert( material.diffuseColor );\n#endif\n${ANCHOR}`);
   });
 }
 

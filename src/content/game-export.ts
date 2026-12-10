@@ -118,9 +118,13 @@ function withPlanForPlay(room: Room): Room {
   return {
     ...room,
     floorPlan: {
-      version: plan.version, height: plan.height, wall: plan.wall,
-      rooms: plan.rooms.map(({ id, label, x, z, width, depth, parts, floor, ceiling, walls }) => ({ id, label, x, z, width, depth, parts, floor, ceiling, walls })),
-      pillars: [], lamps: [], partitions: [], ducts: [], portals: [], doors: [],
+      version: plan.version, height: plan.height, wall: plan.wall, ...(plan.storeys ? { storeys: plan.storeys } : {}),
+      // `storey`, `height` and `raise` give each storey's altitude in play (`storeyElevation`).
+      rooms: plan.rooms.map(({ id, label, storey, height, raise, x, z, width, depth, parts, floor, ceiling, walls }) => ({
+        id, label, ...(storey ? { storey } : {}), ...(height !== undefined ? { height } : {}), ...(raise ? { raise } : {}),
+        x, z, width, depth, parts, floor, ceiling, walls,
+      })),
+      pillars: [], lamps: [], partitions: [], ducts: [], portals: [], doors: [], stairs: [],
     },
   } as Room;
 }
