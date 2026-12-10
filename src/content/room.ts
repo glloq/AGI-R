@@ -637,9 +637,17 @@ export const DOOR_LOOKS = ['wood', 'office', 'glass', 'fire', 'industrial', 'bul
 export const floorPlanSchema = z.strictObject({
   version: z.literal(1),
   height: z._default(num(2, 8), 2.6),
+  /**
+   * Storeys of the building (v83, PL-5, docs/57 § 2.6): their names, from the ground up, at most
+   * 3 in one file; absent, one storey. Rooms, walls, pillars, lamps, openings and ducts name theirs
+   * (`storey`); each storey stands on the one under it.
+   */
+  storeys: z.optional(z.array(z.strictObject({ label: text(1, 40) })).check(z.minLength(1), z.maxLength(3))),
   wall: z._default(num(0.05, 0.5), 0.15),
   rooms: z.array(z.strictObject({
     id, label: text(1, 40),
+    /** Storey (v83, PL-5): 1 or 2 above the ground storey; absent, the ground storey. */
+    storey: z.optional(z.int().check(z.minimum(1), z.maximum(2))), 
     x: coordinate, z: coordinate, width: num(1, 100), depth: num(1, 100),
     floor: planFinish, ceiling: planFinish, walls: planFinish,
     /** Style preset the finishes came from (`ROOM_THEMES`); the finishes stay editable. */
@@ -680,7 +688,7 @@ export const floorPlanSchema = z.strictObject({
    * column), `industrial` (round on square plates, hazard band).
    */
   pillars: z._default(z.array(z.strictObject({
-    id, x: coordinate, z: coordinate, size: z._default(num(0.1, 2), 0.3),
+    id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(2))), x: coordinate, z: coordinate, size: z._default(num(0.1, 2), 0.3),
     shape: z.optional(z.enum(PILLAR_SHAPES)),
   })).check(z.maxLength(32)), []),
   /**
@@ -689,7 +697,7 @@ export const floorPlanSchema = z.strictObject({
    * the long ones (a strip along Z).
    */
   lamps: z._default(z.array(z.strictObject({
-    id, x: coordinate, z: coordinate,
+    id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(2))), x: coordinate, z: coordinate,
     look: z.optional(z.enum(LAMP_LOOKS)),
     turn: z.optional(z.boolean()),
   })).check(z.maxLength(48)), []),
@@ -699,7 +707,7 @@ export const floorPlanSchema = z.strictObject({
    * to 16 corners whose sides run along X or Z.
    */
   partitions: z._default(z.array(z.strictObject({
-    id,
+    id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(2))),
     points: z.array(z.tuple([coordinate, coordinate])).check(z.minLength(2), z.maxLength(16)),
   })).check(z.maxLength(32)), []),
   /**
@@ -709,7 +717,7 @@ export const floorPlanSchema = z.strictObject({
    * Each end opens on its room, or is shut by a hatch that opens on a signal (`hatch`).
    */
   ducts: z._default(z.array(z.strictObject({
-    id,
+    id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(2))),
     points: z.array(z.tuple([coordinate, coordinate])).check(z.minLength(2), z.maxLength(16)),
     hatch: z.optional(z.tuple([z.boolean(), z.boolean()])),
     /**
@@ -758,6 +766,16 @@ export const floorPlanSchema = z.strictObject({
     fromEnd: z.optional(z.union([z.literal(0), z.literal(1)])),
     at: z.optional(z.tuple([coordinate, coordinate])),
   })).check(z.maxLength(8)), []),
+  /**
+   * Stairs between two storeys (v83, PL-6a, docs/57 § 2.6): from the floor of `storey` (absent:
+   * the ground storey) up to the floor of the one above, their first step centred on (x, z), rising
+   * towards `direction`; the slab above is opened over them (a stairwell) and railed on its sides.
+   */
+  stairs: z._default(z.array(z.strictObject({
+    id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(1))), x: coordinate, z: coordinate,
+    direction: z.enum(['+x', '-x', '+z', '-z']),
+    width: z._default(num(0.8, 2), 1),
+  })).check(z.maxLength(4)), []),
   /** Light of the whole level: ambient level, and whether the generated lights cast shadows. */
   ambience: z.optional(z.strictObject({ level: z._default(num(0, 2), 0.9), shadows: z._default(z.boolean(), false) })),
   /**
@@ -766,7 +784,7 @@ export const floorPlanSchema = z.strictObject({
    * lintel), `crawl` (low passage for the robot).
    */
   doors: z.array(z.strictObject({
-    id, x: coordinate, z: coordinate,
+    id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(2))), x: coordinate, z: coordinate,
     kind: z._default(z.enum(['passage', 'door', 'sliding', 'arch', 'crawl']), 'passage'),
     width: z._default(num(0.4, 8), 0.9), height: z._default(num(0.3, 7.5), 2.1),
     /** A door or sliding door opens by itself while the robot is near (true) or on a signal. */

@@ -58,6 +58,8 @@ Ordre : OP-1, OP-2 (gagnent la marge qui manque au budget), puis GR-1 (ce que le
 | GR-7 | fait, à valider à l'œil | traits aux angles des pièces et sous le plafond, sans passe en plus (§ 6) |
 | GR-8 | maillage et API faits ; branchement au plan par le fil Plan 2D | encadrements en mètres, 36 triangles, bords de trappe (§ 7) |
 | GR-6 | fait (schéma v81) | contour et trait du pied retirables par objet (`mesh.outline: false`, Config Mesh) |
+| GR-12 | fait | étages : lumière, pièces sombres et débordements tenus à leur étage ; étage du dessus coupé tant que le robot est dessous (§ 11) |
+| GR-11 | fait, à valider à l'œil | intérieur des conduits noir même dans une pièce éclairée, lumière de la pièce aux bouches ouvertes (§ 10) |
 | OP-8 | fait | une lumière qui n'apporte rien à un pixel (hors portée, hors cône, autre pièce) saute le modèle d'éclairage et l'ombre : même image au pixel près, Complexe Normal +9 % d'images/s en rendu logiciel |
 | OP-7 | fait | 70 objets de décor du kit (lots 1, 2, 29) chargés à la demande : jeu 402,1 → 390,5 ko, plafond 392 |
 | OP-6 | fait | moteur des animations et réactions chargé à la demande (famille `animation`) : jeu 409,7 → 401,9 ko, plafond 403 |
@@ -142,3 +144,18 @@ Partage décidé avec le fil Plan 2D. Ce fil fournit le maillage et l'API (`src/
 - Touche **L** : faible (4 m), normale (8 m), forte (11 m), en boucle ; la barre d'état l'annonce. Changer de puissance ne coûte pas d'action.
 - La batterie paie `lampPerSecond` du niveau multiplié par 0,5, 1 ou 2,5 : une lampe forte longtemps oblige à repasser par une borne de recharge.
 - La portée logique (capteurs, marquages) et la lampe dessinée (éclat, portée, plan lointain de l'ombre) suivent la puissance. Elle fait partie de l'état sauvegardé (`body.lampPower`, absent : normale).
+
+## 10. GR-11 : intérieur des conduits noir (demande de greg via le fil Plan 2D, 2026-12-10)
+
+- Dans un conduit fermé, l'ambiance de la pièce ne passe pas, ni ses lampes (la paroi les arrête ; leurs ombres sont éteintes) : seules la LED et la lampe du robot l'éclairent.
+- À chaque bouche sur une pièce éclairée, la lumière de la pièce entre sur 0,9 m en s'éteignant (80 % au bord) ; une trappe la ferme en se fermant. Une bouche sur une pièce sombre n'apporte rien.
+- Les boîtes noires viennent de `ductDarkBoxes` (`floor-plan-ducts.ts`), les bouches de `ductOpenings`, testées en 3D : le toit vu de la pièce et les parois vues de dehors gardent la lumière de la pièce.
+- Jeu 390,6 → 392,2 ko gz (393,3 avec le visage animé TF-2 de main, plafond 394) : les boîtes et bouches sont lues dans les entités de la salle, sans charger le module des conduits.
+- Coût : la grille des pièces porte un repère (+128) sur les cases au-dessus d'un conduit ; seuls ces pixels testent les boîtes (au plus 24) et les bouches (au plus 12). Le décor n'est pas découpé pour les conduits ; un plan sans conduit ne compile rien de plus.
+
+## 11. GR-12 : étages (plan sur plusieurs étages du fil Plan 2D, 2026-12-10)
+
+- Avant : la grille des pièces et les pièces sombres étaient à plat ; une pièce sombre de l'étage aurait assombri celle du dessous, et les lampes d'un étage auraient compté pour la pièce d'en dessous.
+- Chaque étage est rangé dans ses propres rangées de la grille, comme posé à côté des autres (décalage en Z d'un pas égal à la profondeur du plan) ; un point prend l'étage de sa hauteur (à partir de 8 cm sous le sol de l'étage). Pièces sombres, débordements aux portes, bouches de conduits et lampes calculées aux sommets suivent. Une salle d'un étage : pas de décalage.
+- Règle de greg : l'étage du dessus est caché tant que le robot est dessous. Un plan de coupe juste sous le sol de l'étage au-dessus du robot (le plafond de son étage reste), en jeu seulement ; le robot compte comme à l'étage dès 1 m sous son sol (haut de l'escalier). Le plan reste en place sur l'étage du haut (pas de recompilation des shaders en changeant d'étage).
+- Jeu 393,4 → 394,1 ko gz, plafond 395 : la hauteur des étages est recalculée ici plutôt que de charger le module des étages de l'éditeur (4 ko) ; un test garde les deux calculs égaux.

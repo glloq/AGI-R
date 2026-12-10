@@ -165,6 +165,8 @@ export class View {
   private readonly roomLights: RoomLights;
   /** Lamps of a floor-plan room light only their own room (no light through walls). */
   private readonly roomMask: RoomLightMask;
+  /** The plane under the storey above the robot (lot GR-12): kept below it, far up on the top storey. */
+  private readonly storeyCut = new T.Plane(new T.Vector3(0, -1, 0), 1e6);
   // Wider than the logical cone and range of the head lamp (content/light-shape.ts).
   private readonly lamp = new T.SpotLight(0xe0faff, 0, visualRange(ROBOT_LAMP.range), visualAngle(ROBOT_LAMP.angle, HEAD_LAMP_PENUMBRA), HEAD_LAMP_PENUMBRA);
   private readonly beam = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({
@@ -413,7 +415,9 @@ export class View {
     this.animated = animatedEntities(world.room);
     const dark = world.room.floorPlan ? darkRooms(world.room.floorPlan, world.room.entities) : [];
     this.darkPlan = dark.includes(true);
-    this.roomMask = new RoomLightMask(world.room.floorPlan, dark, editable);
+    this.roomMask = new RoomLightMask(world.room.floorPlan, dark, editable, world.room.entities);
+    // A plan of several storeys: the storey above the robot is cut away while it is under it (GR-12).
+    this.renderer.clippingPlanes = this.roomMask.storeyed && !editable ? [this.storeyCut] : [];
     // Every render (the frame, a photo, a thumbnail) first gives each lamp its room.
     this.scene.onBeforeRender = (_renderer, scene, camera) => {
       this.roomMask.prepare(scene as T.Scene, camera, this.lamp, this.led());
@@ -813,6 +817,14 @@ export class View {
       this.beam.visible = world.opticalResult.segments.length > 0;
     }
     this.robot.position.set(...world.player);
+    if (this.renderer.clippingPlanes.length) {
+      const cut = this.roomMask.cutAbove(world.player[1]) ?? 1e6;
+      if (this.storeyCut.constant !== cut) {
+        this.storeyCut.constant = cut;
+        this.renderer.domElement.dataset.storeyCut = cut < 1e6 ? cut.toFixed(2) : 'none';
+        this.changes++;
+      }
+    }
     // Heading only: the suspension (rig) gives each track its height and slope and keeps the
     // chassis nearly level.
     this.heading.setFromAxisAngle(this.up, world.heading);

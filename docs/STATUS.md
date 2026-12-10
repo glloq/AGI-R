@@ -28,7 +28,7 @@
 
 - Choix de greg (carte du 2026-12-10) : « Bandes et flèches peintes ». Sous « Marquage » du catalogue, après les lignes au sol : Bande murale (jaune, 1,2 m), Danger au mur (hachurée jaune et noir, 40 cm), Flèches au mur (vertes, 1,5 m), Bande au plafond (tirets blancs).
 - Une bande peinte est une bordure de sorte `paint` (styles pleine, tirets, hachurée, flèches ; couleurs vert et bleu en plus) : des quadrilatères plats collés à la face (3 mm devant), dans le maillage commun des tubes (2 triangles pour une bande pleine, aucun draw call en plus). Jamais solide, même si le fichier le dit. La fenêtre cache la sorte, la hauteur et « Solide », et règle la largeur (5, 8 ou 10 cm).
-- Schéma : schéma v84 avec TR-9/TR-10 (v82 et v83 pris par le visage animé et les étages). Tests : tests/paint-bands.test.ts, tests/e2e/construire-marquage-murs.spec.ts.
+- Schéma : schéma v84 avec TR-9/TR-10 (v82 = visage animé, v83 = étages). Tests : tests/paint-bands.test.ts, tests/e2e/construire-marquage-murs.spec.ts.
 
 ## Lot TR-10 (première partie) : chemins de câbles et passe-câbles au sol (2026-12-10)
 
@@ -41,8 +41,31 @@
 
 - Demande de greg (docs/67) : tracer la conduite principale, puis « Générer » des tuyaux plus petits dans les pièces voisines du même niveau, répartis selon leur taille.
 - Un tuyau choisi dans la fenêtre Tracés offre « Générer les sprinklers » : une branche (tuyau ordinaire de 3 cm, couleur de la conduite) par pièce du plan d'étage que la conduite traverse ou longe à moins de 3 m (plus grand rectangle de la pièce) ; elle part de la conduite (té automatique, ADR 0140), monte à 25 cm sous le plafond de la pièce (hauteur de la pièce, PL-15) et la parcourt en rangées le long du grand côté, une tête tous les ~3 m (une pour ~9 m²). « Régénérer » remplace les branches, « Retirer » les enlève, chaque fois en une étape d'annulation ; une branche choisie dit de quelle conduite elle vient. Sans plan d'étage ou sans pièce proche, un message l'explique.
-- Schéma v84 (v82 = visage animé, v83 réservée aux étages du plan 2D) : `pipe.from` (la conduite) et `pipe.heads` (têtes), optionnels, et les rendus de câble de TR-10 ; migration identité. Têtes dans le maillage commun des tubes (aucun draw call en plus) ; au plus 32 tracés par salle, comme avant.
+- Schéma v84 (v82 = visage animé, v83 = étages du plan 2D) : `pipe.from` (la conduite) et `pipe.heads` (têtes), optionnels, et les rendus de câble de TR-10 ; migration identité. Têtes dans le maillage commun des tubes (aucun draw call en plus) ; au plus 32 tracés par salle, comme avant.
 - Tests : tests/sprinklers.test.ts, tests/e2e/construire-sprinklers.spec.ts.
+## GR-12 : étages, lumière tenue par étage et étage du dessus caché (2026-12-10)
+
+- Les plans sur plusieurs étages (PR 66) : la grille des pièces, les pièces sombres, les débordements de lumière et les lampes sont tenus à leur étage (`room-mask.ts`, `StoreyFold`).
+- En jeu, l'étage au-dessus du robot est coupé (plan de coupe sous son sol) tant que le robot est dessous ; attribut de test `data-storey-cut` sur la vue. Docs/61 § 11.
+- Vérifications : unitaires en entier ; salle « conduit » avec un étage ajouté : même image au rez-de-chaussée qu'avec un seul étage, coupe à 2,75 m.
+
+## GR-11 : intérieur des conduits noir, lumière aux bouches (2026-12-10)
+
+- Demande de greg (fil Plan 2D) : l'intérieur d'un conduit fermé est noir même dans une pièce éclairée ; seules la LED et la lampe du robot l'éclairent ; chaque bouche ouverte sur une pièce éclairée laisse entrer un peu de sa lumière (0,9 m), fermée par sa trappe.
+- `room-mask.ts` : boîtes des conduits et bouches en uniforms, test au pixel seulement sur les cases de la grille au-dessus d'un conduit (repère +128) ; les lampes des pièces (y compris celles calculées aux sommets) s'arrêtent dans le conduit, pas la lampe du robot. Docs/61 § 10.
+- Vérifications : unitaires en entier, images dans la salle de test « conduit » (dedans lampe éteinte : noir, bouche éclairée au fond ; lampe allumée : conduit éclairé ; dehors : inchangé).
+## Plan 2D : barre groupée, étages et escaliers (lots PL-13a, PL-5a/b, PL-6a, schéma v83) (2026-12-10)
+
+Fiche : [docs/57](57-refonte-plan-2d.md) § 2.5 et 2.6.
+
+**État : implémenté et testé (unitaire et navigateur). Non qualifié sur matériel.**
+
+- Barre d'outils du plan groupée (Structure, Passages, Éclairage), libellés courts avec nom complet en `aria-label`.
+- Étages : 1 à 3 dans un même fichier (`floorPlan.storeys`, `storey` par élément), onglets, « + Étage », « Retirer l'étage », filigrane de l'étage du dessous ; chaque étage généré à son altitude (`floor-plan-storeys.ts`).
+- Escaliers (`floorPlan.stairs`, outil E) : forme `stairs` + rampes, dalles découpées, contrôle départ/arrivée.
+- Pas encore : étage du dessus caché en jeu, conduit entre étages, montée testée en jeu.
+- **Tests** : unitaires `floor-plan-storeys.test.ts` (6) ; navigateur `floor-plan-storeys.spec.ts` (ajout d'étage, escalier posé, appliqué, rouvert).
+
 ## Lot TF-2 : gestes du visage, réactions et gestes spontanés réglés dans « Terminaux » (2026-12-09)
 
 Branche `claude/project-thread-cxvzfa`. Demande de greg (réponses : 5 images/s, gestes spontanés tirés dans une liste de l'auteur, garder toutes les expressions) ; [docs/71 § 5](71-visage-anime-du-terminal.md), ADR [0155](adr/0155-visage-anime-de-la-console.md).

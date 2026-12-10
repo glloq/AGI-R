@@ -42,8 +42,13 @@ const DIST = 'dist';
  *   (401.9 measured).
  * 403 → 392: lot OP-7 (docs/61), 70 decor objects of the kit never used by the campaign go to three
  *   decor lots loaded on demand (390.5 measured).
+ * 392 → 393: lot GR-11 (docs/61 § 10), dark ducts lit at their mouths, read from the room's
+ *   entities rather than the duct module (392.2 measured).
+ * 393 → 394: GR-11 with TF-2 (animated terminal face) on main (393.3 measured).
+ * 394 → 395: lot GR-12 (docs/61 § 11), the light kept on its storey and the storey above cut away
+ *   (394.1 measured; the editor's storey module is not loaded).
  */
-export const GAME_BUDGET = { target: 350, ceiling: 392 };
+export const GAME_BUDGET = { target: 350, ceiling: 395 };
 
 const gz = path => gzipSync(readFileSync(path), { level: 9 }).byteLength;
 const kb = bytes => Math.round(bytes / 102.4) / 10;
