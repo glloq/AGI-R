@@ -19,6 +19,10 @@ export interface KitSpec {
   readonly mechanism?: Mechanism;
   /** Rising direction of a ramp (entity `slope`). */
   readonly slope?: '+x' | '-x' | '+z' | '-z';
+  /** Stairs: the height of a step (entity `riser`, 6 cm when absent). */
+  readonly riser?: number;
+  /** Ramp or stairs open underneath (entity `open`): a flight on a sloped underside. */
+  readonly open?: boolean;
 }
 
 export type Builder = (parts: KitParts, spec: KitSpec) => void;

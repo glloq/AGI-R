@@ -1,5 +1,14 @@
 # État du prototype AGI-R
 
+## Escaliers : marches humaines et dessous ouvert (lots ES-1, ES-2) (2026-12-10, réponses 160–167)
+
+- Schéma **v87** (`toV87`, identité) : `entities[].riser` (hauteur de marche, 6 cm si absent), `entities[].open` (rampe ou escalier ouvert dessous) ; `floorPlan.stairs[].steps` (`human` ou `robot`) et `.open`.
+- Moteur (`terrain.ts`) : des marches de plus de 7 cm ne se montent qu'en mode humanoïde (`extraClimb`). Pour les tanks, c'est un mur. Sous une volée ouverte, R-01 passe là où sa tête est sous la sous-face (`slopeUnderside`, 12 cm sous la ligne des nez de marche).
+- Plan 2D, fiche Escalier : « Marches » (humaines, humanoïde seul / du robot, tous les modes), « Dessous ouvert », longueur affichée. Un nouvel escalier a des marches humaines : 17 cm sur 28, environ 5,3 m pour un étage au lieu de 6,3 m.
+- Kit : flancs arrêtés à la sous-face et sous-face en pente quand c'est ouvert ; nombre de marches selon `riser`.
+- Budget du jeu : 396,9 ko, plafond passé à 398.
+- **Tests** : `floor-plan-storeys.test.ts` (l'humanoïde monte, le tank reste en bas ; passage sous la volée ouverte, pas sous son pied ni sous une volée pleine).
+
 ## Escaliers et rampes allégés, « Étage seul » dans Construire (2026-12-10, retours de greg 20 h 34)
 
 - Kit : `stairs` est une peau en marches (contremarches, marches, flancs découpés, fond), 8 triangles par marche au lieu d'un pavé de 12 par marche, sans face cachée. `ramp` est une surface en bandes avec 2 flancs et un fond : 20 triangles au lieu de 96. Les marches restent alignées sur la surface du moteur (6 cm).

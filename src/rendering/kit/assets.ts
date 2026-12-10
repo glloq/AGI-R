@@ -1,5 +1,6 @@
 import type { KitAssetId } from '../../content/asset-kit';
 import { mix, rgb, type Axis, type Mesher, type RGB, type Vec3 } from './mesher';
+import { OPEN_UNDERSIDE, STAIR_RISER } from '../../runtime/terrain';
 import { consoleScreenRect, terminalScreenLayout } from './console-layout';
 import {
   black, darkSteel, fitted, glass, hazard, shades, skin, steel, white, wood,
@@ -947,7 +948,7 @@ function slopeFrame(size: readonly [number, number, number], slope: string) {
  * stripes, hazard at both edges), a triangle on each side and the high end's face; nothing under
  * it, nothing between the bands: 20 triangles instead of 96.
  */
-const ramp: Builder = ({ body }, { size, color, slope = '+z' }) => {
+const ramp: Builder = ({ body }, { size, color, slope = '+z', open = false }) => {
   const c = shades(color);
   const h = size[1];
   const f = slopeFrame(size, slope);
@@ -958,11 +959,16 @@ const ramp: Builder = ({ body }, { size, color, slope = '+z' }) => {
     // Facing up and towards the low edge (the surface's own normal side).
     body.quad(f.point(a, a * h, -0.5), f.point(b, b * h, -0.5), f.point(b, b * h, 0.5), f.point(a, a * h, 0.5), tone, [f.low[0] + f.up[0], f.low[1] + f.up[1], f.low[2] + f.up[2]]);
   }
+  // Open underneath (lot ES-1): a slab of OPEN_UNDERSIDE along the slope; else down to the floor.
+  const under = (t: number) => open ? Math.max(0, t * h - OPEN_UNDERSIDE) : 0;
+  const meets = open ? Math.min(1, OPEN_UNDERSIDE / h) : 1;
   for (const side of [-0.5, 0.5]) {
     const a = f.point(0, 0, side);
-    body.quad(a, f.point(1, 0, side), f.point(1, h, side), a, c.dark, f.side(Math.sign(side)));
+    if (open) body.quad(f.point(meets, 0, side), f.point(1, under(1), side), f.point(1, h, side), f.point(meets, meets * h, side), c.dark, f.side(Math.sign(side)));
+    body.quad(a, f.point(meets, 0, side), f.point(meets, meets * h, side), a, c.dark, f.side(Math.sign(side)));
   }
-  body.quad(f.point(1, 0, -0.5), f.point(1, 0, 0.5), f.point(1, h, 0.5), f.point(1, h, -0.5), c.dark, f.high);
+  if (open) body.quad(f.point(meets, 0, -0.5), f.point(meets, 0, 0.5), f.point(1, under(1), 0.5), f.point(1, under(1), -0.5), c.dark, [f.high[0], -1, f.high[2]]);
+  body.quad(f.point(1, under(1), -0.5), f.point(1, under(1), 0.5), f.point(1, h, 0.5), f.point(1, h, -0.5), c.dark, f.high);
 };
 
 /**
@@ -971,12 +977,15 @@ const ramp: Builder = ({ body }, { size, color, slope = '+z' }) => {
  * the triangle budget; no hidden face between the steps, none under them. Same tread count as the
  * walking surface (risers of 6 cm).
  */
-const stairs: Builder = ({ body }, { size, color, slope = '+z' }) => {
+const stairs: Builder = ({ body }, { size, color, slope = '+z', riser = STAIR_RISER, open = false }) => {
   const c = shades(color);
   const h = size[1];
   const f = slopeFrame(size, slope);
-  const steps = Math.min(48, Math.max(1, Math.ceil(h / 0.06 - 1e-9)));
+  const steps = Math.min(48, Math.max(1, Math.ceil(h / riser - 1e-9)));
   const nosing = steps <= 24;
+  // Open underneath (lot ES-1): the sides stop at a sloped underside, OPEN_UNDERSIDE under the
+  // nosing line, which closes the flight from below.
+  const under = (t: number) => open ? Math.max(0, t * h - OPEN_UNDERSIDE) : 0;
   // Every tread lies a hair under its painted nosing stripe: no shared plane, all in the box.
   const lift = Math.min(skin, 0.1 * h / steps);
   const tread = (step: number) => step < 0 ? 0 : (step + 1) / steps * h - lift;
@@ -988,12 +997,16 @@ const stairs: Builder = ({ body }, { size, color, slope = '+z' }) => {
     body.quad(f.point(a, low, -0.5), f.point(a, low, 0.5), f.point(a, top, 0.5), f.point(a, top, -0.5), tone, f.low);
     body.quad(f.point(a, top, -0.5), f.point(a, top, 0.5), f.point(b, top, 0.5), f.point(b, top, -0.5), tone, f.up);
     // Sides: the column of this step, from the floor to its tread.
-    for (const side of [-0.5, 0.5]) body.quad(f.point(a, 0, side), f.point(b, 0, side), f.point(b, top, side), f.point(a, top, side), c.dark, f.side(Math.sign(side)));
+    for (const side of [-0.5, 0.5]) body.quad(f.point(a, under(a), side), f.point(b, under(b), side), f.point(b, top, side), f.point(a, top, side), c.dark, f.side(Math.sign(side)));
     if (!nosing && step < steps - 1) continue;
     const nose = a + 0.16 / steps;
     body.quad(f.point(a, top + lift, -0.49), f.point(a, top + lift, 0.49), f.point(nose, top + lift, 0.49), f.point(nose, top + lift, -0.49), step === steps - 1 ? hazard : c.dark, f.up);
   }
-  body.quad(f.point(1, 0, -0.5), f.point(1, 0, 0.5), f.point(1, tread(steps - 1), 0.5), f.point(1, tread(steps - 1), -0.5), c.dark, f.high);
+  if (open) {
+    const meets = Math.min(1, OPEN_UNDERSIDE / h);
+    body.quad(f.point(meets, 0, -0.5), f.point(meets, 0, 0.5), f.point(1, under(1), 0.5), f.point(1, under(1), -0.5), c.dark, [f.high[0], -1, f.high[2]]);
+  }
+  body.quad(f.point(1, under(1), -0.5), f.point(1, under(1), 0.5), f.point(1, tread(steps - 1), 0.5), f.point(1, tread(steps - 1), -0.5), c.dark, f.high);
 };
 
 const platformPlate: Builder = ({ body }, { size: [w, h, d], color }) => {

@@ -35,3 +35,12 @@ R-01 monte une pente de 1/2 au plus (`STAIRS_SLOPE`). Un étage fait environ 3,1
 161. Formes à proposer : droit, en Z et colimaçon carré (4 volées) ? Le colimaçon rond est coûteux pour le moteur et les chenilles : on l'écarte ?
 162. Cage d'escalier : une pièce spéciale du plan 2D (outil « Cage d'escalier » qui la pose sur les deux étages avec ses portes), ou un réglage d'une pièce ordinaire (« cette pièce est une cage ») ?
 163. Sous un escalier au dessous ouvert, faut-il un placard ou une cachette possible (porte basse), ou un simple vide ?
+
+## 5. Réponses de greg (2026-12-10, 20 h 56 et 21 h 05)
+
+- 160 : dessous ouvert au choix de l'auteur. 161 : droit, Z et colimaçon carré ; le rond est écarté. 162 : cage = pièce spéciale. 163 : on peut utiliser le vide dessous.
+- Direction : les escaliers d'étage sont à taille humaine et ne se montent qu'en humanoïde. Le tank monte par les conduits ou par une cage d'escalier spéciale, optimisée pour le tank replié.
+- 164 : marches humaines OK. 165 : spirale OK mais avec moins de tours par étage, plus une version en lacets ; un tapis roulant pour accélérer ? 166 : repli automatique avec le bouton d'action devant une cage ou un conduit, désactivable pour une énigme. 167 : nouvelle forme du moteur OK.
+- Calcul : sur les marches du tank (pente 1/2), un tour carré d'environ 3,2 m de périmètre monte de 1,6 m. Une cage d'environ 1,4 × 1,4 m fait donc **2 tours par étage**.
+
+Lots : ES-1 dessous ouvert et ES-2 marches humaines (faits, v87) ; ES-3 cage du tank (spirale, lacets) ; ES-4 repli automatique ; ES-5 tapis roulant (le moteur a déjà des convoyeurs, `moveConveyors`).
