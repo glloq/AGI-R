@@ -22,6 +22,17 @@ Branche `claude/project-thread-cxvzfa`. Demande de greg ; [docs/71](71-visage-an
 - Mesure (TF-1 seul, avant la fusion de main) : jeu 410,1 → 410,4 ko gz, module à la demande 2,0 ko gz.
 - Pas de changement de schéma. Prochains lots : TF-2 (réactions réglables dans l'atelier Terminal, nouvelles expressions, schéma), TF-3 (spontané, regard, pannes).
 
+## Plan 2D : bouches murales des conduits (lot PL-25) (2026-12-10)
+
+Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3e.
+
+**État : implémenté et testé (unitaire et navigateur). Non qualifié sur matériel.**
+
+- `wallMouths` (floor-plan-ducts) : un bout de conduit sur la face d'un mur, le conduit venant de derrière ; `interpretDuct` y pose le bout cliqué sur un mur plein (à travers une ouverture, toujours porté dans la pièce).
+- Mur percé à la taille de l'intérieur seulement (`wallHoles` avec l'épaisseur, trou `mouth`), coque arrêtée sur l'autre face, encadrement métal `plan-duct-<id>-frame-<bout>` (`frameFor`, taille `crawl`), trappe dans le plan du mur ; plinthes arrêtées aux montants.
+- PL-25b (lumière des conduits) : données `ductDarkBoxes` et `ductOpenings` ; le rendu (intérieur noir, débordement aux bouches) est demandé au fil Optimisation.
+- **Tests** : unitaires (bouche murale : trou, coque, encadrement, trappe ; données de lumière) ; navigateur `floor-plan-ducts.spec.ts` « bouches murales » (R-01 replié passe de l'atelier à la réserve par deux bouches murales).
+
 ## OP-6 : moteur des animations chargé à la demande ; test T10 stable (2026-12-10)
 
 - Le moteur des animations et des réactions devient une famille chargée à la demande (`runtime/families.ts`, `animation`) : demandé par une salle qui a des clips, des caméras ou des réactions. JavaScript initial du jeu 409,7 → 401,9 ko gz, plafond 403.

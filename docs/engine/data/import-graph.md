@@ -2,8 +2,8 @@
 
 Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers source (pas de la documentation). Ne pas modifier à la main.
 
-- 549 modules TypeScript, 132125 lignes.
-- Arêtes entre modules : 1710 statiques, 162 dynamiques (`import()`), 570 de types seuls (effacées au build).
+- 549 modules TypeScript, 132266 lignes.
+- Arêtes entre modules : 1711 statiques, 162 dynamiques (`import()`), 570 de types seuls (effacées au build).
 - Cycles d’imports statiques : **0**.
 - Frontières de couches franchies : **0**.
 
@@ -14,7 +14,7 @@ flowchart LR
   racine["(racine)<br/>2 modules · 89 lignes"]
   apps["apps<br/>159 modules · 47133 lignes"]
   audio["audio<br/>2 modules · 209 lignes"]
-  content["content<br/>171 modules · 34179 lignes"]
+  content["content<br/>171 modules · 34320 lignes"]
   core["core<br/>11 modules · 1186 lignes"]
   geometry["geometry<br/>13 modules · 3834 lignes"]
   loading["loading<br/>20 modules · 1102 lignes"]
@@ -76,8 +76,8 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | Entrée | Fichier | Modules | Lignes | Atteint three |
 |---|---|---|---|---|
 | game | `game.ts` | 190 | 37381 | oui |
-| player | `apps/play.ts` | 192 | 39891 | oui |
-| lab | `apps/lab.ts` | 202 | 42184 | oui |
+| player | `apps/play.ts` | 192 | 40020 | oui |
+| lab | `apps/lab.ts` | 202 | 42313 | oui |
 | studio2d | `apps/studio.ts` | 81 | 18862 | oui |
 | benchmark | `apps/benchmark.ts` | 174 | 36001 | oui |
 | session | `apps/session.ts` | 170 | 35412 | oui |
@@ -96,15 +96,15 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | `apps/automation-editor/reactions-panel.ts` | 1667 | 24 | 1 |
 | `apps/animation-editor/index.ts` | 1596 | 32 | 1 |
 | `apps/object-panel.ts` | 1525 | 29 | 1 |
-| `content/floor-plan.ts` | 1441 | 6 | 14 |
+| `content/floor-plan.ts` | 1443 | 6 | 14 |
 | `content/room.ts` | 1393 | 18 | 54 |
 | `runtime/terminal-engine.ts` | 1358 | 2 | 2 |
 | `apps/floor-plan-dialog.ts` | 1300 | 17 | 1 |
 | `apps/automation-editor/index.ts` | 1234 | 23 | 1 |
 | `apps/mesh-editor/viewport.ts` | 1192 | 12 | 1 |
+| `content/floor-plan-ducts.ts` | 1064 | 2 | 6 |
 | `runtime/animation/engine.ts` | 980 | 3 | 3 |
 | `content/terminals.ts` | 957 | 6 | 21 |
-| `content/floor-plan-ducts.ts` | 937 | 1 | 6 |
 | `content/asset-kit.ts` | 926 | 0 | 29 |
 | `apps/mesh-editor/inspector.ts` | 901 | 10 | 1 |
 | `apps/tube-tool.ts` | 901 | 8 | 1 |
