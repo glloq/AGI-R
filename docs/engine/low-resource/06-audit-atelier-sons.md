@@ -21,3 +21,14 @@ Depuis le serveur Vite de développement, exécuter `AGI_R_CHROMIUM=/usr/bin/chr
 7. Qualifier les presets et la salle de démonstration. La future musique pourra utiliser un bus dédié et conserver sa propre logique de séquencement.
 
 Points de vigilance pour les lots suivants : budget de démarrage joueur, voix retardées après un changement de salle, absence de spatialisation sur les annonces essentielles, et migration des données audio facultatives des anciens niveaux.
+
+## Première comparaison du lecteur
+
+| Mesure sur 360 déclenchements | Référence | Tampons partagés |
+| --- | ---: | ---: |
+| Tampons créés | 240 | 2 |
+| Octets PCM alloués cumulés | 5 292 480 | 44 104 |
+| Sources de tampon créées | 240 | 240 |
+| Oscillateurs créés | 120 | 120 |
+
+Les recettes existantes passent par un format de couches commun. Le gain mesuré porte sur les tampons, avec 120 fois moins d’allocations PCM pour ce scénario. La programmation a pris environ 111 puis 240 ms sur deux essais après modification. Elle a pris 158 ms sur la référence. La mesure murale varie avec la charge et ne permet pas de conclure à un gain CPU. Ce banc ne mesure ni le mixage en temps réel ni la mémoire résidente.

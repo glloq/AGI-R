@@ -1,36 +1,15 @@
 import { DIGIT_HZ, TONE_SECONDS, TUNE_DELAY } from '../runtime/announcements';
+import { CUE_ASSETS, type NoiseLayer, type ToneLayer } from './cue-assets';
 import type { Cue } from './cues';
-
-interface Tone {
-  /** Start and end frequency (Hz) of the sweep. */
-  readonly from: number;
-  readonly to: number;
-  readonly seconds: number;
-  readonly wave: OscillatorType;
-  readonly gain: number;
-  /** Delay before this tone (s), for two-note chimes. */
-  readonly delay?: number;
-}
-
-/** Each cue as one or two short tones (a few milliseconds of CPU, no file to download). */
-const TONES: Record<Exclude<Cue, 'shutter' | 'thud'>, readonly Tone[]> = {
-  click: [{ from: 1800, to: 1200, seconds: 0.03, wave: 'square', gain: 0.12 }],
-  'door-open': [{ from: 180, to: 420, seconds: 0.45, wave: 'sawtooth', gain: 0.06 }],
-  'door-close': [{ from: 420, to: 160, seconds: 0.4, wave: 'sawtooth', gain: 0.06 }],
-  unlock: [{ from: 660, to: 660, seconds: 0.12, wave: 'sine', gain: 0.18 }, { from: 990, to: 990, seconds: 0.2, wave: 'sine', gain: 0.18, delay: 0.11 }],
-  success: [{ from: 523, to: 523, seconds: 0.12, wave: 'triangle', gain: 0.2 }, { from: 784, to: 784, seconds: 0.25, wave: 'triangle', gain: 0.2, delay: 0.12 }],
-  error: [{ from: 160, to: 140, seconds: 0.25, wave: 'square', gain: 0.08 }],
-  insert: [{ from: 520, to: 880, seconds: 0.09, wave: 'triangle', gain: 0.16 }],
-  lift: [{ from: 90, to: 110, seconds: 0.6, wave: 'triangle', gain: 0.12 }],
-  detect: [{ from: 1320, to: 1320, seconds: 0.15, wave: 'sine', gain: 0.12 }],
-  lamp: [{ from: 2400, to: 2000, seconds: 0.05, wave: 'sine', gain: 0.06 }],
-  hop: [{ from: 300, to: 620, seconds: 0.12, wave: 'triangle', gain: 0.12 }],
-  // Announcement: ding-dong, before the message and its tune (docs/engine/30).
-  chime: [{ from: 784, to: 784, seconds: 0.35, wave: 'sine', gain: 0.16 }, { from: 622, to: 622, seconds: 0.45, wave: 'sine', gain: 0.16, delay: 0.32 }],
-};
 
 /** Cues closer than this are merged (a door and its lamp change on the same tick). */
 const SAME_CUE_GAP_MS = 120;
+const EFFECT_VOICES = 32;
+const ANNOUNCEMENT_VOICES = 12;
+
+interface Voice {
+  stop(): void;
+}
 
 /**
  * Plays cues with the Web Audio API. The context is created on the first cue after a user
@@ -40,6 +19,9 @@ const SAME_CUE_GAP_MS = 120;
 export class SoundPlayer {
   private context: AudioContext | undefined;
   private master: GainNode | undefined;
+  private readonly buffers = new Map<number, AudioBuffer>();
+  private readonly effects = new Set<Voice>();
+  private readonly announcements = new Set<Voice>();
   private readonly last = new Map<Cue, number>();
   /** Cues played since the session started (diagnostics and tests). */
   played = 0;
@@ -80,8 +62,13 @@ export class SoundPlayer {
     if (!context || !this.master) return true;
     if (context.state === 'suspended') void context.resume().catch(() => undefined);
     const start = context.currentTime + 0.005;
-    if (cue === 'thud' || cue === 'shutter') this.noise(context, start, cue === 'thud' ? 0.18 : 0.07, cue === 'thud' ? 220 : 4000, (cue === 'thud' ? 0.35 : 0.15) * loudness);
-    else for (const tone of TONES[cue]) this.tone(context, start + (tone.delay ?? 0), { ...tone, gain: tone.gain * loudness });
+    const layers = CUE_ASSETS[cue];
+    this.makeRoom(this.effects, EFFECT_VOICES - layers.length);
+    for (const layer of layers) {
+      const at = start + (layer.delay ?? 0);
+      if ('wave' in layer) this.tone(context, at, layer, loudness, this.effects);
+      else this.noise(context, at, layer, loudness);
+    }
     return true;
   }
 
@@ -94,29 +81,53 @@ export class SoundPlayer {
     const context = this.ensure();
     if (!context || !this.master) return true;
     const start = context.currentTime + TUNE_DELAY;
-    [...tones].forEach((digit, k) => {
+    if (context.state === 'suspended') void context.resume().catch(() => undefined);
+    const notes = [...tones.slice(0, ANNOUNCEMENT_VOICES)];
+    this.makeRoom(this.announcements, ANNOUNCEMENT_VOICES - notes.length);
+    notes.forEach((digit, k) => {
       const hz = DIGIT_HZ[Number(digit)] ?? DIGIT_HZ[0]!;
-      this.tone(context, start + k * TONE_SECONDS, { from: hz, to: hz, seconds: TONE_SECONDS * 0.85, wave: 'triangle', gain: 0.18 });
+      this.tone(context, start + k * TONE_SECONDS, { from: hz, to: hz, seconds: TONE_SECONDS * 0.85, wave: 'triangle', gain: 0.18 }, 1, this.announcements);
     });
     return true;
   }
 
-  private tone(context: AudioContext, start: number, tone: Tone) {
+  private makeRoom(voices: Set<Voice>, available: number) {
+    for (const voice of voices) {
+      if (voices.size <= available) break;
+      voice.stop();
+    }
+  }
+
+  private track(voices: Set<Voice>, source: AudioScheduledSourceNode, ...nodes: AudioNode[]) {
+    const release = () => {
+      voices.delete(voice);
+      source.onended = null;
+      source.disconnect();
+      for (const node of nodes) node.disconnect();
+    };
+    const voice = { stop: () => { source.stop(); release(); } };
+    voices.add(voice);
+    source.onended = release;
+  }
+
+  private tone(context: AudioContext, start: number, tone: ToneLayer, volume: number, voices: Set<Voice>) {
     const oscillator = context.createOscillator();
     const gain = context.createGain();
     oscillator.type = tone.wave;
     oscillator.frequency.setValueAtTime(tone.from, start);
     oscillator.frequency.linearRampToValueAtTime(tone.to, start + tone.seconds);
     gain.gain.setValueAtTime(0, start);
-    gain.gain.linearRampToValueAtTime(tone.gain, start + 0.008);
+    gain.gain.linearRampToValueAtTime(tone.gain * volume, start + 0.008);
     gain.gain.exponentialRampToValueAtTime(0.0001, start + tone.seconds);
     oscillator.connect(gain).connect(this.master!);
     oscillator.start(start);
     oscillator.stop(start + tone.seconds + 0.02);
+    this.track(voices, oscillator, gain);
   }
 
-  /** Filtered noise burst: a thud (low-pass) or a shutter (high-pass). */
-  private noise(context: AudioContext, start: number, seconds: number, cutoff: number, level: number) {
+  private noiseBuffer(context: AudioContext, seconds: number) {
+    const cached = this.buffers.get(seconds);
+    if (cached) return cached;
     const frames = Math.ceil(context.sampleRate * seconds);
     const buffer = context.createBuffer(1, frames, context.sampleRate);
     const data = buffer.getChannelData(0);
@@ -126,18 +137,29 @@ export class SoundPlayer {
       seed = (seed * 1103515245 + 12345) & 0x7fffffff;
       data[i] = (seed / 0x7fffffff * 2 - 1) * (1 - i / frames);
     }
+    this.buffers.set(seconds, buffer);
+    return buffer;
+  }
+
+  private noise(context: AudioContext, start: number, layer: NoiseLayer, volume: number) {
     const source = context.createBufferSource();
-    source.buffer = buffer;
+    source.buffer = this.noiseBuffer(context, layer.seconds);
     const filter = context.createBiquadFilter();
-    filter.type = cutoff < 1000 ? 'lowpass' : 'highpass';
-    filter.frequency.value = cutoff;
+    filter.type = layer.cutoff < 1000 ? 'lowpass' : 'highpass';
+    filter.frequency.value = layer.cutoff;
     const gain = context.createGain();
-    gain.gain.value = level;
+    gain.gain.value = layer.gain * volume;
     source.connect(filter).connect(gain).connect(this.master!);
     source.start(start);
+    this.track(this.effects, source, filter, gain);
   }
 
   dispose() {
+    this.makeRoom(this.effects, 0);
+    this.makeRoom(this.announcements, 0);
+    this.buffers.clear();
+    this.last.clear();
+    this.master?.disconnect();
     void this.context?.close().catch(() => undefined);
     this.context = undefined;
     this.master = undefined;
