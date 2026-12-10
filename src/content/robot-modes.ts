@@ -29,6 +29,8 @@ export const robotModesSchema = z.strictObject({
     z.refine(modes => new Set(modes).size === modes.length, 'Un mode du robot est cité deux fois.'),
   ),
   start: z.optional(z.enum(robotModeIds)),
+  /** ES-4 (greg 2026-12-10, q. 166): E folds R-01 in front of a duct or a stairwell of the tank, and unfolds it after; false for puzzles. */
+  autoFold: z.optional(z.literal(false)),
 }).check(z.refine(modes => modes.start === undefined || modes.allowed.includes(modes.start), {
   message: 'Le mode de départ doit être un mode autorisé.', path: ['start'],
 }));

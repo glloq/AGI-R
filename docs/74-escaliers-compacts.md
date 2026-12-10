@@ -43,4 +43,4 @@ R-01 monte une pente de 1/2 au plus (`STAIRS_SLOPE`). Un étage fait environ 3,1
 - 164 : marches humaines OK. 165 : spirale OK mais avec moins de tours par étage, plus une version en lacets ; un tapis roulant pour accélérer ? 166 : repli automatique avec le bouton d'action devant une cage ou un conduit, désactivable pour une énigme. 167 : nouvelle forme du moteur OK.
 - Calcul : sur les marches du tank (pente 1/2), un tour carré d'environ 3,2 m de périmètre monte de 1,6 m. Une cage d'environ 1,4 × 1,4 m fait donc **2 tours par étage**.
 
-Lots : ES-1 dessous ouvert et ES-2 marches humaines (faits, v87) ; ES-3 cage du tank (spirale, lacets ; fait, v88, `content/floor-plan-cages.ts`) ; ES-4 repli automatique ; ES-5 tapis roulant (le moteur a déjà des convoyeurs, `moveConveyors`).
+Lots : ES-1 dessous ouvert et ES-2 marches humaines (faits, v87) ; ES-3 cage du tank (spirale, lacets ; fait, v88, `content/floor-plan-cages.ts`) ; ES-4 repli automatique (fait, v89, `World.foldOffer`, case dans les réglages du niveau) ; ES-5 tapis roulant (le moteur a déjà des convoyeurs, `moveConveyors`).

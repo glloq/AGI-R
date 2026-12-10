@@ -1,5 +1,13 @@
 # État du prototype AGI-R
 
+## Repli automatique devant un conduit ou une cage (lot ES-4) (2026-12-10, réponse 166)
+
+- Schéma **v89** (`toV89`, identité) : `settings.robotModes.autoFold` (`false` pour une énigme, sinon actif) ; zone `fold` (volume intérieur d'une cage d'escalier du tank).
+- Moteur : `World.foldOffer()` (le mode que prendrait E) et l'action `fold`. Devant un conduit ou une cage (à 45–70 cm devant), E replie R-01 en tank compact. Une fois sorti, E le redresse dans son mode d'avant, si la place le permet. Un changement de mode à la main (M) annule ce retour.
+- Jeu : E sans objet à portée replie ou redresse le robot ; le bouton tactile affiche « E · Se replier » ou « E · Se redresser ».
+- Réglages du niveau, onglet Robot : case « Repli automatique » (cochée par défaut, grisée sans le tank compact).
+- **Tests** : `floor-plan-cages.test.ts` (dos tourné : rien ; face à l'entrée : repli ; dedans : pas de redressement ; sorti : redressé ; désactivé : rien), `robot-modes.spec.ts` (la case).
+
 ## Cage d'escalier du tank : spirale et lacets (lot ES-3) (2026-12-10, réponses 162, 165, 167)
 
 - Schéma **v88** (`toV88`, identité) : `floorPlan.stairs[].steps` prend aussi `spiral` et `switchback` (cage du tank), `.turns` (1 à 4, 2 par défaut) et `.hand` (`left`/`right`).

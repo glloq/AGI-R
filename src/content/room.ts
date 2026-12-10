@@ -185,7 +185,7 @@ const mechanisms = z.discriminatedUnion('type', [
    * Invisible trigger volume (shown in the editor only): active while the robot is inside. A
    * duct's volume (`duct`, v63) also holds the robot view.
    */
-  z.strictObject({ type: z.literal('zone'), duct: z.optional(z.literal(true)) }),
+  z.strictObject({ type: z.literal('zone'), duct: z.optional(z.literal(true)), fold: z.optional(z.literal(true)) }),
   /**
    * Workshop capsule of R-01 (v74, ADR 0148, docs/66, content/capsule.ts): the crate R-01 starts
    * in (`start`, one per level: closed until the player clicks or drives, then it opens and its
@@ -596,7 +596,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 250, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 88;
+export const ROOM_SCHEMA_VERSION = 89;
 /** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
 export const MAX_LEVEL_PALETTE = 16;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */

@@ -163,6 +163,12 @@ export function cageEntities(stairs: Pick<Stairs, 'id' | 'x' | 'z' | 'direction'
     id: `${id}-noyau`, label: `${shape.kind === 'spiral' ? 'Noyau' : 'Séparation'} · ${label} ${stairs.id}`, structure: 'wall', solid: true, color: '#6f7a81',
     position: [round(shape.core.x + shape.core.width / 2), round(bottom + high / 2), round(shape.core.z + shape.core.depth / 2)], size: [shape.core.width, round(high), shape.core.depth],
   } as Entity);
+  // Its inside, a zone where R-01 folds up when the level allows it (ES-4: E in front of the way in).
+  entities.push({
+    id: `${id}-zone`, label: `Volume · ${label} ${stairs.id}`, structure: 'trigger', solid: false, color: '#9be15d', mechanism: { type: 'zone', fold: true },
+    position: [round(shape.inside.x + shape.inside.width / 2), round(bottom + (rise + 0.5) / 2), round(shape.inside.z + shape.inside.depth / 2)],
+    size: [shape.inside.width, round(rise + 0.5), shape.inside.depth],
+  } as Entity);
   entities.push(walls(`${id}-murs`, `Murs · ${label} ${stairs.id}`, shape, shape.entrance, bottom, rise));
   entities.push(walls(`${id}-rambarde`, `Rambarde · ${label} ${stairs.id}`, shape, shape.exit, bottom + rise, CAGE.rail));
   return entities;

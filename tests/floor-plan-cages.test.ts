@@ -14,7 +14,7 @@ function twoStoreys(cage: Record<string, unknown>): FloorPlan {
   return floorPlanSchema.parse({
     ...ground, storeys: [{ label: 'Rez-de-chaussée' }, { label: 'Étage' }],
     rooms: [room, { ...room, id: 'haut', label: 'Haut', storey: 1 }],
-    stairs: [{ id: 'cage', x: room.x + 0.5, z: room.z + 3, direction: '+x', ...cage }],
+    stairs: [{ id: 'cage', x: room.x + 1, z: room.z + 3, direction: '+x', ...cage }],
   });
 }
 
@@ -83,4 +83,38 @@ describe('cage d’escalier du tank (ES-3)', () => {
       expect(world.player[1]).toBeCloseTo(storeyElevation(plan, 1), 2);
     });
   }
+  it('repli automatique (ES-4) : E devant l’entrée replie le tank debout, et le redresse une fois sorti', () => {
+    const plan = twoStoreys({ steps: 'spiral' });
+    const made = floorPlanRoom(plan, 'cage', 'Cage');
+    const make = (autoFold?: false) => new World(roomSchema.parse({ ...made, settings: { ...made.settings, robotModes: { allowed: ['compact', 'tall'], start: 'tall', ...(autoFold === false ? { autoFold } : {}) } } }));
+    const world = make();
+    const [x, z] = [plan.stairs[0]!.x - 0.25, plan.stairs[0]!.z];
+    world.player[0] = x;
+    world.player[2] = z;
+    // Facing away: nothing; facing the way in: fold up.
+    world.step(-1, 0, 1 / 60);
+    world.player[0] = x;
+    expect(world.foldOffer()).toBeUndefined();
+    world.step(1, 0, 1 / 60);
+    world.player[0] = x;
+    expect(world.foldOffer()).toBe('compact');
+    expect(world.apply({ type: 'fold' })).toBe(true);
+    expect(world.body.mode).toBe('compact');
+    // Inside the stairwell: no standing up.
+    world.player[0] = x + 0.6;
+    expect(world.foldOffer()).toBeUndefined();
+    // Out again, facing out: stands up as it was.
+    world.player[0] = x;
+    world.step(-1, 0, 1 / 60);
+    expect(world.foldOffer()).toBe('tall');
+    expect(world.apply({ type: 'fold' })).toBe(true);
+    expect(world.body.mode).toBe('tall');
+    // Turned off for a puzzle.
+    const puzzle = make(false);
+    puzzle.player[0] = x;
+    puzzle.player[2] = z;
+    puzzle.step(1, 0, 1 / 60);
+    puzzle.player[0] = x;
+    expect(puzzle.foldOffer()).toBeUndefined();
+  });
 });
