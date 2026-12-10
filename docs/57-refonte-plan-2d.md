@@ -136,6 +136,8 @@ Les outils passent de six à huit (Conduits, Téléportation). Pour rester lisib
 
 Et on termine ce que PL-2c/PL-2d prévoyaient : cotes en direct et saisie au clavier pendant un geste, problèmes hachurés sur le plan avec ⚠ cliquable, jauge de budget, sélection multiple et copier/coller.
 
+**PL-26 (2026-12-10, maquette validée, questions 90 à 93)** : modal refait. Onglets d'étages dans l'en-tête, modèles de plan sous la roue dentée, barre d'outils en grandes icônes, Styles et Lumière sous « Niveau » ; menu de gauche toujours ouvert avec les réglages de l'outil choisi et la fiche de l'élément choisi (pas de fenêtre flottante près de la pièce, choix du concepteur).
+
 ### 2.6 Plan sur plusieurs étages (PL-5, priorité du concepteur le 2026-12-10)
 
 Base : [docs/23](23-plan-etage-et-niveaux.md) § 2 et 3 (niveaux, dalles, trémies, liaisons). Ce qui existe déjà et sert : sol surélevé d'une pièce (`rooms[].raise`), hauteur par pièce (`rooms[].height`), conduits qui montent (`ducts[].levels`), limite de 250 objets par salle.
