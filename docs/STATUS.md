@@ -1,5 +1,9 @@
 # État du prototype AGI-R
 
+## Lot Z-1 : l'IA s'appelle ZIA (2026-12-10, réponse 110 de greg)
+
+- L'atelier « Terminaux » devient « ZIA » (le paramètre d'URL `atelier=terminaux` ne change pas) ; la console AGI-R devient « Terminal de ZIA » dans le catalogue, l'inspecteur et les messages du Lab. Les niveaux existants gardent le nom de leurs objets. Étude : [docs/72](72-ecran-interactif.md).
+
 ## Plan 2D : points des conduits glissés, ajoutés, retirés, hauteur par point (lot PL-19) (2026-12-10)
 
 Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3e (PL-19).

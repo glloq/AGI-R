@@ -1,4 +1,4 @@
-/** Small DOM helpers of the « Terminaux » page (no framework: a page drawn only when data change). */
+/** Small DOM helpers of the « ZIA » page (no framework: a page drawn only when data change). */
 
 export const h = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> & { dataset?: Record<string, string> } = {}, ...children: (Node | string)[]) => {
   const node = document.createElement(tag);

@@ -78,7 +78,7 @@ export const mechanismFields: MechanismFields = {
   'photo-clue': { code: { kind: 'text', label: 'Code de l’indice', maxLength: 64, identifier: true, help: 'Un lecteur photo qui attend ce code s’active quand la photo de cet objet y est projetée.' } },
   'photo-reader': { code: { kind: 'text', label: 'Code attendu', maxLength: 64, identifier: true, suggest: 'photo-clue-codes', help: 'Le code d’un indice photo de la salle.' } },
   item: { carry: custom('Objet à collecter'), disk: custom('Disquette') },
-  'ai-console': { power: custom('Console AGI-R'), faces: custom('Console AGI-R'), idle: custom('Console AGI-R'), accepts: custom('Console AGI-R'), greeting: custom('Console AGI-R') },
+  'ai-console': { power: custom('Terminal de ZIA'), faces: custom('Terminal de ZIA'), idle: custom('Terminal de ZIA'), accepts: custom('Terminal de ZIA'), greeting: custom('Terminal de ZIA') },
   socket: { item: custom('Socle') },
   not: {},
   and: {},

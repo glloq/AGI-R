@@ -20,7 +20,7 @@ test('page « Terminaux » : commande, condition, effet, scénario et graphe par
     await tab(name).click();
   };
   await page.locator('[data-edit-mode]').click();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Terminaux' }).click();
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'ZIA' }).click();
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-terminals', 'edit', { timeout: 20_000 });
 
   // 1. A new command, its response, the response's condition (NON) and effect: forms only.

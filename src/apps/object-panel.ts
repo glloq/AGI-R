@@ -40,7 +40,7 @@ type Artwork = (typeof ArtworkIds)[number];
  * (entity-fields.ts). Every change applies at once through the editor: schema validation and one
  * undo step; there is no « Apply » button.
  * `openLevel`: opens « Réglages niveau » (every setting of the level, docs/33).
- * `openTerminal`: opens the page « Terminaux » on an object — its program, or the creation panel on it (docs/48, U1).
+ * `openTerminal`: opens the page « ZIA » on an object — its program, or the creation panel on it (docs/48, U1).
  */
 export function mountObjectPanel(container: HTMLElement, editor: Editor, actions: { openPlan?: (focus?: PlanElement) => void; planSlot?: HTMLElement; openLevel?: (tab?: LevelTab) => void; openTerminal?: (entity: string) => void; arm?: (tool: 'aim' | 'spawn') => void; reading?: HTMLElement } = {}) {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -230,15 +230,15 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const open = () => actions.openTerminal!(entity.id);
     if (here) {
       card.append(el('p', { className: 'hint' }, `Cet objet est le terminal du niveau : programme « ${here.label} » (dialogues, commandes, indices, réactions).`),
-        action('Ouvrir le terminal du niveau', 'Page « Terminaux » : le programme de cet objet', 'open', open));
+        action('Ouvrir le terminal du niveau', 'Page « ZIA » : le programme de cet objet', 'open', open));
     } else if (program) {
       const holder = room.entities.find(item => item.id === program.entity)?.label ?? program.entity;
       card.append(el('p', { className: 'hint' }, `Un seul terminal par niveau : le programme « ${program.label} » est sur « ${holder} ».`),
-        action('Ouvrir le terminal du niveau', 'Page « Terminaux »', 'open', () => actions.openTerminal!(program.entity)),
+        action('Ouvrir le terminal du niveau', 'Page « ZIA »', 'open', () => actions.openTerminal!(program.entity)),
         action('Déplacer le programme ici', 'Le programme quitte « ' + holder + ' » pour cet objet (Ctrl+Z pour revenir)', 'move', () => void moveHere(program.id)));
     } else {
       card.append(el('p', { className: 'hint' }, 'Cet objet peut devenir le terminal du niveau (un seul par niveau) : un programme depuis un modèle, modifiable sans code.'),
-        action('Programmer…', 'Page « Terminaux » : choisir un rôle pour cet objet', 'program', open));
+        action('Programmer…', 'Page « ZIA » : choisir un rôle pour cet objet', 'program', open));
       // A plain terminal's question, at once a password program (never with Ghost codes: they stay as they are).
       const plain = entity.mechanism?.type === 'terminal' ? entity.mechanism : undefined;
       if (plain && !plain.ghost) card.append(action('Convertir en mot de passe', 'Sa question, ses réponses et son indice deviennent le terminal du niveau (Ctrl+Z pour revenir)', 'convert', () => void convert()));
@@ -267,7 +267,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
 
   async function consoleSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'ai-console' }>) {
     const { paintFace } = await import('../rendering/console/face-painter');
-    const section = el('section', {}, el('h3', {}, 'Console AGI-R'));
+    const section = el('section', {}, el('h3', {}, 'Terminal de ZIA'));
     const power = checkbox('Allumée au départ', mechanism.power, on => withMechanism<typeof mechanism>(entity, { power: on }));
     const chosen = new Set<FaceId>(mechanism.faces);
     const count = el('h4', {}, '');
@@ -333,7 +333,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   async function diskSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'item' }>) {
     const { paintArtwork } = await import('../rendering/surfaces/artworks');
     const disk = mechanism.disk!;
-    const section = el('section', {}, el('h3', {}, 'Disquette'), el('p', { className: 'hint' }, 'Lue par une console AGI-R ; son image s’affiche à l’écran (sauf disquette corrompue).'));
+    const section = el('section', {}, el('h3', {}, 'Disquette'), el('p', { className: 'hint' }, 'Lue par un terminal de ZIA ; son image s’affiche à l’écran (sauf disquette corrompue).'));
     /** Applies the floppy fields at once; the rest of the item (a travelling key) is kept. */
     const save = () => update(entity.id, item => {
       const current = (item.mechanism as typeof mechanism).disk!;

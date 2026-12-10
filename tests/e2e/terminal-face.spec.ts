@@ -17,7 +17,7 @@ test('visage animé : module à la demande, aperçu, réactions et gestes sponta
   await expect(canvas).toHaveAttribute('data-console-screens', /^face\|neutral\|.*m;$/, { timeout: 15_000 });
 
   await page.locator('[data-edit-mode]').click();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Terminaux' }).click();
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'ZIA' }).click();
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-terminals', 'edit', { timeout: 20_000 });
   const dock = page.locator('[data-term-dock]');
   const panel = page.locator('[data-term-panel]');

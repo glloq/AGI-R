@@ -23,7 +23,7 @@ export function materialRefusal(entity: Entity): string | undefined {
 export const mechanismNames: Record<Mechanism['type'], string> = {
   switch: 'Interrupteur', exit: 'Sortie', door: 'Porte', slider: 'Coulisse', terminal: 'Terminal',
   'boolean-select': 'Sélecteur de signal', 'number-select': 'Sélecteur de nombre', 'to-number': 'Valeur', lamp: 'Voyant', articulated: 'Modèle articulé',
-  'photo-clue': 'Indice photo', 'photo-reader': 'Lecteur photo', item: 'Objet à collecter', 'ai-console': 'Console AGI-R',
+  'photo-clue': 'Indice photo', 'photo-reader': 'Lecteur photo', item: 'Objet à collecter', 'ai-console': 'Terminal de ZIA',
   socket: 'Socle', not: 'Porte logique NON', and: 'Porte logique ET', or: 'Porte logique OU', xor: 'Porte logique OU exclusif',
   sum: 'Calcul', compare: 'Comparateur', plate: 'Plaque de présence', zone: 'Zone de présence', teleport: 'Téléportation cachée', capsule: 'Capsule de R-01',
   'push-block': 'Bloc à pousser', 'weight-plate': 'Plaque de poids', 'facing-sensor': 'Balise à viser', 'security-camera': 'Caméra de surveillance', printer: 'Imprimante', speaker: 'Haut-parleur',

@@ -2,7 +2,7 @@
 
 Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers source (pas de la documentation). Ne pas modifier à la main.
 
-- 557 modules TypeScript, 133822 lignes.
+- 557 modules TypeScript, 133987 lignes.
 - Arêtes entre modules : 1734 statiques, 166 dynamiques (`import()`), 575 de types seuls (effacées au build).
 - Cycles d’imports statiques : **0**.
 - Frontières de couches franchies : **0**.
@@ -12,9 +12,9 @@ Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers so
 ```mermaid
 flowchart LR
   racine["(racine)<br/>2 modules · 89 lignes"]
-  apps["apps<br/>160 modules · 47569 lignes"]
+  apps["apps<br/>160 modules · 47678 lignes"]
   audio["audio<br/>2 modules · 209 lignes"]
-  content["content<br/>175 modules · 34975 lignes"]
+  content["content<br/>175 modules · 35031 lignes"]
   core["core<br/>11 modules · 1186 lignes"]
   geometry["geometry<br/>13 modules · 3834 lignes"]
   loading["loading<br/>20 modules · 1102 lignes"]
@@ -94,9 +94,9 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | `apps/session.ts` | 1748 | 49 | 6 |
 | `apps/automation-editor/reactions-panel.ts` | 1667 | 24 | 1 |
 | `apps/animation-editor/index.ts` | 1596 | 32 | 1 |
+| `apps/floor-plan-dialog.ts` | 1559 | 19 | 1 |
 | `apps/object-panel.ts` | 1525 | 29 | 1 |
 | `content/floor-plan.ts` | 1470 | 7 | 15 |
-| `apps/floor-plan-dialog.ts` | 1464 | 19 | 1 |
 | `content/room.ts` | 1411 | 18 | 54 |
 | `runtime/terminal-engine.ts` | 1361 | 3 | 2 |
 | `apps/automation-editor/index.ts` | 1234 | 23 | 1 |
