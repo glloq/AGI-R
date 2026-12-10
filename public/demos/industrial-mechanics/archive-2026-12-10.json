@@ -4,7 +4,7 @@
   "status": "archive",
   "date": "2026-12-10",
   "refonteLot01": {
-    "status": "proposed",
+    "status": "style-not-approved",
     "models": [
       {
         "name": "SCARA industriel",
@@ -64,7 +64,25 @@
       }
     ],
     "viewer": "AGI-R_refonte_robots_01.html",
-    "limits": "Procedural candidates; no physical simulation or WebGL qualification. Numeric tests reported in prior comparison; not rerun by archive."
+    "limits": "Procedural candidates; no physical simulation or WebGL qualification. Numeric tests reported in prior comparison; not rerun by archive.",
+    "designReview": {
+      "date": "2026-12-10",
+      "scope": "direction artistique du lot, pas une décision individuelle sur chaque mesh",
+      "reason": "Simplification jugée trop poussée, perte de style et de crédibilité mécanique.",
+      "preserve": "Prototypes d'origine et candidats du lot 01 conservés sans modification.",
+      "nextDirection": {
+        "base": "Reprendre les meshes existants plutôt que reconstruire les machines avec des blocs génériques.",
+        "priorities": [
+          "Cohérence graphique avec les assets AGI-R et les planches de concept",
+          "Silhouette et crédibilité mécanique",
+          "Fonction et découpage mobile conservés",
+          "Ajouter des triangles lorsqu'ils améliorent la forme ou la lisibilité",
+          "Optimiser la topologie, les matériaux et la mutualisation sans dégrader le rendu"
+        ],
+        "triangleBudget": "Pas de réduction obligatoire par rapport à l'original ; budgets indicatifs à définir par famille et complexité.",
+        "validation": "Avant/après/cible, contrôle des poses, mesures réelles de géométrie et de ressources ; validation individuelle avant remplacement."
+      }
+    }
   },
   "truckBeta": "camion-z-beta/validation.json",
   "legacyV8": "Known broken; archived only. Use AGI-R_vehicules_V8_corrigee.html.",
