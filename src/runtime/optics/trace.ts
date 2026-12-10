@@ -1,4 +1,4 @@
-import { intersectBox } from '../../core/segment';
+import { intersectTurnedBox } from '../../core/segment';
 import { mirrorHit, type OpticalElement, type OpticalSource } from './elements';
 import { isDark, matches, multiply, type Rgb } from './spectrum';
 import { add, dot, normalize, reflect, scale, sub, type Vec3 } from './vec';
@@ -92,7 +92,7 @@ function firstHit(elements: readonly OpticalElement[], start: Vec3, direction: V
       fraction = hit.distance / reach;
       normal = hit.normal;
       offset = hit.offset;
-    } else fraction = intersectBox(start, end, element.centre, element.size);
+    } else fraction = intersectTurnedBox(start, end, element.centre, element.size, element.kind === 'blocker' ? element.yaw ?? 0 : 0);
     if (fraction !== null && fraction < (best?.fraction ?? 1)) best = { element, fraction, normal, offset };
   }
   return best;
