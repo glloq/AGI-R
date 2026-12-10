@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 78,
+  "schemaVersion": 81,
   "id": "socket-lab",
   "title": "Module et socle",
   "spawn": [0,0,1.7],

@@ -1,5 +1,57 @@
 # État du prototype AGI-R
 
+## GR-7 : traits verticaux seulement aux vrais coins (2026-12-09)
+
+- Retour de greg : des traits noirs revenaient sur les morceaux de mur autour et au-dessus d'une ouverture. Le trait vertical d'une face n'est plus tracé qu'où un mur en travers la touche (coin de la pièce, y compris un mur qui bute contre son extrémité) ; fins libres (jambages, linteau) et joints dans le même plan n'en ont plus. Calcul fait une fois à la construction du décor, pas d'angle mesuré.
+- Vérifications : unitaires en entier, lint ; navigateur ciblé (contour, plinthes du plan, Config Mesh) ; image avant/après dans Complexe.
+
+## Lot GR-6 : contour noir retirable par objet, schéma v81 (2026-12-09)
+
+- Demande de greg : le contour des objets (et des objets accrochés aux murs) doit pouvoir être désactivé pour une énigme. Champ `mesh.outline: false` (v81, migration sans changement) ; case « Contour noir » dans Config Mesh, pour les objets qui ont un contour (pas les murs ni la maçonnerie). Retire le contour et le trait du pied.
+- Le compteur de contours (`data-outline`) ne baissait jamais au retrait d'un objet de l'éditeur : corrigé (`Outlines.forget`).
+- Vérifications : typecheck, lint, unitaires en entier (3711) ; navigateur ciblé (Config Mesh dont le nouveau test, contour, cycles de salles) : 5 réussis.
+
+## Vue des collisions dans Construire (2026-12-09)
+
+- Demande de greg : un bouton de la barre du haut de la vue 3D montre ou cache les collisions, avec un code couleur pour ce qui en a, ce qui n'en a pas, et la complexité du mesh de collision.
+- Bouton « Collisions » dans les aides de la vue (après « Pièce seule ») ; même état que « Voir les collisions » de Config Mesh. Couleur de chaque objet selon le nombre de boîtes que le moteur teste pour lui (content/collision-tiers.ts) : vert 1 boîte, jaune 2 à 4, orange 5 à 12, rouge plus de 12 (un objet tourné librement compte ses tranches) ; cyan quand le robot le traverse ; gris sans collision ; déclencheurs en violet. Une légende en bas à gauche de la vue compte chaque sorte.
+- Coût : rien quand c'est éteint (le calque de debug se charge au premier affichage, une ligne par calque) ; les sortes sont calculées une fois par salle.
+- Tests : tests/collision-tiers.test.ts, tests/e2e/construire-collisions.spec.ts.
+- **Vérifications** : typecheck, lint, `vitest` en entier (3714 réussis) ; suite navigateur complète en 4 tranches sur l'état fusionné avec main (PR 54) : 384 sur 387 ; construire-vue:6 attendait l'ancien ordre de la barre (corrigé, vert), meshs-apparence:6 passe rejoué seul, `studio.spec.ts:126` échoue aussi sur main. Après fusion de main (EX-6, vue robot, 4 commits sans lien avec ce lot) : typecheck, vitest, build, budget et tests ciblés.
+
+## Vue robot : commandes chargées au premier passage (2026-12-09)
+
+Branche `claude/project-thread-3ftczm`. Réponse de greg (« 34 ok ») ; [docs/69](69-interface-vue-robot.md).
+
+- La colonne photo (déclencheur, zoom, projecteur) et le cadran de la tête quittent le départ du jeu : `robot-view-controls.ts`, chargé à la première vue robot (comme les touches PC). Les photos en haut à droite restent dans `robot-view-hud.ts` (visibles dans les deux vues).
+- **Poids** : jeu 413,1 → 411,0 ko gz ; plafond 414 → 411.
+- **Vérifications** : typecheck, lint, unitaires en entier (290 fichiers, 3 711 réussis), graphe des imports (0 cycle) ; navigateur ciblé (vue robot, capacités, capsule, optique photo, barre des capacités, conduits du plan) : 28 réussis.
+
+## Rotation libre au degré près, crans sous Maj (2026-12-09)
+
+- Réponse de greg au correctif de rotation : pendant le glisser sur le cercle Y, l'objet tourne librement au degré près ; Maj tenue le ramène aux crans du réglage Rotation. Les cercles X et Z restent au quart de tour (seule façon de coucher un objet) ; ce qui ne tourne que par quarts (mécanismes, rampes) prend le quart le plus proche. Le message rappelle « Maj : par crans ».
+- Test : tests/e2e/construire-rotation.spec.ts (angle libre vu pendant le glisser, puis 90° sous Maj, une étape d'annulation, clic = un cran).
+
+## Lot TR-8 : rambardes, cordons et mains courantes en images, rail anti-choc (2026-12-09)
+
+- Choix de greg : 8 à 10 styles de rambarde ; rail anti-choc industriel à ~30 cm le long des murs.
+- « Bordures et rambardes » propose 18 modèles dessinés (SVG, aucun rendu) : 9 rambardes (lisses, barreaux, tôle perforée, câbles tendus, vitrée, verre feuilleté, tube simple, grillage, planches) et la rambarde basse, 4 cordons (corde, sangle, double, chaîne), 3 mains courantes (ronde, carrée, double), rail anti-choc. Dans la fenêtre Tracés, le style d'une bordure se change par images (`[data-tube-styles]`), en une étape d'annulation.
+- Schéma v80 : `barrier.style` optionnel, sorte `bumper` (v79 réservé au fil Plan 2D pour `doors[].frame`), migrations identité. Le rail anti-choc est solide du sol au haut de la bande.
+- Ressources : chaque style reste dans le maillage commun des tubes (moins de 800 triangles par tronçon de test, aucun draw call en plus) ; vitres teintées par couleur de sommet. Budget du jeu 410,2 ko (plafond 411).
+- **Vérifications** : typecheck, lint, `vitest` en entier ; suite navigateur complète en 4 tranches au calme (avec la rotation libre) : 380 sur 382, `maps.spec.ts:61` et `player.spec.ts:32` passent rejoués seuls. Après fusion de main (v79, 39 commits) : `vitest` entier (3707 réussis), budget 412 ko (outil vert), navigateur ciblé sur le build (encadrements, rambardes, bordures, rotation, tubes, tracés, cartes : 20 sur 20, maps:61 rejoué seul) ; la suite complète repasse avec le lot suivant (vue des collisions).
+
+## Lots VR-1 et VR-2 : interface de la vue robot (2026-12-09)
+
+Branche `claude/project-thread-3ftczm`. Demande de greg ; étude et décisions [docs/69](69-interface-vue-robot.md).
+
+**État : implémenté et testé (unitaire, navigateur). Aspect à valider à l'œil par greg ; commandes tactiles (VR-3) à faire.**
+
+- **VR-1** : cadran de la tête en haut au centre (corps vu de dessus, cône de visée, course du mode, repère haut/bas, C / lecture / V ; la colonne « pencher » de gauche disparaît) ; zoom vertical à la place de l'anneau (glisser, molette, flèches) ; la molette zoome partout en vue robot si le zoom est accessible ; déclencheur, zoom et projecteur cachés, grisés avec cadenas ou utilisables selon la capacité du niveau (`controlPresence`, `RobotCapabilities.isDefault`) ; ligne d'état sans « Photographier » quand il n'y a pas d'appareil.
+- **VR-2** : touches PC dans les deux coins du bas en vue robot (gauche : rouler et regarder ; droite : actions permises), seulement celles que le niveau et le mode permettent ; réglage « Touches à l'écran en vue robot » dans Réglages ; module chargé à la première vue robot ; la ligne d'état passe au centre en vue robot.
+- **Rz en grand** (rappel de greg) : sous le cadran, « Rz 21° à gauche » (rotation de la tête sur le châssis) en gros, orange dès que la tête est tournée (le cône aussi) ; haut/bas et penché en petit à côté. En mode compact (tête repliée, ADR 0150) : course ±12°, C/V cachés.
+- **Poids** : +1,1 ko gz (les touches PC, 0,5 ko, sont hors du départ) ; après fusion de main (capsule CA-3, affiches EX-5 à 412,0) : 413,1 ko, plafond 412 → 414. Prochaine économie possible : charger aussi les commandes de la vue robot à la première vue robot.
+- **Vérifications** : typecheck, lint, unitaires en entier (288 fichiers, 3 700 réussis). Navigateur complet sur la branche avant la fusion de main (en plusieurs passes, la machine ayant redémarré au milieu) : tout réussi sauf 3 tests qui échouent aussi sur `main` dans cet environnement (benchmark B03/B05 : hash git court à 8 caractères ici ; Studio « modèle temporisé » et console de maintenance : délai de 30 s dépassé en rendu logiciel) ; 5 échecs de charge rejoués seuls et réussis (humeur T10, conduit de Complexe, campagne, capteur du bac à sable, câble de signal). Après la fusion de main (38 commits, mode compact) : navigateur ciblé (vue robot, capacités, capsule, barre des capacités, cartes, humeurs, disquettes photo) 24 réussis ; la suite complète tourne sur `main` dans la CI après fusion.
+
 ## Lot CA-3 : tête repliée du tank compact, sortie de la capsule façade en vue robot (2026-12-09)
 
 Branche `claude/project-thread-52t5xd`. Demande de greg ; [ADR 0150](adr/0150-tete-repliee-du-tank-compact.md), [docs/66](66-capsule-de-depart.md) § Réponses.
@@ -228,6 +280,28 @@ Branche `claude/project-thread-of3m52`. Étude et questions de retour : [docs/62
 
 
 
+## Lot EX-6 : moitié moins d'affiches sur Complexe, images AGI-R dans l'atlas (2026-12-09)
+
+Branche `claude/project-thread-p09wyg`. Détail : [docs/63 § EX-6](63-cartes-exemple.md).
+
+**État : implémenté et testé (unitaire, navigateur ciblé en rendu logiciel). Non qualifié sur matériel.**
+
+- 51 affiches (la moitié des 103 d'EX-5, charge visée pour la Qualité à 20 FPS), chacune une affiche AGI-R différente de la bibliothèque, au hasard (graine fixe).
+- L'atlas d'affiches prend les images de la bibliothèque et les textures importées, réduites à 244 px au plus (taille dans le monde), sur des pages de 16 ; un dessin par page en jeu.
+- Coût mesuré (couloir et voisines, PC modeste) : 93/100 objets dessinés, 33/40 matériaux, 16/40 textures, 27,3 Mio de textures (4 pages). Budget du jeu 411,1 ko (plafond 412).
+
+
+## Lot EX-5 : affiches sur toute la carte Complexe, atlas commun (2026-12-09)
+
+Branche `claude/project-thread-p09wyg`. Détail : [docs/63 § EX-5](63-cartes-exemple.md).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- 103 affiches sur les murs des six pièces de Complexe (215 objets ; limite d'un niveau relevée de 150 à 250, décision de greg) ; une texture, un matériau et, en jeu, un seul dessin pour toutes (atlas `SharedDecals`, règle `fixedPosters` partagée par la vue, le manifeste et l'analyse).
+- Le recensement des ressources ignore ce que le jeu ne dessine jamais (volumes, téléportations cachées, coulisses).
+- Coût mesuré (couloir et voisines, PC modeste) : +1 objet dessiné, +1 matériau, +1 texture, +5,3 Mio de mémoire de textures ; Complexe à 100 % (lampes en direct 6/6, inchangé). Budget du jeu 411,2 → 412,0 ko (plafond 412, inchangé).
+
+
 ## Lot EX-4 : les anciennes scènes quittent le Lab (2026-12-09)
 
 Branche `claude/project-thread-p09wyg`. Détail : [docs/63 § EX-4](63-cartes-exemple.md).
@@ -340,6 +414,17 @@ Branche `claude/project-thread-4ocmgm`. [docs/59](59-onglet-meshs.md), [ADR 0142
 - Onglets d'assets dans l'en-tête de Meshs (6 au plus, onglets inactifs réduits à 20 pas d'annulation et 4 Mio), icône du type (pièce, assemblage, mécanisme), boîte de confirmation de l'atelier à la fermeture d'un onglet modifié et à la suppression d'un asset ; plus de `window.confirm` dans l'atelier.
 - « Ouvrir dans Meshs » sur un objet déjà ouvert retrouve son onglet.
 - **Vérifications** : typecheck, lint, `npm test` (264 fichiers, 3 539 réussis, 2 ignorés) ; `npm run build`, `npm run budget:game` (411,7 ko, inchangé), `import-graph --check` ; navigateur ciblé (build + preview) : tous les `meshs-*`, `mesh-config`, `construire-*` (52 tests) puis `construire-inspecteur` corrigé (l'objet déjà ouvert retrouve son onglet) et `meshs-tabs` : réussis.
+
+## Plan 2D : encadrements des ouvertures (lot PL-24, schéma v79) (2026-12-09)
+
+Fiche : [docs/57](57-refonte-plan-2d.md) ; maillage : docs/61 § 7 (GR-8, `src/content/opening-frame.ts`).
+
+**État : implémenté et testé (unitaire et navigateur). Non qualifié sur matériel.**
+
+- **Schéma** : `doors[].frame` (v79, `toV79` sans changement) ; absent = sans encadrement.
+- **Plan** : `doorFrames` (floor-plan) appelle `frameFor` pour chaque ouverture encadrée (taille `crawl` autour d'un passage bas), entité `plan-frame-<porte>` de structure `lintel` ; les plinthes s'arrêtent contre son pied. L'outil Portes pose l'encadrement par défaut du type (`OPENING_FRAMES`). Liste « Encadrement » dans la barre de la porte.
+- **Tests** : 5 unitaires (`floor-plan-frames.test.ts`), 1 navigateur (`floor-plan-frames.spec.ts`).
+- **Vérifications** : typecheck, lint, `npm test` (3 693 réussis), build, budget sous 411 ko ; navigateur complet en 16 tranches à 2 navigateurs. Échouent aussi sur main en local : `game-export:6`, `meshs-apparence:6`, `studio:126`. Passés rejoués seuls : `floor-plan-portals:116`, `loading:178`, `meshs-edges:588`, `resource-monitor:96`, `robot-gestures:236`.
 
 ## Plan 2D : plinthes regroupées par pièce (lot PL-17c) (2026-12-09)
 

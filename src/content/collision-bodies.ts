@@ -103,7 +103,7 @@ export function worldBox(entity: Pick<Entity, 'position' | 'size' | 'angle'>): {
 
 /**
  * The boxes of the solid pipes of a level (v61, docs/55 § 8.3), as bodies: solid, never moving,
- * each with the id of its pipe. They are not entities of the room: they use none of its 150
+ * each with the id of its pipe. They are not entities of the room: they use none of its 250
  * objects, and nothing of the logic reads them.
  */
 export function routeBodies(room: Pick<Room, 'routes'>): Entity[] {

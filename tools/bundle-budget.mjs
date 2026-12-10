@@ -29,6 +29,13 @@ const DIST = 'dist';
  * 410 → 411: main at 410.1 after PR 40; lot OP-5 (docs/61), each view built in its profile, the editor's reflections
  *   after its first frame (410.3), GR-7 (ink in the corners of the rooms and under the ceiling) measured with it (410.6).
  * 411 → 412: ADR 0150 (folded head of the compact tank, robot view out of a front-opening start capsule; 411.2 measured).
+ * Lot EX-5 (docs/63), shared poster atlas and fixed posters merged in one draw call, measured with it (412.0), ceiling unchanged.
+ * 412 → 414: lots VR-1 and VR-2 (docs/69), head dial, vertical zoom, controls shown by the level's
+ *   capabilities (+1.1; the PC keys of the robot view load on demand, 0.5 ko out of the start); 413.1 measured
+ *   with EX-5.
+ * 414 → 411: the robot view controls (photo column, head dial) load at the first robot view (411.0 measured).
+ * 411 → 412: lot EX-6 (docs/63), pictures of the library and imported ones in the poster atlas, reduced to
+ *   their size in the world, on pages of 16 (411.1 measured).
  */
 export const GAME_BUDGET = { target: 350, ceiling: 412 };
 

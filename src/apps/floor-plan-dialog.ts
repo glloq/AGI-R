@@ -1,5 +1,6 @@
 import { levelPaletteFields } from './palette-fields';
-import { applyRoomTheme, checkFloorPlan, DOOR_LOOK_SPECS, editLamp, LAMP_LOOK_SPECS, planLamps, restyleDoor, roomLampLook, doorPlacement, floorPlanEntities, leadsNowhere, MAX_STRUCTURE, movePartition, movePillar, moveRoom, moveWall, OPENING_DEFAULTS, partitionBoxes, partitionRoom, planBounds, planSegments, roomAt, roomLights, roomHeight, ROOM_HEIGHTS, roomRaise, ROOM_RAISES, roomRects, ROOM_LIGHT_MODES, type RoomLightMode, SKIRTING_STYLES, type SkirtingStyle, withRoomHeight, withRoomRaise, singleRoomPlan, slideOpening, wallAt, type DoorLook, type LampLook, type OpeningKind, type PillarShape, type RoomTheme, type WallRun } from '../content/floor-plan';
+import { FRAME_STYLES } from '../content/opening-frame';
+import { applyRoomTheme, checkFloorPlan, DOOR_LOOK_SPECS, editLamp, LAMP_LOOK_SPECS, planLamps, restyleDoor, roomLampLook, doorPlacement, floorPlanEntities, leadsNowhere, MAX_STRUCTURE, movePartition, movePillar, moveRoom, moveWall, OPENING_DEFAULTS, partitionBoxes, partitionRoom, planBounds, planSegments, roomAt, roomLights, roomHeight, ROOM_HEIGHTS, roomRaise, ROOM_RAISES, roomRects, ROOM_LIGHT_MODES, type RoomLightMode, type DoorFrame, SKIRTING_STYLES, type SkirtingStyle, withRoomHeight, withRoomRaise, singleRoomPlan, slideOpening, wallAt, type DoorLook, type LampLook, type OpeningKind, type PillarShape, type RoomTheme, type WallRun } from '../content/floor-plan';
 import { clampDuctHeight, ductClimbs, DUCT_FIT_TEXT, DUCT_LEVELS, ductElevation, ductFit, ductLevels, junctionAt, ductFootprint, ductHeight, ductLook, DUCT_ELEVATIONS, DUCT_LOOKS, type DuctLook, portalArrow, portalPlacement } from '../content/floor-plan-ducts';
 import { interpretDuct, interpretPartition, interpretPolygon, interpretStroke, mergeRooms, nextId, setDuctLayout, type Stroke, placeLamp } from '../content/floor-plan-ops';
 import type { PlanElement } from '../content/floor-plan-element';
@@ -927,7 +928,18 @@ export function mountFloorPlan(host: HTMLElement, actions: {
         input.onchange = () => { if (Number.isFinite(input.valueAsNumber)) change({ ...plan, doors: plan.doors.map(item => item === opening ? { ...item, [field]: input.valueAsNumber } : item) }); };
         return el('label', {}, label, input);
       };
-      context.append(kind.element, number('width', 'Largeur', 0.4), number('height', 'Hauteur', 0.4));
+      // Frame round the opening (GR-8): none, or a style; a low passage gets the small one.
+      const frame = el('select', { ariaLabel: 'Encadrement', title: 'Encadrement de l’ouverture : jambages et tête, à la taille d’une porte (plus fin autour d’un passage bas)' });
+      frame.dataset.planDoorFrame = '';
+      frame.append(new Option('Sans encadrement', 'none'), ...Object.entries(FRAME_STYLES).map(([value, spec]) => new Option(`Encadrement ${spec.label.toLowerCase()}`, value)));
+      frame.value = opening.frame ?? 'none';
+      frame.onchange = () => change({ ...plan, doors: plan.doors.map(item => {
+        if (item !== opening) return item;
+        const next: typeof item = { ...item, frame: frame.value as DoorFrame };
+        if (next.frame === 'none') delete next.frame;
+        return next;
+      }) });
+      context.append(kind.element, number('width', 'Largeur', 0.4), number('height', 'Hauteur', 0.4), frame);
       if ((LEAF_KINDS.includes(opening.kind) || opening.kind === 'crawl') && leadsNowhere(plan, opening)) {
         const crawl = opening.kind === 'crawl';
         const note = el('span', { className: 'floor-plan-note', title: crawl

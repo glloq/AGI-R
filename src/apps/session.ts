@@ -40,7 +40,8 @@ import { View, type EditLight } from '../rendering/view';
 import type { DebugLayers } from '../rendering/debug-layers';
 import { metricsLine, statusLine } from './session-hud';
 import { capturePhoto } from './session-photo';
-import { LENS, mountRobotViewHud } from './robot-view-hud';
+import { controlPresence, LENS, mountRobotViewHud } from './robot-view-hud';
+import type { mountKeyHints } from './key-hints-hud';
 import { mountCapabilityHud } from './capability-hud';
 import { mountRobotModeHud } from './robot-mode-hud';
 import { robotModeRefusal, type RobotModeId } from '../content/robot-modes';
@@ -199,6 +200,10 @@ export function startSession(
   // Robot view controls and the two photo slots (last photo, photo memory).
   const pictures = { last: '', memory: '', lastRevision: -1, memoryCanvas: undefined as HTMLCanvasElement | undefined };
   const announcementHud = mountAnnouncementHud(host);
+  // PC keys of the robot view: loaded at the first robot view, then written when their list changes.
+  let keyHintsHud: ReturnType<typeof mountKeyHints> | undefined;
+  let keyHintsLoading = false;
+  let keyHintsKey = '';
   const robotHud = mountRobotViewHud(host, {
     shoot: () => { if (firstPerson && readyToSimulate() && !paused && allowed('camera')) capturePending = true; },
     zoom: fov => { if (allowed('zoom')) viewZoom = clamp(fov, LENS.min, LENS.max); },
@@ -217,7 +222,7 @@ export function startSession(
       // Only the choice of floppy: a blank one has no photo to project yet (the change is all or nothing).
       if (next) queue.push({ type: 'projector', disk: next });
     },
-  });
+  }, () => wake());
   // Jump charge gauge: shown while Space is held.
   const chargeGauge = Object.assign(document.createElement('span'), { className: 'jump-charge', hidden: true });
   chargeGauge.setAttribute('aria-hidden', 'true');
@@ -634,6 +639,8 @@ export function startSession(
     expose('capabilities', capabilityHud.describe());
   });
   /** In use on the session's side; `flush` delivers the changes at once (an input, not a tick). */
+  /** How a capability's control shows in the robot view (hidden, locked or usable). */
+  const presence = (id: CapabilityId) => controlPresence(capabilities.status(id), capabilities.isKnown(id), capabilities.isDefault(id));
   function presentActivity(flush = true) {
     capabilities.setActive('camera', firstPerson);
     capabilities.setActive('zoom', binoculars || (firstPerson && viewZoom < DEFAULT_VIEW_ZOOM));
@@ -1198,14 +1205,35 @@ export function startSession(
       robotHud.update({
         firstPerson, frame: photoFrame(size.width, size.height), zoom: viewZoom, projecting: projector.on,
         last: pictures.last || undefined, memory: pictures.memory || undefined, selected: photo.selected,
-        canMemorize: projector.canMemorize, roll: world.body.aim[2], keystone: projector.keystone, flip: projector.flip,
+        canMemorize: projector.canMemorize, keystone: projector.keystone, flip: projector.flip,
         disk: activeDisk ? {
           label: world.room.entities.find(entity => entity.id === activeDisk)?.label ?? activeDisk,
           index: projector.carriedDisks.indexOf(activeDisk), count: projector.carriedDisks.length, protected: !projector.canMemorize,
         } : undefined,
         undo: { last: projector.last?.previous !== undefined, memory: projector.memory?.previous !== undefined && projector.canMemorize },
-        camera: world.can('camera'), zoomable: world.can('zoom'), projector: world.can('projector'),
+        camera: presence('camera'), zoomable: presence('zoom'), projector: presence('projector'),
+        aim: world.body.aim, limits: ROBOT_MODES[world.body.mode].aim,
       });
+      // The PC keys in the lower corners (robot view): rebuilt only when what they list changes.
+      const mode = ROBOT_MODES[world.body.mode];
+      const hintSource = {
+        modes: world.robotModes.length > 1, neck: mode.neck.min !== mode.neck.max, turn: mode.aim.yaw > 0, lean: mode.aim.roll > 0,
+        can: (id: CapabilityId) => presence(id) === 'ready', photo: Boolean(pictures.last || pictures.memory),
+      };
+      const hintKey = firstPerson ? [hintSource.modes, hintSource.neck, hintSource.turn, hintSource.lean, hintSource.photo, ...(['camera', 'zoom', 'projector', 'lamp', 'gripper', 'notebook'] as const).map(hintSource.can)].map(Number).join('') : '';
+      if (firstPerson && !keyHintsHud && !keyHintsLoading) {
+        keyHintsLoading = true;
+        void import('./key-hints-hud').then(module => {
+          if (signal.aborted) return;
+          keyHintsHud = module.mountKeyHints(host);
+          keyHintsKey = '-';
+          wake();
+        }, () => { keyHintsLoading = false; });
+      }
+      if (keyHintsHud && hintKey !== keyHintsKey) {
+        keyHintsKey = hintKey;
+        keyHintsHud.update(firstPerson, hintSource);
+      }
       exposeNumbers('projectionAdjust', () => `${projector.keystone.join(',')}|${projector.flip.map(Number).join('')}`, ...projector.keystone, ...projector.flip.map(Number));
       const nextFrame = firstPerson ? `${size.width}x${size.height}` : '';
       if (nextFrame !== frameKey) {
@@ -1440,7 +1468,12 @@ export function startSession(
     queue.push({ type: 'lamp' });
   }, { signal });
   canvas.addEventListener('wheel', event => {
-    if (firstPerson) return;
+    if (firstPerson) {
+      // Robot view: the wheel zooms the lens, anywhere on the view (silent when there is no zoom).
+      event.preventDefault();
+      if (presence('zoom') === 'ready') viewZoom = clamp(viewZoom + Math.sign(event.deltaY) * 3, LENS.min, LENS.max);
+      return;
+    }
     event.preventDefault();
     if (binoculars) zoom = Math.max(12, Math.min(38, zoom + Math.sign(event.deltaY) * 2));
     // Editor: zoom in proportion to the distance, so far and near views both react.
@@ -1681,6 +1714,7 @@ export function startSession(
       clearTimeout(pivotTimer);
       photo.dropPending();
       robotHud.dispose();
+      keyHintsHud?.dispose();
       stopCapabilities();
       capabilityHud.dispose();
       modeHud.dispose();

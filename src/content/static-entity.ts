@@ -8,3 +8,37 @@ import type { Entity } from './room';
 export function staticEntity(entity: Pick<Entity, 'mechanism' | 'grippable' | 'angle'>) {
   return !entity.mechanism && !entity.grippable && !entity.angle;
 }
+
+/**
+ * A plain poster: a bundled artwork or a picture (bundled or imported), always shown, that
+ * neither glows (clue) nor serves as a projection screen. Such posters share the pages of one
+ * picture atlas, each picture reduced to its size in the world.
+ */
+export function atlasPoster(entity: Pick<Entity, 'mechanism'>) {
+  const marking = entity.mechanism;
+  return marking?.type === 'decal' && (marking.content === 'artwork' ? marking.artwork !== undefined : marking.content === 'texture' && marking.texture !== undefined)
+    && marking.reveal === 'always' && !marking.clue && !marking.match;
+}
+
+/**
+ * The plain posters that never change: not turned, not hidden backstage, and named nowhere else
+ * in the room (no link, reaction, animation, printer or logic can show, hide or move them). The
+ * game merges them like static props, all in one draw call; the manifest and the resource
+ * analysis count them with this same rule.
+ */
+export function fixedPosters(room: { readonly entities: readonly Entity[] }): ReadonlySet<string> {
+  const candidates = room.entities.filter(entity => atlasPoster(entity) && !entity.angle && !entity.grippable && !entity.backstage && !entity.tilt);
+  if (!candidates.length) return new Set();
+  const named = new Set<string>();
+  const walk = (value: unknown) => {
+    if (typeof value === 'string') named.add(value);
+    else if (Array.isArray(value)) for (const item of value) walk(item);
+    else if (value && typeof value === 'object') for (const item of Object.values(value)) walk(item);
+  };
+  for (const [key, value] of Object.entries(room)) {
+    if (key !== 'entities') walk(value);
+  }
+  // Other entities may name one (a printer's sheet, a mirror's target…); an entity's own id is not a mention.
+  for (const entity of room.entities) for (const [key, value] of Object.entries(entity)) if (key !== 'id') walk(value);
+  return new Set(candidates.filter(entity => !named.has(entity.id)).map(entity => entity.id));
+}

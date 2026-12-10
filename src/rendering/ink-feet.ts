@@ -102,9 +102,9 @@ export function shellOf(entities: readonly ShellEntity[]): ShellBox[] {
  * The edge ink of a flat wall face (lot GR-7): `positions` in world coordinates (x, y, z per
  * vertex), its outward normal. Returns the y, z, w of `agiFoot` per vertex (see {@link FOOT}).
  *
- * Its ends are where it is seen to end: a wall across one end hides it up to its own side (the
- * line is drawn in the corner of the room), a wall going on in the same plane continues it (no
- * line at the joint of two segments), nothing there leaves the end free (the jamb of an opening).
+ * Its ends are where it is seen to end: a wall across one end hides it up to its own side, and
+ * the line is drawn there, in the corner of the room. A wall going on in the same plane and a
+ * free end (the side of an opening, a piece over a doorway) take no vertical line.
  */
 export function rimOf(positions: readonly number[], normal: readonly number[], shell: readonly ShellBox[]): number[] {
   const count = positions.length / 3;
@@ -133,25 +133,33 @@ export function rimOf(positions: readonly number[], normal: readonly number[], s
       return [Math.min(one, two), Math.max(one, two)] as const;
     };
     const tall = (box: ShellBox) => box.min[1]! <= low + EPS && box.max[1]! >= top - EPS;
-    // A box standing in front of the face, through its plane, hides the face where it stands.
+    // A box standing in front of the face, through its plane, hides the face where it stands:
+    // the face's end is a corner of the room there. Only such a corner takes a vertical line
+    // (greg, 2026-12-09): a free end (the side of an opening, a piece over a doorway) and a wall
+    // going on in the same plane take none. The walls of the plan meet at right angles: a wall
+    // across the face is one turned by more than 20°, found once when the decor is built.
+    let cornerStart = false;
+    let cornerEnd = false;
     for (let moved = true; moved && start < end;) {
       moved = false;
       for (const box of shell) {
         const [near, far] = reach(box);
         if (!(near < EPS && far > EPS) || !tall(box)) continue;
         const from = box.min[along]!, to = box.max[along]!;
-        if (from <= start + EPS && to > start + EPS) { start = to; moved = true; }
-        if (to >= end - EPS && from < end - EPS) { end = from; moved = true; }
+        // A wall butting on the end (touching it from beyond) makes the corner as well.
+        if (from <= start + EPS && to >= start - EPS) {
+          cornerStart = true;
+          if (to > start + EPS) { start = to; moved = true; }
+        }
+        if (to >= end - EPS && from <= end + EPS) {
+          cornerEnd = true;
+          if (from < end - EPS) { end = from; moved = true; }
+        }
       }
     }
     if (start >= end - EPS) return out;
-    // A box behind the same plane, going on from an end, continues the face: no line there.
-    for (const box of shell) {
-      const [, far] = reach(box);
-      if (Math.abs(far) > EPS || !tall(box)) continue;
-      if (start !== undefined && Math.abs(box.max[along]! - start) < EPS && box.min[along]! < start - EPS) start = undefined;
-      if (end !== undefined && Math.abs(box.min[along]! - end) < EPS && box.max[along]! > end + EPS) end = undefined;
-    }
+    if (!cornerStart) start = undefined;
+    if (!cornerEnd) end = undefined;
   }
   for (let i = 0; i < count; i++) {
     const t = positions[i * 3 + along]!;

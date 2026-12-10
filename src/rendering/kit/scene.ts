@@ -8,7 +8,7 @@ import { localSize, orientationMatrix, visualQuarterTurns } from '../../content/
 import { type FacePatch } from '../surfaces/geometry';
 import { surfacePatches } from '../surfaces/patches';
 import { SurfaceLibrary } from '../surfaces/library';
-import { buildDecal } from '../surfaces/decal';
+import { atlasDecal, buildDecal, SharedDecals } from '../surfaces/decal';
 import { staticEntity } from '../../content/static-entity';
 import { mechanismTraits } from '../../content/mechanism-traits';
 import { operated, type Entity } from '../../content/room';
@@ -137,6 +137,8 @@ class BatchBuffer {
   }
 }
 
+const WHITE = [1, 1, 1];
+
 const linear = (hex: string, factor = 1) => {
   const color = new Color(hex);
   return [color.r * factor, color.g * factor, color.b * factor];
@@ -167,6 +169,8 @@ export class KitLibrary {
   private readonly stateMaterials = new Map<string, MeshStandardMaterial>();
   private nightGlow = 0;
   private readonly owned = new Set<{ dispose(): void }>();
+  /** Identical bundled displays share one picture and one material. */
+  private readonly decals = new SharedDecals();
   /** Resources that belong to one instance only (markings): freed when that instance is released. */
   private readonly perObject = new Map<Object3D, readonly { dispose(): void }[]>();
   private finishMaterial?: MeshStandardMaterial;
@@ -202,6 +206,9 @@ export class KitLibrary {
     patchFeet(this.bodyMaterial);
     if (surfaceLibrary) this.owned.add(surfaceLibrary);
   }
+
+  /** Hands an imported picture to the poster atlas once loaded. */
+  private readonly draw = (id: string, use: (image: CanvasImageSource) => void) => this.surfaces.draw(id, use);
 
   private get surfaces() {
     if (!this.surfaceLibrary) {
@@ -307,7 +314,7 @@ export class KitLibrary {
   /** A dynamic kit visual for one entity, plus the indicator switch when it carries a clue. */
   instantiate(entity: Entity): { object: Object3D; indicator?: Indicator } {
     if (entity.mechanism?.type === 'decal') {
-      const { mesh, resources } = buildDecal(entity, id => this.surfaces.texture(id));
+      const { mesh, resources } = buildDecal(entity, id => this.surfaces.texture(id), this.decals, this.draw);
       for (const resource of resources) this.owned.add(resource);
       const group = new Group();
       group.name = entity.id;
@@ -378,7 +385,32 @@ export class KitLibrary {
       return buffer;
     };
     const built = new Map<string, BufferGeometry[]>();
+    const meshes: Mesh[] = [];
+    // Fixed posters (view.ts): one batch per page of the shared atlas, never outlined.
+    const posters = new Map<Material, BatchBuffer>();
     for (const entity of entities) {
+      const poster = entity.mechanism?.type === 'decal' ? atlasDecal(entity, this.decals, this.draw) : undefined;
+      if (!poster) continue;
+      let buffer = posters.get(poster.material);
+      if (!buffer) posters.set(poster.material, buffer = new BatchBuffer());
+      // The batch is a triangle soup: the indexed plane is unrolled first.
+      const soup = poster.geometry.toNonIndexed();
+      buffer.append(soup, entity.position, WHITE);
+      soup.dispose();
+      poster.geometry.dispose();
+    }
+    for (const [material, buffer] of posters) {
+      const geometry = buffer.geometry()!;
+      const mesh = new Mesh(geometry, material);
+      mesh.name = 'static-posters';
+      mesh.receiveShadow = true;
+      mesh.renderOrder = 1;
+      mesh.userData[NO_OUTLINE] = true;
+      this.owned.add(geometry);
+      meshes.push(mesh);
+    }
+    for (const entity of entities) {
+      if (entity.mechanism?.type === 'decal') continue;
       // Shadow roles split the batches: one more draw call only where an author asked for it.
       const cast = `${castsShadow(entity) ? 'cast' : 'none'}${receivesShadow(entity) ? '' : '-unlit'}`;
       // The shell of the room (walls, floors, ceilings) gets no ink outline: its batches stay apart.
@@ -414,7 +446,6 @@ export class KitLibrary {
       }
     }
     for (const geometries of built.values()) for (const geometry of geometries) geometry.dispose();
-    const meshes: Mesh[] = [];
     for (const [key, buffer] of batches) {
       const geometry = buffer.geometry(grid);
       if (!geometry) continue;
@@ -448,6 +479,7 @@ export class KitLibrary {
     mesh.removeFromParent();
     mesh.geometry.dispose();
     this.owned.delete(mesh.geometry);
+    this.releaseInstance(mesh);
   }
 
   /** Number of distinct cached geometries (diagnostics). */
@@ -456,6 +488,7 @@ export class KitLibrary {
   }
 
   dispose() {
+    this.decals.dispose();
     for (const resource of this.owned) resource.dispose();
     this.owned.clear();
     this.perObject.clear();
