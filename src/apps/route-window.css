@@ -14,7 +14,7 @@
 .route-methods button { height: 28px; margin: 0; padding: 0 4px; font-size: 12px; }
 .route-assets button[aria-pressed="true"], .route-methods button[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
 .route-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
-.route-presets button { display: flex; align-items: center; gap: 6px; height: 28px; margin: 0; padding: 0 6px; text-align: left; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.route-presets button { display: flex; align-items: center; gap: 5px; height: 24px; margin: 0; padding: 0 6px; text-align: left; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .route-presets button[aria-pressed="true"] { border-color: #d7a464; box-shadow: inset 0 0 0 1px #d7a464; }
 .route-swatch { flex: none; width: 14px; height: 14px; border-radius: 3px; border: 1px solid rgba(255, 255, 255, .35); background: var(--swatch); }
 .route-swatch[data-hazard] { background: repeating-linear-gradient(45deg, #f2c230 0 4px, #111 4px 8px); }
@@ -36,18 +36,31 @@
 .route-settings .line-bar-title { flex-basis: 100%; }
 /* The catalogue's « Tracés » part (lot TR-5, docs/67): tool cards, models, routes of the room. */
 .route-side { display: flex; flex-direction: column; gap: 10px; }
+.route-side-top { display: flex; gap: 8px; align-items: flex-start; }
 .route-side h4 { margin: 0 0 4px; font-size: 12px; color: #b8c7d1; }
-.route-tool-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.route-tool-card { min-height: 78px; justify-content: center; display: flex; flex-direction: column; align-items: center; gap: 3px; height: auto; margin: 0; padding: 6px 4px 5px; font-size: 12px; line-height: 1.15; text-align: center; }
-.route-tool-card:last-child { grid-column: 1 / -1; }
-.route-tool-picture { width: 72px; height: 44px; border-radius: 4px; background: #1a2a33; }
-.route-tool-card[aria-pressed="true"] { border-color: #d7a464; box-shadow: inset 0 0 0 1px #d7a464; color: #f3d6a8; font-weight: 700; }
-.route-list ul { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow: auto; }
+/* Lot TR-11 (greg 2026-12-10): a rail of small icons, then the family shown. */
+.route-rail { flex: none; display: flex; flex-direction: column; gap: 4px; padding-right: 6px; border-right: 1px solid rgba(255, 255, 255, .1); }
+.route-rail-button { display: grid; place-items: center; width: 36px; height: 30px; margin: 0; padding: 0; }
+.route-rail-button .route-tool-picture { width: 30px; height: 19px; border-radius: 2px; }
+.route-rail-button[aria-pressed="true"] { border-color: #d7a464; box-shadow: inset 0 0 0 1px #d7a464; background: rgba(215, 164, 100, .18); }
+.route-rail-sep { width: 26px; margin: 2px auto; border: 0; border-top: 1px solid rgba(255, 255, 255, .15); }
+.route-rail-soon { opacity: .35; cursor: default; }
+.route-list-group { margin-top: 4px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: #8fa2ad; }
+.route-side-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.route-family { margin: 0; font-size: 14px; color: #f3d6a8; }
+.route-free { display: flex; gap: 4px; }
+.route-free button { flex: 1; height: 28px; margin: 0; padding: 0 6px; font-size: 12px; white-space: nowrap; }
+.route-free button[data-route-free="draw"] { flex: 1.4; }
+.route-free button[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
+.route-group { grid-column: 1 / -1; margin: 4px 0 0; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: #8fa2ad; }
+.route-help > summary { cursor: pointer; font-size: 12px; color: #b8c7d1; }
+.route-help[hidden] { display: none; }
+.route-list ul { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 420px; overflow: auto; }
 .route-list li { display: flex; gap: 2px; }
 .route-list li[aria-current="true"] .route-item { border-color: #d7a464; }
 .route-list .route-item .icon { flex: none; width: 15px; height: 15px; opacity: .8; }
 .route-item-name { overflow: hidden; text-overflow: ellipsis; }
-.route-list .route-item { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 26px; margin: 0; padding: 0 6px; text-align: left; font-size: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.route-list .route-item { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 24px; margin: 0; padding: 0 6px; text-align: left; font-size: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .route-list button.has-icon { display: grid; place-items: center; width: 28px; height: 26px; margin: 0; padding: 0; }
 .route-empty { opacity: .7; font-style: italic; }
 .route-message[data-kind="info"] { border-left-color: #6fd3a8; background: #15291f; color: #d6f5e6; }
@@ -76,7 +89,7 @@
 /* Barrier and glow models as pictures of their style (lot TR-8, docs/67). */
 .route-presets.route-presets-pictures { grid-template-columns: repeat(3, 1fr); }
 .route-presets-pictures button { flex-direction: column; justify-content: center; gap: 2px; height: auto; padding: 4px 2px 3px; white-space: normal; text-align: center; font-size: 11px; line-height: 1.1; }
-.route-presets-pictures .style-picture { width: 56px; height: 34px; border-radius: 3px; }
+.route-presets-pictures .style-picture { width: 44px; height: 26px; border-radius: 3px; }
 .route-preset-name { overflow: hidden; text-overflow: ellipsis; }
 .tube-styles { display: inline-flex; flex-wrap: wrap; gap: 3px; flex-basis: 100%; }
 .tube-styles:empty, .tube-styles[hidden] { display: none; }

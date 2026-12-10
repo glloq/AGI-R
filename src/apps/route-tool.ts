@@ -59,6 +59,18 @@ const TOOL_PICTURES: Record<RouteAsset, string> = {
   barrier: svg('<path d="M4 40 H68" stroke="#33454f" stroke-width="3"/><path d="M8 12 V40 M26 12 V40 M44 12 V40 M62 12 V40" stroke="#c9d1d6" stroke-width="2.6"/><path d="M6 12 H66 M6 24 H66" stroke="#c9d1d6" stroke-width="2.6"/><path d="M8 32 Q17 38 26 32" fill="none" stroke="#c8473d" stroke-width="2"/>'),
   glow: svg('<rect x="2" y="2" width="68" height="40" rx="4" fill="#0f1a20"/><path d="M6 36 H66" stroke="#33454f" stroke-width="2"/><g fill="#ffd9a0"><circle cx="10" cy="32" r="2.4"/><circle cx="24" cy="32" r="2.4"/><circle cx="38" cy="32" r="2.4"/><circle cx="52" cy="32" r="2.4"/><circle cx="66" cy="32" r="2.4"/></g><g fill="#ffd9a0" opacity=".22"><circle cx="10" cy="32" r="6"/><circle cx="24" cy="32" r="6"/><circle cx="38" cy="32" r="6"/><circle cx="52" cy="32" r="6"/><circle cx="66" cy="32" r="6"/></g><path d="M6 12 H66" stroke="#7fd3ff" stroke-width="3"/><path d="M6 12 H66" stroke="#7fd3ff" stroke-width="9" opacity=".18"/>'),
 };
+/**
+ * Families to come in the same rail (greg 2026-12-10, docs/67 CO-1 to CO-9): shown greyed, not usable yet.
+ */
+const g = (body: string) => svg(`<g fill="none" stroke="#c9d1d6" stroke-width="3" stroke-linejoin="round">${body}</g>`);
+const SOON: readonly (readonly [string, string])[] = [
+  ['Affiches et papiers', g('<rect x="22" y="4" width="28" height="36"/><path d="M28 14 H44 M28 22 H44 M28 30 H38"/>')],
+  ['Écrans et machines', g('<rect x="14" y="6" width="44" height="26" rx="2"/><path d="M28 38 H44 M36 32 V38"/>')],
+  ['Haut-parleurs', g('<path d="M16 16 H26 L38 6 V38 L26 28 H16 Z"/><path d="M46 14 Q54 22 46 30"/>')],
+  ['Caméras', g('<rect x="12" y="14" width="34" height="18" rx="2"/><path d="M46 20 L60 13 V33 L46 26"/>')],
+  ['Objets à collecter', g('<path d="M22 16 H50 L46 40 H26 Z"/><path d="M28 16 V12 A8 8 0 0 1 44 12 V16"/>')],
+  ['Plateformes', g('<rect x="8" y="24" width="56" height="8"/><path d="M16 24 V14 H56 V24"/>')],
+];
 /** A sentence for each rule, in the steps of « Relier deux objets ». */
 const RULE_TEXT = (rule: ConnectRule) => rule.kind === 'floor' ? 'au sol, à angle droit, depuis le flanc qui fait face'
   : rule.kind === 'top' ? 'du dessus de l’un au dessus de l’autre'
@@ -146,7 +158,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
       <button type="button" data-route-method="draw" title="Un clic par point, sur le sol, un mur ou un objet">Point par point</button>
       <button type="button" data-route-method="connect" title="Deux clics sur deux objets : le tracé se pose selon la règle du modèle">Relier deux objets</button>
     </div>
-    <ol class="route-steps" data-route-steps></ol>
+    <details class="route-help" data-route-help><summary title="Les étapes du tracé en cours">? Étapes</summary><ol class="route-steps" data-route-steps></ol></details>
     <div class="route-actions">
       <button type="button" data-route-finish title="Terminer le tracé (Entrée ou double-clic)">✓ Terminer</button>
       <button type="button" data-route-back title="Retirer le dernier point (Retour arrière)">↶ Dernier point</button>
@@ -162,10 +174,20 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
   const side = document.createElement('div');
   side.className = 'route-side';
   side.dataset.routeSide = '';
+  // Lot TR-11 (greg 2026-12-10): a rail of small tool icons on the left, room for the families to
+  // come; on its right the family, its free drawing, its models and the routes of the room.
   side.innerHTML = `
-    <div class="route-tool-cards" role="group" aria-label="Outils de tracé">${ASSETS.map(([asset]) =>
-      `<button type="button" class="route-tool-card" data-route-tool="${asset}" title="${TOOL_NAMES[asset]} : ${TOOL_HELP[asset]}">${TOOL_PICTURES[asset]}<span>${TOOL_NAMES[asset]}</span></button>`).join('')}</div>
-    <section class="route-models"><h4 data-route-models-title>Modèles</h4><div class="route-presets" role="group" aria-label="Modèle" data-route-presets></div></section>
+    <div class="route-side-top"><div class="route-rail" role="group" aria-label="Outils de tracé">${ASSETS.map(([asset]) =>
+      `<button type="button" class="route-rail-button" data-route-tool="${asset}" aria-label="${TOOL_NAMES[asset]}" title="${TOOL_NAMES[asset]} : ${TOOL_HELP[asset]}">${TOOL_PICTURES[asset]}</button>`).join('')}
+      <hr class="route-rail-sep">${SOON.map(([name, picture]) => `<button type="button" class="route-rail-button route-rail-soon" data-route-soon disabled aria-label="${name} (bientôt)" title="Bientôt : ${name}">${picture}</button>`).join('')}</div>
+    <div class="route-side-main">
+      <h3 class="route-family" data-route-family></h3>
+      <div class="route-free" role="group" aria-label="Tracer sans modèle">
+        <button type="button" data-route-free="draw" title="Tracé libre : un clic par point, avec les derniers réglages de cet outil ; tout se règle ensuite dans la fenêtre">✎ Tracé libre</button>
+        <button type="button" data-route-free="connect" title="Relier deux objets : deux clics, le tracé se pose selon la règle du modèle">⟷ Relier</button>
+      </div>
+      <section class="route-models"><h4 data-route-models-title>Modèles</h4><div class="route-presets" role="group" aria-label="Modèle" data-route-presets></div></section>
+    </div></div>
     <section class="route-list"><h4 data-route-list-title>Tracés de la salle</h4><ul data-route-list></ul></section>`;
   const sq = <T extends Element>(selector: string) => side.querySelector<T>(selector)!;
   /** The model last used of each tool, or its first. */
@@ -178,6 +200,11 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     const chosen = button.dataset.routeTool as RouteAsset;
     if (!active) return draw(chosen);
     switchTo(profileOf(chosen));
+  };
+  // « Tracé libre » and « Relier » (lot TR-11): the tool shown, with its last settings, in that method.
+  for (const button of side.querySelectorAll<HTMLButtonElement>('[data-route-free]')) button.onclick = () => {
+    if (!active) draw(asset());
+    win.body.querySelector<HTMLButtonElement>(`[data-route-method="${button.dataset.routeFree}"]`)?.click();
   };
   const presetBox = sq<HTMLElement>('[data-route-presets]');
   const steps = q<HTMLOListElement>('[data-route-steps]');
@@ -192,6 +219,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
   const listTitle = sq<HTMLElement>('[data-route-list-title]');
   const list = sq<HTMLUListElement>('[data-route-list]');
   const modelsTitle = sq<HTMLElement>('[data-route-models-title]');
+  const familyTitle = sq<HTMLElement>('[data-route-family]');
   const toolName = q<HTMLElement>('[data-route-tool-name]');
 
   // The window shows itself again whenever a tool's state changes; at most once per frame.
@@ -348,12 +376,16 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
       && (item.asset !== 'pipe' && item.asset !== 'barrier' || Boolean(shownSettings.solid) === Boolean((item.settings as { solid?: boolean }).solid))
       && (item.asset !== 'barrier' || shownSettings.style === (item.settings as { style?: string }).style);
     };
-    modelsTitle.textContent = `Modèles · ${TOOL_NAMES[shownAsset]}`;
+    familyTitle.textContent = TOOL_NAMES[shownAsset];
+    modelsTitle.textContent = 'Modèles';
+    for (const button of side.querySelectorAll<HTMLButtonElement>('[data-route-free]')) button.setAttribute('aria-pressed', String(active && button.dataset.routeFree === method));
     // Barriers and glows as pictures of their style (lot TR-8); the others as a colour swatch.
     const pictured = shownAsset === 'barrier' || shownAsset === 'glow';
     presetBox.classList.toggle('route-presets-pictures', pictured);
     const shownPresets: readonly RoutePreset[] = shownAsset === 'marking' ? [...ROUTE_PRESETS.marking, ...PAINT_PRESETS] : ROUTE_PRESETS[shownAsset];
-    presetBox.innerHTML = shownPresets.map(item => `<button type="button" data-route-preset="${item.id}" data-catalog-route="${item.asset}:${item.id}" aria-pressed="${matches(item)}" title="${item.label} : ${item.help}">
+    // Marking in two groups (lot TR-11): on the floor, then on the walls and ceiling.
+    const groupOf = (item: RoutePreset, index: number) => shownAsset !== 'marking' ? '' : index === 0 ? '<h5 class="route-group">Au sol</h5>' : item.asset === 'barrier' && shownPresets[index - 1]!.asset !== 'barrier' ? '<h5 class="route-group">Murs et plafond</h5>' : '';
+    presetBox.innerHTML = shownPresets.map((item, index) => `${groupOf(item, index)}<button type="button" data-route-preset="${item.id}" data-catalog-route="${item.asset}:${item.id}" aria-pressed="${matches(item)}" title="${item.label} : ${item.help}">
       ${pictured ? pictureOf(item) : `<span class="route-swatch" style="--swatch:${presetSwatch(item)}"${item.asset === 'marking' && (item as MarkingPreset).settings.style === 'hazard' || (item.settings as { style?: string }).style === 'hazard' ? ' data-hazard' : ''}></span>`}<span class="route-preset-name">${item.label}</span></button>`).join('');
     // Tool on: the model of the next route (the method stays); off: it turns the tool on with it.
     for (const button of presetBox.querySelectorAll<HTMLButtonElement>('[data-route-preset]')) button.onclick = () => {
@@ -365,10 +397,17 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     // The routes of the room: choose one, or remove it.
     const routes = routesOf(room?.routes);
     listTitle.textContent = `Tracés de la salle (${routes.length})`;
-    list.innerHTML = routes.length ? routes.map(route => `<li${route.id === chosenId ? ' aria-current="true"' : ''}>
-      <button type="button" class="route-item" data-route-item="${route.id}" title="Choisir ce tracé">${ASSET_ICONS[assetOf(route.profile)]}<span class="route-swatch" style="--swatch:${swatchOf(route)}"></span><span class="route-item-name">${routeName(route)}</span></button>
-      <button type="button" class="has-icon" data-route-remove="${route.id}" aria-label="Supprimer ${route.id}" title="Supprimer ce tracé">${icon('trash')}</button></li>`).join('')
-      : '<li class="route-empty">Aucun tracé : choisissez un outil, puis cliquez dans la vue.</li>';
+    // Those of the family shown first (lot TR-11, greg: the open tool shows the examples already
+    // in the room), then the others; a painted band is with « Marquage ».
+    const familyOf = (route: typeof routes[number]) => (route.profile === 'barrier' && (route as { kind?: string }).kind === 'paint' ? 'marking' : assetOf(route.profile));
+    const same = routes.filter(route => familyOf(route) === shownAsset);
+    const others = routes.filter(route => familyOf(route) !== shownAsset);
+    const item = (route: typeof routes[number]) => `<li${route.id === chosenId ? ' aria-current="true"' : ''}>
+      <button type="button" class="route-item" data-route-item="${route.id}" title="Choisir ce tracé">${ASSET_ICONS[familyOf(route)]}<span class="route-swatch" style="--swatch:${swatchOf(route)}"></span><span class="route-item-name">${routeName(route)}</span></button>
+      <button type="button" class="has-icon" data-route-remove="${route.id}" aria-label="Supprimer ${route.id}" title="Supprimer ce tracé">${icon('trash')}</button></li>`;
+    list.innerHTML = !routes.length ? '<li class="route-empty">Aucun tracé : choisissez un outil, puis cliquez dans la vue.</li>'
+      : `<li class="route-list-group" data-route-list-group="same">${TOOL_NAMES[shownAsset]} (${same.length})</li>${same.length ? same.map(item).join('') : '<li class="route-empty">Aucun encore : « Tracé libre » ou un modèle.</li>'}`
+        + (others.length ? `<li class="route-list-group" data-route-list-group="others">Autres tracés (${others.length})</li>${others.map(item).join('')}` : '');
     for (const button of list.querySelectorAll<HTMLButtonElement>('[data-route-item]')) button.onclick = () => {
       const route = routes.find(item => item.id === button.dataset.routeItem);
       if (!route) return;
@@ -398,6 +437,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     const { items, now } = stepsOf();
     steps.innerHTML = items.map((text, index) => `<li${index === now && active ? ' aria-current="step"' : index < now ? ' data-done' : ''}>${text}</li>`).join('');
     steps.hidden = !active;
+    q<HTMLElement>('[data-route-help]').hidden = !active;
     const drawing = method === 'draw' ? tool().drawing : 0;
     const chosenTool = owner();
     validateButton.disabled = drawing === 0 && !chosenTool;

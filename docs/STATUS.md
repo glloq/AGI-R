@@ -1,5 +1,11 @@
 # État du prototype AGI-R
 
+## Lot TR-11 : panneau Tracés compact, rail d'outils (2026-12-10)
+
+- Demande de greg (2026-12-10, 3 h 36) : icônes beaucoup trop grosses, outils en libre, place pour les éléments à venir. Maquette : /mnt/project-files/maquettes/traces-panneau-compact.png ; réponses 54 à 57 : rail vertical à gauche, « Tracé libre » oui, familles à venir en gris dès maintenant, même rail.
+- Les 5 cartes de 78 px deviennent un rail d'images de 36 × 30 px ; puis, grisées, les familles à venir (affiches, écrans, haut-parleurs, caméras, objets à collecter, plateformes). À droite : le nom de la famille, « Tracé libre » (point par point, derniers réglages, sans modèle) et « Relier », les modèles en puces de 24 px (Marquage en deux groupes : au sol, murs et plafond).
+- La liste des tracés de la salle montre d'abord ceux de la famille ouverte (« Tuyaux (7) »), puis « Autres tracés ». Les étapes de la fenêtre d'édition sont repliées sous « ? Étapes ». Studio seulement : aucun coût pour le jeu.
+
 ## Lot TR-7b : bandes et flèches peintes sur les murs et plafonds (2026-12-10)
 
 - Choix de greg (carte du 2026-12-10) : « Bandes et flèches peintes ». Sous « Marquage » du catalogue, après les lignes au sol : Bande murale (jaune, 1,2 m), Danger au mur (hachurée jaune et noir, 40 cm), Flèches au mur (vertes, 1,5 m), Bande au plafond (tirets blancs).
