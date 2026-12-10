@@ -1,4 +1,5 @@
 import { consoleFaces, faceIds, type FaceId } from '../content/console-faces';
+import { isZiaScreenModel, ziaColours, ziaTints, ziaTintWords } from '../content/zia-screens';
 import type { Entity, Mechanism, Room } from '../content/room';
 import { roomSize } from '../content/room-edit';
 import { artworkIds, artworkNames, type artworkIds as ArtworkIds } from '../content/surface-materials';
@@ -263,6 +264,44 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       } catch (error) { editor.report((error as Error).message); }
     }
     return card;
+  }
+
+  /** ZIA on a screen of the kit (lot Z-2, docs/72): shown or not, her tint, her eyes, her reaction. */
+  function ziaSection(entity: Entity) {
+    const section = el('section', { className: 'zia-section' }, el('h3', {}, 'ZIA'));
+    section.dataset.ziaSection = '';
+    const zia = entity.zia;
+    const set = (patch: Partial<NonNullable<Entity['zia']>> | undefined) => {
+      update(entity.id, item => {
+        const { zia: _old, ...rest } = item;
+        void _old;
+        return (patch === undefined ? rest : { ...rest, zia: { tint: 'green', gaze: true, react: true, ...item.zia, ...patch } }) as Entity;
+      });
+      // Shown or hidden: the section follows at once.
+      const fresh = editor.document?.entities.find(item => item.id === entity.id);
+      if (fresh && (patch === undefined || !entity.zia)) section.replaceWith(ziaSection(fresh));
+    };
+    section.append(checkbox('ZIA peut s’afficher sur cet écran', zia !== undefined, on => set(on ? {} : undefined)));
+    if (zia) {
+      const tints = el('div', { className: 'zia-tints', role: 'group' });
+      tints.setAttribute('aria-label', 'Teinte de l’écran');
+      for (const tint of ziaTints) {
+        const button = el('button', { type: 'button', title: ziaTintWords[tint] }, el('span', { className: 'zia-tint' }), ziaTintWords[tint]);
+        button.dataset.ziaTint = tint;
+        (button.firstElementChild as HTMLElement).style.cssText = `background:${ziaColours[tint].background};border:2px solid ${ziaColours[tint].ink}`;
+        button.setAttribute('aria-pressed', String(zia.tint === tint));
+        button.onclick = () => {
+          for (const other of tints.querySelectorAll('button')) other.setAttribute('aria-pressed', String(other === button));
+          set({ tint });
+        };
+        tints.append(button);
+      }
+      section.append(tints,
+        checkbox('Suit le robot des yeux', zia.gaze, on => set({ gaze: on })),
+        checkbox('Réagit quand le robot s’approche (3 m)', zia.react, on => set({ react: on })),
+        el('p', { className: 'hint' }, 'Son visage reste figé hors de portée : au plus 3 écrans de ZIA bougent à la fois, les plus proches du robot.'));
+    }
+    return section;
   }
 
   async function consoleSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'ai-console' }>) {
@@ -1488,6 +1527,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       else if (mechanism?.type === 'weight-plate') section = weightPlateSection(entity, mechanism);
       else if (mechanism) section = genericSection(entity, mechanism);
       if (section) body.append(section);
+      // A screen of the kit (lot Z-2): ZIA may show her face on it.
+      if (isZiaScreenModel(entity.model)) body.append(ziaSection(entity));
       if (mechanism && logicMechanisms.includes(mechanism.type)) body.append(backstageSection(entity));
       const driven = mechanism ? drivenLine(entity, mechanism) : undefined;
       if (driven) (section ?? body).append(driven);

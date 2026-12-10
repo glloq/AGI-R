@@ -68,6 +68,8 @@ import type { World } from '../runtime/world';
 import type { Entity } from '../content/room';
 import { localSize } from '../content/room-edit';
 import { consoleScreen, insertedDisk, screenKey } from '../runtime/console-screen';
+import { animatedZiaScreens, ziaScreenView } from '../runtime/zia-screen';
+import { isZiaScreenModel, ziaCanvasSize, ziaColours, ziaScreenRect } from '../content/zia-screens';
 import { ConsoleScreen } from './console/screen';
 import { acrossDark, RoomLightMask, roomMaskUniforms } from './room-mask';
 import { DoorMotion, doorPose, doorSeconds } from './door-motion';
@@ -176,6 +178,8 @@ export class View {
   private readonly previews = new Map<string, readonly [number, number, number]>();
   /** CRT screens of AGI-R consoles, children of their console visual. */
   private readonly screens = new Map<string, { entity: Entity; screen: ConsoleScreen }>();
+  /** Lot Z-2 (docs/72): the screens of the kit where ZIA shows her face; `painted` once drawn. */
+  private readonly ziaScreens = new Map<string, { entity: Entity; screen: ConsoleScreen; painted: boolean }>();
   private readonly selection = new T.Box3Helper(new T.Box3(), 0xffd166);
   /** Catalogue drop preview: green when the placement is valid, red otherwise. */
   private readonly ghost = new T.Box3Helper(new T.Box3(), 0x4cd964);
@@ -808,6 +812,19 @@ export class View {
       if (view && screen.update(view, world.seconds)) this.changes++;
     }
     if (this.screens.size) this.expose('consoleScreens', this.consoleKey(world));
+    if (this.ziaScreens.size) {
+      // Only the nearest few move (greg, answer 104); the others keep their last picture.
+      const moving = animatedZiaScreens(this.ziaScreens.values(), world.player);
+      let key = '';
+      for (const item of this.ziaScreens.values()) {
+        if (item.painted && !moving.has(item)) continue;
+        const view = ziaScreenView(item.entity, world.player, world.seconds);
+        if (item.screen.update(view, world.seconds)) this.changes++;
+        item.painted = true;
+        key += `${item.entity.id}:${view.face}${view.gaze ? `@${view.gaze.join(',')}` : ''};`;
+      }
+      this.expose('ziaScreens', key);
+    }
     if (this.lastOptics !== world.opticalResult) {
       this.lastOptics = world.opticalResult;
       this.beam.geometry.dispose();
@@ -1181,7 +1198,7 @@ export class View {
       this.outlines.forget(item.object);
       item.object.removeFromParent();
       item.rig?.dispose();
-      const screen = this.screens.get(item.entity.id)?.screen;
+      const screen = this.screens.get(item.entity.id)?.screen ?? this.ziaScreens.get(item.entity.id)?.screen;
       if (screen) replacement.add(screen.mesh);
       item.object = replacement;
       item.own = own;
@@ -1472,6 +1489,13 @@ export class View {
       object.add(screen.mesh);
       this.screens.set(entity.id, { entity, screen });
     }
+    else if (entity.zia && isZiaScreenModel(entity.model) && !glb) {
+      const size = localSize(entity);
+      const rect = ziaScreenRect(entity.model, size);
+      const screen = new ConsoleScreen(size, { rect, canvas: ziaCanvasSize(rect), colours: ziaColours[entity.zia.tint] });
+      object.add(screen.mesh);
+      this.ziaScreens.set(entity.id, { entity, screen, painted: false });
+    }
     let belt: BeltVisual | undefined;
     if (entity.mechanism?.type === 'conveyor') {
       belt = new BeltVisual(entity.mechanism.axis, entity.size);
@@ -1596,6 +1620,8 @@ export class View {
     this.kit.releaseInstance(item!.object);
     this.screens.get(id)?.screen.dispose();
     this.screens.delete(id);
+    this.ziaScreens.get(id)?.screen.dispose();
+    this.ziaScreens.delete(id);
     this.previews.delete(id);
     this.invalidateShadows();
   }
@@ -1869,6 +1895,15 @@ export class View {
       const view = this.screenView(world, entity);
       if (view) key += screenKey(view) + screen.motionKey(view, world.seconds) + ';';
     }
+    // ZIA's faces (lot Z-2): those that move, and those never drawn yet.
+    if (this.ziaScreens.size) {
+      const moving = animatedZiaScreens(this.ziaScreens.values(), world.player);
+      for (const item of this.ziaScreens.values()) {
+        if (item.painted && !moving.has(item)) continue;
+        const view = ziaScreenView(item.entity, world.player, world.seconds);
+        key += item.painted ? screenKey(view) + item.screen.motionKey(view, world.seconds) + ';' : 'new;';
+      }
+    }
     return key;
   }
 
@@ -2017,6 +2052,7 @@ export class View {
     this.robotGhosts.material.dispose();
     for (const resource of this.zoneResources) resource.dispose();
     for (const { screen } of this.screens.values()) screen.dispose();
+    for (const { screen } of this.ziaScreens.values()) screen.dispose();
     for (const material of this.materials.values()) material.dispose();
     this.scene.traverse(object => {
       if (object instanceof T.DirectionalLight) object.shadow.dispose();

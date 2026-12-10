@@ -45,8 +45,8 @@ Il ne faut donc pas un nouveau moteur. Il faut **sortir ZIA du terminal** : la m
 
 | Lot | Contenu | Dépend de | Coût jeu |
 |---|---|---|---|
-| **Z-1 Nom** | « ZIA » comme nom de l'IA à l'écran (bulles, en-tête, sous-titres) ; atelier « Terminaux » renommé (110) | — | 0 |
-| **Z-2 Visage sur les écrans** | case « ZIA peut s'y afficher » sur les écrans du kit et `screen-text` ; visage centré, adapté au format ; 3 teintes ; au plus 3 visages animés, les autres figés | TF-1/2 | ~0,5 ko, 0 draw call |
+| **Z-1 Nom** (fait) | « ZIA » comme nom de l'IA à l'écran (bulles, en-tête, sous-titres) ; atelier « Terminaux » renommé (110) | — | 0 |
+| **Z-2 Visage sur les écrans** (fait) | case « ZIA peut s'y afficher » sur les écrans du kit et `screen-text` ; visage centré, adapté au format ; 3 teintes ; au plus 3 visages animés, les autres figés | TF-1/2 | ~0,5 ko, 0 draw call |
 | **Z-3 Boîte de messages** | fenêtre messagerie flottante ouverte par la logique (réaction « ZIA écrit… » ou dialogue du programme) près d'un haut-parleur ; choix multiples ; bouton rouge ; la question est reposée à chaque fois (106) | Z-1 | ~3 ko (UI chargée à la demande) |
 | **Z-4 Capacités par lieu** | haut-parleur → boîte de messages ; écran ZIA → visage ; caméra → ZIA voit le robot (conditions « ZIA voit… ») ; sans support, ZIA se tait | Z-2, Z-3 | ~1 ko |
 | **Z-5 Comportements de la boîte** | ancrage (haut-parleur, point, coin de l'écran), vibration, petit déplacement, apparition ; réglés dans le Lab | Z-3 | ~1 ko |
@@ -71,3 +71,10 @@ Budget : tout le chantier tient sous ~10 ko dans le jeu, sur une marge d'environ
 - **116. Réseau** — 4 niveaux (excellent, moyen, faible, coupé), changés par la logique ; ou un réseau qui varie tout seul selon la salle.
 - **117. Humeur** — Une banque de répliques génériques livrée avec le jeu, que l'auteur complète ou coupe par niveau ; ou tout écrit par l'auteur.
 - **118. Ordre** — Z-1 → Z-2 → Z-3, puis Z-4 à Z-7 ; ou d'abord la boîte de messages (Z-3), puis les écrans.
+
+## 6. Réponses de greg (2026-12-10, 12 h 58 et 13 h 06)
+
+- Terminal sur E seulement ; une ouverture automatique passe par Automatiser (zone → action).
+- 110 : renommer en ZIA. 111 : comportements réglables ; par défaut elle suit le robot des yeux et réagit. 112 : on peut taper dans la boîte quand c'est permis. 113 : position au choix de l'auteur. 114 : rayon de 2 à 3 m dans la même salle, avec un petit trait vers la source du son.
+- 115 : elle peut rouvrir la boîte ; sinon la boîte reste réduite à son en-tête, reconnaissable : rond en haut à gauche avec le smiley (plusieurs états), nom ZIA, icône des messages non lus, croix rouge. Le joueur peut toujours ouvrir, fermer ou réduire ; un mode encore plus compact (bouton flottant « se connecter ») n'est permis que près d'un écran ou d'un haut-parleur.
+- 116 : à reformuler. 117 : banques de répliques par styles, plus les ajouts de l'auteur, tirées au hasard parmi des réponses de même sens. 118 : visage d'abord (Z-1, Z-2), puis la boîte.
