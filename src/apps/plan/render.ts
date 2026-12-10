@@ -379,7 +379,7 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
   }
   // Stairs (PL-6a): their footprint, a line per step across it, an arrow up the way they rise.
   for (const stairs of plan.stairs) {
-    const { rect, alongX, sign, run } = stairsShape(plan, stairs);
+    const { rect, alongX, sign, run, cage } = stairsShape(plan, stairs);
     const chosen = overlay.selection?.kind === 'stairs' && overlay.selection.id === stairs.id;
     const [x, z] = at(rect.x, rect.z);
     ctx.fillStyle = 'rgba(200, 210, 216, 0.35)';
@@ -388,6 +388,33 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
     ctx.lineWidth = chosen ? 2.5 : 1.5;
     ctx.strokeRect(x, z, rect.width * view.scale, rect.depth * view.scale);
     ctx.lineWidth = 1;
+    if (cage) {
+      // A stairwell of the tank (ES-3): its core, and each flight with a small arrow up its slope.
+      const box = (item: { x: number; z: number; width: number; depth: number }) => [...at(item.x, item.z), item.width * view.scale, item.depth * view.scale] as const;
+      ctx.fillStyle = 'rgba(111, 122, 129, 0.8)';
+      ctx.fillRect(...box(cage.core));
+      ctx.strokeStyle = '#c8d2d8';
+      ctx.strokeRect(...box(cage.inside));
+      ctx.fillStyle = 'rgba(125, 134, 140, 0.45)';
+      for (const landing of cage.landings) ctx.fillRect(...box(landing.rect));
+      ctx.strokeStyle = '#ffd27a';
+      cage.flights.forEach((flight, index) => {
+        if (index >= (cage.kind === 'spiral' ? 4 : 2)) return;
+        const [fx0, fz0, fw, fd] = box(flight.rect);
+        const [mx, mz] = [fx0 + fw / 2, fz0 + fd / 2];
+        const [dx, dz] = ({ '+x': [1, 0], '-x': [-1, 0], '+z': [0, 1], '-z': [0, -1] } as const)[flight.slope];
+        const half = (dx ? fw : fd) * 0.35;
+        const [ax, az, bx, bz] = [mx - dx * half, mz - dz * half, mx + dx * half, mz + dz * half];
+        ctx.beginPath(); ctx.moveTo(ax, az); ctx.lineTo(bx, bz);
+        ctx.moveTo(bx, bz); ctx.lineTo(bx - 7 * dx - 5 * dz, bz - 7 * dz - 5 * dx);
+        ctx.moveTo(bx, bz); ctx.lineTo(bx - 7 * dx + 5 * dz, bz - 7 * dz + 5 * dx);
+        ctx.stroke();
+      });
+      const [ex, ez, ew, ed] = box(cage.entrance);
+      ctx.fillStyle = '#ffd27a';
+      ctx.fillRect(ex, ez, ew, ed);
+      continue;
+    }
     const steps = Math.max(1, Math.round(run / 0.3));
     for (let index = 1; index < steps; index++) {
       const share = index / steps;
