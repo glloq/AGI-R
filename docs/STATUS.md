@@ -1,5 +1,16 @@
 # État du prototype AGI-R
 
+## Plan 2D : bouches murales des conduits (lot PL-25) (2026-12-10)
+
+Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3e.
+
+**État : implémenté et testé (unitaire et navigateur). Non qualifié sur matériel.**
+
+- `wallMouths` (floor-plan-ducts) : un bout de conduit sur la face d'un mur, le conduit venant de derrière ; `interpretDuct` y pose le bout cliqué sur un mur plein (à travers une ouverture, toujours porté dans la pièce).
+- Mur percé à la taille de l'intérieur seulement (`wallHoles` avec l'épaisseur, trou `mouth`), coque arrêtée sur l'autre face, encadrement métal `plan-duct-<id>-frame-<bout>` (`frameFor`, taille `crawl`), trappe dans le plan du mur ; plinthes arrêtées aux montants.
+- PL-25b (lumière des conduits) : données `ductDarkBoxes` et `ductOpenings` ; le rendu (intérieur noir, débordement aux bouches) est demandé au fil Optimisation.
+- **Tests** : unitaires (bouche murale : trou, coque, encadrement, trappe ; données de lumière) ; navigateur `floor-plan-ducts.spec.ts` « bouches murales » (R-01 replié passe de l'atelier à la réserve par deux bouches murales).
+
 ## GR-10 : puissance de la lampe au choix du joueur (2026-12-10)
 
 - Demande de greg : touche L (faible 4 m, normale 8 m, forte 11 m) ; la batterie paie la lampe ×0,5, ×1 ou ×2,5. Détails : docs/61 § 9.

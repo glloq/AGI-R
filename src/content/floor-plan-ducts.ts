@@ -469,6 +469,60 @@ export function ductFootprint(duct: Pick<PlanDuct, 'points'>): Rect[] {
   return sides.map((_, index) => footprint(sides, index, OUTER));
 }
 
+/**
+ * The light of ducts (PL-25b, greg's request of 2026-12-10, 0 h 44): a closed duct is black
+ * inside, whatever the room it runs through (only R-01's own lights reach in); where it opens on a
+ * room (a mouth, a way out through the floor), the light of that room spills in a little way, like
+ * at a door between a lit room and a dark one (GR-5c). Pure data, for the renderer.
+ */
+export interface DuctDarkBox {
+  /** The inside of one side, on the ground (centre, half sizes), and its height. */
+  readonly x: number;
+  readonly z: number;
+  readonly halfX: number;
+  readonly halfZ: number;
+  readonly bottom: number;
+  readonly top: number;
+}
+
+export interface DuctOpening {
+  readonly duct: string;
+  readonly end: 0 | 1;
+  /** Middle of the opening, the way out of the duct, and the floor of its inside there. */
+  readonly x: number;
+  readonly z: number;
+  readonly axis: 'x' | 'z';
+  readonly way: 1 | -1;
+  readonly bottom: number;
+  /** The entity of its hatch, which shuts the light as it closes. */
+  readonly hatch?: string;
+}
+
+/** The insides of a duct's sides, as boxes the room's ambience does not reach. */
+export function ductDarkBoxes(duct: PlanDuct): DuctDarkBox[] {
+  const sides = ductSides(duct);
+  const levels = ductLevels(duct);
+  const height = ductHeight(duct);
+  return sides.map((_, index) => {
+    const inside = footprint(sides, index, HALF);
+    const [low, high] = [Math.min(levels[index]!, levels[index + 1]!), Math.max(levels[index]!, levels[index + 1]!)];
+    return { x: round(inside.x + inside.width / 2), z: round(inside.z + inside.depth / 2), halfX: round(inside.width / 2), halfZ: round(inside.depth / 2), bottom: low, top: round(high + height) };
+  });
+}
+
+/** Where a duct opens on a room: its mouths and ways out through a floor (not its dead ends or branches). */
+export function ductOpenings(duct: PlanDuct, raiseAt: (x: number, z: number) => number = () => 0, ducts: readonly PlanDuct[] = []): DuctOpening[] {
+  const levels = ductLevels(duct);
+  return ductEnds(duct, raiseAt, ducts).flatMap(end => {
+    if (end.kind !== 'mouth' && end.kind !== 'floor') return [];
+    const centre = end.exit ? [end.exit.open.x + end.exit.open.width / 2, end.exit.open.z + end.exit.open.depth / 2] : end.point;
+    return [{
+      duct: duct.id, end: end.end, x: round(centre[0]!), z: round(centre[1]!), axis: end.axis, way: end.way, bottom: end.end ? levels.at(-1)! : levels[0]!,
+      ...(duct.hatch?.[end.end] ? { hatch: `plan-duct-${duct.id}-hatch-${end.end + 1}` } : {}),
+    }];
+  });
+}
+
 /** The way up to a mouth of a raised duct (PL-10b-2): its ground, the way it rises, ramp or stairs. */
 export interface DuctRamp {
   readonly rect: Rect;

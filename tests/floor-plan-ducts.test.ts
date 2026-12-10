@@ -689,3 +689,17 @@ describe('conduits tracés d’une pièce à l’autre (PL-16, retour de greg du
     expect(interpretDuct(first.plan, [[3.2, 1.5], [3.2, -1]])).toMatchObject({ kind: 'invalid', reason: expect.stringMatching(/^Embranchement trop près/) });
   });
 });
+
+describe('lumière des conduits (PL-25b) : données pour le rendu', () => {
+  it('l’intérieur de chaque côté est une boîte noire ; les bouches s’ouvrent sur la pièce, avec leur trappe', async () => {
+    const { ductDarkBoxes, ductOpenings } = await import('../src/content/floor-plan-ducts');
+    const duct = { id: 'c', points: [[0, 3], [0, -2]] as [number, number][], hatch: [true, false] as [boolean, boolean] };
+    expect(ductDarkBoxes(duct)).toEqual([{ x: 0, z: 0.5, halfX: DUCT.width / 2, halfZ: 2.5, bottom: 0, top: DUCT.height }]);
+    expect(ductOpenings(duct)).toEqual([
+      { duct: 'c', end: 0, x: 0, z: 3, axis: 'z', way: 1, bottom: 0, hatch: 'plan-duct-c-hatch-1' },
+      { duct: 'c', end: 1, x: 0, z: -2, axis: 'z', way: -1, bottom: 0 },
+    ]);
+    // A dead end opens on nothing.
+    expect(ductOpenings({ ...duct, capped: [false, true] })).toHaveLength(1);
+  });
+});
