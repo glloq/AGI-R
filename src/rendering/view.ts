@@ -742,6 +742,15 @@ export class View {
           if (castsShadow(entity)) this.pushedShadows.slid();
         } else this.shadowsDirty ||= castsShadow(entity);
       }
+      // A pushed block that pivoted turns its model about the vertical (ADR 0151), from its own turn.
+      if (!this.editable && mechanism?.type === 'push-block') {
+        const base = (object.userData.agiBaseYaw ??= object.rotation.y) as number;
+        const yaw = base + world.blockAngle(entity);
+        if (object.rotation.y !== yaw) {
+          object.rotation.y = yaw;
+          if (castsShadow(entity)) this.pushedShadows.slid();
+        }
+      }
       if (mechanism && 'axis' in mechanism && mechanismTraits[mechanism.type].rotates) {
         const angle = world.angle(entity.id);
         if (object.rotation[mechanism.axis] !== angle) {

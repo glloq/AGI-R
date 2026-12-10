@@ -52,7 +52,9 @@ export const worldSnapshotSchema = z.strictObject({
   /** Velocities of the awake blocks (ADR 0132: gliding, falling, sliding); absent: all at rest. */
   blockMotion: z.optional(z.record(id, z.tuple([finite, finite, finite]))),
   /** The block pushed ahead at the last tick (ADR 0132): it keeps part of that speed when let go. */
-  push: z.optional(z.strictObject({ block: id, axis: z.union([z.literal(0), z.literal(2)]), velocity: finite })),
+  push: z.optional(z.strictObject({ block: id, axis: z.union([z.literal(0), z.literal(2)]), velocity: finite, across: z.optional(finite) })),
+  /** Turns of the pushed blocks that pivoted (ADR 0151), radians; absent: none did. */
+  blockYaw: z.optional(z.record(id, finite)),
   /** Balance at an edge (ADR 0132): how far gone, and the way the robot tips off; absent: steady. */
   balance: z.optional(z.strictObject({ teeter: z.number().check(z.gte(0), z.lte(1)), tip: z.optional(z.tuple([finite, finite])), tipTime: z.optional(positive) })),
   /** Added with the robot body; older snapshots restore the rest pose without battery. */
