@@ -1,9 +1,9 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
  "modules": 559,
- "lines": 134206,
+ "lines": 134311,
  "edges": {
-  "static": 1741,
+  "static": 1742,
   "type": 577,
   "dynamic": 166
  },
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 160,
-   "lines": 47719
+   "lines": 47775
   },
   {
    "folder": "audio",
@@ -26,7 +26,7 @@
   {
    "folder": "content",
    "modules": 176,
-   "lines": 35112
+   "lines": 35145
   },
   {
    "folder": "core",
@@ -46,12 +46,12 @@
   {
    "folder": "rendering",
    "modules": 112,
-   "lines": 29576
+   "lines": 29590
   },
   {
    "folder": "runtime",
    "modules": 63,
-   "lines": 15379
+   "lines": 15381
   }
  ],
  "folderEdges": [
@@ -215,7 +215,7 @@
  "largest": [
   {
    "file": "runtime/world.ts",
-   "lines": 3242,
+   "lines": 3244,
    "fanOut": 52,
    "fanIn": 6
   },
@@ -227,7 +227,7 @@
   },
   {
    "file": "rendering/view.ts",
-   "lines": 2064,
+   "lines": 2078,
    "fanOut": 56,
    "fanIn": 1
   },
@@ -239,7 +239,7 @@
   },
   {
    "file": "apps/session.ts",
-   "lines": 1748,
+   "lines": 1749,
    "fanOut": 49,
    "fanIn": 6
   },
@@ -256,15 +256,15 @@
    "fanIn": 1
   },
   {
-   "file": "apps/object-panel.ts",
-   "lines": 1566,
-   "fanOut": 30,
+   "file": "apps/floor-plan-dialog.ts",
+   "lines": 1578,
+   "fanOut": 19,
    "fanIn": 1
   },
   {
-   "file": "apps/floor-plan-dialog.ts",
-   "lines": 1559,
-   "fanOut": 19,
+   "file": "apps/object-panel.ts",
+   "lines": 1566,
+   "fanOut": 30,
    "fanIn": 1
   },
   {
@@ -307,7 +307,7 @@
    "file": "content/floor-plan-ducts.ts",
    "lines": 1064,
    "fanOut": 2,
-   "fanIn": 6
+   "fanIn": 7
   },
   {
    "file": "runtime/animation/engine.ts",
@@ -597,7 +597,7 @@
  "reach": {
   "game": {
    "modules": 192,
-   "lines": 36336,
+   "lines": 36389,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -796,7 +796,7 @@
   },
   "player": {
    "modules": 195,
-   "lines": 39190,
+   "lines": 39276,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -998,7 +998,7 @@
   },
   "lab": {
    "modules": 206,
-   "lines": 41567,
+   "lines": 41653,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1301,7 +1301,7 @@
   },
   "benchmark": {
    "modules": 176,
-   "lines": 34953,
+   "lines": 35006,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1484,7 +1484,7 @@
   },
   "session": {
    "modules": 172,
-   "lines": 34364,
+   "lines": 34417,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -8113,6 +8113,10 @@
   {
    "file": "content/floor-plan-storeys.ts",
    "imports": [
+    {
+     "to": "content/floor-plan-ducts.ts",
+     "kind": "static"
+    },
     {
      "to": "content/plan-rects.ts",
      "kind": "static"

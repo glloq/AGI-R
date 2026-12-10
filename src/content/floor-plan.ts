@@ -2,7 +2,7 @@ import { DOOR_LOOK_SPECS, doorLook, ROOM_LIGHT_MODES, type RoomLightMode, doorLo
 import { DUCT_DECK, ductEnds, ductEntities, ductFootprint, ductProblem, ductRamps, junctionAt, portalEntities, portalPlacement, wallHoles, type DuctSurroundings } from './floor-plan-ducts';
 import { kitColors } from './asset-kit';
 import { FRAME_SIZES, frameFor } from './opening-frame';
-import { stairsShape, storeyCount, storeyEntities, storeyLabel, storeyPlan, withStairs } from './floor-plan-storeys';
+import { crossStoreyProblems, stairsShape, storeyCount, storeyEntities, storeyLabel, storeyPlan, withStairs, withStoreyPortals } from './floor-plan-storeys';
 import { area, bounds, connected, contains, intersection, normalize, subtractAll, type Rect } from './plan-rects';
 import { currentRoomSchema, floorPlanSchema, ROOM_SCHEMA_VERSION, STANDARD_LIGHTING, type Entity, type FloorPlan, type FloorPlanInput, type Room } from './room';
 
@@ -205,7 +205,7 @@ export function checkFloorPlan(input: FloorPlanInput): string[] {
       if (!roomAt(above, shape.top[0], shape.top[1])) return [`Escalier ${item.id} : son arrivée n’est dans aucune pièce de ${storeyLabel(plan, storey + 1)}.`];
       return [];
     });
-    return [...stairs, ...Array.from({ length: storeyCount(plan) }, (_, storey) => {
+    return [...stairs, ...crossStoreyProblems(plan), ...Array.from({ length: storeyCount(plan) }, (_, storey) => {
       const own = storeyPlan(plan, storey);
       // An empty storey (« + Étage », greg 2026-12-10: a new storey starts empty) waits for its first room.
       const problems = own.rooms.length ? checkFloorPlan({ ...own, stairs: [] }) : ['aucune pièce : dessinez-en une, ou retirez l’étage.'];
@@ -833,7 +833,7 @@ function roomFloor(plan: FloorPlan, room: PlanRoom, item: Rect, id: string, labe
 export function floorPlanEntities(input: FloorPlanInput): Entity[] {
   // Storeys (PL-5): each built as a plan of its own, raised to its elevation.
   const plan = floorPlanSchema.parse(input);
-  return withStairs(plan, storeyEntities(plan, storeyFloorEntities));
+  return withStoreyPortals(plan, withStairs(plan, storeyEntities(plan, storeyFloorEntities)));
 }
 
 function storeyFloorEntities(plan: FloorPlan): Entity[] {

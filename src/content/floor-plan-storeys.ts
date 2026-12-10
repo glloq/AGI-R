@@ -1,3 +1,4 @@
+import { portalEntities, portalPlacement } from './floor-plan-ducts';
 import { intersection, subtractAll, type Rect } from './plan-rects';
 import type { Entity, FloorPlan } from './room';
 
@@ -184,4 +185,36 @@ export function withStairs(plan: FloorPlan, entities: readonly Entity[]): Entity
     } as Entity));
   }
   return all;
+}
+
+/** The teleports between two storeys (PL-6b): a portal whose two ducts are on different storeys. */
+export function crossStoreyPortals(plan: FloorPlan): FloorPlan['portals'] {
+  const storeyOfDuct = new Map(plan.ducts.map(duct => [duct.id, storeyOf(duct)] as const));
+  return plan.portals.filter(portal => storeyOfDuct.has(portal.from) && storeyOfDuct.has(portal.to) && storeyOfDuct.get(portal.from) !== storeyOfDuct.get(portal.to));
+}
+
+/** Why a teleport between storeys cannot be placed (as within a storey), or nothing. */
+export function crossStoreyProblems(plan: FloorPlan): string[] {
+  return crossStoreyPortals(plan).flatMap(portal => {
+    const place = portalPlacement(plan.ducts, portal);
+    return 'reason' in place ? [`Téléportation ${portal.id} entre étages : elle ${place.reason}`] : [];
+  });
+}
+
+/**
+ * The gates of the teleports between storeys (PL-6b): placed as within a storey, raised to the
+ * storey of their duct; the target carries the climb to the other storey (its Y, added in play).
+ */
+export function withStoreyPortals(plan: FloorPlan, entities: Entity[]): Entity[] {
+  const portals = crossStoreyPortals(plan);
+  if (!portals.length) return entities;
+  const storeyOfDuct = new Map(plan.ducts.map(duct => [duct.id, storeyOf(duct)] as const));
+  const gates = portals.flatMap(portal => portalEntities(plan.ducts, portal).map(gate => {
+    const back = gate.id.endsWith('-back');
+    const here = storeyElevation(plan, storeyOfDuct.get(back ? portal.to : portal.from)!);
+    const there = storeyElevation(plan, storeyOfDuct.get(back ? portal.from : portal.to)!);
+    const mechanism = gate.mechanism?.type === 'teleport' ? { ...gate.mechanism, target: [gate.mechanism.target[0], round(there - here), gate.mechanism.target[2]] as [number, number, number] } : gate.mechanism;
+    return { ...gate, position: [gate.position[0], round(gate.position[1] + here), gate.position[2]], mechanism } as Entity;
+  }));
+  return [...entities, ...gates];
 }

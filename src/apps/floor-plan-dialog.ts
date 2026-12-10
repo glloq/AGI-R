@@ -1325,12 +1325,31 @@ export function mountFloorPlan(host: HTMLElement, actions: {
             portals: value ? plan.portals : plan.portals.filter(item => !(item.from === tunnel.id && item.fromEnd === end)) });
         }, end ? 'Le bout d’arrivée fermé : une impasse' : 'Le bout de départ fermé : une impasse'));
       });
+      // A dead end to another storey (PL-6b): R-01 comes out halfway along a duct of that storey.
+      const upstairs = storeyCount(whole) < 2 ? [] : ([0, 1] as const).filter(end => tunnel.capped?.[end]).map(end => {
+        const others = full().ducts.filter(item => (item.storey ?? 0) !== storey);
+        const mine = full().portals.find(item => item.from === tunnel.id && item.fromEnd === end);
+        const goes = el('select', { ariaLabel: `Bout ${end ? 'd’arrivée' : 'de départ'} : vers un autre étage`, title: 'R-01 qui arrive au bout fermé ressort au milieu d’un conduit d’un autre étage' });
+        goes.dataset.planDuctStorey = String(end);
+        goes.append(new Option('reste à cet étage', ''), ...others.map(item => new Option(`${storeyLabel(whole, item.storey ?? 0)} : ${item.id}`, item.id)));
+        goes.value = mine && others.some(item => item.id === mine.to) ? mine.to : '';
+        goes.onchange = () => {
+          const all = full();
+          const kept = all.portals.filter(item => !(item.from === tunnel.id && item.fromEnd === end));
+          const portals = goes.value ? [...kept, { id: nextId('etage', all.portals), from: tunnel.id, fromEnd: end, to: goes.value, both: false }] : kept;
+          // Between storeys: the whole building changes (not undone with the storey's own history).
+          whole = { ...all, portals };
+          plan = storeyPlan(whole, storey);
+          refresh();
+        };
+        return el('label', {}, end ? 'Arrivée vers' : 'Départ vers', goes);
+      });
       // The card of the duct (greg 2026-12-10): every setting in view, by group.
       const hatches = [...(junctionAt(tunnel, 0, plan.ducts) || tunnel.capped?.[0] ? [] : [hatch(0, 'Trappe au départ')]), ...(junctionAt(tunnel, 1, plan.ducts) || tunnel.capped?.[1] ? [] : [hatch(1, 'Trappe à l’arrivée')])];
       context.append(heading('Conduit'), el('span', { className: 'hint' }, `${fixed(length)} m, ${tunnel.points.length} points, ${DUCT_FIT_TEXT[ductFit(ductHeight(tunnel))]}`),
         pointGroup, group('Taille et pose', el('label', {}, 'Hauteur intérieure (cm)', tall), el('label', {}, 'Posé à', laid), heights),
         group('Habillage', el('label', {}, 'Matière', dress), glow),
-        group('Bouts', ...hatches, caps), group('Ventilateurs', fans), deleting('Supprimer le conduit'));
+        group('Bouts', ...hatches, caps, ...upstairs), group('Ventilateurs', fans), deleting('Supprimer le conduit'));
       // The button takes the whole duct, even with one of its points chosen (Suppr takes the point).
       trash.onclick = () => {
         selection = { kind: 'duct', id: tunnel.id };

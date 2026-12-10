@@ -2499,6 +2499,8 @@ export class World {
       const [dx, dz] = turned([this.player[0] - gx, this.player[2] - gz]);
       this.player[0] = mechanism.target[0] + dx;
       this.player[2] = mechanism.target[2] + dz;
+      // A teleport to another storey (PL-6b): its target carries the climb.
+      if (mechanism.target[1]) this.player[1] += mechanism.target[1];
       const heading = this.heading + mechanism.turn * Math.PI / 2;
       this.heading = Math.atan2(Math.sin(heading), Math.cos(heading));
       const drive = this.traction.state;

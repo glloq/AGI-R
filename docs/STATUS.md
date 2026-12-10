@@ -1,5 +1,15 @@
 # État du prototype AGI-R
 
+<<<<<<< HEAD
+## Plan 2D : conduit entre deux étages par téléportation (lot PL-6b) (2026-12-10)
+
+Fiche : [docs/57](57-refonte-plan-2d.md) § 2.6 (liaisons : conduit entre étages, avec téléportation).
+
+- Fiche du conduit, groupe « Bouts » : un bout fermé (impasse) peut mener vers un conduit d'un autre étage ; R-01 ressort au milieu de ce conduit.
+- Génération : `withStoreyPortals` (floor-plan-storeys) pose la porte de téléportation à l'altitude de son étage ; la cible porte la montée (Y), ajoutée par `World.teleport`. Contrôle : `crossStoreyProblems`.
+- Sans téléportation (gaine verticale) : pas encore.
+- **Tests** : unitaires `floor-plan-storeys.test.ts` (porte levée, cible qui monte ; joué : R-01 entre au rez-de-chaussée et ressort à l'étage).
+=======
 ## Lot Z-2 : le visage de ZIA sur les écrans du kit (2026-12-10, réponses 104, 105, 111, 114, 118)
 
 - Schéma **v86** (`toV86`, identité) : `entities[].zia` `{ tint: green|amber|blue, gaze, react }`, refusé hors des écrans du kit. Écrans : moniteur, meuble télé, moniteur de surveillance, écran de visioconférence, écran de réservation, mur d'écrans (écran du milieu) ; vitre de chacun dans `content/zia-screens.ts` (aussi lue par `screenFace`).
@@ -10,6 +20,7 @@
 ## Lot Z-1 : l'IA s'appelle ZIA (2026-12-10, réponse 110 de greg)
 
 - L'atelier « Terminaux » devient « ZIA » (le paramètre d'URL `atelier=terminaux` ne change pas) ; la console AGI-R devient « Terminal de ZIA » dans le catalogue, l'inspecteur et les messages du Lab. Les niveaux existants gardent le nom de leurs objets. Étude : [docs/72](72-ecran-interactif.md).
+>>>>>>> origin/main
 
 ## Plan 2D : points des conduits glissés, ajoutés, retirés, hauteur par point (lot PL-19) (2026-12-10)
 
