@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "scope": "research-prototypes-only",
+  "catalogue": "AGI-R_evolution_robots_lot02.html",
+  "source": "catalogue-v6.html",
+  "previousDirection": "Lot 01 not graphically approved; retain all originals.",
+  "status": "proposed",
+  "date": "2026-12-10",
+  "models": [
+    {
+      "v6Id": 1,
+      "name": "SCARA industriel compact",
+      "beforeTriangles": 344,
+      "afterTriangles": 856,
+      "geometry": "pending-user-validation",
+      "integration": "not-integrated",
+      "method": "Draw original V6 pose, refine its parts and add locally attached functional detail; original draw functions retained."
+    },
+    {
+      "v6Id": 7,
+      "name": "Robot mural télescopique orientable",
+      "beforeTriangles": 380,
+      "afterTriangles": 920,
+      "geometry": "pending-user-validation",
+      "integration": "not-integrated",
+      "method": "Draw original V6 pose, refine its parts and add locally attached functional detail; original draw functions retained."
+    },
+    {
+      "v6Id": 8,
+      "name": "Potence mobile à double articulation",
+      "beforeTriangles": 444,
+      "afterTriangles": 1156,
+      "geometry": "pending-user-validation",
+      "integration": "not-integrated",
+      "method": "Draw original V6 pose, refine its parts and add locally attached functional detail; original draw functions retained."
+    }
+  ],
+  "validation": {
+    "environment": "Chromium Canvas software rasterizer with depth; HTML set_content",
+    "states": 3750,
+    "posesPerModel": 625,
+    "variants": 2,
+    "invalidNumericStates": 0,
+    "observedJsErrors": 0,
+    "ui": "Model selection, sliders, playback, notes, decisions, JSON export tested.",
+    "collisionValidation": false,
+    "webglQualification": false,
+    "physicalQualification": false,
+    "fileDirectOpening": false
+  },
+  "limitations": "Original kinematic inputs and stroke formulas retained; SCARA arm castings offset vertically to make stacked joints clearer, with pivot axes unchanged. New volumes not collision-qualified. Procedural meshes rather than exported GLB. Geometry totals include demo base and witness cube. No replacement of prior assets or change to runtime. Preview PNG not published.",
+  "policy": "Mechanical readability and visual identity take precedence over triangle reduction. User visual review required."
+}
