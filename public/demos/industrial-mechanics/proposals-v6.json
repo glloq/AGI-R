@@ -6,7 +6,7 @@
     {
       "id": 1,
       "name": "SCARA industriel compact",
-      "selection": "proposed",
+      "selection": "prevalidated",
       "geometry": "pending-user-validation",
       "kinematics": "prototype",
       "integration": "not-integrated",
@@ -76,7 +76,7 @@
     {
       "id": 8,
       "name": "Potence mobile à double articulation",
-      "selection": "proposed",
+      "selection": "prevalidated",
       "geometry": "pending-user-validation",
       "kinematics": "prototype",
       "integration": "not-integrated",
@@ -106,7 +106,7 @@
     {
       "id": 11,
       "name": "Robot parallèle à trois coulisses",
-      "selection": "proposed",
+      "selection": "prevalidated",
       "geometry": "pending-user-validation",
       "kinematics": "prototype",
       "integration": "not-integrated",
@@ -126,7 +126,7 @@
     {
       "id": 13,
       "name": "AGV à mât télescopique",
-      "selection": "proposed",
+      "selection": "prevalidated",
       "geometry": "pending-user-validation",
       "kinematics": "prototype",
       "integration": "not-integrated",
@@ -136,7 +136,7 @@
     {
       "id": 14,
       "name": "AGV à bras SCARA",
-      "selection": "proposed",
+      "selection": "prevalidated",
       "geometry": "pending-user-validation",
       "kinematics": "prototype",
       "integration": "not-integrated",
@@ -146,7 +146,7 @@
     {
       "id": 15,
       "name": "Robot mobile à plateau ciseaux",
-      "selection": "proposed",
+      "selection": "prevalidated",
       "geometry": "pending-user-validation",
       "kinematics": "prototype",
       "integration": "not-integrated",
@@ -176,12 +176,13 @@
     {
       "id": 18,
       "name": "Banc dynamique R-01 sur plateforme 3 points",
-      "selection": "proposed",
+      "selection": "prevalidated",
       "geometry": "pending-user-validation",
       "kinematics": "prototype",
       "integration": "not-integrated",
       "triangles": 512,
-      "commands": 3
+      "commands": 3,
+      "note": "Priorité forte : banc dynamique R-01, futur test accélération, adhérence, glissement et basculement."
     }
   ],
   "sharedReferences": 33,
@@ -196,5 +197,18 @@
     "hardwareQualification": false,
     "webglQualification": false
   },
-  "limitations": "Prescribed motion; carried cubes are fixed visual witnesses, not physical grip. Some joint orientations and hydraulic cylinder strokes are schematic. R-01 proxy is attached to platform; acceleration, friction, slip and tipping physics not simulated. Suspended telescopic deferred. V4 and V5 geometry status unchanged."
+  "limitations": "Prescribed motion; carried cubes are fixed visual witnesses, not physical grip. Some joint orientations and hydraulic cylinder strokes are schematic. R-01 proxy is attached to platform; acceleration, friction, slip and tipping physics not simulated. Suspended telescopic deferred. V4 and V5 geometry status unchanged.",
+  "selectionUpdate": {
+    "date": "2026-12-10",
+    "selectedIds": [
+      1,
+      8,
+      11,
+      13,
+      14,
+      15,
+      18
+    ],
+    "meaning": "Principe mécanique retenu par l'utilisateur, géométrie non validée. Delta retenu = trois coulisses (11), pas variante verticale (12)."
+  }
 }
