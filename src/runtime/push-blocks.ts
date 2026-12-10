@@ -5,12 +5,8 @@ import { boxesMeet, extentX, extentZ } from './boxes2d';
 
 type Position = Entity['position'];
 type Locate = (entity: Entity) => Position;
-/** Default step of one press of E (v39, ADR 0086): fine placement, 5 cm. */
-export const PUSH_STEP = 0.05;
-/** Range of the step an author may give a block (`mechanism.step`), in metres. */
-export const PUSH_STEP_RANGE = [0.02, 0.1] as const;
-/** Top speed of the robot while it pushes a block by driving into it (m/s, ADR 0086). */
-export const PUSH_SPEED = 0.45;
+import { PUSH_STEP } from './push-limits';
+export { PUSH_SPEED, PUSH_STEP, PUSH_STEP_RANGE } from './push-limits';
 const EPSILON = 1e-8;
 /** Gap left between a block pushed up to contact and the solid that stops it (m). */
 const CONTACT = 1e-6;
@@ -111,6 +107,9 @@ export class PushBlocks {
   get yawState(): Record<string, number> {
     return Object.fromEntries(this.yaws);
   }
+
+  /** Two boxes seen from above (`boxesMeet`), for the world: the hull of R-01 against a block. */
+  readonly meet = boxesMeet;
 
   /** Whether a block has pivoted (the snapshot then keeps the turns). */
   get angled() {

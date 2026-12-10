@@ -1,4 +1,4 @@
-# 69 — Poussée des caisses en biais : état du moteur et trois prototypes
+# 70 — Poussée des caisses en biais : état du moteur et trois prototypes
 
 Date : 2026-12-09. Statut : **étude, rien d'intégré**. Choix à faire par le concepteur (questions 26 à 30).
 

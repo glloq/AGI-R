@@ -7,8 +7,9 @@ import { ambience } from '../content/engine-settings';
 import { Consoles } from './consoles';
 import { fixedProjectorFrame, PhotoProjectors, shareProjections } from './photo-projectors';
 import { slopeFactor, TrackedDrive } from './tracked-drive';
-import { PUSH_SPEED, PushBlocks } from './push-blocks';
-import { boxesMeet, type BoxContact } from './boxes2d';
+import type { PushBlocks } from './push-blocks';
+import { PUSH_SPEED } from './push-limits';
+import type { BoxContact } from './boxes2d';
 import { robotDimensions } from './robot';
 import { TICK_SECONDS } from '../core/clock';
 import { AnimationEngine, type AnimationHost } from './animation/engine';
@@ -93,6 +94,17 @@ function place(out: Position | undefined, x: number, y: number, z: number): Posi
 }
 type Interaction<K extends Mechanism['type']> = (entity: Entity, mechanism: Extract<Mechanism, { type: K }>, prior: Signal | undefined) => boolean;
 const INVENTORY_CAPACITY = 4;
+/**
+ * A room without pushed blocks nor weight plates: what the world asks of them, answered empty,
+ * without their code (ADR 0151). Nothing else is ever called: there is no block to push or carry.
+ */
+const NO_BLOCKS = {
+  state: {}, motionState: {}, yawState: {}, activeCount: 0, dynamicCount: 0, angled: false, tests: 0,
+  restore: (state: object, motion?: object, yaws?: object) => !Object.keys(state).length && !Object.keys(motion ?? {}).length && !Object.keys(yaws ?? {}).length,
+  position: () => undefined, signals: () => [], load: () => undefined, intersectsMovedActuator: () => false,
+  cargo: () => [], raise: () => undefined, revert: () => undefined, angle: () => 0,
+} as unknown as PushBlocks;
+
 /** Gap left between R-01 and the block it pushes by contact, so that the next tick starts free (m). */
 const CONTACT_GAP = 1e-6;
 
@@ -447,7 +459,10 @@ export class World {
       if (!surface.support && body.solid) (barred ??= new Set()).add(body);
     }
     this.barred = barred;
-    this.blocks = new PushBlocks(this.bodies, this.surfaces.size ? entity => (entity && this.surfaces.get(entity)) || NEUTRAL_SURFACE : undefined);
+    // Their mechanism is a family loaded on demand (ADR 0151): a room without blocks nor plates runs without it.
+    this.blocks = this.bodies.some(body => body.mechanism?.type === 'push-block' || body.mechanism?.type === 'weight-plate')
+      ? new (family('blocks'))(this.bodies, this.surfaces.size ? entity => (entity && this.surfaces.get(entity)) || NEUTRAL_SURFACE : undefined)
+      : NO_BLOCKS;
     this.conveyors = new Conveyors(this.room.entities);
     this.cameras = new Cameras(this.room.entities);
     this.printers = new Printers(this.room.entities);
@@ -1692,7 +1707,7 @@ export class World {
       at[1] + size[1] / 2 > floor + (this.barred !== undefined && this.barred.has(entity) ? 0 : STEP_HEIGHT) + 1e-9)) return false;
     // A block to push meets the hull turned with the robot, and its own turn (ADR 0151).
     if (entity.mechanism?.type === 'push-block') {
-      return boxesMeet(x, z, robotDimensions.radius, robotDimensions.radius, this.heading, at[0], at[2], size[0] / 2, size[2] / 2, this.blocks.angle(entity));
+      return this.blocks.meet(x, z, robotDimensions.radius, robotDimensions.radius, this.heading, at[0], at[2], size[0] / 2, size[2] / 2, this.blocks.angle(entity));
     }
     return Math.abs(x - at[0]) < robotDimensions.radius + size[0] / 2 &&
       Math.abs(z - at[2]) < robotDimensions.radius + size[2] / 2;
@@ -1986,7 +2001,7 @@ export class World {
     const touch = this.meet;
     const at = this.position(block);
     // Where the front meets the block once it has moved at that pace.
-    if (!boxesMeet(this.player[0] + dx * pace * seconds, this.player[2] + dz * pace * seconds, robotDimensions.radius, robotDimensions.radius, this.heading,
+    if (!this.blocks.meet(this.player[0] + dx * pace * seconds, this.player[2] + dz * pace * seconds, robotDimensions.radius, robotDimensions.radius, this.heading,
       at[0], at[2], block.size[0] / 2, block.size[2] / 2, this.blocks.angle(block), touch)) return pace;
     // Two faces flat together push through the point of their contact nearest the block's centre:
     // through the centre itself when it lies in front of the contact (a steady push, no turn).
@@ -2024,7 +2039,7 @@ export class World {
     for (const block of this.pushables) {
       const at = this.position(block);
       if (!this.hits(block, this.player[0], this.player[2], this.player[1])) continue;
-      boxesMeet(this.player[0], this.player[2], robotDimensions.radius, robotDimensions.radius, this.heading,
+      this.blocks.meet(this.player[0], this.player[2], robotDimensions.radius, robotDimensions.radius, this.heading,
         at[0], at[2], block.size[0] / 2, block.size[2] / 2, this.blocks.angle(block), this.meet);
       const depth = this.meet.depth + CONTACT_GAP;
       this.blocks.begin();
