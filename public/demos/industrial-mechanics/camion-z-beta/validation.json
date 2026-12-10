@@ -36,7 +36,9 @@
     "bytes": 28052,
     "materials": 3,
     "sha256": "d2d5b7c888cec9488c538fa6b86986a247d724642546f1836445010bb232230d",
-    "storedInThisFolder": false
+    "storedInThisFolder": true,
+    "repositoryFile": "camion_Z_original.glb",
+    "gitBlobSha": "a7623221fea24ba416918f9b83ca65c647413744"
   },
   "protectedNodes": [
     "Camion_Z",
