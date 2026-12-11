@@ -1478,8 +1478,10 @@ export const roomDocumentSchema = z.strictObject({
     if (shape === 'ramp' && slope) {
       const run = size[slope[1] === 'x' ? 0 : 2];
       // The robot footprint reaches 0.2 m up the slope: steeper than 0.3 it would face a wall.
-      if (size[1] / run > 0.3 + 1e-9) {
-        context.addIssue({ code: 'custom', path: ['entities', index, 'size'], message: 'Rampe trop raide : 30 cm de montée par mètre au maximum.' });
+      // A ramp under a belt (greg 2026-12-11, stairwell of the tank) goes up to the stairs' slope.
+      const steepest = mechanism?.type === 'conveyor' ? STAIRS_MAX_SLOPE : 0.3;
+      if (size[1] / run > steepest + 1e-9) {
+        context.addIssue({ code: 'custom', path: ['entities', index, 'size'], message: mechanism?.type === 'conveyor' ? 'Rampe à tapis trop raide : 60 cm de montée par mètre au maximum.' : 'Rampe trop raide : 30 cm de montée par mètre au maximum.' });
       }
     }
     if (shape === 'stairs' && slope) {

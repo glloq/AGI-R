@@ -8,6 +8,12 @@
 - Complexe (réponse 287) : l'escalier de l'accueil devient humain (l'humanoïde monte, le tank passe par la cage), mode humanoïde autorisé, rambardes qui suivent la pente ; budget PC modeste mesuré à l'export sans dépassement. Un placard y ferait 101 % (porte + panneaux), donc pas sur la carte.
 - Schéma v99 (v94 = AF-3, v95 = AF-4 ; v96 à v98 réservés aux plateformes et matériaux : migrations identité). Tests : `tests/slope-camera.test.ts`, `tests/floor-plan-stair-trims.test.ts`, `tests/maps.test.ts`, e2e `floor-plan-storeys`, `game-export`, `maps` en local ; jeu sous le plafond de 402 ko.
 
+## Lot ES-6 : cage du tank à tapis en pentes, fermée à l'étage (2026-12-11, retour de greg, docs/74 § 6)
+
+- Volées à tapis = rampes (60 cm/m permis sous un convoyeur) ; tapis arrêté : le tank monte un peu puis glisse en arrière (`STOPPED_BELT`).
+- Lacets : sol sur le couloir libre à l'étage (`deck`), garde-corps de 1,5 m avec passage ouvert de 1 m (réponses 280-281), sortie sur toute la largeur. Complexe : la cage de l'accueil en profite (budget PC modeste inchangé).
+- Tests : `tests/floor-plan-cages.test.ts` (montée portée, glissade tapis arrêtés, sol et murs à l'étage).
+
 ## « Étage seul » : plus d'ombres ni de tracés de l'étage caché (2026-12-11, retour de greg)
 
 - Cacher des objets dans l'éditeur redessine les ombres (cartes d'ombre et taches douces sans les objets cachés).
