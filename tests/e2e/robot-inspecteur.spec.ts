@@ -1,7 +1,7 @@
 // Réglages du robot dans l'inspecteur (greg 2026-12-11) : la ligne « Robot R-01 » de l'arborescence
 // ouvre le départ (direct ou depuis la capsule), les modes, les capacités, la batterie et
 // l'inactivité ; l'onglet « Robot » de « Réglages niveau » n'existe plus.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fixtureRoom, openRobotSettings, openTestRoom, selectEntity } from './helpers';
 
 async function downloadRoom(page: Page) {
@@ -74,4 +74,83 @@ test('départ depuis la capsule sans capsule dans le niveau : une capsule est po
   // Ctrl+Z gives the level back as it was, in one step.
   await page.getByRole('button', { name: 'Annuler' }).click();
   await expect(robot.locator('[data-robot-start="direct"]')).toBeChecked();
+});
+
+/** Screen points (page coordinates) of ground points, through the line tool's probe. */
+async function screen(view: Locator, points: readonly (readonly [number, number])[]) {
+  await view.evaluate((canvas, value) => {
+    delete (canvas as HTMLCanvasElement).dataset.lineProbeScreen;
+    canvas.parentElement!.dataset.lineProbe = value;
+  }, points.map(([x, z]) => `${x},${z}`).join(';'));
+  await expect(view).toHaveAttribute('data-line-probe-screen', /;|,/);
+  return (await view.getAttribute('data-line-probe-screen'))!.split(';').map(pair => pair.split(',').map(Number) as [number, number]);
+}
+
+async function drag(page: Page, from: readonly [number, number], to: readonly [number, number]) {
+  await page.mouse.move(from[0], from[1]);
+  await page.mouse.down();
+  for (let step = 1; step <= 6; step++) await page.mouse.move(from[0] + (to[0] - from[0]) * step / 6, from[1] + (to[1] - from[1]) * step / 6);
+  await page.mouse.up();
+}
+
+test('dans la vue : un clic sur R-01 ouvre ses réglages, le glisser déplace le départ ; la capsule de départ se glisse aussi', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/capsule'), { edit: true });
+  const view = page.locator('canvas[data-robot-model]');
+  await page.locator('[data-view="plan"]').click();
+  // Direct start first: R-01 stands in front of the capsule.
+  const robot = await openRobotSettings(page);
+  await robot.locator('[data-robot-start="direct"]').check();
+  let room = await downloadRoom(page);
+  const [sx, , sz] = room.spawn as number[];
+  await page.locator('[data-robot-back]').click();
+  await expect(page.locator('[data-robot-settings]')).toHaveCount(0);
+  // A click on R-01: its settings.
+  let [at] = await screen(view, [[sx!, sz!]]);
+  await page.mouse.click(at![0], at![1]);
+  await expect(page.locator('[data-robot-settings]')).toBeVisible();
+  // A drag: the start goes where R-01 is let go, one step of undo.
+  [at] = await screen(view, [[sx!, sz!]]);
+  const [target] = await screen(view, [[1.5, -1.5]]);
+  await drag(page, at!, target!);
+  room = await downloadRoom(page);
+  expect(room.spawn[0]).toBeCloseTo(1.5, 0);
+  expect(room.spawn[2]).toBeCloseTo(-1.5, 0);
+  await page.getByRole('button', { name: 'Annuler' }).click();
+  expect((await downloadRoom(page)).spawn[0]).toBeCloseTo(sx!, 2);
+
+  // From the capsule again: dragging the capsule moves where R-01 starts.
+  await openRobotSettings(page);
+  await page.locator('[data-robot-start="capsule"]').check();
+  room = await downloadRoom(page);
+  const capsule = room.entities.find((entity: { id: string }) => entity.id === 'capsule-depart');
+  const [from, to] = await screen(view, [[capsule.position[0], capsule.position[2]], [-1.5, -1]]);
+  await drag(page, from!, to!);
+  room = await downloadRoom(page);
+  const moved = room.entities.find((entity: { id: string }) => entity.id === 'capsule-depart');
+  expect(moved.position[0]).toBeCloseTo(-1.5, 0);
+  expect(moved.position[2]).toBeCloseTo(-1, 0);
+  expect(moved.position[1]).toBeCloseTo(capsule.position[1], 3);
+  expect(moved.mechanism.start).toBe(true);
+});
+
+test('stations de recharge et animations du robot dans ses réglages', async ({ page }) => {
+  await openTestRoom(page, fixtureRoom('salles/switch'), { edit: true });
+  const robot = await openRobotSettings(page);
+  await robot.locator('[data-robot-group="stations"] > summary').click();
+  await robot.locator('[data-robot-add-station]').click();
+  // The new station is chosen in the view; the robot's settings list it.
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-selection', /capsule-station/);
+  let room = await downloadRoom(page);
+  const station = room.entities.find((entity: { mechanism?: { type: string } }) => entity.mechanism?.type === 'capsule');
+  expect(station.mechanism.start).toBe(false);
+  expect(room.battery).toBeTruthy();
+  const again = await openRobotSettings(page);
+  await expect(again.locator('[data-robot-group="stations"] > summary')).toHaveText('Stations de recharge (1)');
+  // Animations: none yet; the button opens « Animer » on the robot's animations.
+  await again.locator('[data-robot-group="animations"] > summary').click();
+  await again.locator('[data-robot-animation-new]').click();
+  await expect(page.locator('[data-anim-tab="robot"]')).toHaveAttribute('aria-selected', 'true', { timeout: 20_000 });
+  room = await downloadRoom(page);
+  expect(room.animations?.clips ?? []).toHaveLength(0);
 });

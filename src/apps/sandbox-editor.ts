@@ -928,6 +928,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     if (changed && editing()) highlightFace();
   }
 
+  /** Where R-01 starts from a capsule: that capsule's place and turn ('' without one). */
+  const startKey = (room: Room) => {
+    const capsule = room.entities.find(item => item.mechanism?.type === 'capsule' && item.mechanism.start);
+    return capsule ? JSON.stringify([capsule.id, capsule.position, capsule.size, capsule.yaw ?? 0]) : '';
+  };
   /** Lighting, battery, level settings and lights are built once per view: those changes need a new edit view. */
   function needsRebuild(before: Room, after: Room) {
     const lightIds = (room: Room) => room.entities.filter(item => item.mechanism?.type === 'light').map(item => JSON.stringify(item)).join();
@@ -935,6 +940,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       // Engine settings are applied live (shadow filter, lamp shadow): no new view for them.
       JSON.stringify({ ...before.settings, engine: undefined }) !== JSON.stringify({ ...after.settings, engine: undefined }) ||
       JSON.stringify(before.spawn) !== JSON.stringify(after.spawn) ||
+      // R-01 starts in another capsule, or its capsule moved: the robot is put back in it.
+      startKey(before) !== startKey(after) ||
       lightIds(before) !== lightIds(after);
   }
 

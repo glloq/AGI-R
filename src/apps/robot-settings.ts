@@ -25,6 +25,10 @@ export interface RobotSettingsHost {
   select(id: string): void;
   /** The next click on a floor in the view places the start (`undefined`: no view to click in). */
   placeStart?(): void;
+  /** Puts a recharge station (a capsule R-01 does not start in) in the view, chosen. */
+  addStation?(): void;
+  /** « Animer », on this clip (or on its library to make one). */
+  animate?(clip?: string): void;
   /** Rebuilds the panel at once (a ticked box keeps the focus, which holds the panel otherwise). */
   refresh(): void;
 }
@@ -69,7 +73,7 @@ export function withRobotStart(room: Room, start: RobotStart, capsuleId?: string
 }
 
 /** Sections left open or closed by the author, kept from one showing of the robot to the next. */
-const folded = new Map<string, boolean>([['start', true], ['modes', true], ['capabilities', true], ['battery', false], ['idle', false]]);
+const folded = new Map<string, boolean>([['start', true], ['stations', false], ['modes', true], ['capabilities', true], ['battery', false], ['animations', false], ['idle', false]]);
 
 function group(key: string, title: string, ...children: (Node | string)[]) {
   const details = el('details', { className: 'edit-group robot-group' }, el('summary', {}, title), ...children);
@@ -90,7 +94,7 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
   const section = el('section', { className: 'robot-settings' });
   section.dataset.robotSettings = '';
   section.append(el('h2', {}, 'Robot R‑01'), el('p', { className: 'hint' }, 'Réglages du robot pour ce niveau.'),
-    startGroup(), group('modes', 'Modes du robot', ...modesBlock()), capabilitiesGroup(), batteryGroup(), idleGroup());
+    startGroup(), stationsGroup(), group('modes', 'Modes du robot', ...modesBlock()), capabilitiesGroup(), batteryGroup(), animationsGroup(), idleGroup());
   return section;
 
   // ---- Départ ----
@@ -143,6 +147,62 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
       body.push(hint(`Départ : x ${x.toFixed(2)}, z ${z.toFixed(2)}${y ? `, sol à ${y.toFixed(2)} m` : ''}.${capsules.length ? ` ${capsules.length} capsule(s) dans le niveau servent de station de recharge.` : ''}`));
     }
     return group('start', 'Départ', ...body);
+  }
+
+  // ---- Stations de recharge ----
+  /** The capsules R-01 does not start in: where it recharges (réponse 200). */
+  function stationsGroup() {
+    const stations = room.entities.filter(isCapsule).filter(entity => !entity.mechanism.start);
+    const list = el('ul', { className: 'robot-stations' });
+    for (const station of stations) {
+      const choose = button(station.label, () => host.select(station.id), 'Choisir cette station dans la vue : la déplacer, régler sa réserve');
+      choose.className = 'link-button';
+      list.append(el('li', {}, choose, el('small', {}, ` réserve ${station.mechanism.reserve}, pleine en ${station.mechanism.rechargeSeconds} s`)));
+    }
+    const body: Node[] = stations.length ? [list] : [hint('Aucune station : R-01 ne se recharge pas dans ce niveau, sauf dans sa capsule de départ.')];
+    if (host.addStation) {
+      const add = button('+ Poser une station de recharge', () => host.addStation!(), 'Une capsule qui s’ouvre en façade : R-01 s’y gare pour recharger sa batterie');
+      add.dataset.robotAddStation = '';
+      body.push(add);
+    }
+    body.push(hint('Garé sur les deux contacts d’une capsule ouverte, sans bouger, R-01 recharge sa batterie depuis la réserve de la capsule. La première capsule posée donne une batterie à R-01.'));
+    return group('stations', stations.length ? `Stations de recharge (${stations.length})` : 'Stations de recharge', ...body);
+  }
+
+  // ---- Animations du robot ----
+  /**
+   * The clips that make R-01 act (their robot tracks, « Animer » usage « Robot »): played or not
+   * in this level, each one a click away from « Animer » (réponse 203).
+   */
+  function animationsGroup() {
+    const clips = (room.animations?.clips ?? []).filter(clip => clip.tracks.some(track => track.type === 'robot'));
+    const list = el('ul', { className: 'robot-animations' });
+    for (const clip of clips) {
+      const tracks = clip.tracks.filter(track => track.type === 'robot');
+      const on = el('input', { type: 'checkbox', checked: tracks.some(track => track.enabled), title: 'Décoché : les pistes du robot de cette animation sont gardées mais ne sont pas jouées' });
+      on.dataset.robotAnimation = clip.id;
+      on.onchange = () => {
+        const level = latest();
+        const animations = level.animations;
+        if (!animations) return;
+        commit({ ...level, animations: { ...animations, clips: animations.clips.map(item => (item.id === clip.id ? { ...item, tracks: item.tracks.map(track => (track.type === 'robot' ? { ...track, enabled: on.checked } : track)) } : item)) } });
+      };
+      const item = el('li', {}, el('label', { className: 'inline' }, on, ` ${clip.label}${clip.autoplay ? ' (dès le début)' : ''}`));
+      if (host.animate) {
+        const open = button('Animer ›', () => host.animate!(clip.id), 'Ouvrir cette animation dans l’atelier « Animer »');
+        open.className = 'link-button';
+        open.dataset.robotAnimationOpen = clip.id;
+        item.append(open);
+      }
+      list.append(item);
+    }
+    const body: Node[] = clips.length ? [list] : [hint('Aucune animation ne fait agir R-01 dans ce niveau (aller à un point, regarder, réagir, actionner).')];
+    if (host.animate) {
+      const open = button(clips.length ? 'Ouvrir « Animer »' : '+ Créer une animation du robot (Animer)', () => host.animate!(), 'L’atelier « Animer », onglet des animations du robot');
+      open.dataset.robotAnimationNew = '';
+      body.push(open);
+    }
+    return group('animations', clips.length ? `Animations du robot (${clips.length})` : 'Animations du robot', ...body);
   }
 
   // ---- Modes ----

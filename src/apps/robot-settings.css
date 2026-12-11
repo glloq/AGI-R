@@ -25,3 +25,7 @@
 /* The inspector stretches its inputs: not the radios and boxes of these settings. */
 .object-settings .robot-settings input[type="radio"] { width: auto !important; flex: none; }
 .object-settings .robot-start-choice { display: flex; margin: 0; }
+.robot-stations, .robot-animations { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 2px; }
+.robot-stations li, .robot-animations li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
+.robot-stations small { color: var(--muted); }
+.object-settings .robot-animations label.inline { margin: 2px 0; }

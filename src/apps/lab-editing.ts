@@ -71,7 +71,8 @@ export function mountLabEditing(lab: LabEditingHost) {
     routesOpened: () => catalog.showPart('routes'),
     addItem: value => catalogAdd(value),
   });
-  const tools = mountStudioTools(stage, editor, lab.session);
+  // A click on R-01 in the view opens its settings (its drag moves the start, réponse 201).
+  const tools = mountStudioTools(stage, editor, lab.session, { robot: () => settings.showRobot(true) });
   const shell = host.querySelector<HTMLElement>('[data-studio]')!;
   // Play: only the game view and the header (without « Plan » and « Réglages niveau », which edit
   // the room); edit: catalogue, view and inspector.
@@ -273,6 +274,15 @@ export function mountLabEditing(lab: LabEditingHost) {
   // Right panel: settings of the selection adapted to its type, or a summary of the room.
   const settings = mountObjectPanel(host.querySelector<HTMLElement>('[data-object-settings]')!, editor, {
     openPlan: focus => { if (editor.editing) floorPlan.open(focus); }, planSlot: host.querySelector<HTMLElement>('[data-plan-element-slot]')!, openLevel: tab => void openLevel(tab), openTerminal: id => void terminalsMode().then(page => page?.open(id)), arm: kind => tools.arm(kind), reading: host.querySelector<HTMLElement>('[data-reading-slot]')!,
+    // The robot's settings (greg 2026-12-11): a recharge station put in the view; its animations in « Animer ».
+    addStation: () => catalogAdd('capsule-station'),
+    animate: clip => void (async () => {
+      const mode = await animationMode();
+      if (!mode) return;
+      await mode.setOn(true);
+      if (clip !== undefined) mode.open(clip);
+      else host.querySelector<HTMLButtonElement>('[data-anim-tab="robot"]')?.click();
+    })(),
   });
   // The robot's row of the tree is the chosen one while the inspector shows its settings.
   const stopRobot = settings.onRobot(() => sceneTreePanel.render());

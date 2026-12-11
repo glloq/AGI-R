@@ -44,7 +44,7 @@ type Artwork = (typeof ArtworkIds)[number];
  * `openLevel`: opens « Réglages niveau » (every setting of the level, docs/33).
  * `openTerminal`: opens the page « ZIA » on an object — its program, or the creation panel on it (docs/48, U1).
  */
-export function mountObjectPanel(container: HTMLElement, editor: Editor, actions: { openPlan?: (focus?: PlanElement) => void; planSlot?: HTMLElement; openLevel?: (tab?: LevelTab) => void; openTerminal?: (entity: string) => void; arm?: (tool: 'aim' | 'spawn') => void; reading?: HTMLElement } = {}) {
+export function mountObjectPanel(container: HTMLElement, editor: Editor, actions: { openPlan?: (focus?: PlanElement) => void; planSlot?: HTMLElement; openLevel?: (tab?: LevelTab) => void; openTerminal?: (entity: string) => void; arm?: (tool: 'aim' | 'spawn') => void; reading?: HTMLElement; addStation?: () => void; animate?: (clip?: string) => void } = {}) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let shown = '';
 
@@ -1510,6 +1510,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         select: id => editor.select(id),
         ...(actions.arm ? { placeStart: () => actions.arm!('spawn') } : {}),
         refresh: () => void render(true),
+        ...(actions.addStation ? { addStation: actions.addStation } : {}),
+        ...(actions.animate ? { animate: actions.animate } : {}),
       }));
       actions.planSlot?.replaceChildren();
     } else if (!entity) {
