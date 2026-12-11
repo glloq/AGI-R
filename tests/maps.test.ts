@@ -69,6 +69,10 @@ describe('Complexe (EX-1)', () => {
     const fixed = fixedPosters(room);
     expect(posters.every(entity => fixed.has(entity.id))).toBe(true);
     expect(compileLevel(room).counts.statics).toBeGreaterThanOrEqual(posters.length);
+    // AF-2 (docs/77) : six plaques de porte en texte, dans le même atlas et le même lot.
+    const plates = room.entities.filter(entity => entity.id.startsWith('plaque-porte-'));
+    expect(plates).toHaveLength(6);
+    expect(plates.every(entity => entity.mechanism?.type === 'decal' && entity.mechanism.content === 'text' && fixed.has(entity.id))).toBe(true);
   });
 
   it('se joue de bout en bout : couloir, disjoncteur, caisse sur la plaque, code sous la lampe, sortie', () => {

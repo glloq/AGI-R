@@ -34,7 +34,7 @@ export class SharedDecals {
   private readonly cells = new Map<string, { page: Page; rect: Rect }>();
 
   /** The page material and the UV rectangle of a poster's picture of aspect `aspect` (width / height). */
-  acquire(key: string, aspect: number, paint: (fill: Fill) => void) {
+  acquire(key: string, aspect: number, paint: (fill: Fill) => void, transparent = false) {
     let cell = this.cells.get(key);
     if (!cell) {
       let page = this.pages.at(-1);
@@ -52,8 +52,9 @@ export class SharedDecals {
       paint(picture => {
         const g = canvas.getContext('2d');
         if (!g) return;
-        // A stretched copy behind fills the border with the edge colours.
-        g.drawImage(picture, x - ATLAS_PAD, y - ATLAS_PAD, width + 2 * ATLAS_PAD, height + 2 * ATLAS_PAD);
+        // A stretched copy behind fills the border with the edge colours. A picture with see-through
+        // parts (a text without plate, a symbol) keeps a clear border instead: the copy would show.
+        if (!transparent) g.drawImage(picture, x - ATLAS_PAD, y - ATLAS_PAD, width + 2 * ATLAS_PAD, height + 2 * ATLAS_PAD);
         g.drawImage(picture, x, y, width, height);
         texture.needsUpdate = true;
       });
@@ -119,8 +120,19 @@ export function atlasDecal(entity: Entity, shared: SharedDecals, draw?: (id: str
   if (marking?.type !== 'decal' || !atlasPoster(entity)) return undefined;
   const { artwork, texture, frame } = marking;
   const extent = decalExtent(entity, marking.facing);
+  const size = `${extent[0].toFixed(3)}x${extent[1].toFixed(3)}`;
+  if (marking.content === 'text' || marking.content === 'symbol' || marking.content === 'document') {
+    // Same words, look, colour and size: same cell (lot AF-2, docs/77).
+    const look = marking.content === 'document' ? marking.document : [marking.text, marking.symbol, marking.textStyle, frame, entity.color];
+    const key = `${marking.content}:${JSON.stringify(look)}:${size}`;
+    const transparent = marking.content !== 'document' && !marking.textStyle?.background;
+    const { material, rect } = shared.acquire(key, extent[0] / extent[1], fill => {
+      fill(marking.content === 'document' && marking.document ? paintDocument(marking.document, extent, ATLAS_PICTURE) : paintMarking(marking, entity.color, extent, ATLAS_PICTURE));
+    }, transparent);
+    return { geometry: decalGeometry(entity, marking, extent, rect), material };
+  }
   // Same picture, frame and size: same cell.
-  const key = `${artwork ?? texture}:${frame}:${extent[0].toFixed(3)}x${extent[1].toFixed(3)}`;
+  const key = `${artwork ?? texture}:${frame}:${size}`;
   const { material, rect } = shared.acquire(key, extent[0] / extent[1], fill => {
     if (artwork) fill(paintArtwork(artwork, extent, frame, ATLAS_PICTURE));
     else if (texture) draw?.(texture, fill);

@@ -8,6 +8,15 @@
 - Complexe : la plateforme mobile de la salle de ZIA marque 1 s au premier point, monte au second à 30 cm/s, et emporte un cône posé dessus (non solide).
 - Budget du jeu : 400,8 ko sous le plafond de 401.
 - **Tests** : unitaires `route.test.ts` (temps du clip par point, refus de trop de réglages, carton et objet emportés), `maps` (partie jouée : pause, cône) ; suite unitaire entière (3 867) ; navigateur `construire-plateforme` (poignées tirées au sol et avec Maj, vitesse et attente par point). Suite navigateur complète sur la CI avant fusion.
+## Lot AF-2 : textes, symboles et feuilles dans l'atlas des affiches (2026-12-11, docs/77)
+
+- `atlasPoster` (content/static-entity.ts) prend aussi les textes, les symboles et les documents simples (pas les grands tableaux de commande `panel`), toujours visibles, sans indice ni écran de superposition : peints une fois dans une case de l'atlas `SharedDecals` à leur taille dans le monde (même texte, style, couleur et taille : même case), et les fixes rejoignent le dessin unique des affiches. Avant : une texture, un matériau et un dessin chacun.
+- Un affichage avec des parties transparentes (texte sans fond, symbole) garde un bord transparent dans sa case (pas de recopie étirée, qui se verrait derrière).
+- Les indices gardent leur propre image plus fine et leur éclat : jamais fusionnés ni réduits (AGENTS.md).
+- Complexe : 6 plaques de porte au-dessus des portes (ACCUEIL et COULOIR TECHNIQUE de part et d'autre de la porte du couloir, SALLE SERVEURS, CHAUFFERIE, RÉSERVE, SAS DE SORTIE au-dessus du bloc de secours), dans l'atlas et le lot des affiches : aucun dessin en plus. 236 objets.
+- Pas de changement de schéma ; les polices de plus (réponse 241) passent à AF-3 avec le schéma. Budget du jeu : 400,5 ko sur 401.
+- Tests : unitaires `tests/static-entity.test.ts`, `tests/maps.test.ts` (plaques fixes, dans l'atlas) ; navigateur `tests/e2e/affichages-atlas.spec.ts` (8 affichages : moins de dessins dans l'atlas que les mêmes en indices).
+
 ## Lot AF-1 : poser textes et affiches sur la surface visée (2026-12-11, docs/77, demande de greg)
 
 - Étude docs/77 : textes, feuilles A4, panneaux, affiches suspendues, plaques, présentoirs, kakemonos, tableaux, symboles ; lots AF-1 à AF-8, questions 240 à 245. Constat de coût : les textes, symboles et documents ont chacun leur texture, leur matériau et leur dessin (hors atlas) ; AF-2 les fera entrer dans l'atlas commun.
@@ -21,6 +30,9 @@
 - **Infos** (bouton « i ») cache ou montre les infos de la sélection dans la vue (cotes de l'aide au saut) ; **Traits** cache ou montre les liens et la logique, l'aide au saut et les trajets d'animation. Gardés par le navigateur (`agi-r-view-aids`). Test : `construire-infos-traits`.
 - Budget du jeu : 400,4 ko gz (main 400,2), sous le plafond de 401.
 - `meshs-view-tools.spec.ts:128` et `:157` échouent aussi sur `main` (vue de `?page=sandbox` jamais prête) : hors de ce lot.
+
+## Tests « Charger » du Studio partis de la carte légère (2026-12-11)
+- `agir-studio` (lampes et murs, veilleuse, bouton temporisé) : rouges 3 fois sur 3 sur un runner lent de main (fe92846, le titre restait « Complexe » plus de 10 s après « Charger »), verts sur un autre runner au commit suivant, au code identique. Cause : Complexe, carte par défaut, continue de se dessiner pendant que le fichier et l'éditeur se chargent ; mesuré en local, 2,5 s depuis Complexe contre 0,4 s depuis `scene=noir`. Les trois tests partent maintenant de `?page=studio&scene=noir` (comme les tests Meshs, PR 99) ; aucune assertion changée.
 
 ## Vue 3D : le clic molette tourne la vue (2026-12-11, demande de greg)
 - Clic molette maintenu dans la vue des salles (Construire, Animer, Automatiser, ZIA) : tourne la caméra autour du pivot, caméra au sol comme caméra libre, quel que soit l'outil (Sélection, Déplacer, Tourner, Échelle) ; un clic molette ne choisit rien. Clic droit et Maj + glisser glissent toujours la vue ; plus de défilement automatique ni de collage du navigateur sur la vue. En jeu, il tourne la vue comme le glisser gauche, sans activer d'objet.

@@ -916,7 +916,9 @@ test('lampes et murs en jeu : éclairée au sommet, la lampe reste dans sa pièc
   });
   const canvas = page.locator('canvas[data-robot-model]');
   const seen = async (shadows: boolean) => {
-    await page.goto('./?page=studio');
+    // From the light example map: the default Complexe keeps drawing while the file loads, and on a
+    // slow CI runner the room opened only after the 10 s of the assertion (main, 2026-12-11).
+    await page.goto('./?page=studio&scene=noir');
     await expect(canvas).toHaveAttribute('data-robot-position', /,/);
     await page.getByRole('button', { name: 'Charger' }).click();
     await page.locator('[data-room-file]').setInputFiles(variant(shadows));
@@ -984,7 +986,9 @@ test('veilleuse : dans une salle noire, une commande éteinte se voit ; à 0 ell
   const fixture = JSON.parse(readFileSync('tests/e2e/fixtures/veilleuse.json', 'utf8'));
   const canvas = page.locator('canvas[data-robot-model]');
   const shot = async (room: object, glow: string) => {
-    await page.goto('./?page=studio');
+    // From the light example map: the default Complexe keeps drawing while the file loads, and on a
+    // slow CI runner the room opened only after the 10 s of the assertion (main, 2026-12-11).
+    await page.goto('./?page=studio&scene=noir');
     await expect(canvas).toHaveAttribute('data-robot-position', /,/);
     await page.getByRole('button', { name: 'Charger' }).click();
     await page.locator('[data-room-file]').setInputFiles({ name: 'veilleuse.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(room)) });
@@ -1029,7 +1033,9 @@ test('bouton temporisé : son témoin clignote une fois par seconde tant que le 
   const canvas = page.locator('canvas[data-robot-model]');
   // The robot starts within reach of the timed button (6 s).
   const press = async (room: object) => {
-    await page.goto('./?page=studio');
+    // From the light example map: the default Complexe keeps drawing while the file loads, and on a
+    // slow CI runner the room opened only after the 10 s of the assertion (main, 2026-12-11).
+    await page.goto('./?page=studio&scene=noir');
     await expect(canvas).toHaveAttribute('data-robot-position', /,/);
     await page.getByRole('button', { name: 'Charger' }).click();
     await page.locator('[data-room-file]').setInputFiles({ name: 'veilleuse.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...room, spawn: [0.5, 0, 1.25] })) });
