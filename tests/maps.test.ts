@@ -12,6 +12,9 @@ import { fixedPosters } from '../src/content/static-entity';
 import { compileLevel } from '../src/content/level-manifest';
 import { jumpLinks, mainTop } from '../src/runtime/jump-reach';
 import { World } from '../src/runtime/world';
+import { roomSchema } from '../src/content/room-migrations';
+import { insideCapsule } from '../src/content/capsule';
+import { robotStart, startCapsule, withRobotStart } from '../src/apps/robot-settings';
 import { applyFloorPlan } from '../src/content/floor-plan';
 import { gameLevel } from '../src/content/game-export';
 import { soundBarriers, spatialSoundGain } from '../src/audio/occlusion';
@@ -69,6 +72,32 @@ describe('Complexe (EX-1)', () => {
     const fixed = fixedPosters(room);
     expect(posters.every(entity => fixed.has(entity.id))).toBe(true);
     expect(compileLevel(room).counts.statics).toBeGreaterThanOrEqual(posters.length);
+    // AF-2 (docs/77) : six plaques de porte en texte, dans le même atlas et le même lot.
+    const plates = room.entities.filter(entity => entity.id.startsWith('plaque-porte-'));
+    expect(plates).toHaveLength(6);
+    expect(plates.every(entity => entity.mechanism?.type === 'decal' && entity.mechanism.content === 'text' && fixed.has(entity.id))).toBe(true);
+  });
+
+  it('départ du robot réglé dans l’inspecteur : « Depuis la capsule » pose une capsule au départ de l’accueil, puis la rend', () => {
+    // No capsule kept in the map: hers would cost some eight objects drawn, and the hall and its
+    // neighbours are at the « PC modeste » limit. The author makes one from the robot's settings.
+    const room = complexeRoom();
+    expect(robotStart(room)).toBe('direct');
+    expect(room.entities.some(entity => entity.mechanism?.type === 'capsule')).toBe(false);
+    const capsule = roomSchema.parse(withRobotStart(room, 'capsule'));
+    const made = startCapsule(capsule)!;
+    expect(made.position[0]).toBeCloseTo(room.spawn[0], 3);
+    expect(made.position[2]).toBeCloseTo(room.spawn[2], 3);
+    expect(capsule.entities.length).toBeLessThanOrEqual(ROOM_LIMITS.entities - 8);
+    const world = new World(capsule);
+    expect(world.capsules.starting).toBe('closed');
+    expect(insideCapsule(made, world.player)).toBe(true);
+    // « Directement en mode robot » again: R-01 on the floor in front of its exit, out of it.
+    const direct = roomSchema.parse(withRobotStart(capsule, 'direct'));
+    const free = new World(direct);
+    expect(free.capsules.start).toBeUndefined();
+    expect(insideCapsule(made, free.player, 0.05)).toBe(false);
+    expect(direct.spawn[2]).toBeGreaterThan(made.position[2] + 0.6);
   });
 
   it('se joue de bout en bout : couloir, disjoncteur, caisse sur la plaque, code sous la lampe, sortie', () => {
