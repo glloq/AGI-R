@@ -102,11 +102,12 @@ export interface DuctSpill {
   readonly hatch?: string;
 }
 
-type Piece = Pick<Entity, 'id' | 'position' | 'size'> & { readonly solid?: boolean; readonly mechanism?: { readonly type: string; readonly duct?: boolean } };
+type Piece = Pick<Entity, 'id' | 'position' | 'size'> & { readonly solid?: boolean; readonly mechanism?: { readonly type: string; readonly duct?: boolean }; readonly colliders?: Entity['colliders'] };
 const ZONE = /^plan-duct-(.+)-zone-\d+$/;
-const boxOf = (piece: Piece): DuctDarkBox => ({
-  x: piece.position[0], z: piece.position[2], halfX: piece.size[0] / 2, halfZ: piece.size[2] / 2,
-  bottom: piece.position[1] - piece.size[1] / 2, top: piece.position[1] + piece.size[1] / 2,
+/** The boxes of a piece: its colliders when it has some (a duct's merged shell, PL-29), else its box. */
+const boxesOf = (piece: Piece): DuctDarkBox[] => (piece.colliders ?? [{ min: [0, 0, 0], max: [1, 1, 1] }]).map(({ min, max }) => {
+  const at = (axis: number, value: number) => piece.position[axis]! + (value - 0.5) * piece.size[axis]!;
+  return { x: (at(0, min[0]!) + at(0, max[0]!)) / 2, z: (at(2, min[2]!) + at(2, max[2]!)) / 2, halfX: (max[0]! - min[0]!) * piece.size[0]! / 2, halfZ: (max[2]! - min[2]!) * piece.size[2]! / 2, bottom: at(1, min[1]!), top: at(1, max[1]!) };
 });
 const within = (box: DuctDarkBox, x: number, y: number, z: number, margin = 0) =>
   Math.abs(x - box.x) <= box.halfX + margin && Math.abs(z - box.z) <= box.halfZ + margin && y >= box.bottom - margin && y <= box.top + margin;
@@ -120,7 +121,7 @@ export function ductBoxes(entities: readonly Piece[]): DuctDarkBox[] {
   const lit = new Set(entities.flatMap(item => /^plan-duct-(.+)-light-\d+$/.exec(item.id)?.[1] ?? []));
   return entities.flatMap(item => {
     const duct = item.mechanism?.type === 'zone' && item.mechanism.duct ? ZONE.exec(item.id)?.[1] : undefined;
-    return duct !== undefined && !lit.has(duct) ? [boxOf(item)] : [];
+    return duct !== undefined && !lit.has(duct) ? boxesOf(item) : [];
   }).slice(0, MAX_DUCT_BOXES);
 }
 
@@ -133,9 +134,11 @@ export function ductSpills(plan: Pick<FloorPlan, 'rooms'>, entities: readonly Pi
   const tints = roomTints(plan, dark);
   const zones = entities.filter(item => item.mechanism?.type === 'zone' && item.mechanism.duct && ZONE.test(item.id));
   const boxes = ductBoxes(entities);
-  const all = zones.map(boxOf);
+  // Each box of each volume (one per side, or the parts of a whole duct's volume, v92) and its duct.
+  const all = zones.flatMap(boxesOf);
+  const owners = zones.flatMap(item => boxesOf(item).map(() => ZONE.exec(item.id)![1]!));
   return boxes.flatMap(box => {
-    const duct = ZONE.exec(zones[all.findIndex(item => item.x === box.x && item.z === box.z && item.bottom === box.bottom)]!.id)![1]!;
+    const duct = owners[all.findIndex(item => item.x === box.x && item.z === box.z && item.bottom === box.bottom)]!;
     const pieces = entities.filter(item => item.id.startsWith(`plan-duct-${duct}-`));
     const alongX = box.halfX > box.halfZ;
     const y = box.bottom + MOUTH_HEIGHT;
@@ -147,7 +150,7 @@ export function ductSpills(plan: Pick<FloorPlan, 'rooms'>, entities: readonly Pi
       if (all.some(other => other !== box && within(other, ox, y, oz, 0.01))) return [];
       // Closed by a solid piece of its duct (a cap).
       const [cx, cz] = step(0.025);
-      if (pieces.some(item => item.solid !== false && !/-(zone|hatch|light|ramp)-\d+$/.test(item.id) && within(boxOf(item), cx, y, cz))) return [];
+      if (pieces.some(item => item.solid !== false && !/-(zone|hatch|light|ramp)-\d+$/.test(item.id) && boxesOf(item).some(part => within(part, cx, y, cz)))) return [];
       const [rx, rz] = step(0.4);
       const room = plan.rooms.findIndex(item => roomStorey(item) === storeyAt(fold, y) && inRoom(item, rx, rz));
       const tint = room < 0 ? [1, 1, 1] as const : tints[room]!;

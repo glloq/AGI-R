@@ -18,8 +18,8 @@ describe('élément du plan d’une entité (PL-12)', () => {
     expect(of('plan-ceiling-coffre')).toEqual({ kind: 'room', id: 'coffre', part: 'ceiling' });
     expect(of('plan-pillar-pilier-1')).toEqual({ kind: 'pillar', id: 'pilier-1' });
     expect(of('plan-lintel-porte-1')).toEqual({ kind: 'door', id: 'porte-1' });
-    expect(of('plan-duct-conduit-hall-3')).toEqual({ kind: 'duct', id: 'conduit-hall' });
-    expect(of('plan-duct-conduit-coffre-zone-2')).toEqual({ kind: 'duct', id: 'conduit-coffre' });
+    expect(of('plan-duct-conduit-hall-2')).toEqual({ kind: 'duct', id: 'conduit-hall' });
+    expect(of('plan-duct-conduit-coffre-zone-1')).toEqual({ kind: 'duct', id: 'conduit-coffre' });
     expect(of('plan-portal-teleport-1-back')).toEqual({ kind: 'portal', id: 'teleport-1' });
     expect(planElementLabel(plan, of('plan-floor-hall')!)).toBe('Sol · Hall');
   });

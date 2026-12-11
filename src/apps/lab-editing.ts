@@ -398,6 +398,8 @@ export function mountLabEditing(lab: LabEditingHost) {
         return false;
       }
     },
+    // The ambient light of the level, as the tree's « Lumière globale » opens it (réponse 178).
+    openAmbience: () => { if (editor.editing) void openLevel('ambience', 'ambient'); },
   });
   host.querySelector<HTMLButtonElement>('[data-open-floor-plan]')!.onclick = () => {
     newRoomDialog.close();

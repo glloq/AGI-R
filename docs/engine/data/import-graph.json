@@ -1,7 +1,7 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
  "modules": 576,
- "lines": 138497,
+ "lines": 138690,
  "edges": {
   "static": 1813,
   "type": 593,
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 166,
-   "lines": 50014
+   "lines": 50096
   },
   {
    "folder": "audio",
@@ -26,7 +26,7 @@
   {
    "folder": "content",
    "modules": 180,
-   "lines": 36262
+   "lines": 36346
   },
   {
    "folder": "core",
@@ -46,12 +46,12 @@
   {
    "folder": "rendering",
    "modules": 112,
-   "lines": 29667
+   "lines": 29684
   },
   {
    "folder": "runtime",
    "modules": 65,
-   "lines": 15722
+   "lines": 15732
   }
  ],
  "folderEdges": [
@@ -215,7 +215,7 @@
  "largest": [
   {
    "file": "runtime/world.ts",
-   "lines": 3308,
+   "lines": 3318,
    "fanOut": 52,
    "fanIn": 6
   },
@@ -227,7 +227,7 @@
   },
   {
    "file": "rendering/view.ts",
-   "lines": 2117,
+   "lines": 2131,
    "fanOut": 56,
    "fanIn": 1
   },
@@ -238,15 +238,15 @@
    "fanIn": 6
   },
   {
-   "file": "apps/sandbox-editor.ts",
-   "lines": 1789,
-   "fanOut": 37,
+   "file": "apps/floor-plan-dialog.ts",
+   "lines": 1809,
+   "fanOut": 19,
    "fanIn": 1
   },
   {
-   "file": "apps/floor-plan-dialog.ts",
-   "lines": 1726,
-   "fanOut": 19,
+   "file": "apps/sandbox-editor.ts",
+   "lines": 1789,
+   "fanOut": 37,
    "fanIn": 1
   },
   {
@@ -269,7 +269,7 @@
   },
   {
    "file": "content/room.ts",
-   "lines": 1509,
+   "lines": 1511,
    "fanOut": 21,
    "fanIn": 54
   },
@@ -287,7 +287,7 @@
   },
   {
    "file": "content/floor-plan-ducts.ts",
-   "lines": 1249,
+   "lines": 1276,
    "fanOut": 2,
    "fanIn": 7
   },
@@ -352,16 +352,16 @@
    "fanIn": 1
   },
   {
+   "file": "content/room-migrations.ts",
+   "lines": 866,
+   "fanOut": 4,
+   "fanIn": 17
+  },
+  {
    "file": "apps/mesh-editor/index.ts",
    "lines": 865,
    "fanOut": 25,
    "fanIn": 1
-  },
-  {
-   "file": "content/room-migrations.ts",
-   "lines": 861,
-   "fanOut": 4,
-   "fanIn": 17
   }
  ],
  "mostImported": [
@@ -599,7 +599,7 @@
  "reach": {
   "game": {
    "modules": 199,
-   "lines": 37019,
+   "lines": 37056,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -805,7 +805,7 @@
   },
   "player": {
    "modules": 203,
-   "lines": 40494,
+   "lines": 40600,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1015,7 +1015,7 @@
   },
   "lab": {
    "modules": 214,
-   "lines": 42902,
+   "lines": 43010,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1236,7 +1236,7 @@
   },
   "studio2d": {
    "modules": 87,
-   "lines": 18176,
+   "lines": 18183,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1330,7 +1330,7 @@
   },
   "benchmark": {
    "modules": 183,
-   "lines": 35636,
+   "lines": 35673,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1520,7 +1520,7 @@
   },
   "session": {
    "modules": 179,
-   "lines": 35047,
+   "lines": 35084,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",

@@ -81,7 +81,8 @@ test('plan : un mur intérieur tracé dans une pièce et validé par Entrée, un
   await expect(dialog.locator('[data-plan-door-kind]')).toHaveAttribute('data-look', 'vent');
   // The look pictures are the kit's models, rendered (not blank).
   await expect(dialog.locator('[data-plan-door-kind] [data-door-look="vent"] img')).toHaveAttribute('src', /^data:image\/png/);
-  // The tool: a door bricked up, on the west wall.
+  // The tool: a door bricked up, on the west wall (back from the card to the tool's settings).
+  await dialog.locator('[data-plan-back-tool]').click();
   await dialog.locator('[data-plan-doorbar] [data-opening-kind="door"]').click();
   await dialog.locator('[data-plan-doorbar] [data-door-look="bricked"]').click();
   await click(-3, -1.5);

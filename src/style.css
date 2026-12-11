@@ -903,7 +903,6 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .floor-plan-tools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 14px; margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid #2c3f4a; }
 .floor-plan-modes button, .floor-plan-panels button { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; min-width: 64px; padding: 6px 6px 5px; font-size: .74rem; border-radius: 8px; }
 .floor-plan-modes svg, .floor-plan-panels svg { width: 20px; height: 20px; }
-.floor-plan-panels { display: inline-flex; gap: 3px; margin-left: auto; }
 .floor-plan-storeys { display: inline-flex; align-items: stretch; border: 1px solid #2c3f4a; border-radius: 8px; overflow: hidden; }
 .floor-plan-storeys button { padding: 6px 12px; font-size: .82rem; border: 0; border-right: 1px solid #2c3f4a; border-radius: 0; }
 .floor-plan-storeys button:last-child { border-right: 0; }
@@ -937,8 +936,7 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .floor-plan-side .floor-plan-levels { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .floor-plan-side .floor-plan-levels label { justify-content: flex-start; }
 .floor-plan-side input[type='number'] { width: 4.5rem; }
-.floor-plan-side[data-plan-chosen] .floor-plan-tool[data-plan-hand] { display: none; }
-.floor-plan-side[data-plan-chosen] .floor-plan-tool[data-plan-hand] + .floor-plan-context { padding-top: 0; border-top: 0; }
+.floor-plan-side > section[hidden] { display: none; }
 .floor-plan-side h3 span { display: inline-flex; }
 .floor-plan-context label:has(> input[type='checkbox']), .floor-plan-penbar label:has(> input[type='checkbox']) { justify-content: flex-start; }
 .floor-plan-side h3 svg { width: 18px; height: 18px; vertical-align: -3px; }
@@ -1397,3 +1395,15 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .game-home-note { margin: 0; min-height: 1.3em; color: var(--muted); }
 .game-home-actions { display: grid; gap: 8px; min-width: min(18rem, 80vw); }
 .game-home-actions button { padding: 10px 16px; font-size: 1rem; }
+
+/* Rangement du modal (réponses 170 à 178) : « Niveau » dans l'en-tête, la vue en bas à droite, sous le plan (elle ne couvre rien). */
+.floor-plan-level-button { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; font-size: .8rem; }
+.floor-plan-level-button svg { width: 16px; height: 16px; }
+.floor-plan-view { display: flex; margin-left: auto; align-items: center; gap: 4px; padding: 4px 6px; border: 1px solid #2c3f4a; border-radius: 8px; background: rgba(13, 20, 24, .88); font-size: .76rem; }
+.floor-plan-view label { display: inline-flex; align-items: center; gap: 4px; margin: 0 4px 0 0; }
+.floor-plan-view svg { width: 16px; height: 16px; }
+.floor-plan-lampbar .hint { display: block; margin: 0; color: var(--muted); font-size: .75rem; }
+.floor-plan-ambient-link { display: flex; flex-direction: column; gap: 5px; padding-top: 8px; border-top: 1px solid #2c3f4a; color: #b5c3cb; font-size: .76rem; }
+.floor-plan-link { text-align: left; font-size: .78rem; }
+.floor-plan-context [aria-pressed='true'] { background: #d7a464; border-color: #d7a464; color: #10181d; }
+.floor-plan-view + .floor-plan-actions { margin-left: 0; padding-left: 10px; border-left: 1px solid #2c3f4a; }

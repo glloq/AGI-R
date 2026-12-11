@@ -1302,8 +1302,8 @@ export function applyFloorPlan(room: Room, input: FloorPlanInput): Room {
   // A duct's volume (PL-10) is kept for its rule, wired or not.
   const ducted = (entity: Entity) => (entity.mechanism?.type === 'zone' && entity.mechanism.duct === true) || entity.mechanism?.type === 'teleport';
   const entities = [...structure.filter(entity => entity.structure !== 'trigger' || used.has(entity.id) || ducted(entity)), ...kept];
-  const lighting = plan.ambience ? planLighting(plan.ambience.level, room.lighting) : room.lighting;
-  return currentRoomSchema.parse({ ...room, spawn, entities, links: [...authored, ...approach], lighting, floorPlan: plan });
+  // The room keeps its light: its ambience is set in the tree's « Lumière globale » (réponse 178).
+  return currentRoomSchema.parse({ ...room, spawn, entities, links: [...authored, ...approach], floorPlan: plan });
 }
 
 /**
