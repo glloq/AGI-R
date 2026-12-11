@@ -164,13 +164,13 @@ test('termine la campagne au clavier jusqu’au message final', async ({ page })
   await console.getByRole('button', { name: 'Fermer' }).click();
   await page.clock.runFor(700);
   await expect(page.locator('[data-completion]')).toContainText('Complexe R-01 terminé');
-  // Le carnet (N) a gardé la question et la réponse du terminal de la chambre forte.
+  // Le carnet (M) a gardé la question et la réponse du terminal de la chambre forte.
   await canvas.focus();
-  await page.keyboard.press('n');
+  await page.keyboard.press('m');
   const notebook = page.getByRole('dialog', { name: 'Carnet du robot' });
   await expect(notebook).toContainText('Chambre forte');
   await expect(notebook).toContainText('Réponse acceptée : 3');
-  await page.keyboard.press('n');
+  await page.keyboard.press('m');
   await expect(notebook).toBeHidden();
   // Le fusible rapporté de la salle des relais alimente le boîtier de maintenance.
   await goTo(page, 0.35, 0.2);
@@ -281,7 +281,7 @@ test('joue une salle de démo sans aucun outil du Lab', async ({ page }) => {
   await expect(canvas).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Complexe');
   // Only the game's buttons: notebook, restart, help, settings.
-  await expect(page.locator('.game-actions button')).toHaveText(['Carnet (N)', 'Recommencer', 'Aide', 'Réglages']);
+  await expect(page.locator('.game-actions button')).toHaveText(['Carnet (M)', 'Recommencer', 'Aide', 'Réglages']);
   await expect(page.locator('[data-edit-mode], [data-open-load], [data-open-export], [data-open-why]')).toHaveCount(0);
   await canvas.focus();
   await page.getByRole('button', { name: 'Recommencer' }).click();

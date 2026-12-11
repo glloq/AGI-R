@@ -1,0 +1,215 @@
+import type { CapabilityId } from '../content/level-settings';
+import { icon } from './icons';
+import type { CommandPresence, Quality } from './player-settings';
+import type { World } from '../runtime/world';
+import type { RobotModeId } from '../content/robot-modes';
+
+export type { CommandPresence, Quality } from './player-settings';
+
+/**
+ * The player's corner at the upper right of the view (lot HJ-2, greg 2026-12-11): the robot's
+ * battery, then the gear of the game settings. The gear opens a small panel (quality in three
+ * buttons, brightness, « Aide »), the battery a short detail; « Aide » lists only the commands R-01
+ * has in this room. The Lab's other settings stay outside the view. Written on changes only.
+ */
+
+const brightnessKey = 'agi-r-brightness';
+/** The brightness of the view (exposure, 0.6 to 1.8), a setting of the Lab kept by the browser; 1 by default. */
+export function brightness(value?: number): number {
+  if (value !== undefined) {
+    try { localStorage.setItem(brightnessKey, String(value)); } catch { /* this page only */ }
+    return value;
+  }
+  let kept = NaN;
+  try { kept = Number(localStorage.getItem(brightnessKey) ?? NaN); } catch { /* storage refused */ }
+  return Number.isFinite(kept) && kept >= 0.6 && kept <= 1.8 ? kept : 1;
+}
+
+export interface CornerSource {
+  /** How a capability's command shows (`controlPresence`). */
+  presence(id: CapabilityId): CommandPresence;
+  /** The robot modes the level allows. */
+  readonly modes: readonly RobotModeId[];
+  /** The head can rise (neck), turn and lean in the current mode. */
+  readonly neck: boolean;
+  readonly turn: boolean;
+  readonly lean: boolean;
+  /** The world, for the battery detail. */
+  readonly world: World;
+}
+
+export interface CornerActions {
+  /** The quality the page uses now, and a new choice. */
+  quality(choice?: Quality): Quality;
+}
+
+export function mountPlayerCorner(host: HTMLElement, source: () => CornerSource, actions: CornerActions) {
+  const corner = Object.assign(document.createElement('div'), { className: 'player-corner' });
+  corner.dataset.playerCorner = '';
+  const button = (className: string, label: string) => {
+    const element = Object.assign(document.createElement('button'), { type: 'button', className, tabIndex: -1 });
+    element.setAttribute('aria-label', label);
+    // The canvas keeps the keyboard: a click must not take the focus from it.
+    element.addEventListener('pointerdown', event => event.preventDefault());
+    return element;
+  };
+  // Battery: a gauge and its percent; hidden in a room without battery.
+  const battery = button('player-battery', 'Batterie');
+  battery.dataset.batteryButton = '';
+  battery.hidden = true;
+  const gauge = Object.assign(document.createElement('span'), { className: 'player-battery-gauge' });
+  const fill = document.createElement('b');
+  gauge.append(fill);
+  const percent = document.createElement('span');
+  battery.append(gauge, percent);
+  const gear = button('player-gear has-icon', 'Réglages du jeu');
+  gear.dataset.gameSettingsButton = '';
+  gear.innerHTML = icon('settings');
+  gear.title = 'Réglages du jeu : qualité, luminosité, aide';
+  gear.setAttribute('aria-expanded', 'false');
+  // The battery detail.
+  const detail = Object.assign(document.createElement('div'), { className: 'player-pop player-battery-detail' });
+  detail.dataset.batteryDetail = '';
+  detail.hidden = true;
+  // The settings panel (quality, brightness, help): built on the first click, its module loaded then (the game's start stays light).
+  let panel: HTMLElement | undefined;
+  let settings: Awaited<ReturnType<typeof loadSettings>> | undefined;
+  const loadSettings = () => import('./player-settings').then(module => module.mountSettingsPanel(corner, source, actions, close));
+  // Charging (greg, 2026-12-11): a big battery in the middle of the view, in every view, while R-01
+  // charges on a station, « Batterie pleine » once full, then it goes.
+  const charge = Object.assign(document.createElement('div'), { className: 'player-charge' });
+  charge.dataset.chargeOverlay = '';
+  charge.setAttribute('role', 'status');
+  charge.hidden = true;
+  const chargeGauge = Object.assign(document.createElement('span'), { className: 'player-charge-gauge' });
+  const chargeFill = document.createElement('b');
+  chargeGauge.append(chargeFill);
+  const chargeText = document.createElement('span');
+  charge.append(chargeGauge, chargeText);
+  let fullTimer: ReturnType<typeof setTimeout> | undefined;
+  function showCharge(state: string, value: number, text: string) {
+    charge.hidden = false;
+    charge.dataset.state = state;
+    chargeFill.style.width = `${Math.max(0, value)}%`;
+    chargeText.textContent = text;
+    // Fading in as the battery empties: faint at 20 %, plain from 10 %.
+    charge.style.opacity = state === 'low' ? String(Math.min(1, 0.3 + (20 - value) / 10 * 0.7)) : '';
+  }
+  // The view as the battery dies (greg, 2026-12-11): black and white from 10 %, bars and blur from 2 % to 0 %.
+  const glitch = Object.assign(document.createElement('div'), { className: 'player-glitch' });
+  glitch.setAttribute('aria-hidden', 'true');
+  let stageShown = '';
+  corner.append(battery, gear, detail);
+  host.append(corner, charge, glitch);
+  const open = (pop: HTMLElement, opener: HTMLElement) => {
+    const opening = pop.hidden;
+    close();
+    pop.hidden = !opening;
+    opener.setAttribute('aria-expanded', String(opening));
+    if (opening && pop === panel) settings?.show();
+    if (pop === detail) writeDetail();
+  };
+  function close() {
+    detail.hidden = true;
+    if (panel) panel.hidden = true;
+    gear.setAttribute('aria-expanded', 'false');
+    battery.setAttribute('aria-expanded', 'false');
+  }
+  /** Opens a pop once the module of the panels is loaded (first click). */
+  const later = (pop: () => HTMLElement, opener: HTMLElement) => {
+    if (settings) return open(pop(), opener);
+    void loadSettings().then(loaded => {
+      if (!corner.isConnected) return loaded.dispose();
+      settings ??= loaded;
+      panel = settings.panel;
+      open(pop(), opener);
+    });
+  };
+  gear.onclick = () => later(() => panel!, gear);
+  battery.onclick = () => later(() => detail, battery);
+  // A click elsewhere closes the open panel.
+  const outside = (event: PointerEvent) => {
+    if (!corner.contains(event.target as Node)) close();
+  };
+  host.ownerDocument.addEventListener('pointerdown', outside);
+  let shown = '';
+  let detailShown = '';
+  let shownValue = -1;
+  /** The battery detail, while it is open; returns whether the page was written. */
+  function writeDetail() {
+    if (detail.hidden || !settings) {
+      detailShown = '';
+      return false;
+    }
+    const lines = settings.batteryLines(source().world);
+    const text = `${shownValue}|${lines.join('|')}`;
+    if (text === detailShown) return false;
+    detailShown = text;
+    detail.innerHTML = `<b>${shownValue} %</b><span class="player-battery-bar"><b style="width:${Math.max(0, shownValue)}%"></b></span>${lines.map(line => `<p>${line}</p>`).join('')}`;
+    return true;
+  }
+  return {
+    /**
+     * The battery: its level (0 to 1), or undefined in a room without battery, whether R-01 is
+     * charging, and the lines of its detail. Returns whether the page was written.
+     */
+    battery(level: number | undefined, charging: boolean) {
+      const value = level === undefined ? -1 : Math.ceil(level * 100);
+      const key = `${value}|${charging}`;
+      let written = false;
+      if (key !== shown) {
+        shown = key;
+        battery.hidden = value < 0;
+        if (value >= 0) {
+          battery.dataset.level = value <= 10 ? 'critical' : value <= 30 ? 'low' : 'ok';
+          battery.dataset.charging = String(charging);
+          fill.style.width = `${value}%`;
+          percent.textContent = `${charging ? '⚡' : ''}${value} %`;
+          battery.setAttribute('aria-label', `Batterie ${value} %${charging ? ', en charge' : ''}`);
+          battery.title = `Batterie ${value} %${charging ? ' · en charge' : ''}`;
+        } else close();
+        // The charge in the middle of the view: shown while charging, « pleine » for 2.5 s at 100 %.
+        if (charging && value >= 0 && value < 100) {
+          clearTimeout(fullTimer);
+          fullTimer = undefined;
+          showCharge('charging', value, `En charge · ${value} %`);
+        } else if (charge.dataset.state === 'charging' && !charge.hidden) {
+          showCharge(value >= 100 ? 'full' : 'stopped', value, value >= 100 ? 'Batterie pleine' : `Charge arrêtée · ${value} %`);
+          fullTimer = setTimeout(() => { charge.hidden = true; fullTimer = undefined; charge.dataset.state = ''; }, 2500);
+        } else if (fullTimer === undefined) {
+          // Low battery (greg, 2026-12-11): the same battery fades in under 20 %, blinks from 10 %.
+          if (value >= 0 && value <= 20) showCharge(value <= 10 ? 'critical' : 'low', value, value <= 0 ? 'Batterie vide' : `Batterie faible · ${value} %`);
+          else charge.hidden = true;
+        }
+        written = true;
+      }
+      // Black and white at 10 %, from 2 % the bars and the blur grow to 0 % (by tenths of a percent).
+      const fine = level === undefined ? 1 : level * 100;
+      const dying = fine <= 2 ? Math.round((2 - Math.max(0, fine)) * 5) / 10 : 0;
+      const stage = level === undefined || fine > 10 ? '' : fine > 2 ? 'bw' : `dying:${dying}`;
+      if (stage !== stageShown) {
+        stageShown = stage;
+        if (stage) host.dataset.batteryStage = stage.split(':')[0];
+        else delete host.dataset.batteryStage;
+        host.style.setProperty('--dying', String(dying / 2));
+        written = true;
+      }
+      shownValue = value;
+      return writeDetail() || written;
+    },
+    /** The panels open (tests, diagnostics). */
+    describe() {
+      return panel && !panel.hidden ? 'settings' : !detail.hidden ? 'battery' : 'closed';
+    },
+    close,
+    dispose() {
+      host.ownerDocument.removeEventListener('pointerdown', outside);
+      clearTimeout(fullTimer);
+      corner.remove();
+      charge.remove();
+      glitch.remove();
+      delete host.dataset.batteryStage;
+      settings?.dispose();
+    },
+  };
+}

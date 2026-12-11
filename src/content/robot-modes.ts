@@ -39,7 +39,8 @@ export type RobotModes = z.infer<typeof robotModesSchema>;
 /** The modes allowed in a level, in the order of the selector (compact, tall, humanoid). */
 export function allowedRobotModes(settings?: RobotModes): readonly RobotModeId[] {
   const allowed = settings?.allowed ?? [DEFAULT_ROBOT_MODE];
-  return robotModeIds.filter(id => allowed.includes(id));
+  // The compact tank exists everywhere (greg, 2026-12-11, answer 343): low battery, ducts.
+  return robotModeIds.filter(id => id === 'compact' || allowed.includes(id));
 }
 
 /** The mode the robot starts in: the one set, else the tall tank if allowed, else the first allowed. */
@@ -50,6 +51,7 @@ export function startRobotMode(settings?: RobotModes): RobotModeId {
 }
 
 /** Why the robot did not take `mode`, as the status line says it. */
-export function robotModeRefusal(mode: RobotModeId, why: 'off' | 'space') {
+export function robotModeRefusal(mode: RobotModeId, why: 'off' | 'space' | 'battery') {
+  if (why === 'battery') return `${robotModeLabels[mode]} : batterie trop faible, R-01 reste replié`;
   return why === 'off' ? `${robotModeLabels[mode]} : interdit dans cette salle` : `${robotModeLabels[mode]} : pas la place de se redresser ici`;
 }

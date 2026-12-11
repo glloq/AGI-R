@@ -22,14 +22,14 @@ test('le jeu, à la racine, joue la campagne : vue, progression, carnet, sans en
   await expect(page.locator('#boot')).toBeHidden();
   // The player's own controls only: help, settings, notebook.
   await expect(page.getByRole('button', { name: 'Aide' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Réglages' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Réglages', exact: true })).toBeVisible();
   for (const name of ['Exporter', 'Charger', 'Éditer', 'Studio']) await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
   await expect(page.locator('a[href*="page="]')).toHaveCount(0);
   // No chunk of the Studio or the Lab is downloaded.
   expect(scripts.filter(url => /\/(lab|studio|sandbox|benchmark|demo|object-panel|resource-monitor)[-.][^/]*\.js/.test(url))).toEqual([]);
   // The notebook opens with N, like in the Lab's Player.
   await page.locator('canvas[data-robot-model]').focus();
-  await page.keyboard.press('n');
+  await page.keyboard.press('m');
   await expect(page.getByRole('dialog', { name: /Carnet/ })).toBeVisible();
   expect(errors).toEqual([]);
 });

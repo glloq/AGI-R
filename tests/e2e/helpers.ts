@@ -267,10 +267,10 @@ export async function faceTowards(page: Page, x: number, z: number, prompt?: str
   if (prompt) await expect(page.locator('[data-status]')).toContainText(`E · ${prompt}`);
 }
 
-/** Opens the « Réglages » dialog of AGI-R Studio, runs `change`, then closes it. */
+/** Opens the « Réglages » dialog of a page (« Réglages du Lab » in AGI-R Studio, HJ-2), runs `change`, then closes it. */
 export async function settings(page: Page, change: (dialog: ReturnType<Page['getByRole']>) => Promise<unknown>) {
-  await page.getByRole('button', { name: 'Réglages', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Réglages' });
+  await page.getByRole('button', { name: /^Réglages( du Lab)?$/ }).click();
+  const dialog = page.getByRole('dialog', { name: /^Réglages( du Lab)?$/ });
   await change(dialog);
   await dialog.getByRole('button', { name: 'Fermer' }).click();
 }
