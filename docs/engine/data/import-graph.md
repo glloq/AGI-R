@@ -2,7 +2,7 @@
 
 Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers source (pas de la documentation). Ne pas modifier à la main.
 
-- 578 modules TypeScript, 140503 lignes.
+- 578 modules TypeScript, 140522 lignes.
 - Arêtes entre modules : 1826 statiques, 168 dynamiques (`import()`), 595 de types seuls (effacées au build).
 - Cycles d’imports statiques : **0**.
 - Frontières de couches franchies : **0**.
@@ -14,11 +14,11 @@ flowchart LR
   racine["(racine)<br/>2 modules · 89 lignes"]
   apps["apps<br/>167 modules · 50993 lignes"]
   audio["audio<br/>6 modules · 382 lignes"]
-  content["content<br/>181 modules · 36749 lignes"]
+  content["content<br/>181 modules · 36760 lignes"]
   core["core<br/>11 modules · 1186 lignes"]
   geometry["geometry<br/>14 modules · 4073 lignes"]
   loading["loading<br/>20 modules · 1102 lignes"]
-  rendering["rendering<br/>112 modules · 29961 lignes"]
+  rendering["rendering<br/>112 modules · 29969 lignes"]
   runtime["runtime<br/>65 modules · 15968 lignes"]
   racine -->|1 · 7 dyn.| apps
   racine -->|4 · 1 dyn.| loading
@@ -75,12 +75,12 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 
 | Entrée | Fichier | Modules | Lignes | Atteint three |
 |---|---|---|---|---|
-| game | `game.ts` | 200 | 37805 | oui |
-| player | `apps/play.ts` | 204 | 41349 | oui |
-| lab | `apps/lab.ts` | 215 | 43791 | oui |
+| game | `game.ts` | 200 | 37813 | oui |
+| player | `apps/play.ts` | 204 | 41357 | oui |
+| lab | `apps/lab.ts` | 215 | 43799 | oui |
 | studio2d | `apps/studio.ts` | 88 | 18610 | oui |
-| benchmark | `apps/benchmark.ts` | 184 | 36422 | oui |
-| session | `apps/session.ts` | 180 | 35833 | oui |
+| benchmark | `apps/benchmark.ts` | 184 | 36430 | oui |
+| session | `apps/session.ts` | 180 | 35841 | oui |
 | boot | `main.ts` | 6 | 408 | non |
 
 ## Modules les plus gros
@@ -89,7 +89,7 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 |---|---|---|---|
 | `runtime/world.ts` | 3475 | 53 | 6 |
 | `apps/mesh-editor/model.ts` | 2436 | 17 | 3 |
-| `rendering/view.ts` | 2172 | 56 | 1 |
+| `rendering/view.ts` | 2180 | 56 | 1 |
 | `apps/sandbox-editor.ts` | 1913 | 38 | 1 |
 | `apps/session.ts` | 1905 | 53 | 6 |
 | `apps/floor-plan-dialog.ts` | 1809 | 19 | 1 |
