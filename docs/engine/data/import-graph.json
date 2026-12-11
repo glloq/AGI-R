@@ -1,7 +1,7 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
  "modules": 577,
- "lines": 139345,
+ "lines": 139470,
  "edges": {
   "static": 1819,
   "type": 593,
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 166,
-   "lines": 50408
+   "lines": 50489
   },
   {
    "folder": "audio",
@@ -51,7 +51,7 @@
   {
    "folder": "runtime",
    "modules": 65,
-   "lines": 15809
+   "lines": 15853
   }
  ],
  "folderEdges": [
@@ -232,16 +232,16 @@
    "fanIn": 1
   },
   {
+   "file": "apps/sandbox-editor.ts",
+   "lines": 1906,
+   "fanOut": 38,
+   "fanIn": 1
+  },
+  {
    "file": "apps/session.ts",
    "lines": 1880,
    "fanOut": 53,
    "fanIn": 6
-  },
-  {
-   "file": "apps/sandbox-editor.ts",
-   "lines": 1857,
-   "fanOut": 38,
-   "fanIn": 1
   },
   {
    "file": "apps/floor-plan-dialog.ts",

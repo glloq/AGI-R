@@ -2,7 +2,7 @@
 
 Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers source (pas de la documentation). Ne pas modifier à la main.
 
-- 577 modules TypeScript, 139345 lignes.
+- 577 modules TypeScript, 139470 lignes.
 - Arêtes entre modules : 1819 statiques, 168 dynamiques (`import()`), 593 de types seuls (effacées au build).
 - Cycles d’imports statiques : **0**.
 - Frontières de couches franchies : **0**.
@@ -12,14 +12,14 @@ Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers so
 ```mermaid
 flowchart LR
   racine["(racine)<br/>2 modules · 89 lignes"]
-  apps["apps<br/>166 modules · 50408 lignes"]
+  apps["apps<br/>166 modules · 50489 lignes"]
   audio["audio<br/>6 modules · 382 lignes"]
   content["content<br/>181 modules · 36549 lignes"]
   core["core<br/>11 modules · 1186 lignes"]
   geometry["geometry<br/>14 modules · 4073 lignes"]
   loading["loading<br/>20 modules · 1102 lignes"]
   rendering["rendering<br/>112 modules · 29747 lignes"]
-  runtime["runtime<br/>65 modules · 15809 lignes"]
+  runtime["runtime<br/>65 modules · 15853 lignes"]
   racine -->|1 · 7 dyn.| apps
   racine -->|4 · 1 dyn.| loading
   apps -->|11 · 1 types| audio
@@ -90,8 +90,8 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | `runtime/world.ts` | 3367 | 53 | 6 |
 | `apps/mesh-editor/model.ts` | 2436 | 17 | 3 |
 | `rendering/view.ts` | 2145 | 56 | 1 |
+| `apps/sandbox-editor.ts` | 1906 | 38 | 1 |
 | `apps/session.ts` | 1880 | 53 | 6 |
-| `apps/sandbox-editor.ts` | 1857 | 38 | 1 |
 | `apps/floor-plan-dialog.ts` | 1809 | 19 | 1 |
 | `apps/automation-editor/reactions-panel.ts` | 1667 | 24 | 1 |
 | `apps/animation-editor/index.ts` | 1596 | 32 | 1 |
