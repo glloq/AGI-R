@@ -27,16 +27,15 @@ const room = (id: string, label: string, [x, z, width, depth]: Rect, theme: Room
 // Floors (MS-1, docs/78): the small green room shows the jointed plastic mats rising up its walls.
 // The other rooms keep their theme floors: each new floor is one more material and one more
 // batch drawn, and the corridor and its neighbours (ZIA's room included) are at 100 objects drawn for 100.
-// Walls (MS-2): the storerooms trade their bricks for board-formed concrete (béton banché), one
-// material for another: nothing more to draw.
-const BOARD_WALLS = { material: 'board-concrete', tint: '#b9b6ae' } as const;
+// Walls (MS-2): the rooms keep their theme walls; board-formed concrete (béton banché) on any room of
+// the ground storey is one more batch drawn and puts the corridor at 101 objects drawn for 100.
 /** The rooms of the ground storey, each in its light mode (EX-1). */
 const ROOMS = [
   room('accueil', 'Accueil', [-9, -3, 9, 7], 'office', 'warm'),
   room('couloir', 'Couloir technique', [0, -3, 12, 3], 'technical', 'cold'),
   room('serveurs', 'Salle serveurs', [0, -9, 6, 6], 'technical', 'dim', { raise: RAISE }),
-  room('chaufferie', 'Chaufferie', [6, -9, 6, 6], 'storage', 'emergency', { walls: BOARD_WALLS }),
-  room('reserve', 'Réserve noire', [0, 0, 6, 5], 'storage', 'dark', { walls: BOARD_WALLS }),
+  room('chaufferie', 'Chaufferie', [6, -9, 6, 6], 'storage', 'emergency'),
+  room('reserve', 'Réserve noire', [0, 0, 6, 5], 'storage', 'dark'),
   // Yellow light beside the dark storeroom, through a door that opens by itself (greg, 2026-12-10).
   room('sas', 'Sas de sortie', [6, 0, 6, 4], 'technical', 'warm'),
   // West of the hall (greg's point 308, 2026-12-11): a small dark room and a small room in green light.

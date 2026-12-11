@@ -52,7 +52,7 @@ test('Complexe montre plusieurs sols de la liste, tous des presets', async () =>
   expect(floors.every(material => floorPreset(material))).toBe(true);
   expect(new Set(floors).size).toBeGreaterThanOrEqual(4);
   expect(complexePlan().rooms.find(room => room.id === "verte")).toMatchObject({ floor: { material: "resin" }, skirting: "cove" });
-  expect(complexePlan().rooms.filter(room => room.walls.material === "board-concrete").map(room => room.id)).toEqual(["chaufferie", "reserve"]);
+  for (const room of complexePlan().rooms) expect(surfacePresets("walls")).toContain(room.walls.material);
 });
 
 test('plinthes « remontée du sol » : le tapis de la pièce monte sur le mur, dans la finition du sol', () => {
