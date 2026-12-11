@@ -143,3 +143,17 @@ test('AF-1 : un affichage couché glisse du sol au plafond, puis remonte au mur'
   expect(wall.entity.mechanism?.type === 'decal' && wall.entity.mechanism.facing).toBe('-x');
   expect(wall.entity.size).toEqual([0.01, 0.4, 0.4]);
 });
+
+test('AF-4 : un chevalet se pose debout sur un dessus, garde sa face et ne glisse pas comme une affiche', () => {
+  const tent = createPiece(room, 'desk-tent');
+  expect(pieceMount('desk-tent')).toBe('floor');
+  const placed = placeOn(room, tent, surfaceHit(room, [0, 1, 0], [0, -1, 0])!, 'floor', 0.05);
+  expect(placed.valid).toBe(true);
+  expect(placed.entity.mechanism?.type === 'decal' && placed.entity.mechanism.facing).toBe('+z');
+  expect(placed.entity.position[1]).toBeCloseTo(0.041, 3);
+  expect(slidesOnSurfaces(placed.entity)).toBe(false);
+  expect(roomSchema.safeParse({ ...room, entities: [...room.entities, placed.entity] }).success).toBe(true);
+  // Lying, it would show nothing: the schema refuses it.
+  const lying = { ...placed.entity, mechanism: { ...placed.entity.mechanism!, facing: '+y' } } as typeof placed.entity;
+  expect(roomSchema.safeParse({ ...room, entities: [...room.entities, lying] }).success).toBe(false);
+});

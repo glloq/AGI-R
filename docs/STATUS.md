@@ -6,6 +6,14 @@
 - « Étage seul » cache aussi les tracés des autres étages (câbles, tuyaux, bordures, veilleuses par la hauteur moyenne de leurs points ; lignes au sol = rez-de-chaussée).
 - Tests : `tests/storey-view.test.ts`, `tests/e2e/construire-etage-seul.spec.ts`.
 
+## Lot AF-4 : plaques murales, de porte et de bureau (2026-12-11, docs/77)
+
+- Schéma v95 (le numéro qui suit main au moment de fusionner) : `decal.support` = `plate` (plaque épaisse au mur ou sur une porte), `tent` (chevalet de bureau, deux faces écrites) ou `tilted` (plaque inclinée sur socle) ; réponse 243 : les deux plaques de bureau. Chevalet et plaque inclinée refusés à plat (orientation ±y). Migration identité.
+- Géométrie paramétrique dans `rendering/surfaces/decal.ts` (`supportGeometry`) : l'image de l'atlas sur les faces avant, les tranches prennent la couleur du bord de l'image. Les supports fixes rejoignent le dessin unique des affiches : aucun dessin, aucune texture en plus.
+- Pièces : Plaque murale, Plaque de porte (murales), Chevalet de bureau, Plaque inclinée (posées sur le dessus d'un bureau : elles gardent leur face vers l'avant au lieu de se coucher). Catalogue (Indices), rail « Affiches et papiers », inspecteur : « Support » sous le texte, sans modale.
+- Complexe : les 6 plaques de porte deviennent des plaques épaisses ; chevalet « ACCUEIL » sur le bureau de l'accueil, plaque inclinée « DIRECTION » sur le bureau voisin.
+- Budget du jeu : 401,9 ko sur 402.
+- Tests : `npm test` complet vert ; `tests/placement.test.ts` (chevalet posé debout sur un bureau, refus à plat), `tests/maps.test.ts` ; navigateur `affichages-atlas.spec.ts` (nouveau test AF-4 : support choisi puis changé dans l'inspecteur), `construire-pose-surface`.
 ## Lot AF-3 : polices, feuille A4 et affiches à mise en page (2026-12-11, docs/77)
 
 - Schéma v94 (le numéro qui suit main au moment de fusionner) : `textStyle.font` gagne `condensed` et `hand` (polices du système, réponse 241, 0 octet) ; `document.style` gagne `title`, `list`, `banner`, `boxed`, `alert`, `info`. Migration identité.
@@ -79,7 +87,6 @@
 - `tools/engine-audit/import-graph.mjs` : `geometry/platform.ts` permis au jeu comme `primitives.ts` (les formes sont construites au chargement).
 - **Tests** : unitaires `tests/platform.test.ts` (75 combinaisons valides et légères, moins de 1 200 triangles ; marches de 12 cm montées d'un petit saut ; rambarde qui arrête R-01, avant ouvert), `forms`, `jump-reach`, `maps` ; suite unitaire entière ; navigateur `construire-plateforme`, `construire-equipements`, `construire-formes`, `construire-saut`.
 
-
 ## Plan 2D : conduits allégés (lot PL-29, schéma v92, retour de greg du 2026-12-11)
 - Avant : un conduit comptait 3 éléments de structure par côté (coque, fond, volume) et 4 avec sa lumière ; 3 angles suffisaient à toucher la limite de 110 sur un étage chargé.
 - Maintenant, pour le conduit entier : la coque (parois et toit) en entités de 12 boîtes au plus, le fond et les socles en une entité à boîtes, et un seul volume (zone à `colliders`, schéma v92). Un conduit de 3 angles sans lumière passe de 12 éléments à 3 ou 4. Le rez-de-chaussée de Complexe passe de 118 à 101 éléments.
@@ -113,7 +120,6 @@
 - Limite vue avec Complexe : un plancher ne coupe pas le son (seuls murs, linteaux et portes) ; la ventilation s'entend dans l'accueil dessous. À traiter avec SO-8.
 - Reste (docs/76) : SO-3 barre et placement communs avec Construire, SO-4 découpe de l'atelier, SO-5 bips de ZIA, SO-6 variantes dans la logique, SO-8 vieux PC et budgets du moniteur, SO-9 tests navigateur ; après CO-4 et CO-3.
 
-
 ## Plan 2D : ouvertures en haut et en bas des conduits (lot PL-21, schéma v90, réponses 190 à 192)
 
 - `ducts[].openings` : un côté, une place le long du côté, `top` ou `bottom`, 60 cm par défaut. Dans le plan, choisir le conduit, cliquer sur un de ses côtés, puis « + Ouverture ici » dans la fiche (place gardée loin des coudes et des bouts).
@@ -130,7 +136,6 @@
 - Jeu : E sans objet à portée replie ou redresse le robot ; le bouton tactile affiche « E · Se replier » ou « E · Se redresser ».
 - Réglages du niveau, onglet Robot : case « Repli automatique » (cochée par défaut, grisée sans le tank compact).
 - **Tests** : `floor-plan-cages.test.ts` (dos tourné : rien ; face à l'entrée : repli ; dedans : pas de redressement ; sorti : redressé ; désactivé : rien), `robot-modes.spec.ts` (la case).
-
 
 ## Plan 2D : conduits modifiables partout (lot PL-27, retour de greg du 2026-12-10)
 

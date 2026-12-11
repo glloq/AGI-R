@@ -77,6 +77,7 @@ export const entityFieldsMarkup = `
     <label data-decal-style-label>Style du document <select data-decal-style>
       <option value="note">Note sur papier</option><option value="title">Feuille à titre centré</option><option value="list">Liste à puces</option><option value="banner">Affiche à bandeau</option><option value="boxed">Affiche encadrée</option><option value="alert">Affiche d’alerte (jaune et noir)</option><option value="info">Affiche d’information (bleue)</option><option value="panel">Panneau sombre, touches dessinées ([Z], [Page↑]…)</option>
     </select></label>
+    <label data-decal-support-label title="Plaque épaisse au mur ou sur une porte ; chevalet ou plaque inclinée posés sur un bureau">Support <select data-decal-support><option value="">Aucun (collé à la surface)</option><option value="plate">Plaque épaisse</option><option value="tent">Chevalet de bureau (deux faces)</option><option value="tilted">Plaque inclinée sur socle</option></select></label>
     <label data-decal-text-label>Texte (4 lignes de 40 caractères au plus) <textarea data-decal-text rows="2" maxlength="164"></textarea></label>
     <div class="text-style" data-decal-text-style>
       <div class="text-presets" role="group" aria-label="Styles prêts du texte">
