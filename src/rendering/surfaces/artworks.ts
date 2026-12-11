@@ -1,4 +1,7 @@
 import type { artworkIds } from '../../content/surface-materials';
+import type { DOCUMENT_STYLES } from '../../content/room';
+
+type DocumentStyle = (typeof DOCUMENT_STYLES)[number];
 
 type Artwork = (typeof artworkIds)[number];
 type G = CanvasRenderingContext2D;
@@ -360,9 +363,29 @@ function paintPanel(document_: { title: string; lines: readonly string[] }, exte
 }
 
 /** A paper document: title and lines of text, legible at a glance (clue-friendly). */
-export function paintDocument(document_: { title: string; lines: readonly string[]; style?: 'note' | 'panel' }, extent: [number, number], resolution = 256) {
+/**
+ * Colours of the paper layouts (lot AF-3, docs/77): paper, ink, title ink, and the band or border
+ * that gives each poster look its character.
+ */
+const LAYOUTS: Record<Exclude<DocumentStyle, 'panel'>, { paper: string; ink: string; title: string; accent?: string }> = {
+  note: { paper: '#fbf8ef', ink: '#1f2328', title: '#1f2328' },
+  title: { paper: '#fbf8ef', ink: '#1f2328', title: '#1f2328' },
+  list: { paper: '#fbf8ef', ink: '#1f2328', title: '#1f2328' },
+  banner: { paper: '#f7f7f4', ink: '#1f2328', title: '#ffffff', accent: '#2f74d0' },
+  boxed: { paper: '#fbf8ef', ink: '#1f2328', title: '#1f2328', accent: '#1f2328' },
+  alert: { paper: '#f2c230', ink: '#141414', title: '#141414', accent: '#141414' },
+  info: { paper: '#e8f1fb', ink: '#17324f', title: '#1f5fae', accent: '#2f74d0' },
+};
+
+/**
+ * A paper: a title and up to 12 lines on a sheet sized to the face, in one of the layouts of
+ * `DOCUMENT_STYLES` (a note, a centred title, a list, four poster looks, or the dark `panel`).
+ */
+export function paintDocument(document_: { title: string; lines: readonly string[]; style?: DocumentStyle }, extent: [number, number], resolution = 256) {
   // Large boards (2 m and more) get a sharper picture.
   if (document_.style === 'panel') return paintPanel(document_, extent, Math.max(resolution, Math.max(...extent) >= 2 ? 1024 : 512));
+  const style = document_.style ?? 'note';
+  const look = LAYOUTS[style];
   const aspect = extent[0] / extent[1];
   const width = Math.max(16, Math.round(aspect >= 1 ? resolution : resolution * aspect));
   const height = Math.max(16, Math.round(aspect >= 1 ? resolution / aspect : resolution));
@@ -371,22 +394,95 @@ export function paintDocument(document_: { title: string; lines: readonly string
   canvas.height = height;
   const g = canvas.getContext('2d');
   if (!g) return canvas;
-  g.fillStyle = '#fbf8ef';
+  g.fillStyle = look.paper;
   g.fillRect(0, 0, width, height);
   g.strokeStyle = 'rgba(0,0,0,0.25)';
   g.strokeRect(0.5, 0.5, width - 1, height - 1);
-  const margin = width * 0.08;
-  g.fillStyle = '#1f2328';
-  g.textBaseline = 'top';
+  let margin = width * 0.08;
   let size = Math.min(height * 0.085, width * 0.1);
-  g.font = `bold ${size}px sans-serif`;
-  g.fillText(document_.title, margin, margin, width - 2 * margin);
-  let y = margin + size * 1.6;
-  size *= 0.72;
+  let top = margin;
+  const centred = style === 'title' || style === 'boxed' || style === 'alert';
+  if (style === 'alert') {
+    // Yellow and black hatched border, as a danger sign.
+    const band = Math.max(3, Math.min(width, height) * 0.06);
+    g.save();
+    g.beginPath();
+    g.rect(0, 0, width, height);
+    g.rect(band, band, width - 2 * band, height - 2 * band);
+    g.clip('evenodd');
+    g.fillStyle = '#141414';
+    for (let x = -height; x < width + height; x += band * 2) {
+      g.beginPath();
+      g.moveTo(x, 0);
+      g.lineTo(x + band, 0);
+      g.lineTo(x + band + height, height);
+      g.lineTo(x + height, height);
+      g.fill();
+    }
+    g.restore();
+    margin += band;
+    top = margin;
+  } else if (style === 'boxed') {
+    const inset = Math.max(3, Math.min(width, height) * 0.05);
+    g.strokeStyle = look.accent!;
+    g.lineWidth = Math.max(2, inset * 0.4);
+    g.strokeRect(inset, inset, width - 2 * inset, height - 2 * inset);
+    margin += inset * 0.6;
+    top = margin;
+  } else if (style === 'banner') {
+    // The title on a coloured band across the top.
+    const band = Math.max(size * 1.9, height * 0.18);
+    g.fillStyle = look.accent!;
+    g.fillRect(0, 0, width, band);
+    size = Math.min(band * 0.5, width * 0.1);
+    g.fillStyle = look.title;
+    g.textBaseline = 'middle';
+    g.textAlign = 'center';
+    g.font = `bold ${size}px sans-serif`;
+    g.fillText(document_.title, width / 2, band / 2, width - 2 * margin);
+    top = band + margin * 0.8;
+  } else if (style === 'title') {
+    size = Math.min(height * 0.13, width * 0.14);
+  } else if (style === 'info') {
+    // A blue disc with an « i » before the title.
+    const radius = size * 0.75;
+    g.fillStyle = look.accent!;
+    g.beginPath();
+    g.arc(margin + radius, margin + radius * 0.95, radius, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#ffffff';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = `bold ${radius * 1.4}px Georgia, serif`;
+    g.fillText('i', margin + radius, margin + radius * 1.02);
+  }
+  g.textBaseline = 'top';
+  if (style !== 'banner') {
+    g.fillStyle = look.title;
+    g.font = `bold ${size}px sans-serif`;
+    if (centred) {
+      g.textAlign = 'center';
+      g.fillText(document_.title, width / 2, top, width - 2 * margin);
+    } else {
+      g.textAlign = 'left';
+      const indent = style === 'info' ? size * 1.9 : 0;
+      g.fillText(document_.title, margin + indent, top + (style === 'info' ? size * 0.15 : 0), width - 2 * margin - indent);
+    }
+    if (style === 'boxed') {
+      const line = top + size * 1.2;
+      g.fillRect(width * 0.3, line, width * 0.4, Math.max(1, size * 0.08));
+    }
+    top += size * (style === 'info' ? 1.9 : 1.6);
+  }
+  size = Math.min(height * 0.085, width * 0.1) * 0.72;
+  g.fillStyle = look.ink;
   g.font = `${size}px sans-serif`;
+  g.textAlign = centred ? 'center' : 'left';
+  let y = top;
   for (const line of document_.lines) {
     if (y + size > height - margin) break;
-    g.fillText(line, margin, y, width - 2 * margin);
+    const shown = style === 'list' && line.trim() ? `• ${line}` : line;
+    g.fillText(shown, centred ? width / 2 : margin, y, width - 2 * margin);
     y += size * 1.45;
   }
   return canvas;

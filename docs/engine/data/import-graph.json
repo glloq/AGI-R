@@ -1,10 +1,10 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
  "modules": 578,
- "lines": 139893,
+ "lines": 140037,
  "edges": {
   "static": 1826,
-  "type": 594,
+  "type": 595,
   "dynamic": 168
  },
  "folders": [
@@ -26,7 +26,7 @@
   {
    "folder": "content",
    "modules": 181,
-   "lines": 36577
+   "lines": 36620
   },
   {
    "folder": "core",
@@ -46,7 +46,7 @@
   {
    "folder": "rendering",
    "modules": 112,
-   "lines": 29759
+   "lines": 29860
   },
   {
    "folder": "runtime",
@@ -164,7 +164,7 @@
    "from": "rendering",
    "to": "content",
    "static": 65,
-   "type": 74,
+   "type": 75,
    "dynamic": 0
   },
   {
@@ -269,7 +269,7 @@
   },
   {
    "file": "content/room.ts",
-   "lines": 1558,
+   "lines": 1567,
    "fanOut": 22,
    "fanIn": 55
   },
@@ -346,16 +346,16 @@
    "fanIn": 1
   },
   {
+   "file": "content/room-migrations.ts",
+   "lines": 881,
+   "fanOut": 4,
+   "fanIn": 17
+  },
+  {
    "file": "apps/animation-editor/gesture-pane.ts",
    "lines": 877,
    "fanOut": 18,
    "fanIn": 1
-  },
-  {
-   "file": "content/room-migrations.ts",
-   "lines": 876,
-   "fanOut": 4,
-   "fanIn": 17
   },
   {
    "file": "apps/mesh-editor/index.ts",
@@ -599,7 +599,7 @@
  "reach": {
   "game": {
    "modules": 200,
-   "lines": 37392,
+   "lines": 37502,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -806,7 +806,7 @@
   },
   "player": {
    "modules": 204,
-   "lines": 40936,
+   "lines": 41046,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1017,7 +1017,7 @@
   },
   "lab": {
    "modules": 215,
-   "lines": 43362,
+   "lines": 43477,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1239,7 +1239,7 @@
   },
   "studio2d": {
    "modules": 88,
-   "lines": 18374,
+   "lines": 18502,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1334,7 +1334,7 @@
   },
   "benchmark": {
    "modules": 184,
-   "lines": 36009,
+   "lines": 36119,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1525,7 +1525,7 @@
   },
   "session": {
    "modules": 180,
-   "lines": 35420,
+   "lines": 35530,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -13058,6 +13058,10 @@
    "imports": [
     {
      "to": "content/surface-materials.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room.ts",
      "kind": "type"
     }
    ]

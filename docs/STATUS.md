@@ -3,11 +3,19 @@
 ## Lot P-2b : points en 3D, vitesse et attente par point, objets emportés (2026-12-11, réponses 210–212)
 
 - Points tirés dans la vue : un rond bleu numéroté sur chaque point de la plateforme choisie ; on le tire au sol (hauteur gardée), Maj pour le monter ou le descendre (plan vertical face à la caméra), au pas de la grille ; le trajet suit pendant le geste, un seul pas d'annulation au relâcher (`session.edit.routeHandles`, `grabRoutePoint` dans sandbox-editor).
-- Fiche « Mouvement » : sous chaque point, sa vitesse pour y aller et son attente sur place (vides : vitesse par défaut, aucune attente en route, attente au départ au dernier point). Schéma v94 : `route.legs[]` {speed?, wait?} alignés sur `points` ; migration identité `toV94`. Le clip passe ces attentes (aussi en « sur signal » et « R-01 dessus », sauf aux bouts).
+- Fiche « Mouvement » : sous chaque point, sa vitesse pour y aller et son attente sur place (vides : vitesse par défaut, aucune attente en route, attente au départ au dernier point). Schéma v95 : `route.legs[]` {speed?, wait?} alignés sur `points` ; migration identité `toV95`. Le clip passe ces attentes (aussi en « sur signal » et « R-01 dessus », sauf aux bouts).
 - Objets posés : ce qui est posé sur la plateforme (lien parent du Studio, posé dessus) voyage avec elle, ce qui est posé sur eux aussi (`carriedByRoutes`) : place et boîtes de collision suivent dans le moteur, l'image suit déjà par le lien parent. Pas une caisse à pousser (sa physique à elle) ni un objet repris par la pince.
 - Complexe : la plateforme mobile de la salle de ZIA marque 1 s au premier point, monte au second à 30 cm/s, et emporte un cône posé dessus (non solide).
 - Budget du jeu : 401,1 ko après fusion de main, plafond 401 → 402 ko.
 - **Tests** : unitaires `route.test.ts` (temps du clip par point, refus de trop de réglages, carton et objet emportés), `maps` (partie jouée : pause, cône) ; suite unitaire entière (3 867) ; navigateur `construire-plateforme` (poignées tirées au sol et avec Maj, vitesse et attente par point). Suite navigateur complète sur la CI avant fusion.
+## Lot AF-3 : polices, feuille A4 et affiches à mise en page (2026-12-11, docs/77)
+
+- Schéma v94 (le numéro qui suit main au moment de fusionner) : `textStyle.font` gagne `condensed` et `hand` (polices du système, réponse 241, 0 octet) ; `document.style` gagne `title`, `list`, `banner`, `boxed`, `alert`, `info`. Migration identité.
+- `paintDocument` peint chaque mise en page : titre centré, liste à puces, bandeau bleu, cadre, alerte jaune à bord hachuré, information bleue avec « i ». Toutes passent par l'atlas commun (AF-2) quand elles ne sont pas des indices.
+- Pièces : Feuille A4 (partout, couchée sur un bureau ou au mur), Affiche à bandeau, encadrée, d'alerte, d'information (murales) ; dans le catalogue (Indices) et le rail « Affiches et papiers ». Inspecteur : style du document et police, sans modale.
+- Complexe : feuille A4 couchée sur le bureau de l'accueil, alerte dans la chaufferie (à droite de la porte), information dans le sas (à droite de la porte coulissante) ; plaques de porte en police étroite. 239 objets.
+- Budget du jeu : 401,3 ko mesurés, plafond 401 → 402 ko (tools/bundle-budget.mjs).
+- Tests : `npm test` complet vert ; `tests/maps.test.ts` ; navigateur `tests/e2e/affichages-atlas.spec.ts` (nouveau test AF-3), `construire-pose-surface`, `construire-equipements`.
 ## Construire : réglages du robot dans l'inspecteur (2026-12-11, demande de greg)
 
 - La ligne « Robot R‑01 » de l'arborescence ouvre dans l'inspecteur tous les réglages du robot pour le niveau (`src/apps/robot-settings.ts`) : **Départ** (directement en mode robot, ou depuis la capsule de départ), **Modes** (autorisés, mode au départ, repli automatique), **Capacités** (source, inconnue, en panne, disquettes qui l'accordent), **Batterie**, **Réactions d'inactivité**. « ← Niveau » revient au résumé ; choisir un objet referme le robot. La ligne affiche « Départ » ou « Capsule ».

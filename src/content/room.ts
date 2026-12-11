@@ -22,6 +22,14 @@ import { meshIssues, meshSchema } from './mesh-config';
 import { physicsIssues, physicsSchema } from './physics-materials';
 import { terminalScenariosSchema, terminalsSchema, validateTerminals } from './terminals';
 
+/** Font families of a text display: system fonts only, nothing downloaded (v94 adds `condensed` and `hand`). */
+export const TEXT_FONTS = ['sans', 'serif', 'mono', 'condensed', 'hand'] as const;
+/**
+ * Layouts of a paper (document display): `note` and `panel` (dark control board) since v15; v94
+ * (lot AF-3, docs/77) adds a centred title, a bulleted list and four poster looks.
+ */
+export const DOCUMENT_STYLES = ['note', 'panel', 'title', 'list', 'banner', 'boxed', 'alert', 'info'] as const;
+
 // zod/mini keeps the startup bundle small; these helpers keep the schema readable.
 const num = (min: number, max: number) => z.number().check(z.gte(min), z.lte(max));
 const pos = (max: number) => z.number().check(z.gt(0), z.lte(max));
@@ -417,7 +425,8 @@ const mechanisms = z.discriminatedUnion('type', [
      * entity colour. Absent: bold sans-serif, centred, as large as fits, no plate (as before v15).
      */
     textStyle: z.optional(z.strictObject({
-      font: z._default(z.enum(['sans', 'serif', 'mono']), 'sans'),
+      /** v94 (lot AF-3): `condensed` and `hand`, system fonts too (answer 241). */
+      font: z._default(z.enum(TEXT_FONTS), 'sans'),
       bold: z._default(z.boolean(), true),
       align: z._default(z.enum(['left', 'center', 'right']), 'center'),
       size: z.optional(num(0.2, 1)),
@@ -442,7 +451,7 @@ const mechanisms = z.discriminatedUnion('type', [
     /** Displays: posters, paintings, photos, plans (procedural) and paper documents. */
     artwork: z.optional(z.enum(artworkIds)),
     /** `panel`: dark signage where [Z], [Page↑]… are drawn as keyboard keys (control boards). */
-    document: z.optional(z.strictObject({ title: text(1, 40), lines: list(z.string().check(z.maxLength(60)), 0, 12), style: z.optional(z.enum(['note', 'panel'])) })),
+    document: z.optional(z.strictObject({ title: text(1, 40), lines: list(z.string().check(z.maxLength(60)), 0, 12), style: z.optional(z.enum(DOCUMENT_STYLES)) })),
     frame: z._default(z.enum(frameStyles), 'none'),
     clue: z._default(z.boolean(), false),
     reveal: z._default(z.enum(['always', 'robot-lamp', 'light']), 'always'),
@@ -601,7 +610,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 280, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 94;
+export const ROOM_SCHEMA_VERSION = 95;
 /** Points of a moving platform's route after its own place (v93, lot P-2). */
 export const ROUTE_POINTS = 6;
 /** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
@@ -1129,7 +1138,7 @@ export const roomDocumentSchema = z.strictObject({
       closed: z.optional(z.literal(true)),
       on: z.optional(id),
       /**
-       * v94 (lot P-2b, greg answer 210): for each point of `points`, in order, the speed to reach it
+       * v95 (lot P-2b, greg answer 210): for each point of `points`, in order, the speed to reach it
        * (`speed` when absent) and the wait there (none at a point on the way, `dwell` at the last).
        */
       legs: z.optional(list(z.strictObject({ speed: z.optional(num(0.1, 3)), wait: z.optional(num(0, 30)) }), 1, ROUTE_POINTS)),
