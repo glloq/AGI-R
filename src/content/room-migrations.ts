@@ -1,5 +1,6 @@
 import * as z from 'zod/mini';
 import { roomDocumentSchema, ROOM_SCHEMA_VERSION, type Room } from './room';
+import { MIGRATION_ORDER, SCHEMA_BASE_VERSION } from './schema-version';
 import { retiredKitAssets } from './asset-kit';
 import { toNumberSignals } from './signal-migration';
 import { currentExpression } from './retired-expressions';
@@ -794,13 +795,28 @@ function toV98(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 98 };
 }
 
-/** v99 (lot AF-5): lectern, roll-up and hanging holders, a different back (`verso`); nothing to convert. */
-function toV99(document: Record<string, unknown>) {
-  return { ...document, schemaVersion: 99 };
+export type Conversion = (document: Record<string, unknown>) => Record<string, unknown>;
+/** Conversions after v98, one file each in `migrations/` (docs/80 MD-4). */
+const CONVERSIONS = import.meta.glob<Conversion>('./migrations/*.ts', { eager: true, import: 'default' });
+
+/**
+ * The steps after `base` (v98), in the order of `order`: step `index` runs the conversion of that
+ * id and brings the document to `base + index + 1`, whatever version its branch had in mind.
+ */
+export function listedUpgrades(order: readonly string[], conversions: Readonly<Record<string, Conversion>>, base: number): Conversion[] {
+  return order.map((id, index) => {
+    const convert = conversions[`./migrations/${id}.ts`];
+    if (!convert) throw new Error(`Migration « ${id} » listée dans schema-version.ts sans son fichier migrations/${id}.ts.`);
+    return document => ({ ...convert(document), schemaVersion: base + index + 1 });
+  });
 }
 
-/** `UPGRADES[n - 5]` takes a document of version n to version n + 1 (from v5 on). */
-const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34, toV35, toV36, toV37, toV38, toV39, toV40, toV41, toV42, toV43, toV44, toV45, toV46, toV47, toV48, toV49, toV50, toV51, toV52, toV53, toV54, toV55, toV56, toV57, toV58, toV59, toV60, toV61, toV62, toV63, toV64, toV65, toV66, toV67, toV68, toV69, toV70, toV71, toV72, toV73, toV74, toV75, toV76, toV77, toV78, toV79, toV80, toV81, toV82, toV83, toV84, toV85, toV86, toV87, toV88, toV89, toV90, toV91, toV92, toV93, toV94, toV95, toV96, toV97, toV98, toV99] as const;
+/**
+ * `UPGRADES[n - 5]` takes a document of version n to version n + 1 (from v5 on). Up to v98 each
+ * step is written here (most only renumber: they date from before docs/80 R1); after v98, the
+ * conversions of `schema-version.ts`.
+ */
+const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34, toV35, toV36, toV37, toV38, toV39, toV40, toV41, toV42, toV43, toV44, toV45, toV46, toV47, toV48, toV49, toV50, toV51, toV52, toV53, toV54, toV55, toV56, toV57, toV58, toV59, toV60, toV61, toV62, toV63, toV64, toV65, toV66, toV67, toV68, toV69, toV70, toV71, toV72, toV73, toV74, toV75, toV76, toV77, toV78, toV79, toV80, toV81, toV82, toV83, toV84, toV85, toV86, toV87, toV88, toV89, toV90, toV91, toV92, toV93, toV94, toV95, toV96, toV97, toV98, ...listedUpgrades(MIGRATION_ORDER, CONVERSIONS, SCHEMA_BASE_VERSION)];
 
 /** Applies every step from the document's version (5 or more) to the current one, in order. */
 function upgrade(document: Record<string, unknown>) {

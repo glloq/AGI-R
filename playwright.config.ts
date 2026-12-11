@@ -27,7 +27,9 @@ export default defineConfig({
     // on, the size of every image would depend on the runner. The suite draws at the resolution
     // of the profile (docs/03: never in the normal test); tests/e2e/adaptive-default.spec.ts and
     // the first-launch test of profile.spec.ts start from an empty storage instead.
-    storageState: { cookies: [], origins: [{ origin: 'http://127.0.0.1:4173', localStorage: [{ name: 'agi-r-adaptive-resolution', value: 'off' }] }] },
+    // The left panel opens on « Outils » at the first launch (lot OU-1): the suite starts on the
+    // catalogue, as before; tests/e2e/outils-onglet.spec.ts checks the first launch.
+    storageState: { cookies: [], origins: [{ origin: 'http://127.0.0.1:4173', localStorage: [{ name: 'agi-r-adaptive-resolution', value: 'off' }, { name: 'agi-r-studio-left-tab', value: 'catalog' }] }] },
     launchOptions: {
       executablePath: process.env.AGI_R_CHROMIUM || undefined,
       args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
