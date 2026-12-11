@@ -72,6 +72,11 @@ export const entityFieldsMarkup = `
     <label data-decal-frame-label>Cadre <select data-decal-frame>
       <option value="none">Sans</option><option value="thin">Fin</option><option value="wood">Bois</option><option value="metal">Métal</option><option value="paper">Papier</option>
     </select></label>
+    <label data-decal-board-label title="Tableau blanc, ardoise, liège ou toile derrière le texte, le symbole ou autour de l'image">Fond du tableau <select data-decal-board><option value="">Aucun</option><option value="white">Blanc (feutre)</option><option value="slate">Ardoise (craie)</option><option value="cork">Liège</option><option value="canvas">Toile</option></select></label>
+    <label data-decal-fit-label>Remplissage de l’image <select data-decal-fit><option value="stretch">Étirée sur la surface</option><option value="fit">Entière (marges)</option><option value="fill">Recadrée pour remplir</option></select></label>
+    <label data-decal-focus-x-label>Partie montrée, gauche → droite <input data-decal-focus-x type="range" min="0" max="100" step="5"></label>
+    <label data-decal-focus-y-label>Partie montrée, haut → bas <input data-decal-focus-y type="range" min="0" max="100" step="5"></label>
+    <button type="button" data-decal-fit-object title="Garde la largeur et règle la hauteur aux proportions de l'image">Adapter l’objet à l’image</button>
     <label data-decal-title-label>Titre du document <input data-decal-title maxlength="40"></label>
     <label data-decal-lines-label>Lignes du document (12 au plus) <textarea data-decal-lines rows="4" maxlength="740"></textarea></label>
     <label data-decal-style-label>Style du document <select data-decal-style>
