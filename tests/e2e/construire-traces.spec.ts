@@ -21,10 +21,10 @@ test('tracés : points de passage tapés, ajoutés, retirés ; un tuyau raccord�
   const view = page.locator('canvas[data-robot-model]');
   await expect(view).toHaveAttribute('data-tubes', '828');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('button', { name: 'Tracés' }).click();
+  await left.getByRole('tab', { name: 'Outils' }).click();
 
   // A fire pipe: from the floor to the north wall.
-  await left.locator('[data-route-tool="pipe"]').click();
+  await left.locator('[data-tool-tile="pipe"]').click();
   await left.locator('[data-catalog-route="pipe:incendie"]').click();
   for (const [x, y] of await screen(view, [[-0.5, 0, 0.5], [2.2, 1.2, -2.925]])) await page.mouse.click(x, y);
   await page.keyboard.press('Enter');
@@ -78,9 +78,9 @@ test('tracés : point levé à Maj, glissé à sa hauteur, décalé aux flèches
   const view = page.locator('canvas[data-robot-model]');
   await expect(view).toHaveAttribute('data-tubes', '828');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('button', { name: 'Tracés' }).click();
+  await left.getByRole('tab', { name: 'Outils' }).click();
   // A cable on the floor, two points.
-  await left.locator('[data-route-tool="cable"]').click();
+  await left.locator('[data-tool-tile="cable"]').click();
   await left.locator('[data-catalog-route="cable:cable-sol"]').click();
   for (const [x, y] of await screen(view, [[-1, 0, 0.5], [1, 0, 0.5]])) await page.mouse.click(x, y);
   await page.keyboard.press('Enter');

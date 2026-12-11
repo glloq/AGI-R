@@ -1,4 +1,5 @@
 import { mountCatalog } from './studio-catalog';
+import { mountToolsTab } from './tools-tab';
 import { mountStudioTools } from './studio-tools';
 import { mountObjectPanel } from './object-panel';
 import { mountMeshPanel } from './mesh-panel';
@@ -67,8 +68,11 @@ export function mountLabEditing(lab: LabEditingHost) {
     reactions: request => void (async () => { await (await automationMode())?.reactions(request); })(),
     // From the inspector: « Meshs », on the model that draws the selection (lot C1).
     openMeshes: entity => void (async () => { await (await meshesMode())?.openEntity(entity); })(),
-    // The route tool on (key T or a card): the catalogue shows « Tracés » (lot TR-5).
-    routesOpened: () => catalog.showPart('routes'),
+    // The route tool on (key T or a model): the « Outils » tab shows its panel (lots TR-5, OU-1).
+    routesOpened: () => {
+      host.querySelector<HTMLButtonElement>('[data-left-tab="tools"]')?.click();
+      toolsTab.showPanel();
+    },
     addItem: value => catalogAdd(value),
   });
   // A click on R-01 in the view opens its settings (its drag moves the start, réponse 201).
@@ -295,19 +299,12 @@ export function mountLabEditing(lab: LabEditingHost) {
     tools.add(value, ...tools.centre(value));
   }
   let dragged: string | undefined;
+  // « Outils » (lot OU-1): the route tool's panel, its rail and the equipment families.
+  const toolsTab = mountToolsTab(host.querySelector<HTMLElement>('[data-left-tools]')!, () => editor.routePanel);
   const catalog = mountCatalog(host, {
     dragStart: value => { dragged = value; },
     dragEnd: () => { dragged = undefined; tools.clear(); },
     add: value => catalogAdd(value),
-    // « Tracés » (lot C3): a marking, cable or pipe model, drawn point by point in the view.
-    route: (asset, preset) => {
-      if (!editor.editing) {
-        editor.report('Passez en « Éditer » pour tracer.');
-        return;
-      }
-      editor.drawRoute(asset, preset);
-    },
-    routePanel: () => editor.routePanel,
     ...(lab.impact ? { hover: (value: string | undefined, label?: string, anchor?: HTMLElement) => hoverImpact(value, label, anchor) } : {}),
   });
   // On a catalogue entry (pointer or keyboard), what adding it at the view centre would cost: a

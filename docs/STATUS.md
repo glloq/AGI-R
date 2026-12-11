@@ -8,6 +8,34 @@
 - Complexe (réponse 287) : l'escalier de l'accueil devient humain (l'humanoïde monte, le tank passe par la cage), mode humanoïde autorisé, rambardes qui suivent la pente ; budget PC modeste mesuré à l'export sans dépassement. Un placard y ferait 101 % (porte + panneaux), donc pas sur la carte.
 - Schéma v99 (v94 = AF-3, v95 = AF-4, v96-97 = plateformes, v98 = Complexe rafraîchie). Tests : `tests/slope-camera.test.ts`, `tests/floor-plan-stair-trims.test.ts`, `tests/maps.test.ts`, e2e `floor-plan-storeys`, `game-export`, `maps` en local ; jeu sous le plafond de 402 ko.
 
+## Lot OU-2 : « En mouvement » dans le Catalogue (2026-12-11, réponse 305)
+
+- Troisième partie du Catalogue, après Objets et Assemblages : tout ce qui bouge une fois placé, seul ou sur commande, lu dans les mécanismes que crée chaque entrée (`content/moving-catalog.ts`, aucune liste tenue à la main). Sections : Portes, trappes et coulisses (26) ; Portes prêtes (assemblages) (20) ; Ascenseurs et plateformes ; Machines et bras (convoyeur, cellule robotisée). Les énigmes de porte et l'optique restent dans « Assemblages » seulement (leur porte est le prix d'une logique).
+- Les entrées restent aussi dans leurs familles. Studio seulement, aucun coût pour le jeu.
+- Tests : `tests/moving-catalog.test.ts` (sections, exclusions, entrées du catalogue une seule fois), navigateur `construire-catalogue` (partie ouverte, ascenseur visible) ; `npm test` complet vert.
+- Suite : OU-3 (réponse 305 et sa précision) : un assemblage, animé ou non, choisi d'un bloc dans la vue, curseurs de ses actions dans l'inspecteur, bouton « Éditer dans Meshs ».
+
+## Lot OU-1 : onglet « Outils » à côté du Catalogue (2026-12-11)
+
+Demande de greg (2026-12-11) ; maquette /mnt/project-files/outils-catalogue/maquette-outils-catalogue.png ; réponses 300 à 307.
+
+- Colonne de gauche de Construire : **Outils | Catalogue | Arborescence**. Outils s'ouvre au premier lancement, puis l'onglet que l'auteur a choisi en dernier (`agi-r-studio-left-tab`, seulement sur un clic ou les flèches de l'auteur, jamais quand un atelier change d'onglet).
+- Accueil d'Outils : tuiles nommées par groupe (`TOOL_GROUPS` dans `apps/route-tool.ts`) : Tracer (marquage, électrique, tuyaux, bordures et rambardes, balisage), Afficher (affiches et papiers, écrans et machines), Sons et surveillance (haut-parleurs, caméras, ambiances sonores « bientôt »), Parcours (plateformes, industrie), Interaction et logique (objets et socles, mini-jeux « bientôt »). Une tuile ouvre le panneau de l'outil (le rail TR-11, rangé dans les mêmes groupes, ses modèles, la liste de la salle) ; « ← Tous les outils » revient aux tuiles. Touche T : bascule sur Outils, panneau ouvert.
+- Catalogue : deux parties, Objets et Assemblages ; tous ses objets restent (réponse 303).
+- Studio seulement, aucun changement de schéma, aucun coût pour le jeu. Code : `apps/tools-tab.ts`, `apps/route-tool.ts`, `apps/studio-shell.ts`, `apps/studio-catalog.ts`.
+- Tests : `npm test` complet vert ; navigateur ciblé : nouveau `outils-onglet.spec.ts` (premier lancement depuis un stockage vide), `construire-catalogue`, `construire-equipements`, `construire-marquage-murs`, `construire-traces(-edition)`, `construire-bordures`, `construire-rambardes`, `construire-electrique`, `construire-sprinklers`, `construire-plateforme`, `zia-ecrans`, `interface`, `animation-editor`, `studio-header` (41 verts). La suite démarre sur le Catalogue (`storageState` de `playwright.config.ts`). Suite complète sur la CI.
+- Suite : OU-3 assemblage choisi d'un bloc (animé ou non), curseurs de ses actions dans l'inspecteur, bouton « Éditer dans Meshs » (réponse 305 et sa précision).
+
+## Lots HJ-1 et HJ-2 : lampe à boost et HUD du joueur (2026-12-11, docs/79)
+
+- Lampe : 4 m par défaut, boost 8 m (L ou le bouton après la lampe) 10 s au plus, ×6 de batterie ; à 10 s elle surchauffe, s'éteint et ne se rallume qu'après 15 s ; hors boost la chaleur redescend deux fois plus lentement. État sauvegardé (`lampHeat`, `overheated`), anciennes sauvegardes « forte » à 4 m. Aucun changement de schéma de niveau.
+- HUD : batterie et engrenage en haut à droite de la vue (qualité en 3 boutons, luminosité, aide des commandes en grille filtrée par capacités ; panneaux chargés au premier clic) ; capacités en ligne, modes en colonne en haut à gauche ; % de batterie retiré de la ligne d'état ; « Réglages du Lab » (icône curseurs) dans l'en-tête garde les autres préférences.
+- HJ-3 (greg, 18 h) : touches 1 2 3 modes, H/B tête, V/N 45°, X/C pencher, M carnet, J jumelles, F ou clic droit maintenu = boost (L retiré) ; lampe éteinte refroidit 2,5× plus vite ; touches à l'écran en clavier, filtrées ; plein écran dans l'engrenage, luminosité dans « Réglages du Lab » ; pile au centre pendant la recharge ; batterie faible : fondu < 20 %, noir et blanc 10 %, compact forcé 5 %, barres et flou 2 → 0 %.
+- HJ-4 (réponses 340–343) : V/N 5° par appui, tête recentrée seule après 45 s sans appui ; J et X/C retirés (jumelles = curseur et molette, penché = boutons du cadran) ; tank compact disponible dans tous les niveaux (case grisée dans les réglages du robot).
+- Complexe : batterie de 100 et guide (F maintenu, engrenage) ; la jauge du dos de R-01 perd son boîtier (un objet de moins) pour que Complexe reste dans « PC modeste ».
+- Budget du jeu : 404,5 ko mesurés, plafond 402 → 405 ko (tools/bundle-budget.mjs).
+- Tests : `npm test` complet vert ; `tests/robot-body.test.ts` (boost, surchauffe, refroidissement, sauvegarde), `tests/player-corner.test.ts` (aide) ; navigateur `lampe-puissance.spec.ts` (réécrit), `hud-joueur.spec.ts` (nouveau).
+
 ## Complexe rafraîchie : étage haut, petites pièces, conduits sans lumière, tapis à l'approche (2026-12-11, point 308 de greg)
 
 - Schéma v98 (v96 = P-2b, v97 = P-3 sur main) : `conveyor.approach` (m), le convoyeur ne tourne que quand R-01 est à cette distance de sa boîte et ralentit jusqu'à l'arrêt après son passage (`runtime/animation/conveyors.ts`, `near` dans world.ts) ; champ « Démarre à l'approche » de l'inspecteur. Les volées à tapis des cages du tank (ES-5) le prennent à 1,5 m (`CAGE.approach`). Mode de lumière `green` (« Verte », néons, #5dff8a, teinte d'ambiance verte), dans la liste du plan d'étage. Migrations identité.

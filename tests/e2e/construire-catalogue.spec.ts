@@ -1,5 +1,6 @@
-// Lot C3 (onglet Construire) : le catalogue en trois parties — Objets, Assemblages, Tracés. Un modèle
-// de « Tracés » lance l'outil de tracé dans la vue ; la colonne d'outils n'a plus de bouton « Tracé ».
+// Lot C3 (onglet Construire) : le catalogue en trois parties — Objets, Assemblages, En mouvement (OU-2) ; les tracés sont dans
+// l'onglet « Outils » (lot OU-1). Un modèle lance l'outil de tracé dans la vue ; la colonne d'outils
+// n'a plus de bouton « Tracé ».
 import { expect, test, type Locator } from '@playwright/test';
 import { fixtureRoom, openTestRoom } from './helpers';
 
@@ -15,7 +16,7 @@ async function screen(view: Locator, points: readonly (readonly [number, number,
   return (await view.getAttribute('data-tube-probe-screen'))!.split(';').map(pair => pair.split(',').map(Number) as [number, number]);
 }
 
-test('catalogue : objets, assemblages et tracés ; un tuyau du catalogue se pose point par point', async ({ page }) => {
+test('catalogue : objets et assemblages ; outils : un tuyau se pose point par point', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await openTestRoom(page, fixtureRoom('salles/cables-et-tuyaux'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
@@ -30,10 +31,26 @@ test('catalogue : objets, assemblages et tracés ; un tuyau du catalogue se pose
   await parts.getByRole('button', { name: 'Assemblages' }).click();
   await expect(left.locator('[data-catalog-section="assemblies/portes"]')).toBeVisible();
   await expect(left.locator('[data-catalog-family="construction"]')).toBeHidden();
-  // Routes (lots TR-5, TR-11): a rail of five small tool pictures, the family shown with its free
-  // drawing and its models (marking first: 5 on the floor, 4 painted on the walls and ceiling),
-  // the routes of the room at the bottom; no « Tracé » button left in the tools of the view.
-  await parts.getByRole('button', { name: 'Tracés' }).click();
+  await expect(parts.getByRole('button')).toHaveText(['Objets', 'Assemblages', 'En mouvement']);
+  // « En mouvement » (lot OU-2): what moves once placed, by what moves; a lift is added from it.
+  await parts.getByRole('button', { name: 'En mouvement' }).click();
+  await expect(left.locator('[data-catalog-section]:not([hidden]) > summary > span:first-child')).toHaveText(['Portes, trappes et coulisses', 'Portes prêtes (assemblages)', 'Ascenseurs et plateformes', 'Machines et bras']);
+  await expect(left.locator('[data-catalog-family="construction"]')).toBeHidden();
+  await left.locator('[data-catalog-section="moving/ascenseurs"] > summary').click();
+  await expect(left.locator('[data-catalog-section="moving/ascenseurs"] [data-catalog-item="lift"]')).toBeVisible();
+  // « Outils » (lot OU-1): named tiles by group, the tools to come greyed.
+  await left.getByRole('tab', { name: 'Outils' }).click();
+  const home = left.locator('[data-tools-home]');
+  await expect(home.locator('.tools-group h4')).toHaveText(['Tracer', 'Afficher', 'Sons et surveillance', 'Parcours', 'Interaction et logique']);
+  await expect(home.locator('.tools-group').first().getByRole('button')).toHaveText(['Marquage', 'Électrique', 'Tuyaux', 'Bordures et rambardes', 'Balisage lumineux']);
+  await expect(home.locator('.tools-soon')).toHaveCount(2);
+  for (const tile of await home.locator('.tools-soon').all()) await expect(tile).toBeDisabled();
+  // A tile opens the tool's panel (lots TR-5, TR-11): a rail of small tool pictures, the family shown
+  // with its free drawing and its models (marking first: 5 on the floor, 4 painted on the walls and
+  // ceiling), the routes of the room at the bottom; no « Tracé » button left in the tools of the view.
+  await home.locator('[data-tool-tile="marking"]').click();
+  await expect(home).toBeHidden();
+  await expect(left.locator('[data-tools-back]')).toBeVisible();
   await expect(left.locator('[data-route-tool]')).toHaveCount(5);
   await expect(left.locator('[data-route-tool="cable"]')).toHaveAttribute('aria-label', 'Électrique');
   await expect(left.locator('[data-route-tool] svg')).toHaveCount(5);

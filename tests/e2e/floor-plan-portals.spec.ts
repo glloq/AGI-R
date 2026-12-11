@@ -118,7 +118,7 @@ test('conduits jumeaux joués : R-01 passe du hall au coffre sans que l’image 
   await untilPlayable(page);
   const view = page.locator('canvas[data-robot-model]');
   // Folded up, in through the hall duct's mouth (−3.5, 4.5), down to its first bend.
-  await page.keyboard.press('m');
+  await page.keyboard.press('Digit1');
   await expect.poll(async () => { await page.clock.runFor(100); return view.getAttribute('data-head-height'); }).toBe('-0.10');
   await goTo(page, -3.5, 5.3);
   await goTo(page, -3.5, 3.05);
