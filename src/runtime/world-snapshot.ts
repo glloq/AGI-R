@@ -89,10 +89,14 @@ export const worldSnapshotSchema = z.strictObject({
    */
   /** Seconds a moving platform « R-01 dessus » still waits at its end (v93, lot P-2). */
   routeWaits: z.optional(z.record(id, z.number().check(z.gte(0), z.lte(30)))),
+  /** Trap platforms (v97, lot P-3): fallen or not, and seconds R-01 stood on one or since it fell. */
+  traps: z.optional(z.record(id, z.strictObject({ down: z.boolean(), seconds: z.number().check(z.gte(0), z.lte(120)) }))),
+  /** Where a fall into a pit sends R-01 back (lot P-3), then the safe place after it. */
+  safe: z.optional(z.tuple([z.strictObject({ position, heading: z.number() }), z.strictObject({ position, heading: z.number() })])),
   animations: z.optional(z.strictObject({
     order: z.int().check(z.gte(0)),
     // Clips made from the reactions (v35) are named `~r<reaction>-<n>`, those of moving platforms (v93) `~p<entity>`.
-    clips: z.record(z.union([id, z.string().check(z.regex(/^~r[0-9]{1,3}-[0-9]{1,4}$/)), z.string().check(z.regex(/^~p[a-z][a-z0-9-]{0,63}$/))]), z.strictObject({
+    clips: z.record(z.union([id, z.string().check(z.regex(/^~r[0-9]{1,3}-[0-9]{1,4}$/)), z.string().check(z.regex(/^~[pt][a-z][a-z0-9-]{0,63}$/))]), z.strictObject({
       s: z.enum(['idle', 'playing', 'paused', 'done']), h: finite, d: positive, g: z.int().check(z.gte(-1)), w: positive, m: finite,
       o: z.int().check(z.gte(0)), f: z.int().check(z.gte(0), z.lte(31)),
     })),
