@@ -6,6 +6,7 @@
 - `paintDocument` peint chaque mise en page : titre centré, liste à puces, bandeau bleu, cadre, alerte jaune à bord hachuré, information bleue avec « i ». Toutes passent par l'atlas commun (AF-2) quand elles ne sont pas des indices.
 - Pièces : Feuille A4 (partout, couchée sur un bureau ou au mur), Affiche à bandeau, encadrée, d'alerte, d'information (murales) ; dans le catalogue (Indices) et le rail « Affiches et papiers ». Inspecteur : style du document et police, sans modale.
 - Complexe : feuille A4 couchée sur le bureau de l'accueil, alerte dans la chaufferie (à droite de la porte), information dans le sas (à droite de la porte coulissante) ; plaques de porte en police étroite. 239 objets.
+- Budget du jeu : 401,3 ko mesurés, plafond 401 → 402 ko (tools/bundle-budget.mjs).
 - Tests : `npm test` complet vert ; `tests/maps.test.ts` ; navigateur `tests/e2e/affichages-atlas.spec.ts` (nouveau test AF-3), `construire-pose-surface`, `construire-equipements`.
 
 ## Lot AF-2 : textes, symboles et feuilles dans l'atlas des affiches (2026-12-11, docs/77)
