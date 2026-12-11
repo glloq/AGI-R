@@ -13,10 +13,11 @@ import { resourceSettingsSchema } from './resources/profile';
 import { lightLanguageSchema } from './light-language';
 import { normalizeAnswer } from './answers';
 import { MODEL_ID } from './model-manifest';
-import { animationsSchema } from './animation/schema';
+import { ANIMATION_LIMITS, animationsSchema } from './animation/schema';
 import { validateAnimations } from './animation/validate';
 import { memoriesSchema, motionsSchema, reactionsSchema, validateReactions, type Memory } from './reactions';
 import { validateReactionClips } from './reaction-clips';
+import { routeClip, routeLength } from './route-clips';
 import { meshIssues, meshSchema } from './mesh-config';
 import { physicsIssues, physicsSchema } from './physics-materials';
 import { terminalScenariosSchema, terminalsSchema, validateTerminals } from './terminals';
@@ -600,7 +601,9 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 280, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 92;
+export const ROOM_SCHEMA_VERSION = 93;
+/** Points of a moving platform's route after its own place (v93, lot P-2). */
+export const ROUTE_POINTS = 6;
 /** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
 export const MAX_LEVEL_PALETTE = 16;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
@@ -1109,6 +1112,23 @@ export const roomDocumentSchema = z.strictObject({
      * `importedModel` (which wins); an unknown shape keeps the kit visual.
      */
     form: z.optional(z.strictObject({ shape: id, axis: z.optional(z.enum(['x', 'y', 'z'])), params: z.record(id, num(0, 100)) })),
+    /**
+     * Moving platform (v93, lot P-2, docs/73): a solid prop without mechanism travels through
+     * `points` (offsets from its place, in metres, its place being the first point) at `speed`
+     * metres per second. `cycle`: back and forth by itself (`closed`: round the circuit, back to
+     * its place), waiting `dwell` seconds at the ends; `signal`: to the last point while the
+     * object `on` sends yes, back otherwise; `auto`: to the last point while R-01 stands on it,
+     * back after `dwell` seconds once it left. Played by the animation engine as a clip made from
+     * the room (`route-clips.ts`): it carries R-01 and stops when something is in the way.
+     */
+    route: z.optional(z.strictObject({
+      points: list(z.tuple([num(-20, 20), num(-10, 10), num(-20, 20)]), 1, ROUTE_POINTS),
+      mode: z._default(z.enum(['cycle', 'signal', 'auto']), 'cycle'),
+      speed: z._default(num(0.1, 3), 0.6),
+      dwell: z._default(num(0, 30), 1.5),
+      closed: z.optional(z.literal(true)),
+      on: z.optional(id),
+    })),
     castShadow: z.optional(z.boolean()),
     /** Mesh configuration (v34, ADR 0079, content/mesh-config.ts): collisions, light, shadows, visibility. */
     mesh: z.optional(meshSchema),
@@ -1350,6 +1370,25 @@ export const roomDocumentSchema = z.strictObject({
         context.addIssue({ code: 'custom', path: ['entities', index, 'colliders', box], message: 'Boîte de collision vide : chaque minimum doit être inférieur au maximum.' });
       }
     });
+    const route = room.entities[index]!.route;
+    if (route) {
+      const where = ['entities', index, 'route'];
+      if (!solid || mechanism || grippable || shape === 'ramp' || shape === 'stairs' || mount) {
+        context.addIssue({ code: 'custom', path: where, message: 'Seul un objet solide sans mécanisme, ni rampe, ni escalier, ni porté par un chariot, peut se déplacer sur un trajet.' });
+      }
+      if (route.mode === 'signal' && (route.on === undefined || !room.entities.some(other => other.id === route.on))) {
+        context.addIssue({ code: 'custom', path: [...where, 'on'], message: 'Une plateforme « sur signal » doit nommer l’objet qui la commande.' });
+      }
+      if (route.closed && route.mode !== 'cycle') {
+        context.addIssue({ code: 'custom', path: [...where, 'closed'], message: 'Seul un trajet « va-et-vient seul » peut faire une boucle.' });
+      }
+      if (routeLength(route) < 0.05) context.addIssue({ code: 'custom', path: [...where, 'points'], message: 'Trajet trop court : 5 cm au moins.' });
+      if (routeClip(room.entities[index]!.id, route).duration > ANIMATION_LIMITS.duration) {
+        context.addIssue({ code: 'custom', path: where, message: 'Trajet trop long pour sa vitesse.' });
+      }
+      const animated = room.animations?.clips.some(clip => clip.tracks.some(track => (track.type === 'keys' || track.type === 'behaviour') && track.property === 'motion.offset' && track.targets.includes(room.entities[index]!.id)));
+      if (animated) context.addIssue({ code: 'custom', path: where, message: 'Cet objet est déjà déplacé par une animation : garder le trajet ou l’animation.' });
+    }
     if ((shape === 'ramp' || shape === 'stairs') !== (slope !== undefined)) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'slope'], message: 'Une rampe ou un escalier exige une pente (sens de montée), et eux seuls en ont une.' });
     }

@@ -59,3 +59,13 @@ Chaque énigme a une **récompense** choisie en une liste : ouvrir une porte, al
 ## 6. P-0 : plateforme paramétrique (greg, 20 h 12, question 158)
 
 Ajoutée avant P-2 : une carte « Plateforme » dans « Plateformes », taille (hauteurs qui disent ce que R-01 peut faire), forme (carrée, ronde, en L, marches, pont), style (béton, caillebotis, bois, caisse, industriel), bords (aucun, rambarde, bande jaune), réglables à tout moment. Géométrie construite par le module des formes, un objet, collisions par boîtes. P-2 (plateformes mobiles à plusieurs points) s'appuiera dessus.
+
+## 7. P-2 : plateformes mobiles à plusieurs points (2026-12-11)
+
+Fait : partie « Mouvement » de la fiche de la plateforme (Fixe, Seule, Sur signal, R-01 dessus), jusqu'à 6 points avec hauteur, circuit fermé pour « Seule », vitesse et attente ; trajet en bleu dans la vue. Schéma v93 (`entities[].route`), joué par le moteur d'animation (clip `~p<objet>`), qui porte R-01 et s'arrête devant un obstacle. Complexe : une plateforme mobile « R-01 dessus » dans la salle de ZIA.
+
+Questions de retour (plage 210–219 à confirmer par le coordinateur) :
+- Les points se tirent-ils à la souris dans la vue (poignées bleues, comme les tracés) ou les nombres de la fiche suffisent-ils ?
+- Un objet posé sur la plateforme (caisse à prendre, objet) doit-il voyager avec elle ?
+- Vitesse par défaut 0,6 m/s et attente 1,5 s : bonnes valeurs ?
+

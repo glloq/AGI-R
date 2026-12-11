@@ -1,9 +1,9 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 576,
- "lines": 138690,
+ "modules": 577,
+ "lines": 139025,
  "edges": {
-  "static": 1813,
+  "static": 1818,
   "type": 593,
   "dynamic": 168
  },
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 166,
-   "lines": 50096
+   "lines": 50234
   },
   {
    "folder": "audio",
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 180,
-   "lines": 36346
+   "modules": 181,
+   "lines": 36481
   },
   {
    "folder": "core",
@@ -51,7 +51,7 @@
   {
    "folder": "runtime",
    "modules": 65,
-   "lines": 15732
+   "lines": 15794
   }
  ],
  "folderEdges": [
@@ -79,8 +79,8 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 430,
-   "type": 115,
+   "static": 433,
+   "type": 114,
    "dynamic": 14
   },
   {
@@ -198,7 +198,7 @@
   {
    "from": "runtime",
    "to": "content",
-   "static": 56,
+   "static": 57,
    "type": 52,
    "dynamic": 1
   },
@@ -215,8 +215,8 @@
  "largest": [
   {
    "file": "runtime/world.ts",
-   "lines": 3318,
-   "fanOut": 52,
+   "lines": 3352,
+   "fanOut": 53,
    "fanIn": 6
   },
   {
@@ -245,8 +245,8 @@
   },
   {
    "file": "apps/sandbox-editor.ts",
-   "lines": 1789,
-   "fanOut": 37,
+   "lines": 1800,
+   "fanOut": 38,
    "fanIn": 1
   },
   {
@@ -269,9 +269,9 @@
   },
   {
    "file": "content/room.ts",
-   "lines": 1511,
-   "fanOut": 21,
-   "fanIn": 54
+   "lines": 1550,
+   "fanOut": 22,
+   "fanIn": 55
   },
   {
    "file": "content/floor-plan.ts",
@@ -317,7 +317,7 @@
   },
   {
    "file": "runtime/animation/engine.ts",
-   "lines": 980,
+   "lines": 1000,
    "fanOut": 3,
    "fanIn": 3
   },
@@ -353,7 +353,7 @@
   },
   {
    "file": "content/room-migrations.ts",
-   "lines": 866,
+   "lines": 871,
    "fanOut": 4,
    "fanIn": 17
   },
@@ -367,7 +367,7 @@
  "mostImported": [
   {
    "file": "content/room.ts",
-   "fanIn": 54
+   "fanIn": 55
   },
   {
    "file": "apps/dom.ts",
@@ -598,8 +598,8 @@
  ],
  "reach": {
   "game": {
-   "modules": 199,
-   "lines": 37056,
+   "modules": 200,
+   "lines": 37220,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -669,6 +669,7 @@
     "content/room-edit.ts",
     "content/room-rects.ts",
     "content/room.ts",
+    "content/route-clips.ts",
     "content/signal-compare.ts",
     "content/sound-cues.ts",
     "content/static-entity.ts",
@@ -804,8 +805,8 @@
    ]
   },
   "player": {
-   "modules": 203,
-   "lines": 40600,
+   "modules": 204,
+   "lines": 40764,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -883,6 +884,7 @@
     "content/room-edit.ts",
     "content/room-rects.ts",
     "content/room.ts",
+    "content/route-clips.ts",
     "content/signal-compare.ts",
     "content/sound-cues.ts",
     "content/static-entity.ts",
@@ -1014,8 +1016,8 @@
    ]
   },
   "lab": {
-   "modules": 214,
-   "lines": 43010,
+   "modules": 215,
+   "lines": 43179,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1104,6 +1106,7 @@
     "content/room-rects.ts",
     "content/room-template-list.ts",
     "content/room.ts",
+    "content/route-clips.ts",
     "content/signal-compare.ts",
     "content/signal-migration.ts",
     "content/sound-cues.ts",
@@ -1235,8 +1238,8 @@
    ]
   },
   "studio2d": {
-   "modules": 87,
-   "lines": 18183,
+   "modules": 88,
+   "lines": 18310,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1296,6 +1299,7 @@
     "content/room-migrations.ts",
     "content/room-rects.ts",
     "content/room.ts",
+    "content/route-clips.ts",
     "content/signal-compare.ts",
     "content/signal-migration.ts",
     "content/sound-cues.ts",
@@ -1329,8 +1333,8 @@
    ]
   },
   "benchmark": {
-   "modules": 183,
-   "lines": 35673,
+   "modules": 184,
+   "lines": 35837,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1392,6 +1396,7 @@
     "content/room-edit.ts",
     "content/room-rects.ts",
     "content/room.ts",
+    "content/route-clips.ts",
     "content/signal-compare.ts",
     "content/sound-cues.ts",
     "content/static-entity.ts",
@@ -1519,8 +1524,8 @@
    ]
   },
   "session": {
-   "modules": 179,
-   "lines": 35084,
+   "modules": 180,
+   "lines": 35248,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1579,6 +1584,7 @@
     "content/room-edit.ts",
     "content/room-rects.ts",
     "content/room.ts",
+    "content/route-clips.ts",
     "content/signal-compare.ts",
     "content/sound-cues.ts",
     "content/static-entity.ts",
@@ -5467,7 +5473,11 @@
    "imports": [
     {
      "to": "content/room.ts",
-     "kind": "type"
+     "kind": "static"
+    },
+    {
+     "to": "content/wiring-rules.ts",
+     "kind": "static"
     },
     {
      "to": "content/forms.ts",
@@ -6057,6 +6067,10 @@
     },
     {
      "to": "runtime/jump-reach.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/route-clips.ts",
      "kind": "static"
     },
     {
@@ -9850,6 +9864,10 @@
      "kind": "static"
     },
     {
+     "to": "content/route-clips.ts",
+     "kind": "static"
+    },
+    {
      "to": "content/mesh-config.ts",
      "kind": "static"
     },
@@ -9860,6 +9878,15 @@
     {
      "to": "content/terminals.ts",
      "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/route-clips.ts",
+   "imports": [
+    {
+     "to": "content/animation/schema.ts",
+     "kind": "type"
     }
    ]
   },
@@ -14710,6 +14737,10 @@
     },
     {
      "to": "runtime/elevators.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/route-clips.ts",
      "kind": "static"
     },
     {

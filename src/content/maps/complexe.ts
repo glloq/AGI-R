@@ -415,7 +415,14 @@ export function complexeRoom(): Room {
         for (const [key, value] of Object.entries({ w: 0.6, d: 0.6, h, style, edge })) platform = withFormChange(platform, { param: [key, value] });
         add(up({ ...platform, id, label }));
       }
-      add(up(board('panneau-zia', 'Salle de ZIA', ['ZIA vous suit des yeux.', 'Le convoyeur vous porte.', 'Trois blocs : sautez, [Espace]', 'tenu pour un saut chargé.', 'Le conduit à l’est : la chute', 'vers la réserve noire.'], [0.9, 1.3, -2.92], '+z', 1.6)));
+      // A moving platform (lot P-2): 7 cm, R-01 drives on; it leaves with R-01 to the east, then
+      // rises 30 cm towards the north, waits, and comes back once R-01 got off.
+      {
+        let platform = createFormPiece({ entities: [] }, 'platform', -1.5, 2.2);
+        for (const [key, value] of Object.entries({ w: 0.8, d: 0.8, h: 0.07, style: 4, edge: 2 })) platform = withFormChange(platform, { param: [key, value] });
+        add(up({ ...platform, id: 'zia-plateforme-mobile', label: 'Plateforme mobile', route: { points: [[2.6, 0, 0], [2.6, 0.3, -1]], mode: 'auto', speed: 0.5, dwell: 2 } }));
+      }
+      add(up(board('panneau-zia', 'Salle de ZIA', ['ZIA vous suit des yeux.', 'Le convoyeur vous porte.', 'Trois blocs : sautez, [Espace]', 'tenu pour un saut chargé.', 'Montez sur la plateforme mobile.', 'Le conduit à l’est : la chute', 'vers la réserve noire.'], [0.9, 1.3, -2.92], '+z', 1.6)));
       add(...posters(Math.min(POSTER_COUNT, ROOM_LIMITS.entities - structure.entities.length - entities.length - POSTER_MARGIN)));
       return entities;
     },

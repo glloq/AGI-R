@@ -32,6 +32,10 @@ import { withSolidBodies } from '../content/tube-solid';
 import { reroute } from '../content/floor-line-avoid';
 import { isSlope } from '../runtime/terrain';
 import { CLIMB_COLOURS, jumpLinks, linkLabel, mainTop } from '../runtime/jump-reach';
+import { routeStops } from '../content/route-clips';
+
+/** Colour of a moving platform's route in the edit view (lot P-2). */
+const ROUTE_COLOUR = [0.25, 0.6, 1] as const;
 export { sandboxEditorMarkup } from './studio-markup';
 
 type Session = ReturnType<typeof startSession>;
@@ -520,7 +524,14 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const rect = canvas?.getBoundingClientRect();
     const camera = rect ? session.edit.ray(rect.left + rect.width / 2, rect.top + rect.height / 2).origin : undefined;
     const links = jumpLinks(top, others, camera);
-    session.edit.jumps(links.map(link => ({ from: link.from, end: link.end, color: CLIMB_COLOURS[link.up], label: linkLabel(link), to: link.to })));
+    // A moving platform (lot P-2): its route in blue, from the top of its deck, each point named.
+    const stops = main!.route ? routeStops(main!.route) : [];
+    const lift = (offset: readonly number[]) => [main!.position[0] + offset[0]!, top.y + offset[1]!, main!.position[2] + offset[2]!] as [number, number, number];
+    const route = stops.slice(1).map((stop, index) => ({
+      from: lift(stops[index]!), end: lift(stop), color: ROUTE_COLOUR,
+      label: index === stops.length - 2 && main!.route!.closed ? 'retour au départ' : `vers le point ${index + 1}`, to: `route-${index + 1}`,
+    }));
+    session.edit.jumps([...links.map(link => ({ from: link.from, end: link.end, color: CLIMB_COLOURS[link.up], label: linkLabel(link), to: link.to })), ...route]);
   }
 
   const listeners = new Set<() => void>();
