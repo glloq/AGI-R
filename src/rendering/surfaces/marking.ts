@@ -58,7 +58,12 @@ const symbols: Record<Symbol, (g: CanvasRenderingContext2D) => void> = {
  * `resolution` pixels on its long side), so letters keep their proportions on any surface.
  */
 /** System font families only: nothing is downloaded (docs/03). Sans stays the pre-v15 look. */
-const textFamilies = { sans: 'sans-serif', serif: 'Georgia, "Times New Roman", serif', mono: '"Courier New", Courier, monospace' } as const;
+const textFamilies = {
+  sans: 'sans-serif', serif: 'Georgia, "Times New Roman", serif', mono: '"Courier New", Courier, monospace',
+  // v94 (lot AF-3, answer 241): narrow letters for signs, a handwriting for notes and boards.
+  condensed: '"Arial Narrow", "Roboto Condensed", "Liberation Sans Narrow", "DejaVu Sans Condensed", sans-serif',
+  hand: '"Segoe Print", "Bradley Hand", "Comic Sans MS", "Comic Neue", cursive',
+} as const;
 const LINE_SPACING = 1.15;
 
 /**

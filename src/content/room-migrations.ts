@@ -769,11 +769,12 @@ function toV93(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 93 };
 }
 
-/** v94 to v96: reserved for the moving platforms (v94), materials (v95) and posters (v96) of other lots; nothing to convert. */
+/** v94 (lot AF-3): two more text fonts and six paper layouts; nothing to convert. */
 function toV94(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 94 };
 }
 
+/** v95 and v96: reserved for the moving platforms and materials of other lots; nothing to convert. */
 function toV95(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 95 };
 }

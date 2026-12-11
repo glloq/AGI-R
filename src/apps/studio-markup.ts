@@ -75,7 +75,7 @@ export const entityFieldsMarkup = `
     <label data-decal-title-label>Titre du document <input data-decal-title maxlength="40"></label>
     <label data-decal-lines-label>Lignes du document (12 au plus) <textarea data-decal-lines rows="4" maxlength="740"></textarea></label>
     <label data-decal-style-label>Style du document <select data-decal-style>
-      <option value="note">Note sur papier</option><option value="panel">Panneau sombre, touches dessinées ([Z], [Page↑]…)</option>
+      <option value="note">Note sur papier</option><option value="title">Feuille à titre centré</option><option value="list">Liste à puces</option><option value="banner">Affiche à bandeau</option><option value="boxed">Affiche encadrée</option><option value="alert">Affiche d’alerte (jaune et noir)</option><option value="info">Affiche d’information (bleue)</option><option value="panel">Panneau sombre, touches dessinées ([Z], [Page↑]…)</option>
     </select></label>
     <label data-decal-text-label>Texte (4 lignes de 40 caractères au plus) <textarea data-decal-text rows="2" maxlength="164"></textarea></label>
     <div class="text-style" data-decal-text-style>
@@ -88,7 +88,7 @@ export const entityFieldsMarkup = `
         <button type="button" data-text-preset="screen" title="Écran sombre, texte vert">Écran</button>
       </div>
       <div class="studio-dimensions">
-        <label>Police <select data-text-font><option value="sans">Sans empattement</option><option value="serif">Avec empattement</option><option value="mono">Machine à écrire</option></select></label>
+        <label>Police <select data-text-font><option value="sans">Sans empattement</option><option value="serif">Avec empattement</option><option value="mono">Machine à écrire</option><option value="condensed">Étroite (panneaux)</option><option value="hand">Manuscrite</option></select></label>
         <label>Alignement <select data-text-align><option value="left">À gauche</option><option value="center">Centré</option><option value="right">À droite</option></select></label>
       </div>
       <label class="inline"><input data-text-bold type="checkbox"> Gras</label>

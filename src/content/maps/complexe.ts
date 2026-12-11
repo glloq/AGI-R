@@ -158,6 +158,8 @@ const POSTER_CLEAR: readonly [number, number, number][] = [
   [6, -8.2, 0.5], [6, -4, 0.5], [6, -6.1, 0.5],
   // The door between the storeroom and the airlock, the green arrows of the airlock.
   [6, 1, 0.9], [11.92, 2, 1.1],
+  // Laid-out posters of lot AF-3: an alert in the boiler room, an information in the airlock.
+  [10.2, -3, 0.75], [10.6, 0, 0.75],
 ];
 /** The arrival room (the robot starts there): its posters are the big ones below, not the spread ones. */
 const ARRIVAL = 'accueil';
@@ -440,9 +442,18 @@ export function complexeRoom(): Room {
         add({
           id: `plaque-porte-${id}`, label: `Plaque « ${text} »`, position: [x, y, z], size: facing[1] === 'x' ? [0.01, 0.12, 0.42] : [0.42, 0.12, 0.01],
           color: '#1d2b33', solid: false,
-          mechanism: { type: 'decal', facing, content: 'text', text, textStyle: { font: 'sans', bold: true, align: 'center', background: '#e8ecef' }, frame: 'none', clue: false, reveal: 'always' },
+          mechanism: { type: 'decal', facing, content: 'text', text, textStyle: { font: 'condensed', bold: true, align: 'center', background: '#e8ecef' }, frame: 'none', clue: false, reveal: 'always' },
         } as Entity);
       }
+      // Papers and posters laid out from a title and lines (lot AF-3, docs/77), in the atlas too:
+      // a sheet on the hall's desk, an alert in the boiler room, an information in the airlock.
+      const paper = (id: string, label: string, position: [number, number, number], size: [number, number, number], facing: '+y' | '-z' | '+z', document: { title: string; lines: string[]; style: 'title' | 'alert' | 'info' }) => ({
+        id, label, position, size, color: '#1f2328', solid: false,
+        mechanism: { type: 'decal', facing, content: 'document', document, frame: 'none', clue: false, reveal: 'always' },
+      } as Entity);
+      add(paper('feuille-accueil', 'Feuille A4 sur le bureau', [-5.3, 0.753, 1.0], [0.21, 0.005, 0.297], '+y', { title: 'Note de service', lines: ['Le conduit de l’accueil', 'mène à la réserve.', '', 'La direction'], style: 'title' }));
+      add(paper('alerte-chaufferie', 'Affiche d’alerte', [10.2, 1.5, -3.081], [0.42, 0.3, 0.005], '-z', { title: 'ATTENTION', lines: ['Chaudière sous pression', 'Accès réservé'], style: 'alert' }));
+      add(paper('info-sas', 'Affiche d’information', [10.6, 1.5, 0.081], [0.42, 0.3, 0.005], '+z', { title: 'Information', lines: ['Le sas demande', 'un code à 4 chiffres.'], style: 'info' }));
       add(...posters(Math.min(POSTER_COUNT, ROOM_LIMITS.entities - structure.entities.length - entities.length - POSTER_MARGIN)));
       return entities;
     },
