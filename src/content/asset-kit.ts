@@ -230,8 +230,9 @@ export const kitAssetRules = {
   sign: DECOR,
   'cable-tray': DECOR,
   pallet: DECOR,
-  ramp: DECOR,
-  stairs: DECOR,
+  // A moving belt up a slope (ES-5): the stairs or the ramp carry the conveyor.
+  ramp: { mechanisms: ['conveyor'], decor: true },
+  stairs: { mechanisms: ['conveyor'], decor: true },
   'platform-plate': DECOR,
   'platform-block': { mechanisms: ['elevator'], decor: true },
   'lift-platform': { mechanisms: ['elevator'] },

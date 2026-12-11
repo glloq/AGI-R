@@ -156,6 +156,8 @@ export type WorldAction =
   | { readonly type: 'head'; readonly direction: -1 | 1 }
   /** Takes another robot mode allowed by the level (ADR 0092); refused if rising would hit something. */
   | { readonly type: 'mode'; readonly mode: RobotModeId }
+  /** E with nothing in reach (ES-4): folds R-01 in front of a duct or a stairwell, stands it up after. */
+  | { readonly type: 'fold' }
   | { readonly type: 'lamp' }
   /** Power of the head lamp (GR-10, `LAMP_POWERS`): how far it lights and what it draws from the battery. */
   | { readonly type: 'lamp-power'; readonly power: 0 | 1 | 2 }

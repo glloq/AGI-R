@@ -55,7 +55,8 @@ export const COMPLEXE_CODE = '4127';
  *     z  5 └──────────┴──────────┘
  *        x 0          6          12      (Accueil: x −9..0, z −3..4, stairs up)
  *
- *  Storey 1: « Salle de ZIA », x −9..2, z −3..4 (over the hall), reached by the stairs.
+ *  Storey 1: « Salle de ZIA », x −9..2, z −3..4 (over the hall), reached by the stairs (humanoid)
+ *  or by the tank's stairwell (switchbacks, x −8.4..−4.9, z −3..−1.4).
  *
  * Ducts: the hall's duct leads into the storeroom's twin (hidden teleport, one way); another
  * (PL-18) leaves the hall through its south wall and enters the storeroom. Upstairs, a duct leaves
@@ -78,14 +79,18 @@ export function complexePlan(): FloorPlanInput {
       { id: 'porte-reserve-sas', x: 6, z: 1, kind: 'sliding', width: 1, look: 'airlock' },
     ],
     // Stairs from the hall up to ZIA's room (PL-6a): 6,55 m of steps, the slab opened over them.
-    stairs: [{ id: 'escalier', x: -7.6, z: -0.2, direction: '+x', width: 1 }],
+    // and a stairwell of the tank (ES-3) in the hall's north-west corner, in switchbacks on moving belts (ES-5):
+    // E in front of its way in folds R-01 up (ES-4).
+    stairs: [{ id: 'escalier', x: -7.6, z: -0.2, direction: '+x', width: 1 }, { id: 'cage', x: -4.9, z: -2.55, direction: '-x', width: 1, steps: 'switchback', belt: true }],
     // Twin ducts of the same shape (down, across, down): the hall's leads into the storeroom's.
     ducts: [
-      { id: 'conduit-accueil', points: [[-7.4, 3.5], [-7.4, 2.2], [-4.4, 2.2], [-4.4, 1]] },
+      // A hole into the dark just past its mouth (PL-21): R-01 drops and comes out in the storeroom's duct.
+      { id: 'conduit-accueil', points: [[-7.4, 3.5], [-7.4, 2.2], [-4.4, 2.2], [-4.4, 1]], openings: [{ side: 0, at: 0.65, face: 'bottom', to: 'conduit-reserve' }] },
       { id: 'conduit-reserve', points: [[2.2, 4.5], [2.2, 3.2], [5.2, 3.2], [5.2, 2]] },
       // A duct outside the rooms: out through the hall's south wall, along it, into the storeroom (in
       // the twins' look, without lights: the corridor, which sees both rooms, is at its draw-call budget).
-      { id: 'conduit-dehors', points: [[-0.8, 2.4], [-0.8, 4.55], [1.3, 4.55]] },
+      // A grate in its roof (PL-21), in the hall: the ceiling shows through.
+      { id: 'conduit-dehors', points: [[-0.8, 2.4], [-0.8, 4.55], [1.3, 4.55]], openings: [{ side: 0, at: 0.65, face: 'top', grate: true }] },
       // Upstairs: out of ZIA's room through its east wall, up 40 cm (steps inside: a height per
       // point, PL-19), closed over the storeroom's duct (a fall, PL-6c).
       { id: 'conduit-chute', storey: 1, points: [[-2.8, 3.2], [0, 3.2], [3, 3.2]], levels: [0, 0.4, 0.4], capped: [false, true] },
@@ -158,7 +163,8 @@ const POSTER_CLEAR: readonly [number, number, number][] = [
 const ARRIVAL = 'accueil';
 /** Big posters of the arrival room: where along its wall, which wall, and their share of the wall's height. */
 const BIG_POSTERS: readonly [number, 'north' | 'south' | 'west', number][] = [
-  [-6.6, 'north', 1], [-4.5, 'north', 0.5], [-2.2, 'north', 0.75], [-2.4, 'south', 0.6], [-2, 'west', 0.9],
+  // (The north-west corner is the stairwell of the tank, ES-3: its posters moved to the west wall and east along the north one.)
+  [2.2, 'west', 1], [-4.1, 'north', 0.5], [-2.2, 'north', 0.75], [-2.4, 'south', 0.6], [-2, 'west', 0.9],
 ];
 /** Objects left free under the limit of a level, so an author can still add to Complexe in the Lab. */
 const POSTER_MARGIN = 8;
@@ -325,11 +331,19 @@ export function complexeRoom(): Room {
       robotModes: { allowed: ['compact', 'tall'], start: 'tall' },
       idleReactions: { enabled: true, delay: 30 },
       loading: { title: 'Complexe', mode: 'mix', transmissions: [{ id: 'complexe-1', text: 'Station technique : alimentation partielle, éclairage de secours.' }] },
+      // Atelier Sons (docs/76, SO-7): two variants of the level, one on the airlock door, one on
+      // the push of a crate (« Interactions »).
+      soundLibrary: {
+        'son-sas-hydraulique': { label: 'Sas hydraulique', base: 'door-open', recipe: { pitch: 0.55, gain: 1, speed: 0.7 } },
+        'son-carton': { label: 'Carton poussé', base: 'thud', recipe: { pitch: 0.7, gain: 0.8 } },
+      },
+      actionSounds: { push: 'son-carton' },
     },
     entities: structure => {
       const { entities, add, put } = content(structure);
-      // Hall (warm): two desks, chairs of one model, the switch of the corridor door.
-      put('kit:desk', 'accueil-bureau-1', 'Bureau d’accueil', [-6, -2.2]);
+      // Hall (warm): two desks (one south of the stairs: the stairwell of the tank takes the north-west
+      // corner), chairs of one model, the switch of the corridor door.
+      put('kit:desk', 'accueil-bureau-1', 'Bureau d’accueil', [-5.5, 1.1]);
       put('kit:desk', 'accueil-bureau-2', 'Bureau d’accueil', [-3, -2.2]);
       // Four chairs of one model round the low table (atelier Meshs: « Cet objet seul » or « Tous »).
       for (const [n, x, z] of [[1, -2.9, 2.6], [2, -1.5, 2.6], [3, -2.2, 1.9], [4, -2.2, 3.3]] as const) put('kit:meeting-chair', `accueil-chaise-${n}`, 'Chaise', [x, z]);
@@ -381,6 +395,18 @@ export function complexeRoom(): Room {
       add(up(piece(structure, 'kit:robot-arm', 'zia-bras', 'Bras d’atelier', [-4.2, 2.3])));
       add(up(piece(structure, 'kit:floor-grating', 'zia-caillebotis', 'Caillebotis', [0.6, -1.9])));
       add(up(piece(structure, 'lift', 'zia-ascenseur', 'Ascenseur', [0.6, -1.9]), 0.04));
+      // Her speaker (SO-7), low on the wall within reach of the arm: E on it, she speaks; within 3 m
+      // her box connects to it (Z-3).
+      add(up(piece(structure, 'speaker', 'zia-haut-parleur', 'Haut-parleur de ZIA', [-3.6, -2.82], {
+        position: [-3.6, 0.8, -2.82], soundReach: 9,
+        mechanism: { type: 'speaker', message: 'Ici ZIA. Le conduit à l’est descend vers la réserve noire.', tones: '', seconds: 4 },
+      })));
+      // The hum of her machines (SO-7): an ambience speaker every 10 s, heard within 9 m and 20 %
+      // through a wall. Upstairs: the corridor below is at its 100 objects drawn (« PC modeste »).
+      add(up(piece(structure, 'speaker', 'zia-ventilation', 'Ventilation de la salle de ZIA', [1.8, 1.5], {
+        position: [1.82, 2.2, 1.5], soundPurpose: 'ambience', soundDecor: true, soundReach: 9,
+        mechanism: { type: 'speaker', message: 'Ventilation de la salle de ZIA.', tones: '1212', seconds: 2 },
+      }, 3)));
       // Jumps (lots P-1, P-0): three parametric platforms of « Plateformes », a concrete step (small
       // hop), a crate (charged jump), an industrial landing with its hazard band (charged jump, at
       // the limit). Chosen in « Construire », each one shows its jump aid; its sheet changes it.
@@ -404,6 +430,8 @@ export function complexeRoom(): Room {
       { id: 'ouvrir-couloir', label: 'Ouvrir le couloir', group: 'Portes', once: true, when: [{ on: 'activated', entity: 'interrupteur-couloir' }],
         do: [turnOn('plan-door-porte-couloir'), say('Le couloir s’ouvre.')] },
       { id: 'courant', label: 'Courant rétabli', once: true, when: [{ on: 'turns-on', entity: 'disjoncteur' }], do: [cue('success'), say('Le câble rouge s’allume : la chaufferie s’ouvre.')] },
+      { id: 'ambiance-zia', label: 'Ambiance · Ventilation de la salle de ZIA', group: 'Ambiances du Plan sonore', rerun: 'ignore',
+        when: [{ on: 'level-starts' }, { on: 'every', seconds: 10 }], do: [{ do: 'pulse', entity: 'zia-ventilation', input: 'in' }] },
       { id: 'sas', label: 'Sas ouvert', once: true, when: [{ on: 'turns-on', entity: 'plaque-sas' }], do: [cue('success'), say('Le sas s’ouvre. Il demande un code.')] },
     ],
     objectives: {
@@ -419,5 +447,8 @@ export function complexeRoom(): Room {
   });
   // « Animer »: a faulty neon in the corridor, the alarm lamp of the boiler room (ambiances, docs/46 § 6.6).
   const preset = (id: string) => animationPresets.find(item => item.id === id)!;
-  return roomSchema.parse(setAmbiance(setAmbiance(built, 'plan-lamp-couloir-2', preset('neon'), 'always'), 'plan-lamp-chaufferie-1', preset('emergency'), 'always'));
+  const ambiances = setAmbiance(setAmbiance(built, 'plan-lamp-couloir-2', preset('neon'), 'always'), 'plan-lamp-chaufferie-1', preset('emergency'), 'always');
+  // The airlock door sounds heavier: a variant of the level on its opening and closing (SO-7).
+  const airlock = { 'door-open': 'son-sas-hydraulique', 'door-close': 'son-sas-hydraulique' } as const;
+  return roomSchema.parse({ ...ambiances, entities: ambiances.entities.map(entity => entity.id === 'plan-door-porte-sas' ? { ...entity, soundCues: airlock } : entity) });
 }

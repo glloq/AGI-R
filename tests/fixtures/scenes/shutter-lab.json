@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 86,
+  "schemaVersion": 91,
   "id": "shutter-lab",
   "title": "Projecteur et obturateur",
   "spawn": [0,0,1.4],

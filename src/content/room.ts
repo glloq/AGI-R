@@ -1,3 +1,5 @@
+import { audioCost, MAX_AUDIO_SETTINGS_KIB } from './resources/audio-cost';
+import { ACTION_SOUNDS, CUES, MAX_SOUND_REACH, MIN_SOUND_REACH, type VariantId } from './sound-cues';
 import * as z from 'zod/mini';
 import { kitAssetFits, kitAssetIds, logicMechanisms } from './asset-kit';
 import { artworkIds, faces, frameStyles, IMAGE_ID, isPictureId, POSTER_ID, isSurfaceMaterial, markingSymbols } from './surface-materials';
@@ -185,7 +187,7 @@ const mechanisms = z.discriminatedUnion('type', [
    * Invisible trigger volume (shown in the editor only): active while the robot is inside. A
    * duct's volume (`duct`, v63) also holds the robot view.
    */
-  z.strictObject({ type: z.literal('zone'), duct: z.optional(z.literal(true)) }),
+  z.strictObject({ type: z.literal('zone'), duct: z.optional(z.literal(true)), fold: z.optional(z.literal(true)) }),
   /**
    * Workshop capsule of R-01 (v74, ADR 0148, docs/66, content/capsule.ts): the crate R-01 starts
    * in (`start`, one per level: closed until the player clicks or drives, then it opens and its
@@ -206,6 +208,8 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('teleport'), axis: z.enum(['x', 'z']), direction: z.union([z.literal(1), z.literal(-1)]),
     target: position, turn: int(0, 3),
+    /** A hole into the dark (v90, PL-21): R-01 is « déconnecté », back at its start; `target` is unused. */
+    lost: z.optional(z.literal(true)),
   }),
   /**
    * Block pushed by the robot: by driving into it (it slides ahead), or by one step per press of E
@@ -595,8 +599,8 @@ export function signalOrder(
 }
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
-export const ROOM_LIMITS = { entities: 250, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 86;
+export const ROOM_LIMITS = { entities: 280, links: 150 } as const;
+export const ROOM_SCHEMA_VERSION = 91;
 /** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
 export const MAX_LEVEL_PALETTE = 16;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
@@ -751,6 +755,19 @@ export const floorPlanSchema = z.strictObject({
      * rooms; a teleport (`portals[].fromEnd`) may send R-01 back elsewhere from it.
      */
     capped: z.optional(z.tuple([z.boolean(), z.boolean()])),
+    /**
+     * Openings in its roof or floor (v90, PL-21, réponses 190 à 192 de greg) on side `side`, centred
+     * `at` metres from the side's start, `length` long (absent: 60 cm), as wide as its inside.
+     * `top`: a hole in the roof, or a `grate` that shows through and stops R-01. `bottom`: R-01
+     * falls through, into the room when 50 cm or more are free under it (laid high, or upstairs
+     * over a room), else into the dark: to the duct `to` (at `toAt` on its middle line, absent:
+     * halfway along it), or, without `to`, a « déconnexion » that sends R-01 back to its start.
+     */
+    openings: z.optional(z.array(z.strictObject({
+      side: z.int().check(z.minimum(0), z.maximum(14)), at: num(0, 100), face: z.enum(['top', 'bottom']),
+      length: z.optional(num(0.3, 2)), grate: z.optional(z.boolean()),
+      to: z.optional(id), toAt: z.optional(z.tuple([coordinate, coordinate])),
+    })).check(z.maxLength(8))),
   })).check(z.maxLength(8)), []),
   /**
    * Hidden teleports between two ducts (v64, docs/57 § 2.3): R-01 going along `from` is moved, at
@@ -776,6 +793,22 @@ export const floorPlanSchema = z.strictObject({
     id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(1))), x: coordinate, z: coordinate,
     direction: z.enum(['+x', '-x', '+z', '-z']),
     width: z._default(num(0.8, 2), 1),
+    /**
+     * Steps (v87, lot ES-2, greg 2026-12-10): `human` (17 cm, only the humanoid climbs them; a
+     * human slope, shorter) or `robot` (6 cm, every mode). Absent: robot, as before.
+     */
+    steps: z.optional(z.enum(['robot', 'human', 'spiral', 'switchback'])),
+    /**
+     * A stairwell of the tank (v88, lot ES-3, docs/74): `spiral` or `switchback` in `steps`, entered
+     * at (x, z) towards `direction`; `turns` per storey (spiral turns, or U-turns: 2 when absent),
+     * turning to the left or `right` (`hand`).
+     */
+    turns: z.optional(z.int().check(z.minimum(1), z.maximum(4))),
+    hand: z.optional(z.enum(['left', 'right'])),
+    /** ES-5 (v89): the flights of a stairwell are moving belts that carry R-01 up. */
+    belt: z.optional(z.literal(true)),
+    /** Open underneath (v87, lot ES-1): R-01 passes under the flight where it is high enough. */
+    open: z.optional(z.boolean()),
   })).check(z.maxLength(4)), []),
   /** Light of the whole level: ambient level, and whether the generated lights cast shadows. */
   ambience: z.optional(z.strictObject({ level: z._default(num(0, 2), 0.9), shadows: z._default(z.boolean(), false) })),
@@ -808,7 +841,7 @@ export type FloorPlanInput = z.input<typeof floorPlanSchema>;
  * Routes of the level (v55, docs/54 and docs/55): floor lines, cables and pipes. The room checks
  * only their id and profile; the schema of each profile is in `route-schema.ts`, read by the
  * module that draws them and by the Studio, so that it stays out of the game's first download
- * (ADR 0131). Routes are not entities: they use none of the 250 objects of a room.
+ * (ADR 0131). Routes are not entities: they use none of the 280 objects of a room.
  * `bodies` (v61, docs/55 § 8.3): the collision boxes of a solid pipe, computed by the Studio from
  * its points; the game reads them here, the only part of a route it checks.
  */
@@ -865,6 +898,23 @@ const lightingSchema = z.strictObject({
   reflections: z.optional(num(0, 1)),
 });
 
+export const MAX_SOUND_VARIANTS = 24;
+// The regex narrows every accepted string to VariantId and is exported in the JSON Schema.
+const variantId = z.string().check(z.regex(/^son-[a-z0-9][a-z0-9-]{0,47}$/)) as z.ZodMiniType<VariantId, string>;
+const soundAssignment = z.union([z.enum([...CUES, 'silent']), variantId]);
+const soundLayer = { seconds: num(0.02, 2), gain: num(0, 0.6), delay: z.optional(num(0, 1)) };
+const soundHz = num(20, 8000);
+const soundRecipe = z.strictObject({
+  pitch: num(0.5, 2), gain: num(0, 1), speed: z.optional(num(0.5, 2)),
+  layers: z.optional(list(z.union([
+    z.strictObject({
+      ...soundLayer, wave: z.enum(['sine', 'triangle', 'square', 'sawtooth']), from: soundHz, to: soundHz,
+      attack: z.optional(num(0.001, 0.2)),
+    }),
+    z.strictObject({ ...soundLayer, cutoff: soundHz, filter: z.optional(z.enum(['lowpass', 'highpass'])) }),
+  ]), 1, 4)),
+});
+
 /** Current document schema, without migration: used for exports and JSON Schema. */
 export const roomDocumentSchema = z.strictObject({
   schemaVersion: z.literal(ROOM_SCHEMA_VERSION),
@@ -879,6 +929,11 @@ export const roomDocumentSchema = z.strictObject({
    * before v12 (docs/30-parametres-niveau.md).
    */
   settings: z.optional(z.strictObject({
+    actionSounds: z.optional(z.partialRecord(z.enum(Object.keys(ACTION_SOUNDS) as (keyof typeof ACTION_SOUNDS)[]), soundAssignment)),
+    audio: z.optional(z.partialRecord(z.enum(CUES), soundRecipe)),
+    soundLibrary: z.optional(z.partialRecord(variantId, z.strictObject({
+      label: text(1, 60), base: z.enum(CUES), recipe: soundRecipe,
+    }))),
     capabilities: z.optional(capabilitySourcesSchema),
     /**
      * How capabilities start besides their source (v40, ADR 0087): unknown to the player (hidden
@@ -971,6 +1026,16 @@ export const roomDocumentSchema = z.strictObject({
      */
     shape: z.optional(z.enum(['box', 'ramp', 'stairs'])),
     slope: z.optional(z.enum(['+x', '-x', '+z', '-z'])),
+    /**
+     * Stairs (v87, lot ES-2, greg 2026-12-10): the height of each step, 6 cm when absent (the tank
+     * climbs them); over a step (7 cm), human steps that only the humanoid climbs (17 cm).
+     */
+    riser: z.optional(num(0.03, 0.2)),
+    /**
+     * Ramp or stairs open underneath (v87, lot ES-1): a flight on a sloped underside; R-01 passes
+     * under it where its head clears that underside. Absent: a full block down to the floor.
+     */
+    open: z.optional(z.boolean()),
     /**
      * Quarter turns around Y (visual only). `size` always stays the world-axis box used for
      * collisions: rotating an entity swaps its width and depth instead of tilting its collider.
@@ -1070,6 +1135,12 @@ export const roomDocumentSchema = z.strictObject({
      * the block is a visible module of the room, with its indicator: a clue the player can read.
      */
     backstage: z.optional(z.boolean()),
+    soundGain: z.optional(num(0, 1)),
+    soundReach: z.optional(num(MIN_SOUND_REACH, MAX_SOUND_REACH)),
+    soundTransmission: z.optional(z.strictObject({ wall: num(0, 1), openDoor: num(0, 1) })),
+    soundPurpose: z.optional(z.literal('ambience')),
+    soundDecor: z.optional(z.literal(true)),
+    soundCues: z.optional(z.partialRecord(z.enum(CUES), soundAssignment)),
     mechanism: z.optional(mechanisms),
   })).check(z.maxLength(ROOM_LIMITS.entities)),
   floorPlan: z.optional(floorPlanSchema),
@@ -1124,6 +1195,22 @@ export const roomDocumentSchema = z.strictObject({
   /** Routes (v55, docs/54; cables and pipes v56, docs/55): checked by `route-schema.ts`. */
   routes: z.optional(z.array(routeShell).check(z.maxLength(32))),
 }).check(z.superRefine((room, context) => {
+  const soundLibrary = room.settings?.soundLibrary;
+  if (Object.keys(soundLibrary ?? {}).length > MAX_SOUND_VARIANTS) {
+    context.addIssue({ code: 'custom', path: ['settings', 'soundLibrary'], message: `Au plus ${MAX_SOUND_VARIANTS} variantes sonores.` });
+  }
+  const checkSound = (value: string, path: (string | number)[]) => {
+    if (value.startsWith('son-') && !Object.hasOwn(soundLibrary ?? {}, value)) {
+      context.addIssue({ code: 'custom', path, message: `Variante sonore introuvable : ${value}.` });
+    }
+  };
+  Object.entries(room.settings?.actionSounds ?? {}).forEach(([event, value]) => checkSound(value, ['settings', 'actionSounds', event]));
+  room.entities.forEach((entity, index) => {
+    Object.entries(entity.soundCues ?? {}).forEach(([event, value]) => checkSound(value, ['entities', index, 'soundCues', event]));
+  });
+  if (audioCost(room).kib > MAX_AUDIO_SETTINGS_KIB) {
+    context.addIssue({ code: 'custom', path: ['settings', 'audio'], message: `Les réglages audio du niveau sont limités à ${MAX_AUDIO_SETTINGS_KIB} Kio.` });
+  }
   validateTerminals(room, (path, message) => context.addIssue({ code: 'custom', path, message }));
   validateAnimations(room, entity => entity.mechanism && signalKind(entity.mechanism), (path, message) => context.addIssue({ code: 'custom', path, message }));
   validateReactions(room, {
@@ -1336,8 +1423,9 @@ export const roomDocumentSchema = z.strictObject({
         context.addIssue({ code: 'custom', path: ['entities', index, 'size'], message: 'Escalier trop raide : 60 cm de montée par mètre au maximum.' });
       }
     }
-    if ((shape === 'ramp' || shape === 'stairs') && (solid || mechanism)) {
-      context.addIssue({ code: 'custom', path: ['entities', index], message: 'Une rampe ou un escalier est une surface de marche : ni solide ni mécanisme.' });
+    // A moving belt up a slope (ES-5, v89) is the one mechanism they may carry.
+    if ((shape === 'ramp' || shape === 'stairs') && (solid || (mechanism && mechanism.type !== 'conveyor'))) {
+      context.addIssue({ code: 'custom', path: ['entities', index], message: 'Une rampe ou un escalier est une surface de marche : ni solide ni mécanisme (sauf un tapis roulant).' });
     }
     if (mechanism?.type === 'elevator' && !solid) {
       context.addIssue({ code: 'custom', path: ['entities', index], message: 'Un ascenseur doit être une plateforme solide.' });

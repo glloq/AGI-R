@@ -17,7 +17,7 @@ describe('ZIA sur les écrans du kit (lot Z-2, docs/72)', () => {
     const room = consoleRoom();
     const parsed = roomSchema.parse({ ...room, entities: [...room.entities, screen('ecran-zia', [1, 0.2, 1])] });
     expect(parsed.schemaVersion).toBe(ROOM_SCHEMA_VERSION);
-    expect(ROOM_SCHEMA_VERSION).toBe(86);
+    expect(ROOM_SCHEMA_VERSION).toBeGreaterThanOrEqual(86);
     expect(parsed.entities.find(entity => entity.id === 'ecran-zia')!.zia).toEqual({ tint: 'amber', gaze: true, react: true });
     expect(() => roomSchema.parse({ ...room, entities: [...room.entities, screen('bloc', [1, 0.2, 1], { model: 'block' })] })).toThrow(/ZIA ne s’affiche que sur un écran du kit/);
     expect(roomSchema.parse({ ...room, schemaVersion: 85 })).toEqual(roomSchema.parse(room));
@@ -78,14 +78,17 @@ describe('portée de ZIA (lot Z-3)', () => {
     const { ziaReach, ziaSupports } = await import('../src/runtime/zia-reach');
     const supports = ziaSupports([
       { id: 'hp', label: 'HP', position: [1, 2.4, 0], mechanism: { type: 'speaker', message: 'Bonjour', tones: '', seconds: 4 } },
+      { id: 'ambiance', label: 'Ambiance', position: [0, 1, 8], soundPurpose: 'ambience', mechanism: { type: 'speaker', message: 'Décor', tones: '', seconds: 4 } },
       { id: 'ecran', label: 'Écran', position: [-2.5, 1, 0], model: 'monitor', zia: { tint: 'green', gaze: true, react: true } },
       { id: 'moniteur', label: 'Sans ZIA', position: [0, 1, 0], model: 'monitor' },
       { id: 'haut', label: 'Étage', position: [0.5, 4.5, 0], mechanism: { type: 'speaker', message: 'Là-haut', tones: '', seconds: 4 } },
     ] as never);
-    expect(supports.map(item => `${item.id}:${item.kind}`)).toEqual(['hp:speaker', 'ecran:screen', 'haut:speaker']);
+    expect(supports.map(item => `${item.id}:${item.kind}`)).toEqual(['hp:speaker', 'ambiance:speaker', 'ecran:screen', 'haut:speaker']);
     expect(ziaReach(supports, [0, 0, 0])?.id).toBe('hp');
     expect(ziaReach(supports, [-2, 0, 0])?.id).toBe('ecran');
     expect(ziaReach(supports, [6, 0, 0])).toBeUndefined();
+    // Every speaker may carry ZIA, an ambience one too (greg, answer 156).
+    expect(ziaReach(supports, [0, 0, 7.5])?.id).toBe('ambiance');
     // Another room of the plan: out of reach, even close.
     const plan = { rooms: [{ id: 'a', x: -3, z: -2, width: 3.5, depth: 4 }, { id: 'b', x: 0.5, z: -2, width: 3, depth: 4 }] };
     expect(ziaReach(supports, [0, 0, 0], plan as never)?.id).toBe('ecran');

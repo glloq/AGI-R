@@ -42,12 +42,15 @@ export interface Announcement {
  * or when R-01 presses E, lasts `announcementSeconds`, and cannot restart before it ends. Simulation
  * time only: deterministic, saved with the world. The session shows and plays it.
  */
+const NO_ANNOUNCEMENTS: readonly Announcement[] = [];
+const NO_OUTPUT_CHANGES: readonly (readonly [string, boolean])[] = [];
+
 export class Speakers {
-  private readonly speakers: { entity: Entity; config: Speaker; state: SpeakerState }[];
+  private readonly speakers: { entity: Entity; config: Speaker; duration: number; state: SpeakerState }[];
 
   constructor(entities: readonly Entity[]) {
     this.speakers = entities.flatMap(entity => (entity.mechanism?.type === 'speaker'
-      ? [{ entity, config: entity.mechanism, state: { last: false, elapsed: -1, plays: 0 } }] : []));
+      ? [{ entity, config: entity.mechanism, duration: announcementSeconds(entity.mechanism), state: { last: false, elapsed: -1, plays: 0 } }] : []));
   }
 
   get count() {
@@ -71,35 +74,42 @@ export class Speakers {
   /** Starts speaker `id`'s announcement (E pressed on it); false while it is already speaking. */
   start(id: string) {
     const speaker = this.speakers.find(item => item.entity.id === id);
-    if (!speaker || speaker.state.elapsed >= 0) return false;
-    speaker.state.elapsed = 0;
-    speaker.state.plays++;
+    return !!speaker && this.begin(speaker.state);
+  }
+
+  private begin(state: SpeakerState) {
+    if (state.elapsed >= 0) return false;
+    state.elapsed = 0;
+    state.plays++;
     return true;
   }
 
   /** The announcements being made, the latest started first. */
-  get current(): Announcement[] {
-    return this.speakers
-      .filter(({ state }) => state.elapsed >= 0)
-      .sort((a, b) => a.state.elapsed - b.state.elapsed)
-      .map(({ entity, config, state }) => ({ entity, message: config.message, tones: config.tones, progress: Math.min(1, state.elapsed / announcementSeconds(config)) }));
+  get current(): readonly Announcement[] {
+    let active: typeof this.speakers | undefined;
+    for (const speaker of this.speakers) {
+      if (!speaker.entity.soundDecor && speaker.state.elapsed >= 0) (active ??= []).push(speaker);
+    }
+    return active?.sort((a, b) => a.state.elapsed - b.state.elapsed)
+      .map(({ entity, config, state, duration }) => ({ entity, message: config.message, tones: config.tones, progress: Math.min(1, state.elapsed / duration) }))
+      ?? NO_ANNOUNCEMENTS;
   }
 
   /** Advances every speaker by one tick; returns the outputs that change (speaking or not). */
   advance(seconds: number, input: (id: string, port: string) => Signal | undefined) {
-    const outputs: (readonly [string, boolean])[] = [];
+    let outputs: (readonly [string, boolean])[] | undefined;
     for (const speaker of this.speakers) {
-      const { entity, config, state } = speaker;
+      const { entity, duration, state } = speaker;
       const on = input(entity.id, 'in') === true;
-      if (on && !state.last && this.start(entity.id)) outputs.push([entity.id, true]);
+      if (on && !state.last && this.begin(state)) (outputs ??= []).push([entity.id, true]);
       state.last = on;
       if (state.elapsed < 0) continue;
       state.elapsed += seconds;
-      if (state.elapsed + 1e-9 >= announcementSeconds(config)) {
+      if (state.elapsed + 1e-9 >= duration) {
         state.elapsed = -1;
-        outputs.push([entity.id, false]);
+        (outputs ??= []).push([entity.id, false]);
       }
     }
-    return outputs;
+    return outputs ?? NO_OUTPUT_CHANGES;
   }
 }

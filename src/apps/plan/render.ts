@@ -1,6 +1,6 @@
 import { doorClimbs, doorPlacement, ductThrough, floorPlanEntities, LAMP_LOOK_SPECS, leadsNowhere, partitionBoxes, planLamps, planSegments, roomArea, roomAt, roomRaise, roomRects, THEME_LIGHTS, type OpeningKind, type WallRun } from '../../content/floor-plan';
 import { stairsShape } from '../../content/floor-plan-storeys';
-import { ductClimbs, ductElevation, ductEnds, ductLevels, sideClimb, ductFootprint, ductMiddle, ductRamps, DUCT, portalArrow } from '../../content/floor-plan-ducts';
+import { ductClimbs, ductElevation, ductEnds, ductLevels, sideClimb, ductFootprint, ductMiddle, ductRamps, DUCT, openingPlaces, portalArrow } from '../../content/floor-plan-ducts';
 import type { Stroke } from '../../content/floor-plan-ops';
 import type { FloorPlan } from '../../content/room';
 import { collisionBodies } from '../../content/collision-bodies';
@@ -14,7 +14,7 @@ export interface PlanOverlay {
   readonly step: number;
   /** The storey under the one drawn (PL-5): its rooms and walls in watermark, to line walls up. */
   readonly below?: FloorPlan;
-  readonly selection?: { kind: 'room' | 'door' | 'pillar' | 'partition' | 'duct' | 'portal' | 'lamp' | 'stairs'; id: string; point?: number } | { kind: 'wall'; run: WallRun };
+  readonly selection?: { kind: 'room' | 'door' | 'pillar' | 'partition' | 'duct' | 'portal' | 'lamp' | 'stairs'; id: string; point?: number; spot?: { side: number; at: number } | undefined } | { kind: 'wall'; run: WallRun };
   /** Whether the ceiling lights are drawn (the « Lumière » panel or the lamp tool). */
   readonly lights?: boolean;
   /** The lamp the lamp tool would place under the pointer (green: it may). */
@@ -288,6 +288,38 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
       ctx.lineTo(fx - r * 0.7, fz + r * 0.7);
       ctx.stroke();
     }
+    // Openings (PL-21): in the roof, an outlined square (barred for a grate); in the floor, black.
+    for (const place of openingPlaces(duct)) {
+      const [ox, oz] = at(place.inside.x, place.inside.z);
+      const [ow, od] = [place.inside.width * view.scale, place.inside.depth * view.scale];
+      if (place.opening.face === 'bottom') {
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(ox, oz, ow, od);
+        ctx.strokeStyle = '#c58cff';
+      } else ctx.strokeStyle = '#e6f4ff';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(ox, oz, ow, od);
+      if (place.opening.grate) {
+        ctx.beginPath();
+        for (let i = 1; i < 5; i++) {
+          if (place.axis === 'x') { ctx.moveTo(ox + ow * i / 5, oz); ctx.lineTo(ox + ow * i / 5, oz + od); } else { ctx.moveTo(ox, oz + od * i / 5); ctx.lineTo(ox + ow, oz + od * i / 5); }
+        }
+        ctx.stroke();
+      }
+    }
+    // Where « + Ouverture » would go: the spot clicked on the chosen duct.
+    const spot = chosen && overlay.selection?.kind === 'duct' ? overlay.selection.spot : undefined;
+    if (spot) {
+      const [mark] = openingPlaces({ ...duct, openings: [{ side: spot.side, at: spot.at, face: 'top' }] });
+      if (mark) {
+        const [ox, oz] = at(mark.inside.x, mark.inside.z);
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = '#ffd98a';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(ox, oz, mark.inside.width * view.scale, mark.inside.depth * view.scale);
+        ctx.setLineDash([]);
+      }
+    }
     const rise = ductClimbs(duct) ? 0 : ductElevation(duct);
     if (rise > 0) {
       const [mx, mz] = at(...ductMiddle(duct));
@@ -379,7 +411,7 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
   }
   // Stairs (PL-6a): their footprint, a line per step across it, an arrow up the way they rise.
   for (const stairs of plan.stairs) {
-    const { rect, alongX, sign, run } = stairsShape(plan, stairs);
+    const { rect, alongX, sign, run, cage } = stairsShape(plan, stairs);
     const chosen = overlay.selection?.kind === 'stairs' && overlay.selection.id === stairs.id;
     const [x, z] = at(rect.x, rect.z);
     ctx.fillStyle = 'rgba(200, 210, 216, 0.35)';
@@ -388,6 +420,33 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
     ctx.lineWidth = chosen ? 2.5 : 1.5;
     ctx.strokeRect(x, z, rect.width * view.scale, rect.depth * view.scale);
     ctx.lineWidth = 1;
+    if (cage) {
+      // A stairwell of the tank (ES-3): its core, and each flight with a small arrow up its slope.
+      const box = (item: { x: number; z: number; width: number; depth: number }) => [...at(item.x, item.z), item.width * view.scale, item.depth * view.scale] as const;
+      ctx.fillStyle = 'rgba(111, 122, 129, 0.8)';
+      ctx.fillRect(...box(cage.core));
+      ctx.strokeStyle = '#c8d2d8';
+      ctx.strokeRect(...box(cage.inside));
+      ctx.fillStyle = 'rgba(125, 134, 140, 0.45)';
+      for (const landing of cage.landings) ctx.fillRect(...box(landing.rect));
+      ctx.strokeStyle = '#ffd27a';
+      cage.flights.forEach((flight, index) => {
+        if (index >= (cage.kind === 'spiral' ? 4 : 2)) return;
+        const [fx0, fz0, fw, fd] = box(flight.rect);
+        const [mx, mz] = [fx0 + fw / 2, fz0 + fd / 2];
+        const [dx, dz] = ({ '+x': [1, 0], '-x': [-1, 0], '+z': [0, 1], '-z': [0, -1] } as const)[flight.slope];
+        const half = (dx ? fw : fd) * 0.35;
+        const [ax, az, bx, bz] = [mx - dx * half, mz - dz * half, mx + dx * half, mz + dz * half];
+        ctx.beginPath(); ctx.moveTo(ax, az); ctx.lineTo(bx, bz);
+        ctx.moveTo(bx, bz); ctx.lineTo(bx - 7 * dx - 5 * dz, bz - 7 * dz - 5 * dx);
+        ctx.moveTo(bx, bz); ctx.lineTo(bx - 7 * dx + 5 * dz, bz - 7 * dz + 5 * dx);
+        ctx.stroke();
+      });
+      const [ex, ez, ew, ed] = box(cage.entrance);
+      ctx.fillStyle = '#ffd27a';
+      ctx.fillRect(ex, ez, ew, ed);
+      continue;
+    }
     const steps = Math.max(1, Math.round(run / 0.3));
     for (let index = 1; index < steps; index++) {
       const share = index / steps;

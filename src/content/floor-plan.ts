@@ -2,7 +2,7 @@ import { DOOR_LOOK_SPECS, doorLook, ROOM_LIGHT_MODES, type RoomLightMode, doorLo
 import { DUCT_DECK, ductEnds, ductEntities, ductFootprint, ductProblem, ductRamps, junctionAt, portalEntities, portalPlacement, wallHoles, type DuctSurroundings } from './floor-plan-ducts';
 import { kitColors } from './asset-kit';
 import { FRAME_SIZES, frameFor } from './opening-frame';
-import { crossStoreyProblems, fallRoofHoles, stairsShape, storeyCount, storeyElevation, storeyEntities, storeyLabel, storeyPlan, withStairs, withStoreyFalls, withStoreyPortals } from './floor-plan-storeys';
+import { crossStoreyProblems, fallRoofHoles, stairsShape, storeyBelow, withOpeningFalls, storeyCount, storeyElevation, storeyEntities, storeyLabel, storeyPlan, withStairs, withStoreyFalls, withStoreyPortals } from './floor-plan-storeys';
 import { area, bounds, connected, contains, intersection, normalize, subtractAll, type Rect } from './plan-rects';
 import { currentRoomSchema, floorPlanSchema, ROOM_SCHEMA_VERSION, STANDARD_LIGHTING, type Entity, type FloorPlan, type FloorPlanInput, type Room } from './room';
 
@@ -218,6 +218,12 @@ export function checkFloorPlan(input: FloorPlanInput): string[] {
       const above = storeyPlan(plan, storey + 1);
       if (!roomAt(below, item.x, item.z)) return [`Escalier ${item.id} : son départ n’est dans aucune pièce de ${storeyLabel(plan, storey)}.`];
       if (!roomAt(above, shape.top[0], shape.top[1])) return [`Escalier ${item.id} : son arrivée n’est dans aucune pièce de ${storeyLabel(plan, storey + 1)}.`];
+      // A stairwell of the tank (lot ES-3) stands wholly inside a room, on both storeys.
+      if (shape.cage) {
+        const { rect } = shape;
+        const corners = [[rect.x + 0.01, rect.z + 0.01], [rect.x + rect.width - 0.01, rect.z + 0.01], [rect.x + 0.01, rect.z + rect.depth - 0.01], [rect.x + rect.width - 0.01, rect.z + rect.depth - 0.01]] as const;
+        if (!corners.every(([x, z]) => roomAt(below, x, z) && roomAt(above, x, z))) return [`Escalier ${item.id} : la cage (${rect.width.toFixed(2)} × ${rect.depth.toFixed(2)} m) doit tenir dans une pièce, en bas comme en haut.`];
+      }
       return [];
     });
     return [...stairs, ...crossStoreyProblems(plan), ...Array.from({ length: storeyCount(plan) }, (_, storey) => {
@@ -849,11 +855,12 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
   // Storeys (PL-5): each built as a plan of its own, raised to its elevation.
   const plan = floorPlanSchema.parse(input);
   // Falls between storeys (PL-6c): the lower duct's roof is opened where the upper one falls in.
-  const built = storeyEntities(plan, (own, storey) => storeyFloorEntities(own, fallRoofHoles(plan, storey)));
-  return withStoreyPortals(plan, withStoreyFalls(plan, withStairs(plan, built)));
+  // An opening in a duct's floor upstairs falls into a room of the storey below (PL-21).
+  const built = storeyEntities(plan, (own, storey) => storeyFloorEntities(own, fallRoofHoles(plan, storey), storeyBelow(plan, storey)));
+  return withStoreyPortals(plan, withOpeningFalls(plan, withStoreyFalls(plan, withStairs(plan, built))));
 }
 
-function storeyFloorEntities(plan: FloorPlan, roofHoles: Readonly<Record<string, readonly Rect[]>> = {}): Entity[] {
+function storeyFloorEntities(plan: FloorPlan, roofHoles: Readonly<Record<string, readonly Rect[]>> = {}, below?: (rect: Rect) => boolean): Entity[] {
   const { wall } = plan;
   const segments = planSegments(plan);
   const entities: Entity[] = [];
@@ -1017,7 +1024,7 @@ function storeyFloorEntities(plan: FloorPlan, roofHoles: Readonly<Record<string,
   }
   // Ventilation ducts (PL-10): walls, roof, hatches and the volume that keeps R-01 folded up.
   if (plan.ducts.length) {
-    const around = { ...ductSurroundings(plan, segments), roofHoles };
+    const around = { ...ductSurroundings(plan, segments), roofHoles, ...(below ? { below } : {}) };
     for (const duct of plan.ducts) entities.push(...ductEntities(duct, around));
     // Hidden teleports between ducts (PL-11).
     for (const portal of plan.portals) entities.push(...portalEntities(plan.ducts, portal));
@@ -1245,14 +1252,24 @@ export function floorPlanRoom(input: FloorPlanInput, id: string, title: string):
  * Rebuilds the structure of a room from a plan: entities marked `structure` are replaced, every
  * other entity, link and setting stays. R-01 moves to the first room if its start is now outside.
  */
+const SOUND_FIELDS = ['soundCues', 'soundGain', 'soundReach', 'soundTransmission', 'soundPurpose', 'soundDecor'] as const;
+
+/** `entity` with the sound settings of `before` (the same object of the plan, redrawn). */
+function withSoundOf(entity: Entity, before: Entity): Entity {
+  const kept = SOUND_FIELDS.filter(field => before[field] !== undefined);
+  return kept.length ? { ...entity, ...Object.fromEntries(kept.map(field => [field, before[field]])) } : entity;
+}
+
 export function applyFloorPlan(room: Room, input: FloorPlanInput): Room {
   const plan = floorPlanSchema.parse(input);
   const problems = checkFloorPlan(plan);
   if (problems.length) throw new Error(problems.join(' '));
   const previous = new Map(room.entities.map(entity => [entity.id, entity]));
   // A door leaf keeps what the author set on it (its signal settings), the plan gives its place.
-  const structure = floorPlanEntities(plan).map(entity => {
-    const before = previous.get(entity.id);
+  const structure = floorPlanEntities(plan).map(generated => {
+    const before = previous.get(generated.id);
+    // Its sounds too (atelier Sons, docs/76): a door of the plan keeps its sound, reach and transmission.
+    const entity = before ? withSoundOf(generated, before) : generated;
     // A floor of the plan keeps its physical material (v60): its id is the room's, whatever the plan redraws.
     if (entity.structure === 'floor' && before?.structure === 'floor' && before.physics) return { ...entity, physics: before.physics } as Entity;
     if (!entity.mechanism || before?.mechanism?.type !== entity.mechanism.type) return entity;

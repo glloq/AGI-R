@@ -266,6 +266,11 @@ export class World {
   private readonly zones: Entity[];
   /** Hidden teleports between ducts (PL-11). */
   private readonly teleports: Entity[];
+  /** Where R-01 stood when the level began (PL-21): a « déconnexion » sends it back there. */
+  private start: { position: Position; heading: number } | undefined;
+  /** « Déconnexions » (PL-21, a hole into the dark): how many, and the time of the last. */
+  disconnections = 0;
+  disconnectedAt = -Infinity;
   private readonly facingSensors: Entity[];
   private readonly lights: Entity[];
   private readonly lightSensors: Entity[];
@@ -1146,7 +1151,12 @@ export class World {
 
   private perform(action: WorldAction): boolean | ReturnType<World['toggleGrip']> | ReturnType<World['submitAnswer']> | TerminalResult {
     if (action.type === 'head') return this.moveHead(action.direction);
-    if (action.type === 'mode') return this.switchMode(action.mode);
+    if (action.type === 'mode') {
+      // A mode the player chose: E no longer stands R-01 up by itself (ES-4).
+      this.foldedFrom = undefined;
+      return this.switchMode(action.mode);
+    }
+    if (action.type === 'fold') return this.autoFold();
     if (action.type === 'lamp') {
       // Switching off always works; switching on needs the capability.
       if (!this.body.lamp && !this.can('lamp')) return false;
@@ -1897,7 +1907,10 @@ export class World {
         const top = cy + belt.size[1] / 2;
         const over = (x: number, z: number) => Math.abs(x - cx) <= belt.size[0] / 2 && Math.abs(z - cz) <= belt.size[2] / 2;
         let occupied = false;
-        if (this.fall === 0 && Math.abs(this.player[1] - top) < 0.02 && over(this.player[0], this.player[2])) {
+        // On a sloped belt (ES-5, stairwell of the tank), anywhere between its foot and its top.
+        const on = belt.slope && (belt.shape === 'stairs' || belt.shape === 'ramp')
+          ? this.player[1] >= cy - belt.size[1] / 2 - 0.02 && this.player[1] <= top + 0.02 : Math.abs(this.player[1] - top) < 0.02;
+        if (this.fall === 0 && on && over(this.player[0], this.player[2])) {
           occupied = true;
           if (dx !== 0 && this.canStand(this.player[0] + dx, this.player[2])) { this.player[0] += dx; this.moving = true; }
           if (dz !== 0 && this.canStand(this.player[0], this.player[2] + dz)) { this.player[2] += dz; this.moving = true; }
@@ -2099,7 +2112,7 @@ export class World {
   /** Free of walls and not against the high side of a ramp. */
   private canStand(x: number, z: number) {
     return !this.collides(x, z) &&
-      rampTop(this.layers.slopes, this.locate, x, z, robotDimensions.radius, this.player[1]) <= this.player[1] + STEP_HEIGHT + 1e-9;
+      rampTop(this.layers.slopes, this.locate, x, z, robotDimensions.radius, this.player[1], this.player[1] + this.body.height, this.body.mode === 'humanoid') <= this.player[1] + STEP_HEIGHT + 1e-9;
   }
 
   /**
@@ -2129,7 +2142,7 @@ export class World {
   private settle(seconds: number) {
     const floor = this.player[1];
     this.groundQueries++;
-    const ground = groundContact(this.layers.ground, this.locate, this.player[0], this.player[2], robotDimensions.radius, floor, this.contact, this.barred).height;
+    const ground = groundContact(this.layers.ground, this.locate, this.player[0], this.player[2], robotDimensions.radius, floor, this.contact, this.barred, this.body.mode === 'humanoid').height;
     let next: number;
     // Rising (a hop) never lands: the climb is over when gravity has turned the speed down.
     if (this.fall <= 0 && (ground >= floor - 1e-9 || (this.fall === 0 && floor - ground <= STEP_HEIGHT))) {
@@ -2155,7 +2168,7 @@ export class World {
 
   /** What the robot stands on, looked up afresh (a new world, a restored one, a robot put elsewhere). */
   private touch() {
-    groundContact(this.layers.ground, this.locate, this.player[0], this.player[2], robotDimensions.radius, this.player[1], this.contact, this.barred);
+    groundContact(this.layers.ground, this.locate, this.player[0], this.player[2], robotDimensions.radius, this.player[1], this.contact, this.barred, this.body.mode === 'humanoid');
     this.grounded();
   }
 
@@ -2467,6 +2480,41 @@ export class World {
     return Boolean(start && (start.mechanism as CapsuleMechanism).opening === 'facade' && insideCapsule(start, this.player, 0.25));
   }
 
+  /** The mode R-01 had before E folded it (ES-4), to stand it up again once out. */
+  private foldedFrom: RobotModeId | undefined;
+
+  /** Whether a point at R-01's height is in a duct or in a stairwell of the tank (ES-4). */
+  private foldZoneAt(x: number, z: number) {
+    const y = this.player[1] + 0.05;
+    return this.zones.some(zone => zone.mechanism?.type === 'zone' && (zone.mechanism.duct || zone.mechanism.fold) &&
+      Math.abs(x - zone.position[0]) <= zone.size[0] / 2 && Math.abs(y - zone.position[1]) <= zone.size[1] / 2 && Math.abs(z - zone.position[2]) <= zone.size[2] / 2);
+  }
+
+  /**
+   * What E does when nothing is within reach (lot ES-4, greg 2026-12-10, q. 166): in front of a
+   * duct or a stairwell of the tank, fold up (compact); folded that way and out again, stand up
+   * as before. Undefined: nothing to do (or the level turned it off for a puzzle).
+   */
+  foldOffer(): RobotModeId | undefined {
+    if (this.room.settings?.robotModes?.autoFold === false || !this.robotModes.includes('compact')) return undefined;
+    const [x, , z] = this.player;
+    const ahead = (reach: number) => this.foldZoneAt(x - Math.sin(this.heading) * reach, z - Math.cos(this.heading) * reach);
+    if (this.body.mode !== 'compact') return ahead(0.45) || ahead(0.7) ? 'compact' : undefined;
+    const back = this.foldedFrom;
+    if (!back || this.foldZoneAt(x, z) || ahead(0.45) || this.modeRefusal(back)) return undefined;
+    return back;
+  }
+
+  /** Takes the mode `foldOffer` names (ES-4): true when R-01 folded or stood up. */
+  autoFold() {
+    const mode = this.foldOffer();
+    if (!mode) return false;
+    const from = this.body.mode;
+    if (!this.switchMode(mode)) return false;
+    this.foldedFrom = mode === 'compact' ? from : undefined;
+    return true;
+  }
+
   /**
    * Whether R-01 is in a ventilation duct (PL-10, docs/57 § 2.2): the session holds the robot
    * view there. The duct is too low for the robot standing: the player folds it up (compact) to
@@ -2491,6 +2539,17 @@ export class World {
       const after = (this.player[axis] - gate.position[axis]) * mechanism.direction;
       const across = axis ? this.player[0] - gx : this.player[2] - gz;
       if (before >= 0 || after < 0 || Math.abs(across) > gate.size[axis ? 0 : 2] / 2 || Math.abs(this.player[1] + 0.05 - gy) > gate.size[1] / 2) continue;
+      // A hole into the dark (PL-21): « déconnexion », R-01 starts again where the level began.
+      if (mechanism.lost) {
+        const start = this.start ?? { position: this.room.spawn, heading: 0 };
+        [this.player[0], this.player[1], this.player[2]] = start.position;
+        this.heading = start.heading;
+        this.traction.restore({ speed: 0, angularSpeed: 0 });
+        this.disconnections++;
+        this.disconnectedAt = this.time;
+        this.changes++;
+        return;
+      }
       // A quarter turn of a ground vector, the way the heading turns: (x, z) → (z, −x).
       const turned = ([x, z]: readonly [number, number]): [number, number] => {
         for (let i = 0; i < mechanism.turn; i++) [x, z] = [z, -x];
@@ -2526,6 +2585,8 @@ export class World {
   }
 
   private driveStep(throttle: number, steering: number, seconds: number) {
+    // The pose of the first step is the level's start (PL-21: where a « déconnexion » sends R-01 back).
+    this.start ??= { position: [...this.player], heading: this.heading };
     const profile = ROBOT_MODES[this.body.mode].drive;
     const surface = this.surface;
     const neutral = surface === NEUTRAL_SURFACE;
@@ -2663,7 +2724,10 @@ export class World {
       this.commitOutputs(outputs);
       if (moved) this.changes++;
     }
-    if (this.speakers.count) this.commitOutputs(this.speakers.advance(seconds, (id, port) => this.inputValue(id, port)));
+    if (this.speakers.count) {
+      const changes = this.speakers.advance(seconds, (id, port) => this.inputValue(id, port));
+      if (changes.length) this.commitOutputs(changes);
+    }
     // A floppy put down or inserted takes its photo with it: nothing left to project, off.
     if (this.projector.settle()) this.changes++;
     if (this.matrices.length) this.commitOutputs(this.matrices.map(entity => [entity.id, this.matrixMatches(entity)]));

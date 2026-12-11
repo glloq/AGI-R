@@ -1,7 +1,8 @@
 import './zia-box.css';
 import { consoleFaces, type FaceId } from '../content/console-faces';
 import { paintFace } from '../rendering/console/face-painter';
-import type { ZiaSupport } from '../runtime/zia-reach';
+import { ziaReach, type ZiaSupport } from '../runtime/zia-reach';
+import type { World } from '../runtime/world';
 
 /**
  * The message box of ZIA (lot Z-3, docs/72 ; greg 2026-12-10, answers 113 to 115): a messenger
@@ -190,4 +191,47 @@ export function mountZiaBox(host: HTMLElement) {
   };
 }
 
-export type ZiaBox = ReturnType<typeof mountZiaBox>;
+export function mountZiaAnnouncements(
+  host: HTMLElement, supports: readonly ZiaSupport[], world: Pick<World, 'room' | 'player' | 'seconds'>,
+  project: (point: ZiaSupport['position']) => readonly [number, number] | undefined,
+  expose: (value: string) => void,
+) {
+  const box = mountZiaBox(host);
+  const speakers = new Map(supports.filter(support => support.kind === 'speaker').map(support => [support.id, support]));
+  const saying = new Set<string>();
+  const noMessages: readonly ZiaMessage[] = [];
+  return {
+    update(current: ReturnType<World['announcements']>) {
+      const plan = world.room.floorPlan;
+      const robot = world.player;
+      const reach = ziaReach(supports, robot, plan);
+      let incoming: ZiaMessage[] | undefined;
+      let nearby: Set<string> | undefined;
+      let speaking: ZiaSupport | undefined;
+      const keys = current.length ? new Set<string>() : undefined;
+      for (const { entity, message } of current) {
+        const support = speakers.get(entity.id);
+        if (!support || !ziaReach([support], robot, plan)) continue;
+        speaking ??= support;
+        (nearby ??= new Set()).add(entity.id);
+        const key = `${entity.id}|${message}`;
+        keys?.add(key);
+        if (!saying.has(key)) (incoming ??= []).push({ key, text: message, from: entity.label });
+      }
+      saying.clear();
+      if (keys) for (const key of keys) saying.add(key);
+      const seen = speaking && project(speaking.position);
+      let source: [number, number] | undefined;
+      if (seen) {
+        const rect = host.getBoundingClientRect();
+        source = [seen[0] - rect.left, seen[1] - rect.top];
+      }
+      const open = box.update(reach, incoming ?? noMessages, source, world.seconds);
+      expose(`${box.state}|${box.unread}|${reach?.id ?? ''}`);
+      return open && nearby ? current.filter(item => !nearby.has(item.entity.id)) : current;
+    },
+    dispose: box.dispose,
+  };
+}
+
+export type ZiaAnnouncements = ReturnType<typeof mountZiaAnnouncements>;

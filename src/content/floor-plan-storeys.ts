@@ -1,5 +1,6 @@
-import { capHole, DUCT, DUCT_LOOKS, ductEnds, ductHeight, ductLevels, ductLook, insideUnder, portalEntities, portalPlacement, type PlanDuct } from './floor-plan-ducts';
+import { capHole, DUCT, DUCT_LOOKS, ductEnds, ductHeight, ductLevels, ductLook, insideUnder, openingFall, openingPlaces, portalEntities, portalPlacement, type PlanDuct } from './floor-plan-ducts';
 import { intersection, subtractAll, type Rect } from './plan-rects';
+import { cageEntities, cageShape, isCage } from './floor-plan-cages';
 import type { Entity, FloorPlan } from './room';
 
 /*
@@ -115,6 +116,8 @@ export function storeyEntities(plan: FloorPlan, build: (plan: FloorPlan, storey:
 
 /** Steepest stairs R-01 climbs (as the ducts' stairs, `DUCT_CLIMB.stairsSlope`): 1 up for 2 along. */
 export const STAIRS_SLOPE = 0.5;
+/** Human steps (lot ES-2, greg 2026-12-10): 17 cm high, 28 cm deep; only the humanoid climbs them. */
+export const HUMAN_STEP = { riser: 0.17, tread: 0.28 } as const;
 const RAIL = { height: 0.9, thickness: 0.05 } as const;
 
 export type PlanStairs = FloorPlan['stairs'][number];
@@ -124,7 +127,18 @@ export function stairsShape(plan: Pick<FloorPlan, 'height' | 'rooms'> & Partial<
   const storey = stairs.storey ?? 0;
   const bottom = storeyElevation(plan, storey);
   const rise = round(storeyElevation(plan, storey + 1) - bottom);
-  const run = round(Math.ceil(rise / STAIRS_SLOPE / 0.05 - 1e-6) * 0.05);
+  const human = stairs.steps === 'human';
+  // A stairwell of the tank (lot ES-3): its own footprint, the way out on the storey above.
+  if (isCage(stairs)) {
+    const cage = cageShape(stairs, rise);
+    const sign = stairs.direction[0] === '+' ? 1 : -1;
+    const alongX = stairs.direction[1] === 'x';
+    return { storey, bottom, rise, run: alongX ? cage.rect.width : cage.rect.depth, rect: cage.rect, top: cage.top, alongX, sign, riser: undefined, cage };
+  }
+  // Human steps: as many as 17 cm allow, each 28 cm deep; robot steps: a slope of 1/2.
+  const count = Math.ceil(rise / HUMAN_STEP.riser - 1e-6);
+  const run = human ? round(count * HUMAN_STEP.tread) : round(Math.ceil(rise / STAIRS_SLOPE / 0.05 - 1e-6) * 0.05);
+  const riser = human ? round(rise / count) : undefined;
   const sign = stairs.direction[0] === '+' ? 1 : -1;
   const alongX = stairs.direction[1] === 'x';
   const [a, b] = alongX ? [stairs.x, stairs.x + sign * run] : [stairs.z, stairs.z + sign * run];
@@ -134,7 +148,7 @@ export function stairsShape(plan: Pick<FloorPlan, 'height' | 'rooms'> & Partial<
     ? { x: round(low), z: round(stairs.z - half), width: run, depth: stairs.width }
     : { x: round(stairs.x - half), z: round(low), width: stairs.width, depth: run };
   const top: readonly [number, number] = alongX ? [round(stairs.x + sign * run), stairs.z] : [stairs.x, round(stairs.z + sign * run)];
-  return { storey, bottom, rise, run, rect, top, alongX, sign };
+  return { storey, bottom, rise, run, rect, top, alongX, sign, riser, cage: undefined };
 }
 
 /**
@@ -148,25 +162,34 @@ export function withStairs(plan: FloorPlan, entities: readonly Entity[]): Entity
   for (const stairs of plan.stairs) {
     const shape = stairsShape(plan, stairs);
     const upper = shape.bottom + shape.rise;
+    // A stairwell (lot ES-3) opens the slabs over its inside only: its walls stand through them.
+    const hole = shape.cage ? shape.cage.inside : shape.rect;
     const cut: Entity[] = [];
+    // A slab cut by two stairs: the pieces of the second take its id too, so that none repeats.
+    const taken = new Set(all.map(entity => entity.id));
     for (const entity of all) {
       const [x, y, z] = entity.position;
       const [w, h, d] = entity.size;
-      const slab = (entity.structure === 'floor' || entity.structure === 'ceiling') && !entity.shape && y > shape.bottom + 1 && y - h / 2 < upper + 0.01;
+      const slab = (entity.structure === 'floor' || entity.structure === 'ceiling') && !entity.shape && y > shape.bottom + 1 && y - h / 2 < upper + 0.01 && !entity.id.startsWith(`plan-stairs-${stairs.id}-`);
       const box: Rect = { x: x - w / 2, z: z - d / 2, width: w, depth: d };
-      if (!slab || !intersection(box, shape.rect)) {
+      if (!slab || !intersection(box, hole)) {
         cut.push(entity);
         continue;
       }
-      subtractAll([box], [shape.rect]).forEach((piece, index) => cut.push({
-        ...entity, id: index ? `${entity.id}-t${index + 1}` : entity.id,
+      subtractAll([box], [hole]).forEach((piece, index) => cut.push({
+        ...entity, id: !index ? entity.id : taken.has(`${entity.id}-t${index + 1}`) ? `${entity.id}-${stairs.id}-t${index + 1}` : `${entity.id}-t${index + 1}`,
         position: [round(piece.x + piece.width / 2), y, round(piece.z + piece.depth / 2)], size: [round(piece.width), h, round(piece.depth)],
       } as Entity));
     }
     all = cut;
+    if (shape.cage) {
+      all.push(...cageEntities(stairs, shape.bottom, shape.rise));
+      continue;
+    }
     const { rect, alongX, sign } = shape;
     all.push({
       id: `plan-stairs-${stairs.id}`, label: `Escalier · ${stairs.id}`, structure: 'floor', solid: false, shape: 'stairs', slope: stairs.direction,
+      ...(shape.riser ? { riser: shape.riser } : {}), ...(stairs.open ? { open: true } : {}),
       color: '#9aa1a6', position: [round(rect.x + rect.width / 2), round(shape.bottom + shape.rise / 2), round(rect.z + rect.depth / 2)],
       size: [rect.width, shape.rise, rect.depth],
     } as Entity);
@@ -240,6 +263,53 @@ export function fallRoofHoles(plan: FloorPlan, storey: number): Record<string, R
  * (the upper duct's own floor too), and the shaft's four walls from the lower duct's roof up to the
  * upper duct's floor, one entity of four boxes.
  */
+/** Whether a room of the storey under `storey` lies under a rectangle (PL-21): its middle is in one. */
+export function storeyBelow(plan: FloorPlan, storey: number): ((rect: Rect) => boolean) | undefined {
+  if (storey < 1) return undefined;
+  const lower = storeyPlan(plan, storey - 1);
+  return rect => lower.rooms.some(room => rect.x + rect.width / 2 > room.x && rect.x + rect.width / 2 < room.x + room.width && rect.z + rect.depth / 2 > room.z && rect.z + rect.depth / 2 < room.z + room.depth);
+}
+
+/**
+ * The floors and ceilings under an opening of a duct's floor upstairs (PL-21) cut away: R-01 falls
+ * into the room of the storey below.
+ */
+export function withOpeningFalls(plan: FloorPlan, entities: Entity[]): Entity[] {
+  let all = entities;
+  for (const duct of plan.ducts) {
+    const storey = storeyOf(duct);
+    const below = storeyBelow(plan, storey);
+    if (!below || !duct.openings?.some(item => item.face === 'bottom')) continue;
+    const floor = storeyElevation(plan, storey);
+    for (const place of openingPlaces(duct)) {
+      if (place.opening.face !== 'bottom' || openingFall(place, { below }) !== 'storey') continue;
+      all = cutSlabs(all, place.inside, round(floor + 0.02), round(floor - 1.2));
+    }
+  }
+  return all;
+}
+
+/** Floors and ceilings between `bottom` and `top` cut around a hole (they stay whole elsewhere). */
+function cutSlabs(entities: readonly Entity[], hole: Rect, top: number, bottom: number): Entity[] {
+  const cut: Entity[] = [];
+  for (const entity of entities) {
+    const [x, y, z] = entity.position;
+    const [w, h, d] = entity.size;
+    const slab = (entity.structure === 'floor' || entity.structure === 'ceiling') && !entity.shape && !entity.mechanism && y - h / 2 < top && y + h / 2 > bottom + 0.01;
+    const box: Rect = { x: x - w / 2, z: z - d / 2, width: w, depth: d };
+    const over = slab ? intersection(box, hole) : undefined;
+    if (!over || over.width < 0.001 || over.depth < 0.001) {
+      cut.push(entity);
+      continue;
+    }
+    subtractAll([box], [hole]).forEach((piece, index) => cut.push({
+      ...entity, id: index ? `${entity.id}-o${index + 1}` : entity.id,
+      position: [round(piece.x + piece.width / 2), y, round(piece.z + piece.depth / 2)], size: [round(piece.width), h, round(piece.depth)],
+    } as Entity));
+  }
+  return cut;
+}
+
 export function withStoreyFalls(plan: FloorPlan, entities: Entity[]): Entity[] {
   const falls = storeyFalls(plan);
   if (!falls.length) return entities;

@@ -6,11 +6,17 @@ import { complexePlan, complexeRoom, COMPLEXE_CODE } from '../src/content/maps/c
 import { noirPlan, noirRoom, NOIR_CODE } from '../src/content/maps/noir';
 import { floorPlanSchema, ROOM_LIMITS } from '../src/content/room';
 import { storeyElevation, storeyFall } from '../src/content/floor-plan-storeys';
+import { cageShape } from '../src/content/floor-plan-cages';
 import { planRoomGroups } from '../src/content/room-groups';
 import { fixedPosters } from '../src/content/static-entity';
 import { compileLevel } from '../src/content/level-manifest';
 import { jumpLinks, mainTop } from '../src/runtime/jump-reach';
 import { World } from '../src/runtime/world';
+import { applyFloorPlan } from '../src/content/floor-plan';
+import { gameLevel } from '../src/content/game-export';
+import { soundBarriers, spatialSoundGain } from '../src/audio/occlusion';
+import { resolvedActionSound } from '../src/audio/action-sounds';
+import { ziaReach, ziaSupports } from '../src/runtime/zia-reach';
 
 beforeAll(loadStudioDecor);
 
@@ -117,7 +123,8 @@ describe('Complexe, carte crash test (étages, conduits, ZIA, tracés)', () => {
   it('a un escalier vers l’étage de ZIA, une chute vers la réserve et une téléportation du sas vers l’étage', () => {
     const room = complexeRoom();
     const plan = floorPlanSchema.parse(complexePlan());
-    expect(plan.stairs).toHaveLength(1);
+    // Stairs for the humanoid, and a stairwell of the tank (ES-3) on moving belts (ES-5).
+    expect(plan.stairs.map(stairs => stairs.steps ?? 'robot')).toEqual(['robot', 'switchback']);
     expect(room.entities.some(entity => entity.id.startsWith('plan-stairs'))).toBe(true);
     expect(storeyFall(plan, plan.portals.find(portal => portal.id === 'chute-reserve')!)).toBeDefined();
     expect(room.entities.some(entity => entity.id === 'plan-fall-chute-reserve')).toBe(true);
@@ -184,6 +191,35 @@ describe('Complexe, carte crash test (étages, conduits, ZIA, tracés)', () => {
     expect(world.player[1]).toBeGreaterThan(up - 0.05);
   });
 
+  it('joué : E replie R-01 devant la cage du tank, les tapis et ses volées le montent à l’étage de ZIA (ES-3 à ES-5)', () => {
+    const world = new World(complexeRoom());
+    const plan = floorPlanSchema.parse(complexePlan());
+    const stairs = plan.stairs.find(item => item.id === 'cage')!;
+    const shape = cageShape(stairs, up);
+    // In front of the way in, facing it: E folds it up.
+    world.placeRobot(stairs.x + 0.35, stairs.z, 0);
+    world.step(-1, 0, 1 / 60);
+    expect(world.apply({ type: 'fold' })).toBe(true);
+    expect(world.body.mode).toBe('compact');
+    const route: [number, number][] = [];
+    for (const flight of shape.flights) {
+      const { rect } = flight;
+      const [mx, mz] = [rect.x + rect.width / 2, rect.z + rect.depth / 2];
+      const ends = { '+x': [[rect.x - 0.15, mz], [rect.x + rect.width + 0.3, mz]], '-x': [[rect.x + rect.width + 0.15, mz], [rect.x - 0.3, mz]], '+z': [[mx, rect.z - 0.15], [mx, rect.z + rect.depth + 0.3]], '-z': [[mx, rect.z + rect.depth + 0.15], [mx, rect.z - 0.3]] }[flight.slope] as [number, number][];
+      route.push(...ends);
+    }
+    route.push([shape.top[0], shape.top[1]]);
+    for (const [tx, tz] of route) {
+      for (let i = 0; i < 600; i++) {
+        const [dx, dz] = [tx - world.player[0], tz - world.player[2]];
+        const d = Math.hypot(dx, dz);
+        if (d < 0.05) break;
+        world.step(dx / d, dz / d, 1 / 30);
+      }
+    }
+    expect(world.player[1]).toBeCloseTo(up, 2);
+  });
+
   it('joué : replié dans le conduit de l’étage, R-01 tombe dans celui de la réserve noire', () => {
     const world = new World(complexeRoom());
     world.placeRobot(-3.6, 3.2, 0);
@@ -203,6 +239,58 @@ describe('Complexe, carte crash test (étages, conduits, ZIA, tracés)', () => {
     for (let i = 0; i < 300 && world.player[1] < up - 0.05; i++) world.step(1, 0, 1 / 30);
     expect(world.player[1]).toBeGreaterThan(up - 0.05);
     expect(world.player[0]).toBeLessThan(-6.5);
+  });
+});
+
+describe('Complexe, carte crash test : l’atelier Sons (SO-7, docs/76)', () => {
+  const up = storeyElevation(floorPlanSchema.parse(complexePlan()), 1);
+
+  it('a une variante sur la porte du sas, une sur la poussée des cartons, toutes deux gardées à l’export et au plan redessiné', () => {
+    const room = complexeRoom();
+    const door = room.entities.find(entity => entity.id === 'plan-door-porte-sas')!;
+    expect(door.soundCues).toEqual({ 'door-open': 'son-sas-hydraulique', 'door-close': 'son-sas-hydraulique' });
+    expect(resolvedActionSound(room, 'push')).toBe('son-carton');
+    expect(Object.keys(gameLevel(room).room.settings?.soundLibrary ?? {}).sort()).toEqual(['son-carton', 'son-sas-hydraulique']);
+    const redrawn = applyFloorPlan(room, room.floorPlan!);
+    expect(redrawn.entities.find(entity => entity.id === 'plan-door-porte-sas')!.soundCues).toEqual(door.soundCues);
+  });
+
+  it('joué : la ventilation de la salle de ZIA sonne au départ puis toutes les 10 s, sans sous-titre ; à 20 % derrière son mur, plus du tout de loin', () => {
+    const world = new World(complexeRoom());
+    let rings = 0;
+    let was = false;
+    for (let t = 0; t < 21 * 30; t++) {
+      world.step(0, 0, 1 / 30);
+      const now = world.active('zia-ventilation');
+      if (now && !was) rings++;
+      was = now;
+      expect(world.announcements().some(item => item.entity.id === 'zia-ventilation')).toBe(false);
+    }
+    expect(rings).toBe(3);
+    const room = world.room;
+    const hum = room.entities.find(entity => entity.id === 'zia-ventilation')!;
+    const barriers = soundBarriers(room.entities);
+    const closed = () => false;
+    const inside = spatialSoundGain(hum, [0, up + 0.5, 1.5], barriers, closed);
+    const behind = spatialSoundGain(hum, [3.5, up + 0.5, 1.5], barriers, closed);
+    expect(inside).toBeGreaterThan(0.5);
+    // Through the east wall of her room: 20 % of what the distance leaves.
+    expect(behind).toBeGreaterThan(0);
+    expect(behind).toBeLessThanOrEqual(0.2);
+    expect(spatialSoundGain(hum, [10, 0.5, -7], barriers, closed)).toBe(0);
+  });
+
+  it('joué : à l’étage, le haut-parleur de ZIA est un support de sa boîte et parle quand R-01 appuie sur E', () => {
+    const world = new World(complexeRoom());
+    const supports = ziaSupports(world.room.entities);
+    expect(supports.some(support => support.id === 'zia-haut-parleur' && support.kind === 'speaker')).toBe(true);
+    world.placeRobot(-3.6, -2.4, Math.PI);
+    world.player[1] = up;
+    settle(world, 0.2);
+    expect(ziaReach(supports, world.player, world.room.floorPlan)?.id).toBe('zia-haut-parleur');
+    expect(world.interact('zia-haut-parleur')).toBe(true);
+    settle(world, 0.2);
+    expect(world.announcements().find(item => item.entity.id === 'zia-haut-parleur')?.message).toMatch(/Ici ZIA/);
   });
 });
 

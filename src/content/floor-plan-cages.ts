@@ -1,0 +1,206 @@
+import { intersection, subtractAll, type Rect } from './plan-rects';
+import type { Entity, FloorPlan } from './room';
+
+/*
+ * Stairwells of the tank (lot ES-3, docs/74, greg 2026-12-10): a special room between two storeys
+ * that the tank climbs (storey stairs have human steps, for the humanoid only). Inside its walls,
+ * flights of the tank's steps (a slope of 1/2), open underneath, and flat landings:
+ * - `spiral`: square turns round a core, `turns` per storey (2 by default: each turn rises half a storey);
+ * - `switchback`: flights to and fro along a divider, `turns` U-turns (2 by default: 3 flights).
+ * Built of the engine's own stairs and solids: nothing new to walk on.
+ */
+
+const round = (value: number) => Math.round(value * 10000) / 10000;
+/** Width of the lane R-01 climbs in (it turns in place on a landing), of the walls and the divider. */
+export const CAGE = { lane: 0.6, wall: 0.08, divider: 0.1, slope: 0.5, landing: 0.1, rail: 1, belt: 0.6 } as const;
+
+export type CageKind = 'spiral' | 'switchback';
+type Stairs = FloorPlan['stairs'][number];
+
+export const isCage = (stairs: Pick<Stairs, 'steps'>): boolean => stairs.steps === 'spiral' || stairs.steps === 'switchback';
+
+/** A flight of a stairwell, on the ground (world axes): its rect, rising towards `slope` from `bottom` by `rise`. */
+export interface CageFlight { readonly rect: Rect; readonly slope: '+x' | '-x' | '+z' | '-z'; readonly bottom: number; readonly rise: number }
+/** A landing: its rect and the height of its top. */
+export interface CageLanding { readonly rect: Rect; readonly top: number }
+
+export interface CageShape {
+  readonly kind: CageKind;
+  /** The whole footprint, walls included. */
+  readonly rect: Rect;
+  /** Inside the walls (the hole cut in the slabs). */
+  readonly inside: Rect;
+  readonly flights: readonly CageFlight[];
+  readonly landings: readonly CageLanding[];
+  /** The core of a spiral, or the divider of a switchback: solid from the floor to over the top storey's rail. */
+  readonly core: Rect;
+  /** Openings in the walls: the way in at the bottom, the way out at the top (each a rect of wall to leave out). */
+  readonly entrance: Rect;
+  readonly exit: Rect;
+  /** A point just outside the way out (on the storey above), and the number of flights. */
+  readonly top: readonly [number, number];
+}
+
+/**
+ * Where a stairwell stands (plan coordinates): (x, z) is the middle of its way in, on the outer face
+ * of its wall; it goes in towards `direction`; `hand` turns it left (default) or right.
+ */
+export function cageShape(stairs: Pick<Stairs, 'x' | 'z' | 'direction' | 'steps' | 'turns' | 'hand'>, rise: number): CageShape {
+  const kind: CageKind = stairs.steps === 'switchback' ? 'switchback' : 'spiral';
+  const w = CAGE.lane;
+  const t = CAGE.wall;
+  const turns = stairs.turns ?? 2;
+  const count = kind === 'spiral' ? 4 * turns : turns + 1;
+  const step = rise / count;
+  // Each flight at the tank's slope (1/2), its run rounded up to 5 cm.
+  const run = round(Math.ceil(step / CAGE.slope / 0.05 - 1e-6) * 0.05);
+  // Local frame: `a` inwards along `direction` from the outer face, `b` across (0 at the side of the way in).
+  const sign = stairs.direction[0] === '+' ? 1 : -1;
+  const alongX = stairs.direction[1] === 'x';
+  const hand = stairs.hand === 'right' ? -1 : 1;
+  // `b` grows to the left of the way in (seen from above, x to the right and z down): left of +x is −z.
+  const across = alongX ? -sign * hand : sign * hand;
+  const [A, B] = kind === 'spiral' ? [run + 2 * w, run + 2 * w] : [run + 2 * w, 2 * w + CAGE.divider];
+  const toWorld = (a0: number, a1: number, b0: number, b1: number): Rect => {
+    // From the outer face of the wall: the wall, then the inside; b from the middle of the way in (w/2).
+    const [p, q] = [sign * a0, sign * a1];
+    const [r, s] = [across * (b0 - w / 2), across * (b1 - w / 2)];
+    const [x0, x1] = alongX ? [stairs.x + p, stairs.x + q] : [stairs.x + r, stairs.x + s];
+    const [z0, z1] = alongX ? [stairs.z + r, stairs.z + s] : [stairs.z + p, stairs.z + q];
+    return { x: round(Math.min(x0, x1)), z: round(Math.min(z0, z1)), width: round(Math.abs(x1 - x0)), depth: round(Math.abs(z1 - z0)) };
+  };
+  // Inside coordinates start after the wall.
+  const box = (a0: number, a1: number, b0: number, b1: number) => toWorld(t + a0, t + a1, b0, b1);
+  const way = (local: '+a' | '-a' | '+b' | '-b'): CageFlight['slope'] => {
+    const axisA = alongX ? 'x' : 'z';
+    const axisB = alongX ? 'z' : 'x';
+    if (local === '+a' || local === '-a') return `${(local === '+a' ? sign : -sign) > 0 ? '+' : '-'}${axisA}` as CageFlight['slope'];
+    return `${(local === '+b' ? across : -across) > 0 ? '+' : '-'}${axisB}` as CageFlight['slope'];
+  };
+  const flights: CageFlight[] = [];
+  const landings: CageLanding[] = [];
+  let core: Rect;
+  let exit: Rect;
+  let top: readonly [number, number];
+  if (kind === 'spiral') {
+    // Corners C0 (the way in), C1, C2, C3; flights along the four sides between them.
+    const corners = [box(0, w, 0, w), box(A - w, A, 0, w), box(A - w, A, B - w, B), box(0, w, B - w, B)];
+    const sides = [
+      { rect: box(w, A - w, 0, w), slope: way('+a') }, { rect: box(A - w, A, w, B - w), slope: way('+b') },
+      { rect: box(w, A - w, B - w, B), slope: way('-a') }, { rect: box(0, w, w, B - w), slope: way('-b') },
+    ];
+    for (let index = 0; index < count; index++) {
+      flights.push({ ...sides[index % 4]!, bottom: round(index * step), rise: round(step) });
+      landings.push({ rect: corners[(index + 1) % 4]!, top: round((index + 1) * step) });
+    }
+    core = box(w, A - w, w, B - w);
+    // The way out: back over the way in, on the storey above.
+    exit = toWorld(0, t, 0, w);
+    top = centre(toWorld(-0.3, -0.29, 0, w));
+  } else {
+    // Lane 0 (the way in) and lane 1, a divider between them; landings across both lanes at each end.
+    const lanes = [[0, w], [w + CAGE.divider, B]] as const;
+    for (let index = 0; index < count; index++) {
+      const [b0, b1] = lanes[index % 2]!;
+      const forth = index % 2 === 0;
+      flights.push({ rect: box(w, A - w, b0, b1), slope: way(forth ? '+a' : '-a'), bottom: round(index * step), rise: round(step) });
+      landings.push({ rect: forth ? box(A - w, A, 0, B) : box(0, w, 0, B), top: round((index + 1) * step) });
+    }
+    core = box(w, A - w, w, w + CAGE.divider);
+    // The last flight ends at the far end (an odd count) or back at the near end, in its lane.
+    const [b0, b1] = lanes[(count - 1) % 2]!;
+    const far = count % 2 === 1;
+    exit = far ? toWorld(t + A, t + A + t, b0, b1) : toWorld(0, t, b0, b1);
+    top = centre(far ? toWorld(2 * t + A + 0.29, 2 * t + A + 0.3, b0, b1) : toWorld(-0.3, -0.29, b0, b1));
+  }
+  return {
+    kind, rect: toWorld(0, A + 2 * t, -t, B + t), inside: box(0, A, 0, B), flights, landings, core,
+    entrance: toWorld(0, t, 0, w), exit, top,
+  };
+}
+
+const centre = (rect: Rect): readonly [number, number] => [round(rect.x + rect.width / 2), round(rect.z + rect.depth / 2)];
+
+type Box = { readonly rect: Rect; readonly low: number; readonly high: number };
+
+/** One solid entity of several boxes (its colliders, each painted): fewer entities in the level. */
+function boxes(id: string, label: string, color: string, parts: readonly Box[]): Entity {
+  const x0 = Math.min(...parts.map(item => item.rect.x));
+  const z0 = Math.min(...parts.map(item => item.rect.z));
+  const x1 = Math.max(...parts.map(item => item.rect.x + item.rect.width));
+  const z1 = Math.max(...parts.map(item => item.rect.z + item.rect.depth));
+  const y0 = Math.min(...parts.map(item => item.low));
+  const y1 = Math.max(...parts.map(item => item.high));
+  const size = [round(x1 - x0), round(y1 - y0), round(z1 - z0)] as const;
+  const part = (value: number, from: number, length: number) => round((value - from) / length);
+  return {
+    id, label, structure: 'wall', solid: true, color, surface: { material: 'brushed-metal', tint: color },
+    position: [round((x0 + x1) / 2), round((y0 + y1) / 2), round((z0 + z1) / 2)], size: [...size],
+    colliders: parts.map(item => ({
+      min: [part(item.rect.x, x0, size[0]), part(item.low, y0, size[1]), part(item.rect.z, z0, size[2])],
+      max: [part(item.rect.x + item.rect.width, x0, size[0]), part(item.high, y0, size[1]), part(item.rect.z + item.rect.depth, z0, size[2])],
+    })),
+  } as Entity;
+}
+
+const same = (a: Rect, b: Rect) => Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.z - b.z) < 1e-6 && Math.abs(a.width - b.width) < 1e-6 && Math.abs(a.depth - b.depth) < 1e-6;
+
+/**
+ * The frame of a stairwell: its walls up to the storey above (less the way in), a rail round its
+ * hole on that storey (less the way out) and its core; a wall the same in both goes up in one box.
+ */
+function frame(shape: CageShape, bottom: number, rise: number): Box[] {
+  const ring = subtractAll([shape.rect], [shape.inside]);
+  const cut = (opening: Rect) => subtractAll(ring, [opening]).filter(item => item.width > 1e-3 && item.depth > 1e-3);
+  const high = bottom + rise + CAGE.rail;
+  const lower = cut(shape.entrance);
+  const upper = cut(shape.exit);
+  const parts: Box[] = [];
+  for (const rect of lower) {
+    if (upper.some(other => same(other, rect))) parts.push({ rect, low: bottom, high });
+    else parts.push({ rect, low: bottom, high: bottom + rise });
+  }
+  for (const rect of upper) if (!lower.some(other => same(other, rect))) parts.push({ rect, low: bottom + rise, high });
+  parts.push({ rect: shape.core, low: bottom, high });
+  return parts;
+}
+
+/**
+ * The entities of a stairwell from `bottom` up `rise` (lot ES-3): its flights (the tank's steps,
+ * open underneath), landings, core or divider, its walls on the storey below (up through the slab)
+ * and a rail of walls round its hole on the storey above, each with its opening.
+ */
+export function cageEntities(stairs: Pick<Stairs, 'id' | 'x' | 'z' | 'direction' | 'steps' | 'turns' | 'hand' | 'belt'>, bottom: number, rise: number): Entity[] {
+  const shape = cageShape(stairs, rise);
+  const id = `plan-stairs-${stairs.id}`;
+  const label = shape.kind === 'spiral' ? 'Cage en spirale' : 'Cage en lacets';
+  const entities: Entity[] = [];
+  shape.flights.forEach((flight, index) => entities.push({
+    id: `${id}-volee-${index + 1}`, label: `Volée ${index + 1} · ${label} ${stairs.id}`, structure: 'floor', solid: false, shape: 'stairs', slope: flight.slope, open: true,
+    color: '#9aa1a6', position: [round(flight.rect.x + flight.rect.width / 2), round(bottom + flight.bottom + flight.rise / 2), round(flight.rect.z + flight.rect.depth / 2)],
+    size: [flight.rect.width, flight.rise, flight.rect.depth],
+    // ES-5: a moving belt up the flight (the engine's conveyor, on a slope), R-01 driving or not.
+    ...(stairs.belt ? { mechanism: { type: 'conveyor', axis: flight.slope[1], speed: flight.slope[0] === '+' ? CAGE.belt : -CAGE.belt, acceleration: 2, on: true } } : {}),
+  } as Entity));
+  // Landings in one entity, the walls, rail and core in another (each box a collider, ES-3).
+  // (12 colliders at most an entity: a spiral of 4 turns takes two.)
+  const landings = shape.landings.map(landing => ({ rect: landing.rect, low: bottom + landing.top - CAGE.landing, high: bottom + landing.top }));
+  for (let from = 0; from < landings.length; from += 12) {
+    entities.push(boxes(`${id}-paliers${from ? `-${from / 12 + 1}` : ''}`, `Paliers · ${label} ${stairs.id}`, '#7d868c', landings.slice(from, from + 12)));
+  }
+  entities.push(boxes(`${id}-murs`, `Murs · ${label} ${stairs.id}`, '#8a949b', frame(shape, bottom, rise)));
+  // Its inside, a zone where R-01 folds up when the level allows it (ES-4: E in front of the way in).
+  entities.push({
+    id: `${id}-zone`, label: `Volume · ${label} ${stairs.id}`, structure: 'trigger', solid: false, color: '#9be15d', mechanism: { type: 'zone', fold: true },
+    position: [round(shape.inside.x + shape.inside.width / 2), round(bottom + (rise + 0.5) / 2), round(shape.inside.z + shape.inside.depth / 2)],
+    size: [shape.inside.width, round(rise + 0.5), shape.inside.depth],
+  } as Entity);
+  return entities;
+}
+
+/** Whether a slab entity lies over a stairwell (to be cut round its inside). */
+export function overCage(entity: Pick<Entity, 'position' | 'size'>, inside: Rect) {
+  const [x, , z] = entity.position;
+  const [w, , d] = entity.size;
+  return intersection({ x: x - w / 2, z: z - d / 2, width: w, depth: d }, inside) !== undefined;
+}

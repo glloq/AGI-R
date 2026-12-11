@@ -39,6 +39,13 @@ test('plan : un étage ajouté au-dessus, dessiné sur le filigrane du rez-de-ch
   await expect(plan).toHaveAttribute('data-plan-tool', 'stairs');
   await page.mouse.click(...at(-2.75, 0));
   await expect(plan).toHaveAttribute('data-plan-stairs', '1');
+  // A stairwell of the tank (ES-3): the same stairs turned into a spiral cage, two turns a storey.
+  await dialog.locator('[data-plan-stairs-steps]').selectOption('spiral');
+  await expect(dialog.getByText('Cage d’escalier du tank', { exact: true })).toBeVisible();
+  await expect(dialog.locator('[data-plan-stairs-turns]')).toHaveValue('2');
+  // ES-5: its flights as moving belts.
+  await dialog.locator('[data-plan-stairs-belt]').check();
+  await expect(dialog.locator('[data-plan-stairs-belt]')).toBeChecked();
   await dialog.getByRole('button', { name: 'Appliquer à la salle en cours' }).click();
   await expect(dialog).toBeHidden();
   // Opened again: the two storeys are there.
