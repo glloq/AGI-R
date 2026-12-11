@@ -50,6 +50,7 @@ export function startRobotMode(settings?: RobotModes): RobotModeId {
 }
 
 /** Why the robot did not take `mode`, as the status line says it. */
-export function robotModeRefusal(mode: RobotModeId, why: 'off' | 'space') {
+export function robotModeRefusal(mode: RobotModeId, why: 'off' | 'space' | 'battery') {
+  if (why === 'battery') return `${robotModeLabels[mode]} : batterie trop faible, R-01 reste replié`;
   return why === 'off' ? `${robotModeLabels[mode]} : interdit dans cette salle` : `${robotModeLabels[mode]} : pas la place de se redresser ici`;
 }

@@ -184,7 +184,8 @@ export class RobotBody {
       return 'overheat';
     }
     if (this.lampHeat <= 0) return undefined;
-    this.lampHeat = Math.max(0, this.lampHeat - seconds * (this.overheated ? LAMP_HEAT.overheatedCooling : LAMP_HEAT.cooling));
+    const rate = this.overheated ? LAMP_HEAT.overheatedCooling : this.lamp ? LAMP_HEAT.litCooling : LAMP_HEAT.cooling;
+    this.lampHeat = Math.max(0, this.lampHeat - seconds * rate);
     if (this.lampHeat > 0) return 'changed';
     if (!this.overheated) return 'changed';
     this.overheated = false;

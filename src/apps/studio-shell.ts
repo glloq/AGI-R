@@ -4,6 +4,7 @@ import { floorPlanMarkup } from './floor-plan-markup';
 import { controlsHelp, preferenceFields, profileField, wirePreferences } from './layout';
 import { icon } from './icons';
 import { tabStep } from './dom';
+import { brightness } from './player-corner';
 
 /**
  * AGI-R Studio layout: one 3D view in the middle, the test tools below. Header (docs/41 § 4.1): the
@@ -119,6 +120,7 @@ ${floorPlanMarkup}
           <option value="eco">Économique</option>
           <option value="fast">Rapide</option>
         </select></label>
+        <label>Luminosité de la vue (jeu testé dans le Lab) <input type="range" min="0.6" max="1.8" step="0.05" data-brightness-pref></label>
         ${preferenceFields}
         <output data-load-details></output>
         <form method="dialog"><button>Fermer</button></form>
@@ -150,7 +152,7 @@ ${floorPlanMarkup}
             <div class="stage-drafts" data-room-drafts role="region" aria-label="Travail non exporté" hidden></div>
             <output data-trace hidden></output>
           </div>
-          <p class="controls" hidden><kbd>ZQSD</kbd> ou flèches · <kbd>A</kbd> Vue du robot · Glisser pour tourner la vue (vers le haut : regarder le plafond) · Molette pour l’éloigner · <kbd>E</kbd> Interagir ou ouvrir le panneau · <kbd>Tab</kbd> Cible suivante · <kbd>P</kbd> Projeter · <kbd>G</kbd> Saisir · <kbd>F</kbd> ou clic droit : Lampe · <kbd>&amp;</kbd>/<kbd>é</kbd> Tête. En édition : outils à droite de la vue, réglages et actions au-dessus, <kbd>R</kbd> tourner ; vue : glisser dans le vide ou clic molette pour tourner, clic droit ou <kbd>ZQSD</kbd> pour déplacer, cube de vue en bas à droite.</p>
+          <p class="controls" hidden><kbd>ZQSD</kbd> ou flèches · <kbd>A</kbd> Vue du robot · Glisser pour tourner la vue (vers le haut : regarder le plafond) · Molette pour l’éloigner · <kbd>E</kbd> Interagir ou ouvrir le panneau · <kbd>Tab</kbd> Cible suivante · <kbd>P</kbd> Projeter · <kbd>G</kbd> Saisir · <kbd>F</kbd> ou clic droit : Lampe (maintenu : boost) · <kbd>H</kbd>/<kbd>B</kbd> Tête. En édition : outils à droite de la vue, réglages et actions au-dessus, <kbd>R</kbd> tourner ; vue : glisser dans le vide ou clic molette pour tourner, clic droit ou <kbd>ZQSD</kbd> pour déplacer, cube de vue en bas à droite.</p>
         </div>
         <div class="studio-splitter" data-splitter="right" role="separator" aria-orientation="vertical" aria-label="Largeur de l’inspecteur" tabindex="0"></div>
         <aside class="panel studio-right" data-panel="right" aria-label="Inspecteur">
@@ -253,6 +255,12 @@ ${floorPlanMarkup}
   const ateliers = new MutationObserver(() => build.setAttribute('aria-pressed', String(!pressed())));
   for (const other of others) ateliers.observe(other, { attributes: true, attributeFilter: ['aria-pressed'] });
   wirePreferences(host);
+  const light = host.querySelector<HTMLInputElement>('[data-brightness-pref]')!;
+  light.value = String(brightness());
+  light.oninput = () => {
+    brightness(Number(light.value));
+    window.dispatchEvent(new Event('agi-brightness'));
+  };
   shell.dataset.mode = 'play';
   return host.querySelector<HTMLElement>('.stage')!;
 }

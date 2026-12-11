@@ -30,10 +30,11 @@ export const BOOST_LAMP_POWER: LampPower = 1;
 /**
  * Heat of the boost (HJ-1): it rises one second per second of boost; at `limit` the lamp
  * overheats, switches itself off and cannot be lit again before it has cooled down completely
- * (`overheatedCooling` per second, 15 s from the limit). Out of boost, the heat goes down at
- * `cooling` per second (twice slower than it rises), so a boost run again at once is shorter.
+ * (`overheatedCooling` per second, 15 s from the limit). Out of boost it cools at `cooling` per
+ * second when the lamp is off, and 2.5 times slower when it stays lit at 4 m (`litCooling`,
+ * greg 2026-12-11): a boost run again soon is shorter, less so after switching the lamp off.
  */
-export const LAMP_HEAT = { limit: 10, cooling: 0.5, overheatedCooling: 10 / 15 } as const;
+export const LAMP_HEAT = { limit: 10, cooling: 1, litCooling: 0.4, overheatedCooling: 10 / 15 } as const;
 
 /** A power by its number; an unknown one (the « forte » of older saves) is the normal beam. */
 export const lampPower = (power: number | undefined) => LAMP_POWERS[power ?? DEFAULT_LAMP_POWER] ?? LAMP_POWERS[DEFAULT_LAMP_POWER];

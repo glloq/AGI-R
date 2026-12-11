@@ -34,7 +34,7 @@ export function mountRobotModeHud(host: HTMLElement, pick: (mode: RobotModeId) =
     const state = Object.assign(document.createElement('span'), { className: 'capability-tip-state' });
     tip.append(
       Object.assign(document.createElement('b'), { textContent: descriptor.label }), state,
-      Object.assign(document.createElement('span'), { className: 'capability-tip-keys', textContent: `Touche : ${ROBOT_MODE_KEYS}` }),
+      Object.assign(document.createElement('span'), { className: 'capability-tip-keys', textContent: `Touche : ${robotModeCatalog.indexOf(descriptor) + 1} (${ROBOT_MODE_KEYS})` }),
     );
     button.append(capabilityGlyph(descriptor.glyph, 'capability-glyph'), tip);
     group.append(button);

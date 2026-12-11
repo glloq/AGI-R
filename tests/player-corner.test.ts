@@ -2,19 +2,22 @@ import { expect, test } from 'vitest';
 import { commandColumns, type CommandPresence } from '../src/apps/player-settings';
 import type { CapabilityId } from '../src/content/level-settings';
 
-const labels = (columns: ReturnType<typeof commandColumns>) => columns.map(column => column.rows.map(row => `${row.label}${row.locked ? ' (grisé)' : ''}`));
+const labels = (columns: ReturnType<typeof commandColumns>) => columns.map(column => column.rows.map(row => `${row.label} ${row.keys.join('')}`.trim()));
 
-test('aide du robot (HJ-2) : trois colonnes, seulement ce que R-01 a dans la salle, grisé ce qui n’est pas encore là', () => {
-  const states: Partial<Record<CapabilityId, CommandPresence>> = { lamp: 'ready', jump: 'ready', gripper: 'locked', camera: 'hidden', zoom: 'hidden', projector: 'hidden', notebook: 'hidden' };
-  const columns = commandColumns({ presence: id => states[id] ?? 'hidden', modes: false, neck: true });
+test('aide du robot (HJ-2, HJ-3) : trois colonnes, seulement ce que le niveau donne à R-01 maintenant', () => {
+  const states: Partial<Record<CapabilityId, CommandPresence>> = { lamp: 'ready', jump: 'ready', gripper: 'locked', camera: 'hidden', notebook: 'ready' };
+  const columns = commandColumns({ presence: id => states[id] ?? 'hidden', modes: ['tall'], neck: true, turn: true, lean: false });
   expect(columns.map(column => column.title)).toEqual(['Se déplacer', 'Agir', 'Tête et vue']);
   expect(labels(columns)).toEqual([
-    ['Avancer, pivoter', 'Petit saut', 'Regarder autour', 'Distance de la vue'],
-    ['Interagir, ouvrir', 'Cible suivante', 'Saisir, poser (grisé)', 'Tourner l’objet (grisé)', 'Lampe', 'Boost de la lampe (10 s)'],
-    ['Vue du robot', 'Monter, baisser la tête', 'Tourner la tête', 'Pencher la tête'],
+    ['Avancer, pivoter ZQSD', 'Petit saut Espace', 'Regarder autour', 'Distance de la vue'],
+    ['Interagir, ouvrir E', 'Cible suivante Tab', 'Lampe F', 'Boost 8 m (10 s) F', 'Carnet M'],
+    ['Vue du robot A', 'Monter, baisser la tête HB', 'Tourner la tête de 45° VN'],
   ]);
-  // Compact folded (no neck) with several modes: no head rows, « Changer de forme » listed.
-  const folded = labels(commandColumns({ presence: () => 'ready', modes: true, neck: false }));
-  expect(folded[0]).toContain('Changer de forme');
-  expect(folded[2]).toEqual(['Vue du robot', 'Zoom, jumelles', 'Photo (vue du robot)', 'Projeter la photo']);
+  // No lamp in the level: no lamp line; two modes: their keys only.
+  const other = labels(commandColumns({ presence: () => 'hidden', modes: ['compact', 'humanoid'], neck: false, turn: false, lean: true }));
+  expect(other[1]).toEqual(['Interagir, ouvrir E', 'Cible suivante Tab']);
+  expect(other[0]).toContain('Forme compacte 1');
+  expect(other[0]).toContain('Forme humanoïde 3');
+  expect(other[0]).not.toContain('Forme tank 2');
+  expect(other[2]).toEqual(['Vue du robot A', 'Pencher la tête XC']);
 });

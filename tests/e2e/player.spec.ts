@@ -166,11 +166,11 @@ test('termine la campagne au clavier jusqu’au message final', async ({ page })
   await expect(page.locator('[data-completion]')).toContainText('Complexe R-01 terminé');
   // Le carnet (N) a gardé la question et la réponse du terminal de la chambre forte.
   await canvas.focus();
-  await page.keyboard.press('n');
+  await page.keyboard.press('m');
   const notebook = page.getByRole('dialog', { name: 'Carnet du robot' });
   await expect(notebook).toContainText('Chambre forte');
   await expect(notebook).toContainText('Réponse acceptée : 3');
-  await page.keyboard.press('n');
+  await page.keyboard.press('m');
   await expect(notebook).toBeHidden();
   // Le fusible rapporté de la salle des relais alimente le boîtier de maintenance.
   await goTo(page, 0.35, 0.2);

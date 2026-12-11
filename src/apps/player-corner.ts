@@ -2,6 +2,7 @@ import type { CapabilityId } from '../content/level-settings';
 import { icon } from './icons';
 import type { CommandPresence, Quality } from './player-settings';
 import type { World } from '../runtime/world';
+import type { RobotModeId } from '../content/robot-modes';
 
 export type { CommandPresence, Quality } from './player-settings';
 
@@ -13,7 +14,7 @@ export type { CommandPresence, Quality } from './player-settings';
  */
 
 const brightnessKey = 'agi-r-brightness';
-/** The player's brightness (exposure of the view, 0.6 to 1.8), kept by the browser; 1 by default. */
+/** The brightness of the view (exposure, 0.6 to 1.8), a setting of the Lab kept by the browser; 1 by default. */
 export function brightness(value?: number): number {
   if (value !== undefined) {
     try { localStorage.setItem(brightnessKey, String(value)); } catch { /* this page only */ }
@@ -27,10 +28,12 @@ export function brightness(value?: number): number {
 export interface CornerSource {
   /** How a capability's command shows (`controlPresence`). */
   presence(id: CapabilityId): CommandPresence;
-  /** More than one robot mode in this room. */
-  readonly modes: boolean;
-  /** The head can rise, turn and lean (not in the folded compact mode). */
+  /** The robot modes the level allows. */
+  readonly modes: readonly RobotModeId[];
+  /** The head can rise (neck), turn and lean in the current mode. */
   readonly neck: boolean;
+  readonly turn: boolean;
+  readonly lean: boolean;
   /** The world, for the battery detail. */
   readonly world: World;
 }
@@ -38,8 +41,6 @@ export interface CornerSource {
 export interface CornerActions {
   /** The quality the page uses now, and a new choice. */
   quality(choice?: Quality): Quality;
-  /** The view's brightness changed. */
-  brightness(value: number): void;
 }
 
 export function mountPlayerCorner(host: HTMLElement, source: () => CornerSource, actions: CornerActions) {
@@ -74,8 +75,32 @@ export function mountPlayerCorner(host: HTMLElement, source: () => CornerSource,
   let panel: HTMLElement | undefined;
   let settings: Awaited<ReturnType<typeof loadSettings>> | undefined;
   const loadSettings = () => import('./player-settings').then(module => module.mountSettingsPanel(corner, source, actions, close));
+  // Charging (greg, 2026-12-11): a big battery in the middle of the view, in every view, while R-01
+  // charges on a station, « Batterie pleine » once full, then it goes.
+  const charge = Object.assign(document.createElement('div'), { className: 'player-charge' });
+  charge.dataset.chargeOverlay = '';
+  charge.setAttribute('role', 'status');
+  charge.hidden = true;
+  const chargeGauge = Object.assign(document.createElement('span'), { className: 'player-charge-gauge' });
+  const chargeFill = document.createElement('b');
+  chargeGauge.append(chargeFill);
+  const chargeText = document.createElement('span');
+  charge.append(chargeGauge, chargeText);
+  let fullTimer: ReturnType<typeof setTimeout> | undefined;
+  function showCharge(state: string, value: number, text: string) {
+    charge.hidden = false;
+    charge.dataset.state = state;
+    chargeFill.style.width = `${Math.max(0, value)}%`;
+    chargeText.textContent = text;
+    // Fading in as the battery empties: faint at 20 %, plain from 10 %.
+    charge.style.opacity = state === 'low' ? String(Math.min(1, 0.3 + (20 - value) / 10 * 0.7)) : '';
+  }
+  // The view as the battery dies (greg, 2026-12-11): black and white from 10 %, bars and blur from 2 % to 0 %.
+  const glitch = Object.assign(document.createElement('div'), { className: 'player-glitch' });
+  glitch.setAttribute('aria-hidden', 'true');
+  let stageShown = '';
   corner.append(battery, gear, detail);
-  host.append(corner);
+  host.append(corner, charge, glitch);
   const open = (pop: HTMLElement, opener: HTMLElement) => {
     const opening = pop.hidden;
     close();
@@ -143,6 +168,30 @@ export function mountPlayerCorner(host: HTMLElement, source: () => CornerSource,
           battery.setAttribute('aria-label', `Batterie ${value} %${charging ? ', en charge' : ''}`);
           battery.title = `Batterie ${value} %${charging ? ' · en charge' : ''}`;
         } else close();
+        // The charge in the middle of the view: shown while charging, « pleine » for 2.5 s at 100 %.
+        if (charging && value >= 0 && value < 100) {
+          clearTimeout(fullTimer);
+          fullTimer = undefined;
+          showCharge('charging', value, `En charge · ${value} %`);
+        } else if (charge.dataset.state === 'charging' && !charge.hidden) {
+          showCharge(value >= 100 ? 'full' : 'stopped', value, value >= 100 ? 'Batterie pleine' : `Charge arrêtée · ${value} %`);
+          fullTimer = setTimeout(() => { charge.hidden = true; fullTimer = undefined; charge.dataset.state = ''; }, 2500);
+        } else if (fullTimer === undefined) {
+          // Low battery (greg, 2026-12-11): the same battery fades in under 20 %, blinks from 10 %.
+          if (value >= 0 && value <= 20) showCharge(value <= 10 ? 'critical' : 'low', value, value <= 0 ? 'Batterie vide' : `Batterie faible · ${value} %`);
+          else charge.hidden = true;
+        }
+        written = true;
+      }
+      // Black and white at 10 %, from 2 % the bars and the blur grow to 0 % (by tenths of a percent).
+      const fine = level === undefined ? 1 : level * 100;
+      const dying = fine <= 2 ? Math.round((2 - Math.max(0, fine)) * 5) / 10 : 0;
+      const stage = level === undefined || fine > 10 ? '' : fine > 2 ? 'bw' : `dying:${dying}`;
+      if (stage !== stageShown) {
+        stageShown = stage;
+        if (stage) host.dataset.batteryStage = stage.split(':')[0];
+        else delete host.dataset.batteryStage;
+        host.style.setProperty('--dying', String(dying / 2));
         written = true;
       }
       shownValue = value;
@@ -155,7 +204,11 @@ export function mountPlayerCorner(host: HTMLElement, source: () => CornerSource,
     close,
     dispose() {
       host.ownerDocument.removeEventListener('pointerdown', outside);
+      clearTimeout(fullTimer);
       corner.remove();
+      charge.remove();
+      glitch.remove();
+      delete host.dataset.batteryStage;
       settings?.dispose();
     },
   };

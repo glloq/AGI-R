@@ -128,7 +128,7 @@ test('utilise un indice puis valide une réponse de terminal', async ({ page }) 
   await expect(page.locator('[data-trace]')).toContainText('gate · actif');
   // The notebook (N) kept the question, the unfolded hint and the accepted answer.
   await page.locator('canvas[data-robot-model]').focus();
-  await page.keyboard.press('n');
+  await page.keyboard.press('m');
   const notebook = page.getByRole('dialog', { name: 'Carnet du robot' });
   await expect(notebook).toContainText('commence par');
   await expect(notebook).toContainText('Réponse acceptée : RÉTROACTION');
@@ -418,7 +418,7 @@ test('monte la rampe au clavier puis passe tête baissée sous le linteau', asyn
   await page.keyboard.up('w');
   expect((await robotPosition(page)).z).toBeGreaterThan(at(0, -0.5)[1]);
   for (let i = 0; i < 5; i++) {
-    await page.keyboard.press('Digit2');
+    await page.keyboard.press('b');
     await page.clock.runFor(50);
   }
   await page.clock.runFor(200);

@@ -50,7 +50,7 @@ import type { mountKeyHints } from './key-hints-hud';
 import { mountCapabilityHud } from './capability-hud';
 import { mountRobotModeHud } from './robot-mode-hud';
 import { brightness, mountPlayerCorner, type Quality } from './player-corner';
-import { robotModeRefusal, type RobotModeId } from '../content/robot-modes';
+import { robotModeIds, robotModeRefusal, type RobotModeId } from '../content/robot-modes';
 import { estimateTextureMemory } from '../rendering/texture-memory';
 import { GpuTimer } from '../rendering/gpu-timer';
 import { cueForSignal, resolveCue } from '../audio/cues';
@@ -63,6 +63,10 @@ import { idleDelay } from '../content/level-settings';
 
 /** The status line while the lamp cools down after a boost too long (HJ-1). */
 const OVERHEAT_NOTICE = ' · Lampe en surchauffe : elle refroidit avant de se rallumer';
+/** F or the right button held this long (ms) lights the boost (HJ-3). */
+const LAMP_HOLD = 300;
+/** V and N turn the head by this angle (HJ-3, greg: 45°). */
+const HEAD_TURN_STEP = Math.PI / 4;
 
 // The game preloads the floor lines through the session: the loader stays in the session's chunk.
 export { hasFloorLines, loadFloorLines };
@@ -705,6 +709,34 @@ export function startSession(
   const nextLampPower = () => {
     if (world.can('lamp')) queue.push({ type: 'lamp-power', power: world.body.boosting ? DEFAULT_LAMP_POWER : BOOST_LAMP_POWER });
   };
+  /**
+   * F or the right button (HJ-3, greg 2026-12-11): pressed, the lamp lights at 4 m (or a tap
+   * switches it off); held past `LAMP_HOLD` ms, the boost lights while it is held, and the lamp
+   * goes back to 4 m when it is released.
+   */
+  let lampHold: { timer: ReturnType<typeof setTimeout>; wasOn: boolean; boosted: boolean } | undefined;
+  function lampPress() {
+    if (lampHold) return;
+    const wasOn = world.body.lamp;
+    if (!wasOn) queue.push({ type: 'lamp' });
+    const hold = { wasOn, boosted: false, timer: setTimeout(() => {
+      if (lampHold !== hold || !world.can('lamp') || world.body.overheated) return;
+      hold.boosted = true;
+      queue.push({ type: 'lamp-power', power: BOOST_LAMP_POWER });
+      wake();
+    }, LAMP_HOLD) };
+    lampHold = hold;
+  }
+  function lampRelease() {
+    const hold = lampHold;
+    if (!hold) return;
+    lampHold = undefined;
+    clearTimeout(hold.timer);
+    if (hold.boosted) {
+      if (world.body.boosting) queue.push({ type: 'lamp-power', power: DEFAULT_LAMP_POWER });
+    } else if (hold.wasOn) queue.push({ type: 'lamp' });
+    wake();
+  }
   const capabilityHud = mountCapabilityHud(robotControls, { lamp: () => queue.push({ type: 'lamp' }), lampPower: nextLampPower });
   const capabilities = world.capabilities;
   const stopCapabilities = capabilities.events.subscribe(change => {
@@ -729,7 +761,7 @@ export function startSession(
   const profileSelect = () => host.ownerDocument.querySelector<HTMLSelectElement>('[data-profile]');
   const corner = mountPlayerCorner(host, () => {
     const mode = ROBOT_MODES[world.body.mode];
-    return { presence, modes: world.robotModes.length > 1, neck: mode.neck.min !== mode.neck.max, world };
+    return { presence, modes: world.robotModes, neck: mode.neck.min !== mode.neck.max, turn: mode.aim.yaw > 0, lean: mode.aim.roll > 0, world };
   }, {
     quality(choice?: Quality) {
       const select = profileSelect();
@@ -739,12 +771,10 @@ export function startSession(
       }
       return (select?.value ?? 'normal') as Quality;
     },
-    brightness(value: number) {
-      view.exposure = value;
-      wake();
-    },
   });
   view.exposure = brightness();
+  // « Luminosité de la vue » in the Lab's settings (HJ-3) changes it live.
+  window.addEventListener('agi-brightness', () => { view.exposure = brightness(); wake(); }, { signal });
   expose('capabilities', capabilityHud.describe());
   const fixed = (digits: number, values: readonly number[]) => values.map(value => value.toFixed(digits)).join(',');
   /** Orbit input, bounded by what fits inside the closed room along the new direction. */
@@ -1329,10 +1359,10 @@ export function startSession(
       // The PC keys in the lower corners (robot view): rebuilt only when what they list changes.
       const mode = ROBOT_MODES[world.body.mode];
       const hintSource = {
-        modes: world.robotModes.length > 1, neck: mode.neck.min !== mode.neck.max, turn: mode.aim.yaw > 0, lean: mode.aim.roll > 0,
+        modes: world.robotModes, neck: mode.neck.min !== mode.neck.max, turn: mode.aim.yaw > 0, lean: mode.aim.roll > 0,
         can: (id: CapabilityId) => presence(id) === 'ready', photo: Boolean(pictures.last || pictures.memory),
       };
-      const hintKey = firstPerson ? [hintSource.modes, hintSource.neck, hintSource.turn, hintSource.lean, hintSource.photo, ...(['camera', 'zoom', 'projector', 'lamp', 'gripper', 'notebook'] as const).map(hintSource.can)].map(Number).join('') : '';
+      const hintKey = firstPerson ? [hintSource.modes.join('/'), hintSource.neck, hintSource.turn, hintSource.lean, hintSource.photo, ...(['camera', 'zoom', 'projector', 'lamp', 'gripper', 'notebook'] as const).map(hintSource.can)].map(Number).join('') : '';
       if (firstPerson && !keyHintsHud && !keyHintsLoading) {
         keyHintsLoading = true;
         void import('./key-hints-hud').then(module => {
@@ -1413,11 +1443,12 @@ export function startSession(
   for (const type of ['keydown', 'pointerdown', 'pointermove', 'wheel'] as const) {
     window.addEventListener(type, () => { mood.input(seconds()); wake(); }, { signal, passive: true, capture: true });
   }
-  window.addEventListener('blur', () => { pressed.clear(); world.stopDrive(); charging = undefined; }, { signal });
+  window.addEventListener('blur', () => { pressed.clear(); world.stopDrive(); charging = undefined; lampRelease(); }, { signal });
   window.addEventListener('keyup', event => {
     const key = controlKey(event);
     pressed.delete(key);
     if (key === ' ') releaseJump();
+    if (key === 'f') lampRelease();
   }, { signal });
   window.addEventListener('keydown', event => {
     if (event.target !== document.body && event.target !== canvas) return;
@@ -1480,18 +1511,20 @@ export function startSession(
       else if (binoculars) zoom = clamp(zoom + delta, 12, 38);
       else turnOrbit({ distance: delta / 12 });
     }
-    if (key === '&') queue.push({ type: 'head', direction: 1 });
-    if (key === 'é') queue.push({ type: 'head', direction: -1 });
-    // The next mode the level allows (ADR 0092); a single mode: nothing to change.
-    if (key === 'm' && !event.repeat && world.robotModes.length > 1) {
-      const modes = world.robotModes;
-      queue.push({ type: 'mode', mode: modes[(modes.indexOf(world.body.mode) + 1) % modes.length]! });
+    // The robot's controls (HJ-3, greg 2026-12-11): 1, 2, 3 above the driving keys choose the
+    // mode (compact, tank, humanoid) the level allows; H and B raise and lower the head; V and N
+    // turn it by 45° to the left and to the right; X and C lean it.
+    const modeKey = ['1', '2', '3'].indexOf(key);
+    if (modeKey >= 0 && !event.repeat) {
+      const mode = robotModeIds[modeKey]!;
+      if (world.robotModes.includes(mode) && mode !== world.body.mode) queue.push({ type: 'mode', mode });
     }
-    if (key === '"') turnHead(-0.12, 0);
-    if (key === "'") turnHead(0.12, 0);
-    // Lean the head left or right (the photo and the projected picture lean with it).
-    if (key === 'c') leanHead(-1);
-    if (key === 'v') leanHead(1);
+    if (key === 'h') queue.push({ type: 'head', direction: 1 });
+    if (key === 'b') queue.push({ type: 'head', direction: -1 });
+    if (key === 'v' && !event.repeat) turnHead(HEAD_TURN_STEP, 0);
+    if (key === 'n' && !event.repeat) turnHead(-HEAD_TURN_STEP, 0);
+    if (key === 'x') leanHead(-1);
+    if (key === 'c') leanHead(1);
     if (key === 'p' && !event.repeat && photo.projected) queue.push({ type: 'projector', toggle: true });
     // Projection angle: wider (larger picture) or narrower, by steps, while a photo is available.
     if ((key === 'pageup' || key === 'pagedown') && photo.projected && !event.defaultPrevented) {
@@ -1517,16 +1550,15 @@ export function startSession(
         else react('reach');
       }
     }
-    if (key === 'f' && !event.repeat) queue.push({ type: 'lamp' });
-    // L: the next power of the head lamp (faible, normale, forte; GR-10): further, and the battery goes faster.
-    if (key === 'l' && !event.repeat) nextLampPower();
+    // F: a tap switches the lamp; held, the boost lights while it is held (HJ-3).
+    if (key === 'f' && !event.repeat) lampPress();
     if (key === ' ') {
       // Space hops (and never scrolls the page while playing); held, it charges a higher jump.
       event.preventDefault();
       if (!event.repeat && !firstPerson && !charging && allowed('jump')) charging = { ticks: 0 };
     }
-    if (key === 'b' && !event.repeat) toggleBinoculars();
-    if (key === 'n' && !event.repeat && !options.editable && (notes.open || allowed('notebook'))) {
+    if (key === 'j' && !event.repeat) toggleBinoculars();
+    if (key === 'm' && !event.repeat && !options.editable && (notes.open || allowed('notebook'))) {
       pressed.clear();
       world.stopDrive();
       notes.toggle();
@@ -1543,6 +1575,11 @@ export function startSession(
     // turns the view around its pivot, whatever the tool or camera style (greg, 2026-12-11), and
     // never chooses anything.
     const pan = editorCamera() && (event.button === 2 || (event.button === 0 && event.shiftKey));
+    // Play: the right button is the lamp, as F (a click switches it, held: the boost, HJ-3).
+    if (event.button === 2 && !editorCamera()) {
+      lampPress();
+      return;
+    }
     const middle = event.button === 1;
     if (event.button !== 0 && !pan && !middle) return;
     event.preventDefault();
@@ -1606,13 +1643,10 @@ export function startSession(
     if (focusPanel.entity?.id !== hit.entity.id && terminalUi?.entity?.id !== hit.entity.id) activate(hit.entity);
   }, { signal });
   canvas.addEventListener('lostpointercapture', () => { drag = undefined; }, { signal });
-  // Right click in play: the robot lamp, as F (refused with its reason when the level forbids it
-  // or a floppy must grant it first). It moves nothing else: no camera, no binoculars (B).
-  canvas.addEventListener('contextmenu', event => {
-    event.preventDefault();
-    if (editorCamera()) return;
-    queue.push({ type: 'lamp' });
-  }, { signal });
+  // Right button in play: the robot lamp, as F, pressed on `pointerdown` (refused with its reason
+  // when the level forbids it or a floppy must grant it first); no menu of the browser.
+  canvas.addEventListener('contextmenu', event => event.preventDefault(), { signal });
+  window.addEventListener('pointerup', event => { if (event.button === 2) lampRelease(); }, { signal });
   canvas.addEventListener('wheel', event => {
     if (firstPerson) {
       // Robot view: the wheel zooms the lens, anywhere on the view (silent when there is no zoom).

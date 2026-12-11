@@ -55,7 +55,8 @@ test('la batterie se vide en roulant et avec la lampe, puis bloque déplacements
   expect(world.player).toEqual(where);
   expect(world.apply({ type: 'lamp' })).toBe(false);
   const snapshot = world.snapshot();
-  expect(snapshot.body).toEqual({ head: 0, lamp: false, charge: 0, aim: [0, 0, 0] });
+  // Folded into the compact tank on the way down (5 %, greg 2026-12-11).
+  expect(snapshot.body).toEqual({ head: -0.1, lamp: false, charge: 0, aim: [0, 0, 0], mode: 'compact' });
   expect(World.restore(room, snapshot)?.body.empty).toBe(true);
   expect(World.restore(room, { ...snapshot, body: { head: 0, lamp: false, charge: null } })).toBeUndefined();
   expect(new World(shell).body.charge).toBeNull();
@@ -125,14 +126,21 @@ test('lampe (HJ-1) : au bout de 10 s de boost elle surchauffe, s’éteint et ne
   expect(world.body.lamp).toBe(true);
 });
 
-test('lampe (HJ-1) : un boost coupé avant 10 s refroidit deux fois plus lentement, le suivant dure moins', () => {
+test('lampe (HJ-1) : après un boost, elle refroidit 2,5 fois plus lentement allumée à 4 m qu’éteinte ; le boost suivant dure moins', () => {
   const world = new World(lampRoom());
   world.apply({ type: 'lamp-power', power: 1 });
   run(world, 6);
   expect(world.apply({ type: 'lamp-power', power: 0 })).toBe(true);
   expect(world.body.lamp).toBe(true);
-  run(world, 4);
+  run(world, 5);
   expect(world.body.lampHeat).toBeCloseTo(4, 1);
+  const off = new World(lampRoom());
+  off.apply({ type: 'lamp-power', power: 1 });
+  run(off, 6);
+  off.apply({ type: 'lamp' });
+  expect(off.body.lamp).toBe(false);
+  run(off, 2);
+  expect(off.body.lampHeat).toBeCloseTo(4, 1);
   world.apply({ type: 'lamp-power', power: 1 });
   run(world, 5.5);
   expect(world.body.lamp).toBe(true);
@@ -142,4 +150,17 @@ test('lampe (HJ-1) : un boost coupé avant 10 s refroidit deux fois plus lenteme
   const old = World.restore(lampRoom(), { ...JSON.parse(JSON.stringify(new World(lampRoom()).snapshot())), body: { head: 0, lamp: true, charge: 1000, lampPower: 2 } })!;
   expect(old.body.lampPower).toBe(0);
   expect(old.apply({ type: 'lamp-power', power: 3 as 0 })).toBe(false);
+});
+
+test('batterie à 5 % (greg, 2026-12-11) : R-01 se replie en tank compact et ne peut plus se redresser avant de recharger', () => {
+  const world = new World({ ...shell, spawn: [0, 0, 1.5], battery: { capacity: 100, perMetre: 0, perRadian: 0, lampPerSecond: 1, perAction: 0, idlePerSecond: 0 },
+    settings: { robotModes: { allowed: ['tall', 'humanoid'], start: 'tall' } } });
+  world.apply({ type: 'lamp' });
+  run(world, 90);
+  expect(world.body.mode).toBe('tall');
+  run(world, 6);
+  expect(world.body.level).toBeLessThanOrEqual(0.05);
+  expect(world.body.mode).toBe('compact');
+  expect(world.modeRefusal('tall')).toBe('battery');
+  expect(world.apply({ type: 'mode', mode: 'tall' })).toBe(false);
 });

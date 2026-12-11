@@ -4,8 +4,9 @@
 
 - Lampe : 4 m par défaut, boost 8 m (L ou le bouton après la lampe) 10 s au plus, ×6 de batterie ; à 10 s elle surchauffe, s'éteint et ne se rallume qu'après 15 s ; hors boost la chaleur redescend deux fois plus lentement. État sauvegardé (`lampHeat`, `overheated`), anciennes sauvegardes « forte » à 4 m. Aucun changement de schéma de niveau.
 - HUD : batterie et engrenage en haut à droite de la vue (qualité en 3 boutons, luminosité, aide des commandes en grille filtrée par capacités ; panneaux chargés au premier clic) ; capacités en ligne, modes en colonne en haut à gauche ; % de batterie retiré de la ligne d'état ; « Réglages du Lab » (icône curseurs) dans l'en-tête garde les autres préférences.
-- Complexe : batterie de 100 et guide (L, engrenage).
-- Budget du jeu : 403,6 ko mesurés, plafond 402 → 404 ko (tools/bundle-budget.mjs).
+- HJ-3 (greg, 18 h) : touches 1 2 3 modes, H/B tête, V/N 45°, X/C pencher, M carnet, J jumelles, F ou clic droit maintenu = boost (L retiré) ; lampe éteinte refroidit 2,5× plus vite ; touches à l'écran en clavier, filtrées ; plein écran dans l'engrenage, luminosité dans « Réglages du Lab » ; pile au centre pendant la recharge ; batterie faible : fondu < 20 %, noir et blanc 10 %, compact forcé 5 %, barres et flou 2 → 0 %.
+- Complexe : batterie de 100 et guide (F maintenu, engrenage).
+- Budget du jeu : 404,5 ko mesurés, plafond 402 → 405 ko (tools/bundle-budget.mjs).
 - Tests : `npm test` complet vert ; `tests/robot-body.test.ts` (boost, surchauffe, refroidissement, sauvegarde), `tests/player-corner.test.ts` (aide) ; navigateur `lampe-puissance.spec.ts` (réécrit), `hud-joueur.spec.ts` (nouveau).
 
 ## Lot AF-4 : plaques murales, de porte et de bureau (2026-12-11, docs/77)

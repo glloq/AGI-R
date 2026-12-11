@@ -332,7 +332,7 @@ function traced(): RouteData[] {
  * The way: the hall switch opens the corridor. Follow the yellow line. In the server room
  * (raised, dim), the breaker powers the red cable, which opens the boiler room. There (red
  * emergency light, beacon), push the crate onto the plate: the airlock opens. Its terminal wants
- * the code painted in the dark storeroom, reached by the hall's duct (M: fold up), lamp on (F).
+ * the code painted in the dark storeroom, reached by the hall's duct (1: fold up), lamp on (F).
  */
 export function complexeRoom(): Room {
   const built = demoRoom(complexePlan(), 'carte-complexe', 'Complexe', {
@@ -369,7 +369,7 @@ export function complexeRoom(): Room {
         '[E] l’interrupteur ouvre le couloir.',
         'Suivez la ligne jaune.',
         'La réserve n’a pas de porte d’ici :',
-        'le conduit y mène ([M] se replier).',
+        'le conduit y mène ([1] se replier).',
       ], [-4.5, 1.3, 3.92], '-z', 1.9));
       // Corridor (cold neon): extinguisher, exit sign.
       put('kit:fire-extinguisher', 'extincteur', 'Extincteur', [5.6, -0.4]);

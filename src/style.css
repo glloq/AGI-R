@@ -204,14 +204,16 @@ canvas[data-view-mode="robot"] ~ .robot-aim { display: block; }
 .projection-adjust [aria-pressed="true"] { background: #f2b632; color: #10181d; }
 .projection-values { grid-column: 1 / -1; position: static; padding: 0; background: none; color: #e9eef0; font-size: .7rem; text-align: center; }
 /* PC keys of the robot view (docs/69), in the corners the thumbs will take on a phone. */
-.key-hints { position: absolute; bottom: 16px; z-index: 2; display: grid; gap: 4px; margin: 0; padding: 8px 10px; max-width: 46%; list-style: none; border-radius: 10px; background: #0a1015a8; color: #c9d7de; font-size: .74rem; pointer-events: none; }
+.key-hints { position: absolute; bottom: 16px; z-index: 2; display: grid; gap: 4px; margin: 0; padding: 8px 10px; border-radius: 10px; background: #0a1015a8; color: #c9d7de; font-size: .74rem; pointer-events: none; }
 .key-hints-left { left: 16px; }
 .key-hints-right { right: 16px; }
 .key-hints[hidden], body[data-key-hints="off"] .key-hints { display: none; }
-.key-hints li { display: flex; align-items: center; gap: 3px; }
-.key-hints-right li { justify-content: flex-end; }
-.key-hints span { margin-left: 5px; white-space: nowrap; }
-.key-hints kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 4px; border: 1px solid #5d7480; border-bottom-width: 2px; background: #10181d; color: #e9eef0; font: 700 .7rem system-ui, sans-serif; }
+.key-hints p { margin: 0; text-align: right; font-size: .68rem; color: #9fb3bd; }
+/* HJ-3: each cap at its place on the keyboard (staggered rows), its use under it. */
+.key-board { --key: 50px; position: relative; width: calc(var(--cols) * var(--key)); height: calc(var(--rows) * 42px); }
+.key-cap { position: absolute; left: calc(var(--x) * var(--key)); top: calc(var(--y) * 42px); width: calc(var(--key) - 4px); display: grid; justify-items: center; gap: 1px; }
+.key-cap small { font-size: .56rem; line-height: 1; white-space: nowrap; color: #c9d7de; }
+.key-hints kbd { display: inline-grid; place-items: center; width: 24px; height: 22px; border-radius: 4px; border: 1px solid #5d7480; border-bottom-width: 2px; background: #10181d; color: #e9eef0; font: 700 .72rem system-ui, sans-serif; }
 /* In the robot view the corners belong to the keys (and later the thumbs): the status goes to the centre. */
 .stage:has(> canvas[data-view-mode="robot"]) > [data-status] { left: 50%; transform: translateX(-50%); }
 .studio-shell[data-mode="edit"] .stage > .key-hints { display: none !important; }
@@ -1438,13 +1440,35 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .player-brightness input { width: 100%; accent-color: #e8a23a; }
 .player-help-button { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 8px; padding: 8px; }
 .player-help-button svg { width: 18px; height: 18px; }
+/* Charging on a station (greg, 2026-12-11): a big battery in the middle of the view, every view. */
+.player-charge { position: absolute; left: 50%; top: 50%; z-index: 4; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 8px; padding: 14px 20px; border-radius: 12px;
+  color: #7dff6a; background: rgba(4, 14, 8, .72); box-shadow: inset 0 0 0 1px rgba(125, 255, 106, .3); font: 700 .9rem ui-monospace, monospace; text-shadow: 0 0 4px rgba(125, 255, 106, .5); pointer-events: none; }
+.player-charge[hidden] { display: none; }
+.player-charge-gauge { position: relative; width: 84px; height: 38px; padding: 3px; border: 3px solid currentColor; border-radius: 6px; }
+.player-charge-gauge::after { content: ""; position: absolute; right: -9px; top: 10px; width: 6px; height: 12px; border-radius: 0 3px 3px 0; background: currentColor; }
+.player-charge-gauge > b { display: block; height: 100%; background: currentColor; border-radius: 2px; transition: width .4s; }
+.player-charge[data-state="charging"] .player-charge-gauge > b { animation: player-charge-pulse 1.2s ease-in-out infinite; }
+@keyframes player-charge-pulse { 50% { opacity: .55; } }
+.player-charge[data-state="low"], .player-charge[data-state="critical"] { color: #ffb347; box-shadow: inset 0 0 0 1px rgba(255, 179, 71, .4); }
+.player-charge[data-state="critical"] { color: #ff5a4f; animation: player-battery-blink 1s steps(2) infinite; }
+/* The view as the battery dies (greg, 2026-12-11): black and white from 10 %, bars and blur from 2 % (CSS only: no extra draw). */
+.stage[data-battery-stage] > canvas { filter: grayscale(1); }
+.stage[data-battery-stage="dying"] > canvas { filter: grayscale(1) contrast(1.15) blur(calc(var(--dying, 0) * 2.5px)); }
+.player-glitch { position: absolute; inset: 0; z-index: 3; display: none; pointer-events: none; opacity: calc(.25 + var(--dying, 0) * .75);
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .55) 0 3px, transparent 3px 9px), linear-gradient(transparent 40%, rgba(255, 255, 255, .08) 50%, transparent 60%);
+  background-size: 100% 100%, 100% 300%; animation: player-glitch-roll 1.6s linear infinite; }
+.stage[data-battery-stage="dying"] > .player-glitch { display: block; }
+@keyframes player-glitch-roll { to { background-position: 0 0, 0 300%; } }
+@media (prefers-reduced-motion: reduce) { .player-glitch, .player-charge[data-state="critical"] { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .player-charge-gauge > b { animation: none !important; transition: none; } }
+.studio-shell[data-mode="edit"] .stage > :is(.player-charge, .player-glitch) { display: none !important; }
+.studio-shell[data-mode="edit"] .stage > canvas { filter: none !important; }
 /* The robot's commands (HJ-2): three short columns, only what R-01 has here; greyed: not yet usable. */
 .commands-help { width: min(860px, 94vw); }
 .commands-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 4px 24px; }
 .commands-grid h3 { margin: 0 0 4px; font-size: .74rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted, #9bb7ae); }
 .commands-grid p { display: flex; justify-content: space-between; gap: 10px; margin: 0; padding: 4px 0; border-bottom: 1px solid rgba(255, 255, 255, .07); font-size: .86rem; }
 .commands-grid p > span:last-child { white-space: nowrap; color: var(--muted, #9bb7ae); }
-.commands-grid p.locked { opacity: .38; }
 .commands-grid kbd { margin-right: 2px; }
 /* Level settings: the same glyph, as the player will see it at the start. */
 .level-capability-icon { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 4px; background: #041a0b; color: #7dff6a; vertical-align: middle; position: relative; }

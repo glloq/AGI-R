@@ -1,25 +1,29 @@
 import type { CapabilityId } from '../content/level-settings';
+import type { RobotModeId } from '../content/robot-modes';
 import { icon } from './icons';
 import { capsuleRecharges } from '../content/capsule';
 import type { World } from '../runtime/world';
-import { brightness, type CornerActions, type CornerSource } from './player-corner';
+import type { CornerActions, CornerSource } from './player-corner';
 
 /**
- * The panel of the gear (lot HJ-2): the game's quality in three buttons, the brightness, and
+ * The panel of the gear (lot HJ-2): the game's quality in three buttons, full screen, and
  * « Aide », the robot's commands in three short columns. Loaded on the first click on the gear.
+ * The brightness is a setting of the Lab (greg, 2026-12-11), not of the player.
  */
 
 /** How a command shows in the help: usable, greyed (known, not yet usable), or left out. */
 export type CommandPresence = 'ready' | 'locked' | 'hidden';
 
-interface Command { readonly label: string; readonly keys: readonly string[]; readonly also?: string; readonly needs?: CapabilityId }
+interface Command { readonly label: string; readonly keys: readonly string[]; readonly also?: string; readonly needs?: CapabilityId; readonly when?: (source: HelpSource) => boolean }
+type HelpSource = Omit<CornerSource, 'world'>;
+const modeRow = (mode: RobotModeId, label: string, key: string): Command => ({ label, keys: [key], when: source => source.modes.length > 1 && source.modes.includes(mode) });
 
-/** The robot's commands in three short columns (keys read by position: AZERTY shown). */
+/** The robot's commands in three short columns (HJ-3 keys; AZERTY shown, read by position). */
 const COMMANDS: readonly { readonly title: string; readonly rows: readonly Command[] }[] = [
   { title: 'Se déplacer', rows: [
     { label: 'Avancer, pivoter', keys: ['Z', 'Q', 'S', 'D'], also: 'flèches' },
     { label: 'Petit saut', keys: ['Espace'], needs: 'jump' },
-    { label: 'Changer de forme', keys: ['M'], also: 'clic molette' },
+    modeRow('compact', 'Forme compacte', '1'), modeRow('tall', 'Forme tank', '2'), modeRow('humanoid', 'Forme humanoïde', '3'),
     { label: 'Regarder autour', keys: [], also: 'glisser' },
     { label: 'Distance de la vue', keys: [], also: 'molette' },
   ] },
@@ -29,31 +33,25 @@ const COMMANDS: readonly { readonly title: string; readonly rows: readonly Comma
     { label: 'Saisir, poser', keys: ['G'], needs: 'gripper' },
     { label: 'Tourner l’objet', keys: ['R', 'T'], needs: 'gripper' },
     { label: 'Lampe', keys: ['F'], also: 'clic droit', needs: 'lamp' },
-    { label: 'Boost de la lampe (10 s)', keys: ['L'], needs: 'lamp' },
-    { label: 'Carnet', keys: ['N'], needs: 'notebook' },
+    { label: 'Boost 8 m (10 s)', keys: ['F'], also: 'maintenu', needs: 'lamp' },
+    { label: 'Carnet', keys: ['M'], needs: 'notebook' },
   ] },
   { title: 'Tête et vue', rows: [
     { label: 'Vue du robot', keys: ['A'] },
-    { label: 'Monter, baisser la tête', keys: ['1', '2'] },
-    { label: 'Tourner la tête', keys: ['3', '4'] },
-    { label: 'Pencher la tête', keys: ['C', 'V'] },
-    { label: 'Zoom, jumelles', keys: ['+', '−', 'B'], needs: 'zoom' },
+    { label: 'Monter, baisser la tête', keys: ['H', 'B'], when: source => source.neck },
+    { label: 'Tourner la tête de 45°', keys: ['V', 'N'], when: source => source.turn },
+    { label: 'Pencher la tête', keys: ['X', 'C'], when: source => source.lean },
+    { label: 'Zoom, jumelles', keys: ['+', '−', 'J'], needs: 'zoom' },
     { label: 'Photo (vue du robot)', keys: ['E'], needs: 'camera' },
     { label: 'Projeter la photo', keys: ['P'], needs: 'projector' },
   ] },
 ];
 
-/** The help's three columns, for this room: commands of a forbidden capability are left out, those not yet usable greyed. */
-export function commandColumns(source: Omit<CornerSource, 'world'>) {
-  const head = new Set(['Monter, baisser la tête', 'Tourner la tête', 'Pencher la tête']);
+/** The help's three columns, for this room: only what the level gives R-01 now (greg, 2026-12-11). */
+export function commandColumns(source: HelpSource) {
   return COMMANDS.map(column => ({
     title: column.title,
-    rows: column.rows.flatMap(row => {
-      if (row.label === 'Changer de forme' && !source.modes) return [];
-      if (head.has(row.label) && !source.neck) return [];
-      const presence = row.needs ? source.presence(row.needs) : 'ready';
-      return presence === 'hidden' ? [] : [{ ...row, locked: presence === 'locked' }];
-    }),
+    rows: column.rows.filter(row => (!row.needs || source.presence(row.needs) === 'ready') && (!row.when || row.when(source))),
   }));
 }
 
@@ -110,16 +108,28 @@ export function mountSettingsPanel(corner: HTMLElement, source: () => CornerSour
     return choice;
   });
   qualities.append(...qualityButtons);
-  const lightLabel = Object.assign(document.createElement('label'), { className: 'player-brightness' });
-  const light = Object.assign(document.createElement('input'), { type: 'range', min: '0.6', max: '1.8', step: '0.05' });
-  light.dataset.brightness = '';
-  light.value = String(brightness());
-  light.oninput = () => actions.brightness(brightness(Number(light.value)));
-  lightLabel.append(Object.assign(document.createElement('h4'), { textContent: 'Luminosité' }), light);
+  // Full screen (greg, 2026-12-11): the view alone, its HUD included; the same button leaves it.
+  const screen = button('player-help-button player-fullscreen', 'Plein écran');
+  screen.dataset.fullscreen = '';
+  const stage = corner.parentElement;
+  const showScreen = () => {
+    const on = Boolean(document.fullscreenElement);
+    screen.innerHTML = `${icon('fit')}<span>${on ? 'Quitter le plein écran' : 'Plein écran'}</span>`;
+    screen.setAttribute('aria-label', on ? 'Quitter le plein écran' : 'Plein écran');
+    screen.setAttribute('aria-pressed', String(on));
+  };
+  screen.hidden = !stage?.requestFullscreen;
+  screen.onclick = () => {
+    close();
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+    else void stage?.requestFullscreen().catch(() => undefined);
+  };
+  document.addEventListener('fullscreenchange', showScreen);
+  showScreen();
   const helpButton = button('player-help-button', 'Aide : commandes du robot');
   helpButton.dataset.commandsHelp = '';
   helpButton.innerHTML = `${icon('help')}<span>Aide : commandes du robot</span>`;
-  panel.append(Object.assign(document.createElement('h4'), { textContent: 'Qualité du jeu' }), qualities, lightLabel, helpButton);
+  panel.append(Object.assign(document.createElement('h4'), { textContent: 'Qualité du jeu' }), qualities, screen, helpButton);
   // The help: three columns of the commands R-01 has here, written when it opens.
   const help = Object.assign(document.createElement('dialog'), { className: 'studio-modal commands-help' });
   help.dataset.commandsDialog = '';
@@ -128,8 +138,8 @@ export function mountSettingsPanel(corner: HTMLElement, source: () => CornerSour
     close();
     const columns = commandColumns(source());
     help.innerHTML = `<h2>Commandes du robot</h2><div class="commands-grid">${columns.map(column => `<section><h3>${column.title}</h3>${column.rows.map(row =>
-      `<p${row.locked ? ' class="locked" title="Pas encore disponible"' : ''}><span>${row.label}</span><span>${row.keys.map(key => `<kbd>${key}</kbd>`).join('')}${row.also ? ` ${row.also}` : ''}</span></p>`).join('')}</section>`).join('')}</div>
-      <p class="hint">${columns.some(column => column.rows.some(row => row.locked)) ? 'Grisé : pas encore disponible. ' : ''}Touches lues par position (QWERTY : W A S D).</p><form method="dialog"><button>Fermer</button></form>`;
+      `<p><span>${row.label}</span><span>${row.keys.map(key => `<kbd>${key}</kbd>`).join('')}${row.also ? ` ${row.also}` : ''}</span></p>`).join('')}</section>`).join('')}</div>
+      <p class="hint">Seulement ce que R-01 sait faire ici. Touches lues par position (QWERTY : W A S D).</p><form method="dialog"><button>Fermer</button></form>`;
     help.showModal();
   };
   corner.append(panel);
@@ -139,6 +149,10 @@ export function mountSettingsPanel(corner: HTMLElement, source: () => CornerSour
     batteryLines,
     /** The panel opens: the quality the page uses now. */
     show() { showQuality(actions.quality()); },
-    dispose() { panel.remove(); help.remove(); },
+    dispose() {
+      document.removeEventListener('fullscreenchange', showScreen);
+      panel.remove();
+      help.remove();
+    },
   };
 }

@@ -17,16 +17,18 @@ test('jeu : trois modes en haut à gauche, M et clic, poutre basse, vue robot br
   const stage = (await page.locator('.stage').boundingBox())!;
   const area = (await modes.boundingBox())!;
   expect(area.x - stage.x).toBeLessThan(40);
-  expect(area.y - stage.y).toBeLessThan(40);
+  // HJ-2: the modes in a column under the capabilities' row.
+  expect(area.y - stage.y).toBeLessThan(100);
+  expect(area.height).toBeGreaterThan(area.width);
   const box = (await modes.locator('[data-robot-mode="compact"] .capability-glyph').boundingBox())!;
   expect(box.width).toBeGreaterThanOrEqual(28);
   expect(box.width).toBeLessThanOrEqual(32);
   await modes.locator('[data-robot-mode="humanoid"]').hover();
-  await expect(modes.locator('[data-robot-mode="humanoid"] .capability-tip')).toHaveText(/Humanoïde.*Disponible.*Touche : M/);
+  await expect(modes.locator('[data-robot-mode="humanoid"] .capability-tip')).toHaveText(/Humanoïde.*Disponible.*Touche : 3/);
 
-  // M: the next mode; the head rises to table height.
+  // 3: the humanoid (HJ-3); the head rises to table height.
   await canvas.focus();
-  await page.keyboard.press('m');
+  await page.keyboard.press('Digit3');
   await expect(canvas).toHaveAttribute('data-robot-modes', 'compact tall humanoid:active');
   await expect(canvas).toHaveAttribute('data-head-height', '0.42');
   // A click: compact, the head in the chassis; the canvas keeps the keyboard.
@@ -41,8 +43,7 @@ test('jeu : trois modes en haut à gauche, M et clic, poutre basse, vue robot br
   await page.keyboard.press('KeyQ');
   await page.waitForTimeout(200);
   await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
-  await page.keyboard.press('Digit4');
-  await page.keyboard.press('Digit4');
+  await page.keyboard.press('v');
   await expect(canvas).toHaveAttribute('data-head-yaw', '0.21');
 
   // Under the beam, standing up is refused, and the status line says why.
@@ -57,7 +58,7 @@ test('jeu : trois modes en haut à gauche, M et clic, poutre basse, vue robot br
   }
   // Under the beam: 20 cm deep plus the robot's 20 cm radius on each side.
   expect(Math.abs(await depth())).toBeLessThan(0.3);
-  await page.keyboard.press('m');
+  await page.keyboard.press('Digit2');
   await expect(page.locator('[data-status]')).toContainText('Tank debout : pas la place de se redresser ici');
   await expect(canvas).toHaveAttribute('data-robot-modes', 'compact:active tall humanoid');
 });
@@ -98,7 +99,7 @@ test('jeu : le clic molette replie R-01 en tank compact, le suivant lui rend son
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await expect(canvas).toHaveAttribute('data-robot-modes', 'compact tall:active humanoid');
   await canvas.focus();
-  await page.keyboard.press('m');
+  await page.keyboard.press('Digit3');
   await expect(canvas).toHaveAttribute('data-robot-modes', 'compact tall humanoid:active');
   const box = (await canvas.boundingBox())!;
   const x = box.x + box.width / 2;

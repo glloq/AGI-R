@@ -143,6 +143,8 @@ export const GHOST_MESSAGE = 'Code d’une ancienne installation du complexe : i
 /** Explicit console operations of the focus panel (E alone chains them, see `useConsole`). */
 export type ConsoleOp = 'power-on' | 'power-off' | 'eject' | 'insert';
 /** Actions that cost no battery: the head, the lamp switch, the camera and the projector. */
+/** Battery level at which R-01 is folded into the compact tank (greg, 2026-12-11). */
+export const LOW_BATTERY_FOLD = 0.05;
 const FREE_ACTIONS: ReadonlySet<WorldAction['type']> = new Set(['head', 'lamp', 'lamp-power', 'read-photo', 'aim', 'photo', 'memorize', 'photo-undo', 'projector', 'terminal']);
 
 
@@ -1042,7 +1044,11 @@ export class World {
     if (state.routeWaits && !Object.keys(state.routeWaits).every(id => this.routes.some(entity => entity.id === id))) return false;
     this.routeWaits.clear();
     for (const [id, seconds] of Object.entries(state.routeWaits ?? {})) this.routeWaits.set(id, seconds);
-    if (!this.robotModes.includes(state.body.mode ?? DEFAULT_ROBOT_MODE)) return false;
+    // A mode the level allows, or the compact tank R-01 folds into on a low battery (5 %).
+    const mode = state.body.mode ?? DEFAULT_ROBOT_MODE;
+    const capacity = this.room.battery?.capacity;
+    const low = capacity !== undefined && state.body.charge !== null && state.body.charge <= capacity * LOW_BATTERY_FOLD;
+    if (!this.robotModes.includes(mode) && !(low && mode === 'compact')) return false;
     if (!this.body.restore(state.body)) return false;
     if (state.reactions && !this.reactions) return false;
     if (this.reactions && !this.reactions.restore(state.reactions)) return false;
@@ -2470,6 +2476,13 @@ export class World {
       const turned = Math.abs(Math.atan2(Math.sin(this.heading - heading), Math.cos(this.heading - heading)));
       this.body.spend(Math.hypot(this.player[0] - x, this.player[2] - z) * battery.perMetre + turned * battery.perRadian +
         (this.body.lamp ? battery.lampPerSecond * lampPower(this.body.lampPower).use * seconds : 0) + battery.idlePerSecond * seconds);
+      if (this.lowBatteryFold && this.body.mode !== 'compact') {
+        this.body.mode = 'compact';
+        this.body.head = ROBOT_MODES.compact.neck.rest;
+        this.body.aim = clampAimFor('compact', this.body.aim);
+        this.foldedFrom = undefined;
+        this.changes++;
+      }
       if (this.body.empty) {
         this.body.lamp = false;
         this.traction.stop();
@@ -2486,7 +2499,8 @@ export class World {
    * Why the robot cannot take `mode` now (ADR 0092): `off`, the level does not allow it; `space`,
    * no room above the robot to rise into it. Undefined: it can (or already has it).
    */
-  modeRefusal(mode: RobotModeId): 'off' | 'space' | undefined {
+  modeRefusal(mode: RobotModeId): 'off' | 'space' | 'battery' | undefined {
+    if (mode !== 'compact' && this.lowBatteryFold) return 'battery';
     if (!this.robotModes.includes(mode)) return 'off';
     return this.fitsNeck(ROBOT_MODES[mode].neck.rest) ? undefined : 'space';
   }
@@ -2506,13 +2520,21 @@ export class World {
    * its limits. Refused when the level does not allow it, or when rising would hit something.
    */
   private switchMode(mode: RobotModeId) {
-    if (mode === this.body.mode) return this.robotModes.includes(mode);
+    if (mode === this.body.mode) return this.robotModes.includes(mode) || (mode === 'compact' && this.lowBatteryFold);
     if (this.modeRefusal(mode)) return false;
     this.body.mode = mode;
     this.body.head = ROBOT_MODES[mode].neck.rest;
     this.body.aim = clampAimFor(mode, this.body.aim);
     this.changes++;
     return true;
+  }
+
+  /**
+   * At 5 % of battery or less (greg, 2026-12-11), R-01 folds up into the compact tank, its head
+   * on the front (the robot view), whatever modes the level allows, and stays so until it charges.
+   */
+  get lowBatteryFold() {
+    return Boolean(this.room.battery) && !this.body.empty && this.body.level <= LOW_BATTERY_FOLD;
   }
 
   /**
