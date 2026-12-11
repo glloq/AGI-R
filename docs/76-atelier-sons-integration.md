@@ -1,6 +1,6 @@
 # 76 — Atelier Sons : audit de la branche et lots d'intégration
 
-Date : 2026-12-10 (audit ; fait depuis : SO-0 en schéma v90, v87 à v89 ayant été prises entre-temps). Branche auditée : `feat/audio-studio-low-resource` (tête `b719ca50`), comparée à `main` (`b772a400`). Aucune ligne de la branche n'a été modifiée pour cet audit.
+Date : 2026-12-10 (audit ; fait depuis : SO-0 en schéma v91, v87 à v90 ayant été prises entre-temps). Branche auditée : `feat/audio-studio-low-resource` (tête `b719ca50`), comparée à `main` (`b772a400`). Aucune ligne de la branche n'a été modifiée pour cet audit.
 
 ## 1. Ce que la branche ajoute
 

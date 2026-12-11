@@ -2,7 +2,7 @@
 
 Date : 2026-12-10. Statut : première tranche du socle audio.
 
-Les anciens contenus utilisent des identifiants de cues dans les signaux, les terminaux, les réactions et les animations. Ces identifiants résolvent une recette interne de couches ordonnées, avec délai, durée et gain. Chaque couche est un oscillateur ou un bruit filtré. La Web Audio API programme les couches sur événement. Le lecteur seul ne change pas le schéma ; les réglages de l'atelier Sons (recettes, variantes, sons des actions, portée, transmission, rôle et décor des sources) entrent au schéma v90 (`toV90`, identité, docs/76).
+Les anciens contenus utilisent des identifiants de cues dans les signaux, les terminaux, les réactions et les animations. Ces identifiants résolvent une recette interne de couches ordonnées, avec délai, durée et gain. Chaque couche est un oscillateur ou un bruit filtré. La Web Audio API programme les couches sur événement. Le lecteur seul ne change pas le schéma ; les réglages de l'atelier Sons (recettes, variantes, sons des actions, portée, transmission, rôle et décor des sources) entrent au schéma v91 (`toV91`, identité, docs/76).
 
 Le lecteur de session possède son contexte, ses deux tampons de bruit déterministes et ses voix. Les tampons sont réutilisés selon la durée à la fréquence du contexte. Les sources et les nœuds de traitement sont déconnectés à la fin de la voix. Le lecteur les arrête explicitement à sa fermeture.
 

@@ -208,6 +208,8 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('teleport'), axis: z.enum(['x', 'z']), direction: z.union([z.literal(1), z.literal(-1)]),
     target: position, turn: int(0, 3),
+    /** A hole into the dark (v90, PL-21): R-01 is « déconnecté », back at its start; `target` is unused. */
+    lost: z.optional(z.literal(true)),
   }),
   /**
    * Block pushed by the robot: by driving into it (it slides ahead), or by one step per press of E
@@ -598,7 +600,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 280, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 90;
+export const ROOM_SCHEMA_VERSION = 91;
 /** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
 export const MAX_LEVEL_PALETTE = 16;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
@@ -753,6 +755,19 @@ export const floorPlanSchema = z.strictObject({
      * rooms; a teleport (`portals[].fromEnd`) may send R-01 back elsewhere from it.
      */
     capped: z.optional(z.tuple([z.boolean(), z.boolean()])),
+    /**
+     * Openings in its roof or floor (v90, PL-21, réponses 190 à 192 de greg) on side `side`, centred
+     * `at` metres from the side's start, `length` long (absent: 60 cm), as wide as its inside.
+     * `top`: a hole in the roof, or a `grate` that shows through and stops R-01. `bottom`: R-01
+     * falls through, into the room when 50 cm or more are free under it (laid high, or upstairs
+     * over a room), else into the dark: to the duct `to` (at `toAt` on its middle line, absent:
+     * halfway along it), or, without `to`, a « déconnexion » that sends R-01 back to its start.
+     */
+    openings: z.optional(z.array(z.strictObject({
+      side: z.int().check(z.minimum(0), z.maximum(14)), at: num(0, 100), face: z.enum(['top', 'bottom']),
+      length: z.optional(num(0.3, 2)), grate: z.optional(z.boolean()),
+      to: z.optional(id), toAt: z.optional(z.tuple([coordinate, coordinate])),
+    })).check(z.maxLength(8))),
   })).check(z.maxLength(8)), []),
   /**
    * Hidden teleports between two ducts (v64, docs/57 § 2.3): R-01 going along `from` is moved, at
