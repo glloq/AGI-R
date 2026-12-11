@@ -8,7 +8,7 @@
 - Complexe : plateforme mobile industrielle (7 cm, R-01 y monte sans sauter) au sud des blocs de saut de la salle de ZIA ; elle part vers l'est quand R-01 monte dessus, remonte de 30 cm vers le nord, attend 2 s après son départ puis revient. Panneau de la salle complété.
 - Budget du jeu : 400,2 ko mesurés, plafond 400 → 401 ko (`tools/bundle-budget.mjs`).
 - **Tests** : unitaires `tests/route.test.ts` (clip et temps, refus du schéma, va-et-vient qui porte R-01 de côté et en hauteur, signal, R-01 dessus, sauvegarde pendant l'attente), `maps` (partie jouée dans Complexe), `mesh-config`, `replay` ; suite unitaire entière (3 865) ; navigateur `construire-plateforme` (fiche Mouvement, points, circuit, trajet en bleu). Suite navigateur complète sur la CI avant fusion.
-- Limites : les points se règlent par nombres dans la fiche (pas encore de poignées à tirer dans la vue) ; un objet posé sur une plateforme mobile n'est pas emporté (R-01 et les caisses le sont).
+- Limites : les points se règlent par nombres dans la fiche (pas encore de poignées à tirer dans la vue) ; seul R-01 est emporté : un objet posé dessus reste en place, et une caisse sur le trajet arrête la plateforme.
 
 ## Lot P-0 : plateforme paramétrique (2026-12-10, docs/73, question 158)
 
