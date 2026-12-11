@@ -13,7 +13,12 @@ describe('Affiches fixes (atlas commun, un seul lot)', () => {
     expect(atlasPoster(poster('b', { clue: true }))).toBe(false);
     expect(atlasPoster(poster('c', { reveal: 'robot-lamp' }))).toBe(false);
     expect(atlasPoster(poster('d', { match: { image: 'img-test', snap: true } }))).toBe(false);
-    expect(atlasPoster(poster('e', { content: 'document', artwork: undefined, document: { title: 'Note', lines: [] } }))).toBe(false);
+    // AF-2 (docs/77) : un papier, un texte ou un symbole simple aussi ; un grand tableau de commande non.
+    expect(atlasPoster(poster('e', { content: 'document', artwork: undefined, document: { title: 'Note', lines: [] } }))).toBe(true);
+    expect(atlasPoster(poster('e2', { content: 'document', artwork: undefined, document: { title: 'Commandes', lines: [], style: 'panel' } }))).toBe(false);
+    expect(atlasPoster(poster('e3', { content: 'text', artwork: undefined, text: 'SORTIE' }))).toBe(true);
+    expect(atlasPoster(poster('e4', { content: 'symbol', artwork: undefined, symbol: 'arrow' }))).toBe(true);
+    expect(atlasPoster(poster('e5', { content: 'text', artwork: undefined, text: 'mdp : 0451', clue: true }))).toBe(false);
     // Une image de la bibliothèque ou importée aussi : l'atlas la réduit à sa taille dans le monde.
     expect(atlasPoster(poster('f', { content: 'texture', artwork: undefined, texture: 'img-poster-agir-cap' }))).toBe(true);
     expect(atlasPoster(poster('g', { content: 'texture', artwork: undefined }))).toBe(false);

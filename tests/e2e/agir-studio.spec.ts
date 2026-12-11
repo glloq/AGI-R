@@ -72,9 +72,10 @@ test('vise une cible avec le spot, place le départ du robot, puis joue la salle
   const box = (await canvas.boundingBox())!;
   await canvas.click({ position: { x: box.width * 0.5, y: box.height * 0.6 } });
   await expect(canvas).not.toHaveAttribute('data-studio-tool', 'aim');
-  // The robot is placed in the scene like an object: its row of the scene tree arms the start.
+  // The robot's row of the scene tree opens its settings; « Placer le départ » arms the start.
   await page.getByRole('tab', { name: 'Arborescence' }).click();
   await page.locator('[data-tree-item="robot"] > .scene-tree-row').click();
+  await page.locator('[data-robot-settings] [data-robot-place]').click();
   await expect(canvas).toHaveAttribute('data-studio-tool', 'spawn');
   await canvas.click({ position: { x: box.width * 0.35, y: box.height * 0.7 } });
   const after = await downloadRoom(page);
