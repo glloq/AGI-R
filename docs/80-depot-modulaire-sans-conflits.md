@@ -70,12 +70,13 @@ de dépôt et de CI ; rien ne s'ajoute à la boucle de rendu.
 
 ### R2 — Pour les vraies conversions, un numéro donné à la fusion (gain fort, coût faible)
 
-- Chaque conversion vit dans son fichier `src/content/migrations/<lot>.ts` (`export default (doc) => …`).
-- L'ordre est une liste texte d'une ligne par migration, `src/content/migrations/ORDER`, déclarée
+- Chaque conversion vit dans son fichier `src/content/migrations/<lot>.ts` (`export default (doc) => …`),
+  rassemblé par `import.meta.glob` dans `room-migrations.ts` (que le jeu ne charge pas).
+- L'ordre est la liste `MIGRATION_ORDER` de `src/content/schema-version.ts`, un id par ligne, déclarée
   `merge=union` dans `.gitattributes` : deux fils qui ajoutent chacun leur ligne à la fin se
   fusionnent sans conflit, dans l'ordre de fusion.
-- `ROOM_SCHEMA_VERSION = 97 + nombre de lignes de ORDER` est calculé (`import.meta.glob` sur le
-  dossier, au build) : personne n'écrit plus de numéro à la main.
+- `ROOM_SCHEMA_VERSION = 98 + MIGRATION_ORDER.length` est calculé : personne n'écrit plus de numéro
+  à la main (réalisé par MD-4).
 - Les fixtures de test restent dans leur version d'origine (elles passent par les migrations au
   chargement, ce qui teste les migrations au passage) ; seuls les niveaux publiés sont régénérés,
   **sur main**, par `npm run game:package` après la fusion.
@@ -175,7 +176,7 @@ de dépôt et de CI ; rien ne s'ajoute à la boucle de rendu.
 | MD-1 | `.gitattributes` (`merge=union` sur STATUS), graphe d'imports hors du dépôt, test « pas de numéro de doc/ADR en double », règles R1/R8/R9 dans AGENTS.md | R1 (règle), R3 (immédiat), R4, R8 | ½ j | non |
 | MD-2 | STATUS en un fichier par lot, archive, STATUS.md court | R3 | ½ j | non |
 | MD-3 | Budget : palier, écart par PR via le cache de main, notes `tools/budget-notes/` | R5 | ½ j | non (CI) |
-| MD-4 | Migrations : dossier `migrations/`, `ORDER` en union, version calculée, test anti-identité, message « fichier plus récent », fixtures non régénérées | R1, R2 | 1 j | non (même résultat) |
+| MD-4 | Migrations : dossier `migrations/`, `MIGRATION_ORDER` en union, version calculée, test anti-identité, message « fichier plus récent » | R1, R2 | 1 j | non (même résultat) |
 | MD-5 | `tests/e2e/ui.ts`, `data-ui` sur la structure du Lab, specs de navigation migrées ; e2e-plan réveille les specs des textes retirés | R6 | 1-2 j | non (Studio) |
 | MD-6 | Catalogue et onglet Outils en auto-découverte (exemple : Plateformes) | R7 | 1 j | non (poids mesuré) |
 | MD-7 | Équipements et panneaux du shell en auto-découverte | R7 | 1-2 j | non (poids mesuré) |

@@ -41,6 +41,7 @@ test('décrit les erreurs de validation en français avec leur chemin', async ()
   const text = describeError(result.error);
   expect(text).toContain('title : valeur trop petite');
   expect(text).toContain('clé inconnue extra');
+  expect(text).toContain('Studio plus récent');
   expect(describeError(new Error('simple'))).toBe('simple');
 });
 
