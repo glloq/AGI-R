@@ -24,13 +24,13 @@ const room = (id: string, label: string, [x, z, width, depth]: Rect, theme: Room
   ...(light ? { light } : {}), ...extra,
 });
 
-/** The six rooms of the ground storey, each in its light mode (EX-1). */
-// Floors (MS-1, docs/78): ZIA's room upstairs shows the jointed plastic mats rising up its walls.
-// The ground storey keeps its theme floors: each new floor is one more material and one more
-// batch drawn, and the corridor and its neighbours are at 100 objects drawn for 100.
+// Floors (MS-1, docs/78): the small green room shows the jointed plastic mats rising up its walls.
+// The other rooms keep their theme floors: each new floor is one more material and one more
+// batch drawn, and the corridor and its neighbours (ZIA's room included) are at 100 objects drawn for 100.
 // Walls (MS-2): the storerooms trade their bricks for board-formed concrete (béton banché), one
 // material for another: nothing more to draw.
 const BOARD_WALLS = { material: 'board-concrete', tint: '#b9b6ae' } as const;
+/** The rooms of the ground storey, each in its light mode (EX-1). */
 const ROOMS = [
   room('accueil', 'Accueil', [-9, -3, 9, 7], 'office', 'warm'),
   room('couloir', 'Couloir technique', [0, -3, 12, 3], 'technical', 'cold'),
@@ -41,13 +41,13 @@ const ROOMS = [
   room('sas', 'Sas de sortie', [6, 0, 6, 4], 'technical', 'warm'),
   // West of the hall (greg's point 308, 2026-12-11): a small dark room and a small room in green light.
   room('sombre', 'Petite pièce sombre', [-12, -3, 3, 3.5], 'storage', 'dark'),
-  room('verte', 'Petite pièce verte', [-12, 0.5, 3, 3.5], 'lab', 'green'),
+  room('verte', 'Petite pièce verte', [-12, 0.5, 3, 3.5], 'lab', 'green', { floor: { material: 'resin', tint: '#9fb4a6' }, skirting: 'cove' }),
 ];
 
 /** Ceiling of ZIA's room: a high storey (greg's point 308). */
 const UPSTAIRS_HEIGHT = 4.5;
 /** The room of the storey above (PL-5): over the hall and a little beyond, lit, high, ZIA's screens, a conveyor, a lift. */
-const UPSTAIRS = room('zia', 'Salle de ZIA', [-9, -3, 11, 7], 'office', 'cold', { storey: 1, height: UPSTAIRS_HEIGHT, floor: { material: 'resin', tint: '#9fb4a6' }, skirting: 'cove' });
+const UPSTAIRS = room('zia', 'Salle de ZIA', [-9, -3, 11, 7], 'office', 'cold', { storey: 1, height: UPSTAIRS_HEIGHT });
 
 /** Code painted on the floor of the dark storeroom, read with the robot's lamp. */
 export const COMPLEXE_CODE = '4127';
@@ -355,12 +355,15 @@ function traced(): RouteData[] {
  * The way: the hall switch opens the corridor. Follow the yellow line. In the server room
  * (raised, dim), the breaker powers the red cable, which opens the boiler room. There (red
  * emergency light, beacon), push the crate onto the plate: the airlock opens. Its terminal wants
- * the code painted in the dark storeroom, reached by the hall's duct (M: fold up), lamp on (F).
+ * the code painted in the dark storeroom, reached by the hall's duct (1: fold up), lamp on (F).
  */
 export function complexeRoom(): Room {
   const built = demoRoom(complexePlan(), 'carte-complexe', 'Complexe', {
     // North of the stairs, by the corridor door: the way to the switch stays straight.
     spawn: [-2, 0, -1.2],
+    // A battery to see the HUD's button and the cost of the lamp's boost (HJ-1, HJ-2): ample for
+    // the whole tour (≈ 20 min of lamp at 4 m; a 10 s boost takes 6 %).
+    battery: { capacity: 100, perMetre: 0.3, perRadian: 0.05, lampPerSecond: 0.1, perAction: 0.5, idlePerSecond: 0 },
     settings: {
       // Jump from the start: the blocks of ZIA's room (lot P-1).
       capabilities: { lamp: 'start', jump: 'start', camera: 'off', projector: 'off', gripper: 'off' },
@@ -390,7 +393,7 @@ export function complexeRoom(): Room {
         'Suivez la ligne jaune.',
         'La réserve : le conduit du mur sud',
         '(est) y mène. Celui de l’ouest est',
-        'un piège. [M] se replier.',
+        'un piège. [1] se replier.',
       ], [-4.5, 1.3, 3.92], '-z', 1.9));
       // Corridor (cold neon): extinguisher, exit sign.
       put('kit:fire-extinguisher', 'extincteur', 'Extincteur', [5.6, -0.4]);

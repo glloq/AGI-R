@@ -51,7 +51,7 @@ test('Complexe montre plusieurs sols de la liste, tous des presets', async () =>
   const floors = complexePlan().rooms.map(room => room.floor.material);
   expect(floors.every(material => floorPreset(material))).toBe(true);
   expect(new Set(floors).size).toBeGreaterThanOrEqual(4);
-  expect(complexePlan().rooms.find(room => room.id === "zia")).toMatchObject({ floor: { material: "resin" }, skirting: "cove" });
+  expect(complexePlan().rooms.find(room => room.id === "verte")).toMatchObject({ floor: { material: "resin" }, skirting: "cove" });
   expect(complexePlan().rooms.filter(room => room.walls.material === "board-concrete").map(room => room.id)).toEqual(["chaufferie", "reserve"]);
 });
 

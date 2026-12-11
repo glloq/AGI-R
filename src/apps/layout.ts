@@ -3,12 +3,12 @@ import { profileRecord, storedProfile, type StoredProfile } from '../core/profil
 /** The game controls, shown in the « Aide » window of every page. */
 export const controlsHelp = `
   <h3>Conduire et regarder</h3>
-  <p><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> ou flèches : avancer, pivoter, reculer dans l’axe du robot (combinez pour braquer) · glisser : tourner ou incliner la vue · molette : distance · <kbd>+</kbd>/<kbd>−</kbd> : zoom · <kbd>B</kbd> : jumelles · <kbd>Espace</kbd> : petit saut (8 cm, avec la marche : un rebord de 15 cm).</p>
+  <p><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> ou flèches : avancer, pivoter, reculer dans l’axe du robot (combinez pour braquer) · <kbd>A</kbd> : vue du robot · glisser : tourner ou incliner la vue · molette : distance · <kbd>+</kbd>/<kbd>−</kbd>, molette ou curseur en vue du robot : zoom · <kbd>Espace</kbd> : petit saut (8 cm, avec la marche : un rebord de 15 cm).</p>
+  <h3>Forme et tête</h3>
+  <p><kbd>1</kbd> compact, <kbd>2</kbd> tank, <kbd>3</kbd> humanoïde (au-dessus des touches de conduite ; clic molette : compact, puis mode d’avant) · <kbd>H</kbd>/<kbd>B</kbd> : monter, baisser la tête · <kbd>V</kbd>/<kbd>N</kbd> (de chaque côté de <kbd>B</kbd>) : tourner la tête de 5° à gauche, à droite ; elle revient droite seule après 45 s sans rien toucher · pencher la tête : boutons sous le cadran de la vue du robot.</p>
   <h3>Agir</h3>
-  <p><kbd>E</kbd> : interagir ou ouvrir le panneau de l’objet (manivelle, levier, terminal, console, lecture) · clic sur un objet proche : même effet · <kbd>Tab</kbd> : cible suivante · <kbd>Échap</kbd> : refermer le panneau · <kbd>G</kbd> : saisir ou poser · <kbd>R</kbd>/<kbd>T</kbd> : tourner l’objet tenu · <kbd>F</kbd> ou clic droit : lampe · clic molette : tank compact, puis mode d’avant · <kbd>N</kbd> : carnet.</p>
-  <h3>Vue du robot et photo</h3>
-  <p><kbd>A</kbd> : vue du robot (cadre photo, <kbd>E</kbd> photographie) · <kbd>P</kbd> : projeter la photo · <kbd>Page↑</kbd>/<kbd>Page↓</kbd> : angle de projection · <kbd>&amp;</kbd>/<kbd>é</kbd> : monter ou baisser la tête · <kbd>&quot;</kbd>/<kbd>'</kbd> : tourner la tête.</p>
-  <p class="hint">Touches lues par position : sur un clavier QWERTY, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> conduit, <kbd>Q</kbd> change de vue et <kbd>1</kbd>–<kbd>4</kbd> règlent la tête.</p>`;
+  <p><kbd>E</kbd> : interagir ou ouvrir le panneau de l’objet (en vue du robot : photographier) · clic sur un objet proche : même effet · <kbd>Tab</kbd> : cible suivante · <kbd>Échap</kbd> : refermer le panneau · <kbd>G</kbd> : saisir ou poser · <kbd>R</kbd>/<kbd>T</kbd> : tourner l’objet tenu · <kbd>F</kbd> ou clic droit : lampe, maintenu : boost 8 m (10 s au plus) · <kbd>M</kbd> : carnet · <kbd>P</kbd> : projeter la photo · <kbd>Page↑</kbd>/<kbd>Page↓</kbd> : angle de projection.</p>
+  <p class="hint">Touches lues par position : sur un clavier QWERTY, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> conduit et <kbd>Q</kbd> change de vue.</p>`;
 
 const metricsKey = 'agi-r-show-metrics';
 

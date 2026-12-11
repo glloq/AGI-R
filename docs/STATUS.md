@@ -12,9 +12,19 @@
 - Schéma v99 : `planFinish` porte `scale`, `rotation`, `roughness`, `metalness`, `emission` (gardés par le plan et donnés aux dalles ; avant, perdus à chaque redessin) ; `rooms[].skirting` accepte `cove`. Migration `toV99` : sols du plan et dalles `plan-floor/sill/step-` hors liste → le plus proche (`content/surface-presets.ts`), images jamais remplacées, coques des conduits intactes.
 - Matières : « Béton » renommé « Dalle béton » ; nouvelle `resin` « Sol siliconé » (tapis plastique jointés, losanges) ; « Panneaux industriels » carrés (un panneau, quatre rivets). Les objets gardent les 25 matières.
 - Plinthes « En remontée du sol (12 cm) » : la finition du sol monte sur le mur (même matériau que le sol : aucun matériau en plus).
-- Complexe : salle de ZIA (étage) en sol siliconé vert d'eau avec remontée ; le rez-de-chaussée garde ses sols (mesuré : un sol de plus = un matériau et un lot dessiné de plus ; couloir et voisines à 100/100 objets dessinés, 34/40 matériaux, 6/6 lampes en « PC modeste »).
+- Complexe : Petite pièce verte en sol siliconé vert d'eau avec remontée (la salle de ZIA, voisine du couloir, mettait celui-ci à 101 objets pour 100) ; le rez-de-chaussée garde ses sols (mesuré : un sol de plus = un matériau et un lot dessiné de plus ; couloir et voisines à 100/100 objets dessinés, 34/40 matériaux, 6/6 lampes en « PC modeste »).
 - Tests : `npm test` entier (3 873, 2 ignorés) vert, lint, typecheck ; `tests/surface-presets.test.ts` (liste, repli, plan → dalle, migration v99, plinthes, Complexe) ; navigateur ciblé `floor-presets` (nouveau), `floor-plan-skirting`, `game-export`, `resource-monitor`, `maps` verts. Suite navigateur complète sur la CI.
 - Limites : le roulement (MS-4) et le relief (MS-5) ne sont que des données ; murs et plafond en MS-2.
+
+## Lots HJ-1 et HJ-2 : lampe à boost et HUD du joueur (2026-12-11, docs/79)
+
+- Lampe : 4 m par défaut, boost 8 m (L ou le bouton après la lampe) 10 s au plus, ×6 de batterie ; à 10 s elle surchauffe, s'éteint et ne se rallume qu'après 15 s ; hors boost la chaleur redescend deux fois plus lentement. État sauvegardé (`lampHeat`, `overheated`), anciennes sauvegardes « forte » à 4 m. Aucun changement de schéma de niveau.
+- HUD : batterie et engrenage en haut à droite de la vue (qualité en 3 boutons, luminosité, aide des commandes en grille filtrée par capacités ; panneaux chargés au premier clic) ; capacités en ligne, modes en colonne en haut à gauche ; % de batterie retiré de la ligne d'état ; « Réglages du Lab » (icône curseurs) dans l'en-tête garde les autres préférences.
+- HJ-3 (greg, 18 h) : touches 1 2 3 modes, H/B tête, V/N 45°, X/C pencher, M carnet, J jumelles, F ou clic droit maintenu = boost (L retiré) ; lampe éteinte refroidit 2,5× plus vite ; touches à l'écran en clavier, filtrées ; plein écran dans l'engrenage, luminosité dans « Réglages du Lab » ; pile au centre pendant la recharge ; batterie faible : fondu < 20 %, noir et blanc 10 %, compact forcé 5 %, barres et flou 2 → 0 %.
+- HJ-4 (réponses 340–343) : V/N 5° par appui, tête recentrée seule après 45 s sans appui ; J et X/C retirés (jumelles = curseur et molette, penché = boutons du cadran) ; tank compact disponible dans tous les niveaux (case grisée dans les réglages du robot).
+- Complexe : batterie de 100 et guide (F maintenu, engrenage) ; la jauge du dos de R-01 perd son boîtier (un objet de moins) pour que Complexe reste dans « PC modeste ».
+- Budget du jeu : 404,5 ko mesurés, plafond 402 → 405 ko (tools/bundle-budget.mjs).
+- Tests : `npm test` complet vert ; `tests/robot-body.test.ts` (boost, surchauffe, refroidissement, sauvegarde), `tests/player-corner.test.ts` (aide) ; navigateur `lampe-puissance.spec.ts` (réécrit), `hud-joueur.spec.ts` (nouveau).
 
 ## Complexe rafraîchie : étage haut, petites pièces, conduits sans lumière, tapis à l'approche (2026-12-11, point 308 de greg)
 

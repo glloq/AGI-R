@@ -20,7 +20,7 @@ test('Lab : le pavillon annonce sa mélodie en sous-titre et le carnet la garde'
   await expect(subtitle).toHaveAttribute('role', 'status');
   await expect(subtitle).toContainText('tapez la mélodie');
   await expect(subtitle.locator('.announcement-tune')).toHaveText('♪ 3 · 1 · 4 · 2');
-  await page.keyboard.press('n');
+  await page.keyboard.press('m');
   const notebook = page.getByRole('dialog', { name: 'Carnet du robot' });
   await expect(notebook).toContainText('Annonce · Pavillon de sonorisation');
   await expect(notebook).toContainText('Notes : 3 1 4 2');

@@ -58,8 +58,9 @@ test('câble de signal : il s’allume en vert avec l’interrupteur, lisible à
   await expect(page.locator('[data-status]')).toContainText('Interrupteur');
   await page.waitForTimeout(400);
   // Green pixels: what the glow adds, counted on the image (a readability test, not game logic).
+  // The 3D view alone: the guide and the HUD drawn over it (the gear is green) stay out of the count.
   const green = async () => {
-    const shot = await canvas.screenshot();
+    const shot = await canvas.screenshot({ style: '* { visibility: hidden !important; } canvas { visibility: visible !important; }' });
     return page.evaluate(async bytes => {
       const image = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: 'image/png' }));
       const context = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
