@@ -4,7 +4,7 @@ import { kitColors } from './asset-kit';
 import { FRAME_SIZES, frameFor } from './opening-frame';
 import { crossStoreyProblems, fallRoofHoles, stairsShape, storeyBelow, withOpeningFalls, storeyCount, storeyElevation, storeyEntities, storeyLabel, storeyPlan, withStairs, withStoreyFalls, withStoreyPortals } from './floor-plan-storeys';
 import { area, bounds, connected, contains, intersection, normalize, subtractAll, type Rect } from './plan-rects';
-import { currentRoomSchema, floorPlanSchema, ROOM_SCHEMA_VERSION, STANDARD_LIGHTING, type Entity, type FloorPlan, type FloorPlanInput, type Room } from './room';
+import { currentRoomSchema, floorPlanSchema, ROOM_LIMITS, ROOM_SCHEMA_VERSION, STANDARD_LIGHTING, type Entity, type FloorPlan, type FloorPlanInput, type Room } from './room';
 
 /**
  * Floor plan → room structure (ADR 0019). Pure: the same plan always gives the same walls,
@@ -27,8 +27,11 @@ type Vec3 = [number, number, number];
 export const SLAB = 0.15;
 /** Outside faces of the walls (never seen from inside a room). */
 export const EXTERIOR: Finish = { material: 'concrete', tint: '#8a9399' };
-/** Structure entities a plan may generate: room for content within the 250 entities of a room. */
-export const MAX_STRUCTURE = 110;
+/**
+ * Structure entities a storey of a plan may generate (greg, answer 320 of 2026-12-11: 110 → 150,
+ * the room's limit having grown from 250 to 280 entities); the content fits in what is left.
+ */
+export const MAX_STRUCTURE = 150;
 
 const EPS = 1e-6;
 /** Tolerance to find the wall a door stands on (m). */
@@ -345,7 +348,7 @@ export function checkFloorPlan(input: FloorPlanInput): string[] {
   });
   if (!problems.length) {
     const count = structureCount(plan, segments);
-    if (count > MAX_STRUCTURE) problems.push(`Plan trop grand : ${count} éléments de structure (${MAX_STRUCTURE} au plus, pour garder de la place au contenu dans les 250 entités d’une salle).`);
+    if (count > MAX_STRUCTURE) problems.push(`Plan trop grand : ${count} éléments de structure (${MAX_STRUCTURE} au plus par étage, pour garder de la place au contenu dans les ${ROOM_LIMITS.entities} objets d’une salle).`);
   }
   return problems;
 }
@@ -629,7 +632,9 @@ function skirtingEntities(plan: FloorPlan, segments: readonly Segment[]): Entity
       const box = { x: minX, z: minZ, width: maxX - minX, depth: maxZ - minZ };
       const fraction = (value: number, from: number, size: number) => Math.min(1, Math.max(0, (value - from) / size));
       entities.push({
-        id: `plan-skirting-${room.id}-${start / 12 + 1}`, label: `Plinthes · ${room.label}`, structure: 'wall', solid: true, castShadow: false,
+        id: `plan-skirting-${room.id}-${start / 12 + 1}`, label: `Plinthes · ${room.label}`, structure: 'wall', solid: true,
+        // A cove casts its shadow like the floor it rises from: same batch as the floor (one draw call less).
+        ...(style.fromFloor ? {} : { castShadow: false }),
         position: [box.x + box.width / 2, base + style.height / 2, box.z + box.depth / 2], size: [box.width, style.height, box.depth],
         ...(style.fromFloor
           ? { color: colourOf(room.floor, '#6f7a80'), surface: finishOf(room.floor) }
