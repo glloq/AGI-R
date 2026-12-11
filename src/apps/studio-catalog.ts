@@ -3,7 +3,6 @@ import { prefabLibrary } from '../content/prefabs';
 import { knownModels } from '../content/model-pieces';
 import { FORM_FAMILIES, formLabel, formShapes } from '../content/forms';
 import type { KitAssetId } from '../content/asset-kit';
-import type { RouteAsset } from '../content/route-presets';
 
 /** Words an author may search for that the element's name does not say (docs/48, U1). */
 const searchAliases: Readonly<Record<string, string>> = { 'ai-console': 'terminal du niveau programmable ordinateur', 'form:box': 'forme paramétrique', 'form:profile-i': 'poutrelle IPN', 'form:gear': 'roue dentée pignon' };
@@ -26,13 +25,12 @@ export const catalogFamilies: readonly { id: string; label: string }[] = [
 ];
 
 /**
- * The three parts of the catalogue (lot C3, docs/58): objects by family, ready-made assemblies,
- * and the routes drawn point by point in the view (markings, cables, pipes).
+ * The parts of the catalogue (lot C3, docs/58): objects by family and ready-made assemblies. The
+ * routes and the other guided tools left for the « Outils » tab (lot OU-1, greg 2026-12-11).
  */
 export const catalogParts = [
   { id: 'objects', label: 'Objets', title: 'Objets du kit, mécanismes et modèles : glisser dans la vue' },
   { id: 'assemblies', label: 'Assemblages', title: 'Assemblages prêts : portes, énigmes, ateliers' },
-  { id: 'routes', label: 'Tracés', title: 'Marquage, électrique, tuyaux, bordures, balisage : un clic par point de passage dans la vue' },
 ] as const;
 export type CatalogPart = (typeof catalogParts)[number]['id'];
 
@@ -99,10 +97,6 @@ export function mountCatalog(root: HTMLElement, actions: {
   add(value: string): void;
   /** The pointer or the keyboard is on an entry (its label and tile), or left it (undefined). */
   hover?(value: string | undefined, label?: string, anchor?: HTMLElement): void;
-  /** A route model chosen in « Tracés »: draw it in the view, point by point (lot C3). */
-  route?(asset: RouteAsset, preset: string): void;
-  /** The « Tracés » part, kept by the route tool (lot TR-5): tool cards, models, routes of the room. */
-  routePanel?(): HTMLElement;
 }) {
   const groups = root.querySelector<HTMLElement>('[data-catalog-groups]')!;
   const search = root.querySelector<HTMLInputElement>('[data-catalog-search]')!;
@@ -152,7 +146,7 @@ export function mountCatalog(root: HTMLElement, actions: {
   const opened = new Set<string>();
   const expanded = new Set<string>();
 
-  /** The part shown (lot C3): objects by family, assemblies, or routes. */
+  /** The part shown (lot C3): objects by family or assemblies. */
   let part: CatalogPart = 'objects';
   const tabs = document.createElement('div');
   tabs.className = 'catalog-parts';
@@ -174,7 +168,6 @@ export function mountCatalog(root: HTMLElement, actions: {
     tabs.append(tab);
   }
   search.closest('label')!.before(tabs);
-  const searchLabel = search.closest('label')!;
 
   const chips = root.querySelector<HTMLElement>('[data-catalog-families]')!;
   for (const item of catalogFamilies) {
@@ -263,29 +256,10 @@ export function mountCatalog(root: HTMLElement, actions: {
     return row;
   }
 
-  /** « Tracés » (lot TR-5, docs/67): the route tool's own panel; without one (tests), a hint. */
-  function renderRoutes() {
-    const panel = actions.routePanel?.();
-    if (panel) {
-      groups.replaceChildren(panel);
-      return;
-    }
-    const hint = document.createElement('p');
-    hint.className = 'hint catalog-route-hint';
-    hint.textContent = 'Passez en « Éditer » pour tracer.';
-    groups.replaceChildren(hint);
-  }
-
   function render() {
     for (const tab of tabs.querySelectorAll<HTMLButtonElement>('[data-catalog-part]')) tab.setAttribute('aria-pressed', String(tab.dataset.catalogPart === part));
     root.dataset.catalogPart = part;
-    searchLabel.hidden = part === 'routes';
     chips.hidden = part !== 'objects';
-    if (part === 'routes') {
-      filters.hidden = true;
-      renderRoutes();
-      return;
-    }
     const names = labels();
     const all = sections();
     const query = normalise(search.value.trim());
@@ -348,7 +322,7 @@ export function mountCatalog(root: HTMLElement, actions: {
   render();
   return {
     refresh: () => render(),
-    /** Shows a part (the route tool was turned on: « Tracés »). */
+    /** Shows a part. */
     showPart(next: CatalogPart) {
       if (part === next) return;
       part = next;

@@ -328,7 +328,7 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .studio-center .stage { height: max(360px, calc(100vh - 104px)); }
 .catalog-assets { width: 100%; justify-content: flex-start; margin: 0 0 6px; font-size: .8rem; }
 /* Parts of the catalogue (lot C3): objects, assemblies, routes. */
-.catalog-parts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin: 2px 0 8px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.catalog-parts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0; margin: 2px 0 8px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
 .catalog-parts button { border: 0; border-radius: 0; padding: 5px 4px; font-size: .8rem; background: transparent; }
 .catalog-parts button + button { border-left: 1px solid var(--line); }
 .catalog-parts button[aria-pressed="true"] { background: #2f6e8a; color: #f2fbff; font-weight: 700; }
@@ -1414,3 +1414,14 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .floor-plan-link { text-align: left; font-size: .78rem; }
 .floor-plan-context [aria-pressed='true'] { background: #d7a464; border-color: #d7a464; color: #10181d; }
 .floor-plan-view + .floor-plan-actions { margin-left: 0; padding-left: 10px; border-left: 1px solid #2c3f4a; }
+
+/* « Outils » tab of the left panel (lot OU-1): named tiles by group, then the tool's panel. */
+.tools-tab [hidden] { display: none !important; }
+.tools-help { margin: 2px 0 6px; font-size: 12px; color: var(--muted); }
+.tools-group h4 { margin: 10px 0 4px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.tools-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
+.tools-tile { display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 58px; margin: 0; padding: 6px 2px; font-size: 11.5px; line-height: 1.15; text-align: center; }
+.tools-tile .route-tool-picture { width: 40px; height: 26px; }
+.tools-tile small { font-size: 10px; color: var(--muted); }
+.tools-soon { opacity: .45; cursor: default; }
+.tools-back { width: 100%; margin: 0 0 8px; font-size: 12px; text-align: left; }

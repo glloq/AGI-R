@@ -1,5 +1,16 @@
 # État du prototype AGI-R
 
+## Lot OU-1 : onglet « Outils » à côté du Catalogue (2026-12-11)
+
+Demande de greg (2026-12-11) ; maquette /mnt/project-files/outils-catalogue/maquette-outils-catalogue.png ; réponses 300 à 307.
+
+- Colonne de gauche de Construire : **Outils | Catalogue | Arborescence**. Outils s'ouvre au premier lancement, puis l'onglet que l'auteur a choisi en dernier (`agi-r-studio-left-tab`, seulement sur un clic ou les flèches de l'auteur, jamais quand un atelier change d'onglet).
+- Accueil d'Outils : tuiles nommées par groupe (`TOOL_GROUPS` dans `apps/route-tool.ts`) : Tracer (marquage, électrique, tuyaux, bordures et rambardes, balisage), Afficher (affiches et papiers, écrans et machines), Sons et surveillance (haut-parleurs, caméras, ambiances sonores « bientôt »), Parcours (plateformes, industrie), Interaction et logique (objets et socles, mini-jeux « bientôt »). Une tuile ouvre le panneau de l'outil (le rail TR-11, rangé dans les mêmes groupes, ses modèles, la liste de la salle) ; « ← Tous les outils » revient aux tuiles. Touche T : bascule sur Outils, panneau ouvert.
+- Catalogue : deux parties, Objets et Assemblages ; tous ses objets restent (réponse 303).
+- Studio seulement, aucun changement de schéma, aucun coût pour le jeu. Code : `apps/tools-tab.ts`, `apps/route-tool.ts`, `apps/studio-shell.ts`, `apps/studio-catalog.ts`.
+- Tests : `npm test` complet vert ; navigateur ciblé : nouveau `outils-onglet.spec.ts` (premier lancement depuis un stockage vide), `construire-catalogue`, `construire-equipements`, `construire-marquage-murs`, `construire-traces(-edition)`, `construire-bordures`, `construire-rambardes`, `construire-electrique`, `construire-sprinklers`, `construire-plateforme`, `zia-ecrans`, `interface`, `animation-editor`, `studio-header` (41 verts). La suite démarre sur le Catalogue (`storageState` de `playwright.config.ts`). Suite complète sur la CI.
+- Suite : OU-2 sous-onglet « En mouvement » du Catalogue, OU-3 assemblage choisi d'un bloc (animé ou non), curseurs de ses actions dans l'inspecteur, bouton « Éditer dans Meshs » (réponse 305 et sa précision).
+
 ## Lot AF-4 : plaques murales, de porte et de bureau (2026-12-11, docs/77)
 
 - Schéma v95 (le numéro qui suit main au moment de fusionner) : `decal.support` = `plate` (plaque épaisse au mur ou sur une porte), `tent` (chevalet de bureau, deux faces écrites) ou `tilted` (plaque inclinée sur socle) ; réponse 243 : les deux plaques de bureau. Chevalet et plaque inclinée refusés à plat (orientation ±y). Migration identité.
