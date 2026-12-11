@@ -5,7 +5,7 @@
 - **Grille et rotation** : une petite case « symbole, valeur, triangle » chacune, la liste s'ouvre au clic.
 - **Infos** (bouton « i ») cache ou montre les infos de la sélection dans la vue (cotes de l'aide au saut) ; **Traits** cache ou montre les liens et la logique, l'aide au saut et les trajets d'animation. Gardés par le navigateur (`agi-r-view-aids`). Test : `construire-infos-traits`.
 - Budget du jeu : 400,4 ko gz (main 400,2), sous le plafond de 401.
-- `meshs-view-tools.spec.ts:128` et `:157` échouent aussi sur `main` (la page `?page=sandbox` n'affiche plus de vue) : hors de ce lot.
+- `meshs-view-tools.spec.ts:128` et `:157` échouent aussi sur `main` (vue de `?page=sandbox` jamais prête) : hors de ce lot.
 
 ## Vue 3D : le clic molette tourne la vue (2026-12-11, demande de greg)
 - Clic molette maintenu dans la vue des salles (Construire, Animer, Automatiser, ZIA) : tourne la caméra autour du pivot, caméra au sol comme caméra libre, quel que soit l'outil (Sélection, Déplacer, Tourner, Échelle) ; un clic molette ne choisit rien. Clic droit et Maj + glisser glissent toujours la vue ; plus de défilement automatique ni de collage du navigateur sur la vue. En jeu, il tourne la vue comme le glisser gauche, sans activer d'objet.
