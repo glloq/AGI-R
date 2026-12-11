@@ -161,9 +161,12 @@ describe('Complexe, carte crash test (étages, conduits, ZIA, tracés)', () => {
     // Stairs for the humanoid, and a stairwell of the tank (ES-3) on moving belts (ES-5).
     expect(plan.stairs.map(stairs => stairs.steps ?? 'robot')).toEqual(['human', 'switchback']);
     expect(room.entities.some(entity => entity.id.startsWith('plan-stairs'))).toBe(true);
-    // Finished (answers 283-286): railings that follow the slope over the void. (A closet under it
-    // would pass the « PC modeste » budget of the corridor: 101 %, measured 2026-12-11.)
-    for (const id of ['rambarde-gauche', 'rambarde-droite']) expect(room.entities.some(entity => entity.id === `plan-stairs-escalier-${id}`), id).toBe(true);
+    // Finished (answers 283-286): a wall on its left (north) side, a railing that follows the slope
+    // over the void on its right. (A second railing, one more form drawn, or a closet under it pass
+    // the « PC modeste » budget of the corridor: 101 %, measured 2026-12-11.)
+    expect(room.entities.some(entity => entity.id.startsWith('plan-stairs-escalier-mur-'))).toBe(true);
+    expect(room.entities.some(entity => entity.id === 'plan-stairs-escalier-rambarde-gauche')).toBe(false);
+    expect(room.entities.some(entity => entity.id === 'plan-stairs-escalier-rambarde-droite')).toBe(true);
     expect(storeyFall(plan, plan.portals.find(portal => portal.id === 'chute-reserve')!)).toBeDefined();
     expect(room.entities.some(entity => entity.id === 'plan-fall-chute-reserve')).toBe(true);
     expect(room.entities.some(entity => entity.id === 'plan-portal-monte-zia')).toBe(true);

@@ -21,6 +21,7 @@ import { routeClip, routeLength } from './route-clips';
 import { meshIssues, meshSchema } from './mesh-config';
 import { physicsIssues, physicsSchema } from './physics-materials';
 import { terminalScenariosSchema, terminalsSchema, validateTerminals } from './terminals';
+import { MIGRATION_ORDER, SCHEMA_BASE_VERSION } from './schema-version';
 
 /** Font families of a text display: system fonts only, nothing downloaded (v94 adds `condensed` and `hand`). */
 export const TEXT_FONTS = ['sans', 'serif', 'mono', 'condensed', 'hand'] as const;
@@ -624,7 +625,8 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 280, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 99;
+/** v98, then one per real conversion of `schema-version.ts`, numbered when its branch merges (docs/80 MD-4). */
+export const ROOM_SCHEMA_VERSION = SCHEMA_BASE_VERSION + MIGRATION_ORDER.length;
 /** Points of a moving platform's route after its own place (v93, lot P-2). */
 export const ROUTE_POINTS = 6;
 /** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
@@ -836,7 +838,7 @@ export const floorPlanSchema = z.strictObject({
     /** Open underneath (v87, lot ES-1): R-01 passes under the flight where it is high enough. */
     open: z.optional(z.boolean()),
     /**
-     * Storey stairs finished (v99, greg 2026-12-11, answers 283-286): each long side (left, right of
+     * Storey stairs finished (greg 2026-12-11, answers 283-286): each long side (left, right of
      * the way up) `auto` (nothing along a wall of the room, a railing over the void), `none`, `rail`
      * or `wall`; a closet underneath with a low door (`closet`); the camera through it (`camera: false`).
      */
@@ -1098,6 +1100,12 @@ export const roomDocumentSchema = z.strictObject({
      * Studio carries its children. Positions stay in world space: the runtime ignores the link.
      */
     parent: z.optional(id),
+    /**
+     * Lot OU-3 (réponse 309), optional field without a version: the assembly of the catalogue this entity was placed with, as
+     * `<prefab>-<n>` (`door-office-1`). The Studio chooses its members together; a double-click
+     * chooses one. Editor only: the runtime ignores it.
+     */
+    assembly: z.optional(id),
     /**
      * Optical bench (v11, lot O6): the entity rides the slider `mount` (a carriage on its rail)
      * and moves with its travel. Not solid, never a slider itself, one level only.

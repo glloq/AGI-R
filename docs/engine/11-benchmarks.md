@@ -6,7 +6,7 @@ Dix outils, tous reproductibles depuis le dépôt. Aucun ne qualifie un matérie
 
 | Outil | Commande | Mesure | Sortie |
 |---|---|---|---|
-| Graphe d'imports | `npm run audit:imports` | modules, imports, cycles, frontières de couches, portée par point d'entrée | `data/import-graph.{json,md}` |
+| Graphe d'imports | `npm run audit:imports` | modules, imports, cycles, frontières de couches, portée par point d'entrée | `data/import-graph.{json,md}` (généré, hors du dépôt) |
 | Simulation | `AGI_R_BENCH_LABEL=<nom> npm run bench:sim` (quelques scènes seulement : `AGI_R_BENCH_ONLY=clé,clé`, sortie facultative dans `AGI_R_BENCH_OUT`) | µs par tick dans 79 salles × 4 modes (repos, conduite, + lampe, + projecteur), µs des requêtes d'une image, octets alloués par tick, **empreinte de l'état final** | `data/sim-bench-<nom>.json` |
 | Rendu | `npm run build && AGI_R_CHROMIUM=… node tools/engine-audit/render-bench.mjs <nom> [--profiles …] [--scenarios …] [--protocol short\|full] [--adaptive]` | B01–B06 par profil : img/s, intervalles, CPU, appels, triangles, programmes liés, contextes, tâches longues, passes hors écran, textures, tas | `data/render-bench-<nom>.json` |
 | Allers-retours de salles | `node tools/engine-audit/room-cycles.mjs <nom> [--trips 50] [--scenes demo,hauteurs] [--profile normal]` | objets WebGL vivants (créations moins destructions), tas après ramasse-miettes, tâches longues de chaque aller-retour | `data/room-cycles-<nom>.json` |

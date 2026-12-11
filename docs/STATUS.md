@@ -1,12 +1,14 @@
 # État du prototype AGI-R
 
-## Escalier d'étage fini : caméra, côtés, main courante, placard (2026-12-11, réponses 283-286, schéma v99)
+> Depuis le lot MD-2 (2026-12-11, docs/80), chaque lot écrit son compte rendu dans son propre fichier de [`docs/status/`](status/README.md) (`AAAA-MM-JJ-<lot>.md`). Ce journal-ci s'arrête là.
 
-- Caméra : les escaliers et rampes l'arrêtent au volume sous leur pente (boîtes en marches, `slopeCameraBoxes`, couche caméra) ; « Collision avec la caméra » dans Config Mesh, « La caméra traverse » dans la fiche de l'escalier (`stairs[].camera: false`).
-- Côtés de la volée (`stairs[].sides`, gauche puis droite) : auto (rien le long d'un mur, rambarde côté vide), rien, rambarde qui suit la pente (forme `stair-rail`, colliders en marches), mur jusqu'à l'étage du dessus. Main courante le long d'un mur, escaliers humains seulement.
-- Dessous : plein, ouvert ou placard (`stairs[].closet`) : panneaux sous la volée, porte basse à battant au bout haut, ouverte par un volume d'approche (`closetLinks`).
-- Complexe (réponse 287) : l'escalier de l'accueil devient humain (l'humanoïde monte, le tank passe par la cage), mode humanoïde autorisé, rambardes qui suivent la pente ; budget PC modeste mesuré à l'export sans dépassement. Un placard y ferait 101 % (porte + panneaux), donc pas sur la carte.
-- Schéma v99 (v94 = AF-3, v95 = AF-4, v96-97 = plateformes, v98 = Complexe rafraîchie). Tests : `tests/slope-camera.test.ts`, `tests/floor-plan-stair-trims.test.ts`, `tests/maps.test.ts`, e2e `floor-plan-storeys`, `game-export`, `maps` en local ; jeu sous le plafond de 402 ko.
+## Lot MD-1 : fusions sans conflits, premières règles (2026-12-11, docs/80, réponses 350-361 « ok partout »)
+
+- `.gitattributes` : `docs/STATUS.md merge=union` (une fusion locale de main garde les deux sections de tête au lieu d'un conflit).
+- `docs/engine/data/import-graph.{json,md}` sortis du dépôt (`.gitignore`) : `npm run audit:imports` les écrit à la demande, `import-graph.mjs --check` (test d'architecture) ne les lit pas. Liens des docs moteur remplacés par la commande.
+- `tests/doc-numbers.test.ts` : pas de numéro en double dans `docs/`, `docs/adr/`, `docs/engine/` (38 et 61 déjà doublés, tolérés).
+- AGENTS.md, partie « Travail en parallèle sans conflits » : numéros réservés par le coordinateur, plus de montée de version du schéma pour un champ optionnel, fusion de main chaque matin en local.
+- **Tests** : typecheck, lint, `npm test` complet (313 fichiers, 3 889 réussis, 2 ignorés). Aucun code du jeu ni du Lab touché : pas de suite navigateur.
 
 ## Lot OU-2 : « En mouvement » dans le Catalogue (2026-12-11, réponse 305)
 
