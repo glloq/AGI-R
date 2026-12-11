@@ -601,7 +601,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 280, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 95;
+export const ROOM_SCHEMA_VERSION = 94;
 /** Points of a moving platform's route after its own place (v93, lot P-2). */
 export const ROUTE_POINTS = 6;
 /** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
@@ -629,7 +629,7 @@ const uvPlacement = z.strictObject({
 const planFinish = z.strictObject({
   material: surfaceId, tint: z.optional(color),
   /**
-   * The settings of the preset (v94, lot MS-1, docs/78), kept by the plan and given to the
+   * The settings of the preset (v94, lots MS-1 and MS-2, docs/78), kept by the plan and given to the
    * slabs it draws: size of the pattern (m per repeat), its quarter turn, roughness, reflection
    * (stored as `metalness`, the field of the objects' surfaces) and light emission.
    */

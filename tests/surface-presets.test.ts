@@ -83,10 +83,10 @@ test('murs (13, dont le béton banché) et plafonds (8) : leurs listes, et le re
   expect(presetMaterial('ceiling', 'tiles')).toBe('ceiling-tiles');
 });
 
-test('migration v95 : murs et plafonds des pièces vers leur preset, faces comprises ; les conduits gardent leur habillage', () => {
+test('migration v94 : murs et plafonds des pièces vers leur preset, faces comprises ; les conduits gardent leur habillage', () => {
   const plan = singleRoomPlan();
   const room = floorPlanRoom({ ...plan, rooms: [{ ...plan.rooms[0]!, walls: { material: 'marble', tint: '#ddeeff' }, ceiling: { material: 'tiles' } }] }, 'mig', 'Migration');
-  const upgraded = roomSchema.parse({ ...room, schemaVersion: 94 });
+  const upgraded = roomSchema.parse({ ...room, schemaVersion: 93 });
   expect(upgraded.floorPlan!.rooms[0]!.walls).toEqual({ material: 'stone', tint: '#ddeeff' });
   expect(upgraded.floorPlan!.rooms[0]!.ceiling.material).toBe('ceiling-tiles');
   const text = JSON.stringify(upgraded.entities.filter(entity => /^plan-(wall|ceiling)-/.test(entity.id)));
