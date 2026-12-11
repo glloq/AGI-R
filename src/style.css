@@ -544,6 +544,13 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .editor-topbar select { flex: none; height: 26px; padding: 0 4px; font-size: .78rem; color: inherit; background: #101c25; border: 1px solid #3d535e; border-radius: 4px; }
 .editor-topbar select:disabled { opacity: .38; }
 .editor-setting { display: inline-flex; align-items: center; gap: 4px; flex: none; color: var(--muted); }
+/* Grid and rotation steps (greg, 2026-12-11): one small box, the symbol, the value and a triangle that opens the list, nothing more. */
+.editor-topbar .editor-setting { gap: 0; height: 26px; padding: 0 0 0 4px; background: #101c25; border: 1px solid #3d535e; border-radius: 4px; cursor: pointer; }
+.editor-topbar .editor-setting:hover { border-color: #8fd0ea; }
+.editor-topbar .editor-setting select { appearance: none; -webkit-appearance: none; field-sizing: content; min-width: 0; height: 24px; margin: 0; padding: 0 12px 0 3px; border: 0; cursor: pointer;
+  font-variant-numeric: tabular-nums; background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 5'%3E%3Cpath d='M0 0h8L4 5z' fill='%23a9bcc6'/%3E%3C/svg%3E") no-repeat right 3px center / 7px 4px; }
+.editor-topbar .editor-setting select:focus-visible { outline: 1px solid #8fd0ea; outline-offset: 1px; }
+.editor-topbar .editor-setting option { background: #101c25; color: #e6eef2; }
 .editor-topbar-sep { flex: none; width: 1px; height: 20px; margin: 0 4px; background: #3d535e; }
 /* Construire's bar holds the view aids too (2026-12-09): narrower separators there only (Meshs folds its bar by width). */
 .editor-topbar:not(.mesh-topbar) .editor-topbar-sep { margin: 0 2px; }
