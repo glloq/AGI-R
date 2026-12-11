@@ -187,7 +187,7 @@ const mechanisms = z.discriminatedUnion('type', [
    * Invisible trigger volume (shown in the editor only): active while the robot is inside. A
    * duct's volume (`duct`, v63) also holds the robot view.
    */
-  z.strictObject({ type: z.literal('zone'), duct: z.optional(z.literal(true)) }),
+  z.strictObject({ type: z.literal('zone'), duct: z.optional(z.literal(true)), fold: z.optional(z.literal(true)) }),
   /**
    * Workshop capsule of R-01 (v74, ADR 0148, docs/66, content/capsule.ts): the crate R-01 starts
    * in (`start`, one per level: closed until the player clicks or drives, then it opens and its
@@ -597,8 +597,8 @@ export function signalOrder(
 }
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
-export const ROOM_LIMITS = { entities: 250, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 89;
+export const ROOM_LIMITS = { entities: 280, links: 150 } as const;
+export const ROOM_SCHEMA_VERSION = 90;
 /** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
 export const MAX_LEVEL_PALETTE = 16;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
@@ -790,6 +790,8 @@ export const floorPlanSchema = z.strictObject({
      */
     turns: z.optional(z.int().check(z.minimum(1), z.maximum(4))),
     hand: z.optional(z.enum(['left', 'right'])),
+    /** ES-5 (v89): the flights of a stairwell are moving belts that carry R-01 up. */
+    belt: z.optional(z.literal(true)),
     /** Open underneath (v87, lot ES-1): R-01 passes under the flight where it is high enough. */
     open: z.optional(z.boolean()),
   })).check(z.maxLength(4)), []),
@@ -824,7 +826,7 @@ export type FloorPlanInput = z.input<typeof floorPlanSchema>;
  * Routes of the level (v55, docs/54 and docs/55): floor lines, cables and pipes. The room checks
  * only their id and profile; the schema of each profile is in `route-schema.ts`, read by the
  * module that draws them and by the Studio, so that it stays out of the game's first download
- * (ADR 0131). Routes are not entities: they use none of the 250 objects of a room.
+ * (ADR 0131). Routes are not entities: they use none of the 280 objects of a room.
  * `bodies` (v61, docs/55 § 8.3): the collision boxes of a solid pipe, computed by the Studio from
  * its points; the game reads them here, the only part of a route it checks.
  */
@@ -1406,8 +1408,9 @@ export const roomDocumentSchema = z.strictObject({
         context.addIssue({ code: 'custom', path: ['entities', index, 'size'], message: 'Escalier trop raide : 60 cm de montée par mètre au maximum.' });
       }
     }
-    if ((shape === 'ramp' || shape === 'stairs') && (solid || mechanism)) {
-      context.addIssue({ code: 'custom', path: ['entities', index], message: 'Une rampe ou un escalier est une surface de marche : ni solide ni mécanisme.' });
+    // A moving belt up a slope (ES-5, v89) is the one mechanism they may carry.
+    if ((shape === 'ramp' || shape === 'stairs') && (solid || (mechanism && mechanism.type !== 'conveyor'))) {
+      context.addIssue({ code: 'custom', path: ['entities', index], message: 'Une rampe ou un escalier est une surface de marche : ni solide ni mécanisme (sauf un tapis roulant).' });
     }
     if (mechanism?.type === 'elevator' && !solid) {
       context.addIssue({ code: 'custom', path: ['entities', index], message: 'Un ascenseur doit être une plateforme solide.' });

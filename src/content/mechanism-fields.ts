@@ -87,7 +87,7 @@ export const mechanismFields: MechanismFields = {
   sum: { operation: { kind: 'choice', label: 'Calcul', options: [['add', 'A + B'], ['subtract', 'A − B'], ['multiply', 'A × B'], ['min', 'Le plus petit'], ['max', 'Le plus grand']] } },
   compare: { mode: custom('Comparateur'), value: custom('Comparateur'), max: custom('Comparateur'), values: custom('Comparateur'), tolerance: custom('Comparateur') },
   plate: {},
-  zone: { duct: custom('Conduit de ventilation') },
+  zone: { duct: custom('Conduit de ventilation'), fold: custom('Cage d’escalier du tank') },
   teleport: { axis: custom('Téléportation'), direction: custom('Téléportation'), target: custom('Téléportation'), turn: custom('Téléportation') },
   capsule: {
     start: { kind: 'toggle', label: 'R-01 démarre dedans', help: 'Le niveau commence dans cette capsule fermée : un clic ou une commande de déplacement l’ouvre. Une seule par niveau.' },

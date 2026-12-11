@@ -83,6 +83,11 @@ test('une salle à un seul mode n’a pas de sélecteur ; « Réglages niveau »
   await expect(dialog.locator('[data-robot-mode-allowed="compact"]')).toBeChecked();
   await dialog.locator('[data-robot-mode-allowed="tall"]').check();
   await dialog.locator('[data-robot-mode-start="tall"]').check();
+  // ES-4: auto fold at ducts and stairwells, on by default, can be turned off (and kept with the modes).
+  await expect(dialog.locator('[data-robot-auto-fold]')).toBeChecked();
+  await dialog.locator('[data-robot-auto-fold]').uncheck();
+  await expect(dialog.locator('[data-robot-auto-fold]')).not.toBeChecked();
+  await dialog.locator('[data-robot-auto-fold]').check();
   await dialog.getByRole('button', { name: 'Tester le niveau' }).click();
   await expect(dialog).toBeHidden();
   await expect(canvas).toHaveAttribute('data-robot-modes', 'compact tall:active');

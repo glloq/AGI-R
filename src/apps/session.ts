@@ -637,7 +637,9 @@ export function startSession(
   }
   interactButton.onclick = () => {
     const { target } = targets();
-    if (target && readyToSimulate() && !paused && !firstPerson) activate(target);
+    if (!readyToSimulate() || paused || firstPerson) return;
+    if (target) activate(target);
+    else if (world.foldOffer()) queue.push({ type: 'fold' });
   };
   function suspend() {
     pressed.clear();
@@ -1328,7 +1330,9 @@ export function startSession(
       expose('target', target?.id ?? '');
       expose('targets', String(list.length));
       // Touch and mouse: the same action as E, on the target the HUD names.
-      const button = !firstPerson && !paused && !editorCamera() && target && !focusPanel.open && !terminalUi?.busy ? `E · ${target.label}` : '';
+      const fold = target || firstPerson || paused || editorCamera() ? undefined : world.foldOffer();
+      const button = !firstPerson && !paused && !editorCamera() && !focusPanel.open && !terminalUi?.busy
+        ? target ? `E · ${target.label}` : fold ? `E · ${fold === 'compact' ? 'Se replier' : 'Se redresser'}` : '' : '';
       if (buttonShown !== button) {
         interactButton.textContent = buttonShown = button;
         interactButton.hidden = !button;
@@ -1459,6 +1463,8 @@ export function startSession(
       else {
         const { target } = targets();
         if (target) activate(target);
+        // ES-4: in front of a duct or a stairwell, E folds R-01 up (and stands it up again after).
+        else if (world.foldOffer()) queue.push({ type: 'fold' });
         // E5: nothing within reach.
         else react('reach');
       }
