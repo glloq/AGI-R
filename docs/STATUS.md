@@ -23,6 +23,10 @@
 - Budget du jeu : 400,4 ko gz (main 400,2), sous le plafond de 401.
 - `meshs-view-tools.spec.ts:128` et `:157` échouent aussi sur `main` (vue de `?page=sandbox` jamais prête) : hors de ce lot.
 
+## Jeu : le clic molette replie R-01 en tank compact (2026-12-11, réponse de greg à la question 220)
+- En jeu, un clic molette (sans glisser) passe R-01 en tank compact ; le suivant lui rend le mode qu'il avait (sinon le premier mode non compact du niveau). Refus expliqué comme avec M (niveau sans compact, pas la place de se redresser). Le glisser molette tourne toujours la vue. Indice « M » des touches : « Mode du robot · clic molette : compact » ; aide du jeu complétée.
+- Tests : typecheck, lint, `npm test` complets verts ; navigateur ciblé `robot-modes.spec.ts` (3, dont le nouveau) et `vue-clic-molette.spec.ts` verts avec les délais de la CI. Jeu 400,5/401 ko. Complexe autorise déjà compact et grand : rien à y changer.
+
 ## Tests « Charger » du Studio partis de la carte légère (2026-12-11)
 - `agir-studio` (lampes et murs, veilleuse, bouton temporisé) : rouges 3 fois sur 3 sur un runner lent de main (fe92846, le titre restait « Complexe » plus de 10 s après « Charger »), verts sur un autre runner au commit suivant, au code identique. Cause : Complexe, carte par défaut, continue de se dessiner pendant que le fichier et l'éditeur se chargent ; mesuré en local, 2,5 s depuis Complexe contre 0,4 s depuis `scene=noir`. Les trois tests partent maintenant de `?page=studio&scene=noir` (comme les tests Meshs, PR 99) ; aucune assertion changée.
 
