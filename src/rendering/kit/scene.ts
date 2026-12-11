@@ -200,7 +200,12 @@ export class KitLibrary {
   }
 
   /** Surface materials (walls, floors, ceilings…); created on first use, owned by this library. */
-  constructor(private surfaceLibrary?: SurfaceLibrary) {
+  /**
+   * `atlas: false` gives every display its own small picture instead of a cell of the shared
+   * atlas: the catalogue thumbnails draw one display at a time, and each new cell would send a
+   * whole 1024 px atlas page to the GPU again (docs/77, AF-2).
+   */
+  constructor(private surfaceLibrary?: SurfaceLibrary, private readonly options: { atlas?: boolean } = {}) {
     // Flat tones of the comic look on the bodies of the kit (the surfaces get theirs in SurfaceLibrary; not screens or glows).
     patchTones(this.bodyMaterial);
     patchFeet(this.bodyMaterial);
@@ -314,7 +319,7 @@ export class KitLibrary {
   /** A dynamic kit visual for one entity, plus the indicator switch when it carries a clue. */
   instantiate(entity: Entity): { object: Object3D; indicator?: Indicator } {
     if (entity.mechanism?.type === 'decal') {
-      const { mesh, resources } = buildDecal(entity, id => this.surfaces.texture(id), this.decals, this.draw);
+      const { mesh, resources } = buildDecal(entity, id => this.surfaces.texture(id), this.options.atlas === false ? undefined : this.decals, this.draw);
       for (const resource of resources) this.owned.add(resource);
       const group = new Group();
       group.name = entity.id;
