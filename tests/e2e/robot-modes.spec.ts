@@ -1,7 +1,7 @@
 // Sélecteur des modes du robot (ADR 0092) : icônes en haut à gauche, M et clic, refus expliqué,
 // vue robot imposée et bridée en tank compact (tête repliée), « Réglages niveau » du Lab.
 import { expect, test } from '@playwright/test';
-import { fixtureRoom, openTestRoom } from './helpers';
+import { fixtureRoom, openRobotSettings, openTestRoom } from './helpers';
 
 test('jeu : trois modes en haut à gauche, M et clic, poutre basse, vue robot bridée en compact', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/modes'), { start: 'sandbox' });
@@ -62,16 +62,14 @@ test('jeu : trois modes en haut à gauche, M et clic, poutre basse, vue robot br
   await expect(canvas).toHaveAttribute('data-robot-modes', 'compact:active tall humanoid');
 });
 
-test('une salle à un seul mode n’a pas de sélecteur ; « Réglages niveau » autorise les modes, l’essai les montre', async ({ page }) => {
+test('une salle à un seul mode n’a pas de sélecteur ; les réglages du robot (inspecteur) autorisent les modes, l’essai les montre', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/capacites'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await expect(page.locator('[data-mode-selector]')).toBeHidden();
   await expect(canvas).toHaveAttribute('data-robot-modes', '');
   await page.getByRole('button', { name: 'Éditer' }).click();
-  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: /^Réglages du niveau/ });
-  await dialog.getByRole('tab', { name: 'Robot' }).click();
+  const dialog = await openRobotSettings(page);
   await expect(dialog.locator('[data-robot-mode-icon="tall"]')).toHaveAttribute('data-state', 'active');
   await expect(dialog.locator('[data-robot-mode-icon="compact"]')).toHaveAttribute('data-state', 'hidden');
   await dialog.locator('[data-robot-mode-allowed="compact"]').check();
@@ -88,8 +86,36 @@ test('une salle à un seul mode n’a pas de sélecteur ; « Réglages niveau »
   await dialog.locator('[data-robot-auto-fold]').uncheck();
   await expect(dialog.locator('[data-robot-auto-fold]')).not.toBeChecked();
   await dialog.locator('[data-robot-auto-fold]').check();
-  await dialog.getByRole('button', { name: 'Tester le niveau' }).click();
+  await page.getByRole('button', { name: 'Tester', exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(canvas).toHaveAttribute('data-robot-modes', 'compact tall:active');
   await expect(page.locator('[data-mode-selector]')).toBeVisible();
+});
+
+test('jeu : le clic molette replie R-01 en tank compact, le suivant lui rend son mode d’avant', async ({ page }) => {
+  await openTestRoom(page, fixtureRoom('salles/modes'), { start: 'sandbox' });
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await expect(canvas).toHaveAttribute('data-robot-modes', 'compact tall:active humanoid');
+  await canvas.focus();
+  await page.keyboard.press('m');
+  await expect(canvas).toHaveAttribute('data-robot-modes', 'compact tall humanoid:active');
+  const box = (await canvas.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  // A middle click: the compact tank (greg, 2026-12-11).
+  await page.mouse.click(x, y, { button: 'middle' });
+  await expect(canvas).toHaveAttribute('data-robot-modes', 'compact:active tall humanoid');
+  await expect(canvas).toHaveAttribute('data-head-height', '-0.10');
+  // A middle drag only turns the view: still compact.
+  await page.mouse.move(x, y);
+  await page.mouse.down({ button: 'middle' });
+  await page.mouse.move(x + 80, y, { steps: 6 });
+  await page.mouse.up({ button: 'middle' });
+  await page.waitForTimeout(300);
+  await expect(canvas).toHaveAttribute('data-robot-modes', 'compact:active tall humanoid');
+  // The next middle click: back to the mode it had, humanoid (not the first of the list).
+  await page.mouse.click(x, y, { button: 'middle' });
+  await expect(canvas).toHaveAttribute('data-robot-modes', 'compact tall humanoid:active');
+  await expect(canvas).toHaveAttribute('data-head-height', '0.42');
 });
