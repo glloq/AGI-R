@@ -1,5 +1,6 @@
 import { makeMesh, type EditableMesh } from './mesh';
 import { buildPlatform } from './platform';
+import { buildStairRail } from './stair-rail';
 
 /**
  * Parametric low-poly primitives (docs/53 § 7.1). Two generators cover almost every shape:
@@ -207,7 +208,7 @@ export interface PrimitiveParam {
 export type PrimitiveId =
   | 'box' | 'plane' | 'cylinder' | 'cone' | 'frustum' | 'prism' | 'pyramid' | 'sphere' | 'icosphere' | 'tube' | 'ring' | 'torus' | 'polygon'
   | 'profile-u' | 'profile-l' | 'profile-t' | 'profile-i' | 'profile-h' | 'square-tube' | 'ramp' | 'gear' | 'wheel' | 'knob' | 'pulley' | 'axle'
-  | 'platform';
+  | 'platform' | 'stair-rail';
 
 export interface PrimitiveSpec {
   readonly label: string;
@@ -281,6 +282,10 @@ export const primitives: Record<PrimitiveId, PrimitiveSpec> = {
   platform: { label: 'Plateforme', family: 'platforms', axis: 'y',
     params: [size('w', 'Largeur', 1), size('d', 'Profondeur', 1), size('h', 'Hauteur', 0.3, 2), count('kind', 'Forme', 0, 0, 4), count('style', 'Style', 0, 0, 4), count('edge', 'Bords', 0, 0, 2)],
     build: p => buildPlatform(p) },
+  // Railing or handrail of a flight of stairs (greg 2026-12-11, answers 285-286): along X, rising towards +X.
+  'stair-rail': { label: 'Rampe d’escalier', family: 'profiles', axis: 'x',
+    params: [size('l', 'Longueur', 3, 12), size('h', 'Montée', 1.5, 6), size('r', 'Hauteur de la main courante', 0.9, 1.2), count('kind', 'Rambarde, main courante (mur à +Z, à −Z)', 0, 0, 2)],
+    build: p => buildStairRail(p) },
 };
 
 /** Default parameters of a primitive. */

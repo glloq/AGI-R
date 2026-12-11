@@ -3,6 +3,7 @@ import { DUCT_DECK, ductEnds, ductEntities, ductFootprint, ductProblem, ductRamp
 import { kitColors } from './asset-kit';
 import { FRAME_SIZES, frameFor } from './opening-frame';
 import { crossStoreyProblems, fallRoofHoles, stairsShape, storeyBelow, withOpeningFalls, storeyCount, storeyElevation, storeyEntities, storeyLabel, storeyPlan, withStairs, withStoreyFalls, withStoreyPortals } from './floor-plan-storeys';
+import { closetLinks } from './floor-plan-stair-trims';
 import { area, bounds, connected, contains, intersection, normalize, subtractAll, type Rect } from './plan-rects';
 import { currentRoomSchema, floorPlanSchema, ROOM_SCHEMA_VERSION, STANDARD_LIGHTING, type Entity, type FloorPlan, type FloorPlanInput, type Room } from './room';
 
@@ -1189,7 +1190,8 @@ export function roomLampLook(input: FloorPlanInput, roomId: string, look: LampLo
 /** Wires of the generated structure: each self-opening door obeys its approach volume. */
 export function floorPlanLinks(input: FloorPlanInput): { from: string; to: string }[] {
   const plan = floorPlanSchema.parse(input);
-  if (storeyCount(plan) > 1) return Array.from({ length: storeyCount(plan) }, (_, storey) => floorPlanLinks(storeyPlan(plan, storey))).flat();
+  // Closets under stairs (greg 2026-12-11, answer 284): each low door obeys its approach volume.
+  if (storeyCount(plan) > 1) return [...Array.from({ length: storeyCount(plan) }, (_, storey) => floorPlanLinks({ ...storeyPlan(plan, storey), stairs: [] })).flat(), ...closetLinks(plan)];
   const segments = planSegments(plan);
   return plan.doors.filter(door => hasLeaf(door) && door.auto && doorPlacement(plan, door) && !leadsNowhere(plan, door, segments))
     .map(door => ({ from: `plan-zone-${door.id}`, to: `plan-door-${door.id}` }));
@@ -1295,7 +1297,7 @@ export function applyFloorPlan(room: Room, input: FloorPlanInput): Room {
   // approach wires are rebuilt, except for a door the author drives with a signal of their own.
   // A door that now leads nowhere has no mechanism: what was wired to it goes too.
   const shut = new Set(structure.filter(entity => entity.structure === 'door' && !entity.mechanism).map(entity => entity.id));
-  const authored = room.links.filter(link => ids.has(link.from) && ids.has(link.to) && !shut.has(link.to) && !shut.has(link.from) && !link.from.startsWith('plan-zone-'));
+  const authored = room.links.filter(link => ids.has(link.from) && ids.has(link.to) && !shut.has(link.to) && !shut.has(link.from) && !link.from.startsWith('plan-zone-') && !(link.from.startsWith('plan-stairs-') && link.from.endsWith('-placard-zone')));
   const driven = new Set(authored.map(link => link.to));
   const approach = floorPlanLinks(plan).filter(link => !driven.has(link.to));
   const used = new Set(approach.map(link => link.from));

@@ -3,6 +3,7 @@ import { buildPrimitive, primitiveDefaults, primitives, type Axis, type Primitiv
 import type { Entity, Room } from './room';
 import { localSize, orientationMatrix } from './room-edit';
 import { platformColliders } from '../geometry/platform';
+import { stairRailColliders } from '../geometry/stair-rail';
 
 /**
  * Parametric forms of Construire (lot FP-1, docs/61): the Meshs library's primitives, profiles and
@@ -88,6 +89,10 @@ export function createFormPiece(room: Pick<Room, 'entities'>, shape: string, x =
  * decks and railings), as fractions of its box; none for the others (they collide as their box).
  */
 export function collidersOf(form: Form): Pick<Entity, 'colliders'> {
+  if (form.shape === 'stair-rail') {
+    const colliders = stairRailColliders(form.params);
+    return colliders.length ? { colliders } : {};
+  }
   if (form.shape !== 'platform') return {};
   return { colliders: platformColliders(form.params) };
 }
