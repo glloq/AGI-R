@@ -30,6 +30,8 @@ export const surfaceMaterials = {
   perforated: { label: 'Tôle perforée', tile: 0.4 },
   /** Jointed plastic mats of a factory floor (MS-1, docs/78, greg's question 260): large rectangles, fine diamonds. */
   resin: { label: 'Sol siliconé', tile: 2.4 },
+  /** Board-formed concrete (MS-2, docs/78, answer 262): the boards' imprint in the picture, no mesh. */
+  'board-concrete': { label: 'Béton banché', tile: 1.2 },
 } as const;
 
 export type ProceduralMaterialId = keyof typeof surfaceMaterials;

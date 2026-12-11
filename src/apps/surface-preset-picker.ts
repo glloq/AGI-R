@@ -9,7 +9,12 @@ import { levelPaletteFields } from './palette-fields';
 /** A finish of the floor plan: a preset and its settings (MS-1, docs/78). */
 export type PlanFinish = FloorPlan['rooms'][number]['floor'];
 
-const USE_LABELS: Record<SurfaceUse, string> = { floor: 'sol' };
+/** How each use is named: « du sol », « le sol », « Sol »… */
+const USE_LABELS: Record<SurfaceUse, { readonly of: string; readonly the: string; readonly title: string }> = {
+  floor: { of: 'du sol', the: 'le sol', title: 'Sol' },
+  walls: { of: 'des murs', the: 'les murs', title: 'Murs' },
+  ceiling: { of: 'du plafond', the: 'le plafond', title: 'Plafond' },
+};
 
 const thumbnails = new Map<string, string>();
 /** A small picture of a preset (painted once per page, as the inspector's material list does). */
@@ -49,7 +54,7 @@ export function surfacePresetPicker(use: SurfaceUse, finish: PlanFinish, change:
   const root = el('div', { className: 'surface-preset-picker' });
   root.dataset.surfacePresets = use;
   const grid = el('div', { className: 'surface-preset-grid', role: 'group' });
-  grid.setAttribute('aria-label', `Revêtement du ${USE_LABELS[use]}`);
+  grid.setAttribute('aria-label', `Revêtement ${USE_LABELS[use].of}`);
   for (const material of surfacePresets(use)) {
     const label = surfaceMaterials[material].label;
     const card = el('button', { type: 'button', title: label, className: 'surface-preset-card' }, tile(material, material === finish.material ? finish.tint : undefined));
@@ -60,7 +65,7 @@ export function surfacePresetPicker(use: SurfaceUse, finish: PlanFinish, change:
     grid.append(card);
   }
   const name = el('span', { className: 'surface-preset-name' }, isPictureId(finish.material) ? 'Image importée' : presetLabel(finish.material));
-  const tune = el('button', { type: 'button', className: 'surface-preset-tune', title: `Couleur, motif et finition du ${USE_LABELS[use]}` }, 'Régler…');
+  const tune = el('button', { type: 'button', className: 'surface-preset-tune', title: `Couleur, motif et finition ${USE_LABELS[use].of}` }, 'Régler…');
   tune.dataset.surfaceTune = use;
   tune.onclick = () => openSurfaceFinish(use, finish, change, options.room);
   root.append(grid, el('div', { className: 'surface-preset-row' }, name, tune));
@@ -80,7 +85,7 @@ export function openSurfaceFinish(use: SurfaceUse, start: PlanFinish, change: (n
   const defaults = finishDefaults(finish.material);
   const dialog = el('dialog', { className: 'surface-finish-dialog' });
   dialog.dataset.surfaceFinish = use;
-  dialog.setAttribute('aria-label', `Régler le ${USE_LABELS[use]}`);
+  dialog.setAttribute('aria-label', `Régler ${USE_LABELS[use].the}`);
   const send = (patch: Partial<PlanFinish>, drop: (keyof PlanFinish)[] = []) => {
     const next = { ...finish, ...patch } as Record<string, unknown>;
     for (const key of drop) delete next[key];
@@ -141,7 +146,8 @@ export function openSurfaceFinish(use: SurfaceUse, start: PlanFinish, change: (n
   const preset = use === 'floor' ? floorPreset(finish.material) : undefined;
   const note = preset
     ? el('p', { className: 'hint' }, `Roulement de R-01 : ${ROLL_SOUNDS[preset.roll]}. Adhérence conseillée : ${PHYSICS_LABELS[preset.physics].toLowerCase()} (réglée dans « Physique » du sol).`)
-    : el('p', { className: 'hint' }, 'Image importée : ses couleurs et sa place se règlent dans l’inspecteur.');
+    : procedural ? el('p', { className: 'hint' }, use === 'walls' ? 'Les murs d’une pièce prennent tous ce revêtement, côté pièce.' : 'Tout le plafond de la pièce prend ce revêtement.')
+      : el('p', { className: 'hint' }, 'Image importée : ses couleurs et sa place se règlent dans l’inspecteur.');
   const reset = el('button', { type: 'button', title: 'Teinte, motif et finition du preset' }, 'Valeurs du preset');
   reset.dataset.finishReset = '';
   reset.onclick = () => {
@@ -153,7 +159,7 @@ export function openSurfaceFinish(use: SurfaceUse, start: PlanFinish, change: (n
   done.dataset.finishClose = '';
   done.onclick = () => close();
   dialog.append(
-    el('h3', {}, `${USE_LABELS[use][0]!.toUpperCase()}${USE_LABELS[use].slice(1)} · ${presetLabel(finish.material)}`),
+    el('h3', {}, `${USE_LABELS[use].title} · ${presetLabel(finish.material)}`),
     block('Couleur', el('div', { className: 'surface-finish-row' }, tint, plain)),
     block('Motif', el('label', {}, 'Taille (m) ', scale), turns),
     block('Finition',

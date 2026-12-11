@@ -52,6 +52,7 @@ test('Complexe montre plusieurs sols de la liste, tous des presets', async () =>
   expect(floors.every(material => floorPreset(material))).toBe(true);
   expect(new Set(floors).size).toBeGreaterThanOrEqual(4);
   expect(complexePlan().rooms.find(room => room.id === "zia")).toMatchObject({ floor: { material: "resin" }, skirting: "cove" });
+  expect(complexePlan().rooms.filter(room => room.walls.material === "board-concrete").map(room => room.id)).toEqual(["chaufferie", "reserve"]);
 });
 
 test('plinthes « remontée du sol » : le tapis de la pièce monte sur le mur, dans la finition du sol', () => {
@@ -63,4 +64,33 @@ test('plinthes « remontée du sol » : le tapis de la pièce monte sur le mur, 
     expect(board.surface).toEqual({ material: 'resin', tint: '#9fb4a6' });
     expect(board.size[1]).toBeCloseTo(0.12);
   }
+});
+
+test('murs (13, dont le béton banché) et plafonds (8) : leurs listes, et le repli de chaque matière', () => {
+  expect(surfacePresets('walls').map(id => surfaceMaterials[id].label)).toEqual([
+    'Plâtre lisse', 'Peinture écaillée', 'Papier peint rayé', 'Briques', 'Panneaux industriels', 'Dalle béton', 'Béton banché',
+    'Tôle ondulée', 'Carrelage', 'Bois en lames', 'Tissu acoustique', 'Pierre de taille', 'Métal rouillé',
+  ]);
+  expect(surfacePresets('ceiling').map(id => surfaceMaterials[id].label)).toEqual([
+    'Dalles de faux plafond', 'Plâtre lisse', 'Dalle béton', 'Panneaux industriels', 'Caillebotis', 'Tôle perforée', 'Tôle ondulée', 'Bois en lames',
+  ]);
+  for (const use of ['walls', 'ceiling'] as const) {
+    for (const id of Object.keys(surfaceMaterials)) expect(surfacePresets(use)).toContain(presetMaterial(use, id));
+    for (const theme of Object.values(ROOM_THEMES)) expect(surfacePresets(use)).toContain(theme[use].material);
+    for (const style of Object.values(roomStyles)) expect(surfacePresets(use)).toContain(style[use].material);
+  }
+  expect(presetMaterial('walls', 'marble')).toBe('stone');
+  expect(presetMaterial('ceiling', 'tiles')).toBe('ceiling-tiles');
+});
+
+test('migration v95 : murs et plafonds des pièces vers leur preset, faces comprises ; les conduits gardent leur habillage', () => {
+  const plan = singleRoomPlan();
+  const room = floorPlanRoom({ ...plan, rooms: [{ ...plan.rooms[0]!, walls: { material: 'marble', tint: '#ddeeff' }, ceiling: { material: 'tiles' } }] }, 'mig', 'Migration');
+  const upgraded = roomSchema.parse({ ...room, schemaVersion: 94 });
+  expect(upgraded.floorPlan!.rooms[0]!.walls).toEqual({ material: 'stone', tint: '#ddeeff' });
+  expect(upgraded.floorPlan!.rooms[0]!.ceiling.material).toBe('ceiling-tiles');
+  const text = JSON.stringify(upgraded.entities.filter(entity => /^plan-(wall|ceiling)-/.test(entity.id)));
+  expect(text).not.toContain('marble');
+  expect(text).not.toContain('"tiles"');
+  expect(text).toContain('stone');
 });

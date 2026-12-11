@@ -791,8 +791,43 @@ function toV94(document: Record<string, unknown>) {
   return { ...document, ...(floorPlan === undefined ? {} : { floorPlan }), ...(entities === undefined ? {} : { entities }), schemaVersion: 94 };
 }
 
+/**
+ * v95 (lot MS-2, docs/78): the walls and ceilings of the rooms take their presets (13 walls, 8
+ * ceilings): the finishes of each room of the plan, and the walls, lintels, interior walls,
+ * pillars and ceilings it drew (each face), change a material left out of their list for the
+ * closest one. Ducts, frames, skirting, stairs: their own looks, untouched. Pictures are kept.
+ */
+function toV95(document: Record<string, unknown>) {
+  const preset = (use: 'walls' | 'ceiling', finish: unknown): unknown => {
+    if (!finish || typeof finish !== 'object') return finish;
+    const record = finish as { material?: unknown; faces?: Record<string, unknown> };
+    const faces = record.faces && typeof record.faces === 'object'
+      ? Object.fromEntries(Object.entries(record.faces).map(([face, value]) => [face, preset(use, value)])) : undefined;
+    return {
+      ...record,
+      ...(typeof record.material === 'string' ? { material: presetMaterial(use, record.material) } : {}),
+      ...(faces ? { faces } : {}),
+    };
+  };
+  const plan = document.floorPlan as { rooms?: unknown[] } | undefined;
+  const floorPlan = plan && Array.isArray(plan.rooms)
+    ? { ...plan, rooms: plan.rooms.map(room => {
+      if (!room || typeof room !== 'object') return room;
+      const item = room as { walls?: unknown; ceiling?: unknown };
+      return { ...room, walls: preset('walls', item.walls), ceiling: preset('ceiling', item.ceiling) };
+    }) }
+    : document.floorPlan;
+  const entities = Array.isArray(document.entities) ? document.entities.map((entity: unknown) => {
+    const item = entity as { id?: unknown; surface?: unknown } | null;
+    if (!item || !item.surface || typeof item.id !== 'string') return entity;
+    const use = /^plan-(wall|lintel|partition|pillar)-/.test(item.id) ? 'walls' as const : /^plan-ceiling-/.test(item.id) ? 'ceiling' as const : undefined;
+    return use ? { ...item, surface: preset(use, item.surface) } : entity;
+  }) : document.entities;
+  return { ...document, ...(floorPlan === undefined ? {} : { floorPlan }), ...(entities === undefined ? {} : { entities }), schemaVersion: 95 };
+}
+
 /** `UPGRADES[n - 5]` takes a document of version n to version n + 1 (from v5 on). */
-const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34, toV35, toV36, toV37, toV38, toV39, toV40, toV41, toV42, toV43, toV44, toV45, toV46, toV47, toV48, toV49, toV50, toV51, toV52, toV53, toV54, toV55, toV56, toV57, toV58, toV59, toV60, toV61, toV62, toV63, toV64, toV65, toV66, toV67, toV68, toV69, toV70, toV71, toV72, toV73, toV74, toV75, toV76, toV77, toV78, toV79, toV80, toV81, toV82, toV83, toV84, toV85, toV86, toV87, toV88, toV89, toV90, toV91, toV92, toV93, toV94] as const;
+const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34, toV35, toV36, toV37, toV38, toV39, toV40, toV41, toV42, toV43, toV44, toV45, toV46, toV47, toV48, toV49, toV50, toV51, toV52, toV53, toV54, toV55, toV56, toV57, toV58, toV59, toV60, toV61, toV62, toV63, toV64, toV65, toV66, toV67, toV68, toV69, toV70, toV71, toV72, toV73, toV74, toV75, toV76, toV77, toV78, toV79, toV80, toV81, toV82, toV83, toV84, toV85, toV86, toV87, toV88, toV89, toV90, toV91, toV92, toV93, toV94, toV95] as const;
 
 /** Applies every step from the document's version (5 or more) to the current one, in order. */
 function upgrade(document: Record<string, unknown>) {

@@ -329,6 +329,40 @@ const painters: Record<ProceduralMaterialId, Paint> = {
     g.fillRect(0, 0, size / 2, joint / 2); g.fillRect(0, size - joint / 2, size / 2, joint / 2);
     g.fillRect(size / 2, size / 2 - joint / 2, size / 2, joint);
   },
+  'board-concrete'(g, size, rnd) {
+    // Concrete cast against boards: eight horizontal planks per repeat, each a shade of its own,
+    // the grain of the wood printed along it, a thin seam between planks and a few tie holes.
+    g.fillStyle = '#a1a39f';
+    g.fillRect(0, 0, size, size);
+    const rows = 8;
+    const height = size / rows;
+    for (let row = 0; row < rows; row++) {
+      const y = row * height;
+      const tone = Math.round(150 + (rnd() - 0.5) * 26);
+      g.fillStyle = `rgb(${tone},${tone + 2},${tone - 2})`;
+      g.fillRect(0, y, size, height);
+      g.strokeStyle = 'rgba(70,72,68,0.22)';
+      g.lineWidth = 1;
+      for (let line = 0; line < 4; line++) {
+        const base = y + height * (0.15 + rnd() * 0.7);
+        const swing = height * 0.12 * rnd();
+        const phase = rnd() * Math.PI * 2;
+        g.beginPath();
+        // Whole sine periods across the repeat: the grain meets itself at the edge.
+        for (let x = 0; x <= size; x += size / 32) g.lineTo(x, base + Math.sin(phase + x / size * Math.PI * 4) * swing);
+        g.stroke();
+      }
+      g.fillStyle = 'rgba(40,42,40,0.45)';
+      g.fillRect(0, y, size, Math.max(1, size / 256));
+    }
+    speckle(g, size, rnd, size * 3, 0.25);
+    g.fillStyle = 'rgba(35,36,35,0.7)';
+    for (const [x, y] of [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]] as const) {
+      g.beginPath();
+      g.arc(x * size, y * size, Math.max(1.5, size / 90), 0, Math.PI * 2);
+      g.fill();
+    }
+  },
   'rubber-floor'(g, size) {
     g.fillStyle = '#2f3336';
     g.fillRect(0, 0, size, size);

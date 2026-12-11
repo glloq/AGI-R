@@ -3,7 +3,7 @@ import { isPictureId, surfaceMaterials, type ProceduralMaterialId } from './surf
 
 /**
  * Surface presets of the rooms (lot MS-1, docs/78): the short list of materials each use offers
- * (floor now; walls and ceiling in MS-2), in place of the 24 procedural materials offered
+ * (floor in MS-1; walls and ceiling in MS-2), in place of the 24 procedural materials offered
  * everywhere. A preset is a procedural material: its look and finish defaults stay in
  * `surface-materials.ts`; here, what the use adds (the noise R-01 makes rolling on a floor, the
  * physical material that fits it) and the closest preset of a material left out, for old levels.
@@ -43,14 +43,33 @@ export const FLOOR_PRESETS: readonly FloorPreset[] = [
 const FLOOR_FALLBACK: Partial<Record<ProceduralMaterialId, ProceduralMaterialId>> = {
   'brushed-metal': 'tread-plate', corrugated: 'tread-plate', rust: 'tread-plate', hazard: 'tread-plate',
   painted: 'concrete', plaster: 'concrete', brick: 'concrete', stone: 'concrete',
-  linoleum: 'resin', terrazzo: 'marble', wallpaper: 'carpet', acoustic: 'carpet', 'ceiling-tiles': 'panels',
+  linoleum: 'resin', terrazzo: 'marble', wallpaper: 'carpet', acoustic: 'carpet', 'ceiling-tiles': 'panels', 'board-concrete': 'concrete',
 };
 
-export type SurfaceUse = 'floor';
+/** The walls of the list (MS-2, docs/78, answer 262: plus board-formed concrete). */
+export const WALL_PRESETS: readonly ProceduralMaterialId[] = [
+  'plaster', 'painted', 'wallpaper', 'brick', 'panels', 'concrete', 'board-concrete', 'corrugated', 'tiles', 'wood', 'acoustic', 'stone', 'rust',
+];
+/** The ceilings of the list (MS-2, answer 263). The ducts' black ceilings (GR-11) are not rooms'. */
+export const CEILING_PRESETS: readonly ProceduralMaterialId[] = [
+  'ceiling-tiles', 'plaster', 'concrete', 'panels', 'grating', 'perforated', 'corrugated', 'wood',
+];
+
+const WALL_FALLBACK: Partial<Record<ProceduralMaterialId, ProceduralMaterialId>> = {
+  'brushed-metal': 'panels', 'tread-plate': 'panels', grating: 'panels', perforated: 'corrugated', hazard: 'painted',
+  carpet: 'acoustic', 'rubber-floor': 'acoustic', checker: 'tiles', marble: 'stone', terrazzo: 'stone', linoleum: 'painted',
+  resin: 'painted', 'ceiling-tiles': 'panels',
+};
+const CEILING_FALLBACK: Partial<Record<ProceduralMaterialId, ProceduralMaterialId>> = {
+  'brushed-metal': 'panels', 'tread-plate': 'panels', tiles: 'ceiling-tiles', painted: 'plaster', brick: 'concrete', hazard: 'concrete',
+  carpet: 'ceiling-tiles', wallpaper: 'plaster', checker: 'ceiling-tiles', marble: 'plaster', linoleum: 'plaster', terrazzo: 'concrete',
+  rust: 'corrugated', 'rubber-floor': 'ceiling-tiles', stone: 'concrete', acoustic: 'ceiling-tiles', resin: 'plaster', 'board-concrete': 'concrete',
+};
+
+export type SurfaceUse = 'floor' | 'walls' | 'ceiling';
 
 export function surfacePresets(use: SurfaceUse): readonly ProceduralMaterialId[] {
-  void use;
-  return FLOOR_PRESETS.map(preset => preset.material);
+  return use === 'floor' ? FLOOR_PRESETS.map(preset => preset.material) : use === 'walls' ? WALL_PRESETS : CEILING_PRESETS;
 }
 
 export function floorPreset(material: string): FloorPreset | undefined {
@@ -67,5 +86,6 @@ export function presetLabel(material: string) {
  */
 export function presetMaterial(use: SurfaceUse, material: string): string {
   if (isPictureId(material) || surfacePresets(use).includes(material as ProceduralMaterialId)) return material;
-  return (use === 'floor' ? FLOOR_FALLBACK[material as ProceduralMaterialId] : undefined) ?? surfacePresets(use)[0]!;
+  const fallback = { floor: FLOOR_FALLBACK, walls: WALL_FALLBACK, ceiling: CEILING_FALLBACK }[use];
+  return fallback[material as ProceduralMaterialId] ?? surfacePresets(use)[0]!;
 }

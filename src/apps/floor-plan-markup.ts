@@ -1,5 +1,4 @@
 import { OPENING_DEFAULTS, PILLAR_LOOKS, ROOM_THEMES, THEME_LIGHTS, type OpeningKind, type PillarShape, type RoomTheme } from '../content/floor-plan-data';
-import { surfaceMaterials } from '../content/surface-materials';
 import { PLAN_PRESET_LIST } from '../content/floor-plan-preset-list';
 import { DUCT_ELEVATIONS, DUCT_HEIGHTS, DUCT_LOOKS, type DuctLook } from '../content/floor-plan-ducts';
 import { icon } from './icons';
@@ -15,7 +14,6 @@ export type Tool = 'hand' | 'rect' | 'walls' | 'pillar' | 'door' | 'duct' | 'sta
 export type Panel = 'styles' | 'settings';
 
 export const KINDS = Object.keys(OPENING_DEFAULTS) as OpeningKind[];
-export const materialOptions = Object.entries(surfaceMaterials).map(([id, info]) => `<option value="${id}">${info.label}</option>`).join('');
 export const themeOptions = Object.entries(ROOM_THEMES).map(([id, info]) => `<option value="${id}">${info.label}</option>`).join('');
 const ductHeightOptions = DUCT_HEIGHTS.map(value => `<option value="${Math.round(value * 100)}"></option>`).join('');
 const ductLookOptions = (Object.keys(DUCT_LOOKS) as DuctLook[]).map(id => `<option value="${id}">${DUCT_LOOKS[id].label}</option>`).join('');

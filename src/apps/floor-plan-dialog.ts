@@ -12,7 +12,7 @@ import { routesOf } from '../content/route-schema';
 import { doorPicker } from './plan/door-picker';
 import { lampPicker } from './plan/lamp-picker';
 import { icon } from './icons';
-import { KINDS, materialOptions, pillarShapeOptions, swatch, TOOLS, type Panel, type Tool } from './floor-plan-markup';
+import { KINDS, pillarShapeOptions, swatch, TOOLS, type Panel, type Tool } from './floor-plan-markup';
 import { ROOM_THEMES } from '../content/floor-plan-data';
 import { History } from './plan/history';
 import { drawPlan } from './plan/render';
@@ -1061,7 +1061,6 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     const post = pillar();
     const inner = partition();
     // « Plus… » stays open when the bar is drawn again for the same room (a tint just chosen).
-    const wasOpen = context.querySelector<HTMLDetailsElement>('details.floor-plan-more')?.open === true && context.dataset.planFor === (chosenRoom?.id ?? '');
     context.dataset.planFor = chosenRoom?.id ?? '';
     context.replaceChildren();
     // Another element chosen on the plan closes the level's settings: its card shows.
@@ -1129,33 +1128,14 @@ export function mountFloorPlan(host: HTMLElement, actions: {
         if (!next.skirting) delete next.skirting;
         return next;
       });
-      const more = el('details', { className: 'floor-plan-more' }, el('summary', {}, 'Plus…'));
-      more.open = wasOpen;
-      // The floor in pictures, among its presets, and its settings in a small dialog (MS-1, docs/78).
-      const floorPicker = surfacePresetPicker('floor', chosenRoom.floor, next => updateRoom(item => {
-        const custom = { ...item, floor: next };
+      // Floor, walls and ceiling in pictures, each among its own presets, their settings in a
+      // small dialog (MS-1, MS-2, docs/78). A finish changed by hand: the room is no longer its theme.
+      const picker = (side: Side) => surfacePresetPicker(side, chosenRoom[side], next => updateRoom(item => {
+        const custom = { ...item, [side]: next };
         delete custom.theme;
         return custom;
       }), { room: levelRoom });
-      for (const [side, label] of [['ceiling', 'Plafond'], ['walls', 'Murs']] as [Side, string][]) {
-        const material = el('select', { ariaLabel: `${label} : matériau` });
-        material.innerHTML = materialOptions;
-        material.value = chosenRoom[side].material;
-        const tint = el('input', { type: 'color', value: chosenRoom[side].tint ?? '#ffffff', ariaLabel: `${label} : teinte` });
-        // A surface colour: the level's palette under it (docs/53 § 7.5 quater).
-        tint.dataset.surfaceColor = '';
-        tint.dataset.key = `plan.${side}`;
-        // A finish changed by hand: the room is no longer exactly its theme.
-        const set = () => updateRoom(item => {
-          const custom = { ...item, [side]: { ...item[side], material: material.value, ...(tint.value.toLowerCase() === '#ffffff' ? {} : { tint: tint.value }) } };
-          if (tint.value.toLowerCase() === '#ffffff') delete custom[side].tint;
-          delete custom.theme;
-          return custom;
-        });
-        material.onchange = set;
-        tint.onchange = set;
-        more.append(el('label', {}, label, material, tint));
-      }
+      const floorPicker = picker('floor');
       // A raised floor (PL-10b-3): sills and ramps or stairs at its openings follow.
       const raise = el('select', { ariaLabel: 'Sol surélevé', title: 'Hauteur du sol de la pièce : ses ouvertures vers une pièce plus basse prennent un seuil, et une rampe (jusqu’à 30 cm) ou des marches de l’autre côté' });
       raise.dataset.planRoomRaise = '';
@@ -1202,7 +1182,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       context.append(el('span', {}, chosenRoom.label), stats,
         group('Nom', name), group('Style (sol, murs, plafond)', theme),
         group('Hauteur sous plafond', chips, el('label', { title: ceiling.title }, 'Autre (m)', ceiling, heights)),
-        group('Sol', floorPicker, raise), group('Lumière', lit, mode), group('Plinthes', skirting), more, group('Ajouter, supprimer', actions));
+        group('Sol', floorPicker, raise), group('Murs', picker('walls')), group('Plafond', picker('ceiling')), group('Lumière', lit, mode), group('Plinthes', skirting), group('Ajouter, supprimer', actions));
     } else if (opening) {
       // Kinds and looks in pictures, as the wall allows: with a room behind, what opens; on an
       // outside wall, what stays shut (a door, a bricked doorway, a flap…).
