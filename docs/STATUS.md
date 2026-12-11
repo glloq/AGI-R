@@ -2,7 +2,7 @@
 
 ## Lot AF-3 : polices, feuille A4 et affiches à mise en page (2026-12-11, docs/77)
 
-- Schéma (numéro définitif v96 à la fusion, après v94 plateformes et v95 matériaux ; v94 sur la branche en attendant) : `textStyle.font` gagne `condensed` et `hand` (polices du système, réponse 241, 0 octet) ; `document.style` gagne `title`, `list`, `banner`, `boxed`, `alert`, `info`. Migration identité.
+- Schéma v94 (le numéro qui suit main au moment de fusionner) : `textStyle.font` gagne `condensed` et `hand` (polices du système, réponse 241, 0 octet) ; `document.style` gagne `title`, `list`, `banner`, `boxed`, `alert`, `info`. Migration identité.
 - `paintDocument` peint chaque mise en page : titre centré, liste à puces, bandeau bleu, cadre, alerte jaune à bord hachuré, information bleue avec « i ». Toutes passent par l'atlas commun (AF-2) quand elles ne sont pas des indices.
 - Pièces : Feuille A4 (partout, couchée sur un bureau ou au mur), Affiche à bandeau, encadrée, d'alerte, d'information (murales) ; dans le catalogue (Indices) et le rail « Affiches et papiers ». Inspecteur : style du document et police, sans modale.
 - Complexe : feuille A4 couchée sur le bureau de l'accueil, alerte dans la chaufferie (à droite de la porte), information dans le sas (à droite de la porte coulissante) ; plaques de porte en police étroite. 239 objets.
