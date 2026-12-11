@@ -1,5 +1,11 @@
 # État du prototype AGI-R
 
+## Budget « PC modeste » de Complexe après la cage du tank (2026-12-11)
+
+- Main était rouge : le couloir et ses voisines comptaient ≈ 103 à 106 objets dessinés pour 100, à cause de la cage (`game-export.spec` attendait une confirmation de dépassement).
+- Les volées à tapis restent du décor fusionné (`beltSlope` dans `static-entity.ts`). Seule la bande défile : la vue la pose à part (`View.staticBelts`). Murs et paliers de la cage reprennent la finition des murs de la pièce où elle se trouve, donc pas de nouveau matériau.
+- Mesure dans le Lab : 99 objets dessinés avec la cage et ses tapis, 99 sans la cage.
+
 ## Plan 2D : ouvertures en haut et en bas des conduits (lot PL-21, schéma v90, réponses 190 à 192)
 
 - `ducts[].openings` : un côté, une place le long du côté, `top` ou `bottom`, 60 cm par défaut. Dans le plan, choisir le conduit, cliquer sur un de ses côtés, puis « + Ouverture ici » dans la fiche (place gardée loin des coudes et des bouts).
