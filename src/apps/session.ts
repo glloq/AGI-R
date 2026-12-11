@@ -1530,7 +1530,22 @@ export function startSession(
     else turnOrbit({ yaw: -dx * 0.007, pitch: dy * 0.006 });
     drag = { ...drag, x: event.clientX, y: event.clientY };
   }, { signal });
+  /** The mode R-01 had before a middle click folded it into the compact tank (greg, 2026-12-11). */
+  let beforeCompact: RobotModeId | undefined;
   canvas.addEventListener('pointerup', event => {
+    // Play: a middle click (no drag) folds R-01 into the compact tank, the next one gives back the
+    // mode it had (refused with its reason, as M, when the level or the space forbids it).
+    if (drag?.middle && !editorCamera() && readyToSimulate() && !paused && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 6) {
+      const mode = world.body.mode;
+      if (mode !== 'compact') {
+        beforeCompact = mode;
+        queue.push({ type: 'mode', mode: 'compact' });
+      } else {
+        const back = beforeCompact && world.robotModes.includes(beforeCompact) ? beforeCompact : world.robotModes.find(item => item !== 'compact');
+        if (back) queue.push({ type: 'mode', mode: back });
+      }
+      return;
+    }
     // A click (no drag) on something in reach chooses it and opens its panel (play only).
     const click = drag && !drag.pan && !drag.middle && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 6;
     if (!click || editorCamera() || !readyToSimulate() || paused) return;
