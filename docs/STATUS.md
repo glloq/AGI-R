@@ -1,5 +1,12 @@
 # État du prototype AGI-R
 
+## Vignettes du catalogue sans l'atlas des affiches (2026-12-11, fil « Trouver le gel au chargement du Studio »)
+
+- Gel signalé par greg au chargement du Studio : non reproduit (main de 16 h et main de ce matin donnent les mêmes tâches longues, la même mémoire et 57 shaders) ; greg l'attribue à son PC.
+- Écart trouvé en mesurant : depuis AF-2 (PR 103), chaque vignette d'un texte, symbole ou papier du catalogue ajoutait une case à l'atlas `SharedDecals` du rendu des vignettes, qui renvoyait toute la page de 1024 px au GPU (≈ 4 Mo par vignette). `KitLibrary` prend `{ atlas: false }` : les vignettes (`thumbnails.ts`) dessinent chaque affichage dans sa petite texture. Vue du Lab inchangée.
+- Mesure (Complexe dans l'éditeur, 30 s, SwiftShader) : envois de 1024 px 33 → 24, données de textures envoyées 157 → 130 Mo ; 57 shaders.
+- Garde : `tests/e2e/affichages-atlas.spec.ts` « vignettes du catalogue » (rouge sans le correctif : 1024 reçu). Tests : typecheck, lint, `npm test` complet, `affichages-atlas`, `construire-catalogue`.
+
 ## Lot AF-3 : polices, feuille A4 et affiches à mise en page (2026-12-11, docs/77)
 
 - Schéma v94 (le numéro qui suit main au moment de fusionner) : `textStyle.font` gagne `condensed` et `hand` (polices du système, réponse 241, 0 octet) ; `document.style` gagne `title`, `list`, `banner`, `boxed`, `alert`, `info`. Migration identité.

@@ -69,3 +69,31 @@ test('AF-3 : affiche à bandeau du catalogue, sa mise en page et les polices du 
   await expect(page.locator('[data-decal-style]')).toHaveValue('alert');
   await expect(page.locator('[data-text-font] option')).toHaveText(['Sans empattement', 'Avec empattement', 'Machine à écrire', 'Étroite (panneaux)', 'Manuscrite']);
 });
+
+test('vignettes du catalogue : une affiche ou un texte n’envoie jamais une page d’atlas de 1024 px au GPU', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  // Uploads made by the thumbnail renderer (its canvas is 96 px): the widest picture it sends.
+  await page.addInitScript(() => {
+    const widest = { value: 0 };
+    (window as unknown as { __thumbUpload: typeof widest }).__thumbUpload = widest;
+    for (const type of [WebGLRenderingContext, WebGL2RenderingContext]) {
+      for (const name of ['texImage2D', 'texSubImage2D'] as const) {
+        const original = type.prototype[name] as (...args: unknown[]) => void;
+        (type.prototype as unknown as Record<string, unknown>)[name] = function (this: WebGLRenderingContext, ...args: unknown[]) {
+          const source = args.find(arg => arg instanceof HTMLCanvasElement || arg instanceof ImageBitmap || arg instanceof HTMLImageElement) as { width: number } | undefined;
+          if (source && (this.canvas as HTMLCanvasElement).width === 96) widest.value = Math.max(widest.value, source.width);
+          return original.apply(this, args);
+        };
+      }
+    }
+  });
+  await openTestRoom(page, fixtureRoom('salles/cables-et-tuyaux'), { atelier: 'construire' });
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('button', { name: 'Indices', exact: true }).click();
+  await left.locator('summary', { hasText: /^Indices/ }).first().click();
+  // The banner poster (a text display) gets its picture.
+  await expect(left.locator('[data-catalog-item="poster-banner"] img').first()).toHaveAttribute('src', /^data:image\/png/, { timeout: 60_000 });
+  const widest = await page.evaluate(() => (window as unknown as { __thumbUpload: { value: number } }).__thumbUpload.value);
+  expect(widest).toBeGreaterThan(0);
+  expect(widest).toBeLessThan(1024);
+});
