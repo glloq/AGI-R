@@ -79,8 +79,8 @@ export const entityFieldsMarkup = `
     </select></label>
     <label data-decal-support-label title="Plaque épaisse au mur ou sur une porte ; chevalet ou plaque inclinée posés sur un bureau ; pupitre ou kakemono posés au sol ; affiche suspendue au plafond">Support <select data-decal-support><option value="">Aucun (collé à la surface)</option><option value="plate">Plaque épaisse</option><option value="tent">Chevalet de bureau (deux faces)</option><option value="tilted">Plaque inclinée sur socle</option><option value="stand">Pupitre sur pied fin</option><option value="rollup">Kakemono (enrouleur)</option><option value="hanging">Suspendue au plafond (deux faces)</option></select></label>
     <label data-decal-cable-label>Longueur des câbles (m) <input data-decal-cable type="number" min="0" max="3" step="0.05"></label>
-    <label data-decal-verso-label title="Le dos d'un chevalet ou d'une affiche suspendue">Dos <select data-decal-verso><option value="">Identique à la face avant</option><option value="own">Son propre contenu</option></select></label>
-    <label data-decal-verso-text-label>Contenu du dos (texte ; pour une feuille, la 1re ligne est le titre) <textarea data-decal-verso-text rows="2" maxlength="740"></textarea></label>
+    <label data-decal-verso-label title="Le dos d'un chevalet ou d'une affiche suspendue">Dos <select data-decal-verso><option value="">Identique à la face avant</option><option value="own">Différent de l’avant</option></select></label>
+    <label data-decal-verso-text-label>Écrit au dos (1re ligne d’une feuille : son titre) <textarea data-decal-verso-text rows="2" maxlength="740"></textarea></label>
     <label data-decal-verso-artwork-label>Œuvre du dos <select data-decal-verso-artwork></select></label>
     <label data-decal-text-label>Texte (4 lignes de 40 caractères au plus) <textarea data-decal-text rows="2" maxlength="164"></textarea></label>
     <div class="text-style" data-decal-text-style>
