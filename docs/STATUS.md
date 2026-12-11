@@ -1,5 +1,11 @@
 # État du prototype AGI-R
 
+## « Étage seul » : plus d'ombres ni de tracés de l'étage caché (2026-12-11, retour de greg)
+
+- Cacher des objets dans l'éditeur redessine les ombres (cartes d'ombre et taches douces sans les objets cachés).
+- « Étage seul » cache aussi les tracés des autres étages (câbles, tuyaux, bordures, veilleuses par la hauteur moyenne de leurs points ; lignes au sol = rez-de-chaussée).
+- Tests : `tests/storey-view.test.ts`, `tests/e2e/construire-etage-seul.spec.ts`.
+
 ## Vignettes du catalogue sans l'atlas des affiches (2026-12-11, fil « Trouver le gel au chargement du Studio »)
 
 - Gel signalé par greg au chargement du Studio : non reproduit (main de 16 h et main de ce matin donnent les mêmes tâches longues, la même mémoire et 57 shaders) ; greg l'attribue à son PC.
@@ -88,7 +94,6 @@
 - `tools/engine-audit/import-graph.mjs` : `geometry/platform.ts` permis au jeu comme `primitives.ts` (les formes sont construites au chargement).
 - **Tests** : unitaires `tests/platform.test.ts` (75 combinaisons valides et légères, moins de 1 200 triangles ; marches de 12 cm montées d'un petit saut ; rambarde qui arrête R-01, avant ouvert), `forms`, `jump-reach`, `maps` ; suite unitaire entière ; navigateur `construire-plateforme`, `construire-equipements`, `construire-formes`, `construire-saut`.
 
-
 ## Plan 2D : conduits allégés (lot PL-29, schéma v92, retour de greg du 2026-12-11)
 - Avant : un conduit comptait 3 éléments de structure par côté (coque, fond, volume) et 4 avec sa lumière ; 3 angles suffisaient à toucher la limite de 110 sur un étage chargé.
 - Maintenant, pour le conduit entier : la coque (parois et toit) en entités de 12 boîtes au plus, le fond et les socles en une entité à boîtes, et un seul volume (zone à `colliders`, schéma v92). Un conduit de 3 angles sans lumière passe de 12 éléments à 3 ou 4. Le rez-de-chaussée de Complexe passe de 118 à 101 éléments.
@@ -122,7 +127,6 @@
 - Limite vue avec Complexe : un plancher ne coupe pas le son (seuls murs, linteaux et portes) ; la ventilation s'entend dans l'accueil dessous. À traiter avec SO-8.
 - Reste (docs/76) : SO-3 barre et placement communs avec Construire, SO-4 découpe de l'atelier, SO-5 bips de ZIA, SO-6 variantes dans la logique, SO-8 vieux PC et budgets du moniteur, SO-9 tests navigateur ; après CO-4 et CO-3.
 
-
 ## Plan 2D : ouvertures en haut et en bas des conduits (lot PL-21, schéma v90, réponses 190 à 192)
 
 - `ducts[].openings` : un côté, une place le long du côté, `top` ou `bottom`, 60 cm par défaut. Dans le plan, choisir le conduit, cliquer sur un de ses côtés, puis « + Ouverture ici » dans la fiche (place gardée loin des coudes et des bouts).
@@ -139,7 +143,6 @@
 - Jeu : E sans objet à portée replie ou redresse le robot ; le bouton tactile affiche « E · Se replier » ou « E · Se redresser ».
 - Réglages du niveau, onglet Robot : case « Repli automatique » (cochée par défaut, grisée sans le tank compact).
 - **Tests** : `floor-plan-cages.test.ts` (dos tourné : rien ; face à l'entrée : repli ; dedans : pas de redressement ; sorti : redressé ; désactivé : rien), `robot-modes.spec.ts` (la case).
-
 
 ## Plan 2D : conduits modifiables partout (lot PL-27, retour de greg du 2026-12-10)
 
