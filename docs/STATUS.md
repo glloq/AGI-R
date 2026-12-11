@@ -1,5 +1,11 @@
 # État du prototype AGI-R
 
+## Lot ES-6 : cage du tank à tapis en pentes, fermée à l'étage (2026-12-11, retour de greg, docs/74 § 6)
+
+- Volées à tapis = rampes (60 cm/m permis sous un convoyeur) ; tapis arrêté : le tank monte un peu puis glisse en arrière (`STOPPED_BELT`).
+- Lacets : sol sur le couloir libre à l'étage (`deck`), garde-corps de 1,5 m avec passage ouvert de 1 m (réponses 280-281), sortie sur toute la largeur. Complexe : la cage de l'accueil en profite (budget PC modeste inchangé).
+- Tests : `tests/floor-plan-cages.test.ts` (montée portée, glissade tapis arrêtés, sol et murs à l'étage).
+
 ## « Étage seul » : plus d'ombres ni de tracés de l'étage caché (2026-12-11, retour de greg)
 
 - Cacher des objets dans l'éditeur redessine les ombres (cartes d'ombre et taches douces sans les objets cachés).
