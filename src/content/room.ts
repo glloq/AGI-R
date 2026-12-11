@@ -470,7 +470,7 @@ const mechanisms = z.discriminatedUnion('type', [
      */
     support: z.optional(z.enum(DISPLAY_SUPPORTS)),
     /**
-     * v96 (lot AF-5): `stand` is a lectern on a thin leg (answer 245), the picture leaning on its
+     * v98 (lot AF-5): `stand` is a lectern on a thin leg (answer 245), the picture leaning on its
      * top; `rollup` a roll-up banner on its cassette; `hanging` a poster hung from the ceiling by
      * two cables `cable` metres long (default 0.4), read from both sides. The back of a `tent` or a
      * `hanging` shows the front again, or `verso`: other words, paper or picture (answer 244).
