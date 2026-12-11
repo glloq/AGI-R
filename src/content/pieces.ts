@@ -89,6 +89,15 @@ const pieces = {
     mechanism: { type: 'decal', facing: '+z', content: 'text', text: 'ACCUEIL', textStyle: { font: 'serif', bold: true, align: 'center', background: '#f4f1e8' }, support: 'tent', frame: 'none', clue: false, reveal: 'always' } },
   'desk-tilted': { label: 'Plaque inclinée', solid: false, size: [0.24, 0.08, 0.05], y: 0.04, color: '#f2c230',
     mechanism: { type: 'decal', facing: '+z', content: 'text', text: 'DIRECTION', textStyle: { font: 'serif', bold: true, align: 'center', background: '#22313a' }, support: 'tilted', frame: 'none', clue: false, reveal: 'always' } },
+  // Holders standing on the floor or hung from the ceiling (lot AF-5, docs/77), in the posters' atlas
+  // and batch: an A4 lectern on a thin leg (answer 245), a roll-up banner with a picture, a poster
+  // hung by two cables and read from both sides (answer 244: the back repeats the front or has its own).
+  'stand-a4': { label: 'Pupitre A4', solid: true, size: [0.32, 1.2, 0.28], y: 0.6, color: '#1d2b33',
+    mechanism: { type: 'decal', facing: '+z', content: 'document', document: { title: 'Bienvenue', lines: ['Signez le registre', 'puis attendez', 'qu’on vous appelle.'], style: 'title' }, support: 'stand', frame: 'none', clue: false, reveal: 'always' } },
+  rollup: { label: 'Kakemono', solid: true, size: [0.8, 2, 0.3], y: 1, color: '#1d2b33',
+    mechanism: { type: 'decal', facing: '+z', content: 'artwork', artwork: 'robot-poster', support: 'rollup', frame: 'none', clue: false, reveal: 'always' } },
+  'hanging-poster': { label: 'Affiche suspendue', solid: false, size: [0.9, 1, 0.02], y: 2.3, color: '#ffffff',
+    mechanism: { type: 'decal', facing: '+z', content: 'text', text: 'ACCUEIL', textStyle: { font: 'sans', bold: true, align: 'center', background: '#2f74d0' }, support: 'hanging', cable: 0.5, frame: 'none', clue: false, reveal: 'always' } },
   // A screen that shows text (lot CO-2, docs/67): mono green on a dark screen, as the « Écran » style.
   'screen-text': { label: 'Écran à texte', solid: false, size: [0.5, 0.32, 0.01], y: 1.2, color: '#a6ff3a',
     mechanism: { type: 'decal', facing: '+z', content: 'text', text: 'SYSTÈME PRÊT\n> attente du badge_', textStyle: { font: 'mono', bold: false, align: 'left', size: 0.75, background: '#06140a' }, frame: 'metal', clue: false, reveal: 'always' } },
@@ -264,7 +273,8 @@ export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any'
   if (['poster', 'painting', 'plan', 'poster-banner', 'poster-boxed', 'poster-alert', 'poster-info'].includes(choice) || choice.startsWith('poster:')) return 'wall';
   if (choice === 'sheet-a4') return 'any';
   if (choice === 'plate-wall' || choice === 'plate-door') return 'wall';
-  if (choice === 'desk-tent' || choice === 'desk-tilted') return 'floor';
+  if (choice === 'desk-tent' || choice === 'desk-tilted' || choice === 'stand-a4' || choice === 'rollup') return 'floor';
+  if (choice === 'hanging-poster') return 'ceiling';
   if (choice.startsWith('zia:')) return pieceMount(`kit:${choice.slice(4)}`);
   if (['kit:vent', 'kit:keypad', 'kit:sign', 'kit:fan', 'kit:ladder', 'kit:valve', 'kit:whiteboard', 'kit:clock', 'kit:corkboard',
     'kit:time-clock', 'kit:timecard-rack', 'kit:key-cabinet', 'kit:pressure-gauge', 'kit:wall-ac', 'kit:emergency-stop',

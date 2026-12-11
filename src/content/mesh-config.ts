@@ -134,7 +134,9 @@ export function allowedKinds(entity: MeshEntity, room?: MovingRoom): MeshKind[] 
   if (decor(entity) && entity.route) return ['simple', 'geometric'];
   if (decor(entity)) return entity.angle || entity.tilt || animated(entity, room) ? ['visual', 'simple', 'geometric'] : ['visual', 'simple', 'geometric', 'trigger'];
   const type = entity.mechanism?.type;
-  if (entity.shape === 'ramp' || entity.shape === 'stairs' || entity.grippable || entity.mount !== undefined || entity.backstage || (type && NEVER_SOLID.has(type))) return ['visual'];
+  // A lectern or a roll-up (lot AF-5) is a display standing like furniture: it may block the robot.
+  const standing = entity.mechanism?.type === 'decal' && (entity.mechanism.support === 'stand' || entity.mechanism.support === 'rollup');
+  if (entity.shape === 'ramp' || entity.shape === 'stairs' || entity.grippable || entity.mount !== undefined || entity.backstage || (type && NEVER_SOLID.has(type) && !standing)) return ['visual'];
   if (type && SOLID_ONLY.has(type)) return ['simple'];
   return ['visual', 'simple'];
 }

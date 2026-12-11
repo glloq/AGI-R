@@ -1,5 +1,14 @@
 # État du prototype AGI-R
 
+## Lot AF-5 : pupitre, kakemono et affiche suspendue (2026-12-11, docs/77)
+
+- Schéma v96 (renuméroté au numéro qui suit main au moment de fusionner) : `decal.support` gagne `stand` (pupitre incliné sur pied fin, réponse 245), `rollup` (kakemono sur son enrouleur) et `hanging` (affiche suspendue au plafond par deux câbles, `cable` en mètres, 0,4 par défaut). `verso` donne au dos d'un chevalet ou d'une affiche suspendue son propre texte, sa feuille ou son œuvre ; sans lui, le dos répète la face avant (réponse 244). Pupitre et kakemono peuvent être solides (ils bloquent le robot) ; supports debout refusés à plat. Migration identité.
+- Géométrie paramétrique (`supportGeometry`, `pictureExtent` dans rendering/surfaces/decal.ts) : l'image couvre la partie qui la porte (plateau du pupitre, toile du kakemono, panneau sous les câbles). Le dos à lui prend une seconde case de l'atlas. Tout reste dans le dessin unique des affiches. Les tranches, pieds et câbles prennent la couleur du bas de l'image (pas son coin, transparent sur une feuille aux coins arrondis).
+- Pièces Pupitre A4 et Kakemono (au sol), Affiche suspendue (au plafond : visée sur le sol, elle monte au plafond juste au-dessus, les plafonds étant masqués dans l'éditeur). Inspecteur : Support (6 choix), Longueur des câbles, Dos (identique ou à lui) et son contenu, sans modale.
+- Complexe (accueil) : pupitre « Bienvenue » près de la porte du couloir, kakemono R-01 dans l'angle sud-est, affiche suspendue « ACCUEIL » au-dessus des bureaux, « SORTIE → couloir » au dos.
+- Budget du jeu : 402,6 ko mesurés, plafond 402 → 403 ko.
+- Tests : `npm test` complet vert ; `tests/placement.test.ts` (pose au sol et sous le plafond, schéma), `tests/display-supports.test.ts` (taille de l'image), `tests/mesh-config.test.ts` ; navigateur `affichages-atlas.spec.ts` (nouveau test AF-5 : câbles et dos dans l'inspecteur), `construire-pose-surface`, `construire-equipements`.
+
 ## Lot AF-4 : plaques murales, de porte et de bureau (2026-12-11, docs/77)
 
 - Schéma v95 (le numéro qui suit main au moment de fusionner) : `decal.support` = `plate` (plaque épaisse au mur ou sur une porte), `tent` (chevalet de bureau, deux faces écrites) ou `tilted` (plaque inclinée sur socle) ; réponse 243 : les deux plaques de bureau. Chevalet et plaque inclinée refusés à plat (orientation ±y). Migration identité.
