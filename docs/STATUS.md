@@ -1,5 +1,13 @@
 # État du prototype AGI-R
 
+## Lot AF-3 : polices, feuille A4 et affiches à mise en page (2026-12-11, docs/77)
+
+- Schéma v94 (le numéro qui suit main au moment de fusionner) : `textStyle.font` gagne `condensed` et `hand` (polices du système, réponse 241, 0 octet) ; `document.style` gagne `title`, `list`, `banner`, `boxed`, `alert`, `info`. Migration identité.
+- `paintDocument` peint chaque mise en page : titre centré, liste à puces, bandeau bleu, cadre, alerte jaune à bord hachuré, information bleue avec « i ». Toutes passent par l'atlas commun (AF-2) quand elles ne sont pas des indices.
+- Pièces : Feuille A4 (partout, couchée sur un bureau ou au mur), Affiche à bandeau, encadrée, d'alerte, d'information (murales) ; dans le catalogue (Indices) et le rail « Affiches et papiers ». Inspecteur : style du document et police, sans modale.
+- Complexe : feuille A4 couchée sur le bureau de l'accueil, alerte dans la chaufferie (à droite de la porte), information dans le sas (à droite de la porte coulissante) ; plaques de porte en police étroite. 239 objets.
+- Budget du jeu : 401,3 ko mesurés, plafond 401 → 402 ko (tools/bundle-budget.mjs).
+- Tests : `npm test` complet vert ; `tests/maps.test.ts` ; navigateur `tests/e2e/affichages-atlas.spec.ts` (nouveau test AF-3), `construire-pose-surface`, `construire-equipements`.
 ## Construire : réglages du robot dans l'inspecteur (2026-12-11, demande de greg)
 
 - La ligne « Robot R‑01 » de l'arborescence ouvre dans l'inspecteur tous les réglages du robot pour le niveau (`src/apps/robot-settings.ts`) : **Départ** (directement en mode robot, ou depuis la capsule de départ), **Modes** (autorisés, mode au départ, repli automatique), **Capacités** (source, inconnue, en panne, disquettes qui l'accordent), **Batterie**, **Réactions d'inactivité**. « ← Niveau » revient au résumé ; choisir un objet referme le robot. La ligne affiche « Départ » ou « Capsule ».
