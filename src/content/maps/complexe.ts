@@ -457,7 +457,20 @@ export function complexeRoom(): Room {
         const cone = piece(structure, 'kit:traffic-cone', 'zia-plateforme-cone', 'Cône sur la plateforme', [-1.25, 1.95], { solid: false, parent: 'zia-plateforme-mobile' });
         add(up({ ...cone, position: [cone.position[0], 0.07 + cone.size[1] / 2, cone.position[2]], size: [0.18, cone.size[1], 0.18] }));
       }
-      add(up(board('panneau-zia', 'Salle de ZIA', ['ZIA vous suit des yeux.', 'Le convoyeur vous porte.', 'Trois blocs : sautez, [Espace]', 'tenu pour un saut chargé.', 'Montez sur la plateforme mobile.', 'Le conduit à l’est : la chute', 'vers la réserve noire.'], [0.9, 1.3, -2.92], '+z', 1.6)));
+      // Traps (lot P-3): a hole into the dark north-west of the room, two tiles over it. The first
+      // collapses under R-01 after 1 s and comes back by itself 4 s later; the second falls away
+      // while the switch by the conveyor is on. A fall: back where R-01 last stood safely.
+      add(up(piece(structure, 'pit', 'zia-trou-noir', 'Trou noir', [-6, 2.55], { size: [1.4, 0.1, 1.9] })));
+      for (const [id, label, z, trap] of [
+        ['zia-piege-effondre', 'Dalle qui s’effondre', 1.95, { kind: 'collapse', after: 1, back: 4 }],
+        ['zia-piege-signal', 'Dalle sur interrupteur', 2.85, { kind: 'signal', after: 1, back: 4, on: 'zia-interrupteur-piege' }],
+      ] as const) {
+        let tile = createFormPiece({ entities: [] }, 'platform', -6, z);
+        for (const [key, value] of Object.entries({ w: 0.6, d: 0.6, h: 0.07, style: 1, edge: 2 })) tile = withFormChange(tile, { param: [key, value] });
+        add(up({ ...tile, id, label, trap }));
+      }
+      add(up(piece(structure, 'switch', 'zia-interrupteur-piege', 'Interrupteur de la dalle', [-5, 0.9])));
+      add(up(board('panneau-zia', 'Salle de ZIA', ['ZIA vous suit des yeux.', 'Le convoyeur vous porte.', 'Trois blocs : sautez, [Espace]', 'tenu pour un saut chargé.', 'Montez sur la plateforme mobile.', 'Au nord-ouest : dalles piégées.', 'Le conduit à l’est : la chute', 'vers la réserve noire.'], [0.9, 1.3, -2.92], '+z', 1.6)));
       // Room plates over the doors (lot AF-2, docs/77): plain texts, painted in the posters'
       // shared atlas and drawn with them in one batch (no draw call more).
       for (const [id, text, [x, y, z], facing] of DOOR_PLATES) {

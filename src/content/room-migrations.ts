@@ -784,7 +784,7 @@ function toV96(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 96 };
 }
 
-/** v97: number kept for the stairs (ES, PR 109); nothing to convert. */
+/** v97 (lot P-3): traps (`entities[].trap`), pits (`zone.pit`) and the level's fall rule (`settings.fall`); nothing to convert. */
 function toV97(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 97 };
 }
