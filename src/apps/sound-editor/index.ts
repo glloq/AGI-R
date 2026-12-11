@@ -1,0 +1,1134 @@
+import { ambienceTrigger, ambienceZone } from './ambience-trigger';
+import { announcementAddress } from './announcement-address';
+import { ACTION_SOUNDS, resolvedActionSound, type ActionSound } from '../../audio/action-sounds';
+import { soundGainAt } from '../../audio/reach';
+import { DEFAULT_SOUND_TRANSMISSION, soundBarriers, spatialSoundGain } from '../../audio/occlusion';
+import { synthControls } from './synth-controls';
+import { MAX_SOUND_REACH, MIN_SOUND_REACH } from '../../content/sound-cues';
+import { audioCost, MAX_AUDIO_SETTINGS_KIB } from '../../content/resources/audio-cost';
+import { designBudget, designProfileOf } from '../../content/resources/budgets';
+import { formatValue } from '../../content/resources/metrics';
+import { CUES, cueForSignal, isVariant, resolveCue, type Cue, type CueAssignment, type SoundKey, type VariantId } from '../../audio/cues';
+import { ANNOUNCEMENT_VOICES, EFFECT_VOICES, SoundPlayer, type CueSettings } from '../../audio/sound-player';
+import { planBounds, singleRoomPlan } from '../../content/floor-plan';
+import { storeyCount, storeyElevation, storeyLabel, storeyPlan } from '../../content/floor-plan-storeys';
+import { createPiece } from '../../content/pieces';
+import type { Entity, FloorPlan, Room } from '../../content/room';
+import { button, el, field } from '../dom';
+import { roomBounds } from '../editor-camera-bar';
+import { soundEnabled } from '../layout';
+import { drawPlan } from '../plan/render';
+import { icon, type IconName } from '../icons';
+import { fitView, panBy, toGround, toScreen, zoomAt, type PlanView } from '../plan/view';
+import './sound-editor.css';
+
+interface SoundEditorHost {
+  readonly host: HTMLElement;
+  readonly editor: {
+    readonly document: Room | undefined;
+    readonly selection: Entity | undefined;
+    readonly editing: boolean;
+    select(id: string): void;
+    commit(room: Room, id?: string): boolean;
+    onChange(listener: () => void): () => void;
+  };
+}
+
+const labels: Record<Cue, string> = {
+  click: 'Clic', 'door-open': 'Ouverture', 'door-close': 'Fermeture', unlock: 'Déverrouillage',
+  success: 'Validation', error: 'Erreur', thud: 'Choc', insert: 'Insertion', lift: 'Levage',
+  detect: 'Détection', shutter: 'Obturateur', lamp: 'Lampe', hop: 'Saut', chime: 'Carillon',
+};
+
+const modes = [
+  { id: 'objects', label: 'Objets', glyph: 'mesh', cues: ['door-open', 'door-close', 'lift', 'detect', 'lamp', 'unlock'] },
+  { id: 'interactions', label: 'Interactions', glyph: 'robot', cues: ['click', 'thud', 'insert', 'hop', 'shutter'] },
+  { id: 'system', label: 'Système', glyph: 'terminal', cues: ['success', 'error', 'chime'] },
+  { id: 'ambience', label: 'Ambiance', glyph: 'sound', cues: ['chime'] },
+] as const satisfies readonly { id: string; label: string; glyph: IconName; cues: readonly Cue[] }[];
+
+function glyphButton(label: string, glyph: IconName, action: () => void) {
+  const control = button(label, action);
+  control.insertAdjacentHTML('afterbegin', icon(glyph));
+  control.classList.add('sound-icon-button');
+  return control;
+}
+
+const searchKey = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('fr');
+
+function cuesOf(entity: Entity) {
+  return [...new Set([cueForSignal(entity, true), cueForSignal(entity, false)])]
+    .filter((cue): cue is Cue => cue !== undefined);
+}
+
+const actionLabels: Record<ActionSound, string> = {
+  'grip-ok': 'Prise ou dépose',
+  'grip-error': 'Pince bloquée ou vide',
+  jump: 'Saut réussi',
+  photo: 'Photo prise',
+  push: 'Objet poussé',
+  pickup: 'Objet ramassé',
+  'console-error': 'Commande de console refusée',
+  'console-disk': 'Disquette insérée ou éjectée',
+  'console-ok': 'Commande de console acceptée',
+  'control-error': 'Réglage refusé',
+  'answer-error': 'Réponse incorrecte',
+};
+
+function assignmentField(room: Room, label: string, original: Cue, current: CueAssignment | undefined, change: (value: CueAssignment | undefined) => void) {
+  const select = el('select', { ariaLabel: label },
+    el('option', { value: '' }, `Son d’origine · ${labels[original]}`),
+    el('option', { value: 'silent' }, 'Aucun son'),
+    ...CUES.filter(cue => cue !== original).map(cue => el('option', { value: cue }, labels[cue])),
+    ...Object.entries(room.settings?.soundLibrary ?? {}).flatMap(([value, variant]) => variant ? [el('option', { value }, variant.label)] : []));
+  select.value = current === original ? '' : current ?? '';
+  select.onchange = () => change(select.value ? select.value as CueAssignment : undefined);
+  return field(label, select);
+}
+
+function sourceMode(entity: Entity) {
+  if (entity.mechanism?.type !== 'speaker') return 'objects';
+  return entity.soundPurpose === 'ambience' ? 'ambience' : 'system';
+}
+
+function floorOf(room: Room, entity: Entity) {
+  const plan = room.floorPlan;
+  if (!plan) return 0;
+  for (let index = storeyCount(plan) - 1; index > 0; index--) {
+    if (entity.position[1] >= storeyElevation(plan, index)) return index;
+  }
+  return 0;
+}
+
+export function mountSoundEditor({ host, editor }: SoundEditorHost) {
+  const dock = host.querySelector<HTMLElement>('[data-sound-dock]')!;
+  const toggle = host.querySelector<HTMLButtonElement>('[data-sounds-mode]')!;
+  const player = new SoundPlayer(() => soundEnabled());
+  const budgetLine = el('p', { className: 'sound-result-count' });
+  const library = el('div', { className: 'sound-library' });
+  const modeBar = el('div', { className: 'sound-workflows', role: 'group', ariaLabel: 'Familles de sons' });
+  const coverage = el('dialog', { className: 'studio-modal sound-coverage', ariaLabel: 'Sources audibles au point d’écoute' });
+  const recipe = el('dialog', { className: 'studio-modal sound-recipe', ariaLabel: 'Édition du son' });
+  const placement = el('p', { className: 'sound-placement', role: 'status', hidden: true });
+  let mode: typeof modes[number]['id'] = 'objects';
+  let placing = false;
+  let moving: string | undefined;
+  let measuring = false;
+  let draftReach = 5;
+  let placingListener = false;
+  let listener: { roomId: string; storey: number; position: Room['spawn'] } | undefined;
+  let allZones = false;
+  const sources = el('div', { className: 'sound-list sound-source-list' });
+  const eventActions = el('div', { className: 'sound-list sound-event-actions' });
+  const inspector = el('div', { className: 'sound-list sound-source-fields' });
+  const sourceTools = el('details', { className: 'sound-source-tools', hidden: true }, el('summary', {}, 'Outils de la source'));
+  const map = el('div', { className: 'sound-map', tabIndex: 0, role: 'group', ariaLabel: 'Carte des sources sonores' });
+  const canvas = el('canvas', { ariaHidden: 'true' });
+  const speakerPreview = el('span', { className: 'sound-listener-pin sound-speaker-preview', ariaHidden: 'true', hidden: true });
+  speakerPreview.innerHTML = icon('sound');
+  let speakerPoint: [number, number] | undefined;
+  const speakerZone = el('div', { className: 'sound-zone sound-zone-draft', ariaHidden: 'true', hidden: true });
+  const speakerReadout = el('output', { className: 'sound-reach-readout', hidden: true, ariaLive: 'off' });
+  const reachPreview = el('div', { className: 'sound-zone sound-zone-draft', ariaHidden: 'true', hidden: true });
+  const reachReadout = el('output', { className: 'sound-reach-readout', hidden: true });
+  const triggerArea = el('div', { className: 'sound-trigger-area', ariaHidden: 'true', hidden: true });
+  const zones = el('div', { className: 'sound-zones', ariaHidden: 'true' });
+  const listenerPin = el('span', { className: 'sound-listener-pin', title: 'Point d’écoute', ariaHidden: 'true', hidden: true });
+  listenerPin.innerHTML = icon('robot');
+  const pathInfo = el('p', { className: 'sound-source-type', hidden: true });
+  const listenerInfo = el('p', { className: 'sound-source-type', hidden: true, role: 'status' });
+  const pins = el('div', { className: 'sound-pins' });
+  const floors = el('select', { ariaLabel: 'Étage du plan sonore' });
+  const level = el('input', { type: 'range', min: '0', max: '100', value: '100', ariaLabel: 'Volume de préécoute' });
+  const status = el('output', { role: 'status' });
+  const volumeValue = el('span', { className: 'sound-volume-value', textContent: '100 %', ariaHidden: 'true' });
+  level.oninput = () => { volumeValue.textContent = `${level.value} %`; };
+  const stop = button('Arrêter', () => { player.stop(); status.textContent = ''; stop.disabled = true; });
+  stop.disabled = true;
+  const search = el('input', { type: 'search', placeholder: 'Rechercher une source', ariaLabel: 'Rechercher une source' });
+  const clearFilters = button('Effacer les filtres', () => {
+    search.value = '';
+    draw();
+    search.focus();
+  });
+  const resultCount = el('p', { className: 'sound-result-count' });
+  const sourceName = el('p', { className: 'sound-selection' });
+  const sourceType = el('p', { className: 'sound-source-type', hidden: true });
+  let copiedSettings: {
+    label: string;
+    cues: readonly Cue[];
+    gain: Entity['soundGain'];
+    reach: Entity['soundReach'];
+    transmission: Entity['soundTransmission'];
+    sounds: Entity['soundCues'];
+  } | undefined;
+  const settingsStatus = el('p', { className: 'sound-source-type', role: 'status' });
+  const copySettings = glyphButton('Copier les réglages', 'copy', () => {
+    const source = editor.selection;
+    if (!source) return;
+    copiedSettings = {
+      label: source.label ?? source.id,
+      cues: cuesOf(source),
+      gain: source.soundGain,
+      reach: source.soundReach,
+      transmission: source.soundTransmission,
+      sounds: { ...source.soundCues },
+    };
+    pasteSettings.disabled = false;
+    pasteSettings.title = `Depuis ${copiedSettings.label}`;
+    settingsStatus.textContent = `Réglages copiés depuis « ${copiedSettings.label} ».`;
+  });
+  const pasteSettings = glyphButton('Coller les réglages', 'paste', () => {
+    const room = editor.document;
+    const target = room?.entities.find(entity => entity.id === editor.selection?.id);
+    const copied = copiedSettings;
+    if (!room || !target || !copied) return;
+    const soundCues = { ...target.soundCues };
+    for (const cue of cuesOf(target)) {
+      if (!copied.cues.includes(cue)) continue;
+      const replacement = copied.sounds?.[cue];
+      if (replacement === undefined) delete soundCues[cue];
+      else if (replacement === 'silent' || !isVariant(replacement) || room.settings?.soundLibrary?.[replacement]) soundCues[cue] = replacement;
+    }
+    const updated: Entity = { ...target, soundGain: copied.gain, soundReach: copied.reach, soundTransmission: copied.transmission,
+      soundCues: Object.keys(soundCues).length ? soundCues : undefined };
+    const entities = room.entities.map(entity => entity.id === updated.id ? updated : entity);
+    settingsStatus.textContent = editor.commit({ ...room, entities }, updated.id)
+      ? `Réglages appliqués à « ${updated.label ?? updated.id} ».`
+      : 'Impossible d’appliquer les réglages. Consultez le message du niveau.';
+  });
+  pasteSettings.disabled = true;
+  const settingsActions = el('div', { className: 'sound-settings-actions', hidden: true }, copySettings, pasteSettings, settingsStatus);
+  const locate = button('Centrer sur le plan', () => {
+    const source = editor.selection;
+    const room = editor.document;
+    if (!room || !source) return;
+    if (!sources.querySelector('button[aria-pressed="true"]')) search.value = '';
+    const nextStorey = floorOf(room, source);
+    if (storey !== nextStorey) view = undefined;
+    storey = nextStorey;
+    floors.value = String(storey);
+    draw();
+    if (view) {
+      view = { ...view, x: source.position[0], z: source.position[2] };
+      draw(true);
+    }
+    map.focus({ preventScroll: true });
+  });
+  locate.hidden = true;
+  const inspectCoverage = glyphButton('Sources audibles', 'sound', () => {
+    const room = editor.document;
+    if (!room || !listener) return;
+    const audible = room.entities.flatMap(entity => {
+      const cues = cuesOf(entity);
+      if (!cues.length) return [];
+      const spatialGain = gainFromListener(entity);
+      const hasTune = entity.mechanism?.type === 'speaker' && entity.mechanism.tones.length > 0;
+      const gain = Math.max(hasTune ? spatialGain : 0, ...cues.map(cue => {
+        const effective = resolveCue(cue, entity.soundCues?.[cue]);
+        return effective ? spatialGain * (recipeOf(effective)?.gain ?? 1) : 0;
+      }));
+      return gain > 0 ? [{ entity, gain }] : [];
+    }).sort((a, b) => b.gain - a.gain || (a.entity.label ?? a.entity.id).localeCompare(b.entity.label ?? b.entity.id, 'fr'));
+    const list = el('div', { className: 'sound-coverage-list' });
+    for (const { entity, gain } of audible) {
+      const next = sourceMode(entity);
+      const category = modes.find(part => part.id === next)!;
+      const row = glyphButton(entity.label ?? entity.id, category.glyph, () => {
+        coverage.close();
+        setPlacement(false);
+        mode = next;
+        search.value = '';
+        storey = floorOf(room, entity);
+        floors.value = String(storey);
+        if (view) view = { ...view, x: entity.position[0], z: entity.position[2] };
+        editor.select(entity.id);
+        updateMode();
+        draw();
+        map.focus({ preventScroll: true });
+      });
+      const percent = gain < 0.01 ? '< 1 %' : `${Math.round(gain * 100)} %`;
+      row.append(el('small', {}, `${storeyLabel(room.floorPlan ?? {}, floorOf(room, entity))} · ${percent}`));
+      list.append(row);
+    }
+    coverage.replaceChildren(
+      el('header', {}, el('h2', {}, 'Sources audibles'), button('Fermer', () => coverage.close())),
+      el('p', {}, `${storeyLabel(room.floorPlan ?? {}, listener.storey)} · Volume relatif maximal par source si elle se déclenche.`),
+      audible.length ? list : el('p', {}, 'Aucune source audible à ce point.'),
+    );
+    coverage.showModal();
+  });
+  inspectCoverage.hidden = true;
+  const size = () => ({ width: map.clientWidth, height: map.clientHeight });
+  let view: PlanView | undefined;
+  const geometryByStorey = new Map<number, FloorPlan>();
+  let filterKey = '';
+  let entries: Entity[] = [];
+  let drawnEntries: Entity[] | undefined;
+  let pinStorey = -1;
+  let markerControls: { entity: Entity; pin: HTMLButtonElement }[] = [];
+  let ringSources: Room['entities'] | undefined;
+  let ringSelection: Entity | undefined;
+  let ringStorey = -1;
+  let ringControls: { entity: Entity; ring: HTMLSpanElement }[] = [];
+  let paintedView: PlanView | undefined;
+  let painted = '';
+  let storey = 0;
+  let previous: Room | undefined;
+  let acousticSelection: string | undefined;
+  let barriers: Entity[] = [];
+  const previewDoors = el('input', { type: 'checkbox' });
+  const previewDoorsField = field('Simuler les portes ouvertes', previewDoors);
+  previewDoors.onchange = () => draw();
+  const isPreviewDoorOpen = () => previewDoors.checked;
+  let on = false;
+  let listedSelection: string | undefined;
+  let drag: { pointer: number; x: number; y: number } | undefined;
+  let redraw: number | undefined;
+  function gainFromListener(source: Entity) {
+    const gain = source.soundGain ?? 1;
+    return listener ? spatialSoundGain(source, listener.position, barriers, isPreviewDoorOpen) : gain;
+  }
+
+  function variantUses(room: Room, key: VariantId) {
+    const matches = (assignments: Record<string, CueAssignment> | undefined) =>
+      Object.values(assignments ?? {}).filter(value => value === key).length;
+    return matches(room.settings?.actionSounds) + room.entities.reduce((sum, entity) => sum + matches(entity.soundCues), 0);
+  }
+
+  function variantOf(key: SoundKey) {
+    return isVariant(key) ? editor.document?.settings?.soundLibrary?.[key] : undefined;
+  }
+
+  function recipeOf(key: SoundKey) {
+    return isVariant(key) ? variantOf(key)?.recipe : editor.document?.settings?.audio?.[key];
+  }
+
+  function soundLabel(key: SoundKey) {
+    return isVariant(key) ? variantOf(key)?.label ?? key : labels[key];
+  }
+
+  function listen(key: SoundKey, settings: CueSettings | undefined = recipeOf(key), source?: Entity) {
+    const cue = isVariant(key) ? variantOf(key)?.base : key;
+    if (!cue) return;
+    const gain = (source ? gainFromListener(source) : 1) * level.valueAsNumber / 100;
+    if (source && listener && gainFromListener(source) === 0) {
+      status.textContent = 'Source inaudible au point d’écoute.';
+      return;
+    }
+    if (!soundEnabled()) {
+      status.textContent = 'Le son est coupé dans les réglages.';
+    } else if (player.play(cue, performance.now(), gain, settings)) {
+      if (gain > 0) stop.disabled = false;
+      status.textContent = `Préécoute · ${soundLabel(key)}`;
+    }
+  }
+
+  function zoom(factor: number) {
+    if (!view) return;
+    const viewport = size();
+    const selected = editor.selection;
+    const [x, y] = selected
+      ? toScreen(view, viewport, selected.position[0], selected.position[2])
+      : [viewport.width / 2, viewport.height / 2];
+    view = zoomAt(view, viewport, factor, x, y);
+    draw(true);
+  }
+
+  function editCue(key: SoundKey) {
+    const variant = variantOf(key);
+    const cue = isVariant(key) ? variant?.base : key;
+    if (!cue) return;
+    const current = recipeOf(key) ?? { pitch: 1, gain: 1 };
+    const name = el('input', { type: 'text', maxLength: 60, value: variant?.label ?? '', required: !!variant });
+    const nameField = field('Nom de la variante', name);
+    nameField.hidden = !variant;
+    const saveCopy = el('button', { type: 'submit', hidden: true }, 'Créer la variante');
+    const save = el('button', { type: 'submit' }, 'Enregistrer pour ce niveau');
+    const copy = button('Enregistrer comme variante…', () => {
+      nameField.hidden = false;
+      name.required = true;
+      saveCopy.hidden = false;
+      save.hidden = true;
+      name.value = `${soundLabel(key)} · variante`.slice(0, 60);
+      name.focus();
+      name.select();
+    });
+    const variantStatus = el('p', { className: 'sound-result-count' });
+    const roomAtOpen = editor.document;
+    const uses = roomAtOpen && isVariant(key) ? variantUses(roomAtOpen, key) : 0;
+    variantStatus.textContent = variant ? `${uses} affectation${uses === 1 ? '' : 's'} dans le niveau` : '';
+    const remove = button('Supprimer la variante', () => {
+      const room = editor.document;
+      if (!room || !isVariant(key) || variantUses(room, key)) return;
+      const soundLibrary = { ...room.settings?.soundLibrary };
+      delete soundLibrary[key];
+      if (editor.commit({ ...room, settings: { ...room.settings, soundLibrary: Object.keys(soundLibrary).length ? soundLibrary : undefined } })) recipe.close();
+    });
+    remove.hidden = !variant;
+    remove.disabled = uses > 0;
+    if (uses > 0) remove.title = 'Retirez les affectations avant de supprimer la variante.';
+    const pitch = el('input', { type: 'number', required: true, min: '0.5', max: '2', step: 'any', value: String(current.pitch) });
+    const speed = el('input', { type: 'number', required: true, min: '0.5', max: '2', step: 'any', value: String(current.speed ?? 1) });
+    const speedSlider = el('input', { type: 'range', min: '50', max: '200', value: String((current.speed ?? 1) * 100), ariaLabel: 'Vitesse du son' });
+    const speedValue = el('span', { className: 'sound-control-value' });
+    const exactGain = el('input', { type: 'number', required: true, min: '0', max: '100', step: 'any', value: String(current.gain * 100) });
+    const pitchSlider = el('input', { type: 'range', min: '50', max: '200', value: String(current.pitch * 100) });
+    const gainSlider = el('input', { type: 'range', min: '0', max: '100', value: String(current.gain * 100) });
+    const pitchValue = el('span', { className: 'sound-control-value' });
+    const gainValue = el('span', { className: 'sound-control-value' });
+    const updateReadouts = () => {
+      const percent = pitch.validity.valid ? Math.round(pitch.valueAsNumber * 100) : pitchSlider.valueAsNumber;
+      pitchValue.textContent = percent === 100 ? 'D’origine' : `×${(percent / 100).toLocaleString('fr-FR')}`;
+      gainValue.textContent = `${exactGain.validity.valid ? Math.round(exactGain.valueAsNumber) : gainSlider.valueAsNumber} %`;
+      const speedPercent = speed.validity.valid ? Math.round(speed.valueAsNumber * 100) : speedSlider.valueAsNumber;
+      speedValue.textContent = speedPercent === 100 ? 'D’origine' : `×${(speedPercent / 100).toLocaleString('fr-FR')}`;
+      speedSlider.setAttribute('aria-valuetext', speedValue.textContent);
+      pitchSlider.setAttribute('aria-valuetext', pitchValue.textContent);
+      gainSlider.setAttribute('aria-valuetext', gainValue.textContent);
+    };
+    updateReadouts();
+    const auditionStatus = el('p', { className: 'sound-result-count', role: 'status' });
+    const preview = (settings: CueSettings, label: string) => {
+      player.stop();
+      status.textContent = '';
+      listen(key, settings);
+      const volume = level.valueAsNumber / 100;
+      const silent = settings.gain * volume === 0 || settings.layers?.every(layer => layer.gain === 0);
+      auditionStatus.textContent = !soundEnabled() ? 'Son coupé dans les réglages.'
+        : silent ? `${label} · Niveau à zéro` : label;
+    };
+    const synth = synthControls(cue, current.layers, () => exactGain.valueAsNumber / 100 || 0, () => speed.validity.valid ? speed.valueAsNumber : 1, (layer, index) => {
+      if (form.reportValidity()) preview({ ...tuning(), layers: [layer] }, `Couche ${index + 1} seule`);
+    });
+    function syncBasic() {
+      if (!pitch.validity.valid || !exactGain.validity.valid || !speed.validity.valid) return;
+      pitchSlider.value = String(pitch.valueAsNumber * 100);
+      gainSlider.value = exactGain.value;
+      speedSlider.value = String(speed.valueAsNumber * 100);
+      updateReadouts();
+      synth.curve();
+    }
+    pitch.oninput = exactGain.oninput = speed.oninput = syncBasic;
+    speedSlider.oninput = () => { speed.value = String(speedSlider.valueAsNumber / 100); updateReadouts(); synth.curve(); };
+    pitchSlider.oninput = () => { pitch.value = String(pitchSlider.valueAsNumber / 100); updateReadouts(); };
+    gainSlider.oninput = () => { exactGain.value = gainSlider.value; updateReadouts(); synth.curve(); };
+    const reset = button('Valeurs d’origine', () => {
+      pitch.value = '1';
+      speed.value = '1';
+      exactGain.value = '100';
+      syncBasic();
+      synth.reset();
+    });
+    const tuning = () => ({ pitch: pitch.valueAsNumber, gain: exactGain.valueAsNumber / 100, speed: speed.valueAsNumber === 1 ? undefined : speed.valueAsNumber, layers: synth.layers() });
+    const basic = el('div', { className: 'sound-simple-controls' },
+      el('label', {}, 'Hauteur', pitchValue, pitchSlider,
+        el('span', { className: 'sound-range-ends', ariaHidden: 'true' }, el('span', {}, 'Plus grave'), el('span', {}, 'Plus aigu'))),
+      el('label', {}, 'Volume', gainValue, gainSlider,
+        el('span', { className: 'sound-range-ends', ariaHidden: 'true' }, el('span', {}, 'Muet'), el('span', {}, 'Volume d’origine'))),
+      el('label', {}, 'Vitesse', speedValue, speedSlider,
+        el('span', { className: 'sound-range-ends', ariaHidden: 'true' }, el('span', {}, 'Plus long'), el('span', {}, 'Plus court'))));
+    pitchSlider.setAttribute('aria-label', 'Hauteur du son');
+    gainSlider.setAttribute('aria-label', 'Volume du son');
+    const advanced = el('details', { className: 'sound-synth-advanced' },
+      el('summary', {}, 'Réglages avancés'),
+      el('div', { className: 'sound-synth-precise' }, field('Multiplicateur de hauteur', pitch), field('Volume exact (%)', exactGain), field('Multiplicateur de vitesse', speed)),
+      synth.controls);
+    const form = el('form', {},
+      el('h2', {}, soundLabel(key)), nameField, variantStatus,
+      basic, synth.graph,
+      el('div', { className: 'sound-recipe-actions' },
+        glyphButton('Écouter', 'sound', () => { if (form.reportValidity()) preview(tuning(), 'Version en cours'); }),
+        glyphButton('Écouter la version enregistrée', 'sound', () => preview(current, 'Version enregistrée')),
+        button('Arrêter l’écoute', () => { player.stop(); stop.disabled = true; auditionStatus.textContent = ''; status.textContent = ''; })),
+      auditionStatus, advanced,
+      el('div', { className: 'sound-recipe-actions' },
+        reset, copy, remove, button('Annuler', () => recipe.close()), save, saveCopy));
+    form.addEventListener('invalid', event => {
+      if (event.target instanceof Node && advanced.contains(event.target)) advanced.open = true;
+    }, true);
+    form.onsubmit = event => {
+      event.preventDefault();
+      const room = editor.document;
+      if (!room) return;
+      const next = tuning();
+      if (isVariant(key) || !saveCopy.hidden) {
+        const label = name.value.trim();
+        if (!label) { name.focus(); return; }
+        const id: VariantId = !saveCopy.hidden ? `son-${crypto.randomUUID()}` : key as VariantId;
+        const soundLibrary = { ...room.settings?.soundLibrary, [id]: { label, base: cue, recipe: next } };
+        if (editor.commit({ ...room, settings: { ...room.settings, soundLibrary } })) recipe.close();
+        return;
+      }
+      const audio = { ...room.settings?.audio };
+      if (next.pitch === 1 && next.gain === 1 && !next.speed && !next.layers) delete audio[cue];
+      else audio[cue] = next;
+      if (editor.commit({ ...room, settings: { ...room.settings, audio: Object.keys(audio).length ? audio : undefined } })) recipe.close();
+    };
+    recipe.onclose = () => {
+      player.stop();
+      stop.disabled = true;
+      status.textContent = '';
+    };
+    recipe.replaceChildren(form);
+    recipe.showModal();
+  }
+
+  function showLibrary() {
+    const group = modes.find(item => item.id === mode)!;
+    const row = (key: SoundKey, glyph: IconName) => {
+      const label = soundLabel(key);
+      const tune = glyphButton(label, glyph, () => editCue(key));
+      const preview = glyphButton('', 'sound', () => listen(key));
+      preview.setAttribute('aria-label', `Écouter ${label}`);
+      return el('div', { className: 'sound-library-row' }, tune, preview);
+    };
+    const variants = Object.keys(editor.document?.settings?.soundLibrary ?? {}) as VariantId[];
+    library.replaceChildren(...group.cues.map(cue => row(cue, group.glyph)));
+    if (variants.length) library.append(el('h3', {}, 'Variantes du niveau'), ...variants.map(key => row(key, 'sliders')));
+  }
+
+  const addSpeaker = glyphButton('Placer un haut-parleur', 'plus', () => setPlacement(!placing || !!moving || placingListener));
+  const moveSpeaker = glyphButton('Déplacer', 'pivot', () => {
+    const source = editor.selection;
+    if (source?.mechanism?.type === 'speaker') setPlacement(!placing || moving !== source.id || measuring, source.id);
+  });
+  const editSource = glyphButton('Éditer le son', 'sliders', () => {
+    const source = editor.selection;
+    const cue = source && cuesOf(source)[0];
+    if (!cue || !source) return;
+    if (cuesOf(source).length === 1) {
+      const effective = resolveCue(cue, source.soundCues?.[cue]);
+      if (effective) editCue(effective);
+      else inspector.querySelector('select')?.focus();
+    }
+    else eventActions.querySelector<HTMLButtonElement>('[data-edit-event]')?.focus();
+  });
+  const setReach = glyphButton('Régler la portée', 'ratio', () => {
+    const source = editor.selection;
+    if (!source || !view) return;
+    if (placing && measuring) { setPlacement(false); return; }
+    view = { ...view, x: source.position[0], z: source.position[2] };
+    draw(true);
+    setPlacement(true, source.id, true);
+  });
+  const showZones = glyphButton('Toutes les zones', 'eye', () => {
+    allZones = !allZones;
+    showZones.setAttribute('aria-pressed', String(allZones));
+    draw(true);
+  });
+  showZones.setAttribute('aria-pressed', 'false');
+
+  const setListener = glyphButton('Point d’écoute', 'robot', () => setPlacement(!placingListener, undefined, false, true));
+  const clearListener = button('Retirer le point', () => {
+    listener = undefined;
+    if (placingListener) setPlacement(false);
+    status.textContent = '';
+    draw();
+    setListener.focus();
+  });
+  clearListener.hidden = true;
+
+  function placeListener(room: Room, x: number, z: number) {
+    const altitude = room.floorPlan ? storeyElevation(room.floorPlan, storey) : room.spawn[1];
+    listener = { roomId: room.id, storey, position: [x, altitude, z] };
+    setPlacement(false);
+    status.textContent = '';
+    draw();
+  }
+
+  function setPlacement(value: boolean, source?: string, reach = false, listening = false) {
+    placing = value;
+    moving = source;
+    measuring = value && reach;
+    if (measuring) draftReach = editor.selection?.soundReach ?? 5;
+    updateReachPreview();
+    placingListener = value && listening;
+    const origin = source ? editor.selection?.position : undefined;
+    speakerPoint = value && !reach && !listening && view
+      ? [origin?.[0] ?? view.x, origin?.[2] ?? view.z]
+      : undefined;
+    drawSpeakerPreview();
+    placement.hidden = !value;
+    placement.textContent = !value ? '' : reach
+      ? 'Cliquez pour fixer la portée, ou réglez-la avec les flèches puis Entrée. Échap annule.'
+      : placingListener
+        ? 'Cliquez pour écouter depuis un point, ou appuyez sur Entrée pour le placer au centre.'
+        : 'Cliquez pour placer, ou déplacez le repère avec les flèches puis Entrée. Échap annule.';
+    addSpeaker.setAttribute('aria-pressed', String(value && !source && !placingListener));
+    moveSpeaker.setAttribute('aria-pressed', String(value && !!source && !reach));
+    setReach.setAttribute('aria-pressed', String(value && reach));
+    setListener.setAttribute('aria-pressed', String(placingListener));
+    map.toggleAttribute('data-placement', value);
+    map.toggleAttribute('data-reach-edit', measuring);
+    if (value) map.focus({ preventScroll: true });
+  }
+
+  const modeButtons = modes.map(part => glyphButton(part.label, part.glyph, () => {
+    mode = part.id;
+    setPlacement(false);
+    updateMode();
+    draw();
+  }));
+  function updateMode() {
+    modes.forEach((part, index) => modeButtons[index]!.setAttribute('aria-pressed', String(part.id === mode)));
+    addSpeaker.hidden = mode !== 'system' && mode !== 'ambience';
+    showLibrary();
+  }
+  modeBar.append(...modeButtons);
+  updateMode();
+  map.append(canvas, triggerArea, zones, reachPreview, speakerZone, listenerPin, pins, speakerPreview, reachReadout, speakerReadout);
+  dock.replaceChildren(
+    modeBar,
+    el('aside', { className: 'sound-panel' }, el('h2', {}, 'Bibliothèque'), library,
+      el('p', { className: 'sound-result-count' }, `${EFFECT_VOICES} voix d’effets · ${ANNOUNCEMENT_VOICES} notes d’annonce max. · ${MAX_AUDIO_SETTINGS_KIB} Kio de réglages max.`), budgetLine),
+    el('div', { className: 'sound-center' },
+      el('header', {}, el('h2', {}, 'Plan sonore'), el('div', { className: 'sound-map-tools' }, floors,
+        button('−', () => zoom(0.8), 'Réduire le plan'),
+        button('+', () => zoom(1.25), 'Agrandir le plan'),
+        button('Cadrer', () => { view = undefined; draw(); }))),
+      el('div', { className: 'sound-plan-actions', role: 'group', ariaLabel: 'Outils du plan sonore' },
+        addSpeaker, moveSpeaker, editSource, setReach, showZones, setListener, clearListener), placement, map),
+    el('aside', { className: 'sound-panel sound-sources' },
+      el('h2', {}, 'Sources'), search,
+      el('div', { className: 'sound-filter-status' }, resultCount, clearFilters), sources,
+      el('section', { className: 'sound-inspector' },
+        el('header', {}, el('h2', {}, 'Préécoute'), sourceName, sourceType, listenerInfo),
+        eventActions,
+        el('div', { className: 'sound-playback' }, field('Volume d’écoute', level), volumeValue, stop), status,
+        el('div', { className: 'sound-source-scroll' }, pathInfo, previewDoorsField, inspectCoverage, sourceTools, inspector))), recipe, coverage,
+  );
+
+  sourceTools.append(locate, settingsActions);
+
+  function draw(mapOnly = false) {
+    const room = editor.document;
+    if (!on || !room) return;
+    if (previous !== room) {
+      const nextStorey = Math.min(storey, room.floorPlan ? storeyCount(room.floorPlan) - 1 : 0);
+      if (previous?.id !== room.id || nextStorey !== storey) view = undefined;
+      paintedView = undefined;
+      geometryByStorey.clear();
+      filterKey = '';
+      ringSources = undefined;
+      storey = nextStorey;
+      const refreshLibrary = previous?.settings?.soundLibrary !== room.settings?.soundLibrary;
+      previous = room;
+      if (refreshLibrary) showLibrary();
+      barriers = soundBarriers(room.entities);
+      if (listener?.roomId !== room.id) listener = undefined;
+      floors.replaceChildren(...Array.from({ length: room.floorPlan ? storeyCount(room.floorPlan) : 1 }, (_, index) =>
+        el('option', { value: String(index), textContent: storeyLabel(room.floorPlan ?? {}, index) })));
+      floors.value = String(storey);
+      floors.hidden = floors.options.length < 2;
+    }
+    const focused = document.activeElement;
+    const focusedList = focused?.parentElement;
+    const focusedId = focused instanceof HTMLElement ? focused.dataset.soundSource : undefined;
+    const selected = editor.selection;
+    const query = searchKey(search.value.trim());
+    const nextFilter = `${mode}|${query}`;
+    if (filterKey !== nextFilter) {
+      filterKey = nextFilter;
+      entries = room.entities.filter(entity => sourceMode(entity) === mode && cuesOf(entity).length > 0 &&
+        (!query || searchKey(`${entity.label ?? ''} ${entity.id}`).includes(query)));
+    }
+    if (!mapOnly) {
+      const cost = audioCost(room);
+      const profile = designProfileOf(room.settings);
+      const recommended = designBudget('export.audio-recipes', profile);
+      const sizeBudget = designBudget('export.audio-size', profile);
+      budgetLine.textContent = recommended === undefined || sizeBudget === undefined
+        ? `${cost.recipes} réglages · ${formatValue(cost.kib, 'KiB')}`
+        : `${cost.recipes}/${recommended} réglages · ${formatValue(cost.kib, 'KiB')} / ${formatValue(sizeBudget, 'KiB')} conseillés`;
+      clearFilters.hidden = !search.value;
+      resultCount.textContent = entries.length === 0 ? '' : `${entries.length} source${entries.length === 1 ? '' : 's'}`;
+      const listScroll = sources.scrollTop;
+      sources.replaceChildren(...entries.map(entity => {
+        const row = button(entity.label ?? entity.id, () => {
+          if (storey !== floorOf(room, entity)) view = undefined;
+          storey = floorOf(room, entity);
+          floors.value = String(storey);
+          editor.select(entity.id);
+        });
+        row.dataset.soundSource = entity.id;
+        row.setAttribute('aria-pressed', String(entity.id === selected?.id));
+        return row;
+      }));
+      sources.scrollTop = listScroll;
+      if (!entries.length) sources.textContent = mode === 'interactions'
+        ? 'Les réglages par action sont dans l’inspecteur.'
+        : 'Aucune source correspondante.';
+      if (listedSelection !== selected?.id) {
+        listedSelection = selected?.id;
+        const row = sources.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
+        if (row && row.offsetTop < sources.scrollTop) sources.scrollTop = row.offsetTop;
+        if (row && row.offsetTop + row.offsetHeight > sources.scrollTop + sources.clientHeight) {
+          sources.scrollTop = row.offsetTop + row.offsetHeight - sources.clientHeight;
+        }
+      }
+      const cues = selected ? cuesOf(selected) : [];
+      const active = cues.length > 0 && entries.some(entity => entity.id === selected?.id) ? selected : undefined;
+      sourceName.textContent = active ? active.label ?? active.id : '';
+      sourceType.hidden = !active;
+      sourceType.textContent = active
+        ? `${active.mechanism?.type === 'speaker' ? 'Haut-parleur' : 'Mécanisme'}${floors.hidden ? '' : ` · ${storeyLabel(room.floorPlan ?? {}, floorOf(room, active))}`}`
+        : '';
+      locate.hidden = !active;
+      sourceTools.hidden = !active;
+      settingsActions.hidden = !active;
+      pasteSettings.disabled = !active || !copiedSettings;
+      clearListener.hidden = !listener;
+      listenerInfo.hidden = !listener;
+      previewDoorsField.hidden = !listener || !barriers.some(entity => entity.mechanism?.type === 'door');
+      inspectCoverage.hidden = !listener;
+      pathInfo.hidden = !listener || !active;
+      if (listener && active) {
+        const obstacles: string[] = [];
+        const gain = spatialSoundGain(active, listener.position, barriers, isPreviewDoorOpen, active.position,
+          (obstacle, transmission, open) => {
+            const label = obstacle.label ?? obstacle.id;
+            obstacles.push(`${label}${open ? ' (ouverte)' : ''} · ${Math.round(transmission * 100)} % transmis`);
+          });
+        const distance = Math.hypot(active.position[0] - listener.position[0],
+          active.position[1] - listener.position[1], active.position[2] - listener.position[2]);
+        listenerInfo.textContent = `${distance.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} m · ${Math.round(gain * 100)} % au point d’écoute`;
+        const reachGain = soundGainAt(active.position, listener.position, 1, active.soundReach);
+        pathInfo.textContent = active.soundGain === 0 ? 'Volume de la source à zéro.'
+          : reachGain === 0 ? 'Point d’écoute hors de portée.'
+          : obstacles.length ? obstacles.join(' / ') : 'Trajet direct dégagé.';
+      } else {
+        pathInfo.textContent = '';
+        listenerInfo.textContent = listener ? `Point d’écoute · ${storeyLabel(room.floorPlan ?? {}, listener.storey)}` : '';
+      }
+      moveSpeaker.disabled = active?.mechanism?.type !== 'speaker';
+      editSource.disabled = !active;
+      setReach.disabled = !active || floorOf(room, active) !== storey;
+      const acousticsOpen = acousticSelection === active?.id &&
+        inspector.querySelector<HTMLDetailsElement>('[data-sound-transmission]')?.open;
+      acousticSelection = active?.id;
+      const activeEvent = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.editEvent : undefined;
+      eventActions.replaceChildren(...(active ? cues : []).map(cue => {
+        const effective = resolveCue(cue, active?.soundCues?.[cue]);
+        const play = glyphButton(labels[cue], 'sound', () => { if (effective) listen(effective, undefined, active); });
+        play.disabled = !effective;
+        play.title = effective ? `Écouter ${soundLabel(effective)}` : 'Événement sans son';
+        const edit = glyphButton('', 'sliders', () => { if (effective) editCue(effective); });
+        edit.disabled = !effective;
+        edit.dataset.editEvent = cue;
+        edit.setAttribute('aria-label', `Modifier le son de ${labels[cue]}`);
+        edit.title = effective ? `Modifier ${soundLabel(effective)} pour ce niveau` : 'Événement sans son';
+        return el('div', { className: 'sound-library-row' }, play, edit);
+      }));
+      eventActions.hidden = mode === 'interactions';
+      if (!active) eventActions.textContent = 'Sélectionnez une source pour écouter ses sons.';
+      if (activeEvent) [...eventActions.querySelectorAll<HTMLButtonElement>('[data-edit-event]')]
+        .find(control => control.dataset.editEvent === activeEvent)?.focus({ preventScroll: true });
+      inspector.replaceChildren();
+      if (mode === 'interactions') {
+        for (const [event, original] of Object.entries(ACTION_SOUNDS)) {
+          const key = event as ActionSound;
+          const effective = resolvedActionSound(room, key);
+          const play = glyphButton('Écouter', 'sound', () => { if (effective) listen(effective); });
+          play.disabled = !effective;
+          const assignment = assignmentField(room, actionLabels[key], original, room.settings?.actionSounds?.[key], replacement => {
+            const latest = editor.document;
+            if (!latest) return;
+            const actionSounds = { ...latest.settings?.actionSounds };
+            if (replacement === undefined) delete actionSounds[key];
+            else actionSounds[key] = replacement;
+            editor.commit({ ...latest, settings: { ...latest.settings, actionSounds: Object.keys(actionSounds).length ? actionSounds : undefined } });
+          });
+          inspector.append(el('div', { className: 'sound-action-setting' }, assignment, play));
+        }
+      }
+      if (active) {
+        const update = (entity: Entity) => {
+          const latest = editor.document;
+          if (latest) editor.commit({ ...latest, entities: latest.entities.map(item => item.id === entity.id ? entity : item) });
+        };
+        const volume = el('input', { type: 'range', min: '0', max: '100', value: String((active.soundGain ?? 1) * 100) });
+        volume.onchange = () => update({ ...active, soundGain: volume.valueAsNumber / 100 });
+        const reach = el('input', { type: 'number', min: String(MIN_SOUND_REACH), max: String(MAX_SOUND_REACH), step: '0.1',
+          value: active.soundReach === undefined ? '' : String(active.soundReach), placeholder: 'Illimitée' });
+        reach.onchange = () => {
+          if (reach.reportValidity()) update({ ...active, soundReach: reach.value === '' ? undefined : reach.valueAsNumber });
+        };
+        inspector.append(field('Volume en jeu', volume), field('Portée (m)', reach));
+        const transmission = active.soundTransmission ?? DEFAULT_SOUND_TRANSMISSION;
+        const acoustics = el('details', { open: acousticsOpen === true }, el('summary', {}, 'Transmission acoustique'));
+        acoustics.dataset.soundTransmission = '';
+        const saveTransmission = (next: { wall: number; openDoor: number }) => {
+          const usual = next.wall === DEFAULT_SOUND_TRANSMISSION.wall && next.openDoor === DEFAULT_SOUND_TRANSMISSION.openDoor;
+          update({ ...active, soundTransmission: usual ? undefined : next });
+        };
+        // 20 % through a wall unless the author says otherwise (greg, answer 151); 0 cuts it.
+        for (const [key, label] of [['wall', 'Volume transmis par un mur ou une porte fermée (%)'], ['openDoor', 'Volume transmis par une porte ouverte (%)']] as const) {
+          const input = el('input', { type: 'number', required: true, min: '0', max: '100', step: '1',
+            value: String(Math.round(transmission[key] * 100)) });
+          input.onchange = () => {
+            if (input.reportValidity()) saveTransmission({ ...transmission, [key]: input.valueAsNumber / 100 });
+          };
+          acoustics.append(field(label, input));
+        }
+        inspector.append(acoustics);
+        for (const cue of cues) {
+          inspector.append(assignmentField(room, `Son de ${labels[cue]}`, cue, active.soundCues?.[cue], replacement => {
+            const soundCues = { ...active.soundCues };
+            if (replacement === undefined) delete soundCues[cue];
+            else soundCues[cue] = replacement;
+            update({ ...active, soundCues: Object.keys(soundCues).length ? soundCues : undefined });
+          }));
+        }
+        if (active.mechanism?.type === 'speaker') {
+          const mechanism = active.mechanism;
+          const purpose = el('select', {},
+            el('option', { value: 'system' }, 'Système'),
+            el('option', { value: 'ambience' }, 'Ambiance'));
+          purpose.value = active.soundPurpose ?? 'system';
+          purpose.onchange = () => {
+            update({ ...active, soundPurpose: purpose.value === 'ambience' ? 'ambience' : undefined,
+              soundDecor: purpose.value === 'ambience' ? active.soundDecor : undefined });
+          };
+          const message = el('textarea', { value: mechanism.message, maxLength: 240, rows: 2 });
+          message.onchange = () => {
+            if (message.value.trim()) update({ ...active, mechanism: { ...mechanism, message: message.value } });
+            else message.value = mechanism.message;
+          };
+          const tones = el('input', { value: mechanism.tones, pattern: '[0-9]{0,12}', maxLength: 12, inputMode: 'numeric' });
+          tones.onchange = () => {
+            if (tones.reportValidity()) update({ ...active, mechanism: { ...mechanism, tones: tones.value } });
+          };
+          const height = el('input', { type: 'number', step: '0.1', min: '-100', max: '100', value: String(active.position[1]) });
+          height.onchange = () => {
+            if (height.checkValidity() && Number.isFinite(height.valueAsNumber)) {
+              update({ ...active, position: [active.position[0], height.valueAsNumber, active.position[2]] });
+            }
+          };
+          inspector.append(field('Usage', purpose));
+          if (active.soundPurpose === 'ambience') {
+            const decor = el('input', { type: 'checkbox', checked: !!active.soundDecor });
+            decor.onchange = () => update({ ...active, soundDecor: decor.checked ? true : undefined });
+            inspector.append(field('Son seul, sans sous-titre ni carnet', decor));
+          }
+          if (!active.soundDecor) inspector.append(field('Annonce', message));
+          inspector.append(field('Mélodie (0–9)', tones), field('Altitude (m)', height));
+          if (active.soundPurpose !== 'ambience') {
+            inspector.append(announcementAddress(room, active, candidate => editor.commit(candidate, active.id)));
+          } else {
+            inspector.append(ambienceTrigger(room, active, floorOf(room, active), candidate => editor.commit(candidate, active.id)));
+          }
+          if (mechanism.tones) {
+            inspector.append(glyphButton('Écouter la mélodie', 'sound', () => {
+              const cue = resolveCue('chime', active.soundCues?.chime);
+              if (cue) listen(cue, undefined, active);
+              if (player.tune(mechanism.tones, gainFromListener(active) * level.valueAsNumber / 100)) {
+                stop.disabled = false;
+                status.textContent = 'Préécoute · Mélodie';
+              }
+            }));
+          }
+        }
+      }
+
+    }
+
+    const viewport = size();
+    if (!viewport.width || !viewport.height) return;
+    const ratio = Math.min(devicePixelRatio, 2);
+    const frame = `${storey}:${viewport.width}:${viewport.height}:${ratio}`;
+    if (!view || painted !== frame || view !== paintedView) {
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      let geometry = geometryByStorey.get(storey);
+      if (!geometry) {
+        const plan = room.floorPlan ? storeyPlan(room.floorPlan, storey) : undefined;
+        geometry = plan;
+        if (!geometry?.rooms.length) {
+          const bounds = roomBounds(room);
+          const [x, , z] = Number.isFinite(bounds.width) ? bounds.centre : room.spawn;
+          const width = Number.isFinite(bounds.width) ? Math.max(1, bounds.width) : 6;
+          const depth = Number.isFinite(bounds.depth) ? Math.max(1, bounds.depth) : 5;
+          const fallback = singleRoomPlan();
+          geometry = { ...fallback, rooms: [{ ...fallback.rooms[0]!, x: x - width / 2, z: z - depth / 2, width, depth, label: room.title }] };
+        }
+        geometryByStorey.set(storey, geometry);
+      }
+      view ??= fitView(viewport, planBounds(geometry));
+      const pixelWidth = Math.round(viewport.width * ratio);
+      const pixelHeight = Math.round(viewport.height * ratio);
+      if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+      if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      ctx.save();
+      drawPlan(ctx, viewport, view, geometry, { step: 1 });
+      ctx.restore();
+      painted = frame;
+      paintedView = view;
+    }
+    const projection = view;
+    if (!projection) return;
+    updateReachPreview();
+    drawSpeakerPreview();
+    listenerPin.hidden = !listener || listener.storey !== storey;
+    if (listener && !listenerPin.hidden) {
+      const [x, y] = toScreen(projection, viewport, listener.position[0], listener.position[2]);
+      Object.assign(listenerPin.style, { left: `${x}px`, top: `${y}px` });
+    }
+    const trigger = mode === 'ambience' && selected ? ambienceZone(room, selected.id) : undefined;
+    triggerArea.hidden = !trigger || floorOf(room, trigger) !== storey;
+    if (trigger && !triggerArea.hidden) {
+      const [x, y] = toScreen(projection, viewport, trigger.position[0], trigger.position[2]);
+      Object.assign(triggerArea.style, {
+        left: `${x}px`, top: `${y}px`, width: `${trigger.size[0] * projection.scale}px`, height: `${trigger.size[2] * projection.scale}px`,
+      });
+      triggerArea.textContent = 'Zone de déclenchement';
+    }
+    const nextRingSources = allZones ? room.entities : undefined;
+    if (ringSources !== nextRingSources || ringSelection !== selected || ringStorey !== storey) {
+      ringSources = nextRingSources;
+      ringSelection = selected;
+      ringStorey = storey;
+      ringControls = (nextRingSources ?? (selected ? [selected] : []))
+        .filter(entity => entity.soundReach !== undefined && floorOf(room, entity) === storey)
+        .map(entity => {
+          const ring = el('span', { className: 'sound-zone' });
+          ring.toggleAttribute('data-selected', entity.id === selected?.id);
+          return { entity, ring };
+        });
+      zones.replaceChildren(...ringControls.map(({ ring }) => ring));
+    }
+    for (const { entity, ring } of ringControls) {
+      const [x, y] = toScreen(projection, viewport, entity.position[0], entity.position[2]);
+      const radius = entity.soundReach! * projection.scale;
+      ring.hidden = x + radius < 0 || y + radius < 0 || x - radius > viewport.width || y - radius > viewport.height;
+      if (!ring.hidden) Object.assign(ring.style, { left: `${x}px`, top: `${y}px`, width: `${2 * radius}px`, height: `${2 * radius}px` });
+    }
+    if (drawnEntries !== entries || pinStorey !== storey) {
+      drawnEntries = entries;
+      pinStorey = storey;
+      markerControls = entries.filter(entity => floorOf(room, entity) === storey).map(entity => {
+        const name = entity.label ?? entity.id;
+        const pin = button(entity.mechanism?.type === 'speaker' ? '◖))' : '♪', () => editor.select(entity.id), name);
+        pin.dataset.soundSource = entity.id;
+        pin.setAttribute('aria-label', name);
+        return { entity, pin };
+      });
+      pins.replaceChildren(...markerControls.map(({ pin }) => pin));
+    }
+    for (const { entity, pin } of markerControls) {
+      const [x, y] = toScreen(projection, viewport, entity.position[0], entity.position[2]);
+      const pressed = String(entity.id === selected?.id);
+      if (pin.getAttribute('aria-pressed') !== pressed) pin.setAttribute('aria-pressed', pressed);
+      pin.style.left = `${x}px`;
+      pin.style.top = `${y}px`;
+    }
+    if (focusedId && document.activeElement !== focused && (focusedList === pins || focusedList === sources)) {
+      [...focusedList.querySelectorAll<HTMLButtonElement>('button')]
+        .find(control => control.dataset.soundSource === focusedId)?.focus({ preventScroll: true });
+    }
+  }
+
+  function measuredSource() {
+    return measuring ? editor.document?.entities.find(entity => entity.id === moving) : undefined;
+  }
+
+  function updateReachPreview() {
+    const source = measuredSource();
+    reachPreview.hidden = !source || !view;
+    reachReadout.hidden = reachPreview.hidden;
+    if (!source || !view) return;
+    const [x, y] = toScreen(view, size(), source.position[0], source.position[2]);
+    const diameter = 2 * draftReach * view.scale;
+    Object.assign(reachPreview.style, { left: `${x}px`, top: `${y}px`, width: `${diameter}px`, height: `${diameter}px` });
+    const label = `Portée proposée · ${draftReach.toLocaleString('fr-FR')} m`;
+    if (reachReadout.textContent !== label) reachReadout.textContent = label;
+  }
+
+  function proposeReach(distance: number) {
+    const next = Math.min(MAX_SOUND_REACH, Math.max(MIN_SOUND_REACH, Math.round(distance * 10) / 10));
+    if (next === draftReach) return;
+    draftReach = next;
+    updateReachPreview();
+  }
+
+  function commitReach() {
+    const room = editor.document;
+    const source = measuredSource();
+    if (!room || !source) { setPlacement(false); return; }
+    const entities = room.entities.map(entity => entity.id === source.id ? { ...entity, soundReach: draftReach } : entity);
+    if (editor.commit({ ...room, entities }, source.id)) setPlacement(false);
+  }
+
+  function groundAtPointer(event: PointerEvent, projection: PlanView) {
+    const rect = map.getBoundingClientRect();
+    return toGround(projection, size(), event.clientX - rect.left - map.clientLeft, event.clientY - rect.top - map.clientTop);
+  }
+
+  function speakerPosition(room: Room, entity: Entity, x: number, z: number, existing: boolean): Entity['position'] {
+    const plan = room.floorPlan;
+    const base = plan ? storeyElevation(plan, storey) : 0;
+    const origin = existing && plan ? storeyElevation(plan, floorOf(room, entity)) : 0;
+    return [x, base + entity.position[1] - origin, z];
+  }
+
+  function drawSpeakerPreview() {
+    const room = editor.document;
+    const selected = editor.selection;
+    const source = moving ? (selected?.id === moving ? selected : room?.entities.find(entity => entity.id === moving)) : undefined;
+    speakerPreview.hidden = !speakerPoint || !view;
+    speakerZone.hidden = speakerPreview.hidden || source?.soundReach === undefined;
+    speakerReadout.hidden = speakerPreview.hidden || !source;
+    if (!speakerPoint || !view) return;
+    const [x, y] = toScreen(view, size(), ...speakerPoint);
+    const center = { left: `${x}px`, top: `${y}px` };
+    Object.assign(speakerPreview.style, center);
+    if (!source || !room) return;
+    const reach = source.soundReach;
+    if (reach !== undefined) {
+      const diameter = 2 * reach * view.scale;
+      Object.assign(speakerZone.style, center, { width: `${diameter}px`, height: `${diameter}px` });
+    }
+    const distance = reach === undefined ? 'Portée illimitée' : `Portée · ${reach.toLocaleString('fr-FR')} m`;
+    const position = speakerPosition(room, source, ...speakerPoint, true);
+    const gain = listener && spatialSoundGain(source, listener.position, barriers, isPreviewDoorOpen, position);
+    const level = gain === undefined ? '' : ` · Au point d’écoute : ${Math.round(gain * 100)} %`;
+    const label = distance + level;
+    if (speakerReadout.textContent !== label) speakerReadout.textContent = label;
+  }
+
+  function placeSpeaker(x: number, z: number) {
+    const room = editor.document;
+    if (!room) return;
+    const existing = moving ? room.entities.find(item => item.id === moving) : undefined;
+    if (moving && !existing) { setPlacement(false); return; }
+    const entity = existing ?? createPiece(room, 'speaker', x, z);
+    if (entity.mechanism?.type !== 'speaker') return;
+    const speaker: Entity = { ...entity, position: speakerPosition(room, entity, x, z, !!existing),
+      ...(!existing && mode === 'ambience' ? { soundPurpose: 'ambience', soundDecor: true } : {}) };
+    const entities = existing ? room.entities.map(item => item.id === existing.id ? speaker : item) : [...room.entities, speaker];
+    if (editor.commit({ ...room, entities }, speaker.id)) setPlacement(false);
+  }
+
+  floors.onchange = () => { if (measuring) setPlacement(false); storey = Number(floors.value); view = undefined; draw(); };
+  map.onkeydown = event => {
+    if (event.key === 'Escape' && placing) { event.preventDefault(); setPlacement(false); return; }
+    if (event.target !== map || !view) return;
+    if (speakerPoint && event.key === 'Enter') {
+      event.preventDefault();
+      placeSpeaker(...speakerPoint);
+      return;
+    }
+    if (measuring && event.key === 'Enter') {
+      event.preventDefault();
+      commitReach();
+      return;
+    }
+    if (event.key === 'Enter' && placingListener && editor.document) {
+      event.preventDefault();
+      placeListener(editor.document, view.x, view.z);
+      return;
+    }
+    const direction = { ArrowLeft: [40, 0], ArrowRight: [-40, 0], ArrowUp: [0, 40], ArrowDown: [0, -40] } as const;
+    const offset = direction[event.key as keyof typeof direction];
+    if (!offset) return;
+    event.preventDefault();
+    if (measuring) {
+      const increase = event.key === 'ArrowRight' || event.key === 'ArrowUp';
+      proposeReach(draftReach + (increase ? 1 : -1) * (event.shiftKey ? 1 : 0.1));
+      return;
+    }
+    if (speakerPoint) {
+      const step = event.shiftKey ? 1 : 0.1;
+      speakerPoint = [speakerPoint[0] - Math.sign(offset[0]) * step, speakerPoint[1] - Math.sign(offset[1]) * step];
+      const sizeOnScreen = size();
+      const [x, y] = toScreen(view, sizeOnScreen, ...speakerPoint);
+      if (x < 15 || x > sizeOnScreen.width - 15 || y < 15 || y > sizeOnScreen.height - 15) {
+        view = { ...view, x: speakerPoint[0], z: speakerPoint[1] };
+        draw(true);
+      } else drawSpeakerPreview();
+      return;
+    }
+    view = panBy(view, offset[0], offset[1]);
+    draw(true);
+  };
+  map.onpointerdown = event => {
+    if (!view || drag || event.button !== 0 || (event.target instanceof Element && event.target.closest('button'))) return;
+    if (placing) {
+      const room = editor.document;
+      if (!room) return;
+      const [x, z] = groundAtPointer(event, view);
+      if (placingListener) { placeListener(room, x, z); return; }
+      const existing = moving ? room.entities.find(item => item.id === moving) : undefined;
+      if (measuring) {
+        if (existing) proposeReach(Math.hypot(x - existing.position[0], z - existing.position[2]));
+        commitReach();
+        return;
+      }
+      placeSpeaker(x, z);
+      return;
+    }
+    drag = { pointer: event.pointerId, x: event.clientX, y: event.clientY };
+    map.setPointerCapture(event.pointerId);
+    map.dataset.dragging = '';
+    map.focus({ preventScroll: true });
+  };
+  map.onpointermove = event => {
+    if (view && speakerPoint) {
+      speakerPoint = groundAtPointer(event, view);
+      redraw ??= requestAnimationFrame(() => { redraw = undefined; drawSpeakerPreview(); });
+      return;
+    }
+    const source = measuredSource();
+    if (view && source) {
+      const [x, z] = groundAtPointer(event, view);
+      proposeReach(Math.hypot(x - source.position[0], z - source.position[2]));
+      return;
+    }
+    if (!view || drag?.pointer !== event.pointerId) return;
+    view = panBy(view, event.clientX - drag.x, event.clientY - drag.y);
+    drag.x = event.clientX;
+    drag.y = event.clientY;
+    redraw ??= requestAnimationFrame(() => { redraw = undefined; draw(true); });
+  };
+  const endDrag = (event: PointerEvent) => {
+    if (drag?.pointer !== event.pointerId) return;
+    drag = undefined;
+    delete map.dataset.dragging;
+  };
+  map.onpointerup = endDrag;
+  map.onpointercancel = endDrag;
+  map.onlostpointercapture = endDrag;
+  search.oninput = () => draw();
+  const observer = new ResizeObserver(() => draw(true));
+  function setOn(value: boolean) {
+    if (value === on) return;
+    on = value;
+    dock.hidden = !on;
+    toggle.setAttribute('aria-pressed', String(on));
+    if (on) {
+      observer.observe(map);
+      draw();
+    } else {
+      observer.disconnect();
+      setPlacement(false);
+      if (recipe.open) recipe.close();
+      if (coverage.open) coverage.close();
+      if (drag && map.hasPointerCapture(drag.pointer)) map.releasePointerCapture(drag.pointer);
+      drag = undefined;
+      delete map.dataset.dragging;
+      if (redraw !== undefined) cancelAnimationFrame(redraw);
+      redraw = undefined;
+      player.dispose();
+      stop.disabled = true;
+      status.textContent = '';
+    }
+  }
+  const unsubscribe = editor.onChange(() => {
+    if (!editor.editing) setOn(false);
+    else draw();
+  });
+  return { setOn, toggle: () => setOn(!on), dispose() { setOn(false); unsubscribe(); } };
+}
+
+export type SoundEditor = ReturnType<typeof mountSoundEditor>;

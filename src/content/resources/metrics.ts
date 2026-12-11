@@ -132,9 +132,9 @@ export function formatValue(value: number | null, unit: MetricUnit): string {
     const kilo = unit === 'MB' ? value * 1000 : value * 1024;
     return `${(kilo < 10 ? Math.round(kilo * 10) / 10 : Math.round(kilo)).toLocaleString('fr-FR')} ${unit === 'MB' ? 'ko' : 'Kio'}`;
   }
-  const rounded = unit === 'MiB' || unit === 'MB' ? (value < 10 ? Math.round(value * 100) / 100 : Math.round(value * 10) / 10) : Math.round(value);
+  const rounded = unit === 'MiB' || unit === 'MB' || unit === 'KiB' ? (value < 10 ? Math.round(value * 100) / 100 : Math.round(value * 10) / 10) : Math.round(value);
   const text = rounded.toLocaleString('fr-FR');
-  const suffix = { count: '', triangles: ' tri.', calls: Math.abs(rounded) <= 1 ? ' objet' : ' objets', MiB: ' Mio', MB: ' Mo', 'per-tick': ' / image', depth: '' }[unit];
+  const suffix = { count: '', triangles: ' tri.', calls: Math.abs(rounded) <= 1 ? ' objet' : ' objets', KiB: ' Kio', MiB: ' Mio', MB: ' Mo', 'per-tick': ' / image', depth: '' }[unit];
   return `${text}${suffix}`;
 }
 

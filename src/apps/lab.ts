@@ -33,6 +33,7 @@ const ATELIERS = {
   automatiser: '[data-automate-mode]',
   terminaux: '[data-terminals-mode]',
   meshs: '[data-meshes-mode]',
+  sons: '[data-sounds-mode]',
 } as const;
 
 export function mount(host: HTMLElement) {
