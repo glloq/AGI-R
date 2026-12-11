@@ -183,7 +183,9 @@ export function withStairs(plan: FloorPlan, entities: readonly Entity[]): Entity
       // In the finish of the walls of the room it stands in (a special room of that room's look).
       const [cx, cz] = [shape.cage.inside.x + shape.cage.inside.width / 2, shape.cage.inside.z + shape.cage.inside.depth / 2];
       const room = plan.rooms.find(item => (item.storey ?? 0) === shape.storey && cx > item.x && cx < item.x + item.width && cz > item.z && cz < item.z + item.depth);
-      all.push(...cageEntities(stairs, shape.bottom, shape.rise, room ? { material: room.walls.material, ...(room.walls.tint ? { tint: room.walls.tint } : {}) } : undefined));
+      // Closed on the storey above up to the ceiling of the room it opens into (a switchback).
+      const over = plan.rooms.find(item => (item.storey ?? 0) === shape.storey + 1 && cx > item.x && cx < item.x + item.width && cz > item.z && cz < item.z + item.depth);
+      all.push(...cageEntities(stairs, shape.bottom, shape.rise, room ? { material: room.walls.material, ...(room.walls.tint ? { tint: room.walls.tint } : {}) } : undefined, over ? over.height ?? plan.height : undefined));
       continue;
     }
     const { rect, alongX, sign } = shape;

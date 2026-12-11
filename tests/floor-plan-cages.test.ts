@@ -135,6 +135,60 @@ describe('cage d’escalier du tank (ES-3)', () => {
     expect(world.player[0]).toBeGreaterThan(reached + 0.3);
     expect(world.player[1]).toBeGreaterThan(0.25);
   });
+  it('lacets à tapis (greg 2026-12-11) : des rampes sous la bande ; montée portée, tapis arrêtés le tank glisse en arrière', () => {
+    const plan = twoStoreys({ steps: 'switchback', belt: true });
+    const made = floorPlanRoom(plan, 'cage', 'Cage');
+    const flights = made.entities.filter(item => item.id.startsWith('plan-stairs-cage-volee-'));
+    expect(flights.map(item => item.shape)).toEqual(['ramp', 'ramp', 'ramp']);
+    const shape = cageShape(plan.stairs[0]!, storeyElevation(plan, 1));
+    const flight = shape.flights[0]!;
+    const play = (on: boolean) => {
+      const room = roomSchema.parse({
+        ...made, settings: { ...made.settings, robotModes: { allowed: ['compact'], start: 'compact' } },
+        entities: made.entities.map(item => item.mechanism?.type === 'conveyor' ? { ...item, mechanism: { ...item.mechanism, on } } : item),
+      });
+      const world = new World(room);
+      world.player[0] = flight.rect.x - 0.3;
+      world.player[2] = flight.rect.z + flight.rect.depth / 2;
+      // Its tracks drive it up (+x) for 3.3 s: running, it gets up; stopped, it starts up then slides back down.
+      world.heading = -Math.PI / 2;
+      let highest = 0;
+      let back = Infinity;
+      for (let i = 0; i < 100; i++) {
+        world.drive(1, 0, 1 / 30);
+        if (world.player[1] > highest) [highest, back] = [world.player[1], world.player[1]];
+        back = Math.min(back, world.player[1]);
+      }
+      return { highest, back, y: world.player[1] };
+    };
+    const running = play(true);
+    expect(running.y).toBeGreaterThan(0.9);
+    const stopped = play(false);
+    // Up some 30 cm, then back down to the foot, the tracks still driving.
+    expect(stopped.highest).toBeGreaterThan(0.15);
+    expect(stopped.highest).toBeLessThan(0.5);
+    expect(stopped.back).toBeLessThan(0.02);
+  });
+  it('lacets : à l’étage, l’autre couloir a un sol, les murs montent au plafond, la sortie s’ouvre sur toute la largeur', () => {
+    const plan = twoStoreys({ steps: 'switchback', belt: true });
+    const rise = storeyElevation(plan, 1);
+    const shape = cageShape(plan.stairs[0]!, rise);
+    expect(shape.deck).toBeDefined();
+    expect(shape.deck!.top).toBeCloseTo(rise, 6);
+    // The way out spans both lanes and the divider.
+    expect(Math.min(shape.exit.width, shape.exit.depth)).toBeCloseTo(CAGE.wall, 6);
+    expect(Math.max(shape.exit.width, shape.exit.depth)).toBeCloseTo(2 * CAGE.lane + CAGE.divider, 6);
+    const entities = floorPlanEntities(plan);
+    const walls = entities.find(item => item.id === 'plan-stairs-cage-murs')!;
+    expect(walls.position[1] + walls.size[1] / 2).toBeCloseTo(rise + (plan.rooms[1]!.height ?? plan.height), 4);
+    const landings = entities.find(item => item.id === 'plan-stairs-cage-paliers')!;
+    expect(landings.colliders).toHaveLength(4);
+    // A spiral keeps its rail of 1 m round the hole, without a floor.
+    const spiral = twoStoreys({ steps: 'spiral' });
+    expect(cageShape(spiral.stairs[0]!, rise).deck).toBeUndefined();
+    const ring = floorPlanEntities(spiral).find(item => item.id === 'plan-stairs-cage-murs')!;
+    expect(ring.position[1] + ring.size[1] / 2).toBeCloseTo(rise + CAGE.rail, 4);
+  });
   it('budget : les volées à tapis restent du décor fusionné (seule la bande défile), murs dans la finition de la pièce', () => {
     const plan = twoStoreys({ steps: 'switchback', belt: true });
     const entities = floorPlanEntities(plan);
