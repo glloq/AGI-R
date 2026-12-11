@@ -128,7 +128,41 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
     }
   }, { signal: controller.signal });
 
+  /** Whether the face at this screen point is the floor of the room (a floor slab), not a table top. */
+  function onRoomFloor(x: number, y: number) {
+    const hit = hitAt(x, y);
+    if (!hit || hit.normal[1] < 0.5) return false;
+    const { entity } = hit;
+    return entity.structure === 'floor' || (entity.size[0] >= 2 && entity.size[2] >= 2 && entity.size[1] <= 0.5);
+  }
+
+  /**
+   * The screen point a catalogue click aims at (lot AF-1, docs/77): the face the camera looks at,
+   * at the centre of the view. A floor element keeps the point a little below the centre (the
+   * floor in front of the camera, as before); an element for walls or ceilings goes up the
+   * screen from the centre to the first face that takes it, so a poster never lies on the floor.
+   */
+  function centre(choice: string): [number, number] {
+    const rect = stage.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const mount = choice.startsWith('prefab:') ? 'floor' : pieceMount(choice);
+    if (mount === 'floor') return [x, rect.top + rect.height * 0.62];
+    const middle = rect.top + rect.height / 2;
+    const first = propose(choice, x, middle);
+    // A mechanism that goes anywhere (switch, sensor) takes the face at the centre. A display
+    // (text, paper, symbol) too, unless that face is the room's floor: then, like a wall
+    // element, it goes up to the first upright face (greg, 2026-12-11: « pas par terre »).
+    const display = first?.kind === 'entity' && first.entity.mechanism?.type === 'decal';
+    if (mount === 'any' && (!display || (first.valid && !onRoomFloor(x, middle)))) return [x, middle];
+    for (let y = middle; y >= rect.top + 8; y -= 24) {
+      const proposal = propose(choice, x, y);
+      if (proposal?.valid && (mount !== 'any' || hitAt(x, y)!.normal[1] < 0.5)) return [x, y];
+    }
+    return [x, middle];
+  }
+
   return {
+    centre,
     /** Updates the drop preview for the element being dragged; returns whether a drop is possible. */
     preview(choice: string, x: number, y: number) {
       if (!editor.editing) return false;
