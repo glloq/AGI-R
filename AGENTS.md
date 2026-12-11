@@ -21,6 +21,12 @@ Lire README.md et docs/01-vision.md à docs/09-codex.md avant les changements st
 6. Garder chaque PR cohérente, petites dépendances, tests non régressifs. Ne pas modifier des paramètres de dépôt, publier de secrets ou déployer un backend sans instruction.
 7. En cas de blocage, documenter précisément et continuer les tâches indépendantes. Pas de contournement des critères.
 
+## Travail en parallèle sans conflits (docs/80)
+- Plusieurs fils travaillent en même temps : n'écrire un numéro partagé (doc, ADR, préfixe de lot, plage de questions) qu'après l'avoir reçu du coordinateur. `tests/doc-numbers.test.ts` refuse un numéro de `docs/`, `docs/adr/` ou `docs/engine/` en double.
+- Schéma des salles : un champ **optionnel ajouté** ne monte pas `ROOM_SCHEMA_VERSION` et n'ajoute pas de migration (un ancien document reste valide). La version ne monte que pour une vraie conversion (renommer, déplacer, retirer un champ, changer une unité).
+- Une branche = un lot, fusionnée vite. Une branche qui vit plus d'un jour fusionne `main` chaque matin, en local (`git merge origin/main`) : les fichiers en `merge=union` de `.gitattributes` (journal STATUS) s'y fusionnent sans conflit, ce que le bouton « Merge » de GitHub ne fait pas.
+- Fichiers générés hors du dépôt : `docs/engine/data/import-graph.*` (`npm run audit:imports` les écrit à la demande ; le test d'architecture n'en a pas besoin).
+
 ## Carte « Complexe » : la carte crash test
 - Complexe (`src/content/maps/complexe.ts`, code 4127) est la carte de test de l'auteur (greg, 2026-12-10) : à chaque grosse évolution du moteur, du rendu ou du Lab (nouveau mécanisme, nouvel élément du plan 2D, nouveau tracé, nouvel effet de lumière, nouveau schéma), l'adapter dans la même PR pour qu'elle montre la nouveauté et qu'il la teste en jeu en quelques minutes. Toute sa logique peut changer (pièces, parcours, énigmes, objectifs).
 - Garder ses garde-fous : `checkFloorPlan` sans problème, sous 250 objets (8 de marge), budget « PC modeste » mesuré dans le moniteur de ressources sans dépassement, jeu sous son plafond de poids ; mettre à jour `tests/maps.test.ts` (dont une partie jouée par nouveauté).
