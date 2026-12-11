@@ -1,5 +1,11 @@
 # État du prototype AGI-R
 
+## « Étage seul » : plus d'ombres ni de tracés de l'étage caché (2026-12-11, retour de greg)
+
+- Cacher des objets dans l'éditeur redessine les ombres (cartes d'ombre et taches douces sans les objets cachés).
+- « Étage seul » cache aussi les tracés des autres étages (câbles, tuyaux, bordures, veilleuses par la hauteur moyenne de leurs points ; lignes au sol = rez-de-chaussée).
+- Tests : `tests/storey-view.test.ts`, `tests/e2e/construire-etage-seul.spec.ts`.
+
 ## Lot AF-1 : poser textes et affiches sur la surface visée (2026-12-11, docs/77, demande de greg)
 
 - Étude docs/77 : textes, feuilles A4, panneaux, affiches suspendues, plaques, présentoirs, kakemonos, tableaux, symboles ; lots AF-1 à AF-8, questions 240 à 245. Constat de coût : les textes, symboles et documents ont chacun leur texture, leur matériau et leur dessin (hors atlas) ; AF-2 les fera entrer dans l'atlas commun.
