@@ -15,6 +15,8 @@ export interface AssemblyPanelHost {
   set(id: string, mechanism: Mechanism): void;
   /** Chooses one piece of the assembly alone. */
   choose(id: string): void;
+  /** Draws a piece at `share` (0..1) of its action in the view, the document unchanged (« Essayer », lot OU-3b). */
+  trial?(id: string, share: number): void;
   /** Opens the model of a piece in the atelier Meshs. */
   meshes?(entity: Entity): void;
 }
@@ -63,6 +65,9 @@ export function withAction(mechanism: Mechanism, key: keyof Patch, value: number
 const MOVING_NAMES: Partial<Record<Mechanism['type'], string>> = {
   door: 'Ouverture', slider: 'Glissement', elevator: 'Montée', conveyor: 'Tapis', articulated: 'Pièces mobiles', animation: 'Animation',
 };
+
+/** Pieces the view can draw part-way through their action (« Essayer »). */
+const TRIED: ReadonlySet<Mechanism['type']> = new Set(['door', 'slider', 'elevator']);
 
 /** The panel of the assembly whose members are `members` (the active piece first). */
 export function renderAssemblyPanel(element: HTMLElement, instance: string, members: readonly Entity[], host: AssemblyPanelHost) {
@@ -114,6 +119,29 @@ export function renderAssemblyPanel(element: HTMLElement, instance: string, memb
       input.oninput = () => { value.textContent = format(Number(input.value), slider.unit); };
       // One step of undo when the slider is let go.
       input.onchange = () => host.set(item.id, withAction(mechanism, slider.key, Number(input.value)));
+      label.append(text, input, value);
+      row.append(label);
+    }
+    if (host.trial && TRIED.has(mechanism.type)) {
+      // « Essayer » (réponse 310): the piece follows the slider in the view; nothing is saved.
+      const label = document.createElement('label');
+      label.className = 'assembly-slider assembly-trial';
+      const text = document.createElement('span');
+      text.textContent = 'Essayer';
+      const input = document.createElement('input');
+      input.type = 'range';
+      input.min = '0';
+      input.max = '1';
+      input.step = '0.01';
+      input.value = '0';
+      input.dataset.assemblyTrial = item.id;
+      input.title = 'Montre la pièce en mouvement dans la vue, sans rien changer au niveau';
+      const value = document.createElement('output');
+      value.textContent = '0 %';
+      input.oninput = () => {
+        value.textContent = `${Math.round(Number(input.value) * 100)} %`;
+        host.trial!(item.id, Number(input.value));
+      };
       label.append(text, input, value);
       row.append(label);
     }

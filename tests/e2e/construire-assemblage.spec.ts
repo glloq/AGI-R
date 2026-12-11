@@ -50,11 +50,22 @@ test('assemblage : clic = tout l’assemblage, curseur de durée, double-clic = 
   await expect(panel.locator('[data-assembly-slider="door-office-1-door:seconds"]')).toHaveValue('1.5');
   await expect(canvas).toHaveAttribute('data-edit-group', /^([3-9]|\d\d)$/);
   await expect(panel.locator('[data-assembly-meshes="door-office-1-door"]')).toBeVisible();
+  // « Essayer » (lot OU-3b): the door drawn half open in the view, the level unchanged.
+  const trial = panel.locator('[data-assembly-trial="door-office-1-door"]');
+  await trial.fill('0.5');
+  await expect(canvas).toHaveAttribute('data-edit-trial', 'door-office-1-door:0.50');
+  await expect(panel.locator('.assembly-trial output')).toHaveText('50 %');
+  await trial.fill('0');
+  await expect(canvas).toHaveAttribute('data-edit-trial', '');
+  await trial.fill('1');
+  await expect(canvas).toHaveAttribute('data-edit-trial', 'door-office-1-door:1.00');
   // A double-click: one piece alone.
   await page.mouse.click(x, y);
   await page.mouse.click(x, y);
   await expect(canvas).toHaveAttribute('data-edit-group', '1');
   await expect(panel).toBeHidden();
+  // Another choice puts the door back in its place.
+  await expect(canvas).toHaveAttribute('data-edit-trial', '');
   // The duration was kept, for this door only: chosen again, the assembly shows it.
   await selectEntity(page, '');
   await page.waitForTimeout(600);

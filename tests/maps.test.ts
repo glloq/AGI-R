@@ -177,6 +177,25 @@ describe('Complexe, carte crash test (étages, conduits, ZIA, tracés)', () => {
     for (const id of ['zia-ecran-vert', 'zia-ecran-bleu', 'zia-ecran-ambre', 'zia-convoyeur', 'zia-ascenseur']) expect(zia.members).toContain(id);
   });
 
+  it('a un assemblage du catalogue dans la salle de ZIA, gardé comme un tout et qui s’ouvre (OU-3)', () => {
+    const room = complexeRoom();
+    const members = room.entities.filter(entity => entity.assembly === 'door-gate-1');
+    expect(members.map(entity => entity.id).sort()).toEqual(['back', 'door', 'front', 'left', 'open', 'right'].map(id => `door-gate-1-${id}`));
+    for (const entity of members) expect(entity.position[1]).toBeGreaterThan(up);
+    const zia = planRoomGroups(room)!.groups.find(group => group.id === 'zia')!;
+    expect(zia.members).toContain('door-gate-1-door');
+    // Its back button, on the room's side, opens the leaf.
+    const world = new World(room);
+    const back = room.entities.find(entity => entity.id === 'door-gate-1-back')!;
+    world.player[1] = up;
+    at(world, back.position[0], back.position[2] - 0.6, Math.PI);
+    settle(world);
+    expect(world.active('door-gate-1-door')).toBe(false);
+    expect(world.interact('door-gate-1-back')).toBe(true);
+    settle(world, 0.2);
+    expect(world.active('door-gate-1-door')).toBe(true);
+  });
+
   it('a des sprinklers générés depuis le tuyau vert, au rez-de-chaussée seulement, et les tracés électriques et peints', () => {
     const room = complexeRoom();
     const branches = (room.routes ?? []).filter(route => route.from === 'retour');
