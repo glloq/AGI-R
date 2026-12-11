@@ -91,3 +91,31 @@ test('une salle à un seul mode n’a pas de sélecteur ; les réglages du robot
   await expect(canvas).toHaveAttribute('data-robot-modes', 'compact tall:active');
   await expect(page.locator('[data-mode-selector]')).toBeVisible();
 });
+
+test('jeu : le clic molette replie R-01 en tank compact, le suivant lui rend son mode d’avant', async ({ page }) => {
+  await openTestRoom(page, fixtureRoom('salles/modes'), { start: 'sandbox' });
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await expect(canvas).toHaveAttribute('data-robot-modes', 'compact tall:active humanoid');
+  await canvas.focus();
+  await page.keyboard.press('m');
+  await expect(canvas).toHaveAttribute('data-robot-modes', 'compact tall humanoid:active');
+  const box = (await canvas.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  // A middle click: the compact tank (greg, 2026-12-11).
+  await page.mouse.click(x, y, { button: 'middle' });
+  await expect(canvas).toHaveAttribute('data-robot-modes', 'compact:active tall humanoid');
+  await expect(canvas).toHaveAttribute('data-head-height', '-0.10');
+  // A middle drag only turns the view: still compact.
+  await page.mouse.move(x, y);
+  await page.mouse.down({ button: 'middle' });
+  await page.mouse.move(x + 80, y, { steps: 6 });
+  await page.mouse.up({ button: 'middle' });
+  await page.waitForTimeout(300);
+  await expect(canvas).toHaveAttribute('data-robot-modes', 'compact:active tall humanoid');
+  // The next middle click: back to the mode it had, humanoid (not the first of the list).
+  await page.mouse.click(x, y, { button: 'middle' });
+  await expect(canvas).toHaveAttribute('data-robot-modes', 'compact tall humanoid:active');
+  await expect(canvas).toHaveAttribute('data-head-height', '0.42');
+});
