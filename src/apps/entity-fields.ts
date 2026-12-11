@@ -1,4 +1,4 @@
-import type { DISPLAY_SUPPORTS, DOCUMENT_STYLES, Entity, Mechanism, TEXT_FONTS } from '../content/room';
+import { TWO_SIDED_SUPPORTS, type DISPLAY_SUPPORTS, type DOCUMENT_STYLES, type Entity, type Mechanism, type TEXT_FONTS } from '../content/room';
 import { refitColliders } from './collision-geometry';
 import { artworkIds, artworkNames, faces, finishDefaults, markingSymbols, surfaceMaterials, type Face } from '../content/surface-materials';
 import { faceFrame, faceSurface, largestFace } from '../rendering/surfaces/geometry';
@@ -58,6 +58,11 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
   const decalBehaviour = q<HTMLFieldSetElement>('[data-decal-behaviour]');
   const docStyle = q<HTMLSelectElement>('[data-decal-style]');
   const support = q<HTMLSelectElement>('[data-decal-support]');
+  // Lot AF-5 (docs/77): cable length of a hanging poster, back of a two-sided holder (answer 244).
+  const cable = q<HTMLInputElement>('[data-decal-cable]');
+  const verso = q<HTMLSelectElement>('[data-decal-verso]');
+  const versoText = q<HTMLTextAreaElement>('[data-decal-verso-text]');
+  const versoArtwork = q<HTMLSelectElement>('[data-decal-verso-artwork]');
   const surfaceFields = q<HTMLFieldSetElement>('[data-surface-fields]');
   const facing = q<HTMLSelectElement>('[data-decal-facing]');
   const content = q<HTMLSelectElement>('[data-decal-content]');
@@ -101,6 +106,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
   const docTitle = q<HTMLInputElement>('[data-decal-title]');
   const docLines = q<HTMLTextAreaElement>('[data-decal-lines]');
   for (const id of artworkIds) artwork.add(new Option(artworkNames[id], id));
+  for (const id of artworkIds) versoArtwork.add(new Option(artworkNames[id], id));
   // Another model for the same object (docs/engine/31): variants first, then other fitting models.
   const appearance = q<HTMLSelectElement>('[data-model-choice]');
   const appearanceLabel = q<HTMLLabelElement>('[data-model-choice-label]');
@@ -284,6 +290,15 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
     return plain ? undefined : style;
   }
 
+  /** The back of a two-sided holder, read like the front of the same kind (lot AF-5). */
+  function readVerso(kind: string) {
+    const lines = versoText.value.split('\n');
+    if (kind === 'text') return { text: lines.slice(0, 4).map(line => line.slice(0, 40)).join('\n').trim() || 'Texte' };
+    if (kind === 'document') return { document: { title: lines[0]?.trim().slice(0, 40) || 'Note', lines: lines.slice(1, 13).map(line => line.slice(0, 60)) } };
+    if (kind === 'artwork') return { artwork: versoArtwork.value as (typeof artworkIds)[number] };
+    return undefined;
+  }
+
   function syncDecal() {
     const kind = content.value;
     q<HTMLLabelElement>('[data-decal-text-label]').hidden = textStyleFields.hidden = kind !== 'text';
@@ -295,6 +310,11 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
     q<HTMLLabelElement>('[data-decal-lines-label]').hidden = kind !== 'document';
     q<HTMLLabelElement>('[data-decal-style-label]').hidden = kind !== 'document';
     q<HTMLLabelElement>('[data-decal-light-label]').hidden = reveal.value !== 'light';
+    q<HTMLLabelElement>('[data-decal-cable-label]').hidden = support.value !== 'hanging';
+    const twoSided = TWO_SIDED_SUPPORTS.includes(support.value) && kind !== 'symbol';
+    q<HTMLLabelElement>('[data-decal-verso-label]').hidden = !twoSided;
+    q<HTMLLabelElement>('[data-decal-verso-text-label]').hidden = !twoSided || verso.value !== 'own' || (kind !== 'text' && kind !== 'document');
+    q<HTMLLabelElement>('[data-decal-verso-artwork-label]').hidden = !twoSided || verso.value !== 'own' || kind !== 'artwork';
     refreshPickers();
   }
 
@@ -318,7 +338,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
       scale.placeholder = String(surfaceMaterials[material.value as keyof typeof surfaceMaterials].tile);
     }
   };
-  content.onchange = reveal.onchange = syncDecal;
+  content.onchange = reveal.onchange = support.onchange = verso.onchange = syncDecal;
 
   return {
     /** Shows the fields of an entity (or clears them). */
@@ -386,6 +406,10 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
         docLines.value = mechanism.document?.lines.join('\n') ?? '';
         docStyle.value = mechanism.document?.style ?? 'note';
         support.value = mechanism.support ?? '';
+        cable.value = String(mechanism.cable ?? 0.4);
+        verso.value = mechanism.verso ? 'own' : '';
+        versoText.value = mechanism.verso?.document ? [mechanism.verso.document.title, ...mechanism.verso.document.lines].join('\n') : mechanism.verso?.text ?? '';
+        versoArtwork.value = mechanism.verso?.artwork ?? mechanism.artwork ?? 'landscape';
         light.value = mechanism.light ?? light.options[0]?.value ?? '';
         clue.checked = mechanism.clue;
       }
@@ -460,6 +484,8 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
           artwork: kind === 'artwork' ? artwork.value as (typeof artworkIds)[number] : undefined,
           frame: kind === 'artwork' ? frame.value as 'none' : 'none',
           support: (support.value || undefined) as (typeof DISPLAY_SUPPORTS)[number] | undefined,
+          cable: support.value === 'hanging' ? Math.min(3, Math.max(0, Number(cable.value) || 0)) : undefined,
+          verso: TWO_SIDED_SUPPORTS.includes(support.value) && verso.value === 'own' ? readVerso(kind) : undefined,
           document: kind === 'document' ? {
             title: docTitle.value.trim() || 'Note', lines: docLines.value.split('\n').slice(0, 12).map(line => line.slice(0, 60)),
             ...(docStyle.value !== 'note' ? { style: docStyle.value as (typeof DOCUMENT_STYLES)[number] } : {}),

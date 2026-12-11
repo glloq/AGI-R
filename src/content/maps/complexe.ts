@@ -24,7 +24,12 @@ const room = (id: string, label: string, [x, z, width, depth]: Rect, theme: Room
   ...(light ? { light } : {}), ...extra,
 });
 
-/** The six rooms of the ground storey, each in its light mode (EX-1). */
+// Floors (MS-1, docs/78): the small green room shows the jointed plastic mats rising up its walls.
+// The other rooms keep their theme floors: each new floor is one more material and one more
+// batch drawn, and the corridor and its neighbours (ZIA's room included) are at 100 objects drawn for 100.
+// Walls (MS-2): the rooms keep their theme walls; board-formed concrete (béton banché) on any room of
+// the ground storey is one more batch drawn and puts the corridor at 101 objects drawn for 100.
+/** The rooms of the ground storey, each in its light mode (EX-1). */
 const ROOMS = [
   room('accueil', 'Accueil', [-9, -3, 9, 7], 'office', 'warm'),
   room('couloir', 'Couloir technique', [0, -3, 12, 3], 'technical', 'cold'),
@@ -35,7 +40,7 @@ const ROOMS = [
   room('sas', 'Sas de sortie', [6, 0, 6, 4], 'technical', 'warm'),
   // West of the hall (greg's point 308, 2026-12-11): a small dark room and a small room in green light.
   room('sombre', 'Petite pièce sombre', [-12, -3, 3, 3.5], 'storage', 'dark'),
-  room('verte', 'Petite pièce verte', [-12, 0.5, 3, 3.5], 'lab', 'green'),
+  room('verte', 'Petite pièce verte', [-12, 0.5, 3, 3.5], 'lab', 'green', { floor: { material: 'resin', tint: '#9fb4a6' }, skirting: 'cove' }),
 ];
 
 /** Ceiling of ZIA's room: a high storey (greg's point 308). */
@@ -496,6 +501,14 @@ export function complexeRoom(): Room {
         mechanism: { type: 'decal', facing: '+z', content: 'text', text: 'ACCUEIL', textStyle: { font: 'serif', bold: true, align: 'center', background: '#f4f1e8' }, support: 'tent', frame: 'none', clue: false, reveal: 'always' } } as Entity);
       add({ id: 'plaque-direction', label: 'Plaque inclinée « DIRECTION »', position: [-5.9, 0.79, 1.25], size: [0.24, 0.08, 0.05], color: '#f2c230', solid: false,
         mechanism: { type: 'decal', facing: '+z', content: 'text', text: 'DIRECTION', textStyle: { font: 'serif', bold: true, align: 'center', background: '#22313a' }, support: 'tilted', frame: 'none', clue: false, reveal: 'always' } } as Entity);
+      // Holders of lot AF-5, facing whoever comes in from the corridor: a lectern by the door, a
+      // roll-up in the south-east corner, a poster hung from the ceiling over the desks, two-sided.
+      add({ id: 'pupitre-accueil', label: 'Pupitre « Bienvenue »', position: [-1.3, 0.6, 0.3], size: [0.28, 1.2, 0.32], color: '#1d2b33', solid: true,
+        mechanism: { type: 'decal', facing: '+x', content: 'document', document: { title: 'Bienvenue', lines: ['Badge à l’accueil,', 'code du sas', 'auprès de ZIA.'], style: 'title' }, support: 'stand', frame: 'none', clue: false, reveal: 'always' } } as Entity);
+      add({ id: 'kakemono-accueil', label: 'Kakemono R-01', position: [-1.1, 1, -2.5], size: [0.3, 2, 0.8], color: '#1d2b33', solid: true,
+        mechanism: { type: 'decal', facing: '+x', content: 'artwork', artwork: 'robot-poster', support: 'rollup', frame: 'none', clue: false, reveal: 'always' } } as Entity);
+      add({ id: 'suspendue-accueil', label: 'Affiche suspendue « ACCUEIL »', position: [-4.5, HEIGHT - 0.5, -0.6], size: [0.02, 1, 0.9], color: '#ffffff', solid: false,
+        mechanism: { type: 'decal', facing: '+x', content: 'text', text: 'ACCUEIL', textStyle: { font: 'sans', bold: true, align: 'center', background: '#2f74d0' }, support: 'hanging', cable: 0.5, verso: { text: 'SORTIE\n→ couloir' }, frame: 'none', clue: false, reveal: 'always' } } as Entity);
       add(paper('info-sas', 'Affiche d’information', [10.6, 1.5, 0.081], [0.42, 0.3, 0.005], '+z', { title: 'Information', lines: ['Le sas demande', 'un code à 4 chiffres.'], style: 'info' }));
       add(...posters(Math.min(POSTER_COUNT, ROOM_LIMITS.entities - structure.entities.length - entities.length - POSTER_MARGIN)));
       return entities;

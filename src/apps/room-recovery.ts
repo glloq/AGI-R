@@ -6,30 +6,43 @@ import { clearRoomDraft, listRoomDrafts, storeRoomDraft } from './studio-draft';
 
 /** What the Lab gives the room recovery. */
 export interface RoomRecoveryHost {
-  /** The region over the view where drafts are offered (`[data-room-drafts]`). */
+  /** The list of the « Charger » window where the rooms kept by the browser are offered (`[data-room-drafts]`). */
   readonly region: HTMLElement;
+  /** The « Charger » button (folder) of the header: its badge counts the rooms kept. */
+  readonly opener: HTMLElement;
   /** The file status of the header, where the outcome is said. */
   readonly status: Element;
   /** The room being edited, or undefined outside the editor. */
   document(): Room | undefined;
   /** Opens a room in the editor (as a room file does). */
   edit(room: Room): Promise<void>;
+  /** Downloads a room as « Exporter le niveau » does (working file of the Lab, resources inside). */
+  export(room: Room): Promise<void>;
 }
 
 /**
  * Recovery drafts of the rooms edited in the Lab (docs/39 § 10.6): a room changed in the editor
  * (Construire, Animer, Automatiser, Terminaux, Plan…) and not exported yet is written once the
- * changes pause, so a reload, a closed tab or a crash does not lose it. The drafts are offered
- * when the Lab opens (Reprendre / Écarter). A room back to what it was when the editor first
- * opened it, or exported, has no draft.
+ * changes pause, so a reload, a closed tab or a crash does not lose it. Nothing pops up over the
+ * view: a badge on the « Charger » button counts them, and the « Charger » window lists them
+ * (Ouvrir / Exporter / Supprimer). A room back to what it was when the editor first opened it, or
+ * exported, has no draft.
  */
 export function mountRoomRecovery(lab: RoomRecoveryHost) {
-  const { region, status } = lab;
+  const { region, opener, status } = lab;
+  const list = region.querySelector<HTMLElement>('[data-room-drafts-list]') ?? region;
+  const badge = document.createElement('span');
+  badge.className = 'studio-badge';
+  badge.dataset.roomDraftsCount = '0';
+  badge.hidden = true;
+  badge.setAttribute('aria-hidden', 'true');
+  opener.append(badge);
+  const openerTitle = opener.title;
   /** Each room as the editor first had it since it was loaded (JSON): « unchanged » means equal to it. */
   const sources = new Map<string, string>();
   const keeper = new DraftKeeper<Room>({
-    write: draft => storeRoomDraft(draft.doc.id, draft.doc, draft.at),
-    clear: clearRoomDraft,
+    write: async draft => { await storeRoomDraft(draft.doc.id, draft.doc, draft.at); void refresh(); },
+    clear: async id => { await clearRoomDraft(id); void refresh(); },
   }, {
     unchanged: room => JSON.stringify(room) === sources.get(room.id),
     failed: error => { status.textContent = `Brouillon de secours de la salle non écrit : ${describeError(error)}. Exportez la salle pour ne rien perdre.`; },
@@ -63,18 +76,25 @@ export function mountRoomRecovery(lab: RoomRecoveryHost) {
     void keeper.discard(room.id);
   }
 
-  /** Offers the drafts kept (all of them, or only those of one room). Returns how many. */
-  async function offer(only?: string) {
+  /** Lists the rooms kept by the browser in « Charger » and counts them on its button. Returns how many. */
+  let refreshing = 0;
+  async function refresh() {
+    const token = ++refreshing;
     const drafts = await listRoomDrafts();
+    if (token !== refreshing) return list.childElementCount;
     const valid: { room: Room; at: string }[] = [];
     for (const draft of drafts) {
       const parsed = roomSchema.safeParse(draft.room);
-      if (parsed.success && (!only || parsed.data.id === only)) valid.push({ room: parsed.data, at: draft.at });
+      if (parsed.success) valid.push({ room: parsed.data, at: draft.at });
     }
-    const shown = new Set([...region.querySelectorAll<HTMLElement>('[data-room-draft]')].map(row => row.dataset.roomDraft));
     keeper.adopt(valid.map(draft => draft.room.id));
-    region.append(...valid.filter(draft => !shown.has(draft.room.id)).map(row));
-    region.hidden = !region.childElementCount;
+    list.replaceChildren(...valid.map(row));
+    region.hidden = !valid.length;
+    region.dataset.roomDrafts = String(valid.length);
+    badge.textContent = !valid.length ? '' : valid.length > 9 ? '9+' : String(valid.length);
+    badge.dataset.roomDraftsCount = String(valid.length);
+    badge.hidden = !valid.length;
+    opener.title = valid.length ? `${openerTitle} · ${valid.length} carte(s) modifiée(s) gardée(s) dans ce navigateur, non exportée(s)` : openerTitle;
     return valid.length;
   }
 
@@ -82,43 +102,73 @@ export function mountRoomRecovery(lab: RoomRecoveryHost) {
     const when = new Date(at);
     const time = when.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
     const moment = when.toDateString() === new Date().toDateString() ? `à ${time}` : `le ${when.toLocaleDateString('fr-FR')} à ${time}`;
+    // Already in the editor exactly as kept: « Ouvrir » would change nothing.
+    const open = lab.document();
+    const shown = open?.id === room.id && JSON.stringify(open) === JSON.stringify(room);
+    const name = document.createElement('strong');
+    name.textContent = room.title;
+    const detail = document.createElement('small');
+    detail.textContent = `${room.entities.length} élément(s) · modifiée ${moment}${shown ? ' · ouverte' : ''}`;
     const text = document.createElement('span');
-    text.textContent = `Salle « ${room.title} » · ${room.entities.length} élément(s) · modifiée ${moment}, non exportée`;
-    const resume = document.createElement('button');
-    resume.type = 'button';
-    resume.textContent = 'Reprendre';
-    resume.title = `Rouvrir « ${room.title} » dans l’éditeur telle qu’elle était ; « Exporter » la garde dans un fichier`;
-    resume.dataset.roomDraftResume = room.id;
-    const discard = document.createElement('button');
-    discard.type = 'button';
-    discard.textContent = 'Écarter';
-    discard.title = 'Effacer ce brouillon de secours';
-    discard.dataset.roomDraftDiscard = room.id;
-    const line = document.createElement('div');
+    text.append(name, detail);
+    const make = (label: string, title: string, key: string) => {
+      const control = document.createElement('button');
+      control.type = 'button';
+      control.textContent = label;
+      control.title = title;
+      control.dataset[key] = room.id;
+      return control;
+    };
+    const resume = make('Ouvrir', shown ? `« ${room.title} » est déjà ouverte : ses changements sont ceux-ci` : `Ouvrir « ${room.title} » dans l’éditeur telle qu’elle était ${moment}`, 'roomDraftResume');
+    resume.disabled = shown;
+    const save = make('Exporter', `Télécharger « ${room.title} » au format de travail du Lab (comme « Exporter le niveau ») ; elle quitte alors le navigateur`, 'roomDraftExport');
+    const discard = make('Supprimer', 'Effacer cette carte du navigateur (deux clics : ses changements non exportés sont perdus)', 'roomDraftDiscard');
+    const line = document.createElement('li');
     line.className = 'stage-draft';
     line.dataset.roomDraft = room.id;
-    line.append(text, resume, discard);
-    const drop = () => {
-      line.remove();
-      region.hidden = !region.childElementCount;
-    };
+    line.append(text, resume, save, discard);
+    const controls = [resume, save, discard];
+    const busy = (on: boolean) => { for (const control of controls) control.disabled = on || (control === resume && shown); };
     resume.onclick = async () => {
-      resume.disabled = discard.disabled = true;
+      busy(true);
       try {
         // Its changes are still not exported: never « unchanged » against itself.
-        if (!sources.has(room.id)) sources.set(room.id, '');
+        sources.set(room.id, '');
         await lab.edit(room);
-        drop();
+        region.closest('dialog')?.close();
         status.textContent = `Salle « ${room.title} » reprise telle qu’elle était ${moment} : « Exporter » la garde dans un fichier.`;
+        void refresh();
       } catch (error) {
         status.textContent = describeError(error);
-        resume.disabled = discard.disabled = false;
+        busy(false);
       }
     };
+    save.onclick = async () => {
+      busy(true);
+      try {
+        await lab.export(room);
+        // In a file now: it leaves the browser (as « Exporter le niveau » does for the room open).
+        sources.set(room.id, JSON.stringify(room));
+        await keeper.discard(room.id);
+      } catch (error) {
+        status.textContent = describeError(error);
+        busy(false);
+      }
+    };
+    let armed: ReturnType<typeof setTimeout> | undefined;
     discard.onclick = () => {
+      if (!armed) {
+        discard.textContent = 'Confirmer ?';
+        discard.classList.add('is-danger');
+        armed = setTimeout(() => { armed = undefined; discard.textContent = 'Supprimer'; discard.classList.remove('is-danger'); }, 4000);
+        return;
+      }
+      clearTimeout(armed);
+      busy(true);
+      // The room open keeps its changes on screen: it is simply no longer kept until it changes again.
+      if (shown) sources.set(room.id, JSON.stringify(lab.document() ?? room));
       void keeper.discard(room.id);
-      drop();
-      status.textContent = `Travail non exporté de « ${room.title} » écarté.`;
+      status.textContent = `Carte « ${room.title} » supprimée du navigateur.`;
     };
     return line;
   }
@@ -133,7 +183,8 @@ export function mountRoomRecovery(lab: RoomRecoveryHost) {
     loaded,
     unsaved,
     exported,
-    offer,
+    /** Lists the rooms kept again (after a scene is loaded, when « Charger » opens). */
+    refresh,
     /** Writes what is pending (tests, page leaving). */
     flush: () => keeper.flush(),
     dispose() {
@@ -141,6 +192,8 @@ export function mountRoomRecovery(lab: RoomRecoveryHost) {
       window.removeEventListener('pagehide', leaving);
       void keeper.flush();
       keeper.dispose();
+      badge.remove();
+      opener.title = openerTitle;
     },
   };
 }

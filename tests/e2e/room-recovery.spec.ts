@@ -1,5 +1,6 @@
-// Brouillon de secours des salles du Lab (docs/39 § 10.6) : un geste de R-01 créé dans Animer, puis
-// la page rechargée sans exporter : la salle est proposée (Reprendre / Écarter) ; exportée, plus rien.
+// Cartes gardées dans le navigateur (docs/39 § 10.6) : un geste de R-01 créé dans Animer, puis la page
+// rechargée sans exporter : rien ne s'affiche sur la vue, un badge « 1 » sur « Charger », et sa fenêtre
+// liste la carte (Ouvrir / Exporter / Supprimer) ; exportée ou supprimée, plus rien.
 import { expect, test, type Page } from '@playwright/test';
 import { openFiles, switchMode } from './helpers';
 
@@ -16,59 +17,72 @@ async function gestures(page: Page) {
   return page.locator('[data-anim-gestures]');
 }
 
-test('Lab : brouillon de secours — un geste créé dans Animer survit au rechargement ; Reprendre, Exporter, Écarter', async ({ page }) => {
+test('Lab : cartes du navigateur — badge sur « Charger », Ouvrir, Exporter, Supprimer', async ({ page }) => {
   test.setTimeout(150_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await open(page);
-  const region = page.locator('[data-room-drafts]');
-  await expect(region).toBeHidden();
+  const badge = page.locator('[data-open-load] [data-room-drafts-count]');
+  const offer = page.locator('[data-room-draft]');
+  await expect(badge).toBeHidden();
   let section = await gestures(page);
   await expect(section).toHaveAttribute('data-anim-gestures', '0');
   await page.locator('[data-anim-gesture-new]').click();
   await expect(section).toHaveAttribute('data-anim-gestures', '1');
-  // Written once the changes pause (1.5 s), then the page is reloaded without any export.
-  await page.waitForTimeout(2200);
+  // Written once the changes pause (1.5 s): the badge counts it at once.
+  await expect(badge).toHaveText('1', { timeout: 5000 });
   await open(page);
-  const offer = page.locator('[data-room-draft]');
+  // Nothing over the view: only the badge.
+  await expect(page.locator('.stage .stage-draft')).toHaveCount(0);
+  await expect(badge).toHaveText('1');
+  let dialog = await openFiles(page, 'Charger');
   await expect(offer).toHaveCount(1);
   await expect(offer).toContainText('modifiée à');
-  await expect(offer).toContainText('non exportée');
-  await offer.getByRole('button', { name: 'Reprendre' }).click();
+  await offer.getByRole('button', { name: 'Ouvrir' }).click();
   // Taking the draft back reloads the default map (Complexe, the crash test map): slow on CI.
-  await expect(region).toBeHidden({ timeout: process.env.CI ? 25_000 : 10_000 });
+  await expect(dialog).toBeHidden({ timeout: process.env.CI ? 25_000 : 10_000 });
   await expect(page.locator('[data-edit-status]')).toContainText('reprise telle qu’elle était');
   section = await gestures(page);
   await expect(section).toHaveAttribute('data-anim-gestures', '1');
+  // The room open is listed, marked « ouverte », and cannot be opened again.
+  dialog = await openFiles(page, 'Charger');
+  await expect(offer).toContainText('ouverte');
+  await expect(offer.getByRole('button', { name: 'Ouvrir' })).toBeDisabled();
 
-  // Exported: saved in a file, the draft goes; a reload offers nothing.
-  const dialog = await openFiles(page, 'Exporter');
+  // « Exporter » from the list: the working file of the Lab, then it leaves the browser.
   const pending = page.waitForEvent('download');
-  await dialog.locator('[data-room-export]').click();
+  await offer.getByRole('button', { name: 'Exporter' }).click();
   const exported = await (await pending).createReadStream();
   const chunks: Buffer[] = [];
   for await (const chunk of exported) chunks.push(chunk as Buffer);
   expect(JSON.parse(Buffer.concat(chunks).toString('utf8')).animations.gestures).toHaveLength(1);
+  await expect(offer).toHaveCount(0);
+  await expect(badge).toBeHidden();
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   await page.waitForTimeout(500);
   await open(page);
   await page.waitForTimeout(1000);
-  await expect(offer).toHaveCount(0);
+  await expect(badge).toBeHidden();
 
-  // A change, a reload, « Écarter »: nothing is offered afterwards.
+  // A change, a reload, « Supprimer » (two clicks): nothing is kept afterwards.
   section = await gestures(page);
   await page.locator('[data-anim-gesture-new]').click();
   await expect(section).toHaveAttribute('data-anim-gestures', '1');
   await page.waitForTimeout(2200);
   await open(page);
+  await expect(badge).toHaveText('1');
+  dialog = await openFiles(page, 'Charger');
+  const remove = offer.getByRole('button', { name: 'Supprimer' });
+  await remove.click();
   await expect(offer).toHaveCount(1);
-  await offer.getByRole('button', { name: 'Écarter' }).click();
-  await expect(region).toBeHidden();
-  await expect(page.locator('[data-edit-status]')).toContainText('écarté');
+  await offer.getByRole('button', { name: 'Confirmer ?' }).click();
+  await expect(offer).toHaveCount(0);
+  await expect(badge).toBeHidden();
+  await expect(page.locator('[data-edit-status]')).toContainText('supprimée du navigateur');
   await open(page);
   await page.waitForTimeout(1000);
-  await expect(offer).toHaveCount(0);
+  await expect(badge).toBeHidden();
 
   // Entering the editor and leaving it without a change writes nothing.
   await switchMode(page);
@@ -76,6 +90,6 @@ test('Lab : brouillon de secours — un geste créé dans Animer survit au recha
   await switchMode(page);
   await open(page);
   await page.waitForTimeout(1000);
-  await expect(offer).toHaveCount(0);
+  await expect(badge).toBeHidden();
   expect(errors).toEqual([]);
 });

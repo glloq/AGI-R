@@ -30,7 +30,11 @@ export const TEXT_FONTS = ['sans', 'serif', 'mono', 'condensed', 'hand'] as cons
  * (lot AF-3, docs/77) adds a centred title, a bulleted list and four poster looks.
  */
 /** Holders of a display (v95, lot AF-4): a thick plate, a desk tent, a plate leaning on a base. */
-export const DISPLAY_SUPPORTS = ['plate', 'tent', 'tilted'] as const;
+export const DISPLAY_SUPPORTS = ['plate', 'tent', 'tilted', 'stand', 'rollup', 'hanging'] as const;
+/** Holders that stand or hang upright with their picture facing sideways (lots AF-4, AF-5). */
+export const UPRIGHT_SUPPORTS: readonly string[] = ['tent', 'tilted', 'stand', 'rollup', 'hanging'];
+/** Holders read from both sides: the back shows the front again, or its own `verso` (answer 244). */
+export const TWO_SIDED_SUPPORTS: readonly string[] = ['tent', 'hanging'];
 export const DOCUMENT_STYLES = ['note', 'panel', 'title', 'list', 'banner', 'boxed', 'alert', 'info'] as const;
 
 // zod/mini keeps the startup bundle small; these helpers keep the schema readable.
@@ -466,6 +470,20 @@ const mechanisms = z.discriminatedUnion('type', [
      * `tilted` leans it back on a low base. A `tent` or `tilted` stands on a top, facing sideways.
      */
     support: z.optional(z.enum(DISPLAY_SUPPORTS)),
+    /**
+     * Lot AF-5 (optional fields, no new version): `stand` is a lectern on a thin leg (answer 245), the picture leaning on its
+     * top; `rollup` a roll-up banner on its cassette; `hanging` a poster hung from the ceiling by
+     * two cables `cable` metres long (default 0.4), read from both sides. The back of a `tent` or a
+     * `hanging` shows the front again, or `verso`: other words, paper or picture (answer 244).
+     */
+    cable: z.optional(num(0, 3)),
+    verso: z.optional(z.strictObject({
+      text: z.optional(z.string().check(z.minLength(1), z.maxLength(164),
+        z.refine(text => text.split('\n').length <= 4 && text.split('\n').every(line => line.length <= 40), 'Texte : 4 lignes de 40 caractères au plus.'))),
+      document: z.optional(z.strictObject({ title: text(1, 40), lines: list(z.string().check(z.maxLength(60)), 0, 12) })),
+      artwork: z.optional(z.enum(artworkIds)),
+      texture: z.optional(pictureId),
+    })),
     clue: z._default(z.boolean(), false),
     reveal: z._default(z.enum(['always', 'robot-lamp', 'light']), 'always'),
     light: z.optional(id),
@@ -651,7 +669,17 @@ const uvPlacement = z.strictObject({
 });
 
 /** A finish of the floor plan: material and tint of one side of a room (floor, ceiling, walls). */
-const planFinish = z.strictObject({ material: surfaceId, tint: z.optional(color) });
+const planFinish = z.strictObject({
+  material: surfaceId, tint: z.optional(color),
+  /**
+   * The settings of the preset (lots MS-1 and MS-2, docs/78), kept by the plan and given to the
+   * slabs it draws: size of the pattern (m per repeat), its quarter turn, roughness, reflection
+   * (stored as `metalness`, the field of the objects' surfaces) and light emission.
+   */
+  scale: z.optional(num(0.05, 20)),
+  rotation: z.optional(z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)])),
+  roughness: z.optional(num(0, 1)), metalness: z.optional(num(0, 1)), emission: z.optional(num(0, 2)),
+});
 
 /**
  * Floor plan (ADR 0019): the rooms of a level as rectangles on the ground (x, z of the north-west
@@ -710,9 +738,10 @@ export const floorPlanSchema = z.strictObject({
     light: z.optional(z.enum(['cold', 'warm', 'emergency', 'green', 'dim', 'dark'])),
     /**
      * Skirting boards along the foot of the room's walls (v77, PL-17), in one of
-     * `SKIRTING_STYLES`: painted (white, 8 cm) or wood (12 cm). Absent: none.
+     * `SKIRTING_STYLES`: painted (white, 8 cm), wood (12 cm) or, since MS-1, the floor's
+     * own mat rising up the wall under a thin profile (`cove`). Absent: none.
      */
-    skirting: z.optional(z.enum(['painted', 'wood'])),
+    skirting: z.optional(z.enum(['painted', 'wood', 'cove'])),
   })).check(z.maxLength(32)), // a storey just added is empty (greg 2026-12-10) ; `checkFloorPlan` asks for a room
   /**
    * Pillars from floor to ceiling (centre, side or diameter in metres). `shape` (v36): `square`
@@ -1092,6 +1121,12 @@ export const roomDocumentSchema = z.strictObject({
      * Studio carries its children. Positions stay in world space: the runtime ignores the link.
      */
     parent: z.optional(id),
+    /**
+     * Lot OU-3 (réponse 309), optional field without a version: the assembly of the catalogue this entity was placed with, as
+     * `<prefab>-<n>` (`door-office-1`). The Studio chooses its members together; a double-click
+     * chooses one. Editor only: the runtime ignores it.
+     */
+    assembly: z.optional(id),
     /**
      * Optical bench (v11, lot O6): the entity rides the slider `mount` (a carriage on its rail)
      * and moves with its travel. Not solid, never a slider itself, one level only.
@@ -1508,7 +1543,10 @@ export const roomDocumentSchema = z.strictObject({
           (mechanism.light !== undefined && entities.get(mechanism.light)?.mechanism?.type !== 'light')) {
         context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism'], message: 'Un marquage révélé par une lampe doit désigner une lampe de la salle.' });
       }
-      if (solid) context.addIssue({ code: 'custom', path: ['entities', index], message: 'Un marquage est peint : il ne peut pas être solide.' });
+      // A lectern or a roll-up stands on the floor like furniture (lot AF-5): it may block the robot.
+      if (solid && mechanism.support !== 'stand' && mechanism.support !== 'rollup') {
+        context.addIssue({ code: 'custom', path: ['entities', index], message: 'Un marquage est peint : il ne peut pas être solide (sauf un pupitre ou un kakemono).' });
+      }
       if (mechanism.match && mechanism.match.image === mechanism.texture) {
         context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'match'], message: 'L’écran de superposition attend la photo d’une autre image que la sienne.' });
       }
@@ -1564,8 +1602,8 @@ export const roomDocumentSchema = z.strictObject({
     if (mechanism?.type === 'photo-matrix' && (mechanism.pattern.length !== mechanism.columns * mechanism.rows || !mechanism.pattern.includes('1'))) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'pattern'], message: 'Le motif doit donner une case par cellule (colonnes × lignes), dont au moins une allumée.' });
     }
-    if (mechanism?.type === 'decal' && (mechanism.support === 'tent' || mechanism.support === 'tilted') && mechanism.facing[1] === 'y') {
-      context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'support'], message: 'Un chevalet ou une plaque inclinée se pose debout sur un dessus : son affichage regarde de côté.' });
+    if (mechanism?.type === 'decal' && mechanism.support && UPRIGHT_SUPPORTS.includes(mechanism.support) && mechanism.facing[1] === 'y') {
+      context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'support'], message: 'Un chevalet, une plaque inclinée, un pupitre, un kakemono ou une affiche suspendue se tiennent debout : leur affichage regarde de côté.' });
     }
     if (mechanism?.type === 'lens' && solid) {
       context.addIssue({ code: 'custom', path: ['entities', index], message: 'Une lentille laisse passer la lumière : elle ne peut pas être solide.' });
