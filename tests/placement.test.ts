@@ -157,3 +157,28 @@ test('AF-4 : un chevalet se pose debout sur un dessus, garde sa face et ne gliss
   const lying = { ...placed.entity, mechanism: { ...placed.entity.mechanism!, facing: '+y' } } as typeof placed.entity;
   expect(roomSchema.safeParse({ ...room, entities: [...room.entities, lying] }).success).toBe(false);
 });
+
+test('AF-5 : pupitre et kakemono se posent debout au sol, l’affiche suspendue sous le plafond, face gardée', () => {
+  for (const kind of ['stand-a4', 'rollup'] as const) {
+    expect(pieceMount(kind)).toBe('floor');
+    const placed = placeOn(room, createPiece(room, kind), surfaceHit(room, [-1.2, 1, 0], [0, -1, 0])!, 'floor', 0.05);
+    expect(placed.valid).toBe(true);
+    expect(placed.entity.mechanism?.type === 'decal' && placed.entity.mechanism.facing).toBe('+z');
+    expect(placed.entity.position[1]).toBeCloseTo(placed.entity.size[1] / 2, 2);
+    expect(placed.entity.solid).toBe(true);
+    expect(slidesOnSurfaces(placed.entity)).toBe(false);
+    expect(roomSchema.safeParse({ ...room, entities: [...room.entities, placed.entity] }).success).toBe(true);
+  }
+  expect(pieceMount('hanging-poster')).toBe('ceiling');
+  const ceiling = surfaceHit(room, [-1.2, 1, 0], [0, 1, 0])!;
+  const hung = placeOn(room, createPiece(room, 'hanging-poster'), ceiling, 'ceiling', 0.05);
+  expect(hung.valid).toBe(true);
+  expect(hung.entity.mechanism?.type === 'decal' && hung.entity.mechanism.facing).toBe('+z');
+  expect(hung.entity.position[1] + hung.entity.size[1] / 2).toBeCloseTo(ceiling.point[1], 2);
+  // A hanging poster is never solid; a back of its own is kept, lying flat it is refused.
+  const withBack = { ...hung.entity, mechanism: { ...hung.entity.mechanism!, verso: { text: 'SORTIE' } } } as typeof hung.entity;
+  expect(roomSchema.safeParse({ ...room, entities: [...room.entities, withBack] }).success).toBe(true);
+  expect(roomSchema.safeParse({ ...room, entities: [...room.entities, { ...withBack, solid: true }] }).success).toBe(false);
+  const lying = { ...withBack, mechanism: { ...withBack.mechanism!, facing: '-y' } } as typeof withBack;
+  expect(roomSchema.safeParse({ ...room, entities: [...room.entities, lying] }).success).toBe(false);
+});

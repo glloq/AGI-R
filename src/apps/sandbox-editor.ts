@@ -1,3 +1,4 @@
+import { renderAssemblyPanel } from './assembly-panel';
 import { withCapsuleBattery } from '../content/capsule';
 import { levelPalette, type LevelPalette } from '../content/mesh-palette';
 import { paletteSwatches } from './palette-swatches';
@@ -169,6 +170,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const current = entity();
     if (current) host.openMeshes?.(current);
   };
+  // « Assemblage » (lot OU-3): the whole catalogue assembly chosen by a click in the view.
+  const assemblyPanel = document.createElement('div');
+  assemblyPanel.className = 'assembly-panel';
+  assemblyPanel.dataset.assemblyPanel = '';
+  assemblyPanel.hidden = true;
+  q<HTMLElement>('[data-entity-kind]').before(assemblyPanel);
   const transformSummary = q<HTMLElement>('[data-transform-summary]');
   rememberFolds(panel);
   let textures: Choice[] = [];
@@ -613,6 +620,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       if (!control.closest('[data-object-settings], [data-reading-slot], [data-room-wiring], [data-connections]')) control.disabled = !current;
     }
     showSections(current);
+    showAssembly(current);
     drawHistory();
     showLinks();
     showJumps();
@@ -1242,7 +1250,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     event.preventDefault();
     event.target.focus();
     if (hit.id !== selected && !extra.has(hit.id)) {
-      select(hit.id);
+      choosePicked(hit.id);
       chooseFace(clicked);
       return;
     }
@@ -1498,7 +1506,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     pendingPick = undefined;
     if (!pick || pick.pointer !== event.pointerId || !editing() || tool !== 'select') return;
     if (Math.hypot(event.clientX - pick.x, event.clientY - pick.y) > 5 || !entity(pick.id)) return;
-    if (pick.id !== selected && !extra.has(pick.id)) select(pick.id);
+    // A second click on the same object (a double-click) chooses that piece alone (lot OU-3).
+    const now = performance.now();
+    const again = lastPick?.id === pick.id && now - lastPick.time < 450;
+    lastPick = { id: pick.id, time: now };
+    if (again && extra.size) select(pick.id);
+    else if (pick.id !== selected && !extra.has(pick.id)) choosePicked(pick.id);
     chooseFace(pick.face);
     (event.target instanceof HTMLCanvasElement ? event.target : stage.querySelector('canvas'))?.focus();
   }, { capture: true, signal });
@@ -1576,6 +1589,39 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     }
   }, { capture: true, signal });
   window.addEventListener('keyup', event => { if (editing()) lines.keyUp(event); }, { signal });
+
+  /** The members of the catalogue assembly `item` was placed with (lot OU-3), shown in the view. */
+  function assemblyOf(item: Entity | undefined) {
+    if (!item?.assembly || !draft) return [];
+    return draft.entities.filter(other => other.assembly === item.assembly && !hidden.has(other.id) && !locked.has(other.id));
+  }
+  /**
+   * A click in the view (réponse 309): a member of a catalogue assembly chooses the whole assembly,
+   * the clicked piece active; any other object, itself.
+   */
+  function choosePicked(id: string) {
+    select(id);
+    const members = assemblyOf(entity(id));
+    if (members.length < 2) return;
+    for (const member of members) if (member.id !== id) extra.add(member.id);
+    showSelection();
+  }
+  let lastPick: { id: string; time: number } | undefined;
+  /** The panel « Assemblage » when the selection is exactly one assembly (several pieces). */
+  function showAssembly(current: Entity | undefined) {
+    const members = assemblyOf(current);
+    const chosen = group();
+    const whole = members.length > 1 && chosen.length === members.length && members.every(member => chosen.some(item => item.id === member.id));
+    assemblyPanel.hidden = !whole;
+    if (!whole) return assemblyPanel.replaceChildren();
+    renderAssemblyPanel(assemblyPanel, current!.assembly!, [current!, ...members.filter(member => member.id !== current!.id)], {
+      set: (id, mechanism) => {
+        if (draft) commitGroup({ ...draft, entities: draft.entities.map(item => (item.id === id ? { ...item, mechanism } : item)) });
+      },
+      choose: id => select(id),
+      ...(host.openMeshes ? { meshes: (item: Entity) => host.openMeshes!(item) } : {}),
+    });
+  }
 
   /** Multiple selection: adds `id` as the new active object, or removes it when already chosen. */
   function toggleInSelection(id: string) {
