@@ -39,8 +39,31 @@ jobs:
       # Every browser test lands on exactly one of the ten e2e runners of the full suite (tools/e2e-shard.mjs).
       - run: node tools/e2e-shard.mjs --check 10
       - run: npm run build
-      # The game's initial JavaScript stays under its recorded ceiling (ADR 0101 DP8, lot G2).
-      - run: npm run budget:game
+      # The game's initial JavaScript stays under greg's limit, and a branch adds at most 1.5 kB over
+      # main's last measure without a note in tools/budget-notes/ (docs/80 MD-3, docs/couts/). Main
+      # keeps its measure in the Actions cache, which every branch can read: no second build.
+      - name: Last measure of main
+        if: github.ref != 'refs/heads/main'
+        uses: actions/cache/restore@v4
+        with:
+          path: budget-main.json
+          key: budget-main-none
+          restore-keys: budget-main-
+      - name: Budget of the game
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            git fetch --quiet --depth=1 origin main
+            if [ -n "$(git diff --name-only FETCH_HEAD HEAD -- tools/budget-notes/)" ]; then export BUDGET_NOTE=1; fi
+            node tools/bundle-budget.mjs --check --base budget-main.json
+          else
+            node tools/bundle-budget.mjs --check --write budget-main.json
+          fi
+      - name: Keep the measure of main
+        if: github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v4
+        with:
+          path: budget-main.json
+          key: budget-main-${{ github.sha }}
       - uses: actions/upload-artifact@v4
         with:
           name: agi-r-beta

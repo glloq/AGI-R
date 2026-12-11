@@ -1,5 +1,15 @@
 # État du prototype AGI-R
 
+> Depuis le lot MD-2 (2026-12-11, docs/80), chaque lot écrit son compte rendu dans son propre fichier de [`docs/status/`](status/README.md) (`AAAA-MM-JJ-<lot>.md`). Ce journal-ci s'arrête là.
+
+## Lot MD-1 : fusions sans conflits, premières règles (2026-12-11, docs/80, réponses 350-361 « ok partout »)
+
+- `.gitattributes` : `docs/STATUS.md merge=union` (une fusion locale de main garde les deux sections de tête au lieu d'un conflit).
+- `docs/engine/data/import-graph.{json,md}` sortis du dépôt (`.gitignore`) : `npm run audit:imports` les écrit à la demande, `import-graph.mjs --check` (test d'architecture) ne les lit pas. Liens des docs moteur remplacés par la commande.
+- `tests/doc-numbers.test.ts` : pas de numéro en double dans `docs/`, `docs/adr/`, `docs/engine/` (38 et 61 déjà doublés, tolérés).
+- AGENTS.md, partie « Travail en parallèle sans conflits » : numéros réservés par le coordinateur, plus de montée de version du schéma pour un champ optionnel, fusion de main chaque matin en local.
+- **Tests** : typecheck, lint, `npm test` complet (313 fichiers, 3 889 réussis, 2 ignorés). Aucun code du jeu ni du Lab touché : pas de suite navigateur.
+
 ## Lot OU-2 : « En mouvement » dans le Catalogue (2026-12-11, réponse 305)
 
 - Troisième partie du Catalogue, après Objets et Assemblages : tout ce qui bouge une fois placé, seul ou sur commande, lu dans les mécanismes que crée chaque entrée (`content/moving-catalog.ts`, aucune liste tenue à la main). Sections : Portes, trappes et coulisses (26) ; Portes prêtes (assemblages) (20) ; Ascenseurs et plateformes ; Machines et bras (convoyeur, cellule robotisée). Les énigmes de porte et l'optique restent dans « Assemblages » seulement (leur porte est le prix d'une logique).
