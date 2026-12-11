@@ -6,6 +6,12 @@
 - Lacets : sol sur le couloir libre à l'étage (`deck`), garde-corps de 1,5 m avec passage ouvert de 1 m (réponses 280-281), sortie sur toute la largeur. Complexe : la cage de l'accueil en profite (budget PC modeste inchangé).
 - Tests : `tests/floor-plan-cages.test.ts` (montée portée, glissade tapis arrêtés, sol et murs à l'étage).
 
+## « Étage seul » : plus d'ombres ni de tracés de l'étage caché (2026-12-11, retour de greg)
+
+- Cacher des objets dans l'éditeur redessine les ombres (cartes d'ombre et taches douces sans les objets cachés).
+- « Étage seul » cache aussi les tracés des autres étages (câbles, tuyaux, bordures, veilleuses par la hauteur moyenne de leurs points ; lignes au sol = rez-de-chaussée).
+- Tests : `tests/storey-view.test.ts`, `tests/e2e/construire-etage-seul.spec.ts`.
+
 ## Lot AF-4 : plaques murales, de porte et de bureau (2026-12-11, docs/77)
 
 - Schéma v95 (le numéro qui suit main au moment de fusionner) : `decal.support` = `plate` (plaque épaisse au mur ou sur une porte), `tent` (chevalet de bureau, deux faces écrites) ou `tilted` (plaque inclinée sur socle) ; réponse 243 : les deux plaques de bureau. Chevalet et plaque inclinée refusés à plat (orientation ±y). Migration identité.
