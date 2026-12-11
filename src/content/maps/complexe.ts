@@ -330,6 +330,13 @@ export function complexeRoom(): Room {
       robotModes: { allowed: ['compact', 'tall'], start: 'tall' },
       idleReactions: { enabled: true, delay: 30 },
       loading: { title: 'Complexe', mode: 'mix', transmissions: [{ id: 'complexe-1', text: 'Station technique : alimentation partielle, éclairage de secours.' }] },
+      // Atelier Sons (docs/76, SO-7): two variants of the level, one on the airlock door, one on
+      // the push of a crate (« Interactions »).
+      soundLibrary: {
+        'son-sas-hydraulique': { label: 'Sas hydraulique', base: 'door-open', recipe: { pitch: 0.55, gain: 1, speed: 0.7 } },
+        'son-carton': { label: 'Carton poussé', base: 'thud', recipe: { pitch: 0.7, gain: 0.8 } },
+      },
+      actionSounds: { push: 'son-carton' },
     },
     entities: structure => {
       const { entities, add, put } = content(structure);
@@ -387,6 +394,18 @@ export function complexeRoom(): Room {
       add(up(piece(structure, 'kit:robot-arm', 'zia-bras', 'Bras d’atelier', [-4.2, 2.3])));
       add(up(piece(structure, 'kit:floor-grating', 'zia-caillebotis', 'Caillebotis', [0.6, -1.9])));
       add(up(piece(structure, 'lift', 'zia-ascenseur', 'Ascenseur', [0.6, -1.9]), 0.04));
+      // Her speaker (SO-7), low on the wall within reach of the arm: E on it, she speaks; within 3 m
+      // her box connects to it (Z-3).
+      add(up(piece(structure, 'speaker', 'zia-haut-parleur', 'Haut-parleur de ZIA', [-3.6, -2.82], {
+        position: [-3.6, 0.8, -2.82], soundReach: 9,
+        mechanism: { type: 'speaker', message: 'Ici ZIA. Le conduit à l’est descend vers la réserve noire.', tones: '', seconds: 4 },
+      })));
+      // The hum of her machines (SO-7): an ambience speaker every 10 s, heard within 9 m and 20 %
+      // through a wall. Upstairs: the corridor below is at its 100 objects drawn (« PC modeste »).
+      add(up(piece(structure, 'speaker', 'zia-ventilation', 'Ventilation de la salle de ZIA', [1.8, 1.5], {
+        position: [1.82, 2.2, 1.5], soundPurpose: 'ambience', soundDecor: true, soundReach: 9,
+        mechanism: { type: 'speaker', message: 'Ventilation de la salle de ZIA.', tones: '1212', seconds: 2 },
+      }, 3)));
       // Jumps (lot P-1): a step (small hop), a crate (charged jump), a landing (charged jump, higher).
       // Chosen in « Construire », each one shows its coloured lines and heights to the others.
       for (const [id, label, x, height, color] of [['saut-marche', 'Marche (12 cm)', -1.7, 0.12, '#3d7a4a'], ['saut-caisse', 'Caisse (30 cm)', -0.8, 0.3, '#c98a2b'], ['saut-palier', 'Palier (50 cm)', 0.2, 0.5, '#7a4a3d']] as const) {
@@ -407,6 +426,8 @@ export function complexeRoom(): Room {
       { id: 'ouvrir-couloir', label: 'Ouvrir le couloir', group: 'Portes', once: true, when: [{ on: 'activated', entity: 'interrupteur-couloir' }],
         do: [turnOn('plan-door-porte-couloir'), say('Le couloir s’ouvre.')] },
       { id: 'courant', label: 'Courant rétabli', once: true, when: [{ on: 'turns-on', entity: 'disjoncteur' }], do: [cue('success'), say('Le câble rouge s’allume : la chaufferie s’ouvre.')] },
+      { id: 'ambiance-zia', label: 'Ambiance · Ventilation de la salle de ZIA', group: 'Ambiances du Plan sonore', rerun: 'ignore',
+        when: [{ on: 'level-starts' }, { on: 'every', seconds: 10 }], do: [{ do: 'pulse', entity: 'zia-ventilation', input: 'in' }] },
       { id: 'sas', label: 'Sas ouvert', once: true, when: [{ on: 'turns-on', entity: 'plaque-sas' }], do: [cue('success'), say('Le sas s’ouvre. Il demande un code.')] },
     ],
     objectives: {
@@ -422,5 +443,8 @@ export function complexeRoom(): Room {
   });
   // « Animer »: a faulty neon in the corridor, the alarm lamp of the boiler room (ambiances, docs/46 § 6.6).
   const preset = (id: string) => animationPresets.find(item => item.id === id)!;
-  return roomSchema.parse(setAmbiance(setAmbiance(built, 'plan-lamp-couloir-2', preset('neon'), 'always'), 'plan-lamp-chaufferie-1', preset('emergency'), 'always'));
+  const ambiances = setAmbiance(setAmbiance(built, 'plan-lamp-couloir-2', preset('neon'), 'always'), 'plan-lamp-chaufferie-1', preset('emergency'), 'always');
+  // The airlock door sounds heavier: a variant of the level on its opening and closing (SO-7).
+  const airlock = { 'door-open': 'son-sas-hydraulique', 'door-close': 'son-sas-hydraulique' } as const;
+  return roomSchema.parse({ ...ambiances, entities: ambiances.entities.map(entity => entity.id === 'plan-door-porte-sas' ? { ...entity, soundCues: airlock } : entity) });
 }

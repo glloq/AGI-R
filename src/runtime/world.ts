@@ -2724,7 +2724,10 @@ export class World {
       this.commitOutputs(outputs);
       if (moved) this.changes++;
     }
-    if (this.speakers.count) this.commitOutputs(this.speakers.advance(seconds, (id, port) => this.inputValue(id, port)));
+    if (this.speakers.count) {
+      const changes = this.speakers.advance(seconds, (id, port) => this.inputValue(id, port));
+      if (changes.length) this.commitOutputs(changes);
+    }
     // A floppy put down or inserted takes its photo with it: nothing left to project, off.
     if (this.projector.settle()) this.changes++;
     if (this.matrices.length) this.commitOutputs(this.matrices.map(entity => [entity.id, this.matrixMatches(entity)]));
