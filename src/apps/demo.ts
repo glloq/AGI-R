@@ -17,7 +17,7 @@ export function mount(host: HTMLElement) {
   const requested = resolveLabScene(new URLSearchParams(location.search).get('scene')) ?? resolveLabScene('complexe')!;
   const station = requested.station ? requested.scene.stations?.find(item => item.key === requested.station) : undefined;
   const stage = layout(host, station?.label ?? requested.scene.label, 'AGI-R · Démo', '', `
-    <button type="button" data-open-notebook title="Questions, indices, disquettes et photos notés (touche N)">Carnet (N)</button>
+    <button type="button" data-open-notebook title="Questions, indices, disquettes et photos notés (touche M)">Carnet (M)</button>
     <button type="button" data-restart>Recommencer</button>`);
   const profile = host.querySelector<HTMLSelectElement>('[data-profile]')!;
   const lifecycle = new AbortController();

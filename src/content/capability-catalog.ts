@@ -29,11 +29,11 @@ const entries: Readonly<Record<CapabilityId, Omit<CapabilityDescriptor, 'id' | '
   gripper: { glyph: 'gripper', keys: 'G · R / T' },
   camera: { glyph: 'camera', keys: 'A puis E' },
   projector: { glyph: 'projector', keys: 'P' },
-  zoom: { glyph: 'zoom', keys: 'B · + / −' },
-  lamp: { glyph: 'lamp', keys: 'F' },
+  zoom: { glyph: 'zoom', keys: '+ / − · molette (vue du robot)' },
+  lamp: { glyph: 'lamp', keys: 'F ou clic droit · maintenu : boost' },
   photoMemory: { glyph: 'floppy', keys: 'Vue robot : mémoriser' },
   jump: { glyph: 'jump', keys: 'Espace' },
-  notebook: { glyph: 'notebook', keys: 'N' },
+  notebook: { glyph: 'notebook', keys: 'M' },
 };
 
 /** Order of the bar, left to right: the hands first, then sight, light, memory and movement. */
@@ -60,4 +60,5 @@ export const robotModeCatalog: readonly RobotModeDescriptor[] = Object.freeze(ro
 })));
 
 /** Keys of the mode selector, as the player reads them. */
-export const ROBOT_MODE_KEYS = 'M (mode suivant)';
+/** The keys of the robot's modes (HJ-3): 1 compact, 2 tank, 3 humanoid, in `robotModeIds` order. */
+export const ROBOT_MODE_KEYS = '1 · 2 · 3 · clic molette : compact';

@@ -64,10 +64,10 @@ export function statusLine(world: World, state: StatusState) {
   const held = world.heldObject;
   const grip = held ? ` · Pince : ${held.label}${held.mechanism?.type === 'mirror'
     ? ` (${Math.round(world.angle(held.id) * 180 / Math.PI)}°)` : ''}` : '';
-  const battery = world.room.battery
-    ? world.body.empty ? ' · Batterie épuisée : recommencez la salle' : ` · Batterie ${Math.ceil(world.body.level * 100)} %${charging(world)}`
-    : '';
-  return message + grip + state.gripNotice + battery;
+  // The percent is on the battery button at the upper right (HJ-2); the line keeps what asks for an act.
+  const battery = world.room.battery && world.body.empty ? ' · Batterie épuisée : recommencez la salle' : world.room.battery ? charging(world) : '';
+  // Nothing before a notice: no « · » to open the line.
+  return (message + grip + state.gripNotice + battery).replace(/^ · /, '');
 }
 
 /** The optional performance counter: frames per second (0 at rest), draw calls, software rendering. */
