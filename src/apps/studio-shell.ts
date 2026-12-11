@@ -4,6 +4,7 @@ import { floorPlanMarkup } from './floor-plan-markup';
 import { controlsHelp, preferenceFields, profileField, wirePreferences } from './layout';
 import { icon } from './icons';
 import { tabStep } from './dom';
+import { brightness } from './player-corner';
 
 /**
  * AGI-R Studio layout: one 3D view in the middle, the test tools below. Header (docs/41 § 4.1): the
@@ -48,7 +49,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
           <button class="icon-button has-icon" type="button" data-open-level data-edit-only aria-label="Réglages niveau" title="Réglages du niveau : général, ambiance, robot, Ghost Protocol, Browser Protocol, chargement, vérification">${icon('sliders')}</button>
           <button type="button" data-open-why data-play-only title="Pourquoi une porte reste fermée : ce que reçoit un objet, et ce qui bloque">Pourquoi ?</button>
           <button type="button" class="icon-button has-icon" data-open-help aria-label="Aide" title="Aide">${icon('help')}</button>
-          <button type="button" class="icon-button has-icon" data-open-settings aria-label="Réglages" title="Réglages">${icon('settings')}</button>
+          <button type="button" class="icon-button has-icon" data-open-settings aria-label="Réglages du Lab" title="Réglages du Lab (profil, chargement, mesures, sons, mode BD…) ; ceux du jeu sont sur l’engrenage de la vue">${icon('sliders')}</button>
         </div>
       </div>
       <div class="resource-bar" data-resource-bar data-state="unknown" aria-label="Budget de ressources du niveau"></div>
@@ -116,14 +117,15 @@ ${floorPlanMarkup}
         <p>Outils à droite de la vue : main (déplacer la vue sans rien choisir), sélection (par défaut : un clic choisit, glisser tourne la vue), déplacement (flèches), rotation (anneaux), échelle (poignées, « Garder les proportions » juste dessous). Clic : choisir un objet ou une face (<kbd>Maj</kbd>+clic : plusieurs) · <kbd>R</kbd> : tourner du pas de rotation · <kbd>Suppr</kbd> · <kbd>Ctrl</kbd>+<kbd>Z</kbd>/<kbd>Y</kbd> (ou les flèches de l’en-tête). La barre au-dessus de la vue règle le pas de la grille (5 cm par défaut) et de la rotation (10° par défaut) et porte les actions sur la sélection : copier (<kbd>Ctrl</kbd>+<kbd>C</kbd>), coller (<kbd>Ctrl</kbd>+<kbd>V</kbd>), supprimer (<kbd>Suppr</kbd>), lier (<kbd>K</kbd>), libérer (<kbd>Maj</kbd>+<kbd>K</kbd>), cacher (<kbd>Ctrl</kbd>+<kbd>H</kbd>), tout montrer (<kbd>Alt</kbd>+<kbd>H</kbd>), bloquer le déplacement. <kbd>F</kbd> cadre la sélection, <kbd>I</kbd> l’isole. Vue : glisser dans le vide ou clic molette maintenu pour tourner autour du pivot, clic droit ou <kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> pour déplacer, molette pour zoomer ; cube : clic sur une face, glisser pour tourner ; curseurs du zoom (à gauche) et de la hauteur de la caméra (à droite).</p>
         <form method="dialog"><button>Fermer</button></form>
       </dialog>
-      <dialog class="studio-modal" data-settings aria-label="Réglages">
-        <h2>Réglages</h2>
+      <dialog class="studio-modal" data-settings aria-label="Réglages du Lab">
+        <h2>Réglages du Lab</h2>
         ${profileField}
         <label>Chargement de la prochaine scène <select data-next-loading>
           <option value="auto">Automatique</option>
           <option value="eco">Économique</option>
           <option value="fast">Rapide</option>
         </select></label>
+        <label>Luminosité de la vue (jeu testé dans le Lab) <input type="range" min="0.6" max="1.8" step="0.05" data-brightness-pref></label>
         ${preferenceFields}
         <output data-load-details></output>
         <form method="dialog"><button>Fermer</button></form>
@@ -131,6 +133,7 @@ ${floorPlanMarkup}
       <div class="studio-body" data-studio-body>
         <aside class="panel studio-left" data-panel="left" aria-label="Catalogue">
           <div class="studio-left-tabs" role="tablist" aria-label="Panneau de gauche">
+            <button type="button" role="tab" data-left-tab="tools" aria-selected="false" data-animate-hide title="Outils guidés : tracés, affiches, écrans, haut-parleurs, caméras, plateformes, objets et socles">Outils</button>
             <button type="button" role="tab" data-left-tab="catalog" aria-selected="true" data-animate-hide>Catalogue</button>
             <button type="button" role="tab" data-left-tab="tree" aria-selected="false">Arborescence</button>
             <button type="button" role="tab" data-left-tab="animations" aria-selected="false" data-animate-only>Animations</button>
@@ -139,6 +142,7 @@ ${floorPlanMarkup}
           <div data-left-catalog>
             <button type="button" class="has-icon catalog-assets" data-open-assets data-edit-only title="Ressources : textures et modèles 3D importés pour construire (ils partent dans le fichier du niveau)">${icon('palette')}<span>Textures et modèles importés…</span></button>
             ${catalogMarkup}</div>
+          <div class="tools-tab" data-left-tools hidden></div>
           ${sceneTreeMarkup}
           <div class="anim-library" data-anim-library hidden></div>
           <div data-logic-index hidden></div>
@@ -154,7 +158,7 @@ ${floorPlanMarkup}
             <p class="stage-toast" data-toast hidden></p>
             <output data-trace hidden></output>
           </div>
-          <p class="controls" hidden><kbd>ZQSD</kbd> ou flèches · <kbd>A</kbd> Vue du robot · Glisser pour tourner la vue (vers le haut : regarder le plafond) · Molette pour l’éloigner · <kbd>E</kbd> Interagir ou ouvrir le panneau · <kbd>Tab</kbd> Cible suivante · <kbd>P</kbd> Projeter · <kbd>G</kbd> Saisir · <kbd>F</kbd> ou clic droit : Lampe · <kbd>&amp;</kbd>/<kbd>é</kbd> Tête. En édition : outils à droite de la vue, réglages et actions au-dessus, <kbd>R</kbd> tourner ; vue : glisser dans le vide ou clic molette pour tourner, clic droit ou <kbd>ZQSD</kbd> pour déplacer, cube de vue en bas à droite.</p>
+          <p class="controls" hidden><kbd>ZQSD</kbd> ou flèches · <kbd>A</kbd> Vue du robot · Glisser pour tourner la vue (vers le haut : regarder le plafond) · Molette pour l’éloigner · <kbd>E</kbd> Interagir ou ouvrir le panneau · <kbd>Tab</kbd> Cible suivante · <kbd>P</kbd> Projeter · <kbd>G</kbd> Saisir · <kbd>F</kbd> ou clic droit : Lampe (maintenu : boost) · <kbd>H</kbd>/<kbd>B</kbd> Tête. En édition : outils à droite de la vue, réglages et actions au-dessus, <kbd>R</kbd> tourner ; vue : glisser dans le vide ou clic molette pour tourner, clic droit ou <kbd>ZQSD</kbd> pour déplacer, cube de vue en bas à droite.</p>
         </div>
         <div class="studio-splitter" data-splitter="right" role="separator" aria-orientation="vertical" aria-label="Largeur de l’inspecteur" tabindex="0"></div>
         <aside class="panel studio-right" data-panel="right" aria-label="Inspecteur">
@@ -225,13 +229,22 @@ ${floorPlanMarkup}
       other.tabIndex = other === tab ? 0 : -1;
     }
     host.querySelector<HTMLElement>('[data-left-catalog]')!.hidden = chosen !== 'catalog';
+    host.querySelector<HTMLElement>('[data-left-tools]')!.hidden = chosen !== 'tools';
     host.querySelector<HTMLElement>('[data-scene-tree]')!.hidden = chosen !== 'tree';
     host.querySelector<HTMLElement>('[data-anim-library]')!.hidden = chosen !== 'animations';
     host.querySelector<HTMLElement>('[data-logic-index]')!.hidden = chosen !== 'logic';
   };
+  // « Outils » on the first launch, then the tab the author last chose (lot OU-1, question 306):
+  // only an author's own click is remembered, not an atelier that shows its tab.
+  const remembered = ['tools', 'catalog', 'tree'];
+  const first = leftTabs.find(tab => tab.dataset.leftTab === (remember('left-tab') ?? 'tools'));
+  if (first && remembered.includes(first.dataset.leftTab!)) chooseLeft(first);
   for (const tab of leftTabs) {
     tab.tabIndex = tab.getAttribute('aria-selected') === 'true' ? 0 : -1;
-    tab.onclick = () => chooseLeft(tab);
+    tab.onclick = event => {
+      chooseLeft(tab);
+      if (event.isTrusted && remembered.includes(tab.dataset.leftTab!)) remember('left-tab', tab.dataset.leftTab);
+    };
     tab.onkeydown = event => {
       // Only the tabs on screen: the catalogue leaves in the mode « Animer », « Animations » outside it, « Logique » outside « Automatiser ».
       const shown = leftTabs.filter(other => other.offsetParent !== null);
@@ -242,6 +255,7 @@ ${floorPlanMarkup}
       // The view's own arrow keys (camera) must not also answer.
       event.stopPropagation();
       chooseLeft(next);
+      if (remembered.includes(next.dataset.leftTab!)) remember('left-tab', next.dataset.leftTab);
       next.focus();
     };
   }
@@ -257,6 +271,12 @@ ${floorPlanMarkup}
   const ateliers = new MutationObserver(() => build.setAttribute('aria-pressed', String(!pressed())));
   for (const other of others) ateliers.observe(other, { attributes: true, attributeFilter: ['aria-pressed'] });
   wirePreferences(host);
+  const light = host.querySelector<HTMLInputElement>('[data-brightness-pref]')!;
+  light.value = String(brightness());
+  light.oninput = () => {
+    brightness(Number(light.value));
+    window.dispatchEvent(new Event('agi-brightness'));
+  };
   shell.dataset.mode = 'play';
   return host.querySelector<HTMLElement>('.stage')!;
 }

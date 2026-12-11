@@ -201,9 +201,8 @@ test('capsule ouverte en façade : R-01 en sort tête repliée (compact), en vue
   expect(new World(capsuleLabRoom()).capsuleView).toBe(false);
 });
 
-test('capsule ouverte en façade sans le mode compact : R-01 sort en regardant vers le bas', () => {
+test('capsule ouverte en façade sans réglage des modes : le compact existe partout (réponse 343), R-01 sort replié', () => {
   const world = new World(facadeStart());
-  expect(world.body.mode).toBe('tall');
-  expect(world.body.aim).toEqual([0, -0.524, 0]);
+  expect(world.body.mode).toBe('compact');
   expect(world.capsuleView).toBe(true);
 });

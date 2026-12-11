@@ -64,19 +64,44 @@ const TOOL_PICTURES: Record<RouteAsset, string> = {
   barrier: svg('<path d="M4 40 H68" stroke="#33454f" stroke-width="3"/><path d="M8 12 V40 M26 12 V40 M44 12 V40 M62 12 V40" stroke="#c9d1d6" stroke-width="2.6"/><path d="M6 12 H66 M6 24 H66" stroke="#c9d1d6" stroke-width="2.6"/><path d="M8 32 Q17 38 26 32" fill="none" stroke="#c8473d" stroke-width="2"/>'),
   glow: svg('<rect x="2" y="2" width="68" height="40" rx="4" fill="#0f1a20"/><path d="M6 36 H66" stroke="#33454f" stroke-width="2"/><g fill="#ffd9a0"><circle cx="10" cy="32" r="2.4"/><circle cx="24" cy="32" r="2.4"/><circle cx="38" cy="32" r="2.4"/><circle cx="52" cy="32" r="2.4"/><circle cx="66" cy="32" r="2.4"/></g><g fill="#ffd9a0" opacity=".22"><circle cx="10" cy="32" r="6"/><circle cx="24" cy="32" r="6"/><circle cx="38" cy="32" r="6"/><circle cx="52" cy="32" r="6"/><circle cx="66" cy="32" r="6"/></g><path d="M6 12 H66" stroke="#7fd3ff" stroke-width="3"/><path d="M6 12 H66" stroke="#7fd3ff" stroke-width="9" opacity=".18"/>'),
 };
-/**
- * Families to come in the same rail (greg 2026-12-10, docs/67 CO-1 to CO-9): shown greyed, not usable yet.
- */
 const g = (body: string) => svg(`<g fill="none" stroke="#c9d1d6" stroke-width="3" stroke-linejoin="round">${body}</g>`);
-const SOON: readonly (readonly [string, string, EquipmentFamily?])[] = [
-  ['Affiches et papiers', g('<rect x="22" y="4" width="28" height="36"/><path d="M28 14 H44 M28 22 H44 M28 30 H38"/>'), 'display'],
-  ['Écrans et machines', g('<rect x="14" y="6" width="44" height="26" rx="2"/><path d="M28 38 H44 M36 32 V38"/>'), 'machine'],
-  ['Haut-parleurs', g('<path d="M16 16 H26 L38 6 V38 L26 28 H16 Z"/><path d="M46 14 Q54 22 46 30"/>'), 'speaker'],
-  ['Caméras', g('<rect x="12" y="14" width="34" height="18" rx="2"/><path d="M46 20 L60 13 V33 L46 26"/>'), 'camera'],
-  ['Objets et socles', g('<path d="M22 16 H50 L46 40 H26 Z"/><path d="M28 16 V12 A8 8 0 0 1 44 12 V16"/>'), 'item'],
-  ['Plateformes', g('<rect x="8" y="24" width="56" height="8"/><path d="M16 24 V14 H56 V24"/>'), 'platform'],
-  ['Industrie', g('<rect x="6" y="26" width="60" height="8" rx="4"/><path d="M20 26 V12 L34 8 L44 16"/><rect x="40" y="16" width="10" height="10"/>'), 'industry'],
+/** The pictures of the equipment families and of the tools to come (greyed, « bientôt »). */
+const EQUIPMENT_PICTURES: Record<EquipmentFamily, string> = {
+  display: g('<rect x="22" y="4" width="28" height="36"/><path d="M28 14 H44 M28 22 H44 M28 30 H38"/>'),
+  machine: g('<rect x="14" y="6" width="44" height="26" rx="2"/><path d="M28 38 H44 M36 32 V38"/>'),
+  speaker: g('<path d="M16 16 H26 L38 6 V38 L26 28 H16 Z"/><path d="M46 14 Q54 22 46 30"/>'),
+  camera: g('<rect x="12" y="14" width="34" height="18" rx="2"/><path d="M46 20 L60 13 V33 L46 26"/>'),
+  item: g('<path d="M22 16 H50 L46 40 H26 Z"/><path d="M28 16 V12 A8 8 0 0 1 44 12 V16"/>'),
+  platform: g('<rect x="8" y="24" width="56" height="8"/><path d="M16 24 V14 H56 V24"/>'),
+  industry: g('<rect x="6" y="26" width="60" height="8" rx="4"/><path d="M20 26 V12 L34 8 L44 16"/><rect x="40" y="16" width="10" height="10"/>'),
+};
+
+/** One entry of the « Outils » tab: a route tool, an equipment family, or a tool to come. */
+export type ToolEntry =
+  | { readonly kind: 'route'; readonly key: RouteAsset; readonly name: string; readonly help: string; readonly picture: string }
+  | { readonly kind: 'equipment'; readonly key: EquipmentFamily; readonly name: string; readonly help: string; readonly picture: string }
+  | { readonly kind: 'soon'; readonly key: string; readonly name: string; readonly help: string; readonly picture: string };
+
+const route = (key: RouteAsset): ToolEntry => ({ kind: 'route', key, name: TOOL_NAMES[key], help: TOOL_HELP[key], picture: TOOL_PICTURES[key] });
+const family = (key: EquipmentFamily): ToolEntry => ({ kind: 'equipment', key, name: EQUIPMENT[key].name, help: EQUIPMENT[key].help, picture: EQUIPMENT_PICTURES[key] });
+const soon = (key: string, name: string, help: string, body: string): ToolEntry => ({ kind: 'soon', key, name, help, picture: g(body) });
+
+/**
+ * The tools of the « Outils » tab in their groups (lot OU-1, greg 2026-12-11, questions 300 to 304):
+ * the same order in the home tiles and in the rail. The tools to come stay greyed (« bientôt »).
+ */
+export const TOOL_GROUPS: readonly { readonly label: string; readonly tools: readonly ToolEntry[] }[] = [
+  { label: 'Tracer', tools: (['marking', 'cable', 'pipe', 'barrier', 'glow'] as const).map(route) },
+  { label: 'Afficher', tools: [family('display'), family('machine')] },
+  { label: 'Sons et surveillance', tools: [family('speaker'), family('camera'),
+    soon('ambiences', 'Ambiances sonores', 'zones de son d’ambiance de la salle (atelier Sons)', '<path d="M8 22 Q18 6 28 22 T48 22 T68 22"/>')] },
+  { label: 'Parcours', tools: [family('platform'), family('industry')] },
+  { label: 'Interaction et logique', tools: [family('item'),
+    soon('mini-games', 'Mini-jeux', 'blocs de jeu sur un écran : pièces sur grille, engrenages, ordre de boutons (docs/67, CO-3)', '<rect x="18" y="6" width="36" height="32"/><path d="M18 18 H54 M18 28 H54 M30 6 V38 M42 6 V38"/>')] },
 ];
+
+/** The rail button of a tool: what the home tile of « Outils » clicks. */
+export const railSelector = (tool: ToolEntry) => tool.kind === 'route' ? `[data-route-tool="${tool.key}"]` : tool.kind === 'equipment' ? `[data-route-equipment="${tool.key}"]` : `[data-route-soon="${tool.key}"]`;
 /** A sentence for each rule, in the steps of « Relier deux objets ». */
 const RULE_TEXT = (rule: ConnectRule) => rule.kind === 'floor' ? 'au sol, à angle droit, depuis le flanc qui fait face'
   : rule.kind === 'top' ? 'du dessus de l’un au dessus de l’autre'
@@ -183,11 +208,11 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
   // Lot TR-11 (greg 2026-12-10): a rail of small tool icons on the left, room for the families to
   // come; on its right the family, its free drawing, its models and the routes of the room.
   side.innerHTML = `
-    <div class="route-side-top"><div class="route-rail" role="group" aria-label="Outils de tracé">${ASSETS.map(([asset]) =>
-      `<button type="button" class="route-rail-button" data-route-tool="${asset}" aria-label="${TOOL_NAMES[asset]}" title="${TOOL_NAMES[asset]} : ${TOOL_HELP[asset]}">${TOOL_PICTURES[asset]}</button>`).join('')}
-      <hr class="route-rail-sep">${SOON.map(([name, picture, family]) => family
-        ? `<button type="button" class="route-rail-button" data-route-equipment="${family}" aria-label="${name}" title="${name} : ${EQUIPMENT[family].help}">${picture}</button>`
-        : `<button type="button" class="route-rail-button route-rail-soon" data-route-soon disabled aria-label="${name} (bientôt)" title="Bientôt : ${name}">${picture}</button>`).join('')}</div>
+    <div class="route-side-top"><div class="route-rail" role="group" aria-label="Outils">${TOOL_GROUPS.map(group => group.tools.map(tool => tool.kind === 'route'
+      ? `<button type="button" class="route-rail-button" data-route-tool="${tool.key}" aria-label="${tool.name}" title="${tool.name} : ${tool.help}">${tool.picture}</button>`
+      : tool.kind === 'equipment'
+        ? `<button type="button" class="route-rail-button" data-route-equipment="${tool.key}" aria-label="${tool.name}" title="${tool.name} : ${tool.help}">${tool.picture}</button>`
+        : `<button type="button" class="route-rail-button route-rail-soon" data-route-soon="${tool.key}" disabled aria-label="${tool.name} (bientôt)" title="Bientôt : ${tool.name}, ${tool.help}">${tool.picture}</button>`).join('')).join('<hr class="route-rail-sep">')}</div>
     <div class="route-side-main">
       <h3 class="route-family" data-route-family></h3>
       <div class="route-free" role="group" aria-label="Tracer sans modèle">

@@ -344,6 +344,12 @@ export class View {
    * « Mode BD » (a preference of the player, « Réglages »): ink outline of the objects and flat
    * tones of light on them. Two switches, a material hidden and a uniform: nothing is rebuilt.
    */
+  /** The player's brightness (HJ-2, the gear of the view): the exposure of the tone mapping, a uniform, nothing rebuilt. */
+  set exposure(value: number) {
+    if (this.renderer.toneMappingExposure === value) return;
+    this.renderer.toneMappingExposure = value;
+    this.changes++;
+  }
   get comic() { return this.outlines.material.visible; }
   set comic(on: boolean) {
     // The uniform is shared by the views of the page, which follow the same preference.
@@ -491,18 +497,15 @@ export class View {
     // Default robot: procedural low-poly R-01, on screen from the first frame (no download).
     this.placeholder.add(this.lowPoly.group);
     if (world.room.battery) {
-      // Battery pack on the back of R-01 (+Z): a dark case and a fill bar sized by the charge.
-      const caseMaterial = new T.MeshStandardMaterial({ color: '#1d2328', roughness: 0.6 });
+      // Battery bar on the back of R-01 (+Z), sized by the charge: one mesh, no case any more (HJ-2:
+      // the HUD's battery says the rest, and the robot draws one object less).
       const fillMaterial = new T.MeshBasicMaterial({ color: '#5df08f', toneMapped: false });
-      this.ownedBattery.push(caseMaterial, fillMaterial);
-      const shell = new T.Mesh(this.cube, caseMaterial);
-      shell.scale.set(0.15, 0.06, 0.03);
-      shell.position.set(0, 0.27, 0.205);
+      this.ownedBattery.push(fillMaterial);
       this.batteryFill.material = fillMaterial;
       this.batteryFill.geometry = this.cube;
       this.batteryFill.scale.set(0.13, 0.04, 0.012);
-      this.batteryFill.position.set(0, 0.27, 0.222);
-      this.batteryGauge.add(shell, this.batteryFill);
+      this.batteryFill.position.set(0, 0.27, 0.212);
+      this.batteryGauge.add(this.batteryFill);
       this.robot.add(this.batteryGauge);
     }
     this.placeLamp(REST_AIM, 0);

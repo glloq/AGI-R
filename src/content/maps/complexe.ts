@@ -349,12 +349,15 @@ function traced(): RouteData[] {
  * The way: the hall switch opens the corridor. Follow the yellow line. In the server room
  * (raised, dim), the breaker powers the red cable, which opens the boiler room. There (red
  * emergency light, beacon), push the crate onto the plate: the airlock opens. Its terminal wants
- * the code painted in the dark storeroom, reached by the hall's duct (M: fold up), lamp on (F).
+ * the code painted in the dark storeroom, reached by the hall's duct (1: fold up), lamp on (F).
  */
 export function complexeRoom(): Room {
   const built = demoRoom(complexePlan(), 'carte-complexe', 'Complexe', {
     // North of the stairs, by the corridor door: the way to the switch stays straight.
     spawn: [-2, 0, -1.2],
+    // A battery to see the HUD's button and the cost of the lamp's boost (HJ-1, HJ-2): ample for
+    // the whole tour (≈ 20 min of lamp at 4 m; a 10 s boost takes 6 %).
+    battery: { capacity: 100, perMetre: 0.3, perRadian: 0.05, lampPerSecond: 0.1, perAction: 0.5, idlePerSecond: 0 },
     settings: {
       // Jump from the start: the blocks of ZIA's room (lot P-1).
       capabilities: { lamp: 'start', jump: 'start', camera: 'off', projector: 'off', gripper: 'off' },
@@ -384,7 +387,7 @@ export function complexeRoom(): Room {
         'Suivez la ligne jaune.',
         'La réserve : le conduit du mur sud',
         '(est) y mène. Celui de l’ouest est',
-        'un piège. [M] se replier.',
+        'un piège. [1] se replier.',
       ], [-4.5, 1.3, 3.92], '-z', 1.9));
       // Corridor (cold neon): extinguisher, exit sign.
       put('kit:fire-extinguisher', 'extincteur', 'Extincteur', [5.6, -0.4]);

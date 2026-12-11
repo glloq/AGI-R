@@ -17,7 +17,7 @@ const statusNotes: Readonly<Partial<Record<CapabilityStatus, string>>> = {
 export interface CapabilityHudActions {
   /** A tap on the lamp: switches it on or off (as F). */
   readonly lamp?: () => void;
-  /** A tap on the button next to it: the next power of the lamp (as L, GR-10). */
+  /** A tap on the button next to it: the boost on or off (as L, HJ-1). */
   readonly lampPower?: () => void;
 }
 
@@ -29,9 +29,15 @@ export function mountCapabilityHud(host: HTMLElement, actions: CapabilityHudActi
   bar.setAttribute('role', 'list');
   bar.setAttribute('aria-label', 'Capacités du robot');
   bar.hidden = true;
-  // The power of the lamp (GR-10): a button that shows its range, right after the lamp.
+  // The lamp's boost (HJ-1): a button right after the lamp that shows its range and, under it, the heat of the boost.
   const power = Object.assign(document.createElement('button'), { type: 'button', className: 'capability capability-power', tabIndex: -1 });
   power.dataset.lampPowerButton = '';
+  const powerText = document.createElement('span');
+  const heat = Object.assign(document.createElement('i'), { className: 'capability-heat' });
+  const heatFill = document.createElement('b');
+  heat.append(heatFill);
+  power.append(powerText, heat);
+  let powerShown = '';
   const items = new Map<CapabilityId, { item: HTMLElement; state: HTMLElement; note: HTMLElement; shown?: string }>();
   for (const descriptor of capabilityCatalog) {
     const item = document.createElement('div');
@@ -108,16 +114,29 @@ export function mountCapabilityHud(host: HTMLElement, actions: CapabilityHudActi
       if (written) refreshBar();
       return written;
     },
-    /** The power of the lamp: its name, range (m), and whether the lamp can be used; returns whether the page was written. */
-    lampPower(label: string, range: number, usable: boolean) {
-      const text = `${range} m`;
-      const hidden = !actions.lampPower || !usable;
-      if (power.textContent === text && power.hidden === hidden) return false;
+    /**
+     * The lamp's boost (HJ-1): `boost` on or not, its range (m), the heat of the boost (0 to 1),
+     * whether the lamp overheated, and whether the lamp can be used; the heat is written by steps
+     * of 5 %. Returns whether the page was written.
+     */
+    lampPower(state: { boost: boolean; range: number; heat: number; overheated: boolean; usable: boolean }) {
+      const hidden = !actions.lampPower || !state.usable;
+      const look = state.overheated ? 'overheat' : state.boost ? 'boost' : 'normal';
+      const level = Math.round(Math.max(0, Math.min(1, state.heat)) * 20) * 5;
+      const key = `${hidden}|${look}|${state.range}|${level}`;
+      if (key === powerShown) return false;
+      powerShown = key;
       power.hidden = hidden;
       refreshBar();
-      power.textContent = text;
-      power.setAttribute('aria-label', `Puissance de la lampe : ${label} (${range} m). Touche : L`);
-      power.title = `Lampe ${label} (${range} m) · L`;
+      power.dataset.lamp = look;
+      powerText.textContent = state.overheated ? 'CHAUD' : state.boost ? `${state.range} m ↑` : `${state.range} m`;
+      // In boost, what is left of the 10 s; otherwise, the heat still to cool.
+      heatFill.style.width = `${state.boost ? 100 - level : level}%`;
+      heat.hidden = !state.boost && level === 0;
+      const name = state.overheated ? 'Lampe en surchauffe : elle refroidit avant de se rallumer'
+        : state.boost ? `Boost de la lampe (${state.range} m), 10 s au plus` : `Lampe normale (${state.range} m) · boost 8 m`;
+      power.setAttribute('aria-label', `${name}. Touche : L`);
+      power.title = `${name} · L`;
       return true;
     },
     /** Visible states, as `id:state` (browser tests, diagnostics). */
