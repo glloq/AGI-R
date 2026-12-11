@@ -451,6 +451,8 @@ export function startSession(
 
   const status = host.querySelector<HTMLElement>('[data-status]')!;
   let disconnectionsSeen = 0;
+  let fallsSeen = 0;
+  let fellUntil = 0;
   let disconnectedUntil = 0;
   const hud = host.querySelector<HTMLElement>('[data-hud]')!;
   const canvas = view.renderer.domElement;
@@ -1364,9 +1366,17 @@ export function startSession(
       if (world.disconnections !== disconnectionsSeen) {
         disconnectionsSeen = world.disconnections;
         disconnectedUntil = performance.now() + 3000;
+        fellUntil = 0;
         expose('disconnections', String(disconnectionsSeen));
       }
+      // A fall into a pit (lot P-3): back where R-01 last stood safely, said for 3 seconds.
+      if (world.falls !== fallsSeen) {
+        fallsSeen = world.falls;
+        fellUntil = performance.now() + 3000;
+        expose('falls', String(fallsSeen));
+      }
       const statusMessage = performance.now() < disconnectedUntil ? 'Connexion perdue : R-01 repart de son point de départ.'
+        : performance.now() < fellUntil ? 'Chute ! R-01 repart du dernier endroit sûr.'
         : world.capsules.starting === 'closed' ? CAPSULE_PROMPT : world.capsules.starting === 'opening' ? 'Ouverture de la capsule…'
         : playing && (playing.camera || playing.lock !== 'none') ? `Cinématique${playing.skippable ? ' · Entrée : passer' : ''}` : statusLine(world, { firstPerson, captureFailed, photos: photo.revision, projecting: projector.on, projectionThrow: projector.throwRatio, gripNotice: gripNotice + capabilityNotice, target, targets: list });
       if (statusShown !== statusMessage) status.textContent = statusShown = statusMessage;

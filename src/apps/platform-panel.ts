@@ -113,7 +113,8 @@ export function platformSection(entity: Entity, update: Update, room?: Room): HT
   section.append(el('p', { className: 'hint' }, choice.edge === 'rail'
     ? 'La rambarde arrête R-01 ; l’avant reste ouvert pour monter.'
     : 'Collisions : le plateau (et ses marches ou ses pieds), sans les détails du style.'));
-  section.append(movementSection(entity, update, room, next => section.replaceWith(platformSection(next, update, room))));
+  const redraw = (next: Entity) => section.replaceWith(platformSection(next, update, room));
+  section.append(movementSection(entity, update, room, redraw), trapSection(entity, update, room, redraw));
   return section;
 }
 
@@ -150,13 +151,14 @@ function movementSection(entity: Entity, update: Update, room: Room | undefined,
     let next: Entity | undefined;
     update(entity.id, item => {
       const value = change(item.route);
-      const { route: _old, ...rest } = item;
+      // A moving platform is never a trap too (room.ts): choosing a movement drops the trap.
+      const { route: _old, trap: _trap, ...rest } = item;
       void _old;
-      return (next = value ? { ...rest, route: value } : rest);
+      return (next = value ? { ...rest, route: value } : { ...rest, ...(_trap ? { trap: _trap } : {}) });
     }, live);
     if (!live && next) redraw(next);
   };
-  const sources = room ? ruleSources(room).filter(source => source.type === 'boolean' && source.entity !== undefined && source.entity !== entity.id && !source.key.startsWith('@')) : [];
+  const sources = signalSources(entity, room);
   const buttons = (Object.keys(MOVES) as Move[]).map(move => {
     const b = el('button', { type: 'button', className: 'platform-choice', title: MOVES[move].title });
     b.innerHTML = `${svg(MOVES[move].icon)}<span>${MOVES[move].label}</span>`;
@@ -268,5 +270,92 @@ function movementSection(entity: Entity, update: Update, room: Room | undefined,
     });
     box.append(el('label', { className: 'settings-check' }, loop, 'Circuit : revient au départ par les points, sans faire demi-tour'));
   }
+  return box;
+}
+
+/** What may command a platform: the yes/no outputs of the other objects of the room. */
+function signalSources(entity: Entity, room: Room | undefined) {
+  return room ? ruleSources(room).filter(source => source.type === 'boolean' && source.entity !== undefined && source.entity !== entity.id && !source.key.startsWith('@')) : [];
+}
+
+type Trap = NonNullable<Entity['trap']>;
+type TrapChoice = 'none' | Trap['kind'];
+const TRAPS: Record<TrapChoice, { label: string; icon: string; title: string }> = {
+  none: { label: 'Aucun', icon: '<rect x="4" y="9" width="16" height="6"/>', title: 'Une plateforme sûre' },
+  collapse: { label: 'S’effondre', icon: '<path d="M3 8h7l-1 3M14 8h7M12 13l-2 7M17 12l1 8"/>', title: 'Tremble puis tombe quand R-01 reste dessus, revient toute seule' },
+  signal: { label: 'Sur signal', icon: '<rect x="2" y="13" width="9" height="4" stroke-dasharray="2 2"/><path d="M16 4v6M13 7h6"/>', title: 'Disparaît tant qu’un bouton, un levier ou une plaque est actif, revient sinon' },
+};
+
+/**
+ * « Piège » of a platform (lot P-3, docs/73, greg answers 131, 133): it collapses under R-01 after
+ * a few seconds and comes back by itself, or falls away on a signal. Under it, a « Trou noir »
+ * makes the fall count (back to the last safe place, or « déconnexion », in the robot's settings).
+ */
+function trapSection(entity: Entity, update: Update, room: Room | undefined, redraw: (next: Entity) => void): HTMLElement {
+  const trap = entity.trap;
+  const box = el('div', { className: 'platform-movement platform-trap' });
+  box.dataset.platformTrap = trap?.kind ?? 'none';
+  box.append(el('h4', {}, 'Piège'));
+  if (entity.route) {
+    box.append(el('p', { className: 'hint' }, 'Une plateforme mobile ne peut pas être un piège : choisissez « Fixe » pour en faire un.'));
+    return box;
+  }
+  const write = (change: (current: Trap | undefined) => Trap | undefined, live = false) => {
+    let next: Entity | undefined;
+    update(entity.id, item => {
+      const value = change(item.trap);
+      const { trap: _old, ...rest } = item;
+      void _old;
+      return (next = value ? { ...rest, trap: value } : rest);
+    }, live);
+    if (!live && next) redraw(next);
+  };
+  const sources = signalSources(entity, room);
+  const buttons = (Object.keys(TRAPS) as TrapChoice[]).map(kind => {
+    const b = el('button', { type: 'button', className: 'platform-choice', title: TRAPS[kind].title });
+    b.innerHTML = `${svg(TRAPS[kind].icon)}<span>${TRAPS[kind].label}</span>`;
+    b.dataset.platformTrapKind = kind;
+    b.setAttribute('aria-pressed', String((trap?.kind ?? 'none') === kind));
+    if (kind === 'signal' && !sources.length) {
+      b.disabled = true;
+      b.title = 'Posez d’abord un bouton, un levier ou une plaque dans la salle';
+    }
+    b.onclick = () => write(current => kind === 'none' ? undefined : {
+      kind, after: current?.after ?? 1, back: current?.back ?? 4,
+      ...(kind === 'signal' ? { on: current?.on && sources.some(source => source.entity === current.on) ? current.on : sources[0]!.entity! } : {}),
+    });
+    return b;
+  });
+  const row = el('div', { className: 'platform-choices', role: 'group' }, ...buttons);
+  row.setAttribute('aria-label', 'Piège');
+  box.append(row);
+  if (!trap) return box;
+  if (trap.kind === 'signal') {
+    const select = el('select', {}, ...sources.map(source => {
+      const option = el('option', { value: source.entity! }, source.subject);
+      option.selected = source.entity === trap.on;
+      return option;
+    }));
+    select.setAttribute('aria-label', 'Commandé par');
+    select.dataset.trapOn = '';
+    select.onchange = () => write(current => current && { ...current, on: select.value });
+    box.append(el('label', { className: 'settings-slider' }, 'Commandé par', select));
+  } else {
+    const slider = (label: string, key: 'after' | 'back', min: number, max: number, step: number) => {
+      const range = el('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(trap[key]) });
+      range.setAttribute('aria-label', label);
+      range.dataset.trap = key;
+      const show = (value: number) => `${String(value).replace('.', ',')} s`;
+      const output = el('output', {}, show(trap[key]));
+      range.oninput = () => { output.textContent = show(range.valueAsNumber); write(current => current && { ...current, [key]: range.valueAsNumber }, true); };
+      range.onchange = () => write(current => current && { ...current, [key]: range.valueAsNumber });
+      box.append(el('label', { className: 'settings-slider form-param' }, label, range, output));
+    };
+    slider('Tombe après', 'after', 0.2, 10, 0.1);
+    slider('Revient après', 'back', 1, 60, 0.5);
+  }
+  box.append(el('p', { className: 'hint' }, trap.kind === 'collapse'
+    ? 'R-01 resté dessus : elle tremble 0,4 s puis tombe. Posez un « Trou noir » dessous pour que la chute compte.'
+    : 'Elle tremble puis tombe quand le signal s’allume, et revient quand il s’éteint.'));
   return box;
 }

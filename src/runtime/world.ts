@@ -47,7 +47,7 @@ import { NEUTRAL_SURFACE, resolveSurface, type SurfacePhysics } from '../content
 import { meshRegistry, type MeshRegistry, type SightLayer } from './mesh-registry';
 import { sampleTracks, type TrackSamples } from './suspension';
 import { Elevators } from './elevators';
-import { carriedByRoutes, routeClipId, routeClips } from '../content/route-clips';
+import { carriedByRoutes, routeClipId, routeClips, TRAP_DROP, TRAP_SHAKE, trapClipId } from '../content/route-clips';
 import { illuminates, illumination, LAMP_POWERS, lampPower, lightEmitter, robotLampEmitter, type Illumination } from './lighting';
 import { headSight } from './head-sight';
 import { crankIndex, describe, detentIndex, INSPECT_RANGE, inspectable, type Affordance } from './affordance';
@@ -191,6 +191,10 @@ export interface RobotMotion {
 /** T10: ambient light at or below which a room without sun can be dark (`World.inDark`). */
 export const DIM_AMBIENT = 0.6;
 
+/** A place R-01 stood safely (lot P-3), copied so that a snapshot never shares the world's arrays. */
+type SafePlace = { position: Position; heading: number };
+const copyPlace = (place: SafePlace): SafePlace => ({ position: [...place.position] as Position, heading: place.heading });
+
 export class World {
   readonly room: Room;
   /** Animation players of the room (docs/39); undefined when the room has no animation at all. */
@@ -209,6 +213,11 @@ export class World {
   private readonly carriedBy: ReadonlyMap<string, string>;
   /** Seconds an `auto` platform still waits at its end once R-01 left it. */
   private readonly routeWaits = new Map<string, number>();
+  /** Trap platforms (v96, lot P-3), and for each: fallen or not, and seconds R-01 stood on it or since it fell. */
+  private readonly traps: Entity[];
+  private readonly trapClocks = new Map<string, { down: boolean; seconds: number }>();
+  /** Holes into the dark (v96, lot P-3): R-01 landing in one has fallen. */
+  private readonly pits: Entity[];
   private readonly grippables: Entity[];
   /** Signals forced by a test tool of the Studio (never saved, never replayed). */
   private readonly forced = new Map<string, Signal>();
@@ -278,6 +287,15 @@ export class World {
   /** « Déconnexions » (PL-21, a hole into the dark): how many, and the time of the last. */
   disconnections = 0;
   disconnectedAt = -Infinity;
+  /**
+   * Where R-01 goes on after a fall into a pit (lot P-3): the place it stood safely (on firm
+   * ground, not on a trap or a moving platform, not at an edge) half a second to a second before.
+   * `safeNow` is the latest such place, taken every half second; `safe` the one before it.
+   */
+  private safe: SafePlace | undefined;
+  private safeNow: SafePlace | undefined;
+  /** Falls into a pit that sent R-01 back to its safe place. */
+  falls = 0;
   private readonly facingSensors: Entity[];
   private readonly lights: Entity[];
   private readonly lightSensors: Entity[];
@@ -487,6 +505,7 @@ export class World {
     // Moving platforms (v93, lot P-2) travel by clips of the same engine, made from their routes.
     const routes = routeClips(this.room);
     this.routes = this.room.entities.filter(entity => entity.route !== undefined && entity.route.mode !== 'cycle');
+    this.traps = this.room.entities.filter(entity => entity.trap !== undefined);
     const animations = made || routes.length
       ? { clips: [...(this.room.animations?.clips ?? []), ...(made?.clips ?? []), ...routes], cameras: [...(this.room.animations?.cameras ?? []), ...(made?.cameras ?? [])] }
       : this.room.animations;
@@ -505,6 +524,7 @@ export class World {
     }
     this.plates = this.room.entities.filter(entity => entity.mechanism?.type === 'plate');
     this.zones = this.room.entities.filter(entity => entity.mechanism?.type === 'zone');
+    this.pits = this.zones.filter(entity => entity.mechanism?.type === 'zone' && entity.mechanism.pit);
     this.teleports = this.room.entities.filter(entity => entity.mechanism?.type === 'teleport');
     this.facingSensors = this.room.entities.filter(entity => entity.mechanism?.type === 'facing-sensor');
     this.lights = this.room.entities.filter(entity => entity.mechanism?.type === 'light');
@@ -967,6 +987,8 @@ export class World {
       projector: this.projector.state,
       ...(this.animation && !this.animation.idle ? { animations: this.animation.snapshot() } : {}),
       ...([...this.routeWaits.values()].some(value => value > 0) ? { routeWaits: Object.fromEntries([...this.routeWaits].filter(([, value]) => value > 0)) } : {}),
+      ...([...this.trapClocks.values()].some(clock => clock.down || clock.seconds > 0) ? { traps: Object.fromEntries([...this.trapClocks].filter(([, clock]) => clock.down || clock.seconds > 0).map(([id, clock]) => [id, { ...clock }])) } : {}),
+      ...(this.safe ? { safe: [copyPlace(this.safe), copyPlace(this.safeNow ?? this.safe)] as [SafePlace, SafePlace] } : {}),
       ...(this.conveyors.count ? { conveyors: this.conveyors.state } : {}),
       ...(this.cameras.count ? { cameras: this.cameras.state } : {}),
       ...(this.printers.count ? { printers: this.printers.state } : {}),
@@ -1049,6 +1071,13 @@ export class World {
     if (state.routeWaits && !Object.keys(state.routeWaits).every(id => this.routes.some(entity => entity.id === id))) return false;
     this.routeWaits.clear();
     for (const [id, seconds] of Object.entries(state.routeWaits ?? {})) this.routeWaits.set(id, seconds);
+    if (state.traps && !Object.keys(state.traps).every(id => this.traps.some(entity => entity.id === id))) return false;
+    this.trapClocks.clear();
+    for (const [id, clock] of Object.entries(state.traps ?? {})) this.trapClocks.set(id, { ...clock });
+    const [safe, safeNow] = (state.safe ?? []).map(copyPlace);
+    if (state.safe && !this.pits.length) return false;
+    this.safe = safe;
+    this.safeNow = safeNow;
     if (!this.robotModes.includes(state.body.mode ?? DEFAULT_ROBOT_MODE)) return false;
     if (!this.body.restore(state.body)) return false;
     if (state.reactions && !this.reactions) return false;
@@ -1860,6 +1889,86 @@ export class World {
     }
   }
 
+  /**
+   * Trap platforms (v96, lot P-3, greg answer 133): one that R-01 stood on for `after` seconds
+   * shakes and falls, then comes back by itself `back` seconds later; one on a signal falls away
+   * while its signal is on. Their clip is played forward to fall, backward to come back.
+   */
+  private steerTraps(seconds: number) {
+    for (const entity of this.traps) {
+      const trap = entity.trap!;
+      let clock = this.trapClocks.get(entity.id);
+      if (!clock) this.trapClocks.set(entity.id, clock = { down: false, seconds: 0 });
+      if (trap.kind === 'signal') clock.down = this.signals.get(trap.on ?? '') === true;
+      else if (!clock.down) {
+        const riding = this.animatedBodies.get(entity.id)?.some(body => this.ridesOn(body)) ?? false;
+        clock.seconds = riding ? clock.seconds + seconds : 0;
+        if (clock.seconds >= trap.after - 1e-9) {
+          clock.down = true;
+          clock.seconds = 0;
+        }
+      } else {
+        clock.seconds += seconds;
+        if (clock.seconds >= TRAP_SHAKE + TRAP_DROP + trap.back - 1e-9) {
+          clock.down = false;
+          clock.seconds = 0;
+        }
+      }
+      this.animation?.follow(trapClipId(entity.id), clock.down);
+    }
+  }
+
+  /** R-01 landed in a hole into the dark (lot P-3): its centre over it, its tracks on its floor. */
+  private inPit(pit: Entity) {
+    const [x, y, z] = this.player;
+    const [px, py, pz] = pit.position;
+    return this.fall === 0 && Math.abs(y - (py - pit.size[1] / 2)) <= 0.03 && Math.abs(x - px) <= pit.size[0] / 2 && Math.abs(z - pz) <= pit.size[2] / 2;
+  }
+
+  /**
+   * Firm ground under R-01, kept at each half second of the level's clock as the place a fall
+   * sends it back to: not a trap, a moving platform or what one carries, not a pit, not at an
+   * edge, not in the air. Only in a level with a pit (the others save nothing more).
+   */
+  private keepSafe(seconds: number) {
+    if (Math.floor((this.time + seconds) * 2) === Math.floor(this.time * 2)) return;
+    const support = this.contact.entity;
+    const firm = this.fall === 0 && this.teeter === 0 && this.tip === undefined
+      && (support === undefined || (support.trap === undefined && support.route === undefined && !this.carriedBy.has(support.id) && support.mechanism?.type !== 'push-block' && support.mechanism?.type !== 'elevator'))
+      && !this.pits.some(pit => this.inPit(pit));
+    if (!firm) return;
+    this.safe = this.safeNow;
+    this.safeNow = { position: [...this.player], heading: this.heading };
+    this.safe ??= this.safeNow;
+  }
+
+  /** R-01 is put back at `place`, still, on whatever ground is there. */
+  private putBack(place: { position: Position; heading: number }) {
+    [this.player[0], this.player[1], this.player[2]] = place.position;
+    this.heading = place.heading;
+    this.traction.restore({ speed: 0, angularSpeed: 0 });
+    this.fall = 0;
+    this.teeter = 0;
+    this.tip = undefined;
+    this.touch();
+    this.changes++;
+  }
+
+  /** « Déconnexion » (PL-21, lot P-3): R-01 starts again where the level began. */
+  private disconnect() {
+    this.putBack(this.start ?? { position: this.room.spawn, heading: 0 });
+    this.disconnections++;
+    this.disconnectedAt = this.time;
+  }
+
+  /** A fall into a pit (lot P-3, greg answer 131): the level's rule says where R-01 goes on. */
+  private fallen() {
+    if (this.room.settings?.fall === 'disconnect') return this.disconnect();
+    this.putBack(this.safe ?? this.start ?? { position: this.room.spawn, heading: 0 });
+    this.safeNow = this.safe;
+    this.falls++;
+  }
+
   /** What the animation engine may ask of the world: signals, solids that move, the robot's real actions. */
   private animationHost(): AnimationHost {
     const seconds = () => this.time;
@@ -2588,13 +2697,7 @@ export class World {
       if (before >= 0 || after < 0 || Math.abs(across) > gate.size[axis ? 0 : 2] / 2 || Math.abs(this.player[1] + 0.05 - gy) > gate.size[1] / 2) continue;
       // A hole into the dark (PL-21): « déconnexion », R-01 starts again where the level began.
       if (mechanism.lost) {
-        const start = this.start ?? { position: this.room.spawn, heading: 0 };
-        [this.player[0], this.player[1], this.player[2]] = start.position;
-        this.heading = start.heading;
-        this.traction.restore({ speed: 0, angularSpeed: 0 });
-        this.disconnections++;
-        this.disconnectedAt = this.time;
-        this.changes++;
+        this.disconnect();
         return;
       }
       // A quarter turn of a ground vector, the way the heading turns: (x, z) → (z, −x).
@@ -2696,6 +2799,7 @@ export class World {
     const grounded = this.fall === 0;
     // Animations first: controllers read the signals of the previous tick, solids move, outputs follow.
     if (this.routes.length) this.steerRoutes(seconds);
+    if (this.traps.length) this.steerTraps(seconds);
     if (this.animation && !this.animation.idle) this.animation.step(seconds);
     if (this.elevators.count) this.moveElevators(seconds);
     if (this.conveyors.count) this.moveConveyors(seconds);
@@ -2753,6 +2857,10 @@ export class World {
     const still = this.player[0] === startX && this.player[2] === startZ;
     this.riding = grounded && this.fall === 0 && still && Math.abs(rise) > 1e-6 ? Math.sign(rise) as 1 | -1 : 0;
     if (this.teleports.length) this.teleport(startX, startZ);
+    if (this.pits.length) {
+      if (this.pits.some(pit => this.inPit(pit))) this.fallen();
+      else this.keepSafe(seconds);
+    }
     if (this.capsules.count) this.stepCapsules(seconds);
     for (const plate of this.plates) this.commitOutput(plate.id, this.onPlate(plate));
     for (const zone of this.zones) this.commitOutput(zone.id, this.inZone(zone));

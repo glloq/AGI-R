@@ -83,8 +83,43 @@ export function routeClip(entity: string, route: Route): AnimationClip {
   };
 }
 
+/** A trap platform (v96, lot P-3): falls under R-01 after `after` seconds, or while `on` says yes. */
+export interface Trap {
+  readonly kind: 'collapse' | 'signal';
+  readonly after: number;
+  readonly back: number;
+  readonly on?: string | undefined;
+}
+
+/** The clip of the trap of `entity`. */
+export const trapClipId = (entity: string) => `~t${entity}`;
+/** How long a trap shakes before it falls, how long it falls, how far. */
+export const TRAP_SHAKE = 0.4;
+export const TRAP_DROP = 0.45;
+export const TRAP_DEPTH = 3;
+
+/**
+ * The clip of a trap: it shakes (1,5 cm sideways), then falls `TRAP_DEPTH` metres, faster and
+ * faster, and is hidden once down. Played forward to fall and backward to come back (`follow`).
+ */
+export function trapClip(entity: string): AnimationClip {
+  const shake = TRAP_SHAKE / 4;
+  const keys = [
+    { t: 0, v: [0, 0, 0] }, { t: shake, v: [0.015, 0, 0] }, { t: 2 * shake, v: [-0.015, 0, 0] }, { t: 3 * shake, v: [0.015, 0, 0] },
+    { t: TRAP_SHAKE, v: [0, 0, 0] }, { t: round(TRAP_SHAKE + TRAP_DROP), v: [0, -TRAP_DEPTH, 0], ease: 'ease-in' as const },
+  ];
+  return {
+    id: trapClipId(entity), label: `Piège ${entity}`, duration: round(TRAP_SHAKE + TRAP_DROP), delay: 0, speed: 1,
+    loop: 'none', end: 'hold', autoplay: false, phase: 0, priority: 0,
+    tracks: [
+      { id: 'chute', type: 'keys', enabled: true, targets: [entity], property: 'motion.offset', keys },
+      { id: 'cache', type: 'keys', enabled: true, targets: [entity], property: 'visible', keys: [{ t: 0, v: true }, { t: round(TRAP_SHAKE + TRAP_DROP), v: false }] },
+    ],
+  };
+}
+
 interface RouteRoom {
-  readonly entities: readonly { readonly id: string; readonly route?: Route | undefined }[];
+  readonly entities: readonly { readonly id: string; readonly route?: Route | undefined; readonly trap?: Trap | undefined }[];
 }
 
 interface Carried {
@@ -120,10 +155,10 @@ export function carriedByRoutes(entities: readonly Carried[]): Map<string, strin
   return carried;
 }
 
-/** The clips of every route of the room. */
+/** The clips of every route and trap of the room. */
 export function routeClips(room: RouteRoom): AnimationClip[] {
-  return room.entities.flatMap(entity => entity.route ? [routeClip(entity.id, entity.route)] : []);
+  return room.entities.flatMap(entity => entity.route ? [routeClip(entity.id, entity.route)] : entity.trap ? [trapClip(entity.id)] : []);
 }
 
-/** Whether the room has a moving platform (the animation engine is then needed). */
-export const hasRoutes = (room: RouteRoom) => room.entities.some(entity => entity.route !== undefined);
+/** Whether the room has a moving platform or a trap (the animation engine is then needed). */
+export const hasRoutes = (room: RouteRoom) => room.entities.some(entity => entity.route !== undefined || entity.trap !== undefined);
