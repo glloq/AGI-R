@@ -8,6 +8,11 @@
 - Complexe : la plateforme mobile de la salle de ZIA marque 1 s au premier point, monte au second à 30 cm/s, et emporte un cône posé dessus (non solide).
 - Budget du jeu : 400,8 ko sous le plafond de 401.
 - **Tests** : unitaires `route.test.ts` (temps du clip par point, refus de trop de réglages, carton et objet emportés), `maps` (partie jouée : pause, cône) ; suite unitaire entière (3 867) ; navigateur `construire-plateforme` (poignées tirées au sol et avec Maj, vitesse et attente par point). Suite navigateur complète sur la CI avant fusion.
+## Vue 3D : le clic molette tourne la vue (2026-12-11, demande de greg)
+- Clic molette maintenu dans la vue des salles (Construire, Animer, Automatiser, ZIA) : tourne la caméra autour du pivot, caméra au sol comme caméra libre, quel que soit l'outil (Sélection, Déplacer, Tourner, Échelle) ; un clic molette ne choisit rien. Clic droit et Maj + glisser glissent toujours la vue ; plus de défilement automatique ni de collage du navigateur sur la vue. En jeu, il tourne la vue comme le glisser gauche, sans activer d'objet.
+- Meshs : même geste, avec l'outil « Vue » comme avec les autres ; le clic droit glisse. Plan 2D inchangé (vue de dessus sans rotation, clic droit = déplacer).
+- Aides mises à jour (bulles de « Caméra libre », aide de l'atelier, outil « Vue » de Meshs).
+- Tests : typecheck, lint, `npm test` complets verts ; navigateur ciblé `tests/e2e/vue-clic-molette.spec.ts` (2 tests) vert. Budget du jeu 400,2/401 ko. Suite navigateur complète lancée sur la CI. Localement, `meshs-view-tools:52` échoue au chargement des shaders (> 5 s), comme avant ce lot.
 
 ## Lot P-2 : plateformes mobiles à plusieurs points (2026-12-11, docs/73, question 132)
 
