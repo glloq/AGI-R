@@ -24,7 +24,12 @@ const room = (id: string, label: string, [x, z, width, depth]: Rect, theme: Room
   ...(light ? { light } : {}), ...extra,
 });
 
-/** The six rooms of the ground storey, each in its light mode (EX-1). */
+// Floors (MS-1, docs/78): the small green room shows the jointed plastic mats rising up its walls.
+// The other rooms keep their theme floors: each new floor is one more material and one more
+// batch drawn, and the corridor and its neighbours (ZIA's room included) are at 100 objects drawn for 100.
+// Walls (MS-2): the rooms keep their theme walls; board-formed concrete (béton banché) on any room of
+// the ground storey is one more batch drawn and puts the corridor at 101 objects drawn for 100.
+/** The rooms of the ground storey, each in its light mode (EX-1). */
 const ROOMS = [
   room('accueil', 'Accueil', [-9, -3, 9, 7], 'office', 'warm'),
   room('couloir', 'Couloir technique', [0, -3, 12, 3], 'technical', 'cold'),
@@ -35,7 +40,7 @@ const ROOMS = [
   room('sas', 'Sas de sortie', [6, 0, 6, 4], 'technical', 'warm'),
   // West of the hall (greg's point 308, 2026-12-11): a small dark room and a small room in green light.
   room('sombre', 'Petite pièce sombre', [-12, -3, 3, 3.5], 'storage', 'dark'),
-  room('verte', 'Petite pièce verte', [-12, 0.5, 3, 3.5], 'lab', 'green'),
+  room('verte', 'Petite pièce verte', [-12, 0.5, 3, 3.5], 'lab', 'green', { floor: { material: 'resin', tint: '#9fb4a6' }, skirting: 'cove' }),
 ];
 
 /** Ceiling of ZIA's room: a high storey (greg's point 308). */
