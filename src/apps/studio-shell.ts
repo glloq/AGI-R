@@ -54,6 +54,11 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
       <div class="resource-bar" data-resource-bar data-state="unknown" aria-label="Budget de ressources du niveau"></div>
       <dialog class="studio-modal" data-load aria-label="Charger une scène">
         <h2>Charger une scène</h2>
+        <section class="browser-maps" data-room-drafts aria-label="Cartes gardées dans ce navigateur" hidden>
+          <h3>Dans ce navigateur</h3>
+          <p class="hint">Cartes modifiées et pas encore exportées, gardées ici en secours (les 8 dernières).</p>
+          <ul data-room-drafts-list></ul>
+        </section>
         <p class="hint">Niveaux complets ou démos d’un mécanisme. Les autres scènes s’ouvrent par leur lien.</p>
         <label for="lab-scene">Scène</label> <select id="lab-scene" data-scene></select>
         <span class="studio-scene" data-station-wrap hidden><label for="lab-station">Station</label> <select id="lab-station" data-station></select></span>
@@ -147,7 +152,6 @@ ${floorPlanMarkup}
             <output data-hud>Initialisation WebGL 2…</output>
             <output data-status role="status"></output>
             <p class="stage-toast" data-toast hidden></p>
-            <div class="stage-drafts" data-room-drafts role="region" aria-label="Travail non exporté" hidden></div>
             <output data-trace hidden></output>
           </div>
           <p class="controls" hidden><kbd>ZQSD</kbd> ou flèches · <kbd>A</kbd> Vue du robot · Glisser pour tourner la vue (vers le haut : regarder le plafond) · Molette pour l’éloigner · <kbd>E</kbd> Interagir ou ouvrir le panneau · <kbd>Tab</kbd> Cible suivante · <kbd>P</kbd> Projeter · <kbd>G</kbd> Saisir · <kbd>F</kbd> ou clic droit : Lampe · <kbd>&amp;</kbd>/<kbd>é</kbd> Tête. En édition : outils à droite de la vue, réglages et actions au-dessus, <kbd>R</kbd> tourner ; vue : glisser dans le vide ou clic molette pour tourner, clic droit ou <kbd>ZQSD</kbd> pour déplacer, cube de vue en bas à droite.</p>
