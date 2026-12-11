@@ -158,7 +158,7 @@ const on = {
  * its picture: the atlas reduces each to the size it shows in the world.
  */
 const POSTER_STEP = 0.8;
-const POSTER_COUNT = 51;
+const POSTER_COUNT = 49; // 51 before lot AF-7: two signs took the place of two posters.
 const POSTER_WIDTH = 0.6;
 /** The library's posters (src/content/images/posters.json, `img-poster-…`): square ones, then upright ones (≈ 3:4). */
 const SQUARE_POSTERS = ['agir-adapter', 'agir-balance', 'agir-boite-idee', 'agir-cables', 'agir-cadence-jaune', 'agir-cap', 'agir-chemin',
@@ -519,6 +519,11 @@ export function complexeRoom(): Room {
         mechanism: { type: 'decal', facing: '+x', content: 'text', text: 'Café\noffert', textStyle: { font: 'hand', bold: false, align: 'center', size: 0.8 }, board: 'slate', frame: 'wood', clue: false, reveal: 'always' } } as Entity);
       add({ id: 'toile-verte', label: 'Toile avec image', position: [-10.5, 1.4, 3.91], size: [0.8, 0.6, 0.02], color: '#ffffff', solid: false,
         mechanism: { type: 'decal', facing: '-z', content: 'texture', texture: 'img-poster-agir-cables', fit: 'fit', board: 'canvas', frame: 'wood', clue: false, reveal: 'always' } } as Entity);
+      // Signs of lot AF-7: the way out in the airlock, fire beside the boiler room's alert.
+      add({ id: 'panneau-sortie-sas', label: 'Panneau Sortie', position: [11.2, 1.9, 0.0805], size: [0.4, 0.2, 0.005], color: '#ffffff', solid: false,
+        mechanism: { type: 'decal', facing: '+z', content: 'symbol', symbol: 'exit', textStyle: { font: 'sans', bold: true, align: 'center', background: '#1e8a4c' }, frame: 'none', clue: false, reveal: 'always' } } as Entity);
+      add({ id: 'panneau-incendie-chaufferie', label: 'Panneau Incendie', position: [10.8, 1.5, -3.0805], size: [0.25, 0.25, 0.005], color: '#ffffff', solid: false,
+        mechanism: { type: 'decal', facing: '-z', content: 'symbol', symbol: 'fire', textStyle: { font: 'sans', bold: true, align: 'center', background: '#c62828' }, frame: 'none', clue: false, reveal: 'always' } } as Entity);
       add(paper('info-sas', 'Affiche d’information', [10.6, 1.5, 0.081], [0.42, 0.3, 0.005], '+z', { title: 'Information', lines: ['Le sas demande', 'un code à 4 chiffres.'], style: 'info' }));
       add(...posters(Math.min(POSTER_COUNT, ROOM_LIMITS.entities - structure.entities.length - entities.length - POSTER_MARGIN)));
       return entities;
