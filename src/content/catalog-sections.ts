@@ -81,7 +81,7 @@ export const catalogFamilies: readonly CatalogFamily[] = [
   },
   {
     id: 'displays', label: 'Indices', sections: [
-      { id: 'indices', label: 'Indices', items: ['decal', 'document', 'photo', 'plan', group('poster', 'painting'), group('poster-title', 'poster-notice', 'poster-sign'), group('poster-banner', 'poster-boxed', 'poster-alert', 'poster-info'), 'sheet-a4', group('plate-wall', 'plate-door'), group('desk-tent', 'desk-tilted'), group('stand-a4', 'rollup'), 'hanging-poster', 'post-it', ...kit('instant-photo', 'sticky-note', 'researcher-notebook', 'investigation-board')] },
+      { id: 'indices', label: 'Indices', items: ['decal', 'document', 'photo', 'plan', group('poster', 'painting'), group('board-white', 'board-slate', 'board-cork', 'board-picture'), group('poster-title', 'poster-notice', 'poster-sign'), group('poster-banner', 'poster-boxed', 'poster-alert', 'poster-info'), 'sheet-a4', group('plate-wall', 'plate-door'), group('desk-tent', 'desk-tilted'), group('stand-a4', 'rollup'), 'hanging-poster', 'post-it', ...kit('instant-photo', 'sticky-note', 'researcher-notebook', 'investigation-board')] },
       { id: 'signaletique', label: 'Signalétique', items: [...kit('sign', 'exit-sign', 'danger-sign', 'evacuation-plan', 'room-plate', 'restroom-sign', 'directory-totem'), kits('floor-arrow', 'floor-tape')] },
       { id: 'tableaux', label: 'Tableaux et calendriers', items: [kits('whiteboard', 'corkboard'), kits('wall-calendar', 'planning-board'), 'kit:periodic-table', 'kit:eye-chart', 'kit:menu-board', 'kit:flipchart'] },
     ],

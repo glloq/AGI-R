@@ -4,6 +4,7 @@ import { atlasPoster } from '../../content/static-entity';
 
 type Decal = Extract<NonNullable<Entity['mechanism']>, { type: 'decal' }>;
 import { paintArtwork, paintDocument } from './artworks';
+import { fitPicture } from './board';
 import { decalExtent, paintMarking, SCREEN_GREY } from './marking';
 
 export { decalExtent, paintMarking, SCREEN_GREY };
@@ -282,18 +283,25 @@ function atlasCell(entity: Entity, marking: Decal, extent: [number, number], sha
   const size = `${extent[0].toFixed(3)}x${extent[1].toFixed(3)}`;
   if (marking.content === 'text' || marking.content === 'symbol' || marking.content === 'document') {
     // Same words, look, colour and size: same cell (lot AF-2, docs/77).
-    const look = marking.content === 'document' ? marking.document : [marking.text, marking.symbol, marking.textStyle, frame, entity.color];
+    const look = marking.content === 'document' ? marking.document : [marking.text, marking.symbol, marking.textStyle, frame, entity.color, marking.board];
     const key = `${marking.content}:${JSON.stringify(look)}:${size}`;
-    const transparent = marking.content !== 'document' && !marking.textStyle?.background && !marking.support;
+    const transparent = marking.content !== 'document' && !marking.textStyle?.background && !marking.support && !marking.board;
     return shared.acquire(key, extent[0] / extent[1], fill => {
       fill(marking.content === 'document' && marking.document ? paintDocument(marking.document, extent, ATLAS_PICTURE) : paintMarking(marking, entity.color, extent, ATLAS_PICTURE));
     }, transparent);
   }
   // Same picture, frame and size: same cell.
-  const key = `${artwork ?? texture}:${frame}:${size}`;
+  // An image keeps how it fills the surface (lot AF-6): stretched, whole on its board, or cropped.
+  const { board, fit, focus } = marking;
+  const placed = artwork ? '' : `:${fit ?? 'stretch'}:${focus ?? ''}:${board ?? ''}`;
+  const key = `${artwork ?? texture}:${frame}:${size}${placed}`;
   return shared.acquire(key, extent[0] / extent[1], fill => {
     if (artwork) fill(paintArtwork(artwork, extent, frame, ATLAS_PICTURE));
-    else if (texture) draw?.(texture, fill);
+    else if (texture) {
+      draw?.(texture, image => fill(fit || board || frame !== 'none'
+        ? fitPicture(image as HTMLImageElement, extent, { fit, focus, board, frame, resolution: ATLAS_PICTURE })
+        : image));
+    }
   });
 }
 

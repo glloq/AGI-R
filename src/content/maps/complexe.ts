@@ -180,6 +180,8 @@ const POSTER_CLEAR: readonly [number, number, number][] = [
   [6, 1, 0.9], [11.92, 2, 1.1],
   // Laid-out posters of lot AF-3: an alert in the boiler room, an information in the airlock.
   [10.2, -3, 0.75], [10.6, 0, 0.75],
+  // Boards of lot AF-6 in the green room: a whiteboard and a slate on its west wall, a canvas on the north one.
+  [-12, 1.5, 0.8], [-12, 3.2, 0.6], [-10.5, 4, 0.6],
   // The small rooms west of the hall: their doors, the green room's duct.
   [-9, -1, 1], [-9, 1.9, 1], [-9, 3.3, 0.7],
 ];
@@ -510,6 +512,13 @@ export function complexeRoom(): Room {
         mechanism: { type: 'decal', facing: '+x', content: 'artwork', artwork: 'robot-poster', support: 'rollup', frame: 'none', clue: false, reveal: 'always' } } as Entity);
       add({ id: 'suspendue-accueil', label: 'Affiche suspendue « ACCUEIL »', position: [-4.5, HEIGHT - 0.5, -0.6], size: [0.02, 1, 0.9], color: '#ffffff', solid: false,
         mechanism: { type: 'decal', facing: '+x', content: 'text', text: 'ACCUEIL', textStyle: { font: 'sans', bold: true, align: 'center', background: '#2f74d0' }, support: 'hanging', cable: 0.5, verso: { text: 'SORTIE\n→ couloir' }, frame: 'none', clue: false, reveal: 'always' } } as Entity);
+      // Boards of lot AF-6 (answer 242), in the green room: whiteboard, slate, an image whole on its canvas.
+      add({ id: 'tableau-blanc-verte', label: 'Tableau blanc', position: [-11.91, 1.4, 1.5], size: [0.02, 0.8, 1.2], color: '#1f4e8c', solid: false,
+        mechanism: { type: 'decal', facing: '+x', content: 'text', text: 'Essais du jeudi\n- lumière verte OK\n- capteur à revoir', textStyle: { font: 'hand', bold: false, align: 'left', size: 0.7 }, board: 'white', frame: 'metal', clue: false, reveal: 'always' } } as Entity);
+      add({ id: 'ardoise-verte', label: 'Ardoise', position: [-11.91, 1.4, 3.2], size: [0.02, 0.5, 0.7], color: '#f4f1e8', solid: false,
+        mechanism: { type: 'decal', facing: '+x', content: 'text', text: 'Café\noffert', textStyle: { font: 'hand', bold: false, align: 'center', size: 0.8 }, board: 'slate', frame: 'wood', clue: false, reveal: 'always' } } as Entity);
+      add({ id: 'toile-verte', label: 'Toile avec image', position: [-10.5, 1.4, 3.91], size: [0.8, 0.6, 0.02], color: '#ffffff', solid: false,
+        mechanism: { type: 'decal', facing: '-z', content: 'texture', texture: 'img-poster-agir-cables', fit: 'fit', board: 'canvas', frame: 'wood', clue: false, reveal: 'always' } } as Entity);
       add(paper('info-sas', 'Affiche d’information', [10.6, 1.5, 0.081], [0.42, 0.3, 0.005], '+z', { title: 'Information', lines: ['Le sas demande', 'un code à 4 chiffres.'], style: 'info' }));
       add(...posters(Math.min(POSTER_COUNT, ROOM_LIMITS.entities - structure.entities.length - entities.length - POSTER_MARGIN)));
       return entities;
