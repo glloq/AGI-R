@@ -27,7 +27,7 @@ export interface KeyHintSource {
 /** The hints of each corner, from what the level and the robot allow now. */
 export function keyHints(source: KeyHintSource): { left: KeyHint[]; right: KeyHint[] } {
   const left: KeyHint[] = [{ keys: ['Z', 'Q', 'S', 'D'], label: 'Rouler' }, { keys: ['A'], label: 'Vue extérieure' }];
-  if (source.modes) left.push({ keys: ['M'], label: 'Mode du robot' });
+  if (source.modes) left.push({ keys: ['M'], label: 'Mode du robot · clic molette : compact' });
   if (source.neck) left.push({ keys: ['1', '2'], label: 'Monter, baisser la tête' });
   if (source.turn) left.push({ keys: ['3', '4'], label: 'Tourner la tête' });
   if (source.lean) left.push({ keys: ['C', 'V'], label: 'Pencher la tête' });

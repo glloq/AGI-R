@@ -158,6 +158,8 @@ const POSTER_CLEAR: readonly [number, number, number][] = [
   [6, -8.2, 0.5], [6, -4, 0.5], [6, -6.1, 0.5],
   // The door between the storeroom and the airlock, the green arrows of the airlock.
   [6, 1, 0.9], [11.92, 2, 1.1],
+  // Laid-out posters of lot AF-3: an alert in the boiler room, an information in the airlock.
+  [10.2, -3, 0.75], [10.6, 0, 0.75],
 ];
 /** The arrival room (the robot starts there): its posters are the big ones below, not the spread ones. */
 const ARRIVAL = 'accueil';
@@ -168,6 +170,17 @@ const BIG_POSTERS: readonly [number, 'north' | 'south' | 'west', number][] = [
 ];
 /** Objects left free under the limit of a level, so an author can still add to Complexe in the Lab. */
 const POSTER_MARGIN = 8;
+/** Room plates over the doors, on the side the door is seen from (lot AF-2): id, text, place (x, height, z), side. */
+const DOOR_PLATES: readonly (readonly [string, string, [number, number, number], '+x' | '-x' | '+z' | '-z'])[] = [
+  ['accueil', 'ACCUEIL', [0.081, 2.3, -1.5], '+x'],
+  ['couloir', 'COULOIR TECHNIQUE', [-0.081, 2.3, -1.5], '-x'],
+  ['serveurs', 'SALLE SERVEURS', [3, 2.3, -2.919], '+z'],
+  ['chaufferie', 'CHAUFFERIE', [9, 2.3, -2.919], '+z'],
+  ['reserve', 'RÉSERVE', [4.5, 2.3, -0.081], '-z'],
+  // Over the exit sign.
+  ['sas', 'SAS DE SORTIE', [9, 2.58, -0.081], '-z'],
+];
+
 /** Up to `most` posters, spread evenly over every free spot of every wall. */
 function posters(most: number): Entity[] {
   const list: Entity[] = [];
@@ -423,6 +436,24 @@ export function complexeRoom(): Room {
         add(up({ ...platform, id: 'zia-plateforme-mobile', label: 'Plateforme mobile', route: { points: [[2.6, 0, 0], [2.6, 0.3, -1]], mode: 'auto', speed: 0.5, dwell: 2 } }));
       }
       add(up(board('panneau-zia', 'Salle de ZIA', ['ZIA vous suit des yeux.', 'Le convoyeur vous porte.', 'Trois blocs : sautez, [Espace]', 'tenu pour un saut chargé.', 'Montez sur la plateforme mobile.', 'Le conduit à l’est : la chute', 'vers la réserve noire.'], [0.9, 1.3, -2.92], '+z', 1.6)));
+      // Room plates over the doors (lot AF-2, docs/77): plain texts, painted in the posters'
+      // shared atlas and drawn with them in one batch (no draw call more).
+      for (const [id, text, [x, y, z], facing] of DOOR_PLATES) {
+        add({
+          id: `plaque-porte-${id}`, label: `Plaque « ${text} »`, position: [x, y, z], size: facing[1] === 'x' ? [0.01, 0.12, 0.42] : [0.42, 0.12, 0.01],
+          color: '#1d2b33', solid: false,
+          mechanism: { type: 'decal', facing, content: 'text', text, textStyle: { font: 'condensed', bold: true, align: 'center', background: '#e8ecef' }, frame: 'none', clue: false, reveal: 'always' },
+        } as Entity);
+      }
+      // Papers and posters laid out from a title and lines (lot AF-3, docs/77), in the atlas too:
+      // a sheet on the hall's desk, an alert in the boiler room, an information in the airlock.
+      const paper = (id: string, label: string, position: [number, number, number], size: [number, number, number], facing: '+y' | '-z' | '+z', document: { title: string; lines: string[]; style: 'title' | 'alert' | 'info' }) => ({
+        id, label, position, size, color: '#1f2328', solid: false,
+        mechanism: { type: 'decal', facing, content: 'document', document, frame: 'none', clue: false, reveal: 'always' },
+      } as Entity);
+      add(paper('feuille-accueil', 'Feuille A4 sur le bureau', [-5.3, 0.753, 1.0], [0.21, 0.005, 0.297], '+y', { title: 'Note de service', lines: ['Le conduit de l’accueil', 'mène à la réserve.', '', 'La direction'], style: 'title' }));
+      add(paper('alerte-chaufferie', 'Affiche d’alerte', [10.2, 1.5, -3.081], [0.42, 0.3, 0.005], '-z', { title: 'ATTENTION', lines: ['Chaudière sous pression', 'Accès réservé'], style: 'alert' }));
+      add(paper('info-sas', 'Affiche d’information', [10.6, 1.5, 0.081], [0.42, 0.3, 0.005], '+z', { title: 'Information', lines: ['Le sas demande', 'un code à 4 chiffres.'], style: 'info' }));
       add(...posters(Math.min(POSTER_COUNT, ROOM_LIMITS.entities - structure.entities.length - entities.length - POSTER_MARGIN)));
       return entities;
     },

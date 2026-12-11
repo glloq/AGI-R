@@ -43,12 +43,14 @@ function kind(entity: Entity) {
  * `onLight`: a global light row was chosen (ambience, fill suns, shadow sun): the inspector shows
  * the room with that part's section.
  */
-/** `onRobot`: the robot row was chosen (its start is placed by the next click in the view). */
+/** `onRobot`: the robot row was chosen: the inspector shows its settings for the level (greg 2026-12-11). */
 /** What the « Niveau » root of the tree opens (lot C5): the level settings, the 2D plan, a route. */
 export interface LevelLinks {
   openTab(tab: LevelSettingTab): void;
   openPlan(): void;
   selectRoute(id: string): void;
+  /** Whether the inspector shows the robot's settings (its row is then the chosen one). */
+  robotShown?(): boolean;
 }
 
 /** The tabs of « Réglages niveau » the root lists, in the dialog's order (level-dialog.ts). */
@@ -56,7 +58,6 @@ const LEVEL_SETTINGS = [
   { id: 'general', label: 'Général', hint: 'Titre, consigne, sortie' },
   { id: 'objectives', label: 'Objectifs', hint: 'Étapes à prouver' },
   { id: 'ambience', label: 'Ambiance', hint: 'Lumière, sons, vue de l’éditeur' },
-  { id: 'robot', label: 'Robot', hint: 'Capacités, modes, batterie' },
   { id: 'ghost', label: 'Ghost Protocol', hint: 'Fantôme de démonstration' },
   { id: 'browser', label: 'Browser Protocol', hint: 'Navigateur du terminal' },
   { id: 'loading', label: 'Chargement', hint: 'Écran et transmissions' },
@@ -229,11 +230,14 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     return li;
   }
 
-  /** The robot, first of all: its row places its start (the next click in the view). */
+  /** The robot, first of all: its row opens its settings in the inspector (start, capsule, capabilities). */
   function robot() {
     const li = document.createElement('li');
     li.setAttribute('role', 'treeitem');
     li.dataset.treeItem = 'robot';
+    const chosen = Boolean(level?.robotShown?.());
+    li.setAttribute('aria-selected', String(chosen));
+    if (chosen) li.dataset.active = 'true';
     const row = document.createElement('div');
     row.className = 'scene-tree-row';
     const spacer = document.createElement('button');
@@ -245,8 +249,9 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     label.textContent = 'Robot R‑01';
     const tag = document.createElement('span');
     tag.className = 'scene-tree-kind';
-    tag.textContent = 'Départ';
-    row.title = 'Placer le départ du robot : cliquez ensuite le sol dans la vue';
+    const capsule = editor.document?.entities.some(entity => entity.mechanism?.type === 'capsule' && entity.mechanism.start);
+    tag.textContent = capsule ? 'Capsule' : 'Départ';
+    row.title = 'Réglages du robot pour ce niveau : départ (direct ou capsule), modes, capacités, batterie';
     row.append(spacer, treeMark('robot', 'Robot'), label, tag);
     row.onclick = () => onRobot();
     li.append(row);
@@ -419,7 +424,7 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     // The branch holding the active object opens (its ancestors), the rest keeps its state.
     const byId = new Map(room.entities.map(entity => [entity.id, entity]));
     for (let parent = active ? byId.get(active)?.parent : undefined, depth = 0; parent && depth < 16; parent = byId.get(parent)?.parent, depth++) expanded.add(parent);
-    const key = `${filter.value}|${JSON.stringify(room.entities.map(entity => [entity.id, entity.label, entity.parent ?? '', editor.isHidden(entity.id), editor.isLocked(entity.id), meshKind(entity), entity.position[0], entity.position[2]]))}|${Boolean(room.lighting?.fill)},${room.lighting?.sun ?? true}|${[...selected].join(',')}|${[...expanded].join(',')}|${(room.routes ?? []).map(route => route.id).join(',')}|${room.objectives?.steps.length ?? 0}|${room.floorPlan?.rooms.length ?? -1}|${room.title}`;
+    const key = `${filter.value}|${JSON.stringify(room.entities.map(entity => [entity.id, entity.label, entity.parent ?? '', editor.isHidden(entity.id), editor.isLocked(entity.id), meshKind(entity), entity.position[0], entity.position[2]]))}|${Boolean(room.lighting?.fill)},${room.lighting?.sun ?? true}|${[...selected].join(',')}|${[...expanded].join(',')}|${(room.routes ?? []).map(route => route.id).join(',')}|${room.objectives?.steps.length ?? 0}|${room.floorPlan?.rooms.length ?? -1}|${room.title}|${Boolean(level?.robotShown?.())},${room.entities.some(entity => entity.mechanism?.type === 'capsule' && entity.mechanism.start)}`;
     if (!force && key === shown) return;
     shown = key;
     const query = filter.value.trim().toLowerCase();

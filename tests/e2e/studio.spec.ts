@@ -124,6 +124,9 @@ test('ajoute un décor low poly depuis le Studio et choisit son modèle', async 
 });
 
 test('ouvre le modèle temporisé dans Studio et inspecte les ports utilisés', async ({ page }) => {
+  // A walk of R-01 to two buttons, then 4 s of the timed button: over the 30 s of a local run in
+  // software rendering (the CI gives 120 s), like the other long walks.
+  test.setTimeout(process.env.CI ? 120_000 : 60_000);
   await page.goto('./?page=atelier');
   await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
   // The timed room, pasted as JSON (the « Exemple » list now offers the example maps only).
