@@ -774,11 +774,12 @@ function toV94(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 94 };
 }
 
-/** v95 to v98: reserved for the materials and moving platforms of other lots; nothing to convert. */
+/** v95 (lot AF-4): a display may stand on a holder (`support`); nothing to convert. */
 function toV95(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 95 };
 }
 
+/** v96 to v98: reserved for the moving platforms and materials of other lots; nothing to convert. */
 function toV96(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 96 };
 }

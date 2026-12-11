@@ -79,7 +79,7 @@ export function placeOn(room: Pick<Room, 'entities'>, entity: Entity, hit: Surfa
     // Wall items face the room: quarter turns bring their front (+Z) along the normal, and every
     // stored direction (marking side, light aim, door travel) turns with them.
     placed = rotateEntity(placed, turnsFor(hit.normal));
-  } else if (placed.mechanism?.type === 'decal') {
+  } else if (placed.mechanism?.type === 'decal' && !standsOnTop(placed)) {
     placed.mechanism = { ...placed.mechanism, facing: kind === 'floor' ? '+y' : '-y' };
     const [w, , d] = entity.size;
     placed.size = [w, 0.01, Math.max(d, w)];
@@ -102,7 +102,10 @@ const FACING_TURNS: Record<string, number> = { '+z': 0, '+x': 1, '-z': 2, '-x': 
  * Whether « Déplacer » slides this entity over the surfaces under the cursor instead of a
  * horizontal plane (lot AF-1, docs/77): a display (text, poster, paper, symbol).
  */
-export const slidesOnSurfaces = (entity: Pick<Entity, 'mechanism'>) => entity.mechanism?.type === 'decal';
+export const slidesOnSurfaces = (entity: Pick<Entity, 'mechanism'>) => entity.mechanism?.type === 'decal' && !standsOnTop(entity);
+
+/** A desk tent or a leaning plate (lot AF-4): it stands on a top like an object, its picture sideways. */
+export const standsOnTop = (entity: Pick<Entity, 'mechanism'>) => entity.mechanism?.type === 'decal' && (entity.mechanism.support === 'tent' || entity.mechanism.support === 'tilted');
 
 /**
  * A display moved by « Déplacer » onto the face under the cursor (lot AF-1, docs/77). It turns to
