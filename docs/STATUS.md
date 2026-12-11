@@ -7,6 +7,7 @@
 - « Réglages niveau » perd l'onglet **Robot** (et l'arborescence sa ligne « Robot » sous Réglages) ; les avertissements de capacités de « Vérification » ont un bouton « Régler le robot (inspecteur) ».
 - **Complexe** : pas de capsule ajoutée. Une capsule coûte environ 8 objets dessinés et l'accueil, le couloir et leurs voisines sont à la limite « PC modeste » (PR 92). Pour tester : Lab, Arborescence, « Robot R‑01 », Départ › « Depuis la capsule de départ » (une capsule apparaît au départ de l'accueil), Tester ; puis « Directement en mode robot ».
 - Tests : typecheck, lint, unitaires en entier ; `tests/robot-start-settings.test.ts`, `tests/maps.test.ts` (partie jouée : capsule posée au départ de Complexe puis rendue) ; navigateur ciblé : `robot-inspecteur.spec.ts` (nouveau), `robot-modes`, `robot-mood`, `capabilities`, `capability-hud`, `construire-niveau`, `capsule`, `maps`, `construire-inspecteur`, `sandbox` (Hangar), `agir-studio` (départ placé).
+- Suite navigateur complète (413 tests, une passe, en deux parties : la première passe a été arrêtée par la limite de temps à 331) : tout passe sauf `game-export.spec.ts:6` (Complexe au-dessus du budget « PC modeste », réparé par la PR 92) et `studio.spec.ts:126` (trace du modèle temporisé), qui échouent aussi sur `main` (0df7aa0), rejoués seuls ici et là. Rejoués seuls et passés : `meshs-parts.spec.ts:7` et `:92`, `texture-webp.spec.ts:122`.
 
 ## Atelier Sons : reprise et lots SO-0, SO-1, SO-2, SO-7 (2026-12-10, docs/76, réponses 150 à 157)
 
