@@ -22,10 +22,11 @@ test('barre d’édition des tracés : valider, point ajouté, point retiré seu
   const view = page.locator('canvas[data-robot-model]');
   await expect(view).toHaveAttribute('data-tubes', '828');
   const left = page.locator('[data-panel="left"]');
-  // Key T turns the tool on: the catalogue shows « Tracés » (cards, models, list).
+  // Key T turns the tool on: the « Outils » tab shows its panel (rail, models, list).
   await view.focus();
   await page.keyboard.press('t');
-  await expect(left.locator('[data-catalog-part="routes"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(left.getByRole('tab', { name: 'Outils' })).toHaveAttribute('aria-selected', 'true');
+  await expect(left.locator('[data-tools-open]')).toBeVisible();
   await expect(left.locator('[data-route-tool="marking"]')).toHaveAttribute('aria-pressed', 'true');
   const win = page.locator('[data-window="routes"]');
   const edit = win.getByRole('toolbar', { name: 'Édition du tracé' });

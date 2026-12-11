@@ -20,8 +20,8 @@ test('Électrique : passe-câble au sol posé, changé en chemin de câbles, une
   const view = page.locator('canvas[data-robot-model]');
   await expect(view).toHaveAttribute('data-tubes', '828');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('button', { name: 'Tracés' }).click();
-  await left.locator('[data-route-tool="cable"]').click();
+  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator('[data-tool-tile="cable"]').click();
   for (const id of ['chemin-de-cables', 'chemin-mural', 'passe-cable']) await expect(left.locator(`[data-catalog-route="cable:${id}"]`)).toBeVisible();
   const tubes = async () => Number(await view.getAttribute('data-tubes'));
 

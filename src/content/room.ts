@@ -21,6 +21,7 @@ import { routeClip, routeLength } from './route-clips';
 import { meshIssues, meshSchema } from './mesh-config';
 import { physicsIssues, physicsSchema } from './physics-materials';
 import { terminalScenariosSchema, terminalsSchema, validateTerminals } from './terminals';
+import { MIGRATION_ORDER, SCHEMA_BASE_VERSION } from './schema-version';
 
 /** Font families of a text display: system fonts only, nothing downloaded (v94 adds `condensed` and `hand`). */
 export const TEXT_FONTS = ['sans', 'serif', 'mono', 'condensed', 'hand'] as const;
@@ -624,7 +625,8 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 280, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 99;
+/** v98, then one per real conversion of `schema-version.ts`, numbered when its branch merges (docs/80 MD-4). */
+export const ROOM_SCHEMA_VERSION = SCHEMA_BASE_VERSION + MIGRATION_ORDER.length;
 /** Points of a moving platform's route after its own place (v93, lot P-2). */
 export const ROUTE_POINTS = 6;
 /** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
@@ -652,7 +654,7 @@ const uvPlacement = z.strictObject({
 const planFinish = z.strictObject({
   material: surfaceId, tint: z.optional(color),
   /**
-   * The settings of the preset (v99, lots MS-1 and MS-2, docs/78), kept by the plan and given to the
+   * The settings of the preset (lots MS-1 and MS-2, docs/78), kept by the plan and given to the
    * slabs it draws: size of the pattern (m per repeat), its quarter turn, roughness, reflection
    * (stored as `metalness`, the field of the objects' surfaces) and light emission.
    */
@@ -718,7 +720,7 @@ export const floorPlanSchema = z.strictObject({
     light: z.optional(z.enum(['cold', 'warm', 'emergency', 'green', 'dim', 'dark'])),
     /**
      * Skirting boards along the foot of the room's walls (v77, PL-17), in one of
-     * `SKIRTING_STYLES`: painted (white, 8 cm), wood (12 cm) or, since v99 (MS-1), the floor's
+     * `SKIRTING_STYLES`: painted (white, 8 cm), wood (12 cm) or, since MS-1, the floor's
      * own mat rising up the wall under a thin profile (`cove`). Absent: none.
      */
     skirting: z.optional(z.enum(['painted', 'wood', 'cove'])),

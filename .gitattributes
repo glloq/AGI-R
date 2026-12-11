@@ -1,0 +1,4 @@
+# Shared append-only files merge without conflicts on a local `git merge` (docs/80 R3).
+# GitHub's merge button ignores merge drivers: merge main into the branch locally first.
+docs/STATUS.md merge=union
+src/content/schema-version.ts merge=union

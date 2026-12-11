@@ -1,20 +1,32 @@
 # État du prototype AGI-R
 
-## Lot MS-2 : murs et plafond en presets (2026-12-11, docs/78, réponses 261-264)
-- Plan 2D (barre d'une pièce, à la place de « Plus… ») et inspecteur (un mur : les murs de chaque pièce qu'il sépare ; un plafond) : mêmes cartes en images et même modal « Régler… » que le sol. Murs : 13 presets (Plâtre lisse, Peinture écaillée, Papier peint rayé, Briques, Panneaux industriels, Dalle béton, **Béton banché**, Tôle ondulée, Carrelage, Bois en lames, Tissu acoustique, Pierre de taille, Métal rouillé). Plafond : 8 (Dalles de faux plafond, Plâtre lisse, Dalle béton, Panneaux industriels, Caillebotis, Tôle perforée, Tôle ondulée, Bois en lames).
-- Nouvelle matière `board-concrete` « Béton banché » : huit planches par repère, fil du bois, joints, trous de banches ; dans la texture seulement (aucun maillage).
-- Même migration `toV99` (schéma v99, v98 pris par le tapis à l'approche, avec les sols) pour les murs et plafonds des pièces (plan et objets `plan-wall/lintel/partition/pillar/ceiling-`, chaque face) vers le preset le plus proche ; conduits, encadrements, plinthes et escaliers gardent leur habillage ; images jamais remplacées. Aucune salle livrée ne change de matière.
-- Complexe : Chaufferie et Réserve noire en béton banché (à la place des briques : un matériau pour un autre, budget inchangé, couloir et voisines 100/100 objets, 34/40 matériaux).
-- Tests : `npm test` entier (3 875, 2 ignorés), lint, typecheck ; `surface-presets` (listes, replis, thèmes, migration v99, Complexe) ; navigateur ciblé `floor-presets` (murs 13, plafond 8, béton banché jusqu'aux murs 3D), `level-palette`, `floor-plan-skirting`, `game-export`, `maps` verts.
+> Depuis le lot MD-2 (2026-12-11, docs/80), chaque lot écrit son compte rendu dans son propre fichier de [`docs/status/`](status/README.md) (`AAAA-MM-JJ-<lot>.md`). Ce journal-ci s'arrête là.
 
-## Lot MS-1 : sols en presets et petit modal de réglage (2026-12-11, docs/78, questions 260-267)
-- Plan 2D (barre d'une pièce) et inspecteur (sol d'une pièce choisi) : les 12 sols de greg en images (Dalle béton, Tôle à pastilles, Carrelage, Bois en lames, Caillebotis, Panneaux industriels, Moquette, Sol siliconé, Damier, Tôle perforée, Sol caoutchouc à pastilles, Marbre), « Régler… » ouvre un petit modal en trois blocs : Couleur (palette du niveau, couleur du preset), Motif (taille, rotation 0/90/180/270), Finition (rugosité, **Réflexion** au lieu de « Métal », émission), avec le roulement et l'adhérence conseillée du sol. « Valeurs du preset » remet tout.
-- Schéma v99 : `planFinish` porte `scale`, `rotation`, `roughness`, `metalness`, `emission` (gardés par le plan et donnés aux dalles ; avant, perdus à chaque redessin) ; `rooms[].skirting` accepte `cove`. Migration `toV99` : sols du plan et dalles `plan-floor/sill/step-` hors liste → le plus proche (`content/surface-presets.ts`), images jamais remplacées, coques des conduits intactes.
-- Matières : « Béton » renommé « Dalle béton » ; nouvelle `resin` « Sol siliconé » (tapis plastique jointés, losanges) ; « Panneaux industriels » carrés (un panneau, quatre rivets). Les objets gardent les 25 matières.
-- Plinthes « En remontée du sol (12 cm) » : la finition du sol monte sur le mur (même matériau que le sol : aucun matériau en plus).
-- Complexe : Petite pièce verte en sol siliconé vert d'eau avec remontée (la salle de ZIA, voisine du couloir, mettait celui-ci à 101 objets pour 100) ; le rez-de-chaussée garde ses sols (mesuré : un sol de plus = un matériau et un lot dessiné de plus ; couloir et voisines à 100/100 objets dessinés, 34/40 matériaux, 6/6 lampes en « PC modeste »).
-- Tests : `npm test` entier (3 873, 2 ignorés) vert, lint, typecheck ; `tests/surface-presets.test.ts` (liste, repli, plan → dalle, migration v99, plinthes, Complexe) ; navigateur ciblé `floor-presets` (nouveau), `floor-plan-skirting`, `game-export`, `resource-monitor`, `maps` verts. Suite navigateur complète sur la CI.
-- Limites : le roulement (MS-4) et le relief (MS-5) ne sont que des données ; murs et plafond en MS-2.
+## Lot MD-1 : fusions sans conflits, premières règles (2026-12-11, docs/80, réponses 350-361 « ok partout »)
+
+- `.gitattributes` : `docs/STATUS.md merge=union` (une fusion locale de main garde les deux sections de tête au lieu d'un conflit).
+- `docs/engine/data/import-graph.{json,md}` sortis du dépôt (`.gitignore`) : `npm run audit:imports` les écrit à la demande, `import-graph.mjs --check` (test d'architecture) ne les lit pas. Liens des docs moteur remplacés par la commande.
+- `tests/doc-numbers.test.ts` : pas de numéro en double dans `docs/`, `docs/adr/`, `docs/engine/` (38 et 61 déjà doublés, tolérés).
+- AGENTS.md, partie « Travail en parallèle sans conflits » : numéros réservés par le coordinateur, plus de montée de version du schéma pour un champ optionnel, fusion de main chaque matin en local.
+- **Tests** : typecheck, lint, `npm test` complet (313 fichiers, 3 889 réussis, 2 ignorés). Aucun code du jeu ni du Lab touché : pas de suite navigateur.
+
+## Lot OU-2 : « En mouvement » dans le Catalogue (2026-12-11, réponse 305)
+
+- Troisième partie du Catalogue, après Objets et Assemblages : tout ce qui bouge une fois placé, seul ou sur commande, lu dans les mécanismes que crée chaque entrée (`content/moving-catalog.ts`, aucune liste tenue à la main). Sections : Portes, trappes et coulisses (26) ; Portes prêtes (assemblages) (20) ; Ascenseurs et plateformes ; Machines et bras (convoyeur, cellule robotisée). Les énigmes de porte et l'optique restent dans « Assemblages » seulement (leur porte est le prix d'une logique).
+- Les entrées restent aussi dans leurs familles. Studio seulement, aucun coût pour le jeu.
+- Tests : `tests/moving-catalog.test.ts` (sections, exclusions, entrées du catalogue une seule fois), navigateur `construire-catalogue` (partie ouverte, ascenseur visible) ; `npm test` complet vert.
+- Suite : OU-3 (réponse 305 et sa précision) : un assemblage, animé ou non, choisi d'un bloc dans la vue, curseurs de ses actions dans l'inspecteur, bouton « Éditer dans Meshs ».
+
+## Lot OU-1 : onglet « Outils » à côté du Catalogue (2026-12-11)
+
+Demande de greg (2026-12-11) ; maquette /mnt/project-files/outils-catalogue/maquette-outils-catalogue.png ; réponses 300 à 307.
+
+- Colonne de gauche de Construire : **Outils | Catalogue | Arborescence**. Outils s'ouvre au premier lancement, puis l'onglet que l'auteur a choisi en dernier (`agi-r-studio-left-tab`, seulement sur un clic ou les flèches de l'auteur, jamais quand un atelier change d'onglet).
+- Accueil d'Outils : tuiles nommées par groupe (`TOOL_GROUPS` dans `apps/route-tool.ts`) : Tracer (marquage, électrique, tuyaux, bordures et rambardes, balisage), Afficher (affiches et papiers, écrans et machines), Sons et surveillance (haut-parleurs, caméras, ambiances sonores « bientôt »), Parcours (plateformes, industrie), Interaction et logique (objets et socles, mini-jeux « bientôt »). Une tuile ouvre le panneau de l'outil (le rail TR-11, rangé dans les mêmes groupes, ses modèles, la liste de la salle) ; « ← Tous les outils » revient aux tuiles. Touche T : bascule sur Outils, panneau ouvert.
+- Catalogue : deux parties, Objets et Assemblages ; tous ses objets restent (réponse 303).
+- Studio seulement, aucun changement de schéma, aucun coût pour le jeu. Code : `apps/tools-tab.ts`, `apps/route-tool.ts`, `apps/studio-shell.ts`, `apps/studio-catalog.ts`.
+- Tests : `npm test` complet vert ; navigateur ciblé : nouveau `outils-onglet.spec.ts` (premier lancement depuis un stockage vide), `construire-catalogue`, `construire-equipements`, `construire-marquage-murs`, `construire-traces(-edition)`, `construire-bordures`, `construire-rambardes`, `construire-electrique`, `construire-sprinklers`, `construire-plateforme`, `zia-ecrans`, `interface`, `animation-editor`, `studio-header` (41 verts). La suite démarre sur le Catalogue (`storageState` de `playwright.config.ts`). Suite complète sur la CI.
+- Suite : OU-3 assemblage choisi d'un bloc (animé ou non), curseurs de ses actions dans l'inspecteur, bouton « Éditer dans Meshs » (réponse 305 et sa précision).
 
 ## Lots HJ-1 et HJ-2 : lampe à boost et HUD du joueur (2026-12-11, docs/79)
 
@@ -26,12 +38,14 @@
 - Budget du jeu : 404,5 ko mesurés, plafond 402 → 405 ko (tools/bundle-budget.mjs).
 - Tests : `npm test` complet vert ; `tests/robot-body.test.ts` (boost, surchauffe, refroidissement, sauvegarde), `tests/player-corner.test.ts` (aide) ; navigateur `lampe-puissance.spec.ts` (réécrit), `hud-joueur.spec.ts` (nouveau).
 
+
 ## Complexe rafraîchie : étage haut, petites pièces, conduits sans lumière, tapis à l'approche (2026-12-11, point 308 de greg)
 
 - Schéma v98 (v96 = P-2b, v97 = P-3 sur main) : `conveyor.approach` (m), le convoyeur ne tourne que quand R-01 est à cette distance de sa boîte et ralentit jusqu'à l'arrêt après son passage (`runtime/animation/conveyors.ts`, `near` dans world.ts) ; champ « Démarre à l'approche » de l'inspecteur. Les volées à tapis des cages du tank (ES-5) le prennent à 1,5 m (`CAGE.approach`). Mode de lumière `green` (« Verte », néons, #5dff8a, teinte d'ambiance verte), dans la liste du plan d'étage. Migrations identité.
 - Réponse 320 de greg : un étage peut générer 150 éléments de structure (`MAX_STRUCTURE`, 110 avant ; la limite d'une salle est 280 objets).
 - Complexe : à l'ouest de l'accueil, une petite pièce sombre (noir complet, porte coulissante qui s'ouvre seule) et une petite pièce verte (arche). Le conduit de l'accueil devient le piège : impasse à trou dans le noir, « déconnexion » qui renvoie R-01 au départ (PL-21) ; l'ancienne téléportation vers la réserve est retirée (le conduit du mur sud y mène toujours). Nouveau conduit sans lumière de la pièce verte vers l'accueil. La salle de ZIA passe en néons (éclairée) et à 4,5 m sous plafond. Une seule lampe à l'accueil : le couloir, qui la voit, reste à 100 % du budget « PC modeste » (mesuré dans le moniteur : 100 %, lampes en direct 6/6 ; sans ce retrait, 101 objets dessinés sur 100). Grandes affiches de l'accueil : 100 % au mur est (prises déplacées au nord du même mur), 50 % au mur ouest entre les arches.
 - Tests : typecheck, lint, `npm test` complet vert (3 875) ; `tests/maps.test.ts` (pièces et lumières, tapis à l'approche joué, piège joué, conduit vert joué), `floor-plan-duct-edits`, `face-gestures`, `floor-lines` ; navigateur ciblé : `maps.spec.ts` (nouveau parcours accueil → pièce verte → conduit → accueil), `floor-plan-duct-edits.spec.ts`, `game-export.spec.ts`, `resource-monitor.spec.ts`. Budget du jeu : 402,8 ko sur 403 après la fusion de P-2b. Suite complète : CI (workflow manuel), verte avant la réponse 320 ; relancée après.
+
 
 ## Lot P-3 : pièges et trou noir (2026-12-11, docs/73, réponses 131 et 133)
 
@@ -43,6 +57,7 @@
 - Budget du jeu : 403,7 ko, plafond 403 → 404 ko.
 - **Tests** : unitaires `trap.test.ts` (clip, refus du schéma, effondrement puis reprise et retour de la dalle, déconnexion, signal et sauvegarde), `maps` (partie jouée : dalle effondrée, chute, reprise, dalle sur interrupteur) ; suite unitaire entière (3 879) ; navigateur `construire-plateforme` (4 tests, dont la fiche Piège et la carte Trou noir).
 
+
 ## Lot P-2b : points en 3D, vitesse et attente par point, objets emportés (2026-12-11, réponses 210–212)
 
 - Points tirés dans la vue : un rond bleu numéroté sur chaque point de la plateforme choisie ; on le tire au sol (hauteur gardée), Maj pour le monter ou le descendre (plan vertical face à la caméra), au pas de la grille ; le trajet suit pendant le geste, un seul pas d'annulation au relâcher (`session.edit.routeHandles`, `grabRoutePoint` dans sandbox-editor).
@@ -52,11 +67,13 @@
 - Budget du jeu : 402,5 ko après fusion de main (AF-3, AF-4), plafond 402 → 403 ko.
 - **Tests** : unitaires `route.test.ts` (temps du clip par point, refus de trop de réglages, carton et objet emportés), `maps` (partie jouée : pause, cône) ; suite unitaire entière (3 867) ; navigateur `construire-plateforme` (poignées tirées au sol et avec Maj, vitesse et attente par point). Suite navigateur complète sur la CI avant fusion.
 
+
 ## Lot ES-6 : cage du tank à tapis en pentes, fermée à l'étage (2026-12-11, retour de greg, docs/74 § 6)
 
 - Volées à tapis = rampes (60 cm/m permis sous un convoyeur) ; tapis arrêté : le tank monte un peu puis glisse en arrière (`STOPPED_BELT`).
 - Lacets : sol sur le couloir libre à l'étage (`deck`), garde-corps de 1,5 m avec passage ouvert de 1 m (réponses 280-281), sortie sur toute la largeur. Complexe : la cage de l'accueil en profite (budget PC modeste inchangé).
 - Tests : `tests/floor-plan-cages.test.ts` (montée portée, glissade tapis arrêtés, sol et murs à l'étage).
+
 
 ## « Étage seul » : plus d'ombres ni de tracés de l'étage caché (2026-12-11, retour de greg)
 
@@ -79,7 +96,6 @@
 - Complexe : les 6 plaques de porte deviennent des plaques épaisses ; chevalet « ACCUEIL » sur le bureau de l'accueil, plaque inclinée « DIRECTION » sur le bureau voisin.
 - Budget du jeu : 401,9 ko sur 402.
 - Tests : `npm test` complet vert ; `tests/placement.test.ts` (chevalet posé debout sur un bureau, refus à plat), `tests/maps.test.ts` ; navigateur `affichages-atlas.spec.ts` (nouveau test AF-4 : support choisi puis changé dans l'inspecteur), `construire-pose-surface`.
-
 ## Lot AF-3 : polices, feuille A4 et affiches à mise en page (2026-12-11, docs/77)
 
 - Schéma v94 (le numéro qui suit main au moment de fusionner) : `textStyle.font` gagne `condensed` et `hand` (polices du système, réponse 241, 0 octet) ; `document.style` gagne `title`, `list`, `banner`, `boxed`, `alert`, `info`. Migration identité.
@@ -88,7 +104,6 @@
 - Complexe : feuille A4 couchée sur le bureau de l'accueil, alerte dans la chaufferie (à droite de la porte), information dans le sas (à droite de la porte coulissante) ; plaques de porte en police étroite. 239 objets.
 - Budget du jeu : 401,3 ko mesurés, plafond 401 → 402 ko (tools/bundle-budget.mjs).
 - Tests : `npm test` complet vert ; `tests/maps.test.ts` ; navigateur `tests/e2e/affichages-atlas.spec.ts` (nouveau test AF-3), `construire-pose-surface`, `construire-equipements`.
-
 ## Construire : réglages du robot dans l'inspecteur (2026-12-11, demande de greg)
 
 - La ligne « Robot R‑01 » de l'arborescence ouvre dans l'inspecteur tous les réglages du robot pour le niveau (`src/apps/robot-settings.ts`) : **Départ** (directement en mode robot, ou depuis la capsule de départ), **Modes** (autorisés, mode au départ, repli automatique), **Capacités** (source, inconnue, en panne, disquettes qui l'accordent), **Batterie**, **Réactions d'inactivité**. « ← Niveau » revient au résumé ; choisir un objet referme le robot. La ligne affiche « Départ » ou « Capsule ».
@@ -115,7 +130,6 @@
 - « Déplacer » un affichage seul (`slideOn`, `slidesOnSurfaces` dans runtime/placement.ts) : il suit la face sous le curseur au lieu d'un plan horizontal, contour vert ou rouge ; sur une paroi (murs, flancs, portes) elle se tourne vers la pièce ; sur le sol, un dessus ou un plafond elle se couche, la taille de son image gardée (réponse 240 de greg : passage libre du mur au sol). Une étape d'annulation.
 - Studio seulement : aucun changement de schéma, aucun coût pour le jeu ; Complexe n'a rien à montrer en jeu pour ce lot (à tester dans Construire sur n'importe quelle salle).
 - Tests : typecheck, lint, `npm test` complets verts (310 fichiers) ; unitaires `tests/placement.test.ts` (2 nouveaux) ; navigateur `tests/e2e/construire-pose-surface.spec.ts` et voisins qui cliquent le catalogue (studio, formes, modèles importés, moniteur, bac à sable, terminaux, équipements, plateforme, écrans de ZIA, catalogue).
-
 ## Barre de la vue 3D : collisions visibles, grille et rotation compactes, Infos et Traits (2026-12-11, retour de greg)
 - **Collisions** : le calque marchait (238 boîtes dans Complexe) mais ses traits de 1 px ne changeaient presque rien à l'image (1,3 % des pixels). Chaque objet est maintenant teinté de la couleur de son palier (faces 2 cm plus grandes que l'objet, plus opaques pour les objets coûteux ; murs, sols et plafonds gardent leurs traits seuls pour ne pas voiler les pièces). Un seul appel de dessin en plus, éditeur seul. Le calque est aussi redonné à la vue quand elle est reconstruite (il ne l'était que pour la physique). Test : `construire-collisions` compare l'image avant et après (plus de 4 % des pixels changent ; il échoue sans la teinte).
 - **Grille et rotation** : une petite case « symbole, valeur, triangle » chacune, la liste s'ouvre au clic.
@@ -169,7 +183,6 @@
 - Colonne de gauche : une seule chose à la fois (volet ouvert, sinon fiche de l'élément choisi, sinon réglages de l'outil). Avec un outil de création, la fiche de l'élément posé a « ← Réglages de l'outil » (ou Échap).
 - Pied : étages à gauche, résumé, vue (grille, zoom −/+, tout voir) puis Créer / Appliquer à droite ; la vue ne couvre plus le plan.
 - Tests : suites navigateur `floor-plan-*`, `plan-inspector`, `agir-studio` (plan), `level-palette`, `tube-tool`, `studio` lancées ciblées (studio:126 échoue aussi sur main) ; unitaires en entier (3843).
-
 ## Budget « PC modeste » de Complexe après la cage du tank (2026-12-11)
 
 - Main était rouge : le couloir et ses voisines comptaient ≈ 103 à 106 objets dessinés pour 100, à cause de la cage (`game-export.spec` attendait une confirmation de dépassement).
@@ -196,7 +209,6 @@
 - Refus expliqués : près d'un coude ou d'un bout, sur une pente, sur un ventilateur, dans un mur, chevauchement, grille en bas. Un point ajouté ou retiré garde les ouvertures à leur place.
 - **Complexe** : grille dans le toit du conduit du dehors (premier côté) ; trou noir au début du conduit de l'accueil, R-01 ressort dans le conduit de la réserve (hors du chemin testé par le conduit du dehors). Le rez-de-chaussée est à la limite de 110 éléments.
 - Tests : `tests/floor-plan-duct-openings.test.ts` (grille, chute dans la pièce, déconnexion, téléportation, refus), `tests/e2e/floor-plan-duct-edits.spec.ts`.
-
 ## Repli automatique devant un conduit ou une cage (lot ES-4) (2026-12-10, réponse 166)
 
 - Complexe : une cage du tank en lacets, avec tapis, dans le coin nord-ouest de l'accueil (x −8,4..−4,9, z −3..−1,4, entrée à l'est), monte à la salle de ZIA. Le premier bureau va au sud de l'escalier, et la grande affiche du coin passe sur le mur ouest. Test joué : E replie R-01, puis il monte. La cage tient en 6 objets : 3 volées, les paliers en un objet, murs, rambarde et séparation en un autre, et la zone. Les morceaux de dalle coupés par deux escaliers ont des ids uniques. **Limite d'objets d'un niveau passée de 250 à 280**, sinon Complexe perdait 8 affiches (question 183).
@@ -215,7 +227,6 @@
 - Jumeaux d'une téléportation : hauteur, hauteur de pose, habillage et lumière passent aux conduits reliés (`linkedDucts`, `restyleDuct`) ; avant, l'inspecteur 3D refusait (« le saut se verrait ») en laissant la case cochée. Un refus redessine maintenant l'inspecteur. « Modifier dans le plan » ouvre l'étage de l'élément.
 - Disposition (greg) : le nom de la salle en haut à gauche, comme un titre modifiable ; les étages en bas à gauche.
 - Tests : `tests/floor-plan-duct-edits.test.ts`, `tests/e2e/floor-plan-duct-edits.spec.ts` (sur Complexe), suites unitaires entières.
-
 ## Cage d'escalier du tank : spirale et lacets (lot ES-3) (2026-12-10, réponses 162, 165, 167)
 
 - Schéma **v88** (`toV88`, identité) : `floorPlan.stairs[].steps` prend aussi `spiral` et `switchback` (cage du tank), `.turns` (1 à 4, 2 par défaut) et `.hand` (`left`/`right`).
@@ -330,7 +341,6 @@ Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3e (PL-19).
 - Famille « Industrie » : convoyeur, cellule de bras, bras d'atelier (décor), caisse à pousser ; la liste donne la vitesse et l'axe de chaque convoyeur (« 0,6 m/s selon x, arrêté »), les bras, robots mobiles et caisses, avec leurs commandes (« Tourne seul, sans commande » sinon).
 - Famille « Plateformes » : ascenseur, rampe, caillebotis, passerelle ; la liste donne la course de chaque ascenseur (« Monte de 0,8 m, sur commande »). Le reste de CO-4 (ressorts, toboggans, pièges, tapis pour les sauts) demande la physique du déplacement : étude à part.
 - Plus aucune famille grisée dans le rail. Studio seulement, sans changement de schéma.
-
 ## Plan 2D : fiches de tous les éléments dans le menu de gauche (lot PL-26b) (2026-12-10)
 
 Fiche : [docs/57](57-refonte-plan-2d.md) § 2.5. Réponses de greg 94 (fiches d'abord) et 95 (aide sur 2 lignes).
@@ -410,7 +420,6 @@ Validé par greg (questions 59 à 63) ; [docs/71 § 7](71-visage-anime-du-termin
 - Un tuyau choisi dans la fenêtre Tracés offre « Générer les sprinklers » : une branche (tuyau ordinaire de 3 cm, couleur de la conduite) par pièce du plan d'étage que la conduite traverse ou longe à moins de 3 m (plus grand rectangle de la pièce) ; elle part de la conduite (té automatique, ADR 0140), monte à 25 cm sous le plafond de la pièce (hauteur de la pièce, PL-15) et la parcourt en rangées le long du grand côté, une tête tous les ~3 m (une pour ~9 m²). « Régénérer » remplace les branches, « Retirer » les enlève, chaque fois en une étape d'annulation ; une branche choisie dit de quelle conduite elle vient. Sans plan d'étage ou sans pièce proche, un message l'explique.
 - Schéma v84 (v82 = visage animé, v83 = étages du plan 2D) : `pipe.from` (la conduite) et `pipe.heads` (têtes), optionnels, et les rendus de câble de TR-10 ; migration identité. Têtes dans le maillage commun des tubes (aucun draw call en plus) ; au plus 32 tracés par salle, comme avant.
 - Tests : tests/sprinklers.test.ts, tests/e2e/construire-sprinklers.spec.ts.
-
 ## GR-12 : étages, lumière tenue par étage et étage du dessus caché (2026-12-10)
 
 - Les plans sur plusieurs étages (PR 66) : la grille des pièces, les pièces sombres, les débordements de lumière et les lampes sont tenus à leur étage (`room-mask.ts`, `StoreyFold`).
@@ -422,7 +431,6 @@ Validé par greg (questions 59 à 63) ; [docs/71 § 7](71-visage-anime-du-termin
 - Demande de greg (fil Plan 2D) : l'intérieur d'un conduit fermé est noir même dans une pièce éclairée ; seules la LED et la lampe du robot l'éclairent ; chaque bouche ouverte sur une pièce éclairée laisse entrer un peu de sa lumière (0,9 m), fermée par sa trappe.
 - `room-mask.ts` : boîtes des conduits et bouches en uniforms, test au pixel seulement sur les cases de la grille au-dessus d'un conduit (repère +128) ; les lampes des pièces (y compris celles calculées aux sommets) s'arrêtent dans le conduit, pas la lampe du robot. Docs/61 § 10.
 - Vérifications : unitaires en entier, images dans la salle de test « conduit » (dedans lampe éteinte : noir, bouche éclairée au fond ; lampe allumée : conduit éclairé ; dehors : inchangé).
-
 ## Plan 2D : barre groupée, étages et escaliers (lots PL-13a, PL-5a/b, PL-6a, schéma v83) (2026-12-10)
 
 Fiche : [docs/57](57-refonte-plan-2d.md) § 2.5 et 2.6.
@@ -457,7 +465,6 @@ Branche `claude/project-thread-cxvzfa`. Demande de greg ; [docs/71](71-visage-an
 - `content/face-poses.ts` (pose continue de chaque visage), `runtime/face-motion.ts` (mouvement pur du temps du monde : glissement 0,45 s, clignement sur le visage courant, bouche de parole sous les yeux de l'expression, symboles en fondu, 5 images/s comptées depuis chaque mouvement), `rendering/console/motion-painter.ts`, chargés à la demande par `ConsoleScreen` (`motion.ts`). `View.consoleKey` inclut l'étape d'animation ; au repos, aucune image.
 - Mesure (TF-1 seul, avant la fusion de main) : jeu 410,1 → 410,4 ko gz, module à la demande 2,0 ko gz.
 - Pas de changement de schéma. Prochains lots : TF-2 (réactions réglables dans l'atelier Terminal, nouvelles expressions, schéma), TF-3 (spontané, regard, pannes).
-
 ## OP-8 : les lumières inutiles à un pixel sautent le calcul d'éclairage (2026-12-10)
 
 - Dans le morceau d'éclairage patché par `room-mask.ts` : une lumière ponctuelle ou spot d'une autre pièce n'est plus « visible » (pas de lecture de sa carte d'ombre), et une lumière dont la couleur est nulle à ce pixel (hors portée, hors cône, autre pièce) saute le modèle d'éclairage (BRDF).
@@ -580,7 +587,6 @@ Branche `claude/project-thread-52t5xd`. Réponses de greg : [docs/66](66-capsule
 - La première capsule posée dans un niveau sans batterie donne à R-01 une batterie de 30 (réglages par défaut), dans le même pas d'annulation.
 - `kit:capsule-crate` : la capsule fermée en décor (30 triangles, lot 27 chargé à la demande), rubrique « Départ et recharge de R-01 ».
 - **Vérifications** : typecheck, lint, unitaires (284 fichiers, réussis), `tests/capsule.test.ts` (13) ; capture de deux caisses empilées à côté de la capsule ; budget du jeu 407,9 ko (plafond 408) ; graphe d'imports. Suite navigateur complète : CI de la PR.
-
 ## Lot GR-8 (partie rendu) : encadrements de porte et bords de trappe (2026-12-09)
 
 - `src/content/opening-frame.ts` : `frameFor` (porte, passage, passage bas ; jambages et tête en mètres, 36 triangles, entre de 12 mm dans l'ouverture, s'arrête au plafond) et `hatchFrameFor` (quatre planches de 6 mm, sans collision). Styles bois, peint clair, peint sombre, métal.
@@ -1075,7 +1081,6 @@ Retour de greg sur la PR 17 : « points 3D des tuyaux ok mais mesh pas bien orie
 - Cause : `tube-mesh.ts` enroulait les côtés et les bouchons des tubes dans le sens horaire vu de l'extérieur ; le matériau (face avant seule) montrait l'intérieur de la paroi du fond. Tous les tubes étaient touchés : tuyaux, câbles, gaines, canalisations, colliers, tés.
 - Correctif : enroulement inversé dans `TubeBuilder.segment` et `TubeBuilder.cap` ; `tests/tube-winding.test.ts` vérifie que chaque face regarde dans le sens de ses normales (7 cas).
 - **Vérifications** : unitaires 264 fichiers réussis ; navigateur ciblé `tubes`, `tube-tool`, `construire-traces` : 11 réussis ; suite navigateur complète : 344 réussis (51 min) ; après fusion de main (PL-10b-3a et 3b, sans lien avec les tubes) : unitaires et navigateur ciblé repassés, budget du jeu mesuré.
-
 ## Plan 2D : conduit sous un sol surélevé, sortie par une trappe de sol (lot PL-10b-3b) (2026-12-08)
 
 Branche `claude/project-thread-hjje55`, base `main` `3fdaa7c`. Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3b. Sans changement de schéma (v67).
@@ -1175,7 +1180,6 @@ Branche `claude/project-thread-hg0dmk`. [docs/58 § C1](58-onglet-construire.md)
 - **« Apparence »** retirée pour les objets (choix du concepteur) ; murs, sols, plafonds et volumes de construction la gardent ; contenu des affichages dans « Fonctionnement » ; variante du kit sous le bouton Meshs.
 - **Vérifications** : `npm run typecheck`, `npm run lint` réussis ; `npx vitest run tests/inspector-profile.test.ts` 12 réussis ; navigateur ciblé : `construire-inspecteur.spec.ts`, `agir-studio.spec.ts` (47 tests avec `imported-models`, `mesh-config`, `texture-webp`), mis à jour pour les 3 tests qui lisaient « Apparence » sur un objet, puis relancés : réussis. Suite complète : voir la fusion sur `main`.
 - **Limites** : la copie du kit a la taille du kit, pas celle de l'objet (l'objet garde sa taille, le modèle s'y adapte) ; un objet sans élément du kit propre ouvre le bloc par défaut de son mécanisme.
-
 ## Plan 2D : réglages du plan dans l'inspecteur 3D (lot PL-12) (2026-12-08)
 
 Même branche que PL-10b-1, après fusion de `main` `ca1b7e6` (inspecteur refait par les lots C1–C5). Fiche : [docs/57](57-refonte-plan-2d.md) § 2.4.
@@ -1281,7 +1285,6 @@ Branche `claude/project-thread-w00srd`, après `eca181a`, fusionnée sur `main` 
   - `npx vitest run` : 255 fichiers, 3 472 réussis, 2 ignorés ;
   - `npx playwright test` (1 worker, rendu logiciel, 45,6 min) : 324 réussis sur 326 ; les deux échecs étaient des tests qui supposaient l'ancien comportement (« Main » par défaut ; « ↶ » de « Terminaux »), mis à jour puis relancés : 2 réussis sur 2. Nouveau : `lab-ateliers-bar.spec.ts` (4 tests).
 - **Limites** : la barre de fichier de « Meshs » reste dans l'atelier ; aucun essai sur un vrai écran ni au doigt ; le seuil de 5 px n'a pas été essayé avec une tablette graphique.
-
 ## Fusion de main (tracés, physique, tubes T6) et entrée des lots LX-13 à LX-24 sur main (2026-12-08)
 
 `main` (`eca181a` : lignes au sol, câbles et tuyaux jusqu'au lot T6, physique du déplacement, salle v61) est fusionné dans `claude/nifty-bohr-52w75i` (lots LX-13 à LX-24, `97bbb8a`), puis la branche entre sur `main` à la demande du concepteur (« synchroniser avec main et merger dans main si tous les tests passent »).
@@ -1944,7 +1947,6 @@ Base `50e46fd`, branche `claude/gallant-mayer-9zjd4g`, commit `aab6e77`. [docs/5
 - **Suite** : L1, l'outil « Ligne au sol » dans « Construire » (ancres, Entrée, Échap, poignées, barre contextuelle). Le prochain ajout au paquet du jeu devra être compensé. Le catalogue a déjà une catégorie « Tuyaux, gaines et câbles » (14 objets du kit), à relier aux futurs profils de tracés.
 
   Prochain ADR libre : **0108**.
-
 ## Mode BD : fusion de main, puis entrée sur main (2026-12-07)
 
 `main` (`87aa207` : atelier Meshs, Animer, gestes et humeurs de R‑01) est fusionné dans `claude/nifty-bohr-52w75i` (mode BD, `dd60ad0`), puis la branche entre sur `main`. Fiche : [docs/engine/low-resource/08-mode-bd.md](engine/low-resource/08-mode-bd.md).
@@ -4215,7 +4217,6 @@ Base `c5a365a`, branche `claude/loving-hopper-lekix9`.
   - navigateur, suite complète (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --reporter=line --workers=3`, rendu logiciel) : **209 passés**, 0 échec (13,2 min). Avant cela, deux corrections trouvées par la suite : l'importateur de modèles fermait l'ancienne fenêtre « Charger » au lieu de « Ressources » ; le message d'export changeait la barre du haut (et l'image de la vue) : une salle seule s'exporte de nouveau sans message. Un premier essai avec le bouton « Ressources » dans l'en-tête faisait passer la barre sur deux lignes en 1 024 px : le bouton est en tête du catalogue.
 - **Limites** : le choix des 15 scènes est un premier tri à confirmer ; les scènes hors liste ne sont plus visibles dans le Lab que par leur lien ; non qualifié sur matériel.
 - **Prochaines tâches** : essai par un utilisateur ; README à aligner sur les deux groupes si les liens publics changent. Prochain ADR libre : 0097.
-
 ## Resource Monitor : lisible sans jargon (2026-12-06)
 
 Branche `claude/pensive-maxwell-icuscr`, après `b24f7a1`. [docs/51](51-resource-monitor.md) § 5, 8, 9, 13 mis à jour. Pas de nouvel ADR (même décision, interface seulement) ; pas de changement de schéma (salle v47).
@@ -4743,7 +4744,6 @@ Base : `39090a8`, branche `claude/friendly-thompson-bknlw0`. [ADR 0086](adr/0086
   - le recalcul des signaux et de l'optique à chaque pas de poussée garde ses déchets (le même que pour une porte qui bouge) ;
   - l'ombre portée d'un bloc qui glisse a jusqu'à 0,2 s de retard (exacte à l'arrêt).
 - **Prochaines tâches** : essai par le concepteur dans `?scene=poussee` (vitesse de poussée, pas par défaut) ; masse qui ralentit ; tirer ; puis la pince.
-
 ## Fusion du plan d'étage (lots PL-2f, PL-2g, PL-2h) dans `main` (2026-12-05)
 
 Branche `claude/adoring-thompson-6m6y87`, commit de fusion `ae74508` (avec `main` à `39090a8`, suite des mouvements). Seul conflit : ce fichier (les deux entrées gardées).
@@ -5817,7 +5817,6 @@ Base `6d03300` (`main` et la branche au même commit), branche `claude/focused-t
 - **CI** sur `936952a` (branche, passage 47244038002) : `checks` et les sept travaux `e2e` réussis.
 - **Limites.** L'usage est déduit, pas choisi : pas de rangement manuel ni de groupes libres (le champ « dossier » reste dans les données, visible en info-bulle). Poser ou régler un objet demande de quitter le mode. Les vues cadrent une boîte englobante : une animation sans rien de situé (sons, signaux) laisse la vue en place ; la vue « Robot » suit la doublure de l'aperçu, pas le vrai robot. Sous 900 px de large, les zones s'empilent : disposition de secours non testée. Le coût d'image de l'aperçu réduit n'a pas été mesuré (moins de pixels à dessiner, gain attendu mais non chiffré). Le 404 au chargement de la page, déjà présent, n'est toujours pas expliqué.
 - **Prochaines tâches** : essai par un auteur humain ; voie B (adresse directe) si le concepteur la retient ; points 6 à 14 de la liste précédente (non commencés) ; qualification matérielle inchangée.
-
 ## Catalogue compact : rangement par pièce, modèles fonctionnels, choix du modèle (2026-12-04)
 
 Branche `claude/eloquent-volta-838q3s`. Demande du concepteur après le lot 26 : arrêter les ajouts, structurer tous les assets et rendre le catalogue compact. Il a choisi :
@@ -7083,7 +7082,6 @@ Base `0ff6c45`, branche `claude/charming-newton-2mugbb`. [Audit détaillé](38-a
   - ombre de la lampe du robot dans les salles sombres, dans tous les profils ;
   - langage lumineux proposé par défaut, réglable dans le modal « Réglages du niveau » ;
   - lumières fixes déduites par le moteur, sans champ pour l'auteur.
-
 ## Revue des modèles 3D : kit allégé, modèles repris, deux retraits (2026-12-03)
 
 Base `0ff6c45`, branche `claude/affectionate-heisenberg-prixtd`. Décisions : [ADR 0058](adr/0058-faces-cachees-du-kit.md) (faces cachées, détails à plat), [ADR 0059](adr/0059-retrait-du-r01-detaille.md) (retrait du R‑01 détaillé). Verdicts du concepteur et réponse modèle par modèle : [docs/reviews/2026-12-03-modeles-3d.json](reviews/2026-12-03-modeles-3d.json).

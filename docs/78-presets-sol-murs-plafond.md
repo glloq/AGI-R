@@ -134,7 +134,7 @@ panneau), et depuis l'inspecteur quand on choisit le plafond.
 | Lot | Contenu | Schéma |
 |---|---|---|
 | **MS-1** | Sols : 12 presets en images (plan 2D + inspecteur), modal « Régler le sol », `planFinish` élargi, « Réflexion », sol siliconé, panneaux carrés, migration des sols, physique et roulement liés au preset, thèmes et styles réalignés, Complexe : un sol différent par salle | oui |
-| **MS-2** | Murs et plafond : mêmes cartes et même modal, listes par usage, béton banché, migration des murs et plafonds (même v99) ; Complexe : chaufferie et réserve en béton banché | oui |
+| **MS-2** | Murs et plafond : mêmes cartes et même modal, listes par usage, béton banché, migration des murs et plafonds (même conversion `surface-presets`) ; Complexe : chaufferie et réserve en béton banché | oui |
 | **MS-3** | Lampes de plafond en presets, curseurs, plafond lumineux, plan 2D + inspecteur, 4 nouveaux looks légers ; Complexe : un couloir en plafond lumineux, une salle en suspensions | oui |
 | **MS-4** | Bruit de roulement de R-01 selon le preset du sol (synthèse, 1 voix, avec l'atelier Sons) | non |
 | **MS-5** | Relief des surfaces (option du modal, Normal et Qualité seulement, la texture peinte sert de relief : aucune image en plus) | non |
