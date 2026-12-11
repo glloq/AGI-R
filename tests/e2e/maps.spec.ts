@@ -68,7 +68,7 @@ test('Complexe : replié, R-01 passe de l’accueil à la réserve noire par le 
   await canvas.focus();
   await page.clock.runFor(500);
   // Folded up (M), in front of the mouth of the duct (x −0.8, from z 2.4 out through the south wall).
-  await page.keyboard.press('m');
+  await page.keyboard.press('Digit1');
   await page.clock.runFor(800);
   // Round the high end of the stairs (x −1,05), along the hall's east wall.
   await goTo(page, -0.55, -0.9);
@@ -102,8 +102,8 @@ test('Complexe : de l’accueil, R-01 passe par la pièce verte et revient par s
   await goTo(page, -8.2, 1.9);
   await goTo(page, -10.5, 1.7);
   if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/complexe-verte.png` });
-  // Folded up (M), into the duct, out in the hall.
-  await page.keyboard.press('m');
+  // Folded up (1, HJ-3), into the duct, out in the hall.
+  await page.keyboard.press('Digit1');
   await page.clock.runFor(800);
   await goTo(page, -10.5, 3.3);
   if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/complexe-conduit-vert.png` });

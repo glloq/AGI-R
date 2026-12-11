@@ -43,13 +43,14 @@ test('vue robot : obturateur et zoom, tête penchée, projecteur, photo gardée 
   await expect(head).toHaveAttribute('data-head-aim', '0,0,0');
   await expect(head.locator('.head-rz')).toHaveText('Rz 0°');
   await canvas.focus();
-  for (let step = 0; step < 3; step++) await page.keyboard.press('Digit4');
+  // V: 5° per press (answer 342).
+  for (let press = 0; press < 4; press++) await page.keyboard.press('v');
   await expect.poll(async () => Number((await head.getAttribute('data-head-aim'))!.split(',')[0])).toBeGreaterThan(15);
   await expect(head.locator('.head-rz')).toHaveText(/^Rz \d+° à gauche$/);
   await expect(head).toHaveAttribute('data-turn', 'turned');
   const headBox = (await head.boundingBox())!;
   expect(Math.abs(headBox.x + headBox.width / 2 - (view.x + view.width / 2))).toBeLessThan(4);
-  for (let step = 0; step < 3; step++) await page.keyboard.press('Digit3');
+  for (let press = 0; press < 4; press++) await page.keyboard.press('n');
   await expect(head).toHaveAttribute('data-head-aim', /^0,/);
   // Lean the head right, then straighten it.
   await page.locator('[data-robot-lean="1"]').click();
@@ -119,7 +120,11 @@ test('vue robot : appareil, zoom et projecteur selon le niveau (caché, cadenas,
   const left = page.locator('[data-key-corner="left"]');
   const right = page.locator('[data-key-corner="right"]');
   await expect(left).toBeVisible();
-  await expect(left).toContainText('Rouler');
+  // HJ-3: the caps at their place on the keyboard, Z above S.
+  await expect(left).toContainText('Avancer');
+  const z = (await left.locator('[data-key="Z"]').boundingBox())!;
+  const s = (await left.locator('[data-key="S"]').boundingBox())!;
+  expect(z.y).toBeLessThan(s.y);
   await expect(right).toContainText('Saisir');
   await expect(right).not.toContainText('Photo');
   await expect(right).not.toContainText('Lampe');

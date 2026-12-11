@@ -55,7 +55,9 @@ it('lit les commandes par position physique pour AZERTY, QWERTY et les claviers 
   expect(controlKey({ code: 'KeyQ', key: 'a' })).toBe('a');
   expect(controlKey({ code: 'KeyQ', key: 'q' })).toBe('a');
   expect(controlKey({ code: 'KeyW', key: 'ц' })).toBe('z');
-  expect(controlKey({ code: 'Digit1', key: '1' })).toBe('&');
+  // HJ-3: the digits above the driving keys choose the mode, read as digits on AZERTY too (no Maj).
+  expect(controlKey({ code: 'Digit1', key: '&' })).toBe('1');
+  expect(controlKey({ code: 'Digit3', key: '"' })).toBe('3');
   expect(controlKey({ code: 'KeyE', key: 'E' })).toBe('e');
   expect(controlKey({ code: 'ArrowUp', key: 'ArrowUp' })).toBe('arrowup');
 });

@@ -55,7 +55,8 @@ test('la batterie se vide en roulant et avec la lampe, puis bloque déplacements
   expect(world.player).toEqual(where);
   expect(world.apply({ type: 'lamp' })).toBe(false);
   const snapshot = world.snapshot();
-  expect(snapshot.body).toEqual({ head: 0, lamp: false, charge: 0, aim: [0, 0, 0] });
+  // Folded into the compact tank on the way down (5 %, greg 2026-12-11).
+  expect(snapshot.body).toEqual({ head: -0.1, lamp: false, charge: 0, aim: [0, 0, 0], mode: 'compact' });
   expect(World.restore(room, snapshot)?.body.empty).toBe(true);
   expect(World.restore(room, { ...snapshot, body: { head: 0, lamp: false, charge: null } })).toBeUndefined();
   expect(new World(shell).body.charge).toBeNull();
@@ -80,31 +81,86 @@ test('la jauge se redessine quand la lampe vide la batterie à l’arrêt', () =
   expect(world.revision).toBeGreaterThan(revision);
 });
 
-test('puissance de la lampe (GR-10) : la forte vide la batterie plus vite, la faible moins, l’état se sauvegarde', () => {
-  const drain = (power?: 0 | 1 | 2) => {
-    const world = new World({ ...shell, spawn: [0, 0, 1.5], battery: { capacity: 100, lampPerSecond: 1 } });
-    if (power !== undefined) expect(world.apply({ type: 'lamp-power', power })).toBe(true);
-    world.apply({ type: 'lamp' });
-    for (let i = 0; i < 30; i++) world.drive(0, 0, 1 / 30);
-    return { spent: 100 - world.body.charge!, world };
-  };
-  const normal = drain().spent;
-  expect(normal).toBeCloseTo(1, 1);
-  expect(drain(0).spent).toBeCloseTo(normal * LAMP_POWERS[0].use, 3);
-  const strong = drain(2);
-  expect(strong.spent).toBeCloseTo(normal * LAMP_POWERS[2].use, 3);
-  // Changing the power costs no action; it is part of the saved state.
-  const snapshot = strong.world.snapshot();
-  expect(snapshot.body.lampPower).toBe(2);
-  const again = World.restore({ ...shell, spawn: [0, 0, 1.5], battery: { capacity: 100, lampPerSecond: 1 } }, JSON.parse(JSON.stringify(snapshot)))!;
-  expect(again.body.lampPower).toBe(2);
-  expect(again.apply({ type: 'lamp-power', power: 3 as 0 })).toBe(false);
+const lampRoom = () => ({ ...shell, spawn: [0, 0, 1.5] as [number, number, number], battery: { capacity: 1000, lampPerSecond: 1 } });
+const run = (world: World, seconds: number) => { for (let i = 0; i < Math.round(seconds * 30); i++) world.drive(0, 0, 1 / 30); };
+
+test('lampe (HJ-1) : 4 m par défaut, le boost porte à 8 m et 10 s de boost coûtent 1 min de lampe normale', () => {
+  const normal = new World(lampRoom());
+  normal.apply({ type: 'lamp' });
+  run(normal, 1);
+  expect(1000 - normal.body.charge!).toBeCloseTo(1, 1);
+  const boost = new World(lampRoom());
+  // The boost lights the lamp by itself.
+  expect(boost.apply({ type: 'lamp-power', power: 1 })).toBe(true);
+  expect(boost.body.lamp).toBe(true);
+  run(boost, 9.9);
+  const sixty = new World(lampRoom());
+  sixty.apply({ type: 'lamp' });
+  run(sixty, 59.4);
+  expect(1000 - boost.body.charge!).toBeCloseTo(1000 - sixty.body.charge!, 1);
+  const at = (power: 0 | 1) => robotLampEmitter([0, 0, 0], 0, 0, [0, 0, 0], 0, power).range;
+  expect([at(0), at(1)]).toEqual([4, 8]);
+  expect(at(1)).toBe(ROBOT_LAMP.range);
+  expect(LAMP_POWERS[1].use / LAMP_POWERS[0].use).toBe(6);
 });
 
-test('puissance de la lampe (GR-10) : la portée suit la puissance', () => {
-  const at = (power: 0 | 1 | 2) => robotLampEmitter([0, 0, 0], 0, 0, [0, 0, 0], 0, power).range;
-  expect([at(0), at(1), at(2)]).toEqual(LAMP_POWERS.map(item => item.range));
-  expect(at(0)).toBeLessThan(at(1));
-  expect(at(2)).toBeGreaterThan(at(1));
-  expect(at(1)).toBe(ROBOT_LAMP.range);
+test('lampe (HJ-1) : au bout de 10 s de boost elle surchauffe, s’éteint et ne se rallume qu’une fois refroidie', () => {
+  const world = new World(lampRoom());
+  world.apply({ type: 'lamp-power', power: 1 });
+  run(world, 9.5);
+  expect(world.body.lamp).toBe(true);
+  run(world, 0.6);
+  expect(world.body.lamp).toBe(false);
+  expect(world.body.overheated).toBe(true);
+  expect(world.body.lampPower).toBe(0);
+  expect(world.apply({ type: 'lamp' })).toBe(false);
+  expect(world.apply({ type: 'lamp-power', power: 1 })).toBe(false);
+  // Saved and restored while cooling: still overheated.
+  const again = World.restore(lampRoom(), JSON.parse(JSON.stringify(world.snapshot())))!;
+  expect(again.body.overheated).toBe(true);
+  run(world, 14.5);
+  expect(world.apply({ type: 'lamp' })).toBe(false);
+  run(world, 0.6);
+  expect(world.body.overheated).toBe(false);
+  expect(world.apply({ type: 'lamp' })).toBe(true);
+  expect(world.body.lamp).toBe(true);
+});
+
+test('lampe (HJ-1) : après un boost, elle refroidit 2,5 fois plus lentement allumée à 4 m qu’éteinte ; le boost suivant dure moins', () => {
+  const world = new World(lampRoom());
+  world.apply({ type: 'lamp-power', power: 1 });
+  run(world, 6);
+  expect(world.apply({ type: 'lamp-power', power: 0 })).toBe(true);
+  expect(world.body.lamp).toBe(true);
+  run(world, 5);
+  expect(world.body.lampHeat).toBeCloseTo(4, 1);
+  const off = new World(lampRoom());
+  off.apply({ type: 'lamp-power', power: 1 });
+  run(off, 6);
+  off.apply({ type: 'lamp' });
+  expect(off.body.lamp).toBe(false);
+  run(off, 2);
+  expect(off.body.lampHeat).toBeCloseTo(4, 1);
+  world.apply({ type: 'lamp-power', power: 1 });
+  run(world, 5.5);
+  expect(world.body.lamp).toBe(true);
+  run(world, 0.7);
+  expect(world.body.overheated).toBe(true);
+  // F switches it off and ends the boost; an old save in « forte » (2) restores as normal.
+  const old = World.restore(lampRoom(), { ...JSON.parse(JSON.stringify(new World(lampRoom()).snapshot())), body: { head: 0, lamp: true, charge: 1000, lampPower: 2 } })!;
+  expect(old.body.lampPower).toBe(0);
+  expect(old.apply({ type: 'lamp-power', power: 3 as 0 })).toBe(false);
+});
+
+test('batterie à 5 % (greg, 2026-12-11) : R-01 se replie en tank compact et ne peut plus se redresser avant de recharger', () => {
+  const world = new World({ ...shell, spawn: [0, 0, 1.5], battery: { capacity: 100, perMetre: 0, perRadian: 0, lampPerSecond: 1, perAction: 0, idlePerSecond: 0 },
+    settings: { robotModes: { allowed: ['tall', 'humanoid'], start: 'tall' } } });
+  world.apply({ type: 'lamp' });
+  run(world, 90);
+  expect(world.body.mode).toBe('tall');
+  run(world, 6);
+  expect(world.body.level).toBeLessThanOrEqual(0.05);
+  expect(world.body.mode).toBe('compact');
+  expect(world.modeRefusal('tall')).toBe('battery');
+  expect(world.apply({ type: 'mode', mode: 'tall' })).toBe(false);
 });

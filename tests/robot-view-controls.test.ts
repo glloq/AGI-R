@@ -29,15 +29,24 @@ describe('commandes de la vue robot selon le niveau (docs/69)', () => {
   });
 });
 
-describe('touches PC dans les coins de la vue robot (docs/69)', () => {
-  const labels = (hints: readonly { label: string }[]) => hints.map(hint => hint.label);
-  it('à gauche rouler et regarder, à droite les actions que le niveau permet', () => {
-    const all = keyHints({ modes: true, neck: true, turn: true, lean: true, photo: true, can: () => true });
-    expect(labels(all.left)).toEqual(['Rouler', 'Vue extérieure', 'Mode du robot · clic molette : compact', 'Monter, baisser la tête', 'Tourner la tête', 'Pencher la tête']);
-    expect(labels(all.right)).toEqual(['Photo', 'Saisir', 'Tourner l’objet', 'Lampe', 'Puissance de la lampe', 'Zoom · molette', 'Projecteur', 'Carnet']);
-    // Compact tank of a level without photo: no mode, no neck, no turn; the projector waits for a photo.
-    const bare = keyHints({ modes: false, neck: false, turn: false, lean: false, photo: false, can: id => id === 'projector' || id === 'lamp' });
-    expect(labels(bare.left)).toEqual(['Rouler', 'Vue extérieure']);
-    expect(labels(bare.right)).toEqual(['Lampe', 'Puissance de la lampe']);
+describe('touches PC dans les coins de la vue robot (docs/69, clavier HJ-3)', () => {
+  const caps = (hints: readonly { key: string; label: string }[]) => hints.map(hint => `${hint.key} ${hint.label}`);
+  it('à gauche forme, vue et conduite à leur place sur le clavier, à droite les actions que le niveau permet', () => {
+    const all = keyHints({ modes: ['compact', 'tall', 'humanoid'], neck: true, turn: true, lean: true, photo: true, can: () => true });
+    expect(caps(all.left)).toEqual(['1 Compact', '2 Tank', '3 Humain', 'A Vue', 'Z Avancer', 'E Photo', 'Q Gauche', 'S Reculer', 'D Droite']);
+    expect(caps(all.right)).toEqual(['R ↺ objet', 'T ↻ objet', 'G Saisir', 'F Lampe', 'H Tête ↑', 'B Tête ↓', 'V Tête ←', 'N Tête →']);
+    expect(all.notes).toEqual(['P : projeter', 'M : carnet', 'F maintenu : boost', '+ − ou molette : zoom (curseur à droite)']);
+    // Z above S, 1 above A and Z, A left of Z: the keyboard's own places.
+    const at = (key: string) => all.left.find(hint => hint.key === key)!;
+    expect([at('Z').row, at('S').row, at('1').row]).toEqual([1, 2, 0]);
+    expect(at('Z').col).toBeLessThan(at('S').col);
+    expect(at('A').col).toBeLessThan(at('Z').col);
+    // Compact tank of a level without lamp nor photo: no mode key, no neck, no turn, no lamp key.
+    const bare = keyHints({ modes: ['compact'], neck: false, turn: false, lean: false, photo: false, can: id => id === 'projector' });
+    expect(caps(bare.left)).toEqual(['A Vue', 'Z Avancer', 'Q Gauche', 'S Reculer', 'D Droite']);
+    expect(bare.right).toEqual([]);
+    expect(bare.notes).toEqual([]);
+    // Two modes: only their keys.
+    expect(caps(keyHints({ modes: ['compact', 'tall'], neck: true, turn: true, lean: false, photo: false, can: () => false }).left).slice(0, 2)).toEqual(['1 Compact', '2 Tank']);
   });
 });
