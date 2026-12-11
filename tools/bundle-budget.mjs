@@ -59,10 +59,14 @@ const DIST = 'dist';
  *   their schema and their save; 400.2 measured).
  * 401 → 402: lot AF-3 (docs/77), paper and poster layouts painted in the shared atlas, two more
  *   system fonts (401.3 measured; greg 2026-12-10: the game may grow while his old PC keeps up).
- * 402 → 403: lots MS-1 and MS-2 (docs/78), floor, wall and ceiling presets with their settings, two
- *   procedural materials (402.3 measured; greg 2026-12-11 chose to raise the ceiling).
+ * 402 → 403: lot P-2b (docs/73, greg answers 210–212), speed and wait at each point, objects
+ *   carried by a moving platform, on top of the posters' common atlas of main (402.5 measured after AF-3 and AF-4).
+ * 403 → 404: lot P-3 (docs/73, greg answers 131, 133), traps that fall and come back, holes into
+ *   the dark drawn black, the fall back to the last safe place (403.7 measured).
+ * 404 → 405: lots MS-1 and MS-2 (docs/78), floor, wall and ceiling presets with their settings, two
+ *   procedural materials (+0.5 ko, 404.2 measured; greg 2026-12-11 chose to raise the ceiling for them).
  */
-export const GAME_BUDGET = { target: 350, ceiling: 403 };
+export const GAME_BUDGET = { target: 350, ceiling: 405 };
 
 const gz = path => gzipSync(readFileSync(path), { level: 9 }).byteLength;
 const kb = bytes => Math.round(bytes / 102.4) / 10;

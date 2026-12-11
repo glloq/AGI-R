@@ -41,7 +41,9 @@ import { BASE_FLOOR, groundAt, isSlope, STEP_HEIGHT, stairSteps, surfaceUnder } 
 /** Lab debug layers (colliders, lights, zones, optics): their module loads when one is first ticked. */
 type DebugModule = typeof import('./debug-layers');
 /** Volumes that only the editor shows: trigger zones and hidden teleports. */
-const volume = (entity: Entity) => entity.mechanism?.type === 'zone' || entity.mechanism?.type === 'teleport';
+const volume = (entity: Entity) => (entity.mechanism?.type === 'zone' && !entity.mechanism.pit) || entity.mechanism?.type === 'teleport';
+/** A hole into the dark (lot P-3): drawn in play too, a black floor just above the ground. */
+const pitOf = (entity: Entity) => entity.mechanism?.type === 'zone' && entity.mechanism.pit === true;
 const NO_DEBUG: DebugLayers = { colliders: false, lights: false, zones: false, optics: false, physics: false };
 import { TransformGizmo } from './transform-gizmo';
 import { orbitLook, placeOrbit, roomInterior, type Interior, type Orbit } from '../runtime/orbit-camera';
@@ -1479,6 +1481,31 @@ export class View {
       return false;
     }
     this.bindingDirty = true;
+    if (pitOf(entity)) {
+      // A hole into the dark (lot P-3): a black floor 3 mm above its bottom, unlit, one draw call;
+      // the editor adds the edges of its volume.
+      const [w, h, d] = entity.size;
+      const plane = new T.PlaneGeometry(w, d);
+      plane.rotateX(-Math.PI / 2);
+      plane.translate(0, -h / 2 + 0.003, 0);
+      const black = new T.MeshBasicMaterial({ color: 0x000000 });
+      this.zoneResources.push(plane, black);
+      const pit = new T.Group();
+      pit.name = entity.id;
+      pit.add(new T.Mesh(plane, black));
+      if (this.editable) {
+        const box = new T.BoxGeometry(w, h, d);
+        const edges = new T.EdgesGeometry(box);
+        box.dispose();
+        const line = new T.LineBasicMaterial({ color: 0x4cd9ff });
+        this.zoneResources.push(edges, line);
+        pit.add(new T.LineSegments(edges, line));
+      }
+      pit.position.set(...entity.position);
+      this.dynamic.push({ entity, object: pit });
+      this.scene.add(pit);
+      return true;
+    }
     if (volume(entity)) {
       // Trigger volumes and hidden teleports (PL-11) are invisible in play; the editor shows a
       // translucent box with its edges (purple for a teleport).

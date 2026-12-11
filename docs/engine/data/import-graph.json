@@ -1,10 +1,10 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 577,
- "lines": 139025,
+ "modules": 578,
+ "lines": 140563,
  "edges": {
-  "static": 1818,
-  "type": 593,
+  "static": 1826,
+  "type": 595,
   "dynamic": 168
  },
  "folders": [
@@ -15,8 +15,8 @@
   },
   {
    "folder": "apps",
-   "modules": 166,
-   "lines": 50234
+   "modules": 167,
+   "lines": 50993
   },
   {
    "folder": "audio",
@@ -26,7 +26,7 @@
   {
    "folder": "content",
    "modules": 181,
-   "lines": 36481
+   "lines": 36793
   },
   {
    "folder": "core",
@@ -46,12 +46,12 @@
   {
    "folder": "rendering",
    "modules": 112,
-   "lines": 29684
+   "lines": 29975
   },
   {
    "folder": "runtime",
    "modules": 65,
-   "lines": 15794
+   "lines": 15970
   }
  ],
  "folderEdges": [
@@ -79,8 +79,8 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 433,
-   "type": 114,
+   "static": 436,
+   "type": 115,
    "dynamic": 14
   },
   {
@@ -114,7 +114,7 @@
   {
    "from": "apps",
    "to": "runtime",
-   "static": 67,
+   "static": 68,
    "type": 30,
    "dynamic": 1
   },
@@ -164,7 +164,7 @@
    "from": "rendering",
    "to": "content",
    "static": 65,
-   "type": 74,
+   "type": 75,
    "dynamic": 0
   },
   {
@@ -215,7 +215,7 @@
  "largest": [
   {
    "file": "runtime/world.ts",
-   "lines": 3352,
+   "lines": 3477,
    "fanOut": 53,
    "fanIn": 6
   },
@@ -227,13 +227,19 @@
   },
   {
    "file": "rendering/view.ts",
-   "lines": 2131,
+   "lines": 2180,
    "fanOut": 56,
    "fanIn": 1
   },
   {
+   "file": "apps/sandbox-editor.ts",
+   "lines": 1913,
+   "fanOut": 38,
+   "fanIn": 1
+  },
+  {
    "file": "apps/session.ts",
-   "lines": 1831,
+   "lines": 1905,
    "fanOut": 53,
    "fanIn": 6
   },
@@ -244,15 +250,21 @@
    "fanIn": 1
   },
   {
-   "file": "apps/sandbox-editor.ts",
-   "lines": 1800,
-   "fanOut": 38,
-   "fanIn": 1
-  },
-  {
    "file": "apps/automation-editor/reactions-panel.ts",
    "lines": 1667,
    "fanOut": 24,
+   "fanIn": 1
+  },
+  {
+   "file": "content/room.ts",
+   "lines": 1614,
+   "fanOut": 22,
+   "fanIn": 55
+  },
+  {
+   "file": "apps/object-panel.ts",
+   "lines": 1612,
+   "fanOut": 31,
    "fanIn": 1
   },
   {
@@ -260,18 +272,6 @@
    "lines": 1596,
    "fanOut": 32,
    "fanIn": 1
-  },
-  {
-   "file": "apps/object-panel.ts",
-   "lines": 1564,
-   "fanOut": 30,
-   "fanIn": 1
-  },
-  {
-   "file": "content/room.ts",
-   "lines": 1550,
-   "fanOut": 22,
-   "fanIn": 55
   },
   {
    "file": "content/floor-plan.ts",
@@ -299,7 +299,7 @@
   },
   {
    "file": "apps/mesh-editor/viewport.ts",
-   "lines": 1192,
+   "lines": 1195,
    "fanOut": 12,
    "fanIn": 1
   },
@@ -346,16 +346,16 @@
    "fanIn": 1
   },
   {
+   "file": "content/room-migrations.ts",
+   "lines": 891,
+   "fanOut": 4,
+   "fanIn": 17
+  },
+  {
    "file": "apps/animation-editor/gesture-pane.ts",
    "lines": 877,
    "fanOut": 18,
    "fanIn": 1
-  },
-  {
-   "file": "content/room-migrations.ts",
-   "lines": 871,
-   "fanOut": 4,
-   "fanIn": 17
   },
   {
    "file": "apps/mesh-editor/index.ts",
@@ -371,7 +371,7 @@
   },
   {
    "file": "apps/dom.ts",
-   "fanIn": 34
+   "fanIn": 35
   },
   {
    "file": "rendering/kit/mesher.ts",
@@ -599,7 +599,7 @@
  "reach": {
   "game": {
    "modules": 200,
-   "lines": 37220,
+   "lines": 37828,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -806,7 +806,7 @@
   },
   "player": {
    "modules": 204,
-   "lines": 40764,
+   "lines": 41397,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1017,7 +1017,7 @@
   },
   "lab": {
    "modules": 215,
-   "lines": 43179,
+   "lines": 43839,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1239,7 +1239,7 @@
   },
   "studio2d": {
    "modules": 88,
-   "lines": 18310,
+   "lines": 18618,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1334,7 +1334,7 @@
   },
   "benchmark": {
    "modules": 184,
-   "lines": 35837,
+   "lines": 36445,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1525,7 +1525,7 @@
   },
   "session": {
    "modules": 180,
-   "lines": 35248,
+   "lines": 35856,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -4284,19 +4284,7 @@
      "kind": "static"
     },
     {
-     "to": "content/level-settings.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/capability-catalog.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/robot-modes.ts",
-     "kind": "static"
-    },
-    {
-     "to": "apps/capability-sprite.ts",
+     "to": "apps/robot-settings.ts",
      "kind": "static"
     },
     {
@@ -5264,6 +5252,10 @@
      "kind": "type"
     },
     {
+     "to": "apps/robot-settings.ts",
+     "kind": "static"
+    },
+    {
      "to": "runtime/push-blocks.ts",
      "kind": "static"
     },
@@ -5477,6 +5469,10 @@
     },
     {
      "to": "content/wiring-rules.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/route-clips.ts",
      "kind": "static"
     },
     {
@@ -5789,6 +5785,43 @@
     },
     {
      "to": "apps/capability-sprite.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/robot-settings.ts",
+   "imports": [
+    {
+     "to": "content/level-settings.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/capability-catalog.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/robot-modes.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/capsule.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/pieces.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/capability-sprite.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/dom.ts",
      "kind": "static"
     }
    ]
@@ -6978,6 +7011,14 @@
     },
     {
      "to": "runtime/editor-pick.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/robot.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/robot-settings.ts",
      "kind": "static"
     },
     {
@@ -13017,6 +13058,10 @@
    "imports": [
     {
      "to": "content/surface-materials.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room.ts",
      "kind": "type"
     }
    ]
