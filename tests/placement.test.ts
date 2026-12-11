@@ -105,7 +105,7 @@ test('aligne, répartit, pose sur la surface dessous et colle à la paroi la plu
   expect(arrange(clash, ['p', 'q'], 'centre-x').reason).toMatch(/chevaucherait/);
 });
 
-test('AF-1 : une affiche déplacée glisse d’un mur à l’autre, tournée vers la pièce, et reste debout', () => {
+test('AF-1 : une affiche déplacée glisse d’un mur à l’autre, tournée vers la pièce, et se couche au sol', () => {
   const poster = placeOn(room, createPiece(room, 'poster'), surfaceHit(room, [0, 1.3, 0], [0, 0, -1])!, 'wall', 0.05).entity;
   expect(poster.mechanism?.type === 'decal' && poster.mechanism.facing).toBe('+z');
   expect(slidesOnSurfaces(poster)).toBe(true);
@@ -123,17 +123,23 @@ test('AF-1 : une affiche déplacée glisse d’un mur à l’autre, tournée ver
   expect(along.valid).toBe(true);
   expect(along.entity.position[0]).toBeCloseTo(0.6, 6);
   expect(along.entity.position[1]).toBeCloseTo(1, 6);
-  // An upright poster does not fall onto the floor.
+  // Onto the floor (answer 240): it lies flat, its picture keeps its size.
   const floor = slideOn(withPoster, poster, surfaceHit(room, [0, 1, 0], [0, -1, 0])!, 0.05);
-  expect(floor.valid).toBe(false);
-  expect(floor.reason).toMatch(/parois verticales/);
+  expect(floor.valid).toBe(true);
+  expect(floor.entity.mechanism?.type === 'decal' && floor.entity.mechanism.facing).toBe('+y');
+  expect(floor.entity.size).toEqual([0.6, 0.01, 0.85]);
+  expect(roomSchema.safeParse({ ...room, entities: [...room.entities, floor.entity] }).success).toBe(true);
 });
 
-test('AF-1 : un affichage couché glisse du sol au plafond et reste couché', () => {
+test('AF-1 : un affichage couché glisse du sol au plafond, puis remonte au mur', () => {
   const marking = placeOn(room, createPiece(room, 'decal'), surfaceHit(room, [0, 1, 0], [0, -1, 0])!, 'any', 0.05).entity;
   expect(marking.mechanism?.type === 'decal' && marking.mechanism.facing).toBe('+y');
   const ceiling = slideOn(room, marking, surfaceHit(room, [-1.2, 1, 1.2], [0, 1, 0])!, 0.05);
   expect(ceiling.valid).toBe(true);
   expect(ceiling.entity.mechanism?.type === 'decal' && ceiling.entity.mechanism.facing).toBe('-y');
-  expect(slideOn(room, marking, surfaceHit(room, [0, 1, 0], [0, 0, -1])!, 0.05).valid).toBe(false);
+  // And back up onto a wall, upright, facing the room.
+  const wall = slideOn(room, marking, surfaceHit(room, [0, 1, 0], [1, 0, 0])!, 0.05);
+  expect(wall.valid).toBe(true);
+  expect(wall.entity.mechanism?.type === 'decal' && wall.entity.mechanism.facing).toBe('-x');
+  expect(wall.entity.size).toEqual([0.01, 0.4, 0.4]);
 });

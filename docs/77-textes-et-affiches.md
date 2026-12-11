@@ -52,6 +52,15 @@ fusionne avec l'accord de greg.
 
 ## 4. Questions (240 à 259)
 
+Réponses de greg (2026-12-11, 13 h 44) : **240** passe librement du mur au sol (fait dans AF-1) ;
+**241** polices du système ; **242** tous les fonds listés, et un remplissage paramétrique :
+adapter l'objet aux proportions de l'image, ou choisir la partie de l'image montrée sur la
+surface, aussi pour habiller un asset quelconque (à voir avec les assemblages de Meshs) ;
+**243** les deux plaques de bureau (chevalet recto-verso et plaque inclinée sur socle) ; **244**
+les deux (recto-verso indépendants ou même contenu) ; **245** pupitre incliné sur pied fin.
+
+Questions posées :
+
 - **240** Déplacer une affiche murale : elle reste sur les parois verticales (murs, flancs, portes) et
   une affiche couchée reste couchée (sol, dessus de meuble, plafond). *Recommandé.* Autre choix :
   elle passe librement du mur au sol.
