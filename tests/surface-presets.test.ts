@@ -34,7 +34,7 @@ test('le plan garde les réglages du sol et les donne à la dalle', () => {
   expect(slab.surface).toEqual({ material: 'resin', tint: '#a0b0c0', rotation: 90, roughness: 0.2, metalness: 0.4, emission: 0.1, scale: 1.5 });
 });
 
-test('migration v94 : les sols des pièces prennent leur preset, le reste ne bouge pas', () => {
+test('migration v95 : les sols des pièces prennent leur preset, le reste ne bouge pas', () => {
   const plan = singleRoomPlan();
   const room = floorPlanRoom({ ...plan, rooms: [{ ...plan.rooms[0]!, floor: { material: 'linoleum', tint: '#778899' }, walls: { material: 'brick' } }] }, 'mig', 'Migration');
   const old = { ...room, schemaVersion: 93 };
@@ -83,7 +83,7 @@ test('murs (13, dont le béton banché) et plafonds (8) : leurs listes, et le re
   expect(presetMaterial('ceiling', 'tiles')).toBe('ceiling-tiles');
 });
 
-test('migration v94 : murs et plafonds des pièces vers leur preset, faces comprises ; les conduits gardent leur habillage', () => {
+test('migration v95 : murs et plafonds des pièces vers leur preset, faces comprises ; les conduits gardent leur habillage', () => {
   const plan = singleRoomPlan();
   const room = floorPlanRoom({ ...plan, rooms: [{ ...plan.rooms[0]!, walls: { material: 'marble', tint: '#ddeeff' }, ceiling: { material: 'tiles' } }] }, 'mig', 'Migration');
   const upgraded = roomSchema.parse({ ...room, schemaVersion: 93 });
