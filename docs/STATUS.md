@@ -9,6 +9,7 @@
 - `tests/doc-numbers.test.ts` : pas de numéro en double dans `docs/`, `docs/adr/`, `docs/engine/` (38 et 61 déjà doublés, tolérés).
 - AGENTS.md, partie « Travail en parallèle sans conflits » : numéros réservés par le coordinateur, plus de montée de version du schéma pour un champ optionnel, fusion de main chaque matin en local.
 - **Tests** : typecheck, lint, `npm test` complet (313 fichiers, 3 889 réussis, 2 ignorés). Aucun code du jeu ni du Lab touché : pas de suite navigateur.
+
 ## Lot OU-2 : « En mouvement » dans le Catalogue (2026-12-11, réponse 305)
 
 - Troisième partie du Catalogue, après Objets et Assemblages : tout ce qui bouge une fois placé, seul ou sur commande, lu dans les mécanismes que crée chaque entrée (`content/moving-catalog.ts`, aucune liste tenue à la main). Sections : Portes, trappes et coulisses (26) ; Portes prêtes (assemblages) (20) ; Ascenseurs et plateformes ; Machines et bras (convoyeur, cellule robotisée). Les énigmes de porte et l'optique restent dans « Assemblages » seulement (leur porte est le prix d'une logique).
