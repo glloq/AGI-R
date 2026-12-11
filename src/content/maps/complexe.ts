@@ -542,7 +542,10 @@ export function complexeRoom(): Room {
   // Énigmes), turned to face the room, against the south wall of ZIA's room. A click chooses it
   // whole: « Assemblage » in the inspector, the course and duration of its door, « Essayer »
   // (OU-3b) and « Meshs ». The block pushed 50 cm south onto the plate lifts the door.
-  const gated = insertPrefab(built, 'weighted-gate', [-3.6, UP, 3.2], turnedPrefab(prefabLibrary['weighted-gate']!));
+  // Its block is a cable reel: a model of its own (the boiler room's crate stays the only one of its
+  // model, « Ouvrir dans Meshs » opens it without asking « Cet objet seul / Tous »).
+  const placed = insertPrefab(built, 'weighted-gate', [-3.6, UP, 3.2], turnedPrefab(prefabLibrary['weighted-gate']!));
+  const gated = { ...placed, entities: placed.entities.map(entity => entity.id === 'weighted-gate-1-block' ? { ...entity, label: 'Touret à pousser', model: 'cable-reel' as const } : entity) };
   const ambiances = setAmbiance(setAmbiance(gated, 'plan-lamp-couloir-2', preset('neon'), 'always'), 'plan-lamp-chaufferie-1', preset('emergency'), 'always');
   // The airlock door sounds heavier: a variant of the level on its opening and closing (SO-7).
   const airlock = { 'door-open': 'son-sas-hydraulique', 'door-close': 'son-sas-hydraulique' } as const;
