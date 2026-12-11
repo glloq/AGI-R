@@ -1,7 +1,7 @@
 // Lot AF-2 (docs/77) : les textes, symboles et feuilles simples sont peints une fois dans l'atlas
 // commun des affiches et dessinés avec elles en un seul lot, au lieu d'un dessin chacun.
 import { expect, test, type Browser } from '@playwright/test';
-import { fixtureRoom, openTestRoom } from './helpers';
+import { fixtureRoom, openTestRoom, selectEntity } from './helpers';
 
 /** Eight displays round the robot's start (two per wall): texts, symbols and papers. */
 export function displaysRoom(clue: boolean) {
@@ -47,4 +47,25 @@ test('textes, symboles et feuilles : un seul lot depuis l’atlas des affiches, 
   // The same displays as clues: each keeps its own picture and draw (never merged, never reduced).
   const clues = await drawCalls(browser, true);
   expect(atlas).toBeLessThan(clues);
+});
+
+test('AF-3 : affiche à bandeau du catalogue, sa mise en page et les polices du système se choisissent dans l’inspecteur', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/cables-et-tuyaux'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('button', { name: 'Indices', exact: true }).click();
+  await left.locator('summary', { hasText: /^Indices/ }).first().click();
+  await left.locator('[data-catalog-item="poster-banner"]').first().click();
+  await expect(view).toHaveAttribute('data-edit-selection', /^poster-banner-/);
+  const id = (await view.getAttribute('data-edit-selection'))!;
+  const style = page.locator('[data-decal-style]');
+  await expect(style).toHaveValue('banner');
+  await expect(style.locator('option')).toHaveCount(8);
+  await style.selectOption('alert');
+  // Chosen again: the room kept the new layout.
+  await selectEntity(page, '');
+  await selectEntity(page, id);
+  await expect(page.locator('[data-decal-style]')).toHaveValue('alert');
+  await expect(page.locator('[data-text-font] option')).toHaveText(['Sans empattement', 'Avec empattement', 'Machine à écrire', 'Étroite (panneaux)', 'Manuscrite']);
 });

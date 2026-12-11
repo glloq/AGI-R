@@ -1,4 +1,4 @@
-import type { Entity, Mechanism } from '../content/room';
+import type { DOCUMENT_STYLES, Entity, Mechanism, TEXT_FONTS } from '../content/room';
 import { refitColliders } from './collision-geometry';
 import { artworkIds, artworkNames, faces, finishDefaults, markingSymbols, surfaceMaterials, type Face } from '../content/surface-materials';
 import { faceFrame, faceSurface, largestFace } from '../rendering/surfaces/geometry';
@@ -276,7 +276,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
   function readTextStyle() {
     const size = Math.min(1, Math.max(0.2, textSize.valueAsNumber / 100));
     const style = {
-      font: textFont.value as 'sans' | 'serif' | 'mono', bold: textBold.checked, align: textAlign.value as 'left' | 'center' | 'right',
+      font: textFont.value as (typeof TEXT_FONTS)[number], bold: textBold.checked, align: textAlign.value as 'left' | 'center' | 'right',
       ...(size < 1 ? { size } : {}), ...(textPlate.checked ? { background: textBackground.value } : {}),
     };
     const plain = style.font === 'sans' && style.bold && style.align === 'center' && size >= 1 && !textPlate.checked;
@@ -459,7 +459,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
           frame: kind === 'artwork' ? frame.value as 'none' : 'none',
           document: kind === 'document' ? {
             title: docTitle.value.trim() || 'Note', lines: docLines.value.split('\n').slice(0, 12).map(line => line.slice(0, 60)),
-            ...(docStyle.value === 'panel' ? { style: 'panel' as const } : {}),
+            ...(docStyle.value !== 'note' ? { style: docStyle.value as (typeof DOCUMENT_STYLES)[number] } : {}),
           } : undefined,
           clue: clue.checked,
           reveal: reveal.value as 'always' | 'robot-lamp' | 'light',

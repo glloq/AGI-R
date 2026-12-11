@@ -67,6 +67,18 @@ const pieces = {
     mechanism: { type: 'decal', facing: '+z', content: 'text', text: 'SALLE DES MACHINES', textStyle: { font: 'sans', bold: true, align: 'center', background: '#2f74d0' }, frame: 'none', clue: false, reveal: 'always' } },
   'post-it': { label: 'Post-it', solid: false, size: [0.08, 0.08, 0.005], y: 1.1, color: '#2a2a2a',
     mechanism: { type: 'decal', facing: '+z', content: 'text', text: 'mdp :\n0451', textStyle: { font: 'mono', bold: false, align: 'left', background: '#f4e285' }, frame: 'none', clue: true, reveal: 'always' } },
+  // An A4 sheet and posters laid out from a title and lines (lot AF-3, docs/77): drawn in the
+  // posters' shared atlas, so they cost no draw call once fixed.
+  'sheet-a4': { label: 'Feuille A4', solid: false, size: [0.21, 0.297, 0.005], y: 1.2,
+    mechanism: { type: 'decal', facing: '+z', content: 'document', document: { title: 'Note de service', lines: ['Merci de laisser', 'cette porte fermée.', '', 'La direction'], style: 'title' }, frame: 'none', clue: false, reveal: 'always' } },
+  'poster-banner': { label: 'Affiche à bandeau', solid: false, size: [0.42, 0.594, 0.005], y: 1.4,
+    mechanism: { type: 'decal', facing: '+z', content: 'document', document: { title: 'ATELIER', lines: ['Horaires : 8 h – 18 h', 'Port des lunettes', 'obligatoire.'], style: 'banner' }, frame: 'none', clue: false, reveal: 'always' } },
+  'poster-boxed': { label: 'Affiche encadrée', solid: false, size: [0.42, 0.594, 0.005], y: 1.4,
+    mechanism: { type: 'decal', facing: '+z', content: 'document', document: { title: 'RÉUNION', lines: ['Jeudi 10 h', 'Salle de ZIA', '', 'Ordre du jour', 'affiché en salle.'], style: 'boxed' }, frame: 'none', clue: false, reveal: 'always' } },
+  'poster-alert': { label: 'Affiche d’alerte', solid: false, size: [0.42, 0.3, 0.005], y: 1.4,
+    mechanism: { type: 'decal', facing: '+z', content: 'document', document: { title: 'ATTENTION', lines: ['Zone sous tension', 'Accès réservé'], style: 'alert' }, frame: 'none', clue: false, reveal: 'always' } },
+  'poster-info': { label: 'Affiche d’information', solid: false, size: [0.42, 0.3, 0.005], y: 1.4,
+    mechanism: { type: 'decal', facing: '+z', content: 'document', document: { title: 'Information', lines: ['Le badge ouvre', 'la porte du sas.'], style: 'info' }, frame: 'none', clue: false, reveal: 'always' } },
   // A screen that shows text (lot CO-2, docs/67): mono green on a dark screen, as the « Écran » style.
   'screen-text': { label: 'Écran à texte', solid: false, size: [0.5, 0.32, 0.01], y: 1.2, color: '#a6ff3a',
     mechanism: { type: 'decal', facing: '+z', content: 'text', text: 'SYSTÈME PRÊT\n> attente du badge_', textStyle: { font: 'mono', bold: false, align: 'left', size: 0.75, background: '#06140a' }, frame: 'metal', clue: false, reveal: 'always' } },
@@ -239,7 +251,8 @@ export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any'
   if (choice === 'ceiling-light') return 'ceiling';
   if (['switch', 'lamp', 'decal', 'spot-light', 'light-sensor', 'document', 'photo', 'lever', 'crank', 'gear', 'timed-button', 'counter', 'selector', 'step-button', 'keypad',
     'receiver', 'facing-sensor', 'security-camera', 'speaker', 'and', 'or', 'xor', 'not', 'latch', 'signal-timer', 'sequence', 'compare', 'sum', 'number-select', 'to-number', 'count', 'game-state'].includes(choice)) return 'any';
-  if (['poster', 'painting', 'plan'].includes(choice) || choice.startsWith('poster:')) return 'wall';
+  if (['poster', 'painting', 'plan', 'poster-banner', 'poster-boxed', 'poster-alert', 'poster-info'].includes(choice) || choice.startsWith('poster:')) return 'wall';
+  if (choice === 'sheet-a4') return 'any';
   if (choice.startsWith('zia:')) return pieceMount(`kit:${choice.slice(4)}`);
   if (['kit:vent', 'kit:keypad', 'kit:sign', 'kit:fan', 'kit:ladder', 'kit:valve', 'kit:whiteboard', 'kit:clock', 'kit:corkboard',
     'kit:time-clock', 'kit:timecard-rack', 'kit:key-cabinet', 'kit:pressure-gauge', 'kit:wall-ac', 'kit:emergency-stop',
