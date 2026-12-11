@@ -85,7 +85,7 @@ export function routeClip(entity: string, route: Route): AnimationClip {
 
 /** A trap platform (v97, lot P-3): falls under R-01 after `after` seconds, or while `on` says yes. */
 export interface Trap {
-  readonly kind: 'collapse' | 'signal';
+  readonly kind: 'collapse' | 'signal' | 'appear';
   readonly after: number;
   readonly back: number;
   readonly on?: string | undefined;
@@ -102,7 +102,8 @@ export const TRAP_DEPTH = 3;
  * The clip of a trap: it shakes (1,5 cm sideways), then falls `TRAP_DEPTH` metres, faster and
  * faster, and is hidden once down. Played forward to fall and backward to come back (`follow`).
  */
-export function trapClip(entity: string): AnimationClip {
+export function trapClip(entity: string, kind: Trap['kind'] = 'collapse'): AnimationClip {
+  if (kind === 'appear') return appearClip(entity);
   const shake = TRAP_SHAKE / 4;
   const keys = [
     { t: 0, v: [0, 0, 0] }, { t: shake, v: [0.015, 0, 0] }, { t: 2 * shake, v: [-0.015, 0, 0] }, { t: 3 * shake, v: [0.015, 0, 0] },
@@ -114,6 +115,23 @@ export function trapClip(entity: string): AnimationClip {
     tracks: [
       { id: 'chute', type: 'keys', enabled: true, targets: [entity], property: 'motion.offset', keys },
       { id: 'cache', type: 'keys', enabled: true, targets: [entity], property: 'visible', keys: [{ t: 0, v: true }, { t: round(TRAP_SHAKE + TRAP_DROP), v: false }] },
+    ],
+  };
+}
+
+/**
+ * The clip of a platform that appears on a signal (v101, lot P-3b, greg answer 216): hidden
+ * `TRAP_DEPTH` metres down at its start, it rises to its place, slower and slower. Played forward
+ * while its signal is on, backward (it falls away) when it goes off.
+ */
+function appearClip(entity: string): AnimationClip {
+  const end = round(TRAP_DROP);
+  return {
+    id: trapClipId(entity), label: `Apparition ${entity}`, duration: end, delay: 0, speed: 1,
+    loop: 'none', end: 'hold', autoplay: false, phase: 0, priority: 0,
+    tracks: [
+      { id: 'monte', type: 'keys', enabled: true, targets: [entity], property: 'motion.offset', keys: [{ t: 0, v: [0, -TRAP_DEPTH, 0] }, { t: end, v: [0, 0, 0], ease: 'ease-out' as const }] },
+      { id: 'cache', type: 'keys', enabled: true, targets: [entity], property: 'visible', keys: [{ t: 0, v: false }, { t: 0.01, v: true }] },
     ],
   };
 }
@@ -157,7 +175,7 @@ export function carriedByRoutes(entities: readonly Carried[]): Map<string, strin
 
 /** The clips of every route and trap of the room. */
 export function routeClips(room: RouteRoom): AnimationClip[] {
-  return room.entities.flatMap(entity => entity.route ? [routeClip(entity.id, entity.route)] : entity.trap ? [trapClip(entity.id)] : []);
+  return room.entities.flatMap(entity => entity.route ? [routeClip(entity.id, entity.route)] : entity.trap ? [trapClip(entity.id, entity.trap.kind)] : []);
 }
 
 /** Whether the room has a moving platform or a trap (the animation engine is then needed). */

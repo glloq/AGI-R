@@ -1,7 +1,7 @@
 {
   "format": "agi-r-game",
   "version": 1,
-  "schemaVersion": 97,
+  "schemaVersion": 101,
   "campaign": {
     "id": "complexe-r01-v1",
     "title": "Complexe R-01",
@@ -141,37 +141,37 @@
     {
       "id": "reference",
       "file": "levels/reference.json",
-      "bytes": 6812
+      "bytes": 6813
     },
     {
       "id": "annex",
       "file": "levels/annex.json",
-      "bytes": 3510
+      "bytes": 3511
     },
     {
       "id": "relay-hall",
       "file": "levels/relay-hall.json",
-      "bytes": 9680
+      "bytes": 9681
     },
     {
       "id": "optics-bay",
       "file": "levels/optics-bay.json",
-      "bytes": 10020
+      "bytes": 10021
     },
     {
       "id": "vault",
       "file": "levels/vault.json",
-      "bytes": 8783
+      "bytes": 8784
     },
     {
       "id": "levels",
       "file": "levels/levels.json",
-      "bytes": 5806
+      "bytes": 5807
     },
     {
       "id": "core",
       "file": "levels/core.json",
-      "bytes": 10278
+      "bytes": 10279
     }
   ]
 }

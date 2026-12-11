@@ -91,6 +91,8 @@ export const worldSnapshotSchema = z.strictObject({
   routeWaits: z.optional(z.record(id, z.number().check(z.gte(0), z.lte(30)))),
   /** Trap platforms (v97, lot P-3): fallen or not, and seconds R-01 stood on one or since it fell. */
   traps: z.optional(z.record(id, z.strictObject({ down: z.boolean(), seconds: z.number().check(z.gte(0), z.lte(120)) }))),
+  /** The last checkpoint R-01 went through (v101, lot P-3b). */
+  checkpoint: z.optional(z.strictObject({ position, heading: z.number() })),
   /** Where a fall into a pit sends R-01 back (lot P-3), then the safe place after it. */
   safe: z.optional(z.tuple([z.strictObject({ position, heading: z.number() }), z.strictObject({ position, heading: z.number() })])),
   animations: z.optional(z.strictObject({

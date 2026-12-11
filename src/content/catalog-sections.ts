@@ -54,7 +54,7 @@ export const catalogFamilies: readonly CatalogFamily[] = [
       { id: 'boutons', label: 'Boutons et interrupteurs', items: [group('switch', 'kit:wall-switch', 'kit:emergency-stop'), group('timed-button', 'kit:wall-button', 'kit:door-opener'), 'counter', 'step-button', 'selector'] },
       { id: 'leviers', label: 'Leviers et manivelles', items: ['lever', group('crank', 'kit:padlock-dial'), 'gear', 'kit:padlock-body'] },
       { id: 'claviers', label: 'Claviers, terminaux et consoles', items: [group('terminal', 'kit:digicode'), group('keypad', 'kit:keypad'), 'ai-console'] },
-      { id: 'sol', label: 'Plaques, zones et blocs', items: ['plate', 'weight-plate', 'zone', 'pit', 'push-block', 'lift', 'conveyor'] },
+      { id: 'sol', label: 'Plaques, zones et blocs', items: ['plate', 'weight-plate', 'zone', 'pit', 'checkpoint', 'push-block', 'lift', 'conveyor'] },
       { id: 'capsule', label: 'Départ et recharge de R-01', items: ['capsule', 'capsule-station', 'kit:capsule-crate'] },
       { id: 'capteurs', label: 'Caméras et capteurs', items: ['security-camera', 'kit:camera-bracket', 'facing-sensor', 'kit:badge-reader'] },
       { id: 'annonces', label: 'Haut-parleurs', items: [group('speaker', 'kit:pa-horn', 'kit:ceiling-speaker', 'kit:intercom')] },

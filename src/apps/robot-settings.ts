@@ -388,7 +388,7 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
       return el('label', { className: 'robot-start-choice' }, radio, el('span', {}, el('strong', {}, title), el('small', {}, text)));
     };
     const choices = el('div', { className: 'robot-start-choices', role: 'radiogroup', ariaLabel: 'En cas de chute' },
-      option('checkpoint', 'Reprise au dernier endroit sûr', 'R-01 repart d’où il se tenait sur un sol ferme, une seconde avant.'),
+      option('checkpoint', 'Reprise', 'R-01 repart du dernier « Point de reprise » traversé, sinon d’où il se tenait sur un sol ferme une seconde avant.'),
       option('disconnect', 'Déconnexion', 'R-01 repart du départ du niveau.'));
     return group('fall', 'En cas de chute', choices,
       hint(pits ? `Chute dans un des ${pits} trou(s) noir(s) du niveau.` : 'Aucun trou noir dans le niveau : posez-en un depuis « Plateformes ».'));

@@ -68,6 +68,44 @@ describe('pièges (lot P-3)', () => {
     expect(at(world)[1]).toBeCloseTo(0.06, 2);
   });
 
+  it('point de reprise posé : la chute y ramène R-01 une fois qu’il l’a traversé, et la sauvegarde le garde (P-3b)', () => {
+    const point = { id: 'reprise', label: 'Point de reprise', position: [-2.5, 0.25, 2], size: [0.8, 0.5, 0.8], color: '#35c9b0', solid: false, mechanism: { type: 'zone', checkpoint: true } } as unknown as Entity;
+    const world = new World(room([pit, point]));
+    run(world, 1.2);
+    // Not yet through it: the last safe place.
+    put(world, 1, 0, 1);
+    run(world, 0.1);
+    expect(world.falls).toBe(1);
+    expect(world.player[0]).toBeCloseTo(-1.5, 1);
+    put(world, -2.4, 0, 2.1);
+    run(world, 0.2);
+    put(world, -1.5, 0, 0);
+    run(world, 1.2);
+    const saved = JSON.parse(JSON.stringify(world.snapshot()));
+    expect(saved.checkpoint.position).toEqual([-2.5, 0, 2]);
+    expect(World.restore(world.room, saved)!.snapshot()).toEqual(world.snapshot());
+    put(world, 1, 0, 1);
+    run(world, 0.1);
+    expect(world.falls).toBe(2);
+    expect(world.player[0]).toBeCloseTo(-2.5, 3);
+    expect(world.player[2]).toBeCloseTo(2, 3);
+  });
+
+  it('apparaît sur signal : cachée sous le sol au départ, monte quand l’interrupteur est en marche (P-3b)', () => {
+    const lever = { id: 'levier', label: 'Interrupteur', position: [-2, 0.05, -2], size: [0.2, 0.1, 0.2], color: '#888888', solid: false, mechanism: { type: 'switch', initial: false } } as unknown as Entity;
+    const world = new World(room([lever, deck({ kind: 'appear', after: 1, back: 4, on: 'levier' }, 2, 2)], [-2, 0, -1.7]));
+    run(world, 1);
+    expect(at(world)[1]).toBeLessThan(-2);
+    expect(world.interact('levier')).toBe(true);
+    run(world, 1);
+    expect(at(world)[1]).toBeCloseTo(0.06, 2);
+    world.interact('levier');
+    run(world, 1);
+    expect(at(world)[1]).toBeLessThan(-2);
+    const first = trapClip('x', 'appear').tracks[0]!;
+    expect(first.type === 'keys' ? first.keys[0]!.v : undefined).toEqual([0, -TRAP_DEPTH, 0]);
+  });
+
   it('chute en mode « déconnexion » : R-01 repart du départ du niveau', () => {
     const world = new World(room([pit], [-1.5, 0, 0], { fall: 'disconnect' }));
     run(world, 1.2);

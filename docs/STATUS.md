@@ -1,5 +1,16 @@
 # État du prototype AGI-R
 
+## Lot P-3b : points de reprise, bord rayé, plateforme qui apparaît (2026-12-11, réponses 213–216)
+
+- Carte « Point de reprise » (Plateformes, et « Plaques, zones et blocs » du catalogue) : un anneau turquoise au sol ; R-01 qui le traverse en fait son point de reprise. Après une chute (règle « Reprise »), R-01 repart du dernier point traversé, sinon du dernier endroit sûr (réponse 214). Sauvegardé (`checkpoint`).
+- Trou noir : bord rayé jaune et noir de 8 cm à l'intérieur (réponse 215), petite texture de toile partagée par trou ; module `rendering/floor-markers.ts`.
+- Piège « Apparaît » (réponse 216) : la plateforme est cachée 3 m sous sa place tant que le signal est éteint et monte à sa place quand il s'allume. `AnimationEngine.follow` reprend un clip placé par `seek`.
+- Défauts 1 s / 4 s gardés (réponse 213).
+- Schéma v101 (v98 à v100 réservés à d'autres lots : migrations identité posées) : `zone.checkpoint`, `trap.kind: 'appear'`.
+- Complexe : trou noir agrandi (2,3 m), troisième dalle au nord qui apparaît avec l'interrupteur (la deuxième tombe : elles s'échangent), point de reprise au sud du trou.
+- Budget du jeu : 404,9 ko, plafond 404 → 405 ko.
+- **Tests** : `trap.test.ts` (point de reprise et sauvegarde, apparition), `maps` (reprise sur le point, dalle qui apparaît) ; suite unitaire entière (3 884) ; navigateur `construire-plateforme` (4).
+
 ## Lot P-3 : pièges et trou noir (2026-12-11, docs/73, réponses 131 et 133)
 
 - Fiche « Plateforme » : partie « Piège » (Aucun, S’effondre, Sur signal). « S’effondre » : R-01 resté dessus « Tombe après » 1 s (0,2 à 10 s), elle tremble 0,4 s, tombe de 3 m en 0,45 s, se cache, et « Revient après » 4 s (1 à 60 s) toute seule. « Sur signal » : elle tombe tant que le bouton, le levier ou la plaque choisi est actif, revient sinon. Une plateforme mobile n’est jamais un piège (choisir un mouvement retire le piège).

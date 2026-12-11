@@ -63,8 +63,10 @@ const DIST = 'dist';
  *   carried by a moving platform, on top of the posters' common atlas of main (402.5 measured after AF-3 and AF-4).
  * 403 → 404: lot P-3 (docs/73, greg answers 131, 133), traps that fall and come back, holes into
  *   the dark drawn black, the fall back to the last safe place (403.7 measured).
+ * 404 → 405: lot P-3b (docs/73, greg answers 214–216), checkpoints, the striped edge of a pit
+ *   (a small canvas texture), platforms that appear on a signal (404.9 measured).
  */
-export const GAME_BUDGET = { target: 350, ceiling: 404 };
+export const GAME_BUDGET = { target: 350, ceiling: 405 };
 
 const gz = path => gzipSync(readFileSync(path), { level: 9 }).byteLength;
 const kb = bytes => Math.round(bytes / 102.4) / 10;

@@ -234,7 +234,9 @@ describe('Complexe, carte crash test (étages, conduits, ZIA, tracés)', () => {
     for (let i = 0; i < 2 * 30; i++) world.step(0, 0, 1 / 30);
     expect(tile('zia-piege-effondre')[1] - up).toBeLessThan(-2);
     expect(world.falls).toBe(1);
-    expect(world.player[2]).toBeLessThan(1.6);
+    // Back on the checkpoint south of the pit (P-3b), which R-01 went through.
+    expect(world.player[0]).toBeCloseTo(-6, 3);
+    expect(world.player[2]).toBeCloseTo(0.95, 3);
     expect(world.player[1]).toBeCloseTo(up, 2);
     for (let i = 0; i < 5 * 30; i++) world.step(0, 0, 1 / 30);
     expect(tile('zia-piege-effondre')[1]).toBeCloseTo(rest, 3);
@@ -243,9 +245,12 @@ describe('Complexe, carte crash test (étages, conduits, ZIA, tracés)', () => {
     world.player[0] = -5.55; world.player[2] = 0.9;
     world.heading = 0;
     for (let i = 0; i < 5; i++) world.step(0, 0, 1 / 30);
+    // P-3b: the third tile is hidden under the floor until the switch is on.
+    expect(tile('zia-piege-apparait')[1] - up).toBeLessThan(-2);
     expect(world.interact('zia-interrupteur-piege')).toBe(true);
     for (let i = 0; i < 2 * 30; i++) world.step(0, 0, 1 / 30);
     expect(tile('zia-piege-signal')[1] - up).toBeLessThan(-2);
+    expect(tile('zia-piege-apparait')[1]).toBeCloseTo(rest, 3);
   });
 
   it('joué : la plateforme mobile de la salle de ZIA emmène R-01 par ses deux points, puis revient (P-2)', () => {

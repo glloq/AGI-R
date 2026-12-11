@@ -202,7 +202,14 @@ const mechanisms = z.discriminatedUnion('type', [
    * `pit` (v97, lot P-3): a hole into the dark, drawn black on the ground. R-01 that lands in it
    * has fallen: back to where it last stood safely, or « déconnexion » (`settings.fall`).
    */
-  z.strictObject({ type: z.literal('zone'), duct: z.optional(z.literal(true)), fold: z.optional(z.literal(true)), pit: z.optional(z.literal(true)) }),
+  z.strictObject({
+    type: z.literal('zone'), duct: z.optional(z.literal(true)), fold: z.optional(z.literal(true)), pit: z.optional(z.literal(true)),
+    /**
+     * v101 (lot P-3b, greg answer 214): a point the author places where R-01 goes on after a fall
+     * once it went through it (the last one it went through); none yet, the last safe place.
+     */
+    checkpoint: z.optional(z.literal(true)),
+  }),
   /**
    * Workshop capsule of R-01 (v74, ADR 0148, docs/66, content/capsule.ts): the crate R-01 starts
    * in (`start`, one per level: closed until the player clicks or drives, then it opens and its
@@ -622,7 +629,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 280, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 97;
+export const ROOM_SCHEMA_VERSION = 101;
 /** Points of a moving platform's route after its own place (v93, lot P-2). */
 export const ROUTE_POINTS = 6;
 /** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
@@ -1167,7 +1174,8 @@ export const roomDocumentSchema = z.strictObject({
      * sends yes and comes back when it sends no. Played by the animation engine (`route-clips.ts`).
      */
     trap: z.optional(z.strictObject({
-      kind: z.enum(['collapse', 'signal']),
+      /** v101 (lot P-3b, greg answer 216): `appear`, only there while the object `on` sends yes. */
+      kind: z.enum(['collapse', 'signal', 'appear']),
       after: z._default(num(0.2, 10), 1),
       back: z._default(num(1, 60), 4),
       on: z.optional(id),
@@ -1442,7 +1450,7 @@ export const roomDocumentSchema = z.strictObject({
         context.addIssue({ code: 'custom', path: where, message: 'Seul un objet solide sans mécanisme, ni rampe, ni escalier, ni porté par un chariot, peut être un piège.' });
       }
       if (route) context.addIssue({ code: 'custom', path: where, message: 'Une plateforme mobile ne peut pas être un piège : garder l’un ou l’autre.' });
-      if (trap.kind === 'signal' && (trap.on === undefined || !room.entities.some(other => other.id === trap.on))) {
+      if (trap.kind !== 'collapse' && (trap.on === undefined || !room.entities.some(other => other.id === trap.on))) {
         context.addIssue({ code: 'custom', path: [...where, 'on'], message: 'Un piège « sur signal » doit nommer l’objet qui le commande.' });
       }
       const animated = room.animations?.clips.some(clip => clip.tracks.some(track => (track.type === 'keys' || track.type === 'behaviour') && track.property === 'motion.offset' && track.targets.includes(room.entities[index]!.id)));
