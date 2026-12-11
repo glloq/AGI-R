@@ -1,0 +1,97 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { createClosedRoom } from '../src/content/room-builder';
+import { roomSchema } from '../src/content/room-migrations';
+import { createFormPiece, withFormChange } from '../src/content/forms';
+import { TRAP_DEPTH, TRAP_DROP, TRAP_SHAKE, trapClip } from '../src/content/route-clips';
+import { familiesOf, registerFamily } from '../src/runtime/families';
+import { AnimationEngine } from '../src/runtime/animation/engine';
+import { World } from '../src/runtime/world';
+import type { Entity, Room } from '../src/content/room';
+
+beforeAll(() => registerFamily('animation', AnimationEngine));
+
+const shell = () => createClosedRoom('t', 'T', { width: 8, depth: 8, height: 2.6 });
+const deck = (trap: Entity['trap'], x = 0, z = 0): Entity => {
+  let entity = createFormPiece({ entities: [] }, 'platform', x, z);
+  entity = withFormChange(entity, { param: ['h', 0.12] });
+  return { ...entity, id: 'piege', trap } as Entity;
+};
+/** A hole into the dark on the floor, from x −0.6 to 2.4, z −1.5 to 1.5. */
+const pit = { id: 'trou', label: 'Trou noir', position: [0.9, 0.05, 0], size: [3, 0.1, 3], color: '#000000', solid: false, mechanism: { type: 'zone', pit: true } } as unknown as Entity;
+const room = (entities: Entity[], spawn: [number, number, number] = [-1.5, 0, 0], settings?: Room['settings']) =>
+  roomSchema.parse({ ...shell(), spawn, ...(settings ? { settings } : {}), entities: [...shell().entities, ...entities] });
+const run = (world: World, seconds: number) => { for (let i = 0; i < Math.round(seconds * 30); i++) world.step(0, 0, 1 / 30); };
+const at = (world: World) => world.position(world.room.entities.find(entity => entity.id === 'piege')!);
+const put = (world: World, x: number, y: number, z: number) => { world.player[0] = x; world.player[1] = y; world.player[2] = z; };
+
+describe('pièges (lot P-3)', () => {
+  it('le clip tremble puis tombe et se cache', () => {
+    const clip = trapClip('piege');
+    expect(clip.duration).toBeCloseTo(TRAP_SHAKE + TRAP_DROP);
+    expect(clip.autoplay).toBe(false);
+    const keys = clip.tracks[0]!.type === 'keys' ? clip.tracks[0]!.keys : [];
+    expect(keys.at(-1)!.v).toEqual([0, -TRAP_DEPTH, 0]);
+    expect((clip.tracks[1] as { property?: string }).property).toBe('visible');
+  });
+
+  it('le schéma refuse un piège mobile, ou sur signal sans commande', () => {
+    const ok = deck({ kind: 'collapse', after: 1, back: 4 });
+    expect(() => room([ok, pit])).not.toThrow();
+    expect(familiesOf(room([ok]))).toContain('animation');
+    expect(() => room([deck({ kind: 'signal', after: 1, back: 4 })])).toThrow(/commande/);
+    expect(() => room([{ ...ok, route: { points: [[1, 0, 0]], mode: 'cycle', speed: 0.6, dwell: 1 } } as Entity])).toThrow(/mobile/);
+    expect(() => room([{ ...pit, solid: true } as Entity])).toThrow();
+    expect(room([ok], [-1.5, 0, 0], { fall: 'disconnect' }).settings?.fall).toBe('disconnect');
+  });
+
+  it('s’effondre sous R-01, qui tombe dans le trou et repart du dernier endroit sûr ; le plancher revient seul', () => {
+    const world = new World(room([deck({ kind: 'collapse', after: 1, back: 2 }), pit]));
+    run(world, 1.2);
+    put(world, 0, 0.12, 0);
+    run(world, 0.9);
+    expect(at(world)[1]).toBeCloseTo(0.06, 2);
+    expect(world.falls).toBe(0);
+    // 1 s on it, then it shakes 0,4 s and falls 0,45 s: R-01 falls into the pit, back where it stood.
+    run(world, 1.2);
+    expect(world.falls).toBe(1);
+    expect(world.player[0]).toBeCloseTo(-1.5, 1);
+    expect(world.player[1]).toBeCloseTo(0, 3);
+    expect(at(world)[1]).toBeLessThan(-2);
+    // Back by itself 2 s after it fell.
+    run(world, 3);
+    expect(at(world)[1]).toBeCloseTo(0.06, 2);
+    // Driving off before it falls: it still falls, R-01 is safe on the floor.
+    put(world, 0, 0.12, 0);
+    run(world, 0.5);
+    put(world, -1.5, 0, 0);
+    run(world, 2);
+    expect(at(world)[1]).toBeCloseTo(0.06, 2);
+  });
+
+  it('chute en mode « déconnexion » : R-01 repart du départ du niveau', () => {
+    const world = new World(room([pit], [-1.5, 0, 0], { fall: 'disconnect' }));
+    run(world, 1.2);
+    put(world, 1, 0, 1);
+    run(world, 0.1);
+    expect(world.disconnections).toBe(1);
+    expect(world.falls).toBe(0);
+    expect(world.player[0]).toBeCloseTo(-1.5, 3);
+  });
+
+  it('sur signal : disparaît tant que l’interrupteur est en marche, revient sinon ; la sauvegarde garde l’état', () => {
+    const lever = { id: 'levier', label: 'Interrupteur', position: [-2, 0.05, -2], size: [0.2, 0.1, 0.2], color: '#888888', solid: false, mechanism: { type: 'switch', initial: false } } as unknown as Entity;
+    const world = new World(room([lever, deck({ kind: 'signal', after: 1, back: 4, on: 'levier' }, 2, 2)], [-2, 0, -1.7]));
+    run(world, 1);
+    expect(at(world)[1]).toBeCloseTo(0.06, 2);
+    expect(world.interact('levier')).toBe(true);
+    run(world, 1.5);
+    expect(at(world)[1]).toBeLessThan(-2);
+    const saved = JSON.parse(JSON.stringify(world.snapshot()));
+    expect(saved.traps.piege.down).toBe(true);
+    const resumed = World.restore(world.room, saved)!;
+    expect(resumed.snapshot()).toEqual(world.snapshot());
+    world.interact('levier');
+    run(world, 1.5);
+    expect(at(world)[1]).toBeCloseTo(0.06, 2);
+  });
+});

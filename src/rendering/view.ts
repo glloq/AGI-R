@@ -41,7 +41,9 @@ import { BASE_FLOOR, groundAt, isSlope, STEP_HEIGHT, stairSteps, surfaceUnder } 
 /** Lab debug layers (colliders, lights, zones, optics): their module loads when one is first ticked. */
 type DebugModule = typeof import('./debug-layers');
 /** Volumes that only the editor shows: trigger zones and hidden teleports. */
-const volume = (entity: Entity) => entity.mechanism?.type === 'zone' || entity.mechanism?.type === 'teleport';
+const volume = (entity: Entity) => (entity.mechanism?.type === 'zone' && !entity.mechanism.pit) || entity.mechanism?.type === 'teleport';
+/** A hole into the dark (lot P-3): drawn in play too, a black floor just above the ground. */
+const pitOf = (entity: Entity) => entity.mechanism?.type === 'zone' && entity.mechanism.pit === true;
 const NO_DEBUG: DebugLayers = { colliders: false, lights: false, zones: false, optics: false, physics: false };
 import { TransformGizmo } from './transform-gizmo';
 import { orbitLook, placeOrbit, roomInterior, type Interior, type Orbit } from '../runtime/orbit-camera';
@@ -885,7 +887,7 @@ export class View {
     }
     if (this.contactDirty) {
       // Play: merged patches of the props that never move; editor: of every solid (rebuilt on edits).
-      const entities = this.editable ? this.dynamic.map(item => item.entity) : world.room.entities.filter(drawnInPlay);
+      const entities = this.editable ? this.dynamic.map(item => item.entity).filter(entity => !this.hiddenIds.has(entity.id)) : world.room.entities.filter(drawnInPlay);
       // What moves in play has no merged patch (it would stay behind): carried, pushed, animated.
       this.contact.setPatches(contactPatches(entities, entity => this.editable || (staysPut(entity) && !this.animated.has(entity.id))));
       // Play: blocks, lifts and doors keep a soft shadow that follows them.
@@ -1479,6 +1481,31 @@ export class View {
       return false;
     }
     this.bindingDirty = true;
+    if (pitOf(entity)) {
+      // A hole into the dark (lot P-3): a black floor 3 mm above its bottom, unlit, one draw call;
+      // the editor adds the edges of its volume.
+      const [w, h, d] = entity.size;
+      const plane = new T.PlaneGeometry(w, d);
+      plane.rotateX(-Math.PI / 2);
+      plane.translate(0, -h / 2 + 0.003, 0);
+      const black = new T.MeshBasicMaterial({ color: 0x000000 });
+      this.zoneResources.push(plane, black);
+      const pit = new T.Group();
+      pit.name = entity.id;
+      pit.add(new T.Mesh(plane, black));
+      if (this.editable) {
+        const box = new T.BoxGeometry(w, h, d);
+        const edges = new T.EdgesGeometry(box);
+        box.dispose();
+        const line = new T.LineBasicMaterial({ color: 0x4cd9ff });
+        this.zoneResources.push(edges, line);
+        pit.add(new T.LineSegments(edges, line));
+      }
+      pit.position.set(...entity.position);
+      this.dynamic.push({ entity, object: pit });
+      this.scene.add(pit);
+      return true;
+    }
     if (volume(entity)) {
       // Trigger volumes and hidden teleports (PL-11) are invisible in play; the editor shows a
       // translucent box with its edges (purple for a teleport).
@@ -1632,7 +1659,9 @@ export class View {
       return;
     }
     // Added to the scene, `data-floor-lines` on the canvas; a moving support (a hatch): its visual.
-    this.lines = module.buildFloorLines(this.routes, entities, { BASE_FLOOR, STEP_HEIGHT, isSlope, stairSteps, surfaceUnder }, this.scene, canvas, id => this.dynamic.find(item => item.entity.id === id));
+    // Edit mode: the routes hidden in the editor are left out (« Étage seul »).
+    const shown = this.editable && this.hiddenIds.size ? this.routes.filter(route => !this.hiddenIds.has(route.id)) : this.routes;
+    this.lines = module.buildFloorLines(shown, entities, { BASE_FLOOR, STEP_HEIGHT, isSlope, stairSteps, surfaceUnder }, this.scene, canvas, id => this.dynamic.find(item => item.entity.id === id));
     this.linesBuilt = JSON.stringify(this.routes);
     canvas.dataset.routeBuilds = String(++this.lineBuilds);
     this.changes++;
@@ -1848,7 +1877,13 @@ export class View {
 
   /** Edit mode: entities hidden in the editor (never saved; they still exist in the room). */
   setHidden(ids: ReadonlySet<string>) {
+    // Routes hidden or shown again (« Étage seul »): their lines are built again without them.
+    const routes = (set: ReadonlySet<string>) => this.routes.filter(route => set.has(route.id)).map(route => route.id).join('|');
+    if (routes(ids) !== routes(this.hiddenIds)) this.linesDirty = true;
     this.hiddenIds = new Set(ids);
+    // What is hidden casts no shadow (greg 2026-12-11): the maps and the soft patches are redrawn.
+    this.shadowsDirty = true;
+    this.contactDirty = true;
     this.renderer.domElement.dataset.editHidden = String(this.hiddenIds.size);
     this.changes++;
   }

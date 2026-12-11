@@ -2,12 +2,49 @@
 
 ## Lot AF-5 : pupitre, kakemono et affiche suspendue (2026-12-11, docs/77)
 
-- Schéma v96 (renuméroté au numéro qui suit main au moment de fusionner) : `decal.support` gagne `stand` (pupitre incliné sur pied fin, réponse 245), `rollup` (kakemono sur son enrouleur) et `hanging` (affiche suspendue au plafond par deux câbles, `cable` en mètres, 0,4 par défaut). `verso` donne au dos d'un chevalet ou d'une affiche suspendue son propre texte, sa feuille ou son œuvre ; sans lui, le dos répète la face avant (réponse 244). Pupitre et kakemono peuvent être solides (ils bloquent le robot) ; supports debout refusés à plat. Migration identité.
+- Schéma v98 (le numéro qui suit main au moment de fusionner) : `decal.support` gagne `stand` (pupitre incliné sur pied fin, réponse 245), `rollup` (kakemono sur son enrouleur) et `hanging` (affiche suspendue au plafond par deux câbles, `cable` en mètres, 0,4 par défaut). `verso` donne au dos d'un chevalet ou d'une affiche suspendue son propre texte, sa feuille ou son œuvre ; sans lui, le dos répète la face avant (réponse 244). Pupitre et kakemono peuvent être solides (ils bloquent le robot) ; supports debout refusés à plat. Migration identité.
 - Géométrie paramétrique (`supportGeometry`, `pictureExtent` dans rendering/surfaces/decal.ts) : l'image couvre la partie qui la porte (plateau du pupitre, toile du kakemono, panneau sous les câbles). Le dos à lui prend une seconde case de l'atlas. Tout reste dans le dessin unique des affiches. Les tranches, pieds et câbles prennent la couleur du bas de l'image (pas son coin, transparent sur une feuille aux coins arrondis).
 - Pièces Pupitre A4 et Kakemono (au sol), Affiche suspendue (au plafond : visée sur le sol, elle monte au plafond juste au-dessus, les plafonds étant masqués dans l'éditeur). Inspecteur : Support (6 choix), Longueur des câbles, Dos (identique ou à lui) et son contenu, sans modale.
 - Complexe (accueil) : pupitre « Bienvenue » près de la porte du couloir, kakemono R-01 dans l'angle sud-est, affiche suspendue « ACCUEIL » au-dessus des bureaux, « SORTIE → couloir » au dos.
-- Budget du jeu : 402,6 ko mesurés, plafond 402 → 403 ko.
+- Budget du jeu : +0,6 ko, plafond de main 404 → 405 ko.
 - Tests : `npm test` complet vert ; `tests/placement.test.ts` (pose au sol et sous le plafond, schéma), `tests/display-supports.test.ts` (taille de l'image), `tests/mesh-config.test.ts` ; navigateur `affichages-atlas.spec.ts` (nouveau test AF-5 : câbles et dos dans l'inspecteur), `construire-pose-surface`, `construire-equipements`.
+## Lot P-3 : pièges et trou noir (2026-12-11, docs/73, réponses 131 et 133)
+
+- Fiche « Plateforme » : partie « Piège » (Aucun, S’effondre, Sur signal). « S’effondre » : R-01 resté dessus « Tombe après » 1 s (0,2 à 10 s), elle tremble 0,4 s, tombe de 3 m en 0,45 s, se cache, et « Revient après » 4 s (1 à 60 s) toute seule. « Sur signal » : elle tombe tant que le bouton, le levier ou la plaque choisi est actif, revient sinon. Une plateforme mobile n’est jamais un piège (choisir un mouvement retire le piège).
+- Carte « Trou noir » (Plateformes, et « Plaques, zones et blocs » du catalogue) : une zone `pit` dessinée en noir uni au sol (un objet dessiné, aussi en jeu). R-01 posé dedans (centre au-dessus, chenilles sur son fond) a chuté.
+- Chute : réglage « En cas de chute » du robot (inspecteur, depuis l’arborescence) : « Reprise au dernier endroit sûr » (défaut) ou « Déconnexion » (départ du niveau, comme le trou du conduit PL-21). L’endroit sûr est pris à chaque demi-seconde de l’horloge du niveau sur un sol ferme (pas un piège, une plateforme mobile, un objet emporté, un ascenseur, une caisse, pas au bord, pas en l’air), et la chute renvoie à celui d’avant (0,5 à 1 s plus tôt). Message « Chute ! R-01 repart du dernier endroit sûr. » 3 s. Seulement dans un niveau qui a un trou noir (les autres sauvegardes ne changent pas).
+- Schéma v97 : `entities[].trap` {kind collapse|signal, after, back, on}, `zone.pit`, `settings.fall` ; migration identité `toV97`. Moteur : clip `~t<objet>` du moteur d’animation (tremble, tombe, `visible` faux en bas), `World.steerTraps`, `inPit`, `keepSafe`, `fallen` ; sauvegarde : `traps`, `safe`.
+- Complexe : au nord-ouest de la salle de ZIA (étage), un trou noir et deux dalles de caillebotis : celle du sud s’effondre sous R-01, celle du nord tombe quand on actionne l’interrupteur près du convoyeur.
+- Budget du jeu : 403,7 ko, plafond 403 → 404 ko.
+- **Tests** : unitaires `trap.test.ts` (clip, refus du schéma, effondrement puis reprise et retour de la dalle, déconnexion, signal et sauvegarde), `maps` (partie jouée : dalle effondrée, chute, reprise, dalle sur interrupteur) ; suite unitaire entière (3 879) ; navigateur `construire-plateforme` (4 tests, dont la fiche Piège et la carte Trou noir).
+
+## Lot P-2b : points en 3D, vitesse et attente par point, objets emportés (2026-12-11, réponses 210–212)
+
+- Points tirés dans la vue : un rond bleu numéroté sur chaque point de la plateforme choisie ; on le tire au sol (hauteur gardée), Maj pour le monter ou le descendre (plan vertical face à la caméra), au pas de la grille ; le trajet suit pendant le geste, un seul pas d'annulation au relâcher (`session.edit.routeHandles`, `grabRoutePoint` dans sandbox-editor).
+- Fiche « Mouvement » : sous chaque point, sa vitesse pour y aller et son attente sur place (vides : vitesse par défaut, aucune attente en route, attente au départ au dernier point). Schéma v96 : `route.legs[]` {speed?, wait?} alignés sur `points` ; migration identité `toV96`. Le clip passe ces attentes (aussi en « sur signal » et « R-01 dessus », sauf aux bouts).
+- Objets posés : ce qui est posé sur la plateforme (lien parent du Studio, posé dessus) voyage avec elle, ce qui est posé sur eux aussi (`carriedByRoutes`) : place et boîtes de collision suivent dans le moteur, l'image suit déjà par le lien parent. Pas une caisse à pousser (sa physique à elle) ni un objet repris par la pince.
+- Complexe : la plateforme mobile de la salle de ZIA marque 1 s au premier point, monte au second à 30 cm/s, et emporte un cône posé dessus (non solide).
+- Budget du jeu : 402,5 ko après fusion de main (AF-3, AF-4), plafond 402 → 403 ko.
+- **Tests** : unitaires `route.test.ts` (temps du clip par point, refus de trop de réglages, carton et objet emportés), `maps` (partie jouée : pause, cône) ; suite unitaire entière (3 867) ; navigateur `construire-plateforme` (poignées tirées au sol et avec Maj, vitesse et attente par point). Suite navigateur complète sur la CI avant fusion.
+
+## Lot ES-6 : cage du tank à tapis en pentes, fermée à l'étage (2026-12-11, retour de greg, docs/74 § 6)
+
+- Volées à tapis = rampes (60 cm/m permis sous un convoyeur) ; tapis arrêté : le tank monte un peu puis glisse en arrière (`STOPPED_BELT`).
+- Lacets : sol sur le couloir libre à l'étage (`deck`), garde-corps de 1,5 m avec passage ouvert de 1 m (réponses 280-281), sortie sur toute la largeur. Complexe : la cage de l'accueil en profite (budget PC modeste inchangé).
+- Tests : `tests/floor-plan-cages.test.ts` (montée portée, glissade tapis arrêtés, sol et murs à l'étage).
+
+## « Étage seul » : plus d'ombres ni de tracés de l'étage caché (2026-12-11, retour de greg)
+
+- Cacher des objets dans l'éditeur redessine les ombres (cartes d'ombre et taches douces sans les objets cachés).
+- « Étage seul » cache aussi les tracés des autres étages (câbles, tuyaux, bordures, veilleuses par la hauteur moyenne de leurs points ; lignes au sol = rez-de-chaussée).
+- Tests : `tests/storey-view.test.ts`, `tests/e2e/construire-etage-seul.spec.ts`.
+
+## Vignettes du catalogue sans l'atlas des affiches (2026-12-11, fil « Trouver le gel au chargement du Studio »)
+
+- Gel signalé par greg au chargement du Studio : non reproduit (main de 16 h et main de ce matin donnent les mêmes tâches longues, la même mémoire et 57 shaders) ; greg l'attribue à son PC.
+- Écart trouvé en mesurant : depuis AF-2 (PR 103), chaque vignette d'un texte, symbole ou papier du catalogue ajoutait une case à l'atlas `SharedDecals` du rendu des vignettes, qui renvoyait toute la page de 1024 px au GPU (≈ 4 Mo par vignette). `KitLibrary` prend `{ atlas: false }` : les vignettes (`thumbnails.ts`) dessinent chaque affichage dans sa petite texture. Vue du Lab inchangée.
+- Mesure (Complexe dans l'éditeur, 30 s, SwiftShader) : envois de 1024 px 33 → 24, données de textures envoyées 157 → 130 Mo ; 57 shaders.
+- Garde : `tests/e2e/affichages-atlas.spec.ts` « vignettes du catalogue » (rouge sans le correctif : 1024 reçu). Tests : typecheck, lint, `npm test` complet, `affichages-atlas`, `construire-catalogue`.
 
 ## Lot AF-4 : plaques murales, de porte et de bureau (2026-12-11, docs/77)
 
@@ -90,7 +127,6 @@
 - `tools/engine-audit/import-graph.mjs` : `geometry/platform.ts` permis au jeu comme `primitives.ts` (les formes sont construites au chargement).
 - **Tests** : unitaires `tests/platform.test.ts` (75 combinaisons valides et légères, moins de 1 200 triangles ; marches de 12 cm montées d'un petit saut ; rambarde qui arrête R-01, avant ouvert), `forms`, `jump-reach`, `maps` ; suite unitaire entière ; navigateur `construire-plateforme`, `construire-equipements`, `construire-formes`, `construire-saut`.
 
-
 ## Plan 2D : conduits allégés (lot PL-29, schéma v92, retour de greg du 2026-12-11)
 - Avant : un conduit comptait 3 éléments de structure par côté (coque, fond, volume) et 4 avec sa lumière ; 3 angles suffisaient à toucher la limite de 110 sur un étage chargé.
 - Maintenant, pour le conduit entier : la coque (parois et toit) en entités de 12 boîtes au plus, le fond et les socles en une entité à boîtes, et un seul volume (zone à `colliders`, schéma v92). Un conduit de 3 angles sans lumière passe de 12 éléments à 3 ou 4. Le rez-de-chaussée de Complexe passe de 118 à 101 éléments.
@@ -124,7 +160,6 @@
 - Limite vue avec Complexe : un plancher ne coupe pas le son (seuls murs, linteaux et portes) ; la ventilation s'entend dans l'accueil dessous. À traiter avec SO-8.
 - Reste (docs/76) : SO-3 barre et placement communs avec Construire, SO-4 découpe de l'atelier, SO-5 bips de ZIA, SO-6 variantes dans la logique, SO-8 vieux PC et budgets du moniteur, SO-9 tests navigateur ; après CO-4 et CO-3.
 
-
 ## Plan 2D : ouvertures en haut et en bas des conduits (lot PL-21, schéma v90, réponses 190 à 192)
 
 - `ducts[].openings` : un côté, une place le long du côté, `top` ou `bottom`, 60 cm par défaut. Dans le plan, choisir le conduit, cliquer sur un de ses côtés, puis « + Ouverture ici » dans la fiche (place gardée loin des coudes et des bouts).
@@ -141,7 +176,6 @@
 - Jeu : E sans objet à portée replie ou redresse le robot ; le bouton tactile affiche « E · Se replier » ou « E · Se redresser ».
 - Réglages du niveau, onglet Robot : case « Repli automatique » (cochée par défaut, grisée sans le tank compact).
 - **Tests** : `floor-plan-cages.test.ts` (dos tourné : rien ; face à l'entrée : repli ; dedans : pas de redressement ; sorti : redressé ; désactivé : rien), `robot-modes.spec.ts` (la case).
-
 
 ## Plan 2D : conduits modifiables partout (lot PL-27, retour de greg du 2026-12-10)
 
