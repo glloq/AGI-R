@@ -624,7 +624,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 280, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 98;
+export const ROOM_SCHEMA_VERSION = 99;
 /** Points of a moving platform's route after its own place (v93, lot P-2). */
 export const ROUTE_POINTS = 6;
 /** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
@@ -1090,6 +1090,12 @@ export const roomDocumentSchema = z.strictObject({
      * Studio carries its children. Positions stay in world space: the runtime ignores the link.
      */
     parent: z.optional(id),
+    /**
+     * v99 (lot OU-3, réponse 309): the assembly of the catalogue this entity was placed with, as
+     * `<prefab>-<n>` (`door-office-1`). The Studio chooses its members together; a double-click
+     * chooses one. Editor only: the runtime ignores it.
+     */
+    assembly: z.optional(id),
     /**
      * Optical bench (v11, lot O6): the entity rides the slider `mount` (a carriage on its rail)
      * and moves with its travel. Not solid, never a slider itself, one level only.

@@ -2,7 +2,7 @@
 
 ## Lot OU-3 : un assemblage posé reste un assemblage (2026-12-11, réponses 305, 309 à 312)
 
-- Schéma v96 : `assembly` d'une entité = l'assemblage du catalogue posé avec elle (`door-office-1`), mis par `insertPrefab` sur toutes ses pièces, enfants compris. Studio seulement : le moteur l'ignore. Migration identité ; les anciens niveaux ne sont pas reconnus (réponse 312 : on repose ou on adapte).
+- Schéma v99 : `assembly` d'une entité = l'assemblage du catalogue posé avec elle (`door-office-1`), mis par `insertPrefab` sur toutes ses pièces, enfants compris. Studio seulement : le moteur l'ignore. Migration identité ; les anciens niveaux ne sont pas reconnus (réponse 312 : on repose ou on adapte).
 - Vue : un clic (Sélection ou Déplacer) sur une pièce choisit tout l'assemblage, la pièce cliquée active ; un second clic dans la foulée (double-clic) la choisit seule. L'arborescence choisit toujours une pièce seule.
 - Inspecteur, panneau « Assemblage » (`apps/assembly-panel.ts`) quand tout l'assemblage est choisi : son nom, l'action de chaque pièce qui bouge avec ses curseurs pour cet objet (porte : course si elle coulisse, durée ; coulisse : course ; ascenseur : hauteur, vitesse ; convoyeur : vitesse ; pièces Meshs : réglées dans leur modèle), un bouton « Meshs › » par pièce, la liste des pièces pour en choisir une. Un curseur lâché = une étape d'annulation. Aucune conversion : le moteur bouge les pièces comme avant (réponse 311).
 - Tests : `tests/assembly-panel.test.ts`, navigateur `construire-assemblage.spec.ts` ; `npm test` complet vert.
@@ -59,7 +59,7 @@ Demande de greg (2026-12-11) ; maquette /mnt/project-files/outils-catalogue/maqu
 ## Lot P-2b : points en 3D, vitesse et attente par point, objets emportés (2026-12-11, réponses 210–212)
 
 - Points tirés dans la vue : un rond bleu numéroté sur chaque point de la plateforme choisie ; on le tire au sol (hauteur gardée), Maj pour le monter ou le descendre (plan vertical face à la caméra), au pas de la grille ; le trajet suit pendant le geste, un seul pas d'annulation au relâcher (`session.edit.routeHandles`, `grabRoutePoint` dans sandbox-editor).
-- Fiche « Mouvement » : sous chaque point, sa vitesse pour y aller et son attente sur place (vides : vitesse par défaut, aucune attente en route, attente au départ au dernier point). Schéma v96 : `route.legs[]` {speed?, wait?} alignés sur `points` ; migration identité `toV96`. Le clip passe ces attentes (aussi en « sur signal » et « R-01 dessus », sauf aux bouts).
+- Fiche « Mouvement » : sous chaque point, sa vitesse pour y aller et son attente sur place (vides : vitesse par défaut, aucune attente en route, attente au départ au dernier point). Schéma v99 : `route.legs[]` {speed?, wait?} alignés sur `points` ; migration identité `toV96`. Le clip passe ces attentes (aussi en « sur signal » et « R-01 dessus », sauf aux bouts).
 - Objets posés : ce qui est posé sur la plateforme (lien parent du Studio, posé dessus) voyage avec elle, ce qui est posé sur eux aussi (`carriedByRoutes`) : place et boîtes de collision suivent dans le moteur, l'image suit déjà par le lien parent. Pas une caisse à pousser (sa physique à elle) ni un objet repris par la pince.
 - Complexe : la plateforme mobile de la salle de ZIA marque 1 s au premier point, monte au second à 30 cm/s, et emporte un cône posé dessus (non solide).
 - Budget du jeu : 402,5 ko après fusion de main (AF-3, AF-4), plafond 402 → 403 ko.
