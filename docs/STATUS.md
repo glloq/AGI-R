@@ -6,6 +6,7 @@
 - Même migration `toV98` (schéma v98, v96-v97 réservés aux plateformes, avec les sols) pour les murs et plafonds des pièces (plan et objets `plan-wall/lintel/partition/pillar/ceiling-`, chaque face) vers le preset le plus proche ; conduits, encadrements, plinthes et escaliers gardent leur habillage ; images jamais remplacées. Aucune salle livrée ne change de matière.
 - Complexe : Chaufferie et Réserve noire en béton banché (à la place des briques : un matériau pour un autre, budget inchangé, couloir et voisines 100/100 objets, 34/40 matériaux).
 - Tests : `npm test` entier (3 875, 2 ignorés), lint, typecheck ; `surface-presets` (listes, replis, thèmes, migration v98, Complexe) ; navigateur ciblé `floor-presets` (murs 13, plafond 8, béton banché jusqu'aux murs 3D), `level-palette`, `floor-plan-skirting`, `game-export`, `maps` verts.
+
 ## Lot MS-1 : sols en presets et petit modal de réglage (2026-12-11, docs/78, questions 260-267)
 - Plan 2D (barre d'une pièce) et inspecteur (sol d'une pièce choisi) : les 12 sols de greg en images (Dalle béton, Tôle à pastilles, Carrelage, Bois en lames, Caillebotis, Panneaux industriels, Moquette, Sol siliconé, Damier, Tôle perforée, Sol caoutchouc à pastilles, Marbre), « Régler… » ouvre un petit modal en trois blocs : Couleur (palette du niveau, couleur du preset), Motif (taille, rotation 0/90/180/270), Finition (rugosité, **Réflexion** au lieu de « Métal », émission), avec le roulement et l'adhérence conseillée du sol. « Valeurs du preset » remet tout.
 - Schéma v98 : `planFinish` porte `scale`, `rotation`, `roughness`, `metalness`, `emission` (gardés par le plan et donnés aux dalles ; avant, perdus à chaque redessin) ; `rooms[].skirting` accepte `cove`. Migration `toV98` : sols du plan et dalles `plan-floor/sill/step-` hors liste → le plus proche (`content/surface-presets.ts`), images jamais remplacées, coques des conduits intactes.
@@ -14,6 +15,12 @@
 - Complexe : salle de ZIA (étage) en sol siliconé vert d'eau avec remontée ; le rez-de-chaussée garde ses sols (mesuré : un sol de plus = un matériau et un lot dessiné de plus ; couloir et voisines à 100/100 objets dessinés, 34/40 matériaux, 6/6 lampes en « PC modeste »).
 - Tests : `npm test` entier (3 873, 2 ignorés) vert, lint, typecheck ; `tests/surface-presets.test.ts` (liste, repli, plan → dalle, migration v98, plinthes, Complexe) ; navigateur ciblé `floor-presets` (nouveau), `floor-plan-skirting`, `game-export`, `resource-monitor`, `maps` verts. Suite navigateur complète sur la CI.
 - Limites : le roulement (MS-4) et le relief (MS-5) ne sont que des données ; murs et plafond en MS-2.
+
+## « Étage seul » : plus d'ombres ni de tracés de l'étage caché (2026-12-11, retour de greg)
+
+- Cacher des objets dans l'éditeur redessine les ombres (cartes d'ombre et taches douces sans les objets cachés).
+- « Étage seul » cache aussi les tracés des autres étages (câbles, tuyaux, bordures, veilleuses par la hauteur moyenne de leurs points ; lignes au sol = rez-de-chaussée).
+- Tests : `tests/storey-view.test.ts`, `tests/e2e/construire-etage-seul.spec.ts`.
 
 ## Lot AF-4 : plaques murales, de porte et de bureau (2026-12-11, docs/77)
 
@@ -96,7 +103,6 @@
 - `tools/engine-audit/import-graph.mjs` : `geometry/platform.ts` permis au jeu comme `primitives.ts` (les formes sont construites au chargement).
 - **Tests** : unitaires `tests/platform.test.ts` (75 combinaisons valides et légères, moins de 1 200 triangles ; marches de 12 cm montées d'un petit saut ; rambarde qui arrête R-01, avant ouvert), `forms`, `jump-reach`, `maps` ; suite unitaire entière ; navigateur `construire-plateforme`, `construire-equipements`, `construire-formes`, `construire-saut`.
 
-
 ## Plan 2D : conduits allégés (lot PL-29, schéma v92, retour de greg du 2026-12-11)
 - Avant : un conduit comptait 3 éléments de structure par côté (coque, fond, volume) et 4 avec sa lumière ; 3 angles suffisaient à toucher la limite de 110 sur un étage chargé.
 - Maintenant, pour le conduit entier : la coque (parois et toit) en entités de 12 boîtes au plus, le fond et les socles en une entité à boîtes, et un seul volume (zone à `colliders`, schéma v92). Un conduit de 3 angles sans lumière passe de 12 éléments à 3 ou 4. Le rez-de-chaussée de Complexe passe de 118 à 101 éléments.
@@ -130,7 +136,6 @@
 - Limite vue avec Complexe : un plancher ne coupe pas le son (seuls murs, linteaux et portes) ; la ventilation s'entend dans l'accueil dessous. À traiter avec SO-8.
 - Reste (docs/76) : SO-3 barre et placement communs avec Construire, SO-4 découpe de l'atelier, SO-5 bips de ZIA, SO-6 variantes dans la logique, SO-8 vieux PC et budgets du moniteur, SO-9 tests navigateur ; après CO-4 et CO-3.
 
-
 ## Plan 2D : ouvertures en haut et en bas des conduits (lot PL-21, schéma v90, réponses 190 à 192)
 
 - `ducts[].openings` : un côté, une place le long du côté, `top` ou `bottom`, 60 cm par défaut. Dans le plan, choisir le conduit, cliquer sur un de ses côtés, puis « + Ouverture ici » dans la fiche (place gardée loin des coudes et des bouts).
@@ -147,7 +152,6 @@
 - Jeu : E sans objet à portée replie ou redresse le robot ; le bouton tactile affiche « E · Se replier » ou « E · Se redresser ».
 - Réglages du niveau, onglet Robot : case « Repli automatique » (cochée par défaut, grisée sans le tank compact).
 - **Tests** : `floor-plan-cages.test.ts` (dos tourné : rien ; face à l'entrée : repli ; dedans : pas de redressement ; sorti : redressé ; désactivé : rien), `robot-modes.spec.ts` (la case).
-
 
 ## Plan 2D : conduits modifiables partout (lot PL-27, retour de greg du 2026-12-10)
 
