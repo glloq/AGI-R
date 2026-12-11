@@ -1,5 +1,14 @@
 # État du prototype AGI-R
 
+## Lot AF-2 : textes, symboles et feuilles dans l'atlas des affiches (2026-12-11, docs/77)
+
+- `atlasPoster` (content/static-entity.ts) prend aussi les textes, les symboles et les documents simples (pas les grands tableaux de commande `panel`), toujours visibles, sans indice ni écran de superposition : peints une fois dans une case de l'atlas `SharedDecals` à leur taille dans le monde (même texte, style, couleur et taille : même case), et les fixes rejoignent le dessin unique des affiches. Avant : une texture, un matériau et un dessin chacun.
+- Un affichage avec des parties transparentes (texte sans fond, symbole) garde un bord transparent dans sa case (pas de recopie étirée, qui se verrait derrière).
+- Les indices gardent leur propre image plus fine et leur éclat : jamais fusionnés ni réduits (AGENTS.md).
+- Complexe : 6 plaques de porte au-dessus des portes (ACCUEIL et COULOIR TECHNIQUE de part et d'autre de la porte du couloir, SALLE SERVEURS, CHAUFFERIE, RÉSERVE, SAS DE SORTIE au-dessus du bloc de secours), dans l'atlas et le lot des affiches : aucun dessin en plus. 236 objets.
+- Pas de changement de schéma ; les polices de plus (réponse 241) passent à AF-3 avec le schéma. Budget du jeu : 400,5 ko sur 401.
+- Tests : unitaires `tests/static-entity.test.ts`, `tests/maps.test.ts` (plaques fixes, dans l'atlas) ; navigateur `tests/e2e/affichages-atlas.spec.ts` (8 affichages : moins de dessins dans l'atlas que les mêmes en indices).
+
 ## Lot AF-1 : poser textes et affiches sur la surface visée (2026-12-11, docs/77, demande de greg)
 
 - Étude docs/77 : textes, feuilles A4, panneaux, affiches suspendues, plaques, présentoirs, kakemonos, tableaux, symboles ; lots AF-1 à AF-8, questions 240 à 245. Constat de coût : les textes, symboles et documents ont chacun leur texture, leur matériau et leur dessin (hors atlas) ; AF-2 les fera entrer dans l'atlas commun.
