@@ -1,5 +1,13 @@
 # État du prototype AGI-R
 
+## Lot AF-4 : plaques murales, de porte et de bureau (2026-12-11, docs/77)
+
+- Schéma v95 (le numéro qui suit main au moment de fusionner) : `decal.support` = `plate` (plaque épaisse au mur ou sur une porte), `tent` (chevalet de bureau, deux faces écrites) ou `tilted` (plaque inclinée sur socle) ; réponse 243 : les deux plaques de bureau. Chevalet et plaque inclinée refusés à plat (orientation ±y). Migration identité.
+- Géométrie paramétrique dans `rendering/surfaces/decal.ts` (`supportGeometry`) : l'image de l'atlas sur les faces avant, les tranches prennent la couleur du bord de l'image. Les supports fixes rejoignent le dessin unique des affiches : aucun dessin, aucune texture en plus.
+- Pièces : Plaque murale, Plaque de porte (murales), Chevalet de bureau, Plaque inclinée (posées sur le dessus d'un bureau : elles gardent leur face vers l'avant au lieu de se coucher). Catalogue (Indices), rail « Affiches et papiers », inspecteur : « Support » sous le texte, sans modale.
+- Complexe : les 6 plaques de porte deviennent des plaques épaisses ; chevalet « ACCUEIL » sur le bureau de l'accueil, plaque inclinée « DIRECTION » sur le bureau voisin.
+- Budget du jeu : 401,9 ko sur 402.
+- Tests : `npm test` complet vert ; `tests/placement.test.ts` (chevalet posé debout sur un bureau, refus à plat), `tests/maps.test.ts` ; navigateur `affichages-atlas.spec.ts` (nouveau test AF-4 : support choisi puis changé dans l'inspecteur), `construire-pose-surface`.
 ## Lot AF-3 : polices, feuille A4 et affiches à mise en page (2026-12-11, docs/77)
 
 - Schéma v94 (le numéro qui suit main au moment de fusionner) : `textStyle.font` gagne `condensed` et `hand` (polices du système, réponse 241, 0 octet) ; `document.style` gagne `title`, `list`, `banner`, `boxed`, `alert`, `info`. Migration identité.
