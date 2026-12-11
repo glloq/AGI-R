@@ -111,7 +111,8 @@ async function difference(page: Page, a: Buffer, b: Buffer) {
 }
 
 test('conduits jumeaux joués : R-01 passe du hall au coffre sans que l’image saute', async ({ page }) => {
-  test.setTimeout(process.env.CI ? 240_000 : 150_000);
+  // 160 to 245 s on main's CI runners (2026-12-11): room for the slow ones.
+  test.setTimeout(process.env.CI ? 420_000 : 150_000);
   await page.clock.install({ time: new Date('2026-12-08T12:00:00Z') });
   await openTestRoom(page, fixtureRoom('salles/conduits-jumeaux'));
   await untilPlayable(page);
