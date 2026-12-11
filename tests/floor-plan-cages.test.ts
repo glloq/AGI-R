@@ -7,6 +7,7 @@ import { intersection } from '../src/content/plan-rects';
 import { floorPlanSchema, type FloorPlan } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
 import { World } from '../src/runtime/world';
+import { staticEntity } from '../src/content/static-entity';
 
 function twoStoreys(cage: Record<string, unknown>): FloorPlan {
   const ground = floorPlanSchema.parse(singleRoomPlan(8, 6));
@@ -133,5 +134,13 @@ describe('cage d’escalier du tank (ES-3)', () => {
     for (let i = 0; i < 60; i++) world.step(0, 0, 1 / 30);
     expect(world.player[0]).toBeGreaterThan(reached + 0.3);
     expect(world.player[1]).toBeGreaterThan(0.25);
+  });
+  it('budget : les volées à tapis restent du décor fusionné (seule la bande défile), murs dans la finition de la pièce', () => {
+    const plan = twoStoreys({ steps: 'switchback', belt: true });
+    const entities = floorPlanEntities(plan);
+    const flights = entities.filter(item => item.id.startsWith('plan-stairs-cage-volee-'));
+    expect(flights.every(item => item.mechanism?.type === 'conveyor' && staticEntity(item))).toBe(true);
+    const walls = entities.find(item => item.id === 'plan-stairs-cage-murs')!;
+    expect(walls.surface?.material).toBe(plan.rooms[0]!.walls.material);
   });
 });

@@ -150,6 +150,8 @@ export class View {
   /** Edit mode: the engine of the Studio's preview (the document's animations, never the world's). */
   private previewEngine: AnimationEngine | undefined;
   private statics: World['room']['entities'] = [];
+  /** Belts over stairs merged with the static decor (ES-5): only their surface scrolls. */
+  private staticBelts: { readonly entity: Entity; readonly belt: BeltVisual }[] = [];
   /** Plain posters that never change: merged with the static decor (one draw call from the atlas). */
   private fixedPosters: ReadonlySet<string> = new Set();
   private staticMeshes: T.Mesh[] = [];
@@ -693,6 +695,10 @@ export class View {
     }
     let posed = false;
     let indicators = false;
+    for (const { entity, belt } of this.staticBelts) {
+      const [x, y, z] = entity.position;
+      if (belt.update({ x, y, z }, world.beltTravel(entity.id), world.visible(entity))) this.changes++;
+    }
     for (const item of this.dynamic) {
       const { entity, object } = item;
       // Edit mode shows the document: every entity (hidden markings too) at its authored place.
@@ -1462,7 +1468,14 @@ export class View {
     const instance = glb || own || !packable(entity) ? undefined : this.kitPack?.instantiate(entity);
     const packed = own ? this.lease.adopt(own.object) : instance && this.lease.adopt(instance);
     const source = glb ?? packed;
-    if (!source && (isStatic(entity) || this.fixedPosters.has(entity.id)) && !this.editable && !this.animated.has(entity.id)) return false;
+    if (!source && (isStatic(entity) || this.fixedPosters.has(entity.id)) && !this.editable && !this.animated.has(entity.id)) {
+      if (entity.mechanism?.type === 'conveyor') {
+        const belt = new BeltVisual(entity.mechanism.axis, entity.size, entity.slope);
+        this.scene.add(belt.mesh);
+        this.staticBelts.push({ entity, belt });
+      }
+      return false;
+    }
     this.bindingDirty = true;
     if (volume(entity)) {
       // Trigger volumes and hidden teleports (PL-11) are invisible in play; the editor shows a
@@ -2076,6 +2089,7 @@ export class View {
     this.cube.dispose();
     this.kit.dispose();
     for (const resource of this.imported) resource.dispose();
+    for (const { belt } of this.staticBelts) belt.dispose();
     for (const item of this.dynamic) {
       item.rig?.dispose();
       item.belt?.dispose();

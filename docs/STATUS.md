@@ -1,5 +1,12 @@
 # État du prototype AGI-R
 
+## Budget « PC modeste » de Complexe après la cage du tank (2026-12-11)
+
+- Main était rouge : le couloir et ses voisines comptaient ≈ 103 à 106 objets dessinés pour 100, à cause de la cage (`game-export.spec` attendait une confirmation de dépassement).
+- Les volées à tapis restent du décor fusionné (`beltSlope` dans `static-entity.ts`). Seule la bande défile : la vue la pose à part (`View.staticBelts`). Murs et paliers de la cage reprennent la finition des murs de la pièce où elle se trouve, donc pas de nouveau matériau.
+- Le reste du dépassement venait de lots du décor fusionné ouverts par un seul objet. Le décor se groupe par matériau et par ombre, la teinte étant par sommet. La grille du toit d'un conduit prend la finition des murs du conduit. Le trou noir et les garde-corps de l'escalier passent en « panneaux » sans ombre, comme les plafonds. Le puits d'une chute reprend l'échelle de la finition des conduits.
+- Mesure dans le Lab, analyse forcée comme à l'export : 99 objets dessinés pour 100 au couloir, cage et tapis compris.
+
 ## Atelier Sons : reprise et lots SO-0, SO-1, SO-2, SO-7 (2026-12-10, docs/76, réponses 150 à 157)
 
 - Reprise de la branche `feat/audio-studio-low-resource` (Codex) : lecteur audio borné (32 voix d'effets, 12 notes d'annonce, un seul tampon de bruit), atelier **Sons** du Lab (plan sonore par étage, synthé, variantes, interactions, haut-parleurs, ambiances), portée et murs. Audit et lots : [docs/76](76-atelier-sons-integration.md) ; guide : [docs/75](75-atelier-sons.md) ; ADR 0156.
