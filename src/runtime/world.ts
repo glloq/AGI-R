@@ -2370,7 +2370,7 @@ export class World {
 
   /** The robot's centre (feet height) inside a trigger volume. */
   private inZone(entity: Entity) {
-    return [0, 1, 2].every(axis => Math.abs(this.player[axis]! + (axis === 1 ? 0.05 : 0) - entity.position[axis]!) <= entity.size[axis]! / 2);
+    return zoneHolds(entity, this.player[0], this.player[1] + 0.05, this.player[2]);
   }
 
   private onPlate(entity: Entity) {
@@ -2486,8 +2486,7 @@ export class World {
   /** Whether a point at R-01's height is in a duct or in a stairwell of the tank (ES-4). */
   private foldZoneAt(x: number, z: number) {
     const y = this.player[1] + 0.05;
-    return this.zones.some(zone => zone.mechanism?.type === 'zone' && (zone.mechanism.duct || zone.mechanism.fold) &&
-      Math.abs(x - zone.position[0]) <= zone.size[0] / 2 && Math.abs(y - zone.position[1]) <= zone.size[1] / 2 && Math.abs(z - zone.position[2]) <= zone.size[2] / 2);
+    return this.zones.some(zone => zone.mechanism?.type === 'zone' && (zone.mechanism.duct || zone.mechanism.fold) && zoneHolds(zone, x, y, z));
   }
 
   /**
@@ -3304,4 +3303,15 @@ export class World {
     this.changes++;
     return true;
   }
+}
+
+/** Whether a point is in a zone: in its box, or in one of its parts (`colliders`, v92: a whole duct). */
+function zoneHolds(zone: Entity, x: number, y: number, z: number) {
+  const point = [x, y, z];
+  if (!zone.colliders) return [0, 1, 2].every(axis => Math.abs(point[axis]! - zone.position[axis]!) <= zone.size[axis]! / 2);
+  return zone.colliders.some(({ min, max }) => [0, 1, 2].every(axis => {
+    const low = zone.position[axis]! + (min[axis]! - 0.5) * zone.size[axis]!;
+    const high = zone.position[axis]! + (max[axis]! - 0.5) * zone.size[axis]!;
+    return point[axis]! >= low - 1e-9 && point[axis]! <= high + 1e-9;
+  }));
 }

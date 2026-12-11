@@ -113,7 +113,10 @@ test('plan : un conduit qui sort de la pièce, passe dehors et revient (PL-10d),
   expect(room.floorPlan.doors).toEqual([]);
   const ids = (room.entities as { id: string }[]).map(entity => entity.id);
   expect(ids.filter(id => id.startsWith('plan-door-'))).toEqual([]);
-  expect(ids).toContain('plan-duct-conduit-1-zone-2');
+  // One volume for the whole duct, its three sides as parts (v92, PL-29).
+  const zone = (room.entities as { id: string; colliders?: unknown[] }[]).find(entity => entity.id === 'plan-duct-conduit-1-zone-1');
+  expect(zone?.colliders).toHaveLength(3);
+  expect(ids).not.toContain('plan-duct-conduit-1-zone-2');
 });
 
 test('plan : un conduit qui monte puis redescend, réglé point par point (PL-14a)', async ({ page }) => {

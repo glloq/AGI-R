@@ -168,18 +168,15 @@ export function withStairs(plan: FloorPlan, entities: readonly Entity[]): Entity
     // A slab cut by two stairs: the pieces of the second take its id too, so that none repeats.
     const taken = new Set(all.map(entity => entity.id));
     for (const entity of all) {
-      const [x, y, z] = entity.position;
-      const [w, h, d] = entity.size;
+      const y = entity.position[1];
+      const h = entity.size[1];
       const slab = (entity.structure === 'floor' || entity.structure === 'ceiling') && !entity.shape && y > shape.bottom + 1 && y - h / 2 < upper + 0.01 && !entity.id.startsWith(`plan-stairs-${stairs.id}-`);
-      const box: Rect = { x: x - w / 2, z: z - d / 2, width: w, depth: d };
-      if (!slab || !intersection(box, hole)) {
+      const pieces = slab ? cutSlab(entity, hole, index => !index ? entity.id : taken.has(`${entity.id}-t${index + 1}`) ? `${entity.id}-${stairs.id}-t${index + 1}` : `${entity.id}-t${index + 1}`) : undefined;
+      if (!pieces) {
         cut.push(entity);
         continue;
       }
-      subtractAll([box], [hole]).forEach((piece, index) => cut.push({
-        ...entity, id: !index ? entity.id : taken.has(`${entity.id}-t${index + 1}`) ? `${entity.id}-${stairs.id}-t${index + 1}` : `${entity.id}-t${index + 1}`,
-        position: [round(piece.x + piece.width / 2), y, round(piece.z + piece.depth / 2)], size: [round(piece.width), h, round(piece.depth)],
-      } as Entity));
+      cut.push(...pieces);
     }
     all = cut;
     if (shape.cage) {
@@ -289,23 +286,61 @@ export function withOpeningFalls(plan: FloorPlan, entities: Entity[]): Entity[] 
   return all;
 }
 
+/**
+ * A slab cut around a hole (in plan), or undefined when the hole misses it. A merged slab (a duct's
+ * plates and socles, PL-29) is cut collider by collider and stays one entity while its pieces fit in
+ * 12 colliders; past that, or for a plain slab, each piece is an entity (`idOf(index)`, index 0 the
+ * slab's own id).
+ */
+export function cutSlab(entity: Entity, hole: Rect, idOf: (index: number) => string): Entity[] | undefined {
+  const [x, y, z] = entity.position;
+  const [w, h, d] = entity.size;
+  const boxes = (entity.colliders ?? [{ min: [0, 0, 0], max: [1, 1, 1] }]).map(({ min, max }) => ({
+    rect: { x: x - w / 2 + min[0]! * w, z: z - d / 2 + min[2]! * d, width: (max[0]! - min[0]!) * w, depth: (max[2]! - min[2]!) * d } as Rect,
+    low: y - h / 2 + min[1]! * h, high: y - h / 2 + max[1]! * h,
+  }));
+  if (!boxes.some(({ rect }) => { const over = intersection(rect, hole); return over && over.width >= 0.001 && over.depth >= 0.001; })) return undefined;
+  const pieces = boxes.flatMap(({ rect, low, high }) => subtractAll([rect], [hole]).map(piece => ({ rect: piece, low, high })));
+  if (!entity.colliders || pieces.length > 12) {
+    const { colliders: _whole, ...plain } = entity;
+    void _whole;
+    return pieces.map((piece, index) => ({
+      ...plain, id: idOf(index),
+      position: [round(piece.rect.x + piece.rect.width / 2), round((piece.low + piece.high) / 2), round(piece.rect.z + piece.rect.depth / 2)],
+      size: [round(piece.rect.width), round(piece.high - piece.low), round(piece.rect.depth)],
+    } as Entity));
+  }
+  if (!pieces.length) return [];
+  const lowX = Math.min(...pieces.map(item => item.rect.x));
+  const highX = Math.max(...pieces.map(item => item.rect.x + item.rect.width));
+  const lowZ = Math.min(...pieces.map(item => item.rect.z));
+  const highZ = Math.max(...pieces.map(item => item.rect.z + item.rect.depth));
+  const lowY = Math.min(...pieces.map(item => item.low));
+  const highY = Math.max(...pieces.map(item => item.high));
+  const size: [number, number, number] = [round(highX - lowX), round(highY - lowY), round(highZ - lowZ)];
+  const part = (value: number, from: number, span: number) => Math.min(1, Math.max(0, round((value - from) / span)));
+  return [{
+    ...entity, position: [round((lowX + highX) / 2), round((lowY + highY) / 2), round((lowZ + highZ) / 2)], size,
+    colliders: pieces.map(({ rect, low, high }) => ({
+      min: [part(rect.x, lowX, size[0]), part(low, lowY, size[1]), part(rect.z, lowZ, size[2])],
+      max: [part(rect.x + rect.width, lowX, size[0]), part(high, lowY, size[1]), part(rect.z + rect.depth, lowZ, size[2])],
+    })),
+  } as Entity];
+}
+
 /** Floors and ceilings between `bottom` and `top` cut around a hole (they stay whole elsewhere). */
 function cutSlabs(entities: readonly Entity[], hole: Rect, top: number, bottom: number): Entity[] {
   const cut: Entity[] = [];
   for (const entity of entities) {
-    const [x, y, z] = entity.position;
-    const [w, h, d] = entity.size;
+    const y = entity.position[1];
+    const h = entity.size[1];
     const slab = (entity.structure === 'floor' || entity.structure === 'ceiling') && !entity.shape && !entity.mechanism && y - h / 2 < top && y + h / 2 > bottom + 0.01;
-    const box: Rect = { x: x - w / 2, z: z - d / 2, width: w, depth: d };
-    const over = slab ? intersection(box, hole) : undefined;
-    if (!over || over.width < 0.001 || over.depth < 0.001) {
+    const pieces = slab ? cutSlab(entity, hole, index => index ? `${entity.id}-o${index + 1}` : entity.id) : undefined;
+    if (!pieces) {
       cut.push(entity);
       continue;
     }
-    subtractAll([box], [hole]).forEach((piece, index) => cut.push({
-      ...entity, id: index ? `${entity.id}-o${index + 1}` : entity.id,
-      position: [round(piece.x + piece.width / 2), y, round(piece.z + piece.depth / 2)], size: [round(piece.width), h, round(piece.depth)],
-    } as Entity));
+    cut.push(...pieces);
   }
   return cut;
 }
@@ -318,19 +353,15 @@ export function withStoreyFalls(plan: FloorPlan, entities: Entity[]): Entity[] {
     const { hole, top, bottom } = fall;
     const cut: Entity[] = [];
     for (const entity of all) {
-      const [x, y, z] = entity.position;
-      const [w, h, d] = entity.size;
+      const y = entity.position[1];
+      const h = entity.size[1];
       const slab = (entity.structure === 'floor' || entity.structure === 'ceiling') && !entity.shape && !entity.mechanism && y - h / 2 < top + 0.02 && y + h / 2 > bottom + 0.01;
-      const box: Rect = { x: x - w / 2, z: z - d / 2, width: w, depth: d };
-      const over = slab ? intersection(box, hole) : undefined;
-      if (!over || over.width < 0.001 || over.depth < 0.001) {
+      const pieces = slab ? cutSlab(entity, hole, index => index ? `${entity.id}-f${index + 1}` : entity.id) : undefined;
+      if (!pieces) {
         cut.push(entity);
         continue;
       }
-      subtractAll([box], [hole]).forEach((piece, index) => cut.push({
-        ...entity, id: index ? `${entity.id}-f${index + 1}` : entity.id,
-        position: [round(piece.x + piece.width / 2), y, round(piece.z + piece.depth / 2)], size: [round(piece.width), h, round(piece.depth)],
-      } as Entity));
+      cut.push(...pieces);
     }
     all = cut;
     const s = DUCT.shell;

@@ -1,6 +1,14 @@
 # État du prototype AGI-R
 
 
+
+## Plan 2D : conduits allégés (lot PL-29, schéma v92, retour de greg du 2026-12-11)
+- Avant : un conduit comptait 3 éléments de structure par côté (coque, fond, volume) et 4 avec sa lumière ; 3 angles suffisaient à toucher la limite de 110 sur un étage chargé.
+- Maintenant, pour le conduit entier : la coque (parois et toit) en entités de 12 boîtes au plus, le fond et les socles en une entité à boîtes, et un seul volume (zone à `colliders`, schéma v92). Un conduit de 3 angles sans lumière passe de 12 éléments à 3 ou 4. Le rez-de-chaussée de Complexe passe de 118 à 101 éléments.
+- Le moteur lit les zones à plusieurs boîtes (`zoneHolds` : entrée dans le conduit, repli automatique). L'assombrissement des conduits et leurs bouches lumineuses (room-mask) lisent les boîtes, comme les trous d'étage et de chute (`cutSlab` coupe boîte par boîte).
+- Les lumières des conduits restent une par côté.
+- Tests : unitaires en entier (3853), navigateur ciblé `floor-plan-*`, `plan-inspector`, `maps`. `game-export` refuse à 106 % du budget « PC modeste », avec ou sans ce lot : la PR 92 (fil Escaliers) le répare.
+
 ## Plan 2D : rangement du modal (lot PL-28, réponses 170 à 178)
 - Une fonction, une place. En-tête : nom à gauche, annuler/rétablir, « ⚙ Niveau » (hauteur sous plafond par défaut, épaisseur des murs, modèles de plan), fermer.
 - Barre : Choisir (Main) · Structure (Pièce, Murs, Pilier, Escalier) · Passages (Portes, Conduits) · Ambiance (Lumière, Styles). L'outil « Téléport » disparaît : une téléportation se pose dans la fiche du conduit (« + Téléportation vers un autre conduit », « + Depuis l'impasse ») puis un clic sur le conduit d'arrivée ; la pointe de flèche se glisse toujours avec la Main.
