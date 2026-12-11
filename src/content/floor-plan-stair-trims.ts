@@ -90,6 +90,8 @@ export function stairTrims(stairs: Stairs, flight: Flight, rooms: FloorPlan['roo
       const height = round(rise + TRIM.rail + 0.04);
       entities.push({
         id: `${id}-rambarde-${name}`, label: `Rambarde ${name} · escalier ${stairs.id}`, structure: 'wall', solid: true, color: '#8c949a', model: 'block',
+        // Panels without shadow, like the guards of the storey (`withStairs`): the same static batch, no extra draw.
+        surface: { material: 'panels', tint: '#8c949a' }, castShadow: false,
         form: { shape: 'stair-rail', params: { l: run, h: rise, r: TRIM.rail, kind: 0 } }, yaw,
         position: [x, round(bottom + height / 2), z], size: alongX ? [run, height, TRIM.railDepth] : [TRIM.railDepth, height, run],
         colliders: stairRailColliders({ l: run, h: rise, r: TRIM.rail, kind: 0 }),
@@ -107,7 +109,8 @@ export function stairTrims(stairs: Stairs, flight: Flight, rooms: FloorPlan['roo
       } as Entity);
     }
     // A handrail along a wall, human stairs only (286): the room's wall or the side's own.
-    if (human && mode !== 'rail') {
+    // Along a wall (the room's, or one chosen); a side left open on purpose (« none ») takes nothing.
+    if (human && mode !== 'rail' && stairs.sides?.[index] !== 'none') {
       const box = sideBox(flight, side.line, -side.out * TRIM.handrail, 0, a0, a1);
       const [x, z] = centre(box);
       const height = round(rise + TRIM.rail + 0.04);
@@ -115,6 +118,7 @@ export function stairTrims(stairs: Stairs, flight: Flight, rooms: FloorPlan['roo
       const towards = handrailKind(alongX, sign, side.out);
       entities.push({
         id: `${id}-main-courante-${name}`, label: `Main courante ${name} · escalier ${stairs.id}`, structure: 'wall', solid: false, color: '#6e4826', model: 'block',
+        surface: { material: 'panels', tint: '#6e4826' }, castShadow: false,
         form: { shape: 'stair-rail', params: { l: run, h: rise, r: TRIM.rail, kind: towards } }, yaw,
         position: [x, round(bottom + height / 2), z], size: alongX ? [run, height, TRIM.handrail] : [TRIM.handrail, height, run],
       } as Entity);

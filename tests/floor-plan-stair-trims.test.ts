@@ -54,6 +54,8 @@ describe('escalier d’étage fini', () => {
     expect(wall.position[1] + wall.size[1] / 2).toBeGreaterThan(storeyElevation(made, 1) + 0.8);
     expect(walled.filter(item => item.id.startsWith('plan-stairs-esc-rail-'))).toHaveLength(2);
     expect(ids(entities({ sides: ['none', 'none'] }))).not.toContain('plan-stairs-esc-rambarde-droite');
+    // Left open on purpose: no handrail either (Complexe, at the « PC modeste » budget: each rail is a form drawn on its own).
+    expect(ids(entities({ steps: 'human', sides: ['none', 'none'] })).filter(item => item.includes('main-courante'))).toEqual([]);
   });
 
   it('la caméra au travers (283) : l’escalier garde son volume pour la caméra sauf `camera: false`', () => {
