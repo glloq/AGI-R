@@ -274,8 +274,8 @@ test('conduit joué : R-01 debout bute, replié il entre et voit par ses yeux, l
   const stopped = await robotPosition(page);
   expect(stopped.z > 3 || Math.abs(stopped.x) > 0.3, `debout, hors du conduit (${stopped.x}, ${stopped.z})`).toBe(true);
   await expect(view).toHaveAttribute('data-view-mode', 'orbit');
-  // M: folded up (compact), it goes in, lined up with the mouth again.
-  await page.keyboard.press('m');
+  // 1: folded up (compact), it goes in, lined up with the mouth again.
+  await page.keyboard.press('Digit1');
   await attribute('data-head-height').toBe('-0.10');
   // Folded, the head on the front of the tank: the robot view (ADR 0150).
   await attribute('data-view-mode').toBe('robot');
@@ -307,7 +307,7 @@ test('conduit joué : R-01 debout bute, replié il entre et voit par ses yeux, l
   // up; then the view of before comes back.
   await expect(view).toHaveAttribute('data-head-height', '-0.10');
   await expect(view).toHaveAttribute('data-view-mode', 'robot');
-  await page.keyboard.press('m');
+  await page.keyboard.press('Digit2');
   await attribute('data-head-height').toBe('0.00');
   await attribute('data-view-mode').toBe('orbit');
 });
@@ -322,7 +322,7 @@ test('bouches murales (PL-25) : replié, R-01 entre par le trou encadré de l’
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 2000));
   const view = page.locator('canvas[data-robot-model]');
   await view.focus();
-  await page.keyboard.press('m');
+  await page.keyboard.press('Digit1');
   await page.clock.runFor(800);
   await goTo(page, -2, 1.2);
   await aimAt(page, -2, 0);

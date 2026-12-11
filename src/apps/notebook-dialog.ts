@@ -3,7 +3,7 @@ import type { Note, Notebook } from '../runtime/notebook';
 const KIND_LABELS: Record<Note['kind'], string> = { question: 'Question', hint: 'Indice', answer: 'Validé', disk: 'Disquette', photo: 'Photo', reading: 'Lecture', heard: 'Annonce' };
 
 /**
- * The robot's notebook (N): notes grouped by room, newest room first. A modal dialog: the game
+ * The robot's notebook (M, HJ-3): notes grouped by room, newest room first. A modal dialog: the game
  * waits while it is open, and Escape or N closes it and gives the keyboard back to the view.
  */
 export function mountNotebookDialog(host: HTMLElement, canvas: HTMLCanvasElement, notebook: Notebook, roomTitle: (id: string) => string,
@@ -46,7 +46,7 @@ export function mountNotebookDialog(host: HTMLElement, canvas: HTMLCanvasElement
 
   const stop = notebook.onChange(() => { if (dialog.open) render(); });
   dialog.addEventListener('keydown', event => {
-    if (event.key.toLowerCase() === 'n') dialog.close();
+    if (event.key.toLowerCase() === 'm') dialog.close();
   });
   dialog.addEventListener('close', () => { onToggle?.(false); if (canvas.isConnected) canvas.focus(); });
   host.append(dialog);

@@ -44,7 +44,7 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
   const stage = layout(host, journey.active.room.title, `AGI-R · ${campaignTitle}`, `
     <p class="game-completion" data-completion role="status" hidden></p>${options.menus ? gameMenuMarkup(campaignTitle) : ''}`, `${options.menus ? '\n    <button type="button" data-open-menu title="Pause, aide, réglages, accueil">Menu</button>' : ''}
     <span class="game-info"><span data-progress></span><span data-checkpoint role="status">Lecture de la sauvegarde…</span><span data-profile-note role="status" hidden></span></span>
-    <button type="button" data-open-notebook title="Questions, indices, disquettes et photos notés (touche N)">Carnet (N)</button>
+    <button type="button" data-open-notebook title="Questions, indices, disquettes et photos notés (touche M)">Carnet (M)</button>
     <button type="button" data-restart hidden>Recommencer la salle</button>`);
   const restart = host.querySelector<HTMLButtonElement>('[data-restart]')!;
   // The home screen covers the view (the stage is the positioned box).
