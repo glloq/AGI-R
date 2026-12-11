@@ -73,6 +73,9 @@ describe('Complexe (EX-1)', () => {
     const plates = room.entities.filter(entity => entity.id.startsWith('plaque-porte-'));
     expect(plates).toHaveLength(6);
     expect(plates.every(entity => entity.mechanism?.type === 'decal' && entity.mechanism.content === 'text' && fixed.has(entity.id))).toBe(true);
+    // AF-3 : une feuille A4 couchée sur un bureau et deux affiches mises en page, dans le même lot.
+    for (const id of ['feuille-accueil', 'alerte-chaufferie', 'info-sas']) expect(fixed.has(id), id).toBe(true);
+    expect(room.entities.filter(entity => entity.mechanism?.type === 'decal' && entity.mechanism.content === 'document').map(entity => entity.mechanism?.type === 'decal' && entity.mechanism.document?.style)).toEqual(expect.arrayContaining(['title', 'alert', 'info']));
   });
 
   it('se joue de bout en bout : couloir, disjoncteur, caisse sur la plaque, code sous la lampe, sortie', () => {

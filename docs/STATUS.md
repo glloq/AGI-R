@@ -1,5 +1,13 @@
 # État du prototype AGI-R
 
+## Lot AF-3 : polices, feuille A4 et affiches à mise en page (2026-12-11, docs/77)
+
+- Schéma (numéro définitif v96 à la fusion, après v94 plateformes et v95 matériaux ; v94 sur la branche en attendant) : `textStyle.font` gagne `condensed` et `hand` (polices du système, réponse 241, 0 octet) ; `document.style` gagne `title`, `list`, `banner`, `boxed`, `alert`, `info`. Migration identité.
+- `paintDocument` peint chaque mise en page : titre centré, liste à puces, bandeau bleu, cadre, alerte jaune à bord hachuré, information bleue avec « i ». Toutes passent par l'atlas commun (AF-2) quand elles ne sont pas des indices.
+- Pièces : Feuille A4 (partout, couchée sur un bureau ou au mur), Affiche à bandeau, encadrée, d'alerte, d'information (murales) ; dans le catalogue (Indices) et le rail « Affiches et papiers ». Inspecteur : style du document et police, sans modale.
+- Complexe : feuille A4 couchée sur le bureau de l'accueil, alerte dans la chaufferie (à droite de la porte), information dans le sas (à droite de la porte coulissante) ; plaques de porte en police étroite. 239 objets.
+- Tests : `npm test` complet vert ; `tests/maps.test.ts` ; navigateur `tests/e2e/affichages-atlas.spec.ts` (nouveau test AF-3), `construire-pose-surface`, `construire-equipements`.
+
 ## Lot AF-2 : textes, symboles et feuilles dans l'atlas des affiches (2026-12-11, docs/77)
 
 - `atlasPoster` (content/static-entity.ts) prend aussi les textes, les symboles et les documents simples (pas les grands tableaux de commande `panel`), toujours visibles, sans indice ni écran de superposition : peints une fois dans une case de l'atlas `SharedDecals` à leur taille dans le monde (même texte, style, couleur et taille : même case), et les fixes rejoignent le dessin unique des affiches. Avant : une texture, un matériau et un dessin chacun.
