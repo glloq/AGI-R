@@ -1,6 +1,6 @@
 // Humeurs de R-01 (docs/36-animations-robot.md) : présentation seulement, jamais le jeu.
 import { expect, test } from '@playwright/test';
-import { fixtureRoom, goTo, openTestRoom, stationFrame, untilPlayable } from './helpers';
+import { fixtureRoom, goTo, openRobotSettings, openTestRoom, stationFrame, untilPlayable } from './helpers';
 
 /**
  * A mood ends on the first frame drawn after its time. Normal draws the image of Qualité
@@ -53,20 +53,18 @@ test('animations réduites : ni attente ni vertige ; une mauvaise réponse fait 
   await expect(canvas).toHaveAttribute('data-robot-mood', 'answer');
 });
 
-test('le délai d’inactivité se règle dans l’onglet Robot des réglages du niveau et s’exporte', async ({ page }) => {
+test('le délai d’inactivité se règle dans les réglages du robot (inspecteur) et s’exporte', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/archives'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
-  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
-  const level = page.getByRole('dialog', { name: /^Réglages du niveau/ });
-  await level.getByRole('tab', { name: 'Robot' }).click();
-  const delay = level.locator('[data-idle-delay]');
+  const robot = await openRobotSettings(page);
+  await robot.locator('[data-robot-group="idle"] > summary').click();
+  const delay = robot.locator('[data-idle-delay]');
   await expect(delay).toHaveValue('30');
   await delay.fill('45');
   await delay.press('Tab');
-  await expect(level.getByText(/Sans touche ni souris pendant 45 s/)).toBeVisible();
-  await level.getByRole('button', { name: 'Fermer' }).click();
+  await expect(robot.getByText(/Sans touche ni souris pendant 45 s/)).toBeVisible();
   const pending = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Exporter', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Exporter la scène' });
@@ -75,10 +73,8 @@ test('le délai d’inactivité se règle dans l’onglet Robot des réglages du
   const { readFileSync } = await import('node:fs');
   const room = JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
   expect(room.settings.idleReactions).toEqual({ enabled: true, delay: 45 });
-  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
-  await level.getByRole('tab', { name: 'Robot' }).click();
-  await level.locator('[data-idle-enabled]').uncheck();
-  await expect(level.locator('[data-idle-delay]')).toBeDisabled();
+  await robot.locator('[data-idle-enabled]').uncheck();
+  await expect(robot.locator('[data-idle-delay]')).toBeDisabled();
 });
 
 test('découragement (E3) : trois mauvaises réponses en moins d’une minute, puis un long soupir et un regard au joueur', async ({ page }) => {
