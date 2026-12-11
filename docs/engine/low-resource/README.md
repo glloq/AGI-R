@@ -23,6 +23,8 @@ Réponse courte : [06-rapport-de-synthese.md](06-rapport-de-synthese.md).
 | [07-mesures.md](07-mesures.md) | protocole | protocole, résultats de cette étude, limites |
 | [08-mode-bd.md](08-mode-bd.md) | ajout | mode BD (contour noir et aplats) : techniques en service, coût mesuré, limites |
 | [09-memoire-et-style-bd.md](09-memoire-et-style-bd.md) | ajout | mémoire graphique et vive mesurées, ce que le style BD permet d'alléger, lots LX-13 à LX-19 |
+| [10-audit-atelier-sons.md](10-audit-atelier-sons.md) | ajout | atelier Sons : points d'intégration et banc du lecteur audio (branche Codex) |
+| [11-audit-cout-sons.md](11-audit-cout-sons.md) | ajout | coût de l'atelier Sons dans le Lab et de la lecture en jeu |
 | `data/*.json` | — | résultats bruts des bancs |
 
 ## Références et bases de travail

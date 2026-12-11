@@ -53,8 +53,10 @@ const DIST = 'dist';
  *   (395.9 measured).
  * 397 → 398: lots ES-1, ES-2 (docs/74), the stairs drawn as one skin, human steps and open
  *   undersides in the terrain (396.9 measured).
+ * 398 → 400: atelier Sons (docs/76, SO-1; greg 2026-12-10, answer 152: raise the ceiling), the
+ *   bounded audio player, reach and walls, sound settings in the schema (398.1 measured).
  */
-export const GAME_BUDGET = { target: 350, ceiling: 398 };
+export const GAME_BUDGET = { target: 350, ceiling: 400 };
 
 const gz = path => gzipSync(readFileSync(path), { level: 9 }).byteLength;
 const kb = bytes => Math.round(bytes / 102.4) / 10;

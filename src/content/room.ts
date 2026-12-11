@@ -1,3 +1,5 @@
+import { audioCost, MAX_AUDIO_SETTINGS_KIB } from './resources/audio-cost';
+import { ACTION_SOUNDS, CUES, MAX_SOUND_REACH, MIN_SOUND_REACH, type VariantId } from './sound-cues';
 import * as z from 'zod/mini';
 import { kitAssetFits, kitAssetIds, logicMechanisms } from './asset-kit';
 import { artworkIds, faces, frameStyles, IMAGE_ID, isPictureId, POSTER_ID, isSurfaceMaterial, markingSymbols } from './surface-materials';
@@ -598,7 +600,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 280, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 90;
+export const ROOM_SCHEMA_VERSION = 91;
 /** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
 export const MAX_LEVEL_PALETTE = 16;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
@@ -896,6 +898,23 @@ const lightingSchema = z.strictObject({
   reflections: z.optional(num(0, 1)),
 });
 
+export const MAX_SOUND_VARIANTS = 24;
+// The regex narrows every accepted string to VariantId and is exported in the JSON Schema.
+const variantId = z.string().check(z.regex(/^son-[a-z0-9][a-z0-9-]{0,47}$/)) as z.ZodMiniType<VariantId, string>;
+const soundAssignment = z.union([z.enum([...CUES, 'silent']), variantId]);
+const soundLayer = { seconds: num(0.02, 2), gain: num(0, 0.6), delay: z.optional(num(0, 1)) };
+const soundHz = num(20, 8000);
+const soundRecipe = z.strictObject({
+  pitch: num(0.5, 2), gain: num(0, 1), speed: z.optional(num(0.5, 2)),
+  layers: z.optional(list(z.union([
+    z.strictObject({
+      ...soundLayer, wave: z.enum(['sine', 'triangle', 'square', 'sawtooth']), from: soundHz, to: soundHz,
+      attack: z.optional(num(0.001, 0.2)),
+    }),
+    z.strictObject({ ...soundLayer, cutoff: soundHz, filter: z.optional(z.enum(['lowpass', 'highpass'])) }),
+  ]), 1, 4)),
+});
+
 /** Current document schema, without migration: used for exports and JSON Schema. */
 export const roomDocumentSchema = z.strictObject({
   schemaVersion: z.literal(ROOM_SCHEMA_VERSION),
@@ -910,6 +929,11 @@ export const roomDocumentSchema = z.strictObject({
    * before v12 (docs/30-parametres-niveau.md).
    */
   settings: z.optional(z.strictObject({
+    actionSounds: z.optional(z.partialRecord(z.enum(Object.keys(ACTION_SOUNDS) as (keyof typeof ACTION_SOUNDS)[]), soundAssignment)),
+    audio: z.optional(z.partialRecord(z.enum(CUES), soundRecipe)),
+    soundLibrary: z.optional(z.partialRecord(variantId, z.strictObject({
+      label: text(1, 60), base: z.enum(CUES), recipe: soundRecipe,
+    }))),
     capabilities: z.optional(capabilitySourcesSchema),
     /**
      * How capabilities start besides their source (v40, ADR 0087): unknown to the player (hidden
@@ -1111,6 +1135,12 @@ export const roomDocumentSchema = z.strictObject({
      * the block is a visible module of the room, with its indicator: a clue the player can read.
      */
     backstage: z.optional(z.boolean()),
+    soundGain: z.optional(num(0, 1)),
+    soundReach: z.optional(num(MIN_SOUND_REACH, MAX_SOUND_REACH)),
+    soundTransmission: z.optional(z.strictObject({ wall: num(0, 1), openDoor: num(0, 1) })),
+    soundPurpose: z.optional(z.literal('ambience')),
+    soundDecor: z.optional(z.literal(true)),
+    soundCues: z.optional(z.partialRecord(z.enum(CUES), soundAssignment)),
     mechanism: z.optional(mechanisms),
   })).check(z.maxLength(ROOM_LIMITS.entities)),
   floorPlan: z.optional(floorPlanSchema),
@@ -1165,6 +1195,22 @@ export const roomDocumentSchema = z.strictObject({
   /** Routes (v55, docs/54; cables and pipes v56, docs/55): checked by `route-schema.ts`. */
   routes: z.optional(z.array(routeShell).check(z.maxLength(32))),
 }).check(z.superRefine((room, context) => {
+  const soundLibrary = room.settings?.soundLibrary;
+  if (Object.keys(soundLibrary ?? {}).length > MAX_SOUND_VARIANTS) {
+    context.addIssue({ code: 'custom', path: ['settings', 'soundLibrary'], message: `Au plus ${MAX_SOUND_VARIANTS} variantes sonores.` });
+  }
+  const checkSound = (value: string, path: (string | number)[]) => {
+    if (value.startsWith('son-') && !Object.hasOwn(soundLibrary ?? {}, value)) {
+      context.addIssue({ code: 'custom', path, message: `Variante sonore introuvable : ${value}.` });
+    }
+  };
+  Object.entries(room.settings?.actionSounds ?? {}).forEach(([event, value]) => checkSound(value, ['settings', 'actionSounds', event]));
+  room.entities.forEach((entity, index) => {
+    Object.entries(entity.soundCues ?? {}).forEach(([event, value]) => checkSound(value, ['entities', index, 'soundCues', event]));
+  });
+  if (audioCost(room).kib > MAX_AUDIO_SETTINGS_KIB) {
+    context.addIssue({ code: 'custom', path: ['settings', 'audio'], message: `Les réglages audio du niveau sont limités à ${MAX_AUDIO_SETTINGS_KIB} Kio.` });
+  }
   validateTerminals(room, (path, message) => context.addIssue({ code: 'custom', path, message }));
   validateAnimations(room, entity => entity.mechanism && signalKind(entity.mechanism), (path, message) => context.addIssue({ code: 'custom', path, message }));
   validateReactions(room, {
