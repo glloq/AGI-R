@@ -29,4 +29,17 @@ describe('étage seul', () => {
     expect(ground.length + upper.length).toBe(room.entities.length);
     expect(upper).toContain('plan-stairs-esc');
   });
+
+  it('les tracés d’un autre étage sont cachés aussi (greg 2026-12-11), chacun par la hauteur moyenne de ses points', () => {
+    const up = levelStoreys(room)[1]!.elevation;
+    const cable = (id: string, y: number) => ({ id, profile: 'cable', color: 'black', radius: 0.008, points: [[-2, y, -2], [2, y, -2]] });
+    const line = { id: 'sol', profile: 'floor-line', points: [[0, 2], [1, 2]] };
+    const withRoutes = { ...room, routes: [cable('bas', 1), cable('haut', up + 1), line] } as unknown as typeof room;
+    expect(otherStoreys(withRoutes, 1)).toContain('sol');
+    expect(otherStoreys(withRoutes, 0)).not.toContain('sol');
+    expect(otherStoreys(withRoutes, 0)).toContain('haut');
+    expect(otherStoreys(withRoutes, 0)).not.toContain('bas');
+    expect(otherStoreys(withRoutes, 1)).toContain('bas');
+    expect(otherStoreys(withRoutes, 1)).not.toContain('haut');
+  });
 });
