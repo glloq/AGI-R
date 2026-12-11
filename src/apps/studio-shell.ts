@@ -128,6 +128,7 @@ ${floorPlanMarkup}
       <div class="studio-body" data-studio-body>
         <aside class="panel studio-left" data-panel="left" aria-label="Catalogue">
           <div class="studio-left-tabs" role="tablist" aria-label="Panneau de gauche">
+            <button type="button" role="tab" data-left-tab="tools" aria-selected="false" data-animate-hide title="Outils guidés : tracés, affiches, écrans, haut-parleurs, caméras, plateformes, objets et socles">Outils</button>
             <button type="button" role="tab" data-left-tab="catalog" aria-selected="true" data-animate-hide>Catalogue</button>
             <button type="button" role="tab" data-left-tab="tree" aria-selected="false">Arborescence</button>
             <button type="button" role="tab" data-left-tab="animations" aria-selected="false" data-animate-only>Animations</button>
@@ -136,6 +137,7 @@ ${floorPlanMarkup}
           <div data-left-catalog>
             <button type="button" class="has-icon catalog-assets" data-open-assets data-edit-only title="Ressources : textures et modèles 3D importés pour construire (ils partent dans le fichier du niveau)">${icon('palette')}<span>Textures et modèles importés…</span></button>
             ${catalogMarkup}</div>
+          <div class="tools-tab" data-left-tools hidden></div>
           ${sceneTreeMarkup}
           <div class="anim-library" data-anim-library hidden></div>
           <div data-logic-index hidden></div>
@@ -223,13 +225,22 @@ ${floorPlanMarkup}
       other.tabIndex = other === tab ? 0 : -1;
     }
     host.querySelector<HTMLElement>('[data-left-catalog]')!.hidden = chosen !== 'catalog';
+    host.querySelector<HTMLElement>('[data-left-tools]')!.hidden = chosen !== 'tools';
     host.querySelector<HTMLElement>('[data-scene-tree]')!.hidden = chosen !== 'tree';
     host.querySelector<HTMLElement>('[data-anim-library]')!.hidden = chosen !== 'animations';
     host.querySelector<HTMLElement>('[data-logic-index]')!.hidden = chosen !== 'logic';
   };
+  // « Outils » on the first launch, then the tab the author last chose (lot OU-1, question 306):
+  // only an author's own click is remembered, not an atelier that shows its tab.
+  const remembered = ['tools', 'catalog', 'tree'];
+  const first = leftTabs.find(tab => tab.dataset.leftTab === (remember('left-tab') ?? 'tools'));
+  if (first && remembered.includes(first.dataset.leftTab!)) chooseLeft(first);
   for (const tab of leftTabs) {
     tab.tabIndex = tab.getAttribute('aria-selected') === 'true' ? 0 : -1;
-    tab.onclick = () => chooseLeft(tab);
+    tab.onclick = event => {
+      chooseLeft(tab);
+      if (event.isTrusted && remembered.includes(tab.dataset.leftTab!)) remember('left-tab', tab.dataset.leftTab);
+    };
     tab.onkeydown = event => {
       // Only the tabs on screen: the catalogue leaves in the mode « Animer », « Animations » outside it, « Logique » outside « Automatiser ».
       const shown = leftTabs.filter(other => other.offsetParent !== null);
@@ -240,6 +251,7 @@ ${floorPlanMarkup}
       // The view's own arrow keys (camera) must not also answer.
       event.stopPropagation();
       chooseLeft(next);
+      if (remembered.includes(next.dataset.leftTab!)) remember('left-tab', next.dataset.leftTab);
       next.focus();
     };
   }

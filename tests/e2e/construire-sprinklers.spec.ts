@@ -12,7 +12,8 @@ test('sprinklers : générés depuis un tuyau, régénérés, annulés puis reti
   const view = page.locator('canvas[data-robot-model]');
   await expect(view).toHaveAttribute('data-tubes', '828');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('button', { name: 'Tracés' }).click();
+  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator('[data-tool-tile="pipe"]').click();
   await left.locator('[data-route-item="sud-1"]').click();
   await expect(view).toHaveAttribute('data-tube-selected', 'sud-1');
   const window = page.locator('[data-window="routes"]');

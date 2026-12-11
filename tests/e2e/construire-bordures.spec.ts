@@ -21,12 +21,12 @@ test('bordures : rambarde et cordon posés depuis le catalogue, dans le maillage
   const view = page.locator('canvas[data-robot-model]');
   await expect(view).toHaveAttribute('data-tubes', '828');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('button', { name: 'Tracés' }).click();
+  await left.getByRole('tab', { name: 'Outils' }).click();
   await expect(left.getByRole('button', { name: 'Bordures et rambardes' })).toBeVisible();
   const tubes = async () => Number(await view.getAttribute('data-tubes'));
 
   // A railing across the room: its points are on the floor (no radius off it), it is solid.
-  await left.locator('[data-route-tool="barrier"]').click();
+  await left.locator('[data-tool-tile="barrier"]').click();
   await left.locator('[data-catalog-route="barrier:rambarde"]').click();
   for (const [x, y] of await screen(view, [[-1.8, 0, 0.2], [0, 0, 0.2]])) await page.mouse.click(x, y);
   await page.keyboard.press('Enter');
@@ -72,8 +72,8 @@ test('balisage lumineux : veilleuses au sol et bandeau, un seul maillage non éc
   await expect(view).toHaveAttribute('data-tubes', '828');
   await expect(view).toHaveAttribute('data-glow', '0');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('button', { name: 'Tracés' }).click();
-  await left.locator('[data-route-tool="glow"]').click();
+  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator('[data-tool-tile="glow"]').click();
   await left.locator('[data-catalog-route="glow:veilleuses"]').click();
   for (const [x, y] of await screen(view, [[-1.8, 0, 0.2], [0, 0, 0.2]])) await page.mouse.click(x, y);
   await page.keyboard.press('Enter');
