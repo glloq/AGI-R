@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 98,
+  "schemaVersion": 99,
   "id": "relay-lab",
   "title": "Minuterie et bascule",
   "spawn": [0,0,1.7],

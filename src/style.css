@@ -483,11 +483,21 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .stage-toast { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); max-width: min(46rem, calc(100% - 32px)); margin: 0;
   padding: 8px 14px; border-radius: 6px; background: rgba(12, 17, 21, .85); color: #e8eef0; font-size: .9rem; z-index: 3; cursor: pointer; }
 .stage-toast[hidden] { display: none; }
-.stage-drafts { position: absolute; left: 12px; bottom: 12px; z-index: 4; display: flex; flex-direction: column; gap: 4px; max-width: min(40rem, calc(100% - 24px));
-  padding: 6px 10px; border-radius: 6px; background: rgba(42, 36, 24, .94); border: 1px solid #6b5a2e; color: #f1e4c4; font-size: .85rem; }
-.stage-drafts[hidden] { display: none; }
+/* Rooms kept by the browser (docs/39 § 10.6): a badge on « Charger », the list in its window. */
+[data-open-load] { position: relative; }
+.studio-badge { position: absolute; top: -5px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; box-sizing: border-box;
+  background: #e0a63a; color: #1d1608; font: 700 .68rem/16px system-ui, sans-serif; text-align: center; pointer-events: none; box-shadow: 0 0 0 2px #15181d; }
+.studio-badge[hidden] { display: none; }
+.browser-maps { margin: 0 0 12px; padding: 8px 10px; border-radius: 6px; background: rgba(224, 166, 58, .08); border: 1px solid rgba(224, 166, 58, .35); }
+.browser-maps[hidden] { display: none; }
+.browser-maps h3 { margin: 0 0 2px; font-size: .95rem; }
+.browser-maps .hint { margin: 0 0 6px; }
+.browser-maps ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .stage-draft { display: flex; gap: 6px; align-items: center; }
-.stage-draft > span { flex: 1; min-width: 0; }
+.stage-draft > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.stage-draft > span strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stage-draft > span small { opacity: .75; }
+.stage-draft .is-danger { background: #8c2a22; color: #fff; }
 .studio-modal { width: min(40rem, calc(100% - 2rem)); max-height: calc(100vh - 3rem); overflow: auto; color: inherit; background: #17252e;
   border: 1px solid var(--line); border-radius: 8px; padding: 16px 20px; }
 .studio-modal::backdrop { background: rgba(0, 0, 0, .55); }
@@ -897,6 +907,25 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .lamp-picker [aria-pressed='true'], .floor-plan-penbar .lamp-picker [aria-pressed='true'] { background: #1b2126; border-color: #f2c68f; box-shadow: 0 0 0 2px #f2c68f inset; }
 .floor-plan-context .lamp-picker { flex-wrap: wrap; }
 .lamp-picker.lamp-picker-large { flex-wrap: wrap; gap: 4px; }
+/* Surface presets of a room (MS-1, docs/78): picture cards, and the small dialog of their settings. */
+.surface-preset-picker { display: grid; gap: 4px; min-width: 0; }
+.surface-preset-grid { display: grid; grid-template-columns: repeat(6, 34px); gap: 3px; }
+.surface-preset-card { display: grid; place-items: center; padding: 1px; width: 34px; min-height: 34px; border-radius: 4px; background: #1b2126; }
+.surface-preset-card[aria-pressed='true'] { border-color: #f2c68f; box-shadow: 0 0 0 2px #f2c68f inset; }
+.surface-preset-thumb { width: 30px; height: 30px; display: block; border-radius: 3px; background-size: cover; background-blend-mode: multiply; }
+.surface-preset-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: .8rem; }
+.surface-preset-name { color: var(--muted, #9fb0ba); }
+.surface-preset-title { font-size: .8rem; }
+.surface-finish-dialog { width: min(340px, 92vw); padding: 12px 14px; border: 1px solid #3a4a55; border-radius: 8px; background: #151b20; color: #e6edf1; }
+.surface-finish-dialog::backdrop { background: rgb(0 0 0 / .25); }
+.surface-finish-dialog h3 { margin: 0 0 8px; font-size: .95rem; }
+.surface-finish-block { display: grid; gap: 6px; margin: 0 0 8px; padding: 6px 8px; border: 1px solid #2c3a44; border-radius: 6px; }
+.surface-finish-block legend { padding: 0 4px; font-size: .75rem; color: #9fb0ba; text-transform: uppercase; letter-spacing: .04em; }
+.surface-finish-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.surface-finish-slider { display: grid; grid-template-columns: 6.5em 1fr 3em; align-items: center; gap: 6px; }
+.surface-finish-slider output { position: static; padding: 0; background: none; color: #9fb0ba; text-align: right; font-size: .8rem; font-variant-numeric: tabular-nums; }
+.surface-finish-slider input[type='range'] { width: 100%; min-width: 0; }
+.surface-finish-actions { display: flex; justify-content: space-between; gap: 6px; }
 .lamp-picker-large button { width: 56px; min-height: 56px; }
 .lamp-picker-large img { width: 50px; height: 50px; }
 .door-picker.door-picker-large { display: grid; gap: 6px; }

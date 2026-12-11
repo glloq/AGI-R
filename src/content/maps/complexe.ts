@@ -26,7 +26,12 @@ const room = (id: string, label: string, [x, z, width, depth]: Rect, theme: Room
   ...(light ? { light } : {}), ...extra,
 });
 
-/** The six rooms of the ground storey, each in its light mode (EX-1). */
+// Floors (MS-1, docs/78): the small green room shows the jointed plastic mats rising up its walls.
+// The other rooms keep their theme floors: each new floor is one more material and one more
+// batch drawn, and the corridor and its neighbours (ZIA's room included) are at 100 objects drawn for 100.
+// Walls (MS-2): the rooms keep their theme walls; board-formed concrete (béton banché) on any room of
+// the ground storey is one more batch drawn and puts the corridor at 101 objects drawn for 100.
+/** The rooms of the ground storey, each in its light mode (EX-1). */
 const ROOMS = [
   room('accueil', 'Accueil', [-9, -3, 9, 7], 'office', 'warm'),
   room('couloir', 'Couloir technique', [0, -3, 12, 3], 'technical', 'cold'),
@@ -37,7 +42,7 @@ const ROOMS = [
   room('sas', 'Sas de sortie', [6, 0, 6, 4], 'technical', 'warm'),
   // West of the hall (greg's point 308, 2026-12-11): a small dark room and a small room in green light.
   room('sombre', 'Petite pièce sombre', [-12, -3, 3, 3.5], 'storage', 'dark'),
-  room('verte', 'Petite pièce verte', [-12, 0.5, 3, 3.5], 'lab', 'green'),
+  room('verte', 'Petite pièce verte', [-12, 0.5, 3, 3.5], 'lab', 'green', { floor: { material: 'resin', tint: '#9fb4a6' }, skirting: 'cove' }),
 ];
 
 /** Ceiling of ZIA's room: a high storey (greg's point 308). */
@@ -394,10 +399,11 @@ export function complexeRoom(): Room {
       // Corridor (cold neon): extinguisher, exit sign.
       put('kit:fire-extinguisher', 'extincteur', 'Extincteur', [5.6, -0.4]);
       put('kit:exit-sign', 'panneau-sortie', 'Sortie', [9, -0.12], { position: [9, 2.3, -0.12] });
-      // Server room (dim, raised): racks, the breaker and its lamp.
+      // Server room (dim, raised): racks and the breaker.
       for (const [n, x] of [[1, 0.9], [2, 1.6], [3, 2.3], [4, 3]] as const) put('kit:server-rack', `baie-${n}`, 'Baie serveur', [x, -8.4], { position: [x, RAISE + 1, -8.4] });
       put('kit:wall-switch', 'disjoncteur', 'Disjoncteur de la chaufferie', [5.905, -4.6], { position: [5.905, RAISE + 0.35, -4.6] }, 1);
-      put('lamp', 'voyant-disjoncteur', 'Voyant du disjoncteur', [5.75, -5.2], { position: [5.75, RAISE + 0.7, -5.2] });
+      // (No indicator lamp by the breaker: the red cable glows when it is on, and the corridor, which
+      // sees this room, stays under its 100 objects drawn of « PC modeste », 3 objects fewer.)
       add(board('panneau-serveurs', 'Salle serveurs', ['Le disjoncteur alimente', 'le câble rouge de la chaufferie.'], [5.92, RAISE + 1.4, -6.5], '-x', 1.4));
       // Boiler room (red emergency, its lamp in « Urgence »): the crate and its plate.
       put('push-block', 'caisse', 'Caisse à pousser', [7.6, -7.8]);
@@ -511,7 +517,6 @@ export function complexeRoom(): Room {
       return entities;
     },
     links: [
-      { from: 'disjoncteur', to: 'voyant-disjoncteur' },
       { from: 'disjoncteur', to: 'plan-door-porte-chaufferie' },
       { from: 'plaque-sas', to: 'plan-door-porte-sas' },
       { from: 'terminal', to: 'sortie', input: 'in' },
