@@ -397,10 +397,11 @@ export function complexeRoom(): Room {
       // Corridor (cold neon): extinguisher, exit sign.
       put('kit:fire-extinguisher', 'extincteur', 'Extincteur', [5.6, -0.4]);
       put('kit:exit-sign', 'panneau-sortie', 'Sortie', [9, -0.12], { position: [9, 2.3, -0.12] });
-      // Server room (dim, raised): racks, the breaker and its lamp.
+      // Server room (dim, raised): racks and the breaker.
       for (const [n, x] of [[1, 0.9], [2, 1.6], [3, 2.3], [4, 3]] as const) put('kit:server-rack', `baie-${n}`, 'Baie serveur', [x, -8.4], { position: [x, RAISE + 1, -8.4] });
       put('kit:wall-switch', 'disjoncteur', 'Disjoncteur de la chaufferie', [5.905, -4.6], { position: [5.905, RAISE + 0.35, -4.6] }, 1);
-      put('lamp', 'voyant-disjoncteur', 'Voyant du disjoncteur', [5.75, -5.2], { position: [5.75, RAISE + 0.7, -5.2] });
+      // (No indicator lamp by the breaker: the red cable glows when it is on, and the corridor, which
+      // sees this room, stays under its 100 objects drawn of « PC modeste », 3 objects fewer.)
       add(board('panneau-serveurs', 'Salle serveurs', ['Le disjoncteur alimente', 'le câble rouge de la chaufferie.'], [5.92, RAISE + 1.4, -6.5], '-x', 1.4));
       // Boiler room (red emergency, its lamp in « Urgence »): the crate and its plate.
       put('push-block', 'caisse', 'Caisse à pousser', [7.6, -7.8]);
@@ -514,7 +515,6 @@ export function complexeRoom(): Room {
       return entities;
     },
     links: [
-      { from: 'disjoncteur', to: 'voyant-disjoncteur' },
       { from: 'disjoncteur', to: 'plan-door-porte-chaufferie' },
       { from: 'plaque-sas', to: 'plan-door-porte-sas' },
       { from: 'terminal', to: 'sortie', input: 'in' },
