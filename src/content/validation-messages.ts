@@ -18,7 +18,8 @@ export function describeIssue(issue: Issue) {
     case 'too_small': return `${where}valeur trop petite (minimum ${String(issue.minimum)}).`;
     case 'too_big': return `${where}valeur trop grande (maximum ${String(issue.maximum)}).`;
     case 'invalid_type': return `${where}type invalide${issue.expected ? ` (${String(issue.expected)} attendu)` : ''}.`;
-    case 'unrecognized_keys': return `${where}clé inconnue ${issue.keys?.join(', ') ?? ''}.`;
+    // A new optional field keeps the schema version (docs/80 R1): an older Studio meets it as an unknown key.
+    case 'unrecognized_keys': return `${where}clé inconnue ${issue.keys?.join(', ') ?? ''} (fichier venu d’un Studio plus récent ? recharger la page).`;
     case 'invalid_value': return `${where}valeur non autorisée.`;
     case 'invalid_format': return `${where}format invalide.`;
     case 'invalid_union': return `${where}type de mécanisme ou valeur inconnue.`;

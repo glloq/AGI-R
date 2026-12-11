@@ -1,6 +1,6 @@
 # Audit structurel du moteur (L00)
 
-Date : 2026-12-02. Base : `dd2d13f` (`main` à `0ff6c45`, plus l'audit 38 et l'ADR 0045). Fondé sur la lecture du code, pas sur la documentation. Chiffres d'imports : [`data/import-graph.md`](data/import-graph.md), produit par `node tools/engine-audit/import-graph.mjs`.
+Date : 2026-12-02. Base : `dd2d13f` (`main` à `0ff6c45`, plus l'audit 38 et l'ADR 0045). Fondé sur la lecture du code, pas sur la documentation. Chiffres d'imports : `data/import-graph.md`, généré (hors du dépôt depuis docs/80) par `node tools/engine-audit/import-graph.mjs`.
 
 **Limite.** Cet audit ne mesure rien : chaque coût cité est « NON MESURÉ » sauf mention d'une mesure déjà publiée (docs/32). Les lignes citées sont celles de la base ci-dessus.
 

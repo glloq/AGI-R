@@ -1,10 +1,14 @@
 # État du prototype AGI-R
 
-## Cartes du navigateur : badge sur « Charger » au lieu du bandeau en bas à gauche (2026-12-11, demande de greg)
+> Depuis le lot MD-2 (2026-12-11, docs/80), chaque lot écrit son compte rendu dans son propre fichier de [`docs/status/`](status/README.md) (`AAAA-MM-JJ-<lot>.md`). Ce journal-ci s'arrête là.
 
-- Les salles modifiées et non exportées que le Lab garde en secours (docs/39 § 10.6, 8 au plus) ne s'affichent plus sur la vue. Un badge sur le bouton dossier « Charger » les compte (mis à jour à chaque écriture ou effacement), et sa fenêtre les liste en haut (« Dans ce navigateur ») : titre, nombre d'éléments, heure, et **Ouvrir** (dans l'éditeur, telle qu'elle était), **Exporter** (le fichier de travail du Lab, comme « Exporter le niveau » ; elle quitte alors le navigateur), **Supprimer** (deux clics, « Confirmer ? »). La salle déjà ouverte à l'identique est marquée « ouverte ».
-- Code : `src/apps/room-recovery.ts` (`refresh` remplace `offer`), `lab.ts`, `studio-shell.ts`, `style.css`. Lab seul : le jeu ne change pas.
-- Tests : typecheck, lint, `npm test` complet (3 886) ; navigateur ciblé : `room-recovery.spec.ts` réécrit (badge, Ouvrir, Exporter, Supprimer), `studio-header.spec.ts`, `agir-studio.spec.ts`, `meshs-recovery.spec.ts`.
+## Lot MD-1 : fusions sans conflits, premières règles (2026-12-11, docs/80, réponses 350-361 « ok partout »)
+
+- `.gitattributes` : `docs/STATUS.md merge=union` (une fusion locale de main garde les deux sections de tête au lieu d'un conflit).
+- `docs/engine/data/import-graph.{json,md}` sortis du dépôt (`.gitignore`) : `npm run audit:imports` les écrit à la demande, `import-graph.mjs --check` (test d'architecture) ne les lit pas. Liens des docs moteur remplacés par la commande.
+- `tests/doc-numbers.test.ts` : pas de numéro en double dans `docs/`, `docs/adr/`, `docs/engine/` (38 et 61 déjà doublés, tolérés).
+- AGENTS.md, partie « Travail en parallèle sans conflits » : numéros réservés par le coordinateur, plus de montée de version du schéma pour un champ optionnel, fusion de main chaque matin en local.
+- **Tests** : typecheck, lint, `npm test` complet (313 fichiers, 3 889 réussis, 2 ignorés). Aucun code du jeu ni du Lab touché : pas de suite navigateur.
 
 ## Lot OU-2 : « En mouvement » dans le Catalogue (2026-12-11, réponse 305)
 
