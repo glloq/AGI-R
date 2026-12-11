@@ -124,7 +124,9 @@ const centre = (rect: Rect): readonly [number, number] => [round(rect.x + rect.w
 type Box = { readonly rect: Rect; readonly low: number; readonly high: number };
 
 /** One solid entity of several boxes (its colliders, each painted): fewer entities in the level. */
-function boxes(id: string, label: string, color: string, parts: readonly Box[]): Entity {
+type Finish = { readonly material: string; readonly tint?: string };
+
+function boxes(id: string, label: string, finish: Finish, parts: readonly Box[]): Entity {
   const x0 = Math.min(...parts.map(item => item.rect.x));
   const z0 = Math.min(...parts.map(item => item.rect.z));
   const x1 = Math.max(...parts.map(item => item.rect.x + item.rect.width));
@@ -134,7 +136,7 @@ function boxes(id: string, label: string, color: string, parts: readonly Box[]):
   const size = [round(x1 - x0), round(y1 - y0), round(z1 - z0)] as const;
   const part = (value: number, from: number, length: number) => round((value - from) / length);
   return {
-    id, label, structure: 'wall', solid: true, color, surface: { material: 'brushed-metal', tint: color },
+    id, label, structure: 'wall', solid: true, color: finish.tint ?? '#7d868c', surface: { material: finish.material, ...(finish.tint ? { tint: finish.tint } : {}) },
     position: [round((x0 + x1) / 2), round((y0 + y1) / 2), round((z0 + z1) / 2)], size: [...size],
     colliders: parts.map(item => ({
       min: [part(item.rect.x, x0, size[0]), part(item.low, y0, size[1]), part(item.rect.z, z0, size[2])],
@@ -142,6 +144,9 @@ function boxes(id: string, label: string, color: string, parts: readonly Box[]):
     })),
   } as Entity;
 }
+
+/** Without a room around it: brushed metal. */
+const CAGE_METAL: Finish = { material: 'brushed-metal', tint: '#7d868c' };
 
 const same = (a: Rect, b: Rect) => Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.z - b.z) < 1e-6 && Math.abs(a.width - b.width) < 1e-6 && Math.abs(a.depth - b.depth) < 1e-6;
 
@@ -170,7 +175,7 @@ function frame(shape: CageShape, bottom: number, rise: number): Box[] {
  * open underneath), landings, core or divider, its walls on the storey below (up through the slab)
  * and a rail of walls round its hole on the storey above, each with its opening.
  */
-export function cageEntities(stairs: Pick<Stairs, 'id' | 'x' | 'z' | 'direction' | 'steps' | 'turns' | 'hand' | 'belt'>, bottom: number, rise: number): Entity[] {
+export function cageEntities(stairs: Pick<Stairs, 'id' | 'x' | 'z' | 'direction' | 'steps' | 'turns' | 'hand' | 'belt'>, bottom: number, rise: number, finish: Finish = CAGE_METAL): Entity[] {
   const shape = cageShape(stairs, rise);
   const id = `plan-stairs-${stairs.id}`;
   const label = shape.kind === 'spiral' ? 'Cage en spirale' : 'Cage en lacets';
@@ -185,10 +190,11 @@ export function cageEntities(stairs: Pick<Stairs, 'id' | 'x' | 'z' | 'direction'
   // Landings in one entity, the walls, rail and core in another (each box a collider, ES-3).
   // (12 colliders at most an entity: a spiral of 4 turns takes two.)
   const landings = shape.landings.map(landing => ({ rect: landing.rect, low: bottom + landing.top - CAGE.landing, high: bottom + landing.top }));
+  // Walls and landings in the finish of the room's walls (no new material for the static decor).
   for (let from = 0; from < landings.length; from += 12) {
-    entities.push(boxes(`${id}-paliers${from ? `-${from / 12 + 1}` : ''}`, `Paliers · ${label} ${stairs.id}`, '#7d868c', landings.slice(from, from + 12)));
+    entities.push(boxes(`${id}-paliers${from ? `-${from / 12 + 1}` : ''}`, `Paliers · ${label} ${stairs.id}`, finish, landings.slice(from, from + 12)));
   }
-  entities.push(boxes(`${id}-murs`, `Murs · ${label} ${stairs.id}`, '#8a949b', frame(shape, bottom, rise)));
+  entities.push(boxes(`${id}-murs`, `Murs · ${label} ${stairs.id}`, finish, frame(shape, bottom, rise)));
   // Its inside, a zone where R-01 folds up when the level allows it (ES-4: E in front of the way in).
   entities.push({
     id: `${id}-zone`, label: `Volume · ${label} ${stairs.id}`, structure: 'trigger', solid: false, color: '#9be15d', mechanism: { type: 'zone', fold: true },

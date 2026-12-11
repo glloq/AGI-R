@@ -180,7 +180,10 @@ export function withStairs(plan: FloorPlan, entities: readonly Entity[]): Entity
     }
     all = cut;
     if (shape.cage) {
-      all.push(...cageEntities(stairs, shape.bottom, shape.rise));
+      // In the finish of the walls of the room it stands in (a special room of that room's look).
+      const [cx, cz] = [shape.cage.inside.x + shape.cage.inside.width / 2, shape.cage.inside.z + shape.cage.inside.depth / 2];
+      const room = plan.rooms.find(item => (item.storey ?? 0) === shape.storey && cx > item.x && cx < item.x + item.width && cz > item.z && cz < item.z + item.depth);
+      all.push(...cageEntities(stairs, shape.bottom, shape.rise, room ? { material: room.walls.material, ...(room.walls.tint ? { tint: room.walls.tint } : {}) } : undefined));
       continue;
     }
     const { rect, alongX, sign } = shape;
@@ -200,7 +203,8 @@ export function withStairs(plan: FloorPlan, entities: readonly Entity[]): Entity
         { x: rect.x - t, z: sign > 0 ? rect.z - t : rect.z + rect.depth, width: rect.width + 2 * t, depth: t }];
     rails.forEach((rail, index) => all.push({
       id: `plan-stairs-${stairs.id}-rail-${index + 1}`, label: `Garde-corps · escalier ${stairs.id}`, structure: 'wall', solid: true, castShadow: false,
-      color: '#7d868c', surface: { material: 'brushed-metal', tint: '#7d868c' },
+      // Panels like the ceilings, without shadow like them: the same batch of the static decor.
+      color: '#7d868c', surface: { material: 'panels', tint: '#7d868c' },
       position: [round(rail.x + rail.width / 2), y, round(rail.z + rail.depth / 2)], size: [round(rail.width), RAIL.height, round(rail.depth)],
     } as Entity));
   }
@@ -375,7 +379,8 @@ export function withStoreyFalls(plan: FloorPlan, entities: Entity[]): Entity[] {
     const part = (value: number, from: number, size: number) => round((value - from) / size);
     all = [...all, {
       id: `plan-fall-${fall.portal.id}`, label: `Puits · ${fall.upper.id} → ${fall.lower.id}`, structure: 'wall', solid: true, color: look.wall.tint,
-      surface: { material: look.wall.material, tint: look.wall.tint, metalness: 0.02, roughness: look.metal ? 0.6 : 0.95 },
+      // The finish of the ducts' walls, scale included: the same batch of the static decor as their shells.
+      surface: { material: look.wall.material, tint: look.wall.tint, ...(look.wall.scale ? { scale: look.wall.scale } : {}), metalness: 0.02, roughness: look.metal ? 0.6 : 0.95 },
       position: [round(outer.x + outer.width / 2), round(bottom + height / 2), round(outer.z + outer.depth / 2)], size: [outer.width, height, outer.depth],
       colliders: rings.map(ring => ({
         min: [part(ring.x, outer.x, outer.width), 0, part(ring.z, outer.z, outer.depth)],
