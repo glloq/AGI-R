@@ -1,5 +1,5 @@
 import { BufferGeometry, CanvasTexture, Float32BufferAttribute, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, type Texture } from 'three';
-import type { Entity } from '../../content/room';
+import { TWO_SIDED_SUPPORTS, type Entity } from '../../content/room';
 import { atlasPoster } from '../../content/static-entity';
 
 type Decal = Extract<NonNullable<Entity['mechanism']>, { type: 'decal' }>;
@@ -104,11 +104,13 @@ type UV = readonly [number, number];
  * holder shares the poster's material, the atlas page and the one batch of the fixed posters. Only
  * convex shapes and outward faces: drawn without depth writes, they never hide one another.
  */
-function supportGeometry(support: 'plate' | 'tent' | 'tilted', width: number, height: number, depth: number, rect: Rect) {
+function supportGeometry(support: NonNullable<Decal['support']>, width: number, height: number, depth: number, rect: Rect, back: Rect = rect, cable = HANGING_CABLE) {
   const positions: number[] = [];
   const uvs: number[] = [];
   const [u0, v0, u1, v1] = rect;
-  const edge: UV = [u0 + (u1 - u0) * 0.02, v0 + (v1 - v0) * 0.02];
+  // Edges, legs and cables take the colour of the picture's bottom border, in its middle: a paper's
+  // corners may be rounded (transparent), which would hide them.
+  const edge: UV = [(u0 + u1) / 2, v0 + (v1 - v0) * 0.03];
   const quad = (a: Vec, b: Vec, c: Vec, d: Vec, uv?: readonly [UV, UV, UV, UV]) => {
     // Counter-clockwise seen from outside: a b c, a c d.
     for (const [index, point] of [a, b, c, a, c, d].entries()) {
@@ -123,10 +125,21 @@ function supportGeometry(support: 'plate' | 'tent' | 'tilted', width: number, he
       uvs.push(...edge);
     }
   };
+  /** A box between two corners, its six faces outward, in the colour of the picture's edge. */
+  const box = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => {
+    quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]);
+    quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]);
+    quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]);
+    quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]);
+    quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]);
+    quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]);
+  };
   const W = width / 2;
   const H = height / 2;
   const D = depth / 2;
   const picture: readonly [UV, UV, UV, UV] = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+  const verso: readonly [UV, UV, UV, UV] = [[back[0], back[1]], [back[2], back[1]], [back[2], back[3]], [back[0], back[3]]];
+  // The batch draws without writing depth: hidden parts first, the picture last, so it covers them.
   if (support === 'plate') {
     // A box against its wall: the picture in front, four edges (the back is never seen).
     quad([-W, -H, D], [W, -H, D], [W, H, D], [-W, H, D], picture);
@@ -137,10 +150,10 @@ function supportGeometry(support: 'plate' | 'tent' | 'tilted', width: number, he
   } else if (support === 'tent') {
     // Folded in two along its ridge: the picture on both slopes, read from either side.
     quad([-W, -H, D], [W, -H, D], [W, H, 0], [-W, H, 0], picture);
-    quad([W, -H, -D], [-W, -H, -D], [-W, H, 0], [W, H, 0], picture);
+    quad([W, -H, -D], [-W, -H, -D], [-W, H, 0], [W, H, 0], verso);
     triangle([W, -H, D], [W, -H, -D], [W, H, 0]);
     triangle([-W, -H, -D], [-W, -H, D], [-W, H, 0]);
-  } else {
+  } else if (support === 'tilted') {
     // Leaning back by the box's depth on a low base along the front.
     const base = Math.min(0.02, height * 0.25);
     const thick = Math.min(0.006, depth * 0.2);
@@ -150,6 +163,42 @@ function supportGeometry(support: 'plate' | 'tent' | 'tilted', width: number, he
     quad([-W, -H, -D], [-W, -H, D], [-W, -H + base, D], [-W, -H + base, -D]);
     quad([-W, -H + base, D - thick], [W, -H + base, D - thick], [W, H, -D + thick], [-W, H, -D + thick], picture);
     quad([W, -H + base, D - 2 * thick], [-W, -H + base, D - 2 * thick], [-W, H, -D], [W, H, -D]);
+  } else if (support === 'stand') {
+    // A lectern (answer 245): a foot plate, a thin leg, a top leaning towards the reader.
+    const rise = standRise(depth);
+    const slab = 0.015;
+    const low = H - rise;
+    const leg = 0.015;
+    box(-W * 0.7, -H, -D * 0.7, W * 0.7, -H + 0.012, D * 0.7);
+    box(-leg, -H + 0.012, -leg, leg, H - rise / 2 - slab, leg);
+    quad([W, low - slab, D], [-W, low - slab, D], [-W, H - slab, -D], [W, H - slab, -D]);
+    quad([-W, low - slab, D], [W, low - slab, D], [W, low, D], [-W, low, D]);
+    quad([W, H - slab, -D], [-W, H - slab, -D], [-W, H, -D], [W, H, -D]);
+    quad([W, low - slab, D], [W, H - slab, -D], [W, H, -D], [W, low, D]);
+    quad([-W, H - slab, -D], [-W, low - slab, D], [-W, low, D], [-W, H, -D]);
+    quad([-W, low, D], [W, low, D], [W, H, -D], [-W, H, -D], picture);
+  } else if (support === 'rollup') {
+    // A roll-up banner: two feet, its cassette on the floor, the sheet up to a top bar.
+    const casing = Math.min(D, 0.06);
+    box(-W, -H, -D, -W + 0.04, -H + ROLLUP_FOOT, D);
+    box(W - 0.04, -H, -D, W, -H + ROLLUP_FOOT, D);
+    box(-W, -H + ROLLUP_FOOT, -casing, W, -H + ROLLUP_FOOT + ROLLUP_CASSETTE, casing);
+    const bottom = -H + ROLLUP_FOOT + ROLLUP_CASSETTE;
+    quad([W, bottom, -0.002], [-W, bottom, -0.002], [-W, H - ROLLUP_BAR, -0.002], [W, H - ROLLUP_BAR, -0.002]);
+    box(-W, H - ROLLUP_BAR, -0.01, W, H, 0.01);
+    quad([-W, bottom, 0.002], [W, bottom, 0.002], [W, H - ROLLUP_BAR, 0.002], [-W, H - ROLLUP_BAR, 0.002], picture);
+  } else {
+    // Hung from the ceiling by two cables, a rail on top, the picture on both sides.
+    const drop = Math.min(cable, height - 0.05);
+    const top = H - drop;
+    const d = Math.min(D, 0.004);
+    for (const x of [-W + 0.05, W - 0.05]) box(x - 0.002, top, -0.002, x + 0.002, H, 0.002);
+    box(-W, top - 0.015, -Math.max(d, 0.006), W, top, Math.max(d, 0.006));
+    quad([-W, -H, -d], [W, -H, -d], [W, -H, d], [-W, -H, d]);
+    quad([W, -H, d], [W, -H, -d], [W, top, -d], [W, top, d]);
+    quad([-W, -H, -d], [-W, -H, d], [-W, top, d], [-W, top, -d]);
+    quad([W, -H, -d], [-W, -H, -d], [-W, top - 0.015, -d], [W, top - 0.015, -d], verso);
+    quad([-W, -H, d], [W, -H, d], [W, top - 0.015, d], [-W, top - 0.015, d], picture);
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
@@ -158,15 +207,38 @@ function supportGeometry(support: 'plate' | 'tent' | 'tilted', width: number, he
   return geometry;
 }
 
+/** Rise of a lectern's top over its depth (about 25°). */
+const standRise = (depth: number) => depth * 0.47;
+/** Heights of a roll-up's feet, cassette and top bar; default cable length of a hanging poster. */
+const ROLLUP_FOOT = 0.02;
+const ROLLUP_CASSETTE = 0.09;
+const ROLLUP_BAR = 0.025;
+const HANGING_CABLE = 0.4;
+
+/**
+ * Size in metres of the picture a display shows: its face, or on a lectern, a roll-up or a hanging
+ * poster (lot AF-5) the part of the holder that carries it.
+ */
+export function pictureExtent(entity: Pick<Entity, 'size'>, marking: Decal): [number, number] {
+  const extent = decalExtent(entity, marking.facing);
+  const axis = marking.facing[1];
+  const depth = entity.size[axis === 'x' ? 0 : axis === 'y' ? 1 : 2];
+  const [width, height] = extent;
+  if (marking.support === 'stand') return [width, Math.hypot(depth, standRise(depth))];
+  if (marking.support === 'rollup') return [width, Math.max(0.05, height - ROLLUP_FOOT - ROLLUP_CASSETTE - ROLLUP_BAR)];
+  if (marking.support === 'hanging') return [width, Math.max(0.05, height - Math.min(marking.cable ?? HANGING_CABLE, height - 0.05) - 0.015)];
+  return extent;
+}
+
 /** The plane of a marking, 2 mm in front of its box (local to the entity), its UVs in `rect`. */
-function decalGeometry(entity: Entity, marking: Decal, extent: [number, number], rect?: Rect) {
+function decalGeometry(entity: Entity, marking: Decal, extent: [number, number], rect?: Rect, back?: Rect) {
   const axis = marking.facing[1];
   const sign = marking.facing[0] === '+' ? 1 : -1;
   if (marking.support) {
     // A holder (lot AF-4) fills the entity's box: built facing +Z, then turned to its side.
     const depth = entity.size[axis === 'x' ? 0 : axis === 'y' ? 1 : 2];
-    const height = axis === 'y' ? entity.size[2] : entity.size[1];
-    const geometry = supportGeometry(marking.support, extent[0], height, depth, rect ?? [0, 0, 1, 1]);
+    const [width, height] = decalExtent(entity, marking.facing);
+    const geometry = supportGeometry(marking.support, width, height, depth, rect ?? [0, 0, 1, 1], back ?? rect, marking.cable);
     if (axis === 'x') geometry.rotateY(sign * Math.PI / 2);
     else if (axis === 'y') geometry.rotateX(-sign * Math.PI / 2);
     else if (sign < 0) geometry.rotateY(Math.PI);
@@ -192,26 +264,37 @@ function decalGeometry(entity: Entity, marking: Decal, extent: [number, number],
 export function atlasDecal(entity: Entity, shared: SharedDecals, draw?: (id: string, use: (image: CanvasImageSource) => void) => void) {
   const marking = entity.mechanism;
   if (marking?.type !== 'decal' || !atlasPoster(entity)) return undefined;
+  const extent = pictureExtent(entity, marking);
+  const front = atlasCell(entity, marking, extent, shared, draw);
+  // A two-sided holder with its own back (lot AF-5, answer 244): a second cell of the same page set.
+  const { verso } = marking;
+  const back = verso && marking.support && TWO_SIDED_SUPPORTS.includes(marking.support)
+    ? atlasCell(entity, { ...marking, ...verso, document: verso.document ? { ...verso.document, style: marking.document?.style } : marking.document }, extent, shared, draw)
+    : undefined;
+  // Both cells must be on the same page (one material): otherwise the back shows the front again.
+  const rect = back && back.material === front.material ? back.rect : undefined;
+  return { geometry: decalGeometry(entity, marking, extent, front.rect, rect), material: front.material };
+}
+
+/** The atlas cell of one side of a display: same look and size, same cell. */
+function atlasCell(entity: Entity, marking: Decal, extent: [number, number], shared: SharedDecals, draw?: (id: string, use: (image: CanvasImageSource) => void) => void) {
   const { artwork, texture, frame } = marking;
-  const extent = decalExtent(entity, marking.facing);
   const size = `${extent[0].toFixed(3)}x${extent[1].toFixed(3)}`;
   if (marking.content === 'text' || marking.content === 'symbol' || marking.content === 'document') {
     // Same words, look, colour and size: same cell (lot AF-2, docs/77).
     const look = marking.content === 'document' ? marking.document : [marking.text, marking.symbol, marking.textStyle, frame, entity.color];
     const key = `${marking.content}:${JSON.stringify(look)}:${size}`;
     const transparent = marking.content !== 'document' && !marking.textStyle?.background && !marking.support;
-    const { material, rect } = shared.acquire(key, extent[0] / extent[1], fill => {
+    return shared.acquire(key, extent[0] / extent[1], fill => {
       fill(marking.content === 'document' && marking.document ? paintDocument(marking.document, extent, ATLAS_PICTURE) : paintMarking(marking, entity.color, extent, ATLAS_PICTURE));
     }, transparent);
-    return { geometry: decalGeometry(entity, marking, extent, rect), material };
   }
   // Same picture, frame and size: same cell.
   const key = `${artwork ?? texture}:${frame}:${size}`;
-  const { material, rect } = shared.acquire(key, extent[0] / extent[1], fill => {
+  return shared.acquire(key, extent[0] / extent[1], fill => {
     if (artwork) fill(paintArtwork(artwork, extent, frame, ATLAS_PICTURE));
     else if (texture) draw?.(texture, fill);
   });
-  return { geometry: decalGeometry(entity, marking, extent, rect), material };
 }
 
 /**
@@ -223,7 +306,7 @@ export function atlasDecal(entity: Entity, shared: SharedDecals, draw?: (id: str
 export function buildDecal(entity: Entity, imported?: (id: string) => Texture, shared?: SharedDecals, draw?: (id: string, use: (image: CanvasImageSource) => void) => void) {
   const marking = entity.mechanism;
   if (marking?.type !== 'decal') throw new Error('Not a marking');
-  const extent = decalExtent(entity, marking.facing);
+  const extent = pictureExtent(entity, marking);
   const poster = shared ? atlasDecal(entity, shared, draw) : undefined;
   let geometry: BufferGeometry;
   let material: MeshStandardMaterial;

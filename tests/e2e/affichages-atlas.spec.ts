@@ -115,3 +115,33 @@ test('AF-4 : le chevalet de bureau du catalogue garde son support, qu’on chang
   await selectEntity(page, id);
   await expect(page.locator('[data-decal-support]')).toHaveValue('tilted');
 });
+
+test('AF-5 : l’affiche suspendue du catalogue se règle dans l’inspecteur : câbles et dos à elle', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/cables-et-tuyaux'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('button', { name: 'Indices', exact: true }).click();
+  await left.locator('summary', { hasText: /^Indices/ }).first().click();
+  await left.locator('[data-catalog-item="hanging-poster"]').first().click();
+  await expect(view).toHaveAttribute('data-edit-selection', /^hanging-poster-/);
+  const id = (await view.getAttribute('data-edit-selection'))!;
+  await expect(page.locator('[data-decal-support]')).toHaveValue('hanging');
+  await expect(page.locator('[data-decal-cable]')).toBeVisible();
+  await expect(page.locator('[data-decal-verso-text]')).toBeHidden();
+  await page.locator('[data-decal-verso]').selectOption('own');
+  const back = page.locator('[data-decal-verso-text]');
+  await expect(back).toBeVisible();
+  await back.fill('SORTIE');
+  await back.dispatchEvent('change');
+  await page.locator('[data-decal-cable]').fill('0.8');
+  await page.locator('[data-decal-cable]').dispatchEvent('change');
+  await selectEntity(page, '');
+  await selectEntity(page, id);
+  await expect(page.locator('[data-decal-verso]')).toHaveValue('own');
+  await expect(page.locator('[data-decal-verso-text]')).toHaveValue('SORTIE');
+  await expect(page.locator('[data-decal-cable]')).toHaveValue('0.8');
+  // A lectern keeps no back: the choice is hidden.
+  await page.locator('[data-decal-support]').selectOption('stand');
+  await expect(page.locator('[data-decal-verso]')).toBeHidden();
+});
