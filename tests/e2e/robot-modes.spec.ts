@@ -17,16 +17,18 @@ test('jeu : trois modes en haut à gauche, M et clic, poutre basse, vue robot br
   const stage = (await page.locator('.stage').boundingBox())!;
   const area = (await modes.boundingBox())!;
   expect(area.x - stage.x).toBeLessThan(40);
-  expect(area.y - stage.y).toBeLessThan(40);
+  // HJ-2: the modes in a column under the capabilities' row.
+  expect(area.y - stage.y).toBeLessThan(100);
+  expect(area.height).toBeGreaterThan(area.width);
   const box = (await modes.locator('[data-robot-mode="compact"] .capability-glyph').boundingBox())!;
   expect(box.width).toBeGreaterThanOrEqual(28);
   expect(box.width).toBeLessThanOrEqual(32);
   await modes.locator('[data-robot-mode="humanoid"]').hover();
-  await expect(modes.locator('[data-robot-mode="humanoid"] .capability-tip')).toHaveText(/Humanoïde.*Disponible.*Touche : M/);
+  await expect(modes.locator('[data-robot-mode="humanoid"] .capability-tip')).toHaveText(/Humanoïde.*Disponible.*Touche : 3/);
 
-  // M: the next mode; the head rises to table height.
+  // 3: the humanoid (HJ-3); the head rises to table height.
   await canvas.focus();
-  await page.keyboard.press('m');
+  await page.keyboard.press('Digit3');
   await expect(canvas).toHaveAttribute('data-robot-modes', 'compact tall humanoid:active');
   await expect(canvas).toHaveAttribute('data-head-height', '0.42');
   // A click: compact, the head in the chassis; the canvas keeps the keyboard.
@@ -36,13 +38,14 @@ test('jeu : trois modes en haut à gauche, M et clic, poutre basse, vue robot br
   await expect(canvas).toBeFocused();
 
   // Compact, the head folded on the front (ADR 0150): the robot view is held (A does not leave
-  // it) and the head turns only 12° to a side.
+  // it); V turns the head 5° per press (answer 342), 12° at most to a side.
   await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
   await page.keyboard.press('KeyQ');
   await page.waitForTimeout(200);
   await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
-  await page.keyboard.press('Digit4');
-  await page.keyboard.press('Digit4');
+  await page.keyboard.press('v');
+  await expect(canvas).toHaveAttribute('data-head-yaw', '0.09');
+  for (let press = 0; press < 3; press++) await page.keyboard.press('v');
   await expect(canvas).toHaveAttribute('data-head-yaw', '0.21');
 
   // Under the beam, standing up is refused, and the status line says why.
@@ -57,28 +60,30 @@ test('jeu : trois modes en haut à gauche, M et clic, poutre basse, vue robot br
   }
   // Under the beam: 20 cm deep plus the robot's 20 cm radius on each side.
   expect(Math.abs(await depth())).toBeLessThan(0.3);
-  await page.keyboard.press('m');
+  await page.keyboard.press('Digit2');
   await expect(page.locator('[data-status]')).toContainText('Tank debout : pas la place de se redresser ici');
   await expect(canvas).toHaveAttribute('data-robot-modes', 'compact:active tall humanoid');
 });
 
-test('une salle à un seul mode n’a pas de sélecteur ; les réglages du robot (inspecteur) autorisent les modes, l’essai les montre', async ({ page }) => {
+test('le tank compact existe partout (réponse 343) ; les réglages du robot (inspecteur) autorisent les autres modes, l’essai les montre', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/capacites'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  await expect(page.locator('[data-mode-selector]')).toBeHidden();
-  await expect(canvas).toHaveAttribute('data-robot-modes', '');
+  // A level that sets no mode: the tall tank, and the compact one beside it.
+  await expect(page.locator('[data-mode-selector]')).toBeVisible();
+  await expect(canvas).toHaveAttribute('data-robot-modes', 'compact tall:active');
   await page.getByRole('button', { name: 'Éditer' }).click();
   const dialog = await openRobotSettings(page);
   await expect(dialog.locator('[data-robot-mode-icon="tall"]')).toHaveAttribute('data-state', 'active');
-  await expect(dialog.locator('[data-robot-mode-icon="compact"]')).toHaveAttribute('data-state', 'hidden');
-  await dialog.locator('[data-robot-mode-allowed="compact"]').check();
   await expect(dialog.locator('[data-robot-mode-icon="compact"]')).toHaveAttribute('data-state', 'available');
-  // The last mode cannot go: unchecking the tall tank then the compact one keeps the compact one.
+  // The compact box stays checked and cannot be unchecked.
+  await expect(dialog.locator('[data-robot-mode-allowed="compact"]')).toBeChecked();
+  await expect(dialog.locator('[data-robot-mode-allowed="compact"]')).toBeDisabled();
+  await dialog.locator('[data-robot-mode-allowed="humanoid"]').check();
+  await expect(dialog.locator('[data-robot-mode-icon="humanoid"]')).toHaveAttribute('data-state', 'available');
+  // Unchecking the tall tank leaves the compact one as the start.
   await dialog.locator('[data-robot-mode-allowed="tall"]').uncheck();
   await expect(dialog.locator('[data-robot-mode-icon="compact"]')).toHaveAttribute('data-state', 'active');
-  await dialog.locator('[data-robot-mode-allowed="compact"]').click();
-  await expect(dialog.locator('[data-robot-mode-allowed="compact"]')).toBeChecked();
   await dialog.locator('[data-robot-mode-allowed="tall"]').check();
   await dialog.locator('[data-robot-mode-start="tall"]').check();
   // ES-4: auto fold at ducts and stairwells, on by default, can be turned off (and kept with the modes).
@@ -88,7 +93,7 @@ test('une salle à un seul mode n’a pas de sélecteur ; les réglages du robot
   await dialog.locator('[data-robot-auto-fold]').check();
   await page.getByRole('button', { name: 'Tester', exact: true }).click();
   await expect(dialog).toBeHidden();
-  await expect(canvas).toHaveAttribute('data-robot-modes', 'compact tall:active');
+  await expect(canvas).toHaveAttribute('data-robot-modes', 'compact tall:active humanoid');
   await expect(page.locator('[data-mode-selector]')).toBeVisible();
 });
 
@@ -98,7 +103,7 @@ test('jeu : le clic molette replie R-01 en tank compact, le suivant lui rend son
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await expect(canvas).toHaveAttribute('data-robot-modes', 'compact tall:active humanoid');
   await canvas.focus();
-  await page.keyboard.press('m');
+  await page.keyboard.press('Digit3');
   await expect(canvas).toHaveAttribute('data-robot-modes', 'compact tall humanoid:active');
   const box = (await canvas.boundingBox())!;
   const x = box.x + box.width / 2;

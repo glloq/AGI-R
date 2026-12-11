@@ -94,7 +94,7 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
   const section = el('section', { className: 'robot-settings' });
   section.dataset.robotSettings = '';
   section.append(el('h2', {}, 'Robot R‑01'), el('p', { className: 'hint' }, 'Réglages du robot pour ce niveau.'),
-    startGroup(), stationsGroup(), group('modes', 'Modes du robot', ...modesBlock()), capabilitiesGroup(), batteryGroup(), animationsGroup(), idleGroup());
+    startGroup(), stationsGroup(), group('modes', 'Modes du robot', ...modesBlock()), capabilitiesGroup(), batteryGroup(), fallGroup(), animationsGroup(), idleGroup());
   return section;
 
   // ---- Départ ----
@@ -219,7 +219,8 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
       icon.dataset.robotModeIcon = mode.id;
       icon.dataset.state = !allowed.includes(mode.id) ? 'hidden' : mode.id === start ? 'active' : 'available';
       icon.append(capabilityGlyph(mode.glyph, 'capability-glyph', 24));
-      const box = el('input', { type: 'checkbox', checked: allowed.includes(mode.id) });
+      // The compact tank is always there (answer 343): its box stays checked.
+      const box = el('input', { type: 'checkbox', checked: allowed.includes(mode.id), disabled: mode.id === 'compact', title: mode.id === 'compact' ? 'Toujours disponible : conduits, batterie faible' : '' });
       box.dataset.robotModeAllowed = mode.id;
       box.onchange = () => setRobotMode(mode.id, box.checked ? 'allow' : 'forbid');
       const radio = el('input', { type: 'radio', name: 'robot-mode-start', checked: mode.id === start, disabled: !allowed.includes(mode.id) });
@@ -240,7 +241,7 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
     const folding = el('label', { className: 'inline', title: 'Devant un conduit ou une cage d’escalier du tank, E replie le robot (tank compact), puis le redresse une fois sorti. À décocher pour une énigme où le joueur doit y penser seul.' },
       fold, ' Repli automatique : E devant un conduit ou une cage d’escalier');
     return [grid, folding,
-      hint('Tank compact : tête repliée à l’avant du châssis, le robot passe plus bas ; toujours en vue robot, la tête regarde 30° en bas, 85° en haut et 12° sur les côtés. Tank debout : le robot actuel. Humanoïde : les yeux à hauteur de table. Deux modes ou plus : le sélecteur apparaît en haut à gauche du joueur (touche M ou clic). Un seul : pas de sélecteur.')];
+      hint('Tank compact : tête repliée à l’avant du châssis, le robot passe plus bas ; toujours en vue robot, la tête regarde 30° en bas, 85° en haut et 12° sur les côtés. Tank debout : le robot actuel. Humanoïde : les yeux à hauteur de table. Le tank compact existe partout (conduits, batterie faible). Le sélecteur apparaît en haut à gauche du joueur (touches 1, 2, 3 ou clic).')];
   }
 
   function setRobotMode(id: RobotModeId, change: 'allow' | 'forbid' | 'start') {
@@ -254,7 +255,8 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
     if (!allowed.size) { host.refresh(); return; }
     const modes = robotModeIds.filter(mode => allowed.has(mode));
     if (!allowed.has(start)) start = modes.includes(DEFAULT_ROBOT_MODE) ? DEFAULT_ROBOT_MODE : modes[0]!;
-    const plain = modes.length === 1 && modes[0] === DEFAULT_ROBOT_MODE;
+    // Only the tall tank besides the compact one (always there): nothing to store.
+    const plain = modes.filter(mode => mode !== 'compact').join() === DEFAULT_ROBOT_MODE && start === DEFAULT_ROBOT_MODE;
     const autoFold = level.settings?.robotModes?.autoFold;
     commit(withSettings(level, { robotModes: plain ? undefined : { allowed: modes, start, ...(autoFold === false ? { autoFold } : {}) } }));
     host.refresh();
@@ -376,6 +378,24 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
 
   // ---- Réactions d'inactivité ----
   /** Waiting reactions of R-01 (docs/34 § 5): one delay D, the whole ladder follows it. */
+  // ---- Chute (lot P-3, greg answer 131) ----
+  function fallGroup() {
+    const rule = room.settings?.fall ?? 'checkpoint';
+    const pits = room.entities.filter(entity => entity.mechanism?.type === 'zone' && entity.mechanism.pit).length;
+    const option = (value: 'checkpoint' | 'disconnect', title: string, text: string) => {
+      const radio = el('input', { type: 'radio', name: 'robot-fall', value, checked: rule === value });
+      radio.dataset.robotFall = value;
+      // The default (back to the last safe place) is written as nothing: older levels stay unchanged.
+      radio.onchange = () => { if (radio.checked) commit(withSettings(latest(), { fall: value === 'checkpoint' ? undefined : value })); };
+      return el('label', { className: 'robot-start-choice' }, radio, el('span', {}, el('strong', {}, title), el('small', {}, text)));
+    };
+    const choices = el('div', { className: 'robot-start-choices', role: 'radiogroup', ariaLabel: 'En cas de chute' },
+      option('checkpoint', 'Reprise au dernier endroit sûr', 'R-01 repart d’où il se tenait sur un sol ferme, une seconde avant.'),
+      option('disconnect', 'Déconnexion', 'R-01 repart du départ du niveau.'));
+    return group('fall', 'En cas de chute', choices,
+      hint(pits ? `Chute dans un des ${pits} trou(s) noir(s) du niveau.` : 'Aucun trou noir dans le niveau : posez-en un depuis « Plateformes ».'));
+  }
+
   function idleGroup() {
     const reactions = room.settings?.idleReactions;
     const enabled = el('input', { type: 'checkbox', checked: reactions?.enabled ?? true });

@@ -125,7 +125,7 @@ test('recharge sur les contacts, à l’arrêt, prise sur la réserve ; interrom
   expect(world.body.charge! + world.capsules.state('capsule-depart')!.reserve).toBeLessThanOrEqual(before + 1e-9);
 });
 
-test('Automatiser entend la capsule : « commence à recharger R-01 » puis « batterie pleine » (v97, réponse 344)', () => {
+test('Automatiser entend la capsule : « commence à recharger R-01 » puis « batterie pleine » (v98, réponse 344)', () => {
   const room = capsuleLabRoom();
   const counter = (id: string) => ({ id, label: id, kind: 'counter' as const, max: 99 });
   const parsed = roomSchema.parse({
@@ -250,9 +250,8 @@ test('capsule ouverte en façade : R-01 en sort tête repliée (compact), en vue
   expect(new World(capsuleLabRoom()).capsuleView).toBe(false);
 });
 
-test('capsule ouverte en façade sans le mode compact : R-01 sort en regardant vers le bas', () => {
+test('capsule ouverte en façade sans réglage des modes : le compact existe partout (réponse 343), R-01 sort replié', () => {
   const world = new World(facadeStart());
-  expect(world.body.mode).toBe('tall');
-  expect(world.body.aim).toEqual([0, -0.524, 0]);
+  expect(world.body.mode).toBe('compact');
   expect(world.capsuleView).toBe(true);
 });

@@ -1,4 +1,4 @@
-import { DEFAULT_LAMP_POWER, type LampPower } from './lighting';
+import { BOOST_LAMP_POWER, DEFAULT_LAMP_POWER, LAMP_HEAT, type LampPower } from './lighting';
 import type { Room } from '../content/room';
 import { DEFAULT_ROBOT_MODE, robotModeIds, type RobotModeId } from '../content/robot-modes';
 import { robotDimensions } from './robot';
@@ -106,8 +106,12 @@ export type BatteryConfig = NonNullable<Room['battery']>;
 export interface BodyState {
   head: number;
   lamp: boolean;
-  /** Power of the head lamp (GR-10, `LAMP_POWERS`); absent: normal. */
-  lampPower?: LampPower;
+  /** Power of the head lamp (`LAMP_POWERS`); absent: normal. Older saves may hold 2 (the old « forte »): normal. */
+  lampPower?: LampPower | 2;
+  /** Heat of the boost, seconds (HJ-1); absent: cold. */
+  lampHeat?: number;
+  /** The lamp overheated and cools down before it can be lit again; absent: no. */
+  overheated?: boolean;
   /** Head aim (yaw, pitch, roll); absent in older snapshots (the rest aim). */
   aim?: Aim;
   /** Robot mode (v44, ADR 0092); absent: the tall tank (older snapshots, or that mode now). */
@@ -123,8 +127,12 @@ export interface BodyState {
 export class RobotBody {
   head = 0;
   lamp = false;
-  /** Power of the head lamp chosen by the player (GR-10). */
+  /** Power of the head lamp chosen by the player: normal or boost (HJ-1). */
   lampPower: LampPower = DEFAULT_LAMP_POWER;
+  /** Heat of the boost (`LAMP_HEAT`), seconds of boost not yet cooled. */
+  lampHeat = 0;
+  /** Overheated: the lamp is off and cannot be lit before `lampHeat` is back to 0. */
+  overheated = false;
   aim: Aim = [...REST_AIM];
   mode: RobotModeId = DEFAULT_ROBOT_MODE;
   charge: number | null;
@@ -155,8 +163,41 @@ export class RobotBody {
     return true;
   }
 
+  /** Whether the boost is lighting now. */
+  get boosting() {
+    return this.lamp && this.lampPower === BOOST_LAMP_POWER;
+  }
+
+  /**
+   * The heat of the lamp after `seconds` (HJ-1): it rises in boost, falls otherwise. Returns
+   * `overheat` when the boost just reached the limit (the lamp is switched off, back to normal),
+   * `cooled` when an overheated lamp can be lit again, `changed` when the heat moved, or nothing.
+   */
+  heatStep(seconds: number): 'overheat' | 'cooled' | 'changed' | undefined {
+    if (seconds <= 0) return undefined;
+    if (this.boosting) {
+      this.lampHeat = Math.min(LAMP_HEAT.limit, this.lampHeat + seconds);
+      if (this.lampHeat < LAMP_HEAT.limit) return 'changed';
+      this.lamp = false;
+      this.lampPower = DEFAULT_LAMP_POWER;
+      this.overheated = true;
+      return 'overheat';
+    }
+    if (this.lampHeat <= 0) return undefined;
+    const rate = this.overheated ? LAMP_HEAT.overheatedCooling : this.lamp ? LAMP_HEAT.litCooling : LAMP_HEAT.cooling;
+    this.lampHeat = Math.max(0, this.lampHeat - seconds * rate);
+    if (this.lampHeat > 0) return 'changed';
+    if (!this.overheated) return 'changed';
+    this.overheated = false;
+    return 'cooled';
+  }
+
   get state(): BodyState {
-    return { head: this.head, lamp: this.lamp, charge: this.charge, aim: [...this.aim], ...(this.mode !== DEFAULT_ROBOT_MODE ? { mode: this.mode } : {}), ...(this.lampPower !== DEFAULT_LAMP_POWER ? { lampPower: this.lampPower } : {}) };
+    return {
+      head: this.head, lamp: this.lamp, charge: this.charge, aim: [...this.aim], ...(this.mode !== DEFAULT_ROBOT_MODE ? { mode: this.mode } : {}),
+      ...(this.lampPower !== DEFAULT_LAMP_POWER ? { lampPower: this.lampPower } : {}),
+      ...(this.lampHeat > 0 ? { lampHeat: this.lampHeat } : {}), ...(this.overheated ? { overheated: true } : {}),
+    };
   }
 
   restore(state: BodyState) {
@@ -171,7 +212,10 @@ export class RobotBody {
     this.mode = mode;
     this.head = state.head;
     this.lamp = state.lamp;
-    this.lampPower = state.lampPower ?? DEFAULT_LAMP_POWER;
+    this.lampPower = state.lampPower === BOOST_LAMP_POWER ? BOOST_LAMP_POWER : DEFAULT_LAMP_POWER;
+    this.lampHeat = Math.max(0, Math.min(LAMP_HEAT.limit, state.lampHeat ?? 0));
+    this.overheated = (state.overheated ?? false) && this.lampHeat > 0;
+    if (this.overheated) this.lamp = false;
     this.aim = clampAimFor(mode, aim);
     this.charge = state.charge;
     return true;

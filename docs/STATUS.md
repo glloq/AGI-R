@@ -2,8 +2,28 @@
 
 ## Lot HJ-5 : la capsule parle à Automatiser (2026-12-11, réponse 344)
 
-- Deux déclencheurs de réaction sur une capsule : « commence à recharger R-01 » (au premier instant d'une recharge) et « a rechargé R-01 (batterie pleine) » (quand la batterie atteint sa capacité sur ses contacts). Schéma v97 : `when[] { on: 'capsule', entity, event: 'charging' | 'charged' }`, refusé s'il ne nomme pas une capsule ; migration identité `toV97`. Proposés dans la liste « Ce qui arrive » de la capsule (Automatiser), lus en phrase.
+- Deux déclencheurs de réaction sur une capsule : « commence à recharger R-01 » (au premier instant d'une recharge) et « a rechargé R-01 (batterie pleine) » (quand la batterie atteint sa capacité sur ses contacts). Schéma v98 : `when[] { on: 'capsule', entity, event: 'charging' | 'charged' }`, refusé s'il ne nomme pas une capsule ; migration identité `toV98`. Proposés dans la liste « Ce qui arrive » de la capsule (Automatiser), lus en phrase.
 - Moteur : `World.stepCapsules` publie l'événement, `ReactionRunner.capsule()` le range avec les objets actionnés du pas (aucun signal ni état de plus).
+
+## Lots HJ-1 et HJ-2 : lampe à boost et HUD du joueur (2026-12-11, docs/79)
+
+- Lampe : 4 m par défaut, boost 8 m (L ou le bouton après la lampe) 10 s au plus, ×6 de batterie ; à 10 s elle surchauffe, s'éteint et ne se rallume qu'après 15 s ; hors boost la chaleur redescend deux fois plus lentement. État sauvegardé (`lampHeat`, `overheated`), anciennes sauvegardes « forte » à 4 m. Aucun changement de schéma de niveau.
+- HUD : batterie et engrenage en haut à droite de la vue (qualité en 3 boutons, luminosité, aide des commandes en grille filtrée par capacités ; panneaux chargés au premier clic) ; capacités en ligne, modes en colonne en haut à gauche ; % de batterie retiré de la ligne d'état ; « Réglages du Lab » (icône curseurs) dans l'en-tête garde les autres préférences.
+- HJ-3 (greg, 18 h) : touches 1 2 3 modes, H/B tête, V/N 45°, X/C pencher, M carnet, J jumelles, F ou clic droit maintenu = boost (L retiré) ; lampe éteinte refroidit 2,5× plus vite ; touches à l'écran en clavier, filtrées ; plein écran dans l'engrenage, luminosité dans « Réglages du Lab » ; pile au centre pendant la recharge ; batterie faible : fondu < 20 %, noir et blanc 10 %, compact forcé 5 %, barres et flou 2 → 0 %.
+- HJ-4 (réponses 340–343) : V/N 5° par appui, tête recentrée seule après 45 s sans appui ; J et X/C retirés (jumelles = curseur et molette, penché = boutons du cadran) ; tank compact disponible dans tous les niveaux (case grisée dans les réglages du robot).
+- Complexe : batterie de 100 et guide (F maintenu, engrenage) ; la jauge du dos de R-01 perd son boîtier (un objet de moins) pour que Complexe reste dans « PC modeste ».
+- Budget du jeu : 404,5 ko mesurés, plafond 402 → 405 ko (tools/bundle-budget.mjs).
+- Tests : `npm test` complet vert ; `tests/robot-body.test.ts` (boost, surchauffe, refroidissement, sauvegarde), `tests/player-corner.test.ts` (aide) ; navigateur `lampe-puissance.spec.ts` (réécrit), `hud-joueur.spec.ts` (nouveau).
+
+## Lot P-3 : pièges et trou noir (2026-12-11, docs/73, réponses 131 et 133)
+
+- Fiche « Plateforme » : partie « Piège » (Aucun, S’effondre, Sur signal). « S’effondre » : R-01 resté dessus « Tombe après » 1 s (0,2 à 10 s), elle tremble 0,4 s, tombe de 3 m en 0,45 s, se cache, et « Revient après » 4 s (1 à 60 s) toute seule. « Sur signal » : elle tombe tant que le bouton, le levier ou la plaque choisi est actif, revient sinon. Une plateforme mobile n’est jamais un piège (choisir un mouvement retire le piège).
+- Carte « Trou noir » (Plateformes, et « Plaques, zones et blocs » du catalogue) : une zone `pit` dessinée en noir uni au sol (un objet dessiné, aussi en jeu). R-01 posé dedans (centre au-dessus, chenilles sur son fond) a chuté.
+- Chute : réglage « En cas de chute » du robot (inspecteur, depuis l’arborescence) : « Reprise au dernier endroit sûr » (défaut) ou « Déconnexion » (départ du niveau, comme le trou du conduit PL-21). L’endroit sûr est pris à chaque demi-seconde de l’horloge du niveau sur un sol ferme (pas un piège, une plateforme mobile, un objet emporté, un ascenseur, une caisse, pas au bord, pas en l’air), et la chute renvoie à celui d’avant (0,5 à 1 s plus tôt). Message « Chute ! R-01 repart du dernier endroit sûr. » 3 s. Seulement dans un niveau qui a un trou noir (les autres sauvegardes ne changent pas).
+- Schéma v97 : `entities[].trap` {kind collapse|signal, after, back, on}, `zone.pit`, `settings.fall` ; migration identité `toV97`. Moteur : clip `~t<objet>` du moteur d’animation (tremble, tombe, `visible` faux en bas), `World.steerTraps`, `inPit`, `keepSafe`, `fallen` ; sauvegarde : `traps`, `safe`.
+- Complexe : au nord-ouest de la salle de ZIA (étage), un trou noir et deux dalles de caillebotis : celle du sud s’effondre sous R-01, celle du nord tombe quand on actionne l’interrupteur près du convoyeur.
+- Budget du jeu : 403,7 ko, plafond 403 → 404 ko.
+- **Tests** : unitaires `trap.test.ts` (clip, refus du schéma, effondrement puis reprise et retour de la dalle, déconnexion, signal et sauvegarde), `maps` (partie jouée : dalle effondrée, chute, reprise, dalle sur interrupteur) ; suite unitaire entière (3 879) ; navigateur `construire-plateforme` (4 tests, dont la fiche Piège et la carte Trou noir).
 
 ## Lot P-2b : points en 3D, vitesse et attente par point, objets emportés (2026-12-11, réponses 210–212)
 

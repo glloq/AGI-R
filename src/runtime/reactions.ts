@@ -237,7 +237,7 @@ export class Reactions {
   }
 
   /** The player operated `entity` (E, a step, a number, an answer): « est actionné » on the next step. */
-  /** v97: a capsule started charging R-01, or filled its battery (read at the next tick). */
+  /** v98: a capsule started charging R-01, or filled its battery (read at the next tick). */
   capsule(entity: string, event: CapsuleEvent) {
     this.activated.add(`capsule:${entity}:${event}`);
   }

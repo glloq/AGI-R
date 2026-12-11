@@ -61,8 +61,13 @@ const DIST = 'dist';
  *   system fonts (401.3 measured; greg 2026-12-10: the game may grow while his old PC keeps up).
  * 402 → 403: lot P-2b (docs/73, greg answers 210–212), speed and wait at each point, objects
  *   carried by a moving platform, on top of the posters' common atlas of main (402.5 measured after AF-3 and AF-4).
+ * 403 → 404: lot P-3 (docs/73, greg answers 131, 133), traps that fall and come back, holes into
+ *   the dark drawn black, the fall back to the last safe place (403.7 measured).
+ * 404 → 407: lots HJ-1 to HJ-4 (docs/79), the lamp's boost and its heat, the player's corner
+ *   (battery, gear, charge and low battery in the view), the keys of greg's new controls; the
+ *   gear's panel, the help and the battery detail load on the first click (406.5 measured).
  */
-export const GAME_BUDGET = { target: 350, ceiling: 403 };
+export const GAME_BUDGET = { target: 350, ceiling: 407 };
 
 const gz = path => gzipSync(readFileSync(path), { level: 9 }).byteLength;
 const kb = bytes => Math.round(bytes / 102.4) / 10;

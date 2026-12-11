@@ -47,8 +47,8 @@ import { NEUTRAL_SURFACE, resolveSurface, STOPPED_BELT, type SurfacePhysics } fr
 import { meshRegistry, type MeshRegistry, type SightLayer } from './mesh-registry';
 import { sampleTracks, type TrackSamples } from './suspension';
 import { Elevators } from './elevators';
-import { carriedByRoutes, routeClipId, routeClips } from '../content/route-clips';
-import { illuminates, illumination, LAMP_POWERS, lampPower, lightEmitter, robotLampEmitter, type Illumination } from './lighting';
+import { carriedByRoutes, routeClipId, routeClips, TRAP_DROP, TRAP_SHAKE, trapClipId } from '../content/route-clips';
+import { BOOST_LAMP_POWER, DEFAULT_LAMP_POWER, illuminates, illumination, LAMP_POWERS, lampPower, lightEmitter, robotLampEmitter, type Illumination } from './lighting';
 import { headSight } from './head-sight';
 import { crankIndex, describe, detentIndex, INSPECT_RANGE, inspectable, type Affordance } from './affordance';
 import { normalizeAnswer } from '../content/answers';
@@ -143,6 +143,8 @@ export const GHOST_MESSAGE = 'Code d’une ancienne installation du complexe : i
 /** Explicit console operations of the focus panel (E alone chains them, see `useConsole`). */
 export type ConsoleOp = 'power-on' | 'power-off' | 'eject' | 'insert';
 /** Actions that cost no battery: the head, the lamp switch, the camera and the projector. */
+/** Battery level at which R-01 is folded into the compact tank (greg, 2026-12-11). */
+export const LOW_BATTERY_FOLD = 0.05;
 const FREE_ACTIONS: ReadonlySet<WorldAction['type']> = new Set(['head', 'lamp', 'lamp-power', 'read-photo', 'aim', 'photo', 'memorize', 'photo-undo', 'projector', 'terminal']);
 
 
@@ -191,6 +193,10 @@ export interface RobotMotion {
 /** T10: ambient light at or below which a room without sun can be dark (`World.inDark`). */
 export const DIM_AMBIENT = 0.6;
 
+/** A place R-01 stood safely (lot P-3), copied so that a snapshot never shares the world's arrays. */
+type SafePlace = { position: Position; heading: number };
+const copyPlace = (place: SafePlace): SafePlace => ({ position: [...place.position] as Position, heading: place.heading });
+
 export class World {
   readonly room: Room;
   /** Animation players of the room (docs/39); undefined when the room has no animation at all. */
@@ -209,6 +215,11 @@ export class World {
   private readonly carriedBy: ReadonlyMap<string, string>;
   /** Seconds an `auto` platform still waits at its end once R-01 left it. */
   private readonly routeWaits = new Map<string, number>();
+  /** Trap platforms (v97, lot P-3), and for each: fallen or not, and seconds R-01 stood on it or since it fell. */
+  private readonly traps: Entity[];
+  private readonly trapClocks = new Map<string, { down: boolean; seconds: number }>();
+  /** Holes into the dark (v97, lot P-3): R-01 landing in one has fallen. */
+  private readonly pits: Entity[];
   private readonly grippables: Entity[];
   /** Signals forced by a test tool of the Studio (never saved, never replayed). */
   private readonly forced = new Map<string, Signal>();
@@ -278,6 +289,15 @@ export class World {
   /** « Déconnexions » (PL-21, a hole into the dark): how many, and the time of the last. */
   disconnections = 0;
   disconnectedAt = -Infinity;
+  /**
+   * Where R-01 goes on after a fall into a pit (lot P-3): the place it stood safely (on firm
+   * ground, not on a trap or a moving platform, not at an edge) half a second to a second before.
+   * `safeNow` is the latest such place, taken every half second; `safe` the one before it.
+   */
+  private safe: SafePlace | undefined;
+  private safeNow: SafePlace | undefined;
+  /** Falls into a pit that sent R-01 back to its safe place. */
+  falls = 0;
   private readonly facingSensors: Entity[];
   private readonly lights: Entity[];
   private readonly lightSensors: Entity[];
@@ -487,6 +507,7 @@ export class World {
     // Moving platforms (v93, lot P-2) travel by clips of the same engine, made from their routes.
     const routes = routeClips(this.room);
     this.routes = this.room.entities.filter(entity => entity.route !== undefined && entity.route.mode !== 'cycle');
+    this.traps = this.room.entities.filter(entity => entity.trap !== undefined);
     const animations = made || routes.length
       ? { clips: [...(this.room.animations?.clips ?? []), ...(made?.clips ?? []), ...routes], cameras: [...(this.room.animations?.cameras ?? []), ...(made?.cameras ?? [])] }
       : this.room.animations;
@@ -505,6 +526,7 @@ export class World {
     }
     this.plates = this.room.entities.filter(entity => entity.mechanism?.type === 'plate');
     this.zones = this.room.entities.filter(entity => entity.mechanism?.type === 'zone');
+    this.pits = this.zones.filter(entity => entity.mechanism?.type === 'zone' && entity.mechanism.pit);
     this.teleports = this.room.entities.filter(entity => entity.mechanism?.type === 'teleport');
     this.facingSensors = this.room.entities.filter(entity => entity.mechanism?.type === 'facing-sensor');
     this.lights = this.room.entities.filter(entity => entity.mechanism?.type === 'light');
@@ -702,7 +724,7 @@ export class World {
           this.body.charge = Math.min(battery.capacity, this.body.charge + amount);
           if (Math.ceil(this.body.level * 100) !== percent) this.changes++;
           this.charging = entity.id;
-          // v97 (HJ-5): the reactions hear the capsule start, and fill the battery.
+          // v98 (HJ-5): the reactions hear the capsule start, and fill the battery.
           if (previous !== entity.id) this.reactions?.capsule(entity.id, 'charging');
           if (this.body.charge >= battery.capacity - 1e-9) this.reactions?.capsule(entity.id, 'charged');
         }
@@ -970,6 +992,8 @@ export class World {
       projector: this.projector.state,
       ...(this.animation && !this.animation.idle ? { animations: this.animation.snapshot() } : {}),
       ...([...this.routeWaits.values()].some(value => value > 0) ? { routeWaits: Object.fromEntries([...this.routeWaits].filter(([, value]) => value > 0)) } : {}),
+      ...([...this.trapClocks.values()].some(clock => clock.down || clock.seconds > 0) ? { traps: Object.fromEntries([...this.trapClocks].filter(([, clock]) => clock.down || clock.seconds > 0).map(([id, clock]) => [id, { ...clock }])) } : {}),
+      ...(this.safe ? { safe: [copyPlace(this.safe), copyPlace(this.safeNow ?? this.safe)] as [SafePlace, SafePlace] } : {}),
       ...(this.conveyors.count ? { conveyors: this.conveyors.state } : {}),
       ...(this.cameras.count ? { cameras: this.cameras.state } : {}),
       ...(this.printers.count ? { printers: this.printers.state } : {}),
@@ -1052,7 +1076,18 @@ export class World {
     if (state.routeWaits && !Object.keys(state.routeWaits).every(id => this.routes.some(entity => entity.id === id))) return false;
     this.routeWaits.clear();
     for (const [id, seconds] of Object.entries(state.routeWaits ?? {})) this.routeWaits.set(id, seconds);
-    if (!this.robotModes.includes(state.body.mode ?? DEFAULT_ROBOT_MODE)) return false;
+    if (state.traps && !Object.keys(state.traps).every(id => this.traps.some(entity => entity.id === id))) return false;
+    this.trapClocks.clear();
+    for (const [id, clock] of Object.entries(state.traps ?? {})) this.trapClocks.set(id, { ...clock });
+    const [safe, safeNow] = (state.safe ?? []).map(copyPlace);
+    if (state.safe && !this.pits.length) return false;
+    this.safe = safe;
+    this.safeNow = safeNow;
+    // A mode the level allows, or the compact tank R-01 folds into on a low battery (5 %).
+    const mode = state.body.mode ?? DEFAULT_ROBOT_MODE;
+    const capacity = this.room.battery?.capacity;
+    const low = capacity !== undefined && state.body.charge !== null && state.body.charge <= capacity * LOW_BATTERY_FOLD;
+    if (!this.robotModes.includes(mode) && !(low && mode === 'compact')) return false;
     if (!this.body.restore(state.body)) return false;
     if (state.reactions && !this.reactions) return false;
     if (this.reactions && !this.reactions.restore(state.reactions)) return false;
@@ -1182,16 +1217,21 @@ export class World {
     }
     if (action.type === 'fold') return this.autoFold();
     if (action.type === 'lamp') {
-      // Switching off always works; switching on needs the capability.
-      if (!this.body.lamp && !this.can('lamp')) return false;
+      // Switching off always works (and ends a boost); switching on needs the capability and a lamp that is not overheated.
+      if (!this.body.lamp && (!this.can('lamp') || this.body.overheated)) return false;
       this.body.lamp = !this.body.lamp;
+      if (!this.body.lamp) this.body.lampPower = DEFAULT_LAMP_POWER;
       this.changes++;
       return true;
     }
     if (action.type === 'lamp-power') {
       if (!LAMP_POWERS[action.power]) return false;
-      if (this.body.lampPower === action.power) return true;
+      const boost = action.power === BOOST_LAMP_POWER;
+      // The boost lights the lamp: it needs the capability and a cool enough lamp.
+      if (boost && (!this.can('lamp') || this.body.overheated)) return false;
+      if (this.body.lampPower === action.power && (!boost || this.body.lamp)) return true;
       this.body.lampPower = action.power;
+      if (boost) this.body.lamp = true;
       this.changes++;
       return true;
     }
@@ -1863,6 +1903,86 @@ export class World {
     }
   }
 
+  /**
+   * Trap platforms (v97, lot P-3, greg answer 133): one that R-01 stood on for `after` seconds
+   * shakes and falls, then comes back by itself `back` seconds later; one on a signal falls away
+   * while its signal is on. Their clip is played forward to fall, backward to come back.
+   */
+  private steerTraps(seconds: number) {
+    for (const entity of this.traps) {
+      const trap = entity.trap!;
+      let clock = this.trapClocks.get(entity.id);
+      if (!clock) this.trapClocks.set(entity.id, clock = { down: false, seconds: 0 });
+      if (trap.kind === 'signal') clock.down = this.signals.get(trap.on ?? '') === true;
+      else if (!clock.down) {
+        const riding = this.animatedBodies.get(entity.id)?.some(body => this.ridesOn(body)) ?? false;
+        clock.seconds = riding ? clock.seconds + seconds : 0;
+        if (clock.seconds >= trap.after - 1e-9) {
+          clock.down = true;
+          clock.seconds = 0;
+        }
+      } else {
+        clock.seconds += seconds;
+        if (clock.seconds >= TRAP_SHAKE + TRAP_DROP + trap.back - 1e-9) {
+          clock.down = false;
+          clock.seconds = 0;
+        }
+      }
+      this.animation?.follow(trapClipId(entity.id), clock.down);
+    }
+  }
+
+  /** R-01 landed in a hole into the dark (lot P-3): its centre over it, its tracks on its floor. */
+  private inPit(pit: Entity) {
+    const [x, y, z] = this.player;
+    const [px, py, pz] = pit.position;
+    return this.fall === 0 && Math.abs(y - (py - pit.size[1] / 2)) <= 0.03 && Math.abs(x - px) <= pit.size[0] / 2 && Math.abs(z - pz) <= pit.size[2] / 2;
+  }
+
+  /**
+   * Firm ground under R-01, kept at each half second of the level's clock as the place a fall
+   * sends it back to: not a trap, a moving platform or what one carries, not a pit, not at an
+   * edge, not in the air. Only in a level with a pit (the others save nothing more).
+   */
+  private keepSafe(seconds: number) {
+    if (Math.floor((this.time + seconds) * 2) === Math.floor(this.time * 2)) return;
+    const support = this.contact.entity;
+    const firm = this.fall === 0 && this.teeter === 0 && this.tip === undefined
+      && (support === undefined || (support.trap === undefined && support.route === undefined && !this.carriedBy.has(support.id) && support.mechanism?.type !== 'push-block' && support.mechanism?.type !== 'elevator'))
+      && !this.pits.some(pit => this.inPit(pit));
+    if (!firm) return;
+    this.safe = this.safeNow;
+    this.safeNow = { position: [...this.player], heading: this.heading };
+    this.safe ??= this.safeNow;
+  }
+
+  /** R-01 is put back at `place`, still, on whatever ground is there. */
+  private putBack(place: { position: Position; heading: number }) {
+    [this.player[0], this.player[1], this.player[2]] = place.position;
+    this.heading = place.heading;
+    this.traction.restore({ speed: 0, angularSpeed: 0 });
+    this.fall = 0;
+    this.teeter = 0;
+    this.tip = undefined;
+    this.touch();
+    this.changes++;
+  }
+
+  /** « Déconnexion » (PL-21, lot P-3): R-01 starts again where the level began. */
+  private disconnect() {
+    this.putBack(this.start ?? { position: this.room.spawn, heading: 0 });
+    this.disconnections++;
+    this.disconnectedAt = this.time;
+  }
+
+  /** A fall into a pit (lot P-3, greg answer 131): the level's rule says where R-01 goes on. */
+  private fallen() {
+    if (this.room.settings?.fall === 'disconnect') return this.disconnect();
+    this.putBack(this.safe ?? this.start ?? { position: this.room.spawn, heading: 0 });
+    this.safeNow = this.safe;
+    this.falls++;
+  }
+
   /** What the animation engine may ask of the world: signals, solids that move, the robot's real actions. */
   private animationHost(): AnimationHost {
     const seconds = () => this.time;
@@ -2451,6 +2571,12 @@ export class World {
   }
 
   drive(throttle: number, steering: number, seconds: number) {
+    // The heat of the boost (HJ-1): an overheated lamp switches itself off.
+    const heat = this.body.heatStep(seconds);
+    if (heat === 'overheat' || heat === 'cooled') {
+      if (heat === 'overheat') this.refreshSignals();
+      this.changes++;
+    }
     // Walking to a terminal: the player's controls wait (docs/47 § 5).
     if (this.approaching?.status === 'moving') {
       this.approachStep(seconds);
@@ -2479,6 +2605,13 @@ export class World {
       const turned = Math.abs(Math.atan2(Math.sin(this.heading - heading), Math.cos(this.heading - heading)));
       this.body.spend(Math.hypot(this.player[0] - x, this.player[2] - z) * battery.perMetre + turned * battery.perRadian +
         (this.body.lamp ? battery.lampPerSecond * lampPower(this.body.lampPower).use * seconds : 0) + battery.idlePerSecond * seconds);
+      if (this.lowBatteryFold && this.body.mode !== 'compact') {
+        this.body.mode = 'compact';
+        this.body.head = ROBOT_MODES.compact.neck.rest;
+        this.body.aim = clampAimFor('compact', this.body.aim);
+        this.foldedFrom = undefined;
+        this.changes++;
+      }
       if (this.body.empty) {
         this.body.lamp = false;
         this.traction.stop();
@@ -2495,7 +2628,8 @@ export class World {
    * Why the robot cannot take `mode` now (ADR 0092): `off`, the level does not allow it; `space`,
    * no room above the robot to rise into it. Undefined: it can (or already has it).
    */
-  modeRefusal(mode: RobotModeId): 'off' | 'space' | undefined {
+  modeRefusal(mode: RobotModeId): 'off' | 'space' | 'battery' | undefined {
+    if (mode !== 'compact' && this.lowBatteryFold) return 'battery';
     if (!this.robotModes.includes(mode)) return 'off';
     return this.fitsNeck(ROBOT_MODES[mode].neck.rest) ? undefined : 'space';
   }
@@ -2515,13 +2649,21 @@ export class World {
    * its limits. Refused when the level does not allow it, or when rising would hit something.
    */
   private switchMode(mode: RobotModeId) {
-    if (mode === this.body.mode) return this.robotModes.includes(mode);
+    if (mode === this.body.mode) return this.robotModes.includes(mode) || (mode === 'compact' && this.lowBatteryFold);
     if (this.modeRefusal(mode)) return false;
     this.body.mode = mode;
     this.body.head = ROBOT_MODES[mode].neck.rest;
     this.body.aim = clampAimFor(mode, this.body.aim);
     this.changes++;
     return true;
+  }
+
+  /**
+   * At 5 % of battery or less (greg, 2026-12-11), R-01 folds up into the compact tank, its head
+   * on the front (the robot view), whatever modes the level allows, and stays so until it charges.
+   */
+  get lowBatteryFold() {
+    return Boolean(this.room.battery) && !this.body.empty && this.body.level <= LOW_BATTERY_FOLD;
   }
 
   /**
@@ -2593,13 +2735,7 @@ export class World {
       if (before >= 0 || after < 0 || Math.abs(across) > gate.size[axis ? 0 : 2] / 2 || Math.abs(this.player[1] + 0.05 - gy) > gate.size[1] / 2) continue;
       // A hole into the dark (PL-21): « déconnexion », R-01 starts again where the level began.
       if (mechanism.lost) {
-        const start = this.start ?? { position: this.room.spawn, heading: 0 };
-        [this.player[0], this.player[1], this.player[2]] = start.position;
-        this.heading = start.heading;
-        this.traction.restore({ speed: 0, angularSpeed: 0 });
-        this.disconnections++;
-        this.disconnectedAt = this.time;
-        this.changes++;
+        this.disconnect();
         return;
       }
       // A quarter turn of a ground vector, the way the heading turns: (x, z) → (z, −x).
@@ -2701,6 +2837,7 @@ export class World {
     const grounded = this.fall === 0;
     // Animations first: controllers read the signals of the previous tick, solids move, outputs follow.
     if (this.routes.length) this.steerRoutes(seconds);
+    if (this.traps.length) this.steerTraps(seconds);
     if (this.animation && !this.animation.idle) this.animation.step(seconds);
     if (this.elevators.count) this.moveElevators(seconds);
     if (this.conveyors.count) this.moveConveyors(seconds);
@@ -2758,6 +2895,10 @@ export class World {
     const still = this.player[0] === startX && this.player[2] === startZ;
     this.riding = grounded && this.fall === 0 && still && Math.abs(rise) > 1e-6 ? Math.sign(rise) as 1 | -1 : 0;
     if (this.teleports.length) this.teleport(startX, startZ);
+    if (this.pits.length) {
+      if (this.pits.some(pit => this.inPit(pit))) this.fallen();
+      else this.keepSafe(seconds);
+    }
     if (this.capsules.count) this.stepCapsules(seconds);
     for (const plate of this.plates) this.commitOutput(plate.id, this.onPlate(plate));
     for (const zone of this.zones) this.commitOutput(zone.id, this.inZone(zone));
