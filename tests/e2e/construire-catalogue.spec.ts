@@ -1,4 +1,4 @@
-// Lot C3 (onglet Construire) : le catalogue en deux parties — Objets, Assemblages ; les tracés sont dans
+// Lot C3 (onglet Construire) : le catalogue en trois parties — Objets, Assemblages, En mouvement (OU-2) ; les tracés sont dans
 // l'onglet « Outils » (lot OU-1). Un modèle lance l'outil de tracé dans la vue ; la colonne d'outils
 // n'a plus de bouton « Tracé ».
 import { expect, test, type Locator } from '@playwright/test';
@@ -31,7 +31,13 @@ test('catalogue : objets et assemblages ; outils : un tuyau se pose point par po
   await parts.getByRole('button', { name: 'Assemblages' }).click();
   await expect(left.locator('[data-catalog-section="assemblies/portes"]')).toBeVisible();
   await expect(left.locator('[data-catalog-family="construction"]')).toBeHidden();
-  await expect(parts.getByRole('button')).toHaveText(['Objets', 'Assemblages']);
+  await expect(parts.getByRole('button')).toHaveText(['Objets', 'Assemblages', 'En mouvement']);
+  // « En mouvement » (lot OU-2): what moves once placed, by what moves; a lift is added from it.
+  await parts.getByRole('button', { name: 'En mouvement' }).click();
+  await expect(left.locator('[data-catalog-section]:not([hidden]) > summary > span:first-child')).toHaveText(['Portes, trappes et coulisses', 'Portes prêtes (assemblages)', 'Ascenseurs et plateformes', 'Machines et bras']);
+  await expect(left.locator('[data-catalog-family="construction"]')).toBeHidden();
+  await left.locator('[data-catalog-section="moving/ascenseurs"] > summary').click();
+  await expect(left.locator('[data-catalog-section="moving/ascenseurs"] [data-catalog-item="lift"]')).toBeVisible();
   // « Outils » (lot OU-1): named tiles by group, the tools to come greyed.
   await left.getByRole('tab', { name: 'Outils' }).click();
   const home = left.locator('[data-tools-home]');

@@ -1,6 +1,7 @@
 import { isFlatDecor, pieceMount, pieceOptions } from '../content/pieces';
 import { prefabLibrary } from '../content/prefabs';
 import { knownModels } from '../content/model-pieces';
+import { movingSections } from '../content/moving-catalog';
 import { FORM_FAMILIES, formLabel, formShapes } from '../content/forms';
 import type { KitAssetId } from '../content/asset-kit';
 
@@ -25,12 +26,14 @@ export const catalogFamilies: readonly { id: string; label: string }[] = [
 ];
 
 /**
- * The parts of the catalogue (lot C3, docs/58): objects by family and ready-made assemblies. The
- * routes and the other guided tools left for the « Outils » tab (lot OU-1, greg 2026-12-11).
+ * The parts of the catalogue (lot C3, docs/58): objects by family, ready-made assemblies, and what
+ * moves once placed (lot OU-2, réponse 305). The routes and the other guided tools left for the
+ * « Outils » tab (lot OU-1, greg 2026-12-11).
  */
 export const catalogParts = [
   { id: 'objects', label: 'Objets', title: 'Objets du kit, mécanismes et modèles : glisser dans la vue' },
   { id: 'assemblies', label: 'Assemblages', title: 'Assemblages prêts : portes, énigmes, ateliers' },
+  { id: 'moving', label: 'En mouvement', title: 'Ce qui bouge une fois placé, seul ou sur commande : portes, trappes, ascenseurs, convoyeurs, bras (aussi dans leurs familles)' },
 ] as const;
 export type CatalogPart = (typeof catalogParts)[number]['id'];
 
@@ -146,7 +149,7 @@ export function mountCatalog(root: HTMLElement, actions: {
   const opened = new Set<string>();
   const expanded = new Set<string>();
 
-  /** The part shown (lot C3): objects by family or assemblies. */
+  /** The part shown (lot C3): objects by family, assemblies, or what moves (lot OU-2). */
   let part: CatalogPart = 'objects';
   const tabs = document.createElement('div');
   tabs.className = 'catalog-parts';
@@ -261,13 +264,15 @@ export function mountCatalog(root: HTMLElement, actions: {
     root.dataset.catalogPart = part;
     chips.hidden = part !== 'objects';
     const names = labels();
-    const all = sections();
+    // « En mouvement » (lot OU-2): its own sections, all shown, no family chips.
+    const moving = part === 'moving';
+    const all: Section[] = moving ? movingSections().map(section => ({ ...section, family: 'moving' })) : sections();
     const query = normalise(search.value.trim());
     for (const chip of chips.querySelectorAll<HTMLButtonElement>('[data-catalog-family]')) {
       chip.setAttribute('aria-pressed', String(!query && chip.dataset.catalogFamily === family));
       chip.hidden = chip.dataset.catalogFamily === 'assemblies' || (chip.dataset.catalogFamily === 'models' && !all.some(section => section.family === 'models'));
     }
-    const filtering = !query && family === 'decor';
+    const filtering = !query && !moving && family === 'decor';
     filters.hidden = !filtering;
     for (const chip of filters.querySelectorAll<HTMLButtonElement>('[data-catalog-function]')) chip.setAttribute('aria-pressed', String(chip.dataset.catalogFunction === filter));
     const active = filtering && filter !== '';
@@ -276,7 +281,7 @@ export function mountCatalog(root: HTMLElement, actions: {
     // Every element is in the page (pictures load once); only the chosen family, or the search
     // results across all families, are shown. A search lists every matching variant on its own.
     groups.replaceChildren(...all.map(section => {
-      const inFamily = section.family === family;
+      const inFamily = moving || section.family === family;
       const element = document.createElement('details');
       element.dataset.catalogSection = section.key;
       const list = document.createElement('ul');

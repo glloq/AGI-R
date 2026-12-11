@@ -1,5 +1,12 @@
 # État du prototype AGI-R
 
+## Lot OU-2 : « En mouvement » dans le Catalogue (2026-12-11, réponse 305)
+
+- Troisième partie du Catalogue, après Objets et Assemblages : tout ce qui bouge une fois placé, seul ou sur commande, lu dans les mécanismes que crée chaque entrée (`content/moving-catalog.ts`, aucune liste tenue à la main). Sections : Portes, trappes et coulisses (26) ; Portes prêtes (assemblages) (20) ; Ascenseurs et plateformes ; Machines et bras (convoyeur, cellule robotisée). Les énigmes de porte et l'optique restent dans « Assemblages » seulement (leur porte est le prix d'une logique).
+- Les entrées restent aussi dans leurs familles. Studio seulement, aucun coût pour le jeu.
+- Tests : `tests/moving-catalog.test.ts` (sections, exclusions, entrées du catalogue une seule fois), navigateur `construire-catalogue` (partie ouverte, ascenseur visible) ; `npm test` complet vert.
+- Suite : OU-3 (réponse 305 et sa précision) : un assemblage, animé ou non, choisi d'un bloc dans la vue, curseurs de ses actions dans l'inspecteur, bouton « Éditer dans Meshs ».
+
 ## Lot OU-1 : onglet « Outils » à côté du Catalogue (2026-12-11)
 
 Demande de greg (2026-12-11) ; maquette /mnt/project-files/outils-catalogue/maquette-outils-catalogue.png ; réponses 300 à 307.
@@ -9,7 +16,7 @@ Demande de greg (2026-12-11) ; maquette /mnt/project-files/outils-catalogue/maqu
 - Catalogue : deux parties, Objets et Assemblages ; tous ses objets restent (réponse 303).
 - Studio seulement, aucun changement de schéma, aucun coût pour le jeu. Code : `apps/tools-tab.ts`, `apps/route-tool.ts`, `apps/studio-shell.ts`, `apps/studio-catalog.ts`.
 - Tests : `npm test` complet vert ; navigateur ciblé : nouveau `outils-onglet.spec.ts` (premier lancement depuis un stockage vide), `construire-catalogue`, `construire-equipements`, `construire-marquage-murs`, `construire-traces(-edition)`, `construire-bordures`, `construire-rambardes`, `construire-electrique`, `construire-sprinklers`, `construire-plateforme`, `zia-ecrans`, `interface`, `animation-editor`, `studio-header` (41 verts). La suite démarre sur le Catalogue (`storageState` de `playwright.config.ts`). Suite complète sur la CI.
-- Suite : OU-2 sous-onglet « En mouvement » du Catalogue, OU-3 assemblage choisi d'un bloc (animé ou non), curseurs de ses actions dans l'inspecteur, bouton « Éditer dans Meshs » (réponse 305 et sa précision).
+- Suite : OU-3 assemblage choisi d'un bloc (animé ou non), curseurs de ses actions dans l'inspecteur, bouton « Éditer dans Meshs » (réponse 305 et sa précision).
 
 ## Lot AF-4 : plaques murales, de porte et de bureau (2026-12-11, docs/77)
 
