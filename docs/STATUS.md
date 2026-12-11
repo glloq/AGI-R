@@ -1,5 +1,21 @@
 # État du prototype AGI-R
 
+
+
+## Plan 2D : conduits allégés (lot PL-29, schéma v92, retour de greg du 2026-12-11)
+- Avant : un conduit comptait 3 éléments de structure par côté (coque, fond, volume) et 4 avec sa lumière ; 3 angles suffisaient à toucher la limite de 110 sur un étage chargé.
+- Maintenant, pour le conduit entier : la coque (parois et toit) en entités de 12 boîtes au plus, le fond et les socles en une entité à boîtes, et un seul volume (zone à `colliders`, schéma v92). Un conduit de 3 angles sans lumière passe de 12 éléments à 3 ou 4. Le rez-de-chaussée de Complexe passe de 118 à 101 éléments.
+- Le moteur lit les zones à plusieurs boîtes (`zoneHolds` : entrée dans le conduit, repli automatique). L'assombrissement des conduits et leurs bouches lumineuses (room-mask) lisent les boîtes, comme les trous d'étage et de chute (`cutSlab` coupe boîte par boîte).
+- Les lumières des conduits restent une par côté.
+- Tests : unitaires en entier (3853), navigateur ciblé `floor-plan-*`, `plan-inspector`, `maps`. `game-export` refuse à 106 % du budget « PC modeste », avec ou sans ce lot : la PR 92 (fil Escaliers) le répare.
+
+## Plan 2D : rangement du modal (lot PL-28, réponses 170 à 178)
+- Une fonction, une place. En-tête : nom à gauche, annuler/rétablir, « ⚙ Niveau » (hauteur sous plafond par défaut, épaisseur des murs, modèles de plan), fermer.
+- Barre : Choisir (Main) · Structure (Pièce, Murs, Pilier, Escalier) · Passages (Portes, Conduits) · Ambiance (Lumière, Styles). L'outil « Téléport » disparaît : une téléportation se pose dans la fiche du conduit (« + Téléportation vers un autre conduit », « + Depuis l'impasse ») puis un clic sur le conduit d'arrivée ; la pointe de flèche se glisse toujours avec la Main.
+- « Lampes » et le volet « Lumière » deviennent un seul outil Lumière (lampes, ombres, éclairer toutes / retirer). La lumière ambiante de tout le niveau se règle dans l'arborescence (« Lumière globale », réponse 178) : bouton « Régler la lumière ambiante » qui y mène ; « Appliquer » ne change plus la lumière de la salle.
+- Colonne de gauche : une seule chose à la fois (volet ouvert, sinon fiche de l'élément choisi, sinon réglages de l'outil). Avec un outil de création, la fiche de l'élément posé a « ← Réglages de l'outil » (ou Échap).
+- Pied : étages à gauche, résumé, vue (grille, zoom −/+, tout voir) puis Créer / Appliquer à droite ; la vue ne couvre plus le plan.
+- Tests : suites navigateur `floor-plan-*`, `plan-inspector`, `agir-studio` (plan), `level-palette`, `tube-tool`, `studio` lancées ciblées (studio:126 échoue aussi sur main) ; unitaires en entier (3843).
 ## Budget « PC modeste » de Complexe après la cage du tank (2026-12-11)
 
 - Main était rouge : le couloir et ses voisines comptaient ≈ 103 à 106 objets dessinés pour 100, à cause de la cage (`game-export.spec` attendait une confirmation de dépassement).

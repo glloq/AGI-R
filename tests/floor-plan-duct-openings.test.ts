@@ -1,3 +1,4 @@
+import { collisionBodies } from '../src/content/collision-bodies';
 // Ouvertures en haut et en bas des conduits (lot PL-21, réponses 190 à 192 de greg).
 import { describe, expect, it } from 'vitest';
 import { checkFloorPlan, floorPlanEntities, floorPlanRoom, singleRoomPlan } from '../src/content/floor-plan';
@@ -27,7 +28,9 @@ describe('ouvertures des conduits (PL-21)', () => {
   it('en bas d’un conduit posé à 50 cm : le socle est coupé, R-01 tombe dans la pièce', () => {
     const plan = floorPlanSchema.parse({ ...singleRoomPlan(10, 6), ducts: [{ id: 'c1', points: [[-3, 1], [3, 1]], elevation: 0.5, openings: [{ side: 0, at: 3, face: 'bottom' }] }] });
     expect(checkFloorPlan(plan)).toEqual([]);
-    const socle = floorPlanEntities(plan).filter(item => item.label.startsWith('Socle'));
+    // The socle, one entity whose colliders are its pieces (PL-29): none under the hole at x = 0.
+    const socle = collisionBodies(floorPlanEntities(plan).filter(item => item.label.startsWith('Socle')));
+    expect(socle.length).toBeGreaterThan(1);
     expect(socle.some(item => Math.abs(item.position[0]) < item.size[0] / 2 - 0.01)).toBe(false);
     const robot = world(plan);
     robot.player[0] = -2;

@@ -113,7 +113,10 @@ test('plan : un conduit qui sort de la pièce, passe dehors et revient (PL-10d),
   expect(room.floorPlan.doors).toEqual([]);
   const ids = (room.entities as { id: string }[]).map(entity => entity.id);
   expect(ids.filter(id => id.startsWith('plan-door-'))).toEqual([]);
-  expect(ids).toContain('plan-duct-conduit-1-zone-2');
+  // One volume for the whole duct, its three sides as parts (v92, PL-29).
+  const zone = (room.entities as { id: string; colliders?: unknown[] }[]).find(entity => entity.id === 'plan-duct-conduit-1-zone-1');
+  expect(zone?.colliders).toHaveLength(3);
+  expect(ids).not.toContain('plan-duct-conduit-1-zone-2');
 });
 
 test('plan : un conduit qui monte puis redescend, réglé point par point (PL-14a)', async ({ page }) => {
@@ -225,15 +228,10 @@ test('plan : une impasse qui renvoie R-01 à un point choisi du réseau (PL-14d)
   const bar = dialog.locator('[data-plan-context]');
   await bar.locator('[data-plan-duct-cap0]').check();
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');
-  // The teleport tool, from the dead end to the point where R-01 comes out.
-  await plan.focus();
-  await page.keyboard.press('t');
-  await expect(plan).toHaveAttribute('data-plan-tool', 'portal');
-  await page.mouse.move(at(0, -1.8).x, at(0, -1.8).y);
-  await page.mouse.down();
-  await page.mouse.move(at(-1, 0).x, at(-1, 0).y, { steps: 4 });
-  await page.mouse.move(at(-1.5, 1).x, at(-1.5, 1).y, { steps: 4 });
-  await page.mouse.up();
+  // From the dead end, in the duct's card (no teleport tool, réponse 171): then a click on the
+  // point where R-01 comes out.
+  await bar.locator('[data-plan-duct-portal-add="0"]').click();
+  await click(-1.5, 1);
   await expect(plan).toHaveAttribute('data-plan-portals', 'conduit-2#0>conduit-1');
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');
   await expect(bar).toContainText('Impasse');

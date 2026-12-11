@@ -600,7 +600,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 280, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 91;
+export const ROOM_SCHEMA_VERSION = 92;
 /** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
 export const MAX_LEVEL_PALETTE = 16;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
@@ -1340,8 +1340,10 @@ export const roomDocumentSchema = z.strictObject({
   const carryKeys = new Set<string>();
   const printed = new Set<string>();
   room.entities.forEach(({ mechanism, solid, grippable, size, model, shape, slope, colliders, mount }, index) => {
-    if (colliders && (!solid || mechanism || grippable || shape === 'ramp' || shape === 'stairs')) {
-      context.addIssue({ code: 'custom', path: ['entities', index, 'colliders'], message: 'Seul un décor solide et fixe peut avoir des boîtes de collision.' });
+    // A zone may be several boxes (v92, PL-29: the volume of a whole duct); then its colliders are its parts.
+    const volume = mechanism?.type === 'zone' && !solid;
+    if (colliders && !volume && (!solid || mechanism || grippable || shape === 'ramp' || shape === 'stairs')) {
+      context.addIssue({ code: 'custom', path: ['entities', index, 'colliders'], message: 'Seul un décor solide et fixe (ou une zone) peut avoir des boîtes de collision.' });
     }
     colliders?.forEach(({ min, max }, box) => {
       if (min.some((value, axis) => value >= max[axis]!)) {

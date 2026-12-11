@@ -43,6 +43,8 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   create(room: Room): Promise<void> | void;
   apply(plan: FloorPlan): boolean;
   build(plan: FloorPlan, id: string, title: string): Room;
+  /** Opens the ambient light of the level (the tree's « Lumière globale »), the plan closed. */
+  openAmbience?(): void;
 }) {
   const dialog = host.querySelector<HTMLDialogElement>('[data-floor-plan]')!;
   const q = <T extends Element>(selector: string) => dialog.querySelector<T>(selector)!;
@@ -66,7 +68,6 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   const hint = q<HTMLElement>('[data-plan-hint]');
   const toolTitle = q<HTMLElement>('[data-plan-tool-title]');
   const storeyBar = q<HTMLElement>('[data-plan-storeys]');
-  const ambient = q<HTMLInputElement>('[data-plan-ambient]');
   const shadows = q<HTMLInputElement>('[data-plan-shadows]');
   const styleLights = q<HTMLInputElement>('[data-plan-style-lights]');
   // The level's palette under the finishes' tints of the chosen room, as under every surface colour.
@@ -114,8 +115,13 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   /** Why the last gesture was refused, shown until the next change. */
   let refusal = '';
   let spaceDown = false;
-  /** The ambient level shown when the plan has none yet (the room's own). */
-  let roomAmbient = 0.9;
+  /**
+   * A teleport asked for from the card of a duct (greg, réponse 171): the next click on a duct
+   * is where R-01 comes out (from a dead end: the very point clicked).
+   */
+  let pendingLink: { from: string; fromEnd?: 0 | 1 } | undefined;
+  /** The selection the column last showed (a new one closes the level's settings). */
+  let lastChosen = '';
 
   const size = () => ({ width: canvas.width, height: canvas.height });
   /** The drawing buffer follows the size on screen (one pixel per CSS pixel): no distortion. */
@@ -172,8 +178,8 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   const hasOwnLamps = (from: FloorPlan, roomId: string) => from.lamps.some(item => roomAt(from, item.x, item.z)?.id === roomId);
   /** The chosen lamp, generated or placed, by its entity id. */
   const lamp = () => (selection?.kind === 'lamp' ? planLamps(plan).find(item => item.entity === (selection as { id: string }).id) : undefined);
-  /** The lamps are drawn (and picked) with the lamp tool or the « Lumière » panel. */
-  const lampsShown = () => mode === 'lamp' || panel === 'light';
+  /** The lamps are drawn (and picked) with the « Lumière » tool. */
+  const lampsShown = () => mode === 'lamp';
   const groundOf = (event: MouseEvent): [number, number] => {
     const rect = canvas.getBoundingClientRect();
     return toGround(view, size(), (event.clientX - rect.left) * canvas.width / rect.width, (event.clientY - rect.top) * canvas.height / rect.height);
@@ -313,9 +319,6 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     apply.disabled = issues.length > 0 || !actions.current();
     height.value = String(plan.height);
     wall.value = String(plan.wall);
-    const level = plan.ambience?.level ?? roomAmbient;
-    ambient.value = String(level);
-    q<HTMLOutputElement>('[data-plan-ambient-out]').textContent = level.toFixed(2);
     shadows.checked = Boolean(plan.ambience?.shadows);
     q<HTMLElement>('[data-plan-light-count]').textContent = `${lights} lumière(s) dans ${plan.rooms.filter(item => item.lights || hasOwnLamps(plan, item.id)).length} pièce(s) éclairée(s) sur ${plan.rooms.length}.`;
     const target = room();
@@ -359,6 +362,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
 
   function setMode(next: Tool) {
     mode = next;
+    pendingLink = undefined;
     stroke = undefined;
     path = undefined;
     pathHover = undefined;
@@ -375,7 +379,20 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     // The left menu (greg 2026-12-10): the name of the tool, its help, then its settings.
     q<HTMLElement>('[data-plan-tool-panel]').toggleAttribute('data-plan-hand', next === 'hand');
     toolTitle.replaceChildren(el('span', { innerHTML: icon(TOOLS[next].icon) }), document.createTextNode(` ${TOOLS[next].label}`));
+    // A tool chosen: its settings take the column (the panel closes).
+    if (panel) setPanel(undefined);
+    else layoutSide();
     draw();
+  }
+  /**
+   * The left column shows one thing at a time (réponse 174): the open panel (Styles, Niveau),
+   * else the card of the chosen element, else the settings of the tool.
+   */
+  function layoutSide() {
+    for (const section of dialog.querySelectorAll<HTMLElement>('[data-plan-side-panel]')) section.hidden = section.dataset.planSidePanel !== panel;
+    q<HTMLElement>('[data-plan-tool-panel]').hidden = Boolean(panel || selection);
+    context.hidden = Boolean(panel || !selection);
+    q<HTMLElement>('[data-plan-side]').dataset.planShows = panel ?? (selection ? 'card' : 'tool');
   }
   // The kinds and looks of the next opening, in pictures: every one (the wall is not known yet).
   const toolPicker = doorPicker(pick => {
@@ -401,14 +418,21 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   /** Opens a side panel, or closes it when it is the open one. */
   function setPanel(next: Panel | undefined) {
     panel = next;
-    for (const section of dialog.querySelectorAll<HTMLElement>('[data-plan-side-panel]')) section.hidden = section.dataset.planSidePanel !== next;
+    layoutSide();
     for (const button of dialog.querySelectorAll<HTMLButtonElement>('[data-plan-panel]')) button.setAttribute('aria-pressed', String(button.dataset.planPanel === next));
-    // The canvas is narrower or wider: its buffer follows before the next drawing (the lights
-    // are drawn while the « Lumière » panel is open).
+    // The canvas is narrower or wider: its buffer follows before the next drawing.
     resize();
     draw();
   }
-  for (const button of dialog.querySelectorAll<HTMLButtonElement>('[data-plan-mode]')) button.onclick = () => setMode(button.dataset.planMode as Tool);
+  /** A tool picked by the author: its settings take the column, so another tool drops the selection. */
+  function pickTool(next: Tool) {
+    if (next !== 'hand' && selection) {
+      selection = undefined;
+      setMode(next);
+      refresh();
+    } else setMode(next);
+  }
+  for (const button of dialog.querySelectorAll<HTMLButtonElement>('[data-plan-mode]')) button.onclick = () => pickTool(button.dataset.planMode as Tool);
   for (const button of dialog.querySelectorAll<HTMLButtonElement>('[data-plan-panel]')) button.onclick = () => setPanel(panel === button.dataset.planPanel ? undefined : button.dataset.planPanel as Panel);
 
   /** The finishes of a new room: the chosen one, the last one, or on an empty storey the last of the plan. */
@@ -431,7 +455,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       const fits = mode === 'door' ? Boolean(result.segment) : mode === 'rect' ? Boolean(result.rects) : mode === 'walls' && !result.segment && !result.rects;
       return fits ? result : { kind: 'none' };
     }
-    const allowed: Record<Tool, readonly Stroke['kind'][]> = { hand: [], pillar: [], lamp: [], duct: [], portal: [], stairs: [], rect: ['room', 'grow', 'notch'], walls: ['partition'], door: ['opening'] };
+    const allowed: Record<Tool, readonly Stroke['kind'][]> = { hand: [], pillar: [], lamp: [], duct: [], stairs: [], rect: ['room', 'grow', 'notch'], walls: ['partition'], door: ['opening'] };
     return allowed[mode].includes(result.kind) ? result : { kind: 'none' };
   }
   const read = (from: [number, number], to: [number, number]) => forTool(interpretStroke(plan, from, to, strokeOptions()));
@@ -614,7 +638,17 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     const point = groundOf(event);
     // The head of a teleport's arrow (hand or Téléportation tool): dragged to another duct, R-01
     // comes out of that one (PL-10c).
-    if ((mode === 'hand' || mode === 'portal') && !path) {
+    if (pendingLink) {
+      // The teleport asked for in the duct's card: this click is where R-01 comes out.
+      const asked = pendingLink;
+      pendingLink = undefined;
+      const target = ductAt(...point);
+      if (!target || target.id === asked.from) refusal = 'Téléportation : cliquez sur un autre conduit, là où R-01 doit ressortir (reprenez « + Téléportation » dans la fiche).';
+      else dropLink({ from: asked.from, ...(asked.fromEnd !== undefined ? { fromEnd: asked.fromEnd } : {}) }, point, target);
+      refresh();
+      return;
+    }
+    if (mode === 'hand' && !path) {
       const head = plan.portals.map(item => ({ item, line: portalArrow(plan.ducts, item) }))
         .find(({ line }) => line && Math.hypot(line.to[0] - point[0], line.to[1] - point[1]) <= metres(12));
       if (head?.line) {
@@ -645,21 +679,6 @@ export function mountFloorPlan(host: HTMLElement, actions: {
         }
       }
       lampHover = undefined;
-      refresh();
-      return;
-    }
-    if (mode === 'portal') {
-      // From a duct: drag to the duct R-01 should come out of. On an arrow: choose it.
-      const jump = portalAt(...point);
-      const tunnel = ductAt(...point);
-      if (jump && !tunnel) selection = { kind: 'portal', id: jump.id };
-      else if (tunnel) {
-        // From near a dead end (PL-14d): the teleport leaves from that closed end.
-        const capped = ([0, 1] as const).find(end => tunnel.capped?.[end] && Math.hypot((end ? tunnel.points.at(-1)! : tunnel.points[0]!)[0] - point[0], (end ? tunnel.points.at(-1)! : tunnel.points[0]!)[1] - point[1]) <= 1);
-        link = { pointer: event.pointerId, from: tunnel.id, start: point, to: point, ...(capped !== undefined ? { fromEnd: capped } : {}) };
-        canvas.setPointerCapture(event.pointerId);
-      } else if (jump) selection = { kind: 'portal', id: jump.id };
-      else refusal = plan.ducts.length < 2 ? 'Téléportation : il faut deux conduits (outil Conduits), puis glisser de l’un à l’autre.' : 'Téléportation : commencez le geste sur un conduit.';
       refresh();
       return;
     }
@@ -757,7 +776,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       draw();
       return;
     }
-    if (mode !== 'hand' && mode !== 'lamp' && mode !== 'portal') {
+    if (mode !== 'hand' && mode !== 'lamp') {
       if (stroke?.pointer === event.pointerId) {
         stroke = { ...stroke, to: point, result: read(stroke.from, point) };
       } else if (mode === 'door') {
@@ -827,41 +846,10 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       return;
     }
     if (link && event.pointerId === link.pointer) {
-      const { from, portal, fromEnd } = link;
       const dropped = groundOf(event);
-      const target = ductAt(...dropped);
+      const drop = link;
       link = undefined;
-      if (fromEnd !== undefined) {
-        // A dead end's teleport (PL-14d): R-01 comes out where the arrow was let go, in any duct.
-        if (!target) refusal = 'Téléportation : relâchez sur le point d’un conduit où R-01 doit ressortir.';
-        else {
-          const at: [number, number] = [Math.round(dropped[0] * 20) / 20, Math.round(dropped[1] * 20) / 20];
-          const jump = portal ? plan.portals.find(item => item.id === portal) : plan.portals.find(item => item.from === from && item.fromEnd === fromEnd);
-          const next = { id: jump?.id ?? nextId('teleport', plan.portals), from, to: target.id, both: false, fromEnd, at };
-          const place = portalPlacement(plan.ducts, next);
-          if ('reason' in place) refusal = `Téléportation refusée : elle ${place.reason}`;
-          else {
-            change({ ...plan, portals: jump ? plan.portals.map(item => item === jump ? next : item) : [...plan.portals, next] });
-            selection = { kind: 'portal', id: next.id };
-          }
-        }
-        refresh();
-        return;
-      }
-      if (portal) {
-        // The arrow's head let go on another duct: the teleport's arrival changes.
-        const jump = plan.portals.find(item => item.id === portal);
-        if (jump && target && target.id !== from && target.id !== jump.to) {
-          const place = portalPlacement(plan.ducts, { from, to: target.id });
-          if ('reason' in place) refusal = `Téléportation refusée : elle ${place.reason}`;
-          else change({ ...plan, portals: plan.portals.map(item => item === jump ? { ...item, to: target.id } : item) });
-        } else if (!target) refusal = 'Téléportation : relâchez la pointe de la flèche sur le conduit d’arrivée.';
-        selection = { kind: 'portal', id: portal };
-        refresh();
-        return;
-      }
-      if (target && target.id !== from) addPortal(from, target.id);
-      else if (!target) refusal = 'Téléportation : relâchez sur le conduit d’arrivée.';
+      dropLink(drop, dropped, ductAt(...dropped));
       refresh();
       return;
     }
@@ -906,6 +894,44 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     }
   });
 
+  /**
+   * A teleport's arrow let go (or the click asked for in a duct's card) at `dropped`, on `target`:
+   * from a dead end, R-01 comes out at that point; an arrow's head changes its arrival; otherwise
+   * a new teleport from duct to duct.
+   */
+  function dropLink(drop: { from: string; portal?: string; fromEnd?: 0 | 1 }, dropped: [number, number], target: ReturnType<typeof ductAt>) {
+    const { from, portal, fromEnd } = drop;
+    if (fromEnd !== undefined) {
+      // A dead end's teleport (PL-14d): R-01 comes out where the arrow was let go, in any duct.
+      if (!target) refusal = 'Téléportation : relâchez sur le point d’un conduit où R-01 doit ressortir.';
+      else {
+        const at: [number, number] = [Math.round(dropped[0] * 20) / 20, Math.round(dropped[1] * 20) / 20];
+        const jump = portal ? plan.portals.find(item => item.id === portal) : plan.portals.find(item => item.from === from && item.fromEnd === fromEnd);
+        const next = { id: jump?.id ?? nextId('teleport', plan.portals), from, to: target.id, both: false, fromEnd, at };
+        const place = portalPlacement(plan.ducts, next);
+        if ('reason' in place) refusal = `Téléportation refusée : elle ${place.reason}`;
+        else {
+          change({ ...plan, portals: jump ? plan.portals.map(item => item === jump ? next : item) : [...plan.portals, next] });
+          selection = { kind: 'portal', id: next.id };
+        }
+      }
+      return;
+    }
+    if (portal) {
+      // The arrow's head let go on another duct: the teleport's arrival changes.
+      const jump = plan.portals.find(item => item.id === portal);
+      if (jump && target && target.id !== from && target.id !== jump.to) {
+        const place = portalPlacement(plan.ducts, { from, to: target.id });
+        if ('reason' in place) refusal = `Téléportation refusée : elle ${place.reason}`;
+        else change({ ...plan, portals: plan.portals.map(item => item === jump ? { ...item, to: target.id } : item) });
+      } else if (!target) refusal = 'Téléportation : relâchez la pointe de la flèche sur le conduit d’arrivée.';
+      selection = { kind: 'portal', id: portal };
+      return;
+    }
+    if (target && target.id !== from) addPortal(from, target.id);
+    else if (!target) refusal = 'Téléportation : relâchez sur le conduit d’arrivée.';
+  }
+
   /** A hidden teleport from one duct to another, where the plan finds a place for it. */
   function addPortal(from: string, to: string) {
     const place = portalPlacement(plan.ducts, { from, to });
@@ -927,14 +953,14 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     if (event.key === ' ') { spaceDown = true; event.preventDefault(); }
   });
   canvas.addEventListener('keyup', event => { if (event.key === ' ') spaceDown = false; });
-  const keys: Record<string, Tool> = { v: 'hand', r: 'rect', m: 'walls', i: 'pillar', o: 'door', d: 'duct', t: 'portal', e: 'stairs', l: 'lamp' };
+  const keys: Record<string, Tool> = { v: 'hand', r: 'rect', m: 'walls', i: 'pillar', o: 'door', d: 'duct', e: 'stairs', l: 'lamp' };
   dialog.addEventListener('keydown', event => {
     const target = event.target as HTMLElement;
     if (target !== canvas && target.closest('input, select, textarea')) return;
     const key = event.key.toLowerCase();
     if ((event.ctrlKey || event.metaKey) && key === 'z') travel(event.shiftKey ? 'redo' : 'undo');
     else if ((event.ctrlKey || event.metaKey) && key === 'y') travel('redo');
-    else if (!event.ctrlKey && !event.metaKey && keys[key]) setMode(keys[key]);
+    else if (!event.ctrlKey && !event.metaKey && keys[key]) pickTool(keys[key]);
     else if (key === 'f') fit();
     else if (key >= '1' && key <= '5' && mode === 'door') setKind(KINDS[Number(key) - 1]!);
     else if (path && key === 'enter') closePath();
@@ -944,7 +970,10 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       if (!path.length) path = undefined;
       draw();
     } else if (key === 'delete' || key === 'backspace') remove();
-    else if (key === 'escape' && (stroke || selection)) {
+    else if (key === 'escape' && pendingLink) {
+      pendingLink = undefined;
+      refresh();
+    } else if (key === 'escape' && (stroke || selection)) {
       // Échap cancels the stroke, then the selection; a second one closes the dialog.
       stroke = undefined;
       selection = undefined;
@@ -1033,10 +1062,22 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     const wasOpen = context.querySelector<HTMLDetailsElement>('details.floor-plan-more')?.open === true && context.dataset.planFor === (chosenRoom?.id ?? '');
     context.dataset.planFor = chosenRoom?.id ?? '';
     context.replaceChildren();
-    context.hidden = !selection;
-    // With the hand, a chosen element takes the whole menu (its help is in the tool's title).
-    q<HTMLElement>('[data-plan-side]').toggleAttribute('data-plan-chosen', Boolean(selection));
-    q<HTMLElement>('[data-plan-tool-panel]').toggleAttribute('data-plan-hand', mode === 'hand');
+    // Another element chosen on the plan closes the level's settings: its card shows.
+    const chosenKey = canvas.dataset.planSelection ?? '';
+    if (panel === 'settings' && chosenKey && chosenKey !== lastChosen) panel = undefined;
+    lastChosen = chosenKey;
+    for (const button of dialog.querySelectorAll<HTMLButtonElement>('[data-plan-panel]')) button.setAttribute('aria-pressed', String(button.dataset.planPanel === panel));
+    layoutSide();
+    // With a creation tool, the card of what it just made; this button (or Échap) brings back the tool.
+    if (selection && mode !== 'hand') {
+      const back = el('button', { type: 'button', className: 'floor-plan-link', title: 'Revenir aux réglages de l’outil (Échap)' }, `← Réglages de l’outil ${TOOLS[mode].label}`);
+      back.dataset.planBackTool = '';
+      back.onclick = () => {
+        selection = undefined;
+        refresh();
+      };
+      context.append(back);
+    }
     const trash = el('button', { type: 'button', className: 'icon-button', title: 'Supprimer (Suppr)', ariaLabel: 'Supprimer' }, '🗑');
     trash.onclick = () => remove();
     const stairsId = selection?.kind === 'stairs' ? selection.id : undefined;
@@ -1351,9 +1392,9 @@ export function mountFloorPlan(host: HTMLElement, actions: {
           change({ ...plan, ducts: plan.ducts.map(item => item === tunnel ? (next.length ? { ...rest, fans: next } : rest) : item) });
         }, `Ventilateur au milieu du côté ${index + 1}`));
       });
-      // Dead ends (PL-14d): an end closed by a wall; the Téléportation tool, from near it, sends
-      // R-01 elsewhere in the network.
-      const caps = el('div', { className: 'floor-plan-levels', title: 'Un bout fermé par une paroi, qui peut être hors des pièces ; avec l’outil Téléportation, glissez de ce bout vers le point où R-01 ressort' });
+      // Dead ends (PL-14d): an end closed by a wall; « Téléportations » below sends R-01 from it
+      // elsewhere in the network.
+      const caps = el('div', { className: 'floor-plan-levels', title: 'Un bout fermé par une paroi, qui peut être hors des pièces ; « + Depuis l’impasse » (Téléportations) envoie R-01 ailleurs' });
       caps.append('Impasse ');
       ([0, 1] as const).forEach(end => {
         if (junctionAt(tunnel, end, plan.ducts)) return;
@@ -1438,12 +1479,43 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       addHole.disabled = !spot || openings.length >= 8;
       addHole.onclick = () => { if (spot) setOpenings([...openings, { side: spot.side, at: spot.at, face: 'top' }]); };
       holes.append(addHole);
+      // Teleports (réponse 171, no tool of their own): those leaving this duct or arriving in it,
+      // and a button per kind of start; the next click on another duct is where R-01 comes out.
+      const mineJumps = plan.portals.filter(item => item.from === tunnel.id || item.to === tunnel.id);
+      const jumps: Node[] = mineJumps.map(item => {
+        const show = el('button', { type: 'button', className: 'floor-plan-link', title: 'Choisir cette téléportation : son sens, son arrivée (glisser la pointe de la flèche)' },
+          item.from === tunnel.id ? `${item.fromEnd !== undefined ? `Impasse ${item.fromEnd ? 'à l’arrivée' : 'au départ'}` : 'D’ici'} → ${item.to}${item.both ? ' (aller-retour)' : ''}` : `${item.from} → ici${item.both ? ' (aller-retour)' : ''}`);
+        show.dataset.planDuctPortal = item.id;
+        show.onclick = () => {
+          selection = { kind: 'portal', id: item.id };
+          refresh();
+        };
+        return show;
+      });
+      const ask = (label: string, fromEnd?: 0 | 1) => {
+        const waiting = pendingLink?.from === tunnel.id && pendingLink.fromEnd === fromEnd;
+        const button = el('button', { type: 'button', ariaPressed: String(waiting), title: fromEnd === undefined ? 'Puis cliquez sur un autre conduit : R-01 passe de celui-ci à celui-là sans le voir, à l’endroit que le plan choisit' : 'Puis cliquez sur le point d’un autre conduit où R-01 ressort' },
+          waiting ? 'Cliquez sur le conduit d’arrivée (Échap annule)' : label);
+        button.dataset.planDuctPortalAdd = fromEnd === undefined ? '' : String(fromEnd);
+        button.disabled = plan.ducts.length < 2;
+        button.onclick = () => {
+          pendingLink = waiting ? undefined : { from: tunnel.id, ...(fromEnd !== undefined ? { fromEnd } : {}) };
+          refresh();
+          canvas.focus();
+        };
+        return button;
+      };
+      jumps.push(ask('+ Téléportation vers un autre conduit'));
+      for (const end of [0, 1] as const) {
+        if (tunnel.capped?.[end] && !plan.portals.some(item => item.from === tunnel.id && item.fromEnd === end)) jumps.push(ask(`+ Depuis l’impasse ${end ? 'à l’arrivée' : 'au départ'}`, end));
+      }
+      if (plan.ducts.length < 2) jumps.push(el('span', { className: 'hint' }, 'Il faut un deuxième conduit.'));
       // The card of the duct (greg 2026-12-10): every setting in view, by group.
       const hatches = [...(junctionAt(tunnel, 0, plan.ducts) || tunnel.capped?.[0] ? [] : [hatch(0, 'Trappe au départ')]), ...(junctionAt(tunnel, 1, plan.ducts) || tunnel.capped?.[1] ? [] : [hatch(1, 'Trappe à l’arrivée')])];
       context.append(heading('Conduit'), el('span', { className: 'hint' }, `${fixed(length)} m, ${tunnel.points.length} points, ${DUCT_FIT_TEXT[ductFit(ductHeight(tunnel))]}`),
         pointGroup, group('Taille et pose', el('label', {}, 'Hauteur intérieure (cm)', tall), el('label', {}, 'Posé à', laid), heights),
         group('Habillage', el('label', {}, 'Matière', dress), glow),
-        group('Bouts', ...hatches, caps, ...upstairs), group('Ventilateurs', fans), group('Ouvertures (haut, bas)', holes), deleting('Supprimer le conduit'));
+        group('Bouts', ...hatches, caps, ...upstairs), group('Téléportations', ...jumps), group('Ventilateurs', fans), group('Ouvertures (haut, bas)', holes), deleting('Supprimer le conduit'));
       // The button takes the whole duct, even with one of its points chosen (Suppr takes the point).
       trash.onclick = () => {
         selection = { kind: 'duct', id: tunnel.id };
@@ -1580,9 +1652,14 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     };
   }
   // Light of the level.
-  const ambience = () => ({ level: plan.ambience?.level ?? roomAmbient, shadows: plan.ambience?.shadows ?? false });
-  ambient.oninput = () => { q<HTMLOutputElement>('[data-plan-ambient-out]').textContent = ambient.valueAsNumber.toFixed(2); };
-  ambient.onchange = () => change({ ...plan, ambience: { ...ambience(), level: ambient.valueAsNumber } });
+  // The ambient light of the whole level lives in the tree's « Lumière globale » (réponse 178): the
+  // plan keeps its shadows only, and the level of a plan made before stays as it was.
+  const ambience = () => ({ level: plan.ambience?.level ?? 0.9, shadows: plan.ambience?.shadows ?? false });
+  q<HTMLButtonElement>('[data-plan-ambient-open]').onclick = () => {
+    dialog.close();
+    actions.openAmbience?.();
+  };
+  q<HTMLButtonElement>('[data-plan-ambient-open]').hidden = !actions.openAmbience;
   shadows.onchange = () => change({ ...plan, ambience: { ...ambience(), shadows: shadows.checked } });
   // « All »: the generated lamps in every room without lamps of its own; « None »: no lamp at all.
   q<HTMLButtonElement>('[data-plan-light-all]').onclick = () => change({ ...plan, rooms: plan.rooms.map(item => ({ ...item, lights: !hasOwnLamps(plan, item.id) })) });
@@ -1594,6 +1671,13 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   undoButton.onclick = () => travel('undo');
   redoButton.onclick = () => travel('redo');
   q<HTMLButtonElement>('[data-plan-fit]').onclick = () => fit();
+  for (const button of dialog.querySelectorAll<HTMLButtonElement>('[data-plan-zoom]')) {
+    button.onclick = () => {
+      // Around the middle of the plan, like the wheel around the pointer.
+      view = zoomAt(view, size(), button.dataset.planZoom === 'in' ? 1.25 : 1 / 1.25, size().width / 2, size().height / 2);
+      draw();
+    };
+  }
   for (const button of dialog.querySelectorAll<HTMLButtonElement>('[data-plan-preset]')) {
     button.onclick = () => {
       const preset = PLAN_PRESETS.find(item => item.id === button.dataset.planPreset)!;
@@ -1694,7 +1778,6 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       renderStoreys();
       // The room's lines and tubes over its own plan (docs/55 lot T2), read-only.
       routes = existing ? routesOf(current?.routes) : [];
-      roomAmbient = existing ? current?.lighting?.ambient ?? 0.9 : 0.9;
       title.value = current?.title ?? 'Plan d’étage';
       selection = undefined;
       stroke = undefined;
