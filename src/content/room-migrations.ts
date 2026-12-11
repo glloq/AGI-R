@@ -789,7 +789,7 @@ function toV97(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 97 };
 }
 
-/** v98: reserved for the materials lot; nothing to convert. */
+/** v98 (point 308 of greg): a belt that runs as R-01 comes near (`approach`), a green light mode; nothing to convert. */
 function toV98(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 98 };
 }

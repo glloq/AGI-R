@@ -90,3 +90,28 @@ test('Complexe : replié, R-01 passe de l’accueil à la réserve noire par le 
   expect(here.x > 0 && here.z < 5, `dans la réserve (${here.x}, ${here.z})`).toBe(true);
   if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/complexe-duct-out.png` });
 });
+
+test('Complexe : de l’accueil, R-01 passe par la pièce verte et revient par son conduit sans lumière (point 308)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 240_000 : 120_000);
+  await page.clock.install({ time: new Date('2026-12-05T12:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-12-05T12:00:01Z'));
+  await page.goto('./?page=jouer&scene=complexe');
+  await untilPlayable(page);
+  const canvas = page.locator('canvas[data-robot-model]');
+  await canvas.focus();
+  await page.clock.runFor(500);
+  // West between the tank's stairwell and the stairs, past the foot of the stairs, then through the green arch.
+  await goTo(page, -8.2, -1.05);
+  if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/complexe-ouest.png` });
+  await goTo(page, -8.2, 1.9);
+  await goTo(page, -10.5, 1.7);
+  if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/complexe-verte.png` });
+  // Folded up (M), into the duct, out in the hall.
+  await page.keyboard.press('m');
+  await page.clock.runFor(800);
+  await goTo(page, -10.5, 3.3);
+  if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/complexe-conduit-vert.png` });
+  await goTo(page, -6.3, 3.3);
+  expect((await robotPosition(page)).x).toBeGreaterThan(-6.6);
+  if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/complexe-retour-accueil.png` });
+});

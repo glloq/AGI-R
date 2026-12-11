@@ -5,7 +5,7 @@ import { FRAME_SIZES, frameFor } from './opening-frame';
 import { crossStoreyProblems, fallRoofHoles, stairsShape, storeyBelow, withOpeningFalls, storeyCount, storeyElevation, storeyEntities, storeyLabel, storeyPlan, withStairs, withStoreyFalls, withStoreyPortals } from './floor-plan-storeys';
 import { closetLinks } from './floor-plan-stair-trims';
 import { area, bounds, connected, contains, intersection, normalize, subtractAll, type Rect } from './plan-rects';
-import { currentRoomSchema, floorPlanSchema, ROOM_SCHEMA_VERSION, STANDARD_LIGHTING, type Entity, type FloorPlan, type FloorPlanInput, type Room } from './room';
+import { currentRoomSchema, floorPlanSchema, ROOM_LIMITS, ROOM_SCHEMA_VERSION, STANDARD_LIGHTING, type Entity, type FloorPlan, type FloorPlanInput, type Room } from './room';
 
 /**
  * Floor plan → room structure (ADR 0019). Pure: the same plan always gives the same walls,
@@ -28,8 +28,11 @@ type Vec3 = [number, number, number];
 export const SLAB = 0.15;
 /** Outside faces of the walls (never seen from inside a room). */
 export const EXTERIOR: Finish = { material: 'concrete', tint: '#8a9399' };
-/** Structure entities a plan may generate: room for content within the 250 entities of a room. */
-export const MAX_STRUCTURE = 110;
+/**
+ * Structure entities a storey of a plan may generate (greg, answer 320 of 2026-12-11: 110 → 150,
+ * the room's limit having grown from 250 to 280 entities); the content fits in what is left.
+ */
+export const MAX_STRUCTURE = 150;
 
 const EPS = 1e-6;
 /** Tolerance to find the wall a door stands on (m). */
@@ -346,7 +349,7 @@ export function checkFloorPlan(input: FloorPlanInput): string[] {
   });
   if (!problems.length) {
     const count = structureCount(plan, segments);
-    if (count > MAX_STRUCTURE) problems.push(`Plan trop grand : ${count} éléments de structure (${MAX_STRUCTURE} au plus, pour garder de la place au contenu dans les 250 entités d’une salle).`);
+    if (count > MAX_STRUCTURE) problems.push(`Plan trop grand : ${count} éléments de structure (${MAX_STRUCTURE} au plus par étage, pour garder de la place au contenu dans les ${ROOM_LIMITS.entities} objets d’une salle).`);
   }
   return problems;
 }

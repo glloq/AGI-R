@@ -1456,7 +1456,7 @@ test('plan d’étage : étage de bureau en 2D, murs verrouillés en 3D, plafond
   await expect(plan).toHaveAttribute('data-plan-rooms', '8');
   await expect(plan).toHaveAttribute('data-plan-doors', '7');
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');
-  await expect(dialog.locator('[data-plan-summary]')).toContainText('/110 éléments');
+  await expect(dialog.locator('[data-plan-summary]')).toContainText('/150 éléments');
   if (process.env.AGI_R_SAVE_PHOTOS) await dialog.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/plan-dialog.png` });
   await dialog.getByRole('button', { name: 'Créer la salle' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Étage de bureau');

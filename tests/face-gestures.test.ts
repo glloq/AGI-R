@@ -5,6 +5,7 @@ import { gestureIds, isGesture } from '../src/content/gesture-ids';
 import { expressionIds, terminalsSchema, type TerminalProgramInput } from '../src/content/terminals';
 
 import { roomSchema } from '../src/content/room-migrations';
+import { ROOM_SCHEMA_VERSION } from '../src/content/room';
 import { retiredExpressions } from '../src/content/retired-expressions';
 import { consoleScreen, screenKey } from '../src/runtime/console-screen';
 import { FaceMotion } from '../src/runtime/face-motion';
