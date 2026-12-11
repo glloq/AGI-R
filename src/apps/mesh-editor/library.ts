@@ -151,7 +151,7 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
 
   /** Every entry of the library as one searchable list, with the control that uses it. */
   function entries(): (Searchable & { source: Filter; make(): HTMLElement })[] {
-    const familyLabel = { primitives: 'Primitives forme', profiles: 'Profilés forme', mechanical: 'Pièces mécaniques forme' } as const;
+    const familyLabel = { primitives: 'Primitives forme', profiles: 'Profilés forme', mechanical: 'Pièces mécaniques forme', platforms: 'Plateformes forme' } as const;
     return [
       ...(Object.keys(primitives) as PrimitiveId[]).map(id => ({ key: `shape:${id}`, label: primitives[id].label, where: familyLabel[primitives[id].family], source: 'shapes' as const, make: () => primitiveItem(id) })),
       ...(['text', 'image'] as const).map(kind => ({ key: `panel:${kind}`, label: kind === 'text' ? 'Panneau texte' : 'Panneau image', where: 'Panneaux forme affiche écriteau étiquette', source: 'shapes' as const, make: () => panelItem(kind) })),

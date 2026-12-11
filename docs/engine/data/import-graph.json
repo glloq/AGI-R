@@ -1,11 +1,11 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 563,
- "lines": 135365,
+ "modules": 576,
+ "lines": 138690,
  "edges": {
-  "static": 1757,
-  "type": 583,
-  "dynamic": 167
+  "static": 1813,
+  "type": 593,
+  "dynamic": 168
  },
  "folders": [
   {
@@ -15,18 +15,18 @@
   },
   {
    "folder": "apps",
-   "modules": 161,
-   "lines": 48179
+   "modules": 166,
+   "lines": 50096
   },
   {
    "folder": "audio",
-   "modules": 2,
-   "lines": 209
+   "modules": 6,
+   "lines": 382
   },
   {
    "folder": "content",
-   "modules": 177,
-   "lines": 35479
+   "modules": 180,
+   "lines": 36346
   },
   {
    "folder": "core",
@@ -35,8 +35,8 @@
   },
   {
    "folder": "geometry",
-   "modules": 13,
-   "lines": 3834
+   "modules": 14,
+   "lines": 4073
   },
   {
    "folder": "loading",
@@ -46,12 +46,12 @@
   {
    "folder": "rendering",
    "modules": 112,
-   "lines": 29658
+   "lines": 29684
   },
   {
    "folder": "runtime",
    "modules": 65,
-   "lines": 15629
+   "lines": 15732
   }
  ],
  "folderEdges": [
@@ -72,15 +72,15 @@
   {
    "from": "apps",
    "to": "audio",
-   "static": 3,
-   "type": 0,
+   "static": 11,
+   "type": 1,
    "dynamic": 0
   },
   {
    "from": "apps",
    "to": "content",
-   "static": 418,
-   "type": 111,
+   "static": 430,
+   "type": 115,
    "dynamic": 14
   },
   {
@@ -93,7 +93,7 @@
   {
    "from": "apps",
    "to": "geometry",
-   "static": 15,
+   "static": 16,
    "type": 3,
    "dynamic": 0
   },
@@ -114,21 +114,21 @@
   {
    "from": "apps",
    "to": "runtime",
-   "static": 65,
+   "static": 67,
    "type": 30,
    "dynamic": 1
   },
   {
    "from": "audio",
    "to": "content",
-   "static": 0,
-   "type": 1,
+   "static": 2,
+   "type": 3,
    "dynamic": 0
   },
   {
    "from": "audio",
    "to": "runtime",
-   "static": 1,
+   "static": 2,
    "type": 0,
    "dynamic": 0
   },
@@ -142,7 +142,7 @@
   {
    "from": "content",
    "to": "geometry",
-   "static": 15,
+   "static": 16,
    "type": 2,
    "dynamic": 0
   },
@@ -198,7 +198,7 @@
   {
    "from": "runtime",
    "to": "content",
-   "static": 55,
+   "static": 56,
    "type": 52,
    "dynamic": 1
   },
@@ -215,7 +215,7 @@
  "largest": [
   {
    "file": "runtime/world.ts",
-   "lines": 3244,
+   "lines": 3318,
    "fanOut": 52,
    "fanIn": 6
   },
@@ -227,19 +227,25 @@
   },
   {
    "file": "rendering/view.ts",
-   "lines": 2117,
+   "lines": 2131,
    "fanOut": 56,
    "fanIn": 1
   },
   {
    "file": "apps/session.ts",
-   "lines": 1826,
-   "fanOut": 51,
+   "lines": 1831,
+   "fanOut": 53,
    "fanIn": 6
   },
   {
+   "file": "apps/floor-plan-dialog.ts",
+   "lines": 1809,
+   "fanOut": 19,
+   "fanIn": 1
+  },
+  {
    "file": "apps/sandbox-editor.ts",
-   "lines": 1790,
+   "lines": 1789,
    "fanOut": 37,
    "fanIn": 1
   },
@@ -250,12 +256,6 @@
    "fanIn": 1
   },
   {
-   "file": "apps/floor-plan-dialog.ts",
-   "lines": 1618,
-   "fanOut": 19,
-   "fanIn": 1
-  },
-  {
    "file": "apps/animation-editor/index.ts",
    "lines": 1596,
    "fanOut": 32,
@@ -263,27 +263,33 @@
   },
   {
    "file": "apps/object-panel.ts",
-   "lines": 1566,
+   "lines": 1564,
    "fanOut": 30,
    "fanIn": 1
   },
   {
-   "file": "content/floor-plan.ts",
-   "lines": 1487,
-   "fanOut": 7,
-   "fanIn": 15
+   "file": "content/room.ts",
+   "lines": 1511,
+   "fanOut": 21,
+   "fanIn": 54
   },
   {
-   "file": "content/room.ts",
-   "lines": 1438,
-   "fanOut": 19,
-   "fanIn": 54
+   "file": "content/floor-plan.ts",
+   "lines": 1504,
+   "fanOut": 7,
+   "fanIn": 17
   },
   {
    "file": "runtime/terminal-engine.ts",
    "lines": 1361,
    "fanOut": 3,
    "fanIn": 2
+  },
+  {
+   "file": "content/floor-plan-ducts.ts",
+   "lines": 1276,
+   "fanOut": 2,
+   "fanIn": 7
   },
   {
    "file": "apps/automation-editor/index.ts",
@@ -304,10 +310,10 @@
    "fanIn": 3
   },
   {
-   "file": "content/floor-plan-ducts.ts",
-   "lines": 1100,
-   "fanOut": 2,
-   "fanIn": 7
+   "file": "apps/sound-editor/index.ts",
+   "lines": 1135,
+   "fanOut": 21,
+   "fanIn": 1
   },
   {
    "file": "runtime/animation/engine.ts",
@@ -329,7 +335,7 @@
   },
   {
    "file": "content/asset-kit.ts",
-   "lines": 927,
+   "lines": 928,
    "fanOut": 0,
    "fanIn": 29
   },
@@ -346,28 +352,26 @@
    "fanIn": 1
   },
   {
+   "file": "content/room-migrations.ts",
+   "lines": 866,
+   "fanOut": 4,
+   "fanIn": 17
+  },
+  {
    "file": "apps/mesh-editor/index.ts",
    "lines": 865,
    "fanOut": 25,
    "fanIn": 1
-  },
-  {
-   "file": "rendering/room-mask.ts",
-   "lines": 842,
-   "fanOut": 2,
-   "fanIn": 3
-  },
-  {
-   "file": "content/room-migrations.ts",
-   "lines": 837,
-   "fanOut": 4,
-   "fanIn": 17
   }
  ],
  "mostImported": [
   {
    "file": "content/room.ts",
    "fanIn": 54
+  },
+  {
+   "file": "apps/dom.ts",
+   "fanIn": 34
   },
   {
    "file": "rendering/kit/mesher.ts",
@@ -378,7 +382,7 @@
    "fanIn": 30
   },
   {
-   "file": "apps/dom.ts",
+   "file": "apps/icons.ts",
    "fanIn": 29
   },
   {
@@ -386,12 +390,8 @@
    "fanIn": 29
   },
   {
-   "file": "apps/icons.ts",
-   "fanIn": 28
-  },
-  {
    "file": "content/reactions.ts",
-   "fanIn": 22
+   "fanIn": 24
   },
   {
    "file": "content/surface-materials.ts",
@@ -402,12 +402,16 @@
    "fanIn": 21
   },
   {
+   "file": "geometry/mesh.ts",
+   "fanIn": 20
+  },
+  {
    "file": "content/level-settings.ts",
    "fanIn": 19
   },
   {
-   "file": "geometry/mesh.ts",
-   "fanIn": 19
+   "file": "apps/layout.ts",
+   "fanIn": 18
   },
   {
    "file": "content/model-manifest.ts",
@@ -420,10 +424,6 @@
   {
    "file": "content/validation-messages.ts",
    "fanIn": 18
-  },
-  {
-   "file": "apps/layout.ts",
-   "fanIn": 17
   }
  ],
  "dynamicImports": [
@@ -445,6 +445,7 @@
   "apps/lab-editing.ts ⇢ apps/automation-editor/index.ts",
   "apps/lab-editing.ts ⇢ apps/level-dialog.ts",
   "apps/lab-editing.ts ⇢ apps/mesh-editor/index.ts",
+  "apps/lab-editing.ts ⇢ apps/sound-editor/index.ts",
   "apps/lab-editing.ts ⇢ apps/terminal-editor/index.ts",
   "apps/lab-editing.ts ⇢ rendering/thumbnails.ts",
   "apps/lab.ts ⇢ apps/campaign-dialog.ts",
@@ -597,8 +598,8 @@
  ],
  "reach": {
   "game": {
-   "modules": 193,
-   "lines": 36640,
+   "modules": 199,
+   "lines": 37056,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -619,7 +620,11 @@
     "apps/session-photo.ts",
     "apps/session.ts",
     "apps/signal-text.ts",
+    "audio/action-sounds.ts",
+    "audio/cue-assets.ts",
     "audio/cues.ts",
+    "audio/occlusion.ts",
+    "audio/reach.ts",
     "audio/sound-player.ts",
     "content/animation/behaviours.ts",
     "content/animation/cues.ts",
@@ -657,6 +662,7 @@
     "content/positions.ts",
     "content/reaction-clips.ts",
     "content/reactions.ts",
+    "content/resources/audio-cost.ts",
     "content/resources/profile.ts",
     "content/robot-modes.ts",
     "content/room-bundle.ts",
@@ -664,6 +670,7 @@
     "content/room-rects.ts",
     "content/room.ts",
     "content/signal-compare.ts",
+    "content/sound-cues.ts",
     "content/static-entity.ts",
     "content/surface-materials.ts",
     "content/terminal-screen.ts",
@@ -797,8 +804,8 @@
    ]
   },
   "player": {
-   "modules": 196,
-   "lines": 39679,
+   "modules": 203,
+   "lines": 40600,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -822,7 +829,11 @@
     "apps/session-photo.ts",
     "apps/session.ts",
     "apps/signal-text.ts",
+    "audio/action-sounds.ts",
+    "audio/cue-assets.ts",
     "audio/cues.ts",
+    "audio/occlusion.ts",
+    "audio/reach.ts",
     "audio/sound-player.ts",
     "content/animation/behaviours.ts",
     "content/animation/cues.ts",
@@ -844,6 +855,7 @@
     "content/door-swing.ts",
     "content/engine-settings.ts",
     "content/fingerprint.ts",
+    "content/floor-plan-cages.ts",
     "content/floor-plan-data.ts",
     "content/floor-plan-ducts.ts",
     "content/floor-plan-storeys.ts",
@@ -865,12 +877,14 @@
     "content/positions.ts",
     "content/reaction-clips.ts",
     "content/reactions.ts",
+    "content/resources/audio-cost.ts",
     "content/resources/profile.ts",
     "content/robot-modes.ts",
     "content/room-edit.ts",
     "content/room-rects.ts",
     "content/room.ts",
     "content/signal-compare.ts",
+    "content/sound-cues.ts",
     "content/static-entity.ts",
     "content/surface-materials.ts",
     "content/terminal-screen.ts",
@@ -1000,8 +1014,8 @@
    ]
   },
   "lab": {
-   "modules": 207,
-   "lines": 42061,
+   "modules": 214,
+   "lines": 43010,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1034,7 +1048,11 @@
     "apps/studio-shell.ts",
     "apps/studio-textures.ts",
     "apps/view-aids-pref.ts",
+    "audio/action-sounds.ts",
+    "audio/cue-assets.ts",
     "audio/cues.ts",
+    "audio/occlusion.ts",
+    "audio/reach.ts",
     "audio/sound-player.ts",
     "content/animation/behaviours.ts",
     "content/animation/cues.ts",
@@ -1052,6 +1070,7 @@
     "content/door-swing.ts",
     "content/engine-settings.ts",
     "content/fingerprint.ts",
+    "content/floor-plan-cages.ts",
     "content/floor-plan-data.ts",
     "content/floor-plan-ducts.ts",
     "content/floor-plan-preset-list.ts",
@@ -1076,6 +1095,7 @@
     "content/positions.ts",
     "content/reaction-clips.ts",
     "content/reactions.ts",
+    "content/resources/audio-cost.ts",
     "content/resources/profile.ts",
     "content/retired-expressions.ts",
     "content/robot-modes.ts",
@@ -1086,6 +1106,7 @@
     "content/room.ts",
     "content/signal-compare.ts",
     "content/signal-migration.ts",
+    "content/sound-cues.ts",
     "content/static-entity.ts",
     "content/surface-materials.ts",
     "content/terminal-screen.ts",
@@ -1214,8 +1235,8 @@
    ]
   },
   "studio2d": {
-   "modules": 84,
-   "lines": 17785,
+   "modules": 87,
+   "lines": 18183,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1265,6 +1286,7 @@
     "content/prefabs.ts",
     "content/reaction-clips.ts",
     "content/reactions.ts",
+    "content/resources/audio-cost.ts",
     "content/resources/profile.ts",
     "content/retired-expressions.ts",
     "content/robot-arm-prefabs.ts",
@@ -1276,6 +1298,7 @@
     "content/room.ts",
     "content/signal-compare.ts",
     "content/signal-migration.ts",
+    "content/sound-cues.ts",
     "content/speaker-prefabs.ts",
     "content/surface-materials.ts",
     "content/surveillance-prefabs.ts",
@@ -1288,6 +1311,7 @@
     "core/graphics-profiles.ts",
     "core/profile-advisor.ts",
     "geometry/mesh.ts",
+    "geometry/platform.ts",
     "geometry/primitives.ts",
     "rendering/kit/assets-lamps-28.ts",
     "rendering/kit/assets.ts",
@@ -1305,8 +1329,8 @@
    ]
   },
   "benchmark": {
-   "modules": 177,
-   "lines": 35257,
+   "modules": 183,
+   "lines": 35673,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1325,7 +1349,11 @@
     "apps/session-photo.ts",
     "apps/session.ts",
     "apps/signal-text.ts",
+    "audio/action-sounds.ts",
+    "audio/cue-assets.ts",
     "audio/cues.ts",
+    "audio/occlusion.ts",
+    "audio/reach.ts",
     "audio/sound-player.ts",
     "content/animation/behaviours.ts",
     "content/animation/cues.ts",
@@ -1358,12 +1386,14 @@
     "content/positions.ts",
     "content/reaction-clips.ts",
     "content/reactions.ts",
+    "content/resources/audio-cost.ts",
     "content/resources/profile.ts",
     "content/robot-modes.ts",
     "content/room-edit.ts",
     "content/room-rects.ts",
     "content/room.ts",
     "content/signal-compare.ts",
+    "content/sound-cues.ts",
     "content/static-entity.ts",
     "content/surface-materials.ts",
     "content/terminal-screen.ts",
@@ -1489,8 +1519,8 @@
    ]
   },
   "session": {
-   "modules": 173,
-   "lines": 34668,
+   "modules": 179,
+   "lines": 35084,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1507,7 +1537,11 @@
     "apps/session-photo.ts",
     "apps/session.ts",
     "apps/signal-text.ts",
+    "audio/action-sounds.ts",
+    "audio/cue-assets.ts",
     "audio/cues.ts",
+    "audio/occlusion.ts",
+    "audio/reach.ts",
     "audio/sound-player.ts",
     "content/animation/behaviours.ts",
     "content/animation/cues.ts",
@@ -1539,12 +1573,14 @@
     "content/positions.ts",
     "content/reaction-clips.ts",
     "content/reactions.ts",
+    "content/resources/audio-cost.ts",
     "content/resources/profile.ts",
     "content/robot-modes.ts",
     "content/room-edit.ts",
     "content/room-rects.ts",
     "content/room.ts",
     "content/signal-compare.ts",
+    "content/sound-cues.ts",
     "content/static-entity.ts",
     "content/surface-materials.ts",
     "content/terminal-screen.ts",
@@ -3835,6 +3871,10 @@
     {
      "to": "apps/dom.ts",
      "kind": "static"
+    },
+    {
+     "to": "apps/platform-panel.ts",
+     "kind": "static"
     }
    ]
   },
@@ -3947,6 +3987,10 @@
      "kind": "type"
     },
     {
+     "to": "apps/sound-editor/index.ts",
+     "kind": "type"
+    },
+    {
      "to": "apps/mesh-editor/index.ts",
      "kind": "type"
     },
@@ -4008,6 +4052,10 @@
     },
     {
      "to": "apps/mesh-editor/index.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "apps/sound-editor/index.ts",
      "kind": "dynamic"
     },
     {
@@ -5415,6 +5463,27 @@
    "imports": []
   },
   {
+   "file": "apps/platform-panel.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/forms.ts",
+     "kind": "static"
+    },
+    {
+     "to": "geometry/platform.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/dom.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
    "file": "apps/play.ts",
    "imports": [
     {
@@ -6103,6 +6172,14 @@
    "file": "apps/session.ts",
    "imports": [
     {
+     "to": "audio/action-sounds.ts",
+     "kind": "static"
+    },
+    {
+     "to": "audio/occlusion.ts",
+     "kind": "static"
+    },
+    {
      "to": "content/level-needs.ts",
      "kind": "static"
     },
@@ -6362,6 +6439,162 @@
     {
      "to": "runtime/signals.ts",
      "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "apps/sound-editor/ambience-trigger.ts",
+   "imports": [
+    {
+     "to": "runtime/announcements.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/floor-plan.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/floor-plan-storeys.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/reactions.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/dom.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/sound-editor/announcement-address.ts",
+   "imports": [
+    {
+     "to": "content/reactions.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/dom.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/sound-editor/index.ts",
+   "imports": [
+    {
+     "to": "apps/sound-editor/ambience-trigger.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/sound-editor/announcement-address.ts",
+     "kind": "static"
+    },
+    {
+     "to": "audio/action-sounds.ts",
+     "kind": "static"
+    },
+    {
+     "to": "audio/reach.ts",
+     "kind": "static"
+    },
+    {
+     "to": "audio/occlusion.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/sound-editor/synth-controls.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/sound-cues.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/resources/audio-cost.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/resources/budgets.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/resources/metrics.ts",
+     "kind": "static"
+    },
+    {
+     "to": "audio/cues.ts",
+     "kind": "static"
+    },
+    {
+     "to": "audio/sound-player.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/floor-plan.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/floor-plan-storeys.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/pieces.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/dom.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/editor-camera-bar.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/layout.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/plan/render.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/icons.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/plan/view.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/sound-editor/synth-controls.ts",
+   "imports": [
+    {
+     "to": "audio/cue-assets.ts",
+     "kind": "static"
+    },
+    {
+     "to": "audio/cues.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/dom.ts",
+     "kind": "static"
     }
    ]
   },
@@ -7401,6 +7634,36 @@
     },
     {
      "to": "runtime/zia-reach.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/world.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "audio/action-sounds.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "audio/cues.ts",
+     "kind": "static"
+    },
+    {
+     "to": "audio/cues.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "audio/cue-assets.ts",
+   "imports": [
+    {
+     "to": "audio/cues.ts",
      "kind": "type"
     }
    ]
@@ -7411,8 +7674,37 @@
     {
      "to": "content/room.ts",
      "kind": "type"
+    },
+    {
+     "to": "content/sound-cues.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/sound-cues.ts",
+     "kind": "static"
     }
    ]
+  },
+  {
+   "file": "audio/occlusion.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/editor-pick.ts",
+     "kind": "static"
+    },
+    {
+     "to": "audio/reach.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "audio/reach.ts",
+   "imports": []
   },
   {
    "file": "audio/sound-player.ts",
@@ -7422,8 +7714,12 @@
      "kind": "static"
     },
     {
+     "to": "audio/cue-assets.ts",
+     "kind": "static"
+    },
+    {
      "to": "audio/cues.ts",
-     "kind": "type"
+     "kind": "static"
     }
    ]
   },
@@ -8066,6 +8362,19 @@
    ]
   },
   {
+   "file": "content/floor-plan-cages.ts",
+   "imports": [
+    {
+     "to": "content/plan-rects.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
    "file": "content/floor-plan-data.ts",
    "imports": [
     {
@@ -8130,6 +8439,10 @@
     {
      "to": "content/room.ts",
      "kind": "static"
+    },
+    {
+     "to": "content/floor-plan-storeys.ts",
+     "kind": "static"
     }
    ]
   },
@@ -8163,6 +8476,10 @@
     },
     {
      "to": "content/plan-rects.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/floor-plan-cages.ts",
      "kind": "static"
     },
     {
@@ -8221,6 +8538,10 @@
     },
     {
      "to": "content/room-edit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "geometry/platform.ts",
      "kind": "static"
     }
    ]
@@ -8610,6 +8931,10 @@
     },
     {
      "to": "content/sprinklers.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/forms.ts",
      "kind": "static"
     }
    ]
@@ -9175,6 +9500,10 @@
    "file": "content/resources/analysis.ts",
    "imports": [
     {
+     "to": "content/resources/audio-cost.ts",
+     "kind": "static"
+    },
+    {
      "to": "core/graphics-profiles.ts",
      "kind": "static"
     },
@@ -9221,6 +9550,15 @@
     {
      "to": "content/resources/census.ts",
      "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/resources/audio-cost.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
     }
    ]
   },
@@ -9440,6 +9778,14 @@
    "file": "content/room.ts",
    "imports": [
     {
+     "to": "content/resources/audio-cost.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/sound-cues.ts",
+     "kind": "static"
+    },
+    {
      "to": "content/asset-kit.ts",
      "kind": "static"
     },
@@ -9609,6 +9955,10 @@
      "kind": "static"
     }
    ]
+  },
+  {
+   "file": "content/sound-cues.ts",
+   "imports": []
   },
   {
    "file": "content/speaker-lab.ts",
@@ -10551,10 +10901,23 @@
    ]
   },
   {
+   "file": "geometry/platform.ts",
+   "imports": [
+    {
+     "to": "geometry/mesh.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
    "file": "geometry/primitives.ts",
    "imports": [
     {
      "to": "geometry/mesh.ts",
+     "kind": "static"
+    },
+    {
+     "to": "geometry/platform.ts",
      "kind": "static"
     }
    ]
@@ -13506,6 +13869,10 @@
   {
    "file": "runtime/jump-reach.ts",
    "imports": [
+    {
+     "to": "content/collision-bodies.ts",
+     "kind": "static"
+    },
     {
      "to": "content/room.ts",
      "kind": "type"

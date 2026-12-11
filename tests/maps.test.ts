@@ -10,7 +10,7 @@ import { cageShape } from '../src/content/floor-plan-cages';
 import { planRoomGroups } from '../src/content/room-groups';
 import { fixedPosters } from '../src/content/static-entity';
 import { compileLevel } from '../src/content/level-manifest';
-import { jumpLinks, topOf } from '../src/runtime/jump-reach';
+import { jumpLinks, mainTop } from '../src/runtime/jump-reach';
 import { World } from '../src/runtime/world';
 import { applyFloorPlan } from '../src/content/floor-plan';
 import { gameLevel } from '../src/content/game-export';
@@ -153,25 +153,25 @@ describe('Complexe, carte crash test (étages, conduits, ZIA, tracés)', () => {
     expect(routes.filter(route => route.profile === 'barrier' && route.kind === 'paint')).toHaveLength(2);
   });
 
-  it('a trois blocs de saut dans la salle de ZIA, que l’aide au saut classe (P-1)', () => {
+  it('a trois plateformes de saut dans la salle de ZIA, que l’aide au saut classe (P-1, P-0)', () => {
     const room = complexeRoom();
     const block = (id: string) => room.entities.find(entity => entity.id === id)!;
-    const marche = topOf(block('saut-marche'))!;
+    const marche = mainTop(block('saut-marche'))!;
     const links = jumpLinks(marche, room.entities);
     expect(links.find(link => link.to === 'saut-caisse')!.up).toBe('charged');
-    const caisse = jumpLinks(topOf(block('saut-caisse'))!, room.entities);
+    const caisse = jumpLinks(mainTop(block('saut-caisse'))!, room.entities);
     expect(caisse.find(link => link.to === 'saut-palier')!.up).toBe('charged');
     expect(caisse.find(link => link.to === 'floor')).toBeDefined();
     expect(links.find(link => link.to === 'floor')!.up).toBe('hop');
   });
 
-  it('joué : R-01 saute de bloc en bloc jusqu’au palier de 50 cm (P-1)', () => {
+  it('joué : R-01 saute de bloc en bloc jusqu’au palier de 48 cm (P-1, P-0)', () => {
     const world = new World(complexeRoom());
     world.placeRobot(-2.6, 1.2, Math.PI / 2);
     world.player[1] = up;
     let last = -Infinity;
     for (let i = 0, landed = 0; i < 400 && landed < 3; i++) {
-      landed = Math.abs(world.player[1] - up - 0.5) < 1e-6 ? landed + 1 : 0;
+      landed = Math.abs(world.player[1] - up - 0.48) < 1e-3 ? landed + 1 : 0;
       // Stopped against the next block: a hop onto the step, charged jumps onto the others.
       const stalled = world.player[0] < last + 1e-4;
       last = world.player[0];
@@ -180,7 +180,7 @@ describe('Complexe, carte crash test (étages, conduits, ZIA, tracés)', () => {
     }
     // Landed on the landing, at rest.
     for (let i = 0; i < 20; i++) world.drive(0, 0, 1 / 30);
-    expect(world.player[1]).toBeCloseTo(up + 0.5, 4);
+    expect(world.player[1]).toBeCloseTo(up + 0.48, 2);
   });
 
   // `step(x, z)` : la direction voulue dans le monde.

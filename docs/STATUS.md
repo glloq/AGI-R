@@ -1,5 +1,13 @@
 # État du prototype AGI-R
 
+## Lot P-0 : plateforme paramétrique (2026-12-10, docs/73, question 158)
+
+- Carte « Plateforme » en tête de la famille « Plateformes » du rail (Tracés) : un clic la pose (1 m × 1 m, 30 cm, béton). Sa fiche dans l'inspecteur, en images : largeur et profondeur, hauteur par ce que R-01 peut faire (7 cm à pied, 12 cm petit saut, 30 et 48 cm saut chargé, 80 cm hors de portée) ou libre ; forme (carrée, ronde, en L, marches, pont) ; style (béton, caillebotis, bois, caisse, industriel) ; bords (aucun, rambarde, bande jaune ; pas de rambarde autour d'une ronde).
+- `geometry/platform.ts` : quelques boîtes peintes (une forme, un appel de dessin), forme `platform` des formes paramétriques (FP-1) sans schéma nouveau (`form.params` : w, d, h, kind, style, edge) ; ses boîtes de collision (`colliders`, en fractions de sa boîte) sont les plateaux, marches, pieds et rambardes, jamais les détails. La rambarde (50 cm) arrête R-01, l'avant reste ouvert. Liste de la salle : « 30 cm, en marches, bois », sans l'avertissement « Va et vient seul ».
+- Aide au saut : elle lit maintenant les boîtes de collision (le plateau d'une plateforme à rambarde, les deux plateaux d'un L comptés comme un seul objet) et garde 2 cm de marge sous les limites du moteur (un rebord de 15 cm pile manquait parfois le petit saut).
+- Complexe : les trois blocs de saut de la salle de ZIA sont des plateformes (marche béton 12 cm, caisse 30 cm, palier industriel 48 cm à bande jaune).
+- `tools/engine-audit/import-graph.mjs` : `geometry/platform.ts` permis au jeu comme `primitives.ts` (les formes sont construites au chargement).
+- **Tests** : unitaires `tests/platform.test.ts` (75 combinaisons valides et légères, moins de 1 200 triangles ; marches de 12 cm montées d'un petit saut ; rambarde qui arrête R-01, avant ouvert), `forms`, `jump-reach`, `maps` ; suite unitaire entière ; navigateur `construire-plateforme`, `construire-equipements`, `construire-formes`, `construire-saut`.
 
 
 ## Plan 2D : conduits allégés (lot PL-29, schéma v92, retour de greg du 2026-12-11)

@@ -5,6 +5,7 @@
  *
  * Prudent : un trajet marqué possible l'est au jeu (le robot part du bord, sans élan de travers).
  */
+import { collisionBodies, worldBox } from '../content/collision-bodies';
 import type { Entity } from '../content/room';
 import { robotDimensions } from './robot';
 import { GRAVITY, isSlope, JUMP_CHARGE, JUMP_HEIGHT, STEP_HEIGHT } from './terrain';
@@ -47,9 +48,12 @@ const NEAR = 1.6;
 const SPAN = 1.2;
 const MOST = 6;
 
+/** Margin kept under the engine's limits: a ledge right at them is missed now and then. */
+const MARGIN = 0.02;
+
 /** Distance travelled in a jump `height` high before landing `rise` higher (lands a step under its top). */
 export function jumpReach(height: number, rise: number) {
-  const land = rise - STEP_HEIGHT;
+  const land = rise - STEP_HEIGHT + MARGIN;
   if (land > height + 1e-9) return -1;
   const v = Math.sqrt(2 * GRAVITY * height);
   return SPEED * (v / GRAVITY + Math.sqrt(2 * Math.max(0, height - land) / GRAVITY));
@@ -78,6 +82,20 @@ export function topOf(entity: Entity, at: readonly number[] = entity.position): 
   return { id: entity.id, x0: at[0]! - w / 2, x1: at[0]! + w / 2, z0: at[2]! - d / 2, z1: at[2]! + d / 2, y: at[1]! + h / 2, bottom: at[1]! - h / 2 };
 }
 
+/**
+ * The tops of an entity as the physics sees it: one per collision box (a platform's decks, its
+ * railings are too thin to stand on), or its world box when turned freely.
+ */
+export function topsOf(entity: Entity): Top[] {
+  const bodies = entity.angle ? [{ ...entity, ...worldBox(entity) } as Entity] : collisionBodies([entity]);
+  return bodies.map(body => topOf(body)).filter((top): top is Top => top !== undefined);
+}
+
+/** The highest top of an entity (what the jump aid measures from), or undefined. */
+export function mainTop(entity: Entity): Top | undefined {
+  return topsOf(entity).reduce<Top | undefined>((best, top) => (!best || top.y > best.y ? top : best), undefined);
+}
+
 /** Closest points of two intervals: where each one is nearest the other. */
 function closest(a0: number, a1: number, b0: number, b1: number): [number, number] {
   if (a1 < b0) return [a1, b0];
@@ -103,22 +121,19 @@ export function linkOf(a: Top, b: Top): JumpLink {
  * around it (at most six, edges at most 1,6 m apart, ±1,2 m high). `toward` places the floor link
  * on the edge facing it (the camera, say).
  */
-export function jumpLinks(selected: Top, entities: readonly Entity[], toward?: readonly number[], at?: (entity: Entity) => readonly number[]): JumpLink[] {
+export function jumpLinks(selected: Top, entities: readonly Entity[], toward?: readonly number[]): JumpLink[] {
   const links: JumpLink[] = [];
+  const tops = entities.filter(entity => entity.id !== selected.id).flatMap(entity => topsOf(entity).map(top => ({ entity, top })));
   // The floor under the selection: the highest top under its footprint (a storey's floor, a
   // raised room, a table), the base floor (0) when there is none.
   let under = 0;
-  for (const entity of entities) {
-    if (entity.id === selected.id) continue;
-    const top = topOf(entity, at?.(entity));
-    if (!top || top.y > selected.bottom + 0.01) continue;
+  for (const { top } of tops) {
+    if (top.y > selected.bottom + 0.01) continue;
     const overlap = top.x0 < selected.x1 && selected.x0 < top.x1 && top.z0 < selected.z1 && selected.z0 < top.z1;
     if (overlap) under = Math.max(under, top.y);
   }
-  for (const entity of entities) {
-    if (entity.id === selected.id || entity.structure === 'floor') continue;
-    const top = topOf(entity, at?.(entity));
-    if (!top || top.y < under + 0.02 || Math.abs(top.y - selected.y) > SPAN) continue;
+  for (const { entity, top } of tops) {
+    if (entity.structure === 'floor' || top.y < under + 0.02 || Math.abs(top.y - selected.y) > SPAN) continue;
     // A top under the selection, or over it: what the robot stands on or under, not a jump.
     const overlap = top.x0 < selected.x1 && selected.x0 < top.x1 && top.z0 < selected.z1 && selected.z0 < top.z1;
     if (overlap) continue;
@@ -128,7 +143,9 @@ export function jumpLinks(selected: Top, entities: readonly Entity[], toward?: r
     if (link.gap <= NEAR) links.push(link);
   }
   links.sort((a, b) => a.gap - b.gap || Math.abs(a.rise) - Math.abs(b.rise));
-  const near = links.slice(0, MOST);
+  // One link per object: its nearest surface (the decks of a platform are one object).
+  const seen = new Set<string>();
+  const near = links.filter(link => !seen.has(link.to) && seen.add(link.to)).slice(0, MOST);
   if (selected.y - under > STEP_HEIGHT) {
     // From the floor, at the middle of the edge that faces `toward` (the room's floor is at 0).
     const cx = (selected.x0 + selected.x1) / 2;

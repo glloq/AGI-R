@@ -16,7 +16,8 @@ const empty = buildTemplate('empty', { width: 5, depth: 5, height: 2.5 });
 describe('formes paramétriques (FP-1, v76)', () => {
   it('chaque forme de la bibliothèque se pose dans une salle valide, debout sur le sol', () => {
     expect(ROOM_SCHEMA_VERSION).toBeGreaterThanOrEqual(76);
-    const shapes = FORM_FAMILIES.flatMap(family => formShapes(family.id));
+    // The platform (lot P-0) is offered in « Plateformes » of the rail, not in the catalogue's forms.
+    const shapes = [...FORM_FAMILIES.flatMap(family => formShapes(family.id)), 'platform'];
     expect(shapes.length).toBe(Object.keys(primitives).length);
     for (const shape of shapes) {
       const piece = createPiece(empty, `form:${shape}`, 1, -1);
