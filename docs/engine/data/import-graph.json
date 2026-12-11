@@ -1,7 +1,7 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
  "modules": 577,
- "lines": 139470,
+ "lines": 139510,
  "edges": {
   "static": 1819,
   "type": 593,
@@ -26,7 +26,7 @@
   {
    "folder": "content",
    "modules": 181,
-   "lines": 36549
+   "lines": 36577
   },
   {
    "folder": "core",
@@ -46,7 +46,7 @@
   {
    "folder": "rendering",
    "modules": 112,
-   "lines": 29747
+   "lines": 29759
   },
   {
    "folder": "runtime",
@@ -599,7 +599,7 @@
  "reach": {
   "game": {
    "modules": 200,
-   "lines": 37357,
+   "lines": 37377,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -806,7 +806,7 @@
   },
   "player": {
    "modules": 204,
-   "lines": 40901,
+   "lines": 40921,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1017,7 +1017,7 @@
   },
   "lab": {
    "modules": 215,
-   "lines": 43327,
+   "lines": 43347,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1334,7 +1334,7 @@
   },
   "benchmark": {
    "modules": 184,
-   "lines": 35974,
+   "lines": 35994,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1525,7 +1525,7 @@
   },
   "session": {
    "modules": 180,
-   "lines": 35385,
+   "lines": 35405,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
