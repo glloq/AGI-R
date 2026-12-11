@@ -18,6 +18,17 @@ Demande de greg (2026-12-11) ; maquette /mnt/project-files/outils-catalogue/maqu
 - Tests : `npm test` complet vert ; navigateur ciblé : nouveau `outils-onglet.spec.ts` (premier lancement depuis un stockage vide), `construire-catalogue`, `construire-equipements`, `construire-marquage-murs`, `construire-traces(-edition)`, `construire-bordures`, `construire-rambardes`, `construire-electrique`, `construire-sprinklers`, `construire-plateforme`, `zia-ecrans`, `interface`, `animation-editor`, `studio-header` (41 verts). La suite démarre sur le Catalogue (`storageState` de `playwright.config.ts`). Suite complète sur la CI.
 - Suite : OU-3 assemblage choisi d'un bloc (animé ou non), curseurs de ses actions dans l'inspecteur, bouton « Éditer dans Meshs » (réponse 305 et sa précision).
 
+## Lot P-3 : pièges et trou noir (2026-12-11, docs/73, réponses 131 et 133)
+
+- Fiche « Plateforme » : partie « Piège » (Aucun, S’effondre, Sur signal). « S’effondre » : R-01 resté dessus « Tombe après » 1 s (0,2 à 10 s), elle tremble 0,4 s, tombe de 3 m en 0,45 s, se cache, et « Revient après » 4 s (1 à 60 s) toute seule. « Sur signal » : elle tombe tant que le bouton, le levier ou la plaque choisi est actif, revient sinon. Une plateforme mobile n’est jamais un piège (choisir un mouvement retire le piège).
+- Carte « Trou noir » (Plateformes, et « Plaques, zones et blocs » du catalogue) : une zone `pit` dessinée en noir uni au sol (un objet dessiné, aussi en jeu). R-01 posé dedans (centre au-dessus, chenilles sur son fond) a chuté.
+- Chute : réglage « En cas de chute » du robot (inspecteur, depuis l’arborescence) : « Reprise au dernier endroit sûr » (défaut) ou « Déconnexion » (départ du niveau, comme le trou du conduit PL-21). L’endroit sûr est pris à chaque demi-seconde de l’horloge du niveau sur un sol ferme (pas un piège, une plateforme mobile, un objet emporté, un ascenseur, une caisse, pas au bord, pas en l’air), et la chute renvoie à celui d’avant (0,5 à 1 s plus tôt). Message « Chute ! R-01 repart du dernier endroit sûr. » 3 s. Seulement dans un niveau qui a un trou noir (les autres sauvegardes ne changent pas).
+- Schéma v97 : `entities[].trap` {kind collapse|signal, after, back, on}, `zone.pit`, `settings.fall` ; migration identité `toV97`. Moteur : clip `~t<objet>` du moteur d’animation (tremble, tombe, `visible` faux en bas), `World.steerTraps`, `inPit`, `keepSafe`, `fallen` ; sauvegarde : `traps`, `safe`.
+- Complexe : au nord-ouest de la salle de ZIA (étage), un trou noir et deux dalles de caillebotis : celle du sud s’effondre sous R-01, celle du nord tombe quand on actionne l’interrupteur près du convoyeur.
+- Budget du jeu : 403,7 ko, plafond 403 → 404 ko.
+- **Tests** : unitaires `trap.test.ts` (clip, refus du schéma, effondrement puis reprise et retour de la dalle, déconnexion, signal et sauvegarde), `maps` (partie jouée : dalle effondrée, chute, reprise, dalle sur interrupteur) ; suite unitaire entière (3 879) ; navigateur `construire-plateforme` (4 tests, dont la fiche Piège et la carte Trou noir).
+
+
 ## Lot P-2b : points en 3D, vitesse et attente par point, objets emportés (2026-12-11, réponses 210–212)
 
 - Points tirés dans la vue : un rond bleu numéroté sur chaque point de la plateforme choisie ; on le tire au sol (hauteur gardée), Maj pour le monter ou le descendre (plan vertical face à la caméra), au pas de la grille ; le trajet suit pendant le geste, un seul pas d'annulation au relâcher (`session.edit.routeHandles`, `grabRoutePoint` dans sandbox-editor).

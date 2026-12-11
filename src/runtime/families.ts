@@ -43,10 +43,10 @@ export function family<K extends FamilyId>(id: K): MechanismFamilies[K] {
 
 export const familyLoaded = (id: FamilyId) => registered[id] !== undefined;
 
-/** A moving platform (v93, lot P-2) is played by the animation engine. */
+/** A moving platform (v93, lot P-2) or a trap (v97, lot P-3) is played by the animation engine. */
 const routed = (room: unknown) => {
   const entities = room && typeof room === 'object' ? (room as { entities?: unknown }).entities : undefined;
-  return Array.isArray(entities) && entities.some(entity => entity && typeof entity === 'object' && 'route' in entity);
+  return Array.isArray(entities) && entities.some(entity => entity && typeof entity === 'object' && ('route' in entity || 'trap' in entity));
 };
 
 /** The families a room document needs (read before validation: the document is not trusted yet). */

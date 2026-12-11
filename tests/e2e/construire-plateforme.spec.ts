@@ -136,3 +136,37 @@ test('plateforme mobile : les points se tirent dans la vue, chaque point a sa vi
   await expect(sheet.locator('[data-route-leg="1:wait"]')).toHaveAttribute('placeholder', '1,5');
   await expect(page.locator('[data-route-handle]')).toHaveCount(2);
 });
+
+// Lot P-3 (docs/73, greg answers 131, 133) : pièges et trou noir.
+test('piège : la plateforme s’effondre ou tombe sur signal, un trou noir se pose depuis « Plateformes »', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
+  const canvas = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.getByRole('button', { name: 'Plateformes', exact: true }).click();
+  const side = left.locator('[data-equipment-side]');
+  await side.locator('[data-equipment-model="form:platform"]').click();
+  await expect(canvas).toHaveAttribute('data-edit-selection', /^forme-platform-\d+$/);
+  const sheet = page.locator('[data-form-settings="platform"]');
+  const trap = sheet.locator('[data-platform-trap]');
+  await expect(trap).toHaveAttribute('data-platform-trap', 'none');
+  // No button, lever or plate in this room: « Sur signal » says what to place first.
+  await expect(trap.locator('[data-platform-trap-kind="signal"]')).toBeDisabled();
+  await trap.locator('[data-platform-trap-kind="collapse"]').click();
+  await expect(trap).toHaveAttribute('data-platform-trap', 'collapse');
+  await expect(trap.locator('[data-trap="after"]')).toHaveValue('1');
+  await expect(trap.locator('[data-trap="back"]')).toHaveValue('4');
+  await trap.locator('[data-trap="after"]').fill('2.5');
+  await expect(side.locator('[data-equipment-item]').last()).toContainText('s’effondre');
+  // A moving platform is never a trap: choosing a movement drops it, « Fixe » gives it back.
+  await sheet.locator('[data-platform-move="cycle"]').click();
+  await expect(sheet.locator('[data-platform-trap]')).toContainText('ne peut pas être un piège');
+  await sheet.locator('[data-platform-move="none"]').click();
+  await expect(sheet.locator('[data-platform-trap]')).toHaveAttribute('data-platform-trap', 'none');
+
+  // The hole into the dark, under it.
+  await side.locator('[data-equipment-model="pit"]').click();
+  await expect(canvas).toHaveAttribute('data-edit-selection', /^pit(-\d+)?$/);
+  await expect(side.locator('[data-equipment-item]').last()).toContainText('Trou noir');
+});
