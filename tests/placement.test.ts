@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { createPiece, pieceMount } from '../src/content/pieces';
 import { buildTemplate, roomTemplates, type TemplateId } from '../src/content/room-templates';
 import { roomSchema } from '../src/content/room-migrations';
-import { aimAngles, aimEntity, arrange, overlapping, placeOn, surfaceHit } from '../src/runtime/placement';
+import { aimAngles, aimEntity, arrange, overlapping, placeOn, slideOn, slidesOnSurfaces, surfaceHit } from '../src/runtime/placement';
 import { lightDirection } from '../src/runtime/lighting';
 
 const room = buildTemplate('empty', { width: 4, depth: 4, height: 2.5 });
@@ -103,4 +103,37 @@ test('aligne, répartit, pose sur la surface dessous et colle à la paroi la plu
   expect(arrange(scene, ['a', 'b'], 'distribute-x').reason).toMatch(/trois/);
   const clash = { ...room, entities: [...room.entities, crate('p', 0, 0.25, 0), crate('q', 0.8, 0.25, 0)] };
   expect(arrange(clash, ['p', 'q'], 'centre-x').reason).toMatch(/chevaucherait/);
+});
+
+test('AF-1 : une affiche déplacée glisse d’un mur à l’autre, tournée vers la pièce, et reste debout', () => {
+  const poster = placeOn(room, createPiece(room, 'poster'), surfaceHit(room, [0, 1.3, 0], [0, 0, -1])!, 'wall', 0.05).entity;
+  expect(poster.mechanism?.type === 'decal' && poster.mechanism.facing).toBe('+z');
+  expect(slidesOnSurfaces(poster)).toBe(true);
+  expect(slidesOnSurfaces(createPiece(room, 'kit:cargo-crate'))).toBe(false);
+  const withPoster = { ...room, entities: [...room.entities, poster] };
+  // Onto the east wall: it turns to face west, its width now along z.
+  const east = slideOn(withPoster, poster, surfaceHit(room, [0, 1.3, 0], [1, 0, 0])!, 0.05);
+  expect(east.valid).toBe(true);
+  expect(east.entity.mechanism?.type === 'decal' && east.entity.mechanism.facing).toBe('-x');
+  expect(east.entity.size[2]).toBeCloseTo(poster.size[0], 6);
+  expect(east.entity.position[1]).toBeCloseTo(1.3, 6);
+  expect(roomSchema.safeParse({ ...room, entities: [...room.entities, east.entity] }).success).toBe(true);
+  // Along the same wall: same side, new place.
+  const along = slideOn(withPoster, poster, surfaceHit(room, [0.6, 1, 0], [0, 0, -1])!, 0.05);
+  expect(along.valid).toBe(true);
+  expect(along.entity.position[0]).toBeCloseTo(0.6, 6);
+  expect(along.entity.position[1]).toBeCloseTo(1, 6);
+  // An upright poster does not fall onto the floor.
+  const floor = slideOn(withPoster, poster, surfaceHit(room, [0, 1, 0], [0, -1, 0])!, 0.05);
+  expect(floor.valid).toBe(false);
+  expect(floor.reason).toMatch(/parois verticales/);
+});
+
+test('AF-1 : un affichage couché glisse du sol au plafond et reste couché', () => {
+  const marking = placeOn(room, createPiece(room, 'decal'), surfaceHit(room, [0, 1, 0], [0, -1, 0])!, 'any', 0.05).entity;
+  expect(marking.mechanism?.type === 'decal' && marking.mechanism.facing).toBe('+y');
+  const ceiling = slideOn(room, marking, surfaceHit(room, [-1.2, 1, 1.2], [0, 1, 0])!, 0.05);
+  expect(ceiling.valid).toBe(true);
+  expect(ceiling.entity.mechanism?.type === 'decal' && ceiling.entity.mechanism.facing).toBe('-y');
+  expect(slideOn(room, marking, surfaceHit(room, [0, 1, 0], [0, 0, -1])!, 0.05).valid).toBe(false);
 });

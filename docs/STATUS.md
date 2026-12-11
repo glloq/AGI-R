@@ -1,5 +1,13 @@
 # État du prototype AGI-R
 
+## Lot AF-1 : poser textes et affiches sur la surface visée (2026-12-11, docs/77, demande de greg)
+
+- Étude docs/77 : textes, feuilles A4, panneaux, affiches suspendues, plaques, présentoirs, kakemonos, tableaux, symboles ; lots AF-1 à AF-8, questions 240 à 245. Constat de coût : les textes, symboles et documents ont chacun leur texture, leur matériau et leur dessin (hors atlas) ; AF-2 les fera entrer dans l'atlas commun.
+- Clic du catalogue (`studio-tools.centre`) : un élément mural ou de plafond remonte l'écran depuis le centre de la vue jusqu'à la première face qui le prend ; un affichage « partout » (marquage, document, photo) prend la face au centre, sauf le sol de la pièce, où il remonte lui aussi jusqu'à une paroi (« pas par terre ») ; un objet de sol garde le point d'avant (62 % de la hauteur). L'estimation du moniteur au survol vise le même point.
+- « Déplacer » un affichage seul (`slideOn`, `slidesOnSurfaces` dans runtime/placement.ts) : il suit la face sous le curseur au lieu d'un plan horizontal, contour vert ou rouge ; une affiche debout reste sur les parois (murs, flancs, portes) et se tourne vers la pièce au relâcher ; une affiche couchée reste sur le sol, les dessus et les plafonds. Une étape d'annulation.
+- Studio seulement : aucun changement de schéma, aucun coût pour le jeu ; Complexe n'a rien à montrer en jeu pour ce lot (à tester dans Construire sur n'importe quelle salle).
+- Tests : typecheck, lint, `npm test` complets verts (310 fichiers) ; unitaires `tests/placement.test.ts` (2 nouveaux) ; navigateur `tests/e2e/construire-pose-surface.spec.ts` et voisins qui cliquent le catalogue (studio, formes, modèles importés, moniteur, bac à sable, terminaux, équipements, plateforme, écrans de ZIA, catalogue).
+
 ## Vue 3D : le clic molette tourne la vue (2026-12-11, demande de greg)
 - Clic molette maintenu dans la vue des salles (Construire, Animer, Automatiser, ZIA) : tourne la caméra autour du pivot, caméra au sol comme caméra libre, quel que soit l'outil (Sélection, Déplacer, Tourner, Échelle) ; un clic molette ne choisit rien. Clic droit et Maj + glisser glissent toujours la vue ; plus de défilement automatique ni de collage du navigateur sur la vue. En jeu, il tourne la vue comme le glisser gauche, sans activer d'objet.
 - Meshs : même geste, avec l'outil « Vue » comme avec les autres ; le clic droit glisse. Plan 2D inchangé (vue de dessus sans rotation, clic droit = déplacer).
