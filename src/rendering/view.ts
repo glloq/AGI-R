@@ -666,6 +666,8 @@ export class View {
       if (debug.overlay.update(world, this.debugLayers)) this.changes++;
       const counts = debug.overlay.counts;
       this.renderer.domElement.dataset.debugLayers = `${this.debugLayers.colliders ? counts.colliders : 0},${this.debugLayers.lights ? counts.lights : 0},${this.debugLayers.zones ? counts.zones : 0},${this.debugLayers.optics ? counts.optics : 0},${this.debugLayers.physics ? counts.physics : 0}`;
+      const filled = String(this.debugLayers.colliders ? debug.overlay.filled : 0);
+      if (this.renderer.domElement.dataset.collisionFill !== filled) this.renderer.domElement.dataset.collisionFill = filled;
       // Why each beam ended (Lab): written when it changes, read by the debug panel.
       if (this.debugLayers.optics) {
         const label = (id: string) => world.room.entities.find(entity => entity.id === id)?.label ?? id;

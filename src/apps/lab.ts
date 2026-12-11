@@ -185,7 +185,7 @@ export function mount(host: HTMLElement) {
       if (roomModel && roomModel.roomId !== parsedId) dropModel();
       session = startSession(stage, room, roomModel?.model, undefined, undefined, { profile: profile.value });
       active = true;
-      if (debugLayers.physics) setDebug({});
+      if (debugLayers.physics || debugLayers.colliders || debugLayers.zones) setDebug({});
       const pack = activeKit();
       if (pack) session.applyKitPack(pack);
       dressModels();
@@ -223,7 +223,7 @@ export function mount(host: HTMLElement) {
     // Entities added since the import have no GLB root: the view draws them with the kit.
     session = startSession(stage, room, roomModel?.model, undefined, undefined, { editable, profile: profile.value, ...(start ? { start } : {}) });
     active = true;
-    if (debugLayers.physics) setDebug({});
+    if (debugLayers.physics || debugLayers.colliders || debugLayers.zones) setDebug({});
     if (editable) {
       session.edit.lightingView(editLight);
       session.edit.pivot(editPivotShown());
