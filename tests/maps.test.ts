@@ -183,6 +183,34 @@ describe('Complexe, carte crash test (étages, conduits, ZIA, tracés)', () => {
     expect(world.player[1]).toBeCloseTo(up + 0.48, 2);
   });
 
+  it('joué : la plateforme mobile de la salle de ZIA emmène R-01 par ses deux points, puis revient (P-2)', () => {
+    const world = new World(complexeRoom());
+    const platform = world.room.entities.find(entity => entity.id === 'zia-plateforme-mobile')!;
+    expect(platform.route?.mode).toBe('auto');
+    // R-01 drives on from the west (7 cm: no jump), stops in the middle; idle until then.
+    world.placeRobot(-2.6, 2.2, Math.PI / 2);
+    world.player[1] = up;
+    for (let i = 0; i < 30; i++) world.step(0, 0, 1 / 30);
+    expect(world.position(platform)[0]).toBeCloseTo(-1.5, 3);
+    for (let i = 0; i < 60 && world.player[0] < -1.5; i++) world.step(1, 0, 1 / 30);
+    for (let i = 0; i < 9 * 30; i++) world.step(0, 0, 1 / 30);
+    const [x, y, z] = world.position(platform);
+    expect(x).toBeCloseTo(1.1, 2);
+    expect(z).toBeCloseTo(1.2, 2);
+    expect(y - up).toBeCloseTo(0.035 + 0.3, 2);
+    expect(world.player[1] - up).toBeCloseTo(0.37, 2);
+    expect(world.player[0]).toBeGreaterThan(0.8);
+    expect(world.player[2]).toBeLessThan(1.6);
+    // Gets off to the south (+z), back on the floor, and leaves west out of its way: after its
+    // wait the platform comes back.
+    for (let i = 0; i < 18; i++) world.step(0, 1, 1 / 30);
+    for (let i = 0; i < 90; i++) world.step(-1, 0, 1 / 30);
+    expect(world.player[0]).toBeLessThan(-2.1);
+    expect(world.player[1]).toBeCloseTo(up, 2);
+    for (let i = 0; i < 14 * 30; i++) world.step(0, 0, 1 / 30);
+    expect(world.position(platform)[0]).toBeCloseTo(-1.5, 2);
+  });
+
   // `step(x, z)` : la direction voulue dans le monde.
   it('joué : R-01 monte l’escalier jusqu’à l’étage de ZIA', () => {
     const world = new World(complexeRoom());

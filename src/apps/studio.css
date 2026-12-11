@@ -97,3 +97,10 @@
 .platform-choice { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; min-width: 52px; padding: 3px 5px; font-size: 11px; }
 .platform-choice[aria-pressed="true"] { outline: 2px solid #e8a33d; }
 .platform-swatch { display: block; width: 22px; height: 16px; border: 3px solid; border-radius: 3px; }
+.platform-movement { display: grid; gap: 6px; margin-top: 8px; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+.platform-movement h4 { margin: 0; font-size: 13px; }
+.platform-points { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.platform-points li { display: flex; align-items: center; gap: 4px; font-size: 11px; }
+.platform-points label { display: inline-flex; align-items: center; gap: 2px; }
+.platform-points input { width: 46px; }
+.platform-point-add { justify-self: start; }

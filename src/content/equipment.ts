@@ -134,7 +134,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
 };
 
 interface EquipmentRoom {
-  readonly entities: readonly { readonly id: string; readonly label?: string; readonly model?: string; readonly zia?: { readonly tint: string } | undefined; readonly form?: { readonly shape: string; readonly params?: Readonly<Record<string, number>> } | undefined; readonly mechanism?: { readonly type: string; readonly message?: string; readonly item?: string; readonly disk?: unknown; readonly content?: string; readonly text?: string; readonly document?: { readonly title: string }; readonly artwork?: string; readonly texture?: string; readonly symbol?: string; readonly clue?: boolean; readonly reveal?: string; readonly textStyle?: { readonly background?: string }; readonly speed?: number; readonly axis?: string; readonly on?: boolean; readonly travel?: unknown; readonly mode?: string } | undefined }[];
+  readonly entities: readonly { readonly id: string; readonly label?: string; readonly model?: string; readonly zia?: { readonly tint: string } | undefined; readonly form?: { readonly shape: string; readonly params?: Readonly<Record<string, number>> } | undefined; readonly route?: { readonly mode: 'cycle' | 'signal' | 'auto' } | undefined; readonly mechanism?: { readonly type: string; readonly message?: string; readonly item?: string; readonly disk?: unknown; readonly content?: string; readonly text?: string; readonly document?: { readonly title: string }; readonly artwork?: string; readonly texture?: string; readonly symbol?: string; readonly clue?: boolean; readonly reveal?: string; readonly textStyle?: { readonly background?: string }; readonly speed?: number; readonly axis?: string; readonly on?: boolean; readonly travel?: unknown; readonly mode?: string } | undefined }[];
   readonly links?: readonly { readonly from: string; readonly to: string }[] | undefined;
   readonly reactions?: readonly Pick<Reaction, 'when' | 'if' | 'do'>[] | undefined;
 }
@@ -187,7 +187,8 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
     const motion = mechanism.type === 'conveyor' ? `${String(Math.abs(mechanism.speed ?? 0)).replace('.', ',')} m/s selon ${mechanism.axis ?? 'x'}${mechanism.on === false ? ', arrêté' : ''}`
       : mechanism.type === 'elevator' ? `Monte de ${String(typeof mechanism.travel === 'number' ? mechanism.travel : 0).replace('.', ',')} m${mechanism.mode === 'signal' ? ', sur commande' : mechanism.mode === 'cycle' ? ', en boucle' : ''}` : undefined;
     // A parametric platform (lot P-0): its height, form and style.
-    const platform = entity.form?.shape === 'platform' ? platformWords(entity.form.params ?? {}) : undefined;
+    const moves = entity.route ? { cycle: ', mobile', signal: ', mobile sur signal', auto: ', mobile (R-01 dessus)' }[entity.route.mode] : '';
+    const platform = entity.form?.shape === 'platform' ? `${platformWords(entity.form.params ?? {})}${moves}` : undefined;
     const message = (mechanism.message ?? shown ?? motion ?? platform)?.trim();
     const label = (id: string) => { const found = room.entities.find(other => other.id === id); return found ? `« ${found.label || found.id} »` : undefined; };
     const kind = entity.mechanism?.type === 'item' ? 'item' as const : entity.mechanism?.type === 'socket' ? 'socket' as const : undefined;

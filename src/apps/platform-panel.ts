@@ -1,4 +1,5 @@
-import type { Entity } from '../content/room';
+import { ROUTE_POINTS, type Entity, type Room } from '../content/room';
+import { ruleSources } from '../content/wiring-rules';
 import { withFormChange } from '../content/forms';
 import { platformChoice, PLATFORM_EDGES, PLATFORM_KINDS, PLATFORM_STYLES, railable } from '../geometry/platform';
 import { el } from './dom';
@@ -47,7 +48,7 @@ const cm = (metres: number) => metres >= 1 ? `${Math.round(metres * 100) / 100} 
  * do), its form, style and edges in pictures. Every change rebuilds the shape and its collision
  * boxes; the jump aid follows.
  */
-export function platformSection(entity: Entity, update: Update): HTMLElement {
+export function platformSection(entity: Entity, update: Update, room?: Room): HTMLElement {
   const form = entity.form!;
   const p = form.params;
   const choice = platformChoice(p);
@@ -58,7 +59,7 @@ export function platformSection(entity: Entity, update: Update): HTMLElement {
   const set = (key: string, value: number, live = false) => {
     let next: Entity | undefined;
     update(entity.id, item => (next = withFormChange(item, { param: [key, value] })), live);
-    if (!live && next) section.replaceWith(platformSection(next, update));
+    if (!live && next) section.replaceWith(platformSection(next, update, room));
   };
   const group = (label: string, name: string, buttons: HTMLButtonElement[]) => {
     const row = el('div', { className: 'platform-choices', role: 'group' }, ...buttons);
@@ -111,5 +112,131 @@ export function platformSection(entity: Entity, update: Update): HTMLElement {
   section.append(el('p', { className: 'hint' }, choice.edge === 'rail'
     ? 'La rambarde arrête R-01 ; l’avant reste ouvert pour monter.'
     : 'Collisions : le plateau (et ses marches ou ses pieds), sans les détails du style.'));
+  section.append(movementSection(entity, update, room, next => section.replaceWith(platformSection(next, update, room))));
   return section;
+}
+
+type Route = NonNullable<Entity['route']>;
+type Move = 'none' | Route['mode'];
+const MOVES: Record<Move, { label: string; icon: string; title: string }> = {
+  none: { label: 'Fixe', icon: '<rect x="4" y="9" width="16" height="6"/>', title: 'La plateforme reste en place' },
+  cycle: { label: 'Seule', icon: '<rect x="2" y="13" width="8" height="4"/><path d="M12 15h9M18 12l3 3-3 3"/>', title: 'Va et vient toute seule entre ses points, sans fin' },
+  signal: { label: 'Sur signal', icon: '<rect x="2" y="13" width="8" height="4"/><path d="M15 4v6M12 7h6M15 14v6"/>', title: 'Va au dernier point tant qu’un bouton, un levier ou une plaque est actif, revient sinon' },
+  auto: { label: 'R-01 dessus', icon: '<rect x="2" y="15" width="10" height="3"/><rect x="4" y="9" width="5" height="5"/><path d="M15 16h6M18 13l3 3-3 3"/>', title: 'Part quand R-01 monte dessus, revient après son départ' },
+};
+const metres = (value: number) => `${String(Math.round(value * 100) / 100).replace('.', ',')} m`;
+
+/**
+ * « Mouvement » of a platform (lot P-2, docs/73): fixed, or moving through several points, by
+ * itself, on a signal, or when R-01 stands on it. The points are offsets from its place, drawn in
+ * blue in the view; the engine plays them as a clip (`route-clips.ts`) that carries R-01.
+ */
+function movementSection(entity: Entity, update: Update, room: Room | undefined, redraw: (next: Entity) => void): HTMLElement {
+  const route = entity.route;
+  const box = el('div', { className: 'platform-movement' });
+  box.dataset.platformMovement = route?.mode ?? 'none';
+  const write = (change: (current: Route | undefined) => Route | undefined, live = false) => {
+    let next: Entity | undefined;
+    update(entity.id, item => {
+      const value = change(item.route);
+      const { route: _old, ...rest } = item;
+      void _old;
+      return (next = value ? { ...rest, route: value } : rest);
+    }, live);
+    if (!live && next) redraw(next);
+  };
+  const sources = room ? ruleSources(room).filter(source => source.type === 'boolean' && source.entity !== undefined && source.entity !== entity.id && !source.key.startsWith('@')) : [];
+  const buttons = (Object.keys(MOVES) as Move[]).map(move => {
+    const b = el('button', { type: 'button', className: 'platform-choice', title: MOVES[move].title });
+    b.innerHTML = `${svg(MOVES[move].icon)}<span>${MOVES[move].label}</span>`;
+    b.dataset.platformMove = move;
+    b.setAttribute('aria-pressed', String((route?.mode ?? 'none') === move));
+    if (move === 'signal' && !sources.length) {
+      b.disabled = true;
+      b.title = 'Posez d’abord un bouton, un levier ou une plaque dans la salle';
+    }
+    b.onclick = () => write(current => move === 'none' ? undefined : {
+      points: current?.points ?? [[2, 0, 0]], speed: current?.speed ?? 0.6, dwell: current?.dwell ?? 1.5, mode: move,
+      ...(move === 'cycle' && current?.closed ? { closed: true as const } : {}),
+      ...(move === 'signal' ? { on: current?.on && sources.some(source => source.entity === current.on) ? current.on : sources[0]!.entity! } : {}),
+    });
+    return b;
+  });
+  const row = el('div', { className: 'platform-choices', role: 'group' }, ...buttons);
+  row.setAttribute('aria-label', 'Mouvement');
+  row.dataset.platform = 'move';
+  box.append(el('h4', {}, 'Mouvement'), row);
+  if (!route) return box;
+
+  if (route.mode === 'signal') {
+    const select = el('select', {}, ...sources.map(source => {
+      const option = el('option', { value: source.entity! }, source.subject);
+      option.selected = source.entity === route.on;
+      return option;
+    }));
+    select.setAttribute('aria-label', 'Commandée par');
+    select.dataset.routeOn = '';
+    select.onchange = () => write(current => current && { ...current, on: select.value });
+    box.append(el('label', { className: 'settings-slider' }, 'Commandée par', select));
+  }
+
+  // The points, offsets from its place: one line each, x (gauche-droite), y (hauteur), z (avant-arrière).
+  const list = el('ol', { className: 'platform-points' });
+  list.dataset.routePoints = String(route.points.length);
+  route.points.forEach((point, index) => {
+    const fields = (['x', 'y', 'z'] as const).map((axis, k) => {
+      const input = el('input', { type: 'number', step: '0.1', min: k === 1 ? '-10' : '-20', max: k === 1 ? '10' : '20', value: String(point[k]) });
+      input.setAttribute('aria-label', `Point ${index + 1}, ${axis === 'y' ? 'hauteur' : axis}`);
+      input.dataset.routePoint = `${index}:${axis}`;
+      input.onchange = () => {
+        const value = Math.max(k === 1 ? -10 : -20, Math.min(k === 1 ? 10 : 20, Number.isFinite(input.valueAsNumber) ? input.valueAsNumber : 0));
+        write(current => current && { ...current, points: current.points.map((item, at) => at === index ? item.map((old, axisIndex) => axisIndex === k ? value : old) as [number, number, number] : item) });
+      };
+      return el('label', {}, axis === 'y' ? 'haut' : axis, input);
+    });
+    const remove = el('button', { type: 'button', className: 'platform-point-remove', title: 'Retirer ce point' }, '×');
+    remove.dataset.routeRemove = String(index);
+    remove.disabled = route.points.length === 1;
+    remove.onclick = () => write(current => current && { ...current, points: current.points.filter((_, at) => at !== index) });
+    list.append(el('li', {}, el('span', { className: 'platform-label' }, `Point ${index + 1}`), ...fields, remove));
+  });
+  const add = el('button', { type: 'button', className: 'platform-point-add' }, '+ Point');
+  add.dataset.routeAdd = '';
+  add.disabled = route.points.length >= ROUTE_POINTS;
+  add.title = add.disabled ? `${ROUTE_POINTS} points au plus` : 'Ajoute un point plus loin, dans le prolongement du dernier';
+  add.onclick = () => write(current => {
+    if (!current) return current;
+    const last = current.points[current.points.length - 1]!;
+    const before = current.points.length > 1 ? current.points[current.points.length - 2]! : [0, 0, 0];
+    const step = last.map((value, k) => value - before[k]!);
+    const flat = Math.hypot(step[0]!, step[2]!) < 0.05 ? [1, 0, 0] : step;
+    const next = last.map((value, k) => Math.max(k === 1 ? -10 : -20, Math.min(k === 1 ? 10 : 20, Math.round((value + flat[k]!) * 100) / 100))) as [number, number, number];
+    return { ...current, points: [...current.points, next] };
+  });
+  box.append(el('p', { className: 'hint' }, 'Points en mètres depuis sa place (x gauche-droite, haut, z avant-arrière) : le trajet est tracé en bleu dans la vue.'), list, add);
+
+  const slider = (label: string, key: 'speed' | 'dwell', min: number, max: number, step: number, show: (value: number) => string) => {
+    const range = el('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(route[key]) });
+    range.setAttribute('aria-label', label);
+    range.dataset.route = key;
+    const output = el('output', {}, show(route[key]));
+    range.oninput = () => { output.textContent = show(range.valueAsNumber); write(current => current && { ...current, [key]: range.valueAsNumber }, true); };
+    range.onchange = () => write(current => current && { ...current, [key]: range.valueAsNumber });
+    box.append(el('label', { className: 'settings-slider form-param' }, label, range, output));
+  };
+  slider('Vitesse', 'speed', 0.1, 3, 0.05, value => `${metres(value)}/s`);
+  if (route.mode !== 'signal') slider(route.mode === 'auto' ? 'Attente avant retour' : 'Attente aux bouts', 'dwell', 0, 10, 0.5, value => `${String(value).replace('.', ',')} s`);
+  if (route.mode === 'cycle') {
+    const loop = el('input', { type: 'checkbox' });
+    loop.checked = route.closed === true;
+    loop.dataset.routeClosed = '';
+    loop.onchange = () => write(current => {
+      if (!current) return current;
+      const { closed: _closed, ...rest } = current;
+      void _closed;
+      return loop.checked ? { ...rest, closed: true } : rest;
+    });
+    box.append(el('label', { className: 'settings-check' }, loop, 'Circuit : revient au départ par les points, sans faire demi-tour'));
+  }
+  return box;
 }

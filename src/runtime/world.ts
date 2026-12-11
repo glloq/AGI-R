@@ -47,6 +47,7 @@ import { NEUTRAL_SURFACE, resolveSurface, type SurfacePhysics } from '../content
 import { meshRegistry, type MeshRegistry, type SightLayer } from './mesh-registry';
 import { sampleTracks, type TrackSamples } from './suspension';
 import { Elevators } from './elevators';
+import { routeClipId, routeClips } from '../content/route-clips';
 import { illuminates, illumination, LAMP_POWERS, lampPower, lightEmitter, robotLampEmitter, type Illumination } from './lighting';
 import { headSight } from './head-sight';
 import { crankIndex, describe, detentIndex, INSPECT_RANGE, inspectable, type Affordance } from './affordance';
@@ -202,6 +203,10 @@ export class World {
   private readonly speakers: Speakers;
   /** Bodies of each solid an animation moves, and the objects a belt may carry. */
   private readonly animatedBodies = new Map<string, Entity[]>();
+  /** Moving platforms played on command (`signal`, `auto`): the world tells their clip which way to go. */
+  private readonly routes: Entity[];
+  /** Seconds an `auto` platform still waits at its end once R-01 left it. */
+  private readonly routeWaits = new Map<string, number>();
   private readonly grippables: Entity[];
   /** Signals forced by a test tool of the Studio (never saved, never replayed). */
   private readonly forced = new Map<string, Signal>();
@@ -477,7 +482,12 @@ export class World {
     // Mouvements, shots and actions of R-01 of the reactions (v35) are clips of the same engine (docs/46 § 8).
     this.reactionClips = this.room.reactions?.length ? reactionClips(this.room) : undefined;
     const made = this.reactionClips?.clips.length ? this.reactionClips : undefined;
-    const animations = made ? { clips: [...(this.room.animations?.clips ?? []), ...made.clips], cameras: [...(this.room.animations?.cameras ?? []), ...made.cameras] } : this.room.animations;
+    // Moving platforms (v93, lot P-2) travel by clips of the same engine, made from their routes.
+    const routes = routeClips(this.room);
+    this.routes = this.room.entities.filter(entity => entity.route !== undefined && entity.route.mode !== 'cycle');
+    const animations = made || routes.length
+      ? { clips: [...(this.room.animations?.clips ?? []), ...(made?.clips ?? []), ...routes], cameras: [...(this.room.animations?.cameras ?? []), ...(made?.cameras ?? [])] }
+      : this.room.animations;
     const usesAnimation = animations !== undefined && (animations.clips.length > 0 || animations.cameras.length > 0);
     // Its engine is a family loaded on demand (lot OP-6): `familiesOf` asks for it with animations or reactions.
     this.animation = usesAnimation ? new (family('animation'))(animations, this.room.entities, this.animationHost()) : undefined;
@@ -949,6 +959,7 @@ export class World {
       ...(this.objectiveCheck ? { objectives: [...this.objectiveCheck.proven] } : {}),
       projector: this.projector.state,
       ...(this.animation && !this.animation.idle ? { animations: this.animation.snapshot() } : {}),
+      ...([...this.routeWaits.values()].some(value => value > 0) ? { routeWaits: Object.fromEntries([...this.routeWaits].filter(([, value]) => value > 0)) } : {}),
       ...(this.conveyors.count ? { conveyors: this.conveyors.state } : {}),
       ...(this.cameras.count ? { cameras: this.cameras.state } : {}),
       ...(this.printers.count ? { printers: this.printers.state } : {}),
@@ -1028,6 +1039,9 @@ export class World {
     this.capsuleMode = state.capsuleMode;
     if (state.animations && !this.animation) return false;
     if (this.animation && !this.animation.restore(state.animations)) return false;
+    if (state.routeWaits && !Object.keys(state.routeWaits).every(id => this.routes.some(entity => entity.id === id))) return false;
+    this.routeWaits.clear();
+    for (const [id, seconds] of Object.entries(state.routeWaits ?? {})) this.routeWaits.set(id, seconds);
     if (!this.robotModes.includes(state.body.mode ?? DEFAULT_ROBOT_MODE)) return false;
     if (!this.body.restore(state.body)) return false;
     if (state.reactions && !this.reactions) return false;
@@ -1810,6 +1824,25 @@ export class World {
     const [cx, cy, cz] = this.position(entity);
     return this.fall === 0 && Math.abs(this.player[1] - (cy + entity.size[1] / 2)) < 0.02 &&
       Math.abs(this.player[0] - cx) < entity.size[0] / 2 + robotDimensions.radius && Math.abs(this.player[2] - cz) < entity.size[2] / 2 + robotDimensions.radius;
+  }
+
+  /**
+   * Moving platforms on command (v93, lot P-2): towards their last point while their signal is
+   * on (`signal`) or while R-01 stands on them (`auto`, which waits `dwell` before coming back).
+   */
+  private steerRoutes(seconds: number) {
+    for (const entity of this.routes) {
+      const route = entity.route!;
+      let forward: boolean;
+      if (route.mode === 'signal') forward = this.signals.get(route.on ?? '') === true;
+      else {
+        const riding = this.animatedBodies.get(entity.id)?.some(body => this.ridesOn(body)) ?? false;
+        const left = riding ? route.dwell : Math.max(0, (this.routeWaits.get(entity.id) ?? 0) - seconds);
+        this.routeWaits.set(entity.id, left);
+        forward = riding || left > 0;
+      }
+      this.animation?.follow(routeClipId(entity.id), forward);
+    }
   }
 
   /** What the animation engine may ask of the world: signals, solids that move, the robot's real actions. */
@@ -2647,6 +2680,7 @@ export class World {
     const [startX, floor, startZ] = this.player;
     const grounded = this.fall === 0;
     // Animations first: controllers read the signals of the previous tick, solids move, outputs follow.
+    if (this.routes.length) this.steerRoutes(seconds);
     if (this.animation && !this.animation.idle) this.animation.step(seconds);
     if (this.elevators.count) this.moveElevators(seconds);
     if (this.conveyors.count) this.moveConveyors(seconds);

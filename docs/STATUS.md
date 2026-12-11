@@ -1,5 +1,15 @@
 # État du prototype AGI-R
 
+## Lot P-2 : plateformes mobiles à plusieurs points (2026-12-11, docs/73, question 132)
+
+- Fiche de la plateforme, partie « Mouvement » : Fixe, Seule (va-et-vient sans fin, ou circuit qui revient au départ par les points), Sur signal (va au dernier point tant qu'un bouton, un levier ou une plaque choisi est actif, revient sinon), R-01 dessus (part quand R-01 monte, attend puis revient après son départ). Jusqu'à 6 points (décalages depuis sa place, en mètres, hauteur comprise), « + Point » prolonge le dernier, vitesse et attente réglables. Le trajet est tracé en bleu dans la vue, chaque tronçon nommé.
+- Schéma v93 : `entities[].route` {points, mode, speed, dwell, closed?, on?} sur un objet solide sans mécanisme (formes et boîtes de collision permises) ; migration identité `toV93`.
+- Moteur : pas de nouveau mécanisme. `content/route-clips.ts` fait du trajet un clip (`~p<objet>`, jamais enregistré, comme les clips des réactions) du moteur d'animation, qui porte déjà R-01 (côtés et hauteur) et s'arrête devant un obstacle. Sur signal et R-01 dessus : `AnimationEngine.follow` (aller ou retour depuis là où il est). L'attente de « R-01 dessus » est gardée dans la sauvegarde (`routeWaits`). La famille « animation » est chargée pour une salle qui a un trajet. Config Mesh : une plateforme mobile reste solide (simple ou géométrique), cinématique.
+- Complexe : plateforme mobile industrielle (7 cm, R-01 y monte sans sauter) au sud des blocs de saut de la salle de ZIA ; elle part vers l'est quand R-01 monte dessus, remonte de 30 cm vers le nord, attend 2 s après son départ puis revient. Panneau de la salle complété.
+- Budget du jeu : 400,2 ko mesurés, plafond 400 → 401 ko (`tools/bundle-budget.mjs`).
+- **Tests** : unitaires `tests/route.test.ts` (clip et temps, refus du schéma, va-et-vient qui porte R-01 de côté et en hauteur, signal, R-01 dessus, sauvegarde pendant l'attente), `maps` (partie jouée dans Complexe), `mesh-config`, `replay` ; suite unitaire entière (3 865) ; navigateur `construire-plateforme` (fiche Mouvement, points, circuit, trajet en bleu). Suite navigateur complète sur la CI avant fusion.
+- Limites : les points se règlent par nombres dans la fiche (pas encore de poignées à tirer dans la vue) ; seul R-01 est emporté : un objet posé dessus reste en place, et une caisse sur le trajet arrête la plateforme.
+
 ## Lot P-0 : plateforme paramétrique (2026-12-10, docs/73, question 158)
 
 - Carte « Plateforme » en tête de la famille « Plateformes » du rail (Tracés) : un clic la pose (1 m × 1 m, 30 cm, béton). Sa fiche dans l'inspecteur, en images : largeur et profondeur, hauteur par ce que R-01 peut faire (7 cm à pied, 12 cm petit saut, 30 et 48 cm saut chargé, 80 cm hors de portée) ou libre ; forme (carrée, ronde, en L, marches, pont) ; style (béton, caillebotis, bois, caisse, industriel) ; bords (aucun, rambarde, bande jaune ; pas de rambarde autour d'une ronde).

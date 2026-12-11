@@ -43,3 +43,49 @@ test('plateforme : un clic la pose, sa fiche en images la change, l’aide au sa
   await sheet.locator('[data-platform-kind="round"]').click();
   await expect(sheet.locator('[data-platform-edge="rail"]')).toBeDisabled();
 });
+
+// Lot P-2 (docs/73, greg question 132) : plateforme mobile à plusieurs points.
+test('plateforme mobile : seule, plusieurs points tracés en bleu, circuit, puis R-01 dessus', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
+  const canvas = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('button', { name: 'Tracés' }).click();
+  await left.getByRole('button', { name: 'Plateformes', exact: true }).click();
+  await left.locator('[data-equipment-side] [data-equipment-model="form:platform"]').click();
+  await expect(canvas).toHaveAttribute('data-edit-selection', /^forme-platform-\d+$/);
+  const sheet = page.locator('[data-form-settings="platform"]');
+  const move = sheet.locator('[data-platform-movement]');
+  await expect(move).toHaveAttribute('data-platform-movement', 'none');
+  // No button, lever or plate in this room: « Sur signal » says what to place first.
+  await expect(move.locator('[data-platform-move="signal"]')).toBeDisabled();
+
+  await move.locator('[data-platform-move="cycle"]').click();
+  await expect(sheet.locator('[data-platform-movement]')).toHaveAttribute('data-platform-movement', 'cycle');
+  await expect(sheet.locator('[data-route-points]')).toHaveAttribute('data-route-points', '1');
+  await expect(page.locator('[data-jump-labels] [data-jump-label="route-1"]')).toHaveText('vers le point 1');
+  await sheet.locator('[data-route-add]').click();
+  await expect(sheet.locator('[data-route-points]')).toHaveAttribute('data-route-points', '2');
+  await expect(sheet.locator('[data-route-point="1:x"]')).toHaveValue('4');
+  // The second point goes up 50 cm.
+  await sheet.locator('[data-route-point="1:y"]').fill('0.5');
+  await sheet.locator('[data-route-point="1:y"]').press('Enter');
+  await expect(sheet.locator('[data-route-point="1:y"]')).toHaveValue('0.5');
+  await expect(page.locator('[data-jump-labels] [data-jump-label="route-2"]')).toHaveText('vers le point 2');
+  await sheet.locator('[data-route-closed]').check();
+  await expect(page.locator('[data-jump-labels] [data-jump-label="route-3"]')).toHaveText('retour au départ');
+  await frameSelection(page);
+  if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/plateforme-mobile.png` });
+
+  // Commanded by R-01: no circuit, the points stay.
+  await sheet.locator('[data-platform-move="auto"]').click();
+  await expect(sheet.locator('[data-platform-movement]')).toHaveAttribute('data-platform-movement', 'auto');
+  await expect(sheet.locator('[data-route-closed]')).toHaveCount(0);
+  await expect(page.locator('[data-jump-labels] [data-jump-label="route-3"]')).toHaveCount(0);
+  await expect(sheet.locator('[data-route-points]')).toHaveAttribute('data-route-points', '2');
+  await sheet.locator('[data-route-remove="0"]').click();
+  await expect(sheet.locator('[data-route-points]')).toHaveAttribute('data-route-points', '1');
+  await sheet.locator('[data-platform-move="none"]').click();
+  await expect(sheet.locator('[data-platform-movement]')).toHaveAttribute('data-platform-movement', 'none');
+  await expect(page.locator('[data-jump-labels] [data-jump-label="route-1"]')).toHaveCount(0);
+});

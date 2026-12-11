@@ -106,7 +106,7 @@ describe('réactions du visage d’un programme (TF-2)', () => {
     const parsed = terminalsSchema.parse([{ id: 't', entity: 'screen', label: 'T', spontaneous: { gestures: ['gesture-yawn'] } }])[0]!;
     expect(parsed.spontaneous).toEqual({ gestures: ['gesture-yawn'], every: 15 });
     const upgraded = roomSchema.parse({ ...consoleRoom(), schemaVersion: 81 });
-    expect(upgraded.schemaVersion).toBe(92);
+    expect(upgraded.schemaVersion).toBe(93);
     expect(upgraded).toEqual(roomSchema.parse({ ...consoleRoom(), schemaVersion: 85 }));
   });
 
