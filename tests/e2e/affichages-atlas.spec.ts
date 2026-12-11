@@ -97,3 +97,21 @@ test('vignettes du catalogue : une affiche ou un texte n’envoie jamais une pag
   expect(widest).toBeGreaterThan(0);
   expect(widest).toBeLessThan(1024);
 });
+
+test('AF-4 : le chevalet de bureau du catalogue garde son support, qu’on change dans l’inspecteur', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/cables-et-tuyaux'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('button', { name: 'Indices', exact: true }).click();
+  await left.locator('summary', { hasText: /^Indices/ }).first().click();
+  await left.locator('[data-catalog-item="desk-tent"]').first().click();
+  await expect(view).toHaveAttribute('data-edit-selection', /^desk-tent-/);
+  const id = (await view.getAttribute('data-edit-selection'))!;
+  const support = page.locator('[data-decal-support]');
+  await expect(support).toHaveValue('tent');
+  await support.selectOption('tilted');
+  await selectEntity(page, '');
+  await selectEntity(page, id);
+  await expect(page.locator('[data-decal-support]')).toHaveValue('tilted');
+});
