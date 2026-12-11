@@ -1,10 +1,10 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 577,
- "lines": 139510,
+ "modules": 578,
+ "lines": 139893,
  "edges": {
-  "static": 1819,
-  "type": 593,
+  "static": 1826,
+  "type": 594,
   "dynamic": 168
  },
  "folders": [
@@ -15,8 +15,8 @@
   },
   {
    "folder": "apps",
-   "modules": 166,
-   "lines": 50489
+   "modules": 167,
+   "lines": 50872
   },
   {
    "folder": "audio",
@@ -79,8 +79,8 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 434,
-   "type": 114,
+   "static": 436,
+   "type": 115,
    "dynamic": 14
   },
   {
@@ -114,7 +114,7 @@
   {
    "from": "apps",
    "to": "runtime",
-   "static": 67,
+   "static": 68,
    "type": 30,
    "dynamic": 1
   },
@@ -233,13 +233,13 @@
   },
   {
    "file": "apps/sandbox-editor.ts",
-   "lines": 1906,
+   "lines": 1913,
    "fanOut": 38,
    "fanIn": 1
   },
   {
    "file": "apps/session.ts",
-   "lines": 1880,
+   "lines": 1895,
    "fanOut": 53,
    "fanIn": 6
   },
@@ -256,15 +256,15 @@
    "fanIn": 1
   },
   {
-   "file": "apps/animation-editor/index.ts",
-   "lines": 1596,
-   "fanOut": 32,
+   "file": "apps/object-panel.ts",
+   "lines": 1612,
+   "fanOut": 31,
    "fanIn": 1
   },
   {
-   "file": "apps/object-panel.ts",
-   "lines": 1564,
-   "fanOut": 30,
+   "file": "apps/animation-editor/index.ts",
+   "lines": 1596,
+   "fanOut": 32,
    "fanIn": 1
   },
   {
@@ -371,7 +371,7 @@
   },
   {
    "file": "apps/dom.ts",
-   "fanIn": 34
+   "fanIn": 35
   },
   {
    "file": "rendering/kit/mesher.ts",
@@ -599,7 +599,7 @@
  "reach": {
   "game": {
    "modules": 200,
-   "lines": 37377,
+   "lines": 37392,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -806,7 +806,7 @@
   },
   "player": {
    "modules": 204,
-   "lines": 40921,
+   "lines": 40936,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1017,7 +1017,7 @@
   },
   "lab": {
    "modules": 215,
-   "lines": 43347,
+   "lines": 43362,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1334,7 +1334,7 @@
   },
   "benchmark": {
    "modules": 184,
-   "lines": 35994,
+   "lines": 36009,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1525,7 +1525,7 @@
   },
   "session": {
    "modules": 180,
-   "lines": 35405,
+   "lines": 35420,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -4284,19 +4284,7 @@
      "kind": "static"
     },
     {
-     "to": "content/level-settings.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/capability-catalog.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/robot-modes.ts",
-     "kind": "static"
-    },
-    {
-     "to": "apps/capability-sprite.ts",
+     "to": "apps/robot-settings.ts",
      "kind": "static"
     },
     {
@@ -5264,6 +5252,10 @@
      "kind": "type"
     },
     {
+     "to": "apps/robot-settings.ts",
+     "kind": "static"
+    },
+    {
      "to": "runtime/push-blocks.ts",
      "kind": "static"
     },
@@ -5793,6 +5785,43 @@
     },
     {
      "to": "apps/capability-sprite.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/robot-settings.ts",
+   "imports": [
+    {
+     "to": "content/level-settings.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/capability-catalog.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/robot-modes.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/capsule.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/pieces.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/capability-sprite.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/dom.ts",
      "kind": "static"
     }
    ]
@@ -6982,6 +7011,14 @@
     },
     {
      "to": "runtime/editor-pick.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/robot.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/robot-settings.ts",
      "kind": "static"
     },
     {
