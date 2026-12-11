@@ -1,4 +1,4 @@
-import type { DOCUMENT_STYLES, Entity, Mechanism, TEXT_FONTS } from '../content/room';
+import type { DISPLAY_SUPPORTS, DOCUMENT_STYLES, Entity, Mechanism, TEXT_FONTS } from '../content/room';
 import { refitColliders } from './collision-geometry';
 import { artworkIds, artworkNames, faces, finishDefaults, markingSymbols, surfaceMaterials, type Face } from '../content/surface-materials';
 import { faceFrame, faceSurface, largestFace } from '../rendering/surfaces/geometry';
@@ -57,6 +57,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
   /** Game settings of a display (reveal, clue): in « Fonctionnement », applied like the rest. */
   const decalBehaviour = q<HTMLFieldSetElement>('[data-decal-behaviour]');
   const docStyle = q<HTMLSelectElement>('[data-decal-style]');
+  const support = q<HTMLSelectElement>('[data-decal-support]');
   const surfaceFields = q<HTMLFieldSetElement>('[data-surface-fields]');
   const facing = q<HTMLSelectElement>('[data-decal-facing]');
   const content = q<HTMLSelectElement>('[data-decal-content]');
@@ -384,6 +385,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
         docTitle.value = mechanism.document?.title ?? 'Note';
         docLines.value = mechanism.document?.lines.join('\n') ?? '';
         docStyle.value = mechanism.document?.style ?? 'note';
+        support.value = mechanism.support ?? '';
         light.value = mechanism.light ?? light.options[0]?.value ?? '';
         clue.checked = mechanism.clue;
       }
@@ -457,6 +459,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
           texture: kind === 'texture' ? texture.value || undefined : undefined,
           artwork: kind === 'artwork' ? artwork.value as (typeof artworkIds)[number] : undefined,
           frame: kind === 'artwork' ? frame.value as 'none' : 'none',
+          support: (support.value || undefined) as (typeof DISPLAY_SUPPORTS)[number] | undefined,
           document: kind === 'document' ? {
             title: docTitle.value.trim() || 'Note', lines: docLines.value.split('\n').slice(0, 12).map(line => line.slice(0, 60)),
             ...(docStyle.value !== 'note' ? { style: docStyle.value as (typeof DOCUMENT_STYLES)[number] } : {}),

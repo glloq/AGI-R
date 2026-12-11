@@ -79,6 +79,16 @@ const pieces = {
     mechanism: { type: 'decal', facing: '+z', content: 'document', document: { title: 'ATTENTION', lines: ['Zone sous tension', 'Accès réservé'], style: 'alert' }, frame: 'none', clue: false, reveal: 'always' } },
   'poster-info': { label: 'Affiche d’information', solid: false, size: [0.42, 0.3, 0.005], y: 1.4,
     mechanism: { type: 'decal', facing: '+z', content: 'document', document: { title: 'Information', lines: ['Le badge ouvre', 'la porte du sas.'], style: 'info' }, frame: 'none', clue: false, reveal: 'always' } },
+  // Plates on a holder (lot AF-4, docs/77), in the posters' atlas and batch: a room plate and a
+  // door plate with a thickness, a desk tent read from both sides, a plate leaning on a base.
+  'plate-wall': { label: 'Plaque murale', solid: false, size: [0.36, 0.12, 0.012], y: 1.6, color: '#1d2b33',
+    mechanism: { type: 'decal', facing: '+z', content: 'text', text: 'ACCUEIL', textStyle: { font: 'condensed', bold: true, align: 'center', background: '#e8ecef' }, support: 'plate', frame: 'none', clue: false, reveal: 'always' } },
+  'plate-door': { label: 'Plaque de porte', solid: false, size: [0.2, 0.07, 0.006], y: 1.55, color: '#f4f1e8',
+    mechanism: { type: 'decal', facing: '+z', content: 'text', text: 'BUREAU 12', textStyle: { font: 'sans', bold: true, align: 'center', background: '#3a4652' }, support: 'plate', frame: 'none', clue: false, reveal: 'always' } },
+  'desk-tent': { label: 'Chevalet de bureau', solid: false, size: [0.24, 0.08, 0.07], y: 0.04, color: '#1d2b33',
+    mechanism: { type: 'decal', facing: '+z', content: 'text', text: 'ACCUEIL', textStyle: { font: 'serif', bold: true, align: 'center', background: '#f4f1e8' }, support: 'tent', frame: 'none', clue: false, reveal: 'always' } },
+  'desk-tilted': { label: 'Plaque inclinée', solid: false, size: [0.24, 0.08, 0.05], y: 0.04, color: '#f2c230',
+    mechanism: { type: 'decal', facing: '+z', content: 'text', text: 'DIRECTION', textStyle: { font: 'serif', bold: true, align: 'center', background: '#22313a' }, support: 'tilted', frame: 'none', clue: false, reveal: 'always' } },
   // A screen that shows text (lot CO-2, docs/67): mono green on a dark screen, as the « Écran » style.
   'screen-text': { label: 'Écran à texte', solid: false, size: [0.5, 0.32, 0.01], y: 1.2, color: '#a6ff3a',
     mechanism: { type: 'decal', facing: '+z', content: 'text', text: 'SYSTÈME PRÊT\n> attente du badge_', textStyle: { font: 'mono', bold: false, align: 'left', size: 0.75, background: '#06140a' }, frame: 'metal', clue: false, reveal: 'always' } },
@@ -255,6 +265,8 @@ export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any'
     'receiver', 'facing-sensor', 'security-camera', 'speaker', 'and', 'or', 'xor', 'not', 'latch', 'signal-timer', 'sequence', 'compare', 'sum', 'number-select', 'to-number', 'count', 'game-state'].includes(choice)) return 'any';
   if (['poster', 'painting', 'plan', 'poster-banner', 'poster-boxed', 'poster-alert', 'poster-info'].includes(choice) || choice.startsWith('poster:')) return 'wall';
   if (choice === 'sheet-a4') return 'any';
+  if (choice === 'plate-wall' || choice === 'plate-door') return 'wall';
+  if (choice === 'desk-tent' || choice === 'desk-tilted') return 'floor';
   if (choice.startsWith('zia:')) return pieceMount(`kit:${choice.slice(4)}`);
   if (['kit:vent', 'kit:keypad', 'kit:sign', 'kit:fan', 'kit:ladder', 'kit:valve', 'kit:whiteboard', 'kit:clock', 'kit:corkboard',
     'kit:time-clock', 'kit:timecard-rack', 'kit:key-cabinet', 'kit:pressure-gauge', 'kit:wall-ac', 'kit:emergency-stop',

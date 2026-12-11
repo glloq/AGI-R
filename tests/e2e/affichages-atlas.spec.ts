@@ -69,3 +69,21 @@ test('AF-3 : affiche à bandeau du catalogue, sa mise en page et les polices du 
   await expect(page.locator('[data-decal-style]')).toHaveValue('alert');
   await expect(page.locator('[data-text-font] option')).toHaveText(['Sans empattement', 'Avec empattement', 'Machine à écrire', 'Étroite (panneaux)', 'Manuscrite']);
 });
+
+test('AF-4 : le chevalet de bureau du catalogue garde son support, qu’on change dans l’inspecteur', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/cables-et-tuyaux'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('button', { name: 'Indices', exact: true }).click();
+  await left.locator('summary', { hasText: /^Indices/ }).first().click();
+  await left.locator('[data-catalog-item="desk-tent"]').first().click();
+  await expect(view).toHaveAttribute('data-edit-selection', /^desk-tent-/);
+  const id = (await view.getAttribute('data-edit-selection'))!;
+  const support = page.locator('[data-decal-support]');
+  await expect(support).toHaveValue('tent');
+  await support.selectOption('tilted');
+  await selectEntity(page, '');
+  await selectEntity(page, id);
+  await expect(page.locator('[data-decal-support]')).toHaveValue('tilted');
+});

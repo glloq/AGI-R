@@ -83,7 +83,7 @@ export function routeClip(entity: string, route: Route): AnimationClip {
   };
 }
 
-/** A trap platform (v96, lot P-3): falls under R-01 after `after` seconds, or while `on` says yes. */
+/** A trap platform (v97, lot P-3): falls under R-01 after `after` seconds, or while `on` says yes. */
 export interface Trap {
   readonly kind: 'collapse' | 'signal';
   readonly after: number;

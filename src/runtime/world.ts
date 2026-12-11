@@ -213,10 +213,10 @@ export class World {
   private readonly carriedBy: ReadonlyMap<string, string>;
   /** Seconds an `auto` platform still waits at its end once R-01 left it. */
   private readonly routeWaits = new Map<string, number>();
-  /** Trap platforms (v96, lot P-3), and for each: fallen or not, and seconds R-01 stood on it or since it fell. */
+  /** Trap platforms (v97, lot P-3), and for each: fallen or not, and seconds R-01 stood on it or since it fell. */
   private readonly traps: Entity[];
   private readonly trapClocks = new Map<string, { down: boolean; seconds: number }>();
-  /** Holes into the dark (v96, lot P-3): R-01 landing in one has fallen. */
+  /** Holes into the dark (v97, lot P-3): R-01 landing in one has fallen. */
   private readonly pits: Entity[];
   private readonly grippables: Entity[];
   /** Signals forced by a test tool of the Studio (never saved, never replayed). */
@@ -1890,7 +1890,7 @@ export class World {
   }
 
   /**
-   * Trap platforms (v96, lot P-3, greg answer 133): one that R-01 stood on for `after` seconds
+   * Trap platforms (v97, lot P-3, greg answer 133): one that R-01 stood on for `after` seconds
    * shakes and falls, then comes back by itself `back` seconds later; one on a signal falls away
    * while its signal is on. Their clip is played forward to fall, backward to come back.
    */

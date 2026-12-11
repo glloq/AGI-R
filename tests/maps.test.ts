@@ -78,6 +78,9 @@ describe('Complexe (EX-1)', () => {
     expect(plates.every(entity => entity.mechanism?.type === 'decal' && entity.mechanism.content === 'text' && fixed.has(entity.id))).toBe(true);
     // AF-3 : une feuille A4 couchée sur un bureau et deux affiches mises en page, dans le même lot.
     for (const id of ['feuille-accueil', 'alerte-chaufferie', 'info-sas']) expect(fixed.has(id), id).toBe(true);
+    // AF-4 : plaques de porte en relief, chevalet et plaque inclinée sur les bureaux, toujours dans le lot.
+    expect(plates.every(entity => entity.mechanism?.type === 'decal' && entity.mechanism.support === 'plate')).toBe(true);
+    for (const id of ['chevalet-accueil', 'plaque-direction']) expect(fixed.has(id), id).toBe(true);
     expect(room.entities.filter(entity => entity.mechanism?.type === 'decal' && entity.mechanism.content === 'document').map(entity => entity.mechanism?.type === 'decal' && entity.mechanism.document?.style)).toEqual(expect.arrayContaining(['title', 'alert', 'info']));
   });
 

@@ -394,9 +394,9 @@ export class KitLibrary {
       let buffer = posters.get(poster.material);
       if (!buffer) posters.set(poster.material, buffer = new BatchBuffer());
       // The batch is a triangle soup: the indexed plane is unrolled first.
-      const soup = poster.geometry.toNonIndexed();
+      const soup = poster.geometry.index ? poster.geometry.toNonIndexed() : poster.geometry;
       buffer.append(soup, entity.position, WHITE);
-      soup.dispose();
+      if (soup !== poster.geometry) soup.dispose();
       poster.geometry.dispose();
     }
     for (const [material, buffer] of posters) {

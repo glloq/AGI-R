@@ -1,13 +1,32 @@
 # État du prototype AGI-R
 
+## Lot P-3 : pièges et trou noir (2026-12-11, docs/73, réponses 131 et 133)
+
+- Fiche « Plateforme » : partie « Piège » (Aucun, S’effondre, Sur signal). « S’effondre » : R-01 resté dessus « Tombe après » 1 s (0,2 à 10 s), elle tremble 0,4 s, tombe de 3 m en 0,45 s, se cache, et « Revient après » 4 s (1 à 60 s) toute seule. « Sur signal » : elle tombe tant que le bouton, le levier ou la plaque choisi est actif, revient sinon. Une plateforme mobile n’est jamais un piège (choisir un mouvement retire le piège).
+- Carte « Trou noir » (Plateformes, et « Plaques, zones et blocs » du catalogue) : une zone `pit` dessinée en noir uni au sol (un objet dessiné, aussi en jeu). R-01 posé dedans (centre au-dessus, chenilles sur son fond) a chuté.
+- Chute : réglage « En cas de chute » du robot (inspecteur, depuis l’arborescence) : « Reprise au dernier endroit sûr » (défaut) ou « Déconnexion » (départ du niveau, comme le trou du conduit PL-21). L’endroit sûr est pris à chaque demi-seconde de l’horloge du niveau sur un sol ferme (pas un piège, une plateforme mobile, un objet emporté, un ascenseur, une caisse, pas au bord, pas en l’air), et la chute renvoie à celui d’avant (0,5 à 1 s plus tôt). Message « Chute ! R-01 repart du dernier endroit sûr. » 3 s. Seulement dans un niveau qui a un trou noir (les autres sauvegardes ne changent pas).
+- Schéma v97 : `entities[].trap` {kind collapse|signal, after, back, on}, `zone.pit`, `settings.fall` ; migration identité `toV97`. Moteur : clip `~t<objet>` du moteur d’animation (tremble, tombe, `visible` faux en bas), `World.steerTraps`, `inPit`, `keepSafe`, `fallen` ; sauvegarde : `traps`, `safe`.
+- Complexe : au nord-ouest de la salle de ZIA (étage), un trou noir et deux dalles de caillebotis : celle du sud s’effondre sous R-01, celle du nord tombe quand on actionne l’interrupteur près du convoyeur.
+- Budget du jeu : 403,7 ko, plafond 403 → 404 ko.
+- **Tests** : unitaires `trap.test.ts` (clip, refus du schéma, effondrement puis reprise et retour de la dalle, déconnexion, signal et sauvegarde), `maps` (partie jouée : dalle effondrée, chute, reprise, dalle sur interrupteur) ; suite unitaire entière (3 879) ; navigateur `construire-plateforme` (4 tests, dont la fiche Piège et la carte Trou noir).
+
 ## Lot P-2b : points en 3D, vitesse et attente par point, objets emportés (2026-12-11, réponses 210–212)
 
 - Points tirés dans la vue : un rond bleu numéroté sur chaque point de la plateforme choisie ; on le tire au sol (hauteur gardée), Maj pour le monter ou le descendre (plan vertical face à la caméra), au pas de la grille ; le trajet suit pendant le geste, un seul pas d'annulation au relâcher (`session.edit.routeHandles`, `grabRoutePoint` dans sandbox-editor).
-- Fiche « Mouvement » : sous chaque point, sa vitesse pour y aller et son attente sur place (vides : vitesse par défaut, aucune attente en route, attente au départ au dernier point). Schéma v95 : `route.legs[]` {speed?, wait?} alignés sur `points` ; migration identité `toV95`. Le clip passe ces attentes (aussi en « sur signal » et « R-01 dessus », sauf aux bouts).
+- Fiche « Mouvement » : sous chaque point, sa vitesse pour y aller et son attente sur place (vides : vitesse par défaut, aucune attente en route, attente au départ au dernier point). Schéma v96 : `route.legs[]` {speed?, wait?} alignés sur `points` ; migration identité `toV96`. Le clip passe ces attentes (aussi en « sur signal » et « R-01 dessus », sauf aux bouts).
 - Objets posés : ce qui est posé sur la plateforme (lien parent du Studio, posé dessus) voyage avec elle, ce qui est posé sur eux aussi (`carriedByRoutes`) : place et boîtes de collision suivent dans le moteur, l'image suit déjà par le lien parent. Pas une caisse à pousser (sa physique à elle) ni un objet repris par la pince.
 - Complexe : la plateforme mobile de la salle de ZIA marque 1 s au premier point, monte au second à 30 cm/s, et emporte un cône posé dessus (non solide).
-- Budget du jeu : 401,1 ko après fusion de main, plafond 401 → 402 ko.
+- Budget du jeu : 402,5 ko après fusion de main (AF-3, AF-4), plafond 402 → 403 ko.
 - **Tests** : unitaires `route.test.ts` (temps du clip par point, refus de trop de réglages, carton et objet emportés), `maps` (partie jouée : pause, cône) ; suite unitaire entière (3 867) ; navigateur `construire-plateforme` (poignées tirées au sol et avec Maj, vitesse et attente par point). Suite navigateur complète sur la CI avant fusion.
+
+## Lot AF-4 : plaques murales, de porte et de bureau (2026-12-11, docs/77)
+
+- Schéma v95 (le numéro qui suit main au moment de fusionner) : `decal.support` = `plate` (plaque épaisse au mur ou sur une porte), `tent` (chevalet de bureau, deux faces écrites) ou `tilted` (plaque inclinée sur socle) ; réponse 243 : les deux plaques de bureau. Chevalet et plaque inclinée refusés à plat (orientation ±y). Migration identité.
+- Géométrie paramétrique dans `rendering/surfaces/decal.ts` (`supportGeometry`) : l'image de l'atlas sur les faces avant, les tranches prennent la couleur du bord de l'image. Les supports fixes rejoignent le dessin unique des affiches : aucun dessin, aucune texture en plus.
+- Pièces : Plaque murale, Plaque de porte (murales), Chevalet de bureau, Plaque inclinée (posées sur le dessus d'un bureau : elles gardent leur face vers l'avant au lieu de se coucher). Catalogue (Indices), rail « Affiches et papiers », inspecteur : « Support » sous le texte, sans modale.
+- Complexe : les 6 plaques de porte deviennent des plaques épaisses ; chevalet « ACCUEIL » sur le bureau de l'accueil, plaque inclinée « DIRECTION » sur le bureau voisin.
+- Budget du jeu : 401,9 ko sur 402.
+- Tests : `npm test` complet vert ; `tests/placement.test.ts` (chevalet posé debout sur un bureau, refus à plat), `tests/maps.test.ts` ; navigateur `affichages-atlas.spec.ts` (nouveau test AF-4 : support choisi puis changé dans l'inspecteur), `construire-pose-surface`.
 ## Lot AF-3 : polices, feuille A4 et affiches à mise en page (2026-12-11, docs/77)
 
 - Schéma v94 (le numéro qui suit main au moment de fusionner) : `textStyle.font` gagne `condensed` et `hand` (polices du système, réponse 241, 0 octet) ; `document.style` gagne `title`, `list`, `banner`, `boxed`, `alert`, `info`. Migration identité.
