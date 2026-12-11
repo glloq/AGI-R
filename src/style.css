@@ -916,6 +916,11 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .surface-finish-slider output { position: static; padding: 0; background: none; color: #9fb0ba; text-align: right; font-size: .8rem; font-variant-numeric: tabular-nums; }
 .surface-finish-slider input[type='range'] { width: 100%; min-width: 0; }
 .surface-finish-actions { display: flex; justify-content: space-between; gap: 6px; }
+/* Ceiling lamps by preset (MS-3, docs/78): kind, lamp in pictures, the layout's sliders. */
+.ceiling-lights { display: grid; gap: 5px; min-width: 0; }
+.ceiling-lights .lamp-picker { flex-wrap: wrap; }
+.ceiling-lights-count { font-size: .8rem; color: var(--muted, #9fb0ba); }
+.ceiling-lights .surface-finish-slider select { grid-column: 2 / 4; min-width: 0; }
 .lamp-picker-large button { width: 56px; min-height: 56px; }
 .lamp-picker-large img { width: 50px; height: 50px; }
 .door-picker.door-picker-large { display: grid; gap: 6px; }

@@ -19,6 +19,7 @@ import { drawPlan } from './plan/render';
 import { fitView, panBy, toGround, zoomAt, type PlanView } from './plan/view';
 import { el } from './dom';
 import { surfacePresetPicker } from './surface-preset-picker';
+import { ceilingLightsPanel } from './ceiling-lights-panel';
 
 type PlanRoom = FloorPlan['rooms'][number];
 type Side = 'floor' | 'ceiling' | 'walls';
@@ -1106,8 +1107,8 @@ export function mountFloorPlan(host: HTMLElement, actions: {
         card.onclick = () => change(applyRoomTheme(plan, chosenRoom.id, id));
         theme.append(card);
       }
-      const lit = checkbox('Lumières', Boolean(chosenRoom.lights), 'planRoomLights', value => updateRoom(item => ({ ...item, lights: value })),
-        'Lumières au plafond dans le style du thème, une pour 9 m² environ');
+      // The ceiling lamps by preset (MS-3, docs/78): kind, lamp, automatic layout.
+      const lit = ceilingLightsPanel(plan, chosenRoom, patch => updateRoom(item => ({ ...item, ...patch })));
       // Light mode of the room (EX-1): its lamps and the colour of its ambience.
       const mode = el('select', { ariaLabel: 'Éclairage de la pièce', title: 'Couleur et force de la lumière dans la pièce : ses lampes et son ambiance' });
       mode.dataset.planRoomLight = '';

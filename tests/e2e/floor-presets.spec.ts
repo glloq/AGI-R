@@ -70,3 +70,47 @@ test('plan : choisir le sol siliconé en image, le régler dans son modal, la da
   expect(room.floorPlan.rooms[0].walls.material).toBe('board-concrete');
   expect(JSON.stringify((room.entities as { id: string }[]).filter(item => item.id.startsWith('plan-wall-')))).toContain('board-concrete');
 });
+
+test('plan : lampes du plafond en presets (suspensions réglées, puis plafond lumineux)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 120_000 : 60_000);
+  await openTestRoom(page, fixtureRoom('salles/lampe'), { edit: true });
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
+  const plan = dialog.locator('canvas[data-plan-canvas]');
+  await expect(plan).toHaveAttribute('data-plan-rooms', '1');
+  await dialog.getByRole('button', { name: 'Main', exact: true }).click();
+  const box = (await plan.boundingBox())!;
+  const scale = Math.min(box.width / 10, box.height / 9);
+  await page.mouse.click(box.x + box.width / 2 - 2 * scale, box.y + box.height / 2 + 1.8 * scale);
+  await expect(plan).toHaveAttribute('data-plan-selection', /^room:/);
+  const panel = dialog.locator('[data-plan-context] [data-ceiling-lights]');
+  await expect(panel.locator('[data-fixture-kind]')).toHaveCount(4);
+  await panel.locator('[data-fixture-kind="pendant"]').click();
+  await expect(panel.locator('[data-fixture-kind="pendant"]')).toHaveAttribute('aria-pressed', 'true');
+  // Only the hanging lamps, in pictures.
+  await expect(panel.locator('[data-fixture-look]')).toHaveCount(5);
+  await panel.locator('[data-fixture-look="dish"]').click();
+  await panel.locator('[data-fixture-slider="drop"]').evaluate((input: HTMLInputElement) => { input.value = '1'; input.dispatchEvent(new Event('change')); });
+  await panel.locator('[data-fixture-layout]').selectOption('line');
+  await expect(panel.locator('[data-fixture-layout]')).toHaveValue('line');
+  await expect(plan).toHaveAttribute('data-plan-valid', 'true');
+  await dialog.getByRole('button', { name: 'Appliquer à la salle en cours' }).click();
+  await expect(dialog).toBeHidden();
+  let room = await downloadRoom(page);
+  expect(room.floorPlan.rooms[0].fixtures).toEqual({ kind: 'pendant', look: 'dish', drop: 1, layout: 'line' });
+  const lamps = (room.entities as { id: string; model?: string; size: number[] }[]).filter(item => item.id.startsWith('plan-light-'));
+  expect(lamps.length).toBeGreaterThan(0);
+  expect(lamps.every(item => item.model === 'pendant-dish' && item.size[1] === 1)).toBe(true);
+
+  // The whole ceiling as a LED panel: no lamp of the grid, its underside glows.
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Main', exact: true }).click();
+  await page.mouse.click(box.x + box.width / 2 - 2 * scale, box.y + box.height / 2 + 1.8 * scale);
+  await dialog.locator('[data-plan-context] [data-ceiling-lights] [data-fixture-kind="glow"]').click();
+  await dialog.getByRole('button', { name: 'Appliquer à la salle en cours' }).click();
+  await expect(dialog).toBeHidden();
+  room = await downloadRoom(page);
+  expect((room.entities as { id: string }[]).some(item => item.id.startsWith('plan-light-'))).toBe(false);
+  const ceiling = (room.entities as { id: string; surface?: { faces?: { bottom?: { emission?: number } } } }[]).find(item => item.id.startsWith('plan-ceiling-'))!;
+  expect(ceiling.surface?.faces?.bottom?.emission).toBeGreaterThan(0.5);
+});
