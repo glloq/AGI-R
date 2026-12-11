@@ -38,15 +38,12 @@ test('plan : une téléportation glissée d’un conduit à son jumeau, dans les
   }
   await expect(plan).toHaveAttribute('data-plan-ducts', '2');
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');
-  // The teleport tool: drag from the first duct onto the second.
-  await page.keyboard.press('t');
-  await expect(plan).toHaveAttribute('data-plan-tool', 'portal');
-  await expect(dialog.locator('[data-plan-hint]')).toContainText('conduit');
-  await page.mouse.move(at(-1.75, 0).x, at(-1.75, 0).y);
-  await page.mouse.down();
-  await page.mouse.move(at(0, 0.5).x, at(0, 0.5).y, { steps: 4 });
-  await page.mouse.move(at(1.25, 0).x, at(1.25, 0).y, { steps: 4 });
-  await page.mouse.up();
+  // A teleport from the card of the first duct (no tool of its own, réponse 171): then a click on the second.
+  await page.keyboard.press('v');
+  await page.mouse.click(at(-1.75, 0).x, at(-1.75, 0).y);
+  await expect(plan).toHaveAttribute('data-plan-selection', 'duct:conduit-1');
+  await dialog.locator('[data-plan-context] [data-plan-duct-portal-add=""]').click();
+  await page.mouse.click(at(1.25, 0).x, at(1.25, 0).y);
   await expect(plan).toHaveAttribute('data-plan-portals', 'conduit-1>conduit-2');
   await expect(plan).toHaveAttribute('data-plan-selection', 'portal:teleport-1');
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');

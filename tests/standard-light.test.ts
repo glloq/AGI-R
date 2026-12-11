@@ -92,7 +92,8 @@ describe('lampes « traces » (ADR 0137)', () => {
     const plan = { ...singleRoomPlan(6, 6), ambience: { level: 0.45, shadows: false } };
     expect(floorPlanRoom(plan, 'plan', 'Plan').lighting).toEqual(dim);
     const room = roomSchema.parse(shell());
-    expect(applyFloorPlan(room, plan).lighting).toEqual(dim);
+    // Applied to a room, the plan leaves its light alone: the ambience is the tree's (réponse 178).
+    expect(applyFloorPlan(room, plan).lighting).toEqual(room.lighting);
     expect(applyFloorPlan(room, singleRoomPlan(6, 6)).lighting).toEqual(room.lighting);
   });
 });

@@ -1,5 +1,14 @@
 # État du prototype AGI-R
 
+
+## Plan 2D : rangement du modal (lot PL-28, réponses 170 à 178)
+- Une fonction, une place. En-tête : nom à gauche, annuler/rétablir, « ⚙ Niveau » (hauteur sous plafond par défaut, épaisseur des murs, modèles de plan), fermer.
+- Barre : Choisir (Main) · Structure (Pièce, Murs, Pilier, Escalier) · Passages (Portes, Conduits) · Ambiance (Lumière, Styles). L'outil « Téléport » disparaît : une téléportation se pose dans la fiche du conduit (« + Téléportation vers un autre conduit », « + Depuis l'impasse ») puis un clic sur le conduit d'arrivée ; la pointe de flèche se glisse toujours avec la Main.
+- « Lampes » et le volet « Lumière » deviennent un seul outil Lumière (lampes, ombres, éclairer toutes / retirer). La lumière ambiante de tout le niveau se règle dans l'arborescence (« Lumière globale », réponse 178) : bouton « Régler la lumière ambiante » qui y mène ; « Appliquer » ne change plus la lumière de la salle.
+- Colonne de gauche : une seule chose à la fois (volet ouvert, sinon fiche de l'élément choisi, sinon réglages de l'outil). Avec un outil de création, la fiche de l'élément posé a « ← Réglages de l'outil » (ou Échap).
+- Pied : étages à gauche, résumé, vue (grille, zoom −/+, tout voir) puis Créer / Appliquer à droite ; la vue ne couvre plus le plan.
+- Tests : suites navigateur `floor-plan-*`, `plan-inspector`, `agir-studio` (plan), `level-palette`, `tube-tool`, `studio` lancées ciblées (studio:126 échoue aussi sur main) ; unitaires en entier (3843).
+
 ## Plan 2D : ouvertures en haut et en bas des conduits (lot PL-21, schéma v90, réponses 190 à 192)
 
 - `ducts[].openings` : un côté, une place le long du côté, `top` ou `bottom`, 60 cm par défaut. Dans le plan, choisir le conduit, cliquer sur un de ses côtés, puis « + Ouverture ici » dans la fiche (place gardée loin des coudes et des bouts).
