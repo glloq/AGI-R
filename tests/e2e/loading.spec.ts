@@ -6,7 +6,7 @@ test('valide la scène Studio et fournit des mesures exportables', async ({ page
   await page.goto('./?page=atelier');
   await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
   const data = page.getByLabel('Salle JSON v4');
-  await data.fill('{"schemaVersion":99}');
+  await data.fill('{"schemaVersion":9999}');
   await page.getByRole('button', { name: 'Jouer ici' }).click();
   await expect(page.locator('[data-result]')).toContainText('schemaVersion');
   await expect(page.locator('canvas[data-robot-model]')).toHaveCount(0);
