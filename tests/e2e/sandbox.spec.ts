@@ -1,6 +1,6 @@
 // Sandbox : mécanismes et contrôles.
 import { expect, test } from '@playwright/test';
-import { approachPrompt, east, editorTool, entityCount, face, faceTowards, fixtureRoom, frameSelection, goTo, openFiles, openTestRoom, robotPosition, selectEntity, selectStation, setProfile, settings, stationFrame, turnSteps, untilPlayable, west } from './helpers';
+import { approachPrompt, east, editorTool, entityCount, face, faceTowards, fixtureRoom, frameSelection, goTo, openFiles, openRobotSettings, openTestRoom, robotPosition, selectEntity, selectStation, setProfile, settings, stationFrame, turnSteps, untilPlayable, west } from './helpers';
 
 test('cesse de soumettre des images quand la scène est immobile puis reprend au mouvement', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/switch'), { start: 'sandbox' });
@@ -884,18 +884,16 @@ test('démo Hangar, terrain accidenté : chenille basse dans le dévers, châssi
   await openTestRoom(page, fixtureRoom('salles/hangar'));
   await untilPlayable(page);
   const canvas = page.locator('canvas[data-robot-model]');
-  // The jump waits for its floppy in the demo: « Réglages niveau » installs it from the start.
+  // The jump waits for its floppy in the demo: the robot's settings (inspector) install it from the start.
   await expect.poll(async () => {
     await page.clock.runFor(100);
     return canvas.getAttribute('data-robot-position');
   }).toMatch(/,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
-  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
-  const level = page.getByRole('dialog', { name: /^Réglages du niveau/ });
-  await level.getByRole('tab', { name: 'Robot' }).click();
-  await level.locator('[data-level-capabilities]').getByLabel(/^Saut/).selectOption('start');
-  await level.getByRole('button', { name: 'Tester le niveau' }).click();
-  await expect(level).toBeHidden();
+  const robot = await openRobotSettings(page);
+  await robot.locator('[data-level-capabilities]').getByLabel(/^Saut/).selectOption('start');
+  await page.getByRole('button', { name: 'Tester', exact: true }).click();
+  await expect(robot).toBeHidden();
   await expect.poll(async () => {
     await page.clock.runFor(100);
     return canvas.getAttribute('data-robot-position');

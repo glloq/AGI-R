@@ -25,6 +25,11 @@ test('arborescence : « Niveau » ouvre le plan 2D, un onglet des réglages et c
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('tab', { name: 'Objectifs' })).toHaveAttribute('aria-selected', 'true');
   await dialog.getByRole('button', { name: 'Fermer' }).click();
+  // No « Robot » tab any more (greg 2026-12-11): the robot's row opens its settings in the inspector.
+  await expect(tree.locator('[data-tree-item="level:tab:robot"]')).toHaveCount(0);
+  await tree.locator('[data-tree-item="robot"] > .scene-tree-row').click();
+  await expect(page.locator('[data-robot-settings]')).toBeVisible();
+  await expect(tree.locator('[data-tree-item="robot"]')).toHaveAttribute('aria-selected', 'true');
 
   // The routes: a row chooses one, and its window shows its points.
   await tree.locator('[data-tree-item="level:routes"] > .scene-tree-row').click();

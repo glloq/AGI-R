@@ -33,7 +33,7 @@ describe('touches PC dans les coins de la vue robot (docs/69)', () => {
   const labels = (hints: readonly { label: string }[]) => hints.map(hint => hint.label);
   it('à gauche rouler et regarder, à droite les actions que le niveau permet', () => {
     const all = keyHints({ modes: true, neck: true, turn: true, lean: true, photo: true, can: () => true });
-    expect(labels(all.left)).toEqual(['Rouler', 'Vue extérieure', 'Mode du robot', 'Monter, baisser la tête', 'Tourner la tête', 'Pencher la tête']);
+    expect(labels(all.left)).toEqual(['Rouler', 'Vue extérieure', 'Mode du robot · clic molette : compact', 'Monter, baisser la tête', 'Tourner la tête', 'Pencher la tête']);
     expect(labels(all.right)).toEqual(['Photo', 'Saisir', 'Tourner l’objet', 'Lampe', 'Puissance de la lampe', 'Zoom · molette', 'Projecteur', 'Carnet']);
     // Compact tank of a level without photo: no mode, no neck, no turn; the projector waits for a photo.
     const bare = keyHints({ modes: false, neck: false, turn: false, lean: false, photo: false, can: id => id === 'projector' || id === 'lamp' });

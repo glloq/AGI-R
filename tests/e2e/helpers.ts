@@ -343,6 +343,19 @@ export async function selectEntity(page: Page, id: string) {
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-selection', id);
 }
 
+/**
+ * R-01's settings for the level (greg 2026-12-11): its row of the scene tree opens them in the
+ * inspector (start, capsule, modes, capabilities, battery, idle reactions). The room is edited.
+ */
+export async function openRobotSettings(page: Page) {
+  const row = page.locator('[data-tree-item="robot"] > .scene-tree-row');
+  await row.evaluate((element: HTMLElement) => element.click());
+  const panel = page.locator('[data-robot-settings]');
+  await expect(panel).toBeVisible();
+  await expect(page.locator('[data-tree-item="robot"]')).toHaveAttribute('aria-selected', 'true');
+  return panel;
+}
+
 /** Whether the edited room has an entity with this id (scene tree search). */
 export async function entityCount(page: Page, id: string) {
   await treeSearch(page, id);

@@ -1,7 +1,7 @@
 // Barre des capacités du robot (ADR 0087) : états, infobulle, changements en jeu, synchronisation
 // avec « Réglages niveau » du Lab et l'atelier « Automatiser ».
 import { expect, test, type Page } from '@playwright/test';
-import { fixtureRoom, openTestRoom } from './helpers';
+import { fixtureRoom, openRobotSettings, openTestRoom } from './helpers';
 
 async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');
@@ -85,7 +85,7 @@ test('jeu : états au départ, infobulle, refus expliqué, terminal qui installe
   await expect(bar.locator('[data-capability="camera"]')).toHaveAttribute('data-state', 'available');
 });
 
-test('Lab : « Réglages niveau » règle les états de départ, l’essai les montre ; l’atelier lit l’action', async ({ page }) => {
+test('Lab : les réglages du robot (inspecteur) règlent les états de départ, l’essai les montre ; l’atelier lit l’action', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/capacites'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
@@ -93,10 +93,8 @@ test('Lab : « Réglages niveau » règle les états de départ, l’essai les m
   await page.getByRole('button', { name: 'Éditer' }).click();
   // Editing: the bar steps aside with the other play controls.
   await expect(page.locator('[data-capability-hud]')).toBeHidden();
-  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: /^Réglages du niveau/ });
-  await dialog.getByRole('tab', { name: 'Robot' }).click();
-  const block = dialog.locator('[data-level-capabilities]');
+  const robot = await openRobotSettings(page);
+  const block = robot.locator('[data-level-capabilities]');
   // The same glyphs and states as the player's bar.
   await expect(block.locator('[data-capability-icon="lamp"]')).toHaveAttribute('data-state', 'faulty');
   await expect(block.locator('[data-capability-icon="zoom"]')).toHaveAttribute('data-state', 'hidden');
@@ -109,7 +107,6 @@ test('Lab : « Réglages niveau » règle les états de départ, l’essai les m
   await expect(block.locator('[data-capability-icon="lamp"]')).toHaveAttribute('data-state', 'available');
   await block.locator('[data-capability-flag="gripper.hidden"]').check();
   await expect(block.locator('[data-capability-icon="gripper"]')).toHaveAttribute('data-state', 'hidden');
-  await dialog.getByRole('button', { name: 'Fermer' }).click();
   const room = await downloadRoom(page);
   expect(room.settings.capabilityStates).toEqual({ zoom: { hidden: true }, gripper: { hidden: true } });
 
@@ -123,9 +120,8 @@ test('Lab : « Réglages niveau » règle les états de départ, l’essai les m
   await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Construire' }).click();
 
   // Testing the level: the same runtime, the edited start states.
-  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Tester le niveau' }).click();
-  await expect(dialog).toBeHidden();
+  await page.getByRole('button', { name: 'Tester', exact: true }).click();
+  await expect(robot).toBeHidden();
   await expect(canvas).toHaveAttribute('data-capabilities', 'camera:locked lamp:available');
   await expect(page.locator('[data-capability-hud] [data-capability="gripper"]')).toBeHidden();
   await canvas.focus();
