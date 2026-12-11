@@ -67,9 +67,13 @@ test('Complexe : replié, R-01 passe de l’accueil à la réserve noire par le 
   const canvas = page.locator('canvas[data-robot-model]');
   await canvas.focus();
   await page.clock.runFor(500);
-  // Folded up (M), in front of the mouth of the duct (x −0.8, from z 2.4 out through the south wall).
-  await page.keyboard.press('m');
-  await page.clock.runFor(800);
+  // Folded up (M: tall, humanoid, then compact since the humanoid climbs the hall's stairs, answer
+  // 287), in front of the mouth of the duct (x −0.8, from z 2.4 out through the south wall).
+  for (let press = 0; press < 3 && !/compact:active/.test(await canvas.getAttribute('data-robot-modes') ?? ''); press++) {
+    await page.keyboard.press('m');
+    await page.clock.runFor(800);
+  }
+  await expect(canvas).toHaveAttribute('data-robot-modes', /compact:active/);
   // Round the high end of the stairs (x −1,05), along the hall's east wall.
   await goTo(page, -0.55, -0.9);
   await goTo(page, -0.55, 1);

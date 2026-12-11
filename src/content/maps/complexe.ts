@@ -81,7 +81,7 @@ export function complexePlan(): FloorPlanInput {
     // Stairs from the hall up to ZIA's room (PL-6a): 6,55 m of steps, the slab opened over them.
     // and a stairwell of the tank (ES-3) in the hall's north-west corner, in switchbacks on moving belts (ES-5):
     // E in front of its way in folds R-01 up (ES-4).
-    stairs: [{ id: 'escalier', x: -7.6, z: -0.2, direction: '+x', width: 1 }, { id: 'cage', x: -4.9, z: -2.55, direction: '-x', width: 1, steps: 'switchback', belt: true }],
+    stairs: [{ id: 'escalier', x: -7.6, z: -0.2, direction: '+x', width: 1, steps: 'human' }, { id: 'cage', x: -4.9, z: -2.55, direction: '-x', width: 1, steps: 'switchback', belt: true }],
     // Twin ducts of the same shape (down, across, down): the hall's leads into the storeroom's.
     ducts: [
       // A hole into the dark just past its mouth (PL-21): R-01 drops and comes out in the storeroom's duct.
@@ -339,7 +339,7 @@ export function complexeRoom(): Room {
     settings: {
       // Jump from the start: the blocks of ZIA's room (lot P-1).
       capabilities: { lamp: 'start', jump: 'start', camera: 'off', projector: 'off', gripper: 'off' },
-      robotModes: { allowed: ['compact', 'tall'], start: 'tall' },
+      robotModes: { allowed: ['compact', 'tall', 'humanoid'], start: 'tall' },
       idleReactions: { enabled: true, delay: 30 },
       loading: { title: 'Complexe', mode: 'mix', transmissions: [{ id: 'complexe-1', text: 'Station technique : alimentation partielle, éclairage de secours.' }] },
       // Atelier Sons (docs/76, SO-7): two variants of the level, one on the airlock door, one on
