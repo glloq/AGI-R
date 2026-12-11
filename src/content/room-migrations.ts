@@ -779,8 +779,18 @@ function toV95(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 95 };
 }
 
+/** v96 (lot P-2b): a route may set the speed to each point and the wait there (`legs`); nothing to convert. */
+function toV96(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 96 };
+}
+
+/** v97 (lot P-3): traps (`entities[].trap`), pits (`zone.pit`) and the level's fall rule (`settings.fall`); nothing to convert. */
+function toV97(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 97 };
+}
+
 /** `UPGRADES[n - 5]` takes a document of version n to version n + 1 (from v5 on). */
-const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34, toV35, toV36, toV37, toV38, toV39, toV40, toV41, toV42, toV43, toV44, toV45, toV46, toV47, toV48, toV49, toV50, toV51, toV52, toV53, toV54, toV55, toV56, toV57, toV58, toV59, toV60, toV61, toV62, toV63, toV64, toV65, toV66, toV67, toV68, toV69, toV70, toV71, toV72, toV73, toV74, toV75, toV76, toV77, toV78, toV79, toV80, toV81, toV82, toV83, toV84, toV85, toV86, toV87, toV88, toV89, toV90, toV91, toV92, toV93, toV94, toV95] as const;
+const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34, toV35, toV36, toV37, toV38, toV39, toV40, toV41, toV42, toV43, toV44, toV45, toV46, toV47, toV48, toV49, toV50, toV51, toV52, toV53, toV54, toV55, toV56, toV57, toV58, toV59, toV60, toV61, toV62, toV63, toV64, toV65, toV66, toV67, toV68, toV69, toV70, toV71, toV72, toV73, toV74, toV75, toV76, toV77, toV78, toV79, toV80, toV81, toV82, toV83, toV84, toV85, toV86, toV87, toV88, toV89, toV90, toV91, toV92, toV93, toV94, toV95, toV96, toV97] as const;
 
 /** Applies every step from the document's version (5 or more) to the current one, in order. */
 function upgrade(document: Record<string, unknown>) {

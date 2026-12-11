@@ -94,7 +94,7 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
   const section = el('section', { className: 'robot-settings' });
   section.dataset.robotSettings = '';
   section.append(el('h2', {}, 'Robot R‑01'), el('p', { className: 'hint' }, 'Réglages du robot pour ce niveau.'),
-    startGroup(), stationsGroup(), group('modes', 'Modes du robot', ...modesBlock()), capabilitiesGroup(), batteryGroup(), animationsGroup(), idleGroup());
+    startGroup(), stationsGroup(), group('modes', 'Modes du robot', ...modesBlock()), capabilitiesGroup(), batteryGroup(), fallGroup(), animationsGroup(), idleGroup());
   return section;
 
   // ---- Départ ----
@@ -378,6 +378,24 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
 
   // ---- Réactions d'inactivité ----
   /** Waiting reactions of R-01 (docs/34 § 5): one delay D, the whole ladder follows it. */
+  // ---- Chute (lot P-3, greg answer 131) ----
+  function fallGroup() {
+    const rule = room.settings?.fall ?? 'checkpoint';
+    const pits = room.entities.filter(entity => entity.mechanism?.type === 'zone' && entity.mechanism.pit).length;
+    const option = (value: 'checkpoint' | 'disconnect', title: string, text: string) => {
+      const radio = el('input', { type: 'radio', name: 'robot-fall', value, checked: rule === value });
+      radio.dataset.robotFall = value;
+      // The default (back to the last safe place) is written as nothing: older levels stay unchanged.
+      radio.onchange = () => { if (radio.checked) commit(withSettings(latest(), { fall: value === 'checkpoint' ? undefined : value })); };
+      return el('label', { className: 'robot-start-choice' }, radio, el('span', {}, el('strong', {}, title), el('small', {}, text)));
+    };
+    const choices = el('div', { className: 'robot-start-choices', role: 'radiogroup', ariaLabel: 'En cas de chute' },
+      option('checkpoint', 'Reprise au dernier endroit sûr', 'R-01 repart d’où il se tenait sur un sol ferme, une seconde avant.'),
+      option('disconnect', 'Déconnexion', 'R-01 repart du départ du niveau.'));
+    return group('fall', 'En cas de chute', choices,
+      hint(pits ? `Chute dans un des ${pits} trou(s) noir(s) du niveau.` : 'Aucun trou noir dans le niveau : posez-en un depuis « Plateformes ».'));
+  }
+
   function idleGroup() {
     const reactions = room.settings?.idleReactions;
     const enabled = el('input', { type: 'checkbox', checked: reactions?.enabled ?? true });
