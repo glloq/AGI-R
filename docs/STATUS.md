@@ -16,8 +16,17 @@ Demande de greg (2026-12-11) ; maquette /mnt/project-files/outils-catalogue/maqu
 - Catalogue : deux parties, Objets et Assemblages ; tous ses objets restent (réponse 303).
 - Studio seulement, aucun changement de schéma, aucun coût pour le jeu. Code : `apps/tools-tab.ts`, `apps/route-tool.ts`, `apps/studio-shell.ts`, `apps/studio-catalog.ts`.
 - Tests : `npm test` complet vert ; navigateur ciblé : nouveau `outils-onglet.spec.ts` (premier lancement depuis un stockage vide), `construire-catalogue`, `construire-equipements`, `construire-marquage-murs`, `construire-traces(-edition)`, `construire-bordures`, `construire-rambardes`, `construire-electrique`, `construire-sprinklers`, `construire-plateforme`, `zia-ecrans`, `interface`, `animation-editor`, `studio-header` (41 verts). La suite démarre sur le Catalogue (`storageState` de `playwright.config.ts`). Suite complète sur la CI.
-- Plafond du jeu 402 → 403 ko : main pesait 402,1 ko après ES-6 (PR 105) et ne passait plus `budget:game` ; relevé ici pour débloquer la CI.
 - Suite : OU-3 assemblage choisi d'un bloc (animé ou non), curseurs de ses actions dans l'inspecteur, bouton « Éditer dans Meshs » (réponse 305 et sa précision).
+
+## Lot P-2b : points en 3D, vitesse et attente par point, objets emportés (2026-12-11, réponses 210–212)
+
+- Points tirés dans la vue : un rond bleu numéroté sur chaque point de la plateforme choisie ; on le tire au sol (hauteur gardée), Maj pour le monter ou le descendre (plan vertical face à la caméra), au pas de la grille ; le trajet suit pendant le geste, un seul pas d'annulation au relâcher (`session.edit.routeHandles`, `grabRoutePoint` dans sandbox-editor).
+- Fiche « Mouvement » : sous chaque point, sa vitesse pour y aller et son attente sur place (vides : vitesse par défaut, aucune attente en route, attente au départ au dernier point). Schéma v96 : `route.legs[]` {speed?, wait?} alignés sur `points` ; migration identité `toV96`. Le clip passe ces attentes (aussi en « sur signal » et « R-01 dessus », sauf aux bouts).
+- Objets posés : ce qui est posé sur la plateforme (lien parent du Studio, posé dessus) voyage avec elle, ce qui est posé sur eux aussi (`carriedByRoutes`) : place et boîtes de collision suivent dans le moteur, l'image suit déjà par le lien parent. Pas une caisse à pousser (sa physique à elle) ni un objet repris par la pince.
+- Complexe : la plateforme mobile de la salle de ZIA marque 1 s au premier point, monte au second à 30 cm/s, et emporte un cône posé dessus (non solide).
+- Budget du jeu : 402,5 ko après fusion de main (AF-3, AF-4), plafond 402 → 403 ko.
+- **Tests** : unitaires `route.test.ts` (temps du clip par point, refus de trop de réglages, carton et objet emportés), `maps` (partie jouée : pause, cône) ; suite unitaire entière (3 867) ; navigateur `construire-plateforme` (poignées tirées au sol et avec Maj, vitesse et attente par point). Suite navigateur complète sur la CI avant fusion.
+
 
 ## Lot ES-6 : cage du tank à tapis en pentes, fermée à l'étage (2026-12-11, retour de greg, docs/74 § 6)
 
