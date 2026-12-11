@@ -1,4 +1,5 @@
 import { consoleFaces, faceIds, type FaceId } from '../content/console-faces';
+import { surfacePresetPicker } from './surface-preset-picker';
 import { isZiaScreenModel, ziaColours, ziaTints, ziaTintWords } from '../content/zia-screens';
 import type { Entity, Mechanism, Room } from '../content/room';
 import { roomSize } from '../content/room-edit';
@@ -867,6 +868,19 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       ceiling.dataset.planRoomHeight = roomId;
       ceiling.onchange = () => commitPlan(current => ({ ...current, rooms: current.rooms.map(item => item.id === roomId ? withRoomHeight(current, item, ceiling.valueAsNumber) : item) }), 'Plafond de la pièce changé');
       section.append(field(rooms.length > 1 ? `Pièce « ${target.label} »` : 'Nom de la pièce', name), field('Style', style), field('Sol', raise), field('Plafond (m)', ceiling));
+      // The finish of the chosen side in pictures, among its presets (MS-1, MS-2, docs/78): the
+      // floor or the ceiling of the room, or the walls of each room the wall stands between.
+      const side = element.kind === 'wall' ? 'walls' as const : entity.structure === 'floor' ? 'floor' as const : entity.structure === 'ceiling' ? 'ceiling' as const : undefined;
+      if (side) {
+        const title = { floor: 'Revêtement du sol', walls: rooms.length > 1 ? `Murs côté « ${target.label} »` : 'Revêtement des murs', ceiling: 'Revêtement du plafond' }[side];
+        const done = { floor: 'Sol de la pièce changé', walls: 'Murs de la pièce changés', ceiling: 'Plafond de la pièce changé' }[side];
+        section.append(el('b', { className: 'surface-preset-title' }, title), surfacePresetPicker(side, target[side], next => commitPlan(current => ({ ...current, rooms: current.rooms.map(item => {
+          if (item.id !== roomId) return item;
+          const custom = { ...item, [side]: next };
+          delete custom.theme;
+          return custom;
+        }) }), done), { room: () => editor.document }));
+      }
     }
     if (element.kind === 'pillar') {
       const post = plan.pillars.find(item => item.id === element.id)!;

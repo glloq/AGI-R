@@ -47,8 +47,13 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
 
   function propose(choice: string, x: number, y: number): Proposal | undefined {
     const room = editor.document;
-    const hit = hitAt(x, y);
+    let hit = hitAt(x, y);
     if (!room || !hit) return undefined;
+    // The editor hides the ceilings: a hanging poster aimed at the floor goes to the ceiling
+    // straight above that point (lot AF-5). A ceiling light keeps asking for the ceiling itself.
+    if (choice === 'hanging-poster' && hit.normal[1] > 0.5) {
+      hit = surfaceHit(room, [hit.point[0], hit.point[1] + 0.01, hit.point[2]], [0, 1, 0]) ?? hit;
+    }
     if (choice.startsWith('prefab:')) {
       const floor = hit.normal[1] > 0.5;
       const at: Vec3 = [snap(hit.point[0], editor.grid), Number(hit.point[1].toFixed(3)), snap(hit.point[2], editor.grid)];
@@ -229,7 +234,7 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
     const rect = stage.getBoundingClientRect();
     const x = rect.left + rect.width / 2;
     const mount = choice.startsWith('prefab:') ? 'floor' : pieceMount(choice);
-    if (mount === 'floor') return [x, rect.top + rect.height * 0.62];
+    if (mount === 'floor' || choice === 'hanging-poster') return [x, rect.top + rect.height * 0.62];
     const middle = rect.top + rect.height / 2;
     const first = propose(choice, x, middle);
     // A mechanism that goes anywhere (switch, sensor) takes the face at the centre. A display
