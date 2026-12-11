@@ -46,6 +46,8 @@ export const ROOM_LIGHT_MODES: Record<RoomLightMode, { readonly label: string; r
   cold: { label: 'Néons froids', lamp: 'tubes', color: '#d4e6ff', intensity: 1.6, tint: ROOM_LIGHT_TINTS.cold },
   warm: { label: 'Lumière chaude', lamp: 'globe', color: '#ffc98a', intensity: 1.2, tint: ROOM_LIGHT_TINTS.warm },
   emergency: { label: 'Secours (rouge)', lamp: 'cage', color: '#ff3424', intensity: 1.4, tint: ROOM_LIGHT_TINTS.emergency },
+  // A green light (greg's point 308): a lab or a signal room, tubes like the cold neon.
+  green: { label: 'Verte', lamp: 'tubes', color: '#5dff8a', intensity: 1.3, tint: ROOM_LIGHT_TINTS.green },
   dim: { label: 'Pénombre', intensity: 0.6, tint: ROOM_LIGHT_TINTS.dim },
   dark: { label: 'Noir complet', tint: ROOM_LIGHT_TINTS.dark, dark: true },
 };

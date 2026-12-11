@@ -37,8 +37,10 @@ describe('conduits modifiables (greg 2026-12-10)', () => {
 
   it('habillage et lumière passent aux conduits reliés par une téléportation', () => {
     const plan = complexe();
-    expect(linkedDucts(plan, 'conduit-accueil').sort()).toEqual(['conduit-accueil', 'conduit-chute', 'conduit-reserve']);
-    const lit = restyleDuct(plan, 'conduit-accueil', { look: 'inox', light: true });
+    // (The hall's duct is a trap since greg's point 308: its hole leads nowhere, it is linked to no other.)
+    expect(linkedDucts(plan, 'conduit-accueil')).toEqual(['conduit-accueil']);
+    expect(linkedDucts(plan, 'conduit-chute').sort()).toEqual(['conduit-chute', 'conduit-reserve']);
+    const lit = restyleDuct(plan, 'conduit-chute', { look: 'inox', light: true });
     expect(checkFloorPlan(lit)).toEqual([]);
     expect(lit.ducts.find(item => item.id === 'conduit-reserve')).toMatchObject({ look: 'inox', light: true });
     expect(lit.ducts.find(item => item.id === 'conduit-dehors')?.look).toBeUndefined();

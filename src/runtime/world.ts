@@ -1935,6 +1935,12 @@ export class World {
     const locate = (item: Entity) => this.position(item);
     const { outputs, ran } = this.conveyors.advance(seconds, {
       input: (id, port) => this.inputValue(id, port),
+      near: (belt, distance) => {
+        const [cx, cy, cz] = this.position(belt);
+        const out = (value: number, centre: number, half: number) => Math.max(0, Math.abs(value - centre) - half);
+        const [x, y, z] = this.player;
+        return Math.hypot(out(x, cx, belt.size[0] / 2), out(y, cy, belt.size[1] / 2), out(z, cz, belt.size[2] / 2)) <= distance;
+      },
       carry: (belt, dx, dz) => {
         const [cx, cy, cz] = this.position(belt);
         const top = cy + belt.size[1] / 2;

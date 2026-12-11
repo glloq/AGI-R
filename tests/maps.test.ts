@@ -31,14 +31,14 @@ function at(world: World, x: number, z: number, heading = 0) {
 const settle = (world: World, seconds = 0.5) => { for (let t = 0; t < seconds * 30; t++) world.step(0, 0, 1 / 30); };
 
 describe('Complexe (EX-1)', () => {
-  it('a sept pièces valides sur deux étages en cinq modes d’éclairage, la réserve noire entre le couloir et le sas jaune', () => {
+  it('a neuf pièces valides sur deux étages en six modes d’éclairage, la réserve noire entre le couloir et le sas jaune', () => {
     const plan = floorPlanSchema.parse(complexePlan());
     expect(checkFloorPlan(plan)).toEqual([]);
-    expect(plan.rooms.map(room => room.light ?? 'thème')).toEqual(['warm', 'cold', 'dim', 'emergency', 'dark', 'warm', 'dim']);
-    expect(plan.rooms.map(room => room.storey ?? 0)).toEqual([0, 0, 0, 0, 0, 0, 1]);
+    expect(plan.rooms.map(room => room.light ?? 'thème')).toEqual(['warm', 'cold', 'dim', 'emergency', 'dark', 'warm', 'dark', 'green', 'cold']);
+    expect(plan.rooms.map(room => room.storey ?? 0)).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 1]);
     const room = complexeRoom();
-    // Pénombre, secours et noir sont sombres ; la réserve noire n’a aucune lampe.
-    expect(darkRooms(room.floorPlan!, room.entities).slice(0, 6)).toEqual([false, false, true, true, true, false]);
+    // Pénombre, secours et noir sont sombres ; la réserve noire n’a aucune lampe ; la pièce verte est éclairée.
+    expect(darkRooms(room.floorPlan!, room.entities)).toEqual([false, false, true, true, true, false, true, false, false]);
     // La réserve noire touche une pièce éclairée de chaque côté par une porte qui s’ouvre seule.
     for (const id of ['porte-reserve', 'porte-reserve-sas']) expect(plan.doors.find(door => door.id === id)!.auto).toBe(true);
     expect(room.entities.filter(entity => entity.id.startsWith('reserve-')).length).toBeGreaterThanOrEqual(5);
@@ -292,6 +292,80 @@ describe('Complexe, carte crash test (étages, conduits, ZIA, tracés)', () => {
     expect(world.player[1]).toBeLessThan(0.05);
     expect(world.player[0]).toBeGreaterThan(2);
     expect(world.player[0]).toBeLessThan(6);
+  });
+
+  // Rafraîchissement du point 308 de greg (2026-12-11).
+  const drive = (world: World, route: readonly (readonly [number, number])[], until?: () => boolean) => {
+    for (const [tx, tz] of route) {
+      for (let i = 0; i < 600; i++) {
+        if (until?.()) return;
+        const [dx, dz] = [tx - world.player[0], tz - world.player[2]];
+        const d = Math.hypot(dx, dz);
+        if (d < 0.05) break;
+        world.step(dx / d, dz / d, 1 / 30);
+      }
+    }
+  };
+
+  it('a une petite pièce sombre et une petite pièce verte à côté de l’accueil, un étage éclairé de 4,5 m sous plafond (point 308)', () => {
+    const plan = floorPlanSchema.parse(complexePlan());
+    const room = complexeRoom();
+    const rooms = Object.fromEntries(plan.rooms.map(item => [item.id, item]));
+    expect(rooms.sombre).toMatchObject({ light: 'dark', width: 3 });
+    expect(rooms.verte).toMatchObject({ light: 'green', width: 3 });
+    expect(rooms.zia).toMatchObject({ storey: 1, light: 'cold', height: 4.5 });
+    // Both open on the hall through an arch (no leaf, no lintel: the ground storey keeps room for an author's duct).
+    expect(plan.doors.find(door => door.id === 'passage-sombre')).toMatchObject({ x: -9, kind: 'arch' });
+    expect(plan.doors.find(door => door.id === 'passage-verte')).toMatchObject({ x: -9, kind: 'arch' });
+    // A green lamp in the green room, none in the dark one.
+    const lamps = room.entities.filter(entity => entity.id.startsWith('plan-lamp-'));
+    expect(lamps.find(entity => entity.position[0] < -9 && entity.position[2] > 0.5)?.color).toBe('#5dff8a');
+    expect(lamps.some(entity => entity.position[0] < -9 && entity.position[2] < 0.5)).toBe(false);
+    // Every duct of the ground storey without light; the tank's stairwell on belts that start as R-01 comes near.
+    expect(plan.ducts.every(duct => !duct.light)).toBe(true);
+    const belts = room.entities.filter(entity => entity.id.startsWith('plan-stairs-cage-volee'));
+    expect(belts.length).toBeGreaterThan(0);
+    for (const belt of belts) expect(belt.mechanism).toMatchObject({ type: 'conveyor', approach: 1.5 });
+  });
+
+  it('joué : les tapis de la cage ne tournent qu’à l’approche de R-01, et s’arrêtent après son départ', () => {
+    const world = new World(complexeRoom());
+    const belt = 'plan-stairs-cage-volee-1';
+    world.placeRobot(-2, 2.5, 0);
+    settle(world, 2);
+    expect(world.beltTravel(belt)).toBe(0);
+    // In front of the stairwell's way in: the belts start.
+    const plan = floorPlanSchema.parse(complexePlan());
+    const stairs = plan.stairs.find(item => item.id === 'cage')!;
+    at(world, stairs.x + 0.6, stairs.z);
+    settle(world, 1);
+    expect(Math.abs(world.beltTravel(belt))).toBeGreaterThan(0.1);
+    // Gone: they slow down to a stop.
+    at(world, -2, 2.5);
+    settle(world, 2);
+    const stopped = world.beltTravel(belt);
+    settle(world, 1);
+    expect(world.beltTravel(belt)).toBe(stopped);
+  });
+
+  it('joué : le conduit piège de l’accueil fait tomber R-01 dans le noir et le renvoie à son départ', () => {
+    const world = new World(complexeRoom());
+    world.placeRobot(-7.4, 2.2, 0);
+    expect(world.apply({ type: 'mode', mode: 'compact' })).toBe(true);
+    drive(world, [[-4.4, 2.2]], () => world.disconnections > 0);
+    expect(world.disconnections).toBe(1);
+    expect(world.player[0]).toBeCloseTo(complexeRoom().spawn[0], 1);
+    expect(world.player[2]).toBeCloseTo(complexeRoom().spawn[2], 1);
+  });
+
+  it('joué : le conduit sans lumière de la pièce verte ressort dans l’accueil', () => {
+    const world = new World(complexeRoom());
+    world.placeRobot(-10.5, 1.6, 0);
+    expect(world.apply({ type: 'mode', mode: 'compact' })).toBe(true);
+    drive(world, [[-10.5, 3.3], [-6.4, 3.3]]);
+    expect(world.player[0]).toBeGreaterThan(-6.6);
+    expect(world.player[2]).toBeCloseTo(3.3, 1);
+    expect(world.disconnections).toBe(0);
   });
 
   it('joué : l’impasse du conduit du sas envoie R-01 dans le conduit de la salle de ZIA', () => {
