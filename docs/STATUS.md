@@ -8,6 +8,19 @@
 - Complexe (réponse 287) : l'escalier de l'accueil devient humain (l'humanoïde monte, le tank passe par la cage), mode humanoïde autorisé, rambardes qui suivent la pente ; budget PC modeste mesuré à l'export sans dépassement. Un placard y ferait 101 % (porte + panneaux), donc pas sur la carte.
 - Schéma v99 (v94 = AF-3, v95 = AF-4 ; v96 à v98 réservés aux plateformes et matériaux : migrations identité). Tests : `tests/slope-camera.test.ts`, `tests/floor-plan-stair-trims.test.ts`, `tests/maps.test.ts`, e2e `floor-plan-storeys`, `game-export`, `maps` en local ; jeu sous le plafond de 402 ko.
 
+## « Étage seul » : plus d'ombres ni de tracés de l'étage caché (2026-12-11, retour de greg)
+
+- Cacher des objets dans l'éditeur redessine les ombres (cartes d'ombre et taches douces sans les objets cachés).
+- « Étage seul » cache aussi les tracés des autres étages (câbles, tuyaux, bordures, veilleuses par la hauteur moyenne de leurs points ; lignes au sol = rez-de-chaussée).
+- Tests : `tests/storey-view.test.ts`, `tests/e2e/construire-etage-seul.spec.ts`.
+
+## Vignettes du catalogue sans l'atlas des affiches (2026-12-11, fil « Trouver le gel au chargement du Studio »)
+
+- Gel signalé par greg au chargement du Studio : non reproduit (main de 16 h et main de ce matin donnent les mêmes tâches longues, la même mémoire et 57 shaders) ; greg l'attribue à son PC.
+- Écart trouvé en mesurant : depuis AF-2 (PR 103), chaque vignette d'un texte, symbole ou papier du catalogue ajoutait une case à l'atlas `SharedDecals` du rendu des vignettes, qui renvoyait toute la page de 1024 px au GPU (≈ 4 Mo par vignette). `KitLibrary` prend `{ atlas: false }` : les vignettes (`thumbnails.ts`) dessinent chaque affichage dans sa petite texture. Vue du Lab inchangée.
+- Mesure (Complexe dans l'éditeur, 30 s, SwiftShader) : envois de 1024 px 33 → 24, données de textures envoyées 157 → 130 Mo ; 57 shaders.
+- Garde : `tests/e2e/affichages-atlas.spec.ts` « vignettes du catalogue » (rouge sans le correctif : 1024 reçu). Tests : typecheck, lint, `npm test` complet, `affichages-atlas`, `construire-catalogue`.
+
 ## Lot AF-4 : plaques murales, de porte et de bureau (2026-12-11, docs/77)
 
 - Schéma v95 (le numéro qui suit main au moment de fusionner) : `decal.support` = `plate` (plaque épaisse au mur ou sur une porte), `tent` (chevalet de bureau, deux faces écrites) ou `tilted` (plaque inclinée sur socle) ; réponse 243 : les deux plaques de bureau. Chevalet et plaque inclinée refusés à plat (orientation ±y). Migration identité.
