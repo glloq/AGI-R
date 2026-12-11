@@ -11,7 +11,8 @@ import { board, content, cue, demoRoom, piece, say, turnOn } from '../demos/demo
 import type { Pipe } from '../route-schema';
 import { withSprinklers } from '../sprinklers';
 import { createFormPiece, withFormChange } from '../forms';
-import { insertPrefab } from '../prefabs';
+import { insertPrefab, prefabLibrary } from '../prefabs';
+import { turnedPrefab } from '../door-prefabs';
 
 /** Ceiling height of the plan (m) and the raised floor of the server room. */
 const HEIGHT = 2.8;
@@ -537,10 +538,11 @@ export function complexeRoom(): Room {
   });
   // « Animer »: a faulty neon in the corridor, the alarm lamp of the boiler room (ambiances, docs/46 § 6.6).
   const preset = (id: string) => animationPresets.find(item => item.id === id)!;
-  // A catalogue assembly (lot OU-3): the low gate in a fence of « Portes prêtes », against the south
-  // wall of ZIA's room. A click chooses it whole: « Assemblage » in the inspector, the duration of
-  // its leaf, « Essayer » (OU-3b) and « Meshs ». Its back button, on the room's side, opens it 6 s.
-  const gated = insertPrefab(built, 'door-gate', [-4.45, UP, 3.6]);
+  // A catalogue assembly (lot OU-3): « Porte avec bloc et plaque de poids » (Assemblages ›
+  // Énigmes), turned to face the room, against the south wall of ZIA's room. A click chooses it
+  // whole: « Assemblage » in the inspector, the course and duration of its door, « Essayer »
+  // (OU-3b) and « Meshs ». The block pushed 50 cm south onto the plate lifts the door.
+  const gated = insertPrefab(built, 'weighted-gate', [-3.6, UP, 3.2], turnedPrefab(prefabLibrary['weighted-gate']!));
   const ambiances = setAmbiance(setAmbiance(gated, 'plan-lamp-couloir-2', preset('neon'), 'always'), 'plan-lamp-chaufferie-1', preset('emergency'), 'always');
   // The airlock door sounds heavier: a variant of the level on its opening and closing (SO-7).
   const airlock = { 'door-open': 'son-sas-hydraulique', 'door-close': 'son-sas-hydraulique' } as const;

@@ -177,23 +177,24 @@ describe('Complexe, carte crash test (étages, conduits, ZIA, tracés)', () => {
     for (const id of ['zia-ecran-vert', 'zia-ecran-bleu', 'zia-ecran-ambre', 'zia-convoyeur', 'zia-ascenseur']) expect(zia.members).toContain(id);
   });
 
-  it('a un assemblage du catalogue dans la salle de ZIA, gardé comme un tout et qui s’ouvre (OU-3)', () => {
+  it('a un assemblage du catalogue dans la salle de ZIA, gardé comme un tout et qui marche (OU-3)', () => {
     const room = complexeRoom();
-    const members = room.entities.filter(entity => entity.assembly === 'door-gate-1');
-    expect(members.map(entity => entity.id).sort()).toEqual(['back', 'door', 'front', 'left', 'open', 'right'].map(id => `door-gate-1-${id}`));
+    const members = room.entities.filter(entity => entity.assembly === 'weighted-gate-1');
+    expect(members.map(entity => entity.id).sort()).toEqual(['block', 'door', 'plate'].map(id => `weighted-gate-1-${id}`));
     for (const entity of members) expect(entity.position[1]).toBeGreaterThan(up);
     const zia = planRoomGroups(room)!.groups.find(group => group.id === 'zia')!;
-    expect(zia.members).toContain('door-gate-1-door');
-    // Its back button, on the room's side, opens the leaf.
-    const world = new World(room);
-    const back = room.entities.find(entity => entity.id === 'door-gate-1-back')!;
-    world.player[1] = up;
-    at(world, back.position[0], back.position[2] - 0.6, Math.PI);
+    expect(zia.members).toContain('weighted-gate-1-door');
+    // Turned to face the room: the door against the south wall, the block on the room's side.
+    const at = (id: string) => room.entities.find(entity => entity.id === `weighted-gate-1-${id}`)!.position;
+    expect(at('door')[2]).toBeGreaterThan(at('plate')[2]);
+    expect(at('block')[2]).toBeLessThan(at('plate')[2]);
+    const before = new World(room);
+    settle(before);
+    expect(before.active('weighted-gate-1-door')).toBe(false);
+    // The block set on the plate lifts the door.
+    const world = new World(roomSchema.parse({ ...room, entities: room.entities.map(entity => entity.id === 'weighted-gate-1-block' ? { ...entity, position: [at('plate')[0], entity.position[1], at('plate')[2]] } : entity) }));
     settle(world);
-    expect(world.active('door-gate-1-door')).toBe(false);
-    expect(world.interact('door-gate-1-back')).toBe(true);
-    settle(world, 0.2);
-    expect(world.active('door-gate-1-door')).toBe(true);
+    expect(world.active('weighted-gate-1-door')).toBe(true);
   });
 
   it('a des sprinklers générés depuis le tuyau vert, au rez-de-chaussée seulement, et les tracés électriques et peints', () => {
