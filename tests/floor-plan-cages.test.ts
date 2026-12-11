@@ -169,7 +169,7 @@ describe('cage d’escalier du tank (ES-3)', () => {
     expect(stopped.highest).toBeLessThan(0.5);
     expect(stopped.back).toBeLessThan(0.02);
   });
-  it('lacets : à l’étage, l’autre couloir a un sol, les murs montent au plafond, la sortie s’ouvre sur toute la largeur', () => {
+  it('lacets : à l’étage, l’autre couloir a un sol, un garde-corps de 1,5 m et un passage ouvert, la sortie s’ouvre sur toute la largeur', () => {
     const plan = twoStoreys({ steps: 'switchback', belt: true });
     const rise = storeyElevation(plan, 1);
     const shape = cageShape(plan.stairs[0]!, rise);
@@ -180,7 +180,16 @@ describe('cage d’escalier du tank (ES-3)', () => {
     expect(Math.max(shape.exit.width, shape.exit.depth)).toBeCloseTo(2 * CAGE.lane + CAGE.divider, 6);
     const entities = floorPlanEntities(plan);
     const walls = entities.find(item => item.id === 'plan-stairs-cage-murs')!;
-    expect(walls.position[1] + walls.size[1] / 2).toBeCloseTo(rise + (plan.rooms[1]!.height ?? plan.height), 4);
+    expect(walls.position[1] + walls.size[1] / 2).toBeCloseTo(rise + CAGE.guard, 4);
+    // An open way from that floor onto the storey: no wall box above the floor across it.
+    const passage = shape.passage!;
+    expect(Math.max(passage.width, passage.depth)).toBeCloseTo(CAGE.passage, 6);
+    const [x0, y0, z0] = [walls.position[0] - walls.size[0] / 2, walls.position[1] - walls.size[1] / 2, walls.position[2] - walls.size[2] / 2];
+    const across = walls.colliders!.map(item => ({
+      x: x0 + item.min[0] * walls.size[0], z: z0 + item.min[2] * walls.size[2], width: (item.max[0] - item.min[0]) * walls.size[0], depth: (item.max[2] - item.min[2]) * walls.size[2],
+      high: y0 + item.max[1] * walls.size[1],
+    })).filter(item => item.high > rise + 0.1 && (intersection(item, passage)?.width ?? 0) > 1e-3 && (intersection(item, passage)?.depth ?? 0) > 1e-3);
+    expect(across).toEqual([]);
     const landings = entities.find(item => item.id === 'plan-stairs-cage-paliers')!;
     expect(landings.colliders).toHaveLength(4);
     // A spiral keeps its rail of 1 m round the hole, without a floor.

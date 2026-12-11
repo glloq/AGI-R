@@ -12,7 +12,7 @@ import type { Entity, FloorPlan } from './room';
 
 const round = (value: number) => Math.round(value * 10000) / 10000;
 /** Width of the lane R-01 climbs in (it turns in place on a landing), of the walls and the divider. */
-export const CAGE = { lane: 0.6, wall: 0.08, divider: 0.1, slope: 0.5, landing: 0.1, rail: 1, belt: 0.6, headroom: 0.5 } as const;
+export const CAGE = { lane: 0.6, wall: 0.08, divider: 0.1, slope: 0.5, landing: 0.1, rail: 1, belt: 0.6, headroom: 0.5, guard: 1.5, passage: 1 } as const;
 
 export type CageKind = 'spiral' | 'switchback';
 type Stairs = FloorPlan['stairs'][number];
@@ -45,6 +45,8 @@ export interface CageShape {
    * the folded tank; the height of its top.
    */
   readonly deck?: { readonly rect: Rect; readonly top: number };
+  /** The opening of that floor onto the storey above, in the cage's outer wall (greg 2026-12-11: « passage ouvert »). */
+  readonly passage?: Rect;
 }
 
 /**
@@ -89,6 +91,7 @@ export function cageShape(stairs: Pick<Stairs, 'x' | 'z' | 'direction' | 'steps'
   let exit: Rect;
   let top: readonly [number, number];
   let deck: CageShape['deck'];
+  let passage: Rect | undefined;
   if (kind === 'spiral') {
     // Corners C0 (the way in), C1, C2, C3; flights along the four sides between them.
     const corners = [box(0, w, 0, w), box(A - w, A, 0, w), box(A - w, A, B - w, B), box(0, w, B - w, B)];
@@ -122,11 +125,18 @@ export function cageShape(stairs: Pick<Stairs, 'x' | 'z' | 'direction' | 'steps'
     top = centre(far ? toWorld(2 * t + A + 0.29, 2 * t + A + 0.3, b0, b1) : toWorld(-0.3, -0.29, b0, b1));
     // The other lane floored on the storey above, up to the landing of the way out.
     const [f0, f1] = lanes[count % 2]!;
-    if (count > 1 && step - CAGE.landing >= CAGE.headroom) deck = { rect: far ? box(0, A - w, f0, f1) : box(w, A, f0, f1), top: round(rise) };
+    if (count > 1 && step - CAGE.landing >= CAGE.headroom) {
+      const [d0, d1] = far ? [0, A - w] : [w, A];
+      deck = { rect: box(d0, d1, f0, f1), top: round(rise) };
+      // An open way from it onto the storey, in the middle of its outer wall.
+      const middle = (d0 + d1) / 2;
+      const half = Math.min(CAGE.passage, d1 - d0) / 2;
+      passage = f0 === 0 ? box(middle - half, middle + half, -t, 0) : box(middle - half, middle + half, B, B + t);
+    }
   }
   return {
     kind, rect: toWorld(0, A + 2 * t, -t, B + t), inside: box(0, A, 0, B), flights, landings, core,
-    entrance: toWorld(0, t, 0, w), exit, top, ...(deck ? { deck } : {}),
+    entrance: toWorld(0, t, 0, w), exit, top, ...(deck ? { deck } : {}), ...(passage ? { passage } : {}),
   };
 }
 
@@ -170,7 +180,7 @@ function frame(shape: CageShape, bottom: number, rise: number, wall: number): Bo
   const cut = (opening: Rect) => subtractAll(ring, [opening]).filter(item => item.width > 1e-3 && item.depth > 1e-3);
   const high = bottom + rise + wall;
   const lower = cut(shape.entrance);
-  const upper = cut(shape.exit);
+  const upper = shape.passage ? subtractAll(cut(shape.exit), [shape.passage]).filter(item => item.width > 1e-3 && item.depth > 1e-3) : cut(shape.exit);
   const parts: Box[] = [];
   for (const rect of lower) {
     if (upper.some(other => same(other, rect))) parts.push({ rect, low: bottom, high });
@@ -186,7 +196,7 @@ function frame(shape: CageShape, bottom: number, rise: number, wall: number): Bo
  * open underneath), landings, core or divider, its walls on the storey below (up through the slab)
  * and a rail of walls round its hole on the storey above, each with its opening.
  */
-export function cageEntities(stairs: Pick<Stairs, 'id' | 'x' | 'z' | 'direction' | 'steps' | 'turns' | 'hand' | 'belt'>, bottom: number, rise: number, finish: Finish = CAGE_METAL, above: number = CAGE.rail): Entity[] {
+export function cageEntities(stairs: Pick<Stairs, 'id' | 'x' | 'z' | 'direction' | 'steps' | 'turns' | 'hand' | 'belt'>, bottom: number, rise: number, finish: Finish = CAGE_METAL): Entity[] {
   const shape = cageShape(stairs, rise);
   const id = `plan-stairs-${stairs.id}`;
   const label = shape.kind === 'spiral' ? 'Cage en spirale' : 'Cage en lacets';
@@ -207,9 +217,9 @@ export function cageEntities(stairs: Pick<Stairs, 'id' | 'x' | 'z' | 'direction'
   for (let from = 0; from < landings.length; from += 12) {
     entities.push(boxes(`${id}-paliers${from ? `-${from / 12 + 1}` : ''}`, `Paliers · ${label} ${stairs.id}`, finish, landings.slice(from, from + 12)));
   }
-  // A switchback closed on the storey above (greg 2026-12-11): its walls up to `above` (the
-  // ceiling there), a small room round the floored lane; a spiral keeps a rail round its hole.
-  entities.push(boxes(`${id}-murs`, `Murs · ${label} ${stairs.id}`, finish, frame(shape, bottom, rise, shape.deck ? Math.max(CAGE.rail, above) : CAGE.rail)));
+  // A switchback with a floored lane on the storey above (greg 2026-12-11): a guard of 1.5 m round
+  // it, open onto the storey; a spiral keeps a rail of 1 m round its hole.
+  entities.push(boxes(`${id}-murs`, `Murs · ${label} ${stairs.id}`, finish, frame(shape, bottom, rise, shape.deck ? CAGE.guard : CAGE.rail)));
   // Its inside, a zone where R-01 folds up when the level allows it (ES-4: E in front of the way in).
   entities.push({
     id: `${id}-zone`, label: `Volume · ${label} ${stairs.id}`, structure: 'trigger', solid: false, color: '#9be15d', mechanism: { type: 'zone', fold: true },
