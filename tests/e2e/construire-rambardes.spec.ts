@@ -20,8 +20,8 @@ test('rambardes en images : modèles dessinés, style changé sur place, rail an
   const view = page.locator('canvas[data-robot-model]');
   await expect(view).toHaveAttribute('data-tubes', '828');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('button', { name: 'Tracés' }).click();
-  await left.locator('[data-route-tool="barrier"]').click();
+  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator('[data-tool-tile="barrier"]').click();
 
   // Every model is a drawing: 9 railings, 4 cords, 3 handrails and the bumper rail.
   const models = left.locator('[data-route-presets] [data-catalog-route^="barrier:"]');
