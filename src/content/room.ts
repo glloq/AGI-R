@@ -21,6 +21,7 @@ import { routeClip, routeLength } from './route-clips';
 import { meshIssues, meshSchema } from './mesh-config';
 import { physicsIssues, physicsSchema } from './physics-materials';
 import { terminalScenariosSchema, terminalsSchema, validateTerminals } from './terminals';
+import { MIGRATION_ORDER, SCHEMA_BASE_VERSION } from './schema-version';
 
 /** Font families of a text display: system fonts only, nothing downloaded (v94 adds `condensed` and `hand`). */
 export const TEXT_FONTS = ['sans', 'serif', 'mono', 'condensed', 'hand'] as const;
@@ -624,7 +625,8 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 280, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 99;
+/** v98, then one per real conversion of `schema-version.ts`, numbered when its branch merges (docs/80 MD-4). */
+export const ROOM_SCHEMA_VERSION = SCHEMA_BASE_VERSION + MIGRATION_ORDER.length;
 /** Points of a moving platform's route after its own place (v93, lot P-2). */
 export const ROUTE_POINTS = 6;
 /** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */

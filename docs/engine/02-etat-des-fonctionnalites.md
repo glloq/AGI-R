@@ -87,7 +87,7 @@ Mesures de la branche, sur 97 assets aux dimensions de référence : 11 144 → 
 | `CommandBus` validant les actions du joueur | Partiellement implémentée | Enregistre **une** commande (`interact`). Les 15 autres types d’action (16 dans `WorldAction`) passent par une chaîne de `if` dans `World.perform` (`runtime/world.ts:435`). Les actions sont bien validées par schéma (`world-snapshot.ts`) et rejouables |
 | `PluginRegistry`, `ComponentDefinition` (docs/02) | Documentée uniquement | `Registry` de `core/bus.ts` ne sert qu'au `CommandBus`. `tests/components.test.ts` teste des mécanismes, pas un contrat de composant. Les registres réels sont des tables typées (`mechanismTraits`, `ports`, `operators`) |
 | Ordonnanceur de tâches commun (type, priorité, catégorie fonctionnel/informatif/décoratif) | Absente | Trois mécanismes séparés : `EngineClock`, `LoadQueue`, `loadingSlot`/`nextPaint` |
-| Simulation sans Three.js ni DOM | Implémentée et testée | `core`, `content`, `runtime` n'importent ni `three` ni `rendering` ([graphe](data/import-graph.md)). Une seule frontière franchie : `content/hierarchy.ts → runtime/collision-bodies.ts` |
+| Simulation sans Three.js ni DOM | Implémentée et testée | `core`, `content`, `runtime` n'importent ni `three` ni `rendering` (graphe : `npm run audit:imports`). Une seule frontière franchie : `content/hierarchy.ts → runtime/collision-bodies.ts` |
 
 ### 2.2 Monde, physique, robot
 
@@ -225,7 +225,7 @@ Mesures de la branche, sur 97 assets aux dimensions de référence : 11 144 → 
 | Onglet « Moteur & performances » | Absente | — |
 | Importateur de modèles (aperçu, budgets, pièces mobiles, réimport) | Implémentée et testée | `apps/model-dialog.ts` |
 | Éditeur d'assemblages : pivots, colliders, proxys d'ombre, LOD, images clés | Partiellement implémentée | Pivots et glissières lus du GLB ; aucun assemblage ni image clé dans le Lab |
-| Studio 2D sans Three.js | Implémentée et testée | 34 modules atteints, `three` non atteint ([graphe](data/import-graph.md)) ; 73 Ko gzip |
+| Studio 2D sans Three.js | Implémentée et testée | 34 modules atteints, `three` non atteint (graphe : `npm run audit:imports`) ; 73 Ko gzip |
 | Outils d'édition hors du bundle Player | Implémentée et testée | `apps/play.ts` n'atteint pas `lab-editing.ts`. **Réserve** : `session.ts` porte les crochets d'édition (`edit`, gizmo, découpe) dans le chemin du Player (~4 Ko gzip, docs/32 § 9.2) |
 | Calques de débogage du Lab | Implémentée et testée | `rendering/debug-layers.ts`, chargé à la première case cochée |
 | Diagnostics par attributs `data-*` | Redondante en partie | Sert aux tests et au Lab, mais écrit aussi en jeu, à chaque image |
@@ -313,7 +313,7 @@ Les quatre décisions de l'ADR 0045 (budget complet, ombre de la lampe dans le n
 | Préchauffage progressif selon les besoins | `view.ts:1221`, `content/level-needs.ts` | Gel max après « prêt » 317 → 67 ms ; 114 → ~58 programmes sans optique |
 | Écran de chargement peint avant le travail lourd | `loading/browser.ts` (`nextPaint`) | Plus longue image figée 1 817 → 917 ms |
 | Vignettes à la demande | `apps/studio-catalog.ts` | −600 ms sur le chemin critique à 4 Mbit/s |
-| Outils d'édition, calques, panneaux, protocole en import dynamique | 125 imports dynamiques ([graphe](data/import-graph.md)) | Vitrine 371 → 310 Ko gzip ; plan 2D 211 → 73 Ko |
+| Outils d'édition, calques, panneaux, protocole en import dynamique | 125 imports dynamiques (graphe : `npm run audit:imports`) | Vitrine 371 → 310 Ko gzip ; plan 2D 211 → 73 Ko |
 | Robot low poly procédural par défaut, GLB sur demande | `rendering/robot-loading.ts` | 250 Ko non téléchargés |
 | File de chargement bornée et annulable | `core/load-queue.ts` | Testée ; un seul client |
 | Sons synthétisés | `audio/sound-player.ts` | 0 octet téléchargé |

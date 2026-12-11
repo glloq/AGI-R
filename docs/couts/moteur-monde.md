@@ -1,0 +1,7 @@
+# Moteur : monde, signaux, réactions
+
+- **Contenu** : `src/runtime` hors robot et physique (`world.ts`, signaux, réactions, optique, parcours).
+- **Mesuré** (2026-12-11, 3e2c1fa) : 49,2 ko gz initiaux ; `world.ts` seul 24,6 ko, `reactions.ts` 4,2, `robot-mood.ts` 4,1, `optics/photo-path.ts` 2,6. Coût par image : scène de physique en conduite 25 972 octets alloués par pas (OP-4, `bench:alloc`).
+- **Déjà fait (ne pas refaire)** : OP-1 (familles, terminaux à la demande, −7,7 ko) ; OP-6 (moteur des animations à la demande, −7,8 ko) ; famille `blocks` à la demande (ADR 0151) ; OP-8 (lumière sans effet sautée : +9 % d'images/s sur Complexe Normal).
+- **Pistes restantes** : OP-3, famille optique et photo à la demande (~8 ko pour une visite sans optique, moyen : `world.ts` l'appelle à chaque pas) ; découper `world.ts` par familles (plateformes, pièges, ascenseurs) chargées selon les besoins du niveau.
+- **Revu le** : 2026-12-10.

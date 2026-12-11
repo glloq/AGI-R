@@ -10,7 +10,7 @@ test('écran de ZIA : posé depuis le rail, teinte réglée, son visage dans la 
   await openTestRoom(page, fixtureRoom('salles/haut-parleurs'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('button', { name: 'Tracés' }).click();
+  await left.getByRole('tab', { name: 'Outils' }).click();
   await left.getByRole('button', { name: 'Écrans et machines', exact: true }).click();
   const side = left.locator('[data-equipment-side]');
   await side.locator('[data-equipment-model="zia:monitor"]').click();

@@ -36,7 +36,12 @@ test('Lab : classes à la place de :has(), onglets de gauche au clavier, profil 
   await expect(page.locator('[data-left-catalog]')).toBeHidden();
   // Buttons of the tree rows (lock, eye) are built on demand: they carry the class too.
   expect(await forgotten()).toEqual([]);
+  // « Outils » is the first tab (lot OU-1): Home goes there, the arrow back to the catalogue.
   await page.keyboard.press('Home');
+  const tools = page.getByRole('tab', { name: 'Outils' });
+  await expect(tools).toBeFocused();
+  await expect(page.locator('[data-left-tools]')).toBeVisible();
+  await page.keyboard.press('ArrowRight');
   await expect(catalogue).toBeFocused();
   await expect(catalogue).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('[data-left-catalog]')).toBeVisible();

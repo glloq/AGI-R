@@ -1,9 +1,32 @@
 # État du prototype AGI-R
 
-## Lot HJ-5 : la capsule parle à Automatiser (2026-12-11, réponse 344)
+> Depuis le lot MD-2 (2026-12-11, docs/80), chaque lot écrit son compte rendu dans son propre fichier de [`docs/status/`](status/README.md) (`AAAA-MM-JJ-<lot>.md`). Ce journal-ci s'arrête là.
 
-- Deux déclencheurs de réaction sur une capsule : « commence à recharger R-01 » (au premier instant d'une recharge) et « a rechargé R-01 (batterie pleine) » (quand la batterie atteint sa capacité sur ses contacts). Schéma v99 : `when[] { on: 'capsule', entity, event: 'charging' | 'charged' }`, refusé s'il ne nomme pas une capsule ; migration identité `toV99`. Proposés dans la liste « Ce qui arrive » de la capsule (Automatiser), lus en phrase.
-- Moteur : `World.stepCapsules` publie l'événement, `ReactionRunner.capsule()` le range avec les objets actionnés du pas (aucun signal ni état de plus).
+## Lot MD-1 : fusions sans conflits, premières règles (2026-12-11, docs/80, réponses 350-361 « ok partout »)
+
+- `.gitattributes` : `docs/STATUS.md merge=union` (une fusion locale de main garde les deux sections de tête au lieu d'un conflit).
+- `docs/engine/data/import-graph.{json,md}` sortis du dépôt (`.gitignore`) : `npm run audit:imports` les écrit à la demande, `import-graph.mjs --check` (test d'architecture) ne les lit pas. Liens des docs moteur remplacés par la commande.
+- `tests/doc-numbers.test.ts` : pas de numéro en double dans `docs/`, `docs/adr/`, `docs/engine/` (38 et 61 déjà doublés, tolérés).
+- AGENTS.md, partie « Travail en parallèle sans conflits » : numéros réservés par le coordinateur, plus de montée de version du schéma pour un champ optionnel, fusion de main chaque matin en local.
+- **Tests** : typecheck, lint, `npm test` complet (313 fichiers, 3 889 réussis, 2 ignorés). Aucun code du jeu ni du Lab touché : pas de suite navigateur.
+
+## Lot OU-2 : « En mouvement » dans le Catalogue (2026-12-11, réponse 305)
+
+- Troisième partie du Catalogue, après Objets et Assemblages : tout ce qui bouge une fois placé, seul ou sur commande, lu dans les mécanismes que crée chaque entrée (`content/moving-catalog.ts`, aucune liste tenue à la main). Sections : Portes, trappes et coulisses (26) ; Portes prêtes (assemblages) (20) ; Ascenseurs et plateformes ; Machines et bras (convoyeur, cellule robotisée). Les énigmes de porte et l'optique restent dans « Assemblages » seulement (leur porte est le prix d'une logique).
+- Les entrées restent aussi dans leurs familles. Studio seulement, aucun coût pour le jeu.
+- Tests : `tests/moving-catalog.test.ts` (sections, exclusions, entrées du catalogue une seule fois), navigateur `construire-catalogue` (partie ouverte, ascenseur visible) ; `npm test` complet vert.
+- Suite : OU-3 (réponse 305 et sa précision) : un assemblage, animé ou non, choisi d'un bloc dans la vue, curseurs de ses actions dans l'inspecteur, bouton « Éditer dans Meshs ».
+
+## Lot OU-1 : onglet « Outils » à côté du Catalogue (2026-12-11)
+
+Demande de greg (2026-12-11) ; maquette /mnt/project-files/outils-catalogue/maquette-outils-catalogue.png ; réponses 300 à 307.
+
+- Colonne de gauche de Construire : **Outils | Catalogue | Arborescence**. Outils s'ouvre au premier lancement, puis l'onglet que l'auteur a choisi en dernier (`agi-r-studio-left-tab`, seulement sur un clic ou les flèches de l'auteur, jamais quand un atelier change d'onglet).
+- Accueil d'Outils : tuiles nommées par groupe (`TOOL_GROUPS` dans `apps/route-tool.ts`) : Tracer (marquage, électrique, tuyaux, bordures et rambardes, balisage), Afficher (affiches et papiers, écrans et machines), Sons et surveillance (haut-parleurs, caméras, ambiances sonores « bientôt »), Parcours (plateformes, industrie), Interaction et logique (objets et socles, mini-jeux « bientôt »). Une tuile ouvre le panneau de l'outil (le rail TR-11, rangé dans les mêmes groupes, ses modèles, la liste de la salle) ; « ← Tous les outils » revient aux tuiles. Touche T : bascule sur Outils, panneau ouvert.
+- Catalogue : deux parties, Objets et Assemblages ; tous ses objets restent (réponse 303).
+- Studio seulement, aucun changement de schéma, aucun coût pour le jeu. Code : `apps/tools-tab.ts`, `apps/route-tool.ts`, `apps/studio-shell.ts`, `apps/studio-catalog.ts`.
+- Tests : `npm test` complet vert ; navigateur ciblé : nouveau `outils-onglet.spec.ts` (premier lancement depuis un stockage vide), `construire-catalogue`, `construire-equipements`, `construire-marquage-murs`, `construire-traces(-edition)`, `construire-bordures`, `construire-rambardes`, `construire-electrique`, `construire-sprinklers`, `construire-plateforme`, `zia-ecrans`, `interface`, `animation-editor`, `studio-header` (41 verts). La suite démarre sur le Catalogue (`storageState` de `playwright.config.ts`). Suite complète sur la CI.
+- Suite : OU-3 assemblage choisi d'un bloc (animé ou non), curseurs de ses actions dans l'inspecteur, bouton « Éditer dans Meshs » (réponse 305 et sa précision).
 
 ## Lots HJ-1 et HJ-2 : lampe à boost et HUD du joueur (2026-12-11, docs/79)
 
@@ -15,12 +38,14 @@
 - Budget du jeu : 404,5 ko mesurés, plafond 402 → 405 ko (tools/bundle-budget.mjs).
 - Tests : `npm test` complet vert ; `tests/robot-body.test.ts` (boost, surchauffe, refroidissement, sauvegarde), `tests/player-corner.test.ts` (aide) ; navigateur `lampe-puissance.spec.ts` (réécrit), `hud-joueur.spec.ts` (nouveau).
 
+
 ## Complexe rafraîchie : étage haut, petites pièces, conduits sans lumière, tapis à l'approche (2026-12-11, point 308 de greg)
 
 - Schéma v98 (v96 = P-2b, v97 = P-3 sur main) : `conveyor.approach` (m), le convoyeur ne tourne que quand R-01 est à cette distance de sa boîte et ralentit jusqu'à l'arrêt après son passage (`runtime/animation/conveyors.ts`, `near` dans world.ts) ; champ « Démarre à l'approche » de l'inspecteur. Les volées à tapis des cages du tank (ES-5) le prennent à 1,5 m (`CAGE.approach`). Mode de lumière `green` (« Verte », néons, #5dff8a, teinte d'ambiance verte), dans la liste du plan d'étage. Migrations identité.
 - Réponse 320 de greg : un étage peut générer 150 éléments de structure (`MAX_STRUCTURE`, 110 avant ; la limite d'une salle est 280 objets).
 - Complexe : à l'ouest de l'accueil, une petite pièce sombre (noir complet, porte coulissante qui s'ouvre seule) et une petite pièce verte (arche). Le conduit de l'accueil devient le piège : impasse à trou dans le noir, « déconnexion » qui renvoie R-01 au départ (PL-21) ; l'ancienne téléportation vers la réserve est retirée (le conduit du mur sud y mène toujours). Nouveau conduit sans lumière de la pièce verte vers l'accueil. La salle de ZIA passe en néons (éclairée) et à 4,5 m sous plafond. Une seule lampe à l'accueil : le couloir, qui la voit, reste à 100 % du budget « PC modeste » (mesuré dans le moniteur : 100 %, lampes en direct 6/6 ; sans ce retrait, 101 objets dessinés sur 100). Grandes affiches de l'accueil : 100 % au mur est (prises déplacées au nord du même mur), 50 % au mur ouest entre les arches.
 - Tests : typecheck, lint, `npm test` complet vert (3 875) ; `tests/maps.test.ts` (pièces et lumières, tapis à l'approche joué, piège joué, conduit vert joué), `floor-plan-duct-edits`, `face-gestures`, `floor-lines` ; navigateur ciblé : `maps.spec.ts` (nouveau parcours accueil → pièce verte → conduit → accueil), `floor-plan-duct-edits.spec.ts`, `game-export.spec.ts`, `resource-monitor.spec.ts`. Budget du jeu : 402,8 ko sur 403 après la fusion de P-2b. Suite complète : CI (workflow manuel), verte avant la réponse 320 ; relancée après.
+
 
 ## Lot P-3 : pièges et trou noir (2026-12-11, docs/73, réponses 131 et 133)
 
@@ -32,6 +57,7 @@
 - Budget du jeu : 403,7 ko, plafond 403 → 404 ko.
 - **Tests** : unitaires `trap.test.ts` (clip, refus du schéma, effondrement puis reprise et retour de la dalle, déconnexion, signal et sauvegarde), `maps` (partie jouée : dalle effondrée, chute, reprise, dalle sur interrupteur) ; suite unitaire entière (3 879) ; navigateur `construire-plateforme` (4 tests, dont la fiche Piège et la carte Trou noir).
 
+
 ## Lot P-2b : points en 3D, vitesse et attente par point, objets emportés (2026-12-11, réponses 210–212)
 
 - Points tirés dans la vue : un rond bleu numéroté sur chaque point de la plateforme choisie ; on le tire au sol (hauteur gardée), Maj pour le monter ou le descendre (plan vertical face à la caméra), au pas de la grille ; le trajet suit pendant le geste, un seul pas d'annulation au relâcher (`session.edit.routeHandles`, `grabRoutePoint` dans sandbox-editor).
@@ -41,11 +67,13 @@
 - Budget du jeu : 402,5 ko après fusion de main (AF-3, AF-4), plafond 402 → 403 ko.
 - **Tests** : unitaires `route.test.ts` (temps du clip par point, refus de trop de réglages, carton et objet emportés), `maps` (partie jouée : pause, cône) ; suite unitaire entière (3 867) ; navigateur `construire-plateforme` (poignées tirées au sol et avec Maj, vitesse et attente par point). Suite navigateur complète sur la CI avant fusion.
 
+
 ## Lot ES-6 : cage du tank à tapis en pentes, fermée à l'étage (2026-12-11, retour de greg, docs/74 § 6)
 
 - Volées à tapis = rampes (60 cm/m permis sous un convoyeur) ; tapis arrêté : le tank monte un peu puis glisse en arrière (`STOPPED_BELT`).
 - Lacets : sol sur le couloir libre à l'étage (`deck`), garde-corps de 1,5 m avec passage ouvert de 1 m (réponses 280-281), sortie sur toute la largeur. Complexe : la cage de l'accueil en profite (budget PC modeste inchangé).
 - Tests : `tests/floor-plan-cages.test.ts` (montée portée, glissade tapis arrêtés, sol et murs à l'étage).
+
 
 ## « Étage seul » : plus d'ombres ni de tracés de l'étage caché (2026-12-11, retour de greg)
 

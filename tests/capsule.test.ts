@@ -125,7 +125,7 @@ test('recharge sur les contacts, à l’arrêt, prise sur la réserve ; interrom
   expect(world.body.charge! + world.capsules.state('capsule-depart')!.reserve).toBeLessThanOrEqual(before + 1e-9);
 });
 
-test('Automatiser entend la capsule : « commence à recharger R-01 » puis « batterie pleine » (v99, réponse 344)', () => {
+test('Automatiser entend la capsule : « commence à recharger R-01 » puis « batterie pleine » (réponse 344)', () => {
   const room = capsuleLabRoom();
   const counter = (id: string) => ({ id, label: id, kind: 'counter' as const, max: 99 });
   const parsed = roomSchema.parse({

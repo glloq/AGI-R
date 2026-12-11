@@ -20,8 +20,8 @@ test('Marquage : bande peinte posée sur un mur, changée en flèches, sans boî
   const view = page.locator('canvas[data-robot-model]');
   await expect(view).toHaveAttribute('data-tubes', '828');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('button', { name: 'Tracés' }).click();
-  await left.locator('[data-route-tool="marking"]').click();
+  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator('[data-tool-tile="marking"]').click();
   for (const id of ['bande-murale', 'bande-hachuree-murale', 'fleches-murales', 'bande-plafond']) await expect(left.locator(`[data-catalog-route="barrier:${id}"]`)).toBeVisible();
   const tubes = async () => Number(await view.getAttribute('data-tubes'));
 
@@ -53,14 +53,15 @@ test('Tracés : « Tracé libre » lance l’outil de la famille montrée sans c
   const view = page.locator('canvas[data-robot-model]');
   await expect(view).toHaveAttribute('data-tubes', '828');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('button', { name: 'Tracés' }).click();
+  await left.getByRole('tab', { name: 'Outils' }).click();
   await left.getByRole('button', { name: 'Tuyaux' }).click();
   await expect(left.locator('[data-route-family]')).toHaveText('Tuyaux');
   // The pipes of the room first, then the others; the families to come greyed in the same rail.
   await expect(left.locator('[data-route-list-group="same"]')).toHaveText(/^Tuyaux \([1-9]\d*\)$/);
   await expect(left.locator('[data-route-list-group="others"]')).toHaveText(/^Autres tracés \(\d+\)$/);
   await expect(left.locator('[data-route-list-group="same"] + li [data-route-item="sud-1"], [data-route-list-group="same"] ~ li [data-route-item="sud-1"]').first()).toBeVisible();
-  await expect(left.locator('[data-route-soon]')).toHaveCount(0);
+  // The tools to come (lot OU-1): ambient sounds and mini-games, greyed.
+  await expect(left.locator('[data-route-soon]')).toHaveCount(2);
   await expect(left.locator('[data-route-equipment]')).toHaveCount(7);
   for (const button of await left.locator('[data-route-soon]').all()) await expect(button).toBeDisabled();
   const window = page.locator('[data-window="routes"]');

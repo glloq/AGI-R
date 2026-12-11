@@ -724,7 +724,7 @@ export class World {
           this.body.charge = Math.min(battery.capacity, this.body.charge + amount);
           if (Math.ceil(this.body.level * 100) !== percent) this.changes++;
           this.charging = entity.id;
-          // v99 (HJ-5): the reactions hear the capsule start, and fill the battery.
+          // HJ-5: the reactions hear the capsule start, and fill the battery.
           if (previous !== entity.id) this.reactions?.capsule(entity.id, 'charging');
           if (this.body.charge >= battery.capacity - 1e-9) this.reactions?.capsule(entity.id, 'charged');
         }
