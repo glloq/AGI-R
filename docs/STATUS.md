@@ -1,12 +1,14 @@
 # État du prototype AGI-R
 
-## Lot OU-3 : un assemblage posé reste un assemblage (2026-12-11, réponses 305, 309 à 312)
+> Depuis le lot MD-2 (2026-12-11, docs/80), chaque lot écrit son compte rendu dans son propre fichier de [`docs/status/`](status/README.md) (`AAAA-MM-JJ-<lot>.md`). Ce journal-ci s'arrête là.
 
-- Schéma v99 : `assembly` d'une entité = l'assemblage du catalogue posé avec elle (`door-office-1`), mis par `insertPrefab` sur toutes ses pièces, enfants compris. Studio seulement : le moteur l'ignore. Migration identité ; les anciens niveaux ne sont pas reconnus (réponse 312 : on repose ou on adapte).
-- Vue : un clic (Sélection ou Déplacer) sur une pièce choisit tout l'assemblage, la pièce cliquée active ; un second clic dans la foulée (double-clic) la choisit seule. L'arborescence choisit toujours une pièce seule.
-- Inspecteur, panneau « Assemblage » (`apps/assembly-panel.ts`) quand tout l'assemblage est choisi : son nom, l'action de chaque pièce qui bouge avec ses curseurs pour cet objet (porte : course si elle coulisse, durée ; coulisse : course ; ascenseur : hauteur, vitesse ; convoyeur : vitesse ; pièces Meshs : réglées dans leur modèle), un bouton « Meshs › » par pièce, la liste des pièces pour en choisir une. Un curseur lâché = une étape d'annulation. Aucune conversion : le moteur bouge les pièces comme avant (réponse 311).
-- Tests : `tests/assembly-panel.test.ts`, navigateur `construire-assemblage.spec.ts` ; `npm test` complet vert.
-- Reste (OU-3b) : curseur « essayer » qui montre le mouvement dans la vue sans lancer le jeu (réponse 310).
+## Lot MD-1 : fusions sans conflits, premières règles (2026-12-11, docs/80, réponses 350-361 « ok partout »)
+
+- `.gitattributes` : `docs/STATUS.md merge=union` (une fusion locale de main garde les deux sections de tête au lieu d'un conflit).
+- `docs/engine/data/import-graph.{json,md}` sortis du dépôt (`.gitignore`) : `npm run audit:imports` les écrit à la demande, `import-graph.mjs --check` (test d'architecture) ne les lit pas. Liens des docs moteur remplacés par la commande.
+- `tests/doc-numbers.test.ts` : pas de numéro en double dans `docs/`, `docs/adr/`, `docs/engine/` (38 et 61 déjà doublés, tolérés).
+- AGENTS.md, partie « Travail en parallèle sans conflits » : numéros réservés par le coordinateur, plus de montée de version du schéma pour un champ optionnel, fusion de main chaque matin en local.
+- **Tests** : typecheck, lint, `npm test` complet (313 fichiers, 3 889 réussis, 2 ignorés). Aucun code du jeu ni du Lab touché : pas de suite navigateur.
 
 ## Lot OU-2 : « En mouvement » dans le Catalogue (2026-12-11, réponse 305)
 
@@ -59,7 +61,7 @@ Demande de greg (2026-12-11) ; maquette /mnt/project-files/outils-catalogue/maqu
 ## Lot P-2b : points en 3D, vitesse et attente par point, objets emportés (2026-12-11, réponses 210–212)
 
 - Points tirés dans la vue : un rond bleu numéroté sur chaque point de la plateforme choisie ; on le tire au sol (hauteur gardée), Maj pour le monter ou le descendre (plan vertical face à la caméra), au pas de la grille ; le trajet suit pendant le geste, un seul pas d'annulation au relâcher (`session.edit.routeHandles`, `grabRoutePoint` dans sandbox-editor).
-- Fiche « Mouvement » : sous chaque point, sa vitesse pour y aller et son attente sur place (vides : vitesse par défaut, aucune attente en route, attente au départ au dernier point). Schéma v99 : `route.legs[]` {speed?, wait?} alignés sur `points` ; migration identité `toV96`. Le clip passe ces attentes (aussi en « sur signal » et « R-01 dessus », sauf aux bouts).
+- Fiche « Mouvement » : sous chaque point, sa vitesse pour y aller et son attente sur place (vides : vitesse par défaut, aucune attente en route, attente au départ au dernier point). Schéma v96 : `route.legs[]` {speed?, wait?} alignés sur `points` ; migration identité `toV96`. Le clip passe ces attentes (aussi en « sur signal » et « R-01 dessus », sauf aux bouts).
 - Objets posés : ce qui est posé sur la plateforme (lien parent du Studio, posé dessus) voyage avec elle, ce qui est posé sur eux aussi (`carriedByRoutes`) : place et boîtes de collision suivent dans le moteur, l'image suit déjà par le lien parent. Pas une caisse à pousser (sa physique à elle) ni un objet repris par la pince.
 - Complexe : la plateforme mobile de la salle de ZIA marque 1 s au premier point, monte au second à 30 cm/s, et emporte un cône posé dessus (non solide).
 - Budget du jeu : 402,5 ko après fusion de main (AF-3, AF-4), plafond 402 → 403 ko.
