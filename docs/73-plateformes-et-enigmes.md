@@ -69,5 +69,5 @@ Questions de retour (plage 210–219 à confirmer par le coordinateur) :
 - Un objet posé sur la plateforme (caisse à prendre, objet) doit-il voyager avec elle ?
 - Vitesse par défaut 0,6 m/s et attente 1,5 s : bonnes valeurs ?
 
-Réponses de greg (2026-12-11, 12 h 04) : 210 oui, des points 3D, vitesse et attente réglées entre et sur chaque point dans l'inspecteur ; 211 oui, les objets posés voyagent avec elle ; 212 oui, modifiables dans l'inspecteur. Fait en P-2b (schéma v95).
+Réponses de greg (2026-12-11, 12 h 04) : 210 oui, des points 3D, vitesse et attente réglées entre et sur chaque point dans l'inspecteur ; 211 oui, les objets posés voyagent avec elle ; 212 oui, modifiables dans l'inspecteur. Fait en P-2b (schéma v96).
 

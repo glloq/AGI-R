@@ -2,7 +2,7 @@
 
 Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers source (pas de la documentation). Ne pas modifier à la main.
 
-- 578 modules TypeScript, 140037 lignes.
+- 578 modules TypeScript, 140155 lignes.
 - Arêtes entre modules : 1826 statiques, 168 dynamiques (`import()`), 595 de types seuls (effacées au build).
 - Cycles d’imports statiques : **0**.
 - Frontières de couches franchies : **0**.
@@ -12,14 +12,14 @@ Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers so
 ```mermaid
 flowchart LR
   racine["(racine)<br/>2 modules · 89 lignes"]
-  apps["apps<br/>167 modules · 50872 lignes"]
+  apps["apps<br/>167 modules · 50876 lignes"]
   audio["audio<br/>6 modules · 382 lignes"]
-  content["content<br/>181 modules · 36620 lignes"]
+  content["content<br/>181 modules · 36657 lignes"]
   core["core<br/>11 modules · 1186 lignes"]
   geometry["geometry<br/>14 modules · 4073 lignes"]
   loading["loading<br/>20 modules · 1102 lignes"]
-  rendering["rendering<br/>112 modules · 29860 lignes"]
-  runtime["runtime<br/>65 modules · 15853 lignes"]
+  rendering["rendering<br/>112 modules · 29934 lignes"]
+  runtime["runtime<br/>65 modules · 15856 lignes"]
   racine -->|1 · 7 dyn.| apps
   racine -->|4 · 1 dyn.| loading
   apps -->|11 · 1 types| audio
@@ -75,12 +75,12 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 
 | Entrée | Fichier | Modules | Lignes | Atteint three |
 |---|---|---|---|---|
-| game | `game.ts` | 200 | 37502 | oui |
-| player | `apps/play.ts` | 204 | 41046 | oui |
-| lab | `apps/lab.ts` | 215 | 43477 | oui |
-| studio2d | `apps/studio.ts` | 88 | 18502 | oui |
-| benchmark | `apps/benchmark.ts` | 184 | 36119 | oui |
-| session | `apps/session.ts` | 180 | 35530 | oui |
+| game | `game.ts` | 200 | 37587 | oui |
+| player | `apps/play.ts` | 204 | 41131 | oui |
+| lab | `apps/lab.ts` | 215 | 43568 | oui |
+| studio2d | `apps/studio.ts` | 88 | 18534 | oui |
+| benchmark | `apps/benchmark.ts` | 184 | 36204 | oui |
+| session | `apps/session.ts` | 180 | 35615 | oui |
 | boot | `main.ts` | 6 | 408 | non |
 
 ## Modules les plus gros
@@ -96,7 +96,7 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | `apps/automation-editor/reactions-panel.ts` | 1667 | 24 | 1 |
 | `apps/object-panel.ts` | 1612 | 31 | 1 |
 | `apps/animation-editor/index.ts` | 1596 | 32 | 1 |
-| `content/room.ts` | 1567 | 22 | 55 |
+| `content/room.ts` | 1578 | 22 | 55 |
 | `content/floor-plan.ts` | 1504 | 7 | 17 |
 | `runtime/terminal-engine.ts` | 1361 | 3 | 2 |
 | `content/floor-plan-ducts.ts` | 1276 | 2 | 7 |
@@ -109,7 +109,7 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | `apps/tube-tool.ts` | 943 | 9 | 1 |
 | `content/asset-kit.ts` | 928 | 0 | 29 |
 | `apps/mesh-editor/inspector.ts` | 901 | 10 | 1 |
-| `content/room-migrations.ts` | 881 | 4 | 17 |
+| `content/room-migrations.ts` | 886 | 4 | 17 |
 | `apps/animation-editor/gesture-pane.ts` | 877 | 18 | 1 |
 | `apps/mesh-editor/index.ts` | 865 | 25 | 1 |
 
