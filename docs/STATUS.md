@@ -9,11 +9,24 @@
 - Budget du jeu : 402,5 ko après fusion de main (AF-3, AF-4), plafond 402 → 403 ko.
 - **Tests** : unitaires `route.test.ts` (temps du clip par point, refus de trop de réglages, carton et objet emportés), `maps` (partie jouée : pause, cône) ; suite unitaire entière (3 867) ; navigateur `construire-plateforme` (poignées tirées au sol et avec Maj, vitesse et attente par point). Suite navigateur complète sur la CI avant fusion.
 
+## Lot ES-6 : cage du tank à tapis en pentes, fermée à l'étage (2026-12-11, retour de greg, docs/74 § 6)
+
+- Volées à tapis = rampes (60 cm/m permis sous un convoyeur) ; tapis arrêté : le tank monte un peu puis glisse en arrière (`STOPPED_BELT`).
+- Lacets : sol sur le couloir libre à l'étage (`deck`), garde-corps de 1,5 m avec passage ouvert de 1 m (réponses 280-281), sortie sur toute la largeur. Complexe : la cage de l'accueil en profite (budget PC modeste inchangé).
+- Tests : `tests/floor-plan-cages.test.ts` (montée portée, glissade tapis arrêtés, sol et murs à l'étage).
+
 ## « Étage seul » : plus d'ombres ni de tracés de l'étage caché (2026-12-11, retour de greg)
 
 - Cacher des objets dans l'éditeur redessine les ombres (cartes d'ombre et taches douces sans les objets cachés).
 - « Étage seul » cache aussi les tracés des autres étages (câbles, tuyaux, bordures, veilleuses par la hauteur moyenne de leurs points ; lignes au sol = rez-de-chaussée).
 - Tests : `tests/storey-view.test.ts`, `tests/e2e/construire-etage-seul.spec.ts`.
+
+## Vignettes du catalogue sans l'atlas des affiches (2026-12-11, fil « Trouver le gel au chargement du Studio »)
+
+- Gel signalé par greg au chargement du Studio : non reproduit (main de 16 h et main de ce matin donnent les mêmes tâches longues, la même mémoire et 57 shaders) ; greg l'attribue à son PC.
+- Écart trouvé en mesurant : depuis AF-2 (PR 103), chaque vignette d'un texte, symbole ou papier du catalogue ajoutait une case à l'atlas `SharedDecals` du rendu des vignettes, qui renvoyait toute la page de 1024 px au GPU (≈ 4 Mo par vignette). `KitLibrary` prend `{ atlas: false }` : les vignettes (`thumbnails.ts`) dessinent chaque affichage dans sa petite texture. Vue du Lab inchangée.
+- Mesure (Complexe dans l'éditeur, 30 s, SwiftShader) : envois de 1024 px 33 → 24, données de textures envoyées 157 → 130 Mo ; 57 shaders.
+- Garde : `tests/e2e/affichages-atlas.spec.ts` « vignettes du catalogue » (rouge sans le correctif : 1024 reçu). Tests : typecheck, lint, `npm test` complet, `affichages-atlas`, `construire-catalogue`.
 
 ## Lot AF-4 : plaques murales, de porte et de bureau (2026-12-11, docs/77)
 

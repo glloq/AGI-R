@@ -45,6 +45,12 @@ export const PHYSICS_MATERIALS: Readonly<Record<PhysicsMaterialId, SurfacePhysic
 /** The reference surface: the base floor of every room, and any entity without `physics`. */
 export const NEUTRAL_SURFACE: SurfacePhysics = PHYSICS_MATERIALS.concrete;
 
+/**
+ * A belt stopped on a ramp (greg 2026-12-11, stairwell of the tank): its smooth band does not
+ * hold the tracks on the slope; R-01 starts up it, then slides back. Running, it grips as usual.
+ */
+export const STOPPED_BELT: SurfacePhysics = { grip: 0.3, friction: 0.2, drag: 0, damping: 0.3, rough: 0, support: true };
+
 /** Ranges of the stored values (validation and inspector). */
 export const PHYSICS_RANGES = {
   grip: [0.05, 1.5], friction: [0.02, 1.5], drag: [0, 0.9], damping: [0, 1], rough: [0, 1],

@@ -1,7 +1,7 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
  "modules": 578,
- "lines": 140174,
+ "lines": 140215,
  "edges": {
   "static": 1826,
   "type": 595,
@@ -26,7 +26,7 @@
   {
    "folder": "content",
    "modules": 181,
-   "lines": 36668
+   "lines": 36701
   },
   {
    "folder": "core",
@@ -46,12 +46,12 @@
   {
    "folder": "rendering",
    "modules": 112,
-   "lines": 29942
+   "lines": 29948
   },
   {
    "folder": "runtime",
    "modules": 65,
-   "lines": 15856
+   "lines": 15858
   }
  ],
  "folderEdges": [
@@ -215,7 +215,7 @@
  "largest": [
   {
    "file": "runtime/world.ts",
-   "lines": 3367,
+   "lines": 3369,
    "fanOut": 53,
    "fanIn": 6
   },
@@ -269,7 +269,7 @@
   },
   {
    "file": "content/room.ts",
-   "lines": 1578,
+   "lines": 1580,
    "fanOut": 22,
    "fanIn": 55
   },
@@ -599,7 +599,7 @@
  "reach": {
   "game": {
    "modules": 200,
-   "lines": 37595,
+   "lines": 37610,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -806,7 +806,7 @@
   },
   "player": {
    "modules": 204,
-   "lines": 41139,
+   "lines": 41179,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1017,7 +1017,7 @@
   },
   "lab": {
    "modules": 215,
-   "lines": 43576,
+   "lines": 43616,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1239,7 +1239,7 @@
   },
   "studio2d": {
    "modules": 88,
-   "lines": 18534,
+   "lines": 18542,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1334,7 +1334,7 @@
   },
   "benchmark": {
    "modules": 184,
-   "lines": 36212,
+   "lines": 36227,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1525,7 +1525,7 @@
   },
   "session": {
    "modules": 180,
-   "lines": 35623,
+   "lines": 35638,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
