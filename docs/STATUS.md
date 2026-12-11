@@ -1,5 +1,10 @@
 # État du prototype AGI-R
 
+## Lot HJ-5 : la capsule parle à Automatiser (2026-12-11, réponse 344)
+
+- Deux déclencheurs de réaction sur une capsule : « commence à recharger R-01 » (au premier instant d'une recharge) et « a rechargé R-01 (batterie pleine) » (quand la batterie atteint sa capacité sur ses contacts). Schéma v97 : `when[] { on: 'capsule', entity, event: 'charging' | 'charged' }`, refusé s'il ne nomme pas une capsule ; migration identité `toV97`. Proposés dans la liste « Ce qui arrive » de la capsule (Automatiser), lus en phrase.
+- Moteur : `World.stepCapsules` publie l'événement, `ReactionRunner.capsule()` le range avec les objets actionnés du pas (aucun signal ni état de plus).
+
 ## Lot P-2b : points en 3D, vitesse et attente par point, objets emportés (2026-12-11, réponses 210–212)
 
 - Points tirés dans la vue : un rond bleu numéroté sur chaque point de la plateforme choisie ; on le tire au sol (hauteur gardée), Maj pour le monter ou le descendre (plan vertical face à la caméra), au pas de la grille ; le trajet suit pendant le geste, un seul pas d'annulation au relâcher (`session.edit.routeHandles`, `grabRoutePoint` dans sandbox-editor).

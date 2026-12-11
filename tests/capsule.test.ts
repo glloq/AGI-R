@@ -8,6 +8,7 @@ import { roomSchema } from '../src/content/room-migrations';
 /** The capsule's test room (tests/e2e/fixtures/salles/capsule.json), a fresh copy each time. */
 const capsuleLabRoom = () => roomSchema.parse(structuredClone(fixture));
 import { World } from '../src/runtime/world';
+import { objectTriggers, triggerChoice, triggerText } from '../src/content/reaction-words';
 
 const tick = (world: World, ticks: number, throttle = 0, steering = 0) => {
   for (let i = 0; i < ticks; i++) world.drive(throttle, steering, 1 / 30);
@@ -122,6 +123,54 @@ test('recharge sur les contacts, à l’arrêt, prise sur la réserve ; interrom
   tick(world, 20, 1);
   expect(world.charging).toBeUndefined();
   expect(world.body.charge! + world.capsules.state('capsule-depart')!.reserve).toBeLessThanOrEqual(before + 1e-9);
+});
+
+test('Automatiser entend la capsule : « commence à recharger R-01 » puis « batterie pleine » (v97, réponse 344)', () => {
+  const room = capsuleLabRoom();
+  const counter = (id: string) => ({ id, label: id, kind: 'counter' as const, max: 99 });
+  const parsed = roomSchema.parse({
+    ...room,
+    memories: [counter('debut'), counter('plein')],
+    reactions: [
+      { id: 'debut', label: 'Recharge', when: [{ on: 'capsule', entity: 'capsule-depart', event: 'charging' }], do: [{ do: 'add-memory', memory: 'debut', value: 1 }] },
+      { id: 'plein', label: 'Pleine', when: [{ on: 'capsule', entity: 'capsule-depart', event: 'charged' }], do: [{ do: 'add-memory', memory: 'plein', value: 1 }] },
+    ],
+  });
+  const world = new World(parsed);
+  world.apply({ type: 'capsule-start' });
+  tick(world, 60);
+  world.body.charge = 28;
+  tick(world, 10);
+  expect(world.charging).toBe('capsule-depart');
+  expect([world.signalValue('debut'), world.signalValue('plein')]).toEqual([1, 0]);
+  tick(world, 30 * 2);
+  expect(world.body.charge).toBeCloseTo(30, 6);
+  expect([world.signalValue('debut'), world.signalValue('plein')]).toEqual([1, 1]);
+  // Full: no more event while it stays docked.
+  tick(world, 30);
+  expect([world.signalValue('debut'), world.signalValue('plein')]).toEqual([1, 1]);
+  // A new stay after a drop starts again.
+  world.body.charge = 29;
+  tick(world, 30 * 2);
+  expect([world.signalValue('debut'), world.signalValue('plein')]).toEqual([2, 2]);
+});
+
+test('Automatiser propose et lit les deux déclencheurs de la capsule', () => {
+  const room = capsuleLabRoom();
+  const capsule = room.entities.find(item => item.id === 'capsule-depart')!;
+  const choices = objectTriggers(capsule).filter(choice => choice.value.startsWith('capsule-'));
+  expect(choices.map(choice => choice.label)).toEqual(['commence à recharger R-01', 'a rechargé R-01 (batterie pleine)']);
+  const trigger = choices[1]!.make();
+  expect(trigger).toEqual({ on: 'capsule', entity: 'capsule-depart', event: 'charged' });
+  expect(triggerChoice(trigger)).toBe('capsule-charged');
+  expect(triggerText(room, trigger)).toMatch(/a rechargé R-01 \(batterie pleine\)$/);
+});
+
+test('un déclencheur de capsule qui nomme autre chose qu’une capsule est refusé', () => {
+  const room = capsuleLabRoom();
+  const other = room.entities.find(item => item.mechanism && item.mechanism.type !== 'capsule');
+  const id = other?.id ?? 'absent';
+  expect(() => roomSchema.parse({ ...room, reactions: [{ id: 'x', label: 'X', when: [{ on: 'capsule', entity: id, event: 'charging' }], do: [{ do: 'wait', seconds: 1 }] }] })).toThrow(/capsule absente/);
 });
 
 test('une réserve vide ne recharge plus, et l’instantané garde la réserve et la phase', () => {
