@@ -96,7 +96,7 @@ test('plateforme mobile : les points se tirent dans la vue, chaque point a sa vi
   await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
   const canvas = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('button', { name: 'Tracés' }).click();
+  await left.getByRole('tab', { name: 'Outils' }).click();
   await left.getByRole('button', { name: 'Plateformes', exact: true }).click();
   await left.locator('[data-equipment-side] [data-equipment-model="form:platform"]').click();
   await expect(canvas).toHaveAttribute('data-edit-selection', /^forme-platform-\d+$/);
