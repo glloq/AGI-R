@@ -1093,6 +1093,12 @@ export const roomDocumentSchema = z.strictObject({
      */
     parent: z.optional(id),
     /**
+     * Lot OU-3 (réponse 309), optional field without a version: the assembly of the catalogue this entity was placed with, as
+     * `<prefab>-<n>` (`door-office-1`). The Studio chooses its members together; a double-click
+     * chooses one. Editor only: the runtime ignores it.
+     */
+    assembly: z.optional(id),
+    /**
      * Optical bench (v11, lot O6): the entity rides the slider `mount` (a carriage on its rail)
      * and moves with its travel. Not solid, never a slider itself, one level only.
      */
