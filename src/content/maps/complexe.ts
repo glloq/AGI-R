@@ -497,6 +497,14 @@ export function complexeRoom(): Room {
         mechanism: { type: 'decal', facing: '+z', content: 'text', text: 'ACCUEIL', textStyle: { font: 'serif', bold: true, align: 'center', background: '#f4f1e8' }, support: 'tent', frame: 'none', clue: false, reveal: 'always' } } as Entity);
       add({ id: 'plaque-direction', label: 'Plaque inclinée « DIRECTION »', position: [-5.9, 0.79, 1.25], size: [0.24, 0.08, 0.05], color: '#f2c230', solid: false,
         mechanism: { type: 'decal', facing: '+z', content: 'text', text: 'DIRECTION', textStyle: { font: 'serif', bold: true, align: 'center', background: '#22313a' }, support: 'tilted', frame: 'none', clue: false, reveal: 'always' } } as Entity);
+      // Holders of lot AF-5, facing whoever comes in from the corridor: a lectern by the door, a
+      // roll-up in the south-east corner, a poster hung from the ceiling over the desks, two-sided.
+      add({ id: 'pupitre-accueil', label: 'Pupitre « Bienvenue »', position: [-1.3, 0.6, 0.3], size: [0.28, 1.2, 0.32], color: '#1d2b33', solid: true,
+        mechanism: { type: 'decal', facing: '+x', content: 'document', document: { title: 'Bienvenue', lines: ['Badge à l’accueil,', 'code du sas', 'auprès de ZIA.'], style: 'title' }, support: 'stand', frame: 'none', clue: false, reveal: 'always' } } as Entity);
+      add({ id: 'kakemono-accueil', label: 'Kakemono R-01', position: [-1.1, 1, -2.5], size: [0.3, 2, 0.8], color: '#1d2b33', solid: true,
+        mechanism: { type: 'decal', facing: '+x', content: 'artwork', artwork: 'robot-poster', support: 'rollup', frame: 'none', clue: false, reveal: 'always' } } as Entity);
+      add({ id: 'suspendue-accueil', label: 'Affiche suspendue « ACCUEIL »', position: [-4.5, HEIGHT - 0.5, -0.6], size: [0.02, 1, 0.9], color: '#ffffff', solid: false,
+        mechanism: { type: 'decal', facing: '+x', content: 'text', text: 'ACCUEIL', textStyle: { font: 'sans', bold: true, align: 'center', background: '#2f74d0' }, support: 'hanging', cable: 0.5, verso: { text: 'SORTIE\n→ couloir' }, frame: 'none', clue: false, reveal: 'always' } } as Entity);
       add(paper('info-sas', 'Affiche d’information', [10.6, 1.5, 0.081], [0.42, 0.3, 0.005], '+z', { title: 'Information', lines: ['Le sas demande', 'un code à 4 chiffres.'], style: 'info' }));
       add(...posters(Math.min(POSTER_COUNT, ROOM_LIMITS.entities - structure.entities.length - entities.length - POSTER_MARGIN)));
       return entities;
