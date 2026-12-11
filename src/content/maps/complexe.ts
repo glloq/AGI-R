@@ -446,9 +446,9 @@ export function complexeRoom(): Room {
       // shared atlas and drawn with them in one batch (no draw call more).
       for (const [id, text, [x, y, z], facing] of DOOR_PLATES) {
         add({
-          id: `plaque-porte-${id}`, label: `Plaque « ${text} »`, position: [x, y, z], size: facing[1] === 'x' ? [0.01, 0.12, 0.42] : [0.42, 0.12, 0.01],
+          id: `plaque-porte-${id}`, label: `Plaque « ${text} »`, position: [x, y, z], size: facing[1] === 'x' ? [0.012, 0.12, 0.42] : [0.42, 0.12, 0.012],
           color: '#1d2b33', solid: false,
-          mechanism: { type: 'decal', facing, content: 'text', text, textStyle: { font: 'condensed', bold: true, align: 'center', background: '#e8ecef' }, frame: 'none', clue: false, reveal: 'always' },
+          mechanism: { type: 'decal', facing, content: 'text', text, textStyle: { font: 'condensed', bold: true, align: 'center', background: '#e8ecef' }, support: 'plate', frame: 'none', clue: false, reveal: 'always' },
         } as Entity);
       }
       // Papers and posters laid out from a title and lines (lot AF-3, docs/77), in the atlas too:
@@ -459,6 +459,11 @@ export function complexeRoom(): Room {
       } as Entity);
       add(paper('feuille-accueil', 'Feuille A4 sur le bureau', [-5.3, 0.753, 1.0], [0.21, 0.005, 0.297], '+y', { title: 'Note de service', lines: ['Le conduit de l’accueil', 'mène à la réserve.', '', 'La direction'], style: 'title' }));
       add(paper('alerte-chaufferie', 'Affiche d’alerte', [10.2, 1.5, -3.081], [0.42, 0.3, 0.005], '-z', { title: 'ATTENTION', lines: ['Chaudière sous pression', 'Accès réservé'], style: 'alert' }));
+      // Desk plates (lot AF-4): a tent on the second desk, a plate leaning on the first.
+      add({ id: 'chevalet-accueil', label: 'Chevalet « ACCUEIL »', position: [-3.2, 0.79, -2.0], size: [0.24, 0.08, 0.07], color: '#1d2b33', solid: false,
+        mechanism: { type: 'decal', facing: '+z', content: 'text', text: 'ACCUEIL', textStyle: { font: 'serif', bold: true, align: 'center', background: '#f4f1e8' }, support: 'tent', frame: 'none', clue: false, reveal: 'always' } } as Entity);
+      add({ id: 'plaque-direction', label: 'Plaque inclinée « DIRECTION »', position: [-5.9, 0.79, 1.25], size: [0.24, 0.08, 0.05], color: '#f2c230', solid: false,
+        mechanism: { type: 'decal', facing: '+z', content: 'text', text: 'DIRECTION', textStyle: { font: 'serif', bold: true, align: 'center', background: '#22313a' }, support: 'tilted', frame: 'none', clue: false, reveal: 'always' } } as Entity);
       add(paper('info-sas', 'Affiche d’information', [10.6, 1.5, 0.081], [0.42, 0.3, 0.005], '+z', { title: 'Information', lines: ['Le sas demande', 'un code à 4 chiffres.'], style: 'info' }));
       add(...posters(Math.min(POSTER_COUNT, ROOM_LIMITS.entities - structure.entities.length - entities.length - POSTER_MARGIN)));
       return entities;
