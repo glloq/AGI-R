@@ -14,6 +14,9 @@
 - Budget du jeu : 400,4 ko gz (main 400,2), sous le plafond de 401.
 - `meshs-view-tools.spec.ts:128` et `:157` échouent aussi sur `main` (vue de `?page=sandbox` jamais prête) : hors de ce lot.
 
+## Tests « Charger » du Studio partis de la carte légère (2026-12-11)
+- `agir-studio` (lampes et murs, veilleuse, bouton temporisé) : rouges 3 fois sur 3 sur un runner lent de main (fe92846, le titre restait « Complexe » plus de 10 s après « Charger »), verts sur un autre runner au commit suivant, au code identique. Cause : Complexe, carte par défaut, continue de se dessiner pendant que le fichier et l'éditeur se chargent ; mesuré en local, 2,5 s depuis Complexe contre 0,4 s depuis `scene=noir`. Les trois tests partent maintenant de `?page=studio&scene=noir` (comme les tests Meshs, PR 99) ; aucune assertion changée.
+
 ## Vue 3D : le clic molette tourne la vue (2026-12-11, demande de greg)
 - Clic molette maintenu dans la vue des salles (Construire, Animer, Automatiser, ZIA) : tourne la caméra autour du pivot, caméra au sol comme caméra libre, quel que soit l'outil (Sélection, Déplacer, Tourner, Échelle) ; un clic molette ne choisit rien. Clic droit et Maj + glisser glissent toujours la vue ; plus de défilement automatique ni de collage du navigateur sur la vue. En jeu, il tourne la vue comme le glisser gauche, sans activer d'objet.
 - Meshs : même geste, avec l'outil « Vue » comme avec les autres ; le clic droit glisse. Plan 2D inchangé (vue de dessus sans rotation, clic droit = déplacer).
