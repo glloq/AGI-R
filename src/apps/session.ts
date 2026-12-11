@@ -1900,7 +1900,7 @@ export function startSession(
       baselineLost = clock.lostTicks;
       latest = undefined;
     },
-    /** The robot's notebook (N) and its dialog. */
+    /** The robot's notebook (M) and its dialog. */
     notebook,
     toggleNotebook: () => { if (notes.open || allowed('notebook')) notes.toggle(); },
     dispose() {
