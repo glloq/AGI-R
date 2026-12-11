@@ -96,6 +96,50 @@ export function placeOn(room: Pick<Room, 'entities'>, entity: Entity, hit: Surfa
     : { entity: placed, valid: true };
 }
 
+const FACING_TURNS: Record<string, number> = { '+z': 0, '+x': 1, '-z': 2, '-x': 3 };
+
+/**
+ * Whether « Déplacer » slides this entity over the surfaces under the cursor instead of a
+ * horizontal plane (lot AF-1, docs/77): a display (text, poster, paper, symbol).
+ */
+export const slidesOnSurfaces = (entity: Pick<Entity, 'mechanism'>) => entity.mechanism?.type === 'decal';
+
+/**
+ * A display moved by « Déplacer » onto the face under the cursor (lot AF-1, docs/77). It turns to
+ * face the room on a wall (sides of furniture, doors), and lies flat on a floor or a desk top, or
+ * under a ceiling: it passes freely from one to the other (greg, answer 240), keeping the size of
+ * its picture. Its centre goes under the cursor, the grid applies in the face's plane, and the
+ * result is checked like a catalogue drop.
+ */
+export function slideOn(room: Pick<Room, 'entities'>, entity: Entity, hit: SurfaceHit, grid: number): Placement {
+  const marking = entity.mechanism;
+  if (marking?.type !== 'decal') return { entity, valid: false, reason: 'Seul un affichage glisse sur les surfaces.' };
+  const kind = hit.normal[1] > 0.5 ? 'floor' : hit.normal[1] < -0.5 ? 'ceiling' : 'wall';
+  const upright = marking.facing[1] !== 'y';
+  let placed: Entity = structuredClone(entity);
+  if (upright && kind === 'wall') placed = rotateEntity(placed, turnsFor(hit.normal) - FACING_TURNS[marking.facing]!);
+  else {
+    // The picture keeps its width and height; its thickness stays the same.
+    const [w, h, d] = entity.size;
+    const axis = marking.facing[1];
+    const [width, height, thickness] = axis === 'x' ? [d, h, w] : axis === 'y' ? [w, d, h] : [w, h, d];
+    delete placed.yaw;
+    delete placed.angle;
+    if (kind === 'wall') {
+      placed = rotateEntity({ ...placed, size: [width, height, thickness], mechanism: { ...marking, facing: '+z' } }, turnsFor(hit.normal));
+    } else {
+      placed = { ...placed, size: [width, thickness, height], mechanism: { ...marking, facing: kind === 'floor' ? '+y' : '-y' } };
+    }
+  }
+  const axis = kind === 'wall' ? (hit.normal[0] ? 0 : 2) : 1;
+  const position = [...hit.point] as Vec3;
+  position[axis] = hit.point[axis]! + hit.normal[axis]! * (placed.size[axis]! / 2 + 0.001);
+  for (let k = 0; k < 3; k++) if (k !== axis) position[k] = snap(position[k]!, grid);
+  placed = { ...placed, position: position.map(value => Number(value.toFixed(3))) as Vec3 };
+  const blocker = overlapping({ entities: room.entities.filter(item => item.id !== entity.id) }, placed);
+  return blocker ? { entity: placed, valid: false, reason: `Chevauche « ${blocker.label} ».` } : { entity: placed, valid: true };
+}
+
 /** First solid body that a new entity would overlap (touching faces are allowed). */
 export function overlapping(room: Pick<Room, 'entities'>, entity: Entity) {
   const bodies = collisionBodies([entity]);

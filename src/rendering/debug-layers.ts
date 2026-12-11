@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { collisionTiers, TIER_COLOURS } from '../content/collision-tiers';
+import { type CollisionTier, collisionTiers, TIER_COLOURS } from '../content/collision-tiers';
 import type { Entity, Room } from '../content/room';
 import { fillDirections } from './fill-light';
 import { lightDirection } from '../runtime/lighting';
@@ -79,6 +79,24 @@ export function boxEdges([x, y, z]: Vec3, [w, h, d]: Vec3, yaw = 0): number[] {
   };
   const edges = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
   return edges.flatMap(([a, b]) => [...corner(a!), ...corner(b!)]);
+}
+
+/** Opacity of the tinted faces per tier: light for one box, strong for the costly ones, none without collision
+ * (nor for walls, floors and ceilings). */
+const FILL_ALPHA: Record<CollisionTier, number> = { one: 0.3, few: 0.55, many: 0.6, heavy: 0.65, pass: 0.4, none: 0 };
+/** The tinted faces stand 1 cm off their object's faces (no flicker where they meet). */
+const FILL_MARGIN = 0.02;
+
+/** Triangles of a box's six faces (12 triangles), turned about the vertical like `boxEdges`. */
+export function boxFaces([x, y, z]: Vec3, [w, h, d]: Vec3, yaw = 0): number[] {
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  const corner = (i: number) => {
+    const lx = (i & 1 ? w : -w) / 2, lz = (i & 4 ? d : -d) / 2;
+    return [x + lx * c + lz * s, y + (i & 2 ? h : -h) / 2, z - lx * s + lz * c];
+  };
+  // Each face counter-clockwise seen from outside (front faces only are drawn).
+  const quads = [[3, 7, 5, 1], [6, 2, 0, 4], [6, 7, 3, 2], [0, 1, 5, 4], [7, 6, 4, 5], [2, 3, 1, 0]];
+  return quads.flatMap(([a, b, e, f]) => [a!, b!, e!, a!, e!, f!].flatMap(corner));
 }
 
 /** Lines of a light: a spot's cone (apex, 8 generatrices, base circle), a point light's reach (3 circles). */
@@ -164,6 +182,12 @@ const LAYERS = ['colliders', 'lights', 'zones', 'optics', 'physics'] as const;
 export class DebugOverlay {
   readonly group = new T.Group();
   private readonly layers = new Map<keyof DebugLayers, T.LineSegments>();
+  /**
+   * Tinted faces of the collision boxes (greg, 2026-12-11: lines alone did not change the view
+   * enough). One draw call, editor only: each box a little larger than its object, coloured by its
+   * tier, more opaque for the costly ones; objects without collision keep their grey lines only.
+   */
+  private readonly fill = new T.Mesh(new T.BufferGeometry(), new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
   private signature = '';
   private room: World['room'] | undefined;
   private tiersOf: readonly Entity[] | undefined;
@@ -174,6 +198,8 @@ export class DebugOverlay {
   private physicsRevision = -1;
   private physicsWheel = 0;
   physicsReading = '';
+  /** Boxes drawn tinted by the collision view (read by the tests through the canvas). */
+  filled = 0;
 
   constructor() {
     this.group.name = 'debug-layers';
@@ -190,6 +216,11 @@ export class DebugOverlay {
       this.layers.set(name, lines);
       this.group.add(lines);
     }
+    this.fill.name = 'debug:colliders-fill';
+    this.fill.visible = false;
+    this.fill.frustumCulled = false;
+    this.fill.renderOrder = 2;
+    this.group.add(this.fill);
   }
 
   private set(name: keyof DebugLayers, positions: number[], colors?: number[]) {
@@ -209,6 +240,7 @@ export class DebugOverlay {
       if (lines.visible !== visible) changed = true;
       lines.visible = visible;
     }
+    this.fill.visible = layers.colliders;
     if (layers.optics) {
       const positions = opticLines(world);
       const signature = positions.map(value => value.toFixed(3)).join(',');
@@ -252,7 +284,9 @@ export class DebugOverlay {
       // Objects without collision are drawn too (grey), where the room puts them.
       const loose = world.room.entities.filter(entity => tiers.get(entity.id) === 'none');
       // A pushed block that pivoted is drawn turned, as the engine tests it (ADR 0151).
-      const boxes = [...solids, ...loose].map(entity => ({ at: world.position(entity) as Vec3, size: entity.size as Vec3, yaw: world.blockAngle(entity), colour: colour(entity) }));
+      // Walls, floors and ceilings keep their lines only: tinted, they would veil the rooms.
+      const structural = new Set(world.room.entities.filter(entity => entity.structure).map(entity => entity.id));
+      const boxes = [...solids, ...loose].map(entity => ({ at: world.position(entity) as Vec3, size: entity.size as Vec3, yaw: world.blockAngle(entity), colour: colour(entity), alpha: entity.structure || structural.has(entity.id) ? 0 : FILL_ALPHA[tiers.get(entity.id) ?? 'one'] }));
       const signature = boxes.map(({ at, yaw }) => `${at.map(value => value.toFixed(3)).join(',')},${yaw.toFixed(3)}`).join('|');
       if (signature !== this.signature) {
         this.signature = signature;
@@ -264,6 +298,19 @@ export class DebugOverlay {
           for (let vertex = 0; vertex < edges.length / 3; vertex++) colors.push(...colour);
         }
         this.set('colliders', positions, colors);
+        const faces: number[] = [];
+        const tints: number[] = [];
+        for (const { at, size, yaw, colour, alpha } of boxes) {
+          if (!alpha) continue;
+          const triangles = boxFaces(at, [size[0] + FILL_MARGIN, size[1] + FILL_MARGIN, size[2] + FILL_MARGIN], yaw);
+          faces.push(...triangles);
+          for (let vertex = 0; vertex < triangles.length / 3; vertex++) tints.push(...colour, alpha);
+        }
+        this.fill.geometry.dispose();
+        this.fill.geometry = new T.BufferGeometry();
+        this.fill.geometry.setAttribute('position', new T.Float32BufferAttribute(faces, 3));
+        this.fill.geometry.setAttribute('color', new T.Float32BufferAttribute(tints, 4));
+        this.filled = tints.length / 4 / 36;
         this.counts = { ...this.counts, colliders: solids.length };
         changed = true;
       }
@@ -276,6 +323,8 @@ export class DebugOverlay {
       lines.geometry.dispose();
       (lines.material as T.Material).dispose();
     }
+    this.fill.geometry.dispose();
+    (this.fill.material as T.Material).dispose();
     this.group.removeFromParent();
   }
 }
