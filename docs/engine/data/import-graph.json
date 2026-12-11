@@ -1,7 +1,7 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
  "modules": 578,
- "lines": 140522,
+ "lines": 140563,
  "edges": {
   "static": 1826,
   "type": 595,
@@ -26,7 +26,7 @@
   {
    "folder": "content",
    "modules": 181,
-   "lines": 36760
+   "lines": 36793
   },
   {
    "folder": "core",
@@ -46,12 +46,12 @@
   {
    "folder": "rendering",
    "modules": 112,
-   "lines": 29969
+   "lines": 29975
   },
   {
    "folder": "runtime",
    "modules": 65,
-   "lines": 15968
+   "lines": 15970
   }
  ],
  "folderEdges": [
@@ -215,7 +215,7 @@
  "largest": [
   {
    "file": "runtime/world.ts",
-   "lines": 3475,
+   "lines": 3477,
    "fanOut": 53,
    "fanIn": 6
   },
@@ -256,16 +256,16 @@
    "fanIn": 1
   },
   {
+   "file": "content/room.ts",
+   "lines": 1614,
+   "fanOut": 22,
+   "fanIn": 55
+  },
+  {
    "file": "apps/object-panel.ts",
    "lines": 1612,
    "fanOut": 31,
    "fanIn": 1
-  },
-  {
-   "file": "content/room.ts",
-   "lines": 1612,
-   "fanOut": 22,
-   "fanIn": 55
   },
   {
    "file": "apps/animation-editor/index.ts",
@@ -599,7 +599,7 @@
  "reach": {
   "game": {
    "modules": 200,
-   "lines": 37813,
+   "lines": 37828,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -806,7 +806,7 @@
   },
   "player": {
    "modules": 204,
-   "lines": 41357,
+   "lines": 41397,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1017,7 +1017,7 @@
   },
   "lab": {
    "modules": 215,
-   "lines": 43799,
+   "lines": 43839,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1239,7 +1239,7 @@
   },
   "studio2d": {
    "modules": 88,
-   "lines": 18610,
+   "lines": 18618,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1334,7 +1334,7 @@
   },
   "benchmark": {
    "modules": 184,
-   "lines": 36430,
+   "lines": 36445,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1525,7 +1525,7 @@
   },
   "session": {
    "modules": 180,
-   "lines": 35841,
+   "lines": 35856,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
