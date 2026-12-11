@@ -121,6 +121,8 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
     types: ['elevator'],
     assets: ['floor-grating', 'roof-walkway'],
     models: [
+      // Lot P-0: the parametric platform first (size, form, style and edges in the inspector).
+      { value: 'form:platform', label: 'Plateforme' },
       { value: 'lift', label: 'Ascenseur' },
       { value: 'prefab:ramp', label: 'Rampe' },
       { value: 'kit:floor-grating', label: 'Caillebotis' },
@@ -132,7 +134,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
 };
 
 interface EquipmentRoom {
-  readonly entities: readonly { readonly id: string; readonly label?: string; readonly model?: string; readonly zia?: { readonly tint: string } | undefined; readonly mechanism?: { readonly type: string; readonly message?: string; readonly item?: string; readonly disk?: unknown; readonly content?: string; readonly text?: string; readonly document?: { readonly title: string }; readonly artwork?: string; readonly texture?: string; readonly symbol?: string; readonly clue?: boolean; readonly reveal?: string; readonly textStyle?: { readonly background?: string }; readonly speed?: number; readonly axis?: string; readonly on?: boolean; readonly travel?: unknown; readonly mode?: string } | undefined }[];
+  readonly entities: readonly { readonly id: string; readonly label?: string; readonly model?: string; readonly zia?: { readonly tint: string } | undefined; readonly form?: { readonly shape: string; readonly params?: Readonly<Record<string, number>> } | undefined; readonly route?: { readonly mode: 'cycle' | 'signal' | 'auto' } | undefined; readonly mechanism?: { readonly type: string; readonly message?: string; readonly item?: string; readonly disk?: unknown; readonly content?: string; readonly text?: string; readonly document?: { readonly title: string }; readonly artwork?: string; readonly texture?: string; readonly symbol?: string; readonly clue?: boolean; readonly reveal?: string; readonly textStyle?: { readonly background?: string }; readonly speed?: number; readonly axis?: string; readonly on?: boolean; readonly travel?: unknown; readonly mode?: string } | undefined }[];
   readonly links?: readonly { readonly from: string; readonly to: string }[] | undefined;
   readonly reactions?: readonly Pick<Reaction, 'when' | 'if' | 'do'>[] | undefined;
 }
@@ -152,6 +154,17 @@ export interface EquipmentItem {
   /** Wires into a speaker or out of a camera, and reactions that name it. */
   readonly wires: number;
   readonly reactions: number;
+  /** Fixed, with nothing to tie (a parametric platform, lot P-0): no « unlinked » warning. */
+  readonly fixed?: true;
+}
+
+const PLATFORM_KIND_WORDS = ['carrée', 'ronde', 'en L', 'en marches', 'en pont'];
+const PLATFORM_STYLE_WORDS = ['béton', 'caillebotis', 'bois', 'caisse', 'industriel'];
+
+/** « 30 cm, en marches, bois » : what a parametric platform is, on one line. */
+function platformWords(params: Readonly<Record<string, number>>) {
+  const at = (list: readonly string[], value: number | undefined) => list[Math.min(list.length - 1, Math.max(0, Math.round(value ?? 0)))]!;
+  return `${Math.round((params.h ?? 0.3) * 100)} cm, ${at(PLATFORM_KIND_WORDS, params.kind)}, ${at(PLATFORM_STYLE_WORDS, params.style)}`;
 }
 
 /** The equipment of a family in the room, with its ties to the logic. */
@@ -162,7 +175,8 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
   // A text screen belongs to the screens, not to the posters.
   const screen = (entity: EquipmentRoom['entities'][number]) => entity.mechanism?.type === 'decal' && entity.mechanism.content === 'text' && entity.mechanism.textStyle?.background === EQUIPMENT.machine.background;
   const belongs = (entity: EquipmentRoom['entities'][number]) => (entity.mechanism && types.includes(entity.mechanism.type) && !(family === 'display' && screen(entity)))
-    || (entity.model !== undefined && assets?.includes(entity.model)) || (background !== undefined && screen(entity));
+    || (entity.model !== undefined && assets?.includes(entity.model)) || (background !== undefined && screen(entity))
+    || (family === 'platform' && entity.form?.shape === 'platform');
   return room.entities.filter(belongs).map(entity => {
     const mechanism = entity.mechanism ?? { type: '' };
     // A display (lot CO-1): what it shows, on one line.
@@ -172,7 +186,10 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
     // A conveyor or an elevator (lots CO-5, CO-4): its speed, its run.
     const motion = mechanism.type === 'conveyor' ? `${String(Math.abs(mechanism.speed ?? 0)).replace('.', ',')} m/s selon ${mechanism.axis ?? 'x'}${mechanism.on === false ? ', arrêté' : ''}`
       : mechanism.type === 'elevator' ? `Monte de ${String(typeof mechanism.travel === 'number' ? mechanism.travel : 0).replace('.', ',')} m${mechanism.mode === 'signal' ? ', sur commande' : mechanism.mode === 'cycle' ? ', en boucle' : ''}` : undefined;
-    const message = (mechanism.message ?? shown ?? motion)?.trim();
+    // A parametric platform (lot P-0): its height, form and style.
+    const moves = entity.route ? { cycle: ', mobile', signal: ', mobile sur signal', auto: ', mobile (R-01 dessus)' }[entity.route.mode] : '';
+    const platform = entity.form?.shape === 'platform' ? `${platformWords(entity.form.params ?? {})}${moves}` : undefined;
+    const message = (mechanism.message ?? shown ?? motion ?? platform)?.trim();
     const label = (id: string) => { const found = room.entities.find(other => other.id === id); return found ? `« ${found.label || found.id} »` : undefined; };
     const kind = entity.mechanism?.type === 'item' ? 'item' as const : entity.mechanism?.type === 'socket' ? 'socket' as const : undefined;
     const sockets = kind === 'item' ? room.entities.filter(other => other.mechanism?.type === 'socket' && other.mechanism.item === entity.id).map(other => label(other.id)!) : [];
@@ -188,6 +205,7 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
       ...(kind ? { kind, pair: pair!, lonely: kind === 'item' ? !disk && !sockets.length : !wanted } : {}),
       ...(entity.zia ? { tags: [`ZIA · ${ziaTintWords[entity.zia.tint as ZiaTint] ?? ''}`] } : {}),
       ...(mechanism.type === 'decal' ? { tags: [mechanism.clue ? 'Indice' : '', mechanism.reveal === 'robot-lamp' ? 'Lampe de R-01' : mechanism.reveal === 'light' ? 'Éclairé seulement' : ''].filter(Boolean) } : {}),
+      ...(platform ? { fixed: true as const } : {}),
       wires: (room.links ?? []).filter(link => (next === 'do' ? link.to : link.from) === entity.id).length,
       reactions: named.filter(set => set.has(entity.id)).length,
     };
@@ -200,5 +218,5 @@ export function equipmentTie(item: EquipmentItem, family: EquipmentFamily): stri
     item.wires ? `${item.wires} fil${item.wires > 1 ? 's' : ''}` : '',
     item.reactions ? `${item.reactions} réaction${item.reactions > 1 ? 's' : ''}` : '',
   ].filter(Boolean);
-  return parts.length ? `Relié : ${parts.join(', ')}` : EQUIPMENT[family].unlinked ?? '';
+  return parts.length ? `Relié : ${parts.join(', ')}` : item.fixed ? '' : EQUIPMENT[family].unlinked ?? '';
 }

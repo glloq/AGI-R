@@ -201,6 +201,26 @@ export class AnimationEngine {
     return player !== undefined && this.start(player);
   }
 
+  /**
+   * Plays a clip towards its end while `forward`, back to its beginning otherwise, from where it
+   * is (a controller in `follow` mode does the same; the world steers moving platforms with it).
+   */
+  follow(id: string, forward: boolean) {
+    const player = this.find(id);
+    if (!player) return;
+    const whole = player.clip.whole;
+    if (player.status === 'idle') {
+      if (!forward) return;
+      player.reverse = false;
+      this.start(player);
+    } else if (player.reverse === forward) {
+      player.reverse = !forward;
+      player.mark = player.head;
+      if (player.status === 'done' && (forward ? player.head < whole : player.head > 0)) player.status = 'playing';
+      this.dirty = true;
+    }
+  }
+
   stop(id: string) {
     const player = this.find(id);
     if (player) this.halt(player, 'arrêt');

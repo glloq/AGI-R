@@ -706,11 +706,17 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
   // (its lights, « Lumière », on by default for a new duct, light it from inside).
   const finish = (face: DuctFinish) => ({ material: face.material, tint: face.tint, ...(face.scale ? { scale: face.scale } : {}), metalness: 0.02, roughness: look.metal ? 0.6 : 0.95 });
   let count = 0;
-  // The shell of the side being built (PL-18): its walls and roof gathered into one entity.
+  // The shell of the whole duct (PL-18, PL-29): its walls and roof gathered into entities of up to
+  // 12 boxes, its plates and slabs likewise; a duct of 3 bends counts 2 or 3 entities, not 8.
   let shell: { rect: Rect; y: number; height: number }[] | undefined;
+  let deck: { rect: Rect; y: number; height: number }[] | undefined;
   const box = (rect: Rect, y: number, height: number, label: string, structure: 'wall' | 'floor' = 'wall') => {
     if (shell && structure === 'wall') {
       shell.push({ rect, y, height });
+      return;
+    }
+    if (deck && structure === 'floor') {
+      deck.push({ rect, y, height });
       return;
     }
     const face = label === 'Toit' ? look.roof : structure === 'floor' ? look.floor : look.wall;
@@ -721,7 +727,7 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
     } as Entity);
   };
   // One entity per run of up to 12 boxes: their bounding box, each box a collider painted alone.
-  const shellEntities = (boxes: readonly { rect: Rect; y: number; height: number }[]) => {
+  const shellEntities = (boxes: readonly { rect: Rect; y: number; height: number }[], structure: 'wall' | 'floor' = 'wall') => {
     for (let start = 0; start < boxes.length; start += 12) {
       const chunk = boxes.slice(start, start + 12);
       const low = [Math.min(...chunk.map(item => item.rect.x)), Math.min(...chunk.map(item => item.y)), Math.min(...chunk.map(item => item.rect.z))] as const;
@@ -729,8 +735,8 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
       const size = [0, 1, 2].map(axis => round(high[axis]! - low[axis]!)) as [number, number, number];
       const fraction = (value: number, axis: number) => Math.min(1, Math.max(0, (value - low[axis]!) / size[axis]!));
       entities.push({
-        id: `plan-duct-${duct.id}-${++count}`, label: `Coque · conduit ${duct.id}`, structure: 'wall', solid: true, color: look.wall.tint,
-        surface: { ...finish(look.wall), faces: { bottom: finish(look.roof) } },
+        id: `plan-duct-${duct.id}-${++count}`, label: `${structure === 'wall' ? 'Coque' : chunk.some(item => item.y + item.height > PLATE + EPS) ? 'Socle' : 'Fond'} · conduit ${duct.id}`, structure, solid: true, color: structure === 'wall' ? look.wall.tint : look.floor.tint,
+        surface: structure === 'wall' ? { ...finish(look.wall), faces: { bottom: finish(look.roof) } } : { ...finish(look.wall), faces: { top: finish(look.floor) } },
         position: [0, 1, 2].map(axis => round((low[axis]! + high[axis]!) / 2)), size,
         ...(chunk.length > 1 || size.some((value, axis) => Math.abs(value - [chunk[0]!.rect.width, chunk[0]!.height, chunk[0]!.rect.depth][axis]!) > EPS) ? {
           colliders: chunk.map(item => ({
@@ -795,10 +801,11 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
       return { rect: piece, floor: level, top: round((under ? climb.high : level) + height), climb: false };
     });
   };
+  shell = [];
+  deck = [];
   sides.forEach((_, index) => {
     // The shell runs on through the walls it crosses: their hole is cut around it (PL-18); a low
     // passage (crawl door) still cuts it, its lintel stays above the inside.
-    shell = [];
     for (const piece of subtractAll(sideWalls(sides, index), [...lowSlabs, ...parentOuter, ...branchInside, ...mouthSlabs])) for (const part of parts(index, piece)) box(part.rect, part.floor, round(part.top - part.floor), 'Paroi');
     for (const piece of normalize(subtractAll([footprint(sides, index, OUTER)], [...lowSlabs, ...parentOuter, ...exits.map(exit => exit.outer), ...mouthSlabs, ...(around.roofHoles?.[duct.id] ?? []), ...topHoles]))) for (const part of parts(index, piece)) box(part.rect, part.top, DUCT.shell, 'Toit');
     for (const exit of exits) {
@@ -809,8 +816,6 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
         if (part) box(part, rise + height, round(top), 'Paroi');
       }
     }
-    shellEntities(shell);
-    shell = undefined;
     // A raised duct stands on a slab (its floor), cut by the walls like its roof; under a climb,
     // the slab of its lower floor carries the ramp or stairs. On the ground, a metal plate of its
     // look (PL-10c): inside, nothing of the room shows but past its mouths.
@@ -822,6 +827,10 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
       for (const part of parts(index, piece)) if (part.floor <= EPS) box(part.rect, 0, PLATE, 'Fond', 'floor');
     }
   });
+  shellEntities(shell);
+  shellEntities(deck, 'floor');
+  shell = undefined;
+  deck = undefined;
   // In each low passage it crosses, a raised duct fills the opening under it (a sill).
   const seen = new Set<string>();
   for (const [index, side] of sides.entries()) {
@@ -945,16 +954,31 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
     });
   }
   entities.push(...openingEntities(duct, places, bottoms, around));
-  // The volume: the inside of each side, from mouth to mouth.
-  sides.forEach((_, index) => {
+  // The volume: the inside of each side, from mouth to mouth; one zone for the whole duct whose
+  // parts are the sides (v92, PL-29), by 12 sides at most.
+  const volumes = sides.map((_, index) => {
     const volume = footprint(sides, index, HALF);
     const [low, high] = [Math.min(levels[index]!, levels[index + 1]!), Math.max(levels[index]!, levels[index + 1]!)];
-    entities.push({
-      id: `plan-duct-${duct.id}-zone-${index + 1}`, label: `Volume · conduit ${duct.id}`, structure: 'trigger', solid: false,
-      position: [round(volume.x + volume.width / 2), round(low + (high + height - low) / 2), round(volume.z + volume.depth / 2)], size: [volume.width, round(high + height - low), volume.depth],
-      color: '#9be15d', mechanism: { type: 'zone', duct: true },
-    } as Entity);
+    return { rect: volume, y: low, height: round(high + height - low) };
   });
+  for (let start = 0; start < volumes.length; start += 12) {
+    const chunk = volumes.slice(start, start + 12);
+    const low = [Math.min(...chunk.map(item => item.rect.x)), Math.min(...chunk.map(item => item.y)), Math.min(...chunk.map(item => item.rect.z))] as const;
+    const high = [Math.max(...chunk.map(item => item.rect.x + item.rect.width)), Math.max(...chunk.map(item => item.y + item.height)), Math.max(...chunk.map(item => item.rect.z + item.rect.depth))] as const;
+    const size = [0, 1, 2].map(axis => round(high[axis]! - low[axis]!)) as [number, number, number];
+    const fraction = (value: number, axis: number) => Math.min(1, Math.max(0, round((value - low[axis]!) / size[axis]!)));
+    entities.push({
+      id: `plan-duct-${duct.id}-zone-${start / 12 + 1}`, label: `Volume · conduit ${duct.id}`, structure: 'trigger', solid: false,
+      position: [0, 1, 2].map(axis => round((low[axis]! + high[axis]!) / 2)), size,
+      color: '#9be15d', mechanism: { type: 'zone', duct: true },
+      ...(chunk.length > 1 ? {
+        colliders: chunk.map(item => ({
+          min: [fraction(item.rect.x, 0), fraction(item.y, 1), fraction(item.rect.z, 2)],
+          max: [fraction(item.rect.x + item.rect.width, 0), fraction(item.y + item.height, 1), fraction(item.rect.z + item.rect.depth, 2)],
+        })),
+      } : {}),
+    } as Entity);
+  }
   return entities;
 }
 
@@ -965,6 +989,7 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
  */
 function openingEntities(duct: PlanDuct, places: readonly OpeningPlace[], bottoms: readonly { place: OpeningPlace; fall: 'room' | 'storey' | 'dark' }[], around: DuctSurroundings): Entity[] {
   const height = ductHeight(duct);
+  const look = DUCT_LOOKS[ductLook(duct)];
   const entities: Entity[] = [];
   for (const [number, place] of places.entries()) {
     const { opening, inside } = place;
@@ -973,8 +998,9 @@ function openingEntities(duct: PlanDuct, places: readonly OpeningPlace[], bottom
       const top = round(place.level + height);
       const bars = 5;
       entities.push({
-        id: key, label: `Grille · conduit ${duct.id}`, structure: 'wall', solid: true, color: '#3b4247',
-        surface: { material: 'tread-plate', tint: '#3b4247', metalness: 0.3, roughness: 0.6 },
+        // In the finish of the duct's walls: no material of its own (one batch less in the static decor).
+        id: key, label: `Grille · conduit ${duct.id}`, structure: 'wall', solid: true, color: look.wall.tint,
+        surface: { material: look.wall.material, tint: look.wall.tint, ...(look.wall.scale ? { scale: look.wall.scale } : {}), metalness: 0.02, roughness: look.metal ? 0.6 : 0.95 },
         position: [round(inside.x + inside.width / 2), round(top + DUCT.shell / 2), round(inside.z + inside.depth / 2)], size: [inside.width, DUCT.shell, inside.depth],
         // Bars across the hole, a gap of more than their width between them: the room shows through.
         colliders: Array.from({ length: bars }, (_, i) => {
@@ -988,7 +1014,8 @@ function openingEntities(duct: PlanDuct, places: readonly OpeningPlace[], bottom
     if (bottom?.fall !== 'dark') continue;
     entities.push({
       id: `${key}-dark`, label: `Trou noir · conduit ${duct.id}`, structure: 'floor', solid: false, color: '#000000', castShadow: false,
-      surface: { material: 'painted', tint: '#000000', metalness: 0, roughness: 1 },
+      // Black over the ceilings' panels (the static decor batches by material and shadow, the tint is per vertex): no batch of its own.
+      surface: { material: 'panels', tint: '#000000' },
       position: [round(inside.x + inside.width / 2), round(place.level + 0.001), round(inside.z + inside.depth / 2)], size: [inside.width, 0.002, inside.depth],
     } as Entity);
     // The way it leads: halfway along the chosen duct, or at its point nearest `toAt`.

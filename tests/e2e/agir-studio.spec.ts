@@ -1443,8 +1443,8 @@ test('plan d’étage : étage de bureau en 2D, murs verrouillés en 3D, plafond
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
   const plan = dialog.locator('canvas[data-plan-canvas]');
-  // Five ready plans, under the plan's settings (the gear of the header).
-  await dialog.getByRole('button', { name: 'Paramètres', exact: true }).click();
+  // Five ready plans, under the level's settings (« ⚙ Niveau » in the header).
+  await dialog.getByRole('button', { name: 'Niveau', exact: true }).click();
   await expect(dialog.locator('[data-plan-preset]')).toHaveCount(5);
   await dialog.getByRole('button', { name: 'Étage de bureau' }).click();
   await expect(plan).toHaveAttribute('data-plan-rooms', '8');
@@ -1521,7 +1521,8 @@ test('plan d’étage : étage de bureau en 2D, murs verrouillés en 3D, plafond
   await expect(plan).toHaveAttribute('data-plan-selection', 'door:porte-8');
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');
   // On the new room's outside wall (x = 10), nothing behind: a passage is posed as a door, shut,
-  // leading nowhere (a hole would let R-01 out).
+  // leading nowhere (a hole would let R-01 out). The card of the new door shows: back to the tool.
+  await dialog.locator('[data-plan-back-tool]').click();
   await dialog.locator('[data-plan-doorbar] [data-opening-kind="passage"]').click();
   await page.mouse.click(at(10, 0).x, at(10, 0).y);
   await expect(plan).toHaveAttribute('data-plan-doors', '9');
@@ -1607,7 +1608,7 @@ test('plan d’étage : modèles, piliers, styles avec lumières, lumière du ni
   const plan = dialog.locator('canvas[data-plan-canvas]');
   // A new plan starts with the rectangle tool; the hall model brings its six pillars and lights.
   await expect(dialog.getByRole('button', { name: 'Pièce rectangle' })).toHaveAttribute('aria-pressed', 'true');
-  await dialog.getByRole('button', { name: 'Paramètres', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Niveau', exact: true }).click();
   await dialog.getByRole('button', { name: 'Hall à piliers' }).click();
   await expect(plan).toHaveAttribute('data-plan-rooms', '3');
   await expect(plan).toHaveAttribute('data-plan-pillars', '6');
@@ -1636,9 +1637,9 @@ test('plan d’étage : modèles, piliers, styles avec lumières, lumière du ni
   await expect(dialog.locator('[data-plan-style-target]')).toContainText('Bureau');
   await dialog.locator('[data-plan-style="lab"]').click();
   await expect(dialog.locator('[data-plan-style="lab"]')).toHaveAttribute('aria-pressed', 'true');
-  // Light of the level: dimmer, with projected shadows.
+  // The « Lumière » tool: projected shadows (the ambient light is the tree's, réponse 178).
   await dialog.getByRole('button', { name: 'Lumière', exact: true }).click();
-  await dialog.locator('[data-plan-ambient]').fill('0.4');
+  await expect(dialog.locator('[data-plan-ambient-open]')).toBeVisible();
   await dialog.getByLabel('Ombres projetées').check();
   // A door that only a signal opens, between the hall and the office.
   await dialog.getByRole('button', { name: 'Portes et ouvertures' }).click();
@@ -1648,8 +1649,8 @@ test('plan d’étage : modèles, piliers, styles avec lumières, lumière du ni
   await expect(plan).toHaveAttribute('data-plan-doors', '3');
   await expect(dialog.locator('[data-plan-door-auto]')).not.toBeChecked();
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');
-  // General parameters: a higher ceiling.
-  await dialog.getByRole('button', { name: 'Paramètres' }).click();
+  // The level's settings: a higher ceiling.
+  await dialog.getByRole('button', { name: 'Niveau', exact: true }).click();
   await dialog.locator('[data-plan-height]').fill('3.4');
   await dialog.locator('[data-plan-height]').press('Enter');
   if (process.env.AGI_R_SAVE_PHOTOS) await dialog.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/plan-tools.png` });
@@ -1657,9 +1658,9 @@ test('plan d’étage : modèles, piliers, styles avec lumières, lumière du ni
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hall à piliers');
   const room = await downloadRoom(page);
   expect(room.floorPlan.height).toBe(3.4);
-  // The level of the plan (0.4) scales the standard light, fill suns included (ADR 0137): 0.9 is the standard.
-  expect(room.lighting.ambient).toBeCloseTo(1.2 * 0.4 / 0.9, 3);
-  expect(room.lighting.fill.intensity).toBeCloseTo(1.8 * 0.4 / 0.9, 3);
+  // A new room has the standard light (ADR 0137); its ambience is then set in the tree.
+  expect(room.lighting.ambient).toBeCloseTo(1.2, 3);
+  expect(room.lighting.fill.intensity).toBeCloseTo(1.8, 3);
   expect(room.lighting.sun).toBe(false);
   expect(room.entities.filter((entity: { structure?: string }) => entity.structure === 'pillar')).toHaveLength(7);
   const lights = room.entities.filter((entity: { structure?: string }) => entity.structure === 'light');

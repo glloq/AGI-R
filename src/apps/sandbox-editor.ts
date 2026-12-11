@@ -31,7 +31,11 @@ import { followTubes } from '../content/tube-follow';
 import { withSolidBodies } from '../content/tube-solid';
 import { reroute } from '../content/floor-line-avoid';
 import { isSlope } from '../runtime/terrain';
-import { CLIMB_COLOURS, jumpLinks, linkLabel, topOf } from '../runtime/jump-reach';
+import { CLIMB_COLOURS, jumpLinks, linkLabel, mainTop } from '../runtime/jump-reach';
+import { routeStops } from '../content/route-clips';
+
+/** Colour of a moving platform's route in the edit view (lot P-2). */
+const ROUTE_COLOUR = [0.25, 0.6, 1] as const;
 export { sandboxEditorMarkup } from './studio-markup';
 
 type Session = ReturnType<typeof startSession>;
@@ -510,18 +514,24 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const session = host.session();
     const main = moved ? moved.find(item => item.id === selected) : entity();
     const alone = moved ? moved.length === 1 : group().length === 1;
-    const flat = (item: Entity) => (item.angle ? { ...item, ...worldBox(item) } : item) as Entity;
-    const top = editing() && draft && main && alone ? topOf(flat(main)) : undefined;
+    const top = editing() && draft && main && alone ? mainTop(main) : undefined;
     if (!top) {
       session.edit.jumps([]);
       return;
     }
-    const others = draft!.entities.filter(item => item.id !== main!.id).map(flat);
+    const others = draft!.entities.filter(item => item.id !== main!.id);
     const canvas = stage.querySelector('canvas');
     const rect = canvas?.getBoundingClientRect();
     const camera = rect ? session.edit.ray(rect.left + rect.width / 2, rect.top + rect.height / 2).origin : undefined;
     const links = jumpLinks(top, others, camera);
-    session.edit.jumps(links.map(link => ({ from: link.from, end: link.end, color: CLIMB_COLOURS[link.up], label: linkLabel(link), to: link.to })));
+    // A moving platform (lot P-2): its route in blue, from the top of its deck, each point named.
+    const stops = main!.route ? routeStops(main!.route) : [];
+    const lift = (offset: readonly number[]) => [main!.position[0] + offset[0]!, top.y + offset[1]!, main!.position[2] + offset[2]!] as [number, number, number];
+    const route = stops.slice(1).map((stop, index) => ({
+      from: lift(stops[index]!), end: lift(stop), color: ROUTE_COLOUR,
+      label: index === stops.length - 2 && main!.route!.closed ? 'retour au départ' : `vers le point ${index + 1}`, to: `route-${index + 1}`,
+    }));
+    session.edit.jumps([...links.map(link => ({ from: link.from, end: link.end, color: CLIMB_COLOURS[link.up], label: linkLabel(link), to: link.to })), ...route]);
   }
 
   const listeners = new Set<() => void>();

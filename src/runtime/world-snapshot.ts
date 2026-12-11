@@ -87,10 +87,12 @@ export const worldSnapshotSchema = z.strictObject({
    * controllers (edge detection); solids held off their clip. Absent without such clips, or in
    * older snapshots: starting state.
    */
+  /** Seconds a moving platform « R-01 dessus » still waits at its end (v93, lot P-2). */
+  routeWaits: z.optional(z.record(id, z.number().check(z.gte(0), z.lte(30)))),
   animations: z.optional(z.strictObject({
     order: z.int().check(z.gte(0)),
-    // Clips made from the reactions (v35) are named `~r<reaction>-<n>`.
-    clips: z.record(z.union([id, z.string().check(z.regex(/^~r[0-9]{1,3}-[0-9]{1,4}$/))]), z.strictObject({
+    // Clips made from the reactions (v35) are named `~r<reaction>-<n>`, those of moving platforms (v93) `~p<entity>`.
+    clips: z.record(z.union([id, z.string().check(z.regex(/^~r[0-9]{1,3}-[0-9]{1,4}$/)), z.string().check(z.regex(/^~p[a-z][a-z0-9-]{0,63}$/))]), z.strictObject({
       s: z.enum(['idle', 'playing', 'paused', 'done']), h: finite, d: positive, g: z.int().check(z.gte(-1)), w: positive, m: finite,
       o: z.int().check(z.gte(0)), f: z.int().check(z.gte(0), z.lte(31)),
     })),

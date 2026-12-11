@@ -2,6 +2,7 @@ import { bounds } from '../geometry/mesh';
 import { buildPrimitive, primitiveDefaults, primitives, type Axis, type PrimitiveId, type PrimitiveParam } from '../geometry/primitives';
 import type { Entity, Room } from './room';
 import { localSize, orientationMatrix } from './room-edit';
+import { platformColliders } from '../geometry/platform';
 
 /**
  * Parametric forms of Construire (lot FP-1, docs/61): the Meshs library's primitives, profiles and
@@ -78,8 +79,17 @@ export function createFormPiece(room: Pick<Room, 'entities'>, shape: string, x =
   const size = formSize(form);
   return {
     id: freeId(room, `forme-${shape}`), label: primitives[shape].label, position: [x, round(size[1] / 2), z], size,
-    color: '#8fa3ad', solid: true, model: 'block', form,
+    color: '#8fa3ad', solid: true, model: 'block', form, ...collidersOf(form),
   } as Entity;
+}
+
+/**
+ * Collision boxes of a form whose shape has holes or several parts (a platform, lot P-0: its
+ * decks and railings), as fractions of its box; none for the others (they collide as their box).
+ */
+export function collidersOf(form: Form): Pick<Entity, 'colliders'> {
+  if (form.shape !== 'platform') return {};
+  return { colliders: platformColliders(form.params) };
 }
 
 /**
@@ -99,7 +109,9 @@ export function withFormChange(entity: Entity, change: { param?: [key: string, v
   const stretch = change.axis ? [1, 1, 1] : local.map((value, k) => value / before[k]!);
   const size = worldSize(entity, natural.map((value, k) => Math.max(0.01, round(value * stretch[k]!))) as Vec3);
   const bottom = entity.position[1] - entity.size[1] / 2;
-  return { ...entity, form: next, size, position: [entity.position[0], round(bottom + size[1] / 2), entity.position[2]] };
+  const { colliders: _old, ...rest } = entity;
+  void _old;
+  return { ...rest, form: next, ...collidersOf(next), size, position: [entity.position[0], round(bottom + size[1] / 2), entity.position[2]] };
 }
 
 /** The entity at the natural size of its form (stretch removed, bottom kept). */

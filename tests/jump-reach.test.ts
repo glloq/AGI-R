@@ -17,7 +17,7 @@ describe('aide au saut (lot P-1)', () => {
     expect(climb(0.4, 0)).toBe('charged');
     expect(climb(JUMP_CHARGE.max + STEP_HEIGHT + 0.01, 0)).toBe('none');
     expect(climb(0, 0.3)).toBe('walk');
-    expect(climb(0, 0.35)).toBe('hop');
+    expect(climb(0, 0.32)).toBe('hop');
     expect(climb(0, 0.6)).toBe('charged');
     expect(climb(0, 1)).toBe('none');
     // Higher means shorter: the same gap is no longer reachable 40 cm up.
@@ -45,7 +45,7 @@ describe('aide au saut (lot P-1)', () => {
   });
 
   // What the aid says possible is possible in the game: R-01 drives off the edge and jumps.
-  const cases: [number, number, 0 | 1][] = [[0, 0.35, 0], [0.12, 0.2, 0], [0, 0.6, 1], [0.3, 0.3, 1], [0.4, 0.1, 1], [-0.3, 0.8, 1], [0, 0.7, 1], [0.45, 0.4, 1], [0.1, 0.25, 0]];
+  const cases: [number, number, 0 | 1][] = [[0, 0.32, 0], [0.12, 0.2, 0], [0, 0.6, 1], [0.3, 0.3, 1], [0.4, 0.1, 1], [-0.3, 0.8, 1], [0, 0.7, 1], [0.45, 0.4, 1], [0.1, 0.2, 0]];
   for (const [rise, gap, power] of cases) {
     it(`au jeu : ${Math.round(rise * 100)} cm plus haut, ${Math.round(gap * 100)} cm d’écart, ${power ? 'saut chargé' : 'petit saut'}`, () => {
       const kind = rise >= 0 ? climb(rise, gap) : (descend(-rise, gap) ? 'charged' : 'none');

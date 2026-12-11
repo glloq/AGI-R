@@ -9,7 +9,7 @@ test('inspecteur : un conduit et une pièce du plan se règlent en 3D ; « Modif
   await openTestRoom(page, fixtureRoom('salles/conduits-jumeaux'), { edit: true });
   const view = page.locator('canvas[data-robot-model]');
   // A piece of the hall's duct: the section « Plan d'étage » with the duct's settings.
-  await selectEntity(page, 'plan-duct-conduit-hall-3');
+  await selectEntity(page, 'plan-duct-conduit-hall-2');
   const section = page.locator('[data-plan-element="duct:conduit-hall"]');
   await expect(section).toBeVisible();
   await expect(section.locator('[data-open-plan-element]')).toContainText('Modifier dans le plan');

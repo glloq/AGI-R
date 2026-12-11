@@ -43,6 +43,12 @@ export function family<K extends FamilyId>(id: K): MechanismFamilies[K] {
 
 export const familyLoaded = (id: FamilyId) => registered[id] !== undefined;
 
+/** A moving platform (v93, lot P-2) is played by the animation engine. */
+const routed = (room: unknown) => {
+  const entities = room && typeof room === 'object' ? (room as { entities?: unknown }).entities : undefined;
+  return Array.isArray(entities) && entities.some(entity => entity && typeof entity === 'object' && 'route' in entity);
+};
+
 /** The families a room document needs (read before validation: the document is not trusted yet). */
 export function familiesOf(room: unknown): FamilyId[] {
   const found: FamilyId[] = [];
@@ -58,7 +64,7 @@ export function familiesOf(room: unknown): FamilyId[] {
   const animations = listed('animations');
   const reactions = room && typeof room === 'object' ? (room as { reactions?: unknown }).reactions : undefined;
   if ((Array.isArray(animations?.clips) && animations.clips.length > 0) || (Array.isArray(animations?.cameras) && animations.cameras.length > 0)
-    || (Array.isArray(reactions) && reactions.length > 0)) found.push('animation');
+    || (Array.isArray(reactions) && reactions.length > 0) || routed(room)) found.push('animation');
   return found;
 }
 

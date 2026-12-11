@@ -10,8 +10,9 @@ import { icon } from './icons';
  * is first needed (docs/32 § 9, N2).
  */
 /** Tools of the plan: the hand modifies, the others create one kind of thing each. */
-export type Tool = 'hand' | 'rect' | 'walls' | 'pillar' | 'door' | 'duct' | 'portal' | 'stairs' | 'lamp';
-export type Panel = 'styles' | 'light' | 'settings';
+export type Tool = 'hand' | 'rect' | 'walls' | 'pillar' | 'door' | 'duct' | 'stairs' | 'lamp';
+/** Panels of the left column: the styles of the rooms, the settings of the level (the gear). */
+export type Panel = 'styles' | 'settings';
 
 export const KINDS = Object.keys(OPENING_DEFAULTS) as OpeningKind[];
 export const materialOptions = Object.entries(surfaceMaterials).map(([id, info]) => `<option value="${id}">${info.label}</option>`).join('');
@@ -24,30 +25,30 @@ export const kindOptions = KINDS.map(id => `<option value="${id}">${OPENING_DEFA
 
 /** What each tool does, shown on its button and in the hint line. */
 export const TOOLS: Record<Tool, { label: string; key: string; icon: Parameters<typeof icon>[0]; help: string }> = {
-  hand: { label: 'Main', key: 'V', icon: 'hand', help: 'Choisir, glisser une pièce, un mur, une ouverture ou un pilier (une lampe avec le volet Lumière ouvert) ; Suppr pour supprimer.' },
+  hand: { label: 'Main', key: 'V', icon: 'hand', help: 'Choisir, glisser une pièce, un mur, une ouverture, un pilier, un conduit ou la pointe d’une flèche de téléportation ; Suppr pour supprimer.' },
   rect: { label: 'Pièce rectangle', key: 'R', icon: 'roomRect', help: 'Glisser dans le vide : une pièce ; depuis un mur : collée à lui ; de l’intérieur vers l’extérieur : l’agrandir ; de l’extérieur vers l’intérieur : l’entailler.' },
   walls: { label: 'Murs', key: 'M', icon: 'walls', help: 'Clic dans le vide puis à chaque angle : une pièce de toute forme (le premier point ou Entrée la ferme). Clic dans une pièce puis à chaque angle : un mur intérieur (Entrée le valide). D’un mur à l’autre d’une pièce : une cloison qui la divise.' },
   pillar: { label: 'Pilier', key: 'I', icon: 'pillar', help: 'Clic dans une pièce : un pilier du sol au plafond, de la forme choisie, à distance des murs.' },
   door: { label: 'Portes et ouvertures', key: 'O', icon: 'door', help: 'Clic sur un mur : une ouverture du type choisi ; glisser le long du mur : aussi large que le geste. Sur un mur extérieur : une porte (ou une chatière pour le passage bas), fermée tant qu’aucune pièce n’est derrière.' },
-  duct: { label: 'Conduits', key: 'D', icon: 'duct', help: 'Clic dans une pièce puis à chaque angle (dehors aussi) : un conduit de ventilation de 60 cm de large ; Entrée le valide. Il perce tout seul les murs qu’il traverse ; un bout posé sur un mur s’y arrête : depuis la pièce, on ne voit que sa bouche encadrée (une trappe au bout la ferme sur un signal). Commencé ou fini sur un autre conduit : un embranchement. À 34 cm, trop bas pour R-01 debout : le joueur le replie (M) pour entrer ; dedans, la vue passe par ses yeux.' },
-  portal: { label: 'Téléportation', key: 'T', icon: 'portal', help: 'Glisser d’un conduit à un autre : R-01 passe de l’un à l’autre sans le voir. Le plan choisit l’endroit (au milieu d’un côté de même longueur entre deux coudes pareils) ; la flèche violette le montre. Choisir la flèche : son sens, son arrivée, Suppr la retire.' },
+  duct: { label: 'Conduits', key: 'D', icon: 'duct', help: 'Une téléportation se pose depuis la fiche du conduit. Clic dans une pièce puis à chaque angle (dehors aussi) : un conduit de ventilation de 60 cm de large ; Entrée le valide. Il perce tout seul les murs qu’il traverse ; un bout posé sur un mur s’y arrête : depuis la pièce, on ne voit que sa bouche encadrée (une trappe au bout la ferme sur un signal). Commencé ou fini sur un autre conduit : un embranchement. À 34 cm, trop bas pour R-01 debout : le joueur le replie (M) pour entrer ; dedans, la vue passe par ses yeux.' },
   stairs: { label: 'Escalier', key: 'E', icon: 'up', help: 'Clic dans une pièce d’un étage qui en a un au-dessus : un escalier jusqu’au sol de l’étage du dessus, dans le sens de la plus grande longueur de la pièce ; l’étage du dessus est ouvert au-dessus de lui, avec un garde-corps. Clic sur un escalier : un quart de tour. Main puis Suppr : le retirer.' },
-  lamp: { label: 'Lampes', key: 'L', icon: 'bulb', help: 'Clic dans une pièce : une lampe au plafond, du modèle choisi en image ; clic sur une lampe : la choisir, la glisser ; Suppr la retire. Les lampes générées d’une pièce deviennent les siennes dès qu’on en change une.' },
+  lamp: { label: 'Lumière', key: 'L', icon: 'bulb', help: 'Lampes, ombres et pièces éclairées. Clic dans une pièce : une lampe au plafond, du modèle choisi en image ; clic sur une lampe : la choisir, la glisser ; Suppr la retire. Les lampes générées d’une pièce deviennent les siennes dès qu’on en change une.' },
 };
 /** The tools in groups (PL-13, docs/57 § 2.5): the hand alone, then what each group makes. */
 export const TOOL_GROUPS: readonly { readonly label?: string; readonly tools: readonly Tool[] }[] = [
   { tools: ['hand'] },
-  { label: 'Structure', tools: ['rect', 'walls', 'pillar'] },
-  { label: 'Passages', tools: ['door', 'duct', 'portal', 'stairs'] },
-  { label: 'Éclairage', tools: ['lamp'] },
+  { label: 'Structure', tools: ['rect', 'walls', 'pillar', 'stairs'] },
+  { label: 'Passages', tools: ['door', 'duct'] },
+  { label: 'Ambiance', tools: ['lamp'] },
 ];
 /** Shorter names on the buttons, the group saying the rest (their full name stays their accessible name). */
-const SHORT: Partial<Record<Tool, string>> = { rect: 'Pièce', door: 'Portes', portal: 'Téléport' };
+const SHORT: Partial<Record<Tool, string>> = { rect: 'Pièce', door: 'Portes' };
+/** « Styles » sits with the light in « Ambiance »: a panel, not a tool (it changes the rooms at once). */
+const stylesButton = `<button class="has-icon" type="button" data-plan-panel="styles" aria-pressed="false" aria-label="Styles" title="Styles des pièces : sol, murs, plafond et leurs lumières (la pièce choisie, ou toutes)">${icon('palette')}<span>Styles</span></button>`;
 const toolButton = (id: Tool) => `<button class="has-icon" type="button" data-plan-mode="${id}" aria-pressed="false" aria-label="${TOOLS[id].label}" title="${TOOLS[id].label} (${TOOLS[id].key}) : ${TOOLS[id].help}">${icon(TOOLS[id].icon)}<span>${SHORT[id] ?? TOOLS[id].label}</span></button>`;
 export const PANELS: Record<Panel, { label: string; icon: Parameters<typeof icon>[0] }> = {
   styles: { label: 'Styles', icon: 'palette' },
-  light: { label: 'Lumière', icon: 'bulb' },
-  settings: { label: 'Paramètres', icon: 'settings' },
+  settings: { label: 'Niveau', icon: 'settings' },
 };
 /** Representative colours of the materials, for the swatches of the styles. */
 const SWATCH: Record<string, string> = {
@@ -63,18 +64,13 @@ export const floorPlanMarkup = `
       <span class="floor-plan-head-tools">
         <button type="button" class="icon-button has-icon" data-plan-undo aria-label="Annuler" title="Annuler (Ctrl+Z)">${icon('undo')}</button>
         <button type="button" class="icon-button has-icon" data-plan-redo aria-label="Rétablir" title="Rétablir (Ctrl+Y)">${icon('redo')}</button>
-        <button type="button" class="icon-button has-icon" data-plan-fit aria-label="Tout voir" title="Tout voir (F)">${icon('overview')}</button>
-        <button type="button" class="icon-button has-icon" data-plan-panel="settings" aria-pressed="false" aria-label="${PANELS.settings.label}" title="${PANELS.settings.label} du plan : hauteur, murs, grille, modèles">${icon(PANELS.settings.icon)}</button>
+        <button type="button" class="has-icon floor-plan-level-button" data-plan-panel="settings" aria-pressed="false" aria-label="${PANELS.settings.label}" title="Réglages du niveau : hauteur sous plafond, murs, modèles de plan">${icon(PANELS.settings.icon)}<span>${PANELS.settings.label}</span></button>
         <button type="button" class="icon-button" data-plan-close aria-label="Fermer le plan" title="Fermer">×</button>
       </span>
     </header>
     <div class="floor-plan-tools">
       <div class="floor-plan-modes" role="toolbar" aria-label="Outils du plan">
-        ${TOOL_GROUPS.map(group => `<div class="floor-plan-group" role="group" aria-label="${group.label ?? 'Choisir'}"><span class="floor-plan-group-label" aria-hidden="true">${group.label ?? 'Choisir'}</span><div class="floor-plan-group-tools">${group.tools.map(toolButton).join('')}</div></div>`).join('')}
-      </div>
-      <div class="floor-plan-panels floor-plan-group" role="group" aria-label="Niveau">
-        <span class="floor-plan-group-label" aria-hidden="true">Niveau</span>
-        <div class="floor-plan-group-tools">${(['styles', 'light'] as Panel[]).map(id => `<button class="has-icon" type="button" data-plan-panel="${id}" aria-pressed="false" aria-label="${PANELS[id].label}" title="${PANELS[id].label}">${icon(PANELS[id].icon)}<span>${PANELS[id].label}</span></button>`).join('')}</div>
+        ${TOOL_GROUPS.map(group => `<div class="floor-plan-group" role="group" aria-label="${group.label ?? 'Choisir'}"><span class="floor-plan-group-label" aria-hidden="true">${group.label ?? 'Choisir'}</span><div class="floor-plan-group-tools">${group.tools.map(toolButton).join('')}${group.label === 'Ambiance' ? stylesButton : ''}</div></div>`).join('')}
       </div>
     </div>
     <div class="floor-plan-body">
@@ -89,24 +85,10 @@ export const floorPlanMarkup = `
               <span>${ROOM_THEMES[id].label}</span><small>${LIGHT_STYLES[THEME_LIGHTS[id].style]}</small></button>`).join('')}
           </div>
         </section>
-        <section data-plan-side-panel="light" hidden aria-label="Lumière">
-          <h3>Lumière</h3>
-          <label class="floor-plan-range">Lumière ambiante <input type="range" data-plan-ambient min="0" max="2" step="0.05" value="0.9"><output data-plan-ambient-out>0.9</output></label>
-          <p class="hint">Éclaire tout le niveau, partout et sans ombre. Baissez-la pour une ambiance sombre où les lampes comptent.</p>
-          <label class="floor-plan-check"><input type="checkbox" data-plan-shadows> Ombres projetées</label>
-          <p class="hint">Une lumière par pièce projette des ombres. Le profil graphique en accorde 1 à 3 à la fois, à la pièce du robot d’abord.</p>
-          <p data-plan-light-count></p>
-          <p class="floor-plan-row">
-            <button type="button" data-plan-light-all>Éclairer toutes les pièces</button>
-            <button type="button" data-plan-light-none>Retirer les lumières</button>
-          </p>
-          <p class="hint">Le profil allume au plus 1 à 5 lumières à la fois : celles de la pièce du robot, puis les plus proches. Les autres gardent leur luminaire allumé.</p>
-        </section>
-        <section data-plan-side-panel="settings" hidden aria-label="Paramètres">
-          <h3>Paramètres</h3>
-          <label class="floor-plan-field">Hauteur sous plafond (m) <input data-plan-height type="number" min="2" max="8" step="0.1"></label>
+        <section data-plan-side-panel="settings" hidden aria-label="Réglages du niveau">
+          <h3>Réglages du niveau</h3>
+          <label class="floor-plan-field">Hauteur sous plafond par défaut (m) <input data-plan-height type="number" min="2" max="8" step="0.1"></label>
           <label class="floor-plan-field">Épaisseur des murs (m) <input data-plan-wall type="number" min="0.05" max="0.5" step="0.01"></label>
-          <label class="floor-plan-field">Grille <select data-plan-grid><option value="0.5">50 cm</option><option value="0.25">25 cm</option><option value="1">1 m</option><option value="0.1">10 cm</option></select></label>
           <p class="hint">Chaque changement se voit tout de suite sur le plan et s’annule avec Ctrl+Z.</p>
           <h3>Repartir d’un modèle</h3>
           <div class="floor-plan-presets" role="group" aria-label="Modèles de plan">
@@ -122,8 +104,17 @@ export const floorPlanMarkup = `
             <label class="floor-plan-inline" title="Largeur de l’ouverture, en mètres">Largeur <input data-plan-opening-width type="number" min="0.4" max="8" step="0.05" value="0.9"></label>
             <label class="floor-plan-inline" title="Les portes à battant ou coulissantes s’ouvrent quand le robot s’approche ; décochez pour une porte commandée par un signal (interrupteur, code…)"><input type="checkbox" data-plan-auto checked> S’ouvre à l’approche</label>
           </span>
-          <span class="floor-plan-options floor-plan-lampbar" data-plan-lampbar role="group" aria-label="Lampe à poser">
+          <span class="floor-plan-options floor-plan-lampbar" data-plan-lampbar role="group" aria-label="Lumière">
             <span data-plan-lamp-picker></span>
+            <label class="floor-plan-check"><input type="checkbox" data-plan-shadows> Ombres projetées</label>
+            <span class="hint">Une lumière par pièce projette des ombres. Le profil graphique en accorde 1 à 3 à la fois, à la pièce du robot d’abord.</span>
+            <span data-plan-light-count></span>
+            <span class="floor-plan-row">
+              <button type="button" data-plan-light-all>Éclairer toutes les pièces</button>
+              <button type="button" data-plan-light-none>Retirer les lumières</button>
+            </span>
+            <span class="hint">Le profil allume au plus 1 à 5 lumières à la fois : celles de la pièce du robot, puis les plus proches.</span>
+            <span class="floor-plan-ambient-link">Lumière ambiante de tout le niveau : dans l’arborescence, ligne « Lumière globale » (icône soleil). <button type="button" data-plan-ambient-open title="Ferme le plan et ouvre la lumière ambiante du niveau">Régler la lumière ambiante</button></span>
           </span>
           <span class="floor-plan-options" data-plan-ductbar role="group" aria-label="Conduit">
             <label class="floor-plan-inline" title="Une trappe fermée au premier point du conduit, qui s’ouvre sur un signal (à câbler dans Automatiser)"><input type="checkbox" data-plan-duct-hatch="0"> Trappe au départ</label>
@@ -150,6 +141,12 @@ export const floorPlanMarkup = `
     <footer class="floor-plan-foot">
       <div class="floor-plan-storeys" role="group" aria-label="Étages" data-plan-storeys></div>
       <output data-plan-summary></output>
+      <div class="floor-plan-view" role="group" aria-label="Vue du plan">
+        <label title="Pas de la grille où se posent les points">Grille <select data-plan-grid><option value="0.5">50 cm</option><option value="0.25">25 cm</option><option value="1">1 m</option><option value="0.1">10 cm</option></select></label>
+        <button type="button" class="icon-button has-icon" data-plan-zoom="out" aria-label="Dézoomer" title="Dézoomer (molette)">${icon('zoomOut')}</button>
+        <button type="button" class="icon-button has-icon" data-plan-zoom="in" aria-label="Zoomer" title="Zoomer (molette)">${icon('zoomIn')}</button>
+        <button type="button" class="icon-button has-icon" data-plan-fit aria-label="Tout voir" title="Tout voir (F)">${icon('fit')}</button>
+      </div>
       <span class="floor-plan-actions">
         <button type="button" data-plan-create>Créer la salle</button>
         <button type="button" data-plan-apply title="Reconstruit murs, sols, plafonds, piliers, lumières et portes de la salle en cours ; le contenu reste">Appliquer à la salle en cours</button>

@@ -9,6 +9,53 @@
 - Tests : typecheck, lint, unitaires en entier ; `tests/robot-start-settings.test.ts`, `tests/maps.test.ts` (partie jouée : capsule posée au départ de Complexe puis rendue) ; navigateur ciblé : `robot-inspecteur.spec.ts` (nouveau), `robot-modes`, `robot-mood`, `capabilities`, `capability-hud`, `construire-niveau`, `capsule`, `maps`, `construire-inspecteur`, `sandbox` (Hangar), `agir-studio` (départ placé).
 - Suite navigateur complète (413 tests, une passe, en deux parties : la première passe a été arrêtée par la limite de temps à 331) : tout passe sauf `game-export.spec.ts:6` (Complexe au-dessus du budget « PC modeste », réparé par la PR 92) et `studio.spec.ts:126` (trace du modèle temporisé), qui échouent aussi sur `main` (0df7aa0), rejoués seuls ici et là. Rejoués seuls et passés : `meshs-parts.spec.ts:7` et `:92`, `texture-webp.spec.ts:122`.
 
+## Vue 3D : le clic molette tourne la vue (2026-12-11, demande de greg)
+- Clic molette maintenu dans la vue des salles (Construire, Animer, Automatiser, ZIA) : tourne la caméra autour du pivot, caméra au sol comme caméra libre, quel que soit l'outil (Sélection, Déplacer, Tourner, Échelle) ; un clic molette ne choisit rien. Clic droit et Maj + glisser glissent toujours la vue ; plus de défilement automatique ni de collage du navigateur sur la vue. En jeu, il tourne la vue comme le glisser gauche, sans activer d'objet.
+- Meshs : même geste, avec l'outil « Vue » comme avec les autres ; le clic droit glisse. Plan 2D inchangé (vue de dessus sans rotation, clic droit = déplacer).
+- Aides mises à jour (bulles de « Caméra libre », aide de l'atelier, outil « Vue » de Meshs).
+- Tests : typecheck, lint, `npm test` complets verts ; navigateur ciblé `tests/e2e/vue-clic-molette.spec.ts` (2 tests) vert. Budget du jeu 400,2/401 ko. Suite navigateur complète lancée sur la CI. Localement, `meshs-view-tools:52` échoue au chargement des shaders (> 5 s), comme avant ce lot.
+
+## Lot P-2 : plateformes mobiles à plusieurs points (2026-12-11, docs/73, question 132)
+
+- Fiche de la plateforme, partie « Mouvement » : Fixe, Seule (va-et-vient sans fin, ou circuit qui revient au départ par les points), Sur signal (va au dernier point tant qu'un bouton, un levier ou une plaque choisi est actif, revient sinon), R-01 dessus (part quand R-01 monte, attend puis revient après son départ). Jusqu'à 6 points (décalages depuis sa place, en mètres, hauteur comprise), « + Point » prolonge le dernier, vitesse et attente réglables. Le trajet est tracé en bleu dans la vue, chaque tronçon nommé.
+- Schéma v93 : `entities[].route` {points, mode, speed, dwell, closed?, on?} sur un objet solide sans mécanisme (formes et boîtes de collision permises) ; migration identité `toV93`.
+- Moteur : pas de nouveau mécanisme. `content/route-clips.ts` fait du trajet un clip (`~p<objet>`, jamais enregistré, comme les clips des réactions) du moteur d'animation, qui porte déjà R-01 (côtés et hauteur) et s'arrête devant un obstacle. Sur signal et R-01 dessus : `AnimationEngine.follow` (aller ou retour depuis là où il est). L'attente de « R-01 dessus » est gardée dans la sauvegarde (`routeWaits`). La famille « animation » est chargée pour une salle qui a un trajet. Config Mesh : une plateforme mobile reste solide (simple ou géométrique), cinématique.
+- Complexe : plateforme mobile industrielle (7 cm, R-01 y monte sans sauter) au sud des blocs de saut de la salle de ZIA ; elle part vers l'est quand R-01 monte dessus, remonte de 30 cm vers le nord, attend 2 s après son départ puis revient. Panneau de la salle complété.
+- Budget du jeu : 400,2 ko mesurés, plafond 400 → 401 ko (`tools/bundle-budget.mjs`).
+- **Tests** : unitaires `tests/route.test.ts` (clip et temps, refus du schéma, va-et-vient qui porte R-01 de côté et en hauteur, signal, R-01 dessus, sauvegarde pendant l'attente), `maps` (partie jouée dans Complexe), `mesh-config`, `replay` ; suite unitaire entière (3 865) ; navigateur `construire-plateforme` (fiche Mouvement, points, circuit, trajet en bleu). Suite navigateur complète sur la CI avant fusion.
+- Limites : les points se règlent par nombres dans la fiche (pas encore de poignées à tirer dans la vue) ; seul R-01 est emporté : un objet posé dessus reste en place, et une caisse sur le trajet arrête la plateforme.
+
+## Lot P-0 : plateforme paramétrique (2026-12-10, docs/73, question 158)
+
+- Carte « Plateforme » en tête de la famille « Plateformes » du rail (Tracés) : un clic la pose (1 m × 1 m, 30 cm, béton). Sa fiche dans l'inspecteur, en images : largeur et profondeur, hauteur par ce que R-01 peut faire (7 cm à pied, 12 cm petit saut, 30 et 48 cm saut chargé, 80 cm hors de portée) ou libre ; forme (carrée, ronde, en L, marches, pont) ; style (béton, caillebotis, bois, caisse, industriel) ; bords (aucun, rambarde, bande jaune ; pas de rambarde autour d'une ronde).
+- `geometry/platform.ts` : quelques boîtes peintes (une forme, un appel de dessin), forme `platform` des formes paramétriques (FP-1) sans schéma nouveau (`form.params` : w, d, h, kind, style, edge) ; ses boîtes de collision (`colliders`, en fractions de sa boîte) sont les plateaux, marches, pieds et rambardes, jamais les détails. La rambarde (50 cm) arrête R-01, l'avant reste ouvert. Liste de la salle : « 30 cm, en marches, bois », sans l'avertissement « Va et vient seul ».
+- Aide au saut : elle lit maintenant les boîtes de collision (le plateau d'une plateforme à rambarde, les deux plateaux d'un L comptés comme un seul objet) et garde 2 cm de marge sous les limites du moteur (un rebord de 15 cm pile manquait parfois le petit saut).
+- Complexe : les trois blocs de saut de la salle de ZIA sont des plateformes (marche béton 12 cm, caisse 30 cm, palier industriel 48 cm à bande jaune).
+- `tools/engine-audit/import-graph.mjs` : `geometry/platform.ts` permis au jeu comme `primitives.ts` (les formes sont construites au chargement).
+- **Tests** : unitaires `tests/platform.test.ts` (75 combinaisons valides et légères, moins de 1 200 triangles ; marches de 12 cm montées d'un petit saut ; rambarde qui arrête R-01, avant ouvert), `forms`, `jump-reach`, `maps` ; suite unitaire entière ; navigateur `construire-plateforme`, `construire-equipements`, `construire-formes`, `construire-saut`.
+
+
+## Plan 2D : conduits allégés (lot PL-29, schéma v92, retour de greg du 2026-12-11)
+- Avant : un conduit comptait 3 éléments de structure par côté (coque, fond, volume) et 4 avec sa lumière ; 3 angles suffisaient à toucher la limite de 110 sur un étage chargé.
+- Maintenant, pour le conduit entier : la coque (parois et toit) en entités de 12 boîtes au plus, le fond et les socles en une entité à boîtes, et un seul volume (zone à `colliders`, schéma v92). Un conduit de 3 angles sans lumière passe de 12 éléments à 3 ou 4. Le rez-de-chaussée de Complexe passe de 118 à 101 éléments.
+- Le moteur lit les zones à plusieurs boîtes (`zoneHolds` : entrée dans le conduit, repli automatique). L'assombrissement des conduits et leurs bouches lumineuses (room-mask) lisent les boîtes, comme les trous d'étage et de chute (`cutSlab` coupe boîte par boîte).
+- Les lumières des conduits restent une par côté.
+- Tests : unitaires en entier (3853), navigateur ciblé `floor-plan-*`, `plan-inspector`, `maps`. `game-export` refuse à 106 % du budget « PC modeste », avec ou sans ce lot : la PR 92 (fil Escaliers) le répare.
+
+## Plan 2D : rangement du modal (lot PL-28, réponses 170 à 178)
+- Une fonction, une place. En-tête : nom à gauche, annuler/rétablir, « ⚙ Niveau » (hauteur sous plafond par défaut, épaisseur des murs, modèles de plan), fermer.
+- Barre : Choisir (Main) · Structure (Pièce, Murs, Pilier, Escalier) · Passages (Portes, Conduits) · Ambiance (Lumière, Styles). L'outil « Téléport » disparaît : une téléportation se pose dans la fiche du conduit (« + Téléportation vers un autre conduit », « + Depuis l'impasse ») puis un clic sur le conduit d'arrivée ; la pointe de flèche se glisse toujours avec la Main.
+- « Lampes » et le volet « Lumière » deviennent un seul outil Lumière (lampes, ombres, éclairer toutes / retirer). La lumière ambiante de tout le niveau se règle dans l'arborescence (« Lumière globale », réponse 178) : bouton « Régler la lumière ambiante » qui y mène ; « Appliquer » ne change plus la lumière de la salle.
+- Colonne de gauche : une seule chose à la fois (volet ouvert, sinon fiche de l'élément choisi, sinon réglages de l'outil). Avec un outil de création, la fiche de l'élément posé a « ← Réglages de l'outil » (ou Échap).
+- Pied : étages à gauche, résumé, vue (grille, zoom −/+, tout voir) puis Créer / Appliquer à droite ; la vue ne couvre plus le plan.
+- Tests : suites navigateur `floor-plan-*`, `plan-inspector`, `agir-studio` (plan), `level-palette`, `tube-tool`, `studio` lancées ciblées (studio:126 échoue aussi sur main) ; unitaires en entier (3843).
+## Budget « PC modeste » de Complexe après la cage du tank (2026-12-11)
+
+- Main était rouge : le couloir et ses voisines comptaient ≈ 103 à 106 objets dessinés pour 100, à cause de la cage (`game-export.spec` attendait une confirmation de dépassement).
+- Les volées à tapis restent du décor fusionné (`beltSlope` dans `static-entity.ts`). Seule la bande défile : la vue la pose à part (`View.staticBelts`). Murs et paliers de la cage reprennent la finition des murs de la pièce où elle se trouve, donc pas de nouveau matériau.
+- Le reste du dépassement venait de lots du décor fusionné ouverts par un seul objet. Le décor se groupe par matériau et par ombre, la teinte étant par sommet. La grille du toit d'un conduit prend la finition des murs du conduit. Le trou noir et les garde-corps de l'escalier passent en « panneaux » sans ombre, comme les plafonds. Le puits d'une chute reprend l'échelle de la finition des conduits.
+- Mesure dans le Lab, analyse forcée comme à l'export : 99 objets dessinés pour 100 au couloir, cage et tapis compris.
+
 ## Atelier Sons : reprise et lots SO-0, SO-1, SO-2, SO-7 (2026-12-10, docs/76, réponses 150 à 157)
 
 - Reprise de la branche `feat/audio-studio-low-resource` (Codex) : lecteur audio borné (32 voix d'effets, 12 notes d'annonce, un seul tampon de bruit), atelier **Sons** du Lab (plan sonore par étage, synthé, variantes, interactions, haut-parleurs, ambiances), portée et murs. Audit et lots : [docs/76](76-atelier-sons-integration.md) ; guide : [docs/75](75-atelier-sons.md) ; ADR 0156.

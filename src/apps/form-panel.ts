@@ -1,7 +1,8 @@
-import type { Entity } from '../content/room';
+import type { Entity, Room } from '../content/room';
 import { formAxis, formLabel, formParams, formSize, withFormChange, withNaturalSize } from '../content/forms';
 import { localSize } from '../content/room-edit';
 import { el } from './dom';
+import { platformSection } from './platform-panel';
 
 type Update = (id: string, change: (entity: Entity) => Entity, live?: boolean) => void;
 
@@ -13,9 +14,11 @@ const cm = (metres: number) => metres >= 1 ? `${Math.round(metres * 100) / 100} 
  * editable. A slider previews live (one undo step per gesture); the box follows the shape. The
  * colour sits here too: a form has no kit model to open in Meshs.
  */
-export function formSection(entity: Entity, update: Update): HTMLElement | undefined {
+export function formSection(entity: Entity, update: Update, room?: Room): HTMLElement | undefined {
   const form = entity.form;
   if (!form) return undefined;
+  // A platform (lot P-0): its own sheet, in pictures.
+  if (form.shape === 'platform') return platformSection(entity, update, room);
   const section = el('section', { className: 'form-settings' }, el('h3', {}, `Forme : ${formLabel(form.shape)}`));
   section.dataset.formSettings = form.shape;
   const params = formParams(form.shape);

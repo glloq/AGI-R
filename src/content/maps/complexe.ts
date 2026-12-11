@@ -10,6 +10,7 @@ import { withSolidBodies } from '../tube-solid';
 import { board, content, cue, demoRoom, piece, say, turnOn } from '../demos/demo-kit';
 import type { Pipe } from '../route-schema';
 import { withSprinklers } from '../sprinklers';
+import { createFormPiece, withFormChange } from '../forms';
 
 /** Ceiling height of the plan (m) and the raised floor of the server room. */
 const HEIGHT = 2.8;
@@ -406,12 +407,22 @@ export function complexeRoom(): Room {
         position: [1.82, 2.2, 1.5], soundPurpose: 'ambience', soundDecor: true, soundReach: 9,
         mechanism: { type: 'speaker', message: 'Ventilation de la salle de ZIA.', tones: '1212', seconds: 2 },
       }, 3)));
-      // Jumps (lot P-1): a step (small hop), a crate (charged jump), a landing (charged jump, higher).
-      // Chosen in « Construire », each one shows its coloured lines and heights to the others.
-      for (const [id, label, x, height, color] of [['saut-marche', 'Marche (12 cm)', -1.7, 0.12, '#3d7a4a'], ['saut-caisse', 'Caisse (30 cm)', -0.8, 0.3, '#c98a2b'], ['saut-palier', 'Palier (50 cm)', 0.2, 0.5, '#7a4a3d']] as const) {
-        add(up({ id, label, position: [x, height / 2, 1.2], size: [0.6, height, 0.6], color, solid: true } as Entity));
+      // Jumps (lots P-1, P-0): three parametric platforms of « Plateformes », a concrete step (small
+      // hop), a crate (charged jump), an industrial landing with its hazard band (charged jump, at
+      // the limit). Chosen in « Construire », each one shows its jump aid; its sheet changes it.
+      for (const [id, label, x, h, style, edge] of [['saut-marche', 'Marche (12 cm)', -1.7, 0.12, 0, 0], ['saut-caisse', 'Caisse (30 cm)', -0.8, 0.3, 3, 0], ['saut-palier', 'Palier (48 cm)', 0.2, 0.48, 4, 2]] as const) {
+        let platform = createFormPiece({ entities: [] }, 'platform', x, 1.2);
+        for (const [key, value] of Object.entries({ w: 0.6, d: 0.6, h, style, edge })) platform = withFormChange(platform, { param: [key, value] });
+        add(up({ ...platform, id, label }));
       }
-      add(up(board('panneau-zia', 'Salle de ZIA', ['ZIA vous suit des yeux.', 'Le convoyeur vous porte.', 'Trois blocs : sautez, [Espace]', 'tenu pour un saut chargé.', 'Le conduit à l’est : la chute', 'vers la réserve noire.'], [0.9, 1.3, -2.92], '+z', 1.6)));
+      // A moving platform (lot P-2): 7 cm, R-01 drives on; it leaves with R-01 to the east, then
+      // rises 30 cm towards the north, waits, and comes back once R-01 got off.
+      {
+        let platform = createFormPiece({ entities: [] }, 'platform', -1.5, 2.2);
+        for (const [key, value] of Object.entries({ w: 0.8, d: 0.8, h: 0.07, style: 4, edge: 2 })) platform = withFormChange(platform, { param: [key, value] });
+        add(up({ ...platform, id: 'zia-plateforme-mobile', label: 'Plateforme mobile', route: { points: [[2.6, 0, 0], [2.6, 0.3, -1]], mode: 'auto', speed: 0.5, dwell: 2 } }));
+      }
+      add(up(board('panneau-zia', 'Salle de ZIA', ['ZIA vous suit des yeux.', 'Le convoyeur vous porte.', 'Trois blocs : sautez, [Espace]', 'tenu pour un saut chargé.', 'Montez sur la plateforme mobile.', 'Le conduit à l’est : la chute', 'vers la réserve noire.'], [0.9, 1.3, -2.92], '+z', 1.6)));
       add(...posters(Math.min(POSTER_COUNT, ROOM_LIMITS.entities - structure.entities.length - entities.length - POSTER_MARGIN)));
       return entities;
     },

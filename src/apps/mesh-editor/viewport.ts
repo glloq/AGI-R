@@ -26,7 +26,7 @@ export interface ViewLease {
  * suspended, not closed, and gets its canvas back on « Fermer ».
  *
  * Mouse: left button on empty space turns around the asset, Maj + left draws a selection box,
- * right or middle button pans, the wheel zooms. A click selects (Maj / Ctrl add); dragging a
+ * middle button held turns too (in every tool), right button pans, the wheel zooms. A click selects (Maj / Ctrl add); dragging a
  * selected element moves it (Assemblage, Alt: vertically) or pushes its faces (Modélisation).
  * The tools of the room editor are there too (docs/53 § 5.3): the palette « Vue, Sélection,
  * Déplacer, Tourner, Échelle » with the rooms' gizmo, the navigation cube with its zoom and height
@@ -40,7 +40,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   layer.className = 'mesh-view-input';
   layer.tabIndex = 0;
   layer.setAttribute('role', 'application');
-  layer.setAttribute('aria-label', 'Vue 3D de l’asset : clic pour choisir, glisser pour tourner, molette pour zoomer');
+  layer.setAttribute('aria-label', 'Vue 3D de l’asset : clic pour choisir, glisser ou clic molette pour tourner, molette pour zoomer');
   layer.dataset.meshView = '';
   const box = document.createElement('div');
   box.className = 'mesh-select-box';
@@ -404,7 +404,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   }
 
   // ——— Pointer ———
-  type Drag = { kind: 'orbit' | 'pan' | 'box' | 'move' | 'push' | 'tool' | 'brush' | 'knife' | 'loopcut' | 'pose' | 'slide'; x: number; y: number; moved: boolean; add: boolean; part?: string; base?: number; along?: Vector2; perPixel?: number; start?: Snap; plane?: Plane; from?: Vector3; key: string; normal?: Vec3; screen?: Vector2; tool?: ToolDrag };
+  type Drag = { kind: 'orbit' | 'pan' | 'box' | 'move' | 'push' | 'tool' | 'brush' | 'knife' | 'loopcut' | 'pose' | 'slide'; x: number; y: number; moved: boolean; add: boolean; middle?: boolean; part?: string; base?: number; along?: Vector2; perPixel?: number; start?: Snap; plane?: Plane; from?: Vector3; key: string; normal?: Vec3; screen?: Vector2; tool?: ToolDrag };
   let drag: Drag | undefined;
   /** One touch of the brush under the pointer (a stroke shares one step of history). */
   function brushAt(x: number, y: number, key: string) {
@@ -838,7 +838,10 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     layer.setPointerCapture(event.pointerId);
     const key = `drag-${++snap}`;
     const add = event.shiftKey || event.ctrlKey || event.metaKey;
-    if (event.button === 1 || event.button === 2) { drag = { kind: 'pan', x: event.clientX, y: event.clientY, moved: false, add, key }; return; }
+    if (event.button === 2) { drag = { kind: 'pan', x: event.clientX, y: event.clientY, moved: false, add, key }; return; }
+    // The middle button held turns around the pivot, in « Vue » as in every other tool (greg,
+    // 2026-12-11); a press without a move chooses nothing.
+    if (event.button === 1) { event.preventDefault(); drag = { kind: 'orbit', x: event.clientX, y: event.clientY, moved: false, add, key, middle: true }; return; }
     if (event.button !== 0) return;
     // « Vue »: the left button only turns around.
     if (tools.tool === 'view') { drag = { kind: 'orbit', x: event.clientX, y: event.clientY, moved: false, add, key }; return; }
@@ -1071,7 +1074,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       }
     }
     else if (current.kind === 'box' && current.moved) rectangle(local(current.x, current.y), local(event.clientX, event.clientY), current.add);
-    else if (!current.moved && event.type === 'pointerup' && current.kind !== 'pan' && tools.tool !== 'view') {
+    else if (!current.moved && event.type === 'pointerup' && current.kind !== 'pan' && !current.middle && tools.tool !== 'view') {
       // Alt + clic: a loop of edges (Ctrl + Alt: a ring); Maj then adds to the choice.
       const ring = event.ctrlKey || event.metaKey;
       if (event.altKey && model.element === 'edge' && model.mode === 'model') click(event.clientX, event.clientY, event.shiftKey, true, ring);

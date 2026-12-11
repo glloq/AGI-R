@@ -1,0 +1,242 @@
+import { ROUTE_POINTS, type Entity, type Room } from '../content/room';
+import { ruleSources } from '../content/wiring-rules';
+import { withFormChange } from '../content/forms';
+import { platformChoice, PLATFORM_EDGES, PLATFORM_KINDS, PLATFORM_STYLES, railable } from '../geometry/platform';
+import { el } from './dom';
+
+type Update = (id: string, change: (entity: Entity) => Entity, live?: boolean) => void;
+
+const svg = (body: string) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">${body}</svg>`;
+
+/** The forms, seen from above (steps and bridge from the side). */
+const KINDS: Record<(typeof PLATFORM_KINDS)[number], { label: string; icon: string }> = {
+  square: { label: 'Carrée', icon: '<rect x="4" y="4" width="16" height="16" rx="1"/>' },
+  round: { label: 'Ronde', icon: '<circle cx="12" cy="12" r="8"/>' },
+  l: { label: 'En L', icon: '<path d="M4 4h16v8h-8v8H4z"/>' },
+  steps: { label: 'Marches', icon: '<path d="M3 20h18V5h-6v5h-6v5H3z"/>' },
+  bridge: { label: 'Pont', icon: '<path d="M2 9h20v3H2zM5 12v8M19 12v8"/>' },
+};
+const STYLES: Record<(typeof PLATFORM_STYLES)[number], { label: string; colour: string; accent: string }> = {
+  concrete: { label: 'Béton', colour: '#9a9fa3', accent: '#7d8287' },
+  grating: { label: 'Caillebotis', colour: '#4a5259', accent: '#8a949c' },
+  wood: { label: 'Bois', colour: '#a8743f', accent: '#6e4826' },
+  crate: { label: 'Caisse', colour: '#c08a4c', accent: '#6f4a24' },
+  industrial: { label: 'Industriel', colour: '#56616c', accent: '#e8b51e' },
+};
+const EDGES: Record<(typeof PLATFORM_EDGES)[number], { label: string; icon: string }> = {
+  none: { label: 'Aucun', icon: '<path d="M3 15h18"/>' },
+  rail: { label: 'Rambarde', icon: '<path d="M3 18h18M4 18V7h16v11M4 12h16"/>' },
+  band: { label: 'Bande jaune', icon: '<path d="M3 15h18" stroke-width="3" stroke-dasharray="3 3"/>' },
+};
+
+/**
+ * Heights that say what R-01 can do (terrain.ts): over a step, a small hop, a charged jump, or
+ * beyond its reach. One click sets the deck there.
+ */
+const HEIGHTS = [
+  { value: 0.07, label: '7 cm', title: 'À pied : R-01 la franchit sans sauter' },
+  { value: 0.12, label: '12 cm', title: 'Petit saut (Espace)' },
+  { value: 0.3, label: '30 cm', title: 'Saut chargé (Espace tenu)' },
+  { value: 0.48, label: '48 cm', title: 'Saut chargé, à la limite' },
+  { value: 0.8, label: '80 cm', title: 'Hors de portée d’un saut : seulement par une rampe, des marches ou un ascenseur' },
+];
+
+const cm = (metres: number) => metres >= 1 ? `${Math.round(metres * 100) / 100} m` : `${Math.round(metres * 100)} cm`;
+
+/**
+ * « Plateforme » of the inspector (lot P-0, docs/73): its size (heights that say what R-01 can
+ * do), its form, style and edges in pictures. Every change rebuilds the shape and its collision
+ * boxes; the jump aid follows.
+ */
+export function platformSection(entity: Entity, update: Update, room?: Room): HTMLElement {
+  const form = entity.form!;
+  const p = form.params;
+  const choice = platformChoice(p);
+  const section = el('section', { className: 'form-settings platform-settings' }, el('h3', {}, 'Plateforme'));
+  section.dataset.formSettings = 'platform';
+  // The sheet redraws itself after a choice (pressed buttons, a railing refused round): the
+  // inspector is not drawn again for a change of the same object.
+  const set = (key: string, value: number, live = false) => {
+    let next: Entity | undefined;
+    update(entity.id, item => (next = withFormChange(item, { param: [key, value] })), live);
+    if (!live && next) section.replaceWith(platformSection(next, update, room));
+  };
+  const group = (label: string, name: string, buttons: HTMLButtonElement[]) => {
+    const row = el('div', { className: 'platform-choices', role: 'group' }, ...buttons);
+    row.setAttribute('aria-label', label);
+    row.dataset.platform = name;
+    return el('div', { className: 'platform-group' }, el('span', { className: 'platform-label' }, label), row);
+  };
+  const choiceButton = (label: string, picture: string, pressed: boolean, click: () => void, extra: Record<string, string> = {}) => {
+    const b = el('button', { type: 'button', className: 'platform-choice', title: label });
+    b.innerHTML = `${picture}<span>${label}</span>`;
+    b.setAttribute('aria-pressed', String(pressed));
+    for (const [key, value] of Object.entries(extra)) b.dataset[key] = value;
+    b.onclick = click;
+    return b;
+  };
+
+  // Size: width and depth on sliders, the height by what the robot can do.
+  for (const [key, label] of [['w', 'Largeur'], ['d', 'Profondeur']] as const) {
+    const value = p[key] ?? 1;
+    const range = el('input', { type: 'range', min: '0.3', max: '4', step: '0.05', value: String(value) });
+    range.setAttribute('aria-label', label);
+    range.dataset.formParam = key;
+    const output = el('output', {}, cm(value));
+    range.oninput = () => { output.textContent = cm(range.valueAsNumber); set(key, range.valueAsNumber, true); };
+    range.onchange = () => set(key, range.valueAsNumber);
+    section.append(el('label', { className: 'settings-slider form-param' }, label, range, output));
+  }
+  const height = p.h ?? 0.3;
+  const heights = HEIGHTS.map(item => choiceButton(item.label, '', Math.abs(item.value - height) < 0.005, () => set('h', item.value), { platformHeight: String(item.value) }));
+  for (const [index, b] of heights.entries()) b.title = HEIGHTS[index]!.title;
+  section.append(group(`Hauteur : ${cm(height)}`, 'height', heights));
+  const range = el('input', { type: 'range', min: '0.02', max: '2', step: '0.01', value: String(height) });
+  range.setAttribute('aria-label', 'Hauteur libre');
+  range.dataset.formParam = 'h';
+  range.oninput = () => set('h', range.valueAsNumber, true);
+  range.onchange = () => set('h', range.valueAsNumber);
+  section.append(el('label', { className: 'settings-slider form-param' }, 'Autre hauteur', range));
+
+  section.append(group('Forme', 'kind', PLATFORM_KINDS.map((kind, index) =>
+    choiceButton(KINDS[kind].label, svg(KINDS[kind].icon), choice.kind === kind, () => set('kind', index), { platformKind: kind }))));
+  section.append(group('Style', 'style', PLATFORM_STYLES.map((style, index) =>
+    choiceButton(STYLES[style].label, `<span class="platform-swatch" style="background:${STYLES[style].colour};border-color:${STYLES[style].accent}"></span>`, choice.style === style, () => set('style', index), { platformStyle: style }))));
+  const edges = PLATFORM_EDGES.map((edge, index) =>
+    choiceButton(EDGES[edge].label, svg(EDGES[edge].icon), choice.edge === edge, () => set('edge', index), { platformEdge: edge }));
+  if (!railable(choice.kind)) {
+    edges[1]!.disabled = true;
+    edges[1]!.title = 'Pas de rambarde autour d’une plateforme ronde';
+  }
+  section.append(group('Bords', 'edge', edges));
+  section.append(el('p', { className: 'hint' }, choice.edge === 'rail'
+    ? 'La rambarde arrête R-01 ; l’avant reste ouvert pour monter.'
+    : 'Collisions : le plateau (et ses marches ou ses pieds), sans les détails du style.'));
+  section.append(movementSection(entity, update, room, next => section.replaceWith(platformSection(next, update, room))));
+  return section;
+}
+
+type Route = NonNullable<Entity['route']>;
+type Move = 'none' | Route['mode'];
+const MOVES: Record<Move, { label: string; icon: string; title: string }> = {
+  none: { label: 'Fixe', icon: '<rect x="4" y="9" width="16" height="6"/>', title: 'La plateforme reste en place' },
+  cycle: { label: 'Seule', icon: '<rect x="2" y="13" width="8" height="4"/><path d="M12 15h9M18 12l3 3-3 3"/>', title: 'Va et vient toute seule entre ses points, sans fin' },
+  signal: { label: 'Sur signal', icon: '<rect x="2" y="13" width="8" height="4"/><path d="M15 4v6M12 7h6M15 14v6"/>', title: 'Va au dernier point tant qu’un bouton, un levier ou une plaque est actif, revient sinon' },
+  auto: { label: 'R-01 dessus', icon: '<rect x="2" y="15" width="10" height="3"/><rect x="4" y="9" width="5" height="5"/><path d="M15 16h6M18 13l3 3-3 3"/>', title: 'Part quand R-01 monte dessus, revient après son départ' },
+};
+const metres = (value: number) => `${String(Math.round(value * 100) / 100).replace('.', ',')} m`;
+
+/**
+ * « Mouvement » of a platform (lot P-2, docs/73): fixed, or moving through several points, by
+ * itself, on a signal, or when R-01 stands on it. The points are offsets from its place, drawn in
+ * blue in the view; the engine plays them as a clip (`route-clips.ts`) that carries R-01.
+ */
+function movementSection(entity: Entity, update: Update, room: Room | undefined, redraw: (next: Entity) => void): HTMLElement {
+  const route = entity.route;
+  const box = el('div', { className: 'platform-movement' });
+  box.dataset.platformMovement = route?.mode ?? 'none';
+  const write = (change: (current: Route | undefined) => Route | undefined, live = false) => {
+    let next: Entity | undefined;
+    update(entity.id, item => {
+      const value = change(item.route);
+      const { route: _old, ...rest } = item;
+      void _old;
+      return (next = value ? { ...rest, route: value } : rest);
+    }, live);
+    if (!live && next) redraw(next);
+  };
+  const sources = room ? ruleSources(room).filter(source => source.type === 'boolean' && source.entity !== undefined && source.entity !== entity.id && !source.key.startsWith('@')) : [];
+  const buttons = (Object.keys(MOVES) as Move[]).map(move => {
+    const b = el('button', { type: 'button', className: 'platform-choice', title: MOVES[move].title });
+    b.innerHTML = `${svg(MOVES[move].icon)}<span>${MOVES[move].label}</span>`;
+    b.dataset.platformMove = move;
+    b.setAttribute('aria-pressed', String((route?.mode ?? 'none') === move));
+    if (move === 'signal' && !sources.length) {
+      b.disabled = true;
+      b.title = 'Posez d’abord un bouton, un levier ou une plaque dans la salle';
+    }
+    b.onclick = () => write(current => move === 'none' ? undefined : {
+      points: current?.points ?? [[2, 0, 0]], speed: current?.speed ?? 0.6, dwell: current?.dwell ?? 1.5, mode: move,
+      ...(move === 'cycle' && current?.closed ? { closed: true as const } : {}),
+      ...(move === 'signal' ? { on: current?.on && sources.some(source => source.entity === current.on) ? current.on : sources[0]!.entity! } : {}),
+    });
+    return b;
+  });
+  const row = el('div', { className: 'platform-choices', role: 'group' }, ...buttons);
+  row.setAttribute('aria-label', 'Mouvement');
+  row.dataset.platform = 'move';
+  box.append(el('h4', {}, 'Mouvement'), row);
+  if (!route) return box;
+
+  if (route.mode === 'signal') {
+    const select = el('select', {}, ...sources.map(source => {
+      const option = el('option', { value: source.entity! }, source.subject);
+      option.selected = source.entity === route.on;
+      return option;
+    }));
+    select.setAttribute('aria-label', 'Commandée par');
+    select.dataset.routeOn = '';
+    select.onchange = () => write(current => current && { ...current, on: select.value });
+    box.append(el('label', { className: 'settings-slider' }, 'Commandée par', select));
+  }
+
+  // The points, offsets from its place: one line each, x (gauche-droite), y (hauteur), z (avant-arrière).
+  const list = el('ol', { className: 'platform-points' });
+  list.dataset.routePoints = String(route.points.length);
+  route.points.forEach((point, index) => {
+    const fields = (['x', 'y', 'z'] as const).map((axis, k) => {
+      const input = el('input', { type: 'number', step: '0.1', min: k === 1 ? '-10' : '-20', max: k === 1 ? '10' : '20', value: String(point[k]) });
+      input.setAttribute('aria-label', `Point ${index + 1}, ${axis === 'y' ? 'hauteur' : axis}`);
+      input.dataset.routePoint = `${index}:${axis}`;
+      input.onchange = () => {
+        const value = Math.max(k === 1 ? -10 : -20, Math.min(k === 1 ? 10 : 20, Number.isFinite(input.valueAsNumber) ? input.valueAsNumber : 0));
+        write(current => current && { ...current, points: current.points.map((item, at) => at === index ? item.map((old, axisIndex) => axisIndex === k ? value : old) as [number, number, number] : item) });
+      };
+      return el('label', {}, axis === 'y' ? 'haut' : axis, input);
+    });
+    const remove = el('button', { type: 'button', className: 'platform-point-remove', title: 'Retirer ce point' }, '×');
+    remove.dataset.routeRemove = String(index);
+    remove.disabled = route.points.length === 1;
+    remove.onclick = () => write(current => current && { ...current, points: current.points.filter((_, at) => at !== index) });
+    list.append(el('li', {}, el('span', { className: 'platform-label' }, `Point ${index + 1}`), ...fields, remove));
+  });
+  const add = el('button', { type: 'button', className: 'platform-point-add' }, '+ Point');
+  add.dataset.routeAdd = '';
+  add.disabled = route.points.length >= ROUTE_POINTS;
+  add.title = add.disabled ? `${ROUTE_POINTS} points au plus` : 'Ajoute un point plus loin, dans le prolongement du dernier';
+  add.onclick = () => write(current => {
+    if (!current) return current;
+    const last = current.points[current.points.length - 1]!;
+    const before = current.points.length > 1 ? current.points[current.points.length - 2]! : [0, 0, 0];
+    const step = last.map((value, k) => value - before[k]!);
+    const flat = Math.hypot(step[0]!, step[2]!) < 0.05 ? [1, 0, 0] : step;
+    const next = last.map((value, k) => Math.max(k === 1 ? -10 : -20, Math.min(k === 1 ? 10 : 20, Math.round((value + flat[k]!) * 100) / 100))) as [number, number, number];
+    return { ...current, points: [...current.points, next] };
+  });
+  box.append(el('p', { className: 'hint' }, 'Points en mètres depuis sa place (x gauche-droite, haut, z avant-arrière) : le trajet est tracé en bleu dans la vue.'), list, add);
+
+  const slider = (label: string, key: 'speed' | 'dwell', min: number, max: number, step: number, show: (value: number) => string) => {
+    const range = el('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(route[key]) });
+    range.setAttribute('aria-label', label);
+    range.dataset.route = key;
+    const output = el('output', {}, show(route[key]));
+    range.oninput = () => { output.textContent = show(range.valueAsNumber); write(current => current && { ...current, [key]: range.valueAsNumber }, true); };
+    range.onchange = () => write(current => current && { ...current, [key]: range.valueAsNumber });
+    box.append(el('label', { className: 'settings-slider form-param' }, label, range, output));
+  };
+  slider('Vitesse', 'speed', 0.1, 3, 0.05, value => `${metres(value)}/s`);
+  if (route.mode !== 'signal') slider(route.mode === 'auto' ? 'Attente avant retour' : 'Attente aux bouts', 'dwell', 0, 10, 0.5, value => `${String(value).replace('.', ',')} s`);
+  if (route.mode === 'cycle') {
+    const loop = el('input', { type: 'checkbox' });
+    loop.checked = route.closed === true;
+    loop.dataset.routeClosed = '';
+    loop.onchange = () => write(current => {
+      if (!current) return current;
+      const { closed: _closed, ...rest } = current;
+      void _closed;
+      return loop.checked ? { ...rest, closed: true } : rest;
+    });
+    box.append(el('label', { className: 'settings-check' }, loop, 'Circuit : revient au départ par les points, sans faire demi-tour'));
+  }
+  return box;
+}
