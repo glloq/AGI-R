@@ -1,5 +1,14 @@
 # État du prototype AGI-R
 
+## Lot P-2b : points en 3D, vitesse et attente par point, objets emportés (2026-12-11, réponses 210–212)
+
+- Points tirés dans la vue : un rond bleu numéroté sur chaque point de la plateforme choisie ; on le tire au sol (hauteur gardée), Maj pour le monter ou le descendre (plan vertical face à la caméra), au pas de la grille ; le trajet suit pendant le geste, un seul pas d'annulation au relâcher (`session.edit.routeHandles`, `grabRoutePoint` dans sandbox-editor).
+- Fiche « Mouvement » : sous chaque point, sa vitesse pour y aller et son attente sur place (vides : vitesse par défaut, aucune attente en route, attente au départ au dernier point). Schéma v96 : `route.legs[]` {speed?, wait?} alignés sur `points` ; migration identité `toV96`. Le clip passe ces attentes (aussi en « sur signal » et « R-01 dessus », sauf aux bouts).
+- Objets posés : ce qui est posé sur la plateforme (lien parent du Studio, posé dessus) voyage avec elle, ce qui est posé sur eux aussi (`carriedByRoutes`) : place et boîtes de collision suivent dans le moteur, l'image suit déjà par le lien parent. Pas une caisse à pousser (sa physique à elle) ni un objet repris par la pince.
+- Complexe : la plateforme mobile de la salle de ZIA marque 1 s au premier point, monte au second à 30 cm/s, et emporte un cône posé dessus (non solide).
+- Budget du jeu : 402,5 ko après fusion de main (AF-3, AF-4), plafond 402 → 403 ko.
+- **Tests** : unitaires `route.test.ts` (temps du clip par point, refus de trop de réglages, carton et objet emportés), `maps` (partie jouée : pause, cône) ; suite unitaire entière (3 867) ; navigateur `construire-plateforme` (poignées tirées au sol et avec Maj, vitesse et attente par point). Suite navigateur complète sur la CI avant fusion.
+
 ## Lot ES-6 : cage du tank à tapis en pentes, fermée à l'étage (2026-12-11, retour de greg, docs/74 § 6)
 
 - Volées à tapis = rampes (60 cm/m permis sous un convoyeur) ; tapis arrêté : le tank monte un peu puis glisse en arrière (`STOPPED_BELT`).

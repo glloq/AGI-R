@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 95,
+  "schemaVersion": 96,
   "id": "memory-lab",
   "title": "Mémoire et réinitialisation",
   "spawn": [0,0,1.7],

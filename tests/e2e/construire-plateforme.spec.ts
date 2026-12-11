@@ -89,3 +89,50 @@ test('plateforme mobile : seule, plusieurs points tracés en bleu, circuit, puis
   await expect(sheet.locator('[data-platform-movement]')).toHaveAttribute('data-platform-movement', 'none');
   await expect(page.locator('[data-jump-labels] [data-jump-label="route-1"]')).toHaveCount(0);
 });
+
+// Lot P-2b (greg, réponses 210–212) : points tirés en 3D, vitesse et attente à chaque point.
+test('plateforme mobile : les points se tirent dans la vue, chaque point a sa vitesse et son attente', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
+  const canvas = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('button', { name: 'Tracés' }).click();
+  await left.getByRole('button', { name: 'Plateformes', exact: true }).click();
+  await left.locator('[data-equipment-side] [data-equipment-model="form:platform"]').click();
+  await expect(canvas).toHaveAttribute('data-edit-selection', /^forme-platform-\d+$/);
+  const sheet = page.locator('[data-form-settings="platform"]');
+  await sheet.locator('[data-platform-move="cycle"]').click();
+  await expect(sheet.locator('[data-route-point="0:x"]')).toHaveValue('2');
+
+  // On the ground: the dot moves the point across, its height stays.
+  const handle = page.locator('[data-route-handle="0"]');
+  await expect(handle).toBeVisible();
+  const box = (await handle.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 - 60, box.y + box.height / 2 + 30, { steps: 6 });
+  await page.mouse.up();
+  await expect(sheet.locator('[data-route-point="0:x"]')).not.toHaveValue('2');
+  await expect(sheet.locator('[data-route-point="0:y"]')).toHaveValue('0');
+  // Shift: up and down.
+  const again = (await handle.boundingBox())!;
+  await page.keyboard.down('Shift');
+  await page.mouse.move(again.x + again.width / 2, again.y + again.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(again.x + again.width / 2, again.y + again.height / 2 - 50, { steps: 6 });
+  await page.mouse.up();
+  await page.keyboard.up('Shift');
+  await expect.poll(async () => Number(await sheet.locator('[data-route-point="0:y"]').inputValue())).toBeGreaterThan(0.1);
+
+  // Its speed to get there and its wait there; empty, the defaults show.
+  await expect(sheet.locator('[data-route-leg="0:speed"]')).toHaveAttribute('placeholder', '0,6');
+  await sheet.locator('[data-route-leg="0:speed"]').fill('1.2');
+  await sheet.locator('[data-route-leg="0:speed"]').press('Enter');
+  await expect(sheet.locator('[data-route-leg="0:speed"]')).toHaveValue('1.2');
+  await sheet.locator('[data-route-add]').click();
+  await sheet.locator('[data-route-leg="0:wait"]').fill('3');
+  await sheet.locator('[data-route-leg="0:wait"]').press('Enter');
+  await expect(sheet.locator('[data-route-leg="0:wait"]')).toHaveValue('3');
+  await expect(sheet.locator('[data-route-leg="1:wait"]')).toHaveAttribute('placeholder', '1,5');
+  await expect(page.locator('[data-route-handle]')).toHaveCount(2);
+});
