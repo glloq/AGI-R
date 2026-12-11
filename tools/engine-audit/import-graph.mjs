@@ -2,7 +2,7 @@
 // type-only edges, cycles, fan-in and fan-out, the graph between folders and the modules each
 // entry point reaches without a dynamic import. Read from the source files, not from the docs.
 //
-//   node tools/engine-audit/import-graph.mjs            → writes docs/engine/data/import-graph.{json,md}
+//   node tools/engine-audit/import-graph.mjs            → writes docs/engine/data/import-graph.{json,md} (git-ignored, docs/80 R4)
 //   node tools/engine-audit/import-graph.mjs --check    → exits 1 on a layering violation or a cycle
 import { readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';

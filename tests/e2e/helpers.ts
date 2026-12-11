@@ -6,7 +6,11 @@ import { readFileSync } from 'node:fs';
  * Current room schema version, read from the source (importing the schema module would load its
  * JSON content, which the test runner cannot import): exports are checked against it.
  */
-export const ROOM_SCHEMA_VERSION = Number(/ROOM_SCHEMA_VERSION = (\d+)/.exec(readFileSync('src/content/room.ts', 'utf8'))![1]);
+// v98 plus one per conversion listed in src/content/schema-version.ts (docs/80 MD-4), read as text:
+// the module itself is not loaded here.
+const migrationOrder = readFileSync('src/content/schema-version.ts', 'utf8');
+export const ROOM_SCHEMA_VERSION = Number(/SCHEMA_BASE_VERSION = (\d+)/.exec(migrationOrder)![1])
+  + (/MIGRATION_ORDER[^=]*= \[([^\]]*)\]/.exec(migrationOrder)![1]!.match(/['"][^'"]+['"]/g) ?? []).length;
 import { resolveLabScene } from '../../src/content/lab-catalog';
 
 export const east = -Math.PI / 2;
@@ -267,10 +271,10 @@ export async function faceTowards(page: Page, x: number, z: number, prompt?: str
   if (prompt) await expect(page.locator('[data-status]')).toContainText(`E · ${prompt}`);
 }
 
-/** Opens the « Réglages » dialog of AGI-R Studio, runs `change`, then closes it. */
+/** Opens the « Réglages » dialog of a page (« Réglages du Lab » in AGI-R Studio, HJ-2), runs `change`, then closes it. */
 export async function settings(page: Page, change: (dialog: ReturnType<Page['getByRole']>) => Promise<unknown>) {
-  await page.getByRole('button', { name: 'Réglages', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Réglages' });
+  await page.getByRole('button', { name: /^Réglages( du Lab)?$/ }).click();
+  const dialog = page.getByRole('dialog', { name: /^Réglages( du Lab)?$/ });
   await change(dialog);
   await dialog.getByRole('button', { name: 'Fermer' }).click();
 }

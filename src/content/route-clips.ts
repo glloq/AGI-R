@@ -120,7 +120,7 @@ export function trapClip(entity: string, kind: Trap['kind'] = 'collapse'): Anima
 }
 
 /**
- * The clip of a platform that appears on a signal (v101, lot P-3b, greg answer 216): hidden
+ * The clip of a platform that appears on a signal (lot P-3b, greg answer 216): hidden
  * `TRAP_DEPTH` metres down at its start, it rises to its place, slower and slower. Played forward
  * while its signal is on, backward (it falls away) when it goes off.
  */

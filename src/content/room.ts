@@ -21,6 +21,7 @@ import { routeClip, routeLength } from './route-clips';
 import { meshIssues, meshSchema } from './mesh-config';
 import { physicsIssues, physicsSchema } from './physics-materials';
 import { terminalScenariosSchema, terminalsSchema, validateTerminals } from './terminals';
+import { MIGRATION_ORDER, SCHEMA_BASE_VERSION } from './schema-version';
 
 /** Font families of a text display: system fonts only, nothing downloaded (v94 adds `condensed` and `hand`). */
 export const TEXT_FONTS = ['sans', 'serif', 'mono', 'condensed', 'hand'] as const;
@@ -205,7 +206,7 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('zone'), duct: z.optional(z.literal(true)), fold: z.optional(z.literal(true)), pit: z.optional(z.literal(true)),
     /**
-     * v101 (lot P-3b, greg answer 214): a point the author places where R-01 goes on after a fall
+     * Lot P-3b (greg answer 214): a point the author places where R-01 goes on after a fall
      * once it went through it (the last one it went through); none yet, the last safe place.
      */
     checkpoint: z.optional(z.literal(true)),
@@ -495,9 +496,11 @@ const mechanisms = z.discriminatedUnion('type', [
    * Functional conveyor (v25): what stands on its top face (robot, pushed blocks, objects put
    * down) is carried along `axis` at `speed` m/s, reached with `acceleration`. Inputs: `in` runs
    * it (without link: `on`), `reverse` inverts it, `speed` replaces the speed (m/s). Output:
-   * something is on the belt. Fixed-step and deterministic; no general physics.
+   * something is on the belt. Fixed-step and deterministic; no general physics. `approach` (v98,
+   * greg's point 308): it runs only while R-01 is that close to it (m, round its top), and slows
+   * to a stop once R-01 has gone.
    */
-  z.strictObject({ type: z.literal('conveyor'), axis: z.enum(['x', 'z']), speed: num(-3, 3), acceleration: z._default(num(0.1, 20), 2), on: flag(true) }),
+  z.strictObject({ type: z.literal('conveyor'), axis: z.enum(['x', 'z']), speed: num(-3, 3), acceleration: z._default(num(0.1, 20), 2), on: flag(true), approach: z.optional(num(0.3, 5)) }),
 ]);
 
 /** The schema of a mechanism (read by tests/mechanism-fields.test.ts to check the inspector covers it). */
@@ -629,7 +632,8 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 280, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 101;
+/** v98, then one per real conversion of `schema-version.ts`, numbered when its branch merges (docs/80 MD-4). */
+export const ROOM_SCHEMA_VERSION = SCHEMA_BASE_VERSION + MIGRATION_ORDER.length;
 /** Points of a moving platform's route after its own place (v93, lot P-2). */
 export const ROUTE_POINTS = 6;
 /** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
@@ -707,10 +711,10 @@ export const floorPlanSchema = z.strictObject({
     height: z.optional(num(2, 8)),
     /**
      * Light mode of the room (EX-1): the colour and strength of its lamps and of the ambience
-     * inside it (`ROOM_LIGHT_MODES`): cold neon, warm, red emergency, dim, or pitch dark (no lamp,
-     * only the robot's lamp and the glow of the controls). Absent: its theme's light.
+     * inside it (`ROOM_LIGHT_MODES`): cold neon, warm, red emergency, green (v98), dim, or pitch
+     * dark (no lamp, only the robot's lamp and the glow of the controls). Absent: its theme's light.
      */
-    light: z.optional(z.enum(['cold', 'warm', 'emergency', 'dim', 'dark'])),
+    light: z.optional(z.enum(['cold', 'warm', 'emergency', 'green', 'dim', 'dark'])),
     /**
      * Skirting boards along the foot of the room's walls (v77, PL-17), in one of
      * `SKIRTING_STYLES`: painted (white, 8 cm) or wood (12 cm). Absent: none.
@@ -1174,7 +1178,7 @@ export const roomDocumentSchema = z.strictObject({
      * sends yes and comes back when it sends no. Played by the animation engine (`route-clips.ts`).
      */
     trap: z.optional(z.strictObject({
-      /** v101 (lot P-3b, greg answer 216): `appear`, only there while the object `on` sends yes. */
+      /** Lot P-3b (greg answer 216): `appear`, only there while the object `on` sends yes. */
       kind: z.enum(['collapse', 'signal', 'appear']),
       after: z._default(num(0.2, 10), 1),
       back: z._default(num(1, 60), 4),

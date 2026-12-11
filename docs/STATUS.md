@@ -1,15 +1,51 @@
 # État du prototype AGI-R
 
-## Lot P-3b : points de reprise, bord rayé, plateforme qui apparaît (2026-12-11, réponses 213–216)
+> Depuis le lot MD-2 (2026-12-11, docs/80), chaque lot écrit son compte rendu dans son propre fichier de [`docs/status/`](status/README.md) (`AAAA-MM-JJ-<lot>.md`). Ce journal-ci s'arrête là.
 
-- Carte « Point de reprise » (Plateformes, et « Plaques, zones et blocs » du catalogue) : un anneau turquoise au sol ; R-01 qui le traverse en fait son point de reprise. Après une chute (règle « Reprise »), R-01 repart du dernier point traversé, sinon du dernier endroit sûr (réponse 214). Sauvegardé (`checkpoint`).
-- Trou noir : bord rayé jaune et noir de 8 cm à l'intérieur (réponse 215), petite texture de toile partagée par trou ; module `rendering/floor-markers.ts`.
-- Piège « Apparaît » (réponse 216) : la plateforme est cachée 3 m sous sa place tant que le signal est éteint et monte à sa place quand il s'allume. `AnimationEngine.follow` reprend un clip placé par `seek`.
-- Défauts 1 s / 4 s gardés (réponse 213).
-- Schéma v101 (v98 à v100 réservés à d'autres lots : migrations identité posées) : `zone.checkpoint`, `trap.kind: 'appear'`.
-- Complexe : trou noir agrandi (2,3 m), troisième dalle au nord qui apparaît avec l'interrupteur (la deuxième tombe : elles s'échangent), point de reprise au sud du trou.
-- Budget du jeu : 404,9 ko, plafond 404 → 405 ko.
-- **Tests** : `trap.test.ts` (point de reprise et sauvegarde, apparition), `maps` (reprise sur le point, dalle qui apparaît) ; suite unitaire entière (3 884) ; navigateur `construire-plateforme` (4).
+## Lot MD-1 : fusions sans conflits, premières règles (2026-12-11, docs/80, réponses 350-361 « ok partout »)
+
+- `.gitattributes` : `docs/STATUS.md merge=union` (une fusion locale de main garde les deux sections de tête au lieu d'un conflit).
+- `docs/engine/data/import-graph.{json,md}` sortis du dépôt (`.gitignore`) : `npm run audit:imports` les écrit à la demande, `import-graph.mjs --check` (test d'architecture) ne les lit pas. Liens des docs moteur remplacés par la commande.
+- `tests/doc-numbers.test.ts` : pas de numéro en double dans `docs/`, `docs/adr/`, `docs/engine/` (38 et 61 déjà doublés, tolérés).
+- AGENTS.md, partie « Travail en parallèle sans conflits » : numéros réservés par le coordinateur, plus de montée de version du schéma pour un champ optionnel, fusion de main chaque matin en local.
+- **Tests** : typecheck, lint, `npm test` complet (313 fichiers, 3 889 réussis, 2 ignorés). Aucun code du jeu ni du Lab touché : pas de suite navigateur.
+
+## Lot OU-2 : « En mouvement » dans le Catalogue (2026-12-11, réponse 305)
+
+- Troisième partie du Catalogue, après Objets et Assemblages : tout ce qui bouge une fois placé, seul ou sur commande, lu dans les mécanismes que crée chaque entrée (`content/moving-catalog.ts`, aucune liste tenue à la main). Sections : Portes, trappes et coulisses (26) ; Portes prêtes (assemblages) (20) ; Ascenseurs et plateformes ; Machines et bras (convoyeur, cellule robotisée). Les énigmes de porte et l'optique restent dans « Assemblages » seulement (leur porte est le prix d'une logique).
+- Les entrées restent aussi dans leurs familles. Studio seulement, aucun coût pour le jeu.
+- Tests : `tests/moving-catalog.test.ts` (sections, exclusions, entrées du catalogue une seule fois), navigateur `construire-catalogue` (partie ouverte, ascenseur visible) ; `npm test` complet vert.
+- Suite : OU-3 (réponse 305 et sa précision) : un assemblage, animé ou non, choisi d'un bloc dans la vue, curseurs de ses actions dans l'inspecteur, bouton « Éditer dans Meshs ».
+
+## Lot OU-1 : onglet « Outils » à côté du Catalogue (2026-12-11)
+
+Demande de greg (2026-12-11) ; maquette /mnt/project-files/outils-catalogue/maquette-outils-catalogue.png ; réponses 300 à 307.
+
+- Colonne de gauche de Construire : **Outils | Catalogue | Arborescence**. Outils s'ouvre au premier lancement, puis l'onglet que l'auteur a choisi en dernier (`agi-r-studio-left-tab`, seulement sur un clic ou les flèches de l'auteur, jamais quand un atelier change d'onglet).
+- Accueil d'Outils : tuiles nommées par groupe (`TOOL_GROUPS` dans `apps/route-tool.ts`) : Tracer (marquage, électrique, tuyaux, bordures et rambardes, balisage), Afficher (affiches et papiers, écrans et machines), Sons et surveillance (haut-parleurs, caméras, ambiances sonores « bientôt »), Parcours (plateformes, industrie), Interaction et logique (objets et socles, mini-jeux « bientôt »). Une tuile ouvre le panneau de l'outil (le rail TR-11, rangé dans les mêmes groupes, ses modèles, la liste de la salle) ; « ← Tous les outils » revient aux tuiles. Touche T : bascule sur Outils, panneau ouvert.
+- Catalogue : deux parties, Objets et Assemblages ; tous ses objets restent (réponse 303).
+- Studio seulement, aucun changement de schéma, aucun coût pour le jeu. Code : `apps/tools-tab.ts`, `apps/route-tool.ts`, `apps/studio-shell.ts`, `apps/studio-catalog.ts`.
+- Tests : `npm test` complet vert ; navigateur ciblé : nouveau `outils-onglet.spec.ts` (premier lancement depuis un stockage vide), `construire-catalogue`, `construire-equipements`, `construire-marquage-murs`, `construire-traces(-edition)`, `construire-bordures`, `construire-rambardes`, `construire-electrique`, `construire-sprinklers`, `construire-plateforme`, `zia-ecrans`, `interface`, `animation-editor`, `studio-header` (41 verts). La suite démarre sur le Catalogue (`storageState` de `playwright.config.ts`). Suite complète sur la CI.
+- Suite : OU-3 assemblage choisi d'un bloc (animé ou non), curseurs de ses actions dans l'inspecteur, bouton « Éditer dans Meshs » (réponse 305 et sa précision).
+
+## Lots HJ-1 et HJ-2 : lampe à boost et HUD du joueur (2026-12-11, docs/79)
+
+- Lampe : 4 m par défaut, boost 8 m (L ou le bouton après la lampe) 10 s au plus, ×6 de batterie ; à 10 s elle surchauffe, s'éteint et ne se rallume qu'après 15 s ; hors boost la chaleur redescend deux fois plus lentement. État sauvegardé (`lampHeat`, `overheated`), anciennes sauvegardes « forte » à 4 m. Aucun changement de schéma de niveau.
+- HUD : batterie et engrenage en haut à droite de la vue (qualité en 3 boutons, luminosité, aide des commandes en grille filtrée par capacités ; panneaux chargés au premier clic) ; capacités en ligne, modes en colonne en haut à gauche ; % de batterie retiré de la ligne d'état ; « Réglages du Lab » (icône curseurs) dans l'en-tête garde les autres préférences.
+- HJ-3 (greg, 18 h) : touches 1 2 3 modes, H/B tête, V/N 45°, X/C pencher, M carnet, J jumelles, F ou clic droit maintenu = boost (L retiré) ; lampe éteinte refroidit 2,5× plus vite ; touches à l'écran en clavier, filtrées ; plein écran dans l'engrenage, luminosité dans « Réglages du Lab » ; pile au centre pendant la recharge ; batterie faible : fondu < 20 %, noir et blanc 10 %, compact forcé 5 %, barres et flou 2 → 0 %.
+- HJ-4 (réponses 340–343) : V/N 5° par appui, tête recentrée seule après 45 s sans appui ; J et X/C retirés (jumelles = curseur et molette, penché = boutons du cadran) ; tank compact disponible dans tous les niveaux (case grisée dans les réglages du robot).
+- Complexe : batterie de 100 et guide (F maintenu, engrenage) ; la jauge du dos de R-01 perd son boîtier (un objet de moins) pour que Complexe reste dans « PC modeste ».
+- Budget du jeu : 404,5 ko mesurés, plafond 402 → 405 ko (tools/bundle-budget.mjs).
+- Tests : `npm test` complet vert ; `tests/robot-body.test.ts` (boost, surchauffe, refroidissement, sauvegarde), `tests/player-corner.test.ts` (aide) ; navigateur `lampe-puissance.spec.ts` (réécrit), `hud-joueur.spec.ts` (nouveau).
+
+
+## Complexe rafraîchie : étage haut, petites pièces, conduits sans lumière, tapis à l'approche (2026-12-11, point 308 de greg)
+
+- Schéma v98 (v96 = P-2b, v97 = P-3 sur main) : `conveyor.approach` (m), le convoyeur ne tourne que quand R-01 est à cette distance de sa boîte et ralentit jusqu'à l'arrêt après son passage (`runtime/animation/conveyors.ts`, `near` dans world.ts) ; champ « Démarre à l'approche » de l'inspecteur. Les volées à tapis des cages du tank (ES-5) le prennent à 1,5 m (`CAGE.approach`). Mode de lumière `green` (« Verte », néons, #5dff8a, teinte d'ambiance verte), dans la liste du plan d'étage. Migrations identité.
+- Réponse 320 de greg : un étage peut générer 150 éléments de structure (`MAX_STRUCTURE`, 110 avant ; la limite d'une salle est 280 objets).
+- Complexe : à l'ouest de l'accueil, une petite pièce sombre (noir complet, porte coulissante qui s'ouvre seule) et une petite pièce verte (arche). Le conduit de l'accueil devient le piège : impasse à trou dans le noir, « déconnexion » qui renvoie R-01 au départ (PL-21) ; l'ancienne téléportation vers la réserve est retirée (le conduit du mur sud y mène toujours). Nouveau conduit sans lumière de la pièce verte vers l'accueil. La salle de ZIA passe en néons (éclairée) et à 4,5 m sous plafond. Une seule lampe à l'accueil : le couloir, qui la voit, reste à 100 % du budget « PC modeste » (mesuré dans le moniteur : 100 %, lampes en direct 6/6 ; sans ce retrait, 101 objets dessinés sur 100). Grandes affiches de l'accueil : 100 % au mur est (prises déplacées au nord du même mur), 50 % au mur ouest entre les arches.
+- Tests : typecheck, lint, `npm test` complet vert (3 875) ; `tests/maps.test.ts` (pièces et lumières, tapis à l'approche joué, piège joué, conduit vert joué), `floor-plan-duct-edits`, `face-gestures`, `floor-lines` ; navigateur ciblé : `maps.spec.ts` (nouveau parcours accueil → pièce verte → conduit → accueil), `floor-plan-duct-edits.spec.ts`, `game-export.spec.ts`, `resource-monitor.spec.ts`. Budget du jeu : 402,8 ko sur 403 après la fusion de P-2b. Suite complète : CI (workflow manuel), verte avant la réponse 320 ; relancée après.
+
 
 ## Lot P-3 : pièges et trou noir (2026-12-11, docs/73, réponses 131 et 133)
 
@@ -21,6 +57,7 @@
 - Budget du jeu : 403,7 ko, plafond 403 → 404 ko.
 - **Tests** : unitaires `trap.test.ts` (clip, refus du schéma, effondrement puis reprise et retour de la dalle, déconnexion, signal et sauvegarde), `maps` (partie jouée : dalle effondrée, chute, reprise, dalle sur interrupteur) ; suite unitaire entière (3 879) ; navigateur `construire-plateforme` (4 tests, dont la fiche Piège et la carte Trou noir).
 
+
 ## Lot P-2b : points en 3D, vitesse et attente par point, objets emportés (2026-12-11, réponses 210–212)
 
 - Points tirés dans la vue : un rond bleu numéroté sur chaque point de la plateforme choisie ; on le tire au sol (hauteur gardée), Maj pour le monter ou le descendre (plan vertical face à la caméra), au pas de la grille ; le trajet suit pendant le geste, un seul pas d'annulation au relâcher (`session.edit.routeHandles`, `grabRoutePoint` dans sandbox-editor).
@@ -30,11 +67,13 @@
 - Budget du jeu : 402,5 ko après fusion de main (AF-3, AF-4), plafond 402 → 403 ko.
 - **Tests** : unitaires `route.test.ts` (temps du clip par point, refus de trop de réglages, carton et objet emportés), `maps` (partie jouée : pause, cône) ; suite unitaire entière (3 867) ; navigateur `construire-plateforme` (poignées tirées au sol et avec Maj, vitesse et attente par point). Suite navigateur complète sur la CI avant fusion.
 
+
 ## Lot ES-6 : cage du tank à tapis en pentes, fermée à l'étage (2026-12-11, retour de greg, docs/74 § 6)
 
 - Volées à tapis = rampes (60 cm/m permis sous un convoyeur) ; tapis arrêté : le tank monte un peu puis glisse en arrière (`STOPPED_BELT`).
 - Lacets : sol sur le couloir libre à l'étage (`deck`), garde-corps de 1,5 m avec passage ouvert de 1 m (réponses 280-281), sortie sur toute la largeur. Complexe : la cage de l'accueil en profite (budget PC modeste inchangé).
 - Tests : `tests/floor-plan-cages.test.ts` (montée portée, glissade tapis arrêtés, sol et murs à l'étage).
+
 
 ## « Étage seul » : plus d'ombres ni de tracés de l'étage caché (2026-12-11, retour de greg)
 

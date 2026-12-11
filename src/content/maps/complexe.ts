@@ -33,10 +33,15 @@ const ROOMS = [
   room('reserve', 'Réserve noire', [0, 0, 6, 5], 'storage', 'dark'),
   // Yellow light beside the dark storeroom, through a door that opens by itself (greg, 2026-12-10).
   room('sas', 'Sas de sortie', [6, 0, 6, 4], 'technical', 'warm'),
+  // West of the hall (greg's point 308, 2026-12-11): a small dark room and a small room in green light.
+  room('sombre', 'Petite pièce sombre', [-12, -3, 3, 3.5], 'storage', 'dark'),
+  room('verte', 'Petite pièce verte', [-12, 0.5, 3, 3.5], 'lab', 'green'),
 ];
 
-/** The room of the storey above (PL-5): over the hall and a little beyond, ZIA's screens, a conveyor, a lift. */
-const UPSTAIRS = room('zia', 'Salle de ZIA', [-9, -3, 11, 7], 'office', 'dim', { storey: 1 });
+/** Ceiling of ZIA's room: a high storey (greg's point 308). */
+const UPSTAIRS_HEIGHT = 4.5;
+/** The room of the storey above (PL-5): over the hall and a little beyond, lit, high, ZIA's screens, a conveyor, a lift. */
+const UPSTAIRS = room('zia', 'Salle de ZIA', [-9, -3, 11, 7], 'office', 'cold', { storey: 1, height: UPSTAIRS_HEIGHT });
 
 /** Code painted on the floor of the dark storeroom, read with the robot's lamp. */
 export const COMPLEXE_CODE = '4127';
@@ -54,12 +59,15 @@ export const COMPLEXE_CODE = '4127';
  *          │ Réserve  ⇆   Sas    │   pitch dark · yellow (warm), door opening by itself
  *     z  5 └──────────┴──────────┘
  *        x 0          6          12      (Accueil: x −9..0, z −3..4, stairs up)
+ *  West of the hall (x −12..−9): a small dark room (z −3..0.5) and a small green one (z 0.5..4).
  *
- *  Storey 1: « Salle de ZIA », x −9..2, z −3..4 (over the hall), reached by the stairs (humanoid)
- *  or by the tank's stairwell (switchbacks, x −8.4..−4.9, z −3..−1.4).
+ *  Storey 1: « Salle de ZIA », x −9..2, z −3..4 (over the hall), 4,5 m high and lit, reached by the
+ *  stairs (humanoid) or by the tank's stairwell (switchbacks on belts that start as R-01 comes
+ *  near, x −8.4..−4.9, z −3..−1.4).
  *
- * Ducts: the hall's duct leads into the storeroom's twin (hidden teleport, one way); another
- * (PL-18) leaves the hall through its south wall and enters the storeroom. Upstairs, a duct leaves
+ * Ducts, all without light: the hall's is a trap (a hole into the dark: R-01 is sent back to its
+ * start); one leaves the green room and comes out in the hall, by the desk; another (PL-18) leaves the hall
+ * through its south wall and enters the storeroom. Upstairs, a duct leaves
  * ZIA's room eastwards and ends over the storeroom's: R-01 falls into it (PL-6c), into the dark.
  * In the airlock a duct ends in a dead end that sends R-01 up to a duct of ZIA's room (teleport
  * between storeys, PL-6b).
@@ -77,15 +85,21 @@ export function complexePlan(): FloorPlanInput {
       { id: 'porte-sas', x: 9, z: 0, kind: 'sliding', width: 1.2, auto: false, look: 'airlock' },
       { id: 'porte-reserve', x: 4.5, z: 0, kind: 'door', look: 'fire' },
       { id: 'porte-reserve-sas', x: 6, z: 1, kind: 'sliding', width: 1, look: 'airlock' },
+      // The small rooms west of the hall: the dark one through a door that opens by itself, the
+      // green one through an opening up to the ceiling (its light spills into the hall).
+      { id: 'porte-sombre', x: -9, z: -1, kind: 'sliding', width: 0.9, look: 'industrial' },
+      { id: 'passage-verte', x: -9, z: 1.9, kind: 'arch', width: 0.9 },
     ],
     // Stairs from the hall up to ZIA's room (PL-6a): 6,55 m of steps, the slab opened over them.
     // and a stairwell of the tank (ES-3) in the hall's north-west corner, in switchbacks on moving belts (ES-5):
     // E in front of its way in folds R-01 up (ES-4).
     stairs: [{ id: 'escalier', x: -7.6, z: -0.2, direction: '+x', width: 1 }, { id: 'cage', x: -4.9, z: -2.55, direction: '-x', width: 1, steps: 'switchback', belt: true }],
-    // Twin ducts of the same shape (down, across, down): the hall's leads into the storeroom's.
     ducts: [
-      // A hole into the dark just past its mouth (PL-21): R-01 drops and comes out in the storeroom's duct.
-      { id: 'conduit-accueil', points: [[-7.4, 3.5], [-7.4, 2.2], [-4.4, 2.2], [-4.4, 1]], openings: [{ side: 0, at: 0.65, face: 'bottom', to: 'conduit-reserve' }] },
+      // The trap (greg's point 308): a dead end with a hole into the dark (PL-21), a « déconnexion »
+      // that always sends R-01 back to its start, in the hall.
+      { id: 'conduit-accueil', points: [[-6.6, 2.2], [-4, 2.2]], capped: [false, true], openings: [{ side: 0, at: 1.6, face: 'bottom' }] },
+      // From the green room through the wall into the hall (one wall crossed).
+      { id: 'conduit-entree', points: [[-10.5, 2.4], [-10.5, 3.3], [-7, 3.3]] },
       { id: 'conduit-reserve', points: [[2.2, 4.5], [2.2, 3.2], [5.2, 3.2], [5.2, 2]] },
       // A duct outside the rooms: out through the hall's south wall, along it, into the storeroom (in
       // the twins' look, without lights: the corridor, which sees both rooms, is at its draw-call budget).
@@ -99,18 +113,19 @@ export function complexePlan(): FloorPlanInput {
       { id: 'conduit-zia', storey: 1, points: [[-7.4, 3.3], [-7.4, 1.2]] },
     ],
     portals: [
-      { id: 'teleport-reserve', from: 'conduit-accueil', to: 'conduit-reserve', both: false },
       { id: 'chute-reserve', from: 'conduit-chute', fromEnd: 1, to: 'conduit-reserve' },
       { id: 'monte-zia', from: 'conduit-monte', fromEnd: 1, to: 'conduit-zia' },
     ],
     // Lamps placed one by one (fewer than the generated grids: the room keeps room for content);
     // each takes the look and the light of its room's mode.
     lamps: [
-      { id: 'accueil-1', x: -5.5, z: 1.6 }, { id: 'accueil-2', x: -2.5, z: 1.5 },
+      // One lamp in the hall (greg's point 308): the corridor, which sees it, stays at its 100 objects drawn.
+      { id: 'accueil-1', x: -4, z: 1.6 },
       { id: 'couloir-1', x: 2.5, z: -1.5, turn: false }, { id: 'couloir-2', x: 8.5, z: -1.5 },
       { id: 'serveurs-1', x: 3, z: -6 },
       { id: 'chaufferie-1', x: 9, z: -6.5 },
       { id: 'sas-1', x: 9, z: 2.5 },
+      { id: 'verte-1', x: -10.8, z: 1.4 },
       { id: 'zia-1', storey: 1, x: -3.5, z: 1 },
     ],
   };
@@ -160,13 +175,15 @@ const POSTER_CLEAR: readonly [number, number, number][] = [
   [6, 1, 0.9], [11.92, 2, 1.1],
   // Laid-out posters of lot AF-3: an alert in the boiler room, an information in the airlock.
   [10.2, -3, 0.75], [10.6, 0, 0.75],
+  // The small rooms west of the hall: their doors, the green room's duct.
+  [-9, -1, 1], [-9, 1.9, 1], [-9, 3.3, 0.7],
 ];
 /** The arrival room (the robot starts there): its posters are the big ones below, not the spread ones. */
 const ARRIVAL = 'accueil';
 /** Big posters of the arrival room: where along its wall, which wall, and their share of the wall's height. */
-const BIG_POSTERS: readonly [number, 'north' | 'south' | 'west', number][] = [
-  // (The north-west corner is the stairwell of the tank, ES-3: its posters moved to the west wall and east along the north one.)
-  [2.2, 'west', 1], [-4.1, 'north', 0.5], [-2.2, 'north', 0.75], [-2.4, 'south', 0.6], [-2, 'west', 0.9],
+const BIG_POSTERS: readonly [number, 'north' | 'south' | 'west' | 'east', number][] = [
+  // (The north-west corner is the stairwell of the tank, ES-3; the west wall has the doors of the small rooms.)
+  [2.3, 'east', 1], [-4.1, 'north', 0.5], [-2.2, 'north', 0.75], [-2.4, 'south', 0.6], [0.4, 'west', 0.5],
 ];
 /** Objects left free under the limit of a level, so an author can still add to Complexe in the Lab. */
 const POSTER_MARGIN = 8;
@@ -228,8 +245,8 @@ function posters(most: number): Entity[] {
     const height = Math.round(HEIGHT * share * 100) / 100;
     const width = Math.round(height * (UPRIGHT_POSTERS.includes(name) ? 0.75 : 1) * 100) / 100;
     const face = WALL / 2 + 0.006;
-    const [x, z, facing] = wall === 'north' ? [along, -3 + face, '+z'] : wall === 'south' ? [along, 4 - face, '-z'] : [-9 + face, along, '+x'];
-    const across = facing === '+x';
+    const [x, z, facing] = wall === 'north' ? [along, -3 + face, '+z'] : wall === 'south' ? [along, 4 - face, '-z'] : wall === 'east' ? [-face, along, '-x'] : [-9 + face, along, '+x'];
+    const across = facing[1] === 'x';
     return {
       id: `affiche-${ARRIVAL}-${keep + n + 1}`, label: `Grande affiche (${Math.round(share * 100)} % du mur)`,
       position: [x, Math.max(height / 2, Math.min(1.45, HEIGHT - height / 2)), z], size: across ? [0.01, height, width] : [width, height, 0.01], color: '#ffffff', solid: false,
@@ -294,7 +311,7 @@ function cables(): RouteData[] {
  */
 function newTraces(): RouteData[] {
   return [
-    { id: 'chemin-cables', profile: 'cable', look: 'tray', color: 'grey', radius: 0.025, sag: 0, points: [on.ceiling(-7.6, 0, 0.025, UP), on.ceiling(1.6, 0, 0.025, UP)] },
+    { id: 'chemin-cables', profile: 'cable', look: 'tray', color: 'grey', radius: 0.025, sag: 0, points: [on.ceiling(-7.6, 0, 0.025, UP + UPSTAIRS_HEIGHT - HEIGHT), on.ceiling(1.6, 0, 0.025, UP + UPSTAIRS_HEIGHT - HEIGHT)] },
     { id: 'passe-cable', profile: 'cable', look: 'protector', color: 'yellow', radius: 0.015, sag: 0, points: [on.floor(-1.2, -2.8, 0.015, UP), on.floor(-1.2, 2.5, 0.015, UP)] },
     { id: 'bande-danger', profile: 'barrier', kind: 'paint', style: 'hazard', color: 'yellow', radius: 0.05, height: 0.03, solid: false, points: [on.south(-6.5, UP + 0.4, 4, 0), on.south(-2, UP + 0.4, 4, 0)] },
     { id: 'fleches-sortie', profile: 'barrier', kind: 'paint', style: 'arrows', color: 'green', radius: 0.04, height: 0.03, solid: false, points: [on.east(1.5, 0.6, 12, 0), on.east(1.5, 3.4, 12, 0)] },
@@ -332,12 +349,15 @@ function traced(): RouteData[] {
  * The way: the hall switch opens the corridor. Follow the yellow line. In the server room
  * (raised, dim), the breaker powers the red cable, which opens the boiler room. There (red
  * emergency light, beacon), push the crate onto the plate: the airlock opens. Its terminal wants
- * the code painted in the dark storeroom, reached by the hall's duct (M: fold up), lamp on (F).
+ * the code painted in the dark storeroom, reached by the hall's duct (1: fold up), lamp on (F).
  */
 export function complexeRoom(): Room {
   const built = demoRoom(complexePlan(), 'carte-complexe', 'Complexe', {
     // North of the stairs, by the corridor door: the way to the switch stays straight.
     spawn: [-2, 0, -1.2],
+    // A battery to see the HUD's button and the cost of the lamp's boost (HJ-1, HJ-2): ample for
+    // the whole tour (≈ 20 min of lamp at 4 m; a 10 s boost takes 6 %).
+    battery: { capacity: 100, perMetre: 0.3, perRadian: 0.05, lampPerSecond: 0.1, perAction: 0.5, idlePerSecond: 0 },
     settings: {
       // Jump from the start: the blocks of ZIA's room (lot P-1).
       capabilities: { lamp: 'start', jump: 'start', camera: 'off', projector: 'off', gripper: 'off' },
@@ -365,8 +385,9 @@ export function complexeRoom(): Room {
       add(board('panneau-accueil', 'Complexe', [
         '[E] l’interrupteur ouvre le couloir.',
         'Suivez la ligne jaune.',
-        'La réserve n’a pas de porte d’ici :',
-        'le conduit y mène ([M] se replier).',
+        'La réserve : le conduit du mur sud',
+        '(est) y mène. Celui de l’ouest est',
+        'un piège. [1] se replier.',
       ], [-4.5, 1.3, 3.92], '-z', 1.9));
       // Corridor (cold neon): extinguisher, exit sign.
       put('kit:fire-extinguisher', 'extincteur', 'Extincteur', [5.6, -0.4]);
@@ -395,8 +416,8 @@ export function complexeRoom(): Room {
         mechanism: { type: 'terminal', prompt: 'Code de sortie ?', answers: [COMPLEXE_CODE], hint: 'La réserve noire : allumez la lampe et regardez le sol.' },
       });
       put('exit', 'sortie', 'Trappe de sortie', [11, 3.2], { model: 'exit-hatch', mechanism: { type: 'exit', locked: true } });
-      // Wall sockets of « Électrique » (TR-10), low on the hall's east wall (the big posters have the others).
-      for (const [n, z] of [[1, 0.9], [2, 2], [3, 3.4]] as const) put('kit:wall-outlet', `prise-${n}`, 'Prise murale', [-0.088, z], { position: [-0.088, 0.3, z] }, 1);
+      // Wall sockets of « Électrique » (TR-10), low on the hall's east wall, north of the big poster.
+      for (const [n, z] of [[1, -0.7], [2, -0.3], [3, 0.1]] as const) put('kit:wall-outlet', `prise-${n}`, 'Prise murale', [-0.088, z], { position: [-0.088, 0.3, z] }, 1);
       // Storey 1, ZIA's room (dim): her face on three screens in her three tints (Z-2), a conveyor
       // that carries R-01, a workshop arm, a lift on a grating (« Industrie », « Plateformes »).
       const up = (entity: Entity, lift = 0): Entity => ({ ...entity, position: [entity.position[0], entity.position[1] + UP + lift, entity.position[2]] });
@@ -472,7 +493,7 @@ export function complexeRoom(): Room {
         id, label, position, size, color: '#1f2328', solid: false,
         mechanism: { type: 'decal', facing, content: 'document', document, frame: 'none', clue: false, reveal: 'always' },
       } as Entity);
-      add(paper('feuille-accueil', 'Feuille A4 sur le bureau', [-5.3, 0.753, 1.0], [0.21, 0.005, 0.297], '+y', { title: 'Note de service', lines: ['Le conduit de l’accueil', 'mène à la réserve.', '', 'La direction'], style: 'title' }));
+      add(paper('feuille-accueil', 'Feuille A4 sur le bureau', [-5.3, 0.753, 1.0], [0.21, 0.005, 0.297], '+y', { title: 'Note de service', lines: ['Le conduit du mur sud', 'mène à la réserve.', 'Évitez celui de l’ouest.', 'La direction'], style: 'title' }));
       add(paper('alerte-chaufferie', 'Affiche d’alerte', [10.2, 1.5, -3.081], [0.42, 0.3, 0.005], '-z', { title: 'ATTENTION', lines: ['Chaudière sous pression', 'Accès réservé'], style: 'alert' }));
       // Desk plates (lot AF-4): a tent on the second desk, a plate leaning on the first.
       add({ id: 'chevalet-accueil', label: 'Chevalet « ACCUEIL »', position: [-3.2, 0.79, -2.0], size: [0.24, 0.08, 0.07], color: '#1d2b33', solid: false,

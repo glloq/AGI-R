@@ -38,8 +38,9 @@ describe('contrat de données (schéma v44)', () => {
     expect(ok({ allowed: ['tall'], extra: 1 })).toBe(false);
   });
 
-  it('sans réglage : le tank debout seul, comme avant v44 ; ordre du sélecteur fixe', () => {
-    expect(allowedRobotModes()).toEqual(['tall']);
+  it('sans réglage : le tank debout, et le compact qui existe partout (réponse 343) ; ordre du sélecteur fixe', () => {
+    expect(allowedRobotModes()).toEqual(['compact', 'tall']);
+    expect(allowedRobotModes({ allowed: ['humanoid'] })).toEqual(['compact', 'humanoid']);
     expect(startRobotMode()).toBe('tall');
     expect(allowedRobotModes({ allowed: ['humanoid', 'compact'] })).toEqual(['compact', 'humanoid']);
     expect(startRobotMode({ allowed: ['humanoid', 'compact'] })).toBe('compact');
@@ -70,15 +71,16 @@ describe('profils des modes', () => {
 });
 
 describe('dans le monde', () => {
-  it('une salle sans réglage : tank debout, tout changement de mode refusé, rien de changé', () => {
+  it('une salle sans réglage : tank debout au départ ; le compact toujours permis, l’humanoïde refusé', () => {
     const world = new World(room());
-    expect(world.robotModes).toEqual(['tall']);
+    expect(world.robotModes).toEqual(['compact', 'tall']);
     expect(world.body.mode).toBe('tall');
     expect(world.body.head).toBe(0);
-    expect(world.apply({ type: 'mode', mode: 'compact' })).toBe(false);
-    expect(world.modeRefusal('compact')).toBe('off');
-    expect(world.body.mode).toBe('tall');
     expect(world.snapshot().body.mode).toBeUndefined();
+    expect(world.apply({ type: 'mode', mode: 'humanoid' })).toBe(false);
+    expect(world.modeRefusal('humanoid')).toBe('off');
+    expect(world.apply({ type: 'mode', mode: 'compact' })).toBe(true);
+    expect(world.body.mode).toBe('compact');
   });
 
   it('le mode de départ du niveau ; chaque mode règle le cou, la hauteur de collision et la visée', () => {

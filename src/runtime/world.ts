@@ -48,7 +48,7 @@ import { meshRegistry, type MeshRegistry, type SightLayer } from './mesh-registr
 import { sampleTracks, type TrackSamples } from './suspension';
 import { Elevators } from './elevators';
 import { carriedByRoutes, routeClipId, routeClips, TRAP_DROP, TRAP_SHAKE, trapClipId } from '../content/route-clips';
-import { illuminates, illumination, LAMP_POWERS, lampPower, lightEmitter, robotLampEmitter, type Illumination } from './lighting';
+import { BOOST_LAMP_POWER, DEFAULT_LAMP_POWER, illuminates, illumination, LAMP_POWERS, lampPower, lightEmitter, robotLampEmitter, type Illumination } from './lighting';
 import { headSight } from './head-sight';
 import { crankIndex, describe, detentIndex, INSPECT_RANGE, inspectable, type Affordance } from './affordance';
 import { normalizeAnswer } from '../content/answers';
@@ -143,6 +143,8 @@ export const GHOST_MESSAGE = 'Code d’une ancienne installation du complexe : i
 /** Explicit console operations of the focus panel (E alone chains them, see `useConsole`). */
 export type ConsoleOp = 'power-on' | 'power-off' | 'eject' | 'insert';
 /** Actions that cost no battery: the head, the lamp switch, the camera and the projector. */
+/** Battery level at which R-01 is folded into the compact tank (greg, 2026-12-11). */
+export const LOW_BATTERY_FOLD = 0.05;
 const FREE_ACTIONS: ReadonlySet<WorldAction['type']> = new Set(['head', 'lamp', 'lamp-power', 'read-photo', 'aim', 'photo', 'memorize', 'photo-undo', 'projector', 'terminal']);
 
 
@@ -218,7 +220,7 @@ export class World {
   private readonly trapClocks = new Map<string, { down: boolean; seconds: number }>();
   /** Holes into the dark (v97, lot P-3): R-01 landing in one has fallen. */
   private readonly pits: Entity[];
-  /** Checkpoints placed by the author (v101, lot P-3b): the last one R-01 went through. */
+  /** Checkpoints placed by the author (lot P-3b): the last one R-01 went through. */
   private readonly checkpoints: Entity[];
   private checkpoint: SafePlace | undefined;
   private readonly grippables: Entity[];
@@ -1087,7 +1089,11 @@ export class World {
     this.checkpoint = state.checkpoint && copyPlace(state.checkpoint);
     this.safe = safe;
     this.safeNow = safeNow;
-    if (!this.robotModes.includes(state.body.mode ?? DEFAULT_ROBOT_MODE)) return false;
+    // A mode the level allows, or the compact tank R-01 folds into on a low battery (5 %).
+    const mode = state.body.mode ?? DEFAULT_ROBOT_MODE;
+    const capacity = this.room.battery?.capacity;
+    const low = capacity !== undefined && state.body.charge !== null && state.body.charge <= capacity * LOW_BATTERY_FOLD;
+    if (!this.robotModes.includes(mode) && !(low && mode === 'compact')) return false;
     if (!this.body.restore(state.body)) return false;
     if (state.reactions && !this.reactions) return false;
     if (this.reactions && !this.reactions.restore(state.reactions)) return false;
@@ -1217,16 +1223,21 @@ export class World {
     }
     if (action.type === 'fold') return this.autoFold();
     if (action.type === 'lamp') {
-      // Switching off always works; switching on needs the capability.
-      if (!this.body.lamp && !this.can('lamp')) return false;
+      // Switching off always works (and ends a boost); switching on needs the capability and a lamp that is not overheated.
+      if (!this.body.lamp && (!this.can('lamp') || this.body.overheated)) return false;
       this.body.lamp = !this.body.lamp;
+      if (!this.body.lamp) this.body.lampPower = DEFAULT_LAMP_POWER;
       this.changes++;
       return true;
     }
     if (action.type === 'lamp-power') {
       if (!LAMP_POWERS[action.power]) return false;
-      if (this.body.lampPower === action.power) return true;
+      const boost = action.power === BOOST_LAMP_POWER;
+      // The boost lights the lamp: it needs the capability and a cool enough lamp.
+      if (boost && (!this.can('lamp') || this.body.overheated)) return false;
+      if (this.body.lampPower === action.power && (!boost || this.body.lamp)) return true;
       this.body.lampPower = action.power;
+      if (boost) this.body.lamp = true;
       this.changes++;
       return true;
     }
@@ -1972,7 +1983,7 @@ export class World {
   }
 
   /**
-   * R-01 standing in a checkpoint (v101, lot P-3b): its middle, on the ground R-01 stands on,
+   * R-01 standing in a checkpoint (lot P-3b): its middle, on the ground R-01 stands on,
    * facing the way R-01 faced when it came in, becomes the place a fall sends it back to.
    */
   private passCheckpoints() {
@@ -2089,6 +2100,12 @@ export class World {
     const locate = (item: Entity) => this.position(item);
     const { outputs, ran } = this.conveyors.advance(seconds, {
       input: (id, port) => this.inputValue(id, port),
+      near: (belt, distance) => {
+        const [cx, cy, cz] = this.position(belt);
+        const out = (value: number, centre: number, half: number) => Math.max(0, Math.abs(value - centre) - half);
+        const [x, y, z] = this.player;
+        return Math.hypot(out(x, cx, belt.size[0] / 2), out(y, cy, belt.size[1] / 2), out(z, cz, belt.size[2] / 2)) <= distance;
+      },
       carry: (belt, dx, dz) => {
         const [cx, cy, cz] = this.position(belt);
         const top = cy + belt.size[1] / 2;
@@ -2587,6 +2604,12 @@ export class World {
   }
 
   drive(throttle: number, steering: number, seconds: number) {
+    // The heat of the boost (HJ-1): an overheated lamp switches itself off.
+    const heat = this.body.heatStep(seconds);
+    if (heat === 'overheat' || heat === 'cooled') {
+      if (heat === 'overheat') this.refreshSignals();
+      this.changes++;
+    }
     // Walking to a terminal: the player's controls wait (docs/47 § 5).
     if (this.approaching?.status === 'moving') {
       this.approachStep(seconds);
@@ -2615,6 +2638,13 @@ export class World {
       const turned = Math.abs(Math.atan2(Math.sin(this.heading - heading), Math.cos(this.heading - heading)));
       this.body.spend(Math.hypot(this.player[0] - x, this.player[2] - z) * battery.perMetre + turned * battery.perRadian +
         (this.body.lamp ? battery.lampPerSecond * lampPower(this.body.lampPower).use * seconds : 0) + battery.idlePerSecond * seconds);
+      if (this.lowBatteryFold && this.body.mode !== 'compact') {
+        this.body.mode = 'compact';
+        this.body.head = ROBOT_MODES.compact.neck.rest;
+        this.body.aim = clampAimFor('compact', this.body.aim);
+        this.foldedFrom = undefined;
+        this.changes++;
+      }
       if (this.body.empty) {
         this.body.lamp = false;
         this.traction.stop();
@@ -2631,7 +2661,8 @@ export class World {
    * Why the robot cannot take `mode` now (ADR 0092): `off`, the level does not allow it; `space`,
    * no room above the robot to rise into it. Undefined: it can (or already has it).
    */
-  modeRefusal(mode: RobotModeId): 'off' | 'space' | undefined {
+  modeRefusal(mode: RobotModeId): 'off' | 'space' | 'battery' | undefined {
+    if (mode !== 'compact' && this.lowBatteryFold) return 'battery';
     if (!this.robotModes.includes(mode)) return 'off';
     return this.fitsNeck(ROBOT_MODES[mode].neck.rest) ? undefined : 'space';
   }
@@ -2651,13 +2682,21 @@ export class World {
    * its limits. Refused when the level does not allow it, or when rising would hit something.
    */
   private switchMode(mode: RobotModeId) {
-    if (mode === this.body.mode) return this.robotModes.includes(mode);
+    if (mode === this.body.mode) return this.robotModes.includes(mode) || (mode === 'compact' && this.lowBatteryFold);
     if (this.modeRefusal(mode)) return false;
     this.body.mode = mode;
     this.body.head = ROBOT_MODES[mode].neck.rest;
     this.body.aim = clampAimFor(mode, this.body.aim);
     this.changes++;
     return true;
+  }
+
+  /**
+   * At 5 % of battery or less (greg, 2026-12-11), R-01 folds up into the compact tank, its head
+   * on the front (the robot view), whatever modes the level allows, and stays so until it charges.
+   */
+  get lowBatteryFold() {
+    return Boolean(this.room.battery) && !this.body.empty && this.body.level <= LOW_BATTERY_FOLD;
   }
 
   /**

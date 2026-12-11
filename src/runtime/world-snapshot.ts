@@ -66,8 +66,12 @@ export const worldSnapshotSchema = z.strictObject({
     head: finite, lamp: z.boolean(), charge: z.nullable(positive), aim: z.optional(z.tuple([finite, finite, finite])),
     /** Robot mode (v44, ADR 0092); absent: the tall tank. */
     mode: z.optional(z.enum(robotModeIds)),
-    /** Power of the head lamp (GR-10); absent: normal. */
+    /** Power of the head lamp (HJ-1: 0 normal, 1 boost; 2, the old « forte » of GR-10, restores as normal); absent: normal. */
     lampPower: z.optional(z.union([z.literal(0), z.literal(1), z.literal(2)])),
+    /** Heat of the boost, seconds (HJ-1); absent: cold. */
+    lampHeat: z.optional(positive),
+    /** The lamp overheated and cools down; absent: no. */
+    overheated: z.optional(z.boolean()),
   }), { head: 0, lamp: false, charge: null }),
   /** Fixed photo projectors: the floppy in each slot (null: empty); absent without projectors. */
   photoProjectors: z.optional(z.record(id, z.nullable(id))),
@@ -91,7 +95,7 @@ export const worldSnapshotSchema = z.strictObject({
   routeWaits: z.optional(z.record(id, z.number().check(z.gte(0), z.lte(30)))),
   /** Trap platforms (v97, lot P-3): fallen or not, and seconds R-01 stood on one or since it fell. */
   traps: z.optional(z.record(id, z.strictObject({ down: z.boolean(), seconds: z.number().check(z.gte(0), z.lte(120)) }))),
-  /** The last checkpoint R-01 went through (v101, lot P-3b). */
+  /** The last checkpoint R-01 went through (lot P-3b). */
   checkpoint: z.optional(z.strictObject({ position, heading: z.number() })),
   /** Where a fall into a pit sends R-01 back (lot P-3), then the safe place after it. */
   safe: z.optional(z.tuple([z.strictObject({ position, heading: z.number() }), z.strictObject({ position, heading: z.number() })])),
@@ -167,8 +171,8 @@ export type WorldAction =
   /** E with nothing in reach (ES-4): folds R-01 in front of a duct or a stairwell, stands it up after. */
   | { readonly type: 'fold' }
   | { readonly type: 'lamp' }
-  /** Power of the head lamp (GR-10, `LAMP_POWERS`): how far it lights and what it draws from the battery. */
-  | { readonly type: 'lamp-power'; readonly power: 0 | 1 | 2 }
+  /** Power of the head lamp (HJ-1, `LAMP_POWERS`): normal (0) or boost (1); the boost lights the lamp. */
+  | { readonly type: 'lamp-power'; readonly power: 0 | 1 }
   /** Head aim (radians: yaw, pitch, roll), clamped to its limits: camera, lamp and projector follow it. */
   | { readonly type: 'aim'; readonly yaw: number; readonly pitch: number; readonly roll: number }
   /**
