@@ -1,5 +1,13 @@
 # État du prototype AGI-R
 
+## Lot OU-3 : un assemblage posé reste un assemblage (2026-12-11, réponses 305, 309 à 312)
+
+- Schéma v96 : `assembly` d'une entité = l'assemblage du catalogue posé avec elle (`door-office-1`), mis par `insertPrefab` sur toutes ses pièces, enfants compris. Studio seulement : le moteur l'ignore. Migration identité ; les anciens niveaux ne sont pas reconnus (réponse 312 : on repose ou on adapte).
+- Vue : un clic (Sélection ou Déplacer) sur une pièce choisit tout l'assemblage, la pièce cliquée active ; un second clic dans la foulée (double-clic) la choisit seule. L'arborescence choisit toujours une pièce seule.
+- Inspecteur, panneau « Assemblage » (`apps/assembly-panel.ts`) quand tout l'assemblage est choisi : son nom, l'action de chaque pièce qui bouge avec ses curseurs pour cet objet (porte : course si elle coulisse, durée ; coulisse : course ; ascenseur : hauteur, vitesse ; convoyeur : vitesse ; pièces Meshs : réglées dans leur modèle), un bouton « Meshs › » par pièce, la liste des pièces pour en choisir une. Un curseur lâché = une étape d'annulation. Aucune conversion : le moteur bouge les pièces comme avant (réponse 311).
+- Tests : `tests/assembly-panel.test.ts`, navigateur `construire-assemblage.spec.ts` ; `npm test` complet vert.
+- Reste (OU-3b) : curseur « essayer » qui montre le mouvement dans la vue sans lancer le jeu (réponse 310).
+
 ## Lot OU-2 : « En mouvement » dans le Catalogue (2026-12-11, réponse 305)
 
 - Troisième partie du Catalogue, après Objets et Assemblages : tout ce qui bouge une fois placé, seul ou sur commande, lu dans les mécanismes que crée chaque entrée (`content/moving-catalog.ts`, aucune liste tenue à la main). Sections : Portes, trappes et coulisses (26) ; Portes prêtes (assemblages) (20) ; Ascenseurs et plateformes ; Machines et bras (convoyeur, cellule robotisée). Les énigmes de porte et l'optique restent dans « Assemblages » seulement (leur porte est le prix d'une logique).
