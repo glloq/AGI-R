@@ -1,5 +1,13 @@
 # État du prototype AGI-R
 
+## Escalier d'étage fini : caméra, côtés, main courante, placard (2026-12-11, réponses 283-286, schéma v97)
+
+- Caméra : les escaliers et rampes l'arrêtent au volume sous leur pente (boîtes en marches, `slopeCameraBoxes`, couche caméra) ; « Collision avec la caméra » dans Config Mesh, « La caméra traverse » dans la fiche de l'escalier (`stairs[].camera: false`).
+- Côtés de la volée (`stairs[].sides`, gauche puis droite) : auto (rien le long d'un mur, rambarde côté vide), rien, rambarde qui suit la pente (forme `stair-rail`, colliders en marches), mur jusqu'à l'étage du dessus. Main courante le long d'un mur, escaliers humains seulement.
+- Dessous : plein, ouvert ou placard (`stairs[].closet`) : panneaux sous la volée, porte basse à battant au bout haut, ouverte par un volume d'approche (`closetLinks`).
+- Complexe : rambardes sur l'escalier de l'accueil (budget PC modeste 100 %) ; un placard y ferait 101 % (porte + panneaux), donc pas sur la carte.
+- Schéma v97 (v94 à v96 réservés aux plateformes, matériaux, affiches : migrations identité). Tests : `tests/slope-camera.test.ts`, `tests/floor-plan-stair-trims.test.ts`, `tests/maps.test.ts`, e2e `floor-plan-storeys`, `game-export`, `maps` en local ; jeu 401 ko (plafond 401).
+
 ## Construire : réglages du robot dans l'inspecteur (2026-12-11, demande de greg)
 
 - La ligne « Robot R‑01 » de l'arborescence ouvre dans l'inspecteur tous les réglages du robot pour le niveau (`src/apps/robot-settings.ts`) : **Départ** (directement en mode robot, ou depuis la capsule de départ), **Modes** (autorisés, mode au départ, repli automatique), **Capacités** (source, inconnue, en panne, disquettes qui l'accordent), **Batterie**, **Réactions d'inactivité**. « ← Niveau » revient au résumé ; choisir un objet referme le robot. La ligne affiche « Départ » ou « Capsule ».

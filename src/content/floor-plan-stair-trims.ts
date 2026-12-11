@@ -1,5 +1,4 @@
 import { stairRailColliders } from '../geometry/stair-rail';
-import { OPEN_UNDERSIDE } from '../runtime/terrain';
 import type { Rect } from './plan-rects';
 import type { Entity, FloorPlan } from './room';
 
@@ -13,6 +12,9 @@ import type { Entity, FloorPlan } from './room';
 type Stairs = FloorPlan['stairs'][number];
 export type StairSide = 'auto' | 'none' | 'rail' | 'wall';
 type Finish = { readonly material: string; readonly tint?: string };
+
+/** Thickness under the nosing line of an open flight: the engine's `OPEN_UNDERSIDE` (runtime/terrain.ts, a test keeps them equal). */
+export const FLIGHT_UNDERSIDE = 0.12;
 
 const round = (value: number) => Math.round(value * 10000) / 10000;
 /** Height of a railing or handrail over the nosing line, thickness of a side wall, the closet's door. */
@@ -141,7 +143,7 @@ function closet(stairs: Stairs, flight: Flight, modes: readonly ('none' | 'rail'
   const width = alongX ? rect.depth : rect.width;
   const t = 0.05;
   // Under the flight, the underside is at (distance from the foot) × slope − OPEN_UNDERSIDE.
-  const under = (distance: number) => Math.max(0, distance / run * rise - OPEN_UNDERSIDE);
+  const under = (distance: number) => Math.max(0, distance / run * rise - FLIGHT_UNDERSIDE);
   const parts: { rect: Rect; low: number; high: number }[] = [];
   const steps = Math.min(5, Math.max(1, Math.ceil(run / 1.2)));
   flightSides(flight).forEach((side, index) => {

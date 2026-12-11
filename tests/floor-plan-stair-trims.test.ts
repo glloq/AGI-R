@@ -7,6 +7,8 @@ import { collidersOf } from '../src/content/forms';
 import { floorPlanSchema, type Entity } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
 import { World } from '../src/runtime/world';
+import { OPEN_UNDERSIDE } from '../src/runtime/terrain';
+import { FLIGHT_UNDERSIDE } from '../src/content/floor-plan-stair-trims';
 
 /** Two storeys of 10 × 5 m, stairs rising +x; `z` puts them against the north wall (0.5) or not. */
 function plan(stairs: Record<string, unknown>, z = 1) {
@@ -81,5 +83,9 @@ describe('escalier d’étage fini', () => {
     const { plan: made } = plan({ steps: 'switchback', closet: true, sides: ['wall', 'rail'], camera: false }, 2.5);
     expect(floorPlanLinks(made)).toEqual([]);
     expect(() => roomSchema.parse(floorPlanRoom(made, 'esc', 'Escalier'))).not.toThrow();
+  });
+
+  it('la sous-face du placard suit celle du moteur', () => {
+    expect(FLIGHT_UNDERSIDE).toBe(OPEN_UNDERSIDE);
   });
 });
