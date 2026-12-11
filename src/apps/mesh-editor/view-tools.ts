@@ -26,7 +26,7 @@ export const TURN_STEP = 15;
 export const SCALE_STEP = 0.05;
 
 const TOOLS: readonly { id: ViewTool; icon: Parameters<typeof icon>[0]; label: string; title: string }[] = [
-  { id: 'view', icon: 'hand', label: 'Vue', title: 'Vue (H) : glisser pour tourner autour, clic droit pour glisser, sans rien choisir' },
+  { id: 'view', icon: 'hand', label: 'Vue', title: 'Vue (H) : glisser (ou clic molette) pour tourner autour, clic droit pour glisser, sans rien choisir' },
   { id: 'select', icon: 'pointer', label: 'Sélection', title: 'Sélection (V) : clic pour choisir, Maj + glisser pour un rectangle ; glisser ce qui est choisi le déplace' },
   { id: 'move', icon: 'move', label: 'Déplacer', title: 'Déplacer (G) : flèches X (rouge), Y (vert), Z (bleu), par pas de 1 cm (Ctrl : libre)' },
   { id: 'rotate', icon: 'rotate', label: 'Tourner', title: 'Tourner (R) : glisser un anneau, par pas de 15° (Ctrl : libre)' },

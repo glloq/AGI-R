@@ -1,5 +1,11 @@
 # État du prototype AGI-R
 
+## Vue 3D : le clic molette tourne la vue (2026-12-11, demande de greg)
+- Clic molette maintenu dans la vue des salles (Construire, Animer, Automatiser, ZIA) : tourne la caméra autour du pivot, caméra au sol comme caméra libre, quel que soit l'outil (Sélection, Déplacer, Tourner, Échelle) ; un clic molette ne choisit rien. Clic droit et Maj + glisser glissent toujours la vue ; plus de défilement automatique ni de collage du navigateur sur la vue. En jeu, il tourne la vue comme le glisser gauche, sans activer d'objet.
+- Meshs : même geste, avec l'outil « Vue » comme avec les autres ; le clic droit glisse. Plan 2D inchangé (vue de dessus sans rotation, clic droit = déplacer).
+- Aides mises à jour (bulles de « Caméra libre », aide de l'atelier, outil « Vue » de Meshs).
+- Tests : typecheck, lint, `npm test` complets verts ; navigateur ciblé `tests/e2e/vue-clic-molette.spec.ts` (2 tests) vert. Budget du jeu 400,2/401 ko. Suite navigateur complète lancée sur la CI. Localement, `meshs-view-tools:52` échoue au chargement des shaders (> 5 s), comme avant ce lot.
+
 ## Lot P-2 : plateformes mobiles à plusieurs points (2026-12-11, docs/73, question 132)
 
 - Fiche de la plateforme, partie « Mouvement » : Fixe, Seule (va-et-vient sans fin, ou circuit qui revient au départ par les points), Sur signal (va au dernier point tant qu'un bouton, un levier ou une plaque choisi est actif, revient sinon), R-01 dessus (part quand R-01 monte, attend puis revient après son départ). Jusqu'à 6 points (décalages depuis sa place, en mètres, hauteur comprise), « + Point » prolonge le dernier, vitesse et attente réglables. Le trajet est tracé en bleu dans la vue, chaque tronçon nommé.

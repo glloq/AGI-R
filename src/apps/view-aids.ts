@@ -107,8 +107,8 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
         : `Montrer un seul étage pour y travailler (les autres sont cachés dans l’éditeur) : cliquer pour « ${storeys[0]!.label} », encore pour le suivant`;
     camera.setAttribute('aria-pressed', String(aids.camera === 'free'));
     camera.title = aids.camera === 'free'
-      ? 'Caméra libre, comme dans Meshs : clic droit (ou Maj) glisse la vue dans le plan de l’écran, en hauteur aussi. Cliquer pour revenir à la caméra au sol'
-      : 'Caméra au sol : clic droit (ou Maj) glisse la vue sur le sol. Cliquer pour la caméra libre de Meshs (glisser aussi en hauteur)';
+      ? 'Caméra libre, comme dans Meshs : clic molette tourne autour du pivot, clic droit (ou Maj) glisse la vue dans le plan de l’écran, en hauteur aussi. Cliquer pour revenir à la caméra au sol'
+      : 'Caméra au sol : clic molette tourne autour du pivot, clic droit (ou Maj) glisse la vue sur le sol. Cliquer pour la caméra libre de Meshs (glisser aussi en hauteur)';
     infoButton.setAttribute('aria-pressed', String(aids.info));
     infoButton.title = aids.info
       ? 'Infos de la sélection montrées dans la vue (cotes de saut…). Cliquer pour les cacher'
@@ -160,7 +160,7 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
     const style = viewAids().camera === 'free' ? 'ground' : 'free';
     setViewAids({ camera: style });
     session().edit.cameraStyle = style;
-    editor.report(style === 'free' ? 'Caméra libre (comme Meshs) : clic droit pour glisser la vue, en hauteur aussi.' : 'Caméra au sol : clic droit pour glisser la vue sur le sol.');
+    editor.report(style === 'free' ? 'Caméra libre (comme Meshs) : clic molette pour tourner, clic droit pour glisser la vue, en hauteur aussi.' : 'Caméra au sol : clic molette pour tourner, clic droit pour glisser la vue sur le sol.');
     draw();
   };
   collisionButton.onclick = () => {

@@ -172,7 +172,7 @@ export function startSession(
   let orbit: Orbit = defaultOrbit();
   let zoom = 28;
   let binoculars = false;
-  let drag: { x: number; y: number; pan?: boolean; startX: number; startY: number } | undefined;
+  let drag: { x: number; y: number; pan?: boolean; middle?: boolean; startX: number; startY: number } | undefined;
   let firstPerson = false;
   /**
    * The robot view held (a ventilation duct, PL-10; the folded head of the compact tank or a start
@@ -1503,13 +1503,19 @@ export function startSession(
   canvas.addEventListener('pointerdown', event => {
     if (lent) return;
     canvas.focus();
-    // Editor: right or middle button (or Shift+left on empty space) slides the view.
-    const pan = editorCamera() && (event.button === 1 || event.button === 2 || (event.button === 0 && event.shiftKey));
-    if (event.button !== 0 && !pan) return;
+    // Editor: right button (or Shift+left on empty space) slides the view. The middle button held
+    // turns the view around its pivot, whatever the tool or camera style (greg, 2026-12-11), and
+    // never chooses anything.
+    const pan = editorCamera() && (event.button === 2 || (event.button === 0 && event.shiftKey));
+    const middle = event.button === 1;
+    if (event.button !== 0 && !pan && !middle) return;
     event.preventDefault();
-    drag = { x: event.clientX, y: event.clientY, pan, startX: event.clientX, startY: event.clientY };
+    drag = { x: event.clientX, y: event.clientY, pan, middle, startX: event.clientX, startY: event.clientY };
     canvas.setPointerCapture(event.pointerId);
   }, { signal });
+  // The middle button turns the view: no browser autoscroll (Windows) nor paste (Linux) on top.
+  canvas.addEventListener('mousedown', event => { if (event.button === 1) event.preventDefault(); }, { signal });
+  canvas.addEventListener('auxclick', event => { if (event.button === 1) event.preventDefault(); }, { signal });
   canvas.addEventListener('pointermove', event => {
     if (drag === undefined) return;
     const dx = event.clientX - drag.x;
@@ -1526,7 +1532,7 @@ export function startSession(
   }, { signal });
   canvas.addEventListener('pointerup', event => {
     // A click (no drag) on something in reach chooses it and opens its panel (play only).
-    const click = drag && !drag.pan && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 6;
+    const click = drag && !drag.pan && !drag.middle && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 6;
     if (!click || editorCamera() || !readyToSimulate() || paused) return;
     // The first click opens the start capsule (ADR 0148).
     if (world.capsules.starting === 'closed') {
