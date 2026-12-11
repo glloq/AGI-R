@@ -43,13 +43,14 @@ test('vue robot : obturateur et zoom, tête penchée, projecteur, photo gardée 
   await expect(head).toHaveAttribute('data-head-aim', '0,0,0');
   await expect(head.locator('.head-rz')).toHaveText('Rz 0°');
   await canvas.focus();
-  await page.keyboard.press('v');
+  // V: 5° per press (answer 342).
+  for (let press = 0; press < 4; press++) await page.keyboard.press('v');
   await expect.poll(async () => Number((await head.getAttribute('data-head-aim'))!.split(',')[0])).toBeGreaterThan(15);
   await expect(head.locator('.head-rz')).toHaveText(/^Rz \d+° à gauche$/);
   await expect(head).toHaveAttribute('data-turn', 'turned');
   const headBox = (await head.boundingBox())!;
   expect(Math.abs(headBox.x + headBox.width / 2 - (view.x + view.width / 2))).toBeLessThan(4);
-  await page.keyboard.press('n');
+  for (let press = 0; press < 4; press++) await page.keyboard.press('n');
   await expect(head).toHaveAttribute('data-head-aim', /^0,/);
   // Lean the head right, then straighten it.
   await page.locator('[data-robot-lean="1"]').click();

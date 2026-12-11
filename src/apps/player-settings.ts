@@ -39,9 +39,8 @@ const COMMANDS: readonly { readonly title: string; readonly rows: readonly Comma
   { title: 'Tête et vue', rows: [
     { label: 'Vue du robot', keys: ['A'] },
     { label: 'Monter, baisser la tête', keys: ['H', 'B'], when: source => source.neck },
-    { label: 'Tourner la tête de 45°', keys: ['V', 'N'], when: source => source.turn },
-    { label: 'Pencher la tête', keys: ['X', 'C'], when: source => source.lean },
-    { label: 'Zoom, jumelles', keys: ['+', '−', 'J'], needs: 'zoom' },
+    { label: 'Tourner la tête (5° par appui)', keys: ['V', 'N'], when: source => source.turn },
+    { label: 'Zoom (vue du robot)', keys: ['+', '−'], also: 'molette, curseur', needs: 'zoom' },
     { label: 'Photo (vue du robot)', keys: ['E'], needs: 'camera' },
     { label: 'Projeter la photo', keys: ['P'], needs: 'projector' },
   ] },

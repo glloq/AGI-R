@@ -39,7 +39,8 @@ export type RobotModes = z.infer<typeof robotModesSchema>;
 /** The modes allowed in a level, in the order of the selector (compact, tall, humanoid). */
 export function allowedRobotModes(settings?: RobotModes): readonly RobotModeId[] {
   const allowed = settings?.allowed ?? [DEFAULT_ROBOT_MODE];
-  return robotModeIds.filter(id => allowed.includes(id));
+  // The compact tank exists everywhere (greg, 2026-12-11, answer 343): low battery, ducts.
+  return robotModeIds.filter(id => id === 'compact' || allowed.includes(id));
 }
 
 /** The mode the robot starts in: the one set, else the tall tank if allowed, else the first allowed. */

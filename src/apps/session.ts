@@ -65,8 +65,10 @@ import { idleDelay } from '../content/level-settings';
 const OVERHEAT_NOTICE = ' · Lampe en surchauffe : elle refroidit avant de se rallumer';
 /** F or the right button held this long (ms) lights the boost (HJ-3). */
 const LAMP_HOLD = 300;
-/** V and N turn the head by this angle (HJ-3, greg: 45°). */
-const HEAD_TURN_STEP = Math.PI / 4;
+/** V and N turn the head by this angle per press (greg, answer 342: 5°). */
+const HEAD_TURN_STEP = 5 * Math.PI / 180;
+/** Seconds without input after which the head of the robot view turns back straight (answer 342: 30 s to 1 min). */
+const HEAD_RECENTER = 45;
 
 // The game preloads the floor lines through the session: the loader stays in the session's chunk.
 export { hasFloorLines, loadFloorLines };
@@ -193,6 +195,8 @@ export function startSession(
    * and projector follow the head.
    */
   const aimGoal: [number, number, number] = [...world.body.aim];
+  /** When the player last touched a key, the mouse or the wheel (seconds, page clock). */
+  let lastInputAt = performance.now() / 1000;
   let aimSmooth: [number, number, number] = [...world.body.aim];
   /** Mode the head goal was last bounded for (a mode change re-bounds it, and redraws the selector). */
   let aimMode: RobotModeId | undefined;
@@ -471,10 +475,7 @@ export function startSession(
   const notes = mountNotebookDialog(host, canvas, notebook, id => options.roomTitle?.(id) ?? (id === world.room.id ? world.room.title : id), () => presentActivity());
   canvas.tabIndex = 0;
   let gripNotice = '';
-  function toggleBinoculars() {
-    if (binoculars) binoculars = false;
-    else if (allowed('zoom')) binoculars = true;
-  }
+
   /**
    * Target chosen with Tab or a click (World.interactables), kept while the same things are in
    * reach; undefined (or anything new coming into reach): the first one, controls first.
@@ -978,6 +979,10 @@ export function startSession(
     } else if (!firstPerson && !editorCamera()) {
       aimGoal[0] = clamp(orbit.yaw, -AIM.yaw, AIM.yaw);
       aimGoal[1] = clamp(REST_AIM[1] + (orbit.tilt ?? 0), -AIM.pitch, AIM.pitch);
+    } else if (firstPerson && (aimGoal[0] || aimGoal[2]) && performance.now() / 1000 - lastInputAt > HEAD_RECENTER) {
+      // The head turns back straight by itself when the player has let it be (greg, answer 342).
+      aimGoal[0] = 0;
+      aimGoal[2] = 0;
     }
     const damping = 1 - Math.exp(-18 * seconds);
     aimSmooth = aimSmooth.map((value, axis) => value + (aimGoal[axis]! - value) * damping) as [number, number, number];
@@ -1441,7 +1446,7 @@ export function startSession(
   document.addEventListener('visibilitychange', () => { suspend(); run(); }, { signal });
   // Any key, click, wheel or mouse move counts as the player being there (docs/34 § 5).
   for (const type of ['keydown', 'pointerdown', 'pointermove', 'wheel'] as const) {
-    window.addEventListener(type, () => { mood.input(seconds()); wake(); }, { signal, passive: true, capture: true });
+    window.addEventListener(type, () => { lastInputAt = performance.now() / 1000; mood.input(seconds()); wake(); }, { signal, passive: true, capture: true });
   }
   window.addEventListener('blur', () => { pressed.clear(); world.stopDrive(); charging = undefined; lampRelease(); }, { signal });
   window.addEventListener('keyup', event => {
@@ -1512,8 +1517,9 @@ export function startSession(
       else turnOrbit({ distance: delta / 12 });
     }
     // The robot's controls (HJ-3, greg 2026-12-11): 1, 2, 3 above the driving keys choose the
-    // mode (compact, tank, humanoid) the level allows; H and B raise and lower the head; V and N
-    // turn it by 45° to the left and to the right; X and C lean it.
+    // mode (compact, tank, humanoid) the level allows; H and B raise and lower the head; V and N,
+    // on each side of B, turn it by 5° per press to the left and to the right (answer 342). The
+    // head leans with the buttons by the dial only (answer 340); the zoom is its slider and the wheel (341).
     const modeKey = ['1', '2', '3'].indexOf(key);
     if (modeKey >= 0 && !event.repeat) {
       const mode = robotModeIds[modeKey]!;
@@ -1521,10 +1527,8 @@ export function startSession(
     }
     if (key === 'h') queue.push({ type: 'head', direction: 1 });
     if (key === 'b') queue.push({ type: 'head', direction: -1 });
-    if (key === 'v' && !event.repeat) turnHead(HEAD_TURN_STEP, 0);
-    if (key === 'n' && !event.repeat) turnHead(-HEAD_TURN_STEP, 0);
-    if (key === 'x') leanHead(-1);
-    if (key === 'c') leanHead(1);
+    if (key === 'v') turnHead(HEAD_TURN_STEP, 0);
+    if (key === 'n') turnHead(-HEAD_TURN_STEP, 0);
     if (key === 'p' && !event.repeat && photo.projected) queue.push({ type: 'projector', toggle: true });
     // Projection angle: wider (larger picture) or narrower, by steps, while a photo is available.
     if ((key === 'pageup' || key === 'pagedown') && photo.projected && !event.defaultPrevented) {
@@ -1557,7 +1561,6 @@ export function startSession(
       event.preventDefault();
       if (!event.repeat && !firstPerson && !charging && allowed('jump')) charging = { ticks: 0 };
     }
-    if (key === 'j' && !event.repeat) toggleBinoculars();
     if (key === 'm' && !event.repeat && !options.editable && (notes.open || allowed('notebook'))) {
       pressed.clear();
       world.stopDrive();

@@ -29,7 +29,7 @@ const entries: Readonly<Record<CapabilityId, Omit<CapabilityDescriptor, 'id' | '
   gripper: { glyph: 'gripper', keys: 'G · R / T' },
   camera: { glyph: 'camera', keys: 'A puis E' },
   projector: { glyph: 'projector', keys: 'P' },
-  zoom: { glyph: 'zoom', keys: 'J · + / −' },
+  zoom: { glyph: 'zoom', keys: '+ / − · molette (vue du robot)' },
   lamp: { glyph: 'lamp', keys: 'F ou clic droit · maintenu : boost' },
   photoMemory: { glyph: 'floppy', keys: 'Vue robot : mémoriser' },
   jump: { glyph: 'jump', keys: 'Espace' },

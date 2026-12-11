@@ -93,7 +93,7 @@ export function mountRobotViewControls(host: HTMLElement, actions: RobotViewActi
   const rest = el('span', { className: 'head-rest' });
   readout.append(rz, rest);
   const leans = el('div', { className: 'head-leans' });
-  leans.append(lean(-1, 'Pencher la tête à gauche (X)', 'X'), readout, lean(1, 'Pencher la tête à droite (C)', 'C'));
+  leans.append(lean(-1, 'Pencher la tête à gauche', '↶'), readout, lean(1, 'Pencher la tête à droite', '↷'));
   head.append(leans);
   host.append(right, head);
 

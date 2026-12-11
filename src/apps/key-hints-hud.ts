@@ -23,7 +23,7 @@ export interface KeyHintSource {
   /** The neck can rise and lower (H / B), the head can turn (V / N). */
   readonly neck: boolean;
   readonly turn: boolean;
-  /** The head can lean (X / C). */
+  /** The head can lean (the dial's buttons only, answer 340). */
   readonly lean: boolean;
   readonly can: (capability: 'camera' | 'zoom' | 'projector' | 'lamp' | 'gripper' | 'notebook') => boolean;
   /** A photo to project (P). */
@@ -53,13 +53,12 @@ export function keyHints(source: KeyHintSource): { left: KeyHint[]; right: KeyHi
   if (source.can('lamp')) right.push(cap('F', 'Lampe'));
   if (source.neck) right.push(cap('H', 'Tête ↑'), cap('B', 'Tête ↓'));
   if (source.turn) right.push(cap('V', 'Tête ←'), cap('N', 'Tête →'));
-  if (source.lean) right.push(cap('X', 'Penche ←'), cap('C', 'Penche →'));
   // P and M are far on the right of the keyboard: written as notes, the block stays narrow.
   const notes: string[] = [];
   if (source.can('projector') && source.photo) notes.push('P : projeter');
   if (source.can('notebook')) notes.push('M : carnet');
   if (source.can('lamp')) notes.push('F maintenu : boost');
-  if (source.can('zoom')) notes.push('+ − ou molette : zoom');
+  if (source.can('zoom')) notes.push('+ − ou molette : zoom (curseur à droite)');
   return { left, right, notes };
 }
 
