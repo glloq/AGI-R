@@ -19,14 +19,22 @@ export function beltSlope(entity: Pick<Entity, 'mechanism'> & { readonly shape?:
 }
 
 /**
- * A plain poster: a bundled artwork or a picture (bundled or imported), always shown, that
- * neither glows (clue) nor serves as a projection screen. Such posters share the pages of one
+ * A plain poster: a bundled artwork, a picture (bundled or imported), a text, a symbol or a
+ * paper, always shown, that neither glows (clue) nor serves as a projection screen. Such posters share the pages of one
  * picture atlas, each picture reduced to its size in the world.
  */
 export function atlasPoster(entity: Pick<Entity, 'mechanism'>) {
   const marking = entity.mechanism;
-  return marking?.type === 'decal' && (marking.content === 'artwork' ? marking.artwork !== undefined : marking.content === 'texture' && marking.texture !== undefined)
-    && marking.reveal === 'always' && !marking.clue && !marking.match;
+  if (marking?.type !== 'decal' || marking.reveal !== 'always' || marking.clue || marking.match) return false;
+  switch (marking.content) {
+    case 'artwork': return marking.artwork !== undefined;
+    case 'texture': return marking.texture !== undefined;
+    // Lot AF-2 (docs/77): plain texts, symbols and papers are painted once in the atlas too. A
+    // large control board (`panel`) keeps its own sharper picture.
+    case 'text': return marking.text !== undefined;
+    case 'symbol': return marking.symbol !== undefined;
+    case 'document': return marking.document !== undefined && marking.document.style !== 'panel';
+  }
 }
 
 /**

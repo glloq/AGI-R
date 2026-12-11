@@ -1,0 +1,50 @@
+// Lot AF-2 (docs/77) : les textes, symboles et feuilles simples sont peints une fois dans l'atlas
+// commun des affiches et dessinés avec elles en un seul lot, au lieu d'un dessin chacun.
+import { expect, test, type Browser } from '@playwright/test';
+import { fixtureRoom, openTestRoom } from './helpers';
+
+/** Eight displays round the robot's start (two per wall): texts, symbols and papers. */
+export function displaysRoom(clue: boolean) {
+  const room = fixtureRoom('salles/lignes-au-sol') as { title: string; entities: Record<string, unknown>[]; spawn: number[] } & Record<string, unknown>;
+  const [x, , z] = room.spawn as [number, number, number];
+  const walls: [number, number, string][] = [[x, -2.919, '+z'], [x, 2.919, '-z'], [-5.919, z, '+x'], [1.919, z, '-x']];
+  const contents = [
+    { content: 'text', text: 'ACCUEIL', textStyle: { font: 'sans', bold: true, align: 'center', background: '#e8ecef' } },
+    { content: 'document', document: { title: 'Note', lines: ['Ligne une', 'Ligne deux'] } },
+    { content: 'text', text: 'SORTIE' },
+    { content: 'symbol', symbol: 'arrow' },
+  ];
+  walls.forEach(([wx, wz, facing], wall) => {
+    for (const side of [-0.4, 0.4]) {
+      const across = facing[1] === 'x';
+      room.entities.push({
+        id: `affichage-${wall}-${side > 0 ? 'b' : 'a'}`, label: 'Affichage', solid: false, color: '#1d2b33',
+        position: across ? [wx, 1.2, wz + side] : [wx + side, 1.2, wz], size: across ? [0.01, 0.3, 0.42] : [0.42, 0.3, 0.01],
+        mechanism: { type: 'decal', facing, frame: 'none', clue, reveal: 'always', ...contents[(((wall >> 1) ^ wall) & 1) * 2 + (side > 0 ? 1 : 0)]! },
+      });
+    }
+  });
+  return room;
+}
+
+async function drawCalls(browser: Browser, clue: boolean) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await openTestRoom(page, displaysRoom(clue));
+  const view = page.locator('canvas[data-robot-model]');
+  await expect(view).toHaveAttribute('data-robot-position', /,/);
+  await expect(view).toHaveAttribute('data-draw-calls', /\d+/);
+  await page.waitForTimeout(800);
+  if (process.env.AGI_R_SAVE_PHOTOS) await view.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/affichages-atlas-${clue ? 'indices' : 'atlas'}.png` });
+  const calls = Number(await view.getAttribute('data-draw-calls'));
+  await context.close();
+  return calls;
+}
+
+test('textes, symboles et feuilles : un seul lot depuis l’atlas des affiches, les indices à part', async ({ browser }) => {
+  test.setTimeout(process.env.CI ? 240_000 : 120_000);
+  const atlas = await drawCalls(browser, false);
+  // The same displays as clues: each keeps its own picture and draw (never merged, never reduced).
+  const clues = await drawCalls(browser, true);
+  expect(atlas).toBeLessThan(clues);
+});
