@@ -5,3 +5,5 @@ test-results/
 tools/model-audit/out/
 docs/engine/data/import-graph.json
 docs/engine/data/import-graph.md
+dist-parts/
+budget-main.json

@@ -1,5 +1,7 @@
 # État du prototype AGI-R
 
+> Depuis le lot MD-2 (2026-12-11, docs/80), chaque lot écrit son compte rendu dans son propre fichier de [`docs/status/`](status/README.md) (`AAAA-MM-JJ-<lot>.md`). Ce journal-ci s'arrête là.
+
 ## Lot MD-1 : fusions sans conflits, premières règles (2026-12-11, docs/80, réponses 350-361 « ok partout »)
 
 - `.gitattributes` : `docs/STATUS.md merge=union` (une fusion locale de main garde les deux sections de tête au lieu d'un conflit).

@@ -17,14 +17,15 @@ Lire README.md et docs/01-vision.md à docs/09-codex.md avant les changements st
 2. Implémenter une tranche verticale utilisable, avec tests unitaires et intégration.
 3. Lancer typecheck, lint, tests, build, tests navigateur quand disponibles ; noter commandes et résultats exacts. Doser les tests selon la règle « Tests : ciblés d'abord » ci-dessous.
 4. Ajouter une scène reproductible pour chaque nouvelle capacité graphique ou mécanisme.
-5. Mettre à jour docs/STATUS.md (à créer au premier lot) : date, commit, lots, tests, limites, mesures réelles, prochaines tâches. Documenter les décisions structurantes dans docs/adr/.
+5. Écrire le compte rendu du lot dans **son propre fichier** `docs/status/AAAA-MM-JJ-<lot>.md` (date, commit, lots, tests, limites, mesures réelles, prochaines tâches ; voir docs/status/README.md), jamais dans `docs/STATUS.md` (journal figé au 2026-12-11). Mettre à jour le rapport de la partie touchée dans `docs/couts/` quand le poids, le coût par image, la mémoire ou les shaders changent. Documenter les décisions structurantes dans docs/adr/.
 6. Garder chaque PR cohérente, petites dépendances, tests non régressifs. Ne pas modifier des paramètres de dépôt, publier de secrets ou déployer un backend sans instruction.
 7. En cas de blocage, documenter précisément et continuer les tâches indépendantes. Pas de contournement des critères.
 
 ## Travail en parallèle sans conflits (docs/80)
 - Plusieurs fils travaillent en même temps : n'écrire un numéro partagé (doc, ADR, préfixe de lot, plage de questions) qu'après l'avoir reçu du coordinateur. `tests/doc-numbers.test.ts` refuse un numéro de `docs/`, `docs/adr/` ou `docs/engine/` en double.
 - Schéma des salles : un champ **optionnel ajouté** ne monte pas `ROOM_SCHEMA_VERSION` et n'ajoute pas de migration (un ancien document reste valide). La version ne monte que pour une vraie conversion (renommer, déplacer, retirer un champ, changer une unité).
-- Une branche = un lot, fusionnée vite. Une branche qui vit plus d'un jour fusionne `main` chaque matin, en local (`git merge origin/main`) : les fichiers en `merge=union` de `.gitattributes` (journal STATUS) s'y fusionnent sans conflit, ce que le bouton « Merge » de GitHub ne fait pas.
+- Une branche = un lot, fusionnée vite. Une branche qui vit plus d'un jour fusionne `main` chaque matin, en local (`git merge origin/main`) : les fichiers en `merge=union` de `.gitattributes`  s'y fusionnent sans conflit, ce que le bouton « Merge » de GitHub ne fait pas.
+- Poids du jeu : limite dure 500 ko, cible ~450 ko (greg, 2026-12-11), dans `tools/bundle-budget.mjs` ; un lot ne relève pas la limite. Une branche qui ajoute plus de 1,5 ko au jeu par rapport à main joint `tools/budget-notes/<lot>.md` (quoi, combien, pourquoi pas à la demande). `npm run budget:parts` dit où va le poids ; `docs/couts/` dit ce qui est déjà optimisé.
 - Fichiers générés hors du dépôt : `docs/engine/data/import-graph.*` (`npm run audit:imports` les écrit à la demande ; le test d'architecture n'en a pas besoin).
 
 ## Carte « Complexe » : la carte crash test

@@ -5,6 +5,15 @@ du code en même temps sans conflits, sans alourdir le jeu (≈ 404 ko de JavaSc
 AGENTS.md). Aucune ligne de code du jeu n'est changée par cette étude : elle mesure, recommande et
 découpe en lots (MD-1 à MD-8), puis pose les questions 350 à 369.
 
+## Décisions de greg (2026-12-11, 21 h 13)
+
+« Ok partout » sur les questions 350 à 361 : MD-1 à MD-4 lancés, numéro de schéma donné à la fusion.
+Poids : **limite dure 500 ko** sur main, **cible autour de 450 ko**. En plus : un petit rapport d'état
+capacité / optimisation / coûts par partie, tenu à jour, pour que le fil « Optimiser et embellir » ne
+repasse pas sur ce qui est déjà fait : `docs/couts/` (un fichier par partie) et `npm run budget:parts`.
+Les notes d'écart de poids vont dans `tools/budget-notes/` (pas sous `docs/`, que la CI ignore : une
+note seule doit relancer le contrôle).
+
 ## 1. Ce qui se bat aujourd'hui (mesuré sur main, 6982256e)
 
 Sur les 7 derniers jours : 878 commits, dont 287 fusions. Les fichiers les plus souvent touchés ne sont
@@ -96,7 +105,7 @@ de dépôt et de CI ; rien ne s'ajoute à la boucle de rendu.
   ligne disputée.
 - La CI mesure aussi l'**écart de la PR** contre la dernière mesure de main (gardée dans le cache
   d'Actions par le job de main, aucun second build) : au-delà de +1,5 ko, la PR doit contenir sa note
-  `docs/budget/<lot>.md` (une phrase : quoi, combien, pourquoi pas à la demande). L'historique du
+  `tools/budget-notes/<lot>.md` (une phrase : quoi, combien, pourquoi pas à la demande). L'historique du
   commentaire de `bundle-budget.mjs` part dans ce dossier.
 - Les deux checks sont lisibles dans le résumé du job : « jeu 404,2 ko (+0,6 ko), palier 420 ko ».
 
@@ -165,7 +174,7 @@ de dépôt et de CI ; rien ne s'ajoute à la boucle de rendu.
 |---|---|---|---|---|
 | MD-1 | `.gitattributes` (`merge=union` sur STATUS), graphe d'imports hors du dépôt, test « pas de numéro de doc/ADR en double », règles R1/R8/R9 dans AGENTS.md | R1 (règle), R3 (immédiat), R4, R8 | ½ j | non |
 | MD-2 | STATUS en un fichier par lot, archive, STATUS.md court | R3 | ½ j | non |
-| MD-3 | Budget : palier, écart par PR via le cache de main, notes `docs/budget/` | R5 | ½ j | non (CI) |
+| MD-3 | Budget : palier, écart par PR via le cache de main, notes `tools/budget-notes/` | R5 | ½ j | non (CI) |
 | MD-4 | Migrations : dossier `migrations/`, `ORDER` en union, version calculée, test anti-identité, message « fichier plus récent », fixtures non régénérées | R1, R2 | 1 j | non (même résultat) |
 | MD-5 | `tests/e2e/ui.ts`, `data-ui` sur la structure du Lab, specs de navigation migrées ; e2e-plan réveille les specs des textes retirés | R6 | 1-2 j | non (Studio) |
 | MD-6 | Catalogue et onglet Outils en auto-découverte (exemple : Plateformes) | R7 | 1 j | non (poids mesuré) |
