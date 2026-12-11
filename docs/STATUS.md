@@ -1,5 +1,10 @@
 # État du prototype AGI-R
 
+## Complexe : couloir sous les 100 objets dessinés (2026-12-11, correctif CI)
+
+- `game-export.spec.ts:6` oscillait sur main : « Couloir technique » et ses voisines à 100 ou 101 objets dessinés pour 100 (« PC modeste »). Le voyant du disjoncteur (lampe, 3 objets) est retiré de la salle serveurs : le câble rouge s'allume toujours avec le disjoncteur. Mesuré dans le moniteur : 97 objets pour 100.
+- Tests : `npm test` complet vert ; navigateur ciblé `game-export.spec.ts` (3 passes de suite), `maps.spec.ts`, `resource-monitor.spec.ts`.
+
 > Depuis le lot MD-2 (2026-12-11, docs/80), chaque lot écrit son compte rendu dans son propre fichier de [`docs/status/`](status/README.md) (`AAAA-MM-JJ-<lot>.md`). Ce journal-ci s'arrête là.
 
 ## Lot MD-1 : fusions sans conflits, premières règles (2026-12-11, docs/80, réponses 350-361 « ok partout »)
