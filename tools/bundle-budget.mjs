@@ -59,8 +59,11 @@ const DIST = 'dist';
  *   their schema and their save; 400.2 measured).
  * 401 → 402: lot AF-3 (docs/77), paper and poster layouts painted in the shared atlas, two more
  *   system fonts (401.3 measured; greg 2026-12-10: the game may grow while his old PC keeps up).
+ * 402 → 404: lots HJ-1 and HJ-2 (docs/79), the lamp's boost and its heat, the player's corner
+ *   (battery, gear) in the view; the gear's panel, the help and the battery detail load on the
+ *   first click (+1.7 ko: 401.9 → 403.6 measured).
  */
-export const GAME_BUDGET = { target: 350, ceiling: 402 };
+export const GAME_BUDGET = { target: 350, ceiling: 404 };
 
 const gz = path => gzipSync(readFileSync(path), { level: 9 }).byteLength;
 const kb = bytes => Math.round(bytes / 102.4) / 10;

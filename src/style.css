@@ -90,10 +90,10 @@ canvas[data-view-mode="robot"] ~ .robot-aim { display: block; }
 
 .robot-thumbnail { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 
-/* Photo slots (top right): the last photo in front, the kept one behind it (right and lower). */
+/* Photo slots (top right, under the battery and the gear): the last photo in front, the kept one behind it (right and lower). */
 .photo-slots {
   position: absolute;
-  top: 52px;
+  top: 64px;
   right: 44px;
   width: min(18%, 144px);
   aspect-ratio: 4 / 3;
@@ -556,7 +556,7 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .editor-topbar:not(.mesh-topbar) .editor-topbar-sep { margin: 0 2px; }
 /* Edit mode is not play: the game overlays of the view (interaction prompt « E · … », photo slots
    and exposure, robot view controls, aim, jump gauge, photo frame, touch button) are hidden. */
-.studio-shell[data-mode="edit"] .stage > :is([data-status], .photo-slots, .robot-view-controls, .robot-head, .robot-aim, .jump-charge, .photo-frame, .interact-button, .robot-hud) { display: none !important; }
+.studio-shell[data-mode="edit"] .stage > :is([data-status], .photo-slots, .robot-view-controls, .robot-head, .robot-aim, .jump-charge, .photo-frame, .interact-button, .robot-hud, .player-corner) { display: none !important; }
 /* In edit mode the bar covers the top of the view: overlays there move under it. */
 .studio-shell[data-mode="edit"] [data-hud] { top: 50px; }
 /* Inspector: the name first, proportions kept on the chosen axes. */
@@ -1319,13 +1319,16 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .mesh-physics-advanced { display: grid; gap: 4px; }
 
 /*
- * The robot's controls at the upper left: its mode selector (ADR 0092), then its capability bar.
- * Both share the phosphor panel and the 30 px glyphs; each is hidden when it has nothing to show.
+ * The robot's controls at the upper left (HJ-2, greg 2026-12-11): its capabilities in a row, its
+ * modes (ADR 0092) in a column under them. Both share the phosphor panel and the 30 px glyphs;
+ * each is hidden when it has nothing to show. The lower corners stay free for touch (VR-3).
  */
 .robot-hud {
   --cap-ready: #7dff6a; --cap-active: #ffb347; --cap-off: #6f7c82; --cap-fault: #ff5a4f; --cap-locked: #8fa79a;
-  position: absolute; left: 12px; top: 12px; z-index: 4; display: flex; align-items: flex-start; gap: 8px; pointer-events: none;
+  position: absolute; left: 12px; top: 12px; z-index: 4; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; pointer-events: none;
 }
+.robot-hud > .capability-hud { order: -1; }
+.robot-hud > .robot-modes { flex-direction: column; }
 .robot-modes, .capability-hud {
   display: flex; gap: 4px; padding: 4px; border-radius: 6px; pointer-events: none;
   background: repeating-linear-gradient(0deg, rgba(125, 255, 106, .05) 0 1px, transparent 1px 3px), rgba(4, 14, 8, .78);
@@ -1378,13 +1381,71 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .capability-tip-note[hidden] { display: none; }
 .capability-tip-keys { color: #8fd486; }
 .capability:hover .capability-tip { display: block; }
-/* Touch (GR-10): the lamp switches on a tap; the button after it shows and changes its power. */
+/* Touch: the lamp switches on a tap; the button after it shows its range and starts or stops the boost (HJ-1), the heat under it. */
 .capability-tappable { cursor: pointer; }
 .capability-power {
-  padding: 0; border: 0; background: none; cursor: pointer;
+  width: auto; min-width: 40px; padding: 0 5px; border: 0; background: none; cursor: pointer; align-content: center; gap: 3px;
   font: 700 .72rem/1 ui-monospace, monospace; color: var(--cap-ready); text-shadow: 0 0 3px currentColor;
 }
 .capability-power:hover { background: rgba(125, 255, 106, .12); }
+.capability-power[data-lamp="boost"] { color: var(--cap-active); background: rgba(255, 179, 71, .14); box-shadow: inset 0 0 0 1px rgba(255, 179, 71, .55); }
+.capability-power[data-lamp="overheat"] { color: var(--cap-fault); background: rgba(255, 90, 79, .14); box-shadow: inset 0 0 0 1px rgba(255, 90, 79, .6); cursor: not-allowed; }
+.capability-heat { display: block; width: 100%; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .15); overflow: hidden; }
+.capability-heat[hidden] { display: none; }
+.capability-heat > b { display: block; height: 100%; background: currentColor; }
+/*
+ * The player's corner at the upper right (HJ-2): the battery, then the gear of the game settings,
+ * in the phosphor style of the robot's bar; their panels open under them.
+ */
+.player-corner {
+  --cap-ready: #7dff6a; --cap-active: #ffb347; --cap-fault: #ff5a4f;
+  position: absolute; right: 12px; top: 12px; z-index: 4; display: flex; align-items: flex-start; gap: 6px;
+}
+.stage:has(> .player-corner) > [data-hud] { top: 58px; }
+.player-corner > button {
+  display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 10px; border: 0; border-radius: 6px; cursor: pointer;
+  font: 700 .82rem/1 ui-monospace, monospace; color: var(--cap-ready); text-shadow: 0 0 3px rgba(125, 255, 106, .5);
+  background: repeating-linear-gradient(0deg, rgba(125, 255, 106, .05) 0 1px, transparent 1px 3px), rgba(4, 14, 8, .78);
+  box-shadow: inset 0 0 0 1px rgba(125, 255, 106, .22), inset 0 0 12px rgba(0, 0, 0, .6);
+}
+.player-corner > button[hidden] { display: none; }
+.player-corner > button:hover, .player-corner > button[aria-expanded="true"] { box-shadow: inset 0 0 0 1px rgba(255, 179, 71, .7); color: var(--cap-active); }
+.player-gear { width: 40px; justify-content: center; padding: 0 !important; }
+.player-gear svg { width: 22px; height: 22px; }
+.player-battery-gauge { position: relative; width: 24px; height: 12px; border: 2px solid currentColor; border-radius: 3px; }
+.player-battery-gauge::after { content: ""; position: absolute; right: -5px; top: 2px; width: 3px; height: 4px; background: currentColor; border-radius: 0 1px 1px 0; }
+.player-battery-gauge > b { display: block; height: 100%; background: currentColor; }
+.player-battery[data-level="low"] { color: var(--cap-active); }
+.player-battery[data-level="critical"] { color: var(--cap-fault); animation: player-battery-blink 1s steps(2) infinite; }
+@keyframes player-battery-blink { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .player-battery[data-level="critical"] { animation: none; } }
+.player-pop {
+  position: absolute; right: 0; top: 48px; width: 270px; padding: 12px 14px; border-radius: 10px; color: #e6f2ee;
+  background: #15201e; box-shadow: inset 0 0 0 1px #35524a, 0 8px 28px rgba(0, 0, 0, .6); font: .84rem/1.35 system-ui, sans-serif;
+}
+.player-pop[hidden] { display: none; }
+.player-pop h4 { margin: 0 0 6px; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: #9bb7ae; }
+.player-pop p { margin: 4px 0 0; }
+.player-battery-detail { width: 250px; right: 46px; }
+.player-battery-detail > b { font: 700 1rem ui-monospace, monospace; color: var(--cap-ready); }
+.player-battery-bar { display: block; height: 8px; margin: 6px 0; border-radius: 4px; background: #22302d; overflow: hidden; }
+.player-battery-bar > b { display: block; height: 100%; background: var(--cap-ready); }
+.player-quality { display: flex; margin-bottom: 12px; border-radius: 8px; box-shadow: inset 0 0 0 1px #35524a; overflow: hidden; }
+.player-quality > button { flex: 1; display: grid; gap: 2px; padding: 7px 0; border: 0; border-radius: 0; background: none; color: inherit; cursor: pointer; }
+.player-quality > button small { font-size: .66rem; opacity: .75; }
+.player-quality > button[aria-checked="true"] { background: #e8a23a; color: #111; }
+.player-brightness { display: block; margin-bottom: 4px; }
+.player-brightness input { width: 100%; accent-color: #e8a23a; }
+.player-help-button { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 8px; padding: 8px; }
+.player-help-button svg { width: 18px; height: 18px; }
+/* The robot's commands (HJ-2): three short columns, only what R-01 has here; greyed: not yet usable. */
+.commands-help { width: min(860px, 94vw); }
+.commands-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 4px 24px; }
+.commands-grid h3 { margin: 0 0 4px; font-size: .74rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted, #9bb7ae); }
+.commands-grid p { display: flex; justify-content: space-between; gap: 10px; margin: 0; padding: 4px 0; border-bottom: 1px solid rgba(255, 255, 255, .07); font-size: .86rem; }
+.commands-grid p > span:last-child { white-space: nowrap; color: var(--muted, #9bb7ae); }
+.commands-grid p.locked { opacity: .38; }
+.commands-grid kbd { margin-right: 2px; }
 /* Level settings: the same glyph, as the player will see it at the start. */
 .level-capability-icon { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 4px; background: #041a0b; color: #7dff6a; vertical-align: middle; position: relative; }
 .level-capability-icon .capability-glyph { width: 24px; height: 24px; }

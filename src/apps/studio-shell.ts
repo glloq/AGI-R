@@ -48,7 +48,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
           <button class="icon-button has-icon" type="button" data-open-level data-edit-only aria-label="Réglages niveau" title="Réglages du niveau : général, ambiance, robot, Ghost Protocol, Browser Protocol, chargement, vérification">${icon('sliders')}</button>
           <button type="button" data-open-why data-play-only title="Pourquoi une porte reste fermée : ce que reçoit un objet, et ce qui bloque">Pourquoi ?</button>
           <button type="button" class="icon-button has-icon" data-open-help aria-label="Aide" title="Aide">${icon('help')}</button>
-          <button type="button" class="icon-button has-icon" data-open-settings aria-label="Réglages" title="Réglages">${icon('settings')}</button>
+          <button type="button" class="icon-button has-icon" data-open-settings aria-label="Réglages du Lab" title="Réglages du Lab (profil, chargement, mesures, sons, mode BD…) ; ceux du jeu sont sur l’engrenage de la vue">${icon('sliders')}</button>
         </div>
       </div>
       <div class="resource-bar" data-resource-bar data-state="unknown" aria-label="Budget de ressources du niveau"></div>
@@ -111,8 +111,8 @@ ${floorPlanMarkup}
         <p>Outils à droite de la vue : main (déplacer la vue sans rien choisir), sélection (par défaut : un clic choisit, glisser tourne la vue), déplacement (flèches), rotation (anneaux), échelle (poignées, « Garder les proportions » juste dessous). Clic : choisir un objet ou une face (<kbd>Maj</kbd>+clic : plusieurs) · <kbd>R</kbd> : tourner du pas de rotation · <kbd>Suppr</kbd> · <kbd>Ctrl</kbd>+<kbd>Z</kbd>/<kbd>Y</kbd> (ou les flèches de l’en-tête). La barre au-dessus de la vue règle le pas de la grille (5 cm par défaut) et de la rotation (10° par défaut) et porte les actions sur la sélection : copier (<kbd>Ctrl</kbd>+<kbd>C</kbd>), coller (<kbd>Ctrl</kbd>+<kbd>V</kbd>), supprimer (<kbd>Suppr</kbd>), lier (<kbd>K</kbd>), libérer (<kbd>Maj</kbd>+<kbd>K</kbd>), cacher (<kbd>Ctrl</kbd>+<kbd>H</kbd>), tout montrer (<kbd>Alt</kbd>+<kbd>H</kbd>), bloquer le déplacement. <kbd>F</kbd> cadre la sélection, <kbd>I</kbd> l’isole. Vue : glisser dans le vide ou clic molette maintenu pour tourner autour du pivot, clic droit ou <kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> pour déplacer, molette pour zoomer ; cube : clic sur une face, glisser pour tourner ; curseurs du zoom (à gauche) et de la hauteur de la caméra (à droite).</p>
         <form method="dialog"><button>Fermer</button></form>
       </dialog>
-      <dialog class="studio-modal" data-settings aria-label="Réglages">
-        <h2>Réglages</h2>
+      <dialog class="studio-modal" data-settings aria-label="Réglages du Lab">
+        <h2>Réglages du Lab</h2>
         ${profileField}
         <label>Chargement de la prochaine scène <select data-next-loading>
           <option value="auto">Automatique</option>

@@ -29,7 +29,7 @@ import { controlKey } from './controls';
 import { adjustOrbit, defaultOrbit, EDITOR_LIMITS, interiorReach, orbitDirection, placeOrbit, type Orbit } from '../runtime/orbit-camera';
 import { robotDimensions } from '../runtime/robot';
 import { World } from '../runtime/world';
-import { LAMP_POWERS, lampPower, type LampPower } from '../runtime/lighting';
+import { BOOST_LAMP_POWER, DEFAULT_LAMP_POWER, LAMP_HEAT, lampPower } from '../runtime/lighting';
 import type { AnimationEngine, CameraPose } from '../runtime/animation/engine';
 import { capsuleIntroCamera, insideCapsule } from '../content/capsule';
 
@@ -49,6 +49,7 @@ import { controlPresence, LENS, mountRobotViewHud } from './robot-view-hud';
 import type { mountKeyHints } from './key-hints-hud';
 import { mountCapabilityHud } from './capability-hud';
 import { mountRobotModeHud } from './robot-mode-hud';
+import { brightness, mountPlayerCorner, type Quality } from './player-corner';
 import { robotModeRefusal, type RobotModeId } from '../content/robot-modes';
 import { estimateTextureMemory } from '../rendering/texture-memory';
 import { GpuTimer } from '../rendering/gpu-timer';
@@ -59,6 +60,9 @@ import { bodyOnly, EDGE_DROP, inclineOf, LOW_BATTERY, PERCHED_HEIGHT, reactionFo
 import { DriveFeel, withFeel } from '../runtime/drive-feel';
 import { gestureDuration, gesturePose, gestureSounds } from '../runtime/robot-gesture';
 import { idleDelay } from '../content/level-settings';
+
+/** The status line while the lamp cools down after a boost too long (HJ-1). */
+const OVERHEAT_NOTICE = ' · Lampe en surchauffe : elle refroidit avant de se rallumer';
 
 // The game preloads the floor lines through the session: the loader stays in the session's chunk.
 export { hasFloorLines, loadFloorLines };
@@ -197,6 +201,8 @@ export function startSession(
    * the status line. Within a session they can only be gained (a floppy), never lost.
    */
   let capabilityNotice = '';
+  /** The lamp overheated at the last frame (HJ-1). */
+  let lampOverheated = false;
   const allowed = (id: CapabilityId) => {
     if (world.can(id)) return true;
     capabilityNotice = ` · ${capabilityRefusal(id, world.capability(id))}`;
@@ -695,8 +701,9 @@ export function startSession(
     if (modeHud.set(world.robotModes, world.body.mode)) expose('robotModes', modeHud.describe());
   }
   presentMode();
+  /** L or the button after the lamp: the boost on, or back to the normal beam (HJ-1). */
   const nextLampPower = () => {
-    if (world.can('lamp')) queue.push({ type: 'lamp-power', power: ((world.body.lampPower + 1) % LAMP_POWERS.length) as LampPower });
+    if (world.can('lamp')) queue.push({ type: 'lamp-power', power: world.body.boosting ? DEFAULT_LAMP_POWER : BOOST_LAMP_POWER });
   };
   const capabilityHud = mountCapabilityHud(robotControls, { lamp: () => queue.push({ type: 'lamp' }), lampPower: nextLampPower });
   const capabilities = world.capabilities;
@@ -718,6 +725,26 @@ export function startSession(
     if (flush) capabilities.flush();
   }
   capabilityHud.update(capabilities.views());
+  // The player's corner at the upper right (HJ-2): battery, then the gear of the game settings.
+  const profileSelect = () => host.ownerDocument.querySelector<HTMLSelectElement>('[data-profile]');
+  const corner = mountPlayerCorner(host, () => {
+    const mode = ROBOT_MODES[world.body.mode];
+    return { presence, modes: world.robotModes.length > 1, neck: mode.neck.min !== mode.neck.max, world };
+  }, {
+    quality(choice?: Quality) {
+      const select = profileSelect();
+      if (select && choice && select.value !== choice) {
+        select.value = choice;
+        select.dispatchEvent(new Event('change'));
+      }
+      return (select?.value ?? 'normal') as Quality;
+    },
+    brightness(value: number) {
+      view.exposure = value;
+      wake();
+    },
+  });
+  view.exposure = brightness();
   expose('capabilities', capabilityHud.describe());
   const fixed = (digits: number, values: readonly number[]) => values.map(value => value.toFixed(digits)).join(',');
   /** Orbit input, bounded by what fits inside the closed room along the new direction. */
@@ -961,8 +988,9 @@ export function startSession(
       if (needs && (result === false || result === 'blocked') && !world.can(needs)) allowed(needs);
       else if (result === true || result === 'picked' || result === 'placed' || result === 'accepted') capabilityNotice = '';
       if (action.type === 'lamp-power' && result === true) {
-        capabilityNotice = ` · Lampe ${lampPower(action.power).label} (${lampPower(action.power).range} m)`;
+        capabilityNotice = action.power === BOOST_LAMP_POWER ? ` · Lampe boost (${lampPower(action.power).range} m, 10 s au plus)` : ` · Lampe normale (${lampPower(action.power).range} m)`;
       }
+      if ((action.type === 'lamp' || action.type === 'lamp-power') && result === false && world.body.overheated) capabilityNotice = OVERHEAT_NOTICE;
       if (action.type === 'grip') {
         gripNotice = result === 'blocked' && !world.can('gripper') ? ''
           : result === 'blocked' ? ' · Pince : emplacement bloqué'
@@ -1241,8 +1269,16 @@ export function startSession(
       expose('viewZoom', String(viewZoom));
       expose('robotLamp', world.body.lamp ? 'on' : 'off');
       expose('lampPower', lampPower(world.body.lampPower).id);
-      capabilityHud.lampPower(lampPower(world.body.lampPower).label, lampPower(world.body.lampPower).range, world.can('lamp'));
+      capabilityHud.lampPower({ boost: world.body.boosting, range: lampPower(world.body.boosting ? BOOST_LAMP_POWER : DEFAULT_LAMP_POWER).range,
+        heat: world.body.lampHeat / LAMP_HEAT.limit, overheated: world.body.overheated, usable: world.can('lamp') });
+      // The lamp overheated (HJ-1): said once in the status line, until it has cooled.
+      if (world.body.overheated !== lampOverheated) {
+        lampOverheated = world.body.overheated;
+        capabilityNotice = lampOverheated ? OVERHEAT_NOTICE : capabilityNotice === OVERHEAT_NOTICE ? ' · Lampe refroidie' : capabilityNotice;
+      }
+      expose('lampHeat', world.body.overheated ? 'overheated' : (world.body.lampHeat / LAMP_HEAT.limit).toFixed(1));
       exposeNumbers('headHeight', () => world.body.head.toFixed(2), world.body.head);
+      corner.battery(world.room.battery ? world.body.level : undefined, Boolean(world.charging));
       if (world.room.battery) exposeNumbers('battery', () => world.body.level.toFixed(3), world.body.level);
       else expose('battery', 'none');
       exposeNumbers('headYaw', () => world.body.aim[0].toFixed(2), world.body.aim[0]);
@@ -1842,6 +1878,7 @@ export function startSession(
       capabilityHud.dispose();
       modeHud.dispose();
       robotControls.remove();
+      corner.dispose();
       announcementHud.dispose();
       ziaAnnouncements?.dispose();
       jumpLayer?.remove();

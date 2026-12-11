@@ -48,7 +48,7 @@ import { meshRegistry, type MeshRegistry, type SightLayer } from './mesh-registr
 import { sampleTracks, type TrackSamples } from './suspension';
 import { Elevators } from './elevators';
 import { routeClipId, routeClips } from '../content/route-clips';
-import { illuminates, illumination, LAMP_POWERS, lampPower, lightEmitter, robotLampEmitter, type Illumination } from './lighting';
+import { BOOST_LAMP_POWER, DEFAULT_LAMP_POWER, illuminates, illumination, LAMP_POWERS, lampPower, lightEmitter, robotLampEmitter, type Illumination } from './lighting';
 import { headSight } from './head-sight';
 import { crankIndex, describe, detentIndex, INSPECT_RANGE, inspectable, type Affordance } from './affordance';
 import { normalizeAnswer } from '../content/answers';
@@ -1172,16 +1172,21 @@ export class World {
     }
     if (action.type === 'fold') return this.autoFold();
     if (action.type === 'lamp') {
-      // Switching off always works; switching on needs the capability.
-      if (!this.body.lamp && !this.can('lamp')) return false;
+      // Switching off always works (and ends a boost); switching on needs the capability and a lamp that is not overheated.
+      if (!this.body.lamp && (!this.can('lamp') || this.body.overheated)) return false;
       this.body.lamp = !this.body.lamp;
+      if (!this.body.lamp) this.body.lampPower = DEFAULT_LAMP_POWER;
       this.changes++;
       return true;
     }
     if (action.type === 'lamp-power') {
       if (!LAMP_POWERS[action.power]) return false;
-      if (this.body.lampPower === action.power) return true;
+      const boost = action.power === BOOST_LAMP_POWER;
+      // The boost lights the lamp: it needs the capability and a cool enough lamp.
+      if (boost && (!this.can('lamp') || this.body.overheated)) return false;
+      if (this.body.lampPower === action.power && (!boost || this.body.lamp)) return true;
       this.body.lampPower = action.power;
+      if (boost) this.body.lamp = true;
       this.changes++;
       return true;
     }
@@ -2431,6 +2436,12 @@ export class World {
   }
 
   drive(throttle: number, steering: number, seconds: number) {
+    // The heat of the boost (HJ-1): an overheated lamp switches itself off.
+    const heat = this.body.heatStep(seconds);
+    if (heat === 'overheat' || heat === 'cooled') {
+      if (heat === 'overheat') this.refreshSignals();
+      this.changes++;
+    }
     // Walking to a terminal: the player's controls wait (docs/47 § 5).
     if (this.approaching?.status === 'moving') {
       this.approachStep(seconds);

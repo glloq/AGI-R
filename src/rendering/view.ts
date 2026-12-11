@@ -342,6 +342,12 @@ export class View {
    * « Mode BD » (a preference of the player, « Réglages »): ink outline of the objects and flat
    * tones of light on them. Two switches, a material hidden and a uniform: nothing is rebuilt.
    */
+  /** The player's brightness (HJ-2, the gear of the view): the exposure of the tone mapping, a uniform, nothing rebuilt. */
+  set exposure(value: number) {
+    if (this.renderer.toneMappingExposure === value) return;
+    this.renderer.toneMappingExposure = value;
+    this.changes++;
+  }
   get comic() { return this.outlines.material.visible; }
   set comic(on: boolean) {
     // The uniform is shared by the views of the page, which follow the same preference.

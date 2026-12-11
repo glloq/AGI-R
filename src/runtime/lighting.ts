@@ -14,17 +14,28 @@ type Light = Extract<Mechanism, { type: 'light' }>;
 export const ROBOT_LAMP = { ahead: 0.08, range: 8, angle: Math.PI / 6 };
 
 /**
- * Power settings of the head lamp, chosen by the player (L, lot GR-10, greg 2026-12-10): how far it
- * lights (logical range, m), how bright it is drawn, and how much of the level's `lampPerSecond`
- * it draws from the battery. A strong lamp empties the battery: back to a charging dock.
+ * The two powers of the head lamp (lot HJ-1, greg 2026-12-11, replaces the three of GR-10): a
+ * normal beam of 4 m, and a boost of 8 m that lasts 10 s at most (L, or the button next to the
+ * lamp). `use` is the share of the level's `lampPerSecond` it draws: 10 s of boost cost as much as
+ * one minute of normal lamp. `intensity` is how bright it is drawn.
  */
 export const LAMP_POWERS = [
-  { id: 'low', label: 'faible', range: 4, intensity: 3, use: 0.5 },
-  { id: 'normal', label: 'normale', range: ROBOT_LAMP.range, intensity: 6, use: 1 },
-  { id: 'high', label: 'forte', range: 11, intensity: 10, use: 2.5 },
+  { id: 'normal', label: 'normale', range: 4, intensity: 4, use: 1 },
+  { id: 'boost', label: 'boost', range: ROBOT_LAMP.range, intensity: 7, use: 6 },
 ] as const;
-export type LampPower = 0 | 1 | 2;
-export const DEFAULT_LAMP_POWER: LampPower = 1;
+export type LampPower = 0 | 1;
+export const DEFAULT_LAMP_POWER: LampPower = 0;
+export const BOOST_LAMP_POWER: LampPower = 1;
+
+/**
+ * Heat of the boost (HJ-1): it rises one second per second of boost; at `limit` the lamp
+ * overheats, switches itself off and cannot be lit again before it has cooled down completely
+ * (`overheatedCooling` per second, 15 s from the limit). Out of boost, the heat goes down at
+ * `cooling` per second (twice slower than it rises), so a boost run again at once is shorter.
+ */
+export const LAMP_HEAT = { limit: 10, cooling: 0.5, overheatedCooling: 10 / 15 } as const;
+
+/** A power by its number; an unknown one (the « forte » of older saves) is the normal beam. */
 export const lampPower = (power: number | undefined) => LAMP_POWERS[power ?? DEFAULT_LAMP_POWER] ?? LAMP_POWERS[DEFAULT_LAMP_POWER];
 
 /** Beam direction of a spot from its yaw and pitch (same convention as projectors). */
