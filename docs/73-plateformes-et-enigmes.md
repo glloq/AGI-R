@@ -69,3 +69,15 @@ Questions de retour (plage 210–219 à confirmer par le coordinateur) :
 - Un objet posé sur la plateforme (caisse à prendre, objet) doit-il voyager avec elle ?
 - Vitesse par défaut 0,6 m/s et attente 1,5 s : bonnes valeurs ?
 
+Réponses de greg (2026-12-11, 12 h 04) : 210 oui, des points 3D, vitesse et attente réglées entre et sur chaque point dans l'inspecteur ; 211 oui, les objets posés voyagent avec elle ; 212 oui, modifiables dans l'inspecteur. Fait en P-2b (schéma v96).
+
+
+## 8. P-3 : pièges et trou noir (2026-12-11)
+
+Fait : partie « Piège » de la fiche de la plateforme (s’effondre sous R-01 puis revient seule, ou tombe sur signal), carte « Trou noir » (zone dessinée en noir, où R-01 chute), réglage « En cas de chute » du robot (reprise au dernier endroit sûr, ou déconnexion). Schéma v97. Complexe : coin piégé au nord-ouest de la salle de ZIA.
+
+Questions de retour (213–216) :
+- **213** Dalle qui s’effondre : tombe après 1 s, revient après 4 s ; bonnes valeurs par défaut ?
+- **214** Reprise après une chute : l’endroit sûr où R-01 était une demi-seconde à une seconde avant. Suffit-il, ou voulez-vous aussi des points de reprise posés par l’auteur ?
+- **215** Trou noir : un noir uni au sol. Suffit-il, ou faut-il un bord (bande jaune, dégradé) pour le voir de loin ?
+- **216** Piège sur signal : il tombe quand le signal s’allume. Faut-il aussi l’inverse (une plateforme qui n’apparaît que sur signal) ?

@@ -198,7 +198,11 @@ const mechanisms = z.discriminatedUnion('type', [
    * Invisible trigger volume (shown in the editor only): active while the robot is inside. A
    * duct's volume (`duct`, v63) also holds the robot view.
    */
-  z.strictObject({ type: z.literal('zone'), duct: z.optional(z.literal(true)), fold: z.optional(z.literal(true)) }),
+  /**
+   * `pit` (v97, lot P-3): a hole into the dark, drawn black on the ground. R-01 that lands in it
+   * has fallen: back to where it last stood safely, or « déconnexion » (`settings.fall`).
+   */
+  z.strictObject({ type: z.literal('zone'), duct: z.optional(z.literal(true)), fold: z.optional(z.literal(true)), pit: z.optional(z.literal(true)) }),
   /**
    * Workshop capsule of R-01 (v74, ADR 0148, docs/66, content/capsule.ts): the crate R-01 starts
    * in (`start`, one per level: closed until the player clicks or drives, then it opens and its
@@ -977,6 +981,11 @@ export const roomDocumentSchema = z.strictObject({
      * Ghost Protocol (v13): the only switch of the decoy codes of this level's terminals; `message`
      * is their default reaction (a terminal's own message comes first). Absent: off.
      */
+    /**
+     * After a fall into a pit (v97, lot P-3, greg answer 131): R-01 goes on from where it last
+     * stood safely (`checkpoint`, absent), or is « déconnecté » and starts the level again.
+     */
+    fall: z.optional(z.enum(['checkpoint', 'disconnect'])),
     ghostProtocol: z.optional(z.strictObject({ enabled: z.boolean(), message: z.optional(text(1, 240)) })),
     /**
      * Loading screen of this level (v14): shown as soon as the level is known, from its first
@@ -1152,6 +1161,23 @@ export const roomDocumentSchema = z.strictObject({
       speed: z._default(num(0.1, 3), 0.6),
       dwell: z._default(num(0, 30), 1.5),
       closed: z.optional(z.literal(true)),
+      on: z.optional(id),
+      /**
+       * v96 (lot P-2b, greg answer 210): for each point of `points`, in order, the speed to reach it
+       * (`speed` when absent) and the wait there (none at a point on the way, `dwell` at the last).
+       */
+      legs: z.optional(list(z.strictObject({ speed: z.optional(num(0.1, 3)), wait: z.optional(num(0, 30)) }), 1, ROUTE_POINTS)),
+    })),
+    /**
+     * Trap platform (v97, lot P-3, docs/73, greg answers 131, 133): a solid prop without mechanism
+     * that falls away. `collapse`: after R-01 stood `after` seconds on it, it shakes, falls and
+     * comes back by itself `back` seconds later; `signal`: it falls away while the object `on`
+     * sends yes and comes back when it sends no. Played by the animation engine (`route-clips.ts`).
+     */
+    trap: z.optional(z.strictObject({
+      kind: z.enum(['collapse', 'signal']),
+      after: z._default(num(0.2, 10), 1),
+      back: z._default(num(1, 60), 4),
       on: z.optional(id),
     })),
     castShadow: z.optional(z.boolean()),
@@ -1404,6 +1430,9 @@ export const roomDocumentSchema = z.strictObject({
       if (route.mode === 'signal' && (route.on === undefined || !room.entities.some(other => other.id === route.on))) {
         context.addIssue({ code: 'custom', path: [...where, 'on'], message: 'Une plateforme « sur signal » doit nommer l’objet qui la commande.' });
       }
+      if (route.legs && route.legs.length > route.points.length) {
+        context.addIssue({ code: 'custom', path: [...where, 'legs'], message: 'Un réglage de vitesse et d’attente par point, pas plus.' });
+      }
       if (route.closed && route.mode !== 'cycle') {
         context.addIssue({ code: 'custom', path: [...where, 'closed'], message: 'Seul un trajet « va-et-vient seul » peut faire une boucle.' });
       }
@@ -1413,6 +1442,19 @@ export const roomDocumentSchema = z.strictObject({
       }
       const animated = room.animations?.clips.some(clip => clip.tracks.some(track => (track.type === 'keys' || track.type === 'behaviour') && track.property === 'motion.offset' && track.targets.includes(room.entities[index]!.id)));
       if (animated) context.addIssue({ code: 'custom', path: where, message: 'Cet objet est déjà déplacé par une animation : garder le trajet ou l’animation.' });
+    }
+    const trap = room.entities[index]!.trap;
+    if (trap) {
+      const where = ['entities', index, 'trap'];
+      if (!solid || mechanism || grippable || shape === 'ramp' || shape === 'stairs' || mount) {
+        context.addIssue({ code: 'custom', path: where, message: 'Seul un objet solide sans mécanisme, ni rampe, ni escalier, ni porté par un chariot, peut être un piège.' });
+      }
+      if (route) context.addIssue({ code: 'custom', path: where, message: 'Une plateforme mobile ne peut pas être un piège : garder l’un ou l’autre.' });
+      if (trap.kind === 'signal' && (trap.on === undefined || !room.entities.some(other => other.id === trap.on))) {
+        context.addIssue({ code: 'custom', path: [...where, 'on'], message: 'Un piège « sur signal » doit nommer l’objet qui le commande.' });
+      }
+      const animated = room.animations?.clips.some(clip => clip.tracks.some(track => (track.type === 'keys' || track.type === 'behaviour') && track.property === 'motion.offset' && track.targets.includes(room.entities[index]!.id)));
+      if (animated) context.addIssue({ code: 'custom', path: where, message: 'Cet objet est déjà déplacé par une animation : garder le piège ou l’animation.' });
     }
     if ((shape === 'ramp' || shape === 'stairs') !== (slope !== undefined)) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'slope'], message: 'Une rampe ou un escalier exige une pente (sens de montée), et eux seuls en ont une.' });

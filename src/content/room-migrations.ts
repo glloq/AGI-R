@@ -779,15 +779,17 @@ function toV95(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 95 };
 }
 
-/** v96 to v98: reserved for the moving platforms and materials of other lots; nothing to convert. */
+/** v96 (lot P-2b): a route may set the speed to each point and the wait there (`legs`); nothing to convert. */
 function toV96(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 96 };
 }
 
+/** v97 (lot P-3): traps (`entities[].trap`), pits (`zone.pit`) and the level's fall rule (`settings.fall`); nothing to convert. */
 function toV97(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 97 };
 }
 
+/** v98: reserved for the materials lot; nothing to convert. */
 function toV98(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 98 };
 }

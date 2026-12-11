@@ -152,6 +152,8 @@ const pieces = {
   terminal: { label: 'Terminal à questions', solid: false, size: [0.4, 0.38, 0.22], y: 0.19,
     mechanism: { type: 'terminal', prompt: 'Quel est le code ?', answers: ['42'], hint: 'Cherchez un document.' } },
   zone: { label: 'Zone de déclenchement', solid: false, size: [1, 1, 1], y: 0.5, mechanism: { type: 'zone' } },
+  // Lot P-3: a hole into the dark, drawn black on the floor; R-01 landing in it has fallen.
+  pit: { label: 'Trou noir', solid: false, size: [1.2, 0.1, 1.2], y: 0.05, mechanism: { type: 'zone', pit: true } },
   module: { label: 'Module transportable', solid: false, size: [0.22, 0.16, 0.18], y: 0.08, mechanism: { type: 'item' } },
   'surfaced-block': { label: 'Bloc à matériau', solid: true, size: [0.6, 0.6, 0.6], y: 0.3,
     surface: { material: 'brick' } },

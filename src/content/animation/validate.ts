@@ -294,7 +294,7 @@ export function animatedEntities(room: RoomLike): Set<string> {
     }
   }
   // Moving platforms (v93, lot P-2) are played as clips too.
-  for (const entity of room.entities) if ((entity as { route?: unknown }).route) found.add(entity.id);
+  for (const entity of room.entities) if ((entity as { route?: unknown }).route || (entity as { trap?: unknown }).trap) found.add(entity.id);
   if (!found.size) return found;
   for (let grown = true; grown;) {
     grown = false;

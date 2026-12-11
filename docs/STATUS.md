@@ -6,7 +6,26 @@
 - Côtés de la volée (`stairs[].sides`, gauche puis droite) : auto (rien le long d'un mur, rambarde côté vide), rien, rambarde qui suit la pente (forme `stair-rail`, colliders en marches), mur jusqu'à l'étage du dessus. Main courante le long d'un mur, escaliers humains seulement.
 - Dessous : plein, ouvert ou placard (`stairs[].closet`) : panneaux sous la volée, porte basse à battant au bout haut, ouverte par un volume d'approche (`closetLinks`).
 - Complexe (réponse 287) : l'escalier de l'accueil devient humain (l'humanoïde monte, le tank passe par la cage), mode humanoïde autorisé, rambardes qui suivent la pente ; budget PC modeste mesuré à l'export sans dépassement. Un placard y ferait 101 % (porte + panneaux), donc pas sur la carte.
-- Schéma v99 (v94 = AF-3, v95 = AF-4 ; v96 à v98 réservés aux plateformes et matériaux : migrations identité). Tests : `tests/slope-camera.test.ts`, `tests/floor-plan-stair-trims.test.ts`, `tests/maps.test.ts`, e2e `floor-plan-storeys`, `game-export`, `maps` en local ; jeu sous le plafond de 402 ko.
+- Schéma v99 (v94 = AF-3, v95 = AF-4, v96-97 = plateformes ; v98 réservé aux matériaux : migration identité). Tests : `tests/slope-camera.test.ts`, `tests/floor-plan-stair-trims.test.ts`, `tests/maps.test.ts`, e2e `floor-plan-storeys`, `game-export`, `maps` en local ; jeu sous le plafond de 402 ko.
+
+## Lot P-3 : pièges et trou noir (2026-12-11, docs/73, réponses 131 et 133)
+
+- Fiche « Plateforme » : partie « Piège » (Aucun, S’effondre, Sur signal). « S’effondre » : R-01 resté dessus « Tombe après » 1 s (0,2 à 10 s), elle tremble 0,4 s, tombe de 3 m en 0,45 s, se cache, et « Revient après » 4 s (1 à 60 s) toute seule. « Sur signal » : elle tombe tant que le bouton, le levier ou la plaque choisi est actif, revient sinon. Une plateforme mobile n’est jamais un piège (choisir un mouvement retire le piège).
+- Carte « Trou noir » (Plateformes, et « Plaques, zones et blocs » du catalogue) : une zone `pit` dessinée en noir uni au sol (un objet dessiné, aussi en jeu). R-01 posé dedans (centre au-dessus, chenilles sur son fond) a chuté.
+- Chute : réglage « En cas de chute » du robot (inspecteur, depuis l’arborescence) : « Reprise au dernier endroit sûr » (défaut) ou « Déconnexion » (départ du niveau, comme le trou du conduit PL-21). L’endroit sûr est pris à chaque demi-seconde de l’horloge du niveau sur un sol ferme (pas un piège, une plateforme mobile, un objet emporté, un ascenseur, une caisse, pas au bord, pas en l’air), et la chute renvoie à celui d’avant (0,5 à 1 s plus tôt). Message « Chute ! R-01 repart du dernier endroit sûr. » 3 s. Seulement dans un niveau qui a un trou noir (les autres sauvegardes ne changent pas).
+- Schéma v97 : `entities[].trap` {kind collapse|signal, after, back, on}, `zone.pit`, `settings.fall` ; migration identité `toV97`. Moteur : clip `~t<objet>` du moteur d’animation (tremble, tombe, `visible` faux en bas), `World.steerTraps`, `inPit`, `keepSafe`, `fallen` ; sauvegarde : `traps`, `safe`.
+- Complexe : au nord-ouest de la salle de ZIA (étage), un trou noir et deux dalles de caillebotis : celle du sud s’effondre sous R-01, celle du nord tombe quand on actionne l’interrupteur près du convoyeur.
+- Budget du jeu : 403,7 ko, plafond 403 → 404 ko.
+- **Tests** : unitaires `trap.test.ts` (clip, refus du schéma, effondrement puis reprise et retour de la dalle, déconnexion, signal et sauvegarde), `maps` (partie jouée : dalle effondrée, chute, reprise, dalle sur interrupteur) ; suite unitaire entière (3 879) ; navigateur `construire-plateforme` (4 tests, dont la fiche Piège et la carte Trou noir).
+
+## Lot P-2b : points en 3D, vitesse et attente par point, objets emportés (2026-12-11, réponses 210–212)
+
+- Points tirés dans la vue : un rond bleu numéroté sur chaque point de la plateforme choisie ; on le tire au sol (hauteur gardée), Maj pour le monter ou le descendre (plan vertical face à la caméra), au pas de la grille ; le trajet suit pendant le geste, un seul pas d'annulation au relâcher (`session.edit.routeHandles`, `grabRoutePoint` dans sandbox-editor).
+- Fiche « Mouvement » : sous chaque point, sa vitesse pour y aller et son attente sur place (vides : vitesse par défaut, aucune attente en route, attente au départ au dernier point). Schéma v96 : `route.legs[]` {speed?, wait?} alignés sur `points` ; migration identité `toV96`. Le clip passe ces attentes (aussi en « sur signal » et « R-01 dessus », sauf aux bouts).
+- Objets posés : ce qui est posé sur la plateforme (lien parent du Studio, posé dessus) voyage avec elle, ce qui est posé sur eux aussi (`carriedByRoutes`) : place et boîtes de collision suivent dans le moteur, l'image suit déjà par le lien parent. Pas une caisse à pousser (sa physique à elle) ni un objet repris par la pince.
+- Complexe : la plateforme mobile de la salle de ZIA marque 1 s au premier point, monte au second à 30 cm/s, et emporte un cône posé dessus (non solide).
+- Budget du jeu : 402,5 ko après fusion de main (AF-3, AF-4), plafond 402 → 403 ko.
+- **Tests** : unitaires `route.test.ts` (temps du clip par point, refus de trop de réglages, carton et objet emportés), `maps` (partie jouée : pause, cône) ; suite unitaire entière (3 867) ; navigateur `construire-plateforme` (poignées tirées au sol et avec Maj, vitesse et attente par point). Suite navigateur complète sur la CI avant fusion.
 
 ## Lot ES-6 : cage du tank à tapis en pentes, fermée à l'étage (2026-12-11, retour de greg, docs/74 § 6)
 
