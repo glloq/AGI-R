@@ -1771,7 +1771,19 @@ export class View {
     this.wires.geometry.dispose();
     this.wires.geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
     this.wires.geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
-    this.wires.visible = segments.length > 0;
+    this.wires.visible = this.editLines && segments.length > 0;
+    this.changes++;
+  }
+
+  /** Edit mode: the lines of links, of the jump aid and of the animation shown or not (« Traits » of the view bar). */
+  private editLines = true;
+  setEditLines(on: boolean) {
+    this.editLines = on;
+    const drawn = (lines: T.LineSegments) => (lines.geometry.getAttribute('position')?.count ?? 0) > 0;
+    this.wires.visible = on && drawn(this.wires);
+    this.jumps.visible = this.editable && on && drawn(this.jumps);
+    this.guides.visible = this.editable && on && drawn(this.guides);
+    this.renderer.domElement.dataset.editLines = String(on);
     this.changes++;
   }
 
@@ -1793,7 +1805,7 @@ export class View {
     this.jumps.geometry.dispose();
     this.jumps.geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
     this.jumps.geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
-    this.jumps.visible = this.editable && positions.length > 0;
+    this.jumps.visible = this.editable && this.editLines && positions.length > 0;
     this.renderer.domElement.dataset.jumpGuides = String(links.length);
     this.changes++;
   }
@@ -1815,7 +1827,7 @@ export class View {
     this.guides.geometry.dispose();
     this.guides.geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
     this.guides.geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
-    this.guides.visible = this.editable && positions.length > 0;
+    this.guides.visible = this.editable && this.editLines && positions.length > 0;
     this.renderer.domElement.dataset.animationGuides = String(positions.length / 6);
     this.changes++;
   }

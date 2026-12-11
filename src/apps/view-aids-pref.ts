@@ -21,14 +21,18 @@ export interface ViewAids {
   readonly camera: 'ground' | 'free';
   /** Ceilings hidden when a room is opened (on by default, greg's choice of 2026-12-09). */
   readonly ceilings: boolean;
+  /** Labels of the selection in the view (jump aid…): shown by default (greg, 2026-12-11). */
+  readonly info: boolean;
+  /** Lines of links, logic, jump aid and animation in the view: shown by default. */
+  readonly lines: boolean;
 }
 
-const DEFAULTS: ViewAids = { cutaway: true, camera: 'ground', ceilings: true };
+const DEFAULTS: ViewAids = { cutaway: true, camera: 'ground', ceilings: true, info: true, lines: true };
 
 export function viewAids(): ViewAids {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<ViewAids>;
-    return { cutaway: saved.cutaway !== false, camera: saved.camera === 'free' ? 'free' : 'ground', ceilings: saved.ceilings !== false };
+    return { cutaway: saved.cutaway !== false, camera: saved.camera === 'free' ? 'free' : 'ground', ceilings: saved.ceilings !== false, info: saved.info !== false, lines: saved.lines !== false };
   } catch {
     return DEFAULTS;
   }

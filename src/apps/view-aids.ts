@@ -16,6 +16,8 @@ const AID_ICONS = {
   oneRoom: '<rect x="3" y="4" width="8" height="8" rx="1"/><rect x="13" y="4" width="8" height="8" rx="1" stroke-dasharray="2 2"/><rect x="3" y="14" width="18" height="6" rx="1" stroke-dasharray="2 2"/>',
   collisions: '<rect x="4" y="9" width="9" height="9" rx="1"/><rect x="11" y="5" width="9" height="9" rx="1" stroke-dasharray="2 2"/><path d="M13 9h-2v4"/>',
   storey: '<path d="M4 20h16M4 14h16" stroke-dasharray="2 2"/><path d="M4 8h16"/><path d="M6 8v6M18 8v6"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5v.5"/>',
+  lines: '<circle cx="5" cy="18" r="2"/><circle cx="19" cy="6" r="2"/><path d="M6.5 16.5 10 13M12 11l2-2M15.5 7.5l2-.5" />',
   orbitFree: '<circle cx="12" cy="12" r="2"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><path d="M9 4.5 12 3l3 1.5M9 19.5l3 1.5 3-1.5"/>',
 } as const;
 
@@ -52,7 +54,9 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
     <button class="has-icon" type="button" data-aid="cutaway" aria-label="Couper les murs devant la caméra" aria-pressed="true">${iconSvg(AID_ICONS.nearWalls)}</button>
     <button class="has-icon" type="button" data-aid="room" aria-label="Pièce seule" aria-pressed="false">${iconSvg(AID_ICONS.oneRoom)}</button>
     <button class="has-icon" type="button" data-aid="storey" aria-label="Étage seul" aria-pressed="false">${iconSvg(AID_ICONS.storey)}</button>${sep}
-    <button class="has-icon" type="button" data-aid="collisions" aria-label="Collisions" aria-pressed="false">${iconSvg(AID_ICONS.collisions)}</button>`;
+    <button class="has-icon" type="button" data-aid="collisions" aria-label="Collisions" aria-pressed="false">${iconSvg(AID_ICONS.collisions)}</button>
+    <button class="has-icon" type="button" data-aid="info" aria-label="Infos de l’objet dans la vue" aria-pressed="true">${iconSvg(AID_ICONS.info)}</button>
+    <button class="has-icon" type="button" data-aid="lines" aria-label="Traits des liens, de la logique et des animations" aria-pressed="true">${iconSvg(AID_ICONS.lines)}</button>`;
   pivot.after(group);
   const button = (name: string) => group.querySelector<HTMLButtonElement>(`[data-aid="${name}"]`)!;
   const ceilings = button('ceilings');
@@ -62,6 +66,8 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
   const camera = button('camera');
   const lightButton = button('light');
   const collisionButton = button('collisions');
+  const infoButton = button('info');
+  const linesButton = button('lines');
   // Legend of the collision view, over the view's bottom left corner; built only when shown.
   const legend = document.createElement('div');
   legend.className = 'collision-legend';
@@ -103,6 +109,14 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
     camera.title = aids.camera === 'free'
       ? 'Caméra libre, comme dans Meshs : clic droit (ou Maj) glisse la vue dans le plan de l’écran, en hauteur aussi. Cliquer pour revenir à la caméra au sol'
       : 'Caméra au sol : clic droit (ou Maj) glisse la vue sur le sol. Cliquer pour la caméra libre de Meshs (glisser aussi en hauteur)';
+    infoButton.setAttribute('aria-pressed', String(aids.info));
+    infoButton.title = aids.info
+      ? 'Infos de la sélection montrées dans la vue (cotes de saut…). Cliquer pour les cacher'
+      : 'Infos de la sélection cachées dans la vue (l’inspecteur les garde). Cliquer pour les montrer';
+    linesButton.setAttribute('aria-pressed', String(aids.lines));
+    linesButton.title = aids.lines
+      ? 'Traits montrés : liens et logique entre objets, aide au saut, trajets des animations. Cliquer pour les cacher'
+      : 'Traits cachés (liens, logique, saut, animations). Cliquer pour les montrer';
     const mode = LIGHTS.find(item => item.mode === light.get()) ?? LIGHTS[0]!;
     lightButton.dataset.mode = mode.mode;
     lightButton.setAttribute('aria-pressed', String(mode.mode === 'work'));
@@ -153,6 +167,20 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
     const on = !collisions.shown();
     collisions.set(on);
     editor.report(on ? 'Collisions montrées : vert 1 boîte, jaune 2 à 4, orange 5 à 12, rouge plus ; cyan le robot passe ; gris sans collision ; violet déclencheur.' : 'Collisions cachées.');
+    draw();
+  };
+  infoButton.onclick = () => {
+    const on = !viewAids().info;
+    setViewAids({ info: on });
+    session().edit.infoOn(on);
+    editor.report(on ? 'Infos de la sélection montrées dans la vue.' : 'Infos de la sélection cachées dans la vue ; l’inspecteur les garde.');
+    draw();
+  };
+  linesButton.onclick = () => {
+    const on = !viewAids().lines;
+    setViewAids({ lines: on });
+    session().edit.linesOn(on);
+    editor.report(on ? 'Traits des liens, de la logique et des animations montrés.' : 'Traits des liens, de la logique et des animations cachés.');
     draw();
   };
   lightButton.onclick = () => {

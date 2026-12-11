@@ -555,12 +555,15 @@ export function startSession(
   /** Labels of the jump aid (edit mode, lot P-1): where each one stands in the room. */
   let jumpLabels: { element: HTMLElement; at: readonly [number, number, number] }[] = [];
   let jumpLayer: HTMLElement | undefined;
+  /** Labels of the selection in the view (« Infos » of the view bar, greg 2026-12-11). */
+  let infoShown = true;
   function showJumpLabels(links: readonly { from: readonly [number, number, number]; end: readonly [number, number, number]; color: readonly [number, number, number]; label: string; to: string }[]) {
     if (!links.length && !jumpLayer) return;
     if (!jumpLayer) {
       jumpLayer = document.createElement('div');
       jumpLayer.className = 'jump-labels';
       jumpLayer.dataset.jumpLabels = '';
+      jumpLayer.hidden = !infoShown;
       host.append(jumpLayer);
     }
     jumpLayer.replaceChildren();
@@ -1713,6 +1716,14 @@ export function startSession(
       censusOf: (entities: readonly Entity[]) => view.censusOf(entities),
       /** Lot C2: cut away the walls and ceiling between the camera and its focus (true by default). */
       cutawayOn: (on: boolean) => view.setCutaway(on),
+      /** The labels of the selection in the view (jump aid…) shown or hidden. */
+      infoOn(on: boolean) {
+        infoShown = on;
+        if (jumpLayer) jumpLayer.hidden = !on;
+        canvas.dataset.editInfo = String(on);
+      },
+      /** The lines of links, of the jump aid and of the animation shown or hidden. */
+      linesOn: (on: boolean) => view.setEditLines(on),
       /** Lot C2: the editor camera slides on the ground (default) or in the plane of the screen. */
       get cameraStyle() { return cameraStyle; },
       set cameraStyle(style: 'ground' | 'free') { cameraStyle = style; },

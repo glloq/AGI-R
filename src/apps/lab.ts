@@ -231,6 +231,8 @@ export function mount(host: HTMLElement) {
       const aids = viewAids();
       session.edit.cutawayOn(aids.cutaway);
       session.edit.cameraStyle = aids.camera;
+      session.edit.infoOn(aids.info);
+      session.edit.linesOn(aids.lines);
     }
     const pack = activeKit();
     if (pack) session.applyKitPack(pack);
