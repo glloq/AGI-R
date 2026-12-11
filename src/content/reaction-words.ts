@@ -107,7 +107,7 @@ export function objectTriggers(entity: Pick<Entity, 'id' | 'mechanism'>): Choice
       { value: 'reaches', label: 'atteint…', make: () => ({ on: 'reaches', entity: id, compare: 'equal', value: 1 }) },
     );
   }
-  // v98 (HJ-5): a capsule tells when it starts recharging R-01, and when the battery is full.
+  // v99 (HJ-5): a capsule tells when it starts recharging R-01, and when the battery is full.
   if (entity.mechanism?.type === 'capsule') {
     for (const event of capsuleEvents) choices.push({ value: `capsule-${event}`, label: capsuleEventWords[event], make: () => ({ on: 'capsule', entity: id, event }) });
   }

@@ -9,7 +9,7 @@ test('plan de Complexe : un conduit vers une impasse, un conduit glissé en enti
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
   const plan = dialog.locator('canvas[data-plan-canvas]');
-  await expect(plan).toHaveAttribute('data-plan-ducts', '4');
+  await expect(plan).toHaveAttribute('data-plan-ducts', '5');
   const box = (await plan.boundingBox())!;
   const scale = Number(await plan.getAttribute('data-plan-scale'));
   const [cx, cz] = (await plan.getAttribute('data-plan-centre'))!.split(',').map(Number);
@@ -19,7 +19,7 @@ test('plan de Complexe : un conduit vers une impasse, un conduit glissé en enti
   await page.keyboard.press('d');
   for (const [x, z] of [[11, 1.5], [11, 6.5]] as const) await page.mouse.click(...at(x, z));
   await page.keyboard.press('Enter');
-  await expect(plan).toHaveAttribute('data-plan-ducts', '5');
+  await expect(plan).toHaveAttribute('data-plan-ducts', '6');
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');
   await expect(dialog.locator('[data-plan-context] [data-plan-duct-cap1]')).toBeChecked();
   // The airlock's dead end taken by its middle and slid 50 cm north.
@@ -33,8 +33,8 @@ test('plan de Complexe : un conduit vers une impasse, un conduit glissé en enti
   await page.mouse.up();
   await expect(plan).toHaveAttribute('data-plan-duct-points', '6.8 1.9,6.8 3.05,9.6 3.05');
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');
-  // The hall's duct in stainless steel: its twin of the storeroom too, the plan stays valid.
-  await page.mouse.click(...at(-7.4, 3));
+  // The hall's duct (the trap of greg's point 308) in stainless steel: the plan stays valid.
+  await page.mouse.click(...at(-5.5, 2.2));
   await expect(plan).toHaveAttribute('data-plan-selection', 'duct:conduit-accueil');
   await dialog.locator('[data-plan-context] [data-plan-duct-look-of]').selectOption('inox');
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');

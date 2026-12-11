@@ -5,6 +5,7 @@ import { gestureIds, isGesture } from '../src/content/gesture-ids';
 import { expressionIds, terminalsSchema, type TerminalProgramInput } from '../src/content/terminals';
 
 import { roomSchema } from '../src/content/room-migrations';
+import { ROOM_SCHEMA_VERSION } from '../src/content/room';
 import { retiredExpressions } from '../src/content/retired-expressions';
 import { consoleScreen, screenKey } from '../src/runtime/console-screen';
 import { FaceMotion } from '../src/runtime/face-motion';
@@ -106,7 +107,7 @@ describe('réactions du visage d’un programme (TF-2)', () => {
     const parsed = terminalsSchema.parse([{ id: 't', entity: 'screen', label: 'T', spontaneous: { gestures: ['gesture-yawn'] } }])[0]!;
     expect(parsed.spontaneous).toEqual({ gestures: ['gesture-yawn'], every: 15 });
     const upgraded = roomSchema.parse({ ...consoleRoom(), schemaVersion: 81 });
-    expect(upgraded.schemaVersion).toBe(98);
+    expect(upgraded.schemaVersion).toBe(ROOM_SCHEMA_VERSION);
     expect(upgraded).toEqual(roomSchema.parse({ ...consoleRoom(), schemaVersion: 85 }));
   });
 

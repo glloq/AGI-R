@@ -142,7 +142,7 @@ export const terminalOpWords: Readonly<Record<TerminalOp, string>> = {
   unlock: 'Déverrouiller', reset: 'Réinitialiser la session de', close: 'Fermer l’interaction avec', 'set-var': 'Modifier une variable de',
 };
 
-/** What a capsule publishes to the reactions (v98): R-01 starts charging, its battery is full. */
+/** What a capsule publishes to the reactions (v99): R-01 starts charging, its battery is full. */
 export const capsuleEvents = ['charging', 'charged'] as const;
 export type CapsuleEvent = (typeof capsuleEvents)[number];
 export const capsuleEventWords: Readonly<Record<CapsuleEvent, string>> = { charging: 'commence à recharger R-01', charged: 'a rechargé R-01 (batterie pleine)' };
@@ -173,7 +173,7 @@ const triggerSchema = z.discriminatedUnion('on', [
    */
   z.strictObject({ on: z.literal('terminal'), terminal: id, event: z.enum(terminalEvents), detail: z.optional(text(1, 64)) }),
   /**
-   * v98 (HJ-5, greg's answer 344): R-01 starts charging on a capsule (`charging`), or its battery
+   * v99 (HJ-5, greg's answer 344): R-01 starts charging on a capsule (`charging`), or its battery
    * becomes full there (`charged`).
    */
   z.strictObject({ on: z.literal('capsule'), entity: id, event: z.enum(capsuleEvents) }),

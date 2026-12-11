@@ -724,7 +724,7 @@ export class World {
           this.body.charge = Math.min(battery.capacity, this.body.charge + amount);
           if (Math.ceil(this.body.level * 100) !== percent) this.changes++;
           this.charging = entity.id;
-          // v98 (HJ-5): the reactions hear the capsule start, and fill the battery.
+          // v99 (HJ-5): the reactions hear the capsule start, and fill the battery.
           if (previous !== entity.id) this.reactions?.capsule(entity.id, 'charging');
           if (this.body.charge >= battery.capacity - 1e-9) this.reactions?.capsule(entity.id, 'charged');
         }
@@ -2073,6 +2073,12 @@ export class World {
     const locate = (item: Entity) => this.position(item);
     const { outputs, ran } = this.conveyors.advance(seconds, {
       input: (id, port) => this.inputValue(id, port),
+      near: (belt, distance) => {
+        const [cx, cy, cz] = this.position(belt);
+        const out = (value: number, centre: number, half: number) => Math.max(0, Math.abs(value - centre) - half);
+        const [x, y, z] = this.player;
+        return Math.hypot(out(x, cx, belt.size[0] / 2), out(y, cy, belt.size[1] / 2), out(z, cz, belt.size[2] / 2)) <= distance;
+      },
       carry: (belt, dx, dz) => {
         const [cx, cy, cz] = this.position(belt);
         const top = cy + belt.size[1] / 2;

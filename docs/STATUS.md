@@ -2,7 +2,7 @@
 
 ## Lot HJ-5 : la capsule parle à Automatiser (2026-12-11, réponse 344)
 
-- Deux déclencheurs de réaction sur une capsule : « commence à recharger R-01 » (au premier instant d'une recharge) et « a rechargé R-01 (batterie pleine) » (quand la batterie atteint sa capacité sur ses contacts). Schéma v98 : `when[] { on: 'capsule', entity, event: 'charging' | 'charged' }`, refusé s'il ne nomme pas une capsule ; migration identité `toV98`. Proposés dans la liste « Ce qui arrive » de la capsule (Automatiser), lus en phrase.
+- Deux déclencheurs de réaction sur une capsule : « commence à recharger R-01 » (au premier instant d'une recharge) et « a rechargé R-01 (batterie pleine) » (quand la batterie atteint sa capacité sur ses contacts). Schéma v99 : `when[] { on: 'capsule', entity, event: 'charging' | 'charged' }`, refusé s'il ne nomme pas une capsule ; migration identité `toV99`. Proposés dans la liste « Ce qui arrive » de la capsule (Automatiser), lus en phrase.
 - Moteur : `World.stepCapsules` publie l'événement, `ReactionRunner.capsule()` le range avec les objets actionnés du pas (aucun signal ni état de plus).
 
 ## Lots HJ-1 et HJ-2 : lampe à boost et HUD du joueur (2026-12-11, docs/79)
@@ -14,6 +14,13 @@
 - Complexe : batterie de 100 et guide (F maintenu, engrenage) ; la jauge du dos de R-01 perd son boîtier (un objet de moins) pour que Complexe reste dans « PC modeste ».
 - Budget du jeu : 404,5 ko mesurés, plafond 402 → 405 ko (tools/bundle-budget.mjs).
 - Tests : `npm test` complet vert ; `tests/robot-body.test.ts` (boost, surchauffe, refroidissement, sauvegarde), `tests/player-corner.test.ts` (aide) ; navigateur `lampe-puissance.spec.ts` (réécrit), `hud-joueur.spec.ts` (nouveau).
+
+## Complexe rafraîchie : étage haut, petites pièces, conduits sans lumière, tapis à l'approche (2026-12-11, point 308 de greg)
+
+- Schéma v98 (v96 = P-2b, v97 = P-3 sur main) : `conveyor.approach` (m), le convoyeur ne tourne que quand R-01 est à cette distance de sa boîte et ralentit jusqu'à l'arrêt après son passage (`runtime/animation/conveyors.ts`, `near` dans world.ts) ; champ « Démarre à l'approche » de l'inspecteur. Les volées à tapis des cages du tank (ES-5) le prennent à 1,5 m (`CAGE.approach`). Mode de lumière `green` (« Verte », néons, #5dff8a, teinte d'ambiance verte), dans la liste du plan d'étage. Migrations identité.
+- Réponse 320 de greg : un étage peut générer 150 éléments de structure (`MAX_STRUCTURE`, 110 avant ; la limite d'une salle est 280 objets).
+- Complexe : à l'ouest de l'accueil, une petite pièce sombre (noir complet, porte coulissante qui s'ouvre seule) et une petite pièce verte (arche). Le conduit de l'accueil devient le piège : impasse à trou dans le noir, « déconnexion » qui renvoie R-01 au départ (PL-21) ; l'ancienne téléportation vers la réserve est retirée (le conduit du mur sud y mène toujours). Nouveau conduit sans lumière de la pièce verte vers l'accueil. La salle de ZIA passe en néons (éclairée) et à 4,5 m sous plafond. Une seule lampe à l'accueil : le couloir, qui la voit, reste à 100 % du budget « PC modeste » (mesuré dans le moniteur : 100 %, lampes en direct 6/6 ; sans ce retrait, 101 objets dessinés sur 100). Grandes affiches de l'accueil : 100 % au mur est (prises déplacées au nord du même mur), 50 % au mur ouest entre les arches.
+- Tests : typecheck, lint, `npm test` complet vert (3 875) ; `tests/maps.test.ts` (pièces et lumières, tapis à l'approche joué, piège joué, conduit vert joué), `floor-plan-duct-edits`, `face-gestures`, `floor-lines` ; navigateur ciblé : `maps.spec.ts` (nouveau parcours accueil → pièce verte → conduit → accueil), `floor-plan-duct-edits.spec.ts`, `game-export.spec.ts`, `resource-monitor.spec.ts`. Budget du jeu : 402,8 ko sur 403 après la fusion de P-2b. Suite complète : CI (workflow manuel), verte avant la réponse 320 ; relancée après.
 
 ## Lot P-3 : pièges et trou noir (2026-12-11, docs/73, réponses 131 et 133)
 

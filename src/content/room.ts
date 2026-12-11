@@ -488,9 +488,11 @@ const mechanisms = z.discriminatedUnion('type', [
    * Functional conveyor (v25): what stands on its top face (robot, pushed blocks, objects put
    * down) is carried along `axis` at `speed` m/s, reached with `acceleration`. Inputs: `in` runs
    * it (without link: `on`), `reverse` inverts it, `speed` replaces the speed (m/s). Output:
-   * something is on the belt. Fixed-step and deterministic; no general physics.
+   * something is on the belt. Fixed-step and deterministic; no general physics. `approach` (v98,
+   * greg's point 308): it runs only while R-01 is that close to it (m, round its top), and slows
+   * to a stop once R-01 has gone.
    */
-  z.strictObject({ type: z.literal('conveyor'), axis: z.enum(['x', 'z']), speed: num(-3, 3), acceleration: z._default(num(0.1, 20), 2), on: flag(true) }),
+  z.strictObject({ type: z.literal('conveyor'), axis: z.enum(['x', 'z']), speed: num(-3, 3), acceleration: z._default(num(0.1, 20), 2), on: flag(true), approach: z.optional(num(0.3, 5)) }),
 ]);
 
 /** The schema of a mechanism (read by tests/mechanism-fields.test.ts to check the inspector covers it). */
@@ -622,7 +624,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 280, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 98;
+export const ROOM_SCHEMA_VERSION = 99;
 /** Points of a moving platform's route after its own place (v93, lot P-2). */
 export const ROUTE_POINTS = 6;
 /** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
@@ -700,10 +702,10 @@ export const floorPlanSchema = z.strictObject({
     height: z.optional(num(2, 8)),
     /**
      * Light mode of the room (EX-1): the colour and strength of its lamps and of the ambience
-     * inside it (`ROOM_LIGHT_MODES`): cold neon, warm, red emergency, dim, or pitch dark (no lamp,
-     * only the robot's lamp and the glow of the controls). Absent: its theme's light.
+     * inside it (`ROOM_LIGHT_MODES`): cold neon, warm, red emergency, green (v98), dim, or pitch
+     * dark (no lamp, only the robot's lamp and the glow of the controls). Absent: its theme's light.
      */
-    light: z.optional(z.enum(['cold', 'warm', 'emergency', 'dim', 'dark'])),
+    light: z.optional(z.enum(['cold', 'warm', 'emergency', 'green', 'dim', 'dark'])),
     /**
      * Skirting boards along the foot of the room's walls (v77, PL-17), in one of
      * `SKIRTING_STYLES`: painted (white, 8 cm) or wood (12 cm). Absent: none.

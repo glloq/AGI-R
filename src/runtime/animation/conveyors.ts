@@ -15,6 +15,8 @@ export interface ConveyorContext {
   input(id: string, port: string): Signal | undefined;
   /** Carries what stands on the belt by (dx, dz); true when something is on it. */
   carry(entity: Entity, dx: number, dz: number): boolean;
+  /** Whether R-01 is within `distance` of the belt (round its box). */
+  near(entity: Entity, distance: number): boolean;
 }
 
 /**
@@ -61,7 +63,8 @@ export class Conveyors {
     let ran = false;
     for (const { entity, config, state } of this.belts) {
       const command = context.input(entity.id, 'in');
-      const run = command === undefined ? config.on : command === true;
+      // A belt that starts as R-01 comes near (`approach`) runs only while it is there.
+      const run = (command === undefined ? config.on : command === true) && (config.approach === undefined || context.near(entity, config.approach));
       const asked = context.input(entity.id, 'speed');
       const nominal = typeof asked === 'number' ? Math.max(-3, Math.min(3, asked)) : config.speed;
       const target = run ? nominal * (context.input(entity.id, 'reverse') === true ? -1 : 1) : 0;
