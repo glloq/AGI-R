@@ -1147,6 +1147,11 @@ export const roomDocumentSchema = z.strictObject({
       dwell: z._default(num(0, 30), 1.5),
       closed: z.optional(z.literal(true)),
       on: z.optional(id),
+      /**
+       * v96 (lot P-2b, greg answer 210): for each point of `points`, in order, the speed to reach it
+       * (`speed` when absent) and the wait there (none at a point on the way, `dwell` at the last).
+       */
+      legs: z.optional(list(z.strictObject({ speed: z.optional(num(0.1, 3)), wait: z.optional(num(0, 30)) }), 1, ROUTE_POINTS)),
     })),
     castShadow: z.optional(z.boolean()),
     /** Mesh configuration (v34, ADR 0079, content/mesh-config.ts): collisions, light, shadows, visibility. */
@@ -1398,6 +1403,9 @@ export const roomDocumentSchema = z.strictObject({
       if (route.mode === 'signal' && (route.on === undefined || !room.entities.some(other => other.id === route.on))) {
         context.addIssue({ code: 'custom', path: [...where, 'on'], message: 'Une plateforme « sur signal » doit nommer l’objet qui la commande.' });
       }
+      if (route.legs && route.legs.length > route.points.length) {
+        context.addIssue({ code: 'custom', path: [...where, 'legs'], message: 'Un réglage de vitesse et d’attente par point, pas plus.' });
+      }
       if (route.closed && route.mode !== 'cycle') {
         context.addIssue({ code: 'custom', path: [...where, 'closed'], message: 'Seul un trajet « va-et-vient seul » peut faire une boucle.' });
       }
@@ -1472,8 +1480,10 @@ export const roomDocumentSchema = z.strictObject({
     if (shape === 'ramp' && slope) {
       const run = size[slope[1] === 'x' ? 0 : 2];
       // The robot footprint reaches 0.2 m up the slope: steeper than 0.3 it would face a wall.
-      if (size[1] / run > 0.3 + 1e-9) {
-        context.addIssue({ code: 'custom', path: ['entities', index, 'size'], message: 'Rampe trop raide : 30 cm de montée par mètre au maximum.' });
+      // A ramp under a belt (greg 2026-12-11, stairwell of the tank) goes up to the stairs' slope.
+      const steepest = mechanism?.type === 'conveyor' ? STAIRS_MAX_SLOPE : 0.3;
+      if (size[1] / run > steepest + 1e-9) {
+        context.addIssue({ code: 'custom', path: ['entities', index, 'size'], message: mechanism?.type === 'conveyor' ? 'Rampe à tapis trop raide : 60 cm de montée par mètre au maximum.' : 'Rampe trop raide : 30 cm de montée par mètre au maximum.' });
       }
     }
     if (shape === 'stairs' && slope) {

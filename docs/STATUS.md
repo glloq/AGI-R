@@ -2,16 +2,38 @@
 
 ## Complexe rafraîchie : étage haut, petites pièces, conduits sans lumière, tapis à l'approche (2026-12-11, point 308 de greg)
 
-- Schéma v98 (v96 et v97 gardés pour les plateformes, les presets de surfaces et les escaliers ; renuméroter à la fusion si besoin) : `conveyor.approach` (m), le convoyeur ne tourne que quand R-01 est à cette distance de sa boîte et ralentit jusqu'à l'arrêt après son passage (`runtime/animation/conveyors.ts`, `near` dans world.ts) ; champ « Démarre à l'approche » de l'inspecteur. Les volées à tapis des cages du tank (ES-5) le prennent à 1,5 m (`CAGE.approach`). Mode de lumière `green` (« Verte », néons, #5dff8a, teinte d'ambiance verte), dans la liste du plan d'étage. Migrations identité.
+- Schéma v98 (v96 = P-2b sur main, v97 gardé pour les escaliers de la PR 109) : `conveyor.approach` (m), le convoyeur ne tourne que quand R-01 est à cette distance de sa boîte et ralentit jusqu'à l'arrêt après son passage (`runtime/animation/conveyors.ts`, `near` dans world.ts) ; champ « Démarre à l'approche » de l'inspecteur. Les volées à tapis des cages du tank (ES-5) le prennent à 1,5 m (`CAGE.approach`). Mode de lumière `green` (« Verte », néons, #5dff8a, teinte d'ambiance verte), dans la liste du plan d'étage. Migrations identité.
 - Réponse 320 de greg : un étage peut générer 150 éléments de structure (`MAX_STRUCTURE`, 110 avant ; la limite d'une salle est 280 objets).
 - Complexe : à l'ouest de l'accueil, une petite pièce sombre (noir complet, porte coulissante qui s'ouvre seule) et une petite pièce verte (arche). Le conduit de l'accueil devient le piège : impasse à trou dans le noir, « déconnexion » qui renvoie R-01 au départ (PL-21) ; l'ancienne téléportation vers la réserve est retirée (le conduit du mur sud y mène toujours). Nouveau conduit sans lumière de la pièce verte vers l'accueil. La salle de ZIA passe en néons (éclairée) et à 4,5 m sous plafond. Une seule lampe à l'accueil : le couloir, qui la voit, reste à 100 % du budget « PC modeste » (mesuré dans le moniteur : 100 %, lampes en direct 6/6 ; sans ce retrait, 101 objets dessinés sur 100). Grandes affiches de l'accueil : 100 % au mur est (prises déplacées au nord du même mur), 50 % au mur ouest entre les arches.
-- Tests : typecheck, lint, `npm test` complet vert (3 875) ; `tests/maps.test.ts` (pièces et lumières, tapis à l'approche joué, piège joué, conduit vert joué), `floor-plan-duct-edits`, `face-gestures`, `floor-lines` ; navigateur ciblé : `maps.spec.ts` (nouveau parcours accueil → pièce verte → conduit → accueil), `floor-plan-duct-edits.spec.ts`, `game-export.spec.ts`, `resource-monitor.spec.ts`. Budget du jeu : plafond 402 → 403 ko (402,1 mesurés après la fusion de main). Suite complète : CI (workflow manuel), verte avant la réponse 320 ; relancée après.
+- Tests : typecheck, lint, `npm test` complet vert (3 875) ; `tests/maps.test.ts` (pièces et lumières, tapis à l'approche joué, piège joué, conduit vert joué), `floor-plan-duct-edits`, `face-gestures`, `floor-lines` ; navigateur ciblé : `maps.spec.ts` (nouveau parcours accueil → pièce verte → conduit → accueil), `floor-plan-duct-edits.spec.ts`, `game-export.spec.ts`, `resource-monitor.spec.ts`. Budget du jeu : 402,8 ko sur 403 après la fusion de P-2b. Suite complète : CI (workflow manuel), verte avant la réponse 320 ; relancée après.
+
+## Lot P-2b : points en 3D, vitesse et attente par point, objets emportés (2026-12-11, réponses 210–212)
+
+- Points tirés dans la vue : un rond bleu numéroté sur chaque point de la plateforme choisie ; on le tire au sol (hauteur gardée), Maj pour le monter ou le descendre (plan vertical face à la caméra), au pas de la grille ; le trajet suit pendant le geste, un seul pas d'annulation au relâcher (`session.edit.routeHandles`, `grabRoutePoint` dans sandbox-editor).
+- Fiche « Mouvement » : sous chaque point, sa vitesse pour y aller et son attente sur place (vides : vitesse par défaut, aucune attente en route, attente au départ au dernier point). Schéma v96 : `route.legs[]` {speed?, wait?} alignés sur `points` ; migration identité `toV96`. Le clip passe ces attentes (aussi en « sur signal » et « R-01 dessus », sauf aux bouts).
+- Objets posés : ce qui est posé sur la plateforme (lien parent du Studio, posé dessus) voyage avec elle, ce qui est posé sur eux aussi (`carriedByRoutes`) : place et boîtes de collision suivent dans le moteur, l'image suit déjà par le lien parent. Pas une caisse à pousser (sa physique à elle) ni un objet repris par la pince.
+- Complexe : la plateforme mobile de la salle de ZIA marque 1 s au premier point, monte au second à 30 cm/s, et emporte un cône posé dessus (non solide).
+- Budget du jeu : 402,5 ko après fusion de main (AF-3, AF-4), plafond 402 → 403 ko.
+- **Tests** : unitaires `route.test.ts` (temps du clip par point, refus de trop de réglages, carton et objet emportés), `maps` (partie jouée : pause, cône) ; suite unitaire entière (3 867) ; navigateur `construire-plateforme` (poignées tirées au sol et avec Maj, vitesse et attente par point). Suite navigateur complète sur la CI avant fusion.
+
+## Lot ES-6 : cage du tank à tapis en pentes, fermée à l'étage (2026-12-11, retour de greg, docs/74 § 6)
+
+- Volées à tapis = rampes (60 cm/m permis sous un convoyeur) ; tapis arrêté : le tank monte un peu puis glisse en arrière (`STOPPED_BELT`).
+- Lacets : sol sur le couloir libre à l'étage (`deck`), garde-corps de 1,5 m avec passage ouvert de 1 m (réponses 280-281), sortie sur toute la largeur. Complexe : la cage de l'accueil en profite (budget PC modeste inchangé).
+- Tests : `tests/floor-plan-cages.test.ts` (montée portée, glissade tapis arrêtés, sol et murs à l'étage).
 
 ## « Étage seul » : plus d'ombres ni de tracés de l'étage caché (2026-12-11, retour de greg)
 
 - Cacher des objets dans l'éditeur redessine les ombres (cartes d'ombre et taches douces sans les objets cachés).
 - « Étage seul » cache aussi les tracés des autres étages (câbles, tuyaux, bordures, veilleuses par la hauteur moyenne de leurs points ; lignes au sol = rez-de-chaussée).
 - Tests : `tests/storey-view.test.ts`, `tests/e2e/construire-etage-seul.spec.ts`.
+
+## Vignettes du catalogue sans l'atlas des affiches (2026-12-11, fil « Trouver le gel au chargement du Studio »)
+
+- Gel signalé par greg au chargement du Studio : non reproduit (main de 16 h et main de ce matin donnent les mêmes tâches longues, la même mémoire et 57 shaders) ; greg l'attribue à son PC.
+- Écart trouvé en mesurant : depuis AF-2 (PR 103), chaque vignette d'un texte, symbole ou papier du catalogue ajoutait une case à l'atlas `SharedDecals` du rendu des vignettes, qui renvoyait toute la page de 1024 px au GPU (≈ 4 Mo par vignette). `KitLibrary` prend `{ atlas: false }` : les vignettes (`thumbnails.ts`) dessinent chaque affichage dans sa petite texture. Vue du Lab inchangée.
+- Mesure (Complexe dans l'éditeur, 30 s, SwiftShader) : envois de 1024 px 33 → 24, données de textures envoyées 157 → 130 Mo ; 57 shaders.
+- Garde : `tests/e2e/affichages-atlas.spec.ts` « vignettes du catalogue » (rouge sans le correctif : 1024 reçu). Tests : typecheck, lint, `npm test` complet, `affichages-atlas`, `construire-catalogue`.
 
 ## Lot AF-4 : plaques murales, de porte et de bureau (2026-12-11, docs/77)
 

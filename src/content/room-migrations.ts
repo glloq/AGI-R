@@ -779,11 +779,12 @@ function toV95(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 95 };
 }
 
-/** v96 and v97: numbers kept for the platforms (P-2b), the surface presets (MS) and the stairs (ES); nothing to convert. */
+/** v96 (lot P-2b): a route may set the speed to each point and the wait there (`legs`); nothing to convert. */
 function toV96(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 96 };
 }
 
+/** v97: number kept for the stairs (ES, PR 109); nothing to convert. */
 function toV97(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 97 };
 }
