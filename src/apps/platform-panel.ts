@@ -1,5 +1,6 @@
 import { ROUTE_POINTS, type Entity, type Room } from '../content/room';
 import { ruleSources } from '../content/wiring-rules';
+import { routeLeg } from '../content/route-clips';
 import { withFormChange } from '../content/forms';
 import { platformChoice, PLATFORM_EDGES, PLATFORM_KINDS, PLATFORM_STYLES, railable } from '../geometry/platform';
 import { el } from './dom';
@@ -117,6 +118,16 @@ export function platformSection(entity: Entity, update: Update, room?: Room): HT
 }
 
 type Route = NonNullable<Entity['route']>;
+
+/** Drops the settings of points left empty (the defaults then apply), and the list when none is left. */
+function withoutLegs(route: Route): Route {
+  const legs = route.legs?.slice(0, route.points.length).map(leg => ({ ...(leg.speed !== undefined ? { speed: leg.speed } : {}), ...(leg.wait !== undefined ? { wait: leg.wait } : {}) }));
+  const { legs: _legs, ...rest } = route;
+  void _legs;
+  if (!legs?.some(leg => leg.speed !== undefined || leg.wait !== undefined)) return rest;
+  while (legs.length && legs[legs.length - 1]!.speed === undefined && legs[legs.length - 1]!.wait === undefined) legs.pop();
+  return { ...rest, legs };
+}
 type Move = 'none' | Route['mode'];
 const MOVES: Record<Move, { label: string; icon: string; title: string }> = {
   none: { label: 'Fixe', icon: '<rect x="4" y="9" width="16" height="6"/>', title: 'La plateforme reste en place' },
@@ -157,6 +168,7 @@ function movementSection(entity: Entity, update: Update, room: Room | undefined,
     }
     b.onclick = () => write(current => move === 'none' ? undefined : {
       points: current?.points ?? [[2, 0, 0]], speed: current?.speed ?? 0.6, dwell: current?.dwell ?? 1.5, mode: move,
+      ...(current?.legs ? { legs: current.legs } : {}),
       ...(move === 'cycle' && current?.closed ? { closed: true as const } : {}),
       ...(move === 'signal' ? { on: current?.on && sources.some(source => source.entity === current.on) ? current.on : sources[0]!.entity! } : {}),
     });
@@ -197,8 +209,26 @@ function movementSection(entity: Entity, update: Update, room: Room | undefined,
     const remove = el('button', { type: 'button', className: 'platform-point-remove', title: 'Retirer ce point' }, '×');
     remove.dataset.routeRemove = String(index);
     remove.disabled = route.points.length === 1;
-    remove.onclick = () => write(current => current && { ...current, points: current.points.filter((_, at) => at !== index) });
+    remove.onclick = () => write(current => current && withoutLegs({ ...current, points: current.points.filter((_, at) => at !== index), ...(current.legs ? { legs: current.legs.filter((_, at) => at !== index) } : {}) }));
+    // Its speed to get there and its wait there (greg answer 210): empty, the defaults below.
+    const leg = route.legs?.[index];
+    const fallback = routeLeg({ ...route, legs: undefined }, index);
+    const legField = (key: 'speed' | 'wait', label: string, unit: string, min: number, max: number, step: number) => {
+      const input = el('input', { type: 'number', step: String(step), min: String(min), max: String(max), value: leg?.[key] === undefined ? '' : String(leg[key]), placeholder: String(fallback[key]).replace('.', ',') });
+      input.setAttribute('aria-label', `Point ${index + 1}, ${label}`);
+      input.dataset.routeLeg = `${index}:${key}`;
+      input.onchange = () => write(current => {
+        if (!current) return current;
+        const value = input.value === '' || !Number.isFinite(input.valueAsNumber) ? undefined : Math.max(min, Math.min(max, input.valueAsNumber));
+        const legs = current.points.map((_, at) => ({ ...current.legs?.[at] }));
+        if (value === undefined) delete legs[index]![key];
+        else legs[index]![key] = value;
+        return withoutLegs({ ...current, legs });
+      });
+      return el('label', {}, label, input, unit);
+    };
     list.append(el('li', {}, el('span', { className: 'platform-label' }, `Point ${index + 1}`), ...fields, remove));
+    list.append(el('li', { className: 'platform-leg' }, legField('speed', 'vitesse', 'm/s', 0.1, 3, 0.1), legField('wait', 'attente', 's', 0, 30, 0.5)));
   });
   const add = el('button', { type: 'button', className: 'platform-point-add' }, '+ Point');
   add.dataset.routeAdd = '';
@@ -224,8 +254,8 @@ function movementSection(entity: Entity, update: Update, room: Room | undefined,
     range.onchange = () => write(current => current && { ...current, [key]: range.valueAsNumber });
     box.append(el('label', { className: 'settings-slider form-param' }, label, range, output));
   };
-  slider('Vitesse', 'speed', 0.1, 3, 0.05, value => `${metres(value)}/s`);
-  if (route.mode !== 'signal') slider(route.mode === 'auto' ? 'Attente avant retour' : 'Attente aux bouts', 'dwell', 0, 10, 0.5, value => `${String(value).replace('.', ',')} s`);
+  slider('Vitesse par défaut', 'speed', 0.1, 3, 0.05, value => `${metres(value)}/s`);
+  if (route.mode !== 'signal') slider(route.mode === 'auto' ? 'Attente avant retour' : 'Attente au départ', 'dwell', 0, 10, 0.5, value => `${String(value).replace('.', ',')} s`);
   if (route.mode === 'cycle') {
     const loop = el('input', { type: 'checkbox' });
     loop.checked = route.closed === true;

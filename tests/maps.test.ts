@@ -193,8 +193,15 @@ describe('Complexe, carte crash test (étages, conduits, ZIA, tracés)', () => {
     for (let i = 0; i < 30; i++) world.step(0, 0, 1 / 30);
     expect(world.position(platform)[0]).toBeCloseTo(-1.5, 3);
     for (let i = 0; i < 60 && world.player[0] < -1.5; i++) world.step(1, 0, 1 / 30);
-    for (let i = 0; i < 9 * 30; i++) world.step(0, 0, 1 / 30);
+    // 5,2 s to the first point, 1 s there, 3,5 s up to the second at 30 cm/s (P-2b).
+    for (let i = 0; i < 5 * 30; i++) world.step(0, 0, 1 / 30);
+    expect(world.position(platform)[2]).toBeCloseTo(2.2, 3);
+    for (let i = 0; i < 6 * 30; i++) world.step(0, 0, 1 / 30);
     const [x, y, z] = world.position(platform);
+    // The cone placed on it came along.
+    const cone = world.position(world.room.entities.find(entity => entity.id === 'zia-plateforme-cone')!);
+    expect(cone[0]).toBeCloseTo(-1.25 + 2.6, 2);
+    expect(cone[2]).toBeCloseTo(1.95 - 1, 2);
     expect(x).toBeCloseTo(1.1, 2);
     expect(z).toBeCloseTo(1.2, 2);
     expect(y - up).toBeCloseTo(0.035 + 0.3, 2);
@@ -207,7 +214,7 @@ describe('Complexe, carte crash test (étages, conduits, ZIA, tracés)', () => {
     for (let i = 0; i < 90; i++) world.step(-1, 0, 1 / 30);
     expect(world.player[0]).toBeLessThan(-2.1);
     expect(world.player[1]).toBeCloseTo(up, 2);
-    for (let i = 0; i < 14 * 30; i++) world.step(0, 0, 1 / 30);
+    for (let i = 0; i < 18 * 30; i++) world.step(0, 0, 1 / 30);
     expect(world.position(platform)[0]).toBeCloseTo(-1.5, 2);
   });
 

@@ -601,7 +601,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 280, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 93;
+export const ROOM_SCHEMA_VERSION = 94;
 /** Points of a moving platform's route after its own place (v93, lot P-2). */
 export const ROUTE_POINTS = 6;
 /** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
@@ -1128,6 +1128,11 @@ export const roomDocumentSchema = z.strictObject({
       dwell: z._default(num(0, 30), 1.5),
       closed: z.optional(z.literal(true)),
       on: z.optional(id),
+      /**
+       * v94 (lot P-2b, greg answer 210): for each point of `points`, in order, the speed to reach it
+       * (`speed` when absent) and the wait there (none at a point on the way, `dwell` at the last).
+       */
+      legs: z.optional(list(z.strictObject({ speed: z.optional(num(0.1, 3)), wait: z.optional(num(0, 30)) }), 1, ROUTE_POINTS)),
     })),
     castShadow: z.optional(z.boolean()),
     /** Mesh configuration (v34, ADR 0079, content/mesh-config.ts): collisions, light, shadows, visibility. */
@@ -1378,6 +1383,9 @@ export const roomDocumentSchema = z.strictObject({
       }
       if (route.mode === 'signal' && (route.on === undefined || !room.entities.some(other => other.id === route.on))) {
         context.addIssue({ code: 'custom', path: [...where, 'on'], message: 'Une plateforme « sur signal » doit nommer l’objet qui la commande.' });
+      }
+      if (route.legs && route.legs.length > route.points.length) {
+        context.addIssue({ code: 'custom', path: [...where, 'legs'], message: 'Un réglage de vitesse et d’attente par point, pas plus.' });
       }
       if (route.closed && route.mode !== 'cycle') {
         context.addIssue({ code: 'custom', path: [...where, 'closed'], message: 'Seul un trajet « va-et-vient seul » peut faire une boucle.' });

@@ -47,7 +47,7 @@ import { NEUTRAL_SURFACE, resolveSurface, type SurfacePhysics } from '../content
 import { meshRegistry, type MeshRegistry, type SightLayer } from './mesh-registry';
 import { sampleTracks, type TrackSamples } from './suspension';
 import { Elevators } from './elevators';
-import { routeClipId, routeClips } from '../content/route-clips';
+import { carriedByRoutes, routeClipId, routeClips } from '../content/route-clips';
 import { illuminates, illumination, LAMP_POWERS, lampPower, lightEmitter, robotLampEmitter, type Illumination } from './lighting';
 import { headSight } from './head-sight';
 import { crankIndex, describe, detentIndex, INSPECT_RANGE, inspectable, type Affordance } from './affordance';
@@ -205,6 +205,8 @@ export class World {
   private readonly animatedBodies = new Map<string, Entity[]>();
   /** Moving platforms played on command (`signal`, `auto`): the world tells their clip which way to go. */
   private readonly routes: Entity[];
+  /** Objects placed on a moving platform (by their parent link): the platform each one rides. */
+  private readonly carriedBy: ReadonlyMap<string, string>;
   /** Seconds an `auto` platform still waits at its end once R-01 left it. */
   private readonly routeWaits = new Map<string, number>();
   private readonly grippables: Entity[];
@@ -491,7 +493,12 @@ export class World {
     const usesAnimation = animations !== undefined && (animations.clips.length > 0 || animations.cameras.length > 0);
     // Its engine is a family loaded on demand (lot OP-6): `familiesOf` asks for it with animations or reactions.
     this.animation = usesAnimation ? new (family('animation'))(animations, this.room.entities, this.animationHost()) : undefined;
-    for (const id of this.animation?.offsets.keys() ?? []) this.animatedBodies.set(id, this.bodies.filter(body => body.id === id));
+    // What rests on a moving platform (lot P-2b, greg answer 211: objects placed on it, linked to it
+    // as their parent) travels with it: its place follows the platform's, its solid parts carry too.
+    this.carriedBy = carriedByRoutes(this.room.entities);
+    for (const id of this.animation?.offsets.keys() ?? []) {
+      this.animatedBodies.set(id, this.bodies.filter(body => body.id === id || (this.carriedBy.get(body.id) === id && body.solid && body.mechanism === undefined && !body.grippable)));
+    }
     this.elevators = new Elevators(this.room.entities);
     for (const link of links) {
       if (this.room.entities.some(entity => entity.id === link.to && entity.mechanism?.type === 'elevator')) this.liftInputs.set(link.to, link.from);
@@ -503,11 +510,11 @@ export class World {
     this.lights = this.room.entities.filter(entity => entity.mechanism?.type === 'light');
     this.lightSensors = this.room.entities.filter(entity => entity.mechanism?.type === 'light-sensor');
     this.matrices = this.room.entities.filter(entity => entity.mechanism?.type === 'photo-matrix');
-    this.movingBodies = this.bodies.filter(entity => entity.solid && (entity.mechanism !== undefined || entity.grippable === true || entity.mount !== undefined || this.animatedBodies.has(entity.id)));
+    this.movingBodies = this.bodies.filter(entity => entity.solid && (entity.mechanism !== undefined || entity.grippable === true || entity.mount !== undefined || this.animatedBodies.has(entity.id) || this.carriedBy.has(entity.id)));
     const moving = new Set(this.movingBodies);
     this.still = new Set(this.bodies.filter(entity => entity.solid && !moving.has(entity)));
     // Not on a carriage, not moved by an animation, and no mechanism that travels by itself.
-    this.placed = new Set(this.movingBodies.filter(entity => entity.mount === undefined && !this.animatedBodies.has(entity.id) &&
+    this.placed = new Set(this.movingBodies.filter(entity => entity.mount === undefined && !this.animatedBodies.has(entity.id) && !this.carriedBy.has(entity.id) &&
       entity.mechanism?.type !== 'elevator' && entity.mechanism?.type !== 'door' && entity.mechanism?.type !== 'slider'));
     this.decals = this.room.entities.filter(entity => entity.mechanism?.type === 'decal');
     for (const decal of this.decals) {
@@ -1701,14 +1708,22 @@ export class World {
       }
     }
     const source = this.gripper.position(entity, this.player, this.heading) ?? this.blocks.position(entity) ?? entity.position;
-    const x = source[0];
-    const base = source[1];
-    const z = source[2];
+    let x = source[0];
+    let base = source[1];
+    let z = source[2];
     const mechanism = entity.mechanism;
     if (!mechanism && this.animatedBodies.size) {
       // A solid moved by an animation: where its clips put it at this tick.
       const shift = this.animation!.offsets.get(entity.id);
       if (shift) return place(out, x + shift[0], base + shift[1], z + shift[2]);
+    }
+    // Placed on a moving platform and never taken since: where the platform took it.
+    const rides = source === entity.position ? this.carriedBy.get(entity.id) : undefined;
+    const ride = rides !== undefined ? this.animation?.offsets.get(rides) : undefined;
+    if (ride) {
+      x += ride[0];
+      base += ride[1];
+      z += ride[2];
     }
     const y = mechanism?.type === 'elevator' ? base + (this.elevators.offset(entity) ?? 0) : base;
     // A hinged door turns about its hinge as drawn: its place stays the closed one (the view

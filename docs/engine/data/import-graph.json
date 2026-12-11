@@ -1,9 +1,9 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
  "modules": 577,
- "lines": 139025,
+ "lines": 139227,
  "edges": {
-  "static": 1818,
+  "static": 1819,
   "type": 593,
   "dynamic": 168
  },
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 166,
-   "lines": 50234
+   "lines": 50353
   },
   {
    "folder": "audio",
@@ -26,7 +26,7 @@
   {
    "folder": "content",
    "modules": 181,
-   "lines": 36481
+   "lines": 36549
   },
   {
    "folder": "core",
@@ -51,7 +51,7 @@
   {
    "folder": "runtime",
    "modules": 65,
-   "lines": 15794
+   "lines": 15809
   }
  ],
  "folderEdges": [
@@ -79,7 +79,7 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 433,
+   "static": 434,
    "type": 114,
    "dynamic": 14
   },
@@ -215,7 +215,7 @@
  "largest": [
   {
    "file": "runtime/world.ts",
-   "lines": 3352,
+   "lines": 3367,
    "fanOut": 53,
    "fanIn": 6
   },
@@ -233,20 +233,20 @@
   },
   {
    "file": "apps/session.ts",
-   "lines": 1831,
+   "lines": 1863,
    "fanOut": 53,
    "fanIn": 6
+  },
+  {
+   "file": "apps/sandbox-editor.ts",
+   "lines": 1857,
+   "fanOut": 38,
+   "fanIn": 1
   },
   {
    "file": "apps/floor-plan-dialog.ts",
    "lines": 1809,
    "fanOut": 19,
-   "fanIn": 1
-  },
-  {
-   "file": "apps/sandbox-editor.ts",
-   "lines": 1800,
-   "fanOut": 38,
    "fanIn": 1
   },
   {
@@ -269,7 +269,7 @@
   },
   {
    "file": "content/room.ts",
-   "lines": 1550,
+   "lines": 1558,
    "fanOut": 22,
    "fanIn": 55
   },
@@ -353,7 +353,7 @@
   },
   {
    "file": "content/room-migrations.ts",
-   "lines": 871,
+   "lines": 876,
    "fanOut": 4,
    "fanIn": 17
   },
@@ -599,7 +599,7 @@
  "reach": {
   "game": {
    "modules": 200,
-   "lines": 37220,
+   "lines": 37326,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -806,7 +806,7 @@
   },
   "player": {
    "modules": 204,
-   "lines": 40764,
+   "lines": 40870,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1017,7 +1017,7 @@
   },
   "lab": {
    "modules": 215,
-   "lines": 43179,
+   "lines": 43290,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1239,7 +1239,7 @@
   },
   "studio2d": {
    "modules": 88,
-   "lines": 18310,
+   "lines": 18374,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1334,7 +1334,7 @@
   },
   "benchmark": {
    "modules": 184,
-   "lines": 35837,
+   "lines": 35943,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1525,7 +1525,7 @@
   },
   "session": {
    "modules": 180,
-   "lines": 35248,
+   "lines": 35354,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -5477,6 +5477,10 @@
     },
     {
      "to": "content/wiring-rules.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/route-clips.ts",
      "kind": "static"
     },
     {

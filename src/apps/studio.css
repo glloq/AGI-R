@@ -104,3 +104,4 @@
 .platform-points label { display: inline-flex; align-items: center; gap: 2px; }
 .platform-points input { width: 46px; }
 .platform-point-add { justify-self: start; }
+.platform-leg { padding-left: 52px; opacity: 0.9; }

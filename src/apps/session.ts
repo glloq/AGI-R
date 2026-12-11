@@ -576,9 +576,40 @@ export function startSession(
     });
     placeJumpLabels();
   }
+  /**
+   * Handles of a moving platform's points (lot P-2b, greg answer 210): round blue dots on the
+   * points, in the same layer; pressing one hands the gesture to the editor (it drags the point).
+   */
+  function showRouteHandles(points: readonly (readonly [number, number, number])[], grab: (index: number, event: PointerEvent) => void) {
+    for (const handle of routeHandles) handle.element.remove();
+    routeHandles = [];
+    if (!points.length && !jumpLayer) return;
+    if (!jumpLayer) {
+      jumpLayer = document.createElement('div');
+      jumpLayer.className = 'jump-labels';
+      jumpLayer.dataset.jumpLabels = '';
+      host.append(jumpLayer);
+    }
+    routeHandles = points.map((at, index) => {
+      const element = document.createElement('span');
+      element.className = 'route-handle';
+      element.dataset.routeHandle = String(index);
+      element.title = `Point ${index + 1} : tirer pour le déplacer, Maj pour le monter ou le descendre`;
+      element.textContent = String(index + 1);
+      element.onpointerdown = event => {
+        event.preventDefault();
+        event.stopPropagation();
+        grab(index, event);
+      };
+      jumpLayer!.append(element);
+      return { element, at };
+    });
+    placeJumpLabels();
+  }
+  let routeHandles: { element: HTMLElement; at: readonly [number, number, number] }[] = [];
   function placeJumpLabels() {
     const rect = host.getBoundingClientRect();
-    for (const { element, at } of jumpLabels) {
+    for (const { element, at } of [...jumpLabels, ...routeHandles]) {
       const seen = view.projectVisible(at);
       element.hidden = !seen;
       if (seen) element.style.transform = `translate(${(seen[0] - rect.left).toFixed(0)}px, ${(seen[1] - rect.top).toFixed(0)}px) translate(-50%, -50%)`;
@@ -1155,7 +1186,7 @@ export function startSession(
           return;
         }
         drawnSignature = signature;
-        if (jumpLabels.length) placeJumpLabels();
+        if (jumpLabels.length || routeHandles.length) placeJumpLabels();
         if (idle) {
           metrics.interrupt();
           resolution.interrupt();
@@ -1631,6 +1662,7 @@ export function startSession(
         view.setJumpGuides(links);
         showJumpLabels(links);
       },
+      routeHandles: (points: readonly (readonly [number, number, number])[], grab: (index: number, event: PointerEvent) => void) => showRouteHandles(points, grab),
       gizmo: (mode: 'move' | 'rotate' | 'scale' | undefined, center?: readonly number[], hot?: 'x' | 'y' | 'z') => view.setGizmo(mode, center, hot),
       /** Live room lighting (ambient, key light, contact shadows, reflections). */
       lighting: (lighting: Parameters<View['setLighting']>[0]) => view.setLighting(lighting, world),

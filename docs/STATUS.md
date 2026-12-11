@@ -1,5 +1,14 @@
 # État du prototype AGI-R
 
+## Lot P-2b : points en 3D, vitesse et attente par point, objets emportés (2026-12-11, réponses 210–212)
+
+- Points tirés dans la vue : un rond bleu numéroté sur chaque point de la plateforme choisie ; on le tire au sol (hauteur gardée), Maj pour le monter ou le descendre (plan vertical face à la caméra), au pas de la grille ; le trajet suit pendant le geste, un seul pas d'annulation au relâcher (`session.edit.routeHandles`, `grabRoutePoint` dans sandbox-editor).
+- Fiche « Mouvement » : sous chaque point, sa vitesse pour y aller et son attente sur place (vides : vitesse par défaut, aucune attente en route, attente au départ au dernier point). Schéma v94 : `route.legs[]` {speed?, wait?} alignés sur `points` ; migration identité `toV94`. Le clip passe ces attentes (aussi en « sur signal » et « R-01 dessus », sauf aux bouts).
+- Objets posés : ce qui est posé sur la plateforme (lien parent du Studio, posé dessus) voyage avec elle, ce qui est posé sur eux aussi (`carriedByRoutes`) : place et boîtes de collision suivent dans le moteur, l'image suit déjà par le lien parent. Pas une caisse à pousser (sa physique à elle) ni un objet repris par la pince.
+- Complexe : la plateforme mobile de la salle de ZIA marque 1 s au premier point, monte au second à 30 cm/s, et emporte un cône posé dessus (non solide).
+- Budget du jeu : 400,8 ko sous le plafond de 401.
+- **Tests** : unitaires `route.test.ts` (temps du clip par point, refus de trop de réglages, carton et objet emportés), `maps` (partie jouée : pause, cône) ; suite unitaire entière (3 867) ; navigateur `construire-plateforme` (poignées tirées au sol et avec Maj, vitesse et attente par point). Suite navigateur complète sur la CI avant fusion.
+
 ## Lot P-2 : plateformes mobiles à plusieurs points (2026-12-11, docs/73, question 132)
 
 - Fiche de la plateforme, partie « Mouvement » : Fixe, Seule (va-et-vient sans fin, ou circuit qui revient au départ par les points), Sur signal (va au dernier point tant qu'un bouton, un levier ou une plaque choisi est actif, revient sinon), R-01 dessus (part quand R-01 monte, attend puis revient après son départ). Jusqu'à 6 points (décalages depuis sa place, en mètres, hauteur comprise), « + Point » prolonge le dernier, vitesse et attente réglables. Le trajet est tracé en bleu dans la vue, chaque tronçon nommé.

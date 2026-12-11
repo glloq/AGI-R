@@ -512,11 +512,14 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
    */
   function showJumps(moved?: readonly Entity[]) {
     const session = host.session();
-    const main = moved ? moved.find(item => item.id === selected) : entity();
+    const found = moved ? moved.find(item => item.id === selected) : entity();
+    // A point being dragged (lot P-2b): its route is shown as it will be.
+    const main = found && routeDrag && routeDrag.id === found.id ? { ...found, route: routeDrag.route } : found;
     const alone = moved ? moved.length === 1 : group().length === 1;
     const top = editing() && draft && main && alone ? mainTop(main) : undefined;
     if (!top) {
       session.edit.jumps([]);
+      session.edit.routeHandles([], () => undefined);
       return;
     }
     const others = draft!.entities.filter(item => item.id !== main!.id);
@@ -532,6 +535,60 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       label: index === stops.length - 2 && main!.route!.closed ? 'retour au départ' : `vers le point ${index + 1}`, to: `route-${index + 1}`,
     }));
     session.edit.jumps([...links.map(link => ({ from: link.from, end: link.end, color: CLIMB_COLOURS[link.up], label: linkLabel(link), to: link.to })), ...route]);
+    // Its points in 3D (greg answer 210): a dot on each, to drag on the ground, Shift to raise it.
+    const points = main!.route?.points ?? [];
+    session.edit.routeHandles(points.map(lift), (index, event) => grabRoutePoint(main!, top.y, index, event));
+  }
+
+  /** A point of a moving platform being dragged: the route shown meanwhile, committed on release. */
+  let routeDrag: { id: string; route: NonNullable<Entity['route']> } | undefined;
+  function grabRoutePoint(platform: Entity, deck: number, index: number, event: PointerEvent) {
+    const start = platform.route;
+    if (!start) return;
+    const session = host.session();
+    const step = Number(gridStep.value) || 0.05;
+    const base = [platform.position[0], deck, platform.position[2]] as const;
+    const point = start.points[index]!;
+    // The plane the point moves in: the ground at its height, or upright facing the camera (Shift).
+    const where = (x: number, y: number, vertical: boolean) => {
+      const { origin, direction } = session.edit.ray(x, y);
+      const at = [base[0] + point[0], base[1] + point[1], base[2] + point[2]];
+      if (vertical) {
+        const nx = direction[0]!, nz = direction[2]!;
+        const length = Math.hypot(nx, nz);
+        if (length < 1e-6) return undefined;
+        const t = ((at[0]! - origin[0]!) * nx + (at[2]! - origin[2]!) * nz) / (direction[0]! * nx + direction[2]! * nz);
+        if (!(t > 0)) return undefined;
+        return [point[0], origin[1]! + direction[1]! * t - base[1], point[2]] as const;
+      }
+      if (Math.abs(direction[1]!) < 1e-6) return undefined;
+      const t = (at[1]! - origin[1]!) / direction[1]!;
+      if (!(t > 0)) return undefined;
+      return [origin[0]! + direction[0]! * t - base[0], point[1], origin[2]! + direction[2]! * t - base[2]] as const;
+    };
+    const clamp = (value: number, limit: number) => Math.max(-limit, Math.min(limit, Math.round(value / step) * step));
+    const move = (moveEvent: PointerEvent) => {
+      const found = where(moveEvent.clientX, moveEvent.clientY, moveEvent.shiftKey);
+      if (!found) return;
+      const next = [clamp(found[0], 20), clamp(found[1], 10), clamp(found[2], 20)].map(value => Math.round(value * 1000) / 1000) as [number, number, number];
+      routeDrag = { id: platform.id, route: { ...start, points: start.points.map((item, at) => at === index ? next : item) } };
+      stage.dataset.routeDrag = String(index);
+      showJumps();
+    };
+    const release = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', release);
+      window.removeEventListener('pointercancel', release);
+      const done = routeDrag;
+      routeDrag = undefined;
+      delete stage.dataset.routeDrag;
+      if (done && JSON.stringify(done.route.points) !== JSON.stringify(start.points)) replaceEntity(platform.id, item => item.route ? { ...item, route: done.route } : item);
+      else showJumps();
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
+    void event;
   }
 
   const listeners = new Set<() => void>();

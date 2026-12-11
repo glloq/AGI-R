@@ -14,6 +14,15 @@ export interface Route {
   readonly dwell: number;
   readonly closed?: true | undefined;
   readonly on?: string | undefined;
+  /** For each point, the speed to reach it and the wait there (v94, lot P-2b). */
+  readonly legs?: readonly { readonly speed?: number | undefined; readonly wait?: number | undefined }[] | undefined;
+}
+
+/** Speed to reach point `index` (0 = first point after its place) and the wait there. */
+export function routeLeg(route: Route, index: number): { speed: number; wait: number } {
+  const leg = route.legs?.[index];
+  const last = index === route.points.length - 1;
+  return { speed: leg?.speed ?? route.speed, wait: leg?.wait ?? (last && !route.closed ? route.dwell : 0) };
 }
 
 /** The clip of the route of `entity`. */
@@ -45,18 +54,27 @@ const round = (value: number) => Math.round(value * 1000) / 1000;
 export function routeClip(entity: string, route: Route): AnimationClip {
   const stops = routeStops(route);
   const commanded = route.mode !== 'cycle';
+  const pingPong = !commanded && !route.closed;
+  // A wait at an end is played twice by ping-pong (there and back): half of it in the keys.
   const rest = commanded ? 0 : route.closed ? route.dwell : route.dwell / 2;
   const keys: { t: number; v: number[] }[] = [{ t: 0, v: [0, 0, 0] }];
   let time = rest;
   if (rest > 0) keys.push({ t: round(time), v: [0, 0, 0] });
+  const hold = (seconds: number, at: readonly number[]) => {
+    if (seconds <= 0) return;
+    time += seconds;
+    keys.push({ t: round(time), v: [...at] });
+  };
   for (let index = 1; index < stops.length; index++) {
     const step = Math.hypot(...stops[index]!.map((value, axis) => value - stops[index - 1]![axis]!) as [number, number, number]);
-    time += step / route.speed;
+    const back = index > route.points.length;
+    const leg = back ? { speed: route.speed, wait: 0 } : routeLeg(route, index - 1);
+    time += step / leg.speed;
     keys.push({ t: round(time), v: [...stops[index]!] });
-  }
-  if (!commanded && !route.closed && rest > 0) {
-    time += rest;
-    keys.push({ t: round(time), v: [...stops[stops.length - 1]!] });
+    const last = index === stops.length - 1;
+    // Commanded, the world waits at the ends itself: only the points on the way hold the clip.
+    if (back || (commanded && last)) continue;
+    hold(pingPong && last ? leg.wait / 2 : leg.wait, stops[index]!);
   }
   return {
     id: routeClipId(entity), label: `Trajet de ${entity}`, duration: Math.max(0.05, round(time)), delay: 0, speed: 1,
@@ -67,6 +85,39 @@ export function routeClip(entity: string, route: Route): AnimationClip {
 
 interface RouteRoom {
   readonly entities: readonly { readonly id: string; readonly route?: Route | undefined }[];
+}
+
+interface Carried {
+  readonly id: string;
+  readonly parent?: string | undefined;
+  readonly route?: unknown;
+  readonly structure?: unknown;
+  readonly mount?: string | undefined;
+  readonly mechanism?: { readonly type: string } | undefined;
+}
+
+/**
+ * What rides each moving platform (lot P-2b, greg answer 211): the objects placed on it, linked
+ * to it as their parent in the Studio, and what is placed on them in turn. Not a block to push
+ * (it has its own physics), a cart's passenger, a piece of the structure, or another platform.
+ */
+export function carriedByRoutes(entities: readonly Carried[]): Map<string, string> {
+  const byId = new Map(entities.map(entity => [entity.id, entity]));
+  const carried = new Map<string, string>();
+  for (const entity of entities) {
+    if (entity.route || entity.structure || entity.mount !== undefined || entity.mechanism?.type === 'push-block') continue;
+    const seen = new Set([entity.id]);
+    for (let up = entity.parent; up !== undefined && !seen.has(up); up = byId.get(up)?.parent) {
+      seen.add(up);
+      const parent = byId.get(up);
+      if (!parent) break;
+      if (parent.route) {
+        carried.set(entity.id, parent.id);
+        break;
+      }
+    }
+  }
+  return carried;
 }
 
 /** The clips of every route of the room. */
