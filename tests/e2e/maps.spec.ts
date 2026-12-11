@@ -106,9 +106,12 @@ test('Complexe : de l’accueil, R-01 passe par la pièce verte et revient par s
   await goTo(page, -8.2, 1.9);
   await goTo(page, -10.5, 1.7);
   if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/complexe-verte.png` });
-  // Folded up (M), into the duct, out in the hall.
-  await page.keyboard.press('m');
-  await page.clock.runFor(800);
+  // Folded up (M: tall, humanoid, then compact, answer 287), into the duct, out in the hall.
+  for (let press = 0; press < 3 && !/compact:active/.test(await canvas.getAttribute('data-robot-modes') ?? ''); press++) {
+    await page.keyboard.press('m');
+    await page.clock.runFor(800);
+  }
+  await expect(canvas).toHaveAttribute('data-robot-modes', /compact:active/);
   await goTo(page, -10.5, 3.3);
   if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/complexe-conduit-vert.png` });
   await goTo(page, -6.3, 3.3);
