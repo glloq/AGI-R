@@ -631,7 +631,9 @@ function skirtingEntities(plan: FloorPlan, segments: readonly Segment[]): Entity
       entities.push({
         id: `plan-skirting-${room.id}-${start / 12 + 1}`, label: `Plinthes · ${room.label}`, structure: 'wall', solid: true, castShadow: false,
         position: [box.x + box.width / 2, base + style.height / 2, box.z + box.depth / 2], size: [box.width, style.height, box.depth],
-        color: style.tint, surface: { material: style.material, tint: style.tint },
+        ...(style.fromFloor
+          ? { color: colourOf(room.floor, '#6f7a80'), surface: finishOf(room.floor) }
+          : { color: style.tint, surface: { material: style.material, tint: style.tint } }),
         ...(chunk.length > 1 ? {
           colliders: chunk.map(rect => ({
             min: [fraction(rect.x, box.x, box.width), 0, fraction(rect.z, box.z, box.depth)],
@@ -779,7 +781,11 @@ function trimmed(segment: Segment, all: readonly Segment[], half: number): [numb
   return [end(segment.from, -1), end(segment.to, 1)];
 }
 
-const finishOf = (finish: Finish) => ({ material: finish.material, ...(finish.tint ? { tint: finish.tint } : {}) });
+/** The surface a finish of the plan gives its slabs and walls: material, tint and the preset's settings (MS-1). */
+const finishOf = (finish: Finish) => {
+  const { material, tint, ...settings } = finish;
+  return { material, ...(tint ? { tint } : {}), ...Object.fromEntries(Object.entries(settings).filter(([, value]) => value !== undefined)) } as NonNullable<Entity['surface']>;
+};
 const colourOf = (finish: Finish, fallback: string) => finish.tint ?? fallback;
 
 /** The face materials of a wall box: each side gets the walls of the room it faces. */

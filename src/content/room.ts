@@ -601,7 +601,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 280, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 93;
+export const ROOM_SCHEMA_VERSION = 94;
 /** Points of a moving platform's route after its own place (v93, lot P-2). */
 export const ROUTE_POINTS = 6;
 /** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
@@ -626,7 +626,17 @@ const uvPlacement = z.strictObject({
 });
 
 /** A finish of the floor plan: material and tint of one side of a room (floor, ceiling, walls). */
-const planFinish = z.strictObject({ material: surfaceId, tint: z.optional(color) });
+const planFinish = z.strictObject({
+  material: surfaceId, tint: z.optional(color),
+  /**
+   * The settings of the preset (v94, lot MS-1, docs/78), kept by the plan and given to the
+   * slabs it draws: size of the pattern (m per repeat), its quarter turn, roughness, reflection
+   * (stored as `metalness`, the field of the objects' surfaces) and light emission.
+   */
+  scale: z.optional(num(0.05, 20)),
+  rotation: z.optional(z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)])),
+  roughness: z.optional(num(0, 1)), metalness: z.optional(num(0, 1)), emission: z.optional(num(0, 2)),
+});
 
 /**
  * Floor plan (ADR 0019): the rooms of a level as rectangles on the ground (x, z of the north-west
@@ -685,9 +695,10 @@ export const floorPlanSchema = z.strictObject({
     light: z.optional(z.enum(['cold', 'warm', 'emergency', 'dim', 'dark'])),
     /**
      * Skirting boards along the foot of the room's walls (v77, PL-17), in one of
-     * `SKIRTING_STYLES`: painted (white, 8 cm) or wood (12 cm). Absent: none.
+     * `SKIRTING_STYLES`: painted (white, 8 cm), wood (12 cm) or, since v94 (MS-1), the floor's
+     * own mat rising up the wall under a thin profile (`cove`). Absent: none.
      */
-    skirting: z.optional(z.enum(['painted', 'wood'])),
+    skirting: z.optional(z.enum(['painted', 'wood', 'cove'])),
   })).check(z.maxLength(32)), // a storey just added is empty (greg 2026-12-10) ; `checkFloorPlan` asks for a room
   /**
    * Pillars from floor to ceiling (centre, side or diameter in metres). `shape` (v36): `square`

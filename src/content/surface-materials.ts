@@ -4,7 +4,7 @@
  * `tile` is the physical size of one texture repeat, in metres.
  */
 export const surfaceMaterials = {
-  concrete: { label: 'Béton', tile: 1.2 },
+  concrete: { label: 'Dalle béton', tile: 1.2 },
   'brushed-metal': { label: 'Métal brossé', tile: 0.8 },
   'tread-plate': { label: 'Tôle à pastilles', tile: 0.6 },
   tiles: { label: 'Carrelage', tile: 0.6 },
@@ -28,6 +28,8 @@ export const surfaceMaterials = {
   stone: { label: 'Pierre de taille', tile: 1.2 },
   acoustic: { label: 'Tissu acoustique', tile: 0.4 },
   perforated: { label: 'Tôle perforée', tile: 0.4 },
+  /** Jointed plastic mats of a factory floor (MS-1, docs/78, greg's question 260): large rectangles, fine diamonds. */
+  resin: { label: 'Sol siliconé', tile: 2.4 },
 } as const;
 
 export type ProceduralMaterialId = keyof typeof surfaceMaterials;
@@ -35,7 +37,7 @@ export type ProceduralMaterialId = keyof typeof surfaceMaterials;
 /** Finish of each procedural material when the author sets none (rendering and inspector). */
 const defaultRoughness: Partial<Record<ProceduralMaterialId, number>> = {
   'brushed-metal': 0.45, 'tread-plate': 0.5, tiles: 0.55, marble: 0.3, checker: 0.5, carpet: 1,
-  linoleum: 0.6, terrazzo: 0.45, corrugated: 0.5, rust: 0.95, 'rubber-floor': 0.9, stone: 0.95, acoustic: 1, perforated: 0.45,
+  linoleum: 0.6, terrazzo: 0.45, corrugated: 0.5, rust: 0.95, 'rubber-floor': 0.9, stone: 0.95, acoustic: 1, perforated: 0.45, resin: 0.6,
 };
 const defaultMetalness: Partial<Record<ProceduralMaterialId, number>> = { 'brushed-metal': 0.6, 'tread-plate': 0.5, grating: 0.4, corrugated: 0.5, rust: 0.25, perforated: 0.55 };
 

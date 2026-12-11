@@ -18,6 +18,7 @@ import { History } from './plan/history';
 import { drawPlan } from './plan/render';
 import { fitView, panBy, toGround, zoomAt, type PlanView } from './plan/view';
 import { el } from './dom';
+import { surfacePresetPicker } from './surface-preset-picker';
 
 type PlanRoom = FloorPlan['rooms'][number];
 type Side = 'floor' | 'ceiling' | 'walls';
@@ -71,7 +72,8 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   const shadows = q<HTMLInputElement>('[data-plan-shadows]');
   const styleLights = q<HTMLInputElement>('[data-plan-style-lights]');
   // The level's palette under the finishes' tints of the chosen room, as under every surface colour.
-  levelPaletteFields(context, () => actions.current());
+  const levelRoom = () => actions.current();
+  levelPaletteFields(context, levelRoom);
   const history = new History<FloorPlan>();
   let plan: FloorPlan = singleRoomPlan();
   /** The whole plan with its storeys (PL-5); `plan` is the storey being edited, `storey` its number. */
@@ -1129,7 +1131,13 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       });
       const more = el('details', { className: 'floor-plan-more' }, el('summary', {}, 'Plus…'));
       more.open = wasOpen;
-      for (const [side, label] of [['floor', 'Sol'], ['ceiling', 'Plafond'], ['walls', 'Murs']] as [Side, string][]) {
+      // The floor in pictures, among its presets, and its settings in a small dialog (MS-1, docs/78).
+      const floorPicker = surfacePresetPicker('floor', chosenRoom.floor, next => updateRoom(item => {
+        const custom = { ...item, floor: next };
+        delete custom.theme;
+        return custom;
+      }), { room: levelRoom });
+      for (const [side, label] of [['ceiling', 'Plafond'], ['walls', 'Murs']] as [Side, string][]) {
         const material = el('select', { ariaLabel: `${label} : matériau` });
         material.innerHTML = materialOptions;
         material.value = chosenRoom[side].material;
@@ -1139,7 +1147,8 @@ export function mountFloorPlan(host: HTMLElement, actions: {
         tint.dataset.key = `plan.${side}`;
         // A finish changed by hand: the room is no longer exactly its theme.
         const set = () => updateRoom(item => {
-          const custom = { ...item, [side]: { material: material.value, ...(tint.value.toLowerCase() === '#ffffff' ? {} : { tint: tint.value }) } };
+          const custom = { ...item, [side]: { ...item[side], material: material.value, ...(tint.value.toLowerCase() === '#ffffff' ? {} : { tint: tint.value }) } };
+          if (tint.value.toLowerCase() === '#ffffff') delete custom[side].tint;
           delete custom.theme;
           return custom;
         });
@@ -1193,7 +1202,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       context.append(el('span', {}, chosenRoom.label), stats,
         group('Nom', name), group('Style (sol, murs, plafond)', theme),
         group('Hauteur sous plafond', chips, el('label', { title: ceiling.title }, 'Autre (m)', ceiling, heights)),
-        group('Sol', raise), group('Lumière', lit, mode), group('Plinthes', skirting), more, group('Ajouter, supprimer', actions));
+        group('Sol', floorPicker, raise), group('Lumière', lit, mode), group('Plinthes', skirting), more, group('Ajouter, supprimer', actions));
     } else if (opening) {
       // Kinds and looks in pictures, as the wall allows: with a room behind, what opens; on an
       // outside wall, what stays shut (a door, a bricked doorway, a flap…).

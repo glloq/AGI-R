@@ -25,6 +25,9 @@ const room = (id: string, label: string, [x, z, width, depth]: Rect, theme: Room
 });
 
 /** The six rooms of the ground storey, each in its light mode (EX-1). */
+// Floors (MS-1, docs/78): ZIA's room upstairs shows the jointed plastic mats rising up its walls.
+// The ground storey keeps its theme floors: each new floor is one more material and one more
+// batch drawn, and the corridor and its neighbours are at 99 objects drawn for 100.
 const ROOMS = [
   room('accueil', 'Accueil', [-9, -3, 9, 7], 'office', 'warm'),
   room('couloir', 'Couloir technique', [0, -3, 12, 3], 'technical', 'cold'),
@@ -36,7 +39,7 @@ const ROOMS = [
 ];
 
 /** The room of the storey above (PL-5): over the hall and a little beyond, ZIA's screens, a conveyor, a lift. */
-const UPSTAIRS = room('zia', 'Salle de ZIA', [-9, -3, 11, 7], 'office', 'dim', { storey: 1 });
+const UPSTAIRS = room('zia', 'Salle de ZIA', [-9, -3, 11, 7], 'office', 'dim', { storey: 1, floor: { material: 'resin', tint: '#9fb4a6' }, skirting: 'cove' });
 
 /** Code painted on the floor of the dark storeroom, read with the robot's lamp. */
 export const COMPLEXE_CODE = '4127';

@@ -1,4 +1,5 @@
 import { consoleFaces, faceIds, type FaceId } from '../content/console-faces';
+import { surfacePresetPicker } from './surface-preset-picker';
 import { isZiaScreenModel, ziaColours, ziaTints, ziaTintWords } from '../content/zia-screens';
 import type { Entity, Mechanism, Room } from '../content/room';
 import { roomSize } from '../content/room-edit';
@@ -859,6 +860,15 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       ceiling.dataset.planRoomHeight = roomId;
       ceiling.onchange = () => commitPlan(current => ({ ...current, rooms: current.rooms.map(item => item.id === roomId ? withRoomHeight(current, item, ceiling.valueAsNumber) : item) }), 'Plafond de la pièce changé');
       section.append(field(rooms.length > 1 ? `Pièce « ${target.label} »` : 'Nom de la pièce', name), field('Style', style), field('Sol', raise), field('Plafond (m)', ceiling));
+      // The floor of the room in pictures, among its presets (MS-1, docs/78), when the floor is chosen.
+      if (entity.structure === 'floor' && element.kind === 'room') {
+        section.append(el('b', { className: 'surface-preset-title' }, 'Revêtement du sol'), surfacePresetPicker('floor', target.floor, next => commitPlan(current => ({ ...current, rooms: current.rooms.map(item => {
+          if (item.id !== roomId) return item;
+          const custom = { ...item, floor: next };
+          delete custom.theme;
+          return custom;
+        }) }), 'Sol de la pièce changé'), { room: () => editor.document }));
+      }
     }
     if (element.kind === 'pillar') {
       const post = plan.pillars.find(item => item.id === element.id)!;

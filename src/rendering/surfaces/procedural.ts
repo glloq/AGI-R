@@ -133,14 +133,18 @@ const painters: Record<ProceduralMaterialId, Paint> = {
     for (let i = 0; i < 2; i++) g.fillRect(0, i * size / 2, size, size / bars * 0.3);
   },
   panels(g, size, rnd) {
+    // One square panel per repeat, a rivet in each corner (MS-1, docs/78: square, as greg asked).
     g.fillStyle = '#8a979e';
     g.fillRect(0, 0, size, size);
     g.strokeStyle = 'rgba(30,36,40,0.7)';
     g.lineWidth = 3;
-    g.strokeRect(2, 2, size - 4, size / 2 - 4);
-    g.strokeRect(2, size / 2 + 2, size - 4, size / 2 - 4);
+    g.strokeRect(2, 2, size - 4, size - 4);
+    g.strokeStyle = 'rgba(255,255,255,0.12)';
+    g.lineWidth = 1;
+    g.strokeRect(5, 5, size - 10, size - 10);
     g.fillStyle = 'rgba(30,36,40,0.8)';
-    for (const y of [10, size / 2 - 10, size / 2 + 10, size - 10]) for (const x of [10, size - 10]) g.fillRect(x - 2, y - 2, 4, 4);
+    const inset = Math.max(8, size * 0.07);
+    for (const y of [inset, size - inset]) for (const x of [inset, size - inset]) g.fillRect(x - 2, y - 2, 4, 4);
     speckle(g, size, rnd, size * 2, 0.15);
   },
   brick(g, size, rnd) {
@@ -300,6 +304,30 @@ const painters: Record<ProceduralMaterialId, Paint> = {
       g.fillRect(x, 0, 1 + rnd() * 2, size);
     }
     speckle(g, size, rnd, size * 5, 0.3);
+  },
+  resin(g, size, rnd) {
+    // Jointed plastic mats of a factory (greg 2026-12-11, question 260): two large rectangles per
+    // repeat (half a repeat wide, a whole one long, the second shifted by half its length), a
+    // fine embossed diamond pattern, dark joints between the mats.
+    g.fillStyle = '#b9bfc2';
+    g.fillRect(0, 0, size, size);
+    const step = Math.max(4, size / 40);
+    g.strokeStyle = 'rgba(255,255,255,0.10)';
+    g.lineWidth = 1;
+    g.beginPath();
+    for (let k = -size; k <= size * 2; k += step) {
+      g.moveTo(k, 0); g.lineTo(k + size, size);
+      g.moveTo(k, size); g.lineTo(k + size, 0);
+    }
+    g.stroke();
+    speckle(g, size, rnd, size, 0.08);
+    g.fillStyle = 'rgba(30,34,38,0.7)';
+    const joint = Math.max(2, size / 128);
+    // Long joints between the two columns of mats (wrapped at the edge), cross joints staggered.
+    g.fillRect(0, 0, joint / 2, size); g.fillRect(size - joint / 2, 0, joint / 2, size);
+    g.fillRect(size / 2 - joint / 2, 0, joint, size);
+    g.fillRect(0, 0, size / 2, joint / 2); g.fillRect(0, size - joint / 2, size / 2, joint / 2);
+    g.fillRect(size / 2, size / 2 - joint / 2, size / 2, joint);
   },
   'rubber-floor'(g, size) {
     g.fillStyle = '#2f3336';

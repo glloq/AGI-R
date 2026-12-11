@@ -54,13 +54,13 @@ sont plus perdus. Moins de matières différentes = moins de matériaux GPU (le 
 |---|---|---|---|
 | Dalle béton | `concrete` (renommé) | béton | béton |
 | Tôle à pastilles | `tread-plate` | métal | métal |
-| Carrelage | `tiles` | poli | carrelage |
+| Carrelage | `tiles` | plastique | carrelage |
 | Bois en lames | `wood` | bois | bois |
 | Caillebotis | `grating` | métal | grille |
 | Panneaux industriels (carrés) | `panels`, motif carré | métal | métal |
 | Moquette | `carpet` | caoutchouc | moquette |
-| Sol siliconé | `resin` (nouvelle, lisse et satinée) | plastique | caoutchouc |
-| Damier | `checker` | poli | carrelage |
+| Sol siliconé | `resin` (nouvelle : grands tapis plastique jointés, fin motif en losanges) | plastique | caoutchouc |
+| Damier | `checker` | plastique | carrelage |
 | Tôle perforée | `perforated` | métal | grille |
 | Sol caoutchouc à pastilles | `rubber-floor` | caoutchouc | caoutchouc |
 | Marbre | `marble` | poli | carrelage |
@@ -71,7 +71,9 @@ rivets aux coins) : le motif rectangulaire actuel n'a pas de raison d'être gard
 ### Murs (proposition, question 262)
 
 Plâtre lisse, Peinture écaillée, Papier peint rayé, Briques, Panneaux industriels, Dalle béton,
-Tôle ondulée, Carrelage, Bois en lames, Tissu acoustique, Pierre de taille, Métal rouillé (12).
+Tôle ondulée, Carrelage, Bois en lames, Tissu acoustique, Pierre de taille, Métal rouillé, et
+**Béton banché** (béton coulé contre des planches : relief des lames dans la texture, pas de
+maillage en plus ; réponse 262) : 13.
 
 ### Plafond (proposition, question 263)
 
@@ -140,7 +142,20 @@ panneau), et depuis l'inspecteur quand on choisit le plafond.
 Chaque lot : tests unitaires (migration, presets, plan → objets), navigateur ciblé (modal,
 cartes), Complexe adapté et mesuré « PC modeste », suite complète avant fusion.
 
-## 5. Questions (recommandation en premier)
+## 5. Réponses de greg (2026-12-11)
+
+- **260** Sol siliconé = sol industriel en **tapis plastique jointés** : grands rectangles,
+  motif simple d'usine, joints entre les plaques ; il demande une plinthe où le bord du tapis
+  remonte sur le mur. Fait en MS-1 : texture refaite, plinthes « En remontée du sol (12 cm) »
+  (`rooms[].skirting = 'cove'`, la finition du sol sur une bande de 12 cm, sans matériau en plus).
+- **261** Liste réduite seulement pour les murs, sols et plafonds ; les objets gardent tout.
+- **262** Murs OK, plus un **béton banché** (MS-2). **263** Plafonds OK.
+- **264** Migrer les anciens niveaux et les garder à jour. **265, 266, 267** OK.
+
+La physique conseillée n'est jamais appliquée d'office (une énigme peut compter sur
+l'adhérence) : le modal l'affiche, « Physique » la règle.
+
+## 6. Questions posées (recommandation en premier)
 
 - **260** « Sol siliconé » : un sol coulé lisse et satiné (résine/époxy de labo, sans joints),
   teinte unie gris clair ? *Recommandé : oui, nouvelle matière `resin`.*
