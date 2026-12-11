@@ -5,8 +5,10 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 async function openMeshs(page: Page, width = 1280, height = 720) {
   await page.setViewportSize({ width, height });
-  await page.goto('./?page=sandbox');
-  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  // The lighter example map (the default one is the larger Complexe, which needs more than the 5 s
+  // of a local assertion to show its view): Meshs does not depend on the room.
+  await page.goto('./?page=sandbox&scene=noir');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/, { timeout: 30_000 });
   await page.getByRole('group', { name: 'Fichier de la salle' }).getByRole('button', { name: 'Éditer' }).click();
   await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Meshs' }).click();
   await expect(page.locator('[data-mesh-dock]')).toBeVisible();

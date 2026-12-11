@@ -18,6 +18,7 @@
 .collision-legend i { width: 14px; height: 3px; border-radius: 2px; }
 
 /* Aide au saut de la sélection (lot P-1) : cotes au milieu de chaque trait. */
+.jump-labels[hidden] { display: none; }
 .jump-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 3; }
 .jump-label { position: absolute; left: 0; top: 0; white-space: nowrap; font: 600 11px/1.2 system-ui, sans-serif; color: #fff; background: rgba(20, 24, 30, 0.82); border: 2px solid; border-radius: 9px; padding: 1px 6px; }
 /* Points of a moving platform (lot P-2b): dots to drag, above the labels. */
