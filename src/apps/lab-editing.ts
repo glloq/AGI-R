@@ -279,8 +279,7 @@ export function mountLabEditing(lab: LabEditingHost) {
       editor.report('Passez en « Éditer » pour ajouter des éléments.');
       return;
     }
-    const rect = stage.getBoundingClientRect();
-    tools.add(value, rect.left + rect.width / 2, rect.top + rect.height * 0.62);
+    tools.add(value, ...tools.centre(value));
   }
   let dragged: string | undefined;
   const catalog = mountCatalog(host, {
@@ -313,8 +312,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     }
     impactTimer = setTimeout(() => {
       impactTimer = undefined;
-      const rect = stage.getBoundingClientRect();
-      const entities = tools.candidate(value, rect.left + rect.width / 2, rect.top + rect.height * 0.62);
+      const entities = tools.candidate(value, ...tools.centre(value));
       const text = entities?.length && lab.active() ? lab.impact?.(entities, lab.session().edit.censusOf(entities), label ?? value) : undefined;
       impactLine.textContent = text ?? '';
       impactLine.hidden = !text;

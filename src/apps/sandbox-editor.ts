@@ -20,7 +20,7 @@ import { attach, carryChildren, descendants, detach, inferParents } from '../con
 import { describeError } from '../content/validation-messages';
 import { arrowAt, GIZMO_SCALE, hitHorizontal, pickEntity, rayAxis, rayBox, RING_RADIUS, ringAt, scaleBoxes, scaleFactor, snap, type Axis } from '../runtime/editor-pick';
 import { defaultOrbit } from '../runtime/orbit-camera';
-import { surfaceHit } from '../runtime/placement';
+import { slideOn, slidesOnSurfaces, surfaceHit } from '../runtime/placement';
 import type { Face } from '../content/surface-materials';
 import { cameraPreset, mountEditorCameraBar } from './editor-camera-bar';
 import { mountEntityFields, type Choice } from './entity-fields';
@@ -218,7 +218,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   let selected: string | undefined;
   const past: Room[] = [];
   const future: Room[] = [];
-  let drag: { pointer: number; id: string; offset: [number, number]; height: number; preview?: Vec3; members: Map<string, Vec3> } | undefined;
+  /**
+   * « Déplacer » in progress. A lone display (`slide`, lot AF-1) follows the faces under the
+   * cursor instead of a horizontal plane: `slid` is where it would land, turned to its face.
+   */
+  let drag: { pointer: number; id: string; offset: [number, number]; height: number; preview?: Vec3; members: Map<string, Vec3>; slide?: boolean; slid?: { entity: Entity; valid: boolean; reason?: string } } | undefined;
   /** Drag along one gizmo arrow: the selection slides along X, Y or Z, on the grid. */
   let axisDrag: { pointer: number; axis: Axis; t0: number; center: Vec3; members: Map<string, Vec3>; delta: number } | undefined;
   /**
@@ -1245,6 +1249,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       if (selected) extra.add(selected);
       selected = hit.id;
     }
+    const members = assembly();
+    if (members.length === 1 && slidesOnSurfaces(hit)) {
+      drag = { pointer: event.pointerId, id: hit.id, offset: [0, 0], height: hit.position[1], members: new Map([[hit.id, [...hit.position] as Vec3]]), slide: true };
+      event.target.setPointerCapture(event.pointerId);
+      return;
+    }
     const point = hitHorizontal(origin as Vec3, direction as Vec3, hit.position[1]);
     if (!point) return;
     drag = {
@@ -1329,6 +1339,10 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     if (!drag || event.pointerId !== drag.pointer) return;
     event.stopPropagation();
     const { origin, direction } = host.session().edit.ray(event.clientX, event.clientY);
+    if (drag.slide) {
+      slideDrag(drag, origin as Vec3, direction as Vec3);
+      return;
+    }
     const point = hitHorizontal(origin as Vec3, direction as Vec3, drag.height);
     const current = entity(drag.id);
     if (!point || !current) return;
@@ -1350,6 +1364,31 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     positions[0]!.value = String(drag.preview[0]);
     positions[2]!.value = String(drag.preview[2]);
   }, { capture: true, signal });
+
+  /**
+   * A display dragged over the surfaces (lot AF-1, docs/77): its outline goes green or red on the
+   * face under the cursor; the display itself follows while it keeps its side (it turns on release).
+   */
+  function slideDrag(state: NonNullable<typeof drag>, origin: Vec3, direction: Vec3) {
+    const current = entity(state.id);
+    if (!current || !draft) return;
+    const cut = host.session().edit.cutaway;
+    const others = draft.entities.filter(item => item.id !== state.id && !hidden.has(item.id) && !cut.has(item.id));
+    const hit = surfaceHit({ entities: others }, origin, direction);
+    const edit = host.session().edit;
+    if (!hit) {
+      state.slid = undefined;
+      edit.ghost();
+      return;
+    }
+    const slid = slideOn(draft, current, hit, Number(gridStep.value) || 0.01);
+    state.slid = slid;
+    const sameSide = slid.entity.mechanism?.type === 'decal' && current.mechanism?.type === 'decal' && slid.entity.mechanism.facing === current.mechanism.facing;
+    edit.preview(state.id, slid.valid && sameSide ? slid.entity.position : undefined);
+    edit.ghost({ position: slid.entity.position, size: slid.entity.size }, slid.valid);
+    edit.select({ position: slid.entity.position, size: slid.entity.size });
+    positions.forEach((field, i) => { field.value = String(slid.entity.position[i]); });
+  }
 
   /** The selection as a scale drag leaves it (unchanged entities when the factor is 1). */
   function scaledMembers(state: NonNullable<typeof scaleDrag>) {
@@ -1421,10 +1460,20 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     if (endAxisDrag(event, keep)) return;
     if (!drag || event.pointerId !== drag.pointer) return;
     event.stopPropagation();
-    const { id, preview, members } = drag;
+    const { id, preview, members, slide, slid } = drag;
     drag = undefined;
     for (const member of members.keys()) host.session().edit.preview(member);
     const current = entity(id);
+    if (slide) {
+      host.session().edit.ghost();
+      if (keep && slid && current && draft && (slid.entity.position.some((value, i) => value !== current.position[i]) || JSON.stringify(slid.entity.mechanism) !== JSON.stringify(current.mechanism))) {
+        if (!slid.valid) {
+          message.textContent = slid.reason ?? 'Placement impossible ici.';
+          showSelection();
+        } else commit({ ...draft, entities: draft.entities.map(item => item.id === id ? slid.entity : item) }, id);
+      } else showSelection();
+      return;
+    }
     if (keep && preview && current && draft && preview.some((value, i) => value !== current.position[i])) {
       const start = members.get(id)!;
       const dx = preview[0] - start[0];
