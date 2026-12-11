@@ -85,11 +85,9 @@ export function complexePlan(): FloorPlanInput {
       { id: 'porte-sas', x: 9, z: 0, kind: 'sliding', width: 1.2, auto: false, look: 'airlock' },
       { id: 'porte-reserve', x: 4.5, z: 0, kind: 'door', look: 'fire' },
       { id: 'porte-reserve-sas', x: 6, z: 1, kind: 'sliding', width: 1, look: 'airlock' },
-      // The small rooms west of the hall, each through an opening up to the ceiling: the hall's light
-      // fades into the dark one, the green one spills into the hall. No leaf, no lintel: three
-      // elements fewer each, the ground storey keeps room for an author's lit duct (110 at most).
-      // (The automatic door between light and dark is the storeroom's, by the airlock.)
-      { id: 'passage-sombre', x: -9, z: -1, kind: 'arch', width: 0.9 },
+      // The small rooms west of the hall: the dark one through a door that opens by itself, the
+      // green one through an opening up to the ceiling (its light spills into the hall).
+      { id: 'porte-sombre', x: -9, z: -1, kind: 'sliding', width: 0.9, look: 'industrial' },
       { id: 'passage-verte', x: -9, z: 1.9, kind: 'arch', width: 0.9 },
     ],
     // Stairs from the hall up to ZIA's room (PL-6a): 6,55 m of steps, the slab opened over them.
@@ -100,7 +98,7 @@ export function complexePlan(): FloorPlanInput {
       // The trap (greg's point 308): a dead end with a hole into the dark (PL-21), a « déconnexion »
       // that always sends R-01 back to its start, in the hall.
       { id: 'conduit-accueil', points: [[-6.6, 2.2], [-4, 2.2]], capped: [false, true], openings: [{ side: 0, at: 1.6, face: 'bottom' }] },
-      // From the green room through the wall into the hall (one wall crossed: the ground storey is near its 110 elements).
+      // From the green room through the wall into the hall (one wall crossed).
       { id: 'conduit-entree', points: [[-10.5, 2.4], [-10.5, 3.3], [-7, 3.3]] },
       { id: 'conduit-reserve', points: [[2.2, 4.5], [2.2, 3.2], [5.2, 3.2], [5.2, 2]] },
       // A duct outside the rooms: out through the hall's south wall, along it, into the storeroom (in

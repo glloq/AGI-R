@@ -314,8 +314,8 @@ describe('Complexe, carte crash test (étages, conduits, ZIA, tracés)', () => {
     expect(rooms.sombre).toMatchObject({ light: 'dark', width: 3 });
     expect(rooms.verte).toMatchObject({ light: 'green', width: 3 });
     expect(rooms.zia).toMatchObject({ storey: 1, light: 'cold', height: 4.5 });
-    // Both open on the hall through an arch (no leaf, no lintel: the ground storey keeps room for an author's duct).
-    expect(plan.doors.find(door => door.id === 'passage-sombre')).toMatchObject({ x: -9, kind: 'arch' });
+    // The dark room's door opens by itself (answer 320 of greg: 150 elements a storey), the green one is an arch.
+    expect(plan.doors.find(door => door.id === 'porte-sombre')).toMatchObject({ x: -9, kind: 'sliding', auto: true });
     expect(plan.doors.find(door => door.id === 'passage-verte')).toMatchObject({ x: -9, kind: 'arch' });
     // A green lamp in the green room, none in the dark one.
     const lamps = room.entities.filter(entity => entity.id.startsWith('plan-lamp-'));
