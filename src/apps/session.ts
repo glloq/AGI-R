@@ -441,6 +441,8 @@ export function startSession(
   }
 
   const status = host.querySelector<HTMLElement>('[data-status]')!;
+  let disconnectionsSeen = 0;
+  let disconnectedUntil = 0;
   const hud = host.querySelector<HTMLElement>('[data-hud]')!;
   const canvas = view.renderer.domElement;
   /** Benchmark only: GPU time per frame when the browser exposes a timer query. */
@@ -1334,7 +1336,14 @@ export function startSession(
         clipTransitions = clips.transitions;
         expose('animationClips', clips.describe().filter(clip => !clip.ambient).map(clip => `${clip.id}:${clip.status}`).join(' '));
       }
-      const statusMessage = world.capsules.starting === 'closed' ? CAPSULE_PROMPT : world.capsules.starting === 'opening' ? 'Ouverture de la capsule…'
+      // A hole into the dark (PL-21): « déconnexion », said for 3 seconds.
+      if (world.disconnections !== disconnectionsSeen) {
+        disconnectionsSeen = world.disconnections;
+        disconnectedUntil = performance.now() + 3000;
+        expose('disconnections', String(disconnectionsSeen));
+      }
+      const statusMessage = performance.now() < disconnectedUntil ? 'Connexion perdue : R-01 repart de son point de départ.'
+        : world.capsules.starting === 'closed' ? CAPSULE_PROMPT : world.capsules.starting === 'opening' ? 'Ouverture de la capsule…'
         : playing && (playing.camera || playing.lock !== 'none') ? `Cinématique${playing.skippable ? ' · Entrée : passer' : ''}` : statusLine(world, { firstPerson, captureFailed, photos: photo.revision, projecting: projector.on, projectionThrow: projector.throwRatio, gripNotice: gripNotice + capabilityNotice, target, targets: list });
       if (statusShown !== statusMessage) status.textContent = statusShown = statusMessage;
       expose('target', target?.id ?? '');

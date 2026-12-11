@@ -2,7 +2,7 @@ import { DOOR_LOOK_SPECS, doorLook, ROOM_LIGHT_MODES, type RoomLightMode, doorLo
 import { DUCT_DECK, ductEnds, ductEntities, ductFootprint, ductProblem, ductRamps, junctionAt, portalEntities, portalPlacement, wallHoles, type DuctSurroundings } from './floor-plan-ducts';
 import { kitColors } from './asset-kit';
 import { FRAME_SIZES, frameFor } from './opening-frame';
-import { crossStoreyProblems, fallRoofHoles, stairsShape, storeyCount, storeyElevation, storeyEntities, storeyLabel, storeyPlan, withStairs, withStoreyFalls, withStoreyPortals } from './floor-plan-storeys';
+import { crossStoreyProblems, fallRoofHoles, stairsShape, storeyBelow, withOpeningFalls, storeyCount, storeyElevation, storeyEntities, storeyLabel, storeyPlan, withStairs, withStoreyFalls, withStoreyPortals } from './floor-plan-storeys';
 import { area, bounds, connected, contains, intersection, normalize, subtractAll, type Rect } from './plan-rects';
 import { currentRoomSchema, floorPlanSchema, ROOM_SCHEMA_VERSION, STANDARD_LIGHTING, type Entity, type FloorPlan, type FloorPlanInput, type Room } from './room';
 
@@ -855,11 +855,12 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
   // Storeys (PL-5): each built as a plan of its own, raised to its elevation.
   const plan = floorPlanSchema.parse(input);
   // Falls between storeys (PL-6c): the lower duct's roof is opened where the upper one falls in.
-  const built = storeyEntities(plan, (own, storey) => storeyFloorEntities(own, fallRoofHoles(plan, storey)));
-  return withStoreyPortals(plan, withStoreyFalls(plan, withStairs(plan, built)));
+  // An opening in a duct's floor upstairs falls into a room of the storey below (PL-21).
+  const built = storeyEntities(plan, (own, storey) => storeyFloorEntities(own, fallRoofHoles(plan, storey), storeyBelow(plan, storey)));
+  return withStoreyPortals(plan, withOpeningFalls(plan, withStoreyFalls(plan, withStairs(plan, built))));
 }
 
-function storeyFloorEntities(plan: FloorPlan, roofHoles: Readonly<Record<string, readonly Rect[]>> = {}): Entity[] {
+function storeyFloorEntities(plan: FloorPlan, roofHoles: Readonly<Record<string, readonly Rect[]>> = {}, below?: (rect: Rect) => boolean): Entity[] {
   const { wall } = plan;
   const segments = planSegments(plan);
   const entities: Entity[] = [];
@@ -1023,7 +1024,7 @@ function storeyFloorEntities(plan: FloorPlan, roofHoles: Readonly<Record<string,
   }
   // Ventilation ducts (PL-10): walls, roof, hatches and the volume that keeps R-01 folded up.
   if (plan.ducts.length) {
-    const around = { ...ductSurroundings(plan, segments), roofHoles };
+    const around = { ...ductSurroundings(plan, segments), roofHoles, ...(below ? { below } : {}) };
     for (const duct of plan.ducts) entities.push(...ductEntities(duct, around));
     // Hidden teleports between ducts (PL-11).
     for (const portal of plan.portals) entities.push(...portalEntities(plan.ducts, portal));
