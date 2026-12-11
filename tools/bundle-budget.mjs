@@ -59,8 +59,10 @@ const DIST = 'dist';
  *   their schema and their save; 400.2 measured).
  * 401 → 402: lot AF-3 (docs/77), paper and poster layouts painted in the shared atlas, two more
  *   system fonts (401.3 measured; greg 2026-12-10: the game may grow while his old PC keeps up).
+ * 402 → 403: lots MS-1 and MS-2 (docs/78), floor, wall and ceiling presets with their settings, two
+ *   procedural materials (402.3 measured; greg 2026-12-11 chose to raise the ceiling).
  */
-export const GAME_BUDGET = { target: 350, ceiling: 402 };
+export const GAME_BUDGET = { target: 350, ceiling: 403 };
 
 const gz = path => gzipSync(readFileSync(path), { level: 9 }).byteLength;
 const kb = bytes => Math.round(bytes / 102.4) / 10;
