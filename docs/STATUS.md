@@ -5,9 +5,27 @@
 - Lampe : 4 m par défaut, boost 8 m (L ou le bouton après la lampe) 10 s au plus, ×6 de batterie ; à 10 s elle surchauffe, s'éteint et ne se rallume qu'après 15 s ; hors boost la chaleur redescend deux fois plus lentement. État sauvegardé (`lampHeat`, `overheated`), anciennes sauvegardes « forte » à 4 m. Aucun changement de schéma de niveau.
 - HUD : batterie et engrenage en haut à droite de la vue (qualité en 3 boutons, luminosité, aide des commandes en grille filtrée par capacités ; panneaux chargés au premier clic) ; capacités en ligne, modes en colonne en haut à gauche ; % de batterie retiré de la ligne d'état ; « Réglages du Lab » (icône curseurs) dans l'en-tête garde les autres préférences.
 - HJ-3 (greg, 18 h) : touches 1 2 3 modes, H/B tête, V/N 45°, X/C pencher, M carnet, J jumelles, F ou clic droit maintenu = boost (L retiré) ; lampe éteinte refroidit 2,5× plus vite ; touches à l'écran en clavier, filtrées ; plein écran dans l'engrenage, luminosité dans « Réglages du Lab » ; pile au centre pendant la recharge ; batterie faible : fondu < 20 %, noir et blanc 10 %, compact forcé 5 %, barres et flou 2 → 0 %.
-- Complexe : batterie de 100 et guide (F maintenu, engrenage).
+- Complexe : batterie de 100 et guide (F maintenu, engrenage) ; la jauge du dos de R-01 perd son boîtier (un objet de moins) pour que Complexe reste dans « PC modeste ».
 - Budget du jeu : 404,5 ko mesurés, plafond 402 → 405 ko (tools/bundle-budget.mjs).
 - Tests : `npm test` complet vert ; `tests/robot-body.test.ts` (boost, surchauffe, refroidissement, sauvegarde), `tests/player-corner.test.ts` (aide) ; navigateur `lampe-puissance.spec.ts` (réécrit), `hud-joueur.spec.ts` (nouveau).
+## Lot ES-6 : cage du tank à tapis en pentes, fermée à l'étage (2026-12-11, retour de greg, docs/74 § 6)
+
+- Volées à tapis = rampes (60 cm/m permis sous un convoyeur) ; tapis arrêté : le tank monte un peu puis glisse en arrière (`STOPPED_BELT`).
+- Lacets : sol sur le couloir libre à l'étage (`deck`), garde-corps de 1,5 m avec passage ouvert de 1 m (réponses 280-281), sortie sur toute la largeur. Complexe : la cage de l'accueil en profite (budget PC modeste inchangé).
+- Tests : `tests/floor-plan-cages.test.ts` (montée portée, glissade tapis arrêtés, sol et murs à l'étage).
+
+## « Étage seul » : plus d'ombres ni de tracés de l'étage caché (2026-12-11, retour de greg)
+
+- Cacher des objets dans l'éditeur redessine les ombres (cartes d'ombre et taches douces sans les objets cachés).
+- « Étage seul » cache aussi les tracés des autres étages (câbles, tuyaux, bordures, veilleuses par la hauteur moyenne de leurs points ; lignes au sol = rez-de-chaussée).
+- Tests : `tests/storey-view.test.ts`, `tests/e2e/construire-etage-seul.spec.ts`.
+
+## Vignettes du catalogue sans l'atlas des affiches (2026-12-11, fil « Trouver le gel au chargement du Studio »)
+
+- Gel signalé par greg au chargement du Studio : non reproduit (main de 16 h et main de ce matin donnent les mêmes tâches longues, la même mémoire et 57 shaders) ; greg l'attribue à son PC.
+- Écart trouvé en mesurant : depuis AF-2 (PR 103), chaque vignette d'un texte, symbole ou papier du catalogue ajoutait une case à l'atlas `SharedDecals` du rendu des vignettes, qui renvoyait toute la page de 1024 px au GPU (≈ 4 Mo par vignette). `KitLibrary` prend `{ atlas: false }` : les vignettes (`thumbnails.ts`) dessinent chaque affichage dans sa petite texture. Vue du Lab inchangée.
+- Mesure (Complexe dans l'éditeur, 30 s, SwiftShader) : envois de 1024 px 33 → 24, données de textures envoyées 157 → 130 Mo ; 57 shaders.
+- Garde : `tests/e2e/affichages-atlas.spec.ts` « vignettes du catalogue » (rouge sans le correctif : 1024 reçu). Tests : typecheck, lint, `npm test` complet, `affichages-atlas`, `construire-catalogue`.
 
 ## Lot AF-4 : plaques murales, de porte et de bureau (2026-12-11, docs/77)
 
@@ -90,7 +108,6 @@
 - `tools/engine-audit/import-graph.mjs` : `geometry/platform.ts` permis au jeu comme `primitives.ts` (les formes sont construites au chargement).
 - **Tests** : unitaires `tests/platform.test.ts` (75 combinaisons valides et légères, moins de 1 200 triangles ; marches de 12 cm montées d'un petit saut ; rambarde qui arrête R-01, avant ouvert), `forms`, `jump-reach`, `maps` ; suite unitaire entière ; navigateur `construire-plateforme`, `construire-equipements`, `construire-formes`, `construire-saut`.
 
-
 ## Plan 2D : conduits allégés (lot PL-29, schéma v92, retour de greg du 2026-12-11)
 - Avant : un conduit comptait 3 éléments de structure par côté (coque, fond, volume) et 4 avec sa lumière ; 3 angles suffisaient à toucher la limite de 110 sur un étage chargé.
 - Maintenant, pour le conduit entier : la coque (parois et toit) en entités de 12 boîtes au plus, le fond et les socles en une entité à boîtes, et un seul volume (zone à `colliders`, schéma v92). Un conduit de 3 angles sans lumière passe de 12 éléments à 3 ou 4. Le rez-de-chaussée de Complexe passe de 118 à 101 éléments.
@@ -124,7 +141,6 @@
 - Limite vue avec Complexe : un plancher ne coupe pas le son (seuls murs, linteaux et portes) ; la ventilation s'entend dans l'accueil dessous. À traiter avec SO-8.
 - Reste (docs/76) : SO-3 barre et placement communs avec Construire, SO-4 découpe de l'atelier, SO-5 bips de ZIA, SO-6 variantes dans la logique, SO-8 vieux PC et budgets du moniteur, SO-9 tests navigateur ; après CO-4 et CO-3.
 
-
 ## Plan 2D : ouvertures en haut et en bas des conduits (lot PL-21, schéma v90, réponses 190 à 192)
 
 - `ducts[].openings` : un côté, une place le long du côté, `top` ou `bottom`, 60 cm par défaut. Dans le plan, choisir le conduit, cliquer sur un de ses côtés, puis « + Ouverture ici » dans la fiche (place gardée loin des coudes et des bouts).
@@ -141,7 +157,6 @@
 - Jeu : E sans objet à portée replie ou redresse le robot ; le bouton tactile affiche « E · Se replier » ou « E · Se redresser ».
 - Réglages du niveau, onglet Robot : case « Repli automatique » (cochée par défaut, grisée sans le tank compact).
 - **Tests** : `floor-plan-cages.test.ts` (dos tourné : rien ; face à l'entrée : repli ; dedans : pas de redressement ; sorti : redressé ; désactivé : rien), `robot-modes.spec.ts` (la case).
-
 
 ## Plan 2D : conduits modifiables partout (lot PL-27, retour de greg du 2026-12-10)
 

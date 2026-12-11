@@ -43,7 +43,7 @@ import { worldSnapshotSchema, type WorldAction, type WorldSnapshot } from './wor
 import { clampAimFor, FOLDED_AIM, HEAD, ROBOT_MODES, RobotBody } from './robot-body';
 import { allowedRobotModes, DEFAULT_ROBOT_MODE, startRobotMode, type RobotModeId } from '../content/robot-modes';
 import { BASE_FLOOR, GRAVITY, groundAt, groundContact, groundNormal, isSlope, JUMP_HEIGHT, jumpHeight, rampTop, slopeNormal, STEP_HEIGHT, type GroundContact } from './terrain';
-import { NEUTRAL_SURFACE, resolveSurface, type SurfacePhysics } from '../content/physics-materials';
+import { NEUTRAL_SURFACE, resolveSurface, STOPPED_BELT, type SurfacePhysics } from '../content/physics-materials';
 import { meshRegistry, type MeshRegistry, type SightLayer } from './mesh-registry';
 import { sampleTracks, type TrackSamples } from './suspension';
 import { Elevators } from './elevators';
@@ -2225,6 +2225,8 @@ export class World {
     this.surface = support !== undefined && this.surfaces.size ? this.surfaces.get(support) ?? NEUTRAL_SURFACE : NEUTRAL_SURFACE;
     this.sloped = support !== undefined && this.fall === 0 && isSlope(support) && support.slope !== undefined;
     if (this.sloped) slopeNormal(support!, this.normal);
+    // A ramp's belt stopped (greg 2026-12-11): the tracks slip on it, R-01 slides back down.
+    if (this.sloped && support!.shape === 'ramp' && support!.mechanism?.type === 'conveyor' && Math.abs(this.conveyors.speed(support!.id)) < 0.05) this.surface = STOPPED_BELT;
   }
 
   /**

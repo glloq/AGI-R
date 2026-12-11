@@ -72,7 +72,8 @@ export async function renderThumbnails(values: readonly string[], ready: (value:
     return;
   }
   renderer.setSize(SIZE, SIZE, false);
-  const kit = new KitLibrary();
+  // One picture per display, never the shared atlas: a 1024 px page re-sent per thumbnail.
+  const kit = new KitLibrary(undefined, { atlas: false });
   const scene = new Scene();
   const camera = new PerspectiveCamera(30, 1, 0.01, 50);
   const sun = new DirectionalLight(0xffffff, 2.6);

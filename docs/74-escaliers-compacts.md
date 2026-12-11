@@ -44,3 +44,10 @@ R-01 monte une pente de 1/2 au plus (`STAIRS_SLOPE`). Un étage fait environ 3,1
 - Calcul : sur les marches du tank (pente 1/2), un tour carré d'environ 3,2 m de périmètre monte de 1,6 m. Une cage d'environ 1,4 × 1,4 m fait donc **2 tours par étage**.
 
 Lots : ES-1 dessous ouvert et ES-2 marches humaines (faits, v87) ; ES-3 cage du tank (spirale, lacets ; fait, v88, `content/floor-plan-cages.ts`) ; ES-4 repli automatique (fait, v89, `World.foldOffer`, case dans les réglages du niveau) ; ES-5 tapis roulant (fait, v89 `stairs[].belt` : convoyeurs du moteur sur les volées).
+
+## 6. Retour de greg (2026-12-11, 14 h) : lot ES-6
+
+- Volées à tapis en **pente** au lieu de marches (moins de polygones : une rampe en bandes sous la bande qui défile). Une rampe portant un convoyeur peut aller jusqu'à 60 cm par mètre (pente des marches du tank) ; une rampe ordinaire reste à 30 cm.
+- **Tapis arrêté** : la bande lisse ne tient pas les chenilles (`STOPPED_BELT`, adhérence 0,3, dans `World.grounded`). Le tank monte une trentaine de centimètres, puis glisse jusqu'au pied. Tapis en marche : adhérence normale, il est porté.
+- **Cage en lacets fermée à l'étage** : le couloir que la dernière volée laisse libre reçoit un sol (`CageShape.deck`, dans l'entité des paliers, si la volée dessous garde 50 cm de passage) ; à l'étage, un garde-corps de 1,5 m l'entoure avec un passage ouvert de 1 m vers l'étage (petite pièce à gauche en sortant ; réponses 280-281) ; la sortie s'ouvre sur toute la largeur de la cage. La spirale garde son garde-corps de 1 m.
+- Sans changement de schéma. Questions 280 à 289. Réponses de greg (14 h 20) : 280 garde-corps de 1,5 m ; 281 passage ouvert ; 282 il teste la glissade à ~30 cm.
