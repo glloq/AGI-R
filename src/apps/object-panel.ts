@@ -15,6 +15,7 @@ import { capabilityIds, capabilityLabels, type CapabilityId } from '../content/l
 import { el, field } from './dom';
 import { levelIssues } from '../content/level-checks';
 import type { LevelTab } from './level-dialog';
+import { robotSettings } from './robot-settings';
 
 /** « À vérifier » of the room overview: this many issues, then « Tout voir ». */
 const ROOM_CHECKS = 4;
@@ -643,7 +644,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       `${room.entities.length} objet(s), dont ${mechanisms} mécanisme(s).`,
     ].filter(Boolean).join(' ')));
     if (actions.openLevel) {
-      const open = el('button', { type: 'button', title: 'Général, ambiance, robot, Ghost Protocol, Browser Protocol, chargement, vérification' }, 'Réglages niveau…');
+      const open = el('button', { type: 'button', title: 'Général, ambiance, Ghost Protocol, Browser Protocol, chargement, vérification' }, 'Réglages niveau…');
       open.onclick = () => actions.openLevel!();
       section.append(open);
     }
@@ -652,6 +653,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       el('ul', { className: 'room-start hint' },
         el('li', {}, 'Ajouter : glissez un élément du catalogue (à gauche) dans la vue.'),
         el('li', {}, 'Choisir : un clic dans la vue ou l’arborescence ; glisser tourne la vue.'),
+        el('li', {}, 'Le robot (départ, capsule, capacités) : « Robot R‑01 » dans l’arborescence.'),
         el('li', {}, 'Pièces, murs et portes : le plan d’étage, en haut à droite.')));
     return section;
   }
@@ -674,9 +676,15 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         const go = el('button', { type: 'button', className: 'link-button', title: 'Choisir l’objet concerné' }, 'Choisir');
         go.onclick = () => editor.select(issue.entity);
         item.append(' ', go);
+      } else if (issue.tab === 'robot') {
+        // R-01's settings are in this inspector (greg 2026-12-11).
+        const go = el('button', { type: 'button', className: 'link-button', title: 'Ouvrir les réglages du robot' }, 'Régler…');
+        go.onclick = () => showRobot(true);
+        item.append(' ', go);
       } else if (issue.tab && actions.openLevel) {
         const go = el('button', { type: 'button', className: 'link-button', title: 'Ouvrir le réglage concerné' }, 'Régler…');
-        go.onclick = () => actions.openLevel!(issue.tab);
+        const tab = issue.tab;
+        go.onclick = () => actions.openLevel!(tab);
         item.append(' ', go);
       }
       list.append(item);
@@ -1463,10 +1471,13 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   };
   /** The entity whose reading view is shown: its fold is set again only for another entity. */
   let readingOf: string | undefined;
+  /** R-01's settings shown instead of the level's summary, until an object is chosen. */
+  let robotShown = false;
   /** What the panel shows: the entity (or the room) as it is now. */
   function currentKey() {
     const room = editor.editing ? editor.document : undefined;
     const entity = editor.selection;
+    if (room && !entity && robotShown) return `robot|${documentStamp(room)}`;
     // The level's terminal (which object holds the program) changes the card of consoles and terminals.
     return room ? `${entity?.id ?? 'room'}|${entity ? JSON.stringify(entity) : documentStamp(room)}|${room.terminals?.map(item => `${item.entity}:${item.label}`).join(',') ?? ''}` : '';
   }
@@ -1488,7 +1499,20 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     }
     const body = el('div', { className: 'settings-body' });
     let readingView: HTMLElement | undefined;
-    if (!entity) {
+    if (!entity && robotShown) {
+      // R-01 chosen in the scene tree (greg 2026-12-11): every setting of the robot for this level.
+      const back = el('button', { type: 'button', className: 'link-button', title: 'Revenir au résumé du niveau' }, '← Niveau');
+      back.dataset.robotBack = '';
+      back.onclick = () => showRobot(false);
+      body.append(back, robotSettings(room, {
+        document: () => editor.document,
+        commit: next => editor.commit(next),
+        select: id => editor.select(id),
+        ...(actions.arm ? { placeStart: () => actions.arm!('spawn') } : {}),
+        refresh: () => void render(true),
+      }));
+      actions.planSlot?.replaceChildren();
+    } else if (!entity) {
       body.append(el('h2', {}, `Salle « ${room.title} »`), roomSection(room));
       actions.planSlot?.replaceChildren();
     } else {
@@ -1558,6 +1582,28 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       readingOf = entity?.id;
     } else if (readingView) container.append(readingView);
   }
-  const stop = editor.onChange(() => void render());
-  return { render: () => render(true), dispose: () => { stop(); container.replaceChildren(); } };
+  const robotListeners = new Set<(shown: boolean) => void>();
+  function showRobot(on: boolean) {
+    if (on && editor.selection) editor.select(undefined);
+    if (robotShown === on) return void render(true);
+    robotShown = on;
+    for (const listener of robotListeners) listener(on);
+    void render(true);
+  }
+  const stop = editor.onChange(() => {
+    // Another choice (an object) closes the robot's settings.
+    if (robotShown && editor.selection) {
+      robotShown = false;
+      for (const listener of robotListeners) listener(false);
+    }
+    void render();
+  });
+  return {
+    render: () => render(true),
+    /** Shows (or leaves) the robot's settings, the selection emptied. */
+    showRobot,
+    get robotShown() { return robotShown; },
+    onRobot(listener: (shown: boolean) => void) { robotListeners.add(listener); return () => robotListeners.delete(listener); },
+    dispose: () => { stop(); container.replaceChildren(); },
+  };
 }

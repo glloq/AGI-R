@@ -1,5 +1,13 @@
 # État du prototype AGI-R
 
+## Construire : réglages du robot dans l'inspecteur (2026-12-11, demande de greg)
+
+- La ligne « Robot R‑01 » de l'arborescence ouvre dans l'inspecteur tous les réglages du robot pour le niveau (`src/apps/robot-settings.ts`) : **Départ** (directement en mode robot, ou depuis la capsule de départ), **Modes** (autorisés, mode au départ, repli automatique), **Capacités** (source, inconnue, en panne, disquettes qui l'accordent), **Batterie**, **Réactions d'inactivité**. « ← Niveau » revient au résumé ; choisir un objet referme le robot. La ligne affiche « Départ » ou « Capsule ».
+- Départ : « Depuis la capsule » prend la capsule de départ, sinon une station du niveau (au choix s'il y en a plusieurs), sinon pose une capsule au point de départ (la batterie vient avec, ADR 0148) ; ouverture complète ou façade ; « Choisir la capsule » la sélectionne pour la déplacer ou la tourner. « Directement » garde la capsule en station de recharge et pose R-01 devant sa sortie. « Placer le départ dans la vue » arme l'outil de départ (avant, la ligne de l'arborescence l'armait directement). Aucun changement de schéma : le départ se lit dans `mechanism.start` des capsules.
+- « Réglages niveau » perd l'onglet **Robot** (et l'arborescence sa ligne « Robot » sous Réglages) ; les avertissements de capacités de « Vérification » ont un bouton « Régler le robot (inspecteur) ».
+- **Complexe** : pas de capsule ajoutée. Une capsule coûte environ 8 objets dessinés et l'accueil, le couloir et leurs voisines sont à la limite « PC modeste » (PR 92). Pour tester : Lab, Arborescence, « Robot R‑01 », Départ › « Depuis la capsule de départ » (une capsule apparaît au départ de l'accueil), Tester ; puis « Directement en mode robot ».
+- Tests : typecheck, lint, unitaires en entier ; `tests/robot-start-settings.test.ts`, `tests/maps.test.ts` (partie jouée : capsule posée au départ de Complexe puis rendue) ; navigateur ciblé : `robot-inspecteur.spec.ts` (nouveau), `robot-modes`, `robot-mood`, `capabilities`, `capability-hud`, `construire-niveau`, `capsule`, `maps`, `construire-inspecteur`, `sandbox` (Hangar), `agir-studio` (départ placé).
+
 ## Atelier Sons : reprise et lots SO-0, SO-1, SO-2, SO-7 (2026-12-10, docs/76, réponses 150 à 157)
 
 - Reprise de la branche `feat/audio-studio-low-resource` (Codex) : lecteur audio borné (32 voix d'effets, 12 notes d'annonce, un seul tampon de bruit), atelier **Sons** du Lab (plan sonore par étage, synthé, variantes, interactions, haut-parleurs, ambiances), portée et murs. Audit et lots : [docs/76](76-atelier-sons-integration.md) ; guide : [docs/75](75-atelier-sons.md) ; ADR 0156.

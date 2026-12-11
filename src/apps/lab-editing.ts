@@ -131,6 +131,7 @@ export function mountLabEditing(lab: LabEditingHost) {
       export: () => host.querySelector<HTMLDialogElement>('[data-export]')!.showModal(),
       view: editView,
       ...(lab.resources ? { resources: lab.resources } : {}),
+      openRobot: () => settings.showRobot(true),
     }));
     levelDialog = await levelLoading;
     if (disposed) {
@@ -148,10 +149,10 @@ export function mountLabEditing(lab: LabEditingHost) {
     if (count && editor.commit(linked)) editor.report(`${count} objet(s) liés à ce qui les porte.`);
     else if (!count) editor.report('Tous les objets en contact sont déjà liés.');
   }, part => void openLevel('ambience', part), () => {
-    // The robot row: the next click on the floor in the view places its start.
-    editor.select(undefined);
-    tools.arm('spawn');
+    // The robot row: its settings for the level in the inspector (greg 2026-12-11).
+    settings.showRobot(true);
   }, {
+    robotShown: () => settings.robotShown,
     // « Niveau », the root of the tree (lot C5): settings by tab, the 2D plan, the routes.
     openTab: tab => void openLevel(tab),
     openPlan: () => floorPlan.open(),
@@ -273,6 +274,8 @@ export function mountLabEditing(lab: LabEditingHost) {
   const settings = mountObjectPanel(host.querySelector<HTMLElement>('[data-object-settings]')!, editor, {
     openPlan: focus => { if (editor.editing) floorPlan.open(focus); }, planSlot: host.querySelector<HTMLElement>('[data-plan-element-slot]')!, openLevel: tab => void openLevel(tab), openTerminal: id => void terminalsMode().then(page => page?.open(id)), arm: kind => tools.arm(kind), reading: host.querySelector<HTMLElement>('[data-reading-slot]')!,
   });
+  // The robot's row of the tree is the chosen one while the inspector shows its settings.
+  const stopRobot = settings.onRobot(() => sceneTreePanel.render());
   // Catalogue: drag into the view (surface-aware preview), or click to drop at the view centre.
   function catalogAdd(value: string) {
     if (!editor.editing) {
@@ -451,6 +454,7 @@ export function mountLabEditing(lab: LabEditingHost) {
       terminals?.dispose();
       meshes?.dispose();
       sounds?.dispose();
+      stopRobot();
       settings.dispose();
       meshPanel.dispose();
       sceneTreePanel.dispose();

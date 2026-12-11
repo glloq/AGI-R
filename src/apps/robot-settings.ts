@@ -1,0 +1,344 @@
+import './robot-settings.css';
+import { capabilityHudState, capabilityHudStateLabels, capabilityKnownAtStart, capabilityIds, capabilityLabels, capabilityStatus, DEFAULT_CAPABILITY_SOURCES, IDLE_DELAY, type CapabilityId, type CapabilitySource, type CapabilityStart } from '../content/level-settings';
+import { capabilityCatalog, robotModeCatalog } from '../content/capability-catalog';
+import { allowedRobotModes, DEFAULT_ROBOT_MODE, robotModeIds, startRobotMode, type RobotModeId } from '../content/robot-modes';
+import { CAPSULE_REFERENCE, capsuleToWorld, type CapsuleMechanism } from '../content/capsule';
+import { createPiece } from '../content/pieces';
+import type { Entity, Room } from '../content/room';
+import { capabilityGlyph, ensureCapabilitySprite } from './capability-sprite';
+import { button, el, field, hint } from './dom';
+
+type Settings = NonNullable<Room['settings']>;
+
+/** Removes empty settings blocks so a level without settings stays without `settings`. */
+export function withSettings(room: Room, patch: Partial<Settings>): Room {
+  const settings: Settings = { ...room.settings, ...patch };
+  for (const key of Object.keys(settings) as (keyof Settings)[]) if (settings[key] === undefined) delete settings[key];
+  return { ...room, settings: Object.keys(settings).length ? settings : undefined };
+}
+
+/** What the robot's settings need from the Lab: the document, its commit, the selection, the view's tools. */
+export interface RobotSettingsHost {
+  document(): Room | undefined;
+  commit(room: Room): boolean;
+  /** Chooses an object (a capsule, a floppy that grants a capability). */
+  select(id: string): void;
+  /** The next click on a floor in the view places the start (`undefined`: no view to click in). */
+  placeStart?(): void;
+  /** Rebuilds the panel at once (a ticked box keeps the focus, which holds the panel otherwise). */
+  refresh(): void;
+}
+
+/** How R-01 starts the level: on the floor, ready to drive, or docked in its capsule (v74, ADR 0148). */
+export type RobotStart = 'direct' | 'capsule';
+
+const isCapsule = (entity: Entity): entity is Entity & { mechanism: CapsuleMechanism } => entity.mechanism?.type === 'capsule';
+/** The capsule R-01 starts in, if any (one per level, room.ts). */
+export const startCapsule = (room: Pick<Room, 'entities'>) => room.entities.filter(isCapsule).find(entity => entity.mechanism.start);
+export const robotStart = (room: Pick<Room, 'entities'>): RobotStart => (startCapsule(room) ? 'capsule' : 'direct');
+
+/**
+ * The level starting from its capsule, or straight in robot mode (greg 2026-12-11). To the capsule:
+ * the start capsule if there is one, else a recharge station of the level becomes it, else a new
+ * capsule is put where R-01 started. Straight: the capsule stays as a recharge station, and R-01
+ * starts just in front of its exit, on the floor.
+ */
+export function withRobotStart(room: Room, start: RobotStart, capsuleId?: string): Room {
+  const capsules = room.entities.filter(isCapsule);
+  if (start === 'direct') {
+    const current = startCapsule(room);
+    if (!current) return room;
+    // In front of the exit, a little more than R-01's half length away from the open facade.
+    const [x, , z] = capsuleToWorld(current, [0, 0, CAPSULE_REFERENCE.depth / 2 + 0.55]);
+    const floor = current.position[1] - current.size[1] / 2;
+    return {
+      ...room,
+      spawn: [Math.round(x * 100) / 100, Math.round(floor * 100) / 100, Math.round(z * 100) / 100],
+      entities: room.entities.map(entity => (entity === current ? { ...entity, mechanism: { ...current.mechanism, start: false } } as Entity : entity)),
+    };
+  }
+  const chosen = capsules.find(entity => entity.id === capsuleId) ?? startCapsule(room) ?? capsules[0];
+  if (chosen) {
+    if (chosen.mechanism.start) return room;
+    return { ...room, entities: room.entities.map(entity => (isCapsule(entity) ? { ...entity, mechanism: { ...entity.mechanism, start: entity === chosen } } as Entity : entity)) };
+  }
+  const [x, y, z] = room.spawn;
+  const made = createPiece(room, 'capsule', x, z);
+  const placed = { ...made, position: [made.position[0], Math.round((made.position[1] + y) * 10000) / 10000, made.position[2]] } as Entity;
+  return { ...room, entities: [...room.entities, placed] };
+}
+
+/** Sections left open or closed by the author, kept from one showing of the robot to the next. */
+const folded = new Map<string, boolean>([['start', true], ['modes', true], ['capabilities', true], ['battery', false], ['idle', false]]);
+
+function group(key: string, title: string, ...children: (Node | string)[]) {
+  const details = el('details', { className: 'edit-group robot-group' }, el('summary', {}, title), ...children);
+  details.dataset.robotGroup = key;
+  details.open = folded.get(key) ?? true;
+  details.ontoggle = () => folded.set(key, details.open);
+  return details;
+}
+
+/**
+ * Every setting of R-01 for this level, in the inspector (greg 2026-12-11): chosen from its row of
+ * the scene tree, no longer in « Réglages niveau ». How it starts (capsule or not), its modes, its
+ * capabilities, its battery and its idle reactions.
+ */
+export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement {
+  const commit = (next: Room) => host.commit(next);
+  const latest = () => host.document()!;
+  const section = el('section', { className: 'robot-settings' });
+  section.dataset.robotSettings = '';
+  section.append(el('h2', {}, 'Robot R‑01'), el('p', { className: 'hint' }, 'Réglages du robot pour ce niveau.'),
+    startGroup(), group('modes', 'Modes du robot', ...modesBlock()), capabilitiesGroup(), batteryGroup(), idleGroup());
+  return section;
+
+  // ---- Départ ----
+  function startGroup() {
+    const start = robotStart(room);
+    const capsules = room.entities.filter(isCapsule);
+    const choices = el('div', { className: 'robot-start-choices', role: 'radiogroup', ariaLabel: 'Départ du robot' });
+    const option = (value: RobotStart, title: string, text: string) => {
+      const radio = el('input', { type: 'radio', name: 'robot-start', value, checked: start === value });
+      radio.dataset.robotStart = value;
+      radio.onchange = () => {
+        if (!radio.checked) return;
+        if (commit(withRobotStart(latest(), value))) host.refresh();
+      };
+      return el('label', { className: 'robot-start-choice' }, radio, el('span', {}, el('strong', {}, title), el('small', {}, text)));
+    };
+    choices.append(
+      option('direct', 'Directement en mode robot', 'R-01 est posé au sol, prêt à rouler.'),
+      option('capsule', 'Depuis la capsule de départ', 'La boîte technique s’ouvre au début : un clic ou un premier mouvement.'));
+    const body: Node[] = [choices];
+    const current = startCapsule(room);
+    if (current) {
+      if (capsules.length > 1) {
+        const which = el('select');
+        which.dataset.robotCapsule = '';
+        for (const capsule of capsules) which.add(new Option(capsule.label, capsule.id, false, capsule === current));
+        which.onchange = () => { if (commit(withRobotStart(latest(), 'capsule', which.value))) host.refresh(); };
+        body.push(field('Capsule de départ', which));
+      }
+      const opening = el('select');
+      opening.dataset.robotCapsuleOpening = '';
+      opening.add(new Option('Complète (le couvercle se lève)', 'full'));
+      opening.add(new Option('Façade seulement (tête repliée)', 'facade'));
+      opening.value = current.mechanism.opening;
+      opening.onchange = () => {
+        const level = latest();
+        commit({ ...level, entities: level.entities.map(entity => (entity.id === current.id && isCapsule(entity) ? { ...entity, mechanism: { ...entity.mechanism, opening: opening.value as CapsuleMechanism['opening'] } } as Entity : entity)) });
+      };
+      const choose = button('Choisir la capsule', () => host.select(current.id), 'Sélectionner la capsule dans la vue : la déplacer, la tourner (sa sortie), régler sa recharge');
+      choose.dataset.robotChooseCapsule = '';
+      body.push(field('Ouverture', opening), choose,
+        hint('La capsule fixe le départ : déplacez-la ou tournez-la pour changer l’endroit et la direction de sortie. Elle recharge aussi la batterie de R-01.'));
+    } else {
+      if (host.placeStart) {
+        const place = button('Placer le départ dans la vue', () => host.placeStart!(), 'Cliquez ensuite un sol dans la vue');
+        place.dataset.robotPlace = '';
+        body.push(place);
+      }
+      const [x, y, z] = room.spawn;
+      body.push(hint(`Départ : x ${x.toFixed(2)}, z ${z.toFixed(2)}${y ? `, sol à ${y.toFixed(2)} m` : ''}.${capsules.length ? ` ${capsules.length} capsule(s) dans le niveau servent de station de recharge.` : ''}`));
+    }
+    return group('start', 'Départ', ...body);
+  }
+
+  // ---- Modes ----
+  /**
+   * Robot modes (ADR 0092): which shapes the player may take here, and the one at the start. Two
+   * or more: the selector appears at the upper left of the player's view (M or a click).
+   */
+  function modesBlock(): Node[] {
+    const allowed = allowedRobotModes(room.settings?.robotModes);
+    const start = startRobotMode(room.settings?.robotModes);
+    const grid = el('div', { className: 'robot-settings-modes' });
+    for (const mode of robotModeCatalog) {
+      const icon = el('span', { className: 'level-capability-icon' });
+      icon.dataset.robotModeIcon = mode.id;
+      icon.dataset.state = !allowed.includes(mode.id) ? 'hidden' : mode.id === start ? 'active' : 'available';
+      icon.append(capabilityGlyph(mode.glyph, 'capability-glyph', 24));
+      const box = el('input', { type: 'checkbox', checked: allowed.includes(mode.id) });
+      box.dataset.robotModeAllowed = mode.id;
+      box.onchange = () => setRobotMode(mode.id, box.checked ? 'allow' : 'forbid');
+      const radio = el('input', { type: 'radio', name: 'robot-mode-start', checked: mode.id === start, disabled: !allowed.includes(mode.id) });
+      radio.dataset.robotModeStart = mode.id;
+      radio.onchange = () => { if (radio.checked) setRobotMode(mode.id, 'start'); };
+      grid.append(el('span', { className: 'robot-settings-mode' }, icon, ` ${mode.label}`),
+        el('label', { className: 'inline' }, box, ' Autorisé'), el('label', { className: 'inline' }, radio, ' Au départ'));
+    }
+    // ES-4 (greg 2026-12-10, q. 166): E folds R-01 in front of a duct or a stairwell; off for a puzzle.
+    const fold = el('input', { type: 'checkbox', checked: room.settings?.robotModes?.autoFold !== false, disabled: !allowed.includes('compact') });
+    fold.dataset.robotAutoFold = '';
+    fold.onchange = () => {
+      const level = latest();
+      const modes = level.settings?.robotModes ?? { allowed: [...allowedRobotModes(undefined)] };
+      commit(withSettings(level, { robotModes: { allowed: modes.allowed, ...(modes.start ? { start: modes.start } : {}), ...(fold.checked ? {} : { autoFold: false as const }) } }));
+      host.refresh();
+    };
+    const folding = el('label', { className: 'inline', title: 'Devant un conduit ou une cage d’escalier du tank, E replie le robot (tank compact), puis le redresse une fois sorti. À décocher pour une énigme où le joueur doit y penser seul.' },
+      fold, ' Repli automatique : E devant un conduit ou une cage d’escalier');
+    return [grid, folding,
+      hint('Tank compact : tête repliée à l’avant du châssis, le robot passe plus bas ; toujours en vue robot, la tête regarde 30° en bas, 85° en haut et 12° sur les côtés. Tank debout : le robot actuel. Humanoïde : les yeux à hauteur de table. Deux modes ou plus : le sélecteur apparaît en haut à gauche du joueur (touche M ou clic). Un seul : pas de sélecteur.')];
+  }
+
+  function setRobotMode(id: RobotModeId, change: 'allow' | 'forbid' | 'start') {
+    const level = latest();
+    const allowed = new Set(allowedRobotModes(level.settings?.robotModes));
+    let start = startRobotMode(level.settings?.robotModes);
+    if (change === 'allow') allowed.add(id);
+    if (change === 'forbid') allowed.delete(id);
+    if (change === 'start') start = id;
+    // At least one mode: the last one cannot be removed (the panel redraws it checked).
+    if (!allowed.size) { host.refresh(); return; }
+    const modes = robotModeIds.filter(mode => allowed.has(mode));
+    if (!allowed.has(start)) start = modes.includes(DEFAULT_ROBOT_MODE) ? DEFAULT_ROBOT_MODE : modes[0]!;
+    const plain = modes.length === 1 && modes[0] === DEFAULT_ROBOT_MODE;
+    const autoFold = level.settings?.robotModes?.autoFold;
+    commit(withSettings(level, { robotModes: plain ? undefined : { allowed: modes, start, ...(autoFold === false ? { autoFold } : {}) } }));
+    host.refresh();
+  }
+
+  // ---- Capacités ----
+  function capabilitiesGroup() {
+    const block = el('div', { className: 'robot-capabilities' });
+    block.dataset.levelCapabilities = '';
+    const names: Record<CapabilitySource, string> = { start: 'Dès le début', disk: 'Par disquette', off: 'Désactivée' };
+    const states = { ready: 'prête', locked: 'à installer', off: 'interdite', suspended: 'coupée', faulty: 'en panne' } as const;
+    const disks = room.entities.filter(entity => entity.mechanism?.type === 'item' && entity.mechanism.disk?.kind === 'capability');
+    ensureCapabilitySprite(document);
+    for (const id of capabilityIds) {
+      const select = el('select');
+      const fallback = DEFAULT_CAPABILITY_SOURCES[id];
+      select.add(new Option(`Défaut (${names[fallback].toLowerCase()}, caché)`, ''));
+      select.title = 'Défaut : la capacité garde son comportement du moteur sans apparaître dans la barre du joueur';
+      for (const value of ['start', 'disk', 'off'] as const) select.add(new Option(names[value], value));
+      select.value = room.settings?.capabilities?.[id] ?? '';
+      select.onchange = () => setCapability(id, select.value as CapabilitySource | '');
+      const state = el('span', { className: 'level-state' });
+      state.dataset.capabilityState = id;
+      // The icon as the HUD will show it when the level starts (same sprite, same states).
+      const glyph = el('span', { className: 'level-capability-icon' });
+      glyph.dataset.capabilityIcon = id;
+      glyph.append(capabilityGlyph(capabilityCatalog.find(item => item.id === id)!.glyph, 'capability-glyph', 24), capabilityGlyph('lock', 'capability-lock', 12));
+      /** Painted from the document now, and again at once after a tick box (the panel waits for the focus to leave). */
+      const paint = (level: Room) => {
+        const start = level.settings?.capabilityStates?.[id];
+        const status = capabilityStatus(id, { room: level.settings?.capabilities, faulty: new Set(start?.faulty ? [id] : []) });
+        state.textContent = `Au départ : ${states[status]}`;
+        state.dataset.state = status;
+        const shown = capabilityHudState(status, capabilityKnownAtStart(id, level.settings?.capabilities, undefined, level.settings?.capabilityStates), false);
+        glyph.dataset.state = shown;
+        glyph.title = `HUD au départ : ${capabilityHudStateLabels[shown].toLowerCase()}`;
+      };
+      paint(room);
+      const flag = (key: 'hidden' | 'faulty', text: string, title: string) => {
+        const box = el('input', { type: 'checkbox', checked: Boolean(room.settings?.capabilityStates?.[id]?.[key]), title });
+        box.dataset.capabilityFlag = `${id}.${key}`;
+        box.onchange = () => {
+          setCapabilityStart(id, key, box.checked);
+          if (host.document()) paint(latest());
+        };
+        return el('label', { className: 'inline level-capability-flag', title }, box, ` ${text}`);
+      };
+      const granting = disks.filter(disk => disk.mechanism?.type === 'item' && disk.mechanism.disk?.grants === id);
+      const by = granting.length
+        ? el('span', { className: 'level-by' }, 'Accordée par : ', ...granting.flatMap((disk, index) => [index ? ', ' : '', button(disk.label, () => host.select(disk.id), 'Sélectionner cette disquette')]))
+        : undefined;
+      const row = el('div', { className: 'robot-capability' }, el('div', { className: 'robot-capability-head' }, glyph, field(capabilityLabels[id], select)),
+        el('div', { className: 'robot-capability-flags' }, state,
+          flag('hidden', 'Inconnue', 'Absente du HUD jusqu’à ce qu’une réaction la fasse connaître ou que sa disquette l’installe'),
+          flag('faulty', 'En panne', 'Refusée jusqu’à ce qu’une réaction la répare ou que sa disquette soit réinstallée')));
+      row.dataset.robotCapability = id;
+      if (by) row.append(by);
+      block.append(row);
+    }
+    return group('capabilities', 'Capacités', block,
+      hint('« Dès le début » ou « Par disquette » : la capacité apparaît dans la barre du joueur (en haut à gauche). « Par disquette » : elle s’installe en insérant une disquette qui l’accorde dans un terminal de ZIA. « Défaut » la garde utilisable sans l’afficher ; « Désactivée » la retire. « Inconnue » : proposée mais absente de la barre au départ. « En panne » : refusée, en rouge. Les réactions (action « Capacité du robot ») les changent en jeu.'));
+  }
+
+  function setCapabilityStart(id: CapabilityId, key: 'hidden' | 'faulty', on: boolean) {
+    const level = latest();
+    const starts: Record<string, NonNullable<CapabilityStart[CapabilityId]>> = { ...level.settings?.capabilityStates };
+    const entry = { ...starts[id] };
+    if (on) entry[key] = true;
+    else delete entry[key];
+    if (Object.keys(entry).length) starts[id] = entry;
+    else delete starts[id];
+    commit(withSettings(level, { capabilityStates: Object.keys(starts).length ? starts as CapabilityStart : undefined }));
+  }
+
+  function setCapability(id: CapabilityId, value: CapabilitySource | '') {
+    const level = latest();
+    const capabilities = { ...level.settings?.capabilities };
+    if (value) capabilities[id] = value;
+    else delete capabilities[id];
+    commit(withSettings(level, { capabilities: Object.keys(capabilities).length ? capabilities : undefined }));
+  }
+
+  // ---- Batterie ----
+  function batteryGroup() {
+    const battery = room.battery;
+    const enabled = el('input', { type: 'checkbox', checked: Boolean(battery) });
+    enabled.dataset.robotBattery = '';
+    const numbers = {
+      capacity: el('input', { type: 'number', min: '1', max: '100000', step: '1', value: String(battery?.capacity ?? 30) }),
+      perMetre: el('input', { type: 'number', min: '0', max: '1000', step: '0.1', value: String(battery?.perMetre ?? 1) }),
+      perRadian: el('input', { type: 'number', min: '0', max: '1000', step: '0.05', value: String(battery?.perRadian ?? 0.2) }),
+      lampPerSecond: el('input', { type: 'number', min: '0', max: '1000', step: '0.01', value: String(battery?.lampPerSecond ?? 0.02) }),
+      perAction: el('input', { type: 'number', min: '0', max: '1000', step: '0.5', value: String(battery?.perAction ?? 2) }),
+      idlePerSecond: el('input', { type: 'number', min: '0', max: '1000', step: '0.05', value: String(battery?.idlePerSecond ?? 0) }),
+    };
+    for (const input of Object.values(numbers)) input.disabled = !battery;
+    const change = () => {
+      const level = latest();
+      if (!enabled.checked) {
+        commit({ ...level, battery: undefined });
+        host.refresh();
+        return;
+      }
+      const read = Object.fromEntries(Object.entries(numbers).map(([key, input]) => [key, input.valueAsNumber])) as Record<keyof typeof numbers, number>;
+      if (Object.values(read).some(value => !Number.isFinite(value))) return;
+      commit({ ...level, battery: read });
+      if (!battery) host.refresh();
+    };
+    enabled.onchange = change;
+    for (const input of Object.values(numbers)) input.onchange = change;
+    const reach = battery && battery.perMetre > 0 ? `Autonomie : environ ${Math.round(battery.capacity / battery.perMetre)} m en ligne droite, sans action ni lampe.` : '';
+    return group('battery', battery ? 'Batterie (limitée)' : 'Batterie',
+      el('label', { className: 'inline' }, enabled, ' Exploration à batterie limitée'),
+      el('div', { className: 'robot-numbers' },
+        field('Capacité', numbers.capacity), field('Par mètre parcouru', numbers.perMetre), field('Par radian tourné', numbers.perRadian),
+        field('Par seconde de lampe', numbers.lampPerSecond), field('Par action', numbers.perAction), field('Par seconde au repos', numbers.idlePerSecond)),
+      hint(`${reach ? `${reach} ` : ''}Lampe faible ×0,5, forte ×2,5. Batterie vide : l’essai s’arrête et la salle se recommence.`));
+  }
+
+  // ---- Réactions d'inactivité ----
+  /** Waiting reactions of R-01 (docs/34 § 5): one delay D, the whole ladder follows it. */
+  function idleGroup() {
+    const reactions = room.settings?.idleReactions;
+    const enabled = el('input', { type: 'checkbox', checked: reactions?.enabled ?? true });
+    enabled.dataset.idleEnabled = '';
+    const delay = el('input', {
+      type: 'number', min: String(IDLE_DELAY.min), max: String(IDLE_DELAY.max), step: '5',
+      value: String(reactions?.delay ?? IDLE_DELAY.default), disabled: !(reactions?.enabled ?? true),
+    });
+    delay.dataset.idleDelay = '';
+    const change = () => {
+      delay.disabled = !enabled.checked;
+      const value = Math.round(delay.valueAsNumber);
+      if (!Number.isFinite(value) || value < IDLE_DELAY.min || value > IDLE_DELAY.max) return;
+      // The default (on, 30 s) is written as nothing: older levels stay unchanged.
+      const idleReactions = enabled.checked && value === IDLE_DELAY.default ? undefined : { enabled: enabled.checked, delay: value };
+      commit(withSettings(latest(), { idleReactions }));
+    };
+    enabled.onchange = change;
+    delay.onchange = change;
+    const d = reactions?.delay ?? IDLE_DELAY.default;
+    return group('idle', 'Réactions d’inactivité',
+      el('label', { className: 'inline' }, enabled, ' Le robot réagit quand le joueur ne touche à rien'),
+      field('Délai (s)', delay),
+      hint(`Sans touche ni souris pendant ${d} s : coup d’œil alentour, ou vertige face à un vide de plus de 30 cm. Puis regard vers le joueur (${Math.round(d * 1.5)} s), soupirs (${d * 2} s), somnolence (${d * 3} s) et sommeil (${d * 4} s). Présentation seulement : rien ne change dans le jeu.`));
+  }
+}
