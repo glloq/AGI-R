@@ -965,6 +965,7 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
  */
 function openingEntities(duct: PlanDuct, places: readonly OpeningPlace[], bottoms: readonly { place: OpeningPlace; fall: 'room' | 'storey' | 'dark' }[], around: DuctSurroundings): Entity[] {
   const height = ductHeight(duct);
+  const look = DUCT_LOOKS[ductLook(duct)];
   const entities: Entity[] = [];
   for (const [number, place] of places.entries()) {
     const { opening, inside } = place;
@@ -973,8 +974,9 @@ function openingEntities(duct: PlanDuct, places: readonly OpeningPlace[], bottom
       const top = round(place.level + height);
       const bars = 5;
       entities.push({
-        id: key, label: `Grille · conduit ${duct.id}`, structure: 'wall', solid: true, color: '#3b4247',
-        surface: { material: 'tread-plate', tint: '#3b4247', metalness: 0.3, roughness: 0.6 },
+        // In the finish of the duct's walls: no material of its own (one batch less in the static decor).
+        id: key, label: `Grille · conduit ${duct.id}`, structure: 'wall', solid: true, color: look.wall.tint,
+        surface: { material: look.wall.material, tint: look.wall.tint, ...(look.wall.scale ? { scale: look.wall.scale } : {}), metalness: 0.02, roughness: look.metal ? 0.6 : 0.95 },
         position: [round(inside.x + inside.width / 2), round(top + DUCT.shell / 2), round(inside.z + inside.depth / 2)], size: [inside.width, DUCT.shell, inside.depth],
         // Bars across the hole, a gap of more than their width between them: the room shows through.
         colliders: Array.from({ length: bars }, (_, i) => {
@@ -988,7 +990,8 @@ function openingEntities(duct: PlanDuct, places: readonly OpeningPlace[], bottom
     if (bottom?.fall !== 'dark') continue;
     entities.push({
       id: `${key}-dark`, label: `Trou noir · conduit ${duct.id}`, structure: 'floor', solid: false, color: '#000000', castShadow: false,
-      surface: { material: 'painted', tint: '#000000', metalness: 0, roughness: 1 },
+      // Black over the ceilings' panels (the static decor batches by material and shadow, the tint is per vertex): no batch of its own.
+      surface: { material: 'panels', tint: '#000000' },
       position: [round(inside.x + inside.width / 2), round(place.level + 0.001), round(inside.z + inside.depth / 2)], size: [inside.width, 0.002, inside.depth],
     } as Entity);
     // The way it leads: halfway along the chosen duct, or at its point nearest `toAt`.

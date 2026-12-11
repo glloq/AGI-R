@@ -4,7 +4,8 @@
 
 - Main était rouge : le couloir et ses voisines comptaient ≈ 103 à 106 objets dessinés pour 100, à cause de la cage (`game-export.spec` attendait une confirmation de dépassement).
 - Les volées à tapis restent du décor fusionné (`beltSlope` dans `static-entity.ts`). Seule la bande défile : la vue la pose à part (`View.staticBelts`). Murs et paliers de la cage reprennent la finition des murs de la pièce où elle se trouve, donc pas de nouveau matériau.
-- Mesure dans le Lab : 99 objets dessinés avec la cage et ses tapis, 99 sans la cage.
+- Le reste du dépassement venait de lots du décor fusionné ouverts par un seul objet. Le décor se groupe par matériau et par ombre, la teinte étant par sommet. La grille du toit d'un conduit prend la finition des murs du conduit. Le trou noir et les garde-corps de l'escalier passent en « panneaux » sans ombre, comme les plafonds. Le puits d'une chute reprend l'échelle de la finition des conduits.
+- Mesure dans le Lab, analyse forcée comme à l'export : 99 objets dessinés pour 100 au couloir, cage et tapis compris.
 
 ## Plan 2D : ouvertures en haut et en bas des conduits (lot PL-21, schéma v90, réponses 190 à 192)
 
