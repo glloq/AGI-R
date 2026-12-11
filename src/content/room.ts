@@ -28,6 +28,8 @@ export const TEXT_FONTS = ['sans', 'serif', 'mono', 'condensed', 'hand'] as cons
  * Layouts of a paper (document display): `note` and `panel` (dark control board) since v15; v94
  * (lot AF-3, docs/77) adds a centred title, a bulleted list and four poster looks.
  */
+/** Holders of a display (v95, lot AF-4): a thick plate, a desk tent, a plate leaning on a base. */
+export const DISPLAY_SUPPORTS = ['plate', 'tent', 'tilted'] as const;
 export const DOCUMENT_STYLES = ['note', 'panel', 'title', 'list', 'banner', 'boxed', 'alert', 'info'] as const;
 
 // zod/mini keeps the startup bundle small; these helpers keep the schema readable.
@@ -453,6 +455,12 @@ const mechanisms = z.discriminatedUnion('type', [
     /** `panel`: dark signage where [Z], [Page↑]… are drawn as keyboard keys (control boards). */
     document: z.optional(z.strictObject({ title: text(1, 40), lines: list(z.string().check(z.maxLength(60)), 0, 12), style: z.optional(z.enum(DOCUMENT_STYLES)) })),
     frame: z._default(z.enum(frameStyles), 'none'),
+    /**
+     * v95 (lot AF-4, docs/77): what holds the picture. `plate` gives it a thickness (wall or door
+     * plate: the entity's depth); `tent` is a desk plate folded in two, the picture on both slopes;
+     * `tilted` leans it back on a low base. A `tent` or `tilted` stands on a top, facing sideways.
+     */
+    support: z.optional(z.enum(DISPLAY_SUPPORTS)),
     clue: z._default(z.boolean(), false),
     reveal: z._default(z.enum(['always', 'robot-lamp', 'light']), 'always'),
     light: z.optional(id),
@@ -610,7 +618,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 280, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 94;
+export const ROOM_SCHEMA_VERSION = 95;
 /** Points of a moving platform's route after its own place (v93, lot P-2). */
 export const ROUTE_POINTS = 6;
 /** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
@@ -1509,6 +1517,9 @@ export const roomDocumentSchema = z.strictObject({
     }
     if (mechanism?.type === 'photo-matrix' && (mechanism.pattern.length !== mechanism.columns * mechanism.rows || !mechanism.pattern.includes('1'))) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'pattern'], message: 'Le motif doit donner une case par cellule (colonnes × lignes), dont au moins une allumée.' });
+    }
+    if (mechanism?.type === 'decal' && (mechanism.support === 'tent' || mechanism.support === 'tilted') && mechanism.facing[1] === 'y') {
+      context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'support'], message: 'Un chevalet ou une plaque inclinée se pose debout sur un dessus : son affichage regarde de côté.' });
     }
     if (mechanism?.type === 'lens' && solid) {
       context.addIssue({ code: 'custom', path: ['entities', index], message: 'Une lentille laisse passer la lumière : elle ne peut pas être solide.' });
