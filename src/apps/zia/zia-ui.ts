@@ -1,10 +1,9 @@
 import './zia-ui.css';
 import { consoleFaces, type FaceId } from '../../content/console-faces';
-import { ZIA_ANSWER_NETWORK, ZIA_MOODS, ZIA_NETWORK_WORDS, type ZiaMood, type ZiaNetwork } from '../../content/zia';
+import { ZIA_ANSWER_NETWORK, ZIA_MOODS, ZIA_NETWORK_WORDS, type ZiaNetwork } from '../../content/zia';
 import { paintFace } from '../../rendering/console/face-painter';
 import type { ZiaPost } from '../../runtime/zia';
 import type { World } from '../../runtime/world';
-import { ziaLine } from './zia-lines';
 
 /**
  * ZIA in the player's view (lots Z-3 to Z-7, docs/72 § 7; greg 2026-12-12):
@@ -53,9 +52,16 @@ const button = (className: string, label: string, text = '') => {
   return node;
 };
 
-/** Her words: the text written, or her generic line of that intent in her tone. */
-export function ziaText(post: Pick<ZiaPost, 'text' | 'say' | 'mood' | 'seq'>, mood: ZiaMood) {
-  return post.text ?? (post.say ? ziaLine(post.say, post.mood ?? mood, post.seq) : '');
+/** Her words (the line of a meaning is drawn by the world when she posts it). */
+export function ziaText(post: Pick<ZiaPost, 'text'>) {
+  return post.text ?? '';
+}
+
+/** A paragraph of her words, a direction's big symbol before them (Z-10). */
+function words(className: string, post: Pick<ZiaPost, 'symbol'>, text: string) {
+  const node = el('p', className, text);
+  if (post.symbol) node.dataset.symbol = post.symbol;
+  return node;
 }
 
 function faceCanvas(size = 32) {
@@ -185,7 +191,7 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
   function renderPhone() {
     const posts = zia.state.posts.filter(post => post.via === 'network');
     const last = posts.at(-1);
-    const key = `${network}|${mood()}|${posts.length}|${last?.seq ?? 0}|${posts.map(post => post.answered ?? '').join(',')}|${last ? typed(last, ziaText(last, mood())).length : 0}|${paintArtwork ? 1 : 0}`;
+    const key = `${network}|${mood()}|${posts.length}|${last?.seq ?? 0}|${posts.map(post => post.answered ?? '').join(',')}|${last ? typed(last, ziaText(last)).length : 0}|${paintArtwork ? 1 : 0}`;
     if (key === phoneShown) return false;
     phoneShown = key;
     phoneMood.textContent = `${ZIA_MOODS[mood()].label} · réseau ${network >= 0 ? ZIA_NETWORK_WORDS[network as ZiaNetwork] : '?'}`;
@@ -195,7 +201,7 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
       const items: HTMLElement[] = [];
       const item = el('li', 'zia-phone-message');
       item.dataset.seq = String(post.seq);
-      item.append(el('p', 'zia-phone-text', post === last ? typed(post, ziaText(post, mood())) : ziaText(post, mood())));
+      item.append(words('zia-phone-text', post, post === last ? typed(post, ziaText(post)) : ziaText(post)));
       if (post.image) {
         const canvas = network >= ZIA_ANSWER_NETWORK ? picture(post) : undefined;
         item.append(canvas ?? el('span', 'zia-phone-nopicture', network >= ZIA_ANSWER_NETWORK ? 'Image en chargement…' : 'Image : réseau trop faible'));
@@ -224,7 +230,7 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
 
   function renderNotify() {
     const post = notifying?.post;
-    const text = post ? typed(post, ziaText(post, mood())) : '';
+    const text = post ? typed(post, ziaText(post)) : '';
     // Without network, messages waiting for it: the compact notification, its network icon red (answer 482).
     const waiting = !post && network === 0 && !dismissedWaiting ? zia.state.pending.length : 0;
     const key = post ? `${post.seq}|${text.length}|${unread}|${network}` : waiting ? `waiting|${waiting}` : '';
@@ -237,10 +243,13 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
     notifyNet.title = network >= 0 ? `Réseau de ZIA : ${ZIA_NETWORK_WORDS[network as ZiaNetwork]}` : '';
     if (post) {
       notifyText.textContent = text;
+      if (post.symbol) notifyText.dataset.symbol = post.symbol;
+      else delete notifyText.dataset.symbol;
       notifyName.textContent = unread > 1 ? `ZIA · ${unread} messages` : 'ZIA';
       notifyReply.hidden = !post.choices || post.answered !== undefined;
     } else if (waiting) {
       notifyName.textContent = 'ZIA';
+      delete notifyText.dataset.symbol;
       notifyText.textContent = waiting > 1 ? `${waiting} messages en attente du réseau` : 'Un message en attente du réseau';
       notifyReply.hidden = true;
     }
@@ -250,11 +259,11 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
   function addBubble(post: ZiaPost) {
     const speaker = world.room.entities.find(entity => entity.id === post.speaker);
     if (!speaker) return;
-    const text = ziaText(post, mood());
+    const text = ziaText(post);
     const node = el('div', 'zia-bubble');
     node.dataset.ziaBubble = String(post.seq);
     node.setAttribute('role', 'status');
-    node.append(el('strong', 'zia-bubble-name', 'ZIA'), el('p', 'zia-bubble-text', text));
+    node.append(el('strong', 'zia-bubble-name', 'ZIA'), words('zia-bubble-text', post, text));
     bubbles.append(node);
     const [x, y, z] = speaker.position;
     floating.push({ post, node, at: [x, y + Math.max(0.25, speaker.size[1] / 2 + 0.15), z], until: world.seconds + readSeconds(text, false) });
@@ -317,7 +326,7 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
             options.sound('zia-message');
             if (phone.hidden) {
               unread++;
-              notifying = { post, until: world.seconds + readSeconds(ziaText(post, mood()), !!post.choices) };
+              notifying = { post, until: world.seconds + readSeconds(ziaText(post), !!post.choices) };
             }
           }
         }

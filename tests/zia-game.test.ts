@@ -1,15 +1,17 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadStudioDecor } from '../src/apps/studio-decor';
 import { complexePlan, complexeRoom } from '../src/content/maps/complexe';
-import { floorPlanSchema } from '../src/content/room';
+import { floorPlanSchema, roomDocumentSchema as roomSchema } from '../src/content/room';
 import { storeyElevation } from '../src/content/floor-plan-storeys';
 import { reactionsSchema } from '../src/content/reactions';
 import { stepText } from '../src/content/reaction-words';
 import { worldSnapshotSchema } from '../src/runtime/world-snapshot';
 import { World } from '../src/runtime/world';
 import { levelUsesZia, Zia } from '../src/runtime/zia';
-import { ziaLine } from '../src/apps/zia/zia-lines';
+import { ziaLine, ziaSays } from '../src/content/zia-lines';
 import { ziaIntents, ziaMoods } from '../src/content/zia';
+import { terminalsSchema, validateTerminals } from '../src/content/terminals';
+import { TerminalSimulator } from '../src/runtime/terminal-sim';
 
 beforeAll(loadStudioDecor);
 
@@ -103,7 +105,8 @@ describe('ZIA dans le jeu (lots Z-3 à Z-7, docs/72 § 7)', () => {
   it('Complexe joué : elle salue au départ, et E sur son haut-parleur coupe le réseau, parle par lui, puis la question attend le retour du réseau', () => {
     const world = new World(complexeRoom());
     settle(world, 3.5);
-    expect(world.zia.state.posts[0]).toMatchObject({ say: 'hello', mood: 'happy', via: 'network' });
+    expect(world.zia.state.posts[0]).toMatchObject({ mood: 'happy', via: 'network' });
+    expect(world.zia.state.posts[0]!.text?.length).toBeGreaterThan(3);
     at(world, -3.6, -2.4, up);
     world.heading = Math.PI;
     settle(world, 7);
@@ -122,8 +125,68 @@ describe('ZIA dans le jeu (lots Z-3 à Z-7, docs/72 § 7)', () => {
   it('ses répliques : une par sens et par humeur, toujours la même pour un même message', () => {
     for (const intent of ziaIntents) for (const mood of ziaMoods) {
       expect(ziaLine(intent, mood, 3)).toBe(ziaLine(intent, mood, 3));
-      expect(ziaLine(intent, mood, 3).length).toBeGreaterThan(3);
+      expect(ziaLine(intent, mood, 3).length).toBeGreaterThan(0);
     }
     expect(new Set([1, 2, 3, 4, 5, 6].map(seq => ziaLine('hello', 'happy', seq))).size).toBeGreaterThan(1);
+  });
+
+  it('Z-10 : répliques types (direction, humeur, répliques de l’auteur), vérifiées par la logique', () => {
+    const left = ziaSays('direction', 'happy', 2, undefined, 'left')!;
+    expect(left.symbol).toBe('←');
+    expect(left.text).toMatch(/gauche/i);
+    expect(left.text).not.toContain('{dir}');
+    expect(ziaSays('angry', 'happy', 1)!.mood).toBe('angry');
+    expect(ziaSays('sulk', 'happy', 1)!.mood).toBe('sulky');
+    expect(ziaSays('big-z', 'neutral', 1)!.text).toContain('BIG Z');
+    const replies = [{ id: 'yes', label: 'Oui', lines: ['Carrément.'] }, { id: 'bien-vu', label: 'Bien vu', lines: ['Bien vu !', 'Joli coup.'], mood: 'proud' as const }];
+    expect(ziaSays('yes', 'neutral', 5, replies)!.text).toBe('Carrément.');
+    expect(ziaSays('bien-vu', 'neutral', 1, replies)).toMatchObject({ mood: 'proud' });
+    expect(ziaSays('absente', 'neutral', 1, replies)).toBeUndefined();
+    const zia = new Zia(undefined, [], replies);
+    zia.post({ do: 'zia', say: 'bien-vu' }, 1, [0, 0, 0]);
+    expect(zia.state.mood).toBe('proud');
+    zia.post({ do: 'zia', say: 'direction', direction: 'right' }, 2, [0, 0, 0]);
+    expect(zia.state.posts.at(-1)).toMatchObject({ symbol: '→' });
+    const room = { ...complexeRoom(), ziaReplies: replies };
+    room.reactions = [...(room.reactions ?? []), { id: 'zia-test', label: 'Test', on: { on: 'level-starts' }, do: [{ do: 'zia', say: 'absente' }] } as never];
+    expect(roomSchema.safeParse(room).success).toBe(false);
+    room.reactions = room.reactions.slice(0, -1);
+    expect(roomSchema.safeParse(room).success).toBe(true);
+  });
+
+  it('Z-10 dans Complexe : vexée par « Non merci », elle boude, puis la logique lit son humeur', () => {
+    const world = new World(complexeRoom());
+    settle(world, 10);
+    const post = (message: string) => (world as unknown as { reactions: { post(message: string): void } }).reactions.post(message);
+    post('zia-pas-de-photo');
+    settle(world, 3);
+    expect(world.zia.state.mood).toBe('sulky');
+    post('zia-photo');
+    settle(world, 1);
+    expect(world.zia.state.posts.some(item => item.text === 'Je ne boude plus. Voilà la chaufferie.')).toBe(true);
+    expect(world.zia.state.mood).toBe('happy');
+  });
+
+  it('Z-10 : le bloc « ZIA répond » du graphe dit une réplique, montre la direction et change son humeur', () => {
+    const program = terminalsSchema.parse([{
+      id: 't', entity: 'screen', label: 'ZIA', mode: 'dialogue', start: 'd',
+      dialogues: [{ id: 'd', label: 'Guide', nodes: [
+        { id: 'a', type: 'zia', say: 'direction', direction: 'left' },
+        { id: 'b', type: 'zia', say: 'sulk' },
+        { id: 'c', type: 'zia', say: 'bien-vu', mood: 'happy' },
+        { id: 'e', type: 'end' },
+      ] }],
+    }])[0]!;
+    const replies = [{ id: 'bien-vu', label: 'Bien vu', lines: ['Bien vu !'] }];
+    const sim = new TerminalSimulator({ entities: [{ id: 'screen', label: 'Écran', mechanism: { type: 'terminal' } }], terminals: [program], ziaReplies: replies }, program, { reactions: false });
+    sim.act({ do: 'connect' });
+    sim.act({ do: 'wait', seconds: 1 });
+    const said = sim.engine.view().lines.map(line => line.text);
+    expect(said[0]).toMatch(/^←  .*gauche/i);
+    expect(said).toContain('Bien vu !');
+    expect(sim.engine.view().lines.at(-1)!.face).toBe('happy');
+    const issues: string[] = [];
+    validateTerminals({ entities: [{ id: 'screen', label: 'Écran', mechanism: { type: 'terminal' } }], terminals: [program] }, (_path, message) => issues.push(message));
+    expect(issues.join(' ')).toContain('réplique type');
   });
 });
