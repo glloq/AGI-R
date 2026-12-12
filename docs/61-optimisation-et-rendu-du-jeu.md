@@ -194,3 +194,9 @@ Partage décidé avec le fil Plan 2D. Ce fil fournit le maillage et l'API (`src/
 - Fait : les vignettes d'un build sont rangées dans IndexedDB (`agi-r-assets`, magasin `thumbnails`, version 7, un seul enregistrement clé `pictures` avec le commit du build). La visite suivante les affiche d'un coup et ne crée plus de contexte si tout est gardé ; un nouveau déploiement redessine tout. Le serveur de développement ne garde rien (son code change sous un même commit). Stockage refusé ou plein : on redessine, rien d'autre ne change.
 - Mesure (Studio par défaut = Complexe en édition, réseau bridé 20 Mb/s, rendu logiciel, 3 visites après une première) : tâches longues 3,86 → 2,5-3,0 s, shaders 72 → 48, page calme 6,4 → 4,7-5,3 s. Première visite inchangée. Poids du jeu inchangé (Lab seulement).
 - Diagnostic : `data-thumbnails-kept` et `data-thumbnails-drawn` sur `<html>`. Tests : `tests/thumbnail-store.test.ts`, `tests/e2e/vignettes-cache.spec.ts`.
+
+## 17. GR-15 : petit halo des voyants allumés (2026-12-12)
+
+- Un voyant allumé (interrupteur, bouton, capteur, disjoncteur…) a un petit halo à sa couleur (rayon 9 cm), qui clignote avec lui et s'éteint avec lui. Dans une salle noire, on repère les commandes de loin.
+- Coût : aucun appel de dessin de plus, les halos des voyants sont des instances du dessin des halos des lampes (GR-13), reconstruit seulement quand les objets à voyant changent (chargement, édition). Le panneau d'une lampe, déjà nimbé par son halo, n'en ajoute pas. Mesure (Complexe, Normal, rendu logiciel) : 63,7-64,6 appels par image (64,4 avant), images/s inchangées. Poids du jeu : +0,3 ko.
+- Diagnostic : `data-indicator-glows` (voyants nimbés), à côté de `data-lamp-glows` (lampes).

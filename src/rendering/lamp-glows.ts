@@ -21,7 +21,15 @@ export interface GlowLamp {
   readonly level: number;
   /** It moves (the robot's head lamp): its place is read again at each update. */
   readonly moving?: boolean;
+  /** Radius and heart brightness of its own (a small indicator light), instead of those of its power. */
+  readonly radius?: number;
+  readonly strength?: number;
+  /** An indicator's glow (counted apart: `data-indicator-glows`). */
+  readonly indicator?: boolean;
 }
+
+/** The glow of a lit indicator (switch, button, sensor: lot GR-15): a small bright dot of light. */
+export const INDICATOR_GLOW = { radius: 0.09, strength: 0.24 } as const;
 
 export const glowRadius = (power: number) => Math.min(GLOW_RADIUS.max, GLOW_RADIUS.base + GLOW_RADIUS.perPower * Math.max(0, power - 1));
 export const glowStrength = (power: number) => Math.min(GLOW_STRENGTH.max, GLOW_STRENGTH.base + GLOW_STRENGTH.perPower * Math.max(0, power - 1));
@@ -62,8 +70,9 @@ export class LampGlows {
   private readonly glow: T.InstancedBufferAttribute;
   /** What each instance last showed: rewritten only when a lamp changed. */
   private readonly shown: Float32Array;
-  /** Lamps glowing now (diagnostics: `data-lamp-glows`). */
+  /** Lamps glowing now (diagnostics: `data-lamp-glows`), and indicators (`data-indicator-glows`). */
   lit = 0;
+  indicators = 0;
 
   constructor(private readonly lamps: readonly GlowLamp[]) {
     const geometry = new T.PlaneGeometry(1, 1);
@@ -94,6 +103,7 @@ export class LampGlows {
   update() {
     let changed = false;
     let lit = 0;
+    let indicators = 0;
     const array = this.glow.array as Float32Array;
     let moved = false;
     this.lamps.forEach((lamp, index) => {
@@ -109,9 +119,10 @@ export class LampGlows {
       changed = true;
     }
     this.lamps.forEach((lamp, index) => {
-      const strength = glowStrength(lamp.power) * Math.max(0, Math.min(1, lamp.level));
-      const values = [lamp.color.r * strength, lamp.color.g * strength, lamp.color.b * strength, glowRadius(lamp.power)];
-      if (strength > 0) lit++;
+      const strength = (lamp.strength ?? glowStrength(lamp.power)) * Math.max(0, Math.min(1, lamp.level));
+      const values = [lamp.color.r * strength, lamp.color.g * strength, lamp.color.b * strength, lamp.radius ?? glowRadius(lamp.power)];
+      if (strength > 0 && lamp.indicator) indicators++;
+      else if (strength > 0) lit++;
       for (let k = 0; k < 4; k++) {
         if (Math.abs(this.shown[index * 4 + k]! - values[k]!) < 1e-4) continue;
         this.shown[index * 4 + k] = array[index * 4 + k] = values[k]!;
@@ -120,7 +131,8 @@ export class LampGlows {
     });
     if (changed) this.glow.needsUpdate = true;
     this.lit = lit;
-    const visible = lit > 0;
+    this.indicators = indicators;
+    const visible = lit + indicators > 0;
     if (this.mesh.visible !== visible) {
       this.mesh.visible = visible;
       changed = true;

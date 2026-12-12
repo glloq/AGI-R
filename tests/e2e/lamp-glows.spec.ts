@@ -9,6 +9,8 @@ test('chaque lampe allumée a son halo, une salle éteinte n’en a aucun', asyn
   await openTestRoom(page, room);
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-lamp-glows', String(lamps));
+  // A lamp's own lit panel adds no second glow (GR-15).
+  await expect(canvas).toHaveAttribute('data-indicator-glows', '0');
   // Every lamp off: no glow is drawn (the mesh hides, nothing is written per frame).
   const dark = { ...room, title: 'Laboratoire éteint', entities: room.entities.map(entity => entity.mechanism?.type === 'light' ? { ...entity, mechanism: { ...entity.mechanism, on: false } } : entity) };
   await openTestRoom(page, dark);
@@ -30,4 +32,17 @@ test('le faisceau de la lampe du robot se voit de dehors, pas depuis son œil (G
   await expect(canvas).toHaveAttribute('data-lamp-beam', 'on');
   await page.keyboard.press('f');
   await expect(canvas).toHaveAttribute('data-lamp-beam', 'off');
+});
+
+test('un voyant allumé a son petit halo, éteint il n’en a plus (GR-15)', async ({ page }) => {
+  const room = fixtureRoom('salles/anim-eclairage') as { entities: { id: string; mechanism?: { type: string; initial?: boolean } }[] } & { title: string };
+  const lit = { ...room, title: 'Voyant allumé', entities: room.entities.map(entity => entity.id === 'power-switch' ? { ...entity, mechanism: { ...entity.mechanism!, initial: true } } : entity) };
+  await openTestRoom(page, lit);
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-indicators-lit', /power-switch/);
+  const indicators = (await canvas.getAttribute('data-indicators-lit'))!.split(',').filter(id => !room.entities.find(entity => entity.id === id && entity.mechanism?.type === 'light'));
+  await expect(canvas).toHaveAttribute('data-indicator-glows', String(indicators.length));
+  await openTestRoom(page, room);
+  await expect(canvas).not.toHaveAttribute('data-indicators-lit', /power-switch/);
+  await expect(canvas).not.toHaveAttribute('data-indicator-glows', /[1-9]/);
 });
