@@ -278,7 +278,7 @@ describe('Complexe, carte crash test (étages, conduits, ZIA, tracés)', () => {
     expect(tile('zia-piege-apparait')[1]).toBeCloseTo(rest, 3);
   });
 
-  it('joué : l’écran Tuyaux de la chaufferie allume son voyant une fois résolu (E-7a)', () => {
+  it('joué : les écrans Tuyaux, Interrupteurs et Taquin de la chaufferie allument leur voyant (E-7a, E-7b)', () => {
     const world = new World(complexeRoom());
     const screen = world.room.entities.find(entity => entity.id === 'puzzle-pipes-1-screen')!;
     expect(screen.mechanism?.type === 'terminal' && screen.mechanism.grid).toEqual({ game: 'pipes', size: 4, seed: 4127 });
@@ -287,6 +287,15 @@ describe('Complexe, carte crash test (étages, conduits, ZIA, tracés)', () => {
     expect(world.submitAnswer('puzzle-pipes-1-screen', 'tuyaux')).toBe('accepted');
     for (let i = 0; i < 10; i++) world.step(0, 0, 1 / 30);
     expect(world.active('puzzle-pipes-1-lamp')).toBe(true);
+    // E-7b: Taquin and Interrupteurs on the same wall, each with its light.
+    for (const [game, x, answer] of [['lights', 9.9, 'interrupteurs'], ['sliding', 8.6, 'taquin']] as const) {
+      const other = world.room.entities.find(entity => entity.id === `puzzle-${game}-1-screen`)!;
+      expect(other.mechanism?.type === 'terminal' && other.mechanism.grid?.game).toBe(game);
+      at(world, x, -8.05);
+      expect(world.submitAnswer(other.id, answer)).toBe('accepted');
+      for (let i = 0; i < 10; i++) world.step(0, 0, 1 / 30);
+      expect(world.active(`puzzle-${game}-1-lamp`)).toBe(true);
+    }
   });
 
   it('joué : le tremplin de la salle de ZIA lance R-01 à 1 m (P-4)', () => {

@@ -581,10 +581,12 @@ export function complexeRoom(): Room {
   // model, « Ouvrir dans Meshs » opens it without asking « Cet objet seul / Tous »).
   const placed = insertPrefab(built, 'weighted-gate', [-3.6, UP, 3.2], turnedPrefab(prefabLibrary['weighted-gate']!));
   const gated = { ...placed, entities: placed.entities.map(entity => entity.id === 'weighted-gate-1-block' ? { ...entity, label: 'Touret à pousser', model: 'cable-reel' as const } : entity) };
-  // Mini-jeu vu de dessus (lot E-7a) : l'écran « Tuyaux » de la chaufferie, coin nord-est, loin du
-  // trajet de la caisse. Résolu, il allume le voyant vert à côté (aucun nouveau matériau : modèle du
-  // terminal du sas).
-  const piped = insertPrefab(gated, 'puzzle-pipes', [11.2, 0, -8.5], prefabLibrary['puzzle-pipes']!);
+  // Mini-jeux vus de dessus (lots E-7a, E-7b) : trois écrans contre le mur nord de la chaufferie,
+  // loin du trajet de la caisse (Tuyaux, Interrupteurs, Taquin d'est en ouest). Résolu, chacun
+  // allume le voyant vert à sa droite (aucun nouveau matériau : modèle du terminal du sas).
+  // E-7b : Taquin et Interrupteurs sur le même mur, chacun avec son voyant.
+  const piped = [['puzzle-pipes', 11.2], ['puzzle-lights', 9.9], ['puzzle-sliding', 8.6]].reduce(
+    (level, [prefab, x]) => insertPrefab(level, prefab as string, [x as number, 0, -8.5], prefabLibrary[prefab as string]!), gated);
   const ambiances = setAmbiance(setAmbiance(piped, 'plan-lamp-sas-1', preset('neon'), 'always'), 'plan-lamp-chaufferie-1', preset('emergency'), 'always');
   // The airlock door sounds heavier: a variant of the level on its opening and closing (SO-7).
   const airlock = { 'door-open': 'son-sas-hydraulique', 'door-close': 'son-sas-hydraulique' } as const;

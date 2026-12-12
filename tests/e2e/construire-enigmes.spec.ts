@@ -13,7 +13,7 @@ test('énigmes : le code se pose en un clic, la note près du clavier suit le no
   await left.getByRole('button', { name: 'Énigmes', exact: true }).click();
   await expect(left.locator('[data-route-family]')).toHaveText('Énigmes');
   const side = left.locator('[data-equipment-side]');
-  await expect(side.locator('[data-equipment-model]')).toHaveCount(7);
+  await expect(side.locator('[data-equipment-model]')).toHaveCount(9);
   await side.locator('[data-equipment-model="prefab:door-vault"]').click();
   const keypad = side.locator('[data-equipment-item]').filter({ hasText: 'Code 0451' });
   await expect(keypad).toHaveCount(1);

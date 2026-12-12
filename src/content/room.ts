@@ -114,7 +114,7 @@ const mechanisms = z.discriminatedUnion('type', [
      * grid starts again each time it is opened (otherwise it keeps its state).
      */
     grid: z.optional(z.strictObject({
-      game: z.enum(['pipes']),
+      game: z.enum(['pipes', 'sliding', 'lights']),
       size: int(3, 6),
       seed: int(0, 999999),
       reset: z.optional(z.literal(true)),

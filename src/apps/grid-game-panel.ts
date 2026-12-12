@@ -4,10 +4,10 @@
  * chosen with the arrows) turns a tile a quarter; the water fills what the entry reaches. Loaded
  * on the first mini-game opened: nothing in the game's first download.
  */
-import { EAST, NORTH, SOUTH, WEST, pipeFlow, pipePuzzle, turnTile, type PipeGrid } from '../content/grid-games';
+import { EAST, GRID_GAMES, NORTH, SOUTH, WEST, gridPress, gridPuzzle, gridSolved, pipeFlow, type GridGameId, type PipeGrid } from '../content/grid-games';
 import { el } from './dom';
 
-interface GridSettings { readonly game: 'pipes'; readonly size: number; readonly seed: number; readonly reset?: true }
+interface GridSettings { readonly game: GridGameId; readonly size: number; readonly seed: number; readonly reset?: true }
 
 /** The grids being played, kept when the panel closes (answer 422) unless the author resets them. */
 const kept = new Map<string, { grid: PipeGrid; moves: number; key: string }>();
@@ -50,16 +50,57 @@ export function drawPipes(canvas: HTMLCanvasElement, grid: PipeGrid, cursor = -1
   arrow(MARGIN + size * CELL + 12, MARGIN + grid.exit * CELL + CELL / 2);
 }
 
+/** Taquin: numbered tiles, the empty cell dark; in place, a tile turns green. */
+function drawSliding(g: CanvasRenderingContext2D, grid: PipeGrid, cursor: number, solved: boolean) {
+  const { size } = grid;
+  g.font = `bold ${Math.round(CELL * 0.42)}px sans-serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  grid.tiles.forEach((tile, cell) => {
+    const x = MARGIN + (cell % size) * CELL, y = MARGIN + Math.floor(cell / size) * CELL;
+    if (tile === 0) { g.fillStyle = cell === cursor ? '#2b3c46' : '#0b1114'; g.fillRect(x + 2, y + 2, CELL - 4, CELL - 4); return; }
+    g.fillStyle = solved ? '#2f6b43' : cell === cursor ? '#4a6170' : tile === cell + 1 ? '#2d4a3a' : '#33434d';
+    g.fillRect(x + 3, y + 3, CELL - 6, CELL - 6);
+    g.fillStyle = '#e8eef1';
+    g.fillText(String(tile), x + CELL / 2, y + CELL / 2 + 1);
+  });
+}
+
+/** Interrupteurs: a round light per cell, lit yellow or off grey. */
+function drawLights(g: CanvasRenderingContext2D, grid: PipeGrid, cursor: number, solved: boolean) {
+  const { size } = grid;
+  grid.tiles.forEach((tile, cell) => {
+    const x = MARGIN + (cell % size) * CELL, y = MARGIN + Math.floor(cell / size) * CELL;
+    g.fillStyle = cell === cursor ? '#2b3c46' : '#1b262d';
+    g.fillRect(x + 2, y + 2, CELL - 4, CELL - 4);
+    g.beginPath();
+    g.arc(x + CELL / 2, y + CELL / 2, CELL * 0.3, 0, Math.PI * 2);
+    g.fillStyle = tile ? (solved ? '#6fdc8c' : '#f2c94c') : '#3a454c';
+    g.fill();
+  });
+}
+
+/** Draws the board of any mini-game (the panel and the Studio preview). */
+export function drawGrid(canvas: HTMLCanvasElement, game: GridGameId, grid: PipeGrid, cursor = -1, solved = false) {
+  if (game === 'pipes') return drawPipes(canvas, grid, cursor, solved);
+  const g = canvas.getContext('2d');
+  if (!g) return;
+  g.fillStyle = '#10181d';
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  (game === 'sliding' ? drawSliding : drawLights)(g, grid, cursor, solved);
+}
+
 export function gridGame(id: string, title: string, settings: GridSettings, solvedAlready: boolean, solve: () => boolean) {
   const key = `${settings.game}:${settings.size}:${settings.seed}`;
-  const fresh = () => ({ grid: pipePuzzle(settings.size, settings.seed), moves: 0, key });
+  const fresh = () => ({ grid: gridPuzzle(settings.game, settings.size, settings.seed), moves: 0, key });
+  const about = GRID_GAMES[settings.game];
   let state = !settings.reset && kept.get(id)?.key === key ? kept.get(id)! : fresh();
   let solved = solvedAlready;
   let cursor = 0;
   const side = MARGIN * 2 + settings.size * CELL;
   const canvas = el('canvas', { className: 'grid-game-canvas', width: side, height: side, tabIndex: 0 });
   canvas.setAttribute('role', 'img');
-  canvas.setAttribute('aria-label', `Mini-jeu « Tuyaux » ${settings.size} × ${settings.size} : relier l’entrée à la sortie en tournant les tuiles`);
+  canvas.setAttribute('aria-label', `Mini-jeu « ${about.label} » ${settings.size} × ${settings.size} : ${about.rule.toLowerCase()}`);
   canvas.dataset.gridGame = settings.game;
   const status = el('p', { className: 'grid-game-status' });
   status.setAttribute('role', 'status');
@@ -70,15 +111,17 @@ export function gridGame(id: string, title: string, settings: GridSettings, solv
     canvas.dataset.gridMoves = String(state.moves);
     canvas.dataset.gridSolved = String(solved);
     canvas.dataset.gridTiles = state.grid.tiles.join(',');
-    drawPipes(canvas, state.grid, solved ? -1 : cursor, solved);
-    status.textContent = solved ? 'Réussi : l’eau passe.' : `Coups : ${state.moves}`;
+    drawGrid(canvas, settings.game, state.grid, solved ? -1 : cursor, solved);
+    status.textContent = solved ? about.done : `Coups : ${state.moves}`;
     restart.disabled = solved;
   };
   const turn = (cell: number) => {
     if (solved || cell < 0 || cell >= settings.size * settings.size) return;
     cursor = cell;
-    state = { ...state, grid: turnTile(state.grid, cell), moves: state.moves + 1 };
-    if (pipeFlow(state.grid).out) solved = solve();
+    const grid = gridPress(settings.game, state.grid, cell);
+    if (grid === state.grid) { show(); return; }
+    state = { ...state, grid, moves: state.moves + 1 };
+    if (gridSolved(settings.game, state.grid)) solved = solve();
     show();
   };
   canvas.onclick = event => {
@@ -103,7 +146,7 @@ export function gridGame(id: string, title: string, settings: GridSettings, solv
   const element = el('div', { className: 'grid-game' },
     el('p', { className: 'grid-game-title' }, title),
     canvas,
-    el('p', { className: 'hint' }, 'Tourner : clic, ou flèches puis Espace. Relier l’entrée bleue à la sortie.'),
+    el('p', { className: 'hint' }, about.hint),
     el('div', { className: 'grid-game-actions' }, status, restart));
   show();
   return { element, focus: () => canvas.focus() };

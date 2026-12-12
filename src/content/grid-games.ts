@@ -126,3 +126,82 @@ export const pipesSolved = (grid: PipeGrid) => pipeFlow(grid).out;
 
 /** The grid with one tile turned a quarter clockwise. */
 export const turnTile = (grid: PipeGrid, cell: number): PipeGrid => ({ ...grid, tiles: grid.tiles.map((tile, index) => index === cell ? turned(tile) : tile) });
+
+/*
+ * Lot E-7b: two more games on the same grid (answer 420).
+ * « Taquin »: numbered tiles slide into the empty cell, to put them back in order (empty last).
+ * « Interrupteurs »: a switch toggles its light and its four neighbours; light them all.
+ * Both are scrambled from the solved board by legal moves only: always solvable.
+ */
+export type GridGameId = 'pipes' | 'sliding' | 'lights';
+
+/** What the panel, the sheet and the list say of each game. */
+export const GRID_GAMES: Record<GridGameId, { readonly label: string; readonly hint: string; readonly done: string; readonly rule: string }> = {
+  pipes: { label: 'Tuyaux', hint: 'Tourner : clic, ou flèches puis Espace. Relier l’entrée bleue à la sortie.', done: 'Réussi : l’eau passe.', rule: 'Tourner les tuiles pour relier l’entrée à la sortie' },
+  sliding: { label: 'Taquin', hint: 'Glisser : clic sur une tuile voisine de la case vide, ou flèches puis Espace. Remettre les nombres dans l’ordre.', done: 'Réussi : tout est en ordre.', rule: 'Faire glisser les tuiles pour remettre les nombres dans l’ordre' },
+  lights: { label: 'Interrupteurs', hint: 'Basculer : clic, ou flèches puis Espace. Chaque interrupteur change aussi ses voisins. Tout allumer.', done: 'Réussi : tout est allumé.', rule: 'Basculer les interrupteurs (chacun change aussi ses voisins) pour tout allumer' },
+};
+
+const neighbours = (size: number, cell: number) => {
+  const x = cell % size, y = Math.floor(cell / size);
+  return STEPS.map(([, dx, dy]) => [x + dx, y + dy] as const)
+    .filter(([nx, ny]) => nx >= 0 && ny >= 0 && nx < size && ny < size)
+    .map(([nx, ny]) => ny * size + nx);
+};
+
+/** Taquin: 1 … n² − 1 in reading order, the empty cell (0) last. */
+export const slidingSolved = (grid: PipeGrid) => grid.tiles.every((tile, index) => tile === (index === grid.tiles.length - 1 ? 0 : index + 1));
+
+/** The tile at `cell` slid into the empty cell next to it; the same grid when it is not next to it. */
+export function slideTile(grid: PipeGrid, cell: number): PipeGrid {
+  const empty = grid.tiles.indexOf(0);
+  if (!neighbours(grid.size, empty).includes(cell)) return grid;
+  const tiles = [...grid.tiles];
+  [tiles[empty], tiles[cell]] = [tiles[cell]!, 0];
+  return { ...grid, tiles };
+}
+
+export function slidingPuzzle(size: number, seed: number): PipeGrid {
+  const next = random(seed);
+  let grid: PipeGrid = { size, entry: 0, exit: 0, tiles: Array.from({ length: size * size }, (_, index) => index === size * size - 1 ? 0 : index + 1) };
+  let previous = -1;
+  // Random slides, never straight back: far enough from the order, always solvable.
+  for (let moves = 0; moves < size * size * 12 || slidingSolved(grid); moves++) {
+    const empty = grid.tiles.indexOf(0);
+    const options = neighbours(size, empty).filter(cell => cell !== previous);
+    const cell = options[Math.floor(next() * options.length)]!;
+    previous = empty;
+    grid = slideTile(grid, cell);
+  }
+  return grid;
+}
+
+/** Interrupteurs: 1 = lit. */
+export const lightsSolved = (grid: PipeGrid) => grid.tiles.every(tile => tile === 1);
+
+/** The switch at `cell` toggles its light and its neighbours'. */
+export function pressSwitch(grid: PipeGrid, cell: number): PipeGrid {
+  const changed = new Set([cell, ...neighbours(grid.size, cell)]);
+  return { ...grid, tiles: grid.tiles.map((tile, index) => changed.has(index) ? 1 - tile : tile) };
+}
+
+export function lightsPuzzle(size: number, seed: number): PipeGrid {
+  const next = random(seed);
+  let grid: PipeGrid = { size, entry: 0, exit: 0, tiles: new Array<number>(size * size).fill(1) };
+  // A few presses from « all lit » (as many to undo): the fewer, the friendlier for a small robot.
+  const presses = new Set<number>();
+  while (presses.size < Math.min(size + 1, size * size)) presses.add(Math.floor(next() * size * size));
+  for (const cell of presses) grid = pressSwitch(grid, cell);
+  return lightsSolved(grid) ? pressSwitch(grid, 0) : grid;
+}
+
+/** The board of a game as the player first sees it. */
+export const gridPuzzle = (game: GridGameId, size: number, seed: number): PipeGrid =>
+  game === 'sliding' ? slidingPuzzle(size, seed) : game === 'lights' ? lightsPuzzle(size, seed) : pipePuzzle(size, seed);
+
+/** The board after the player acts on `cell`. */
+export const gridPress = (game: GridGameId, grid: PipeGrid, cell: number): PipeGrid =>
+  game === 'sliding' ? slideTile(grid, cell) : game === 'lights' ? pressSwitch(grid, cell) : turnTile(grid, cell);
+
+export const gridSolved = (game: GridGameId, grid: PipeGrid): boolean =>
+  game === 'sliding' ? slidingSolved(grid) : game === 'lights' ? lightsSolved(grid) : pipesSolved(grid);
