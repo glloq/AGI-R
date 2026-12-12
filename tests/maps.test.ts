@@ -56,9 +56,9 @@ describe('Complexe (EX-1)', () => {
   it('a des affiches dans chaque pièce, toutes fusionnées par le jeu, en gardant de la place sous la limite d’objets', () => {
     const room = complexeRoom();
     const posters = room.entities.filter(entity => entity.id.startsWith('affiche-'));
-    // La moitié des 103 qui faisaient ramer la Qualité à 30 FPS ; chacune une affiche AGI-R différente.
-    expect(posters).toHaveLength(51);
-    expect(new Set(posters.map(entity => entity.mechanism?.type === 'decal' && entity.mechanism.texture)).size).toBe(51);
+    // La moitié des 103 qui faisaient ramer la Qualité à 30 FPS, ramenée à 46 pour garder 8 objets de marge ; chacune une affiche AGI-R différente.
+    expect(posters).toHaveLength(46);
+    expect(new Set(posters.map(entity => entity.mechanism?.type === 'decal' && entity.mechanism.texture)).size).toBe(46);
     expect(posters.every(entity => entity.mechanism?.type === 'decal' && entity.mechanism.texture?.startsWith('img-poster-'))).toBe(true);
     expect(room.entities.length).toBeLessThanOrEqual(ROOM_LIMITS.entities - 8);
     for (const id of ['accueil', 'couloir', 'serveurs', 'chaufferie', 'reserve', 'sas']) expect(posters.some(entity => entity.id.startsWith(`affiche-${id}-`))).toBe(true);
@@ -175,6 +175,26 @@ describe('Complexe, carte crash test (étages, conduits, ZIA, tracés)', () => {
     for (const entity of screens) expect(entity.position[1]).toBeGreaterThan(up);
     const zia = planRoomGroups(room)!.groups.find(group => group.id === 'zia')!;
     for (const id of ['zia-ecran-vert', 'zia-ecran-bleu', 'zia-ecran-ambre', 'zia-convoyeur', 'zia-ascenseur']) expect(zia.members).toContain(id);
+  });
+
+  it('a un assemblage du catalogue dans la salle de ZIA, gardé comme un tout et qui marche (OU-3)', () => {
+    const room = complexeRoom();
+    const members = room.entities.filter(entity => entity.assembly === 'weighted-gate-1');
+    expect(members.map(entity => entity.id).sort()).toEqual(['block', 'door', 'plate'].map(id => `weighted-gate-1-${id}`));
+    for (const entity of members) expect(entity.position[1]).toBeGreaterThan(up);
+    const zia = planRoomGroups(room)!.groups.find(group => group.id === 'zia')!;
+    expect(zia.members).toContain('weighted-gate-1-door');
+    // Turned to face the room: the door against the south wall, the block on the room's side.
+    const at = (id: string) => room.entities.find(entity => entity.id === `weighted-gate-1-${id}`)!.position;
+    expect(at('door')[2]).toBeGreaterThan(at('plate')[2]);
+    expect(at('block')[2]).toBeLessThan(at('plate')[2]);
+    const before = new World(room);
+    settle(before);
+    expect(before.active('weighted-gate-1-door')).toBe(false);
+    // The block set on the plate lifts the door.
+    const world = new World(roomSchema.parse({ ...room, entities: room.entities.map(entity => entity.id === 'weighted-gate-1-block' ? { ...entity, position: [at('plate')[0], entity.position[1], at('plate')[2]] } : entity) }));
+    settle(world);
+    expect(world.active('weighted-gate-1-door')).toBe(true);
   });
 
   it('a des sprinklers générés depuis le tuyau vert, au rez-de-chaussée seulement, et les tracés électriques et peints', () => {

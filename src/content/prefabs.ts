@@ -274,6 +274,8 @@ export function insertPrefab(room: Room, prefabId: string, offset: Position, def
   const links: Link[] = [...room.links];
   const ancestors = new Set<string>();
 
+  // The assembly the entities belong to (lot OU-3): the instance placed, children included.
+  const instance = `${prefabId}-${serial}`;
   function append(key: string, prefix: string, position: Position) {
     const custom = definition && key === prefabId && ancestors.size === 0 ? definition : undefined;
     if (!custom && !Object.hasOwn(prefabLibrary, key)) throw new Error(`Prefab inconnu : ${key}`);
@@ -284,6 +286,7 @@ export function insertPrefab(room: Room, prefabId: string, offset: Position, def
     for (const entity of prefab.entities) {
       const copy = structuredClone(entity);
       copy.id = scoped(entity.id);
+      copy.assembly = instance;
       copy.position = translate(entity.position, position);
       if (copy.mechanism?.type === 'socket') copy.mechanism.item = scoped(copy.mechanism.item);
       if (copy.mechanism?.type === 'printer') copy.mechanism.sheet = scoped(copy.mechanism.sheet);

@@ -139,6 +139,8 @@ export class View {
     belt?: BeltVisual;
     /** Drawn motion of a door, and its rotation about y when closed (door-motion.ts). */
     door?: { motion: DoorMotion; rest: T.Quaternion; turn: number };
+    /** Edit mode, « Essayer » of the Assemblage panel (lot OU-3b): its orientation before the trial. */
+    trial?: { rest: T.Quaternion; turn: number; share: number };
     /** Field of view of a surveillance camera (animation/view-cone.ts). */
     cone?: ViewCone;
     /** Workshop capsule (ADR 0148): its parts follow the World's pose (capsule-visual.ts). */
@@ -182,6 +184,8 @@ export class View {
   }));
   private lastOptics: World['opticalResult'] | undefined;
   private readonly previews = new Map<string, readonly [number, number, number]>();
+  /** Edit mode: share (0..1) of its action a moving piece is drawn at while « Essayer » is held (lot OU-3b). */
+  private readonly trials = new Map<string, number>();
   /** CRT screens of AGI-R consoles, children of their console visual. */
   private readonly screens = new Map<string, { entity: Entity; screen: ConsoleScreen }>();
   /** Lot Z-2 (docs/72): the screens of the kit where ZIA shows her face; `painted` once drawn. */
@@ -711,7 +715,8 @@ export class View {
     for (const item of this.dynamic) {
       const { entity, object } = item;
       // Edit mode shows the document: every entity (hidden markings too) at its authored place.
-      object.visible = (this.editable ? !this.hiddenIds.has(entity.id) && !this.cutIds.has(entity.id) : !volume(entity) && world.visible(entity)) && item.shown !== false;
+      // A piece being tried (« Essayer ») stays shown even where the view cuts its wall away.
+      object.visible = (this.editable ? !this.hiddenIds.has(entity.id) && (!this.cutIds.has(entity.id) || this.trials.has(entity.id)) : !volume(entity) && world.visible(entity)) && item.shown !== false;
       // An animated visual is where its animation puts it (an entity being dragged in the editor comes first).
       let [x, y, z] = this.editable ? item.place ?? entity.position : item.place ?? world.position(entity);
       const dragged = this.editable ? this.previews.get(entity.id) : undefined;
@@ -722,6 +727,31 @@ export class View {
         z += dragged[2] - entity.position[2];
       }
       const mechanism = entity.mechanism;
+      const trial = this.editable ? this.trials.get(entity.id) : undefined;
+      if (trial !== undefined && !item.place) {
+        // « Essayer » (lot OU-3b): the piece drawn at a share of its action, the document unchanged.
+        let turn = 0;
+        let axis: 0 | 1 | 2 = 1;
+        if (mechanism?.type === 'door') ({ position: [x, y, z], turn, axis } = doorPose(entity, [x, y, z], trial));
+        else if (mechanism?.type === 'slider') [x, y, z] = [x + trial * mechanism.travel[0], y + trial * mechanism.travel[1], z + trial * mechanism.travel[2]];
+        else if (mechanism?.type === 'elevator') y += trial * mechanism.travel;
+        item.trial ??= { rest: object.quaternion.clone(), turn: 0, share: 0 };
+        // Drawn again once posed (the frame may have been drawn before this pose).
+        if (item.trial.share !== trial) {
+          item.trial.share = trial;
+          this.changes++;
+        }
+        if (item.trial.turn !== turn) {
+          item.trial.turn = turn;
+          object.quaternion.setFromAxisAngle(WORLD_AXES[axis], turn).multiply(item.trial.rest);
+          this.shadowsDirty ||= castsShadow(entity);
+        }
+      } else if (item.trial) {
+        object.quaternion.copy(item.trial.rest);
+        item.trial = undefined;
+        this.shadowsDirty ||= castsShadow(entity);
+        this.changes++;
+      }
       if (!this.editable && !item.place && mechanism?.type === 'door') {
         // The world opens a door at once; its leaf is drawn sliding or turning there (docs/engine/28).
         const open = world.active(entity.id);
@@ -1682,6 +1712,15 @@ export class View {
   setPreview(id: string, position: readonly [number, number, number] | undefined) {
     if (position) this.previews.set(id, position);
     else this.previews.delete(id);
+    this.changes++;
+  }
+
+  /** Edit mode: draws a moving piece at `share` (0 at rest, 1 at the end) of its action, or at its place (undefined). */
+  setTrial(id: string, share: number | undefined) {
+    if (share === undefined) this.trials.delete(id);
+    else this.trials.set(id, Math.min(1, Math.max(0, share)));
+    // Read by the browser tests: the pieces drawn part-way and their share.
+    this.expose('editTrial', [...this.trials].map(([key, value]) => `${key}:${value.toFixed(2)}`).join(','));
     this.changes++;
   }
 

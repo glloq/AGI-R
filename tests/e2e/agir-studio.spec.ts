@@ -214,7 +214,7 @@ test('exporte la salle en JSON puis la rouvre en édition depuis les fenêtres d
   await page.getByLabel('Ouvrir un fichier de niveau').setInputFiles({ name: 'salle.json', mimeType: 'application/json', buffer: Buffer.from(text) });
   await expect(page.locator('[data-sandbox-editor]')).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Lumières et marquages');
-  await page.getByLabel('Ouvrir un fichier de niveau').setInputFiles({ name: 'cassee.json', mimeType: 'application/json', buffer: Buffer.from('{"schemaVersion":9999}') });
+  await page.getByLabel('Ouvrir un fichier de niveau').setInputFiles({ name: 'cassee.json', mimeType: 'application/json', buffer: Buffer.from('{"schemaVersion":999}') });
   await expect(page.locator('[data-edit-status]')).toContainText(/schemaVersion|version/i);
 });
 

@@ -213,7 +213,7 @@ export const mechanismFields: MechanismFields = {
     spectrum: { kind: 'choice', label: 'Couleur détectée', options: spectrumChoices, none: 'Toutes les couleurs' },
   },
   decal: {
-    facing: display, content: display, text: display, textStyle: display, symbol: display, texture: display, artwork: display, document: display, frame: display, support: display,
+    facing: display, content: display, text: display, textStyle: display, symbol: display, texture: display, artwork: display, document: display, frame: display, support: display, cable: display, verso: display, board: display, fit: display, focus: display,
     match: custom('Écran de superposition'), clue: reveal, reveal, light: reveal,
   },
   animation: {

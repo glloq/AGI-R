@@ -72,12 +72,21 @@ export const entityFieldsMarkup = `
     <label data-decal-frame-label>Cadre <select data-decal-frame>
       <option value="none">Sans</option><option value="thin">Fin</option><option value="wood">Bois</option><option value="metal">Métal</option><option value="paper">Papier</option>
     </select></label>
+    <label data-decal-board-label title="Tableau blanc, ardoise, liège ou toile derrière le texte, le symbole ou autour de l'image">Fond du tableau <select data-decal-board><option value="">Aucun</option><option value="white">Blanc (feutre)</option><option value="slate">Ardoise (craie)</option><option value="cork">Liège</option><option value="canvas">Toile</option></select></label>
+    <label data-decal-fit-label>Remplissage de l’image <select data-decal-fit><option value="stretch">Étirée sur la surface</option><option value="fit">Entière (marges)</option><option value="fill">Recadrée pour remplir</option></select></label>
+    <label data-decal-focus-x-label>Partie montrée, gauche → droite <input data-decal-focus-x type="range" min="0" max="100" step="5"></label>
+    <label data-decal-focus-y-label>Partie montrée, haut → bas <input data-decal-focus-y type="range" min="0" max="100" step="5"></label>
+    <button type="button" data-decal-fit-object title="Garde la largeur et règle la hauteur aux proportions de l'image">Adapter l’objet à l’image</button>
     <label data-decal-title-label>Titre du document <input data-decal-title maxlength="40"></label>
     <label data-decal-lines-label>Lignes du document (12 au plus) <textarea data-decal-lines rows="4" maxlength="740"></textarea></label>
     <label data-decal-style-label>Style du document <select data-decal-style>
       <option value="note">Note sur papier</option><option value="title">Feuille à titre centré</option><option value="list">Liste à puces</option><option value="banner">Affiche à bandeau</option><option value="boxed">Affiche encadrée</option><option value="alert">Affiche d’alerte (jaune et noir)</option><option value="info">Affiche d’information (bleue)</option><option value="panel">Panneau sombre, touches dessinées ([Z], [Page↑]…)</option>
     </select></label>
-    <label data-decal-support-label title="Plaque épaisse au mur ou sur une porte ; chevalet ou plaque inclinée posés sur un bureau">Support <select data-decal-support><option value="">Aucun (collé à la surface)</option><option value="plate">Plaque épaisse</option><option value="tent">Chevalet de bureau (deux faces)</option><option value="tilted">Plaque inclinée sur socle</option></select></label>
+    <label data-decal-support-label title="Plaque épaisse au mur ou sur une porte ; chevalet ou plaque inclinée posés sur un bureau ; pupitre ou kakemono posés au sol ; affiche suspendue au plafond">Support <select data-decal-support><option value="">Aucun (collé à la surface)</option><option value="plate">Plaque épaisse</option><option value="tent">Chevalet de bureau (deux faces)</option><option value="tilted">Plaque inclinée sur socle</option><option value="stand">Pupitre sur pied fin</option><option value="rollup">Kakemono (enrouleur)</option><option value="hanging">Suspendue au plafond (deux faces)</option></select></label>
+    <label data-decal-cable-label>Longueur des câbles (m) <input data-decal-cable type="number" min="0" max="3" step="0.05"></label>
+    <label data-decal-verso-label title="Le dos d'un chevalet ou d'une affiche suspendue">Dos <select data-decal-verso><option value="">Identique à la face avant</option><option value="own">Différent de l’avant</option></select></label>
+    <label data-decal-verso-text-label>Écrit au dos (1re ligne d’une feuille : son titre) <textarea data-decal-verso-text rows="2" maxlength="740"></textarea></label>
+    <label data-decal-verso-artwork-label>Œuvre du dos <select data-decal-verso-artwork></select></label>
     <label data-decal-text-label>Texte (4 lignes de 40 caractères au plus) <textarea data-decal-text rows="2" maxlength="164"></textarea></label>
     <div class="text-style" data-decal-text-style>
       <div class="text-presets" role="group" aria-label="Styles prêts du texte">
