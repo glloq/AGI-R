@@ -331,6 +331,8 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
     q<HTMLLabelElement>('[data-decal-verso-label]').hidden = !twoSided;
     q<HTMLLabelElement>('[data-decal-verso-text-label]').hidden = !twoSided || verso.value !== 'own' || (kind !== 'text' && kind !== 'document');
     q<HTMLLabelElement>('[data-decal-verso-artwork-label]').hidden = !twoSided || verso.value !== 'own' || kind !== 'artwork';
+    // Lot AF-8: a step with nothing to set for this content is folded away.
+    q<HTMLElement>('[data-decal-group="board"]').hidden = q<HTMLLabelElement>('[data-decal-board-label]').hidden && q<HTMLLabelElement>('[data-decal-frame-label]').hidden;
     refreshPickers();
   }
 
