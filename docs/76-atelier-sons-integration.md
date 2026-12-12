@@ -9,7 +9,7 @@ Date : 2026-12-10 (audit ; fait depuis : SO-0 en schéma v91, v87 à v90 ayant �
 | Partie | Fichiers | Contenu |
 |---|---|---|
 | Lecteur audio du jeu | `audio/sound-player.ts`, `cue-assets.ts`, `cues.ts`, `action-sounds.ts` | Recettes en couches (oscillateur ou bruit filtré, 4 couches au plus), un seul tampon de bruit de 250 ms partagé, 32 voix d'effets et 12 notes d'annonce au plus, libération des nœuds à la fin de chaque voix. |
-| Son dans l'espace | `audio/reach.ts`, `audio/occlusion.ts` | Portée (0,5 à 50 m, baisse linéaire), murs et portes fermées qui coupent le son (transmission réglable), calcul une fois au déclenchement. |
+| Son dans l'espace | `audio/reach.ts`, `audio/occlusion.ts` | Portée (0,5 à 50 m, baisse linéaire), murs et portes fermées qui coupent le son (transmission réglable) et l'assourdissent (SO-U9 : un passe-bas partagé ; rambardes, garde-corps et décors bas ne comptent pas), calcul une fois au déclenchement. |
 | Données du niveau | `content/room.ts`, `content/sound-cues.ts`, `resources/audio-cost.ts` | `settings.audio` (recettes du niveau), `settings.soundLibrary` (24 variantes `son-…`), `settings.actionSounds` (11 actions du robot), et sur chaque objet `soundCues`, `soundGain`, `soundReach`, `soundTransmission`, `soundPurpose: 'ambience'`, `soundDecor`. Plafond 8 Kio. |
 | Export joueur | `content/game-export.ts` | Retire les variantes non affectées. |
 | Moniteur de ressources | `resources/analysis.ts`, `budgets.ts`, `metrics.ts` | Deux mesures : nombre de sons personnalisés, taille des réglages audio (Kio). |

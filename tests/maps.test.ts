@@ -18,7 +18,7 @@ import { insideCapsule } from '../src/content/capsule';
 import { robotStart, startCapsule, withRobotStart } from '../src/apps/robot-settings';
 import { applyFloorPlan } from '../src/content/floor-plan';
 import { gameLevel } from '../src/content/game-export';
-import { soundBarriers, spatialSoundGain } from '../src/audio/occlusion';
+import { soundBarriers, soundPath, spatialSoundGain } from '../src/audio/occlusion';
 import { resolvedActionSound } from '../src/audio/action-sounds';
 import { ziaReach, ziaSupports } from '../src/runtime/zia-reach';
 
@@ -556,6 +556,26 @@ describe('Complexe, carte crash test : l’atelier Sons (SO-7, docs/76)', () => 
     expect(behind).toBeGreaterThan(0);
     expect(behind).toBeLessThanOrEqual(0.2);
     expect(spatialSoundGain(hum, [10, 0.5, -7], barriers, closed)).toBe(0);
+    // SO-U9: clear in her room, muffled behind its wall (the duct to the chute, east of it).
+    expect(soundPath(hum, [0, up + 0.5, 1.5], barriers, closed).muffled).toBe(false);
+    expect(soundPath(hum, [3.5, up + 0.5, 1.5], barriers, closed).muffled).toBe(true);
+    expect(soundPath(hum, [10, 0.5, -7], barriers, closed)).toEqual({ gain: 0, muffled: false });
+  });
+
+  it('joué : la porte du sas ouverte par la plaque de la chaufferie s’entend assourdie depuis la plaque, à 20 % (SO-U9)', () => {
+    const room = complexeRoom();
+    const barriers = soundBarriers(room.entities);
+    const plate = room.entities.find(entity => entity.id === 'plaque-sas')!;
+    const door = room.entities.find(entity => entity.id === 'plan-door-porte-sas')!;
+    expect(room.links.some(link => link.from === plate.id && link.to === door.id)).toBe(true);
+    const world = new World(room);
+    world.placeRobot(plate.position[0], plate.position[2], 0);
+    expect(soundPath(door, world.player, barriers, () => false)).toEqual({ gain: 0.2, muffled: true });
+    // The railing of the stairs and the guards upstairs are no walls for the sound (they were, as boxes).
+    const jingle = room.entities.find(entity => entity.id === 'accueil-jingle')!;
+    expect(soundPath(jingle, [-3.68, 0, 1.53], barriers, () => false).muffled).toBe(false);
+    const zia = room.entities.find(entity => entity.id === 'zia-haut-parleur')!;
+    expect(soundPath(zia, [-4, up, 1.5], barriers, () => false).muffled).toBe(false);
   });
 
   it('joué : à l’étage, le haut-parleur de ZIA est un support de sa boîte et parle quand R-01 appuie sur E', () => {

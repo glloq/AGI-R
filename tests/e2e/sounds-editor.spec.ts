@@ -202,6 +202,7 @@ test('Sons : types de points en couleurs sur le plan, filtres cumulables, « Son
   const type = (name: string) => types.getByRole('button', { name: new RegExp(`^${name}`) });
   const pressed = () => types.locator('button[data-kind]').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-pressed')));
   const colour = (selector: string) => dock.locator(selector).first().evaluate(node => getComputedStyle(node).borderTopColor);
+  const stroke = (selector: string) => dock.locator(selector).first().evaluate(node => getComputedStyle(node).stroke);
 
   // Four types, each with its count: the filters are the legend, all shown at first, on one row with the tools.
   await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*25$/, /^Continu\s*1$/, /^ZIA\s*1$/, /^Ambiance\s*1$/]);
@@ -227,11 +228,11 @@ test('Sons : types de points en couleurs sur le plan, filtres cumulables, « Son
   expect(await pressed()).toEqual(['false', 'true', 'false', 'false']);
   await expect(tree.getByRole('button')).toHaveText(['Ventilation de la salle de ZIA']);
 
-  // The hum upstairs: « continu », its reach ring in its colour.
+  // The hum upstairs: « continu », its audible zone in its colour.
   await tree.getByRole('button', { name: 'Ventilation de la salle de ZIA' }).click();
   await expect(dock.getByRole('group', { name: 'Étage affiché' }).getByRole('button', { name: 'Étage de ZIA' })).toHaveAttribute('aria-pressed', 'true');
   await expect(right.locator('.sound-source-type').first()).toHaveText('Continu · Haut-parleur · Étage de ZIA');
-  expect(await colour('.sound-zone[data-selected]')).toBe('rgb(255, 138, 92)');
+  expect(await stroke('.sound-reach[data-selected] .sound-reach-direct')).toBe('rgb(255, 138, 92)');
   // Its reaction no longer repeats it: the point becomes an « ambiance », a type that is hidden here.
   const cadence = right.getByLabel('Répéter toutes les… (s)');
   await expect(cadence).toHaveValue('10');
@@ -354,7 +355,7 @@ test('Sons : l’inspecteur range les sons par usage, une portée par objet, la 
   await reach.fill('6');
   await reach.press('Tab');
   await expect(right).toContainText('Inaudible au-delà de 6 m, pour tous les sons de cette source.');
-  await expect(dock.locator('.sound-zone[data-selected]')).toBeVisible();
+  await expect(dock.locator('.sound-reach[data-selected] .sound-reach-direct')).toBeVisible();
   await right.getByLabel('Volume en jeu').fill('50');
   await expect(right.locator('.sound-field-row .sound-volume-value')).toHaveText('50 %');
   await right.getByRole('button', { name: 'Régler la portée sur le plan' }).click();
@@ -378,4 +379,89 @@ test('Sons : l’inspecteur range les sons par usage, une portée par objet, la 
   await dock.locator('.sound-map').click({ position: { x: 300, y: 300 } });
   await expect(right.getByRole('heading', { level: 3 })).toHaveText(['Son de la source', 'Au point d’écoute', 'Volume et portée', 'Haut-parleur']);
   await expect(right.locator('.sound-listener-tools')).toContainText('% au point d’écoute');
+});
+
+test('Sons : la portée montre où le son s’entend, direct dans la pièce, assourdi derrière les murs (SO-U9)', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./studio/?page=studio&scene=complexe&atelier=sons');
+  const dock = page.getByRole('region', { name: 'Sons' });
+  await expect(dock).toBeVisible({ timeout: 25_000 });
+  const left = page.locator('[data-panel="left"] .sound-left');
+  const right = page.locator('[data-panel="right"] .sound-right');
+  // The jingle of the Accueil: heard within 8 m, 20 % through a wall (the default).
+  await left.locator('.sound-source-list').getByRole('button', { name: 'Jingle d’accueil' }).click();
+  const zone = dock.locator('.sound-reach[data-selected]');
+  await expect(zone).toHaveAttribute('data-kind', 'ambience');
+  await expect(zone).toHaveAttribute('data-muffled', '');
+  await expect(zone.locator('path')).toHaveCount(2);
+  // The paths are in metres on the ground: [west, east] of each zone, the east wall of the Accueil being at x = 0.
+  const span = (name: string) => zone.locator(`.sound-reach-${name}`).evaluate(node => {
+    const box = (node as unknown as SVGGraphicsElement).getBBox();
+    return [box.x, box.x + box.width];
+  });
+  const direct = await span('direct');
+  const muffled = await span('muffled');
+  expect(direct[1]).toBeLessThanOrEqual(0.08);
+  expect(muffled[1]).toBeGreaterThan(direct[1]! + 0.5);
+  // A smaller round than the reach: 5 % of the volume is left at 6 m behind one wall, 5.5 m on the ground.
+  expect(muffled[1]).toBeLessThan(-4.4 + 5.6);
+  expect(await zone.locator('.sound-reach-muffled').evaluate(node => getComputedStyle(node).strokeDasharray)).not.toBe('none');
+  await expect(right).toContainText('À travers un mur ou une porte fermée : 20 % du volume, assourdi (zone en pointillés sur le plan).');
+
+  // Heard from the corridor, behind the east wall: the preview is muffled; from the room it is not.
+  const listenAt = async (x: number, z: number) => {
+    await left.getByRole('tab', { name: 'Ajouter' }).click();
+    await left.getByRole('button', { name: 'Point d’écoute' }).click();
+    const [left0, top0] = await dock.locator('.sound-reach-layer > g').evaluate((node, [wx, wz]) => {
+      const matrix = (node as unknown as SVGGraphicsElement).getScreenCTM()!;
+      return [matrix.a * wx! + matrix.e, matrix.d * wz! + matrix.f];
+    }, [x, z]);
+    await page.mouse.click(left0!, top0!);
+    await right.locator('.sound-usage').first().getByRole('button', { name: /^Écouter / }).click();
+  };
+  const status = right.locator('footer').getByRole('status');
+  await listenAt(0.8, -2.4);
+  await expect(status).toHaveText(/^Préécoute · .+ · assourdi par un mur$/);
+  await listenAt(-2, 1);
+  await expect(status).toHaveText(/^Préécoute · [^·]+$/);
+
+  // Walls that let nothing through: the sound stays in its room, one zone only.
+  await right.getByText('Transmission acoustique').click();
+  const wall = () => right.getByLabel('Volume transmis par un mur ou une porte fermée (%)');
+  await wall().fill('0');
+  await wall().press('Tab');
+  await expect(zone).not.toHaveAttribute('data-muffled', '');
+  await expect(zone.locator('path')).toHaveCount(1);
+  expect((await span('direct'))[1]).toBeLessThanOrEqual(0.08);
+  await expect(right).toContainText('Les murs et les portes fermées l’arrêtent : il faut être dans la pièce pour l’entendre.');
+  // Walls that let everything through: a full round, 2 × √(8² − 2,3²) m wide for this speaker 2.3 m up.
+  await wall().fill('100');
+  await wall().press('Tab');
+  await expect(zone.locator('path')).toHaveCount(1);
+  const round = await span('direct');
+  expect(round[1]! - round[0]!).toBeGreaterThan(15.2);
+  expect(round[1]! - round[0]!).toBeLessThan(15.4);
+  await expect(right).toContainText('Les murs le laissent passer en entier, sans l’assourdir.');
+
+  // Back to 20 %: with the doors open, the direct zone goes on through the doorway of the corridor.
+  await wall().fill('20');
+  await wall().press('Tab');
+  await expect(zone).toHaveAttribute('data-muffled', '');
+  const doors = dock.getByRole('button', { name: 'Simuler les portes ouvertes' });
+  await expect(doors).toHaveAttribute('aria-pressed', 'false');
+  await doors.click();
+  await expect(doors).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(async () => (await span('direct'))[1]).toBeGreaterThan(0.5);
+  await doors.click();
+  await expect.poll(async () => (await span('direct'))[1]).toBeLessThanOrEqual(0.08);
+
+  // A reach being drawn shows its zone as it would be, the current one hidden meanwhile.
+  await right.getByRole('button', { name: 'Régler la portée sur le plan' }).click();
+  await expect(dock.locator('.sound-map')).toHaveAttribute('data-reach-edit', '');
+  await page.keyboard.press('ArrowRight');
+  await expect(dock.locator('.sound-reach-draft .sound-reach-direct')).toBeVisible();
+  await expect(zone).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(dock.locator('.sound-reach-draft path')).toHaveCount(0);
+  await expect(zone).toBeVisible();
 });

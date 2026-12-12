@@ -1,10 +1,12 @@
 import { ambienceTrigger, ambienceZone } from './ambience-trigger';
+import { audibleZone } from './audible-zone';
 import { announcementAddress } from './announcement-address';
 import { ACTION_SOUNDS, resolvedActionSound, type ActionSound } from '../../audio/action-sounds';
 import { soundGainAt } from '../../audio/reach';
-import { DEFAULT_SOUND_TRANSMISSION, soundBarriers, spatialSoundGain } from '../../audio/occlusion';
+import { DEFAULT_SOUND_TRANSMISSION, soundBarriers, soundPath, spatialSoundGain } from '../../audio/occlusion';
 import { soundBudgetLine } from './budget-line';
 import { planCorner } from './plan-corner';
+import { reachLayer } from './reach-layer';
 import { soundBudget } from './sound-budget';
 import { ambienceReaction, cuesOf, soundKindOf, soundKinds, soundTuned, usageOf, type SoundKind } from './source-kind';
 import { roomOwners, sourceGroups } from './source-tree';
@@ -151,7 +153,11 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   const reachPreview = el('div', { className: 'sound-zone sound-zone-draft', ariaHidden: 'true', hidden: true });
   const reachReadout = el('output', { className: 'sound-reach-readout', hidden: true });
   const triggerArea = el('div', { className: 'sound-trigger-area', ariaHidden: 'true', hidden: true });
+  // Where each source is heard (lot SO-U9): zones drawn from the game's own rule, not circles.
+  const reach = reachLayer();
   const zones = el('div', { className: 'sound-zones', ariaHidden: 'true' });
+  zones.append(reach.element);
+  let draftKey = '';
   const listenerPin = el('span', { className: 'sound-listener-pin', title: 'Point d’écoute', ariaHidden: 'true', hidden: true });
   listenerPin.innerHTML = icon('robot');
   const listenerInfo = el('p', { className: 'sound-source-type', hidden: true, role: 'status' });
@@ -299,20 +305,20 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   let ringSources: Room['entities'] | undefined;
   let ringSelection: Entity | undefined;
   let ringStorey = -1;
-  let ringControls: { entity: Entity; ring: HTMLSpanElement }[] = [];
+  let ringRoom: Room | undefined;
+  let ringDoors = false;
   let paintedView: PlanView | undefined;
   let painted = '';
   let storey = 0;
   let previous: Room | undefined;
   let acousticSelection: string | undefined;
   let barriers: Entity[] = [];
-  const previewDoors = el('input', { type: 'checkbox' });
-  const previewDoorsField = field('Simuler les portes ouvertes', previewDoors);
-  previewDoors.onchange = () => draw();
+  /** The zones and the listening point count the doors as open (a preview, not a setting of the level). */
+  let doorsOpen = false;
   const pathInfo = el('p', { className: 'sound-source-type', hidden: true });
   const listenerTools = el('div', { className: 'sound-listener-tools', hidden: true },
-    el('h3', {}, 'Au point d’écoute'), listenerInfo, pathInfo, previewDoorsField, inspectCoverage);
-  const isPreviewDoorOpen = () => previewDoors.checked;
+    el('h3', {}, 'Au point d’écoute'), listenerInfo, pathInfo, inspectCoverage);
+  const isPreviewDoorOpen = () => doorsOpen;
   let on = false;
   let listedSelection: string | undefined;
   let drag: { pointer: number; x: number; y: number } | undefined;
@@ -340,19 +346,25 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     return isVariant(key) ? variantOf(key)?.label ?? key : labels[key];
   }
 
+  /** At the listening point, the source comes through a wall: its preview is muffled as in the game. */
+  function muffledAtListener(source: Entity | undefined) {
+    return !!source && !!listener && soundPath(source, listener.position, barriers, isPreviewDoorOpen).muffled;
+  }
+
   function listen(key: SoundKey, settings: CueSettings | undefined = recipeOf(key), source?: Entity) {
     const cue = isVariant(key) ? variantOf(key)?.base : key;
     if (!cue) return;
     const gain = (source ? gainFromListener(source) : 1) * level.valueAsNumber / 100;
+    const muffled = muffledAtListener(source);
     if (source && listener && gainFromListener(source) === 0) {
       status.textContent = 'Source inaudible au point d’écoute.';
       return;
     }
     if (!soundEnabled()) {
       status.textContent = 'Le son est coupé dans les réglages.';
-    } else if (player.play(cue, performance.now(), gain, settings)) {
+    } else if (player.play(cue, performance.now(), gain, settings, muffled)) {
       if (gain > 0) stop.disabled = false;
-      status.textContent = `Préécoute · ${soundLabel(key)}`;
+      status.textContent = `Préécoute · ${soundLabel(key)}${muffled ? ' · assourdi par un mur' : ''}`;
     }
   }
 
@@ -565,6 +577,12 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     draw(true);
   });
   showZones.setAttribute('aria-pressed', 'false');
+  const openDoors = barButton('Simuler les portes ouvertes', 'door', () => {
+    doorsOpen = !doorsOpen;
+    openDoors.setAttribute('aria-pressed', String(doorsOpen));
+    draw();
+  }, 'Simuler les portes ouvertes : les zones d’écoute et le point d’écoute comptent les portes comme ouvertes');
+  openDoors.setAttribute('aria-pressed', 'false');
 
   const setListener = barButton('Point d’écoute', 'robot', () => setPlacement(!placingListener, undefined, false, true));
   const clearListener = barButton('Retirer le point', 'close', () => {
@@ -680,7 +698,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   dock.replaceChildren(
     el('div', { className: 'sound-bar' }, kindBar,
       el('div', { className: 'sound-plan-actions', role: 'group', ariaLabel: 'Outils du plan sonore' },
-        moveSpeaker, editSource, setReach, showZones, setListener, clearListener)),
+        moveSpeaker, editSource, setReach, showZones, openDoors, setListener, clearListener)),
     placement, map, recipe, coverage);
   // Left panel of the Lab: the sources shown, the library and the points to add, one tab each.
   const tabs = [
@@ -856,7 +874,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       pasteSettings.disabled = !active || !copiedSettings;
       clearListener.hidden = !listener;
       listenerTools.hidden = !listener;
-      previewDoorsField.hidden = !listener || !barriers.some(entity => entity.mechanism?.type === 'door');
+      openDoors.hidden = !barriers.some(entity => entity.mechanism?.type === 'door');
       inspectCoverage.hidden = !listener;
       pathInfo.hidden = !listener || !active;
       if (listener && active) {
@@ -977,7 +995,12 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
           };
           acoustics.append(field(label, input));
         }
-        inspector.append(acoustics);
+        // What the walls do to it, in words: the same thing the zones of the plan show.
+        inspector.append(el('p', { className: 'sound-source-type' }, transmission.wall <= 0
+          ? 'Les murs et les portes fermées l’arrêtent : il faut être dans la pièce pour l’entendre.'
+          : transmission.wall >= 1
+            ? 'Les murs le laissent passer en entier, sans l’assourdir.'
+            : `À travers un mur ou une porte fermée : ${Math.round(transmission.wall * 100)} % du volume, assourdi${active.soundReach === undefined ? '.' : ' (zone en pointillés sur le plan).'}`), acoustics);
         if (active.mechanism?.type === 'speaker') {
           const mechanism = active.mechanism;
           const purpose = keyed(el('select', {},
@@ -1020,7 +1043,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
             inspector.append(glyphButton('Écouter la mélodie', 'sound', () => {
               const cue = resolveCue('chime', active.soundCues?.chime);
               if (cue) listen(cue, undefined, active);
-              if (player.tune(mechanism.tones, gainFromListener(active) * level.valueAsNumber / 100)) {
+              if (player.tune(mechanism.tones, gainFromListener(active) * level.valueAsNumber / 100, muffledAtListener(active))) {
                 stop.disabled = false;
                 status.textContent = 'Préécoute · Mélodie';
               }
@@ -1085,26 +1108,19 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       triggerArea.textContent = 'Zone de déclenchement';
     }
     const nextRingSources = allZones ? room.entities : undefined;
-    if (ringSources !== nextRingSources || ringSelection !== selected || ringStorey !== storey) {
+    if (ringSources !== nextRingSources || ringSelection !== selected || ringStorey !== storey || ringRoom !== room || ringDoors !== doorsOpen) {
       ringSources = nextRingSources;
       ringSelection = selected;
       ringStorey = storey;
-      ringControls = (nextRingSources ?? (selected ? [selected] : []))
-        .filter(entity => entity.soundReach !== undefined && floorOf(room, entity) === storey)
-        .map(entity => {
-          const ring = el('span', { className: 'sound-zone' });
-          ring.dataset.kind = kindOf(entity);
-          ring.toggleAttribute('data-selected', entity.id === selected?.id);
-          return { entity, ring };
-        });
-      zones.replaceChildren(...ringControls.map(({ ring }) => ring));
+      ringRoom = room;
+      ringDoors = doorsOpen;
+      const floor = floorLevel(room);
+      reach.set((nextRingSources ?? (selected ? [selected] : [])).flatMap(entity => {
+        const zone = floorOf(room, entity) === storey ? audibleZone(entity, floor, barriers, isPreviewDoorOpen) : undefined;
+        return zone ? [{ id: entity.id, kind: kindOf(entity), selected: entity.id === selected?.id, zone }] : [];
+      }));
     }
-    for (const { entity, ring } of ringControls) {
-      const [x, y] = toScreen(projection, viewport, entity.position[0], entity.position[2]);
-      const radius = entity.soundReach! * projection.scale;
-      ring.hidden = x + radius < 0 || y + radius < 0 || x - radius > viewport.width || y - radius > viewport.height;
-      if (!ring.hidden) Object.assign(ring.style, { left: `${x}px`, top: `${y}px`, width: `${2 * radius}px`, height: `${2 * radius}px` });
-    }
+    reach.place(projection, viewport);
     if (drawnEntries !== entries || pinStorey !== storey) {
       drawnEntries = entries;
       pinStorey = storey;
@@ -1138,11 +1154,35 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     }
   }
 
+  /** The floor the robot stands on, on the storey shown (its starting height in a level without a plan). */
+  function floorLevel(room: Room) {
+    return room.floorPlan ? storeyElevation(room.floorPlan, storey) : room.spawn[1];
+  }
+
+  /** The zone of the reach being drawn, or of the speaker being moved: redone only when it changes. */
+  function drawDraftZone() {
+    const room = editor.document;
+    const source = room && moving ? room.entities.find(entity => entity.id === moving) : undefined;
+    const point = measuring ? undefined : speakerPoint;
+    const range = measuring ? draftReach : source?.soundReach;
+    if (!room || !source || range === undefined || (!measuring && !point)) {
+      if (draftKey) reach.draft(undefined);
+      draftKey = '';
+      return;
+    }
+    const position = point ? speakerPosition(room, source, point[0], point[1], true) : source.position;
+    const key = `${source.id}|${range}|${position.join()}|${doorsOpen}|${storey}`;
+    if (key === draftKey) return;
+    draftKey = key;
+    reach.draft(audibleZone(source, floorLevel(room), barriers, isPreviewDoorOpen, range, position), kindOf(source));
+  }
+
   function measuredSource() {
     return measuring ? editor.document?.entities.find(entity => entity.id === moving) : undefined;
   }
 
   function updateReachPreview() {
+    drawDraftZone();
     const source = measuredSource();
     reachPreview.hidden = !source || !view;
     reachReadout.hidden = reachPreview.hidden;
@@ -1182,6 +1222,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   }
 
   function drawSpeakerPreview() {
+    drawDraftZone();
     const room = editor.document;
     const selected = editor.selection;
     const source = moving ? (selected?.id === moving ? selected : room?.entities.find(entity => entity.id === moving)) : undefined;

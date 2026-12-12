@@ -143,14 +143,19 @@
 .sound-recipe form { display: grid; gap: 10px; }
 .sound-recipe label, .sound-recipe-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .sound-zones { position: absolute; inset: 0; pointer-events: none; }
-.sound-zone {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  border: 1px dashed var(--kind, #75c4d2);
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--kind, #75c4d2) 8%, transparent);
-}
-.sound-zone[data-selected] { border-width: 2px; border-style: solid; background: color-mix(in srgb, var(--kind, #75c4d2) 15%, transparent); }
+/* Where a source is heard (lot SO-U9): a full zone where its sound arrives directly, a paler dashed
+   one where it still arrives through walls, muffled. In the colour of the type of the source. */
+.sound-reach-layer { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sound-reach path { vector-effect: non-scaling-stroke; stroke: var(--kind, #75c4d2); stroke-width: 1; stroke-linejoin: round; }
+.sound-reach-direct { fill: color-mix(in srgb, var(--kind, #75c4d2) 11%, transparent); }
+.sound-reach-muffled { fill: color-mix(in srgb, var(--kind, #75c4d2) 5%, transparent); stroke-dasharray: 5 4; stroke-opacity: .75; }
+.sound-reach[data-selected] .sound-reach-direct { stroke-width: 2; fill: color-mix(in srgb, var(--kind, #75c4d2) 20%, transparent); }
+.sound-reach[data-selected] .sound-reach-muffled { stroke-width: 1.5; fill: color-mix(in srgb, var(--kind, #75c4d2) 9%, transparent); }
+.sound-reach-draft path { stroke: #9ce5ee; }
+.sound-reach-draft .sound-reach-direct { stroke-width: 2; fill: #75c4d230; }
+.sound-reach-draft .sound-reach-muffled { fill: #75c4d214; }
+/* The circle of the reach being drawn or moved: a thin guide, the zones say what is heard. */
+.sound-zone { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; }
 .sound-listener-pin {
   position: absolute;
   display: grid;
@@ -169,7 +174,7 @@
 .sound-coverage-list { display: grid; gap: 4px; max-height: 55vh; overflow: auto; }
 .sound-coverage-list button { width: 100%; text-align: left; }
 .sound-coverage-list small { margin-left: auto; flex-shrink: 0; color: var(--muted); }
-.sound-zone-draft { border: 2px dashed #9ce5ee; background: #75c4d226; pointer-events: none; }
+.sound-zone-draft { border: 1px dotted #9ce5ee99; pointer-events: none; }
 /* Top left: the bottom right corner belongs to the storey and the zoom. */
 .sound-reach-readout {
   position: absolute;
@@ -183,7 +188,7 @@
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
-.sound-map[data-reach-edit] .sound-zones .sound-zone[data-selected] { visibility: hidden; }
+.sound-map[data-reach-edit] .sound-reach[data-selected] { visibility: hidden; }
 .sound-speaker-preview { border-style: dashed; color: #ffe19a; background: #392f1e; z-index: 3; }
 .sound-settings-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
 .sound-settings-actions button { padding: 4px 6px; font-size: .82rem; }

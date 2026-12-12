@@ -13,13 +13,43 @@ export const DEFAULT_SOUND_TRANSMISSION = { wall: 0.2, openDoor: 1 } as const;
 /** Walls without a `structure`: those of `createClosedRoom` (industrial finish) and of older levels (by name). */
 const LEGACY_WALL_ID = /^(?:wall(?:-|$)|(?:north|south|east|west)$)/;
 
-/** The solid pieces that stand between a source and the robot: walls, lintels and doors. */
+/**
+ * The solid pieces that stand between a source and the robot: walls, lintels and doors. A railing
+ * is drawn as a wall but lets the sound through: it is not one of them.
+ */
 export function soundBarriers(entities: Room['entities']) {
-  return entities.filter(entity => entity.solid && (
+  return entities.filter(entity => entity.solid && entity.form?.shape !== 'stair-rail' && (
     entity.structure === 'wall' || entity.structure === 'lintel' || entity.structure === 'door' ||
     entity.mechanism?.type === 'door' ||
     (entity.structure === undefined && (entity.finish === 'industrial-wall' || LEGACY_WALL_ID.test(entity.id)))
   ));
+}
+
+/**
+ * Among the pieces of a decor made of several boxes, only those as tall as a wall hold the sound
+ * back: it goes over a guard, a skirting or a duct on the floor.
+ */
+const WALL_PIECE_HEIGHT = 1.5;
+
+/** Whether the path from `origin` along `direction` (its whole length) enters a box on the way. */
+const enters = (hit: number | undefined) => hit !== undefined && hit > 1e-6 && hit < 1 - 1e-6;
+
+/**
+ * Whether the path goes through `barrier`: through its box, or, for a decor made of several pieces
+ * (the walls of a stairwell, the guards of a storey), through one that is a wall and not just
+ * through their common box.
+ */
+function crosses(origin: Point, direction: Point, barrier: Entity) {
+  const { position, size, colliders } = barrier;
+  const hit = barrier.angle ? rayTurnedBox(origin, direction, barrier) : rayBox(origin, direction, position, size);
+  if (!colliders || barrier.angle) return enters(hit);
+  // The source may sit inside the common box (a speaker in a stairwell): only the pieces tell.
+  return hit !== undefined && hit < 1 - 1e-6 && colliders.some(({ min, max }) => {
+    if ((max[1] - min[1]) * size[1] < WALL_PIECE_HEIGHT) return false;
+    const centre = position.map((value, axis) => value + ((min[axis]! + max[axis]!) / 2 - 0.5) * size[axis]!) as Point;
+    const extent = size.map((value, axis) => (max[axis]! - min[axis]!) * value) as Point;
+    return enters(rayBox(origin, direction, centre, extent));
+  });
 }
 
 /**
@@ -39,8 +69,7 @@ export function spatialSoundGain(
   const openDoor = source.soundTransmission?.openDoor ?? DEFAULT_SOUND_TRANSMISSION.openDoor;
   for (const barrier of barriers) {
     if (source.id === barrier.id) continue;
-    const hit = barrier.angle ? rayTurnedBox(position, direction, barrier) : rayBox(position, direction, barrier.position, barrier.size);
-    if (hit === undefined || hit <= 1e-6 || hit >= 1 - 1e-6) continue;
+    if (!crosses(position, direction, barrier)) continue;
     const open = barrier.mechanism?.type === 'door' && isOpen(barrier);
     const transmission = open ? openDoor : wall;
     onBarrier?.(barrier, transmission, open);
@@ -48,4 +77,17 @@ export function spatialSoundGain(
     if (gain === 0) return 0;
   }
   return gain;
+}
+
+/**
+ * How the sound of `source` reaches `listener`: its loudness, and whether it comes muffled, through
+ * a wall or a closed door that holds part of it back (a barrier that lets everything through does
+ * not muffle). Once per trigger, as `spatialSoundGain`.
+ */
+export function soundPath(source: Entity, listener: Point, barriers: readonly Entity[], isOpen: (door: Entity) => boolean, position = source.position) {
+  let muffled = false;
+  const gain = spatialSoundGain(source, listener, barriers, isOpen, position, (_barrier, transmission) => {
+    if (transmission < 1) muffled = true;
+  });
+  return { gain, muffled: muffled && gain > 0 };
 }
