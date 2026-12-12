@@ -3,6 +3,8 @@ import { animationCues, robotCommandSchema, type RobotCommand } from './animatio
 import { easings } from './animation/easing';
 import { propertyIds, type PropertyId } from './animation/properties';
 import { capabilityIds, capabilityOps } from './level-settings';
+import { artworkIds } from './surface-materials';
+import { ZIA_LIMITS, ziaIntents, ziaMoods } from './zia';
 
 /**
  * Reactions of a room (schema v33, docs/45, ADR 0078): what the author writes in the atelier
@@ -281,6 +283,19 @@ const simpleSteps = [
    * repaired, switched off or back on, installed as its floppy would. Never past the level's `off`.
    */
   step({ do: z.literal('capability'), capability: z.enum(capabilityIds), op: z.enum(capabilityOps) }),
+  /**
+   * « ZIA écrit » (lots Z-3 to Z-7, docs/72 § 7): a message of ZIA, its text or one of her generic
+   * lines (`say`, drawn in her mood's tone), her mood (alone: she only changes mood), up to four
+   * answers (each sends a message to the reactions), a picture of the game. Where R-01 has her
+   * network she opens her notification; without it she speaks through the nearest speaker.
+   */
+  step({
+    do: z.literal('zia'), text: z.optional(text(1, 200)), say: z.optional(z.enum(ziaIntents)), mood: z.optional(z.enum(ziaMoods)),
+    choices: z.optional(list(z.strictObject({ label: text(1, 40), send: id }), 1, ZIA_LIMITS.choices)),
+    image: z.optional(z.enum(artworkIds)),
+  }),
+  /** Her network everywhere (0 to 3), or back to each room's own (`rooms`): a breakdown, a repair (Z-4). */
+  step({ do: z.literal('zia-network'), value: z.union([int(0, 3), z.literal('rooms')]) }),
 ] as const;
 
 /** Lists inside lists, three levels at most (the schema is written out level by level). */

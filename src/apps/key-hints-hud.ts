@@ -28,6 +28,8 @@ export interface KeyHintSource {
   readonly can: (capability: 'camera' | 'zoom' | 'projector' | 'lamp' | 'gripper' | 'notebook') => boolean;
   /** A photo to project (P). */
   readonly photo: boolean;
+  /** The level uses ZIA: C opens her phone (lot Z-6). */
+  readonly zia?: boolean;
 }
 
 /** Column of a key on an AZERTY keyboard, in key widths from A (each row shifted as on the keyboard). */
@@ -57,6 +59,7 @@ export function keyHints(source: KeyHintSource): { left: KeyHint[]; right: KeyHi
   const notes: string[] = [];
   if (source.can('projector') && source.photo) notes.push('P : projeter');
   if (source.can('notebook')) notes.push('M : carnet');
+  if (source.zia) notes.push('C : téléphone de ZIA');
   if (source.can('lamp')) notes.push('F maintenu : boost');
   if (source.can('zoom')) notes.push('+ − ou molette : zoom (curseur à droite)');
   return { left, right, notes };

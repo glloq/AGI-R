@@ -1151,6 +1151,16 @@ export function mountFloorPlan(host: HTMLElement, actions: {
         if (!next.skirting) delete next.skirting;
         return next;
       });
+      // ZIA's network in the room (lot Z-4): good by default; the icon of the player's corner shows it.
+      const network = el('select', { ariaLabel: 'Réseau de ZIA dans la pièce', title: 'Qualité du réseau de ZIA dans la pièce : bon, moyen (lettres lentes), faible (pas de réponse), coupé (ZIA ne parle que par un haut-parleur)' });
+      network.dataset.planRoomZia = '';
+      network.append(new Option('Bon (par défaut)', ''), new Option('Moyen', '2'), new Option('Faible', '1'), new Option('Coupé', '0'));
+      network.value = chosenRoom.ziaNetwork === undefined || chosenRoom.ziaNetwork === 3 ? '' : String(chosenRoom.ziaNetwork);
+      network.onchange = () => updateRoom(item => {
+        const next = { ...item, ziaNetwork: network.value === '' ? undefined : Number(network.value) };
+        if (next.ziaNetwork === undefined) delete next.ziaNetwork;
+        return next;
+      });
       // Floor, walls and ceiling in pictures, each among its own presets, their settings in a
       // small dialog (MS-1, MS-2, docs/78). A finish changed by hand: the room is no longer its theme.
       const picker = (side: Side) => surfacePresetPicker(side, chosenRoom[side], next => updateRoom(item => {
@@ -1205,7 +1215,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       context.append(el('span', {}, chosenRoom.label), stats,
         group('Nom', name), group('Style (sol, murs, plafond)', theme),
         group('Hauteur sous plafond', chips, el('label', { title: ceiling.title }, 'Autre (m)', ceiling, heights)),
-        group('Sol', floorPicker, raise), group('Murs', picker('walls')), group('Plafond', picker('ceiling')), group('Lumière', lit, mode), group('Plinthes', skirting), group('Ajouter, supprimer', actions));
+        group('Sol', floorPicker, raise), group('Murs', picker('walls')), group('Plafond', picker('ceiling')), group('Lumière', lit, mode), group('Plinthes', skirting), group('Réseau de ZIA', network), group('Ajouter, supprimer', actions));
     } else if (opening) {
       // Kinds and looks in pictures, as the wall allows: with a room behind, what opens; on an
       // outside wall, what stays shut (a door, a bricked doorway, a flap…).
