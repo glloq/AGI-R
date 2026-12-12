@@ -202,8 +202,10 @@ export function mountMeshPanel(section: HTMLDetailsElement, editor: Editor, coll
     const collisions: HTMLElement[] = [];
     if (settings.robot) collisions.push(check('Collision avec le robot', 'Décoché : le robot le traverse et ne monte pas dessus.', entities, entity => entity.solid && entity.mesh?.robot !== false,
       on => apply(entity => (entity.solid ? withMesh(entity, { robot: on ? undefined : false }) : undefined), 'Collision avec le robot'), 'robot'));
-    if (settings.camera) collisions.push(check('Collision avec la caméra', 'Décoché : la caméra passe au travers au lieu de se rapprocher.', entities, entity => entity.solid && entity.mesh?.camera !== false,
-      on => apply(entity => (entity.solid ? withMesh(entity, { camera: on ? undefined : false }) : undefined), 'Collision avec la caméra'), 'camera'));
+    // A ramp or stairs keeps the camera out of the volume under it (greg 2026-12-11), solid or not.
+    const blocks = (entity: Entity) => entity.solid || entity.shape === 'ramp' || entity.shape === 'stairs';
+    if (settings.camera) collisions.push(check('Collision avec la caméra', 'Décoché : la caméra passe au travers au lieu de se rapprocher.', entities, entity => blocks(entity) && entity.mesh?.camera !== false,
+      on => apply(entity => (blocks(entity) ? withMesh(entity, { camera: on ? undefined : false }) : undefined), 'Collision avec la caméra'), 'camera'));
     if (collisions.length) nodes.push(el('fieldset', { className: 'mesh-group' }, el('legend', {}, 'Collisions'), ...collisions));
 
     // Interaction and handling by the robot.
