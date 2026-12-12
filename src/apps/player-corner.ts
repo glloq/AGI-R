@@ -55,7 +55,8 @@ export function mountPlayerCorner(host: HTMLElement, source: () => CornerSource,
     element.addEventListener('pointerdown', event => event.preventDefault());
     return element;
   };
-  // Battery: a gauge and its percent; hidden in a room without battery.
+  // Battery: a small gauge, no percent (greg 2026-12-12: as small as can be; the percent is in its
+  // label, its tooltip and its detail), a flash while charging; hidden in a room without battery.
   const battery = button('player-battery', 'Batterie');
   battery.dataset.batteryButton = '';
   battery.hidden = true;
@@ -166,7 +167,7 @@ export function mountPlayerCorner(host: HTMLElement, source: () => CornerSource,
           battery.dataset.level = value <= 10 ? 'critical' : value <= 30 ? 'low' : 'ok';
           battery.dataset.charging = String(charging);
           fill.style.width = `${value}%`;
-          percent.textContent = `${charging ? '⚡' : ''}${value} %`;
+          percent.textContent = charging ? '⚡' : '';
           battery.setAttribute('aria-label', `Batterie ${value} %${charging ? ', en charge' : ''}`);
           battery.title = `Batterie ${value} %${charging ? ' · en charge' : ''}`;
         } else close();

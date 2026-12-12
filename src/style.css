@@ -1452,6 +1452,8 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .player-corner > button[hidden] { display: none; }
 .player-corner > button:hover, .player-corner > button[aria-expanded="true"] { box-shadow: inset 0 0 0 1px rgba(255, 179, 71, .7); color: var(--cap-active); }
 .player-gear { width: 40px; justify-content: center; padding: 0 !important; }
+.player-battery { padding: 0 8px !important; gap: 2px !important; }
+.player-battery > span:not(.player-battery-gauge):empty { display: none; }
 .player-gear svg { width: 22px; height: 22px; }
 .player-battery-gauge { position: relative; width: 24px; height: 12px; border: 2px solid currentColor; border-radius: 3px; }
 .player-battery-gauge::after { content: ""; position: absolute; right: -5px; top: 2px; width: 3px; height: 4px; background: currentColor; border-radius: 0 1px 1px 0; }

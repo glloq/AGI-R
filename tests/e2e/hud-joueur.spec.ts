@@ -7,7 +7,9 @@ test('HUD joueur (HJ-2) : batterie et engrenage en haut à droite, qualité en 3
   await openTestRoom(page, room, { start: 'sandbox' });
   const battery = page.locator('[data-battery-button]');
   await expect(battery).toBeVisible();
-  await expect(battery).toHaveText(/100 %/);
+  await expect(battery).toHaveAttribute('aria-label', /100 %/);
+  // As small as can be (greg 2026-12-12): no percent written on it.
+  await expect(battery).not.toHaveText(/%/);
   await expect(battery).toHaveAttribute('data-level', 'ok');
   // The percent is no longer in the status line.
   await expect(page.locator('[data-status]')).not.toContainText('Batterie');
