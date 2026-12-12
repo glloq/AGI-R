@@ -54,7 +54,7 @@ export const catalogFamilies: readonly CatalogFamily[] = [
       { id: 'boutons', label: 'Boutons et interrupteurs', items: [group('switch', 'kit:wall-switch', 'kit:emergency-stop'), group('timed-button', 'kit:wall-button', 'kit:door-opener'), 'counter', 'step-button', 'selector'] },
       { id: 'leviers', label: 'Leviers et manivelles', items: ['lever', group('crank', 'kit:padlock-dial'), 'gear', 'kit:padlock-body'] },
       { id: 'claviers', label: 'Claviers, terminaux et consoles', items: [group('terminal', 'kit:digicode'), group('keypad', 'kit:keypad'), 'ai-console'] },
-      { id: 'sol', label: 'Plaques, zones et blocs', items: ['plate', 'weight-plate', 'zone', 'pit', 'checkpoint', 'push-block', 'lift', 'conveyor'] },
+      { id: 'sol', label: 'Plaques, zones et blocs', items: ['plate', 'weight-plate', 'zone', 'pit', 'checkpoint', 'push-block', 'lift', 'conveyor', 'floor-belt'] },
       { id: 'capsule', label: 'Départ et recharge de R-01', items: ['capsule', 'capsule-station', 'kit:capsule-crate'] },
       { id: 'capteurs', label: 'Caméras et capteurs', items: ['security-camera', 'kit:camera-bracket', 'facing-sensor', 'kit:badge-reader'] },
       { id: 'annonces', label: 'Haut-parleurs', items: [group('speaker', 'kit:pa-horn', 'kit:ceiling-speaker', 'kit:intercom')] },
@@ -159,7 +159,7 @@ export const catalogFamilies: readonly CatalogFamily[] = [
       { id: 'portes', label: 'Portes prêtes', items: [...prefab('door-office', 'door-double', 'door-auto-glass', 'door-barn', 'door-cell', 'door-vault', 'door-bulkhead', 'door-rollup', 'door-fire', 'door-gate', 'door-cold-room', 'door-airlock', 'door-elevator', 'door-portcullis', 'barrier-gate', 'door-drawbridge', 'hatch-tilt', 'gate', 'robot-flap', 'vent-passage', 'low-passage')] },
       { id: 'enigmes', label: 'Énigmes de porte', items: [...prefab('door-key', 'key-lock', 'code-safe', 'model-safe', 'combination-padlock', 'door-fuse', 'door-pattern', 'door-crate', 'weighted-gate', 'transmission', 'door-photocell', 'door-scanner', 'camera-corridor', 'camera-breaker', 'printer-code', 'intercom-code', 'pa-tune', 'speaker-order', 'console')] },
       { id: 'optique', label: 'Optique et indices visuels', items: [...prefab('filter', 'photo-lock', 'moire', 'cipher', 'uv-clue')] },
-      { id: 'divers', label: 'Ateliers et parcours', items: [...prefab('robot-arm-cell', 'bench', 'ramp')] },
+      { id: 'divers', label: 'Ateliers et parcours', items: [...prefab('robot-arm-cell', 'bench', 'ramp', 'springboard', 'slide')] },
     ],
   },
 ];
