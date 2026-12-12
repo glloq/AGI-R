@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { inRoom, ROOM_LIGHT_TINTS, roomRects } from '../content/room-rects';
+import { inRoom, roomRects, roomTint } from '../content/room-rects';
 import type { Entity, FloorPlan } from '../content/room';
 import { patchShader } from './shader-patch';
 import type { FaceTest } from './subdivide';
@@ -164,7 +164,7 @@ export function ductSpills(plan: Pick<FloorPlan, 'rooms'>, entities: readonly Pi
 /** The ambience of each room of a plan, as `darkTints` gives it (white: unchanged). */
 function roomTints(plan: Pick<FloorPlan, 'rooms'>, dark: readonly boolean[]) {
   return plan.rooms.map((room, index): readonly [number, number, number] =>
-    room.light ? ROOM_LIGHT_TINTS[room.light] : dark[index] ? [DARK_PART, DARK_PART, DARK_PART] : [1, 1, 1]);
+    roomTint(room) ?? (dark[index] ? [DARK_PART, DARK_PART, DARK_PART] : [1, 1, 1]));
 }
 const luma = (tint: readonly number[]) => 0.2126 * tint[0]! + 0.7152 * tint[1]! + 0.0722 * tint[2]!;
 
@@ -199,7 +199,7 @@ export function spills(plan: Pick<FloorPlan, 'rooms' | 'doors'>, dark: readonly 
 
 /** The rooms whose ambience is changed: the dark ones, and those given a light mode (EX-1). */
 const tinted = (plan: Pick<FloorPlan, 'rooms'>, dark: readonly boolean[]) =>
-  plan.rooms.flatMap((room, index) => dark[index] || room.light ? roomRects(room).map(item => ({ item, room })) : []).slice(0, MAX_DARK_RECTS);
+  plan.rooms.flatMap((room, index) => dark[index] || roomTint(room) ? roomRects(room).map(item => ({ item, room })) : []).slice(0, MAX_DARK_RECTS);
 
 /** The rectangles of the dark rooms of a plan, as centre and half size on the ground (x, z, hx, hz), flat; each storey moved by `fold`. */
 export function darkRects(plan: Pick<FloorPlan, 'rooms'>, dark: readonly boolean[] = [], fold: StoreyFold = FLAT) {
@@ -211,7 +211,7 @@ export function darkRects(plan: Pick<FloorPlan, 'rooms'>, dark: readonly boolean
  * the tint of the room's light mode (EX-1), else `DARK_PART` (a dark room without a mode).
  */
 export function darkTints(plan: Pick<FloorPlan, 'rooms'>, dark: readonly boolean[] = []) {
-  return tinted(plan, dark).flatMap(({ room }) => room.light ? [...ROOM_LIGHT_TINTS[room.light]] : [DARK_PART, DARK_PART, DARK_PART]);
+  return tinted(plan, dark).flatMap(({ room }) => [...(roomTint(room) ?? [DARK_PART, DARK_PART, DARK_PART])]);
 }
 
 /**

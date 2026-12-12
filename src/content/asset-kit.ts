@@ -149,6 +149,7 @@ export const kitColors: Readonly<Record<string, string>> = {
   'security-camera': '#e8eef0', 'camera-bracket': '#8d979e', 'pa-horn': '#d9dde0', 'wall-speaker': '#2c343a', 'ceiling-speaker': '#e8eef0',
   'round-column': '#c9c4b8', 'plinth-column': '#d8d2c4', 'octagonal-column': '#b9b4aa', 'capsule-crate': '#d8d2bf',
   'pendant-cone': '#2f4f5f', 'pendant-globe': '#e8eef0', 'led-panel': '#e3e6e2', 'twin-tube': '#e3e6e2', 'cage-lamp': '#3a4148',
+  'neon-tube': '#e3e6e2', downlight: '#d9dde0', 'pendant-dish': '#2f5a4a', 'pendant-batten': '#3a4148',
 };
 
 /**
@@ -713,6 +714,11 @@ export const kitAssetRules = {
   'led-panel': { mechanisms: ['light'] },
   'twin-tube': { mechanisms: ['light'] },
   'cage-lamp': { mechanisms: ['light'] },
+  // Lot MS-3 (docs/78): four more ceiling lamps of the plan's presets.
+  'neon-tube': { mechanisms: ['light'] },
+  downlight: { mechanisms: ['light'] },
+  'pendant-dish': { mechanisms: ['light'] },
+  'pendant-batten': { mechanisms: ['light'] },
   'round-column': DECOR,
   'plinth-column': DECOR,
   'octagonal-column': DECOR,
@@ -920,6 +926,7 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   'security-camera': 'gloss', 'camera-bracket': 'paint', 'pa-horn': 'paint', 'wall-speaker': 'matte', 'ceiling-speaker': 'paint',
   'round-column': 'matte', 'plinth-column': 'matte', 'octagonal-column': 'matte', 'capsule-crate': 'paint',
   'pendant-cone': 'paint', 'pendant-globe': 'gloss', 'led-panel': 'matte', 'twin-tube': 'matte', 'cage-lamp': 'paint',
+  'neon-tube': 'matte', downlight: 'matte', 'pendant-dish': 'gloss', 'pendant-batten': 'paint',
 };
 
 export function kitFinish(asset: KitAssetId): KitFinish {

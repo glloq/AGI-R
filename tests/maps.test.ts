@@ -383,8 +383,8 @@ describe('Complexe, carte crash test (étages, conduits, ZIA, tracés)', () => {
     // The dark room's door opens by itself (answer 320 of greg: 150 elements a storey), the green one is an arch.
     expect(plan.doors.find(door => door.id === 'porte-sombre')).toMatchObject({ x: -9, kind: 'sliding', auto: true });
     expect(plan.doors.find(door => door.id === 'passage-verte')).toMatchObject({ x: -9, kind: 'arch' });
-    // A green lamp in the green room, none in the dark one.
-    const lamps = room.entities.filter(entity => entity.id.startsWith('plan-lamp-'));
+    // Green lamps in the green room (hanging shades of its preset, MS-3), none in the dark one.
+    const lamps = room.entities.filter(entity => /^plan-(lamp|light)-/.test(entity.id));
     expect(lamps.find(entity => entity.position[0] < -9 && entity.position[2] > 0.5)?.color).toBe('#5dff8a');
     expect(lamps.some(entity => entity.position[0] < -9 && entity.position[2] < 0.5)).toBe(false);
     // Every duct of the ground storey without light; the tank's stairwell on belts that start as R-01 comes near.

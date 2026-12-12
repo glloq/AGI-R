@@ -703,7 +703,11 @@ const planFinish = z.strictObject({
 /** Shapes of the pillars of a floor plan (`square` when absent). */
 export const PILLAR_SHAPES = ['square', 'round', 'base', 'octagon', 'steel', 'industrial'] as const;
 /** Looks of a ceiling lamp of a floor plan (ADR 0085): a kit lamp each. */
-export const LAMP_LOOKS = ['ceiling', 'bulb', 'strip', 'cone', 'globe', 'panel', 'tubes', 'cage'] as const;
+export const LAMP_LOOKS = ['ceiling', 'bulb', 'strip', 'cone', 'globe', 'panel', 'tubes', 'cage', 'tube', 'downlight', 'dish', 'batten'] as const;
+/** Kinds of ceiling lighting of a room (lot MS-3, docs/78). */
+export const FIXTURE_KINDS = ['none', 'ceiling', 'pendant', 'glow'] as const;
+/** Layouts of a room's ceiling lamps (MS-3): a grid, one line along the room, two rows along its long walls. */
+export const FIXTURE_LAYOUTS = ['grid', 'line', 'edges'] as const;
 /** Looks of a floor plan's door leaf or flap (ADR 0084); without one, a plain panel (or the robot flap). */
 export const DOOR_LOOKS = ['wood', 'office', 'glass', 'fire', 'industrial', 'bulkhead', 'airlock', 'rollup', 'bars', 'cold', 'barn', 'elevator', 'bricked', 'flap', 'vent', 'hatch'] as const;
 
@@ -754,6 +758,23 @@ export const floorPlanSchema = z.strictObject({
      * own mat rising up the wall under a thin profile (`cove`). Absent: none.
      */
     skirting: z.optional(z.enum(['painted', 'wood', 'cove'])),
+    /**
+     * Ceiling lighting of the room by preset (lot MS-3, optional field: no new version, docs/78), in place of `lights`:
+     * `none`, ceiling fittings (`ceiling`), hanging lamps (`pendant`) or the whole ceiling as a
+     * LED panel (`glow`: no lamp, the ceiling glows and the room's ambience rises a notch).
+     * `look` (absent: the room's light mode's or theme's), `density` (m² per lamp), `layout`,
+     * `margin` (m from the walls; absent: centred in equal cells), `drop` (m a pendant hangs),
+     * `across` (long lamps across the room instead of along it). Absent: `lights` as before.
+     */
+    fixtures: z.optional(z.strictObject({
+      kind: z.enum(FIXTURE_KINDS),
+      look: z.optional(z.enum(LAMP_LOOKS)),
+      density: z.optional(num(4, 25)),
+      layout: z.optional(z.enum(FIXTURE_LAYOUTS)),
+      margin: z.optional(num(0.3, 2)),
+      drop: z.optional(num(0.2, 1.2)),
+      across: z.optional(z.boolean()),
+    })),
   })).check(z.maxLength(32)), // a storey just added is empty (greg 2026-12-10) ; `checkFloorPlan` asks for a room
   /**
    * Pillars from floor to ceiling (centre, side or diameter in metres). `shape` (v36): `square`
