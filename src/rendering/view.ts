@@ -122,6 +122,8 @@ export class View {
   private readonly batteryFill = new T.Mesh();
   private readonly ownedBattery: { dispose(): void }[] = [];
   private readonly kit: KitLibrary;
+  /** The surfaces of walls, floors and ceilings (shared with the kit): their relief follows the look (MS-5). */
+  private readonly surfaces: SurfaceLibrary;
   /** View-owned copies of resources shared with later sessions (robot template, kit pack). */
   private readonly lease = new ResourceLease();
   /** Entities that can move, rotate, vanish or light up; static props live in merged batches. */
@@ -396,7 +398,7 @@ export class View {
     this.camera.layers.enable(OPTIC_LAYER);
     // Imported textures arrive after the first frame: a loaded image asks for one more frame.
     let importedTextures = 0;
-    this.kit = new KitLibrary(new SurfaceLibrary(textures, 256, () => {
+    this.kit = new KitLibrary(this.surfaces = new SurfaceLibrary(textures, 256, () => {
       // The canvas goes to the next view once this one is disposed.
       if (this.disposed) return;
       this.changes++;
@@ -1375,6 +1377,10 @@ export class View {
    * per frame: changing which lights cast recompiles the shaders once.
    */
   private applyShadowPlan() {
+    // Relief of the surfaces (MS-5) in Normal and Qualité, flat in Éco. The editor's work light
+    // keeps it: only the materials that ask for relief pay for it, and the author sees what he set.
+    this.surfaces.setRelief(fullLook(this.profile));
+    this.renderer.domElement.dataset.surfaceRelief = this.surfaces.relief ? 'on' : 'off';
     // The editor keeps every object apart, uncut: its lamps stay computed per pixel.
     this.shadowPlan = this.roomLights.setBudget(this.lookProfile, this.sunOn, lampShadowRule(this.lighting, this.engine, this.darkPlan), !this.editable);
     if (this.staticMeshes.length && this.staticCut !== this.cutsStatics) {

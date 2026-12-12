@@ -699,6 +699,8 @@ const planFinish = z.strictObject({
   scale: z.optional(num(0.05, 20)),
   rotation: z.optional(z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)])),
   roughness: z.optional(num(0, 1)), metalness: z.optional(num(0, 1)), emission: z.optional(num(0, 2)),
+  /** Relief drawn from the painted pattern itself (MS-5, 0 flat … 1 deep; Normal and Qualité only). */
+  relief: z.optional(num(0, 1)),
 });
 
 /**
@@ -1191,11 +1193,14 @@ export const roomDocumentSchema = z.strictObject({
       /** Pattern rotation (degrees), surface roughness (0 glossy..1 matte), light emission (0..2). */
       rotation: z.optional(z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)])),
       roughness: z.optional(num(0, 1)), emission: z.optional(num(0, 2)), metalness: z.optional(num(0, 1)),
+      /** Relief drawn from the pattern (MS-5, 0..1): an optional field, no new version (docs/80). */
+      relief: z.optional(num(0, 1)),
       uv: z.optional(uvPlacement),
       faces: z.optional(z.partialRecord(z.enum(faces), z.strictObject({
         material: surfaceId, tint: z.optional(color), scale: z.optional(num(0.05, 20)),
         rotation: z.optional(z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)])),
         roughness: z.optional(num(0, 1)), emission: z.optional(num(0, 2)), metalness: z.optional(num(0, 1)),
+        relief: z.optional(num(0, 1)),
         uv: z.optional(uvPlacement),
       }))),
     })),

@@ -129,7 +129,7 @@ export function openSurfaceFinish(use: SurfaceUse, start: PlanFinish, change: (n
   drawTurns();
 
   // Finish: roughness, reflection (stored as `metalness`), emission.
-  const slider = (key: 'roughness' | 'metalness' | 'emission', label: string, max: number, fallback: number, title: string) => {
+  const slider = (key: 'roughness' | 'metalness' | 'emission' | 'relief', label: string, max: number, fallback: number, title: string) => {
     const input = el('input', { type: 'range', min: '0', max: String(max), step: '0.05', value: String(finish[key] ?? fallback), ariaLabel: label, title });
     input.dataset.finishSlider = key;
     const shown = el('output', {}, Number(input.value).toFixed(2));
@@ -151,7 +151,7 @@ export function openSurfaceFinish(use: SurfaceUse, start: PlanFinish, change: (n
   const reset = el('button', { type: 'button', title: 'Teinte, motif et finition du preset' }, 'Valeurs du preset');
   reset.dataset.finishReset = '';
   reset.onclick = () => {
-    send({}, ['tint', 'scale', 'rotation', 'roughness', 'metalness', 'emission']);
+    send({}, ['tint', 'scale', 'rotation', 'roughness', 'metalness', 'emission', 'relief']);
     close();
     openSurfaceFinish(use, finish, change, room);
   };
@@ -166,6 +166,10 @@ export function openSurfaceFinish(use: SurfaceUse, start: PlanFinish, change: (n
       slider('roughness', 'Rugosité', 1, defaults.roughness, '0 : lisse et brillant, 1 : mat'),
       slider('metalness', 'Réflexion', 1, defaults.metalness, 'Reflets de la pièce sur la surface (ancien réglage « Métal »)'),
       slider('emission', 'Émission', 2, 0, 'La surface brille de sa propre couleur, sans éclairer la pièce')),
+    // Relief (MS-5), its own block: drawn from the pattern itself, in Normal and Qualité only.
+    block('Relief',
+      slider('relief', 'Profondeur', 1, 0, 'Le motif peint prend du relief à la lumière (joints, planches, pastilles) ; plat en Éco'),
+      el('p', { className: 'hint' }, 'Visible en Normal et Qualité ; plat en Éco. Aucune image en plus.')),
     note,
     el('div', { className: 'surface-finish-actions' }, reset, done));
   const palette = room ? levelPaletteFields(dialog, room) : undefined;
