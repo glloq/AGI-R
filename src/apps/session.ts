@@ -1860,6 +1860,11 @@ export function startSession(
       get animationStats() { return view.animationStats; },
       /** Roots of the scene census of the Resource Monitor (docs/51), read on demand only. */
       censusRoots: () => view.censusRoots(),
+      /**
+       * Moves when what the view draws may have changed without a new document (surfaces, models
+       * and textures that arrive after the build): the census is taken again, not kept stale.
+       */
+      censusContent: () => `${view.revision}|${view.renderer.info.memory.textures}|${view.renderer.info.memory.geometries}`,
       censusOf: (entities: readonly Entity[]) => view.censusOf(entities),
       /** Lot C2: cut away the walls and ceiling between the camera and its focus (true by default). */
       cutawayOn: (on: boolean) => view.setCutaway(on),

@@ -153,6 +153,7 @@ test('piège : la plateforme s’effondre ou tombe sur signal, un trou noir se p
   await expect(trap).toHaveAttribute('data-platform-trap', 'none');
   // No button, lever or plate in this room: « Sur signal » says what to place first.
   await expect(trap.locator('[data-platform-trap-kind="signal"]')).toBeDisabled();
+  await expect(trap.locator('[data-platform-trap-kind="appear"]')).toBeDisabled();
   await trap.locator('[data-platform-trap-kind="collapse"]').click();
   await expect(trap).toHaveAttribute('data-platform-trap', 'collapse');
   await expect(trap.locator('[data-trap="after"]')).toHaveValue('1');
@@ -169,4 +170,41 @@ test('piège : la plateforme s’effondre ou tombe sur signal, un trou noir se p
   await side.locator('[data-equipment-model="pit"]').click();
   await expect(canvas).toHaveAttribute('data-edit-selection', /^pit(-\d+)?$/);
   await expect(side.locator('[data-equipment-item]').last()).toContainText('Trou noir');
+  // P-3b: a checkpoint, where a fall sends R-01 once it went through it.
+  await side.locator('[data-equipment-model="checkpoint"]').click();
+  await expect(canvas).toHaveAttribute('data-edit-selection', /^checkpoint(-\d+)?$/);
+  await expect(side.locator('[data-equipment-item]').last()).toContainText('Point de reprise');
+});
+
+// Lot P-4 (greg answer 134): a springboard of 0,5 / 1 / 1,5 m, a toboggan and a floor belt in « Plateformes ».
+test('tremplin : sa carte le pose, sa fiche « Tremplin » règle 0,5 / 1 / 1,5 m ; toboggan et tapis au sol', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
+  const canvas = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.getByRole('button', { name: 'Plateformes', exact: true }).click();
+  const side = left.locator('[data-equipment-side]');
+  await side.locator('[data-equipment-model="prefab:springboard"]').click();
+  const item = side.locator('[data-equipment-item]').last();
+  await expect(item).toContainText('Lance R-01 à 1 m');
+  await expect(item).not.toContainText('Va et vient');
+  // A prefab is placed unselected: a click in the list chooses it.
+  await item.click();
+  const sheet = page.locator('.platform-spring');
+  await expect(sheet).toBeVisible();
+  await expect(sheet.locator('[data-spring-height="1"]')).toHaveAttribute('aria-pressed', 'true');
+  await sheet.locator('[data-spring-height="1.5"]').click();
+  await expect(page.locator('.platform-spring [data-spring-height="1.5"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(side.locator('[data-equipment-item]').last()).toContainText('Lance R-01 à 1,5 m');
+  // A parametric platform has the same sheet, under « Piège ».
+  await side.locator('[data-equipment-model="form:platform"]').click();
+  await expect(page.locator('[data-form-settings="platform"] .platform-spring [data-spring-height="none"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('[data-form-settings="platform"] .platform-spring [data-spring-height="0.5"]').click();
+  await expect(page.locator('[data-form-settings="platform"] .platform-spring [data-spring-height="0.5"]')).toHaveAttribute('aria-pressed', 'true');
+  // The toboggan and the belt laid on the floor.
+  await side.locator('[data-equipment-model="prefab:slide"]').click();
+  await side.locator('[data-equipment-model="floor-belt"]').click();
+  await expect(canvas).toHaveAttribute('data-edit-selection', /^floor-belt(-\d+)?$/);
+  await expect(side.locator('[data-equipment-item]').last()).toContainText('Tapis roulant au sol');
 });

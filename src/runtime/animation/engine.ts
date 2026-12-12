@@ -213,11 +213,17 @@ export class AnimationEngine {
       if (!forward) return;
       player.reverse = false;
       this.start(player);
-    } else if (player.reverse === forward) {
-      player.reverse = !forward;
-      player.mark = player.head;
-      if (player.status === 'done' && (forward ? player.head < whole : player.head > 0)) player.status = 'playing';
-      this.dirty = true;
+    } else {
+      if (player.reverse === forward) {
+        player.reverse = !forward;
+        player.mark = player.head;
+        this.dirty = true;
+      }
+      // Held at an end, or placed by `seek` (a platform that appears, lot P-3b): it goes on.
+      if ((player.status === 'done' || player.status === 'paused') && (forward ? player.head < whole : player.head > 0)) {
+        player.status = 'playing';
+        this.dirty = true;
+      }
     }
   }
 

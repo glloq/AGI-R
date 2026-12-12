@@ -1,0 +1,123 @@
+import { DUCT, ductHeight, ductLevels, type PlanDuct } from './floor-plan-ducts';
+import { storeyElevation } from './floor-plan-storeys';
+import type { FloorPlan } from './room';
+
+/*
+ * Ducts edited in the 3D view (lot CD-1, docs/81): the « Conduits » tool of the « Outils » tab moves
+ * the points of `floorPlan.ducts` where the author sees them, with the same operations as the floor
+ * plan (floor-plan-ops.ts). Pure (tested in Node): where a point's handle stands in the world, where
+ * a moved point takes its neighbours, the corner a click adds, and the outline drawn while dragging.
+ */
+
+type Vec3 = readonly [number, number, number];
+type Point = readonly [number, number];
+type Guide = { readonly points: readonly number[]; readonly color: readonly [number, number, number] };
+
+const EPS = 1e-6;
+const round = (value: number) => Math.round(value * 1000) / 1000;
+/** Lowest and highest inside floor of a point (`ducts[].levels`, 0 to 2 m). */
+export const DUCT_LEVEL_RANGE = { min: 0, max: 2 } as const;
+/** How far above a duct's roof its handles float, to be seen and grabbed over it (m). */
+export const HANDLE_LIFT = 0.12;
+
+/** `value` on a grid of `step` (none when `step` is 0). */
+export const snapTo = (value: number, step: number) => (step > 0 ? round(Math.round(value / step) * step) : round(value));
+
+/** Height of the floor of a duct's storey above the ground. */
+export const ductBase = (plan: FloorPlan, duct: Pick<PlanDuct, 'storey'>) => (duct.storey ? storeyElevation(plan, duct.storey) : 0);
+
+/** The handle of each point of a duct, in the world: over its roof at that point's height. */
+export function ductHandles(plan: FloorPlan, duct: PlanDuct, points: readonly Point[] = duct.points, levels: readonly number[] = ductLevels(duct)): Vec3[] {
+  const base = ductBase(plan, duct);
+  const top = ductHeight(duct) + DUCT.shell + HANDLE_LIFT;
+  return points.map(([x, z], index) => [x, round(base + (levels[index] ?? levels[0] ?? 0) + top), z]);
+}
+
+/** The « + » handle in the middle of each side, over its roof (at its start's height). */
+export function ductMiddles(plan: FloorPlan, duct: PlanDuct, points: readonly Point[] = duct.points, levels: readonly number[] = ductLevels(duct)): Vec3[] {
+  const handles = ductHandles(plan, duct, points, levels);
+  return handles.slice(0, -1).map((a, index) => {
+    const b = handles[index + 1]!;
+    return [round((a[0] + b[0]) / 2), a[1], round((a[2] + b[2]) / 2)];
+  });
+}
+
+/**
+ * A point of a duct moved to `to` (as `moveDuctPoint` of the plan does): its sides stay along X or
+ * Z, so the neighbour on a side along X takes the new Z, on a side along Z the new X.
+ */
+export function movedPoints(points: readonly Point[], index: number, to: Point): [number, number][] {
+  const from = points[index]!;
+  const moved = points.map(point => [point[0], point[1]] as [number, number]);
+  moved[index] = [to[0], to[1]];
+  for (const near of [index - 1, index + 1]) {
+    const point = moved[near];
+    if (!point) continue;
+    if (Math.abs(point[1] - from[1]) < EPS) point[1] = to[1];
+    else if (Math.abs(point[0] - from[0]) < EPS) point[0] = to[0];
+  }
+  return moved;
+}
+
+/**
+ * What a click at `to` adds to a duct being drawn: the point, after a corner when it is off both
+ * axes of the last one (the longer way first), since a duct's sides run along X or Z.
+ */
+export function squareCorner(last: Point | undefined, to: Point): [number, number][] {
+  if (!last) return [[to[0], to[1]]];
+  const dx = Math.abs(to[0] - last[0]);
+  const dz = Math.abs(to[1] - last[1]);
+  if (dx < EPS && dz < EPS) return [];
+  if (dx < EPS || dz < EPS) return [[to[0], to[1]]];
+  const corner: [number, number] = dx >= dz ? [to[0], last[1]] : [last[0], to[1]];
+  return [corner, [to[0], to[1]]];
+}
+
+/** The inside floor of a point lifted to `value` (Maj), kept from 0 to 2 m. */
+export const clampLevel = (value: number) => Math.min(DUCT_LEVEL_RANGE.max, Math.max(DUCT_LEVEL_RANGE.min, round(value)));
+
+/**
+ * The outline of a duct over the view while it is dragged or drawn: its two side walls' tops and
+ * its ends, at the heights of its points (`base` its storey's floor), without rebuilding the room.
+ */
+export function ductOutline(points: readonly Point[], levels: readonly number[], base: number, height: number, color: readonly [number, number, number]): Guide[] {
+  const half = DUCT.width / 2 + DUCT.shell;
+  const guides: Guide[] = [];
+  for (let side = 0; side < points.length - 1; side++) {
+    const a = points[side]!;
+    const b = points[side + 1]!;
+    const alongX = Math.abs(a[1] - b[1]) < EPS;
+    const ya = base + (levels[side] ?? 0) + height + DUCT.shell;
+    const yb = base + (levels[side + 1] ?? levels[side] ?? 0) + height + DUCT.shell;
+    const [ox, oz] = alongX ? [0, half] : [half, 0];
+    guides.push({
+      points: [
+        a[0] - ox, ya, a[1] - oz, b[0] - ox, yb, b[1] - oz,
+        a[0] + ox, ya, a[1] + oz, b[0] + ox, yb, b[1] + oz,
+        a[0], ya, a[1], b[0], yb, b[1],
+      ],
+      color,
+    });
+  }
+  return guides;
+}
+
+/**
+ * The side of a duct a point of the plan falls on, and how far along it from its start (lot CD-2b:
+ * a hole clicked in the view). Within `reach` across the side; undefined when off every side.
+ */
+export function sideAt(points: readonly Point[], at: Point, reach = DUCT.width / 2 + DUCT.shell): { side: number; at: number } | undefined {
+  let best: { side: number; at: number; off: number } | undefined;
+  for (let side = 0; side < points.length - 1; side++) {
+    const a = points[side]!;
+    const b = points[side + 1]!;
+    const alongX = Math.abs(a[1] - b[1]) < EPS;
+    const [start, end, across, line] = alongX ? [a[0], b[0], at[1], a[1]] : [a[1], b[1], at[0], a[0]];
+    const value = alongX ? at[0] : at[1];
+    if (value < Math.min(start, end) - EPS || value > Math.max(start, end) + EPS) continue;
+    const off = Math.abs(across - line);
+    if (off > reach || (best && off >= best.off)) continue;
+    best = { side, at: round(Math.abs(value - start)), off };
+  }
+  return best && { side: best.side, at: best.at };
+}

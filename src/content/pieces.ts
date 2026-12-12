@@ -161,6 +161,8 @@ const pieces = {
   'game-state': { label: 'État du jeu', solid: false, size: [0.15, 0.13, 0.15], y: 0.065, mechanism: { type: 'game-state', read: 'started' } },
   // Animation workshop (v25, docs/39): a functional belt, and what links a clip to the signal graph.
   conveyor: { label: 'Convoyeur fonctionnel', solid: true, size: [2, 0.4, 0.6], y: 0.2, model: 'conveyor', mechanism: { type: 'conveyor', axis: 'x', speed: 0.6, acceleration: 2, on: true } },
+  // Lot P-4: a belt laid on the floor, low enough to drive onto (6 cm, a stair step).
+  'floor-belt': { label: 'Tapis roulant au sol', solid: true, size: [2, 0.06, 0.8], y: 0.03, mechanism: { type: 'conveyor', axis: 'x', speed: 0.6, acceleration: 2, on: true } },
   mirror: { label: 'Miroir fixe', solid: false, size: [0.5, 0.5, 0.05], y: 0.5, mechanism: { type: 'mirror', axis: 'y' } },
   'mirror-concave': { label: 'Miroir concave', solid: false, size: [0.5, 0.5, 0.06], y: 0.5, mechanism: { type: 'mirror', axis: 'y', curvature: 1.6 } },
   'mirror-convex': { label: 'Miroir convexe', solid: false, size: [0.5, 0.5, 0.06], y: 0.5, mechanism: { type: 'mirror', axis: 'y', curvature: -1.6 } },
@@ -188,6 +190,8 @@ const pieces = {
   zone: { label: 'Zone de déclenchement', solid: false, size: [1, 1, 1], y: 0.5, mechanism: { type: 'zone' } },
   // Lot P-3: a hole into the dark, drawn black on the floor; R-01 landing in it has fallen.
   pit: { label: 'Trou noir', solid: false, size: [1.2, 0.1, 1.2], y: 0.05, mechanism: { type: 'zone', pit: true } },
+  // Lot P-3b: where R-01 goes on after a fall, once it went through it.
+  checkpoint: { label: 'Point de reprise', solid: false, size: [0.8, 0.5, 0.8], y: 0.25, mechanism: { type: 'zone', checkpoint: true } },
   module: { label: 'Module transportable', solid: false, size: [0.22, 0.16, 0.18], y: 0.08, mechanism: { type: 'item' } },
   'surfaced-block': { label: 'Bloc à matériau', solid: true, size: [0.6, 0.6, 0.6], y: 0.3,
     surface: { material: 'brick' } },

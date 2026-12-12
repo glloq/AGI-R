@@ -85,7 +85,7 @@ export function routeClip(entity: string, route: Route): AnimationClip {
 
 /** A trap platform (v97, lot P-3): falls under R-01 after `after` seconds, or while `on` says yes. */
 export interface Trap {
-  readonly kind: 'collapse' | 'signal';
+  readonly kind: 'collapse' | 'signal' | 'appear';
   readonly after: number;
   readonly back: number;
   readonly on?: string | undefined;
@@ -96,24 +96,48 @@ export const trapClipId = (entity: string) => `~t${entity}`;
 /** How long a trap shakes before it falls, how long it falls, how far. */
 export const TRAP_SHAKE = 0.4;
 export const TRAP_DROP = 0.45;
-export const TRAP_DEPTH = 3;
+export const TRAP_DEPTH = 1.5;
+/**
+ * Where a fallen or hidden trap waits, far under the level: never in a storey below (a tile
+ * hidden 3 m down stood in the hall under ZIA's room and stopped R-01 there).
+ */
+export const TRAP_AWAY = 1000;
 
 /**
  * The clip of a trap: it shakes (1,5 cm sideways), then falls `TRAP_DEPTH` metres, faster and
- * faster, and is hidden once down. Played forward to fall and backward to come back (`follow`).
+ * faster, and is hidden once down (`TRAP_AWAY` under the level). Played forward to fall and backward to come back (`follow`).
  */
-export function trapClip(entity: string): AnimationClip {
+export function trapClip(entity: string, kind: Trap['kind'] = 'collapse'): AnimationClip {
+  if (kind === 'appear') return appearClip(entity);
   const shake = TRAP_SHAKE / 4;
   const keys = [
     { t: 0, v: [0, 0, 0] }, { t: shake, v: [0.015, 0, 0] }, { t: 2 * shake, v: [-0.015, 0, 0] }, { t: 3 * shake, v: [0.015, 0, 0] },
-    { t: TRAP_SHAKE, v: [0, 0, 0] }, { t: round(TRAP_SHAKE + TRAP_DROP), v: [0, -TRAP_DEPTH, 0], ease: 'ease-in' as const },
+    { t: TRAP_SHAKE, v: [0, 0, 0] }, { t: round(TRAP_SHAKE + TRAP_DROP - 0.02), v: [0, -TRAP_DEPTH, 0], ease: 'ease-in' as const },
+    { t: round(TRAP_SHAKE + TRAP_DROP), v: [0, -TRAP_AWAY, 0] },
   ];
   return {
     id: trapClipId(entity), label: `Piège ${entity}`, duration: round(TRAP_SHAKE + TRAP_DROP), delay: 0, speed: 1,
     loop: 'none', end: 'hold', autoplay: false, phase: 0, priority: 0,
     tracks: [
       { id: 'chute', type: 'keys', enabled: true, targets: [entity], property: 'motion.offset', keys },
-      { id: 'cache', type: 'keys', enabled: true, targets: [entity], property: 'visible', keys: [{ t: 0, v: true }, { t: round(TRAP_SHAKE + TRAP_DROP), v: false }] },
+      { id: 'cache', type: 'keys', enabled: true, targets: [entity], property: 'visible', keys: [{ t: 0, v: true }, { t: round(TRAP_SHAKE + TRAP_DROP - 0.02), v: false }] },
+    ],
+  };
+}
+
+/**
+ * The clip of a platform that appears on a signal (lot P-3b, greg answer 216): hidden
+ * `TRAP_AWAY` metres down at its start, it rises to its place, slower and slower. Played forward
+ * while its signal is on, backward (it falls away) when it goes off.
+ */
+function appearClip(entity: string): AnimationClip {
+  const end = round(TRAP_DROP);
+  return {
+    id: trapClipId(entity), label: `Apparition ${entity}`, duration: end, delay: 0, speed: 1,
+    loop: 'none', end: 'hold', autoplay: false, phase: 0, priority: 0,
+    tracks: [
+      { id: 'monte', type: 'keys', enabled: true, targets: [entity], property: 'motion.offset', keys: [{ t: 0, v: [0, -TRAP_AWAY, 0] }, { t: 0.02, v: [0, -TRAP_DEPTH, 0] }, { t: end, v: [0, 0, 0], ease: 'ease-out' as const }] },
+      { id: 'cache', type: 'keys', enabled: true, targets: [entity], property: 'visible', keys: [{ t: 0, v: false }, { t: 0.01, v: true }] },
     ],
   };
 }
@@ -157,7 +181,7 @@ export function carriedByRoutes(entities: readonly Carried[]): Map<string, strin
 
 /** The clips of every route and trap of the room. */
 export function routeClips(room: RouteRoom): AnimationClip[] {
-  return room.entities.flatMap(entity => entity.route ? [routeClip(entity.id, entity.route)] : entity.trap ? [trapClip(entity.id)] : []);
+  return room.entities.flatMap(entity => entity.route ? [routeClip(entity.id, entity.route)] : entity.trap ? [trapClip(entity.id, entity.trap.kind)] : []);
 }
 
 /** Whether the room has a moving platform or a trap (the animation engine is then needed). */

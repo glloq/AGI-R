@@ -211,7 +211,14 @@ const mechanisms = z.discriminatedUnion('type', [
    * `pit` (v97, lot P-3): a hole into the dark, drawn black on the ground. R-01 that lands in it
    * has fallen: back to where it last stood safely, or « déconnexion » (`settings.fall`).
    */
-  z.strictObject({ type: z.literal('zone'), duct: z.optional(z.literal(true)), fold: z.optional(z.literal(true)), pit: z.optional(z.literal(true)) }),
+  z.strictObject({
+    type: z.literal('zone'), duct: z.optional(z.literal(true)), fold: z.optional(z.literal(true)), pit: z.optional(z.literal(true)),
+    /**
+     * Lot P-3b (greg answer 214): a point the author places where R-01 goes on after a fall
+     * once it went through it (the last one it went through); none yet, the last safe place.
+     */
+    checkpoint: z.optional(z.literal(true)),
+  }),
   /**
    * Workshop capsule of R-01 (v74, ADR 0148, docs/66, content/capsule.ts): the crate R-01 starts
    * in (`start`, one per level: closed until the player clicks or drives, then it opens and its
@@ -654,7 +661,8 @@ export function signalOrder(
 }
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
-export const ROOM_LIMITS = { entities: 280, links: 150 } as const;
+/** 280 → 500 (greg, 2026-12-12): to see where his old PC gives up; the meshes are to be optimised anyway. */
+export const ROOM_LIMITS = { entities: 500, links: 150 } as const;
 /** v98, then one per real conversion of `schema-version.ts`, numbered when its branch merges (docs/80 MD-4). */
 export const ROOM_SCHEMA_VERSION = SCHEMA_BASE_VERSION + MIGRATION_ORDER.length;
 /** Points of a moving platform's route after its own place (v93, lot P-2). */
@@ -939,7 +947,7 @@ export type FloorPlanInput = z.input<typeof floorPlanSchema>;
  * Routes of the level (v55, docs/54 and docs/55): floor lines, cables and pipes. The room checks
  * only their id and profile; the schema of each profile is in `route-schema.ts`, read by the
  * module that draws them and by the Studio, so that it stays out of the game's first download
- * (ADR 0131). Routes are not entities: they use none of the 280 objects of a room.
+ * (ADR 0131). Routes are not entities: they use none of the objects of a room (`ROOM_LIMITS.entities`).
  * `bodies` (v61, docs/55 § 8.3): the collision boxes of a solid pipe, computed by the Studio from
  * its points; the game reads them here, the only part of a route it checks.
  */
@@ -1246,8 +1254,14 @@ export const roomDocumentSchema = z.strictObject({
      * comes back by itself `back` seconds later; `signal`: it falls away while the object `on`
      * sends yes and comes back when it sends no. Played by the animation engine (`route-clips.ts`).
      */
+    /**
+     * Springboard (lot P-4, docs/73, greg answer 134): R-01 that lands or drives onto its top is
+     * thrown up `height` metres (0,5, 1 or 1,5 m in the sheet), whatever its own jump.
+     */
+    spring: z.optional(z.strictObject({ height: num(0.2, 2) })),
     trap: z.optional(z.strictObject({
-      kind: z.enum(['collapse', 'signal']),
+      /** Lot P-3b (greg answer 216): `appear`, only there while the object `on` sends yes. */
+      kind: z.enum(['collapse', 'signal', 'appear']),
       after: z._default(num(0.2, 10), 1),
       back: z._default(num(1, 60), 4),
       on: z.optional(id),
@@ -1515,6 +1529,13 @@ export const roomDocumentSchema = z.strictObject({
       const animated = room.animations?.clips.some(clip => clip.tracks.some(track => (track.type === 'keys' || track.type === 'behaviour') && track.property === 'motion.offset' && track.targets.includes(room.entities[index]!.id)));
       if (animated) context.addIssue({ code: 'custom', path: where, message: 'Cet objet est déjà déplacé par une animation : garder le trajet ou l’animation.' });
     }
+    if (room.entities[index]!.spring) {
+      const where = ['entities', index, 'spring'];
+      if (!solid || mechanism || grippable || shape === 'ramp' || shape === 'stairs' || mount) {
+        context.addIssue({ code: 'custom', path: where, message: 'Seul un objet solide sans mécanisme, ni rampe, ni escalier, ni porté par un chariot, peut être un tremplin.' });
+      }
+      if (route || room.entities[index]!.trap) context.addIssue({ code: 'custom', path: where, message: 'Un tremplin ne bouge pas : ni plateforme mobile, ni piège.' });
+    }
     const trap = room.entities[index]!.trap;
     if (trap) {
       const where = ['entities', index, 'trap'];
@@ -1522,7 +1543,7 @@ export const roomDocumentSchema = z.strictObject({
         context.addIssue({ code: 'custom', path: where, message: 'Seul un objet solide sans mécanisme, ni rampe, ni escalier, ni porté par un chariot, peut être un piège.' });
       }
       if (route) context.addIssue({ code: 'custom', path: where, message: 'Une plateforme mobile ne peut pas être un piège : garder l’un ou l’autre.' });
-      if (trap.kind === 'signal' && (trap.on === undefined || !room.entities.some(other => other.id === trap.on))) {
+      if (trap.kind !== 'collapse' && (trap.on === undefined || !room.entities.some(other => other.id === trap.on))) {
         context.addIssue({ code: 'custom', path: [...where, 'on'], message: 'Un piège « sur signal » doit nommer l’objet qui le commande.' });
       }
       const animated = room.animations?.clips.some(clip => clip.tracks.some(track => (track.type === 'keys' || track.type === 'behaviour') && track.property === 'motion.offset' && track.targets.includes(room.entities[index]!.id)));

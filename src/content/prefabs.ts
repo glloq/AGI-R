@@ -160,6 +160,23 @@ export const prefabLibrary: Readonly<Record<string, Prefab>> = {
       { ...box('deck', 'Plateforme', [0, 0.15, -0.6], [1.2, 0.3, 1.2], '#6f8794', true), model: 'platform-block' },
     ],
   },
+  /*
+   * Lot P-4 (docs/73, greg answer 134): a springboard, thrown 1 m up by default (0,5 / 1 / 1,5 m
+   * in the sheet « Tremplin »), and a toboggan: an icy ramp R-01 cannot climb and slides down.
+   */
+  springboard: {
+    label: 'Tremplin',
+    entities: [
+      { ...box('board', 'Tremplin', [0, 0.05, 0], [0.8, 0.1, 0.8], '#e2b13c', true), spring: { height: 1 } },
+    ],
+  },
+  slide: {
+    label: 'Toboggan',
+    entities: [
+      { ...box('deck', 'Départ du toboggan', [0, 0.3, -1.4], [0.9, 0.6, 0.8], '#6f8794', true), model: 'platform-block' },
+      { ...box('slope', 'Toboggan', [0, 0.3, 0], [0.9, 0.6, 2], '#4f9fc9', false), shape: 'ramp', slope: '-z', physics: { material: 'ice' } },
+    ],
+  },
   bench: {
     label: 'Établi industriel',
     entities: [

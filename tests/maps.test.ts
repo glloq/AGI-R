@@ -57,8 +57,8 @@ describe('Complexe (EX-1)', () => {
     const room = complexeRoom();
     const posters = room.entities.filter(entity => entity.id.startsWith('affiche-'));
     // La moitié des 103 qui faisaient ramer la Qualité à 30 FPS ; chacune une affiche AGI-R différente.
-    expect(posters).toHaveLength(46);
-    expect(new Set(posters.map(entity => entity.mechanism?.type === 'decal' && entity.mechanism.texture)).size).toBe(46);
+    expect(posters).toHaveLength(51);
+    expect(new Set(posters.map(entity => entity.mechanism?.type === 'decal' && entity.mechanism.texture)).size).toBe(51);
     expect(posters.every(entity => entity.mechanism?.type === 'decal' && entity.mechanism.texture?.startsWith('img-poster-'))).toBe(true);
     expect(room.entities.length).toBeLessThanOrEqual(ROOM_LIMITS.entities - 8);
     for (const id of ['accueil', 'couloir', 'serveurs', 'chaufferie', 'reserve', 'sas']) expect(posters.some(entity => entity.id.startsWith(`affiche-${id}-`))).toBe(true);
@@ -259,7 +259,9 @@ describe('Complexe, carte crash test (étages, conduits, ZIA, tracés)', () => {
     for (let i = 0; i < 2 * 30; i++) world.step(0, 0, 1 / 30);
     expect(tile('zia-piege-effondre')[1] - up).toBeLessThan(-2);
     expect(world.falls).toBe(1);
-    expect(world.player[2]).toBeLessThan(1.6);
+    // Back on the checkpoint south of the pit (P-3b), which R-01 went through.
+    expect(world.player[0]).toBeCloseTo(-6, 3);
+    expect(world.player[2]).toBeCloseTo(0.95, 3);
     expect(world.player[1]).toBeCloseTo(up, 2);
     for (let i = 0; i < 5 * 30; i++) world.step(0, 0, 1 / 30);
     expect(tile('zia-piege-effondre')[1]).toBeCloseTo(rest, 3);
@@ -268,9 +270,26 @@ describe('Complexe, carte crash test (étages, conduits, ZIA, tracés)', () => {
     world.player[0] = -5.55; world.player[2] = 0.9;
     world.heading = 0;
     for (let i = 0; i < 5; i++) world.step(0, 0, 1 / 30);
+    // P-3b: the third tile is hidden under the floor until the switch is on.
+    expect(tile('zia-piege-apparait')[1] - up).toBeLessThan(-2);
     expect(world.interact('zia-interrupteur-piege')).toBe(true);
     for (let i = 0; i < 2 * 30; i++) world.step(0, 0, 1 / 30);
     expect(tile('zia-piege-signal')[1] - up).toBeLessThan(-2);
+    expect(tile('zia-piege-apparait')[1]).toBeCloseTo(rest, 3);
+  });
+
+  it('joué : le tremplin de la salle de ZIA lance R-01 à 1 m (P-4)', () => {
+    const world = new World(complexeRoom());
+    const board = world.room.entities.find(entity => entity.id === 'zia-tremplin')!;
+    expect(board.spring?.height).toBe(1);
+    // R-01 drives onto it from the east (7 cm: no jump) and is thrown up.
+    world.placeRobot(-2.3, 2.6, Math.PI / 2);
+    world.player[1] = up;
+    for (let i = 0; i < 30; i++) world.step(0, 0, 1 / 30);
+    let top = world.player[1];
+    for (let i = 0; i < 90; i++) { world.step(i < 30 ? -1 : 0, 0, 1 / 30); top = Math.max(top, world.player[1]); }
+    expect(world.springThrows).toBeGreaterThan(0);
+    expect(top - up).toBeGreaterThan(0.95);
   });
 
   it('joué : la plateforme mobile de la salle de ZIA emmène R-01 par ses deux points, puis revient (P-2)', () => {

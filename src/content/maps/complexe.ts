@@ -161,7 +161,8 @@ const on = {
  * its picture: the atlas reduces each to the size it shows in the world.
  */
 const POSTER_STEP = 0.8;
-const POSTER_COUNT = 46; // 51 before lot AF-7: two signs took the place of two posters, and the HJ-5 and OU-3b additions three more (room for the capsule test).
+// 51 again (greg, 2026-12-12: 500 objects a room): AF-7, HJ-5 and OU-3b had taken five of them for room.
+const POSTER_COUNT = 51;
 const POSTER_WIDTH = 0.6;
 /** The library's posters (src/content/images/posters.json, `img-poster-…`): square ones, then upright ones (≈ 3:4). */
 const SQUARE_POSTERS = ['agir-adapter', 'agir-balance', 'agir-boite-idee', 'agir-cables', 'agir-cadence-jaune', 'agir-cap', 'agir-chemin',
@@ -474,17 +475,28 @@ export function complexeRoom(): Room {
       // Traps (lot P-3): a hole into the dark north-west of the room, two tiles over it. The first
       // collapses under R-01 after 1 s and comes back by itself 4 s later; the second falls away
       // while the switch by the conveyor is on. A fall: back where R-01 last stood safely.
-      add(up(piece(structure, 'pit', 'zia-trou-noir', 'Trou noir', [-6, 2.55], { size: [1.4, 0.1, 1.9] })));
+      // P-3b: the edge of the pit is striped; a third tile only rises while the switch is on (the
+      // second falls then: they swap); a checkpoint south of the pit is where a fall sends R-01.
+      add(up(piece(structure, 'pit', 'zia-trou-noir', 'Trou noir', [-6, 2.75], { size: [1.4, 0.1, 2.3] })));
+      add(up(piece(structure, 'checkpoint', 'zia-reprise', 'Point de reprise', [-6, 0.95])));
       for (const [id, label, z, trap] of [
         ['zia-piege-effondre', 'Dalle qui s’effondre', 1.95, { kind: 'collapse', after: 1, back: 4 }],
-        ['zia-piege-signal', 'Dalle sur interrupteur', 2.85, { kind: 'signal', after: 1, back: 4, on: 'zia-interrupteur-piege' }],
+        ['zia-piege-signal', 'Dalle sur interrupteur', 2.75, { kind: 'signal', after: 1, back: 4, on: 'zia-interrupteur-piege' }],
+        ['zia-piege-apparait', 'Dalle qui apparaît', 3.55, { kind: 'appear', after: 1, back: 4, on: 'zia-interrupteur-piege' }],
       ] as const) {
         let tile = createFormPiece({ entities: [] }, 'platform', -6, z);
         for (const [key, value] of Object.entries({ w: 0.6, d: 0.6, h: 0.07, style: 1, edge: 2 })) tile = withFormChange(tile, { param: [key, value] });
         add(up({ ...tile, id, label, trap }));
       }
+      // A springboard (lot P-4): a 7 cm industrial tile west of the moving platform; R-01 driving on is
+      // thrown 1 m up (its sheet: Aucun, 0,5, 1 or 1,5 m).
+      {
+        let board = createFormPiece({ entities: [] }, 'platform', -2.9, 2.6);
+        for (const [key, value] of Object.entries({ w: 0.7, d: 0.7, h: 0.07, style: 4, edge: 2 })) board = withFormChange(board, { param: [key, value] });
+        add(up({ ...board, id: 'zia-tremplin', label: 'Tremplin', spring: { height: 1 } }));
+      }
       add(up(piece(structure, 'switch', 'zia-interrupteur-piege', 'Interrupteur de la dalle', [-5, 0.9])));
-      add(up(board('panneau-zia', 'Salle de ZIA', ['ZIA vous suit des yeux.', 'Le convoyeur vous porte.', 'Trois blocs : sautez, [Espace]', 'tenu pour un saut chargé.', 'Montez sur la plateforme mobile.', 'Au nord-ouest : dalles piégées.', 'Le conduit à l’est : la chute', 'vers la réserve noire.'], [0.9, 1.3, -2.92], '+z', 1.6)));
+      add(up(board('panneau-zia', 'Salle de ZIA', ['ZIA vous suit des yeux.', 'Le convoyeur vous porte.', 'Trois blocs : sautez, [Espace]', 'tenu pour un saut chargé.', 'Montez sur la plateforme mobile.', 'Au nord-ouest : dalles piégées.', 'Au sud : un tremplin.', 'Le conduit à l’est : la chute', 'vers la réserve noire.'], [0.9, 1.3, -2.92], '+z', 1.6)));
       // Room plates over the doors (lot AF-2, docs/77): plain texts, painted in the posters'
       // shared atlas and drawn with them in one batch (no draw call more).
       for (const [id, text, [x, y, z], facing] of DOOR_PLATES) {

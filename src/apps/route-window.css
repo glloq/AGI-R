@@ -114,3 +114,21 @@
 .route-poster-grid { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; max-height: 220px; overflow-y: auto; }
 .route-poster-grid > button { padding: 2px; width: 46px; min-height: 0; display: flex; align-items: center; justify-content: center; }
 .route-poster-grid img { display: block; width: 40px; height: auto; }
+
+/* « Conduits » of the « Outils » tab (lot CD-1, docs/81). */
+.duct-side { display: grid; gap: 8px; }
+.duct-side h4 { margin: 4px 0; }
+.duct-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
+.duct-preset { display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 58px; margin: 0; padding: 6px 2px; font-size: 11px; line-height: 1.15; text-align: center; }
+.duct-preset .route-tool-picture { width: 40px; height: 26px; }
+.duct-preset small { font-size: 10px; color: var(--muted); }
+.duct-preset[aria-pressed="true"] { outline: 2px solid var(--accent, #4fb3a8); }
+.duct-new, .duct-chosen { display: grid; gap: 4px; }
+.duct-new label { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.duct-new .duct-check { justify-content: flex-start; }
+.duct-fit { color: var(--muted); }
+.duct-drawing, .duct-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.duct-gestures { margin: 4px 0 0; padding-left: 18px; font-size: 12px; }
+.duct-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.duct-automate { padding: 2px 6px; }
+.floor-plan-ducts-shown { display: inline-flex; align-items: center; gap: 4px; }
