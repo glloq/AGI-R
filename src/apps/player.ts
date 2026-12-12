@@ -35,6 +35,21 @@ export interface CampaignSource {
 /** The game's own screens (home and pause, lot G7): the game turns them on, the Lab's Player does not. */
 export interface PlayerOptions {
   readonly menus?: boolean;
+  /** The Neural Boot the game starts behind (lot NB); the Lab's Player has none. */
+  readonly boot?: PlayerBoot;
+}
+
+/**
+ * What the player tells the Neural Boot (lot NB, docs/neural-boot-v77-integration.md § 2): its real
+ * steps, the home screen shown over the mini-world while a save is chosen, and the hand-over. The
+ * first room is built and drawn behind the boot but held (no simulation, no input) until `handOver`.
+ */
+export interface PlayerBoot {
+  step(line: string): void;
+  /** The home screen goes over the mini-world while the player chooses; undefined puts it back. */
+  choosing(home: HTMLElement | undefined): void;
+  /** Resolves when the player entered the cube: the room starts. */
+  readonly handOver: Promise<void>;
 }
 
 /** The player of a campaign: game view, save, notebook, graphics profile (game and Lab). */
@@ -173,8 +188,25 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
     });
   }
 
+  /** The home screen over the Neural Boot while the player chooses (lot NB). */
+  async function choosing<T>(choice: Promise<T>) {
+    if (options.boot && homeScreen) {
+      homeScreen.classList.add('game-home--boot');
+      options.boot.choosing(homeScreen);
+      // Moved over the mini-world, the screen lost the focus `chooseStart` gave it.
+      homeScreen.querySelector<HTMLButtonElement>('[data-home-continue]:not([hidden]), [data-home-new]')?.focus();
+    }
+    try {
+      return await choice;
+    } finally {
+      homeScreen?.classList.remove('game-home--boot');
+      options.boot?.choosing(undefined);
+    }
+  }
+
   async function start() {
     try {
+      options.boot?.step('Lecture de la sauvegarde');
       const opened = await openCheckpointStore();
       if (lifecycle.signal.aborted) {
         opened.close();
@@ -188,7 +220,10 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
       const found = saved === undefined ? undefined : await journey.resume(saved, false);
       if (lifecycle.signal.aborted) return;
       const resumes = found?.state === 'restored' || found?.state === 'migrated';
-      const choice = options.menus ? await chooseStart(host, campaignTitle, found === undefined ? 'none' : resumes ? 'resumes' : 'other', lifecycle.signal) : 'continue';
+      // Behind the Neural Boot, a first visit starts at once: the home screen only offers a choice
+      // when a save exists, over the mini-world (lot NB).
+      const choice = !options.menus ? 'continue' : options.boot && found === undefined ? 'new'
+        : await choosing(chooseStart(host, campaignTitle, found === undefined ? 'none' : resumes ? 'resumes' : 'other', lifecycle.signal));
       if (lifecycle.signal.aborted) return;
       if (choice === 'new') notice.textContent = 'Nouvelle partie.';
       else if (saved === undefined) notice.textContent = 'Nouvelle visite.';
@@ -219,9 +254,10 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
     } catch {
       notice.textContent = 'Sauvegarde locale indisponible.';
       // Without a save the home screen still opens the game (nothing to continue).
-      if (options.menus && !database) await chooseStart(host, campaignTitle, 'none', lifecycle.signal);
+      if (options.menus && !database && !options.boot) await chooseStart(host, campaignTitle, 'none', lifecycle.signal);
     }
     if (lifecycle.signal.aborted) return;
+    options.boot?.step('Décor et modèles du niveau');
     // The decor lots the visit uses (ADR 0106), before its first room: entering a room never waits.
     // Should one fail to download, its objects stay boxes of their size; the visit goes on.
     await loadKitAssets(journey.roomDocuments.flatMap(room => room.entities.map(kitAssetFor))).catch(() => undefined);
@@ -233,7 +269,16 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
     try {
       // A kept choice builds the first room in its profile (OP-5); a first visit learns it below.
       const kept = graphicsProfile(undefined, viewPixels());
-      session = startSession(stage, journey.active, undefined, transition, photo, { ...sessionOptions, ...(kept ? { profile: kept.profile } : {}) });
+      session = startSession(stage, journey.active, undefined, transition, photo, { ...sessionOptions, ...(kept ? { profile: kept.profile } : {}), ...(options.boot ? { held: true } : {}) });
+      if (options.boot) {
+        const first = session;
+        // The player entered the cube: this room starts, the view takes the keyboard.
+        void options.boot.handOver.then(() => {
+          if (lifecycle.signal.aborted || session !== first) return;
+          first.release();
+          stage.querySelector('canvas')?.focus();
+        }, () => undefined);
+      }
       const chosen = initialProfile(kept, session.environment.software ?? undefined);
       profile.value = chosen.profile;
       showProfile(chosen.source);

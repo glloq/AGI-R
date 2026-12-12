@@ -1,0 +1,38 @@
+// Neural Boot V77 (lot NB, docs/neural-boot-v77-integration.md): the engine of the game's boot screen
+// is generated from the validated reference page, never edited by hand, and keeps its contract.
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { expect, test } from 'vitest';
+// @ts-expect-error a plain ES module of the tools, without types
+import { extract, SOURCE, TARGET } from '../tools/neural-boot-extract.mjs';
+
+/** Git blob id of a file (`git hash-object`): the reference recorded in the integration plan. */
+const blob = (path: string) => {
+  const bytes = readFileSync(path);
+  return createHash('sha1').update(`blob ${bytes.byteLength}\0`).update(bytes).digest('hex');
+};
+
+test('les références V77 sont intactes (empreintes du plan d’intégration)', () => {
+  expect(blob('public/demos/AGI-R_NeuralBoot_V77_runtime.html')).toBe('b86dcfec75b3483eb6037101755a460cb80920f2');
+  expect(blob('public/demos/AGI-R_NeuralBoot_V77_optim.html')).toBe('db01d2ea5cf71b9656d6693033095d017bebd059');
+});
+
+test('le moteur du Neural Boot est exactement celui extrait de la référence V77', () => {
+  const generated = (extract as (html: string) => string)(readFileSync(SOURCE as string, 'utf8'));
+  expect(readFileSync(TARGET as string, 'utf8')).toBe(generated);
+});
+
+test('le moteur extrait ne touche ni au document ni aux globales de la page', () => {
+  const engine = readFileSync(TARGET as string, 'utf8');
+  expect(engine).not.toMatch(/window\.NeuralBoot|document\.(body|getElementById|querySelector)/);
+  expect(engine).not.toMatch(/agi-neural-transfer/);
+  // Styles of the shadow root only: no rule for html, body or the page's elements outside it.
+  const css = /NEURAL_BOOT_CSS = `([\s\S]*?)`;/.exec(engine)![1]!;
+  expect(css).not.toMatch(/(^|[},])\s*(html|body)\b/);
+  // The contract of the prototype (§ 5) plus the pause of inputs.
+  for (const name of ['setLoadStatus', 'setLevelTitle', 'setFPS', 'setQuality', 'unlockAudio', 'runLoadSteps', 'authorizeStart', 'getMetrics', 'reset', 'dispose', 'setInputPaused']) {
+    expect(engine).toContain(name);
+  }
+  // FPS 12/10/8 under load and its three resolutions are the reference's own.
+  expect(engine).toContain('[8,9,10,11,12]');
+});

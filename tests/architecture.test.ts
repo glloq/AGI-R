@@ -100,22 +100,38 @@ test('l’entrée du jeu n’atteint ni le Studio, ni le Lab, ni les ressources 
   expect(reached.filter(path => forbidden.some(rule => rule.test(path)))).toEqual([]);
 });
 
+/**
+ * Lot NB (Neural Boot V77): before its first frame, the game downloads its boot screen only. The
+ * engine, Three.js and the player come through one `import()` (src/game-runtime.ts), measured with
+ * the boot by tools/bundle-budget.mjs; the « premier téléchargement » of the tests below is that.
+ */
+test('le jeu dessine son Neural Boot avant d’importer le moteur (lot NB)', () => {
+  const boot = staticClosure('src/game.ts');
+  expect(boot.sort()).toEqual(['game.ts', 'loading/neural-boot/index.ts'].sort());
+  // The engine of the boot is generated from the V77 reference and imports nothing.
+  expect(readFileSync('src/loading/neural-boot/engine.js', 'utf8')).not.toMatch(/^\s*import\b|\bimport\(/m);
+  expect(readFileSync('src/game.ts', 'utf8')).toContain("import('./game-runtime')");
+  const runtime = staticClosure('src/game-runtime.ts');
+  expect(runtime).toContain('apps/player.ts');
+  expect(runtime).not.toContain('loading/neural-boot/index.ts');
+});
+
 test('les lots de décor du kit ne sont pas dans le premier téléchargement du jeu (ADR 0106)', () => {
-  const initial = staticClosure('src/game.ts');
+  const initial = staticClosure('src/game-runtime.ts');
   expect(initial).toContain('rendering/kit/assets.ts');
   expect(initial.filter(path => /kit\/assets-decor-/.test(path))).toEqual([]);
   expect(staticClosure('src/game.ts', { dynamic: true }).filter(path => /kit\/assets-decor-/.test(path))).toHaveLength(Object.keys(DECOR_LOTS).length);
 });
 
 test('les anciennes sauvegardes (v1, v2) ne sont pas dans le premier téléchargement du jeu (DP9)', () => {
-  const initial = staticClosure('src/game.ts');
+  const initial = staticClosure('src/game-runtime.ts');
   expect(initial).toContain('runtime/checkpoint.ts');
   expect(initial).not.toContain('runtime/checkpoint-legacy.ts');
   expect(staticClosure('src/game.ts', { dynamic: true })).toContain('runtime/checkpoint-legacy.ts');
 });
 
 test('le moteur des terminaux est une famille chargée à la demande par le jeu (lot OP-1, docs/61)', () => {
-  const initial = staticClosure('src/game.ts');
+  const initial = staticClosure('src/game-runtime.ts');
   expect(initial).toContain('runtime/world.ts');
   expect(initial).toContain('runtime/families.ts');
   expect(initial).not.toContain('runtime/terminals.ts');
@@ -123,11 +139,16 @@ test('le moteur des terminaux est une famille chargée à la demande par le jeu 
   expect(staticClosure('src/game.ts', { dynamic: true })).toContain('runtime/terminal-engine.ts');
 });
 
-test('le jeu (index.html) et le Studio (studio/index.html) ont le même écran de démarrage', () => {
-  // Besides its title and script, the game has the redirection of the former Studio links (lot G10).
-  const strip = (html: string) => html.replace(/<title>[^<]*<\/title>/, '').replace(/ *<script>[\s\S]*?<\/script>\n/, '').replace(/<script type="module" src="[^"]+"><\/script>/, '');
+test('le jeu (index.html) et le Studio (studio/index.html) ont le même écran de démarrage classique', () => {
+  // Besides its title and script, the game has the redirection of the former Studio links (lot G10)
+  // and, over the classic screen (compact card, fallback), the host of its Neural Boot (lot NB).
   const game = readFileSync('index.html', 'utf8');
+  const studio = readFileSync('studio/index.html', 'utf8');
   expect(game).toContain('<script type="module" src="/src/game.ts"></script>');
   expect(game).toContain("location.replace('studio/'");
-  expect(strip(game)).toBe(strip(readFileSync('studio/index.html', 'utf8')));
+  expect(game).toContain('<div id="neural-boot"></div>');
+  const styles = (html: string) => /<style>[\s\S]*?<\/style>/.exec(html)![0].replace(/ *\/\* Neural Boot[\s\S]*?\n    #neural-boot \{[^\n]*\n/, '');
+  const screen = (html: string) => /<section id="boot"[\s\S]*?<\/section>/.exec(html)![0].replace(/^(<section id="boot"[^>]*) hidden>/, '$1>');
+  expect(styles(game)).toBe(styles(studio));
+  expect(screen(game)).toBe(screen(studio));
 });

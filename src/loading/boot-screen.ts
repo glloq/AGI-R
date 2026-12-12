@@ -15,10 +15,16 @@ export type BootScreen = { update(state: BootUpdate['state'], level?: LevelLoadi
  * the first start; once the engine is first ready the screen becomes the compact card for every
  * later load (scene, room, test). Real loading states only: no simulated progress, no delay.
  */
-export function mountBootScreen(boot: HTMLElement): BootScreen {
+export function mountBootScreen(boot: HTMLElement, options: { compact?: boolean } = {}): BootScreen {
   const finishLogo = animateLogo(boot.querySelector<HTMLElement>('.boot-logo-screen')!);
   const transmissions = mountTransmissions(boot);
   let firstStart = true;
+  // The game starts behind the Neural Boot (lot NB): this screen is the compact card from the start.
+  if (options.compact) {
+    firstStart = false;
+    finishLogo();
+    boot.classList.add('boot--compact');
+  }
   return {
     update(state, level) {
       // An error settles the logo at once (no endless twinkle next to the message).

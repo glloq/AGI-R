@@ -533,3 +533,20 @@ export async function openTestRoom(page: Page, room: { readonly title: string } 
 export function fixtureRoom(name: string): { title: string } & Record<string, unknown> {
   return JSON.parse(readFileSync(`tests/e2e/fixtures/${name}.json`, 'utf8'));
 }
+
+/**
+ * The game starts behind its Neural Boot (lot NB): the player holds Z (KeyW) and the ball flies to
+ * the cube, which opens once the room is really ready; the boot gives the view to the game when the
+ * iris closes. Resolves once the boot is gone and the room no longer held.
+ */
+export async function enterThroughBoot(page: Page) {
+  await expect(page.locator('#neural-boot')).toBeAttached();
+  await page.locator('body').focus().catch(() => undefined);
+  await page.keyboard.down('KeyW');
+  try {
+    await expect(page.locator('#neural-boot')).toHaveCount(0, { timeout: 60_000 });
+  } finally {
+    await page.keyboard.up('KeyW');
+  }
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-held', 'false');
+}

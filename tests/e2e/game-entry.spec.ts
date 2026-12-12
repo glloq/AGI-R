@@ -1,6 +1,6 @@
 // Le jeu (lots G2, G7, G10 ; ADR 0101 DP1, DP10) : à la racine du site, la campagne sans rien du Lab.
 import { expect, test } from '@playwright/test';
-import { untilPlayable } from './helpers';
+import { enterThroughBoot, untilPlayable } from './helpers';
 
 test('le jeu, à la racine, joue la campagne : vue, progression, carnet, sans en-tête ni fichier du Lab', async ({ page }) => {
   const errors: string[] = [];
@@ -8,13 +8,10 @@ test('le jeu, à la racine, joue la campagne : vue, progression, carnet, sans en
   const scripts: string[] = [];
   page.on('request', request => { if (request.resourceType() === 'script') scripts.push(request.url()); });
   await page.goto('./');
-  // Home screen first (lot G7): a fresh browser has nothing to continue.
-  const home = page.locator('[data-game-home]');
-  await expect(home).toBeVisible();
-  await expect(home.getByRole('heading')).toHaveText('Complexe R-01');
-  await expect(home.getByRole('button', { name: 'Continuer' })).toBeHidden();
-  await home.getByRole('button', { name: 'Nouvelle partie' }).click();
-  await expect(home).toBeHidden();
+  // A fresh browser has nothing to continue: no home screen, the Neural Boot leads into the game (lot NB).
+  await expect(page.locator('#neural-boot')).toBeVisible();
+  await expect(page.locator('[data-game-home]')).toBeHidden();
+  await enterThroughBoot(page);
   await untilPlayable(page);
   await expect(page.locator('canvas[data-robot-model]')).toHaveCount(1);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Atelier de référence');
@@ -48,7 +45,7 @@ test('le jeu refuse un paquet d’une autre version, avec un message et « Rées
 
 test('le jeu : la pause arrête la partie, l’accueil propose de continuer puis confirme une nouvelle partie', async ({ page }) => {
   await page.goto('./');
-  await page.locator('[data-game-home]').getByRole('button', { name: 'Nouvelle partie' }).click();
+  await enterThroughBoot(page);
   await untilPlayable(page);
   await expect(page.locator('[data-checkpoint]')).toHaveText('Progression sauvegardée.');
   // Pause: the menu is modal, the session waits, « Reprendre » gives the view back.
@@ -71,14 +68,18 @@ test('le jeu : la pause arrête la partie, l’accueil propose de continuer puis
   await fresh.click();
   await expect(fresh).toHaveText('Confirmer : effacer la partie sauvegardée');
   await expect(home).toBeVisible();
+  // The home screen is over the Neural Boot, whose ball and camera wait meanwhile (lot NB).
+  await expect(page.locator('#neural-boot [data-game-home]')).toBeVisible();
   await home.getByRole('button', { name: 'Continuer' }).click();
-  await untilPlayable(page);
+  await expect(home).toBeHidden();
+  await enterThroughBoot(page);
   await expect(page.locator('[data-checkpoint]')).toHaveText('Progression restaurée.');
 });
 
 test('une sauvegarde d’un autre jeu n’est pas proposée : l’accueil le dit, la nouvelle partie la remplace (DP9)', async ({ page }) => {
   await page.goto('./');
-  await expect(page.locator('[data-game-home]')).toBeVisible();
+  // The database exists once the player has read it (no save: no home screen behind the boot).
+  await expect(page.locator('[data-checkpoint]')).not.toHaveText('Lecture de la sauvegarde…');
   // A save of another campaign in this browser (same site, another game).
   await page.evaluate(() => new Promise<void>((resolve, reject) => {
     const request = indexedDB.open('agi-r', 2);
@@ -99,7 +100,7 @@ test('une sauvegarde d’un autre jeu n’est pas proposée : l’accueil le dit
   await fresh.click();
   await expect(fresh).toHaveText('Confirmer : effacer la partie sauvegardée');
   await fresh.click();
-  await untilPlayable(page);
+  await enterThroughBoot(page);
   // The new game is written at once, over the other game's save.
   await expect(page.locator('[data-checkpoint]')).toHaveText('Progression sauvegardée.');
   expect(await page.evaluate(() => new Promise((resolve, reject) => {

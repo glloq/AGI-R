@@ -1,23 +1,52 @@
-import './style.css';
-import { wireBootPage } from './loading/boot-page';
-import { fetchGamePackage } from './loading/game-package-fetch';
-import { loadFamilies, mountPlayer } from './apps/player';
+import { mountNeuralBoot, type NeuralBoot } from './loading/neural-boot';
+import type { FetchedFile } from './loading/game-package-fetch';
 
 /**
- * Entry of the game, at the root of the site (lots G2, G3, G10; ADR 0101 DP1, DP2, DP10): the player of the game package published
- * beside this page (`game/campaign.json` and one file per level). It reaches no module of the
- * Studio or the Lab, no migration, and nothing the author activated in a browser (kit pack,
- * imported models): `tests/architecture.test.ts` checks its static and dynamic imports.
+ * Entry of the game, at the root of the site (lots G2, G3, G10; ADR 0101 DP1, DP2, DP10). Lot NB
+ * (docs/neural-boot-v77-integration.md): this module is only the Neural Boot, the mini-world the
+ * player moves in while the game loads; the player of the game package and Three.js come after its
+ * first frame, through `import('./game-runtime')`. Neither reaches a module of the Studio or the
+ * Lab, a migration, or anything the author activated in a browser: `tests/architecture.test.ts`
+ * checks the static and dynamic imports.
+ *
+ * `?boot=classique` keeps the former boot screen (the time to qualify the Neural Boot, § 6 P5), as
+ * does a browser without a 2D canvas.
  */
-const { app, showBoot } = wireBootPage();
-showBoot({ state: 'loading', text: 'Chargement de la campagne…' });
 const base = new URL('game/', new URL(import.meta.env.BASE_URL, location.href));
-fetchGamePackage(base, (loaded, total) => showBoot({ state: 'loading', text: `Chargement des salles… ${loaded}/${total}` }))
-  // The families of mechanisms the visit uses (lot OP-1, docs/61), before its rooms are built.
-  .then(async ({ manifest, rooms }) => {
-    await loadFamilies(rooms);
-    mountPlayer(app, { rooms, manifest: manifest.campaign }, {}, { menus: true });
-    // The home screen waits for the player: the boot screen gives way to it.
-    showBoot({ state: 'ready' });
+// The manifest is small and needed first: requested at once, read again by the runtime.
+const manifest: Promise<FetchedFile> = fetch(new URL('campaign.json', base))
+  .then(async response => ({ ok: response.ok, status: response.status, bytes: response.ok ? new Uint8Array(await response.arrayBuffer()) : new Uint8Array() }));
+manifest.catch(() => undefined);
+
+const host = document.querySelector<HTMLElement>('#neural-boot');
+const classic = new URLSearchParams(location.search).get('boot') === 'classique';
+let boot: NeuralBoot | undefined;
+// The runtime takes the view when the player enters the cube (set once it is loaded).
+let handOver = () => {};
+if (host && !classic) boot = mountNeuralBoot(host, { title: 'Zindustries' }, () => handOver());
+if (!boot) {
+  host?.remove();
+  document.querySelector<HTMLElement>('#boot')!.hidden = false;
+}
+
+/** The engine could not be loaded (network, old browser): the classic screen says so, with « Réessayer ». */
+function failed(error: unknown) {
+  boot?.fail();
+  const screen = document.querySelector<HTMLElement>('#boot')!;
+  const message = screen.querySelector<HTMLElement>('[data-boot-message]')!;
+  screen.hidden = false;
+  message.setAttribute('role', 'alert');
+  message.textContent = error instanceof Error ? error.message : String(error);
+  const retry = screen.querySelector<HTMLButtonElement>('[data-boot-retry]')!;
+  retry.hidden = false;
+  retry.onclick = () => location.reload();
+}
+
+// After the boot's first frame is on screen: the engine's download and parse never hide it.
+new Promise<void>(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)))
+  .then(() => {
+    boot?.step('Chargement du moteur AGI-R', 0.05);
+    return import('./game-runtime');
   })
-  .catch((error: unknown) => showBoot({ state: 'error', text: error instanceof Error ? error.message : String(error) }));
+  .then(runtime => runtime.startGame({ base, manifest, boot, onHandOver: take => { handOver = take; } }))
+  .catch(failed);
