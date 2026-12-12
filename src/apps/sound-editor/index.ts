@@ -4,6 +4,7 @@ import { ACTION_SOUNDS, resolvedActionSound, type ActionSound } from '../../audi
 import { soundGainAt } from '../../audio/reach';
 import { DEFAULT_SOUND_TRANSMISSION, soundBarriers, spatialSoundGain } from '../../audio/occlusion';
 import { planCorner } from './plan-corner';
+import { roomOwners, sourceGroups } from './source-tree';
 import { synthControls } from './synth-controls';
 import { MAX_SOUND_REACH, MAX_SOUND_VARY, MIN_SOUND_REACH } from '../../content/sound-cues';
 import { audioCost, MAX_AUDIO_SETTINGS_KIB } from '../../content/resources/audio-cost';
@@ -42,12 +43,19 @@ const labels: Record<Cue, string> = {
   detect: 'Détection', shutter: 'Obturateur', lamp: 'Lampe', hop: 'Saut', chime: 'Carillon',
 };
 
+/** Families of sources shown on the plan and in the tree (the robot's action sounds are a node of the tree, lot SO-U2). */
 const modes = [
-  { id: 'objects', label: 'Objets', glyph: 'mesh', title: 'Objets : sons des mécanismes (portes, lampes, capteurs…)', cues: ['door-open', 'door-close', 'lift', 'detect', 'lamp', 'unlock'] },
-  { id: 'interactions', label: 'Interactions', glyph: 'robot', title: 'Interactions : sons des actions du robot (pince, saut, photo…)', cues: ['click', 'thud', 'insert', 'hop', 'shutter'] },
-  { id: 'system', label: 'Système', glyph: 'terminal', title: 'Système : haut-parleurs d’annonce', cues: ['success', 'error', 'chime'] },
-  { id: 'ambience', label: 'Ambiance', glyph: 'sound', title: 'Ambiance : haut-parleurs de décor, déclenchés par une zone ou au démarrage', cues: ['chime'] },
-] as const satisfies readonly { id: string; label: string; glyph: IconName; title: string; cues: readonly Cue[] }[];
+  { id: 'objects', label: 'Objets', glyph: 'mesh', title: 'Objets : sons des mécanismes (portes, lampes, capteurs…)' },
+  { id: 'system', label: 'Système', glyph: 'terminal', title: 'Système : haut-parleurs d’annonce' },
+  { id: 'ambience', label: 'Ambiance', glyph: 'sound', title: 'Ambiance : haut-parleurs de décor, déclenchés par une zone ou au démarrage' },
+] as const satisfies readonly { id: string; label: string; glyph: IconName; title: string }[];
+
+/** The library: every sound ready to use, whatever the family shown on the plan. */
+const librarySections = [
+  { label: 'Objets', glyph: 'mesh', cues: ['door-open', 'door-close', 'lift', 'detect', 'lamp', 'unlock'] },
+  { label: 'Robot', glyph: 'robot', cues: ['click', 'thud', 'insert', 'hop', 'shutter'] },
+  { label: 'Annonces', glyph: 'terminal', cues: ['success', 'error', 'chime'] },
+] as const satisfies readonly { label: string; glyph: IconName; cues: readonly Cue[] }[];
 
 function glyphButton(label: string, glyph: IconName, action: () => void) {
   const control = button(label, action);
@@ -125,6 +133,10 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   const recipe = el('dialog', { className: 'studio-modal sound-recipe', ariaLabel: 'Édition du son' });
   const placement = el('p', { className: 'sound-placement', role: 'status', hidden: true });
   let mode: typeof modes[number]['id'] = 'objects';
+  /** The node « Robot » of the tree is open: the inspector shows the sounds of its actions. */
+  let robot = false;
+  const folded = new Set<string>();
+  let owners: ReturnType<typeof roomOwners>;
   let placing = false;
   let moving: string | undefined;
   let measuring = false;
@@ -264,6 +276,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
         coverage.close();
         setPlacement(false);
         mode = next;
+        robot = false;
         search.value = '';
         storey = floorOf(room, entity);
         if (view) view = { ...view, x: entity.position[0], z: entity.position[2] };
@@ -515,16 +528,17 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   }
 
   function showLibrary() {
-    const group = modes.find(item => item.id === mode)!;
     const row = (key: SoundKey, glyph: IconName) => {
       const label = soundLabel(key);
       const tune = glyphButton(label, glyph, () => editCue(key));
+      tune.title = `Modifier ${label} pour ce niveau`;
       const preview = glyphButton('', 'sound', () => listen(key));
       preview.setAttribute('aria-label', `Écouter ${label}`);
       return el('div', { className: 'sound-library-row' }, tune, preview);
     };
     const variants = Object.keys(editor.document?.settings?.soundLibrary ?? {}) as VariantId[];
-    library.replaceChildren(...group.cues.map(cue => row(cue, group.glyph)));
+    library.replaceChildren(...librarySections.flatMap(section =>
+      [el('h3', {}, section.label), ...section.cues.map(cue => row(cue, section.glyph))]));
     if (variants.length) library.append(el('h3', {}, 'Variantes du niveau'), ...variants.map(key => row(key, 'sliders')));
   }
 
@@ -606,6 +620,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
 
   const modeButtons = modes.map(part => barButton(part.label, part.glyph, () => {
     mode = part.id;
+    robot = false;
     setPlacement(false);
     updateMode();
     draw();
@@ -613,10 +628,34 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   function updateMode() {
     modes.forEach((part, index) => modeButtons[index]!.setAttribute('aria-pressed', String(part.id === mode)));
     addSpeaker.hidden = mode !== 'system' && mode !== 'ambience';
-    showLibrary();
   }
   modeBar.append(...modeButtons);
   updateMode();
+  showLibrary();
+  // « Robot » : the sounds of its actions belong to the level, not to a place of the plan.
+  const robotNode = glyphButton('Robot · sons des actions', 'robot', () => {
+    robot = true;
+    setPlacement(false);
+    draw();
+  });
+  robotNode.classList.add('sound-robot-node');
+  // « Ajouter » : the points one can put on the plan, by their full names.
+  const addPoint = (label: string, glyph: IconName, family: typeof mode, title: string) => {
+    const control = glyphButton(label, glyph, () => {
+      mode = family;
+      robot = false;
+      updateMode();
+      draw();
+      setPlacement(true);
+    });
+    control.title = title;
+    return control;
+  };
+  const addPane = el('div', { className: 'sound-tab-pane sound-add' },
+    el('p', { className: 'sound-result-count' }, 'Choisissez un point, puis cliquez sur le plan pour le poser sur l’étage affiché.'),
+    addPoint('Haut-parleur d’annonce', 'terminal', 'system', 'Un haut-parleur qui lit une annonce et sa mélodie, sur son entrée ou à l’interaction'),
+    addPoint('Haut-parleur d’ambiance', 'sound', 'ambience', 'Un son de décor, déclenché par une zone, au démarrage ou sur commande'),
+    glyphButton('Point d’écoute', 'robot', () => setPlacement(true, undefined, false, true)));
   map.append(canvas, triggerArea, zones, reachPreview, speakerZone, listenerPin, pins, speakerPreview, reachReadout, speakerReadout, corner.element);
   // Centre: one row above the plan (families on the left, tools on the right), then the plan.
   dock.replaceChildren(
@@ -627,9 +666,10 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   // Left panel of the Lab: the sources of the family and the library, one tab each.
   const tabs = [
     { id: 'sources', label: 'Sources', pane: el('div', { className: 'sound-tab-pane sound-sources' },
-      search, el('div', { className: 'sound-filter-status' }, resultCount, clearFilters), sources) },
+      search, el('div', { className: 'sound-filter-status' }, resultCount, clearFilters), robotNode, sources) },
     { id: 'library', label: 'Bibliothèque', pane: el('div', { className: 'sound-tab-pane' }, library,
       el('p', { className: 'sound-result-count' }, `${EFFECT_VOICES} voix d’effets · ${ANNOUNCEMENT_VOICES} notes d’annonce max. · ${MAX_AUDIO_SETTINGS_KIB} Kio de réglages max.`), budgetLine) },
+    { id: 'add', label: 'Ajouter', pane: addPane },
   ].map(tab => ({ ...tab, button: el('button', { type: 'button', role: 'tab' }, tab.label) }));
   const chooseTab = (chosen: typeof tabs[number], keep = false) => {
     for (const tab of tabs) {
@@ -637,7 +677,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       tab.button.tabIndex = tab === chosen ? 0 : -1;
       tab.pane.hidden = tab !== chosen;
     }
-    if (keep) prefs.set('library', chosen.id === 'library');
+    if (keep) prefs.set('tab', tabs.indexOf(chosen));
   };
   tabs.forEach((tab, index) => {
     tab.pane.setAttribute('role', 'tabpanel');
@@ -653,9 +693,9 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       next.button.focus();
     };
   });
-  chooseTab(tabs[prefs.flag('library', false) ? 1 : 0]!);
+  chooseTab(tabs[prefs.number('tab', 0, 0, tabs.length - 1)] ?? tabs[0]!);
   const leftPane = el('div', { className: 'sound-left', hidden: true },
-    el('div', { className: 'studio-left-tabs', role: 'tablist', ariaLabel: 'Sources et bibliothèque des sons' }, ...tabs.map(tab => tab.button)),
+    el('div', { className: 'studio-left-tabs', role: 'tablist', ariaLabel: 'Sources, bibliothèque et ajout de sons' }, ...tabs.map(tab => tab.button)),
     ...tabs.map(tab => tab.pane));
   // Right panel of the Lab: the inspector of the selected source, over the whole height.
   const rightPane = el('section', { className: 'sound-right sound-inspector', ariaLabel: 'Réglages de la source', hidden: true },
@@ -686,6 +726,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       previous = room;
       if (refreshLibrary) showLibrary();
       barriers = soundBarriers(room.entities);
+      owners = roomOwners(room);
       if (listener?.roomId !== room.id) listener = undefined;
       storeyTotal = room.floorPlan ? storeyCount(room.floorPlan) : 1;
       corner.setStoreys(Array.from({ length: storeyTotal }, (_, index) => storeyLabel(room.floorPlan ?? {}, index)));
@@ -696,7 +737,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       corner.show(storey);
     }
     const focused = document.activeElement;
-    const focusedList = focused?.parentElement;
+    const focusedList = focused?.closest<HTMLElement>('.sound-pins, .sound-source-list');
     const focusedId = focused instanceof HTMLElement ? focused.dataset.soundSource : undefined;
     const selected = editor.selection;
     const query = searchKey(search.value.trim());
@@ -717,20 +758,42 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       clearFilters.hidden = !search.value;
       resultCount.textContent = entries.length === 0 ? '' : `${entries.length} source${entries.length === 1 ? '' : 's'}`;
       const listScroll = sources.scrollTop;
-      sources.replaceChildren(...entries.map(entity => {
-        const row = button(entity.label ?? entity.id, () => {
+      const row = (entity: Entity) => {
+        const control = button(entity.label ?? entity.id, () => {
           if (storey !== floorOf(room, entity)) view = undefined;
           storey = floorOf(room, entity);
+          const same = !robot && editor.selection?.id === entity.id;
+          robot = false;
           editor.select(entity.id);
+          // Leaving « Robot » for the source already selected: no change of selection to redraw on.
+          if (!same) draw();
         });
-        row.dataset.soundSource = entity.id;
-        row.setAttribute('aria-pressed', String(entity.id === selected?.id));
-        return row;
+        control.dataset.soundSource = entity.id;
+        control.setAttribute('aria-pressed', String(!robot && entity.id === selected?.id));
+        return control;
+      };
+      // Storey, room, source: the rooms of the floor plan as in the tree of « Construire ».
+      const groups = sourceGroups(room, owners, entries, entity => floorOf(room, entity));
+      if (listedSelection !== selected?.id && selected) {
+        const holder = groups.find(group => group.sources.some(entity => entity.id === selected.id));
+        if (holder) folded.delete(holder.key);
+      }
+      let headed = -1;
+      sources.replaceChildren(...groups.flatMap(group => {
+        const node = el('details', { className: 'sound-source-group', open: !!query || !folded.has(group.key) },
+          el('summary', {}, group.label, el('small', {}, String(group.sources.length))), ...group.sources.map(row));
+        node.ontoggle = () => {
+          if (query) return;
+          if (node.open) folded.delete(group.key);
+          else folded.add(group.key);
+        };
+        const heading = storeyTotal > 1 && headed !== group.storey ? [el('h3', {}, storeyLabel(room.floorPlan ?? {}, group.storey))] : [];
+        headed = group.storey;
+        return [...heading, node];
       }));
       sources.scrollTop = listScroll;
-      if (!entries.length) sources.textContent = mode === 'interactions'
-        ? 'Les réglages par action sont dans l’inspecteur.'
-        : 'Aucune source correspondante.';
+      if (!entries.length) sources.textContent = 'Aucune source correspondante.';
+      robotNode.setAttribute('aria-pressed', String(robot));
       if (listedSelection !== selected?.id) {
         listedSelection = selected?.id;
         const row = sources.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
@@ -740,10 +803,10 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
         }
       }
       const cues = selected ? cuesOf(selected) : [];
-      const active = cues.length > 0 && entries.some(entity => entity.id === selected?.id) ? selected : undefined;
-      sourceName.textContent = active ? active.label ?? active.id : '';
-      sourceType.hidden = !active;
-      sourceType.textContent = active
+      const active = !robot && cues.length > 0 && entries.some(entity => entity.id === selected?.id) ? selected : undefined;
+      sourceName.textContent = robot ? 'Robot' : active ? active.label ?? active.id : '';
+      sourceType.hidden = !active && !robot;
+      sourceType.textContent = robot ? 'Sons des actions du robot, pour tout le niveau' : active
         ? `${active.mechanism?.type === 'speaker' ? 'Haut-parleur' : 'Mécanisme'}${storeyTotal < 2 ? '' : ` · ${storeyLabel(room.floorPlan ?? {}, floorOf(room, active))}`}`
         : '';
       locate.hidden = !active;
@@ -792,12 +855,12 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
         edit.title = effective ? `Modifier ${soundLabel(effective)} pour ce niveau` : 'Événement sans son';
         return el('div', { className: 'sound-library-row' }, play, edit);
       }));
-      eventActions.hidden = mode === 'interactions';
+      eventActions.hidden = robot;
       if (!active) eventActions.textContent = 'Sélectionnez une source pour écouter ses sons.';
       if (activeEvent) [...eventActions.querySelectorAll<HTMLButtonElement>('[data-edit-event]')]
         .find(control => control.dataset.editEvent === activeEvent)?.focus({ preventScroll: true });
       inspector.replaceChildren();
-      if (mode === 'interactions') {
+      if (robot) {
         for (const [event, original] of Object.entries(ACTION_SOUNDS)) {
           const key = event as ActionSound;
           const effective = resolvedActionSound(room, key);
@@ -981,7 +1044,12 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       pinStorey = storey;
       markerControls = entries.filter(entity => floorOf(room, entity) === storey).map(entity => {
         const name = entity.label ?? entity.id;
-        const pin = button(entity.mechanism?.type === 'speaker' ? '◖))' : '♪', () => editor.select(entity.id), name);
+        const pin = button(entity.mechanism?.type === 'speaker' ? '◖))' : '♪', () => {
+          const same = !robot && editor.selection?.id === entity.id;
+          robot = false;
+          editor.select(entity.id);
+          if (!same) draw();
+        }, name);
         pin.dataset.soundSource = entity.id;
         pin.setAttribute('aria-label', name);
         return { entity, pin };
@@ -990,7 +1058,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     }
     for (const { entity, pin } of markerControls) {
       const [x, y] = toScreen(projection, viewport, entity.position[0], entity.position[2]);
-      const pressed = String(entity.id === selected?.id);
+      const pressed = String(!robot && entity.id === selected?.id);
       if (pin.getAttribute('aria-pressed') !== pressed) pin.setAttribute('aria-pressed', pressed);
       pin.style.left = `${x}px`;
       pin.style.top = `${y}px`;

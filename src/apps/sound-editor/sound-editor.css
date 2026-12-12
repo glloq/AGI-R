@@ -33,6 +33,14 @@
 .sound-sources { display: flex; flex-direction: column; overflow: hidden; }
 .sound-sources > input { max-width: 100%; margin-bottom: 6px; }
 .sound-sources > .sound-source-list { flex: 1 1 auto; min-height: 4rem; overflow: auto; }
+/* Sources as a tree (lot SO-U2): « Robot », then storey, room, source. */
+.sound-robot-node { flex: 0 0 auto; margin-bottom: 6px; padding: 4px 8px; text-align: left; }
+.sound-source-list h3 { margin: 6px 0 0; font-size: .74rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.sound-source-group > summary { display: flex; align-items: baseline; gap: 6px; padding: 3px 2px; cursor: pointer; font-size: .86rem; font-weight: 600; }
+.sound-source-group > summary small { margin-left: auto; color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+.sound-source-group > button { display: block; width: calc(100% - 10px); margin: 3px 0 0 10px; font-size: .86rem; }
+.sound-add { display: grid; align-content: start; gap: 6px; }
+.sound-add button { justify-content: flex-start; padding: 6px 8px; text-align: left; }
 
 /* One row above the plan: the families as icons (the open one keeps its word), then the tools. */
 .sound-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 6px 8px; border-bottom: 1px solid var(--line); }

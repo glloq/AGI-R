@@ -26,7 +26,7 @@ test('Sons : le plan sélectionne une source et la préécoute se ferme avec l�
   await expect(left.locator('.sound-source-list button[aria-pressed="true"]')).toHaveText(source!);
   await expect(right.locator('.sound-selection')).toHaveText(source!);
 
-  await dock.getByRole('button', { name: 'Interactions', exact: true }).click();
+  // The library holds every sound ready to use, whatever the family shown on the plan.
   await left.getByRole('tab', { name: 'Bibliothèque' }).click();
   await left.getByRole('button', { name: 'Écouter Choc', exact: true }).click();
   await expect(right.getByRole('status').filter({ hasText: 'Préécoute · Choc' })).toBeVisible();
@@ -132,4 +132,60 @@ test('Sons : panneaux du Lab réglables et fermables, étage et zoom dans le coi
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await expect.poll(async () => (await page.locator('[data-panel="left"]').boundingBox())!.width).toBeCloseTo(width + 40, 0);
+});
+
+test('Sons : sources en arbre par étage et par pièce, nœud « Robot », onglet « Ajouter » (SO-U2)', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./studio/?page=studio&scene=complexe&atelier=sons');
+  const dock = page.getByRole('region', { name: 'Sons' });
+  await expect(dock).toBeVisible({ timeout: 25_000 });
+  await expect(dock.locator('.sound-pins button').first()).toBeVisible();
+  const left = page.locator('[data-panel="left"] .sound-left');
+  const right = page.locator('[data-panel="right"] .sound-right');
+  const tree = left.locator('.sound-source-list');
+  // Storey, room, source: the rooms of the floor plan, each with its count.
+  await expect(tree.getByRole('heading')).toHaveText(['Rez-de-chaussée', 'Étage de ZIA']);
+  const hall = tree.locator('details').filter({ has: page.locator('summary', { hasText: 'Accueil' }) });
+  await expect(hall.locator('summary small')).toHaveText('2');
+  await expect(hall.getByRole('button')).toHaveText(['Lumière · Accueil', 'Interrupteur du couloir']);
+  await expect(tree.locator('details').filter({ has: page.locator('summary', { hasText: 'Entre deux pièces' }) }).getByRole('button')).toHaveCount(6);
+  // A folded room stays folded; a search opens what it finds; choosing a source on the plan opens its room.
+  await hall.locator('summary').click();
+  await expect(hall.getByRole('button').first()).toBeHidden();
+  await left.getByRole('searchbox').fill('interrupteur du couloir');
+  await expect(tree.getByRole('button')).toHaveText(['Interrupteur du couloir']);
+  await expect(tree.getByRole('button').first()).toBeVisible();
+  await left.getByRole('searchbox').fill('');
+  await expect(hall.getByRole('button').first()).toBeHidden();
+  await dock.locator('.sound-pins button[aria-label="Lumière · Accueil"]').click();
+  await expect(hall.getByRole('button', { name: 'Lumière · Accueil' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(hall.getByRole('button', { name: 'Lumière · Accueil' })).toBeVisible();
+  await expect(right.locator('.sound-selection')).toHaveText('Lumière · Accueil');
+
+  // « Robot » : the sounds of its actions, for the whole level; no family « Interactions » on the bar.
+  await expect(dock.getByRole('group', { name: 'Familles de sons' }).getByRole('button')).toHaveText(['Objets', 'Système', 'Ambiance']);
+  const robot = left.getByRole('button', { name: 'Robot · sons des actions' });
+  await robot.click();
+  await expect(robot).toHaveAttribute('aria-pressed', 'true');
+  await expect(right.locator('.sound-selection')).toHaveText('Robot');
+  await expect(right.getByLabel('Saut réussi')).toBeVisible();
+  await expect(dock.locator('.sound-pins button[aria-pressed="true"]')).toHaveCount(0);
+  await right.getByLabel('Photo prise').selectOption('silent');
+  await expect(right.getByLabel('Photo prise')).toHaveValue('silent');
+  // Back to the source that was selected: the inspector is the source's again.
+  await hall.getByRole('button', { name: 'Lumière · Accueil' }).click();
+  await expect(robot).toHaveAttribute('aria-pressed', 'false');
+  await expect(right.locator('.sound-selection')).toHaveText('Lumière · Accueil');
+
+  // The library lists every family; « Ajouter » starts the placement of a speaker of the chosen kind.
+  await left.getByRole('tab', { name: 'Bibliothèque' }).click();
+  await expect(left.locator('.sound-library h3')).toHaveText(['Objets', 'Robot', 'Annonces', 'Variantes du niveau']);
+  await left.getByRole('tab', { name: 'Ajouter' }).click();
+  await left.getByRole('button', { name: 'Haut-parleur d’ambiance' }).click();
+  await expect(dock.getByRole('button', { name: 'Ambiance', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(dock.locator('.sound-map')).toHaveAttribute('data-placement', '');
+  const speakers = await dock.locator('.sound-pins button').count();
+  await dock.locator('.sound-map').click({ position: { x: 200, y: 200 } });
+  await expect(dock.locator('.sound-pins button')).toHaveCount(speakers + 1);
+  await expect(right.getByLabel('Usage')).toHaveValue('ambience');
 });

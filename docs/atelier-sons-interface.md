@@ -72,13 +72,13 @@ Les lots U1 à U5 ne touchent que le Lab (module chargé à la demande) : poids 
 | Lot | But | Contenu | Touche |
 |---|---|---|---|
 | **SO-U1** Fenêtre (fait, `docs/status/2026-12-12-so-u1.md`) | La même fenêtre que les autres ateliers | Panneaux du Lab réutilisés (gauche : Sources et Bibliothèque en onglets ; droite : inspecteur sur toute la hauteur). Titre « Plan sonore » retiré. Étage (RDC, +1, +2) et zoom en bas à droite du plan. Une seule rangée au-dessus du plan : familles en icônes, outils en icônes. Les quatre familles gardent leur sens pour ce lot. | Lab |
-| **SO-U2** Gauche | Trouver une source sans chercher | Sources en arbre : étage, pièce, source ; nœud « Robot » pour les sons d'action ; nombre de sources par pièce ; recherche. Bibliothèque : tous les sons prêts (sons de base, variantes, puis catalogue SO-V2), écoute, « Affecter à la sélection ». Onglet « Ajouter » : haut-parleur, point sonore (U6), déplacer. Sortie du fichier unique : `left-pane.ts`. | Lab |
-| **SO-U3** Droite | Tout régler pour l'objet choisi | Un bloc par **usage** de l'objet (activation, arrêt, choc, action du robot, bruit continu) : son affecté, écouter, éditer (modale), portée. Portée commune par défaut, « portée propre à cet usage » en option (question ouverte). Modale d'édition : onglets Simple, Couches, Variation ; rappel du coût. Sortie : `inspector.ts`, `recipe-dialog.ts`. | Lab, schéma si portée par usage |
+| **SO-U2** Gauche (fait, `docs/status/2026-12-12-so-u2.md`) | Trouver une source sans chercher | Sources en arbre : étage, pièce, source, avec le nombre de sources par pièce ; nœud « Robot » pour les sons d'action, qui quittent les familles ; recherche. Bibliothèque : tous les sons prêts (objets, robot, annonces, variantes ; puis catalogue SO-V2). Onglet « Ajouter » : haut-parleur d'annonce, haut-parleur d'ambiance, point d'écoute (point sonore avec U6). Sortie du fichier unique : `source-tree.ts`. | Lab |
+| **SO-U3** Droite | Tout régler pour l'objet choisi | Un bloc par **usage** de l'objet (activation, arrêt, choc, action du robot, bruit continu) : son affecté, écouter, éditer (modale). **Une portée par objet** (décision du 12), un seul réglage sous les usages. « Affecter à la sélection » depuis la bibliothèque. Modale d'édition : onglets Simple, Couches, Variation ; rappel du coût. Sortie : `inspector.ts`, `recipe-dialog.ts`. | Lab |
 | **SO-U4** Filtres du plan | Choisir ce que le plan montre | Quatre boutons icônes au-dessus du plan, cumulables : **Interaction** (tout objet qui peut faire du bruit quand on agit dessus), **Continu** (points déjà réglés qui sonnent tout le temps), **ZIA** (remplace « Système » : haut-parleurs où ZIA parle), **Ambiance** (musiques et sons ajoutés par l'auteur). Les sons d'action du robot quittent les familles pour le nœud « Robot » de l'arbre. Sortie : `sound-map.ts`. | Lab |
 | **SO-U5** Budget | Voir ce que le son coûte | Ligne « Sons » à la place de la ligne du niveau : sons continus, objets au son remplacé, sons personnalisés, sons importés, taille des réglages. Survol : une jauge par mesure, le pire cas de voix simultanées, ce qui pèse le plus. Nouvelles mesures dans `content/resources` (§ 5). | Lab, moniteur |
 | **SO-U6** Point sonore | Un point qui fait du bruit | Nouvel objet sans mesh : son continu (boucle avec fondu) ou déclenché (entrée, zone). Lecteur : voix tenues bornées, arrêt hors de portée. Champs optionnels : pas de nouvelle version de schéma. Scène de test et point dans Complexe. | jeu, schéma |
-| **SO-U7** ZIA par haut-parleur | ZIA parle sans réseau | Rôle « ZIA » d'un haut-parleur ; texte court dans une fenêtre flottante près du haut-parleur (DOM projeté) ; bips de ZIA joués depuis le haut-parleur (SO-5 de docs/76) ; lien vers l'atelier ZIA. Après la fusion de la PR #154 (ZIA dans le jeu : bulle, réseau, téléphone), pour ne pas faire deux bulles. | jeu, Lab |
-| **SO-U8** Ambiance importée | Musique et sons de l'auteur | Fichiers audio importés, rangés avec les ressources du niveau, décodés à la demande, bus séparé, boucle et fondu. ADR, banc mémoire et chargement sur vieux PC, limite de poids par profil. | jeu, schéma, chargement |
+| **SO-U7** Texte flottant | La voix de ZIA dans l'espace | **Mécanique centrale du jeu** (décision du 12) : un texte court flotte près d'un haut-parleur. Avec réseau, c'est le canal de conversation avec ZIA ; sans réseau pour le smartphone, un haut-parleur envoie un message court, sans interaction. Bloc DOM placé sur la projection du haut-parleur (pas d'objet 3D ni de texture), bips de ZIA joués depuis le haut-parleur, portée et murs pris en compte. Le carnet du robot disparaît : aucun réglage de l'atelier ne s'appuie plus dessus. Après la fusion de la PR #154 (ZIA dans le jeu : bulle, réseau, téléphone), pour ne pas faire deux bulles. | jeu, Lab |
+| **SO-U8** Ambiance importée | Musique et sons de l'auteur | Trois marches, de la plus légère à la plus lourde (§ 7) : **a.** partition jouée par le synthé du jeu (import MIDI converti dans le Lab) ; **b.** fichier compressé mono (Opus, MP3) lu en continu, boucle et fondu, bus séparé ; **c.** module tracker `.mod`, si son caractère plaît. ADR, banc mémoire et chargement sur vieux PC. | jeu, schéma, chargement |
 
 Ordre conseillé : **U1, U2, U3, U4, U5**, puis U6, U7, U8. U1 à U5 n'ont besoin de rien d'autre.
 U4 affiche « Continu » et « Ambiance » avec ce qui existe (haut-parleurs d'ambiance répétés) en
@@ -99,23 +99,81 @@ bloquantes : colonnes Très vieux PC, PC modeste, PC moyen, PC récent.
 | Taille des réglages | JSON des réglages audio | chargement | 1,5 / 3 / 5 / 8 Kio (inchangé) |
 | Haut-parleurs | sources d'annonce | 12 notes au plus à la fois | 4 / 8 / 12 / 16 (inchangé) |
 | Voix au pire | couches des sons continus + plus gros son déclenché | mixage | 16 / 24 / 32 / 32 (plafond du lecteur : 32) |
-| Sons importés (U8) | poids des fichiers de l'auteur | téléchargement, mémoire décodée (≈ 10 Mo par minute en stéréo 44,1 kHz) | 0 / 150 / 400 / 1 000 ko, à fixer par l'ADR de U8 |
+| Sons importés (U8) | poids des fichiers de l'auteur | téléchargement, mémoire décodée (§ 7) | 150 / 400 / 800 / 1 500 ko (§ 7) |
 
 Le survol dit, pour chaque mesure, ce qui la fait monter et quoi faire (« 3 sons continus dans la
 réserve : en retirer un ou réduire leur portée »).
 
-## 6. Questions pour greg
+## 6. Décisions de greg (2026-12-12)
 
-- **Largeur des panneaux** : la même que dans Construire (un seul réglage pour tout le Lab, choix de
-  U1 parce qu'il ne demande aucun code), ou une largeur propre à Sons ?
-- **Sons d'action du robot** (pince, saut, photo) : d'accord pour les sortir des familles et les
-  mettre sous un nœud « Robot » de l'arbre ?
-- **Portée par usage** : une portée par objet suffit-elle (aujourd'hui), ou faut-il une portée par
-  usage (une porte qui claque s'entend plus loin que son verrou) ? La seconde ajoute un champ
-  optionnel et une ligne par usage dans l'inspecteur.
-- **ZIA sans réseau** : le texte flottant remplace-t-il le sous-titre et le carnet pour ce
-  haut-parleur, ou s'y ajoute-t-il ? Longueur maximale proposée : 80 caractères, 4 secondes.
-- **Ambiance importée** : quels formats (OGG seul est le plus léger à supporter), quelle limite de
-  poids par niveau, et la musique suit-elle le réglage de volume du joueur ou un réglage à part ?
-- **Vue 3D pendant l'atelier** : elle reste sous le plan, invisible. À mesurer : si elle se dessine
-  encore, la mettre en pause tant que Sons est ouvert (gain de CPU sur vieux PC) ?
+1. **Largeur des panneaux** : commune à tout le Lab (le choix de U1).
+2. **Sons d'action du robot** : sous un nœud « Robot » de l'arbre (fait par U2).
+3. **Portée** : une par objet.
+4. **Carnet et texte flottant** : le carnet va disparaître du robot ; toute sa logique d'usage est
+   retirée pour l'instant. Le texte flottant devient une mécanique centrale : communication avec ZIA
+   quand le réseau le permet, message court sans interaction par un haut-parleur quand il n'y a pas
+   de réseau pour le smartphone. Dans l'atelier, plus aucun réglage nouveau ne parle du carnet ;
+   l'option « Son seul, sans sous-titre ni carnet » sera renommée quand le carnet sortira du jeu
+   (chantier hors de l'atelier Sons, non fait ici).
+5. **Ambiance importée** : le projet est en construction et en tests ; estimations et formats au § 7.
+
+Reste ouvert : la vue 3D reste sous le plan, invisible. À mesurer : si elle se dessine encore, la
+mettre en pause tant que Sons est ouvert (gain de CPU sur vieux PC).
+
+## 7. Ambiance importée : formats très légers et estimations
+
+Rien de ceci n'est codé : ce sont des estimations pour décider. Les poids sont des calculs
+(débit × durée) ; la mémoire et le CPU restent à mesurer par le banc de U8.
+
+### Trois familles, de la plus légère à la plus lourde
+
+| Famille | Ce que l'auteur importe | Poids | Mémoire en jeu | Caractère | Coût à écrire |
+|---|---|---|---|---|---|
+| **a. Partition** jouée par le synthé du jeu | un fichier MIDI (`.mid`), converti dans le Lab en liste de notes ; ou des notes saisies | 1 à 3 Ko par minute et par voix, dans le fichier du niveau | aucune (pas d'échantillon) | boîte à musique, jouet, chiptune | séquenceur de notes dans le lecteur (voix réservées sur les 32), convertisseur MIDI côté Lab seulement |
+| **b. Fichier compressé mono** | Opus (`.webm`, `.ogg`) ou MP3 | Opus 12 à 24 kbit/s : 90 à 180 ko par minute ; MP3 32 kbit/s à 22 kHz : 240 ko par minute | quelques centaines de ko en lecture continue ; 2,6 Mo par minute si décodé à 11 kHz ; **11,5 Mo par minute** si décodé tel quel (48 kHz mono) | radio, vieux haut-parleur ; vraie musique à 24 kbit/s | lecture continue par un élément audio, boucle avec fondu, limite de poids |
+| **c. Module tracker** (`.mod`, 4 voix) | un module ProTracker | 10 à 150 ko pour plusieurs minutes, boucle comprise | le poids du fichier | Amiga, jeu rétro | lecteur `.mod` à écrire (3 à 5 ko gz estimés), mixage hors du fil principal, banc CPU |
+
+À éviter : WAV (480 ko par minute même en 8 kHz 8 bits, acceptable seulement pour un effet de moins de
+2 s), Vorbis (inutilisable sous 45 kbit/s, soit 340 ko par minute), AAC et FLAC (plus lourds ou
+dépendants du système).
+
+Deux pièges mesurables :
+
+- **Mémoire.** `decodeAudioData` rend des échantillons en flottants à la fréquence du contexte audio,
+  quel que soit le fichier : une minute mono à 48 kHz occupe 11,5 Mo, 23 Mo en stéréo. Parades :
+  lecture continue pour tout ce qui dure (une musique à la fois), et décodage dans un contexte hors
+  ligne à 11 025 ou 16 000 Hz pour les boucles courtes (les navigateurs doivent accepter 8 000 à
+  96 000 Hz) : le grain « jouet » est gratuit et la mémoire divisée par quatre.
+- **Navigateurs.** Opus se lit dans Chrome, Firefox et Edge. Dans Safari, le WebM Opus n'est régulier
+  que sur les versions récentes et l'Ogg Opus reste à tester. Le MP3 se lit partout mais laisse un
+  court silence en fin de boucle : fondu enchaîné obligatoire.
+
+### Limites proposées par niveau
+
+| Profil | Fichiers importés | Ce que ça contient | Boucles décodées en mémoire | Musiques à la fois |
+|---|---|---|---|---|
+| Très vieux PC | 150 ko | 1 min 15 d'Opus à 16 kbit/s, ou 37 s de MP3 à 32 kbit/s, ou un à trois modules | 1 Mo (23 s à 11 kHz) | 1 |
+| PC modeste | 400 ko | 3 min 20 d'Opus, ou 1 min 40 de MP3 | 3 Mo (68 s) | 1 |
+| PC moyen | 800 ko | 6 min 40 d'Opus, ou 3 min 20 de MP3 | 6 Mo | 2 (fondu enchaîné) |
+| PC récent | 1 500 ko | 12 min 30 d'Opus, ou 6 min 15 de MP3 | 12 Mo | 2 |
+
+Les partitions (famille a) ne comptent pas dans ces limites : elles pèsent dans la taille des réglages
+audio (8 Kio au plus aujourd'hui, à relever à 16 Kio si la famille a est retenue).
+
+### Recommandation
+
+Commencer par la **partition** : elle garde le jeu entièrement synthétisé, ne coûte ni téléchargement
+ni mémoire, et prolonge ce qui existe (la mélodie de 12 chiffres des haut-parleurs). Ajouter ensuite le
+**fichier compressé mono** pour les ambiances enregistrées (vent, machine, voix lointaine), en Opus
+16 kbit/s avec le MP3 32 kbit/s comme format de secours. Le **module tracker** ne vaut son lecteur que
+si l'auteur veut ce son-là.
+
+Pour préparer un fichier :
+
+```bash
+ffmpeg -i musique.wav -ac 1 -c:a libopus -b:a 16k -application audio musique.webm
+```
+
+```bash
+ffmpeg -i musique.wav -ac 1 -ar 22050 -c:a libmp3lame -b:a 32k musique.mp3
+```
