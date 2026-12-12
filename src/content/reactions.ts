@@ -142,6 +142,11 @@ export const terminalOpWords: Readonly<Record<TerminalOp, string>> = {
   unlock: 'Déverrouiller', reset: 'Réinitialiser la session de', close: 'Fermer l’interaction avec', 'set-var': 'Modifier une variable de',
 };
 
+/** What a capsule publishes to the reactions: R-01 starts charging, its battery is full. */
+export const capsuleEvents = ['charging', 'charged'] as const;
+export type CapsuleEvent = (typeof capsuleEvents)[number];
+export const capsuleEventWords: Readonly<Record<CapsuleEvent, string>> = { charging: 'commence à recharger R-01', charged: 'a rechargé R-01 (batterie pleine)' };
+
 /** An instant: never « while ». Several triggers of one reaction mean « one or the other ». */
 const triggerSchema = z.discriminatedUnion('on', [
   /** The player operated it (E, a step chosen, a number entered, an answer given). */
@@ -167,6 +172,11 @@ const triggerSchema = z.discriminatedUnion('on', [
    * command, choice, dialogue, hint, mode or variable concerned (any when absent).
    */
   z.strictObject({ on: z.literal('terminal'), terminal: id, event: z.enum(terminalEvents), detail: z.optional(text(1, 64)) }),
+  /**
+   * HJ-5 (greg's answer 344): R-01 starts charging on a capsule (`charging`), or its battery
+   * becomes full there (`charged`).
+   */
+  z.strictObject({ on: z.literal('capsule'), entity: id, event: z.enum(capsuleEvents) }),
 ]);
 export type Trigger = z.infer<typeof triggerSchema>;
 
@@ -556,6 +566,7 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
         case 'memory-reaches': checkMemory(where, trigger.memory, 'number'); break;
         case 'memory-step': checkMemory(where, trigger.memory, 'steps'); checkStep(where, trigger.memory, trigger.step); break;
         case 'terminal': if (!terminals.has(trigger.terminal)) issue(where, 'Ce déclencheur nomme un terminal programmable absent de la salle.'); break;
+        case 'capsule': if (entities.get(trigger.entity)?.mechanism?.type !== 'capsule') issue(where, 'Ce déclencheur nomme une capsule absente de la salle.'); break;
         default: break;
       }
     });

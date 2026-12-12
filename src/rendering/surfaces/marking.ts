@@ -52,6 +52,78 @@ const symbols: Record<Symbol, (g: CanvasRenderingContext2D) => void> = {
     }
     g.stroke();
   },
+  // Lot AF-7 (docs/77): signs. Filled shapes in the marking colour; holes are cut out
+  // (destination-out) so the plate behind, if any, shows through.
+  exit(g) {
+    // A person running towards a door on the right.
+    g.arc(-0.2, -0.62, 0.15, 0, Math.PI * 2); g.fill();
+    g.lineWidth = 0.17; g.beginPath();
+    g.moveTo(-0.3, -0.4); g.lineTo(-0.1, 0.1); g.lineTo(0.2, 0.3); g.lineTo(0.15, 0.75);
+    g.moveTo(-0.1, 0.1); g.lineTo(-0.45, 0.35); g.lineTo(-0.7, 0.3);
+    g.moveTo(-0.6, -0.15); g.lineTo(-0.3, -0.4); g.lineTo(0.05, -0.25); g.lineTo(0.2, -0.05);
+    g.stroke();
+    g.lineWidth = 0.1; g.strokeRect(0.42, -0.75, 0.4, 1.5);
+  },
+  wc(g) {
+    for (const [x, skirt] of [[-0.42, false], [0.42, true]] as const) {
+      g.beginPath(); g.arc(x, -0.6, 0.14, 0, Math.PI * 2); g.fill();
+      g.beginPath();
+      if (skirt) { g.moveTo(x - 0.1, -0.4); g.lineTo(x + 0.1, -0.4); g.lineTo(x + 0.3, 0.25); g.lineTo(x - 0.3, 0.25); }
+      else g.rect(x - 0.2, -0.4, 0.4, 0.65);
+      g.fill();
+      g.fillRect(x - 0.17, 0.2, 0.13, 0.6); g.fillRect(x + 0.04, 0.2, 0.13, 0.6);
+    }
+    g.fillRect(-0.03, -0.8, 0.06, 1.6);
+  },
+  info(g) {
+    g.arc(0, 0, 0.85, 0, Math.PI * 2); g.fill();
+    g.globalCompositeOperation = 'destination-out';
+    g.beginPath(); g.arc(0, -0.45, 0.13, 0, Math.PI * 2); g.fill();
+    g.fillRect(-0.11, -0.2, 0.22, 0.7); g.fillRect(-0.25, 0.42, 0.5, 0.1);
+    g.globalCompositeOperation = 'source-over';
+  },
+  warning(g) {
+    g.lineWidth = 0.12;
+    g.moveTo(0, -0.82); g.lineTo(0.88, 0.72); g.lineTo(-0.88, 0.72); g.closePath(); g.stroke();
+    g.beginPath(); g.moveTo(-0.08, -0.35); g.lineTo(0.08, -0.35); g.lineTo(0.04, 0.25); g.lineTo(-0.04, 0.25); g.closePath(); g.fill();
+    g.beginPath(); g.arc(0, 0.45, 0.09, 0, Math.PI * 2); g.fill();
+  },
+  'no-entry'(g) {
+    g.arc(0, 0, 0.85, 0, Math.PI * 2); g.fill();
+    g.globalCompositeOperation = 'destination-out';
+    g.fillRect(-0.6, -0.15, 1.2, 0.3);
+    g.globalCompositeOperation = 'source-over';
+  },
+  forbidden(g) {
+    g.lineWidth = 0.18;
+    g.arc(0, 0, 0.75, 0, Math.PI * 2); g.stroke();
+    g.beginPath(); g.moveTo(-0.53, -0.53); g.lineTo(0.53, 0.53); g.stroke();
+  },
+  'first-aid'(g) { g.rect(-0.22, -0.75, 0.44, 1.5); g.rect(-0.75, -0.22, 1.5, 0.44); g.fill(); },
+  fire(g) {
+    g.moveTo(0, -0.85);
+    g.bezierCurveTo(0.55, -0.3, 0.7, 0.1, 0.55, 0.45);
+    g.bezierCurveTo(0.4, 0.8, -0.4, 0.8, -0.55, 0.45);
+    g.bezierCurveTo(-0.7, 0.1, -0.35, -0.1, -0.2, -0.45);
+    g.bezierCurveTo(-0.1, -0.2, 0.05, -0.15, 0, -0.85);
+    g.fill();
+  },
+  'arrow-up'(g) { g.moveTo(-0.25, 0.8); g.lineTo(-0.25, -0.1); g.lineTo(-0.65, -0.1); g.lineTo(0, -0.85); g.lineTo(0.65, -0.1); g.lineTo(0.25, -0.1); g.lineTo(0.25, 0.8); g.closePath(); g.fill(); },
+  stairs(g) {
+    g.moveTo(-0.85, 0.8);
+    for (let step = 0; step < 4; step++) { g.lineTo(-0.85 + step * 0.425, 0.8 - (step + 1) * 0.4); g.lineTo(-0.85 + (step + 1) * 0.425, 0.8 - (step + 1) * 0.4); }
+    g.lineTo(0.85, 0.8); g.closePath(); g.fill();
+  },
+  elevator(g) {
+    g.lineWidth = 0.1; g.strokeRect(-0.75, -0.85, 1.5, 1.7);
+    g.beginPath(); g.moveTo(0, -0.65); g.lineTo(0.4, -0.15); g.lineTo(-0.4, -0.15); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(0, 0.65); g.lineTo(0.4, 0.15); g.lineTo(-0.4, 0.15); g.closePath(); g.fill();
+  },
+  bell(g) {
+    g.moveTo(-0.7, 0.35); g.quadraticCurveTo(-0.7, -0.55, 0, -0.55); g.quadraticCurveTo(0.7, -0.55, 0.7, 0.35); g.closePath(); g.fill();
+    g.fillRect(-0.85, 0.4, 1.7, 0.14);
+    g.beginPath(); g.arc(0, -0.65, 0.1, 0, Math.PI * 2); g.fill();
+  },
 };
 
 /**
@@ -112,7 +184,16 @@ export function paintMarking(marking: Decal, color: string, extent: [number, num
   if (marking.content === 'text' && marking.text) {
     paintText(g, marking.text, marking.textStyle, color, w, h);
   } else if (marking.content === 'symbol' && marking.symbol) {
-    const unit = Math.min(w, h) / 2;
+    // A plate behind the sign (lot AF-7): its own colour, the sign in the marking colour on it.
+    const background = marking.board ? undefined : marking.textStyle?.background;
+    if (background) {
+      g.fillStyle = background;
+      g.beginPath();
+      if (typeof g.roundRect === 'function') g.roundRect(0, 0, w, h, Math.min(w, h) * 0.12); else g.rect(0, 0, w, h);
+      g.fill();
+      g.fillStyle = color;
+    }
+    const unit = Math.min(w, h) / 2 * (background ? 0.8 : 1);
     g.translate(w / 2, h / 2);
     g.scale(unit, unit);
     g.lineWidth = 0.16;

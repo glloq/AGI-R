@@ -1,7 +1,7 @@
 import * as z from 'zod/mini';
 import {
   compareValue, memoryStart, REACTION_LIMITS, termHolds, type ClipCommand, type Condition, type Memory, type Reaction, type Step, type Term,
-  type TermReader, type TerminalEvent, type Trigger,
+  type TermReader, type TerminalEvent, type Trigger, type CapsuleEvent,
 } from '../content/reactions';
 import type { animationCues } from '../content/animation/schema';
 import type { CapabilityId, CapabilityOp } from '../content/level-settings';
@@ -237,6 +237,11 @@ export class Reactions {
   }
 
   /** The player operated `entity` (E, a step, a number, an answer): « est actionné » on the next step. */
+  /** HJ-5: a capsule started charging R-01, or filled its battery (read at the next tick). */
+  capsule(entity: string, event: CapsuleEvent) {
+    this.activated.add(`capsule:${entity}:${event}`);
+  }
+
   activate(entity: string) {
     this.activated.add(entity);
   }
@@ -392,6 +397,7 @@ export class Reactions {
     const before = (id: string) => last[id];
     switch (trigger.on) {
       case 'activated': return activated.has(trigger.entity);
+      case 'capsule': return activated.has(`capsule:${trigger.entity}:${trigger.event}`);
       case 'turns-on': return now.get(trigger.entity) === true && before(trigger.entity) !== true;
       case 'turns-off': return now.get(trigger.entity) !== true && before(trigger.entity) === true;
       case 'held': {

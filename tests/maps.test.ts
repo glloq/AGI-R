@@ -56,9 +56,9 @@ describe('Complexe (EX-1)', () => {
   it('a des affiches dans chaque pièce, toutes fusionnées par le jeu, en gardant de la place sous la limite d’objets', () => {
     const room = complexeRoom();
     const posters = room.entities.filter(entity => entity.id.startsWith('affiche-'));
-    // La moitié des 103 qui faisaient ramer la Qualité à 30 FPS, ramenée à 46 pour garder 8 objets de marge ; chacune une affiche AGI-R différente.
-    expect(posters).toHaveLength(46);
-    expect(new Set(posters.map(entity => entity.mechanism?.type === 'decal' && entity.mechanism.texture)).size).toBe(46);
+    // La moitié des 103 qui faisaient ramer la Qualité à 30 FPS ; chacune une affiche AGI-R différente.
+    expect(posters).toHaveLength(44);
+    expect(new Set(posters.map(entity => entity.mechanism?.type === 'decal' && entity.mechanism.texture)).size).toBe(44);
     expect(posters.every(entity => entity.mechanism?.type === 'decal' && entity.mechanism.texture?.startsWith('img-poster-'))).toBe(true);
     expect(room.entities.length).toBeLessThanOrEqual(ROOM_LIMITS.entities - 8);
     for (const id of ['accueil', 'couloir', 'serveurs', 'chaufferie', 'reserve', 'sas']) expect(posters.some(entity => entity.id.startsWith(`affiche-${id}-`))).toBe(true);
@@ -159,8 +159,12 @@ describe('Complexe, carte crash test (étages, conduits, ZIA, tracés)', () => {
     const room = complexeRoom();
     const plan = floorPlanSchema.parse(complexePlan());
     // Stairs for the humanoid, and a stairwell of the tank (ES-3) on moving belts (ES-5).
-    expect(plan.stairs.map(stairs => stairs.steps ?? 'robot')).toEqual(['robot', 'switchback']);
+    expect(plan.stairs.map(stairs => stairs.steps ?? 'robot')).toEqual(['human', 'switchback']);
     expect(room.entities.some(entity => entity.id.startsWith('plan-stairs'))).toBe(true);
+    // Finished (answers 283-286), but left open on both sides on purpose: each railing or handrail
+    // is a form drawn on its own (not merged with the decor), and the corridor, which sees the
+    // hall, is at its « PC modeste » budget (102 % with them, measured 2026-12-11).
+    expect(room.entities.some(entity => /^plan-stairs-escalier-(rambarde|main-courante|mur)-/.test(entity.id))).toBe(false);
     expect(storeyFall(plan, plan.portals.find(portal => portal.id === 'chute-reserve')!)).toBeDefined();
     expect(room.entities.some(entity => entity.id === 'plan-fall-chute-reserve')).toBe(true);
     expect(room.entities.some(entity => entity.id === 'plan-portal-monte-zia')).toBe(true);
@@ -309,11 +313,15 @@ describe('Complexe, carte crash test (étages, conduits, ZIA, tracés)', () => {
   });
 
   // `step(x, z)` : la direction voulue dans le monde.
-  it('joué : R-01 monte l’escalier jusqu’à l’étage de ZIA', () => {
-    const world = new World(complexeRoom());
-    world.placeRobot(-8.2, -0.2, 0);
-    for (let i = 0; i < 300 && world.player[1] < up - 0.05; i++) world.step(1, 0, 1 / 30);
-    expect(world.player[1]).toBeGreaterThan(up - 0.05);
+  it('joué : l’humanoïde monte l’escalier humain jusqu’à l’étage de ZIA, le tank reste en bas (réponse 287)', () => {
+    for (const [mode, reaches] of [['humanoid', true], ['tall', false]] as const) {
+      const world = new World(complexeRoom());
+      world.placeRobot(-8.2, -0.2, 0);
+      if (mode === 'humanoid') expect(world.apply({ type: 'mode', mode })).toBe(true);
+      for (let i = 0; i < 300 && world.player[1] < up - 0.05; i++) world.step(1, 0, 1 / 30);
+      if (reaches) expect(world.player[1]).toBeGreaterThan(up - 0.05);
+      else expect(world.player[1]).toBeLessThan(0.1);
+    }
   });
 
   it('joué : E replie R-01 devant la cage du tank, les tapis et ses volées le montent à l’étage de ZIA (ES-3 à ES-5)', () => {

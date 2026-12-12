@@ -44,3 +44,18 @@ test('AF-6 : un tableau sans texte va dans l’atlas, fond, remplissage et parti
   const outside = { ...cropped, mechanism: { ...cropped.mechanism, focus: [1.5, 0] as [number, number] } };
   expect(roomSchema.safeParse({ ...base, entities: [...base.entities.filter(entity => entity.id !== 'toile-verte'), outside] }).success).toBe(false);
 });
+
+test('AF-7 : la bibliothèque de symboles et ses panneaux sur plaque, dans l’atlas', async () => {
+  const { markingSymbols } = await import('../src/content/surface-materials');
+  const { atlasPoster } = await import('../src/content/static-entity');
+  const room = { entities: [] } as unknown as Parameters<typeof createPiece>[0];
+  for (const symbol of ['exit', 'wc', 'info', 'warning', 'no-entry', 'forbidden', 'first-aid', 'fire', 'arrow-up', 'stairs', 'elevator', 'bell']) {
+    expect(markingSymbols).toContain(symbol);
+  }
+  for (const kind of ['sign-exit', 'sign-first-aid', 'sign-info', 'sign-wc', 'sign-fire', 'sign-warning', 'sign-forbidden']) {
+    const sign = createPiece(room, kind);
+    expect(marking(sign).content).toBe('symbol');
+    expect(marking(sign).textStyle?.background).toMatch(/^#/);
+    expect(atlasPoster(sign)).toBe(true);
+  }
+});

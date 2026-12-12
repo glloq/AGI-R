@@ -885,6 +885,14 @@ export const floorPlanSchema = z.strictObject({
     belt: z.optional(z.literal(true)),
     /** Open underneath (v87, lot ES-1): R-01 passes under the flight where it is high enough. */
     open: z.optional(z.boolean()),
+    /**
+     * Storey stairs finished (greg 2026-12-11, answers 283-286): each long side (left, right of
+     * the way up) `auto` (nothing along a wall of the room, a railing over the void), `none`, `rail`
+     * or `wall`; a closet underneath with a low door (`closet`); the camera through it (`camera: false`).
+     */
+    sides: z.optional(z.tuple([z.enum(['auto', 'none', 'rail', 'wall']), z.enum(['auto', 'none', 'rail', 'wall'])])),
+    closet: z.optional(z.literal(true)),
+    camera: z.optional(z.literal(false)),
   })).check(z.maxLength(4)), []),
   /** Light of the whole level: ambient level, and whether the generated lights cast shadows. */
   ambience: z.optional(z.strictObject({ level: z._default(num(0, 2), 0.9), shadows: z._default(z.boolean(), false) })),

@@ -79,7 +79,9 @@ export function isSurfaceMaterial(id: string) {
 export const faces = ['top', 'bottom', 'north', 'south', 'east', 'west'] as const;
 export type Face = (typeof faces)[number];
 
-export const markingSymbols = ['arrow', 'circle', 'cross', 'triangle', 'square', 'star', 'eye', 'key', 'bolt', 'wave'] as const;
+export const markingSymbols = ['arrow', 'circle', 'cross', 'triangle', 'square', 'star', 'eye', 'key', 'bolt', 'wave',
+  // Lot AF-7 (docs/77): a library of signs, vector, painted in the posters' atlas.
+  'exit', 'wc', 'info', 'warning', 'no-entry', 'forbidden', 'first-aid', 'fire', 'arrow-up', 'stairs', 'elevator', 'bell'] as const;
 
 /** Procedural pictures for posters, paintings, photos and plans (no download). */
 export const artworkIds = ['landscape', 'abstract', 'portrait', 'city', 'blueprint', 'chart', 'map', 'safety-poster', 'robot-poster', 'team-photo', 'machine-photo', 'diagram'] as const;

@@ -100,7 +100,7 @@ export function complexePlan(): FloorPlanInput {
     // Stairs from the hall up to ZIA's room (PL-6a): 6,55 m of steps, the slab opened over them.
     // and a stairwell of the tank (ES-3) in the hall's north-west corner, in switchbacks on moving belts (ES-5):
     // E in front of its way in folds R-01 up (ES-4).
-    stairs: [{ id: 'escalier', x: -7.6, z: -0.2, direction: '+x', width: 1 }, { id: 'cage', x: -4.9, z: -2.55, direction: '-x', width: 1, steps: 'switchback', belt: true }],
+    stairs: [{ id: 'escalier', x: -7.6, z: -0.2, direction: '+x', width: 1, steps: 'human', sides: ['none', 'none'] }, { id: 'cage', x: -4.9, z: -2.55, direction: '-x', width: 1, steps: 'switchback', belt: true }],
     ducts: [
       // The trap (greg's point 308): a dead end with a hole into the dark (PL-21), a « déconnexion »
       // that always sends R-01 back to its start, in the hall.
@@ -160,8 +160,7 @@ const on = {
  * its picture: the atlas reduces each to the size it shows in the world.
  */
 const POSTER_STEP = 0.8;
-// 46 (was 51): the plan adds its last objects after the posters are counted; 46 keeps the margin of 8.
-const POSTER_COUNT = 46;
+const POSTER_COUNT = 44; // 51 before lot AF-7: two signs took the place of two posters, the HJ-5 and OU-3b additions three more, and P-3b (checkpoint, appearing tile) two more (room for the capsule test).
 const POSTER_WIDTH = 0.6;
 /** The library's posters (src/content/images/posters.json, `img-poster-…`): square ones, then upright ones (≈ 3:4). */
 const SQUARE_POSTERS = ['agir-adapter', 'agir-balance', 'agir-boite-idee', 'agir-cables', 'agir-cadence-jaune', 'agir-cap', 'agir-chemin',
@@ -371,7 +370,7 @@ export function complexeRoom(): Room {
     settings: {
       // Jump from the start: the blocks of ZIA's room (lot P-1).
       capabilities: { lamp: 'start', jump: 'start', camera: 'off', projector: 'off', gripper: 'off' },
-      robotModes: { allowed: ['compact', 'tall'], start: 'tall' },
+      robotModes: { allowed: ['compact', 'tall', 'humanoid'], start: 'tall' },
       idleReactions: { enabled: true, delay: 30 },
       loading: { title: 'Complexe', mode: 'mix', transmissions: [{ id: 'complexe-1', text: 'Station technique : alimentation partielle, éclairage de secours.' }] },
       // Atelier Sons (docs/76, SO-7): two variants of the level, one on the airlock door, one on
@@ -526,6 +525,11 @@ export function complexeRoom(): Room {
         mechanism: { type: 'decal', facing: '+x', content: 'text', text: 'Café\noffert', textStyle: { font: 'hand', bold: false, align: 'center', size: 0.8 }, board: 'slate', frame: 'wood', clue: false, reveal: 'always' } } as Entity);
       add({ id: 'toile-verte', label: 'Toile avec image', position: [-10.5, 1.4, 3.91], size: [0.8, 0.6, 0.02], color: '#ffffff', solid: false,
         mechanism: { type: 'decal', facing: '-z', content: 'texture', texture: 'img-poster-agir-cables', fit: 'fit', board: 'canvas', frame: 'wood', clue: false, reveal: 'always' } } as Entity);
+      // Signs of lot AF-7: the way out in the airlock, fire beside the boiler room's alert.
+      add({ id: 'panneau-sortie-sas', label: 'Panneau Sortie', position: [11.2, 1.9, 0.0805], size: [0.4, 0.2, 0.005], color: '#ffffff', solid: false,
+        mechanism: { type: 'decal', facing: '+z', content: 'symbol', symbol: 'exit', textStyle: { font: 'sans', bold: true, align: 'center', background: '#1e8a4c' }, frame: 'none', clue: false, reveal: 'always' } } as Entity);
+      add({ id: 'panneau-incendie-chaufferie', label: 'Panneau Incendie', position: [10.8, 1.5, -3.0805], size: [0.25, 0.25, 0.005], color: '#ffffff', solid: false,
+        mechanism: { type: 'decal', facing: '-z', content: 'symbol', symbol: 'fire', textStyle: { font: 'sans', bold: true, align: 'center', background: '#c62828' }, frame: 'none', clue: false, reveal: 'always' } } as Entity);
       add(paper('info-sas', 'Affiche d’information', [10.6, 1.5, 0.081], [0.42, 0.3, 0.005], '+z', { title: 'Information', lines: ['Le sas demande', 'un code à 4 chiffres.'], style: 'info' }));
       add(...posters(Math.min(POSTER_COUNT, ROOM_LIMITS.entities - structure.entities.length - entities.length - POSTER_MARGIN)));
       return entities;

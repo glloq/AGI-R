@@ -108,6 +108,21 @@ const pieces = {
     mechanism: { type: 'decal', facing: '+z', content: 'symbol', symbol: 'star', board: 'cork', frame: 'wood', clue: false, reveal: 'always' } },
   'board-picture': { label: 'Toile avec image', solid: false, size: [0.8, 0.6, 0.02], y: 1.4,
     mechanism: { type: 'decal', facing: '+z', content: 'texture', texture: 'img-poster-agir-cables', fit: 'fit', board: 'canvas', frame: 'wood', clue: false, reveal: 'always' } },
+  // Signs from the symbol library (lot AF-7, docs/77): the symbol on a plate of its usual colour.
+  'sign-exit': { label: 'Panneau Sortie', solid: false, size: [0.4, 0.2, 0.005], y: 1.8, color: '#ffffff',
+    mechanism: { type: 'decal', facing: '+z', content: 'symbol', symbol: 'exit', textStyle: { font: 'sans', bold: true, align: 'center', background: '#1e8a4c' }, frame: 'none', clue: false, reveal: 'always' } },
+  'sign-first-aid': { label: 'Panneau Premiers secours', solid: false, size: [0.25, 0.25, 0.005], y: 1.8, color: '#ffffff',
+    mechanism: { type: 'decal', facing: '+z', content: 'symbol', symbol: 'first-aid', textStyle: { font: 'sans', bold: true, align: 'center', background: '#1e8a4c' }, frame: 'none', clue: false, reveal: 'always' } },
+  'sign-info': { label: 'Panneau Information', solid: false, size: [0.25, 0.25, 0.005], y: 1.8, color: '#ffffff',
+    mechanism: { type: 'decal', facing: '+z', content: 'symbol', symbol: 'info', textStyle: { font: 'sans', bold: true, align: 'center', background: '#1f5fae' }, frame: 'none', clue: false, reveal: 'always' } },
+  'sign-wc': { label: 'Panneau Toilettes', solid: false, size: [0.25, 0.25, 0.005], y: 1.8, color: '#ffffff',
+    mechanism: { type: 'decal', facing: '+z', content: 'symbol', symbol: 'wc', textStyle: { font: 'sans', bold: true, align: 'center', background: '#1f5fae' }, frame: 'none', clue: false, reveal: 'always' } },
+  'sign-fire': { label: 'Panneau Incendie', solid: false, size: [0.25, 0.25, 0.005], y: 1.8, color: '#ffffff',
+    mechanism: { type: 'decal', facing: '+z', content: 'symbol', symbol: 'fire', textStyle: { font: 'sans', bold: true, align: 'center', background: '#c62828' }, frame: 'none', clue: false, reveal: 'always' } },
+  'sign-warning': { label: 'Panneau Danger', solid: false, size: [0.3, 0.27, 0.005], y: 1.8, color: '#1d1d1d',
+    mechanism: { type: 'decal', facing: '+z', content: 'symbol', symbol: 'warning', textStyle: { font: 'sans', bold: true, align: 'center', background: '#f2c230' }, frame: 'none', clue: false, reveal: 'always' } },
+  'sign-forbidden': { label: 'Panneau Interdit', solid: false, size: [0.25, 0.25, 0.005], y: 1.8, color: '#c62828',
+    mechanism: { type: 'decal', facing: '+z', content: 'symbol', symbol: 'forbidden', textStyle: { font: 'sans', bold: true, align: 'center', background: '#f4f6f6' }, frame: 'none', clue: false, reveal: 'always' } },
   // A screen that shows text (lot CO-2, docs/67): mono green on a dark screen, as the « Écran » style.
   'screen-text': { label: 'Écran à texte', solid: false, size: [0.5, 0.32, 0.01], y: 1.2, color: '#a6ff3a',
     mechanism: { type: 'decal', facing: '+z', content: 'text', text: 'SYSTÈME PRÊT\n> attente du badge_', textStyle: { font: 'mono', bold: false, align: 'left', size: 0.75, background: '#06140a' }, frame: 'metal', clue: false, reveal: 'always' } },
@@ -286,7 +301,7 @@ export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any'
     'receiver', 'facing-sensor', 'security-camera', 'speaker', 'and', 'or', 'xor', 'not', 'latch', 'signal-timer', 'sequence', 'compare', 'sum', 'number-select', 'to-number', 'count', 'game-state'].includes(choice)) return 'any';
   if (['poster', 'painting', 'plan', 'poster-banner', 'poster-boxed', 'poster-alert', 'poster-info'].includes(choice) || choice.startsWith('poster:')) return 'wall';
   if (choice === 'sheet-a4') return 'any';
-  if (choice.startsWith('board-')) return 'wall';
+  if (choice.startsWith('board-') || choice.startsWith('sign-')) return 'wall';
   if (choice === 'plate-wall' || choice === 'plate-door') return 'wall';
   if (choice === 'desk-tent' || choice === 'desk-tilted' || choice === 'stand-a4' || choice === 'rollup') return 'floor';
   if (choice === 'hanging-poster') return 'ceiling';
