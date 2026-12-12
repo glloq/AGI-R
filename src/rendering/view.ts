@@ -59,6 +59,7 @@ import type { ImportedModels, ModelRig } from './imported-model';
 import { ResourceLease } from './lease';
 import { RoomLights, type ShadowPlan } from './room-lights';
 import { LampGlows } from './lamp-glows';
+import { LampBeam } from './lamp-beam';
 import { FIXED_GRID, reachedByLamps } from './fixed-lights';
 import { SuspensionRig } from './suspension-rig';
 import { NEUTRAL_MOOD, type MoodPose } from '../runtime/robot-mood';
@@ -176,6 +177,8 @@ export class View {
   private readonly roomLights: RoomLights;
   /** Soft glows round the lit lamps (GR-13): one draw call. */
   private readonly lampGlows: LampGlows;
+  /** The visible beam of the head lamp, seen from outside (GR-14): one draw call. */
+  private readonly lampBeam = new LampBeam(ROBOT_LAMP.angle);
   /** Lamps of a floor-plan room light only their own room (no light through walls). */
   private readonly roomMask: RoomLightMask;
   /** The plane under the storey above the robot (lot GR-12): kept below it, far up on the top storey. */
@@ -439,10 +442,11 @@ export class View {
     // The robot's head lamp glows too, seen from outside (never from its own eye: hidden up close).
     const lamp = this.lamp;
     const camera = this.camera;
+    const body = this.placeholder;
     const headLamp = { color: lamp.color, power: 2, moving: true, position: new T.Vector3(),
-      get level() { return lamp.intensity > 0 && camera.position.distanceToSquared(lamp.getWorldPosition(headLamp.position)) > 0.8 * 0.8 ? 1 : 0; } };
+      get level() { return lamp.intensity > 0 && body.visible && camera.position.distanceToSquared(lamp.getWorldPosition(headLamp.position)) > 0.8 * 0.8 ? 1 : 0; } };
     this.lampGlows = new LampGlows([...this.roomLights.glowLamps(), headLamp]);
-    this.scene.add(this.lampGlows.mesh);
+    this.scene.add(this.lampGlows.mesh, this.lampBeam.mesh);
     this.binder = new AnimationBinder(this.roomLights);
     this.animated = animatedEntities(world.room);
     const dark = world.room.floorPlan ? darkRooms(world.room.floorPlan, world.room.entities) : [];
@@ -929,6 +933,10 @@ export class View {
     if (this.lampGlows.update()) {
       this.changes++;
       this.expose('lampGlows', String(this.lampGlows.lit));
+    }
+    if (this.lampBeam.update(this.lamp, this.camera, this.robot.visible && this.placeholder.visible)) {
+      this.changes++;
+      this.expose('lampBeam', this.lampBeam.mesh.visible ? 'on' : 'off');
     }
     // The dynamic lights of the budget go to the robot's room (to the camera's in the editor).
     if (this.roomLights.follow(this.editable ? this.camera.position.toArray() : world.player)) {
@@ -2191,6 +2199,7 @@ export class View {
     this.binder.dispose();
     this.roomLights.dispose();
     this.lampGlows.dispose();
+    this.lampBeam.dispose();
     this.roomMask.dispose();
     for (const resource of this.ownedBattery) resource.dispose();
     this.lease.dispose();

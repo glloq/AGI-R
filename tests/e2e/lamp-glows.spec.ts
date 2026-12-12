@@ -14,3 +14,20 @@ test('chaque lampe allumée a son halo, une salle éteinte n’en a aucun', asyn
   await openTestRoom(page, dark);
   await expect(canvas).not.toHaveAttribute('data-lamp-glows', /[1-9]/);
 });
+
+test('le faisceau de la lampe du robot se voit de dehors, pas depuis son œil (GR-14)', async ({ page }) => {
+  await openTestRoom(page, fixtureRoom('salles/laboratoire'));
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).not.toHaveAttribute('data-lamp-beam', 'on');
+  await page.keyboard.press('f');
+  await expect(canvas).toHaveAttribute('data-lamp-beam', 'on');
+  // Robot view (A on an AZERTY keyboard): the camera is at the lamp, the beam would fill the screen.
+  await page.keyboard.press('KeyQ');
+  await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
+  await expect(canvas).toHaveAttribute('data-view-transition', 'done');
+  await expect(canvas).toHaveAttribute('data-lamp-beam', 'off');
+  await page.keyboard.press('KeyQ');
+  await expect(canvas).toHaveAttribute('data-lamp-beam', 'on');
+  await page.keyboard.press('f');
+  await expect(canvas).toHaveAttribute('data-lamp-beam', 'off');
+});

@@ -181,3 +181,9 @@ Partage décidé avec le fil Plan 2D. Ce fil fournit le maillage et l'API (`src/
 
 - Les formes paramétriques (marches, plateformes, tremplin…) prenaient chacune leur matériau alors qu'elles ne diffèrent que par leurs couleurs de sommet. Elles partagent maintenant celui du niveau (`loadImportedModels`) : salle de ZIA de Complexe 30 → 23 matériaux (budget « PC modeste » : 40).
 - Aucun autre doublon exact dans Complexe (relevé matériau par matériau) : le couloir reste à 39/40, faits de surfaces différentes (voir question sur les finitions des conduits).
+
+## 15. GR-14 : faisceau visible de la lampe du robot (2026-12-12)
+
+- Allumée, la lampe de tête dessine dans l'air un cône de lumière pâle, vif près de la tête, nul à son bout (55 % de sa portée, 4 m au plus) et sur ses bords vus de biais : dans une salle noire, on voit où le robot éclaire.
+- Coût : un cône ouvert de 18 côtés, additif, sans écriture de profondeur, sans texture ni passe. Caché en vue robot (la caméra est dans la lampe) et quand le robot n'est pas dessiné. Mesure (Complexe, Normal, lampe allumée, rendu logiciel) : 78 → 80 appels par image avec les halos, images/s inchangées (10,2 → 10,2).
+- Diagnostic : `data-lamp-beam` (`on`, `off`).
