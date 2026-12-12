@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { clampLevel, ductHandles, ductMiddles, ductOutline, HANDLE_LIFT, movedPoints, snapTo, squareCorner } from '../src/content/duct-edit';
+import { DUCT_PRESETS } from '../src/content/duct-presets';
+import { DUCT } from '../src/content/floor-plan-ducts';
+import { moveDuctPoint } from '../src/content/floor-plan-ops';
+import { floorPlanSchema } from '../src/content/room';
+import { singleRoomPlan } from '../src/content/floor-plan';
+import { complexePlan } from '../src/content/maps/complexe';
+
+const plan = floorPlanSchema.parse({
+  ...singleRoomPlan(6, 4),
+  ducts: [{ id: 'conduit-1', points: [[-2, 0], [1, 0], [1, 1.5]], levels: [0, 0.5, 0.5] }],
+});
+const duct = plan.ducts[0]!;
+
+describe('conduits réglés dans la vue (lot CD-1, docs/81)', () => {
+  it('pose une croix par point au-dessus du toit, à la hauteur du point', () => {
+    const top = DUCT.height + DUCT.shell + HANDLE_LIFT;
+    expect(ductHandles(plan, duct)).toEqual([[-2, +(top).toFixed(3), 0], [1, +(0.5 + top).toFixed(3), 0], [1, +(0.5 + top).toFixed(3), 1.5]]);
+    expect(ductMiddles(plan, duct).map(([x, , z]) => [x, z])).toEqual([[-0.5, 0], [1, 0.75]]);
+  });
+
+  it('déplace un point comme le plan 2D : ses voisins gardent des côtés droits', () => {
+    const moved = movedPoints(duct.points, 1, [1.5, 0.4]);
+    expect(moved).toEqual([[-2, 0.4], [1.5, 0.4], [1.5, 1.5]]);
+    const flat = floorPlanSchema.parse({ ...plan, ducts: [{ id: 'conduit-1', points: duct.points }] });
+    const fromPlan = moveDuctPoint(flat, 'conduit-1', 1, [1.5, 0.4]);
+    expect(fromPlan).not.toHaveProperty('reason');
+    expect('plan' in fromPlan && fromPlan.plan.ducts[0]!.points).toEqual(moved);
+  });
+
+  it('ajoute un coin à angle droit quand un clic sort des deux axes', () => {
+    expect(squareCorner(undefined, [1, 2])).toEqual([[1, 2]]);
+    expect(squareCorner([0, 0], [3, 0])).toEqual([[3, 0]]);
+    expect(squareCorner([0, 0], [3, 1])).toEqual([[3, 0], [3, 1]]);
+    expect(squareCorner([0, 0], [1, 3])).toEqual([[0, 3], [1, 3]]);
+    expect(squareCorner([0, 0], [0, 0])).toEqual([]);
+  });
+
+  it('garde la hauteur d’un point de 0 à 2 m et suit la grille', () => {
+    expect(clampLevel(-0.3)).toBe(0);
+    expect(clampLevel(2.7)).toBe(2);
+    expect(snapTo(1.237, 0.05)).toBe(1.25);
+  });
+
+  it('dessine le contour d’un conduit pendant le glisser (un trait par côté)', () => {
+    expect(ductOutline(duct.points, [0, 0.5, 0.5], 0, DUCT.height, [1, 1, 1])).toHaveLength(2);
+  });
+
+  it('un seul type prêt pour l’instant, les autres en « bientôt » (greg 2026-12-12)', () => {
+    expect(DUCT_PRESETS.filter(item => item.ready).map(item => item.id)).toEqual(['simple']);
+    expect(DUCT_PRESETS.map(item => item.id)).toEqual(['simple', 'hatch', 'auto', 'locked', 'cross', 'climb', 'fall', 'teleport', 'dead-end']);
+  });
+
+  it('les conduits de Complexe ont tous leurs croix', () => {
+    const complexPlan = floorPlanSchema.parse(complexePlan());
+    expect(complexPlan.ducts.length).toBeGreaterThan(0);
+    for (const item of complexPlan.ducts) expect(ductHandles(complexPlan, item)).toHaveLength(item.points.length);
+  });
+});
