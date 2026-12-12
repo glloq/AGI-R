@@ -15,6 +15,19 @@ La fenêtre est celle des autres ateliers. À gauche, le panneau du Lab porte tr
 
 Un clic sur un bouton montre ou cache son type (les boutons se cumulent) ; un double-clic garde ce type seul. **Sources réglées seulement** (l’entonnoir) ne garde que les sources dont l’auteur a changé un son, le volume, la portée ou la transmission ; sur le plan, ces sources portent un point blanc. La source choisie est remplie de sa couleur et cerclée de blanc. Un type se déduit des réglages : effacez **Répéter toutes les…** d’un son continu, il devient une ambiance. Une source vers laquelle l’atelier vous envoie (liste des sources audibles, point que vous venez d’ajouter) réaffiche son type.
 
+**Budget des sons.** Tant que l’atelier est ouvert, la ligne sous l’en-tête n’est plus celle du niveau mais celle des sons : le nombre de sons continus, d’objets au son remplacé, de sons personnalisés, la taille des réglages, puis le profil visé et la part de la mesure la plus chargée. Survolez-la, cliquez sa jauge ou donnez-lui le focus (Échap referme) pour le détail :
+
+| Mesure | Ce qui est compté | Limite (PC ancien / modeste / équilibré / standard) |
+|---|---|---|
+| **Sons continus** | les sources du type Continu | 2 / 4 / 6 / 8 |
+| **Voix au pire** | les couches de tous les sons continus, plus celles du son déclenché le plus riche (estimation) | 16 / 24 / 32 / 32 |
+| **Sons personnalisés** | recettes modifiées et variantes du niveau | 4 / 8 / 12 / 14 |
+| **Taille des réglages** | le JSON des réglages de son | 1,5 / 3 / 5 / 8 Kio |
+| **Haut-parleurs** | haut-parleurs de ZIA et d’ambiance | 4 / 8 / 12 / 16 |
+| **Objets au son remplacé** | objets dont un son d’interaction n’est pas celui d’origine | comptés, sans limite |
+
+À partir de 70 % d’une limite, le détail dit quoi faire et nomme ce qui pèse (les sources continues, les variantes affectées à rien). Les trois dernières limites sont celles du budget du niveau ; « Sons continus » et « Voix au pire » sont des premières limites de l’atelier, à confirmer sur d’anciennes machines. Tous les sons sont synthétisés : rien à télécharger ni à décoder ; le poids des sons importés s’ajoutera quand l’import existera.
+
 - **Interaction**. Sélectionnez un mécanisme sur le plan ou dans la liste. Pour chaque signal audible, choisissez le son d’origine, un remplacement propre à cet objet ou « Aucun son ». Le volume en jeu se règle sur la source. L’éditeur de synthèse modifie la recette partagée par le niveau.
 - **Robot** (nœud en tête de l’arbre des sources). Affectez ou coupez un son pour chaque résultat d’action, comme la pince bloquée, le saut réussi ou la photo. Ces affectations sont propres au niveau et indépendantes des sons d’objets. Les recettes restent partagées lorsqu’un même son est choisi.
 - **ZIA** (l’ancienne famille « Système »). Posez un haut-parleur depuis l’onglet **Ajouter**, déplacez-le sur la carte. Réglez son annonce, sa mélodie, son altitude et son volume. Les haut-parleurs réagissent à leur entrée ou à l’interaction avec le robot. Dans **Adresse de l’annonce**, donnez un nom au message qui déclenche ce haut-parleur. Envoyez ensuite ce message depuis un terminal programmable ou une réaction. L’atelier crée une réaction visible dans Automatiser. Si l’entrée du haut-parleur est déjà câblée ou pilotée, le déclencheur se règle dans Automatiser. La génération dynamique de messages par ZIA reste hors de ce parcours.

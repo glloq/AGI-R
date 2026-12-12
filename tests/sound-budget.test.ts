@@ -1,0 +1,73 @@
+import { expect, test } from 'vitest';
+import { soundBudget, soundLayers, SOUND_LIMITS, type SoundMeasure } from '../src/apps/sound-editor/sound-budget';
+import { ambienceReaction } from '../src/apps/sound-editor/source-kind';
+import { CUE_ASSETS } from '../src/audio/cue-assets';
+import { complexeRoom } from '../src/content/maps/complexe';
+import { designBudget } from '../src/content/resources/budgets';
+import type { Entity, Room } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
+
+const measure = (room: Room, id: SoundMeasure) => soundBudget(room).lines.find(line => line.id === id)!;
+
+test('Sons : le budget de Complexe compte ses sons continus, ses voix au pire, ses sons personnalisés et ses haut-parleurs', () => {
+  const room = complexeRoom();
+  const budget = soundBudget(room);
+  expect(budget.profile).toBe('low-spec');
+  expect(budget.lines.map(line => line.id)).toEqual(['continuous', 'voices', 'recipes', 'size', 'speakers', 'replaced']);
+  expect(measure(room, 'continuous')).toMatchObject({ value: 1, text: '1 / 4', percent: 25, state: 'optimal' });
+  // The hum (chime, 2 layers) held, plus the richest triggered sound of the level.
+  const voices = measure(room, 'voices');
+  expect(voices.text).toBe(`${voices.value} / ${SOUND_LIMITS.voices['low-spec']}`);
+  expect(voices.value).toBeGreaterThan(CUE_ASSETS.chime.length);
+  expect(voices.value).toBeLessThanOrEqual(CUE_ASSETS.chime.length + 6);
+  expect(measure(room, 'recipes')).toMatchObject({ value: 2, text: `2 / ${designBudget('export.audio-recipes', 'low-spec')}` });
+  expect(measure(room, 'size').text).toMatch(/^0,\d+ \/ 3 Kio$/);
+  expect(measure(room, 'speakers')).toMatchObject({ value: 3, text: '3 / 8', state: 'optimal' });
+  // The airlock door: counted, never limited.
+  expect(measure(room, 'replaced')).toMatchObject({ value: 1, text: '1', percent: null });
+  expect(measure(room, 'replaced').detail).toContain('Porte sas');
+  // The line shows the most loaded measure; nothing to do yet.
+  expect(budget.limiting?.id).toBe('speakers');
+  expect(budget.percent).toBeCloseTo(37.5);
+  expect(budget.state).toBe('optimal');
+  expect(budget.lines.some(line => line.advice)).toBe(false);
+});
+
+test('Sons : trop de sons continus pour le profil : la mesure passe au-dessus de sa limite et nomme les sources', () => {
+  const room = complexeRoom();
+  const hum = room.entities.find(entity => entity.id === 'zia-ventilation')!;
+  const more: Entity[] = [1, 2, 3, 4].map(n => ({ ...hum, id: `boucle-${n}`, label: `Boucle ${n}`, position: [hum.position[0] - n, hum.position[1], hum.position[2]] }));
+  const loaded = roomSchema.parse({ ...room, entities: [...room.entities, ...more],
+    reactions: [...room.reactions ?? [], ...more.map(entity => ambienceReaction(`ambiance-${entity.id}`, entity, { on: 'level-starts' }, 10))] });
+  const continuous = measure(loaded, 'continuous');
+  expect(continuous).toMatchObject({ value: 5, text: '5 / 4', percent: 125, state: 'over' });
+  expect(continuous.advice).toContain('Ventilation de la salle de ZIA');
+  expect(continuous.advice).toContain('(5)');
+  const budget = soundBudget(loaded);
+  expect(budget.limiting?.id).toBe('continuous');
+  expect(budget.state).toBe('over');
+  // Five held sounds of two layers each, plus the richest triggered one.
+  expect(measure(loaded, 'voices').value).toBe(measure(room, 'voices').value + 4 * CUE_ASSETS.chime.length);
+  expect(measure(loaded, 'speakers')).toMatchObject({ value: 7, state: 'near' });
+
+  // « PC ancien » : the same level weighs more against smaller limits; « libre » limits nothing.
+  const old = roomSchema.parse({ ...room, settings: { ...room.settings, resources: { target: 'ultra-low' } } });
+  expect(measure(old, 'continuous')).toMatchObject({ text: '1 / 2', percent: 50 });
+  expect(measure(old, 'speakers')).toMatchObject({ text: '3 / 4', state: 'watch' });
+  expect(measure(old, 'speakers').advice).toBeTruthy();
+  const free = soundBudget(roomSchema.parse({ ...room, settings: { ...room.settings, resources: { target: 'free' } } }));
+  expect(free.state).toBe('free');
+  expect(free.percent).toBeNull();
+  expect(free.lines.every(line => line.percent === null && line.state === 'free' && !line.advice)).toBe(true);
+  expect(free.lines.find(line => line.id === 'continuous')!.text).toBe('1');
+});
+
+test('Sons : les couches d’un son viennent de sa recette du niveau, sinon du son d’origine ; une variante inconnue ne compte pas', () => {
+  const room = complexeRoom();
+  expect(soundLayers({ settings: undefined }, 'chime')).toBe(CUE_ASSETS.chime.length);
+  const [variant] = Object.keys(room.settings?.soundLibrary ?? {}) as `son-${string}`[];
+  expect(variant).toBeDefined();
+  const recipe = room.settings!.soundLibrary![variant!]!;
+  expect(soundLayers(room, variant!)).toBe((recipe.recipe.layers ?? CUE_ASSETS[recipe.base]).length);
+  expect(soundLayers(room, 'son-inconnu')).toBe(0);
+});

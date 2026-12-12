@@ -1,3 +1,4 @@
+import { cueForSignal, type Cue } from '../../audio/cues';
 import type { Reaction } from '../../content/reactions';
 import type { Entity, Room } from '../../content/room';
 import type { IconName } from '../icons';
@@ -63,6 +64,12 @@ export function soundKindOf(room: Room, entity: Entity): SoundKind {
   if (entity.mechanism?.type !== 'speaker') return 'interaction';
   if (entity.soundPurpose !== 'ambience') return 'zia';
   return ambienceRoute(room, entity.id)?.when[1]?.on === 'every' ? 'continuous' : 'ambience';
+}
+
+/** The sounds a source can make: one per signal it gives (on, off), without doubles. */
+export function cuesOf(entity: Entity) {
+  return [...new Set([cueForSignal(entity, true), cueForSignal(entity, false)])]
+    .filter((cue): cue is Cue => cue !== undefined);
 }
 
 /** The author changed how this source sounds (a sound, its volume, its reach or what walls let through). */

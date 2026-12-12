@@ -43,6 +43,19 @@
 .sound-add { display: grid; align-content: start; gap: 6px; }
 .sound-add button { justify-content: flex-start; padding: 6px 8px; text-align: left; }
 
+/* The line « Sons » (lot SO-U5) takes the place of the level's resource line while the atelier is
+   open: same classes, same look; its details add the amount beside each gauge. */
+.resource-bar.sound-cost-line { display: none; }
+.studio-shell[data-sounds] .resource-bar.sound-cost-line { display: flex; }
+.studio-shell[data-sounds] [data-resource-bar] { display: none !important; }
+.sound-cost-label { font: 600 .74rem/1 system-ui, sans-serif; color: #b9c8d1; white-space: nowrap; }
+.sound-cost-summary { overflow: hidden; max-width: 55%; text-overflow: ellipsis; }
+.sound-cost-line .resource-popover { width: min(440px, 92vw); }
+.sound-cost-line .resource-gauge { grid-template-columns: 12.5em 1fr 3.4em 6em; }
+.sound-cost-amount { color: #8fa3ad; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sound-cost-advice { display: grid; gap: 3px; margin: 6px 0; padding-left: 16px; font-size: .78rem; color: #b9c8d1; }
+.sound-cost-line .hint { font-size: .74rem; color: #8fa3ad; }
+
 /* The colour code of the types of sound points (lot SO-U4): the same on the plan, in the tree and
    in the filters. Each type also has its icon: the colour is never the only sign. */
 [data-kind="interaction"] { --kind: #5cc8ff; }

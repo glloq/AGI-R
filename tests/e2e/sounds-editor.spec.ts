@@ -260,3 +260,54 @@ test('Sons : types de points en couleurs sur le plan, filtres cumulables, « Son
   await expect(right.getByLabel('Lancer l’ambiance')).toHaveValue('level');
   await expect(right.getByLabel('Répéter toutes les… (s)')).toHaveValue('10');
 });
+
+test('Sons : la ligne de budget « Sons » remplace celle du niveau et détaille ses mesures (SO-U5)', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./studio/?page=studio&scene=complexe&atelier=sons');
+  const dock = page.getByRole('region', { name: 'Sons' });
+  await expect(dock).toBeVisible({ timeout: 25_000 });
+  await expect(dock.locator('.sound-pins button').first()).toBeVisible();
+  const level = page.locator('[data-resource-bar]');
+  const line = page.locator('[data-sound-cost]');
+  // In the atelier, the line under the header is the sounds' own: same place, same height.
+  await expect(level).toBeHidden();
+  await expect(line).toBeVisible();
+  expect((await line.boundingBox())!.height).toBeLessThanOrEqual(20);
+  await expect(line).toContainText('1 son continu · 1 objet au son remplacé · 2 sons personnalisés');
+  await expect(line.locator('.resource-value')).toHaveText('✓ 38 %');
+  await expect(line).toHaveAttribute('data-state', 'optimal');
+
+  // Its details: one gauge per measure, with the amount beside the share.
+  const track = line.locator('.resource-track');
+  await expect(track).toHaveAttribute('aria-label', 'Budget des sons « PC modeste » : 38 % (Optimal), le plus chargé : Haut-parleurs. Détails');
+  await track.click();
+  const details = page.getByRole('dialog', { name: 'Budget des sons' });
+  await expect(details.locator('[data-sound-measure]')).toHaveCount(6);
+  await expect(details.locator('[data-sound-measure="continuous"]')).toContainText('1 / 4');
+  await expect(details.locator('[data-sound-measure="voices"]')).toContainText('/ 24');
+  await expect(details.locator('[data-sound-measure="recipes"]')).toContainText('2 / 8');
+  await expect(details.locator('[data-sound-measure="size"]')).toContainText('/ 3 Kio');
+  await expect(details.locator('[data-sound-measure="speakers"]')).toContainText('3 / 8');
+  await expect(details.locator('[data-sound-measure="replaced"]')).toContainText('1');
+  await expect(details).toContainText('Rien à alléger');
+  await expect(details).toContainText('Tous les sons sont synthétisés');
+  await track.press('Escape');
+  await expect(details).toBeHidden();
+  await expect(track).toBeFocused();
+
+  // A continuous sound more: the line follows the level at once.
+  const left = page.locator('[data-panel="left"] .sound-left');
+  await left.getByRole('tab', { name: 'Ajouter' }).click();
+  await left.getByRole('button', { name: 'Son continu (boucle)' }).click();
+  await dock.locator('.sound-map').click({ position: { x: 200, y: 200 } });
+  await expect(line).toContainText('2 sons continus');
+  await expect(line.locator('.resource-value')).toHaveText('✓ 50 %');
+  await track.click();
+  await expect(details.locator('[data-sound-measure="continuous"]')).toContainText('2 / 4');
+  await expect(details.locator('[data-sound-measure="speakers"]')).toContainText('4 / 8');
+
+  // Leaving the atelier: the level's line is back.
+  await page.getByRole('button', { name: 'Construire', exact: true }).click();
+  await expect(line).toBeHidden();
+  await expect(level).toBeVisible();
+});
