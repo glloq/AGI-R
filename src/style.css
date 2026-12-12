@@ -1562,3 +1562,11 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .assembly-slider output { text-align: right; color: var(--muted); }
 .assembly-members { display: flex; flex-wrap: wrap; gap: 4px; padding-top: 6px; border-top: 1px solid var(--line); }
 .assembly-members button { padding: 2px 6px; font-size: 11.5px; }
+
+/* Lot E-7a: mini-game seen from above, in the focus panel of its screen. */
+.grid-game { display: grid; gap: 6px; justify-items: center; }
+.grid-game-title { margin: 0; font-weight: 600; }
+.grid-game-canvas { max-width: 100%; height: auto; border-radius: 6px; cursor: pointer; }
+.grid-game-canvas:focus-visible { outline: 2px solid #4fb3e8; outline-offset: 2px; }
+.grid-game-actions { display: flex; gap: 12px; align-items: center; }
+.grid-game-preview { cursor: default; max-width: 200px; }

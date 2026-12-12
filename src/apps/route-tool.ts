@@ -102,8 +102,8 @@ export const TOOL_GROUPS: readonly { readonly label: string; readonly tools: rea
     // Lot CD-1 (docs/81): the ducts of the floor plan, their points moved in the view.
     { kind: 'duct', key: 'ducts', name: 'Conduits', help: 'passages du robot replié : points posés et déplacés dans la vue (les mêmes que dans le plan 2D)',
       picture: g('<path d="M6 32 H34 V14 H66"/><path d="M6 24 H26 V6" stroke-opacity=".4"/>') }] },
-  { label: 'Interaction et logique', tools: [family('item'), family('puzzle'),
-    soon('mini-games', 'Mini-jeux', 'pièces sur grille à placer et tourner dans une vue de dessus (docs/73, E-7)', '<rect x="18" y="6" width="36" height="32"/><path d="M18 18 H54 M18 28 H54 M30 6 V38 M42 6 V38"/>')] },
+  // Lot E-7a: the mini-games seen from above are cards of « Énigmes ».
+  { label: 'Interaction et logique', tools: [family('item'), family('puzzle')] },
 ];
 
 /** The rail button of a tool: what the home tile of « Outils » clicks. */

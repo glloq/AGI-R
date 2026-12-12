@@ -39,7 +39,7 @@ Le moteur a déjà les pièces : `keypad`, `sequence`, `selector`, `gear`, `push
 | **E-6 Circuit logique** | Leviers + portes logiques visibles au mur ; bonne combinaison = ouverture. | lever, and/or/not |
 | **E-7 Vue de dessus** | Pièces sur grille à placer/tourner dans une vue 2D dédiée. Seul lot qui demande une nouvelle interface de jeu. | nouveau |
 
-Chaque énigme a une **récompense** choisie en une liste : ouvrir une porte, allumer une lumière, activer une plateforme, donner un objet. **Fait** (2026-12-12, docs/status/2026-12-12-e-1-e-6.md) : E-1 à E-6 en cartes de la famille « Énigmes » des Outils ; E-7 reste à faire.
+Chaque énigme a une **récompense** choisie en une liste : ouvrir une porte, allumer une lumière, activer une plateforme, donner un objet. **Fait** (2026-12-12, docs/status/2026-12-12-e-1-e-6.md) : E-1 à E-6 en cartes de la famille « Énigmes » des Outils. E-7a (Tuyaux) et E-7b (Taquin, Interrupteurs) faits (docs/status/2026-12-12-e-7a.md, e-7b.md) ; la liste « Récompense » (réponse 217 : oui) à suivre.
 
 **Reco** : E-1, E-2, E-3 en premier (le plus simple à poser et à tester), E-7 en dernier.
 
