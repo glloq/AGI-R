@@ -452,13 +452,9 @@ export class View {
     this.scene.add(this.hemisphere, this.fill, this.contact.group);
     const sun = this.sun;
     this.roomLights = new RoomLights(this.scene, world);
-    // The robot's head lamp glows too, seen from outside (never from its own eye: hidden up close).
-    const lamp = this.lamp;
-    const camera = this.camera;
-    const body = this.placeholder;
-    const headLamp = { color: lamp.color, power: 2, moving: true, position: new T.Vector3(),
-      get level() { return lamp.intensity > 0 && body.visible && camera.position.distanceToSquared(lamp.getWorldPosition(headLamp.position)) > 0.8 * 0.8 ? 1 : 0; } };
-    this.baseGlows = [...this.roomLights.glowLamps(), headLamp];
+    // No glow on the robot's head lamp: seen from behind in third person it flashed white round the
+    // head (greg, 2026-12-12); its beam shows where it lights.
+    this.baseGlows = this.roomLights.glowLamps();
     this.lampGlows = new LampGlows(this.baseGlows);
     this.scene.add(this.lampGlows.mesh);
     this.binder = new AnimationBinder(this.roomLights);
