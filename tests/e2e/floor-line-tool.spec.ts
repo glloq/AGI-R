@@ -89,7 +89,7 @@ test('ligne au sol : tracer, choisir, déplacer un point, recolorer, annuler, su
   await page.keyboard.press('Control+z');
   await expect(page.locator('[data-line-head="triangle"]')).toHaveAttribute('aria-pressed', 'true');
   // « Supprimer le tracé » of the window's edit bar (lot TR-6) removes the whole line.
-  await page.locator('[data-window="routes"] [data-route-delete]').click();
+  await page.locator('[data-route-panel] [data-route-delete]').click();
   await expect(view).not.toHaveAttribute('data-line-selected', /./);
   await expect.poll(() => triangles(view)).toBe(183);
   expect(drawn).toBeGreaterThan(183);

@@ -49,7 +49,7 @@ test('tracé : câble et tuyau à angle droit, point déplacé, diamètre, annul
   await view.focus();
   await page.keyboard.press('t');
   await expect(view).toHaveAttribute('data-edit-tool', 'line');
-  await page.locator('[data-window="routes"] [data-route-profile="cable"]').click();
+  await page.locator('[data-route-side] [data-route-tool="cable"]').click();
   await expect(view).toHaveAttribute('data-route-profile', 'cable');
   const bar = page.locator('.line-bar[aria-label="Câble ou tuyau"]');
   await expect(bar).toBeVisible();
@@ -69,7 +69,7 @@ test('tracé : câble et tuyau à angle droit, point déplacé, diamètre, annul
 
   // A pipe from the floor to the north wall: at right angles, along the floor then up the wall.
   await page.keyboard.press('Escape');
-  await page.locator('[data-window="routes"] [data-route-profile="pipe"]').click();
+  await page.locator('[data-route-side] [data-route-tool="pipe"]').click();
   await expect(view).toHaveAttribute('data-route-profile', 'pipe');
   for (const [x, y] of await screen(view, [[-0.5, 0, 0.5], [2.2, 1.2, NORTH]])) await page.mouse.click(x, y);
   await page.keyboard.press('Enter');
@@ -102,7 +102,7 @@ test('tracé : câble et tuyau à angle droit, point déplacé, diamètre, annul
   await expect.poll(async () => (await path(view)).at(-1)).toEqual(at(2.2, 1.2, NORTH + 0.04, 5));
 
   // « Supprimer le tracé » of the window's edit bar (lot TR-6): the pipe is gone; then the cable is chosen by a click on it.
-  await page.locator('[data-window="routes"] [data-route-delete]').click();
+  await page.locator('[data-route-panel] [data-route-delete]').click();
   await expect(view).not.toHaveAttribute('data-tube-selected', /./);
   const [[cx, cy]] = await screen(view, [[1.25, 0.012, -0.5]]) as [[number, number]];
   await page.keyboard.press('Escape');
@@ -115,7 +115,7 @@ test('tracé : canalisation à angle droit, plan 2D avec les tracés de la salle
   const view = await open(page);
   await view.focus();
   await page.keyboard.press('t');
-  await page.locator('[data-window="routes"] [data-route-profile="cable"]').click();
+  await page.locator('[data-route-side] [data-route-tool="cable"]').click();
   const bar = page.locator('.line-bar[aria-label="Câble ou tuyau"]');
   // A busbar trunk: its look, its section; from the floor to the north wall at right angles.
   await bar.locator('[data-tube-look]').selectOption('busbar');
@@ -145,7 +145,7 @@ test('tracé : un câble posé sur la cuve la suit quand elle bouge, dans le mê
   const view = await open(page);
   await view.focus();
   await page.keyboard.press('t');
-  await page.locator('[data-window="routes"] [data-route-profile="cable"]').click();
+  await page.locator('[data-route-side] [data-route-tool="cable"]').click();
   // From the floor to the top of the tank (x 2.5–3.5, top at 1.6 m, z 1.8–2.8).
   for (const [x, y] of await screen(view, [[1.5, 0, -0.5], [2.8, 1.6, 2]])) await page.mouse.click(x, y);
   await page.keyboard.press('Enter');
@@ -178,7 +178,7 @@ test('tracé : un tuyau rendu solide garde ses boîtes de collision, au fil des 
   const view = await open(page);
   await view.focus();
   await page.keyboard.press('t');
-  await page.locator('[data-window="routes"] [data-route-profile="pipe"]').click();
+  await page.locator('[data-route-side] [data-route-tool="pipe"]').click();
   const bar = page.locator('.line-bar[aria-label="Câble ou tuyau"]');
   await expect(bar.locator('[data-tube-solid]')).toBeVisible();
   // A pipe on the floor, 2 m along x (r = 4 cm).
@@ -215,7 +215,7 @@ test('tracé : le premier tube d’une salle qui n’en avait pas est dessiné a
   await expect(page.locator('.editor-tools')).toBeVisible();
   await view.focus();
   await page.keyboard.press('t');
-  await page.locator('[data-window="routes"] [data-route-profile="pipe"]').click();
+  await page.locator('[data-route-side] [data-route-tool="pipe"]').click();
   // Two points on the floor of the workshop (x −5 to 1), on its east half: clear of the window.
   for (const [x, y] of await screen(view, [[-1.5, 0, -1], [-0.5, 0, -1]])) await page.mouse.click(x, y);
   await page.keyboard.press('Enter');
@@ -223,20 +223,20 @@ test('tracé : le premier tube d’une salle qui n’en avait pas est dessiné a
   await expect.poll(() => tubes(view)).toBeGreaterThan(0);
 });
 
-test('fenêtre « Tracés » : modèles, relier deux objets, fenêtre déplacée (docs/55 § 5.6)', async ({ page }) => {
+test('« Tracés » dans le panneau gauche : modèles, relier deux objets (docs/55 § 5.6, TT-1)', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   const view = await open(page);
   await view.focus();
   await page.keyboard.press('t');
-  const win = page.locator('[data-window="routes"]');
+  const win = page.locator('[data-route-panel]');
   await expect(win).toBeVisible();
   await expect(page.locator('[data-route-side] [data-route-list-title]')).toHaveText('Tracés de la salle (24)');
 
   // A fire pipe from the tank to the desk: two clicks, laid at 1.2 m (within the desk: 0.75 m), at right angles.
-  await win.locator('[data-route-profile="pipe"]').click();
+  await page.locator('[data-route-side] [data-route-tool="pipe"]').click();
   await page.locator('[data-route-side] [data-route-preset="incendie"]').click();
   await expect(page.locator('[data-route-side] [data-route-preset="incendie"]')).toHaveAttribute('aria-pressed', 'true');
-  await win.locator('[data-route-method="connect"]').click();
+  await page.locator('[data-route-side] [data-route-free="connect"]').click();
   const [[tx, ty], [dx, dy]] = await screen(view, [[3, 1, 1.8], [1.9, 0.6, 0.6]]) as [[number, number], [number, number]];
   await page.mouse.click(tx, ty);
   await expect(view).toHaveAttribute('data-route-first', 'cuve');
@@ -252,7 +252,7 @@ test('fenêtre « Tracés » : modèles, relier deux objets, fenêtre déplacée
   await expect.poll(() => tubes(view)).toBeGreaterThan(828);
 
   // A floor marking between the same two: the floor-line tool lays it.
-  await win.locator('[data-route-profile="floor-line"]').click();
+  await page.locator('[data-route-side] [data-route-tool="marking"]').click();
   await page.locator('[data-route-side] [data-route-preset="sortie"]').click();
   await page.mouse.click(tx, ty);
   await page.mouse.click(dx, dy);
@@ -262,30 +262,17 @@ test('fenêtre « Tracés » : modèles, relier deux objets, fenêtre déplacée
   // Removed from the list: one step of undo brings it back.
   await page.locator('[data-route-side] [data-route-remove="ligne-1"]').click();
   await expect(page.locator('[data-route-side] [data-route-list-title]')).toHaveText('Tracés de la salle (25)');
-
-  // The window moves by its title bar and stays where it was put.
-  const before = (await win.boundingBox())!;
-  const head = win.locator('.floating-window-head');
-  const grip = (await head.boundingBox())!;
-  await page.mouse.move(grip.x + 60, grip.y + grip.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(grip.x + 360, grip.y + 120, { steps: 5 });
-  await page.mouse.up();
-  const after = (await win.boundingBox())!;
-  expect(after.x - before.x).toBeGreaterThan(250);
-  expect(after.y - before.y).toBeGreaterThan(80);
-  expect(await page.evaluate(() => localStorage.getItem('agi-r.window.routes'))).toContain('"x"');
 });
 
-test('fenêtre « Tracés » : eau le long des murs, liaisons enchaînées (docs/55 § 5.6)', async ({ page }) => {
+test('« Tracés » : eau le long des murs, liaisons enchaînées (docs/55 § 5.6)', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   const view = await open(page);
   await view.focus();
   await page.keyboard.press('t');
-  const win = page.locator('[data-window="routes"]');
-  await win.locator('[data-route-profile="pipe"]').click();
+  const win = page.locator('[data-route-panel]');
+  await page.locator('[data-route-side] [data-route-tool="pipe"]').click();
   await page.locator('[data-route-side] [data-route-preset="eau"]').click();
-  await win.locator('[data-route-method="connect"]').click();
+  await page.locator('[data-route-side] [data-route-free="connect"]').click();
   const [[tx, ty], [dx, dy], [bx, by]] = await screen(view, [[3, 1, 1.8], [1.9, 0.6, 0.6], [-1.65, 0.8, -1.9]]) as [[number, number], [number, number], [number, number]];
   await page.mouse.click(tx, ty);
   await page.mouse.click(dx, dy);
@@ -318,8 +305,7 @@ test('tracé : la souris qui bouge sans changer le brouillon ne reconstruit pas 
   const view = await open(page);
   await view.focus();
   await page.keyboard.press('t');
-  const win = page.locator('[data-window="routes"]');
-  await win.locator('[data-route-profile="pipe"]').click();
+  await page.locator('[data-route-side] [data-route-tool="pipe"]').click();
   await expect(view).toHaveAttribute('data-route-builds', /\d/);
   const builds = async () => Number(await view.getAttribute('data-route-builds'));
   const before = await builds();

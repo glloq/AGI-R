@@ -132,3 +132,19 @@
 .duct-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
 .duct-automate { padding: 2px 6px; }
 .floor-plan-ducts-shown { display: inline-flex; align-items: center; gap: 4px; }
+
+/* Lot TT-1: the editing of a route in the left panel, under its tool (no window over the view). */
+.route-edit-panel { display: grid; gap: 6px; margin: 6px 0 8px; padding: 8px; border: 1px solid #33454f; border-radius: 6px; background: #16222a; }
+.route-edit-panel[hidden] { display: none; }
+.route-edit-panel .route-edit { grid-template-columns: 1.3fr 1fr 1fr 1fr; }
+.route-leave { height: 26px; margin: 0; font-size: 12px; }
+.route-edit-panel { min-width: 0; overflow: hidden; grid-template-columns: minmax(0, 1fr); }
+.route-edit-panel .route-settings .line-bar { flex-wrap: wrap; width: 100%; }
+.route-edit-panel .route-settings .line-bar > * { max-width: 100%; }
+.route-edit-panel .route-edit button span { display: none; }
+.route-edit-panel .route-edit button { padding: 0 2px; }
+.route-edit-panel .tube-points li { grid-template-columns: 20px repeat(3, minmax(0, 1fr)) 16px 16px; gap: 2px; }
+.route-edit-panel .tube-points li > button:not(.tube-point-pick) { font-size: 12px; }
+.route-edit-panel .tube-points input { padding: 0 2px; font-size: 10.5px; }
+.route-edit-panel .route-actions { grid-template-columns: 1fr 1fr 1fr; }
+.route-edit-panel .route-actions button { font-size: 11px; white-space: normal; line-height: 1.1; padding: 0 2px; }
