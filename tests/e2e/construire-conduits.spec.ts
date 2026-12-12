@@ -219,3 +219,38 @@ test('Conduits : le conduit entier glissé par sa poignée centrale, habillage e
   await side.locator('[data-duct-chosen-height]').selectOption({ index: 0 });
   await expect(side.locator('[data-duct-chosen-look]')).toHaveValue('galva');
 });
+
+test('Conduits : grille dans le toit et ventilateur réglés dans la vue 3D, plus dans le plan 2D (greg 2026-12-12)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator('[data-tool-tile="ducts"]').click();
+  const side = left.locator('[data-duct-side]');
+  // A straight duct in the middle of the south room (x −3..3, z −4..0), clear of its walls.
+  await side.locator('[data-duct-draw]').click();
+  for (const [x, y] of await screen(view, [[2.5, 0, -3.4], [-2.5, 0, -3.4]])) await page.mouse.click(x, y);
+  await page.keyboard.press('Enter');
+  await expect(view).toHaveAttribute('data-duct-selected', 'conduit-2');
+  await expect(view).toHaveAttribute('data-duct-grates', '');
+  // A fan across its side.
+  await side.locator('[data-duct-fan="0"]').check();
+  await expect(view).toHaveAttribute('data-duct-fans', '0');
+  // An opening in its roof, clicked on the duct: a grate at first, then left open.
+  await expect(view).toHaveAttribute('data-duct-centre', /,/);
+  const centre = (await view.getAttribute('data-duct-centre'))!.split(',').map(Number);
+  await side.locator('[data-duct-add-grate]').click();
+  // Near its start (the fan is in its middle), on its roof (the centre handle floats 12 + 25 cm over it).
+  const [spot] = await screen(view, [[1.3, centre[1]! - 0.37, -3.5]]);
+  await page.mouse.click(spot![0], spot![1]);
+  await expect(view).toHaveAttribute('data-duct-grates', /^0:[\d.]+#$/);
+  await side.locator('[data-duct-grate]').first().uncheck();
+  await expect(view).toHaveAttribute('data-duct-grates', /^0:[\d.]+$/);
+  // The plan 2D shows the duct; a click on it only offers the 3D view.
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
+  await expect(dialog.locator('[data-plan-mode="duct"]')).toHaveCount(0);
+  await expect(dialog.locator('canvas[data-plan-canvas]')).toHaveAttribute('data-plan-ducts', /[1-9]/);
+  await dialog.locator('[data-plan-close]').click();
+});

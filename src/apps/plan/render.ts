@@ -47,6 +47,11 @@ export interface PlanOverlay {
    */
   /** Floor lines, cables and pipes of the room (valid ones, docs/54 and 55), seen from above. */
   readonly routes?: readonly Route[];
+  /**
+   * The room's objects (greg 2026-12-12), each as its footprint: centre, size on the ground, free
+   * turn (degrees), colour. Drawn under the walls, outlined, so that the room's space reads at once.
+   */
+  readonly objects?: readonly PlanObject[];
   readonly resources?: {
     readonly rooms: ReadonlyMap<string, { readonly state: ResourceShade; readonly text: string }>;
     /** The room whose scenario costs the most: outlined, dashed. */
@@ -68,6 +73,39 @@ const fixed = (value: number) => Number(value.toFixed(2));
 
 /** Above this height (m), a tube is drawn dashed: overhead, as on a building plan. */
 export const OVERHEAD = 1.2;
+
+/** An object of the room seen from above: its footprint (see `PlanOverlay.objects`). */
+export interface PlanObject {
+  readonly x: number;
+  readonly z: number;
+  readonly width: number;
+  readonly depth: number;
+  readonly angle: number;
+  readonly color: string;
+}
+
+/** The objects' footprints: a pale fill in their colour, a thin outline. Writes `data-plan-objects`. */
+function drawObjects(ctx: CanvasRenderingContext2D, view: PlanView, objects: readonly PlanObject[], at: (x: number, z: number) => [number, number]) {
+  ctx.save();
+  ctx.lineWidth = 1;
+  for (const item of objects) {
+    const [x, z] = at(item.x, item.z);
+    const [w, d] = [Math.max(2, item.width * view.scale), Math.max(2, item.depth * view.scale)];
+    ctx.save();
+    ctx.translate(x, z);
+    if (item.angle) ctx.rotate(-item.angle * Math.PI / 180);
+    ctx.globalAlpha = 0.28;
+    ctx.fillStyle = item.color;
+    ctx.fillRect(-w / 2, -d / 2, w, d);
+    ctx.globalAlpha = 0.85;
+    ctx.strokeStyle = '#c9d4da';
+    ctx.strokeRect(-w / 2, -d / 2, w, d);
+    ctx.restore();
+  }
+  ctx.restore();
+  const canvas = ctx.canvas as HTMLCanvasElement;
+  if (canvas.dataset) canvas.dataset.planObjects = String(objects.length);
+}
 
 /**
  * Floor lines as bands in their colour (dashed when they are), tubes as their width seen from
@@ -510,6 +548,7 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
       ctx.strokeRect(x - 3, z - 3, side + 6, side + 6);
     }
   }
+  drawObjects(ctx, view, overlay.objects ?? [], at);
   drawRoutes(ctx, view, overlay.routes ?? [], at);
   // Ceiling lights, with the « Lumière » panel or the lamp tool (elsewhere a dot on the floor would
   // pass for a column): a small sun with its rays, a long lamp as its bar, in the light's colour.
