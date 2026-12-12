@@ -98,9 +98,12 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
   notifyBody.append(notifyName, notifyText);
   const notifyReply = button('zia-notify-reply', 'Répondre à ZIA (téléphone)', 'Répondre');
   const notifyClose = button('zia-notify-close', 'Fermer la notification', '✕');
+  // Her network, left of the ✕ (greg, answer 482): red when it is cut.
+  const notifyNet = el('span', 'zia-notify-net');
+  notifyNet.dataset.ziaNotifyNet = '';
   const notifyAvatar = el('span', 'zia-avatar');
   notifyAvatar.append(notifyFace);
-  notify.append(notifyAvatar, notifyBody, notifyReply, notifyClose);
+  notify.append(notifyAvatar, notifyBody, notifyReply, notifyNet, notifyClose);
   // ---- The phone ----------------------------------------------------------------------------
   const phone = el('section', 'zia-phone');
   phone.dataset.ziaPhone = '';
@@ -128,6 +131,8 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
   let unread = 0;
   let network: ZiaNetwork | -1 = -1;
   let notifying: { post: ZiaPost; until: number } | undefined;
+  /** The player closed the notice of messages waiting for the network (until the network comes back). */
+  let dismissedWaiting = false;
   let notifyShown = '-';
   let phoneShown = '-';
   let painted = '';
@@ -139,7 +144,13 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
   const mood = () => zia.state.mood;
   const typed = (post: ZiaPost, text: string) => (network === 2 && post.via === 'network' ? text.slice(0, Math.max(1, Math.floor((world.seconds - post.at) * TYPING))) : text);
 
+  /** Shows or puts away the phone; it does not open without her network (greg, answer 481). */
   function setPhone(open: boolean) {
+    if (open && zia.network(world.player) === 0) {
+      wifi.dataset.refused = '';
+      setTimeout(() => { delete wifi.dataset.refused; }, 600);
+      return;
+    }
     phone.hidden = !open;
     wifi.setAttribute('aria-expanded', String(open));
     if (open) {
@@ -154,7 +165,7 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
   }
   wifi.onclick = () => setPhone(phone.hidden === true);
   notify.onclick = event => { if (event.target !== notifyClose) setPhone(true); };
-  notifyClose.onclick = () => { notifying = undefined; renderNotify(); };
+  notifyClose.onclick = () => { if (!notifying) dismissedWaiting = true; notifying = undefined; renderNotify(); };
   phoneClose.onclick = () => setPhone(false);
 
   function picture(post: ZiaPost) {
@@ -214,14 +225,24 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
   function renderNotify() {
     const post = notifying?.post;
     const text = post ? typed(post, ziaText(post, mood())) : '';
-    const key = post ? `${post.seq}|${text.length}|${unread}` : '';
+    // Without network, messages waiting for it: the compact notification, its network icon red (answer 482).
+    const waiting = !post && network === 0 && !dismissedWaiting ? zia.state.pending.length : 0;
+    const key = post ? `${post.seq}|${text.length}|${unread}|${network}` : waiting ? `waiting|${waiting}` : '';
     if (key === notifyShown) return false;
     notifyShown = key;
-    notify.hidden = !post;
+    notify.hidden = !post && !waiting;
+    notify.dataset.compact = String(!post);
+    notifyNet.innerHTML = bars(network);
+    notifyNet.dataset.level = String(network);
+    notifyNet.title = network >= 0 ? `Réseau de ZIA : ${ZIA_NETWORK_WORDS[network as ZiaNetwork]}` : '';
     if (post) {
       notifyText.textContent = text;
       notifyName.textContent = unread > 1 ? `ZIA · ${unread} messages` : 'ZIA';
       notifyReply.hidden = !post.choices || post.answered !== undefined;
+    } else if (waiting) {
+      notifyName.textContent = 'ZIA';
+      notifyText.textContent = waiting > 1 ? `${waiting} messages en attente du réseau` : 'Un message en attente du réseau';
+      notifyReply.hidden = true;
     }
     return true;
   }
@@ -275,6 +296,12 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
       if (now !== network) {
         if (network === 0 && now > 0) options.sound('zia-network');
         network = now;
+        if (now > 0) dismissedWaiting = false;
+        // The network is cut: the phone closes (no exchange without it).
+        if (now === 0 && phone.hidden !== true) {
+          phone.hidden = true;
+          wifi.setAttribute('aria-expanded', 'false');
+        }
         wifi.innerHTML = bars(now);
         wifi.dataset.level = String(now);
         wifi.title = `Réseau de ZIA : ${ZIA_NETWORK_WORDS[now]} — ouvrir le téléphone (T)`;

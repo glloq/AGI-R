@@ -21,7 +21,8 @@ test('ZIA : notification en haut, téléphone et réponse, image, réseau coupé
         do: [{ do: 'zia', text: 'Bonjour R-01. Tu m’entends ?', choices: [{ label: 'Oui', send: 'oui' }, { label: 'Non', send: 'non' }] }] },
       { id: 'oui', label: 'Oui', when: [{ on: 'message', message: 'oui' }], rerun: 'ignore',
         do: [{ do: 'zia', text: 'Merci ! Un souvenir pour toi.', mood: 'happy', image: 'landscape' }, { do: 'wait', seconds: 1.5 },
-          { do: 'zia-network', value: 0 }, { do: 'zia', text: 'Coupure : je parle par le haut-parleur.' }] },
+          { do: 'zia-network', value: 0 }, { do: 'zia', text: 'Coupure : je parle par le haut-parleur.' },
+          { do: 'zia', text: 'Ça va ?', choices: [{ label: 'Oui', send: 'ok' }] }] },
     ],
   };
   await openTestRoom(page, room, { start: 'sandbox' });
@@ -50,17 +51,22 @@ test('ZIA : notification en haut, téléphone et réponse, image, réseau coupé
   await expect(phone.locator('canvas.zia-phone-picture')).toBeVisible();
   await expect(phone.locator('.zia-phone-mood')).toContainText('joyeuse');
   await page.screenshot({ path: test.info().outputPath('zia-telephone.png') });
-  // The network is cut: no exchange in the phone, her words float by the speaker.
+  // The network is cut: the phone closes and does not open again (answer 481); her words float by
+  // the speaker; her question waits, shown compact with a red network icon (answer 482).
   await expect(wifi).toHaveAttribute('data-level', '0');
-  await expect(phone.locator('.zia-phone-foot')).toContainText('Aucun réseau');
+  await expect(phone).toBeHidden();
+  await expect(notify).toHaveAttribute('data-compact', 'true');
+  await expect(notify).toContainText('Un message en attente du réseau');
+  await expect(notify.locator('[data-zia-notify-net]')).toHaveAttribute('data-level', '0');
   const bubble = page.locator('[data-zia-bubble]');
   await expect(bubble).toContainText('Coupure : je parle par le haut-parleur.');
   await expect(bubble).toBeVisible();
   await expect(bubble).toHaveCSS('pointer-events', 'none');
   await expect(bubble).toHaveCSS('box-shadow', 'none');
-  // C puts the phone away.
+  // Neither C nor the icon opens the phone without network.
   await view.focus();
   await page.keyboard.press('c');
+  await wifi.click();
   await expect(phone).toBeHidden();
   await page.screenshot({ path: test.info().outputPath('zia-bulle.png') });
 });

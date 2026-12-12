@@ -5,7 +5,7 @@
 .player-zia-network rect.on { opacity: 1; }
 .player-zia-network .cut, .zia-phone-bars .cut { stroke: var(--cap-fault, #ff5a4f); stroke-width: 2; stroke-linecap: round; }
 .player-zia-network[data-level="1"] { color: var(--cap-active); }
-.player-zia-network[data-level="0"] { color: #7c8a85; }
+.player-zia-network[data-level="0"] { color: var(--cap-fault, #ff5a4f); }
 
 .zia-avatar { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border: 2px solid #a6ff3a; border-radius: 50%; overflow: hidden; background: #041a0b; }
 .zia-avatar canvas { width: 32px; height: 32px; display: block; border-radius: 50%; }
@@ -22,6 +22,18 @@
 .zia-notify-name { display: block; font-size: .78rem; letter-spacing: .08em; color: #a6ff3a; }
 .zia-notify-text { margin: 2px 0 0; white-space: pre-line; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
 .zia-notify-reply { flex: none; padding: 6px 10px; border: 0; border-radius: 12px; background: #2f8cff; color: #fff; font-weight: 700; cursor: pointer; }
+.zia-notify-net { flex: none; color: #a6ff3a; display: grid; place-items: center; }
+.zia-notify-net svg { width: 20px; height: 16px; display: block; }
+.zia-notify-net rect { fill: currentColor; opacity: .22; }
+.zia-notify-net rect.on { opacity: 1; }
+.zia-notify-net[data-level="1"] { color: #ffb347; }
+.zia-notify-net[data-level="0"] { color: #ff5a4f; }
+.zia-notify-net[data-level="0"] rect { opacity: .55; }
+.zia-notify[data-compact="true"] { width: auto; min-width: 0; padding: 4px 6px 4px 6px; cursor: default; }
+.zia-notify[data-compact="true"] .zia-avatar { width: 28px; height: 28px; }
+.zia-notify[data-compact="true"] .zia-avatar canvas { width: 24px; height: 24px; }
+.player-zia-network[data-refused] { animation: zia-refuse .3s linear 2; }
+@keyframes zia-refuse { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
 .zia-notify-close { flex: none; width: 26px; height: 26px; border: 0; border-radius: 50%; background: #d83a3a; color: #fff; font-weight: 700; cursor: pointer; padding: 0; }
 
 .zia-phone { position: absolute; right: 12px; top: 60px; bottom: 76px; z-index: 8; width: min(300px, calc(100% - 24px)); max-height: 560px; display: flex; flex-direction: column;
