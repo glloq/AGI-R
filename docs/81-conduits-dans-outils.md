@@ -85,17 +85,27 @@ schéma, règle docs/80) et du moteur.
 
 - **CD-1** (fait, ce lot) : outil « Conduits » dans Outils, points 3D, tracé dans la vue, liste,
   lien vers le plan 2D, types en « bientôt ». Aucun champ de schéma, rien dans le jeu.
-- **CD-2** : types déjà joués par le moteur (trappe, montée/descente, cul-de-sac, chute,
-  téléportation, croisement), un par un après validation ; « Éditer en 3D » sur la fiche du plan.
+- **CD-2** : conduits masquables dans le plan 2D (réponse 380), « Éditer en 3D » sur la fiche du
+  plan (387), puis les types déjà joués par le moteur dans l'ordre de 383.
 - **CD-3** : ouverture automatique (champ optionnel + moteur).
 - **CD-4** : trappe à clé ou disquette (champ optionnel + logique du niveau ; maquette
   `/mnt/project-files/conduits-3d/maquette-presets.png`).
 - **CD-5** : déplacer un conduit entier dans la vue (poignée centrale, `moveDuct`), changer son
   habillage depuis l'outil.
 
-## 6. Questions (380-388)
+## 6. Questions (380-388) et réponses de greg (2026-12-12, 1 h 25 UTC)
 
-Voir le fil ; réponses à reporter ici.
+- 380 Une donnée, deux vues : **oui**, mais le plan 2D sera vite surchargé par les canalisations ;
+  ses conduits devront pouvoir être **masqués (option)**, voire retirés plus tard → CD-2.
+- 381 Mêmes gestes que les tracés, plus Page↑/Page↓ : oui.
+- 382 Hauteur d'un point au pas de 5 cm (Alt : 1 cm) : oui.
+- 383 Ordre : trappe, montée/descente, cul-de-sac, chute, téléportation, croisement, puis
+  ouverture auto et clé/disquette : oui.
+- 384 Clé ou disquette : la trappe ne s'ouvre qu'avec l'objet, son lecteur posé de l'autre côté : oui.
+- 385 Ouverture auto : s'ouvre à moins de 1 m de R-01, se referme derrière : oui.
+- 386 Alléger plus tard la fiche de conduit du plan 2D : oui (après CD-2).
+- 387 « Éditer en 3D » sur la fiche du plan : oui (CD-2).
+- 388 Fusion de CD-1 sur main après la suite complète : oui.
 
 ## 7. Complexe
 
