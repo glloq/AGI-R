@@ -16,4 +16,5 @@ export const SCHEMA_BASE_VERSION = 98;
 
 export const MIGRATION_ORDER: readonly string[] = [
   'surface-presets',
+  'projectors-to-screens',
 ];
