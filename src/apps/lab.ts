@@ -299,7 +299,7 @@ export function mount(host: HTMLElement) {
     resources = mountResourceMonitor(host, stage, {
       sources: {
         room: () => editing?.editor.document ?? (active ? session.world.room : undefined),
-        view: () => (active ? { key: session, roots: () => session.edit.censusRoots() } : undefined),
+        view: () => (active ? { key: session, content: session.edit.censusContent(), roots: () => session.edit.censusRoots() } : undefined),
         diagnostics: () => (active ? session.diagnostics : undefined),
         physics: {
           shown: () => debugLayers.physics,
