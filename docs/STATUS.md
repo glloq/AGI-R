@@ -1,5 +1,11 @@
 # État du prototype AGI-R
 
+## Marques au sol partagées : export de Complexe sans dépassement (2026-12-12)
+
+- main rouge depuis PR 117 sur `game-export.spec.ts:6` : en jeu, la « Salle de ZIA » comptait 41 matériaux pour 40 (« PC modeste »), donc « Exporter pour le jeu » demandait une confirmation de dépassement et aucun fichier ne partait.
+- Trous noirs et points de reprise (P-3, P-3b) partagent maintenant une seule texture et un seul matériau pour tout le niveau : rayures, fond noir et anneau turquoise lus dans la même image, le trou en un seul dessin au lieu de deux. Rendu inchangé (comparé à l'écran). Salle de ZIA : 39/40, budget à 98 %.
+- Tests : `npm test` vert ; `game-export.spec.ts`, `construire-plateforme.spec.ts` verts ; `budget:game` dans la limite.
+
 ## Limite d'un niveau : 500 objets (2026-12-12, demande de greg)
 
 - `ROOM_LIMITS.entities` 280 → 500 : greg veut voir où son vieux PC décroche, les meshs seront optimisés de toute façon. Pas de migration (une limite qui s'élargit). Complexe retrouve ses 51 affiches (46 depuis AF-7, HJ-5 et OU-3b) : 275 objets ; « PC modeste » toujours à 100 % (couloir 98 objets dessinés sur 100, mesuré dans le moniteur).
