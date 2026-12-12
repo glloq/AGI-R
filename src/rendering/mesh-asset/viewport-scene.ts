@@ -444,6 +444,14 @@ export class AssetViewportScene {
     this.target.addScaledVector(right, -dx * scale).addScaledVector(up, dy * scale);
   }
 
+  /** Maj + right drag: slides the target on the ground, height locked (right, up the screen = forward). */
+  panGround(dx: number, dy: number) {
+    const scale = this.distance * 0.0015;
+    const right = new Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
+    const forward = new Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
+    this.target.addScaledVector(right, -dx * scale).addScaledVector(forward, dy * scale);
+  }
+
   zoom(factor: number) {
     this.distance = Math.max(0.03, Math.min(150, this.distance * factor));
   }
