@@ -174,7 +174,7 @@ Partage décidé avec le fil Plan 2D. Ce fil fournit le maillage et l'API (`src/
 
 - Chaque lampe de la salle (plafonniers, appliques, capsule) a un halo doux de sa couleur, d'autant plus grand et vif qu'elle est puissante (0,22 à 0,6 m), qui s'éteint, baisse ou change de teinte avec elle (interrupteur, animation, capsule qui s'ouvre). Une lampe éclairée par la voie fixe ou écartée par le budget garde son halo.
 - Coût : un seul `InstancedMesh` pour toutes les lampes, quad tourné vers la caméra dans le shader, mélange additif, sans écriture de profondeur, sans passe ni cible de rendu. Le halo est avancé vers l'œil de son rayon pour que le plafond ne le coupe pas en deux. Les données ne sont réécrites que quand une lampe change. Mesure (Complexe, Normal, rendu logiciel) : 63,4 → 64,4 appels par image, 11,5 → 11,3 images/s (bruit).
-- La lampe de tête du robot a le sien, qui la suit, vu de dehors seulement (caché à moins de 0,8 m de la caméra : jamais en vue robot).
+- La lampe de tête du robot n'a plus de halo (retiré le 2026-12-12 : en 3e personne, il faisait un flash blanc autour de la tête, retour de greg) ; son faisceau (GR-14) montre où elle éclaire.
 - Tous les profils, l'éditeur compris. Diagnostic : `data-lamp-glows` (lampes qui brillent).
 
 ## 14. OP-10 : un matériau pour toutes les formes d'un niveau (2026-12-12)
@@ -208,3 +208,8 @@ Partage décidé avec le fil Plan 2D. Ce fil fournit le maillage et l'API (`src/
 - Le lot suit la coupe des murs de l’image même (passe faite après la coupe, juste avant le dessin) : jamais un mur dessiné deux fois. Ce que l’éditeur change par objet ne reconstruit rien : masquer (étage seul, plafonds), couper les murs près de la caméra, glisser ou « Essayer » une pièce ne réécrit que les plages de l'index dessinées. Un objet ajouté, modifié ou effacé est dessiné à part (ou retiré) jusqu'à la reconstruction, 0,4 s après la dernière modification.
 - Mesure (Complexe en édition, rendu logiciel) : 475 → 229 appels par image (161 entités dans 24 lots) ; en tournant la vue 5 s, calcul 3,5-4,3 s → 2,4-3,0 s ; image identique au pixel près (3 pixels sur 600 000) ; ouverture du Lab inchangée (bruit) ; jeu +0,6 ko (le crochet dans `view.ts`).
 - Diagnostic : `data-edit-batched` (entités dessinées par les lots / tenues), `data-edit-batch-calls`. Tests : `tests/edit-batches.test.ts`, `tests/e2e/edit-batches.spec.ts`.
+
+## 19. Correctifs du 2026-12-12 après-midi (retours de greg)
+
+- Halo de la lampe de tête retiré : en 3e personne, lampe allumée, il faisait un flash blanc autour de la tête. Le faisceau (GR-14) reste.
+- Question 400 (accord de greg) : les conduits prennent la finition des murs (plus de rugosité ni de métal propres). Ils partagent donc les matériaux des murs. Couloir de Complexe, « PC modeste » : 39 → 37 matériaux sur 40, et ≈ 90 → 88 objets dessinés.
