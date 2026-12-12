@@ -25,6 +25,7 @@ import { robotSettings } from './robot-settings';
 const ROOM_CHECKS = 4;
 /** « Mécanismes de la salle » starts open up to this many. */
 const ROOM_MECHANISMS_OPEN = 24;
+import { cameraDiagrams } from './camera-panel';
 import { PUSH_SPEED, PUSH_STEP, PUSH_STEP_RANGE, PushBlocks } from '../runtime/push-blocks';
 import { applyFloorPlan, applyRoomTheme, editLamp, LAMP_LOOK_SPECS, leadsNowhere, planLamps, restyleDoor, roomHeight, roomRaise, ROOM_RAISES, withRoomHeight, withRoomRaise, type LampLook } from '../content/floor-plan';
 import { PILLAR_LOOKS, ROOM_THEMES, type PillarShape, type RoomTheme } from '../content/floor-plan-data';
@@ -1165,6 +1166,31 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       rangeField('Seuil', 1, 200, 1, mechanism.threshold, value => `${value}`, threshold => withMechanism<typeof mechanism>(entity, { threshold })),
       el('p', { className: 'hint' }, 'Active quand le poids posé dessus (blocs, robot) atteint le seuil.'));
   }
+  /**
+   * Surveillance camera (lot CM-1, greg 2026-12-12): two drawings to aim it (from above: range and
+   * sweep; from the side: pitch and tilt), then its other settings as fields, the exact values folded.
+   */
+  function cameraSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'security-camera' }>) {
+    const section = el('section', {}, el('h3', {}, 'Caméra de surveillance'));
+    section.dataset.cameraSection = '';
+    section.append(cameraDiagrams(mechanism, entity.position[1], patch => update(entity.id, item => {
+      const next = { ...(item.mechanism as typeof mechanism), ...patch } as Record<string, unknown>;
+      for (const [key, value] of Object.entries(patch)) if (value === undefined) delete next[key];
+      return { ...item, mechanism: next } as Entity;
+    })));
+    const fields = mechanismFields['security-camera'] as Record<string, Field>;
+    for (const key of ['halfAngle', 'period', 'track', 'cone', 'coneColor']) {
+      const control = mechanismField(entity, mechanism, key, fields[key]!);
+      if (control) section.append(control);
+    }
+    const exact = el('details', { className: 'settings-advanced' }, el('summary', {}, 'Valeurs exactes'));
+    for (const key of ['range', 'yaw', 'pitch', 'sweep']) {
+      const control = mechanismField(entity, mechanism, key, fields[key]!);
+      if (control) exact.append(control);
+    }
+    section.append(exact);
+    return section;
+  }
   /** A logic block may leave the picture: computed as before, never drawn nor aimed at in play. */
   function backstageSection(entity: Entity) {
     const section = el('section', {}, el('h3', {}, 'Présence en jeu'),
@@ -1659,6 +1685,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       else if (mechanism?.type === 'socket') section = socketSection(entity, mechanism);
       else if (mechanism?.type === 'push-block') section = pushBlockSection(entity, mechanism);
       else if (mechanism?.type === 'weight-plate') section = weightPlateSection(entity, mechanism);
+      else if (mechanism?.type === 'security-camera') section = cameraSection(entity, mechanism);
       else if (mechanism) section = genericSection(entity, mechanism);
       if (section) body.append(section);
       if (rewardable(entity)) body.append(rewardSection(room, entity));

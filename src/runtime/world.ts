@@ -2180,7 +2180,8 @@ export class World {
   private watch(seconds: number) {
     const body: Position = [this.player[0], this.player[1] + this.body.height / 2, this.player[2]];
     const eye: Position = [this.player[0], this.player[1] + robotDimensions.eyeHeight, this.player[2]];
-    const { outputs, moved } = this.cameras.advance(seconds, id => this.active(id), {
+    // Its own sight, linked or not (lot CM-1: a camera alone still follows R-01 and darkens its cone).
+    const { outputs, moved } = this.cameras.advance(seconds, id => this.cameraSees(id), {
       input: (id, port) => this.inputValue(id, port),
       position: entity => this.position(entity),
       targets: () => [body, eye],
@@ -2188,6 +2189,11 @@ export class World {
     });
     this.commitOutputs(outputs);
     if (moved) this.changes++;
+  }
+
+  /** True while camera `id` sees R-01 (its own output, whether anything is linked to it or not). */
+  cameraSees(id: string) {
+    return this.outputs.get(id) === true;
   }
 
   /** World yaw and pitch of a surveillance camera's head (the view turns its model by them). */

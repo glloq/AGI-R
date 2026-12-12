@@ -1783,6 +1783,8 @@ export function startSession(
         view.setJumpGuides(links);
         showJumpLabels(links);
       },
+      /** Lines of the chosen camera (lot CM-1): range, field, sweep left and right, tilt. */
+      aims: (segments: Parameters<View['setAimGuides']>[0]) => view.setAimGuides(segments),
       routeHandles: (points: readonly (readonly [number, number, number])[], grab: (index: number, event: PointerEvent) => void) => showRouteHandles(points, grab),
       gizmo: (mode: 'move' | 'rotate' | 'scale' | undefined, center?: readonly number[], hot?: 'x' | 'y' | 'z') => view.setGizmo(mode, center, hot),
       /** Live room lighting (ambient, key light, contact shadows, reflections). */

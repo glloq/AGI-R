@@ -585,3 +585,19 @@ describe('Noir (EX-2)', () => {
     expect(world.objectiveProgress?.complete).toBe(true);
   });
 });
+
+describe('Complexe, caméras (CM-1)', () => {
+  it('joué : la caméra de l’accueil voit R-01 sous elle et le suit sans dépasser son haut-bas (CM-1)', () => {
+    const world = new World(complexeRoom());
+    const camera = world.room.entities.find(entity => entity.id === 'accueil-camera')!;
+    expect(camera.mechanism).toMatchObject({ type: 'security-camera', tilt: 0.35, coneColor: 'amber' });
+    // R-01 in front of it, in the hall, at the middle of its aim.
+    world.placeRobot(-6.8, 1.8, 0);
+    let seen = false;
+    for (let i = 0; i < 12 * 30; i++) { world.step(0, 0, 1 / 30); seen ||= world.cameraSees('accueil-camera'); }
+    expect(seen).toBe(true);
+    const pose = world.cameraPose('accueil-camera')!;
+    expect(pose.pitch).toBeGreaterThanOrEqual(0.55 - 0.35 - 1e-6);
+    expect(pose.pitch).toBeLessThanOrEqual(0.55 + 0.35 + 1e-6);
+  });
+});

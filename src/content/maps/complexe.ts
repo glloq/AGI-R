@@ -405,6 +405,12 @@ export function complexeRoom(): Room {
         '(est) y mène. Celui de l’ouest est',
         'un piège. [1] se replier.',
       ], [-4.5, 1.3, 3.92], '-z', 1.9));
+      // Lot CM-1 (greg 2026-12-12): a camera on its own mount, high on the hall's south wall, that
+      // sweeps the hall in amber and follows R-01 up and down within its tilt.
+      put('security-camera', 'accueil-camera', 'Caméra de l’accueil', [-7, 3.775], {
+        position: [-7, 2.3, 3.775], yaw: 2,
+        mechanism: { type: 'security-camera', range: 6, halfAngle: 0.35, yaw: -0.3, pitch: 0.55, sweep: 0.7, period: 10, track: true, cone: true, tilt: 0.35, coneColor: 'amber' },
+      });
       // Corridor (cold neon): extinguisher, exit sign.
       put('kit:fire-extinguisher', 'extincteur', 'Extincteur', [5.6, -0.4]);
       put('kit:exit-sign', 'panneau-sortie', 'Sortie', [9, -0.12], { position: [9, 2.3, -0.12] });
