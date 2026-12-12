@@ -141,6 +141,10 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       { value: 'form:platform', label: 'Plateforme' },
       { value: 'lift', label: 'Ascenseur' },
       { value: 'prefab:ramp', label: 'Rampe' },
+      // Lot P-4 (greg answer 134): thrown up, slid down, carried along.
+      { value: 'prefab:springboard', label: 'Tremplin' },
+      { value: 'prefab:slide', label: 'Toboggan' },
+      { value: 'floor-belt', label: 'Tapis roulant' },
       // Lot P-3: under a platform or a trap, the hole that makes a fall count.
       { value: 'pit', label: 'Trou noir' },
       // Lot P-3b (greg answer 214): where R-01 goes on after a fall, once it went through it.
@@ -154,7 +158,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
 };
 
 interface EquipmentRoom {
-  readonly entities: readonly { readonly id: string; readonly label?: string; readonly model?: string; readonly zia?: { readonly tint: string } | undefined; readonly form?: { readonly shape: string; readonly params?: Readonly<Record<string, number>> } | undefined; readonly route?: { readonly mode: 'cycle' | 'signal' | 'auto' } | undefined; readonly trap?: { readonly kind: 'collapse' | 'signal' | 'appear' } | undefined; readonly mechanism?: { readonly type: string; readonly message?: string; readonly item?: string; readonly disk?: unknown; readonly content?: string; readonly text?: string; readonly document?: { readonly title: string }; readonly artwork?: string; readonly texture?: string; readonly symbol?: string; readonly clue?: boolean; readonly reveal?: string; readonly textStyle?: { readonly background?: string }; readonly speed?: number; readonly axis?: string; readonly on?: boolean; readonly travel?: unknown; readonly mode?: string } | undefined }[];
+  readonly entities: readonly { readonly id: string; readonly label?: string; readonly model?: string; readonly zia?: { readonly tint: string } | undefined; readonly form?: { readonly shape: string; readonly params?: Readonly<Record<string, number>> } | undefined; readonly route?: { readonly mode: 'cycle' | 'signal' | 'auto' } | undefined; readonly trap?: { readonly kind: 'collapse' | 'signal' | 'appear' } | undefined; readonly spring?: { readonly height: number } | undefined; readonly size?: readonly number[]; readonly mechanism?: { readonly type: string; readonly message?: string; readonly item?: string; readonly disk?: unknown; readonly content?: string; readonly text?: string; readonly document?: { readonly title: string }; readonly artwork?: string; readonly texture?: string; readonly symbol?: string; readonly clue?: boolean; readonly reveal?: string; readonly textStyle?: { readonly background?: string }; readonly speed?: number; readonly axis?: string; readonly on?: boolean; readonly travel?: unknown; readonly mode?: string } | undefined }[];
   readonly links?: readonly { readonly from: string; readonly to: string }[] | undefined;
   readonly reactions?: readonly Pick<Reaction, 'when' | 'if' | 'do'>[] | undefined;
 }
@@ -196,7 +200,9 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
   const screen = (entity: EquipmentRoom['entities'][number]) => entity.mechanism?.type === 'decal' && entity.mechanism.content === 'text' && entity.mechanism.textStyle?.background === EQUIPMENT.machine.background;
   const belongs = (entity: EquipmentRoom['entities'][number]) => (entity.mechanism && types.includes(entity.mechanism.type) && !(family === 'display' && screen(entity)))
     || (entity.model !== undefined && assets?.includes(entity.model)) || (background !== undefined && screen(entity))
-    || (family === 'platform' && (entity.form?.shape === 'platform' || (entity.mechanism?.type === 'zone' && ((entity.mechanism as { pit?: boolean }).pit === true || (entity.mechanism as { checkpoint?: boolean }).checkpoint === true))));
+    || (family === 'platform' && (entity.form?.shape === 'platform' || (entity.mechanism?.type === 'zone' && ((entity.mechanism as { pit?: boolean }).pit === true || (entity.mechanism as { checkpoint?: boolean }).checkpoint === true))))
+      // Lot P-4: springboards, and the belts laid on the floor.
+      || (family === 'platform' && (entity.spring !== undefined || (entity.mechanism?.type === 'conveyor' && (entity.size?.[1] ?? 1) <= 0.1)));
   return room.entities.filter(belongs).map(entity => {
     const mechanism = entity.mechanism ?? { type: '' };
     // A display (lot CO-1): what it shows, on one line.
@@ -210,7 +216,8 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
     const moves = entity.route ? { cycle: ', mobile', signal: ', mobile sur signal', auto: ', mobile (R-01 dessus)' }[entity.route.mode]
       : entity.trap ? { collapse: ', s’effondre', signal: ', disparaît sur signal', appear: ', apparaît sur signal' }[entity.trap.kind] : '';
     const platform = entity.form?.shape === 'platform' ? `${platformWords(entity.form.params ?? {})}${moves}` : undefined;
-    const message = (mechanism.message ?? shown ?? motion ?? platform)?.trim();
+    const spring = entity.spring ? `Lance R-01 à ${String(entity.spring.height).replace('.', ',')} m` : undefined;
+    const message = (mechanism.message ?? shown ?? motion ?? platform ?? spring)?.trim();
     const label = (id: string) => { const found = room.entities.find(other => other.id === id); return found ? `« ${found.label || found.id} »` : undefined; };
     const kind = entity.mechanism?.type === 'item' ? 'item' as const : entity.mechanism?.type === 'socket' ? 'socket' as const : undefined;
     const sockets = kind === 'item' ? room.entities.filter(other => other.mechanism?.type === 'socket' && other.mechanism.item === entity.id).map(other => label(other.id)!) : [];
@@ -226,7 +233,7 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
       ...(kind ? { kind, pair: pair!, lonely: kind === 'item' ? !disk && !sockets.length : !wanted } : {}),
       ...(entity.zia ? { tags: [`ZIA · ${ziaTintWords[entity.zia.tint as ZiaTint] ?? ''}`] } : {}),
       ...(mechanism.type === 'decal' ? { tags: [mechanism.clue ? 'Indice' : '', mechanism.reveal === 'robot-lamp' ? 'Lampe de R-01' : mechanism.reveal === 'light' ? 'Éclairé seulement' : ''].filter(Boolean) } : {}),
-      ...(platform ? { fixed: true as const } : {}),
+      ...(platform || spring ? { fixed: true as const } : {}),
       wires: (room.links ?? []).filter(link => (next === 'do' ? link.to : link.from) === entity.id).length,
       reactions: named.filter(set => set.has(entity.id)).length,
     };

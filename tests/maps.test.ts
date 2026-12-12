@@ -273,6 +273,20 @@ describe('Complexe, carte crash test (étages, conduits, ZIA, tracés)', () => {
     expect(tile('zia-piege-apparait')[1]).toBeCloseTo(rest, 3);
   });
 
+  it('joué : le tremplin de la salle de ZIA lance R-01 à 1 m (P-4)', () => {
+    const world = new World(complexeRoom());
+    const board = world.room.entities.find(entity => entity.id === 'zia-tremplin')!;
+    expect(board.spring?.height).toBe(1);
+    // R-01 drives onto it from the east (7 cm: no jump) and is thrown up.
+    world.placeRobot(-2.3, 2.6, Math.PI / 2);
+    world.player[1] = up;
+    for (let i = 0; i < 30; i++) world.step(0, 0, 1 / 30);
+    let top = world.player[1];
+    for (let i = 0; i < 90; i++) { world.step(i < 30 ? -1 : 0, 0, 1 / 30); top = Math.max(top, world.player[1]); }
+    expect(world.springThrows).toBeGreaterThan(0);
+    expect(top - up).toBeGreaterThan(0.95);
+  });
+
   it('joué : la plateforme mobile de la salle de ZIA emmène R-01 par ses deux points, puis revient (P-2)', () => {
     const world = new World(complexeRoom());
     const platform = world.room.entities.find(entity => entity.id === 'zia-plateforme-mobile')!;

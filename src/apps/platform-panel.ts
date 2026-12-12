@@ -114,7 +114,7 @@ export function platformSection(entity: Entity, update: Update, room?: Room): HT
     ? 'La rambarde arrête R-01 ; l’avant reste ouvert pour monter.'
     : 'Collisions : le plateau (et ses marches ou ses pieds), sans les détails du style.'));
   const redraw = (next: Entity) => section.replaceWith(platformSection(next, update, room));
-  section.append(movementSection(entity, update, room, redraw), trapSection(entity, update, room, redraw));
+  section.append(movementSection(entity, update, room, redraw), trapSection(entity, update, room, redraw), springSection(entity, update, redraw));
   return section;
 }
 
@@ -292,6 +292,47 @@ const TRAPS: Record<TrapChoice, { label: string; icon: string; title: string }> 
  * a few seconds and comes back by itself, or falls away on a signal. Under it, a « Trou noir »
  * makes the fall count (back to the last safe place, or « déconnexion », in the robot's settings).
  */
+/** Springboard heights (lot P-4, greg answer 134): 0,5 / 1 / 1,5 m, whatever R-01's own jump. */
+const SPRINGS = [0.5, 1, 1.5] as const;
+
+/**
+ * « Tremplin » (lot P-4): R-01 on the top is thrown up the chosen height. On a parametric
+ * platform under « Piège », and alone for a springboard of the catalogue (a plain block).
+ */
+export function springSection(entity: Entity, update: Update, redraw?: (next: Entity) => void): HTMLElement {
+  const box = el('div', { className: 'platform-movement platform-spring' });
+  box.dataset.platformSpring = entity.spring ? String(entity.spring.height) : 'none';
+  box.append(el('h4', {}, 'Tremplin'));
+  if (entity.route || entity.trap) {
+    box.append(el('p', { className: 'hint' }, 'Un tremplin ne bouge pas : choisissez « Fixe » et aucun piège pour en faire un.'));
+    return box;
+  }
+  const again = redraw ?? ((next: Entity) => box.replaceWith(springSection(next, update)));
+  const write = (height: number | undefined) => {
+    let next: Entity | undefined;
+    update(entity.id, item => {
+      const { spring: _old, ...rest } = item;
+      void _old;
+      return (next = height === undefined ? rest : { ...rest, spring: { height } });
+    });
+    if (next) again(next);
+  };
+  const button = (label: string, height: number | undefined) => {
+    const b = el('button', { type: 'button', className: 'platform-choice', title: height === undefined ? 'Pas un tremplin' : `R-01 dessus est lancé à ${label}` });
+    b.textContent = label;
+    b.dataset.springHeight = height === undefined ? 'none' : String(height);
+    b.setAttribute('aria-pressed', String(height === undefined ? !entity.spring : Math.abs((entity.spring?.height ?? -1) - height) < 0.005));
+    b.onclick = () => write(height);
+    return b;
+  };
+  const row = el('div', { className: 'platform-choices', role: 'group' }, button('Aucun', undefined), ...SPRINGS.map(height => button(`${String(height).replace('.', ',')} m`, height)));
+  row.setAttribute('aria-label', 'Tremplin');
+  box.append(row, el('p', { className: 'hint' }, entity.spring
+    ? 'R-01 qui monte dessus est lancé en l’air ; en roulant pendant le saut, il retombe plus loin.'
+    : 'Choisissez une hauteur pour qu’il lance R-01 en l’air.'));
+  return box;
+}
+
 function trapSection(entity: Entity, update: Update, room: Room | undefined, redraw: (next: Entity) => void): HTMLElement {
   const trap = entity.trap;
   const box = el('div', { className: 'platform-movement platform-trap' });

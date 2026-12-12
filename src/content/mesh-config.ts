@@ -53,7 +53,7 @@ export const meshSchema = z.strictObject({
 });
 export type MeshConfig = z.infer<typeof meshSchema>;
 
-type MeshEntity = Pick<Entity, 'angle' | 'tilt' | 'solid' | 'mechanism' | 'colliders' | 'mesh' | 'shape' | 'grippable' | 'mount' | 'backstage' | 'structure' | 'model' | 'importedModel' | 'size' | 'id' | 'route' | 'trap'>;
+type MeshEntity = Pick<Entity, 'angle' | 'tilt' | 'solid' | 'mechanism' | 'colliders' | 'mesh' | 'shape' | 'grippable' | 'mount' | 'backstage' | 'structure' | 'model' | 'importedModel' | 'size' | 'id' | 'route' | 'trap' | 'spring'>;
 
 export const meshKindLabels: Record<MeshKind, string> = {
   visual: 'Visuel uniquement', simple: 'Collision simplifiée', geometric: 'Collision géométrique', trigger: 'Volume déclencheur',
@@ -130,8 +130,8 @@ export function allowedKinds(entity: MeshEntity, room?: MovingRoom): MeshKind[] 
   if (current === 'trigger') return entity.mechanism?.type === 'zone' ? ['trigger', 'visual', 'simple'] : ['trigger'];
   // A prop turned freely (or tilted) cannot become a mechanism: mechanisms turn by quarter turns.
   // An animated prop (by « Animer » or by a reaction) keeps a visual for its tracks.
-  // A moving platform (lot P-2) stays solid: it carries R-01.
-  if (decor(entity) && (entity.route || entity.trap)) return ['simple', 'geometric'];
+  // A moving platform (lot P-2) stays solid: it carries R-01; so do a trap and a springboard (P-4).
+  if (decor(entity) && (entity.route || entity.trap || entity.spring)) return ['simple', 'geometric'];
   if (decor(entity)) return entity.angle || entity.tilt || animated(entity, room) ? ['visual', 'simple', 'geometric'] : ['visual', 'simple', 'geometric', 'trigger'];
   const type = entity.mechanism?.type;
   // A lectern or a roll-up (lot AF-5) is a display standing like furniture: it may block the robot.
@@ -162,7 +162,7 @@ export function meshSettings(entity: MeshEntity, room?: MovingRoom) {
     lock: collides,
     /** Static decor may become a pushed block (dynamic) and back. */
     physics: collides,
-    physicsChoice: collides && !entity.structure && !entity.angle && !entity.tilt && (isDecor || entity.mechanism?.type === 'push-block') && physicsMode(entity, room) !== 'kinematic',
+    physicsChoice: collides && !entity.structure && !entity.angle && !entity.tilt && (isDecor || entity.mechanism?.type === 'push-block') && physicsMode(entity, room) !== 'kinematic' && !entity.spring,
     robot: collides,
     camera: collides,
     /** Lasers, projector, sight, lamps: only a solid stops light. */

@@ -2,7 +2,7 @@ import type { Entity, Room } from '../content/room';
 import { formAxis, formLabel, formParams, formSize, withFormChange, withNaturalSize } from '../content/forms';
 import { localSize } from '../content/room-edit';
 import { el } from './dom';
-import { platformSection } from './platform-panel';
+import { platformSection, springSection } from './platform-panel';
 
 type Update = (id: string, change: (entity: Entity) => Entity, live?: boolean) => void;
 
@@ -16,7 +16,8 @@ const cm = (metres: number) => metres >= 1 ? `${Math.round(metres * 100) / 100} 
  */
 export function formSection(entity: Entity, update: Update, room?: Room): HTMLElement | undefined {
   const form = entity.form;
-  if (!form) return undefined;
+  // A springboard of the catalogue (lot P-4): a plain block, its sheet « Tremplin » alone.
+  if (!form) return entity.spring ? springSection(entity, update) : undefined;
   // A platform (lot P-0): its own sheet, in pictures.
   if (form.shape === 'platform') return platformSection(entity, update, room);
   const section = el('section', { className: 'form-settings' }, el('h3', {}, `Forme : ${formLabel(form.shape)}`));
