@@ -129,3 +129,6 @@
 .duct-fit { color: var(--muted); }
 .duct-drawing, .duct-actions { display: flex; flex-wrap: wrap; gap: 4px; }
 .duct-gestures { margin: 4px 0 0; padding-left: 18px; font-size: 12px; }
+.duct-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.duct-automate { padding: 2px 6px; }
+.floor-plan-ducts-shown { display: inline-flex; align-items: center; gap: 4px; }

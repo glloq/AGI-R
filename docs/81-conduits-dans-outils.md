@@ -85,8 +85,15 @@ schéma, règle docs/80) et du moteur.
 
 - **CD-1** (fait, ce lot) : outil « Conduits » dans Outils, points 3D, tracé dans la vue, liste,
   lien vers le plan 2D, types en « bientôt ». Aucun champ de schéma, rien dans le jeu.
-- **CD-2** : conduits masquables dans le plan 2D (réponse 380), « Éditer en 3D » sur la fiche du
-  plan (387), puis les types déjà joués par le moteur dans l'ordre de 383.
+- **CD-2** (fait) : case « Conduits » dans le pied du plan 2D (masqués : ni dessinés ni
+  cliquables ; l'outil Conduit du plan et « Voir dans le plan 2D » les remontrent ; gardé dans le
+  navigateur), « Éditer en 3D › » sur la fiche du conduit (applique d'abord ce que le plan a changé),
+  types **trappe** (au départ, à l'arrivée, aux deux), **montée/descente** (l'arrivée ±25 à 100 cm),
+  **cul-de-sac** (bout fermé au choix), **croisement** (finir sur un autre conduit) ; sur le conduit
+  choisi : chaque bout Ouvert / Trappe / Fermé, ⚡ vers « Automatiser » pour une trappe, hauteur du
+  point choisi en liste. Sans schéma.
+- **CD-2b** : chute (trou au fond posé d'un clic dans la vue, arrivée choisie) et téléportation
+  (bout fermé → clic sur l'arrivée dans un autre conduit).
 - **CD-3** : ouverture automatique (champ optionnel + moteur).
 - **CD-4** : trappe à clé ou disquette (champ optionnel + logique du niveau ; maquette
   `/mnt/project-files/conduits-3d/maquette-presets.png`).

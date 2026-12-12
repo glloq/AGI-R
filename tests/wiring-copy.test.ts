@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import type { AnimationClip, AnimationTrack } from '../src/content/animation/schema';
 import { roomSchema } from '../src/content/room-migrations';
+import { ROOM_LIMITS } from '../src/content/room';
 import { duplicateMontage, removeBlocks } from '../src/content/wiring-copy';
 import { editField, sentenceAt } from '../src/content/wiring-edit';
 import { ruleSentences, sentenceFields } from '../src/content/wiring-reading';
@@ -89,9 +90,9 @@ test('dupliquer : un nom libre à chaque copie, un seul nœud, et ce qui est ref
   // An animation has one controller: the room would be refused.
   expect(refusal(['et', 'joue'])).toBe('« Contrôle · Glissière » commande une animation : une animation n’a qu’un contrôleur. Retirez-le de la sélection (Maj+clic), ou dupliquez l’animation dans « Animer ».');
   // The ceiling of the format is said before the room is refused.
-  const many = roomSchema.parse({ ...current, entities: [...current.entities, ...Array.from({ length: 278 - current.entities.length }, (_, index) => prop(`p${index}`, [0, 0.2, 0]))] });
+  const many = roomSchema.parse({ ...current, entities: [...current.entities, ...Array.from({ length: ROOM_LIMITS.entities - 2 - current.entities.length }, (_, index) => prop(`p${index}`, [0, 0.2, 0]))] });
   const full = duplicateMontage(many, ['attente', 'et', 'dure', 'lampe']);
-  expect('refusal' in full && full.refusal).toBe('La salle passerait à 282 objets : le plafond est de 280, blocs en coulisses compris.');
+  expect('refusal' in full && full.refusal).toBe(`La salle passerait à ${ROOM_LIMITS.entities + 2} objets : le plafond est de ${ROOM_LIMITS.entities}, blocs en coulisses compris.`);
 });
 
 test('retirer plusieurs blocs : chacun comme un seul, les objets de la salle restent', () => {

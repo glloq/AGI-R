@@ -25,9 +25,9 @@ test('Conduits : tracé dans la vue à angle droit, point glissé, monté au cla
   const side = left.locator('[data-duct-side]');
   await expect(side).toBeVisible();
   await expect(left.locator('[data-route-family]')).toHaveText('Conduits');
-  // One kind ready, the others greyed until greg validates (« bientôt »).
-  await expect(side.locator('[data-duct-preset]:not([disabled])')).toHaveCount(1);
-  await expect(side.locator('[data-duct-preset][disabled]')).toHaveCount(8);
+  // The kinds not ready yet stay greyed (« bientôt »); « Conduit simple » is the first chosen.
+  await expect(side.locator('[data-duct-preset][disabled]')).toHaveCount(4);
+  await expect(side.locator('[data-duct-preset="simple"]')).toHaveAttribute('aria-pressed', 'true');
 
   // Laid by clicks on the floor: the second click off both axes adds the corner.
   await side.locator('[data-duct-draw]').click();
@@ -74,4 +74,56 @@ test('Conduits : tracé dans la vue à angle droit, point glissé, monté au cla
   // The same ducts in the plan 2D.
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Plan d’étage' }).locator('canvas[data-plan-canvas]')).toHaveAttribute('data-plan-ducts', '2');
+});
+
+test('Conduits : types cul-de-sac et trappe, bouts réglés, plan 2D masqué puis « Éditer en 3D » (CD-2)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator('[data-tool-tile="ducts"]').click();
+  const side = left.locator('[data-duct-side]');
+  // Ready since CD-2 (réponse 383): simple, trappe, croisement, montée, cul-de-sac.
+  await expect(side.locator('[data-duct-preset]:not([disabled])')).toHaveCount(5);
+
+  // A dead end: its arrival closed.
+  await side.locator('[data-duct-preset="dead-end"]').click();
+  await expect(side.locator('[data-duct-preset="dead-end"]')).toHaveAttribute('aria-pressed', 'true');
+  await side.locator('[data-duct-draw]').click();
+  for (const [x, y] of await screen(view, [[-1.2, 0, -0.6], [-2.6, 0, -3.4]])) await page.mouse.click(x, y);
+  await page.keyboard.press('Enter');
+  await expect(view).toHaveAttribute('data-duct-selected', 'conduit-2');
+  await expect(view).toHaveAttribute('data-duct-ends', 'open,cap');
+
+  // Its start shut by a hatch: ⚡ to command it.
+  await side.locator('[data-duct-end="0"]').selectOption('hatch');
+  await expect(view).toHaveAttribute('data-duct-ends', 'hatch,cap');
+  await expect(side.locator('[data-duct-automate="0"]')).toBeVisible();
+
+  // The plan 2D with its ducts hidden, then the duct asked for: shown again, chosen.
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
+  const plan = dialog.locator('canvas[data-plan-canvas]');
+  await dialog.locator('[data-plan-show-ducts]').uncheck();
+  await expect(plan).toHaveAttribute('data-plan-ducts-shown', 'false');
+  await dialog.locator('[data-plan-close]').click();
+  await expect(dialog).toBeHidden();
+  await side.locator('[data-duct-open-plan]').click();
+  await expect(plan).toHaveAttribute('data-plan-ducts-shown', 'true');
+  await expect(plan).toHaveAttribute('data-plan-selection', 'duct:conduit-2');
+  // « Éditer en 3D »: the plan closed, the duct chosen in the view's tool.
+  await dialog.locator('[data-plan-duct-3d]').click();
+  await expect(dialog).toBeHidden();
+  await expect(view).toHaveAttribute('data-duct-selected', 'conduit-2');
+  await expect(side).toBeVisible();
+
+  // A climb: the arrival 25 cm higher, by a ramp on its last side.
+  await side.locator('[data-duct-preset="climb"]').click();
+  await side.locator('[data-duct-rise]').selectOption('0.25');
+  await side.locator('[data-duct-draw]').click();
+  for (const [x, y] of await screen(view, [[2.2, 0, 0.8], [2.2, 0, 4.2]])) await page.mouse.click(x, y);
+  await page.keyboard.press('Enter');
+  await expect(view).toHaveAttribute('data-duct-selected', 'conduit-3');
+  await expect(view).toHaveAttribute('data-duct-levels', '0,0.25');
 });
