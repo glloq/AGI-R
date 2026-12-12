@@ -39,6 +39,14 @@ test('plan : un étage ajouté au-dessus, dessiné sur le filigrane du rez-de-ch
   await expect(plan).toHaveAttribute('data-plan-tool', 'stairs');
   await page.mouse.click(...at(-2.75, 0));
   await expect(plan).toHaveAttribute('data-plan-stairs', '1');
+  // Finished stairs (answers 283-286): a closet underneath, a wall on the left, the camera through.
+  await dialog.locator('[data-plan-stairs-under]').selectOption('closet');
+  await expect(dialog.locator('[data-plan-stairs-under]')).toHaveValue('closet');
+  await dialog.locator('[data-plan-stairs-side="0"]').selectOption('wall');
+  await expect(dialog.locator('[data-plan-stairs-side="0"]')).toHaveValue('wall');
+  await expect(dialog.locator('[data-plan-stairs-side="1"]')).toHaveValue('auto');
+  await dialog.locator('[data-plan-stairs-camera]').check();
+  await expect(dialog.locator('[data-plan-stairs-camera]')).toBeChecked();
   // A stairwell of the tank (ES-3): the same stairs turned into a spiral cage, two turns a storey.
   await dialog.locator('[data-plan-stairs-steps]').selectOption('spiral');
   await expect(dialog.getByText('Cage d’escalier du tank', { exact: true })).toBeVisible();

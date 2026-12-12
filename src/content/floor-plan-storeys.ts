@@ -1,6 +1,7 @@
 import { capHole, DUCT, DUCT_LOOKS, ductEnds, ductHeight, ductLevels, ductLook, insideUnder, openingFall, openingPlaces, portalEntities, portalPlacement, type PlanDuct } from './floor-plan-ducts';
 import { intersection, subtractAll, type Rect } from './plan-rects';
 import { cageEntities, cageShape, isCage } from './floor-plan-cages';
+import { flightSides, sideModes, stairTrims } from './floor-plan-stair-trims';
 import type { Entity, FloorPlan } from './room';
 
 /*
@@ -187,9 +188,14 @@ export function withStairs(plan: FloorPlan, entities: readonly Entity[]): Entity
       continue;
     }
     const { rect, alongX, sign } = shape;
+    // Finished (answers 283-286): its sides, a closet under it (then open underneath), the camera.
+    const rooms = plan.rooms.filter(item => (item.storey ?? 0) === shape.storey);
+    const [mx, mz] = [rect.x + rect.width / 2, rect.z + rect.depth / 2];
+    const home = rooms.find(item => mx > item.x && mx < item.x + item.width && mz > item.z && mz < item.z + item.depth);
+    const flight = { rect, alongX, sign, bottom: shape.bottom, rise: shape.rise, run: shape.run };
     all.push({
       id: `plan-stairs-${stairs.id}`, label: `Escalier · ${stairs.id}`, structure: 'floor', solid: false, shape: 'stairs', slope: stairs.direction,
-      ...(shape.riser ? { riser: shape.riser } : {}), ...(stairs.open ? { open: true } : {}),
+      ...(shape.riser ? { riser: shape.riser } : {}), ...(stairs.open || stairs.closet ? { open: true } : {}), ...(stairs.camera === false ? { mesh: { camera: false } } : {}),
       color: '#9aa1a6', position: [round(rect.x + rect.width / 2), round(shape.bottom + shape.rise / 2), round(rect.z + rect.depth / 2)],
       size: [rect.width, shape.rise, rect.depth],
     } as Entity);
@@ -201,7 +207,11 @@ export function withStairs(plan: FloorPlan, entities: readonly Entity[]): Entity
         { x: sign > 0 ? rect.x - t : rect.x + rect.width, z: rect.z - t, width: t, depth: rect.depth + 2 * t }]
       : [{ x: rect.x - t, z: rect.z, width: t, depth: rect.depth }, { x: rect.x + rect.width, z: rect.z, width: t, depth: rect.depth },
         { x: rect.x - t, z: sign > 0 ? rect.z - t : rect.z + rect.depth, width: rect.width + 2 * t, depth: t }];
-    rails.forEach((rail, index) => all.push({
+    all.push(...stairTrims(stairs, flight, rooms, home ? { material: home.walls.material, ...(home.walls.tint ? { tint: home.walls.tint } : {}) } : undefined));
+    // A side walled up to the storey above needs no rail there.
+    const walled = flightSides(flight).filter((_, index) => sideModes(stairs, rooms, flight)[index] === 'wall').map(side => side.line);
+    const kept = rails.filter((rail, index) => index > 1 || !walled.some(line => Math.abs((alongX ? (index ? rail.z : rail.z + rail.depth) : (index ? rail.x : rail.x + rail.width)) - line) < 1e-6));
+    kept.forEach((rail, index) => all.push({
       id: `plan-stairs-${stairs.id}-rail-${index + 1}`, label: `Garde-corps · escalier ${stairs.id}`, structure: 'wall', solid: true, castShadow: false,
       // Panels like the ceilings, without shadow like them: the same batch of the static decor.
       color: '#7d868c', surface: { material: 'panels', tint: '#7d868c' },
