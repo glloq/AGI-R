@@ -43,7 +43,15 @@ export interface CornerSource {
 export interface CornerActions {
   /** The quality the page uses now, and a new choice. */
   quality(choice?: Quality): Quality;
+  /**
+   * Game over (greg, 2026-12-12): « GO TO NEURAL BOOT » restarts the level from zero. Absent: the
+   * screen shows no button (benchmarks, demos).
+   */
+  restart?: () => void;
 }
+
+/** The lines of the game over screen, in the robot's own words (one is drawn per game over). */
+export const GAME_OVER_LINES = ['host link lost', 'neural uplink: no carrier', 'power cell depleted', 'R-01 offline'] as const;
 
 export function mountPlayerCorner(host: HTMLElement, source: () => CornerSource, actions: CornerActions) {
   const corner = Object.assign(document.createElement('div'), { className: 'player-corner' });
@@ -102,8 +110,84 @@ export function mountPlayerCorner(host: HTMLElement, source: () => CornerSource,
   const glitch = Object.assign(document.createElement('div'), { className: 'player-glitch' });
   glitch.setAttribute('aria-hidden', 'true');
   let stageShown = '';
+  // Game over (greg, 2026-12-12): at 0 % the dying view goes black, the same bars roll over it, a
+  // short text and a big button that restarts the level from zero (later through the Neural Boot).
+  const over = Object.assign(document.createElement('div'), { className: 'player-over' });
+  over.dataset.gameOver = '';
+  over.setAttribute('role', 'alertdialog');
+  over.setAttribute('aria-label', 'Batterie vide');
+  over.hidden = true;
+  let overShown = false;
+  // Under 5 % (greg, 2026-12-12): random zones of the view lag behind, frozen for a moment. A small
+  // 2D canvas copies a piece of the frame just drawn (one drawImage now and then, no extra 3D draw).
+  const lag = Object.assign(document.createElement('div'), { className: 'player-lag' });
+  lag.setAttribute('aria-hidden', 'true');
+  const lagCanvas = document.createElement('canvas');
+  lag.append(lagCanvas);
+  let lagShown = false;
+  let lagUntil = 0;
+  let lagNext = 0;
+  function clearLag() {
+    lagShown = false;
+    lag.style.display = '';
+    lagCanvas.getContext('2d')?.clearRect(0, 0, lagCanvas.width, lagCanvas.height);
+  }
+  function lagStep(source: HTMLCanvasElement, dying: number) {
+    const now = performance.now();
+    if (lagShown && now >= lagUntil) clearLag();
+    if (now < lagNext || !source.width || !source.height) return;
+    // More often, larger and longer as the battery dies.
+    lagNext = now + 900 - dying * 650 + Math.random() * 500;
+    lagUntil = now + 150 + Math.random() * (200 + dying * 450);
+    const scale = Math.min(1, 480 / source.width);
+    const width = Math.round(source.width * scale);
+    const height = Math.round(source.height * scale);
+    if (lagCanvas.width !== width || lagCanvas.height !== height) Object.assign(lagCanvas, { width, height });
+    const context = lagCanvas.getContext('2d');
+    if (!context) return;
+    context.clearRect(0, 0, width, height);
+    const zones = 1 + Math.floor(Math.random() * (1 + dying * 2.5));
+    for (let i = 0; i < zones; i++) {
+      const w = source.width * (0.15 + Math.random() * (0.2 + dying * 0.3));
+      const h = source.height * (0.04 + Math.random() * (0.08 + dying * 0.18));
+      const x = Math.random() * (source.width - w);
+      const y = Math.random() * (source.height - h);
+      // A torn line: the piece slides sideways by a few pixels.
+      const shift = (Math.random() - 0.5) * source.width * 0.03 * (1 + dying);
+      try {
+        context.drawImage(source, x, y, w, h, (x + shift) * scale, y * scale, w * scale, h * scale);
+      } catch { return; }
+    }
+    lagShown = true;
+    lag.style.display = 'block';
+  }
   corner.append(battery, gear, detail);
-  host.append(corner, charge, glitch);
+  host.append(corner, charge, glitch, lag, over);
+  function showOver(on: boolean) {
+    if (on === overShown) return false;
+    overShown = on;
+    over.hidden = !on;
+    if (!on) {
+      over.replaceChildren();
+      return true;
+    }
+    const line = GAME_OVER_LINES[Math.floor(Math.random() * GAME_OVER_LINES.length)]!;
+    const title = Object.assign(document.createElement('strong'), { className: 'player-over-title', textContent: 'LOW BATTERY' });
+    title.dataset.text = 'LOW BATTERY';
+    const sub = Object.assign(document.createElement('span'), { className: 'player-over-line', textContent: `> ${line}_` });
+    over.append(title, sub);
+    if (actions.restart) {
+      const go = Object.assign(document.createElement('button'), { type: 'button', className: 'player-over-go', textContent: 'GO TO NEURAL BOOT' });
+      go.dataset.gameOverRestart = '';
+      go.title = 'Relancer le niveau depuis zéro';
+      const restart = actions.restart;
+      go.onclick = () => restart();
+      over.append(go);
+      // The screen is the only thing left to do: Entrée or Espace on the button.
+      setTimeout(() => { if (overShown && go.isConnected) go.focus({ preventScroll: true }); }, 1200);
+    }
+    return true;
+  }
   const open = (pop: HTMLElement, opener: HTMLElement) => {
     const opening = pop.hidden;
     close();
@@ -154,9 +238,10 @@ export function mountPlayerCorner(host: HTMLElement, source: () => CornerSource,
   return {
     /**
      * The battery: its level (0 to 1), or undefined in a room without battery, whether R-01 is
-     * charging, and the lines of its detail. Returns whether the page was written.
+     * charging, and the lines of its detail; `drawn`: the view's canvas when a frame was just drawn
+     * (a lagging zone copies it then). Returns whether the page was written.
      */
-    battery(level: number | undefined, charging: boolean) {
+    battery(level: number | undefined, charging: boolean, drawn?: HTMLCanvasElement) {
       const value = level === undefined ? -1 : Math.ceil(level * 100);
       const key = `${value}|${charging}`;
       let written = false;
@@ -186,18 +271,33 @@ export function mountPlayerCorner(host: HTMLElement, source: () => CornerSource,
         }
         written = true;
       }
-      // Black and white at 10 %, from 2 % the bars and the blur grow to 0 % (by tenths of a percent).
-      const fine = level === undefined ? 1 : level * 100;
-      const dying = fine <= 2 ? Math.round((2 - Math.max(0, fine)) * 5) / 10 : 0;
-      const stage = level === undefined || fine > 10 ? '' : fine > 2 ? 'bw' : `dying:${dying}`;
+      // Low battery (greg, 2026-12-12): alert at 20 %, grey fading in down to 10 % (black and
+      // white), artefacts from 7 % that worsen to the end, the worst under 5 % (compact forced).
+      const fine = level === undefined ? 100 : level * 100;
+      const grey = fine >= 20 ? 0 : fine <= 10 ? 1 : Math.round((20 - fine)) / 10;
+      const dying = fine > 7 ? 0 : Math.round(Math.min(1, (7 - Math.max(0, fine)) / 7) * 20) / 20;
+      const critical = level !== undefined && fine < 5;
+      const stage = level === undefined || fine >= 20 ? '' : fine > 10 ? `fade:${grey}` : fine > 7 ? 'bw' : `dying:${dying}:${critical}`;
       if (stage !== stageShown) {
         stageShown = stage;
         if (stage) host.dataset.batteryStage = stage.split(':')[0];
         else delete host.dataset.batteryStage;
-        host.style.setProperty('--dying', String(dying / 2));
+        if (critical) host.dataset.batteryCritical = '';
+        else delete host.dataset.batteryCritical;
+        host.style.setProperty('--grey', String(grey));
+        host.style.setProperty('--dying', String(dying));
         written = true;
       }
+      if (critical && drawn) lagStep(drawn, dying);
+      else if (lagShown) clearLag();
       shownValue = value;
+      if (showOver(level !== undefined && level <= 0)) {
+        if (overShown) {
+          charge.hidden = true;
+          close();
+        }
+        written = true;
+      }
       return writeDetail() || written;
     },
     /** Puts a button of another part between the battery and the gear (ZIA's network, lot Z-4). */
@@ -213,7 +313,10 @@ export function mountPlayerCorner(host: HTMLElement, source: () => CornerSource,
       corner.remove();
       charge.remove();
       glitch.remove();
+      over.remove();
+      lag.remove();
       delete host.dataset.batteryStage;
+      delete host.dataset.batteryCritical;
       settings?.dispose();
     },
   };

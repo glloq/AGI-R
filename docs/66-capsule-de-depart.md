@@ -28,7 +28,7 @@ Taille par défaut : la V4 à 75 % (0,86 × 0,68 × 0,90 m) pour R-01 (38 cm, 40
 ## Réponses de greg (2026-12-09) et lot CA-2
 
 1. La grosse batterie est bien celle de la capsule (réserve, 100 000 par défaut) : gardé.
-2. Batterie de R-01 activée d'elle-même à la pose d'une capsule : fait (`withCapsuleBattery`, au premier ajout d'une capsule dans un niveau sans batterie : capacité 30, réglages par défaut de « Réglages niveau » ; un auteur qui la retire ensuite la garde retirée).
+2. Batterie de R-01 activée d'elle-même à la pose d'une capsule : fait (`withCapsuleBattery`, au premier ajout d'une capsule dans un niveau sans batterie : capacité 90 depuis HJ-6, réglages par défaut de l’inspecteur du robot ; un auteur qui la retire ensuite la garde retirée).
 3. Taille à 75 % de la V4 : gardée.
 4. Variante décor : « Caisse de capsule (décor) » (`kit:capsule-crate`, lot de décor 27, 30 triangles comme la variante `decor` de la maquette), dans la même rubrique du catalogue ; elle s'empile comme toute caisse.
 

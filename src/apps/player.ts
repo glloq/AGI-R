@@ -77,6 +77,9 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
   }
   const sessionOptions = {
     ...notebookOptions,
+    // Game over (greg, 2026-12-12): « GO TO NEURAL BOOT » restarts the room from zero (the Neural
+    // Boot branch routes this same restart through its mini-world).
+    onRestart: () => restart.click(),
     onInterval: (interval: number | undefined, rate: number, floor: boolean) => {
       // Only a first launch left in « Normal » is judged, never against the player's settings, and
       // only once the adaptive resolution has nothing left to give (ADR 0135).

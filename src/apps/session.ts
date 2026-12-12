@@ -111,6 +111,8 @@ export function startSession(
      * whether the machine holds the profile of a first launch (docs/engine/21).
      */
     onInterval?: (interval: number | undefined, rate: number, floor: boolean) => void;
+    /** Game over (empty battery): restarts the level from zero; the screen's button calls it. */
+    onRestart?: () => void;
     /** Studio test: R-01 starts here instead of the room's start (`World.placeRobot`, heading in radians). */
     start?: { readonly x: number; readonly z: number; readonly heading: number };
     /** The graphics profile shown first (OP-5): the view is built in it, not in « Normal » first. */
@@ -799,6 +801,7 @@ export function startSession(
       }
       return (select?.value ?? 'normal') as Quality;
     },
+    ...(options.onRestart ? { restart: options.onRestart } : {}),
   });
   if (usesZia) {
     void import('./zia/zia-ui').then(({ mountZiaUi }) => {
@@ -1365,7 +1368,7 @@ export function startSession(
       }
       expose('lampHeat', world.body.overheated ? 'overheated' : (world.body.lampHeat / LAMP_HEAT.limit).toFixed(1));
       exposeNumbers('headHeight', () => world.body.head.toFixed(2), world.body.head);
-      corner.battery(world.room.battery ? world.body.level : undefined, Boolean(world.charging));
+      corner.battery(world.room.battery ? world.body.level : undefined, Boolean(world.charging), draw ? canvas : undefined);
       if (world.room.battery) exposeNumbers('battery', () => world.body.level.toFixed(3), world.body.level);
       else expose('battery', 'none');
       exposeNumbers('headYaw', () => world.body.aim[0].toFixed(2), world.body.aim[0]);
