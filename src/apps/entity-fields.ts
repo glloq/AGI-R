@@ -23,6 +23,8 @@ const faceNames: Record<Face, string> = {
 export const symbolNames: Record<(typeof markingSymbols)[number], string> = {
   arrow: 'Flèche', circle: 'Cercle', cross: 'Croix', triangle: 'Triangle', square: 'Carré',
   star: 'Étoile', eye: 'Œil', key: 'Clé', bolt: 'Éclair', wave: 'Onde',
+  exit: 'Sortie', wc: 'Toilettes', info: 'Information', warning: 'Danger', 'no-entry': 'Sens interdit', forbidden: 'Interdit',
+  'first-aid': 'Premiers secours', fire: 'Incendie', 'arrow-up': 'Flèche vers le haut', stairs: 'Escalier', elevator: 'Ascenseur', bell: 'Accueil (sonnette)',
 };
 const facingNames = { '+x': 'Vers +X', '-x': 'Vers −X', '+y': 'Vers le haut', '-y': 'Vers le bas', '+z': 'Vers +Z', '-z': 'Vers −Z' };
 
@@ -69,6 +71,8 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
   const focusX = q<HTMLInputElement>('[data-decal-focus-x]');
   const focusY = q<HTMLInputElement>('[data-decal-focus-y]');
   const fitObject = q<HTMLButtonElement>('[data-decal-fit-object]');
+  // Lot AF-7: a plate of a sign colour behind a symbol (stored as `textStyle.background`).
+  const signPlate = q<HTMLSelectElement>('[data-decal-sign-plate]');
   /** Aspect (width / height) of the image, once read by « Adapter l'objet à l'image ». */
   let imageAspect: number | undefined;
   const surfaceFields = q<HTMLFieldSetElement>('[data-surface-fields]');
@@ -311,6 +315,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
     const kind = content.value;
     q<HTMLLabelElement>('[data-decal-text-label]').hidden = textStyleFields.hidden = kind !== 'text';
     q<HTMLLabelElement>('[data-decal-symbol-label]').hidden = kind !== 'symbol';
+    q<HTMLLabelElement>('[data-decal-sign-plate-label]').hidden = kind !== 'symbol' || Boolean(board.value);
     q<HTMLLabelElement>('[data-decal-texture-label]').hidden = kind !== 'texture';
     q<HTMLLabelElement>('[data-decal-artwork-label]').hidden = kind !== 'artwork';
     q<HTMLLabelElement>('[data-decal-board-label]').hidden = kind !== 'text' && kind !== 'symbol' && kind !== 'texture';
@@ -427,6 +432,12 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
         support.value = mechanism.support ?? '';
         cable.value = String(mechanism.cable ?? 0.4);
         board.value = mechanism.board ?? '';
+        {
+          // A plate colour of the list, or the stored one added to it.
+          const plate = mechanism.content === 'symbol' ? mechanism.textStyle?.background ?? '' : '';
+          if (plate && ![...signPlate.options].some(option => option.value === plate)) signPlate.add(new Option(`Couleur ${plate}`, plate));
+          signPlate.value = plate;
+        }
         fit.value = mechanism.fit ?? 'stretch';
         focusX.value = String(Math.round((mechanism.focus?.[0] ?? 0.5) * 100));
         focusY.value = String(Math.round((mechanism.focus?.[1] ?? 0.5) * 100));
@@ -501,7 +512,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
           ...next.mechanism, type: 'decal', facing: facing.value as typeof next.mechanism.facing, content: kind,
           // Switching to a text keeps something to show (the schema needs a text).
           text: kind === 'text' ? text.value.split('\n').slice(0, 4).map(line => line.slice(0, 40)).join('\n').trim() || 'Texte' : undefined,
-          textStyle: kind === 'text' ? readTextStyle() : undefined,
+          textStyle: kind === 'text' ? readTextStyle() : kind === 'symbol' && signPlate.value && !board.value ? { font: 'sans', bold: true, align: 'center', background: signPlate.value } : undefined,
           symbol: kind === 'symbol' ? symbol.value as (typeof markingSymbols)[number] : undefined,
           texture: kind === 'texture' ? texture.value || undefined : undefined,
           artwork: kind === 'artwork' ? artwork.value as (typeof artworkIds)[number] : undefined,

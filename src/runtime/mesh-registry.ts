@@ -1,5 +1,5 @@
 import type { Entity } from '../content/room';
-import { isSlope } from './terrain';
+import { isSlope, OPEN_UNDERSIDE } from './terrain';
 
 /**
  * What each subsystem of the simulation tests, by layer (ADR 0079). Built once per room from its
@@ -14,7 +14,10 @@ export interface MeshRegistry {
   readonly ground: readonly Entity[];
   /** Walking slopes only. */
   readonly slopes: readonly Entity[];
-  /** Solids that keep the camera out (`mesh.camera` not false). */
+  /**
+   * Solids that keep the camera out (`mesh.camera` not false), and the volume under each ramp or
+   * stairs as a few steps of boxes (greg 2026-12-11: the camera went through the storey stairs).
+   */
   readonly camera: readonly Entity[];
   /** Solids that stop light: beams, photo projections, sight lines, lamps (`mesh.optics` not false). */
   readonly opaque: readonly Entity[];
@@ -37,6 +40,7 @@ export function meshRegistry(bodies: readonly Entity[]): MeshRegistry {
     if (isSlope(body)) {
       slopes.push(body);
       ground.push(body);
+      if (body.mesh?.camera !== false) camera.push(...slopeCameraBoxes(body));
     }
     if (!body.solid) continue;
     if (collidesWithRobot(body)) {
@@ -47,4 +51,40 @@ export function meshRegistry(bodies: readonly Entity[]): MeshRegistry {
     if (stopsLight(body)) opaque.push(body);
   }
   return { robot, ground, slopes, camera, opaque };
+}
+
+/** Length of run of each camera box under a slope (m): the camera may dip this much less its rise into a step. */
+const CAMERA_STEP = 0.4;
+
+/**
+ * The volume under a ramp or stairs, for the camera: a staircase of boxes under its surface line
+ * (each as high as the surface at its low edge), from the floor or, open underneath (ES-1), from
+ * its sloped underside. Static boxes of their own (`#camera-N`), tested like any solid.
+ */
+export function slopeCameraBoxes(entity: Entity): Entity[] {
+  if (!entity.slope) return [];
+  const axis = entity.slope[1] === 'x' ? 0 : 2;
+  const rising = entity.slope[0] === '+' ? 1 : -1;
+  const run = entity.size[axis];
+  const h = entity.size[1];
+  const count = Math.max(1, Math.min(16, Math.ceil(run / CAMERA_STEP - 1e-9)));
+  const bottom = entity.position[1] - h / 2;
+  const boxes: Entity[] = [];
+  for (let index = 1; index < count; index++) {
+    const [t0, t1] = [index / count, (index + 1) / count];
+    const top = bottom + t0 * h;
+    const low = entity.open ? bottom + Math.max(0, t1 * h - OPEN_UNDERSIDE) : bottom;
+    if (top - low < 0.02) continue;
+    // Along the slope, from t0 to t1 of its run starting at its low end.
+    const start = entity.position[axis] - rising * run / 2;
+    const middle = start + rising * run * (t0 + t1) / 2;
+    const position = [...entity.position] as [number, number, number];
+    const size = [...entity.size] as [number, number, number];
+    position[axis] = middle;
+    size[axis] = run / count;
+    position[1] = (top + low) / 2;
+    size[1] = top - low;
+    boxes.push({ ...entity, id: `${entity.id}#camera-${index}`, solid: true, position, size, mechanism: undefined, colliders: undefined } as Entity);
+  }
+  return boxes;
 }

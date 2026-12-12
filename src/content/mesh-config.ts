@@ -164,7 +164,7 @@ export function meshSettings(entity: MeshEntity, room?: MovingRoom) {
     physics: collides,
     physicsChoice: collides && !entity.structure && !entity.angle && !entity.tilt && (isDecor || entity.mechanism?.type === 'push-block') && physicsMode(entity, room) !== 'kinematic',
     robot: collides,
-    camera: collides,
+    camera: collides || entity.shape === 'ramp' || entity.shape === 'stairs',
     /** Lasers, projector, sight, lamps: only a solid stops light. */
     optics: collides,
     /** The gripper takes small light props (validation decides which). */
@@ -190,7 +190,10 @@ export function meshIssues(entity: MeshEntity): string[] {
   if (!mesh) return [];
   const issues: string[] = [];
   const collision = mesh.geometric || mesh.lod || mesh.lock || mesh.robot === false || mesh.camera === false || mesh.optics === false;
-  if (collision && !entity.solid) issues.push('Config Mesh : les réglages de collision ne valent que pour un objet solide.');
+  // A ramp or stairs keeps the camera out too (its volume underneath): « La caméra traverse » may be set on it.
+  const slope = entity.shape === 'ramp' || entity.shape === 'stairs';
+  const others = mesh.geometric || mesh.lod || mesh.lock || mesh.robot === false || mesh.optics === false;
+  if ((slope ? others : collision) && !entity.solid) issues.push('Config Mesh : les réglages de collision ne valent que pour un objet solide.');
   if (mesh.geometric && !decor(entity)) issues.push('Config Mesh : seule une pièce de décor suit sa géométrie.');
   if (mesh.lod === 'compound' && mesh.geometric) issues.push('Config Mesh : une collision géométrique n’est pas faite de primitives.');
   if ((mesh.lod === 'hull' || mesh.lod === 'simplified' || mesh.lod === 'precise') && !mesh.geometric) issues.push('Config Mesh : ce LOD suit la géométrie (type « Collision géométrique »).');

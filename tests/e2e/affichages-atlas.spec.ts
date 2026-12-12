@@ -172,3 +172,29 @@ test('AF-6 : tableau blanc du catalogue, son fond et son cadre ; une image se r�
   await expect(page.locator('[data-decal-focus-x]')).toBeVisible();
   await expect(page.locator('[data-decal-fit-object]')).toBeVisible();
 });
+
+test('AF-7 : panneau Sortie du catalogue, sa plaque et la bibliothèque de symboles dans l’inspecteur', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/cables-et-tuyaux'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('button', { name: 'Indices', exact: true }).click();
+  await left.locator('summary', { hasText: /^Indices/ }).first().click();
+  await left.locator('[data-catalog-item="sign-exit"]').first().click();
+  await expect(view).toHaveAttribute('data-edit-selection', /^sign-exit-/);
+  const id = (await view.getAttribute('data-edit-selection'))!;
+  await expect(page.locator('[data-decal-symbol]')).toHaveValue('exit');
+  await expect(page.locator('[data-decal-symbol] option')).toHaveCount(22);
+  const plate = page.locator('[data-decal-sign-plate]');
+  await expect(plate).toHaveValue('#1e8a4c');
+  await page.locator('[data-decal-symbol]').selectOption('fire');
+  await plate.selectOption('#c62828');
+  await selectEntity(page, '');
+  await selectEntity(page, id);
+  await expect(page.locator('[data-decal-symbol]')).toHaveValue('fire');
+  await expect(page.locator('[data-decal-sign-plate]')).toHaveValue('#c62828');
+  await page.locator('[data-decal-sign-plate]').selectOption('');
+  await selectEntity(page, '');
+  await selectEntity(page, id);
+  await expect(page.locator('[data-decal-sign-plate]')).toHaveValue('');
+});
