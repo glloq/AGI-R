@@ -1,3 +1,4 @@
+import { clueUpdates } from '../content/puzzles';
 import { consoleFaces, faceIds, type FaceId } from '../content/console-faces';
 import { surfacePresetPicker } from './surface-preset-picker';
 import { ceilingLightsPanel } from './ceiling-lights-panel';
@@ -477,6 +478,11 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         return;
       }
       withMechanism<typeof mechanism>(entity, { answers: values });
+      // E-1 (greg answer 136): the note by the keypad shows the new code.
+      const room = editor.document;
+      if (room) for (const clue of clueUpdates(room, entity, mechanism.answers[0] ?? '', values[0]!)) {
+        update(clue.id, item => item.mechanism?.type === 'decal' ? { ...item, mechanism: { ...item.mechanism, text: clue.text } } as Entity : item);
+      }
     };
     const answerRow = (value: string, index: number) => {
       const input = el('input', { value, maxLength: 80 });
