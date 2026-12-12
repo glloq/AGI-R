@@ -1,5 +1,6 @@
 import { doorPrefabs } from './door-prefabs';
 import { coursePrefabs } from './course-prefabs';
+import { lightsPrefab, pipesPrefab, slidingPrefab } from './puzzles';
 import { filterAssembly } from './filter-assembly';
 import { robotArmPrefabs } from './robot-arm-prefabs';
 import { doorPrefabs2 } from './door-prefabs-2';
@@ -65,6 +66,10 @@ export const prefabLibrary: Readonly<Record<string, Prefab>> = {
   ...speakerPrefabs,
   // Lot P-5: courses of platforms in one click (course-prefabs.ts).
   ...coursePrefabs,
+  // Lot E-7a: a mini-game seen from above, « Tuyaux » (puzzles.ts).
+  'puzzle-pipes': pipesPrefab,
+  'puzzle-sliding': slidingPrefab,
+  'puzzle-lights': lightsPrefab,
   console: {
     label: 'Console avec interrupteur et voyant',
     entities: [

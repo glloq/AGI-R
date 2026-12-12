@@ -66,7 +66,7 @@ export const mechanismFields: MechanismFields = {
     positions: custom('Positions'),
     blocksLight: { kind: 'toggle', label: 'Arrête la lumière et les rayons' },
   },
-  terminal: { prompt: custom('Terminal'), answers: custom('Terminal'), hint: custom('Terminal'), ghost: custom('Terminal') },
+  terminal: { prompt: custom('Terminal'), answers: custom('Terminal'), hint: custom('Terminal'), ghost: custom('Terminal'), grid: custom('Mini-jeu') },
   'boolean-select': {},
   'number-select': {},
   'to-number': {

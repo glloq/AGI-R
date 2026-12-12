@@ -28,7 +28,9 @@ export type Affordance =
   | { readonly kind: 'direct' }
   | { readonly kind: 'dial'; readonly axis: Axis; readonly stops: number; readonly index: number }
   | { readonly kind: 'detents'; readonly axis: Axis; readonly angles: readonly number[]; readonly index: number }
-  | { readonly kind: 'answer'; readonly prompt: string; readonly hint?: string; readonly solved: boolean }
+  | { readonly kind: 'answer'; readonly prompt: string; readonly hint?: string; readonly solved: boolean;
+    /** Lot E-7a: a mini-game seen from above instead of the question; solving it gives the answer. */
+    readonly grid?: { readonly game: 'pipes' | 'sliding' | 'lights'; readonly size: number; readonly seed: number; readonly reset?: true; readonly answer: string } }
   /** v18: a rotary selector, its named positions and the current one (index from 0). */
   | { readonly kind: 'choices'; readonly labels: readonly string[]; readonly index: number }
   /** v18: a keypad, its number of digits and the number it sends now. */
@@ -105,7 +107,7 @@ export function describe(entity: Entity, state: {
     case 'keypad':
       return { kind: 'keypad', digits: mechanism.digits, value: typeof state.output === 'number' ? state.output : 0 };
     case 'terminal':
-      return { kind: 'answer', prompt: mechanism.prompt, hint: mechanism.hint, solved: state.solved };
+      return { kind: 'answer', prompt: mechanism.prompt, hint: mechanism.hint, solved: state.solved, ...(mechanism.grid ? { grid: { ...mechanism.grid, answer: mechanism.answers[0]! } } : {}) };
     case 'ai-console': {
       const inside = state.console?.disk ? state.entity(state.console.disk) : undefined;
       const info = diskInfo(inside);
