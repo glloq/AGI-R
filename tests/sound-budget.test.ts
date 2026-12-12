@@ -22,6 +22,10 @@ test('Sons : le budget de Complexe compte ses sons continus, ses voix au pire, s
   expect(voices.value).toBeLessThanOrEqual(CUE_ASSETS.chime.length + 6);
   expect(measure(room, 'recipes')).toMatchObject({ value: 1, text: `1 / ${designBudget('export.audio-recipes', 'low-spec')}` });
   expect(measure(room, 'size').text).toMatch(/^0,\d+ \/ 3 Kio$/);
+  // What the exported game keeps of it (SO-U12): less, without the types of the points of the Plan sonore.
+  const kept = /Le jeu exporté en garde (0,\d+) Kio/.exec(measure(room, 'size').detail);
+  expect(kept).not.toBeNull();
+  expect(Number(kept![1]!.replace(',', '.'))).toBeLessThan(measure(room, 'size').value);
   expect(measure(room, 'speakers')).toMatchObject({ value: 3, text: '3 / 8', state: 'optimal' });
   // Objects whose sound was replaced: counted, never limited (none in the light map; one once a door takes a variant).
   expect(measure(room, 'replaced')).toMatchObject({ value: 0, text: '0', percent: null });

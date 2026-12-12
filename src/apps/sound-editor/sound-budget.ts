@@ -5,6 +5,7 @@ import { audioCost } from '../../content/resources/audio-cost';
 import { designBudget, designProfileOf, type BudgetedProfile, type DesignProfile } from '../../content/resources/budgets';
 import { formatValue, usageState, utilisation, type UsageState } from '../../content/resources/metrics';
 import type { Entity, Room } from '../../content/room';
+import { soundsForPlay } from '../../content/sound-export';
 import { cuesOf, soundKindOf } from './source-kind';
 
 /**
@@ -72,6 +73,8 @@ export function soundBudget(room: Room): SoundBudget {
   const speakers = sources.filter(entity => entity.mechanism?.type === 'speaker');
   const replaced = sources.filter(entity => entity.mechanism?.type !== 'speaker' && entity.soundCues !== undefined);
   const cost = audioCost(room);
+  // What « Exporter pour le jeu » keeps of it (SO-U12): the player loads that, not the Lab's document.
+  const played = audioCost(soundsForPlay(room).room);
 
   // Worst moment: every continuous sound at once, plus the richest sound a gesture can start.
   const held = continuous.reduce((sum, entity) => sum + heaviest(entity), 0);
@@ -116,7 +119,7 @@ export function soundBudget(room: Room): SoundBudget {
       unused.length ? `${unused.length === 1 ? 'Variante affectée' : 'Variantes affectées'} à rien : ${few(unused)}. La supprimer libère de la place.`
         : 'Revenir au son d’origine pour une recette peu différente, ou partager une variante entre plusieurs objets.'),
     line('size', 'Taille des réglages', cost.kib, designBudget('export.audio-size', profile),
-      'JSON des réglages de son du niveau (recettes, variantes, affectations, portées) : c’est tout ce que le son ajoute au chargement.',
+      `JSON des réglages de son du niveau (recettes, variantes, affectations, portées) : c’est tout ce que le son ajoute au chargement. Le jeu exporté en garde ${formatValue(played.kib, 'KiB')} : sans les variantes affectées à rien ni les réglages sans effet en jeu.`,
       'Une recette de six couches pèse environ 0,6 Kio : alléger les recettes les plus riches ou supprimer une variante.', 'KiB'),
     line('speakers', 'Haut-parleurs', speakers.length, designBudget('export.audio', profile),
       'Haut-parleurs de ZIA et d’ambiance : chacun joue son signal et sa mélodie (12 notes d’annonce au plus à la fois pour tout le niveau).',
