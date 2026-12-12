@@ -198,3 +198,22 @@ test('AF-7 : panneau Sortie du catalogue, sa plaque et la bibliothèque de symbo
   await selectEntity(page, id);
   await expect(page.locator('[data-decal-sign-plate]')).toHaveValue('');
 });
+
+test('AF-8 : la section Affichage en trois étapes, celle qui n’a rien à régler se replie', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/cables-et-tuyaux'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('button', { name: 'Indices', exact: true }).click();
+  await left.locator('summary', { hasText: /^Indices/ }).first().click();
+  await left.locator('[data-catalog-item="board-white"]').first().click();
+  await expect(view).toHaveAttribute('data-edit-selection', /^board-white-/);
+  const titles = page.locator('[data-decal-fields] .decal-group-title');
+  await expect(titles).toHaveText(['Ce qui est affiché', 'Fond et cadre', 'Support et pose']);
+  await expect(page.locator('[data-decal-group="board"]')).toBeVisible();
+  if (process.env.AGI_R_SAVE_PHOTOS) await page.locator('[data-decal-fields]').screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/af8-affichage.png` });
+  // A paper has no board nor frame: that step folds away; the support stays.
+  await page.locator('[data-decal-content]').selectOption('document');
+  await expect(page.locator('[data-decal-group="board"]')).toBeHidden();
+  await expect(page.locator('[data-decal-group="support"]')).toBeVisible();
+});
