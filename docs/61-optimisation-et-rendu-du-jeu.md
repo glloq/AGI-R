@@ -213,3 +213,11 @@ Partage décidé avec le fil Plan 2D. Ce fil fournit le maillage et l'API (`src/
 
 - Halo de la lampe de tête retiré : en 3e personne, lampe allumée, il faisait un flash blanc autour de la tête. Le faisceau (GR-14) reste.
 - Question 400 (accord de greg) : les conduits prennent la finition des murs (plus de rugosité ni de métal propres). Ils partagent donc les matériaux des murs. Couloir de Complexe, « PC modeste » : 39 → 37 matériaux sur 40, et ≈ 90 → 88 objets dessinés.
+
+## 20. Pièce sans lampe, porte fermée : noire (2026-12-12, retour de greg)
+
+- Constat de greg : dans les deux pièces sombres de Complexe (réserve noire, petite pièce sombre), porte fermée, de la lumière passait autour de la porte et éclairait murs et sols.
+- Cause : la lumière qui déborde par une ouverture (GR-5c) était un disque autour de l'ouverture (1,6 m, plus 12 % jusqu'à 4,8 m), sans limite de pièce. Elle traversait donc les murs. Les portes fermées s'éteignaient bien. Mais les passages toujours ouverts d'à côté éclairaient les pièces voisines : passage des serveurs (couloir ↔ serveurs) sur la réserve, arche de la salle verte sur la pièce sombre.
+- Correction (`room-mask.ts`) : chaque ouverture garde la pièce où elle mène (le côté le plus sombre). Chaque rectangle de pièce teintée garde sa pièce (`darkRoomIds`, uniforme `agiDarkIds`). Le test aux sommets ne donne la lumière d'une ouverture qu'à cette pièce. Le calcul se fait sans branchement, pour le même coût.
+- Mesure : réserve et pièce sombre de Complexe, toutes lampes éteintes. Avant : sol orangé, robot éclairé, affiches et mur rouge lisibles. Après : noir, sauf la LED du robot (1 m devant la tête).
+- Test : `tests/e2e/piece-noire.spec.ts` (Hangar, bureau sans lampe à côté d'une réserve ouverte sur le hall). Luminance au-dessus du robot : 1,51 sur 255 avant, moins de 0,8 exigé (≈ 0 après).
