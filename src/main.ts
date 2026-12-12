@@ -1,9 +1,13 @@
 import './style.css';
 import { wireBootPage } from './loading/boot-page';
 import { useAuthorTextures } from './loading/author-textures';
+import { useLabColorPicker } from './apps/color-picker/use-lab-color-picker';
 
 // The Studio and the Lab show the textures imported in this browser; the game does not (src/game.ts).
 useAuthorTextures(async id => (await import('./loading/texture-store')).textureImage(id));
+
+// Every colour field of the Studio and the Lab opens the Lab's colour picker, not the browser's.
+useLabColorPicker();
 
 const routes = {
   '/play': () => import('./apps/play'),
