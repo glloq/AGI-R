@@ -59,6 +59,7 @@ import type { ImportedModels, ModelRig } from './imported-model';
 import { ResourceLease } from './lease';
 import { RoomLights, type ShadowPlan } from './room-lights';
 import { INDICATOR_GLOW, LampGlows, type GlowLamp } from './lamp-glows';
+import type { EditBatches } from './edit-batches';
 import type { LampBeam } from './lamp-beam';
 import { FIXED_GRID, reachedByLamps } from './fixed-lights';
 import { SuspensionRig } from './suspension-rig';
@@ -197,6 +198,11 @@ export class View {
   }));
   private lastOptics: World['opticalResult'] | undefined;
   private readonly previews = new Map<string, readonly [number, number, number]>();
+  /** Editor: the fixed structure merged by material (lot OP-12), its module once loaded, and when to rebuild it. */
+  private editBatches: EditBatches | undefined;
+  private batchModule: typeof import('./edit-batches') | undefined;
+  private batchLoading = false;
+  private batchDue = 0;
   /** Edit mode: share (0..1) of its action a moving piece is drawn at while « Essayer » is held (lot OU-3b). */
   private readonly trials = new Map<string, number>();
   /** CRT screens of AGI-R consoles, children of their console visual. */
@@ -734,6 +740,9 @@ export class View {
       const [x, y, z] = entity.position;
       if (belt.update({ x, y, z }, world.beltTravel(entity.id), world.visible(entity))) this.changes++;
     }
+    this.editBatches?.begin();
+    let batchable = 0;
+    let known = 0;
     for (const item of this.dynamic) {
       const { entity, object } = item;
       // Edit mode shows the document: every entity (hidden markings too) at its authored place.
@@ -818,6 +827,15 @@ export class View {
           if (castsShadow(entity)) this.pushedShadows.slid();
         } else this.shadowsDirty ||= castsShadow(entity);
       }
+      if (this.editable && batchableItem(item, this.fixedPosters)) {
+        batchable++;
+        if (this.editBatches?.knows(item)) known++;
+        // Merged structure (OP-12): drawn by its batch where it stands, apart while dragged or tried.
+        if (this.editBatches?.has(item) && object.visible && !dragged && trial === undefined && !item.place) {
+          this.editBatches.show(item);
+          object.visible = false;
+        }
+      }
       // A pushed block that pivoted turns its model about the vertical (ADR 0151), from its own turn.
       if (!this.editable && mechanism?.type === 'push-block') {
         const base = (object.userData.agiBaseYaw ??= object.rotation.y) as number;
@@ -873,6 +891,7 @@ export class View {
         }
       }
     }
+    if (this.editable) this.syncEditBatches(batchable, known);
     // Light through the openings follows their leaves (lot GR-5c); in the editor, every door is open.
     if (this.roomMask.openSpills(leaf => this.editable ? 1 : this.leaves.get(leaf))) this.changes++;
     // Pieces of line on a floor hatch follow it (docs/54 § 4.3).
@@ -2202,6 +2221,48 @@ export class View {
 
 
   /**
+   * Editor (lot OP-12, docs/61 § 18): the fixed structure merged by material, a handful of calls
+   * instead of one per wall. Rebuilt a moment after the merged set changed (an entity added,
+   * replaced or removed); meanwhile what changed is drawn on its own.
+   */
+  private syncEditBatches(batchable: number, known: number) {
+    if (this.editBatches?.end()) {
+      this.changes++;
+      this.shadowsDirty = true;
+    }
+    // Read by the tests: entities drawn by the batches / entities they hold, and their draw calls.
+    if (this.editBatches) {
+      this.expose('editBatched', `${this.editBatches.shown}/${this.editBatches.size}`);
+      this.expose('editBatchCalls', String(this.editBatches.calls));
+    }
+    const stale = this.editBatches ? batchable !== known || known !== this.editBatches.known : batchable > 0;
+    if (!stale) {
+      this.batchDue = 0;
+      return;
+    }
+    if (!this.batchModule) {
+      if (this.batchLoading) return;
+      this.batchLoading = true;
+      void import('./edit-batches').then(module => {
+        this.batchModule = module;
+        this.changes++;
+      }, () => undefined);
+      return;
+    }
+    const now = performance.now();
+    if (!this.batchDue) this.batchDue = now + (this.editBatches ? this.batchModule.REBUILD_DELAY : 0);
+    if (now < this.batchDue) {
+      this.changes++;
+      return;
+    }
+    this.batchDue = 0;
+    this.editBatches?.dispose();
+    this.editBatches = new this.batchModule.EditBatches(this.dynamic.filter(item => batchableItem(item, this.fixedPosters)));
+    this.scene.add(this.editBatches.group);
+    this.changes++;
+  }
+
+  /**
    * Lit indicators glow too (lot GR-15, docs/61 § 17): a small dot of light, in the glows' one
    * draw call. Rebuilt only when the objects with an indicator change (loading, an edit).
    */
@@ -2236,6 +2297,7 @@ export class View {
     this.binder.dispose();
     this.roomLights.dispose();
     this.lampGlows.dispose();
+    this.editBatches?.dispose();
     this.lampBeam?.dispose();
     this.roomMask.dispose();
     for (const resource of this.ownedBattery) resource.dispose();
@@ -2283,4 +2345,15 @@ function indicatorGlow(item: { readonly entity: { readonly color: string }; read
       return 1;
     },
   };
+}
+
+/**
+ * Editor: an entity merged with the fixed structure (OP-12): a kit object that never moves and
+ * has no outline of its own (walls, floors, ceilings, plain blocks), or a fixed poster (merged by
+ * atlas page, as in the game); nothing imported or animated.
+ */
+function batchableItem(item: { readonly entity: Entity; readonly indicator?: unknown; readonly imported?: boolean; readonly own?: boolean; readonly rig?: unknown; readonly belt?: unknown; readonly cone?: unknown; readonly capsule?: unknown }, posters: ReadonlySet<string>) {
+  const fixed = (isStatic(item.entity) && !item.entity.mechanism) || posters.has(item.entity.id);
+  return fixed && !outlinedEntity(item.entity) && !item.indicator && !item.imported && !item.own
+    && !item.rig && !item.belt && !item.cone && !item.capsule;
 }
