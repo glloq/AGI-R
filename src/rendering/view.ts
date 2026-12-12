@@ -58,7 +58,7 @@ import type { KitPack } from './kit/pack';
 import type { ImportedModels, ModelRig } from './imported-model';
 import { ResourceLease } from './lease';
 import { RoomLights, type ShadowPlan } from './room-lights';
-import { LampGlows } from './lamp-glows';
+import { INDICATOR_GLOW, LampGlows, type GlowLamp } from './lamp-glows';
 import type { LampBeam } from './lamp-beam';
 import { FIXED_GRID, reachedByLamps } from './fixed-lights';
 import { SuspensionRig } from './suspension-rig';
@@ -176,7 +176,11 @@ export class View {
   private readonly sun = new T.DirectionalLight('#fff1db', 2.4);
   private readonly roomLights: RoomLights;
   /** Soft glows round the lit lamps (GR-13): one draw call. */
-  private readonly lampGlows: LampGlows;
+  private lampGlows: LampGlows;
+  /** The glows of the lamps and of the head lamp; those of the indicators are added to them (GR-15). */
+  private readonly baseGlows: readonly GlowLamp[];
+  /** The objects whose indicator glows now, in the order of their glows. */
+  private glowing: readonly object[] = [];
   /** The visible beam of the head lamp, seen from outside (GR-14): one draw call, loaded when the lamp is first lit. */
   private lampBeam?: LampBeam;
   private beamLoading = false;
@@ -446,7 +450,8 @@ export class View {
     const body = this.placeholder;
     const headLamp = { color: lamp.color, power: 2, moving: true, position: new T.Vector3(),
       get level() { return lamp.intensity > 0 && body.visible && camera.position.distanceToSquared(lamp.getWorldPosition(headLamp.position)) > 0.8 * 0.8 ? 1 : 0; } };
-    this.lampGlows = new LampGlows([...this.roomLights.glowLamps(), headLamp]);
+    this.baseGlows = [...this.roomLights.glowLamps(), headLamp];
+    this.lampGlows = new LampGlows(this.baseGlows);
     this.scene.add(this.lampGlows.mesh);
     this.binder = new AnimationBinder(this.roomLights);
     this.animated = animatedEntities(world.room);
@@ -931,9 +936,11 @@ export class View {
     }
     if (this.roomLights.update(world, this.editable && this.editLight === 'lit')) this.shadowsDirty = true;
     // Glows follow their lamps (switched, dimmed, tinted): a frame only when one changed.
+    this.syncIndicatorGlows();
     if (this.lampGlows.update()) {
       this.changes++;
       this.expose('lampGlows', String(this.lampGlows.lit));
+      this.expose('indicatorGlows', String(this.lampGlows.indicators));
     }
     if (this.lampBeam?.update(this.lamp, this.camera, this.robot.visible && this.placeholder.visible)) {
       this.changes++;
@@ -2187,6 +2194,20 @@ export class View {
     this.shadowsDirty = true;
   }
 
+
+  /**
+   * Lit indicators glow too (lot GR-15, docs/61 § 17): a small dot of light, in the glows' one
+   * draw call. Rebuilt only when the objects with an indicator change (loading, an edit).
+   */
+  private syncIndicatorGlows() {
+    // A lamp's own panel is an indicator too: it has its lamp's glow already.
+    const items = this.dynamic.filter(item => item.indicator && item.entity.mechanism?.type !== 'light');
+    if (items.length === this.glowing.length && items.every((item, index) => item === this.glowing[index])) return;
+    this.glowing = items;
+    this.lampGlows.dispose();
+    this.lampGlows = new LampGlows([...this.baseGlows, ...items.map(item => indicatorGlow(item))]);
+    this.scene.add(this.lampGlows.mesh);
+  }
   dispose() {
     this.outlines.dispose();
     this.debug?.overlay.dispose();
@@ -2238,4 +2259,22 @@ export class View {
     // The context stays for the next view (renderer-pool.ts); this view's resources are freed above.
     releaseRenderer(this.renderer);
   }
+}
+
+/** The glow of an object's indicator, at the heart of its indicator parts (the whole object without any), lit with it. */
+function indicatorGlow(item: { readonly entity: { readonly color: string }; readonly object: T.Object3D; readonly lit?: boolean }): GlowLamp {
+  const parts: T.Object3D[] = [];
+  item.object.traverse(node => { if ((node as T.Mesh).isMesh && node.userData.agirIndicator) parts.push(node); });
+  const box = new T.Box3();
+  const position = new T.Vector3();
+  return {
+    color: new T.Color(item.entity.color), power: 1, ...INDICATOR_GLOW, indicator: true, moving: true, position,
+    get level() {
+      if (!item.lit || !item.object.parent) return 0;
+      box.makeEmpty();
+      for (const part of parts.length ? parts : [item.object]) box.expandByObject(part);
+      box.getCenter(position);
+      return 1;
+    },
+  };
 }
