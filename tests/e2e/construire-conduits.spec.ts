@@ -26,7 +26,7 @@ test('Conduits : tracé dans la vue à angle droit, point glissé, monté au cla
   await expect(side).toBeVisible();
   await expect(left.locator('[data-route-family]')).toHaveText('Conduits');
   // The kinds not ready yet stay greyed (« bientôt »); « Conduit simple » is the first chosen.
-  await expect(side.locator('[data-duct-preset][disabled]')).toHaveCount(0);
+  await expect(side.locator('[data-duct-preset][disabled]')).toHaveCount(1);
   await expect(side.locator('[data-duct-preset="simple"]')).toHaveAttribute('aria-pressed', 'true');
 
   // Laid by clicks on the floor: the second click off both axes adds the corner.
@@ -84,8 +84,8 @@ test('Conduits : types cul-de-sac et trappe, bouts réglés, plan 2D masqué pui
   await left.getByRole('tab', { name: 'Outils' }).click();
   await left.locator('[data-tool-tile="ducts"]').click();
   const side = left.locator('[data-duct-side]');
-  // Ready since CD-2 to CD-4 (réponse 383): all nine.
-  await expect(side.locator('[data-duct-preset]:not([disabled])')).toHaveCount(9);
+  // Ready since CD-2 to CD-3 (réponse 383): all but the key or floppy, set aside by greg (2026-12-12).
+  await expect(side.locator('[data-duct-preset]:not([disabled])')).toHaveCount(8);
 
   // A dead end: its arrival closed.
   await side.locator('[data-duct-preset="dead-end"]').click();
@@ -141,11 +141,9 @@ test('Conduits : types cul-de-sac et trappe, bouts réglés, plan 2D masqué pui
   await expect(view).toHaveAttribute('data-duct-selected', 'conduit-4');
   await expect(view).toHaveAttribute('data-duct-ends', 'open,auto');
 
-  // A key or floppy (CD-4): this room has none yet, the tool says where to find one.
-  await side.locator('[data-duct-preset="locked"]').click();
-  await expect(side.locator('[data-duct-no-key]')).toBeVisible();
-  await side.locator('[data-duct-end="1"]').selectOption('key');
-  await expect(view).toHaveAttribute('data-duct-ends', 'open,auto');
+  // The key or floppy, set aside (greg, 2026-12-12): greyed, and not offered at an end.
+  await expect(side.locator('[data-duct-preset="locked"]')).toBeDisabled();
+  await expect(side.locator('[data-duct-end="1"] option[value="key"]')).toHaveCount(0);
 });
 
 test('Conduits : téléportation au point cliqué d’un autre conduit, trou au fond qui y mène (CD-2b)', async ({ page }) => {
@@ -182,31 +180,6 @@ test('Conduits : téléportation au point cliqué d’un autre conduit, trou au 
   await expect(view).toHaveAttribute('data-duct-falls', '');
   await side.locator('[data-duct-jump-remove="1"]').click();
   await expect(view).toHaveAttribute('data-duct-jumps', '');
-});
-
-test('Conduits : trappe à clé ou disquette, l’objet de la salle choisi pour son lecteur (CD-4)', async ({ page }) => {
-  test.setTimeout(process.env.CI ? 180_000 : 90_000);
-  const room = fixtureRoom('salles/conduit') as { entities: unknown[] } & { title: string };
-  room.entities = [...room.entities, { id: 'cle', label: 'Clé jaune', position: [-2, 0.1, 2], size: [0.2, 0.1, 0.2], color: '#f2c230', solid: false, mechanism: { type: 'item' } }];
-  await openTestRoom(page, room, { atelier: 'construire' });
-  const view = page.locator('canvas[data-robot-model]');
-  const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
-  await left.locator('[data-tool-tile="ducts"]').click();
-  const side = left.locator('[data-duct-side]');
-  await side.locator('[data-duct-preset="locked"]').click();
-  await expect(side.locator('[data-duct-key-item]')).toHaveValue('cle');
-  await side.locator('[data-duct-draw]').click();
-  for (const [x, y] of await screen(view, [[-2.2, 0, 0.8], [-2.2, 0, 4.2]])) await page.mouse.click(x, y);
-  await page.keyboard.press('Enter');
-  await expect(view).toHaveAttribute('data-duct-selected', 'conduit-2');
-  await expect(view).toHaveAttribute('data-duct-ends', 'open,key');
-  await expect(side.locator('[data-duct-key="1"]')).toHaveValue('cle');
-  // Back to a commanded hatch, then the key again from the end's list.
-  await side.locator('[data-duct-end="1"]').selectOption('hatch');
-  await expect(view).toHaveAttribute('data-duct-ends', 'open,hatch');
-  await side.locator('[data-duct-end="1"]').selectOption('key');
-  await expect(view).toHaveAttribute('data-duct-ends', 'open,key');
 });
 
 test('Conduits : le conduit entier glissé par sa poignée centrale, habillage et lumière changés (CD-5)', async ({ page }) => {
