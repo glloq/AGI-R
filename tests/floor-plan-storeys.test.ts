@@ -98,7 +98,13 @@ describe('escalier entre deux étages (PL-6a)', () => {
       return x + w / 2 > shape.rect.x + 0.01 && x - w / 2 < shape.rect.x + shape.rect.width - 0.01 && z + d / 2 > shape.rect.z + 0.01 && z - d / 2 < shape.rect.z + shape.rect.depth - 0.01;
     });
     expect(over).toEqual([]);
-    expect(entities.find(entity => entity.id === 'plan-stairs-esc-garde-corps')?.colliders).toHaveLength(3);
+    // Three rails on the storey, and the gap between the ceiling under it and its floor lined on four sides (greg 2026-12-12).
+    const guard = entities.find(entity => entity.id === 'plan-stairs-esc-garde-corps')!;
+    expect(guard.colliders).toHaveLength(3 + 4);
+    const slabs = entities.filter(entity => (entity.structure === 'floor' || entity.structure === 'ceiling') && !entity.shape && entity.position[1] > 1);
+    const lowest = Math.min(...slabs.map(entity => entity.position[1] - entity.size[1] / 2));
+    expect(guard.position[1] - guard.size[1] / 2).toBeCloseTo(lowest, 3);
+    expect(guard.position[1] + guard.size[1] / 2).toBeCloseTo(storeyElevation(plan, 1) + 0.9, 3);
     const ids = entities.map(entity => entity.id);
     expect(new Set(ids).size).toBe(ids.length);
   });
