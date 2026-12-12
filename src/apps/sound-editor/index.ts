@@ -6,7 +6,7 @@ import { DEFAULT_SOUND_TRANSMISSION, soundBarriers, spatialSoundGain } from '../
 import { soundBudgetLine } from './budget-line';
 import { planCorner } from './plan-corner';
 import { soundBudget } from './sound-budget';
-import { ambienceReaction, cuesOf, soundKindOf, soundKinds, soundTuned, type SoundKind } from './source-kind';
+import { ambienceReaction, cuesOf, soundKindOf, soundKinds, soundTuned, usageOf, type SoundKind } from './source-kind';
 import { roomOwners, sourceGroups } from './source-tree';
 import { synthControls } from './synth-controls';
 import { MAX_SOUND_REACH, MAX_SOUND_VARY, MIN_SOUND_REACH } from '../../content/sound-cues';
@@ -138,7 +138,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   let listener: { roomId: string; storey: number; position: Room['spawn'] } | undefined;
   let allZones = false;
   const sources = el('div', { className: 'sound-list sound-source-list' });
-  const eventActions = el('div', { className: 'sound-list sound-event-actions' });
+  const eventActions = el('div', { className: 'sound-list sound-usages' });
   const inspector = el('div', { className: 'sound-list sound-source-fields' });
   const sourceTools = el('details', { className: 'sound-source-tools', hidden: true }, el('summary', {}, 'Outils de la source'));
   const map = el('div', { className: 'sound-map', tabIndex: 0, role: 'group', ariaLabel: 'Carte des sources sonores' });
@@ -154,7 +154,6 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   const zones = el('div', { className: 'sound-zones', ariaHidden: 'true' });
   const listenerPin = el('span', { className: 'sound-listener-pin', title: 'Point d’écoute', ariaHidden: 'true', hidden: true });
   listenerPin.innerHTML = icon('robot');
-  const pathInfo = el('p', { className: 'sound-source-type', hidden: true });
   const listenerInfo = el('p', { className: 'sound-source-type', hidden: true, role: 'status' });
   const pins = el('div', { className: 'sound-pins' });
   // Storey and zoom over the plan, bottom right: the plan keeps the height of a title row.
@@ -184,7 +183,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     search.focus();
   });
   const resultCount = el('p', { className: 'sound-result-count' });
-  const sourceName = el('p', { className: 'sound-selection' });
+  const sourceName = el('h2', { className: 'sound-selection' });
   const sourceType = el('p', { className: 'sound-source-type', hidden: true });
   let copiedSettings: {
     label: string;
@@ -310,6 +309,9 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   const previewDoors = el('input', { type: 'checkbox' });
   const previewDoorsField = field('Simuler les portes ouvertes', previewDoors);
   previewDoors.onchange = () => draw();
+  const pathInfo = el('p', { className: 'sound-source-type', hidden: true });
+  const listenerTools = el('div', { className: 'sound-listener-tools', hidden: true },
+    el('h3', {}, 'Au point d’écoute'), listenerInfo, pathInfo, previewDoorsField, inspectCoverage);
   const isPreviewDoorOpen = () => previewDoors.checked;
   let on = false;
   let listedSelection: string | undefined;
@@ -715,10 +717,22 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     ...tabs.map(tab => tab.pane));
   // Right panel of the Lab: the inspector of the selected source, over the whole height.
   const rightPane = el('section', { className: 'sound-right sound-inspector', ariaLabel: 'Réglages de la source', hidden: true },
-    el('header', {}, el('h2', {}, 'Préécoute'), sourceName, sourceType, listenerInfo),
-    eventActions,
-    el('div', { className: 'sound-playback' }, field('Volume d’écoute', level), volumeValue, stop), status,
-    el('div', { className: 'sound-source-scroll' }, pathInfo, previewDoorsField, inspectCoverage, sourceTools, inspector));
+    el('header', {}, sourceName, sourceType),
+    // One column, top to bottom: the sounds of the source by usage, what the listening point hears
+    // of it, its volume and reach, what it is as a speaker, then its tools (lot SO-U3).
+    el('div', { className: 'sound-source-scroll' }, eventActions, listenerTools, inspector, sourceTools),
+    el('footer', { className: 'sound-playback' }, field('Volume d’écoute', level), volumeValue, stop, status));
+  /** Edits the reach on the plan, on the storey of the source. */
+  function reachOnPlan(source: Entity) {
+    const room = editor.document;
+    if (!room) return;
+    if (storey !== floorOf(room, source)) {
+      storey = floorOf(room, source);
+      view = undefined;
+      draw();
+    }
+    setReach.click();
+  }
   const sides = [
     { pane: leftPane, panel: host.querySelector<HTMLElement>('[data-panel="left"]')!, edge: host.querySelector<HTMLButtonElement>('[data-toggle-panel="left"]')!, name: 'Sources et bibliothèque' },
     { pane: rightPane, panel: host.querySelector<HTMLElement>('[data-panel="right"]')!, edge: host.querySelector<HTMLButtonElement>('[data-toggle-panel="right"]')!, name: 'Réglages de la source' },
@@ -841,7 +855,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       settingsActions.hidden = !active;
       pasteSettings.disabled = !active || !copiedSettings;
       clearListener.hidden = !listener;
-      listenerInfo.hidden = !listener;
+      listenerTools.hidden = !listener;
       previewDoorsField.hidden = !listener || !barriers.some(entity => entity.mechanism?.type === 'door');
       inspectCoverage.hidden = !listener;
       pathInfo.hidden = !listener || !active;
@@ -869,29 +883,50 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       const acousticsOpen = acousticSelection === active?.id &&
         inspector.querySelector<HTMLDetailsElement>('[data-sound-transmission]')?.open;
       acousticSelection = active?.id;
-      const activeEvent = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.editEvent : undefined;
-      eventActions.replaceChildren(...(active ? cues : []).map(cue => {
-        const effective = resolveCue(cue, active?.soundCues?.[cue]);
-        const play = glyphButton(labels[cue], 'sound', () => { if (effective) listen(effective, undefined, active); });
-        play.disabled = !effective;
-        play.title = effective ? `Écouter ${soundLabel(effective)}` : 'Événement sans son';
-        const edit = glyphButton('', 'sliders', () => { if (effective) editCue(effective); });
-        edit.disabled = !effective;
-        edit.dataset.editEvent = cue;
-        edit.setAttribute('aria-label', `Modifier le son de ${labels[cue]}`);
-        edit.title = effective ? `Modifier ${soundLabel(effective)} pour ce niveau` : 'Événement sans son';
-        return el('div', { className: 'sound-library-row' }, play, edit);
-      }));
+      // The control that had the focus keeps it through the redraw an edit causes.
+      const focusKey = document.activeElement instanceof HTMLElement && rightPane.contains(document.activeElement)
+        ? document.activeElement.dataset.soundField : undefined;
+      const keyed = <T extends HTMLElement>(control: T, key: string) => {
+        control.dataset.soundField = key;
+        return control;
+      };
+      const update = (entity: Entity) => {
+        const latest = editor.document;
+        if (latest) editor.commit({ ...latest, entities: latest.entities.map(item => item.id === entity.id ? entity : item) });
+      };
+      // One block per usage: when the sound plays, which sound it is, hear it, edit it.
+      eventActions.replaceChildren(...(active ? [el('h3', {}, cues.length > 1 ? 'Sons de la source' : 'Son de la source')] : []),
+        ...(active ? cues : []).map(cue => {
+          const source = active!;
+          const effective = resolveCue(cue, source.soundCues?.[cue]);
+          const choice = assignmentField(room, usageOf(source, cue), cue, source.soundCues?.[cue], replacement => {
+            const soundCues = { ...source.soundCues };
+            if (replacement === undefined) delete soundCues[cue];
+            else soundCues[cue] = replacement;
+            update({ ...source, soundCues: Object.keys(soundCues).length ? soundCues : undefined });
+          });
+          keyed(choice.querySelector('select')!, `sound:${cue}`);
+          const play = keyed(glyphButton('', 'sound', () => { if (effective) listen(effective, undefined, source); }), `play:${cue}`);
+          play.disabled = !effective;
+          play.setAttribute('aria-label', effective ? `Écouter ${soundLabel(effective)}` : 'Aucun son à écouter');
+          play.title = effective ? `Écouter ${soundLabel(effective)}` : 'Usage sans son';
+          const edit = keyed(glyphButton('', 'sliders', () => { if (effective) editCue(effective); }), `edit:${cue}`);
+          edit.disabled = !effective;
+          edit.dataset.editEvent = cue;
+          edit.setAttribute('aria-label', effective ? `Modifier le son ${soundLabel(effective)}` : 'Aucun son à modifier');
+          edit.title = effective ? `Modifier ${soundLabel(effective)} pour ce niveau (tous les objets qui le jouent)` : 'Usage sans son';
+          return el('div', { className: 'sound-usage' }, choice, play, edit);
+        }));
+      if (activeKind) eventActions.dataset.kind = activeKind.id;
+      else delete eventActions.dataset.kind;
       eventActions.hidden = robot;
-      if (!active) eventActions.textContent = 'Sélectionnez une source pour écouter ses sons.';
-      if (activeEvent) [...eventActions.querySelectorAll<HTMLButtonElement>('[data-edit-event]')]
-        .find(control => control.dataset.editEvent === activeEvent)?.focus({ preventScroll: true });
+      if (!active) eventActions.textContent = 'Choisissez une source sur le plan ou dans l’arbre pour régler ses sons.';
       inspector.replaceChildren();
       if (robot) {
         for (const [event, original] of Object.entries(ACTION_SOUNDS)) {
           const key = event as ActionSound;
           const effective = resolvedActionSound(room, key);
-          const play = glyphButton('Écouter', 'sound', () => { if (effective) listen(effective); });
+          const play = keyed(glyphButton('Écouter', 'sound', () => { if (effective) listen(effective); }), `action-play:${key}`);
           play.disabled = !effective;
           const assignment = assignmentField(room, actionLabels[key], original, room.settings?.actionSounds?.[key], replacement => {
             const latest = editor.document;
@@ -901,22 +936,31 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
             else actionSounds[key] = replacement;
             editor.commit({ ...latest, settings: { ...latest.settings, actionSounds: Object.keys(actionSounds).length ? actionSounds : undefined } });
           });
+          keyed(assignment.querySelector('select')!, `action:${key}`);
           inspector.append(el('div', { className: 'sound-action-setting' }, assignment, play));
         }
       }
       if (active) {
-        const update = (entity: Entity) => {
-          const latest = editor.document;
-          if (latest) editor.commit({ ...latest, entities: latest.entities.map(item => item.id === entity.id ? entity : item) });
-        };
-        const volume = el('input', { type: 'range', min: '0', max: '100', value: String((active.soundGain ?? 1) * 100) });
+        const volume = keyed(el('input', { type: 'range', min: '0', max: '100', value: String(Math.round((active.soundGain ?? 1) * 100)) }), 'gain');
+        const volumeReadout = el('span', { className: 'sound-volume-value', ariaHidden: 'true' }, `${volume.value} %`);
+        volume.oninput = () => { volumeReadout.textContent = `${volume.value} %`; };
         volume.onchange = () => update({ ...active, soundGain: volume.valueAsNumber / 100 });
         const reach = el('input', { type: 'number', min: String(MIN_SOUND_REACH), max: String(MAX_SOUND_REACH), step: '0.1',
           value: active.soundReach === undefined ? '' : String(active.soundReach), placeholder: 'Illimitée' });
         reach.onchange = () => {
           if (reach.reportValidity()) update({ ...active, soundReach: reach.value === '' ? undefined : reach.valueAsNumber });
         };
-        inspector.append(field('Volume en jeu', volume), field('Portée (m)', reach));
+        keyed(reach, 'reach');
+        // One reach for the object, whatever the usage (greg, 2026-12-12): typed here or drawn on the plan.
+        const onPlan = keyed(glyphButton('', 'ratio', () => reachOnPlan(active)), 'reach-plan');
+        onPlan.setAttribute('aria-label', 'Régler la portée sur le plan');
+        onPlan.title = 'Régler la portée sur le plan : un cercle à tirer autour de la source';
+        inspector.append(el('h3', {}, 'Volume et portée'),
+          el('div', { className: 'sound-field-row' }, field('Volume en jeu', volume), volumeReadout),
+          el('div', { className: 'sound-field-row' }, field('Portée (m)', reach), onPlan),
+          el('p', { className: 'sound-source-type' }, active.soundReach === undefined
+            ? 'Portée illimitée : entendu partout, selon les murs.'
+            : `Inaudible au-delà de ${active.soundReach.toLocaleString('fr-FR')} m, pour tous les sons de cette source.`));
         const transmission = active.soundTransmission ?? DEFAULT_SOUND_TRANSMISSION;
         const acoustics = el('details', { open: acousticsOpen === true }, el('summary', {}, 'Transmission acoustique'));
         acoustics.dataset.soundTransmission = '';
@@ -934,42 +978,34 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
           acoustics.append(field(label, input));
         }
         inspector.append(acoustics);
-        for (const cue of cues) {
-          inspector.append(assignmentField(room, `Son de ${labels[cue]}`, cue, active.soundCues?.[cue], replacement => {
-            const soundCues = { ...active.soundCues };
-            if (replacement === undefined) delete soundCues[cue];
-            else soundCues[cue] = replacement;
-            update({ ...active, soundCues: Object.keys(soundCues).length ? soundCues : undefined });
-          }));
-        }
         if (active.mechanism?.type === 'speaker') {
           const mechanism = active.mechanism;
-          const purpose = el('select', {},
+          const purpose = keyed(el('select', {},
             el('option', { value: 'system' }, 'ZIA (annonce)'),
-            el('option', { value: 'ambience' }, 'Ambiance'));
+            el('option', { value: 'ambience' }, 'Ambiance')), 'purpose');
           purpose.value = active.soundPurpose ?? 'system';
           purpose.onchange = () => {
             update({ ...active, soundPurpose: purpose.value === 'ambience' ? 'ambience' : undefined,
               soundDecor: purpose.value === 'ambience' ? active.soundDecor : undefined });
           };
-          const message = el('textarea', { value: mechanism.message, maxLength: 240, rows: 2 });
+          const message = keyed(el('textarea', { value: mechanism.message, maxLength: 240, rows: 2 }), 'message');
           message.onchange = () => {
             if (message.value.trim()) update({ ...active, mechanism: { ...mechanism, message: message.value } });
             else message.value = mechanism.message;
           };
-          const tones = el('input', { value: mechanism.tones, pattern: '[0-9]{0,12}', maxLength: 12, inputMode: 'numeric' });
+          const tones = keyed(el('input', { value: mechanism.tones, pattern: '[0-9]{0,12}', maxLength: 12, inputMode: 'numeric' }), 'tones');
           tones.onchange = () => {
             if (tones.reportValidity()) update({ ...active, mechanism: { ...mechanism, tones: tones.value } });
           };
-          const height = el('input', { type: 'number', step: '0.1', min: '-100', max: '100', value: String(active.position[1]) });
+          const height = keyed(el('input', { type: 'number', step: '0.1', min: '-100', max: '100', value: String(active.position[1]) }), 'height');
           height.onchange = () => {
             if (height.checkValidity() && Number.isFinite(height.valueAsNumber)) {
               update({ ...active, position: [active.position[0], height.valueAsNumber, active.position[2]] });
             }
           };
-          inspector.append(field('Usage', purpose));
+          inspector.append(el('h3', {}, 'Haut-parleur'), field('Usage', purpose));
           if (active.soundPurpose === 'ambience') {
-            const decor = el('input', { type: 'checkbox', checked: !!active.soundDecor });
+            const decor = keyed(el('input', { type: 'checkbox', checked: !!active.soundDecor }), 'decor');
             decor.onchange = () => update({ ...active, soundDecor: decor.checked ? true : undefined });
             inspector.append(field('Son seul, sans sous-titre ni carnet', decor));
           }
@@ -992,7 +1028,9 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
           }
         }
       }
-
+      if (focusKey && document.activeElement?.getAttribute('data-sound-field') !== focusKey) {
+        rightPane.querySelector<HTMLElement>(`[data-sound-field="${focusKey}"]`)?.focus({ preventScroll: true });
+      }
     }
 
     const viewport = size();

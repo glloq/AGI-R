@@ -119,8 +119,9 @@
 .sound-inspector label { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
 .sound-inspector :is(input, textarea) { min-width: 0; width: 100%; max-width: 100%; }
 .sound-inspector input[type="checkbox"] { width: auto; flex: 0 0 auto; order: -1; }
+.sound-inspector select { min-width: 0; max-width: 100%; }
 .sound-inspector > header, .sound-inspector > .sound-playback { flex: 0 0 auto; }
-.sound-selection { font-weight: 600; }
+.sound-right h2.sound-selection { margin: 0 0 4px; font-size: 1rem; font-weight: 600; }
 .sound-message { max-height: 4.5em; overflow: auto; color: var(--muted); }
 .sound-selection, .sound-message { margin: 0 0 6px; }
 .sound-selection:empty { display: none; }
@@ -218,7 +219,19 @@
 .sound-synth-advanced summary { cursor: pointer; font-weight: 600; }
 .sound-synth-precise { display: flex; flex-wrap: wrap; gap: 8px 14px; padding: 8px 0; }
 .sound-synth-precise input { width: 6rem; }
-.sound-event-actions { flex: 0 0 auto; max-height: 7rem; overflow: auto; margin-bottom: 5px; }
+/* Inspector (lot SO-U3): one block per usage of the source, edged with the colour of its type. */
+.sound-inspector h3 { margin: 8px 0 2px; font-size: .74rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.sound-usages > h3:first-child, .sound-source-fields > h3:first-child { margin-top: 0; }
+.sound-usage { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: end; gap: 4px; padding: 6px 6px 6px 8px; border: 1px solid var(--line); border-left: 3px solid var(--kind, var(--line)); border-radius: 6px; }
+.sound-inspector .sound-usage label { display: grid; gap: 3px; margin: 0; font-size: .82rem; }
+.sound-usage select { width: 100%; min-width: 0; }
+.sound-usage button { padding: 5px 7px; }
+.sound-field-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+.sound-field-row label { margin: 0; }
+.sound-field-row button { padding: 4px 7px; }
+.sound-listener-tools { margin-bottom: 8px; }
+.sound-inspector > footer.sound-playback { flex: 0 0 auto; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+.sound-inspector > footer.sound-playback output:empty { display: none; }
 .sound-source-scroll { flex: 1 1 auto; overflow: auto; min-height: 3rem; }
 .sound-source-scroll > label { font-size: .86rem; }
 .sound-source-scroll > button { margin-bottom: 6px; }

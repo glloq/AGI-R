@@ -72,6 +72,17 @@ export function cuesOf(entity: Entity) {
     .filter((cue): cue is Cue => cue !== undefined);
 }
 
+const USAGES: Readonly<Record<Cue, string>> = {
+  click: 'À chaque manœuvre', 'door-open': 'À l’ouverture', 'door-close': 'À la fermeture', unlock: 'Au déverrouillage',
+  success: 'À la validation', error: 'À l’erreur', thud: 'À l’appui (choc)', insert: 'À l’insertion', lift: 'À chaque déplacement',
+  detect: 'À la détection', shutter: 'À l’impression', lamp: 'À l’allumage', hop: 'Au saut', chime: 'Avant l’annonce',
+};
+
+/** The usage of a sound of a source: when it plays, in the author's words (lot SO-U3). */
+export function usageOf(entity: Entity, cue: Cue) {
+  return cue === 'chime' && entity.soundPurpose === 'ambience' ? 'À chaque lecture de l’ambiance' : USAGES[cue];
+}
+
 /** The author changed how this source sounds (a sound, its volume, its reach or what walls let through). */
 export function soundTuned(entity: Entity) {
   return entity.soundCues !== undefined || entity.soundGain !== undefined ||

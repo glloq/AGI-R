@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { ambienceReaction, ambienceRoute, soundKindOf, soundKinds, soundTuned, type SoundKind } from '../src/apps/sound-editor/source-kind';
+import { ambienceReaction, ambienceRoute, cuesOf, soundKindOf, soundKinds, soundTuned, usageOf, type SoundKind } from '../src/apps/sound-editor/source-kind';
 import { complexeRoom } from '../src/content/maps/complexe';
 import type { Entity, Room } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
@@ -55,4 +55,18 @@ test('Sons : une source est « réglée » dès qu’un son, un volume, une port
   expect(soundTuned({ ...plain, soundCues: { click: 'silent' } })).toBe(true);
   expect(soundTuned({ ...plain, soundTransmission: { wall: 0, openDoor: 1 } })).toBe(true);
   expect(room.entities.filter(soundTuned).map(entity => entity.id).sort()).toEqual(['accueil-jingle', 'plan-door-porte-sas', 'zia-haut-parleur', 'zia-ventilation']);
+});
+
+test('Sons : chaque son d’une source a son usage, dit par le moment où il joue (SO-U3)', () => {
+  const room = complexeRoom();
+  const usages = (id: string) => {
+    const entity = room.entities.find(item => item.id === id)!;
+    return cuesOf(entity).map(cue => usageOf(entity, cue));
+  };
+  expect(usages('plan-door-porte-sas')).toEqual(['À l’ouverture', 'À la fermeture']);
+  expect(usages('interrupteur-couloir')).toEqual(['À chaque manœuvre']);
+  expect(usages('zia-ascenseur')).toEqual(['À chaque déplacement']);
+  // A speaker: before ZIA's announcement, or at each play of an ambience.
+  expect(usages('zia-haut-parleur')).toEqual(['Avant l’annonce']);
+  expect(usages('zia-ventilation')).toEqual(['À chaque lecture de l’ambiance']);
 });

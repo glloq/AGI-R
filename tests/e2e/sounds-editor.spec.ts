@@ -311,3 +311,71 @@ test('Sons : la ligne de budget « Sons » remplace celle du niveau et détaille
   await expect(line).toBeHidden();
   await expect(level).toBeVisible();
 });
+
+test('Sons : l’inspecteur range les sons par usage, une portée par objet, la préécoute en pied (SO-U3)', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./studio/?page=studio&scene=complexe&atelier=sons');
+  const dock = page.getByRole('region', { name: 'Sons' });
+  await expect(dock).toBeVisible({ timeout: 25_000 });
+  await expect(dock.locator('.sound-pins button').first()).toBeVisible();
+  const left = page.locator('[data-panel="left"] .sound-left');
+  const right = page.locator('[data-panel="right"] .sound-right');
+  await expect(right).toContainText('Choisissez une source sur le plan ou dans l’arbre');
+
+  // The airlock door: its name as the title, one block per usage (when the sound plays).
+  await dock.locator('.sound-pins button[data-sound-source="plan-door-porte-sas"]').click();
+  await expect(right.getByRole('heading', { level: 2 })).toHaveText('Porte sas · Couloir technique / Sas de sortie');
+  await expect(right.getByRole('heading', { level: 3 })).toHaveText(['Sons de la source', 'Volume et portée']);
+  const usages = right.locator('.sound-usage');
+  await expect(usages).toHaveCount(2);
+  const opening = right.getByLabel('À l’ouverture');
+  const closing = right.getByLabel('À la fermeture');
+  await expect(opening).toHaveValue(/^son-/);
+  // The block is edged with the colour of the type of the source.
+  expect(await usages.first().evaluate(node => getComputedStyle(node).borderLeftColor)).toBe('rgb(92, 200, 255)');
+  // Hear it: the preview says so at the foot of the panel.
+  await usages.first().getByRole('button', { name: /^Écouter / }).click();
+  await expect(right.locator('footer').getByRole('status')).toHaveText(/^Préécoute · /);
+
+  // « Aucun son » for one usage: nothing left to hear or to edit there; the field keeps the focus.
+  await closing.focus();
+  await closing.selectOption('silent');
+  await expect(closing).toHaveValue('silent');
+  await expect(closing).toBeFocused();
+  await expect(usages.nth(1).getByRole('button', { name: 'Aucun son à écouter' })).toBeDisabled();
+  await expect(usages.nth(1).getByRole('button', { name: 'Aucun son à modifier' })).toBeDisabled();
+  await closing.selectOption('');
+  await expect(closing.locator('option:checked')).toHaveText('Son d’origine · Fermeture');
+  await expect(usages.nth(1).getByRole('button', { name: 'Écouter Fermeture' })).toBeEnabled();
+
+  // One reach for the object: typed, or drawn on the plan from the inspector.
+  await expect(right).toContainText('Portée illimitée');
+  const reach = right.getByLabel('Portée (m)');
+  await reach.fill('6');
+  await reach.press('Tab');
+  await expect(right).toContainText('Inaudible au-delà de 6 m, pour tous les sons de cette source.');
+  await expect(dock.locator('.sound-zone[data-selected]')).toBeVisible();
+  await right.getByLabel('Volume en jeu').fill('50');
+  await expect(right.locator('.sound-field-row .sound-volume-value')).toHaveText('50 %');
+  await right.getByRole('button', { name: 'Régler la portée sur le plan' }).click();
+  await expect(dock.locator('.sound-map')).toHaveAttribute('data-reach-edit', '');
+  await page.keyboard.press('Escape');
+  await expect(dock.locator('.sound-map')).not.toHaveAttribute('data-reach-edit', '');
+
+  // A speaker upstairs: the same blocks, then what it is as a speaker; the reach is drawn on its storey.
+  await left.locator('.sound-source-list').getByRole('button', { name: 'Haut-parleur de ZIA' }).click();
+  await expect(right.getByRole('heading', { level: 3 })).toHaveText(['Son de la source', 'Volume et portée', 'Haut-parleur']);
+  await expect(right.getByLabel('Avant l’annonce')).toBeVisible();
+  await dock.getByRole('group', { name: 'Étage affiché' }).getByRole('button', { name: 'Rez-de-chaussée' }).click();
+  await right.getByRole('button', { name: 'Régler la portée sur le plan' }).click();
+  await expect(dock.getByRole('group', { name: 'Étage affiché' }).getByRole('button', { name: 'Étage de ZIA' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(dock.locator('.sound-map')).toHaveAttribute('data-reach-edit', '');
+  await page.keyboard.press('Escape');
+
+  // A listening point: what it hears of the source, right under its sounds.
+  await left.getByRole('tab', { name: 'Ajouter' }).click();
+  await left.getByRole('button', { name: 'Point d’écoute' }).click();
+  await dock.locator('.sound-map').click({ position: { x: 300, y: 300 } });
+  await expect(right.getByRole('heading', { level: 3 })).toHaveText(['Son de la source', 'Au point d’écoute', 'Volume et portée', 'Haut-parleur']);
+  await expect(right.locator('.sound-listener-tools')).toContainText('% au point d’écoute');
+});
