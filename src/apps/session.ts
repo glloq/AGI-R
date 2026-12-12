@@ -55,6 +55,7 @@ import { estimateTextureMemory } from '../rendering/texture-memory';
 import { GpuTimer } from '../rendering/gpu-timer';
 import { cueForSignal, resolveCue } from '../audio/cues';
 import { SoundPlayer } from '../audio/sound-player';
+import { rollOf } from '../audio/rolling';
 import { adaptiveResolution, comicMode, reducedAnimations, soundEnabled } from './layout';
 import { bodyOnly, EDGE_DROP, inclineOf, LOW_BATTERY, PERCHED_HEIGHT, reactionForAction, RobotMood, STARTLING, type MoodPose, type Reaction } from '../runtime/robot-mood';
 import { DriveFeel, withFeel } from '../runtime/drive-feel';
@@ -860,7 +861,10 @@ export function startSession(
    * § 9). Any input wakes it at once (`wake`), so the first image after a rest is not delayed.
    */
   function run() {
-    if (document.hidden || unavailable || lent) return;
+    if (document.hidden || unavailable || lent) {
+      sounds.roll(undefined, 0);
+      return;
+    }
     clearTimeout(sleeper);
     const wait = idle && !awake && !continuous && firstFrame === 'draw' ? clock.untilRender(performance.now()) : 0;
     if (wait > REST_SLEEP_MIN) {
@@ -1221,7 +1225,13 @@ export function startSession(
       return;
     }
     if (previewTick) previewClock.advance(time, rate, previewTick);
-    const render = clock.advance(time, rate, tickSimulation, !paused && readyToSimulate());
+    const running = !paused && readyToSimulate();
+    const render = clock.advance(time, rate, tickSimulation, running);
+    // The tracks on the floor (MS-4): its preset's noise, as loud as the robot is fast; none
+    // paused, in the air, or walking on legs (the humanoid has no tracks).
+    const rolling = running && world.body.mode !== 'humanoid' ? world.groundEntity : undefined;
+    sounds.roll(rolling ? rollOf(rolling.surface?.material) : undefined, Math.hypot(world.motion.forward, world.motion.lateral));
+    expose('rolling', sounds.rollingKind ?? 'none');
     if (render) {
       const begin = performance.now();
       updateMood();
