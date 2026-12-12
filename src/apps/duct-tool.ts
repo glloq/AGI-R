@@ -1,13 +1,13 @@
 import type { Entity, FloorPlan, Room } from '../content/room';
 import { floorPlanSchema } from '../content/room';
 import { applyFloorPlan } from '../content/floor-plan';
-import { DUCT_FIT_TEXT, DUCT_HEIGHTS, DUCT_LEVELS, DUCT_LOOKS, DUCT, ductFit, ductHeight, ductLevels, ductLook, type DuctLook, type PlanDuct } from '../content/floor-plan-ducts';
-import { insertDuctPoint, interpretDuct, moveDuctPoint, removeDuctPoint, setDuctLayout } from '../content/floor-plan-ops';
+import { DUCT_FIT_TEXT, DUCT_HEIGHTS, DUCT_LEVELS, DUCT_LOOKS, DUCT, ductFit, ductHeight, ductLevels, ductLook, portalPlacement, type DuctLook, type PlanDuct } from '../content/floor-plan-ducts';
+import { insertDuctPoint, interpretDuct, moveDuctPoint, nextId, removeDuctPoint, setDuctLayout, setDuctOpenings } from '../content/floor-plan-ops';
 import { storeyCount, storeyElevation, storeyLabel, storeyPlan, withStorey } from '../content/floor-plan-storeys';
 import { planElementOf } from '../content/floor-plan-element';
 import { surfaceHit } from '../content/tube-route';
 import { alongAxis, onLevel } from '../content/tube-points';
-import { clampLevel, ductBase, ductHandles, ductMiddles, ductOutline, HANDLE_LIFT, movedPoints, snapTo, squareCorner } from '../content/duct-edit';
+import { clampLevel, ductBase, ductHandles, ductMiddles, ductOutline, HANDLE_LIFT, movedPoints, sideAt, snapTo, squareCorner } from '../content/duct-edit';
 import { DUCT_PRESETS, type DuctPresetId } from '../content/duct-presets';
 
 /*
@@ -71,6 +71,8 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
   let hatchEnds: 'start' | 'end' | 'both' = 'end';
   let rise = 0.5;
   let capEnd: 0 | 1 = 1;
+  /** A click in the view asked for (lot CD-2b): where the chosen duct's hole goes, or a teleport's arrival. */
+  let picking: { what: 'fall' } | { what: 'teleport'; end: 0 | 1 } | undefined;
 
   const element = document.createElement('div');
   element.className = 'duct-side';
@@ -207,10 +209,14 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
         view.dataset.ductPoints = stored.points.map(item => item.join(' ')).join(',');
         view.dataset.ductLevels = ductLevels(stored).join(',');
         view.dataset.ductEnds = `${endKind(stored, 0)},${endKind(stored, 1)}`;
+        view.dataset.ductFalls = (stored.openings ?? []).filter(item => item.face === 'bottom').map(item => `${item.side}:${item.at}${item.to ? `>${item.to}` : ''}`).join(',');
+        view.dataset.ductJumps = (plan()?.portals ?? []).filter(item => item.from === stored.id && item.fromEnd !== undefined).map(item => `${item.fromEnd}>${item.to}`).join(',');
       } else {
         delete view.dataset.ductPoints;
         delete view.dataset.ductLevels;
         delete view.dataset.ductEnds;
+        delete view.dataset.ductFalls;
+        delete view.dataset.ductJumps;
       }
     }
   }
@@ -241,6 +247,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
         <p class="hint">${storeyCount(whole) > 1 ? `${escape(storeyLabel(whole, duct.storey ?? 0))} · ` : ''}${duct.points.length} points · ${Math.round(ductHeight(duct) * 100)} cm · ${DUCT_LOOKS[ductLook(duct)].label}${point !== undefined ? ` · point ${point + 1} à ${metres(ductLevels(duct)[point] ?? 0)} du sol` : ''}</p>
         ${point !== undefined ? `<label class="duct-row">Hauteur du point ${point + 1} <select data-duct-point-level>${levelChoices(ductLevels(duct)[point] ?? 0)}</select></label>` : ''}
         ${[0, 1].map(end => `<label class="duct-row">${end ? 'Arrivée' : 'Départ'} <select data-duct-end="${end}">${(['open', 'hatch', 'cap'] as const).map(value => `<option value="${value}"${endKind(duct, end as 0 | 1) === value ? ' selected' : ''}>${({ open: 'Ouvert', hatch: 'Trappe commandée', cap: 'Fermé (cul-de-sac)' })[value]}</option>`).join('')}</select>${duct.hatch?.[end] && host.automate ? `<button type="button" class="duct-automate" data-duct-automate="${end}" title="Ouvre « Automatiser » sur une réaction qui commande cette trappe">⚡</button>` : ''}</label>`).join('')}
+        ${fallsAndJumps(whole, duct)}
         <div class="duct-actions">
           <button type="button" data-duct-floor-point${point === undefined ? ' disabled' : ''} title="Remet le point choisi au sol (Ctrl+clic sur sa croix)">⤓ Point au sol</button>
           <button type="button" data-duct-remove-point${point === undefined ? ' disabled' : ''} title="Retire le point choisi (Suppr) : un bout, ou un point en ligne droite">− Point</button>
@@ -298,6 +305,21 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
       const index = point;
       levelSelect.onchange = () => setLevel(index, Number(levelSelect.value));
     }
+    const fallButton = q<HTMLButtonElement>('[data-duct-add-fall]');
+    if (fallButton) fallButton.onclick = () => {
+      picking = picking?.what === 'fall' ? undefined : { what: 'fall' };
+      say(picking ? 'Cliquez sur le conduit choisi, là où R-01 doit tomber (Échap : annuler).' : undefined, 'info');
+      render();
+    };
+    for (const button of element.querySelectorAll<HTMLButtonElement>('[data-duct-add-jump]')) button.onclick = () => {
+      const end = Number(button.dataset.ductAddJump) as 0 | 1;
+      picking = picking?.what === 'teleport' && picking.end === end ? undefined : { what: 'teleport', end };
+      say(picking ? 'Cliquez dans la vue le point d’un autre conduit où R-01 ressort (Échap : annuler).' : undefined, 'info');
+      render();
+    };
+    for (const select of element.querySelectorAll<HTMLSelectElement>('[data-duct-fall-to]')) select.onchange = () => setFallTo(Number(select.dataset.ductFallTo), select.value);
+    for (const button of element.querySelectorAll<HTMLButtonElement>('[data-duct-fall-remove]')) button.onclick = () => removeFall(Number(button.dataset.ductFallRemove));
+    for (const button of element.querySelectorAll<HTMLButtonElement>('[data-duct-jump-remove]')) button.onclick = () => removeJump(Number(button.dataset.ductJumpRemove) as 0 | 1);
     for (const select of element.querySelectorAll<HTMLSelectElement>('[data-duct-end]')) select.onchange = () => setEnd(Number(select.dataset.ductEnd) as 0 | 1, select.value as 'open' | 'hatch' | 'cap');
     for (const button of element.querySelectorAll<HTMLButtonElement>('[data-duct-automate]')) button.onclick = () => {
       const current = chosen();
@@ -314,8 +336,90 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     if (kind === 'hatch') return `<label class="duct-row">Trappe <select data-duct-hatch-ends>${([['end', 'à l’arrivée'], ['start', 'au départ'], ['both', 'aux deux bouts']] as const).map(([value, label]) => `<option value="${value}"${value === hatchEnds ? ' selected' : ''}>${label}</option>`).join('')}</select></label><small class="duct-fit">Elle s’ouvre sur un signal : ⚡ sur le conduit posé ouvre « Automatiser ».</small>`;
     if (kind === 'climb') return `<label class="duct-row">L’arrivée <select data-duct-rise>${[1, 0.75, 0.5, 0.25, -0.25, -0.5, -0.75, -1].map(value => `<option value="${value}"${value === rise ? ' selected' : ''}>${value > 0 ? 'monte' : 'descend'} de ${Math.round(Math.abs(value) * 100)} cm</option>`).join('')}</select></label><small class="duct-fit">Rampe jusqu’à 30 cm, marches au-dessus, sur le dernier côté (il lui faut de la longueur).</small>`;
     if (kind === 'dead-end') return `<label class="duct-row">Bout fermé <select data-duct-cap-end><option value="1"${capEnd === 1 ? ' selected' : ''}>à l’arrivée</option><option value="0"${capEnd === 0 ? ' selected' : ''}>au départ</option></select></label><small class="duct-fit">Un bout fermé peut finir hors des pièces ; une téléportation pourra en partir.</small>`;
+    if (kind === 'fall') return '<small class="duct-fit">Une fois posé, cliquez sur le conduit là où R-01 tombe : dans la pièce s’il y a 50 cm dessous, sinon le noir (déconnexion, ou un conduit choisi).</small>';
+    if (kind === 'teleport') return '<small class="duct-fit">Son arrivée est fermée ; une fois posé, cliquez le point d’un autre conduit où R-01 ressort.</small>';
     if (kind === 'cross') return '<small class="duct-fit">Finissez le conduit sur le côté d’un autre conduit : il s’y raccorde.</small>';
     return '';
+  }
+  /** The chosen duct's holes in its floor (« Chute ») and the teleports of its closed ends (lot CD-2b). */
+  function fallsAndJumps(whole: FloorPlan, duct: PlanDuct) {
+    const others = storeyPlan(whole, duct.storey ?? 0).ducts.filter(item => item.id !== duct.id);
+    const holes = (duct.openings ?? []).map((opening, index) => ({ opening, index })).filter(item => item.opening.face === 'bottom');
+    const falls = holes.map(({ opening, index }) => `<div class="duct-row" data-duct-fall="${index}"><span>Trou côté ${opening.side + 1}</span><select data-duct-fall-to="${index}" title="Sans pièce dessous : le noir. Déconnexion (retour au départ) ou un conduit où R-01 ressort"><option value="">noir : déconnexion</option>${others.map(item => `<option value="${escape(item.id)}"${opening.to === item.id ? ' selected' : ''}>vers ${escape(item.id)}</option>`).join('')}</select><button type="button" data-duct-fall-remove="${index}" title="Retirer ce trou">×</button></div>`).join('');
+    const jumps = ([0, 1] as const).filter(end => duct.capped?.[end]).map(end => {
+      const jump = whole.portals.find(item => item.from === duct.id && item.fromEnd === end);
+      return jump
+        ? `<div class="duct-row" data-duct-jump="${end}"><span>${end ? 'Arrivée' : 'Départ'} → ${escape(jump.to)}</span><button type="button" data-duct-jump-remove="${end}" title="Retirer cette téléportation">×</button></div>`
+        : `<button type="button" data-duct-add-jump="${end}" aria-pressed="${picking?.what === 'teleport' && picking.end === end}" title="Puis cliquez dans la vue le point d’un autre conduit où R-01 ressort">+ Téléportation depuis ${end ? 'l’arrivée' : 'le départ'}</button>`;
+    }).join('');
+    return `<h5 class="route-group">Chute et téléportation</h5>${falls}
+      <button type="button" data-duct-add-fall aria-pressed="${picking?.what === 'fall'}" title="Puis cliquez sur le conduit, là où R-01 tombe">+ Trou au fond</button>
+      ${jumps || '<small class="duct-fit">Une téléportation part d’un bout fermé : passez un bout en « Fermé ».</small>'}`;
+  }
+  /** A hole in the chosen duct's floor at a point of the plan (lot CD-2b). */
+  function addFall(at: Point) {
+    const duct = chosen();
+    if (!duct) return;
+    const found = sideAt(duct.points, at);
+    if (!found) {
+      say('Cliquez sur le conduit choisi, là où R-01 doit tomber.');
+      return;
+    }
+    const openings = [...(duct.openings ?? []), { side: found.side, at: found.at, face: 'bottom' as const }];
+    if (edit(duct.storey ?? 0, storeyOnly => setDuctOpenings(storeyOnly, duct.id, openings))) {
+      picking = undefined;
+      say('Trou posé : R-01 tombe dans la pièce s’il y a 50 cm dessous, sinon dans le noir (déconnexion, ou un conduit choisi).', 'info');
+    }
+  }
+  function setFallTo(index: number, to: string) {
+    const duct = chosen();
+    if (!duct?.openings) return;
+    const openings = duct.openings.map((item, at) => {
+      if (at !== index) return item;
+      const next = { ...item, ...(to ? { to } : {}) };
+      if (!to) delete (next as { to?: unknown }).to;
+      delete (next as { toAt?: unknown }).toAt;
+      return next;
+    });
+    edit(duct.storey ?? 0, storeyOnly => setDuctOpenings(storeyOnly, duct.id, openings));
+    refresh();
+  }
+  function removeFall(index: number) {
+    const duct = chosen();
+    if (!duct?.openings) return;
+    edit(duct.storey ?? 0, storeyOnly => setDuctOpenings(storeyOnly, duct.id, duct.openings!.filter((_, at) => at !== index)));
+    refresh();
+  }
+  /** A teleport from a closed end of the chosen duct to the point `at` of `to` (lot CD-2b, as the plan's PL-14d). */
+  function addJump(end: 0 | 1, to: string, at: Point) {
+    const duct = chosen();
+    const whole = plan();
+    if (!duct || !whole) return;
+    const target = whole.ducts.find(item => item.id === to);
+    if (!target || target.id === duct.id) {
+      say('Cliquez sur un autre conduit : R-01 y ressort.');
+      return;
+    }
+    if ((target.storey ?? 0) !== (duct.storey ?? 0)) {
+      say('Vers un autre étage : réglez-le dans le plan 2D (« Départ vers » sur la fiche du conduit).');
+      return;
+    }
+    const point: [number, number] = [snapTo(at[0], 0.05), snapTo(at[1], 0.05)];
+    if (edit(duct.storey ?? 0, storeyOnly => {
+      const jump = { id: nextId('teleport', storeyOnly.portals), from: duct.id, to, both: false, fromEnd: end, at: point };
+      const place = portalPlacement(storeyOnly.ducts, jump);
+      if ('reason' in place) return { reason: `Téléportation refusée : elle ${place.reason}` };
+      return { plan: { ...storeyOnly, portals: [...storeyOnly.portals.filter(item => !(item.from === duct.id && item.fromEnd === end)), jump] } };
+    })) {
+      picking = undefined;
+      say(`Téléportation posée : au bout fermé, R-01 ressort dans « ${to} ».`, 'info');
+    }
+  }
+  function removeJump(end: 0 | 1) {
+    const duct = chosen();
+    if (!duct) return;
+    edit(duct.storey ?? 0, storeyOnly => ({ plan: { ...storeyOnly, portals: storeyOnly.portals.filter(item => !(item.from === duct.id && item.fromEnd === end)) } }));
+    refresh();
   }
   /** The heights offered for a point (DUCT_LEVELS), its own value kept if it is between them. */
   function levelChoices(value: number) {
@@ -362,6 +466,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     selected = id;
     point = undefined;
     drawing = undefined;
+    picking = undefined;
     if (id) say(undefined);
     refresh();
   }
@@ -391,7 +496,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
       const last = points.length - 1;
       const hatches: [boolean, boolean] | undefined = kind === 'hatch' ? [hatchEnds !== 'end', hatchEnds !== 'start'] : undefined;
       const levels = kind === 'climb' ? points.map((_, index) => (rise > 0 ? (index === last ? rise : 0) : (index === last ? 0 : -rise))) : undefined;
-      const capped: [boolean, boolean] | undefined = kind === 'dead-end' ? [capEnd === 0, capEnd === 1] : undefined;
+      const capped: [boolean, boolean] | undefined = kind === 'dead-end' ? [capEnd === 0, capEnd === 1] : kind === 'teleport' ? [false, true] : undefined;
       const made = interpretDuct(storeyOnly, points, hatches, height, 0, { look, light, ...(levels ? { levels } : {}), ...(capped ? { capped } : {}) });
       if (made.kind === 'duct') return { plan: made.plan };
       reason = made.kind === 'invalid' ? made.reason : 'Conduit impossible ainsi.';
@@ -402,6 +507,14 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
       selected = next.ducts.find(item => !before.has(item.id))?.id;
       point = undefined;
       say('Conduit posé : glissez ses croix pour l’ajuster (Ctrl+Z pour revenir).', 'info');
+      // Lot CD-2b: a fall or a teleport asks at once for its click in the view.
+      if (kind === 'fall') {
+        picking = { what: 'fall' };
+        say('Conduit posé. Cliquez sur lui, là où R-01 doit tomber (Échap : plus tard).', 'info');
+      } else if (kind === 'teleport') {
+        picking = { what: 'teleport', end: 1 };
+        say('Conduit posé, son arrivée fermée. Cliquez le point d’un autre conduit où R-01 ressort (Échap : plus tard).', 'info');
+      }
     } else if (reason) say(reason);
     refresh();
   }
@@ -466,6 +579,25 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
         }
         drawing.points.push(...added);
         say(drawing.points.length < 2 ? 'Cliquez le point suivant : les coins se posent à angle droit.' : 'Entrée ou double-clic pour terminer, Échap pour annuler.', 'info');
+        refresh();
+        return true;
+      }
+      if (picking && chosen()) {
+        const whole = plan()!;
+        const current = chosen()!;
+        const { origin, direction } = ray(event.clientX, event.clientY);
+        if (picking.what === 'fall') {
+          // On the duct's roof, at its first point's height.
+          const roof = ductBase(whole, current) + (ductLevels(current)[0] ?? 0) + ductHeight(current) + DUCT.shell;
+          const at = onLevel(origin, direction, roof, 0.05);
+          if (at) addFall(at);
+        } else {
+          const end = picking.end;
+          const target = ductUnder(event.clientX, event.clientY);
+          const hit = surfaceHit(host.surfaces(), origin, direction);
+          if (target && hit) addJump(end, target, [hit.at[0], hit.at[2]]);
+          else say('Cliquez sur un autre conduit : R-01 y ressort.');
+        }
         refresh();
         return true;
       }
@@ -598,6 +730,12 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
       }
       if (selected && point !== undefined && (key === 'delete' || key === 'backspace')) {
         removePoint();
+        return true;
+      }
+      if (picking && key === 'escape') {
+        picking = undefined;
+        say(undefined);
+        refresh();
         return true;
       }
       if (selected && key === 'escape') {

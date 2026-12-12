@@ -26,7 +26,7 @@ test('Conduits : tracé dans la vue à angle droit, point glissé, monté au cla
   await expect(side).toBeVisible();
   await expect(left.locator('[data-route-family]')).toHaveText('Conduits');
   // The kinds not ready yet stay greyed (« bientôt »); « Conduit simple » is the first chosen.
-  await expect(side.locator('[data-duct-preset][disabled]')).toHaveCount(4);
+  await expect(side.locator('[data-duct-preset][disabled]')).toHaveCount(2);
   await expect(side.locator('[data-duct-preset="simple"]')).toHaveAttribute('aria-pressed', 'true');
 
   // Laid by clicks on the floor: the second click off both axes adds the corner.
@@ -84,8 +84,8 @@ test('Conduits : types cul-de-sac et trappe, bouts réglés, plan 2D masqué pui
   await left.getByRole('tab', { name: 'Outils' }).click();
   await left.locator('[data-tool-tile="ducts"]').click();
   const side = left.locator('[data-duct-side]');
-  // Ready since CD-2 (réponse 383): simple, trappe, croisement, montée, cul-de-sac.
-  await expect(side.locator('[data-duct-preset]:not([disabled])')).toHaveCount(5);
+  // Ready since CD-2 and CD-2b (réponse 383): all but the automatic opening and the key or floppy.
+  await expect(side.locator('[data-duct-preset]:not([disabled])')).toHaveCount(7);
 
   // A dead end: its arrival closed.
   await side.locator('[data-duct-preset="dead-end"]').click();
@@ -126,4 +126,40 @@ test('Conduits : types cul-de-sac et trappe, bouts réglés, plan 2D masqué pui
   await page.keyboard.press('Enter');
   await expect(view).toHaveAttribute('data-duct-selected', 'conduit-3');
   await expect(view).toHaveAttribute('data-duct-levels', '0,0.25');
+});
+
+test('Conduits : téléportation au point cliqué d’un autre conduit, trou au fond qui y mène (CD-2b)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator('[data-tool-tile="ducts"]').click();
+  const side = left.locator('[data-duct-side]');
+
+  // A teleport: the new duct's arrival closed, then a click on « conduit-1 » where R-01 comes out.
+  await side.locator('[data-duct-preset="teleport"]').click();
+  // The same look as « conduit-1 » (no light): a jump between two looks would show.
+  await side.locator('[data-duct-light]').uncheck();
+  await side.locator('[data-duct-draw]').click();
+  for (const [x, y] of await screen(view, [[-1.2, 0, -0.6], [-2.6, 0, -3.4]])) await page.mouse.click(x, y);
+  await page.keyboard.press('Enter');
+  await expect(view).toHaveAttribute('data-duct-selected', 'conduit-2');
+  await expect(view).toHaveAttribute('data-duct-ends', 'open,cap');
+  const [[jx, jy]] = await screen(view, [[0, 0.39, 1.5]]) as [[number, number]];
+  await page.mouse.click(jx, jy);
+  await expect(view).toHaveAttribute('data-duct-jumps', '1>conduit-1');
+
+  // A hole in its floor, on its first side; into the dark, then to « conduit-1 ».
+  await side.locator('[data-duct-add-fall]').click();
+  const [[fx, fy]] = await screen(view, [[-1.2, 0.39, -2]]) as [[number, number]];
+  await page.mouse.click(fx, fy);
+  await expect(view).toHaveAttribute('data-duct-falls', '0:1.4');
+  await side.locator('[data-duct-fall-to="0"]').selectOption('conduit-1');
+  await expect(view).toHaveAttribute('data-duct-falls', '0:1.4>conduit-1');
+  // Taken off again, one by one.
+  await side.locator('[data-duct-fall-remove="0"]').click();
+  await expect(view).toHaveAttribute('data-duct-falls', '');
+  await side.locator('[data-duct-jump-remove="1"]').click();
+  await expect(view).toHaveAttribute('data-duct-jumps', '');
 });

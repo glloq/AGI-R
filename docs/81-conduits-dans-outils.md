@@ -92,8 +92,8 @@ schéma, règle docs/80) et du moteur.
   **cul-de-sac** (bout fermé au choix), **croisement** (finir sur un autre conduit) ; sur le conduit
   choisi : chaque bout Ouvert / Trappe / Fermé, ⚡ vers « Automatiser » pour une trappe, hauteur du
   point choisi en liste. Sans schéma.
-- **CD-2b** : chute (trou au fond posé d'un clic dans la vue, arrivée choisie) et téléportation
-  (bout fermé → clic sur l'arrivée dans un autre conduit).
+- **CD-2b** (fait) : chute (trou au fond posé d'un clic dans la vue, vers le noir ou un conduit)
+  et téléportation (bout fermé → clic sur l'arrivée dans un autre conduit du même étage).
 - **CD-3** : ouverture automatique (champ optionnel + moteur).
 - **CD-4** : trappe à clé ou disquette (champ optionnel + logique du niveau ; maquette
   `/mnt/project-files/conduits-3d/maquette-presets.png`).
