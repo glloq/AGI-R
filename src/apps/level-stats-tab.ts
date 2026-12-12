@@ -32,21 +32,28 @@ export function statsTab(room: Room, commit: (stats: StatsSettings | undefined) 
     groups.set(group, [...(groups.get(group) ?? []), id]);
   }
   const body = el('tbody');
-  for (const [group, ids] of groups) {
-    body.append(el('tr', { className: 'level-stats-group' }, el('th', { colSpan: 3, scope: 'colgroup' }, group)));
-    for (const id of ids) {
-      body.append(el('tr', {},
-        el('th', { scope: 'row' }, PLAY_STATS[id].label),
-        el('td', {}, box(record.has(id), false, on => { if (on) record.add(id); else record.delete(id); save(); }, 'statRecord', id)),
-        el('td', {}, box(show.has(id), !record.has(id), on => { if (on) show.add(id); else show.delete(id); save(); }, 'statShow', id))));
-    }
-  }
+  // The dialog does not rebuild a tab after a change: the table is drawn again here.
+  const render = () => body.replaceChildren(...rows());
+  const rows = () => [...groups].flatMap(([group, ids]) => [
+    el('tr', { className: 'level-stats-group' }, el('th', { colSpan: 3, scope: 'colgroup' }, group)),
+    ...ids.map(id => el('tr', {},
+      el('th', { scope: 'row' }, PLAY_STATS[id].label),
+      el('td', {}, box(record.has(id), false, on => { if (on) record.add(id); else record.delete(id); save(); render(); }, 'statRecord', id)),
+      el('td', {}, box(show.has(id) && record.has(id), !record.has(id), on => { if (on) show.add(id); else show.delete(id); save(); }, 'statShow', id)))),
+  ]);
+  render();
   const table = el('table', { className: 'level-stats' },
     el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, 'Compteur'), el('th', { scope: 'col' }, 'Enregistré'), el('th', { scope: 'col' }, 'Affiché en fin de niveau'))),
     body);
   return [
     hint('Ce que le jeu compte pendant une partie. Un compteur enregistré sert à ZIA et à la logique (condition « Statistique de la partie »), et il est gardé dans l’historique du joueur. Un compteur affiché apparaît dans le tableau de fin de niveau, avec le record et le total de toutes les parties.'),
     table,
-    button('Revenir aux choix par défaut', () => commit(undefined)),
+    button('Revenir aux choix par défaut', () => {
+      record.clear(); show.clear();
+      for (const id of statIds) record.add(id);
+      for (const id of DEFAULT_SHOWN_STATS) show.add(id);
+      commit(undefined);
+      render();
+    }),
   ];
 }

@@ -256,6 +256,8 @@ export function complexeRoom(): Room {
       { from: 'terminal', to: 'sortie', input: 'in' },
     ],
     // Z-11: kept between the plays of the player (their machine): how many times they said yes to ZIA.
+    // Z-12: a varied end-of-level table for testing (every counter is recorded by default).
+    stats: { show: ['time', 'tries', 'distance', 'jumps', 'drops', 'high-drops', 'drop-max', 'bumps', 'pit-falls', 'battery-used', 'pickups', 'rooms', 'zia-answers'] },
     memories: [{ id: 'zia-oui-dits', label: 'Oui dits à ZIA', kind: 'counter', min: 0, max: 999, initial: 0, keep: true }],
     reactions: [
       { id: 'intro', label: 'Accueil', when: [{ on: 'level-starts' }], do: [say('Station technique. Sortez de la capsule et levez la tête.', 5)] },
@@ -302,6 +304,13 @@ export function complexeRoom(): Room {
           { do: 'zia', text: 'Tu as eu peur ?', choices: [{ label: 'Oui', send: 'zia-peur' }, { label: 'Pas du tout', send: 'zia-pas-peur' }] }, { do: 'wait', seconds: 4 },
           { do: 'zia', say: 'wait' }, { do: 'wait', seconds: 5 }, { do: 'zia-network', value: 'rooms' }] },
       { id: 'zia-peur', label: 'ZIA : peur', group: 'ZIA', when: [{ on: 'message', message: 'zia-peur' }], do: [{ do: 'zia', text: 'Moi aussi. Ne me laisse plus jamais sans réseau.', mood: 'sleepy' }] },
+      // Z-12: ZIA reads the counters of the play (« Statistique de la partie »).
+      { id: 'zia-chocs', label: 'ZIA : trop de chocs', group: 'ZIA', once: true, when: [{ on: 'every', seconds: 2 }],
+        if: { mode: 'all', terms: [{ stat: 'bumps', compare: 'at-least', value: 5 }] },
+        do: [{ do: 'zia', text: 'Cinq chocs contre les murs… Tu conduis les yeux fermés ?', mood: 'mischief' }] },
+      { id: 'zia-grande-chute', label: 'ZIA : chute de plus de 2 m', group: 'ZIA', once: true, when: [{ on: 'every', seconds: 2 }],
+        if: { mode: 'all', terms: [{ stat: 'high-drops', compare: 'at-least', value: 1 }] },
+        do: [{ do: 'zia', text: 'Plus de deux mètres de chute ! Tes amortisseurs ont tenu ?', mood: 'concerned' }] },
       { id: 'zia-pas-peur', label: 'ZIA : pas peur', group: 'ZIA', when: [{ on: 'message', message: 'zia-pas-peur' }], do: [{ do: 'zia', say: 'chat', mood: 'mischief' }] },
     ],
     objectives: {
