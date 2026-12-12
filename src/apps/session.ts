@@ -185,7 +185,7 @@ export function startSession(
   let orbit: Orbit = defaultOrbit();
   let zoom = 28;
   let binoculars = false;
-  let drag: { x: number; y: number; pan?: boolean; middle?: boolean; startX: number; startY: number } | undefined;
+  let drag: { x: number; y: number; pan?: boolean; lift?: boolean; middle?: boolean; startX: number; startY: number } | undefined;
   let firstPerson = false;
   /**
    * The robot view held (a ventilation duct, PL-10; the folded head of the compact tank or a start
@@ -858,6 +858,17 @@ export function startSession(
       focus[0] + Math.cos(yaw) * right - Math.sin(yaw) * Math.sin(pitch) * up,
       Math.min(30, Math.max(-5, focus[1] + lift * up)),
       focus[2] - Math.sin(yaw) * right - Math.cos(yaw) * Math.sin(pitch) * up,
+    ].map(value => Number(value.toFixed(3))) as [number, number, number];
+    view.setFocus(focus);
+  }
+  /** Editor, Maj + right drag: moves the focus sideways (with the camera) and straight up or down. */
+  function liftFocus(right: number, up: number) {
+    if (!focus) return;
+    const { yaw } = orbit;
+    focus = [
+      focus[0] + Math.cos(yaw) * right,
+      Math.min(30, Math.max(-5, focus[1] + up)),
+      focus[2] - Math.sin(yaw) * right,
     ].map(value => Number(value.toFixed(3))) as [number, number, number];
     view.setFocus(focus);
   }
@@ -1642,7 +1653,8 @@ export function startSession(
   canvas.addEventListener('pointerdown', event => {
     if (lent) return;
     canvas.focus();
-    // Editor: right button (or Shift+left on empty space) slides the view. The middle button held
+    // Editor: right button (or Shift+left on empty space) slides the view; Maj + right, in the other
+    // plane (see `swap` below). The middle button held
     // turns the view around its pivot, whatever the tool or camera style (greg, 2026-12-11), and
     // never chooses anything.
     const pan = editorCamera() && (event.button === 2 || (event.button === 0 && event.shiftKey));
@@ -1654,7 +1666,11 @@ export function startSession(
     const middle = event.button === 1;
     if (event.button !== 0 && !pan && !middle) return;
     event.preventDefault();
-    drag = { x: event.clientX, y: event.clientY, pan, middle, startX: event.clientX, startY: event.clientY };
+    // Maj held when the right button goes down: for the whole drag the view rises and falls (height)
+    // and slides sideways with the camera, whatever its angle or style (greg, 2026-12-12).
+    // Maj + left keeps the usual slide.
+    const lift = pan && event.button === 2 && event.shiftKey;
+    drag = { x: event.clientX, y: event.clientY, pan, lift, middle, startX: event.clientX, startY: event.clientY };
     canvas.setPointerCapture(event.pointerId);
   }, { signal });
   // The middle button turns the view: no browser autoscroll (Windows) nor paste (Linux) on top.
@@ -1668,7 +1684,8 @@ export function startSession(
       // Grab the floor: the room follows the pointer. « Caméra libre » (lot C2, as in Meshs):
       // the view slides in the plane of the screen, up and down too.
       const scale = orbit.distance * 0.0022;
-      if (cameraStyle === 'free') slideFocus(-dx * scale, dy * scale);
+      if (drag.lift) liftFocus(-dx * scale, dy * scale);
+      else if (cameraStyle === 'free') slideFocus(-dx * scale, dy * scale);
       else panFocus(-dx * scale, dy * scale);
     } else if (firstPerson) turnHead(-dx * 0.007, -dy * 0.007);
     else turnOrbit({ yaw: -dx * 0.007, pitch: dy * 0.006 });

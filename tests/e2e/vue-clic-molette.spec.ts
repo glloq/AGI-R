@@ -57,6 +57,19 @@ test('Construire : le clic molette tourne la vue, caméra au sol et caméra libr
   await drag(page, canvas, 'right', 120, -80);
   await expect(canvas).not.toHaveAttribute('data-edit-focus', focus!);
   expect(await turn(cube)).toBe(before);
+  // A plain right drag stays on the ground: the pivot keeps (about) its height.
+  const height = (value: string | null) => Number(value!.split(',')[1]);
+  const flat = await canvas.getAttribute('data-edit-focus');
+  expect(Math.abs(height(flat) - height(focus))).toBeLessThan(0.3);
+
+  // Maj held when the right button goes down (greg, 2026-12-12): the view rises and falls for the
+  // whole drag, even with the camera looking straight down; the turn stays.
+  await page.keyboard.down('Shift');
+  await drag(page, canvas, 'right', 0, 120);
+  await page.keyboard.up('Shift');
+  const lifted = await canvas.getAttribute('data-edit-focus');
+  expect(Math.abs(height(lifted) - height(flat))).toBeGreaterThan(1);
+  expect(await turn(cube)).toBe(before);
 });
 
 test('Meshs : le clic molette tourne autour de l’asset, outil Vue comme Sélection', async ({ page }) => {
