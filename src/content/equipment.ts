@@ -185,6 +185,10 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       { value: 'prefab:door-photocell', label: 'Cellule à éclairer' },
       // E-6: two switches through a logic gate.
       { value: 'prefab:door-barn', label: 'Logique' },
+      // E-7a (answers 420–422): a mini-game seen from above, played in the screen's panel.
+      { value: 'prefab:puzzle-pipes', label: 'Mini-jeu : tuyaux' },
+      { value: 'prefab:puzzle-sliding', label: 'Mini-jeu : taquin' },
+      { value: 'prefab:puzzle-lights', label: 'Mini-jeu : interrupteurs' },
     ],
     next: 'when',
     unlinked: 'N’ouvre rien encore',
