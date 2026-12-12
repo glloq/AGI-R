@@ -475,10 +475,14 @@ export function complexeRoom(): Room {
       // Traps (lot P-3): a hole into the dark north-west of the room, two tiles over it. The first
       // collapses under R-01 after 1 s and comes back by itself 4 s later; the second falls away
       // while the switch by the conveyor is on. A fall: back where R-01 last stood safely.
-      add(up(piece(structure, 'pit', 'zia-trou-noir', 'Trou noir', [-6, 2.55], { size: [1.4, 0.1, 1.9] })));
+      // P-3b: the edge of the pit is striped; a third tile only rises while the switch is on (the
+      // second falls then: they swap); a checkpoint south of the pit is where a fall sends R-01.
+      add(up(piece(structure, 'pit', 'zia-trou-noir', 'Trou noir', [-6, 2.75], { size: [1.4, 0.1, 2.3] })));
+      add(up(piece(structure, 'checkpoint', 'zia-reprise', 'Point de reprise', [-6, 0.95])));
       for (const [id, label, z, trap] of [
         ['zia-piege-effondre', 'Dalle qui s’effondre', 1.95, { kind: 'collapse', after: 1, back: 4 }],
-        ['zia-piege-signal', 'Dalle sur interrupteur', 2.85, { kind: 'signal', after: 1, back: 4, on: 'zia-interrupteur-piege' }],
+        ['zia-piege-signal', 'Dalle sur interrupteur', 2.75, { kind: 'signal', after: 1, back: 4, on: 'zia-interrupteur-piege' }],
+        ['zia-piege-apparait', 'Dalle qui apparaît', 3.55, { kind: 'appear', after: 1, back: 4, on: 'zia-interrupteur-piege' }],
       ] as const) {
         let tile = createFormPiece({ entities: [] }, 'platform', -6, z);
         for (const [key, value] of Object.entries({ w: 0.6, d: 0.6, h: 0.07, style: 1, edge: 2 })) tile = withFormChange(tile, { param: [key, value] });

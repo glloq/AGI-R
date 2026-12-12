@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { createClosedRoom } from '../src/content/room-builder';
 import { roomSchema } from '../src/content/room-migrations';
 import { createFormPiece, withFormChange } from '../src/content/forms';
-import { TRAP_DEPTH, TRAP_DROP, TRAP_SHAKE, trapClip } from '../src/content/route-clips';
+import { TRAP_AWAY, TRAP_DEPTH, TRAP_DROP, TRAP_SHAKE, trapClip } from '../src/content/route-clips';
 import { familiesOf, registerFamily } from '../src/runtime/families';
 import { AnimationEngine } from '../src/runtime/animation/engine';
 import { World } from '../src/runtime/world';
@@ -30,7 +30,8 @@ describe('pièges (lot P-3)', () => {
     expect(clip.duration).toBeCloseTo(TRAP_SHAKE + TRAP_DROP);
     expect(clip.autoplay).toBe(false);
     const keys = clip.tracks[0]!.type === 'keys' ? clip.tracks[0]!.keys : [];
-    expect(keys.at(-1)!.v).toEqual([0, -TRAP_DEPTH, 0]);
+    expect(keys.at(-1)!.v).toEqual([0, -TRAP_AWAY, 0]);
+    expect(keys.at(-2)!.v).toEqual([0, -TRAP_DEPTH, 0]);
     expect((clip.tracks[1] as { property?: string }).property).toBe('visible');
   });
 
@@ -66,6 +67,44 @@ describe('pièges (lot P-3)', () => {
     put(world, -1.5, 0, 0);
     run(world, 2);
     expect(at(world)[1]).toBeCloseTo(0.06, 2);
+  });
+
+  it('point de reprise posé : la chute y ramène R-01 une fois qu’il l’a traversé, et la sauvegarde le garde (P-3b)', () => {
+    const point = { id: 'reprise', label: 'Point de reprise', position: [-2.5, 0.25, 2], size: [0.8, 0.5, 0.8], color: '#35c9b0', solid: false, mechanism: { type: 'zone', checkpoint: true } } as unknown as Entity;
+    const world = new World(room([pit, point]));
+    run(world, 1.2);
+    // Not yet through it: the last safe place.
+    put(world, 1, 0, 1);
+    run(world, 0.1);
+    expect(world.falls).toBe(1);
+    expect(world.player[0]).toBeCloseTo(-1.5, 1);
+    put(world, -2.4, 0, 2.1);
+    run(world, 0.2);
+    put(world, -1.5, 0, 0);
+    run(world, 1.2);
+    const saved = JSON.parse(JSON.stringify(world.snapshot()));
+    expect(saved.checkpoint.position).toEqual([-2.5, 0, 2]);
+    expect(World.restore(world.room, saved)!.snapshot()).toEqual(world.snapshot());
+    put(world, 1, 0, 1);
+    run(world, 0.1);
+    expect(world.falls).toBe(2);
+    expect(world.player[0]).toBeCloseTo(-2.5, 3);
+    expect(world.player[2]).toBeCloseTo(2, 3);
+  });
+
+  it('apparaît sur signal : cachée sous le sol au départ, monte quand l’interrupteur est en marche (P-3b)', () => {
+    const lever = { id: 'levier', label: 'Interrupteur', position: [-2, 0.05, -2], size: [0.2, 0.1, 0.2], color: '#888888', solid: false, mechanism: { type: 'switch', initial: false } } as unknown as Entity;
+    const world = new World(room([lever, deck({ kind: 'appear', after: 1, back: 4, on: 'levier' }, 2, 2)], [-2, 0, -1.7]));
+    run(world, 1);
+    expect(at(world)[1]).toBeLessThan(-2);
+    expect(world.interact('levier')).toBe(true);
+    run(world, 1);
+    expect(at(world)[1]).toBeCloseTo(0.06, 2);
+    world.interact('levier');
+    run(world, 1);
+    expect(at(world)[1]).toBeLessThan(-2);
+    const first = trapClip('x', 'appear').tracks[0]!;
+    expect(first.type === 'keys' ? first.keys[0]!.v : undefined).toEqual([0, -TRAP_AWAY, 0]);
   });
 
   it('chute en mode « déconnexion » : R-01 repart du départ du niveau', () => {

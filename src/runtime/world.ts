@@ -220,6 +220,9 @@ export class World {
   private readonly trapClocks = new Map<string, { down: boolean; seconds: number }>();
   /** Holes into the dark (v97, lot P-3): R-01 landing in one has fallen. */
   private readonly pits: Entity[];
+  /** Checkpoints placed by the author (lot P-3b): the last one R-01 went through. */
+  private readonly checkpoints: Entity[];
+  private checkpoint: SafePlace | undefined;
   private readonly grippables: Entity[];
   /** Signals forced by a test tool of the Studio (never saved, never replayed). */
   private readonly forced = new Map<string, Signal>();
@@ -516,6 +519,8 @@ export class World {
     this.animation = usesAnimation ? new (family('animation'))(animations, this.room.entities, this.animationHost()) : undefined;
     // What rests on a moving platform (lot P-2b, greg answer 211: objects placed on it, linked to it
     // as their parent) travels with it: its place follows the platform's, its solid parts carry too.
+    // A platform that appears on a signal (lot P-3b) starts hidden, at the start of its clip.
+    for (const entity of this.traps) if (entity.trap!.kind === 'appear') this.animation?.seek(trapClipId(entity.id), 0);
     this.carriedBy = carriedByRoutes(this.room.entities);
     for (const id of this.animation?.offsets.keys() ?? []) {
       this.animatedBodies.set(id, this.bodies.filter(body => body.id === id || (this.carriedBy.get(body.id) === id && body.solid && body.mechanism === undefined && !body.grippable)));
@@ -527,6 +532,7 @@ export class World {
     this.plates = this.room.entities.filter(entity => entity.mechanism?.type === 'plate');
     this.zones = this.room.entities.filter(entity => entity.mechanism?.type === 'zone');
     this.pits = this.zones.filter(entity => entity.mechanism?.type === 'zone' && entity.mechanism.pit);
+    this.checkpoints = this.zones.filter(entity => entity.mechanism?.type === 'zone' && entity.mechanism.checkpoint);
     this.teleports = this.room.entities.filter(entity => entity.mechanism?.type === 'teleport');
     this.facingSensors = this.room.entities.filter(entity => entity.mechanism?.type === 'facing-sensor');
     this.lights = this.room.entities.filter(entity => entity.mechanism?.type === 'light');
@@ -993,6 +999,7 @@ export class World {
       ...(this.animation && !this.animation.idle ? { animations: this.animation.snapshot() } : {}),
       ...([...this.routeWaits.values()].some(value => value > 0) ? { routeWaits: Object.fromEntries([...this.routeWaits].filter(([, value]) => value > 0)) } : {}),
       ...([...this.trapClocks.values()].some(clock => clock.down || clock.seconds > 0) ? { traps: Object.fromEntries([...this.trapClocks].filter(([, clock]) => clock.down || clock.seconds > 0).map(([id, clock]) => [id, { ...clock }])) } : {}),
+      ...(this.checkpoint ? { checkpoint: copyPlace(this.checkpoint) } : {}),
       ...(this.safe ? { safe: [copyPlace(this.safe), copyPlace(this.safeNow ?? this.safe)] as [SafePlace, SafePlace] } : {}),
       ...(this.conveyors.count ? { conveyors: this.conveyors.state } : {}),
       ...(this.cameras.count ? { cameras: this.cameras.state } : {}),
@@ -1081,6 +1088,8 @@ export class World {
     for (const [id, clock] of Object.entries(state.traps ?? {})) this.trapClocks.set(id, { ...clock });
     const [safe, safeNow] = (state.safe ?? []).map(copyPlace);
     if (state.safe && !this.pits.length) return false;
+    if (state.checkpoint && !this.checkpoints.length) return false;
+    this.checkpoint = state.checkpoint && copyPlace(state.checkpoint);
     this.safe = safe;
     this.safeNow = safeNow;
     // A mode the level allows, or the compact tank R-01 folds into on a low battery (5 %).
@@ -1913,7 +1922,8 @@ export class World {
       const trap = entity.trap!;
       let clock = this.trapClocks.get(entity.id);
       if (!clock) this.trapClocks.set(entity.id, clock = { down: false, seconds: 0 });
-      if (trap.kind === 'signal') clock.down = this.signals.get(trap.on ?? '') === true;
+      // On a signal it falls away (`signal`), or rises into place (`appear`, its clip forward).
+      if (trap.kind !== 'collapse') clock.down = this.signals.get(trap.on ?? '') === true;
       else if (!clock.down) {
         const riding = this.animatedBodies.get(entity.id)?.some(body => this.ridesOn(body)) ?? false;
         clock.seconds = riding ? clock.seconds + seconds : 0;
@@ -1975,10 +1985,30 @@ export class World {
     this.disconnectedAt = this.time;
   }
 
-  /** A fall into a pit (lot P-3, greg answer 131): the level's rule says where R-01 goes on. */
+  /**
+   * R-01 standing in a checkpoint (lot P-3b): its middle, on the ground R-01 stands on,
+   * facing the way R-01 faced when it came in, becomes the place a fall sends it back to.
+   */
+  private passCheckpoints() {
+    if (this.fall !== 0) return;
+    const [x, y, z] = this.player;
+    for (const point of this.checkpoints) {
+      const [px, py, pz] = point.position;
+      if (Math.abs(x - px) > point.size[0] / 2 || Math.abs(z - pz) > point.size[2] / 2 || y < py - point.size[1] / 2 - 0.03 || y > py + point.size[1] / 2) continue;
+      if (this.checkpoint && this.checkpoint.position[0] === px && this.checkpoint.position[2] === pz) return;
+      this.checkpoint = { position: [px, y, pz], heading: this.heading };
+      this.changes++;
+      return;
+    }
+  }
+
+  /**
+   * A fall into a pit (lot P-3, greg answers 131, 214): the level's rule says where R-01 goes on,
+   * the last checkpoint it went through first, else the last safe place.
+   */
   private fallen() {
     if (this.room.settings?.fall === 'disconnect') return this.disconnect();
-    this.putBack(this.safe ?? this.start ?? { position: this.room.spawn, heading: 0 });
+    this.putBack(this.checkpoint ?? this.safe ?? this.start ?? { position: this.room.spawn, heading: 0 });
     this.safeNow = this.safe;
     this.falls++;
   }
@@ -2901,6 +2931,7 @@ export class World {
     const still = this.player[0] === startX && this.player[2] === startZ;
     this.riding = grounded && this.fall === 0 && still && Math.abs(rise) > 1e-6 ? Math.sign(rise) as 1 | -1 : 0;
     if (this.teleports.length) this.teleport(startX, startZ);
+    if (this.checkpoints.length) this.passCheckpoints();
     if (this.pits.length) {
       if (this.pits.some(pit => this.inPit(pit))) this.fallen();
       else this.keepSafe(seconds);

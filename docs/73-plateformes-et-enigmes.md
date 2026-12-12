@@ -81,3 +81,5 @@ Questions de retour (213–216) :
 - **214** Reprise après une chute : l’endroit sûr où R-01 était une demi-seconde à une seconde avant. Suffit-il, ou voulez-vous aussi des points de reprise posés par l’auteur ?
 - **215** Trou noir : un noir uni au sol. Suffit-il, ou faut-il un bord (bande jaune, dégradé) pour le voir de loin ?
 - **216** Piège sur signal : il tombe quand le signal s’allume. Faut-il aussi l’inverse (une plateforme qui n’apparaît que sur signal) ?
+
+Réponses de greg (2026-12-11, 19 h 39 UTC) : 213 oui ; 214 les deux, des points de reprise posés par l'auteur, sinon le dernier endroit sûr ; 215 oui, des rayures ; 216 oui. Fait en P-3b (champs optionnels, sans nouvelle version).
