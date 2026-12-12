@@ -149,6 +149,10 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       { value: 'lift', label: 'Ascenseur' },
       { value: 'prefab:ramp', label: 'Rampe' },
       // Lot P-4 (greg answer 134): thrown up, slid down, carried along.
+      // Lot P-5: courses in one click, every part changed in its own sheet afterwards.
+      { value: 'prefab:course-steps', label: 'Escalier de plateformes' },
+      { value: 'prefab:course-bridge', label: 'Pont sur un trou' },
+      { value: 'prefab:course-jumps', label: 'Salle de sauts' },
       { value: 'prefab:springboard', label: 'Tremplin' },
       { value: 'prefab:slide', label: 'Toboggan' },
       { value: 'floor-belt', label: 'Tapis roulant' },
