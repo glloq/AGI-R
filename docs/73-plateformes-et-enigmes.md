@@ -21,7 +21,7 @@ Déjà là : famille « Plateformes » (ascenseur, rampe, caillebotis, passerell
 | **P-2 Plateforme mobile** | Carte « Plateforme mobile » : l'ascenseur reçoit un axe (`x`, `y`, `z`) ; on règle la fin du trajet en tirant une flèche bleue en 3D (comme les points des tracés). Modes : va-et-vient seul, sur signal, quand le robot monte dessus. | très faible (schéma v87) |
 | **P-3 Pièges simples** | Plancher qui s'effondre après N secondes sous le robot, plateforme qui disparaît sur signal, trou vers le noir (partagé avec PL-23 du fil Plan 2D). Chute → retour au dernier point de reprise. | faible |
 | **P-4 Ressort et toboggan** | Tremplin (saut forcé plus haut que le saut chargé), toboggan (rampe glissante : le robot ne peut pas remonter), tapis roulant posé au sol dans « Plateformes ». | faible ; fait (docs/status/2026-12-12-p-4.md) |
-| **P-5 Parcours en un clic** | Cartes d'assemblages : « escalier de plateformes », « pont mobile au-dessus d'un trou », « salle de sauts ». Pose un groupe déjà réglé, modifiable ensuite. | 0 (contenu) |
+| **P-5 Parcours en un clic** | Cartes d'assemblages : « escalier de plateformes », « pont mobile au-dessus d'un trou », « salle de sauts ». Pose un groupe déjà réglé, modifiable ensuite. | 0 (contenu) ; fait (docs/status/2026-12-12-p-5.md) |
 
 **Reco** : P-1 d'abord (le plus utile pour « simple », coût nul), puis P-2, P-3, P-4, P-5. Adapter Complexe à chaque lot : une petite salle de parcours (crash test).
 
@@ -39,7 +39,9 @@ Le moteur a déjà les pièces : `keypad`, `sequence`, `selector`, `gear`, `push
 | **E-6 Circuit logique** | Leviers + portes logiques visibles au mur ; bonne combinaison = ouverture. | lever, and/or/not |
 | **E-7 Vue de dessus** | Pièces sur grille à placer/tourner dans une vue 2D dédiée. Seul lot qui demande une nouvelle interface de jeu. | nouveau |
 
-Chaque énigme a une **récompense** choisie en une liste : ouvrir une porte, allumer une lumière, activer une plateforme, donner un objet. **Reco** : E-1, E-2, E-3 en premier (le plus simple à poser et à tester), E-7 en dernier.
+Chaque énigme a une **récompense** choisie en une liste : ouvrir une porte, allumer une lumière, activer une plateforme, donner un objet. **Fait** (2026-12-12, docs/status/2026-12-12-e-1-e-6.md) : E-1 à E-6 en cartes de la famille « Énigmes » des Outils ; E-7 reste à faire.
+
+**Reco** : E-1, E-2, E-3 en premier (le plus simple à poser et à tester), E-7 en dernier.
 
 ## 4. Questions à valider (130–137)
 

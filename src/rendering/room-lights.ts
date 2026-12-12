@@ -9,6 +9,7 @@ import { FIXED_DECAY, patchScene, writeFixedLights, type FixedLight } from './fi
 import { SPOT_PENUMBRA, visualAngle, visualRange } from '../content/light-shape';
 import { lightDirection } from '../runtime/lighting';
 import type { World } from '../runtime/world';
+import type { GlowLamp } from './lamp-glows';
 import type { LampShadowRule } from '../content/engine-settings';
 
 type Profile = LightProfile;
@@ -312,6 +313,20 @@ export class RoomLights {
 
   get count() {
     return this.lights.length;
+  }
+
+  /**
+   * The lamps as their glows read them (GR-13): live position and colour, power, and how lit each
+   * is now (switched, dimmed by an animation, a capsule opening). Lit by the fixed path or culled
+   * by the budget, a lamp still glows: its glow follows the lamp, not its slot.
+   */
+  glowLamps(): GlowLamp[] {
+    return this.lights.map(item => ({
+      position: item.light.position,
+      color: item.light.color,
+      power: item.capsule ? CAPSULE_LIGHT.intensity : (item.entity.mechanism as { intensity?: number } | undefined)?.intensity ?? 1,
+      get level() { return item.intensity > 0 ? item.light.intensity / item.intensity : 0; },
+    }));
   }
 
   dispose() {

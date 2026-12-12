@@ -208,3 +208,21 @@ test('tremplin : sa carte le pose, sa fiche « Tremplin » règle 0,5 / 1 / 1,5 
   await expect(canvas).toHaveAttribute('data-edit-selection', /^floor-belt(-\d+)?$/);
   await expect(side.locator('[data-equipment-item]').last()).toContainText('Tapis roulant au sol');
 });
+
+// Lot P-5: a course in one click, each part listed and changed in its own sheet.
+test('parcours en un clic : le pont sur un trou pose quai, pont mobile, trou noir et point de reprise', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.getByRole('button', { name: 'Plateformes', exact: true }).click();
+  const side = left.locator('[data-equipment-side]');
+  const before = await side.locator('[data-equipment-item]').count();
+  await side.locator('[data-equipment-model="prefab:course-bridge"]').click();
+  await expect(side.locator('[data-equipment-item]')).toHaveCount(before + 5);
+  for (const text of ['Quai de départ', 'Pont mobile', 'Trou noir', 'Point de reprise', 'Quai d’arrivée']) await expect(side).toContainText(text);
+  // The moving deck has its sheet « Mouvement », in circuit.
+  await side.locator('[data-equipment-item]').filter({ hasText: 'Pont mobile' }).click();
+  await expect(page.locator('[data-form-settings="platform"]')).toBeVisible();
+  await expect(page.locator('[data-form-settings="platform"]')).toContainText('Mouvement');
+});
