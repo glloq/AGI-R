@@ -8,7 +8,7 @@ import { hangarRoom } from './fixtures/scenes/demos/hangar';
 import { reveilRoom } from './fixtures/scenes/demos/reveil';
 import { KitLibrary } from '../src/rendering/kit/scene';
 import { ROOM_LIGHT_MODES } from '../src/content/floor-plan-data';
-import { storeyFloor, STOREY_SLACK, DUCT_CELL, ductBoxes, ductSpills, spills, acrossDark, AHEAD, CELL_ATTRIBUTE, DARK_PART, DARK_SLACK, darkRects, darkTints, gridRoom, HALO, LEDS, MAX_DARK_RECTS, patchMaterial, rendererLightOrder, RoomLightMask, roomGrid, roomMaskUniforms } from '../src/rendering/room-mask';
+import { storeyFloor, STOREY_SLACK, DUCT_CELL, ductBoxes, ductSpills, spills, acrossDark, AHEAD, CELL_ATTRIBUTE, DARK_PART, DARK_SLACK, darkRects, darkRoomIds, darkTints, gridRoom, HALO, LEDS, MAX_DARK_RECTS, patchMaterial, rendererLightOrder, RoomLightMask, roomGrid, roomMaskUniforms } from '../src/rendering/room-mask';
 
 describe('lampes gardées dans leur pièce', () => {
   it('la grille des pièces sépare les deux faces d’un mur et suit les pièces composées', () => {
@@ -127,7 +127,8 @@ describe('lampes gardées dans leur pièce', () => {
     expect(shader.vertexShader).toContain(`attribute vec3 ${CELL_ATTRIBUTE};`);
     const test = shader.vertexShader.slice(shader.vertexShader.indexOf('vec3 agiAmbientAt'), shader.vertexShader.indexOf('varying vec3 vAgiAmbient;'));
     expect(test).toContain('vec2 away = abs( p - agiDarkRooms[ i ].xy ) - agiDarkRooms[ i ].zw;');
-    expect(test).toContain('tint = mix( tint, agiDarkTints[ i ], step( max( away.x, away.y ), slack ) );');
+    expect(test).toContain('float agiInside = step( max( away.x, away.y ), slack );');
+    expect(test).toContain('tint = mix( tint, agiDarkTints[ i ], agiInside );');
     expect(test).toContain('return mix( vec3( 1.0 ), tint, agiRoomDim );');
     expect(test).not.toMatch(/texture2D|agiRoomAt|\bif\b/);
     const dim = shader.fragmentShader.slice(shader.fragmentShader.indexOf('#if defined( AGI_DARK ) && defined( RE_IndirectDiffuse )'));
@@ -365,6 +366,9 @@ describe('lumière qui déborde par les ouvertures (GR-5c, docs/61)', () => {
     expect(found[0]).toMatchObject({ x: 4, z: 2, tint: [1.08, 0.86, 0.62] });
     expect(found[0]).not.toHaveProperty('leaf');
     expect(found[1]).toMatchObject({ x: 2, z: 4, tint: [1, 1, 1], leaf: 'plan-door-ac' });
+    // The light goes only into the darker side (A, index + 1), not through the walls around.
+    expect(found.map(item => item.room)).toEqual([1, 1]);
+    expect(darkRoomIds(plan as never, [true, false, false])).toEqual([1, 2]);
     // Two rooms of the same light: nothing spills.
     expect(spills(plan as never, [false, false, false]).map(item => item.x)).toEqual([4]);
   });

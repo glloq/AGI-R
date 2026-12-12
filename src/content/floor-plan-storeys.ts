@@ -168,6 +168,8 @@ export function withStairs(plan: FloorPlan, entities: readonly Entity[]): Entity
     const cut: Entity[] = [];
     // A slab cut by two stairs: the pieces of the second take its id too, so that none repeats.
     const taken = new Set(all.map(entity => entity.id));
+    // The lowest underside of the slabs cut here: from it up to the floor above, the hole's edges are lined.
+    let slabLow = upper;
     for (const entity of all) {
       const y = entity.position[1];
       const h = entity.size[1];
@@ -177,6 +179,7 @@ export function withStairs(plan: FloorPlan, entities: readonly Entity[]): Entity
         cut.push(entity);
         continue;
       }
+      if (pieces.length) slabLow = Math.min(slabLow, y - h / 2);
       cut.push(...pieces);
     }
     all = cut;
@@ -184,7 +187,10 @@ export function withStairs(plan: FloorPlan, entities: readonly Entity[]): Entity
       // In the finish of the walls of the room it stands in (a special room of that room's look).
       const [cx, cz] = [shape.cage.inside.x + shape.cage.inside.width / 2, shape.cage.inside.z + shape.cage.inside.depth / 2];
       const room = plan.rooms.find(item => (item.storey ?? 0) === shape.storey && cx > item.x && cx < item.x + item.width && cz > item.z && cz < item.z + item.depth);
-      all.push(...cageEntities(stairs, shape.bottom, shape.rise, room ? { material: room.walls.material, ...(room.walls.tint ? { tint: room.walls.tint } : {}) } : undefined));
+      // A lid over it, unless another cage stands on it on the storey above (the climb goes on).
+      const stacked = plan.stairs.some(other => other !== stairs && isCage(other) && (other.storey ?? 0) === shape.storey + 1
+        && intersection(cageShape(other, shape.rise).rect, shape.cage.rect) !== undefined);
+      all.push(...cageEntities(stairs, shape.bottom, shape.rise, room ? { material: room.walls.material, ...(room.walls.tint ? { tint: room.walls.tint } : {}) } : undefined, !stacked));
       continue;
     }
     const { rect, alongX, sign } = shape;
@@ -201,7 +207,6 @@ export function withStairs(plan: FloorPlan, entities: readonly Entity[]): Entity
     } as Entity);
     // Rails on the storey above: both long sides, and the side over the first step.
     const t = RAIL.thickness;
-    const y = round(upper + RAIL.height / 2);
     const rails: Rect[] = alongX
       ? [{ x: rect.x, z: rect.z - t, width: rect.width, depth: t }, { x: rect.x, z: rect.z + rect.depth, width: rect.width, depth: t },
         { x: sign > 0 ? rect.x - t : rect.x + rect.width, z: rect.z - t, width: t, depth: rect.depth + 2 * t }]
@@ -211,19 +216,27 @@ export function withStairs(plan: FloorPlan, entities: readonly Entity[]): Entity
     // A side walled up to the storey above needs no rail there.
     const walled = flightSides(flight).filter((_, index) => sideModes(stairs, rooms, flight)[index] === 'wall').map(side => side.line);
     const kept = rails.filter((rail, index) => index > 1 || !walled.some(line => Math.abs((alongX ? (index ? rail.z : rail.z + rail.depth) : (index ? rail.x : rail.x + rail.width)) - line) < 1e-6));
+    // The gap between the ceiling under the storey above and its floor, seen from the stairs at the
+    // hole's edges: lined on its four sides, just outside the hole (greg 2026-12-12, closed like the cage).
+    const lining = upper - slabLow > 0.01
+      ? [{ x: rect.x - t, z: rect.z - t, width: rect.width + 2 * t, depth: t }, { x: rect.x - t, z: rect.z + rect.depth, width: rect.width + 2 * t, depth: t },
+        { x: rect.x - t, z: rect.z, width: t, depth: rect.depth }, { x: rect.x + rect.width, z: rect.z, width: t, depth: rect.depth }]
+      : [];
+    const boxes = [...kept.map(rail => ({ rect: rail, low: upper, high: upper + RAIL.height })), ...lining.map(item => ({ rect: item, low: slabLow, high: upper }))];
     // One entity for all of them, a box each (its colliders, drawn box by box): a level counts its
     // objects (Complexe is at its limit), not the boxes of one.
-    if (kept.length) {
-      const [x0, z0] = [Math.min(...kept.map(rail => rail.x)), Math.min(...kept.map(rail => rail.z))];
-      const [x1, z1] = [Math.max(...kept.map(rail => rail.x + rail.width)), Math.max(...kept.map(rail => rail.z + rail.depth))];
-      const [w, d] = [x1 - x0, z1 - z0];
+    if (boxes.length) {
+      const [x0, z0] = [Math.min(...boxes.map(box => box.rect.x)), Math.min(...boxes.map(box => box.rect.z))];
+      const [x1, z1] = [Math.max(...boxes.map(box => box.rect.x + box.rect.width)), Math.max(...boxes.map(box => box.rect.z + box.rect.depth))];
+      const [y0, y1] = [Math.min(...boxes.map(box => box.low)), Math.max(...boxes.map(box => box.high))];
+      const [w, d, hh] = [x1 - x0, z1 - z0, y1 - y0];
       const part = (value: number, from: number, length: number) => round((value - from) / length);
       all.push({
         id: `plan-stairs-${stairs.id}-garde-corps`, label: `Garde-corps · escalier ${stairs.id}`, structure: 'wall', solid: true, castShadow: false,
         // Panels like the ceilings, without shadow like them: the same batch of the static decor.
         color: '#7d868c', surface: { material: 'panels', tint: '#7d868c' },
-        position: [round(x0 + w / 2), y, round(z0 + d / 2)], size: [round(w), RAIL.height, round(d)],
-        colliders: kept.map(rail => ({ min: [part(rail.x, x0, w), 0, part(rail.z, z0, d)], max: [part(rail.x + rail.width, x0, w), 1, part(rail.z + rail.depth, z0, d)] })),
+        position: [round(x0 + w / 2), round(y0 + hh / 2), round(z0 + d / 2)], size: [round(w), round(hh), round(d)],
+        colliders: boxes.map(({ rect: box, low, high }) => ({ min: [part(box.x, x0, w), part(low, y0, hh), part(box.z, z0, d)], max: [part(box.x + box.width, x0, w), part(high, y0, hh), part(box.z + box.depth, z0, d)] })),
       } as Entity);
     }
   }

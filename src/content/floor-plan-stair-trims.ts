@@ -84,8 +84,9 @@ export function stairTrims(stairs: Stairs, flight: Flight, rooms: FloorPlan['roo
     const mode = modes[index]!;
     const name = index ? 'droite' : 'gauche';
     if (mode === 'rail') {
-      // Just outside the flight, rising with it.
-      const box = sideBox(flight, side.line, side.out * 0.005, side.out * (0.005 + TRIM.railDepth), a0, a1);
+      // Just inside the flight, rising with it: outside, its top ran through the slabs of the
+      // storey above and stopped short of it (greg 2026-12-12).
+      const box = sideBox(flight, side.line, -side.out * 0.005, -side.out * (0.005 + TRIM.railDepth), a0, a1);
       const [x, z] = centre(box);
       const height = round(rise + TRIM.rail + 0.04);
       entities.push({
