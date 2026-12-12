@@ -53,6 +53,9 @@ Il ne faut donc pas un nouveau moteur. Il faut **sortir ZIA du terminal** : la m
 | **Z-6 Réseau** | 0–3 barres ; mauvais réseau = lettres en retard, parasites, choix grisés, messages perdus | Z-3 | ~1 ko |
 | **Z-7 Humeur** | 5–6 humeurs, répliques génériques au hasard (graine), gestes spontanés selon l'humeur ; jamais pendant une énigme active | Z-3 | ~2 ko + textes |
 | **Z-8 (plus tard)** | appel visio, bizarreries, prise de contrôle de la vue première personne | Z-6 | à étudier |
+| **Z-9 Atelier ZIA** (fait) | pleine largeur sans vue 3D (bouton « Salle 3D ») ; trois colonnes : outils et bibliothèque à gauche, graphe au centre, réglages à droite ; « Lieux de ZIA » sur le plan 2D (réseau d'une pièce d'un clic, portée des haut-parleurs et écrans) | Z-6 | atelier seulement |
+| **Z-10** | blocs de réponses types dans le graphe (oui, non, énervée, boude, direction, humeur, formulaire de BIG Z), synonymes, combinables avec la logique de l'auteur (réponse 483) | Z-9 | à chiffrer |
+| **Z-11** | mémoire du joueur entre les parties (essais, causes : trou, batterie ; compteurs, score de fin) pour que ZIA s'adapte | Z-10 | à chiffrer |
 
 **Attend l'onglet Sons** : le bip de ZIA. Z-3 émet seulement un événement « ZIA parle », silencieux tant que l'onglet Sons n'existe pas.
 
