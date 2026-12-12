@@ -283,6 +283,7 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
   };
   restart.onclick = () => {
     if (!session) return;
+    session.endPlay('restart');
     const before = journey.checkpoint();
     let replacement: ReturnType<typeof startSession>;
     try {

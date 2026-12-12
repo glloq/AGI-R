@@ -11,6 +11,7 @@ import { inputName } from './wiring-graph';
 import { capabilityLabels, capabilityOpLabels } from './level-settings';
 import { actionText, quoted, releaseText } from './wiring-reading';
 import { ZIA_DIRECTIONS, ZIA_INTENTS, ZIA_MOODS, ZIA_NETWORK_WORDS, type ZiaIntent, type ZiaNetwork, type ZiaReply } from './zia';
+import { historyEndingWords, historyTermWords } from './player-history';
 
 /**
  * Reactions in words (docs/45 § 9): the sentence on top of a card, the choices of its lists,
@@ -165,6 +166,8 @@ export function terminalName(room: ReactionRoom, id: string) {
 }
 
 export function termText(room: ReactionRoom, term: Term): string {
+  if ('played' in term) return `le joueur compte ${comparisonWords[term.compare]} ${plainNumber(term.value)} ${historyTermWords[term.played]}`;
+  if ('lastEnding' in term) return `la partie précédente ${term.is ? 'a fini' : 'n’a pas fini'} : ${historyEndingWords[term.lastEnding]}`;
   if ('ziaMood' in term) return `ZIA ${term.is ? 'est' : 'n’est pas'} ${ZIA_MOODS[term.ziaMood].label}`;
   if ('clip' in term) return `${clipName(room, term.clip)} est ${term.is === 'running' ? 'en cours' : term.is === 'done' ? 'terminée' : 'au repos'}`;
   if ('entity' in term) {
