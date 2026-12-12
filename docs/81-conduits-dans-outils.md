@@ -97,6 +97,8 @@ schéma, règle docs/80) et du moteur.
 - **CD-3** : ouverture automatique — fait (`ducts[].hatchAuto`, volume d’approche d’1 m câblé au battant, réponse 385).
 - **CD-4** : trappe à clé ou disquette — fait (`ducts[].hatchKey`, lecteur `socket` jaune à côté
   du battant côté pièce, câblé à lui ; l'objet doit être une clé ou disquette de la salle).
+  Laissé de côté par greg (2026-12-12, 13 h 24) : le moteur le joue toujours, l'outil le grise
+  (« bientôt ») et ne le propose plus à un bout ; pas de trappe à clé dans Complexe.
 - **CD-5** : déplacer un conduit entier dans la vue (poignée centrale, `moveDuct`), changer son
   habillage depuis l'outil — fait (poignée verte au-dessus du milieu, habillage, hauteur et lumière
   du conduit choisi ; ses jumeaux téléportés suivent).
