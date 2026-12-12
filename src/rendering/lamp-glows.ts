@@ -130,6 +130,8 @@ export class LampGlows {
 
   dispose() {
     this.mesh.removeFromParent();
+    // The instance matrices are a buffer of the mesh itself, freed by its own dispose.
+    this.mesh.dispose();
     this.mesh.geometry.dispose();
     (this.mesh.material as T.Material).dispose();
   }
