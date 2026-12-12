@@ -21,6 +21,26 @@ const GAZE_STEP = 0.5;
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const step = (value: number) => Math.max(-1, Math.min(1, Math.round(value / GAZE_STEP) * GAZE_STEP)) || 0;
 
+/** Seconds each image of a slideshow stays by default (lot EC-1). */
+export const SLIDE_SECONDS = 3;
+
+/**
+ * What a flat screen of the kit shows (lot EC-1): its own image, its images in turn every few
+ * seconds, nothing; or, without `screen`, ZIA's face. A pure function of the entity, the robot's
+ * position and the time: a slideshow changes picture at whole steps of world time only.
+ */
+export function flatScreenView(entity: Pick<Entity, 'position' | 'size' | 'yaw' | 'angle' | 'mechanism' | 'model' | 'zia' | 'screen'>, robot: Vec3, seconds: number, rest: FaceId = 'neutral'): ScreenView {
+  const shown = entity.screen;
+  if (!shown) return ziaScreenView(entity, robot, seconds, rest);
+  const images = shown.images ?? [];
+  if (shown.show === 'off' || !images.length) return { mode: 'off' };
+  const index = shown.show === 'slides' ? Math.floor(seconds / (shown.seconds ?? SLIDE_SECONDS)) % images.length : 0;
+  return { mode: 'image', image: images[index]!, colour: shown.colour !== false };
+}
+
+/** A slideshow moves by itself: it is repainted when its picture changes, even far from the robot. */
+export const isSlideshow = (entity: Pick<Entity, 'screen'>) => entity.screen?.show === 'slides' && (entity.screen.images?.length ?? 0) > 1;
+
 /**
  * What a screen of the room shows of ZIA (lot Z-2, docs/72): her face at rest, blinking every few
  * seconds; friendlier when the robot comes near in front of it (`react`), her eyes following it

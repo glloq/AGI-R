@@ -273,7 +273,74 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   }
 
   /** ZIA on a screen of the kit (lot Z-2, docs/72): shown or not, her tint, her eyes, her reaction. */
-  function ziaSection(entity: Entity) {
+  /**
+   * A flat screen of the kit (lot EC-1, greg 2026-12-12): what it shows by itself — ZIA's face, a
+   * still image, a few images in turn (a short video), nothing — chosen in pictures; then whether
+   * ZIA may show on it, in which tint. Any flat screen may serve ZIA.
+   */
+  async function screenSection(entity: Entity) {
+    const { paintArtwork } = await import('../rendering/surfaces/artworks');
+    const section = el('section', { className: 'screen-section' }, el('h3', {}, 'Écran'));
+    section.dataset.screenSection = '';
+    const shown = entity.screen;
+    const mode = shown ? shown.show : entity.zia ? 'zia' : 'kit';
+    const refresh = () => {
+      const fresh = editor.document?.entities.find(item => item.id === entity.id);
+      if (fresh) void screenSection(fresh).then(next => section.replaceWith(next));
+    };
+    const save = (next: NonNullable<Entity['screen']> | undefined, zia?: boolean) => {
+      update(entity.id, item => {
+        const { screen: _screen, zia: _zia, ...rest } = item;
+        void _screen;
+        void _zia;
+        const keepZia = zia ?? Boolean(item.zia);
+        return { ...rest, ...(next ? { screen: next } : {}), ...(keepZia ? { zia: { tint: 'green', gaze: true, react: true, ...item.zia } } : {}) } as Entity;
+      });
+      refresh();
+    };
+    const choose = el('select', {});
+    choose.dataset.screenShow = '';
+    for (const [value, label] of [['zia', 'Le visage de ZIA'], ['image', 'Une image fixe'], ['slides', 'Une petite vidéo (images qui défilent)'], ['off', 'Rien : écran éteint'], ['kit', 'Le dessin du kit (décor)']] as const) choose.add(new Option(label, value));
+    choose.value = mode;
+    const images = shown?.images ?? [];
+    choose.onchange = () => {
+      const value = choose.value;
+      if (value === 'zia') return save(undefined, true);
+      if (value === 'kit') return save(undefined, false);
+      if (value === 'off') return save({ ...shown, show: 'off' });
+      save({ ...shown, show: value as 'image' | 'slides', images: images.length ? (value === 'image' ? images.slice(0, 1) : images) : ['landscape'] });
+    };
+    section.append(field('Ce que montre l’écran', choose));
+    if (shown && shown.show !== 'off') {
+      // The images: one for a still image; for a video, each click adds or removes one, in that order.
+      const grid = el('div', { className: 'settings-tiles screen-images' });
+      for (const value of artworkIds) {
+        const at = images.indexOf(value);
+        const button = el('button', { type: 'button', title: artworkNames[value] }, paintArtwork(value, [1.6, 1], 'none', 72), el('span', {}, shown.show === 'slides' && at >= 0 ? `${at + 1}. ${artworkNames[value]}` : artworkNames[value]));
+        button.dataset.screenImage = value;
+        button.setAttribute('aria-pressed', String(at >= 0));
+        button.onclick = () => {
+          if (shown.show === 'image') return save({ ...shown, images: [value] });
+          const next = at >= 0 ? images.filter(item => item !== value) : [...images, value].slice(0, 8);
+          if (next.length) save({ ...shown, images: next });
+        };
+        grid.append(button);
+      }
+      section.append(el('h4', {}, shown.show === 'slides' ? 'Images, dans l’ordre (8 au plus)' : 'Image'), grid);
+      if (shown.show === 'slides') {
+        section.append(rangeField('Chaque image reste', 0.5, 10, 0.5, shown.seconds ?? 3, value => `${String(value).replace('.', ',')} s`, seconds => save({ ...shown, seconds })));
+      }
+      section.append(checkbox('Couleurs d’origine (sinon dans la teinte de l’écran)', shown.colour !== false, on => {
+        const { colour: _colour, ...rest } = shown;
+        void _colour;
+        save(on ? rest : { ...rest, colour: false });
+      }));
+    }
+    section.append(ziaSection(entity, mode === 'zia'));
+    return section;
+  }
+
+  function ziaSection(entity: Entity, forced = false) {
     const section = el('section', { className: 'zia-section' }, el('h3', {}, 'ZIA'));
     section.dataset.ziaSection = '';
     const zia = entity.zia;
@@ -287,7 +354,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       const fresh = editor.document?.entities.find(item => item.id === entity.id);
       if (fresh && (patch === undefined || !entity.zia)) section.replaceWith(ziaSection(fresh));
     };
-    section.append(checkbox('ZIA peut s’afficher sur cet écran', zia !== undefined, on => set(on ? {} : undefined)));
+    // Lot EC-1: showing her face, the screen is hers; otherwise she may still come on it.
+    if (!forced) section.append(checkbox('ZIA peut s’afficher sur cet écran', zia !== undefined, on => set(on ? {} : undefined)));
     if (zia) {
       const tints = el('div', { className: 'zia-tints', role: 'group' });
       tints.setAttribute('aria-label', 'Teinte de l’écran');
@@ -1690,7 +1758,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       if (section) body.append(section);
       if (rewardable(entity)) body.append(rewardSection(room, entity));
       // A screen of the kit (lot Z-2): ZIA may show her face on it.
-      if (isZiaScreenModel(entity.model)) body.append(ziaSection(entity));
+      if (isZiaScreenModel(entity.model)) body.append(await screenSection(entity));
       if (mechanism && logicMechanisms.includes(mechanism.type)) body.append(backstageSection(entity));
       const driven = mechanism ? drivenLine(entity, mechanism) : undefined;
       if (driven) (section ?? body).append(driven);

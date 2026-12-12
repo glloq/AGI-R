@@ -97,15 +97,17 @@ test('rail : affiches et papiers, une affiche à titre ajoutée, les indices sig
   await page.screenshot({ path: test.info().outputPath('affiches.png') });
 });
 
-test('rail : écrans et machines, un écran à texte ajouté (CO-2)', async ({ page }) => {
+test('rail : écrans plats, un écran à texte ajouté (CO-2, EC-1)', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await openTestRoom(page, fixtureRoom('salles/haut-parleurs'), { atelier: 'construire' });
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
-  await left.getByRole('button', { name: 'Écrans et machines', exact: true }).click();
-  await expect(left.locator('[data-route-family]')).toHaveText('Écrans et machines');
+  await left.getByRole('button', { name: 'Écrans', exact: true }).click();
+  await expect(left.locator('[data-route-family]')).toHaveText('Écrans');
   const side = left.locator('[data-equipment-side]');
-  await expect(side.locator('[data-equipment-model]')).toHaveCount(10);
+  // Lot EC-1: flat screens only, no computer, console nor projector.
+  await expect(side.locator('[data-equipment-model]')).toHaveCount(6);
+  await expect(side.locator('[data-equipment-model="photo-projector"]')).toHaveCount(0);
   const before = await side.locator('[data-equipment-item]').count();
   await side.locator('[data-equipment-model="screen-text"]').click();
   await expect(side.locator('[data-equipment-item]')).toHaveCount(before + 1);
