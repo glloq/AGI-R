@@ -1254,6 +1254,11 @@ export const roomDocumentSchema = z.strictObject({
      * comes back by itself `back` seconds later; `signal`: it falls away while the object `on`
      * sends yes and comes back when it sends no. Played by the animation engine (`route-clips.ts`).
      */
+    /**
+     * Springboard (lot P-4, docs/73, greg answer 134): R-01 that lands or drives onto its top is
+     * thrown up `height` metres (0,5, 1 or 1,5 m in the sheet), whatever its own jump.
+     */
+    spring: z.optional(z.strictObject({ height: num(0.2, 2) })),
     trap: z.optional(z.strictObject({
       /** Lot P-3b (greg answer 216): `appear`, only there while the object `on` sends yes. */
       kind: z.enum(['collapse', 'signal', 'appear']),
@@ -1523,6 +1528,13 @@ export const roomDocumentSchema = z.strictObject({
       }
       const animated = room.animations?.clips.some(clip => clip.tracks.some(track => (track.type === 'keys' || track.type === 'behaviour') && track.property === 'motion.offset' && track.targets.includes(room.entities[index]!.id)));
       if (animated) context.addIssue({ code: 'custom', path: where, message: 'Cet objet est déjà déplacé par une animation : garder le trajet ou l’animation.' });
+    }
+    if (room.entities[index]!.spring) {
+      const where = ['entities', index, 'spring'];
+      if (!solid || mechanism || grippable || shape === 'ramp' || shape === 'stairs' || mount) {
+        context.addIssue({ code: 'custom', path: where, message: 'Seul un objet solide sans mécanisme, ni rampe, ni escalier, ni porté par un chariot, peut être un tremplin.' });
+      }
+      if (route || room.entities[index]!.trap) context.addIssue({ code: 'custom', path: where, message: 'Un tremplin ne bouge pas : ni plateforme mobile, ni piège.' });
     }
     const trap = room.entities[index]!.trap;
     if (trap) {

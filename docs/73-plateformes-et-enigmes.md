@@ -20,7 +20,7 @@ Déjà là : famille « Plateformes » (ascenseur, rampe, caillebotis, passerell
 | **P-1 Aide au saut** | Quand on pose ou déplace une plateforme : marques vert / orange / rouge sur les bords (atteignable à pied, en saut chargé, impossible), et une cote de hauteur et d'écart. Uniquement dans l'éditeur. | 0 |
 | **P-2 Plateforme mobile** | Carte « Plateforme mobile » : l'ascenseur reçoit un axe (`x`, `y`, `z`) ; on règle la fin du trajet en tirant une flèche bleue en 3D (comme les points des tracés). Modes : va-et-vient seul, sur signal, quand le robot monte dessus. | très faible (schéma v87) |
 | **P-3 Pièges simples** | Plancher qui s'effondre après N secondes sous le robot, plateforme qui disparaît sur signal, trou vers le noir (partagé avec PL-23 du fil Plan 2D). Chute → retour au dernier point de reprise. | faible |
-| **P-4 Ressort et toboggan** | Tremplin (saut forcé plus haut que le saut chargé), toboggan (rampe glissante : le robot ne peut pas remonter), tapis roulant posé au sol dans « Plateformes ». | faible |
+| **P-4 Ressort et toboggan** | Tremplin (saut forcé plus haut que le saut chargé), toboggan (rampe glissante : le robot ne peut pas remonter), tapis roulant posé au sol dans « Plateformes ». | faible ; fait (docs/status/2026-12-12-p-4.md) |
 | **P-5 Parcours en un clic** | Cartes d'assemblages : « escalier de plateformes », « pont mobile au-dessus d'un trou », « salle de sauts ». Pose un groupe déjà réglé, modifiable ensuite. | 0 (contenu) |
 
 **Reco** : P-1 d'abord (le plus utile pour « simple », coût nul), puis P-2, P-3, P-4, P-5. Adapter Complexe à chaque lot : une petite salle de parcours (crash test).

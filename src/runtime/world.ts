@@ -217,6 +217,9 @@ export class World {
   private readonly routeWaits = new Map<string, number>();
   /** Trap platforms (v97, lot P-3), and for each: fallen or not, and seconds R-01 stood on it or since it fell. */
   private readonly traps: Entity[];
+  /** Springboards (lot P-4): R-01 standing on one is thrown up; how many throws so far. */
+  private readonly springs: Entity[];
+  springThrows = 0;
   private readonly trapClocks = new Map<string, { down: boolean; seconds: number }>();
   /** Holes into the dark (v97, lot P-3): R-01 landing in one has fallen. */
   private readonly pits: Entity[];
@@ -511,6 +514,7 @@ export class World {
     const routes = routeClips(this.room);
     this.routes = this.room.entities.filter(entity => entity.route !== undefined && entity.route.mode !== 'cycle');
     this.traps = this.room.entities.filter(entity => entity.trap !== undefined);
+    this.springs = this.room.entities.filter(entity => entity.spring !== undefined);
     const animations = made || routes.length
       ? { clips: [...(this.room.animations?.clips ?? []), ...(made?.clips ?? []), ...routes], cameras: [...(this.room.animations?.cameras ?? []), ...(made?.cameras ?? [])] }
       : this.room.animations;
@@ -1942,6 +1946,22 @@ export class World {
     }
   }
 
+  /**
+   * A springboard (lot P-4, greg answer 134): R-01 standing on its top is thrown up its `height`,
+   * as a jump of that height (gravity does the rest; a ceiling stops it). It keeps the speed it
+   * drives at: driving on during the flight carries it forward, off the board.
+   */
+  private spring() {
+    if (this.fall !== 0) return;
+    const board = this.contact.entity;
+    const height = board?.spring?.height ?? this.springs.find(entity => this.ridesOn(entity))?.spring?.height;
+    if (height === undefined) return;
+    this.fall = Math.sqrt(2 * GRAVITY * height);
+    this.springThrows++;
+    this.moving = true;
+    this.changes++;
+  }
+
   /** R-01 landed in a hole into the dark (lot P-3): its centre over it, its tracks on its floor. */
   private inPit(pit: Entity) {
     const [x, y, z] = this.player;
@@ -2930,6 +2950,7 @@ export class World {
     const rise = this.player[1] - floor;
     const still = this.player[0] === startX && this.player[2] === startZ;
     this.riding = grounded && this.fall === 0 && still && Math.abs(rise) > 1e-6 ? Math.sign(rise) as 1 | -1 : 0;
+    if (this.springs.length) this.spring();
     if (this.teleports.length) this.teleport(startX, startZ);
     if (this.checkpoints.length) this.passCheckpoints();
     if (this.pits.length) {
