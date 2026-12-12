@@ -1,0 +1,24 @@
+# ADR 0157 — Neural Boot V77 : écran de démarrage et de passage de salle du jeu
+
+Date : 2026-12-12. Statut : intégré sur la branche `feature/neural-boot-v77`, **en attente de validation de greg** (pas de fusion sur main avant).
+
+## Contexte
+
+greg a validé le design du Neural Boot V77 (mini-monde Canvas 2D : la boule vole vers un cube de lumière) et demande qu'il remplace l'écran de chargement du jeu (docs/neural-boot-v77-integration.md). Contraintes : premier geste du joueur avant même le téléchargement de Three.js, aucune entrée dans le jeu tant que la salle n'est pas réellement prête, rien de plus lourd pour les vieux PC, apparence V77 inchangée.
+
+## Décisions
+
+1. **Un seul moteur, généré.** `src/loading/neural-boot/engine.js` est produit depuis la page de référence par `tools/neural-boot-extract.mjs` (remplacements exacts, racine fantôme, contrat renvoyé au lieu de `window.NeuralBoot`) ; jamais modifié à la main, vérifié par `tests/neural-boot.test.ts`.
+2. **Le boot d'abord.** `src/game.ts` ne contient que le boot (~25 ko gz) ; le moteur du jeu (`src/game-runtime.ts`) est importé après sa première image. La salle est construite et dessinée sous le boot mais **retenue** (`held`) : ni simulation ni entrée tant que le joueur n'est pas entré dans le cube, qui ne s'ouvre qu'à la première image réelle de la salle.
+3. **À chaque salle (q. 391).** Entrer dans une salle et « Recommencer la salle » ouvrent un nouveau Neural Boot (mode `new`, ou `over` pour une reprise) avec les réglages de la salle de destination ; la salle quittée est mise en pause aussitôt puis libérée. Échec de construction : le boot s'efface, le voyage revient en arrière, message dans la barre d'état. Le Player du Lab garde le passage direct.
+4. **Sans sauvegarde, toujours le cube (q. 390)** : une première visite entre par le cube ; avec une sauvegarde, l'accueil s'affiche par-dessus le mini-monde.
+5. **Transmissions internes gardées (q. 392)** dans le panneau Zindustries : le message de l'auteur (ou la mention V77), puis toutes les 6 s les messages de chargement du niveau puis ceux du jeu (ordre `levelSequence` de l'écran classique). Le « boot de lore » (partie spéciale) viendra plus tard.
+6. **Réglages par niveau** dans Réglages du niveau → Chargement (`settings.loading.boot`, champ optionnel, pas de montée de schéma) : couleurs de la lumière et de la boule, animation de la boule, rayons du cube, **titre dédié** (q. 394, sinon le titre de la salle) et message du panneau. Le premier niveau est copié dans le manifeste du paquet, lu avant tout le reste.
+7. `?boot=classique` garde l'ancien écran tant que greg n'a pas validé.
+
+## Conséquences
+
+- Poids : 440,4 ko pour le jeu (dont 25,3 avant la première image), sous la cible de 450 ko.
+- Temps jusqu'au premier geste divisé par 2 à 3 sur processeur bridé ; « prêt » inchangé ou meilleur (docs/status/2026-12-12-nb-1.md).
+- Entrer dans une salle demande maintenant le geste du cube (quelques secondes) : choix de greg, à revoir à l'usage.
+- Les tâches synchrones longues (construction de salle, shaders) figent encore le mini-monde 1 à 2,5 s.

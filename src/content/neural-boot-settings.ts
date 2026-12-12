@@ -28,5 +28,12 @@ export const neuralBootSettingsSchema = z.strictObject({
   effect: z.optional(z.enum(Object.keys(NEURAL_BOOT_EFFECTS) as [NeuralBootEffect, ...NeuralBootEffect[]])),
   /** Rays from the open cube. Absent: none. */
   rays: z.optional(z.boolean()),
+  /** The level's title in the mini-world (greg, q. 394: a field of its own). Absent: the room's title. */
+  title: z.optional(z.string().check(z.minLength(1), z.maxLength(60))),
+  /**
+   * First message of the Zindustries panel, before the internal transmissions (the level's
+   * loading texts, then the game's). Absent: the V77 notice (« En approchant… »).
+   */
+  text: z.optional(z.string().check(z.minLength(1), z.maxLength(160))),
 });
 export type NeuralBootSettings = z.infer<typeof neuralBootSettingsSchema>;

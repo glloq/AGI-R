@@ -3,7 +3,8 @@
 // docs/neural-boot-v77-integration.md § 3): public/demos/AGI-R_NeuralBoot_V77_runtime.html stays
 // the only source of the drawing, animations and sounds; src/loading/neural-boot/engine.js is
 // generated from it by a short list of exact, scoped replacements (DOM of a shadow root instead of
-// the document, config and hooks as arguments instead of globals, input pause, returned handle).
+// the document, config and hooks as arguments instead of globals, input pause, text of the Zindustries
+// panel (transmissions, answer 392), returned handle).
 // tests/neural-boot.test.ts regenerates it and fails if the committed file differs.
 //
 //   node tools/neural-boot-extract.mjs          writes src/loading/neural-boot/engine.js
@@ -50,7 +51,7 @@ export function extract(html) {
   replace("window.dispatchEvent(new CustomEvent('agi-neural-transfer',{detail:{mode}}))", 'if(!disposed)hooks.onTransfer?.(mode)', 'transfert');
   replace("const unlocked=()=>phase==='fly';", "let inputPaused=false;const unlocked=()=>phase==='fly'&&!inputPaused;", 'pause des entrées');
   replace('if(frameCount===1)firstMs=performance.now()-start;', 'if(frameCount===1){firstMs=performance.now()-start;hooks.onFirstFrame?.()}', 'première image');
-  replace('window.NeuralBoot={', 'const api={setInputPaused(value){if(disposed)return;inputPaused=!!value;clearInputs();drag=null;},', 'poignée');
+  replace('window.NeuralBoot={', 'const api={setInputPaused(value){if(disposed)return;inputPaused=!!value;clearInputs();drag=null;},setLoreText(value){if(disposed)return;loreText.textContent=String(value??\'\');},', 'poignée');
   const global = /window\.NeuralBoot|document\.getElementById|document\.body|document\.querySelector/.exec(code);
   if (global) throw new Error(`Un accès global au document reste dans le moteur extrait : ${code.slice(global.index - 20, global.index + 80)}`);
 

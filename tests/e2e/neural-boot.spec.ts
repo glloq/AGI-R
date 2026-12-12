@@ -88,3 +88,63 @@ test('?boot=classique garde l’ancien écran de démarrage et son accueil', asy
   await expect(page.locator('canvas[data-robot-model]')).not.toHaveAttribute('data-held', 'true');
   await expect(page.locator('#boot')).toBeHidden();
 });
+
+test('passer dans la salle suivante rouvre le mini-monde, avec le titre et le message de la salle (q. 391, 392, 394)', async ({ page }) => {
+  // The reference room's exit opened, R-01 placed beside it (behind the gate); the annex has its own boot settings.
+  const files = new Map<string, string>();
+  const patch = (id: string, room: Record<string, unknown>) => {
+    if (id === 'reference') {
+      room.spawn = [0, 0, -1.25];
+      room.entities = (room.entities as { id: string; mechanism?: Record<string, unknown> }[])
+        .map(entity => entity.id === 'annex-exit' ? { ...entity, mechanism: { ...entity.mechanism, locked: false } } : entity);
+    }
+    if (id === 'annex') {
+      const settings = (room.settings ?? {}) as Record<string, unknown>;
+      const loading = (settings.loading ?? { mode: 'mix', transmissions: [] }) as Record<string, unknown>;
+      room.settings = { ...settings, loading: { ...loading, boot: { title: 'Annexe de test', text: 'Message de l’annexe', orb: 'Bleu' } } };
+    }
+    return JSON.stringify(room);
+  };
+  await page.route('**/game/campaign.json', async route => {
+    const manifest = await (await route.fetch()).json() as { levels: { id: string; file: string; bytes: number }[] };
+    for (const level of manifest.levels) {
+      const response = await page.request.get(`game/${level.file}`);
+      const text = patch(level.id, await response.json());
+      files.set(level.file, text);
+      level.bytes = new TextEncoder().encode(text).length;
+    }
+    await route.fulfill({ json: manifest });
+  });
+  await page.route('**/game/levels/*.json', route => {
+    const file = `levels/${new URL(route.request().url()).pathname.split('/').pop()}`;
+    const text = files.get(file);
+    return text ? route.fulfill({ body: text, contentType: 'application/json' }) : route.continue();
+  });
+  await page.goto('./');
+  // The ball enters the cube.
+  await expect.poll(() => page.evaluate(() => Number(document.documentElement.dataset.neuralFirstFrame ?? 0))).toBeGreaterThan(0);
+  await page.locator('body').focus().catch(() => undefined);
+  await page.keyboard.down('KeyW');
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.neuralTransferAt ?? null), { timeout: 60_000 }).not.toBeNull();
+  await page.keyboard.up('KeyW');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-held', 'false');
+  await untilPlayable(page);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Atelier de référence');
+  // R-01 uses the open exit just ahead (E): a new boot covers the game, the annex is built behind it, held.
+  await canvas.focus();
+  await expect(canvas).toHaveAttribute('data-target', 'annex-exit', { timeout: 20_000 });
+  await page.keyboard.press('e');
+  await expect(page.locator('#neural-boot')).toBeAttached({ timeout: 20_000 });
+  const shown = () => page.evaluate(() => {
+    const root = document.querySelector('#neural-boot')?.shadowRoot;
+    return { title: root?.querySelector('#levelTitle')?.textContent ?? null, text: root?.querySelector('#loretext')?.textContent ?? null };
+  });
+  await expect.poll(shown).toEqual({ title: 'Annexe de test', text: 'Message de l’annexe' });
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/annexe/i, { timeout: 30_000 });
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-held', 'true');
+  // The player enters the cube: the annex starts, the boot is freed (one game canvas left).
+  await enterThroughBoot(page);
+  expect(await page.evaluate(() => document.querySelectorAll('canvas').length)).toBe(await page.locator('.stage canvas').count());
+  await expect(page.locator('[data-progress]')).toContainText('Salle 2/7');
+});

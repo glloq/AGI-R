@@ -1,4 +1,4 @@
-import { mountNeuralBoot, type NeuralBoot, type NeuralBootConfig } from './loading/neural-boot';
+import { bootConfig, mountNeuralBoot, type NeuralBoot, type NeuralBootConfig } from './loading/neural-boot';
 import type { FetchedFile } from './loading/game-package-fetch';
 
 /**
@@ -26,15 +26,8 @@ async function bootSettings(): Promise<NeuralBootConfig> {
   const file = await Promise.race([manifest, new Promise<undefined>(resolve => setTimeout(resolve, 300))]).catch(() => undefined);
   if (!file?.ok) return {};
   try {
-    // Checked by the engine itself (theme names, `#rrggbb`, list of effects); the runtime validates the manifest.
-    const boot = (JSON.parse(new TextDecoder().decode(file.bytes)) as { boot?: Record<string, unknown> }).boot ?? {};
-    const text = (value: unknown) => typeof value === 'string' ? value : undefined;
-    return {
-      ...(text(boot.light) ? { lightColor: text(boot.light) } : {}),
-      ...(text(boot.orb) ? { orbColor: text(boot.orb) } : {}),
-      ...(text(boot.effect) ? { orbFx: text(boot.effect) as NeuralBootConfig['orbFx'] } : {}),
-      ...(boot.rays === true ? { cubeRays: true } : {}),
-    };
+    // Checked by the engine itself; the runtime validates the manifest. The room's title comes later.
+    return bootConfig((JSON.parse(new TextDecoder().decode(file.bytes)) as { boot?: unknown }).boot);
   } catch {
     return {};
   }

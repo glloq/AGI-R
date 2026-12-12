@@ -68,6 +68,8 @@ export interface NeuralBootEngine {
   /** Pauses the ball and the camera (a menu is shown over the mini-world); the animation goes on. */
   setInputPaused(paused: boolean): void;
   setLoadStatus(status: NeuralBootLoadStatus): void;
+  /** The text of the Zindustries panel (the internal transmissions while the game loads). */
+  setLoreText(text: string): void;
   /** Once, while the ball flies: the cube opens. False otherwise. */
   authorizeStart(): boolean;
   getMetrics(): NeuralBootMetrics;

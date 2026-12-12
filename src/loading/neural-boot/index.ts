@@ -20,6 +20,8 @@ export interface NeuralBoot {
   /** A real loading step: shown as the log's current line, `progress` (0 to 1) from real milestones. */
   step(line: string, progress?: number): void;
   setLevelTitle(title: string): void;
+  /** The text of the Zindustries panel: the author's message, then the internal transmissions. */
+  setText(text: string): void;
   /**
    * A screen of the game shown over the mini-world (the home screen when a save exists): the ball
    * and camera wait meanwhile. `undefined` puts it back where it was.
@@ -32,6 +34,26 @@ export interface NeuralBoot {
   /** The load failed: the boot is removed without hand-over (the page shows the error). */
   fail(): void;
   metrics(): NeuralBootMetrics | undefined;
+}
+
+/**
+ * The author's settings of a level's boot (« Réglages du niveau », Chargement) in the engine's
+ * words. Checked by the engine itself (theme names, `#rrggbb`, effects): read from the manifest
+ * before any schema is loaded. `title` is the boot's own level title (greg, q. 394), the room's
+ * title otherwise; `text` the first message of the Zindustries panel.
+ */
+export function bootConfig(settings: unknown, roomTitle?: string): NeuralBootConfig {
+  const boot = (settings && typeof settings === 'object' ? settings : {}) as Record<string, unknown>;
+  const text = (value: unknown) => typeof value === 'string' && value.trim() ? value : undefined;
+  const levelTitle = text(boot.title) ?? text(roomTitle);
+  return {
+    ...(text(boot.light) ? { lightColor: text(boot.light) } : {}),
+    ...(text(boot.orb) ? { orbColor: text(boot.orb) } : {}),
+    ...(text(boot.effect) ? { orbFx: text(boot.effect) as NeuralBootConfig['orbFx'] } : {}),
+    ...(boot.rays === true ? { cubeRays: true } : {}),
+    ...(levelTitle ? { levelTitle } : {}),
+    ...(text(boot.text) ? { text: text(boot.text) } : {}),
+  };
 }
 
 /** Instants of the start (ms since navigation) on `<html>`: tools/boot-bench.mjs and the tests read them. */
@@ -130,6 +152,9 @@ export function mountNeuralBoot(host: HTMLElement, config: NeuralBootConfig, onT
     },
     setLevelTitle(title) {
       engine?.setLevelTitle(title);
+    },
+    setText(text) {
+      if (phase !== 'transferred') engine?.setLoreText(text);
     },
     over(screen) {
       if (parked && parked.screen !== screen) {

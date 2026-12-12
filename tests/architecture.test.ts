@@ -113,7 +113,9 @@ test('le jeu dessine son Neural Boot avant d’importer le moteur (lot NB)', () 
   expect(readFileSync('src/game.ts', 'utf8')).toContain("import('./game-runtime')");
   const runtime = staticClosure('src/game-runtime.ts');
   expect(runtime).toContain('apps/player.ts');
-  expect(runtime).not.toContain('loading/neural-boot/index.ts');
+  // The runtime opens a Neural Boot per room entered (q. 391): the very module of the boot, already
+  // downloaded with it, never a second copy (checked on the build by tools/bundle-budget.mjs).
+  expect(runtime).toContain('loading/neural-boot/index.ts');
 });
 
 test('les lots de décor du kit ne sont pas dans le premier téléchargement du jeu (ADR 0106)', () => {

@@ -17,7 +17,8 @@ Fait sur feature/neural-boot-v77 (compte rendu et mesures : docs/status/2026-12-
 - P3 (partie) : validations des niveaux fractionnées avec un tour de page entre deux, manifeste réutilisé, travaux optionnels (préchauffage des shaders, panneaux, Browser Protocol) reportés au transfert. Pas de chargement paresseux des salles (Journey inchangé).
 - P5 (partie) : `?boot=classique` garde l'ancien écran ; banc reproductible `tools/boot-bench.mjs` ; budget mesuré boot + moteur importé.
 - Réglages auteur (demande de greg) : couleurs, animation de la boule, rayons du cube dans Réglages du niveau → Chargement, `settings.loading.boot` copié dans le manifeste.
-Reste : P4 (transitions et redémarrage en mini-monde ou non, à décider), Firefox et vrai PC faible, comparaison au pixel automatisée.
+- NB-3 (réponses 390-395 de greg, ADR 0157, docs/status/2026-12-12-nb-3.md) : P4 fait, le mini-monde à chaque salle entrée et à « Recommencer la salle » (mode `over`) ; transmissions internes dans le panneau Zindustries ; titre et message du boot par niveau.
+Reste : Firefox et vrai PC faible, comparaison au pixel automatisée, la partie « lore » du boot (plus tard, q. 392).
 
 ## 1. Objectif et invariants
 

@@ -1,8 +1,9 @@
-import { reportBoot } from '../loading/browser';
+import { nextPaint, reportBoot } from '../loading/browser';
 import { RobotPhoto, type DiskRecord } from '../rendering/robot-photo';
 import { openCheckpointStore, readCheckpoint, readPhotoBlob, writeCheckpoint } from './checkpoint-store';
 import { photoBlobKey, type Checkpoint } from '../runtime/checkpoint';
 import { Journey, type ResumeResult } from '../runtime/journey';
+import type { Room } from '../content/room';
 import { kitAssetFor } from '../content/asset-kit';
 import { loadKitAssets } from '../rendering/kit/decor-lots';
 import { graphicsProfile, layout } from './layout';
@@ -50,6 +51,11 @@ export interface PlayerBoot {
   choosing(home: HTMLElement | undefined): void;
   /** Resolves when the player entered the cube: the room starts. */
   readonly handOver: Promise<void>;
+  /**
+   * A room entered (`new`) or restarted (`over`) opens a Neural Boot of its own (greg, q. 391):
+   * undefined when it cannot be shown (the room then opens directly, as in the Lab).
+   */
+  next?(kind: 'new' | 'over', room: Room): { readonly handOver: Promise<void>; fail(): void } | undefined;
 }
 
 /** The player of a campaign: game view, save, notebook, graphics profile (game and Lab). */
@@ -293,11 +299,67 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
   }
 
 
+  /** A room is being opened behind a Neural Boot: the robot cannot leave twice meanwhile. */
+  let opening = false;
+
+  /**
+   * Opens a room behind a new Neural Boot (lot NB, q. 391): the boot is drawn first, the room is
+   * built behind it, held (drawn, not simulated) until the player enters the cube. The room left
+   * is paused at once and freed once the new one exists. `undo` puts the journey back on failure.
+   */
+  async function throughBoot(kind: 'new' | 'over', world: NonNullable<ReturnType<Journey['enter']>>, undo: () => void, failure: string) {
+    if (!session) return false;
+    const gate = options.boot?.next?.(kind, world.room);
+    if (!gate) return false;
+    const left = session;
+    opening = true;
+    left.setPaused(true);
+    await nextPaint();
+    let replacement: ReturnType<typeof startSession>;
+    try {
+      replacement = startSession(stage, world, undefined, transition, photo, { ...sessionOptions, profile: profile.value, held: true });
+    } catch {
+      undo();
+      gate.fail();
+      left.setPaused(false);
+      opening = false;
+      stage.querySelector<HTMLElement>('[data-status]')!.textContent = failure;
+      return true;
+    }
+    left.dispose();
+    session = replacement;
+    opening = false;
+    const pack = activeKit();
+    if (pack) session.applyKitPack(pack);
+    dressModels();
+    session.setProfile(profile.value);
+    title.textContent = world.room.title;
+    describe();
+    save(true);
+    void gate.handOver.then(() => {
+      if (lifecycle.signal.aborted || session !== replacement) return;
+      replacement.release();
+      stage.querySelector('canvas')?.focus();
+    }, () => undefined);
+    return true;
+  }
+
   function transition(id: string) {
-    if (!session) return;
+    if (!session || opening) return;
     const previous = journey.active;
     const next = journey.enter(id);
     if (!next) return;
+    if (options.boot?.next) {
+      void throughBoot('new', next, () => { journey.active = previous; }, 'Impossible d’ouvrir la salle.').then(shown => {
+        if (!shown) openDirectly(next, previous);
+      });
+      return;
+    }
+    openDirectly(next, previous);
+  }
+
+  function openDirectly(next: NonNullable<ReturnType<Journey['enter']>>, previous: Journey['active']) {
+    if (!session) return;
     try {
       const replacement = startSession(stage, next, undefined, transition, photo, { ...sessionOptions, profile: profile.value });
       session.dispose();
@@ -323,9 +385,16 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
     const dressed = session;
     if (dressed) models.dress(dressed, dressed.world.room, () => session === dressed);
   };
-  restart.onclick = () => {
-    if (!session) return;
+  restart.onclick = async () => {
+    if (!session || opening) return;
     const before = journey.checkpoint();
+    // Behind the game's Neural Boot, in its recovery mode (q. 391); directly in the Lab.
+    if (options.boot?.next) {
+      const room = journey.restartActive();
+      if (await throughBoot('over', room, () => journey.restore(before), 'Impossible de recommencer la salle.')) return;
+      journey.restore(before);
+    }
+    if (!session) return;
     let replacement: ReturnType<typeof startSession>;
     try {
       replacement = startSession(stage, journey.restartActive(), undefined, transition, photo, { ...sessionOptions, profile: profile.value });

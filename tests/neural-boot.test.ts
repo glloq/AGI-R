@@ -2,7 +2,7 @@
 // is generated from the validated reference page, never edited by hand, and keeps its contract.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 // @ts-expect-error a plain ES module of the tools, without types
 import { extract, SOURCE, TARGET } from '../tools/neural-boot-extract.mjs';
 
@@ -30,7 +30,7 @@ test('le moteur extrait ne touche ni au document ni aux globales de la page', ()
   const css = /NEURAL_BOOT_CSS = `([\s\S]*?)`;/.exec(engine)![1]!;
   expect(css).not.toMatch(/(^|[},])\s*(html|body)\b/);
   // The contract of the prototype (§ 5) plus the pause of inputs.
-  for (const name of ['setLoadStatus', 'setLevelTitle', 'setFPS', 'setQuality', 'unlockAudio', 'runLoadSteps', 'authorizeStart', 'getMetrics', 'reset', 'dispose', 'setInputPaused']) {
+  for (const name of ['setLoadStatus', 'setLevelTitle', 'setFPS', 'setQuality', 'unlockAudio', 'runLoadSteps', 'authorizeStart', 'getMetrics', 'reset', 'dispose', 'setInputPaused', 'setLoreText']) {
     expect(engine).toContain(name);
   }
   // FPS 12/10/8 under load and its three resolutions are the reference's own.
@@ -52,4 +52,44 @@ test('les réglages du Neural Boot du premier niveau passent dans le manifeste d
   const { roomSchema } = await import('../src/content/room-migrations');
   const entry = rooms.find(room => room.id === manifest.entry)!;
   expect(roomSchema.safeParse({ ...entry, settings: { ...entry.settings, loading: { mode: 'mix', transmissions: [], boot: { light: 'rgb(1,2,3)' } } } }).success).toBe(false);
+});
+
+test('réglages d’un niveau vers le moteur : titre dédié (q. 394), sinon celui de la salle ; message du panneau', async () => {
+  const { bootConfig } = await import('../src/loading/neural-boot/index');
+  expect(bootConfig({ light: 'Bleu', orb: '#ff8800', effect: 'fireflies', rays: true, title: 'Puits 01', text: 'Bonjour R-01' }, 'Salle'))
+    .toEqual({ lightColor: 'Bleu', orbColor: '#ff8800', orbFx: 'fireflies', cubeRays: true, levelTitle: 'Puits 01', text: 'Bonjour R-01' });
+  expect(bootConfig(undefined, 'Atelier de référence')).toEqual({ levelTitle: 'Atelier de référence' });
+  expect(bootConfig({ title: '  ' }, undefined)).toEqual({});
+  // Title and message are bounded at the boundary (60 and 160 signs).
+  const { neuralBootSettingsSchema } = await import('../src/content/neural-boot-settings');
+  expect(neuralBootSettingsSchema.safeParse({ title: 'x'.repeat(61) }).success).toBe(false);
+  expect(neuralBootSettingsSchema.safeParse({ text: 'x'.repeat(161) }).success).toBe(false);
+  expect(neuralBootSettingsSchema.safeParse({ title: 'Puits 01', text: 'Bonjour' }).success).toBe(true);
+});
+
+test('transmissions internes du panneau Zindustries (q. 392) : premier message 6 s, puis ceux du niveau, puis ceux du jeu', async () => {
+  vi.useFakeTimers();
+  try {
+    vi.stubGlobal('document', { hidden: false });
+    const { rotateLore } = await import('../src/loading/neural-boot-lore');
+    const shown: string[] = [];
+    let alive = true;
+    const lore = rotateLore(text => shown.push(text), () => alive);
+    lore.level({ mode: 'mix', texts: ['Un', 'Deux'] });
+    vi.advanceTimersByTime(5999);
+    expect(shown).toEqual([]);
+    vi.advanceTimersByTime(1);
+    vi.advanceTimersByTime(6000);
+    expect(shown).toEqual(['Un', 'Deux']);
+    vi.advanceTimersByTime(6000);
+    expect(shown).toHaveLength(3);
+    expect(['Un', 'Deux']).not.toContain(shown[2]);
+    // The boot is gone: the rotation ends by itself.
+    alive = false;
+    vi.advanceTimersByTime(60_000);
+    expect(shown).toHaveLength(3);
+  } finally {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  }
 });

@@ -2,7 +2,8 @@ import './style.css';
 import { wireBootPage } from './loading/boot-page';
 import { fetchGamePackage, type FetchedFile } from './loading/game-package-fetch';
 import { loadFamilies, mountPlayer } from './apps/player';
-import type { NeuralBoot } from './loading/neural-boot';
+import { bootConfig, mountNeuralBoot, type NeuralBoot } from './loading/neural-boot';
+import { rotateLore, type LoreRotation } from './loading/neural-boot-lore';
 import type { BootUpdate } from './loading/browser';
 
 /**
@@ -15,7 +16,16 @@ import type { BootUpdate } from './loading/browser';
  * hand-over, the classic compact card shows the later loads (rooms, restart, WebGL restore).
  */
 export async function startGame(input: { base: URL; manifest?: Promise<FetchedFile>; boot?: NeuralBoot; onHandOver(take: () => void): void }) {
-  const { boot } = input;
+  /** The Neural Boot on screen: the start's, then one per room entered or restarted (greg, q. 391). */
+  let boot = input.boot;
+  let lore: LoreRotation | undefined;
+  const alive = (shown: NeuralBoot) => shown === boot && active();
+  /** The internal transmissions in the boot's Zindustries panel (q. 392). */
+  const narrate = (shown: NeuralBoot) => {
+    lore?.stop();
+    lore = rotateLore(text => shown.setText(text), () => alive(shown));
+  };
+  if (boot) narrate(boot);
   /** Real milestones of the start and their share of the progress bar (fixed weights, no timer). */
   const MILESTONES: Record<string, number> = {
     'Chargement de la campagne…': 0.1,
@@ -41,7 +51,7 @@ export async function startGame(input: { base: URL; manifest?: Promise<FetchedFi
     if (!boot || !active()) return false;
     if (update.state === 'loading') {
       boot.step(SHORT[update.text] ?? update.text.replace(/…/g, ''), progressOf(update.text));
-      if (update.level?.title) boot.setLevelTitle(update.level.title);
+      if (update.level) lore?.level(update.level);
       return true;
     }
     if (update.state === 'ready') {
@@ -65,13 +75,36 @@ export async function startGame(input: { base: URL; manifest?: Promise<FetchedFi
     // The families of mechanisms the visit uses (lot OP-1, docs/61), before its rooms are built.
     showBoot({ state: 'loading', text: 'Familles de mécanismes…' });
     await loadFamilies(rooms);
-    if (boot) {
+    const first = boot;
+    if (first) {
+      // The boot's own title (q. 394), the room's otherwise.
       const entry = rooms.find(room => (room as { id?: string }).id === manifest.campaign.entry) as { title?: string } | undefined;
-      if (entry?.title) boot.setLevelTitle(entry.title);
+      const title = manifest.boot?.title ?? entry?.title;
+      if (title) first.setLevelTitle(title);
     }
+    /**
+     * A room entered or restarted: a new Neural Boot over the game (its settings are the room's),
+     * the room is built behind it, held, and starts when the player enters the cube.
+     */
+    const next = (kind: 'new' | 'over', room: { title?: string; settings?: { loading?: { boot?: unknown } } }) => {
+      const host = document.createElement('div');
+      host.id = 'neural-boot';
+      document.body.append(host);
+      let enter = () => {};
+      const entered = new Promise<void>(resolve => { enter = resolve; });
+      const shown = mountNeuralBoot(host, { title: 'Zindustries', mode: kind, ...bootConfig(room.settings?.loading?.boot, room.title) }, () => enter());
+      if (!shown) {
+        host.remove();
+        return undefined;
+      }
+      boot = shown;
+      narrate(shown);
+      shown.step(kind === 'over' ? 'Restauration de la salle' : 'Ouverture de la salle', 0.7);
+      return { handOver: entered, fail: () => shown.fail() };
+    };
     mountPlayer(app, { rooms, manifest: manifest.campaign }, {}, {
       menus: true,
-      ...(boot ? { boot: { step: (line: string) => boot.step(line, progressOf(line)), choosing: (home: HTMLElement | undefined) => boot.over(home), handOver } } : {}),
+      ...(first ? { boot: { step: (line: string) => first.step(line, progressOf(line)), choosing: (home: HTMLElement | undefined) => first.over(home), handOver, next } } : {}),
     });
     // Without the Neural Boot, the home screen waits for the player: the boot screen gives way to it.
     if (!boot) showBoot({ state: 'ready' });

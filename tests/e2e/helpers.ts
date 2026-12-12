@@ -541,6 +541,8 @@ export function fixtureRoom(name: string): { title: string } & Record<string, un
  */
 export async function enterThroughBoot(page: Page) {
   await expect(page.locator('#neural-boot')).toBeAttached();
+  // A key pressed before the engine listens is never seen: wait for its first frame.
+  await expect.poll(() => page.evaluate(() => Number(document.documentElement.dataset.neuralFirstFrame ?? 0))).toBeGreaterThan(0);
   await page.locator('body').focus().catch(() => undefined);
   await page.keyboard.down('KeyW');
   try {

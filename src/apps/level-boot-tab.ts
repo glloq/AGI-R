@@ -1,4 +1,5 @@
 import { NEURAL_BOOT_EFFECTS, NEURAL_BOOT_THEMES, type NeuralBootEffect, type NeuralBootSettings } from '../content/neural-boot-settings';
+import type { LevelLoading } from '../loading/browser';
 import { button, el, field, hint } from './dom';
 
 /** A colour of the boot: one of the engine's themes, or « Personnalisée » with its own `#rrggbb`. */
@@ -25,7 +26,7 @@ function colorControl(label: string, value: string | undefined, change: (next: s
  * the light and of the ball, the ball's animation, rays of the open cube, and a full-screen preview
  * with the very engine of the game. `save` receives the settings without their defaults.
  */
-export function neuralBootControls(settings: NeuralBootSettings | undefined, save: (next: NeuralBootSettings | undefined) => void): Node[] {
+export function neuralBootControls(settings: NeuralBootSettings | undefined, save: (next: NeuralBootSettings | undefined) => void, level: { title?: string; loading?: LevelLoading } = {}): Node[] {
   const current: NeuralBootSettings = { ...settings };
   const commit = (patch: Partial<NeuralBootSettings>) => {
     const next: Record<string, unknown> = { ...current, ...patch };
@@ -39,11 +40,19 @@ export function neuralBootControls(settings: NeuralBootSettings | undefined, sav
   effect.onchange = () => commit({ effect: effect.value === 'sparks' ? undefined : effect.value as NeuralBootEffect });
   const rays = el('input', { type: 'checkbox', checked: current.rays === true });
   rays.onchange = () => commit({ rays: rays.checked || undefined });
-  const preview = button('Aperçu du Neural Boot', () => void previewBoot(current));
+  const title = el('input', { maxLength: 60, value: current.title ?? '', placeholder: level.title ?? '01 // INITIALISATION' });
+  title.dataset.field = 'boot-title';
+  title.onchange = () => commit({ title: title.value.trim() || undefined });
+  const message = el('textarea', { rows: 2, maxLength: 160, value: current.text ?? '', placeholder: 'En approchant, vous acceptez les conditions d’utilisation *' });
+  message.dataset.field = 'boot-text';
+  message.onchange = () => commit({ text: message.value.replace(/\s+/g, ' ').trim() || undefined });
+  const preview = button('Aperçu du Neural Boot', () => void previewBoot(current, level));
   preview.dataset.bootPreview = '';
   return [
     el('h3', {}, 'Neural Boot du jeu'),
-    hint('Le mini-monde que le joueur parcourt pendant le chargement du jeu, quand ce niveau ouvre la campagne. Présentation seulement : il ne retarde rien.'),
+    hint('Le mini-monde que le joueur parcourt pendant le chargement de ce niveau (démarrage du jeu, passage d’une salle à l’autre, « Recommencer la salle ») : il entre dans le cube pour jouer. Le panneau Zindustries montre le message ci-dessous, puis les messages de chargement du niveau et les transmissions du jeu, un toutes les 6 secondes.'),
+    field('Titre du niveau dans le boot (vide : titre de la salle)', title),
+    field('Message du panneau Zindustries (160 caractères)', message),
     colorControl('Lumière du cube', current.light, light => commit({ light })),
     colorControl('Boule', current.orb, orb => commit({ orb })),
     field('Animation de la boule', effect),
@@ -57,8 +66,8 @@ export function neuralBootControls(settings: NeuralBootSettings | undefined, sav
  * these settings. The cube opens after 3 s, as a quick level would; entering it, Échap or « Fermer
  * l'aperçu » ends the preview, and the boot is freed like in the game.
  */
-async function previewBoot(settings: NeuralBootSettings) {
-  const { mountNeuralBoot } = await import('../loading/neural-boot');
+async function previewBoot(settings: NeuralBootSettings, level: { title?: string; loading?: LevelLoading }) {
+  const [{ mountNeuralBoot, bootConfig }, { rotateLore }] = await Promise.all([import('../loading/neural-boot'), import('../loading/neural-boot-lore')]);
   const layer = el('dialog', { className: 'level-boot-preview' });
   layer.setAttribute('aria-label', 'Aperçu du Neural Boot');
   const host = el('div', { className: 'level-boot-preview-host' });
@@ -69,6 +78,7 @@ async function previewBoot(settings: NeuralBootSettings) {
   let timer = 0;
   const end = () => {
     window.clearTimeout(timer);
+    lore?.stop();
     boot?.fail();
     if (layer.open) layer.close();
     layer.remove();
@@ -78,15 +88,14 @@ async function previewBoot(settings: NeuralBootSettings) {
     event.preventDefault();
     end();
   });
-  const boot = mountNeuralBoot(host, {
-    title: 'Zindustries', levelTitle: 'Aperçu',
-    ...(settings.light ? { lightColor: settings.light } : {}), ...(settings.orb ? { orbColor: settings.orb } : {}),
-    ...(settings.effect ? { orbFx: settings.effect } : {}), ...(settings.rays ? { cubeRays: true } : {}),
-  }, () => window.setTimeout(end, 0));
+  let lore: ReturnType<typeof rotateLore> | undefined = undefined;
+  const boot = mountNeuralBoot(host, { title: 'Zindustries', ...bootConfig(settings, level.title ?? 'Aperçu') }, () => window.setTimeout(end, 0));
   if (!boot) {
     end();
     return;
   }
+  // The messages turn as in the game (a quick preview shows the first ones: « Fermer » leaves it).
+  lore = rotateLore(text => boot.setText(text), () => layer.isConnected, level.loading);
   close.slot = 'over';
   close.onclick = end;
   host.append(close);

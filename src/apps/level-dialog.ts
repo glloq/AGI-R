@@ -546,14 +546,16 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
       line.textContent = next();
     });
     return [
-      hint('Messages affichés pendant le chargement de ce niveau, dès son premier chargement : le premier aussitôt, puis un toutes les 6 secondes. Aucune attente n’est ajoutée : un chargement court n’en montre qu’un, brièvement. Un message de chargement ne doit donc jamais être indispensable.'),
+      hint('Messages affichés pendant le chargement de ce niveau, dès son premier chargement (dans le jeu : panneau Zindustries du Neural Boot, après son propre message) : le premier aussitôt, puis un toutes les 6 secondes. Aucune attente n’est ajoutée : un chargement court n’en montre qu’un, brièvement. Un message de chargement ne doit donc jamais être indispensable.'),
       el('div', { className: 'level-columns' },
         el('div', {},
           field('Étiquette (remplace « TRANSMISSION INTERNE · R-01 »)', title),
           field('Ordre', mode),
           field('Messages (un par ligne, 12 au plus, 160 caractères chacun)', texts)),
         el('div', {}, el('h3', {}, 'Aperçu'), card, el('div', { className: 'level-inline' }, step, restart))),
-      el('div', { className: 'level-boot' }, ...neuralBootControls(screen.boot, boot => save({ ...screen, boot }))),
+      el('div', { className: 'level-boot' }, ...neuralBootControls(screen.boot, boot => save({ ...screen, boot }), {
+        title: room.title, loading: { title: screen.title, mode: screen.mode, texts: screen.transmissions.map(item => item.text) },
+      })),
     ];
   }
 
