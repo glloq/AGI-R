@@ -55,11 +55,25 @@ test('capsule ouverte en façade : sortie en vue robot, tête repliée, puis R-0
   await page.keyboard.down('ArrowUp');
   await expect.poll(async () => (await position(page))[2]!, { timeout: 20_000 }).toBeGreaterThan(start[2]! + 1.1);
   await page.keyboard.up('ArrowUp');
-  // Out of the capsule: standing again, still through its eyes (CX-2, greg 2026-12-12: it raises its
-  // head in the robot view); « A » (KeyQ) gives the view behind R-01.
+  // Out of the capsule: standing again (« Se relever à la sortie », CX-2), the view of before
+  // (behind R-01) comes back.
   await expect(canvas).toHaveAttribute('data-robot-modes', 'compact tall:active');
-  await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
-  await canvas.focus();
-  await page.keyboard.press('KeyQ');
   await expect(canvas).toHaveAttribute('data-view-mode', 'orbit');
+});
+
+test('capsule ouverte en façade, « Se relever à la sortie » décoché : R-01 reste replié, vu par ses yeux (CX-2)', async ({ page }) => {
+  const room = fixtureRoom('salles/capsule') as { title: string; entities: { id: string; mechanism?: { opening?: string; standUp?: boolean } }[]; settings?: Record<string, unknown> };
+  const capsule = room.entities.find(item => item.id === 'capsule-depart')!.mechanism!;
+  capsule.opening = 'facade';
+  capsule.standUp = false;
+  room.settings = { ...room.settings, robotModes: { allowed: ['compact', 'tall'], start: 'tall' } };
+  await openTestRoom(page, room);
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
+  const start = await position(page);
+  await page.keyboard.down('ArrowUp');
+  await expect.poll(async () => (await position(page))[2]!, { timeout: 20_000 }).toBeGreaterThan(start[2]! + 1.1);
+  await page.keyboard.up('ArrowUp');
+  await expect(canvas).toHaveAttribute('data-robot-modes', 'compact:active tall');
+  await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
 });

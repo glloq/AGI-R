@@ -132,10 +132,27 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
       opening.onchange = () => {
         const level = latest();
         commit({ ...level, entities: level.entities.map(entity => (entity.id === current.id && isCapsule(entity) ? { ...entity, mechanism: { ...entity.mechanism, opening: opening.value as CapsuleMechanism['opening'] } } as Entity : entity)) });
+        host.refresh();
       };
+      // CX-2 (réponse 500): out of a front-opening capsule, R-01 stands up again or stays folded.
+      const standUp = el('input', { type: 'checkbox', checked: current.mechanism.standUp !== false });
+      standUp.dataset.robotCapsuleStandUp = '';
+      standUp.onchange = () => {
+        const level = latest();
+        commit({ ...level, entities: level.entities.map(entity => {
+          if (entity.id !== current.id || !isCapsule(entity)) return entity;
+          const mechanism = { ...entity.mechanism };
+          if (standUp.checked) delete mechanism.standUp; else mechanism.standUp = false;
+          return { ...entity, mechanism } as Entity;
+        }) });
+      };
+      const standUpField = el('label', { className: 'robot-capsule-stand-up' }, standUp, ' Se relever à la sortie');
+      standUpField.hidden = current.mechanism.opening !== 'facade';
       const choose = button('Choisir la capsule', () => host.select(current.id), 'Sélectionner la capsule dans la vue : la déplacer, la tourner (sa sortie), régler sa recharge');
       choose.dataset.robotChooseCapsule = '';
-      body.push(field('Ouverture', opening), choose,
+      body.push(field('Ouverture', opening), standUpField,
+        ...(current.mechanism.opening === 'facade' ? [hint('À la sortie, R-01 se relève dans son mode de départ s’il est autorisé (tank déplié) ; sinon, ou décoché, il reste replié, vu par ses yeux.')] : []),
+        choose,
         hint('La capsule fixe le départ : déplacez-la ou tournez-la pour changer l’endroit et la direction de sortie. Elle recharge aussi la batterie de R-01.'));
     } else {
       if (host.placeStart) {

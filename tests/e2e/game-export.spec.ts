@@ -42,10 +42,8 @@ test('carte Complexe exportée pour le jeu : fichier réduit, rouvert puis joué
   // Two seconds ahead: under load the call may arrive late, and the clock cannot be paused in its past.
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 2000));
   await page.clock.runFor(500);
-  // Out of the start capsule, in the outside view (KeyQ), where the status names what E reaches.
+  // Out of the start capsule R-01 stands up: the outside view, where the status names what E reaches.
   await goTo(page, 2.2, 4);
-  await page.keyboard.press('KeyQ');
-  await page.clock.runFor(300);
   await goTo(page, 8.3, 2.65);
   await faceTowards(page, 8.9, 2.65, 'Bouton de la salle rouge');
   await page.keyboard.press('e');

@@ -1107,9 +1107,9 @@ export function startSession(
     // hold the robot view; once none does, the view of before comes back.
     const hold = world.inDuct || ROBOT_MODES[world.body.mode].folded || world.capsuleView;
     if (hold && heldView === undefined) {
-      // Out of a front-opening start capsule R-01 keeps its eyes (CX-2): the player raises its head
-      // in the robot view; « A » gives the outside view back.
-      heldView = firstPerson || world.capsuleView;
+      // Out of a front-opening start capsule (CX-2, réponse 500): R-01 folded stays in its eyes (the
+      // folded head holds the view); once it stands up again, the view of before comes back.
+      heldView = firstPerson;
       setFirstPerson(true);
     } else if (!hold && heldView !== undefined) {
       const back = heldView;

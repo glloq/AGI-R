@@ -695,13 +695,14 @@ export class World {
     const wanted = this.body.mode;
     // A capsule that opens only at the front (ADR 0150): R-01 leaves it with its head folded
     // (compact) where the level allows that mode, or else looking down.
+    // Out of it, R-01 stands up again into the start mode unless the author keeps it folded (CX-2).
     if ((capsule.mechanism as CapsuleMechanism).opening === 'facade') {
       if (wanted !== 'compact' && this.robotModes.includes('compact')) {
         this.body.mode = 'compact';
         this.body.head = ROBOT_MODES.compact.neck.rest;
         this.body.aim = clampAimFor('compact', [0, -FOLDED_AIM.down, 0]);
         if (!this.collides(x, z, y)) {
-          this.capsuleMode = wanted;
+          if ((capsule.mechanism as CapsuleMechanism).standUp !== false) this.capsuleMode = wanted;
           return;
         }
         this.body.mode = wanted;

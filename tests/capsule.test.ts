@@ -256,3 +256,24 @@ test('capsule ouverte en façade sans réglage des modes : le compact existe par
   expect(world.body.mode).toBe('compact');
   expect(world.capsuleView).toBe(true);
 });
+
+test('capsule ouverte en façade, « Se relever à la sortie » décoché : R-01 reste replié, vu par ses yeux (CX-2, réponse 500)', () => {
+  const room = facadeStart({ allowed: ['compact', 'tall'], start: 'tall' });
+  const start = room.entities.find(item => item.id === 'capsule-depart')!;
+  if (start.mechanism?.type === 'capsule') start.mechanism.standUp = false;
+  const world = new World(roomSchema.parse(room));
+  world.apply({ type: 'capsule-start' });
+  tick(world, 60);
+  tick(world, 75, 1);
+  expect(insideCapsule(entity('capsule-depart'), world.player, 0.25)).toBe(false);
+  expect(world.body.mode).toBe('compact');
+});
+
+test('capsule ouverte en façade, tank déplié interdit : R-01 reste replié (CX-2, réponse 500)', () => {
+  const world = new World(facadeStart({ allowed: ['compact'], start: 'compact' }));
+  world.apply({ type: 'capsule-start' });
+  tick(world, 60);
+  tick(world, 75, 1);
+  expect(insideCapsule(entity('capsule-depart'), world.player, 0.25)).toBe(false);
+  expect(world.body.mode).toBe('compact');
+});
