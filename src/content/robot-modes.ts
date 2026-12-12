@@ -10,6 +10,9 @@ import * as z from 'zod/mini';
  * - `tall`: the tank with its neck up, the robot as it was before the modes (default).
  * - `humanoid`: standing up, the eyes at table height.
  */
+/** Folded in « Tank compact », R-01 spends half of every battery cost by default (greg, 2026-12-12). */
+export const COMPACT_BATTERY_FACTOR = 0.5;
+
 export const robotModeIds = ['compact', 'tall', 'humanoid'] as const;
 export type RobotModeId = typeof robotModeIds[number];
 
