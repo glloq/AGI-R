@@ -30,7 +30,7 @@ export const SLAB = 0.15;
 export const EXTERIOR: Finish = { material: 'concrete', tint: '#8a9399' };
 /**
  * Structure entities a storey of a plan may generate (greg, answer 320 of 2026-12-11: 110 → 150,
- * the room's limit having grown from 250 to 280 entities); the content fits in what is left.
+ * the room's limit having grown from 250 to 280 entities, 500 since 2026-12-12); the content fits in what is left.
  */
 export const MAX_STRUCTURE = 150;
 
