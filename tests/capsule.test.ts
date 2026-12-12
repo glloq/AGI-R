@@ -27,7 +27,8 @@ test('repère de la capsule : aller-retour monde ↔ modèle, quart de tour, cap
   const exit = capsuleToWorld(station, [0, 0, 1]);
   expect(exit[0]).toBeGreaterThan(station.position[0]);
   expect(exit[2]).toBeCloseTo(station.position[2], 9);
-  expect(capsuleExitHeading(station)).toBeCloseTo(Math.PI / 2, 9);
+  // Heading −π/2 drives towards +X (the world's convention: 0 towards −Z, `atan2(−x, −z)`).
+  expect(capsuleExitHeading(station)).toBeCloseTo(-Math.PI / 2, 9);
   expect(capsuleExitHeading(entity('capsule-depart'))).toBeCloseTo(Math.PI, 9);
 });
 

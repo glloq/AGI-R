@@ -42,12 +42,12 @@ test('vue 3D : plafonds, murs de dos, pièce seule, caméra libre et éclairage 
   const room = aids.getByRole('button', { name: 'Pièce seule' });
   await room.click();
   await expect(room).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('[data-edit-message]')).toContainText('Pièce seule : « Chaufferie »');
+  await expect(page.locator('[data-edit-message]')).toContainText('Pièce seule : « Salle rouge »');
   const alone = Number(await canvas.getAttribute('data-edit-hidden'));
   expect(alone).toBeGreaterThan(10);
   await selectEntity(page, 'terminal');
   await expect(page.locator('[data-edit-message]')).toContainText('Pièce seule : « ');
-  await expect(page.locator('[data-edit-message]')).not.toContainText('« Chaufferie »');
+  await expect(page.locator('[data-edit-message]')).not.toContainText('« Salle rouge »');
   await room.click();
   await expect(room).toHaveAttribute('aria-pressed', 'false');
   await expect(canvas).toHaveAttribute('data-edit-hidden', '0');

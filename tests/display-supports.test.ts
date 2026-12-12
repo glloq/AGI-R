@@ -30,7 +30,7 @@ test('AF-5 : l’image d’un pupitre, d’un kakemono ou d’une affiche suspen
 test('AF-6 : un tableau sans texte va dans l’atlas, fond, remplissage et partie montrée passent le schéma', async () => {
   const { atlasPoster } = await import('../src/content/static-entity');
   const { roomSchema } = await import('../src/content/room-migrations');
-  const { complexeRoom } = await import('../src/content/maps/complexe');
+  const { complexeRoom } = await import('./fixtures/maps/complexe-v1');
   const room = { entities: [] } as unknown as Parameters<typeof createPiece>[0];
   const slate = createPiece(room, 'board-slate');
   expect(atlasPoster(slate)).toBe(true);
