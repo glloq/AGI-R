@@ -106,6 +106,7 @@ export const entityFieldsMarkup = `
       <div class="text-plate"><label class="inline"><input data-text-plate type="checkbox"> Plaque de fond</label> <input data-text-background type="color" aria-label="Couleur de la plaque" value="#1f3b57"></div>
     </div>
     <label data-decal-symbol-label>Symbole <select data-decal-symbol></select></label>
+    <label data-decal-sign-plate-label title="Une plaque de couleur derrière le symbole, ou transparent">Plaque du symbole <select data-decal-sign-plate><option value="">Aucune (transparent)</option><option value="#1e8a4c">Verte (évacuation, secours)</option><option value="#1f5fae">Bleue (obligation, information)</option><option value="#c62828">Rouge (incendie)</option><option value="#f2c230">Jaune (danger)</option><option value="#f4f6f6">Blanche</option></select></label>
     <label data-decal-texture-label>Image <select data-decal-texture></select></label>
     <label>Côté affiché <select data-decal-facing></select></label>
   </fieldset>
