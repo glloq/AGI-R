@@ -1,0 +1,78 @@
+import { artworkIds } from '../../content/surface-materials';
+import type { Step } from '../../content/reactions';
+import { ZIA_DIRECTIONS, ZIA_LIMITS, ZIA_MOODS, ZIA_NETWORK_WORDS, ziaDirections, ziaMoods, ziaReplyChoices, type ZiaNetwork } from '../../content/zia';
+import { button, el, select, textField } from './reaction-dom';
+import type { FieldsContext } from './reaction-step-fields';
+
+type ZiaStep = Extract<Step, { do: 'zia' }>;
+
+/** Names of the pictures of the game ZIA may send (lot Z-6): painted on demand, no file. */
+const PICTURE_WORDS: Readonly<Record<(typeof artworkIds)[number], string>> = {
+  landscape: 'paysage', abstract: 'image abstraite', portrait: 'portrait', city: 'ville', blueprint: 'plan technique', chart: 'graphique',
+  map: 'carte', 'safety-poster': 'affiche de sécurité', 'robot-poster': 'affiche de robot', 'team-photo': 'photo d’équipe',
+  'machine-photo': 'photo de machine', diagram: 'schéma',
+};
+
+const toId = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').replace(/^(?![a-z])/, 'r-').slice(0, 63) || 'reponse';
+
+function without<T extends object>(item: T, ...fields: (keyof T)[]): T {
+  const copy = { ...item };
+  for (const field of fields) delete copy[field];
+  return copy;
+}
+
+/**
+ * The fields of « ZIA écrit » and « Réseau de ZIA » in « Automatiser » (lots Z-3 to Z-7): her
+ * words (written, or a line of an intent), her mood, a picture, and up to four answers, each the
+ * message it sends to the reactions (« Quand « … » est envoyé »).
+ */
+export function ziaFields(context: FieldsContext, step: Step): { inline: (Node | string)[]; below: (Node | string)[] } | undefined {
+  const { key, put } = context;
+  const inline: (Node | string)[] = [];
+  const below: (Node | string)[] = [];
+  if (step.do === 'zia-network') {
+    inline.push(select(`${key}.value`, [['rooms', 'celui de chaque pièce'], ...([3, 2, 1, 0] as const).map(value => [String(value), `${ZIA_NETWORK_WORDS[value]} partout`] as const)],
+      String(step.value), value => put({ ...step, value: value === 'rooms' ? 'rooms' : Number(value) as ZiaNetwork }), 'Réseau de ZIA'));
+    return { inline, below };
+  }
+  if (step.do !== 'zia') return undefined;
+  const words = step.text !== undefined ? 'text' : step.say ? 'say' : 'none';
+  inline.push(select(`${key}.words`, [['text', 'écrit'], ['say', 'dit une réplique type'], ['none', '(rien : change d’humeur)']], words, value => {
+    const rest = without(step, 'text', 'say', 'direction');
+    put(value === 'text' ? { ...rest, text: 'Bonjour R-01 !' } : value === 'say' ? { ...rest, say: 'hello' } : rest);
+  }, 'Ce que dit ZIA'));
+  if (words === 'text') inline.push(textField(`${key}.text`, step.text ?? '', text => put(text ? { ...step, text } : without(step, 'text')), { label: 'Message de ZIA', max: 200 }));
+  if (words === 'say') {
+    inline.push(select(`${key}.say`, ziaReplyChoices(context.room.ziaReplies), step.say ?? 'hello', value => put(value === 'direction' ? { ...step, say: value, direction: step.direction ?? 'ahead' } : without({ ...step, say: value }, 'direction')), 'Réplique type'));
+    if (step.say === 'direction') inline.push(select(`${key}.direction`, ziaDirections.map(way => [way, `${ZIA_DIRECTIONS[way].symbol} ${ZIA_DIRECTIONS[way].words}`] as const), step.direction ?? 'ahead', value => put({ ...step, direction: value as ZiaStep['direction'] }), 'Direction montrée'));
+  }
+  const mood = select(`${key}.mood`, [['', 'humeur inchangée'], ...ziaMoods.map(item => [item, ZIA_MOODS[item].label] as const)], step.mood ?? '',
+    value => put(value ? { ...step, mood: value as ZiaStep['mood'] } : without(step, 'mood')), 'Humeur de ZIA');
+  const picture = select(`${key}.image`, [['', 'sans image'], ...artworkIds.map(item => [item, PICTURE_WORDS[item]] as const)], step.image ?? '',
+    value => put(value ? { ...step, image: value as ZiaStep['image'] } : without(step, 'image')), 'Image envoyée');
+  below.push(el('div', { class: 'rx-row rx-sub' }, 'Humeur ', mood, ' · image ', picture));
+  // The answers: a label shown on the phone, the message it sends.
+  const choices = step.choices ?? [];
+  choices.forEach((choice, index) => {
+    const label = textField(`${key}.choice.${index}`, choice.label, text => {
+      if (!text) return;
+      const next = choices.map((item, at) => (at === index ? { label: text, send: item.send === toId(item.label) ? toId(text) : item.send } : item));
+      put({ ...step, choices: next });
+    }, { label: `Réponse ${index + 1}`, max: 40 });
+    const send = textField(`${key}.send.${index}`, choice.send, text => { if (text) put({ ...step, choices: choices.map((item, at) => (at === index ? { ...item, send: toId(text) } : item)) }); },
+      { label: `Message envoyé par la réponse ${index + 1}`, list: 'rx-messages', max: 60 });
+    const remove = button('✕', { class: 'rx-icon-button', 'aria-label': `Retirer la réponse ${index + 1}`, title: 'Retirer cette réponse' }, () => {
+      const rest = choices.filter((_, at) => at !== index);
+      put(rest.length ? { ...step, choices: rest } : without(step, 'choices'));
+    });
+    below.push(el('div', { class: 'rx-row rx-sub', 'data-zia-choice': String(index) }, `Réponse ${index + 1} `, label, ' envoie ', send, remove));
+  });
+  if (choices.length < ZIA_LIMITS.choices) {
+    below.push(el('div', { class: 'rx-row rx-sub' }, button('＋ Réponse', { 'data-key': `${key}.add-choice`, title: 'Le joueur choisit une réponse sur le téléphone (réseau bon ou moyen) : elle envoie un message aux réactions' }, () => {
+      const label = ['Oui', 'Non', 'Peut-être', 'Plus tard'][choices.length] ?? 'Réponse';
+      put({ ...step, choices: [...choices, { label, send: toId(`zia-${label}`) }] });
+    })));
+  }
+  if (choices.length) below.push(el('p', { class: 'rx-note', text: 'Les réponses se choisissent sur le téléphone (touche C), avec un réseau bon ou moyen. Sans réseau, la question attend.' }));
+  return { inline, below };
+}

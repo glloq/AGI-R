@@ -1,0 +1,181 @@
+import type { Entity, FloorPlan } from '../content/room';
+import type { Step } from '../content/reactions';
+import { inRoom } from '../content/room-rects';
+import { ZIA_ANSWER_NETWORK, ZIA_LIMITS, ZIA_NETWORK_DEFAULT, type ZiaMood, type ZiaNetwork, type ZiaReply } from '../content/zia';
+import { ziaSays } from '../content/zia-lines';
+
+type Vec3 = readonly [number, number, number];
+type ZiaStep = Extract<Step, { do: 'zia' }>;
+
+/**
+ * ZIA in the world (lots Z-3 to Z-7, docs/72 § 7): what she said, her mood, her network. Pure
+ * simulation state, deterministic and saved with the world; the session decides how it shows (her
+ * notification, the phone, a bubble by a speaker).
+ *
+ * Where R-01 has her network (1 to 3), a message goes to her notification (`via: 'network'`).
+ * Without it, she speaks through the nearest speaker of the room within `SPEAKER_REACH`
+ * (`via: 'speaker'`), shown in the 3D view without any answer; with no speaker either, the
+ * message waits and comes once the network is back.
+ */
+
+/** How far a speaker carries her voice when the network is cut (m, same room). */
+export const SPEAKER_REACH = 8;
+
+export interface ZiaPost {
+  /** Order of the message in the level, from 1; draws her generic line too. */
+  readonly seq: number;
+  /** Simulation time it arrived (s). */
+  readonly at: number;
+  /** Her words: the author's text, or the line drawn from a meaning (`say`, Z-7/Z-10). */
+  readonly text?: string | undefined;
+  /** A direction she shows (Z-10): a big symbol beside her words. */
+  readonly symbol?: string | undefined;
+  readonly mood?: ZiaMood | undefined;
+  readonly choices?: ZiaStep['choices'];
+  readonly image?: ZiaStep['image'];
+  readonly via: 'network' | 'speaker';
+  /** The speaker that said it (`via: 'speaker'`). */
+  readonly speaker?: string | undefined;
+  /** The answer picked (index of `choices`). */
+  answered?: number | undefined;
+}
+
+export interface ZiaState {
+  seq: number;
+  mood: ZiaMood;
+  override?: ZiaNetwork | undefined;
+  posts: ZiaPost[];
+  pending: Omit<ZiaPost, 'via' | 'at' | 'speaker'>[];
+}
+
+type PlanRooms = Pick<FloorPlan, 'rooms' | 'height'>;
+
+/** Floor heights of the storeys of a plan, roughly as the plan builds them (enough to tell R-01's storey). */
+function storeyFloors(plan: PlanRooms) {
+  const floors = [0];
+  for (let storey = 1; storey < 3; storey++) {
+    const below = plan.rooms.filter(room => (room.storey ?? 0) === storey - 1);
+    floors.push(floors[storey - 1]! + Math.max(plan.height, ...below.map(room => (room.height ?? plan.height) + (room.raise ?? 0))) + 0.2);
+  }
+  return floors;
+}
+
+/** Whether a level uses ZIA in play: a « ZIA écrit » action, or a room with a network setting. */
+export function levelUsesZia(room: { readonly floorPlan?: PlanRooms | undefined; readonly reactions?: readonly { readonly do: readonly Step[] }[] | undefined }) {
+  const has = (steps: readonly Step[]): boolean => steps.some(step => step.do === 'zia' || step.do === 'zia-network'
+    || (step.do === 'repeat' && has(step.steps)) || (step.do === 'if' && (has(step.then) || has(step.else ?? []))));
+  return (room.floorPlan?.rooms.some(item => item.ziaNetwork !== undefined) ?? false) || (room.reactions?.some(reaction => has(reaction.do)) ?? false);
+}
+
+export class Zia {
+  state: ZiaState = { seq: 0, mood: 'neutral', posts: [], pending: [] };
+  private readonly floors: number[];
+  private readonly speakers: readonly Pick<Entity, 'id' | 'position'>[];
+
+  constructor(private readonly plan: PlanRooms | undefined, entities: readonly Entity[], private readonly replies?: readonly ZiaReply[]) {
+    this.floors = plan ? storeyFloors(plan) : [0];
+    this.speakers = entities.filter(entity => entity.mechanism?.type === 'speaker' && !entity.soundDecor);
+  }
+
+  /** The room of the plan R-01 stands in, storeys told apart. */
+  private roomAt(robot: Vec3) {
+    const plan = this.plan;
+    if (!plan) return undefined;
+    let best: PlanRooms['rooms'][number] | undefined;
+    for (const room of plan.rooms) {
+      const storey = room.storey ?? 0;
+      if (robot[1] < this.floors[storey]! - 0.5 || !inRoom(room, robot[0], robot[2])) continue;
+      if (!best || storey > (best.storey ?? 0)) best = room;
+    }
+    return best;
+  }
+
+  /** Her network where R-01 stands: the logic's, else the room's, else good. */
+  network(robot: Vec3): ZiaNetwork {
+    if (this.state.override !== undefined) return this.state.override;
+    return (this.roomAt(robot)?.ziaNetwork ?? ZIA_NETWORK_DEFAULT) as ZiaNetwork;
+  }
+
+  /** The speaker that carries her voice to R-01 without network: the nearest of its room, `SPEAKER_REACH` at most. */
+  speakerFor(robot: Vec3) {
+    const here = this.roomAt(robot);
+    let best: string | undefined;
+    let nearest = SPEAKER_REACH;
+    for (const speaker of this.speakers) {
+      const [x, y, z] = speaker.position;
+      if (Math.abs(y - robot[1]) > 3.5) continue;
+      if (here && !inRoom(here, x, z)) continue;
+      const distance = Math.hypot(x - robot[0], z - robot[2]);
+      if (distance <= nearest) {
+        nearest = distance;
+        best = speaker.id;
+      }
+    }
+    return best;
+  }
+
+  /** « ZIA écrit »: a message (or only a mood) arrives where R-01 stands. Returns whether anything shows. */
+  post(step: ZiaStep, time: number, robot: Vec3) {
+    const seq = this.state.seq + 1;
+    const said = !step.text && step.say ? ziaSays(step.say, step.mood ?? this.state.mood, seq, this.replies, step.direction) : undefined;
+    const mood = step.mood ?? said?.mood;
+    if (mood) this.state.mood = mood;
+    const words = step.text ?? said?.text;
+    if (!words) return false;
+    this.state.seq = seq;
+    const message = {
+      seq, text: words, ...(said?.symbol ? { symbol: said.symbol } : {}), ...(mood ? { mood } : {}),
+      ...(step.choices ? { choices: step.choices } : {}), ...(step.image ? { image: step.image } : {}),
+    };
+    if (this.network(robot) > 0) return this.keep({ ...message, at: time, via: 'network' });
+    const speaker = this.speakerFor(robot);
+    // A question needs her network: without it, it waits (the speaker only says plain words).
+    if (speaker && !step.choices) return this.keep({ ...message, at: time, via: 'speaker', speaker });
+    this.state.pending.push(message);
+    if (this.state.pending.length > ZIA_LIMITS.pending) this.state.pending.shift();
+    return false;
+  }
+
+  private keep(post: ZiaPost) {
+    this.state.posts.push(post);
+    if (this.state.posts.length > ZIA_LIMITS.history) this.state.posts.shift();
+    return true;
+  }
+
+  /** Each tick while messages wait: they come once R-01 has her network. Returns whether one came. */
+  deliver(time: number, robot: Vec3) {
+    if (!this.state.pending.length || this.network(robot) === 0) return false;
+    for (const message of this.state.pending.splice(0)) this.keep({ ...message, at: time, via: 'network' });
+    return true;
+  }
+
+  /** The logic sets her network everywhere, or gives each room its own back. */
+  setNetwork(value: ZiaNetwork | 'rooms') {
+    if (value === 'rooms') delete this.state.override;
+    else this.state.override = value;
+  }
+
+  /**
+   * The player answers message `seq` with its choice `index`: refused without a good enough network
+   * (`ZIA_ANSWER_NETWORK`), on a message already answered or come through a speaker. Returns the
+   * message the answer sends to the reactions.
+   */
+  answer(seq: number, index: number, robot: Vec3) {
+    if (this.network(robot) < ZIA_ANSWER_NETWORK) return undefined;
+    const post = this.state.posts.find(item => item.seq === seq);
+    const choice = post?.via === 'network' && post.answered === undefined ? post.choices?.[index] : undefined;
+    if (!post || !choice) return undefined;
+    post.answered = index;
+    return choice.send;
+  }
+
+  snapshot(): ZiaState | undefined {
+    const state = this.state;
+    if (!state.seq && state.mood === 'neutral' && state.override === undefined && !state.pending.length) return undefined;
+    return { ...state, posts: state.posts.map(post => ({ ...post })), pending: state.pending.map(item => ({ ...item })) };
+  }
+
+  restore(state: ZiaState | undefined) {
+    this.state = state ? { ...state, posts: state.posts.map(post => ({ ...post })), pending: state.pending.map(item => ({ ...item })) } : { seq: 0, mood: 'neutral', posts: [], pending: [] };
+  }
+}

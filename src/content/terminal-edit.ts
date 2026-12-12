@@ -194,6 +194,7 @@ export function blankNode(dialogue: Dialogue, type: NodeType, program?: Pick<Ter
     case 'set-var': return { id, type, var: variable?.id ?? 'variable', value: variable ? variableStart(variable) : true };
     case 'mode': return { id, type, mode: 'command' };
     case 'call': return { id, type, dialogue: program?.dialogues.find(item => item.id !== dialogue.id)?.id ?? program?.dialogues[0]?.id ?? 'dialogue' };
+    case 'zia': return { id, type, say: 'yes' };
     case 'return': return { id, type };
     case 'end': return { id, type };
   }

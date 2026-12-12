@@ -134,7 +134,7 @@ describe('formulaires de la page « Terminaux » : catalogue des parties', () =>
     expect(setPartField(parts, expectMemory, blankPart(parts, expectMemory), 'memory', 'phase').value).toBe(1);
     expect(parseNumber('2,5')).toBe(2.5);
     expect(parseNumber('')).toBeUndefined();
-    expect(Object.keys(nodeFieldKinds)).toEqual(['emit', 'wait-signal', 'wait', 'animation', 'sound', 'set-var', 'mode', 'call']);
+    expect(Object.keys(nodeFieldKinds)).toEqual(['emit', 'wait-signal', 'wait', 'animation', 'sound', 'set-var', 'mode', 'call', 'zia']);
   });
 
   it('arbre de conditions : ajouter, grouper, NON, changer de groupe, retirer', () => {

@@ -1,6 +1,7 @@
 import type { Entity } from '../content/room';
 import { screenFace } from '../content/terminal-screen';
 import type { ScreenView } from './console-screen';
+import type { FaceId } from '../content/console-faces';
 
 type Vec3 = readonly [number, number, number];
 
@@ -23,9 +24,9 @@ const step = (value: number) => Math.max(-1, Math.min(1, Math.round(value / GAZE
 /**
  * What a screen of the room shows of ZIA (lot Z-2, docs/72): her face at rest, blinking every few
  * seconds; friendlier when the robot comes near in front of it (`react`), her eyes following it
- * (`gaze`). A pure function of the entity, the robot's position and the time.
+ * (`gaze`); her mood (`rest`, Z-7) is her face at rest. A pure function of the entity, the robot's position and the time.
  */
-export function ziaScreenView(entity: Pick<Entity, 'position' | 'size' | 'yaw' | 'angle' | 'mechanism' | 'model' | 'zia'>, robot: Vec3, seconds: number): ScreenView {
+export function ziaScreenView(entity: Pick<Entity, 'position' | 'size' | 'yaw' | 'angle' | 'mechanism' | 'model' | 'zia'>, robot: Vec3, seconds: number, rest: FaceId = 'neutral'): ScreenView {
   const zia = entity.zia ?? { tint: 'green', gaze: true, react: true };
   const screen = screenFace(entity);
   const to: Vec3 = [robot[0] - screen.center[0], robot[1] + HEAD - screen.center[1], robot[2] - screen.center[2]];
@@ -33,7 +34,8 @@ export function ziaScreenView(entity: Pick<Entity, 'position' | 'size' | 'yaw' |
   const front = dot(to, screen.normal) > 0;
   const near = front && distance <= ZIA_REACH;
   const blinking = seconds % BLINK_PERIOD < BLINK_SECONDS;
-  const face = blinking ? 'blink' : zia.react && near ? 'friendly' : 'neutral';
+  // At rest she shows her mood (lot Z-7); calm, she smiles at R-01 near her.
+  const face = blinking ? 'blink' : zia.react && near && rest === 'neutral' ? 'friendly' : rest;
   const gaze: [number, number] | undefined = zia.gaze && front && distance <= ZIA_RANGE
     ? [step(1.6 * dot(to, screen.right) / distance), step(1.6 * dot(to, screen.up) / distance)] : undefined;
   return { mode: 'face', face, ...(gaze && (gaze[0] || gaze[1]) ? { gaze } : {}) };

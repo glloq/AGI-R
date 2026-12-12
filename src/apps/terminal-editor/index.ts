@@ -24,6 +24,8 @@ import { DialogueGraph } from './graph';
 import { nodeFiche, type NodePage } from './node-fiche';
 import { mountPreview } from './preview';
 import { mountTestPanel } from './test-panel';
+import { mountPlaces } from './places';
+import { renderReplies } from './replies';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
 type Session = ReturnType<typeof startSession>;
@@ -35,7 +37,7 @@ export interface TerminalEditorHost {
 }
 export type TerminalEditor = ReturnType<typeof mountTerminalEditor>;
 
-type Tab = 'general' | ElementKind | 'conditions' | 'signals' | 'animations' | 'test';
+type Tab = 'general' | ElementKind | 'conditions' | 'signals' | 'animations' | 'replies' | 'test';
 interface Section { readonly id: Tab; readonly label: string; readonly count?: ElementKind; readonly hint: string }
 /** The sections of the level's terminal (docs/48 § 6.4, U3): what the author does often first. */
 const sections: readonly Section[] = [
@@ -44,6 +46,7 @@ const sections: readonly Section[] = [
   { id: 'blocks', label: 'Blocs logiques', count: 'blocks', hint: 'Des conditions nommées, écrites une fois, réutilisées par les fils et les commandes' },
   { id: 'commands', label: 'Commandes', count: 'commands', hint: 'Ce que le joueur tape et ce que le terminal répond' },
   { id: 'dialogues', label: 'Conversations', count: 'dialogues', hint: 'Dialogues à choix et saisies, en graphe' },
+  { id: 'replies', label: 'Répliques de ZIA', hint: 'Oui, non, énervée, boude, direction, BIG Z… et les vôtres : des phrases de même sens, réutilisables' },
   { id: 'inbound', label: 'Dans la salle', count: 'inbound', hint: 'Ce que le terminal fait quand la salle change' },
   { id: 'hints', label: 'Indices', count: 'hints', hint: 'Du plus vague à la solution' },
   { id: 'animations', label: 'Apparence', hint: 'Expressions demandées à la console' },
@@ -75,6 +78,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
   let tab: Tab = 'general';
   const selection: Partial<Record<ElementKind, number>> = {};
   let node: string | undefined;
+  let reply: string | undefined;
   /** Nodes picked together in the graph (Ctrl / Maj + clic): copied, pasted, removed, moved at once. */
   let picked = new Set<string>();
   let nodeClipboard: DialogueNode[] = [];
@@ -103,7 +107,12 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
   // Right: the preview as in the game (U4), then what the checker says about the element.
   const preview = mountPreview({ room: () => editor.document ?? undefined, program: () => program() });
   const facts = h('div', { className: 'term-facts' });
-  const inspector = h('aside', { className: 'term-inspector', ariaLabel: 'Aperçu et vérifications' }, preview.element, facts);
+  // Right (lot Z-9, greg 2026-12-12): the settings of what is chosen at the centre, then what the
+  // checker says, then the preview as in the game, folded on demand.
+  const settings = h('div', { className: 'term-settings' });
+  settings.dataset.termSettings = '';
+  const previewFold = h('details', { className: 'term-preview-fold', open: true }, h('summary', { textContent: 'Aperçu comme en jeu' }), preview.element);
+  const inspector = h('aside', { className: 'term-inspector', ariaLabel: 'Réglages, vérifications et aperçu' }, settings, facts, previewFold);
   inspector.dataset.termInspector = '';
   const testHost = h('div', { className: 'term-test' });
   const messageList = h('datalist', { id: 'term-messages' });
@@ -222,14 +231,21 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
       button('Remplacer par un fichier…', () => importInput.click(), 'Le programme du niveau est remplacé par celui du fichier (Ctrl+Z pour revenir)', { termImport: '' }),
       button('Supprimer le programme', () => deleteProgram(), 'Retire le programme : l’objet garde son comportement d’origine', { termDelete: '' })));
   menu.dataset.termMenu = '';
-  // Beside the room (the level's terminal framed in the view), or over it for more room.
-  let wide = false;
-  const wideButton = button('Pleine largeur', () => { wide = !wide; layout(); }, 'La page couvre la salle (encore un clic : la salle revient à gauche)', { termWide: '' });
+  // The whole width by default (lot Z-9, greg 2026-12-12: the 3D view is of no use here; her places
+  // are on the plan, left); « Salle 3D » brings the room back on the left, her terminal framed.
+  let showRoom = false;
+  const wideButton = button('Salle 3D', () => { showRoom = !showRoom; layout(); if (showRoom) frameTerminal(); }, 'Montrer la salle en 3D à gauche (encore un clic : la page reprend toute la largeur)', { termWide: '' });
   function layout() {
-    wideButton.setAttribute('aria-pressed', String(wide));
-    if (on) shell.dataset.terminals = wide ? 'wide' : 'edit';
+    wideButton.setAttribute('aria-pressed', String(showRoom));
+    if (on) shell.dataset.terminals = showRoom ? 'room' : 'edit';
   }
-  const columns = h('div', { className: 'term-columns' }, h('div', { className: 'term-left' }, filter, nav, more), h('div', { className: 'term-main' }, panel), inspector);
+  const places = mountPlaces({
+    room: () => room(),
+    terminal: () => program()?.entity,
+    commit: candidate => commitRoom(candidate),
+    report: text => report(text),
+  });
+  const columns = h('div', { className: 'term-columns' }, h('div', { className: 'term-left' }, filter, nav, more, places.element), h('div', { className: 'term-main' }, panel), inspector);
 
   dock.replaceChildren(
     h('div', { className: 'term-head' },
@@ -519,7 +535,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     identity.open = open.has(`${kind}.identity`) || jsonOpen;
     identity.addEventListener('toggle', () => { if (identity.open) open.add(`${kind}.identity`); else open.delete(`${kind}.identity`); });
     fiche.append(identity);
-    panel.append(fiche);
+    settings.append(fiche);
   }
 
   function renderDialogues(target: TerminalProgram, items: readonly LintItem[]) {
@@ -555,7 +571,8 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     graph.show(dialogue, node, flagged, search, picked);
     const chosen = dialogue.nodes.find(item => item.id === node)!;
     const note = h('p', { className: 'term-note', textContent: 'Ctrl ou Maj + clic : choisir plusieurs nœuds (les glisser ensemble, Ctrl+C, Ctrl+V, Suppr). Alt + flèches : déplacer le nœud.' });
-    panel.append(bar, h('div', { className: 'term-graph-box' }, graph.element), note, nodeFiche(forms, dialogue, chosen));
+    panel.append(bar, h('div', { className: 'term-graph-box' }, graph.element), note);
+    settings.append(nodeFiche(forms, dialogue, chosen));
     graph.fitOnce(`${target.id}/${dialogue.id}`);
   }
 
@@ -662,6 +679,8 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
 
   function renderPanel() {
     panel.replaceChildren();
+    settings.replaceChildren();
+    panel.dataset.termView = tab;
     const target = program();
     if (tab === 'test') { panel.append(testHost); test.show(); return; }
     test.hide();
@@ -672,6 +691,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     else if (tab === 'conditions') renderConditions(target);
     else if (tab === 'signals') renderSignals();
     else if (tab === 'animations') renderAnimations(target);
+    else if (tab === 'replies') renderReplies({ room: () => room(), commit: candidate => commitRoom(candidate), report: text => report(text), chosen: () => reply, choose: id => { reply = id; render(); } }, panel, settings);
     else renderElements(target, tab);
     if (tab === 'topics') panel.prepend(h('p', { className: 'term-note', textContent: 'Un fil se lit QUAND → SI → ALORS. Ses conditions reprennent les zones, les objectifs, les mémoires et les portes logiques des autres onglets ; une condition qui sert souvent devient un bloc logique.' }));
     if (tab === 'inbound') panel.append(h('p', { className: 'term-note' }, 'Ce que le terminal envoie à la salle et ce qu’il en reçoit : ', button('Messages de la salle', () => { tab = 'signals'; render(); }, 'Qui envoie, qui écoute chaque message', { termOpenSignals: '' }), '.'));
@@ -706,9 +726,12 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     messageList.replaceChildren(...(current_ && target ? knownMessages({ room: current_, program: target }) : []).map(name => h('option', { value: name })));
     renderHead(items);
     renderSections();
+    const settingsScroll = inspector.scrollTop;
     renderPanel();
     renderInspector(items);
+    places.render();
     panel.scrollTop = scroll;
+    inspector.scrollTop = settingsScroll;
     if (focused) dock.querySelector<HTMLElement>(`[data-term-key="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
   }
 

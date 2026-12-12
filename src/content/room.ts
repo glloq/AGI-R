@@ -6,6 +6,7 @@ import { artworkIds, faces, frameStyles, IMAGE_ID, isPictureId, POSTER_ID, isSur
 import { bundledImage } from './image-library';
 import { faceIds } from './console-faces';
 import { isZiaScreenModel, ziaTints } from './zia-screens';
+import { ziaRepliesSchema } from './zia';
 import { capabilityIds, capabilitySourcesSchema, capabilityStartSchema, IDLE_DELAY } from './level-settings';
 import { robotModesSchema } from './robot-modes';
 import { engineSettingsSchema } from './engine-settings';
@@ -784,6 +785,11 @@ export const floorPlanSchema = z.strictObject({
      */
     skirting: z.optional(z.enum(['painted', 'wood', 'cove'])),
     /**
+     * Quality of ZIA's network in the room (lot Z-4, docs/72 § 7, optional field: no new version):
+     * 3 good, 2 medium, 1 weak, 0 none. Absent: good. The logic may set it everywhere for a while.
+     */
+    ziaNetwork: z.optional(z.int().check(z.gte(0), z.lte(3))),
+    /**
      * Ceiling lighting of the room by preset (lot MS-3, optional field: no new version, docs/78), in place of `lights`:
      * `none`, ceiling fittings (`ceiling`), hanging lamps (`pendant`) or the whole ceiling as a
      * LED panel (`glow`: no lamp, the ceiling glows and the room's ambience rises a notch).
@@ -1382,6 +1388,8 @@ export const roomDocumentSchema = z.strictObject({
   terminals: z.optional(terminalsSchema),
   /** Their test scenarios (v36): Lab data, removed from a level exported for the game. */
   terminalScenarios: z.optional(terminalScenariosSchema),
+  /** ZIA's typical replies written by the author (Z-10, docs/72 § 7): optional, no schema bump. */
+  ziaReplies: z.optional(ziaRepliesSchema),
   /**
    * Palette of the level fixed by its author (v52, docs/53 § 7.5 bis): the colours its objects
    * should share, offered first in the Meshs atelier's « Peinture ». Absent: the palette is

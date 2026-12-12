@@ -46,7 +46,7 @@ export function laneOf(step: Step): { lane: TimelineLane; entity?: string } {
     case 'shot': case 'camera-back': return { lane: 'camera' };
     case 'robot': return { lane: 'robot' };
     case 'sound': return { lane: 'sound' };
-    case 'say': return { lane: 'text' };
+    case 'say': case 'zia': return { lane: 'text' };
     default: return { lane: 'logic' };
   }
 }
