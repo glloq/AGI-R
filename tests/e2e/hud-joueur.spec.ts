@@ -43,3 +43,20 @@ test('HUD joueur (HJ-2) : batterie et engrenage en haut à droite, qualité en 3
   expect(capabilities!.y).toBeLessThan(40 + (await page.locator('.stage').boundingBox())!.y);
   expect(corner!.x).toBeGreaterThan(capabilities!.x + capabilities!.width);
 });
+
+test('Game over (greg, 2026-12-12) : batterie à 0 %, écran noir « LOW BATTERY » et bouton qui relance le niveau depuis zéro', async ({ page }) => {
+  test.setTimeout(120_000);
+  // Empty in about 2 s standing still (the robot starts at 20 %, folding halves the last 5 %).
+  const room = { ...fixtureRoom('salles/lighting'), battery: { capacity: 10, perMetre: 0, perRadian: 0, lampPerSecond: 0, perAction: 0, idlePerSecond: 1, startPercent: 20 } };
+  await openTestRoom(page, room, { start: 'sandbox' });
+  const over = page.locator('[data-game-over]');
+  await expect(over).toBeVisible({ timeout: 20_000 });
+  await expect(over).toContainText('LOW BATTERY');
+  const go = over.locator('[data-game-over-restart]');
+  await expect(go).toHaveText('GO TO NEURAL BOOT');
+  await go.click();
+  // The level again from zero: the screen is gone, the battery is back to its start charge.
+  await expect(over).toBeHidden();
+  await expect(page.locator('[data-battery-button]')).toHaveText(/(19|20) %/);
+  await expect(page.locator('[data-game-over]')).toBeVisible({ timeout: 20_000 });
+});

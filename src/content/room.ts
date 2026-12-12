@@ -1137,6 +1137,13 @@ export const roomDocumentSchema = z.strictObject({
     perMetre: z._default(num(0, 1000), 1), perRadian: z._default(num(0, 1000), 0.2),
     lampPerSecond: z._default(num(0, 1000), 0.02), perAction: z._default(num(0, 1000), 2),
     idlePerSecond: z._default(num(0, 1000), 0),
+    /**
+     * Share of every cost while R-01 is folded (« Tank compact », greg 2026-12-12): absent, half
+     * (`COMPACT_BATTERY_FACTOR`). Optional field: older levels stay valid and get the half too.
+     */
+    compactFactor: z.optional(num(0, 1)),
+    /** Charge at the start, in percent of `capacity`; absent: full. A level can start weak. */
+    startPercent: z.optional(num(1, 100)),
   })),
   entities: z.array(z.strictObject({
     id,

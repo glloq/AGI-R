@@ -165,7 +165,7 @@ export function capsuleTransfer(capacity: number, charge: number, reserve: numbe
 export const capsuleRecharges = (reserve: number, capacity: number) => (capacity > 0 ? Math.floor(reserve / capacity + 1e-9) : 0);
 
 /** The battery R-01 gets when a capsule is placed in a level that had none (the Level settings' defaults). */
-export const CAPSULE_BATTERY: NonNullable<Room['battery']> = { capacity: 30, perMetre: 1, perRadian: 0.2, lampPerSecond: 0.02, perAction: 2, idlePerSecond: 0 };
+export const CAPSULE_BATTERY: NonNullable<Room['battery']> = { capacity: 90, perMetre: 1, perRadian: 0.2, lampPerSecond: 0.02, perAction: 2, idlePerSecond: 0 };
 
 const hasCapsule = (room: Pick<Room, 'entities'>) => room.entities.some(entity => entity.mechanism?.type === 'capsule');
 

@@ -41,7 +41,15 @@ export interface CornerSource {
 export interface CornerActions {
   /** The quality the page uses now, and a new choice. */
   quality(choice?: Quality): Quality;
+  /**
+   * Game over (greg, 2026-12-12): « GO TO NEURAL BOOT » restarts the level from zero. Absent: the
+   * screen shows no button (benchmarks, demos).
+   */
+  restart?: () => void;
 }
+
+/** The lines of the game over screen, in the robot's own words (one is drawn per game over). */
+export const GAME_OVER_LINES = ['host link lost', 'neural uplink: no carrier', 'power cell depleted', 'R-01 offline'] as const;
 
 export function mountPlayerCorner(host: HTMLElement, source: () => CornerSource, actions: CornerActions) {
   const corner = Object.assign(document.createElement('div'), { className: 'player-corner' });
@@ -99,8 +107,41 @@ export function mountPlayerCorner(host: HTMLElement, source: () => CornerSource,
   const glitch = Object.assign(document.createElement('div'), { className: 'player-glitch' });
   glitch.setAttribute('aria-hidden', 'true');
   let stageShown = '';
+  // Game over (greg, 2026-12-12): at 0 % the dying view goes black, the same bars roll over it, a
+  // short text and a big button that restarts the level from zero (later through the Neural Boot).
+  const over = Object.assign(document.createElement('div'), { className: 'player-over' });
+  over.dataset.gameOver = '';
+  over.setAttribute('role', 'alertdialog');
+  over.setAttribute('aria-label', 'Batterie vide');
+  over.hidden = true;
+  let overShown = false;
   corner.append(battery, gear, detail);
-  host.append(corner, charge, glitch);
+  host.append(corner, charge, glitch, over);
+  function showOver(on: boolean) {
+    if (on === overShown) return false;
+    overShown = on;
+    over.hidden = !on;
+    if (!on) {
+      over.replaceChildren();
+      return true;
+    }
+    const line = GAME_OVER_LINES[Math.floor(Math.random() * GAME_OVER_LINES.length)]!;
+    const title = Object.assign(document.createElement('strong'), { className: 'player-over-title', textContent: 'LOW BATTERY' });
+    title.dataset.text = 'LOW BATTERY';
+    const sub = Object.assign(document.createElement('span'), { className: 'player-over-line', textContent: `> ${line}_` });
+    over.append(title, sub);
+    if (actions.restart) {
+      const go = Object.assign(document.createElement('button'), { type: 'button', className: 'player-over-go', textContent: 'GO TO NEURAL BOOT' });
+      go.dataset.gameOverRestart = '';
+      go.title = 'Relancer le niveau depuis zéro';
+      const restart = actions.restart;
+      go.onclick = () => restart();
+      over.append(go);
+      // The screen is the only thing left to do: Entrée or Espace on the button.
+      setTimeout(() => { if (overShown && go.isConnected) go.focus({ preventScroll: true }); }, 1200);
+    }
+    return true;
+  }
   const open = (pop: HTMLElement, opener: HTMLElement) => {
     const opening = pop.hidden;
     close();
@@ -195,6 +236,13 @@ export function mountPlayerCorner(host: HTMLElement, source: () => CornerSource,
         written = true;
       }
       shownValue = value;
+      if (showOver(level !== undefined && level <= 0)) {
+        if (overShown) {
+          charge.hidden = true;
+          close();
+        }
+        written = true;
+      }
       return writeDetail() || written;
     },
     /** The panels open (tests, diagnostics). */
@@ -208,6 +256,7 @@ export function mountPlayerCorner(host: HTMLElement, source: () => CornerSource,
       corner.remove();
       charge.remove();
       glitch.remove();
+      over.remove();
       delete host.dataset.batteryStage;
       settings?.dispose();
     },

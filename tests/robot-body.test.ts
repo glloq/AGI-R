@@ -164,3 +164,23 @@ test('batterie à 5 % (greg, 2026-12-11) : R-01 se replie en tank compact et ne 
   expect(world.modeRefusal('tall')).toBe('battery');
   expect(world.apply({ type: 'mode', mode: 'tall' })).toBe(false);
 });
+
+test('batterie (greg, 2026-12-12) : replié en tank compact, R-01 paie la moitié par défaut, ou la part réglée', () => {
+  const battery = { capacity: 100, perMetre: 0, perRadian: 0, lampPerSecond: 0, perAction: 0, idlePerSecond: 6 };
+  const spent = (extra: Record<string, number>, mode: 'compact' | 'tall') => {
+    const world = new World({ ...shell, spawn: [0, 0, 1.5], battery: { ...battery, ...extra }, settings: { robotModes: { allowed: ['compact', 'tall'], start: mode } } });
+    run(world, 1);
+    return 100 - world.body.charge!;
+  };
+  expect(spent({}, 'tall')).toBeCloseTo(6, 3);
+  expect(spent({}, 'compact')).toBeCloseTo(3, 3);
+  expect(spent({ compactFactor: 0.25 }, 'compact')).toBeCloseTo(1.5, 3);
+  expect(spent({ compactFactor: 0.25 }, 'tall')).toBeCloseTo(6, 3);
+});
+
+test('batterie (greg, 2026-12-12) : charge au départ en pourcentage, pleine sans réglage', () => {
+  const at = (startPercent?: number) => new World({ ...shell, spawn: [0, 0, 1.5], battery: { capacity: 90, ...(startPercent ? { startPercent } : {}) } }).body;
+  expect(at().charge).toBe(90);
+  expect(at(10).charge).toBeCloseTo(9, 9);
+  expect(at(10).level).toBeCloseTo(0.1, 9);
+});

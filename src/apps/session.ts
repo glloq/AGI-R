@@ -111,6 +111,8 @@ export function startSession(
      * whether the machine holds the profile of a first launch (docs/engine/21).
      */
     onInterval?: (interval: number | undefined, rate: number, floor: boolean) => void;
+    /** Game over (empty battery): restarts the level from zero; the screen's button calls it. */
+    onRestart?: () => void;
     /** Studio test: R-01 starts here instead of the room's start (`World.placeRobot`, heading in radians). */
     start?: { readonly x: number; readonly z: number; readonly heading: number };
     /** The graphics profile shown first (OP-5): the view is built in it, not in « Normal » first. */
@@ -806,6 +808,7 @@ export function startSession(
       }
       return (select?.value ?? 'normal') as Quality;
     },
+    ...(options.onRestart ? { restart: options.onRestart } : {}),
   });
   view.exposure = brightness();
   // « Luminosité de la vue » in the Lab's settings (HJ-3) changes it live.
