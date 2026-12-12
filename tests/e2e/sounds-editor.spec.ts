@@ -146,8 +146,8 @@ test('Sons : sources en arbre par étage et par pièce, nœud « Robot », ongle
   // Storey, room, source: the rooms of the floor plan, each with its count.
   await expect(tree.getByRole('heading')).toHaveText(['Rez-de-chaussée', 'Étage de ZIA']);
   const hall = tree.locator('details').filter({ has: page.locator('summary', { hasText: 'Accueil' }) });
-  await expect(hall.locator('summary small')).toHaveText('2');
-  await expect(hall.getByRole('button')).toHaveText(['Lumière · Accueil', 'Interrupteur du couloir']);
+  await expect(hall.locator('summary small')).toHaveText('3');
+  await expect(hall.getByRole('button')).toHaveText(['Lumière · Accueil', 'Jingle d’accueil', 'Interrupteur du couloir']);
   await expect(tree.locator('details').filter({ has: page.locator('summary', { hasText: 'Entre deux pièces' }) }).getByRole('button')).toHaveCount(6);
   // A folded room stays folded; a search opens what it finds; choosing a source on the plan opens its room.
   await hall.locator('summary').click();
@@ -162,8 +162,7 @@ test('Sons : sources en arbre par étage et par pièce, nœud « Robot », ongle
   await expect(hall.getByRole('button', { name: 'Lumière · Accueil' })).toBeVisible();
   await expect(right.locator('.sound-selection')).toHaveText('Lumière · Accueil');
 
-  // « Robot » : the sounds of its actions, for the whole level; no family « Interactions » on the bar.
-  await expect(dock.getByRole('group', { name: 'Familles de sons' }).getByRole('button')).toHaveText(['Objets', 'Système', 'Ambiance']);
+  // « Robot » : the sounds of its actions, for the whole level.
   const robot = left.getByRole('button', { name: 'Robot · sons des actions' });
   await robot.click();
   await expect(robot).toHaveAttribute('aria-pressed', 'true');
@@ -182,10 +181,82 @@ test('Sons : sources en arbre par étage et par pièce, nœud « Robot », ongle
   await expect(left.locator('.sound-library h3')).toHaveText(['Objets', 'Robot', 'Annonces', 'Variantes du niveau']);
   await left.getByRole('tab', { name: 'Ajouter' }).click();
   await left.getByRole('button', { name: 'Haut-parleur d’ambiance' }).click();
-  await expect(dock.getByRole('button', { name: 'Ambiance', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(dock.getByRole('group', { name: 'Types de points sonores affichés' }).getByRole('button', { name: /^Ambiance/ })).toHaveAttribute('aria-pressed', 'true');
   await expect(dock.locator('.sound-map')).toHaveAttribute('data-placement', '');
   const speakers = await dock.locator('.sound-pins button').count();
   await dock.locator('.sound-map').click({ position: { x: 200, y: 200 } });
   await expect(dock.locator('.sound-pins button')).toHaveCount(speakers + 1);
   await expect(right.getByLabel('Usage')).toHaveValue('ambience');
+});
+
+test('Sons : types de points en couleurs sur le plan, filtres cumulables, « Son continu » (SO-U4)', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./studio/?page=studio&scene=complexe&atelier=sons');
+  const dock = page.getByRole('region', { name: 'Sons' });
+  await expect(dock).toBeVisible({ timeout: 25_000 });
+  await expect(dock.locator('.sound-pins button').first()).toBeVisible();
+  const left = page.locator('[data-panel="left"] .sound-left');
+  const right = page.locator('[data-panel="right"] .sound-right');
+  const tree = left.locator('.sound-source-list');
+  const types = dock.getByRole('group', { name: 'Types de points sonores affichés' });
+  const type = (name: string) => types.getByRole('button', { name: new RegExp(`^${name}`) });
+  const pressed = () => types.locator('button[data-kind]').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-pressed')));
+  const colour = (selector: string) => dock.locator(selector).first().evaluate(node => getComputedStyle(node).borderTopColor);
+
+  // Four types, each with its count: the filters are the legend, all shown at first, on one row with the tools.
+  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*25$/, /^Continu\s*1$/, /^ZIA\s*1$/, /^Ambiance\s*1$/]);
+  expect(await pressed()).toEqual(['true', 'true', 'true', 'true']);
+  expect((await dock.locator('.sound-bar').boundingBox())!.height).toBeLessThan(50);
+  // One colour and one icon per type, on the plan as in the tree.
+  await expect(dock.locator('.sound-pins button[data-kind="ambience"]')).toHaveAttribute('aria-label', 'Jingle d’accueil');
+  expect(await colour('.sound-pins button[data-kind="ambience"]')).toBe('rgb(217, 160, 255)');
+  expect(await colour('.sound-pins button[data-kind="interaction"]')).toBe('rgb(92, 200, 255)');
+  expect(await colour('.sound-workflows button[data-kind="zia"]')).toBe('rgb(166, 255, 58)');
+  await expect(tree.locator('button[data-kind="ambience"] svg')).toHaveCount(1);
+  // A tuned source carries a dot (here the airlock door, whose sounds were replaced).
+  expect(await dock.locator('.sound-pins button[data-tuned]').evaluateAll(pins => pins.map(pin => pin.getAttribute('aria-label')))).toEqual(
+    ['Porte sas · Couloir technique / Sas de sortie', 'Jingle d’accueil']);
+
+  // Hiding a type hides its points and its rows; a double click keeps one type alone.
+  await type('Interaction').click();
+  expect(await pressed()).toEqual(['false', 'true', 'true', 'true']);
+  await expect(dock.locator('.sound-pins button')).toHaveCount(1);
+  await expect(tree.getByRole('button')).toHaveText(['Jingle d’accueil', 'Haut-parleur de ZIA', 'Ventilation de la salle de ZIA']);
+  await expect(left.locator('.sound-filter-status')).toContainText('3 sources');
+  await type('Continu').dblclick();
+  expect(await pressed()).toEqual(['false', 'true', 'false', 'false']);
+  await expect(tree.getByRole('button')).toHaveText(['Ventilation de la salle de ZIA']);
+
+  // The hum upstairs: « continu », its reach ring in its colour.
+  await tree.getByRole('button', { name: 'Ventilation de la salle de ZIA' }).click();
+  await expect(dock.getByRole('group', { name: 'Étage affiché' }).getByRole('button', { name: 'Étage de ZIA' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(right.locator('.sound-source-type').first()).toHaveText('Continu · Haut-parleur · Étage de ZIA');
+  expect(await colour('.sound-zone[data-selected]')).toBe('rgb(255, 138, 92)');
+  // Its reaction no longer repeats it: the point becomes an « ambiance », a type that is hidden here.
+  const cadence = right.getByLabel('Répéter toutes les… (s)');
+  await expect(cadence).toHaveValue('10');
+  await cadence.fill('');
+  await cadence.press('Tab');
+  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*25$/, /^Continu\s*0$/, /^ZIA\s*1$/, /^Ambiance\s*2$/]);
+  await expect(tree).toHaveText('Aucune source correspondante.');
+  await type('Ambiance').click();
+  await expect(tree.getByRole('button')).toHaveText(['Jingle d’accueil', 'Ventilation de la salle de ZIA']);
+
+  // « Sources réglées seulement » : what the author changed, whatever the type.
+  await type('Interaction').click();
+  await type('ZIA').click();
+  await types.getByRole('button', { name: 'Sources réglées seulement' }).click();
+  await expect(left.locator('.sound-filter-status')).toContainText('4 sources');
+
+  // « Ajouter » → « Son continu » : a decor speaker and the reaction that repeats it from the start of the level.
+  await left.getByRole('tab', { name: 'Ajouter' }).click();
+  await left.getByRole('button', { name: 'Son continu (boucle)' }).click();
+  await expect(types.getByRole('button', { name: 'Sources réglées seulement' })).toHaveAttribute('aria-pressed', 'false');
+  expect(await pressed()).toEqual(['true', 'true', 'true', 'true']);
+  await dock.locator('.sound-map').click({ position: { x: 200, y: 200 } });
+  await expect(type('Continu')).toHaveText(/^Continu\s*1$/);
+  await expect(dock.locator('.sound-pins button[data-kind="continuous"][aria-pressed="true"]')).toHaveCount(1);
+  await expect(right.getByLabel('Usage')).toHaveValue('ambience');
+  await expect(right.getByLabel('Lancer l’ambiance')).toHaveValue('level');
+  await expect(right.getByLabel('Répéter toutes les… (s)')).toHaveValue('10');
 });

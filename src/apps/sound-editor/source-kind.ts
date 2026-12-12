@@ -1,0 +1,72 @@
+import type { Reaction } from '../../content/reactions';
+import type { Entity, Room } from '../../content/room';
+import type { IconName } from '../icons';
+
+/**
+ * The types of sound points of the plan (lot SO-U4): what makes each one sound. One colour and one
+ * icon per type, the same on the plan, in the tree and in the filters above the plan (the colours
+ * are in sound-editor.css, under `[data-kind]`).
+ */
+export const soundKinds = [
+  { id: 'interaction', label: 'Interaction', glyph: 'hand',
+    title: 'Interaction : les objets qui sonnent quand on agit sur eux (portes, lampes, capteurs…)' },
+  { id: 'continuous', label: 'Continu', glyph: 'loop',
+    title: 'Continu : les sons qui se répètent sans que le joueur agisse (au démarrage du niveau ou tant qu’il est dans une zone)' },
+  { id: 'zia', label: 'ZIA', glyph: 'message',
+    title: 'ZIA : les haut-parleurs d’annonce, par lesquels ZIA parle' },
+  { id: 'ambience', label: 'Ambiance', glyph: 'sound',
+    title: 'Ambiance : les sons de décor joués une fois (au démarrage, à l’entrée d’une zone ou sur commande)' },
+] as const satisfies readonly { id: string; label: string; glyph: IconName; title: string }[];
+
+export type SoundKind = typeof soundKinds[number]['id'];
+
+export const AMBIENCE_GROUP = 'Ambiances du Plan sonore';
+
+type AmbienceStart = { readonly on: 'level-starts' } | { readonly on: 'turns-on'; readonly entity: string };
+
+/** The reaction of the Plan sonore that starts an ambience speaker, if it is still as the atelier wrote it. */
+export function ambienceRoute(room: Room, sourceId: string) {
+  return (room.reactions ?? []).find(reaction => {
+    const trigger = reaction.when[0];
+    const step = reaction.do[0];
+    if (reaction.group !== AMBIENCE_GROUP || reaction.once || reaction.lock || reaction.enabled === false ||
+      reaction.rerun !== 'ignore' || reaction.do.length !== 1 || step?.do !== 'pulse' ||
+      step.entity !== sourceId || step.input !== 'in') return false;
+    if (trigger?.on !== 'level-starts' && trigger?.on !== 'turns-on') return false;
+    if (reaction.when.length === 1) return !reaction.if;
+    if (reaction.when.length !== 2 || reaction.when[1]?.on !== 'every') return false;
+    if (trigger.on === 'level-starts') return !reaction.if;
+    const term = reaction.if?.terms[0];
+    return reaction.if?.terms.length === 1 && term && 'entity' in term && 'is' in term && term.entity === trigger.entity && term.is === true;
+  });
+}
+
+/** The reaction that starts `source` on `start`, once or every `seconds` (while the zone holds, for a zone). */
+export function ambienceReaction(id: string, source: Entity, start: AmbienceStart, seconds?: number): Reaction {
+  const cycle = seconds !== undefined;
+  return {
+    id,
+    label: `Ambiance · ${source.label ?? source.id}`.slice(0, 80),
+    group: AMBIENCE_GROUP,
+    when: cycle ? [start, { on: 'every', seconds }] : [start],
+    ...(cycle && start.on === 'turns-on' ? { if: { mode: 'all', terms: [{ entity: start.entity, is: true }] } } : {}),
+    do: [{ do: 'pulse', entity: source.id, input: 'in' }],
+    rerun: 'ignore',
+  };
+}
+
+/**
+ * The type of a source. A mechanism sounds on interaction; an announcement speaker is a voice of
+ * ZIA; an ambience speaker is « continu » when its reaction repeats it, « ambiance » otherwise.
+ */
+export function soundKindOf(room: Room, entity: Entity): SoundKind {
+  if (entity.mechanism?.type !== 'speaker') return 'interaction';
+  if (entity.soundPurpose !== 'ambience') return 'zia';
+  return ambienceRoute(room, entity.id)?.when[1]?.on === 'every' ? 'continuous' : 'ambience';
+}
+
+/** The author changed how this source sounds (a sound, its volume, its reach or what walls let through). */
+export function soundTuned(entity: Entity) {
+  return entity.soundCues !== undefined || entity.soundGain !== undefined ||
+    entity.soundReach !== undefined || entity.soundTransmission !== undefined;
+}

@@ -38,19 +38,34 @@
 .sound-source-list h3 { margin: 6px 0 0; font-size: .74rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
 .sound-source-group > summary { display: flex; align-items: baseline; gap: 6px; padding: 3px 2px; cursor: pointer; font-size: .86rem; font-weight: 600; }
 .sound-source-group > summary small { margin-left: auto; color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
-.sound-source-group > button { display: block; width: calc(100% - 10px); margin: 3px 0 0 10px; font-size: .86rem; }
+.sound-source-group > button { display: flex; align-items: center; gap: 6px; width: calc(100% - 10px); margin: 3px 0 0 10px; font-size: .86rem; }
+.sound-source-group > button svg, .sound-add button[data-kind] svg, .sound-coverage-list button[data-kind] svg { flex: 0 0 auto; width: 14px; height: 14px; color: var(--kind); }
 .sound-add { display: grid; align-content: start; gap: 6px; }
 .sound-add button { justify-content: flex-start; padding: 6px 8px; text-align: left; }
 
-/* One row above the plan: the families as icons (the open one keeps its word), then the tools. */
+/* The colour code of the types of sound points (lot SO-U4): the same on the plan, in the tree and
+   in the filters. Each type also has its icon: the colour is never the only sign. */
+[data-kind="interaction"] { --kind: #5cc8ff; }
+[data-kind="continuous"] { --kind: #ff8a5c; }
+[data-kind="zia"] { --kind: #a6ff3a; }
+[data-kind="ambience"] { --kind: #d9a0ff; }
+.sound-source-type[data-kind]::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--kind); }
+
+/* One row above the plan: the types of points (filters and legend), then the tools. */
 .sound-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
 .sound-workflows, .sound-plan-actions { display: flex; flex-wrap: wrap; gap: 4px; }
 .sound-bar-button { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 7px; }
 .sound-bar-button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.sound-workflows .sound-bar-button[aria-pressed="true"] span { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+.sound-workflows .sound-bar-button[data-kind] span { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+.sound-workflows .sound-bar-button[data-kind] { gap: 5px; padding: 4px 6px; border-color: #3a4d58; color: #8fa3ad; font-size: .84rem; }
+.sound-workflows .sound-bar-button[data-kind] small { min-width: 1.2em; font-variant-numeric: tabular-nums; text-align: right; }
+.sound-workflows .sound-bar-button[data-kind] svg { opacity: .55; }
+.sound-dock .sound-workflows .sound-bar-button[data-kind][aria-pressed="true"] { border-color: var(--kind); color: #e8f0f3; background: color-mix(in srgb, var(--kind) 14%, transparent); }
+.sound-workflows .sound-bar-button[data-kind][aria-pressed="true"] svg { opacity: 1; color: var(--kind); }
+.sound-workflows .sound-bar-button[data-kind][aria-pressed="false"] span { text-decoration: line-through; }
 .sound-placement { margin: 0; padding: 4px 8px; font-size: .82rem; }
 
-.sound-list { display: grid; gap: 4px; margin-bottom: 12px; }
+.sound-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin-bottom: 12px; }
 .sound-list button { text-align: left; padding: 4px 8px; }
 .sound-map { grid-row: 3; position: relative; overflow: hidden; cursor: grab; touch-action: none; }
 .sound-map canvas, .sound-pins { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -59,11 +74,22 @@
   position: absolute;
   transform: translate(-50%, -50%);
   pointer-events: auto;
-  padding: 2px 6px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 2px solid var(--kind);
   border-radius: 50%;
+  background: #132129;
+  color: var(--kind);
   cursor: pointer;
 }
-.sound-pins button[aria-pressed="true"] { z-index: 1; }
+.sound-pins button svg { width: 14px; height: 14px; }
+/* A source the author tuned: a dot on its pin. */
+.sound-pins button[data-tuned]::after { content: ""; position: absolute; top: -4px; right: -4px; width: 7px; height: 7px; border: 1px solid #132129; border-radius: 50%; background: #fff; }
+/* The selected source: its colour filled, a white ring around (no colour of a type is taken). */
+.sound-dock .sound-pins button[aria-pressed="true"] { z-index: 1; width: 28px; height: 28px; border-color: var(--kind); background: var(--kind); color: #132129; outline: 2px solid #fff; outline-offset: 2px; }
 .sound-map[data-dragging] { cursor: grabbing; }
 .sound-map[data-placement] { cursor: crosshair; }
 .sound-map:focus-visible { outline: 2px solid #e7ca78; outline-offset: -2px; }
@@ -106,11 +132,11 @@
 .sound-zone {
   position: absolute;
   transform: translate(-50%, -50%);
-  border: 1px dashed #75c4d2;
+  border: 1px dashed var(--kind, #75c4d2);
   border-radius: 50%;
-  background: #75c4d214;
+  background: color-mix(in srgb, var(--kind, #75c4d2) 8%, transparent);
 }
-.sound-zone[data-selected] { border-color: #e7ca78; background: #e7ca7822; }
+.sound-zone[data-selected] { border-width: 2px; border-style: solid; background: color-mix(in srgb, var(--kind, #75c4d2) 15%, transparent); }
 .sound-listener-pin {
   position: absolute;
   display: grid;

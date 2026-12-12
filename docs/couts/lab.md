@@ -5,6 +5,7 @@
 - **Déjà fait (ne pas refaire)** : OP-5 ; OP-9 (72 → 56 shaders) ; PR 111 (vignettes sans atlas : envois de 1024 px 33 → 24) ; OP-11 (vignettes gardées dans IndexedDB par build : dès la 2e visite 72 → 48 shaders, tâches longues 3,9 → 2,5-3 s) ; OP-12 (structure et affiches fixes fusionnées dans l'éditeur : Complexe 458 → 227 appels par image).
 - **Atelier Sons** (SO-U1, 2026-12-12) : module à la demande, 41,3 → 43,7 ko brut (15,8 ko gz), CSS 9,3 → 9,6 ko. Les panneaux, séparateurs et largeurs gardées sont ceux du Lab : aucun code de redimensionnement ajouté. Rien à l'ouverture du Lab, rien dans le jeu.
 - **Atelier Sons** (SO-U2, 2026-12-12) : arbre des sources par pièce (`planRoomGroups`, calculé une fois par état du niveau, pas à chaque dessin du plan), 43,7 → 45,9 ko brut (16,6 ko gz), CSS 9,6 → 10,3 ko.
+- **Atelier Sons** (SO-U4, 2026-12-12) : types de points en couleurs et filtres cumulables. Le type de chaque source est calculé une fois par état du niveau (une table par identifiant), pas à chaque dessin du plan ; les pastilles restent des boutons DOM (une icône SVG chacune). 45,9 → 46,7 ko brut (16,9 ko gz), CSS 10,3 → 11,8 ko.
 - **Pistes restantes** : réduire ce que le Lab charge à l'ouverture (familles chargées d'office par `apps/studio-decor`).
 - **À surveiller** : les ateliers ajoutés par d'autres fils (MS-3 lampes de plafond : +10 shaders à l'ouverture). Recompter les shaders de l'ouverture après chaque changement de rendu.
 - **Revu le** : 2026-12-12.

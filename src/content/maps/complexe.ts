@@ -400,6 +400,12 @@ export function complexeRoom(): Room {
       const { entities, add, put } = content(structure);
       // Hall (warm): two desks (one south of the stairs: the stairwell of the tank takes the north-west
       // corner), chairs of one model, the switch of the corridor door.
+      // A welcome jingle (SO-U4): an ambience speaker played once when the level starts, so the Plan
+      // sonore shows its four types of points here (interaction, continu, ZIA, ambiance).
+      add(piece(structure, 'speaker', 'accueil-jingle', 'Jingle d’accueil', [-4.4, -2.82], {
+        position: [-4.4, 2.3, -2.82], soundPurpose: 'ambience', soundDecor: true, soundReach: 8,
+        mechanism: { type: 'speaker', message: 'Jingle d’accueil.', tones: '135', seconds: 2 },
+      }));
       put('kit:desk', 'accueil-bureau-1', 'Bureau d’accueil', [-5.5, 1.1]);
       put('kit:desk', 'accueil-bureau-2', 'Bureau d’accueil', [-3, -2.2]);
       // Four chairs of one model round the low table (atelier Meshs: « Cet objet seul » or « Tous »).
@@ -568,6 +574,8 @@ export function complexeRoom(): Room {
       { id: 'courant', label: 'Courant rétabli', once: true, when: [{ on: 'turns-on', entity: 'disjoncteur' }], do: [cue('success'), say('Le câble rouge s’allume : la chaufferie s’ouvre.')] },
       { id: 'ambiance-zia', label: 'Ambiance · Ventilation de la salle de ZIA', group: 'Ambiances du Plan sonore', rerun: 'ignore',
         when: [{ on: 'level-starts' }, { on: 'every', seconds: 10 }], do: [{ do: 'pulse', entity: 'zia-ventilation', input: 'in' }] },
+      { id: 'ambiance-accueil', label: 'Ambiance · Jingle d’accueil', group: 'Ambiances du Plan sonore', rerun: 'ignore',
+        when: [{ on: 'level-starts' }], do: [{ do: 'pulse', entity: 'accueil-jingle', input: 'in' }] },
       { id: 'sas', label: 'Sas ouvert', once: true, when: [{ on: 'turns-on', entity: 'plaque-sas' }], do: [cue('success'), say('Le sas s’ouvre. Il demande un code.')] },
     ],
     objectives: {

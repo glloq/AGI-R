@@ -519,6 +519,20 @@ describe('Complexe, carte crash test : l’atelier Sons (SO-7, docs/76)', () => 
     expect(level.settings?.soundLibrary?.['son-sas-hydraulique']?.recipe).toEqual(recipe);
   });
 
+  it('joué : le jingle d’accueil sonne une seule fois, au départ, sans sous-titre (SO-U4 : le type « ambiance » du Plan sonore)', () => {
+    const world = new World(complexeRoom());
+    let rings = 0;
+    let was = false;
+    for (let t = 0; t < 12 * 30; t++) {
+      world.step(0, 0, 1 / 30);
+      const now = world.active('accueil-jingle');
+      if (now && !was) rings++;
+      was = now;
+      expect(world.announcements().some(item => item.entity.id === 'accueil-jingle')).toBe(false);
+    }
+    expect(rings).toBe(1);
+  });
+
   it('joué : la ventilation de la salle de ZIA sonne au départ puis toutes les 10 s, sans sous-titre ; à 20 % derrière son mur, plus du tout de loin', () => {
     const world = new World(complexeRoom());
     let rings = 0;

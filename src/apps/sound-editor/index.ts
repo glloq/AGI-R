@@ -4,6 +4,7 @@ import { ACTION_SOUNDS, resolvedActionSound, type ActionSound } from '../../audi
 import { soundGainAt } from '../../audio/reach';
 import { DEFAULT_SOUND_TRANSMISSION, soundBarriers, spatialSoundGain } from '../../audio/occlusion';
 import { planCorner } from './plan-corner';
+import { ambienceReaction, soundKindOf, soundKinds, soundTuned, type SoundKind } from './source-kind';
 import { roomOwners, sourceGroups } from './source-tree';
 import { synthControls } from './synth-controls';
 import { MAX_SOUND_REACH, MAX_SOUND_VARY, MIN_SOUND_REACH } from '../../content/sound-cues';
@@ -12,6 +13,7 @@ import { designBudget, designProfileOf } from '../../content/resources/budgets';
 import { formatValue } from '../../content/resources/metrics';
 import { CUES, cueForSignal, isVariant, resolveCue, type Cue, type CueAssignment, type SoundKey, type VariantId } from '../../audio/cues';
 import { ANNOUNCEMENT_VOICES, EFFECT_VOICES, SoundPlayer, type CueSettings } from '../../audio/sound-player';
+import { announcementSeconds } from '../../runtime/announcements';
 import { planBounds, singleRoomPlan } from '../../content/floor-plan';
 import { storeyCount, storeyElevation, storeyLabel, storeyPlan } from '../../content/floor-plan-storeys';
 import { createPiece } from '../../content/pieces';
@@ -43,14 +45,7 @@ const labels: Record<Cue, string> = {
   detect: 'Détection', shutter: 'Obturateur', lamp: 'Lampe', hop: 'Saut', chime: 'Carillon',
 };
 
-/** Families of sources shown on the plan and in the tree (the robot's action sounds are a node of the tree, lot SO-U2). */
-const modes = [
-  { id: 'objects', label: 'Objets', glyph: 'mesh', title: 'Objets : sons des mécanismes (portes, lampes, capteurs…)' },
-  { id: 'system', label: 'Système', glyph: 'terminal', title: 'Système : haut-parleurs d’annonce' },
-  { id: 'ambience', label: 'Ambiance', glyph: 'sound', title: 'Ambiance : haut-parleurs de décor, déclenchés par une zone ou au démarrage' },
-] as const satisfies readonly { id: string; label: string; glyph: IconName; title: string }[];
-
-/** The library: every sound ready to use, whatever the family shown on the plan. */
+/** The library: every sound ready to use, whatever the types shown on the plan. */
 const librarySections = [
   { label: 'Objets', glyph: 'mesh', cues: ['door-open', 'door-close', 'lift', 'detect', 'lamp', 'unlock'] },
   { label: 'Robot', glyph: 'robot', cues: ['click', 'thud', 'insert', 'hop', 'shutter'] },
@@ -104,11 +99,6 @@ function assignmentField(room: Room, label: string, original: Cue, current: CueA
   return field(label, select);
 }
 
-function sourceMode(entity: Entity) {
-  if (entity.mechanism?.type !== 'speaker') return 'objects';
-  return entity.soundPurpose === 'ambience' ? 'ambience' : 'system';
-}
-
 function floorOf(room: Room, entity: Entity) {
   const plan = room.floorPlan;
   if (!plan) return 0;
@@ -128,11 +118,17 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   const player = new SoundPlayer(() => soundEnabled());
   const budgetLine = el('p', { className: 'sound-result-count' });
   const library = el('div', { className: 'sound-library' });
-  const modeBar = el('div', { className: 'sound-workflows', role: 'group', ariaLabel: 'Familles de sons' });
+  const kindBar = el('div', { className: 'sound-workflows', role: 'group', ariaLabel: 'Types de points sonores affichés' });
   const coverage = el('dialog', { className: 'studio-modal sound-coverage', ariaLabel: 'Sources audibles au point d’écoute' });
   const recipe = el('dialog', { className: 'studio-modal sound-recipe', ariaLabel: 'Édition du son' });
   const placement = el('p', { className: 'sound-placement', role: 'status', hidden: true });
-  let mode: typeof modes[number]['id'] = 'objects';
+  /** The types of points shown on the plan and in the tree: all of them at each visit. */
+  const shown = new Set<SoundKind>(soundKinds.map(kind => kind.id));
+  /** Only the sources whose sound the author changed. */
+  let tunedOnly = false;
+  let kinds = new Map<string, SoundKind>();
+  /** The speaker being put on the plan. */
+  let placingKind: Exclude<SoundKind, 'interaction'> = 'zia';
   /** The node « Robot » of the tree is open: the inspector shows the sounds of its actions. */
   let robot = false;
   const folded = new Set<string>();
@@ -270,21 +266,20 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     }).sort((a, b) => b.gain - a.gain || (a.entity.label ?? a.entity.id).localeCompare(b.entity.label ?? b.entity.id, 'fr'));
     const list = el('div', { className: 'sound-coverage-list' });
     for (const { entity, gain } of audible) {
-      const next = sourceMode(entity);
-      const category = modes.find(part => part.id === next)!;
-      const row = glyphButton(entity.label ?? entity.id, category.glyph, () => {
+      const kind = kindOf(entity);
+      const row = glyphButton(entity.label ?? entity.id, soundKinds.find(part => part.id === kind)!.glyph, () => {
         coverage.close();
         setPlacement(false);
-        mode = next;
+        reveal(kind);
         robot = false;
         search.value = '';
         storey = floorOf(room, entity);
         if (view) view = { ...view, x: entity.position[0], z: entity.position[2] };
         editor.select(entity.id);
-        updateMode();
         draw();
         map.focus({ preventScroll: true });
       });
+      row.dataset.kind = kind;
       const percent = gain < 0.01 ? '< 1 %' : `${Math.round(gain * 100)} %`;
       row.append(el('small', {}, `${storeyLabel(room.floorPlan ?? {}, floorOf(room, entity))} · ${percent}`));
       list.append(row);
@@ -542,7 +537,6 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     if (variants.length) library.append(el('h3', {}, 'Variantes du niveau'), ...variants.map(key => row(key, 'sliders')));
   }
 
-  const addSpeaker = barButton('Placer un haut-parleur', 'plus', () => setPlacement(!placing || !!moving || placingListener));
   const moveSpeaker = barButton('Déplacer', 'pivot', () => {
     const source = editor.selection;
     if (source?.mechanism?.type === 'speaker') setPlacement(!placing || moving !== source.id || measuring, source.id);
@@ -609,7 +603,6 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       : placingListener
         ? 'Cliquez pour écouter depuis un point, ou appuyez sur Entrée pour le placer au centre.'
         : 'Cliquez pour placer, ou déplacez le repère avec les flèches puis Entrée. Échap annule.';
-    addSpeaker.setAttribute('aria-pressed', String(value && !source && !placingListener));
     moveSpeaker.setAttribute('aria-pressed', String(value && !!source && !reach));
     setReach.setAttribute('aria-pressed', String(value && reach));
     setListener.setAttribute('aria-pressed', String(placingListener));
@@ -618,19 +611,44 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     if (value) map.focus({ preventScroll: true });
   }
 
-  const modeButtons = modes.map(part => barButton(part.label, part.glyph, () => {
-    mode = part.id;
-    robot = false;
-    setPlacement(false);
-    updateMode();
+  // The types of points above the plan: each button shows or hides its type, and is its legend.
+  const kindOf = (entity: Entity) => kinds.get(entity.id) ?? 'interaction';
+  const kindButtons = soundKinds.map(kind => {
+    const count = el('small', {}, '0');
+    const control = barButton(kind.label, kind.glyph, () => {
+      if (shown.has(kind.id)) shown.delete(kind.id);
+      else shown.add(kind.id);
+      updateKinds();
+      draw();
+    }, `${kind.title}. Double-clic : ce type seul.`);
+    control.ondblclick = () => {
+      shown.clear();
+      shown.add(kind.id);
+      updateKinds();
+      draw();
+    };
+    control.dataset.kind = kind.id;
+    control.append(count);
+    return { kind: kind.id, control, count };
+  });
+  const tunedFilter = barButton('Sources réglées seulement', 'filter', () => {
+    tunedOnly = !tunedOnly;
+    updateKinds();
     draw();
-  }, part.title));
-  function updateMode() {
-    modes.forEach((part, index) => modeButtons[index]!.setAttribute('aria-pressed', String(part.id === mode)));
-    addSpeaker.hidden = mode !== 'system' && mode !== 'ambience';
+  }, 'Seulement les sources dont le son, le volume, la portée ou la transmission ont été réglés');
+  function updateKinds() {
+    for (const { kind, control } of kindButtons) control.setAttribute('aria-pressed', String(shown.has(kind)));
+    tunedFilter.setAttribute('aria-pressed', String(tunedOnly));
+    filterKey = '';
   }
-  modeBar.append(...modeButtons);
-  updateMode();
+  /** Shows a type again: a source one is sent to is never hidden by a filter. */
+  function reveal(kind: SoundKind) {
+    shown.add(kind);
+    tunedOnly = false;
+    updateKinds();
+  }
+  kindBar.append(...kindButtons.map(part => part.control), tunedFilter);
+  updateKinds();
   showLibrary();
   // « Robot » : the sounds of its actions belong to the level, not to a place of the plan.
   const robotNode = glyphButton('Robot · sons des actions', 'robot', () => {
@@ -640,30 +658,32 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   });
   robotNode.classList.add('sound-robot-node');
   // « Ajouter » : the points one can put on the plan, by their full names.
-  const addPoint = (label: string, glyph: IconName, family: typeof mode, title: string) => {
-    const control = glyphButton(label, glyph, () => {
-      mode = family;
+  const addPoint = (label: string, kind: typeof placingKind, title: string) => {
+    const control = glyphButton(label, soundKinds.find(part => part.id === kind)!.glyph, () => {
+      placingKind = kind;
       robot = false;
-      updateMode();
+      reveal(kind);
       draw();
       setPlacement(true);
     });
     control.title = title;
+    control.dataset.kind = kind;
     return control;
   };
   const addPane = el('div', { className: 'sound-tab-pane sound-add' },
     el('p', { className: 'sound-result-count' }, 'Choisissez un point, puis cliquez sur le plan pour le poser sur l’étage affiché.'),
-    addPoint('Haut-parleur d’annonce', 'terminal', 'system', 'Un haut-parleur qui lit une annonce et sa mélodie, sur son entrée ou à l’interaction'),
-    addPoint('Haut-parleur d’ambiance', 'sound', 'ambience', 'Un son de décor, déclenché par une zone, au démarrage ou sur commande'),
+    addPoint('Haut-parleur de ZIA (annonce)', 'zia', 'Un haut-parleur qui lit une annonce et sa mélodie, sur son entrée ou à l’interaction'),
+    addPoint('Son continu (boucle)', 'continuous', 'Un son de décor répété dès le démarrage du niveau ; la cadence se règle ensuite dans ses réglages'),
+    addPoint('Haut-parleur d’ambiance', 'ambience', 'Un son de décor joué une fois : au démarrage, à l’entrée d’une zone ou sur commande'),
     glyphButton('Point d’écoute', 'robot', () => setPlacement(true, undefined, false, true)));
   map.append(canvas, triggerArea, zones, reachPreview, speakerZone, listenerPin, pins, speakerPreview, reachReadout, speakerReadout, corner.element);
-  // Centre: one row above the plan (families on the left, tools on the right), then the plan.
+  // Centre: one row above the plan (types of points on the left, tools on the right), then the plan.
   dock.replaceChildren(
-    el('div', { className: 'sound-bar' }, modeBar,
+    el('div', { className: 'sound-bar' }, kindBar,
       el('div', { className: 'sound-plan-actions', role: 'group', ariaLabel: 'Outils du plan sonore' },
-        addSpeaker, moveSpeaker, editSource, setReach, showZones, setListener, clearListener)),
+        moveSpeaker, editSource, setReach, showZones, setListener, clearListener)),
     placement, map, recipe, coverage);
-  // Left panel of the Lab: the sources of the family and the library, one tab each.
+  // Left panel of the Lab: the sources shown, the library and the points to add, one tab each.
   const tabs = [
     { id: 'sources', label: 'Sources', pane: el('div', { className: 'sound-tab-pane sound-sources' },
       search, el('div', { className: 'sound-filter-status' }, resultCount, clearFilters), robotNode, sources) },
@@ -727,6 +747,12 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       if (refreshLibrary) showLibrary();
       barriers = soundBarriers(room.entities);
       owners = roomOwners(room);
+      kinds = new Map(room.entities.filter(entity => cuesOf(entity).length > 0).map(entity => [entity.id, soundKindOf(room, entity)]));
+      for (const { kind, count } of kindButtons) {
+        let total = 0;
+        for (const value of kinds.values()) if (value === kind) total++;
+        count.textContent = String(total);
+      }
       if (listener?.roomId !== room.id) listener = undefined;
       storeyTotal = room.floorPlan ? storeyCount(room.floorPlan) : 1;
       corner.setStoreys(Array.from({ length: storeyTotal }, (_, index) => storeyLabel(room.floorPlan ?? {}, index)));
@@ -741,11 +767,14 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     const focusedId = focused instanceof HTMLElement ? focused.dataset.soundSource : undefined;
     const selected = editor.selection;
     const query = searchKey(search.value.trim());
-    const nextFilter = `${mode}|${query}`;
+    const nextFilter = `${[...shown].join()}|${tunedOnly}|${query}`;
     if (filterKey !== nextFilter) {
       filterKey = nextFilter;
-      entries = room.entities.filter(entity => sourceMode(entity) === mode && cuesOf(entity).length > 0 &&
-        (!query || searchKey(`${entity.label ?? ''} ${entity.id}`).includes(query)));
+      entries = room.entities.filter(entity => {
+        const kind = kinds.get(entity.id);
+        return kind !== undefined && shown.has(kind) && (!tunedOnly || soundTuned(entity)) &&
+          (!query || searchKey(`${entity.label ?? ''} ${entity.id}`).includes(query));
+      });
     }
     if (!mapOnly) {
       const cost = audioCost(room);
@@ -769,6 +798,8 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
           if (!same) draw();
         });
         control.dataset.soundSource = entity.id;
+        control.dataset.kind = kindOf(entity);
+        control.insertAdjacentHTML('afterbegin', icon(soundKinds.find(kind => kind.id === control.dataset.kind)!.glyph));
         control.setAttribute('aria-pressed', String(!robot && entity.id === selected?.id));
         return control;
       };
@@ -805,9 +836,12 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       const cues = selected ? cuesOf(selected) : [];
       const active = !robot && cues.length > 0 && entries.some(entity => entity.id === selected?.id) ? selected : undefined;
       sourceName.textContent = robot ? 'Robot' : active ? active.label ?? active.id : '';
+      const activeKind = active && soundKinds.find(kind => kind.id === kindOf(active));
+      if (activeKind) sourceType.dataset.kind = activeKind.id;
+      else delete sourceType.dataset.kind;
       sourceType.hidden = !active && !robot;
       sourceType.textContent = robot ? 'Sons des actions du robot, pour tout le niveau' : active
-        ? `${active.mechanism?.type === 'speaker' ? 'Haut-parleur' : 'Mécanisme'}${storeyTotal < 2 ? '' : ` · ${storeyLabel(room.floorPlan ?? {}, floorOf(room, active))}`}`
+        ? `${activeKind?.label ?? ''} · ${active.mechanism?.type === 'speaker' ? 'Haut-parleur' : 'Mécanisme'}${storeyTotal < 2 ? '' : ` · ${storeyLabel(room.floorPlan ?? {}, floorOf(room, active))}`}`
         : '';
       locate.hidden = !active;
       sourceTools.hidden = !active;
@@ -918,7 +952,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
         if (active.mechanism?.type === 'speaker') {
           const mechanism = active.mechanism;
           const purpose = el('select', {},
-            el('option', { value: 'system' }, 'Système'),
+            el('option', { value: 'system' }, 'ZIA (annonce)'),
             el('option', { value: 'ambience' }, 'Ambiance'));
           purpose.value = active.soundPurpose ?? 'system';
           purpose.onchange = () => {
@@ -1010,7 +1044,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       const [x, y] = toScreen(projection, viewport, listener.position[0], listener.position[2]);
       Object.assign(listenerPin.style, { left: `${x}px`, top: `${y}px` });
     }
-    const trigger = mode === 'ambience' && selected ? ambienceZone(room, selected.id) : undefined;
+    const trigger = selected && !robot && entries.includes(selected) ? ambienceZone(room, selected.id) : undefined;
     triggerArea.hidden = !trigger || floorOf(room, trigger) !== storey;
     if (trigger && !triggerArea.hidden) {
       const [x, y] = toScreen(projection, viewport, trigger.position[0], trigger.position[2]);
@@ -1028,6 +1062,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
         .filter(entity => entity.soundReach !== undefined && floorOf(room, entity) === storey)
         .map(entity => {
           const ring = el('span', { className: 'sound-zone' });
+          ring.dataset.kind = kindOf(entity);
           ring.toggleAttribute('data-selected', entity.id === selected?.id);
           return { entity, ring };
         });
@@ -1044,13 +1079,16 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       pinStorey = storey;
       markerControls = entries.filter(entity => floorOf(room, entity) === storey).map(entity => {
         const name = entity.label ?? entity.id;
-        const pin = button(entity.mechanism?.type === 'speaker' ? '◖))' : '♪', () => {
+        const pin = button('', () => {
           const same = !robot && editor.selection?.id === entity.id;
           robot = false;
           editor.select(entity.id);
           if (!same) draw();
         }, name);
         pin.dataset.soundSource = entity.id;
+        pin.dataset.kind = kindOf(entity);
+        pin.toggleAttribute('data-tuned', soundTuned(entity));
+        pin.innerHTML = icon(soundKinds.find(kind => kind.id === pin.dataset.kind)!.glyph);
         pin.setAttribute('aria-label', name);
         return { entity, pin };
       });
@@ -1145,9 +1183,15 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     const entity = existing ?? createPiece(room, 'speaker', x, z);
     if (entity.mechanism?.type !== 'speaker') return;
     const speaker: Entity = { ...entity, position: speakerPosition(room, entity, x, z, !!existing),
-      ...(!existing && mode === 'ambience' ? { soundPurpose: 'ambience', soundDecor: true } : {}) };
+      ...(!existing && placingKind !== 'zia' ? { soundPurpose: 'ambience', soundDecor: true } : {}) };
     const entities = existing ? room.entities.map(item => item.id === existing.id ? speaker : item) : [...room.entities, speaker];
-    if (editor.commit({ ...room, entities }, speaker.id)) setPlacement(false);
+    // « Son continu » : the speaker and the reaction that repeats it from the start of the level.
+    const loop = !existing && placingKind === 'continuous' && entity.mechanism.type === 'speaker'
+      ? [ambienceReaction(`ambiance-${crypto.randomUUID()}`, speaker, { on: 'level-starts' },
+        Math.max(10, Math.ceil(announcementSeconds(entity.mechanism) + 0.1)))]
+      : [];
+    const next = loop.length ? { ...room, entities, reactions: [...room.reactions ?? [], ...loop] } : { ...room, entities };
+    if (editor.commit(next, speaker.id)) setPlacement(false);
   }
 
   map.onkeydown = event => {
