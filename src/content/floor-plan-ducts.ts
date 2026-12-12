@@ -715,10 +715,11 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
   const height = ductHeight(duct);
   const entities: Entity[] = [];
   const look = DUCT_LOOKS[ductLook(duct)];
-  // Metal stays dull enough to be lit by the room's light inside (a glossy metal shows black there);
-  // the underside of the roof is pale and smooth: only the ground's share of the ambience reaches it
-  // (its lights, « Lumière », on by default for a new duct, light it from inside).
-  const finish = (face: DuctFinish) => ({ material: face.material, tint: face.tint, ...(face.scale ? { scale: face.scale } : {}), metalness: 0.02, roughness: look.metal ? 0.6 : 0.95 });
+  // The finish of the walls (question 400, greg 2026-12-12): no roughness of its own, so a duct shares
+  // the walls' materials (three fewer in a room crossed by ducts); dull, it stays lit inside. The
+  // underside of the roof is pale: only the ground's share of the ambience reaches it (its lights,
+  // « Lumière », on by default for a new duct, light it from inside).
+  const finish = (face: DuctFinish) => ({ material: face.material, tint: face.tint, ...(face.scale ? { scale: face.scale } : {}) });
   let count = 0;
   // The shell of the whole duct (PL-18, PL-29): its walls and roof gathered into entities of up to
   // 12 boxes, its plates and slabs likewise; a duct of 3 bends counts 2 or 3 entities, not 8.
@@ -1042,7 +1043,7 @@ function openingEntities(duct: PlanDuct, places: readonly OpeningPlace[], bottom
       entities.push({
         // In the finish of the duct's walls: no material of its own (one batch less in the static decor).
         id: key, label: `Grille · conduit ${duct.id}`, structure: 'wall', solid: true, color: look.wall.tint,
-        surface: { material: look.wall.material, tint: look.wall.tint, ...(look.wall.scale ? { scale: look.wall.scale } : {}), metalness: 0.02, roughness: look.metal ? 0.6 : 0.95 },
+        surface: { material: look.wall.material, tint: look.wall.tint, ...(look.wall.scale ? { scale: look.wall.scale } : {}) },
         position: [round(inside.x + inside.width / 2), round(top + DUCT.shell / 2), round(inside.z + inside.depth / 2)], size: [inside.width, DUCT.shell, inside.depth],
         // Bars across the hole, a gap of more than their width between them: the room shows through.
         colliders: Array.from({ length: bars }, (_, i) => {
