@@ -174,6 +174,7 @@ Partage décidé avec le fil Plan 2D. Ce fil fournit le maillage et l'API (`src/
 
 - Chaque lampe de la salle (plafonniers, appliques, capsule) a un halo doux de sa couleur, d'autant plus grand et vif qu'elle est puissante (0,22 à 0,6 m), qui s'éteint, baisse ou change de teinte avec elle (interrupteur, animation, capsule qui s'ouvre). Une lampe éclairée par la voie fixe ou écartée par le budget garde son halo.
 - Coût : un seul `InstancedMesh` pour toutes les lampes, quad tourné vers la caméra dans le shader, mélange additif, sans écriture de profondeur, sans passe ni cible de rendu. Le halo est avancé vers l'œil de son rayon pour que le plafond ne le coupe pas en deux. Les données ne sont réécrites que quand une lampe change. Mesure (Complexe, Normal, rendu logiciel) : 63,4 → 64,4 appels par image, 11,5 → 11,3 images/s (bruit).
+- La lampe de tête du robot a le sien, qui la suit, vu de dehors seulement (caché à moins de 0,8 m de la caméra : jamais en vue robot).
 - Tous les profils, l'éditeur compris. Diagnostic : `data-lamp-glows` (lampes qui brillent).
 
 ## 14. OP-10 : un matériau pour toutes les formes d'un niveau (2026-12-12)

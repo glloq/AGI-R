@@ -19,6 +19,8 @@ export interface GlowLamp {
   readonly power: number;
   /** 0 off, 1 lit at its power (a dimmed or opening lamp between). */
   readonly level: number;
+  /** It moves (the robot's head lamp): its place is read again at each update. */
+  readonly moving?: boolean;
 }
 
 export const glowRadius = (power: number) => Math.min(GLOW_RADIUS.max, GLOW_RADIUS.base + GLOW_RADIUS.perPower * Math.max(0, power - 1));
@@ -51,6 +53,9 @@ void main() {
   gl_FragColor = vec4(vAgiGlow * fall * fall * fall, 1.0);
   #include <colorspace_fragment>
 }`;
+
+const MATRIX = new T.Matrix4();
+const PLACE = new T.Vector3();
 
 export class LampGlows {
   readonly mesh: T.InstancedMesh;
@@ -90,6 +95,19 @@ export class LampGlows {
     let changed = false;
     let lit = 0;
     const array = this.glow.array as Float32Array;
+    let moved = false;
+    this.lamps.forEach((lamp, index) => {
+      if (!lamp.moving || lamp.level <= 0) return;
+      this.mesh.getMatrixAt(index, MATRIX);
+      PLACE.setFromMatrixPosition(MATRIX);
+      if (PLACE.distanceToSquared(lamp.position) < 1e-8) return;
+      this.mesh.setMatrixAt(index, MATRIX.makeTranslation(lamp.position));
+      moved = true;
+    });
+    if (moved) {
+      this.mesh.instanceMatrix.needsUpdate = true;
+      changed = true;
+    }
     this.lamps.forEach((lamp, index) => {
       const strength = glowStrength(lamp.power) * Math.max(0, Math.min(1, lamp.level));
       const values = [lamp.color.r * strength, lamp.color.g * strength, lamp.color.b * strength, glowRadius(lamp.power)];

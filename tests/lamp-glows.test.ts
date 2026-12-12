@@ -41,4 +41,20 @@ describe('halos des lampes (GR-13)', () => {
     expect(glowStrength(5)).toBeGreaterThan(glowStrength(1));
     expect(glowStrength(100)).toBe(GLOW_STRENGTH.max);
   });
+
+  it('la lampe de tête suit le robot, et ne brille pas quand elle est éteinte', () => {
+    const head = { position: new T.Vector3(0, 0.5, 0), color: new T.Color('#e0faff'), power: 2, level: 1, moving: true };
+    const glows = new LampGlows([head]);
+    glows.update();
+    head.position.set(2, 0.5, 1);
+    expect(glows.update()).toBe(true);
+    const matrix = new T.Matrix4();
+    glows.mesh.getMatrixAt(0, matrix);
+    expect(new T.Vector3().setFromMatrixPosition(matrix).toArray()).toEqual([2, 0.5, 1]);
+    expect(glows.update()).toBe(false);
+    head.level = 0;
+    glows.update();
+    expect(glows.mesh.visible).toBe(false);
+    glows.dispose();
+  });
 });

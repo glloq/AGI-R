@@ -436,7 +436,12 @@ export class View {
     this.scene.add(this.hemisphere, this.fill, this.contact.group);
     const sun = this.sun;
     this.roomLights = new RoomLights(this.scene, world);
-    this.lampGlows = new LampGlows(this.roomLights.glowLamps());
+    // The robot's head lamp glows too, seen from outside (never from its own eye: hidden up close).
+    const lamp = this.lamp;
+    const camera = this.camera;
+    const headLamp = { color: lamp.color, power: 2, moving: true, position: new T.Vector3(),
+      get level() { return lamp.intensity > 0 && camera.position.distanceToSquared(lamp.getWorldPosition(headLamp.position)) > 0.8 * 0.8 ? 1 : 0; } };
+    this.lampGlows = new LampGlows([...this.roomLights.glowLamps(), headLamp]);
     this.scene.add(this.lampGlows.mesh);
     this.binder = new AnimationBinder(this.roomLights);
     this.animated = animatedEntities(world.room);
