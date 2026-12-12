@@ -56,6 +56,7 @@ import { GpuTimer } from '../rendering/gpu-timer';
 import { cueForSignal, resolveCue } from '../audio/cues';
 import { SoundPlayer } from '../audio/sound-player';
 import { rollOf } from '../audio/rolling';
+import { playEyesBoot } from './robot-eyes-boot';
 import { adaptiveResolution, comicMode, reducedAnimations, soundEnabled } from './layout';
 import { bodyOnly, EDGE_DROP, inclineOf, LOW_BATTERY, PERCHED_HEIGHT, reactionForAction, RobotMood, STARTLING, type MoodPose, type Reaction } from '../runtime/robot-mood';
 import { DriveFeel, withFeel } from '../runtime/drive-feel';
@@ -341,6 +342,8 @@ export function startSession(
   let bumpsSeen = world.bumps;
   /** B3 played (or passed over) once the room is ready to play. */
   let booted = false;
+  /** Ends the boot of R-01's eyes while it plays (CX-2). */
+  let endEyesBoot: (() => void) | undefined;
   /** B1: objects within reach the robot has already looked at during this visit. */
   const noticed = new Set<string>();
   /**
@@ -1100,7 +1103,9 @@ export function startSession(
     // hold the robot view; once none does, the view of before comes back.
     const hold = world.inDuct || ROBOT_MODES[world.body.mode].folded || world.capsuleView;
     if (hold && heldView === undefined) {
-      heldView = firstPerson;
+      // Out of a front-opening start capsule R-01 keeps its eyes (CX-2): the player raises its head
+      // in the robot view; « A » gives the outside view back.
+      heldView = firstPerson || world.capsuleView;
       setFirstPerson(true);
     } else if (!hold && heldView !== undefined) {
       const back = heldView;
@@ -1156,7 +1161,9 @@ export function startSession(
     bumpsSeen = world.bumps;
     if (!booted && readyToSimulate()) {
       booted = true;
-      if (moods && !firstPerson && !paused) mood.boot(now);
+      // Started in a capsule open only at the front, seen through R-01's eyes: they boot (CX-2).
+      if (!options.editable && world.capsuleView) endEyesBoot = playEyesBoot(host, canvas, reducedAnimations());
+      else if (moods && !firstPerson && !paused) mood.boot(now);
     }
     if (!moods || firstPerson || paused || !readyToSimulate()) {
       mood.input(now);
@@ -1984,6 +1991,7 @@ export function startSession(
     notebook,
     toggleNotebook: () => { if (notes.open || allowed('notebook')) notes.toggle(); },
     dispose() {
+      endEyesBoot?.();
       clearTimeout(pivotTimer);
       photo.dropPending();
       robotHud.dispose();

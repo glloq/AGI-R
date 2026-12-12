@@ -1,6 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadStudioDecor } from '../src/apps/studio-decor';
-import { complexePlan, complexeRoom } from '../src/content/maps/complexe';
+import { complexePlan, complexeRoom as complexeMap } from '../src/content/maps/complexe';
+import { withRobotStart } from '../src/apps/robot-settings';
+import { roomSchema } from '../src/content/room-migrations';
 import { floorPlanSchema } from '../src/content/room';
 import { storeyElevation } from '../src/content/floor-plan-storeys';
 import { reactionsSchema } from '../src/content/reactions';
@@ -19,6 +21,8 @@ function at(world: World, x: number, z: number, y = 0) {
   world.player[1] = y;
   world.player[2] = z;
 }
+/** Complexe with R-01 straight on the floor (its capsule start is tested in maps.test.ts). */
+const complexeRoom = () => roomSchema.parse(withRobotStart(complexeMap(), 'direct'));
 const up = storeyElevation(floorPlanSchema.parse(complexePlan()), 1);
 
 describe('ZIA dans le jeu (lots Z-3 à Z-7, docs/72 § 7)', () => {
@@ -40,57 +44,56 @@ describe('ZIA dans le jeu (lots Z-3 à Z-7, docs/72 § 7)', () => {
     const world = new World(complexeRoom());
     expect(levelUsesZia(world.room)).toBe(true);
     const network = (x: number, z: number, y = 0) => { at(world, x, z, y); return world.zia.network(world.player); };
-    expect(network(-4, 0)).toBe(3); // accueil
-    expect(network(6, -1.5)).toBe(2); // couloir
-    expect(network(9, -6)).toBe(1); // chaufferie
-    expect(network(3, 2.5)).toBe(0); // réserve noire
-    expect(network(-4, 0, up)).toBe(3); // salle de ZIA, au-dessus de l'accueil
+    expect(network(4, 3)).toBe(2); // accueil
+    expect(network(11, 1.5)).toBe(1); // salle rouge
+    expect(network(11, 5.3)).toBe(0); // pièce sombre
+    expect(network(4, 3, up)).toBe(3); // étage de ZIA, au-dessus de l'accueil
     world.zia.setNetwork(1);
-    expect(network(-4, 0)).toBe(1);
+    expect(network(4, 3, up)).toBe(1);
     world.zia.setNetwork('rooms');
-    expect(network(-4, 0)).toBe(3);
+    expect(network(4, 3, up)).toBe(3);
   });
 
   it('avec réseau : notification ; sans réseau : par le haut-parleur, ou en attente', () => {
     const room = complexeRoom();
     const zia = new Zia(room.floorPlan, room.entities);
-    expect(zia.post({ do: 'zia', text: 'Bonjour' }, 1, [-4, 0, 0])).toBe(true);
+    expect(zia.post({ do: 'zia', text: 'Bonjour' }, 1, [4, up, 3])).toBe(true);
     expect(zia.state.posts.at(-1)).toMatchObject({ seq: 1, via: 'network', text: 'Bonjour' });
     // Coupé dans sa salle : par son haut-parleur (la ventilation, décor sonore, ne sert pas).
     zia.setNetwork(0);
-    expect(zia.post({ do: 'zia', text: 'Coupure', mood: 'concerned' }, 2, [-3.6, up, -2])).toBe(true);
+    expect(zia.post({ do: 'zia', text: 'Coupure', mood: 'concerned' }, 2, [4.6, up, 0.9])).toBe(true);
     expect(zia.state.posts.at(-1)).toMatchObject({ via: 'speaker', speaker: 'zia-haut-parleur' });
     expect(zia.state.mood).toBe('concerned');
     // Une question attend le réseau, même près d'un haut-parleur.
-    expect(zia.post({ do: 'zia', text: 'Peur ?', choices: [{ label: 'Oui', send: 'oui' }] }, 3, [-3.6, up, -2])).toBe(false);
+    expect(zia.post({ do: 'zia', text: 'Peur ?', choices: [{ label: 'Oui', send: 'oui' }] }, 3, [4.6, up, 0.9])).toBe(false);
     // Dans la réserve noire, sans haut-parleur : en attente.
-    expect(zia.post({ do: 'zia', say: 'hint' }, 4, [3, 0, 2.5])).toBe(false);
+    expect(zia.post({ do: 'zia', say: 'hint' }, 4, [11, 0, 5.3])).toBe(false);
     expect(zia.state.pending).toHaveLength(2);
-    expect(zia.deliver(5, [3, 0, 2.5])).toBe(false);
+    expect(zia.deliver(5, [11, 0, 5.3])).toBe(false);
     zia.setNetwork('rooms');
-    expect(zia.deliver(6, [-4, 0, 0])).toBe(true);
+    expect(zia.deliver(6, [4, up, 3])).toBe(true);
     expect(zia.state.posts.slice(-2).map(post => [post.seq, post.via, post.at])).toEqual([[3, 'network', 6], [4, 'network', 6]]);
     // Une humeur seule ne fait pas de message.
-    expect(zia.post({ do: 'zia', mood: 'sleepy' }, 7, [-4, 0, 0])).toBe(false);
+    expect(zia.post({ do: 'zia', mood: 'sleepy' }, 7, [4, up, 3])).toBe(false);
     expect(zia.state.mood).toBe('sleepy');
   });
 
   it('répondre : refusé avec un réseau faible, accepté avec un réseau moyen, une seule fois ; la réponse envoie son message aux réactions', () => {
     const world = new World(complexeRoom());
     settle(world, 0.2);
-    // La chaufferie : réseau faible.
-    at(world, 9, -6);
+    // La salle rouge : réseau faible.
+    at(world, 11, 1.5);
     expect(world.interact).toBeDefined();
     world.zia.post({ do: 'zia', text: 'Photo ?', choices: [{ label: 'Oui', send: 'zia-photo' }, { label: 'Non merci', send: 'zia-pas-de-photo' }] }, world.seconds, world.player);
     const seq = world.zia.state.seq;
     expect(world.apply({ type: 'zia-answer', seq, choice: 0 })).toBe(false);
-    // Le couloir : réseau moyen.
-    at(world, 6, -1.5);
+    // L’accueil : réseau moyen.
+    at(world, 4, 3);
     expect(world.apply({ type: 'zia-answer', seq, choice: 0 })).toBe(true);
     expect(world.apply({ type: 'zia-answer', seq, choice: 1 })).toBe(false);
     settle(world, 0.3);
     const last = world.zia.state.posts.at(-1)!;
-    expect(last).toMatchObject({ text: 'Voilà la chaufferie, avant qu’elle ne rouille.', image: 'machine-photo', mood: 'happy' });
+    expect(last).toMatchObject({ text: 'Voilà la salle rouge, avant qu’elle ne rouille.', image: 'machine-photo', mood: 'happy' });
     // Sauvegarde et reprise : ses messages, son humeur.
     const snapshot = worldSnapshotSchema.parse(JSON.parse(JSON.stringify(world.snapshot())));
     expect(snapshot.zia?.posts.find(post => post.seq === seq)?.answered).toBe(0);
@@ -104,8 +107,8 @@ describe('ZIA dans le jeu (lots Z-3 à Z-7, docs/72 § 7)', () => {
     const world = new World(complexeRoom());
     settle(world, 3.5);
     expect(world.zia.state.posts[0]).toMatchObject({ say: 'hello', mood: 'happy', via: 'network' });
-    at(world, -3.6, -2.4, up);
-    world.heading = Math.PI;
+    at(world, 4.6, 0.75, up);
+    world.heading = 0;
     settle(world, 7);
     expect(world.interact('zia-haut-parleur')).toBe(true);
     settle(world, 5);

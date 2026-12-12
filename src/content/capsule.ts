@@ -74,8 +74,9 @@ export function capsuleFromWorld(entity: Pick<Entity, 'size' | 'yaw' | 'position
 
 /** Heading of R-01 driving out of the capsule (the world's convention: 0 towards −Z). */
 export function capsuleExitHeading(entity: Pick<Entity, 'yaw'>) {
-  // Exit +Z at yaw 0, i.e. heading π; each quarter turn turns it by −π/2 (+Z → +X).
-  const heading = Math.PI - turns(entity) * Math.PI / 2;
+  // Exit +Z at yaw 0, i.e. heading π; each quarter turn takes +Z to +X, heading −π/2 (lot CX-1:
+  // it was turned the other way, and R-01 faced the back of a capsule turned an odd quarter).
+  const heading = Math.PI + turns(entity) * Math.PI / 2;
   return Math.atan2(Math.sin(heading), Math.cos(heading));
 }
 
