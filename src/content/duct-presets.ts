@@ -27,7 +27,7 @@ export const DUCT_PRESETS: readonly DuctPreset[] = [
     picture: '<path d="M6 30 H40 V12 H66" fill="none" stroke="#a7b0b5" stroke-width="9" stroke-linejoin="round"/>' },
   { id: 'hatch', name: 'Trappe commandée', help: 'un bout fermé par une trappe qui s’ouvre sur un signal (reliez-la dans Automatiser)', ready: true, fields: ['hatch'],
     picture: '<path d="M6 22 H50" stroke="#a7b0b5" stroke-width="9"/><rect x="50" y="12" width="6" height="20" fill="#f2c230"/>' },
-  { id: 'auto', name: 'Ouverture automatique', help: 'la trappe s’ouvre quand R-01 approche, se referme derrière', ready: false, fields: ['hatch'], missing: 'ouverture à l’approche (champ optionnel + moteur)',
+  { id: 'auto', name: 'Ouverture automatique', help: 'la trappe s’ouvre quand R-01 approche, se referme derrière', ready: true, fields: ['hatch', 'hatchAuto'],
     picture: '<path d="M6 22 H44" stroke="#a7b0b5" stroke-width="9"/><path d="M50 12 L58 6 M50 32 L58 38" stroke="#f2c230" stroke-width="4"/><circle cx="30" cy="22" r="3" fill="#4fb36c"/>' },
   { id: 'locked', name: 'Clé ou disquette', help: 'la trappe ne s’ouvre qu’avec une clé ou une disquette, prise de l’autre côté', ready: false, fields: ['hatch'], missing: 'serrure de trappe liée à un objet (champ optionnel + logique)',
     picture: '<path d="M6 22 H46" stroke="#a7b0b5" stroke-width="9"/><rect x="48" y="12" width="6" height="20" fill="#f2c230"/><rect x="58" y="16" width="10" height="12" rx="1" fill="#7fd3ff"/>' },

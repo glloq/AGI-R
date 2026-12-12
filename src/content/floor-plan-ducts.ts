@@ -83,6 +83,13 @@ export interface DuctSurroundings {
   readonly below?: (rect: Rect) => boolean;
 }
 
+/** How far from a self-opening hatch R-01 opens it (lot CD-3, réponse 385): a metre. */
+export const HATCH_APPROACH = 1;
+/** The wires of the self-opening hatches of a plan's ducts (lot CD-3): each approach volume drives its leaf. */
+export const autoHatchLinks = (ducts: readonly PlanDuct[]) => ducts.flatMap(duct => ([0, 1] as const)
+  .filter(end => duct.hatch?.[end] && duct.hatchAuto?.[end])
+  .map(end => ({ from: `plan-duct-${duct.id}-approach-${end + 1}`, to: `plan-duct-${duct.id}-hatch-${end + 1}` })));
+
 /** Open length before the stairs of a way out through the floor: R-01's length, and a little more. */
 const EXIT_CLEAR = 0.4;
 /** Thickness of the metal plate inside a duct on the ground (PL-10c), climbed like a threshold. */
@@ -906,6 +913,17 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
       color: '#a3abb0', mechanism: { type: 'door', travel: [0, round(height * 0.95), 0] },
     } as Entity);
   });
+  // Self-opening hatches (lot CD-3): a volume round each, a metre on every side, drives its leaf.
+  for (const end of [0, 1] as const) {
+    if (!duct.hatch?.[end] || !duct.hatchAuto?.[end]) continue;
+    const leaf = entities.find(item => item.id === `plan-duct-${duct.id}-hatch-${end + 1}`);
+    if (!leaf) continue;
+    entities.push({
+      id: `plan-duct-${duct.id}-approach-${end + 1}`, label: `Approche · trappe ${end + 1} · conduit ${duct.id}`, structure: 'trigger', solid: false,
+      position: leaf.position, size: [Math.max(leaf.size[0], HATCH_APPROACH * 2), Math.max(leaf.size[1], 0.8), Math.max(leaf.size[2], HATCH_APPROACH * 2)],
+      color: '#4cd9ff', mechanism: { type: 'zone' },
+    } as Entity);
+  }
   // The frame of each wall mouth (PL-25): a metal casing round the hole, on both faces of the wall.
   for (const mouth of mouths) {
     entities.push({

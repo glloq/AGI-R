@@ -246,7 +246,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
       ${duct && whole ? `<section class="duct-chosen" data-duct-chosen="${duct.id}"><h4>Conduit « ${escape(duct.id)} »</h4>
         <p class="hint">${storeyCount(whole) > 1 ? `${escape(storeyLabel(whole, duct.storey ?? 0))} · ` : ''}${duct.points.length} points · ${Math.round(ductHeight(duct) * 100)} cm · ${DUCT_LOOKS[ductLook(duct)].label}${point !== undefined ? ` · point ${point + 1} à ${metres(ductLevels(duct)[point] ?? 0)} du sol` : ''}</p>
         ${point !== undefined ? `<label class="duct-row">Hauteur du point ${point + 1} <select data-duct-point-level>${levelChoices(ductLevels(duct)[point] ?? 0)}</select></label>` : ''}
-        ${[0, 1].map(end => `<label class="duct-row">${end ? 'Arrivée' : 'Départ'} <select data-duct-end="${end}">${(['open', 'hatch', 'cap'] as const).map(value => `<option value="${value}"${endKind(duct, end as 0 | 1) === value ? ' selected' : ''}>${({ open: 'Ouvert', hatch: 'Trappe commandée', cap: 'Fermé (cul-de-sac)' })[value]}</option>`).join('')}</select>${duct.hatch?.[end] && host.automate ? `<button type="button" class="duct-automate" data-duct-automate="${end}" title="Ouvre « Automatiser » sur une réaction qui commande cette trappe">⚡</button>` : ''}</label>`).join('')}
+        ${[0, 1].map(end => `<label class="duct-row">${end ? 'Arrivée' : 'Départ'} <select data-duct-end="${end}">${(['open', 'hatch', 'auto', 'cap'] as const).map(value => `<option value="${value}"${endKind(duct, end as 0 | 1) === value ? ' selected' : ''}>${({ open: 'Ouvert', hatch: 'Trappe commandée', auto: 'Trappe automatique', cap: 'Fermé (cul-de-sac)' })[value]}</option>`).join('')}</select>${endKind(duct, end as 0 | 1) === 'hatch' && host.automate ? `<button type="button" class="duct-automate" data-duct-automate="${end}" title="Ouvre « Automatiser » sur une réaction qui commande cette trappe">⚡</button>` : ''}</label>`).join('')}
         ${fallsAndJumps(whole, duct)}
         <div class="duct-actions">
           <button type="button" data-duct-floor-point${point === undefined ? ' disabled' : ''} title="Remet le point choisi au sol (Ctrl+clic sur sa croix)">⤓ Point au sol</button>
@@ -320,7 +320,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     for (const select of element.querySelectorAll<HTMLSelectElement>('[data-duct-fall-to]')) select.onchange = () => setFallTo(Number(select.dataset.ductFallTo), select.value);
     for (const button of element.querySelectorAll<HTMLButtonElement>('[data-duct-fall-remove]')) button.onclick = () => removeFall(Number(button.dataset.ductFallRemove));
     for (const button of element.querySelectorAll<HTMLButtonElement>('[data-duct-jump-remove]')) button.onclick = () => removeJump(Number(button.dataset.ductJumpRemove) as 0 | 1);
-    for (const select of element.querySelectorAll<HTMLSelectElement>('[data-duct-end]')) select.onchange = () => setEnd(Number(select.dataset.ductEnd) as 0 | 1, select.value as 'open' | 'hatch' | 'cap');
+    for (const select of element.querySelectorAll<HTMLSelectElement>('[data-duct-end]')) select.onchange = () => setEnd(Number(select.dataset.ductEnd) as 0 | 1, select.value as EndKind);
     for (const button of element.querySelectorAll<HTMLButtonElement>('[data-duct-automate]')) button.onclick = () => {
       const current = chosen();
       const room = host.room();
@@ -333,6 +333,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
 
   /** The settings of the kind of the next duct (lot CD-2). */
   function kindSettings() {
+    if (kind === 'auto') return `<label class="duct-row">Trappe <select data-duct-hatch-ends>${([['end', 'à l’arrivée'], ['start', 'au départ'], ['both', 'aux deux bouts']] as const).map(([value, label]) => `<option value="${value}"${value === hatchEnds ? ' selected' : ''}>${label}</option>`).join('')}</select></label><small class="duct-fit">Elle s’ouvre quand R-01 arrive à moins d’un mètre, et se referme derrière lui.</small>`;
     if (kind === 'hatch') return `<label class="duct-row">Trappe <select data-duct-hatch-ends>${([['end', 'à l’arrivée'], ['start', 'au départ'], ['both', 'aux deux bouts']] as const).map(([value, label]) => `<option value="${value}"${value === hatchEnds ? ' selected' : ''}>${label}</option>`).join('')}</select></label><small class="duct-fit">Elle s’ouvre sur un signal : ⚡ sur le conduit posé ouvre « Automatiser ».</small>`;
     if (kind === 'climb') return `<label class="duct-row">L’arrivée <select data-duct-rise>${[1, 0.75, 0.5, 0.25, -0.25, -0.5, -0.75, -1].map(value => `<option value="${value}"${value === rise ? ' selected' : ''}>${value > 0 ? 'monte' : 'descend'} de ${Math.round(Math.abs(value) * 100)} cm</option>`).join('')}</select></label><small class="duct-fit">Rampe jusqu’à 30 cm, marches au-dessus, sur le dernier côté (il lui faut de la longueur).</small>`;
     if (kind === 'dead-end') return `<label class="duct-row">Bout fermé <select data-duct-cap-end><option value="1"${capEnd === 1 ? ' selected' : ''}>à l’arrivée</option><option value="0"${capEnd === 0 ? ' selected' : ''}>au départ</option></select></label><small class="duct-fit">Un bout fermé peut finir hors des pièces ; une téléportation pourra en partir.</small>`;
@@ -426,15 +427,18 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     const values = [...new Set([...DUCT_LEVELS, Math.round(value * 100) / 100])].sort((a, b) => a - b);
     return values.map(item => `<option value="${item}"${Math.abs(item - value) < 1e-6 ? ' selected' : ''}>${Math.round(item * 100)} cm</option>`).join('');
   }
-  const endKind = (duct: PlanDuct, end: 0 | 1) => (duct.capped?.[end] ? 'cap' : duct.hatch?.[end] ? 'hatch' : 'open');
-  /** An end of the chosen duct opened, shut by a hatch, or closed (a dead end). */
-  function setEnd(end: 0 | 1, value: 'open' | 'hatch' | 'cap') {
+  type EndKind = 'open' | 'hatch' | 'auto' | 'cap';
+  const endKind = (duct: PlanDuct, end: 0 | 1): EndKind => (duct.capped?.[end] ? 'cap' : duct.hatch?.[end] ? (duct.hatchAuto?.[end] ? 'auto' : 'hatch') : 'open');
+  /** An end of the chosen duct opened, shut by a hatch (commanded or self-opening, CD-3), or closed (a dead end). */
+  function setEnd(end: 0 | 1, value: EndKind) {
     const duct = chosen();
     if (!duct) return;
     const capped: [boolean, boolean] = [Boolean(duct.capped?.[0]), Boolean(duct.capped?.[1])];
     capped[end] = value === 'cap';
     const hatch: [boolean, boolean] = [Boolean(duct.hatch?.[0]), Boolean(duct.hatch?.[1])];
-    hatch[end] = value === 'hatch';
+    hatch[end] = value === 'hatch' || value === 'auto';
+    const hatchAuto: [boolean, boolean] = [Boolean(duct.hatchAuto?.[0] && hatch[0]), Boolean(duct.hatchAuto?.[1] && hatch[1])];
+    hatchAuto[end] = value === 'auto';
     edit(duct.storey ?? 0, storeyOnly => {
       let current = storeyOnly;
       if (capped[0] !== Boolean(duct.capped?.[0]) || capped[1] !== Boolean(duct.capped?.[1])) {
@@ -444,8 +448,9 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
       }
       return { plan: { ...current, ducts: current.ducts.map(item => {
         if (item.id !== duct.id) return item;
-        const next = { ...item, hatch };
+        const next = { ...item, hatch, hatchAuto };
         if (!hatch.some(Boolean)) delete (next as { hatch?: unknown }).hatch;
+        if (!hatchAuto.some(Boolean)) delete (next as { hatchAuto?: unknown }).hatchAuto;
         if (!capped.some(Boolean)) delete (next as { capped?: unknown }).capped;
         return next;
       }) } };
@@ -494,11 +499,12 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     let reason: string | undefined;
     const next = edit(storey, storeyOnly => {
       const last = points.length - 1;
-      const hatches: [boolean, boolean] | undefined = kind === 'hatch' ? [hatchEnds !== 'end', hatchEnds !== 'start'] : undefined;
+      const hatches: [boolean, boolean] | undefined = kind === 'hatch' || kind === 'auto' ? [hatchEnds !== 'end', hatchEnds !== 'start'] : undefined;
       const levels = kind === 'climb' ? points.map((_, index) => (rise > 0 ? (index === last ? rise : 0) : (index === last ? 0 : -rise))) : undefined;
       const capped: [boolean, boolean] | undefined = kind === 'dead-end' ? [capEnd === 0, capEnd === 1] : kind === 'teleport' ? [false, true] : undefined;
       const made = interpretDuct(storeyOnly, points, hatches, height, 0, { look, light, ...(levels ? { levels } : {}), ...(capped ? { capped } : {}) });
-      if (made.kind === 'duct') return { plan: made.plan };
+      // Lot CD-3: the hatches of an « Ouverture automatique » open as R-01 comes.
+      if (made.kind === 'duct') return { plan: kind === 'auto' && hatches ? { ...made.plan, ducts: made.plan.ducts.map(item => (before.has(item.id) ? item : { ...item, hatchAuto: hatches })) } : made.plan };
       reason = made.kind === 'invalid' ? made.reason : 'Conduit impossible ainsi.';
       return { reason };
     });

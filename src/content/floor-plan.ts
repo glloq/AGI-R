@@ -1,5 +1,5 @@
 import { DOOR_LOOK_SPECS, doorLook, ROOM_LIGHT_MODES, type RoomLightMode, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, OPENING_FRAMES, type DoorFrame, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, SKIRTING_STYLES, type SkirtingStyle, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme } from './floor-plan-data';
-import { DUCT_DECK, ductEnds, ductEntities, ductFootprint, ductProblem, ductRamps, junctionAt, portalEntities, portalPlacement, wallHoles, type DuctSurroundings } from './floor-plan-ducts';
+import { DUCT_DECK, autoHatchLinks, ductEnds, ductEntities, ductFootprint, ductProblem, ductRamps, junctionAt, portalEntities, portalPlacement, wallHoles, type DuctSurroundings } from './floor-plan-ducts';
 import { kitColors } from './asset-kit';
 import { FRAME_SIZES, frameFor } from './opening-frame';
 import { crossStoreyProblems, fallRoofHoles, stairsShape, storeyBelow, withOpeningFalls, storeyCount, storeyElevation, storeyEntities, storeyLabel, storeyPlan, withStairs, withStoreyFalls, withStoreyPortals } from './floor-plan-storeys';
@@ -1274,8 +1274,11 @@ export function floorPlanLinks(input: FloorPlanInput): { from: string; to: strin
   // Closets under stairs (greg 2026-12-11, answer 284): each low door obeys its approach volume.
   if (storeyCount(plan) > 1) return [...Array.from({ length: storeyCount(plan) }, (_, storey) => floorPlanLinks({ ...storeyPlan(plan, storey), stairs: [] })).flat(), ...closetLinks(plan)];
   const segments = planSegments(plan);
-  return plan.doors.filter(door => hasLeaf(door) && door.auto && doorPlacement(plan, door) && !leadsNowhere(plan, door, segments))
+  const doors = plan.doors.filter(door => hasLeaf(door) && door.auto && doorPlacement(plan, door) && !leadsNowhere(plan, door, segments))
     .map(door => ({ from: `plan-zone-${door.id}`, to: `plan-door-${door.id}` }));
+  // Self-opening hatches (lot CD-3); an end joined to another duct has no hatch.
+  const hatches = autoHatchLinks(plan.ducts.map(duct => ({ ...duct, hatch: duct.hatch?.map((on, end) => on && !junctionAt(duct, end as 0 | 1, plan.ducts)) as [boolean, boolean] | undefined })));
+  return [...doors, ...hatches];
 }
 
 /** Whether R-01 (a disc of `margin` m) would stand in a pillar or an interior wall at (x, z). */
@@ -1324,10 +1327,12 @@ export function floorPlanRoom(input: FloorPlanInput, id: string, title: string):
   const plan = floorPlanSchema.parse(input);
   const problems = checkFloorPlan(plan);
   if (problems.length) throw new Error(problems.join(' '));
+  const entities = floorPlanEntities(plan);
+  const ids = new Set(entities.map(entity => entity.id));
   return currentRoomSchema.parse({
     schemaVersion: ROOM_SCHEMA_VERSION, id, title, spawn: startOf(storeyPlan(plan, 0)),
     lighting: planLighting(plan.ambience?.level ?? PLAN_LEVEL),
-    entities: floorPlanEntities(plan), links: floorPlanLinks(plan), floorPlan: plan,
+    entities, links: floorPlanLinks(plan).filter(link => ids.has(link.from) && ids.has(link.to)), floorPlan: plan,
   });
 }
 
@@ -1378,9 +1383,9 @@ export function applyFloorPlan(room: Room, input: FloorPlanInput): Room {
   // approach wires are rebuilt, except for a door the author drives with a signal of their own.
   // A door that now leads nowhere has no mechanism: what was wired to it goes too.
   const shut = new Set(structure.filter(entity => entity.structure === 'door' && !entity.mechanism).map(entity => entity.id));
-  const authored = room.links.filter(link => ids.has(link.from) && ids.has(link.to) && !shut.has(link.to) && !shut.has(link.from) && !link.from.startsWith('plan-zone-') && !(link.from.startsWith('plan-stairs-') && link.from.endsWith('-placard-zone')));
+  const authored = room.links.filter(link => ids.has(link.from) && ids.has(link.to) && !shut.has(link.to) && !shut.has(link.from) && !link.from.startsWith('plan-zone-') && !/^plan-duct-.+-approach-\d+$/.test(link.from) && !(link.from.startsWith('plan-stairs-') && link.from.endsWith('-placard-zone')));
   const driven = new Set(authored.map(link => link.to));
-  const approach = floorPlanLinks(plan).filter(link => !driven.has(link.to));
+  const approach = floorPlanLinks(plan).filter(link => !driven.has(link.to) && ids.has(link.from) && ids.has(link.to));
   const used = new Set(approach.map(link => link.from));
   // A duct's volume (PL-10) is kept for its rule, wired or not.
   const ducted = (entity: Entity) => (entity.mechanism?.type === 'zone' && entity.mechanism.duct === true) || entity.mechanism?.type === 'teleport';

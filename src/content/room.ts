@@ -824,6 +824,12 @@ export const floorPlanSchema = z.strictObject({
     points: z.array(z.tuple([coordinate, coordinate])).check(z.minLength(2), z.maxLength(16)),
     hatch: z.optional(z.tuple([z.boolean(), z.boolean()])),
     /**
+     * Hatches that open on their own (lot CD-3, docs/81, réponse 385 de greg): the hatch of that end
+     * rises when R-01 comes within a metre of it and comes down once it has left, as a self-opening
+     * door of the plan. Only where `hatch` is set.
+     */
+    hatchAuto: z.optional(z.tuple([z.boolean(), z.boolean()])),
+    /**
      * Inside height (v65, PL-10b; free from 0.23 to 1.5 m since v68, PL-10c); absent, 0.34 (R-01
      * folded up). Under 0.30, R-01 does not get in.
      */

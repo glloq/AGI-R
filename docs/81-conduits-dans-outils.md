@@ -94,7 +94,7 @@ schéma, règle docs/80) et du moteur.
   point choisi en liste. Sans schéma.
 - **CD-2b** (fait) : chute (trou au fond posé d'un clic dans la vue, vers le noir ou un conduit)
   et téléportation (bout fermé → clic sur l'arrivée dans un autre conduit du même étage).
-- **CD-3** : ouverture automatique (champ optionnel + moteur).
+- **CD-3** : ouverture automatique — fait (`ducts[].hatchAuto`, volume d’approche d’1 m câblé au battant, réponse 385).
 - **CD-4** : trappe à clé ou disquette (champ optionnel + logique du niveau ; maquette
   `/mnt/project-files/conduits-3d/maquette-presets.png`).
 - **CD-5** : déplacer un conduit entier dans la vue (poignée centrale, `moveDuct`), changer son
