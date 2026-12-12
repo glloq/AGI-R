@@ -11,6 +11,7 @@ import type { CapabilityId } from '../content/level-settings';
 import type { animationCues } from '../content/animation/schema';
 import { ZIA_MOODS, type ZiaMood, type ZiaReply } from '../content/zia';
 import { ziaSays } from '../content/zia-lines';
+import { historyTermValue, type HistoryReader } from '../content/player-history';
 
 /**
  * The engine of one programmable terminal (docs/47 § 5–12, ADR 0088). Pure and deterministic: no
@@ -62,6 +63,8 @@ export interface TerminalHost {
   ziaMood?(): ZiaMood;
   setZiaMood?(mood: ZiaMood): void;
   ziaReplies?(): readonly ZiaReply[] | undefined;
+  /** Z-11: the player's history of this level (absent: a first play). */
+  history?(): HistoryReader | undefined;
 }
 
 // ---- State --------------------------------------------------------------------------------------
@@ -383,7 +386,15 @@ export class TerminalEngine {
     if ('received' in term) { const got = this.state.received.includes(term.received); return { value: got, holds: got }; }
     if ('zone' in term) { const inside = this.host.signal(term.zone) === true; return { value: inside, holds: inside === term.is }; }
     if ('objective' in term) { const done = this.host.objective?.(term.objective) === true; return { value: done, holds: done === term.done }; }
-    if ('ziaMood' in term) { const mood = this.host.ziaMood?.() ?? 'neutral'; return { value: mood, holds: (mood === term.ziaMood) === term.is }; }
+    if ('ziaMood' in term || 'played' in term || 'lastEnding' in term) {
+      // Z-10 / Z-11: her mood, the player's history: read as Automatiser reads them.
+      const reader = {
+        signal: (id: string) => this.host.signal(id), memory: (id: string) => this.host.memory(id),
+        declared: (id: string) => this.host.declared(id), clip: (id: string) => this.host.clip(id),
+        ziaMood: () => this.host.ziaMood?.() ?? 'neutral', history: () => this.host.history?.(),
+      };
+      return { value: 'ziaMood' in term ? reader.ziaMood() : 'played' in term ? historyTermValue(reader.history(), term.played) : reader.history()?.history.ending ?? 'none', holds: termHolds(term, reader) };
+    }
     if ('topic' in term) { const told = this.state.told.includes(term.topic); return { value: told, holds: told === term.told }; }
     if ('block' in term) {
       // A block is read like a term; the validator refuses cycles, the depth guard stops any left.

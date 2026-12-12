@@ -561,6 +561,8 @@ export function complexeRoom(): Room {
       { from: 'plaque-sas', to: 'plan-door-porte-sas' },
       { from: 'terminal', to: 'sortie', input: 'in' },
     ],
+    // Z-11: kept between the plays of the player (their machine): how many times they said yes to ZIA.
+    memories: [{ id: 'zia-oui-dits', label: 'Oui dits à ZIA', kind: 'counter', min: 0, max: 999, initial: 0, keep: true }],
     reactions: [
       { id: 'intro', label: 'Accueil', when: [{ on: 'level-starts' }], do: [say('Station technique. Ouvrez le couloir, puis suivez la ligne jaune.', 5)] },
       { id: 'ouvrir-couloir', label: 'Ouvrir le couloir', group: 'Portes', once: true, when: [{ on: 'activated', entity: 'interrupteur-couloir' }],
@@ -572,10 +574,22 @@ export function complexeRoom(): Room {
       // ZIA (lots Z-3 to Z-7, docs/72 § 7): her notification at the top, her network in the corner,
       // the phone (C) to answer her, a bubble by her speaker when the network is cut.
       { id: 'zia-bonjour', label: 'ZIA salue R-01', group: 'ZIA', once: true, when: [{ on: 'level-starts' }],
-        do: [{ do: 'wait', seconds: 3 }, { do: 'zia', say: 'hello', mood: 'happy' }, { do: 'wait', seconds: 4 },
+        // Z-11: she remembers the player's earlier plays of Complexe (kept on their machine).
+        do: [{ do: 'wait', seconds: 3 },
+          { do: 'if', if: { mode: 'all', terms: [{ lastEnding: 'battery', is: true }] },
+            then: [{ do: 'zia', text: 'Batterie vide la dernière fois… Reste près de la capsule pour te recharger.', mood: 'concerned' }],
+            else: [{ do: 'if', if: { mode: 'all', terms: [{ played: 'lastFalls', compare: 'at-least', value: 1 }] },
+              then: [{ do: 'zia', text: 'La dernière fois, tu es tombé dans un trou. Regarde où tu roules !', mood: 'mischief' }],
+              else: [{ do: 'zia', say: 'hello', mood: 'happy' }] }] },
+          { do: 'if', if: { mode: 'all', terms: [{ played: 'plays', compare: 'at-least', value: 2 }, { lastEnding: 'won', is: true }] },
+            then: [{ do: 'wait', seconds: 2 }, { do: 'zia', text: 'Tu as déjà réussi ce niveau. Tu reviens pour moi ?', mood: 'proud' }] },
+          { do: 'wait', seconds: 4 },
           { do: 'zia', text: 'Tu me réponds ? Ouvre le téléphone : touche C, ou l’icône réseau en haut à droite.', choices: [{ label: 'Oui', send: 'zia-oui' }, { label: 'Non', send: 'zia-non' }] }] },
       { id: 'zia-oui', label: 'ZIA : réponse oui', group: 'ZIA', when: [{ on: 'message', message: 'zia-oui' }],
-        do: [{ do: 'zia', text: 'Super ! Tiens, un souvenir de mes années de service.', mood: 'proud', image: 'robot-poster' }] },
+        do: [{ do: 'add-memory', memory: 'zia-oui-dits', value: 1 },
+          { do: 'if', if: { mode: 'all', terms: [{ memory: 'zia-oui-dits', compare: 'at-least', value: 2 }] },
+            then: [{ do: 'zia', text: 'Encore oui ! Tu me dis toujours oui, toi.', mood: 'happy' }],
+            else: [{ do: 'zia', text: 'Super ! Tiens, un souvenir de mes années de service.', mood: 'proud', image: 'robot-poster' }] }] },
       { id: 'zia-non', label: 'ZIA : réponse non', group: 'ZIA', when: [{ on: 'message', message: 'zia-non' }],
         do: [{ do: 'zia', text: 'Non ? Tu viens pourtant de me répondre…', mood: 'mischief' }, { do: 'wait', seconds: 3 }, { do: 'zia', say: 'big-z' }] },
       { id: 'zia-couloir', label: 'ZIA : le couloir capte mal', group: 'ZIA', once: true, when: [{ on: 'activated', entity: 'interrupteur-couloir' }],

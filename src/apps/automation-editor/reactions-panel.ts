@@ -1,5 +1,6 @@
 import { animationCues } from '../../content/animation/schema';
 import { ZIA_MOODS, ziaMoods } from '../../content/zia';
+import { historyEndings, historyEndingWords, historyTermCounters, historyTermWords, type HistoryTermCounter } from '../../content/player-history';
 import { cueLabels } from '../../content/animation/words';
 import { type Room } from '../../content/room';
 import { roomSchema } from '../../content/room-migrations';
@@ -628,11 +629,13 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     return row;
   }
 
-  function termSubject(term: Term) { return 'entity' in term ? `e:${term.entity}` : 'memory' in term ? `m:${term.memory}` : 'ziaMood' in term ? 'z:mood' : `c:${term.clip}`; }
+  function termSubject(term: Term) { return 'entity' in term ? `e:${term.entity}` : 'memory' in term ? `m:${term.memory}` : 'ziaMood' in term ? 'z:mood' : 'played' in term ? `h:${term.played}` : 'lastEnding' in term ? 'h:ending' : `c:${term.clip}`; }
   function termChoices(subject: string): [string, string, () => Term][] {
     const [kind, id = ''] = subject.split(/:(.*)/s) as [string, string?];
     if (kind === 'e') { const entity = entityOf(id); return entity ? objectTerms(entity).map(choice => [choice.value, choice.label, choice.make]) : []; }
     if (kind === 'c') return (['running', 'done', 'idle'] as const).map(is => [is, is === 'running' ? 'est en cours' : is === 'done' ? 'est terminée' : 'est au repos', () => ({ clip: id, is })]);
+    if (kind === 'h' && id === 'ending') return [true, false].flatMap(is => historyEndings.map(ending => [`${is ? '' : 'not-'}${ending}`, `${is ? 'a fini' : 'n’a pas fini'} : ${historyEndingWords[ending]}`, () => ({ lastEnding: ending, is })] as [string, string, () => Term]));
+    if (kind === 'h') return comparisons.map(mode => [mode, `${comparisonWords[mode]}…`, () => ({ played: id as HistoryTermCounter, compare: mode, value: 1 })] as [string, string, () => Term]);
     if (kind === 'z') return [true, false].flatMap(is => ziaMoods.map(mood => [`${is ? '' : 'not-'}${mood}`, `${is ? 'est' : 'n’est pas'} ${ZIA_MOODS[mood].label}`, () => ({ ziaMood: mood, is })] as [string, string, () => Term]));
     const memory = memories().find(item => item.id === id);
     if (!memory) return [];
@@ -640,7 +643,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const compare = comparisons.map(mode => [mode, `${comparisonWords[mode]}…`, () => ({ memory: id, compare: mode, value: memory.kind === 'counter' ? memory.max : 1 })] as [string, string, () => Term]);
     return memory.kind === 'steps' ? [['step', 'est à l’étape…', () => ({ memory: id, step: memory.values[0]! })], ...compare] : compare;
   }
-  const termKey = (term: Term) => ('ziaMood' in term ? `${term.is ? '' : 'not-'}${term.ziaMood}` : 'is' in term ? (typeof term.is === 'boolean' ? (term.is ? 'yes' : 'no') : term.is) : 'step' in term ? 'step' : term.compare);
+  const termKey = (term: Term) => ('ziaMood' in term ? `${term.is ? '' : 'not-'}${term.ziaMood}` : 'lastEnding' in term ? `${term.is ? '' : 'not-'}${term.lastEnding}` : 'is' in term ? (typeof term.is === 'boolean' ? (term.is ? 'yes' : 'no') : term.is) : 'step' in term ? 'step' : term.compare);
   /** A condition: its terms, how they combine, and « + condition ». */
   function conditionBox(key: string, condition: Condition, set: (next: Condition | undefined) => void, optional: boolean) {
     const box = el('div', { class: 'rx-condition' });
@@ -662,6 +665,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
         { group: 'Mémoires', options: memoryOptions() },
         { group: 'Animations', options: clipOptions() },
         { group: 'ZIA', options: [['z:mood', 'Humeur de ZIA']] },
+        { group: 'Le joueur (ses parties de ce niveau)', options: [...historyTermCounters.map(counter => [`h:${counter}`, `Nombre de ${historyTermWords[counter]}`] as [string, string]), ['h:ending', 'Fin de la partie précédente']] },
       ], subject, value => { const first = termChoices(value)[0]; if (first) put(first[2]()); }, 'Ce qui est lu'));
       if ('entity' in term) row.append(pipetteButton(`${termKeyPath}.subject`, id => { const entity = entityOf(id); const first = entity && objectTerms(entity)[0]; if (!first) return false; put(first.make()); return true; }));
       const choices = termChoices(subject);
@@ -1367,6 +1371,15 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
         }, { label: 'Étapes', max: 400 })));
       start.append(el('label', { class: 'auto-field' }, 'au début : ', select('initial', memory.values.map(value => [value, value] as const), memory.initial ?? memory.values[0]!, value => changeMemory(item => ({ ...item, initial: value }) as Memory), 'Étape de départ')));
     }
+    // Z-11 (greg 2026-12-12): kept between plays, on the player's machine (tries, « déjà vu »…).
+    const keepBox = el('input', { type: 'checkbox', 'data-key': 'keep', 'data-rx-memory-keep': '' });
+    keepBox.checked = memory.keep === true;
+    keepBox.onchange = () => changeMemory(item => {
+      const next = { ...item, keep: true as const };
+      if (!keepBox.checked) delete (next as { keep?: true }).keep;
+      return next as Memory;
+    });
+    start.append(el('label', { class: 'rx-check', title: 'Sa valeur revient à la partie suivante de ce niveau (gardée sur la machine du joueur) : un compteur d’essais, un « déjà vu »…' }, keepBox, 'gardée entre les parties du joueur'));
     fieldset.append(start);
     const users = reactions().filter(item => reactionMemories(item).has(memory.id));
     const used = el('section', { class: 'rx-block', 'data-block': 'memory' }, el('h5', {}, el('span', { text: 'Utilisée par' }), el('small', { text: users.length ? `${users.length} réaction${users.length > 1 ? 's' : ''}` : 'aucune réaction' })));
