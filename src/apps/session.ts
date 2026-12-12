@@ -1359,7 +1359,7 @@ export function startSession(
       }
       expose('lampHeat', world.body.overheated ? 'overheated' : (world.body.lampHeat / LAMP_HEAT.limit).toFixed(1));
       exposeNumbers('headHeight', () => world.body.head.toFixed(2), world.body.head);
-      corner.battery(world.room.battery ? world.body.level : undefined, Boolean(world.charging));
+      corner.battery(world.room.battery ? world.body.level : undefined, Boolean(world.charging), draw ? canvas : undefined);
       if (world.room.battery) exposeNumbers('battery', () => world.body.level.toFixed(3), world.body.level);
       else expose('battery', 'none');
       exposeNumbers('headYaw', () => world.body.aim[0].toFixed(2), world.body.aim[0]);

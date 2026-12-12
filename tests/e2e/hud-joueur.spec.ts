@@ -46,9 +46,12 @@ test('HUD joueur (HJ-2) : batterie et engrenage en haut à droite, qualité en 3
 
 test('Game over (greg, 2026-12-12) : batterie à 0 %, écran noir « LOW BATTERY » et bouton qui relance le niveau depuis zéro', async ({ page }) => {
   test.setTimeout(120_000);
-  // Empty in about 2 s standing still (the robot starts at 20 %, folding halves the last 5 %).
-  const room = { ...fixtureRoom('salles/lighting'), battery: { capacity: 10, perMetre: 0, perRadian: 0, lampPerSecond: 0, perAction: 0, idlePerSecond: 1, startPercent: 20 } };
+  // Empty in about 5 s standing still (the robot starts at 20 %, folding halves the last 5 %).
+  const room = { ...fixtureRoom('salles/lighting'), battery: { capacity: 10, perMetre: 0, perRadian: 0, lampPerSecond: 0, perAction: 0, idlePerSecond: 0.5, startPercent: 20 } };
   await openTestRoom(page, room, { start: 'sandbox' });
+  // Under 5 % (greg, 2026-12-12): the worst artefacts, zones of the view frozen now and then.
+  await expect(page.locator('[data-battery-critical]')).toHaveCount(1, { timeout: 20_000 });
+  await expect(page.locator('.player-lag')).toHaveCSS('display', 'block', { timeout: 10_000 });
   const over = page.locator('[data-game-over]');
   await expect(over).toBeVisible({ timeout: 20_000 });
   await expect(over).toContainText('LOW BATTERY');
