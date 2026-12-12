@@ -1,6 +1,7 @@
 import { capabilityLabels } from './level-settings';
 import { ZIA_MOODS } from './zia';
 import { historyEndingWords, historyTermWords } from './player-history';
+import { PLAY_STATS } from './play-stats';
 import { plainNumber } from './mechanism-summary';
 import { termText } from './reaction-words';
 import { comparisonWords, type Term } from './reactions';
@@ -142,6 +143,7 @@ export function termSentence(room: Room, program: Named, term: TerminalTerm): st
     return `l’étape ${quote(step?.label ?? term.objective)} ${yes(term.done, 'est atteinte', 'n’est pas encore atteinte')}`;
   }
   if ('block' in term) return `${named(program.blocks, term.block)} ${yes(term.is, 'est vrai', 'est faux')}`;
+  if ('stat' in term) return `${PLAY_STATS[term.stat].label} de la partie ${comparisonWords[term.compare]} ${plainNumber(term.value)}`;
   if ('played' in term) return `le joueur compte ${comparisonWords[term.compare]} ${plainNumber(term.value)} ${historyTermWords[term.played]}`;
   if ('lastEnding' in term) return `la partie précédente ${yes(term.is, 'a fini', 'n’a pas fini')} : ${historyEndingWords[term.lastEnding]}`;
   if ('ziaMood' in term) return `ZIA ${yes(term.is, 'est', 'n’est pas')} ${ZIA_MOODS[term.ziaMood].label}`;

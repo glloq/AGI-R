@@ -4,6 +4,7 @@ import { easings } from './animation/easing';
 import { propertyIds, type PropertyId } from './animation/properties';
 import { capabilityIds, capabilityOps } from './level-settings';
 import { artworkIds } from './surface-materials';
+import { statIds, type StatId } from './play-stats';
 import { historyEndings, historyTermCounters, historyTermValue, type HistoryReader } from './player-history';
 import { ZIA_LIMITS, ziaDirections, ziaKnows, ziaMoods, type ZiaMood, type ZiaReply } from './zia';
 
@@ -79,6 +80,8 @@ export const termSchema = z.union([
   /** Z-11 (greg 2026-12-12): what the player did in earlier plays of this level (kept on their machine). */
   z.strictObject({ played: z.enum(historyTermCounters), compare: z.enum(comparisons), value: num(0, 1e6) }),
   z.strictObject({ lastEnding: z.enum(historyEndings), is: z.boolean() }),
+  /** Z-12: a statistic of this play (shocks, jumps, distance…) compared to a value. */
+  z.strictObject({ stat: z.enum(statIds), compare: z.enum(comparisons), value: num(0, 1e6) }),
 ]);
 export type Term = z.infer<typeof termSchema>;
 
@@ -94,6 +97,8 @@ export interface TermReader {
   ziaMood?(): ZiaMood;
   /** Z-11: the player's history of this level (absent: a first play). */
   history?(): HistoryReader | undefined;
+  /** Z-12: a statistic of this play (0 when not recorded). */
+  stat?(id: StatId): number;
 }
 
 /**
@@ -103,6 +108,7 @@ export interface TermReader {
 export function termHolds(term: Term, read: TermReader): boolean {
   if ('ziaMood' in term) return ((read.ziaMood?.() ?? 'neutral') === term.ziaMood) === term.is;
   if ('played' in term) return compareValue(term.compare, historyTermValue(read.history?.(), term.played), term.value);
+  if ('stat' in term) return compareValue(term.compare, read.stat?.(term.stat) ?? 0, term.value);
   if ('lastEnding' in term) return ((read.history?.()?.history.ending ?? 'none') === term.lastEnding) === term.is;
   if ('clip' in term) {
     const status = read.clip(term.clip) ?? 'idle';

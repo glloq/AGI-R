@@ -1,5 +1,6 @@
 import * as z from 'zod/mini';
 import { ziaMoods } from './zia';
+import { statIds } from './play-stats';
 
 /**
  * What the game remembers of the player between plays of a level (lot Z-11, greg 2026-12-12: « un
@@ -44,6 +45,9 @@ export const playerHistorySchema = z.strictObject({
   kept: z._default(z.record(z.string().check(z.maxLength(64)), z.union([z.boolean(), z.number()])), {}),
   /** Best time of a won play (s). */
   best: z.optional(z.number().check(z.gte(0))),
+  /** Statistics of the level (Z-12): summed (or highest) over every play, and the records of won plays. */
+  totals: z._default(z.partialRecord(z.enum(statIds), z.number().check(z.gte(0))), {}),
+  records: z._default(z.partialRecord(z.enum(statIds), z.number().check(z.gte(0))), {}),
 });
 export type PlayerHistory = z.infer<typeof playerHistorySchema>;
 

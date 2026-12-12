@@ -77,8 +77,8 @@ export class Zia {
     this.speakers = entities.filter(entity => entity.mechanism?.type === 'speaker' && !entity.soundDecor);
   }
 
-  /** The room of the plan R-01 stands in, storeys told apart. */
-  private roomAt(robot: Vec3) {
+  /** The room of the plan R-01 stands in, storeys told apart (also counted by the statistics, Z-12). */
+  roomAt(robot: Vec3) {
     const plan = this.plan;
     if (!plan) return undefined;
     let best: PlanRooms['rooms'][number] | undefined;

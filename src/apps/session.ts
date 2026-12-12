@@ -17,6 +17,7 @@ import { mountAnnouncementHud } from './announcement-hud';
 import type { ZiaUi } from './zia/zia-ui';
 import { levelUsesZia } from '../runtime/zia';
 import { openPlayerHistory, type PlayEnding } from './player-history-store';
+import { shownStats } from '../content/play-stats';
 import { mountNotebookDialog } from './notebook-dialog';
 import { mountInteractionFocus } from './interaction-focus';
 import type { TerminalCamera, TerminalUi } from './terminal-ui';
@@ -505,10 +506,35 @@ export function startSession(
     chosenTarget = entity.id;
     chosenAmong = list.map(item => item.id).join();
   }
-  /** What E does on a control with a single action (and the « Actionner » button of a panel). */
+  /**
+   * R-01 takes the exit: the play is won (Z-11), then the table of its statistics the author chose
+   * to show (Z-12, loaded on demand; none chosen: no table), then the next room.
+   */
+  let ending = false;
+  function leave(exit: string) {
+    if (ending) return;
+    playerHistory?.end('won');
+    const shown = shownStats(world.room.stats);
+    if (options.editable || options.autopilot || !shown.length) { onExit?.(exit); return; }
+    ending = true;
+    paused = true;
+    void import('./end-table').then(({ showEndTable }) => {
+      if (signal.aborted) return;
+      showEndTable(host, {
+        title: world.room.title, shown, values: world.stats.state.values,
+        history: playerHistory?.history(), previous: playerHistory?.previousRecords(), rooms: world.room.floorPlan?.rooms.length,
+      }, () => {
+        ending = false;
+        paused = false;
+        clock.resetSimulation();
+        onExit?.(exit);
+      });
+    });
+  }
+    /** What E does on a control with a single action (and the « Actionner » button of a panel). */
   function direct(entity: Entity) {
     if (entity.mechanism?.type === 'exit') {
-      if (world.canExit(entity)) onExit?.(entity.id);
+      if (world.canExit(entity)) leave(entity.id);
     } else queue.push({ type: 'interact', entity: entity.id });
   }
   const focusPanel = mountInteractionFocus(host, canvas, {

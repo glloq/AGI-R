@@ -7,6 +7,7 @@ import type { animationCues } from '../content/animation/schema';
 import type { CapabilityId, CapabilityOp } from '../content/level-settings';
 import type { ZiaMood, ZiaNetwork } from '../content/zia';
 import type { HistoryReader } from '../content/player-history';
+import type { StatId } from '../content/play-stats';
 import { stepWaitsForClip, type ReactionClips } from '../content/reaction-clips';
 
 /**
@@ -49,6 +50,8 @@ export interface ReactionHost {
   ziaMood?(): ZiaMood;
   /** The player's history of this level, read by the conditions « Le joueur… » (Z-11). */
   history?(): HistoryReader | undefined;
+  /** A statistic of this play (Z-12). */
+  stat?(id: StatId): number;
 }
 
 /** What the runner needs of the clips made from the reactions (content/reaction-clips.ts). */
@@ -312,6 +315,7 @@ export class Reactions {
     clip: id => this.host.clipStatus(id),
     ziaMood: () => this.host.ziaMood?.() ?? 'neutral',
     history: () => this.host.history?.(),
+    stat: id => this.host.stat?.(id) ?? 0,
   };
 
   private term(term: Term): boolean {
