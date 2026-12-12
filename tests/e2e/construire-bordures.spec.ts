@@ -33,7 +33,7 @@ test('bordures : rambarde et cordon posés depuis le catalogue, dans le maillage
   await expect(view).toHaveAttribute('data-tube-selected', 'bordure-1');
   const railing = await path(view);
   expect(railing.map(point => point[1])).toEqual([0, 0]);
-  const window = page.locator('[data-window="routes"]');
+  const window = page.locator('[data-route-panel]');
   await expect(window.getByLabel('Sorte de bordure')).toHaveValue('railing');
   await expect(window.locator('[data-tube-solid]')).toBeChecked();
   await expect.poll(tubes).toBeGreaterThan(828);
@@ -81,7 +81,7 @@ test('balisage lumineux : veilleuses au sol et bandeau, un seul maillage non éc
   await expect(view).not.toHaveAttribute('data-glow', '0');
   const dots = Number(await view.getAttribute('data-glow'));
   // Every 25 cm: more lights, the same mesh.
-  const window = page.locator('[data-window="routes"]');
+  const window = page.locator('[data-route-panel]');
   await window.getByLabel('Espacement des veilleuses').selectOption('0.25');
   await expect.poll(async () => Number(await view.getAttribute('data-glow'))).toBeGreaterThan(dots);
   // A strip instead: a flat band, a few triangles; the tubes are untouched.

@@ -70,3 +70,14 @@
 .zia-bubble-text { margin: 0; }
 @keyframes zia-float { 50% { margin-top: -5px; } }
 @media (prefers-reduced-motion: reduce) { .zia-bubble, .zia-notify { animation: none; } }
+
+/* Z-10: a direction she shows, a big symbol before her words. */
+.zia-phone-text[data-symbol]::before, .zia-notify-text[data-symbol]::before, .zia-bubble-text[data-symbol]::before {
+  content: attr(data-symbol);
+  display: inline-block;
+  margin-right: 8px;
+  font-size: 1.9em;
+  line-height: 1;
+  vertical-align: -0.2em;
+  color: #7dffb0;
+}

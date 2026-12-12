@@ -69,14 +69,14 @@ test('catalogue : objets et assemblages ; outils : un tuyau se pose point par po
   await expect(left.locator('[data-catalog-route]')).toHaveCount(5);
   await left.locator('[data-catalog-route="pipe:incendie"]').click();
   await expect(view).toHaveAttribute('data-route-profile', 'pipe');
-  const win = page.locator('[data-window="routes"]');
+  const win = page.locator('[data-route-panel]');
   await expect(win).toBeVisible();
   await expect(page.locator('[data-route-side] [data-route-preset="incendie"]')).toHaveAttribute('aria-pressed', 'true');
   for (const [x, y] of await screen(view, [[-0.5, 0, 0.5], [2.2, 1.2, -2.925]])) await page.mouse.click(x, y);
   await page.keyboard.press('Enter');
   await expect(view).toHaveAttribute('data-tube-selected', /^tuyau-/);
   await expect.poll(async () => Number(await view.getAttribute('data-tubes'))).toBeGreaterThan(828);
-  // × closes the tool: back to « Sélection ».
-  await win.getByRole('button', { name: /Fermer|×/ }).first().click();
+  // « Ranger l’outil » (lot TT-1, no window any more): back to « Sélection ».
+  await win.locator('[data-route-leave]').click();
   await expect(view).toHaveAttribute('data-edit-tool', 'select');
 });

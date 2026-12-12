@@ -5,7 +5,7 @@ import {
 } from '../content/reactions';
 import type { animationCues } from '../content/animation/schema';
 import type { CapabilityId, CapabilityOp } from '../content/level-settings';
-import type { ZiaNetwork } from '../content/zia';
+import type { ZiaMood, ZiaNetwork } from '../content/zia';
 import { stepWaitsForClip, type ReactionClips } from '../content/reaction-clips';
 
 /**
@@ -44,6 +44,8 @@ export interface ReactionHost {
   /** « ZIA écrit » and her network (lots Z-3 to Z-7, docs/72 § 7). */
   zia?(step: Extract<Step, { do: 'zia' }>): void;
   ziaNetwork?(value: ZiaNetwork | 'rooms'): void;
+  /** Her mood, read by the condition « Humeur de ZIA » (Z-10). */
+  ziaMood?(): ZiaMood;
 }
 
 /** What the runner needs of the clips made from the reactions (content/reaction-clips.ts). */
@@ -305,6 +307,7 @@ export class Reactions {
     memory: id => this.state.memories[id],
     declared: id => this.memories.get(id),
     clip: id => this.host.clipStatus(id),
+    ziaMood: () => this.host.ziaMood?.() ?? 'neutral',
   };
 
   private term(term: Term): boolean {

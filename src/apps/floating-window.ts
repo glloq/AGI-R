@@ -3,8 +3,9 @@ import './floating-window.css';
 /**
  * A small window over the 3D view of the Studio, not modal: the view keeps its clicks around it.
  * It is moved by its title bar (pointer or arrow keys on the title), kept inside its stage, and
- * remembered per `key` for the next visit. « − » folds it to its title bar. Used by tools that
- * need more room than a bar over the view (« Tracés », docs/55 § 5.6).
+ * remembered per `key` for the next visit. « − » folds it to its title bar. « Tracés » used it
+ * until lot TT-1 (its controls are now in the left panel); kept for the animated assemblies (greg
+ * 2026-12-12: a reference key and a far key on an axis, and a slider to try the move between them).
  */
 export interface FloatingWindow {
   readonly root: HTMLElement;

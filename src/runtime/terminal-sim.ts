@@ -1,6 +1,7 @@
 import { commandedInputs, memoryStart, type Memory, type Reaction } from '../content/reactions';
 import { normalizeInput, type ScenarioStep, type TerminalProgram, type TerminalScenario, type VariableValue } from '../content/terminals';
 import type { CapabilityId } from '../content/level-settings';
+import { ZIA_MOODS, type ZiaMood, type ZiaReply } from '../content/zia';
 import { SandboxCheck } from '../core/sandbox-check';
 import { Reactions } from './reactions';
 import { TerminalEngine, type TerminalLine, type TerminalState } from './terminal-engine';
@@ -18,6 +19,8 @@ export interface SimRoom {
     readonly order: 'sequence' | 'any';
     readonly steps: readonly { readonly id: string; readonly signal: string; readonly expected: Signal; readonly tolerance?: number | undefined }[];
   } | undefined;
+  /** Z-10: ZIA's typical replies written by the author. */
+  readonly ziaReplies?: readonly ZiaReply[] | undefined;
 }
 
 export interface SimSetup {
@@ -64,6 +67,7 @@ export class TerminalSimulator {
   private readonly labels: ReadonlyMap<string, string>;
   private power: boolean;
   private disk: string | null = null;
+  private ziaMood: ZiaMood = 'neutral';
   private pendingTerminal: string[] = [];
   time = 0;
   paused = false;
@@ -110,6 +114,12 @@ export class TerminalSimulator {
       output: value => this.note('signal', `sortie du terminal : ${value ? 'oui' : 'non'}`),
       power: on => { this.power = on; this.note('note', on ? 'allumé' : 'éteint'); },
       event: (event, detail) => { if (event !== 'shown') this.note('terminal', `terminal.${event}${detail ? ` ${detail}` : ''}`); },
+      ziaMood: () => this.ziaMood,
+      setZiaMood: mood => {
+        if (mood !== this.ziaMood) this.note('note', `humeur de ZIA : ${ZIA_MOODS[mood].label}`);
+        this.ziaMood = mood;
+      },
+      ziaReplies: () => room.ziaReplies,
     });
     this.engine.trace(true);
     if (setup.visits) for (let i = 0; i < setup.visits; i++) { this.engine.connect(0); this.engine.disconnect(0); }
@@ -120,6 +130,7 @@ export class TerminalSimulator {
       const inputs = commandedInputs(reactions ?? []);
       this.reactions = new Reactions({ ...room, reactions: reactions ?? [] }, inputs, {
         signal: id => this.value(id),
+        ziaMood: () => this.ziaMood,
         clipStatus: () => 'idle',
         clip: () => undefined,
         objectivesDone: () => false,

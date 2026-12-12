@@ -47,3 +47,46 @@ test('atelier ZIA : pleine largeur, trois colonnes, lieux sur le plan, réseau d
   await expect(shell).toHaveAttribute('data-terminals', 'room');
   expect((await dock.boundingBox())!.x).toBeGreaterThan(300);
 });
+
+// Lot Z-10 (greg, réponse 483) : ses répliques types, réutilisables, réécrites ou ajoutées pour le
+// niveau, puis posées dans une conversation avec le bloc « ZIA répond ».
+test('répliques de ZIA : les siennes, une réécrite, une nouvelle, puis « ZIA répond » dans le graphe', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openTestRoom(page, fixtureRoom('salles/bureaux'), { start: 'sandbox' });
+  await page.locator('[data-edit-mode]').click();
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'ZIA' }).click();
+  const dock = page.locator('[data-term-dock]');
+  await dock.locator('[data-term-template]').selectOption('riddle');
+  await dock.locator('[data-term-entity]').selectOption('terminal');
+  await dock.locator('[data-term-create-program]').click();
+  await dock.locator('[data-term-tab="replies"]').click();
+  const cards = dock.locator('[data-zia-reply]');
+  for (const id of ['yes', 'no', 'angry', 'sulk', 'direction', 'big-z']) await expect(dock.locator(`[data-zia-reply="${id}"]`)).toBeVisible();
+  // Hers: her lines in each tone, read only; « Réécrire » copies them into the level.
+  await dock.locator('[data-zia-reply="big-z"]').click();
+  const settings = dock.locator('[data-term-settings]');
+  await expect(settings.locator('[data-zia-reply-fiche="big-z"]')).toContainText('BIG Z');
+  await settings.locator('[data-zia-reply-rewrite]').click();
+  await expect(dock.locator('[data-zia-reply="big-z"]')).toContainText('réécrite');
+  const lines = settings.locator('[data-zia-reply-lines]');
+  await lines.fill('Pas moi : le formulaire de BIG Z.\nBIG Z vérifie, pas moi.');
+  await lines.blur();
+  await expect(dock.locator('[data-zia-reply="big-z"]')).toContainText('BIG Z vérifie');
+  // A new one of the level.
+  const before = await cards.count();
+  await dock.locator('[data-zia-reply-add]').click();
+  await expect(cards).toHaveCount(before + 1);
+  await settings.getByLabel('Nom de la réplique').fill('Bien vu');
+  await settings.getByLabel('Nom de la réplique').blur();
+  await expect(dock.locator('[data-zia-reply="replique"]')).toContainText('Bien vu');
+  // In a conversation: « ZIA répond », the reply chosen among hers and the level's.
+  await dock.locator('[data-term-tab="dialogues"]').click();
+  await dock.getByLabel('Type du nouveau nœud').selectOption('zia');
+  await dock.locator('[data-term-add-node]').click();
+  const say = settings.getByLabel('Réplique type');
+  await expect(say).toBeVisible();
+  await say.selectOption('replique');
+  await expect(dock.locator('.term-graph-box')).toContainText('replique');
+  await page.screenshot({ path: test.info().outputPath('zia-repliques.png') });
+});

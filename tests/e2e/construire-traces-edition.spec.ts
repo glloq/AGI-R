@@ -28,14 +28,14 @@ test('barre d’édition des tracés : valider, point ajouté, point retiré seu
   await expect(left.getByRole('tab', { name: 'Outils' })).toHaveAttribute('aria-selected', 'true');
   await expect(left.locator('[data-tools-open]')).toBeVisible();
   await expect(left.locator('[data-route-tool="marking"]')).toHaveAttribute('aria-pressed', 'true');
-  const win = page.locator('[data-window="routes"]');
+  const win = page.locator('[data-route-panel]');
   const edit = win.getByRole('toolbar', { name: 'Édition du tracé' });
   await expect(edit.locator('[data-route-validate]')).toBeDisabled();
   await expect(edit.locator('[data-route-delete]')).toBeDisabled();
 
   // A fire pipe, from its card and model.
   await left.locator('[data-route-tool="pipe"]').click();
-  await expect(win.locator('[data-route-tool-name]')).toHaveText('Tuyaux');
+  await expect(page.locator('[data-route-family]')).toHaveText('Tuyaux');
   await left.locator('[data-catalog-route="pipe:incendie"]').click();
   for (const [x, y] of await screen(view, [[-0.5, 0, 0.5], [2.2, 1.2, -2.925]])) await page.mouse.click(x, y);
   await expect(edit.locator('[data-route-validate]')).toBeEnabled();
