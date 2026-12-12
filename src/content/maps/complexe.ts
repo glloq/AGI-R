@@ -160,7 +160,7 @@ const on = {
  * its picture: the atlas reduces each to the size it shows in the world.
  */
 const POSTER_STEP = 0.8;
-const POSTER_COUNT = 49; // 51 before lot AF-7: two signs took the place of two posters.
+const POSTER_COUNT = 46; // 51 before lot AF-7: two signs took the place of two posters, and the HJ-5 and OU-3b additions three more (room for the capsule test).
 const POSTER_WIDTH = 0.6;
 /** The library's posters (src/content/images/posters.json, `img-poster-…`): square ones, then upright ones (≈ 3:4). */
 const SQUARE_POSTERS = ['agir-adapter', 'agir-balance', 'agir-boite-idee', 'agir-cables', 'agir-cadence-jaune', 'agir-cap', 'agir-chemin',
