@@ -644,6 +644,8 @@ export class View {
     // Edits since the last frame rebuild the lines once, never more often than frames are drawn.
     if (this.linesDirty) this.buildLines([...this.lineEntities.values()]);
     this.stage(world, orbit, zoom, scale, ticks, lamp, look);
+    // After the cut-away of this frame: the merged structure shows what the frame shows (OP-12).
+    if (this.editable) this.syncEditBatches();
     const pushed = this.pushedShadows.due(world.seconds, this.shadowsDirty);
     if (pushed.redraw) this.shadowsDirty = true;
     // A redraw still owed (the block slides on): the next frame comes even if nothing else moves.
@@ -740,9 +742,6 @@ export class View {
       const [x, y, z] = entity.position;
       if (belt.update({ x, y, z }, world.beltTravel(entity.id), world.visible(entity))) this.changes++;
     }
-    this.editBatches?.begin();
-    let batchable = 0;
-    let known = 0;
     for (const item of this.dynamic) {
       const { entity, object } = item;
       // Edit mode shows the document: every entity (hidden markings too) at its authored place.
@@ -827,15 +826,6 @@ export class View {
           if (castsShadow(entity)) this.pushedShadows.slid();
         } else this.shadowsDirty ||= castsShadow(entity);
       }
-      if (this.editable && batchableItem(item, this.fixedPosters)) {
-        batchable++;
-        if (this.editBatches?.knows(item)) known++;
-        // Merged structure (OP-12): drawn by its batch where it stands, apart while dragged or tried.
-        if (this.editBatches?.has(item) && object.visible && !dragged && trial === undefined && !item.place) {
-          this.editBatches.show(item);
-          object.visible = false;
-        }
-      }
       // A pushed block that pivoted turns its model about the vertical (ADR 0151), from its own turn.
       if (!this.editable && mechanism?.type === 'push-block') {
         const base = (object.userData.agiBaseYaw ??= object.rotation.y) as number;
@@ -891,7 +881,6 @@ export class View {
         }
       }
     }
-    if (this.editable) this.syncEditBatches(batchable, known);
     // Light through the openings follows their leaves (lot GR-5c); in the editor, every door is open.
     if (this.roomMask.openSpills(leaf => this.editable ? 1 : this.leaves.get(leaf))) this.changes++;
     // Pieces of line on a floor hatch follow it (docs/54 § 4.3).
@@ -2225,8 +2214,26 @@ export class View {
    * instead of one per wall. Rebuilt a moment after the merged set changed (an entity added,
    * replaced or removed); meanwhile what changed is drawn on its own.
    */
-  private syncEditBatches(batchable: number, known: number) {
-    if (this.editBatches?.end()) {
+  private syncEditBatches() {
+    let batchable = 0;
+    let known = 0;
+    const batches = this.editBatches;
+    batches?.begin();
+    for (const item of this.dynamic) {
+      if (!batchableItem(item, this.fixedPosters)) continue;
+      batchable++;
+      if (!batches?.knows(item)) continue;
+      known++;
+      const id = item.entity.id;
+      // Shown as the frame shows it (hidden, cut away, « Essayer » keeps it), merged where it stands.
+      const shown = !this.hiddenIds.has(id) && (!this.cutIds.has(id) || this.trials.has(id)) && item.shown !== false;
+      const placed = !this.previews.has(id) && !this.trials.has(id) && !item.place;
+      if (shown && placed && batches.has(item)) {
+        batches.show(item);
+        item.object.visible = false;
+      } else item.object.visible = shown;
+    }
+    if (batches?.end()) {
       this.changes++;
       this.shadowsDirty = true;
     }
