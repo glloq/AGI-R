@@ -1,4 +1,5 @@
 import './color-picker.css';
+import { closeOutside, fieldPalette } from './field-palette';
 import { hexToRgb, hslToHsv, hsvToHsl, hsvToRgb, parseColor, rgbToHex, rgbToHsv, type Hsv } from './color-math';
 
 /**
@@ -82,7 +83,8 @@ export function createColorPicker(doc: Document = document): ColorPicker {
       <span class="color-picker-after" data-color-after aria-hidden="true"></span>
       <output class="color-picker-hex" data-color-hex></output>
     </div>
-    <div class="color-picker-recent" data-color-recent role="group" aria-label="Couleurs récentes"></div>
+    <div class="color-picker-recent" data-color-palette role="group" aria-label="Palette du niveau" title="Palette du niveau (une suggestion : toute couleur reste possible)"></div>
+    <div class="color-picker-recent" data-color-recent role="group" aria-label="Couleurs récentes" title="Couleurs récentes"></div>
     <details class="color-picker-values" data-color-values>
       <summary>Valeurs (hex, RGB, HSL)</summary>
       <label class="color-picker-code">Code <input data-color-code type="text" spellcheck="false" autocomplete="off"
@@ -109,6 +111,7 @@ export function createColorPicker(doc: Document = document): ColorPicker {
   const after = $<HTMLElement>('[data-color-after]');
   const hexOut = $<HTMLOutputElement>('[data-color-hex]');
   const recentRow = $<HTMLElement>('[data-color-recent]');
+  const paletteRow = $<HTMLElement>('[data-color-palette]');
   const values = $<HTMLDetailsElement>('[data-color-values]');
   const code = $<HTMLInputElement>('[data-color-code]');
   const parts = [...root.querySelectorAll<HTMLInputElement>('[data-color-part]')];
@@ -169,7 +172,7 @@ export function createColorPicker(doc: Document = document): ColorPicker {
     const hsl = hsvToHsl(hsv);
     const numbers: Record<string, number> = { r: rgb.r, g: rgb.g, b: rgb.b, h: Math.round(hsv.h) % 360, s: Math.round(hsl.s * 100), l: Math.round(hsl.l * 100) };
     for (const part of parts) if (part !== typing) part.value = String(numbers[part.dataset.colorPart!]);
-    for (const swatch of recentRow.querySelectorAll<HTMLButtonElement>('button')) swatch.setAttribute('aria-pressed', String(swatch.dataset.colorSwatch === value));
+    for (const swatch of root.querySelectorAll<HTMLButtonElement>('.color-picker-swatch')) swatch.setAttribute('aria-pressed', String(swatch.dataset.colorSwatch === value));
   };
 
   /** Writes the colour into the field: `input` at once, `change` when a gesture ends. */
@@ -201,21 +204,21 @@ export function createColorPicker(doc: Document = document): ColorPicker {
   };
 
   const recent = () => read(KEY_RECENT, isColors) ?? [];
-  const drawRecent = () => {
-    const colors = recent();
-    recentRow.hidden = !colors.length;
-    recentRow.replaceChildren(...colors.map(color => {
+  const drawSwatches = (row: HTMLElement, colors: readonly { color: string; label: string }[], name: string) => {
+    row.hidden = !colors.length;
+    row.replaceChildren(...colors.map(({ color, label }) => {
       const button = doc.createElement('button');
       button.type = 'button';
       button.className = 'color-picker-swatch';
       button.style.background = color;
       button.dataset.colorSwatch = color;
-      button.title = color;
-      button.setAttribute('aria-label', `Couleur récente ${color}`);
+      button.title = label === color ? color : `${label} (${color})`;
+      button.setAttribute('aria-label', `${name} ${color}`);
       button.addEventListener('click', () => setHex(color, true));
       return button;
     }));
   };
+  const drawRecent = () => drawSwatches(recentRow, recent().map(color => ({ color, label: color })), 'Couleur récente');
   const remember = (color: string) => write(KEY_RECENT, [color, ...recent().filter(item => item !== color)].slice(0, RECENT));
 
   // The wheel: a click or a drag places the dot.
@@ -345,6 +348,15 @@ export function createColorPicker(doc: Document = document): ColorPicker {
   };
   doc.addEventListener('pointerup', outside, true);
   doc.addEventListener('keyup', outside, true);
+  // A press outside closes it, keeping the colour, unless the Lab's settings say otherwise (q. 522).
+  // A press on another colour field opens the picker there instead.
+  const pressOutside = (event: PointerEvent) => {
+    const target = event.target as Element | null;
+    if (!input || !target || root.contains(target) || target === input) return;
+    if (target instanceof HTMLInputElement && target.type === 'color') return;
+    if (closeOutside()) close();
+  };
+  doc.addEventListener('pointerdown', pressOutside, true);
 
   function close(cancel = false, quiet = false) {
     if (!input) return;
@@ -375,6 +387,7 @@ export function createColorPicker(doc: Document = document): ColorPicker {
     before.style.background = original;
     before.title = `Couleur d’avant ${original} (clic : la reprendre)`;
     drawRecent();
+    drawSwatches(paletteRow, fieldPalette(field).filter(item => /^#[0-9a-f]{6}$/.test(item.color)), 'Palette du niveau');
     hsv = rgbToHsv(hexToRgb(original)!);
     show();
     // In the field's dialog when it has one: a modal dialog leaves every other element inert.
@@ -404,6 +417,7 @@ export function createColorPicker(doc: Document = document): ColorPicker {
       close(false, true);
       doc.removeEventListener('pointerup', outside, true);
       doc.removeEventListener('keyup', outside, true);
+      doc.removeEventListener('pointerdown', pressOutside, true);
       root.remove();
     },
   };

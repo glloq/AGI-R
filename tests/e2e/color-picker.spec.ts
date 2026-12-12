@@ -46,13 +46,49 @@ test('Construire : la roue colore l’objet, un code tapé place le point, Écha
   await expect(picker).toBeHidden();
   await expect(field).toHaveValue('#2266aa');
   await field.click();
-  await expect(picker.locator('[data-color-swatch="#2266aa"]')).toBeVisible();
+  await expect(picker.locator('[data-color-recent] [data-color-swatch="#2266aa"]')).toBeVisible();
   await picker.locator('[data-color-close]').click();
+  await expect(picker).toBeHidden();
 
   // One step of history: undone, the colour before.
   await page.locator('canvas[data-robot-model]').focus();
   await page.keyboard.press('Control+z');
   await expect(field).toHaveValue(before);
+});
+
+test('palette du niveau dans la fenêtre ; un clic dehors la ferme en gardant la couleur, sauf si Réglages du Lab le refuse', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await openTestRoom(page, fixtureRoom('salles/materials'), { start: 'sandbox' });
+  await page.getByRole('group', { name: 'Fichier de la salle' }).getByRole('button', { name: 'Éditer' }).click();
+  await selectEntity(page, 'materials-1-crate');
+  const panel = page.locator('[data-sandbox-editor]');
+  const row = panel.locator('[data-level-palette]:visible').first();
+  const field = row.locator('xpath=preceding-sibling::input[@type="color"][1]');
+  const levelColors = await row.locator('[data-level-swatch]').evaluateAll(buttons => buttons.map(button => `#${(button as HTMLElement).dataset.levelSwatch}`));
+  await field.click();
+  const picker = page.locator('[data-color-picker]');
+  const palette = picker.locator('[data-color-palette] [data-color-swatch]');
+  await expect(palette).toHaveCount(levelColors.length);
+  const chosen = levelColors.find(color => color !== '#ffffff') ?? levelColors[0]!;
+  await picker.locator(`[data-color-palette] [data-color-swatch="${chosen}"]`).click();
+  await expect(field).toHaveValue(chosen);
+  // A press outside (the left panel): closed, the colour kept.
+  await page.getByRole('tab', { name: 'Catalogue' }).click();
+  await expect(picker).toBeHidden();
+  await expect(field).toHaveValue(chosen);
+
+  // Turned off in the Lab's settings: only the cross closes it.
+  await page.getByRole('button', { name: 'Réglages du Lab' }).click();
+  const setting = page.locator('[data-color-close-outside]');
+  await expect(setting).toBeChecked();
+  await setting.uncheck();
+  await page.locator('[data-settings]').getByRole('button', { name: 'Fermer' }).click();
+  await field.click();
+  await expect(picker).toBeVisible();
+  await page.getByRole('tab', { name: 'Catalogue' }).click();
+  await expect(picker).toBeVisible();
+  await picker.locator('[data-color-close]').click();
+  await expect(picker).toBeHidden();
 });
 
 test('la fenêtre se déplace par son titre et garde sa place ; elle marche dans une fenêtre modale', async ({ page }) => {
