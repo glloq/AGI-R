@@ -9,6 +9,16 @@ Références à conserver intactes :
 - public/demos/AGI-R_NeuralBoot_V77_runtime.html : runtime (76 435 octets, 25 578 gzip niveau 9, blob b86dcfec75b3483eb6037101755a460cb80920f2).
 Les deux blobs ont été vérifiés après dépôt. Ne pas copier le laboratoire dans le chemin de production, ni maintenir deux implémentations divergentes : extraire les modules depuis le runtime, puis conserver les HTML comme références historiques de comparaison.
 
+## État d'implémentation (2026-12-12, lots NB-1 et NB-2)
+
+Fait sur feature/neural-boot-v77 (compte rendu et mesures : docs/status/2026-12-12-nb-1.md) :
+- P1 : `src/loading/neural-boot/engine.js` **généré** depuis le runtime V77 par `tools/neural-boot-extract.mjs` (remplacements exacts et vérifiés, racine fantôme, aucun changement de dessin), `index.ts` (montage, phases, journal réel, accueil par-dessus, autorisation unique, transfert, libération), `engine.d.ts` (contrat typé). Les noms `render.ts`, `projection.ts`, `audio.ts`, `controller.ts` proposés au § 3 n'ont pas été créés : découper le moteur aurait été une réécriture ; une seule source, la référence, reste.
+- P2 : `src/game.ts` = boot seul ; `src/game-runtime.ts` importé après la première image. Choix retenu au § 2 : mini-monde d'abord ; accueil par-dessus le mini-monde seulement quand une sauvegarde existe (sans sauvegarde : nouvelle partie directe). Session `held` jusqu'au transfert, prêt = première image dessinée confirmée à l'image suivante.
+- P3 (partie) : validations des niveaux fractionnées avec un tour de page entre deux, manifeste réutilisé, travaux optionnels (préchauffage des shaders, panneaux, Browser Protocol) reportés au transfert. Pas de chargement paresseux des salles (Journey inchangé).
+- P5 (partie) : `?boot=classique` garde l'ancien écran ; banc reproductible `tools/boot-bench.mjs` ; budget mesuré boot + moteur importé.
+- Réglages auteur (demande de greg) : couleurs, animation de la boule, rayons du cube dans Réglages du niveau → Chargement, `settings.loading.boot` copié dans le manifeste.
+Reste : P4 (transitions et redémarrage en mini-monde ou non, à décider), Firefox et vrai PC faible, comparaison au pixel automatisée.
+
 ## 1. Objectif et invariants
 
 Le Neural Boot est un mini-monde Canvas 2D à projection perspective mathématique, sans Three.js ni réseau propre, destiné à être visible et contrôlable avant le chargement du moteur. Il ne doit pas retarder la première salle. Préserver le visuel V77 : vide noir, limites invisibles 32 m × 32 m, boule verte flottante, contrôle ZQSD (positions physiques KeyW/A/S/D) + flèches et tactile, caméra, cube incliné tournant, halo et faisceau unique, 16 directions du sol, flash de démarrage concentré (dégradé réutilisé), bicolore en fonction de la distance, ombre de contact noire à l'absorption, iris carré, sons synthétiques anticipés et double ding. FPS auto 12/10/8, résolutions 640×360 / 480×270 / 320×180, temps de déplacement indépendant de la fréquence. Aucun vrai éclairage 3D, texture externe, police externe, nouveau contexte WebGL, serveur ou simulation du moteur dans le boot. Pas de nouvelle animation ni modification esthétique sans validation.
