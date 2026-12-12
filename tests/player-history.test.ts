@@ -1,0 +1,69 @@
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { loadStudioDecor } from '../src/apps/studio-decor';
+import { complexeRoom } from '../src/content/maps/complexe';
+import { freshHistory, parseHistory, startPlay } from '../src/content/player-history';
+import { roomDocumentSchema } from '../src/content/room';
+import { stepText, termText } from '../src/content/reaction-words';
+import { World } from '../src/runtime/world';
+import { openPlayerHistory } from '../src/apps/player-history-store';
+
+beforeAll(loadStudioDecor);
+afterEach(() => vi.unstubAllGlobals());
+
+const settle = (world: World, seconds: number) => { for (let t = 0; t < seconds * 30; t++) world.step(0, 0, 1 / 30); };
+const firstWords = (world: World) => world.zia.state.posts[0]?.text;
+
+describe('mémoire du joueur entre les parties (lot Z-11)', () => {
+  it('se lit sans erreur, compte la partie, garde la fin et les chutes de la précédente', () => {
+    expect(parseHistory('pas du json')).toEqual(freshHistory());
+    expect(parseHistory('{"plays":-3}')).toEqual(freshHistory());
+    const { read, stored } = startPlay({ ...freshHistory(), plays: 2, ending: 'battery', lastFalls: 3 });
+    expect(read).toMatchObject({ plays: 3, ending: 'battery', lastFalls: 3 });
+    expect(stored).toMatchObject({ plays: 3, ending: 'quit', lastFalls: 0 });
+  });
+
+  it('Complexe : ZIA accueille selon la partie précédente (batterie vide, chute, réussite)', () => {
+    const play = (history: Parameters<World['useHistory']>[0]) => {
+      const world = new World(complexeRoom());
+      world.useHistory(history);
+      settle(world, 3.5);
+      return world;
+    };
+    expect(firstWords(play({ ...freshHistory(), plays: 1 }))?.length).toBeGreaterThan(3);
+    expect(firstWords(play({ ...freshHistory(), plays: 2, ending: 'battery' }))).toContain('Batterie vide');
+    expect(firstWords(play({ ...freshHistory(), plays: 2, ending: 'restart', lastFalls: 2 }))).toContain('tombé dans un trou');
+    const back = play({ ...freshHistory(), plays: 4, ending: 'won', mood: 'sulky' });
+    settle(back, 3);
+    expect(back.zia.state.posts.some(post => post.text?.includes('déjà réussi'))).toBe(true);
+  });
+
+  it('une mémoire « gardée entre les parties » revient, et l’humeur de ZIA aussi', () => {
+    const world = new World(complexeRoom());
+    world.useHistory({ ...freshHistory(), plays: 3, mood: 'sleepy', kept: { 'zia-oui-dits': 4, inconnue: 2 } });
+    expect(world.zia.state.mood).toBe('sleepy');
+    expect(world.keptMemories()).toEqual({ 'zia-oui-dits': 4 });
+    const room = complexeRoom();
+    expect(termText(room, { played: 'falls', compare: 'at-least', value: 2 })).toContain('chutes dans un trou');
+    expect(termText(room, { lastEnding: 'battery', is: true })).toContain('batterie vide');
+    expect(stepText(room, { do: 'zia', say: 'yes' })).toContain('dire oui');
+    expect(roomDocumentSchema.safeParse({ ...room, memories: [...(room.memories ?? []), { id: 'm', label: 'M', kind: 'flag', initial: false, keep: true }] }).success).toBe(true);
+  });
+
+  it('sur la machine du joueur : une partie comptée à l’ouverture, sa fin écrite une fois', () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => { store.set(key, value); } });
+    const room = complexeRoom();
+    const first = new World(room);
+    const one = openPlayerHistory(room.id, first)!;
+    first.falls = 2;
+    one.update();
+    one.end('battery');
+    one.end('restart');
+    const saved = parseHistory(store.get(`agi-r.player-history.${room.id}`));
+    expect(saved).toMatchObject({ plays: 1, battery: 1, restarts: 0, falls: 2, lastFalls: 2, ending: 'battery' });
+    const second = new World(room);
+    openPlayerHistory(room.id, second);
+    expect(second.history?.history).toMatchObject({ plays: 2, ending: 'battery', lastFalls: 2 });
+    expect(parseHistory(store.get(`agi-r.player-history.${room.id}`))).toMatchObject({ plays: 2, ending: 'quit', lastFalls: 0 });
+  });
+});

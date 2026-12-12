@@ -16,6 +16,7 @@ import { announcementNote, diskNote, Notebook, photoNote, readingNote, terminalN
 import { mountAnnouncementHud } from './announcement-hud';
 import type { ZiaUi } from './zia/zia-ui';
 import { levelUsesZia } from '../runtime/zia';
+import { openPlayerHistory, type PlayEnding } from './player-history-store';
 import { mountNotebookDialog } from './notebook-dialog';
 import { mountInteractionFocus } from './interaction-focus';
 import type { TerminalCamera, TerminalUi } from './terminal-ui';
@@ -411,7 +412,7 @@ export function startSession(
       if (!changed.soundDecor) note(announcementNote(world.room.id, changed));
     }
     if (type === 'light') shade = undefined;
-    if (type === 'exit' && (value === true || (typeof value === 'number' && value !== 0))) react('victory');
+    if (type === 'exit' && (value === true || (typeof value === 'number' && value !== 0))) { react('victory'); playerHistory?.end('won'); }
     else if (type === 'light' && value === false && roomLights.length && roomLights.every(light => !world.active(light.id))) {
       // S2: the last light of the room goes out, the room is suddenly dark.
       react('fear');
@@ -561,6 +562,9 @@ export function startSession(
    */
   let ziaUi: ZiaUi | undefined;
   const usesZia = !options.editable && !options.autopilot && levelUsesZia(world.room);
+  // Z-11 (greg 2026-12-12): the player's history of this level, on their machine, read by the logic.
+  const playerHistory = !options.editable && !options.autopilot ? openPlayerHistory(world.room.id, world) : undefined;
+  let historyWritten = 0;
   /** Labels of the jump aid (edit mode, lot P-1): where each one stands in the room. */
   let jumpLabels: { element: HTMLElement; at: readonly [number, number, number] }[] = [];
   let jumpLayer: HTMLElement | undefined;
@@ -1340,6 +1344,10 @@ export function startSession(
       const announcements = world.announcements();
       expose('announcement', announcementHud.update(announcements));
       ziaUi?.update();
+      if (playerHistory) {
+        if (world.room.battery !== undefined && world.body.level <= 0) playerHistory.end('battery');
+        else if (performance.now() - historyWritten > 1000) { historyWritten = performance.now(); playerHistory.update(); }
+      }
       // The pixels shown follow what World projects: the slot and the floppy it reads.
       const activeDisk = projector.activeDisk;
       const diskKey = activeDisk ? world.photoDiskKey(activeDisk) : undefined;
@@ -1988,7 +1996,10 @@ export function startSession(
     /** The robot's notebook (M) and its dialog. */
     notebook,
     toggleNotebook: () => { if (notes.open || allowed('notebook')) notes.toggle(); },
+    /** Z-11: the play ends by a restart (before the next play reads the history). */
+    endPlay: (ending: PlayEnding) => playerHistory?.end(ending),
     dispose() {
+      playerHistory?.update();
       clearTimeout(pivotTimer);
       photo.dropPending();
       robotHud.dispose();

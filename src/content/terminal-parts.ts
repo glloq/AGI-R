@@ -3,6 +3,7 @@ import { animationCues } from './animation/schema';
 import { cueLabels } from './animation/words';
 import { artworkIds, artworkNames } from './surface-materials';
 import { consoleFaces, faceIds } from './console-faces';
+import { historyEndings, historyEndingWords, historyTermCounters, historyTermWords } from './player-history';
 import { ZIA_DIRECTIONS, ZIA_MOODS, ziaDirections, ziaMoods, ziaReplyChoices } from './zia';
 import { faceGestures } from './face-gestures';
 import { gestureIds } from './gesture-ids';
@@ -169,6 +170,9 @@ export const termKinds: readonly PartKind[] = [
   term('topic', 'Fil déjà raconté', 'Terminal', [ref('topic', 'Fil', 'topic'), bool('told', 'Déjà', ['oui', 'non'])]),
   // Z-10 (greg answer 483): her mood, shared with her messages and « ZIA répond ».
   term('zia-mood', 'Humeur de ZIA', 'ZIA', [choose('ziaMood', 'Humeur', ziaMoods.map(mood => [mood, ZIA_MOODS[mood].label] as const)), bool('is', 'Elle l’est', ['oui', 'non'])]),
+  // Z-11 (greg 2026-12-12): the player's earlier plays of this level.
+  term('played', 'Le joueur : ses parties', 'Joueur', [choose('played', 'Compteur', historyTermCounters.map(counter => [counter, historyTermWords[counter]] as const)), choose('compare', 'Comparaison', compareChoices), number('value', 'Nombre', 0, 1e6, 1, { integer: true })]),
+  term('last-ending', 'Le joueur : fin de la partie précédente', 'Joueur', [choose('lastEnding', 'Fin', historyEndings.map(ending => [ending, historyEndingWords[ending]] as const)), bool('is', 'Elle a fini ainsi', ['oui', 'non'])]),
 ];
 
 const on = (key: string, label: string, fields: readonly FieldSpec[] = []) => kind(key, label, 'Quand', { on: key }, fields);
