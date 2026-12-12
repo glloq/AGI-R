@@ -33,8 +33,11 @@ const room = (id: string, label: string, [x, z, width, depth]: Rect, theme: Room
 // the ground storey is one more batch drawn and puts the corridor at 101 objects drawn for 100.
 /** The rooms of the ground storey, each in its light mode (EX-1). */
 const ROOMS = [
+  // Ceiling lamps by preset (MS-3): the corridor's whole ceiling as a LED panel (no lamp: two live
+  // lights fewer for it and its neighbours); enamel shades hanging 90 cm in the small green room.
+  // Not in the hall: the corridor sees it, and one more lamp object there puts it at 101 for 100.
   room('accueil', 'Accueil', [-9, -3, 9, 7], 'office', 'warm'),
-  room('couloir', 'Couloir technique', [0, -3, 12, 3], 'technical', 'cold'),
+  room('couloir', 'Couloir technique', [0, -3, 12, 3], 'technical', 'cold', { fixtures: { kind: 'glow' } }),
   room('serveurs', 'Salle serveurs', [0, -9, 6, 6], 'technical', 'dim', { raise: RAISE }),
   room('chaufferie', 'Chaufferie', [6, -9, 6, 6], 'storage', 'emergency'),
   room('reserve', 'Réserve noire', [0, 0, 6, 5], 'storage', 'dark'),
@@ -42,7 +45,7 @@ const ROOMS = [
   room('sas', 'Sas de sortie', [6, 0, 6, 4], 'technical', 'warm'),
   // West of the hall (greg's point 308, 2026-12-11): a small dark room and a small room in green light.
   room('sombre', 'Petite pièce sombre', [-12, -3, 3, 3.5], 'storage', 'dark'),
-  room('verte', 'Petite pièce verte', [-12, 0.5, 3, 3.5], 'lab', 'green', { floor: { material: 'resin', tint: '#9fb4a6' }, skirting: 'cove' }),
+  room('verte', 'Petite pièce verte', [-12, 0.5, 3, 3.5], 'lab', 'green', { floor: { material: 'resin', tint: '#9fb4a6' }, skirting: 'cove', fixtures: { kind: 'pendant', look: 'dish', density: 12, drop: 0.9 } }),
 ];
 
 /** Ceiling of ZIA's room: a high storey (greg's point 308). */
@@ -100,7 +103,7 @@ export function complexePlan(): FloorPlanInput {
     // Stairs from the hall up to ZIA's room (PL-6a): 6,55 m of steps, the slab opened over them.
     // and a stairwell of the tank (ES-3) in the hall's north-west corner, in switchbacks on moving belts (ES-5):
     // E in front of its way in folds R-01 up (ES-4).
-    stairs: [{ id: 'escalier', x: -7.6, z: -0.2, direction: '+x', width: 1, steps: 'human', sides: ['none', 'none'] }, { id: 'cage', x: -4.9, z: -2.55, direction: '-x', width: 1, steps: 'switchback', belt: true }],
+    stairs: [{ id: 'escalier', x: -7.6, z: -0.2, direction: '+x', width: 1, steps: 'human', sides: ['none', 'rail'] }, { id: 'cage', x: -4.9, z: -2.55, direction: '-x', width: 1, steps: 'switchback', belt: true }],
     ducts: [
       // The trap (greg's point 308): a dead end with a hole into the dark (PL-21), a « déconnexion »
       // that always sends R-01 back to its start, in the hall.
@@ -128,11 +131,9 @@ export function complexePlan(): FloorPlanInput {
     lamps: [
       // One lamp in the hall (greg's point 308): the corridor, which sees it, stays at its 100 objects drawn.
       { id: 'accueil-1', x: -4, z: 1.6 },
-      { id: 'couloir-1', x: 2.5, z: -1.5, turn: false }, { id: 'couloir-2', x: 8.5, z: -1.5 },
       { id: 'serveurs-1', x: 3, z: -6 },
       { id: 'chaufferie-1', x: 9, z: -6.5 },
       { id: 'sas-1', x: 9, z: 2.5 },
-      { id: 'verte-1', x: -10.8, z: 1.4 },
       { id: 'zia-1', storey: 1, x: -3.5, z: 1 },
     ],
   };
@@ -555,7 +556,7 @@ export function complexeRoom(): Room {
     },
     routes: withSolidBodies({ routes: traced() }).routes,
   });
-  // « Animer »: a faulty neon in the corridor, the alarm lamp of the boiler room (ambiances, docs/46 § 6.6).
+  // « Animer »: a faulty lamp in the airlock (the corridor's ceiling glows, MS-3), the alarm lamp of the boiler room (ambiances, docs/46 § 6.6).
   const preset = (id: string) => animationPresets.find(item => item.id === id)!;
   // A catalogue assembly (lot OU-3): « Porte avec bloc et plaque de poids » (Assemblages ›
   // Énigmes), turned to face the room, against the south wall of ZIA's room. A click chooses it
@@ -565,7 +566,7 @@ export function complexeRoom(): Room {
   // model, « Ouvrir dans Meshs » opens it without asking « Cet objet seul / Tous »).
   const placed = insertPrefab(built, 'weighted-gate', [-3.6, UP, 3.2], turnedPrefab(prefabLibrary['weighted-gate']!));
   const gated = { ...placed, entities: placed.entities.map(entity => entity.id === 'weighted-gate-1-block' ? { ...entity, label: 'Touret à pousser', model: 'cable-reel' as const } : entity) };
-  const ambiances = setAmbiance(setAmbiance(gated, 'plan-lamp-couloir-2', preset('neon'), 'always'), 'plan-lamp-chaufferie-1', preset('emergency'), 'always');
+  const ambiances = setAmbiance(setAmbiance(gated, 'plan-lamp-sas-1', preset('neon'), 'always'), 'plan-lamp-chaufferie-1', preset('emergency'), 'always');
   // The airlock door sounds heavier: a variant of the level on its opening and closing (SO-7).
   const airlock = { 'door-open': 'son-sas-hydraulique', 'door-close': 'son-sas-hydraulique' } as const;
   return roomSchema.parse({ ...ambiances, entities: ambiances.entities.map(entity => entity.id === 'plan-door-porte-sas' ? { ...entity, soundCues: airlock } : entity) });

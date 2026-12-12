@@ -11,25 +11,30 @@ import { black, darkSteel, glass, shades, steel, type Builder } from './parts';
 /** Glowing part: a warm white, a little brighter than the lamp's colour. */
 const glow = (color: string) => rgb(color, 1.25);
 
-/** Industrial pendant: a cord, a conical shade, the bulb under it. */
+/**
+ * Industrial pendant: a cord, a conical shade, the bulb under it. The shade keeps its own height
+ * (from its width) and the cord takes the rest, so a lamp may hang lower (MS-3, `fixtures.drop`).
+ */
 const pendantCone: Builder = ({ body, light }, { size: [w, h, d], color }) => {
   const c = shades(color);
   const r = Math.min(w, d) / 2;
-  body.prism([0, 0, 0], 1, h / 2 - 0.04 * h, h / 2, 0.22 * r, 8, darkSteel);
-  body.prism([0, 0, 0], 1, -0.05 * h, h / 2 - 0.04 * h, 0.025 * r + 0.004, 6, black);
-  body.prism([0, 0, 0], 1, -0.12 * h, -0.05 * h, 0.2 * r, 10, c.dark);
+  const shade = Math.min(0.85 * r, 0.8 * h);
+  const bottom = -h / 2;
+  body.prism([0, 0, 0], 1, h / 2 - 0.02, h / 2, 0.22 * r, 8, darkSteel);
+  body.prism([0, 0, 0], 1, bottom + shade + 0.03, h / 2 - 0.02, 0.025 * r + 0.004, 6, black);
+  body.prism([0, 0, 0], 1, bottom + shade, bottom + shade + 0.035, 0.2 * r, 10, c.dark);
   // The shade opens downwards: wide at the bottom, narrow at the top.
-  body.prism([0, 0, 0], 1, -h / 2 + 0.04 * h, -0.12 * h, r, 12, c.base, 0.22 * r);
-  light.prism([0, 0, 0], 1, -h / 2 + 0.03 * h, -h / 2 + 0.12 * h, 0.82 * r, 12, glow('#fff4d8'), 0.45 * r);
+  body.prism([0, 0, 0], 1, bottom + 0.02, bottom + shade, r, 12, c.base, 0.22 * r);
+  light.prism([0, 0, 0], 1, bottom + 0.015, bottom + 0.06, 0.82 * r, 12, glow('#fff4d8'), 0.45 * r);
 };
 
-/** Globe pendant: a ceiling cup, a cord and an opal ball. */
+/** Globe pendant: a ceiling cup, a cord and an opal ball (the cord takes the height left). */
 const pendantGlobe: Builder = ({ body, light }, { size: [w, h, d] }) => {
   const r = Math.min(w, d) / 2;
-  const ball = Math.min(r, 0.3 * h);
-  body.prism([0, 0, 0], 1, h / 2 - 0.05 * h, h / 2, 0.35 * r, 10, steel, 0.4 * r);
-  body.prism([0, 0, 0], 1, -h / 2 + 2 * ball, h / 2 - 0.05 * h, 0.02 * r + 0.004, 6, black);
-  body.prism([0, 0, 0], 1, -h / 2 + 2 * ball - 0.03 * h, -h / 2 + 2 * ball + 0.01, 0.22 * ball, 8, steel);
+  const ball = Math.min(r, 0.42 * h);
+  body.prism([0, 0, 0], 1, h / 2 - 0.03, h / 2, 0.35 * r, 10, steel, 0.4 * r);
+  body.prism([0, 0, 0], 1, -h / 2 + 2 * ball, h / 2 - 0.03, 0.02 * r + 0.004, 6, black);
+  body.prism([0, 0, 0], 1, -h / 2 + 2 * ball - 0.02, -h / 2 + 2 * ball + 0.01, 0.22 * ball, 8, steel);
   light.sphere([0, -h / 2 + ball, 0], ball, 10, 6, () => glow('#fff6e6'));
 };
 
@@ -80,6 +85,54 @@ const cageLamp: Builder = ({ body, light }, { size: [w, h, d], color }) => {
   body.prism([0, 0, 0], 1, -h / 2 + 0.02 * h, -h / 2 + 0.07 * h, 0.4 * r, 8, glass);
 };
 
+/** Bare fluorescent tube (MS-3): two small clips on the ceiling, the tube under them. */
+const neonTube: Builder = ({ body, light }, { size: [w, h, d] }) => {
+  const along = w >= d ? 0 : 2;
+  const length = Math.max(w, d);
+  const tube = Math.min(0.35 * Math.min(w, d), 0.35 * h);
+  for (const end of [-1, 1]) {
+    const at: [number, number, number] = along === 0 ? [end * 0.47 * length, 0, 0] : [0, 0, end * 0.47 * length];
+    body.box(at, along === 0 ? [0.04 * length, h, 2.2 * tube] : [2.2 * tube, h, 0.04 * length], darkSteel);
+  }
+  light.prism([0, -h / 2 + tube, 0], along, -0.46 * length, 0.46 * length, tube, 6, glow('#eef6ff'));
+};
+
+/** Recessed downlight (MS-3): a flat ring flush with the ceiling, the glowing disc inside it. */
+const downlight: Builder = ({ body, light }, { size: [w, h, d] }) => {
+  const r = Math.min(w, d) / 2;
+  body.prism([0, 0, 0], 1, -h / 2 + 0.3 * h, h / 2, r, 10, rgb('#d9dde0'), 0.82 * r);
+  light.prism([0, 0, 0], 1, -h / 2, -h / 2 + 0.35 * h, 0.72 * r, 10, glow('#fff8ec'));
+};
+
+/** Enamel dish pendant (MS-3): a cord and a wide shallow shade, white inside, the bulb under it. */
+const pendantDish: Builder = ({ body, light }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  const r = Math.min(w, d) / 2;
+  const shade = Math.min(0.32 * r, 0.6 * h);
+  const bottom = -h / 2;
+  body.prism([0, 0, 0], 1, h / 2 - 0.02, h / 2, 0.16 * r, 8, darkSteel);
+  body.prism([0, 0, 0], 1, bottom + shade, h / 2 - 0.02, 0.02 * r + 0.004, 6, black);
+  body.prism([0, 0, 0], 1, bottom + 0.01, bottom + shade, r, 12, c.base, 0.18 * r);
+  light.prism([0, 0, 0], 1, bottom, bottom + 0.035, 0.9 * r, 12, glow('#fff1d6'));
+};
+
+/** Hanging batten (MS-3): two wires from the ceiling, a slim lit box at their end. */
+const pendantBatten: Builder = ({ body, light }, { size: [w, h, d] }) => {
+  const along = w >= d ? 0 : 2;
+  const length = Math.max(w, d);
+  const across = Math.min(w, d);
+  const box = Math.min(0.06, 0.4 * h);
+  const bottom = -h / 2;
+  for (const end of [-1, 1]) {
+    const at: [number, number, number] = along === 0 ? [end * 0.42 * length, (bottom + box + h / 2) / 2, 0] : [0, (bottom + box + h / 2) / 2, end * 0.42 * length];
+    body.box(at, [0.008, h - box, 0.008], black);
+  }
+  const housing: [number, number, number] = along === 0 ? [length, 0.7 * box, across] : [across, 0.7 * box, length];
+  body.box([0, bottom + box * 0.65, 0], housing, darkSteel);
+  light.box([0, bottom + box * 0.15, 0], along === 0 ? [0.96 * length, 0.3 * box, 0.8 * across] : [0.8 * across, 0.3 * box, 0.96 * length], glow('#f4f8ff'));
+};
+
 export const lampLot28Builders = {
+  'neon-tube': neonTube, downlight, 'pendant-dish': pendantDish, 'pendant-batten': pendantBatten,
   'pendant-cone': pendantCone, 'pendant-globe': pendantGlobe, 'led-panel': ledPanel, 'twin-tube': twinTube, 'cage-lamp': cageLamp,
 } satisfies Partial<Record<KitAssetId, Builder>>;
