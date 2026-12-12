@@ -259,6 +259,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     grid: host.grid,
     surfaces: host.surfaces,
     ...(host.openPlan ? { openPlan: host.openPlan } : {}),
+    ...(host.automate ? { automate: host.automate } : {}),
   });
   sq<HTMLElement>('.route-side-main').append(ductTool.element);
   // The tool's crosses leave the view with its panel: « ← Tous les outils », another tab of the left column.

@@ -410,6 +410,13 @@ export function mountLabEditing(lab: LabEditingHost) {
     },
     // The ambient light of the level, as the tree's « Lumière globale » opens it (réponse 178).
     openAmbience: () => { if (editor.editing) void openLevel('ambience', 'ambient'); },
+    // « Éditer en 3D » on a duct's card (lot CD-2, réponse 387): Outils › Conduits, the duct chosen.
+    editDuct3d: id => {
+      if (!editor.editing) return;
+      host.querySelector<HTMLButtonElement>('[data-left-tab="tools"]')?.click();
+      toolsTab.showPanel();
+      editor.openDuct(id);
+    },
   });
   host.querySelector<HTMLButtonElement>('[data-open-floor-plan]')!.onclick = () => {
     newRoomDialog.close();

@@ -1900,6 +1900,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     drawRoute(asset: 'marking' | 'cable' | 'pipe' | 'barrier' | 'glow', presetId: string) { drawRoute(asset, presetId); },
     /** The catalogue's « Tracés » part: tool cards, models, routes of the room (lot TR-5). */
     get routePanel() { return lines.side; },
+    /** « Conduits » of the « Outils » tab (lot CD-2): its panel shown, this duct chosen in the view. */
+    openDuct(id: string) {
+      lines.side.querySelector<HTMLButtonElement>('[data-route-duct]')?.click();
+      lines.ducts.select(id);
+    },
     /** From the scene tree (lot C5): chooses a route; its window shows its settings and points. */
     selectRoute(id: string) {
       if (!editing()) return;
