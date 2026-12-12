@@ -308,7 +308,8 @@ test('ouvre le Lab directement dans un atelier avec atelier=… ; un nom inconnu
 });
 
 test('page joueur : pas de bouton d’exposition ; le clic droit allume la lampe du robot, sans bouger la caméra', async ({ page }) => {
-  await page.goto('./?page=jouer&scene=complexe');
+  // Noir: R-01 free on the floor, in the outside view (Complexe starts it in its capsule, its eyes held: CX-1).
+  await page.goto('./?page=jouer&scene=noir');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await expect(canvas).toHaveAttribute('data-robot-lamp', 'off');
@@ -326,10 +327,14 @@ test('page joueur : pas de bouton d’exposition ; le clic droit allume la lampe
   await expect(canvas).toHaveAttribute('data-robot-lamp', 'on');
   expect(await camera()).toEqual(before);
   // A right drag does not turn the view either; a second right click switches the lamp off.
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down({ button: 'right' });
-  await page.mouse.move(box.x + box.width / 2 + 120, box.y + box.height / 2 + 40, { steps: 6 });
-  await page.mouse.up({ button: 'right' });
+  // The drag is dispatched in one go: held past 300 ms the right button is the boost (HJ-3),
+  // which a slow runner reached with real mouse steps (the lamp then stayed on).
+  await canvas.evaluate((element, start) => {
+    const at = (x: number, y: number, buttons: number) => ({ bubbles: true, cancelable: true, composed: true, pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 2, buttons, clientX: x, clientY: y });
+    element.dispatchEvent(new PointerEvent('pointerdown', at(start[0]!, start[1]!, 2)));
+    for (let step = 1; step <= 6; step++) element.dispatchEvent(new PointerEvent('pointermove', { ...at(start[0]! + step * 20, start[1]! + step * 7, 2), button: -1 }));
+    element.dispatchEvent(new PointerEvent('pointerup', at(start[0]! + 120, start[1]! + 40, 0)));
+  }, [box.width / 2, box.height / 2].map((value, index) => value + (index ? box.y : box.x)));
   await expect(canvas).toHaveAttribute('data-robot-lamp', 'off');
   expect(await camera()).toEqual(before);
 });

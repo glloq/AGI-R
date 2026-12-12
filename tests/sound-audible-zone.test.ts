@@ -82,16 +82,16 @@ test('Zone d’écoute : aucune sans portée, sans volume ou trop haut ; la port
   expect(4 - moved.direct[moved.direct.length / 2]!).toBeLessThanOrEqual(1.9 + 1e-6);
 });
 
-test('Complexe : le jingle de l’accueil reste direct dans sa pièce et passe assourdi dans le couloir', () => {
+test('Complexe : le jingle de l’accueil reste direct dans sa pièce et passe assourdi dans la salle rouge', () => {
   const room = complexeRoom();
   const barriers = soundBarriers(room.entities);
   const jingle = room.entities.find(candidate => candidate.id === 'accueil-jingle')!;
   const zone = audibleZone(jingle, storeyElevation(room.floorPlan!, 0), barriers, closed)!;
   expect(zone.muffled).toBeDefined();
-  // No point heard directly lies beyond the east wall of the Accueil (x = 0).
-  for (let index = 0; index < zone.direct.length; index += 2) expect(zone.direct[index]!).toBeLessThanOrEqual(0.08);
-  expect(Math.max(...zone.muffled!.filter((_value, index) => index % 2 === 0))).toBeGreaterThan(0.5);
-  // The railing of the stairs is not a wall: under the flight, the jingle is heard directly.
-  expect(barriers.map(barrier => barrier.id)).not.toContain('plan-stairs-escalier-rambarde-droite');
-  expect(soundPath(jingle, [-3.68, 0, 1.53], barriers, closed)).toMatchObject({ muffled: false });
+  // No point heard directly lies beyond the east wall of the Accueil (x = 9).
+  for (let index = 0; index < zone.direct.length; index += 2) expect(zone.direct[index]!).toBeLessThanOrEqual(9.08);
+  expect(Math.max(...zone.muffled!.filter((_value, index) => index % 2 === 0))).toBeGreaterThan(9.5);
+  // The walls of the tank's stairwell hold it back: clear in front of the cage, muffled behind it.
+  expect(soundPath(jingle, [5, 0, 1], barriers, closed)).toMatchObject({ muffled: false });
+  expect(soundPath(jingle, [1, 0, 1], barriers, closed)).toMatchObject({ muffled: true });
 });

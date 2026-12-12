@@ -16,6 +16,6 @@ export function planObjects(room: Room, floor: number, ceiling = Infinity): Plan
     const [width, height, depth] = entity.size;
     const bottom = y - height / 2;
     if (bottom < floor - 0.3 || bottom >= ceiling - 0.3) return [];
-    return [{ x, z, width, depth, ...(entity.angle ? { angle: entity.angle } : {}), tall: y + height / 2 - floor >= TALL_OBJECT }];
+    return [{ x, z, width, depth, angle: entity.angle ?? 0, color: entity.color ?? '#9aa0a4', tall: y + height / 2 - floor >= TALL_OBJECT }];
   });
 }

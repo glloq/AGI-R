@@ -146,21 +146,22 @@ test('Sons : sources en arbre par étage et par pièce, nœud « Robot », ongle
   // Storey, room, source: the rooms of the floor plan, each with its count.
   await expect(tree.getByRole('heading')).toHaveText(['Rez-de-chaussée', 'Étage de ZIA']);
   const hall = tree.locator('details').filter({ has: page.locator('summary', { hasText: 'Accueil' }) });
-  await expect(hall.locator('summary small')).toHaveText('3');
-  await expect(hall.getByRole('button')).toHaveText(['Lumière · Accueil', 'Jingle d’accueil', 'Interrupteur du couloir']);
-  await expect(tree.locator('details').filter({ has: page.locator('summary', { hasText: 'Entre deux pièces' }) }).getByRole('button')).toHaveCount(6);
+  await expect(hall.locator('summary small')).toHaveText('8');
+  await expect(hall.getByRole('button')).toHaveText(['Trappe 1 · conduit conduit-sombre', 'Bouton de la salle rouge', 'Bouton de la pièce sombre',
+    'Jingle d’accueil', 'Caméra de l’accueil', 'Écran Taquin', 'Écran Interrupteurs', 'Écran Tuyaux']);
+  await expect(tree.locator('details').filter({ has: page.locator('summary', { hasText: 'Entre deux pièces' }) }).getByRole('button')).toHaveCount(2);
   // A folded room stays folded; a search opens what it finds; choosing a source on the plan opens its room.
   await hall.locator('summary').click();
   await expect(hall.getByRole('button').first()).toBeHidden();
-  await left.getByRole('searchbox').fill('interrupteur du couloir');
-  await expect(tree.getByRole('button')).toHaveText(['Interrupteur du couloir']);
+  await left.getByRole('searchbox').fill('bouton de la salle rouge');
+  await expect(tree.getByRole('button')).toHaveText(['Bouton de la salle rouge']);
   await expect(tree.getByRole('button').first()).toBeVisible();
   await left.getByRole('searchbox').fill('');
   await expect(hall.getByRole('button').first()).toBeHidden();
-  await dock.locator('.sound-pins button[aria-label="Lumière · Accueil"]').click();
-  await expect(hall.getByRole('button', { name: 'Lumière · Accueil' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(hall.getByRole('button', { name: 'Lumière · Accueil' })).toBeVisible();
-  await expect(right.locator('.sound-selection')).toHaveText('Lumière · Accueil');
+  await dock.locator('.sound-pins button[aria-label="Caméra de l’accueil"]').click();
+  await expect(hall.getByRole('button', { name: 'Caméra de l’accueil' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(hall.getByRole('button', { name: 'Caméra de l’accueil' })).toBeVisible();
+  await expect(right.locator('.sound-selection')).toHaveText('Caméra de l’accueil');
 
   // « Robot » : the sounds of its actions, for the whole level.
   const robot = left.getByRole('button', { name: 'Robot · sons des actions' });
@@ -172,9 +173,9 @@ test('Sons : sources en arbre par étage et par pièce, nœud « Robot », ongle
   await right.getByLabel('Photo prise').selectOption('silent');
   await expect(right.getByLabel('Photo prise')).toHaveValue('silent');
   // Back to the source that was selected: the inspector is the source's again.
-  await hall.getByRole('button', { name: 'Lumière · Accueil' }).click();
+  await hall.getByRole('button', { name: 'Caméra de l’accueil' }).click();
   await expect(robot).toHaveAttribute('aria-pressed', 'false');
-  await expect(right.locator('.sound-selection')).toHaveText('Lumière · Accueil');
+  await expect(right.locator('.sound-selection')).toHaveText('Caméra de l’accueil');
 
   // The library lists every family; « Ajouter » starts the placement of a speaker of the chosen kind.
   await left.getByRole('tab', { name: 'Bibliothèque' }).click();
@@ -205,7 +206,7 @@ test('Sons : types de points en couleurs sur le plan, filtres cumulables, « Son
   const stroke = (selector: string) => dock.locator(selector).first().evaluate(node => getComputedStyle(node).stroke);
 
   // Four types, each with its count: the filters are the legend, all shown at first, on one row with the tools.
-  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*25$/, /^Continu\s*1$/, /^ZIA\s*1$/, /^Ambiance\s*1$/]);
+  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*18$/, /^Continu\s*1$/, /^ZIA\s*1$/, /^Ambiance\s*1$/]);
   expect(await pressed()).toEqual(['true', 'true', 'true', 'true']);
   expect((await dock.locator('.sound-bar').boundingBox())!.height).toBeLessThan(50);
   // One colour and one icon per type, on the plan as in the tree.
@@ -214,22 +215,21 @@ test('Sons : types de points en couleurs sur le plan, filtres cumulables, « Son
   expect(await colour('.sound-pins button[data-kind="interaction"]')).toBe('rgb(92, 200, 255)');
   expect(await colour('.sound-workflows button[data-kind="zia"]')).toBe('rgb(166, 255, 58)');
   await expect(tree.locator('button[data-kind="ambience"] svg')).toHaveCount(1);
-  // A tuned source carries a dot (here the airlock door, whose sounds were replaced).
-  expect(await dock.locator('.sound-pins button[data-tuned]').evaluateAll(pins => pins.map(pin => pin.getAttribute('aria-label')))).toEqual(
-    ['Porte sas · Couloir technique / Sas de sortie', 'Jingle d’accueil']);
+  // A tuned source carries a dot (on this storey the jingle, whose reach was set).
+  expect(await dock.locator('.sound-pins button[data-tuned]').evaluateAll(pins => pins.map(pin => pin.getAttribute('aria-label')))).toEqual(['Jingle d’accueil']);
 
   // Hiding a type hides its points and its rows; a double click keeps one type alone.
   await type('Interaction').click();
   expect(await pressed()).toEqual(['false', 'true', 'true', 'true']);
   await expect(dock.locator('.sound-pins button')).toHaveCount(1);
-  await expect(tree.getByRole('button')).toHaveText(['Jingle d’accueil', 'Haut-parleur de ZIA', 'Ventilation de la salle de ZIA']);
+  await expect(tree.getByRole('button')).toHaveText(['Jingle d’accueil', 'Haut-parleur de ZIA', 'Ventilation de l’étage']);
   await expect(left.locator('.sound-filter-status')).toContainText('3 sources');
   await type('Continu').dblclick();
   expect(await pressed()).toEqual(['false', 'true', 'false', 'false']);
-  await expect(tree.getByRole('button')).toHaveText(['Ventilation de la salle de ZIA']);
+  await expect(tree.getByRole('button')).toHaveText(['Ventilation de l’étage']);
 
   // The hum upstairs: « continu », its audible zone in its colour.
-  await tree.getByRole('button', { name: 'Ventilation de la salle de ZIA' }).click();
+  await tree.getByRole('button', { name: 'Ventilation de l’étage' }).click();
   await expect(dock.getByRole('group', { name: 'Étage affiché' }).getByRole('button', { name: 'Étage de ZIA' })).toHaveAttribute('aria-pressed', 'true');
   await expect(right.locator('.sound-source-type').first()).toHaveText('Continu · Haut-parleur · Étage de ZIA');
   expect(await stroke('.sound-reach[data-selected] .sound-reach-direct')).toBe('rgb(255, 138, 92)');
@@ -238,16 +238,16 @@ test('Sons : types de points en couleurs sur le plan, filtres cumulables, « Son
   await expect(cadence).toHaveValue('10');
   await cadence.fill('');
   await cadence.press('Tab');
-  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*25$/, /^Continu\s*0$/, /^ZIA\s*1$/, /^Ambiance\s*2$/]);
+  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*18$/, /^Continu\s*0$/, /^ZIA\s*1$/, /^Ambiance\s*2$/]);
   await expect(tree).toHaveText('Aucune source correspondante.');
   await type('Ambiance').click();
-  await expect(tree.getByRole('button')).toHaveText(['Jingle d’accueil', 'Ventilation de la salle de ZIA']);
+  await expect(tree.getByRole('button')).toHaveText(['Jingle d’accueil', 'Ventilation de l’étage']);
 
   // « Sources réglées seulement » : what the author changed, whatever the type.
   await type('Interaction').click();
   await type('ZIA').click();
   await types.getByRole('button', { name: 'Sources réglées seulement' }).click();
-  await expect(left.locator('.sound-filter-status')).toContainText('4 sources');
+  await expect(left.locator('.sound-filter-status')).toContainText('3 sources');
 
   // « Ajouter » → « Son continu » : a decor speaker and the reaction that repeats it from the start of the level.
   await left.getByRole('tab', { name: 'Ajouter' }).click();
@@ -274,7 +274,7 @@ test('Sons : la ligne de budget « Sons » remplace celle du niveau et détaille
   await expect(level).toBeHidden();
   await expect(line).toBeVisible();
   expect((await line.boundingBox())!.height).toBeLessThanOrEqual(20);
-  await expect(line).toContainText('1 son continu · 1 objet au son remplacé · 2 sons personnalisés');
+  await expect(line).toContainText('1 son continu · 0 objets au son remplacé · 1 son personnalisé');
   await expect(line.locator('.resource-value')).toHaveText('✓ 38 %');
   await expect(line).toHaveAttribute('data-state', 'optimal');
 
@@ -286,10 +286,10 @@ test('Sons : la ligne de budget « Sons » remplace celle du niveau et détaille
   await expect(details.locator('[data-sound-measure]')).toHaveCount(6);
   await expect(details.locator('[data-sound-measure="continuous"]')).toContainText('1 / 4');
   await expect(details.locator('[data-sound-measure="voices"]')).toContainText('/ 24');
-  await expect(details.locator('[data-sound-measure="recipes"]')).toContainText('2 / 8');
+  await expect(details.locator('[data-sound-measure="recipes"]')).toContainText('1 / 8');
   await expect(details.locator('[data-sound-measure="size"]')).toContainText('/ 3 Kio');
   await expect(details.locator('[data-sound-measure="speakers"]')).toContainText('3 / 8');
-  await expect(details.locator('[data-sound-measure="replaced"]')).toContainText('1');
+  await expect(details.locator('[data-sound-measure="replaced"]')).toContainText('0');
   await expect(details).toContainText('Rien à alléger');
   await expect(details).toContainText('Tous les sons sont synthétisés');
   await track.press('Escape');
@@ -323,15 +323,18 @@ test('Sons : l’inspecteur range les sons par usage, une portée par objet, la 
   const right = page.locator('[data-panel="right"] .sound-right');
   await expect(right).toContainText('Choisissez une source sur le plan ou dans l’arbre');
 
-  // The airlock door: its name as the title, one block per usage (when the sound plays).
-  await dock.locator('.sound-pins button[data-sound-source="plan-door-porte-sas"]').click();
-  await expect(right.getByRole('heading', { level: 2 })).toHaveText('Porte sas · Couloir technique / Sas de sortie');
+  // The door of the red room: its name as the title, one block per usage (when the sound plays).
+  await dock.locator('.sound-pins button[data-sound-source="plan-door-porte-rouge"]').click();
+  await expect(right.getByRole('heading', { level: 2 })).toHaveText('Porte industrielle · Accueil / Salle rouge');
   await expect(right.getByRole('heading', { level: 3 })).toHaveText(['Sons de la source', 'Volume et portée']);
   const usages = right.locator('.sound-usage');
   await expect(usages).toHaveCount(2);
   const opening = right.getByLabel('À l’ouverture');
   const closing = right.getByLabel('À la fermeture');
-  await expect(opening).toHaveValue(/^son-/);
+  // Its opening takes the variant of the level, in place of the sound of origin.
+  await expect(opening.locator('option:checked')).toHaveText('Son d’origine · Ouverture');
+  await opening.selectOption('son-carton');
+  await expect(opening).toHaveValue('son-carton');
   // The block is edged with the colour of the type of the source.
   expect(await usages.first().evaluate(node => getComputedStyle(node).borderLeftColor)).toBe('rgb(92, 200, 255)');
   // Hear it: the preview says so at the foot of the panel.
@@ -394,21 +397,21 @@ test('Sons : la portée montre où le son s’entend, direct dans la pièce, ass
   await expect(zone).toHaveAttribute('data-kind', 'ambience');
   await expect(zone).toHaveAttribute('data-muffled', '');
   await expect(zone.locator('path')).toHaveCount(2);
-  // The paths are in metres on the ground: [west, east] of each zone, the east wall of the Accueil being at x = 0.
+  // The paths are in metres on the ground: [west, east] of each zone, the east wall of the Accueil being at x = 9.
   const span = (name: string) => zone.locator(`.sound-reach-${name}`).evaluate(node => {
     const box = (node as unknown as SVGGraphicsElement).getBBox();
     return [box.x, box.x + box.width];
   });
   const direct = await span('direct');
   const muffled = await span('muffled');
-  expect(direct[1]).toBeLessThanOrEqual(0.08);
+  expect(direct[1]).toBeLessThanOrEqual(9.08);
   expect(muffled[1]).toBeGreaterThan(direct[1]! + 0.5);
   // A smaller round than the reach: 5 % of the volume is left at 6 m behind one wall, 5.5 m on the ground.
-  expect(muffled[1]).toBeLessThan(-4.4 + 5.6);
+  expect(muffled[1]).toBeLessThan(7 + 5.6);
   expect(await zone.locator('.sound-reach-muffled').evaluate(node => getComputedStyle(node).strokeDasharray)).not.toBe('none');
   await expect(right).toContainText('À travers un mur ou une porte fermée : 20 % du volume, assourdi (zone en pointillés sur le plan).');
 
-  // Heard from the corridor, behind the east wall: the preview is muffled; from the room it is not.
+  // Heard from the red room, behind the east wall: the preview is muffled; from the hall it is not.
   const listenAt = async (x: number, z: number) => {
     await left.getByRole('tab', { name: 'Ajouter' }).click();
     await left.getByRole('button', { name: 'Point d’écoute' }).click();
@@ -420,9 +423,9 @@ test('Sons : la portée montre où le son s’entend, direct dans la pièce, ass
     await right.locator('.sound-usage').first().getByRole('button', { name: /^Écouter / }).click();
   };
   const status = right.locator('footer').getByRole('status');
-  await listenAt(0.8, -2.4);
+  await listenAt(11, 2.6);
   await expect(status).toHaveText(/^Préécoute · .+ · assourdi par un mur$/);
-  await listenAt(-2, 1);
+  await listenAt(6, 4);
   await expect(status).toHaveText(/^Préécoute · [^·]+$/);
 
   // Walls that let nothing through: the sound stays in its room, one zone only.
@@ -433,7 +436,7 @@ test('Sons : la portée montre où le son s’entend, direct dans la pièce, ass
   await wall().press('Tab');
   await expect(zone).not.toHaveAttribute('data-muffled', '');
   await expect(zone.locator('path')).toHaveCount(1);
-  expect((await span('direct'))[1]).toBeLessThanOrEqual(0.08);
+  expect((await span('direct'))[1]).toBeLessThanOrEqual(9.08);
   await expect(right).toContainText('Les murs et les portes fermées l’arrêtent : il faut être dans la pièce pour l’entendre.');
   // Walls that let everything through: a full round, 2 × √(8² − 2,3²) m wide for this speaker 2.3 m up.
   await wall().fill('100');
@@ -444,7 +447,7 @@ test('Sons : la portée montre où le son s’entend, direct dans la pièce, ass
   expect(round[1]! - round[0]!).toBeLessThan(15.4);
   await expect(right).toContainText('Les murs le laissent passer en entier, sans l’assourdir.');
 
-  // Back to 20 %: with the doors open, the direct zone goes on through the doorway of the corridor.
+  // Back to 20 %: with the doors open, the direct zone goes on through the doorway of the red room.
   await wall().fill('20');
   await wall().press('Tab');
   await expect(zone).toHaveAttribute('data-muffled', '');
@@ -452,9 +455,9 @@ test('Sons : la portée montre où le son s’entend, direct dans la pièce, ass
   await expect(doors).toHaveAttribute('aria-pressed', 'false');
   await doors.click();
   await expect(doors).toHaveAttribute('aria-pressed', 'true');
-  await expect.poll(async () => (await span('direct'))[1]).toBeGreaterThan(0.5);
+  await expect.poll(async () => (await span('direct'))[1]).toBeGreaterThan(9.5);
   await doors.click();
-  await expect.poll(async () => (await span('direct'))[1]).toBeLessThanOrEqual(0.08);
+  await expect.poll(async () => (await span('direct'))[1]).toBeLessThanOrEqual(9.08);
 
   // A reach being drawn shows its zone as it would be, the current one hidden meanwhile.
   await right.getByRole('button', { name: 'Régler la portée sur le plan' }).click();
@@ -520,14 +523,14 @@ test('Sons : le son traverse les planchers, visible sur l’autre étage et rég
 
   // A reach too short to get to a floor: no floor setting, nothing said of the storeys.
   const reach = right.getByLabel('Portée (m)');
-  await reach.fill('0.9');
+  await reach.fill('0.5');
   await reach.press('Tab');
   await expect(right.locator('.sound-storey-reach')).toHaveCount(0);
   await expect(floor()).toHaveCount(0);
   await expect(right.locator('.sound-height')).toHaveText('À 2,3 m du sol : trop haut pour être entendu au sol avec cette portée.');
 
   // The hum upstairs is heard under its room, on the ground floor: all zones show it there too.
-  await left.locator('.sound-source-list').getByRole('button', { name: 'Ventilation de la salle de ZIA' }).click();
+  await left.locator('.sound-source-list').getByRole('button', { name: 'Ventilation de l’étage' }).click();
   await expect(upper).toHaveAttribute('aria-pressed', 'true');
   await expect(right.locator('.sound-storey-reach')).toHaveText('Passe le plancher : 20 % du volume, assourdi, à l’étage du dessous (Rez-de-chaussée).');
   await expect(ground).toHaveAttribute('data-heard', '');
@@ -573,11 +576,11 @@ test('Sons : une modification ne refait que ce qu’elle change — zones, plan 
   await expect(zone.locator('.sound-reach-direct')).toHaveAttribute('d', shape!);
 
   // Another source and back: the tree moves its mark, the zone already worked out is shown again.
-  const door = left.locator('.sound-source-list button[data-sound-source="plan-door-porte-sas"]');
+  const door = left.locator('.sound-source-list button[data-sound-source="plan-door-porte-rouge"]');
   await door.click();
   await expect(door).toHaveAttribute('aria-pressed', 'true');
   await expect(row('Jingle d’accueil')).toHaveAttribute('aria-pressed', 'false');
-  await expect(dock.locator('.sound-pins button[aria-pressed="true"]')).toHaveAttribute('data-sound-source', 'plan-door-porte-sas');
+  await expect(dock.locator('.sound-pins button[aria-pressed="true"]')).toHaveAttribute('data-sound-source', 'plan-door-porte-rouge');
   await row('Jingle d’accueil').click();
   await expect(zone.locator('.sound-reach-direct')).toHaveAttribute('d', shape!);
   expect(await count('data-zone-passes')).toBe(zones);

@@ -5,6 +5,8 @@ import {
 } from '../content/reactions';
 import type { animationCues } from '../content/animation/schema';
 import type { CapabilityId, CapabilityOp } from '../content/level-settings';
+import type { ZiaMood, ZiaNetwork } from '../content/zia';
+import type { HistoryReader } from '../content/player-history';
 import { stepWaitsForClip, type ReactionClips } from '../content/reaction-clips';
 
 /**
@@ -40,6 +42,13 @@ export interface ReactionHost {
   sent?(message: string, reaction: string): void;
   /** Reveals, hides, breaks, repairs, switches off or on, or installs a robot capability (ADR 0087). */
   capability(op: CapabilityOp, id: CapabilityId): void;
+  /** « ZIA écrit » and her network (lots Z-3 to Z-7, docs/72 § 7). */
+  zia?(step: Extract<Step, { do: 'zia' }>): void;
+  ziaNetwork?(value: ZiaNetwork | 'rooms'): void;
+  /** Her mood, read by the condition « Humeur de ZIA » (Z-10). */
+  ziaMood?(): ZiaMood;
+  /** The player's history of this level, read by the conditions « Le joueur… » (Z-11). */
+  history?(): HistoryReader | undefined;
 }
 
 /** What the runner needs of the clips made from the reactions (content/reaction-clips.ts). */
@@ -301,6 +310,8 @@ export class Reactions {
     memory: id => this.state.memories[id],
     declared: id => this.memories.get(id),
     clip: id => this.host.clipStatus(id),
+    ziaMood: () => this.host.ziaMood?.() ?? 'neutral',
+    history: () => this.host.history?.(),
   };
 
   private term(term: Term): boolean {
@@ -316,6 +327,27 @@ export class Reactions {
   terminalEvent(terminal: string, event: TerminalEvent, detail?: string) {
     this.activated.add(`terminal:${terminal}:${event}:${detail ?? ''}`);
     this.activated.add(`terminal:${terminal}:${event}:*`);
+  }
+
+  /** Z-11: the memories kept between plays (« gardée entre les parties »), as they are now. */
+  keptMemories(): Record<string, boolean | number> {
+    const kept: Record<string, boolean | number> = {};
+    for (const memory of this.memories.values()) {
+      const value = this.state.memories[memory.id];
+      if (memory.keep && value !== undefined) kept[memory.id] = value;
+    }
+    return kept;
+  }
+
+  /** Z-11: what the previous play left in the kept memories, put back before the level starts. */
+  restoreKept(values: Readonly<Record<string, boolean | number>>) {
+    const updates = new Map<string, Signal>();
+    for (const [id, value] of Object.entries(values)) {
+      const memory = this.memories.get(id);
+      if (!memory?.keep || (memory.kind === 'flag') !== (typeof value === 'boolean')) continue;
+      this.remember(id, value, updates);
+    }
+    this.flush(updates);
   }
 
   /** Memories written by a terminal (docs/47): the same state, the same clamps, through the world. */
@@ -605,6 +637,8 @@ export class Reactions {
       case 'camera-back': for (const clip of this.made.shots) this.host.clip('stop', clip); break;
       case 'sound': this.host.sound(step.cue); break;
       case 'say': this.host.say(step.text, step.seconds, step.style); break;
+      case 'zia': this.host.zia?.(step); break;
+      case 'zia-network': this.host.ziaNetwork?.(step.value as ZiaNetwork | 'rooms'); break;
       case 'capability': this.host.capability(step.op, step.capability); break;
       case 'set-memory': {
         const memory = this.memories.get(step.memory);

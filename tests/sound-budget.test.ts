@@ -20,12 +20,15 @@ test('Sons : le budget de Complexe compte ses sons continus, ses voix au pire, s
   expect(voices.text).toBe(`${voices.value} / ${SOUND_LIMITS.voices['low-spec']}`);
   expect(voices.value).toBeGreaterThan(CUE_ASSETS.chime.length);
   expect(voices.value).toBeLessThanOrEqual(CUE_ASSETS.chime.length + 6);
-  expect(measure(room, 'recipes')).toMatchObject({ value: 2, text: `2 / ${designBudget('export.audio-recipes', 'low-spec')}` });
+  expect(measure(room, 'recipes')).toMatchObject({ value: 1, text: `1 / ${designBudget('export.audio-recipes', 'low-spec')}` });
   expect(measure(room, 'size').text).toMatch(/^0,\d+ \/ 3 Kio$/);
   expect(measure(room, 'speakers')).toMatchObject({ value: 3, text: '3 / 8', state: 'optimal' });
-  // The airlock door: counted, never limited.
-  expect(measure(room, 'replaced')).toMatchObject({ value: 1, text: '1', percent: null });
-  expect(measure(room, 'replaced').detail).toContain('Porte sas');
+  // Objects whose sound was replaced: counted, never limited (none in the light map; one once a door takes a variant).
+  expect(measure(room, 'replaced')).toMatchObject({ value: 0, text: '0', percent: null });
+  const door = room.entities.find(entity => entity.id === 'plan-door-porte-rouge')!;
+  const replaced = { ...room, entities: room.entities.map(entity => entity === door ? { ...door, soundCues: { 'door-open': 'son-carton' as const } } : entity) };
+  expect(measure(replaced, 'replaced')).toMatchObject({ value: 1, text: '1', percent: null });
+  expect(measure(replaced, 'replaced').detail).toContain(door.label);
   // The line shows the most loaded measure; nothing to do yet.
   expect(budget.limiting?.id).toBe('speakers');
   expect(budget.percent).toBeCloseTo(37.5);
@@ -41,7 +44,7 @@ test('Sons : trop de sons continus pour le profil : la mesure passe au-dessus de
     reactions: [...room.reactions ?? [], ...more.map(entity => ambienceReaction(`ambiance-${entity.id}`, entity, { on: 'level-starts' }, 10))] });
   const continuous = measure(loaded, 'continuous');
   expect(continuous).toMatchObject({ value: 5, text: '5 / 4', percent: 125, state: 'over' });
-  expect(continuous.advice).toContain('Ventilation de la salle de ZIA');
+  expect(continuous.advice).toContain('Ventilation de l’étage');
   expect(continuous.advice).toContain('(5)');
   const budget = soundBudget(loaded);
   expect(budget.limiting?.id).toBe('continuous');

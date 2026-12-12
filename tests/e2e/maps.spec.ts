@@ -15,7 +15,8 @@ test('les cartes d’exemple s’ouvrent sur la page joueur, sans outil du Lab',
   expect(errors).toEqual([]);
 });
 
-test('Complexe : l’interrupteur de l’accueil ouvre le couloir par une réaction', async ({ page }) => {
+test('Complexe : départ dans la capsule ouverte devant, les yeux de R-01 démarrent, puis E sur un bouton ouvre la salle rouge', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 240_000 : 120_000);
   await page.clock.install({ time: new Date('2026-12-05T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-12-05T12:00:01Z'));
   await page.goto('./?page=jouer&scene=complexe');
@@ -24,13 +25,48 @@ test('Complexe : l’interrupteur de l’accueil ouvre le couloir par une réact
   await canvas.focus();
   await page.clock.runFor(500);
   await expect(page.locator('.announcement-message')).toContainText('Station technique');
-  await goTo(page, -0.6, -2.3);
-  await faceTowards(page, -0.6, -2.9, 'Interrupteur du couloir');
+  // The boot of its eyes (CX-2) plays over the robot view, then goes.
+  await expect(canvas).toHaveAttribute('data-robot-boot', /on|done/);
+  await page.clock.runFor(3000);
+  await expect(canvas).toHaveAttribute('data-robot-boot', 'done');
+  // The first move opens the capsule; R-01 drives out east and stands up (the tall tank, CX-2):
+  // the outside view comes back, where the status names what E reaches.
+  await goTo(page, 2.2, 4);
+  await expect(canvas).toHaveAttribute('data-robot-modes', /tall:active/);
+  await expect(canvas).toHaveAttribute('data-view-mode', 'orbit');
+  if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/complexe-sortie-capsule.png` });
+  await goTo(page, 8.3, 2.65);
+  await faceTowards(page, 8.9, 2.65, 'Bouton de la salle rouge');
   await page.keyboard.press('e');
   await page.clock.runFor(500);
-  await expect(page.locator('.announcement-message')).toContainText('Le couloir s’ouvre');
-  // The plan mask is on: six rooms, four of them tinted or dark.
+  await expect(page.locator('.announcement-message')).toContainText('La salle rouge s’ouvre');
+  await page.clock.runFor(1000);
+  // The door is up: R-01 drives into the red room.
+  await goTo(page, 8.3, 1.75);
+  await goTo(page, 9.8, 1.75);
+  expect((await robotPosition(page)).x).toBeGreaterThan(9.3);
   await expect(canvas).toHaveAttribute('data-room-mask', /^[1-9]\d*$/);
+});
+
+test('Complexe : replié, R-01 passe de l’accueil à la pièce sombre par le conduit', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 240_000 : 120_000);
+  await page.clock.install({ time: new Date('2026-12-05T12:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-12-05T12:00:01Z'));
+  await page.goto('./?page=jouer&scene=complexe');
+  await untilPlayable(page);
+  const canvas = page.locator('canvas[data-robot-model]');
+  await canvas.focus();
+  await page.clock.runFor(500);
+  await goTo(page, 2.2, 4);
+  // South of the low table, then to the mouth of the duct (from x 7.2 east through the wall).
+  await goTo(page, 3.2, 6.3);
+  await goTo(page, 6.5, 6.3);
+  await page.keyboard.press('Digit1');
+  await page.clock.runFor(800);
+  // Its hatch opens by itself (CD-3); along the duct, out in the dark room.
+  await goTo(page, 12.4, 6.3, 12000);
+  expect((await robotPosition(page)).x).toBeGreaterThan(12);
+  if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/complexe-piece-sombre.png` });
 });
 
 test('Noir : la lampe du robot révèle le code au mur de la salle des pompes', async ({ page }) => {
@@ -56,60 +92,4 @@ test('Noir : la lampe du robot révèle le code au mur de la salle des pompes', 
   await faceTowards(page, 1.5, -7.4);
   await page.clock.runFor(300);
   await expect(page.locator('[data-status]')).toContainText('Code écrit au mur');
-});
-
-test('Complexe : replié, R-01 passe de l’accueil à la réserve noire par le conduit du dehors', async ({ page }) => {
-  test.setTimeout(process.env.CI ? 240_000 : 120_000);
-  await page.clock.install({ time: new Date('2026-12-05T12:00:00Z') });
-  await page.clock.pauseAt(new Date('2026-12-05T12:00:01Z'));
-  await page.goto('./?page=jouer&scene=complexe');
-  await untilPlayable(page);
-  const canvas = page.locator('canvas[data-robot-model]');
-  await canvas.focus();
-  await page.clock.runFor(500);
-  // Folded up (M), in front of the mouth of the duct (x −0.8, from z 2.4 out through the south wall).
-  await page.keyboard.press('Digit1');
-  await page.clock.runFor(800);
-  // Round the high end of the stairs (x −1,05), along the hall's east wall.
-  await goTo(page, -0.55, -0.9);
-  await goTo(page, -0.55, 1);
-  await goTo(page, -0.8, 1.4);
-  await goTo(page, -0.8, 2);
-  // Down the duct, out of the hall, then east along the outside into the storeroom.
-  await goTo(page, -0.8, 4.5);
-  expect((await robotPosition(page)).z).toBeGreaterThan(4.1);
-  if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/complexe-duct-in.png` });
-  // Clear of the duct's end (x 1.3) before turning north: the folded body must not brush its corner.
-  await goTo(page, 2, 4.55);
-  // North into the storeroom's own duct, whose middle line is x 2.2: the waypoint on it (at x 2 the
-  // duct's wall kept R-01 0.34 m away, one run in two).
-  await goTo(page, 2.2, 3.6);
-  const here = await robotPosition(page);
-  expect(here.x > 0 && here.z < 5, `dans la réserve (${here.x}, ${here.z})`).toBe(true);
-  if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/complexe-duct-out.png` });
-});
-
-test('Complexe : de l’accueil, R-01 passe par la pièce verte et revient par son conduit sans lumière (point 308)', async ({ page }) => {
-  test.setTimeout(process.env.CI ? 240_000 : 120_000);
-  await page.clock.install({ time: new Date('2026-12-05T12:00:00Z') });
-  await page.clock.pauseAt(new Date('2026-12-05T12:00:01Z'));
-  await page.goto('./?page=jouer&scene=complexe');
-  await untilPlayable(page);
-  const canvas = page.locator('canvas[data-robot-model]');
-  await canvas.focus();
-  await page.clock.runFor(500);
-  // West between the tank's stairwell and the stairs, past the foot of the stairs, then through the green arch.
-  await goTo(page, -8.2, -1.05);
-  if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/complexe-ouest.png` });
-  await goTo(page, -8.2, 1.9);
-  await goTo(page, -10.5, 1.7);
-  if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/complexe-verte.png` });
-  // Folded up (1, HJ-3), into the duct, out in the hall.
-  await page.keyboard.press('Digit1');
-  await page.clock.runFor(800);
-  await goTo(page, -10.5, 3.3);
-  if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/complexe-conduit-vert.png` });
-  await goTo(page, -6.3, 3.3);
-  expect((await robotPosition(page)).x).toBeGreaterThan(-6.6);
-  if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/complexe-retour-accueil.png` });
 });

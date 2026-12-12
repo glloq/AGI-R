@@ -14,12 +14,12 @@ export class ViewCone {
   private readonly material: T.MeshBasicMaterial;
   private seen = false;
 
-  constructor(range: number, halfAngle: number) {
+  constructor(range: number, halfAngle: number, color = 0xff3b30) {
     const geometry = new T.ConeGeometry(range * Math.tan(halfAngle), range, 16, 1, true);
     // Apex at the lens, opening along +z (the head's front).
     geometry.translate(0, -range / 2, 0);
     geometry.rotateX(-Math.PI / 2);
-    this.material = new T.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: IDLE, depthWrite: false, side: T.DoubleSide });
+    this.material = new T.MeshBasicMaterial({ color, transparent: true, opacity: IDLE, depthWrite: false, side: T.DoubleSide });
     this.mesh = new T.Mesh(geometry, this.material);
     this.mesh.name = 'view-cone';
     this.mesh.castShadow = false;

@@ -84,6 +84,8 @@ const actionLabels: Record<ActionSound, string> = {
   'console-ok': 'Commande de console acceptée',
   'control-error': 'Réglage refusé',
   'answer-error': 'Réponse incorrecte',
+  'zia-message': 'Nouveau message de ZIA',
+  'zia-network': 'Réseau de ZIA retrouvé',
 };
 
 function assignmentField(room: Room, label: string, original: Cue, current: CueAssignment | undefined, change: (value: CueAssignment | undefined) => void) {
@@ -1184,7 +1186,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       const list = planObjects(room, floorLevel(room), room.floorPlan && storey + 1 < storeyTotal ? storeyElevation(room.floorPlan, storey + 1) : undefined);
       const kept = objects && objects.list.length === list.length && objects.list.every((shown, index) => {
         const next = list[index]!;
-        return shown.x === next.x && shown.z === next.z && shown.width === next.width && shown.depth === next.depth && shown.angle === next.angle && shown.tall === next.tall;
+        return shown.x === next.x && shown.z === next.z && shown.width === next.width && shown.depth === next.depth && shown.angle === next.angle && shown.color === next.color && shown.tall === next.tall;
       });
       objects = { room, list: kept ? objects!.list : list };
       objectsByStorey.set(storey, objects);

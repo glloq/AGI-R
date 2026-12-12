@@ -3,6 +3,9 @@ import { animationCues, robotCommandSchema, type RobotCommand } from './animatio
 import { easings } from './animation/easing';
 import { propertyIds, type PropertyId } from './animation/properties';
 import { capabilityIds, capabilityOps } from './level-settings';
+import { artworkIds } from './surface-materials';
+import { historyEndings, historyTermCounters, historyTermValue, type HistoryReader } from './player-history';
+import { ZIA_LIMITS, ziaDirections, ziaKnows, ziaMoods, type ZiaMood, type ZiaReply } from './zia';
 
 /**
  * Reactions of a room (schema v33, docs/45, ADR 0078): what the author writes in the atelier
@@ -40,11 +43,13 @@ export const compareValue = (mode: Comparison, value: number, target: number) =>
 
 // ---- Memories -----------------------------------------------------------------------------------
 
+/** Z-11 (greg 2026-12-12): kept between the plays of the level, on the player's machine (a counter of tries, a flag « déjà vu »…). */
+const keep = z.optional(z.literal(true));
 const memorySchema = z.discriminatedUnion('kind', [
-  z.strictObject({ id, label: text(1, 60), kind: z.literal('flag'), initial: z._default(z.boolean(), false) }),
-  z.strictObject({ id, label: text(1, 60), kind: z.literal('counter'), min: z._default(int(-9999, 9999), 0), max: z._default(int(-9999, 9999), 9), initial: z._default(int(-9999, 9999), 0) }),
+  z.strictObject({ id, label: text(1, 60), kind: z.literal('flag'), initial: z._default(z.boolean(), false), keep }),
+  z.strictObject({ id, label: text(1, 60), kind: z.literal('counter'), min: z._default(int(-9999, 9999), 0), max: z._default(int(-9999, 9999), 9), initial: z._default(int(-9999, 9999), 0), keep }),
   /** The step of a puzzle: one of `values`; its signal is the number of the step (1 to N). */
-  z.strictObject({ id, label: text(1, 60), kind: z.literal('steps'), values: list(text(1, 30), 2, REACTION_LIMITS.stepNames), initial: z.optional(text(1, 30)) }),
+  z.strictObject({ id, label: text(1, 60), kind: z.literal('steps'), values: list(text(1, 30), 2, REACTION_LIMITS.stepNames), initial: z.optional(text(1, 30)), keep }),
 ]);
 export type Memory = z.infer<typeof memorySchema>;
 export const memoriesSchema = list(memorySchema, 0, REACTION_LIMITS.memories);
@@ -69,6 +74,11 @@ export const termSchema = z.union([
   z.strictObject({ memory: id, compare: z.enum(comparisons), value: num(-1e6, 1e6) }),
   z.strictObject({ memory: id, step: text(1, 30) }),
   z.strictObject({ clip: id, is: z.enum(['running', 'done', 'idle']) }),
+  /** Z-10 (greg answer 483): ZIA is in this mood (her messages and « ZIA répond » change it). */
+  z.strictObject({ ziaMood: z.enum(ziaMoods), is: z.boolean() }),
+  /** Z-11 (greg 2026-12-12): what the player did in earlier plays of this level (kept on their machine). */
+  z.strictObject({ played: z.enum(historyTermCounters), compare: z.enum(comparisons), value: num(0, 1e6) }),
+  z.strictObject({ lastEnding: z.enum(historyEndings), is: z.boolean() }),
 ]);
 export type Term = z.infer<typeof termSchema>;
 
@@ -80,6 +90,10 @@ export interface TermReader {
   /** The declaration of a memory (steps are read by name). */
   declared(id: string): Memory | undefined;
   clip(id: string): 'idle' | 'playing' | 'paused' | 'done' | undefined;
+  /** Z-10: ZIA's mood (absent: calm). */
+  ziaMood?(): ZiaMood;
+  /** Z-11: the player's history of this level (absent: a first play). */
+  history?(): HistoryReader | undefined;
 }
 
 /**
@@ -87,6 +101,9 @@ export interface TermReader {
  * terminals (docs/47 § 9: no second implementation of the conditions).
  */
 export function termHolds(term: Term, read: TermReader): boolean {
+  if ('ziaMood' in term) return ((read.ziaMood?.() ?? 'neutral') === term.ziaMood) === term.is;
+  if ('played' in term) return compareValue(term.compare, historyTermValue(read.history?.(), term.played), term.value);
+  if ('lastEnding' in term) return ((read.history?.()?.history.ending ?? 'none') === term.lastEnding) === term.is;
   if ('clip' in term) {
     const status = read.clip(term.clip) ?? 'idle';
     return term.is === 'running' ? status === 'playing' || status === 'paused' : term.is === 'done' ? status === 'done' : status === 'idle';
@@ -281,6 +298,21 @@ const simpleSteps = [
    * repaired, switched off or back on, installed as its floppy would. Never past the level's `off`.
    */
   step({ do: z.literal('capability'), capability: z.enum(capabilityIds), op: z.enum(capabilityOps) }),
+  /**
+   * « ZIA écrit » (lots Z-3 to Z-7, docs/72 § 7): a message of ZIA, its text or one of her generic
+   * lines (`say`, drawn in her mood's tone), her mood (alone: she only changes mood), up to four
+   * answers (each sends a message to the reactions), a picture of the game. Where R-01 has her
+   * network she opens her notification; without it she speaks through the nearest speaker.
+   */
+  step({
+    do: z.literal('zia'), text: z.optional(text(1, 200)), say: z.optional(z.string().check(z.regex(/^[a-z][a-z0-9-]{0,39}$/))), mood: z.optional(z.enum(ziaMoods)),
+    choices: z.optional(list(z.strictObject({ label: text(1, 40), send: id }), 1, ZIA_LIMITS.choices)),
+    image: z.optional(z.enum(artworkIds)),
+    /** Z-10: the direction she shows (a big symbol; `{dir}` of her line). */
+    direction: z.optional(z.enum(ziaDirections)),
+  }),
+  /** Her network everywhere (0 to 3), or back to each room's own (`rooms`): a breakdown, a repair (Z-4). */
+  step({ do: z.literal('zia-network'), value: z.union([int(0, 3), z.literal('rooms')]) }),
 ] as const;
 
 /** Lists inside lists, three levels at most (the schema is written out level by level). */
@@ -389,6 +421,8 @@ export interface ReactionRoom {
   readonly motions?: readonly Motion[] | undefined;
   /** Programmable terminals (v41): what a terminal trigger or order may name. */
   readonly terminals?: readonly ReactionTerminal[] | undefined;
+  /** ZIA's typical replies written by the author (Z-10). */
+  readonly ziaReplies?: readonly ZiaReply[] | undefined;
 }
 /** A terminal as Automatiser sees it: its id and the ids of what it holds. */
 export interface ReactionTerminal {
@@ -477,7 +511,8 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
       else if ('memory' in term) {
         checkMemory(at, term.memory, 'step' in term ? 'steps' : 'is' in term ? 'boolean' : 'number');
         if ('step' in term) checkStep(at, term.memory, term.step);
-      } else checkClip(at, term.clip);
+      } else if ('clip' in term) checkClip(at, term.clip);
+      else if ('played' in term && term.played !== 'plays' && term.compare === 'at-least' && term.value <= 0) issue(at, 'Toujours vrai : comparez à 1 au moins.');
     });
   };
   const commanded = new Map<string, string>();
@@ -526,6 +561,7 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
           if (['say', 'append', 'face', 'mode', 'image'].includes(step.op) && step.text === undefined) issue(at, 'Cette action attend un texte ou une valeur.');
           break;
         }
+        case 'zia': if (step.say !== undefined && !ziaKnows(step.say, room.ziaReplies)) issue([...at, 'say'], 'ZIA ne connaît pas cette réplique type : elle a été retirée de la bibliothèque.'); break;
         case 'stop-reaction': if (step.reaction !== undefined && !(room.reactions ?? []).some(item => item.id === step.reaction)) issue(at, 'Cette action arrête une réaction qui n’existe pas.'); break;
         case 'animate': case 'behave': case 'stop-motion': case 'motion':
           if (!entities.has(step.entity)) issue([...at, 'entity'], 'Ce mouvement vise un objet absent de la salle.');

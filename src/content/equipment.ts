@@ -102,25 +102,22 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       { value: 'photo', label: 'Photo' },
     ],
   },
-  // Lot CO-2: screens and machines, from the kit, a screen with text and the disk projector.
+  // Lot CO-2, reduced to flat screens by lot EC-1 (greg 2026-12-12): every screen here may serve ZIA,
+  // show a still image or a few images in turn; computers, consoles and projectors stay in the catalogue.
   machine: {
-    name: 'Écrans et machines',
-    help: 'Écrans, ordinateurs, pupitres et projecteurs. Un écran à texte affiche un message, un écran de ZIA montre son visage, un projecteur à disquette montre une photo.',
-    types: ['photo-projector'],
-    assets: ['monitor', 'computer-tower', 'video-conference-screen', 'tv-stand', 'ceiling-projector', 'overhead-projector', 'monitor-wall', 'control-console', 'supervision-desk', 'mimic-board', 'patient-monitor', 'room-booking-panel'],
+    name: 'Écrans',
+    help: 'Écrans plats : ZIA peut s’y afficher ; sinon une image fixe, une petite vidéo (images qui défilent) ou rien. Tout se règle dans l’inspecteur.',
+    types: [],
+    assets: ['monitor', 'video-conference-screen', 'tv-stand', 'monitor-wall', 'patient-monitor', 'room-booking-panel'],
     background: '#06140a',
     models: [
+      // Lot Z-2: the screens where ZIA shows her face, the default of a screen laid by this tool.
+      { value: 'zia:monitor', label: 'Écran plat' },
+      { value: 'zia:video-conference-screen', label: 'Grand écran plat' },
+      { value: 'zia:tv-stand', label: 'Écran sur pied' },
+      { value: 'zia:room-booking-panel', label: 'Petit écran mural' },
+      { value: 'zia:monitor-wall', label: 'Mur d’écrans' },
       { value: 'screen-text', label: 'Écran à texte' },
-      // Lot Z-2: the screens where ZIA shows her face.
-      { value: 'zia:monitor', label: 'Écran de ZIA' },
-      { value: 'zia:video-conference-screen', label: 'Grand écran de ZIA' },
-      { value: 'kit:monitor', label: 'Écran de bureau' },
-      { value: 'kit:computer-tower', label: 'Unité centrale' },
-      { value: 'kit:video-conference-screen', label: 'Grand écran' },
-      { value: 'kit:control-console', label: 'Pupitre' },
-      { value: 'kit:monitor-wall', label: 'Mur d’écrans' },
-      { value: 'kit:ceiling-projector', label: 'Vidéoprojecteur' },
-      { value: 'photo-projector', label: 'Projecteur à disquette' },
     ],
   },
   // Lot CO-5: what moves in a workshop, from the engine's conveyor and articulated parts.
@@ -196,7 +193,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
 };
 
 interface EquipmentRoom {
-  readonly entities: readonly { readonly id: string; readonly label?: string; readonly model?: string; readonly zia?: { readonly tint: string } | undefined; readonly form?: { readonly shape: string; readonly params?: Readonly<Record<string, number>> } | undefined; readonly route?: { readonly mode: 'cycle' | 'signal' | 'auto' } | undefined; readonly trap?: { readonly kind: 'collapse' | 'signal' | 'appear' } | undefined; readonly spring?: { readonly height: number } | undefined; readonly size?: readonly number[]; readonly mechanism?: { readonly type: string; readonly message?: string; readonly item?: string; readonly disk?: unknown; readonly content?: string; readonly text?: string; readonly document?: { readonly title: string }; readonly artwork?: string; readonly texture?: string; readonly symbol?: string; readonly clue?: boolean; readonly reveal?: string; readonly textStyle?: { readonly background?: string }; readonly speed?: number; readonly axis?: string; readonly on?: boolean; readonly travel?: unknown; readonly mode?: string } | undefined }[];
+  readonly entities: readonly { readonly id: string; readonly label?: string; readonly model?: string; readonly zia?: { readonly tint: string } | undefined; readonly screen?: { readonly show: string; readonly images?: readonly string[] | undefined } | undefined; readonly form?: { readonly shape: string; readonly params?: Readonly<Record<string, number>> } | undefined; readonly route?: { readonly mode: 'cycle' | 'signal' | 'auto' } | undefined; readonly trap?: { readonly kind: 'collapse' | 'signal' | 'appear' } | undefined; readonly spring?: { readonly height: number } | undefined; readonly size?: readonly number[]; readonly mechanism?: { readonly type: string; readonly message?: string; readonly item?: string; readonly disk?: unknown; readonly content?: string; readonly text?: string; readonly document?: { readonly title: string }; readonly artwork?: string; readonly texture?: string; readonly symbol?: string; readonly clue?: boolean; readonly reveal?: string; readonly textStyle?: { readonly background?: string }; readonly speed?: number; readonly axis?: string; readonly on?: boolean; readonly travel?: unknown; readonly mode?: string } | undefined }[];
   readonly links?: readonly { readonly from: string; readonly to: string }[] | undefined;
   readonly reactions?: readonly Pick<Reaction, 'when' | 'if' | 'do'>[] | undefined;
 }
@@ -270,7 +267,10 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
       label: entity.label || entity.id,
       ...(message ? { detail: message.length > 48 ? `${message.slice(0, 47)}…` : message } : {}),
       ...(kind ? { kind, pair: pair!, lonely: kind === 'item' ? !disk && !sockets.length : !wanted } : {}),
-      ...(entity.zia ? { tags: [`ZIA · ${ziaTintWords[entity.zia.tint as ZiaTint] ?? ''}`] } : {}),
+      ...(entity.zia || entity.screen ? { tags: [
+        ...(entity.screen ? [entity.screen.show === 'off' ? 'Éteint' : entity.screen.show === 'image' ? 'Image fixe' : `Vidéo : ${entity.screen.images?.length ?? 0} images`] : []),
+        ...(entity.zia ? [`ZIA · ${ziaTintWords[entity.zia.tint as ZiaTint] ?? ''}`] : []),
+      ] } : {}),
       ...(mechanism.type === 'decal' ? { tags: [mechanism.clue ? 'Indice' : '', mechanism.reveal === 'robot-lamp' ? 'Lampe de R-01' : mechanism.reveal === 'light' ? 'Éclairé seulement' : ''].filter(Boolean) } : {}),
       ...(platform || spring ? { fixed: true as const } : {}),
       wires: (room.links ?? []).filter(link => (next === 'do' ? link.to : link.from) === entity.id).length,

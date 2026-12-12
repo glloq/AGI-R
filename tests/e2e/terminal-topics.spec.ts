@@ -11,7 +11,7 @@ test('fils de discussion : QUAND / SI / ALORS, bloc logique, aperçu', async ({ 
   await openTestRoom(page, fixtureRoom('salles/terminals'), { start: 'sandbox' });
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   const dock = page.locator('[data-term-dock]');
-  const panel = page.locator('[data-term-panel]');
+  const panel = page.locator('[data-term-panel], [data-term-settings]');
   const message = page.locator('[data-term-message]');
   await page.locator('[data-edit-mode]').click();
   await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'ZIA' }).click();

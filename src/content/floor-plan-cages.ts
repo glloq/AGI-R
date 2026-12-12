@@ -12,7 +12,7 @@ import type { Entity, FloorPlan } from './room';
 
 const round = (value: number) => Math.round(value * 10000) / 10000;
 /** Width of the lane R-01 climbs in (it turns in place on a landing), of the walls and the divider. */
-export const CAGE = { lane: 0.6, wall: 0.08, divider: 0.1, slope: 0.5, landing: 0.1, rail: 1, belt: 0.6, headroom: 0.5, guard: 1.5, passage: 1, approach: 1.5 } as const;
+export const CAGE = { lane: 0.6, wall: 0.08, divider: 0.1, slope: 0.5, landing: 0.1, rail: 1, belt: 0.6, headroom: 0.5, guard: 1.5, passage: 1, approach: 1.5, door: 1.4, roof: 0.08 } as const;
 
 export type CageKind = 'spiral' | 'switchback';
 type Stairs = FloorPlan['stairs'][number];
@@ -175,7 +175,7 @@ const same = (a: Rect, b: Rect) => Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.z - 
  * The frame of a stairwell: its walls up to the storey above (less the way in), a rail round its
  * hole on that storey (less the way out) and its core; a wall the same in both goes up in one box.
  */
-function frame(shape: CageShape, bottom: number, rise: number, wall: number): Box[] {
+function frame(shape: CageShape, bottom: number, rise: number, wall: number, roof: boolean): Box[] {
   const ring = subtractAll([shape.rect], [shape.inside]);
   const cut = (opening: Rect) => subtractAll(ring, [opening]).filter(item => item.width > 1e-3 && item.depth > 1e-3);
   const high = bottom + rise + wall;
@@ -187,7 +187,13 @@ function frame(shape: CageShape, bottom: number, rise: number, wall: number): Bo
     else parts.push({ rect, low: bottom, high: bottom + rise });
   }
   for (const rect of upper) if (!lower.some(other => same(other, rect))) parts.push({ rect, low: bottom + rise, high });
-  parts.push({ rect: shape.core, low: bottom, high: bottom + rise + CAGE.rail });
+  // The way in is a door, not a slot up to the storey above (greg 2026-12-12: no hole in the walls
+  // on the way up): over it, the wall up to the floor above (the ring above stands on it).
+  const door = Math.min(CAGE.door, rise);
+  if (door < rise - 1e-3) parts.push({ rect: shape.entrance, low: bottom + door, high: bottom + rise });
+  parts.push({ rect: shape.core, low: bottom, high });
+  // A lid over the whole cage on the storey above (greg 2026-12-12): only the ways in and out open.
+  if (roof) parts.push({ rect: shape.rect, low: high, high: high + CAGE.roof });
   return parts;
 }
 
@@ -196,7 +202,7 @@ function frame(shape: CageShape, bottom: number, rise: number, wall: number): Bo
  * open underneath), landings, core or divider, its walls on the storey below (up through the slab)
  * and a rail of walls round its hole on the storey above, each with its opening.
  */
-export function cageEntities(stairs: Pick<Stairs, 'id' | 'x' | 'z' | 'direction' | 'steps' | 'turns' | 'hand' | 'belt'>, bottom: number, rise: number, finish: Finish = CAGE_METAL): Entity[] {
+export function cageEntities(stairs: Pick<Stairs, 'id' | 'x' | 'z' | 'direction' | 'steps' | 'turns' | 'hand' | 'belt'>, bottom: number, rise: number, finish: Finish = CAGE_METAL, roof = true): Entity[] {
   const shape = cageShape(stairs, rise);
   const id = `plan-stairs-${stairs.id}`;
   const label = shape.kind === 'spiral' ? 'Cage en spirale' : 'Cage en lacets';
@@ -218,9 +224,9 @@ export function cageEntities(stairs: Pick<Stairs, 'id' | 'x' | 'z' | 'direction'
   for (let from = 0; from < landings.length; from += 12) {
     entities.push(boxes(`${id}-paliers${from ? `-${from / 12 + 1}` : ''}`, `Paliers · ${label} ${stairs.id}`, finish, landings.slice(from, from + 12)));
   }
-  // A switchback with a floored lane on the storey above (greg 2026-12-11): a guard of 1.5 m round
-  // it, open onto the storey; a spiral keeps a rail of 1 m round its hole.
-  entities.push(boxes(`${id}-murs`, `Murs · ${label} ${stairs.id}`, finish, frame(shape, bottom, rise, shape.deck ? CAGE.guard : CAGE.rail)));
+  // On the storey above (greg 2026-12-12): walls of 1.5 m and a lid, open only by the way out (and
+  // the passage of a floored lane); without a lid (a cage stacked over it), a guard as before.
+  entities.push(boxes(`${id}-murs`, `Murs · ${label} ${stairs.id}`, finish, frame(shape, bottom, rise, roof || shape.deck ? CAGE.guard : CAGE.rail, roof)));
   // Its inside, a zone where R-01 folds up when the level allows it (ES-4: E in front of the way in).
   entities.push({
     id: `${id}-zone`, label: `Volume · ${label} ${stairs.id}`, structure: 'trigger', solid: false, color: '#9be15d', mechanism: { type: 'zone', fold: true },

@@ -24,7 +24,7 @@ test('Sons : les sources de Complexe sont rangées par étage puis par pièce du
   expect(ground.at(-1)).toBe('Entre deux pièces');
   // Upstairs: ZIA's room, with her speaker.
   const upstairs = groups.filter(group => group.storey === 1);
-  expect(upstairs.map(group => group.label)).toEqual(['Salle de ZIA']);
+  expect(upstairs.map(group => group.label)).toEqual(['Étage de ZIA']);
   expect(upstairs[0]!.sources.some(entity => entity.mechanism?.type === 'speaker')).toBe(true);
   expect(new Set(groups.map(group => group.key)).size).toBe(groups.length);
 });
@@ -33,5 +33,5 @@ test('Sons : sans plan d’étage, les sources forment un seul groupe au nom du 
   const plain = { title: 'Salle seule', floorPlan: undefined };
   expect(sourceGroups(plain, undefined, noisy, () => 0)).toEqual([{ key: 'room', label: 'Salle seule', storey: 0, sources: noisy }]);
   expect(sourceGroups(plain, undefined, [], () => 0)).toEqual([]);
-  expect(sourceGroups(room, roomOwners(room), noisy.filter(entity => entity.mechanism?.type === 'speaker'), storeyOf).map(group => group.label)).toEqual(['Accueil', 'Salle de ZIA']);
+  expect(sourceGroups(room, roomOwners(room), noisy.filter(entity => entity.mechanism?.type === 'speaker'), storeyOf).map(group => group.label)).toEqual(['Accueil', 'Étage de ZIA']);
 });

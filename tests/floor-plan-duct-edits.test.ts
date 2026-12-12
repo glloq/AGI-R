@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { checkFloorPlan } from '../src/content/floor-plan';
 import { interpretDuct, linkedDucts, moveDuct, restyleDuct, setDuctLayout } from '../src/content/floor-plan-ops';
 import { storeyPlan } from '../src/content/floor-plan-storeys';
-import { complexePlan } from '../src/content/maps/complexe';
+import { complexePlan } from './fixtures/maps/complexe-v1';
 import { floorPlanSchema } from '../src/content/room';
 
 const complexe = () => floorPlanSchema.parse(complexePlan());

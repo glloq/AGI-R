@@ -70,10 +70,11 @@ test('Complexe : la ventilation de l’étage s’entend en dessous, assourdie ;
   const barriers = soundBarriers(room.entities);
   const hum = room.entities.find(entity => entity.id === 'zia-ventilation')!;
   expect(storeyAt(plan, hum.position[1])).toBe(1);
-  // In the Réserve noire, under her room: 20 % of what the distance leaves.
-  const under = soundPath(hum, [1, 0, 2], barriers, closed);
+  // In the hall, under her room: 20 % of what the distance leaves.
+  const drop = hum.position[1];
+  const under = soundPath(hum, [8, 0, 5], barriers, closed);
   expect(under.muffled).toBe(true);
-  expect(under.gain).toBeCloseTo(0.2 * (1 - Math.hypot(0.82, 5.46, 0.5) / 9), 5);
+  expect(under.gain).toBeCloseTo(0.2 * (1 - Math.hypot(0.82, drop) / 9), 5);
   const down = audibleZone(hum, 0, barriers, closed)!;
   expect(down.direct).toEqual([]);
   expect(down.muffled!.length).toBeGreaterThan(0);
@@ -83,11 +84,11 @@ test('Complexe : la ventilation de l’étage s’entend en dessous, assourdie ;
   expect(audibleZone(hum, storeyElevation(plan, 1), barriers, closed)!.direct.length).toBeGreaterThan(0);
 
   // What the inspector says of the storeys: the hum reaches the ground floor, the jingle the storey.
-  expect(storeyReach(plan, hum)).toEqual([{ storey: 0, label: 'Rez-de-chaussée', side: 'below', touches: true, ground: groundReach(9, 5.46) }]);
+  expect(storeyReach(plan, hum)).toEqual([{ storey: 0, label: 'Rez-de-chaussée', side: 'below', touches: true, ground: groundReach(9, drop) }]);
   const jingle = room.entities.find(entity => entity.id === 'accueil-jingle')!;
   expect(storeyReach(plan, jingle)[0]).toMatchObject({ storey: 1, side: 'above', touches: true });
   // A short reach stays on its storey: no floor setting to show.
-  expect(storeyReach(plan, { ...jingle, soundReach: 0.9 })[0]).toMatchObject({ touches: false, ground: 0 });
+  expect(storeyReach(plan, { ...jingle, soundReach: 0.4 })[0]).toMatchObject({ touches: false, ground: 0 });
   expect(storeyReach(plan, { ...jingle, soundReach: undefined })[0]).toMatchObject({ touches: true, ground: Infinity });
   expect(storeyReach(undefined, jingle)).toEqual([]);
   expect(groundReach(5, 3)).toBe(4);
@@ -106,9 +107,8 @@ test('Plan des sons : les meubles et objets d’un étage en rectangles, les hau
   expect(ground.length + storey.length).toBe(solids.length);
   expect(ground.some(item => item.tall)).toBe(true);
   expect(ground.some(item => !item.tall)).toBe(true);
-  // The servers of the Salle serveurs stand on its raised floor, on the ground floor all the same.
   const crate = room.entities.find(entity => entity.id === 'caisse')!;
-  expect(ground).toContainEqual({ x: crate.position[0], z: crate.position[2], width: crate.size[0], depth: crate.size[2], tall: false });
+  expect(ground).toContainEqual({ x: crate.position[0], z: crate.position[2], width: crate.size[0], depth: crate.size[2], angle: 0, color: crate.color, tall: false });
 
   // The plan draws one rectangle per object, turned by its angle.
   const calls: string[] = [];
@@ -124,7 +124,7 @@ test('Plan des sons : les meubles et objets d’un étage en rectangles, les hau
   drawPlan(context, size, view, storeyPlan(plan, 0), { step: 1 });
   const without = calls.length;
   calls.length = 0;
-  drawPlan(context, size, view, storeyPlan(plan, 0), { step: 1, objects: [{ x: 1, z: 2, width: 2, depth: 1, angle: 90, tall: true }] });
+  drawPlan(context, size, view, storeyPlan(plan, 0), { step: 1, objects: [{ x: 1, z: 2, width: 2, depth: 1, angle: 90, color: '#8899aa', tall: true }] });
   expect(calls.length).toBeGreaterThan(without);
   expect(calls).toContain('translate(210.0,170.0)');
   expect(calls).toContain(`rotate(${(-Math.PI / 2).toFixed(1)})`);

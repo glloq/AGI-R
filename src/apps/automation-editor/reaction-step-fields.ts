@@ -12,6 +12,7 @@ import type { Room } from '../../content/room';
 import type { Step } from '../../content/reactions';
 import type { IconName } from '../icons';
 import { button, el, numberField, select } from './reaction-dom';
+import { ziaFields } from './zia-step-fields';
 
 /**
  * The actions « Mouvement », « Caméra » and « R-01 » of a reaction card (docs/46 § 6.4, § 6.8):
@@ -351,6 +352,7 @@ export function motionFields(context: FieldsContext, step: Step): { inline: (Nod
     case 'shot': return shotFields(context, step);
     case 'camera-back': return { inline, below };
     case 'robot': return robotFields(context, step);
+    case 'zia': case 'zia-network': return ziaFields(context, step);
     case 'say': {
       inline.push(select(`${key}.style`, [['', 'en sous-titre'], ['title', 'en titre au centre'], ['note', 'en note']], step.style ?? '', value => {
         const rest = omit(step, 'style');

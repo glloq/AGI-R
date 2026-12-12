@@ -48,13 +48,13 @@ test('Sons : un haut-parleur d’ambiance devient « continu » dès que sa réa
 
 test('Sons : une source est « réglée » dès qu’un son, un volume, une portée ou une transmission est posé', () => {
   const room = complexeRoom();
-  const plain = room.entities.find(entity => entity.id === 'interrupteur-couloir')!;
+  const plain = room.entities.find(entity => entity.id === 'bouton-rouge')!;
   expect(soundTuned(plain)).toBe(false);
   expect(soundTuned({ ...plain, soundGain: 0.5 })).toBe(true);
   expect(soundTuned({ ...plain, soundReach: 4 })).toBe(true);
   expect(soundTuned({ ...plain, soundCues: { click: 'silent' } })).toBe(true);
   expect(soundTuned({ ...plain, soundTransmission: { wall: 0, openDoor: 1 } })).toBe(true);
-  expect(room.entities.filter(soundTuned).map(entity => entity.id).sort()).toEqual(['accueil-jingle', 'plan-door-porte-sas', 'zia-haut-parleur', 'zia-ventilation']);
+  expect(room.entities.filter(soundTuned).map(entity => entity.id).sort()).toEqual(['accueil-jingle', 'zia-haut-parleur', 'zia-ventilation']);
 });
 
 test('Sons : chaque son d’une source a son usage, dit par le moment où il joue (SO-U3)', () => {
@@ -63,9 +63,10 @@ test('Sons : chaque son d’une source a son usage, dit par le moment où il jou
     const entity = room.entities.find(item => item.id === id)!;
     return cuesOf(entity).map(cue => usageOf(entity, cue));
   };
-  expect(usages('plan-door-porte-sas')).toEqual(['À l’ouverture', 'À la fermeture']);
-  expect(usages('interrupteur-couloir')).toEqual(['À chaque manœuvre']);
-  expect(usages('zia-ascenseur')).toEqual(['À chaque déplacement']);
+  expect(usages('plan-door-porte-rouge')).toEqual(['À l’ouverture', 'À la fermeture']);
+  expect(usages('bouton-rouge')).toEqual(['À chaque manœuvre']);
+  expect(usages('plaque-rouge')).toEqual(['À l’appui (choc)']);
+  expect(usages('terminal')).toEqual(['À la validation']);
   // A speaker: before ZIA's announcement, or at each play of an ambience.
   expect(usages('zia-haut-parleur')).toEqual(['Avant l’annonce']);
   expect(usages('zia-ventilation')).toEqual(['À chaque lecture de l’ambiance']);

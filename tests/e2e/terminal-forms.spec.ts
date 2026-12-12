@@ -11,7 +11,7 @@ test('page « Terminaux » : commande, condition, effet, scénario et graphe par
   await openTestRoom(page, fixtureRoom('salles/terminals'), { start: 'sandbox' });
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   const dock = page.locator('[data-term-dock]');
-  const panel = page.locator('[data-term-panel]');
+  const panel = page.locator('[data-term-panel], [data-term-settings]');
   const message = page.locator('[data-term-message]');
   const tab = (name: string) => dock.locator(`[data-term-tab="${name}"]`);
   /** A section of the page; those of « Avancé » once it is unfolded. */

@@ -6,6 +6,7 @@ import { artworkIds, faces, frameStyles, IMAGE_ID, isPictureId, POSTER_ID, isSur
 import { bundledImage } from './image-library';
 import { faceIds } from './console-faces';
 import { isZiaScreenModel, ziaTints } from './zia-screens';
+import { ziaRepliesSchema } from './zia';
 import { capabilityIds, capabilitySourcesSchema, capabilityStartSchema, IDLE_DELAY } from './level-settings';
 import { robotModesSchema } from './robot-modes';
 import { engineSettingsSchema } from './engine-settings';
@@ -242,6 +243,12 @@ const mechanisms = z.discriminatedUnion('type', [
     type: z.literal('capsule'), start: flag(false), opening: z._default(z.enum(['facade', 'full']), 'full'),
     openSeconds: z._default(num(0.5, 5), 1.6), reserve: z._default(num(0, 1000000), 100000),
     rechargeSeconds: z._default(num(1, 9.9), 8), light: flag(true),
+    /**
+     * CX-2 (greg, réponse 500): out of a start capsule that opens only at the front, R-01 stands up
+     * again into the level's start mode when it unfolds (the tall tank). `false`: it stays folded
+     * (compact), seen through its eyes. Absent = true.
+     */
+    standUp: z.optional(z.boolean()),
   }),
   /**
    * Hidden teleport (v64, docs/57 § 2.3): R-01 crossing the box's middle plane across `axis`, going
@@ -275,6 +282,9 @@ const mechanisms = z.discriminatedUnion('type', [
     type: z.literal('security-camera'), range: z._default(num(0.5, 20), 4), halfAngle: z._default(num(0.05, 1.2), 0.35),
     yaw: z._default(num(-1.6, 1.6), 0), pitch: z._default(num(0, 1.4), 0.5), sweep: z._default(num(0, 3), 0.8), period: z._default(num(1, 120), 8),
     track: flag(true), cone: flag(true),
+    // Lot CM-1 (greg 2026-12-12), optional, no schema bump: how far up and down from `pitch` the head
+    // may turn while it follows R-01 (absent: anywhere from level to 80°), and the colour of its cone.
+    tilt: z.optional(num(0, 1.4)), coneColor: z.optional(z.enum(['red', 'amber', 'green', 'blue', 'white'])),
   }),
   /**
    * Printer (v29, docs/engine/29): when its input turns on, it prints `sheet`, a marking of the room
@@ -781,6 +791,11 @@ export const floorPlanSchema = z.strictObject({
      */
     skirting: z.optional(z.enum(['painted', 'wood', 'cove'])),
     /**
+     * Quality of ZIA's network in the room (lot Z-4, docs/72 § 7, optional field: no new version):
+     * 3 good, 2 medium, 1 weak, 0 none. Absent: good. The logic may set it everywhere for a while.
+     */
+    ziaNetwork: z.optional(z.int().check(z.gte(0), z.lte(3))),
+    /**
      * Ceiling lighting of the room by preset (lot MS-3, optional field: no new version, docs/78), in place of `lights`:
      * `none`, ceiling fittings (`ceiling`), hanging lamps (`pendant`) or the whole ceiling as a
      * LED panel (`glow`: no lamp, the ceiling glows and the room's ambience rises a notch).
@@ -1152,6 +1167,13 @@ export const roomDocumentSchema = z.strictObject({
     perMetre: z._default(num(0, 1000), 1), perRadian: z._default(num(0, 1000), 0.2),
     lampPerSecond: z._default(num(0, 1000), 0.02), perAction: z._default(num(0, 1000), 2),
     idlePerSecond: z._default(num(0, 1000), 0),
+    /**
+     * Share of every cost while R-01 is folded (« Tank compact », greg 2026-12-12): absent, half
+     * (`COMPACT_BATTERY_FACTOR`). Optional field: older levels stay valid and get the half too.
+     */
+    compactFactor: z.optional(num(0, 1)),
+    /** Charge at the start, in percent of `capacity`; absent: full. A level can start weak. */
+    startPercent: z.optional(num(1, 100)),
   })),
   entities: z.array(z.strictObject({
     id,
@@ -1247,6 +1269,18 @@ export const roomDocumentSchema = z.strictObject({
      * in one of three tints; by default her eyes follow the robot and she reacts when it comes near.
      */
     zia: z.optional(z.strictObject({ tint: z._default(z.enum(ziaTints), 'green'), gaze: flag(true), react: flag(true) })),
+    /**
+     * Lot EC-1 (greg 2026-12-12), optional, no schema bump: what a flat screen of the kit shows by
+     * itself — a still image, a few images in turn every `seconds` (a short video), or nothing
+     * (off). Absent: ZIA's face when `zia` is set, else the kit's own glass. `colour: false` shows
+     * the images in the screen's phosphor tint.
+     */
+    screen: z.optional(z.strictObject({
+      show: z.enum(['image', 'slides', 'off']),
+      images: z.optional(z.array(z.enum(artworkIds)).check(z.minLength(1), z.maxLength(8))),
+      seconds: z.optional(num(0.5, 30)),
+      colour: z.optional(z.boolean()),
+    })),
     /**
      * Imported model drawn instead of the kit (v19, docs/37): the id of a model stored with the
      * importer. Visual only; when it is missing, the kit visual (`model`) is drawn.
@@ -1379,6 +1413,8 @@ export const roomDocumentSchema = z.strictObject({
   terminals: z.optional(terminalsSchema),
   /** Their test scenarios (v36): Lab data, removed from a level exported for the game. */
   terminalScenarios: z.optional(terminalScenariosSchema),
+  /** ZIA's typical replies written by the author (Z-10, docs/72 § 7): optional, no schema bump. */
+  ziaReplies: z.optional(ziaRepliesSchema),
   /**
    * Palette of the level fixed by its author (v52, docs/53 § 7.5 bis): the colours its objects
    * should share, offered first in the Meshs atelier's « Peinture ». Absent: the palette is
@@ -1473,6 +1509,8 @@ export const roomDocumentSchema = z.strictObject({
   // ZIA shows only on a screen of the kit (v86).
   room.entities.forEach((entity, index) => {
     if (entity.zia && !isZiaScreenModel(entity.model)) context.addIssue({ code: 'custom', path: ['entities', index, 'zia'], message: 'ZIA ne s’affiche que sur un écran du kit (moniteur, télé, écran mural…).' });
+    if (entity.screen && !isZiaScreenModel(entity.model)) context.addIssue({ code: 'custom', path: ['entities', index, 'screen'], message: 'Seul un écran plat du kit montre une image (moniteur, télé, grand écran…).' });
+    if (entity.screen && entity.screen.show !== 'off' && !entity.screen.images?.length) context.addIssue({ code: 'custom', path: ['entities', index, 'screen', 'images'], message: 'Choisissez au moins une image pour cet écran.' });
   });
   // Backstage: pure logic only, and nothing the robot could bump into.
   room.entities.forEach((entity, index) => {
