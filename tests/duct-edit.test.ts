@@ -48,7 +48,7 @@ describe('conduits réglés dans la vue (lot CD-1, docs/81)', () => {
   });
 
   it('types prêts : simple, puis trappe, croisement, montée, cul-de-sac (CD-2, réponse 383)', () => {
-    expect(DUCT_PRESETS.filter(item => item.ready).map(item => item.id)).toEqual(['simple', 'hatch', 'cross', 'climb', 'dead-end']);
+    expect(DUCT_PRESETS.filter(item => item.ready).map(item => item.id)).toEqual(['simple', 'hatch', 'cross', 'climb', 'fall', 'teleport', 'dead-end']);
     expect(DUCT_PRESETS.map(item => item.id)).toEqual(['simple', 'hatch', 'auto', 'locked', 'cross', 'climb', 'fall', 'teleport', 'dead-end']);
   });
 
@@ -56,5 +56,15 @@ describe('conduits réglés dans la vue (lot CD-1, docs/81)', () => {
     const complexPlan = floorPlanSchema.parse(complexePlan());
     expect(complexPlan.ducts.length).toBeGreaterThan(0);
     for (const item of complexPlan.ducts) expect(ductHandles(complexPlan, item)).toHaveLength(item.points.length);
+  });
+});
+
+describe('trou posé d’un clic sur un conduit (lot CD-2b)', () => {
+  it('trouve le côté et la distance depuis son début', async () => {
+    const { sideAt } = await import('../src/content/duct-edit');
+    const points = [[-2, 0], [1, 0], [1, 1.5]] as const;
+    expect(sideAt(points, [-1, 0.1])).toEqual({ side: 0, at: 1 });
+    expect(sideAt(points, [1.2, 1])).toEqual({ side: 1, at: 1 });
+    expect(sideAt(points, [0, 1])).toBeUndefined();
   });
 });

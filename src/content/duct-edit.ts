@@ -101,3 +101,23 @@ export function ductOutline(points: readonly Point[], levels: readonly number[],
   }
   return guides;
 }
+
+/**
+ * The side of a duct a point of the plan falls on, and how far along it from its start (lot CD-2b:
+ * a hole clicked in the view). Within `reach` across the side; undefined when off every side.
+ */
+export function sideAt(points: readonly Point[], at: Point, reach = DUCT.width / 2 + DUCT.shell): { side: number; at: number } | undefined {
+  let best: { side: number; at: number; off: number } | undefined;
+  for (let side = 0; side < points.length - 1; side++) {
+    const a = points[side]!;
+    const b = points[side + 1]!;
+    const alongX = Math.abs(a[1] - b[1]) < EPS;
+    const [start, end, across, line] = alongX ? [a[0], b[0], at[1], a[1]] : [a[1], b[1], at[0], a[0]];
+    const value = alongX ? at[0] : at[1];
+    if (value < Math.min(start, end) - EPS || value > Math.max(start, end) + EPS) continue;
+    const off = Math.abs(across - line);
+    if (off > reach || (best && off >= best.off)) continue;
+    best = { side, at: round(Math.abs(value - start)), off };
+  }
+  return best && { side: best.side, at: best.at };
+}
