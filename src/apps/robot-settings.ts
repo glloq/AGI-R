@@ -1,8 +1,8 @@
 import './robot-settings.css';
 import { capabilityHudState, capabilityHudStateLabels, capabilityKnownAtStart, capabilityIds, capabilityLabels, capabilityStatus, DEFAULT_CAPABILITY_SOURCES, IDLE_DELAY, type CapabilityId, type CapabilitySource, type CapabilityStart } from '../content/level-settings';
 import { capabilityCatalog, robotModeCatalog } from '../content/capability-catalog';
-import { allowedRobotModes, DEFAULT_ROBOT_MODE, robotModeIds, startRobotMode, type RobotModeId } from '../content/robot-modes';
-import { CAPSULE_REFERENCE, capsuleToWorld, type CapsuleMechanism } from '../content/capsule';
+import { allowedRobotModes, COMPACT_BATTERY_FACTOR, DEFAULT_ROBOT_MODE, robotModeIds, startRobotMode, type RobotModeId } from '../content/robot-modes';
+import { CAPSULE_BATTERY, CAPSULE_REFERENCE, capsuleToWorld, type CapsuleMechanism } from '../content/capsule';
 import { createPiece } from '../content/pieces';
 import type { Entity, Room } from '../content/room';
 import { capabilityGlyph, ensureCapabilitySprite } from './capability-sprite';
@@ -344,15 +344,22 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
     const battery = room.battery;
     const enabled = el('input', { type: 'checkbox', checked: Boolean(battery) });
     enabled.dataset.robotBattery = '';
+    const fallback = CAPSULE_BATTERY;
     const numbers = {
-      capacity: el('input', { type: 'number', min: '1', max: '100000', step: '1', value: String(battery?.capacity ?? 30) }),
-      perMetre: el('input', { type: 'number', min: '0', max: '1000', step: '0.1', value: String(battery?.perMetre ?? 1) }),
-      perRadian: el('input', { type: 'number', min: '0', max: '1000', step: '0.05', value: String(battery?.perRadian ?? 0.2) }),
-      lampPerSecond: el('input', { type: 'number', min: '0', max: '1000', step: '0.01', value: String(battery?.lampPerSecond ?? 0.02) }),
-      perAction: el('input', { type: 'number', min: '0', max: '1000', step: '0.5', value: String(battery?.perAction ?? 2) }),
-      idlePerSecond: el('input', { type: 'number', min: '0', max: '1000', step: '0.05', value: String(battery?.idlePerSecond ?? 0) }),
+      capacity: el('input', { type: 'number', min: '1', max: '100000', step: '1', value: String(battery?.capacity ?? fallback.capacity) }),
+      perMetre: el('input', { type: 'number', min: '0', max: '1000', step: '0.1', value: String(battery?.perMetre ?? fallback.perMetre) }),
+      perRadian: el('input', { type: 'number', min: '0', max: '1000', step: '0.05', value: String(battery?.perRadian ?? fallback.perRadian) }),
+      lampPerSecond: el('input', { type: 'number', min: '0', max: '1000', step: '0.01', value: String(battery?.lampPerSecond ?? fallback.lampPerSecond) }),
+      perAction: el('input', { type: 'number', min: '0', max: '1000', step: '0.5', value: String(battery?.perAction ?? fallback.perAction) }),
+      idlePerSecond: el('input', { type: 'number', min: '0', max: '1000', step: '0.05', value: String(battery?.idlePerSecond ?? fallback.idlePerSecond) }),
     };
-    for (const input of Object.values(numbers)) input.disabled = !battery;
+    // Optional (greg, 2026-12-12): the share spent folded in « Tank compact » (in %), the charge at the start.
+    const compact = el('input', { type: 'number', min: '0', max: '100', step: '5', value: String(Math.round((battery?.compactFactor ?? COMPACT_BATTERY_FACTOR) * 100)) });
+    const start = el('input', { type: 'number', min: '1', max: '100', step: '1', value: String(battery?.startPercent ?? 100) });
+    for (const [key, input] of Object.entries(numbers)) input.dataset.robotBatteryField = key;
+    compact.dataset.robotBatteryField = 'compactFactor';
+    start.dataset.robotBatteryField = 'startPercent';
+    for (const input of [...Object.values(numbers), compact, start]) input.disabled = !battery;
     const change = () => {
       const level = latest();
       if (!enabled.checked) {
@@ -361,19 +368,29 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
         return;
       }
       const read = Object.fromEntries(Object.entries(numbers).map(([key, input]) => [key, input.valueAsNumber])) as Record<keyof typeof numbers, number>;
-      if (Object.values(read).some(value => !Number.isFinite(value))) return;
-      commit({ ...level, battery: read });
+      const factor = compact.valueAsNumber / 100;
+      const percent = start.valueAsNumber;
+      if ([...Object.values(read), factor, percent].some(value => !Number.isFinite(value))) return;
+      // Defaults are written as nothing: older levels keep the same document.
+      const next: NonNullable<Room['battery']> = {
+        ...read,
+        ...(Math.abs(factor - COMPACT_BATTERY_FACTOR) > 1e-9 ? { compactFactor: Math.min(1, Math.max(0, factor)) } : {}),
+        ...(percent < 100 ? { startPercent: Math.min(100, Math.max(1, percent)) } : {}),
+      };
+      commit({ ...level, battery: next });
       if (!battery) host.refresh();
     };
     enabled.onchange = change;
-    for (const input of Object.values(numbers)) input.onchange = change;
-    const reach = battery && battery.perMetre > 0 ? `Autonomie : environ ${Math.round(battery.capacity / battery.perMetre)} m en ligne droite, sans action ni lampe.` : '';
+    for (const input of [...Object.values(numbers), compact, start]) input.onchange = change;
+    const reach = battery && battery.perMetre > 0 ? `Autonomie : environ ${Math.round(battery.capacity / battery.perMetre)} m en ligne droite (${Math.round(battery.capacity / battery.perMetre / ((battery.compactFactor ?? COMPACT_BATTERY_FACTOR) || 1))} m replié), sans action ni lampe.` : '';
     return group('battery', battery ? 'Batterie (limitée)' : 'Batterie',
       el('label', { className: 'inline' }, enabled, ' Exploration à batterie limitée'),
       el('div', { className: 'robot-numbers' },
-        field('Capacité', numbers.capacity), field('Par mètre parcouru', numbers.perMetre), field('Par radian tourné', numbers.perRadian),
-        field('Par seconde de lampe', numbers.lampPerSecond), field('Par action', numbers.perAction), field('Par seconde au repos', numbers.idlePerSecond)),
-      hint(`${reach ? `${reach} ` : ''}Lampe faible ×0,5, forte ×2,5. Batterie vide : l’essai s’arrête et la salle se recommence.`));
+        field('Capacité', numbers.capacity), field('Charge au départ (%)', start),
+        field('Par mètre parcouru', numbers.perMetre), field('Par radian tourné', numbers.perRadian),
+        field('Par seconde de lampe', numbers.lampPerSecond), field('Par action', numbers.perAction), field('Par seconde au repos', numbers.idlePerSecond),
+        field('Replié (tank compact) : % de la conso', compact)),
+      hint(`${reach ? `${reach} ` : ''}Lampe faible ×0,5, forte ×2,5. Replié en tank compact, R-01 ne paie que ce pourcentage de chaque coût (50 % par défaut). Batterie vide : écran noir « LOW BATTERY » et retour au démarrage pour relancer le niveau depuis zéro.`));
   }
 
   // ---- Réactions d'inactivité ----
