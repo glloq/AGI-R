@@ -66,8 +66,9 @@
 .level-robot-modes { display: grid; grid-template-columns: minmax(10rem, max-content) max-content max-content; gap: 6px 14px; align-items: center; margin-bottom: 8px; }
 .level-robot-mode { display: inline-flex; align-items: center; gap: 6px; }
 
-/* Neural Boot du jeu (lot NB) : réglages et aperçu plein écran, dans la couche du dialogue. */
+/* Neural Boot du jeu (lot NB) : réglages et aperçu plein écran (son propre dialogue modal). */
 .level-boot { display: grid; gap: 8px; max-width: 34rem; margin-top: 12px; }
 .level-boot h3 { margin: 0; }
-.level-boot-preview { position: fixed; inset: 0; z-index: 100; background: #000; }
+.level-boot-preview { width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #000; }
+.level-boot-preview-host { position: absolute; inset: 0; }
 .level-boot-preview-close { position: absolute; top: 8px; left: 8px; }

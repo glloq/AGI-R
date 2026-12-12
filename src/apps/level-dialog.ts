@@ -553,7 +553,7 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
           field('Ordre', mode),
           field('Messages (un par ligne, 12 au plus, 160 caractères chacun)', texts)),
         el('div', {}, el('h3', {}, 'Aperçu'), card, el('div', { className: 'level-inline' }, step, restart))),
-      el('div', { className: 'level-boot' }, ...neuralBootControls(screen.boot, boot => save({ ...screen, boot }), dialog)),
+      el('div', { className: 'level-boot' }, ...neuralBootControls(screen.boot, boot => save({ ...screen, boot }))),
     ];
   }
 
@@ -588,7 +588,12 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
 
   const unsubscribe = editor.onChange(() => { if (dialog.open) render(); });
   // Back in the panel after a change made outside it (undo in the view, selection…).
-  panel.addEventListener('focusout', () => queueMicrotask(() => { if (dialog.open && !panel.contains(document.activeElement)) render(); }));
+  // Not when the focus goes to another control of the panel (a button pressed right after a field):
+  // rebuilt between its mousedown and mouseup, the button would never get its click.
+  panel.addEventListener('focusout', event => {
+    if (event.relatedTarget instanceof Node && panel.contains(event.relatedTarget)) return;
+    queueMicrotask(() => { if (dialog.open && !panel.contains(document.activeElement)) render(); });
+  });
 
   return {
     /** Opens on a tab (the last one by default), at a light part for the ambience. */

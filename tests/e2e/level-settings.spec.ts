@@ -157,11 +157,11 @@ test('Réglages niveau, Chargement : couleurs et animation de la boule du Neural
   await dialog.locator('[data-boot-color="Boule"] input[type=color]').dispatchEvent('change');
   await dialog.getByLabel('Animation de la boule').selectOption('fireflies');
   await dialog.getByLabel('Rayons du cube ouvert').check();
-  // The preview is the game's own boot, full screen in the dialog; Échap closes it, not the dialog.
+  // The preview is the game's own boot, full screen over the settings; Échap closes it, not the settings.
   await dialog.getByRole('button', { name: 'Aperçu du Neural Boot' }).click();
-  const preview = dialog.locator('.level-boot-preview');
+  const preview = page.getByRole('dialog', { name: 'Aperçu du Neural Boot' });
   await expect(preview).toBeVisible();
-  await expect.poll(() => preview.evaluate(node => node.shadowRoot?.querySelector('canvas')?.width ?? 0)).toBeGreaterThan(100);
+  await expect.poll(() => preview.evaluate(node => node.querySelector('.level-boot-preview-host')?.shadowRoot?.querySelector('canvas')?.width ?? 0)).toBeGreaterThan(100);
   await page.keyboard.press('Escape');
   await expect(preview).toHaveCount(0);
   await expect(dialog).toBeVisible();

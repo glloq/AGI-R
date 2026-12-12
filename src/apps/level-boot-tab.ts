@@ -25,7 +25,7 @@ function colorControl(label: string, value: string | undefined, change: (next: s
  * the light and of the ball, the ball's animation, rays of the open cube, and a full-screen preview
  * with the very engine of the game. `save` receives the settings without their defaults.
  */
-export function neuralBootControls(settings: NeuralBootSettings | undefined, save: (next: NeuralBootSettings | undefined) => void, layer: HTMLElement): Node[] {
+export function neuralBootControls(settings: NeuralBootSettings | undefined, save: (next: NeuralBootSettings | undefined) => void): Node[] {
   const current: NeuralBootSettings = { ...settings };
   const commit = (patch: Partial<NeuralBootSettings>) => {
     const next: Record<string, unknown> = { ...current, ...patch };
@@ -39,7 +39,7 @@ export function neuralBootControls(settings: NeuralBootSettings | undefined, sav
   effect.onchange = () => commit({ effect: effect.value === 'sparks' ? undefined : effect.value as NeuralBootEffect });
   const rays = el('input', { type: 'checkbox', checked: current.rays === true });
   rays.onchange = () => commit({ rays: rays.checked || undefined });
-  const preview = button('Aperçu du Neural Boot', () => void previewBoot(layer, current));
+  const preview = button('Aperçu du Neural Boot', () => void previewBoot(current));
   preview.dataset.bootPreview = '';
   return [
     el('h3', {}, 'Neural Boot du jeu'),
@@ -53,41 +53,43 @@ export function neuralBootControls(settings: NeuralBootSettings | undefined, sav
 }
 
 /**
- * Full-screen preview, inside the dialog (its top layer): the game's boot with these settings. The
- * cube opens after 3 s, as a quick level would; entering it, Échap or « Fermer » ends the preview,
- * and the boot is freed like in the game.
+ * Full-screen preview, in a modal of its own over the settings (top layer): the game's boot with
+ * these settings. The cube opens after 3 s, as a quick level would; entering it, Échap or « Fermer
+ * l'aperçu » ends the preview, and the boot is freed like in the game.
  */
-async function previewBoot(layer: HTMLElement, settings: NeuralBootSettings) {
+async function previewBoot(settings: NeuralBootSettings) {
   const { mountNeuralBoot } = await import('../loading/neural-boot');
-  const host = el('div', { className: 'level-boot-preview' });
+  const layer = el('dialog', { className: 'level-boot-preview' });
+  layer.setAttribute('aria-label', 'Aperçu du Neural Boot');
+  const host = el('div', { className: 'level-boot-preview-host' });
   layer.append(host);
+  document.body.append(layer);
+  layer.showModal();
   const close = el('button', { type: 'button', className: 'level-boot-preview-close' }, 'Fermer l’aperçu');
   let timer = 0;
   const end = () => {
     window.clearTimeout(timer);
-    layer.removeEventListener('keydown', escape, true);
     boot?.fail();
-    host.remove();
+    if (layer.open) layer.close();
+    layer.remove();
   };
-  const escape = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape') return;
+  // Échap closes the preview only (its own modal), never the settings under it.
+  layer.addEventListener('cancel', event => {
     event.preventDefault();
-    event.stopPropagation();
     end();
-  };
+  });
   const boot = mountNeuralBoot(host, {
     title: 'Zindustries', levelTitle: 'Aperçu',
     ...(settings.light ? { lightColor: settings.light } : {}), ...(settings.orb ? { orbColor: settings.orb } : {}),
     ...(settings.effect ? { orbFx: settings.effect } : {}), ...(settings.rays ? { cubeRays: true } : {}),
   }, () => window.setTimeout(end, 0));
   if (!boot) {
-    host.remove();
+    end();
     return;
   }
   close.slot = 'over';
   close.onclick = end;
   host.append(close);
-  layer.addEventListener('keydown', escape, true);
   boot.step('Aperçu du Lab : rien n’est chargé', 0.5);
   timer = window.setTimeout(() => boot.ready(), 3000);
 }
