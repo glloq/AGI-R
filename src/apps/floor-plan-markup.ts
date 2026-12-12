@@ -140,6 +140,7 @@ export const floorPlanMarkup = `
       <div class="floor-plan-storeys" role="group" aria-label="Étages" data-plan-storeys></div>
       <output data-plan-summary></output>
       <div class="floor-plan-view" role="group" aria-label="Vue du plan">
+        <label class="floor-plan-ducts-shown" title="Montrer les conduits sur le plan ; masqués, ils se règlent dans la vue 3D (Outils › Conduits)"><input type="checkbox" data-plan-show-ducts checked> Conduits</label>
         <label title="Pas de la grille où se posent les points">Grille <select data-plan-grid><option value="0.5">50 cm</option><option value="0.25">25 cm</option><option value="1">1 m</option><option value="0.1">10 cm</option></select></label>
         <button type="button" class="icon-button has-icon" data-plan-zoom="out" aria-label="Dézoomer" title="Dézoomer (molette)">${icon('zoomOut')}</button>
         <button type="button" class="icon-button has-icon" data-plan-zoom="in" aria-label="Zoomer" title="Zoomer (molette)">${icon('zoomIn')}</button>

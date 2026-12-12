@@ -81,7 +81,9 @@ test('Complexe : replié, R-01 passe de l’accueil à la réserve noire par le 
   if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/complexe-duct-in.png` });
   // Clear of the duct's end (x 1.3) before turning north: the folded body must not brush its corner.
   await goTo(page, 2, 4.55);
-  await goTo(page, 2, 3.6);
+  // North into the storeroom's own duct, whose middle line is x 2.2: the waypoint on it (at x 2 the
+  // duct's wall kept R-01 0.34 m away, one run in two).
+  await goTo(page, 2.2, 3.6);
   const here = await robotPosition(page);
   expect(here.x > 0 && here.z < 5, `dans la réserve (${here.x}, ${here.z})`).toBe(true);
   if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/complexe-duct-out.png` });

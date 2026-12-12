@@ -57,8 +57,8 @@ describe('Complexe (EX-1)', () => {
     const room = complexeRoom();
     const posters = room.entities.filter(entity => entity.id.startsWith('affiche-'));
     // La moitié des 103 qui faisaient ramer la Qualité à 30 FPS ; chacune une affiche AGI-R différente.
-    expect(posters).toHaveLength(43);
-    expect(new Set(posters.map(entity => entity.mechanism?.type === 'decal' && entity.mechanism.texture)).size).toBe(43);
+    expect(posters).toHaveLength(51);
+    expect(new Set(posters.map(entity => entity.mechanism?.type === 'decal' && entity.mechanism.texture)).size).toBe(51);
     expect(posters.every(entity => entity.mechanism?.type === 'decal' && entity.mechanism.texture?.startsWith('img-poster-'))).toBe(true);
     expect(room.entities.length).toBeLessThanOrEqual(ROOM_LIMITS.entities - 8);
     for (const id of ['accueil', 'couloir', 'serveurs', 'chaufferie', 'reserve', 'sas']) expect(posters.some(entity => entity.id.startsWith(`affiche-${id}-`))).toBe(true);
@@ -161,10 +161,11 @@ describe('Complexe, carte crash test (étages, conduits, ZIA, tracés)', () => {
     // Stairs for the humanoid, and a stairwell of the tank (ES-3) on moving belts (ES-5).
     expect(plan.stairs.map(stairs => stairs.steps ?? 'robot')).toEqual(['human', 'switchback']);
     expect(room.entities.some(entity => entity.id.startsWith('plan-stairs'))).toBe(true);
-    // Finished (answers 283-286), but left open on both sides on purpose: each railing or handrail
-    // is a form drawn on its own (not merged with the decor), and the corridor, which sees the
-    // hall, is at its « PC modeste » budget (102 % with them, measured 2026-12-11).
-    expect(room.entities.some(entity => /^plan-stairs-escalier-(rambarde|main-courante|mur)-/.test(entity.id))).toBe(false);
+    // Finished (answers 283-286): a railing over the void on its south side, its north side left
+    // open. Each railing or handrail is a form drawn on its own, and Complexe keeps room under its
+    // object limits (2026-12-12): one railing only.
+    expect(room.entities.some(entity => entity.id === 'plan-stairs-escalier-rambarde-droite')).toBe(true);
+    expect(room.entities.some(entity => /^plan-stairs-escalier-(rambarde-gauche|main-courante|mur)-?/.test(entity.id))).toBe(false);
     expect(storeyFall(plan, plan.portals.find(portal => portal.id === 'chute-reserve')!)).toBeDefined();
     expect(room.entities.some(entity => entity.id === 'plan-fall-chute-reserve')).toBe(true);
     expect(room.entities.some(entity => entity.id === 'plan-portal-monte-zia')).toBe(true);
@@ -401,8 +402,8 @@ describe('Complexe, carte crash test (étages, conduits, ZIA, tracés)', () => {
     // The dark room's door opens by itself (answer 320 of greg: 150 elements a storey), the green one is an arch.
     expect(plan.doors.find(door => door.id === 'porte-sombre')).toMatchObject({ x: -9, kind: 'sliding', auto: true });
     expect(plan.doors.find(door => door.id === 'passage-verte')).toMatchObject({ x: -9, kind: 'arch' });
-    // A green lamp in the green room, none in the dark one.
-    const lamps = room.entities.filter(entity => entity.id.startsWith('plan-lamp-'));
+    // Green lamps in the green room (hanging shades of its preset, MS-3), none in the dark one.
+    const lamps = room.entities.filter(entity => /^plan-(lamp|light)-/.test(entity.id));
     expect(lamps.find(entity => entity.position[0] < -9 && entity.position[2] > 0.5)?.color).toBe('#5dff8a');
     expect(lamps.some(entity => entity.position[0] < -9 && entity.position[2] < 0.5)).toBe(false);
     // Every duct of the ground storey without light; the tank's stairwell on belts that start as R-01 comes near.

@@ -19,6 +19,7 @@ import { drawPlan } from './plan/render';
 import { fitView, panBy, toGround, zoomAt, type PlanView } from './plan/view';
 import { el } from './dom';
 import { surfacePresetPicker } from './surface-preset-picker';
+import { ceilingLightsPanel } from './ceiling-lights-panel';
 
 type PlanRoom = FloorPlan['rooms'][number];
 type Side = 'floor' | 'ceiling' | 'walls';
@@ -46,6 +47,8 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   build(plan: FloorPlan, id: string, title: string): Room;
   /** Opens the ambient light of the level (the tree's « Lumière globale »), the plan closed. */
   openAmbience?(): void;
+  /** Opens a duct in the 3D view's « Conduits » tool (lot CD-2, réponse 387), the plan closed. */
+  editDuct3d?(id: string): void;
 }) {
   const dialog = host.querySelector<HTMLDialogElement>('[data-floor-plan]')!;
   const q = <T extends Element>(selector: string) => dialog.querySelector<T>(selector)!;
@@ -53,6 +56,21 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   const ctx = canvas.getContext('2d')!;
   const context = q<HTMLElement>('[data-plan-context]');
   const grid = q<HTMLSelectElement>('[data-plan-grid]');
+  /**
+   * Ducts shown on the plan (lot CD-2, réponse 380 de greg : le plan sera vite surchargé) ; hidden,
+   * they are not drawn nor picked, and are set in the 3D view. Kept in this browser; the duct tool shows them again.
+   */
+  const ductsBox = q<HTMLInputElement>('[data-plan-show-ducts]');
+  const DUCTS_SHOWN_KEY = 'agi-r-plan-ducts-shown';
+  ductsBox.checked = (() => { try { return localStorage.getItem(DUCTS_SHOWN_KEY) !== 'off'; } catch { return true; } })();
+  const ductsShown = () => ductsBox.checked;
+  const showDucts = (on: boolean) => {
+    ductsBox.checked = on;
+    try { localStorage.setItem(DUCTS_SHOWN_KEY, on ? 'on' : 'off'); } catch { /* private mode */ }
+    if (!on && (selection?.kind === 'duct' || selection?.kind === 'portal')) selection = undefined;
+    refresh();
+  };
+  ductsBox.onchange = () => showDucts(ductsBox.checked);
   const height = q<HTMLInputElement>('[data-plan-height]');
   const wall = q<HTMLInputElement>('[data-plan-wall]');
   const problems = q<HTMLUListElement>('[data-plan-problems]');
@@ -231,12 +249,14 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   }
   /** The duct under a point of the plan, a few pixels around it. */
   function ductAt(x: number, z: number) {
+    if (!ductsShown()) return undefined;
     const reach = metres(6);
     return plan.ducts.find(item => ductFootprint(item).some(box =>
       x >= box.x - reach && x <= box.x + box.width + reach && z >= box.z - reach && z <= box.z + box.depth + reach));
   }
   /** The teleport arrow under a point: its line within a few pixels. */
   function portalAt(x: number, z: number) {
+    if (!ductsShown()) return undefined;
     const reach = metres(7);
     return plan.portals.find(item => {
       const line = portalArrow(plan.ducts, item);
@@ -250,7 +270,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
 
   /** Marks of the links to other storeys (PL-6b, PL-6c; greg's answer 121) on the storey shown. */
   function storeyLinks() {
-    if (storeyCount(whole) < 2) return [];
+    if (storeyCount(whole) < 2 || !ductsShown()) return [];
     const all = full();
     const byId = new Map(all.ducts.map(item => [item.id, item] as const));
     const links: { at: readonly [number, number]; text: string; hole?: { x: number; z: number; width: number; depth: number } }[] = [];
@@ -272,7 +292,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
 
   function draw() {
     // The routes of the level (cables, pipes, paint) are drawn on the ground storey only.
-    drawPlan(ctx, size(), view, plan, { step: step(), below: storey ? storeyPlan(whole, storey - 1) : undefined, selection, routes: storey ? [] : routes, stroke: stroke?.result, from: stroke?.from, to: stroke?.to, pillar: pillarHover, lamp: lampHover, lights: lampsShown(), portalDrag: linkOverlay(), storeyLinks: storeyLinks(), ...pathOverlay() });
+    drawPlan(ctx, size(), view, ductsShown() ? plan : { ...plan, ducts: [], portals: [] }, { step: step(), below: storey ? storeyPlan(whole, storey - 1) : undefined, selection, routes: storey ? [] : routes, stroke: stroke?.result, from: stroke?.from, to: stroke?.to, pillar: pillarHover, lamp: lampHover, lights: lampsShown(), portalDrag: linkOverlay(), storeyLinks: storeyLinks(), ...pathOverlay() });
     hint.textContent = path
       ? pathKind(path) === 'duct'
         ? `Conduit : ${path.length} point(s). Cliquez le point suivant ; Entrée ou un double-clic valide le conduit ; Échap retire le dernier point.`
@@ -307,6 +327,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     canvas.dataset.planStairs = String(plan.stairs.length);
     canvas.dataset.planPartitions = String(plan.partitions.length);
     canvas.dataset.planDucts = String(plan.ducts.length);
+    canvas.dataset.planDuctsShown = String(ductsShown());
     canvas.dataset.planPortals = plan.portals.map(item => `${item.from}${item.fromEnd !== undefined ? `#${item.fromEnd}` : ''}>${item.to}${item.both ? '<' : ''}`).join(',');
     canvas.dataset.planLamps = String(plan.lamps.length);
     canvas.dataset.planLights = String(lights);
@@ -364,6 +385,8 @@ export function mountFloorPlan(host: HTMLElement, actions: {
 
   function setMode(next: Tool) {
     mode = next;
+    // The duct tool shows the ducts again (they were hidden to lighten the plan).
+    if (next === 'duct' && !ductsShown()) showDucts(true);
     pendingLink = undefined;
     stroke = undefined;
     path = undefined;
@@ -1106,8 +1129,8 @@ export function mountFloorPlan(host: HTMLElement, actions: {
         card.onclick = () => change(applyRoomTheme(plan, chosenRoom.id, id));
         theme.append(card);
       }
-      const lit = checkbox('Lumières', Boolean(chosenRoom.lights), 'planRoomLights', value => updateRoom(item => ({ ...item, lights: value })),
-        'Lumières au plafond dans le style du thème, une pour 9 m² environ');
+      // The ceiling lamps by preset (MS-3, docs/78): kind, lamp, automatic layout.
+      const lit = ceilingLightsPanel(plan, chosenRoom, patch => updateRoom(item => ({ ...item, ...patch })));
       // Light mode of the room (EX-1): its lamps and the colour of its ambience.
       const mode = el('select', { ariaLabel: 'Éclairage de la pièce', title: 'Couleur et force de la lumière dans la pièce : ses lampes et son ambiance' });
       mode.dataset.planRoomLight = '';
@@ -1505,6 +1528,21 @@ export function mountFloorPlan(host: HTMLElement, actions: {
         pointGroup, group('Taille et pose', el('label', {}, 'Hauteur intérieure (cm)', tall), el('label', {}, 'Posé à', laid), heights),
         group('Habillage', el('label', {}, 'Matière', dress), glow),
         group('Bouts', ...hatches, caps, ...upstairs), group('Téléportations', ...jumps), group('Ventilateurs', fans), group('Ouvertures (haut, bas)', holes), deleting('Supprimer le conduit'));
+      // Lot CD-2 (réponse 387): the same duct in the 3D view, where its points are moved where they are seen.
+      if (actions.editDuct3d) {
+        const in3d = el('button', { type: 'button', className: 'plan-duct-3d', textContent: 'Éditer en 3D ›', title: 'Ferme le plan et ouvre ce conduit dans la vue 3D (Outils › Conduits) : ses points s’y glissent là où on les voit' });
+        in3d.setAttribute('data-plan-duct-3d', '');
+        in3d.onclick = () => {
+          const id = tunnel.id;
+          // What the plan changed is applied first (the duct must exist in the room), never for nothing.
+          const before = actions.current()?.floorPlan;
+          const same = before !== undefined && JSON.stringify(floorPlanSchema.parse(before)) === JSON.stringify(full());
+          if (!same && !actions.apply(full())) return;
+          dialog.close();
+          actions.editDuct3d!(full().ducts.some(item => item.id === id) ? id : tunnel.id);
+        };
+        context.insertBefore(in3d, context.children[1] ?? null);
+      }
       // The button takes the whole duct, even with one of its points chosen (Suppr takes the point).
       trash.onclick = () => {
         selection = { kind: 'duct', id: tunnel.id };
@@ -1805,6 +1843,8 @@ export function mountFloorPlan(host: HTMLElement, actions: {
           plan = storeyPlan(whole, storey);
           renderStoreys();
         }
+        // A duct or teleport asked for (« Voir dans le plan 2D »): the ducts shown again.
+        if ((focus.kind === 'duct' || focus.kind === 'portal') && !ductsShown()) showDucts(true);
         selection = focus.kind === 'wall' ? { kind: 'wall', run: focus.run } : { kind: focus.kind, id: focus.id };
         setMode('hand');
       }

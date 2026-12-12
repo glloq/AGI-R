@@ -30,7 +30,7 @@ export const SLAB = 0.15;
 export const EXTERIOR: Finish = { material: 'concrete', tint: '#8a9399' };
 /**
  * Structure entities a storey of a plan may generate (greg, answer 320 of 2026-12-11: 110 → 150,
- * the room's limit having grown from 250 to 280 entities); the content fits in what is left.
+ * the room's limit having grown from 250 to 280 entities, 500 since 2026-12-12); the content fits in what is left.
  */
 export const MAX_STRUCTURE = 150;
 
@@ -884,7 +884,10 @@ function storeyFloorEntities(plan: FloorPlan, roofHoles: Readonly<Record<string,
       entities.push(...roomFloor(plan, room, item, floorId(room.id, index), `Sol · ${room.label}${part}`), {
         id: index ? `plan-ceiling-${room.id}-p${index + 1}` : `plan-ceiling-${room.id}`, label: `Plafond · ${room.label}${part}`, structure: 'ceiling', solid: true, castShadow: false,
         position: [centre[0], round(roomHeight(plan, room) + SLAB / 2), centre[2]], size: [item.width, SLAB, item.depth],
-        color: colourOf(room.ceiling, '#c9ccc8'), surface: finishOf(room.ceiling),
+        color: colourOf(room.ceiling, '#c9ccc8'), surface: roomGlows(room)
+          // The whole ceiling as a LED panel (MS-3): its underside a grid of glowing tiles.
+          ? { ...finishOf(room.ceiling), faces: { bottom: { material: 'ceiling-tiles', tint: '#ffffff', emission: GLOW_EMISSION } } }
+          : finishOf(room.ceiling),
       } as Entity);
     });
   }
@@ -1063,6 +1066,9 @@ const APPROACH = 0.9;
 
 
 
+/** Emission of a glowing ceiling's tiles (MS-3, « plafond lumineux »). */
+export const GLOW_EMISSION = 1.1;
+
 /** Floor area each generated light covers (m²). */
 const AREA_PER_LIGHT = 9;
 type PlanLampData = FloorPlan['lamps'][number];
@@ -1093,25 +1099,79 @@ export interface PlanLamp {
   readonly own?: string;
 }
 
-/** Every lamp of the plan: the generated grids of the rooms whose `lights` are on, then the placed ones. */
+/** Whether a room lights its ceiling with generated lamps: its `fixtures` (MS-3), else `lights`. */
+export function roomHasLamps(room: PlanRoom) {
+  if (room.light && ROOM_LIGHT_MODES[room.light].dark) return false;
+  return room.fixtures ? room.fixtures.kind === 'ceiling' || room.fixtures.kind === 'pendant' : Boolean(room.lights);
+}
+
+/** Whether the whole ceiling of a room is its light (MS-3, « plafond lumineux »). */
+export function roomGlows(room: Pick<PlanRoom, 'fixtures' | 'light'>) {
+  return room.fixtures?.kind === 'glow' && !(room.light && ROOM_LIGHT_MODES[room.light].dark);
+}
+
+/** The look of a room's generated lamps: its preset's, else its light mode's or theme's (of the preset's kind). */
+export function fixtureLook(room: PlanRoom): LampLook {
+  const own = roomLamp(room);
+  const kind = room.fixtures?.kind;
+  if (room.fixtures?.look) return room.fixtures.look;
+  if (kind === 'pendant') return LAMP_LOOK_SPECS[own].pendant ? own : 'cone';
+  if (kind === 'ceiling') return LAMP_LOOK_SPECS[own].pendant ? 'ceiling' : own;
+  return own;
+}
+
+/**
+ * The places of a room's generated lamps in one of its rectangles (MS-3): as many as its area over
+ * `density` (9 m² by default, 6 at most), in a grid of cells as square as the rectangle allows,
+ * one line along its length, or two rows along its long walls; `margin` puts the outer lamps at
+ * that distance from the walls (absent: centred in equal cells, as before).
+ */
+function lampPlaces(item: { x: number; z: number; width: number; depth: number }, fixtures: PlanRoom['fixtures']) {
+  const wanted = Math.max(1, Math.min(6, Math.round(item.width * item.depth / (fixtures?.density ?? AREA_PER_LIGHT))));
+  const alongX = item.width >= item.depth;
+  const layout = fixtures?.layout ?? 'grid';
+  let columns: number;
+  let rows: number;
+  if (layout === 'line') [columns, rows] = alongX ? [wanted, 1] : [1, wanted];
+  else if (layout === 'edges') {
+    const per = Math.max(1, Math.min(3, Math.round(wanted / 2)));
+    [columns, rows] = alongX ? [per, 2] : [2, per];
+  } else {
+    columns = Math.max(1, Math.min(wanted, Math.round(Math.sqrt(wanted * item.width / item.depth))));
+    rows = Math.max(1, Math.min(Math.floor(6 / columns), Math.round(wanted / columns)));
+  }
+  const at = (from: number, size: number, count: number, index: number) => {
+    const margin = fixtures?.margin;
+    if (margin === undefined || 2 * margin >= size) return from + size * (index + 0.5) / count;
+    return count === 1 ? from + size / 2 : from + margin + (size - 2 * margin) * index / (count - 1);
+  };
+  // Two rows along the long walls: at the margin from each (0.6 m by default).
+  const edge = (from: number, size: number, index: number) => {
+    const margin = Math.min(fixtures?.margin ?? 0.6, size / 2 - 0.05);
+    return index ? from + size - margin : from + margin;
+  };
+  const places: [number, number][] = [];
+  for (let row = 0; row < rows; row++) for (let column = 0; column < columns; column++) {
+    const x = layout === 'edges' && !alongX ? edge(item.x, item.width, column) : at(item.x, item.width, columns, column);
+    const z = layout === 'edges' && alongX ? edge(item.z, item.depth, row) : at(item.z, item.depth, rows, row);
+    places.push([round(x), round(z)]);
+  }
+  return { places, alongX };
+}
+
+/** Every lamp of the plan: the generated grids of the rooms whose `lights` (or `fixtures`) are on, then the placed ones. */
 export function planLamps(input: FloorPlanInput): PlanLamp[] {
   const plan = floorPlanSchema.parse(input);
   const lamps: PlanLamp[] = [];
   // A pitch dark room (EX-1) gets no lamp of its own grid; lamps placed there by hand stay.
-  for (const room of plan.rooms.filter(item => item.lights && !(item.light && ROOM_LIGHT_MODES[item.light].dark))) {
-    const look = roomLamp(room);
+  for (const room of plan.rooms.filter(roomHasLamps)) {
+    const look = fixtureLook(room);
     let count = 0;
     for (const item of roomRects(room)) {
-      // A full grid (no lone light in a corner), its cells as square as the rectangle allows.
-      const wanted = Math.max(1, Math.min(6, Math.round(item.width * item.depth / AREA_PER_LIGHT)));
-      const columns = Math.max(1, Math.min(wanted, Math.round(Math.sqrt(wanted * item.width / item.depth))));
-      const rows = Math.max(1, Math.min(Math.floor(6 / columns), Math.round(wanted / columns)));
-      for (let row = 0; row < rows; row++) for (let column = 0; column < columns; column++) {
-        lamps.push({
-          entity: `plan-light-${room.id}-${++count}`, look, turn: false, room: room.id,
-          x: round(item.x + item.width * (column + 0.5) / columns), z: round(item.z + item.depth * (row + 0.5) / rows),
-        });
-      }
+      const { places, alongX } = lampPlaces(item, room.fixtures);
+      // Long lamps run along the room, or across it (MS-3); without a preset, along X as before.
+      const turn = Boolean(LAMP_LOOK_SPECS[look].long) && Boolean(room.fixtures) && alongX === Boolean(room.fixtures?.across);
+      for (const [x, z] of places) lamps.push({ entity: `plan-light-${room.id}-${++count}`, look, turn, room: room.id, x, z });
     }
   }
   for (const lamp of plan.lamps) {
@@ -1132,9 +1192,13 @@ export function roomLights(input: FloorPlanInput): Entity[] {
     const mode = room.light ? ROOM_LIGHT_MODES[room.light] : undefined;
     const spec = LAMP_LOOK_SPECS[lamp.look];
     const size = (lamp.turn ? [spec.size[2], spec.size[1], spec.size[0]] : [...spec.size]) as Vec3;
+    // A hanging lamp of the room's preset hangs `drop` m (MS-3): its box (cord and shade) that
+    // tall, its top on the ceiling; a bulb (its own short cord) that far below the ceiling.
+    const drop = !lamp.own && spec.pendant ? room.fixtures?.drop : undefined;
+    if (drop !== undefined && lamp.look !== 'bulb') size[1] = drop;
     // A bulb hangs below the ceiling (as it always did); the other lamps touch it.
     const top = roomHeight(plan, room);
-    const y = lamp.look === 'bulb' ? top - 0.35 : top - size[1] / 2;
+    const y = lamp.look === 'bulb' ? top - (drop ?? 0.35) : top - size[1] / 2;
     // One light per room carries shadows when the level asks for them (budgets per profile).
     const first = !lit.has(room.id);
     lit.add(room.id);
@@ -1155,15 +1219,21 @@ export function ownRoomLamps(input: FloorPlanInput, roomId: string): { plan: Flo
   const plan = floorPlanSchema.parse(input);
   const owned = new Map<string, string>();
   const room = plan.rooms.find(item => item.id === roomId);
-  if (!room?.lights) return { plan, owned };
+  if (!room || !roomHasLamps(room)) return { plan, owned };
   const lamps = [...plan.lamps];
   for (const lamp of planLamps(plan).filter(item => item.room === roomId && !item.own)) {
     let n = lamps.length + 1;
     while (lamps.some(item => item.id === `lampe-${n}`)) n++;
-    lamps.push({ id: `lampe-${n}`, x: lamp.x, z: lamp.z });
+    lamps.push({ id: `lampe-${n}`, x: lamp.x, z: lamp.z, ...(lamp.look !== roomLamp(room) ? { look: lamp.look } : {}), ...(lamp.turn ? { turn: true } : {}) });
     owned.set(lamp.entity, `lampe-${n}`);
   }
-  return { plan: floorPlanSchema.parse({ ...plan, rooms: plan.rooms.map(item => item === room ? { ...item, lights: false } : item), lamps }), owned };
+  // The room's preset goes with its grid (MS-3): its lamps are placed ones now.
+  return { plan: floorPlanSchema.parse({ ...plan, rooms: plan.rooms.map(item => {
+    if (item !== room) return item;
+    const next = { ...item, lights: false };
+    delete next.fixtures;
+    return next;
+  }), lamps }), owned };
 }
 
 /**
