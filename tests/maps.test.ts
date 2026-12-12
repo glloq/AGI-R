@@ -161,12 +161,11 @@ describe('Complexe, carte crash test (étages, conduits, ZIA, tracés)', () => {
     // Stairs for the humanoid, and a stairwell of the tank (ES-3) on moving belts (ES-5).
     expect(plan.stairs.map(stairs => stairs.steps ?? 'robot')).toEqual(['human', 'switchback']);
     expect(room.entities.some(entity => entity.id.startsWith('plan-stairs'))).toBe(true);
-    // Finished (answers 283-286): walled up on its north side with a handrail there, a railing over
-    // the void on the south side. Each railing or handrail is a form drawn on its own: the corridor,
-    // which sees the hall, keeps under its « PC modeste » budget since it lost a lamp (2026-12-12).
-    expect(room.entities.some(entity => entity.id.startsWith('plan-stairs-escalier-mur-gauche'))).toBe(true);
-    expect(room.entities.some(entity => entity.id === 'plan-stairs-escalier-main-courante-gauche')).toBe(true);
+    // Finished (answers 283-286): a railing over the void on its south side, its north side left
+    // open. Each railing or handrail is a form drawn on its own, and Complexe keeps room under its
+    // object limits (2026-12-12): one railing only.
     expect(room.entities.some(entity => entity.id === 'plan-stairs-escalier-rambarde-droite')).toBe(true);
+    expect(room.entities.some(entity => /^plan-stairs-escalier-(rambarde-gauche|main-courante|mur)-?/.test(entity.id))).toBe(false);
     expect(storeyFall(plan, plan.portals.find(portal => portal.id === 'chute-reserve')!)).toBeDefined();
     expect(room.entities.some(entity => entity.id === 'plan-fall-chute-reserve')).toBe(true);
     expect(room.entities.some(entity => entity.id === 'plan-portal-monte-zia')).toBe(true);

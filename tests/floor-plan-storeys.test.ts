@@ -98,7 +98,7 @@ describe('escalier entre deux étages (PL-6a)', () => {
       return x + w / 2 > shape.rect.x + 0.01 && x - w / 2 < shape.rect.x + shape.rect.width - 0.01 && z + d / 2 > shape.rect.z + 0.01 && z - d / 2 < shape.rect.z + shape.rect.depth - 0.01;
     });
     expect(over).toEqual([]);
-    expect(entities.filter(entity => entity.id.startsWith('plan-stairs-esc-rail-'))).toHaveLength(3);
+    expect(entities.find(entity => entity.id === 'plan-stairs-esc-garde-corps')?.colliders).toHaveLength(3);
     const ids = entities.map(entity => entity.id);
     expect(new Set(ids).size).toBe(ids.length);
   });
