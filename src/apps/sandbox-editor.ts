@@ -132,6 +132,8 @@ export interface EditorHost {
   routesOpened?(): void;
   /** Adds a catalogue item at the view centre (the rail's speakers and cameras, lots CO-7 and CO-8). */
   addItem?(value: string): void;
+  /** Opens the floor plan on a duct (the « Conduits » tool, lot CD-1). */
+  openPlanDuct?(id: string): void;
 }
 
 /**
@@ -292,6 +294,9 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     add: value => host.addItem?.(value),
     select: id => { setTool('select'); select(id); },
     automate: (id, next) => { setTool('select'); select(id); host.reactions?.({ create: next }); },
+    // « Conduits » (lot CD-1): the room rebuilt from its plan, as the inspector's plan section does.
+    commitPlan: room => commit(room, undefined, true),
+    ...(host.openPlanDuct ? { openPlan: (id: string) => host.openPlanDuct!(id) } : {}),
   });
   function drawRoute(asset: 'marking' | 'cable' | 'pipe' | 'barrier' | 'glow', presetId: string) {
     if (!editing()) return;

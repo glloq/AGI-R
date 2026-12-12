@@ -74,6 +74,8 @@ export function mountLabEditing(lab: LabEditingHost) {
       toolsTab.showPanel();
     },
     addItem: value => catalogAdd(value),
+    // « Conduits » of the « Outils » tab (lot CD-1): « Voir dans le plan 2D ».
+    openPlanDuct: id => floorPlan.open({ kind: 'duct', id }),
   });
   // A click on R-01 in the view opens its settings (its drag moves the start, réponse 201).
   const tools = mountStudioTools(stage, editor, lab.session, { robot: () => settings.showRobot(true) });

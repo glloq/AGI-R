@@ -617,6 +617,11 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .text-style { display: grid; gap: 6px; }
 .text-presets { display: flex; flex-wrap: wrap; gap: 4px; }
 .text-presets button { padding: 2px 8px; font-size: .82rem; }
+/* Lot AF-8: the display section in three steps. */
+.decal-group { display: grid; gap: 6px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,.12); }
+.decal-group:first-of-type { border-top: 0; padding-top: 0; }
+.decal-group[hidden] { display: none; }
+.decal-group-title { margin: 0; font-size: .78rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; opacity: .7; }
 .text-plate { display: flex; align-items: center; gap: 8px; }
 /* Values beside the inspector's sliders (text size, channels, durations): inline, not the floating page output. */
 .sandbox-editor output { position: static; padding: 0; background: none; color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
@@ -926,6 +931,11 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .surface-finish-slider output { position: static; padding: 0; background: none; color: #9fb0ba; text-align: right; font-size: .8rem; font-variant-numeric: tabular-nums; }
 .surface-finish-slider input[type='range'] { width: 100%; min-width: 0; }
 .surface-finish-actions { display: flex; justify-content: space-between; gap: 6px; }
+/* Ceiling lamps by preset (MS-3, docs/78): kind, lamp in pictures, the layout's sliders. */
+.ceiling-lights { display: grid; gap: 5px; min-width: 0; }
+.ceiling-lights .lamp-picker { flex-wrap: wrap; }
+.ceiling-lights-count { font-size: .8rem; color: var(--muted, #9fb0ba); }
+.ceiling-lights .surface-finish-slider select { grid-column: 2 / 4; min-width: 0; }
 .lamp-picker-large button { width: 56px; min-height: 56px; }
 .lamp-picker-large img { width: 50px; height: 50px; }
 .door-picker.door-picker-large { display: grid; gap: 6px; }
