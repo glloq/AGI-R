@@ -448,10 +448,16 @@ export class ImportedModels {
 export async function loadImportedModels(ids: readonly string[], read: (id: string) => Promise<{ bytes: Blob; manifest: ModelManifest; label: string } | undefined>) {
   const library = new ImportedModels();
   const missing: string[] = [];
+  // The forms of the level share one material (they differ only by their vertex colours).
+  let forms: { build: typeof import('./form-models').buildFormTemplate; material: import('three').MeshStandardMaterial } | undefined;
   for (const id of new Set(ids)) {
     // A parametric form (lot FP-1): built from its key, its code loaded only now.
     if (id.startsWith('form:')) {
-      const built = (await import('./form-models')).buildFormTemplate(id);
+      if (!forms) {
+        const module = await import('./form-models');
+        forms = { build: module.buildFormTemplate, material: module.formMaterial() };
+      }
+      const built = forms.build(id, forms.material);
       if (built) library.addForm(id, built.scene, built.box);
       else missing.push(id);
       continue;

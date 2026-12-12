@@ -169,3 +169,21 @@ Partage décidé avec le fil Plan 2D. Ce fil fournit le maillage et l'API (`src/
 - Bissection : la marche vient de GR-2 (§ 2, Normal = image de Qualité). L'éditeur, ouvert en Normal, prenait 6 lumières dynamiques, 3 ombres de 1024 px et les reflets, donc bien plus de variantes de shader à compiler avant la première image. Sur un vrai GPU, la compilation de shaders est la partie la plus lente d'une ouverture.
 - Correction : sous la lumière de travail (état par défaut de l'éditeur), la vue prend le budget d'Éco (`View.lookProfile` : lumières, ombres, filtre d'ombre, pas de reflets). Les aperçus « allumé » et « au départ » et le jeu gardent l'image complète du profil ; passer de l'un à l'autre refait le plan d'ombres une fois.
 - Après : tâches longues 2,8 s, 56 programmes. Le reste de l'écart (≈ 1 s en rendu logiciel) vient surtout des 51 affiches de Complexe, dessinées une par une dans l'éditeur (75 → 373 appels de dessin à l'ouverture), coût faible sur un vrai GPU ; en jeu elles restent fusionnées en un dessin.
+
+## 13. GR-13 : halos des lampes (le « flou bon marché » demandé par greg, 2026-12-12)
+
+- Chaque lampe de la salle (plafonniers, appliques, capsule) a un halo doux de sa couleur, d'autant plus grand et vif qu'elle est puissante (0,22 à 0,6 m), qui s'éteint, baisse ou change de teinte avec elle (interrupteur, animation, capsule qui s'ouvre). Une lampe éclairée par la voie fixe ou écartée par le budget garde son halo.
+- Coût : un seul `InstancedMesh` pour toutes les lampes, quad tourné vers la caméra dans le shader, mélange additif, sans écriture de profondeur, sans passe ni cible de rendu. Le halo est avancé vers l'œil de son rayon pour que le plafond ne le coupe pas en deux. Les données ne sont réécrites que quand une lampe change. Mesure (Complexe, Normal, rendu logiciel) : 63,4 → 64,4 appels par image, 11,5 → 11,3 images/s (bruit).
+- La lampe de tête du robot a le sien, qui la suit, vu de dehors seulement (caché à moins de 0,8 m de la caméra : jamais en vue robot).
+- Tous les profils, l'éditeur compris. Diagnostic : `data-lamp-glows` (lampes qui brillent).
+
+## 14. OP-10 : un matériau pour toutes les formes d'un niveau (2026-12-12)
+
+- Les formes paramétriques (marches, plateformes, tremplin…) prenaient chacune leur matériau alors qu'elles ne diffèrent que par leurs couleurs de sommet. Elles partagent maintenant celui du niveau (`loadImportedModels`) : salle de ZIA de Complexe 30 → 23 matériaux (budget « PC modeste » : 40).
+- Aucun autre doublon exact dans Complexe (relevé matériau par matériau) : le couloir reste à 39/40, faits de surfaces différentes (voir question sur les finitions des conduits).
+
+## 15. GR-14 : faisceau visible de la lampe du robot (2026-12-12)
+
+- Allumée, la lampe de tête dessine dans l'air un cône de lumière pâle, vif près de la tête, nul à son bout (55 % de sa portée, 4 m au plus) et sur ses bords vus de biais : dans une salle noire, on voit où le robot éclaire.
+- Coût : son module (0,4 ko) arrive avec la première lampe allumée ; un cône ouvert de 18 côtés, additif, sans écriture de profondeur, sans texture ni passe. Caché en vue robot (la caméra est dans la lampe) et quand le robot n'est pas dessiné. Mesure (Complexe, Normal, lampe allumée, rendu logiciel) : 78 → 80 appels par image avec les halos, images/s inchangées (10,2 → 10,2).
+- Diagnostic : `data-lamp-beam` (`on`, `off`).

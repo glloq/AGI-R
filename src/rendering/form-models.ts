@@ -20,11 +20,16 @@ export function parseFormKey(key: string) {
   }
 }
 
+/** The one look of every form: painted by its vertex colours, so all forms can share a material. */
+export const formMaterial = () => new MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.18 });
+
 /**
  * The template of a form: one mesh (one draw call) painted its colour, and its box at rest (size
  * and centre), which the library fits to each entity box. Undefined for an unknown key.
+ * `material`: the forms of one level share one (OP-10: a room of platforms and steps counted one
+ * material per form, the « PC modeste » budget allows 40).
  */
-export function buildFormTemplate(key: string) {
+export function buildFormTemplate(key: string, material = formMaterial()) {
   const parsed = parseFormKey(key);
   if (!parsed) return undefined;
   const mesh = buildPrimitive(parsed.shape, parsed.params, parsed.axis ? { axis: parsed.axis } : {});
@@ -32,7 +37,6 @@ export function buildFormTemplate(key: string) {
   if (!box) return undefined;
   const compiled = compileMesh(mesh, { materialColor: () => parsed.color });
   const scene = new Group();
-  const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.18 });
   for (const group of compiled.groups) {
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new BufferAttribute(group.positions, 3));
