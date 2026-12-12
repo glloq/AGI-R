@@ -36,6 +36,10 @@ export const UPRIGHT_SUPPORTS: readonly string[] = ['tent', 'tilted', 'stand', '
 /** Holders read from both sides: the back shows the front again, or its own `verso` (answer 244). */
 export const TWO_SIDED_SUPPORTS: readonly string[] = ['tent', 'hanging'];
 export const DOCUMENT_STYLES = ['note', 'panel', 'title', 'list', 'banner', 'boxed', 'alert', 'info'] as const;
+/** Backgrounds of a board (lot AF-6, answer 242): whiteboard, slate, cork, canvas. */
+export const BOARD_BACKGROUNDS = ['white', 'slate', 'cork', 'canvas'] as const;
+/** How a picture fills its surface (lot AF-6): stretched, all of it shown, or cropped to fill. */
+export const PICTURE_FITS = ['stretch', 'fit', 'fill'] as const;
 
 // zod/mini keeps the startup bundle small; these helpers keep the schema readable.
 const num = (min: number, max: number) => z.number().check(z.gte(min), z.lte(max));
@@ -464,6 +468,14 @@ const mechanisms = z.discriminatedUnion('type', [
     /** `panel`: dark signage where [Z], [Page↑]… are drawn as keyboard keys (control boards). */
     document: z.optional(z.strictObject({ title: text(1, 40), lines: list(z.string().check(z.maxLength(60)), 0, 12), style: z.optional(z.enum(DOCUMENT_STYLES)) })),
     frame: z._default(z.enum(frameStyles), 'none'),
+    /**
+     * Lot AF-6 (docs/77, optional fields): a board behind the text or symbol, or around a picture
+     * that does not fill it (`board`, framed by `frame`); how an image fills the surface (`fit`,
+     * stretched when absent) and, cropped, which part shows (`focus`, 0 to 1 across and down).
+     */
+    board: z.optional(z.enum(BOARD_BACKGROUNDS)),
+    fit: z.optional(z.enum(PICTURE_FITS)),
+    focus: z.optional(z.tuple([num(0, 1), num(0, 1)])),
     /**
      * v95 (lot AF-4, docs/77): what holds the picture. `plate` gives it a thickness (wall or door
      * plate: the entity's depth); `tent` is a desk plate folded in two, the picture on both slopes;

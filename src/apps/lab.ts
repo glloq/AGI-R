@@ -103,15 +103,17 @@ export function mount(host: HTMLElement) {
   const editStatus = host.querySelector('[data-edit-status]')!;
   let active = false;
   let mounted = true;
-  // A room edited and not exported survives a reload or a crash (docs/39 § 10.6).
+  // A room edited and not exported survives a reload or a crash (docs/39 § 10.6): counted on the
+  // « Charger » button, listed in its window (Ouvrir, Exporter, Supprimer).
   const recovery = mountRoomRecovery({
     region: host.querySelector<HTMLElement>('[data-room-drafts]')!,
+    opener: host.querySelector<HTMLElement>('[data-open-load]')!,
     status: editStatus,
     document: () => editing?.editor.document,
     edit: async room => { await (await ensureEditing()).edit(room); },
+    export: room => exportLevel(room, `${room.id}.json`, `Niveau « ${room.title} » exporté`),
   });
-  /** Drafts are offered once the first scene runs, then for each scene loaded. */
-  let offered = false;
+  host.querySelector<HTMLElement>('[data-open-load]')!.addEventListener('click', () => void recovery.refresh());
   edit.onclick = async () => {
     if (!active) return;
     edit.disabled = true;
@@ -193,8 +195,7 @@ export function mount(host: HTMLElement) {
       trace.textContent = '';
       describe(selected, station);
       recovery.loaded(session.world.room.id);
-      void recovery.offer(offered ? session.world.room.id : undefined);
-      offered = true;
+      void recovery.refresh();
       resources?.refresh();
       return true;
     } catch (error) {
@@ -576,8 +577,7 @@ export function mount(host: HTMLElement) {
       recovery.loaded(room.id);
       await (await ensureEditing()).edit(room);
       if (!mounted) return false;
-      void recovery.offer();
-      offered = true;
+      void recovery.refresh();
       resources?.refresh();
       return true;
     } catch (error) {
@@ -587,7 +587,7 @@ export function mount(host: HTMLElement) {
   }
   if (fromPlan) void openDraft().then(opened => {
     if (!opened && mounted) void reset();
-    else if (mounted) { offered = true; void recovery.offer(); }
+    else if (mounted) void recovery.refresh();
   });
   // `edit=1` (the README's Lab link): the scene opens straight in the editor, not in « Tester ».
   // `atelier=<nom>` (docs/39 § 10.4, voie B): the editor, then that atelier.

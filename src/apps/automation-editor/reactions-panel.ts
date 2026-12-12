@@ -7,7 +7,7 @@ import {
   type Comparison, type Condition, type Memory, type Reaction, type Rerun, type Step, type Term, type TerminalOp, type Trigger,
 } from '../../content/reactions';
 import {
-  actionKey, detects, freshId, isInteractive, linkedInputs, memoryKindNames, memoryText, objectActions, objectRoles, objectTerms, objectTriggers,
+  actionKey, detects, freshId, isInteractive, linkedInputs, memoryKindNames, memoryText, objectActions, objectRoles, objectTerms, objectTriggers, triggerChoice,
   motionSummary, reactionObjects, reactionSentence, reactionSummary, reactionWarnings, roomIds, sentenceParts, stepFamily, stepText, toId, triggerFamily,
   type StepFamily, type TriggerFamily,
 } from '../../content/reaction-words';
@@ -603,9 +603,9 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       { group: 'ZIA', options: terminalOptions() },
       { group: 'Autres', options: [['level', 'le niveau'], ['msg', 'un message'], ['time', 'le temps qui passe']] },
     ], subject, value => { const first = triggerEvents(value)[0]; if (first) set(first[2]()); }, 'Ce qui déclenche'));
-    if ('entity' in trigger) row.append(pipetteButton(`${key}.subject`, id => { const entity = entityOf(id); const made = entity ? objectTriggers(entity).find(choice => choice.value === trigger.on) ?? objectTriggers(entity)[0] : undefined; if (!made) return false; set(made.make()); return true; }));
+    if ('entity' in trigger) row.append(pipetteButton(`${key}.subject`, id => { const entity = entityOf(id); const made = entity ? objectTriggers(entity).find(choice => choice.value === triggerChoice(trigger)) ?? objectTriggers(entity)[0] : undefined; if (!made) return false; set(made.make()); return true; }));
     const events = triggerEvents(subject);
-    row.append(select(`${key}.event`, events.map(([value, text]) => [value, text] as const), trigger.on === 'terminal' ? trigger.event : trigger.on, value => { const made = events.find(([item]) => item === value); if (made) set(made[2]()); }, 'Ce qui arrive'));
+    row.append(select(`${key}.event`, events.map(([value, text]) => [value, text] as const), triggerChoice(trigger), value => { const made = events.find(([item]) => item === value); if (made) set(made[2]()); }, 'Ce qui arrive'));
     if (trigger.on === 'held' || trigger.on === 'every') row.append(numberField(`${key}.seconds`, trigger.seconds, seconds => set({ ...trigger, seconds }), { min: 0.1, max: REACTION_LIMITS.wait, step: 0.1, label: 'Secondes' }), ' s');
     if (trigger.on === 'reaches' || trigger.on === 'memory-reaches') {
       row.append(select(`${key}.compare`, comparisons.map(mode => [mode, mode === 'equal' ? 'exactement' : comparisonWords[mode].replace('vaut ', '')] as const), trigger.compare, compare => set({ ...trigger, compare: compare as Comparison }), 'Comparaison'));

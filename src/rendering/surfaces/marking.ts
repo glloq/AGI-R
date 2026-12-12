@@ -1,5 +1,6 @@
 import type { Entity, Mechanism } from '../../content/room';
 import type { markingSymbols } from '../../content/surface-materials';
+import { paintBoard } from './board';
 
 /**
  * Markings painted on a 2D canvas (symbols, extents): shared by the 3D decals and the Studio's
@@ -101,13 +102,18 @@ export function paintMarking(marking: Decal, color: string, extent: [number, num
   canvas.height = height;
   const g = canvas.getContext('2d');
   if (!g) return canvas;
+  // A board behind (lot AF-6): its frame, then what is written on it, inside the frame.
+  const border = marking.board ? paintBoard(g, marking.board, marking.frame, width, height) : 0;
+  g.translate(border, border);
+  const w = width - 2 * border;
+  const h = height - 2 * border;
   g.fillStyle = g.strokeStyle = color;
   g.lineJoin = g.lineCap = 'round';
   if (marking.content === 'text' && marking.text) {
-    paintText(g, marking.text, marking.textStyle, color, width, height);
+    paintText(g, marking.text, marking.textStyle, color, w, h);
   } else if (marking.content === 'symbol' && marking.symbol) {
-    const unit = Math.min(width, height) / 2;
-    g.translate(width / 2, height / 2);
+    const unit = Math.min(w, h) / 2;
+    g.translate(w / 2, h / 2);
     g.scale(unit, unit);
     g.lineWidth = 0.16;
     g.beginPath();

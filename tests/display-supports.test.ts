@@ -26,3 +26,21 @@ test('AF-5 : l’image d’un pupitre, d’un kakemono ou d’une affiche suspen
   const tent = createPiece(room, 'desk-tent');
   expect(pictureExtent(tent, marking(tent))).toEqual([0.24, 0.08]);
 });
+
+test('AF-6 : un tableau sans texte va dans l’atlas, fond, remplissage et partie montrée passent le schéma', async () => {
+  const { atlasPoster } = await import('../src/content/static-entity');
+  const { roomSchema } = await import('../src/content/room-migrations');
+  const { complexeRoom } = await import('../src/content/maps/complexe');
+  const room = { entities: [] } as unknown as Parameters<typeof createPiece>[0];
+  const slate = createPiece(room, 'board-slate');
+  expect(atlasPoster(slate)).toBe(true);
+  const blank = { ...slate, mechanism: { ...marking(slate), text: undefined } };
+  expect(atlasPoster(blank)).toBe(true);
+  const picture = createPiece(room, 'board-picture');
+  expect(marking(picture)).toMatchObject({ fit: 'fit', board: 'canvas', frame: 'wood' });
+  const base = complexeRoom();
+  const cropped = { ...picture, id: 'toile-test', position: [-10.5, 1.4, 3.91] as [number, number, number], mechanism: { ...marking(picture), fit: 'fill' as const, focus: [0.2, 0.8] as [number, number] } };
+  expect(roomSchema.safeParse({ ...base, entities: [...base.entities.filter(entity => entity.id !== 'toile-verte'), cropped] }).success).toBe(true);
+  const outside = { ...cropped, mechanism: { ...cropped.mechanism, focus: [1.5, 0] as [number, number] } };
+  expect(roomSchema.safeParse({ ...base, entities: [...base.entities.filter(entity => entity.id !== 'toile-verte'), outside] }).success).toBe(false);
+});

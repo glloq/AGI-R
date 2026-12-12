@@ -1,4 +1,4 @@
-import { TWO_SIDED_SUPPORTS, type DISPLAY_SUPPORTS, type DOCUMENT_STYLES, type Entity, type Mechanism, type TEXT_FONTS } from '../content/room';
+import { TWO_SIDED_SUPPORTS, type BOARD_BACKGROUNDS, type PICTURE_FITS, type DISPLAY_SUPPORTS, type DOCUMENT_STYLES, type Entity, type Mechanism, type TEXT_FONTS } from '../content/room';
 import { refitColliders } from './collision-geometry';
 import { artworkIds, artworkNames, faces, finishDefaults, markingSymbols, surfaceMaterials, type Face } from '../content/surface-materials';
 import { faceFrame, faceSurface, largestFace } from '../rendering/surfaces/geometry';
@@ -63,6 +63,14 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
   const verso = q<HTMLSelectElement>('[data-decal-verso]');
   const versoText = q<HTMLTextAreaElement>('[data-decal-verso-text]');
   const versoArtwork = q<HTMLSelectElement>('[data-decal-verso-artwork]');
+  // Lot AF-6 (docs/77): a board behind, how an image fills the surface, the object fitted to it.
+  const board = q<HTMLSelectElement>('[data-decal-board]');
+  const fit = q<HTMLSelectElement>('[data-decal-fit]');
+  const focusX = q<HTMLInputElement>('[data-decal-focus-x]');
+  const focusY = q<HTMLInputElement>('[data-decal-focus-y]');
+  const fitObject = q<HTMLButtonElement>('[data-decal-fit-object]');
+  /** Aspect (width / height) of the image, once read by « Adapter l'objet à l'image ». */
+  let imageAspect: number | undefined;
   const surfaceFields = q<HTMLFieldSetElement>('[data-surface-fields]');
   const facing = q<HTMLSelectElement>('[data-decal-facing]');
   const content = q<HTMLSelectElement>('[data-decal-content]');
@@ -305,7 +313,10 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
     q<HTMLLabelElement>('[data-decal-symbol-label]').hidden = kind !== 'symbol';
     q<HTMLLabelElement>('[data-decal-texture-label]').hidden = kind !== 'texture';
     q<HTMLLabelElement>('[data-decal-artwork-label]').hidden = kind !== 'artwork';
-    q<HTMLLabelElement>('[data-decal-frame-label]').hidden = kind !== 'artwork';
+    q<HTMLLabelElement>('[data-decal-board-label]').hidden = kind !== 'text' && kind !== 'symbol' && kind !== 'texture';
+    q<HTMLLabelElement>('[data-decal-frame-label]').hidden = kind !== 'artwork' && kind !== 'texture' && !board.value;
+    q<HTMLLabelElement>('[data-decal-fit-label]').hidden = fitObject.hidden = kind !== 'texture';
+    q<HTMLLabelElement>('[data-decal-focus-x-label]').hidden = q<HTMLLabelElement>('[data-decal-focus-y-label]').hidden = kind !== 'texture' || fit.value !== 'fill';
     q<HTMLLabelElement>('[data-decal-title-label]').hidden = kind !== 'document';
     q<HTMLLabelElement>('[data-decal-lines-label]').hidden = kind !== 'document';
     q<HTMLLabelElement>('[data-decal-style-label]').hidden = kind !== 'document';
@@ -338,7 +349,15 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
       scale.placeholder = String(surfaceMaterials[material.value as keyof typeof surfaceMaterials].tile);
     }
   };
-  content.onchange = reveal.onchange = support.onchange = verso.onchange = syncDecal;
+  content.onchange = reveal.onchange = support.onchange = verso.onchange = board.onchange = fit.onchange = syncDecal;
+  fitObject.addEventListener('click', async () => {
+    if (!texture.value) return;
+    const { pictureImage } = await import('../loading/pictures');
+    const image = await pictureImage(texture.value).catch(() => undefined);
+    if (!image?.width || !image.height) return;
+    imageAspect = image.width / image.height;
+    form?.requestSubmit();
+  });
 
   return {
     /** Shows the fields of an entity (or clears them). */
@@ -407,6 +426,10 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
         docStyle.value = mechanism.document?.style ?? 'note';
         support.value = mechanism.support ?? '';
         cable.value = String(mechanism.cable ?? 0.4);
+        board.value = mechanism.board ?? '';
+        fit.value = mechanism.fit ?? 'stretch';
+        focusX.value = String(Math.round((mechanism.focus?.[0] ?? 0.5) * 100));
+        focusY.value = String(Math.round((mechanism.focus?.[1] ?? 0.5) * 100));
         verso.value = mechanism.verso ? 'own' : '';
         versoText.value = mechanism.verso?.document ? [mechanism.verso.document.title, ...mechanism.verso.document.lines].join('\n') : mechanism.verso?.text ?? '';
         versoArtwork.value = mechanism.verso?.artwork ?? mechanism.artwork ?? 'landscape';
@@ -482,7 +505,10 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
           symbol: kind === 'symbol' ? symbol.value as (typeof markingSymbols)[number] : undefined,
           texture: kind === 'texture' ? texture.value || undefined : undefined,
           artwork: kind === 'artwork' ? artwork.value as (typeof artworkIds)[number] : undefined,
-          frame: kind === 'artwork' ? frame.value as 'none' : 'none',
+          frame: kind === 'artwork' || kind === 'texture' || (board.value && kind !== 'document') ? frame.value as 'none' : 'none',
+          board: board.value && (kind === 'text' || kind === 'symbol' || kind === 'texture') ? board.value as (typeof BOARD_BACKGROUNDS)[number] : undefined,
+          fit: kind === 'texture' && fit.value !== 'stretch' ? fit.value as (typeof PICTURE_FITS)[number] : undefined,
+          focus: kind === 'texture' && fit.value === 'fill' && (focusX.value !== '50' || focusY.value !== '50') ? [Number(focusX.value) / 100, Number(focusY.value) / 100] : undefined,
           support: (support.value || undefined) as (typeof DISPLAY_SUPPORTS)[number] | undefined,
           cable: support.value === 'hanging' ? Math.min(3, Math.max(0, Number(cable.value) || 0)) : undefined,
           verso: TWO_SIDED_SUPPORTS.includes(support.value) && verso.value === 'own' ? readVerso(kind) : undefined,
@@ -494,6 +520,15 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
           reveal: reveal.value as 'always' | 'robot-lamp' | 'light',
           light: reveal.value === 'light' ? light.value || undefined : undefined,
         };
+      }
+      if (imageAspect && next.mechanism?.type === 'decal') {
+        // « Adapter l'objet à l'image » (lot AF-6): the picture keeps its width, its height follows the image.
+        const axis = next.mechanism.facing[1];
+        const [across, up] = axis === 'x' ? [2, 1] : axis === 'y' ? [0, 2] : [0, 1];
+        const size = [...next.size] as Entity['size'];
+        size[up] = Number(Math.max(0.05, size[across]! / imageAspect).toFixed(3));
+        next.size = size;
+        imageAspect = undefined;
       }
       next = JSON.parse(JSON.stringify(next)) as Entity;
       return next;

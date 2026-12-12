@@ -11,6 +11,8 @@ import { board, content, cue, demoRoom, piece, say, turnOn } from '../demos/demo
 import type { Pipe } from '../route-schema';
 import { withSprinklers } from '../sprinklers';
 import { createFormPiece, withFormChange } from '../forms';
+import { insertPrefab, prefabLibrary } from '../prefabs';
+import { turnedPrefab } from '../door-prefabs';
 
 /** Ceiling height of the plan (m) and the raised floor of the server room. */
 const HEIGHT = 2.8;
@@ -43,7 +45,7 @@ const ROOMS = [
   room('sas', 'Sas de sortie', [6, 0, 6, 4], 'technical', 'warm'),
   // West of the hall (greg's point 308, 2026-12-11): a small dark room and a small room in green light.
   room('sombre', 'Petite pièce sombre', [-12, -3, 3, 3.5], 'storage', 'dark'),
-  room('verte', 'Petite pièce verte', [-12, 0.5, 3, 3.5], 'lab', 'green', { floor: { material: 'resin', tint: '#9fb4a6' }, skirting: 'cove', fixtures: { kind: 'pendant', look: 'dish', density: 6, drop: 0.9 } }),
+  room('verte', 'Petite pièce verte', [-12, 0.5, 3, 3.5], 'lab', 'green', { floor: { material: 'resin', tint: '#9fb4a6' }, skirting: 'cove', fixtures: { kind: 'pendant', look: 'dish', density: 12, drop: 0.9 } }),
 ];
 
 /** Ceiling of ZIA's room: a high storey (greg's point 308). */
@@ -181,6 +183,8 @@ const POSTER_CLEAR: readonly [number, number, number][] = [
   [6, 1, 0.9], [11.92, 2, 1.1],
   // Laid-out posters of lot AF-3: an alert in the boiler room, an information in the airlock.
   [10.2, -3, 0.75], [10.6, 0, 0.75],
+  // Boards of lot AF-6 in the green room: a whiteboard and a slate on its west wall, a canvas on the north one.
+  [-12, 1.5, 0.8], [-12, 3.2, 0.6], [-10.5, 4, 0.6],
   // The small rooms west of the hall: their doors, the green room's duct.
   [-9, -1, 1], [-9, 1.9, 1], [-9, 3.3, 0.7],
 ];
@@ -398,10 +402,11 @@ export function complexeRoom(): Room {
       // Corridor (cold neon): extinguisher, exit sign.
       put('kit:fire-extinguisher', 'extincteur', 'Extincteur', [5.6, -0.4]);
       put('kit:exit-sign', 'panneau-sortie', 'Sortie', [9, -0.12], { position: [9, 2.3, -0.12] });
-      // Server room (dim, raised): racks, the breaker and its lamp.
+      // Server room (dim, raised): racks and the breaker.
       for (const [n, x] of [[1, 0.9], [2, 1.6], [3, 2.3], [4, 3]] as const) put('kit:server-rack', `baie-${n}`, 'Baie serveur', [x, -8.4], { position: [x, RAISE + 1, -8.4] });
       put('kit:wall-switch', 'disjoncteur', 'Disjoncteur de la chaufferie', [5.905, -4.6], { position: [5.905, RAISE + 0.35, -4.6] }, 1);
-      put('lamp', 'voyant-disjoncteur', 'Voyant du disjoncteur', [5.75, -5.2], { position: [5.75, RAISE + 0.7, -5.2] });
+      // (No indicator lamp by the breaker: the red cable glows when it is on, and the corridor, which
+      // sees this room, stays under its 100 objects drawn of « PC modeste », 3 objects fewer.)
       add(board('panneau-serveurs', 'Salle serveurs', ['Le disjoncteur alimente', 'le câble rouge de la chaufferie.'], [5.92, RAISE + 1.4, -6.5], '-x', 1.4));
       // Boiler room (red emergency, its lamp in « Urgence »): the crate and its plate.
       put('push-block', 'caisse', 'Caisse à pousser', [7.6, -7.8]);
@@ -510,12 +515,18 @@ export function complexeRoom(): Room {
         mechanism: { type: 'decal', facing: '+x', content: 'artwork', artwork: 'robot-poster', support: 'rollup', frame: 'none', clue: false, reveal: 'always' } } as Entity);
       add({ id: 'suspendue-accueil', label: 'Affiche suspendue « ACCUEIL »', position: [-4.5, HEIGHT - 0.5, -0.6], size: [0.02, 1, 0.9], color: '#ffffff', solid: false,
         mechanism: { type: 'decal', facing: '+x', content: 'text', text: 'ACCUEIL', textStyle: { font: 'sans', bold: true, align: 'center', background: '#2f74d0' }, support: 'hanging', cable: 0.5, verso: { text: 'SORTIE\n→ couloir' }, frame: 'none', clue: false, reveal: 'always' } } as Entity);
+      // Boards of lot AF-6 (answer 242), in the green room: whiteboard, slate, an image whole on its canvas.
+      add({ id: 'tableau-blanc-verte', label: 'Tableau blanc', position: [-11.91, 1.4, 1.5], size: [0.02, 0.8, 1.2], color: '#1f4e8c', solid: false,
+        mechanism: { type: 'decal', facing: '+x', content: 'text', text: 'Essais du jeudi\n- lumière verte OK\n- capteur à revoir', textStyle: { font: 'hand', bold: false, align: 'left', size: 0.7 }, board: 'white', frame: 'metal', clue: false, reveal: 'always' } } as Entity);
+      add({ id: 'ardoise-verte', label: 'Ardoise', position: [-11.91, 1.4, 3.2], size: [0.02, 0.5, 0.7], color: '#f4f1e8', solid: false,
+        mechanism: { type: 'decal', facing: '+x', content: 'text', text: 'Café\noffert', textStyle: { font: 'hand', bold: false, align: 'center', size: 0.8 }, board: 'slate', frame: 'wood', clue: false, reveal: 'always' } } as Entity);
+      add({ id: 'toile-verte', label: 'Toile avec image', position: [-10.5, 1.4, 3.91], size: [0.8, 0.6, 0.02], color: '#ffffff', solid: false,
+        mechanism: { type: 'decal', facing: '-z', content: 'texture', texture: 'img-poster-agir-cables', fit: 'fit', board: 'canvas', frame: 'wood', clue: false, reveal: 'always' } } as Entity);
       add(paper('info-sas', 'Affiche d’information', [10.6, 1.5, 0.081], [0.42, 0.3, 0.005], '+z', { title: 'Information', lines: ['Le sas demande', 'un code à 4 chiffres.'], style: 'info' }));
       add(...posters(Math.min(POSTER_COUNT, ROOM_LIMITS.entities - structure.entities.length - entities.length - POSTER_MARGIN)));
       return entities;
     },
     links: [
-      { from: 'disjoncteur', to: 'voyant-disjoncteur' },
       { from: 'disjoncteur', to: 'plan-door-porte-chaufferie' },
       { from: 'plaque-sas', to: 'plan-door-porte-sas' },
       { from: 'terminal', to: 'sortie', input: 'in' },
@@ -542,7 +553,15 @@ export function complexeRoom(): Room {
   });
   // « Animer »: a faulty lamp in the airlock (the corridor's ceiling glows, MS-3), the alarm lamp of the boiler room (ambiances, docs/46 § 6.6).
   const preset = (id: string) => animationPresets.find(item => item.id === id)!;
-  const ambiances = setAmbiance(setAmbiance(built, 'plan-lamp-sas-1', preset('neon'), 'always'), 'plan-lamp-chaufferie-1', preset('emergency'), 'always');
+  // A catalogue assembly (lot OU-3): « Porte avec bloc et plaque de poids » (Assemblages ›
+  // Énigmes), turned to face the room, against the south wall of ZIA's room. A click chooses it
+  // whole: « Assemblage » in the inspector, the course and duration of its door, « Essayer »
+  // (OU-3b) and « Meshs ». The block pushed 50 cm south onto the plate lifts the door.
+  // Its block is a cable reel: a model of its own (the boiler room's crate stays the only one of its
+  // model, « Ouvrir dans Meshs » opens it without asking « Cet objet seul / Tous »).
+  const placed = insertPrefab(built, 'weighted-gate', [-3.6, UP, 3.2], turnedPrefab(prefabLibrary['weighted-gate']!));
+  const gated = { ...placed, entities: placed.entities.map(entity => entity.id === 'weighted-gate-1-block' ? { ...entity, label: 'Touret à pousser', model: 'cable-reel' as const } : entity) };
+  const ambiances = setAmbiance(setAmbiance(gated, 'plan-lamp-sas-1', preset('neon'), 'always'), 'plan-lamp-chaufferie-1', preset('emergency'), 'always');
   // The airlock door sounds heavier: a variant of the level on its opening and closing (SO-7).
   const airlock = { 'door-open': 'son-sas-hydraulique', 'door-close': 'son-sas-hydraulique' } as const;
   return roomSchema.parse({ ...ambiances, entities: ambiances.entities.map(entity => entity.id === 'plan-door-porte-sas' ? { ...entity, soundCues: airlock } : entity) });

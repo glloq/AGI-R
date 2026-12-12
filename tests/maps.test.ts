@@ -177,6 +177,26 @@ describe('Complexe, carte crash test (étages, conduits, ZIA, tracés)', () => {
     for (const id of ['zia-ecran-vert', 'zia-ecran-bleu', 'zia-ecran-ambre', 'zia-convoyeur', 'zia-ascenseur']) expect(zia.members).toContain(id);
   });
 
+  it('a un assemblage du catalogue dans la salle de ZIA, gardé comme un tout et qui marche (OU-3)', () => {
+    const room = complexeRoom();
+    const members = room.entities.filter(entity => entity.assembly === 'weighted-gate-1');
+    expect(members.map(entity => entity.id).sort()).toEqual(['block', 'door', 'plate'].map(id => `weighted-gate-1-${id}`));
+    for (const entity of members) expect(entity.position[1]).toBeGreaterThan(up);
+    const zia = planRoomGroups(room)!.groups.find(group => group.id === 'zia')!;
+    expect(zia.members).toContain('weighted-gate-1-door');
+    // Turned to face the room: the door against the south wall, the block on the room's side.
+    const at = (id: string) => room.entities.find(entity => entity.id === `weighted-gate-1-${id}`)!.position;
+    expect(at('door')[2]).toBeGreaterThan(at('plate')[2]);
+    expect(at('block')[2]).toBeLessThan(at('plate')[2]);
+    const before = new World(room);
+    settle(before);
+    expect(before.active('weighted-gate-1-door')).toBe(false);
+    // The block set on the plate lifts the door.
+    const world = new World(roomSchema.parse({ ...room, entities: room.entities.map(entity => entity.id === 'weighted-gate-1-block' ? { ...entity, position: [at('plate')[0], entity.position[1], at('plate')[2]] } : entity) }));
+    settle(world);
+    expect(world.active('weighted-gate-1-door')).toBe(true);
+  });
+
   it('a des sprinklers générés depuis le tuyau vert, au rez-de-chaussée seulement, et les tracés électriques et peints', () => {
     const room = complexeRoom();
     const branches = (room.routes ?? []).filter(route => route.from === 'retour');

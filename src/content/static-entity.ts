@@ -31,7 +31,7 @@ export function atlasPoster(entity: Pick<Entity, 'mechanism'>) {
     case 'texture': return marking.texture !== undefined;
     // Lot AF-2 (docs/77): plain texts, symbols and papers are painted once in the atlas too. A
     // large control board (`panel`) keeps its own sharper picture.
-    case 'text': return marking.text !== undefined;
+    case 'text': return marking.text !== undefined || marking.board !== undefined;
     case 'symbol': return marking.symbol !== undefined;
     case 'document': return marking.document !== undefined && marking.document.style !== 'panel';
   }

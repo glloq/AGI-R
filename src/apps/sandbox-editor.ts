@@ -1608,7 +1608,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   }
   let lastPick: { id: string; time: number } | undefined;
   /** The panel « Assemblage » when the selection is exactly one assembly (several pieces). */
+  const trials = new Set<string>();
   function showAssembly(current: Entity | undefined) {
+    // A piece shown « essayée » goes back to its place when the panel is drawn again.
+    for (const id of trials) host.session().edit.trial(id);
+    trials.clear();
     const members = assemblyOf(current);
     const chosen = group();
     const whole = members.length > 1 && chosen.length === members.length && members.every(member => chosen.some(item => item.id === member.id));
@@ -1619,6 +1623,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
         if (draft) commitGroup({ ...draft, entities: draft.entities.map(item => (item.id === id ? { ...item, mechanism } : item)) });
       },
       choose: id => select(id),
+      trial: (id, share) => {
+        if (share > 0) trials.add(id);
+        else trials.delete(id);
+        host.session().edit.trial(id, share > 0 ? share : undefined);
+      },
       ...(host.openMeshes ? { meshes: (item: Entity) => host.openMeshes!(item) } : {}),
     });
   }
