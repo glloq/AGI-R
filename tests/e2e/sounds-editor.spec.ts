@@ -12,19 +12,30 @@ test('Sons : le plan sélectionne une source et la préécoute se ferme avec l�
   await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
   const dock = page.getByRole('region', { name: 'Sons' });
   await expect(dock).toBeVisible({ timeout: 25_000 });
-  await expect(dock.getByRole('heading', { name: 'Plan sonore' })).toBeVisible();
   expect((await page.locator('.studio-top').boundingBox())!.height).toBeLessThan(60);
+  // The sources hold the Lab's left panel, the inspector its right one (lot SO-U1).
+  const left = page.locator('[data-panel="left"] .sound-left');
+  const right = page.locator('[data-panel="right"] .sound-right');
+  await expect(left).toBeVisible();
+  await expect(right).toBeVisible();
+  await expect(page.locator('[data-left-catalog], [data-left-tools]').filter({ visible: true })).toHaveCount(0);
   const pin = dock.locator('.sound-pins button').first();
   const source = await pin.getAttribute('aria-label');
   await pin.click();
   await expect(dock.locator('.sound-pins button[aria-pressed="true"]')).toHaveAttribute('aria-label', source!);
-  await expect(dock.locator('.sound-source-list button[aria-pressed="true"]')).toHaveText(source!);
+  await expect(left.locator('.sound-source-list button[aria-pressed="true"]')).toHaveText(source!);
+  await expect(right.locator('.sound-selection')).toHaveText(source!);
 
   await dock.getByRole('button', { name: 'Interactions', exact: true }).click();
-  await dock.getByRole('button', { name: 'Écouter Choc', exact: true }).click();
-  await expect(dock.getByRole('status').filter({ hasText: 'Préécoute · Choc' })).toBeVisible();
+  await left.getByRole('tab', { name: 'Bibliothèque' }).click();
+  await left.getByRole('button', { name: 'Écouter Choc', exact: true }).click();
+  await expect(right.getByRole('status').filter({ hasText: 'Préécoute · Choc' })).toBeVisible();
   await page.getByRole('button', { name: 'Construire', exact: true }).click();
   await expect(dock).toBeHidden();
+  // The Lab's panels are the catalogue and the inspector of « Construire » again.
+  await expect(left).toBeHidden();
+  await expect(right).toBeHidden();
+  await expect(page.locator('[data-left-catalog], [data-left-tools]').filter({ visible: true })).toHaveCount(1);
   await expect(page.locator('html')).toHaveAttribute('data-sound-context-closed', 'true');
 });
 
@@ -33,7 +44,9 @@ test('Sons : l’éditeur règle la décroissance, le passe-bande, six couches e
   await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
   const dock = page.getByRole('region', { name: 'Sons' });
   await expect(dock).toBeVisible({ timeout: 25_000 });
-  await dock.locator('.sound-library-row button').first().click();
+  const library = page.locator('[data-panel="left"] .sound-left');
+  await library.getByRole('tab', { name: 'Bibliothèque' }).click();
+  await library.locator('.sound-library-row button').first().click();
   const editor = page.getByRole('dialog', { name: 'Édition du son' });
   await editor.getByText('Réglages avancés', { exact: true }).click();
   await editor.getByLabel('Variation de hauteur à chaque lecture (± demi-tons)').fill('2');
@@ -49,7 +62,7 @@ test('Sons : l’éditeur règle la décroissance, le passe-bande, six couches e
   await editor.getByRole('button', { name: 'Enregistrer pour ce niveau' }).click();
   await expect(editor).toBeHidden();
 
-  await dock.locator('.sound-library-row button').first().click();
+  await library.locator('.sound-library-row button').first().click();
   await editor.getByText('Réglages avancés', { exact: true }).click();
   await expect(editor.getByLabel('Variation de hauteur à chaque lecture (± demi-tons)')).toHaveValue('2');
   await expect(editor.getByLabel('Décroissance').first()).toHaveValue('hold');
@@ -58,4 +71,65 @@ test('Sons : l’éditeur règle la décroissance, le passe-bande, six couches e
   await expect(saved.getByLabel('Filtre')).toHaveValue('bandpass');
   await expect(saved.getByLabel('Résonance (Q)')).toHaveValue('6');
   await expect(saved.getByLabel('Gain (dB, −60 = muet)')).toHaveValue('-12');
+});
+
+test('Sons : panneaux du Lab réglables et fermables, étage et zoom dans le coin du plan (SO-U1)', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  // Complexe has two storeys: the chips « RDC » and « +1 ».
+  await page.goto('./studio/?page=studio&scene=complexe&atelier=sons');
+  const dock = page.getByRole('region', { name: 'Sons' });
+  await expect(dock).toBeVisible({ timeout: 25_000 });
+  const map = dock.locator('.sound-map');
+  await expect(dock.locator('.sound-pins button').first()).toBeVisible();
+  // No title row: one row of families and tools, then the plan down to the bottom of the window.
+  await expect(dock.getByRole('heading')).toHaveCount(0);
+  const plan = (await map.boundingBox())!;
+  expect(plan.y).toBeLessThan(150);
+  expect(plan.height).toBeGreaterThan(590);
+
+  // Storey and zoom lie over the bottom right corner of the plan.
+  const corner = (await map.locator('.sound-map-corner').boundingBox())!;
+  expect(plan.x + plan.width - (corner.x + corner.width)).toBeLessThan(16);
+  expect(plan.y + plan.height - (corner.y + corner.height)).toBeLessThan(16);
+  const storeys = map.getByRole('group', { name: 'Étage affiché' });
+  await expect(storeys.getByRole('button')).toHaveText(['RDC', '+1']);
+  await expect(storeys.getByRole('button', { name: 'Rez-de-chaussée' })).toHaveAttribute('aria-pressed', 'true');
+  const ground = await dock.locator('.sound-pins button').evaluateAll(pins => pins.map(pin => pin.getAttribute('aria-label')));
+  await storeys.getByRole('button').nth(1).click();
+  await expect(storeys.getByRole('button').nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => dock.locator('.sound-pins button').evaluateAll(pins => pins.map(pin => pin.getAttribute('aria-label')))).not.toEqual(ground);
+  // A source of the ground floor chosen in the list brings its storey back.
+  const leftPane = page.locator('[data-panel="left"] .sound-left');
+  await leftPane.getByRole('button', { name: ground[0]!, exact: true }).click();
+  await expect(storeys.getByRole('button', { name: 'Rez-de-chaussée' })).toHaveAttribute('aria-pressed', 'true');
+  // The zoom keeps the selected source in place and spreads the others; « Cadrer » shows it all again.
+  const pin = dock.locator('.sound-pins button[aria-pressed="true"]');
+  const other = dock.locator('.sound-pins button[aria-pressed="false"]').first();
+  const still = (await pin.boundingBox())!;
+  const framed = (await other.boundingBox())!;
+  await map.getByRole('button', { name: 'Agrandir le plan' }).click();
+  await map.getByRole('button', { name: 'Agrandir le plan' }).click();
+  const away = async () => { const box = (await other.boundingBox())!; return Math.hypot(box.x - framed.x, box.y - framed.y); };
+  await expect.poll(away).toBeGreaterThan(4);
+  expect(Math.abs((await pin.boundingBox())!.x - still.x)).toBeLessThan(2);
+  await map.getByRole('button', { name: 'Cadrer le plan' }).click();
+  await expect.poll(away).toBeLessThan(1);
+
+  // The Lab's own edge buttons close and open the two panels; the plan takes the room.
+  const edge = page.getByRole('button', { name: 'Sources et bibliothèque', exact: true });
+  await edge.click();
+  await expect(leftPane).toBeHidden();
+  await expect.poll(async () => (await map.boundingBox())!.width).toBeGreaterThan(plan.width + 200);
+  await page.getByRole('button', { name: 'Réglages de la source', exact: true }).click();
+  await expect(page.locator('[data-panel="right"] .sound-right')).toBeHidden();
+  await expect.poll(async () => (await map.boundingBox())!.width).toBeGreaterThan(1250);
+  await edge.click();
+  await page.getByRole('button', { name: 'Réglages de la source', exact: true }).click();
+  await expect(leftPane).toBeVisible();
+  // The Lab's splitter sets the width of the left panel (arrows: 20 px a step).
+  const width = (await page.locator('[data-panel="left"]').boundingBox())!.width;
+  await page.locator('[data-splitter="left"]').focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => (await page.locator('[data-panel="left"]').boundingBox())!.width).toBeCloseTo(width + 40, 0);
 });

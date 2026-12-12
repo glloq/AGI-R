@@ -3,6 +3,7 @@ import { announcementAddress } from './announcement-address';
 import { ACTION_SOUNDS, resolvedActionSound, type ActionSound } from '../../audio/action-sounds';
 import { soundGainAt } from '../../audio/reach';
 import { DEFAULT_SOUND_TRANSMISSION, soundBarriers, spatialSoundGain } from '../../audio/occlusion';
+import { planCorner } from './plan-corner';
 import { synthControls } from './synth-controls';
 import { MAX_SOUND_REACH, MAX_SOUND_VARY, MIN_SOUND_REACH } from '../../content/sound-cues';
 import { audioCost, MAX_AUDIO_SETTINGS_KIB } from '../../content/resources/audio-cost';
@@ -14,8 +15,9 @@ import { planBounds, singleRoomPlan } from '../../content/floor-plan';
 import { storeyCount, storeyElevation, storeyLabel, storeyPlan } from '../../content/floor-plan-storeys';
 import { createPiece } from '../../content/pieces';
 import type { Entity, FloorPlan, Room } from '../../content/room';
-import { button, el, field } from '../dom';
+import { button, el, field, tabStep } from '../dom';
 import { roomBounds } from '../editor-camera-bar';
+import { KeptPrefs, SOUND_PREFS_KEY } from '../kept-prefs';
 import { soundEnabled } from '../layout';
 import { drawPlan } from '../plan/render';
 import { icon, type IconName } from '../icons';
@@ -41,16 +43,24 @@ const labels: Record<Cue, string> = {
 };
 
 const modes = [
-  { id: 'objects', label: 'Objets', glyph: 'mesh', cues: ['door-open', 'door-close', 'lift', 'detect', 'lamp', 'unlock'] },
-  { id: 'interactions', label: 'Interactions', glyph: 'robot', cues: ['click', 'thud', 'insert', 'hop', 'shutter'] },
-  { id: 'system', label: 'Système', glyph: 'terminal', cues: ['success', 'error', 'chime'] },
-  { id: 'ambience', label: 'Ambiance', glyph: 'sound', cues: ['chime'] },
-] as const satisfies readonly { id: string; label: string; glyph: IconName; cues: readonly Cue[] }[];
+  { id: 'objects', label: 'Objets', glyph: 'mesh', title: 'Objets : sons des mécanismes (portes, lampes, capteurs…)', cues: ['door-open', 'door-close', 'lift', 'detect', 'lamp', 'unlock'] },
+  { id: 'interactions', label: 'Interactions', glyph: 'robot', title: 'Interactions : sons des actions du robot (pince, saut, photo…)', cues: ['click', 'thud', 'insert', 'hop', 'shutter'] },
+  { id: 'system', label: 'Système', glyph: 'terminal', title: 'Système : haut-parleurs d’annonce', cues: ['success', 'error', 'chime'] },
+  { id: 'ambience', label: 'Ambiance', glyph: 'sound', title: 'Ambiance : haut-parleurs de décor, déclenchés par une zone ou au démarrage', cues: ['chime'] },
+] as const satisfies readonly { id: string; label: string; glyph: IconName; title: string; cues: readonly Cue[] }[];
 
 function glyphButton(label: string, glyph: IconName, action: () => void) {
   const control = button(label, action);
   control.insertAdjacentHTML('afterbegin', icon(glyph));
   control.classList.add('sound-icon-button');
+  return control;
+}
+
+/** A button of the bar above the plan: its icon alone, its name kept for screen readers and as a tooltip. */
+function barButton(label: string, glyph: IconName, action: () => void, title = label) {
+  const control = el('button', { type: 'button', title, className: 'sound-bar-button' }, el('span', {}, label));
+  control.insertAdjacentHTML('afterbegin', icon(glyph));
+  control.onclick = action;
   return control;
 }
 
@@ -103,6 +113,10 @@ function floorOf(room: Room, entity: Entity) {
 export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   const dock = host.querySelector<HTMLElement>('[data-sound-dock]')!;
   const toggle = host.querySelector<HTMLButtonElement>('[data-sounds-mode]')!;
+  // The Lab's own side panels hold the atelier's sides (lot SO-U1): their splitters, their edge
+  // buttons and their kept widths serve as they are.
+  const shell = host.querySelector<HTMLElement>('[data-studio]')!;
+  const prefs = new KeptPrefs(SOUND_PREFS_KEY);
   const player = new SoundPlayer(() => soundEnabled());
   const budgetLine = el('p', { className: 'sound-result-count' });
   const library = el('div', { className: 'sound-library' });
@@ -138,7 +152,20 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   const pathInfo = el('p', { className: 'sound-source-type', hidden: true });
   const listenerInfo = el('p', { className: 'sound-source-type', hidden: true, role: 'status' });
   const pins = el('div', { className: 'sound-pins' });
-  const floors = el('select', { ariaLabel: 'Étage du plan sonore' });
+  // Storey and zoom over the plan, bottom right: the plan keeps the height of a title row.
+  const corner = planCorner({
+    storey: index => {
+      if (index === storey) return;
+      if (measuring) setPlacement(false);
+      storey = index;
+      view = undefined;
+      draw();
+    },
+    zoom: factor => zoom(factor),
+    fit: () => { view = undefined; draw(); },
+  });
+  let storeyTotal = 1;
+  let shownStorey = -1;
   const level = el('input', { type: 'range', min: '0', max: '100', value: '100', ariaLabel: 'Volume de préécoute' });
   const status = el('output', { role: 'status' });
   const volumeValue = el('span', { className: 'sound-volume-value', textContent: '100 %', ariaHidden: 'true' });
@@ -207,7 +234,6 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     const nextStorey = floorOf(room, source);
     if (storey !== nextStorey) view = undefined;
     storey = nextStorey;
-    floors.value = String(storey);
     draw();
     if (view) {
       view = { ...view, x: source.position[0], z: source.position[2] };
@@ -240,7 +266,6 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
         mode = next;
         search.value = '';
         storey = floorOf(room, entity);
-        floors.value = String(storey);
         if (view) view = { ...view, x: entity.position[0], z: entity.position[2] };
         editor.select(entity.id);
         updateMode();
@@ -503,12 +528,12 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     if (variants.length) library.append(el('h3', {}, 'Variantes du niveau'), ...variants.map(key => row(key, 'sliders')));
   }
 
-  const addSpeaker = glyphButton('Placer un haut-parleur', 'plus', () => setPlacement(!placing || !!moving || placingListener));
-  const moveSpeaker = glyphButton('Déplacer', 'pivot', () => {
+  const addSpeaker = barButton('Placer un haut-parleur', 'plus', () => setPlacement(!placing || !!moving || placingListener));
+  const moveSpeaker = barButton('Déplacer', 'pivot', () => {
     const source = editor.selection;
     if (source?.mechanism?.type === 'speaker') setPlacement(!placing || moving !== source.id || measuring, source.id);
   });
-  const editSource = glyphButton('Éditer le son', 'sliders', () => {
+  const editSource = barButton('Éditer le son', 'sliders', () => {
     const source = editor.selection;
     const cue = source && cuesOf(source)[0];
     if (!cue || !source) return;
@@ -519,7 +544,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     }
     else eventActions.querySelector<HTMLButtonElement>('[data-edit-event]')?.focus();
   });
-  const setReach = glyphButton('Régler la portée', 'ratio', () => {
+  const setReach = barButton('Régler la portée', 'ratio', () => {
     const source = editor.selection;
     if (!source || !view) return;
     if (placing && measuring) { setPlacement(false); return; }
@@ -527,15 +552,15 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     draw(true);
     setPlacement(true, source.id, true);
   });
-  const showZones = glyphButton('Toutes les zones', 'eye', () => {
+  const showZones = barButton('Toutes les zones', 'eye', () => {
     allZones = !allZones;
     showZones.setAttribute('aria-pressed', String(allZones));
     draw(true);
   });
   showZones.setAttribute('aria-pressed', 'false');
 
-  const setListener = glyphButton('Point d’écoute', 'robot', () => setPlacement(!placingListener, undefined, false, true));
-  const clearListener = button('Retirer le point', () => {
+  const setListener = barButton('Point d’écoute', 'robot', () => setPlacement(!placingListener, undefined, false, true));
+  const clearListener = barButton('Retirer le point', 'close', () => {
     listener = undefined;
     if (placingListener) setPlacement(false);
     status.textContent = '';
@@ -579,12 +604,12 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     if (value) map.focus({ preventScroll: true });
   }
 
-  const modeButtons = modes.map(part => glyphButton(part.label, part.glyph, () => {
+  const modeButtons = modes.map(part => barButton(part.label, part.glyph, () => {
     mode = part.id;
     setPlacement(false);
     updateMode();
     draw();
-  }));
+  }, part.title));
   function updateMode() {
     modes.forEach((part, index) => modeButtons[index]!.setAttribute('aria-pressed', String(part.id === mode)));
     addSpeaker.hidden = mode !== 'system' && mode !== 'ambience';
@@ -592,27 +617,57 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   }
   modeBar.append(...modeButtons);
   updateMode();
-  map.append(canvas, triggerArea, zones, reachPreview, speakerZone, listenerPin, pins, speakerPreview, reachReadout, speakerReadout);
+  map.append(canvas, triggerArea, zones, reachPreview, speakerZone, listenerPin, pins, speakerPreview, reachReadout, speakerReadout, corner.element);
+  // Centre: one row above the plan (families on the left, tools on the right), then the plan.
   dock.replaceChildren(
-    modeBar,
-    el('aside', { className: 'sound-panel' }, el('h2', {}, 'Bibliothèque'), library,
-      el('p', { className: 'sound-result-count' }, `${EFFECT_VOICES} voix d’effets · ${ANNOUNCEMENT_VOICES} notes d’annonce max. · ${MAX_AUDIO_SETTINGS_KIB} Kio de réglages max.`), budgetLine),
-    el('div', { className: 'sound-center' },
-      el('header', {}, el('h2', {}, 'Plan sonore'), el('div', { className: 'sound-map-tools' }, floors,
-        button('−', () => zoom(0.8), 'Réduire le plan'),
-        button('+', () => zoom(1.25), 'Agrandir le plan'),
-        button('Cadrer', () => { view = undefined; draw(); }))),
+    el('div', { className: 'sound-bar' }, modeBar,
       el('div', { className: 'sound-plan-actions', role: 'group', ariaLabel: 'Outils du plan sonore' },
-        addSpeaker, moveSpeaker, editSource, setReach, showZones, setListener, clearListener), placement, map),
-    el('aside', { className: 'sound-panel sound-sources' },
-      el('h2', {}, 'Sources'), search,
-      el('div', { className: 'sound-filter-status' }, resultCount, clearFilters), sources,
-      el('section', { className: 'sound-inspector' },
-        el('header', {}, el('h2', {}, 'Préécoute'), sourceName, sourceType, listenerInfo),
-        eventActions,
-        el('div', { className: 'sound-playback' }, field('Volume d’écoute', level), volumeValue, stop), status,
-        el('div', { className: 'sound-source-scroll' }, pathInfo, previewDoorsField, inspectCoverage, sourceTools, inspector))), recipe, coverage,
-  );
+        addSpeaker, moveSpeaker, editSource, setReach, showZones, setListener, clearListener)),
+    placement, map, recipe, coverage);
+  // Left panel of the Lab: the sources of the family and the library, one tab each.
+  const tabs = [
+    { id: 'sources', label: 'Sources', pane: el('div', { className: 'sound-tab-pane sound-sources' },
+      search, el('div', { className: 'sound-filter-status' }, resultCount, clearFilters), sources) },
+    { id: 'library', label: 'Bibliothèque', pane: el('div', { className: 'sound-tab-pane' }, library,
+      el('p', { className: 'sound-result-count' }, `${EFFECT_VOICES} voix d’effets · ${ANNOUNCEMENT_VOICES} notes d’annonce max. · ${MAX_AUDIO_SETTINGS_KIB} Kio de réglages max.`), budgetLine) },
+  ].map(tab => ({ ...tab, button: el('button', { type: 'button', role: 'tab' }, tab.label) }));
+  const chooseTab = (chosen: typeof tabs[number], keep = false) => {
+    for (const tab of tabs) {
+      tab.button.setAttribute('aria-selected', String(tab === chosen));
+      tab.button.tabIndex = tab === chosen ? 0 : -1;
+      tab.pane.hidden = tab !== chosen;
+    }
+    if (keep) prefs.set('library', chosen.id === 'library');
+  };
+  tabs.forEach((tab, index) => {
+    tab.pane.setAttribute('role', 'tabpanel');
+    tab.pane.setAttribute('aria-label', tab.label);
+    tab.button.onclick = () => chooseTab(tab, true);
+    tab.button.onkeydown = event => {
+      const next = tabs[tabStep(event.key, index, tabs.length) ?? -1];
+      if (!next) return;
+      event.preventDefault();
+      // The plan's own arrow keys must not also answer.
+      event.stopPropagation();
+      chooseTab(next, true);
+      next.button.focus();
+    };
+  });
+  chooseTab(tabs[prefs.flag('library', false) ? 1 : 0]!);
+  const leftPane = el('div', { className: 'sound-left', hidden: true },
+    el('div', { className: 'studio-left-tabs', role: 'tablist', ariaLabel: 'Sources et bibliothèque des sons' }, ...tabs.map(tab => tab.button)),
+    ...tabs.map(tab => tab.pane));
+  // Right panel of the Lab: the inspector of the selected source, over the whole height.
+  const rightPane = el('section', { className: 'sound-right sound-inspector', ariaLabel: 'Réglages de la source', hidden: true },
+    el('header', {}, el('h2', {}, 'Préécoute'), sourceName, sourceType, listenerInfo),
+    eventActions,
+    el('div', { className: 'sound-playback' }, field('Volume d’écoute', level), volumeValue, stop), status,
+    el('div', { className: 'sound-source-scroll' }, pathInfo, previewDoorsField, inspectCoverage, sourceTools, inspector));
+  const sides = [
+    { pane: leftPane, panel: host.querySelector<HTMLElement>('[data-panel="left"]')!, edge: host.querySelector<HTMLButtonElement>('[data-toggle-panel="left"]')!, name: 'Sources et bibliothèque' },
+    { pane: rightPane, panel: host.querySelector<HTMLElement>('[data-panel="right"]')!, edge: host.querySelector<HTMLButtonElement>('[data-toggle-panel="right"]')!, name: 'Réglages de la source' },
+  ].map(side => ({ ...side, label: side.edge.getAttribute('aria-label') ?? '', title: side.edge.title }));
+  for (const side of sides) side.panel.append(side.pane);
 
   sourceTools.append(locate, settingsActions);
 
@@ -632,10 +687,13 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       if (refreshLibrary) showLibrary();
       barriers = soundBarriers(room.entities);
       if (listener?.roomId !== room.id) listener = undefined;
-      floors.replaceChildren(...Array.from({ length: room.floorPlan ? storeyCount(room.floorPlan) : 1 }, (_, index) =>
-        el('option', { value: String(index), textContent: storeyLabel(room.floorPlan ?? {}, index) })));
-      floors.value = String(storey);
-      floors.hidden = floors.options.length < 2;
+      storeyTotal = room.floorPlan ? storeyCount(room.floorPlan) : 1;
+      corner.setStoreys(Array.from({ length: storeyTotal }, (_, index) => storeyLabel(room.floorPlan ?? {}, index)));
+      shownStorey = -1;
+    }
+    if (shownStorey !== storey) {
+      shownStorey = storey;
+      corner.show(storey);
     }
     const focused = document.activeElement;
     const focusedList = focused?.parentElement;
@@ -663,7 +721,6 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
         const row = button(entity.label ?? entity.id, () => {
           if (storey !== floorOf(room, entity)) view = undefined;
           storey = floorOf(room, entity);
-          floors.value = String(storey);
           editor.select(entity.id);
         });
         row.dataset.soundSource = entity.id;
@@ -687,7 +744,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       sourceName.textContent = active ? active.label ?? active.id : '';
       sourceType.hidden = !active;
       sourceType.textContent = active
-        ? `${active.mechanism?.type === 'speaker' ? 'Haut-parleur' : 'Mécanisme'}${floors.hidden ? '' : ` · ${storeyLabel(room.floorPlan ?? {}, floorOf(room, active))}`}`
+        ? `${active.mechanism?.type === 'speaker' ? 'Haut-parleur' : 'Mécanisme'}${storeyTotal < 2 ? '' : ` · ${storeyLabel(room.floorPlan ?? {}, floorOf(room, active))}`}`
         : '';
       locate.hidden = !active;
       sourceTools.hidden = !active;
@@ -1025,7 +1082,6 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     if (editor.commit({ ...room, entities }, speaker.id)) setPlacement(false);
   }
 
-  floors.onchange = () => { if (measuring) setPlacement(false); storey = Number(floors.value); view = undefined; draw(); };
   map.onkeydown = event => {
     if (event.key === 'Escape' && placing) { event.preventDefault(); setPlacement(false); return; }
     if (event.target !== map || !view) return;
@@ -1068,7 +1124,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     draw(true);
   };
   map.onpointerdown = event => {
-    if (!view || drag || event.button !== 0 || (event.target instanceof Element && event.target.closest('button'))) return;
+    if (!view || drag || event.button !== 0 || (event.target instanceof Element && event.target.closest('button, .sound-map-corner'))) return;
     if (placing) {
       const room = editor.document;
       if (!room) return;
@@ -1121,6 +1177,14 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     on = value;
     dock.hidden = !on;
     toggle.setAttribute('aria-pressed', String(on));
+    // The Lab's panels show the atelier's sides while it is open; their edge buttons say so.
+    if (on) shell.dataset.sounds = 'on';
+    else delete shell.dataset.sounds;
+    for (const side of sides) {
+      side.pane.hidden = !on;
+      side.edge.setAttribute('aria-label', on ? side.name : side.label);
+      side.edge.title = on ? side.name : side.title;
+    }
     if (on) {
       observer.observe(map);
       draw();
@@ -1143,7 +1207,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     if (!editor.editing) setOn(false);
     else draw();
   });
-  return { setOn, toggle: () => setOn(!on), dispose() { setOn(false); unsubscribe(); } };
+  return { setOn, toggle: () => setOn(!on), dispose() { setOn(false); unsubscribe(); for (const side of sides) side.pane.remove(); } };
 }
 
 export type SoundEditor = ReturnType<typeof mountSoundEditor>;
