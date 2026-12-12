@@ -12,6 +12,7 @@ import type { Pipe } from '../route-schema';
 import { withSprinklers } from '../sprinklers';
 import { createFormPiece, withFormChange } from '../forms';
 import { insertPrefab, prefabLibrary } from '../prefabs';
+import { withSuccessNote } from '../puzzle-rewards';
 import { turnedPrefab } from '../door-prefabs';
 
 /** Ceiling height of the plan (m) and the raised floor of the server room. */
@@ -587,7 +588,12 @@ export function complexeRoom(): Room {
   // E-7b : Taquin et Interrupteurs sur le même mur, chacun avec son voyant.
   const piped = [['puzzle-pipes', 11.2], ['puzzle-lights', 9.9], ['puzzle-sliding', 8.6]].reduce(
     (level, [prefab, x]) => insertPrefab(level, prefab as string, [x as number, 0, -8.5], prefabLibrary[prefab as string]!), gated);
-  const ambiances = setAmbiance(setAmbiance(piped, 'plan-lamp-sas-1', preset('neon'), 'always'), 'plan-lamp-chaufferie-1', preset('emergency'), 'always');
+  // Lot E-8 (réponse 217) : chaque écran a son nom, et la réussite du Taquin est notée comme un
+  // état de la Logique du niveau (« Réussi : Écran Taquin »), lisible par les réactions.
+  const names: Record<string, string> = { 'puzzle-pipes-1-screen': 'Écran Tuyaux', 'puzzle-lights-1-screen': 'Écran Interrupteurs', 'puzzle-sliding-1-screen': 'Écran Taquin' };
+  const named = { ...piped, entities: piped.entities.map(entity => names[entity.id] ? { ...entity, label: names[entity.id]! } : entity) };
+  const noted = withSuccessNote(named, 'puzzle-sliding-1-screen', true);
+  const ambiances = setAmbiance(setAmbiance(noted, 'plan-lamp-sas-1', preset('neon'), 'always'), 'plan-lamp-chaufferie-1', preset('emergency'), 'always');
   // The airlock door sounds heavier: a variant of the level on its opening and closing (SO-7).
   const airlock = { 'door-open': 'son-sas-hydraulique', 'door-close': 'son-sas-hydraulique' } as const;
   return roomSchema.parse({ ...ambiances, entities: ambiances.entities.map(entity => entity.id === 'plan-door-porte-sas' ? { ...entity, soundCues: airlock } : entity) });

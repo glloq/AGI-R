@@ -34,3 +34,30 @@ test('énigmes : le code se pose en un clic, la note près du clavier suit le no
   await side.locator('[data-equipment-model="prefab:door-pattern"]').click();
   await expect(side.locator('[data-equipment-item]').filter({ hasText: 'Ordre C · A · B' })).toHaveCount(1);
 });
+
+// Lot E-8 (réponse 217) : la fiche d'une énigme choisit sa récompense et peut noter sa réussite
+// dans la Logique.
+test('énigmes : la récompense se choisit dans la fiche, la réussite se note dans la Logique', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.getByRole('button', { name: 'Énigmes', exact: true }).click();
+  const side = left.locator('[data-equipment-side]');
+  await side.locator('[data-equipment-model="prefab:puzzle-lights"]').click();
+  const screen = side.locator('[data-equipment-item]').filter({ hasText: 'Interrupteurs 3 × 3' });
+  await expect(screen).not.toContainText('N’ouvre rien');
+  await screen.click();
+  // The card's light is its reward already.
+  const reward = page.locator('[data-puzzle-reward]');
+  await expect(reward.locator('option:checked')).toHaveText('Allumer « Voyant du tableau »');
+  await page.locator('[data-puzzle-success]').check();
+  await expect(page.locator('[data-edit-message]')).toContainText('État « Réussi : Écran du mini-jeu » ajouté à la Logique');
+  await reward.selectOption({ label: 'Rien encore' });
+  await expect(page.locator('[data-edit-message]')).toContainText('Récompense retirée');
+  // No wire left: its only tie is the reaction that notes the success.
+  await expect(side.locator('[data-equipment-item]').filter({ hasText: 'Interrupteurs 3 × 3' })).toContainText('Relié : 1 réaction');
+  await expect(page.locator('[data-puzzle-success]')).toBeChecked();
+  await page.locator('[data-puzzle-success]').uncheck();
+  await expect(side.locator('[data-equipment-item]').filter({ hasText: 'Interrupteurs 3 × 3' })).toContainText('N’ouvre rien encore');
+});

@@ -1,4 +1,5 @@
 import { clueUpdates } from '../content/puzzles';
+import { notesSuccess, rewardable, rewardsOf, rewardTargets, successMemory, withReward, withSuccessNote } from '../content/puzzle-rewards';
 import { consoleFaces, faceIds, type FaceId } from '../content/console-faces';
 import { surfacePresetPicker } from './surface-preset-picker';
 import { ceilingLightsPanel } from './ceiling-lights-panel';
@@ -585,6 +586,42 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       el('label', { className: 'settings-check' }, reset, 'Repartir de zéro à chaque ouverture'),
       preview);
     section.dataset.gridSettings = grid.game;
+    return section;
+  }
+
+  /**
+   * The reward of a puzzle (lot E-8, greg answer 217): solved, it drives one object of the room
+   * (open a door, light a lamp, start or show a platform), and may note its success as a state of
+   * the level's logic, read by reactions and the « Logique » tab.
+   */
+  function rewardSection(room: Room, entity: Entity) {
+    const targets = rewardTargets(room, entity.id);
+    const current = rewardsOf(room, entity.id)[0];
+    const choice = el('select', {}, el('option', { value: '' }, 'Rien encore'), ...targets.map(target => {
+      const option = el('option', { value: target.id }, target.words);
+      option.selected = target.id === current;
+      return option;
+    }));
+    choice.dataset.puzzleReward = '';
+    choice.onchange = () => {
+      const now = editor.document;
+      if (!now) return;
+      const words = targets.find(target => target.id === choice.value)?.words;
+      if (editor.commit(withReward(now, entity.id, choice.value || undefined), entity.id)) editor.report(words ? `Récompense : ${words[0]!.toLowerCase()}${words.slice(1)} (Ctrl+Z pour revenir).` : 'Récompense retirée (Ctrl+Z pour revenir).');
+    };
+    const note = el('input', { type: 'checkbox', checked: notesSuccess(room, entity.id) });
+    note.dataset.puzzleSuccess = '';
+    note.onchange = () => {
+      const now = editor.document;
+      if (now && editor.commit(withSuccessNote(now, entity.id, note.checked), entity.id)) {
+        editor.report(note.checked ? `État « Réussi : ${entity.label} » ajouté à la Logique (Ctrl+Z pour revenir).` : 'État de réussite retiré.');
+      }
+    };
+    const section = el('section', { className: 'puzzle-reward' }, el('h3', {}, 'Récompense'),
+      el('p', { className: 'hint' }, 'Une fois réussie, l’énigme agit sur :'),
+      field('Récompense', choice),
+      el('label', { className: 'settings-check' }, note, 'Noter la réussite dans la Logique (un état vrai, lisible par les réactions)'));
+    section.dataset.puzzleRewardMemory = successMemory(entity.id);
     return section;
   }
 
@@ -1624,6 +1661,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       else if (mechanism?.type === 'weight-plate') section = weightPlateSection(entity, mechanism);
       else if (mechanism) section = genericSection(entity, mechanism);
       if (section) body.append(section);
+      if (rewardable(entity)) body.append(rewardSection(room, entity));
       // A screen of the kit (lot Z-2): ZIA may show her face on it.
       if (isZiaScreenModel(entity.model)) body.append(ziaSection(entity));
       if (mechanism && logicMechanisms.includes(mechanism.type)) body.append(backstageSection(entity));

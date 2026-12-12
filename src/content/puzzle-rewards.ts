@@ -1,0 +1,125 @@
+/*
+ * Lot E-8 (docs/73, greg answer 217): the reward of a puzzle, chosen in its sheet. A puzzle solved
+ * always changes something: it drives an actuator (open a door, light a lamp, start or show a
+ * platform) and, if the author wants, notes its success as a state of the level's logic (a
+ * memory, read by reactions and the « Logique » tab). Pure functions on the room: the sheet and the
+ * tests share them; the game only sees ordinary links, routes, traps, memories and reactions.
+ */
+import type { Memory, Reaction } from './reactions';
+import type { Entity, Room } from './room';
+
+export type RewardKind = 'door' | 'light' | 'platform';
+
+export interface RewardTarget {
+  readonly id: string;
+  readonly kind: RewardKind;
+  /** What the puzzle does to it, in words: « Ouvrir « Porte du sas » ». */
+  readonly words: string;
+}
+
+/** The mechanisms whose yes/no output can be a puzzle solved (the « Énigmes » family). */
+export const REWARDED = ['terminal', 'sequence', 'weight-plate', 'light-sensor', 'switch', 'and', 'or', 'xor', 'not'] as const;
+export const rewardable = (entity: Pick<Entity, 'mechanism'>) => (REWARDED as readonly string[]).includes(entity.mechanism?.type ?? '');
+
+const quoted = (entity: Entity) => `« ${entity.label} »`;
+
+/** What a target becomes when the puzzle is solved, or undefined when it is no target. */
+function targetOf(entity: Entity): RewardTarget | undefined {
+  const type = entity.mechanism?.type;
+  if (type === 'door' || type === 'exit' || type === 'elevator') return { id: entity.id, kind: 'door', words: `Ouvrir ${quoted(entity)}` };
+  if (type === 'lamp' || type === 'light') return { id: entity.id, kind: 'light', words: `Allumer ${quoted(entity)}` };
+  if (entity.trap?.kind === 'appear') return { id: entity.id, kind: 'platform', words: `Faire apparaître ${quoted(entity)}` };
+  if (entity.trap?.kind === 'signal') return { id: entity.id, kind: 'platform', words: `Faire tomber ${quoted(entity)}` };
+  if (entity.route) return { id: entity.id, kind: 'platform', words: `Mettre en marche ${quoted(entity)}` };
+  return undefined;
+}
+
+/** How a target listens to the puzzle: a wire to its input, or the signal its trap or route follows. */
+function drive(entity: Entity): 'link' | 'trap' | 'route' {
+  const type = entity.mechanism?.type;
+  if (type === 'door' || type === 'exit' || type === 'elevator' || type === 'lamp' || type === 'light') return 'link';
+  return entity.trap && entity.trap.kind !== 'collapse' ? 'trap' : 'route';
+}
+
+/** What the puzzle may reward in this room: doors first, then lights, then platforms. */
+export function rewardTargets(room: Pick<Room, 'entities'>, puzzle: string): RewardTarget[] {
+  const order: Record<RewardKind, number> = { door: 0, light: 1, platform: 2 };
+  return room.entities.flatMap(entity => {
+    const target = entity.id === puzzle ? undefined : targetOf(entity);
+    return target ? [target] : [];
+  }).sort((a, b) => order[a.kind] - order[b.kind]);
+}
+
+/** Whether `entity` is driven by `puzzle` as its reward. */
+function rewardedBy(room: Pick<Room, 'links'>, entity: Entity, puzzle: string) {
+  const how = drive(entity);
+  if (how === 'trap') return entity.trap?.on === puzzle;
+  if (how === 'route') return entity.route?.on === puzzle;
+  return room.links.some(link => link.from === puzzle && link.to === entity.id && link.input === 'in');
+}
+
+/** The targets the puzzle drives now (usually one). */
+export function rewardsOf(room: Pick<Room, 'entities' | 'links'>, puzzle: string): string[] {
+  return rewardTargets(room, puzzle).filter(target => rewardedBy(room, room.entities.find(entity => entity.id === target.id)!, puzzle)).map(target => target.id);
+}
+
+/**
+ * The room with `puzzle` driving `target` only (none: nothing). Its other links, and what other
+ * objects drive, are kept: a door opened by a keypad may also open with this puzzle.
+ */
+export function withReward<R extends Pick<Room, 'entities' | 'links'>>(room: R, puzzle: string, target: string | undefined): R {
+  const targets = new Set(rewardTargets(room, puzzle).map(item => item.id));
+  const links = room.links.filter(link => !(link.from === puzzle && targets.has(link.to) && link.input === 'in'));
+  const entities = room.entities.map(entity => {
+    if (!targets.has(entity.id)) return entity;
+    const chosen = entity.id === target;
+    const how = drive(entity);
+    if (how === 'trap' && entity.trap) {
+      if (chosen) return { ...entity, trap: { ...entity.trap, on: puzzle } };
+      if (entity.trap.on !== puzzle) return entity;
+      // A trap on a signal needs one: no longer the puzzle's reward, it stays in place, fixed.
+      const fixed = { ...entity };
+      delete fixed.trap;
+      return fixed;
+    }
+    if (how === 'route' && entity.route) {
+      // A platform started by the puzzle moves on its signal.
+      if (chosen) return { ...entity, route: { ...entity.route, mode: 'signal' as const, on: puzzle } };
+      if (entity.route.on !== puzzle) return entity;
+      // No longer started by the puzzle: it goes back and forth by itself.
+      const route = { ...entity.route, mode: 'cycle' as const };
+      delete route.on;
+      return { ...entity, route };
+    }
+    return entity;
+  });
+  const chosen = target !== undefined && targets.has(target) ? room.entities.find(entity => entity.id === target) : undefined;
+  return { ...room, entities, links: chosen && drive(chosen) === 'link' ? [...links, { from: puzzle, to: chosen.id, input: 'in' }] : links };
+}
+
+/** The memory that notes the success of `puzzle`, and the reaction that writes it. */
+export const successMemory = (puzzle: string) => `reussi-${puzzle}`.slice(0, 64);
+
+export function notesSuccess(room: Pick<Room, 'reactions'>, puzzle: string): boolean {
+  return (room.reactions ?? []).some(reaction => reaction.id === successMemory(puzzle));
+}
+
+/**
+ * The room noting (or no longer) the success of `puzzle` as a state of the logic: a memory
+ * « Réussi : … », off at the start, turned on once by a reaction when the puzzle sends yes.
+ */
+export function withSuccessNote<R extends Pick<Room, 'entities' | 'reactions' | 'memories'>>(room: R, puzzle: string, on: boolean): R {
+  const id = successMemory(puzzle);
+  const reactions = (room.reactions ?? []).filter(reaction => reaction.id !== id);
+  const memories = (room.memories ?? []).filter(memory => memory.id !== id);
+  if (!on) return { ...room, reactions, memories };
+  const label = room.entities.find(entity => entity.id === puzzle)?.label ?? puzzle;
+  const memory: Memory = { id, label: `Réussi : ${label}`.slice(0, 60), kind: 'flag', initial: false };
+  const reaction = {
+    id, label: `Quand « ${label} » est réussi`.slice(0, 80), group: 'Énigmes',
+    when: [{ on: 'turns-on', entity: puzzle }],
+    do: [{ do: 'set-memory', memory: id, value: true }],
+    rerun: 'ignore', once: true,
+  } as unknown as Reaction;
+  return { ...room, reactions: [...reactions, reaction], memories: [...memories, memory] };
+}
