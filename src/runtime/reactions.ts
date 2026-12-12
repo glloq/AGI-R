@@ -5,6 +5,7 @@ import {
 } from '../content/reactions';
 import type { animationCues } from '../content/animation/schema';
 import type { CapabilityId, CapabilityOp } from '../content/level-settings';
+import type { ZiaNetwork } from '../content/zia';
 import { stepWaitsForClip, type ReactionClips } from '../content/reaction-clips';
 
 /**
@@ -40,6 +41,9 @@ export interface ReactionHost {
   sent?(message: string, reaction: string): void;
   /** Reveals, hides, breaks, repairs, switches off or on, or installs a robot capability (ADR 0087). */
   capability(op: CapabilityOp, id: CapabilityId): void;
+  /** « ZIA écrit » and her network (lots Z-3 to Z-7, docs/72 § 7). */
+  zia?(step: Extract<Step, { do: 'zia' }>): void;
+  ziaNetwork?(value: ZiaNetwork | 'rooms'): void;
 }
 
 /** What the runner needs of the clips made from the reactions (content/reaction-clips.ts). */
@@ -605,6 +609,8 @@ export class Reactions {
       case 'camera-back': for (const clip of this.made.shots) this.host.clip('stop', clip); break;
       case 'sound': this.host.sound(step.cue); break;
       case 'say': this.host.say(step.text, step.seconds, step.style); break;
+      case 'zia': this.host.zia?.(step); break;
+      case 'zia-network': this.host.ziaNetwork?.(step.value as ZiaNetwork | 'rooms'); break;
       case 'capability': this.host.capability(step.op, step.capability); break;
       case 'set-memory': {
         const memory = this.memories.get(step.memory);

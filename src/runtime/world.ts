@@ -15,12 +15,14 @@ import { TICK_SECONDS } from '../core/clock';
 import type { AnimationEngine, AnimationHost } from './animation/engine';
 import { Conveyors } from './animation/conveyors';
 import { Speakers } from './announcements';
+import { Zia } from './zia';
 import { Cameras, Printers } from './surveillance';
 import type { DetectorReason } from './explain';
 import { Sequence } from './sequence';
 import { mirrorTilt, SignalGraph, type Signal } from './signals';
 import { commandSource, isCommandSource, Reactions } from './reactions';
-import { commandedInputs } from '../content/reactions';
+import { commandedInputs, type Step } from '../content/reactions';
+import type { ZiaNetwork } from '../content/zia';
 import type { Terminals } from './terminals';
 import type { GameVariables } from './terminals-state';
 import { family } from './families';
@@ -145,7 +147,7 @@ export type ConsoleOp = 'power-on' | 'power-off' | 'eject' | 'insert';
 /** Actions that cost no battery: the head, the lamp switch, the camera and the projector. */
 /** Battery level at which R-01 is folded into the compact tank (greg, 2026-12-11). */
 export const LOW_BATTERY_FOLD = 0.05;
-const FREE_ACTIONS: ReadonlySet<WorldAction['type']> = new Set(['head', 'lamp', 'lamp-power', 'read-photo', 'aim', 'photo', 'memorize', 'photo-undo', 'projector', 'terminal']);
+const FREE_ACTIONS: ReadonlySet<WorldAction['type']> = new Set(['head', 'lamp', 'lamp-power', 'read-photo', 'aim', 'photo', 'memorize', 'photo-undo', 'projector', 'terminal', 'zia-answer']);
 
 
 
@@ -207,6 +209,8 @@ export class World {
   private readonly printers: Printers;
   /** Speakers and intercoms (docs/engine/30). */
   private readonly speakers: Speakers;
+  /** ZIA (lots Z-3 to Z-7, docs/72 § 7): her messages, mood and network. */
+  readonly zia: Zia;
   /** Bodies of each solid an animation moves, and the objects a belt may carry. */
   private readonly animatedBodies = new Map<string, Entity[]>();
   /** Moving platforms played on command (`signal`, `auto`): the world tells their clip which way to go. */
@@ -506,6 +510,7 @@ export class World {
     this.cameras = new Cameras(this.room.entities);
     this.printers = new Printers(this.room.entities);
     this.speakers = new Speakers(this.room.entities);
+    this.zia = new Zia(this.room.floorPlan, this.room.entities);
     this.grippables = this.room.entities.filter(entity => entity.grippable === true);
     // Mouvements, shots and actions of R-01 of the reactions (v35) are clips of the same engine (docs/46 § 8).
     this.reactionClips = this.room.reactions?.length ? reactionClips(this.room) : undefined;
@@ -826,6 +831,8 @@ export class World {
       terminal: (order: { terminal: string; op: import('../content/reactions').TerminalOp; target?: string | undefined; text?: string | undefined }) => this.terminals?.order(order, this.time),
       sent: (message: string, reaction: string) => this.events.emit({ kind: 'message', message, source: `reaction:${reaction}` }),
       capability: (op: CapabilityOp, id: CapabilityId) => this.changeCapability(op, id),
+      zia: (step: Extract<Step, { do: 'zia' }>) => { this.zia.post(step, this.time, this.player); this.changes++; },
+      ziaNetwork: (value: ZiaNetwork | 'rooms') => { this.zia.setNetwork(value); this.changes++; },
       say: (text: string, seconds: number, style?: 'title' | 'note') => {
         this.sayings.splice(0, this.sayings.length, ...this.sayings.filter(item => item.text !== text), { text, start: this.time, seconds, ...(style ? { style } : {}) });
         this.changes++;
@@ -1013,6 +1020,7 @@ export class World {
       ...(this.reactions ? { reactions: this.reactions.snapshot() } : {}),
       ...(this.terminals ? { terminals: { ...this.terminals.snapshot(), globals: this.terminalGlobals() } } : {}),
       ...(this.sayings.length ? { sayings: this.sayings.map(item => ({ ...item })) } : {}),
+      ...(this.zia.snapshot() ? { zia: this.zia.snapshot() } : {}),
     };
   }
 
@@ -1139,6 +1147,7 @@ export class World {
     assign(this.edges, state.edges ?? {});
     for (const [id, value] of this.reactions?.outputs() ?? []) this.outputs.set(id, value);
     this.sayings.splice(0, this.sayings.length, ...(state.sayings ?? []));
+    this.zia.restore(state.zia);
     this.inventory.clear();
     for (const id of state.inventory) this.inventory.add(id);
     this.away.clear();
@@ -1208,6 +1217,8 @@ export class World {
     if (this.body.empty) return false;
     if (action.type === 'cinematic-skip') return this.animation?.skip(TICK_SECONDS) === true && this.changed(true);
     if (action.type === 'capsule-start') return this.capsules.begin() && this.changed(true);
+    // Answering ZIA is not an action of the robot: allowed during a cinematic too.
+    if (action.type === 'zia-answer') return this.answerZia(action.seq, action.choice);
     // A cinematic that locks the controls refuses the player's actions (the head still follows the
     // camera when only driving and actions are locked).
     const lock = this.controlLock;
@@ -1280,8 +1291,17 @@ export class World {
       const target = this.entities.get(action.entity);
       return target ? this.readPhoto(target, action.code) : false;
     }
-    if (action.type === 'cinematic-skip' || action.type === 'capsule-start') return false;
+    if (action.type === 'cinematic-skip' || action.type === 'capsule-start' || action.type === 'zia-answer') return false;
     return this.rotateGrip(action.direction);
+  }
+
+  /** The player answers ZIA (lot Z-6): the answer's message reaches the reactions and the terminals. */
+  private answerZia(seq: number, choice: number) {
+    const message = this.zia.answer(seq, choice, this.player);
+    if (!message) return false;
+    this.reactions?.post(message);
+    this.events.emit({ kind: 'message', message, source: 'zia' });
+    return this.changed(true);
   }
 
   /** A control the player operated (a step chosen, a number entered): « est actionné » for the reactions. */
@@ -3013,6 +3033,8 @@ export class World {
         this.changes++;
       }
     }
+    // ZIA's messages that waited for her network come once R-01 has it.
+    if (this.zia.state.pending.length && this.zia.deliver(this.time, this.player)) this.changes++;
     // Terminals after the reactions: what both sent this tick is heard at the next one (docs/47).
     if (this.terminals) {
       const revision = this.terminals.revision;

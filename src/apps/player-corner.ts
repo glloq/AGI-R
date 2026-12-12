@@ -36,6 +36,8 @@ export interface CornerSource {
   readonly lean: boolean;
   /** The world, for the battery detail. */
   readonly world: World;
+  /** The level uses ZIA (her phone on C, lot Z-6). */
+  readonly zia?: boolean;
 }
 
 export interface CornerActions {
@@ -197,6 +199,8 @@ export function mountPlayerCorner(host: HTMLElement, source: () => CornerSource,
       shownValue = value;
       return writeDetail() || written;
     },
+    /** Puts a button of another part between the battery and the gear (ZIA's network, lot Z-4). */
+    insert(node: HTMLElement) { corner.insertBefore(node, gear); },
     /** The panels open (tests, diagnostics). */
     describe() {
       return panel && !panel.hidden ? 'settings' : !detail.hidden ? 'battery' : 'closed';

@@ -39,14 +39,16 @@ const ROOMS = [
   // lights fewer for it and its neighbours); enamel shades hanging 90 cm in the small green room.
   // Not in the hall: the corridor sees it, and one more lamp object there puts it at 101 for 100.
   room('accueil', 'Accueil', [-9, -3, 9, 7], 'office', 'warm'),
-  room('couloir', 'Couloir technique', [0, -3, 12, 3], 'technical', 'cold', { fixtures: { kind: 'glow' } }),
-  room('serveurs', 'Salle serveurs', [0, -9, 6, 6], 'technical', 'dim', { raise: RAISE }),
-  room('chaufferie', 'Chaufferie', [6, -9, 6, 6], 'storage', 'emergency'),
-  room('reserve', 'Réserve noire', [0, 0, 6, 5], 'storage', 'dark'),
+  // ZIA's network (lot Z-4): good in the hall, the green room and her room; medium in the corridor
+  // and the airlock; weak in the servers' and boiler rooms; none in the dark rooms (greg 2026-12-12).
+  room('couloir', 'Couloir technique', [0, -3, 12, 3], 'technical', 'cold', { fixtures: { kind: 'glow' }, ziaNetwork: 2 }),
+  room('serveurs', 'Salle serveurs', [0, -9, 6, 6], 'technical', 'dim', { raise: RAISE, ziaNetwork: 1 }),
+  room('chaufferie', 'Chaufferie', [6, -9, 6, 6], 'storage', 'emergency', { ziaNetwork: 1 }),
+  room('reserve', 'Réserve noire', [0, 0, 6, 5], 'storage', 'dark', { ziaNetwork: 0 }),
   // Yellow light beside the dark storeroom, through a door that opens by itself (greg, 2026-12-10).
-  room('sas', 'Sas de sortie', [6, 0, 6, 4], 'technical', 'warm'),
+  room('sas', 'Sas de sortie', [6, 0, 6, 4], 'technical', 'warm', { ziaNetwork: 2 }),
   // West of the hall (greg's point 308, 2026-12-11): a small dark room and a small room in green light.
-  room('sombre', 'Petite pièce sombre', [-12, -3, 3, 3.5], 'storage', 'dark'),
+  room('sombre', 'Petite pièce sombre', [-12, -3, 3, 3.5], 'storage', 'dark', { ziaNetwork: 0 }),
   room('verte', 'Petite pièce verte', [-12, 0.5, 3, 3.5], 'lab', 'green', { floor: { material: 'resin', tint: '#9fb4a6', relief: 0.6 }, skirting: 'cove', fixtures: { kind: 'pendant', look: 'dish', density: 12, drop: 0.9 } }),
 ];
 
@@ -500,7 +502,7 @@ export function complexeRoom(): Room {
         add(up({ ...board, id: 'zia-tremplin', label: 'Tremplin', spring: { height: 1 } }));
       }
       add(up(piece(structure, 'switch', 'zia-interrupteur-piege', 'Interrupteur de la dalle', [-5, 0.9])));
-      add(up(board('panneau-zia', 'Salle de ZIA', ['ZIA vous suit des yeux.', 'Le convoyeur vous porte.', 'Trois blocs : sautez, [Espace]', 'tenu pour un saut chargé.', 'Montez sur la plateforme mobile.', 'Au nord-ouest : dalles piégées.', 'Au sud : un tremplin.', 'Le conduit à l’est : la chute', 'vers la réserve noire.'], [0.9, 1.3, -2.92], '+z', 1.6)));
+      add(up(board('panneau-zia', 'Salle de ZIA', ['ZIA vous suit des yeux.', 'Haut-parleur [E] : coupure réseau.', 'Trois blocs : sautez, [Espace]', 'tenu pour un saut chargé.', 'Montez sur la plateforme mobile.', 'Au nord-ouest : dalles piégées.', 'Au sud : un tremplin.', 'Le conduit à l’est : la chute', 'vers la réserve noire.'], [0.9, 1.3, -2.92], '+z', 1.6)));
       // Room plates over the doors (lot AF-2, docs/77): plain texts, painted in the posters'
       // shared atlas and drawn with them in one batch (no draw call more).
       for (const [id, text, [x, y, z], facing] of DOOR_PLATES) {
@@ -560,6 +562,31 @@ export function complexeRoom(): Room {
       { id: 'ambiance-zia', label: 'Ambiance · Ventilation de la salle de ZIA', group: 'Ambiances du Plan sonore', rerun: 'ignore',
         when: [{ on: 'level-starts' }, { on: 'every', seconds: 10 }], do: [{ do: 'pulse', entity: 'zia-ventilation', input: 'in' }] },
       { id: 'sas', label: 'Sas ouvert', once: true, when: [{ on: 'turns-on', entity: 'plaque-sas' }], do: [cue('success'), say('Le sas s’ouvre. Il demande un code.')] },
+      // ZIA (lots Z-3 to Z-7, docs/72 § 7): her notification at the top, her network in the corner,
+      // the phone (C) to answer her, a bubble by her speaker when the network is cut.
+      { id: 'zia-bonjour', label: 'ZIA salue R-01', group: 'ZIA', once: true, when: [{ on: 'level-starts' }],
+        do: [{ do: 'wait', seconds: 3 }, { do: 'zia', say: 'hello', mood: 'happy' }, { do: 'wait', seconds: 4 },
+          { do: 'zia', text: 'Tu me réponds ? Ouvre le téléphone : touche C, ou l’icône réseau en haut à droite.', choices: [{ label: 'Oui', send: 'zia-oui' }, { label: 'Non', send: 'zia-non' }] }] },
+      { id: 'zia-oui', label: 'ZIA : réponse oui', group: 'ZIA', when: [{ on: 'message', message: 'zia-oui' }],
+        do: [{ do: 'zia', text: 'Super ! Tiens, un souvenir de mes années de service.', mood: 'proud', image: 'robot-poster' }] },
+      { id: 'zia-non', label: 'ZIA : réponse non', group: 'ZIA', when: [{ on: 'message', message: 'zia-non' }],
+        do: [{ do: 'zia', text: 'Non ? Tu viens pourtant de me répondre…', mood: 'mischief' }] },
+      { id: 'zia-couloir', label: 'ZIA : le couloir capte mal', group: 'ZIA', once: true, when: [{ on: 'activated', entity: 'interrupteur-couloir' }],
+        do: [{ do: 'wait', seconds: 2 }, { do: 'zia', text: 'Dans le couloir, mon réseau est moyen : mes mots y arrivent lettre par lettre. Regarde les barres en haut à droite.', mood: 'curious' }] },
+      { id: 'zia-courant', label: 'ZIA : photo de la chaufferie', group: 'ZIA', once: true, when: [{ on: 'turns-on', entity: 'disjoncteur' }],
+        do: [{ do: 'zia', say: 'bravo', mood: 'proud' }, { do: 'wait', seconds: 3 },
+          { do: 'zia', text: 'Ici le réseau est faible : tu ne peux pas répondre. Retourne au couloir. Tu veux une photo ?', choices: [{ label: 'Oui', send: 'zia-photo' }, { label: 'Non merci', send: 'zia-pas-de-photo' }] }] },
+      { id: 'zia-photo', label: 'ZIA : photo envoyée', group: 'ZIA', when: [{ on: 'message', message: 'zia-photo' }],
+        do: [{ do: 'zia', text: 'Voilà la chaufferie, avant qu’elle ne rouille.', mood: 'happy', image: 'machine-photo' }] },
+      { id: 'zia-pas-de-photo', label: 'ZIA : pas de photo', group: 'ZIA', when: [{ on: 'message', message: 'zia-pas-de-photo' }],
+        do: [{ do: 'zia', text: 'Bon. Je la garde pour moi.', mood: 'sulky' }] },
+      { id: 'zia-coupure', label: 'ZIA : coupure du réseau', group: 'ZIA', once: true, when: [{ on: 'activated', entity: 'zia-haut-parleur' }],
+        do: [{ do: 'zia-network', value: 0 }, { do: 'wait', seconds: 4.5 },
+          { do: 'zia', text: 'Coupure réseau ! Je ne parle plus que par ce haut-parleur.', mood: 'concerned' }, { do: 'wait', seconds: 5 },
+          { do: 'zia', text: 'Tu as eu peur ?', choices: [{ label: 'Oui', send: 'zia-peur' }, { label: 'Pas du tout', send: 'zia-pas-peur' }] }, { do: 'wait', seconds: 4 },
+          { do: 'zia', say: 'wait' }, { do: 'wait', seconds: 5 }, { do: 'zia-network', value: 'rooms' }] },
+      { id: 'zia-peur', label: 'ZIA : peur', group: 'ZIA', when: [{ on: 'message', message: 'zia-peur' }], do: [{ do: 'zia', text: 'Moi aussi. Ne me laisse plus jamais sans réseau.', mood: 'sleepy' }] },
+      { id: 'zia-pas-peur', label: 'ZIA : pas peur', group: 'ZIA', when: [{ on: 'message', message: 'zia-pas-peur' }], do: [{ do: 'zia', say: 'chat', mood: 'mischief' }] },
     ],
     objectives: {
       order: 'any',

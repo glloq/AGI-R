@@ -781,6 +781,11 @@ export const floorPlanSchema = z.strictObject({
      */
     skirting: z.optional(z.enum(['painted', 'wood', 'cove'])),
     /**
+     * Quality of ZIA's network in the room (lot Z-4, docs/72 § 7, optional field: no new version):
+     * 3 good, 2 medium, 1 weak, 0 none. Absent: good. The logic may set it everywhere for a while.
+     */
+    ziaNetwork: z.optional(z.int().check(z.gte(0), z.lte(3))),
+    /**
      * Ceiling lighting of the room by preset (lot MS-3, optional field: no new version, docs/78), in place of `lights`:
      * `none`, ceiling fittings (`ceiling`), hanging lamps (`pendant`) or the whole ceiling as a
      * LED panel (`glow`: no lamp, the ceiling glows and the room's ambience rises a notch).

@@ -76,6 +76,7 @@ import type { Entity } from '../content/room';
 import { localSize } from '../content/room-edit';
 import { consoleScreen, insertedDisk, screenKey } from '../runtime/console-screen';
 import { animatedZiaScreens, ziaScreenView } from '../runtime/zia-screen';
+import { ZIA_MOODS } from '../content/zia';
 import { isZiaScreenModel, ziaCanvasSize, ziaColours, ziaScreenRect } from '../content/zia-screens';
 import { ConsoleScreen } from './console/screen';
 import { acrossDark, RoomLightMask, roomMaskUniforms } from './room-mask';
@@ -898,7 +899,7 @@ export class View {
       let key = '';
       for (const item of this.ziaScreens.values()) {
         if (item.painted && !moving.has(item)) continue;
-        const view = ziaScreenView(item.entity, world.player, world.seconds);
+        const view = ziaScreenView(item.entity, world.player, world.seconds, ZIA_MOODS[world.zia.state.mood].face);
         if (item.screen.update(view, world.seconds)) this.changes++;
         item.painted = true;
         key += `${item.entity.id}:${view.face}${view.gaze ? `@${view.gaze.join(',')}` : ''};`;
@@ -2082,7 +2083,7 @@ export class View {
       const moving = animatedZiaScreens(this.ziaScreens.values(), world.player);
       for (const item of this.ziaScreens.values()) {
         if (item.painted && !moving.has(item)) continue;
-        const view = ziaScreenView(item.entity, world.player, world.seconds);
+        const view = ziaScreenView(item.entity, world.player, world.seconds, ZIA_MOODS[world.zia.state.mood].face);
         key += item.painted ? screenKey(view) + item.screen.motionKey(view, world.seconds) + ';' : 'new;';
       }
     }

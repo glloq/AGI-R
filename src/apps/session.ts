@@ -14,8 +14,8 @@ import { AIM, aimRange, clampAimFor, REST_AIM, ROBOT_MODES } from '../runtime/ro
 import { RobotPhoto, type DiskRecord } from '../rendering/robot-photo';
 import { announcementNote, diskNote, Notebook, photoNote, readingNote, terminalNotes } from '../runtime/notebook';
 import { mountAnnouncementHud } from './announcement-hud';
-import type { ZiaAnnouncements } from './zia-box';
-import { ziaSupports } from '../runtime/zia-reach';
+import type { ZiaUi } from './zia/zia-ui';
+import { levelUsesZia } from '../runtime/zia';
 import { mountNotebookDialog } from './notebook-dialog';
 import { mountInteractionFocus } from './interaction-focus';
 import type { TerminalCamera, TerminalUi } from './terminal-ui';
@@ -554,18 +554,11 @@ export function startSession(
    * the robot there and opens the split view; the other targets keep their focus panels.
    */
   /**
-   * The message box of ZIA (lot Z-3, docs/72): loaded only in play, in a room where ZIA has a
-   * speaker or a screen. Announcements of a speaker in reach become her messages.
+   * ZIA in play (lots Z-3 to Z-7, docs/72 § 7): her notification, her network icon in the corner,
+   * the phone and her bubbles by the speakers; loaded only in a level that uses her.
    */
-  const ziaSupportList = options.editable || options.autopilot ? [] : ziaSupports(world.room.entities);
-  let ziaAnnouncements: ZiaAnnouncements | undefined;
-  if (ziaSupportList.length) {
-    void import('./zia-box').then(({ mountZiaAnnouncements }) => {
-      if (signal.aborted) return;
-      ziaAnnouncements = mountZiaAnnouncements(host, ziaSupportList, world, point => view.projectVisible(point), value => expose('ziaBox', value));
-      wake();
-    });
-  }
+  let ziaUi: ZiaUi | undefined;
+  const usesZia = !options.editable && !options.autopilot && levelUsesZia(world.room);
   /** Labels of the jump aid (edit mode, lot P-1): where each one stands in the room. */
   let jumpLabels: { element: HTMLElement; at: readonly [number, number, number] }[] = [];
   let jumpLayer: HTMLElement | undefined;
@@ -796,7 +789,7 @@ export function startSession(
   const profileSelect = () => host.ownerDocument.querySelector<HTMLSelectElement>('[data-profile]');
   const corner = mountPlayerCorner(host, () => {
     const mode = ROBOT_MODES[world.body.mode];
-    return { presence, modes: world.robotModes, neck: mode.neck.min !== mode.neck.max, turn: mode.aim.yaw > 0, lean: mode.aim.roll > 0, world };
+    return { presence, modes: world.robotModes, neck: mode.neck.min !== mode.neck.max, turn: mode.aim.yaw > 0, lean: mode.aim.roll > 0, world, zia: usesZia };
   }, {
     quality(choice?: Quality) {
       const select = profileSelect();
@@ -807,6 +800,21 @@ export function startSession(
       return (select?.value ?? 'normal') as Quality;
     },
   });
+  if (usesZia) {
+    void import('./zia/zia-ui').then(({ mountZiaUi }) => {
+      if (signal.aborted) return;
+      ziaUi = mountZiaUi(host, {
+        world,
+        insert: node => corner.insert(node),
+        project: point => view.projectVisible(point),
+        answer: (seq, choice) => { queue.push({ type: 'zia-answer', seq, choice }); wake(); },
+        sound: event => { if (sounds.play(resolvedActionSound(world.room, event))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`); },
+        expose: value => expose('zia', value),
+        wake,
+      });
+      wake();
+    });
+  }
   view.exposure = brightness();
   // « Luminosité de la vue » in the Lab's settings (HJ-3) changes it live.
   window.addEventListener('agi-brightness', () => { view.exposure = brightness(); wake(); }, { signal });
@@ -1327,7 +1335,8 @@ export function startSession(
       exposeNumbers('robotPosition', () => fixed(3, world.player), ...world.player);
       expose('photos', String(photo.revision));
       const announcements = world.announcements();
-      expose('announcement', announcementHud.update(ziaAnnouncements?.update(announcements) ?? announcements));
+      expose('announcement', announcementHud.update(announcements));
+      ziaUi?.update();
       // The pixels shown follow what World projects: the slot and the floppy it reads.
       const activeDisk = projector.activeDisk;
       const diskKey = activeDisk ? world.photoDiskKey(activeDisk) : undefined;
@@ -1408,7 +1417,7 @@ export function startSession(
       const mode = ROBOT_MODES[world.body.mode];
       const hintSource = {
         modes: world.robotModes, neck: mode.neck.min !== mode.neck.max, turn: mode.aim.yaw > 0, lean: mode.aim.roll > 0,
-        can: (id: CapabilityId) => presence(id) === 'ready', photo: Boolean(pictures.last || pictures.memory),
+        can: (id: CapabilityId) => presence(id) === 'ready', photo: Boolean(pictures.last || pictures.memory), zia: usesZia,
       };
       const hintKey = firstPerson ? [hintSource.modes.join('/'), hintSource.neck, hintSource.turn, hintSource.lean, hintSource.photo, ...(['camera', 'zoom', 'projector', 'lamp', 'gripper', 'notebook'] as const).map(hintSource.can)].map(Number).join('') : '';
       if (firstPerson && !keyHintsHud && !keyHintsLoading) {
@@ -1611,6 +1620,11 @@ export function startSession(
       // Space hops (and never scrolls the page while playing); held, it charges a higher jump.
       event.preventDefault();
       if (!event.repeat && !firstPerson && !charging && allowed('jump')) charging = { ticks: 0 };
+    }
+    // C: ZIA's phone, in a level that uses her (lot Z-6).
+    if (key === 'c' && !event.repeat && ziaUi) {
+      ziaUi.togglePhone();
+      wake();
     }
     if (key === 'm' && !event.repeat && !options.editable && (notes.open || allowed('notebook'))) {
       pressed.clear();
@@ -1975,7 +1989,7 @@ export function startSession(
       robotControls.remove();
       corner.dispose();
       announcementHud.dispose();
-      ziaAnnouncements?.dispose();
+      ziaUi?.dispose();
       jumpLayer?.remove();
       chargeGauge.remove();
       interactButton.remove();

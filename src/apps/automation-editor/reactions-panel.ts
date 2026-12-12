@@ -146,6 +146,8 @@ const pickGroups: readonly { readonly label: string; readonly picks: readonly Pi
     { id: 'memory', label: 'Changer une mémoire', hint: 'oui / non, compter, étape', icon: 'memory', family: 'memory' },
     { id: 'send', label: 'Envoyer un message', hint: 'à d’autres réactions et aux terminaux', icon: 'send', family: 'send' },
     { id: 'terminal', label: 'Commander un terminal', hint: 'faire dire, dialogue, commande, indice…', icon: 'terminal', family: 'terminal' },
+    { id: 'zia', label: 'ZIA écrit', hint: 'message, humeur, réponses, image', icon: 'message', family: 'terminal' },
+    { id: 'zia-network', label: 'Réseau de ZIA', hint: 'coupure, retour', icon: 'terminal', family: 'terminal' },
     { id: 'clip', label: 'Une animation', hint: 'jouer, arrêter, attendre', icon: 'film', family: 'clip' },
   ] },
 ];
@@ -749,6 +751,8 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       case 'wait-until': { const term = defaultTerm(); return term ? { do: 'wait-until', until: { mode: 'all', terms: [term] } } : undefined; }
       case 'sound': return { do: 'sound', cue: 'click' };
       case 'say': return { do: 'say', text: 'Message au joueur', seconds: 4 };
+      case 'zia': return { do: 'zia', text: 'Bonjour R-01 !' };
+      case 'zia-network': return { do: 'zia-network', value: 0 };
       case 'capability': return subjectStep(`k:${capabilityCatalog[0]!.id}`);
       case 'send': return { do: 'send', message: knownMessages()[0] ?? 'signal' };
       case 'terminal': { const first = terminals()[0]; return first ? terminalStep(first.id, 'say') : undefined; }
@@ -891,7 +895,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       { group: 'Sons et textes', options: [['sound', 'Jouer un son'], ['say', 'Afficher un message au joueur']] },
       { group: 'Capacités du robot', options: capabilityCatalog.map(item => [`k:${item.id}`, item.label] as const) },
       { group: 'Messages', options: [['send', 'Envoyer un message']] },
-      { group: 'ZIA', options: terminalOptions() },
+      { group: 'ZIA', options: [['zia', 'ZIA écrit'], ['zia-network', 'Réseau de ZIA'], ...terminalOptions()] },
       { group: 'Déroulement', options: [...control, ['stop-reaction', 'Arrêter une réaction']] },
     ], subject, value => {
       const next = subjectStep(value, 'entity' in step ? step.entity : host.selected());

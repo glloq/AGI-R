@@ -78,3 +78,21 @@ Budget : tout le chantier tient sous ~10 ko dans le jeu, sur une marge d'environ
 - 110 : renommer en ZIA. 111 : comportements réglables ; par défaut elle suit le robot des yeux et réagit. 112 : on peut taper dans la boîte quand c'est permis. 113 : position au choix de l'auteur. 114 : rayon de 2 à 3 m dans la même salle, avec un petit trait vers la source du son.
 - 115 : elle peut rouvrir la boîte ; sinon la boîte reste réduite à son en-tête, reconnaissable : rond en haut à gauche avec le smiley (plusieurs états), nom ZIA, icône des messages non lus, croix rouge. Le joueur peut toujours ouvrir, fermer ou réduire ; un mode encore plus compact (bouton flottant « se connecter ») n'est permis que près d'un écran ou d'un haut-parleur.
 - 116 : à reformuler. 117 : banques de répliques par styles, plus les ajouts de l'auteur, tirées au hasard parmi des réponses de même sens. 118 : visage d'abord (Z-1, Z-2), puis la boîte.
+
+## 7. Version 3 : ZIA dans le jeu (greg, 2026-12-12, lots Z-3 fin à Z-7)
+
+Specs de greg (15 h 14) : notification de ZIA **en haut au centre**, ouverte par ZIA à la demande ; **icône réseau** en haut à droite, entre la batterie et l'engrenage (pas de notification en entrant dans le réseau) ; batterie réduite sans % ; réseau coupé = aucun échange dans l'interface, ZIA parle par une **fenêtre flottante sans ombre** près d'un haut-parleur, sans interaction ; seul le **mode téléphone** permet de discuter ; ZIA peut envoyer des **images** (lore et personnalité, pas pour les énigmes).
+
+Ce qui est fait (remplace la boîte flottante en haut à gauche et le bouton « Se connecter » de Z-3, 1re partie) :
+
+| Lot | Contenu |
+|---|---|
+| **Z-3 fin** | Action **« ZIA écrit »** dans Automatiser (groupe ZIA) : texte, ou réplique au hasard d'un sens (Z-7), humeur, jusqu'à 4 réponses (chacune envoie un message aux réactions), image. Notification en haut au centre : visage, texte, « Répondre » s'il y a une question, ✕ ; elle se replie seule après le temps de lecture. Son « nouveau message » (son d'action `zia-message`, carillon, réglable dans Sons). |
+| **Z-4 Réseau** | Qualité par pièce du plan 2D (« Réseau de ZIA » : bon par défaut, moyen, faible, coupé ; champ facultatif `ziaNetwork` 0 à 3, sans montée de schéma). Action **« Réseau de ZIA »** : une valeur partout (panne), ou rendre à chaque pièce la sienne. Icône à 4 barres dans le coin du joueur, entre batterie et engrenage ; son `zia-network` quand le réseau revient. Moyen : ses mots arrivent lettre par lettre. Faible : elle écrit, on ne peut pas répondre, pas d'image. |
+| **Z-5 Sans réseau** | Un message part par le haut-parleur le plus proche dans la même pièce (8 m au plus) : bulle dans la vue 3D, pointe vers le haut-parleur, sans ombre, sans bouton, quelques secondes. Une question, ou aucun haut-parleur : le message attend et arrive au retour du réseau. |
+| **Z-6 Téléphone** | Touche **C** ou clic sur l'icône réseau ou la notification : la conversation façon messagerie, les réponses à choisir (réseau bon ou moyen), les images (12 images du jeu dessinées à la demande, aucun fichier). Répondre envoie le message de la réponse aux réactions et aux terminaux. |
+| **Z-7 Humeur** | 8 humeurs (calme, joyeuse, taquine, fière, curieuse, inquiète, vexée, fatiguée) : visage du téléphone et de la notification, visage au repos des écrans de ZIA (Z-2). Répliques génériques par sens (saluer, féliciter, consoler, encourager, faire patienter, au revoir, bavarder) en trois tons selon l'humeur, tirées par l'ordre du message (même partie, même réplique). |
+
+Moteur : `runtime/zia.ts` (état déterministe sauvé avec le monde : messages, humeur, réseau imposé, messages en attente) ; action du joueur `zia-answer`. Interface : `apps/zia/` chargée à la demande, seulement dans un niveau qui utilise ZIA (une action ZIA ou une pièce réglée). `runtime/zia-reach.ts` (portée de 2 à 3 m de Z-3) reste pour les tests de Complexe, plus utilisé par l'interface.
+
+Reste (Z-8 et suite) : bavardage spontané selon l'humeur hors énigme, taper du texte dans le téléphone (réponse 112), envoi d'images de l'auteur (`img-…`), appel visio, ZIA qui voit par les caméras (lot EC d'un autre fil).

@@ -1,0 +1,60 @@
+/* ZIA in the player's view (lots Z-3 to Z-7, docs/72 § 7): notification, network icon, phone, bubbles. */
+.player-zia-network { width: 40px; justify-content: center; padding: 0 !important; }
+.player-zia-network svg { width: 22px; height: 18px; }
+.player-zia-network rect { fill: currentColor; opacity: .22; }
+.player-zia-network rect.on { opacity: 1; }
+.player-zia-network .cut, .zia-phone-bars .cut { stroke: var(--cap-fault, #ff5a4f); stroke-width: 2; stroke-linecap: round; }
+.player-zia-network[data-level="1"] { color: var(--cap-active); }
+.player-zia-network[data-level="0"] { color: #7c8a85; }
+
+.zia-avatar { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border: 2px solid #a6ff3a; border-radius: 50%; overflow: hidden; background: #041a0b; }
+.zia-avatar canvas { width: 32px; height: 32px; display: block; border-radius: 50%; }
+.zia-avatar-big { width: 44px; height: 44px; }
+.zia-avatar-big canvas { width: 40px; height: 40px; }
+
+.zia-notify { position: absolute; left: 50%; top: 12px; z-index: 8; transform: translateX(-50%); display: flex; align-items: center; gap: 10px;
+  width: min(440px, calc(100% - 260px)); min-width: 240px; padding: 8px 8px 8px 10px; border-radius: 16px; cursor: pointer;
+  background: rgba(12, 20, 16, .94); color: #eaf5ec; border: 1px solid rgba(166, 255, 58, .4); box-shadow: 0 6px 22px rgba(0, 0, 0, .45);
+  font: .9rem/1.3 system-ui, sans-serif; animation: zia-drop .25s ease-out; }
+.zia-notify[hidden], .zia-phone[hidden], .zia-bubble[hidden], .zia-notify [hidden] { display: none !important; }
+@keyframes zia-drop { from { transform: translate(-50%, -16px); opacity: 0; } }
+.zia-notify-body { flex: 1; min-width: 0; }
+.zia-notify-name { display: block; font-size: .78rem; letter-spacing: .08em; color: #a6ff3a; }
+.zia-notify-text { margin: 2px 0 0; white-space: pre-line; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+.zia-notify-reply { flex: none; padding: 6px 10px; border: 0; border-radius: 12px; background: #2f8cff; color: #fff; font-weight: 700; cursor: pointer; }
+.zia-notify-close { flex: none; width: 26px; height: 26px; border: 0; border-radius: 50%; background: #d83a3a; color: #fff; font-weight: 700; cursor: pointer; padding: 0; }
+
+.zia-phone { position: absolute; right: 12px; top: 60px; bottom: 76px; z-index: 8; width: min(300px, calc(100% - 24px)); max-height: 560px; display: flex; flex-direction: column;
+  border-radius: 26px; border: 6px solid #1b1f1e; background: #0d1512; color: #eaf5ec; box-shadow: 0 10px 30px rgba(0, 0, 0, .55); overflow: hidden; font: .88rem/1.35 system-ui, sans-serif; }
+.zia-phone-head { display: flex; align-items: center; gap: 8px; padding: 10px 10px 8px; background: #17251d; }
+.zia-phone-titles { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.zia-phone-name { color: #a6ff3a; letter-spacing: .08em; }
+.zia-phone-mood { font-size: .72rem; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zia-phone-bars svg { width: 22px; height: 18px; color: #a6ff3a; display: block; }
+.zia-phone-bars rect { fill: currentColor; opacity: .22; }
+.zia-phone-bars rect.on { opacity: 1; }
+.zia-phone-close { width: 28px; height: 28px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .12); color: #eaf5ec; font-weight: 700; cursor: pointer; padding: 0; }
+.zia-phone-list { flex: 1; list-style: none; margin: 0; padding: 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.zia-phone-message { align-self: flex-start; max-width: 86%; padding: 7px 10px; border-radius: 4px 14px 14px 14px; background: rgba(166, 255, 58, .13); }
+.zia-phone-text { margin: 0; white-space: pre-line; }
+.zia-phone-picture { display: block; width: 100%; height: auto; margin-top: 6px; border-radius: 8px; }
+.zia-phone-nopicture { display: block; margin-top: 6px; padding: 14px 6px; border-radius: 8px; border: 1px dashed rgba(166, 255, 58, .35); font-size: .75rem; opacity: .7; text-align: center; }
+.zia-phone-mine { align-self: flex-end; max-width: 80%; padding: 7px 10px; border-radius: 14px 4px 14px 14px; background: #2f8cff; color: #fff; }
+.zia-phone-choices { align-self: flex-end; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.zia-phone-choice { padding: 6px 12px; border: 1px solid #2f8cff; border-radius: 14px; background: transparent; color: #cfe3ff; cursor: pointer; font: inherit; }
+.zia-phone-choice:hover:not(:disabled) { background: #2f8cff; color: #fff; }
+.zia-phone-choice:disabled { opacity: .4; cursor: not-allowed; }
+.zia-phone-foot { margin: 0; padding: 6px 12px 10px; font-size: .74rem; opacity: .75; min-height: 1em; }
+.zia-phone-foot:empty { display: none; }
+
+/* Without network: a bubble by the speaker, in the 3D view; no shadow, no button (greg 2026-12-12). */
+.zia-bubbles { position: absolute; inset: 0; z-index: 5; pointer-events: none; overflow: hidden; }
+.zia-bubble { position: absolute; left: 0; top: 0; max-width: 220px; padding: 6px 10px; border-radius: 12px; pointer-events: none;
+  background: rgba(10, 18, 14, .82); color: #eaf5ec; border: 1px solid rgba(166, 255, 58, .5); font: .82rem/1.3 system-ui, sans-serif; animation: zia-float 2.6s ease-in-out infinite; }
+.zia-bubble::after { content: ""; position: absolute; left: var(--tip, 12px); width: 10px; height: 10px; background: inherit; border: inherit; border-width: 0 1px 1px 0; }
+.zia-bubble[data-side="above"]::after { bottom: -6px; transform: rotate(45deg); }
+.zia-bubble[data-side="below"]::after { top: -6px; transform: rotate(-135deg); }
+.zia-bubble-name { display: block; font-size: .68rem; letter-spacing: .08em; color: #a6ff3a; }
+.zia-bubble-text { margin: 0; }
+@keyframes zia-float { 50% { margin-top: -5px; } }
+@media (prefers-reduced-motion: reduce) { .zia-bubble, .zia-notify { animation: none; } }
