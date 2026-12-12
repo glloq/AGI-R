@@ -146,9 +146,9 @@ export function complexeRoom(): Room {
       robotModes: { allowed: ['compact', 'tall', 'humanoid'], start: 'tall' },
       idleReactions: { enabled: true, delay: 30 },
       loading: { title: 'Complexe', mode: 'mix', transmissions: [{ id: 'complexe-1', text: 'Station technique : alimentation partielle, éclairage de secours.' }] },
-      // Atelier Sons (SO-7): a variant on the red door, one on the push of a crate.
+      // Atelier Sons (SO-7): one variant of the level, on the push of a crate (each variant weighs
+      // in the « PC modeste » budget of audio settings: two put the level at 90 %).
       soundLibrary: {
-        'son-porte-lourde': { label: 'Porte lourde', base: 'door-open', recipe: { pitch: 0.55, gain: 1, speed: 0.7 } },
         'son-carton': { label: 'Carton poussé', base: 'thud', recipe: { pitch: 0.7, gain: 0.8 } },
       },
       actionSounds: { push: 'son-carton' },
@@ -159,14 +159,15 @@ export function complexeRoom(): Room {
       put('capsule', 'capsule-depart', 'Capsule de départ', [0.62, 4], { mechanism: { type: 'capsule', start: true, opening: 'facade' } }, 1);
       for (const { button, label, buttonZ } of MANUAL_DOORS) put('kit:wall-switch', button, label, [8.905, buttonZ], { position: [8.905, 0.35, buttonZ] }, 1);
       // Four chairs of one model round a low table (atelier Meshs: « Cet objet seul » or « Tous »).
-      for (const [n, x, z] of [[1, 4.3, 5.4], [2, 5.7, 5.4], [3, 5, 4.7], [4, 5, 6.1]] as const) put('kit:meeting-chair', `accueil-chaise-${n}`, 'Chaise', [x, z]);
-      put('kit:coffee-table', 'accueil-table', 'Table basse', [5, 5.4]);
+      // (Clear of the way along the south wall to the duct, z 6,3.)
+      for (const [n, x, z] of [[1, 4.2, 4.65], [2, 4.8, 4.65], [3, 3.65, 5.3], [4, 5.35, 5.3]] as const) put('kit:meeting-chair', `accueil-chaise-${n}`, 'Chaise', [x, z]);
+      put('kit:coffee-table', 'accueil-table', 'Table basse', [4.5, 5.3]);
       add(board('panneau-accueil', 'Complexe', [
         '[E] sur un bouton : sa porte s’ouvre.',
         'Salle rouge : la caisse sur la plaque.',
         'Pièce sombre : [F] la lampe, le sol.',
         'La cage du tank monte à l’étage.',
-      ], [8.92, 1.3, 3.5], '-x', 1.4));
+      ], [7.4, 1.3, 6.92], '-z', 1.4));
       // A camera on its mount (CM-1), high on the south wall: it sweeps the hall and follows R-01.
       put('security-camera', 'accueil-camera', 'Caméra de l’accueil', [3.8, 6.775], {
         position: [3.8, 2.3, 6.775], yaw: 2,
@@ -253,6 +254,7 @@ export function complexeRoom(): Room {
     ],
     reactions: [
       { id: 'intro', label: 'Accueil', when: [{ on: 'level-starts' }], do: [say('Station technique. Sortez de la capsule et levez la tête.', 5)] },
+      { id: 'bouton-rouge', label: 'Bouton de la salle rouge', group: 'Portes', once: true, when: [{ on: 'activated', entity: 'bouton-rouge' }], do: [say('La salle rouge s’ouvre.')] },
       { id: 'rouge', label: 'Plaque de la salle rouge', once: true, when: [{ on: 'turns-on', entity: 'plaque-rouge' }], do: [cue('success'), say('Plaque chargée : le terminal de l’étage attend le code.')] },
       { id: 'ambiance-zia', label: 'Ambiance · Ventilation de l’étage', group: 'Ambiances du Plan sonore', rerun: 'ignore',
         when: [{ on: 'level-starts' }, { on: 'every', seconds: 10 }], do: [{ do: 'pulse', entity: 'zia-ventilation', input: 'in' }] },
@@ -297,8 +299,5 @@ export function complexeRoom(): Room {
   const names: Record<string, string> = { 'puzzle-pipes-1-screen': 'Écran Tuyaux', 'puzzle-lights-1-screen': 'Écran Interrupteurs', 'puzzle-sliding-1-screen': 'Écran Taquin' };
   const named = withSuccessNote({ ...games, entities: games.entities.map(entity => names[entity.id] ? { ...entity, label: names[entity.id]! } : entity) }, 'puzzle-sliding-1-screen', true);
   // « Animer »: the alarm lamp of the red room (ambiances, docs/46 § 6.6).
-  const alarm = setAmbiance(named, 'plan-lamp-rouge-1', animationPresets.find(item => item.id === 'emergency')!, 'always');
-  // The red door sounds heavier: a variant of the level on its opening and closing (SO-7).
-  const heavy = { 'door-open': 'son-porte-lourde', 'door-close': 'son-porte-lourde' } as const;
-  return roomSchema.parse({ ...alarm, entities: alarm.entities.map(entity => entity.id === 'plan-door-porte-rouge' ? { ...entity, soundCues: heavy } : entity) });
+  return roomSchema.parse(setAmbiance(named, 'plan-lamp-rouge-1', animationPresets.find(item => item.id === 'emergency')!, 'always'));
 }

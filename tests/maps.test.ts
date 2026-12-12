@@ -312,7 +312,7 @@ describe('Complexe, carte légère (CX-1)', () => {
     const world = new World(direct());
     const camera = world.room.entities.find(entity => entity.id === 'accueil-camera')!;
     expect(camera.mechanism).toMatchObject({ type: 'security-camera', tilt: 0.35, coneColor: 'amber' });
-    world.placeRobot(3.6, 4.6, 0);
+    world.placeRobot(2.6, 4.8, 0);
     let seen = false;
     for (let i = 0; i < 12 * 30; i++) { world.step(0, 0, 1 / 30); seen ||= world.cameraSees('accueil-camera'); }
     expect(seen).toBe(true);
@@ -331,13 +331,10 @@ describe('Complexe, carte légère (CX-1)', () => {
 describe('Complexe, carte légère : l’atelier Sons (SO-7)', () => {
   const up = storeyElevation(floorPlanSchema.parse(complexePlan()), 1);
 
-  it('a une variante sur la porte rouge, une sur la poussée des cartons, gardées à l’export et au plan redessiné', () => {
+  it('a une variante sur la poussée des cartons, gardée à l’export (une seule : le budget audio de « PC modeste »)', () => {
     const room = complexeRoom();
-    const door = room.entities.find(entity => entity.id === 'plan-door-porte-rouge')!;
-    expect(door.soundCues).toEqual({ 'door-open': 'son-porte-lourde', 'door-close': 'son-porte-lourde' });
     expect(resolvedActionSound(room, 'push')).toBe('son-carton');
-    expect(Object.keys(gameLevel(room).room.settings?.soundLibrary ?? {}).sort()).toEqual(['son-carton', 'son-porte-lourde']);
-    expect(applyFloorPlan(room, room.floorPlan!).entities.find(entity => entity.id === 'plan-door-porte-rouge')!.soundCues).toEqual(door.soundCues);
+    expect(Object.keys(gameLevel(room).room.settings?.soundLibrary ?? {})).toEqual(['son-carton']);
   });
 
   it('joué : la ventilation de l’étage sonne au départ puis toutes les 10 s, sans sous-titre, et pas du tout de loin', () => {

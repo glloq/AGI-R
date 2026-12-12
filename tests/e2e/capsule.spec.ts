@@ -55,7 +55,11 @@ test('capsule ouverte en façade : sortie en vue robot, tête repliée, puis R-0
   await page.keyboard.down('ArrowUp');
   await expect.poll(async () => (await position(page))[2]!, { timeout: 20_000 }).toBeGreaterThan(start[2]! + 1.1);
   await page.keyboard.up('ArrowUp');
-  // Out of the capsule: standing again, and the view of before (behind R-01) comes back.
+  // Out of the capsule: standing again, still through its eyes (CX-2, greg 2026-12-12: it raises its
+  // head in the robot view); « A » (KeyQ) gives the view behind R-01.
   await expect(canvas).toHaveAttribute('data-robot-modes', 'compact tall:active');
+  await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
+  await canvas.focus();
+  await page.keyboard.press('KeyQ');
   await expect(canvas).toHaveAttribute('data-view-mode', 'orbit');
 });
