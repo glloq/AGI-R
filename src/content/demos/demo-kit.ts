@@ -1,4 +1,4 @@
-import { floorPlanRoom } from '../floor-plan';
+import { floorPlanRoom, hatchReaders } from '../floor-plan';
 import { createPiece } from '../pieces';
 import { rotateEntity } from '../room-edit';
 import type * as z from 'zod/mini';
@@ -65,5 +65,7 @@ export type DemoParts = Omit<Partial<z.input<typeof roomDocumentSchema>>, 'entit
 export function demoRoom(plan: FloorPlanInput, id: string, title: string, { entities, links = [], ...rest }: DemoParts): Room {
   const structure = floorPlanRoom(plan, id, title);
   const content = entities(structure);
-  return roomSchema.parse({ ...structure, ...rest, entities: [...structure.entities, ...content], links: [...structure.links, ...links] });
+  // The readers of hatches opened by an object of the content (lot CD-4).
+  const readers = hatchReaders(plan, content);
+  return roomSchema.parse({ ...structure, ...rest, entities: [...structure.entities, ...readers.entities, ...content], links: [...structure.links, ...readers.links, ...links] });
 }

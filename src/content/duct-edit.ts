@@ -33,6 +33,16 @@ export function ductHandles(plan: FloorPlan, duct: PlanDuct, points: readonly Po
   return points.map(([x, z], index) => [x, round(base + (levels[index] ?? levels[0] ?? 0) + top), z]);
 }
 
+/**
+ * The handle that moves the whole duct (lot CD-5): over the middle of its points, a little higher
+ * than its crosses so as not to hide them.
+ */
+export function ductCentre(handles: readonly Vec3[]): Vec3 {
+  const sum = handles.reduce((total, at) => [total[0] + at[0], Math.max(total[1], at[1]), total[2] + at[2]] as Vec3, [0, -Infinity, 0] as Vec3);
+  const count = Math.max(1, handles.length);
+  return [round(sum[0] / count), round(sum[1] + 0.25), round(sum[2] / count)];
+}
+
 /** The « + » handle in the middle of each side, over its roof (at its start's height). */
 export function ductMiddles(plan: FloorPlan, duct: PlanDuct, points: readonly Point[] = duct.points, levels: readonly number[] = ductLevels(duct)): Vec3[] {
   const handles = ductHandles(plan, duct, points, levels);

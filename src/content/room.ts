@@ -830,6 +830,12 @@ export const floorPlanSchema = z.strictObject({
      */
     hatchAuto: z.optional(z.tuple([z.boolean(), z.boolean()])),
     /**
+     * Hatches opened by an object (lot CD-4, docs/81, réponse 384 de greg): the id of a key or a
+     * floppy of the room for each end ('' for none). A reader beside the hatch, on the room side,
+     * takes it and opens the hatch. Only where `hatch` is set; it wins over `hatchAuto`.
+     */
+    hatchKey: z.optional(z.tuple([text(0, 64), text(0, 64)])),
+    /**
      * Inside height (v65, PL-10b; free from 0.23 to 1.5 m since v68, PL-10c); absent, 0.34 (R-01
      * folded up). Under 0.30, R-01 does not get in.
      */

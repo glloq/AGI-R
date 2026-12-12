@@ -742,3 +742,46 @@ describe('trappe automatique (lot CD-3, réponse 385)', () => {
     expect(walk(plan())).toBeLessThan(1.2);
   });
 });
+
+describe('trappe à clé ou disquette (lot CD-4, réponse 384)', () => {
+  const plan = (key = 'cle') => twoRooms([{ id: 'c1', points: [[1, 1.5], [5, 1.5]], hatch: [true, false], hatchKey: [key, ''] }]);
+  const withKey = () => roomSchema.parse({
+    ...floorPlanRoom(twoRooms(), 'conduit', 'Conduit'),
+    entities: [...floorPlanRoom(twoRooms(), 'conduit', 'Conduit').entities,
+      { id: 'cle', label: 'Clé', position: [-1.5, 0.1, 1.5], size: [0.2, 0.1, 0.2], color: '#f2c230', solid: false, mechanism: { type: 'item' } }],
+  });
+
+  it('un lecteur à côté du battant, côté pièce, câblé à lui ; sans l’objet dans la salle, ni lecteur ni fil', () => {
+    const applied = applyFloorPlan(withKey(), plan());
+    const reader = applied.entities.find(item => item.id === 'plan-duct-c1-reader-1')!;
+    expect(reader.mechanism).toEqual({ type: 'socket', item: 'cle' });
+    expect(reader.position[0]).toBeLessThan(1);
+    expect(Math.abs(reader.position[2] - 1.5)).toBeGreaterThan(0.3);
+    expect(applied.links).toContainEqual(expect.objectContaining({ from: 'plan-duct-c1-reader-1', to: 'plan-duct-c1-hatch-1' }));
+    expect(applied.entities.some(item => item.id === 'plan-duct-c1-approach-1')).toBe(false);
+    const missing = applyFloorPlan(withKey(), plan('disquette'));
+    expect(missing.entities.some(item => item.id === 'plan-duct-c1-reader-1')).toBe(false);
+    expect(missing.links.some(link => link.from === 'plan-duct-c1-reader-1')).toBe(false);
+    expect(floorPlanRoom(plan(), 'conduit', 'Conduit').entities.some(item => item.id === 'plan-duct-c1-reader-1')).toBe(false);
+  });
+
+  it('« Appliquer » deux fois garde le lecteur et un seul fil', () => {
+    const twice = applyFloorPlan(applyFloorPlan(withKey(), plan()), plan());
+    expect(twice.entities.some(item => item.id === 'plan-duct-c1-reader-1')).toBe(true);
+    expect(twice.links.filter(link => link.from === 'plan-duct-c1-reader-1')).toHaveLength(1);
+  });
+
+  it('R-01 prend la clé, la pose dans le lecteur : la trappe s’ouvre et il traverse', () => {
+    const applied = applyFloorPlan(withKey(), plan());
+    const world = new World(roomSchema.parse({ ...applied, settings: { ...applied.settings, robotModes: { allowed: ['compact', 'tall'], start: 'compact' } } }));
+    world.player.splice(0, 3, -1.2, 0, 1.5);
+    expect(world.interact('cle')).toBe(true);
+    const reader = applied.entities.find(item => item.id === 'plan-duct-c1-reader-1')!;
+    world.player.splice(0, 3, reader.position[0] - 0.4, 0, reader.position[2]);
+    expect(world.interact('plan-duct-c1-reader-1')).toBe(true);
+    world.player.splice(0, 3, -0.6, 0, 1.5);
+    (world as unknown as { heading: number }).heading = -Math.PI / 2;
+    for (let i = 0; i < 600 && world.player[0] < 5.6; i++) world.step(1, 0, 1 / 30);
+    expect(world.player[0]).toBeGreaterThan(5.5);
+  });
+});
