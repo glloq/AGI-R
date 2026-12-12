@@ -8,10 +8,31 @@ import { KitLibrary } from './kit/scene';
 import { buildFormTemplate } from './form-models';
 import { formKey } from '../content/model-pieces';
 import { nextPaint } from '../loading/browser';
+import { readThumbnails, writeThumbnails } from '../loading/thumbnail-store';
 
 const SIZE = 96;
-/** Rendered pictures, kept for the visit (each is a few kilobytes). */
+/** Rendered pictures, kept for the visit (each is a few kilobytes) and between visits of one build (OP-11). */
 const cache = new Map<string, string>();
+/**
+ * The build whose pictures are kept: a new deployment draws them again. The development server
+ * keeps none (its code changes under one commit).
+ */
+const BUILD = import.meta.env.PROD && __AGI_R_COMMIT__ !== 'inconnu' ? __AGI_R_COMMIT__ : undefined;
+let stored: Promise<void> | undefined;
+/** Pictures of the previous visits of this build, read once per visit before anything is drawn. */
+const loadStored = () => stored ??= (BUILD ? readThumbnails(BUILD) : Promise.resolve(new Map<string, string>())).then(pictures => {
+  for (const [value, url] of pictures) if (!cache.has(value)) cache.set(value, url);
+});
+let saving: ReturnType<typeof setTimeout> | undefined;
+/** New pictures are written a moment after the last one (one write for a whole catalogue). */
+function saveLater() {
+  if (!BUILD) return;
+  if (saving !== undefined) clearTimeout(saving);
+  saving = setTimeout(() => {
+    saving = undefined;
+    void writeThumbnails(BUILD, cache);
+  }, 1500);
+}
 
 const empty: Room = roomSchema.parse({ schemaVersion: ROOM_SCHEMA_VERSION, id: 'thumbnail', title: 'Vignette', spawn: [0, 0, 0], entities: [], links: [] });
 
@@ -60,6 +81,18 @@ function build(value: string, kit: KitLibrary): Object3D | undefined {
  * already known synchronously through `pictureOf`.
  */
 export async function renderThumbnails(values: readonly string[], ready: (value: string, url: string) => void, signal: AbortSignal, first?: () => readonly string[]) {
+  // Pictures kept by an earlier visit of this build: shown at once, never drawn again.
+  await loadStored();
+  if (signal.aborted) return;
+  let kept = 0;
+  for (const value of values) {
+    const url = cache.get(value);
+    if (url !== undefined) kept++;
+    if (url) ready(value, url);
+  }
+  // Read by the tests (OP-11): pictures taken from the cache, pictures drawn in this visit.
+  const marks = document.documentElement.dataset;
+  marks.thumbnailsKept = String(Number(marks.thumbnailsKept ?? 0) + kept);
   const missing = values.filter(value => !cache.has(value));
   const models = missing;
   if (!models.length) return;
@@ -95,7 +128,12 @@ export async function renderThumbnails(values: readonly string[], ready: (value:
       } catch {
         object = undefined;
       }
-      if (!object) continue;
+      if (!object) {
+        // Nothing to draw (never will be with this build): remembered, so no visit draws for it.
+        cache.set(value, '');
+        saveLater();
+        continue;
+      }
       scene.add(object);
       bounds.setFromObject(object);
       bounds.getCenter(centre);
@@ -114,6 +152,8 @@ export async function renderThumbnails(values: readonly string[], ready: (value:
       if (value.startsWith('form:')) object.traverse(node => { if (node instanceof Mesh) { node.geometry.dispose(); (node.material as Material).dispose(); } });
       cache.set(value, url);
       ready(value, url);
+      marks.thumbnailsDrawn = String(Number(marks.thumbnailsDrawn ?? 0) + 1);
+      saveLater();
       // One picture per frame: the page and the main view stay responsive.
       await nextPaint();
     }
@@ -125,5 +165,5 @@ export async function renderThumbnails(values: readonly string[], ready: (value:
 }
 
 export function pictureOf(value: string) {
-  return cache.get(value);
+  return cache.get(value) || undefined;
 }

@@ -83,6 +83,20 @@ export interface DuctSurroundings {
   readonly below?: (rect: Rect) => boolean;
 }
 
+/** How far from a self-opening hatch R-01 opens it (lot CD-3, réponse 385): a metre. */
+export const HATCH_APPROACH = 1;
+/** The wires of the self-opening hatches of a plan's ducts (lot CD-3): each approach volume drives its leaf. */
+export const autoHatchLinks = (ducts: readonly PlanDuct[]) => ducts.flatMap(duct => ([0, 1] as const)
+  .filter(end => duct.hatch?.[end] && duct.hatchAuto?.[end] && !duct.hatchKey?.[end])
+  .map(end => ({ from: `plan-duct-${duct.id}-approach-${end + 1}`, to: `plan-duct-${duct.id}-hatch-${end + 1}` })));
+
+/** The wires of the hatches opened by an object (lot CD-4): each reader drives its leaf. */
+export const keyHatchLinks = (ducts: readonly PlanDuct[]) => ducts.flatMap(duct => ([0, 1] as const)
+  .filter(end => duct.hatch?.[end] && duct.hatchKey?.[end])
+  .map(end => ({ from: `plan-duct-${duct.id}-reader-${end + 1}`, to: `plan-duct-${duct.id}-hatch-${end + 1}` })));
+/** Whether a structure entity is the reader of a hatch opened by an object (lot CD-4). */
+export const isHatchReader = (id: string) => /^plan-duct-.+-reader-\d+$/.test(id);
+
 /** Open length before the stairs of a way out through the floor: R-01's length, and a little more. */
 const EXIT_CLEAR = 0.4;
 /** Thickness of the metal plate inside a duct on the ground (PL-10c), climbed like a threshold. */
@@ -904,6 +918,34 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
       id: `plan-duct-${duct.id}-hatch-${end + 1}`, label: `Trappe ${end + 1} · conduit ${duct.id}`, structure: 'door', solid: true,
       position: [at[0], round((end ? levels.at(-1)! : levels[0]!) + height / 2), at[1]], size: side.axis === 'x' ? [0.03, height, DUCT.width] : [DUCT.width, height, 0.03],
       color: '#a3abb0', mechanism: { type: 'door', travel: [0, round(height * 0.95), 0] },
+    } as Entity);
+  });
+  // Self-opening hatches (lot CD-3): a volume round each, a metre on every side, drives its leaf.
+  for (const end of [0, 1] as const) {
+    if (!duct.hatch?.[end] || !duct.hatchAuto?.[end] || duct.hatchKey?.[end]) continue;
+    const leaf = entities.find(item => item.id === `plan-duct-${duct.id}-hatch-${end + 1}`);
+    if (!leaf) continue;
+    entities.push({
+      id: `plan-duct-${duct.id}-approach-${end + 1}`, label: `Approche · trappe ${end + 1} · conduit ${duct.id}`, structure: 'trigger', solid: false,
+      position: leaf.position, size: [Math.max(leaf.size[0], HATCH_APPROACH * 2), Math.max(leaf.size[1], 0.8), Math.max(leaf.size[2], HATCH_APPROACH * 2)],
+      color: '#4cd9ff', mechanism: { type: 'zone' },
+    } as Entity);
+  }
+  // Hatches opened by an object (lot CD-4): a reader beside the leaf, on the room side, at R-01's
+  // arm height; the key or floppy put in it opens the hatch.
+  ends.forEach(({ axis, way, parent }, end) => {
+    const item = duct.hatchKey?.[end];
+    const leaf = entities.find(entry => entry.id === `plan-duct-${duct.id}-hatch-${end + 1}`);
+    if (!item || !duct.hatch?.[end] || parent || !leaf) return;
+    const floorHatch = leaf.model === 'floor-hatch';
+    const aside = (axis === 'x' ? leaf.size[2] : leaf.size[0]) / 2 + 0.22;
+    const out = floorHatch ? 0 : way * 0.1;
+    const base = floorHatch ? leaf.position[1] : leaf.position[1] - leaf.size[1] / 2;
+    entities.push({
+      id: `plan-duct-${duct.id}-reader-${end + 1}`, label: `Lecteur · trappe ${end + 1} · conduit ${duct.id}`, structure: 'trigger', solid: false,
+      position: axis === 'x' ? [round(leaf.position[0] + out), round(base + 0.42), round(leaf.position[2] + aside)] : [round(leaf.position[0] + aside), round(base + 0.42), round(leaf.position[2] + out)],
+      size: axis === 'x' ? [0.08, 0.26, 0.2] : [0.2, 0.26, 0.08],
+      color: '#f2c230', mechanism: { type: 'socket', item },
     } as Entity);
   });
   // The frame of each wall mouth (PL-25): a metal casing round the hole, on both faces of the wall.

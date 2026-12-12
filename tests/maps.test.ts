@@ -462,6 +462,14 @@ describe('Complexe, carte crash test (étages, conduits, ZIA, tracés)', () => {
     expect(world.player[1]).toBeGreaterThan(up - 0.05);
     expect(world.player[0]).toBeLessThan(-6.5);
   });
+
+  it('la trappe du conduit de la pièce verte s’ouvre seule à l’approche (CD-3), et le reste au plan redessiné', () => {
+    const room = complexeRoom();
+    const wire = { from: 'plan-duct-conduit-entree-approach-1', to: 'plan-duct-conduit-entree-hatch-1' };
+    expect(room.links).toContainEqual(expect.objectContaining(wire));
+    const redrawn = applyFloorPlan(room, room.floorPlan!);
+    expect(redrawn.links.filter(link => link.from === wire.from)).toHaveLength(1);
+  });
 });
 
 describe('Complexe, carte crash test : l’atelier Sons (SO-7, docs/76)', () => {

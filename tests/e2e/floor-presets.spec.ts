@@ -48,6 +48,12 @@ test('plan : choisir le sol siliconé en image, le régler dans son modal, la da
     input.value = '0.3';
     input.dispatchEvent(new Event('change'));
   });
+  // Relief (MS-5): its own block, drawn from the pattern, flat in Éco.
+  await expect(finish.getByRole('group', { name: 'Relief' })).toContainText('Éco');
+  await finish.locator('[data-finish-slider="relief"]').evaluate((input: HTMLInputElement) => {
+    input.value = '0.6';
+    input.dispatchEvent(new Event('change'));
+  });
   await finish.locator('[data-finish-close]').click();
   await expect(finish).toBeHidden();
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');
@@ -64,9 +70,9 @@ test('plan : choisir le sol siliconé en image, le régler dans son modal, la da
   await dialog.getByRole('button', { name: 'Appliquer à la salle en cours' }).click();
   await expect(dialog).toBeHidden();
   const room = await downloadRoom(page);
-  expect(room.floorPlan.rooms[0].floor).toMatchObject({ material: 'resin', rotation: 90, scale: 1.5, emission: 0.3 });
+  expect(room.floorPlan.rooms[0].floor).toMatchObject({ material: 'resin', rotation: 90, scale: 1.5, emission: 0.3, relief: 0.6 });
   const slab = (room.entities as { id: string; surface?: Record<string, unknown> }[]).find(item => item.id.startsWith('plan-floor-'))!;
-  expect(slab.surface).toMatchObject({ material: 'resin', rotation: 90, scale: 1.5, emission: 0.3 });
+  expect(slab.surface).toMatchObject({ material: 'resin', rotation: 90, scale: 1.5, emission: 0.3, relief: 0.6 });
   expect(room.floorPlan.rooms[0].walls.material).toBe('board-concrete');
   expect(JSON.stringify((room.entities as { id: string }[]).filter(item => item.id.startsWith('plan-wall-')))).toContain('board-concrete');
 });

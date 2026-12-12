@@ -5,6 +5,9 @@ import { parseMaterialKey } from './geometry';
 import { patchTones } from '../bd-tones';
 import { patchFeet } from '../ink-feet';
 
+/** Bump strength of a full relief (MS-5): the pattern's light and dark read as raised and sunk. */
+export const RELIEF_DEPTH = 3;
+
 /** Supplies imported textures (E4). Returning undefined keeps the visible fallback. */
 export type TextureSource = (id: string) => Promise<CanvasImageSource | undefined>;
 
@@ -20,6 +23,9 @@ export class SurfaceLibrary {
   private readonly pictures = new Map<string, Texture>();
   private readonly loading = new Set<Promise<void>>();
   private disposed = false;
+  /** Materials with a relief (MS-5) and how deep: shown in Normal and Qualité, flat in Éco. */
+  private readonly reliefs = new Map<MeshStandardMaterial, number>();
+  private reliefOn = true;
 
   constructor(private readonly source?: TextureSource, private readonly resolution = 256, private readonly onChange?: () => void) {}
 
@@ -27,7 +33,7 @@ export class SurfaceLibrary {
   material(key: string) {
     let material = this.materials.get(key);
     if (material) return material;
-    const { material: id, roughness: rough, emission, metalness: metal } = parseMaterialKey(key);
+    const { material: id, roughness: rough, emission, metalness: metal, relief } = parseMaterialKey(key);
     const defaults = finishDefaults(id);
     const texture = this.texture(id);
     material = new MeshStandardMaterial({
@@ -36,12 +42,38 @@ export class SurfaceLibrary {
       metalness: metal ?? defaults.metalness,
       ...(emission ? { emissive: 0xffffff, emissiveMap: texture, emissiveIntensity: emission } : {}),
     });
+    if (relief) {
+      this.reliefs.set(material, relief);
+      this.shapeRelief(material, relief);
+    }
     material.name = `surface:${key}`;
     // Flat tones of the comic look on walls, floors and ceilings, like on the objects (ADR 0135).
     patchTones(material);
     patchFeet(material);
     this.materials.set(key, material);
     return material;
+  }
+
+  /**
+   * Relief of the surfaces (MS-5): on in the full look (Normal, Qualité), off in Éco. The painted
+   * pattern is its own bump map: no image more, only the materials that ask for it change.
+   */
+  setRelief(on: boolean) {
+    if (on === this.reliefOn) return;
+    this.reliefOn = on;
+    for (const [material, relief] of this.reliefs) this.shapeRelief(material, relief);
+  }
+
+  get relief() {
+    return this.reliefOn;
+  }
+
+  private shapeRelief(material: MeshStandardMaterial, relief: number) {
+    const bump = this.reliefOn ? material.map : null;
+    if (material.bumpMap === bump) return;
+    material.bumpMap = bump;
+    material.bumpScale = relief * RELIEF_DEPTH;
+    material.needsUpdate = true;
   }
 
   /** The picture of a surface id (imported textures for markings share it with surfaces). */
@@ -88,6 +120,7 @@ export class SurfaceLibrary {
 
   dispose() {
     this.disposed = true;
+    this.reliefs.clear();
     for (const material of this.materials.values()) material.dispose();
     for (const texture of this.textures) texture.dispose();
     this.materials.clear();

@@ -1,6 +1,8 @@
 import { DIGIT_HZ, TONE_SECONDS, TUNE_DELAY } from '../runtime/announcements';
 import { CUE_ASSETS, type NoiseLayer, type SynthAsset, type ToneLayer } from './cue-assets';
 import { isVariant, type Cue, type SoundKey, type VariantId } from './cues';
+import { ROLL_RECIPES, rollLevel } from './rolling';
+import type { RollSound } from '../content/surface-presets';
 
 /** Cues closer than this are merged (a door and its lamp change on the same tick). */
 const SAME_CUE_GAP_MS = 120;
@@ -11,6 +13,17 @@ export type CueSettings = { readonly pitch: number; readonly gain: number; reado
 
 interface Voice {
   stop(): void;
+}
+
+/** The one rolling voice (MS-4): looping noise → floor filter → joint pulses → loudness. */
+interface RollingVoice {
+  readonly source: AudioBufferSourceNode;
+  readonly filter: BiquadFilterNode;
+  readonly pulse: GainNode;
+  readonly pulser: OscillatorNode;
+  readonly depth: GainNode;
+  readonly out: GainNode;
+  kind: RollSound | undefined;
 }
 
 /**
@@ -30,6 +43,10 @@ export class SoundPlayer {
   lastCue: Cue | undefined;
   /** Loudness of the last cue played, 0 to 1 (diagnostics and tests). */
   lastVolume = 1;
+  private rolling: RollingVoice | undefined;
+  /** Floor and loudness of the rolling noise (diagnostics and tests; MS-4). */
+  rollingKind: RollSound | undefined;
+  rollingGain = 0;
 
   constructor(private readonly enabled: () => boolean, private readonly settings?: Partial<Record<Cue, CueSettings>>, private readonly variants?: Partial<Record<VariantId, { base: Cue; recipe: CueSettings }>>) {}
 
@@ -173,7 +190,67 @@ export class SoundPlayer {
     this.track(this.effects, source, filter, gain);
   }
 
+  /**
+   * The noise of the tracks on the floor (MS-4): `kind` the floor's rolling sound (undefined: in the
+   * air, or not rolling), `speed` the robot's speed (m/s). Called each frame; the voice is built once,
+   * on the first move, and only its loudness, filter and pulses follow the robot.
+   */
+  roll(kind: RollSound | undefined, speed: number) {
+    const { gain, cutoff, pulses } = kind && this.enabled() ? rollLevel(kind, speed) : { gain: 0, cutoff: 0, pulses: 0 };
+    this.rollingKind = gain > 0 ? kind : undefined;
+    this.rollingGain = gain;
+    if (gain === 0 && !this.rolling) return;
+    const context = gain > 0 ? this.ensure() : this.context;
+    if (!context || !this.master) return;
+    const voice = this.rolling ??= this.rollingVoice(context);
+    const now = context.currentTime;
+    voice.out.gain.setTargetAtTime(gain, now, 0.06);
+    if (!kind || gain === 0) return;
+    const recipe = ROLL_RECIPES[kind];
+    if (voice.kind !== kind) {
+      voice.kind = kind;
+      voice.filter.type = recipe.filter;
+      voice.filter.Q.setValueAtTime(recipe.q, now);
+    }
+    voice.filter.frequency.setTargetAtTime(cutoff, now, 0.05);
+    // The pulses swing the noise between 1 − depth and 1 (joints crossed); none on a smooth floor.
+    const depth = pulses > 0 ? recipe.depth / 2 : 0;
+    voice.pulse.gain.setTargetAtTime(1 - depth, now, 0.05);
+    voice.depth.gain.setTargetAtTime(depth, now, 0.05);
+    voice.pulser.frequency.setTargetAtTime(Math.max(0.1, pulses), now, 0.05);
+  }
+
+  private rollingVoice(context: AudioContext): RollingVoice {
+    const source = context.createBufferSource();
+    source.buffer = this.noiseBuffer(context);
+    source.loop = true;
+    const filter = context.createBiquadFilter();
+    const pulse = context.createGain();
+    const pulser = context.createOscillator();
+    pulser.type = 'square';
+    const depth = context.createGain();
+    depth.gain.value = 0;
+    const out = context.createGain();
+    out.gain.value = 0;
+    pulser.connect(depth).connect(pulse.gain);
+    source.connect(filter).connect(pulse).connect(out).connect(this.master!);
+    source.start();
+    pulser.start();
+    return { source, filter, pulse, pulser, depth, out, kind: undefined };
+  }
+
+  private stopRolling() {
+    const voice = this.rolling;
+    if (!voice) return;
+    this.rolling = undefined;
+    this.rollingKind = undefined;
+    this.rollingGain = 0;
+    try { voice.source.stop(); voice.pulser.stop(); } catch { /* already stopped */ }
+    for (const node of [voice.source, voice.filter, voice.pulse, voice.pulser, voice.depth, voice.out]) node.disconnect();
+  }
+
   stop() {
+    this.stopRolling();
     this.makeRoom(this.effects, 0);
     this.makeRoom(this.announcements, 0);
     this.last.clear();

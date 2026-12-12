@@ -5,8 +5,9 @@
 import { reactionEntities, type Reaction } from './reactions';
 import { artworkNames } from './surface-materials';
 import { ziaTintWords, type ZiaTint } from './zia-screens';
+import { puzzleWords } from './puzzles';
 
-export type EquipmentFamily = 'speaker' | 'camera' | 'item' | 'display' | 'machine' | 'industry' | 'platform';
+export type EquipmentFamily = 'speaker' | 'camera' | 'item' | 'display' | 'machine' | 'industry' | 'platform' | 'puzzle';
 
 export interface EquipmentModel { readonly value: string; readonly label: string }
 
@@ -149,6 +150,10 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       { value: 'lift', label: 'Ascenseur' },
       { value: 'prefab:ramp', label: 'Rampe' },
       // Lot P-4 (greg answer 134): thrown up, slid down, carried along.
+      // Lot P-5: courses in one click, every part changed in its own sheet afterwards.
+      { value: 'prefab:course-steps', label: 'Escalier de plateformes' },
+      { value: 'prefab:course-bridge', label: 'Pont sur un trou' },
+      { value: 'prefab:course-jumps', label: 'Salle de sauts' },
       { value: 'prefab:springboard', label: 'Tremplin' },
       { value: 'prefab:slide', label: 'Toboggan' },
       { value: 'floor-belt', label: 'Tapis roulant' },
@@ -161,6 +166,28 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
     ],
     next: 'do',
     unlinked: 'Va et vient seul',
+  },
+  // Lots E-1 to E-6 (docs/73): puzzles already wired to their door; reset at once when missed (answer 135).
+  puzzle: {
+    name: 'Énigmes',
+    help: 'Une énigme toute prête et sa porte : code, boutons dans l’ordre, caisse à pousser, engrenages, lumière, logique.',
+    types: ['terminal', 'sequence', 'weight-plate', 'light-sensor', 'gear', 'and', 'or', 'xor', 'not'],
+    models: [
+      // E-1: the code noted by the keypad (answer 136); changing the code changes the note.
+      { value: 'prefab:door-vault', label: 'Code' },
+      // E-2: three buttons in the noted order; a wrong one starts again.
+      { value: 'prefab:door-pattern', label: 'Boutons dans l’ordre' },
+      // E-3: a crate pushed onto the plate.
+      { value: 'prefab:door-crate', label: 'Caisse à pousser' },
+      // E-5: a lever and its gears, the door wants the middle step.
+      { value: 'prefab:transmission', label: 'Engrenages' },
+      // E-4: light on a cell (the robot's lamp).
+      { value: 'prefab:door-photocell', label: 'Cellule à éclairer' },
+      // E-6: two switches through a logic gate.
+      { value: 'prefab:door-barn', label: 'Logique' },
+    ],
+    next: 'when',
+    unlinked: 'N’ouvre rien encore',
   },
 };
 
@@ -223,8 +250,9 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
     const moves = entity.route ? { cycle: ', mobile', signal: ', mobile sur signal', auto: ', mobile (R-01 dessus)' }[entity.route.mode]
       : entity.trap ? { collapse: ', s’effondre', signal: ', disparaît sur signal', appear: ', apparaît sur signal' }[entity.trap.kind] : '';
     const platform = entity.form?.shape === 'platform' ? `${platformWords(entity.form.params ?? {})}${moves}` : undefined;
+    const puzzle = family === 'puzzle' ? puzzleWords(entity as Parameters<typeof puzzleWords>[0]) : undefined;
     const spring = entity.spring ? `Lance R-01 à ${String(entity.spring.height).replace('.', ',')} m` : undefined;
-    const message = (mechanism.message ?? shown ?? motion ?? platform ?? spring)?.trim();
+    const message = (puzzle ?? mechanism.message ?? shown ?? motion ?? platform ?? spring)?.trim();
     const label = (id: string) => { const found = room.entities.find(other => other.id === id); return found ? `« ${found.label || found.id} »` : undefined; };
     const kind = entity.mechanism?.type === 'item' ? 'item' as const : entity.mechanism?.type === 'socket' ? 'socket' as const : undefined;
     const sockets = kind === 'item' ? room.entities.filter(other => other.mechanism?.type === 'socket' && other.mechanism.item === entity.id).map(other => label(other.id)!) : [];

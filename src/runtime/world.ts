@@ -2551,6 +2551,11 @@ export class World {
     return this.blocks.dynamic(block) ? { awake: this.blocks.awake(block.id), need } : undefined;
   }
 
+  /** The solid R-01 stands on (its floor, a crate, a ramp…), undefined in the air or on nothing (MS-4: its rolling noise). */
+  get groundEntity(): Entity | undefined {
+    return this.fall === 0 ? this.contact.entity : undefined;
+  }
+
   /** In the air: rising from a hop or falling (the tracks hang at full travel). */
   get airborne() {
     return this.fall !== 0;

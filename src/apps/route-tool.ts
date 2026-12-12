@@ -74,6 +74,7 @@ const EQUIPMENT_PICTURES: Record<EquipmentFamily, string> = {
   camera: g('<rect x="12" y="14" width="34" height="18" rx="2"/><path d="M46 20 L60 13 V33 L46 26"/>'),
   item: g('<path d="M22 16 H50 L46 40 H26 Z"/><path d="M28 16 V12 A8 8 0 0 1 44 12 V16"/>'),
   platform: g('<rect x="8" y="24" width="56" height="8"/><path d="M16 24 V14 H56 V24"/>'),
+  puzzle: g('<rect x="14" y="8" width="20" height="28" rx="2"/><path d="M19 16 H29 M19 22 H29 M19 28 H25"/><path d="M44 10 H58 V36 H44 Z M52 22 H55"/>'),
   industry: g('<rect x="6" y="26" width="60" height="8" rx="4"/><path d="M20 26 V12 L34 8 L44 16"/><rect x="40" y="16" width="10" height="10"/>'),
 };
 
@@ -101,8 +102,8 @@ export const TOOL_GROUPS: readonly { readonly label: string; readonly tools: rea
     // Lot CD-1 (docs/81): the ducts of the floor plan, their points moved in the view.
     { kind: 'duct', key: 'ducts', name: 'Conduits', help: 'passages du robot replié : points posés et déplacés dans la vue (les mêmes que dans le plan 2D)',
       picture: g('<path d="M6 32 H34 V14 H66"/><path d="M6 24 H26 V6" stroke-opacity=".4"/>') }] },
-  { label: 'Interaction et logique', tools: [family('item'),
-    soon('mini-games', 'Mini-jeux', 'blocs de jeu sur un écran : pièces sur grille, engrenages, ordre de boutons (docs/67, CO-3)', '<rect x="18" y="6" width="36" height="32"/><path d="M18 18 H54 M18 28 H54 M30 6 V38 M42 6 V38"/>')] },
+  { label: 'Interaction et logique', tools: [family('item'), family('puzzle'),
+    soon('mini-games', 'Mini-jeux', 'pièces sur grille à placer et tourner dans une vue de dessus (docs/73, E-7)', '<rect x="18" y="6" width="36" height="32"/><path d="M18 18 H54 M18 28 H54 M30 6 V38 M42 6 V38"/>')] },
 ];
 
 /** The rail button of a tool: what the home tile of « Outils » clicks. */

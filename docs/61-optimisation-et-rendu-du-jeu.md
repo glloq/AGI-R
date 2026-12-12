@@ -169,3 +169,34 @@ Partage décidé avec le fil Plan 2D. Ce fil fournit le maillage et l'API (`src/
 - Bissection : la marche vient de GR-2 (§ 2, Normal = image de Qualité). L'éditeur, ouvert en Normal, prenait 6 lumières dynamiques, 3 ombres de 1024 px et les reflets, donc bien plus de variantes de shader à compiler avant la première image. Sur un vrai GPU, la compilation de shaders est la partie la plus lente d'une ouverture.
 - Correction : sous la lumière de travail (état par défaut de l'éditeur), la vue prend le budget d'Éco (`View.lookProfile` : lumières, ombres, filtre d'ombre, pas de reflets). Les aperçus « allumé » et « au départ » et le jeu gardent l'image complète du profil ; passer de l'un à l'autre refait le plan d'ombres une fois.
 - Après : tâches longues 2,8 s, 56 programmes. Le reste de l'écart (≈ 1 s en rendu logiciel) vient surtout des 51 affiches de Complexe, dessinées une par une dans l'éditeur (75 → 373 appels de dessin à l'ouverture), coût faible sur un vrai GPU ; en jeu elles restent fusionnées en un dessin.
+
+## 13. GR-13 : halos des lampes (le « flou bon marché » demandé par greg, 2026-12-12)
+
+- Chaque lampe de la salle (plafonniers, appliques, capsule) a un halo doux de sa couleur, d'autant plus grand et vif qu'elle est puissante (0,22 à 0,6 m), qui s'éteint, baisse ou change de teinte avec elle (interrupteur, animation, capsule qui s'ouvre). Une lampe éclairée par la voie fixe ou écartée par le budget garde son halo.
+- Coût : un seul `InstancedMesh` pour toutes les lampes, quad tourné vers la caméra dans le shader, mélange additif, sans écriture de profondeur, sans passe ni cible de rendu. Le halo est avancé vers l'œil de son rayon pour que le plafond ne le coupe pas en deux. Les données ne sont réécrites que quand une lampe change. Mesure (Complexe, Normal, rendu logiciel) : 63,4 → 64,4 appels par image, 11,5 → 11,3 images/s (bruit).
+- La lampe de tête du robot a le sien, qui la suit, vu de dehors seulement (caché à moins de 0,8 m de la caméra : jamais en vue robot).
+- Tous les profils, l'éditeur compris. Diagnostic : `data-lamp-glows` (lampes qui brillent).
+
+## 14. OP-10 : un matériau pour toutes les formes d'un niveau (2026-12-12)
+
+- Les formes paramétriques (marches, plateformes, tremplin…) prenaient chacune leur matériau alors qu'elles ne diffèrent que par leurs couleurs de sommet. Elles partagent maintenant celui du niveau (`loadImportedModels`) : salle de ZIA de Complexe 30 → 23 matériaux (budget « PC modeste » : 40).
+- Aucun autre doublon exact dans Complexe (relevé matériau par matériau) : le couloir reste à 39/40, faits de surfaces différentes (voir question sur les finitions des conduits).
+
+## 15. GR-14 : faisceau visible de la lampe du robot (2026-12-12)
+
+- Allumée, la lampe de tête dessine dans l'air un cône de lumière pâle, vif près de la tête, nul à son bout (55 % de sa portée, 4 m au plus) et sur ses bords vus de biais : dans une salle noire, on voit où le robot éclaire.
+- Coût : son module (0,4 ko) arrive avec la première lampe allumée ; un cône ouvert de 18 côtés, additif, sans écriture de profondeur, sans texture ni passe. Caché en vue robot (la caméra est dans la lampe) et quand le robot n'est pas dessiné. Mesure (Complexe, Normal, lampe allumée, rendu logiciel) : 78 → 80 appels par image avec les halos, images/s inchangées (10,2 → 10,2).
+- Diagnostic : `data-lamp-beam` (`on`, `off`).
+
+## 16. OP-11 : vignettes du catalogue gardées entre deux visites (2026-12-12)
+
+- Constat : l'ouverture du Lab était remontée depuis OP-9 (tâches longues 2,8 → ~3,9 s, 56 → 72 shaders). Les vignettes du catalogue (~600) prennent un second contexte WebGL qui recompile les programmes de la vue et dessine une image par vignette, à chaque visite.
+- Fait : les vignettes d'un build sont rangées dans IndexedDB (`agi-r-assets`, magasin `thumbnails`, version 7, un seul enregistrement clé `pictures` avec le commit du build). La visite suivante les affiche d'un coup et ne crée plus de contexte si tout est gardé ; un nouveau déploiement redessine tout. Le serveur de développement ne garde rien (son code change sous un même commit). Stockage refusé ou plein : on redessine, rien d'autre ne change.
+- Mesure (Studio par défaut = Complexe en édition, réseau bridé 20 Mb/s, rendu logiciel, 3 visites après une première) : tâches longues 3,86 → 2,5-3,0 s, shaders 72 → 48, page calme 6,4 → 4,7-5,3 s. Première visite inchangée. Poids du jeu inchangé (Lab seulement).
+- Diagnostic : `data-thumbnails-kept` et `data-thumbnails-drawn` sur `<html>`. Tests : `tests/thumbnail-store.test.ts`, `tests/e2e/vignettes-cache.spec.ts`.
+
+## 17. GR-15 : petit halo des voyants allumés (2026-12-12)
+
+- Un voyant allumé (interrupteur, bouton, capteur, disjoncteur…) a un petit halo à sa couleur (rayon 9 cm), qui clignote avec lui et s'éteint avec lui. Dans une salle noire, on repère les commandes de loin.
+- Coût : aucun appel de dessin de plus, les halos des voyants sont des instances du dessin des halos des lampes (GR-13), reconstruit seulement quand les objets à voyant changent (chargement, édition). Le panneau d'une lampe, déjà nimbé par son halo, n'en ajoute pas. Mesure (Complexe, Normal, rendu logiciel) : 63,7-64,6 appels par image (64,4 avant), images/s inchangées. Poids du jeu : +0,3 ko.
+- Diagnostic : `data-indicator-glows` (voyants nimbés), à côté de `data-lamp-glows` (lampes).

@@ -1,4 +1,5 @@
 import { doorPrefabs } from './door-prefabs';
+import { coursePrefabs } from './course-prefabs';
 import { filterAssembly } from './filter-assembly';
 import { robotArmPrefabs } from './robot-arm-prefabs';
 import { doorPrefabs2 } from './door-prefabs-2';
@@ -62,6 +63,8 @@ export const prefabLibrary: Readonly<Record<string, Prefab>> = {
   ...doorPrefabs2,
   ...surveillancePrefabs,
   ...speakerPrefabs,
+  // Lot P-5: courses of platforms in one click (course-prefabs.ts).
+  ...coursePrefabs,
   console: {
     label: 'Console avec interrupteur et voyant',
     entities: [
@@ -309,6 +312,8 @@ export function insertPrefab(room: Room, prefabId: string, offset: Position, def
       if (copy.mechanism?.type === 'printer') copy.mechanism.sheet = scoped(copy.mechanism.sheet);
       if (copy.parent) copy.parent = scoped(copy.parent);
       if (copy.mount) copy.mount = scoped(copy.mount);
+      if (copy.trap?.on) copy.trap.on = scoped(copy.trap.on);
+      if (copy.route?.on) copy.route.on = scoped(copy.route.on);
       if (copy.mechanism?.type === 'decal' && copy.mechanism.light) copy.mechanism.light = scoped(copy.mechanism.light);
       if (copy.mechanism?.type === 'ai-console') copy.mechanism.accepts = copy.mechanism.accepts.map(scoped);
       entities.push(copy);

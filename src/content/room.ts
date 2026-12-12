@@ -700,6 +700,8 @@ const planFinish = z.strictObject({
   scale: z.optional(num(0.05, 20)),
   rotation: z.optional(z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)])),
   roughness: z.optional(num(0, 1)), metalness: z.optional(num(0, 1)), emission: z.optional(num(0, 2)),
+  /** Relief drawn from the painted pattern itself (MS-5, 0 flat … 1 deep; Normal and Qualité only). */
+  relief: z.optional(num(0, 1)),
 });
 
 /**
@@ -824,6 +826,18 @@ export const floorPlanSchema = z.strictObject({
     id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(2))),
     points: z.array(z.tuple([coordinate, coordinate])).check(z.minLength(2), z.maxLength(16)),
     hatch: z.optional(z.tuple([z.boolean(), z.boolean()])),
+    /**
+     * Hatches that open on their own (lot CD-3, docs/81, réponse 385 de greg): the hatch of that end
+     * rises when R-01 comes within a metre of it and comes down once it has left, as a self-opening
+     * door of the plan. Only where `hatch` is set.
+     */
+    hatchAuto: z.optional(z.tuple([z.boolean(), z.boolean()])),
+    /**
+     * Hatches opened by an object (lot CD-4, docs/81, réponse 384 de greg): the id of a key or a
+     * floppy of the room for each end ('' for none). A reader beside the hatch, on the room side,
+     * takes it and opens the hatch. Only where `hatch` is set; it wins over `hatchAuto`.
+     */
+    hatchKey: z.optional(z.tuple([text(0, 64), text(0, 64)])),
     /**
      * Inside height (v65, PL-10b; free from 0.23 to 1.5 m since v68, PL-10c); absent, 0.34 (R-01
      * folded up). Under 0.30, R-01 does not get in.
@@ -1194,11 +1208,14 @@ export const roomDocumentSchema = z.strictObject({
       /** Pattern rotation (degrees), surface roughness (0 glossy..1 matte), light emission (0..2). */
       rotation: z.optional(z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)])),
       roughness: z.optional(num(0, 1)), emission: z.optional(num(0, 2)), metalness: z.optional(num(0, 1)),
+      /** Relief drawn from the pattern (MS-5, 0..1): an optional field, no new version (docs/80). */
+      relief: z.optional(num(0, 1)),
       uv: z.optional(uvPlacement),
       faces: z.optional(z.partialRecord(z.enum(faces), z.strictObject({
         material: surfaceId, tint: z.optional(color), scale: z.optional(num(0.05, 20)),
         rotation: z.optional(z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)])),
         roughness: z.optional(num(0, 1)), emission: z.optional(num(0, 2)), metalness: z.optional(num(0, 1)),
+        relief: z.optional(num(0, 1)),
         uv: z.optional(uvPlacement),
       }))),
     })),

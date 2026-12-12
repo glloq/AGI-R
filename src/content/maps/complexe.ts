@@ -26,7 +26,8 @@ const room = (id: string, label: string, [x, z, width, depth]: Rect, theme: Room
   ...(light ? { light } : {}), ...extra,
 });
 
-// Floors (MS-1, docs/78): the small green room shows the jointed plastic mats rising up its walls.
+// Floors (MS-1, docs/78): the small green room shows the jointed plastic mats rising up its walls,
+// in relief (MS-5: Normal and Qualité; the mats are only in this room, so no material more).
 // The other rooms keep their theme floors: each new floor is one more material and one more
 // batch drawn, and the corridor and its neighbours (ZIA's room included) are at 100 objects drawn for 100.
 // Walls (MS-2): the rooms keep their theme walls; board-formed concrete (béton banché) on any room of
@@ -45,7 +46,7 @@ const ROOMS = [
   room('sas', 'Sas de sortie', [6, 0, 6, 4], 'technical', 'warm'),
   // West of the hall (greg's point 308, 2026-12-11): a small dark room and a small room in green light.
   room('sombre', 'Petite pièce sombre', [-12, -3, 3, 3.5], 'storage', 'dark'),
-  room('verte', 'Petite pièce verte', [-12, 0.5, 3, 3.5], 'lab', 'green', { floor: { material: 'resin', tint: '#9fb4a6' }, skirting: 'cove', fixtures: { kind: 'pendant', look: 'dish', density: 12, drop: 0.9 } }),
+  room('verte', 'Petite pièce verte', [-12, 0.5, 3, 3.5], 'lab', 'green', { floor: { material: 'resin', tint: '#9fb4a6', relief: 0.6 }, skirting: 'cove', fixtures: { kind: 'pendant', look: 'dish', density: 12, drop: 0.9 } }),
 ];
 
 /** Ceiling of ZIA's room: a high storey (greg's point 308). */
@@ -109,7 +110,9 @@ export function complexePlan(): FloorPlanInput {
       // that always sends R-01 back to its start, in the hall.
       { id: 'conduit-accueil', points: [[-6.6, 2.2], [-4, 2.2]], capped: [false, true], openings: [{ side: 0, at: 1.6, face: 'bottom' }] },
       // From the green room through the wall into the hall (one wall crossed).
-      { id: 'conduit-entree', points: [[-10.5, 2.4], [-10.5, 3.3], [-7, 3.3]] },
+      // Its hatch in the green room opens by itself as R-01 comes (lot CD-3; not in the hall, which the
+      // corridor sees: it is at its draw-call budget).
+      { id: 'conduit-entree', points: [[-10.5, 2.4], [-10.5, 3.3], [-7, 3.3]], hatch: [true, false], hatchAuto: [true, false] },
       { id: 'conduit-reserve', points: [[2.2, 4.5], [2.2, 3.2], [5.2, 3.2], [5.2, 2]] },
       // A duct outside the rooms: out through the hall's south wall, along it, into the storeroom (in
       // the twins' look, without lights: the corridor, which sees both rooms, is at its draw-call budget).

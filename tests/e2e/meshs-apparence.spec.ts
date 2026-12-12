@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 
 test('Meshs › Apparence : une face choisie devient une zone lumineuse, style industriel d’une zone', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./?page=studio&scene=complexe&edit=1&atelier=meshs');
+  await page.goto('./?page=studio&scene=noir&edit=1&atelier=meshs');
   await expect(page.locator('[data-mesh-welcome]')).toBeVisible();
   await expect(page.locator('[data-mesh-section="materials"]')).toHaveCount(0);
   await page.locator('[data-mesh-primitive="box"]').dblclick();

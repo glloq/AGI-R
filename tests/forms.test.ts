@@ -8,7 +8,7 @@ import { roomSchema } from '../src/content/room-migrations';
 import { ROOM_SCHEMA_VERSION, type Entity } from '../src/content/room';
 import { entityKind } from '../src/content/inspector-profile';
 import { buildFormTemplate, parseFormKey } from '../src/rendering/form-models';
-import { ImportedModels } from '../src/rendering/imported-model';
+import { ImportedModels, loadImportedModels } from '../src/rendering/imported-model';
 import { primitives } from '../src/geometry/primitives';
 
 const empty = buildTemplate('empty', { width: 5, depth: 5, height: 2.5 });
@@ -94,6 +94,20 @@ describe('formes paramétriques (FP-1, v76)', () => {
     expect((copy as Group).children[0]).toBeInstanceOf(Mesh);
     // Another colour is another key: not loaded, the kit block stays.
     expect(library.instantiate({ ...gear, color: '#000000' })).toBeUndefined();
+    library.dispose();
+  });
+
+  it('les formes d’un niveau partagent un seul matériau (OP-10)', async () => {
+    // Couleurs de sommet : huit marches et plateformes d’une salle comptaient huit matériaux.
+    const keys = [createFormPiece(empty, 'gear'), { ...createFormPiece(empty, 'gear'), color: '#ff0000' }].map(piece => formKey(piece)!);
+    const { library, missing } = await loadImportedModels(keys, async () => undefined);
+    expect(missing).toEqual([]);
+    const materials = new Set<unknown>();
+    for (const key of keys) {
+      const piece = keys.indexOf(key) === 0 ? createFormPiece(empty, 'gear') : { ...createFormPiece(empty, 'gear'), color: '#ff0000' };
+      library.instantiate(piece)!.object.traverse(node => { if (node instanceof Mesh) materials.add(node.material); });
+    }
+    expect(materials.size).toBe(1);
     library.dispose();
   });
 });

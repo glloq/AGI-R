@@ -47,8 +47,8 @@ describe('conduits réglés dans la vue (lot CD-1, docs/81)', () => {
     expect(ductOutline(duct.points, [0, 0.5, 0.5], 0, DUCT.height, [1, 1, 1])).toHaveLength(2);
   });
 
-  it('types prêts : simple, puis trappe, croisement, montée, cul-de-sac (CD-2, réponse 383)', () => {
-    expect(DUCT_PRESETS.filter(item => item.ready).map(item => item.id)).toEqual(['simple', 'hatch', 'cross', 'climb', 'fall', 'teleport', 'dead-end']);
+  it('types prêts : simple, puis trappe, trappe automatique (CD-3), croisement (clé ou disquette laissée de côté), montée, cul-de-sac (CD-2, réponse 383)', () => {
+    expect(DUCT_PRESETS.filter(item => item.ready).map(item => item.id)).toEqual(['simple', 'hatch', 'auto', 'cross', 'climb', 'fall', 'teleport', 'dead-end']);
     expect(DUCT_PRESETS.map(item => item.id)).toEqual(['simple', 'hatch', 'auto', 'locked', 'cross', 'climb', 'fall', 'teleport', 'dead-end']);
   });
 
@@ -66,5 +66,12 @@ describe('trou posé d’un clic sur un conduit (lot CD-2b)', () => {
     expect(sideAt(points, [-1, 0.1])).toEqual({ side: 0, at: 1 });
     expect(sideAt(points, [1.2, 1])).toEqual({ side: 1, at: 1 });
     expect(sideAt(points, [0, 1])).toBeUndefined();
+  });
+});
+
+describe('conduit entier (lot CD-5)', () => {
+  it('la poignée du conduit entier est au milieu de ses croix, plus haut qu’elles', async () => {
+    const { ductCentre } = await import('../src/content/duct-edit');
+    expect(ductCentre([[0, 0.5, 3], [0, 0.6, -2], [4, 0.5, -2]])).toEqual([1.333, 0.85, -0.333]);
   });
 });

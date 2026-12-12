@@ -41,16 +41,18 @@ export function largestFace(entity: Pick<Entity, 'size'>): Face {
  * Material variant key: the surface id plus roughness and emission when set. Faces sharing a key
  * share one material (and batch together); every variant shares the texture of its id.
  */
-export function materialKey({ material, roughness, emission, metalness }: { material: string; roughness?: number; emission?: number; metalness?: number }) {
-  if (roughness === undefined && !emission && metalness === undefined) return material;
+export function materialKey({ material, roughness, emission, metalness, relief }: { material: string; roughness?: number; emission?: number; metalness?: number; relief?: number }) {
+  if (roughness === undefined && !emission && metalness === undefined && !relief) return material;
   const key = `${material}|${roughness ?? ''}|${emission ?? ''}`;
+  // Relief (MS-5) last: the keys written before it stay the same.
+  if (relief) return `${key}|${metalness ?? ''}|${relief}`;
   return metalness === undefined ? key : `${key}|${metalness}`;
 }
 
 export function parseMaterialKey(key: string) {
-  const [material, roughness, emission, metalness] = key.split('|');
+  const [material, roughness, emission, metalness, relief] = key.split('|');
   const read = (value: string | undefined) => (value ? Number(value) : undefined);
-  return { material: material!, roughness: read(roughness), emission: read(emission), metalness: read(metalness) };
+  return { material: material!, roughness: read(roughness), emission: read(emission), metalness: read(metalness), relief: read(relief) };
 }
 
 export function defaultTile(material: string) {
@@ -71,6 +73,7 @@ export function faceSurface(entity: Pick<Entity, 'surface'>, face: Face) {
     roughness: override?.roughness ?? surface.roughness,
     emission: override?.emission ?? surface.emission,
     metalness: override?.metalness ?? surface.metalness,
+    relief: override?.relief ?? surface.relief,
     uv: override?.uv ?? surface.uv,
   };
 }
