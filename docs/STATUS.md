@@ -1,5 +1,12 @@
 # État du prototype AGI-R
 
+## Limite d'un niveau : 500 objets (2026-12-12, demande de greg)
+
+- `ROOM_LIMITS.entities` 280 → 500 : greg veut voir où son vieux PC décroche, les meshs seront optimisés de toute façon. Pas de migration (une limite qui s'élargit). Complexe retrouve ses 51 affiches (46 depuis AF-7, HJ-5 et OU-3b) : 275 objets ; « PC modeste » toujours à 100 % (couloir 98 objets dessinés sur 100, mesuré dans le moniteur).
+- Test instable réparé : `maps.spec.ts:61` visait x 2 dans le conduit de la réserve, dont l'axe est x 2,2 (R-01 restait à 0,34 m une fois sur deux, aussi sur main) ; point de passage sur l'axe, 4 passes vertes.
+- Moniteur de ressources : la barre gardait le recensement pris pendant que la vue se construisait encore (textures, surfaces et formes qui arrivent après coup) : sur un runner lent, 95 % au lieu de 98 % après une annulation (resource-monitor.spec.ts:19). Le recensement est refait quand le contenu de la vue bouge (révision de la vue, textures et formes chargées), plus seulement quand le document change.
+- Tests : `npm test` complet vert ; navigateur ciblé `automation-editor.spec.ts` (compteurs « /500 objets »), `game-export.spec.ts`, `maps.spec.ts`.
+
 ## Complexe : couloir sous les 100 objets dessinés (2026-12-11, correctif CI)
 
 - `game-export.spec.ts:6` oscillait sur main : « Couloir technique » et ses voisines à 100 ou 101 objets dessinés pour 100 (« PC modeste »). Le voyant du disjoncteur (lampe, 3 objets) est retiré de la salle serveurs : le câble rouge s'allume toujours avec le disjoncteur. Mesuré dans le moniteur : 97 objets pour 100.

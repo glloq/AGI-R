@@ -56,7 +56,7 @@ test('atelier « Automatiser » : graphe du câblage, règle en phrase, bloc, fi
   await expect(graph).toHaveAttribute('data-groups', '2');
   await expect(page.locator('[data-auto-group] option')).toHaveText(['Tout (1 énigme)', '1 · Lampe centrale (2)', 'Non reliés (2)']);
   // The count, and the budget of the format (150 objects, 150 wires, backstage blocks included).
-  await expect(page.locator('[data-auto-count]')).toHaveText('4 nœuds · 1 fil · salle 23/280 objets, 1/150 fils');
+  await expect(page.locator('[data-auto-count]')).toHaveText('4 nœuds · 1 fil · salle 23/500 objets, 1/150 fils');
   const dock = (await page.locator('[data-auto-dock]').boundingBox())!;
   const stage = (await page.locator('.stage').boundingBox())!;
   expect(dock.width).toBeGreaterThan(1440 / 2);
@@ -639,7 +639,7 @@ test('atelier « Automatiser » : phrase à plusieurs conditions, seuil, « N fo
     return JSON.parse((await graph.getAttribute('data-details'))!) as Record<string, string>;
   };
   await expect(graph).toHaveAttribute('data-nodes', '23');
-  await expect(page.locator('[data-auto-count]')).toHaveText('23 nœuds · 16 fils · salle 29/280 objets, 16/150 fils');
+  await expect(page.locator('[data-auto-count]')).toHaveText('23 nœuds · 16 fils · salle 29/500 objets, 16/150 fils');
   // 0. Each block writes its setting on its node, not the name of its type.
   expect(await details()).toMatchObject({ pulse: 'pendant 4 s', three: '= 3', six: '≥ 6', blinker: 'toutes les 1 s', product: 'A × B', started: 'le niveau a commencé', 'all-done': 'objectifs atteints' });
 
@@ -673,7 +673,7 @@ test('atelier « Automatiser » : phrase à plusieurs conditions, seuil, « N fo
   await expect(status).toHaveText('Quand « Bouton « +1 » » a été déclenché 2 fois ou « Total des appuis » vaut au moins 5 : Allumer « Balise clignotante » et le garder, à la place de « Clignoteur 1 s ». Sinon : Allumer « Voyant « 6 ou plus » ». Une porte OU a été ajoutée en coulisses (5 blocs ajoutés en coulisses). Ctrl+Z pour revenir.');
   // A counter of times, a comparator, a gate, a memory, an inverter, and the gate of « sinon »: one step of history.
   await expect(graph).toHaveAttribute('data-nodes', '29');
-  await expect(page.locator('[data-auto-count]')).toContainText('salle 35/280 objets');
+  await expect(page.locator('[data-auto-count]')).toContainText('salle 35/500 objets');
   // The bar is back to one condition and one action.
   await expect(page.locator('.auto-term')).toHaveCount(2);
   let room = await exportRoom(page);
@@ -1166,7 +1166,7 @@ test('atelier « Automatiser » : une règle se modifie depuis sa phrase — dur
   await expect(status).toHaveText('Règle supprimée — Quand « Total des appuis » vaut 3 : Allumer « Voyant « trois » » (2 blocs en coulisses retirés : « Total égal à 3 », « Total des appuis »). Ctrl+Z pour revenir.');
   await expect(form).toHaveCount(0);
   await expect(rules.locator('[data-auto-sentence]')).toHaveCount(6);
-  await expect(page.locator('[data-auto-count]')).toHaveText('21 nœuds · 12 fils · salle 27/280 objets, 12/150 fils');
+  await expect(page.locator('[data-auto-count]')).toHaveText('21 nœuds · 12 fils · salle 27/500 objets, 12/150 fils');
   await expect(page.locator('[data-auto-warnings]')).toBeHidden();
 
   // 5. The lamp is free: another rule is moved to it. The form follows the rule.

@@ -14,8 +14,12 @@ type Diagnostics = NonNullable<ReturnType<typeof startSession>['diagnostics']>;
 export interface MonitorSources {
   /** The edited document, else the running room. */
   room(): Room | undefined;
-  /** Roots of the running view (a new session object after each rebuild). */
-  view(): { readonly key: object; roots(): CensusRoots } | undefined;
+  /**
+   * Roots of the running view (a new session object after each rebuild). `content` moves when the
+   * view's objects may have changed without a new document: textures, models and surfaces that
+   * arrive after the build (a slow machine still adds them seconds after an undo).
+   */
+  view(): { readonly key: object; readonly content?: string; roots(): CensusRoots } | undefined;
   diagnostics(): Diagnostics | undefined;
   /** The Lab is testing the level (play), not editing it. */
   playing(): boolean;
@@ -61,8 +65,8 @@ const DEBOUNCE_MS = 250;
  */
 export class ResourceMonitor {
   private current: ResourceReport | undefined;
-  private analysed: { room: Room; view: object | undefined; profile: DesignProfile | undefined; exportInfo: ExportInfo | undefined; playing: boolean } | undefined;
-  private census: { room: Room; view: object; value: SceneCensus } | undefined;
+  private analysed: { room: Room; view: object | undefined; content: string | undefined; profile: DesignProfile | undefined; exportInfo: ExportInfo | undefined; playing: boolean } | undefined;
+  private census: { room: Room; view: object; content: string | undefined; value: SceneCensus } | undefined;
   private exportInfo: { room: Room; value: ExportInfo } | undefined;
   /** Bytes of stored dependencies, by id (they never change under an id). */
   private readonly dependencySizes = new Map<string, number | null>();
@@ -117,7 +121,7 @@ export class ResourceMonitor {
     const view = this.sources.view();
     const exportInfo = this.exportFor(room);
     const known = this.analysed;
-    if (!force && known && known.room === room && known.view === view?.key && known.profile === this.preview && known.exportInfo === exportInfo) return this.current;
+    if (!force && known && known.room === room && known.view === view?.key && known.content === view?.content && known.profile === this.preview && known.exportInfo === exportInfo) return this.current;
     const started = performance.now();
     const census = this.censusFor(room, view, force);
     const previous = this.current;
@@ -135,25 +139,25 @@ export class ResourceMonitor {
     this.cost.analyses++;
     this.cost.lastMs = spent;
     this.cost.totalMs += spent;
-    this.analysed = { room, view: view?.key, profile: this.preview, exportInfo, playing };
+    this.analysed = { room, view: view?.key, content: view?.content, profile: this.preview, exportInfo, playing };
     this.emit();
     return this.current;
   }
 
   private censusFor(room: Room, view: ReturnType<MonitorSources['view']>, force: boolean) {
     if (!view) return undefined;
-    if (!force && this.census && this.census.room === room && this.census.view === view.key) return this.census.value;
+    if (!force && this.census && this.census.room === room && this.census.view === view.key && this.census.content === view.content) return this.census.value;
     const started = performance.now();
     try {
       const value = sceneCensus(view.roots());
       // The play view merges the static decor: the census of the edit view of the same document,
       // object by object, stays the better source (docs/51 § 7).
       if (!value.perEntity && this.census?.room === room && this.census.value.perEntity) {
-        this.census = { ...this.census, view: view.key };
+        this.census = { ...this.census, view: view.key, content: view.content };
         this.cost.censusMs = performance.now() - started;
         return this.census.value;
       }
-      this.census = { room, view: view.key, value };
+      this.census = { room, view: view.key, content: view.content, value };
     } catch {
       // A view being rebuilt: no census this time, the analysis says so (partial).
       this.census = undefined;
