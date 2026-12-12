@@ -105,3 +105,10 @@
 .platform-points input { width: 46px; }
 .platform-point-add { justify-self: start; }
 .platform-leg { padding-left: 52px; opacity: 0.9; }
+
+/* Lot CM-1: the two drawings of a surveillance camera in the inspector. */
+.camera-diagrams { display: grid; gap: 4px; margin: 4px 0 8px; }
+.camera-diagram { width: 100%; max-width: 260px; aspect-ratio: 220 / 150; background: #1b252b; border-radius: 6px; touch-action: none; }
+.camera-diagram .camera-handle { cursor: grab; }
+.camera-diagram-title { margin: 6px 0 0; font-size: 12px; }
+.camera-caption { margin: 0; font-size: 11px; opacity: 0.85; }

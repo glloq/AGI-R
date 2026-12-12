@@ -275,6 +275,9 @@ const mechanisms = z.discriminatedUnion('type', [
     type: z.literal('security-camera'), range: z._default(num(0.5, 20), 4), halfAngle: z._default(num(0.05, 1.2), 0.35),
     yaw: z._default(num(-1.6, 1.6), 0), pitch: z._default(num(0, 1.4), 0.5), sweep: z._default(num(0, 3), 0.8), period: z._default(num(1, 120), 8),
     track: flag(true), cone: flag(true),
+    // Lot CM-1 (greg 2026-12-12), optional, no schema bump: how far up and down from `pitch` the head
+    // may turn while it follows R-01 (absent: anywhere from level to 80°), and the colour of its cone.
+    tilt: z.optional(num(0, 1.4)), coneColor: z.optional(z.enum(['red', 'amber', 'green', 'blue', 'white'])),
   }),
   /**
    * Printer (v29, docs/engine/29): when its input turns on, it prints `sheet`, a marking of the room

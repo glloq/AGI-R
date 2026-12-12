@@ -33,6 +33,7 @@ import { withSolidBodies } from '../content/tube-solid';
 import { reroute } from '../content/floor-line-avoid';
 import { isSlope } from '../runtime/terrain';
 import { CLIMB_COLOURS, jumpLinks, linkLabel, mainTop } from '../runtime/jump-reach';
+import { cameraAimSegments } from '../content/camera-aim';
 import { routeStops } from '../content/route-clips';
 
 /** Colour of a moving platform's route in the edit view (lot P-2). */
@@ -528,6 +529,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
    */
   function showJumps(moved?: readonly Entity[]) {
     const session = host.session();
+    showCameraAim(moved);
     const found = moved ? moved.find(item => item.id === selected) : entity();
     // A point being dragged (lot P-2b): its route is shown as it will be.
     const main = found && routeDrag && routeDrag.id === found.id ? { ...found, route: routeDrag.route } : found;
@@ -554,6 +556,14 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // Its points in 3D (greg answer 210): a dot on each, to drag on the ground, Shift to raise it.
     const points = main!.route?.points ?? [];
     session.edit.routeHandles(points.map(lift), (index, event) => grabRoutePoint(main!, top.y, index, event));
+  }
+
+  /** Lot CM-1: a camera chosen alone shows its range, field, sweep and tilt in the view. */
+  function showCameraAim(moved?: readonly Entity[]) {
+    const found = moved ? moved.find(item => item.id === selected) : entity();
+    const alone = moved ? moved.length === 1 : group().length === 1;
+    const camera = editing() && alone && found?.mechanism?.type === 'security-camera' ? found : undefined;
+    host.session().edit.aims(camera ? cameraAimSegments(camera, camera.mechanism as Extract<Entity['mechanism'], { type: 'security-camera' }>) : []);
   }
 
   /** A point of a moving platform being dragged: the route shown meanwhile, committed on release. */

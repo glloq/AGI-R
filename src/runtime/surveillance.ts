@@ -43,6 +43,12 @@ const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 const toward = (value: number, target: number, step: number) =>
   Math.abs(target - value) <= step ? target : value + Math.sign(target - value) * step;
 
+/** Lowest and highest pitch a head may take while it follows R-01 (lot CM-1). */
+export function tiltRange(config: Pick<Camera, 'pitch' | 'tilt'>): readonly [number, number] {
+  if (config.tilt === undefined) return [0, 1.4];
+  return [Math.max(0, config.pitch - config.tilt), Math.min(1.4, config.pitch + config.tilt)];
+}
+
 /** True when `point` lies in the cone of a camera at `eye` looking along (yaw, pitch). */
 export function inView(eye: Position, yaw: number, pitch: number, config: Pick<Camera, 'range' | 'halfAngle'>, point: Position) {
   const d: Position = [point[0] - eye[0], point[1] - eye[1], point[2] - eye[2]];
@@ -111,7 +117,9 @@ export class Cameras {
         const dx = target[0] - eye[0];
         const dz = target[2] - eye[2];
         const bearing = Math.max(-config.sweep, Math.min(config.sweep, wrap(Math.atan2(dx, dz) - base)));
-        const elevation = Math.max(0, Math.min(1.4, Math.atan2(eye[1] - target[1], Math.hypot(dx, dz))));
+        // Lot CM-1: `tilt` bounds how far it looks up or down from its pitch while it follows.
+        const [low, high] = tiltRange(config);
+        const elevation = Math.max(low, Math.min(high, Math.atan2(eye[1] - target[1], Math.hypot(dx, dz))));
         state.aim = toward(state.aim, bearing, step);
         state.pitch = toward(state.pitch, elevation, step);
       } else {

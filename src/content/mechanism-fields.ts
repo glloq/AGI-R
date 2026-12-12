@@ -104,6 +104,9 @@ export const mechanismFields: MechanismFields = {
     halfAngle: degrees('Demi-angle de visée', 0.1, 90),
   },
   'security-camera': {
+    // Lot CM-1: range, aim, sweep and tilt are set on the two drawings of the camera's section.
+    tilt: custom('Caméra'),
+    coneColor: { kind: 'choice', label: 'Couleur du champ en jeu', options: [['red', 'Rouge'], ['amber', 'Ambre'], ['green', 'Vert'], ['blue', 'Bleu'], ['white', 'Blanc']], fallback: 'red' },
     range: metres('Portée', 0.5, 20),
     halfAngle: degrees('Demi-angle du champ', 3, 68),
     yaw: degrees('Orientation (milieu du balayage)', -90, 90, { help: 'Angle entre l’avant de la caméra et le milieu de son balayage.' }),
