@@ -143,8 +143,8 @@
 .route-edit-panel .route-settings .line-bar > * { max-width: 100%; }
 .route-edit-panel .route-edit button span { display: none; }
 .route-edit-panel .route-edit button { padding: 0 2px; }
-.route-edit-panel .tube-points li { grid-template-columns: 22px repeat(3, minmax(0, 1fr)); }
-.route-edit-panel .tube-points li > button:not(.tube-point-pick) { display: none; }
+.route-edit-panel .tube-points li { grid-template-columns: 20px repeat(3, minmax(0, 1fr)) 16px 16px; gap: 2px; }
+.route-edit-panel .tube-points li > button:not(.tube-point-pick) { font-size: 12px; }
 .route-edit-panel .tube-points input { padding: 0 2px; font-size: 10.5px; }
 .route-edit-panel .route-actions { grid-template-columns: 1fr 1fr 1fr; }
 .route-edit-panel .route-actions button { font-size: 11px; white-space: normal; line-height: 1.1; padding: 0 2px; }
