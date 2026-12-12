@@ -2,7 +2,7 @@
 
 - **Contenu** : `src/apps` côté Studio, page `studio/`. Pas de plafond de poids, mais l'ouverture compte (vieux PC de greg).
 - **Mesuré** (2026-12-11) : Complexe dans l'éditeur, 57 shaders, ~1,2 Go RSS, plus longue tâche ≈ 1,3 s (SwiftShader) ; ouverture Éco 2,6 s, Normal 2,3 s (OP-5).
-- **Déjà fait (ne pas refaire)** : OP-5 ; OP-9 (72 → 56 shaders) ; PR 111 (vignettes sans atlas : envois de 1024 px 33 → 24) ; OP-11 (vignettes gardées dans IndexedDB par build : dès la 2e visite 72 → 48 shaders, tâches longues 3,9 → 2,5-3 s).
-- **Pistes restantes** : 51 affiches de Complexe dessinées une à une dans l'éditeur ; réduire ce que le Lab charge à l'ouverture (familles chargées d'office par `apps/studio-decor`).
+- **Déjà fait (ne pas refaire)** : OP-5 ; OP-9 (72 → 56 shaders) ; PR 111 (vignettes sans atlas : envois de 1024 px 33 → 24) ; OP-11 (vignettes gardées dans IndexedDB par build : dès la 2e visite 72 → 48 shaders, tâches longues 3,9 → 2,5-3 s) ; OP-12 (structure et affiches fixes fusionnées dans l'éditeur : Complexe 458 → 227 appels par image).
+- **Pistes restantes** : réduire ce que le Lab charge à l'ouverture (familles chargées d'office par `apps/studio-decor`).
 - **À surveiller** : les ateliers ajoutés par d'autres fils (MS-3 lampes de plafond : +10 shaders à l'ouverture). Recompter les shaders de l'ouverture après chaque changement de rendu.
 - **Revu le** : 2026-12-12.

@@ -200,3 +200,11 @@ Partage décidé avec le fil Plan 2D. Ce fil fournit le maillage et l'API (`src/
 - Un voyant allumé (interrupteur, bouton, capteur, disjoncteur…) a un petit halo à sa couleur (rayon 9 cm), qui clignote avec lui et s'éteint avec lui. Dans une salle noire, on repère les commandes de loin.
 - Coût : aucun appel de dessin de plus, les halos des voyants sont des instances du dessin des halos des lampes (GR-13), reconstruit seulement quand les objets à voyant changent (chargement, édition). Le panneau d'une lampe, déjà nimbé par son halo, n'en ajoute pas. Mesure (Complexe, Normal, rendu logiciel) : 63,7-64,6 appels par image (64,4 avant), images/s inchangées. Poids du jeu : +0,3 ko.
 - Diagnostic : `data-indicator-glows` (voyants nimbés), à côté de `data-lamp-glows` (lampes).
+
+## 18. OP-12 : la structure fusionnée dans l'éditeur (2026-12-12, accord de greg, q. 401)
+
+- Constat : l'éditeur dessinait chaque mur, sol, plafond et affiche à part : Complexe en édition coûtait ~458 appels par image, contre 64 en jeu, à chaque image où l'on tourne la vue.
+- Fait (`rendering/edit-batches.ts`, chargé à la demande par l'éditeur) : les objets fixes sans contour (murs, sols, plafonds, linteaux, conduits, blocs simples) et les affiches fixes sont fusionnés par matériau, comme en jeu. Chaque entité garde son objet (sélection, recensement, inspecteur), caché tant que le lot le dessine.
+- Le lot suit la coupe des murs de l’image même (passe faite après la coupe, juste avant le dessin) : jamais un mur dessiné deux fois. Ce que l’éditeur change par objet ne reconstruit rien : masquer (étage seul, plafonds), couper les murs près de la caméra, glisser ou « Essayer » une pièce ne réécrit que les plages de l'index dessinées. Un objet ajouté, modifié ou effacé est dessiné à part (ou retiré) jusqu'à la reconstruction, 0,4 s après la dernière modification.
+- Mesure (Complexe en édition, rendu logiciel) : 475 → 229 appels par image (161 entités dans 24 lots) ; en tournant la vue 5 s, calcul 3,5-4,3 s → 2,4-3,0 s ; image identique au pixel près (3 pixels sur 600 000) ; ouverture du Lab inchangée (bruit) ; jeu +0,6 ko (le crochet dans `view.ts`).
+- Diagnostic : `data-edit-batched` (entités dessinées par les lots / tenues), `data-edit-batch-calls`. Tests : `tests/edit-batches.test.ts`, `tests/e2e/edit-batches.spec.ts`.
