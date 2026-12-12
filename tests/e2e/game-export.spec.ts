@@ -29,7 +29,7 @@ test('carte Complexe exportée pour le jeu : fichier réduit, rouvert puis joué
   expect(level.entities.find((entity: { structure?: string }) => entity.structure === 'wall').label).toBe('-');
   await expect(page.locator('[data-edit-status]')).toContainText(/exportée pour le jeu \(.* ko au lieu de .* ko/);
 
-  // Opened again as a level file, then played: the switch keeps its name in the prompt.
+  // Opened again as a level file, then played: the button keeps its name in the prompt.
   const loading = await openFiles(page, 'Charger');
   await loading.getByLabel('Ouvrir un fichier de niveau').setInputFiles({ name: 'complexe-jeu.json', mimeType: 'application/json', buffer: Buffer.from(text) });
   await expect(page.locator('[data-edit-status]')).toContainText('ouverte en édition', load);
@@ -38,19 +38,23 @@ test('carte Complexe exportée pour le jeu : fichier réduit, rouvert puis joué
   await expect(canvas).toHaveAttribute('data-robot-position', /,/, load);
   await canvas.focus();
   // The same walk as the map test (tests/e2e/maps.spec.ts), on a paused clock as there: the
-  // switch is offered by its name.
+  // button is offered by its name.
   // Two seconds ahead: under load the call may arrive late, and the clock cannot be paused in its past.
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 2000));
   await page.clock.runFor(500);
-  await goTo(page, -0.6, -2.3);
-  await faceTowards(page, -0.6, -2.9, 'Interrupteur du couloir');
+  // Out of the start capsule, in the outside view (KeyQ), where the status names what E reaches.
+  await goTo(page, 2.2, 4);
+  await page.keyboard.press('KeyQ');
+  await page.clock.runFor(300);
+  await goTo(page, 8.3, 2.65);
+  await faceTowards(page, 8.9, 2.65, 'Bouton de la salle rouge');
   await page.keyboard.press('e');
   await page.clock.runFor(500);
-  // Its reaction (labels of reactions are not written: they never show) still opens the corridor.
+  // Its reaction (labels of reactions are not written: they never show) still speaks.
   // The clock is paused: each try runs it a little, so a late reaction still shows.
   await expect.poll(async () => {
     const text = await page.locator('.announcement-message').textContent() ?? '';
-    if (!text.includes('Le couloir s’ouvre')) await page.clock.runFor(250);
+    if (!text.includes('La salle rouge s’ouvre')) await page.clock.runFor(250);
     return text;
-  }, { timeout: 30_000, intervals: [50] }).toContain('Le couloir s’ouvre');
+  }, { timeout: 30_000, intervals: [50] }).toContain('La salle rouge s’ouvre');
 });

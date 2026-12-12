@@ -308,7 +308,8 @@ test('ouvre le Lab directement dans un atelier avec atelier=… ; un nom inconnu
 });
 
 test('page joueur : pas de bouton d’exposition ; le clic droit allume la lampe du robot, sans bouger la caméra', async ({ page }) => {
-  await page.goto('./?page=jouer&scene=complexe');
+  // Noir: R-01 free on the floor, in the outside view (Complexe starts it in its capsule, its eyes held: CX-1).
+  await page.goto('./?page=jouer&scene=noir');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await expect(canvas).toHaveAttribute('data-robot-lamp', 'off');

@@ -1610,3 +1610,14 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .grid-game-canvas:focus-visible { outline: 2px solid #4fb3e8; outline-offset: 2px; }
 .grid-game-actions { display: flex; gap: 12px; align-items: center; }
 .grid-game-preview { cursor: default; max-width: 200px; }
+
+/* Boot of R-01's eyes (CX-2, apps/robot-eyes-boot.ts): black, start-up lines, eyelids opening. */
+.eyes-boot { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 3; animation: eyes-boot-flicker var(--boot) steps(1) forwards; }
+.eyes-boot-lid { position: absolute; left: 0; right: 0; height: 50%; background: #000; top: 0; animation: eyes-boot-top var(--boot) cubic-bezier(.6, 0, .3, 1) forwards; }
+.eyes-boot-lid + .eyes-boot-lid { top: auto; bottom: 0; animation-name: eyes-boot-bottom; }
+.eyes-boot pre { position: absolute; left: 8%; top: 38%; margin: 0; color: #7fe0a0; font: 600 clamp(11px, 1.6vw, 16px)/1.5 ui-monospace, monospace; text-shadow: 0 0 6px #3f9; animation: eyes-boot-text var(--boot) linear forwards; }
+.eyes-boot[data-reduced] pre { display: none; }
+@keyframes eyes-boot-top { 0%, 55% { transform: translateY(0); } 70% { transform: translateY(-60%); } 76% { transform: translateY(-40%); } 100% { transform: translateY(-101%); } }
+@keyframes eyes-boot-bottom { 0%, 55% { transform: translateY(0); } 70% { transform: translateY(60%); } 76% { transform: translateY(40%); } 100% { transform: translateY(101%); } }
+@keyframes eyes-boot-text { 0% { clip-path: inset(0 0 100% 0); } 45% { clip-path: inset(0); opacity: 1; } 58%, 100% { clip-path: inset(0); opacity: 0; } }
+@keyframes eyes-boot-flicker { 0%, 74% { background: transparent; } 78% { background: #c8ffe033; } 82%, 100% { background: transparent; } }
