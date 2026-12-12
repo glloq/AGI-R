@@ -36,7 +36,7 @@ test('rambardes en images : modèles dessinés, style changé sur place, rail an
   for (const [x, y] of await screen(view, [[-1.8, 0, 0.2], [0, 0, 0.2]])) await page.mouse.click(x, y);
   await page.keyboard.press('Enter');
   await expect(view).toHaveAttribute('data-tube-selected', 'bordure-1');
-  const window = page.locator('[data-window="routes"]');
+  const window = page.locator('[data-route-panel]');
   const styles = window.locator('[data-tube-styles]');
   await expect(styles.locator('[data-tube-style="glass"]')).toHaveAttribute('aria-pressed', 'true');
   const tubes = async () => Number(await view.getAttribute('data-tubes'));

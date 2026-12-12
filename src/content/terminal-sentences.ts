@@ -1,4 +1,5 @@
 import { capabilityLabels } from './level-settings';
+import { ZIA_MOODS } from './zia';
 import { plainNumber } from './mechanism-summary';
 import { termText } from './reaction-words';
 import { comparisonWords, type Term } from './reactions';
@@ -140,6 +141,7 @@ export function termSentence(room: Room, program: Named, term: TerminalTerm): st
     return `l’étape ${quote(step?.label ?? term.objective)} ${yes(term.done, 'est atteinte', 'n’est pas encore atteinte')}`;
   }
   if ('block' in term) return `${named(program.blocks, term.block)} ${yes(term.is, 'est vrai', 'est faux')}`;
+  if ('ziaMood' in term) return `ZIA ${yes(term.is, 'est', 'n’est pas')} ${ZIA_MOODS[term.ziaMood].label}`;
   return `le fil ${named(program.topics, term.topic)} ${yes(term.told, 'a été raconté', 'n’a pas encore été raconté')}`;
 }
 

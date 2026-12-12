@@ -30,7 +30,7 @@ test('Électrique : passe-câble au sol posé, changé en chemin de câbles, une
   for (const [x, y] of await screen(view, [[-1.8, 0, 0.6], [0, 0, 0.6]])) await page.mouse.click(x, y);
   await page.keyboard.press('Enter');
   await expect(view).toHaveAttribute('data-tube-selected', /.+/);
-  const window = page.locator('[data-window="routes"]');
+  const window = page.locator('[data-route-panel]');
   const look = window.locator('[data-tube-look]');
   await expect(look).toHaveValue('protector');
   await expect(window.locator('[data-tube-radius]')).toHaveValue('0.015');

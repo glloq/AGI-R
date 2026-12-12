@@ -6,7 +6,7 @@ import { projectorSchema, type PhotoContent, type ProjectorChange } from './robo
 import { reactionStateSchema } from './reactions';
 import { terminalsStateSchema } from './terminals-state';
 import { artworkIds } from '../content/surface-materials';
-import { ZIA_LIMITS, ziaIntents, ziaMoods } from '../content/zia';
+import { ZIA_LIMITS, ziaMoods } from '../content/zia';
 
 const coordinate = z.number().check(z.gte(-100), z.lte(100));
 const position = z.tuple([coordinate, coordinate, coordinate]);
@@ -23,7 +23,7 @@ const id = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/));
 const ziaMessage = {
   seq: z.int().check(z.gte(1)),
   text: z.optional(z.string().check(z.maxLength(200))),
-  say: z.optional(z.enum(ziaIntents)),
+  symbol: z.optional(z.string().check(z.maxLength(4))),
   mood: z.optional(z.enum(ziaMoods)),
   choices: z.optional(z.array(z.strictObject({ label: z.string().check(z.maxLength(40)), send: id })).check(z.maxLength(ZIA_LIMITS.choices))),
   image: z.optional(z.enum(artworkIds)),

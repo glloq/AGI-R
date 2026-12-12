@@ -1,4 +1,5 @@
 import { animationCues } from '../../content/animation/schema';
+import { ZIA_MOODS, ziaMoods } from '../../content/zia';
 import { cueLabels } from '../../content/animation/words';
 import { type Room } from '../../content/room';
 import { roomSchema } from '../../content/room-migrations';
@@ -627,18 +628,19 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     return row;
   }
 
-  function termSubject(term: Term) { return 'entity' in term ? `e:${term.entity}` : 'memory' in term ? `m:${term.memory}` : `c:${term.clip}`; }
+  function termSubject(term: Term) { return 'entity' in term ? `e:${term.entity}` : 'memory' in term ? `m:${term.memory}` : 'ziaMood' in term ? 'z:mood' : `c:${term.clip}`; }
   function termChoices(subject: string): [string, string, () => Term][] {
     const [kind, id = ''] = subject.split(/:(.*)/s) as [string, string?];
     if (kind === 'e') { const entity = entityOf(id); return entity ? objectTerms(entity).map(choice => [choice.value, choice.label, choice.make]) : []; }
     if (kind === 'c') return (['running', 'done', 'idle'] as const).map(is => [is, is === 'running' ? 'est en cours' : is === 'done' ? 'est terminée' : 'est au repos', () => ({ clip: id, is })]);
+    if (kind === 'z') return [true, false].flatMap(is => ziaMoods.map(mood => [`${is ? '' : 'not-'}${mood}`, `${is ? 'est' : 'n’est pas'} ${ZIA_MOODS[mood].label}`, () => ({ ziaMood: mood, is })] as [string, string, () => Term]));
     const memory = memories().find(item => item.id === id);
     if (!memory) return [];
     if (memory.kind === 'flag') return [['yes', 'est à oui', () => ({ memory: id, is: true })], ['no', 'est à non', () => ({ memory: id, is: false })]];
     const compare = comparisons.map(mode => [mode, `${comparisonWords[mode]}…`, () => ({ memory: id, compare: mode, value: memory.kind === 'counter' ? memory.max : 1 })] as [string, string, () => Term]);
     return memory.kind === 'steps' ? [['step', 'est à l’étape…', () => ({ memory: id, step: memory.values[0]! })], ...compare] : compare;
   }
-  const termKey = (term: Term) => ('is' in term ? (typeof term.is === 'boolean' ? (term.is ? 'yes' : 'no') : term.is) : 'step' in term ? 'step' : term.compare);
+  const termKey = (term: Term) => ('ziaMood' in term ? `${term.is ? '' : 'not-'}${term.ziaMood}` : 'is' in term ? (typeof term.is === 'boolean' ? (term.is ? 'yes' : 'no') : term.is) : 'step' in term ? 'step' : term.compare);
   /** A condition: its terms, how they combine, and « + condition ». */
   function conditionBox(key: string, condition: Condition, set: (next: Condition | undefined) => void, optional: boolean) {
     const box = el('div', { class: 'rx-condition' });
@@ -659,6 +661,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
         { group: 'Objets', options: objectOptions(item => objectTerms(item).length > 0) },
         { group: 'Mémoires', options: memoryOptions() },
         { group: 'Animations', options: clipOptions() },
+        { group: 'ZIA', options: [['z:mood', 'Humeur de ZIA']] },
       ], subject, value => { const first = termChoices(value)[0]; if (first) put(first[2]()); }, 'Ce qui est lu'));
       if ('entity' in term) row.append(pipetteButton(`${termKeyPath}.subject`, id => { const entity = entityOf(id); const first = entity && objectTerms(entity)[0]; if (!first) return false; put(first.make()); return true; }));
       const choices = termChoices(subject);

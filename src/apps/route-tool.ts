@@ -7,7 +7,6 @@ import { avoidLeg, fieldOf, type Field } from '../content/floor-line-avoid';
 import { worldBox } from '../content/collision-bodies';
 import { ROUTE_HEX } from '../rendering/floor-line-mesh';
 import { TUBE_HEX } from '../rendering/tube-mesh';
-import { createFloatingWindow } from './floating-window';
 import { FLOOR_LINE_ICON, mountFloorLineTool, type FloorLineHost } from './floor-line-tool';
 import { barrierPicture, glowPicture } from './barrier-pictures';
 import { icon } from './icons';
@@ -31,7 +30,6 @@ export interface RouteHost extends FloorLineHost, EquipmentHost, Partial<Pick<Du
   opened?(): void;
 }
 
-const ASSETS: readonly (readonly [RouteAsset, RouteProfile])[] = [['marking', 'floor-line'], ['cable', 'cable'], ['pipe', 'pipe'], ['barrier', 'barrier'], ['glow', 'glow']];
 const assetOf = (profile: RouteProfile): RouteAsset => (profile === 'floor-line' ? 'marking' : profile);
 const profileOf = (asset: RouteAsset): RouteProfile => (asset === 'marking' ? 'floor-line' : asset);
 const ASSET_ICONS: Record<RouteAsset, string> = {
@@ -182,29 +180,34 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
   let ductGuides: readonly Guide[] = [];
   const guides = () => host.guides([...lineGuides, ...tubeGuides, ...connectGuides(), ...ductGuides]);
 
-  const win = createFloatingWindow(stage, { key: 'routes', title: 'Tracés', label: 'Tracés : marquages, câbles et tuyaux', x: 12, y: 46, onClose: () => host.leave() });
-  win.body.innerHTML = `
-    <div class="route-assets" role="group" aria-label="Outil de tracé">${ASSETS.map(([asset, key]) =>
-      `<button type="button" class="has-icon" data-route-profile="${key}" aria-label="${TOOL_NAMES[asset]}" title="${TOOL_NAMES[asset]} : ${TOOL_HELP[asset]}">${ASSET_ICONS[asset]}</button>`).join('')}<span class="route-tool-name" data-route-tool-name></span></div>
+  /**
+   * Lot TT-1 (greg 2026-12-12): no window over the view any more; the editing of the route lives in
+   * the left panel, under the tool's name, with « Tracé libre » and « Relier » as its two methods.
+   * Shown while the tool is on or a route is chosen.
+   */
+  const panel = document.createElement('section');
+  panel.className = 'route-edit-panel';
+  panel.dataset.routePanel = '';
+  panel.setAttribute('aria-label', 'Édition du tracé');
+  panel.hidden = true;
+  panel.innerHTML = `
     <div class="route-edit" role="toolbar" aria-label="Édition du tracé">
-      <button type="button" class="has-icon" data-route-validate title="Valider : termine le tracé en cours ou lâche le tracé choisi ; la fenêtre reste ouverte pour en tracer un autre (Entrée)">${EDIT_CHECK}<span>Valider</span></button>
+      <button type="button" class="has-icon" data-route-validate title="Valider : termine le tracé en cours ou lâche le tracé choisi ; l’outil reste prêt pour un autre (Entrée)">${EDIT_CHECK}<span>Valider</span></button>
       <button type="button" class="has-icon" data-route-add-point title="Ajouter un point au tracé choisi, au milieu du tronçon après le point choisi (ou du dernier) ; glissez-le ensuite">${icon('plus')}<span>Point</span></button>
       <button type="button" class="has-icon" data-route-remove-point title="Supprimer le point choisi seulement (cliquez d’abord sa croix) ; le tracé garde deux points au moins">${EDIT_MINUS}<span>Point</span></button>
       <button type="button" class="has-icon" data-route-delete title="Supprimer le tracé choisi (une étape d’annulation)">${icon('trash')}<span>Tracé</span></button>
     </div>
-    <div class="route-methods" role="group" aria-label="Méthode">
-      <button type="button" data-route-method="draw" title="Un clic par point, sur le sol, un mur ou un objet">Point par point</button>
-      <button type="button" data-route-method="connect" title="Deux clics sur deux objets : le tracé se pose selon la règle du modèle">Relier deux objets</button>
-    </div>
-    <details class="route-help" data-route-help><summary title="Les étapes du tracé en cours">? Étapes</summary><ol class="route-steps" data-route-steps></ol></details>
     <div class="route-actions">
       <button type="button" data-route-finish title="Terminer le tracé (Entrée ou double-clic)">✓ Terminer</button>
       <button type="button" data-route-back title="Retirer le dernier point (Retour arrière)">↶ Dernier point</button>
       <button type="button" data-route-cancel title="Abandonner le tracé en cours (Échap)">× Annuler</button>
     </div>
     <p class="route-message" role="status" data-route-message></p>
-    <details class="route-settings" open><summary>Réglages</summary><div data-route-settings></div></details>`;
-  const q = <T extends Element>(selector: string) => win.body.querySelector<T>(selector)!;
+    <details class="route-help" data-route-help><summary title="Les étapes du tracé en cours">? Étapes</summary><ol class="route-steps" data-route-steps></ol></details>
+    <details class="route-settings" open><summary>Réglages</summary><div data-route-settings></div></details>
+    <button type="button" class="route-leave" data-route-leave title="Ranger l’outil : les clics dans la vue choisissent de nouveau les objets (Échap deux fois)">Ranger l’outil</button>`;
+  panel.querySelector<HTMLButtonElement>('[data-route-leave]')!.onclick = () => host.leave();
+  const q = <T extends Element>(selector: string) => panel.querySelector<T>(selector)!;
   /**
    * The catalogue's « Tracés » part (lot TR-5, docs/67): a card with a drawing per tool, the models
    * of the tool shown, and the routes of the room at the bottom. Kept by this tool, shown by the catalogue.
@@ -225,15 +228,17 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     <div class="route-side-main">
       <h3 class="route-family" data-route-family></h3>
       <div class="route-free" role="group" aria-label="Tracer sans modèle">
-        <button type="button" data-route-free="draw" title="Tracé libre : un clic par point, avec les derniers réglages de cet outil ; tout se règle ensuite dans la fenêtre">✎ Tracé libre</button>
+        <button type="button" data-route-free="draw" title="Tracé libre : un clic par point, sur le sol, un mur ou un objet, avec les derniers réglages de cet outil">✎ Tracé libre</button>
         <button type="button" data-route-free="connect" title="Relier deux objets : deux clics, le tracé se pose selon la règle du modèle">⟷ Relier</button>
       </div>
+      <div data-route-panel-slot></div>
       <section class="route-models"><h4 data-route-models-title>Modèles</h4><div class="route-presets" role="group" aria-label="Modèle" data-route-presets></div></section>
       <section class="route-models" data-route-decor-box hidden><h4>Décor mural</h4><div class="route-presets" role="group" aria-label="Décor mural">${WALL_DECOR.map(([value, label]) =>
         `<button type="button" data-route-decor="${value}" title="${label} : décor seulement, ajouté au centre de la vue"><span class="route-preset-name">${label}</span></button>`).join('')}</div></section>
     </div></div>
     <section class="route-list"><h4 data-route-list-title>Tracés de la salle</h4><ul data-route-list></ul></section>`;
   const sq = <T extends Element>(selector: string) => side.querySelector<T>(selector)!;
+  sq<HTMLElement>('[data-route-panel-slot]').replaceWith(panel);
   /** The model last used of each tool, or its first. */
   const draw = (chosen: RouteAsset, presetId = presets[chosen] ?? ROUTE_PRESETS[chosen][0]!.id) => {
     if (host.draw) host.draw(chosen, presetId);
@@ -270,6 +275,10 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
       renderSide();
     }
   }).observe(ductTool.element);
+  // The route tool leaves with its panel too (« ← Tous les outils », another tab): no drawing without its controls.
+  if (typeof IntersectionObserver !== 'undefined') new IntersectionObserver(() => {
+    if (active && !panel.hidden && !panel.getClientRects().length) host.leave();
+  }).observe(panel);
   sq<HTMLButtonElement>('[data-route-duct]').onclick = () => {
     equipment = undefined;
     ductsOpen = true;
@@ -289,7 +298,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     equipment = undefined;
     ductsOpen = false;
     if (!active) draw(asset());
-    win.body.querySelector<HTMLButtonElement>(`[data-route-method="${button.dataset.routeFree}"]`)?.click();
+    setMethod(button.dataset.routeFree as Method);
   };
   const presetBox = sq<HTMLElement>('[data-route-presets]');
   const decorBox = sq<HTMLElement>('[data-route-decor-box]');
@@ -307,7 +316,6 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
   const list = sq<HTMLUListElement>('[data-route-list]');
   const modelsTitle = sq<HTMLElement>('[data-route-models-title]');
   const familyTitle = sq<HTMLElement>('[data-route-family]');
-  const toolName = q<HTMLElement>('[data-route-tool-name]');
 
   // The window shows itself again whenever a tool's state changes; at most once per frame.
   let queued = false;
@@ -384,15 +392,14 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     const last = presets[assetOf(next)];
     if (last) usePreset(presetOf(assetOf(next), last));
   }
-  for (const button of win.body.querySelectorAll<HTMLButtonElement>('.route-assets [data-route-profile]')) button.onclick = () => switchTo(button.dataset.routeProfile as RouteProfile);
-  for (const button of win.body.querySelectorAll<HTMLButtonElement>('[data-route-method]')) button.onclick = () => {
-    method = button.dataset.routeMethod as Method;
+  function setMethod(next: Method) {
+    method = next;
     tool().cancel();
     first = undefined;
     message = undefined;
     render();
     guides();
-  };
+  }
   finishButton.onclick = () => {
     message = tool().finish();
     render();
@@ -536,11 +543,9 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
   function render() {
     renderSide();
     const chosenId = lines.selected ?? tubes.selected;
-    win.show(active || chosenId !== undefined);
-    if (win.root.hidden) return;
-    for (const button of win.body.querySelectorAll<HTMLButtonElement>('.route-assets [data-route-profile]')) button.setAttribute('aria-pressed', String(button.dataset.routeProfile === profile));
-    toolName.textContent = TOOL_NAMES[asset()];
-    for (const button of win.body.querySelectorAll<HTMLButtonElement>('[data-route-method]')) button.setAttribute('aria-pressed', String(button.dataset.routeMethod === method));
+    // Not for speakers, cameras or ducts: their own part of the panel.
+    panel.hidden = !(active || chosenId !== undefined) || equipment !== undefined || ductsOpen;
+    if (panel.hidden) return;
     const { items, now } = stepsOf();
     steps.innerHTML = items.map((text, index) => `<li${index === now && active ? ' aria-current="step"' : index < now ? ' data-done' : ''}>${text}</li>`).join('');
     steps.hidden = !active;
@@ -742,7 +747,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
       lines.hide();
       tubes.hide();
       setProfile(profile);
-      win.show(false);
+      panel.hidden = true;
     },
   };
   return api;

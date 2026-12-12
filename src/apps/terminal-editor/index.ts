@@ -25,6 +25,7 @@ import { nodeFiche, type NodePage } from './node-fiche';
 import { mountPreview } from './preview';
 import { mountTestPanel } from './test-panel';
 import { mountPlaces } from './places';
+import { renderReplies } from './replies';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
 type Session = ReturnType<typeof startSession>;
@@ -36,7 +37,7 @@ export interface TerminalEditorHost {
 }
 export type TerminalEditor = ReturnType<typeof mountTerminalEditor>;
 
-type Tab = 'general' | ElementKind | 'conditions' | 'signals' | 'animations' | 'test';
+type Tab = 'general' | ElementKind | 'conditions' | 'signals' | 'animations' | 'replies' | 'test';
 interface Section { readonly id: Tab; readonly label: string; readonly count?: ElementKind; readonly hint: string }
 /** The sections of the level's terminal (docs/48 § 6.4, U3): what the author does often first. */
 const sections: readonly Section[] = [
@@ -45,6 +46,7 @@ const sections: readonly Section[] = [
   { id: 'blocks', label: 'Blocs logiques', count: 'blocks', hint: 'Des conditions nommées, écrites une fois, réutilisées par les fils et les commandes' },
   { id: 'commands', label: 'Commandes', count: 'commands', hint: 'Ce que le joueur tape et ce que le terminal répond' },
   { id: 'dialogues', label: 'Conversations', count: 'dialogues', hint: 'Dialogues à choix et saisies, en graphe' },
+  { id: 'replies', label: 'Répliques de ZIA', hint: 'Oui, non, énervée, boude, direction, BIG Z… et les vôtres : des phrases de même sens, réutilisables' },
   { id: 'inbound', label: 'Dans la salle', count: 'inbound', hint: 'Ce que le terminal fait quand la salle change' },
   { id: 'hints', label: 'Indices', count: 'hints', hint: 'Du plus vague à la solution' },
   { id: 'animations', label: 'Apparence', hint: 'Expressions demandées à la console' },
@@ -76,6 +78,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
   let tab: Tab = 'general';
   const selection: Partial<Record<ElementKind, number>> = {};
   let node: string | undefined;
+  let reply: string | undefined;
   /** Nodes picked together in the graph (Ctrl / Maj + clic): copied, pasted, removed, moved at once. */
   let picked = new Set<string>();
   let nodeClipboard: DialogueNode[] = [];
@@ -688,6 +691,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     else if (tab === 'conditions') renderConditions(target);
     else if (tab === 'signals') renderSignals();
     else if (tab === 'animations') renderAnimations(target);
+    else if (tab === 'replies') renderReplies({ room: () => room(), commit: candidate => commitRoom(candidate), report: text => report(text), chosen: () => reply, choose: id => { reply = id; render(); } }, panel, settings);
     else renderElements(target, tab);
     if (tab === 'topics') panel.prepend(h('p', { className: 'term-note', textContent: 'Un fil se lit QUAND → SI → ALORS. Ses conditions reprennent les zones, les objectifs, les mémoires et les portes logiques des autres onglets ; une condition qui sert souvent devient un bloc logique.' }));
     if (tab === 'inbound') panel.append(h('p', { className: 'term-note' }, 'Ce que le terminal envoie à la salle et ce qu’il en reçoit : ', button('Messages de la salle', () => { tab = 'signals'; render(); }, 'Qui envoie, qui écoute chaque message', { termOpenSignals: '' }), '.'));

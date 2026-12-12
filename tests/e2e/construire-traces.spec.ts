@@ -59,7 +59,7 @@ test('tracés : points de passage tapés, ajoutés, retirés ; un tuyau raccord�
   const [start, joint] = await screen(view, [[1.2, 0, -1.5], [top[0]!, 0.6, top[2]!]]);
   await page.mouse.click(start![0], start![1]);
   await page.mouse.click(joint![0], joint![1]);
-  await expect(page.locator('[data-window="routes"]')).toContainText('Raccordé au tuyau « tuyau-1 »');
+  await expect(page.locator('[data-route-panel]')).toContainText('Raccordé au tuyau « tuyau-1 »');
   await page.keyboard.press('Enter');
   await expect(view).toHaveAttribute('data-tube-selected', 'tuyau-2');
   const branch = await path(view);

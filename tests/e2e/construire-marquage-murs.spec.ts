@@ -35,7 +35,7 @@ test('Marquage : bande peinte posée sur un mur, changée en flèches, sans boî
   for (const point of (await view.getAttribute('data-tube-path'))!.split(';').map(text => text.split(',').map(Number))) expect(point[2]).toBeLessThan(-2.85);
   // Still « Marquage » in the catalogue.
   await expect(left.locator('[data-route-tool="marking"]')).toHaveAttribute('aria-pressed', 'true');
-  const window = page.locator('[data-window="routes"]');
+  const window = page.locator('[data-route-panel]');
   await expect(window.locator('[data-tube-kind]')).toBeHidden();
   await expect(window.locator('[data-tube-solid-label]')).toBeHidden();
   await expect(window.locator('[data-tube-radius] option:checked')).toHaveText('5 cm de large');
@@ -64,12 +64,12 @@ test('Tracés : « Tracé libre » lance l’outil de la famille montrée sans c
   await expect(left.locator('[data-route-soon]')).toHaveCount(1);
   await expect(left.locator('[data-route-equipment]')).toHaveCount(8);
   for (const button of await left.locator('[data-route-soon]').all()) await expect(button).toBeDisabled();
-  const window = page.locator('[data-window="routes"]');
+  const window = page.locator('[data-route-panel]');
   await left.locator('[data-route-free="connect"]').click();
-  await expect(window.locator('[data-route-method="connect"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-route-side] [data-route-free="connect"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(left.locator('[data-route-free="connect"]')).toHaveAttribute('aria-pressed', 'true');
   await left.locator('[data-route-free="draw"]').click();
-  await expect(window.locator('[data-route-method="draw"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-route-side] [data-route-free="draw"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(view).toHaveAttribute('data-route-profile', 'pipe');
   // The steps of the route are folded by default.
   await expect(window.locator('[data-route-help]')).not.toHaveAttribute('open', '');

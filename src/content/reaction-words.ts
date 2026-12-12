@@ -10,7 +10,7 @@ import { capsuleEvents, capsuleEventWords, comparisonWords, terminalEventWords, 
 import { inputName } from './wiring-graph';
 import { capabilityLabels, capabilityOpLabels } from './level-settings';
 import { actionText, quoted, releaseText } from './wiring-reading';
-import { ZIA_INTENTS, ZIA_MOODS, ZIA_NETWORK_WORDS, type ZiaNetwork } from './zia';
+import { ZIA_DIRECTIONS, ZIA_INTENTS, ZIA_MOODS, ZIA_NETWORK_WORDS, type ZiaIntent, type ZiaNetwork, type ZiaReply } from './zia';
 
 /**
  * Reactions in words (docs/45 § 9): the sentence on top of a card, the choices of its lists,
@@ -22,6 +22,7 @@ export type ReactionRoom = Pick<Room, 'entities' | 'links'> & {
   readonly reactions?: readonly Reaction[] | undefined;
   readonly terminals?: readonly { readonly id: string; readonly label?: string }[] | undefined;
   readonly motions?: readonly Motion[] | undefined;
+  readonly ziaReplies?: readonly ZiaReply[] | undefined;
 };
 
 const isLogic = (type: string) => (logicMechanisms as readonly string[]).includes(type);
@@ -164,6 +165,7 @@ export function terminalName(room: ReactionRoom, id: string) {
 }
 
 export function termText(room: ReactionRoom, term: Term): string {
+  if ('ziaMood' in term) return `ZIA ${term.is ? 'est' : 'n’est pas'} ${ZIA_MOODS[term.ziaMood].label}`;
   if ('clip' in term) return `${clipName(room, term.clip)} est ${term.is === 'running' ? 'en cours' : term.is === 'done' ? 'terminée' : 'au repos'}`;
   if ('entity' in term) {
     const name = entityName(room, term.entity);
@@ -236,14 +238,21 @@ export function stepText(room: ReactionRoom, step: Step): string {
     }
     case 'camera-back': return 'Rendre la vue au joueur';
     case 'robot': return robotText(room, step.action);
-    case 'zia': return ziaStepText(step);
+    case 'zia': return ziaStepText(room, step);
     case 'zia-network': return step.value === 'rooms' ? 'Rendre à chaque pièce son réseau de ZIA' : `Mettre le réseau de ZIA ${ZIA_NETWORK_WORDS[step.value as ZiaNetwork]} partout`;
   }
 }
 
+/** How a meaning of ZIA reads after « ZIA … » : « dit de quoi saluer », « dit « Bien vu » ». */
+export function ziaReplyWords(say: string, replies: readonly ZiaReply[] | undefined) {
+  if (say in ZIA_INTENTS && !replies?.some(reply => reply.id === say)) return `dit de quoi ${ZIA_INTENTS[say as ZiaIntent]}`;
+  const own = replies?.find(reply => reply.id === say);
+  return own ? `dit ${quoted(own.label)}` : `dit une réplique absente (${say})`;
+}
+
 /** « ZIA écrit « Bonjour » (joyeuse, 2 réponses, image) ». */
-function ziaStepText(step: Extract<Step, { do: 'zia' }>) {
-  const what = step.text ? `ZIA écrit ${quoted(step.text)}` : step.say ? `ZIA dit de quoi ${ZIA_INTENTS[step.say]}` : 'ZIA change d’humeur';
+function ziaStepText(room: ReactionRoom, step: Extract<Step, { do: 'zia' }>) {
+  const what = step.text ? `ZIA écrit ${quoted(step.text)}` : step.say ? `ZIA ${ziaReplyWords(step.say, room.ziaReplies)}${step.direction ? ` ${ZIA_DIRECTIONS[step.direction].symbol}` : ''}` : 'ZIA change d’humeur';
   const extras = [
     step.mood ? ZIA_MOODS[step.mood].label : '',
     step.choices?.length ? `${step.choices.length} réponse${step.choices.length > 1 ? 's' : ''}` : '',

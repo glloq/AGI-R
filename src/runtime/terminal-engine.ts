@@ -9,6 +9,8 @@ import { currentExpression } from '../content/retired-expressions';
 import type { ExpressionId } from '../content/gesture-ids';
 import type { CapabilityId } from '../content/level-settings';
 import type { animationCues } from '../content/animation/schema';
+import { ZIA_MOODS, type ZiaMood, type ZiaReply } from '../content/zia';
+import { ziaSays } from '../content/zia-lines';
 
 /**
  * The engine of one programmable terminal (docs/47 § 5–12, ADR 0088). Pure and deterministic: no
@@ -56,6 +58,10 @@ export interface TerminalHost {
   power(on: boolean): void;
   /** Published on the bus and to Automatiser's triggers. */
   event(event: TerminalEvent, detail?: string): void;
+  /** Z-10: ZIA's mood (shared with her messages), its change, and the author's typical replies. Absent: calm, none. */
+  ziaMood?(): ZiaMood;
+  setZiaMood?(mood: ZiaMood): void;
+  ziaReplies?(): readonly ZiaReply[] | undefined;
 }
 
 // ---- State --------------------------------------------------------------------------------------
@@ -377,6 +383,7 @@ export class TerminalEngine {
     if ('received' in term) { const got = this.state.received.includes(term.received); return { value: got, holds: got }; }
     if ('zone' in term) { const inside = this.host.signal(term.zone) === true; return { value: inside, holds: inside === term.is }; }
     if ('objective' in term) { const done = this.host.objective?.(term.objective) === true; return { value: done, holds: done === term.done }; }
+    if ('ziaMood' in term) { const mood = this.host.ziaMood?.() ?? 'neutral'; return { value: mood, holds: (mood === term.ziaMood) === term.is }; }
     if ('topic' in term) { const told = this.state.told.includes(term.topic); return { value: told, holds: told === term.told }; }
     if ('block' in term) {
       // A block is read like a term; the validator refuses cycles, the depth guard stops any left.
@@ -695,6 +702,18 @@ export class TerminalEngine {
           go(node.next);
           break;
         case 'sound': this.host.sound(node.cue); go(node.next); break;
+        case 'zia': {
+          // Z-10: a line of that meaning in her mood, drawn by the program, the node and its use (the same in every replay).
+          const key = `n:${dialogue}/${node.id}`;
+          const count = this.state.responses[key] ?? 0;
+          this.state.responses[key] = count + 1;
+          const said = ziaSays(node.say, node.mood ?? this.host.ziaMood?.() ?? 'neutral', hash(`${this.program.id}/${key}/${count}`), this.host.ziaReplies?.(), node.direction);
+          const mood = node.mood ?? said?.mood;
+          if (mood) this.host.setZiaMood?.(mood);
+          if (said) this.print('terminal', said.symbol ? `${said.symbol}  ${said.text}` : said.text, ZIA_MOODS[mood ?? this.host.ziaMood?.() ?? 'neutral'].face);
+          go(node.next);
+          break;
+        }
         case 'set-var': this.setVariable(node.var, node.value); go(node.next); break;
         case 'mode': this.setMode(node.mode); go(node.next); break;
         case 'call': {

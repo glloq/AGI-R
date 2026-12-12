@@ -31,12 +31,11 @@ test('arborescence : « Niveau » ouvre le plan 2D, un onglet des réglages et c
   await expect(page.locator('[data-robot-settings]')).toBeVisible();
   await expect(tree.locator('[data-tree-item="robot"]')).toHaveAttribute('aria-selected', 'true');
 
-  // The routes: a row chooses one, and its window shows its points.
+  // The routes: a row chooses one, its points shown in the view (its controls are in « Outils », TT-1).
   await tree.locator('[data-tree-item="level:routes"] > .scene-tree-row').click();
   const first = tree.locator('[data-tree-item^="route:"]').first();
   const id = (await first.getAttribute('data-tree-item'))!.slice(6);
   await first.locator(':scope > .scene-tree-row').click();
-  await expect(page.locator('[data-window="routes"]')).toBeVisible();
   // (the catalogue's list of routes is not shown while the tree is: the view says which route is chosen)
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute(id.startsWith('ligne') ? 'data-line-selected' : 'data-tube-selected', id);
 

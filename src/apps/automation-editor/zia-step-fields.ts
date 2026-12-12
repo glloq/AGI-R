@@ -1,6 +1,6 @@
 import { artworkIds } from '../../content/surface-materials';
 import type { Step } from '../../content/reactions';
-import { ZIA_INTENTS, ZIA_LIMITS, ZIA_MOODS, ZIA_NETWORK_WORDS, ziaIntents, ziaMoods, type ZiaNetwork } from '../../content/zia';
+import { ZIA_DIRECTIONS, ZIA_LIMITS, ZIA_MOODS, ZIA_NETWORK_WORDS, ziaDirections, ziaMoods, ziaReplyChoices, type ZiaNetwork } from '../../content/zia';
 import { button, el, select, textField } from './reaction-dom';
 import type { FieldsContext } from './reaction-step-fields';
 
@@ -37,12 +37,15 @@ export function ziaFields(context: FieldsContext, step: Step): { inline: (Node |
   }
   if (step.do !== 'zia') return undefined;
   const words = step.text !== undefined ? 'text' : step.say ? 'say' : 'none';
-  inline.push(select(`${key}.words`, [['text', 'écrit'], ['say', 'dit au hasard de quoi…'], ['none', '(rien : change d’humeur)']], words, value => {
-    const rest = without(step, 'text', 'say');
+  inline.push(select(`${key}.words`, [['text', 'écrit'], ['say', 'dit une réplique type'], ['none', '(rien : change d’humeur)']], words, value => {
+    const rest = without(step, 'text', 'say', 'direction');
     put(value === 'text' ? { ...rest, text: 'Bonjour R-01 !' } : value === 'say' ? { ...rest, say: 'hello' } : rest);
   }, 'Ce que dit ZIA'));
   if (words === 'text') inline.push(textField(`${key}.text`, step.text ?? '', text => put(text ? { ...step, text } : without(step, 'text')), { label: 'Message de ZIA', max: 200 }));
-  if (words === 'say') inline.push(select(`${key}.say`, ziaIntents.map(intent => [intent, ZIA_INTENTS[intent]] as const), step.say ?? 'hello', value => put({ ...step, say: value as ZiaStep['say'] }), 'Sens de la réplique'));
+  if (words === 'say') {
+    inline.push(select(`${key}.say`, ziaReplyChoices(context.room.ziaReplies), step.say ?? 'hello', value => put(value === 'direction' ? { ...step, say: value, direction: step.direction ?? 'ahead' } : without({ ...step, say: value }, 'direction')), 'Réplique type'));
+    if (step.say === 'direction') inline.push(select(`${key}.direction`, ziaDirections.map(way => [way, `${ZIA_DIRECTIONS[way].symbol} ${ZIA_DIRECTIONS[way].words}`] as const), step.direction ?? 'ahead', value => put({ ...step, direction: value as ZiaStep['direction'] }), 'Direction montrée'));
+  }
   const mood = select(`${key}.mood`, [['', 'humeur inchangée'], ...ziaMoods.map(item => [item, ZIA_MOODS[item].label] as const)], step.mood ?? '',
     value => put(value ? { ...step, mood: value as ZiaStep['mood'] } : without(step, 'mood')), 'Humeur de ZIA');
   const picture = select(`${key}.image`, [['', 'sans image'], ...artworkIds.map(item => [item, PICTURE_WORDS[item]] as const)], step.image ?? '',
