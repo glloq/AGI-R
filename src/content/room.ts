@@ -107,6 +107,18 @@ const mechanisms = z.discriminatedUnion('type', [
       answers: list(z.string().check(z.trim(), z.minLength(1), z.maxLength(80)), 1, 4),
       message: z.optional(text(1, 240)),
     })),
+    /**
+     * Mini-game seen from above (lot E-7a, docs/73, greg answers 420–422): pressing E opens a
+     * grid instead of the question; solving it gives the terminal's answer. `pipes`: tiles to turn
+     * until the entry reaches the exit. `seed` draws the grid (always solvable); `reset`: the
+     * grid starts again each time it is opened (otherwise it keeps its state).
+     */
+    grid: z.optional(z.strictObject({
+      game: z.enum(['pipes']),
+      size: int(3, 6),
+      seed: int(0, 999999),
+      reset: z.optional(z.literal(true)),
+    })),
   }),
   z.strictObject({ type: z.literal('boolean-select') }),
   /** v16: number `a`, or `b` while `select` is on (« Sélecteur de nombre »; `angle-select` before). */

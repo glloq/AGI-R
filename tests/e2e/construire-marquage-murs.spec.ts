@@ -60,8 +60,8 @@ test('Tracés : « Tracé libre » lance l’outil de la famille montrée sans c
   await expect(left.locator('[data-route-list-group="same"]')).toHaveText(/^Tuyaux \([1-9]\d*\)$/);
   await expect(left.locator('[data-route-list-group="others"]')).toHaveText(/^Autres tracés \(\d+\)$/);
   await expect(left.locator('[data-route-list-group="same"] + li [data-route-item="sud-1"], [data-route-list-group="same"] ~ li [data-route-item="sud-1"]').first()).toBeVisible();
-  // The tools to come (lot OU-1): ambient sounds and mini-games, greyed.
-  await expect(left.locator('[data-route-soon]')).toHaveCount(2);
+  // The tools to come (lot OU-1): ambient sounds, greyed (mini-games are cards of « Énigmes », E-7a).
+  await expect(left.locator('[data-route-soon]')).toHaveCount(1);
   await expect(left.locator('[data-route-equipment]')).toHaveCount(8);
   for (const button of await left.locator('[data-route-soon]').all()) await expect(button).toBeDisabled();
   const window = page.locator('[data-window="routes"]');

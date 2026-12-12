@@ -535,9 +535,46 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       note.dataset.terminalProgrammed = '';
       return el('section', {}, el('h3', {}, 'Terminal'), ...(card ? [card] : []), note, ghost);
     }
+    if (mechanism.grid) return gridSection(entity, mechanism, prompt);
     return el('section', {}, el('h3', {}, 'Terminal'), ...(card ? [card] : []), field('Question', prompt),
       el('div', { className: 'answers-field' }, el('span', {}, 'Réponses acceptées'), answers, add),
       field('Indice facultatif', hint), field('Tester une réponse', trial), verdict, ghost);
+  }
+
+  /**
+   * A mini-game seen from above (lot E-7a, answers 420–422): its title, its size, a new draw, and
+   * whether it starts again each time; a preview of the grid as the player first sees it.
+   */
+  function gridSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'terminal' }>, title: HTMLTextAreaElement) {
+    const grid = mechanism.grid!;
+    const setGrid = (patch: Partial<NonNullable<typeof mechanism.grid>>) => {
+      const next = { ...grid, ...patch };
+      if (next.reset !== true) delete (next as { reset?: true }).reset;
+      withMechanism<typeof mechanism>(entity, { grid: next });
+    };
+    const size = el('select', {}, ...[3, 4, 5, 6].map(n => {
+      const option = el('option', { value: String(n) }, `${n} × ${n}`);
+      option.selected = n === grid.size;
+      return option;
+    }));
+    size.dataset.gridSize = '';
+    size.onchange = () => setGrid({ size: Number(size.value) });
+    const draw = el('button', { type: 'button' }, 'Nouvelle grille');
+    draw.dataset.gridDraw = '';
+    draw.onclick = () => setGrid({ seed: Math.floor(Math.random() * 999999) });
+    const reset = el('input', { type: 'checkbox', checked: grid.reset === true });
+    reset.dataset.gridReset = '';
+    reset.onchange = () => setGrid({ reset: reset.checked ? true : undefined });
+    const preview = el('canvas', { className: 'grid-game-canvas grid-game-preview', width: 36 + grid.size * 56, height: 36 + grid.size * 56 });
+    preview.setAttribute('aria-label', 'Aperçu de la grille au départ');
+    void Promise.all([import('./grid-game-panel'), import('../content/grid-games')]).then(([{ drawPipes }, { pipePuzzle }]) => drawPipes(preview, pipePuzzle(grid.size, grid.seed)));
+    const section = el('section', { className: 'grid-game-settings' }, el('h3', {}, 'Mini-jeu : tuyaux'),
+      el('p', { className: 'hint' }, 'R-01 appuie sur E devant l’écran : la grille s’ouvre. Tourner les tuiles pour relier l’entrée à la sortie ; réussi, l’écran donne son signal.'),
+      field('Titre affiché', title), field('Taille', size), draw,
+      el('label', { className: 'settings-check' }, reset, 'Repartir de zéro à chaque ouverture'),
+      preview);
+    section.dataset.gridSettings = grid.game;
+    return section;
   }
 
   /** The lever detent being edited, by lever (kept while the panel is drawn again). */

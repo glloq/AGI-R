@@ -278,6 +278,17 @@ describe('Complexe, carte crash test (étages, conduits, ZIA, tracés)', () => {
     expect(tile('zia-piege-apparait')[1]).toBeCloseTo(rest, 3);
   });
 
+  it('joué : l’écran Tuyaux de la chaufferie allume son voyant une fois résolu (E-7a)', () => {
+    const world = new World(complexeRoom());
+    const screen = world.room.entities.find(entity => entity.id === 'puzzle-pipes-1-screen')!;
+    expect(screen.mechanism?.type === 'terminal' && screen.mechanism.grid).toEqual({ game: 'pipes', size: 4, seed: 4127 });
+    expect(world.active('puzzle-pipes-1-lamp')).toBe(false);
+    world.placeRobot(11.2, -8.05, 0);
+    expect(world.submitAnswer('puzzle-pipes-1-screen', 'tuyaux')).toBe('accepted');
+    for (let i = 0; i < 10; i++) world.step(0, 0, 1 / 30);
+    expect(world.active('puzzle-pipes-1-lamp')).toBe(true);
+  });
+
   it('joué : le tremplin de la salle de ZIA lance R-01 à 1 m (P-4)', () => {
     const world = new World(complexeRoom());
     const board = world.room.entities.find(entity => entity.id === 'zia-tremplin')!;
