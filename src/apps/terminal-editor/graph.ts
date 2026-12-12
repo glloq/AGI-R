@@ -2,6 +2,7 @@ import { layoutDialogue } from '../../content/terminal-edit';
 import { nodeOutputs } from '../../content/terminal-nodes';
 import { nodeTypeWords } from '../../content/terminal-parts';
 import type { Dialogue, DialogueNode } from '../../content/terminals';
+import { ZIA_DIRECTIONS, ZIA_INTENTS, type ZiaIntent } from '../../content/zia';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const W = 176;
@@ -42,6 +43,7 @@ export function nodePreview(node: DialogueNode): string {
     case 'set-var': return `${node.var} = ${String(node.value)}`;
     case 'mode': return node.mode;
     case 'call': return `appelle ${node.dialogue}`;
+    case 'zia': return `ZIA : ${node.say in ZIA_INTENTS ? ZIA_INTENTS[node.say as ZiaIntent] : node.say}${node.direction ? ` ${ZIA_DIRECTIONS[node.direction].symbol}` : ''}`;
     default: return '';
   }
 }

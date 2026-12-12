@@ -1,7 +1,8 @@
 import type { Entity, FloorPlan } from '../content/room';
 import type { Step } from '../content/reactions';
 import { inRoom } from '../content/room-rects';
-import { ZIA_ANSWER_NETWORK, ZIA_LIMITS, ZIA_NETWORK_DEFAULT, type ZiaMood, type ZiaNetwork } from '../content/zia';
+import { ZIA_ANSWER_NETWORK, ZIA_LIMITS, ZIA_NETWORK_DEFAULT, type ZiaMood, type ZiaNetwork, type ZiaReply } from '../content/zia';
+import { ziaSays } from '../content/zia-lines';
 
 type Vec3 = readonly [number, number, number];
 type ZiaStep = Extract<Step, { do: 'zia' }>;
@@ -25,8 +26,10 @@ export interface ZiaPost {
   readonly seq: number;
   /** Simulation time it arrived (s). */
   readonly at: number;
+  /** Her words: the author's text, or the line drawn from a meaning (`say`, Z-7/Z-10). */
   readonly text?: string | undefined;
-  readonly say?: ZiaStep['say'];
+  /** A direction she shows (Z-10): a big symbol beside her words. */
+  readonly symbol?: string | undefined;
   readonly mood?: ZiaMood | undefined;
   readonly choices?: ZiaStep['choices'];
   readonly image?: ZiaStep['image'];
@@ -69,7 +72,7 @@ export class Zia {
   private readonly floors: number[];
   private readonly speakers: readonly Pick<Entity, 'id' | 'position'>[];
 
-  constructor(private readonly plan: PlanRooms | undefined, entities: readonly Entity[]) {
+  constructor(private readonly plan: PlanRooms | undefined, entities: readonly Entity[], private readonly replies?: readonly ZiaReply[]) {
     this.floors = plan ? storeyFloors(plan) : [0];
     this.speakers = entities.filter(entity => entity.mechanism?.type === 'speaker' && !entity.soundDecor);
   }
@@ -113,11 +116,15 @@ export class Zia {
 
   /** « ZIA écrit »: a message (or only a mood) arrives where R-01 stands. Returns whether anything shows. */
   post(step: ZiaStep, time: number, robot: Vec3) {
-    if (step.mood) this.state.mood = step.mood;
-    if (!step.text && !step.say) return false;
+    const seq = this.state.seq + 1;
+    const said = !step.text && step.say ? ziaSays(step.say, step.mood ?? this.state.mood, seq, this.replies, step.direction) : undefined;
+    const mood = step.mood ?? said?.mood;
+    if (mood) this.state.mood = mood;
+    const words = step.text ?? said?.text;
+    if (!words) return false;
+    this.state.seq = seq;
     const message = {
-      seq: ++this.state.seq,
-      ...(step.text ? { text: step.text } : {}), ...(step.say ? { say: step.say } : {}), ...(step.mood ? { mood: step.mood } : {}),
+      seq, text: words, ...(said?.symbol ? { symbol: said.symbol } : {}), ...(mood ? { mood } : {}),
       ...(step.choices ? { choices: step.choices } : {}), ...(step.image ? { image: step.image } : {}),
     };
     if (this.network(robot) > 0) return this.keep({ ...message, at: time, via: 'network' });

@@ -510,7 +510,7 @@ export class World {
     this.cameras = new Cameras(this.room.entities);
     this.printers = new Printers(this.room.entities);
     this.speakers = new Speakers(this.room.entities);
-    this.zia = new Zia(this.room.floorPlan, this.room.entities);
+    this.zia = new Zia(this.room.floorPlan, this.room.entities, this.room.ziaReplies);
     this.grippables = this.room.entities.filter(entity => entity.grippable === true);
     // Mouvements, shots and actions of R-01 of the reactions (v35) are clips of the same engine (docs/46 § 8).
     this.reactionClips = this.room.reactions?.length ? reactionClips(this.room) : undefined;
@@ -796,6 +796,10 @@ export class World {
         this.events.emit({ kind: 'terminal', terminal: program.id, event, ...(detail !== undefined ? { detail } : {}) });
         this.changes++;
       },
+      // Z-10: « ZIA répond » in a dialogue shares her mood with her messages.
+      ziaMood: () => this.zia.state.mood,
+      setZiaMood: mood => { this.zia.state.mood = mood; this.changes++; },
+      ziaReplies: () => this.room.ziaReplies,
     };
   }
 
@@ -833,6 +837,7 @@ export class World {
       capability: (op: CapabilityOp, id: CapabilityId) => this.changeCapability(op, id),
       zia: (step: Extract<Step, { do: 'zia' }>) => { this.zia.post(step, this.time, this.player); this.changes++; },
       ziaNetwork: (value: ZiaNetwork | 'rooms') => { this.zia.setNetwork(value); this.changes++; },
+      ziaMood: () => this.zia.state.mood,
       say: (text: string, seconds: number, style?: 'title' | 'note') => {
         this.sayings.splice(0, this.sayings.length, ...this.sayings.filter(item => item.text !== text), { text, start: this.time, seconds, ...(style ? { style } : {}) });
         this.changes++;

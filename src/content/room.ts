@@ -6,6 +6,7 @@ import { artworkIds, faces, frameStyles, IMAGE_ID, isPictureId, POSTER_ID, isSur
 import { bundledImage } from './image-library';
 import { faceIds } from './console-faces';
 import { isZiaScreenModel, ziaTints } from './zia-screens';
+import { ziaRepliesSchema } from './zia';
 import { capabilityIds, capabilitySourcesSchema, capabilityStartSchema, IDLE_DELAY } from './level-settings';
 import { robotModesSchema } from './robot-modes';
 import { engineSettingsSchema } from './engine-settings';
@@ -1387,6 +1388,8 @@ export const roomDocumentSchema = z.strictObject({
   terminals: z.optional(terminalsSchema),
   /** Their test scenarios (v36): Lab data, removed from a level exported for the game. */
   terminalScenarios: z.optional(terminalScenariosSchema),
+  /** ZIA's typical replies written by the author (Z-10, docs/72 § 7): optional, no schema bump. */
+  ziaReplies: z.optional(ziaRepliesSchema),
   /**
    * Palette of the level fixed by its author (v52, docs/53 § 7.5 bis): the colours its objects
    * should share, offered first in the Meshs atelier's « Peinture ». Absent: the palette is

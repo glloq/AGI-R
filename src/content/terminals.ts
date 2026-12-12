@@ -8,6 +8,7 @@ export const expressionIds = [...faceIds, ...gestureIds] as [ExpressionId, ...Ex
 import { capabilityIds, type CapabilityId } from './level-settings';
 import { animationCues } from './animation/schema';
 import { artworkIds } from './surface-materials';
+import { ziaDirections, ziaKnows, ziaMoods } from './zia';
 
 /**
  * Programmable terminals (schema v41, node notes v42, camera and theme v43; docs/47, ADR 0088). A terminal program is attached to one
@@ -272,13 +273,19 @@ const nodeSchema = z.discriminatedUnion('type', [
   z.strictObject({ id, at, note, type: z.literal('set-var'), var: id, value: z.union([z.boolean(), num(-1e6, 1e6), text(0, 80)]), next }),
   z.strictObject({ id, at, note, type: z.literal('mode'), mode: z.enum(terminalModes), next }),
   z.strictObject({ id, at, note, type: z.literal('call'), dialogue: id, next }),
+  /**
+   * Z-10 (greg answer 483): « ZIA répond » — one of her typical replies (oui, non, énervée, boude,
+   * direction, BIG Z… or one of the author's), a line of that meaning drawn in her mood; it may
+   * change her mood, and a direction shows its big symbol.
+   */
+  z.strictObject({ id, at, note, type: z.literal('zia'), say: z.string().check(z.regex(/^[a-z][a-z0-9-]{0,39}$/)), direction: z.optional(z.enum(ziaDirections)), mood: z.optional(z.enum(ziaMoods)), next }),
   z.strictObject({ id, at, note, type: z.literal('return') }),
   z.strictObject({ id, at, note, type: z.literal('end') }),
 ]);
 export type DialogueNode = z.infer<typeof nodeSchema>;
 export type NodeType = DialogueNode['type'];
 export const nodeTypes: readonly NodeType[] = [
-  'message', 'choice', 'input', 'condition', 'branch', 'action', 'emit', 'wait-signal', 'wait', 'hint', 'animation', 'sound', 'set-var', 'mode', 'call', 'return', 'end',
+  'message', 'choice', 'input', 'condition', 'branch', 'action', 'emit', 'wait-signal', 'wait', 'hint', 'animation', 'sound', 'set-var', 'mode', 'call', 'zia', 'return', 'end',
 ];
 
 const dialogueSchema = z.strictObject({
@@ -659,6 +666,8 @@ export interface TerminalRoom {
   readonly objectives?: { readonly steps: readonly { readonly id: string }[] } | undefined;
   readonly terminals?: readonly TerminalProgram[] | undefined;
   readonly terminalScenarios?: readonly TerminalScenario[] | undefined;
+  /** Z-10: ZIA's typical replies written by the author. */
+  readonly ziaReplies?: readonly { readonly id: string }[] | undefined;
 }
 
 /** Entities a program may drive. */
@@ -908,6 +917,7 @@ export function validateTerminals(room: TerminalRoom, issue: (path: (string | nu
           unique(node.choices, [...base, ...path, 'choices'], 'choix');
         }
         if (node.type === 'call') checkGoto([...path, 'dialogue'], node.dialogue);
+        if (node.type === 'zia' && !ziaKnows(node.say, room.ziaReplies)) issue([...path, 'say'], 'ZIA ne connaît pas cette réplique type : elle a été retirée de la bibliothèque.');
         if (node.type === 'set-var' && !variables.has(node.var)) issueAt([...path, 'var'], 'Ce nœud nomme une variable que ce terminal n’a pas.');
         if (node.type === 'animation' && node.clip !== undefined && !clips.has(node.clip)) issueAt([...path, 'clip'], 'Ce nœud nomme une animation qui n’existe pas.');
       });
