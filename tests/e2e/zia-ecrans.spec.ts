@@ -11,7 +11,7 @@ test('écran de ZIA : posé depuis le rail, teinte réglée, son visage dans la 
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
-  await left.getByRole('button', { name: 'Écrans et machines', exact: true }).click();
+  await left.getByRole('button', { name: 'Écrans', exact: true }).click();
   const side = left.locator('[data-equipment-side]');
   await side.locator('[data-equipment-model="zia:monitor"]').click();
   await expect(view).toHaveAttribute('data-edit-selection', /^monitor-\d+$/);
@@ -26,9 +26,9 @@ test('écran de ZIA : posé depuis le rail, teinte réglée, son visage dans la 
   await expect(section.locator('[data-zia-tint="amber"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(side.locator(`[data-equipment-item="${id}"] [data-equipment-tags]`)).toHaveText('ZIA · Ambre');
   await page.screenshot({ path: test.info().outputPath('zia-ecran.png') });
-  // Turned off: no face on that screen any more.
-  await section.getByLabel('ZIA peut s’afficher sur cet écran').uncheck();
-  await expect(section.locator('[data-zia-tint]')).toHaveCount(0);
+  // Back to the kit's drawing (lot EC-1, « Ce que montre l’écran »): no face on that screen any more.
+  await page.locator('[data-screen-section] [data-screen-show]').selectOption('kit');
+  await expect(page.locator('[data-zia-tint]')).toHaveCount(0);
   await expect(side.locator(`[data-equipment-item="${id}"] [data-equipment-tags]`)).toHaveCount(0);
 });
 

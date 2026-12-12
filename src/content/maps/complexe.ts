@@ -449,7 +449,10 @@ export function complexeRoom(): Room {
       add(up(piece(structure, 'kit:desk', 'zia-bureau', 'Bureau', [-5, -2.4])));
       add(up(piece(structure, 'zia:monitor', 'zia-ecran-vert', 'Écran de ZIA (vert)', [-5, -2.4]), 0.75));
       add(up(piece(structure, 'zia:video-conference-screen', 'zia-ecran-bleu', 'Grand écran de ZIA (bleu)', [-2, -2.85], { zia: { tint: 'blue', gaze: true, react: true } }), 0.9));
-      add(up(piece(structure, 'zia:tv-stand', 'zia-ecran-ambre', 'Écran de ZIA (ambre)', [-8.7, -1.8], { zia: { tint: 'amber', gaze: true, react: true } }, 1)));
+      // Lot EC-1: the amber screen plays a short video (three images in turn, 2 s each) until ZIA comes on it.
+      add(up(piece(structure, 'zia:tv-stand', 'zia-ecran-ambre', 'Écran sur pied (petite vidéo)', [-8.7, -1.8], {
+        zia: { tint: 'amber', gaze: true, react: true }, screen: { show: 'slides', images: ['blueprint', 'machine-photo', 'robot-poster'], seconds: 2 },
+      }, 1)));
       add(up(piece(structure, 'conveyor', 'zia-convoyeur', 'Convoyeur', [-4.2, 1.6])));
       add(up(piece(structure, 'kit:robot-arm', 'zia-bras', 'Bras d’atelier', [-4.2, 2.3])));
       add(up(piece(structure, 'kit:floor-grating', 'zia-caillebotis', 'Caillebotis', [0.6, -1.9])));

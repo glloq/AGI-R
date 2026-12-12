@@ -1261,6 +1261,18 @@ export const roomDocumentSchema = z.strictObject({
      */
     zia: z.optional(z.strictObject({ tint: z._default(z.enum(ziaTints), 'green'), gaze: flag(true), react: flag(true) })),
     /**
+     * Lot EC-1 (greg 2026-12-12), optional, no schema bump: what a flat screen of the kit shows by
+     * itself — a still image, a few images in turn every `seconds` (a short video), or nothing
+     * (off). Absent: ZIA's face when `zia` is set, else the kit's own glass. `colour: false` shows
+     * the images in the screen's phosphor tint.
+     */
+    screen: z.optional(z.strictObject({
+      show: z.enum(['image', 'slides', 'off']),
+      images: z.optional(z.array(z.enum(artworkIds)).check(z.minLength(1), z.maxLength(8))),
+      seconds: z.optional(num(0.5, 30)),
+      colour: z.optional(z.boolean()),
+    })),
+    /**
      * Imported model drawn instead of the kit (v19, docs/37): the id of a model stored with the
      * importer. Visual only; when it is missing, the kit visual (`model`) is drawn.
      */
@@ -1484,6 +1496,8 @@ export const roomDocumentSchema = z.strictObject({
   // ZIA shows only on a screen of the kit (v86).
   room.entities.forEach((entity, index) => {
     if (entity.zia && !isZiaScreenModel(entity.model)) context.addIssue({ code: 'custom', path: ['entities', index, 'zia'], message: 'ZIA ne s’affiche que sur un écran du kit (moniteur, télé, écran mural…).' });
+    if (entity.screen && !isZiaScreenModel(entity.model)) context.addIssue({ code: 'custom', path: ['entities', index, 'screen'], message: 'Seul un écran plat du kit montre une image (moniteur, télé, grand écran…).' });
+    if (entity.screen && entity.screen.show !== 'off' && !entity.screen.images?.length) context.addIssue({ code: 'custom', path: ['entities', index, 'screen', 'images'], message: 'Choisissez au moins une image pour cet écran.' });
   });
   // Backstage: pure logic only, and nothing the robot could bump into.
   room.entities.forEach((entity, index) => {

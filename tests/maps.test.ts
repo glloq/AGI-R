@@ -600,4 +600,11 @@ describe('Complexe, caméras (CM-1)', () => {
     expect(pose.pitch).toBeGreaterThanOrEqual(0.55 - 0.35 - 1e-6);
     expect(pose.pitch).toBeLessThanOrEqual(0.55 + 0.35 + 1e-6);
   });
+
+  it('l’écran sur pied de la salle de ZIA passe trois images, deux secondes chacune (EC-1)', async () => {
+    const { flatScreenView } = await import('../src/runtime/zia-screen');
+    const screen = complexeRoom().entities.find(entity => entity.id === 'zia-ecran-ambre')!;
+    expect(screen.screen?.show).toBe('slides');
+    expect([0, 2, 4, 6].map(t => flatScreenView(screen, [0, 0, 0], t).image)).toEqual(['blueprint', 'machine-photo', 'robot-poster', 'blueprint']);
+  });
 });

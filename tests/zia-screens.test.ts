@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { roomSchema } from '../src/content/room-migrations';
 import { ROOM_SCHEMA_VERSION } from '../src/content/room';
 import { createPiece } from '../src/content/pieces';
-import { equipmentOf } from '../src/content/equipment';
+import { EQUIPMENT, equipmentOf } from '../src/content/equipment';
 import { isZiaScreenModel, ziaCanvasSize, ziaScreenModels, ziaScreenRect } from '../src/content/zia-screens';
 import { screenFace } from '../src/content/terminal-screen';
 import { animatedZiaScreens, ZIA_ANIMATED, ziaScreenView } from '../src/runtime/zia-screen';
@@ -93,5 +93,37 @@ describe('portée de ZIA (lot Z-3)', () => {
     const plan = { rooms: [{ id: 'a', x: -3, z: -2, width: 3.5, depth: 4 }, { id: 'b', x: 0.5, z: -2, width: 3, depth: 4 }] };
     expect(ziaReach(supports, [0, 0, 0], plan as never)?.id).toBe('ecran');
     expect(ziaReach(supports, [1.5, 0, 0], plan as never)?.id).toBe('hp');
+  });
+});
+
+describe('écrans plats (lot EC-1)', () => {
+  it('une image fixe, une petite vidéo qui change d’image à pas entiers, un écran éteint', async () => {
+    const { flatScreenView, isSlideshow } = await import('../src/runtime/zia-screen');
+    const base = { position: [0, 1, 0], size: [0.6, 0.4, 0.1], model: 'monitor' } as const;
+    expect(flatScreenView({ ...base, screen: { show: 'image', images: ['map'] } } as never, [0, 0, 2], 5)).toEqual({ mode: 'image', image: 'map', colour: true });
+    const slides = { ...base, screen: { show: 'slides', images: ['map', 'city', 'chart'], seconds: 2, colour: false } };
+    expect([0, 1.9, 2, 4.5, 6.1].map(t => flatScreenView(slides as never, [0, 0, 2], t).image)).toEqual(['map', 'map', 'city', 'chart', 'map']);
+    expect(flatScreenView(slides as never, [0, 0, 2], 0).colour).toBe(false);
+    expect(isSlideshow(slides as never)).toBe(true);
+    expect(flatScreenView({ ...base, screen: { show: 'off' } } as never, [0, 0, 2], 0)).toEqual({ mode: 'off' });
+    // Without its own picture: ZIA's face, as before.
+    expect(flatScreenView({ ...base, zia: { tint: 'green', gaze: false, react: false } } as never, [0, 0, 2], 1).mode).toBe('face');
+  });
+
+  it('le schéma refuse une image sur autre chose qu’un écran, et une vidéo sans image', async () => {
+    const validateRoom = (value: unknown) => roomSchema.parse(value);
+    const room = consoleRoom();
+    const ok = { ...room, entities: [...room.entities, { id: 'e', label: 'Écran', position: [0, 1, 0], size: [0.6, 0.4, 0.1], color: '#222222', solid: true, model: 'monitor', screen: { show: 'slides', images: ['map', 'city'] } }] };
+    expect(() => validateRoom(ok)).not.toThrow();
+    const own = ok.entities.at(-1)!;
+    expect(() => validateRoom({ ...ok, entities: [...room.entities, { ...own, model: 'block' }] })).toThrow(/Seul un écran plat/);
+    expect(() => validateRoom({ ...ok, entities: [...room.entities, { ...own, screen: { show: 'image' } }] })).toThrow(/au moins une image/);
+  });
+
+  it('le rail « Écrans » ne propose que des écrans plats', () => {
+    const models = EQUIPMENT.machine.models.map(model => model.value);
+    expect(models).not.toContain('photo-projector');
+    expect(models.some(value => /computer-tower|control-console|ceiling-projector/.test(value))).toBe(false);
+    expect(EQUIPMENT.machine.name).toBe('Écrans');
   });
 });
