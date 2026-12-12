@@ -12,6 +12,7 @@ import { fixedPosters } from '../src/content/static-entity';
 import { compileLevel } from '../src/content/level-manifest';
 import { jumpLinks, mainTop } from '../src/runtime/jump-reach';
 import { World } from '../src/runtime/world';
+import { successMemory } from '../src/content/puzzle-rewards';
 import { roomSchema } from '../src/content/room-migrations';
 import { insideCapsule } from '../src/content/capsule';
 import { robotStart, startCapsule, withRobotStart } from '../src/apps/robot-settings';
@@ -296,6 +297,10 @@ describe('Complexe, carte crash test (étages, conduits, ZIA, tracés)', () => {
       for (let i = 0; i < 10; i++) world.step(0, 0, 1 / 30);
       expect(world.active(`puzzle-${game}-1-lamp`)).toBe(true);
     }
+    // E-8: the Taquin's success is a state of the level's logic.
+    const reactions = (world as unknown as { reactions?: { memory(id: string): unknown } }).reactions;
+    expect(reactions?.memory(successMemory('puzzle-sliding-1-screen'))).toBe(true);
+    expect(world.room.memories?.find(memory => memory.id === successMemory('puzzle-sliding-1-screen'))?.label).toBe('Réussi : Écran Taquin');
   });
 
   it('joué : le tremplin de la salle de ZIA lance R-01 à 1 m (P-4)', () => {
