@@ -2,7 +2,7 @@
 // courante des escaliers humains, placard dessous à porte basse, caméra au travers au choix.
 import { describe, expect, it } from 'vitest';
 import { checkFloorPlan, floorPlanLinks, floorPlanRoom, singleRoomPlan } from '../src/content/floor-plan';
-import { storeyElevation } from '../src/content/floor-plan-storeys';
+import { stairsShape, storeyElevation } from '../src/content/floor-plan-storeys';
 import { collidersOf } from '../src/content/forms';
 import { floorPlanSchema, type Entity } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
@@ -41,6 +41,13 @@ describe('escalier d’étage fini', () => {
     expect(rail.form?.shape).toBe('stair-rail');
     expect(rail.colliders!.length).toBeLessThanOrEqual(12);
     expect(rail.colliders).toEqual(collidersOf(rail.form!).colliders);
+    // Inside the flight (greg 2026-12-12): outside, its top ran into the slabs of the storey above.
+    const { plan: made } = plan({});
+    const shape = stairsShape(made, made.stairs[0]!);
+    const [lo, hi] = shape.alongX ? [shape.rect.z, shape.rect.z + shape.rect.depth] : [shape.rect.x, shape.rect.x + shape.rect.width];
+    const across = shape.alongX ? rail.position[2] : rail.position[0];
+    expect(across).toBeGreaterThan(lo);
+    expect(across).toBeLessThan(hi);
   });
 
   it('main courante le long d’un mur, escaliers humains seulement (286)', () => {
@@ -52,7 +59,7 @@ describe('escalier d’étage fini', () => {
     const wall = walled.find(item => item.id === 'plan-stairs-esc-mur-gauche')!;
     const { plan: made } = plan({});
     expect(wall.position[1] + wall.size[1] / 2).toBeGreaterThan(storeyElevation(made, 1) + 0.8);
-    expect(walled.find(item => item.id === 'plan-stairs-esc-garde-corps')?.colliders).toHaveLength(2);
+    expect(walled.find(item => item.id === 'plan-stairs-esc-garde-corps')?.colliders).toHaveLength(2 + 4);
     expect(ids(entities({ sides: ['none', 'none'] }))).not.toContain('plan-stairs-esc-rambarde-droite');
     // Left open on purpose: no handrail either (Complexe, at the « PC modeste » budget: each rail is a form drawn on its own).
     expect(ids(entities({ steps: 'human', sides: ['none', 'none'] })).filter(item => item.includes('main-courante'))).toEqual([]);
