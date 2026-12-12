@@ -43,7 +43,7 @@ test('catalogue : objets et assemblages ; outils : un tuyau se pose point par po
   const home = left.locator('[data-tools-home]');
   await expect(home.locator('.tools-group h4')).toHaveText(['Tracer', 'Afficher', 'Sons et surveillance', 'Parcours', 'Interaction et logique']);
   await expect(home.locator('.tools-group').first().getByRole('button')).toHaveText(['Marquage', 'Électrique', 'Tuyaux', 'Bordures et rambardes', 'Balisage lumineux']);
-  await expect(home.locator('.tools-soon')).toHaveCount(2);
+  await expect(home.locator('.tools-soon')).toHaveCount(1);
   for (const tile of await home.locator('.tools-soon').all()) await expect(tile).toBeDisabled();
   // A tile opens the tool's panel (lots TR-5, TR-11): a rail of small tool pictures, the family shown
   // with its free drawing and its models (marking first: 5 on the floor, 4 painted on the walls and
