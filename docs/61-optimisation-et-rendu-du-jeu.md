@@ -187,3 +187,10 @@ Partage décidé avec le fil Plan 2D. Ce fil fournit le maillage et l'API (`src/
 - Allumée, la lampe de tête dessine dans l'air un cône de lumière pâle, vif près de la tête, nul à son bout (55 % de sa portée, 4 m au plus) et sur ses bords vus de biais : dans une salle noire, on voit où le robot éclaire.
 - Coût : son module (0,4 ko) arrive avec la première lampe allumée ; un cône ouvert de 18 côtés, additif, sans écriture de profondeur, sans texture ni passe. Caché en vue robot (la caméra est dans la lampe) et quand le robot n'est pas dessiné. Mesure (Complexe, Normal, lampe allumée, rendu logiciel) : 78 → 80 appels par image avec les halos, images/s inchangées (10,2 → 10,2).
 - Diagnostic : `data-lamp-beam` (`on`, `off`).
+
+## 16. OP-11 : vignettes du catalogue gardées entre deux visites (2026-12-12)
+
+- Constat : l'ouverture du Lab était remontée depuis OP-9 (tâches longues 2,8 → ~3,9 s, 56 → 72 shaders). Les vignettes du catalogue (~600) prennent un second contexte WebGL qui recompile les programmes de la vue et dessine une image par vignette, à chaque visite.
+- Fait : les vignettes d'un build sont rangées dans IndexedDB (`agi-r-assets`, magasin `thumbnails`, version 7, un seul enregistrement clé `pictures` avec le commit du build). La visite suivante les affiche d'un coup et ne crée plus de contexte si tout est gardé ; un nouveau déploiement redessine tout. Le serveur de développement ne garde rien (son code change sous un même commit). Stockage refusé ou plein : on redessine, rien d'autre ne change.
+- Mesure (Studio par défaut = Complexe en édition, réseau bridé 20 Mb/s, rendu logiciel, 3 visites après une première) : tâches longues 3,86 → 2,5-3,0 s, shaders 72 → 48, page calme 6,4 → 4,7-5,3 s. Première visite inchangée. Poids du jeu inchangé (Lab seulement).
+- Diagnostic : `data-thumbnails-kept` et `data-thumbnails-drawn` sur `<html>`. Tests : `tests/thumbnail-store.test.ts`, `tests/e2e/vignettes-cache.spec.ts`.
