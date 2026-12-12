@@ -208,3 +208,41 @@ test('Conduits : trappe à clé ou disquette, l’objet de la salle choisi pour 
   await side.locator('[data-duct-end="1"]').selectOption('key');
   await expect(view).toHaveAttribute('data-duct-ends', 'open,key');
 });
+
+test('Conduits : le conduit entier glissé par sa poignée centrale, habillage et lumière changés (CD-5)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator('[data-tool-tile="ducts"]').click();
+  const side = left.locator('[data-duct-side]');
+  await side.locator('[data-duct-item="conduit-1"]').click();
+  await expect(view).toHaveAttribute('data-duct-selected', 'conduit-1');
+  const before = (await view.getAttribute('data-duct-points'))!;
+  await expect(view).toHaveAttribute('data-duct-centre', /,/);
+  const centre = (await view.getAttribute('data-duct-centre'))!.split(',').map(Number) as [number, number, number];
+  const [from, to] = await screen(view, [centre, [centre[0] - 1, centre[1], centre[2]]]);
+  const [cx, cy] = from!;
+  const [tx, ty] = to!;
+  await page.mouse.move(cx, cy);
+  await page.mouse.down();
+  await page.mouse.move((cx + tx) / 2, (cy + ty) / 2, { steps: 3 });
+  await page.mouse.move(tx, ty, { steps: 3 });
+  await page.mouse.up();
+  const shifted = before.split(',').map(pair => pair.split(' ').map(Number)).map(([x, z]) => `${Math.round((x! - 1) * 1000) / 1000} ${z}`).join(',');
+  await expect(view).toHaveAttribute('data-duct-points', shifted);
+  // Ctrl+Z puts it back.
+  await page.keyboard.press('Control+z');
+  await expect(view).toHaveAttribute('data-duct-points', before);
+
+  // Its dress, from the tool.
+  await side.locator('[data-duct-chosen-look]').selectOption('galva');
+  await expect(side.locator('[data-duct-chosen-look]')).toHaveValue('galva');
+  const light = side.locator('[data-duct-chosen-light]');
+  const lit = await light.isChecked();
+  await light.setChecked(!lit);
+  await expect(side.locator('[data-duct-chosen-light]')).toBeChecked({ checked: !lit });
+  await side.locator('[data-duct-chosen-height]').selectOption({ index: 0 });
+  await expect(side.locator('[data-duct-chosen-look]')).toHaveValue('galva');
+});

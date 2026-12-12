@@ -98,7 +98,8 @@ schéma, règle docs/80) et du moteur.
 - **CD-4** : trappe à clé ou disquette — fait (`ducts[].hatchKey`, lecteur `socket` jaune à côté
   du battant côté pièce, câblé à lui ; l'objet doit être une clé ou disquette de la salle).
 - **CD-5** : déplacer un conduit entier dans la vue (poignée centrale, `moveDuct`), changer son
-  habillage depuis l'outil.
+  habillage depuis l'outil — fait (poignée verte au-dessus du milieu, habillage, hauteur et lumière
+  du conduit choisi ; ses jumeaux téléportés suivent).
 
 ## 6. Questions (380-388) et réponses de greg (2026-12-12, 1 h 25 UTC)
 

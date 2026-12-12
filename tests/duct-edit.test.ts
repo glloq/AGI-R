@@ -68,3 +68,10 @@ describe('trou posé d’un clic sur un conduit (lot CD-2b)', () => {
     expect(sideAt(points, [0, 1])).toBeUndefined();
   });
 });
+
+describe('conduit entier (lot CD-5)', () => {
+  it('la poignée du conduit entier est au milieu de ses croix, plus haut qu’elles', async () => {
+    const { ductCentre } = await import('../src/content/duct-edit');
+    expect(ductCentre([[0, 0.5, 3], [0, 0.6, -2], [4, 0.5, -2]])).toEqual([1.333, 0.85, -0.333]);
+  });
+});
