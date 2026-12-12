@@ -26,7 +26,7 @@ export interface ViewLease {
  * suspended, not closed, and gets its canvas back on « Fermer ».
  *
  * Mouse: left button on empty space turns around the asset, Maj + left draws a selection box,
- * middle button held turns too (in every tool), right button pans (Maj + right: up and down), the wheel zooms. A click selects (Maj / Ctrl add); dragging a
+ * middle button held turns too (in every tool), right button pans (Maj + right: on the ground, height locked), the wheel zooms. A click selects (Maj / Ctrl add); dragging a
  * selected element moves it (Assemblage, Alt: vertically) or pushes its faces (Modélisation).
  * The tools of the room editor are there too (docs/53 § 5.3): the palette « Vue, Sélection,
  * Déplacer, Tourner, Échelle » with the rooms' gizmo, the navigation cube with its zoom and height
@@ -404,7 +404,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   }
 
   // ——— Pointer ———
-  type Drag = { kind: 'orbit' | 'pan' | 'box' | 'move' | 'push' | 'tool' | 'brush' | 'knife' | 'loopcut' | 'pose' | 'slide'; x: number; y: number; moved: boolean; add: boolean; middle?: boolean; part?: string; base?: number; along?: Vector2; perPixel?: number; start?: Snap; plane?: Plane; from?: Vector3; key: string; lift?: boolean; normal?: Vec3; screen?: Vector2; tool?: ToolDrag };
+  type Drag = { kind: 'orbit' | 'pan' | 'box' | 'move' | 'push' | 'tool' | 'brush' | 'knife' | 'loopcut' | 'pose' | 'slide'; x: number; y: number; moved: boolean; add: boolean; middle?: boolean; part?: string; base?: number; along?: Vector2; perPixel?: number; start?: Snap; plane?: Plane; from?: Vector3; key: string; ground?: boolean; normal?: Vec3; screen?: Vector2; tool?: ToolDrag };
   let drag: Drag | undefined;
   /** One touch of the brush under the pointer (a stroke shares one step of history). */
   function brushAt(x: number, y: number, key: string) {
@@ -838,9 +838,9 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     layer.setPointerCapture(event.pointerId);
     const key = `drag-${++snap}`;
     const add = event.shiftKey || event.ctrlKey || event.metaKey;
-    // Maj held when the right button goes down: for the whole drag the view rises and falls (height)
-    // and slides sideways, whatever the angle of the camera (greg, 2026-12-12).
-    if (event.button === 2) { drag = { kind: 'pan', x: event.clientX, y: event.clientY, moved: false, add, key, lift: event.shiftKey }; return; }
+    // Maj held when the right button goes down: for the whole drag the view slides on the ground,
+    // height locked, as the rooms' « Caméra au sol » (greg, 2026-12-12).
+    if (event.button === 2) { drag = { kind: 'pan', x: event.clientX, y: event.clientY, moved: false, add, key, ground: event.shiftKey }; return; }
     // The middle button held turns around the pivot, in « Vue » as in every other tool (greg,
     // 2026-12-11); a press without a move chooses nothing.
     if (event.button === 1) { event.preventDefault(); drag = { kind: 'orbit', x: event.clientX, y: event.clientY, moved: false, add, key, middle: true }; return; }
@@ -973,7 +973,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       drag.y = event.clientY;
       invalidate();
     } else if (drag.kind === 'pan') {
-      if (drag.lift) scene.panLift(dx, dy); else scene.pan(dx, dy);
+      if (drag.ground) scene.panGround(dx, dy); else scene.pan(dx, dy);
       if (editPivotShown()) scene.showPivot(true);
       drag.x = event.clientX;
       drag.y = event.clientY;

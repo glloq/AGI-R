@@ -61,15 +61,31 @@ test('Construire : le clic molette tourne la vue, caméra au sol et caméra libr
   const height = (value: string | null) => Number(value!.split(',')[1]);
   const flat = await canvas.getAttribute('data-edit-focus');
   expect(Math.abs(height(flat) - height(focus))).toBeLessThan(0.3);
+});
 
-  // Maj held when the right button goes down (greg, 2026-12-12): the view rises and falls for the
-  // whole drag, even with the camera looking straight down; the turn stays.
-  await page.keyboard.down('Shift');
-  await drag(page, canvas, 'right', 0, 120);
-  await page.keyboard.up('Shift');
-  const lifted = await canvas.getAttribute('data-edit-focus');
-  expect(Math.abs(height(lifted) - height(flat))).toBeGreaterThan(1);
-  expect(await turn(cube)).toBe(before);
+test('Construire : Maj au début du clic droit prend l’autre mode de « Caméra au sol / libre »', async ({ page }) => {
+  // greg, 2026-12-12 : caméra au sol, la hauteur est bloquée sauf avec Maj ; caméra libre, l'inverse.
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await page.goto('./?page=studio&scene=complexe&edit=1&atelier=construire');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-edit-selection', '');
+  const camera = page.getByRole('group', { name: 'Aides de la vue' }).getByRole('button', { name: 'Caméra libre' });
+  await expect(camera).toBeVisible();
+  const height = async () => Number((await canvas.getAttribute('data-edit-focus'))!.split(',')[1]);
+  /** How much a vertical right drag (Maj held at its start or not) changes the height of the pivot. */
+  const rise = async (shift: boolean) => {
+    const from = await height();
+    if (shift) await page.keyboard.down('Shift');
+    await drag(page, canvas, 'right', 0, 120);
+    if (shift) await page.keyboard.up('Shift');
+    return Math.abs((await height()) - from);
+  };
+  for (const free of [false, true]) {
+    if ((await camera.getAttribute('aria-pressed') === 'true') !== free) await camera.click();
+    await expect(camera).toHaveAttribute('aria-pressed', String(free));
+    expect(await rise(false), `clic droit, caméra ${free ? 'libre' : 'au sol'}`)[free ? 'toBeGreaterThan' : 'toBeLessThan'](free ? 0.5 : 0.3);
+    expect(await rise(true), `Maj + clic droit, caméra ${free ? 'libre' : 'au sol'}`)[free ? 'toBeLessThan' : 'toBeGreaterThan'](free ? 0.3 : 0.5);
+  }
 });
 
 test('Meshs : le clic molette tourne autour de l’asset, outil Vue comme Sélection', async ({ page }) => {
