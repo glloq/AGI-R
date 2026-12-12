@@ -26,7 +26,7 @@ test('Conduits : tracé dans la vue à angle droit, point glissé, monté au cla
   await expect(side).toBeVisible();
   await expect(left.locator('[data-route-family]')).toHaveText('Conduits');
   // The kinds not ready yet stay greyed (« bientôt »); « Conduit simple » is the first chosen.
-  await expect(side.locator('[data-duct-preset][disabled]')).toHaveCount(2);
+  await expect(side.locator('[data-duct-preset][disabled]')).toHaveCount(1);
   await expect(side.locator('[data-duct-preset="simple"]')).toHaveAttribute('aria-pressed', 'true');
 
   // Laid by clicks on the floor: the second click off both axes adds the corner.
@@ -84,8 +84,8 @@ test('Conduits : types cul-de-sac et trappe, bouts réglés, plan 2D masqué pui
   await left.getByRole('tab', { name: 'Outils' }).click();
   await left.locator('[data-tool-tile="ducts"]').click();
   const side = left.locator('[data-duct-side]');
-  // Ready since CD-2 and CD-2b (réponse 383): all but the automatic opening and the key or floppy.
-  await expect(side.locator('[data-duct-preset]:not([disabled])')).toHaveCount(7);
+  // Ready since CD-2, CD-2b and CD-3 (réponse 383): all but the key or floppy.
+  await expect(side.locator('[data-duct-preset]:not([disabled])')).toHaveCount(8);
 
   // A dead end: its arrival closed.
   await side.locator('[data-duct-preset="dead-end"]').click();
@@ -100,6 +100,12 @@ test('Conduits : types cul-de-sac et trappe, bouts réglés, plan 2D masqué pui
   await side.locator('[data-duct-end="0"]').selectOption('hatch');
   await expect(view).toHaveAttribute('data-duct-ends', 'hatch,cap');
   await expect(side.locator('[data-duct-automate="0"]')).toBeVisible();
+  // Self-opening (CD-3): nothing to wire, so no ⚡; then back to a commanded hatch.
+  await side.locator('[data-duct-end="0"]').selectOption('auto');
+  await expect(view).toHaveAttribute('data-duct-ends', 'auto,cap');
+  await expect(side.locator('[data-duct-automate="0"]')).toHaveCount(0);
+  await side.locator('[data-duct-end="0"]').selectOption('hatch');
+  await expect(view).toHaveAttribute('data-duct-ends', 'hatch,cap');
 
   // The plan 2D with its ducts hidden, then the duct asked for: shown again, chosen.
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
@@ -126,6 +132,14 @@ test('Conduits : types cul-de-sac et trappe, bouts réglés, plan 2D masqué pui
   await page.keyboard.press('Enter');
   await expect(view).toHaveAttribute('data-duct-selected', 'conduit-3');
   await expect(view).toHaveAttribute('data-duct-levels', '0,0.25');
+
+  // An automatic opening (CD-3): the hatch at its arrival opens as R-01 comes.
+  await side.locator('[data-duct-preset="auto"]').click();
+  await side.locator('[data-duct-draw]').click();
+  for (const [x, y] of await screen(view, [[-2.2, 0, 0.8], [-2.2, 0, 4.2]])) await page.mouse.click(x, y);
+  await page.keyboard.press('Enter');
+  await expect(view).toHaveAttribute('data-duct-selected', 'conduit-4');
+  await expect(view).toHaveAttribute('data-duct-ends', 'open,auto');
 });
 
 test('Conduits : téléportation au point cliqué d’un autre conduit, trou au fond qui y mène (CD-2b)', async ({ page }) => {

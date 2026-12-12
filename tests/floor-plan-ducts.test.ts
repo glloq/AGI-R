@@ -704,3 +704,41 @@ describe('lumière des conduits (PL-25b) : données pour le rendu', () => {
     expect(ductOpenings({ ...duct, capped: [false, true] })).toHaveLength(1);
   });
 });
+
+describe('trappe automatique (lot CD-3, réponse 385)', () => {
+  const plan = (hatchAuto?: [boolean, boolean]) => twoRooms([{ id: 'c1', points: [[1, 1.5], [5, 1.5]], hatch: [true, false], ...(hatchAuto ? { hatchAuto } : {}) }]);
+  const walk = (input: FloorPlan) => {
+    const base = floorPlanRoom(input, 'conduit', 'Conduit');
+    const world = new World(roomSchema.parse({ ...base, settings: { ...base.settings, robotModes: { allowed: ['compact', 'tall'], start: 'compact' } } }));
+    world.player[0] = -1.2;
+    world.player[2] = 1.5;
+    (world as unknown as { heading: number }).heading = -Math.PI / 2;
+    for (let i = 0; i < 600 && world.player[0] < 5.6; i++) world.step(1, 0, 1 / 30);
+    return world.player[0];
+  };
+
+  it('un volume d’approche d’un mètre autour du battant, câblé à lui ; rien sans hatchAuto', () => {
+    const room = floorPlanRoom(plan([true, false]), 'conduit', 'Conduit');
+    const zone = room.entities.find(item => item.id === 'plan-duct-c1-approach-1')!;
+    expect(zone.mechanism).toEqual({ type: 'zone' });
+    expect(zone.size[0]).toBeGreaterThanOrEqual(2);
+    expect(room.links).toContainEqual(expect.objectContaining({ from: 'plan-duct-c1-approach-1', to: 'plan-duct-c1-hatch-1' }));
+    const plain = floorPlanRoom(plan(), 'conduit', 'Conduit');
+    expect(plain.entities.some(item => item.id.includes('approach'))).toBe(false);
+    expect(plain.links.some(link => link.from.includes('approach'))).toBe(false);
+  });
+
+  it('« Appliquer » deux fois ne double pas le fil ; décocher retire volume et fil', () => {
+    const once = applyFloorPlan(floorPlanRoom(twoRooms(), 'conduit', 'Conduit'), plan([true, false]));
+    const twice = applyFloorPlan(once, plan([true, false]));
+    expect(twice.links.filter(link => link.from === 'plan-duct-c1-approach-1')).toHaveLength(1);
+    const off = applyFloorPlan(twice, plan());
+    expect(off.entities.some(item => item.id === 'plan-duct-c1-approach-1')).toBe(false);
+    expect(off.links.some(link => link.from === 'plan-duct-c1-approach-1')).toBe(false);
+  });
+
+  it('R-01 replié traverse : la trappe s’ouvre à son approche ; commandée sans signal, elle le bloque', () => {
+    expect(walk(plan([true, false]))).toBeGreaterThan(5.5);
+    expect(walk(plan())).toBeLessThan(1.2);
+  });
+});
