@@ -243,6 +243,12 @@ const mechanisms = z.discriminatedUnion('type', [
     type: z.literal('capsule'), start: flag(false), opening: z._default(z.enum(['facade', 'full']), 'full'),
     openSeconds: z._default(num(0.5, 5), 1.6), reserve: z._default(num(0, 1000000), 100000),
     rechargeSeconds: z._default(num(1, 9.9), 8), light: flag(true),
+    /**
+     * CX-2 (greg, réponse 500): out of a start capsule that opens only at the front, R-01 stands up
+     * again into the level's start mode when it unfolds (the tall tank). `false`: it stays folded
+     * (compact), seen through its eyes. Absent = true.
+     */
+    standUp: z.optional(z.boolean()),
   }),
   /**
    * Hidden teleport (v64, docs/57 § 2.3): R-01 crossing the box's middle plane across `axis`, going

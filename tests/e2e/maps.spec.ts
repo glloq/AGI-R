@@ -29,13 +29,12 @@ test('Complexe : départ dans la capsule ouverte devant, les yeux de R-01 démar
   await expect(canvas).toHaveAttribute('data-robot-boot', /on|done/);
   await page.clock.runFor(3000);
   await expect(canvas).toHaveAttribute('data-robot-boot', 'done');
-  // The first move opens the capsule; R-01 drives out east and keeps its eyes (the robot view).
+  // The first move opens the capsule; R-01 drives out east and stands up (the tall tank, CX-2):
+  // the outside view comes back, where the status names what E reaches.
   await goTo(page, 2.2, 4);
-  await expect(page.locator('[data-status]')).toContainText('Vue du robot');
+  await expect(canvas).toHaveAttribute('data-robot-modes', /tall:active/);
+  await expect(canvas).toHaveAttribute('data-view-mode', 'orbit');
   if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/complexe-sortie-capsule.png` });
-  // « A » (KeyQ, AZERTY): the outside view, where the status names what E reaches.
-  await page.keyboard.press('KeyQ');
-  await page.clock.runFor(300);
   await goTo(page, 8.3, 2.65);
   await faceTowards(page, 8.9, 2.65, 'Bouton de la salle rouge');
   await page.keyboard.press('e');
