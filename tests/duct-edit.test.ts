@@ -47,8 +47,8 @@ describe('conduits réglés dans la vue (lot CD-1, docs/81)', () => {
     expect(ductOutline(duct.points, [0, 0.5, 0.5], 0, DUCT.height, [1, 1, 1])).toHaveLength(2);
   });
 
-  it('un seul type prêt pour l’instant, les autres en « bientôt » (greg 2026-12-12)', () => {
-    expect(DUCT_PRESETS.filter(item => item.ready).map(item => item.id)).toEqual(['simple']);
+  it('types prêts : simple, puis trappe, croisement, montée, cul-de-sac (CD-2, réponse 383)', () => {
+    expect(DUCT_PRESETS.filter(item => item.ready).map(item => item.id)).toEqual(['simple', 'hatch', 'cross', 'climb', 'dead-end']);
     expect(DUCT_PRESETS.map(item => item.id)).toEqual(['simple', 'hatch', 'auto', 'locked', 'cross', 'climb', 'fall', 'teleport', 'dead-end']);
   });
 
