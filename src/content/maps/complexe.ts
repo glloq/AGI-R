@@ -208,7 +208,10 @@ export function complexeRoom(): Room {
       add(up(piece(structure, 'kit:desk', 'zia-bureau', 'Bureau', [6, 0.5])));
       add(up(piece(structure, 'zia:monitor', 'zia-ecran-vert', 'Écran de ZIA (vert)', [6, 0.5]), 0.75));
       add(up(piece(structure, 'zia:video-conference-screen', 'zia-ecran-bleu', 'Grand écran de ZIA (bleu)', [8, 0.15], { zia: { tint: 'blue', gaze: true, react: true } }), 0.9));
-      add(up(piece(structure, 'zia:tv-stand', 'zia-ecran-ambre', 'Écran de ZIA (ambre)', [8.6, 2.2], { zia: { tint: 'amber', gaze: true, react: true } }, 3)));
+      // Lot EC-1: the amber screen plays a short video (three images in turn, 2 s each) until ZIA comes on it.
+      add(up(piece(structure, 'zia:tv-stand', 'zia-ecran-ambre', 'Écran sur pied (petite vidéo)', [8.6, 2.2], {
+        zia: { tint: 'amber', gaze: true, react: true }, screen: { show: 'slides', images: ['blueprint', 'machine-photo', 'robot-poster'], seconds: 2 },
+      }, 3)));
       // E on her speaker: she speaks, and the network is cut for a while (Z-3, Z-4).
       add(up(piece(structure, 'speaker', 'zia-haut-parleur', 'Haut-parleur de ZIA', [4.6, 0.18], {
         position: [4.6, 0.8, 0.18], soundReach: 9,
@@ -252,6 +255,8 @@ export function complexeRoom(): Room {
       ...MANUAL_DOORS.map(({ door, button }) => ({ from: button, to: `plan-door-${door}` })),
       { from: 'terminal', to: 'sortie', input: 'in' },
     ],
+    // Z-11: kept between the plays of the player (their machine): how many times they said yes to ZIA.
+    memories: [{ id: 'zia-oui-dits', label: 'Oui dits à ZIA', kind: 'counter', min: 0, max: 999, initial: 0, keep: true }],
     reactions: [
       { id: 'intro', label: 'Accueil', when: [{ on: 'level-starts' }], do: [say('Station technique. Sortez de la capsule et levez la tête.', 5)] },
       { id: 'bouton-rouge', label: 'Bouton de la salle rouge', group: 'Portes', once: true, when: [{ on: 'activated', entity: 'bouton-rouge' }], do: [say('La salle rouge s’ouvre.')] },
@@ -260,10 +265,22 @@ export function complexeRoom(): Room {
         when: [{ on: 'level-starts' }, { on: 'every', seconds: 10 }], do: [{ do: 'pulse', entity: 'zia-ventilation', input: 'in' }] },
       // ZIA (lots Z-3 to Z-7, docs/72 § 7): her notification, her network, the phone (C), a bubble by her speaker.
       { id: 'zia-bonjour', label: 'ZIA salue R-01', group: 'ZIA', once: true, when: [{ on: 'level-starts' }],
-        do: [{ do: 'wait', seconds: 3 }, { do: 'zia', say: 'hello', mood: 'happy' }, { do: 'wait', seconds: 4 },
+        // Z-11: she remembers the player's earlier plays of Complexe (kept on their machine).
+        do: [{ do: 'wait', seconds: 3 },
+          { do: 'if', if: { mode: 'all', terms: [{ lastEnding: 'battery', is: true }] },
+            then: [{ do: 'zia', text: 'Batterie vide la dernière fois… Reste près de la capsule pour te recharger.', mood: 'concerned' }],
+            else: [{ do: 'if', if: { mode: 'all', terms: [{ played: 'lastFalls', compare: 'at-least', value: 1 }] },
+              then: [{ do: 'zia', text: 'La dernière fois, tu es tombé dans un trou. Regarde où tu roules !', mood: 'mischief' }],
+              else: [{ do: 'zia', say: 'hello', mood: 'happy' }] }] },
+          { do: 'if', if: { mode: 'all', terms: [{ played: 'plays', compare: 'at-least', value: 2 }, { lastEnding: 'won', is: true }] },
+            then: [{ do: 'wait', seconds: 2 }, { do: 'zia', text: 'Tu as déjà réussi ce niveau. Tu reviens pour moi ?', mood: 'proud' }] },
+          { do: 'wait', seconds: 4 },
           { do: 'zia', text: 'Tu me réponds ? Ouvre le téléphone : touche C, ou l’icône réseau en haut à droite.', choices: [{ label: 'Oui', send: 'zia-oui' }, { label: 'Non', send: 'zia-non' }] }] },
       { id: 'zia-oui', label: 'ZIA : réponse oui', group: 'ZIA', when: [{ on: 'message', message: 'zia-oui' }],
-        do: [{ do: 'zia', text: 'Super ! Tiens, un souvenir de mes années de service.', mood: 'proud', image: 'robot-poster' }] },
+        do: [{ do: 'add-memory', memory: 'zia-oui-dits', value: 1 },
+          { do: 'if', if: { mode: 'all', terms: [{ memory: 'zia-oui-dits', compare: 'at-least', value: 2 }] },
+            then: [{ do: 'zia', text: 'Encore oui ! Tu me dis toujours oui, toi.', mood: 'happy' }],
+            else: [{ do: 'zia', text: 'Super ! Tiens, un souvenir de mes années de service.', mood: 'proud', image: 'robot-poster' }] }] },
       { id: 'zia-non', label: 'ZIA : réponse non', group: 'ZIA', when: [{ on: 'message', message: 'zia-non' }],
         do: [{ do: 'zia', text: 'Non ? Tu viens pourtant de me répondre…', mood: 'mischief' }, { do: 'wait', seconds: 3 }, { do: 'zia', say: 'big-z' }] },
       // Z-10: her medium network in the hall, then a direction (the way up, by the tank's stairwell).

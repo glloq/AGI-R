@@ -78,7 +78,7 @@ import type { World } from '../runtime/world';
 import type { Entity } from '../content/room';
 import { localSize } from '../content/room-edit';
 import { consoleScreen, insertedDisk, screenKey } from '../runtime/console-screen';
-import { animatedZiaScreens, ziaScreenView } from '../runtime/zia-screen';
+import { animatedZiaScreens, flatScreenView, isSlideshow } from '../runtime/zia-screen';
 import { ZIA_MOODS } from '../content/zia';
 import { isZiaScreenModel, ziaCanvasSize, ziaColours, ziaScreenRect } from '../content/zia-screens';
 import { ConsoleScreen } from './console/screen';
@@ -920,11 +920,11 @@ export class View {
       const moving = animatedZiaScreens(this.ziaScreens.values(), world.player);
       let key = '';
       for (const item of this.ziaScreens.values()) {
-        if (item.painted && !moving.has(item)) continue;
-        const view = ziaScreenView(item.entity, world.player, world.seconds, ZIA_MOODS[world.zia.state.mood].face);
+        if (item.painted && !moving.has(item) && !isSlideshow(item.entity)) continue;
+        const view = flatScreenView(item.entity, world.player, world.seconds, ZIA_MOODS[world.zia.state.mood].face);
         if (item.screen.update(view, world.seconds)) this.changes++;
         item.painted = true;
-        key += `${item.entity.id}:${view.face}${view.gaze ? `@${view.gaze.join(',')}` : ''};`;
+        key += `${item.entity.id}:${view.face ?? view.image ?? view.mode}${view.gaze ? `@${view.gaze.join(',')}` : ''};`;
       }
       this.expose('ziaScreens', key);
     }
@@ -1642,10 +1642,11 @@ export class View {
       object.add(screen.mesh);
       this.screens.set(entity.id, { entity, screen });
     }
-    else if (entity.zia && isZiaScreenModel(entity.model) && !glb) {
+    else if ((entity.zia || entity.screen) && isZiaScreenModel(entity.model) && !glb) {
+      // Lot EC-1: a flat screen showing its own images draws on the same glass as ZIA's face.
       const size = localSize(entity);
       const rect = ziaScreenRect(entity.model, size);
-      const screen = new ConsoleScreen(size, { rect, canvas: ziaCanvasSize(rect), colours: ziaColours[entity.zia.tint] });
+      const screen = new ConsoleScreen(size, { rect, canvas: ziaCanvasSize(rect), colours: ziaColours[entity.zia?.tint ?? 'green'] });
       object.add(screen.mesh);
       this.ziaScreens.set(entity.id, { entity, screen, painted: false });
     }
@@ -2130,8 +2131,8 @@ export class View {
     if (this.ziaScreens.size) {
       const moving = animatedZiaScreens(this.ziaScreens.values(), world.player);
       for (const item of this.ziaScreens.values()) {
-        if (item.painted && !moving.has(item)) continue;
-        const view = ziaScreenView(item.entity, world.player, world.seconds, ZIA_MOODS[world.zia.state.mood].face);
+        if (item.painted && !moving.has(item) && !isSlideshow(item.entity)) continue;
+        const view = flatScreenView(item.entity, world.player, world.seconds, ZIA_MOODS[world.zia.state.mood].face);
         key += item.painted ? screenKey(view) + item.screen.motionKey(view, world.seconds) + ';' : 'new;';
       }
     }

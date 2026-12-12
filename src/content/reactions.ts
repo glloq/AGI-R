@@ -4,6 +4,7 @@ import { easings } from './animation/easing';
 import { propertyIds, type PropertyId } from './animation/properties';
 import { capabilityIds, capabilityOps } from './level-settings';
 import { artworkIds } from './surface-materials';
+import { historyEndings, historyTermCounters, historyTermValue, type HistoryReader } from './player-history';
 import { ZIA_LIMITS, ziaDirections, ziaKnows, ziaMoods, type ZiaMood, type ZiaReply } from './zia';
 
 /**
@@ -42,11 +43,13 @@ export const compareValue = (mode: Comparison, value: number, target: number) =>
 
 // ---- Memories -----------------------------------------------------------------------------------
 
+/** Z-11 (greg 2026-12-12): kept between the plays of the level, on the player's machine (a counter of tries, a flag « déjà vu »…). */
+const keep = z.optional(z.literal(true));
 const memorySchema = z.discriminatedUnion('kind', [
-  z.strictObject({ id, label: text(1, 60), kind: z.literal('flag'), initial: z._default(z.boolean(), false) }),
-  z.strictObject({ id, label: text(1, 60), kind: z.literal('counter'), min: z._default(int(-9999, 9999), 0), max: z._default(int(-9999, 9999), 9), initial: z._default(int(-9999, 9999), 0) }),
+  z.strictObject({ id, label: text(1, 60), kind: z.literal('flag'), initial: z._default(z.boolean(), false), keep }),
+  z.strictObject({ id, label: text(1, 60), kind: z.literal('counter'), min: z._default(int(-9999, 9999), 0), max: z._default(int(-9999, 9999), 9), initial: z._default(int(-9999, 9999), 0), keep }),
   /** The step of a puzzle: one of `values`; its signal is the number of the step (1 to N). */
-  z.strictObject({ id, label: text(1, 60), kind: z.literal('steps'), values: list(text(1, 30), 2, REACTION_LIMITS.stepNames), initial: z.optional(text(1, 30)) }),
+  z.strictObject({ id, label: text(1, 60), kind: z.literal('steps'), values: list(text(1, 30), 2, REACTION_LIMITS.stepNames), initial: z.optional(text(1, 30)), keep }),
 ]);
 export type Memory = z.infer<typeof memorySchema>;
 export const memoriesSchema = list(memorySchema, 0, REACTION_LIMITS.memories);
@@ -73,6 +76,9 @@ export const termSchema = z.union([
   z.strictObject({ clip: id, is: z.enum(['running', 'done', 'idle']) }),
   /** Z-10 (greg answer 483): ZIA is in this mood (her messages and « ZIA répond » change it). */
   z.strictObject({ ziaMood: z.enum(ziaMoods), is: z.boolean() }),
+  /** Z-11 (greg 2026-12-12): what the player did in earlier plays of this level (kept on their machine). */
+  z.strictObject({ played: z.enum(historyTermCounters), compare: z.enum(comparisons), value: num(0, 1e6) }),
+  z.strictObject({ lastEnding: z.enum(historyEndings), is: z.boolean() }),
 ]);
 export type Term = z.infer<typeof termSchema>;
 
@@ -86,6 +92,8 @@ export interface TermReader {
   clip(id: string): 'idle' | 'playing' | 'paused' | 'done' | undefined;
   /** Z-10: ZIA's mood (absent: calm). */
   ziaMood?(): ZiaMood;
+  /** Z-11: the player's history of this level (absent: a first play). */
+  history?(): HistoryReader | undefined;
 }
 
 /**
@@ -94,6 +102,8 @@ export interface TermReader {
  */
 export function termHolds(term: Term, read: TermReader): boolean {
   if ('ziaMood' in term) return ((read.ziaMood?.() ?? 'neutral') === term.ziaMood) === term.is;
+  if ('played' in term) return compareValue(term.compare, historyTermValue(read.history?.(), term.played), term.value);
+  if ('lastEnding' in term) return ((read.history?.()?.history.ending ?? 'none') === term.lastEnding) === term.is;
   if ('clip' in term) {
     const status = read.clip(term.clip) ?? 'idle';
     return term.is === 'running' ? status === 'playing' || status === 'paused' : term.is === 'done' ? status === 'done' : status === 'idle';
@@ -502,6 +512,7 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
         checkMemory(at, term.memory, 'step' in term ? 'steps' : 'is' in term ? 'boolean' : 'number');
         if ('step' in term) checkStep(at, term.memory, term.step);
       } else if ('clip' in term) checkClip(at, term.clip);
+      else if ('played' in term && term.played !== 'plays' && term.compare === 'at-least' && term.value <= 0) issue(at, 'Toujours vrai : comparez à 1 au moins.');
     });
   };
   const commanded = new Map<string, string>();

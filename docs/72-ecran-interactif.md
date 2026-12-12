@@ -55,7 +55,8 @@ Il ne faut donc pas un nouveau moteur. Il faut **sortir ZIA du terminal** : la m
 | **Z-8 (plus tard)** | appel visio, bizarreries, prise de contrôle de la vue première personne | Z-6 | à étudier |
 | **Z-9 Atelier ZIA** (fait) | pleine largeur sans vue 3D (bouton « Salle 3D ») ; trois colonnes : outils et bibliothèque à gauche, graphe au centre, réglages à droite ; « Lieux de ZIA » sur le plan 2D (réseau d'une pièce d'un clic, portée des haut-parleurs et écrans) | Z-6 | atelier seulement |
 | **Z-10 Répliques types** (fait) | oui, non, énervée, boude, direction (grande flèche), « formulaire de BIG Z » : plusieurs phrases de même sens par humeur, réécrites ou ajoutées par l'auteur (onglet « Répliques de ZIA », `room.ziaReplies`) ; bloc « ZIA répond » du graphe et « ZIA écrit » d'Automatiser ; condition « Humeur de ZIA » partout (réponse 483) | Z-9 | ~2 ko (phrases dans le jeu) |
-| **Z-11** | mémoire du joueur entre les parties (essais, causes : trou, batterie ; compteurs, score de fin) pour que ZIA s'adapte | Z-10 | à chiffrer |
+| **Z-11 Mémoire du joueur** (fait) | sur la machine du joueur (localStorage, rien d'envoyé) : parties, réussites, recommencées, batteries vides, chutes, déconnexions, fin et chutes de la partie précédente, meilleur temps ; conditions « Le joueur… » dans Automatiser et les terminaux ; humeur de ZIA et mémoires « gardées entre les parties » rendues à la partie suivante | Z-10 | ~2,5 ko |
+| **Z-12 (à voir)** | tableau de fin de niveau (score, temps, essais), « oublier mes parties » dans les réglages, simuler un joueur qui revient dans le Lab | Z-11 | à chiffrer |
 
 **Attend l'onglet Sons** : le bip de ZIA. Z-3 émet seulement un événement « ZIA parle », silencieux tant que l'onglet Sons n'existe pas.
 

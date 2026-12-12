@@ -16,6 +16,7 @@ import { announcementNote, diskNote, Notebook, photoNote, readingNote, terminalN
 import { mountAnnouncementHud } from './announcement-hud';
 import type { ZiaUi } from './zia/zia-ui';
 import { levelUsesZia } from '../runtime/zia';
+import { openPlayerHistory, type PlayEnding } from './player-history-store';
 import { mountNotebookDialog } from './notebook-dialog';
 import { mountInteractionFocus } from './interaction-focus';
 import type { TerminalCamera, TerminalUi } from './terminal-ui';
@@ -186,7 +187,7 @@ export function startSession(
   let orbit: Orbit = defaultOrbit();
   let zoom = 28;
   let binoculars = false;
-  let drag: { x: number; y: number; pan?: boolean; middle?: boolean; startX: number; startY: number } | undefined;
+  let drag: { x: number; y: number; pan?: boolean; swap?: boolean; middle?: boolean; startX: number; startY: number } | undefined;
   let firstPerson = false;
   /**
    * The robot view held (a ventilation duct, PL-10; the folded head of the compact tank or a start
@@ -414,7 +415,7 @@ export function startSession(
       if (!changed.soundDecor) note(announcementNote(world.room.id, changed));
     }
     if (type === 'light') shade = undefined;
-    if (type === 'exit' && (value === true || (typeof value === 'number' && value !== 0))) react('victory');
+    if (type === 'exit' && (value === true || (typeof value === 'number' && value !== 0))) { react('victory'); playerHistory?.end('won'); }
     else if (type === 'light' && value === false && roomLights.length && roomLights.every(light => !world.active(light.id))) {
       // S2: the last light of the room goes out, the room is suddenly dark.
       react('fear');
@@ -564,6 +565,9 @@ export function startSession(
    */
   let ziaUi: ZiaUi | undefined;
   const usesZia = !options.editable && !options.autopilot && levelUsesZia(world.room);
+  // Z-11 (greg 2026-12-12): the player's history of this level, on their machine, read by the logic.
+  const playerHistory = !options.editable && !options.autopilot ? openPlayerHistory(world.room.id, world) : undefined;
+  let historyWritten = 0;
   /** Labels of the jump aid (edit mode, lot P-1): where each one stands in the room. */
   let jumpLabels: { element: HTMLElement; at: readonly [number, number, number] }[] = [];
   let jumpLayer: HTMLElement | undefined;
@@ -1347,6 +1351,10 @@ export function startSession(
       const announcements = world.announcements();
       expose('announcement', announcementHud.update(announcements));
       ziaUi?.update();
+      if (playerHistory) {
+        if (world.room.battery !== undefined && world.body.level <= 0) playerHistory.end('battery');
+        else if (performance.now() - historyWritten > 1000) { historyWritten = performance.now(); playerHistory.update(); }
+      }
       // The pixels shown follow what World projects: the slot and the floppy it reads.
       const activeDisk = projector.activeDisk;
       const diskKey = activeDisk ? world.photoDiskKey(activeDisk) : undefined;
@@ -1649,7 +1657,8 @@ export function startSession(
   canvas.addEventListener('pointerdown', event => {
     if (lent) return;
     canvas.focus();
-    // Editor: right button (or Shift+left on empty space) slides the view. The middle button held
+    // Editor: right button (or Shift+left on empty space) slides the view; Maj + right, in the other
+    // plane (see `swap` below). The middle button held
     // turns the view around its pivot, whatever the tool or camera style (greg, 2026-12-11), and
     // never chooses anything.
     const pan = editorCamera() && (event.button === 2 || (event.button === 0 && event.shiftKey));
@@ -1661,7 +1670,11 @@ export function startSession(
     const middle = event.button === 1;
     if (event.button !== 0 && !pan && !middle) return;
     event.preventDefault();
-    drag = { x: event.clientX, y: event.clientY, pan, middle, startX: event.clientX, startY: event.clientY };
+    // Maj held when the right button goes down: for the whole drag the slide takes the other mode
+    // of the « Caméra au sol / libre » button (greg, 2026-12-12): with the ground camera the view
+    // moves in height too, with the free camera the height stays locked. Maj + left: usual slide.
+    const swap = pan && event.button === 2 && event.shiftKey;
+    drag = { x: event.clientX, y: event.clientY, pan, swap, middle, startX: event.clientX, startY: event.clientY };
     canvas.setPointerCapture(event.pointerId);
   }, { signal });
   // The middle button turns the view: no browser autoscroll (Windows) nor paste (Linux) on top.
@@ -1675,7 +1688,7 @@ export function startSession(
       // Grab the floor: the room follows the pointer. « Caméra libre » (lot C2, as in Meshs):
       // the view slides in the plane of the screen, up and down too.
       const scale = orbit.distance * 0.0022;
-      if (cameraStyle === 'free') slideFocus(-dx * scale, dy * scale);
+      if ((cameraStyle === 'free') !== Boolean(drag.swap)) slideFocus(-dx * scale, dy * scale);
       else panFocus(-dx * scale, dy * scale);
     } else if (firstPerson) turnHead(-dx * 0.007, -dy * 0.007);
     else turnOrbit({ yaw: -dx * 0.007, pitch: dy * 0.006 });
@@ -1990,8 +2003,11 @@ export function startSession(
     /** The robot's notebook (M) and its dialog. */
     notebook,
     toggleNotebook: () => { if (notes.open || allowed('notebook')) notes.toggle(); },
+    /** Z-11: the play ends by a restart (before the next play reads the history). */
+    endPlay: (ending: PlayEnding) => playerHistory?.end(ending),
     dispose() {
       endEyesBoot?.();
+      playerHistory?.update();
       clearTimeout(pivotTimer);
       photo.dropPending();
       robotHud.dispose();

@@ -23,6 +23,7 @@ import { mirrorTilt, SignalGraph, type Signal } from './signals';
 import { commandSource, isCommandSource, Reactions } from './reactions';
 import { commandedInputs, type Step } from '../content/reactions';
 import type { ZiaNetwork } from '../content/zia';
+import type { HistoryReader, PlayerHistory } from '../content/player-history';
 import type { Terminals } from './terminals';
 import type { GameVariables } from './terminals-state';
 import { family } from './families';
@@ -211,6 +212,11 @@ export class World {
   private readonly speakers: Speakers;
   /** ZIA (lots Z-3 to Z-7, docs/72 § 7): her messages, mood and network. */
   readonly zia: Zia;
+  /**
+   * Z-11: what the player did in earlier plays of this level (the session reads it from their
+   * machine before the first step). Absent: a first play (the Lab, tests).
+   */
+  history: HistoryReader | undefined;
   /** Bodies of each solid an animation moves, and the objects a belt may carry. */
   private readonly animatedBodies = new Map<string, Entity[]>();
   /** Moving platforms played on command (`signal`, `auto`): the world tells their clip which way to go. */
@@ -798,6 +804,7 @@ export class World {
       },
       // Z-10: « ZIA répond » in a dialogue shares her mood with her messages.
       ziaMood: () => this.zia.state.mood,
+      history: () => this.history,
       setZiaMood: mood => { this.zia.state.mood = mood; this.changes++; },
       ziaReplies: () => this.room.ziaReplies,
     };
@@ -838,6 +845,7 @@ export class World {
       zia: (step: Extract<Step, { do: 'zia' }>) => { this.zia.post(step, this.time, this.player); this.changes++; },
       ziaNetwork: (value: ZiaNetwork | 'rooms') => { this.zia.setNetwork(value); this.changes++; },
       ziaMood: () => this.zia.state.mood,
+      history: () => this.history,
       say: (text: string, seconds: number, style?: 'title' | 'note') => {
         this.sayings.splice(0, this.sayings.length, ...this.sayings.filter(item => item.text !== text), { text, start: this.time, seconds, ...(style ? { style } : {}) });
         this.changes++;
@@ -979,6 +987,24 @@ export class World {
   }
 
   /** Complete, JSON-safe logical state (see world-snapshot.ts). */
+  /**
+   * Z-11: the player comes back to this level: their history is read by the conditions « Le
+   * joueur… », her mood comes back, and so do the memories the author keeps between plays.
+   * Called by the session before the first step.
+   */
+  useHistory(history: PlayerHistory) {
+    const live = () => ({ falls: this.falls, disconnections: this.disconnections });
+    this.history = { history, get live() { return live(); } };
+    if (history.mood) this.zia.state.mood = history.mood;
+    if (Object.keys(history.kept).length) this.reactions?.restoreKept(history.kept);
+    this.changes++;
+  }
+
+  /** Z-11: the memories kept between plays, as they are now (for the session to store). */
+  keptMemories() {
+    return this.reactions?.keptMemories() ?? {};
+  }
+
   snapshot(): WorldSnapshot {
     const record = <V>(map: ReadonlyMap<string, V>) => Object.fromEntries(map);
     return {
