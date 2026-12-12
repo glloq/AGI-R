@@ -1,5 +1,4 @@
 import * as T from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Entity } from '../content/room';
 
 /**
@@ -77,6 +76,19 @@ function markerMaterial(): { material: T.MeshBasicMaterial; release: { dispose()
   };
 }
 
+/** Two indexed geometries with position, normal and uv, as one (no import of three's utilities: the game's weight). */
+function joined(a: T.BufferGeometry, b: T.BufferGeometry): T.BufferGeometry {
+  const geometry = new T.BufferGeometry();
+  for (const name of ['position', 'normal', 'uv']) {
+    const first = a.getAttribute(name);
+    const second = b.getAttribute(name);
+    geometry.setAttribute(name, new T.Float32BufferAttribute([...first.array, ...second.array], first.itemSize));
+  }
+  const offset = a.getAttribute('position').count;
+  geometry.setIndex([...a.getIndex()!.array, ...Array.from(b.getIndex()!.array, index => index + offset)]);
+  return geometry;
+}
+
 /** Every UV of `geometry` at one pixel of the texture. */
 function painted(geometry: T.BufferGeometry, [u, v]: readonly [number, number]) {
   const count = geometry.getAttribute('position').count;
@@ -129,7 +141,7 @@ export function pitMarker(entity: Entity, editable: boolean): FloorMarker {
   plane.rotateX(-Math.PI / 2);
   plane.translate(0, -h / 2 + 0.003, 0);
   const edge = edgeGeometry(w, d, -h / 2 + 0.004);
-  const geometry = mergeGeometries([painted(plane, BLACK_UV), edge])!;
+  const geometry = joined(painted(plane, BLACK_UV), edge);
   plane.dispose();
   edge.dispose();
   const { material, release } = markerMaterial();
