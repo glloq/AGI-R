@@ -151,6 +151,18 @@
 .sound-reach-muffled { fill: color-mix(in srgb, var(--kind, #75c4d2) 5%, transparent); stroke-dasharray: 5 4; stroke-opacity: .75; }
 .sound-reach[data-selected] .sound-reach-direct { stroke-width: 2; fill: color-mix(in srgb, var(--kind, #75c4d2) 20%, transparent); }
 .sound-reach[data-selected] .sound-reach-muffled { stroke-width: 1.5; fill: color-mix(in srgb, var(--kind, #75c4d2) 9%, transparent); }
+/* A source of another storey, heard through the floor: longer dashes, and a mark where it stands. */
+.sound-reach[data-from] .sound-reach-muffled { stroke-dasharray: 10 4 2 4; stroke-opacity: .9; }
+.sound-reach[data-from] .sound-reach-direct { stroke-dasharray: 10 4; }
+.sound-origins button {
+  position: absolute; transform: translate(-50%, -50%); padding: 1px 6px; border: 1px dashed var(--kind, #75c4d2); border-radius: 10px;
+  background: rgba(13, 20, 24, .9); color: var(--kind, #75c4d2); font-size: .72rem; font-weight: 700; white-space: nowrap; cursor: pointer;
+}
+.sound-map[data-reach-edit] .sound-origins, .sound-map[data-placement] .sound-origins { visibility: hidden; }
+.sound-map-corner .sound-storeys button[data-heard] { position: relative; }
+.sound-map-corner .sound-storeys button[data-heard]::after {
+  content: ""; position: absolute; top: 2px; right: 2px; width: 6px; height: 6px; border-radius: 50%; background: var(--kind, #75c4d2);
+}
 .sound-reach-draft path { stroke: #9ce5ee; }
 .sound-reach-draft .sound-reach-direct { stroke-width: 2; fill: #75c4d230; }
 .sound-reach-draft .sound-reach-muffled { fill: #75c4d214; }

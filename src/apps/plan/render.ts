@@ -10,8 +10,21 @@ import { TUBE_HEX } from '../../rendering/tube-mesh';
 import { toScreen, type CanvasSize, type PlanView } from './view';
 
 /** What the plan shows besides the plan itself: selection, hover, the stroke being drawn. */
+/** A piece of furniture or an object seen from above: the rectangle of its box, turned by `angle` (degrees). */
+export interface PlanObject {
+  readonly x: number;
+  readonly z: number;
+  readonly width: number;
+  readonly depth: number;
+  readonly angle?: number;
+  /** As tall as a wall: drawn fuller than a low object. */
+  readonly tall: boolean;
+}
+
 export interface PlanOverlay {
   readonly step: number;
+  /** Furniture and objects of the storey (atelier Sons, lot SO-U10): plain rectangles, shown only. */
+  readonly objects?: readonly PlanObject[];
   /** The storey under the one drawn (PL-5): its rooms and walls in watermark, to line walls up. */
   readonly below?: FloorPlan;
   readonly selection?: { kind: 'room' | 'door' | 'pillar' | 'partition' | 'duct' | 'portal' | 'lamp' | 'stairs'; id: string; point?: number; spot?: { side: number; at: number } | undefined } | { kind: 'wall'; run: WallRun };
@@ -509,6 +522,20 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
       ctx.lineWidth = 2;
       ctx.strokeRect(x - 3, z - 3, side + 6, side + 6);
     }
+  }
+  // Furniture and objects: the rectangle of each box, fuller when it stands as tall as a wall.
+  for (const item of overlay.objects ?? []) {
+    const [cx, cy] = at(item.x, item.z);
+    const [w, d] = [item.width * view.scale, item.depth * view.scale];
+    ctx.save();
+    ctx.translate(cx, cy);
+    if (item.angle) ctx.rotate(-item.angle * Math.PI / 180);
+    ctx.fillStyle = item.tall ? 'rgba(214, 224, 232, 0.3)' : 'rgba(214, 224, 232, 0.1)';
+    ctx.strokeStyle = item.tall ? 'rgba(214, 224, 232, 0.85)' : 'rgba(214, 224, 232, 0.45)';
+    ctx.lineWidth = 1;
+    ctx.fillRect(-w / 2, -d / 2, w, d);
+    ctx.strokeRect(-w / 2 + 0.5, -d / 2 + 0.5, Math.max(0, w - 1), Math.max(0, d - 1));
+    ctx.restore();
   }
   drawRoutes(ctx, view, overlay.routes ?? [], at);
   // Ceiling lights, with the « Lumière » panel or the lamp tool (elsewhere a dot on the floor would

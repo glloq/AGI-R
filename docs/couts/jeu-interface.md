@@ -5,5 +5,6 @@
 - **Déjà fait (ne pas refaire)** : commandes de la vue robot chargées à la première vue robot (−3 ko, VR-2) ; touches PC à la demande.
 - **SO-V5** (2026-12-12) : enveloppes par couche, passe-bande, variation par lecture dans `audio/sound-player.ts`, +0,2 ko gz pour le jeu (415,5 → 415,7 ko). Aucun nœud audio de plus par voix ; libellés et courbe restent dans l'atelier Sons, chargé à la demande.
 - **SO-U9** (2026-12-12) : son assourdi derrière un mur. **Un seul** filtre passe-bas (700 Hz) pour tout le lecteur, créé au premier son assourdi, jamais un par voix ; un son direct ne passe par aucun nœud de plus. Le trajet reste calculé une fois par déclenchement ; pour un décor en plusieurs boîtes (cage d'escalier, garde-corps), ses boîtes ne sont testées que si le trajet touche leur boîte commune. +0,4 ko gz pour le jeu (415,7 → 416,1 ko).
+- **SO-U10** (2026-12-12) : planchers entre étages dans la règle d'écoute. Les dalles rejoignent la liste des obstacles faite une fois par niveau (Complexe : 82 → 106) ; un trajet reste calculé une fois par déclenchement, 5 à 6 µs mesurés pour 106 obstacles (Node, machine de développement). +0,1 ko gz pour le jeu (416,1 → 416,2 ko).
 - **Pistes restantes** : OP-2, modules d'édition sortis de la session du jeu (~2 ko, reporté car mêlé à `view.ts`) ; icônes chargées par écran (~2 ko).
 - **Revu le** : 2026-12-10.

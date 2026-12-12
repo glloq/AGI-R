@@ -1326,7 +1326,11 @@ export const roomDocumentSchema = z.strictObject({
     backstage: z.optional(z.boolean()),
     soundGain: z.optional(num(0, 1)),
     soundReach: z.optional(num(MIN_SOUND_REACH, MAX_SOUND_REACH)),
-    soundTransmission: z.optional(z.strictObject({ wall: num(0, 1), openDoor: num(0, 1) })),
+    /**
+     * What a wall or a closed door, an open door, and (optional, lot SO-U10) the floor between two
+     * storeys let through of this source; left out, the usual values of `audio/occlusion.ts`.
+     */
+    soundTransmission: z.optional(z.strictObject({ wall: num(0, 1), openDoor: num(0, 1), floor: z.optional(num(0, 1)) })),
     soundPurpose: z.optional(z.literal('ambience')),
     soundDecor: z.optional(z.literal(true)),
     soundCues: z.optional(z.partialRecord(z.enum(CUES), soundAssignment)),

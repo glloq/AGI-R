@@ -53,7 +53,16 @@ L’onglet **Ajouter** et, dans la rangée au-dessus de la carte, **Déplacer** 
 | Une zone pleine arrêtée aux murs de la pièce, rien autour | Les murs arrêtent le son (transmission 0 %, ou trop faible pour être entendue) : il faut être dans la pièce |
 | Une zone pleine dans la pièce, et autour une zone plus petite en pointillés | Le son passe un peu les murs : derrière eux il est plus faible et **assourdi** |
 
-La zone pleine est celle où rien ne retient le son. La zone en pointillés s’arrête là où il reste moins de 5 % du volume : avec les 20 % par défaut, aux trois quarts de la portée derrière un mur, et nulle part derrière deux murs. Un haut-parleur placé en hauteur porte un peu moins loin au sol que sa portée (elle se mesure en trois dimensions). Une source sans portée (illimitée) n’a pas de zone. Pendant le tracé d’une portée ou le déplacement d’un haut-parleur, la zone proposée se redessine sous le pointeur.
+La zone pleine est celle où rien ne retient le son. La zone en pointillés s’arrête là où il reste moins de 5 % du volume : avec les 20 % par défaut, aux trois quarts de la portée derrière un mur, et nulle part derrière deux murs. Un haut-parleur placé en hauteur porte un peu moins loin au sol que sa portée (elle se mesure en trois dimensions) ; l’inspecteur donne cette distance. Une source sans portée (illimitée) n’a pas de zone. Pendant le tracé d’une portée ou le déplacement d’un haut-parleur, la zone proposée se redessine sous le pointeur.
+
+**Étages (SO-U10).** Un plancher entre deux étages retient le son comme un mur : 20 % par défaut, assourdi, réglable par source de 0 à 100 % avec **Volume transmis par un plancher ou un plafond** (dans **Transmission acoustique**). Le plancher et le plafond du dessous comptent pour un seul obstacle. Par une trémie d’escalier, rien ne retient le son. Le sol du rez-de-chaussée, un sol surélevé, une marche ou un conduit ne sont pas des planchers d’étage.
+
+- Le réglage n’apparaît que si le son de la source atteint le plafond de son étage ou passe sous son plancher (une grande portée, ou une portée illimitée). Les réglages acoustiques s’ouvrent alors d’eux-mêmes.
+- L’inspecteur dit en une phrase ce qui arrive à l’étage voisin (« Passe le plafond : 20 % du volume, assourdi, à l’étage du dessus »), et à quelle hauteur est la source (« À 2,3 m du sol : au sol, le son porte à 7,7 m »).
+- La pastille d’un étage porte un point de la couleur de la source quand celle-ci s’y entend.
+- Sur cet étage, la zone est tracée en tirets longs, avec une étiquette à l’aplomb de la source (**↓ RDC**, **↑ +1**) ; un clic sur l’étiquette ramène à l’étage de la source.
+
+**Objets sur le plan (SO-U10).** Les meubles et objets pleins de l’étage sont dessinés en rectangles gris, sans aucune manipulation : fins et pâles s’ils sont bas, plus pleins s’ils montent à hauteur de mur (1,5 m). Ils situent les sources dans la pièce ; ils ne retiennent pas le son.
 
 **Son assourdi.** En jeu, un son qui traverse un mur ou une porte fermée est plus faible (la transmission) et passe par un filtre qui coupe ses aigus : on l’entend « derrière le mur ». Un mur réglé à 100 % et une porte ouverte n’assourdissent pas. Une rambarde, un garde-corps, une plinthe ou un conduit au sol ne retiennent pas le son.
 

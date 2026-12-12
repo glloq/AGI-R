@@ -426,8 +426,9 @@ test('Sons : la portée montre où le son s’entend, direct dans la pièce, ass
   await expect(status).toHaveText(/^Préécoute · [^·]+$/);
 
   // Walls that let nothing through: the sound stays in its room, one zone only.
-  await right.getByText('Transmission acoustique').click();
+  // The jingle gets to the ceiling: its acoustic settings are open without a click (SO-U10).
   const wall = () => right.getByLabel('Volume transmis par un mur ou une porte fermée (%)');
+  await expect(wall()).toBeVisible();
   await wall().fill('0');
   await wall().press('Tab');
   await expect(zone).not.toHaveAttribute('data-muffled', '');
@@ -464,4 +465,73 @@ test('Sons : la portée montre où le son s’entend, direct dans la pièce, ass
   await page.keyboard.press('Escape');
   await expect(dock.locator('.sound-reach-draft path')).toHaveCount(0);
   await expect(zone).toBeVisible();
+});
+
+test('Sons : le son traverse les planchers, visible sur l’autre étage et réglable par source (SO-U10)', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./studio/?page=studio&scene=complexe&atelier=sons');
+  const dock = page.getByRole('region', { name: 'Sons' });
+  await expect(dock).toBeVisible({ timeout: 25_000 });
+  const left = page.locator('[data-panel="left"] .sound-left');
+  const right = page.locator('[data-panel="right"] .sound-right');
+  const storeys = dock.getByRole('group', { name: 'Étage affiché' });
+  const ground = storeys.getByRole('button', { name: 'Rez-de-chaussée' });
+  const upper = storeys.getByRole('button', { name: 'Étage de ZIA' });
+  // The jingle of the Accueil, 2.3 m up with 8 m of reach: it gets to the ceiling, so the storey above hears it.
+  await left.locator('.sound-source-list').getByRole('button', { name: 'Jingle d’accueil' }).click();
+  await expect(right.locator('.sound-height')).toHaveText('À 2,3 m du sol : au sol, le son porte à 7,7 m.');
+  await expect(right.locator('.sound-storey-reach')).toHaveText('Passe le plafond : 20 % du volume, assourdi, à l’étage du dessus (Étage de ZIA).');
+  // Close enough to a floor: its setting is there, the acoustic settings open by themselves.
+  const floor = () => right.getByLabel('Volume transmis par un plancher ou un plafond (%)');
+  await expect(floor()).toBeVisible();
+  await expect(floor()).toHaveValue('20');
+  await expect(upper).toHaveAttribute('data-heard', '');
+  await expect(upper).toHaveAttribute('title', 'Étage de ZIA · la source choisie s’y entend à travers le plancher');
+  await expect(ground).not.toHaveAttribute('data-heard', '');
+
+  // On the storey above: its zone through the floor, muffled only, and a mark where the source stands.
+  await upper.click();
+  const zone = dock.locator('.sound-reach[data-selected]');
+  await expect(zone).toHaveAttribute('data-from', 'below');
+  await expect(zone.locator('.sound-reach-muffled')).toHaveCount(1);
+  await expect(zone.locator('.sound-reach-direct')).toHaveCount(0);
+  const origin = dock.locator('.sound-origins button');
+  await expect(origin).toHaveText('↓ RDC');
+  await expect(origin).toHaveAttribute('title', 'Jingle d’accueil · Rez-de-chaussée : entendu ici à travers le plancher');
+
+  // A floor that lets everything through: heard clear upstairs. One that lets nothing through: not at all.
+  await floor().fill('100');
+  await floor().press('Tab');
+  await expect(right.locator('.sound-storey-reach')).toHaveText('Passe le plafond en entier, sans être assourdi : entendu à l’étage du dessus (Étage de ZIA).');
+  await expect(zone.locator('.sound-reach-direct')).toHaveCount(1);
+  await floor().fill('0');
+  await floor().press('Tab');
+  await expect(right.locator('.sound-storey-reach')).toHaveText('Le plafond l’arrête : rien ne passe à l’étage du dessus (Étage de ZIA).');
+  await expect(dock.locator('.sound-reach[data-sound-source]')).toHaveCount(0);
+  await expect(origin).toHaveCount(0);
+  await expect(upper).not.toHaveAttribute('data-heard', '');
+  // Back to the usual share: the mark is back, and leads to the storey of the source.
+  await floor().fill('20');
+  await floor().press('Tab');
+  await expect(origin).toHaveCount(1);
+  await origin.click();
+  await expect(ground).toHaveAttribute('aria-pressed', 'true');
+  await expect(dock.locator('.sound-reach[data-selected]')).not.toHaveAttribute('data-from', /./);
+
+  // A reach too short to get to a floor: no floor setting, nothing said of the storeys.
+  const reach = right.getByLabel('Portée (m)');
+  await reach.fill('0.9');
+  await reach.press('Tab');
+  await expect(right.locator('.sound-storey-reach')).toHaveCount(0);
+  await expect(floor()).toHaveCount(0);
+  await expect(right.locator('.sound-height')).toHaveText('À 2,3 m du sol : trop haut pour être entendu au sol avec cette portée.');
+
+  // The hum upstairs is heard under its room, on the ground floor: all zones show it there too.
+  await left.locator('.sound-source-list').getByRole('button', { name: 'Ventilation de la salle de ZIA' }).click();
+  await expect(upper).toHaveAttribute('aria-pressed', 'true');
+  await expect(right.locator('.sound-storey-reach')).toHaveText('Passe le plancher : 20 % du volume, assourdi, à l’étage du dessous (Rez-de-chaussée).');
+  await expect(ground).toHaveAttribute('data-heard', '');
+  await ground.click();
+  await expect(dock.locator('.sound-reach[data-selected]')).toHaveAttribute('data-from', 'above');
+  await expect(dock.locator('.sound-origins button')).toHaveText('↑ +1');
 });

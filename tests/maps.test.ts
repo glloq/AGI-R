@@ -560,6 +560,16 @@ describe('Complexe, carte crash test : l’atelier Sons (SO-7, docs/76)', () => 
     expect(soundPath(hum, [0, up + 0.5, 1.5], barriers, closed).muffled).toBe(false);
     expect(soundPath(hum, [3.5, up + 0.5, 1.5], barriers, closed).muffled).toBe(true);
     expect(soundPath(hum, [10, 0.5, -7], barriers, closed)).toEqual({ gain: 0, muffled: false });
+    // SO-U10: under her room, in the Réserve noire, it comes through the floor, at 20 % and muffled.
+    const world2 = new World(complexeRoom());
+    world2.placeRobot(1, 2, 0);
+    const under = soundPath(hum, world2.player, barriers, closed);
+    expect(under.muffled).toBe(true);
+    expect(under.gain).toBeGreaterThan(0.05);
+    expect(under.gain).toBeLessThanOrEqual(0.2 * (1 - 5.46 / 9));
+    // The author may let the floor through, or shut it.
+    expect(soundPath({ ...hum, soundTransmission: { wall: 0.2, openDoor: 1, floor: 1 } }, world2.player, barriers, closed).muffled).toBe(false);
+    expect(soundPath({ ...hum, soundTransmission: { wall: 0.2, openDoor: 1, floor: 0 } }, world2.player, barriers, closed).gain).toBe(0);
   });
 
   it('joué : la porte du sas ouverte par la plaque de la chaufferie s’entend assourdie depuis la plaque, à 20 % (SO-U9)', () => {

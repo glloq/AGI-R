@@ -16,7 +16,10 @@ const RAYS = 144;
 const STEPS = 40;
 
 export interface AudibleZone {
-  /** Ground points (x, z, x, z…) round the source: the edge of where it is heard directly. */
+  /**
+   * Ground points (x, z, x, z…) round the source: the edge of where it is heard directly. Empty
+   * when it is heard only through something (on another storey, through the floor).
+   */
   readonly direct: readonly number[];
   /** The edge of where it is heard at all, through walls too; absent when no wall lets it further out. */
   readonly muffled?: readonly number[];
@@ -25,9 +28,10 @@ export interface AudibleZone {
 type Barriers = readonly Entity[];
 
 /**
- * The zones of `source` for a listener on the floor at `floor` (the robot's height), with `reach`
- * and `position` as proposed (a reach being drawn, a speaker being moved). Undefined when the source
- * has no reach (heard everywhere), no volume, or sits too high to be heard on that floor.
+ * The zones of `source` for a listener on the floor at `floor` (the robot's height, on the storey
+ * of the source or on another one), with `reach` and `position` as proposed (a reach being drawn, a
+ * speaker being moved). Undefined when the source has no reach (heard everywhere), no volume, or is
+ * not heard anywhere on that floor (too far above or below, or stopped by the slab).
  */
 export function audibleZone(
   source: Entity, floor: number, barriers: Barriers, isOpen: (door: Entity) => boolean,
@@ -44,6 +48,7 @@ export function audibleZone(
   const direct: number[] = [];
   const muffled: number[] = [];
   let leaks = false;
+  let open = false;
   const step = radius / STEPS;
   for (let ray = 0; ray < RAYS; ray++) {
     const angle = ray / RAYS * Math.PI * 2;
@@ -85,10 +90,12 @@ export function audibleZone(
     }
     const outer = Math.max(clearTo, heardTo);
     if (outer > clearTo + 0.05) leaks = true;
+    if (clearTo > 0.05) open = true;
     direct.push(x + cos * clearTo, z + sin * clearTo);
     muffled.push(x + cos * outer, z + sin * outer);
   }
-  return leaks ? { direct, muffled } : { direct };
+  if (!open && !leaks) return undefined;
+  return leaks ? { direct: open ? direct : [], muffled } : { direct };
 }
 
 /** An SVG path of a zone's edge, in metres on the ground. */

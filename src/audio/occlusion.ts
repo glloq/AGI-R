@@ -8,19 +8,33 @@ type Point = Entity['position'];
  * What a wall or a closed door lets through when the source says nothing (greg, answer 151,
  * docs/76): 20 %, the next room is still faintly heard; an open door lets everything through.
  */
-export const DEFAULT_SOUND_TRANSMISSION = { wall: 0.2, openDoor: 1 } as const;
+export const DEFAULT_SOUND_TRANSMISSION = { wall: 0.2, openDoor: 1, floor: 0.2 } as const;
 
 /** Walls without a `structure`: those of `createClosedRoom` (industrial finish) and of older levels (by name). */
 const LEGACY_WALL_ID = /^(?:wall(?:-|$)|(?:north|south|east|west)$)/;
 
+/** A floor is the slab between two storeys when something can stand under it, this far above the lowest floor. */
+const SLAB_CLEARANCE = 1.5;
+
 /**
- * The solid pieces that stand between a source and the robot: walls, lintels and doors. A railing
- * is drawn as a wall but lets the sound through: it is not one of them.
+ * A slab between two storeys (lot SO-U10): a floor with a storey under it, or a ceiling (the roof
+ * of a room with nothing built on it). The sound of the storey above or below comes through it, or not.
+ */
+export const isSoundSlab = (barrier: Entity) => barrier.structure === 'floor' || barrier.structure === 'ceiling';
+
+/**
+ * The solid pieces that stand between a source and the robot: walls, lintels, doors, and the floors
+ * and ceilings between two storeys (plain slabs, not the ground, a raised floor, a step or a duct). A railing is
+ * drawn as a wall but lets the sound through: it is not one of them.
  */
 export function soundBarriers(entities: Room['entities']) {
+  const bottom = (entity: Entity) => entity.position[1] - entity.size[1] / 2;
+  const floors = entities.filter(entity => entity.solid && entity.structure === 'floor');
+  const ground = Math.min(...floors.map(entity => bottom(entity) + entity.size[1]));
   return entities.filter(entity => entity.solid && entity.form?.shape !== 'stair-rail' && (
     entity.structure === 'wall' || entity.structure === 'lintel' || entity.structure === 'door' ||
     entity.mechanism?.type === 'door' ||
+    (isSoundSlab(entity) && !entity.colliders && entity.size[1] >= 0.05 && entity.size[1] <= 0.5 && bottom(entity) >= ground + SLAB_CLEARANCE) ||
     (entity.structure === undefined && (entity.finish === 'industrial-wall' || LEGACY_WALL_ID.test(entity.id)))
   ));
 }
@@ -55,7 +69,8 @@ function crosses(origin: Point, direction: Point, barrier: Entity) {
 /**
  * The loudness of `source` heard at `listener`: its gain, its reach, then each barrier crossed by
  * the straight path. Computed once per trigger, never per tick. A barrier the source sits in (a
- * button or a speaker set into a wall) does not hide it.
+ * button or a speaker set into a wall) does not hide it. A floor and the ceiling under it count
+ * once, when they lie between the two heights and the path does not go through an opening (a stairwell).
  */
 export function spatialSoundGain(
   source: Entity, listener: Point, barriers: readonly Entity[], isOpen: (door: Entity) => boolean, position = source.position,
@@ -67,8 +82,23 @@ export function spatialSoundGain(
   if (direction.every(value => value === 0)) return gain;
   const wall = source.soundTransmission?.wall ?? DEFAULT_SOUND_TRANSMISSION.wall;
   const openDoor = source.soundTransmission?.openDoor ?? DEFAULT_SOUND_TRANSMISSION.openDoor;
+  const floor = source.soundTransmission?.floor ?? DEFAULT_SOUND_TRANSMISSION.floor;
+  const [low, high] = position[1] < listener[1] ? [position[1], listener[1]] : [listener[1], position[1]];
+  let slabs: number[] | undefined;
   for (const barrier of barriers) {
     if (source.id === barrier.id) continue;
+    if (isSoundSlab(barrier)) {
+      // Standing on a slab, or hung under it, is not being behind it: its middle must be between the two.
+      const level = barrier.position[1];
+      if (level <= low || level >= high || slabs?.some(crossed => Math.abs(crossed - level) < 0.5)) continue;
+      const hit = rayBox(position, direction, barrier.position, barrier.size);
+      if (hit === undefined || hit <= 1e-6) continue;
+      (slabs ??= []).push(level);
+      onBarrier?.(barrier, floor, false);
+      gain *= floor;
+      if (gain === 0) return 0;
+      continue;
+    }
     if (!crosses(position, direction, barrier)) continue;
     const open = barrier.mechanism?.type === 'door' && isOpen(barrier);
     const transmission = open ? openDoor : wall;

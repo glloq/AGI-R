@@ -5,11 +5,13 @@ import { ACTION_SOUNDS, resolvedActionSound, type ActionSound } from '../../audi
 import { soundGainAt } from '../../audio/reach';
 import { DEFAULT_SOUND_TRANSMISSION, soundBarriers, soundPath, spatialSoundGain } from '../../audio/occlusion';
 import { soundBudgetLine } from './budget-line';
-import { planCorner } from './plan-corner';
+import { planCorner, storeyChip } from './plan-corner';
+import { planObjects } from './plan-objects';
 import { reachLayer } from './reach-layer';
 import { soundBudget } from './sound-budget';
 import { ambienceReaction, cuesOf, soundKindOf, soundKinds, soundTuned, usageOf, type SoundKind } from './source-kind';
 import { roomOwners, sourceGroups } from './source-tree';
+import { groundReach, storeyReach } from './storey-reach';
 import { synthControls } from './synth-controls';
 import { MAX_SOUND_REACH, MAX_SOUND_VARY, MIN_SOUND_REACH } from '../../content/sound-cues';
 import { CUES, isVariant, resolveCue, type Cue, type CueAssignment, type SoundKey, type VariantId } from '../../audio/cues';
@@ -23,7 +25,7 @@ import { button, el, field, tabStep } from '../dom';
 import { roomBounds } from '../editor-camera-bar';
 import { KeptPrefs, SOUND_PREFS_KEY } from '../kept-prefs';
 import { soundEnabled } from '../layout';
-import { drawPlan } from '../plan/render';
+import { drawPlan, type PlanObject } from '../plan/render';
 import { icon, type IconName } from '../icons';
 import { fitView, panBy, toGround, toScreen, zoomAt, type PlanView } from '../plan/view';
 import './sound-editor.css';
@@ -162,6 +164,9 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   listenerPin.innerHTML = icon('robot');
   const listenerInfo = el('p', { className: 'sound-source-type', hidden: true, role: 'status' });
   const pins = el('div', { className: 'sound-pins' });
+  // Where a source of another storey stands, when its sound comes through the floor of the one shown.
+  const origins = el('div', { className: 'sound-origins' });
+  let originControls: { entity: Entity; control: HTMLButtonElement }[] = [];
   // Storey and zoom over the plan, bottom right: the plan keeps the height of a title row.
   const corner = planCorner({
     storey: index => {
@@ -297,6 +302,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   const size = () => ({ width: map.clientWidth, height: map.clientHeight });
   let view: PlanView | undefined;
   const geometryByStorey = new Map<number, FloorPlan>();
+  const objectsByStorey = new Map<number, PlanObject[]>();
   let filterKey = '';
   let entries: Entity[] = [];
   let drawnEntries: Entity[] | undefined;
@@ -693,7 +699,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     addPoint('Son continu (boucle)', 'continuous', 'Un son de décor répété dès le démarrage du niveau ; la cadence se règle ensuite dans ses réglages'),
     addPoint('Haut-parleur d’ambiance', 'ambience', 'Un son de décor joué une fois : au démarrage, à l’entrée d’une zone ou sur commande'),
     glyphButton('Point d’écoute', 'robot', () => setPlacement(true, undefined, false, true)));
-  map.append(canvas, triggerArea, zones, reachPreview, speakerZone, listenerPin, pins, speakerPreview, reachReadout, speakerReadout, corner.element);
+  map.append(canvas, triggerArea, zones, reachPreview, speakerZone, listenerPin, origins, pins, speakerPreview, reachReadout, speakerReadout, corner.element);
   // Centre: one row above the plan (types of points on the left, tools on the right), then the plan.
   dock.replaceChildren(
     el('div', { className: 'sound-bar' }, kindBar,
@@ -767,6 +773,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       if (previous?.id !== room.id || nextStorey !== storey) view = undefined;
       paintedView = undefined;
       geometryByStorey.clear();
+      objectsByStorey.clear();
       filterKey = '';
       ringSources = undefined;
       storey = nextStorey;
@@ -898,8 +905,8 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       moveSpeaker.disabled = active?.mechanism?.type !== 'speaker';
       editSource.disabled = !active;
       setReach.disabled = !active || floorOf(room, active) !== storey;
-      const acousticsOpen = acousticSelection === active?.id &&
-        inspector.querySelector<HTMLDetailsElement>('[data-sound-transmission]')?.open;
+      const acousticsOpen = acousticSelection === active?.id
+        ? inspector.querySelector<HTMLDetailsElement>('[data-sound-transmission]')?.open : undefined;
       acousticSelection = active?.id;
       // The control that had the focus keeps it through the redraw an edit causes.
       const focusKey = document.activeElement instanceof HTMLElement && rightPane.contains(document.activeElement)
@@ -980,12 +987,20 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
             ? 'Portée illimitée : entendu partout, selon les murs.'
             : `Inaudible au-delà de ${active.soundReach.toLocaleString('fr-FR')} m, pour tous les sons de cette source.`));
         const transmission = active.soundTransmission ?? DEFAULT_SOUND_TRANSMISSION;
-        const acoustics = el('details', { open: acousticsOpen === true }, el('summary', {}, 'Transmission acoustique'));
+        // The other storeys its sound gets to: the floor setting shows only when one is close enough,
+        // and the settings open by themselves then, until the author folds them.
+        const touched = storeyReach(room.floorPlan, active).filter(item => item.touches);
+        const acoustics = el('details', { open: acousticsOpen ?? touched.length > 0 }, el('summary', {}, 'Transmission acoustique'));
         acoustics.dataset.soundTransmission = '';
-        const saveTransmission = (next: { wall: number; openDoor: number }) => {
-          const usual = next.wall === DEFAULT_SOUND_TRANSMISSION.wall && next.openDoor === DEFAULT_SOUND_TRANSMISSION.openDoor;
-          update({ ...active, soundTransmission: usual ? undefined : next });
+        const floorShare = active.soundTransmission?.floor ?? DEFAULT_SOUND_TRANSMISSION.floor;
+        const saveTransmission = (next: { wall: number; openDoor: number; floor?: number | undefined }) => {
+          const floor = next.floor ?? DEFAULT_SOUND_TRANSMISSION.floor;
+          const usualFloor = floor === DEFAULT_SOUND_TRANSMISSION.floor;
+          const usual = next.wall === DEFAULT_SOUND_TRANSMISSION.wall && next.openDoor === DEFAULT_SOUND_TRANSMISSION.openDoor && usualFloor;
+          update({ ...active, soundTransmission: usual ? undefined
+            : { wall: next.wall, openDoor: next.openDoor, ...(usualFloor ? {} : { floor }) } });
         };
+
         // 20 % through a wall unless the author says otherwise (greg, answer 151); 0 cuts it.
         for (const [key, label] of [['wall', 'Volume transmis par un mur ou une porte fermée (%)'], ['openDoor', 'Volume transmis par une porte ouverte (%)']] as const) {
           const input = el('input', { type: 'number', required: true, min: '0', max: '100', step: '1',
@@ -995,12 +1010,41 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
           };
           acoustics.append(field(label, input));
         }
+        if (touched.length) {
+          const input = keyed(el('input', { type: 'number', required: true, min: '0', max: '100', step: '1',
+            value: String(Math.round(floorShare * 100)) }), 'floor');
+          input.onchange = () => {
+            if (input.reportValidity()) saveTransmission({ ...transmission, floor: input.valueAsNumber / 100 });
+          };
+          acoustics.append(field('Volume transmis par un plancher ou un plafond (%)', input));
+        }
         // What the walls do to it, in words: the same thing the zones of the plan show.
         inspector.append(el('p', { className: 'sound-source-type' }, transmission.wall <= 0
           ? 'Les murs et les portes fermées l’arrêtent : il faut être dans la pièce pour l’entendre.'
           : transmission.wall >= 1
             ? 'Les murs le laissent passer en entier, sans l’assourdir.'
-            : `À travers un mur ou une porte fermée : ${Math.round(transmission.wall * 100)} % du volume, assourdi${active.soundReach === undefined ? '.' : ' (zone en pointillés sur le plan).'}`), acoustics);
+            : `À travers un mur ou une porte fermée : ${Math.round(transmission.wall * 100)} % du volume, assourdi${active.soundReach === undefined ? '.' : ' (zone en pointillés sur le plan).'}`));
+        // Height (lot SO-U10): how far it carries on its own floor, then what it does to the storeys above and below.
+        const metres = (value: number) => value.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+        const height = active.position[1] - (room.floorPlan ? storeyElevation(room.floorPlan, floorOf(room, active)) : room.spawn[1]);
+        if (active.soundReach !== undefined && height > 0.05) {
+          const ground = groundReach(active.soundReach, height);
+          inspector.append(el('p', { className: 'sound-source-type sound-height' }, ground > 0
+            ? `À ${metres(height)} m du sol : au sol, le son porte à ${metres(ground)} m.`
+            : `À ${metres(height)} m du sol : trop haut pour être entendu au sol avec cette portée.`));
+        }
+        for (const item of touched) {
+          const where = item.side === 'above' ? `l’étage du dessus (${item.label})` : `l’étage du dessous (${item.label})`;
+          const slab = item.side === 'above' ? 'plafond' : 'plancher';
+          const share = floorShare <= 0 ? `Le ${slab} l’arrête : rien ne passe à ${where}.`
+            : item.ground <= 0 ? `Atteint le ${slab}, sans porter jusqu’au sol de ${where}.`
+            : floorShare >= 1 ? `Passe le ${slab} en entier, sans être assourdi : entendu à ${where}.`
+            : `Passe le ${slab} : ${Math.round(floorShare * 100)} % du volume, assourdi, à ${where}.`;
+          const line = el('p', { className: 'sound-source-type sound-storey-reach' }, share);
+          line.dataset.soundStorey = String(item.storey);
+          inspector.append(line);
+        }
+        inspector.append(acoustics);
         if (active.mechanism?.type === 'speaker') {
           const mechanism = active.mechanism;
           const purpose = keyed(el('select', {},
@@ -1084,7 +1128,12 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       ctx.save();
-      drawPlan(ctx, viewport, view, geometry, { step: 1 });
+      let objects = objectsByStorey.get(storey);
+      if (!objects) {
+        objects = planObjects(room, floorLevel(room), room.floorPlan && storey + 1 < storeyTotal ? storeyElevation(room.floorPlan, storey + 1) : undefined);
+        objectsByStorey.set(storey, objects);
+      }
+      drawPlan(ctx, viewport, view, geometry, { step: 1, objects });
       ctx.restore();
       painted = frame;
       paintedView = view;
@@ -1115,12 +1164,45 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       ringRoom = room;
       ringDoors = doorsOpen;
       const floor = floorLevel(room);
-      reach.set((nextRingSources ?? (selected ? [selected] : [])).flatMap(entity => {
-        const zone = floorOf(room, entity) === storey ? audibleZone(entity, floor, barriers, isPreviewDoorOpen) : undefined;
-        return zone ? [{ id: entity.id, kind: kindOf(entity), selected: entity.id === selected?.id, zone }] : [];
-      }));
+      // A source of another storey shows here too when its sound comes through the floor (lot SO-U10).
+      const items = (nextRingSources ?? (selected ? [selected] : [])).flatMap(entity => {
+        if (entity.soundReach === undefined) return [];
+        const zone = audibleZone(entity, floor, barriers, isPreviewDoorOpen);
+        const from = floorOf(room, entity);
+        return zone ? [{ entity, id: entity.id, kind: kindOf(entity), selected: entity.id === selected?.id, zone,
+          ...(from === storey ? {} : { from: from > storey ? 'above' as const : 'below' as const }) }] : [];
+      });
+      reach.set(items);
+      originControls = items.filter(item => item.from).map(({ entity, kind, from }) => {
+        const home = floorOf(room, entity);
+        const name = `${entity.label ?? entity.id} · ${storeyLabel(room.floorPlan ?? {}, home)}`;
+        const control = button(`${from === 'above' ? '↑' : '↓'} ${storeyChip(home)}`, () => {
+          storey = home;
+          view = undefined;
+          robot = false;
+          if (editor.selection?.id === entity.id) draw();
+          else editor.select(entity.id);
+        }, `${name} : entendu ici à travers le ${from === 'above' ? 'plafond' : 'plancher'}`);
+        control.dataset.kind = kind;
+        control.dataset.soundOrigin = entity.id;
+        return { entity, control };
+      });
+      origins.replaceChildren(...originControls.map(item => item.control));
+      // The chips of the other storeys where the chosen source is heard.
+      const heard = new Set<number>();
+      if (selected && !robot && room.floorPlan && selected.soundReach !== undefined) {
+        const home = floorOf(room, selected);
+        for (let index = 0; index < storeyTotal; index++) {
+          if (index !== home && audibleZone(selected, storeyElevation(room.floorPlan, index), barriers, isPreviewDoorOpen)) heard.add(index);
+        }
+      }
+      corner.heard(heard, selected ? kindOf(selected) : undefined);
     }
     reach.place(projection, viewport);
+    for (const { entity, control } of originControls) {
+      const [x, y] = toScreen(projection, viewport, entity.position[0], entity.position[2]);
+      Object.assign(control.style, { left: `${x}px`, top: `${y}px` });
+    }
     if (drawnEntries !== entries || pinStorey !== storey) {
       drawnEntries = entries;
       pinStorey = storey;

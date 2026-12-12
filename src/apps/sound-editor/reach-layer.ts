@@ -9,6 +9,8 @@ export interface ReachItem {
   readonly kind: SoundKind;
   readonly selected: boolean;
   readonly zone: AudibleZone;
+  /** The source is on another storey: its sound comes through the floor or the ceiling. */
+  readonly from?: 'above' | 'below';
 }
 
 /**
@@ -28,7 +30,7 @@ export function reachLayer() {
 
   function paths(zone: AudibleZone) {
     return [['sound-reach-muffled', zone.muffled], ['sound-reach-direct', zone.direct]].flatMap(([name, points]) => {
-      if (!points) return [];
+      if (!points?.length) return [];
       const path = document.createElementNS(SVG, 'path');
       path.classList.add(name as string);
       path.setAttribute('d', zonePath(points as readonly number[]));
@@ -51,6 +53,7 @@ export function reachLayer() {
         group.dataset.soundSource = item.id;
         group.toggleAttribute('data-selected', item.selected);
         group.toggleAttribute('data-muffled', !!item.zone.muffled);
+        if (item.from) group.dataset.from = item.from;
         group.append(...paths(item.zone));
         return group;
       }));

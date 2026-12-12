@@ -44,5 +44,15 @@ export function planCorner(actions: PlanCornerActions) {
     show(storey: number) {
       chips.forEach((chip, index) => chip.setAttribute('aria-pressed', String(index === storey)));
     },
+    /** The other storeys where the chosen source is heard, through a floor (lot SO-U10): a dot of its colour on their chips. */
+    heard(storeys: ReadonlySet<number>, kind?: string) {
+      chips.forEach((chip, index) => {
+        const name = chip.getAttribute('aria-label') ?? '';
+        chip.toggleAttribute('data-heard', storeys.has(index));
+        if (storeys.has(index) && kind) chip.dataset.kind = kind;
+        else delete chip.dataset.kind;
+        chip.title = storeys.has(index) ? `${name} · la source choisie s’y entend à travers le plancher` : name;
+      });
+    },
   };
 }
