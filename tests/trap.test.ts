@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { createClosedRoom } from '../src/content/room-builder';
 import { roomSchema } from '../src/content/room-migrations';
 import { createFormPiece, withFormChange } from '../src/content/forms';
-import { TRAP_DEPTH, TRAP_DROP, TRAP_SHAKE, trapClip } from '../src/content/route-clips';
+import { TRAP_AWAY, TRAP_DEPTH, TRAP_DROP, TRAP_SHAKE, trapClip } from '../src/content/route-clips';
 import { familiesOf, registerFamily } from '../src/runtime/families';
 import { AnimationEngine } from '../src/runtime/animation/engine';
 import { World } from '../src/runtime/world';
@@ -30,7 +30,8 @@ describe('pièges (lot P-3)', () => {
     expect(clip.duration).toBeCloseTo(TRAP_SHAKE + TRAP_DROP);
     expect(clip.autoplay).toBe(false);
     const keys = clip.tracks[0]!.type === 'keys' ? clip.tracks[0]!.keys : [];
-    expect(keys.at(-1)!.v).toEqual([0, -TRAP_DEPTH, 0]);
+    expect(keys.at(-1)!.v).toEqual([0, -TRAP_AWAY, 0]);
+    expect(keys.at(-2)!.v).toEqual([0, -TRAP_DEPTH, 0]);
     expect((clip.tracks[1] as { property?: string }).property).toBe('visible');
   });
 
@@ -103,7 +104,7 @@ describe('pièges (lot P-3)', () => {
     run(world, 1);
     expect(at(world)[1]).toBeLessThan(-2);
     const first = trapClip('x', 'appear').tracks[0]!;
-    expect(first.type === 'keys' ? first.keys[0]!.v : undefined).toEqual([0, -TRAP_DEPTH, 0]);
+    expect(first.type === 'keys' ? first.keys[0]!.v : undefined).toEqual([0, -TRAP_AWAY, 0]);
   });
 
   it('chute en mode « déconnexion » : R-01 repart du départ du niveau', () => {
