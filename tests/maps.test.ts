@@ -161,10 +161,12 @@ describe('Complexe, carte crash test (étages, conduits, ZIA, tracés)', () => {
     // Stairs for the humanoid, and a stairwell of the tank (ES-3) on moving belts (ES-5).
     expect(plan.stairs.map(stairs => stairs.steps ?? 'robot')).toEqual(['human', 'switchback']);
     expect(room.entities.some(entity => entity.id.startsWith('plan-stairs'))).toBe(true);
-    // Finished (answers 283-286), but left open on both sides on purpose: each railing or handrail
-    // is a form drawn on its own (not merged with the decor), and the corridor, which sees the
-    // hall, is at its « PC modeste » budget (102 % with them, measured 2026-12-11).
-    expect(room.entities.some(entity => /^plan-stairs-escalier-(rambarde|main-courante|mur)-/.test(entity.id))).toBe(false);
+    // Finished (answers 283-286): walled up on its north side with a handrail there, a railing over
+    // the void on the south side. Each railing or handrail is a form drawn on its own: the corridor,
+    // which sees the hall, keeps under its « PC modeste » budget since it lost a lamp (2026-12-12).
+    expect(room.entities.some(entity => entity.id.startsWith('plan-stairs-escalier-mur-gauche'))).toBe(true);
+    expect(room.entities.some(entity => entity.id === 'plan-stairs-escalier-main-courante-gauche')).toBe(true);
+    expect(room.entities.some(entity => entity.id === 'plan-stairs-escalier-rambarde-droite')).toBe(true);
     expect(storeyFall(plan, plan.portals.find(portal => portal.id === 'chute-reserve')!)).toBeDefined();
     expect(room.entities.some(entity => entity.id === 'plan-fall-chute-reserve')).toBe(true);
     expect(room.entities.some(entity => entity.id === 'plan-portal-monte-zia')).toBe(true);
