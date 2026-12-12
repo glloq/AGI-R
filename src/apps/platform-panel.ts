@@ -284,6 +284,7 @@ const TRAPS: Record<TrapChoice, { label: string; icon: string; title: string }> 
   none: { label: 'Aucun', icon: '<rect x="4" y="9" width="16" height="6"/>', title: 'Une plateforme sûre' },
   collapse: { label: 'S’effondre', icon: '<path d="M3 8h7l-1 3M14 8h7M12 13l-2 7M17 12l1 8"/>', title: 'Tremble puis tombe quand R-01 reste dessus, revient toute seule' },
   signal: { label: 'Sur signal', icon: '<rect x="2" y="13" width="9" height="4" stroke-dasharray="2 2"/><path d="M16 4v6M13 7h6"/>', title: 'Disparaît tant qu’un bouton, un levier ou une plaque est actif, revient sinon' },
+  appear: { label: 'Apparaît', icon: '<rect x="2" y="13" width="9" height="4"/><path d="M6 11V5M3 8l3-3 3 3M16 4v6M13 7h6"/>', title: 'N’est là que tant qu’un bouton, un levier ou une plaque est actif' },
 };
 
 /**
@@ -316,13 +317,13 @@ function trapSection(entity: Entity, update: Update, room: Room | undefined, red
     b.innerHTML = `${svg(TRAPS[kind].icon)}<span>${TRAPS[kind].label}</span>`;
     b.dataset.platformTrapKind = kind;
     b.setAttribute('aria-pressed', String((trap?.kind ?? 'none') === kind));
-    if (kind === 'signal' && !sources.length) {
+    if (kind !== 'none' && kind !== 'collapse' && !sources.length) {
       b.disabled = true;
       b.title = 'Posez d’abord un bouton, un levier ou une plaque dans la salle';
     }
     b.onclick = () => write(current => kind === 'none' ? undefined : {
       kind, after: current?.after ?? 1, back: current?.back ?? 4,
-      ...(kind === 'signal' ? { on: current?.on && sources.some(source => source.entity === current.on) ? current.on : sources[0]!.entity! } : {}),
+      ...(kind !== 'collapse' ? { on: current?.on && sources.some(source => source.entity === current.on) ? current.on : sources[0]!.entity! } : {}),
     });
     return b;
   });
@@ -330,7 +331,7 @@ function trapSection(entity: Entity, update: Update, room: Room | undefined, red
   row.setAttribute('aria-label', 'Piège');
   box.append(row);
   if (!trap) return box;
-  if (trap.kind === 'signal') {
+  if (trap.kind !== 'collapse') {
     const select = el('select', {}, ...sources.map(source => {
       const option = el('option', { value: source.entity! }, source.subject);
       option.selected = source.entity === trap.on;
@@ -356,6 +357,7 @@ function trapSection(entity: Entity, update: Update, room: Room | undefined, red
   }
   box.append(el('p', { className: 'hint' }, trap.kind === 'collapse'
     ? 'R-01 resté dessus : elle tremble 0,4 s puis tombe. Posez un « Trou noir » dessous pour que la chute compte.'
-    : 'Elle tremble puis tombe quand le signal s’allume, et revient quand il s’éteint.'));
+    : trap.kind === 'signal' ? 'Elle tremble puis tombe quand le signal s’allume, et revient quand il s’éteint.'
+      : 'Cachée au départ, elle monte à sa place quand le signal s’allume, et retombe quand il s’éteint.'));
   return box;
 }

@@ -153,6 +153,7 @@ test('piège : la plateforme s’effondre ou tombe sur signal, un trou noir se p
   await expect(trap).toHaveAttribute('data-platform-trap', 'none');
   // No button, lever or plate in this room: « Sur signal » says what to place first.
   await expect(trap.locator('[data-platform-trap-kind="signal"]')).toBeDisabled();
+  await expect(trap.locator('[data-platform-trap-kind="appear"]')).toBeDisabled();
   await trap.locator('[data-platform-trap-kind="collapse"]').click();
   await expect(trap).toHaveAttribute('data-platform-trap', 'collapse');
   await expect(trap.locator('[data-trap="after"]')).toHaveValue('1');
@@ -169,4 +170,8 @@ test('piège : la plateforme s’effondre ou tombe sur signal, un trou noir se p
   await side.locator('[data-equipment-model="pit"]').click();
   await expect(canvas).toHaveAttribute('data-edit-selection', /^pit(-\d+)?$/);
   await expect(side.locator('[data-equipment-item]').last()).toContainText('Trou noir');
+  // P-3b: a checkpoint, where a fall sends R-01 once it went through it.
+  await side.locator('[data-equipment-model="checkpoint"]').click();
+  await expect(canvas).toHaveAttribute('data-edit-selection', /^checkpoint(-\d+)?$/);
+  await expect(side.locator('[data-equipment-item]').last()).toContainText('Point de reprise');
 });
