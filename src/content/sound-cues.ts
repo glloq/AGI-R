@@ -13,6 +13,9 @@ export const ACTION_SOUNDS = {
   'console-ok': 'click',
   'control-error': 'error',
   'answer-error': 'error',
+  /** ZIA (greg, answer 155): a new message of hers, her network found again. */
+  'zia-message': 'chime',
+  'zia-network': 'detect',
 } as const satisfies Record<string, Cue>;
 
 export type ActionSound = keyof typeof ACTION_SOUNDS;

@@ -73,6 +73,8 @@ const actionLabels: Record<ActionSound, string> = {
   'console-ok': 'Commande de console acceptée',
   'control-error': 'Réglage refusé',
   'answer-error': 'Réponse incorrecte',
+  'zia-message': 'Nouveau message de ZIA',
+  'zia-network': 'Réseau de ZIA retrouvé',
 };
 
 function assignmentField(room: Room, label: string, original: Cue, current: CueAssignment | undefined, change: (value: CueAssignment | undefined) => void) {
