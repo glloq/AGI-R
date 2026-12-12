@@ -211,12 +211,21 @@ export function withStairs(plan: FloorPlan, entities: readonly Entity[]): Entity
     // A side walled up to the storey above needs no rail there.
     const walled = flightSides(flight).filter((_, index) => sideModes(stairs, rooms, flight)[index] === 'wall').map(side => side.line);
     const kept = rails.filter((rail, index) => index > 1 || !walled.some(line => Math.abs((alongX ? (index ? rail.z : rail.z + rail.depth) : (index ? rail.x : rail.x + rail.width)) - line) < 1e-6));
-    kept.forEach((rail, index) => all.push({
-      id: `plan-stairs-${stairs.id}-rail-${index + 1}`, label: `Garde-corps · escalier ${stairs.id}`, structure: 'wall', solid: true, castShadow: false,
-      // Panels like the ceilings, without shadow like them: the same batch of the static decor.
-      color: '#7d868c', surface: { material: 'panels', tint: '#7d868c' },
-      position: [round(rail.x + rail.width / 2), y, round(rail.z + rail.depth / 2)], size: [round(rail.width), RAIL.height, round(rail.depth)],
-    } as Entity));
+    // One entity for all of them, a box each (its colliders, drawn box by box): a level counts its
+    // objects (Complexe is at its limit), not the boxes of one.
+    if (kept.length) {
+      const [x0, z0] = [Math.min(...kept.map(rail => rail.x)), Math.min(...kept.map(rail => rail.z))];
+      const [x1, z1] = [Math.max(...kept.map(rail => rail.x + rail.width)), Math.max(...kept.map(rail => rail.z + rail.depth))];
+      const [w, d] = [x1 - x0, z1 - z0];
+      const part = (value: number, from: number, length: number) => round((value - from) / length);
+      all.push({
+        id: `plan-stairs-${stairs.id}-garde-corps`, label: `Garde-corps · escalier ${stairs.id}`, structure: 'wall', solid: true, castShadow: false,
+        // Panels like the ceilings, without shadow like them: the same batch of the static decor.
+        color: '#7d868c', surface: { material: 'panels', tint: '#7d868c' },
+        position: [round(x0 + w / 2), y, round(z0 + d / 2)], size: [round(w), RAIL.height, round(d)],
+        colliders: kept.map(rail => ({ min: [part(rail.x, x0, w), 0, part(rail.z, z0, d)], max: [part(rail.x + rail.width, x0, w), 1, part(rail.z + rail.depth, z0, d)] })),
+      } as Entity);
+    }
   }
   return all;
 }
