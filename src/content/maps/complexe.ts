@@ -582,12 +582,13 @@ export function complexeRoom(): Room {
   // model, « Ouvrir dans Meshs » opens it without asking « Cet objet seul / Tous »).
   const placed = insertPrefab(built, 'weighted-gate', [-3.6, UP, 3.2], turnedPrefab(prefabLibrary['weighted-gate']!));
   const gated = { ...placed, entities: placed.entities.map(entity => entity.id === 'weighted-gate-1-block' ? { ...entity, label: 'Touret à pousser', model: 'cable-reel' as const } : entity) };
-  // Mini-jeux vus de dessus (lots E-7a, E-7b) : trois écrans contre le mur nord de la chaufferie,
-  // loin du trajet de la caisse (Tuyaux, Interrupteurs, Taquin d'est en ouest). Résolu, chacun
-  // allume le voyant vert à sa droite (aucun nouveau matériau : modèle du terminal du sas).
-  // E-7b : Taquin et Interrupteurs sur le même mur, chacun avec son voyant.
-  const piped = [['puzzle-pipes', 11.2], ['puzzle-lights', 9.9], ['puzzle-sliding', 8.6]].reduce(
-    (level, [prefab, x]) => insertPrefab(level, prefab as string, [x as number, 0, -8.5], prefabLibrary[prefab as string]!), gated);
+  // Mini-jeux vus de dessus (lots E-7a, E-7b) : trois écrans contre le mur nord de la petite pièce
+  // verte (Taquin, Interrupteurs, Tuyaux d'ouest en est), par l'arche de l'accueil. Pas dans la
+  // chaufferie : le couloir la voit par sa porte et passait à 111 objets dessinés pour 100
+  // (« PC modeste »). Résolu, chacun allume le voyant vert à sa droite (aucun nouveau matériau :
+  // modèle du terminal du sas).
+  const piped = [['puzzle-sliding', -11.6], ['puzzle-lights', -10.7], ['puzzle-pipes', -9.8]].reduce(
+    (level, [prefab, x]) => insertPrefab(level, prefab as string, [x as number, 0, 0.8], prefabLibrary[prefab as string]!), gated);
   // Lot E-8 (réponse 217) : chaque écran a son nom, et la réussite du Taquin est notée comme un
   // état de la Logique du niveau (« Réussi : Écran Taquin »), lisible par les réactions.
   const names: Record<string, string> = { 'puzzle-pipes-1-screen': 'Écran Tuyaux', 'puzzle-lights-1-screen': 'Écran Interrupteurs', 'puzzle-sliding-1-screen': 'Écran Taquin' };
