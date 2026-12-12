@@ -45,11 +45,6 @@ const classic = new URLSearchParams(location.search).get('boot') === 'classique'
 let boot: NeuralBoot | undefined;
 // The runtime takes the view when the player enters the cube (set once it is loaded).
 let handOver = () => {};
-if (host && !classic) boot = mountNeuralBoot(host, { title: 'Zindustries', ...await bootSettings() }, () => handOver());
-if (!boot) {
-  host?.remove();
-  document.querySelector<HTMLElement>('#boot')!.hidden = false;
-}
 
 /** The engine could not be loaded (network, old browser): the classic screen says so, with « Réessayer ». */
 function failed(error: unknown) {
@@ -64,11 +59,16 @@ function failed(error: unknown) {
   retry.onclick = () => location.reload();
 }
 
-// After the boot's first frame is on screen: the engine's download and parse never hide it.
-new Promise<void>(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)))
-  .then(() => {
-    boot?.step('Chargement du moteur AGI-R', 0.05);
-    return import('./game-runtime');
-  })
-  .then(runtime => runtime.startGame({ base, manifest, boot, onHandOver: take => { handOver = take; } }))
-  .catch(failed);
+async function start() {
+  if (host && !classic) boot = mountNeuralBoot(host, { title: 'Zindustries', ...await bootSettings() }, () => handOver());
+  if (!boot) {
+    host?.remove();
+    document.querySelector<HTMLElement>('#boot')!.hidden = false;
+  }
+  // After the boot's first frame is on screen: the engine's download and parse never hide it.
+  await new Promise<void>(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
+  boot?.step('Chargement du moteur AGI-R', 0.05);
+  const runtime = await import('./game-runtime');
+  await runtime.startGame({ base, manifest, boot, onHandOver: take => { handOver = take; } });
+}
+start().catch(failed);
