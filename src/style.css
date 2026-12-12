@@ -1500,7 +1500,24 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 @keyframes player-glitch-roll { to { background-position: 0 0, 0 300%; } }
 @media (prefers-reduced-motion: reduce) { .player-glitch, .player-charge[data-state="critical"] { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .player-charge-gauge > b { animation: none !important; transition: none; } }
-.studio-shell[data-mode="edit"] .stage > :is(.player-charge, .player-glitch) { display: none !important; }
+/* Game over (greg, 2026-12-12): black over the dying view, the same rolling bars, a short text and a big button. */
+.player-over { position: absolute; inset: 0; z-index: 6; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; background: #000;
+  color: #ff5a4f; font: 700 1rem ui-monospace, monospace; text-align: center; animation: player-over-in 1.4s ease-in both; }
+.player-over[hidden] { display: none; }
+.player-over::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .5;
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .6) 0 3px, transparent 3px 9px), linear-gradient(transparent 40%, rgba(255, 90, 79, .12) 50%, transparent 60%);
+  background-size: 100% 100%, 100% 300%; animation: player-glitch-roll 1.6s linear infinite; }
+.player-over-title { position: relative; font-size: clamp(2rem, 7vw, 4.4rem); letter-spacing: .12em; text-shadow: 0 0 10px rgba(255, 90, 79, .6); animation: player-over-flicker 2.4s steps(1) infinite; }
+.player-over-title::after { content: attr(data-text); position: absolute; inset: 0; color: #7df9ff; opacity: .35; transform: translateX(3px); clip-path: inset(55% 0 20% 0); }
+.player-over-line { position: relative; color: #c9d8d4; letter-spacing: .08em; text-transform: uppercase; opacity: .85; }
+.player-over-go { position: relative; margin-top: 18px; padding: 16px 34px; border: 2px solid #7dff6a; border-radius: 10px; background: rgba(125, 255, 106, .12); color: #7dff6a;
+  font: 700 clamp(1.1rem, 2.6vw, 1.6rem) ui-monospace, monospace; letter-spacing: .1em; cursor: pointer; box-shadow: 0 0 18px rgba(125, 255, 106, .25); animation: player-over-go 1.4s 1s both; }
+.player-over-go:is(:hover, :focus-visible) { background: #7dff6a; color: #031006; outline: none; }
+@keyframes player-over-in { 0% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes player-over-go { from { opacity: 0; transform: translateY(8px); } }
+@keyframes player-over-flicker { 0%, 100% { opacity: 1; } 7% { opacity: .35; } 9% { opacity: 1; } 52% { opacity: .7; transform: translateX(-2px); } 54% { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .player-over, .player-over::before, .player-over-title, .player-over-go { animation: none; } }
+.studio-shell[data-mode="edit"] .stage > :is(.player-charge, .player-glitch, .player-over) { display: none !important; }
 .studio-shell[data-mode="edit"] .stage > canvas { filter: none !important; }
 /* The robot's commands (HJ-2): three short columns, only what R-01 has here; greyed: not yet usable. */
 .commands-help { width: min(860px, 94vw); }

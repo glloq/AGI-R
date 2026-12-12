@@ -370,8 +370,9 @@ export function complexeRoom(): Room {
     // North of the stairs, by the corridor door: the way to the switch stays straight.
     spawn: [-2, 0, -1.2],
     // A battery to see the HUD's button and the cost of the lamp's boost (HJ-1, HJ-2): ample for
-    // the whole tour (≈ 20 min of lamp at 4 m; a 10 s boost takes 6 %).
-    battery: { capacity: 100, perMetre: 0.3, perRadian: 0.05, lampPerSecond: 0.1, perAction: 0.5, idlePerSecond: 0 },
+    // the whole tour, tripled with the new default (greg, 2026-12-12: ≈ 1 h of lamp at 4 m, a 10 s
+    // boost takes 2 %, half of it folded in tank compact). Game over: « Charge au départ » 3 %.
+    battery: { capacity: 300, perMetre: 0.3, perRadian: 0.05, lampPerSecond: 0.1, perAction: 0.5, idlePerSecond: 0 },
     settings: {
       // Jump from the start: the blocks of ZIA's room (lot P-1).
       capabilities: { lamp: 'start', jump: 'start', camera: 'off', projector: 'off', gripper: 'off' },
