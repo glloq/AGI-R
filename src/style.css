@@ -878,17 +878,18 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 /* « Plan » (docs/24): two modes in the header, the pen's opening bar, the plan with a context bar
    next to the selection, and the plan settings in the footer. */
 .floor-plan { width: min(1440px, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); padding: 10px 14px; overflow: hidden; }
-.floor-plan-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; }
+.floor-plan-head { display: flex; align-items: center; gap: 6px 10px; margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid #2c3f4a; }
 .floor-plan-head-tools { display: inline-flex; gap: 4px; margin-left: auto; }
 .floor-plan-head-tools [aria-pressed='true'] { background: #d7a464; border-color: #d7a464; color: #10181d; }
 .floor-plan-head h2 { margin: 0 8px 0 0; font-size: 1.05rem; }
 /* Name of the room at the top left, as a title (greg 2026-12-10); storeys at the bottom left. */
-.floor-plan-name input { font-size: 1.05rem; font-weight: 700; background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 4px 8px; min-width: 16ch; color: inherit; }
+.floor-plan-name { flex: 0 1 15ch; min-width: 8ch; }
+.floor-plan-name input { width: 100%; font-size: .9rem; font-weight: 700; background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 4px 6px; color: inherit; text-overflow: ellipsis; }
 .floor-plan-name input:hover, .floor-plan-name input:focus { border-color: #2c3f4a; background: #0d1418; }
-.floor-plan-modes { display: inline-flex; gap: 12px; align-items: flex-end; }
-.floor-plan-group { display: inline-flex; flex-direction: column; gap: 3px; }
+.floor-plan-modes { display: inline-flex; flex: 1 1 auto; min-width: 0; gap: 6px; align-items: center; }
+.floor-plan-group { display: inline-flex; }
+.floor-plan-group + .floor-plan-group { padding-left: 6px; border-left: 1px solid #2c3f4a; }
 .floor-plan-group-tools { display: inline-flex; gap: 4px; }
-.floor-plan-group-label { font-size: .66rem; text-transform: uppercase; letter-spacing: .06em; opacity: .6; }
 .floor-plan-modes [aria-pressed='true'], .floor-plan-penbar [aria-pressed='true'], .floor-plan-panels [aria-pressed='true'] { background: #d7a464; border-color: #d7a464; color: #10181d; font-weight: 700; }
 .floor-plan-head [data-plan-close] { font-size: 1.2rem; }
 .floor-plan-penbar { display: flex; flex-direction: column; gap: 8px; font-size: .8rem; }
@@ -948,21 +949,21 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .floor-plan-stage { position: relative; flex: 1 1 auto; min-width: 0; }
 .floor-plan-presets { display: inline-flex; flex-wrap: wrap; gap: 3px; }
 .floor-plan-presets button { padding: 3px 9px; font-size: .78rem; }
-.floor-plan-tools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 14px; margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid #2c3f4a; }
-.floor-plan-modes button, .floor-plan-panels button { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; min-width: 64px; padding: 6px 6px 5px; font-size: .74rem; border-radius: 8px; }
-.floor-plan-modes svg, .floor-plan-panels svg { width: 20px; height: 20px; }
-.floor-plan-storeys { display: inline-flex; align-items: stretch; border: 1px solid #2c3f4a; border-radius: 8px; overflow: hidden; }
-.floor-plan-storeys button { padding: 6px 12px; font-size: .82rem; border: 0; border-right: 1px solid #2c3f4a; border-radius: 0; }
+.floor-plan-modes button, .floor-plan-panels button { display: inline-flex; align-items: center; gap: 5px; padding: 5px 8px; font-size: .78rem; border-radius: 7px; }
+.floor-plan-modes svg, .floor-plan-panels svg { width: 18px; height: 18px; }
+.floor-plan-storeys { display: inline-flex; align-items: stretch; border: 1px solid #2c3f4a; border-radius: 8px; overflow: hidden; background: rgba(13, 20, 24, .88); }
+.floor-plan-storeys button { min-width: 38px; padding: 5px 8px; font-size: .78rem; font-weight: 700; border: 0; border-right: 1px solid #2c3f4a; border-radius: 0; }
+.floor-plan-storeys .floor-plan-storey-empty:not([aria-pressed='true']) { opacity: .45; font-weight: 400; }
 .floor-plan-storeys button:last-child { border-right: 0; }
-.floor-plan-storeys [data-plan-storey-add] { color: #f2c68f; font-weight: 700; }
+.floor-plan-storeys [data-plan-storey-add] { color: #9aa7ae; font-style: italic; }
 .floor-plan-storeys [data-plan-storey-remove] { color: #e8a093; }
 .floor-plan-storeys [aria-pressed='true'] { background: #5f8fa8; border-color: #5f8fa8; color: #0d1418; font-weight: 700; }
 /* Narrow windows: the panels show their icons only (their names stay in the tooltip). */
-@media (max-width: 1100px) { .floor-plan-modes button span, .floor-plan-panels button span { display: none; } .floor-plan-modes button, .floor-plan-panels button { min-width: 40px; } }
+@media (max-width: 1080px) { .floor-plan-modes button span, .floor-plan-panels button span, .floor-plan-level-button span { display: none; } }
 .floor-plan-options { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
 .floor-plan-options[hidden] { display: none; }
 .floor-plan-body { display: grid; grid-template-columns: 18.5rem minmax(0, 1fr); gap: 10px; align-items: stretch; }
-.floor-plan-side { display: flex; flex-direction: column; gap: 14px; max-height: clamp(260px, calc(100vh - 240px), 740px); overflow: auto; padding: 12px; border: 1px solid #2c3f4a; border-radius: 8px; background: #121c22; font-size: .82rem; }
+.floor-plan-side { display: flex; flex-direction: column; gap: 14px; max-height: clamp(260px, calc(100vh - 170px), 820px); overflow: auto; padding: 12px; border: 1px solid #2c3f4a; border-radius: 8px; background: #121c22; font-size: .82rem; }
 .floor-plan-side > section:not([hidden]) ~ section:not([hidden]) { padding-top: 12px; border-top: 1px solid #2c3f4a; }
 .floor-plan-side h3[data-plan-tool-title] { display: flex; align-items: center; gap: 8px; }
 .floor-plan-field-group { display: flex; flex-direction: column; gap: 6px; }
@@ -1005,7 +1006,7 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .floor-plan-row { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0; }
 .floor-plan-row button { font-size: .76rem; padding: 3px 7px; }
 /* The plan takes the height left by the header, the pen bar and the footer (no scrolling). */
-.floor-plan canvas { width: 100%; height: clamp(260px, calc(100vh - 240px), 740px); border: 1px solid #2c3f4a; border-radius: 6px; touch-action: none; cursor: crosshair; display: block; }
+.floor-plan canvas { width: 100%; height: clamp(260px, calc(100vh - 170px), 820px); border: 1px solid #2c3f4a; border-radius: 6px; touch-action: none; cursor: crosshair; display: block; }
 .floor-plan canvas[data-plan-tool='hand'] { cursor: grab; }
 .floor-plan-context { display: flex; flex-direction: column; align-items: stretch; gap: 8px; font-size: .82rem; }
 .floor-plan-context > span:first-child { font-weight: 700; font-size: .95rem; }
@@ -1019,7 +1020,12 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .floor-plan-more label { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
 .floor-plan-more label > .level-palette-swatches { flex-basis: 100%; }
 .floor-plan-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 6px; font-size: .82rem; }
-.floor-plan-actions { margin-left: auto; display: inline-flex; gap: 6px; }
+.floor-plan-actions { display: inline-flex; gap: 6px; }
+.floor-plan-actions button { white-space: nowrap; }
+.floor-plan-foot > output { flex: 1 1 0; min-width: 0; }
+.floor-plan-layers { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; padding: 4px 10px; border: 1px solid #2c3f4a; border-radius: 8px; }
+.floor-plan-layers label { display: inline-flex; align-items: center; gap: 4px; margin: 0; }
+.floor-plan-foot > .floor-plan-actions { flex: 1 1 0; justify-content: flex-end; }
 /* Messages over the top of the plan: they never move it (a click lands where it is aimed). */
 .floor-plan-problems { position: absolute; z-index: 1; top: 6px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 24px); margin: 0;
   padding: 0; list-style: none; color: #ffd4cf; font-size: .82rem; pointer-events: none; }
@@ -1559,14 +1565,17 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 /* Rangement du modal (réponses 170 à 178) : « Niveau » dans l'en-tête, la vue en bas à droite, sous le plan (elle ne couvre rien). */
 .floor-plan-level-button { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; font-size: .8rem; }
 .floor-plan-level-button svg { width: 16px; height: 16px; }
-.floor-plan-view { display: flex; margin-left: auto; align-items: center; gap: 4px; padding: 4px 6px; border: 1px solid #2c3f4a; border-radius: 8px; background: rgba(13, 20, 24, .88); font-size: .76rem; }
+.floor-plan-view { display: flex; align-items: center; gap: 4px; padding: 4px 6px; border: 1px solid #2c3f4a; border-radius: 8px; background: rgba(13, 20, 24, .88); font-size: .76rem; }
 .floor-plan-view label { display: inline-flex; align-items: center; gap: 4px; margin: 0 4px 0 0; }
 .floor-plan-view svg { width: 16px; height: 16px; }
 .floor-plan-lampbar .hint { display: block; margin: 0; color: var(--muted); font-size: .75rem; }
 .floor-plan-ambient-link { display: flex; flex-direction: column; gap: 5px; padding-top: 8px; border-top: 1px solid #2c3f4a; color: #b5c3cb; font-size: .76rem; }
 .floor-plan-link { text-align: left; font-size: .78rem; }
 .floor-plan-context [aria-pressed='true'] { background: #d7a464; border-color: #d7a464; color: #10181d; }
-.floor-plan-view + .floor-plan-actions { margin-left: 0; padding-left: 10px; border-left: 1px solid #2c3f4a; }
+.floor-plan-view input[type='range'] { width: 110px; }
+.floor-plan-corner { position: absolute; right: 8px; bottom: 8px; display: flex; align-items: center; gap: 6px; }
+.floor-plan .floor-plan-grid { flex-direction: row; position: absolute; top: 8px; right: 8px; display: inline-flex; align-items: center; gap: 4px; margin: 0; padding: 3px 6px; border: 1px solid #2c3f4a; border-radius: 8px; background: rgba(13, 20, 24, .88); font-size: .76rem; }
+.floor-plan-grid select { padding: 2px 4px; font-size: .76rem; }
 
 /* « Outils » tab of the left panel (lot OU-1): named tiles by group, then the tool's panel. */
 .tools-tab [hidden] { display: none !important; }

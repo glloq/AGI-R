@@ -1,6 +1,5 @@
 import { OPENING_DEFAULTS, PILLAR_LOOKS, ROOM_THEMES, THEME_LIGHTS, type OpeningKind, type PillarShape, type RoomTheme } from '../content/floor-plan-data';
 import { PLAN_PRESET_LIST } from '../content/floor-plan-preset-list';
-import { DUCT_ELEVATIONS, DUCT_HEIGHTS, DUCT_LOOKS, type DuctLook } from '../content/floor-plan-ducts';
 import { icon } from './icons';
 
 /**
@@ -9,26 +8,22 @@ import { icon } from './icons';
  * is first needed (docs/32 § 9, N2).
  */
 /** Tools of the plan: the hand modifies, the others create one kind of thing each. */
-export type Tool = 'hand' | 'rect' | 'walls' | 'pillar' | 'door' | 'duct' | 'stairs' | 'lamp';
+export type Tool = 'hand' | 'rect' | 'walls' | 'pillar' | 'door' | 'stairs' | 'lamp';
 /** Panels of the left column: the styles of the rooms, the settings of the level (the gear). */
 export type Panel = 'styles' | 'settings';
 
 export const KINDS = Object.keys(OPENING_DEFAULTS) as OpeningKind[];
 export const themeOptions = Object.entries(ROOM_THEMES).map(([id, info]) => `<option value="${id}">${info.label}</option>`).join('');
-const ductHeightOptions = DUCT_HEIGHTS.map(value => `<option value="${Math.round(value * 100)}"></option>`).join('');
-const ductLookOptions = (Object.keys(DUCT_LOOKS) as DuctLook[]).map(id => `<option value="${id}">${DUCT_LOOKS[id].label}</option>`).join('');
-const elevationOptions = DUCT_ELEVATIONS.map(value => `<option value="${value}">${value ? `${Math.round(value * 100)} cm` : 'au sol'}</option>`).join('');
 export const pillarShapeOptions = (Object.keys(PILLAR_LOOKS) as PillarShape[]).map(id => `<option value="${id}">${PILLAR_LOOKS[id].label}</option>`).join('');
 export const kindOptions = KINDS.map(id => `<option value="${id}">${OPENING_DEFAULTS[id].label}</option>`).join('');
 
 /** What each tool does, shown on its button and in the hint line. */
 export const TOOLS: Record<Tool, { label: string; key: string; icon: Parameters<typeof icon>[0]; help: string }> = {
-  hand: { label: 'Main', key: 'V', icon: 'hand', help: 'Choisir, glisser une pièce, un mur, une ouverture, un pilier, un conduit ou la pointe d’une flèche de téléportation ; Suppr pour supprimer.' },
+  hand: { label: 'Main', key: 'V', icon: 'hand', help: 'Choisir, glisser une pièce, un mur, une ouverture, un pilier ; Suppr pour supprimer. Un conduit se choisit pour l’ouvrir dans la vue 3D (Outils › Conduits).' },
   rect: { label: 'Pièce rectangle', key: 'R', icon: 'roomRect', help: 'Glisser dans le vide : une pièce ; depuis un mur : collée à lui ; de l’intérieur vers l’extérieur : l’agrandir ; de l’extérieur vers l’intérieur : l’entailler.' },
   walls: { label: 'Murs', key: 'M', icon: 'walls', help: 'Clic dans le vide puis à chaque angle : une pièce de toute forme (le premier point ou Entrée la ferme). Clic dans une pièce puis à chaque angle : un mur intérieur (Entrée le valide). D’un mur à l’autre d’une pièce : une cloison qui la divise.' },
   pillar: { label: 'Pilier', key: 'I', icon: 'pillar', help: 'Clic dans une pièce : un pilier du sol au plafond, de la forme choisie, à distance des murs.' },
   door: { label: 'Portes et ouvertures', key: 'O', icon: 'door', help: 'Clic sur un mur : une ouverture du type choisi ; glisser le long du mur : aussi large que le geste. Sur un mur extérieur : une porte (ou une chatière pour le passage bas), fermée tant qu’aucune pièce n’est derrière.' },
-  duct: { label: 'Conduits', key: 'D', icon: 'duct', help: 'Une téléportation se pose depuis la fiche du conduit. Clic dans une pièce puis à chaque angle (dehors aussi) : un conduit de ventilation de 60 cm de large ; Entrée le valide. Il perce tout seul les murs qu’il traverse ; un bout posé sur un mur s’y arrête : depuis la pièce, on ne voit que sa bouche encadrée (une trappe au bout la ferme sur un signal). Commencé ou fini sur un autre conduit : un embranchement. À 34 cm, trop bas pour R-01 debout : le joueur le replie (M) pour entrer ; dedans, la vue passe par ses yeux.' },
   stairs: { label: 'Escalier', key: 'E', icon: 'up', help: 'Clic dans une pièce d’un étage qui en a un au-dessus : un escalier jusqu’au sol de l’étage du dessus, dans le sens de la plus grande longueur de la pièce ; l’étage du dessus est ouvert au-dessus de lui, avec un garde-corps. Clic sur un escalier : un quart de tour. Main puis Suppr : le retirer.' },
   lamp: { label: 'Lumière', key: 'L', icon: 'bulb', help: 'Lampes, ombres et pièces éclairées. Clic dans une pièce : une lampe au plafond, du modèle choisi en image ; clic sur une lampe : la choisir, la glisser ; Suppr la retire. Les lampes générées d’une pièce deviennent les siennes dès qu’on en change une.' },
 };
@@ -36,7 +31,7 @@ export const TOOLS: Record<Tool, { label: string; key: string; icon: Parameters<
 export const TOOL_GROUPS: readonly { readonly label?: string; readonly tools: readonly Tool[] }[] = [
   { tools: ['hand'] },
   { label: 'Structure', tools: ['rect', 'walls', 'pillar', 'stairs'] },
-  { label: 'Passages', tools: ['door', 'duct'] },
+  { label: 'Passages', tools: ['door'] },
   { label: 'Ambiance', tools: ['lamp'] },
 ];
 /** Shorter names on the buttons, the group saying the rest (their full name stays their accessible name). */
@@ -54,11 +49,26 @@ const SWATCH: Record<string, string> = {
   painted: '#c8d0c0', 'tread-plate': '#9aa3a8', panels: '#a0a8ac', concrete: '#8a9399', brick: '#a5573f',
 };
 export const swatch = (finish: { material: string; tint?: string }) => finish.tint ?? SWATCH[finish.material] ?? '#9aa0a4';
+/**
+ * What the plan can show besides its structure (greg 2026-12-12) : ducts (edited in the 3D view),
+ * the level's pipes, cables and floor markings, and its objects as their footprint.
+ */
+export type Layer = 'ducts' | 'pipes' | 'cables' | 'markings' | 'objects';
+export const LAYERS: readonly { readonly id: Layer; readonly label: string; readonly help: string }[] = [
+  { id: 'ducts', label: 'Conduits', help: 'Les conduits de ventilation ; ils se modifient dans la vue 3D (Outils › Conduits)' },
+  { id: 'pipes', label: 'Tuyaux', help: 'Les tuyaux posés dans Construire, vus de dessus (en pointillé : en hauteur)' },
+  { id: 'cables', label: 'Câbles', help: 'Les câbles posés dans Construire, vus de dessus (en pointillé : en hauteur)' },
+  { id: 'markings', label: 'Marquage au sol', help: 'Les bandes et flèches peintes au sol' },
+  { id: 'objects', label: 'Objets', help: 'Les objets posés dans la salle, chacun par son emprise au sol' },
+];
 export const LIGHT_STYLES = { ceiling: 'plafonniers', bulb: 'ampoules', strip: 'réglettes' } as const;
 export const floorPlanMarkup = `
   <dialog class="studio-modal floor-plan" data-floor-plan aria-label="Plan d’étage">
     <header class="floor-plan-head">
       <label class="floor-plan-name" title="Nom de la salle (son titre dans le Lab et le jeu)"><span class="visually-hidden">Nom</span><input data-plan-title maxlength="60" value="Plan d’étage" aria-label="Nom de la salle"></label>
+      <div class="floor-plan-modes" role="toolbar" aria-label="Outils du plan">
+        ${TOOL_GROUPS.map(group => `<div class="floor-plan-group" role="group" aria-label="${group.label ?? 'Choisir'}" title="${group.label ?? 'Choisir'}"><div class="floor-plan-group-tools">${group.tools.map(toolButton).join('')}${group.label === 'Ambiance' ? stylesButton : ''}</div></div>`).join('')}
+      </div>
       <span class="floor-plan-head-tools">
         <button type="button" class="icon-button has-icon" data-plan-undo aria-label="Annuler" title="Annuler (Ctrl+Z)">${icon('undo')}</button>
         <button type="button" class="icon-button has-icon" data-plan-redo aria-label="Rétablir" title="Rétablir (Ctrl+Y)">${icon('redo')}</button>
@@ -66,11 +76,6 @@ export const floorPlanMarkup = `
         <button type="button" class="icon-button" data-plan-close aria-label="Fermer le plan" title="Fermer">×</button>
       </span>
     </header>
-    <div class="floor-plan-tools">
-      <div class="floor-plan-modes" role="toolbar" aria-label="Outils du plan">
-        ${TOOL_GROUPS.map(group => `<div class="floor-plan-group" role="group" aria-label="${group.label ?? 'Choisir'}"><span class="floor-plan-group-label" aria-hidden="true">${group.label ?? 'Choisir'}</span><div class="floor-plan-group-tools">${group.tools.map(toolButton).join('')}${group.label === 'Ambiance' ? stylesButton : ''}</div></div>`).join('')}
-      </div>
-    </div>
     <div class="floor-plan-body">
       <aside class="floor-plan-side" data-plan-side aria-label="Réglages">
         <section data-plan-side-panel="styles" hidden aria-label="Styles">
@@ -114,15 +119,6 @@ export const floorPlanMarkup = `
             <span class="hint">Le profil allume au plus 1 à 5 lumières à la fois : celles de la pièce du robot, puis les plus proches.</span>
             <span class="floor-plan-ambient-link">Lumière ambiante de tout le niveau : dans l’arborescence, ligne « Lumière globale » (icône soleil). <button type="button" data-plan-ambient-open title="Ferme le plan et ouvre la lumière ambiante du niveau">Régler la lumière ambiante</button></span>
           </span>
-          <span class="floor-plan-options" data-plan-ductbar role="group" aria-label="Conduit">
-            <label class="floor-plan-inline" title="Une trappe fermée au premier point du conduit, qui s’ouvre sur un signal (à câbler dans Automatiser)"><input type="checkbox" data-plan-duct-hatch="0"> Trappe au départ</label>
-            <label class="floor-plan-inline" title="Une trappe fermée au dernier point du conduit, qui s’ouvre sur un signal"><input type="checkbox" data-plan-duct-hatch="1"> Trappe à l’arrivée</label>
-            <label class="floor-plan-inline" title="Hauteur intérieure, de 23 cm à 1,5 m : sous 30 cm R-01 n’entre pas ; jusqu’à 45 cm il se replie (M) ; au-delà il passe debout">Hauteur <input type="number" data-plan-duct-height min="23" max="150" step="1" value="34" list="plan-duct-heights"> cm</label>
-            <datalist id="plan-duct-heights">${ductHeightOptions}</datalist>
-            <label class="floor-plan-inline" title="Habillage métallique du conduit (les deux conduits d’une téléportation ont le même)">Habillage <select data-plan-duct-look>${ductLookOptions}</select></label>
-            <label class="floor-plan-inline" title="Réglettes au plafond du conduit, une par tronçon"><input type="checkbox" data-plan-duct-light checked> Lumière</label>
-            <label class="floor-plan-inline" title="Hauteur de pose : au sol, ou sur un socle jusqu’à 1 m, avec une rampe (jusqu’à 30 cm) ou des marches à chaque bouche">Posé à <select data-plan-duct-elevation>${elevationOptions}</select></label>
-          </span>
           <span class="floor-plan-options" data-plan-pillarbar>
             <label class="floor-plan-inline">Forme <select data-plan-pillar-shape>${pillarShapeOptions}</select></label>
             <label class="floor-plan-inline">Côté du pilier (m) <input data-plan-pillar-size type="number" min="0.1" max="2" step="0.05" value="0.3"></label>
@@ -134,17 +130,22 @@ export const floorPlanMarkup = `
       <div class="floor-plan-stage" data-plan-stage>
         <ul class="floor-plan-problems" data-plan-problems role="status"></ul>
         <canvas data-plan-canvas width="960" height="540" tabindex="0" aria-label="Plan d’étage : un outil pour créer, la main pour modifier ; molette pour zoomer, clic droit pour déplacer la vue"></canvas>
+        <label class="floor-plan-grid" title="Pas de la grille où se posent les points"><span>Grille</span><select data-plan-grid aria-label="Grille"><option value="0.5">50 cm</option><option value="0.25">25 cm</option><option value="1">1 m</option><option value="0.1">10 cm</option></select></label>
+        <div class="floor-plan-corner">
+          <div class="floor-plan-storeys" role="group" aria-label="Étages" data-plan-storeys></div>
+          <div class="floor-plan-view" role="group" aria-label="Vue du plan">
+            <button type="button" class="icon-button has-icon" data-plan-zoom="out" aria-label="Dézoomer" title="Dézoomer (molette)">${icon('zoomOut')}</button>
+            <input type="range" data-plan-zoom-level min="0" max="100" step="1" aria-label="Zoom" title="Zoom (molette)">
+            <button type="button" class="icon-button has-icon" data-plan-zoom="in" aria-label="Zoomer" title="Zoomer (molette)">${icon('zoomIn')}</button>
+            <button type="button" class="icon-button has-icon" data-plan-fit aria-label="Tout voir" title="Tout voir (F)">${icon('fit')}</button>
+          </div>
+        </div>
       </div>
     </div>
     <footer class="floor-plan-foot">
-      <div class="floor-plan-storeys" role="group" aria-label="Étages" data-plan-storeys></div>
       <output data-plan-summary></output>
-      <div class="floor-plan-view" role="group" aria-label="Vue du plan">
-        <label class="floor-plan-ducts-shown" title="Montrer les conduits sur le plan ; masqués, ils se règlent dans la vue 3D (Outils › Conduits)"><input type="checkbox" data-plan-show-ducts checked> Conduits</label>
-        <label title="Pas de la grille où se posent les points">Grille <select data-plan-grid><option value="0.5">50 cm</option><option value="0.25">25 cm</option><option value="1">1 m</option><option value="0.1">10 cm</option></select></label>
-        <button type="button" class="icon-button has-icon" data-plan-zoom="out" aria-label="Dézoomer" title="Dézoomer (molette)">${icon('zoomOut')}</button>
-        <button type="button" class="icon-button has-icon" data-plan-zoom="in" aria-label="Zoomer" title="Zoomer (molette)">${icon('zoomIn')}</button>
-        <button type="button" class="icon-button has-icon" data-plan-fit aria-label="Tout voir" title="Tout voir (F)">${icon('fit')}</button>
+      <div class="floor-plan-layers" role="group" aria-label="Montrer sur le plan">
+        ${LAYERS.map(layer => `<label title="${layer.help}"><input type="checkbox" data-plan-show="${layer.id}"${layer.id === 'ducts' ? ' data-plan-show-ducts' : ''} checked> ${layer.label}</label>`).join('')}
       </div>
       <span class="floor-plan-actions">
         <button type="button" data-plan-create>Créer la salle</button>
