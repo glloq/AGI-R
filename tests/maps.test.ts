@@ -510,6 +510,15 @@ describe('Complexe, carte crash test : l’atelier Sons (SO-7, docs/76)', () => 
     expect(redrawn.entities.find(entity => entity.id === 'plan-door-porte-sas')!.soundCues).toEqual(door.soundCues);
   });
 
+  it('le sas montre le moteur SO-V5 : souffle tenu en passe-bande, balayage régulier, variation à chaque ouverture', () => {
+    const recipe = complexeRoom().settings!.soundLibrary!['son-sas-hydraulique']!.recipe;
+    expect(recipe.vary).toEqual({ pitch: 1, gain: 2 });
+    expect(recipe.layers?.map(layer => layer.decay)).toEqual(['hold', 'linear', undefined]);
+    expect(recipe.layers?.[0]).toMatchObject({ filter: 'bandpass', q: 3 });
+    const level = gameLevel(complexeRoom()).room;
+    expect(level.settings?.soundLibrary?.['son-sas-hydraulique']?.recipe).toEqual(recipe);
+  });
+
   it('joué : la ventilation de la salle de ZIA sonne au départ puis toutes les 10 s, sans sous-titre ; à 20 % derrière son mur, plus du tout de loin', () => {
     const world = new World(complexeRoom());
     let rings = 0;

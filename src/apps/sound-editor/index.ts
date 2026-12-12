@@ -4,7 +4,7 @@ import { ACTION_SOUNDS, resolvedActionSound, type ActionSound } from '../../audi
 import { soundGainAt } from '../../audio/reach';
 import { DEFAULT_SOUND_TRANSMISSION, soundBarriers, spatialSoundGain } from '../../audio/occlusion';
 import { synthControls } from './synth-controls';
-import { MAX_SOUND_REACH, MIN_SOUND_REACH } from '../../content/sound-cues';
+import { MAX_SOUND_REACH, MAX_SOUND_VARY, MIN_SOUND_REACH } from '../../content/sound-cues';
 import { audioCost, MAX_AUDIO_SETTINGS_KIB } from '../../content/resources/audio-cost';
 import { designBudget, designProfileOf } from '../../content/resources/budgets';
 import { formatValue } from '../../content/resources/metrics';
@@ -373,6 +373,14 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     const speedSlider = el('input', { type: 'range', min: '50', max: '200', value: String((current.speed ?? 1) * 100), ariaLabel: 'Vitesse du son' });
     const speedValue = el('span', { className: 'sound-control-value' });
     const exactGain = el('input', { type: 'number', required: true, min: '0', max: '100', step: 'any', value: String(current.gain * 100) });
+    // Random swing at each play (SO-V5): empty or 0 = the same sound every time.
+    const varyPitch = el('input', { type: 'number', min: '0', max: String(MAX_SOUND_VARY.pitch), step: '0.1', placeholder: '0', value: current.vary?.pitch ? String(current.vary.pitch) : '' });
+    const varyGain = el('input', { type: 'number', min: '0', max: String(MAX_SOUND_VARY.gain), step: '0.5', placeholder: '0', value: current.vary?.gain ? String(current.vary.gain) : '' });
+    const vary = () => {
+      const pitchSwing = varyPitch.value === '' ? 0 : varyPitch.valueAsNumber;
+      const gainSwing = varyGain.value === '' ? 0 : varyGain.valueAsNumber;
+      return pitchSwing || gainSwing ? { ...(pitchSwing ? { pitch: pitchSwing } : {}), ...(gainSwing ? { gain: gainSwing } : {}) } : undefined;
+    };
     const pitchSlider = el('input', { type: 'range', min: '50', max: '200', value: String(current.pitch * 100) });
     const gainSlider = el('input', { type: 'range', min: '0', max: '100', value: String(current.gain * 100) });
     const pitchValue = el('span', { className: 'sound-control-value' });
@@ -417,10 +425,16 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       pitch.value = '1';
       speed.value = '1';
       exactGain.value = '100';
+      varyPitch.value = varyGain.value = '';
       syncBasic();
       synth.reset();
     });
-    const tuning = () => ({ pitch: pitch.valueAsNumber, gain: exactGain.valueAsNumber / 100, speed: speed.valueAsNumber === 1 ? undefined : speed.valueAsNumber, layers: synth.layers() });
+    const tuning = () => {
+      const swing = vary();
+      const layers = synth.layers();
+      return { pitch: pitch.valueAsNumber, gain: exactGain.valueAsNumber / 100,
+        ...(speed.valueAsNumber === 1 ? {} : { speed: speed.valueAsNumber }), ...(swing ? { vary: swing } : {}), ...(layers ? { layers } : {}) };
+    };
     const basic = el('div', { className: 'sound-simple-controls' },
       el('label', {}, 'Hauteur', pitchValue, pitchSlider,
         el('span', { className: 'sound-range-ends', ariaHidden: 'true' }, el('span', {}, 'Plus grave'), el('span', {}, 'Plus aigu'))),
@@ -432,7 +446,8 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     gainSlider.setAttribute('aria-label', 'Volume du son');
     const advanced = el('details', { className: 'sound-synth-advanced' },
       el('summary', {}, 'Réglages avancés'),
-      el('div', { className: 'sound-synth-precise' }, field('Multiplicateur de hauteur', pitch), field('Volume exact (%)', exactGain), field('Multiplicateur de vitesse', speed)),
+      el('div', { className: 'sound-synth-precise' }, field('Multiplicateur de hauteur', pitch), field('Volume exact (%)', exactGain), field('Multiplicateur de vitesse', speed),
+        field('Variation de hauteur à chaque lecture (± demi-tons)', varyPitch), field('Variation de volume à chaque lecture (± dB)', varyGain)),
       synth.controls);
     const form = el('form', {},
       el('h2', {}, soundLabel(key)), nameField, variantStatus,
@@ -461,7 +476,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
         return;
       }
       const audio = { ...room.settings?.audio };
-      if (next.pitch === 1 && next.gain === 1 && !next.speed && !next.layers) delete audio[cue];
+      if (next.pitch === 1 && next.gain === 1 && !next.speed && !next.vary && !next.layers) delete audio[cue];
       else audio[cue] = next;
       if (editor.commit({ ...room, settings: { ...room.settings, audio: Object.keys(audio).length ? audio : undefined } })) recipe.close();
     };

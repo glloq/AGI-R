@@ -380,9 +380,18 @@ export function complexeRoom(): Room {
       idleReactions: { enabled: true, delay: 30 },
       loading: { title: 'Complexe', mode: 'mix', transmissions: [{ id: 'complexe-1', text: 'Station technique : alimentation partielle, éclairage de secours.' }] },
       // Atelier Sons (docs/76, SO-7): two variants of the level, one on the airlock door, one on
-      // the push of a crate (« Interactions »).
+      // the push of a crate (« Interactions »). The airlock shows the engine of SO-V5: a held,
+      // band-passed hiss, a low sweep that fades evenly, a clunk at the end, and a small swing at
+      // each opening (sas jaune, rez-de-chaussée).
       soundLibrary: {
-        'son-sas-hydraulique': { label: 'Sas hydraulique', base: 'door-open', recipe: { pitch: 0.55, gain: 1, speed: 0.7 } },
+        'son-sas-hydraulique': { label: 'Sas hydraulique', base: 'door-open', recipe: {
+          pitch: 1, gain: 1, vary: { pitch: 1, gain: 2 },
+          layers: [
+            { cutoff: 1800, filter: 'bandpass', q: 3, seconds: 0.9, gain: 0.18, attack: 0.08, decay: 'hold' },
+            { wave: 'sawtooth', from: 70, to: 110, seconds: 0.9, gain: 0.12, decay: 'linear' },
+            { cutoff: 180, seconds: 0.2, gain: 0.5, delay: 0.85 },
+          ],
+        } },
         'son-carton': { label: 'Carton poussé', base: 'thud', recipe: { pitch: 0.7, gain: 0.8 } },
       },
       actionSounds: { push: 'son-carton' },
