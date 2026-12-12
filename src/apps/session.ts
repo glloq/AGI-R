@@ -185,7 +185,7 @@ export function startSession(
   let orbit: Orbit = defaultOrbit();
   let zoom = 28;
   let binoculars = false;
-  let drag: { x: number; y: number; pan?: boolean; middle?: boolean; startX: number; startY: number } | undefined;
+  let drag: { x: number; y: number; pan?: boolean; swap?: boolean; middle?: boolean; startX: number; startY: number } | undefined;
   let firstPerson = false;
   /**
    * The robot view held (a ventilation duct, PL-10; the folded head of the compact tank or a start
@@ -1642,7 +1642,8 @@ export function startSession(
   canvas.addEventListener('pointerdown', event => {
     if (lent) return;
     canvas.focus();
-    // Editor: right button (or Shift+left on empty space) slides the view. The middle button held
+    // Editor: right button (or Shift+left on empty space) slides the view; Maj + right, in the other
+    // plane (see `swap` below). The middle button held
     // turns the view around its pivot, whatever the tool or camera style (greg, 2026-12-11), and
     // never chooses anything.
     const pan = editorCamera() && (event.button === 2 || (event.button === 0 && event.shiftKey));
@@ -1654,7 +1655,11 @@ export function startSession(
     const middle = event.button === 1;
     if (event.button !== 0 && !pan && !middle) return;
     event.preventDefault();
-    drag = { x: event.clientX, y: event.clientY, pan, middle, startX: event.clientX, startY: event.clientY };
+    // Maj held when the right button goes down: for the whole drag the slide takes the other mode
+    // of the « Caméra au sol / libre » button (greg, 2026-12-12): with the ground camera the view
+    // moves in height too, with the free camera the height stays locked. Maj + left: usual slide.
+    const swap = pan && event.button === 2 && event.shiftKey;
+    drag = { x: event.clientX, y: event.clientY, pan, swap, middle, startX: event.clientX, startY: event.clientY };
     canvas.setPointerCapture(event.pointerId);
   }, { signal });
   // The middle button turns the view: no browser autoscroll (Windows) nor paste (Linux) on top.
@@ -1668,7 +1673,7 @@ export function startSession(
       // Grab the floor: the room follows the pointer. « Caméra libre » (lot C2, as in Meshs):
       // the view slides in the plane of the screen, up and down too.
       const scale = orbit.distance * 0.0022;
-      if (cameraStyle === 'free') slideFocus(-dx * scale, dy * scale);
+      if ((cameraStyle === 'free') !== Boolean(drag.swap)) slideFocus(-dx * scale, dy * scale);
       else panFocus(-dx * scale, dy * scale);
     } else if (firstPerson) turnHead(-dx * 0.007, -dy * 0.007);
     else turnOrbit({ yaw: -dx * 0.007, pitch: dy * 0.006 });
