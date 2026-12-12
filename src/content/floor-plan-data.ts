@@ -153,16 +153,26 @@ export type LampLook = NonNullable<FloorPlan['lamps'][number]['look']>;
  * the light hangs, room-lights.ts) and the size of its box. `model` absent: the light style's own
  * kit lamp. The top of the box touches the ceiling, but for the bulb (it hangs as before).
  */
-export const LAMP_LOOK_SPECS: Record<LampLook, { readonly label: string; readonly style: 'ceiling' | 'bulb' | 'strip'; readonly size: readonly [number, number, number]; readonly model?: Entity['model'] & string; readonly long?: true }> = {
-  ceiling: { label: 'Plafonnier', style: 'ceiling', size: [0.6, 0.05, 0.6] },
-  bulb: { label: 'Ampoule', style: 'bulb', size: [0.22, 0.22, 0.22] },
+export const LAMP_LOOK_SPECS: Record<LampLook, { readonly label: string; readonly style: 'ceiling' | 'bulb' | 'strip'; readonly size: readonly [number, number, number]; readonly model?: Entity['model'] & string; readonly long?: true; readonly pendant?: true }> = {
+  ceiling: { label: 'Plaque', style: 'ceiling', size: [0.6, 0.05, 0.6] },
+  bulb: { label: 'Ampoule', style: 'bulb', size: [0.22, 0.22, 0.22], pendant: true },
   strip: { label: 'Réglette', style: 'strip', size: [1.2, 0.05, 0.12], long: true },
-  cone: { label: 'Suspension industrielle', style: 'bulb', size: [0.4, 0.5, 0.4], model: 'pendant-cone' },
-  globe: { label: 'Suspension globe', style: 'bulb', size: [0.32, 0.6, 0.32], model: 'pendant-globe' },
+  cone: { label: 'Suspension industrielle', style: 'bulb', size: [0.4, 0.5, 0.4], model: 'pendant-cone', pendant: true },
+  globe: { label: 'Suspension globe', style: 'bulb', size: [0.32, 0.6, 0.32], model: 'pendant-globe', pendant: true },
   panel: { label: 'Dalle LED', style: 'ceiling', size: [0.6, 0.04, 0.6], model: 'led-panel' },
   tubes: { label: 'Double tube', style: 'strip', size: [1.3, 0.08, 0.26], model: 'twin-tube', long: true },
   cage: { label: 'Hublot grillagé', style: 'ceiling', size: [0.28, 0.18, 0.28], model: 'cage-lamp' },
+  // Lot MS-3 (docs/78): a bare tube, a recessed spot, an enamel shade and a hanging batten.
+  tube: { label: 'Tube néon', style: 'strip', size: [1.2, 0.05, 0.07], model: 'neon-tube', long: true },
+  downlight: { label: 'Spot encastré', style: 'ceiling', size: [0.18, 0.03, 0.18], model: 'downlight' },
+  dish: { label: 'Abat-jour émaillé', style: 'bulb', size: [0.46, 0.6, 0.46], model: 'pendant-dish', pendant: true },
+  batten: { label: 'Réglette suspendue', style: 'strip', size: [1.2, 0.6, 0.12], model: 'pendant-batten', long: true, pendant: true },
 };
+
+/** The looks of one kind of ceiling lighting (MS-3): fittings on the ceiling, or hanging lamps. */
+export function fixtureLooks(kind: 'ceiling' | 'pendant'): LampLook[] {
+  return (Object.keys(LAMP_LOOK_SPECS) as LampLook[]).filter(look => Boolean(LAMP_LOOK_SPECS[look].pendant) === (kind === 'pendant'));
+}
 
 /** The look of a lamp without one: the lamp of its room's theme. */
 export function themeLamp(theme: RoomTheme | undefined): LampLook {

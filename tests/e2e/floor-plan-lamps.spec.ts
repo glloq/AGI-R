@@ -23,7 +23,7 @@ test('plan : lampes au plafond en images, posées, changées, retirées ; le mê
   // A light placed by hand (not of a plan): the inspector shows the kit lamps in pictures, no names.
   await selectEntity(page, 'centre-lamp');
   const free = page.locator('[data-inspector-lamp-picker]');
-  await expect(free.locator('button')).toHaveCount(8);
+  await expect(free.locator('button')).toHaveCount(12);
   await expect(free.locator('button').first()).toHaveText('');
   await expect(free).toHaveAttribute('data-value', 'bulb');
   await free.locator('[data-lamp-look="globe"]').click();
@@ -60,7 +60,7 @@ test('plan : lampes au plafond en images, posées, changées, retirées ; le mê
   await click(-1.5, -1.25);
   await expect(plan).toHaveAttribute('data-plan-selection', 'lamp:plan-light-piece-1-1');
   const bar = dialog.locator('[data-plan-lamp-look]');
-  await expect(bar.locator('button')).toHaveCount(9);
+  await expect(bar.locator('button')).toHaveCount(13);
   await bar.locator('[data-lamp-look="cone"]').click();
   await expect(plan).toHaveAttribute('data-plan-selection', 'lamp:plan-lamp-lampe-1');
   await expect(plan).toHaveAttribute('data-plan-lamps', '4');
@@ -108,7 +108,7 @@ test('plan : lampes au plafond en images, posées, changées, retirées ; le mê
   // The inspector of a lamp of the plan: the same pictures, the room's style first; the plan follows.
   await selectEntity(page, 'plan-lamp-lampe-2');
   const inspector = page.locator('[data-inspector-lamp-picker]');
-  await expect(inspector.locator('button')).toHaveCount(9);
+  await expect(inspector.locator('button')).toHaveCount(13);
   await inspector.locator('[data-lamp-look="panel"]').click();
   await expect(view).toHaveAttribute('data-edit-selection', 'plan-lamp-lampe-2');
   await expect(page.locator('[data-inspector-lamp-picker]')).toHaveAttribute('data-value', 'panel');

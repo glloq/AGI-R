@@ -26,3 +26,17 @@ export type RoomLightMode = NonNullable<FloorPlan['rooms'][number]['light']>;
 export const ROOM_LIGHT_TINTS: Record<RoomLightMode, readonly [number, number, number]> = {
   cold: [0.82, 0.92, 1.12], warm: [1.08, 0.86, 0.62], emergency: [0.42, 0.07, 0.06], green: [0.3, 0.78, 0.38], dim: [0.4, 0.42, 0.48], dark: [0, 0, 0],
 };
+
+/** The ambience of a room whose whole ceiling glows rises a notch (MS-3, « plafond lumineux »). */
+export const GLOW_LIFT = 1.25;
+
+/**
+ * The colour a room's ambience is multiplied by: its light mode's (EX-1), lifted a notch when its
+ * ceiling glows (MS-3); undefined when unchanged (white).
+ */
+export function roomTint(room: { readonly light?: RoomLightMode; readonly fixtures?: { readonly kind: string } }): readonly [number, number, number] | undefined {
+  const base = room.light ? ROOM_LIGHT_TINTS[room.light] : undefined;
+  if (room.fixtures?.kind !== 'glow' || room.light === 'dark') return base;
+  const [r, g, b] = base ?? [1, 1, 1];
+  return [r * GLOW_LIFT, g * GLOW_LIFT, b * GLOW_LIFT];
+}

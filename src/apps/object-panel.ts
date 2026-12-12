@@ -1,5 +1,6 @@
 import { consoleFaces, faceIds, type FaceId } from '../content/console-faces';
 import { surfacePresetPicker } from './surface-preset-picker';
+import { ceilingLightsPanel } from './ceiling-lights-panel';
 import { isZiaScreenModel, ziaColours, ziaTints, ziaTintWords } from '../content/zia-screens';
 import type { Entity, Mechanism, Room } from '../content/room';
 import { roomSize } from '../content/room-edit';
@@ -880,6 +881,10 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
           delete custom.theme;
           return custom;
         }) }), done), { room: () => editor.document }));
+        // The ceiling's lamps by preset (MS-3, docs/78), as in the plan.
+        if (side === 'ceiling') {
+          section.append(el('b', { className: 'surface-preset-title' }, 'Lampes du plafond'), ceilingLightsPanel(plan, target, patch => commitPlan(current => ({ ...current, rooms: current.rooms.map(item => item.id === roomId ? { ...item, ...patch } : item) }), 'Lampes du plafond changées')));
+        }
       }
     }
     if (element.kind === 'pillar') {
