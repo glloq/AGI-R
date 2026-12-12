@@ -142,3 +142,30 @@ test('Réglages niveau : onglets au clavier, chargement et Browser Protocol édi
   await expect(page.getByRole('button', { name: 'Éditer' })).toBeVisible();
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
 });
+
+test('Réglages niveau, Chargement : couleurs et animation de la boule du Neural Boot, aperçu plein écran (lot NB)', async ({ page }) => {
+  await openTestRoom(page, fixtureRoom('salles/archives'));
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: /^Réglages du niveau/ });
+  await dialog.getByRole('tab', { name: 'Chargement' }).click();
+  await expect(dialog.getByRole('heading', { name: 'Neural Boot du jeu' })).toBeVisible();
+  await dialog.locator('[data-boot-color="Lumière du cube"] select').selectOption('Bleu');
+  await dialog.locator('[data-boot-color="Boule"] select').selectOption('custom');
+  await dialog.locator('[data-boot-color="Boule"] input[type=color]').fill('#ff8800');
+  await dialog.locator('[data-boot-color="Boule"] input[type=color]').dispatchEvent('change');
+  await dialog.getByLabel('Animation de la boule').selectOption('fireflies');
+  await dialog.getByLabel('Rayons du cube ouvert').check();
+  // The preview is the game's own boot, full screen in the dialog; Échap closes it, not the dialog.
+  await dialog.getByRole('button', { name: 'Aperçu du Neural Boot' }).click();
+  const preview = dialog.locator('.level-boot-preview');
+  await expect(preview).toBeVisible();
+  await expect.poll(() => preview.evaluate(node => node.shadowRoot?.querySelector('canvas')?.width ?? 0)).toBeGreaterThan(100);
+  await page.keyboard.press('Escape');
+  await expect(preview).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  const room = await downloadRoom(page);
+  expect(room.settings.loading.boot).toEqual({ light: 'Bleu', orb: '#ff8800', effect: 'fireflies', rays: true });
+});

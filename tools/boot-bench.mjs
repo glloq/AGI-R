@@ -8,7 +8,7 @@
 //
 // Mesures (ms depuis la navigation) : première peinture, premier contrôle possible (accueil visible
 // pour l'ancien, première image du mini-monde pour le Neural Boot), niveau prêt (première image de la
-// salle dessinée), jouable (vue du jeu rendue au joueur), tâches longues (> 50 ms) avant « jouable ».
+// salle dessinée), jouable (vue du jeu rendue au joueur), tâches longues (> 50 ms) avant « niveau prêt ».
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
@@ -67,7 +67,7 @@ for (let run = 0; run < RUNS; run++) {
     await page.keyboard.up('KeyW');
     Object.assign(sample, await page.evaluate(() => {
       const host = document.documentElement.dataset;
-      return { control: Number(host.neuralFirstFrame), ready: Number(host.neuralReadyAt), playable: Number(host.neuralTransferAt) };
+      return { control: Number(host.neuralFirstFrame), ready: Number(host.neuralReadyAt), playable: Number(host.neuralTransferAt), bootFps: Number(host.neuralFps), bootCpuMs: host.neuralCpuMs, bootTier: Number(host.neuralTier) };
     }));
   } else {
     const home = page.locator('[data-game-home]');
@@ -81,9 +81,10 @@ for (let run = 0; run < RUNS; run++) {
   }
   Object.assign(sample, await page.evaluate(end => {
     const paint = performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? null;
+    // Until the level is ready: the time the player spends flying to the cube is not loading.
     const long = window.__bench.long.filter(([start]) => start < end);
     return { firstPaint: paint, longTasks: long.length, longMs: Math.round(long.reduce((sum, [, d]) => sum + d, 0)), longestMs: Math.round(Math.max(0, ...long.map(([, d]) => d))), heapMb: Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1e5) / 10 };
-  }, sample.playable));
+  }, sample.ready));
   results.push(sample);
   await context.close();
 }
@@ -94,10 +95,11 @@ const median = key => {
   const values = results.map(result => result[key]).filter(value => typeof value === 'number').sort((a, b) => a - b);
   return values.length ? Math.round(values[Math.floor(values.length / 2)]) : null;
 };
-const summary = Object.fromEntries(['firstPaint', 'control', 'ready', 'playable', 'longTasks', 'longMs', 'longestMs', 'heapMb'].map(key => [key, median(key)]));
+const summary = Object.fromEntries(['firstPaint', 'control', 'ready', 'playable', 'longTasks', 'longMs', 'longestMs', 'heapMb', 'bootFps', 'bootTier'].map(key => [key, median(key)]));
 if (process.argv.includes('--json')) console.log(JSON.stringify({ dist: DIST, cpu: CPU, warm: WARM, runs: results, median: summary }, null, 2));
 else {
   console.log(`${DIST} · processeur ÷${CPU} · cache ${WARM ? 'chaud' : 'froid'} · ${RUNS} passes (médianes, ms depuis la navigation)`);
   console.log(`  première peinture ${summary.firstPaint} · premier contrôle ${summary.control} · niveau prêt ${summary.ready} · jouable ${summary.playable}`);
+  if (summary.bootFps !== null) console.log(`  Neural Boot pendant le chargement : ${summary.bootFps} i/s, palier ${summary.bootTier}`);
   console.log(`  tâches longues ${summary.longTasks} (${summary.longMs} ms, la plus longue ${summary.longestMs} ms) · tas JS ${summary.heapMb} Mo`);
 }

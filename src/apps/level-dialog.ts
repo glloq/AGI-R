@@ -9,6 +9,7 @@ import { applyRoomStyle, roomStyles, type RoomStyleId } from '../content/room-st
 import { describeError } from '../content/validation-messages';
 import { bootTransmissions, shuffleBag } from '../loading/transmissions';
 import { levelSequence } from '../loading/boot-screen';
+import { neuralBootControls } from './level-boot-tab';
 import { GHOST_MESSAGE } from '../runtime/world';
 import type { EditLight } from '../rendering/view';
 import type { mountSandboxEditor } from './sandbox-editor';
@@ -498,7 +499,7 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
   function loading(room: Room): Node[] {
     const screen: Loading = room.settings?.loading ?? { mode: 'mix', transmissions: [] };
     const save = (next: Loading) => {
-      const empty = !next.title && !next.transmissions.length;
+      const empty = !next.title && !next.transmissions.length && !next.boot;
       commit(withSettings(editor.document!, { loading: empty ? undefined : next }));
     };
     const title = el('input', { maxLength: 60, value: screen.title ?? '', placeholder: 'TRANSMISSION INTERNE · R-01' });
@@ -552,6 +553,7 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
           field('Ordre', mode),
           field('Messages (un par ligne, 12 au plus, 160 caractères chacun)', texts)),
         el('div', {}, el('h3', {}, 'Aperçu'), card, el('div', { className: 'level-inline' }, step, restart))),
+      el('div', { className: 'level-boot' }, ...neuralBootControls(screen.boot, boot => save({ ...screen, boot }), dialog)),
     ];
   }
 

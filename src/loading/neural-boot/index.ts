@@ -85,6 +85,15 @@ export function mountNeuralBoot(host: HTMLElement, config: NeuralBootConfig, onT
       if (phase !== 'playable-ready' && phase !== 'absorbing') return;
       phase = 'transferred';
       mark('neuralTransferAt');
+      // What the boot cost while the game loaded (tools/boot-bench.mjs): rate, CPU per frame, quality tier.
+      const metrics = engine?.getMetrics();
+      if (metrics) {
+        const data = document.documentElement.dataset;
+        data.neuralFps = metrics.actualFps.toFixed(1);
+        data.neuralCpuMs = `${metrics.meanCpuMs.toFixed(2)}/${metrics.maxCpuMs.toFixed(1)}`;
+        data.neuralTier = String(metrics.loadTier);
+        data.neuralFrames = String(metrics.frames);
+      }
       // The game takes the view first (its canvas is under the overlay, drawn), then the boot goes.
       try {
         onTransfer();

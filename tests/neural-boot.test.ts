@@ -36,3 +36,20 @@ test('le moteur extrait ne touche ni au document ni aux globales de la page', ()
   // FPS 12/10/8 under load and its three resolutions are the reference's own.
   expect(engine).toContain('[8,9,10,11,12]');
 });
+
+test('les réglages du Neural Boot du premier niveau passent dans le manifeste du paquet de jeu', async () => {
+  const { campaignManifest, campaignRooms } = await import('../src/content/campaign');
+  const { gamePackageOf } = await import('../src/content/game-export');
+  const { readGamePackage } = await import('../src/content/game-package');
+  const manifest = campaignManifest as { entry: string };
+  const rooms = (campaignRooms as { id: string; settings?: Record<string, unknown> }[]).map(room => room.id !== manifest.entry ? room
+    : { ...room, settings: { ...room.settings, loading: { mode: 'mix', transmissions: [], boot: { light: 'Bleu', orb: '#ff8800', effect: 'fireflies', rays: true } } } });
+  const built = gamePackageOf(rooms, campaignManifest);
+  expect(readGamePackage(JSON.parse(JSON.stringify(built.manifest))).boot).toEqual({ light: 'Bleu', orb: '#ff8800', effect: 'fireflies', rays: true });
+  // Without settings, nothing is added: the published package keeps its bytes.
+  expect(gamePackageOf(campaignRooms, campaignManifest).manifest).not.toHaveProperty('boot');
+  // A colour that is neither a theme nor #rrggbb is refused at the boundary.
+  const { roomSchema } = await import('../src/content/room-migrations');
+  const entry = rooms.find(room => room.id === manifest.entry)!;
+  expect(roomSchema.safeParse({ ...entry, settings: { ...entry.settings, loading: { mode: 'mix', transmissions: [], boot: { light: 'rgb(1,2,3)' } } } }).success).toBe(false);
+});

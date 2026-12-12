@@ -65,3 +65,9 @@
 /* Robot modes (ADR 0092): icon and name, allowed, start mode. */
 .level-robot-modes { display: grid; grid-template-columns: minmax(10rem, max-content) max-content max-content; gap: 6px 14px; align-items: center; margin-bottom: 8px; }
 .level-robot-mode { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Neural Boot du jeu (lot NB) : réglages et aperçu plein écran, dans la couche du dialogue. */
+.level-boot { display: grid; gap: 8px; max-width: 34rem; margin-top: 12px; }
+.level-boot h3 { margin: 0; }
+.level-boot-preview { position: fixed; inset: 0; z-index: 100; background: #000; }
+.level-boot-preview-close { position: absolute; top: 8px; left: 8px; }

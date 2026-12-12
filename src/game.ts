@@ -1,4 +1,4 @@
-import { mountNeuralBoot, type NeuralBoot } from './loading/neural-boot';
+import { mountNeuralBoot, type NeuralBoot, type NeuralBootConfig } from './loading/neural-boot';
 import type { FetchedFile } from './loading/game-package-fetch';
 
 /**
@@ -18,12 +18,34 @@ const manifest: Promise<FetchedFile> = fetch(new URL('campaign.json', base))
   .then(async response => ({ ok: response.ok, status: response.status, bytes: response.ok ? new Uint8Array(await response.arrayBuffer()) : new Uint8Array() }));
 manifest.catch(() => undefined);
 
+/**
+ * The author's settings of the boot (« Réglages du niveau », Chargement), copied into the manifest
+ * (lot NB). The boot waits for them a moment only: a slow server shows it in its default colours.
+ */
+async function bootSettings(): Promise<NeuralBootConfig> {
+  const file = await Promise.race([manifest, new Promise<undefined>(resolve => setTimeout(resolve, 300))]).catch(() => undefined);
+  if (!file?.ok) return {};
+  try {
+    // Checked by the engine itself (theme names, `#rrggbb`, list of effects); the runtime validates the manifest.
+    const boot = (JSON.parse(new TextDecoder().decode(file.bytes)) as { boot?: Record<string, unknown> }).boot ?? {};
+    const text = (value: unknown) => typeof value === 'string' ? value : undefined;
+    return {
+      ...(text(boot.light) ? { lightColor: text(boot.light) } : {}),
+      ...(text(boot.orb) ? { orbColor: text(boot.orb) } : {}),
+      ...(text(boot.effect) ? { orbFx: text(boot.effect) as NeuralBootConfig['orbFx'] } : {}),
+      ...(boot.rays === true ? { cubeRays: true } : {}),
+    };
+  } catch {
+    return {};
+  }
+}
+
 const host = document.querySelector<HTMLElement>('#neural-boot');
 const classic = new URLSearchParams(location.search).get('boot') === 'classique';
 let boot: NeuralBoot | undefined;
 // The runtime takes the view when the player enters the cube (set once it is loaded).
 let handOver = () => {};
-if (host && !classic) boot = mountNeuralBoot(host, { title: 'Zindustries' }, () => handOver());
+if (host && !classic) boot = mountNeuralBoot(host, { title: 'Zindustries', ...await bootSettings() }, () => handOver());
 if (!boot) {
   host?.remove();
   document.querySelector<HTMLElement>('#boot')!.hidden = false;

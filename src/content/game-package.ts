@@ -2,6 +2,7 @@ import * as z from 'zod/mini';
 import { campaignManifestSchema, type CampaignManifest } from './campaign-manifest';
 import { openLevel } from './level-loader';
 import { readCurrentRoom, ROOM_SCHEMA_VERSION, type Room } from './room';
+import { neuralBootSettingsSchema } from './neural-boot-settings';
 
 /**
  * The game package (lot G3, ADR 0101 DP2, DP3; ADR 0103): what the Studio exports and the only thing
@@ -29,6 +30,11 @@ export const gamePackageSchema = z.strictObject({
     /** Size of the file: checked when it is read, and the weight of a room before it is fetched. */
     bytes: z.number().check(z.int(), z.positive()),
   })).check(z.minLength(1), z.maxLength(GAME_PACKAGE_LIMITS.levels)),
+  /**
+   * The Neural Boot of the first level (lot NB), copied here: the game reads the manifest before its
+   * engine and shows the boot in these colours. Optional: absent, the V77 defaults.
+   */
+  boot: z.optional(neuralBootSettingsSchema),
 });
 export type GamePackage = z.infer<typeof gamePackageSchema>;
 
@@ -48,8 +54,10 @@ export function packGame(campaign: CampaignManifest, levels: readonly { room: Ro
     files.set(name, bytes);
     entries.push({ id: room.id, file: name, bytes: bytes.byteLength });
   }
+  const boot = levels.find(level => level.room.id === campaign.entry)?.room.settings?.loading?.boot;
   const manifest = gamePackageSchema.parse({
     format: GAME_PACKAGE_FORMAT, version: GAME_PACKAGE_VERSION, schemaVersion: ROOM_SCHEMA_VERSION, campaign, levels: entries,
+    ...(boot && Object.keys(boot).length ? { boot } : {}),
   });
   return { manifest, files };
 }
