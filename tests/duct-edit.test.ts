@@ -47,8 +47,8 @@ describe('conduits réglés dans la vue (lot CD-1, docs/81)', () => {
     expect(ductOutline(duct.points, [0, 0.5, 0.5], 0, DUCT.height, [1, 1, 1])).toHaveLength(2);
   });
 
-  it('types prêts : simple, puis trappe, trappe automatique (CD-3), croisement, montée, cul-de-sac (CD-2, réponse 383)', () => {
-    expect(DUCT_PRESETS.filter(item => item.ready).map(item => item.id)).toEqual(['simple', 'hatch', 'auto', 'cross', 'climb', 'fall', 'teleport', 'dead-end']);
+  it('types prêts : simple, puis trappe, trappe automatique (CD-3), clé ou disquette (CD-4), croisement, montée, cul-de-sac (CD-2, réponse 383)', () => {
+    expect(DUCT_PRESETS.filter(item => item.ready).map(item => item.id)).toEqual(['simple', 'hatch', 'auto', 'locked', 'cross', 'climb', 'fall', 'teleport', 'dead-end']);
     expect(DUCT_PRESETS.map(item => item.id)).toEqual(['simple', 'hatch', 'auto', 'locked', 'cross', 'climb', 'fall', 'teleport', 'dead-end']);
   });
 

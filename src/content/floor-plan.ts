@@ -1,5 +1,5 @@
 import { DOOR_LOOK_SPECS, doorLook, ROOM_LIGHT_MODES, type RoomLightMode, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, OPENING_FRAMES, type DoorFrame, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, SKIRTING_STYLES, type SkirtingStyle, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme } from './floor-plan-data';
-import { DUCT_DECK, autoHatchLinks, ductEnds, ductEntities, ductFootprint, ductProblem, ductRamps, junctionAt, portalEntities, portalPlacement, wallHoles, type DuctSurroundings } from './floor-plan-ducts';
+import { DUCT_DECK, autoHatchLinks, ductEnds, isHatchReader, keyHatchLinks, ductEntities, ductFootprint, ductProblem, ductRamps, junctionAt, portalEntities, portalPlacement, wallHoles, type DuctSurroundings } from './floor-plan-ducts';
 import { kitColors } from './asset-kit';
 import { FRAME_SIZES, frameFor } from './opening-frame';
 import { crossStoreyProblems, fallRoofHoles, stairsShape, storeyBelow, withOpeningFalls, storeyCount, storeyElevation, storeyEntities, storeyLabel, storeyPlan, withStairs, withStoreyFalls, withStoreyPortals } from './floor-plan-storeys';
@@ -1278,7 +1278,8 @@ export function floorPlanLinks(input: FloorPlanInput): { from: string; to: strin
     .map(door => ({ from: `plan-zone-${door.id}`, to: `plan-door-${door.id}` }));
   // Self-opening hatches (lot CD-3); an end joined to another duct has no hatch.
   const hatches = autoHatchLinks(plan.ducts.map(duct => ({ ...duct, hatch: duct.hatch?.map((on, end) => on && !junctionAt(duct, end as 0 | 1, plan.ducts)) as [boolean, boolean] | undefined })));
-  return [...doors, ...hatches];
+  const keyed = keyHatchLinks(plan.ducts.map(duct => ({ ...duct, hatch: duct.hatch?.map((on, end) => on && !junctionAt(duct, end as 0 | 1, plan.ducts)) as [boolean, boolean] | undefined })));
+  return [...doors, ...hatches, ...keyed];
 }
 
 /** Whether R-01 (a disc of `margin` m) would stand in a pillar or an interior wall at (x, z). */
@@ -1322,12 +1323,29 @@ export function planLighting(level: number, light: Room['lighting'] = STANDARD_L
   };
 }
 
+/**
+ * Keeps the reader of a hatch opened by an object (lot CD-4) only while its key or floppy is an
+ * object of the room that no other socket takes: a room may hold one socket per object.
+ */
+function readerFor(content: readonly Entity[]) {
+  const items = new Set(content.filter(entity => entity.mechanism?.type === 'item').map(entity => entity.id));
+  const taken = new Set(content.flatMap(entity => (entity.mechanism?.type === 'socket' ? [entity.mechanism.item] : [])));
+  return (entity: Entity) => {
+    if (!isHatchReader(entity.id) || entity.mechanism?.type !== 'socket') return true;
+    const item = entity.mechanism.item;
+    if (!items.has(item) || taken.has(item)) return false;
+    taken.add(item);
+    return true;
+  };
+}
+
 /** A new room document built from a plan, with the standard light (no sun, fill suns, ADR 0137). */
 export function floorPlanRoom(input: FloorPlanInput, id: string, title: string): Room {
   const plan = floorPlanSchema.parse(input);
   const problems = checkFloorPlan(plan);
   if (problems.length) throw new Error(problems.join(' '));
-  const entities = floorPlanEntities(plan);
+  // A new room has no object yet: the readers of hatches opened by an object (CD-4) wait for one.
+  const entities = floorPlanEntities(plan).filter(entity => !isHatchReader(entity.id));
   const ids = new Set(entities.map(entity => entity.id));
   return currentRoomSchema.parse({
     schemaVersion: ROOM_SCHEMA_VERSION, id, title, spawn: startOf(storeyPlan(plan, 0)),
@@ -1362,7 +1380,7 @@ export function applyFloorPlan(room: Room, input: FloorPlanInput): Room {
     if (entity.structure === 'floor' && before?.structure === 'floor' && before.physics) return { ...entity, physics: before.physics } as Entity;
     if (!entity.mechanism || before?.mechanism?.type !== entity.mechanism.type) return entity;
     return { ...entity, label: before.label, mechanism: { ...before.mechanism, ...entity.mechanism } } as Entity;
-  });
+  }).filter(readerFor(room.entities.filter(entity => !entity.structure)));
   const ids = new Set([...structure.map(entity => entity.id), ...room.entities.filter(entity => !entity.structure).map(entity => entity.id)]);
   // Content resting on a floor (or hanging from a wall) that the new plan removes is set free.
   // Content on the floor of a room whose floor goes up or down (PL-10b-3) goes with it.
