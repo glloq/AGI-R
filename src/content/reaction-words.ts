@@ -6,7 +6,7 @@ import { properties } from './animation/properties';
 import { motionDuration } from './reaction-clips';
 import { plainNumber, plainSeconds } from './mechanism-summary';
 import { ports, signalKind, type Entity, type Room } from './room';
-import { comparisonWords, terminalEventWords, terminalOpWords, walkSteps, type Comparison, type Condition, type Memory, type Motion, type MotionTrack, type Reaction, type RobotCommand, type Step, type Term, type Trigger } from './reactions';
+import { capsuleEvents, capsuleEventWords, comparisonWords, terminalEventWords, terminalOpWords, walkSteps, type Comparison, type Condition, type Memory, type Motion, type MotionTrack, type Reaction, type RobotCommand, type Step, type Term, type Trigger } from './reactions';
 import { inputName } from './wiring-graph';
 import { capabilityLabels, capabilityOpLabels } from './level-settings';
 import { actionText, quoted, releaseText } from './wiring-reading';
@@ -107,8 +107,15 @@ export function objectTriggers(entity: Pick<Entity, 'id' | 'mechanism'>): Choice
       { value: 'reaches', label: 'atteint…', make: () => ({ on: 'reaches', entity: id, compare: 'equal', value: 1 }) },
     );
   }
+  // HJ-5: a capsule tells when it starts recharging R-01, and when the battery is full.
+  if (entity.mechanism?.type === 'capsule') {
+    for (const event of capsuleEvents) choices.push({ value: `capsule-${event}`, label: capsuleEventWords[event], make: () => ({ on: 'capsule', entity: id, event }) });
+  }
   return choices;
 }
+
+/** The value of a trigger among its object's choices (`objectTriggers`). */
+export const triggerChoice = (trigger: Trigger) => (trigger.on === 'capsule' ? `capsule-${trigger.event}` : trigger.on === 'terminal' ? trigger.event : trigger.on);
 
 /** The states a condition reads from an object. */
 export function objectTerms(entity: Pick<Entity, 'id' | 'mechanism'>): Choice<Term>[] {
@@ -145,6 +152,7 @@ export function triggerText(room: ReactionRoom, trigger: Trigger): string {
     case 'message': return `le message ${quoted(trigger.message)} est envoyé`;
     case 'every': return `toutes les ${seconds(trigger.seconds)}`;
     case 'terminal': return `${terminalName(room, trigger.terminal)} ${terminalEventWords[trigger.event]}${trigger.detail ? ` ${quoted(trigger.detail)}` : ''}`;
+    case 'capsule': return `${entityName(room, trigger.entity)} ${capsuleEventWords[trigger.event]}`;
   }
 }
 
