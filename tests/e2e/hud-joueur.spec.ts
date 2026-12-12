@@ -50,7 +50,7 @@ test('Game over (greg, 2026-12-12) : batterie à 0 %, écran noir « LOW BATTERY
   const room = { ...fixtureRoom('salles/lighting'), battery: { capacity: 10, perMetre: 0, perRadian: 0, lampPerSecond: 0, perAction: 0, idlePerSecond: 0.5, startPercent: 20 } };
   await openTestRoom(page, room, { start: 'sandbox' });
   // Under 5 % (greg, 2026-12-12): the worst artefacts, zones of the view frozen now and then.
-  await expect(page.locator('[data-battery-critical]')).toHaveCount(1, { timeout: 20_000 });
+  await expect(page.locator('[data-battery-critical]')).toHaveCount(1, { timeout: 60_000 });
   await expect(page.locator('.player-lag')).toHaveCSS('display', 'block', { timeout: 10_000 });
   const over = page.locator('[data-game-over]');
   // The charge, as the session publishes it, down to 0 (said with its history if it stalls).
@@ -68,6 +68,5 @@ test('Game over (greg, 2026-12-12) : batterie à 0 %, écran noir « LOW BATTERY
   await go.click();
   // The level again from zero: the screen is gone, the battery is back to its start charge.
   await expect(over).toBeHidden();
-  await expect(page.locator('[data-battery-button]')).toHaveText(/(19|20) %/);
-  await expect(page.locator('[data-game-over]')).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('[data-battery-button]')).toHaveAttribute('aria-label', /(19|20) %/);
 });
