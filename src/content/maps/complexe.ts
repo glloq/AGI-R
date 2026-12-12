@@ -109,7 +109,9 @@ export function complexePlan(): FloorPlanInput {
       // that always sends R-01 back to its start, in the hall.
       { id: 'conduit-accueil', points: [[-6.6, 2.2], [-4, 2.2]], capped: [false, true], openings: [{ side: 0, at: 1.6, face: 'bottom' }] },
       // From the green room through the wall into the hall (one wall crossed).
-      { id: 'conduit-entree', points: [[-10.5, 2.4], [-10.5, 3.3], [-7, 3.3]] },
+      // Its hatch in the green room opens by itself as R-01 comes (lot CD-3; not in the hall, which the
+      // corridor sees: it is at its draw-call budget).
+      { id: 'conduit-entree', points: [[-10.5, 2.4], [-10.5, 3.3], [-7, 3.3]], hatch: [true, false], hatchAuto: [true, false] },
       { id: 'conduit-reserve', points: [[2.2, 4.5], [2.2, 3.2], [5.2, 3.2], [5.2, 2]] },
       // A duct outside the rooms: out through the hall's south wall, along it, into the storeroom (in
       // the twins' look, without lights: the corridor, which sees both rooms, is at its draw-call budget).

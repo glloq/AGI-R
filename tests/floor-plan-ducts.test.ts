@@ -765,6 +765,12 @@ describe('trappe à clé ou disquette (lot CD-4, réponse 384)', () => {
     expect(floorPlanRoom(plan(), 'conduit', 'Conduit').entities.some(item => item.id === 'plan-duct-c1-reader-1')).toBe(false);
   });
 
+  it('« Appliquer » deux fois garde le lecteur et un seul fil', () => {
+    const twice = applyFloorPlan(applyFloorPlan(withKey(), plan()), plan());
+    expect(twice.entities.some(item => item.id === 'plan-duct-c1-reader-1')).toBe(true);
+    expect(twice.links.filter(link => link.from === 'plan-duct-c1-reader-1')).toHaveLength(1);
+  });
+
   it('R-01 prend la clé, la pose dans le lecteur : la trappe s’ouvre et il traverse', () => {
     const applied = applyFloorPlan(withKey(), plan());
     const world = new World(roomSchema.parse({ ...applied, settings: { ...applied.settings, robotModes: { allowed: ['compact', 'tall'], start: 'compact' } } }));

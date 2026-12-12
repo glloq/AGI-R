@@ -1339,6 +1339,17 @@ function readerFor(content: readonly Entity[]) {
   };
 }
 
+/**
+ * The readers of hatches opened by an object (lot CD-4) that the content of a room makes possible,
+ * with their wires: for a room built in code (demo maps), whose objects come after its plan.
+ */
+export function hatchReaders(input: FloorPlanInput, content: readonly Entity[]): { entities: Entity[]; links: { from: string; to: string }[] } {
+  const plan = floorPlanSchema.parse(input);
+  const entities = floorPlanEntities(plan).filter(entity => isHatchReader(entity.id)).filter(readerFor(content));
+  const ids = new Set(entities.map(entity => entity.id));
+  return { entities, links: floorPlanLinks(plan).filter(link => ids.has(link.from)) };
+}
+
 /** A new room document built from a plan, with the standard light (no sun, fill suns, ADR 0137). */
 export function floorPlanRoom(input: FloorPlanInput, id: string, title: string): Room {
   const plan = floorPlanSchema.parse(input);
@@ -1401,13 +1412,13 @@ export function applyFloorPlan(room: Room, input: FloorPlanInput): Room {
   // approach wires are rebuilt, except for a door the author drives with a signal of their own.
   // A door that now leads nowhere has no mechanism: what was wired to it goes too.
   const shut = new Set(structure.filter(entity => entity.structure === 'door' && !entity.mechanism).map(entity => entity.id));
-  const authored = room.links.filter(link => ids.has(link.from) && ids.has(link.to) && !shut.has(link.to) && !shut.has(link.from) && !link.from.startsWith('plan-zone-') && !/^plan-duct-.+-approach-\d+$/.test(link.from) && !(link.from.startsWith('plan-stairs-') && link.from.endsWith('-placard-zone')));
+  const authored = room.links.filter(link => ids.has(link.from) && ids.has(link.to) && !shut.has(link.to) && !shut.has(link.from) && !link.from.startsWith('plan-zone-') && !/^plan-duct-.+-(?:approach|reader)-\d+$/.test(link.from) && !(link.from.startsWith('plan-stairs-') && link.from.endsWith('-placard-zone')));
   const driven = new Set(authored.map(link => link.to));
   const approach = floorPlanLinks(plan).filter(link => !driven.has(link.to) && ids.has(link.from) && ids.has(link.to));
   const used = new Set(approach.map(link => link.from));
   // A duct's volume (PL-10) is kept for its rule, wired or not.
   const ducted = (entity: Entity) => (entity.mechanism?.type === 'zone' && entity.mechanism.duct === true) || entity.mechanism?.type === 'teleport';
-  const entities = [...structure.filter(entity => entity.structure !== 'trigger' || used.has(entity.id) || ducted(entity)), ...kept];
+  const entities = [...structure.filter(entity => entity.structure !== 'trigger' || used.has(entity.id) || ducted(entity) || isHatchReader(entity.id)), ...kept];
   // The room keeps its light: its ambience is set in the tree's « Lumière globale » (réponse 178).
   return currentRoomSchema.parse({ ...room, spawn, entities, links: [...authored, ...approach], floorPlan: plan });
 }
