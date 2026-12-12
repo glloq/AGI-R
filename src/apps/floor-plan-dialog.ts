@@ -1599,9 +1599,30 @@ export function mountFloorPlan(host: HTMLElement, actions: {
           group('Type', el('label', {}, 'Type', kind), el('label', {}, spiral ? 'Tours par étage' : 'Virages', turns), el('label', {}, 'Tourne', hand), belt),
           group('Sens', el('div', { className: 'floor-plan-actions-grid' }, turn)), deleting('Supprimer la cage'));
       } else {
-        const open = checkbox('Dessous ouvert', steps.open === true, 'planStairsOpen', value => edit({ open: value }), 'Une volée sur une sous-face en pente : R-01 passe dessous là où il y a la place');
+        // Underneath (answer 284, greg 2026-12-11): solid, open, or a closet with a low door.
+        const under = el('select', { ariaLabel: 'Dessous', title: 'Plein : un bloc jusqu’au sol ; ouvert : R-01 passe dessous là où il y a la place ; placard : fermé, une porte basse au bout haut s’ouvre quand R-01 approche' });
+        under.dataset.planStairsUnder = '';
+        under.append(new Option('plein', 'full'), new Option('ouvert', 'open'), new Option('placard à porte basse', 'closet'));
+        under.value = steps.closet ? 'closet' : steps.open ? 'open' : 'full';
+        under.onchange = () => edit({ open: under.value === 'open' ? true : undefined, closet: under.value === 'closet' ? true : undefined });
+        // Each long side (answer 285): auto, nothing, a railing or a wall; human stairs take a handrail along a wall (286).
+        const side = (index: 0 | 1, label: string) => {
+          const pick = el('select', { ariaLabel: `Côté ${label}`, title: 'Auto : rien le long d’un mur de la pièce, une rambarde côté vide. Mur : jusqu’à l’étage du dessus' });
+          pick.dataset.planStairsSide = String(index);
+          pick.append(new Option('auto', 'auto'), new Option('rien', 'none'), new Option('rambarde', 'rail'), new Option('mur', 'wall'));
+          pick.value = steps.sides?.[index] ?? 'auto';
+          pick.onchange = () => {
+            const sides: [typeof pick.value, typeof pick.value] = [steps.sides?.[0] ?? 'auto', steps.sides?.[1] ?? 'auto'];
+            sides[index] = pick.value;
+            edit({ sides: sides.every(value => value === 'auto') ? undefined : sides as NonNullable<typeof steps.sides> });
+          };
+          return el('label', {}, `Côté ${label}`, pick);
+        };
+        // Answer 283: the stairs keep the camera out of the volume under them, unless this is checked.
+        const camera = checkbox('La caméra traverse', steps.camera === false, 'planStairsCamera', value => edit({ camera: value ? false : undefined }), 'Coché : la caméra passe à travers l’escalier au lieu de se rapprocher du robot');
         context.append(heading('Escalier'), el('span', { className: 'hint' }, `${where} · ${fixed(shape.run)} m de long`),
-          group('Marches', el('label', {}, 'Type', kind), open), group('Largeur', el('label', {}, 'Largeur (m)', width)), group('Sens', el('div', { className: 'floor-plan-actions-grid' }, turn)), deleting('Supprimer l’escalier'));
+          group('Marches', el('label', {}, 'Type', kind), el('label', {}, 'Dessous', under)), group('Côtés', side(0, 'gauche'), side(1, 'droit'), camera),
+          group('Largeur', el('label', {}, 'Largeur (m)', width)), group('Sens', el('div', { className: 'floor-plan-actions-grid' }, turn)), deleting('Supprimer l’escalier'));
       }
     } else if (inner) {
       const length = partitionBoxes(plan, inner).reduce((sum, box) => sum + Math.max(box.width, box.depth), 0);
