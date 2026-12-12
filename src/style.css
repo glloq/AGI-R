@@ -1576,7 +1576,7 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .floor-plan-context [aria-pressed='true'] { background: #d7a464; border-color: #d7a464; color: #10181d; }
 .floor-plan-view input[type='range'] { width: 110px; }
 .floor-plan-corner { position: absolute; right: 8px; bottom: 8px; display: flex; align-items: center; gap: 6px; }
-.floor-plan .floor-plan-grid { flex-direction: row; position: absolute; top: 8px; right: 8px; display: inline-flex; align-items: center; gap: 4px; margin: 0; padding: 3px 6px; border: 1px solid #2c3f4a; border-radius: 8px; background: rgba(13, 20, 24, .88); font-size: .76rem; }
+.floor-plan .floor-plan-grid { flex-direction: row; display: inline-flex; margin-right: 4px; align-items: center; gap: 4px; margin: 0; padding: 3px 6px; border: 1px solid #2c3f4a; border-radius: 8px; background: rgba(13, 20, 24, .88); font-size: .76rem; }
 .floor-plan-grid select { padding: 2px 4px; font-size: .76rem; }
 
 /* « Outils » tab of the left panel (lot OU-1): named tiles by group, then the tool's panel. */

@@ -70,6 +70,7 @@ export const floorPlanMarkup = `
         ${TOOL_GROUPS.map(group => `<div class="floor-plan-group" role="group" aria-label="${group.label ?? 'Choisir'}" title="${group.label ?? 'Choisir'}"><div class="floor-plan-group-tools">${group.tools.map(toolButton).join('')}${group.label === 'Ambiance' ? stylesButton : ''}</div></div>`).join('')}
       </div>
       <span class="floor-plan-head-tools">
+        <label class="floor-plan-grid" title="Pas de la grille où se posent les points"><span>Grille</span><select data-plan-grid aria-label="Grille"><option value="0.5">50 cm</option><option value="0.25">25 cm</option><option value="1">1 m</option><option value="0.1">10 cm</option></select></label>
         <button type="button" class="icon-button has-icon" data-plan-undo aria-label="Annuler" title="Annuler (Ctrl+Z)">${icon('undo')}</button>
         <button type="button" class="icon-button has-icon" data-plan-redo aria-label="Rétablir" title="Rétablir (Ctrl+Y)">${icon('redo')}</button>
         <button type="button" class="has-icon floor-plan-level-button" data-plan-panel="settings" aria-pressed="false" aria-label="${PANELS.settings.label}" title="Réglages du niveau : hauteur sous plafond, murs, modèles de plan">${icon(PANELS.settings.icon)}<span>${PANELS.settings.label}</span></button>
@@ -130,7 +131,6 @@ export const floorPlanMarkup = `
       <div class="floor-plan-stage" data-plan-stage>
         <ul class="floor-plan-problems" data-plan-problems role="status"></ul>
         <canvas data-plan-canvas width="960" height="540" tabindex="0" aria-label="Plan d’étage : un outil pour créer, la main pour modifier ; molette pour zoomer, clic droit pour déplacer la vue"></canvas>
-        <label class="floor-plan-grid" title="Pas de la grille où se posent les points"><span>Grille</span><select data-plan-grid aria-label="Grille"><option value="0.5">50 cm</option><option value="0.25">25 cm</option><option value="1">1 m</option><option value="0.1">10 cm</option></select></label>
         <div class="floor-plan-corner">
           <div class="floor-plan-storeys" role="group" aria-label="Étages" data-plan-storeys></div>
           <div class="floor-plan-view" role="group" aria-label="Vue du plan">
