@@ -58,6 +58,7 @@ import type { KitPack } from './kit/pack';
 import type { ImportedModels, ModelRig } from './imported-model';
 import { ResourceLease } from './lease';
 import { RoomLights, type ShadowPlan } from './room-lights';
+import { LampGlows } from './lamp-glows';
 import { FIXED_GRID, reachedByLamps } from './fixed-lights';
 import { SuspensionRig } from './suspension-rig';
 import { NEUTRAL_MOOD, type MoodPose } from '../runtime/robot-mood';
@@ -173,6 +174,8 @@ export class View {
   private readonly suspension = new SuspensionRig();
   private readonly sun = new T.DirectionalLight('#fff1db', 2.4);
   private readonly roomLights: RoomLights;
+  /** Soft glows round the lit lamps (GR-13): one draw call. */
+  private readonly lampGlows: LampGlows;
   /** Lamps of a floor-plan room light only their own room (no light through walls). */
   private readonly roomMask: RoomLightMask;
   /** The plane under the storey above the robot (lot GR-12): kept below it, far up on the top storey. */
@@ -433,6 +436,8 @@ export class View {
     this.scene.add(this.hemisphere, this.fill, this.contact.group);
     const sun = this.sun;
     this.roomLights = new RoomLights(this.scene, world);
+    this.lampGlows = new LampGlows(this.roomLights.glowLamps());
+    this.scene.add(this.lampGlows.mesh);
     this.binder = new AnimationBinder(this.roomLights);
     this.animated = animatedEntities(world.room);
     const dark = world.room.floorPlan ? darkRooms(world.room.floorPlan, world.room.entities) : [];
@@ -915,6 +920,11 @@ export class View {
       this.lampShadowKey = '';
     }
     if (this.roomLights.update(world, this.editable && this.editLight === 'lit')) this.shadowsDirty = true;
+    // Glows follow their lamps (switched, dimmed, tinted): a frame only when one changed.
+    if (this.lampGlows.update()) {
+      this.changes++;
+      this.expose('lampGlows', String(this.lampGlows.lit));
+    }
     // The dynamic lights of the budget go to the robot's room (to the camera's in the editor).
     if (this.roomLights.follow(this.editable ? this.camera.position.toArray() : world.player)) {
       this.shadowsDirty = true;
@@ -2175,6 +2185,7 @@ export class View {
     this.capsuleMaterials?.dispose();
     this.binder.dispose();
     this.roomLights.dispose();
+    this.lampGlows.dispose();
     this.roomMask.dispose();
     for (const resource of this.ownedBattery) resource.dispose();
     this.lease.dispose();
