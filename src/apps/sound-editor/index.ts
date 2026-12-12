@@ -1,5 +1,5 @@
 import { ambienceTrigger, ambienceZone } from './ambience-trigger';
-import { audibleZone } from './audible-zone';
+import { audibleZone, type AudibleZone } from './audible-zone';
 import { announcementAddress } from './announcement-address';
 import { ACTION_SOUNDS, resolvedActionSound, type ActionSound } from '../../audio/action-sounds';
 import { soundGainAt } from '../../audio/reach';
@@ -7,7 +7,7 @@ import { DEFAULT_SOUND_TRANSMISSION, soundBarriers, soundPath, spatialSoundGain 
 import { soundBudgetLine } from './budget-line';
 import { planCorner, storeyChip } from './plan-corner';
 import { planObjects } from './plan-objects';
-import { reachLayer } from './reach-layer';
+import { reachLayer, type ReachItem } from './reach-layer';
 import { soundBudget } from './sound-budget';
 import { ambienceReaction, cuesOf, soundKindOf, soundKinds, soundTuned, usageOf, type SoundKind } from './source-kind';
 import { roomOwners, sourceGroups } from './source-tree';
@@ -299,24 +299,47 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     coverage.showModal();
   });
   inspectCoverage.hidden = true;
-  const size = () => ({ width: map.clientWidth, height: map.clientHeight });
+  /** The size of the plan on screen: read from the layout once, then kept until the plan is resized. */
+  let mapSize: { width: number; height: number } | undefined;
+  const size = () => mapSize ??= { width: map.clientWidth, height: map.clientHeight };
   let view: PlanView | undefined;
   const geometryByStorey = new Map<number, FloorPlan>();
-  const objectsByStorey = new Map<number, PlanObject[]>();
+  const objectsByStorey = new Map<number, { room: Room; list: PlanObject[] }>();
   let filterKey = '';
   let entries: Entity[] = [];
+  let shownTree = '';
+  let shownPins = '';
   let drawnEntries: Entity[] | undefined;
   let pinStorey = -1;
   let markerControls: { entity: Entity; pin: HTMLButtonElement }[] = [];
-  let ringSources: Room['entities'] | undefined;
+  let ringAll = false;
   let ringSelection: Entity | undefined;
   let ringStorey = -1;
   let ringRoom: Room | undefined;
   let ringDoors = false;
+  /**
+   * Zones already worked out, by what shapes them (source, floor, place, reach, what walls let
+   * through, doors): an edit that changes none of it (a volume, a sound, a name) reuses them.
+   * Emptied when a wall, a door or a slab changes (`barrierKey`).
+   */
+  const zoneCache = new Map<string, AudibleZone | undefined>();
+  let zonePasses = 0;
+  let planPaints = 0;
+  let barrierKey = '';
+  let planKey = '';
+  let libraryKey = '';
+  let shownReach: ReachItem[] = [];
+  let shownOrigins = '';
+  let shownHeard = '';
   let paintedView: PlanView | undefined;
+  let paintedPlan: FloorPlan | undefined;
+  let paintedObjects: PlanObject[] | undefined;
   let painted = '';
   let storey = 0;
   let previous: Room | undefined;
+  /** What the last full pass showed: the editor's notice of that same state draws nothing again. */
+  let drawnRoom: Room | undefined;
+  let drawnSelection: Entity | undefined;
   let acousticSelection: string | undefined;
   let barriers: Entity[] = [];
   /** The zones and the listening point count the doors as open (a preview, not a setting of the level). */
@@ -771,16 +794,23 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     if (previous !== room) {
       const nextStorey = Math.min(storey, room.floorPlan ? storeyCount(room.floorPlan) - 1 : 0);
       if (previous?.id !== room.id || nextStorey !== storey) view = undefined;
-      paintedView = undefined;
-      geometryByStorey.clear();
-      objectsByStorey.clear();
+      // Every change gives a whole new document: what is kept is told apart by value, not by object.
+      // Without a floor plan, the plan shown is the box of the level round its objects.
+      const nextPlan = JSON.stringify(room.floorPlan ?? [roomBounds(room), room.spawn, room.title]);
+      const planChanged = previous?.id !== room.id || planKey !== nextPlan;
+      planKey = nextPlan;
+      if (planChanged) geometryByStorey.clear();
       filterKey = '';
-      ringSources = undefined;
       storey = nextStorey;
-      const refreshLibrary = previous?.settings?.soundLibrary !== room.settings?.soundLibrary;
+      const nextLibrary = JSON.stringify(room.settings?.soundLibrary ?? null);
+      const refreshLibrary = !previous || libraryKey !== nextLibrary;
+      libraryKey = nextLibrary;
       previous = room;
       if (refreshLibrary) showLibrary();
       barriers = soundBarriers(room.entities);
+      const nextBarriers = barriers.map(barrier => `${barrier.id}:${barrier.position.join()}:${barrier.size.join()}:${barrier.angle ?? ''}:${barrier.structure ?? ''}:${barrier.mechanism?.type ?? ''}:${barrier.colliders ? JSON.stringify(barrier.colliders) : ''}`).join(';');
+      if (barrierKey !== nextBarriers || zoneCache.size > 400) zoneCache.clear();
+      barrierKey = nextBarriers;
       owners = roomOwners(room);
       kinds = new Map(room.entities.filter(entity => cuesOf(entity).length > 0).map(entity => [entity.id, soundKindOf(room, entity)]));
       for (const { kind, count } of kindButtons) {
@@ -789,14 +819,22 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
         count.textContent = String(total);
       }
       if (listener?.roomId !== room.id) listener = undefined;
-      storeyTotal = room.floorPlan ? storeyCount(room.floorPlan) : 1;
-      corner.setStoreys(Array.from({ length: storeyTotal }, (_, index) => storeyLabel(room.floorPlan ?? {}, index)));
-      shownStorey = -1;
+      if (planChanged) {
+        storeyTotal = room.floorPlan ? storeyCount(room.floorPlan) : 1;
+        corner.setStoreys(Array.from({ length: storeyTotal }, (_, index) => storeyLabel(room.floorPlan ?? {}, index)));
+        shownStorey = -1;
+        shownHeard = 'none yet';
+      }
     }
     if (shownStorey !== storey) {
       shownStorey = storey;
       corner.show(storey);
     }
+    if (!mapOnly) {
+      drawnRoom = room;
+      drawnSelection = editor.selection;
+    }
+    let restoreField: string | null | undefined;
     const focused = document.activeElement;
     const focusedList = focused?.closest<HTMLElement>('.sound-pins, .sound-source-list');
     const focusedId = focused instanceof HTMLElement ? focused.dataset.soundSource : undefined;
@@ -818,7 +856,6 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       }
       clearFilters.hidden = !search.value;
       resultCount.textContent = entries.length === 0 ? '' : `${entries.length} source${entries.length === 1 ? '' : 's'}`;
-      const listScroll = sources.scrollTop;
       const row = (entity: Entity) => {
         const control = button(entity.label ?? entity.id, () => {
           if (storey !== floorOf(room, entity)) view = undefined;
@@ -841,21 +878,34 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
         const holder = groups.find(group => group.sources.some(entity => entity.id === selected.id));
         if (holder) folded.delete(holder.key);
       }
-      let headed = -1;
-      sources.replaceChildren(...groups.flatMap(group => {
-        const node = el('details', { className: 'sound-source-group', open: !!query || !folded.has(group.key) },
-          el('summary', {}, group.label, el('small', {}, String(group.sources.length))), ...group.sources.map(row));
-        node.ontoggle = () => {
-          if (query) return;
-          if (node.open) folded.delete(group.key);
-          else folded.add(group.key);
-        };
-        const heading = storeyTotal > 1 && headed !== group.storey ? [el('h3', {}, storeyLabel(room.floorPlan ?? {}, group.storey))] : [];
-        headed = group.storey;
-        return [...heading, node];
-      }));
-      sources.scrollTop = listScroll;
-      if (!entries.length) sources.textContent = 'Aucune source correspondante.';
+      // The tree is built again only when what it lists changed; a selection just moves its mark.
+      const nextTree = JSON.stringify([!!query, groups.map(group => [group.key, group.label, folded.has(group.key),
+        storeyTotal > 1 ? storeyLabel(room.floorPlan ?? {}, group.storey) : '',
+        group.sources.map(entity => [entity.id, entity.label ?? '', kindOf(entity), floorOf(room, entity)])])]);
+      if (nextTree === shownTree) {
+        for (const control of sources.querySelectorAll<HTMLButtonElement>('button[data-sound-source]')) {
+          const pressed = String(!robot && control.dataset.soundSource === selected?.id);
+          if (control.getAttribute('aria-pressed') !== pressed) control.setAttribute('aria-pressed', pressed);
+        }
+      } else {
+        shownTree = nextTree;
+        const listScroll = sources.scrollTop;
+        let headed = -1;
+        sources.replaceChildren(...groups.flatMap(group => {
+          const node = el('details', { className: 'sound-source-group', open: !!query || !folded.has(group.key) },
+            el('summary', {}, group.label, el('small', {}, String(group.sources.length))), ...group.sources.map(row));
+          node.ontoggle = () => {
+            if (query) return;
+            if (node.open) folded.delete(group.key);
+            else folded.add(group.key);
+          };
+          const heading = storeyTotal > 1 && headed !== group.storey ? [el('h3', {}, storeyLabel(room.floorPlan ?? {}, group.storey))] : [];
+          headed = group.storey;
+          return [...heading, node];
+        }));
+        sources.scrollTop = listScroll;
+        if (!entries.length) sources.textContent = 'Aucune source correspondante.';
+      }
       robotNode.setAttribute('aria-pressed', String(robot));
       if (listedSelection !== selected?.id) {
         listedSelection = selected?.id;
@@ -1095,48 +1145,69 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
           }
         }
       }
-      if (focusKey && document.activeElement?.getAttribute('data-sound-field') !== focusKey) {
-        rightPane.querySelector<HTMLElement>(`[data-sound-field="${focusKey}"]`)?.focus({ preventScroll: true });
-      }
+      restoreField = focusKey;
     }
+    drawMap(room, selected);
+    // The focus goes back where it was once everything is in place: one layout for the whole pass.
+    if (restoreField && document.activeElement?.getAttribute('data-sound-field') !== restoreField) {
+      rightPane.querySelector<HTMLElement>(`[data-sound-field="${restoreField}"]`)?.focus({ preventScroll: true });
+    }
+    if (focusedId && document.activeElement !== focused && (focusedList === pins || focusedList === sources)) {
+      [...focusedList.querySelectorAll<HTMLButtonElement>('button')]
+        .find(control => control.dataset.soundSource === focusedId)?.focus({ preventScroll: true });
+    }
+  }
 
+  /** The plan and what lies on it: its picture, the zones, the pins, the marks of the tools. */
+  function drawMap(room: Room, selected: Entity | undefined) {
     const viewport = size();
     if (!viewport.width || !viewport.height) return;
     const ratio = Math.min(devicePixelRatio, 2);
     const frame = `${storey}:${viewport.width}:${viewport.height}:${ratio}`;
-    if (!view || painted !== frame || view !== paintedView) {
+    let geometry = geometryByStorey.get(storey);
+    if (!geometry) {
+      const plan = room.floorPlan ? storeyPlan(room.floorPlan, storey) : undefined;
+      geometry = plan;
+      if (!geometry?.rooms.length) {
+        const bounds = roomBounds(room);
+        const [x, , z] = Number.isFinite(bounds.width) ? bounds.centre : room.spawn;
+        const width = Number.isFinite(bounds.width) ? Math.max(1, bounds.width) : 6;
+        const depth = Number.isFinite(bounds.depth) ? Math.max(1, bounds.depth) : 5;
+        const fallback = singleRoomPlan();
+        geometry = { ...fallback, rooms: [{ ...fallback.rooms[0]!, x: x - width / 2, z: z - depth / 2, width, depth, label: room.title }] };
+      }
+      geometryByStorey.set(storey, geometry);
+    }
+    // The furniture of the storey: the same list is kept while no rectangle of it changed.
+    let objects = objectsByStorey.get(storey);
+    if (objects?.room !== room) {
+      const list = planObjects(room, floorLevel(room), room.floorPlan && storey + 1 < storeyTotal ? storeyElevation(room.floorPlan, storey + 1) : undefined);
+      const kept = objects && objects.list.length === list.length && objects.list.every((shown, index) => {
+        const next = list[index]!;
+        return shown.x === next.x && shown.z === next.z && shown.width === next.width && shown.depth === next.depth && shown.angle === next.angle && shown.tall === next.tall;
+      });
+      objects = { room, list: kept ? objects!.list : list };
+      objectsByStorey.set(storey, objects);
+    }
+    view ??= fitView(viewport, planBounds(geometry));
+    // The plan is painted again only when what it shows changed: not for a volume, a sound or a selection.
+    if (painted !== frame || view !== paintedView || geometry !== paintedPlan || objects.list !== paintedObjects) {
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
-      let geometry = geometryByStorey.get(storey);
-      if (!geometry) {
-        const plan = room.floorPlan ? storeyPlan(room.floorPlan, storey) : undefined;
-        geometry = plan;
-        if (!geometry?.rooms.length) {
-          const bounds = roomBounds(room);
-          const [x, , z] = Number.isFinite(bounds.width) ? bounds.centre : room.spawn;
-          const width = Number.isFinite(bounds.width) ? Math.max(1, bounds.width) : 6;
-          const depth = Number.isFinite(bounds.depth) ? Math.max(1, bounds.depth) : 5;
-          const fallback = singleRoomPlan();
-          geometry = { ...fallback, rooms: [{ ...fallback.rooms[0]!, x: x - width / 2, z: z - depth / 2, width, depth, label: room.title }] };
-        }
-        geometryByStorey.set(storey, geometry);
-      }
-      view ??= fitView(viewport, planBounds(geometry));
       const pixelWidth = Math.round(viewport.width * ratio);
       const pixelHeight = Math.round(viewport.height * ratio);
       if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
       if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       ctx.save();
-      let objects = objectsByStorey.get(storey);
-      if (!objects) {
-        objects = planObjects(room, floorLevel(room), room.floorPlan && storey + 1 < storeyTotal ? storeyElevation(room.floorPlan, storey + 1) : undefined);
-        objectsByStorey.set(storey, objects);
-      }
-      drawPlan(ctx, viewport, view, geometry, { step: 1, objects });
+      drawPlan(ctx, viewport, view, geometry, { step: 1, objects: objects.list });
       ctx.restore();
       painted = frame;
       paintedView = view;
+      paintedPlan = geometry;
+      paintedObjects = objects.list;
+      // Read by the tests: how many times the plan was painted.
+      map.dataset.planPaints = String(++planPaints);
     }
     const projection = view;
     if (!projection) return;
@@ -1156,72 +1227,96 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       });
       triggerArea.textContent = 'Zone de déclenchement';
     }
-    const nextRingSources = allZones ? room.entities : undefined;
-    if (ringSources !== nextRingSources || ringSelection !== selected || ringStorey !== storey || ringRoom !== room || ringDoors !== doorsOpen) {
-      ringSources = nextRingSources;
+    if (ringAll !== allZones || ringSelection !== selected || ringStorey !== storey || ringRoom !== room || ringDoors !== doorsOpen) {
+      ringAll = allZones;
       ringSelection = selected;
       ringStorey = storey;
       ringRoom = room;
       ringDoors = doorsOpen;
       const floor = floorLevel(room);
       // A source of another storey shows here too when its sound comes through the floor (lot SO-U10).
-      const items = (nextRingSources ?? (selected ? [selected] : [])).flatMap(entity => {
+      const items = (allZones ? room.entities : selected ? [selected] : []).flatMap(entity => {
         if (entity.soundReach === undefined) return [];
-        const zone = audibleZone(entity, floor, barriers, isPreviewDoorOpen);
+        const zone = zoneOf(entity, floor);
         const from = floorOf(room, entity);
         return zone ? [{ entity, id: entity.id, kind: kindOf(entity), selected: entity.id === selected?.id, zone,
           ...(from === storey ? {} : { from: from > storey ? 'above' as const : 'below' as const }) }] : [];
       });
-      reach.set(items);
-      originControls = items.filter(item => item.from).map(({ entity, kind, from }) => {
+      // Each layer is rebuilt only when what it shows changed.
+      if (items.length !== shownReach.length || items.some((item, index) => {
+        const shown = shownReach[index]!;
+        return item.id !== shown.id || item.kind !== shown.kind || item.selected !== shown.selected || item.zone !== shown.zone || item.from !== shown.from;
+      })) reach.set(items);
+      shownReach = items;
+      const through = items.flatMap(({ entity, kind, from }) => {
+        if (!from) return [];
         const home = floorOf(room, entity);
-        const name = `${entity.label ?? entity.id} · ${storeyLabel(room.floorPlan ?? {}, home)}`;
-        const control = button(`${from === 'above' ? '↑' : '↓'} ${storeyChip(home)}`, () => {
-          storey = home;
-          view = undefined;
-          robot = false;
-          if (editor.selection?.id === entity.id) draw();
-          else editor.select(entity.id);
-        }, `${name} : entendu ici à travers le ${from === 'above' ? 'plafond' : 'plancher'}`);
-        control.dataset.kind = kind;
-        control.dataset.soundOrigin = entity.id;
-        return { entity, control };
+        return [{ entity, kind, from, home, name: `${entity.label ?? entity.id} · ${storeyLabel(room.floorPlan ?? {}, home)}` }];
       });
-      origins.replaceChildren(...originControls.map(item => item.control));
+      const nextOrigins = through.map(({ entity, kind, from, home, name }) => `${entity.id}|${kind}|${from}|${home}|${name}`).join('\n');
+      if (nextOrigins === shownOrigins) originControls.forEach((item, index) => { item.entity = through[index]!.entity; });
+      else {
+        shownOrigins = nextOrigins;
+        originControls = through.map(({ entity, kind, from, home, name }) => {
+          const control = button(`${from === 'above' ? '↑' : '↓'} ${storeyChip(home)}`, () => {
+            storey = home;
+            view = undefined;
+            robot = false;
+            if (editor.selection?.id === entity.id) draw();
+            else editor.select(entity.id);
+          }, `${name} : entendu ici à travers le ${from === 'above' ? 'plafond' : 'plancher'}`);
+          control.dataset.kind = kind;
+          control.dataset.soundOrigin = entity.id;
+          return { entity, control };
+        });
+        origins.replaceChildren(...originControls.map(item => item.control));
+      }
       // The chips of the other storeys where the chosen source is heard.
       const heard = new Set<number>();
       if (selected && !robot && room.floorPlan && selected.soundReach !== undefined) {
         const home = floorOf(room, selected);
         for (let index = 0; index < storeyTotal; index++) {
-          if (index !== home && audibleZone(selected, storeyElevation(room.floorPlan, index), barriers, isPreviewDoorOpen)) heard.add(index);
+          if (index !== home && zoneOf(selected, storeyElevation(room.floorPlan, index))) heard.add(index);
         }
       }
-      corner.heard(heard, selected ? kindOf(selected) : undefined);
+      const heardKind = selected ? kindOf(selected) : undefined;
+      const nextHeard = `${[...heard].join()}|${heardKind ?? ''}`;
+      if (nextHeard !== shownHeard) {
+        shownHeard = nextHeard;
+        corner.heard(heard, heardKind);
+      }
     }
     reach.place(projection, viewport);
     for (const { entity, control } of originControls) {
       const [x, y] = toScreen(projection, viewport, entity.position[0], entity.position[2]);
       Object.assign(control.style, { left: `${x}px`, top: `${y}px` });
     }
+    // The pins are made again only when the sources of the storey changed; each follows its source.
     if (drawnEntries !== entries || pinStorey !== storey) {
       drawnEntries = entries;
       pinStorey = storey;
-      markerControls = entries.filter(entity => floorOf(room, entity) === storey).map(entity => {
-        const name = entity.label ?? entity.id;
-        const pin = button('', () => {
-          const same = !robot && editor.selection?.id === entity.id;
-          robot = false;
-          editor.select(entity.id);
-          if (!same) draw();
-        }, name);
-        pin.dataset.soundSource = entity.id;
-        pin.dataset.kind = kindOf(entity);
-        pin.toggleAttribute('data-tuned', soundTuned(entity));
-        pin.innerHTML = icon(soundKinds.find(kind => kind.id === pin.dataset.kind)!.glyph);
-        pin.setAttribute('aria-label', name);
-        return { entity, pin };
-      });
-      pins.replaceChildren(...markerControls.map(({ pin }) => pin));
+      const pinned = entries.filter(entity => floorOf(room, entity) === storey);
+      const nextPins = `${storey}\n${pinned.map(entity => `${entity.id}|${entity.label ?? ''}|${kindOf(entity)}|${soundTuned(entity)}`).join('\n')}`;
+      if (nextPins === shownPins) markerControls.forEach((item, index) => { item.entity = pinned[index]!; });
+      else {
+        shownPins = nextPins;
+        markerControls = pinned.map(entity => {
+          const name = entity.label ?? entity.id;
+          const pin = button('', () => {
+            const same = !robot && editor.selection?.id === entity.id;
+            robot = false;
+            editor.select(entity.id);
+            if (!same) draw();
+          }, name);
+          pin.dataset.soundSource = entity.id;
+          pin.dataset.kind = kindOf(entity);
+          pin.toggleAttribute('data-tuned', soundTuned(entity));
+          pin.innerHTML = icon(soundKinds.find(kind => kind.id === pin.dataset.kind)!.glyph);
+          pin.setAttribute('aria-label', name);
+          return { entity, pin };
+        });
+        pins.replaceChildren(...markerControls.map(({ pin }) => pin));
+      }
     }
     for (const { entity, pin } of markerControls) {
       const [x, y] = toScreen(projection, viewport, entity.position[0], entity.position[2]);
@@ -1230,10 +1325,18 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       pin.style.left = `${x}px`;
       pin.style.top = `${y}px`;
     }
-    if (focusedId && document.activeElement !== focused && (focusedList === pins || focusedList === sources)) {
-      [...focusedList.querySelectorAll<HTMLButtonElement>('button')]
-        .find(control => control.dataset.soundSource === focusedId)?.focus({ preventScroll: true });
+  }
+
+  /** The zone of a source on a floor: worked out once for what shapes it (see `zoneCache`). */
+  function zoneOf(entity: Entity, floor: number) {
+    const through = entity.soundTransmission;
+    const key = `${entity.id}|${floor}|${entity.position.join()}|${entity.soundReach}|${entity.soundGain === 0}|${through?.wall}|${through?.openDoor}|${through?.floor}|${doorsOpen}`;
+    if (!zoneCache.has(key)) {
+      zoneCache.set(key, audibleZone(entity, floor, barriers, isPreviewDoorOpen));
+      // Read by the tests: how many zones were worked out.
+      map.dataset.zonePasses = String(++zonePasses);
     }
+    return zoneCache.get(key);
   }
 
   /** The floor the robot stands on, on the storey shown (its starting height in a level without a plan). */
@@ -1437,7 +1540,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   map.onpointercancel = endDrag;
   map.onlostpointercapture = endDrag;
   search.oninput = () => draw();
-  const observer = new ResizeObserver(() => draw(true));
+  const observer = new ResizeObserver(() => { mapSize = undefined; draw(true); });
   function setOn(value: boolean) {
     if (value === on) return;
     on = value;
@@ -1452,6 +1555,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       side.edge.title = on ? side.name : side.title;
     }
     if (on) {
+      mapSize = undefined;
       observer.observe(map);
       draw();
     } else {
@@ -1472,7 +1576,8 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   }
   const unsubscribe = editor.onChange(() => {
     if (!editor.editing) setOn(false);
-    else draw();
+    // A click here has already drawn the selection it made: nothing to draw twice.
+    else if (editor.document !== drawnRoom || editor.selection !== drawnSelection) draw();
   });
   return { setOn, toggle: () => setOn(!on), dispose() { setOn(false); unsubscribe(); for (const side of sides) side.pane.remove(); budgetLine.dispose(); } };
 }

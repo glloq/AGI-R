@@ -535,3 +535,76 @@ test('Sons : le son traverse les planchers, visible sur l’autre étage et rég
   await expect(dock.locator('.sound-reach[data-selected]')).toHaveAttribute('data-from', 'above');
   await expect(dock.locator('.sound-origins button')).toHaveText('↑ +1');
 });
+
+test('Sons : une modification ne refait que ce qu’elle change — zones, plan et arbre gardés (SO-U11)', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./studio/?page=studio&scene=complexe&atelier=sons');
+  const dock = page.getByRole('region', { name: 'Sons' });
+  await expect(dock).toBeVisible({ timeout: 25_000 });
+  const left = page.locator('[data-panel="left"] .sound-left');
+  const right = page.locator('[data-panel="right"] .sound-right');
+  const map = dock.locator('.sound-map');
+  const count = async (name: string) => Number(await map.getAttribute(name) ?? 0);
+  const row = (name: string) => left.locator('.sound-source-list').getByRole('button', { name });
+  await row('Jingle d’accueil').click();
+  const zone = dock.locator('.sound-reach[data-selected]');
+  await expect(zone.locator('path')).toHaveCount(2);
+  // One zone for the storey shown, one for the storey above (the mark on its chip).
+  const zones = await count('data-zone-passes');
+  const paints = await count('data-plan-paints');
+  expect(zones).toBe(2);
+  expect(paints).toBeGreaterThan(0);
+  // The rows of the tree are marked: a row made again would lose its mark.
+  await left.locator('.sound-source-list button[data-sound-source]').evaluateAll(rows => rows.forEach(item => { (item as HTMLElement).dataset.kept = 'yes'; }));
+  const rows = await left.locator('.sound-source-list button[data-sound-source]').count();
+  const shape = await zone.locator('.sound-reach-direct').getAttribute('d');
+
+  // A volume: saved, shown, and neither a zone nor the plan nor the tree is made again.
+  const volume = () => right.getByLabel('Volume en jeu');
+  const before = await volume().inputValue();
+  await volume().focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(volume()).not.toHaveValue(before);
+  await expect(volume()).toBeFocused();
+  await expect(page.locator('[data-edit-message]')).toHaveText('Salle modifiée. « Jouer » relance la simulation depuis cette version.');
+  expect(await count('data-zone-passes')).toBe(zones);
+  expect(await count('data-plan-paints')).toBe(paints);
+  await expect(left.locator('.sound-source-list button[data-kept]')).toHaveCount(rows);
+  await expect(zone.locator('.sound-reach-direct')).toHaveAttribute('d', shape!);
+
+  // Another source and back: the tree moves its mark, the zone already worked out is shown again.
+  const door = left.locator('.sound-source-list button[data-sound-source="plan-door-porte-sas"]');
+  await door.click();
+  await expect(door).toHaveAttribute('aria-pressed', 'true');
+  await expect(row('Jingle d’accueil')).toHaveAttribute('aria-pressed', 'false');
+  await expect(dock.locator('.sound-pins button[aria-pressed="true"]')).toHaveAttribute('data-sound-source', 'plan-door-porte-sas');
+  await row('Jingle d’accueil').click();
+  await expect(zone.locator('.sound-reach-direct')).toHaveAttribute('d', shape!);
+  expect(await count('data-zone-passes')).toBe(zones);
+  expect(await count('data-plan-paints')).toBe(paints);
+  await expect(left.locator('.sound-source-list button[data-kept]')).toHaveCount(rows);
+
+  // A reach changes the zones, and only them.
+  const reach = right.getByLabel('Portée (m)');
+  await reach.fill('5');
+  await reach.press('Enter');
+  await expect(zone.locator('.sound-reach-direct')).not.toHaveAttribute('d', shape!);
+  expect(await count('data-zone-passes')).toBeGreaterThan(zones);
+  expect(await count('data-plan-paints')).toBe(paints);
+
+  // Simulated open doors change what passes: the zones are worked out again, the plan is not painted again.
+  const passes = await count('data-zone-passes');
+  await dock.getByRole('button', { name: 'Simuler les portes ouvertes' }).click();
+  await expect.poll(() => count('data-zone-passes')).toBeGreaterThan(passes);
+  expect(await count('data-plan-paints')).toBe(paints);
+
+  // Dragging the plan paints it again, and works out no zone.
+  const after = await count('data-zone-passes');
+  const box = (await map.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height - 40);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 60, box.y + box.height - 70, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(() => count('data-plan-paints')).toBeGreaterThan(paints);
+  expect(await count('data-zone-passes')).toBe(after);
+});

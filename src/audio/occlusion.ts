@@ -48,22 +48,33 @@ const WALL_PIECE_HEIGHT = 1.5;
 /** Whether the path from `origin` along `direction` (its whole length) enters a box on the way. */
 const enters = (hit: number | undefined) => hit !== undefined && hit > 1e-6 && hit < 1 - 1e-6;
 
+/** The pieces of a compound decor that are walls, as boxes (centre, size): worked out once per decor. */
+const wallPieces = new WeakMap<Entity, readonly (readonly [Point, Point])[]>();
+function piecesOf(barrier: Entity) {
+  let pieces = wallPieces.get(barrier);
+  if (!pieces) {
+    const { position, size } = barrier;
+    pieces = (barrier.colliders ?? []).filter(({ min, max }) => (max[1] - min[1]) * size[1] >= WALL_PIECE_HEIGHT).map(({ min, max }) => [
+      position.map((value, axis) => value + ((min[axis]! + max[axis]!) / 2 - 0.5) * size[axis]!) as Point,
+      size.map((value, axis) => (max[axis]! - min[axis]!) * value) as Point,
+    ] as const);
+    wallPieces.set(barrier, pieces);
+  }
+  return pieces;
+}
+
 /**
  * Whether the path goes through `barrier`: through its box, or, for a decor made of several pieces
  * (the walls of a stairwell, the guards of a storey), through one that is a wall and not just
  * through their common box.
  */
 function crosses(origin: Point, direction: Point, barrier: Entity) {
-  const { position, size, colliders } = barrier;
-  const hit = barrier.angle ? rayTurnedBox(origin, direction, barrier) : rayBox(origin, direction, position, size);
-  if (!colliders || barrier.angle) return enters(hit);
+  const hit = barrier.angle ? rayTurnedBox(origin, direction, barrier) : rayBox(origin, direction, barrier.position, barrier.size);
+  if (!barrier.colliders || barrier.angle) return enters(hit);
   // The source may sit inside the common box (a speaker in a stairwell): only the pieces tell.
-  return hit !== undefined && hit < 1 - 1e-6 && colliders.some(({ min, max }) => {
-    if ((max[1] - min[1]) * size[1] < WALL_PIECE_HEIGHT) return false;
-    const centre = position.map((value, axis) => value + ((min[axis]! + max[axis]!) / 2 - 0.5) * size[axis]!) as Point;
-    const extent = size.map((value, axis) => (max[axis]! - min[axis]!) * value) as Point;
-    return enters(rayBox(origin, direction, centre, extent));
-  });
+  if (hit === undefined || hit >= 1 - 1e-6) return false;
+  for (const [centre, extent] of piecesOf(barrier)) if (enters(rayBox(origin, direction, centre, extent))) return true;
+  return false;
 }
 
 /**
@@ -79,11 +90,12 @@ export function spatialSoundGain(
   let gain = soundGainAt(position, listener, source.soundGain ?? 1, source.soundReach);
   if (!gain || !barriers.length) return gain;
   const direction: Point = [listener[0] - position[0], listener[1] - position[1], listener[2] - position[2]];
-  if (direction.every(value => value === 0)) return gain;
+  if (direction[0] === 0 && direction[1] === 0 && direction[2] === 0) return gain;
   const wall = source.soundTransmission?.wall ?? DEFAULT_SOUND_TRANSMISSION.wall;
   const openDoor = source.soundTransmission?.openDoor ?? DEFAULT_SOUND_TRANSMISSION.openDoor;
   const floor = source.soundTransmission?.floor ?? DEFAULT_SOUND_TRANSMISSION.floor;
-  const [low, high] = position[1] < listener[1] ? [position[1], listener[1]] : [listener[1], position[1]];
+  const low = Math.min(position[1], listener[1]);
+  const high = Math.max(position[1], listener[1]);
   let slabs: number[] | undefined;
   for (const barrier of barriers) {
     if (source.id === barrier.id) continue;
