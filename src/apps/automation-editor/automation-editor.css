@@ -581,3 +581,9 @@
 .view-menu button:hover, .view-menu button:focus-visible { background: #223747; }
 .view-menu svg { width: 16px; height: 16px; flex: none; }
 .view-menu[hidden] { display: none; }
+
+/* Lot PV-1 (docs/91): the plan of the level in place of the 3D view while editing. */
+.stage > .auto-plan { position: absolute; inset: 0; z-index: 25; }
+.studio-shell[data-auto-plan] .stage > :not(.auto-plan):not([data-toast]) { visibility: hidden; }
+.auto-plan-legend { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 10px; padding: 3px 8px; border-radius: 6px; background: #0c151bcc; font-size: .74rem; color: #c9d4da; pointer-events: none; }
+.auto-plan-legend i { display: inline-block; width: 10px; height: 10px; margin-right: 4px; border-radius: 2px; vertical-align: -1px; }
