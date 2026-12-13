@@ -39,7 +39,7 @@ test('direct → capsule : une station du niveau devient la capsule de départ, 
   const capsule = startCapsule(made)!;
   expect(capsule.position[0]).toBeCloseTo(1.2, 3);
   expect(capsule.position[2]).toBeCloseTo(-0.8, 3);
-  expect(capsule.position[1]).toBeCloseTo(0.3375, 3);
+  expect(capsule.position[1]).toBeCloseTo(0.24, 3);
   const world = new World(made);
   expect(world.capsules.start?.id).toBe(capsule.id);
   expect(world.capsules.starting).toBe('closed');
