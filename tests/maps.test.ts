@@ -1,3 +1,4 @@
+import { audioCost } from '../src/content/resources/audio-cost';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadStudioDecor } from '../src/apps/studio-decor';
 import { darkRooms } from '../src/content/engine-settings';
@@ -344,10 +345,25 @@ describe('Complexe, carte légère (CX-1)', () => {
 describe('Complexe, carte légère : l’atelier Sons (SO-7)', () => {
   const up = storeyElevation(floorPlanSchema.parse(complexePlan()), 1);
 
-  it('a une variante sur la poussée des cartons, gardée à l’export (une seule : le budget audio de « PC modeste »)', () => {
+  it('a une variante sur la poussée des cartons, gardée à l’export, dans le budget audio de « PC modeste »', () => {
     const room = complexeRoom();
     expect(resolvedActionSound(room, 'push')).toBe('son-carton');
-    expect(Object.keys(gameLevel(room).room.settings?.soundLibrary ?? {})).toEqual(['son-carton']);
+    expect(Object.keys(gameLevel(room).room.settings?.soundLibrary ?? {})).toContain('son-carton');
+    // Audio v2: the sounds of machines and the composed click stay within « PC modeste » (8 sounds, 3 Kio).
+    const cost = audioCost(room);
+    expect(cost.recipes).toBeLessThanOrEqual(8);
+    expect(cost.kib).toBeLessThanOrEqual(3);
+  });
+
+  it('audio v2 : tapis de la cage en son de machine, bouton rouge en son composé, tous gardés pour le jeu', () => {
+    const room = complexeRoom();
+    const belts = room.entities.filter(entity => entity.id.startsWith('plan-stairs-cage-volee-') && entity.soundEvents);
+    expect(belts.length).toBe(1);
+    for (const belt of belts) expect(belt.soundEvents).toEqual({ start: 'son-tapis-depart', run: 'son-tapis-marche', stop: 'son-tapis-arret' });
+    expect(room.settings?.soundLibrary?.['son-bouton-relais']?.parts?.[0]).toEqual({ ref: 'click', repeat: 2, every: 0.07 });
+    const played = gameLevel(room).room;
+    expect(Object.keys(played.settings?.soundLibrary ?? {}).sort()).toEqual(['son-bouton-relais', 'son-carton', 'son-tapis-arret', 'son-tapis-depart', 'son-tapis-marche']);
+    expect(played.entities.find(entity => entity.id === 'bouton-rouge')?.soundCues?.click).toBe('son-bouton-relais');
   });
 
   it('joué : le jingle d’accueil sonne une seule fois, au départ, sans sous-titre (SO-U4 : le type « ambiance » du Plan sonore)', () => {

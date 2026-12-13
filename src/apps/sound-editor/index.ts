@@ -1312,7 +1312,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
           }), 'machine');
           inspector.append(el('h3', {}, 'Son de machine'), el('div', { className: 'sound-field-row' }, machine),
             el('p', { className: 'sound-source-type' }, phases
-              ? `${phases} phase${phases > 1 ? 's' : ''} : démarrage à la mise en marche, marche en boucle, arrêt.`
+              ? `${phases} phase${phases > 1 ? 's' : ''} : le démarrage et l’arrêt jouent à la place des sons de mise en marche et d’arrêt ci-dessus, la marche en boucle tant que l’objet tourne.`
               : 'Démarrage, marche en boucle et arrêt, faits à partir d’un moteur, d’un vérin, d’un convoyeur…'));
         }
         inspector.append(el('h3', {}, 'Volume et portée'),

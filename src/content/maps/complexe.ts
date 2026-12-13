@@ -153,6 +153,13 @@ export function complexeRoom(): Room {
       // in the « PC modeste » budget of audio settings: two put the level at 90 %).
       soundLibrary: {
         'son-carton': { label: 'Carton poussé', base: 'thud', recipe: { pitch: 0.7, gain: 0.8 } },
+        // Audio v2 (A5): the tank's stairwell belts are machines in three phases (« Son de machine »,
+        // family Convoyeur): they start as R-01 comes near, hum while running, stop behind it.
+        'son-tapis-depart': { label: 'Tapis de la cage · Démarrage', base: 'door-open', recipe: { pitch: 1, gain: 1 }, zzfx: [0.5, 0, 44.65, 0.02, 0.3, null, 3, null, null, null, 44.65, 0.2, null, 0.42, null, null, null, null, null, null, -1200] },
+        'son-tapis-marche': { label: 'Tapis de la cage · Marche', base: 'lift', recipe: { pitch: 1, gain: 1 }, zzfx: [0.45, 0, 89.73, null, 1.048, 0, 3, null, null, null, null, null, 0.09524, 0.45, null, null, null, null, null, 0.32, -1160] },
+        'son-tapis-arret': { label: 'Tapis de la cage · Arrêt', base: 'door-close', recipe: { pitch: 1, gain: 1 }, zzfx: [0.45, 0, 89.3, 0.005, 0.05, 0.4, 3, null, -0.5, null, null, null, null, 0.42, null, null, null, null, null, null, -1100] },
+        // Composed on the timeline (« Composer un son »): the red button's double click and its relay.
+        'son-bouton-relais': { label: 'Bouton rouge · Relais', base: 'click', recipe: { pitch: 1, gain: 1 }, parts: [{ ref: 'click', repeat: 2, every: 0.07 }, { ref: 'thud', delay: 0.16, gain: 0.6, pitch: 1.6 }] },
       },
       actionSounds: { push: 'son-carton' },
     },
@@ -388,6 +395,13 @@ export function complexeRoom(): Room {
     }),
     links: placed.links.filter(link => link.to !== 'puzzle-paddle-1-lamp'),
     reactions: [...(placed.reactions ?? []), cheer] }, 'puzzle-sliding-1-screen', true);
+  // Audio v2: the machine sounds and the composed click on the objects the plan and the kit made.
+  const sounding = { ...named, entities: named.entities.map(entity => {
+    // One flight's motor for the three (each loop holds one of the 4 voices of « PC modeste »).
+    if (entity.id === 'plan-stairs-cage-volee-2') return { ...entity, soundGain: 0.5, soundReach: 6, soundEvents: { start: 'son-tapis-depart', run: 'son-tapis-marche', stop: 'son-tapis-arret' } } as Entity;
+    if (entity.id === 'bouton-rouge') return { ...entity, soundCues: { ...entity.soundCues, click: 'son-bouton-relais' } } as Entity;
+    return entity;
+  }) };
   // « Animer »: the alarm lamp of the red room (ambiances, docs/46 § 6.6).
-  return roomSchema.parse(setAmbiance(named, 'plan-lamp-rouge-1', animationPresets.find(item => item.id === 'emergency')!, 'always'));
+  return roomSchema.parse(setAmbiance(sounding, 'plan-lamp-rouge-1', animationPresets.find(item => item.id === 'emergency')!, 'always'));
 }

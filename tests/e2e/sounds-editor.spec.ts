@@ -215,8 +215,9 @@ test('Sons : types de points en couleurs sur le plan, filtres cumulables, « Son
   expect(await colour('.sound-pins button[data-kind="interaction"]')).toBe('rgb(92, 200, 255)');
   expect(await colour('.sound-workflows button[data-kind="zia"]')).toBe('rgb(166, 255, 58)');
   await expect(tree.locator('button[data-kind="ambience"] svg')).toHaveCount(1);
-  // A tuned source carries a dot (on this storey the jingle, whose reach was set).
-  expect(await dock.locator('.sound-pins button[data-tuned]').evaluateAll(pins => pins.map(pin => pin.getAttribute('aria-label')))).toEqual(['Jingle d’accueil']);
+  // A tuned source carries a dot (on this storey the jingle, whose reach was set, and the red
+  // button, whose click is a sound composed on the timeline, audio v2).
+  expect(await dock.locator('.sound-pins button[data-tuned]').evaluateAll(pins => pins.map(pin => pin.getAttribute('aria-label')))).toEqual(['Bouton de la salle rouge', 'Jingle d’accueil']);
 
   // Hiding a type hides its points and its rows; a double click keeps one type alone.
   await type('Interaction').click();
@@ -250,7 +251,8 @@ test('Sons : types de points en couleurs sur le plan, filtres cumulables, « Son
   await type('Interaction').click();
   await type('ZIA').click();
   await types.getByRole('button', { name: 'Sources réglées seulement' }).click();
-  await expect(left.locator('.sound-filter-status')).toContainText('3 sources');
+  // (The red button's composed click, audio v2, is one of them.)
+  await expect(left.locator('.sound-filter-status')).toContainText('4 sources');
 
   // « Ajouter » → « Son continu » : a decor speaker and the reaction that repeats it from the start of the level.
   await left.getByRole('tab', { name: 'Ajouter' }).click();
@@ -277,22 +279,24 @@ test('Sons : la ligne de budget « Sons » remplace celle du niveau et détaille
   await expect(level).toBeHidden();
   await expect(line).toBeVisible();
   expect((await line.boundingBox())!.height).toBeLessThanOrEqual(20);
-  await expect(line).toContainText('1 son continu · 0 objets au son remplacé · 1 son personnalisé');
-  await expect(line.locator('.resource-value')).toHaveText('✓ 38 %');
+  // Audio v2: the stairwell belt's run phase is a continuous sound, the red button's composed click
+  // a replaced sound, the belt's three phases and the click four personal sounds more.
+  await expect(line).toContainText('2 sons continus · 1 objet au son remplacé · 5 sons personnalisés');
+  await expect(line.locator('.resource-value')).toHaveText('✓ 63 %');
   await expect(line).toHaveAttribute('data-state', 'optimal');
 
   // Its details: one gauge per measure, with the amount beside the share.
   const track = line.locator('.resource-track');
-  await expect(track).toHaveAttribute('aria-label', 'Budget des sons « PC modeste » : 38 % (Optimal), le plus chargé : Haut-parleurs. Détails');
+  await expect(track).toHaveAttribute('aria-label', 'Budget des sons « PC modeste » : 63 % (Optimal), le plus chargé : Sons personnalisés. Détails');
   await track.click();
   const details = page.getByRole('dialog', { name: 'Budget des sons' });
   await expect(details.locator('[data-sound-measure]')).toHaveCount(6);
-  await expect(details.locator('[data-sound-measure="continuous"]')).toContainText('1 / 4');
+  await expect(details.locator('[data-sound-measure="continuous"]')).toContainText('2 / 4');
   await expect(details.locator('[data-sound-measure="voices"]')).toContainText('/ 24');
-  await expect(details.locator('[data-sound-measure="recipes"]')).toContainText('1 / 8');
+  await expect(details.locator('[data-sound-measure="recipes"]')).toContainText('5 / 8');
   await expect(details.locator('[data-sound-measure="size"]')).toContainText('/ 3 Kio');
   await expect(details.locator('[data-sound-measure="speakers"]')).toContainText('3 / 8');
-  await expect(details.locator('[data-sound-measure="replaced"]')).toContainText('0');
+  await expect(details.locator('[data-sound-measure="replaced"]')).toContainText('1');
   await expect(details).toContainText('Rien à alléger');
   await expect(details).toContainText('Tous les sons sont synthétisés');
   await track.press('Escape');
@@ -304,10 +308,10 @@ test('Sons : la ligne de budget « Sons » remplace celle du niveau et détaille
   await left.getByRole('tab', { name: 'Ajouter' }).click();
   await left.getByRole('button', { name: 'Son continu (boucle)' }).click();
   await dock.locator('.sound-map').click({ position: { x: 200, y: 200 } });
-  await expect(line).toContainText('2 sons continus');
-  await expect(line.locator('.resource-value')).toHaveText('✓ 50 %');
+  await expect(line).toContainText('3 sons continus');
+  await expect(line.locator('.resource-value')).toHaveText('! 75 %');
   await track.click();
-  await expect(details.locator('[data-sound-measure="continuous"]')).toContainText('2 / 4');
+  await expect(details.locator('[data-sound-measure="continuous"]')).toContainText('3 / 4');
   await expect(details.locator('[data-sound-measure="speakers"]')).toContainText('4 / 8');
 
   // Leaving the atelier: the level's line is back.
