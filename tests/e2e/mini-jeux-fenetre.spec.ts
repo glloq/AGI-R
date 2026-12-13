@@ -1,0 +1,82 @@
+// Lots MJ-1, MJ-2 (docs/86) : chaque mini-jeu s'ouvre dans la même fenêtre 2D (croix en haut à
+// droite, « Fermer » en bas à droite), réglée par l'auteur ; un jeu d'arcade démarre au clic.
+import { expect, test, type Page } from '@playwright/test';
+import { face, fixtureRoom, goTo, openTestRoom, untilPlayable } from './helpers';
+
+async function openWindow(page: Page, grid: Record<string, unknown>) {
+  const room = fixtureRoom('salles/focus') as { entities: { id: string; mechanism?: Record<string, unknown> }[] } & { title: string };
+  const screen = room.entities.find(entity => entity.id === 'terminal')!;
+  screen.mechanism = { ...screen.mechanism, prompt: 'Battre la machine', grid };
+  await openTestRoom(page, room, { start: 'sandbox' });
+  await untilPlayable(page);
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await canvas.focus();
+  await goTo(page, -1.4, -0.1);
+  await face(page, 0, true);
+  await page.keyboard.press('e');
+  const window = page.getByRole('dialog', { name: 'Terminal de la salle' });
+  await expect(window).toBeVisible();
+  return { window, canvas };
+}
+
+test('fenêtre commune : type, taille et couleurs de l’auteur, croix et Fermer, Échap', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const { window, canvas } = await openWindow(page, { game: 'paddle', size: 3, seed: 5, window: { frame: 'arcade', size: 'large', background: '#000000', accent: '#ff8800' } });
+  await expect(window).toHaveClass(/mg-frame-arcade/);
+  await expect(window).toHaveClass(/mg-size-large/);
+  await expect(window.locator('h2')).toHaveText('Battre la machine');
+  const board = window.locator('canvas[data-mini-game="paddle"]');
+  await expect(board).toHaveAttribute('data-mini-phase', 'ready');
+  // The cross is at the top right, « Fermer » at the bottom right.
+  const box = (await window.boundingBox())!;
+  const cross = (await window.getByRole('button', { name: 'Quitter le mini-jeu' }).boundingBox())!;
+  const close = (await window.getByRole('button', { name: 'Fermer' }).boundingBox())!;
+  expect(cross.x + cross.width).toBeGreaterThan(box.x + box.width - 40);
+  expect(cross.y).toBeLessThan(box.y + 40);
+  expect(close.x + close.width).toBeGreaterThan(box.x + box.width - 40);
+  expect(close.y + close.height).toBeGreaterThan(box.y + box.height - 40);
+  // A click starts the game; the robot does not drive while it is played.
+  await board.click();
+  await expect(board).toHaveAttribute('data-mini-phase', 'play');
+  const before = await canvas.getAttribute('data-robot-position');
+  await page.keyboard.down('ArrowUp');
+  await page.waitForTimeout(400);
+  await page.keyboard.up('ArrowUp');
+  expect(await canvas.getAttribute('data-robot-position')).toBe(before);
+  await expect(window.locator('.mg-status')).toContainText('Vous 0');
+  await window.getByRole('button', { name: 'Quitter le mini-jeu' }).click();
+  await expect(window).toBeHidden();
+  // E opens it again; Échap closes it.
+  await canvas.focus();
+  await page.keyboard.press('e');
+  await expect(window).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(window).toBeHidden();
+});
+
+test('Lab : la carte « Raquettes » de Mini-jeux se règle (niveau, fenêtre) et s’essaie dans sa fenêtre', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.getByRole('button', { name: 'Mini-jeux', exact: true }).click();
+  const side = left.locator('[data-equipment-side]');
+  await side.locator('[data-equipment-model="prefab:puzzle-paddle"]').click();
+  const screen = side.locator('[data-equipment-item]').filter({ hasText: 'Raquettes moyen' });
+  await screen.click();
+  const sheet = page.locator('[data-grid-settings="paddle"]');
+  await expect(sheet).toBeVisible();
+  await sheet.locator('[data-grid-size]').selectOption({ label: 'Expert' });
+  await expect(side.locator('[data-equipment-item]').filter({ hasText: 'Raquettes expert' })).toBeVisible();
+  await page.locator('[data-grid-settings] [data-mini-window="frame"]').selectOption({ label: 'Tablette' });
+  await page.locator('[data-grid-settings] [data-mini-window="size"]').selectOption({ label: 'Petite' });
+  await page.locator('[data-grid-settings] [data-mini-trial]').click();
+  const window = page.getByRole('dialog', { name: 'Écran du mini-jeu' });
+  await expect(window).toHaveClass(/mg-frame-tablet/);
+  await expect(window).toHaveClass(/mg-size-small/);
+  await expect(window.locator('.mg-trial')).toHaveText('Essai : gagner ne change rien au niveau.');
+  await expect(window.locator('canvas[data-mini-game="paddle"]')).toHaveAttribute('data-mini-phase', 'ready');
+  await window.getByRole('button', { name: 'Fermer' }).click();
+  await expect(window).toBeHidden();
+});

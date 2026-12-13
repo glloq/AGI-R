@@ -1611,6 +1611,7 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .grid-game-actions { display: flex; gap: 12px; align-items: center; }
 .grid-game-preview { cursor: default; max-width: 200px; }
 
+
 /* Boot of R-01's eyes (CX-2, apps/robot-eyes-boot.ts): black, start-up lines, eyelids opening. */
 .eyes-boot { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 3; animation: eyes-boot-flicker var(--boot) steps(1) forwards; }
 .eyes-boot-lid { position: absolute; left: 0; right: 0; height: 50%; background: #000; top: 0; animation: eyes-boot-top var(--boot) cubic-bezier(.6, 0, .3, 1) forwards; }

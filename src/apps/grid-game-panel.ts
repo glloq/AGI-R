@@ -1,37 +1,37 @@
 /*
- * Lot E-7a (docs/73, greg answers 420–422): the panel of a mini-game seen from above, opened in the
- * focus panel of its screen (the frame of the terminal). « Tuyaux »: a click (or Space on the tile
- * chosen with the arrows) turns a tile a quarter; the water fills what the entry reaches. Loaded
- * on the first mini-game opened: nothing in the game's first download.
+ * Lots E-7a, E-7b (docs/73, greg answers 420–422) and MJ-1 (docs/86): the grid mini-games
+ * (Tuyaux, Taquin, Interrupteurs) played in the common 2D window. A click (or Space on the tile
+ * chosen with the arrows) acts on a tile. The drawing is shared with the Studio sheet's preview.
+ * Loaded on the first mini-game opened: nothing in the game's first download.
  */
-import { EAST, GRID_GAMES, NORTH, SOUTH, WEST, gridPress, gridPuzzle, gridSolved, pipeFlow, type GridGameId, type PipeGrid } from '../content/grid-games';
-import { el } from './dom';
+import { EAST, NORTH, SOUTH, WEST, gridPress, gridPuzzle, gridSolved, pipeFlow, type GridGameId, type PipeGrid } from '../content/grid-games';
+import { MINI_GAMES } from '../content/mini-games';
+import { MINI_GAME_RULES } from '../content/mini-game-rules';
+import { canvasPoint, mix, paletteOf, stageCanvas, type MountMiniGame, type Palette } from './mini-games/stage';
 
-interface GridSettings { readonly game: GridGameId; readonly size: number; readonly seed: number; readonly reset?: true }
-
-/** The grids being played, kept when the panel closes (answer 422) unless the author resets them. */
+/** The grids being played, kept when the window closes (answer 422) unless the author resets them. */
 const kept = new Map<string, { grid: PipeGrid; moves: number; key: string }>();
 
 const CELL = 56;
 const MARGIN = 18;
+const DEFAULT = paletteOf(undefined);
 
 /** Draws the grid: tiles, the water that flows, the entry and exit arrows, the chosen tile. */
-export function drawPipes(canvas: HTMLCanvasElement, grid: PipeGrid, cursor = -1, solved = false) {
+export function drawPipes(canvas: HTMLCanvasElement, grid: PipeGrid, cursor = -1, solved = false, palette: Palette = DEFAULT) {
   const g = canvas.getContext('2d');
   if (!g) return;
   const { size } = grid;
   const { wet } = pipeFlow(grid);
-  g.clearRect(0, 0, canvas.width, canvas.height);
-  g.fillStyle = '#10181d';
+  g.fillStyle = palette.background;
   g.fillRect(0, 0, canvas.width, canvas.height);
   const at = (cell: number) => [MARGIN + (cell % size) * CELL, MARGIN + Math.floor(cell / size) * CELL] as const;
   for (let cell = 0; cell < size * size; cell++) {
     const [x, y] = at(cell);
-    g.fillStyle = cell === cursor ? '#2b3c46' : '#1b262d';
+    g.fillStyle = cell === cursor ? mix(palette.dim, palette.ink, 0.2) : palette.dim;
     g.fillRect(x + 2, y + 2, CELL - 4, CELL - 4);
     const tile = grid.tiles[cell]!;
     const cx = x + CELL / 2, cy = y + CELL / 2;
-    g.strokeStyle = wet.has(cell) ? (solved ? '#6fdc8c' : '#4fb3e8') : '#7d8b93';
+    g.strokeStyle = wet.has(cell) ? (solved ? palette.good : palette.accent) : mix(palette.ink, palette.background, 0.45);
     g.lineWidth = 10;
     g.lineCap = 'round';
     for (const [side, dx, dy] of [[NORTH, 0, -1], [EAST, 1, 0], [SOUTH, 0, 1], [WEST, -1, 0]] as const) {
@@ -43,91 +43,88 @@ export function drawPipes(canvas: HTMLCanvasElement, grid: PipeGrid, cursor = -1
     }
   }
   // Entry (west) and exit (east).
-  g.fillStyle = '#4fb3e8';
+  g.fillStyle = palette.accent;
   const arrow = (x: number, y: number) => { g.beginPath(); g.moveTo(x - 8, y - 8); g.lineTo(x + 4, y); g.lineTo(x - 8, y + 8); g.fill(); };
   arrow(MARGIN - 4, MARGIN + grid.entry * CELL + CELL / 2);
-  g.fillStyle = solved ? '#6fdc8c' : '#e2b13c';
+  g.fillStyle = solved ? palette.good : '#e2b13c';
   arrow(MARGIN + size * CELL + 12, MARGIN + grid.exit * CELL + CELL / 2);
 }
 
 /** Taquin: numbered tiles, the empty cell dark; in place, a tile turns green. */
-function drawSliding(g: CanvasRenderingContext2D, grid: PipeGrid, cursor: number, solved: boolean) {
+function drawSliding(g: CanvasRenderingContext2D, grid: PipeGrid, cursor: number, solved: boolean, palette: Palette) {
   const { size } = grid;
   g.font = `bold ${Math.round(CELL * 0.42)}px sans-serif`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   grid.tiles.forEach((tile, cell) => {
     const x = MARGIN + (cell % size) * CELL, y = MARGIN + Math.floor(cell / size) * CELL;
-    if (tile === 0) { g.fillStyle = cell === cursor ? '#2b3c46' : '#0b1114'; g.fillRect(x + 2, y + 2, CELL - 4, CELL - 4); return; }
-    g.fillStyle = solved ? '#2f6b43' : cell === cursor ? '#4a6170' : tile === cell + 1 ? '#2d4a3a' : '#33434d';
+    if (tile === 0) { g.fillStyle = cell === cursor ? mix(palette.dim, palette.ink, 0.2) : mix(palette.background, '#000000', 0.3); g.fillRect(x + 2, y + 2, CELL - 4, CELL - 4); return; }
+    g.fillStyle = solved ? mix(palette.good, palette.background, 0.5) : cell === cursor ? mix(palette.dim, palette.ink, 0.3) : tile === cell + 1 ? mix(palette.good, palette.dim, 0.75) : mix(palette.dim, palette.ink, 0.1);
     g.fillRect(x + 3, y + 3, CELL - 6, CELL - 6);
-    g.fillStyle = '#e8eef1';
+    g.fillStyle = palette.ink;
     g.fillText(String(tile), x + CELL / 2, y + CELL / 2 + 1);
   });
 }
 
-/** Interrupteurs: a round light per cell, lit yellow or off grey. */
-function drawLights(g: CanvasRenderingContext2D, grid: PipeGrid, cursor: number, solved: boolean) {
+/** Interrupteurs: a round light per cell, lit in the accent colour or off. */
+function drawLights(g: CanvasRenderingContext2D, grid: PipeGrid, cursor: number, solved: boolean, palette: Palette) {
   const { size } = grid;
   grid.tiles.forEach((tile, cell) => {
     const x = MARGIN + (cell % size) * CELL, y = MARGIN + Math.floor(cell / size) * CELL;
-    g.fillStyle = cell === cursor ? '#2b3c46' : '#1b262d';
+    g.fillStyle = cell === cursor ? mix(palette.dim, palette.ink, 0.2) : palette.dim;
     g.fillRect(x + 2, y + 2, CELL - 4, CELL - 4);
     g.beginPath();
     g.arc(x + CELL / 2, y + CELL / 2, CELL * 0.3, 0, Math.PI * 2);
-    g.fillStyle = tile ? (solved ? '#6fdc8c' : '#f2c94c') : '#3a454c';
+    g.fillStyle = tile ? (solved ? palette.good : palette.accent) : mix(palette.background, palette.ink, 0.22);
     g.fill();
   });
 }
 
-/** Draws the board of any mini-game (the panel and the Studio preview). */
-export function drawGrid(canvas: HTMLCanvasElement, game: GridGameId, grid: PipeGrid, cursor = -1, solved = false) {
-  if (game === 'pipes') return drawPipes(canvas, grid, cursor, solved);
+/** Draws the board of a grid game (the window and the Studio preview). */
+export function drawGrid(canvas: HTMLCanvasElement, game: GridGameId, grid: PipeGrid, cursor = -1, solved = false, palette: Palette = DEFAULT) {
+  if (game === 'pipes') return drawPipes(canvas, grid, cursor, solved, palette);
   const g = canvas.getContext('2d');
   if (!g) return;
-  g.fillStyle = '#10181d';
+  g.fillStyle = palette.background;
   g.fillRect(0, 0, canvas.width, canvas.height);
-  (game === 'sliding' ? drawSliding : drawLights)(g, grid, cursor, solved);
+  (game === 'sliding' ? drawSliding : drawLights)(g, grid, cursor, solved, palette);
 }
 
-export function gridGame(id: string, title: string, settings: GridSettings, solvedAlready: boolean, solve: () => boolean) {
-  const key = `${settings.game}:${settings.size}:${settings.seed}`;
-  const fresh = () => ({ grid: gridPuzzle(settings.game, settings.size, settings.seed), moves: 0, key });
-  const about = GRID_GAMES[settings.game];
-  let state = !settings.reset && kept.get(id)?.key === key ? kept.get(id)! : fresh();
-  let solved = solvedAlready;
+export const mount: MountMiniGame = context => {
+  const settings = context.settings;
+  const game = settings.game as GridGameId;
+  const key = `${game}:${settings.size}:${settings.seed}`;
+  const fresh = () => ({ grid: gridPuzzle(game, settings.size, settings.seed), moves: 0, key });
+  const about = MINI_GAMES[game], rules = MINI_GAME_RULES[game];
+  let state = !settings.reset && kept.get(context.id)?.key === key ? kept.get(context.id)! : fresh();
+  let solved = context.solved;
   let cursor = 0;
   const side = MARGIN * 2 + settings.size * CELL;
-  const canvas = el('canvas', { className: 'grid-game-canvas', width: side, height: side, tabIndex: 0 });
-  canvas.setAttribute('role', 'img');
-  canvas.setAttribute('aria-label', `Mini-jeu « ${about.label} » ${settings.size} × ${settings.size} : ${about.rule.toLowerCase()}`);
-  canvas.dataset.gridGame = settings.game;
-  const status = el('p', { className: 'grid-game-status' });
-  status.setAttribute('role', 'status');
-  const restart = el('button', { type: 'button' }, 'Recommencer');
-  restart.dataset.gridRestart = '';
+  const canvas = stageCanvas(side, side, game);
+  canvas.classList.add('grid-game-canvas');
+  canvas.setAttribute('aria-label', `Mini-jeu « ${about.label} » ${settings.size} × ${settings.size} : ${rules.rule.toLowerCase()}. ${rules.hint}`);
+  canvas.dataset.gridGame = game;
   const show = () => {
-    kept.set(id, state);
+    kept.set(context.id, state);
     canvas.dataset.gridMoves = String(state.moves);
     canvas.dataset.gridSolved = String(solved);
+    canvas.dataset.miniPhase = solved ? 'won' : 'play';
     canvas.dataset.gridTiles = state.grid.tiles.join(',');
-    drawGrid(canvas, settings.game, state.grid, solved ? -1 : cursor, solved);
-    status.textContent = solved ? about.done : `Coups : ${state.moves}`;
-    restart.disabled = solved;
+    drawGrid(canvas, game, state.grid, solved ? -1 : cursor, solved, context.palette);
+    context.status(solved ? rules.done : `Coups : ${state.moves}`);
   };
   const turn = (cell: number) => {
     if (solved || cell < 0 || cell >= settings.size * settings.size) return;
     cursor = cell;
-    const grid = gridPress(settings.game, state.grid, cell);
+    const grid = gridPress(game, state.grid, cell);
     if (grid === state.grid) { show(); return; }
     state = { ...state, grid, moves: state.moves + 1 };
-    if (gridSolved(settings.game, state.grid)) solved = solve();
+    if (gridSolved(game, state.grid)) solved = context.win();
     show();
   };
   canvas.onclick = event => {
-    const box = canvas.getBoundingClientRect();
-    const x = Math.floor(((event.clientX - box.left) * canvas.width / box.width - MARGIN) / CELL);
-    const y = Math.floor(((event.clientY - box.top) * canvas.height / box.height - MARGIN) / CELL);
+    const point = canvasPoint(canvas, event);
+    const x = Math.floor((point.x - MARGIN) / CELL), y = Math.floor((point.y - MARGIN) / CELL);
     if (x >= 0 && y >= 0 && x < settings.size && y < settings.size) turn(y * settings.size + x);
   };
   canvas.onkeydown = event => {
@@ -142,12 +139,11 @@ export function gridGame(id: string, title: string, settings: GridSettings, solv
     event.preventDefault();
     event.stopPropagation();
   };
-  restart.onclick = () => { state = fresh(); cursor = 0; show(); };
-  const element = el('div', { className: 'grid-game' },
-    el('p', { className: 'grid-game-title' }, title),
-    canvas,
-    el('p', { className: 'hint' }, about.hint),
-    el('div', { className: 'grid-game-actions' }, status, restart));
   show();
-  return { element, focus: () => canvas.focus() };
-}
+  return {
+    element: canvas,
+    focus: () => canvas.focus(),
+    restart: () => { state = fresh(); cursor = 0; show(); },
+    dispose: () => undefined,
+  };
+};
