@@ -1,0 +1,148 @@
+/*
+ * Lot MJ-1 (docs/86, greg 2026-12-13): the common 2D window of every mini-game. Always the same
+ * layout: the title and a cross at the top right, the game in all the rest, the status line,
+ * « Recommencer » and « Fermer » at the bottom right. The author chooses the type of window (its
+ * frame), its size, and its colours (background, frame, accent). Loaded on the first mini-game
+ * opened (game or Lab); each game is its own small chunk, loaded when it opens.
+ */
+import { MINI_GAMES, inkOn, windowOf, type MiniGameId } from '../content/mini-games';
+import type { MiniGameSettings } from '../runtime/affordance';
+import { paletteOf, type MiniGame, type MountMiniGame } from './mini-games/stage';
+// Loaded with the window: nothing in the game's first CSS.
+import './mini-game-window.css';
+
+const GAMES: Record<MiniGameId, () => Promise<{ mount: MountMiniGame }>> = {
+  pipes: () => import('./grid-game-panel'),
+  sliding: () => import('./grid-game-panel'),
+  lights: () => import('./grid-game-panel'),
+  target: () => import('./mini-games/target'),
+  pairs: () => import('./mini-games/pairs'),
+  sequence: () => import('./mini-games/sequence'),
+  dodge: () => import('./mini-games/dodge'),
+  paddle: () => import('./mini-games/paddle'),
+  snake: () => import('./mini-games/snake'),
+  bricks: () => import('./mini-games/bricks'),
+};
+
+export interface MiniGameWindowOptions {
+  /** The screen's entity id: the game keeps its state by it. */
+  readonly id: string;
+  /** The dialog's accessible name (the screen's label). */
+  readonly label: string;
+  /** The title shown at the top (the screen's prompt). */
+  readonly title: string;
+  readonly settings: MiniGameSettings;
+  readonly solved: boolean;
+  /** Won: gives the screen's answer; true when the world accepts it. */
+  win(): boolean;
+  /** The window closed (cross, « Fermer », Échap). */
+  closed(): void;
+  /** Where the dialog goes (the game view; the body in the Lab). */
+  readonly host?: HTMLElement;
+  /** « Essayer » in the Lab: a note says winning changes nothing. */
+  readonly trial?: boolean;
+}
+
+export interface MiniGameWindow {
+  readonly dialog: HTMLDialogElement;
+  focus(): void;
+  close(): void;
+}
+
+const button = (text: string, label?: string) => {
+  const element = document.createElement('button');
+  element.type = 'button';
+  element.textContent = text;
+  if (label) element.setAttribute('aria-label', label);
+  return element;
+};
+
+export function openMiniGameWindow(options: MiniGameWindowOptions): MiniGameWindow {
+  const { settings } = options;
+  const look = windowOf(settings.window);
+  const about = MINI_GAMES[settings.game];
+  const dialog = document.createElement('dialog');
+  dialog.className = `mini-game-window mg-frame-${look.frame} mg-size-${look.size}`;
+  dialog.setAttribute('aria-label', options.label);
+  dialog.dataset.miniGameWindow = settings.game;
+  dialog.style.setProperty('--mg-bg', look.background);
+  dialog.style.setProperty('--mg-frame', look.frameColor);
+  dialog.style.setProperty('--mg-frame-ink', inkOn(look.frameColor));
+  dialog.style.setProperty('--mg-accent', look.accent);
+  dialog.style.setProperty('--mg-accent-ink', inkOn(look.accent));
+
+  const title = document.createElement('h2');
+  title.textContent = options.title;
+  // The cross: its name does not contain « Fermer », the button at the bottom keeps that name.
+  const cross = button('✕', 'Quitter le mini-jeu');
+  cross.className = 'mg-cross';
+  cross.title = 'Fermer (Échap)';
+  const header = document.createElement('header');
+  header.append(title, cross);
+
+  const stage = document.createElement('div');
+  stage.className = 'mg-stage';
+  const loading = document.createElement('p');
+  loading.className = 'mg-loading';
+  loading.textContent = `Chargement de « ${about.label} »…`;
+  stage.append(loading);
+
+  const status = document.createElement('p');
+  status.className = 'grid-game-status mg-status';
+  status.setAttribute('role', 'status');
+  const restart = button('Recommencer');
+  restart.dataset.gridRestart = '';
+  const close = button('Fermer');
+  close.className = 'mg-close';
+  const footer = document.createElement('footer');
+  if (options.trial) {
+    const note = document.createElement('span');
+    note.className = 'mg-trial';
+    note.textContent = 'Essai : gagner ne change rien au niveau.';
+    footer.append(status, note, restart, close);
+  } else footer.append(status, restart, close);
+  dialog.append(header, stage, footer);
+
+  let solved = options.solved;
+  restart.disabled = solved;
+  let game: MiniGame | undefined;
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    game?.dispose();
+    if (dialog.open) dialog.close();
+    dialog.remove();
+    options.closed();
+  };
+  cross.onclick = finish;
+  close.onclick = finish;
+  // Échap (the dialog's cancel) and any other way the browser closes it.
+  dialog.addEventListener('close', finish);
+  // Keys stay in the window: the robot does not drive while a game is played.
+  dialog.addEventListener('keydown', event => event.stopPropagation());
+  restart.onclick = () => { game?.restart(); game?.focus(); };
+
+  (options.host ?? document.body).append(dialog);
+  dialog.showModal();
+  void GAMES[settings.game]().then(({ mount }) => {
+    if (done) return;
+    game = mount({
+      id: options.id,
+      settings,
+      palette: paletteOf(settings.window),
+      solved: options.solved,
+      win: () => {
+        if (solved) return true;
+        solved = options.win();
+        restart.disabled = solved;
+        dialog.dataset.miniGameSolved = String(solved);
+        return solved;
+      },
+      status: text => { status.textContent = text; },
+    });
+    stage.replaceChildren(game.element);
+    game.focus();
+  });
+  return { dialog, focus: () => (game ? game.focus() : cross.focus()), close: finish };
+}

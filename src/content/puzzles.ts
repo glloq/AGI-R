@@ -2,7 +2,7 @@
  * Lots E-1 to E-6 (docs/73): the puzzles of « Énigmes » in the « Outils » tab. Each card places a
  * puzzle already wired to its door (prefabs of the Lab); its parts keep their own sheets.
  */
-import { GRID_GAMES, type GridGameId } from './grid-games';
+import { MINI_GAMES, sizeWords, type MiniGameId } from './mini-games';
 import type { Entity, Room } from './room';
 
 /**
@@ -21,7 +21,7 @@ export function clueUpdates(room: Pick<Room, 'entities'>, keypad: Entity, before
 /** What a part of a puzzle asks, on one line of the list. */
 export function puzzleWords(entity: Pick<Entity, 'mechanism'>): string | undefined {
   const mechanism = entity.mechanism;
-  if (mechanism?.type === 'terminal' && mechanism.grid) return `${GRID_GAMES[mechanism.grid.game].label} ${mechanism.grid.size} × ${mechanism.grid.size}`;
+  if (mechanism?.type === 'terminal' && mechanism.grid) return `${MINI_GAMES[mechanism.grid.game].label} ${sizeWords(mechanism.grid.game, mechanism.grid.size).toLowerCase()}`;
   if (mechanism?.type === 'terminal') return `Code ${mechanism.answers[0] ?? ''}`.trim();
   if (mechanism?.type === 'sequence') return `Ordre ${mechanism.steps.map(step => step.toUpperCase()).join(' · ')}`;
   if (mechanism?.type === 'weight-plate') return `Poids ${String(mechanism.threshold).replace('.', ',')} kg ou plus`;
@@ -35,22 +35,26 @@ export function puzzleWords(entity: Pick<Entity, 'mechanism'>): string | undefin
 type MiniGamePrefab = { label: string; entities: Entity[]; links: { from: string; to: string }[] };
 
 /**
- * E-7a, E-7b: a screen with a mini-game seen from above and the light it turns on once solved
- * (greg answers 420–422). The grid is drawn from `seed` (always solvable); the sheet changes game
- * size and draw.
+ * E-7a, E-7b, MJ-2 (docs/86): a screen with a mini-game and the light it turns on once solved
+ * (greg answers 420–422). Grid games are drawn from `seed` (always solvable); arcade games take
+ * `size` as their level. The sheet changes game, size, draw and window.
  */
-function miniGamePrefab(game: GridGameId, prompt: string, lamp: string, size: number, seed: number): MiniGamePrefab {
+function miniGamePrefab(game: MiniGameId, lamp: string, size: number, seed: number): MiniGamePrefab {
+  const about = MINI_GAMES[game];
   return {
-    label: `Mini-jeu : ${GRID_GAMES[game].label.toLowerCase()}`,
+    label: `Mini-jeu : ${about.label.toLowerCase()}`,
     entities: [
       { id: 'screen', label: 'Écran du mini-jeu', position: [0, 0.19, 0], size: [0.4, 0.38, 0.22], color: '#3b4a55', solid: false, model: 'terminal',
-        mechanism: { type: 'terminal', prompt, answers: [GRID_GAMES[game].label.toLowerCase()], grid: { game, size, seed } } } as Entity,
+        mechanism: { type: 'terminal', prompt: about.prompt, answers: [about.label.toLowerCase()], grid: { game, size, seed } } } as Entity,
       { id: 'lamp', label: lamp, position: [0.45, 0.5, -0.1], size: [0.12, 0.12, 0.12], color: '#6fdc8c', solid: false, mechanism: { type: 'lamp' } } as Entity,
     ],
     links: [{ from: 'screen', to: 'lamp' }],
   };
 }
 
-export const pipesPrefab = miniGamePrefab('pipes', 'Rétablir le circuit de refroidissement', 'Voyant du circuit', 4, 4127);
-export const slidingPrefab = miniGamePrefab('sliding', 'Remettre les fusibles dans l’ordre', 'Voyant des fusibles', 3, 2718);
-export const lightsPrefab = miniGamePrefab('lights', 'Rallumer le tableau de commande', 'Voyant du tableau', 3, 1618);
+export const pipesPrefab = miniGamePrefab('pipes', 'Voyant du circuit', 4, 4127);
+export const slidingPrefab = miniGamePrefab('sliding', 'Voyant des fusibles', 3, 2718);
+export const lightsPrefab = miniGamePrefab('lights', 'Voyant du tableau', 3, 1618);
+/** MJ-2: the arcade games, at « Moyen » (size 4). */
+export const arcadePrefabs: Readonly<Record<string, MiniGamePrefab>> = Object.fromEntries((['target', 'pairs', 'sequence', 'dodge', 'paddle', 'snake', 'bricks'] as const)
+  .map((game, index) => [`puzzle-${game}`, miniGamePrefab(game, `Voyant : ${MINI_GAMES[game].label.toLowerCase()}`, 4, 3001 + index * 97)]));

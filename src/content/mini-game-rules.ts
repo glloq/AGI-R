@@ -1,0 +1,47 @@
+/*
+ * Lots MJ-1, MJ-2 (docs/86): what each mini-game asks, its controls and its result, in words.
+ * Loaded with the window and the Studio sheet, not in the game's first download.
+ */
+import type { MiniGameId } from './mini-games';
+
+export interface MiniGameRule {
+  /** One sentence for the sheet and the start screen (« Tourner les tuiles… »). */
+  readonly rule: string;
+  /** The controls. */
+  readonly hint: string;
+  /** Shown once won. */
+  readonly done: string;
+}
+
+export const MINI_GAME_RULES: Readonly<Record<MiniGameId, MiniGameRule>> = {
+  target: { rule: 'Toucher les cibles avant qu’elles ne s’éteignent',
+    hint: 'Clic ou toucher sur chaque cible allumée. Trois cibles manquées : perdu.',
+    done: 'Réussi : viseur calibré.' },
+  pairs: { rule: 'Retourner les cartes deux par deux pour retrouver toutes les paires',
+    hint: 'Clic, ou flèches puis Espace, pour retourner une carte.',
+    done: 'Réussi : toutes les paires sont trouvées.' },
+  lights: { rule: 'Basculer les interrupteurs (chacun change aussi ses voisins) pour tout allumer',
+    hint: 'Basculer : clic, ou flèches puis Espace. Chaque interrupteur change aussi ses voisins. Tout allumer.',
+    done: 'Réussi : tout est allumé.' },
+  sliding: { rule: 'Faire glisser les tuiles pour remettre les nombres dans l’ordre',
+    hint: 'Glisser : clic sur une tuile voisine de la case vide, ou flèches puis Espace. Remettre les nombres dans l’ordre.',
+    done: 'Réussi : tout est en ordre.' },
+  sequence: { rule: 'Regarder les voyants s’allumer puis rejouer la même suite',
+    hint: 'Clic sur un voyant, ou touches 1 2 3 4. Trois erreurs : perdu.',
+    done: 'Réussi : code accepté.' },
+  pipes: { rule: 'Tourner les tuiles pour relier l’entrée à la sortie',
+    hint: 'Tourner : clic, ou flèches puis Espace. Relier l’entrée bleue à la sortie.',
+    done: 'Réussi : l’eau passe.' },
+  dodge: { rule: 'Tenir jusqu’à la fin du compte à rebours sans être touché trois fois',
+    hint: 'Flèches ou Q D, ou glisser le doigt. Trois chocs : perdu.',
+    done: 'Réussi : passage tenu.' },
+  paddle: { rule: 'Renvoyer la balle et marquer avant la machine',
+    hint: 'Flèches haut et bas, Z S, ou souris. Le premier qui atteint le score gagne.',
+    done: 'Réussi : la machine est battue.' },
+  snake: { rule: 'Guider le serpent vers les cellules sans toucher les bords ni sa queue',
+    hint: 'Flèches ou Z Q S D, ou toucher le côté où tourner.',
+    done: 'Réussi : toutes les cellules sont prises.' },
+  bricks: { rule: 'Casser toutes les briques avec la balle sans la laisser tomber',
+    hint: 'Flèches ou Q D, ou souris. Espace lance la balle. Trois balles.',
+    done: 'Réussi : le pare-feu est percé.' },
+};
