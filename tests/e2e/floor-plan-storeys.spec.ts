@@ -10,7 +10,7 @@ test('plan : un étage ajouté au-dessus, dessiné sur le filigrane du rez-de-ch
   const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
   const plan = dialog.locator('canvas[data-plan-canvas]');
   await expect(plan).toHaveAttribute('data-plan-rooms', '1');
-  const storeys = dialog.getByRole('group', { name: 'Étages' });
+  const storeys = dialog.getByRole('group', { name: 'Étage affiché' });
   // One storey: its tab, and « Ajouter un étage ».
   await expect(storeys.locator('[data-plan-storey]')).toHaveCount(1);
   await storeys.getByRole('button', { name: 'Ajouter un étage' }).click();

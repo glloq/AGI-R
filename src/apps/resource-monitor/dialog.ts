@@ -9,6 +9,7 @@ import { planBounds, roomAt } from '../../content/floor-plan';
 import type { FloorPlan } from '../../content/room';
 import { drawPlan } from '../plan/render';
 import { fitView, panBy, toGround, zoomAt, type PlanView } from '../plan/view';
+import { planCorner } from '../plan/plan-corner';
 import { el, field, hint, tabStep } from '../dom';
 import type { ResourceMonitor, RuntimeSample } from './monitor';
 import {
@@ -102,6 +103,12 @@ export function createDialog(host: HTMLElement, monitor: ResourceMonitor, action
   let viewPlan: FloorPlan | undefined;
   let drag: { x: number; y: number; moved: boolean } | undefined;
   const size = () => ({ width: canvas.clientWidth || 600, height: canvas.clientHeight || 240 });
+  // Zoom and fit: the same corner as every plan of the Lab (greg 2026-12-13); the map shows the whole level.
+  const corner = planCorner({
+    storey: () => undefined,
+    zoom: factor => { if (view) { view = zoomAt(view, size(), factor, size().width / 2, size().height / 2); drawMap(); } },
+    fit: () => { view = undefined; drawMap(); },
+  });
   function drawMap() {
     const plan = actions.plan();
     const report = monitor.report;
@@ -283,12 +290,10 @@ export function createDialog(host: HTMLElement, monitor: ResourceMonitor, action
       filter.value = state.planCategory;
       filter.dataset.resourcePlanFilter = '';
       filter.onchange = () => { state.planCategory = filter.value as typeof state.planCategory; drawMap(); };
-      const fit = el('button', { type: 'button' }, 'Recadrer');
-      fit.onclick = () => { view = undefined; drawMap(); };
       nodes.push(el('h3', {}, 'Carte des salles'),
-        el('div', { className: 'resource-toolbar' }, field('Colorer selon', filter), fit,
+        el('div', { className: 'resource-toolbar' }, field('Colorer selon', filter),
           el('span', { className: 'hint' }, 'Survol : détail · clic : ce qui coûte dans la salle · glisser, molette : déplacer, zoomer.')),
-        el('div', { className: 'resource-plan-wrap' }, canvas, tooltip),
+        el('div', { className: 'resource-plan-wrap' }, canvas, tooltip, corner.element),
         legend());
     } else {
       nodes.push(el('h3', {}, 'Salle'), el('ul', { className: 'resource-rooms' }, ...report.rooms.map(item => {
