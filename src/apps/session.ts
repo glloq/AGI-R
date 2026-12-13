@@ -93,6 +93,8 @@ export function startSession(
   host: HTMLElement, input: unknown, model?: RoomModel, onExit?: (id: string) => void, photo = new RobotPhoto(),
   options: {
     kit?: KitPack; continuous?: boolean; editable?: boolean;
+    /** R-01 boots at the start (RB-2): the game and the player pages, not the Lab's tests. */
+    robotBoot?: boolean;
     /** The robot's notebook (the campaign keeps one for the whole visit); a fresh one otherwise. */
     notebook?: Notebook; roomTitle?: (id: string) => string;
     /** A photo recorded on a photo floppy (the campaign saves it with the visit). */
@@ -493,11 +495,11 @@ export function startSession(
   const hud = host.querySelector<HTMLElement>('[data-hud]')!;
   const canvas = view.renderer.domElement;
   /**
-   * Boot of R-01 (CX-2, RB-1, RB-2): every level started in play opens on closed eyes at once; the
+   * Boot of R-01 (CX-2, RB-1, RB-2): every level started in the game (`robotBoot`) opens on closed eyes at once; the
    * boot plays in the robot view once the room is ready, the robot held. After it, the view the
    * level asks for (`settings.loading.robot.view`): absent, the view of before comes back.
    */
-  const eyesBoot = options.editable ? undefined : prepareEyesBoot(host, canvas, reducedAnimations, () => ({
+  const eyesBoot = options.editable || !options.robotBoot ? undefined : prepareEyesBoot(host, canvas, reducedAnimations, () => ({
     settings: world.room.settings?.loading?.robot,
     battery: world.room.battery ? world.body.level * 100 : undefined,
     capabilities: capabilities.views(),
