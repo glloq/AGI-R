@@ -1,3 +1,5 @@
+import { roomAt } from '../../content/floor-plan';
+import { storeyCount, storeyElevation, storeyPlan } from '../../content/floor-plan-storeys';
 import { markAt, planMarks, type PlanMark } from '../../content/plan-wiring';
 import type { Room } from '../../content/room';
 import type { mountSandboxEditor } from '../sandbox-editor';
@@ -133,7 +135,16 @@ export function mountBuildPlan(stage: HTMLElement, editor: Editor, session: () =
     lease.hold(session());
     plan.render();
   }
-  const stopWatching = editor.onChange(sync);
+  /** The object chosen elsewhere (the tree, the inspector): the plan goes to it when it is out of sight. */
+  let revealed: string | undefined;
+  function follow() {
+    const id = editor.selectedIds[0];
+    if (id === revealed) return;
+    revealed = id;
+    const mark = id ? marks().find(item => item.id === id) : undefined;
+    if (mark && !plan.element.hidden) plan.reveal(mark.x, mark.z, mark.storey);
+  }
+  const stopWatching = editor.onChange(() => { sync(); follow(); });
   // An atelier opened or closed, the editor entered or left: the shell's attributes say it.
   const watch = new MutationObserver(sync);
   if (shell) watch.observe(shell, { attributes: true, attributeFilter: ATELIERS.map(name => `data-${name}`).concat('data-mode') });
@@ -150,6 +161,21 @@ export function mountBuildPlan(stage: HTMLElement, editor: Editor, session: () =
       onToggle();
     },
     sync,
+    /**
+     * Lot PV-3b: the ray of a page point while the plan is shown: straight down at the ground point
+     * under it, from just under the ceiling of its room (the catalogue adds there, on a table too).
+     */
+    ray(clientX: number, clientY: number): { origin: [number, number, number]; direction: [number, number, number] } | undefined {
+      const whole = editor.document?.floorPlan;
+      if (plan.element.hidden || !whole) return undefined;
+      const at = plan.groundAt(clientX, clientY);
+      if (!at) return undefined;
+      const storey = plan.storey;
+      const shown = storeyCount(whole) > 1 ? storeyPlan(whole, storey) : whole;
+      const room = roomAt(shown, at[0], at[1]);
+      const top = storeyElevation(whole, storey) + (room?.height ?? whole.height) + (room?.raise ?? 0) - 0.05;
+      return { origin: [at[0], top, at[1]], direction: [0, -1, 0] };
+    },
     dispose() {
       stopWatching();
       watch.disconnect();

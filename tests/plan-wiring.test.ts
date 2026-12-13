@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { roomSchema } from '../src/content/room-migrations';
 import { wiringGraph } from '../src/content/wiring-graph';
-import { markAt, planMarks, planWires, storeyAt } from '../src/content/plan-wiring';
+import { levelRoute, markAt, planMarks, planWires, reactionWires, storeyAt } from '../src/content/plan-wiring';
 import { animatedRoom, light, logic, toggle } from './animation-helpers';
 
 // Lot PV-1 (docs/91): (a, b) → et → mémoire → lampe ; c → lampe2 ; d and lampe3 alone.
@@ -54,4 +54,28 @@ test('l’étage d’un objet se lit à sa hauteur', () => {
   expect(storeyAt(plan, 0)).toBe(0);
   expect(storeyAt(plan, 2.9)).toBe(0);
   expect(storeyAt(plan, 3.2)).toBe(1);
+});
+
+test('une réaction sur le plan : de ce qui la lance à ce qu’elle lit ou commande', () => {
+  const wires = reactionWires({
+    when: [{ on: 'turns-on', entity: 'detecteur' }, { on: 'level-starts' }],
+    do: [{ do: 'set', entity: 'porte', input: 'in', value: true }, { do: 'say', text: 'Ouvert', seconds: 2 }],
+  } as never);
+  expect(wires.from).toEqual(['detecteur']);
+  expect(wires.to).toEqual(['porte']);
+  expect(wires.wires).toEqual([{ from: 'detecteur', to: 'porte', through: 0 }]);
+});
+
+test('le parcours du niveau : le départ (ou sa capsule), puis l’objet de chaque étape', () => {
+  const room = {
+    spawn: [1, 0, 2],
+    entities: [
+      { id: 'porte', label: 'Porte', position: [4, 1, 0], size: [1, 2, 0.1], color: '#888', solid: true },
+      { id: 'sortie', label: 'Sortie', position: [8, 0.05, 1], size: [0.6, 0.1, 0.3], color: '#888', solid: false },
+    ],
+    objectives: { steps: [{ id: 'a', signal: 'porte' }, { id: 'b', signal: 'disparu' }, { id: 'c', signal: 'sortie' }] },
+  } as never;
+  expect(levelRoute(room).map(mark => `${mark.text}:${mark.x},${mark.z}`)).toEqual(['D:1,2', '1:4,0', '3:8,1']);
+  const docked = { ...(room as object), entities: [...(room as { entities: object[] }).entities, { id: 'capsule', label: 'Capsule', position: [-2, 0.6, -3], size: [1, 1.2, 1], color: '#888', solid: true, mechanism: { type: 'capsule', start: true } }] } as never;
+  expect(levelRoute(docked)[0]).toMatchObject({ id: 'start', x: -2, z: -3 });
 });
