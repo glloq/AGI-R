@@ -41,7 +41,8 @@ export function renameSounds(room: Room, rename: ReadonlyMap<string, VariantId>)
   const entities = room.entities.map(entity => entity.soundCues || entity.soundEvents
     ? { ...entity, ...(entity.soundCues ? { soundCues: record(entity.soundCues) } : {}), ...(entity.soundEvents ? { soundEvents: record(entity.soundEvents) } : {}) } as Entity
     : entity);
-  return { ...room, entities, settings: { ...settings, soundLibrary: library as Library, ...(settings?.actionSounds ? { actionSounds: record(settings.actionSounds) } : {}) } };
+  const materialSounds = settings?.materialSounds && Object.fromEntries(Object.entries(settings.materialSounds).map(([family, sounds]) => [family, record(sounds)]));
+  return { ...room, entities, settings: { ...settings, soundLibrary: library as Library, ...(settings?.actionSounds ? { actionSounds: record(settings.actionSounds) } : {}), ...(materialSounds ? { materialSounds } : {}) } };
 }
 
 /** The level with one sound for each group of the same sound; how many names went. */
@@ -55,7 +56,7 @@ export function mergeSameSounds(room: Room): { room: Room; merged: number } {
 function soundBytes(room: Room) {
   const settings = room.settings;
   const fields = room.entities.map(entity => [entity.soundCues, entity.soundGain, entity.soundReach, entity.soundTransmission, entity.soundPurpose, entity.soundDecor, entity.soundLoop, entity.soundClue, entity.soundEvents]);
-  return new TextEncoder().encode(JSON.stringify([settings?.soundLibrary, settings?.soundFiles, settings?.audio, settings?.actionSounds, fields])).length;
+  return new TextEncoder().encode(JSON.stringify([settings?.soundLibrary, settings?.soundFiles, settings?.audio, settings?.actionSounds, settings?.materialSounds, fields])).length;
 }
 
 /** What a level's sounds need of the player: generated sounds (ZzFX), decoded files, composites. */

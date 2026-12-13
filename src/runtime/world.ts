@@ -156,6 +156,8 @@ const FREE_ACTIONS: ReadonlySet<WorldAction['type']> = new Set(['head', 'lamp', 
 
 /** Free way between two shocks of the robot against an obstacle (m, docs/36 § 6.3). */
 const BUMP_TRAVEL = 0.25;
+/** How far ahead a shock looks for what it met (m, A9): past the step short of it collisions stop at. */
+const BUMP_PROBE = 0.08;
 /** T7: pressing against something that does not move, at least this fast (m/s), for longer than this (s). */
 const STRAIN_SPEED = 0.2;
 const STRAIN_DELAY = 1;
@@ -394,6 +396,8 @@ export class World {
   bumps = 0;
   /** The last shock was the rear of the robot (reversing into the obstacle). */
   bumpedBackward = false;
+  /** What the last shock met (A9: its knock sounds like its material), undefined for none found. */
+  bumpedEntity: Entity | undefined;
   /** Share of its way the last tick of travel covered (0 when standing). */
   private stride = 0;
   /** Way covered since the last shock (m). */
@@ -1880,6 +1884,14 @@ export class World {
     return false;
   }
 
+  /** The solid a little ahead of the robot along (`dx`, `dz`), on a shock only (A9). */
+  private obstacleAhead(dx: number, dz: number) {
+    const x = this.player[0] + dx * BUMP_PROBE;
+    const z = this.player[2] + dz * BUMP_PROBE;
+    for (const entity of this.layers.robot) if (this.hits(entity, x, z, this.player[1])) return entity;
+    return undefined;
+  }
+
   /** Whether the robot standing at (`x`, `z`) with its feet at `floor` would be inside this body. */
   private hits(entity: Entity, x: number, z: number, floor: number) {
     if (!entity.solid) return false;
@@ -3035,6 +3047,7 @@ export class World {
         this.bumps++;
         this.stats.add('bumps');
         this.sinceBump = 0;
+        this.bumpedEntity = this.obstacleAhead(x / length, z / length);
       }
       this.stride = stride;
       this.pressing = stride < 0.1 && speed >= STRAIN_SPEED ? this.pressing + seconds : 0;

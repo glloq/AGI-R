@@ -97,3 +97,19 @@ Notes sur les mesures :
   - la cage du tank (coin nord-ouest de l'accueil) : le tapis du milieu démarre quand R-01 approche, ronronne puis s'arrête ;
   - le bouton de la salle rouge : double clic + relais, un son composé sur la ligne de temps.
 - **Acoustic Lab** : 20 convoyeurs et 5 vérins en sons de machine, 40 sources continues, l'énigme sonore de l'alarme.
+
+## A9 : sons des matières (roulement et chocs)
+
+Demande de greg (2026-12-13 21 h 47). Réponses aux questions 620 à 624 : oui à tout ; le roulement change de hauteur en pente ; travail dans la branche audio v2.
+
+- **Familles plutôt que textures.** Chaque surface et chaque objet appartient à l'une des 7 familles du roulement : béton, métal, grille, carrelage, bois, moquette, caoutchouc (`content/material-sounds.ts`). Pour un objet, on prend la matière de ses faces, sinon sa matière physique, sinon le béton. Le moteur donne à chaque famille un son de choc (`audio/impacts.ts` : bruit filtré et tonalité brève, sans fichier ni tampon) et un roulement (MS-4).
+- **Réglage facultatif.** `settings.materialSounds[famille].{roll, impact}` est un champ optionnel, sans montée de schéma. Seule une ligne changée est écrite. L'export garde les sons nommés, et la fusion des doublons les renomme.
+- **Chocs.** Le monde note ce que le robot a heurté (`World.bumpedEntity`, sonde de 8 cm sur un choc seulement). La session joue le choc de la famille, ou le son du niveau pour cette famille (`data-knock`).
+- **Roulement.** En montée il est plus grave, en descente plus aigu, jusqu'à une demi-octave (`climbPitch`). La montée est mesurée par la hauteur gagnée par mètre parcouru. Un son de la bibliothèque peut remplacer le roulement d'une famille : il est joué en boucle, à un volume et une hauteur qui suivent la vitesse (`rollingSound`).
+- **Lab.**
+  - Onglet « Matières » : une ligne par famille, avec Choc et Roulement, « Son du moteur » ou un son de la bibliothèque, ▶ Écouter, et le nombre d'objets de la famille dans le niveau.
+  - Bouton « Bruit au sol » du plan : les pièces sont teintées par la famille de leur sol, les tapis sont rayés, les rampes hachurées, et les objets qui cognent ont un point. Une légende des familles présentes s'affiche.
+- **Plan commun.** Le fil du plan 2D déplace le coin étage/zoom de Sons dans `apps/plan/plan-corner.ts` et crée `plan-layers.ts`. « Bruit au sol » y deviendra une couche.
+- **Limites.**
+  - Les chocs d'une caisse poussée contre un mur, ou d'un objet qui tombe, ne sonnent pas encore : seul le robot cogne.
+  - Les murs bâtis par le plan prennent la famille de leur finition.

@@ -62,6 +62,8 @@ import { LoopHearing } from '../audio/loop-hearing';
 import { audioProfileOf } from '../content/audio-profiles';
 import { designProfileOf } from '../content/resources/profile';
 import { rollOf } from '../audio/rolling';
+import { knockSettings } from '../audio/impacts';
+import { entityFamily, familySound } from '../content/material-sounds';
 import { prepareEyesBoot } from './robot-eyes-boot';
 import { adaptiveResolution, comicMode, reducedAnimations, soundEnabled } from './layout';
 import { bodyOnly, EDGE_DROP, inclineOf, LOW_BATTERY, PERCHED_HEIGHT, reactionForAction, RobotMood, STARTLING, type MoodPose, type Reaction } from '../runtime/robot-mood';
@@ -381,6 +383,10 @@ export function startSession(
   let gestureHeard: { start: number; at: number } | undefined;
   /** Shocks of the world already shown (T6): only a new one makes the robot react. */
   let bumpsSeen = world.bumps;
+  /** A9: shocks already knocked, the robot's place when the climb was last measured, and the climb (−1 down … 1 up). */
+  let knocksSeen = world.bumps;
+  const rollFrom: [number, number, number] = [world.player[0], world.player[1], world.player[2]];
+  let climb = 0;
   /** B3 played (or passed over) once the room is ready to play. */
   let booted = false;
   /** B1: objects within reach the robot has already looked at during this visit. */
@@ -1363,8 +1369,25 @@ export function startSession(
     // The tracks on the floor (MS-4): its preset's noise, as loud as the robot is fast; none
     // paused, in the air, or walking on legs (the humanoid has no tracks).
     const rolling = running && world.body.mode !== 'humanoid' ? world.groundEntity : undefined;
-    sounds.roll(rolling ? rollOf(rolling.surface?.material) : undefined, Math.hypot(world.motion.forward, world.motion.lateral));
+    const rollKind = rolling ? rollOf(rolling.surface?.material) : undefined;
+    const pace = Math.hypot(world.motion.forward, world.motion.lateral);
+    // A9: up a slope the noise goes lower, down it higher (the height gained per metre driven).
+    const travelled = Math.hypot(world.player[0] - rollFrom[0], world.player[2] - rollFrom[2]);
+    if (travelled > 0.02) {
+      climb += (Math.max(-1, Math.min(1, (world.player[1] - rollFrom[1]) / travelled * 2)) - climb) * 0.5;
+      rollFrom[0] = world.player[0]; rollFrom[1] = world.player[1]; rollFrom[2] = world.player[2];
+    } else if (pace < 0.05) climb = 0;
+    sounds.roll(rollKind, pace, climb, rollKind && familySound(world.room, rollKind, 'roll'));
     expose('rolling', sounds.rollingKind ?? 'none');
+    expose('rollingSound', sounds.rollingSound ?? 'none');
+    expose('rollClimb', climb.toFixed(2));
+    // A9: a shock knocks like what it met (its family, or the level's sound for that family).
+    if (world.bumps !== knocksSeen) {
+      knocksSeen = world.bumps;
+      const family = entityFamily(world.bumpedEntity);
+      const own = familySound(world.room, family, 'impact');
+      if (running && (own ? sounds.play(own, performance.now(), 0.9) : sounds.play('thud', performance.now(), 1, knockSettings(family, 0.9)))) expose('knock', `${world.bumps}:${family}${own ? `:${own}` : ''}`);
+    }
     if ((loopSources.length || belts.length) && time - loopsAt > 200) {
       loopsAt = time;
       const hearing = running && !options.editable && !options.autopilot;

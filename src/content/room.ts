@@ -29,6 +29,7 @@ import { memoriesSchema, motionsSchema, reactionsSchema, validateReactions, type
 import { validateReactionClips } from './reaction-clips';
 import { routeClip, routeLength } from './route-clips';
 import { meshIssues, meshSchema } from './mesh-config';
+import { SOUND_FAMILIES } from './material-sounds';
 import { physicsIssues, physicsSchema } from './physics-materials';
 import { terminalScenariosSchema, terminalsSchema, validateTerminals } from './terminals';
 import { MIGRATION_ORDER, SCHEMA_BASE_VERSION } from './schema-version';
@@ -1130,6 +1131,13 @@ export const roomDocumentSchema = z.strictObject({
       priority: z.optional(z.int().check(z.minimum(0), z.maximum(5))),
     }))),
     /**
+     * Sounds of the material families (audio v2, A9, `material-sounds.ts`): the rolling noise and
+     * the knock the level gives a family in place of the engine's. Absent: the engine's.
+     */
+    materialSounds: z.optional(z.partialRecord(z.enum(SOUND_FAMILIES), z.strictObject({
+      roll: z.optional(variantId), impact: z.optional(variantId),
+    }))),
+    /**
      * Sound files imported in the Lab (audio v2, A4, `sound-files.ts`): encoded bytes in base64,
      * played by the bank's `sample` variants. `rate`: the rate the game decodes them at (less
      * memory than the context's); `loop`: the part repeated when the sound loops. `credit`: where
@@ -1533,6 +1541,9 @@ export const roomDocumentSchema = z.strictObject({
     }
   };
   Object.entries(room.settings?.actionSounds ?? {}).forEach(([event, value]) => checkSound(value, ['settings', 'actionSounds', event]));
+  Object.entries(room.settings?.materialSounds ?? {}).forEach(([family, sounds]) => {
+    for (const use of ['roll', 'impact'] as const) if (sounds?.[use]) checkSound(sounds[use], ['settings', 'materialSounds', family, use]);
+  });
   room.entities.forEach((entity, index) => {
     Object.entries(entity.soundCues ?? {}).forEach(([event, value]) => checkSound(value, ['entities', index, 'soundCues', event]));
     Object.entries(entity.soundEvents ?? {}).forEach(([event, value]) => { if (value) checkSound(value, ['entities', index, 'soundEvents', event]); });

@@ -5,7 +5,7 @@ import { LOOP_RECIPES } from './loops';
 import type { SoundLoopKind } from '../content/sound-loops';
 import { CUE_ASSETS, type Decay, type NoiseLayer, type SynthAsset, type ToneLayer } from './cue-assets';
 import { isVariant, type Cue, type SoundKey, type VariantId } from './cues';
-import { ROLL_RECIPES, rollLevel } from './rolling';
+import { climbPitch, ROLL_RECIPES, rollLevel } from './rolling';
 import type { RollSound } from '../content/surface-presets';
 import { masterVolume, onMasterVolume } from './volume';
 import { AUDIO_PROFILES, type AudioProfile, type SoundPriority } from '../content/audio-profiles';
@@ -17,6 +17,8 @@ import { PcmCache, type PcmScope } from './pcm-cache';
  * −30 dBFS: too quiet on laptop speakers. The limiter after it keeps several sounds from clipping.
  */
 export const MASTER_GAIN = 2;
+/** Loudness of a family's own rolling sound at full speed (A9). */
+const ROLL_SOUND_GAIN = 0.5;
 /** The ZzFX generator (A3), loaded with the first level that has a ZzFX sound (A6: optional module). */
 type Zzfx = typeof import('./zzfx');
 let zzfx: Zzfx | undefined;
@@ -240,6 +242,10 @@ export class SoundPlayer {
   /** The last cue played came through a wall (diagnostics and tests). */
   lastMuffled = false;
   private rolling: RollingVoice | undefined;
+  /** The family's own rolling sound being looped (A9). */
+  private rollLoop: LoopVoice | undefined;
+  /** The bank sound rolling now, when a family has one (diagnostics and tests). */
+  rollingSound: VariantId | undefined;
   /** Floor and loudness of the rolling noise (diagnostics and tests; MS-4). */
   rollingKind: RollSound | undefined;
   rollingGain = 0;
@@ -725,10 +731,16 @@ export class SoundPlayer {
    * air, or not rolling), `speed` the robot's speed (m/s). Called each frame; the voice is built once,
    * on the first move, and only its loudness, filter and pulses follow the robot.
    */
-  roll(kind: RollSound | undefined, speed: number) {
-    const { gain, cutoff, pulses } = kind && this.enabled() ? rollLevel(kind, speed) : { gain: 0, cutoff: 0, pulses: 0 };
-    this.rollingKind = gain > 0 ? kind : undefined;
-    this.rollingGain = gain;
+  roll(kind: RollSound | undefined, speed: number, climb = 0, sound?: VariantId) {
+    const rolling = kind && this.enabled() ? rollLevel(kind, speed, climb) : { gain: 0, cutoff: 0, pulses: 0, level: 0 };
+    // A family's own rolling sound (A9): a bank sound looped, as loud and as high as the robot is fast.
+    const own = sound && rolling.gain > 0 ? this.rollSound(sound, rolling.level, climb) : false;
+    if (!own) this.dropRollSound();
+    const gain = own ? 0 : rolling.gain;
+    const { cutoff, pulses } = rolling;
+    this.rollingKind = rolling.gain > 0 ? kind : undefined;
+    this.rollingGain = rolling.gain;
+    this.rollingSound = own ? sound : undefined;
     if (gain === 0 && !this.rolling) return;
     const context = gain > 0 ? this.ensure() : this.context;
     if (!context || !this.master) return;
@@ -748,6 +760,29 @@ export class SoundPlayer {
     voice.pulse.gain.setTargetAtTime(1 - depth, now, 0.05);
     voice.depth.gain.setTargetAtTime(depth, now, 0.05);
     voice.pulser.frequency.setTargetAtTime(Math.max(0.1, pulses), now, 0.05);
+  }
+
+  /** Plays the family's own rolling sound at `level` (0 to 1); false while its samples are not made yet. */
+  private rollSound(sound: VariantId, level: number, climb: number) {
+    const context = this.ensure();
+    if (!context || !this.master || !this.variants?.[sound]) return false;
+    if (this.rollLoop?.sound !== sound) {
+      this.dropRollSound();
+      const buffer = this.loopSample(context, sound);
+      if (!buffer) return false;
+      this.rollLoop = this.sampleLoop(context, 'machine', sound, buffer, false);
+    }
+    const voice = this.rollLoop;
+    const now = context.currentTime;
+    voice.out.gain.setTargetAtTime(ROLL_SOUND_GAIN * level * voice.level, now, 0.06);
+    voice.sample?.playbackRate.setTargetAtTime((0.8 + 0.4 * level) * climbPitch(climb), now, 0.05);
+    return true;
+  }
+
+  private dropRollSound() {
+    if (!this.rollLoop) return;
+    this.cutLoop(this.rollLoop);
+    this.rollLoop = undefined;
   }
 
   private rollingVoice(context: AudioContext): RollingVoice {
@@ -947,6 +982,8 @@ export class SoundPlayer {
   }
 
   private stopRolling() {
+    this.dropRollSound();
+    this.rollingSound = undefined;
     const voice = this.rolling;
     if (!voice) return;
     this.rolling = undefined;

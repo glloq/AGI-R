@@ -35,6 +35,10 @@ import type { Entity, FloorPlan, Room } from '../../content/room';
 import { button, el, field, tabStep } from '../dom';
 import { roomBounds } from '../editor-camera-bar';
 import { KeptPrefs, SOUND_PREFS_KEY } from '../kept-prefs';
+import { materialSoundsPane } from './material-sounds-pane';
+import { drawGroundNoise, FAMILY_COLOURS, groundFamilies, groundObjects } from './ground-noise';
+import { knockSettings } from '../../audio/impacts';
+import { SOUND_FAMILY_LABELS } from '../../content/material-sounds';
 import { soundEnabled } from '../layout';
 import { drawPlan, type PlanObject } from '../plan/render';
 import { icon, type IconName } from '../icons';
@@ -750,6 +754,28 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       importInput);
   }
 
+  /** « Matières » (A9): the knock and the rolling noise of each material family. */
+  let rollStop: ReturnType<typeof setTimeout> | undefined;
+  const materials = materialSoundsPane({
+    room: () => editor.document,
+    commit: next => editor.commit(next),
+    knock: (family, sound) => {
+      if (sound) listen(sound);
+      else listen('thud', knockSettings(family));
+    },
+    roll: (family, sound) => {
+      if (!soundEnabled()) { status.textContent = 'Le son est coupé dans les réglages.'; return; }
+      const room = editor.document;
+      player.useBank(room?.settings?.soundLibrary as never, room?.settings?.soundFiles);
+      clearTimeout(rollStop);
+      void player.prepare().then(() => {
+        player.roll(family, 1, 0, sound);
+        status.textContent = `Roulement : ${SOUND_FAMILY_LABELS[family]}`;
+        rollStop = setTimeout(() => { player.roll(undefined, 0); status.textContent = ''; }, 1200);
+      });
+    },
+  });
+
   /** « Diagnostic » (A8): what the sounds cost, what to look at, and « Optimiser le niveau ». */
   const diagnostic = el('div', { className: 'sound-tab-pane sound-diagnostic' });
   function showDiagnostic() {
@@ -852,6 +878,18 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     draw(true);
   });
   showZones.setAttribute('aria-pressed', 'false');
+  // « Bruit au sol » (A9): rooms, belts, ramps and objects in the colour of their material family.
+  let groundNoise = false;
+  const groundLegend = el('div', { className: 'ground-legend', hidden: true, ariaLabel: 'Familles de matières du plan' });
+  const showGround = barButton('Bruit au sol', 'level', () => {
+    groundNoise = !groundNoise;
+    showGround.setAttribute('aria-pressed', String(groundNoise));
+    groundLegend.hidden = !groundNoise;
+    painted = '';
+    draw(true);
+  }, 'Bruit au sol : chaque pièce et chaque objet dans la couleur de sa matière (roulement et chocs) ; rayures : tapis, hachures : rampes, point : objet qui cogne');
+  showGround.setAttribute('aria-pressed', 'false');
+  showGround.dataset.groundNoise = '';
   const openDoors = barButton('Simuler les portes ouvertes', 'door', () => {
     doorsOpen = !doorsOpen;
     openDoors.setAttribute('aria-pressed', String(doorsOpen));
@@ -970,12 +1008,12 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     addPoint('Point sonore (bruit de fond)', 'continuous', 'Un point invisible qui souffle ou ronronne sans arrêt (ventilation, machine, eau, vent, bourdon), entendu dans sa portée', true),
     addPoint('Haut-parleur d’ambiance', 'ambience', 'Un son de décor joué une fois : au démarrage, à l’entrée d’une zone ou sur commande'),
     glyphButton('Point d’écoute', 'robot', () => setPlacement(true, undefined, false, true)));
-  map.append(canvas, triggerArea, zones, reachPreview, speakerZone, listenerPin, origins, pins, speakerPreview, reachReadout, speakerReadout, corner.element);
+  map.append(canvas, triggerArea, zones, reachPreview, speakerZone, listenerPin, origins, pins, speakerPreview, reachReadout, speakerReadout, groundLegend, corner.element);
   // Centre: one row above the plan (types of points on the left, tools on the right), then the plan.
   dock.replaceChildren(
     el('div', { className: 'sound-bar' }, kindBar,
       el('div', { className: 'sound-plan-actions', role: 'group', ariaLabel: 'Outils du plan sonore' },
-        moveSpeaker, editSource, setReach, showZones, openDoors, setListener, clearListener)),
+        moveSpeaker, editSource, setReach, showZones, showGround, openDoors, setListener, clearListener)),
     placement, map, recipe, coverage);
   // Left panel of the Lab: the sources shown, the library and the points to add, one tab each.
   const tabs = [
@@ -984,6 +1022,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     { id: 'library', label: 'Bibliothèque', pane: el('div', { className: 'sound-tab-pane' }, library) },
     { id: 'add', label: 'Ajouter', pane: addPane },
     { id: 'create', label: 'Création', pane: creationPane() },
+    { id: 'materials', label: 'Matières', pane: materials.pane },
     { id: 'diagnostic', label: 'Diagnostic', pane: diagnostic },
   ].map(tab => ({ ...tab, button: el('button', { type: 'button', role: 'tab' }, tab.label) }));
   const chooseTab = (chosen: typeof tabs[number], keep = false) => {
@@ -993,6 +1032,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       tab.pane.hidden = tab !== chosen;
     }
     if (chosen.id === 'diagnostic') showDiagnostic();
+    if (chosen.id === 'materials') materials.refresh();
     if (keep) prefs.set('tab', tabs.indexOf(chosen));
   };
   tabs.forEach((tab, index) => {
@@ -1011,7 +1051,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   });
   chooseTab(tabs[prefs.number('tab', 0, 0, tabs.length - 1)] ?? tabs[0]!);
   const leftPane = el('div', { className: 'sound-left', hidden: true },
-    el('div', { className: 'studio-left-tabs', role: 'tablist', ariaLabel: 'Sources, bibliothèque, ajout, création et diagnostic des sons' }, ...tabs.map(tab => tab.button)),
+    el('div', { className: 'studio-left-tabs', role: 'tablist', ariaLabel: 'Sources, bibliothèque, ajout, création, matières et diagnostic des sons' }, ...tabs.map(tab => tab.button)),
     ...tabs.map(tab => tab.pane));
   // Right panel of the Lab: the inspector of the selected source, over the whole height.
   const rightPane = el('section', { className: 'sound-right sound-inspector', ariaLabel: 'Réglages de la source', hidden: true },
@@ -1059,6 +1099,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       previous = room;
       if (refreshLibrary) showLibrary();
       showDiagnostic();
+      if (!materials.pane.hidden) materials.refresh();
       barriers = soundBarriers(room.entities);
       const nextBarriers = barriers.map(barrier => `${barrier.id}:${barrier.position.join()}:${barrier.size.join()}:${barrier.angle ?? ''}:${barrier.structure ?? ''}:${barrier.mechanism?.type ?? ''}:${barrier.colliders ? JSON.stringify(barrier.colliders) : ''}`).join(';');
       if (barrierKey !== nextBarriers || zoneCache.size > 400) zoneCache.clear();
@@ -1495,6 +1536,16 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       ctx.save();
       drawPlan(ctx, viewport, view, geometry, { step: 1, objects: objects.list });
       ctx.restore();
+      if (groundNoise) {
+        const ground = groundObjects(room, floorLevel(room), room.floorPlan && storey + 1 < storeyTotal ? storeyElevation(room.floorPlan, storey + 1) : undefined);
+        drawGroundNoise(ctx, viewport, view, room.floorPlan ? geometry : undefined, ground);
+        groundLegend.replaceChildren(...groundFamilies(room.floorPlan ? geometry : undefined, ground).map(family => {
+          const chip = el('span', { className: 'ground-chip' }, SOUND_FAMILY_LABELS[family]);
+          chip.style.setProperty('--family', FAMILY_COLOURS[family]);
+          chip.dataset.family = family;
+          return chip;
+        }));
+      }
       painted = frame;
       paintedView = view;
       paintedPlan = geometry;

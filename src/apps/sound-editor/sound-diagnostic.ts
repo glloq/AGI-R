@@ -1,3 +1,4 @@
+import { materialSoundRefs } from '../../content/material-sounds';
 import { isVariant, type VariantId } from '../../audio/cues';
 import { zzfxLength } from '../../audio/zzfx';
 import { audioProfileOf, type AudioProfile } from '../../content/audio-profiles';
@@ -46,6 +47,7 @@ const bytesOf = (value: unknown) => new TextEncoder().encode(JSON.stringify(valu
 function references(room: Room): Set<string> {
   const used = new Set<string>();
   for (const sound of Object.values(room.settings?.actionSounds ?? {})) if (sound?.startsWith('son-')) used.add(sound);
+  for (const sound of materialSoundRefs(room)) used.add(sound);
   for (const entity of room.entities) {
     for (const sound of Object.values(entity.soundCues ?? {})) if (sound?.startsWith('son-')) used.add(sound);
     for (const sound of Object.values(entity.soundEvents ?? {})) if (sound) used.add(sound);

@@ -350,3 +350,16 @@
 .sound-optimize { display: grid; gap: 8px; }
 .sound-optimize-table { border-collapse: collapse; font-size: 0.85rem; }
 .sound-optimize-table th, .sound-optimize-table td { padding: 3px 8px; text-align: left; border-bottom: 1px solid #22384a; }
+
+/* « Matières » (A9): one line per material family, its knock and its rolling noise. */
+.material-sounds-rows { display: grid; gap: 6px; }
+.material-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 6px; padding: 6px; border: 1px solid var(--line, #3334); border-radius: 6px; }
+.material-row.changed { border-color: var(--accent, #4aa3ff); }
+.material-use { grid-column: 1 / -1; display: grid; grid-template-columns: 5.5em 1fr auto; align-items: center; gap: 4px; margin: 0; }
+.material-use select { min-width: 0; }
+
+/* « Bruit au sol » (A9): the legend of the families drawn on the plan. */
+.ground-legend { position: absolute; top: 8px; left: 8px; display: flex; flex-wrap: wrap; gap: 4px; max-width: 60%; pointer-events: none; }
+.ground-legend[hidden] { display: none; }
+.ground-chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border-radius: 9px; background: #101418cc; color: #e8edf0; font-size: 11px; }
+.ground-chip::before { content: ''; width: 9px; height: 9px; border-radius: 2px; background: var(--family); }

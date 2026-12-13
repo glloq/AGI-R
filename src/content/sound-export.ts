@@ -1,3 +1,4 @@
+import { materialSoundRefs } from './material-sounds';
 import type { Entity, Room } from './room';
 import { ACTION_SOUNDS, type ActionSound, type VariantId } from './sound-cues';
 import { soundDependencies } from './sound-bank';
@@ -110,7 +111,7 @@ export function soundsForPlay(input: Room): { room: Room; removed: SoundsRemoved
   settingsRemoved += actionsRemoved;
 
   const library = settings?.soundLibrary;
-  const assigned = new Set<string>(actions.map(([, sound]) => sound));
+  const assigned = new Set<string>([...actions.map(([, sound]) => sound), ...materialSoundRefs(room)]);
   for (const entity of kept) {
     for (const sound of Object.values(entity.soundCues ?? {})) assigned.add(sound);
     for (const sound of Object.values(entity.soundEvents ?? {})) if (sound) assigned.add(sound);
