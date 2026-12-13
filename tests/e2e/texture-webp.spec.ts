@@ -121,7 +121,8 @@ test('le fichier pour le jeu réduit une image trop grande à 1024 px en gardant
 
 test('les textures importées avant le WebP sont optimisées une fois, sans changer d’identifiant ni de pixel', async ({ page }) => {
   test.setTimeout(90_000);
-  await page.goto('./?page=studio');
+  // Noir, not the default Complexe: three Studio openings, each drawing Complexe, overran 90 s on a slow runner.
+  await page.goto('./?page=studio&scene=noir');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   // Two textures stored as before ADR 0099: PNG bytes, no « optimized » mark; and a JPEG.
   const seeded = ['brique.png', 'logo.png', 'chat.jpg'].map((name, index) => ({
@@ -158,7 +159,7 @@ test('les textures importées avant le WebP sont optimisées une fois, sans chan
   // Only the two PNG: a JPEG is never converted.
   await expect(status).toHaveText(/^2 texture\(s\) existante\(s\) optimisée\(s\) sans perte : \d+ Kio → \d+ Kio\.$/, { timeout: 60_000 });
 
-  const read = () => page.evaluate(async files => {
+  const read = (comparePixels = true) => page.evaluate(async ({ files, comparePixels }) => {
     const records = await new Promise<{ id: string; label: string; bytes: Blob; importedAt: string; optimized?: boolean }[]>((resolve, reject) => {
       const request = indexedDB.open('agi-r-assets');
       request.onerror = () => reject(request.error);
@@ -178,13 +179,15 @@ test('les textures importées avant le WebP sont optimisées une fois, sans chan
     };
     return Promise.all(files.map(async file => {
       const stored = records.find(record => record.id === file.id)!;
-      const [a, b] = await Promise.all([pixels(new Blob([Uint8Array.from(atob(file.data), char => char.charCodeAt(0))])), pixels(stored.bytes)]);
+      const [a, b] = comparePixels
+        ? await Promise.all([pixels(new Blob([Uint8Array.from(atob(file.data), char => char.charCodeAt(0))])), pixels(stored.bytes)])
+        : [new Uint8ClampedArray(), new Uint8ClampedArray()];
       return {
         id: stored.id, label: stored.label, importedAt: stored.importedAt, optimized: stored.optimized, type: stored.bytes.type,
         size: stored.bytes.size, before: atob(file.data).length, same: a.length === b.length && a.every((value, i) => value === b[i]),
       };
     }));
-  }, seeded);
+  }, { files: seeded, comparePixels });
   const after = await read();
   for (const [index, item] of after.entries()) {
     expect(item, seeded[index]!.label).toMatchObject({ id: seeded[index]!.id, label: seeded[index]!.label, importedAt: '2026-01-01T00:00:00.000Z', same: true });
@@ -196,5 +199,6 @@ test('les textures importées avant le WebP sont optimisées une fois, sans chan
   await page.reload();
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await expect(status).not.toContainText('existante');
-  expect((await read()).map(item => item.size)).toEqual(after.map(item => item.size));
+  // Sizes only: the pixels were compared above.
+  expect((await read(false)).map(item => item.size)).toEqual(after.map(item => item.size));
 });
