@@ -14,7 +14,7 @@ export const JUMP_SPEED = Math.sqrt(2 * GRAVITY * JUMP_HEIGHT);
  * Charged jump (Space held): the power grows from 0 (the short hop) to 1 over `full` seconds of
  * charge after a `tap` that still counts as a short press; at full power R-01 rises `max` metres.
  */
-export const JUMP_CHARGE = { tap: 0.25, full: 3, max: 0.45 } as const;
+export const JUMP_CHARGE = { tap: 0.25, full: 2, max: 0.45 } as const;
 
 /** Power of a jump (0..1, two decimals) after Space was held `seconds`. */
 export function jumpPower(seconds: number) {
