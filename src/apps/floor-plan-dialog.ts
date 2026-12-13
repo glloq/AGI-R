@@ -9,7 +9,7 @@ import { PLAN_PRESETS } from '../content/floor-plan-presets';
 import { bounds, nextCorner } from '../content/plan-rects';
 import { floorPlanSchema, type Entity, type FloorPlan, type Room } from '../content/room';
 import { routesOf } from '../content/route-schema';
-import { doorPicker } from './plan/door-picker';
+import { doorPicker, type DoorPick } from './plan/door-picker';
 import { lampPicker } from './plan/lamp-picker';
 import { icon } from './icons';
 import { KINDS, LAYERS, pillarShapeOptions, swatch, TOOLS, type Layer, type Panel, type Tool } from './floor-plan-markup';
@@ -123,6 +123,9 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   let openingKind: OpeningKind = 'passage';
   /** Look of the next opening (ADR 0084): a kit model, kept when it fits the kind and the wall. */
   let openingLook: DoorLook | undefined;
+  /** How the next door opens (AC-1, docs/93), and the other way. */
+  let openingMotion: DoorPick['motion'];
+  let openingFlip: boolean | undefined;
   /** Look of the next lamp (ADR 0085); undefined: the lamp of the room's style. */
   let lampLook: LampLook | undefined;
   /** The lamp the lamp tool would place under the pointer, and whether it may. */
@@ -380,6 +383,8 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   }
   // The kinds and looks of the next opening, in pictures: every one (the wall is not known yet).
   const toolPicker = doorPicker(pick => {
+    openingMotion = pick.motion;
+    openingFlip = pick.flip;
     // Another look only: the width chosen stays.
     if (pick.kind === openingKind) setLook(pick.look);
     else setKind(pick.kind, pick.look);
@@ -391,7 +396,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   /** The look of the next opening, when it fits its kind. */
   function setLook(look: DoorLook | undefined) {
     openingLook = look && DOOR_LOOK_SPECS[look].kinds.includes(openingKind) ? look : undefined;
-    toolPicker.set({ kind: openingKind, look: openingLook }, undefined);
+    toolPicker.set({ kind: openingKind, look: openingLook, motion: openingMotion, flip: openingFlip }, undefined);
   }
   function setKind(kind: OpeningKind, look = openingLook) {
     openingKind = kind;
@@ -428,7 +433,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     return copy;
   }
   const strokeOptions = () => ({
-    step: step(), reach: Math.max(0.12, metres(8)), click: Math.max(0.1, metres(6)), opening: openingKind, look: openingLook,
+    step: step(), reach: Math.max(0.12, metres(8)), click: Math.max(0.1, metres(6)), opening: openingKind, look: openingLook, motion: openingMotion, flip: openingFlip,
     width: Number.isFinite(openingWidth.valueAsNumber) ? openingWidth.valueAsNumber : OPENING_DEFAULTS[openingKind].width,
     model: modelRoom(),
   });
@@ -1005,7 +1010,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       // Kinds and looks in pictures, as the wall allows: with a room behind, what opens; on an
       // outside wall, what stays shut (a door, a bricked doorway, a flap…).
       const kind = doorPicker(pick => change(restyleDoor(plan, opening.id, pick)), { label: 'Type d’ouverture' });
-      kind.set({ kind: opening.kind, look: opening.look }, leadsNowhere(plan, opening));
+      kind.set({ kind: opening.kind, look: opening.look, motion: opening.motion, flip: opening.flip }, leadsNowhere(plan, opening));
       kind.element.dataset.planDoorKind = '';
       const number = (field: 'width' | 'height', label: string, min: number) => {
         const input = el('input', { type: 'number', min: String(min), max: field === 'width' ? '8' : '7.5', step: '0.05', value: String(opening[field]), ariaLabel: label });

@@ -55,7 +55,9 @@ export function complexePlan(): FloorPlanInput {
     ambience: { level: 0.8, shadows: false },
     storeys: [{ label: 'Rez-de-chaussée' }, { label: 'Étage de ZIA' }],
     rooms: ROOMS,
-    doors: MANUAL_DOORS.map(({ door, z }, n) => ({ id: door, x: 9, z, kind: 'door' as const, auto: false, look: n ? 'fire' as const : 'industrial' as const })),
+    // Lot AC-1 (docs/93): the red room's industrial door slides in two leaves, the dark room's fire
+    // door swings on its hinges (its look's own motion, it never rises).
+    doors: MANUAL_DOORS.map(({ door, z }, n) => ({ id: door, x: 9, z, kind: 'door' as const, auto: false, ...(n ? { look: 'fire' as const } : { look: 'industrial' as const, motion: 'slide2' as const, width: 1.1 }) })),
     stairs: [CAGE],
     ducts: [
       // From the hall through the east wall into the dark room; its hatch in the hall opens by
