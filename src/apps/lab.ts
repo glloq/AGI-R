@@ -4,7 +4,7 @@ import { editPivotShown } from './edit-pivot-pref';
 import { writeStudioDraft } from './studio-draft';
 import { loadingMode, nextPaint, reportBoot, saveLoadingMode, type LoadingMode } from '../loading/browser';
 import { findLabScene, labCatalog, labShowcase, resolveLabScene, type LabScene } from '../content/lab-catalog';
-import { download, ensureSceneOption, fillGroupedOptions, graphicsProfile } from './layout';
+import { download, ensureSceneOption, fillGroupedOptions, graphicsProfile, labRobotBoot } from './layout';
 import { studioLayout } from './studio-shell';
 import { mountTextures, texturesMarkup } from './studio-textures';
 import { mountStudioKit, studioKitMarkup } from './studio-kit';
@@ -185,7 +185,7 @@ export function mount(host: HTMLElement) {
       // A GLB imported for this room keeps dressing it; another room drops it.
       const parsedId = (room as { id?: unknown }).id;
       if (roomModel && roomModel.roomId !== parsedId) dropModel();
-      session = startSession(stage, room, roomModel?.model, undefined, undefined, { profile: profile.value, onRestart: () => void reset() });
+      session = startSession(stage, room, roomModel?.model, undefined, undefined, { profile: profile.value, robotBoot: labRobotBoot(), onRestart: () => void reset() });
       active = true;
       if (debugLayers.physics || debugLayers.colliders || debugLayers.zones) setDebug({});
       const pack = activeKit();
@@ -223,7 +223,7 @@ export function mount(host: HTMLElement) {
     if (roomModel && roomModel.roomId !== room.id) dropModel();
     // Entities added since the import have no GLB root: the view draws them with the kit.
     session = startSession(stage, room, roomModel?.model, undefined, undefined, {
-      editable, profile: profile.value, ...(start ? { start } : {}),
+      editable, profile: profile.value, robotBoot: labRobotBoot(), ...(start ? { start } : {}),
       // Game over in play: the same level again, from zero.
       ...(editable ? {} : { onRestart: () => rebuild(room, false, start) }),
     });
