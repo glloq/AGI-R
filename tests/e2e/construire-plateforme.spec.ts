@@ -345,3 +345,22 @@ test('plateforme mobile : « Ouvrir dans Animer » montre son trajet, réglable 
   await editor.locator('[data-platform-move="auto"]').click();
   await expect(routes.locator(`[data-anim-route-editor="${id}"]`)).toHaveAttribute('data-platform-movement', 'auto');
 });
+
+// Lot PF-7 (réponse 725) : la rambarde d'une plateforme prise dans l'outil « Rambardes ».
+test('plateforme : rambarde de l’outil (barreaux) sur les côtés libres, puis rambarde intégrée', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
+  const canvas = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.getByRole('button', { name: 'Plateformes', exact: true }).click();
+  await left.locator('[data-equipment-side] [data-equipment-model="form:platform:human"]').click();
+  const sheet = page.locator('[data-form-settings="platform"]');
+  await sheet.locator('[data-platform-rail="rambarde-barreaux"]').click();
+  await expect(sheet.locator('[data-platform-rail="rambarde-barreaux"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(sheet.locator('[data-platform-edge="none"]')).toHaveAttribute('aria-pressed', 'true');
+  await frameSelection(page);
+  if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/plateforme-rambarde-outil.png` });
+  await sheet.locator('[data-platform-rail="none"]').click();
+  await expect(sheet.locator('[data-platform-edge="rail"]')).toHaveAttribute('aria-pressed', 'true');
+});

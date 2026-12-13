@@ -6,6 +6,9 @@ import { platformChoice, PLATFORM_EDGES, PLATFORM_KINDS, PLATFORM_MOUNTS, PLATFO
 import { againstWall, nearestWall, withCeilingRods } from '../content/platform-anchors';
 import { rampsOf, withLinkedRamps } from '../content/platform-ramps';
 import { platformRampsGroup, type RoomEdit } from './ramp-panel';
+import { PLATFORM_RAIL_PRESETS, railOf, railPreset, withRail, withRailRefit } from '../content/platform-rails';
+import { barrierPicture } from './barrier-pictures';
+import { presetSwatch } from './route-tool';
 import { el } from './dom';
 
 type Update = (id: string, change: (entity: Entity) => Entity, live?: boolean) => void;
@@ -84,9 +87,9 @@ export function platformSection(entity: Entity, update: Update, room?: Room, edi
   const change = (make: (item: Entity) => Entity, live = false) => {
     let next: Entity | undefined;
     // Its ramps (lot PF-4) follow it in the same step: the whole room is changed once.
-    if (!live && edit && room && rampsOf(room, entity.id).length) {
+    if (!live && edit && room && (rampsOf(room, entity.id).length || railOf(room, entity.id))) {
       let after: Room | undefined;
-      edit(current => (after = withLinkedRamps({ ...current, entities: current.entities.map(item => item.id === entity.id ? (next = make(item)) : item) }, entity.id)), entity.id);
+      edit(current => (after = withRailRefit(withLinkedRamps({ ...current, entities: current.entities.map(item => item.id === entity.id ? (next = make(item)) : item) }, entity.id), entity.id)), entity.id);
       if (next) section.replaceWith(platformSection(next, update, after ?? room, edit, animate));
       return;
     }
@@ -145,6 +148,25 @@ export function platformSection(entity: Entity, update: Update, room?: Room, edi
     edges[1]!.title = 'Pas de rambarde autour d’une plateforme ronde';
   }
   section.append(group('Bords', 'edge', edges));
+  // Lot PF-7 (answer 725): the railings of the « Rambardes » tool, on a square deck's free sides.
+  if (edit && room && choice.kind === 'square') {
+    const worn = railPreset(railOf(room, entity.id));
+    const wear = (preset: string | undefined) => {
+      let next: Entity | undefined;
+      let after: Room | undefined;
+      edit(current => {
+        const item = current.entities.find(other => other.id === entity.id)!;
+        // The tool's railing replaces the platform's own (and its own comes back without it).
+        next = withFormChange(item, { param: ['edge', preset ? 0 : 1] });
+        const placed = { ...current, entities: current.entities.map(other => other.id === entity.id ? next! : other) };
+        return (after = withRail(placed, next, preset));
+      }, entity.id);
+      if (next) section.replaceWith(platformSection(next, update, after ?? room, edit, animate));
+    };
+    const looks = PLATFORM_RAIL_PRESETS.map(preset => choiceButton(preset.label, barrierPicture(preset.settings.kind, preset.settings.style, presetSwatch(preset)), worn === preset.id, () => wear(preset.id), { platformRail: preset.id }));
+    const none = choiceButton('Intégrée', svg(EDGES.rail.icon), worn === undefined && choice.edge === 'rail', () => wear(undefined), { platformRail: 'none' });
+    section.append(group('Rambarde de l’outil', 'rail', [none, ...looks]));
+  }
   // Lot PF-1: what holds it (steps and bridge keep their own build), then its colour.
   if (choice.kind !== 'steps' && choice.kind !== 'bridge') {
     const wall = room ? nearestWall(room, entity) : undefined;
