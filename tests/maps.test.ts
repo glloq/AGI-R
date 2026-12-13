@@ -298,7 +298,7 @@ describe('Complexe, carte légère (CX-1)', () => {
     expect(screen.label).toBe('Borne d’arcade');
     const grid = screen.mechanism?.type === 'terminal' ? screen.mechanism.grid : undefined;
     expect(grid).toMatchObject({ game: 'paddle', window: { frame: 'arcade', size: 'large' } });
-    expect(grid?.choice).toHaveLength(15);
+    expect(grid?.choice).toHaveLength(18);
     expect(world.room.reactions?.find(reaction => reaction.id === 'zia-borne')?.when).toEqual([{ on: 'turns-on', entity: screen.id }]);
     at(world, screen.position[0], 5.9);
     expect(world.submitAnswer(screen.id, 'raquettes')).toBe('accepted');

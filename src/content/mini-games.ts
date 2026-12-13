@@ -8,7 +8,7 @@
  * Every mini-game, from the easiest to the hardest for the player. The first three are the grid
  * games of lots E-7a and E-7b; the others are small arcade games drawn on a canvas.
  */
-export const MINI_GAME_IDS = ['target', 'pairs', 'lights', 'wheels', 'sliding', 'maze', 'sequence', 'pipes', 'shooter', 'rhythm', 'detector', 'dodge', 'paddle', 'snake', 'bricks'] as const;
+export const MINI_GAME_IDS = ['target', 'pairs', 'lights', 'wheels', 'sliding', 'maze', 'sequence', 'pipes', 'crates', 'shooter', 'crossing', 'rhythm', 'detector', 'dodge', 'tunnel', 'paddle', 'snake', 'bricks'] as const;
 export type MiniGameId = typeof MINI_GAME_IDS[number];
 
 export interface MiniGameInfo {
@@ -40,6 +40,9 @@ export const MINI_GAMES: Readonly<Record<MiniGameId, MiniGameInfo>> = {
   shooter: { label: 'Tir', kind: 'arcade', group: 'Arcade', prompt: 'Abattre les drones parasites', lives: 'Drones qui passent', goal: 'Drones à abattre' },
   rhythm: { label: 'Rythme', kind: 'arcade', group: 'Arcade', prompt: 'Synchroniser les impulsions', lives: 'Notes manquées permises', goal: 'Notes à jouer' },
   detector: { label: 'Détecteur', kind: 'arcade', group: 'Logique', prompt: 'Localiser les fuites', lives: 'Fuites touchées permises' },
+  crates: { label: 'Caisses', kind: 'arcade', group: 'Logique', prompt: 'Ranger les conteneurs sur leurs repères' },
+  crossing: { label: 'Traversée', kind: 'arcade', group: 'Réflexes', prompt: 'Traverser la halle des chariots', lives: 'Chocs permis', goal: 'Traversées' },
+  tunnel: { label: 'Tunnel', kind: 'arcade', group: 'Arcade', prompt: 'Piloter la sonde dans le conduit', lives: 'Chocs permis', goal: 'Secondes à tenir' },
   bricks: { label: 'Briques', kind: 'arcade', group: 'Arcade', prompt: 'Percer le pare-feu', lives: 'Balles' },
 };
 

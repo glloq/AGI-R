@@ -1,0 +1,75 @@
+/*
+ * MJ-8 (docs/86) « Tunnel »: the probe flies through a winding duct that scrolls to the left. It
+ * falls on its own; a click, Space or ↑ pushes it up. Touching a wall costs a life (a second of
+ * grace after each); holding out until the end of the countdown wins.
+ */
+import { random } from '../../content/grid-games';
+import { arcade, arcadePreview, clear, disc, type ArcadeGame, type ArcadeState } from './arcade';
+
+/** One slice of duct every `SLICE` pixels: its ceiling and floor. */
+interface Slice { top: number; bottom: number }
+export interface TunnelState extends ArcadeState { level: number; y: number; vy: number; scroll: number; time: number; duration: number; hits: number; lives: number; grace: number; slices: Slice[]; center: number; next: () => number }
+
+const W = 480, H = 360, SLICE = 24, X = 110, RADIUS = 9, GRAVITY = 520, PUSH = -210;
+
+function addSlice(state: TunnelState) {
+  const gap = Math.max(110, 230 - 20 * state.level - 40 * (state.time / state.duration));
+  state.center = Math.max(gap / 2 + 10, Math.min(H - gap / 2 - 10, state.center + (state.next() - 0.5) * (18 + 4 * state.level)));
+  state.slices.push({ top: state.center - gap / 2, bottom: state.center + gap / 2 });
+}
+
+/** The duct around the probe's x. */
+export function sliceAt(state: TunnelState, x: number) {
+  return state.slices[Math.floor((x + state.scroll) / SLICE)];
+}
+
+export const tunnelGame: ArcadeGame<TunnelState> = {
+  width: W, height: H,
+  init(level, seed, tune) {
+    const state: TunnelState = { phase: 'ready', level, y: H / 2, vy: 0, scroll: 0, time: 0, duration: tune?.goal ?? 15 + 5 * level, hits: 0, lives: tune?.lives ?? 3, grace: 0, slices: [], center: H / 2, next: random(seed) };
+    // A straight start, then the duct winds.
+    for (let i = 0; i < W / SLICE + 2; i++) {
+      if (i < 8) state.slices.push({ top: H / 2 - 120, bottom: H / 2 + 120 });
+      else addSlice(state);
+    }
+    return state;
+  },
+  step(state, input, seconds) {
+    state.time += seconds;
+    state.grace -= seconds;
+    const flap = input.taps.length > 0 || input.pressed.has(' ') || input.pressed.has('arrowup') || input.pressed.has('z') || input.pressed.has('w');
+    state.vy = flap ? PUSH : Math.min(320, state.vy + GRAVITY * seconds);
+    state.y += state.vy * seconds;
+    state.scroll += (110 + 15 * state.level) * seconds;
+    while (state.slices.length * SLICE < state.scroll + W + SLICE) addSlice(state);
+    const slice = sliceAt(state, X);
+    if (slice && state.grace <= 0 && (state.y - RADIUS < slice.top || state.y + RADIUS > slice.bottom)) {
+      state.hits++;
+      state.grace = 1.2;
+      state.y = (slice.top + slice.bottom) / 2;
+      state.vy = 0;
+    }
+    state.y = Math.max(RADIUS, Math.min(H - RADIUS, state.y));
+    if (state.hits >= state.lives) state.phase = 'lost';
+    else if (state.time >= state.duration) state.phase = 'won';
+  },
+  draw(g, state, palette) {
+    clear(g, W, H, palette, palette.dim);
+    g.fillStyle = palette.background;
+    const first = Math.floor(state.scroll / SLICE);
+    for (let i = first; i < first + W / SLICE + 2; i++) {
+      const slice = state.slices[i];
+      if (slice) g.fillRect(i * SLICE - state.scroll, slice.top, SLICE + 1, slice.bottom - slice.top);
+    }
+    if (state.grace <= 0 || Math.floor(state.grace * 10) % 2) disc(g, X, state.y, RADIUS, palette.accent);
+    g.fillStyle = palette.ink;
+    g.font = 'bold 16px sans-serif';
+    g.textAlign = 'right';
+    g.fillText(`${Math.max(0, Math.ceil(state.duration - state.time))} s`, W - 10, 22);
+  },
+  status: state => `Tenir : ${Math.max(0, Math.ceil(state.duration - state.time))} s · Chocs : ${state.hits} / ${state.lives}`,
+  tally: state => ({ score: 0, hurt: state.hits }),
+};
+
+export const mount = arcade('tunnel', tunnelGame);
+export const preview = arcadePreview(tunnelGame);

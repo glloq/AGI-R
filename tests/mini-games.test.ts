@@ -14,6 +14,9 @@ import { carve, mazeGame, move } from '../src/apps/mini-games/maze';
 import { shooterGame } from '../src/apps/mini-games/shooter';
 import { press, rhythmGame } from '../src/apps/mini-games/rhythm';
 import { detectorGame, open } from '../src/apps/mini-games/detector';
+import { cratesGame } from '../src/apps/mini-games/crates';
+import { crossingGame } from '../src/apps/mini-games/crossing';
+import { tunnelGame, sliceAt } from '../src/apps/mini-games/tunnel';
 import { stepBeep } from '../src/apps/mini-games/beeps';
 import { MINI_GAME_IDS, MINI_GAMES, inkOn, sizeWords, windowOf } from '../src/content/mini-games';
 import { arcadePrefabs } from '../src/content/puzzles';
@@ -123,13 +126,13 @@ describe('mini-jeux d’arcade (MJ-2)', () => {
 
 describe('fenêtre et catalogue des mini-jeux (MJ-1)', () => {
   it('chaque jeu a sa fiche, sa carte « Mini-jeux » et son prefab', () => {
-    expect(MINI_GAME_IDS).toHaveLength(15);
+    expect(MINI_GAME_IDS).toHaveLength(18);
     for (const id of MINI_GAME_IDS) {
       expect(MINI_GAMES[id].label).toBeTruthy();
       expect(EQUIPMENT.minigame.models.map(model => model.value)).toContain(`prefab:puzzle-${id}`);
       expect(prefabs[`puzzle-${id}`]).toBeDefined();
     }
-    expect(Object.keys(arcadePrefabs)).toHaveLength(12);
+    expect(Object.keys(arcadePrefabs)).toHaveLength(15);
     expect(sizeWords('pipes', 4)).toBe('4 × 4');
     expect(sizeWords('paddle', 6)).toBe('Expert');
   });
@@ -280,5 +283,40 @@ describe('sons des mini-jeux (MJ-7)', () => {
       const tally = (game.tally as (state: unknown) => { score: number; hurt: number })(game.init(1, 5));
       expect(Number.isFinite(tally.score) && Number.isFinite(tally.hurt)).toBe(true);
     }
+  });
+});
+
+describe('mini-jeux MJ-8', () => {
+  it('Caisses : pousser la caisse sur son repère gagne, U annule un coup', () => {
+    const state = play(cratesGame.init(0, 2));
+    const before = { at: state.at, crates: [...state.crates] };
+    const keys = ['arrowright', 'arrowleft', 'arrowup', 'arrowdown'];
+    // Level 0 is won in one push: one of the four directions does it.
+    const key = keys.find(key => { const trial = play(cratesGame.init(0, 2)); cratesGame.step(trial, input({ pressed: new Set([key]) }), 0.05); return trial.phase === 'won'; })!;
+    cratesGame.step(state, input({ pressed: new Set([key]) }), 0.05);
+    expect(state.phase).toBe('won');
+    const undo = play(cratesGame.init(0, 2));
+    cratesGame.step(undo, input({ pressed: new Set([keys.find(other => other !== key && other !== 'arrowleft')!]) }), 0.05);
+    cratesGame.step(undo, input({ pressed: new Set(['u']) }), 0.05);
+    expect({ at: undo.at, crates: undo.crates }).toEqual(before);
+  });
+
+  it('Traversée : sans chariot on traverse deux fois, au milieu des rails on se fait toucher', () => {
+    const won = play(crossingGame.init(1, 4));
+    run(crossingGame, won, state => { state.lanes = state.lanes.map(() => undefined); return input({ pressed: new Set(['arrowup']) }); }, 5);
+    expect(won.phase).toBe('won');
+    expect(won.crossed).toBe(2);
+    const lost = play(crossingGame.init(3, 4));
+    run(crossingGame, lost, state => input({ pressed: new Set(state.row > 1 ? ['arrowup'] : []) }), 60);
+    expect(lost.phase).toBe('lost');
+  });
+
+  it('Tunnel : rester au centre du conduit tient jusqu’au bout, ne rien faire tombe sur les parois', () => {
+    const won = play(tunnelGame.init(2, 8));
+    run(tunnelGame, won, state => { const slice = sliceAt(state, 110)!; return input({ pressed: new Set(state.y > (slice.top + slice.bottom) / 2 + 6 && state.vy > 0 ? [' '] : []) }); }, 40);
+    expect(won.phase).toBe('won');
+    const lost = play(tunnelGame.init(0, 8));
+    run(tunnelGame, lost, NO_INPUT, 60);
+    expect(lost.phase).toBe('lost');
   });
 });

@@ -28,6 +28,9 @@ const GAMES: Record<MiniGameId, () => Promise<{ mount: MountMiniGame; preview: P
   shooter: () => import('./mini-games/shooter'),
   rhythm: () => import('./mini-games/rhythm'),
   detector: () => import('./mini-games/detector'),
+  crates: () => import('./mini-games/crates'),
+  crossing: () => import('./mini-games/crossing'),
+  tunnel: () => import('./mini-games/tunnel'),
 };
 
 export interface MiniGameWindowOptions {
