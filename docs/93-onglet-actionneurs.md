@@ -1,6 +1,6 @@
 # L'onglet « Actionneurs » et les portes (lots AC)
 
-Date : 2026-12-13. Statut : inventaire, étude et lots ; AC-1 et AC-2 en cours.
+Date : 2026-12-13. Statut : inventaire, étude et lots ; AC-1 et AC-2 livrés (docs/status/2026-12-13-ac-1.md).
 
 Demande de greg (2026-12-13, 19 h 13) : la famille « Énigmes » des Outils ne lui plaît pas. Ce
 sont surtout des **actionneurs** spécifiques déjà câblés (code, boutons dans l'ordre, caisse à
@@ -87,7 +87,7 @@ montée de schéma (règle MD-4).
 | **AC-9** Objets à pousser ronds | **6** | Cylindre et boule poussés (collision disque dans `boxes2d`), préréglés « à pousser » ; masse et frottement en curseurs | AC-4, moteur |
 | **AC-10** Ouvrants à gonds | **6** | Boîte, coffre, caisse, socle, grille : un corps et un couvercle/porte à gonds (le `swing` existant), ouverture sur signal ou par E | AC-4 |
 | **AC-11** Variables de la pièce | **5** | Dans Actionneurs, les compteurs, états et valeurs de la pièce et du niveau, avec un lien direct vers Logique | AC-4, fil Logique |
-| **AC-12** Objets portés dans les mains | **4** (étude) | Prise, port, pose, lancer ; mode humanoïde ; à préciser avec greg (question 749) | message de greg à compléter |
+| **AC-12** Objets portés dans les mains | **4** (étude) | Deux bras (épaule 2 axes, coude, poignet, vérin), main à 2 doigts ; petits objets dédiés ; prendre, poser, empiler, lancer (réponse 749) | après les portes |
 
 ## 4. Questions à greg (740 à 759)
 
@@ -110,8 +110,12 @@ montée de schéma (règle MD-4).
   vert, gris).
 - **748** Outil « Portes » : dans le groupe « Parcours » des Outils, ou en tête d'« Actionneurs » ?
   Recommandé : Parcours (les portes vivent dans les murs du plan).
-- **749** Objets portés dans les mains : ton message s'arrête là. Que doivent-ils permettre
-  (poser sur un socle, empiler, lancer, ouvrir une porte en la tenant…) ?
+- **749** Objets portés dans les mains. **Réponse de greg (2026-12-13 19 h 26)** : pas bloquant
+  pour les portes. Cible : deux bras (réductibles à un si besoin), épaule à deux axes de rotation,
+  coude à un axe, poignet tournant dans l'axe du bras, un vérin (translation seule) avant et
+  arrière sur chaque bras pour allonger certains segments, une main de deux doigts à deux phalanges
+  (un axe chacune). On commence par de **petits objets spécifiques**, une habileté correcte et un
+  jeu **simple** : prendre, poser, empiler, lancer au maximum. → AC-12 en lots courts, après les portes.
 
 ## 5. Hors de ce fil
 

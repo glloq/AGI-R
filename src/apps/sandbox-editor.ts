@@ -13,7 +13,7 @@ import { roomSchema } from '../content/room-migrations';
 import { createPiece } from '../content/pieces';
 import { entityKind, inspectorProfile, isConstruction, materialRefusal } from '../content/inspector-profile';
 import { entityConnections, signalName } from '../content/connections';
-import { structureChange } from '../content/floor-plan';
+import { applyFloorPlan, isPlanDoorLeaf, planWithMovedDoors, structureChange } from '../content/floor-plan';
 import { icon, iconSvg } from './icons';
 import { ceilingsOf, viewAids } from './view-aids-pref';
 import { copyEntities, freelyTurnable, tiltEntity, turnEntity } from '../content/room-edit';
@@ -464,7 +464,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
    */
   const unlocked = new Set<string>();
   /** Fixed in the 3D editor: part of the floor plan and not unlocked. */
-  const isFixed = (item: Entity) => Boolean(item.structure) && !unlocked.has(item.id);
+  // AC-2 (docs/93): a door leaf of the plan is free: it slides along its wall (commit).
+  const isFixed = (item: Entity) => Boolean(item.structure) && !unlocked.has(item.id) && !isPlanDoorLeaf(item);
   /** « Bloquer le déplacement » : editor-only, never saved (like hiding and locking). */
   const pinned = new Set<string>();
   /** Neither moved, turned nor scaled here: floor-plan structure, or blocked by the author. */
@@ -1058,6 +1059,20 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
    */
   function commit(candidate: unknown, keepSelection = selected, plan = false) {
     if (!draft) return false;
+    // Lot AC-2 (docs/93): a door of the plan moved here slides along its wall; the plan rebuilds it.
+    if (!plan && !pose && candidate && typeof candidate === 'object' && Array.isArray((candidate as Room).entities) && draft.floorPlan) {
+      try {
+        const doors = planWithMovedDoors(draft, candidate as Room);
+        if (doors) {
+          candidate = applyFloorPlan(candidate as Room, doors);
+          plan = true;
+        }
+      } catch (error) {
+        message.textContent = describeError(error);
+        showSelection();
+        return false;
+      }
+    }
     // Linked objects follow their parent (moves and quarter turns); deleted parents free them.
     try {
       if (candidate && typeof candidate === 'object' && Array.isArray((candidate as Room).entities)) candidate = carryChildren(draft, candidate as Room);
@@ -1380,6 +1395,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     if (!point || !current) return;
     const step = Number(gridStep.value);
     drag.preview = [snap(point[0] + drag.offset[0], step), drag.height, snap(point[2] + drag.offset[1], step)];
+    // AC-2: a door leaf of the plan stays in its wall (its thin side is across the wall).
+    if (isPlanDoorLeaf(current)) {
+      const across = current.size[0] < current.size[2] ? 0 : 2;
+      drag.preview[across] = drag.members.get(drag.id)![across]!;
+    }
     // The main entity snaps to the grid; the others keep their offsets to it.
     const origin0 = drag.members.get(drag.id)!;
     const dx = drag.preview[0] - origin0[0];
