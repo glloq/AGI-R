@@ -74,9 +74,6 @@ export function fieldOf(entities: readonly Entity[]): Field {
 
 const within = (rect: Rect, [x, z]: P2, grow = 0) => x > rect.minX - grow && x < rect.maxX + grow && z > rect.minZ - grow && z < rect.maxZ + grow;
 
-/** The obstacle a ground point is in, if any. */
-export const obstacleAt = (field: Field, point: P2) => field.obstacles.find(item => within(item, point));
-
 /**
  * Where an anchor clicked at `point` goes: there when it is clear, else the nearest clear point
  * within 20 cm (just outside the obstacle and its clearance), else nowhere (with the obstacle).
