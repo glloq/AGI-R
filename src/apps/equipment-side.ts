@@ -8,6 +8,9 @@ import { EQUIPMENT, equipmentOf, equipmentTie, type EquipmentFamily } from '../c
 export interface EquipmentHost {
   /** Adds a catalogue item at the view centre, as a click in the catalogue does. */
   add?(value: string): void;
+  /** A model dragged towards the 3D view (lot PF-3): dropped where the pointer lets go, as from the catalogue. */
+  dragStart?(value: string): void;
+  dragEnd?(): void;
   /** Chooses an object of the room in the view and the inspector. */
   select?(id: string): void;
   /** Chooses it, then starts a reaction in « Automatiser »: what commands it, or what it commands. */
@@ -15,6 +18,10 @@ export interface EquipmentHost {
 }
 
 const escape = (text: string) => text.replace(/[&<>"]/g, char => `&${({ '&': 'amp', '<': 'lt', '>': 'gt', '"': 'quot' } as Record<string, string>)[char]};`);
+
+/** Pictures of the models (lot PF-3), drawn once per visit with the catalogue's thumbnails. */
+const pictures = new Map<string, string>();
+const PICTURE_SIZE = 40;
 
 export function mountEquipmentSide(host: EquipmentHost) {
   const element = document.createElement('div');
@@ -27,8 +34,8 @@ export function mountEquipmentSide(host: EquipmentHost) {
     const items = equipmentOf(room, family);
     element.innerHTML = `
       <p class="route-equipment-help">${spec.help}</p>
-      <section class="route-models"><h4>Modèles</h4><div class="route-presets" role="group" aria-label="Modèle">${spec.models.map(model =>
-        `<button type="button" data-equipment-model="${model.value}" title="${model.label} : ajouter au centre de la vue">${escape(model.label)}</button>`).join('')}</div></section>${family === 'display' ? `
+      <section class="route-models"><h4>Modèles</h4><div class="route-presets route-model-tiles" role="group" aria-label="Modèle">${spec.models.map(model =>
+        `<button type="button" draggable="true" data-equipment-model="${model.value}" title="${escape(model.label)} : glisser dans la vue, ou cliquer pour ajouter au centre"><img alt="" width="${PICTURE_SIZE}" height="${PICTURE_SIZE}" draggable="false"${pictures.has(model.value) ? ` src="${pictures.get(model.value)}"` : ''}><span>${escape(model.label)}</span></button>`).join('')}</div></section>${family === 'display' ? `
       <details class="route-posters" data-equipment-posters${postersOpen ? ' open' : ''}><summary>Affiches du jeu</summary><div class="route-poster-grid" role="group" aria-label="Affiches du jeu"></div></details>` : ''}
       <section class="route-list"><h4 data-equipment-title>${spec.name} de la salle (${items.length})</h4><ul>${items.length ? items.map(item => `<li class="route-equipment-item">
         <button type="button" class="route-item" data-equipment-item="${item.id}" title="Choisir « ${escape(item.label)} » dans la vue">
@@ -47,9 +54,42 @@ export function mountEquipmentSide(host: EquipmentHost) {
         for (const button of grid.querySelectorAll<HTMLButtonElement>('[data-equipment-poster]')) button.onclick = () => host.add?.(button.dataset.equipmentPoster!);
       });
     };
-    for (const button of element.querySelectorAll<HTMLButtonElement>('[data-equipment-model]')) button.onclick = () => host.add?.(button.dataset.equipmentModel!);
+    const models = [...element.querySelectorAll<HTMLButtonElement>('[data-equipment-model]')];
+    for (const button of models) {
+      const value = button.dataset.equipmentModel!;
+      button.onclick = () => host.add?.(value);
+      button.ondragstart = event => {
+        event.dataTransfer?.setData('application/x-agir', value);
+        event.dataTransfer?.setData('text/plain', button.textContent ?? value);
+        if (event.dataTransfer) {
+          event.dataTransfer.effectAllowed = 'copy';
+          const image = button.querySelector('img');
+          if (image?.complete && image.naturalWidth) event.dataTransfer.setDragImage(image, PICTURE_SIZE / 2, PICTURE_SIZE / 2);
+        }
+        host.dragStart?.(value);
+      };
+      button.ondragend = () => host.dragEnd?.();
+    }
+    // The pictures the catalogue draws, for the models still without one (lazily, the Studio only).
+    const missing = models.map(button => button.dataset.equipmentModel!).filter(value => !pictures.has(value));
+    if (missing.length && typeof document !== 'undefined') void drawPictures(missing);
     for (const button of element.querySelectorAll<HTMLButtonElement>('[data-equipment-item]')) button.onclick = () => host.select?.(button.dataset.equipmentItem!);
     for (const button of element.querySelectorAll<HTMLButtonElement>('[data-equipment-automate]')) button.onclick = () => host.automate?.(button.dataset.equipmentAutomate!, spec.next ?? 'when');
+  }
+  let drawing: AbortController | undefined;
+  async function drawPictures(values: readonly string[]) {
+    drawing?.abort();
+    const controller = drawing = new AbortController();
+    const { renderThumbnails, pictureOf } = await import('../rendering/thumbnails');
+    const show = (value: string, url: string) => {
+      pictures.set(value, url);
+      for (const image of element.querySelectorAll<HTMLImageElement>(`[data-equipment-model="${CSS.escape(value)}"] img`)) image.src = url;
+    };
+    for (const value of values) {
+      const known = pictureOf(value);
+      if (known) show(value, known);
+    }
+    await renderThumbnails(values.filter(value => !pictures.has(value)), show, controller.signal).catch(() => undefined);
   }
   return { element, render };
 }

@@ -144,7 +144,9 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
     assets: ['floor-grating', 'roof-walkway'],
     models: [
       // Lot P-0: the parametric platform first (size, form, style and edges in the inspector).
-      { value: 'form:platform', label: 'Plateforme' },
+      // Lot PF-1 (docs/92): for R-01 and for a person, two cards.
+      { value: 'form:platform', label: 'Plateforme robot' },
+      { value: 'form:platform:human', label: 'Plateforme humaine' },
       { value: 'lift', label: 'Ascenseur' },
       { value: 'prefab:ramp', label: 'Rampe' },
       // Lot P-4 (greg answer 134): thrown up, slid down, carried along.
