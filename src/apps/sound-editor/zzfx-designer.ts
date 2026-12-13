@@ -75,7 +75,7 @@ export interface ZzfxDesigner {
 
 export function zzfxDesigner(initial: readonly (number | null)[] | undefined, initialSeed = 1): ZzfxDesigner {
   let values: ZzfxValues = fullParams(initial ?? presetOf(PRESET_FAMILIES[0]!, 1));
-  let seed = initialSeed;
+  const seed = initialSeed;
   let draws = initialSeed;
   const locked = new Set<ZzfxParam>();
   const canvas = el('canvas', { width: 540, height: 120, role: 'img', ariaLabel: 'Forme d’onde et enveloppe du son ZzFX' });
