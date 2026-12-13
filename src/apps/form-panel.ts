@@ -3,7 +3,8 @@ import { formAxis, formLabel, formParams, formSize, withFormChange, withNaturalS
 import { localSize } from '../content/room-edit';
 import { el } from './dom';
 import { platformSection, springSection } from './platform-panel';
-import { rampSection, type RoomEdit } from './ramp-panel';
+import { beltSection, rampSection, type RoomEdit } from './ramp-panel';
+import { isFloorBelt } from '../content/belt-chain';
 
 type Update = (id: string, change: (entity: Entity) => Entity, live?: boolean) => void;
 
@@ -19,6 +20,8 @@ export function formSection(entity: Entity, update: Update, room?: Room, edit?: 
   const form = entity.form;
   // A ramp (lot PF-4): rise, steepness, width, way, surface, colour.
   if (!form && entity.shape === 'ramp' && entity.slope && !entity.mechanism) return rampSection(entity, update, room, edit);
+  // A floor belt (lot PF-6): laid on by pieces, its line's speed and way.
+  if (!form && isFloorBelt(entity)) return beltSection(entity, update, room, edit);
   // A springboard of the catalogue (lot P-4): a plain block, its sheet « Tremplin » alone.
   if (!form) return entity.spring ? springSection(entity, update) : undefined;
   // A platform (lot P-0): its own sheet, in pictures.

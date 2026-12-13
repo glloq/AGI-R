@@ -1,5 +1,6 @@
 import type { Entity, Room } from '../content/room';
 import { RAMP_SIDES, RAMP_STEEPNESS, rampFor, rampsOf, runAxis, sideOfSlope, steepnessOf, withRampShape, withSlope, type RampSide } from '../content/platform-ramps';
+import { beltLine, extendBelt, flowOf, sideOfFlow, withLineSpeed } from '../content/belt-chain';
 import { el } from './dom';
 
 type Update = (id: string, change: (entity: Entity) => Entity, live?: boolean) => void;
@@ -117,5 +118,62 @@ export function rampSection(entity: Entity, update: Update, room?: Room, edit?: 
   if (icy) section.append(el('p', { className: 'hint' }, 'Glissante : R-01 ne peut pas la remonter (toboggan).'));
   section.append(choices('Couleur', 'colour', COLOURS.map(([colour, label]) =>
     choice(label, `<span class="platform-swatch" style="background:${colour}"></span>`, entity.color.toLowerCase() === colour, () => change(ramp => ({ ...ramp, color: colour })), { rampColour: colour }))));
+  return section;
+}
+
+/**
+ * « Tapis roulant » of a floor belt (lot PF-6, docs/92): the line goes on from its last piece
+ * towards a side (straight or a quarter turn), its length, the line's speed and way.
+ */
+export function beltSection(entity: Entity, update: Update, room: Room | undefined, edit: RoomEdit | undefined): HTMLElement | undefined {
+  if (!room || !edit) return undefined;
+  const line = beltLine(room, entity);
+  const last = line[line.length - 1]!;
+  const section = el('section', { className: 'form-settings platform-settings belt-settings' }, el('h3', {}, 'Tapis roulant'));
+  section.dataset.formSettings = 'belt';
+  section.dataset.beltPieces = String(line.length);
+  const flow = sideOfFlow(last);
+  const mechanism = entity.mechanism as { speed: number };
+  section.append(el('p', { className: 'hint' }, `${line.length} tronçon${line.length > 1 ? 's' : ''}, ${String(Math.abs(mechanism.speed)).replace('.', ',')} m/s vers ${RAMP_SIDES[sideOfFlow(entity)].label.toLowerCase()} ici.`));
+  const opposite = { north: 'south', south: 'north', west: 'east', east: 'west' } as const;
+  const sides = (Object.keys(RAMP_SIDES) as RampSide[]).map(side => {
+    const b = choice(RAMP_SIDES[side].label, arrow(side), false, () => {
+      const next = extendBelt(room, last, side);
+      if (next) edit(current => ({ ...current, entities: [...current.entities, extendBelt(current, current.entities.find(item => item.id === last.id) ?? last, side)!] }), next.id);
+    }, { beltSide: side });
+    if (side === opposite[flow]) {
+      b.disabled = true;
+      b.title = 'Un tapis ne revient pas sur lui-même';
+    } else b.title = `Prolonger la ligne de 1,5 m vers ${RAMP_SIDES[side].label.toLowerCase()}${side === flow ? '' : ' (virage)'}`;
+    return b;
+  });
+  section.append(choices('Prolonger vers', 'extend', sides));
+  const { axis } = flowOf(entity);
+  const length = el('input', { type: 'range', min: '0.3', max: '6', step: '0.1', value: String(entity.size[axis]) });
+  length.setAttribute('aria-label', 'Longueur du tronçon');
+  length.dataset.beltLength = '';
+  const shown = el('output', {}, cm(entity.size[axis]));
+  const stretched = (belt: Entity, value: number) => {
+    // The start of the piece stays; its end moves.
+    const { axis: along, sign } = flowOf(belt);
+    const size: [number, number, number] = [...belt.size];
+    const position: [number, number, number] = [...belt.position];
+    const start = belt.position[along] - sign * belt.size[along] / 2;
+    size[along] = Math.round(value * 1000) / 1000;
+    position[along] = Math.round((start + sign * value / 2) * 1000) / 1000;
+    return { ...belt, size, position };
+  };
+  length.oninput = () => { shown.textContent = cm(length.valueAsNumber); update(entity.id, belt => stretched(belt, length.valueAsNumber), true); };
+  length.onchange = () => update(entity.id, belt => stretched(belt, length.valueAsNumber));
+  section.append(el('label', { className: 'settings-slider form-param' }, 'Longueur', length, shown));
+  const speed = el('input', { type: 'range', min: '0.1', max: '3', step: '0.1', value: String(Math.abs(mechanism.speed)) });
+  speed.setAttribute('aria-label', 'Vitesse de la ligne');
+  speed.dataset.beltSpeed = '';
+  speed.onchange = () => edit(current => withLineSpeed(current, entity, { speed: speed.valueAsNumber }));
+  section.append(el('label', { className: 'settings-slider form-param' }, 'Vitesse', speed));
+  const reverse = el('button', { type: 'button', className: 'platform-choice' }, 'Inverser le sens');
+  reverse.dataset.beltReverse = '';
+  reverse.onclick = () => edit(current => withLineSpeed(current, entity, { reverse: true }));
+  section.append(reverse);
   return section;
 }

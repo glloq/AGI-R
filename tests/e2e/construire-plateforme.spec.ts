@@ -296,3 +296,24 @@ test('rampe liée : ajoutée depuis la fiche de la plateforme, réglée, elle su
   await frameSelection(page);
   if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/rampe-liee.png` });
 });
+
+// Lot PF-6 (docs/92) : tapis roulant prolongé par tronçons, virage compris, vitesse de la ligne.
+test('tapis roulant : prolongé tout droit puis en virage depuis sa fiche', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
+  const canvas = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.getByRole('button', { name: 'Plateformes', exact: true }).click();
+  await left.locator('[data-equipment-side] [data-equipment-model="floor-belt"]').click();
+  const belt = page.locator('[data-form-settings="belt"]');
+  await expect(belt).toHaveAttribute('data-belt-pieces', '1');
+  await expect(belt.locator('[data-belt-side="west"]')).toBeDisabled();
+  await belt.locator('[data-belt-side="east"]').click();
+  await expect(canvas).toHaveAttribute('data-edit-selection', /^tapis-\d+$/);
+  await expect(page.locator('[data-form-settings="belt"]')).toHaveAttribute('data-belt-pieces', '2');
+  await page.locator('[data-form-settings="belt"] [data-belt-side="north"]').click();
+  await expect(page.locator('[data-form-settings="belt"]')).toHaveAttribute('data-belt-pieces', '3');
+  await frameSelection(page);
+  if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/tapis-virage.png` });
+});
