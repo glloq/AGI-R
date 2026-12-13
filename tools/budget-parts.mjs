@@ -25,7 +25,7 @@ export const PARTS = [
   [/src\/rendering\//, 'rendu-vue'],
   [/src\/runtime\//, 'moteur-monde'],
   [/src\/content\/|src\/core\/|src\/geometry\//, 'contenu'],
-  [/src\/(apps|loading|audio)\/|src\/game\.ts/, 'jeu-interface'],
+  [/src\/(apps|loading|audio)\/|src\/game(-runtime)?\.ts/, 'jeu-interface'],
 ];
 const partOf = path => PARTS.find(([pattern]) => pattern.test(path))?.[1] ?? 'contenu';
 
@@ -40,6 +40,9 @@ const fileOf = (url, from) => {
 };
 const html = join(OUT, 'index.html');
 const queue = [...readFileSync(html, 'utf8').matchAll(/<script type="module"[^>]*src="([^"]+)"|<link rel="modulepreload"[^>]*href="([^"]+)"/g)].map(match => fileOf(match[1] ?? match[2], html));
+// Lot NB: the engine imported by the entry right after the Neural Boot's first frame is part of
+// every start, as in tools/bundle-budget.mjs.
+for (const entry of [...queue]) if (existsSync(entry)) for (const match of readFileSync(entry, 'utf8').matchAll(/import\(\s*["'`]([^"'`]+\.js)["'`]\s*\)/g)) queue.push(fileOf(match[1], entry));
 const initial = new Set();
 while (queue.length) {
   const file = queue.shift();

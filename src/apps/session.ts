@@ -120,6 +120,12 @@ export function startSession(
     start?: { readonly x: number; readonly z: number; readonly heading: number };
     /** The graphics profile shown first (OP-5): the view is built in it, not in « Normal » first. */
     profile?: string;
+    /**
+     * Neural Boot (lot NB): the room is built and drawn, but neither simulates nor takes input, and
+     * its optional work (shader warm-up, panels, browser fiction) waits until `release()`, called
+     * when the player enters the game through the cube.
+     */
+    held?: boolean;
   } = {},
 ) {
   const loadingStarted = performance.now();
@@ -272,6 +278,10 @@ export function startSession(
    */
   let lent = false;
   let paused = false;
+  /** Held by the Neural Boot until the hand-over (`release`): drawn, not simulated. */
+  let held = options.held === true;
+  /** The optional work of the first frame, kept while the session is held. */
+  let afterRelease: (() => void) | undefined;
   /** MJ-3: a mini-game is being played (the world waits, the view keeps drawing). */
   let gameHold = false;
   let awaitingRestore = false;
@@ -759,6 +769,8 @@ export function startSession(
     exposed.set(key, value);
     canvas.dataset[key] = value;
   }
+  // Held by the Neural Boot (lot NB): tests and tools see it on the canvas.
+  if (held) expose('held', 'true');
   /** `expose` for a text built from numbers: built again only when one of them changed. */
   const exposedInputs = new Map<string, number[]>();
   function exposeNumbers(key: string, text: () => string, ...inputs: number[]) {
@@ -1193,7 +1205,7 @@ export function startSession(
     };
   }
   function readyToSimulate() {
-    return firstPlayableMs !== undefined && !unavailable && !awaitingRestore && !document.hidden;
+    return firstPlayableMs !== undefined && !held && !unavailable && !awaitingRestore && !document.hidden;
   }
 
   /**
@@ -1366,10 +1378,14 @@ export function startSession(
         requestAnimationFrame(() => {
           if (signal.aborted) return;
           reportBoot(host, { state: 'ready' });
-          browserEvent('enter');
           if (!awaitingRestore) canvas.dataset.robotModel = 'lowpoly';
-          if (!options.editable) view.warmShaders(warmPlan());
-          focusPanel.preload();
+          const optional = () => {
+            browserEvent('enter');
+            if (!options.editable) view.warmShaders(warmPlan());
+            focusPanel.preload();
+          };
+          if (held) afterRelease = optional;
+          else optional();
         });
       }
       if (awaitingRestore && !view.renderer.getContext().isContextLost()) {
@@ -2030,6 +2046,19 @@ export function startSession(
       expose('timeScale', String(clock.scale));
     },
     get paused() { return paused; },
+    /** Ends the Neural Boot's hold (lot NB): the room starts to simulate, from now, with no input kept. */
+    release() {
+      if (!held || signal.aborted) return;
+      held = false;
+      expose('held', 'false');
+      clock.resetSimulation();
+      pressed.clear();
+      const optional = afterRelease;
+      afterRelease = undefined;
+      optional?.();
+      presentActivity();
+    },
+    get held() { return held; },
     /** Applies an artist kit pack to the running view (owned by the caller). */
     applyKitPack(pack: KitPack) {
       return view.applyKitPack(pack);

@@ -15,6 +15,7 @@ import { SOUND_LOOPS } from './sound-loops';
 import { capabilityIds, capabilitySourcesSchema, capabilityStartSchema, IDLE_DELAY } from './level-settings';
 import { robotModesSchema } from './robot-modes';
 import { engineSettingsSchema } from './engine-settings';
+import { neuralBootSettingsSchema } from './neural-boot-settings';
 import { resourceSettingsSchema } from './resources/profile';
 import { lightLanguageSchema } from './light-language';
 import { normalizeAnswer } from './answers';
@@ -1139,6 +1140,8 @@ export const roomDocumentSchema = z.strictObject({
       title: z.optional(text(1, 60)),
       mode: z._default(z.enum(['mix', 'level']), 'mix'),
       transmissions: z._default(list(z.strictObject({ id, text: text(1, 160) }), 0, 12), []),
+      /** The game's Neural Boot when this level starts the campaign (lot NB): colours, ball's effect, cube's rays. */
+      boot: z.optional(neuralBootSettingsSchema),
     })),
     /**
      * Browser Protocol (v14): fictional logs written to the browser console and game cookies set

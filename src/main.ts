@@ -1,5 +1,7 @@
 import './style.css';
 import { wireBootPage } from './loading/boot-page';
+import { LAB_BOOT, mountNeuralBoot, type NeuralBoot } from './loading/neural-boot';
+import { rotateLore } from './loading/neural-boot-lore';
 import { useAuthorTextures } from './loading/author-textures';
 import { useLabColorPicker } from './apps/color-picker/use-lab-color-picker';
 
@@ -24,7 +26,48 @@ const routes = {
 // Every family of mechanisms too (lot OP-1, docs/61): a room of the Lab can use them all.
 const loadDecor = () => import('./apps/studio-decor').then(module => Promise.all([module.loadStudioDecor(), module.loadStudioFamilies()]));
 
-const { app, showBoot } = wireBootPage();
+/**
+ * The Neural Boot of the Lab (greg, 2026-12-13) during the first load of the page; `?boot=classique`
+ * or a browser without a 2D canvas keep the classic screen. Later loads use the compact card.
+ */
+const host = document.querySelector<HTMLElement>('#neural-boot');
+const neural: NeuralBoot | undefined = host && new URLSearchParams(location.search).get('boot') !== 'classique'
+  ? mountNeuralBoot(host, LAB_BOOT, () => undefined) : undefined;
+// Decorative in the Lab (nothing to do there, it leaves by itself): out of the accessibility tree, so
+// the Lab's own heading and controls stay the only ones while it covers them.
+if (neural) {
+  host!.setAttribute('aria-hidden', 'true');
+  document.querySelector<HTMLElement>('#boot')!.hidden = true;
+}
+else host?.remove();
+// The internal transmissions in its Zindustries panel, as in the game.
+const lore = neural ? rotateLore(text => neural.setText(text), () => live()) : undefined;
+/** The page's words for a step, shortened to the boot's log (lines of 36 signs). */
+const SHORT: Record<string, string> = {
+  'Validation de la salle et préparation WebGL…': 'Salle et contexte WebGL',
+  'Préparation des shaders…': 'Compilation des shaders',
+};
+let steps = 0;
+const live = () => neural !== undefined && (neural.phase === 'boot-visible' || neural.phase === 'loading');
+const { app, showBoot } = wireBootPage({
+  compact: neural !== undefined,
+  route: update => {
+    if (!neural || !live()) return false;
+    if (update.state === 'loading') {
+      // No weights known for the Lab's loads: each real step moves the bar a little, never to the end.
+      neural.step(SHORT[update.text] ?? update.text.replace(/…/g, ''), Math.min(0.9, 0.15 * ++steps));
+      if (update.level) lore?.level(update.level);
+      return true;
+    }
+    if (update.state === 'ready') {
+      neural.close();
+      return true;
+    }
+    // An error: the boot gives way, the classic screen shows the message and « Réessayer ».
+    neural.fail();
+    return false;
+  },
+});
 
 let cleanup: (() => void) | undefined;
 let revision = 0;
