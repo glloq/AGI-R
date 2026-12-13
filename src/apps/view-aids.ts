@@ -8,6 +8,7 @@ import { collisionBodies, routeBodies } from '../content/collision-bodies';
 import { COLLISION_TIERS, collisionTiers, TIER_COLOURS, TIER_LABELS } from '../content/collision-tiers';
 import { ceilingsOf, setViewAids, viewAids } from './view-aids-pref';
 import { levelStoreys, otherStoreys } from '../content/storey-view';
+import { mountBuildPlan } from './plan/build-plan';
 
 /** View aids icons (lot C2), kept here: icons.ts is in the game's bundle. */
 const AID_ICONS = {
@@ -48,6 +49,7 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
   group.dataset.viewAids = '';
   const sep = '<span class="editor-topbar-sep" aria-hidden="true"></span>';
   group.innerHTML = `
+    <button class="has-icon" type="button" data-aid="plan" aria-label="Plan 2D à la place de la vue 3D" aria-pressed="false">${iconSvg(iconPaths('plan'))}</button>${sep}
     <button class="has-icon" type="button" data-aid="camera" aria-label="Caméra libre" aria-pressed="false">${iconSvg(AID_ICONS.orbitFree)}</button>${sep}
     <button class="has-icon" type="button" data-aid="light" aria-label="Éclairage : travail ou jeu" aria-pressed="true">${iconSvg(iconPaths('bulb'))}</button>${sep}
     <button class="has-icon" type="button" data-aid="ceilings" aria-label="Masquer les plafonds" aria-pressed="false">${iconSvg(AID_ICONS.ceilings)}</button>
@@ -68,6 +70,10 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
   const collisionButton = button('collisions');
   const infoButton = button('info');
   const linesButton = button('lines');
+  // Lot PV-3 (docs/91): the plan in place of the 3D view, to lay out the objects on the ground.
+  const planButton = button('plan');
+  const buildPlan = mountBuildPlan(stage, editor, session, () => draw());
+  planButton.onclick = () => buildPlan.toggle();
   // Legend of the collision view, over the view's bottom left corner; built only when shown.
   const legend = document.createElement('div');
   legend.className = 'collision-legend';
@@ -82,6 +88,10 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
 
   function draw() {
     const room = editor.document;
+    planButton.setAttribute('aria-pressed', String(buildPlan.on));
+    planButton.title = buildPlan.on
+      ? 'Plan 2D montré à la place de la vue 3D (en pause) : glisser un objet le déplace au sol, R le tourne. Cliquer pour revenir à la vue 3D'
+      : 'Plan 2D à la place de la vue 3D : poser et déplacer les objets au sol sans la 3D (la vue 3D se met en pause)';
     const ceilingIds = room ? ceilingsOf(room.entities) : [];
     const hidden = ceilingIds.length > 0 && ceilingIds.every(id => editor.isHidden(id));
     ceilings.setAttribute('aria-pressed', String(hidden));
@@ -259,6 +269,7 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
     },
     dispose() {
       stop();
+      buildPlan.dispose();
       group.remove();
       legend.remove();
     },

@@ -35,9 +35,9 @@ test('les objets du plan : ni bloc logique, un rôle selon les fils', () => {
 
 test('un clic sur le plan trouve l’objet dessous, sinon le plus proche à 40 cm', () => {
   const marks = [
-    { id: 'bureau', label: 'Bureau', x: 0, z: 0, width: 2, depth: 1, angle: 0, storey: 0, role: 'other' as const },
-    { id: 'bouton', label: 'Bouton', x: 0.5, z: 0, width: 0.3, depth: 0.3, angle: 0, storey: 0, role: 'sensor' as const },
-    { id: 'haut', label: 'Haut', x: 5, z: 5, width: 1, depth: 1, angle: 0, storey: 1, role: 'actuator' as const },
+    { id: 'bureau', label: 'Bureau', x: 0, z: 0, width: 2, depth: 1, angle: 0, storey: 0, color: '#888', role: 'other' as const },
+    { id: 'bouton', label: 'Bouton', x: 0.5, z: 0, width: 0.3, depth: 0.3, angle: 0, storey: 0, color: '#888', role: 'sensor' as const },
+    { id: 'haut', label: 'Haut', x: 5, z: 5, width: 1, depth: 1, angle: 0, storey: 1, color: '#888', role: 'actuator' as const },
   ];
   expect(markAt(marks, 0, 0.5, 0.05)?.id).toBe('bouton');
   expect(markAt(marks, 0, -0.8, 0.2)?.id).toBe('bureau');

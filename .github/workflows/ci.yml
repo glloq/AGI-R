@@ -25,10 +25,13 @@ permissions:
   contents: read
   actions: read
   pull-requests: read
-# A newer push to the same branch makes the older run pointless (main runs always finish).
+# A newer push to the same branch, main included, makes the older run pointless. On main, a run that
+# kept running made the next merge wait for its whole suite (≈ 30 min) before building and publishing
+# it (docs/90): the newest main is built, published and tested; a merge cancelled before its suite ends
+# is covered by the next one (and a ready pull request already played the full suite merged with main).
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: true
 jobs:
   # Whether this run has anything to do: a push to a branch whose pull request is ready is played by
   # the pull request's run, and a draft pull request by its pushes.

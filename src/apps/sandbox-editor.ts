@@ -1891,6 +1891,24 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     edit(room?: Room) { return enter(room); },
     /** Validates and applies a whole document change (one undo step); selects `id` when given. */
     commit(candidate: unknown, id?: string) { return commit(candidate, id ?? selected); },
+    /**
+     * Lot PV-3 (docs/91): the selection, with what is linked under it, slid by (dx, dz) on the
+     * ground as a drag in the view would: the main object snaps to the grid, the others follow.
+     * One undo step; false when refused (structure of the plan, a blocked object, an invalid room).
+     */
+    slideSelection(dx: number, dz: number) {
+      const main = entity();
+      if (!editing() || !draft || !main || blocked()) return false;
+      const step = Number(gridStep.value) || 0.01;
+      const tx = snap(main.position[0] + dx, step) - main.position[0];
+      const tz = snap(main.position[2] + dz, step) - main.position[2];
+      if (Math.abs(tx) < 1e-6 && Math.abs(tz) < 1e-6) return false;
+      const ids = new Set(assembly().map(item => item.id));
+      return commitGroup({ ...draft, entities: draft.entities.map(item => ids.has(item.id)
+        ? { ...item, position: [Number((item.position[0] + tx).toFixed(3)), item.position[1], Number((item.position[2] + tz).toFixed(3))] as Vec3 } : item) });
+    },
+    /** Whether the selection may move (not the plan's structure, not blocked). Says why not. */
+    get movable() { return Boolean(entity()) && !blocked(); },
     /** Entities hidden in the editor view (H, « Masquer », the eye of the scene tree). */
     isHidden(id: string) { return hidden.has(id); },
     /** Hides or shows entities in the editor view only (the game always shows them). */

@@ -29,6 +29,8 @@ export interface PlanMark {
   readonly depth: number;
   readonly angle: number;
   readonly storey: number;
+  /** The object's own colour (Construire draws it so). */
+  readonly color: string;
   /** Wired: a sensor (it sends), an actuator (it receives), both, or `other` (linked to nothing). */
   readonly role: PlanMarkRole;
 }
@@ -66,7 +68,7 @@ export function planMarks(room: { readonly entities: readonly Entity[]; readonly
     marks.push({
       id: entity.id, label: entity.label ?? entity.id, x, z,
       width: Math.max(MIN_SIDE, width), depth: Math.max(MIN_SIDE, entity.size[2]), angle: entity.angle ?? 0,
-      storey: plan ? storeyAt(plan, y - height / 2) : 0, role,
+      storey: plan ? storeyAt(plan, y - height / 2) : 0, color: entity.color ?? '#9aa0a4', role,
     });
   }
   return marks;

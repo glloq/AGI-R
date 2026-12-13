@@ -27,6 +27,7 @@ import { mountLogicIndex } from './logic-index';
 import type { LogicOpen } from '../../content/level-logic';
 import { markAt, planMarks, planWires, type PlanMark, type PlanMarkRole } from '../../content/plan-wiring';
 import { mountPlanPanel } from '../plan/plan-panel';
+import { viewLease } from '../plan/view-lease';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
 type Session = ReturnType<typeof startSession>;
@@ -1256,27 +1257,15 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   plan.element.append(legend);
   plan.element.hidden = true;
   host.querySelector('.studio-center .stage')?.append(plan.element);
-  let lease: { release(): void } | undefined;
-  let leasedFrom: Session | undefined;
-  function letGo() {
-    try { lease?.release(); } catch { /* A session already gone: nothing to give back. */ }
-    lease = undefined;
-    leasedFrom = undefined;
-  }
+  const lease = viewLease();
+  const letGo = () => lease.letGo();
   function syncPlan() {
     const shown = on && editor.editing && planOn;
     planButton.setAttribute('aria-pressed', String(planOn));
     shell.toggleAttribute('data-auto-plan', shown);
     plan.element.hidden = !shown;
     if (!shown) return letGo();
-    // A rebuilt room (a room loaded, a model changed) has a new session: its view is lent again.
-    const session = lab.session();
-    if (leasedFrom !== session) {
-      letGo();
-      try {
-        if (!session.edit.lent) { lease = session.edit.lend(); leasedFrom = session; }
-      } catch { /* The view stays the room's: the plan simply covers it. */ }
-    }
+    lease.hold(lab.session());
     plan.render();
   }
   planButton.addEventListener('click', () => {
