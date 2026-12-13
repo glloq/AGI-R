@@ -280,7 +280,9 @@ export const primitives: Record<PrimitiveId, PrimitiveSpec> = {
     build: p => lathe([[p.r!, -p.h! / 2], [p.r!, p.h! / 2]], p.n!) },
   // Lot P-0 (docs/73): a platform of « Plateformes », its form, style and edge as numbers.
   platform: { label: 'Plateforme', family: 'platforms', axis: 'y',
-    params: [size('w', 'Largeur', 1), size('d', 'Profondeur', 1), size('h', 'Hauteur', 0.3, 2), count('kind', 'Forme', 0, 0, 4), count('style', 'Style', 0, 0, 4), count('edge', 'Bords', 0, 0, 2)],
+    // Lot PF-1 (docs/92): up to 8 × 8 m and 4 m high (a mezzanine), how it holds, its colour, its size class.
+    params: [size('w', 'Largeur', 1, 8), size('d', 'Profondeur', 1, 8), size('h', 'Hauteur', 0.3, 4), count('kind', 'Forme', 0, 0, 4), count('style', 'Style', 0, 0, 4), count('edge', 'Bords', 0, 0, 2),
+      count('mount', 'Liaison', 0, 0, 4), count('tint', 'Couleur', 0, 0, 6), count('scale', 'Taille', 0, 0, 1), size('up', 'Suspentes', 1, 8)],
     build: p => buildPlatform(p) },
   // Railing or handrail of a flight of stairs (greg 2026-12-11, answers 285-286): along X, rising towards +X.
   'stair-rail': { label: 'Rampe d’escalier', family: 'profiles', axis: 'x',

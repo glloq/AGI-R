@@ -257,6 +257,8 @@ const mechanisms = z.discriminatedUnion('type', [
      * once it went through it (the last one it went through); none yet, the last safe place.
      */
     checkpoint: z.optional(z.literal(true)),
+    /** Lot PF-2b (greg answer 728): this pit's own fall time, in place of the level's `fallHold`. */
+    hold: z.optional(num(0, 3)),
   }),
   /**
    * Workshop capsule of R-01 (v74, ADR 0148, docs/66, content/capsule.ts): the crate R-01 starts
@@ -1146,6 +1148,11 @@ export const roomDocumentSchema = z.strictObject({
      * stood safely (`checkpoint`, absent), or is « déconnecté » and starts the level again.
      */
     fall: z.optional(z.enum(['checkpoint', 'disconnect'])),
+    /**
+     * Seconds R-01 is seen falling into a pit, the camera still over it, before it comes back
+     * (lot PF-2, docs/92; 0.8 when absent).
+     */
+    fallHold: z.optional(num(0, 3)),
     ghostProtocol: z.optional(z.strictObject({ enabled: z.boolean(), message: z.optional(text(1, 240)) })),
     /**
      * Loading screen of this level (v14): shown as soon as the level is known, from its first

@@ -6,6 +6,7 @@ import { planRoomGroups } from '../src/content/room-groups';
 import { jumpLinks, mainTop } from '../src/runtime/jump-reach';
 import { World } from '../src/runtime/world';
 import { direct } from './complexe-kit';
+import { platformChoice } from '../src/geometry/platform';
 
 // Complexe, the crash test map (docs/90 CF-3): one test file per part of the map, as the map itself.
 describe('Complexe, l’étage de ZIA', () => {
@@ -121,5 +122,10 @@ describe('Complexe, écran sur pied (EC-1)', () => {
     const screen = complexeRoom().entities.find(entity => entity.id === 'zia-ecran-ambre')!;
     expect(screen.screen?.show).toBe('slides');
     expect([0, 2, 4, 6].map(t => flatScreenView(screen, [0, 0, 0], t).image)).toEqual(['blueprint', 'machine-photo', 'robot-poster', 'blueprint']);
+  });
+
+  it('le palier de 48 cm est sur pieds, bleu (lot PF-1, docs/92)', () => {
+    const landing = complexeRoom().entities.find(entity => entity.id === 'saut-palier')!;
+    expect(platformChoice(landing.form!.params)).toMatchObject({ mount: 'legs', tint: 2 });
   });
 });
