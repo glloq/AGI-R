@@ -246,7 +246,7 @@ export function complexeRoom(): Room {
       // then the play's results; the code typed at the terminal lights it again (new random lines).
       add(up(piece(structure, 'kit:video-conference-screen', 'tableau-scores', 'Tableau des scores', [7.4, 6.85], {
         screen: { show: 'scores', scores: { title: 'Résultats de R-01' } },
-      }, 2), 0.9));
+      }, 2), 1.3));
       add(up(piece(structure, 'exit', 'sortie', 'Trappe de sortie', [7.4, 2.6], { model: 'exit-hatch', mechanism: { type: 'exit', locked: true } })));
       // Jumps (P-1, P-0): a step (small hop), a crate (charged jump), a landing (at the limit).
       for (const [id, label, x, h, style, edge] of [['saut-marche', 'Marche (12 cm)', 4.4, 0.12, 0, 0], ['saut-caisse', 'Caisse (30 cm)', 5.3, 0.3, 3, 0], ['saut-palier', 'Palier (48 cm)', 6.3, 0.48, 4, 2]] as const) {

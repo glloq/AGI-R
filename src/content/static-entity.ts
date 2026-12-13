@@ -5,9 +5,10 @@ import type { Entity } from './room';
  * and the level manifest counts them with this same rule. Kept in its own module so that the
  * Player's view does not load the level compiler for it.
  */
-export function staticEntity(entity: Pick<Entity, 'mechanism' | 'grippable' | 'angle'> & { readonly zia?: unknown; readonly shape?: Entity['shape'] }) {
-  // A screen where ZIA shows (lot Z-2) is its own object: her face is drawn on it.
-  return (!entity.mechanism || beltSlope(entity)) && !entity.grippable && !entity.angle && !entity.zia;
+export function staticEntity(entity: Pick<Entity, 'mechanism' | 'grippable' | 'angle'> & { readonly zia?: unknown; readonly screen?: unknown; readonly shape?: Entity['shape'] }) {
+  // A screen where ZIA shows (lot Z-2), or that shows its own pictures or the scores (EC-1, Z-13),
+  // is its own object: its glass is drawn on it.
+  return (!entity.mechanism || beltSlope(entity)) && !entity.grippable && !entity.angle && !entity.zia && !entity.screen;
 }
 
 /**

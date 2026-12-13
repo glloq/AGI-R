@@ -70,7 +70,7 @@ describe('tableau des scores (lot Z-13)', () => {
     expect(flatScreenView(board, world.player, world.seconds).mode).toBe('off');
     // R-01 upstairs by the hatch.
     world.player[0] = 7.4;
-    world.player[1] = board.position[1] - 1.2;
+    world.player[1] = board.position[1] - 1.6;
     world.player[2] = 3;
     world.step(0, 0, 1 / 30);
     const lit = world.stats.board('tableau-scores');
@@ -81,6 +81,11 @@ describe('tableau des scores (lot Z-13)', () => {
     expect(view.mode).toBe('scores');
     expect(view.title).toBe('Résultats de R-01');
     expect(screenKey(view)).toContain('Temps total');
+    // Réponse 660 : allumé, E le lit en grand (dark, it is not a target).
+    world.player[2] = 5.6;
+    world.heading = 0;
+    expect(world.interactables().some(entity => entity.id === 'tableau-scores')).toBe(true);
+    world.player[2] = 3;
     // The code at the terminal: the board comes on again.
     for (let t = 0; t < 45; t++) world.step(0, 0, 1 / 30);
     world.showScores('tableau-scores');

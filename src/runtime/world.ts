@@ -3258,7 +3258,9 @@ export class World {
     const found: { entity: Entity; distance: number; control: boolean; order: number }[] = [];
     for (const [order, entity] of this.room.entities.entries()) {
       const interactive = entity.mechanism !== undefined && ports[entity.mechanism.type].interactive === true;
-      if ((!interactive && !inspectable(entity)) || !this.visible(entity)) continue;
+      // Lot Z-13 (greg's answer 660): a lit score board is read in large with E.
+      const board = entity.screen?.show === 'scores' && this.stats.board(entity.id) !== undefined;
+      if ((!interactive && !inspectable(entity) && !board) || !this.visible(entity)) continue;
       if (entity.mechanism?.type === 'item' && this.inventory.size >= INVENTORY_CAPACITY) continue;
       // A fixed projector answers E only when it can: give its floppy back, or take one.
       if (entity.mechanism?.type === 'photo-projector' &&

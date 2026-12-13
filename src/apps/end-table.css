@@ -14,3 +14,5 @@
 .end-table-go { display: block; margin-left: auto; padding: 8px 18px; border: 0; border-radius: 6px; background: #a6ff3a; color: #07140d; font-weight: 700; cursor: pointer; }
 .end-table-sub th, .end-table-sub td { color: #8fb59a; font-size: 13px; }
 .end-table-sub th:first-child { padding-left: 20px; }
+.score-board-window { border: 0; padding: 0; max-width: none; max-height: none; width: 100%; height: 100%; }
+.score-board-window::backdrop { background: transparent; }
