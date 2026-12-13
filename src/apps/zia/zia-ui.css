@@ -81,3 +81,7 @@
   vertical-align: -0.2em;
   color: #7dffb0;
 }
+.zia-phone-type { display: flex; gap: 6px; padding: 6px 10px; border-top: 1px solid rgba(166, 255, 58, .2); }
+.zia-phone-type[hidden] { display: none; }
+.zia-phone-input { flex: 1; min-width: 0; padding: 5px 8px; border-radius: 12px; border: 1px solid rgba(166, 255, 58, .35); background: rgba(0, 0, 0, .35); color: inherit; font: inherit; font-size: .8rem; }
+.zia-phone-send { border: 0; border-radius: 12px; padding: 5px 10px; background: #a6ff3a; color: #041a0b; font-weight: 600; font-size: .75rem; }

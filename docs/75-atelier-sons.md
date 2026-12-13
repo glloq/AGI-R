@@ -84,4 +84,4 @@ La recherche retrouve les sources par nom ou identifiant, avec ou sans accents. 
 
 Voir aussi [l’audit du coût dans le Lab et dans le jeu](engine/low-resource/11-audit-cout-sons.md).
 
-La suite de l’interface (sources par pièce, inspecteur par usage, filtres du plan, ligne de budget) est décrite dans [le chemin des lots SO-U](atelier-sons-interface.md).
+La suite de l’interface (sources par pièce, inspecteur par usage, filtres du plan, ligne de budget) est décrite dans [le chemin des lots SO-U](87-atelier-sons-interface.md).

@@ -150,7 +150,7 @@ export type ConsoleOp = 'power-on' | 'power-off' | 'eject' | 'insert';
 /** Actions that cost no battery: the head, the lamp switch, the camera and the projector. */
 /** Battery level at which R-01 is folded into the compact tank (greg, 2026-12-11). */
 export const LOW_BATTERY_FOLD = 0.05;
-const FREE_ACTIONS: ReadonlySet<WorldAction['type']> = new Set(['head', 'lamp', 'lamp-power', 'read-photo', 'aim', 'photo', 'memorize', 'photo-undo', 'projector', 'terminal', 'zia-answer']);
+const FREE_ACTIONS: ReadonlySet<WorldAction['type']> = new Set(['head', 'lamp', 'lamp-power', 'read-photo', 'aim', 'photo', 'memorize', 'photo-undo', 'projector', 'terminal', 'zia-answer', 'zia-type']);
 
 
 
@@ -810,6 +810,7 @@ export class World {
       },
       // Z-10: « ZIA répond » in a dialogue shares her mood with her messages.
       ziaMood: () => this.zia.state.mood,
+      ziaAffection: () => this.zia.affection,
       history: () => this.history,
       stat: (id: StatId) => this.stats.value(id),
       setZiaMood: mood => { this.zia.state.mood = mood; this.changes++; },
@@ -852,6 +853,7 @@ export class World {
       zia: (step: Extract<Step, { do: 'zia' }>) => { this.zia.post(step, this.time, this.player); this.changes++; },
       ziaNetwork: (value: ZiaNetwork | 'rooms') => { this.zia.setNetwork(value); this.changes++; },
       ziaMood: () => this.zia.state.mood,
+      ziaAffection: () => this.zia.affection,
       history: () => this.history,
       stat: (id: StatId) => this.stats.value(id),
       say: (text: string, seconds: number, style?: 'title' | 'note') => {
@@ -1004,6 +1006,8 @@ export class World {
     const live = () => ({ falls: this.falls, disconnections: this.disconnections });
     this.history = { history, get live() { return live(); } };
     if (history.mood) this.zia.state.mood = history.mood;
+    // ZA-4: her affection comes back from the player's earlier plays.
+    if (history.affection !== undefined) this.zia.setAffection(history.affection);
     this.stats.add('tries', history.plays);
     if (Object.keys(history.kept).length) this.reactions?.restoreKept(history.kept);
     this.changes++;
@@ -1261,6 +1265,7 @@ export class World {
     if (action.type === 'capsule-start') return this.capsules.begin() && this.changed(true);
     // Answering ZIA is not an action of the robot: allowed during a cinematic too.
     if (action.type === 'zia-answer') return this.answerZia(action.seq, action.choice);
+    if (action.type === 'zia-type') return this.typeZia(action.text);
     // A cinematic that locks the controls refuses the player's actions (the head still follows the
     // camera when only driving and actions are locked).
     const lock = this.controlLock;
@@ -1333,7 +1338,7 @@ export class World {
       const target = this.entities.get(action.entity);
       return target ? this.readPhoto(target, action.code) : false;
     }
-    if (action.type === 'cinematic-skip' || action.type === 'capsule-start' || action.type === 'zia-answer') return false;
+    if (action.type === 'cinematic-skip' || action.type === 'capsule-start' || action.type === 'zia-answer' || action.type === 'zia-type') return false;
     return this.rotateGrip(action.direction);
   }
 
@@ -1344,6 +1349,18 @@ export class World {
     this.reactions?.post(message);
     this.stats.add('zia-answers');
     this.events.emit({ kind: 'message', message, source: 'zia' });
+    return this.changed(true);
+  }
+
+  /** ZA-3: the player writes to ZIA; her keywords answer, and may send a message to the logic. */
+  private typeZia(text: string) {
+    const message = this.zia.type(text, this.time, this.player, this.room.ziaKeywords);
+    if (message === undefined) return false;
+    this.stats.add('zia-answers');
+    if (message) {
+      this.reactions?.post(message);
+      this.events.emit({ kind: 'message', message, source: 'zia' });
+    }
     return this.changed(true);
   }
 

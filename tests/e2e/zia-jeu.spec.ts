@@ -70,3 +70,36 @@ test('ZIA : notification en haut, téléphone et réponse, image, réseau coupé
   await expect(phone).toBeHidden();
   await page.screenshot({ path: test.info().outputPath('zia-bulle.png') });
 });
+
+test('ZIA : le joueur lui écrit au téléphone, elle répond à ses mots-clés (ZA-3)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const { readFileSync } = await import('node:fs');
+  const fixture = JSON.parse(readFileSync('tests/e2e/fixtures/veilleuse.json', 'utf8'));
+  const room = {
+    ...fixture, title: 'ZIA écoute',
+    reactions: [
+      { id: 'bonjour', label: 'Bonjour', when: [{ on: 'level-starts' }], rerun: 'ignore', do: [{ do: 'zia', text: 'Écris-moi !' }] },
+      { id: 'code', label: 'Code', when: [{ on: 'message', message: 'code-demande' }], rerun: 'ignore', do: [{ do: 'zia', text: 'Tu insistes, hein.' }] },
+    ],
+    ziaKeywords: { entries: [{ id: 'code', words: ['code', 'mot de passe'], text: 'Cherche sous la lampe.', send: 'code-demande' }], fallback: 'Hein ?' },
+  };
+  await openTestRoom(page, room, { start: 'sandbox' });
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(page.locator('[data-zia-notify]')).toContainText('Écris-moi !');
+  await page.locator('[data-zia-network]').click();
+  const phone = page.locator('[data-zia-phone]');
+  await expect(phone).toBeVisible();
+  const field = phone.getByLabel('Écrire à ZIA');
+  await field.fill('Quel est le CODE ?');
+  await field.press('Enter');
+  await expect(phone.locator('.zia-phone-mine')).toContainText('Quel est le CODE ?');
+  await expect(phone).toContainText('Cherche sous la lampe.');
+  // The answer also sent its message to the logic.
+  await expect(phone).toContainText('Tu insistes, hein.');
+  // The game's keys do not drive R-01 while she is written to.
+  const before = await canvas.getAttribute('data-robot-position');
+  await field.fill('wwww');
+  await field.press('Enter');
+  await expect(phone).toContainText('Hein ?');
+  expect(await canvas.getAttribute('data-robot-position')).toBe(before);
+});

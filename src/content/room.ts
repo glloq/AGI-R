@@ -8,6 +8,7 @@ import { faceIds } from './console-faces';
 import { isZiaScreenModel, ziaTints } from './zia-screens';
 import { ziaRepliesSchema } from './zia';
 import { MINI_GAME_IDS, WINDOW_FRAMES, WINDOW_SIZES } from './mini-games';
+import { ziaKeywordsSchema } from './zia-keywords';
 import { statsSettingsSchema } from './play-stats';
 import { capabilityIds, capabilitySourcesSchema, capabilityStartSchema, IDLE_DELAY } from './level-settings';
 import { robotModesSchema } from './robot-modes';
@@ -1433,6 +1434,8 @@ export const roomDocumentSchema = z.strictObject({
   terminalScenarios: z.optional(terminalScenariosSchema),
   /** ZIA's typical replies written by the author (Z-10, docs/72 § 7): optional, no schema bump. */
   ziaReplies: z.optional(ziaRepliesSchema),
+  /** What ZIA answers to words the player types on the phone (ZA-3): optional, no schema bump. */
+  ziaKeywords: z.optional(ziaKeywordsSchema),
   /** Statistics recorded and shown at the end of the level (Z-12): optional, no schema bump. */
   stats: z.optional(statsSettingsSchema),
   /**

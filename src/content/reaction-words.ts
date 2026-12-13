@@ -171,6 +171,7 @@ export function termText(room: ReactionRoom, term: Term): string {
   if ('played' in term) return `le joueur compte ${comparisonWords[term.compare]} ${plainNumber(term.value)} ${historyTermWords[term.played]}`;
   if ('lastEnding' in term) return `la partie précédente ${term.is ? 'a fini' : 'n’a pas fini'} : ${historyEndingWords[term.lastEnding]}`;
   if ('ziaMood' in term) return `ZIA ${term.is ? 'est' : 'n’est pas'} ${ZIA_MOODS[term.ziaMood].label}`;
+  if ('ziaAffection' in term) return `l’affection de ZIA ${compared(term.ziaAffection, term.value)}`;
   if ('clip' in term) return `${clipName(room, term.clip)} est ${term.is === 'running' ? 'en cours' : term.is === 'done' ? 'terminée' : 'au repos'}`;
   if ('entity' in term) {
     const name = entityName(room, term.entity);

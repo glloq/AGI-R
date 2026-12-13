@@ -630,7 +630,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     return row;
   }
 
-  function termSubject(term: Term) { return 'entity' in term ? `e:${term.entity}` : 'memory' in term ? `m:${term.memory}` : 'ziaMood' in term ? 'z:mood' : 'played' in term ? `h:${term.played}` : 'stat' in term ? `s:${term.stat}` : 'lastEnding' in term ? 'h:ending' : `c:${term.clip}`; }
+  function termSubject(term: Term) { return 'entity' in term ? `e:${term.entity}` : 'memory' in term ? `m:${term.memory}` : 'ziaMood' in term ? 'z:mood' : 'ziaAffection' in term ? 'z:affection' : 'played' in term ? `h:${term.played}` : 'stat' in term ? `s:${term.stat}` : 'lastEnding' in term ? 'h:ending' : `c:${term.clip}`; }
   function termChoices(subject: string): [string, string, () => Term][] {
     const [kind, id = ''] = subject.split(/:(.*)/s) as [string, string?];
     if (kind === 'e') { const entity = entityOf(id); return entity ? objectTerms(entity).map(choice => [choice.value, choice.label, choice.make]) : []; }
@@ -638,6 +638,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if (kind === 'h' && id === 'ending') return [true, false].flatMap(is => historyEndings.map(ending => [`${is ? '' : 'not-'}${ending}`, `${is ? 'a fini' : 'n’a pas fini'} : ${historyEndingWords[ending]}`, () => ({ lastEnding: ending, is })] as [string, string, () => Term]));
     if (kind === 's') return comparisons.map(mode => [mode, `${comparisonWords[mode]}…`, () => ({ stat: id as StatId, compare: mode, value: 1 })] as [string, string, () => Term]);
     if (kind === 'h') return comparisons.map(mode => [mode, `${comparisonWords[mode]}…`, () => ({ played: id as HistoryTermCounter, compare: mode, value: 1 })] as [string, string, () => Term]);
+    if (kind === 'z' && id === 'affection') return comparisons.map(mode => [mode, `${comparisonWords[mode]}…`, () => ({ ziaAffection: mode, value: 50 })] as [string, string, () => Term]);
     if (kind === 'z') return [true, false].flatMap(is => ziaMoods.map(mood => [`${is ? '' : 'not-'}${mood}`, `${is ? 'est' : 'n’est pas'} ${ZIA_MOODS[mood].label}`, () => ({ ziaMood: mood, is })] as [string, string, () => Term]));
     const memory = memories().find(item => item.id === id);
     if (!memory) return [];
@@ -645,7 +646,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const compare = comparisons.map(mode => [mode, `${comparisonWords[mode]}…`, () => ({ memory: id, compare: mode, value: memory.kind === 'counter' ? memory.max : 1 })] as [string, string, () => Term]);
     return memory.kind === 'steps' ? [['step', 'est à l’étape…', () => ({ memory: id, step: memory.values[0]! })], ...compare] : compare;
   }
-  const termKey = (term: Term) => ('ziaMood' in term ? `${term.is ? '' : 'not-'}${term.ziaMood}` : 'lastEnding' in term ? `${term.is ? '' : 'not-'}${term.lastEnding}` : 'is' in term ? (typeof term.is === 'boolean' ? (term.is ? 'yes' : 'no') : term.is) : 'step' in term ? 'step' : term.compare);
+  const termKey = (term: Term) => ('ziaAffection' in term ? term.ziaAffection : 'ziaMood' in term ? `${term.is ? '' : 'not-'}${term.ziaMood}` : 'lastEnding' in term ? `${term.is ? '' : 'not-'}${term.lastEnding}` : 'is' in term ? (typeof term.is === 'boolean' ? (term.is ? 'yes' : 'no') : term.is) : 'step' in term ? 'step' : term.compare);
   /** A condition: its terms, how they combine, and « + condition ». */
   function conditionBox(key: string, condition: Condition, set: (next: Condition | undefined) => void, optional: boolean) {
     const box = el('div', { class: 'rx-condition' });
@@ -666,7 +667,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
         { group: 'Objets', options: objectOptions(item => objectTerms(item).length > 0) },
         { group: 'Mémoires', options: memoryOptions() },
         { group: 'Animations', options: clipOptions() },
-        { group: 'ZIA', options: [['z:mood', 'Humeur de ZIA']] },
+        { group: 'ZIA', options: [['z:mood', 'Humeur de ZIA'], ['z:affection', 'Affection de ZIA (0 à 100)']] },
         { group: 'Statistiques de la partie', options: statIds.map(stat => [`s:${stat}`, PLAY_STATS[stat].label] as [string, string]) },
         { group: 'Le joueur (ses parties de ce niveau)', options: [...historyTermCounters.map(counter => [`h:${counter}`, `Nombre de ${historyTermWords[counter]}`] as [string, string]), ['h:ending', 'Fin de la partie précédente']] },
       ], subject, value => { const first = termChoices(value)[0]; if (first) put(first[2]()); }, 'Ce qui est lu'));

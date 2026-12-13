@@ -13,6 +13,8 @@ test('atelier ZIA : pleine largeur, trois colonnes, lieux sur le plan, réseau d
   const shell = page.locator('.studio-shell');
   const dock = page.locator('[data-term-dock]');
   await expect(shell).toHaveAttribute('data-terminals', 'edit', { timeout: 20_000 });
+  // ZIA opens on her exchanges (ZA-1); a terminal section offers to program the terminal.
+  await dock.locator('[data-term-tab="general"]').click();
   await dock.locator('[data-term-template]').selectOption('riddle');
   await dock.locator('[data-term-entity]').selectOption('terminal');
   await dock.locator('[data-term-create-program]').click();
@@ -57,6 +59,8 @@ test('répliques de ZIA : les siennes, une réécrite, une nouvelle, puis « ZIA
   await page.locator('[data-edit-mode]').click();
   await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'ZIA' }).click();
   const dock = page.locator('[data-term-dock]');
+  // ZIA opens on her exchanges (ZA-1); a terminal section offers to program the terminal.
+  await dock.locator('[data-term-tab="general"]').click();
   await dock.locator('[data-term-template]').selectOption('riddle');
   await dock.locator('[data-term-entity]').selectOption('terminal');
   await dock.locator('[data-term-create-program]').click();
@@ -89,4 +93,65 @@ test('répliques de ZIA : les siennes, une réécrite, une nouvelle, puis « ZIA
   await say.selectOption('replique');
   await expect(dock.locator('.term-graph-box')).toContainText('replique');
   await page.screenshot({ path: test.info().outputPath('zia-repliques.png') });
+});
+
+test('échanges de ZIA (ZA-1, ZA-2) : un échange créé, sa phrase, une question oui/non et sa suite, un modèle en un clic', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openTestRoom(page, fixtureRoom('salles/bureaux'), { start: 'sandbox' });
+  await page.locator('[data-edit-mode]').click();
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'ZIA' }).click();
+  const dock = page.locator('[data-term-dock]');
+  await expect(dock.locator('[data-term-tab="exchanges"]')).toHaveAttribute('aria-current', 'true');
+  // A new exchange: one line, edited in place.
+  await dock.locator('[data-zia-add-exchange]').click();
+  const thread = dock.locator('[data-zia-thread]');
+  await expect(thread.locator('[data-zia-text]')).toHaveValue('Bonjour, R-01.');
+  await thread.locator('[data-zia-text]').fill('Salut, petit robot.');
+  await thread.locator('[data-zia-text]').blur();
+  await expect(dock.locator('[data-zia-phone]')).toContainText('Salut, petit robot.');
+  // A yes/no question: two buttons, each leading to ZIA's reply (listed under the exchange).
+  await dock.locator('[data-zia-add-question]').click();
+  await expect(thread.locator('[data-zia-answer]')).toHaveCount(2);
+  await expect(dock.locator('[data-zia-exchange]')).toHaveCount(3);
+  await thread.locator('[data-zia-follow]').first().click();
+  await expect(thread.locator('[data-zia-text]')).toHaveValue('Parfait !');
+  // A template in one click opens as an exchange.
+  await dock.locator('[data-term-tab="templates"]').click();
+  await dock.locator('[data-zia-template="sulk"]').click();
+  await expect(dock.locator('[data-term-tab="exchanges"]')).toHaveAttribute('aria-current', 'true');
+  await expect(thread.locator('[data-zia-text]').first()).toHaveValue('Je te suis utile, au moins ?');
+  // Undo: one step per change.
+  await page.keyboard.press('Control+z');
+  await expect(dock.locator('[data-zia-exchange]')).toHaveCount(3);
+});
+
+test('mots-clés de ZIA (ZA-3) : les courants en un clic, une phrase essayée', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openTestRoom(page, fixtureRoom('salles/bureaux'), { start: 'sandbox' });
+  await page.locator('[data-edit-mode]').click();
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'ZIA' }).click();
+  const dock = page.locator('[data-term-dock]');
+  await dock.locator('[data-term-tab="keywords"]').click();
+  await dock.locator('[data-zia-common-keywords]').click();
+  await expect(dock.locator('[data-zia-keyword]')).toHaveCount(8);
+  await dock.locator('[data-zia-keyword-try]').fill('Merci ZIA');
+  await expect(dock.locator('[data-zia-keyword-result]')).toContainText('Avec plaisir');
+  await dock.locator('[data-zia-keyword-try]').fill('rien à voir');
+  await expect(dock.locator('[data-zia-keyword-result]')).toContainText('aucun mot-clé');
+});
+
+test('humeurs et affection (ZA-4) : ses visages, une bulle qui fait monter l’affection, le résumé la montre', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openTestRoom(page, fixtureRoom('salles/bureaux'), { start: 'sandbox' });
+  await page.locator('[data-edit-mode]').click();
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'ZIA' }).click();
+  const dock = page.locator('[data-term-dock]');
+  await dock.locator('[data-zia-add-exchange]').click();
+  await dock.locator('[data-zia-affection="0"]').selectOption('10');
+  await dock.locator('[data-term-tab="moods"]').click();
+  await expect(dock.locator('[data-zia-mood-card]')).toHaveCount(9);
+  await expect(dock.locator('[data-zia-affection-summary]')).toContainText('♥ +10');
 });

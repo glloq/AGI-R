@@ -44,7 +44,7 @@ export function openPlayerHistory(level: string, world: World) {
     stored = {
       ...stored,
       falls: base.falls + world.falls, disconnections: base.disconnections + world.disconnections, lastFalls: world.falls,
-      mood: world.zia.state.mood, kept: world.keptMemories(), totals: totals(),
+      mood: world.zia.state.mood, ...(world.zia.state.affection !== undefined ? { affection: world.zia.state.affection } : {}), kept: world.keptMemories(), totals: totals(),
     };
   };
   /** The records of a won play: each statistic's better value (Z-12). */
