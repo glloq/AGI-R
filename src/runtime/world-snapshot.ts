@@ -7,6 +7,7 @@ import { reactionStateSchema } from './reactions';
 import { terminalsStateSchema } from './terminals-state';
 import { artworkIds } from '../content/surface-materials';
 import { ZIA_LIMITS, ziaMoods } from '../content/zia';
+import { statIds } from '../content/play-stats';
 
 const coordinate = z.number().check(z.gte(-100), z.lte(100));
 const position = z.tuple([coordinate, coordinate, coordinate]);
@@ -151,6 +152,13 @@ export const worldSnapshotSchema = z.strictObject({
     override: z.optional(z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)])),
     posts: z.array(z.strictObject({ ...ziaMessage, at: positive, via: z.enum(['network', 'speaker']), speaker: z.optional(id), answered: z.optional(z.int().check(z.gte(0), z.lt(ZIA_LIMITS.choices))) })).check(z.maxLength(ZIA_LIMITS.history)),
     pending: z.array(z.strictObject(ziaMessage)).check(z.maxLength(ZIA_LIMITS.pending)),
+  })),
+  /** Statistics of the play (Z-12); absent while nothing was counted. */
+  stats: z.optional(z.strictObject({
+    values: z.partialRecord(z.enum(statIds), z.number().check(z.gte(0))),
+    rooms: z.array(id).check(z.maxLength(64)),
+    track: z.optional(z.tuple([z.number(), z.number(), z.number(), z.number(), z.number(), z.number()])),
+    peak: z.optional(z.number()),
   })),
   /** Messages of the reactions being shown. */
   sayings: z.optional(z.array(z.strictObject({ text: z.string().check(z.maxLength(200)), start: positive, seconds: positive, style: z.optional(z.enum(['title', 'note'])) }))),

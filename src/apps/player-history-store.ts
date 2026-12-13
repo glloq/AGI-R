@@ -1,4 +1,5 @@
 import { parseHistory, startPlay, type PlayerHistory } from '../content/player-history';
+import { betterStat, PLAY_STATS, type StatId, type StatSpec } from '../content/play-stats';
 import type { World } from '../runtime/world';
 
 /**
@@ -23,7 +24,15 @@ export function openPlayerHistory(level: string, world: World) {
   } catch {
     return undefined;
   }
-  const base = { falls: stored.falls, disconnections: stored.disconnections };
+  const base = { falls: stored.falls, disconnections: stored.disconnections, totals: { ...stored.totals }, records: { ...stored.records } };
+  /** The level's statistics over every play: this play's added (or the highest kept). */
+  const totals = () => {
+    const result: PlayerHistory['totals'] = { ...base.totals };
+    for (const [id, value] of Object.entries(world.stats.state.values) as [StatId, number][]) {
+      result[id] = (PLAY_STATS[id] as StatSpec).total === 'max' ? Math.max(result[id] ?? 0, value) : (result[id] ?? 0) + value;
+    }
+    return result;
+  };
   const write = () => {
     const text = JSON.stringify(stored);
     if (text === written) return;
@@ -35,11 +44,24 @@ export function openPlayerHistory(level: string, world: World) {
     stored = {
       ...stored,
       falls: base.falls + world.falls, disconnections: base.disconnections + world.disconnections, lastFalls: world.falls,
-      mood: world.zia.state.mood, kept: world.keptMemories(),
+      mood: world.zia.state.mood, kept: world.keptMemories(), totals: totals(),
     };
+  };
+  /** The records of a won play: each statistic's better value (Z-12). */
+  const records = () => {
+    const result: PlayerHistory['records'] = { ...stored.records };
+    for (const [id, value] of Object.entries(world.stats.state.values) as [StatId, number][]) {
+      const better = betterStat(id, result[id], value);
+      if (better !== undefined) result[id] = better;
+    }
+    return result;
   };
   write();
   return {
+    /** The history as stored now (the end table reads its totals and records). */
+    history: () => stored,
+    /** The records before this play (a new one is marked in the end table). */
+    previousRecords: () => base.records,
     /** Each second of play: written only when something changed. */
     update() { refresh(); write(); },
     /** The play ends (once): counted, and remembered as the previous play's ending. */
@@ -49,7 +71,7 @@ export function openPlayerHistory(level: string, world: World) {
       refresh();
       stored = {
         ...stored, ending,
-        ...(ending === 'won' ? { wins: stored.wins + 1, best: Math.min(stored.best ?? Infinity, Math.round(world.seconds)) } : {}),
+        ...(ending === 'won' ? { wins: stored.wins + 1, best: Math.min(stored.best ?? Infinity, Math.round(world.seconds)), records: records() } : {}),
         ...(ending === 'battery' ? { battery: stored.battery + 1 } : {}),
         ...(ending === 'restart' ? { restarts: stored.restarts + 1 } : {}),
       };

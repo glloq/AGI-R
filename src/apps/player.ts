@@ -338,5 +338,7 @@ export function resumeNotice(result: ResumeResult, title: (room: string) => stri
 
 /** The progress a checkpoint records, without the clocks of the rooms (they advance at every step). */
 export function progressSignature(checkpoint: Checkpoint) {
-  return JSON.stringify({ ...checkpoint, worlds: checkpoint.worlds.map(({ room, snapshot }) => ({ room, snapshot: { ...snapshot, time: 0 } })) });
+  // The clock and the play's statistics (Z-12) move every tick: they are not progress (they are
+  // saved with the next checkpoint that has some).
+  return JSON.stringify({ ...checkpoint, worlds: checkpoint.worlds.map(({ room, snapshot }) => ({ room, snapshot: { ...snapshot, time: 0, stats: undefined } })) });
 }

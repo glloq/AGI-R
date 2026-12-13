@@ -24,6 +24,8 @@ import { commandSource, isCommandSource, Reactions } from './reactions';
 import { commandedInputs, type Step } from '../content/reactions';
 import type { ZiaNetwork } from '../content/zia';
 import type { HistoryReader, PlayerHistory } from '../content/player-history';
+import { recordedStats, type StatId } from '../content/play-stats';
+import { PlayStats } from './play-stats';
 import type { Terminals } from './terminals';
 import type { GameVariables } from './terminals-state';
 import { family } from './families';
@@ -212,6 +214,8 @@ export class World {
   private readonly speakers: Speakers;
   /** ZIA (lots Z-3 to Z-7, docs/72 § 7): her messages, mood and network. */
   readonly zia: Zia;
+  /** Statistics of the play (lot Z-12): counted each tick, saved with the world. */
+  readonly stats: PlayStats;
   /**
    * Z-11: what the player did in earlier plays of this level (the session reads it from their
    * machine before the first step). Absent: a first play (the Lab, tests).
@@ -517,6 +521,7 @@ export class World {
     this.printers = new Printers(this.room.entities);
     this.speakers = new Speakers(this.room.entities);
     this.zia = new Zia(this.room.floorPlan, this.room.entities, this.room.ziaReplies);
+    this.stats = new PlayStats(new Set(recordedStats(this.room.stats)));
     this.grippables = this.room.entities.filter(entity => entity.grippable === true);
     // Mouvements, shots and actions of R-01 of the reactions (v35) are clips of the same engine (docs/46 § 8).
     this.reactionClips = this.room.reactions?.length ? reactionClips(this.room) : undefined;
@@ -806,6 +811,7 @@ export class World {
       // Z-10: « ZIA répond » in a dialogue shares her mood with her messages.
       ziaMood: () => this.zia.state.mood,
       history: () => this.history,
+      stat: (id: StatId) => this.stats.value(id),
       setZiaMood: mood => { this.zia.state.mood = mood; this.changes++; },
       ziaReplies: () => this.room.ziaReplies,
     };
@@ -847,6 +853,7 @@ export class World {
       ziaNetwork: (value: ZiaNetwork | 'rooms') => { this.zia.setNetwork(value); this.changes++; },
       ziaMood: () => this.zia.state.mood,
       history: () => this.history,
+      stat: (id: StatId) => this.stats.value(id),
       say: (text: string, seconds: number, style?: 'title' | 'note') => {
         this.sayings.splice(0, this.sayings.length, ...this.sayings.filter(item => item.text !== text), { text, start: this.time, seconds, ...(style ? { style } : {}) });
         this.changes++;
@@ -997,6 +1004,7 @@ export class World {
     const live = () => ({ falls: this.falls, disconnections: this.disconnections });
     this.history = { history, get live() { return live(); } };
     if (history.mood) this.zia.state.mood = history.mood;
+    this.stats.add('tries', history.plays);
     if (Object.keys(history.kept).length) this.reactions?.restoreKept(history.kept);
     this.changes++;
   }
@@ -1053,6 +1061,7 @@ export class World {
       ...(this.terminals ? { terminals: { ...this.terminals.snapshot(), globals: this.terminalGlobals() } } : {}),
       ...(this.sayings.length ? { sayings: this.sayings.map(item => ({ ...item })) } : {}),
       ...(this.zia.snapshot() ? { zia: this.zia.snapshot() } : {}),
+      ...(this.stats.snapshot() ? { stats: this.stats.snapshot() } : {}),
     };
   }
 
@@ -1180,6 +1189,7 @@ export class World {
     for (const [id, value] of this.reactions?.outputs() ?? []) this.outputs.set(id, value);
     this.sayings.splice(0, this.sayings.length, ...(state.sayings ?? []));
     this.zia.restore(state.zia);
+    this.stats.restore(state.stats);
     this.inventory.clear();
     for (const id of state.inventory) this.inventory.add(id);
     this.away.clear();
@@ -1299,7 +1309,7 @@ export class World {
       this.changes++;
       return true;
     }
-    if (action.type === 'interact') return this.interact(action.entity);
+    if (action.type === 'interact') { const done = this.interact(action.entity); if (done) this.stats.add('interactions'); return done; }
     if (action.type === 'set-step') return this.operated(action.entity, this.setStep(action.entity, action.index));
     if (action.type === 'enter-number') return this.operated(action.entity, this.enterNumber(action.entity, action.value));
     if (action.type === 'console') return this.operateConsole(action.entity, action.op, action.item);
@@ -1308,7 +1318,7 @@ export class World {
     if (action.type === 'grip') return this.toggleGrip();
     // Camera and projector capabilities (docs/30 § 3 bis); the photo memory is the projector's
     // view of the carried photo floppies (see `projector` above).
-    if (action.type === 'photo') return this.can('camera') && this.changed(this.projector.takePhoto(action.content));
+    if (action.type === 'photo') { const taken = this.can('camera') && this.changed(this.projector.takePhoto(action.content)); if (taken) this.stats.add('photos'); return taken; }
     if (action.type === 'memorize') return this.changed(this.projector.memorize());
     if (action.type === 'photo-undo') return this.changed(this.projector.undo(action.slot));
     if (action.type === 'projector') {
@@ -1332,6 +1342,7 @@ export class World {
     const message = this.zia.answer(seq, choice, this.player);
     if (!message) return false;
     this.reactions?.post(message);
+    this.stats.add('zia-answers');
     this.events.emit({ kind: 'message', message, source: 'zia' });
     return this.changed(true);
   }
@@ -2054,6 +2065,7 @@ export class World {
   private disconnect() {
     this.putBack(this.start ?? { position: this.room.spawn, heading: 0 });
     this.disconnections++;
+    this.stats.add('disconnections');
     this.disconnectedAt = this.time;
   }
 
@@ -2083,6 +2095,7 @@ export class World {
     this.putBack(this.checkpoint ?? this.safe ?? this.start ?? { position: this.room.spawn, heading: 0 });
     this.safeNow = this.safe;
     this.falls++;
+    this.stats.add('pit-falls');
   }
 
   /** What the animation engine may ask of the world: signals, solids that move, the robot's real actions. */
@@ -2418,6 +2431,7 @@ export class World {
       height = next;
     }
     this.fall = Math.sqrt(2 * GRAVITY * height);
+    this.stats.add('jumps');
     this.moving = true;
     this.changes++;
     return true;
@@ -2997,6 +3011,7 @@ export class World {
       this.sinceBump += covered;
       if (stride < 0.1 && this.stride >= 0.5 && speed >= robotDimensions.speed / 2 && this.sinceBump >= BUMP_TRAVEL) {
         this.bumps++;
+        this.stats.add('bumps');
         this.sinceBump = 0;
       }
       this.stride = stride;
@@ -3083,6 +3098,11 @@ export class World {
     this.events.flush();
     this.syncActivity();
     this.capabilities.flush();
+    this.stats.observe({
+      player: this.player, time: this.time, fall: this.fall,
+      battery: this.body.level, boosting: this.body.boosting, holding: this.gripper.held !== undefined,
+      objectives: this.objectiveCheck?.proven.length ?? 0, room: this.zia.roomAt(this.player)?.id, ziaMessages: this.zia.state.seq,
+    });
   }
 
   /**
