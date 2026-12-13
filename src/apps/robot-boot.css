@@ -1,0 +1,35 @@
+/* Boot sequence of R-01 (RB-1, robot-boot-sequence.ts), loaded on demand with it. Old PCs: opacity,
+   transforms and steps only, no blur, nothing drawn once the boot is over. */
+.eyes-boot-lid { transition: transform .32s cubic-bezier(.6, 0, .3, 1); }
+.eyes-boot[data-phase="open"] .eyes-boot-lid { transform: translateY(-101%); }
+.eyes-boot[data-phase="open"] .eyes-boot-lid + .eyes-boot-lid { transform: translateY(101%); }
+.eyes-boot[data-phase="open"] { animation: boot-flicker .4s steps(1) forwards; }
+@keyframes boot-flicker { 0%, 30% { background: transparent; } 40% { background: #c8ffe026; } 55%, 100% { background: transparent; } }
+
+/* The dot of light at the centre: charging, a flash, out. */
+.boot-dot { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%; z-index: 1;
+  background: #eafff2; box-shadow: 0 0 6px 2px #4f9, 0 0 18px 6px #2c86; opacity: 0; transform: scale(.2); }
+.boot-dot[data-on="charge"] { animation: boot-dot-charge 1.15s ease-in forwards; }
+@keyframes boot-dot-charge { 0% { opacity: 0; transform: scale(.2); } 25% { opacity: .9; transform: scale(.7); } 45% { opacity: .5; } 65% { opacity: 1; transform: scale(1); } 80% { opacity: .6; } 100% { opacity: 1; transform: scale(1.2); } }
+.boot-dot[data-on="flash"] { opacity: 1; transform: scale(2.6); box-shadow: 0 0 10px 4px #8fc, 0 0 40px 16px #3f9a; transition: transform .08s, box-shadow .08s; }
+.boot-dot[data-on="off"] { opacity: 0; transform: scale(.1); transition: opacity .12s, transform .12s; }
+
+/* Start-up lines, typed on the black. */
+.boot-lines { position: absolute; left: 8%; top: 24%; margin: 0; z-index: 1; color: #7fe0a0; white-space: pre-line;
+  font: 600 clamp(10px, 1.35vw, 15px)/1.55 ui-monospace, monospace; text-shadow: 0 0 6px #3f9; }
+.boot-lines span { display: block; }
+.boot-lines span:last-child::after { content: '_'; animation: boot-caret .3s steps(1) infinite; }
+.boot-lines b { font-weight: 600; color: #b9ffd2; }
+.boot-lines[data-off] { opacity: 0; transition: opacity .1s; }
+@keyframes boot-caret { 50% { opacity: 0; } }
+
+/* The corners of the camera light up green like an old screen: one blink, then steady; white again at the end. */
+.photo-frame[data-boot-frame] { --frame-ink: #5f9; transition: none; }
+.photo-frame[data-boot-frame="blink"] { animation: boot-frame-blink .45s steps(1) forwards; }
+@keyframes boot-frame-blink { 0% { opacity: 1; } 20% { opacity: .15; } 38% { opacity: 1; } 100% { opacity: 1; } }
+.photo-frame[data-boot-frame="back"] { animation: boot-frame-back .25s steps(2) forwards; }
+@keyframes boot-frame-back { 0% { --frame-ink: #5f9; } 50% { --frame-ink: #c8ffe0; } 100% { --frame-ink: #fff; } }
+
+/* Each HUD icon as it comes: a short switch-on. */
+[data-boot-in] { animation: boot-icon-in .28s steps(3) both; }
+@keyframes boot-icon-in { 0% { opacity: 0; filter: brightness(2.2); } 34% { opacity: 1; } 67% { opacity: .4; } 100% { opacity: 1; filter: none; } }

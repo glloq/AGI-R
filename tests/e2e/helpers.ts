@@ -413,6 +413,13 @@ export async function untilPlayable(page: Page) {
     await page.clock.runFor(50).catch(() => page.waitForTimeout(50));
     return (await canvas.count()) > 0;
   }, { timeout: 30_000 }).toBe(true);
+  // A level started in a front-opening capsule holds R-01 while it boots (CX-2, RB-1, under 4 s).
+  await expect.poll(async () => {
+    const boot = await canvas.getAttribute('data-robot-boot');
+    if (boot !== 'wait' && boot !== 'on') return true;
+    await page.clock.runFor(100).catch(() => page.waitForTimeout(100));
+    return false;
+  }, { timeout: 60_000 }).toBe(true);
 }
 
 /**

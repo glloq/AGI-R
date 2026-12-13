@@ -58,7 +58,7 @@ import { GpuTimer } from '../rendering/gpu-timer';
 import { cueForSignal, resolveCue } from '../audio/cues';
 import { SoundPlayer } from '../audio/sound-player';
 import { rollOf } from '../audio/rolling';
-import { playEyesBoot } from './robot-eyes-boot';
+import { prepareEyesBoot } from './robot-eyes-boot';
 import { adaptiveResolution, comicMode, reducedAnimations, soundEnabled } from './layout';
 import { bodyOnly, EDGE_DROP, inclineOf, LOW_BATTERY, PERCHED_HEIGHT, reactionForAction, RobotMood, STARTLING, type MoodPose, type Reaction } from '../runtime/robot-mood';
 import { DriveFeel, withFeel } from '../runtime/drive-feel';
@@ -356,8 +356,6 @@ export function startSession(
   let bumpsSeen = world.bumps;
   /** B3 played (or passed over) once the room is ready to play. */
   let booted = false;
-  /** Ends the boot of R-01's eyes while it plays (CX-2). */
-  let endEyesBoot: (() => void) | undefined;
   /** B1: objects within reach the robot has already looked at during this visit. */
   const noticed = new Set<string>();
   /**
@@ -494,6 +492,11 @@ export function startSession(
   let disconnectedUntil = 0;
   const hud = host.querySelector<HTMLElement>('[data-hud]')!;
   const canvas = view.renderer.domElement;
+  /**
+   * Boot of R-01 (CX-2, RB-1): a level started in a capsule open only at the front, seen through
+   * its eyes, opens on closed eyes at once; the boot plays once the room is ready, the robot held.
+   */
+  const eyesBoot = !options.editable && world.capsuleView ? prepareEyesBoot(host, canvas, reducedAnimations) : undefined;
   /** Benchmark only: GPU time per frame when the browser exposes a timer query. */
   const gpuTimer = options.onFrame ? new GpuTimer(view.renderer.getContext() as WebGL2RenderingContext) : undefined;
   if (gpuTimer) canvas.dataset.gpuTimer = gpuTimer.available ? 'available' : 'unavailable';
@@ -1217,7 +1220,11 @@ export function startSession(
     if (!booted && readyToSimulate()) {
       booted = true;
       // Started in a capsule open only at the front, seen through R-01's eyes: they boot (CX-2).
-      if (!options.editable && world.capsuleView) endEyesBoot = playEyesBoot(host, canvas, reducedAnimations());
+      if (eyesBoot) {
+        // The robot view is held from the first instant (the tick would hold it, but the robot is held).
+        if (heldView === undefined) { heldView = firstPerson; setFirstPerson(true); }
+        eyesBoot.start();
+      }
       else if (moods && !firstPerson && !paused) mood.boot(now);
     }
     if (!moods || firstPerson || paused || !readyToSimulate()) {
@@ -1298,7 +1305,7 @@ export function startSession(
       return;
     }
     if (previewTick) previewClock.advance(time, rate, previewTick);
-    const running = !paused && !gameHold && readyToSimulate();
+    const running = !paused && !gameHold && !eyesBoot?.holding && readyToSimulate();
     const render = clock.advance(time, rate, tickSimulation, running);
     // The tracks on the floor (MS-4): its preset's noise, as loud as the robot is fast; none
     // paused, in the air, or walking on legs (the humanoid has no tracks).
@@ -2074,7 +2081,7 @@ export function startSession(
     /** Z-11: the play ends by a restart (before the next play reads the history). */
     endPlay: (ending: PlayEnding) => playerHistory?.end(ending),
     dispose() {
-      endEyesBoot?.();
+      eyesBoot?.end();
       playerHistory?.update();
       clearTimeout(pivotTimer);
       photo.dropPending();
