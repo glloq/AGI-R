@@ -164,6 +164,8 @@ test('Animer : outils de geste — temps entre les clés, durée, copier la pose
   // The curves: the two channels used; a click at 1 s (the pose held) moves the time there.
   const curves = section.locator('[data-anim-gesture-curves]');
   await expect(curves).toHaveAttribute('data-anim-gesture-curves', 'yaw headPitch');
+  // The Robot panel scrolls (three-column dock, q. 580): bring the curves into view first.
+  await curves.scrollIntoViewIfNeeded();
   const graph = (await curves.boundingBox())!;
   // Span of the strip and the curves: 1.8 × 1.25 = 2.25 s.
   await page.mouse.click(graph.x + (graph.width * 1) / 2.25, graph.y + graph.height / 2);
@@ -211,6 +213,7 @@ test('Animer : outils de geste — temps entre les clés, durée, copier la pose
   // The key strip: the second key dragged one second later (span of the strip: 3.6 × 1.25 = 4.5 s).
   const strip = section.locator('[data-anim-gesture-strip]');
   await expect(strip).toHaveAttribute('data-anim-gesture-strip', '4.5');
+  await strip.scrollIntoViewIfNeeded();
   const track = (await strip.boundingBox())!;
   const mark = (await section.locator('[data-anim-gesture-mark="1"]').boundingBox())!;
   const from = { x: mark.x + mark.width / 2, y: mark.y + mark.height / 2 };
@@ -221,10 +224,15 @@ test('Animer : outils de geste — temps entre les clés, durée, copier la pose
   await expect(section.locator('[data-anim-gesture-key]')).toHaveText(['0 s', '1.8 s', '2.8 s', '3.6 s']);
   await expect(section.locator('[data-anim-gesture-key="1"]')).toHaveAttribute('aria-pressed', 'true');
   // Never past its neighbour: dragged far right, it stops just before the next key.
+  // The panel re-renders after the drop: the strip back into view, measured again.
+  await strip.scrollIntoViewIfNeeded();
+  const track2 = (await strip.boundingBox())!;
   const moved = (await section.locator('[data-anim-gesture-mark="1"]').boundingBox())!;
   await page.mouse.move(moved.x + moved.width / 2, moved.y + moved.height / 2);
   await page.mouse.down();
-  await page.mouse.move(moved.x + track.width, moved.y + moved.height / 2, { steps: 6 });
+  // To the strip's right end (past the next key), not a strip width further: the narrower dock
+  // (q. 580) would put that point off the page.
+  await page.mouse.move(track2.x + track2.width - 2, moved.y + moved.height / 2, { steps: 6 });
   await page.mouse.up();
   await expect(section.locator('[data-anim-gesture-key]')).toHaveText(['0 s', '2.79 s', '2.8 s', '3.6 s']);
   // « Jouer » shows the play head on the strip while it plays.
