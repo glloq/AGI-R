@@ -1,3 +1,4 @@
+import { masterVolume } from '../../audio/volume';
 /*
  * Lot MJ-7 (docs/86): the small sounds of the mini-games. A few oscillator notes, no file to load:
  * a move, a point, a hit, a lost game, a won game. One audio context for every game, made on the
@@ -19,7 +20,8 @@ let audio: AudioContext | undefined | null;
 
 /** Plays `beep` unless `on` is false. Never throws: no audio means no sound. */
 export function beep(kind: Beep, on: boolean) {
-  if (!on || audio === null) return;
+  const loudness = masterVolume();
+  if (!on || audio === null || loudness <= 0) return;
   try {
     audio ??= new AudioContext();
     if (audio.state === 'suspended') void audio.resume();
@@ -30,7 +32,7 @@ export function beep(kind: Beep, on: boolean) {
       const level = audio.createGain();
       tone.type = recipe.wave;
       tone.frequency.value = hz;
-      level.gain.setValueAtTime(recipe.gain, start + at);
+      level.gain.setValueAtTime(recipe.gain * loudness, start + at);
       level.gain.exponentialRampToValueAtTime(0.0001, start + at + seconds);
       tone.connect(level).connect(audio.destination);
       tone.start(start + at);
@@ -44,7 +46,8 @@ export function beep(kind: Beep, on: boolean) {
 
 /** MJ-12: one note of `hz` (the quarters of « Séquence »), a little longer than a beep. */
 export function note(hz: number, on: boolean) {
-  if (!on || audio === null) return;
+  const loudness = masterVolume();
+  if (!on || audio === null || loudness <= 0) return;
   try {
     audio ??= new AudioContext();
     if (audio.state === 'suspended') void audio.resume();
@@ -53,7 +56,7 @@ export function note(hz: number, on: boolean) {
     const level = audio.createGain();
     tone.type = 'triangle';
     tone.frequency.value = hz;
-    level.gain.setValueAtTime(0.1, start);
+    level.gain.setValueAtTime(0.1 * loudness, start);
     level.gain.exponentialRampToValueAtTime(0.0001, start + 0.35);
     tone.connect(level).connect(audio.destination);
     tone.start(start);
