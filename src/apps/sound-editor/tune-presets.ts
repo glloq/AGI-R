@@ -31,5 +31,9 @@ export const TUNE_PRESETS: readonly { readonly id: string; readonly label: strin
   { id: 'mystere', label: 'Mystère', tones: '05432', tune: { instrument: 'flute', scale: 'mineur', key: -3, tempo: 80, beats: [1, 1.5, 0.5, 1, 2], harmony: 'basse', echo: 0.4 } },
   { id: 'alerte', label: 'Alerte douce', tones: '7474', tune: { instrument: 'doux', scale: 'majeur', tempo: 160, beats: [0.5, 0.5, 0.5, 1.5], echo: 0.1 } },
   { id: 'berceuse', label: 'Berceuse', tones: '4342123', tune: { instrument: 'carillon', scale: 'pentatonique', tempo: 90, beats: [1, 0.5, 0.5, 1, 1, 1, 2], harmony: 'basse', echo: 0.45 } },
+  // A background music for an ambience speaker (SO-M5): 24 notes, too long for a keypad code.
+  { id: 'boite', label: 'Boîte à musique (ambiance)', tones: '245754201242101245787545', tune: {
+    instrument: 'carillon', scale: 'pentatonique', key: 12, tempo: 100, harmony: 'basse', echo: 0.3,
+    beats: [1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 3] } },
   { id: 'robot', label: 'Bonjour robot', tones: '3535', tune: { instrument: 'orgue', scale: 'blues', tempo: 140, beats: [0.5, 0.5, 0.5, 1.5], echo: 0.15 } },
 ];
