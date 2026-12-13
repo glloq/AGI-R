@@ -1,11 +1,15 @@
 import { el, field } from '../dom';
 import { DEFAULT_TEMPO, MAX_TUNE_NOTES, TUNE_HARMONIES, TUNE_INSTRUMENTS, TUNE_SCALE_IDS, type Tune } from '../../content/tune';
+import { midiTune, parseMidi } from './midi-import';
 import { digitName, TUNE_BEATS, TUNE_HARMONY_LABELS, TUNE_INSTRUMENT_LABELS, TUNE_PRESETS, TUNE_SCALE_LABELS } from './tune-presets';
 
 /** The tune of a speaker as the composer edits it: its digits and how they sound. */
 export interface TuneDraft { readonly tones: string; readonly tune?: Tune | undefined }
 
 const BEAT_LABELS: Record<number, string> = { 0.5: '½', 1: '1', 1.5: '1½', 2: '2', 2.5: '2½', 3: '3', 3.5: '3½', 4: '4' };
+/** What the last MIDI import kept, shown while its digits stay unchanged (SO-U8a). */
+let imported: { readonly tones: string; readonly text: string } | undefined;
+
 /** A silence's lengths in turn; 0 takes it away. */
 const REST_STEPS = [0.5, 1, 2, 0] as const;
 
@@ -70,6 +74,32 @@ export function tuneComposer(
     if (!chosen) return;
     change({ tones: chosen.tones, tune: chosen.tune });
     preview(chosen.tones, chosen.tune, true);
+  };
+
+  // A MIDI score read in the Lab only (SO-U8a): its melody becomes digits, lengths and silences.
+  const file = keyed(el('input', { type: 'file', accept: '.mid,.midi,audio/midi,audio/x-midi' }), 'tune-midi');
+  const report = el('p', { className: 'hint', ariaLive: 'polite' });
+  report.dataset.tuneMidiReport = '';
+  if (imported && imported.tones === draft.tones) report.textContent = imported.text;
+  file.onchange = async () => {
+    const chosen = file.files?.[0];
+    if (!chosen) return;
+    try {
+      const result = midiTune(parseMidi(new Uint8Array(await chosen.arrayBuffer())), tune);
+      const kept = result.tones.length;
+      imported = {
+        tones: result.tones,
+        text: `${chosen.name} : ${kept} note${kept > 1 ? 's' : ''} gardée${kept > 1 ? 's' : ''}`
+          + (result.found > kept ? ` sur ${result.found} (${MAX_TUNE_NOTES} au plus)` : '')
+          + (result.moved ? `, ${result.moved} jouée${result.moved > 1 ? 's' : ''} sur la note de la gamme la plus proche` : '') + '.',
+      };
+      const next = { tones: result.tones, tune: tidy(result.tune) };
+      change(next);
+      preview(next.tones, next.tune, true);
+    } catch (error) {
+      imported = undefined;
+      report.textContent = error instanceof Error ? error.message : 'MIDI illisible.';
+    }
   };
 
   const keys = el('div', { className: 'tune-keys', role: 'group', ariaLabel: 'Clavier de la mélodie' });
@@ -157,6 +187,7 @@ export function tuneComposer(
   });
   box.append(
     field('Modèle', preset),
+    field('Importer un MIDI', file), report,
     el('div', { className: 'tune-row' }, notes, pause, erase),
     keys,
     field('Chiffres (code des claviers)', digits),

@@ -14,6 +14,8 @@ import { roomOwners, sourceGroups } from './source-tree';
 import { groundReach, storeyReach } from './storey-reach';
 import { synthControls } from './synth-controls';
 import { tuneComposer } from './tune-composer';
+import { SOUND_LOOPS } from '../../content/sound-loops';
+import { SOUND_LOOP_LABELS } from './tune-presets';
 import { MAX_SOUND_REACH, MAX_SOUND_VARY, MIN_SOUND_REACH } from '../../content/sound-cues';
 import { CUES, isVariant, resolveCue, type Cue, type CueAssignment, type SoundKey, type VariantId } from '../../audio/cues';
 import { SoundPlayer, type CueSettings } from '../../audio/sound-player';
@@ -1033,6 +1035,26 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
         const onPlan = keyed(glyphButton('', 'ratio', () => reachOnPlan(active)), 'reach-plan');
         onPlan.setAttribute('aria-label', 'Régler la portée sur le plan');
         onPlan.title = 'Régler la portée sur le plan : un cercle à tirer autour de la source';
+        // A continuous sound of the object (SO-U6): heard within its reach while the level runs.
+        const loop = keyed(el('select', {}, el('option', { value: '' }, 'Aucun'),
+          ...SOUND_LOOPS.map(kind => el('option', { value: kind }, SOUND_LOOP_LABELS[kind]))), 'loop');
+        loop.value = active.soundLoop?.kind ?? '';
+        loop.onchange = () => {
+          const kind = SOUND_LOOPS.find(item => item === loop.value);
+          const changed = { ...active, soundLoop: kind ? { ...active.soundLoop, kind } : undefined };
+          if (!kind) delete changed.soundLoop;
+          update(changed);
+        };
+        const tryLoop = keyed(glyphButton('Écouter 3 s', 'sound', () => {
+          const kind = active.soundLoop?.kind;
+          if (!kind) return;
+          player.loops([{ id: 'preview', kind, gain: (active.soundLoop?.gain ?? 1) * level.valueAsNumber / 100, muffled: false }]);
+          stop.disabled = false;
+          status.textContent = `Préécoute · ${SOUND_LOOP_LABELS[kind]}`;
+          window.setTimeout(() => player.loops([]), 3000);
+        }), 'loop-play');
+        tryLoop.disabled = !active.soundLoop;
+        inspector.append(el('h3', {}, 'Bruit de fond'), el('div', { className: 'sound-field-row' }, field('En boucle', loop), tryLoop));
         inspector.append(el('h3', {}, 'Volume et portée'),
           el('div', { className: 'sound-field-row' }, field('Volume en jeu', volume), volumeReadout),
           el('div', { className: 'sound-field-row' }, field('Portée (m)', reach), onPlan),

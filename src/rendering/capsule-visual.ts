@@ -88,7 +88,8 @@ function shell() {
     const z = z0 + (z1 - z0) * t;
     f.face([[-0.4, rise(z + 0.025), z + 0.025], [0.4, rise(z + 0.025), z + 0.025], [0.4, rise(z), z], [-0.4, rise(z), z]], C.steel);
   }
-  for (const cx of [-0.26, 0.26]) f.face([[cx - 0.11, floor + 0.002, -0.3], [cx - 0.11, floor + 0.002, 0.02], [cx + 0.11, floor + 0.002, 0.02], [cx + 0.11, floor + 0.002, -0.3]], C.gold);
+  // The two contacts, either side of the dock (CAPSULE_DOCK, z −0.045).
+  for (const cx of [-0.26, 0.26]) f.face([[cx - 0.11, floor + 0.002, -0.205], [cx - 0.11, floor + 0.002, 0.115], [cx + 0.11, floor + 0.002, 0.115], [cx + 0.11, floor + 0.002, -0.205]], C.gold);
   return f;
 }
 

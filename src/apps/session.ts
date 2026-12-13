@@ -329,6 +329,9 @@ export function startSession(
   const sounds = new SoundPlayer(() => !options.editable && !options.autopilot && soundEnabled(), world.room.settings?.audio, world.room.settings?.soundLibrary);
   const audioBarriers = soundBarriers(world.room.entities);
   const openForAudio = (door: Entity) => world.active(door.id);
+  // The continuous sounds of the objects (SO-U6), followed a few times a second.
+  const loopSources = world.room.entities.filter(entity => entity.soundLoop);
+  let loopsAt = -Infinity;
   const entityById = new Map(world.room.entities.map(item => [item.id, item]));
   // R-01's moods (docs/36): played only where a player watches the robot in third person; never
   // in the editor nor for a benchmark. Presentation only: the world and the replay ignore them.
@@ -1331,6 +1334,15 @@ export function startSession(
     const rolling = running && world.body.mode !== 'humanoid' ? world.groundEntity : undefined;
     sounds.roll(rolling ? rollOf(rolling.surface?.material) : undefined, Math.hypot(world.motion.forward, world.motion.lateral));
     expose('rolling', sounds.rollingKind ?? 'none');
+    if (loopSources.length && time - loopsAt > 200) {
+      loopsAt = time;
+      const hearing = running && !options.editable && !options.autopilot;
+      sounds.loops(hearing ? loopSources.map(entity => {
+        const { gain, muffled } = soundPath(entity, world.player, audioBarriers, openForAudio);
+        return { id: entity.id, kind: entity.soundLoop!.kind, gain: gain * (entity.soundLoop!.gain ?? 1), muffled };
+      }) : []);
+      expose('soundLoops', Object.entries(sounds.loopGains).map(([id, gain]) => `${id}:${gain.toFixed(2)}`).join(' '));
+    }
     if (render) {
       const begin = performance.now();
       updateMood();

@@ -11,6 +11,7 @@ import { MINI_GAME_IDS, WINDOW_FRAMES, WINDOW_SIZES } from './mini-games';
 import { ziaKeywordsSchema } from './zia-keywords';
 import { statsSettingsSchema } from './play-stats';
 import { tuneSchema } from './tune';
+import { SOUND_LOOPS } from './sound-loops';
 import { capabilityIds, capabilitySourcesSchema, capabilityStartSchema, IDLE_DELAY } from './level-settings';
 import { robotModesSchema } from './robot-modes';
 import { engineSettingsSchema } from './engine-settings';
@@ -1397,6 +1398,11 @@ export const roomDocumentSchema = z.strictObject({
     soundTransmission: z.optional(z.strictObject({ wall: num(0, 1), openDoor: num(0, 1), floor: z.optional(num(0, 1)) })),
     soundPurpose: z.optional(z.literal('ambience')),
     soundDecor: z.optional(z.literal(true)),
+    /**
+     * A continuous sound of the object (SO-U6): a hum, a hiss, water, heard within its reach as
+     * long as the level runs, through walls muffled. `gain` 0 to 1 (absent: 1).
+     */
+    soundLoop: z.optional(z.strictObject({ kind: z.enum(SOUND_LOOPS), gain: z.optional(num(0, 1)) })),
     soundCues: z.optional(z.partialRecord(z.enum(CUES), soundAssignment)),
     mechanism: z.optional(mechanisms),
   })).check(z.maxLength(ROOM_LIMITS.entities)),

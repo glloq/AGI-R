@@ -13,8 +13,13 @@ type Box = { position: Vec3; size: Vec3 };
 
 /** The reference envelope (m). */
 export const CAPSULE_REFERENCE = { width: 1.14, height: 0.9, depth: 1.2, hinge: 0.78, floor: 0.15 } as const;
-/** Default size of a placed capsule: the reference at 75 %, for R-01 (38 cm high, 40 cm wide). */
-export const CAPSULE_SIZE: Vec3 = [0.855, 0.675, 0.9];
+/**
+ * Default size of a placed capsule (lot CA-4, greg 2026-12-13: a third smaller, R-01 barely fits):
+ * the reference at 50 % wide and deep, 53 % high. Inside, 48 cm wide for the 41 cm of the tracks,
+ * 52.5 cm deep for the 49 cm of the compact tank (gripper to back), and 33.6 cm from the raised
+ * floor to the closed lid for the 32 cm of the folded head looking down.
+ */
+export const CAPSULE_SIZE: Vec3 = [0.57, 0.48, 0.6];
 
 /** Pose of the moving parts: lift of the lid (m, reference), lid and facade angles (degrees). */
 export interface CapsulePose {
@@ -126,8 +131,12 @@ export function capsuleBodies(entity: Entity): Entity[] {
   return bodies;
 }
 
-/** Where R-01 stands docked: on the floor, between the two contacts (reference coordinates). */
-export const CAPSULE_DOCK: Vec3 = [0, CAPSULE_REFERENCE.floor, -0.14];
+/**
+ * Where R-01 stands docked: on the floor, between the two contacts (reference coordinates). Its
+ * centre sits a little behind the middle of the inside (CA-4): the tank reaches 28 cm forwards
+ * (folded head, gripper) and 21 cm back, so the smaller capsule keeps 1.5 cm at each end.
+ */
+export const CAPSULE_DOCK: Vec3 = [0, CAPSULE_REFERENCE.floor, -0.045];
 /** How far from the dock R-01's centre may be for both contacts to touch (reference, x and z). */
 const DOCK_TOLERANCE = { x: 0.12, z: 0.16 } as const;
 

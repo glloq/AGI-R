@@ -1,3 +1,4 @@
+import type { SoundLoopKind } from '../../content/sound-loops';
 import { digitSemitones, type Tune, type TuneHarmony, type TuneInstrument, type TuneScale } from '../../content/tune';
 
 /** What the Lab's tune composer shows (SO-M2): names, lengths and ready-made tunes, kept out of the game. */
@@ -37,3 +38,8 @@ export const TUNE_PRESETS: readonly { readonly id: string; readonly label: strin
     beats: [1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 3] } },
   { id: 'robot', label: 'Bonjour robot', tones: '3535', tune: { instrument: 'orgue', scale: 'blues', tempo: 140, beats: [0.5, 0.5, 0.5, 1.5], echo: 0.15 } },
 ];
+
+/** Names of the continuous sounds (SO-U6). */
+export const SOUND_LOOP_LABELS: Record<SoundLoopKind, string> = {
+  ventilation: 'Ventilation', machine: 'Machine', eau: 'Eau qui coule', vent: 'Vent', bourdon: 'Bourdon grave',
+};

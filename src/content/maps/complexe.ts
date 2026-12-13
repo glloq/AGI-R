@@ -158,8 +158,9 @@ export function complexeRoom(): Room {
     },
     entities: structure => {
       const { entities, add, put } = content(structure);
-      // The start capsule (CA-1, CA-3): open only at the front, its exit towards the hall (east).
-      put('capsule', 'capsule-depart', 'Capsule de départ', [0.62, 4], { mechanism: { type: 'capsule', start: true, opening: 'facade' } }, 1);
+      // The start capsule (CA-1, CA-3, CA-4): open only at the front, its exit towards the hall (east),
+      // its back against the west wall as before it was made a third smaller.
+      put('capsule', 'capsule-depart', 'Capsule de départ', [0.47, 4], { mechanism: { type: 'capsule', start: true, opening: 'facade' } }, 1);
       for (const { button, label, buttonZ } of MANUAL_DOORS) put('kit:wall-switch', button, label, [8.905, buttonZ], { position: [8.905, 0.35, buttonZ] }, 1);
       // Four chairs of one model round a low table (atelier Meshs: « Cet objet seul » or « Tous »).
       // (Clear of the way along the south wall to the duct, z 6,3.)
@@ -233,6 +234,8 @@ export function complexeRoom(): Room {
       // The hum of her machines (SO-7): an ambience speaker every 10 s, heard within 9 m.
       add(up(piece(structure, 'speaker', 'zia-ventilation', 'Ventilation de l’étage', [8.82, 5], {
         position: [8.82, 2.2, 5], soundPurpose: 'ambience', soundDecor: true, soundReach: 9,
+        // And its breath in between (SO-U6): a continuous hiss within the same 9 m, muffled below.
+        soundLoop: { kind: 'ventilation', gain: 0.8 },
         mechanism: { type: 'speaker', message: 'Ventilation de l’étage.', tones: '1212', seconds: 2 },
       }, 3)));
       // The way out: the terminal wants the code of the dark room, then the hatch opens.

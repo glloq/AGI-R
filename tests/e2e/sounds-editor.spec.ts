@@ -326,7 +326,7 @@ test('Sons : l’inspecteur range les sons par usage, une portée par objet, la 
   // The door of the red room: its name as the title, one block per usage (when the sound plays).
   await dock.locator('.sound-pins button[data-sound-source="plan-door-porte-rouge"]').click();
   await expect(right.getByRole('heading', { level: 2 })).toHaveText('Porte industrielle · Accueil / Salle rouge');
-  await expect(right.getByRole('heading', { level: 3 })).toHaveText(['Sons de la source', 'Volume et portée']);
+  await expect(right.getByRole('heading', { level: 3 })).toHaveText(['Sons de la source', 'Bruit de fond', 'Volume et portée']);
   const usages = right.locator('.sound-usage');
   await expect(usages).toHaveCount(2);
   const opening = right.getByLabel('À l’ouverture');
@@ -368,7 +368,7 @@ test('Sons : l’inspecteur range les sons par usage, une portée par objet, la 
 
   // A speaker upstairs: the same blocks, then what it is as a speaker; the reach is drawn on its storey.
   await left.locator('.sound-source-list').getByRole('button', { name: 'Haut-parleur de ZIA' }).click();
-  await expect(right.getByRole('heading', { level: 3 })).toHaveText(['Son de la source', 'Volume et portée', 'Haut-parleur']);
+  await expect(right.getByRole('heading', { level: 3 })).toHaveText(['Son de la source', 'Bruit de fond', 'Volume et portée', 'Haut-parleur']);
   await expect(right.getByLabel('Avant l’annonce')).toBeVisible();
   await dock.getByRole('group', { name: 'Étage affiché' }).getByRole('button', { name: 'Rez-de-chaussée' }).click();
   await right.getByRole('button', { name: 'Régler la portée sur le plan' }).click();
@@ -380,7 +380,7 @@ test('Sons : l’inspecteur range les sons par usage, une portée par objet, la 
   await left.getByRole('tab', { name: 'Ajouter' }).click();
   await left.getByRole('button', { name: 'Point d’écoute' }).click();
   await dock.locator('.sound-map').click({ position: { x: 300, y: 300 } });
-  await expect(right.getByRole('heading', { level: 3 })).toHaveText(['Son de la source', 'Au point d’écoute', 'Volume et portée', 'Haut-parleur']);
+  await expect(right.getByRole('heading', { level: 3 })).toHaveText(['Son de la source', 'Au point d’écoute', 'Bruit de fond', 'Volume et portée', 'Haut-parleur']);
   await expect(right.locator('.sound-listener-tools')).toContainText('% au point d’écoute');
 });
 
@@ -707,4 +707,52 @@ test('Sons : une musique d’ambiance de 24 notes, rangée sur plusieurs lignes 
   for (let k = 0; k < 9; k++) await page.keyboard.press('3');
   await expect(notes).toHaveCount(32);
   await expect(composer.locator('[data-tune-key="0"]')).toBeDisabled();
+});
+
+test('Sons : son continu d’un objet, choisi dans l’inspecteur et essayé (SO-U6)', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./studio/?page=studio&scene=complexe&atelier=sons');
+  const dock = page.getByRole('region', { name: 'Sons' });
+  await expect(dock).toBeVisible({ timeout: 25_000 });
+  const left = page.locator('[data-panel="left"] .sound-left');
+  const source = left.locator('.sound-source-list button', { hasText: 'Ventilation de l’étage' });
+  await source.evaluate(button => { button.closest('details')?.setAttribute('open', ''); });
+  await source.click();
+  const right = page.locator('[data-panel="right"] .sound-right');
+  const loop = right.getByLabel('En boucle');
+  // Complexe's floor ventilation breathes between its beeps.
+  await expect(loop).toHaveValue('ventilation');
+  await right.getByRole('button', { name: 'Écouter 3 s' }).click();
+  await expect(right.getByRole('status').filter({ hasText: 'Préécoute · Ventilation' })).toBeVisible();
+  await loop.selectOption('eau');
+  await expect(loop).toHaveValue('eau');
+  await loop.selectOption('');
+  await expect(right.getByRole('button', { name: 'Écouter 3 s' })).toBeDisabled();
+});
+
+/** A small MIDI file: a C major arpeggio over a low C (the chord's top note is the melody), 120 / min. */
+function arpeggio() {
+  const events = [0, 0xff, 0x51, 3, 0x07, 0xa1, 0x20, 0, 0x90, 48, 80];
+  for (const pitch of [60, 64, 67, 72]) events.push(0, 0x90, pitch, 90, 0x83, 0x60, 0x80, pitch, 0);
+  events.push(0, 0x80, 48, 0, 0, 0xff, 0x2f, 0);
+  const size = [24, 16, 8, 0].map(shift => (events.length >> shift) & 0xff);
+  return Buffer.from([0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, 0x01, 0xe0, 0x4d, 0x54, 0x72, 0x6b, ...size, ...events]);
+}
+
+test('Sons : une partition MIDI importée devient la mélodie du haut-parleur (SO-U8a)', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./studio/?page=studio&scene=complexe&atelier=sons');
+  const dock = page.getByRole('region', { name: 'Sons' });
+  await expect(dock).toBeVisible({ timeout: 25_000 });
+  await dock.locator('.sound-pins button[aria-label="Jingle d’accueil"]').click();
+  const composer = page.locator('[data-panel="right"] [data-tune-composer]');
+  await composer.getByLabel('Importer un MIDI').setInputFiles({ name: 'arpege.mid', mimeType: 'audio/midi', buffer: arpeggio() });
+  await expect(composer.getByLabel('Chiffres (code des claviers)')).toHaveValue('0247');
+  await expect(composer.getByLabel('Tempo (120 / min)')).toBeVisible();
+  await expect(composer.locator('[data-tune-midi-report]')).toHaveText('arpege.mid : 4 notes gardées.');
+  // The instrument chosen before stays: Complexe's jingle is a chime.
+  await expect(composer.getByLabel('Instrument')).toHaveValue('carillon');
+  await composer.getByLabel('Importer un MIDI').setInputFiles({ name: 'texte.mid', mimeType: 'audio/midi', buffer: Buffer.from('pas une partition') });
+  await expect(composer.locator('[data-tune-midi-report]')).toHaveText('Ce fichier n’est pas un MIDI (.mid).');
+  await expect(composer.getByLabel('Chiffres (code des claviers)')).toHaveValue('0247');
 });
