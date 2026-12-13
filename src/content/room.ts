@@ -1,5 +1,5 @@
 import { audioCost, MAX_AUDIO_SETTINGS_KIB } from './resources/audio-cost';
-import { ACTION_SOUNDS, CUES, MAX_SOUND_REACH, MIN_SOUND_REACH, type VariantId } from './sound-cues';
+import { ACTION_SOUNDS, CUES, MAX_SOUND_LAYERS, MAX_SOUND_REACH, MAX_SOUND_VARY, MIN_SOUND_REACH, type VariantId } from './sound-cues';
 import * as z from 'zod/mini';
 import { kitAssetFits, kitAssetIds, logicMechanisms } from './asset-kit';
 import { artworkIds, faces, frameStyles, IMAGE_ID, isPictureId, POSTER_ID, isSurfaceMaterial, markingSymbols } from './surface-materials';
@@ -1060,17 +1060,20 @@ export const MAX_SOUND_VARIANTS = 24;
 // The regex narrows every accepted string to VariantId and is exported in the JSON Schema.
 const variantId = z.string().check(z.regex(/^son-[a-z0-9][a-z0-9-]{0,47}$/)) as z.ZodMiniType<VariantId, string>;
 const soundAssignment = z.union([z.enum([...CUES, 'silent']), variantId]);
-const soundLayer = { seconds: num(0.02, 2), gain: num(0, 0.6), delay: z.optional(num(0, 1)) };
+// SO-V5 (optional fields, wider bounds: older levels stay valid, no new version): a decay shape
+// and an attack on every layer, a band-pass with its resonance for noise, 6 layers, a random swing.
+const soundLayer = {
+  seconds: num(0.02, 2), gain: num(0, 1), delay: z.optional(num(0, 1)),
+  attack: z.optional(num(0.001, 0.2)), decay: z.optional(z.enum(['exp', 'linear', 'hold'])),
+};
 const soundHz = num(20, 8000);
 const soundRecipe = z.strictObject({
   pitch: num(0.5, 2), gain: num(0, 1), speed: z.optional(num(0.5, 2)),
+  vary: z.optional(z.strictObject({ pitch: z.optional(num(0, MAX_SOUND_VARY.pitch)), gain: z.optional(num(0, MAX_SOUND_VARY.gain)) })),
   layers: z.optional(list(z.union([
-    z.strictObject({
-      ...soundLayer, wave: z.enum(['sine', 'triangle', 'square', 'sawtooth']), from: soundHz, to: soundHz,
-      attack: z.optional(num(0.001, 0.2)),
-    }),
-    z.strictObject({ ...soundLayer, cutoff: soundHz, filter: z.optional(z.enum(['lowpass', 'highpass'])) }),
-  ]), 1, 4)),
+    z.strictObject({ ...soundLayer, wave: z.enum(['sine', 'triangle', 'square', 'sawtooth']), from: soundHz, to: soundHz }),
+    z.strictObject({ ...soundLayer, cutoff: soundHz, filter: z.optional(z.enum(['lowpass', 'highpass', 'bandpass'])), q: z.optional(num(0.1, 30)) }),
+  ]), 1, MAX_SOUND_LAYERS)),
 });
 
 /** Current document schema, without migration: used for exports and JSON Schema. */
@@ -1368,7 +1371,11 @@ export const roomDocumentSchema = z.strictObject({
     backstage: z.optional(z.boolean()),
     soundGain: z.optional(num(0, 1)),
     soundReach: z.optional(num(MIN_SOUND_REACH, MAX_SOUND_REACH)),
-    soundTransmission: z.optional(z.strictObject({ wall: num(0, 1), openDoor: num(0, 1) })),
+    /**
+     * What a wall or a closed door, an open door, and (optional, lot SO-U10) the floor between two
+     * storeys let through of this source; left out, the usual values of `audio/occlusion.ts`.
+     */
+    soundTransmission: z.optional(z.strictObject({ wall: num(0, 1), openDoor: num(0, 1), floor: z.optional(num(0, 1)) })),
     soundPurpose: z.optional(z.literal('ambience')),
     soundDecor: z.optional(z.literal(true)),
     soundCues: z.optional(z.partialRecord(z.enum(CUES), soundAssignment)),

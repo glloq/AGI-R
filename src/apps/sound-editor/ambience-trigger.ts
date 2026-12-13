@@ -1,27 +1,10 @@
 import { announcementSeconds } from '../../runtime/announcements';
 import { roomAt, roomHeight, roomRaise, roomRects } from '../../content/floor-plan';
 import { storeyElevation, storeyPlan } from '../../content/floor-plan-storeys';
-import { commandedInputs, type Reaction } from '../../content/reactions';
+import { commandedInputs } from '../../content/reactions';
 import type { Entity, Room } from '../../content/room';
 import { button, el, field } from '../dom';
-
-const group = 'Ambiances du Plan sonore';
-
-function ambienceRoute(room: Room, sourceId: string) {
-  return (room.reactions ?? []).find(reaction => {
-    const trigger = reaction.when[0];
-    const step = reaction.do[0];
-    if (reaction.group !== group || reaction.once || reaction.lock || reaction.enabled === false ||
-      reaction.rerun !== 'ignore' || reaction.do.length !== 1 || step?.do !== 'pulse' ||
-      step.entity !== sourceId || step.input !== 'in') return false;
-    if (trigger?.on !== 'level-starts' && trigger?.on !== 'turns-on') return false;
-    if (reaction.when.length === 1) return !reaction.if;
-    if (reaction.when.length !== 2 || reaction.when[1]?.on !== 'every') return false;
-    if (trigger.on === 'level-starts') return !reaction.if;
-    const term = reaction.if?.terms[0];
-    return reaction.if?.terms.length === 1 && term && 'entity' in term && 'is' in term && term.entity === trigger.entity && term.is === true;
-  });
-}
+import { ambienceReaction, ambienceRoute } from './source-kind';
 
 export function ambienceZone(room: Room, sourceId: string) {
   const trigger = ambienceRoute(room, sourceId)?.when[0];
@@ -64,16 +47,8 @@ export function ambienceTrigger(room: Room, source: Entity, storey: number, comm
   function save(when: ReturnType<typeof start>, added?: Entity) {
     if (!cadence.reportValidity()) return;
     const seconds = cadence.valueAsNumber;
-    const cycle = when && Number.isFinite(seconds);
-    const route: Reaction | undefined = when && {
-      id: existing?.id ?? `ambiance-${crypto.randomUUID()}`,
-      label: `Ambiance · ${source.label ?? source.id}`.slice(0, 80),
-      group,
-      when: cycle ? [when, { on: 'every', seconds }] : [when],
-      ...(cycle && when.on === 'turns-on' ? { if: { mode: 'all', terms: [{ entity: when.entity, is: true }] } } : {}),
-      do: [{ do: 'pulse', entity: source.id, input: 'in' }],
-      rerun: 'ignore',
-    };
+    const route = when && ambienceReaction(existing?.id ?? `ambiance-${crypto.randomUUID()}`, source, when,
+      Number.isFinite(seconds) ? seconds : undefined);
     const next = existing
       ? reactions.flatMap(reaction => reaction === existing ? route ? [route] : [] : [reaction])
       : route ? [...reactions, route] : reactions;

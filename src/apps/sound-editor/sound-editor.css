@@ -1,109 +1,173 @@
+/*
+ * Atelier « Sons » (lot SO-U1): the Lab's own window. The sources and the library hold the left
+ * panel, the inspector of the source the right one: same splitters, same edge buttons and same kept
+ * widths as « Construire ». The sound plan takes the place of the 3D view, under one row of
+ * families and tools; its storey and its zoom lie over its bottom right corner.
+ */
+.studio-shell[data-sounds] .studio-body { --sound-height: max(360px, calc(100vh - 104px)); align-items: stretch; }
+.studio-shell[data-sounds] .studio-left > :not(.sound-left),
+.studio-shell[data-sounds] .studio-right > :not(.sound-right) { display: none !important; }
+.studio-shell[data-sounds] .studio-left, .studio-shell[data-sounds] .studio-right { height: var(--sound-height); max-height: none; box-sizing: border-box; overflow: hidden; }
+/* The 3D view stays where it is, unseen; the edge buttons of the panels stay over the plan. */
+.studio-shell[data-sounds] .studio-center > :not(.studio-edge) { visibility: hidden; }
 .studio-body > .sound-dock {
-  grid-area: 1 / 1 / 2 / -1;
-  z-index: 20;
+  grid-column: 3;
+  grid-row: 1;
+  z-index: 3;
   display: grid;
-  grid-template-columns: minmax(8rem, 1fr) minmax(0, 3fr) minmax(10rem, 1fr);
-  min-height: 440px;
-  height: min(70vh, 560px);
-  align-self: stretch;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  min-width: 0;
+  height: var(--sound-height);
+  margin: 0 6px;
+  box-sizing: border-box;
   background: #121c25;
   border: 1px solid var(--line);
   border-radius: 8px;
   overflow: hidden;
 }
-.sound-dock[hidden], .sound-dock [hidden] { display: none; }
-.sound-panel, .sound-center { min-width: 0; padding: 10px; }
-.sound-panel { overflow: auto; }
-.sound-center { display: grid; grid-template-rows: auto minmax(260px, 1fr); gap: 8px; }
-.sound-center header { display: flex; justify-content: space-between; gap: 8px; }
-.sound-dock h2 { margin: 0 0 8px; font-size: .9rem; }
-.sound-list { display: grid; gap: 4px; margin-bottom: 12px; }
-.sound-list button { text-align: left; }
-.sound-map { position: relative; overflow: hidden; border: 1px solid var(--line); }
+.sound-dock[hidden], .sound-dock [hidden], .sound-left[hidden], .sound-left [hidden], .sound-right[hidden], .sound-right [hidden] { display: none; }
+.sound-left, .sound-right { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.sound-left h2, .sound-right h2 { margin: 0 0 8px; font-size: .9rem; }
+.sound-left button[aria-pressed="true"], .sound-right button[aria-pressed="true"], .sound-dock button[aria-pressed="true"] { border-color: #e7ca78; color: #ffe19a; }
+.sound-tab-pane { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.sound-sources { display: flex; flex-direction: column; overflow: hidden; }
+.sound-sources > input { max-width: 100%; margin-bottom: 6px; }
+.sound-sources > .sound-source-list { flex: 1 1 auto; min-height: 4rem; overflow: auto; }
+/* Sources as a tree (lot SO-U2): « Robot », then storey, room, source. */
+.sound-robot-node { flex: 0 0 auto; margin-bottom: 6px; padding: 4px 8px; text-align: left; }
+.sound-source-list h3 { margin: 6px 0 0; font-size: .74rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.sound-source-group > summary { display: flex; align-items: baseline; gap: 6px; padding: 3px 2px; cursor: pointer; font-size: .86rem; font-weight: 600; }
+.sound-source-group > summary small { margin-left: auto; color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+.sound-source-group > button { display: flex; align-items: center; gap: 6px; width: calc(100% - 10px); margin: 3px 0 0 10px; font-size: .86rem; }
+.sound-source-group > button svg, .sound-add button[data-kind] svg, .sound-coverage-list button[data-kind] svg { flex: 0 0 auto; width: 14px; height: 14px; color: var(--kind); }
+.sound-add { display: grid; align-content: start; gap: 6px; }
+.sound-add button { justify-content: flex-start; padding: 6px 8px; text-align: left; }
+
+/* The line « Sons » (lot SO-U5) takes the place of the level's resource line while the atelier is
+   open: same classes, same look; its details add the amount beside each gauge. */
+.resource-bar.sound-cost-line { display: none; }
+.studio-shell[data-sounds] .resource-bar.sound-cost-line { display: flex; }
+.studio-shell[data-sounds] [data-resource-bar] { display: none !important; }
+.sound-cost-label { font: 600 .74rem/1 system-ui, sans-serif; color: #b9c8d1; white-space: nowrap; }
+.sound-cost-summary { overflow: hidden; max-width: 55%; text-overflow: ellipsis; }
+.sound-cost-line .resource-popover { width: min(440px, 92vw); }
+.sound-cost-line .resource-gauge { grid-template-columns: 12.5em 1fr 3.4em 6em; }
+.sound-cost-amount { color: #8fa3ad; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sound-cost-advice { display: grid; gap: 3px; margin: 6px 0; padding-left: 16px; font-size: .78rem; color: #b9c8d1; }
+.sound-cost-line .hint { font-size: .74rem; color: #8fa3ad; }
+
+/* The colour code of the types of sound points (lot SO-U4): the same on the plan, in the tree and
+   in the filters. Each type also has its icon: the colour is never the only sign. */
+[data-kind="interaction"] { --kind: #5cc8ff; }
+[data-kind="continuous"] { --kind: #ff8a5c; }
+[data-kind="zia"] { --kind: #a6ff3a; }
+[data-kind="ambience"] { --kind: #d9a0ff; }
+.sound-source-type[data-kind]::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--kind); }
+
+/* One row above the plan: the types of points (filters and legend), then the tools. */
+.sound-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.sound-workflows, .sound-plan-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.sound-bar-button { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 7px; }
+.sound-bar-button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sound-workflows .sound-bar-button[data-kind] span { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+.sound-workflows .sound-bar-button[data-kind] { gap: 5px; padding: 4px 6px; border-color: #3a4d58; color: #8fa3ad; font-size: .84rem; }
+.sound-workflows .sound-bar-button[data-kind] small { min-width: 1.2em; font-variant-numeric: tabular-nums; text-align: right; }
+.sound-workflows .sound-bar-button[data-kind] svg { opacity: .55; }
+.sound-dock .sound-workflows .sound-bar-button[data-kind][aria-pressed="true"] { border-color: var(--kind); color: #e8f0f3; background: color-mix(in srgb, var(--kind) 14%, transparent); }
+.sound-workflows .sound-bar-button[data-kind][aria-pressed="true"] svg { opacity: 1; color: var(--kind); }
+.sound-workflows .sound-bar-button[data-kind][aria-pressed="false"] span { text-decoration: line-through; }
+.sound-placement { margin: 0; padding: 4px 8px; font-size: .82rem; }
+
+.sound-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin-bottom: 12px; }
+.sound-list button { text-align: left; padding: 4px 8px; }
+.sound-map { grid-row: 3; position: relative; overflow: hidden; cursor: grab; touch-action: none; }
 .sound-map canvas, .sound-pins { position: absolute; inset: 0; width: 100%; height: 100%; }
 .sound-pins { pointer-events: none; }
 .sound-pins button {
   position: absolute;
   transform: translate(-50%, -50%);
   pointer-events: auto;
-  padding: 2px 6px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 2px solid var(--kind);
   border-radius: 50%;
+  background: #132129;
+  color: var(--kind);
+  cursor: pointer;
 }
-.sound-dock button[aria-pressed="true"] { border-color: #e7ca78; color: #ffe19a; }
-.sound-panel output { display: block; position: static; background: none; padding: 4px 0; }
-@media (max-width: 720px) {
-  .studio-body > .sound-dock { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); height: auto; }
-  .sound-center { grid-column: 1 / -1; grid-row: 1; }
-  .sound-panel { max-height: 16rem; }
-}
-.studio-body:has(> .sound-dock:not([hidden])) > :not(.sound-dock) { visibility: hidden; }
-.sound-sources { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
-.sound-sources > .sound-source-list { overflow: auto; min-height: 4rem; flex: 1 1 auto; }
-.sound-inspector { flex: 0 0 auto; border-top: 1px solid var(--line); padding-top: 8px; }
+.sound-pins button svg { width: 14px; height: 14px; }
+/* A source the author tuned: a dot on its pin. */
+.sound-pins button[data-tuned]::after { content: ""; position: absolute; top: -4px; right: -4px; width: 7px; height: 7px; border: 1px solid #132129; border-radius: 50%; background: #fff; }
+/* The selected source: its colour filled, a white ring around (no colour of a type is taken). */
+.sound-dock .sound-pins button[aria-pressed="true"] { z-index: 1; width: 28px; height: 28px; border-color: var(--kind); background: var(--kind); color: #132129; outline: 2px solid #fff; outline-offset: 2px; }
+.sound-map[data-dragging] { cursor: grabbing; }
+.sound-map[data-placement] { cursor: crosshair; }
+.sound-map:focus-visible { outline: 2px solid #e7ca78; outline-offset: -2px; }
+/* Storey chips (RDC, +1, +2) and zoom, bottom right of the plan. */
+.sound-map-corner { position: absolute; right: 8px; bottom: 8px; z-index: 4; display: flex; gap: 6px; cursor: default; }
+.sound-storeys, .sound-zoom { display: flex; border: 1px solid #49616d; border-radius: 6px; overflow: hidden; background: rgba(13, 20, 24, .88); }
+.sound-map-corner button { display: grid; place-items: center; min-width: 28px; height: 26px; padding: 0 6px; border: 0; border-radius: 0; background: transparent; font-size: .78rem; font-variant-numeric: tabular-nums; }
+.sound-map-corner button + button { border-left: 1px solid #49616d; }
+.sound-map-corner button:hover { background: #22343e; }
+.sound-map-corner .sound-storeys button[aria-pressed="true"] { background: #d7a464; color: #132129; font-weight: 700; }
+.sound-map-corner .icon { width: 15px; height: 15px; }
+
+.sound-right output { display: block; position: static; background: none; padding: 4px 0; }
 .sound-inspector label { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
-.sound-inspector input { min-width: 0; width: 100%; }
-.sound-list button { padding: 4px 8px; }
-.sound-map-tools { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
-.sound-sources > input, .sound-sources > select { max-width: 100%; margin-bottom: 6px; }
-.sound-selection { font-weight: 600; }
+.sound-inspector :is(input, textarea) { min-width: 0; width: 100%; max-width: 100%; }
+.sound-inspector input[type="checkbox"] { width: auto; flex: 0 0 auto; order: -1; }
+.sound-inspector select { min-width: 0; max-width: 100%; }
+.sound-inspector > header, .sound-inspector > .sound-playback { flex: 0 0 auto; }
+.sound-right h2.sound-selection { margin: 0 0 4px; font-size: 1rem; font-weight: 600; }
 .sound-message { max-height: 4.5em; overflow: auto; color: var(--muted); }
 .sound-selection, .sound-message { margin: 0 0 6px; }
 .sound-selection:empty { display: none; }
-.sound-pins button[aria-pressed="true"] { z-index: 1; }
-.sound-map { cursor: grab; touch-action: none; }
-.sound-map[data-dragging] { cursor: grabbing; }
-.sound-map:focus-visible { outline: 2px solid #e7ca78; outline-offset: -2px; }
-.sound-pins button { cursor: pointer; }
 .sound-filter-status { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px; }
 .sound-result-count { margin: 0 0 6px; color: var(--muted); font-size: .8rem; }
 .sound-result-count:empty { display: none; }
 .sound-filter-status button { padding: 2px 6px; font-size: .8rem; }
 .sound-source-list { position: relative; align-content: start; }
 .sound-source-type { margin: 0 0 6px; color: var(--muted); font-size: .8rem; }
-.sound-inspector > button { margin-bottom: 6px; }
 .sound-playback { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .sound-playback label { flex: 1 1 7rem; margin: 0; }
 .sound-volume-value { white-space: nowrap; font-size: .8rem; font-variant-numeric: tabular-nums; }
-@media (max-width: 720px) {
-  .sound-sources { max-height: none; }
-  .sound-sources > .sound-source-list { max-height: 12rem; }
-}
-.studio-body > .sound-dock { grid-template-rows: auto minmax(0, 1fr); }
-.sound-workflows { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 5px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
-.sound-center { grid-template-rows: auto auto minmax(0, 1fr); min-height: 0; }
-.sound-map { grid-row: 3; }
 .sound-icon-button { display: inline-flex; align-items: center; gap: 6px; }
 .sound-library { display: grid; gap: 4px; margin-bottom: 8px; }
+.sound-library h3 { margin: 8px 0 2px; font-size: .85rem; }
 .sound-library-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; }
 .sound-library-row button { padding: 4px 6px; }
 .sound-library-row button:first-child { text-align: left; }
-.sound-placement { margin: 0; font-size: .82rem; }
-.sound-map[data-placement] { cursor: crosshair; }
-.sound-inspector :is(input, textarea) { min-width: 0; max-width: 100%; }
-.sound-inspector { max-height: 62%; overflow: auto; }
 .sound-recipe form { display: grid; gap: 10px; }
 .sound-recipe label, .sound-recipe-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-@media (max-width: 720px) {
-  .studio-body > .sound-dock { grid-template-rows: auto auto auto; }
-  .sound-center { grid-row: 2; grid-template-rows: auto auto minmax(260px, 1fr); }
-  .sound-inspector { max-height: none; }
-}
-.sound-center { grid-template-rows: auto auto auto minmax(0, 1fr); }
-.sound-map { grid-row: 4; }
-.sound-plan-actions { display: flex; flex-wrap: wrap; gap: 4px; }
-.sound-plan-actions button { padding: 4px 6px; }
 .sound-zones { position: absolute; inset: 0; pointer-events: none; }
-.sound-zone {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  border: 1px dashed #75c4d2;
-  border-radius: 50%;
-  background: #75c4d214;
+/* Where a source is heard (lot SO-U9): a full zone where its sound arrives directly, a paler dashed
+   one where it still arrives through walls, muffled. In the colour of the type of the source. */
+.sound-reach-layer { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sound-reach path { vector-effect: non-scaling-stroke; stroke: var(--kind, #75c4d2); stroke-width: 1; stroke-linejoin: round; }
+.sound-reach-direct { fill: color-mix(in srgb, var(--kind, #75c4d2) 11%, transparent); }
+.sound-reach-muffled { fill: color-mix(in srgb, var(--kind, #75c4d2) 5%, transparent); stroke-dasharray: 5 4; stroke-opacity: .75; }
+.sound-reach[data-selected] .sound-reach-direct { stroke-width: 2; fill: color-mix(in srgb, var(--kind, #75c4d2) 20%, transparent); }
+.sound-reach[data-selected] .sound-reach-muffled { stroke-width: 1.5; fill: color-mix(in srgb, var(--kind, #75c4d2) 9%, transparent); }
+/* A source of another storey, heard through the floor: longer dashes, and a mark where it stands. */
+.sound-reach[data-from] .sound-reach-muffled { stroke-dasharray: 10 4 2 4; stroke-opacity: .9; }
+.sound-reach[data-from] .sound-reach-direct { stroke-dasharray: 10 4; }
+.sound-origins button {
+  position: absolute; transform: translate(-50%, -50%); padding: 1px 6px; border: 1px dashed var(--kind, #75c4d2); border-radius: 10px;
+  background: rgba(13, 20, 24, .9); color: var(--kind, #75c4d2); font-size: .72rem; font-weight: 700; white-space: nowrap; cursor: pointer;
 }
-.sound-zone[data-selected] { border-color: #e7ca78; background: #e7ca7822; }
-@media (max-width: 720px) {
-  .sound-center { grid-template-rows: auto auto auto minmax(260px, 1fr); }
+.sound-map[data-reach-edit] .sound-origins, .sound-map[data-placement] .sound-origins { visibility: hidden; }
+.sound-map-corner .sound-storeys button[data-heard] { position: relative; }
+.sound-map-corner .sound-storeys button[data-heard]::after {
+  content: ""; position: absolute; top: 2px; right: 2px; width: 6px; height: 6px; border-radius: 50%; background: var(--kind, #75c4d2);
 }
+.sound-reach-draft path { stroke: #9ce5ee; }
+.sound-reach-draft .sound-reach-direct { stroke-width: 2; fill: #75c4d230; }
+.sound-reach-draft .sound-reach-muffled { fill: #75c4d214; }
+/* The circle of the reach being drawn or moved: a thin guide, the zones say what is heard. */
+.sound-zone { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; }
 .sound-listener-pin {
   position: absolute;
   display: grid;
@@ -122,11 +186,12 @@
 .sound-coverage-list { display: grid; gap: 4px; max-height: 55vh; overflow: auto; }
 .sound-coverage-list button { width: 100%; text-align: left; }
 .sound-coverage-list small { margin-left: auto; flex-shrink: 0; color: var(--muted); }
-.sound-zone-draft { border: 2px dashed #9ce5ee; background: #75c4d226; pointer-events: none; }
+.sound-zone-draft { border: 1px dotted #9ce5ee99; pointer-events: none; }
+/* Top left: the bottom right corner belongs to the storey and the zoom. */
 .sound-reach-readout {
   position: absolute;
-  bottom: 8px;
-  right: 8px;
+  top: 8px;
+  left: 8px;
   padding: 4px 8px;
   border: 1px solid #75c4d2;
   border-radius: 4px;
@@ -135,7 +200,7 @@
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
-.sound-map[data-reach-edit] .sound-zones .sound-zone[data-selected] { visibility: hidden; }
+.sound-map[data-reach-edit] .sound-reach[data-selected] { visibility: hidden; }
 .sound-speaker-preview { border-style: dashed; color: #ffe19a; background: #392f1e; z-index: 3; }
 .sound-settings-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
 .sound-settings-actions button { padding: 4px 6px; font-size: .82rem; }
@@ -155,7 +220,6 @@
 .sound-synth-legend .sound-synth-total::before { border-top: 2px dashed #e6f4f9; }
 .sound-inspector [data-sound-transmission] { margin-bottom: 6px; }
 .sound-inspector [data-sound-transmission] summary { cursor: pointer; margin-bottom: 6px; }
-.sound-inspector [data-sound-transmission] input[type="checkbox"] { width: auto; flex: 0 0 auto; order: -1; }
 .sound-inspector [data-sound-transmission] input[type="number"] { width: 5rem; flex: 0 0 auto; margin-left: auto; }
 .sound-simple-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 8px; }
 .sound-recipe .sound-simple-controls label {
@@ -172,24 +236,25 @@
 .sound-synth-advanced summary { cursor: pointer; font-weight: 600; }
 .sound-synth-precise { display: flex; flex-wrap: wrap; gap: 8px 14px; padding: 8px 0; }
 .sound-synth-precise input { width: 6rem; }
-.sound-inspector { display: flex; flex-direction: column; min-height: 0; overflow: hidden; max-height: 70%; }
-.sound-inspector > header, .sound-inspector > .sound-playback { flex: 0 0 auto; }
-.sound-event-actions { max-height: 6rem; overflow: auto; margin-bottom: 5px; }
-.sound-source-scroll { overflow: auto; min-height: 3rem; }
+/* Inspector (lot SO-U3): one block per usage of the source, edged with the colour of its type. */
+.sound-inspector h3 { margin: 8px 0 2px; font-size: .74rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.sound-usages > h3:first-child, .sound-source-fields > h3:first-child { margin-top: 0; }
+.sound-usage { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: end; gap: 4px; padding: 6px 6px 6px 8px; border: 1px solid var(--line); border-left: 3px solid var(--kind, var(--line)); border-radius: 6px; }
+.sound-inspector .sound-usage label { display: grid; gap: 3px; margin: 0; font-size: .82rem; }
+.sound-usage select { width: 100%; min-width: 0; }
+.sound-usage button { padding: 5px 7px; }
+.sound-field-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+.sound-field-row label { margin: 0; }
+.sound-field-row button { padding: 4px 7px; }
+.sound-listener-tools { margin-bottom: 8px; }
+.sound-inspector > footer.sound-playback { flex: 0 0 auto; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+.sound-inspector > footer.sound-playback output:empty { display: none; }
+.sound-source-scroll { flex: 1 1 auto; overflow: auto; min-height: 3rem; }
+.sound-source-scroll > label { font-size: .86rem; }
+.sound-source-scroll > button { margin-bottom: 6px; }
 .sound-source-tools { margin: 4px 0 8px; }
 .sound-source-tools summary { cursor: pointer; margin-bottom: 5px; }
 .sound-source-tools > button { margin: 0 4px 4px 0; }
-@media (max-width: 720px) {
-  .sound-inspector { max-height: none; }
-  .sound-source-scroll { max-height: 18rem; }
-}
-@media (min-width: 721px) {
-  .studio-body > .sound-dock { height: clamp(440px, calc(100dvh - 110px), 800px); }
-}
-.sound-event-actions { flex: 0 0 auto; max-height: 7rem; }
-.sound-source-scroll > label { font-size: .86rem; }
-.sound-source-scroll > label > input[type="checkbox"] { width: auto; flex: 0 0 auto; order: -1; }
-.sound-source-scroll > button { margin-bottom: 6px; }
 .sound-recipe button[type="submit"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
 .sound-action-setting { display: grid; gap: 4px; padding: 6px; border-bottom: 1px solid var(--line); }
 .sound-inspector .sound-action-setting label { display: grid; margin: 0; gap: 4px; }
@@ -206,4 +271,12 @@
   overflow: hidden;
   font-size: .75rem;
 }
-.sound-inspector input[type="checkbox"] { width: auto; flex: 0 0 auto; order: -1; }
+/* Narrow window: the Lab stacks its columns; the plan comes first, then the two panels. */
+@media (max-width: 900px) {
+  .studio-shell[data-sounds] .studio-center { display: none; }
+  .studio-body > .sound-dock { order: -1; height: min(70vh, 520px); margin: 0 0 8px; }
+  .studio-shell[data-sounds] .studio-left, .studio-shell[data-sounds] .studio-right { height: auto; overflow: visible; }
+  .sound-left { height: auto; max-height: 22rem; }
+  .sound-right { height: auto; }
+  .sound-source-scroll { overflow: visible; }
+}
