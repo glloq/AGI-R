@@ -1,5 +1,6 @@
 import { clueUpdates } from '../content/puzzles';
-import { MINI_GAME_IDS, MINI_GAMES, sizeWords, windowOf, WINDOW_DEFAULTS, WINDOW_FRAMES, WINDOW_FRAME_WORDS, WINDOW_SIZES, WINDOW_SIZE_WORDS } from '../content/mini-games';
+import { MINI_GAME_IDS, MINI_GAMES, inkOn, sizeWords, windowOf, WINDOW_DEFAULTS, WINDOW_FRAMES, WINDOW_FRAME_WORDS, WINDOW_SIZES, WINDOW_SIZE_WORDS } from '../content/mini-games';
+import { MINI_GAME_THEMES, themeOf } from './mini-game-themes';
 import { MINI_GAME_RULES } from '../content/mini-game-rules';
 import { notesSuccess, rewardable, rewardsOf, rewardTargets, successMemory, withReward, withSuccessNote } from '../content/puzzle-rewards';
 import { consoleFaces, faceIds, type FaceId } from '../content/console-faces';
@@ -29,6 +30,8 @@ import { robotSettings } from './robot-settings';
 const ROOM_CHECKS = 4;
 /** « Mécanismes de la salle » starts open up to this many. */
 const ROOM_MECHANISMS_OPEN = 24;
+/** MJ-10: « Réglages avancés » of the mini-game sheet stays open once opened (the sheet is rebuilt on each change). */
+let miniAdvancedOpen = false;
 import { cameraDiagrams } from './camera-panel';
 import { PUSH_SPEED, PUSH_STEP, PUSH_STEP_RANGE, PushBlocks } from '../runtime/push-blocks';
 import { applyFloorPlan, applyRoomTheme, editLamp, LAMP_LOOK_SPECS, leadsNowhere, planLamps, restyleDoor, roomHeight, roomRaise, ROOM_RAISES, withRoomHeight, withRoomRaise, type LampLook } from '../content/floor-plan';
@@ -675,8 +678,10 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   function gridSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'terminal' }>, title: HTMLTextAreaElement) {
     const grid = mechanism.grid!;
     type Grid = NonNullable<typeof mechanism.grid>;
+    // The sheet is not rebuilt after a change: each change starts from the screen's grid as stored now.
+    const stored = () => (editor.document?.entities.find(item => item.id === entity.id)?.mechanism as typeof mechanism | undefined)?.grid ?? grid;
     const setGrid = (patch: Partial<Grid>) => {
-      const next = { ...grid, ...patch };
+      const next = { ...stored(), ...patch };
       if (next.reset !== true) delete (next as { reset?: true }).reset;
       if (next.live !== true) delete (next as { live?: true }).live;
       for (const key of ['lives', 'goal', 'choice', 'strict'] as const) if (next[key] === undefined) delete next[key];
@@ -740,13 +745,13 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         return option;
       }));
       select.dataset.miniWindow = key;
-      select.onchange = () => setGrid({ window: { ...grid.window, [key]: select.value === WINDOW_DEFAULTS[key] ? undefined : select.value } });
+      select.onchange = () => setGrid({ window: { ...stored().window, [key]: select.value === WINDOW_DEFAULTS[key] ? undefined : select.value } });
       return select;
     };
     const colour = (key: 'background' | 'frameColor' | 'accent') => {
       const input = el('input', { type: 'color', value: look[key] });
       input.dataset.miniWindow = key;
-      input.onchange = () => setGrid({ window: { ...grid.window, [key]: input.value === WINDOW_DEFAULTS[key] ? undefined : input.value } });
+      input.onchange = () => setGrid({ window: { ...stored().window, [key]: input.value === WINDOW_DEFAULTS[key] ? undefined : input.value } });
       return input;
     };
     // MJ-3: a multi-game borne: the player chooses among the games ticked here (two or more).
@@ -766,28 +771,57 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     trial.dataset.miniTrial = '';
     trial.onclick = () => {
       void import('./mini-game-modal').then(({ openMiniGameWindow }) => {
-        openMiniGameWindow({ id: `trial:${entity.id}`, label: entity.label, title: mechanism.prompt, settings: grid, solved: false, trial: true, win: () => true, closed: () => trial.focus() });
+        openMiniGameWindow({ id: `trial:${entity.id}`, label: entity.label, title: mechanism.prompt, settings: stored(), solved: false, trial: true, win: () => true, closed: () => trial.focus() });
       });
     };
     const rule = el('p', { className: 'hint' }, `R-01 appuie sur E devant l’écran : le jeu s’ouvre dans sa fenêtre. ${rules.rule} ; réussi, l’écran donne son signal.`);
-    const section = el('section', { className: 'grid-game-settings' }, el('h3', {}, 'Mini-jeu'), rule,
-      field('Jeu', game), field('Titre affiché', title), field(about.kind === 'grid' ? 'Taille' : 'Niveau', size), draw,
-      el('label', { className: 'settings-check' }, reset, 'Repartir de zéro à chaque ouverture'),
-      ...tuned('lives', about.lives, 9), ...tuned('goal', about.goal, 99),
-      el('label', { className: 'settings-check' }, live, 'Le monde continue pendant la partie (batterie, ZIA, mécanismes)'),
-      ...(about.kind === 'arcade' ? [el('label', { className: 'settings-check' }, strict, 'Proposer « Plus facile » après deux échecs')] : []),
-      choices,
-      el('h4', {}, 'Fenêtre du jeu'),
-      field('Type', choice(WINDOW_FRAMES, WINDOW_FRAME_WORDS, look.frame, 'frame')),
-      field('Taille de la fenêtre', choice(WINDOW_SIZES, WINDOW_SIZE_WORDS, look.size, 'size')),
-      field('Fond', colour('background')), field('Cadre', colour('frameColor')), field('Couleur du jeu', colour('accent')),
-      trial);
+    // MJ-10: one click gives the window a whole look (type and colours); the size stays.
+    const current = themeOf(look);
+    const themes = el('div', { className: 'mini-game-themes' }, ...MINI_GAME_THEMES.map(theme => {
+      const swatch = el('button', { type: 'button', className: 'mini-game-theme', title: theme.label }, el('span', {}, theme.label));
+      swatch.style.setProperty('--theme-bg', theme.look.background);
+      swatch.style.setProperty('--theme-frame', theme.look.frameColor);
+      swatch.style.setProperty('--theme-accent', theme.look.accent);
+      swatch.style.setProperty('--theme-ink', inkOn(theme.look.background));
+      swatch.dataset.miniTheme = theme.id;
+      swatch.setAttribute('aria-pressed', String(theme === current));
+      swatch.onclick = () => {
+        setGrid({ window: { size: stored().window?.size, ...Object.fromEntries(Object.entries(theme.look).map(([key, value]) => [key, value === WINDOW_DEFAULTS[key as keyof typeof WINDOW_DEFAULTS] ? undefined : value])) } });
+        for (const other of themes.querySelectorAll<HTMLElement>('[data-mini-theme]')) other.setAttribute('aria-pressed', String(other === swatch));
+        for (const [key, value] of Object.entries(theme.look)) {
+          const input = advanced.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-mini-window="${key}"]`);
+          if (input) input.value = value;
+        }
+        void import('./mini-game-modal').then(({ previewMiniGame }) => previewMiniGame(preview, stored()));
+      };
+      return swatch;
+    }));
+    themes.setAttribute('role', 'group');
+    themes.setAttribute('aria-label', 'Thème de la fenêtre');
+    trial.classList.add('primary');
     // MJ-4: every game shows its board a moment after it starts.
     const preview = el('canvas', { className: 'grid-game-canvas grid-game-preview', width: 240, height: 180 });
     preview.setAttribute('aria-label', 'Aperçu du jeu au départ');
     preview.dataset.miniPreview = grid.game;
     void import('./mini-game-modal').then(({ previewMiniGame }) => previewMiniGame(preview, grid));
-    section.insertBefore(preview, section.querySelector('h4'));
+    // MJ-10: what most authors never change waits in « Réglages avancés » (kept open once opened).
+    const advanced = el('details', { className: 'mini-game-advanced' }, el('summary', {}, 'Réglages avancés'),
+      draw,
+      el('label', { className: 'settings-check' }, reset, 'Repartir de zéro à chaque ouverture'),
+      ...tuned('lives', about.lives, 9), ...tuned('goal', about.goal, 99),
+      el('label', { className: 'settings-check' }, live, 'Le monde continue pendant la partie (batterie, ZIA, mécanismes)'),
+      ...(about.kind === 'arcade' ? [el('label', { className: 'settings-check' }, strict, 'Proposer « Plus facile » après deux échecs')] : []),
+      el('h4', {}, 'Fenêtre du jeu'),
+      field('Type', choice(WINDOW_FRAMES, WINDOW_FRAME_WORDS, look.frame, 'frame')),
+      field('Fond', colour('background')), field('Cadre', colour('frameColor')), field('Couleur du jeu', colour('accent')));
+    advanced.dataset.miniAdvanced = '';
+    advanced.open = miniAdvancedOpen;
+    advanced.addEventListener('toggle', () => { miniAdvancedOpen = advanced.open; });
+    const section = el('section', { className: 'grid-game-settings' }, el('h3', {}, 'Mini-jeu'), rule,
+      field('Jeu', game), preview, field(about.kind === 'grid' ? 'Taille' : 'Difficulté', size), field('Titre affiché', title),
+      el('h4', {}, 'Thème de la fenêtre'), themes,
+      field('Taille de la fenêtre', choice(WINDOW_SIZES, WINDOW_SIZE_WORDS, look.size, 'size')),
+      trial, choices, advanced);
     section.dataset.gridSettings = grid.game;
     return section;
   }

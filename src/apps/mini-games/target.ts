@@ -3,7 +3,7 @@
  * before it goes out. Enough hits wins, three missed loses.
  */
 import { random } from '../../content/grid-games';
-import { arcade, arcadePreview, clear, disc, type ArcadeGame, type ArcadeState } from './arcade';
+import { arcade, arcadePreview, clear, disc, orb, type ArcadeGame, type ArcadeState } from './arcade';
 
 interface Target { x: number; y: number; r: number; age: number }
 export interface TargetState extends ArcadeState { level: number; hits: number; misses: number; lives: number; need: number; life: number; wait: number; targets: Target[]; next: () => number }
@@ -37,8 +37,13 @@ export const targetGame: ArcadeGame<TargetState> = {
     for (const target of state.targets) {
       const left = 1 - target.age / state.life;
       disc(g, target.x, target.y, target.r, palette.dim);
-      disc(g, target.x, target.y, target.r * (0.35 + 0.65 * left), palette.accent);
+      orb(g, target.x, target.y, target.r * (0.35 + 0.65 * left), palette.accent, true);
       disc(g, target.x, target.y, target.r * 0.2, palette.background);
+      g.strokeStyle = palette.ink;
+      g.globalAlpha = 0.5;
+      g.lineWidth = 1.5;
+      g.beginPath(); g.arc(target.x, target.y, target.r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left); g.stroke();
+      g.globalAlpha = 1;
     }
   },
   status: state => `Cibles : ${state.hits} / ${state.need} · Manquées : ${state.misses} / ${state.lives}`,
