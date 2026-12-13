@@ -64,6 +64,8 @@ export interface TerminalHost {
   ziaMood?(): ZiaMood;
   /** ZA-4: her affection for R-01. */
   ziaAffection?(): number;
+  /** ZA-6: how often she heard a keyword or a family. */
+  ziaHeard?(id: string): number;
   setZiaMood?(mood: ZiaMood): void;
   ziaReplies?(): readonly ZiaReply[] | undefined;
   /** Z-11: the player's history of this level (absent: a first play). */
@@ -391,15 +393,15 @@ export class TerminalEngine {
     if ('received' in term) { const got = this.state.received.includes(term.received); return { value: got, holds: got }; }
     if ('zone' in term) { const inside = this.host.signal(term.zone) === true; return { value: inside, holds: inside === term.is }; }
     if ('objective' in term) { const done = this.host.objective?.(term.objective) === true; return { value: done, holds: done === term.done }; }
-    if ('ziaMood' in term || 'played' in term || 'lastEnding' in term || 'stat' in term || 'ziaAffection' in term) {
+    if ('ziaMood' in term || 'played' in term || 'lastEnding' in term || 'stat' in term || 'ziaAffection' in term || 'ziaHeard' in term) {
       // Z-10 / Z-11: her mood, the player's history: read as Automatiser reads them.
       const reader = {
         signal: (id: string) => this.host.signal(id), memory: (id: string) => this.host.memory(id),
         declared: (id: string) => this.host.declared(id), clip: (id: string) => this.host.clip(id),
         ziaMood: () => this.host.ziaMood?.() ?? 'neutral', history: () => this.host.history?.(), stat: (id: StatId) => this.host.stat?.(id) ?? 0,
-        ziaAffection: () => this.host.ziaAffection?.() ?? 50,
+        ziaAffection: () => this.host.ziaAffection?.() ?? 50, ziaHeard: (id: string) => this.host.ziaHeard?.(id) ?? 0,
       };
-      return { value: 'ziaMood' in term ? reader.ziaMood() : 'ziaAffection' in term ? reader.ziaAffection() : 'stat' in term ? reader.stat(term.stat) : 'played' in term ? historyTermValue(reader.history(), term.played) : reader.history()?.history.ending ?? 'none', holds: termHolds(term, reader) };
+      return { value: 'ziaMood' in term ? reader.ziaMood() : 'ziaAffection' in term ? reader.ziaAffection() : 'ziaHeard' in term ? reader.ziaHeard(term.ziaHeard) : 'stat' in term ? reader.stat(term.stat) : 'played' in term ? historyTermValue(reader.history(), term.played) : reader.history()?.history.ending ?? 'none', holds: termHolds(term, reader) };
     }
     if ('topic' in term) { const told = this.state.told.includes(term.topic); return { value: told, holds: told === term.told }; }
     if ('block' in term) {

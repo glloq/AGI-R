@@ -810,7 +810,7 @@ export class World {
       },
       // Z-10: « ZIA répond » in a dialogue shares her mood with her messages.
       ziaMood: () => this.zia.state.mood,
-      ziaAffection: () => this.zia.affection,
+      ziaAffection: () => this.zia.affection, ziaHeard: (id: string) => this.zia.heard(id),
       history: () => this.history,
       stat: (id: StatId) => this.stats.value(id),
       setZiaMood: mood => { this.zia.state.mood = mood; this.changes++; },
@@ -853,7 +853,7 @@ export class World {
       zia: (step: Extract<Step, { do: 'zia' }>) => { this.zia.post(step, this.time, this.player); this.changes++; },
       ziaNetwork: (value: ZiaNetwork | 'rooms') => { this.zia.setNetwork(value); this.changes++; },
       ziaMood: () => this.zia.state.mood,
-      ziaAffection: () => this.zia.affection,
+      ziaAffection: () => this.zia.affection, ziaHeard: (id: string) => this.zia.heard(id),
       history: () => this.history,
       stat: (id: StatId) => this.stats.value(id),
       say: (text: string, seconds: number, style?: 'title' | 'note') => {
@@ -1354,7 +1354,7 @@ export class World {
 
   /** ZA-3: the player writes to ZIA; her keywords answer, and may send a message to the logic. */
   private typeZia(text: string) {
-    const message = this.zia.type(text, this.time, this.player, this.room.ziaKeywords);
+    const message = this.zia.type(text, this.time, this.player, this.room.ziaKeywords, this.reactions?.reader);
     if (message === undefined) return false;
     this.stats.add('zia-answers');
     if (message) {

@@ -116,6 +116,11 @@ test('échanges de ZIA (ZA-1, ZA-2) : un échange créé, sa phrase, une questio
   await expect(dock.locator('[data-zia-exchange]')).toHaveCount(3);
   await thread.locator('[data-zia-follow]').first().click();
   await expect(thread.locator('[data-zia-text]')).toHaveValue('Parfait !');
+  // ZA-5: the arrows go through the list of exchanges.
+  await dock.locator('[data-zia-exchange][aria-current="true"]').focus();
+  await page.keyboard.press('ArrowUp');
+  await expect(thread.locator('[data-zia-text]').first()).toHaveValue('Salut, petit robot.');
+  await expect(dock.locator('[data-zia-exchange][aria-current="true"]')).toBeFocused();
   // A template in one click opens as an exchange.
   await dock.locator('[data-term-tab="templates"]').click();
   await dock.locator('[data-zia-template="sulk"]').click();
@@ -135,11 +140,23 @@ test('mots-clés de ZIA (ZA-3) : les courants en un clic, une phrase essayée', 
   const dock = page.locator('[data-term-dock]');
   await dock.locator('[data-term-tab="keywords"]').click();
   await dock.locator('[data-zia-common-keywords]').click();
-  await expect(dock.locator('[data-zia-keyword]')).toHaveCount(8);
+  await expect(dock.locator('[data-zia-keyword]')).toHaveCount(21);
   await dock.locator('[data-zia-keyword-try]').fill('Merci ZIA');
-  await expect(dock.locator('[data-zia-keyword-result]')).toContainText('Avec plaisir');
+  await expect(dock.locator('[data-zia-keyword-result]')).toContainText('mot-clé « merci »');
+  // ZA-6: a conversation as the player: insults escalate (one answer each, in turn).
+  for (const text of ['nul', 'idiot', 'crétin']) {
+    await dock.locator('[data-zia-keyword-try]').fill(text);
+    await dock.locator('[data-zia-keyword-try]').press('Enter');
+  }
+  await expect(dock.locator('[data-zia-keyword-log]')).toContainText('Encore une et je boude.');
+  await expect(dock.locator('.zia-trial-state')).toContainText('Affection 20');
   await dock.locator('[data-zia-keyword-try]').fill('rien à voir');
   await expect(dock.locator('[data-zia-keyword-result]')).toContainText('aucun mot-clé');
+  // A code in one click: the exact words, and a message to the logic.
+  await dock.locator('[data-zia-add-code]').click();
+  await expect(dock.locator('[data-zia-keyword-match="code"]')).toHaveValue('code');
+  await dock.locator('[data-zia-keyword-try]').fill('1234');
+  await expect(dock.locator('[data-zia-keyword-result]')).toContainText('code-accepte');
 });
 
 test('humeurs et affection (ZA-4) : ses visages, une bulle qui fait monter l’affection, le résumé la montre', async ({ page }) => {
