@@ -248,6 +248,7 @@ export function stepText(room: ReactionRoom, step: Step): string {
     case 'camera-back': return 'Rendre la vue au joueur';
     case 'robot': return robotText(room, step.action);
     case 'zia': return ziaStepText(room, step);
+    case 'scores': return step.board === undefined ? 'Afficher les scores sur chaque tableau' : `Afficher les scores sur ${entityName(room, step.board)}`;
     case 'zia-network': return step.value === 'rooms' ? 'Rendre à chaque pièce son réseau de ZIA' : `Mettre le réseau de ZIA ${ZIA_NETWORK_WORDS[step.value as ZiaNetwork]} partout`;
   }
 }
@@ -445,6 +446,7 @@ export function stepFamily(step: Step): StepFamily {
     case 'say': return 'say';
     case 'send': return 'send';
     case 'terminal': case 'zia': case 'zia-network': return 'terminal';
+    case 'scores': return 'say';
     default: return 'control';
   }
 }

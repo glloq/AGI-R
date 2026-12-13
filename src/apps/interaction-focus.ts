@@ -1,5 +1,6 @@
 import type { Entity } from '../content/room';
 import { affordanceKey, reading } from '../runtime/affordance';
+import { DEFAULT_SCORE_TITLE } from '../runtime/zia-screen';
 import type { World } from '../runtime/world';
 import type { WorldAction } from '../runtime/world-snapshot';
 import type { Panel, PanelContext } from './focus-panels';
@@ -67,6 +68,19 @@ export function mountInteractionFocus(host: HTMLElement, canvas: HTMLCanvasEleme
     const affordance = world.affordance(entity.id);
     const text = reading(entity);
     if (!affordance) return;
+    // Lot Z-13 (greg's answer 660): a lit score board opens in large, readable.
+    const rows = entity.screen?.show === 'scores' ? world.scoreBoardRows(entity) : undefined;
+    if (rows) {
+      pending = entity.id;
+      const { openScoreBoard } = await import('./score-board-window');
+      if (pending !== entity.id) return;
+      pending = undefined;
+      const window = openScoreBoard(host, entity.screen?.scores?.title ?? DEFAULT_SCORE_TITLE, rows, () => { if (current?.dialog === window.dialog) close(); });
+      current = { entity, dialog: window.dialog, key: affordanceKey(affordance), held: false, panel: { element: window.dialog, update: () => undefined, focus: window.focus } };
+      canvas.dataset.focusPanel = entity.id;
+      options.opened();
+      return;
+    }
     if (affordance.kind === 'direct' && !text) {
       options.direct(entity);
       return;

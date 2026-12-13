@@ -13,7 +13,7 @@ const BLINK_SECONDS = 0.15;
 
 /** What the console screen shows: a pure function of world state and time, never of the view. */
 export interface ScreenView {
-  readonly mode: 'off' | 'boot' | 'face' | 'disk' | 'image';
+  readonly mode: 'off' | 'boot' | 'face' | 'disk' | 'image' | 'scores';
   readonly face?: FaceId;
   /** Image mode: the picture of the floppy, in its original colours or phosphor green. */
   readonly image?: string;
@@ -26,6 +26,8 @@ export interface ScreenView {
   readonly spontaneous?: { readonly gestures: readonly GestureId[]; readonly every: number; readonly after: number };
   /** Z-2 (docs/72): where the eyes look, x and y from -1 to 1 (ZIA following the robot). */
   readonly gaze?: readonly [number, number];
+  /** Lot Z-13: the rows of a score board, [label, value]. */
+  readonly rows?: readonly (readonly [string, string])[];
 }
 
 /** A face the room did not declare is never drawn: the console falls back to its idle face. */
@@ -83,7 +85,7 @@ export function consoleScreen(config: AiConsole, state: Readonly<ConsoleState>, 
 
 /** Stable key of a screen view: the canvas is redrawn only when it changes. */
 export function screenKey(view: ScreenView) {
-  return `${view.mode}|${view.face ?? ''}|${view.title ?? ''}|${view.text ?? ''}|${view.image ?? ''}|${view.colour ? 1 : 0}|${view.gesture ? `${view.gesture.id}@${view.gesture.at}` : ''}|${view.gaze ? view.gaze.join(',') : ''}`;
+  return `${view.mode}|${view.face ?? ''}|${view.title ?? ''}|${view.text ?? ''}|${view.image ?? ''}|${view.colour ? 1 : 0}|${view.gesture ? `${view.gesture.id}@${view.gesture.at}` : ''}|${view.gaze ? view.gaze.join(',') : ''}|${view.rows ? view.rows.map(row => row.join('=')).join(';') : ''}`;
 }
 
 /** The floppy currently in a console, with its content. */
