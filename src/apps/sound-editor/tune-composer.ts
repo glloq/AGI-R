@@ -5,23 +5,33 @@ import { digitName, TUNE_BEATS, TUNE_HARMONY_LABELS, TUNE_INSTRUMENT_LABELS, TUN
 /** The tune of a speaker as the composer edits it: its digits and how they sound. */
 export interface TuneDraft { readonly tones: string; readonly tune?: Tune | undefined }
 
-const BEAT_LABELS: Record<number, string> = { 0.5: '½', 1: '1', 1.5: '1½', 2: '2' };
+const BEAT_LABELS: Record<number, string> = { 0.5: '½', 1: '1', 1.5: '1½', 2: '2', 2.5: '2½', 3: '3', 3.5: '3½', 4: '4' };
+/** A silence's lengths in turn; 0 takes it away. */
+const REST_STEPS = [0.5, 1, 2, 0] as const;
 
 /**
  * New digits with the lengths of the notes kept in step (SO-M2): a note added lasts one beat, a
  * note removed takes its length away. A setting left with nothing but defaults is dropped.
  */
 export function withTones(draft: TuneDraft, tones: string): TuneDraft {
-  const beats = draft.tune?.beats;
-  if (!beats) return { ...draft, tones };
-  const kept = [...tones].map((_, k) => beats[k] ?? 1);
-  return { tones, tune: tidy({ ...draft.tune, beats: kept }) };
+  const { beats, rests } = draft.tune ?? {};
+  if (!beats && !rests) return { ...draft, tones };
+  return {
+    tones,
+    tune: tidy({
+      ...draft.tune,
+      ...(beats ? { beats: [...tones].map((_, k) => beats[k] ?? 1) } : {}),
+      // A silence stays only behind a note that stays, and never behind the last one added.
+      ...(rests ? { rests: [...tones].map((_, k) => k < draft.tones.length ? rests[k] ?? 0 : 0) } : {}),
+    }),
+  };
 }
 
 /** Drops the fields equal to their default, and the whole setting when nothing is left. */
 export function tidy(tune: Tune): Tune | undefined {
   const next: Record<string, unknown> = { ...tune };
   if (!tune.beats?.some(beat => beat !== 1)) delete next.beats;
+  if (!tune.rests?.some(rest => rest > 0)) delete next.rests;
   if (tune.key === 0) delete next.key;
   if (tune.tempo === DEFAULT_TEMPO) delete next.tempo;
   if (!tune.echo) delete next.echo;
@@ -45,6 +55,11 @@ export function tuneComposer(
 ) {
   const tune = draft.tune ?? {};
   const set = (patch: Partial<Tune>) => change({ tones: draft.tones, tune: tidy({ ...tune, ...patch }) });
+  const setRest = (index: number, beats: number) => {
+    const rests = [...draft.tones].map((_, k) => tune.rests?.[k] ?? 0);
+    rests[index] = beats;
+    set({ rests });
+  };
   const box = el('div', { className: 'tune-composer' });
   box.dataset.tuneComposer = '';
 
@@ -85,13 +100,25 @@ export function tuneComposer(
       set({ beats });
     };
     notes.append(note);
+    const rest = tune.rests?.[index] ?? 0;
+    if (rest > 0) {
+      const silence = keyed(el('button', { type: 'button', title: 'Silence : changer sa durée (après 2 temps, il disparaît)' },
+        el('b', {}, '𝄽'), el('small', {}, BEAT_LABELS[rest] ?? String(rest))), `tune-rest-${index}`);
+      silence.dataset.tuneRest = String(index);
+      silence.style.flexGrow = String(rest);
+      silence.onclick = () => setRest(index, REST_STEPS[(REST_STEPS.indexOf(rest as (typeof REST_STEPS)[number]) + 1) % REST_STEPS.length]!);
+      notes.append(silence);
+    }
   });
   if (!draft.tones) notes.append(el('span', { className: 'hint' }, 'Aucune note : cliquez le clavier.'));
+  const pause = keyed(el('button', { type: 'button', title: 'Ajouter un silence après la dernière note' }, '𝄽'), 'tune-pause');
+  pause.disabled = !draft.tones;
+  pause.onclick = () => setRest(draft.tones.length - 1, Math.min(4, (tune.rests?.[draft.tones.length - 1] ?? 0) + 0.5));
   const erase = keyed(el('button', { type: 'button', title: 'Retirer la dernière note' }, '⌫'), 'tune-erase');
   erase.disabled = !draft.tones;
   erase.onclick = () => change(withTones(draft, draft.tones.slice(0, -1)));
 
-  const digits = keyed(el('input', { value: draft.tones, pattern: '[0-9]{0,12}', maxLength: 12, inputMode: 'numeric' }), 'tones');
+  const digits = keyed(el('input', { value: draft.tones, pattern: `[0-9]{0,${MAX_TUNE_NOTES}}`, maxLength: MAX_TUNE_NOTES, inputMode: 'numeric' }), 'tones');
   digits.onchange = () => {
     if (digits.reportValidity()) change(withTones(draft, digits.value));
   };
@@ -116,9 +143,21 @@ export function tuneComposer(
   const tempo = number('tune-tempo', 40, 240, 5, tune.tempo ?? DEFAULT_TEMPO, value => set({ tempo: value }), 'range');
   const echo = number('tune-echo', 0, 0.8, 0.05, tune.echo ?? 0, value => set({ echo: value }), 'range');
 
+  // Typed on the computer's keyboard while the composer has the focus: a digit plays and adds its
+  // note, Backspace takes the last one away (the digits field keeps its own typing).
+  box.addEventListener('keydown', event => {
+    if (event.target === digits || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (/^[0-9]$/.test(event.key) && draft.tones.length < MAX_TUNE_NOTES) {
+      event.preventDefault();
+      keys.querySelector<HTMLButtonElement>(`[data-tune-key="${event.key}"]`)?.click();
+    } else if (event.key === 'Backspace' && draft.tones) {
+      event.preventDefault();
+      erase.click();
+    }
+  });
   box.append(
     field('Modèle', preset),
-    el('div', { className: 'tune-row' }, notes, erase),
+    el('div', { className: 'tune-row' }, notes, pause, erase),
     keys,
     field('Chiffres (code des claviers)', digits),
     field('Instrument', instrument), field('Gamme', scale),

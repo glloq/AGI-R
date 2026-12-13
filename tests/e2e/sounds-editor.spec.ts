@@ -650,3 +650,61 @@ test('Sons : le compositeur de mélodie, modèles, clavier, durées et instrumen
   await expect(composer.getByLabel('Instrument')).toHaveValue('flute');
   await expect(composer.getByLabel('Gamme')).toHaveValue('pentatonique');
 });
+
+test('Sons : silences dans la mélodie et notes tapées au clavier de l’ordinateur (SO-M4)', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./studio/?page=studio&scene=complexe&atelier=sons');
+  const dock = page.getByRole('region', { name: 'Sons' });
+  await expect(dock).toBeVisible({ timeout: 25_000 });
+  await dock.locator('.sound-pins button[aria-label="Jingle d’accueil"]').click();
+  const composer = page.locator('[data-panel="right"] [data-tune-composer]');
+  const notes = composer.locator('[data-tune-note]');
+  const digits = composer.getByLabel('Chiffres (code des claviers)');
+  await expect(notes).toHaveCount(4);
+  // The focus on the composer, digits typed on the keyboard play and add their notes.
+  await composer.locator('[data-tune-key="0"]').focus();
+  await page.keyboard.press('2');
+  await page.keyboard.press('5');
+  await expect(digits).toHaveValue('424725');
+  await page.keyboard.press('Backspace');
+  await expect(digits).toHaveValue('42472');
+  // A silence after the last note, then a note after it: the silence stays between them.
+  await composer.getByRole('button', { name: '𝄽', exact: true }).click();
+  await expect(composer.locator('[data-tune-rest="4"]')).toContainText('½');
+  await composer.locator('[data-tune-key="7"]').click();
+  await expect(digits).toHaveValue('424727');
+  await expect(composer.locator('[data-tune-rest]')).toHaveCount(1);
+  // A click on the silence lengthens it, after two beats it goes away.
+  const rest = composer.locator('[data-tune-rest="4"]');
+  await rest.click();
+  await expect(rest).toContainText('1');
+  await rest.click();
+  await expect(rest).toContainText('2');
+  await rest.click();
+  await expect(composer.locator('[data-tune-rest]')).toHaveCount(0);
+});
+
+test('Sons : une musique d’ambiance de 24 notes, rangée sur plusieurs lignes (SO-M5)', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./studio/?page=studio&scene=complexe&atelier=sons');
+  const dock = page.getByRole('region', { name: 'Sons' });
+  await expect(dock).toBeVisible({ timeout: 25_000 });
+  await dock.locator('.sound-pins button[aria-label="Jingle d’accueil"]').click();
+  const composer = page.locator('[data-panel="right"] [data-tune-composer]');
+  await composer.getByLabel('Modèle').selectOption({ label: 'Boîte à musique (ambiance)' });
+  const notes = composer.locator('[data-tune-note]');
+  await expect(notes).toHaveCount(24);
+  await expect(composer.getByLabel('Chiffres (code des claviers)')).toHaveValue('245754201242101245787545');
+  // Every note stays readable inside the panel: the row wraps instead of squeezing them.
+  const row = await composer.locator('.tune-notes').boundingBox();
+  const first = await notes.first().boundingBox();
+  const last = await notes.last().boundingBox();
+  expect(first!.width).toBeGreaterThanOrEqual(26);
+  expect(last!.y).toBeGreaterThan(first!.y);
+  expect(last!.x + last!.width).toBeLessThanOrEqual(row!.x + row!.width + 1);
+  // Up to 32 notes: the keyboard stops there.
+  await composer.locator('[data-tune-key="0"]').focus();
+  for (let k = 0; k < 9; k++) await page.keyboard.press('3');
+  await expect(notes).toHaveCount(32);
+  await expect(composer.locator('[data-tune-key="0"]')).toBeDisabled();
+});

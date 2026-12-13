@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { SoundPlayer } from '../src/audio/sound-player';
+import { SoundPlayer, VIBRATO_CENTS, VIBRATO_HZ } from '../src/audio/sound-player';
 import { createClosedRoom } from '../src/content/room-builder';
 import type { Entity } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
@@ -21,7 +21,10 @@ class Node {
   frequency = new Param();
   gain = new Param();
   delayTime = new Param();
+  detune = new Param();
   readonly starts: number[] = [];
+  readonly listeners: string[] = [];
+  addEventListener(type: string) { this.listeners.push(type); }
   readonly targets: Node[] = [];
   connect(node: Node) { this.targets.push(node); return node; }
   disconnect() {}
@@ -109,7 +112,7 @@ it('schéma : un réglage facultatif, borné, accepté sur un haut-parleur ; les
   expect(roomSchema.safeParse(speaker({ echo: 1 })).success).toBe(false);
   for (const preset of TUNE_PRESETS) {
     expect(tuneSchema.safeParse(preset.tune).success).toBe(true);
-    expect(preset.tones).toMatch(/^[0-9]{1,12}$/);
+    expect(preset.tones).toMatch(/^[0-9]{1,32}$/);
     expect(preset.tune.beats?.length ?? preset.tones.length).toBe(preset.tones.length);
   }
 });
@@ -122,4 +125,86 @@ it('compositeur : les durées suivent les notes ajoutées ou retirées, un régl
   expect(withTones({ tones: '1' }, '12')).toEqual({ tones: '12' });
   expect(tidy({ instrument: 'bip', scale: 'majeur', key: 0, tempo: 150, echo: 0, harmony: 'aucune', beats: [1, 1] })).toBeUndefined();
   expect(tidy({ instrument: 'flute', tempo: 150 })).toEqual({ instrument: 'flute' });
+});
+
+it('silences (SO-M4) : un silence après une note décale la suivante et allonge l’annonce ; le compositeur les garde alignés', () => {
+  const tune = { tempo: 120, rests: [1, 0] };
+  expect(tuneNotes('135', tune).map(note => note.at)).toEqual([0, 1, 1.5]);
+  expect(tuneSeconds('135', tune)).toBeCloseTo(2);
+  expect(tuneSchema.safeParse({ rests: [0.5, 5] }).success).toBe(false);
+  const draft = { tones: '13', tune: { rests: [0, 2] } };
+  // The silence after the last note stays when a note is added after it, and goes with its note.
+  expect(withTones(draft, '135').tune?.rests).toEqual([0, 2, 0]);
+  expect(withTones(draft, '1').tune).toBeUndefined();
+});
+
+it('mélodie longue (SO-M5) : seules les notes des secondes à venir tiennent des oscillateurs, la suite est programmée au fil de l’eau', () => {
+  vi.useFakeTimers();
+  try {
+    const { oscillators } = audio();
+    const player = new SoundPlayer(() => true);
+    // 32 notes of one beat at 60 a minute: 32 s, the marimba's two partials each.
+    player.tune('0123456789'.repeat(3) + '01', 1, false, { instrument: 'marimba', tempo: 60 }, 0);
+    // Notes at 0, 1 and 2 s: the next 2.5 s.
+    expect(oscillators).toHaveLength(3 * 2);
+    vi.advanceTimersByTime(1250);
+    // The fake context's clock does not move: no note more is due yet.
+    expect(oscillators).toHaveLength(3 * 2);
+    player.stop();
+    vi.advanceTimersByTime(60_000);
+    expect(oscillators).toHaveLength(3 * 2);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('mélodie longue (SO-M5) : quand le temps avance, la suite arrive, jusqu’à la dernière note', () => {
+  vi.useFakeTimers();
+  try {
+    const { oscillators, context } = audioClock();
+    const player = new SoundPlayer(() => true);
+    player.tune('0123456789'.repeat(3) + '01', 1, false, { instrument: 'marimba', tempo: 60 }, 0);
+    for (let t = 0; t < 40; t++) {
+      context.time += 1.25;
+      vi.advanceTimersByTime(1250);
+    }
+    expect(oscillators).toHaveLength(32 * 2);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+/** The fake context of `audio()` with a clock the test moves. */
+function audioClock() {
+  const oscillators: Node[] = [];
+  const context = { time: 0 };
+  vi.stubGlobal('AudioContext', class {
+    get currentTime() { return context.time; }
+    state = 'running';
+    destination = new Node();
+    createGain = () => new Node();
+    createBiquadFilter = () => new Node();
+    createDelay = () => new Node();
+    createOscillator = () => { const node = new Node(); oscillators.push(node); return node; };
+    close = async () => {};
+  });
+  return { oscillators, context };
+}
+
+it('vibrato (SO-M6) : la flûte ondule par un seul oscillateur lent partagé, relié au désaccord de chaque note', () => {
+  const { oscillators } = audio();
+  const player = new SoundPlayer(() => true);
+  player.tune('135', 1, false, { instrument: 'flute' });
+  player.tune('2', 1, false, { instrument: 'flute' });
+  // Two partials a note, four notes, and one slow oscillator for the vibrato.
+  expect(oscillators).toHaveLength(4 * 2 + 1);
+  const lfo = oscillators.find(oscillator => oscillator.frequency.value === VIBRATO_HZ)!;
+  expect(lfo).toBeDefined();
+  const depth = lfo.targets[0]!;
+  expect(depth.gain.value).toBe(VIBRATO_CENTS);
+  expect(depth.targets).toHaveLength(8);
+  expect(oscillators.filter(oscillator => oscillator.listeners.includes('ended'))).toHaveLength(8);
+  // The marimba does not sway.
+  player.tune('1', 1, false, { instrument: 'marimba' });
+  expect(depth.targets).toHaveLength(8);
 });

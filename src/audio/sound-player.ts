@@ -12,6 +12,13 @@ export const EFFECT_VOICES = 32;
 export const ANNOUNCEMENT_VOICES = 12;
 /** Oscillators of one tune at most (SO-M1): 12 notes, their partials and accompaniment. */
 export const TUNE_VOICES = 48;
+/** Vibrato of the flute and the soft voice (SO-M6): 5,5 swings a second, ±12 cents. */
+export const VIBRATO_HZ = 5.5;
+export const VIBRATO_CENTS = 12;
+/** How far ahead the notes of a tune are scheduled (s, SO-M5). */
+export const TUNE_LOOKAHEAD = 2.5;
+/** A tune of 12 notes at most (the length before SO-M5) is scheduled at once, as before. */
+const SHORT_TUNE = 12;
 
 /** The echo of the tunes (SO-M1): a delay looped through a feedback gain, one per output. */
 interface Echo { readonly delay: DelayNode; readonly feedback: GainNode; readonly send: GainNode }
@@ -69,6 +76,10 @@ export class SoundPlayer {
   private master: GainNode | undefined;
   private muffle: BiquadFilterNode | undefined;
   private readonly echoes = new Map<AudioNode, Echo>();
+  private sway: GainNode | undefined;
+  private swayLfo: OscillatorNode | undefined;
+  /** The pending steps of the long tunes being played (SO-M5). */
+  private readonly tuneTimers = new Set<ReturnType<typeof setTimeout>>();
   private noiseSample: AudioBuffer | undefined;
   private readonly effects = new Set<Voice>();
   private readonly announcements = new Set<Voice>();
@@ -189,8 +200,6 @@ export class SoundPlayer {
     const instrument = tune?.instrument ?? 'bip';
     const partials = INSTRUMENTS[instrument];
     const thirds = tune?.harmony === 'tierces';
-    const perNote = partials.length * (thirds ? 2 : 1);
-    this.makeRoom(this.announcements, TUNE_VOICES - notes.length * perNote - 1);
     const echo = tune?.echo ? this.echo(context, out, start, tune.echo, 60 / (tune.tempo ?? 150)) : undefined;
     const play = (hz: number, at: number, slot: number, level: number) => {
       for (const partial of partials) {
@@ -198,14 +207,28 @@ export class SoundPlayer {
         this.tone(context, start + at, {
           from: hz * partial.ratio, to: hz * partial.ratio, seconds, wave: partial.wave,
           gain: partial.gain * level, attack: Math.min(partial.attack, seconds / 3), decay: partial.decay,
-        }, volume, this.announcements, out, echo);
+        }, volume, this.announcements, out, echo, partial.vibrato ? this.vibrato(context) : undefined);
       }
     };
-    for (const note of notes) {
-      play(note.hz, note.at, note.seconds, 1);
-      // A third below in the scale: two degrees down, softer.
-      if (thirds) play(digitHz(note.digit - 2, tune?.scale, tune?.key), note.at, note.seconds, 0.5);
-    }
+    // A long tune (SO-M5) is scheduled a little ahead at a time: only the notes of the next
+    // seconds hold oscillators, whatever its length. A short one is scheduled at once, as before.
+    let next = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const schedule = () => {
+      const horizon = notes.length <= SHORT_TUNE ? Infinity : context.currentTime - start + TUNE_LOOKAHEAD;
+      const due: typeof notes = [];
+      while (next < notes.length && notes[next]!.at < horizon) due.push(notes[next++]!);
+      this.makeRoom(this.announcements, TUNE_VOICES - due.length * partials.length * (thirds ? 2 : 1) - 1);
+      for (const note of due) {
+        play(note.hz, note.at, note.seconds, 1);
+        // A third below in the scale: two degrees down, softer.
+        if (thirds) play(digitHz(note.digit - 2, tune?.scale, tune?.key), note.at, note.seconds, 0.5);
+      }
+      if (timer !== undefined) this.tuneTimers.delete(timer);
+      timer = next < notes.length ? setTimeout(schedule, TUNE_LOOKAHEAD * 500) : undefined;
+      if (timer !== undefined) this.tuneTimers.add(timer);
+    };
+    schedule();
     const last = notes.at(-1);
     if (tune?.harmony === 'basse' && last) {
       // The tonic an octave below, held under the whole tune.
@@ -253,7 +276,24 @@ export class SoundPlayer {
     source.onended = release;
   }
 
-  private tone(context: AudioContext, start: number, tone: ToneLayer, volume: number, voices: Set<Voice>, out: AudioNode, echo?: AudioNode) {
+  /**
+   * The vibrato of the tunes (SO-M6): one slow oscillator for the whole player, its swing in cents
+   * fed to the detune of every note that sways: two nodes once, none per note.
+   */
+  private vibrato(context: AudioContext) {
+    if (this.sway) return this.sway;
+    const lfo = context.createOscillator();
+    lfo.frequency.value = VIBRATO_HZ;
+    const depth = context.createGain();
+    depth.gain.value = VIBRATO_CENTS;
+    lfo.connect(depth);
+    lfo.start();
+    this.sway = depth;
+    this.swayLfo = lfo;
+    return depth;
+  }
+
+  private tone(context: AudioContext, start: number, tone: ToneLayer, volume: number, voices: Set<Voice>, out: AudioNode, echo?: AudioNode, sway?: AudioNode) {
     const oscillator = context.createOscillator();
     const gain = context.createGain();
     oscillator.type = tone.wave;
@@ -262,6 +302,12 @@ export class SoundPlayer {
     envelope(gain.gain, start, tone.seconds, tone.gain * volume, tone.attack ?? 0.008, tone.decay ?? 'exp');
     oscillator.connect(gain).connect(out);
     if (echo) gain.connect(echo);
+    if (sway) {
+      sway.connect(oscillator.detune);
+      // Unhooked when the note ends, so the shared vibrato keeps no dead note.
+      const release = () => sway.disconnect(oscillator.detune);
+      oscillator.addEventListener('ended', release, { once: true });
+    }
     oscillator.start(start);
     oscillator.stop(start + tone.seconds + 0.02);
     this.track(voices, oscillator, gain);
@@ -356,7 +402,14 @@ export class SoundPlayer {
     for (const node of [voice.source, voice.filter, voice.pulse, voice.pulser, voice.depth, voice.out]) node.disconnect();
   }
 
+  /** Stops scheduling the rest of the long tunes (their notes already scheduled ring out). */
+  private cancelTunes() {
+    for (const timer of this.tuneTimers) clearTimeout(timer);
+    this.tuneTimers.clear();
+  }
+
   stop() {
+    this.cancelTunes();
     this.stopRolling();
     this.makeRoom(this.effects, 0);
     this.makeRoom(this.announcements, 0);
@@ -370,6 +423,11 @@ export class SoundPlayer {
     this.muffle = undefined;
     for (const echo of this.echoes.values()) for (const node of [echo.delay, echo.feedback, echo.send]) node.disconnect();
     this.echoes.clear();
+    try { this.swayLfo?.stop(); } catch { /* already stopped */ }
+    this.swayLfo?.disconnect();
+    this.sway?.disconnect();
+    this.swayLfo = undefined;
+    this.sway = undefined;
     this.master?.disconnect();
     void this.context?.close().catch(() => undefined);
     this.context = undefined;
