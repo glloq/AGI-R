@@ -310,3 +310,29 @@
 .machine-phases { display: grid; gap: 0.4rem; }
 .machine-phase { display: grid; grid-template-columns: 9rem auto auto; align-items: center; gap: 0.5rem; }
 .machine-phase canvas { width: 220px; height: 48px; border-radius: 4px; }
+
+/* Compositeur sur ligne de temps (greg, 2026-12-13) */
+.sound-recipe:has(.timeline-form) { max-width: 96vw; width: min(72rem, 96vw); }
+.timeline-form { display: grid; gap: 0.6rem; }
+.timeline { --timeline-settings: 19rem; position: relative; display: grid; gap: 4px; padding: 6px; border-radius: 6px; background: #0f1a22; }
+.timeline-top, .timeline-lane { display: grid; grid-template-columns: var(--timeline-settings) 1fr; align-items: center; gap: 0; }
+.timeline-top > span { font-size: 0.8rem; opacity: 0.7; }
+.timeline-ruler, .timeline-strip { position: relative; height: 34px; }
+.timeline-lane { padding: 3px 0; border-top: 1px solid #1d2f3c; }
+.timeline-ruler { height: 18px; border-bottom: 1px solid #2d4454; }
+.timeline-tick { position: absolute; bottom: 0; height: 5px; border-left: 1px solid #2d4454; font-size: 0.7rem; }
+.timeline-second { height: 18px; padding-left: 3px; color: #9fb7c6; }
+.sound-recipe .timeline-settings { display: grid; grid-template-columns: auto auto auto auto; gap: 2px 6px; align-items: center; padding-right: 8px; font-size: 0.75rem; }
+.sound-recipe .timeline-settings label { display: grid; gap: 0; }
+.timeline-settings select { grid-column: 1 / -1; min-width: 0; }
+.timeline-settings button { align-self: end; }
+.timeline-settings input[type='number'] { width: 3.4rem; }
+.timeline-settings button { padding: 2px 6px; }
+.timeline-strip { background-color: #14232e; border-radius: 4px; }
+.timeline-block { position: absolute; top: 3px; bottom: 3px; border-radius: 4px; background: #3fb68b; color: #06140e; font-size: 0.72rem; white-space: nowrap; overflow: hidden; padding: 0 4px; cursor: grab; touch-action: none; }
+.timeline-block:focus-visible { outline: 2px solid #ffd166; }
+.timeline-repeat { background: #2c7f62; cursor: default; }
+.timeline-repeat[data-timeline-block$=':1'] { cursor: ew-resize; }
+.timeline-head { position: absolute; top: 0; bottom: 0; width: 2px; background: #ffd166; pointer-events: none; }
+.timeline-total { font-size: 0.85rem; opacity: 0.85; }
+.timeline-actions { display: flex; gap: 8px; align-items: center; }

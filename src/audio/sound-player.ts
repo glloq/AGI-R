@@ -434,8 +434,9 @@ export class SoundPlayer {
       if (depth > 3) return 0;
       let sum = 0;
       for (const part of variant.parts) {
-        const inner = this.variants?.[part.ref];
-        if (inner) sum += this.voicesOf(inner, depth + 1);
+        const inner = isVariant(part.ref) ? this.variants?.[part.ref] : undefined;
+        const one = inner ? this.voicesOf(inner, depth + 1) : isVariant(part.ref) ? 0 : (this.settings?.[part.ref]?.layers ?? CUE_ASSETS[part.ref]).length;
+        sum += one * (part.repeat ?? 1);
       }
       return sum;
     }
@@ -457,8 +458,15 @@ export class SoundPlayer {
     if (variant.parts) {
       if (depth > 3) return;
       for (const part of variant.parts) {
-        const inner = this.variants?.[part.ref];
-        if (inner) this.component(context, inner, start + (part.delay ?? 0) / pace, level * (part.gain ?? 1), tone * (part.pitch ?? 1), pace, out, instance, depth + 1);
+        const inner = isVariant(part.ref) ? this.variants?.[part.ref] : undefined;
+        const cue = isVariant(part.ref) ? undefined : part.ref;
+        const settings = cue ? this.settings?.[cue] : undefined;
+        // A track of the timeline: played `repeat` times, `every` seconds apart.
+        for (let hit = 0; hit < (part.repeat ?? 1); hit++) {
+          const at = start + ((part.delay ?? 0) + hit * (part.every ?? 0.25)) / pace;
+          if (inner) this.component(context, inner, at, level * (part.gain ?? 1), tone * (part.pitch ?? 1), pace, out, instance, depth + 1);
+          else if (cue) this.layers(context, settings?.layers ?? CUE_ASSETS[cue], at, level * (part.gain ?? 1) * (settings?.gain ?? 1), tone * (part.pitch ?? 1) * (settings?.pitch ?? 1), pace * (settings?.speed ?? 1), out, instance);
+        }
       }
       return;
     }

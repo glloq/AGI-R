@@ -12,7 +12,7 @@ import { ziaKeywordsSchema } from './zia-keywords';
 import { statsSettingsSchema } from './play-stats';
 import { tuneSchema } from './tune';
 import { SOUND_LOOPS } from './sound-loops';
-import { MAX_SOUND_PARTS, soundBankIssues } from './sound-bank';
+import { MAX_PART_REPEAT, MAX_SOUND_PARTS, soundBankIssues } from './sound-bank';
 import { MAX_SOUND_FILE_CHARS, MAX_SOUND_FILES, SOUND_FILE_ID, SOUND_FILE_MIMES, SOUND_LICENSES, type SoundFileId } from './sound-files';
 import { capabilityIds, capabilitySourcesSchema, capabilityStartSchema, IDLE_DELAY } from './level-settings';
 import { robotModesSchema } from './robot-modes';
@@ -1123,7 +1123,8 @@ export const roomDocumentSchema = z.strictObject({
       sample: z.optional(soundFileId),
       seed: z.optional(z.int().check(z.minimum(0), z.maximum(0xffffffff))),
       parts: z.optional(list(z.strictObject({
-        ref: variantId, delay: z.optional(num(0, 4)), gain: z.optional(num(0, 1)), pitch: z.optional(num(0.25, 4)),
+        ref: z.union([variantId, z.enum(CUES)]), delay: z.optional(num(0, 4)), gain: z.optional(num(0, 1)), pitch: z.optional(num(0.25, 4)),
+        repeat: z.optional(z.int().check(z.minimum(1), z.maximum(MAX_PART_REPEAT))), every: z.optional(num(0.02, 2)),
       }), 1, MAX_SOUND_PARTS)),
       /** Priority of the sound (A2, 0 a clue … 5 a decoration); absent, its base cue's. */
       priority: z.optional(z.int().check(z.minimum(0), z.maximum(5))),

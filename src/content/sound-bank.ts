@@ -1,4 +1,4 @@
-import type { VariantId } from './sound-cues';
+import { CUES, type Cue, type VariantId } from './sound-cues';
 
 /**
  * The sound bank of a level (chantier audio v2, A2): its variants (`settings.soundLibrary`, ids
@@ -16,10 +16,21 @@ import type { VariantId } from './sound-cues';
 export type SoundComponentKind = 'synth' | 'zzfx' | 'sample' | 'composite';
 
 /** Parts of a composite at most, and composites inside composites. */
-export const MAX_SOUND_PARTS = 6;
+export const MAX_SOUND_PARTS = 8;
+/** Plays of a part (its repeats), and plays of a composite's parts in all, at most. */
+export const MAX_PART_REPEAT = 16;
+export const MAX_SOUND_HITS = 32;
 export const MAX_SOUND_DEPTH = 3;
 
-export interface SoundPart { readonly ref: VariantId; readonly delay?: number; readonly gain?: number; readonly pitch?: number }
+/**
+ * One track of a composite: a sound of the bank or of the engine (a cue), at its delay, loudness
+ * and pitch; `repeat` times in all (1 by default), `every` seconds apart (the timeline of the
+ * atelier's compositor, greg 2026-12-13).
+ */
+export interface SoundPart { readonly ref: VariantId | Cue; readonly delay?: number; readonly gain?: number; readonly pitch?: number; readonly repeat?: number; readonly every?: number }
+
+/** Whether a part names a sound of the engine rather than one of the bank. */
+export const isEngineCue = (ref: string): ref is Cue => (CUES as readonly string[]).includes(ref);
 
 /** What the bank reads of a variant (the room's schema says the rest). */
 export interface BankVariant {
@@ -66,8 +77,10 @@ export function soundBankIssues(library: Readonly<Partial<Record<VariantId, Bank
   };
   for (const [id, variant] of Object.entries(library ?? {}) as [VariantId, BankVariant | undefined][]) {
     for (const part of variant?.parts ?? []) {
-      if (!library?.[part.ref]) issues.push({ id, message: `${id} : composant introuvable ${part.ref}.` });
+      if (!isEngineCue(part.ref) && !library?.[part.ref]) issues.push({ id, message: `${id} : composant introuvable ${part.ref}.` });
     }
+    const hits = (variant?.parts ?? []).reduce((sum, part) => sum + (part.repeat ?? 1), 0);
+    if (hits > MAX_SOUND_HITS) issues.push({ id, message: `${id} : au plus ${MAX_SOUND_HITS} sons joués en tout (pistes et répétitions).` });
     const levels = measure(id);
     if (levels === Infinity) issues.push({ id, message: `${id} : un son composé ne peut pas se contenir lui-même.` });
     else if (levels > MAX_SOUND_DEPTH) issues.push({ id, message: `${id} : au plus ${MAX_SOUND_DEPTH} niveaux de sons composés.` });

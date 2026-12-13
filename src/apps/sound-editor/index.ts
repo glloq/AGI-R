@@ -15,6 +15,7 @@ import { groundReach, storeyReach } from './storey-reach';
 import { synthControls } from './synth-controls';
 import { zzfxDesigner } from './zzfx-designer';
 import { openMachineSounds } from './machine-sounds';
+import { openTimeline } from './timeline-composer';
 import { componentKind } from '../../content/sound-bank';
 import { openSoundImport, soundFileInput } from './audio-import/import-dialog';
 import { LICENSE_LABELS } from './audio-import/sources';
@@ -463,6 +464,11 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     recipe.showModal();
   }
 
+  /** A sound composed on the timeline (greg, 2026-12-13): tracks of sounds dragged in time. */
+  function composeSound(key: VariantId | undefined) {
+    openTimeline({ dialog: recipe, room: () => editor.document, commit: next => editor.commit(next), level: () => level.valueAsNumber / 100, labels }, key);
+  }
+
   const importInput = soundFileInput(file => {
     void openSoundImport({
       dialog: recipe, room: () => editor.document, commit: next => editor.commit(next),
@@ -516,6 +522,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     const variant = variantOf(key);
     if (variant?.zzfx && isVariant(key)) { editZzfx(key); return; }
     if (variant?.sample && isVariant(key)) { editSample(key); return; }
+    if (variant?.parts && isVariant(key)) { composeSound(key); return; }
     const cue = isVariant(key) ? variant?.base : key;
     if (!cue) return;
     const current = recipeOf(key) ?? { pitch: 1, gain: 1 };
@@ -687,7 +694,10 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     const importer = glyphButton('Importer un son', 'sound', () => importInput.click());
     importer.dataset.importSound = '';
     importer.title = 'Importer un fichier (WAV, MP3, FLAC, OGG, Opus…) : découpe, normalisation, fondus, encodage Opus, licence';
-    library.append(el('h3', {}, 'Création'), el('div', { className: 'sound-library-row' }, zzfx), el('div', { className: 'sound-library-row' }, importer), importInput);
+    const compose = glyphButton('Composer un son', 'sound', () => composeSound(undefined));
+    compose.dataset.newComposite = '';
+    compose.title = 'Assembler des sons du moteur, ZzFX ou importés sur une ligne de temps : un son unique ou une répétition';
+    library.append(el('h3', {}, 'Création'), el('div', { className: 'sound-library-row' }, compose), el('div', { className: 'sound-library-row' }, zzfx), el('div', { className: 'sound-library-row' }, importer), importInput);
   }
 
   const moveSpeaker = barButton('Déplacer', 'pivot', () => {
