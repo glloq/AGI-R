@@ -10,6 +10,8 @@ import { withSolidBodies } from '../tube-solid';
 import { board, content, cue, demoRoom, piece, say } from '../demos/demo-kit';
 import { createFormPiece, withFormChange } from '../forms';
 import { insertPrefab, prefabLibrary } from '../prefabs';
+import { turnedPrefab } from '../door-prefabs';
+import type { MiniGameWindow } from '../mini-games';
 import { withSuccessNote } from '../puzzle-rewards';
 
 /**
@@ -328,8 +330,29 @@ export function complexeRoom(): Room {
   // in front of R-01 as it leaves its capsule; each lights its green lamp once solved.
   const games = [['puzzle-sliding', 5.6], ['puzzle-lights', 6.5], ['puzzle-pipes', 7.4]].reduce(
     (level, [prefab, x]) => insertPrefab(level, prefab as string, [x as number, 0, 0.3], prefabLibrary[prefab as string]!), built);
-  const names: Record<string, string> = { 'puzzle-pipes-1-screen': 'Écran Tuyaux', 'puzzle-lights-1-screen': 'Écran Interrupteurs', 'puzzle-sliding-1-screen': 'Écran Taquin' };
-  const named = withSuccessNote({ ...games, entities: games.entities.map(entity => names[entity.id] ? { ...entity, label: names[entity.id]! } : entity) }, 'puzzle-sliding-1-screen', true);
+  // Lots MJ-1, MJ-2 (docs/86): the arcade row against the hall's south wall, easiest on the left
+  // (by the capsule), each in another type of window, to try every game and window in a minute.
+  const arcade: [string, string, MiniGameWindow | undefined][] = [
+    ['target', 'Cibles', undefined],
+    ['pairs', 'Paires', { frame: 'tablet', background: '#f4efe2', frameColor: '#2b2f33', accent: '#3a7bd5' }],
+    ['sequence', 'Séquence', { frame: 'plain', size: 'small' }],
+    ['dodge', 'Esquive', { frame: 'arcade', background: '#05070a', frameColor: '#301018', accent: '#ff5a4f' }],
+    ['paddle', 'Raquettes', { frame: 'arcade', size: 'large', background: '#05070a', frameColor: '#1a1030', accent: '#ff8800' }],
+    ['snake', 'Serpent', { frame: 'console', background: '#06140a', frameColor: '#1c2b34', accent: '#a6ff3a' }],
+    ['bricks', 'Briques', { frame: 'tablet', size: 'full', frameColor: '#20262b', accent: '#f2c94c' }],
+  ];
+  const placed = arcade.reduce((level, [game], index) => insertPrefab(level, `puzzle-${game}`, [1.05 + index * 0.95, 0, 6.65], turnedPrefab(prefabLibrary[`puzzle-${game}`]!)), games);
+  // No light per game (Complexe stays a light map, a lamp takes one wire): the screen turns green.
+  const lamps = new Set(arcade.map(([game]) => `puzzle-${game}-1-lamp`));
+  const arcadeRow = { ...placed, entities: placed.entities.filter(entity => !lamps.has(entity.id)), links: placed.links.filter(link => !lamps.has(link.to)) };
+  const names: Record<string, string> = { 'puzzle-pipes-1-screen': 'Écran Tuyaux', 'puzzle-lights-1-screen': 'Écran Interrupteurs', 'puzzle-sliding-1-screen': 'Écran Taquin',
+    ...Object.fromEntries(arcade.map(([game, label]) => [`puzzle-${game}-1-screen`, `Borne ${label}`])) };
+  const windows = Object.fromEntries(arcade.flatMap(([game, , window]) => window ? [[`puzzle-${game}-1-screen`, window]] : []));
+  const named = withSuccessNote({ ...arcadeRow, entities: arcadeRow.entities.map(entity => {
+    const window = windows[entity.id];
+    const labelled = names[entity.id] ? { ...entity, label: names[entity.id]! } : entity;
+    return window && labelled.mechanism?.type === 'terminal' && labelled.mechanism.grid ? { ...labelled, mechanism: { ...labelled.mechanism, grid: { ...labelled.mechanism.grid, window } } } : labelled;
+  }) }, 'puzzle-sliding-1-screen', true);
   // « Animer »: the alarm lamp of the red room (ambiances, docs/46 § 6.6).
   return roomSchema.parse(setAmbiance(named, 'plan-lamp-rouge-1', animationPresets.find(item => item.id === 'emergency')!, 'always'));
 }

@@ -1,0 +1,178 @@
+/*
+ * Lot MJ-2 (docs/86): the loop shared by the arcade mini-games. Each game is a pure state
+ * (`init`, `step`) and a drawing; this module reads the keys and the pointer, steps the game at
+ * most 30 times a second (docs/03: no extra frame), and draws the start, lost and won screens.
+ */
+import { MINI_GAMES, type MiniGameId } from '../../content/mini-games';
+import { canvasPoint, stageCanvas, type MiniGameContext, type MountMiniGame, type Palette } from './stage';
+
+export type Phase = 'ready' | 'play' | 'won' | 'lost';
+
+export interface ArcadeInput {
+  readonly left: boolean;
+  readonly right: boolean;
+  readonly up: boolean;
+  readonly down: boolean;
+  /** Keys pressed since the last step (lower case: ' ', '1', 'arrowleft'…). */
+  readonly pressed: ReadonlySet<string>;
+  /** The pointer over the canvas, in canvas units (mouse or finger). */
+  readonly pointer?: { readonly x: number; readonly y: number };
+  /** Clicks and taps since the last step. */
+  readonly taps: readonly { readonly x: number; readonly y: number }[];
+}
+
+export interface ArcadeState { phase: Phase }
+
+export interface ArcadeGame<S extends ArcadeState> {
+  readonly width: number;
+  readonly height: number;
+  /** `level` 0 (easy) … 3 (expert); the same seed always gives the same game. */
+  init(level: number, seed: number): S;
+  /** Advances `seconds` (at most 0.05); sets `phase` to won or lost. */
+  step(state: S, input: ArcadeInput, seconds: number): void;
+  draw(g: CanvasRenderingContext2D, state: S, palette: Palette): void;
+  /** The line at the bottom of the window. */
+  status(state: S): string;
+  /** Games played by clicks only start at the first click on the board (default: any key or click). */
+  readonly startsOnTap?: boolean;
+}
+
+export const NO_INPUT: ArcadeInput = { left: false, right: false, up: false, down: false, pressed: new Set(), taps: [] };
+
+const LEFT = new Set(['arrowleft', 'q', 'a']), RIGHT = new Set(['arrowright', 'd']);
+const UP = new Set(['arrowup', 'z', 'w']), DOWN = new Set(['arrowdown', 's']);
+
+/** Steps a state for `seconds` with the same input, in small steps (tests and the loop). */
+export function run<S extends ArcadeState>(game: ArcadeGame<S>, state: S, input: ArcadeInput | ((state: S) => ArcadeInput), seconds: number) {
+  for (let left = seconds; left > 1e-9 && state.phase === 'play'; left -= 0.05) game.step(state, typeof input === 'function' ? input(state) : input, Math.min(0.05, left));
+}
+
+/** The window's part of an arcade game: canvas, inputs, loop, overlays. */
+export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S>): MountMiniGame {
+  return (context: MiniGameContext) => {
+    const about = MINI_GAMES[id];
+    const level = Math.min(3, Math.max(0, context.settings.size - 3));
+    const canvas = stageCanvas(game.width, game.height, id);
+    canvas.setAttribute('aria-label', `Mini-jeu « ${about.label} » : ${about.rule.toLowerCase()}. ${about.hint}`);
+    const g = canvas.getContext('2d');
+    let state = game.init(level, context.settings.seed);
+    let won = context.solved;
+    const held = new Set<string>();
+    const pressed = new Set<string>();
+    let taps: { x: number; y: number }[] = [];
+    let pointer: { x: number; y: number } | undefined;
+    let frame = 0, last = 0;
+
+    const show = () => {
+      canvas.dataset.miniPhase = state.phase;
+      canvas.dataset.miniStatus = game.status(state);
+      context.status(state.phase === 'won' ? about.done : state.phase === 'lost' ? `Perdu. ${game.status(state)}` : game.status(state));
+      if (!g) return;
+      game.draw(g, state, context.palette);
+      if (state.phase === 'play') return;
+      // Start, lost and won screens over the board.
+      g.fillStyle = 'rgba(0, 0, 0, 0.55)';
+      g.fillRect(0, 0, game.width, game.height);
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      const lines = state.phase === 'ready' ? [about.label, about.rule, game.startsOnTap ? 'Clic pour commencer' : 'Clic ou Espace pour commencer']
+        : state.phase === 'lost' ? ['Perdu', game.status(state), 'Clic ou Espace pour rejouer'] : ['Réussi', about.done, context.solved ? 'Déjà réussi avant' : ''];
+      g.fillStyle = state.phase === 'won' ? context.palette.good : state.phase === 'lost' ? context.palette.bad : context.palette.accent;
+      g.font = 'bold 30px sans-serif';
+      g.fillText(lines[0]!, game.width / 2, game.height / 2 - 36);
+      g.fillStyle = '#e8eef1';
+      g.font = '15px sans-serif';
+      wrap(g, lines[1]!, game.width / 2, game.height / 2 + 4, game.width - 60);
+      g.font = '13px sans-serif';
+      g.fillText(lines[2]!, game.width / 2, game.height / 2 + 52);
+    };
+
+    const tick = (time: number) => {
+      frame = 0;
+      if (state.phase !== 'play') return;
+      // 30 frames a second at most: the 3D view behind keeps its own cadence.
+      const seconds = last ? Math.min(0.1, (time - last) / 1000) : 1 / 30;
+      if (seconds < 1 / 31) { frame = requestAnimationFrame(tick); return; }
+      last = time;
+      const input: ArcadeInput = { left: [...LEFT].some(key => held.has(key)), right: [...RIGHT].some(key => held.has(key)),
+        up: [...UP].some(key => held.has(key)), down: [...DOWN].some(key => held.has(key)), pressed: new Set(pressed), taps, ...(pointer ? { pointer } : {}) };
+      pressed.clear();
+      taps = [];
+      // Keys and taps count once, in the first small step.
+      let first = true;
+      for (let left = seconds; left > 1e-9 && state.phase === 'play'; left -= 0.05) {
+        game.step(state, first ? input : { ...input, pressed: new Set(), taps: [] }, Math.min(0.05, left));
+        first = false;
+      }
+      if ((state.phase as Phase) === 'won' && !won) { won = true; context.win(); }
+      show();
+      if (state.phase === 'play') frame = requestAnimationFrame(tick);
+    };
+    const start = () => {
+      if (state.phase === 'lost' || (state.phase === 'won')) state = game.init(level, context.settings.seed);
+      state.phase = 'play';
+      last = 0;
+      pressed.clear();
+      taps = [];
+      if (!frame) frame = requestAnimationFrame(tick);
+      show();
+    };
+
+    canvas.addEventListener('keydown', event => {
+      const key = event.key.toLowerCase();
+      if (key === 'escape' || key === 'tab' || event.ctrlKey || event.metaKey) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (state.phase !== 'play') {
+        if ((key === ' ' || key === 'enter') && !game.startsOnTap) start();
+        return;
+      }
+      held.add(key);
+      if (!event.repeat) pressed.add(key);
+    });
+    canvas.addEventListener('keyup', event => { held.delete(event.key.toLowerCase()); });
+    canvas.addEventListener('blur', () => held.clear());
+    canvas.addEventListener('pointermove', event => { pointer = canvasPoint(canvas, event); });
+    canvas.addEventListener('pointerdown', event => {
+      canvas.focus();
+      const point = canvasPoint(canvas, event);
+      pointer = point;
+      if (state.phase !== 'play') { start(); return; }
+      taps.push(point);
+    });
+    show();
+    return {
+      element: canvas,
+      focus: () => canvas.focus(),
+      restart: () => { state = game.init(level, context.settings.seed); show(); },
+      dispose: () => { cancelAnimationFrame(frame); frame = 0; },
+    };
+  };
+}
+
+/** Text on two lines at most, centred. */
+function wrap(g: CanvasRenderingContext2D, text: string, x: number, y: number, width: number) {
+  const words = text.split(' ');
+  let line = '';
+  const lines: string[] = [];
+  for (const word of words) {
+    const next = line ? `${line} ${word}` : word;
+    if (g.measureText(next).width > width && line) { lines.push(line); line = word; } else line = next;
+  }
+  lines.push(line);
+  lines.forEach((value, index) => g.fillText(value, x, y + (index - (lines.length - 1) / 2) * 20));
+}
+
+/** A circle filled. */
+export function disc(g: CanvasRenderingContext2D, x: number, y: number, radius: number, color: string) {
+  g.beginPath();
+  g.arc(x, y, radius, 0, Math.PI * 2);
+  g.fillStyle = color;
+  g.fill();
+}
+
+/** The board's background. */
+export function clear(g: CanvasRenderingContext2D, width: number, height: number, palette: Palette, color = palette.background) {
+  g.fillStyle = color;
+  g.fillRect(0, 0, width, height);
+}

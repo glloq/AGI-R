@@ -1,6 +1,6 @@
 import { doorPrefabs } from './door-prefabs';
 import { coursePrefabs } from './course-prefabs';
-import { lightsPrefab, pipesPrefab, slidingPrefab } from './puzzles';
+import { arcadePrefabs, lightsPrefab, pipesPrefab, slidingPrefab } from './puzzles';
 import { filterAssembly } from './filter-assembly';
 import { robotArmPrefabs } from './robot-arm-prefabs';
 import { doorPrefabs2 } from './door-prefabs-2';
@@ -70,6 +70,8 @@ export const prefabLibrary: Readonly<Record<string, Prefab>> = {
   'puzzle-pipes': pipesPrefab,
   'puzzle-sliding': slidingPrefab,
   'puzzle-lights': lightsPrefab,
+  // Lot MJ-2 (docs/86): the arcade mini-games.
+  ...arcadePrefabs,
   console: {
     label: 'Console avec interrupteur et voyant',
     entities: [

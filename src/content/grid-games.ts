@@ -18,7 +18,7 @@ export interface PipeGrid {
 }
 
 /** A small seeded random (mulberry32): the same seed always draws the same grid. */
-function random(seed: number) {
+export function random(seed: number) {
   let state = seed >>> 0 || 1;
   return () => {
     state = (state + 0x6d2b79f5) >>> 0;
