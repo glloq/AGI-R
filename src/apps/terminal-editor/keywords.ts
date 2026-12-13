@@ -92,6 +92,12 @@ export function renderKeywords(host: ExchangesHost, panel: HTMLElement, settings
     };
     const conditions: [string, string][] = [['', 'toujours'], ['aff-min', 'si son affection est au moins'], ['aff-max', 'si son affection est au plus'], ['mood', 'si son humeur est'],
       ['self', 'si elle a déjà répondu à ceci au moins'], ['family', 'si elle a entendu une famille au moins'], ...(kind === 'other' ? [['other', 'condition écrite dans Automatiser'] as [string, string]] : [])];
+    // ZA-7: a follow-up, only right after another keyword answered (« oui » to her question).
+    const after = choice([['', 'à tout moment'], ...current.entries.filter(item => item.id !== entry.id).map(item => [item.id, `juste après « ${item.id} »`] as [string, string])], entry.after ?? '', value => {
+      const rest = omit(entry, 'after');
+      setEntry(index, value ? { ...rest, after: value } : rest);
+    }, 'Quand dans la conversation', `${key}.after`);
+    after.dataset.ziaKeywordAfter = entry.id;
     const cond = choice(conditions, kind, value => { if (value !== 'other') setIf(makeIf(value, 0)); }, 'Seulement si', `${key}.if`);
     cond.dataset.ziaKeywordIf = entry.id;
     const condExtra: HTMLElement[] = [];
@@ -172,7 +178,7 @@ export function renderKeywords(host: ExchangesHost, panel: HTMLElement, settings
     };
     const card = h('li', { className: 'zia-keyword' },
       h('div', { className: 'zia-keyword-words' }, h('b', { textContent: 'Le joueur écrit' }), match, words, familyBox),
-      h('div', { className: 'zia-keyword-if' }, h('small', { textContent: 'seulement' }), cond, ...condExtra),
+      h('div', { className: 'zia-keyword-if' }, after, h('small', { textContent: 'seulement' }), cond, ...condExtra),
       h('div', { className: 'zia-keyword-answer' }, h('b', { textContent: 'ZIA' }), answerKind, answer, vary, mood, affection),
       h('div', { className: 'zia-keyword-send' }, h('small', { textContent: 'puis envoie' }), send, h('small', { className: 'zia-keyword-id', textContent: `nom : ${entry.id}` })),
       h('span', { className: 'zia-step-tools' }, button('↑', () => move(-1), 'Avant (à précision égale, le premier répond)'), button('↓', () => move(1), 'Après'),
@@ -211,7 +217,7 @@ export function renderKeywords(host: ExchangesHost, panel: HTMLElement, settings
   const list = h('ol', { className: 'zia-keywords' }, ...rows);
   list.dataset.ziaKeywords = '';
   panel.append(h('div', { className: 'zia-thread-head' }, h('h3', { textContent: 'Mots-clés : ce que ZIA répond au joueur' }),
-    h('p', { className: 'term-hint', textContent: 'Quand le réseau est bon, le joueur écrit à ZIA sur le téléphone. Le mot-clé le plus précis répond : un code exact, puis tous les mots ou une suite de mots, puis un seul mot ou une famille. À précision égale, le premier de la liste. Accents, majuscules et pluriels sont ignorés ; « mot* » veut dire « commence par ». ⧉ crée une variante sous condition (affection, humeur, répétition).' })),
+    h('p', { className: 'term-hint', textContent: 'Quand le réseau est bon, le joueur écrit à ZIA sur le téléphone. Le mot-clé le plus précis répond : une suite de la réponse d’avant (« juste après »), un code exact, puis tous les mots ou une suite de mots, puis un seul mot ou une famille. À précision égale, le premier de la liste. Accents, majuscules et pluriels sont ignorés ; « mot* » veut dire « commence par ». ⧉ crée une variante sous condition (affection, humeur, répétition).' })),
   h('div', { className: 'zia-add-bar' }, common, add, addFamily, addSequence, addCode),
   list, current.entries.length ? '' : h('p', { className: 'term-hint', textContent: 'Aucun mot-clé : le téléphone ne propose pas d’écrire.' }),
   field('Quand rien ne correspond, ZIA dit', fallback),
@@ -278,7 +284,7 @@ function renderTrial(room: Room, current: ZiaKeywords, settings: HTMLElement) {
   const describe = (typed: string) => {
     const answer = answerTyped(current, typed, trial.memory, reader);
     const said = answer.text ?? `(réplique « ${ZIA_INTENTS[answer.say as keyof typeof ZIA_INTENTS] ?? answer.say} »)`;
-    const why = answer.entry ? `mot-clé « ${answer.entry.id} »` : 'aucun mot-clé';
+    const why = answer.entry ? `mot-clé « ${answer.entry.id} »${answer.entry.after ? ` (suite de « ${answer.entry.after} »)` : ''}` : 'aucun mot-clé';
     return { answer, said, why };
   };
   const box = h('input', { type: 'text', maxLength: ZIA_KEYWORD_LIMITS.typed, placeholder: 'Le joueur écrit… (Entrée)' });

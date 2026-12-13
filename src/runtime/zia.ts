@@ -51,6 +51,8 @@ export interface ZiaState {
   affection?: number | undefined;
   /** ZA-6: how often each keyword answered and each family was heard (`#id`). */
   heard?: Record<string, number> | undefined;
+  /** ZA-7: the keyword that answered last (for her follow-ups). */
+  lastKeyword?: string | undefined;
   override?: ZiaNetwork | undefined;
   posts: ZiaPost[];
   pending: Omit<ZiaPost, 'via' | 'at' | 'speaker'>[];
@@ -199,11 +201,13 @@ export class Zia {
   type(typed: string, time: number, robot: Vec3, keywords: ZiaKeywords | undefined, reader?: TermReader) {
     const text = typed.trim().slice(0, ZIA_KEYWORD_LIMITS.typed);
     if (!text || this.network(robot) < ZIA_ANSWER_NETWORK) return undefined;
-    const memory = { heard: this.state.heard ?? {}, seq: this.state.seq };
+    const memory = { heard: this.state.heard ?? {}, seq: this.state.seq, last: this.state.lastKeyword };
     const reading: TermReader | undefined = reader && { ...reader, ziaMood: () => this.state.mood, ziaAffection: () => this.affection };
     const answer = answerTyped(keywords, text, memory, reading);
-    const heard = remember(memory, answer).heard;
-    if (Object.keys(heard).length) this.state.heard = heard;
+    const next = remember(memory, answer);
+    if (Object.keys(next.heard).length) this.state.heard = next.heard;
+    if (answer.entry) this.state.lastKeyword = answer.entry.id;
+    else delete this.state.lastKeyword;
     const step: ZiaStep = { do: 'zia', ...(answer.text !== undefined ? { text: answer.text } : { say: answer.say! }), ...(answer.mood ? { mood: answer.mood } : {}), ...(answer.affection ? { affection: answer.affection } : {}) };
     this.post(step, time, robot, text);
     return answer.send ?? '';
@@ -216,7 +220,7 @@ export class Zia {
 
   snapshot(): ZiaState | undefined {
     const state = this.state;
-    if (!state.seq && state.mood === 'neutral' && state.override === undefined && !state.pending.length && state.affection === undefined && state.heard === undefined) return undefined;
+    if (!state.seq && state.mood === 'neutral' && state.override === undefined && !state.pending.length && state.affection === undefined && state.heard === undefined && state.lastKeyword === undefined) return undefined;
     return { ...state, posts: state.posts.map(post => ({ ...post })), pending: state.pending.map(item => ({ ...item })) };
   }
 

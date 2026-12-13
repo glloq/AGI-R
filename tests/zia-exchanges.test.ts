@@ -198,3 +198,30 @@ describe('pseudo-IA de ZIA (lot ZA-6)', () => {
     expect(termText(complexeRoom(), { ziaHeard: '#insulte', compare: 'at-least', value: 5 })).toContain('Insultes');
   });
 });
+
+describe('suites de conversation (lot ZA-7)', () => {
+  it('« oui » répond à sa question juste après, pas avant ; « pas compris » oublie la question ; sauvé', async () => {
+    const { answerTyped, remember, COMMON_KEYWORDS } = await import('../src/content/zia-keywords');
+    const keywords = { entries: [...COMMON_KEYWORDS] };
+    let memory = { heard: {} as Record<string, number>, seq: 0 } as { heard: Record<string, number>; seq: number; last?: string };
+    expect(answerTyped(keywords, 'oui', memory).entry?.id).toBe('oui');
+    const asked = answerTyped(keywords, 'je suis bloqué', memory);
+    expect(asked.entry?.id).toBe('aide');
+    memory = remember(memory, asked);
+    expect(answerTyped(keywords, 'oui', memory).entry?.id).toBe('aide-oui');
+    expect(answerTyped(keywords, 'non merci', memory).entry?.id).toBe('aide-non');
+    memory = remember(memory, answerTyped(keywords, 'blabla', memory));
+    expect(memory.last).toBeUndefined();
+    const { World } = await import('../src/runtime/world');
+    const world = new World(complexeRoom());
+    world.zia.setNetwork(3);
+    world.apply({ type: 'zia-type', text: 'aide moi' });
+    const saved = JSON.parse(JSON.stringify(world.snapshot()));
+    const again = World.restore(complexeRoom(), saved)!;
+    again.zia.setNetwork(3);
+    again.apply({ type: 'zia-type', text: 'non' });
+    expect(again.zia.state.posts.at(-1)!.text).toContain('Comme tu veux');
+    again.apply({ type: 'zia-type', text: 'zzz' });
+    expect(again.zia.state.lastKeyword).toBeUndefined();
+  });
+});

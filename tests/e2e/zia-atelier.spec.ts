@@ -140,7 +140,7 @@ test('mots-clés de ZIA (ZA-3) : les courants en un clic, une phrase essayée', 
   const dock = page.locator('[data-term-dock]');
   await dock.locator('[data-term-tab="keywords"]').click();
   await dock.locator('[data-zia-common-keywords]').click();
-  await expect(dock.locator('[data-zia-keyword]')).toHaveCount(17);
+  await expect(dock.locator('[data-zia-keyword]')).toHaveCount(19);
   await dock.locator('[data-zia-keyword-try]').fill('Merci ZIA');
   await expect(dock.locator('[data-zia-keyword-result]')).toContainText('mot-clé « merci »');
   // ZA-6: a conversation as the player: insults escalate (one answer each, in turn).

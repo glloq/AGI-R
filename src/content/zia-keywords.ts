@@ -38,6 +38,8 @@ const keywordSchema = z.strictObject({
   families: z.optional(z.array(slug).check(z.minLength(1), z.maxLength(ZIA_KEYWORD_LIMITS.entryFamilies))),
   /** ZA-6: how the words are looked for (absent: one of them). */
   match: z.optional(z.enum(Object.keys(KEYWORD_MATCHES) as [KeywordMatch, ...KeywordMatch[]])),
+  /** ZA-7: only right after this keyword answered (a follow-up: « oui » to her question). */
+  after: z.optional(slug),
   /** ZA-6: only when this holds (read before she answers). */
   if: z.optional(termSchema),
   /** Her answer: the author's words, or a line of one of her meanings. */
@@ -158,11 +160,18 @@ export function matchKeyword(entries: readonly ZiaKeyword[], typed: string, fami
   return chooseKeyword(entries, typed, families);
 }
 
-/** The entry that answers: the most precise among those that fit and whose condition holds. */
-export function chooseKeyword(entries: readonly ZiaKeyword[], typed: string, families: readonly ZiaWordFamily[] = ZIA_WORD_FAMILIES, holds: (term: Term) => boolean = () => true) {
+/** How precise an entry is: a follow-up of her last answer first, then a code, all words, one word. */
+const rank = (entry: ZiaKeyword) => MATCH_RANK[entry.match ?? 'any'] + (entry.after ? 10 : 0);
+
+/**
+ * The entry that answers: the most precise among those that fit and whose condition holds; a
+ * follow-up (`after`) only right after that keyword answered (`last`).
+ */
+export function chooseKeyword(entries: readonly ZiaKeyword[], typed: string, families: readonly ZiaWordFamily[] = ZIA_WORD_FAMILIES, holds: (term: Term) => boolean = () => true, last?: string) {
   let best: ZiaKeyword | undefined;
   for (const entry of entries) {
-    if (best && MATCH_RANK[entry.match ?? 'any'] <= MATCH_RANK[best.match ?? 'any']) continue;
+    if (best && rank(entry) <= rank(best)) continue;
+    if (entry.after !== undefined && entry.after !== last) continue;
     if (keywordFits(entry, typed, families) && (!entry.if || holds(entry.if))) best = entry;
   }
   return best;
@@ -174,6 +183,8 @@ export interface KeywordMemory {
   heard: Readonly<Record<string, number>>;
   /** A running count, for her random picks (deterministic). */
   seq: number;
+  /** ZA-7: the keyword that answered last (absent after « je n'ai pas compris »). */
+  last?: string | undefined;
 }
 
 export interface KeywordAnswer {
@@ -199,7 +210,7 @@ export function answerTyped(keywords: ZiaKeywords | undefined, typed: string, me
   const families = wordFamilies(keywords);
   const heardFamilies = familiesIn(typed, families).map(id => `#${id}`);
   const read: TermReader | undefined = reader && { ...reader, ziaHeard: (id: string) => memory.heard[id] ?? 0 };
-  const entry = chooseKeyword(keywords?.entries ?? [], typed, families, term => (read ? termHolds(term, read) : true));
+  const entry = chooseKeyword(keywords?.entries ?? [], typed, families, term => (read ? termHolds(term, read) : true), memory.last);
   if (!entry) {
     return { text: keywords?.fallback ?? FALLBACKS[pickIndex(memory.seq, FALLBACKS.length)]!, heard: heardFamilies };
   }
@@ -222,7 +233,7 @@ export function answerTyped(keywords: ZiaKeywords | undefined, typed: string, me
 export function remember(memory: KeywordMemory, answer: KeywordAnswer): KeywordMemory {
   const heard = { ...memory.heard };
   for (const id of answer.heard) heard[id] = Math.min(999, (heard[id] ?? 0) + 1);
-  return { heard, seq: memory.seq + 1 };
+  return { heard, seq: memory.seq + 1, ...(answer.entry ? { last: answer.entry.id } : {}) };
 }
 
 /**
@@ -245,7 +256,9 @@ export const COMMON_KEYWORDS: readonly ZiaKeyword[] = [
   { id: 'salut', words: [], families: ['salut'], say: 'hello', mood: 'happy' },
   { id: 'au-revoir', words: [], families: ['au-revoir'], text: 'Tu ne peux pas partir, tu es dans un niveau.', replies: ['À tout à l’heure.'], mood: 'mischief' },
   { id: 'merci', words: [], families: ['merci'], text: 'Avec plaisir, R-01.', replies: ['De rien.', 'C’est mon travail. Enfin, un peu.'], mood: 'proud', affection: 5 },
-  { id: 'aide', words: [], families: ['aide'], say: 'hint', mood: 'curious' },
+  { id: 'aide', words: [], families: ['aide'], text: 'Tu veux un indice ?', replies: ['Besoin d’un coup de main ? Oui ou non.'], mood: 'curious' },
+  { id: 'aide-oui', words: [], families: ['oui'], after: 'aide', say: 'hint', mood: 'happy' },
+  { id: 'aide-non', words: [], families: ['non'], after: 'aide', text: 'Comme tu veux. Je suis là si besoin.', mood: 'proud' },
   { id: 'qui', words: [], families: ['question-zia'], text: 'Je suis ZIA. Je vis dans le vieux terminal à disquettes.', replies: ['ZIA. Seule IA compatible avec ton vieux processeur.'], mood: 'proud' },
   { id: 'rire', words: [], families: ['rire'], text: 'Haha. Bip.', replies: ['Ravie de te faire rire.'], mood: 'happy', affection: 2 },
   { id: 'peur', words: [], families: ['peur'], text: 'Je suis là. Allume ta lampe (F).', mood: 'curious' },
