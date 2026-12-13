@@ -125,6 +125,7 @@ export const mechanismFields: MechanismFields = {
     message: { kind: 'text', label: 'Message (sous-titre)', maxLength: 240, help: 'Affiché pendant l’annonce et noté dans le carnet.' },
     tones: { kind: 'text', label: 'Notes (chiffres 0 à 9)', maxLength: 12, help: 'Une note par chiffre, du plus grave (0) au plus aigu (9), écrites aussi dans le sous-titre. Vide : aucune note.' },
     seconds: seconds('Durée minimale de l’annonce', 1, 30),
+    tune: elsewhere('Sons › Mélodie'),
   },
   'signal-timer': {
     mode: { kind: 'choice', label: 'Actif', options: [['hold', 'Après la durée, si l’entrée est restée active'], ['pulse', 'Pendant la durée, à chaque déclenchement'], ['repeat', 'Par intermittence : un cycle par durée']] },

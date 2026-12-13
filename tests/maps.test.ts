@@ -11,6 +11,7 @@ import { planRoomGroups } from '../src/content/room-groups';
 import { fixedPosters } from '../src/content/static-entity';
 import { jumpLinks, mainTop } from '../src/runtime/jump-reach';
 import { World } from '../src/runtime/world';
+import { announcementSeconds, TUNE_DELAY } from '../src/runtime/announcements';
 import { successMemory } from '../src/content/puzzle-rewards';
 import { roomSchema } from '../src/content/room-migrations';
 import { insideCapsule } from '../src/content/capsule';
@@ -361,6 +362,15 @@ describe('Complexe, carte légère : l’atelier Sons (SO-7)', () => {
       expect(world.announcements().some(item => item.entity.id === 'accueil-jingle')).toBe(false);
     }
     expect(rings).toBe(1);
+  });
+
+  it('le jingle d’accueil est un carillon en rythme, gardé à l’export pour le jeu (SO-M3)', () => {
+    const jingle = gameLevel(complexeRoom()).room.entities.find(entity => entity.id === 'accueil-jingle')!;
+    const mechanism = jingle.mechanism?.type === 'speaker' ? jingle.mechanism : undefined;
+    expect(mechanism?.tones).toBe('4247');
+    expect(mechanism?.tune).toMatchObject({ instrument: 'carillon', beats: [1, 1, 1, 2] });
+    // Five beats at 110 a minute after the chime: the ambience speaker stays on that long.
+    expect(announcementSeconds(mechanism!)).toBeCloseTo(TUNE_DELAY + 5 * 60 / 110 + 0.4);
   });
 
   it('joué : la ventilation de l’étage sonne au départ puis toutes les 10 s, sans sous-titre ; à 20 % derrière son mur ou sous son plancher, plus du tout de loin', () => {

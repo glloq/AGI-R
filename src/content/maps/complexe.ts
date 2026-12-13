@@ -177,7 +177,9 @@ export function complexeRoom(): Room {
       // and through the ceiling into ZIA's storey (SO-U10).
       add(piece(structure, 'speaker', 'accueil-jingle', 'Jingle d’accueil', [7, 0.18], {
         position: [7, 2.3, 0.18], soundPurpose: 'ambience', soundDecor: true, soundReach: 8,
-        mechanism: { type: 'speaker', message: 'Jingle d’accueil.', tones: '135', seconds: 2 },
+        // Played on the bells of the « Carillon d’accueil » tune (SO-M3): instrument, rhythm and echo.
+        mechanism: { type: 'speaker', message: 'Jingle d’accueil.', tones: '4247', seconds: 2,
+          tune: { instrument: 'carillon', tempo: 110, beats: [1, 1, 1, 2], echo: 0.35 } },
       }));
       // A camera on its mount (CM-1), high on the south wall: it sweeps the hall and follows R-01.
       put('security-camera', 'accueil-camera', 'Caméra de l’accueil', [3.8, 6.775], {

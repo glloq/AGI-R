@@ -179,3 +179,23 @@ ffmpeg -i musique.wav -ac 1 -c:a libopus -b:a 16k -application audio musique.web
 ```bash
 ffmpeg -i musique.wav -ac 1 -ar 22050 -c:a libmp3lame -b:a 32k musique.mp3
 ```
+
+## Mélodies plus agréables (lots SO-M, 2026-12-13)
+
+Demande de greg du 13 décembre : « finir la partie son pour permettre la création de mélodies plus
+agréables ». Première étape de la famille « partition » recommandée ci-dessus : tout reste synthétisé,
+sans fichier ni mémoire en plus.
+
+Avant : une mélodie était 12 chiffres au plus, une note de 0,4 s chacune, toujours le même bip en
+triangle sur la gamme majeure. Les chiffres restent la mélodie (les claviers à code les comparent et le
+sous-titre les écrit) ; un réglage facultatif `tune` du haut-parleur dit comment ils sonnent.
+
+| Lot | Ce qu'il apporte |
+|---|---|
+| SO-M1 | Moteur : 6 instruments (bip d'origine, doux, carillon, marimba, flûte, orgue ; 1 à 3 oscillateurs par note), 4 gammes (majeure, pentatonique, mineure, blues), tonalité (±12 demi-tons), tempo (40 à 240), durée de chaque note (½ à 4 temps), accompagnement (basse tenue ou tierces), écho (un délai par sortie, partagé). L'annonce dure le temps de la mélodie. |
+| SO-M2 | Atelier Sons : compositeur dans l'inspecteur du haut-parleur. Modèles prêts (Carillon d'accueil, Victoire, Mystère, Alerte douce, Berceuse, Bonjour robot), clavier des dix chiffres nommés dans leur gamme (un clic joue la note et l'ajoute), notes en ligne aussi larges que leur durée (un clic change la durée), ⌫, chiffres saisis au clavier, réglages. |
+| SO-M3 | Complexe : le jingle d'accueil devient le « Carillon d'accueil » (4247, carillon, 110 / min, dernière note longue, écho). |
+
+Sans réglage, une mélodie sonne exactement comme avant. Schéma : un champ optionnel, pas de montée de
+version. Pistes suivantes : silences dans la mélodie, plus de 12 notes pour les musiques d'ambiance
+(sans changer les codes), vibrato de la flûte, lecture des ambiances en boucle.

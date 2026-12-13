@@ -10,6 +10,7 @@ import { ziaRepliesSchema } from './zia';
 import { MINI_GAME_IDS, WINDOW_FRAMES, WINDOW_SIZES } from './mini-games';
 import { ziaKeywordsSchema } from './zia-keywords';
 import { statsSettingsSchema } from './play-stats';
+import { tuneSchema } from './tune';
 import { capabilityIds, capabilitySourcesSchema, capabilityStartSchema, IDLE_DELAY } from './level-settings';
 import { robotModesSchema } from './robot-modes';
 import { engineSettingsSchema } from './engine-settings';
@@ -321,6 +322,8 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('speaker'), message: text(1, 240), tones: z._default(z.string().check(z.regex(/^[0-9]{0,12}$/)), ''),
     seconds: z._default(num(1, 30), 4),
+    /** How the tune sounds (SO-M1): instrument, scale, key, tempo, note lengths, accompaniment, echo. */
+    tune: z.optional(tuneSchema),
   }),
   /**
    * `hold`: on once the input has stayed on for `seconds`. v31 (docs/43) — `pulse`: on for
