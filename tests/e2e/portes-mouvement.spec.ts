@@ -2,7 +2,7 @@
 // va avec son aspect (une porte en bois bat, jamais ne monte), en double vantail ; elle se déplace
 // le long de son mur depuis la vue (elle n'est plus bloquée « appartient au plan d'étage »).
 import { expect, test, type Page } from '@playwright/test';
-import { entityCount, fixtureRoom, openTestRoom, selectEntity } from './helpers';
+import { entityCount, fixtureRoom, frameSelection, openTestRoom, selectEntity } from './helpers';
 
 async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');
@@ -47,4 +47,43 @@ test('porte du plan : aspect bois, mouvement battant puis double, déplacée le 
   const leaf = room.entities.find((entity: { id: string }) => entity.id === 'plan-leaf-porte-reunion');
   expect(leaf.mechanism.swing.hinge).toBe('+x');
   expect(room.links).toContainEqual(expect.objectContaining({ from: 'plan-door-porte-reunion', to: 'plan-leaf-porte-reunion' }));
+});
+
+// Lot AC-3 (docs/93) : « Portes et trappes », premier outil des Outils, pose une porte choisie en
+// images d'un clic sur un mur de la vue 3D ; la porte entre dans le plan d'étage.
+test('outil Portes et trappes : une porte vitrée à deux vantaux posée d’un clic sur un mur de la vue', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 120_000 : 60_000);
+  await openTestRoom(page, fixtureRoom('salles/bureaux'), { atelier: 'construire' });
+  const canvas = page.locator('canvas[data-robot-model]');
+  // The wall between the corridor and the meeting room, framed in the view: where to click.
+  await selectEntity(page, 'plan-wall-14');
+  await frameSelection(page);
+  let anchor = '';
+  await expect.poll(async () => {
+    const now = await canvas.getAttribute('data-edit-anchor') ?? '';
+    const stable = now === anchor && /^\d+,\d+$/.test(now);
+    anchor = now;
+    return stable;
+  }, { intervals: [700], timeout: 15_000 }).toBe(true);
+  const [x, y] = anchor.split(',').map(Number) as [number, number];
+  await selectEntity(page, '');
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('tab', { name: 'Outils' }).click();
+  // The first tool of the list (greg's order): doors and hatches.
+  await expect(left.locator('[data-tools-home] button').first()).toHaveAccessibleName(/Portes et trappes/);
+  await left.getByRole('button', { name: 'Portes et trappes', exact: true }).click();
+  const side = left.locator('[data-door-side]');
+  await expect(side).toBeVisible();
+  await side.locator('[data-door-look="glass"]').click();
+  await expect(side.locator('[data-door-motion="up"]')).toHaveCount(0);
+  await side.locator('[data-door-motion="slide2"]').click();
+  if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/outil-portes.png` });
+  await page.mouse.click(x, y);
+  await expect(side.locator('[data-door-tool-message]')).toContainText('Porte posée');
+  await expect(side.locator('[data-door-tool-item]')).toHaveCount(9);
+  if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/outil-portes-posee.png` });
+  const room = await downloadRoom(page);
+  const added = room.floorPlan.doors.at(-1);
+  expect(added).toMatchObject({ kind: 'door', look: 'glass', motion: 'slide2', z: 1 });
+  expect(room.entities.some((entity: { id: string }) => entity.id === `plan-leaf-${added.id}`)).toBe(true);
 });
