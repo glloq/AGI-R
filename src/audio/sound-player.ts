@@ -1,6 +1,8 @@
 import { DIGIT_HZ, TUNE_DELAY } from '../runtime/announcements';
 import { digitHz, tuneNotes, TUNE_SCALES, type Tune } from '../content/tune';
 import { INSTRUMENTS, partialSeconds } from './instruments';
+import { LOOP_RECIPES } from './loops';
+import { MAX_LOOP_VOICES, type SoundLoopKind } from '../content/sound-loops';
 import { CUE_ASSETS, type Decay, type NoiseLayer, type SynthAsset, type ToneLayer } from './cue-assets';
 import { isVariant, type Cue, type SoundKey, type VariantId } from './cues';
 import { ROLL_RECIPES, rollLevel } from './rolling';
@@ -66,6 +68,18 @@ interface RollingVoice {
   kind: RollSound | undefined;
 }
 
+/** One continuous sound of an object (SO-U6): looped noise → filter → swell → loudness → output. */
+interface LoopVoice {
+  readonly kind: SoundLoopKind;
+  readonly nodes: readonly AudioNode[];
+  readonly sources: readonly AudioScheduledSourceNode[];
+  readonly out: GainNode;
+  muffled: boolean;
+}
+
+/** What a loop sounds like where R-01 stands this frame: its loudness, through a wall or not. */
+export interface LoopLevel { readonly id: string; readonly kind: SoundLoopKind; readonly gain: number; readonly muffled: boolean }
+
 /**
  * Plays cues with the Web Audio API. The context is created on the first cue after a user
  * gesture (browsers refuse audio before one) and closed with the session; a browser without
@@ -77,6 +91,9 @@ export class SoundPlayer {
   private muffle: BiquadFilterNode | undefined;
   private readonly echoes = new Map<AudioNode, Echo>();
   private sway: GainNode | undefined;
+  private readonly loopVoices = new Map<string, LoopVoice>();
+  /** Loops heard now, by object (diagnostics and tests; SO-U6). */
+  loopGains: Record<string, number> = {};
   private swayLfo: OscillatorNode | undefined;
   /** The pending steps of the long tunes being played (SO-M5). */
   private readonly tuneTimers = new Set<ReturnType<typeof setTimeout>>();
@@ -392,6 +409,87 @@ export class SoundPlayer {
     return { source, filter, pulse, pulser, depth, out, kind: undefined };
   }
 
+  /**
+   * The continuous sounds heard where R-01 stands (SO-U6), called a few times a second: the
+   * loudest `MAX_LOOP_VOICES` play, each voice built once and only its loudness following R-01; a
+   * loop no longer heard fades out and is released.
+   */
+  loops(levels: readonly LoopLevel[]) {
+    const heard = this.enabled() ? [...levels].filter(level => level.gain > 0.005).sort((a, b) => b.gain - a.gain).slice(0, MAX_LOOP_VOICES) : [];
+    this.loopGains = Object.fromEntries(heard.map(level => [level.id, level.gain]));
+    if (!heard.length && !this.loopVoices.size) return;
+    const context = heard.length ? this.ensure() : this.context;
+    if (!context || !this.master) return;
+    const now = context.currentTime;
+    const keep = new Set(heard.map(level => level.id));
+    for (const [id, voice] of this.loopVoices) {
+      if (keep.has(id)) continue;
+      voice.out.gain.setTargetAtTime(0, now, 0.15);
+      this.loopVoices.delete(id);
+      for (const source of voice.sources) source.stop(now + 0.8);
+      const sources = voice.sources;
+      sources[0]!.onended = () => { for (const node of voice.nodes) node.disconnect(); };
+    }
+    for (const level of heard) {
+      let voice = this.loopVoices.get(level.id);
+      if (!voice || voice.kind !== level.kind) {
+        if (voice) { for (const source of voice.sources) source.stop(); for (const node of voice.nodes) node.disconnect(); }
+        voice = this.loopVoice(context, level.kind, level.muffled);
+        this.loopVoices.set(level.id, voice);
+      }
+      if (voice.muffled !== level.muffled) {
+        voice.out.disconnect();
+        voice.out.connect(this.out(context, level.muffled));
+        voice.muffled = level.muffled;
+      }
+      voice.out.gain.setTargetAtTime(LOOP_RECIPES[level.kind].gain * level.gain, now, 0.12);
+    }
+  }
+
+  private loopVoice(context: AudioContext, kind: SoundLoopKind, muffled: boolean): LoopVoice {
+    const recipe = LOOP_RECIPES[kind];
+    const noise = context.createBufferSource();
+    noise.buffer = this.noiseBuffer(context);
+    noise.loop = true;
+    const filter = context.createBiquadFilter();
+    filter.type = recipe.filter;
+    filter.frequency.value = recipe.cutoff;
+    filter.Q.value = recipe.q;
+    // The swell: a slow oscillator moves the loudness between 1 − depth and 1.
+    const swell = context.createGain();
+    swell.gain.value = 1 - recipe.depth / 2;
+    const swing = context.createOscillator();
+    swing.frequency.value = recipe.swell;
+    const depth = context.createGain();
+    depth.gain.value = recipe.depth / 2;
+    swing.connect(depth).connect(swell.gain);
+    const out = context.createGain();
+    out.gain.value = 0;
+    noise.connect(filter).connect(swell).connect(out).connect(this.out(context, muffled));
+    const sources: AudioScheduledSourceNode[] = [noise, swing];
+    const nodes: AudioNode[] = [noise, filter, swell, swing, depth, out];
+    if (recipe.hum) {
+      const hum = context.createOscillator();
+      hum.frequency.value = recipe.hum;
+      const level = context.createGain();
+      level.gain.value = 0.5;
+      hum.connect(level).connect(swell);
+      sources.push(hum);
+      nodes.push(hum, level);
+    }
+    for (const source of sources) source.start();
+    return { kind, nodes, sources, out, muffled };
+  }
+
+  private stopLoops() {
+    for (const voice of this.loopVoices.values()) {
+      for (const source of voice.sources) { try { source.stop(); } catch { /* already stopped */ } }
+      for (const node of voice.nodes) node.disconnect();
+    }
+    this.loopVoices.clear();
+    this.loopGains = {};
+  }
+
   private stopRolling() {
     const voice = this.rolling;
     if (!voice) return;
@@ -411,6 +509,7 @@ export class SoundPlayer {
   stop() {
     this.cancelTunes();
     this.stopRolling();
+    this.stopLoops();
     this.makeRoom(this.effects, 0);
     this.makeRoom(this.announcements, 0);
     this.last.clear();

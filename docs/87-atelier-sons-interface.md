@@ -200,4 +200,21 @@ sous-titre les écrit) ; un réglage facultatif `tune` du haut-parleur dit comme
 | SO-M6 | Vibrato de la flûte et de l'instrument « doux » : un seul oscillateur lent (5,5 Hz, ±12 cents) pour tout le lecteur, relié au désaccord de chaque note qui ondule et détaché à sa fin. |
 
 Sans réglage, une mélodie sonne exactement comme avant. Schéma : un champ optionnel, pas de montée de
-version. Pistes suivantes : lecture des ambiances en boucle.
+version.
+
+### SO-U6 : sons continus (2026-12-13)
+
+Premier pas du point sonore : un objet qui a des sons (porte, machine, haut-parleur, ventilation de
+décor…) peut aussi **bourdonner en continu**. Champ optionnel `soundLoop` de l'objet : `kind`
+(ventilation, machine, eau, vent, bourdon) et `gain` (0 à 1). Chaque son est synthétisé (bruit en
+boucle filtré, lente respiration, ronflement grave pour la machine et le bourdon) : aucun fichier.
+
+- **Jeu** : la session suit les sons continus 5 fois par seconde, avec la même portée, les mêmes murs
+  et les mêmes portes que les autres sons. Seuls les **4 plus forts** jouent ; un son qui sort de
+  portée s'éteint en fondu et libère ses nœuds. Rien dans l'éditeur, en pause ni en pilote auto.
+- **Atelier Sons** : bloc « Son continu » dans l'inspecteur, liste « En boucle » et bouton
+  « Écouter 3 s ».
+- **Complexe** : la ventilation de la salle de ZIA souffle en continu.
+- **Limite** : un objet sans aucun son déclenché n'apparaît pas encore dans la liste des sources de
+  l'atelier ; l'objet « point sonore » sans mesh reste à faire.
+

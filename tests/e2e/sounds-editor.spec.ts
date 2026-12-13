@@ -708,3 +708,24 @@ test('Sons : une musique d’ambiance de 24 notes, rangée sur plusieurs lignes 
   await expect(notes).toHaveCount(32);
   await expect(composer.locator('[data-tune-key="0"]')).toBeDisabled();
 });
+
+test('Sons : son continu d’un objet, choisi dans l’inspecteur et essayé (SO-U6)', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./studio/?page=studio&scene=complexe&atelier=sons');
+  const dock = page.getByRole('region', { name: 'Sons' });
+  await expect(dock).toBeVisible({ timeout: 25_000 });
+  const left = page.locator('[data-panel="left"] .sound-left');
+  const source = left.locator('.sound-source-list button', { hasText: 'Ventilation de l’étage' });
+  await source.evaluate(button => { button.closest('details')?.setAttribute('open', ''); });
+  await source.click();
+  const right = page.locator('[data-panel="right"] .sound-right');
+  const loop = right.getByLabel('En boucle');
+  // Complexe's floor ventilation breathes between its beeps.
+  await expect(loop).toHaveValue('ventilation');
+  await right.getByRole('button', { name: 'Écouter 3 s' }).click();
+  await expect(right.getByRole('status').filter({ hasText: 'Préécoute · Ventilation' })).toBeVisible();
+  await loop.selectOption('eau');
+  await expect(loop).toHaveValue('eau');
+  await loop.selectOption('');
+  await expect(right.getByRole('button', { name: 'Écouter 3 s' })).toBeDisabled();
+});
