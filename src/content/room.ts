@@ -611,7 +611,8 @@ export const ports: Record<MechanismType, Ports> = {
   'to-number': { inputs: { in: 'boolean' }, output: 'number' },
   count: { inputs: { up: 'boolean', down: 'boolean', reset: 'boolean' }, output: 'number', delayed: true },
   'game-state': { output: 'boolean', delayed: true },
-  door: { inputs: { in: 'boolean' } },
+  // AC-1 (docs/93): a door gives its own state on, open or shut (the second leaf of a double door follows it).
+  door: { inputs: { in: 'boolean' }, output: 'boolean' },
   'photo-clue': {},
   'photo-reader': { inputs: { angle: 'number' }, output: 'boolean' },
   lamp: { inputs: { in: 'boolean' } },
@@ -770,6 +771,12 @@ export const FIXTURE_KINDS = ['none', 'ceiling', 'pendant', 'glow'] as const;
 export const FIXTURE_LAYOUTS = ['grid', 'line', 'edges'] as const;
 /** Looks of a floor plan's door leaf or flap (ADR 0084); without one, a plain panel (or the robot flap). */
 export const DOOR_LOOKS = ['wood', 'office', 'glass', 'fire', 'industrial', 'bulkhead', 'airlock', 'rollup', 'bars', 'cold', 'barn', 'elevator', 'bricked', 'flap', 'vent', 'hatch'] as const;
+/**
+ * How a door of the plan opens (lot AC-1, docs/93): rises, sinks into the floor, slides along the
+ * wall (one leaf or two), swings on its hinges (one leaf or two). Each look allows some of them
+ * (`DOOR_LOOK_SPECS`): a barn door slides, a wooden door swings.
+ */
+export const DOOR_MOTIONS = ['up', 'down', 'slide', 'slide2', 'swing', 'swing2'] as const;
 
 export const floorPlanSchema = z.strictObject({
   version: z.literal(1),
@@ -1006,6 +1013,13 @@ export const floorPlanSchema = z.strictObject({
      * Absent or `none`: no frame. The plan's tool gives a new opening the default of its kind.
      */
     frame: z.optional(z.enum(['none', 'wood', 'painted', 'dark', 'metal'])),
+    /**
+     * How the leaf opens (lot AC-1, docs/93), when its look allows it; absent, a door rises and a
+     * sliding door slides, unless the look forbids it (then the look's own motion). Optional, no migration.
+     */
+    motion: z.optional(z.enum(DOOR_MOTIONS)),
+    /** The other way (AC-1): a swinging leaf opens into the other room, a sliding one slides the other way. */
+    flip: z.optional(z.literal(true)),
   })).check(z.maxLength(64)),
 });
 export type FloorPlan = z.output<typeof floorPlanSchema>;

@@ -109,7 +109,8 @@ describe('connexions de l’objet choisi, par leur nom', () => {
     expect(entityConnections(wired, door.id)!.inputs[0]!.source?.label).toBe(toggle.label);
     const free = entityConnections(wired, lamp.id)!.inputs[0]!;
     expect(free.source).toBeUndefined();
-    expect(free.candidates.map(item => item.id)).toEqual([toggle.id]);
+    // AC-1 (docs/93): a door gives its state too (open or shut).
+    expect(free.candidates.map(item => item.id)).toEqual([toggle.id, door.id]);
   });
 
   it('un objet sans mécanisme n’a pas de connexions', () => {

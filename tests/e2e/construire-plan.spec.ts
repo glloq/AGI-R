@@ -1,7 +1,7 @@
 // Lot PV-3 (docs/91) : dans Construire, le bouton « Plan 2D » des aides de la vue montre le plan
 // du niveau à la place de la vue 3D (prêtée) ; un clic choisit un objet, glisser le déplace au sol
-// (une étape d'annulation), les touches de la vue marchent depuis le plan ; la structure du plan
-// d'étage refuse d'être déplacée. La vue 3D reste celle par défaut (réponse 680).
+// (une étape d'annulation), les touches de la vue marchent depuis le plan ; une porte du plan
+// d'étage court le long de son mur (AC-2, docs/93). La vue 3D reste celle par défaut (réponse 680).
 import { expect, test } from '@playwright/test';
 import { fixtureRoom, openTestRoom, switchMode } from './helpers';
 
@@ -68,14 +68,17 @@ test('Construire sur le plan 2D : choisir, glisser, annuler, tourner, vue 3D pr�
   const there = (await spots())[dropped]!;
   expect(Math.hypot(there[0] - target.x, there[1] - target.y)).toBeLessThan(30);
 
-  // The structure of the floor plan stays where the plan puts it.
+  // AC-2 (docs/93): a door of the floor plan slides along its wall (x = −3, along z), never across it.
   const door = (await spots())['plan-door-porte-sas']!;
   await page.mouse.move(box.x + door[0], box.y + door[1]);
   await page.mouse.down();
-  await page.mouse.move(box.x + door[0] + 40, box.y + door[1], { steps: 5 });
+  await page.mouse.move(box.x + door[0] + 30, box.y + door[1] + 20, { steps: 5 });
+  await page.mouse.move(box.x + door[0] + 40, box.y + door[1] + 40, { steps: 5 });
   await page.mouse.up();
-  await expect(page.locator('[data-edit-message]')).toContainText('plan d’étage');
-  expect((await spots())['plan-door-porte-sas']).toEqual(door);
+  await expect.poll(async () => Math.abs((await spots())['plan-door-porte-sas']![1] - door[1])).toBeGreaterThan(15);
+  expect((await spots())['plan-door-porte-sas']![0]).toBeCloseTo(door[0], 0);
+  await page.keyboard.press('Control+z');
+  await expect.poll(async () => (await spots())['plan-door-porte-sas']).toEqual(door);
 
   // PV-3b: an object chosen in the tree brings the plan to it when it is out of sight.
   await page.mouse.move(box.x + 30, box.y + box.height - 30);
