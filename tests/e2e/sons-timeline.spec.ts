@@ -6,7 +6,7 @@ test('Sons : composer un son sur la ligne de temps, pistes glissées et répét�
   const dock = page.getByRole('region', { name: 'Sons' });
   await expect(dock).toBeVisible({ timeout: 25_000 });
   const left = page.locator('[data-panel="left"] .sound-left');
-  await left.getByRole('tab', { name: 'Bibliothèque' }).click();
+  await left.getByRole('tab', { name: 'Création' }).click();
   await left.locator('[data-new-composite]').click();
   const form = page.locator('dialog[open] [data-timeline-composer]');
   await expect(form).toBeVisible();
@@ -36,6 +36,7 @@ test('Sons : composer un son sur la ligne de temps, pistes glissées et répét�
   await form.getByRole('button', { name: 'Enregistrer dans le niveau' }).click();
   await expect(form).toBeHidden();
   // In the level's bank: reopened on the timeline, the same tracks.
+  await left.getByRole('tab', { name: 'Bibliothèque' }).click();
   await left.getByRole('button', { name: 'Cadence du banc', exact: true }).click();
   await expect(form).toBeVisible();
   await expect(form.locator('[data-timeline-lane]')).toHaveCount(2);

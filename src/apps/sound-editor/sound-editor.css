@@ -336,3 +336,17 @@
 .timeline-head { position: absolute; top: 0; bottom: 0; width: 2px; background: #ffd166; pointer-events: none; }
 .timeline-total { font-size: 0.85rem; opacity: 0.85; }
 .timeline-actions { display: flex; gap: 8px; align-items: center; }
+
+/* Bibliothèque, Création, Diagnostic (audio v2, A8) */
+.sound-library-search { display: grid; grid-template-columns: 1fr; gap: 4px; margin-bottom: 6px; }
+.sound-library-row .sound-favourite { min-width: 28px; padding: 2px 4px; color: #d7a464; background: transparent; border-color: transparent; }
+.sound-create { display: grid; gap: 8px; align-content: start; }
+.sound-create-row { display: grid; gap: 2px; }
+.sound-create-row p { margin: 0; font-size: 0.75rem; }
+.sound-diagnostic-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 0.8rem; }
+.sound-diagnostic-list li { display: flex; justify-content: space-between; gap: 6px; }
+.sound-diagnostic-list li.sound-over strong { color: #ff8a65; }
+.sound-advice { margin: 0; padding-left: 1.1rem; display: grid; gap: 4px; font-size: 0.78rem; }
+.sound-optimize { display: grid; gap: 8px; }
+.sound-optimize-table { border-collapse: collapse; font-size: 0.85rem; }
+.sound-optimize-table th, .sound-optimize-table td { padding: 3px 8px; text-align: left; border-bottom: 1px solid #22384a; }

@@ -6,7 +6,7 @@ test('Sons : un son ZzFX généré, muté par variantes, verrouillé, enregistr�
   const dock = page.getByRole('region', { name: 'Sons' });
   await expect(dock).toBeVisible({ timeout: 25_000 });
   const left = page.locator('[data-panel="left"] .sound-left');
-  await left.getByRole('tab', { name: 'Bibliothèque' }).click();
+  await left.getByRole('tab', { name: 'Création' }).click();
   await left.locator('[data-new-zzfx]').click();
   const dialog = page.getByRole('dialog', { name: 'Édition du son' });
   const designer = dialog.locator('[data-zzfx-designer]');
@@ -30,6 +30,7 @@ test('Sons : un son ZzFX généré, muté par variantes, verrouillé, enregistr�
   await dialog.getByRole('button', { name: 'Enregistrer dans le niveau' }).click();
   await expect(dialog).toBeHidden();
   // In the bank of the level: listed with the variants, reopened in the designer, same sound.
+  await left.getByRole('tab', { name: 'Bibliothèque' }).click();
   await left.getByRole('button', { name: 'Alarme du banc', exact: true }).click();
   await expect(designer).toBeVisible();
   await expect(designer.locator('[data-zzfx-code]')).toHaveValue(code);

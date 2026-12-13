@@ -16,6 +16,7 @@ import { synthControls } from './synth-controls';
 import { zzfxDesigner } from './zzfx-designer';
 import { openMachineSounds } from './machine-sounds';
 import { openTimeline } from './timeline-composer';
+import { kib, optimizeSounds, soundReport } from './sound-diagnostic';
 import { componentKind } from '../../content/sound-bank';
 import { openSoundImport, soundFileInput } from './audio-import/import-dialog';
 import { LICENSE_LABELS } from './audio-import/sources';
@@ -675,29 +676,151 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     recipe.showModal();
   }
 
+  /** Favourite sounds of the library (A8), kept in this browser for every level. */
+  const FAVOURITES_KEY = 'agi-r.sons.favoris';
+  const favourites = new Set<string>((() => {
+    try { const kept = JSON.parse(localStorage.getItem(FAVOURITES_KEY) ?? '[]') as unknown; return Array.isArray(kept) ? kept.filter((item): item is string => typeof item === 'string') : []; } catch { return []; }
+  })());
+  const KIND_FILTERS = [['all', 'Tous les sons'], ['favourites', 'Favoris'], ['engine', 'Sons du moteur'], ['zzfx', 'ZzFX'], ['sample', 'Importés'], ['composite', 'Composés'], ['synth', 'Variantes réglées']] as const;
+  const librarySearch = el('input', { type: 'search', placeholder: 'Chercher un son, une étiquette…', ariaLabel: 'Chercher dans la bibliothèque' });
+  librarySearch.dataset.librarySearch = '';
+  const libraryFilter = el('select', { ariaLabel: 'Sorte de son' }, ...KIND_FILTERS.map(([value, label]) => el('option', { value }, label)));
+  libraryFilter.dataset.libraryFilter = '';
+  librarySearch.oninput = () => showLibrary();
+  libraryFilter.onchange = () => showLibrary();
+  const libraryList = el('div', { className: 'sound-library-list' });
+  library.append(el('div', { className: 'sound-library-search' }, librarySearch, libraryFilter), libraryList);
+
+  /** The library (A8 « Bibliothèque »): the engine's sounds and the level's, searched and sorted. */
   function showLibrary() {
+    const room = editor.document;
+    const words = librarySearch.value.trim().toLocaleLowerCase('fr-FR').split(/\s+/).filter(Boolean);
+    const filter = libraryFilter.value as typeof KIND_FILTERS[number][0];
+    const kindOf = (key: SoundKey) => isVariant(key) ? (variantOf(key) ? componentKind(variantOf(key)!) : 'synth') : 'engine';
+    const KIND_WORDS: Record<string, string> = { engine: 'moteur', zzfx: 'zzfx', sample: 'importé', composite: 'composé', synth: 'variante' };
+    const shown = (key: SoundKey) => {
+      const kind = kindOf(key);
+      if (filter === 'favourites' ? !favourites.has(key) : filter !== 'all' && filter !== kind) return false;
+      if (!words.length) return true;
+      const variant = isVariant(key) ? variantOf(key) : undefined;
+      const file = variant?.sample ? room?.settings?.soundFiles?.[variant.sample] : undefined;
+      const text = [soundLabel(key), KIND_WORDS[kind], ...(file?.tags ?? []), file?.credit?.author ?? '', file?.label ?? ''].join(' ').toLocaleLowerCase('fr-FR');
+      return words.every(word => text.includes(word));
+    };
     const row = (key: SoundKey, glyph: IconName) => {
       const label = soundLabel(key);
       const tune = glyphButton(label, glyph, () => editCue(key));
       tune.title = `Modifier ${label} pour ce niveau`;
       const preview = glyphButton('', 'sound', () => listen(key));
       preview.setAttribute('aria-label', `Écouter ${label}`);
-      return el('div', { className: 'sound-library-row' }, tune, preview);
+      const star = el('button', { type: 'button', className: 'sound-favourite' }, favourites.has(key) ? '★' : '☆');
+      star.setAttribute('aria-pressed', String(favourites.has(key)));
+      star.setAttribute('aria-label', `Favori : ${label}`);
+      star.dataset.favourite = key;
+      star.onclick = () => {
+        if (favourites.has(key)) favourites.delete(key); else favourites.add(key);
+        try { localStorage.setItem(FAVOURITES_KEY, JSON.stringify([...favourites])); } catch { /* private mode: kept for the session */ }
+        showLibrary();
+      };
+      return el('div', { className: 'sound-library-row' }, tune, preview, star);
     };
-    const variants = Object.keys(editor.document?.settings?.soundLibrary ?? {}) as VariantId[];
-    library.replaceChildren(...librarySections.flatMap(section =>
-      [el('h3', {}, section.label), ...section.cues.map(cue => row(cue, section.glyph))]));
-    if (variants.length) library.append(el('h3', {}, 'Variantes du niveau'), ...variants.map(key => row(key, 'sliders')));
-    const zzfx = glyphButton('Nouveau son ZzFX', 'sliders', () => editZzfx(undefined));
-    zzfx.dataset.newZzfx = '';
-    zzfx.title = 'Créer un son par le générateur ZzFX : familles, mutations, variantes, favoris';
-    const importer = glyphButton('Importer un son', 'sound', () => importInput.click());
-    importer.dataset.importSound = '';
-    importer.title = 'Importer un fichier (WAV, MP3, FLAC, OGG, Opus…) : découpe, normalisation, fondus, encodage Opus, licence';
-    const compose = glyphButton('Composer un son', 'sound', () => composeSound(undefined));
-    compose.dataset.newComposite = '';
-    compose.title = 'Assembler des sons du moteur, ZzFX ou importés sur une ligne de temps : un son unique ou une répétition';
-    library.append(el('h3', {}, 'Création'), el('div', { className: 'sound-library-row' }, compose), el('div', { className: 'sound-library-row' }, zzfx), el('div', { className: 'sound-library-row' }, importer), importInput);
+    const variants = (Object.keys(room?.settings?.soundLibrary ?? {}) as VariantId[]).filter(shown);
+    const sections = librarySections.flatMap(section => {
+      const cues = section.cues.filter(shown);
+      return cues.length ? [el('h3', {}, section.label), ...cues.map(cue => row(cue, section.glyph))] : [];
+    });
+    libraryList.replaceChildren(...sections);
+    if (variants.length) libraryList.append(el('h3', {}, 'Variantes du niveau'), ...variants.map(key => row(key, 'sliders')));
+    if (!libraryList.childElementCount) libraryList.append(el('p', { className: 'sound-result-count' }, 'Aucun son ne correspond.'));
+  }
+
+  /** « Création » (A8): the ways to make a sound of the level. */
+  function creationPane() {
+    const action = (label: string, glyph: IconName, run: () => void, help: string, data: string) => {
+      const control = glyphButton(label, glyph, run);
+      control.dataset[data] = '';
+      control.title = help;
+      return el('div', { className: 'sound-create-row' }, control, el('p', { className: 'sound-source-type' }, help));
+    };
+    return el('div', { className: 'sound-tab-pane sound-create' },
+      action('Composer un son', 'sound', () => composeSound(undefined), 'Des sons du moteur, ZzFX ou importés, glissés sur une ligne de temps : un son unique ou une répétition.', 'newComposite'),
+      action('Nouveau son ZzFX', 'sliders', () => editZzfx(undefined), 'Un son généré : familles, mutations, variantes à comparer, favoris.', 'newZzfx'),
+      action('Importer un son', 'sound', () => importInput.click(), 'Un fichier WAV, MP3, FLAC, OGG ou Opus : découpe, normalisation, fondus, encodage Opus, licence.', 'importSound'),
+      el('p', { className: 'sound-result-count' }, 'Son de machine : sélectionnez un objet à mécanisme sur le plan, puis « Créer un son de machine » dans ses réglages.'),
+      importInput);
+  }
+
+  /** « Diagnostic » (A8): what the sounds cost, what to look at, and « Optimiser le niveau ». */
+  const diagnostic = el('div', { className: 'sound-tab-pane sound-diagnostic' });
+  function showDiagnostic() {
+    const room = editor.document;
+    if (!room || diagnostic.hidden) return;
+    const report = soundReport(room);
+    const kinds = report.kinds;
+    const line = (label: string, value: string, over = false) => {
+      const item = el('li', {}, el('span', {}, label), el('strong', {}, value));
+      if (over) item.classList.add('sound-over');
+      return item;
+    };
+    const optimize = glyphButton('Optimiser le niveau', 'sliders', () => openOptimize());
+    optimize.dataset.optimizeSounds = '';
+    optimize.disabled = !report.unused.length && !report.unusedFiles.length && !report.duplicates.length;
+    diagnostic.replaceChildren(
+      el('h3', {}, 'Sons du niveau'),
+      el('ul', { className: 'sound-diagnostic-list' },
+        line('Sons de la bibliothèque', `${kinds.synth + kinds.zzfx + kinds.sample + kinds.composite} (${kinds.zzfx} ZzFX, ${kinds.sample} importés, ${kinds.composite} composés)`),
+        line('Fichiers importés', `${report.files} · ${kib(report.fileBytes)}`),
+        line('Mémoire des échantillons', `${kib(report.pcmBytes)} / ${kib(report.profile.pcmBytes)}`, report.pcmBytes > report.profile.pcmBytes),
+        line('Sons continus', `${report.loops} (${report.profile.loops} à la fois)`, report.loops > report.profile.loops),
+        line('Effets à la fois', String(report.profile.effects)),
+        line('Niveau dans le Lab', kib(report.documentBytes)),
+        line('Exporté pour le jeu', kib(report.playedBytes))),
+      el('h3', {}, 'À regarder'),
+      el('ul', { className: 'sound-advice' }, ...report.advice.map(text => el('li', {}, text))),
+      el('div', { className: 'sound-library-row' }, optimize),
+      el('p', { className: 'sound-result-count' }, 'Les plafonds sont ceux du profil du niveau (Réglages du niveau, Ressources).'));
+    diagnostic.dataset.diagnostic = `${report.unused.length}:${report.duplicates.length}`;
+  }
+
+  /** The chosen changes, seen before and after, then made through the editor (Ctrl+Z takes them back). */
+  function openOptimize() {
+    const room = editor.document;
+    if (!room) return;
+    const before = soundReport(room);
+    const duplicates = el('input', { type: 'checkbox', checked: before.duplicates.length > 0, disabled: !before.duplicates.length });
+    const unused = el('input', { type: 'checkbox', checked: before.unused.length + before.unusedFiles.length > 0, disabled: !before.unused.length && !before.unusedFiles.length });
+    duplicates.dataset.optimizeChoice = 'duplicates';
+    unused.dataset.optimizeChoice = 'unused';
+    const table = el('table', { className: 'sound-optimize-table' });
+    const compare = () => {
+      const after = soundReport(optimizeSounds(room, { duplicates: duplicates.checked, unused: unused.checked }).room);
+      const row = (label: string, from: string, to: string) => el('tr', {}, el('th', {}, label), el('td', {}, from), el('td', {}, to));
+      table.replaceChildren(el('tr', {}, el('th', {}, ''), el('th', {}, 'Avant'), el('th', {}, 'Après')),
+        row('Sons de la bibliothèque', String(Object.values(before.kinds).reduce((a, b) => a + b, 0)), String(Object.values(after.kinds).reduce((a, b) => a + b, 0))),
+        row('Fichiers importés', `${before.files} · ${kib(before.fileBytes)}`, `${after.files} · ${kib(after.fileBytes)}`),
+        row('Mémoire des échantillons', kib(before.pcmBytes), kib(after.pcmBytes)),
+        row('Niveau dans le Lab', kib(before.documentBytes), kib(after.documentBytes)),
+        row('Exporté pour le jeu', kib(before.playedBytes), kib(after.playedBytes)));
+    };
+    duplicates.onchange = compare;
+    unused.onchange = compare;
+    compare();
+    const form = el('form', { className: 'sound-optimize' },
+      el('h2', {}, 'Optimiser le niveau'),
+      el('label', {}, duplicates, `Réunir les sons en double (${before.duplicates.reduce((sum, group) => sum + group.length - 1, 0)}) : chaque usage passe au premier`),
+      el('label', {}, unused, `Retirer les sons jamais joués (${before.unused.length}) et les fichiers sans son (${before.unusedFiles.length})`),
+      table,
+      el('p', { className: 'sound-source-type' }, 'Ce qui sonne en jeu ne change pas. Le bouton « Annuler » du Lab défait l’optimisation.'),
+      el('div', { className: 'sound-recipe-actions' }, button('Annuler', () => recipe.close()), el('button', { type: 'submit' }, 'Appliquer')));
+    form.dataset.optimizeDialog = '';
+    form.onsubmit = event => {
+      event.preventDefault();
+      const latest = editor.document;
+      if (!latest) return;
+      if (editor.commit(optimizeSounds(latest, { duplicates: duplicates.checked, unused: unused.checked }).room)) recipe.close();
+    };
+    recipe.replaceChildren(form);
+    recipe.showModal();
   }
 
   const moveSpeaker = barButton('Déplacer', 'pivot', () => {
@@ -860,6 +983,8 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       search, el('div', { className: 'sound-filter-status' }, resultCount, clearFilters), robotNode, sources) },
     { id: 'library', label: 'Bibliothèque', pane: el('div', { className: 'sound-tab-pane' }, library) },
     { id: 'add', label: 'Ajouter', pane: addPane },
+    { id: 'create', label: 'Création', pane: creationPane() },
+    { id: 'diagnostic', label: 'Diagnostic', pane: diagnostic },
   ].map(tab => ({ ...tab, button: el('button', { type: 'button', role: 'tab' }, tab.label) }));
   const chooseTab = (chosen: typeof tabs[number], keep = false) => {
     for (const tab of tabs) {
@@ -867,6 +992,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       tab.button.tabIndex = tab === chosen ? 0 : -1;
       tab.pane.hidden = tab !== chosen;
     }
+    if (chosen.id === 'diagnostic') showDiagnostic();
     if (keep) prefs.set('tab', tabs.indexOf(chosen));
   };
   tabs.forEach((tab, index) => {
@@ -885,7 +1011,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   });
   chooseTab(tabs[prefs.number('tab', 0, 0, tabs.length - 1)] ?? tabs[0]!);
   const leftPane = el('div', { className: 'sound-left', hidden: true },
-    el('div', { className: 'studio-left-tabs', role: 'tablist', ariaLabel: 'Sources, bibliothèque et ajout de sons' }, ...tabs.map(tab => tab.button)),
+    el('div', { className: 'studio-left-tabs', role: 'tablist', ariaLabel: 'Sources, bibliothèque, ajout, création et diagnostic des sons' }, ...tabs.map(tab => tab.button)),
     ...tabs.map(tab => tab.pane));
   // Right panel of the Lab: the inspector of the selected source, over the whole height.
   const rightPane = el('section', { className: 'sound-right sound-inspector', ariaLabel: 'Réglages de la source', hidden: true },
@@ -932,6 +1058,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       libraryKey = nextLibrary;
       previous = room;
       if (refreshLibrary) showLibrary();
+      showDiagnostic();
       barriers = soundBarriers(room.entities);
       const nextBarriers = barriers.map(barrier => `${barrier.id}:${barrier.position.join()}:${barrier.size.join()}:${barrier.angle ?? ''}:${barrier.structure ?? ''}:${barrier.mechanism?.type ?? ''}:${barrier.colliders ? JSON.stringify(barrier.colliders) : ''}`).join(';');
       if (barrierKey !== nextBarriers || zoneCache.size > 400) zoneCache.clear();
