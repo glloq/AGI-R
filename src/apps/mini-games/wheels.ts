@@ -1,0 +1,82 @@
+/*
+ * MJ-3 (docs/86) « Molettes »: a code of 3 to 6 digits; after each try every wheel says whether its
+ * digit must go up or down. Found within the tries wins.
+ */
+import { random } from '../../content/grid-games';
+import { arcade, arcadePreview, clear, type ArcadeGame, type ArcadeState } from './arcade';
+
+export interface WheelsState extends ArcadeState { secret: number[]; digits: number[]; hints: (-1 | 0 | 1 | undefined)[]; tries: number; lives: number; cursor: number }
+
+const W = 480, H = 360, BAR = 296;
+const column = (state: WheelsState, index: number) => {
+  const width = Math.min(72, 440 / state.secret.length);
+  return { x: W / 2 - (width * state.secret.length) / 2 + index * width, w: width };
+};
+
+/** The try: each wheel gets ↑ (go up), ↓ (go down) or ✓. */
+export function check(state: WheelsState) {
+  state.tries++;
+  state.hints = state.digits.map((digit, index) => Math.sign(state.secret[index]! - digit) as -1 | 0 | 1);
+  if (state.hints.every(hint => hint === 0)) state.phase = 'won';
+  else if (state.tries >= state.lives) state.phase = 'lost';
+}
+
+export const wheelsGame: ArcadeGame<WheelsState> = {
+  width: W, height: H,
+  init(level, seed, tune) {
+    const next = random(seed);
+    const secret = Array.from({ length: 3 + level }, () => Math.floor(next() * 10));
+    return { phase: 'ready', secret, digits: secret.map(() => 0), hints: secret.map(() => undefined), tries: 0, lives: tune?.lives ?? [7, 6, 5, 5][level]!, cursor: 0 };
+  },
+  step(state, input) {
+    const turn = (index: number, by: number) => { state.digits[index] = (state.digits[index]! + by + 10) % 10; };
+    for (const key of input.pressed) {
+      if (key === 'arrowleft' || key === 'q' || key === 'a') state.cursor = Math.max(0, state.cursor - 1);
+      else if (key === 'arrowright' || key === 'd') state.cursor = Math.min(state.secret.length - 1, state.cursor + 1);
+      else if (key === 'arrowup' || key === 'z' || key === 'w') turn(state.cursor, 1);
+      else if (key === 'arrowdown' || key === 's') turn(state.cursor, -1);
+      else if (/^[0-9]$/.test(key)) { state.digits[state.cursor] = Number(key); state.cursor = Math.min(state.secret.length - 1, state.cursor + 1); }
+      else if (key === 'enter' || key === ' ') check(state);
+    }
+    for (const tap of input.taps) {
+      if (tap.y >= BAR) { check(state); continue; }
+      const index = state.secret.findIndex((_, i) => { const c = column(state, i); return tap.x >= c.x && tap.x < c.x + c.w; });
+      if (index < 0) continue;
+      state.cursor = index;
+      if (tap.y < 150) turn(index, 1); else if (tap.y > 170) turn(index, -1);
+    }
+  },
+  draw(g, state, palette) {
+    clear(g, W, H, palette);
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    state.secret.forEach((_, index) => {
+      const { x, w } = column(state, index);
+      const cx = x + w / 2;
+      g.fillStyle = palette.dim;
+      g.fillRect(x + 4, 30, w - 8, 230);
+      if (index === state.cursor && state.phase === 'play') { g.strokeStyle = palette.accent; g.lineWidth = 3; g.strokeRect(x + 4, 30, w - 8, 230); }
+      g.fillStyle = palette.ink;
+      g.font = '22px sans-serif';
+      g.fillText('▲', cx, 70);
+      g.fillText('▼', cx, 230);
+      g.font = 'bold 44px monospace';
+      g.fillText(String(state.digits[index]), cx, 152);
+      const hint = state.hints[index];
+      if (hint !== undefined) {
+        g.font = 'bold 24px sans-serif';
+        g.fillStyle = hint === 0 ? palette.good : palette.accent;
+        g.fillText(hint === 0 ? '✓' : hint > 0 ? '↑' : '↓', cx, 278);
+      }
+    });
+    g.fillStyle = palette.accent;
+    g.fillRect(140, BAR + 6, 200, 44);
+    g.fillStyle = palette.background;
+    g.font = 'bold 18px sans-serif';
+    g.fillText('Valider', W / 2, BAR + 28);
+  },
+  status: state => `Essais : ${state.tries} / ${state.lives}`,
+};
+
+export const mount = arcade('wheels', wheelsGame);
+export const preview = arcadePreview(wheelsGame);

@@ -38,3 +38,6 @@
 .mg-frame-tablet { --mg-pad: 14px; border-radius: 26px; }
 .mg-frame-tablet .mg-stage { border-radius: 12px; }
 .mg-frame-plain { border-radius: 4px; box-shadow: 0 6px 24px rgba(0, 0, 0, .5); }
+.mg-menu { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; width: 100%; max-height: 100%; padding: 12px; box-sizing: border-box; overflow: auto; align-content: center; }
+.mg-menu button { display: grid; gap: 2px; min-height: 56px; }
+.mg-menu small { font-size: .72rem; opacity: .8; }

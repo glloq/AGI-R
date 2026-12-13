@@ -6,7 +6,9 @@
  */
 import { EAST, NORTH, SOUTH, WEST, gridPress, gridPuzzle, gridSolved, pipeFlow, type GridGameId, type PipeGrid } from '../content/grid-games';
 import { MINI_GAMES } from '../content/mini-games';
+import type { MiniGameSettings } from '../runtime/affordance';
 import { MINI_GAME_RULES } from '../content/mini-game-rules';
+import { keepRecord, recordOf } from './mini-games/records';
 import { canvasPoint, mix, paletteOf, stageCanvas, type MountMiniGame, type Palette } from './mini-games/stage';
 
 /** The grids being played, kept when the window closes (answer 422) unless the author resets them. */
@@ -99,6 +101,7 @@ export const mount: MountMiniGame = context => {
   let state = !settings.reset && kept.get(context.id)?.key === key ? kept.get(context.id)! : fresh();
   let solved = context.solved;
   let cursor = 0;
+  let newRecord = false;
   const side = MARGIN * 2 + settings.size * CELL;
   const canvas = stageCanvas(side, side, game);
   canvas.classList.add('grid-game-canvas');
@@ -111,7 +114,9 @@ export const mount: MountMiniGame = context => {
     canvas.dataset.miniPhase = solved ? 'won' : 'play';
     canvas.dataset.gridTiles = state.grid.tiles.join(',');
     drawGrid(canvas, game, state.grid, solved ? -1 : cursor, solved, context.palette);
-    context.status(solved ? rules.done : `Coups : ${state.moves}`);
+    // MJ-5: the fewest moves of this grid in this browser.
+    const best = recordOf(`${key}:moves`);
+    context.status(solved ? `${rules.done}${state.moves ? ` En ${state.moves} coups${newRecord ? ' : nouveau record !' : ''}` : ''}` : `Coups : ${state.moves}${best === undefined ? '' : ` · Record : ${best}`}`);
   };
   const turn = (cell: number) => {
     if (solved || cell < 0 || cell >= settings.size * settings.size) return;
@@ -119,7 +124,10 @@ export const mount: MountMiniGame = context => {
     const grid = gridPress(game, state.grid, cell);
     if (grid === state.grid) { show(); return; }
     state = { ...state, grid, moves: state.moves + 1 };
-    if (gridSolved(game, state.grid)) solved = context.win();
+    if (gridSolved(game, state.grid)) {
+      newRecord = keepRecord(`${key}:moves`, state.moves);
+      solved = context.win();
+    }
     show();
   };
   canvas.onclick = event => {
@@ -147,3 +155,12 @@ export const mount: MountMiniGame = context => {
     dispose: () => undefined,
   };
 };
+
+/** MJ-4: the grid as first seen, for the Studio sheet. */
+export function preview(canvas: HTMLCanvasElement, settings: MiniGameSettings, palette: Palette) {
+  const side = MARGIN * 2 + settings.size * CELL;
+  canvas.width = side;
+  canvas.height = side;
+  const game = settings.game as GridGameId;
+  drawGrid(canvas, game, gridPuzzle(game, settings.size, settings.seed), -1, false, palette);
+}

@@ -8,7 +8,7 @@
  * Every mini-game, from the easiest to the hardest for the player. The first three are the grid
  * games of lots E-7a and E-7b; the others are small arcade games drawn on a canvas.
  */
-export const MINI_GAME_IDS = ['target', 'pairs', 'lights', 'sliding', 'sequence', 'pipes', 'dodge', 'paddle', 'snake', 'bricks'] as const;
+export const MINI_GAME_IDS = ['target', 'pairs', 'lights', 'wheels', 'sliding', 'maze', 'sequence', 'pipes', 'shooter', 'rhythm', 'detector', 'dodge', 'paddle', 'snake', 'bricks'] as const;
 export type MiniGameId = typeof MINI_GAME_IDS[number];
 
 export interface MiniGameInfo {
@@ -16,23 +16,31 @@ export interface MiniGameInfo {
   /** « grid »: the size is the side of the grid (3 to 6); « arcade »: the size is the level (3 easy … 6 expert). */
   readonly kind: 'grid' | 'arcade';
   /** The family of the game in the sheet's list. */
-  readonly group: 'Réflexes' | 'Mémoire' | 'Grilles' | 'Arcade';
+  readonly group: 'Réflexes' | 'Mémoire' | 'Logique' | 'Grilles' | 'Arcade';
   /** A short title for the prefab of the catalogue and the screen in the room. */
   readonly prompt: string;
+  /** MJ-3 (answer 566): what « lives » and « goal » mean for this game, when the author may set them. */
+  readonly lives?: string;
+  readonly goal?: string;
 }
 
 /** Rules and controls (rules, hints, results) are in mini-game-rules.ts, loaded with the window. */
 export const MINI_GAMES: Readonly<Record<MiniGameId, MiniGameInfo>> = {
-  target: { label: 'Cibles', kind: 'arcade', group: 'Réflexes', prompt: 'Calibrer le viseur' },
+  target: { label: 'Cibles', kind: 'arcade', group: 'Réflexes', prompt: 'Calibrer le viseur', lives: 'Cibles manquées permises', goal: 'Cibles à toucher' },
   pairs: { label: 'Paires', kind: 'arcade', group: 'Mémoire', prompt: 'Apparier les modules' },
   lights: { label: 'Interrupteurs', kind: 'grid', group: 'Grilles', prompt: 'Rallumer le tableau de commande' },
   sliding: { label: 'Taquin', kind: 'grid', group: 'Grilles', prompt: 'Remettre les fusibles dans l’ordre' },
-  sequence: { label: 'Séquence', kind: 'arcade', group: 'Mémoire', prompt: 'Rejouer le code lumineux' },
+  sequence: { label: 'Séquence', kind: 'arcade', group: 'Mémoire', prompt: 'Rejouer le code lumineux', lives: 'Erreurs permises', goal: 'Longueur du code' },
   pipes: { label: 'Tuyaux', kind: 'grid', group: 'Grilles', prompt: 'Rétablir le circuit de refroidissement' },
-  dodge: { label: 'Esquive', kind: 'arcade', group: 'Arcade', prompt: 'Traverser la pluie de débris' },
-  paddle: { label: 'Raquettes', kind: 'arcade', group: 'Arcade', prompt: 'Battre le processeur de garde' },
-  snake: { label: 'Serpent', kind: 'arcade', group: 'Arcade', prompt: 'Guider la sonde jusqu’aux cellules' },
-  bricks: { label: 'Briques', kind: 'arcade', group: 'Arcade', prompt: 'Percer le pare-feu' },
+  dodge: { label: 'Esquive', kind: 'arcade', group: 'Arcade', prompt: 'Traverser la pluie de débris', lives: 'Chocs permis', goal: 'Secondes à tenir' },
+  paddle: { label: 'Raquettes', kind: 'arcade', group: 'Arcade', prompt: 'Battre le processeur de garde', goal: 'Points pour gagner' },
+  snake: { label: 'Serpent', kind: 'arcade', group: 'Arcade', prompt: 'Guider la sonde jusqu’aux cellules', goal: 'Cellules à prendre' },
+  wheels: { label: 'Molettes', kind: 'arcade', group: 'Logique', prompt: 'Trouver la combinaison', lives: 'Essais' },
+  maze: { label: 'Labyrinthe', kind: 'arcade', group: 'Grilles', prompt: 'Sortir la sonde du réseau' },
+  shooter: { label: 'Tir', kind: 'arcade', group: 'Arcade', prompt: 'Abattre les drones parasites', lives: 'Drones qui passent', goal: 'Drones à abattre' },
+  rhythm: { label: 'Rythme', kind: 'arcade', group: 'Arcade', prompt: 'Synchroniser les impulsions', lives: 'Notes manquées permises', goal: 'Notes à jouer' },
+  detector: { label: 'Détecteur', kind: 'arcade', group: 'Logique', prompt: 'Localiser les fuites', lives: 'Fuites touchées permises' },
+  bricks: { label: 'Briques', kind: 'arcade', group: 'Arcade', prompt: 'Percer le pare-feu', lives: 'Balles' },
 };
 
 /** Words of the size of a game: « 4 × 4 » for a grid, a level for an arcade game. */
