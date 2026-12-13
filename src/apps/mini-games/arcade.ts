@@ -4,6 +4,7 @@
  * most 30 times a second (docs/03: no extra frame), and draws the start, lost and won screens.
  */
 import { MINI_GAMES, type MiniGameId } from '../../content/mini-games';
+import { MINI_GAME_RULES } from '../../content/mini-game-rules';
 import { canvasPoint, stageCanvas, type MiniGameContext, type MountMiniGame, type Palette } from './stage';
 
 export type Phase = 'ready' | 'play' | 'won' | 'lost';
@@ -50,10 +51,10 @@ export function run<S extends ArcadeState>(game: ArcadeGame<S>, state: S, input:
 /** The window's part of an arcade game: canvas, inputs, loop, overlays. */
 export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S>): MountMiniGame {
   return (context: MiniGameContext) => {
-    const about = MINI_GAMES[id];
+    const about = MINI_GAMES[id], rules = MINI_GAME_RULES[id];
     const level = Math.min(3, Math.max(0, context.settings.size - 3));
     const canvas = stageCanvas(game.width, game.height, id);
-    canvas.setAttribute('aria-label', `Mini-jeu « ${about.label} » : ${about.rule.toLowerCase()}. ${about.hint}`);
+    canvas.setAttribute('aria-label', `Mini-jeu « ${about.label} » : ${rules.rule.toLowerCase()}. ${rules.hint}`);
     const g = canvas.getContext('2d');
     let state = game.init(level, context.settings.seed);
     let won = context.solved;
@@ -66,7 +67,7 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
     const show = () => {
       canvas.dataset.miniPhase = state.phase;
       canvas.dataset.miniStatus = game.status(state);
-      context.status(state.phase === 'won' ? about.done : state.phase === 'lost' ? `Perdu. ${game.status(state)}` : game.status(state));
+      context.status(state.phase === 'won' ? rules.done : state.phase === 'lost' ? `Perdu. ${game.status(state)}` : game.status(state));
       if (!g) return;
       game.draw(g, state, context.palette);
       if (state.phase === 'play') return;
@@ -75,8 +76,8 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
       g.fillRect(0, 0, game.width, game.height);
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      const lines = state.phase === 'ready' ? [about.label, about.rule, game.startsOnTap ? 'Clic pour commencer' : 'Clic ou Espace pour commencer']
-        : state.phase === 'lost' ? ['Perdu', game.status(state), 'Clic ou Espace pour rejouer'] : ['Réussi', about.done, context.solved ? 'Déjà réussi avant' : ''];
+      const lines = state.phase === 'ready' ? [about.label, rules.rule, game.startsOnTap ? 'Clic pour commencer' : 'Clic ou Espace pour commencer']
+        : state.phase === 'lost' ? ['Perdu', game.status(state), 'Clic ou Espace pour rejouer'] : ['Réussi', rules.done, context.solved ? 'Déjà réussi avant' : ''];
       g.fillStyle = state.phase === 'won' ? context.palette.good : state.phase === 'lost' ? context.palette.bad : context.palette.accent;
       g.font = 'bold 30px sans-serif';
       g.fillText(lines[0]!, game.width / 2, game.height / 2 - 36);

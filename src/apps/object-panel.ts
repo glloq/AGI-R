@@ -1,6 +1,7 @@
 import { clueUpdates } from '../content/puzzles';
 import { MINI_GAME_IDS, MINI_GAMES, sizeWords, windowOf, WINDOW_DEFAULTS, WINDOW_FRAMES, WINDOW_FRAME_WORDS, WINDOW_SIZES, WINDOW_SIZE_WORDS } from '../content/mini-games';
 import type { GridGameId } from '../content/grid-games';
+import { MINI_GAME_RULES } from '../content/mini-game-rules';
 import { notesSuccess, rewardable, rewardsOf, rewardTargets, successMemory, withReward, withSuccessNote } from '../content/puzzle-rewards';
 import { consoleFaces, faceIds, type FaceId } from '../content/console-faces';
 import { surfacePresetPicker } from './surface-preset-picker';
@@ -630,7 +631,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       }
       withMechanism<typeof mechanism>(entity, { grid: next });
     };
-    const about = MINI_GAMES[grid.game];
+    const about = MINI_GAMES[grid.game], rules = MINI_GAME_RULES[grid.game];
     const groups = [...new Set(MINI_GAME_IDS.map(id => MINI_GAMES[id].group))];
     const game = el('select', {}, ...groups.map(group => {
       const optgroup = document.createElement('optgroup');
@@ -682,7 +683,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         openMiniGameWindow({ id: `trial:${entity.id}`, label: entity.label, title: mechanism.prompt, settings: grid, solved: false, trial: true, win: () => true, closed: () => trial.focus() });
       });
     };
-    const rule = el('p', { className: 'hint' }, `R-01 appuie sur E devant l’écran : le jeu s’ouvre dans sa fenêtre. ${about.rule} ; réussi, l’écran donne son signal.`);
+    const rule = el('p', { className: 'hint' }, `R-01 appuie sur E devant l’écran : le jeu s’ouvre dans sa fenêtre. ${rules.rule} ; réussi, l’écran donne son signal.`);
     const section = el('section', { className: 'grid-game-settings' }, el('h3', {}, 'Mini-jeu'), rule,
       field('Jeu', game), field('Titre affiché', title), field(about.kind === 'grid' ? 'Taille' : 'Niveau', size), draw,
       el('label', { className: 'settings-check' }, reset, 'Repartir de zéro à chaque ouverture'),

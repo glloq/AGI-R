@@ -15,39 +15,24 @@ export interface MiniGameInfo {
   readonly label: string;
   /** « grid »: the size is the side of the grid (3 to 6); « arcade »: the size is the level (3 easy … 6 expert). */
   readonly kind: 'grid' | 'arcade';
-  /** One sentence for the sheet (« Tourner les tuiles… »). */
-  readonly rule: string;
-  /** The controls, shown on the start screen of the window. */
-  readonly hint: string;
-  /** Shown once won. */
-  readonly done: string;
   /** The family of the game in the sheet's list. */
   readonly group: 'Réflexes' | 'Mémoire' | 'Grilles' | 'Arcade';
   /** A short title for the prefab of the catalogue and the screen in the room. */
   readonly prompt: string;
 }
 
+/** Rules and controls (rules, hints, results) are in mini-game-rules.ts, loaded with the window. */
 export const MINI_GAMES: Readonly<Record<MiniGameId, MiniGameInfo>> = {
-  target: { label: 'Cibles', kind: 'arcade', group: 'Réflexes', prompt: 'Calibrer le viseur',
-    rule: 'Toucher les cibles avant qu’elles ne s’éteignent', hint: 'Clic ou toucher sur chaque cible allumée. Trois cibles manquées : perdu.', done: 'Réussi : viseur calibré.' },
-  pairs: { label: 'Paires', kind: 'arcade', group: 'Mémoire', prompt: 'Apparier les modules',
-    rule: 'Retourner les cartes deux par deux pour retrouver toutes les paires', hint: 'Clic, ou flèches puis Espace, pour retourner une carte.', done: 'Réussi : toutes les paires sont trouvées.' },
-  lights: { label: 'Interrupteurs', kind: 'grid', group: 'Grilles', prompt: 'Rallumer le tableau de commande',
-    rule: 'Basculer les interrupteurs (chacun change aussi ses voisins) pour tout allumer', hint: 'Basculer : clic, ou flèches puis Espace. Chaque interrupteur change aussi ses voisins. Tout allumer.', done: 'Réussi : tout est allumé.' },
-  sliding: { label: 'Taquin', kind: 'grid', group: 'Grilles', prompt: 'Remettre les fusibles dans l’ordre',
-    rule: 'Faire glisser les tuiles pour remettre les nombres dans l’ordre', hint: 'Glisser : clic sur une tuile voisine de la case vide, ou flèches puis Espace. Remettre les nombres dans l’ordre.', done: 'Réussi : tout est en ordre.' },
-  sequence: { label: 'Séquence', kind: 'arcade', group: 'Mémoire', prompt: 'Rejouer le code lumineux',
-    rule: 'Regarder les voyants s’allumer puis rejouer la même suite', hint: 'Clic sur un voyant, ou touches 1 2 3 4. Trois erreurs : perdu.', done: 'Réussi : code accepté.' },
-  pipes: { label: 'Tuyaux', kind: 'grid', group: 'Grilles', prompt: 'Rétablir le circuit de refroidissement',
-    rule: 'Tourner les tuiles pour relier l’entrée à la sortie', hint: 'Tourner : clic, ou flèches puis Espace. Relier l’entrée bleue à la sortie.', done: 'Réussi : l’eau passe.' },
-  dodge: { label: 'Esquive', kind: 'arcade', group: 'Arcade', prompt: 'Traverser la pluie de débris',
-    rule: 'Tenir jusqu’à la fin du compte à rebours sans être touché trois fois', hint: 'Flèches ou Q D, ou glisser le doigt. Trois chocs : perdu.', done: 'Réussi : passage tenu.' },
-  paddle: { label: 'Raquettes', kind: 'arcade', group: 'Arcade', prompt: 'Battre le processeur de garde',
-    rule: 'Renvoyer la balle et marquer avant la machine', hint: 'Flèches haut et bas, Z S, ou souris. Le premier qui atteint le score gagne.', done: 'Réussi : la machine est battue.' },
-  snake: { label: 'Serpent', kind: 'arcade', group: 'Arcade', prompt: 'Guider la sonde jusqu’aux cellules',
-    rule: 'Guider le serpent vers les cellules sans toucher les bords ni sa queue', hint: 'Flèches ou Z Q S D, ou toucher le côté où tourner.', done: 'Réussi : toutes les cellules sont prises.' },
-  bricks: { label: 'Briques', kind: 'arcade', group: 'Arcade', prompt: 'Percer le pare-feu',
-    rule: 'Casser toutes les briques avec la balle sans la laisser tomber', hint: 'Flèches ou Q D, ou souris. Espace lance la balle. Trois balles.', done: 'Réussi : le pare-feu est percé.' },
+  target: { label: 'Cibles', kind: 'arcade', group: 'Réflexes', prompt: 'Calibrer le viseur' },
+  pairs: { label: 'Paires', kind: 'arcade', group: 'Mémoire', prompt: 'Apparier les modules' },
+  lights: { label: 'Interrupteurs', kind: 'grid', group: 'Grilles', prompt: 'Rallumer le tableau de commande' },
+  sliding: { label: 'Taquin', kind: 'grid', group: 'Grilles', prompt: 'Remettre les fusibles dans l’ordre' },
+  sequence: { label: 'Séquence', kind: 'arcade', group: 'Mémoire', prompt: 'Rejouer le code lumineux' },
+  pipes: { label: 'Tuyaux', kind: 'grid', group: 'Grilles', prompt: 'Rétablir le circuit de refroidissement' },
+  dodge: { label: 'Esquive', kind: 'arcade', group: 'Arcade', prompt: 'Traverser la pluie de débris' },
+  paddle: { label: 'Raquettes', kind: 'arcade', group: 'Arcade', prompt: 'Battre le processeur de garde' },
+  snake: { label: 'Serpent', kind: 'arcade', group: 'Arcade', prompt: 'Guider la sonde jusqu’aux cellules' },
+  bricks: { label: 'Briques', kind: 'arcade', group: 'Arcade', prompt: 'Percer le pare-feu' },
 };
 
 /** Words of the size of a game: « 4 × 4 » for a grid, a level for an arcade game. */

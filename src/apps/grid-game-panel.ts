@@ -6,6 +6,7 @@
  */
 import { EAST, NORTH, SOUTH, WEST, gridPress, gridPuzzle, gridSolved, pipeFlow, type GridGameId, type PipeGrid } from '../content/grid-games';
 import { MINI_GAMES } from '../content/mini-games';
+import { MINI_GAME_RULES } from '../content/mini-game-rules';
 import { canvasPoint, mix, paletteOf, stageCanvas, type MountMiniGame, type Palette } from './mini-games/stage';
 
 /** The grids being played, kept when the window closes (answer 422) unless the author resets them. */
@@ -94,14 +95,14 @@ export const mount: MountMiniGame = context => {
   const game = settings.game as GridGameId;
   const key = `${game}:${settings.size}:${settings.seed}`;
   const fresh = () => ({ grid: gridPuzzle(game, settings.size, settings.seed), moves: 0, key });
-  const about = MINI_GAMES[game];
+  const about = MINI_GAMES[game], rules = MINI_GAME_RULES[game];
   let state = !settings.reset && kept.get(context.id)?.key === key ? kept.get(context.id)! : fresh();
   let solved = context.solved;
   let cursor = 0;
   const side = MARGIN * 2 + settings.size * CELL;
   const canvas = stageCanvas(side, side, game);
   canvas.classList.add('grid-game-canvas');
-  canvas.setAttribute('aria-label', `Mini-jeu « ${about.label} » ${settings.size} × ${settings.size} : ${about.rule.toLowerCase()}. ${about.hint}`);
+  canvas.setAttribute('aria-label', `Mini-jeu « ${about.label} » ${settings.size} × ${settings.size} : ${rules.rule.toLowerCase()}. ${rules.hint}`);
   canvas.dataset.gridGame = game;
   const show = () => {
     kept.set(context.id, state);
@@ -110,7 +111,7 @@ export const mount: MountMiniGame = context => {
     canvas.dataset.miniPhase = solved ? 'won' : 'play';
     canvas.dataset.gridTiles = state.grid.tiles.join(',');
     drawGrid(canvas, game, state.grid, solved ? -1 : cursor, solved, context.palette);
-    context.status(solved ? about.done : `Coups : ${state.moves}`);
+    context.status(solved ? rules.done : `Coups : ${state.moves}`);
   };
   const turn = (cell: number) => {
     if (solved || cell < 0 || cell >= settings.size * settings.size) return;

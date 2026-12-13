@@ -8,6 +8,8 @@
 import { MINI_GAMES, inkOn, windowOf, type MiniGameId } from '../content/mini-games';
 import type { MiniGameSettings } from '../runtime/affordance';
 import { paletteOf, type MiniGame, type MountMiniGame } from './mini-games/stage';
+// Loaded with the window: nothing in the game's first CSS.
+import './mini-game-window.css';
 
 const GAMES: Record<MiniGameId, () => Promise<{ mount: MountMiniGame }>> = {
   pipes: () => import('./grid-game-panel'),
