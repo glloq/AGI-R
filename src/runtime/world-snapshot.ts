@@ -164,6 +164,9 @@ export const worldSnapshotSchema = z.strictObject({
     rooms: z.array(id).check(z.maxLength(64)),
     track: z.optional(z.tuple([z.number(), z.number(), z.number(), z.number(), z.number(), z.number()])),
     peak: z.optional(z.number()),
+    roomTimes: z.optional(z.record(id, z.number().check(z.gte(0)))),
+    boards: z.optional(z.record(id, z.number().check(z.gte(0)))),
+    at: z.optional(z.number().check(z.gte(0))),
   })),
   /** Messages of the reactions being shown. */
   sayings: z.optional(z.array(z.strictObject({ text: z.string().check(z.maxLength(200)), start: positive, seconds: positive, style: z.optional(z.enum(['title', 'note'])) }))),

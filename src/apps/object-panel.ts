@@ -1,12 +1,15 @@
 import { clueUpdates } from '../content/puzzles';
-import { MINI_GAME_IDS, MINI_GAMES, inkOn, sizeWords, windowOf, WINDOW_DEFAULTS, WINDOW_FRAMES, WINDOW_FRAME_WORDS, WINDOW_SIZES, WINDOW_SIZE_WORDS } from '../content/mini-games';
+import { CABINET_COLORS, MINI_GAME_IDS, MINI_GAMES, inkOn, sizeWords, windowOf, WINDOW_DEFAULTS, WINDOW_FRAMES, WINDOW_FRAME_WORDS, WINDOW_SIZES, WINDOW_SIZE_WORDS } from '../content/mini-games';
 import { MINI_GAME_THEMES, themeOf } from './mini-game-themes';
+import { miniGameIcon } from './mini-game-icons';
 import { MINI_GAME_RULES } from '../content/mini-game-rules';
 import { notesSuccess, rewardable, rewardsOf, rewardTargets, successMemory, withReward, withSuccessNote } from '../content/puzzle-rewards';
 import { consoleFaces, faceIds, type FaceId } from '../content/console-faces';
 import { surfacePresetPicker } from './surface-preset-picker';
 import { ceilingLightsPanel } from './ceiling-lights-panel';
 import { isZiaScreenModel, ziaColours, ziaTints, ziaTintWords } from '../content/zia-screens';
+import { DEFAULT_SCORE_LINES, SCORE_ROWS, SCORE_WHEN_WORDS, scoreLineIds, scoreLineLabel, scoreWhen, type ScoreLineId, type ScoreSettings } from '../content/score-board';
+import { DEFAULT_SCORE_TITLE } from '../runtime/zia-screen';
 import type { Entity, Mechanism, Room } from '../content/room';
 import { roomSize } from '../content/room-edit';
 import { artworkIds, artworkNames, type artworkIds as ArtworkIds } from '../content/surface-materials';
@@ -305,7 +308,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     };
     const choose = el('select', {});
     choose.dataset.screenShow = '';
-    for (const [value, label] of [['zia', 'Le visage de ZIA'], ['image', 'Une image fixe'], ['slides', 'Une petite vidéo (images qui défilent)'], ['off', 'Rien : écran éteint'], ['kit', 'Le dessin du kit (décor)']] as const) choose.add(new Option(label, value));
+    for (const [value, label] of [['zia', 'Le visage de ZIA'], ['image', 'Une image fixe'], ['slides', 'Une petite vidéo (images qui défilent)'], ['scores', 'Le tableau des scores de la partie'], ['off', 'Rien : écran éteint'], ['kit', 'Le dessin du kit (décor)']] as const) choose.add(new Option(label, value));
     choose.value = mode;
     const images = shown?.images ?? [];
     choose.onchange = () => {
@@ -313,10 +316,12 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       if (value === 'zia') return save(undefined, true);
       if (value === 'kit') return save(undefined, false);
       if (value === 'off') return save({ ...shown, show: 'off' });
+      if (value === 'scores') return save({ show: 'scores', ...(shown?.scores ? { scores: shown.scores } : {}) });
       save({ ...shown, show: value as 'image' | 'slides', images: images.length ? (value === 'image' ? images.slice(0, 1) : images) : ['landscape'] });
     };
     section.append(field('Ce que montre l’écran', choose));
-    if (shown && shown.show !== 'off') {
+    if (shown?.show === 'scores') section.append(scoreSection(shown, save));
+    else if (shown && shown.show !== 'off') {
       // The images: one for a still image; for a video, each click adds or removes one, in that order.
       const grid = el('div', { className: 'settings-tiles screen-images' });
       for (const value of artworkIds) {
@@ -343,6 +348,56 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     }
     section.append(ziaSection(entity, mode === 'zia'));
     return section;
+  }
+
+  /**
+   * Lot Z-13 (greg 2026-12-13): the score board — what lights it, its title, its lines (greg's by
+   * default: time, time in each room, messages to ZIA for nothing, shocks, battery left) and
+   * whether counters drawn at random fill the rest of the screen.
+   */
+  function scoreSection(shown: NonNullable<Entity['screen']>, save: (next: NonNullable<Entity['screen']>) => void) {
+    const scores = shown.scores ?? {};
+    const put = (next: ScoreSettings) => {
+      const clean = Object.fromEntries(Object.entries(next).filter(([, value]) => value !== undefined)) as ScoreSettings;
+      const { scores: _old, ...rest } = shown;
+      void _old;
+      save({ ...rest, ...(Object.keys(clean).length ? { scores: clean } : {}) });
+    };
+    const part = el('div', { className: 'score-settings' });
+    part.dataset.scoreSettings = '';
+    part.append(el('p', { className: 'hint' }, 'L’écran reste noir, puis montre les statistiques de la partie et les suit tant que R-01 est devant. Réglez dans « Réglages du niveau › Statistiques » les compteurs enregistrés.'));
+    const when = el('select', {});
+    when.dataset.scoreWhen = '';
+    for (const value of scoreWhen) when.add(new Option(SCORE_WHEN_WORDS[value], value));
+    when.value = scores.when ?? 'near';
+    when.onchange = () => put({ ...scores, when: when.value === 'near' ? undefined : when.value as 'logic' });
+    part.append(field('Il s’allume', when));
+    const title = el('input', { maxLength: 32, value: scores.title ?? DEFAULT_SCORE_TITLE });
+    title.dataset.scoreTitle = '';
+    title.onchange = () => {
+      const text = title.value.trim();
+      put({ ...scores, title: text && text !== DEFAULT_SCORE_TITLE ? text : undefined });
+    };
+    part.append(field('Titre', title));
+    // The lines in their order: a click adds one at the end, or takes it away.
+    const lines = scores.lines ?? DEFAULT_SCORE_LINES;
+    const sameAsDefault = (next: readonly ScoreLineId[]) => next.length === DEFAULT_SCORE_LINES.length && next.every((line, index) => line === DEFAULT_SCORE_LINES[index]);
+    const list = el('div', { className: 'settings-tiles score-lines' });
+    for (const line of scoreLineIds) {
+      const at = lines.indexOf(line);
+      const chip = el('button', { type: 'button', className: 'chip' }, at >= 0 ? `${at + 1}. ${scoreLineLabel(line)}` : scoreLineLabel(line));
+      chip.dataset.scoreLine = line;
+      chip.setAttribute('aria-pressed', String(at >= 0));
+      chip.onclick = () => {
+        const next = at >= 0 ? lines.filter(item => item !== line) : [...lines, line].slice(0, SCORE_ROWS);
+        put({ ...scores, lines: sameAsDefault(next) ? undefined : next });
+      };
+      list.append(chip);
+    }
+    part.append(el('h4', {}, `Lignes, dans l’ordre (${SCORE_ROWS} au plus)`), list);
+    part.append(checkbox('Compléter l’écran par des compteurs pris au hasard', scores.random !== false, on => put({ ...scores, random: on ? undefined : false })));
+    part.append(el('button', { type: 'button', onclick: () => put({}) }, 'Revenir aux lignes de base'));
+    return part;
   }
 
   function ziaSection(entity: Entity, forced = false) {
@@ -638,19 +693,27 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       withMechanism<typeof mechanism>(entity, { grid: next });
     };
     const about = MINI_GAMES[grid.game], rules = MINI_GAME_RULES[grid.game];
-    const groups = [...new Set(MINI_GAME_IDS.map(id => MINI_GAMES[id].group))];
-    const game = el('select', {}, ...groups.map(group => {
-      const optgroup = document.createElement('optgroup');
-      optgroup.label = group;
-      optgroup.append(...MINI_GAME_IDS.filter(id => MINI_GAMES[id].group === group).map(id => {
-        const option = el('option', { value: id }, MINI_GAMES[id].label);
-        option.selected = id === grid.game;
-        return option;
-      }));
-      return optgroup;
-    }));
+    // MJ-12 (greg): each game is chosen by its icon; its name shows on hover.
+    const game = el('div', { className: 'mini-game-picker' });
+    game.setAttribute('role', 'group');
+    game.setAttribute('aria-label', 'Jeu');
     game.dataset.gridKind = '';
-    game.onchange = () => setGrid({ game: game.value as Grid['game'] });
+    game.innerHTML = MINI_GAME_IDS.map(id => `<button type="button" data-grid-game="${id}" title="${MINI_GAMES[id].label} (${MINI_GAMES[id].group.toLowerCase()})" aria-pressed="${id === grid.game}">${miniGameIcon(id)}</button>`).join('');
+    const choose = (chosen: Grid['game']) => {
+      for (const button of game.querySelectorAll<HTMLElement>('[data-grid-game]')) button.setAttribute('aria-pressed', String(button.dataset.gridGame === chosen));
+      const before = stored().game;
+      setGrid({ game: chosen });
+      // MJ-12: the arcade cabinet takes the colour of its game; a title left as the old game's
+      // follows the new one.
+      update(entity.id, item => {
+        const terminal = item.mechanism as typeof mechanism;
+        const prompt = terminal.prompt === MINI_GAMES[before].prompt ? MINI_GAMES[chosen].prompt : terminal.prompt;
+        return { ...item, ...(item.model === 'arcade-cabinet' ? { color: CABINET_COLORS[chosen] } : {}), mechanism: { ...terminal, prompt } } as Entity;
+      });
+      // The rules, levels, lives and preview depend on the game: the sheet is drawn again.
+      void render(true).then(() => container.querySelector<HTMLElement>(`[data-grid-game="${chosen}"]`)?.focus());
+    };
+    for (const button of game.querySelectorAll<HTMLButtonElement>('[data-grid-game]')) button.onclick = () => choose(button.dataset.gridGame as Grid['game']);
     const size = el('select', {}, ...[3, 4, 5, 6].map(n => {
       const option = el('option', { value: String(n) }, sizeWords(grid.game, n));
       option.selected = n === grid.size;
@@ -710,7 +773,9 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
           if (box.checked) chosen.add(id); else chosen.delete(id);
           setGrid({ choice: chosen.size >= 2 ? MINI_GAME_IDS.filter(game => chosen.has(game)) : undefined });
         };
-        return el('label', { className: 'settings-check' }, box, MINI_GAMES[id].label);
+        const icon = el('span', { className: 'mini-game-choice-icon' });
+        icon.innerHTML = miniGameIcon(id, 20);
+        return el('label', { className: 'mini-game-choice-item', title: MINI_GAMES[id].label }, box, icon);
       }));
     choices.open = chosen.size > 0;
     const trial = el('button', { type: 'button' }, 'Essayer dans sa fenêtre');

@@ -245,6 +245,11 @@ export function complexeRoom(): Room {
       add(up(piece(structure, 'terminal', 'terminal', 'Terminal de sortie', [8.4, 3.4], {
         mechanism: { type: 'terminal', prompt: 'Code de sortie ?', answers: [COMPLEXE_CODE], hint: 'La pièce sombre : allumez la lampe et regardez le sol.' },
       }, 3)));
+      // Lot Z-13: the score board on the south wall, dark until R-01 comes within 5 m (near the hatch),
+      // then the play's results; the code typed at the terminal lights it again (new random lines).
+      add(up(piece(structure, 'kit:video-conference-screen', 'tableau-scores', 'Tableau des scores', [7.4, 6.85], {
+        screen: { show: 'scores', scores: { title: 'Résultats de R-01' } },
+      }, 2), 1.3));
       add(up(piece(structure, 'exit', 'sortie', 'Trappe de sortie', [7.4, 2.6], { model: 'exit-hatch', mechanism: { type: 'exit', locked: true } })));
       // Jumps (P-1, P-0): a step (small hop), a crate (charged jump), a landing (at the limit).
       for (const [id, label, x, h, style, edge] of [['saut-marche', 'Marche (12 cm)', 4.4, 0.12, 0, 0], ['saut-caisse', 'Caisse (30 cm)', 5.3, 0.3, 3, 0], ['saut-palier', 'Palier (48 cm)', 6.3, 0.48, 4, 2]] as const) {
@@ -294,6 +299,7 @@ export function complexeRoom(): Room {
     reactions: [
       { id: 'intro', label: 'Accueil', when: [{ on: 'level-starts' }], do: [say('Station technique. Sortez de la capsule et levez la tête.', 5)] },
       { id: 'bouton-rouge', label: 'Bouton de la salle rouge', group: 'Portes', once: true, when: [{ on: 'activated', entity: 'bouton-rouge' }], do: [say('La salle rouge s’ouvre.')] },
+      { id: 'scores-sortie', label: 'Code accepté : les scores', once: true, when: [{ on: 'turns-on', entity: 'terminal' }], do: [{ do: 'scores', board: 'tableau-scores' }] },
       { id: 'rouge', label: 'Plaque de la salle rouge', once: true, when: [{ on: 'turns-on', entity: 'plaque-rouge' }], do: [cue('success'), say('Plaque chargée : le terminal de l’étage attend le code.')] },
       { id: 'ambiance-zia', label: 'Ambiance · Ventilation de l’étage', group: 'Ambiances du Plan sonore', rerun: 'ignore',
         when: [{ on: 'level-starts' }, { on: 'every', seconds: 10 }], do: [{ do: 'pulse', entity: 'zia-ventilation', input: 'in' }] },
@@ -372,23 +378,23 @@ export function complexeRoom(): Room {
   // in front of R-01 as it leaves its capsule; each lights its green lamp once solved.
   const games = [['puzzle-sliding', 5.6], ['puzzle-lights', 6.5], ['puzzle-pipes', 7.4]].reduce(
     (level, [prefab, x]) => insertPrefab(level, prefab as string, [x as number, 0, 0.3], prefabLibrary[prefab as string]!), built);
-  // Lots MJ-1 to MJ-3 (docs/86): one multi-game arcade borne against the hall's south wall, by the
-  // capsule: the player chooses among all the games. A borne costs about three objects to draw and
-  // the hall (94 % of « PC modeste ») has room for one. ZIA cheers the first game won (answer 564).
-  const placed = insertPrefab(games, 'puzzle-paddle', [1.4, 0, 6.65], turnedPrefab(prefabLibrary['puzzle-paddle']!));
-  const borne = 'puzzle-paddle-1-screen';
+  // Lots MJ-1 to MJ-3, MJ-12 (docs/86): one arcade cabinet against the hall's south wall, by the
+  // capsule: the player chooses among all the games. A cabinet costs about three objects to draw
+  // and the hall (94 % of « PC modeste ») has room for one. ZIA cheers the first game won (answer 564).
+  const placed = insertPrefab(games, 'arcade-cabinet', [1.4, 0, 6.45], turnedPrefab(prefabLibrary['arcade-cabinet']!));
+  const borne = 'arcade-cabinet-1-cabinet';
   const window: MiniGameWindow = { frame: 'arcade', size: 'large', background: '#05070a', frameColor: '#1a1030', accent: '#ff8800' };
   const cheer = { id: 'zia-borne', label: 'ZIA : borne d’arcade réussie', group: 'ZIA', once: true, when: [{ on: 'turns-on', entity: borne }],
     do: [{ do: 'zia', text: 'Tu as gagné à la borne ! Je savais que tu avais des réflexes cachés.', mood: 'happy' }] } as unknown as NonNullable<Room['reactions']>[number];
   const names: Record<string, string> = { 'puzzle-pipes-1-screen': 'Écran Tuyaux', 'puzzle-lights-1-screen': 'Écran Interrupteurs', 'puzzle-sliding-1-screen': 'Écran Taquin', [borne]: 'Borne d’arcade' };
   const named = withSuccessNote({ ...placed,
-    // No light (a light map): the screen turns green.
-    entities: placed.entities.filter(entity => entity.id !== 'puzzle-paddle-1-lamp').map(entity => {
+    // No light (a light map): the cabinet's lamp stays out.
+    entities: placed.entities.filter(entity => entity.id !== 'arcade-cabinet-1-lamp').map(entity => {
       const labelled = names[entity.id] ? { ...entity, label: names[entity.id]! } : entity;
       return entity.id === borne && labelled.mechanism?.type === 'terminal' && labelled.mechanism.grid
         ? { ...labelled, mechanism: { ...labelled.mechanism, grid: { ...labelled.mechanism.grid, window, choice: [...MINI_GAME_IDS] } } } : labelled;
     }),
-    links: placed.links.filter(link => link.to !== 'puzzle-paddle-1-lamp'),
+    links: placed.links.filter(link => link.to !== 'arcade-cabinet-1-lamp'),
     reactions: [...(placed.reactions ?? []), cheer] }, 'puzzle-sliding-1-screen', true);
   // « Animer »: the alarm lamp of the red room (ambiances, docs/46 § 6.6).
   return roomSchema.parse(setAmbiance(named, 'plan-lamp-rouge-1', animationPresets.find(item => item.id === 'emergency')!, 'always'));
