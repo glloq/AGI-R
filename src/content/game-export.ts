@@ -47,14 +47,14 @@ export function gameLevel(input: Room) {
   const defaults = sameJson(roomSchema.parse(compact), reference) ? compact : used;
   const rounded = withoutNoise(defaults) as Room;
   const room = close(roomSchema.parse(rounded), reference) ? rounded : defaults;
-  return { room, removed: { ...removed, soundVariants: sounds.removed.variants, soundSettings: sounds.removed.settings, soundFiles: sounds.removed.files }, bytes: { before, after: JSON.stringify(room).length } };
+  return { room, removed: { ...removed, soundMerged: sounds.removed.merged, soundVariants: sounds.removed.variants, soundSettings: sounds.removed.settings, soundFiles: sounds.removed.files }, bytes: { before, after: JSON.stringify(room).length } };
 }
 
 /** « 12,1 ko au lieu de 15,9 ko, 1 mémoire et 2 clips inutilisés retirés » (the room text, before its resources). */
 export function describeGameLevel(level: ReturnType<typeof gameLevel>) {
   const kb = (bytes: number) => `${(bytes / 1024).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} ko`;
   const names = { memories: 'mémoire(s)', motions: 'mouvement(s)', clips: 'clip(s)', cameras: 'caméra(s)', reactions: 'réaction(s) désactivée(s)', tracks: 'piste(s) jamais jouée(s)',
-    soundVariants: 'variante(s) sonore(s)', soundSettings: 'réglage(s) de son sans effet', soundFiles: 'fichier(s) sonore(s)' } as const;
+    soundMerged: 'son(s) en double', soundVariants: 'variante(s) sonore(s)', soundSettings: 'réglage(s) de son sans effet', soundFiles: 'fichier(s) sonore(s)' } as const;
   const parts = (Object.keys(names) as (keyof typeof names)[]).filter(key => level.removed[key] > 0).map(key => `${level.removed[key]} ${names[key]}`);
   return `${kb(level.bytes.after)} au lieu de ${kb(level.bytes.before)}${parts.length ? ` ; inutilisés, retirés : ${parts.join(', ')}` : ''}`;
 }

@@ -115,13 +115,13 @@ test('l’export retire des sons ce qui ne change rien en jeu, et rien d’autre
   // Variants: the one still assigned stays, without its name; those of the decor, of the muted speaker and of nothing go.
   expect(played.settings?.soundLibrary).toEqual({ 'son-a': { label: '-', base: 'door-close', recipe: { pitch: 0.6, gain: 0.9 } } });
   // decor 5, door 3, muted speaker 4, the floor share of the speaker 1, the jump 1.
-  expect(removed).toEqual({ variants: 3, settings: 14, files: 0 });
+  expect(removed).toEqual({ merged: 0, variants: 3, settings: 14, files: 0 });
   // The other objects are the same objects, not copies.
   expect(played.entities.find(entity => entity.id === 'lampe')).toBe(room.entities.find(entity => entity.id === 'lampe'));
   // The result is a valid level, and a second pass finds nothing more.
   expect(() => roomSchema.parse(played)).not.toThrow();
   const again = soundsForPlay(played);
-  expect(again.removed).toEqual({ variants: 0, settings: 0, files: 0 });
+  expect(again.removed).toEqual({ merged: 0, variants: 0, settings: 0, files: 0 });
   expect(again.room).toBe(played);
 });
 

@@ -1,6 +1,7 @@
 import type { Entity, Room } from './room';
 import { ACTION_SOUNDS, type ActionSound, type VariantId } from './sound-cues';
 import { soundDependencies } from './sound-bank';
+import { mergeSameSounds } from './sound-compile';
 import { creditRequired, type SoundFileId } from './sound-files';
 
 /**
@@ -24,6 +25,8 @@ function playedFile(file: SoundFile): SoundFile {
 
 /** What the export took out of the sounds of a level. */
 export interface SoundsRemoved {
+  /** Sounds of the bank that were the same sound as another, their uses moved to it (A6). */
+  readonly merged: number;
   /** Imported files no kept sound plays (A4). */
   readonly files: number;
   /** Variants of the library that no sound the player can hear is assigned to. */
@@ -86,7 +89,9 @@ function playedSounds(entity: Entity): { fields: SoundFields; removed: number } 
  *
  * Pure, and it copies only what it changes: the atelier calls it to show what the game will keep.
  */
-export function soundsForPlay(room: Room): { room: Room; removed: SoundsRemoved } {
+export function soundsForPlay(input: Room): { room: Room; removed: SoundsRemoved } {
+  // The same sound under several names is one sound for the game (A6): made once, kept once.
+  const { room, merged } = mergeSameSounds(input);
   let settingsRemoved = 0;
   let entities: Entity[] | undefined;
   room.entities.forEach((entity, index) => {
@@ -123,8 +128,8 @@ export function soundsForPlay(room: Room): { room: Room; removed: SoundsRemoved 
   const filesRemoved = Object.keys(settings?.soundFiles ?? {}).length - files.length;
   const filesTrimmed = files.some(([id, file]) => JSON.stringify(file) !== JSON.stringify(settings?.soundFiles?.[id as SoundFileId]));
 
-  const removed = { variants: variantsRemoved, settings: settingsRemoved, files: filesRemoved };
-  if (!entities && !actionsRemoved && !variantsRemoved && !named && !filesRemoved && !filesTrimmed) return { room, removed };
+  const removed = { merged, variants: variantsRemoved, settings: settingsRemoved, files: filesRemoved };
+  if (!entities && !actionsRemoved && !variantsRemoved && !named && !filesRemoved && !filesTrimmed) return { room: merged ? room : input, removed };
   const next = { ...settings } as { -readonly [K in keyof NonNullable<Room['settings']>]: NonNullable<Room['settings']>[K] };
   if (actions.length) next.actionSounds = Object.fromEntries(actions) as NonNullable<typeof next.actionSounds>;
   else delete next.actionSounds;

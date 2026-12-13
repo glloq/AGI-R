@@ -58,7 +58,7 @@ afterAll(() => {
   vi.unstubAllGlobals();
 });
 
-it('sons continus : R-01 traverse l’Acoustic Lab', () => {
+it('sons continus : R-01 traverse l’Acoustic Lab', async () => {
   const room = acousticLabRoom();
   const sources = room.entities.filter((entity): entity is Entity & { soundLoop: NonNullable<Entity['soundLoop']> } => !!entity.soundLoop);
   const barriers = soundBarriers(room.entities);
@@ -72,12 +72,14 @@ it('sons continus : R-01 traverse l’Acoustic Lab', () => {
   for (let run = 0; run < RUNS; run++) {
     const audio = fakeAudioContext();
     vi.stubGlobal('AudioContext', audio.FakeContext);
-    const player = new SoundPlayer(() => true);
+    // The bank of the level (A5): the conveyors' run phase loops its ZzFX sound, made at the start.
+    const player = new SoundPlayer(() => true, undefined, room.settings?.soundLibrary as never);
+    await player.prepare();
     let tick = 0;
     // A door opens as R-01 passes it, every few metres: the paths through it change.
     const open = (door: Entity) => (tick >> 5) % 2 === 0 && door.id.length % 2 === 0;
     // As the session: one level object per source, kept (A1); the reference A built new ones.
-    const levels = sources.map(entity => ({ id: entity.id, kind: entity.soundLoop.kind, gain: 0, muffled: false, priority: loopPriority(entity) }));
+    const levels = sources.map(entity => ({ id: entity.id, kind: entity.soundLoop.kind, gain: 0, muffled: false, priority: loopPriority(entity), sound: entity.soundEvents?.run }));
     const update = (listener: [number, number, number]) => {
       sources.forEach((entity, index) => {
         const { gain, muffled } = soundPath(entity, listener, barriers, open);
@@ -136,6 +138,22 @@ it('sons déclenchés : temps et nœuds par son', () => {
   };
   results.memory = { pcmBytes: audio.counts.pcmBytes, buffers: audio.counts.buffers, contexts: audio.counts.contexts };
   player.dispose();
+});
+
+it('compilation pour le jeu (A6) : poids des sons avant/après, campagne et cartes', async () => {
+  const { gameLevel } = await import('../../src/content/game-export');
+  const { campaignSoundReport } = await import('../../src/content/sound-compile');
+  const { campaignRooms } = await import('../../src/content/campaign');
+  const { roomSchema } = await import('../../src/content/room-migrations');
+  const { complexeRoom } = await import('../../src/content/maps/complexe');
+  const sources = [...campaignRooms.map(room => roomSchema.parse(room)), complexeRoom(), acousticLabRoom()];
+  const started = performance.now();
+  const pairs = sources.map(source => ({ source, played: gameLevel(source).room }));
+  const compileMs = performance.now() - started;
+  const report = campaignSoundReport(pairs);
+  results.compile = { levels: report.levels.length, compileMs: +compileMs.toFixed(1), soundBytes: { before: report.before, after: report.after }, shared: report.shared,
+    perLevel: report.levels.filter(level => level.before > 2).map(level => ({ id: level.id, before: level.before, after: level.after, modules: level.modules })) };
+  expect(report.after).toBeLessThanOrEqual(report.before);
 });
 
 it('ZzFX (A3) : génération une fois, puis lecture depuis le cache', async () => {

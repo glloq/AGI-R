@@ -6,7 +6,8 @@ import { audioCost } from '../../content/resources/audio-cost';
 import { componentKind, type SoundComponentKind } from '../../content/sound-bank';
 import { base64Bytes } from '../../content/sound-files';
 import { soundsForPlay } from '../../content/sound-export';
-import type { Entity, Room } from '../../content/room';
+import { mergeSameSounds, sameSounds } from '../../content/sound-compile';
+import type { Room } from '../../content/room';
 
 /**
  * The « Diagnostic » space of the atelier Sons (chantier audio v2, A8), Lab only: what the level's
@@ -56,8 +57,6 @@ function references(room: Room): Set<string> {
   return used;
 }
 
-/** What makes two sounds of the bank the same sound (their name aside). */
-const contentOf = (variant: Variant) => JSON.stringify({ base: variant.base, recipe: variant.recipe, zzfx: variant.zzfx, seed: variant.seed, sample: variant.sample, parts: variant.parts, priority: variant.priority });
 
 export function soundReport(room: Room): SoundReport {
   const profile = audioProfileOf(designProfileOf(room.settings));
@@ -65,13 +64,10 @@ export function soundReport(room: Room): SoundReport {
   const files = room.settings?.soundFiles ?? {};
   const kinds: Record<SoundComponentKind, number> = { synth: 0, zzfx: 0, sample: 0, composite: 0 };
   let pcmBytes = 0;
-  const groups = new Map<string, VariantId[]>();
-  for (const [id, variant] of Object.entries(library) as [VariantId, Variant | undefined][]) {
+  for (const variant of Object.values(library) as (Variant | undefined)[]) {
     if (!variant) continue;
     kinds[componentKind(variant)]++;
     if (variant.zzfx) pcmBytes += zzfxLength(variant.zzfx) * 4;
-    const key = contentOf(variant);
-    groups.set(key, [...groups.get(key) ?? [], id]);
   }
   const fileBytes = Object.values(files).reduce((sum, file) => sum + (file ? base64Bytes(file.data) : 0), 0);
   // A file is decoded once, whatever the sounds that play it.
@@ -80,7 +76,7 @@ export function soundReport(room: Room): SoundReport {
   const unused = (Object.keys(library) as VariantId[]).filter(id => !used.has(id));
   const playing = new Set(Object.entries(library).flatMap(([id, variant]) => used.has(id) && variant?.sample ? [variant.sample] : []));
   const unusedFiles = Object.keys(files).filter(id => !playing.has(id as never));
-  const duplicates = [...groups.values()].filter(group => group.length > 1);
+  const duplicates = sameSounds(library);
   const loops = audioCost(room).loops;
   const documentBytes = bytesOf(room);
   const playedBytes = bytesOf(soundsForPlay(room).room);
@@ -104,25 +100,12 @@ export interface OptimizeChoices {
   readonly unused: boolean;
 }
 
-/** Renames the bank's sounds in everything that names them. */
-function renamed(room: Room, rename: ReadonlyMap<string, VariantId>): Room {
-  if (!rename.size) return room;
-  const to = <T extends string | undefined>(sound: T): T => (sound && rename.get(sound) as T) || sound;
-  const record = <R extends Readonly<Partial<Record<string, string>>> | undefined>(value: R): R => value && Object.fromEntries(Object.entries(value).map(([key, sound]) => [key, to(sound)])) as R;
-  const settings = room.settings;
-  const library = Object.fromEntries(Object.entries(settings?.soundLibrary ?? {}).flatMap(([id, variant]) => rename.has(id) || !variant ? [] : [[id, variant.parts ? { ...variant, parts: variant.parts.map(part => ({ ...part, ref: to(part.ref) })) } : variant]]));
-  const entities = room.entities.map(entity => entity.soundCues || entity.soundEvents ? { ...entity, ...(entity.soundCues ? { soundCues: record(entity.soundCues) } : {}), ...(entity.soundEvents ? { soundEvents: record(entity.soundEvents) } : {}) } as Entity : entity);
-  return { ...room, entities, settings: { ...settings, soundLibrary: library as Library, ...(settings?.actionSounds ? { actionSounds: record(settings.actionSounds) } : {}) } };
-}
-
 /** The level with the chosen changes, and what they took out. */
 export function optimizeSounds(room: Room, choices: OptimizeChoices): { room: Room; merged: number; removed: number; files: number } {
   let next = room;
   let merged = 0;
   if (choices.duplicates) {
-    const rename = new Map<string, VariantId>();
-    for (const [kept, ...others] of soundReport(room).duplicates) for (const other of others) { rename.set(other, kept!); merged++; }
-    next = renamed(next, rename);
+    ({ room: next, merged } = mergeSameSounds(next));
   }
   let removed = 0;
   let files = 0;

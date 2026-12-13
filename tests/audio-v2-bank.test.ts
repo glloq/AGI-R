@@ -140,7 +140,7 @@ it('A2 : l’export pour le jeu garde les composants d’un son composé affect�
       'son-blip': { label: 'Blip', base: 'click', recipe, zzfx: [1, null, 880] },
       'son-relais': { label: 'Relais', base: 'click', recipe },
       'son-machine': { label: 'Machine', base: 'thud', recipe, parts: [{ ref: 'son-blip' }, { ref: 'son-relais', delay: 0.2 }] },
-      'son-inutile': { label: 'Inutile', base: 'click', recipe },
+      'son-inutile': { label: 'Inutile', base: 'error', recipe },
     },
     actionSounds: { push: 'son-machine' } } });
   const played = soundsForPlay(parsed);
