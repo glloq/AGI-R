@@ -94,3 +94,17 @@ Séquence, Tuyaux, Tir, Rythme, Détecteur, Esquive, Raquettes, Serpent, Briques
 - Suivent le réglage « Sons » du joueur (`agi-r-sound`) ; un seul contexte audio pour tous les jeux,
   créé au premier son (toujours après un clic ou une touche). Hors de `src/audio` : les sons du
   monde ne changent pas.
+
+## 7. MJ-8 : trois jeux de plus (18 en tout)
+
+- **Caisses** (Logique) : pousser chaque caisse sur un repère, jamais la tirer ; U annule un coup.
+  Plateaux dessinés à la main, deux par niveau, retournés en miroir selon la graine ; un test les
+  résout tous (recherche en largeur) : 1 à 36 coups.
+- **Traversée** (Réflexes) : traverser une halle de rails, une case par appui ; un chariot renvoie
+  en bas. Vies = chocs permis, score = traversées (2 par défaut).
+- **Tunnel** (Arcade) : la sonde tombe seule, clic, Espace ou ↑ la fait remonter ; tenir jusqu'à la
+  fin du compte à rebours. Réglé pour qu'un pilote qui vise le centre gagne presque toujours, même
+  en Expert.
+- Ordre : Cibles, Paires, Interrupteurs, Molettes, Taquin, Labyrinthe, Séquence, Tuyaux, Caisses,
+  Tir, Traversée, Rythme, Détecteur, Esquive, Tunnel, Raquettes, Serpent, Briques. La borne de
+  Complexe propose les 18.

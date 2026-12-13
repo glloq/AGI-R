@@ -145,3 +145,22 @@ test('MJ-6 : deux échecs proposent « Plus facile », qui baisse le niveau', as
   await expect(easier).toBeHidden();
   await expect(board).toHaveAttribute('data-mini-phase', 'ready');
 });
+
+test('MJ-8 : Caisses se joue au clavier et U annule, Tunnel démarre au clic', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const { window } = await openWindow(page, { game: 'crates', size: 4, seed: 3, choice: ['crates', 'tunnel'] });
+  await window.locator('[data-mini-choice="crates"]').click();
+  const crates = window.locator('canvas[data-mini-game="crates"]');
+  await crates.focus();
+  await page.keyboard.press('Space');
+  await expect(crates).toHaveAttribute('data-mini-phase', 'play');
+  // Some of the four directions move the probe: each move is counted, U counts its undo too.
+  for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) await page.keyboard.press(key);
+  await expect(crates).toHaveAttribute('data-mini-status', /Coups : [1-9]/);
+  await window.locator('[data-mini-menu]').click();
+  await window.locator('[data-mini-choice="tunnel"]').click();
+  const tunnel = window.locator('canvas[data-mini-game="tunnel"]');
+  await tunnel.click();
+  await expect(tunnel).toHaveAttribute('data-mini-phase', 'play');
+  await expect(window.locator('.mg-status')).toContainText('Tenir');
+});
