@@ -389,6 +389,7 @@ export function mount(host: HTMLElement) {
       const [{ levelFile, LEVEL_EXTENSION, LEVEL_MIME }, { bundledModel }] = await Promise.all([
         import('../content/level-container'), import('../content/bundled-models'),
       ]);
+      const { withAiNotice } = await import('../content/ai-notice');
       const shipped = (id: string) => bundledModel(id) !== undefined;
       const { images, models: stored } = await levelResources(room, shipped);
       const reduced: string[] = [];
@@ -401,7 +402,8 @@ export function mount(host: HTMLElement) {
           if (written.reduced) reduced.push(`${written.label} ${written.reduced.from.join('×')} → ${written.reduced.to.join('×')}`);
         }
       }
-      const file = levelFile(room, images, stored, shipped);
+      // A level alone carries the notice to AIs at its head (q. 770): the game's ZIP has AI_README.md.
+      const file = levelFile(withAiNotice(room), images, stored, shipped);
       // Resources travel in the binary `.agir` (ADR 0100); a room alone stays a readable `.json`.
       if (file.content instanceof Uint8Array) download(name.replace(/\.json$/, LEVEL_EXTENSION), file.content, LEVEL_MIME);
       else download(name, game ? JSON.stringify(file.content) : JSON.stringify(file.content, null, 2), 'application/json');
