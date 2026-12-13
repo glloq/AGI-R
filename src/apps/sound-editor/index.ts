@@ -13,6 +13,7 @@ import { ambienceReaction, cuesOf, soundKindOf, soundKinds, soundTuned, usageOf,
 import { roomOwners, sourceGroups } from './source-tree';
 import { groundReach, storeyReach } from './storey-reach';
 import { synthControls } from './synth-controls';
+import { zzfxDesigner } from './zzfx-designer';
 import { tuneComposer } from './tune-composer';
 import { SOUND_LOOPS } from '../../content/sound-loops';
 import { SOUND_LOOP_LABELS } from './tune-presets';
@@ -415,8 +416,41 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     draw(true);
   }
 
+  /**
+   * A ZzFX sound of the level (audio v2, A3): made with the designer, saved as a variant of the
+   * bank. `key` absent: a new one, played instead of `base` where it is assigned.
+   */
+  function editZzfx(key: VariantId | undefined, base: Cue = 'click') {
+    const variant = key ? variantOf(key) : undefined;
+    const designer = zzfxDesigner(variant?.zzfx, variant?.seed ?? 1);
+    const name = el('input', { type: 'text', maxLength: 60, required: true, value: variant?.label ?? 'Son ZzFX' });
+    const replaces = el('select', {}, ...librarySections.flatMap(section => section.cues.map(cue => el('option', { value: cue, selected: cue === (variant?.base ?? base) }, labels[cue]))));
+    const form = el('form', { className: 'zzfx-form' },
+      el('h2', {}, key ? `Son ZzFX · ${variant?.label ?? ''}` : 'Nouveau son ZzFX'),
+      field('Nom du son', name), field('Joue à la place de', replaces),
+      designer.element,
+      el('div', { className: 'sound-recipe-actions' }, button('Annuler', () => recipe.close()), el('button', { type: 'submit' }, 'Enregistrer dans le niveau')));
+    form.onsubmit = event => {
+      event.preventDefault();
+      const room = editor.document;
+      const label = name.value.trim();
+      if (!room || !label) return;
+      const id: VariantId = key ?? `son-${crypto.randomUUID()}`;
+      const own = room.settings?.soundLibrary?.[id];
+      const soundLibrary = { ...room.settings?.soundLibrary, [id]: {
+        ...own, label, base: replaces.value as Cue, recipe: own?.recipe ?? { pitch: 1, gain: 1 },
+        zzfx: designer.params(), ...(designer.seed() !== 1 ? { seed: designer.seed() } : {}),
+      } };
+      if (editor.commit({ ...room, settings: { ...room.settings, soundLibrary } })) recipe.close();
+    };
+    recipe.onclose = () => { player.stop(); };
+    recipe.replaceChildren(form);
+    recipe.showModal();
+  }
+
   function editCue(key: SoundKey) {
     const variant = variantOf(key);
+    if (variant?.zzfx && isVariant(key)) { editZzfx(key); return; }
     const cue = isVariant(key) ? variant?.base : key;
     if (!cue) return;
     const current = recipeOf(key) ?? { pitch: 1, gain: 1 };
@@ -582,6 +616,10 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     library.replaceChildren(...librarySections.flatMap(section =>
       [el('h3', {}, section.label), ...section.cues.map(cue => row(cue, section.glyph))]));
     if (variants.length) library.append(el('h3', {}, 'Variantes du niveau'), ...variants.map(key => row(key, 'sliders')));
+    const zzfx = glyphButton('Nouveau son ZzFX', 'sliders', () => editZzfx(undefined));
+    zzfx.dataset.newZzfx = '';
+    zzfx.title = 'Créer un son par le générateur ZzFX : familles, mutations, variantes, favoris';
+    library.append(el('h3', {}, 'Création'), el('div', { className: 'sound-library-row' }, zzfx));
   }
 
   const moveSpeaker = barButton('Déplacer', 'pivot', () => {

@@ -179,7 +179,7 @@ test('Sons : sources en arbre par étage et par pièce, nœud « Robot », ongle
 
   // The library lists every family; « Ajouter » starts the placement of a speaker of the chosen kind.
   await left.getByRole('tab', { name: 'Bibliothèque' }).click();
-  await expect(left.locator('.sound-library h3')).toHaveText(['Objets', 'Robot', 'Annonces', 'Variantes du niveau']);
+  await expect(left.locator('.sound-library h3')).toHaveText(['Objets', 'Robot', 'Annonces', 'Variantes du niveau', 'Création']);
   await left.getByRole('tab', { name: 'Ajouter' }).click();
   await left.getByRole('button', { name: 'Haut-parleur d’ambiance' }).click();
   await expect(dock.getByRole('group', { name: 'Types de points sonores affichés' }).getByRole('button', { name: /^Ambiance/ })).toHaveAttribute('aria-pressed', 'true');
