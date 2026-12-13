@@ -3,7 +3,7 @@
  * digit must go up or down. Found within the tries wins.
  */
 import { random } from '../../content/grid-games';
-import { arcade, clear, type ArcadeGame, type ArcadeState } from './arcade';
+import { arcade, arcadePreview, clear, type ArcadeGame, type ArcadeState } from './arcade';
 
 export interface WheelsState extends ArcadeState { secret: number[]; digits: number[]; hints: (-1 | 0 | 1 | undefined)[]; tries: number; lives: number; cursor: number }
 
@@ -79,3 +79,4 @@ export const wheelsGame: ArcadeGame<WheelsState> = {
 };
 
 export const mount = arcade('wheels', wheelsGame);
+export const preview = arcadePreview(wheelsGame);

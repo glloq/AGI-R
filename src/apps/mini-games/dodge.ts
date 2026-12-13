@@ -3,7 +3,7 @@
  * Holding until the countdown ends wins; three hits lose (a second of grace after each).
  */
 import { random } from '../../content/grid-games';
-import { arcade, clear, type ArcadeGame, type ArcadeState } from './arcade';
+import { arcade, arcadePreview, clear, type ArcadeGame, type ArcadeState } from './arcade';
 
 interface Debris { x: number; y: number; w: number; h: number; speed: number }
 export interface DodgeState extends ArcadeState { level: number; x: number; time: number; duration: number; hits: number; lives: number; grace: number; wait: number; debris: Debris[]; next: () => number }
@@ -59,3 +59,4 @@ export const dodgeGame: ArcadeGame<DodgeState> = {
 };
 
 export const mount = arcade('dodge', dodgeGame);
+export const preview = arcadePreview(dodgeGame);

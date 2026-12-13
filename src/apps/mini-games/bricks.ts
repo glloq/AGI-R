@@ -2,7 +2,7 @@
  * MJ-2 (docs/86) « Briques », the hardest: a paddle at the bottom sends a ball into rows of bricks.
  * All broken wins; three balls lost lose. The ball waits on the paddle until Space or a tap.
  */
-import { arcade, clear, disc, type ArcadeGame, type ArcadeState } from './arcade';
+import { arcade, arcadePreview, clear, disc, type ArcadeGame, type ArcadeState } from './arcade';
 
 export interface BricksState extends ArcadeState { level: number; x: number; bx: number; by: number; vx: number; vy: number; held: boolean; lives: number; bricks: boolean[]; rows: number }
 
@@ -75,3 +75,4 @@ export const bricksGame: ArcadeGame<BricksState> = {
 };
 
 export const mount = arcade('bricks', bricksGame);
+export const preview = arcadePreview(bricksGame);

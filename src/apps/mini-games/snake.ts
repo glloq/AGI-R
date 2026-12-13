@@ -3,7 +3,7 @@
  * edges and its own tail stop it. Taking enough cells wins.
  */
 import { random } from '../../content/grid-games';
-import { arcade, clear, type ArcadeGame, type ArcadeState } from './arcade';
+import { arcade, arcadePreview, clear, type ArcadeGame, type ArcadeState } from './arcade';
 
 type Cell = readonly [number, number];
 export interface SnakeState extends ArcadeState { body: Cell[]; dir: Cell; turn: Cell[]; food: Cell; eaten: number; goal: number; clock: number; period: number; next: () => number }
@@ -73,3 +73,4 @@ export const snakeGame: ArcadeGame<SnakeState> = {
 };
 
 export const mount = arcade('snake', snakeGame);
+export const preview = arcadePreview(snakeGame);

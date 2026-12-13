@@ -243,3 +243,17 @@ describe('mini-jeux MJ-3', () => {
     for (const id of MINI_GAME_IDS) if (MINI_GAMES[id].kind === 'grid') expect(MINI_GAMES[id].lives ?? MINI_GAMES[id].goal).toBeUndefined();
   });
 });
+
+describe('records du joueur (MJ-4)', () => {
+  it('garde le meilleur temps, pas un moins bon', async () => {
+    const store = new Map<string, string>();
+    (globalThis as { localStorage?: unknown }).localStorage = { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => { store.set(key, value); } };
+    const { keepRecord, recordOf, secondsWords } = await import('../src/apps/mini-games/records');
+    expect(keepRecord('paddle:0::', 42.5)).toBe(true);
+    expect(keepRecord('paddle:0::', 50)).toBe(false);
+    expect(keepRecord('paddle:0::', 30)).toBe(true);
+    expect(recordOf('paddle:0::')).toBe(30);
+    expect(secondsWords(30)).toBe('30,0 s');
+    expect(secondsWords(75)).toBe('1 min 15');
+  });
+});

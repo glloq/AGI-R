@@ -3,7 +3,7 @@
  * A note let through or a press with no note near counts as a miss.
  */
 import { random } from '../../content/grid-games';
-import { arcade, clear, type ArcadeGame, type ArcadeState } from './arcade';
+import { arcade, arcadePreview, clear, type ArcadeGame, type ArcadeState } from './arcade';
 
 interface Note { lane: number; y: number }
 export interface RhythmState extends ArcadeState { level: number; notes: Note[]; hits: number; misses: number; lives: number; goal: number; wait: number; glow: number[]; next: () => number }
@@ -65,3 +65,4 @@ export const rhythmGame: ArcadeGame<RhythmState> = {
 };
 
 export const mount = arcade('rhythm', rhythmGame);
+export const preview = arcadePreview(rhythmGame);

@@ -4,7 +4,7 @@
  * is always safe (the leaks are placed after it, from the seed).
  */
 import { random } from '../../content/grid-games';
-import { arcade, clear, type ArcadeGame, type ArcadeState } from './arcade';
+import { arcade, arcadePreview, clear, type ArcadeGame, type ArcadeState } from './arcade';
 
 export interface DetectorState extends ArcadeState { cols: number; rows: number; count: number; seed: number; leaks: boolean[] | undefined; opened: boolean[]; marked: boolean[]; touched: number; lives: number; cursor: number; marking: boolean }
 
@@ -112,3 +112,4 @@ export const detectorGame: ArcadeGame<DetectorState> = {
 };
 
 export const mount = arcade('detector', detectorGame);
+export const preview = arcadePreview(detectorGame);

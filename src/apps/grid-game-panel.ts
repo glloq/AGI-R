@@ -6,6 +6,7 @@
  */
 import { EAST, NORTH, SOUTH, WEST, gridPress, gridPuzzle, gridSolved, pipeFlow, type GridGameId, type PipeGrid } from '../content/grid-games';
 import { MINI_GAMES } from '../content/mini-games';
+import type { MiniGameSettings } from '../runtime/affordance';
 import { MINI_GAME_RULES } from '../content/mini-game-rules';
 import { canvasPoint, mix, paletteOf, stageCanvas, type MountMiniGame, type Palette } from './mini-games/stage';
 
@@ -147,3 +148,12 @@ export const mount: MountMiniGame = context => {
     dispose: () => undefined,
   };
 };
+
+/** MJ-4: the grid as first seen, for the Studio sheet. */
+export function preview(canvas: HTMLCanvasElement, settings: MiniGameSettings, palette: Palette) {
+  const side = MARGIN * 2 + settings.size * CELL;
+  canvas.width = side;
+  canvas.height = side;
+  const game = settings.game as GridGameId;
+  drawGrid(canvas, game, gridPuzzle(game, settings.size, settings.seed), -1, false, palette);
+}

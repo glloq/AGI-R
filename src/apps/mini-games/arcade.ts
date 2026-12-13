@@ -5,6 +5,7 @@
  */
 import { MINI_GAMES, type MiniGameId } from '../../content/mini-games';
 import { MINI_GAME_RULES } from '../../content/mini-game-rules';
+import { keepRecord, recordOf, secondsWords } from './records';
 import { canvasPoint, stageCanvas, type MiniGameContext, type MountMiniGame, type Palette } from './stage';
 
 export type Phase = 'ready' | 'play' | 'won' | 'lost';
@@ -68,11 +69,15 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
     let taps: { x: number; y: number; alt?: boolean }[] = [];
     let pointer: { x: number; y: number } | undefined;
     let frame = 0, last = 0;
+    // MJ-4: the time of the game, for the record of this game and level in this browser.
+    const recordKey = `${id}:${level}:${tune.lives ?? ''}:${tune.goal ?? ''}`;
+    let played = 0, newRecord = false;
+    const record = () => { const best = recordOf(recordKey); return best === undefined ? '' : ` · Record : ${secondsWords(best)}`; };
 
     const show = () => {
       canvas.dataset.miniPhase = state.phase;
       canvas.dataset.miniStatus = game.status(state);
-      context.status(state.phase === 'won' ? rules.done : state.phase === 'lost' ? `Perdu. ${game.status(state)}` : game.status(state));
+      context.status(state.phase === 'won' ? `${rules.done} En ${secondsWords(played)}${newRecord ? ' : nouveau record !' : record()}` : state.phase === 'lost' ? `Perdu. ${game.status(state)}` : `${game.status(state)}${state.phase === 'ready' ? record() : ''}`);
       if (!g) return;
       game.draw(g, state, context.palette);
       if (state.phase === 'play') return;
@@ -110,6 +115,8 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
         game.step(state, first ? input : { ...input, pressed: new Set(), taps: [] }, Math.min(0.05, left));
         first = false;
       }
+      played += seconds;
+      if ((state.phase as Phase) === 'won') newRecord = keepRecord(recordKey, Math.round(played * 10) / 10);
       if ((state.phase as Phase) === 'won' && !won) { won = true; context.win(); }
       show();
       if (state.phase === 'play') frame = requestAnimationFrame(tick);
@@ -117,6 +124,8 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
     const start = () => {
       if (state.phase === 'lost' || state.phase === 'won') state = fresh();
       state.phase = 'play';
+      played = 0;
+      newRecord = false;
       last = 0;
       pressed.clear();
       taps = [];
@@ -182,4 +191,20 @@ export function disc(g: CanvasRenderingContext2D, x: number, y: number, radius: 
 export function clear(g: CanvasRenderingContext2D, width: number, height: number, palette: Palette, color = palette.background) {
   g.fillStyle = color;
   g.fillRect(0, 0, width, height);
+}
+
+/**
+ * MJ-4: the board of a game a moment after it starts, for the Studio sheet (no loop, no input).
+ */
+export function arcadePreview<S extends ArcadeState>(game: ArcadeGame<S>) {
+  return (canvas: HTMLCanvasElement, settings: MiniGameContext['settings'], palette: Palette) => {
+    canvas.width = game.width;
+    canvas.height = game.height;
+    const g = canvas.getContext('2d');
+    if (!g) return;
+    const state = game.init(Math.min(3, Math.max(0, settings.size - 3)), settings.seed, { lives: settings.lives, goal: settings.goal });
+    state.phase = 'play';
+    run(game, state, NO_INPUT, 1.5);
+    game.draw(g, state, palette);
+  };
 }

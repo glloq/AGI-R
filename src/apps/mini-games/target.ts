@@ -3,7 +3,7 @@
  * before it goes out. Enough hits wins, three missed loses.
  */
 import { random } from '../../content/grid-games';
-import { arcade, clear, disc, type ArcadeGame, type ArcadeState } from './arcade';
+import { arcade, arcadePreview, clear, disc, type ArcadeGame, type ArcadeState } from './arcade';
 
 interface Target { x: number; y: number; r: number; age: number }
 export interface TargetState extends ArcadeState { level: number; hits: number; misses: number; lives: number; need: number; life: number; wait: number; targets: Target[]; next: () => number }
@@ -45,3 +45,4 @@ export const targetGame: ArcadeGame<TargetState> = {
 };
 
 export const mount = arcade('target', targetGame);
+export const preview = arcadePreview(targetGame);

@@ -3,7 +3,7 @@
  * machine's on the right (its speed is the level). The first to the score wins.
  */
 import { random } from '../../content/grid-games';
-import { arcade, clear, disc, type ArcadeGame, type ArcadeState } from './arcade';
+import { arcade, arcadePreview, clear, disc, type ArcadeGame, type ArcadeState } from './arcade';
 
 export interface PaddleState extends ArcadeState { level: number; you: number; cpu: number; goal: number; py: number; cy: number; bx: number; by: number; vx: number; vy: number; serve: number; next: () => number }
 
@@ -71,3 +71,4 @@ export const paddleGame: ArcadeGame<PaddleState> = {
 };
 
 export const mount = arcade('paddle', paddleGame);
+export const preview = arcadePreview(paddleGame);

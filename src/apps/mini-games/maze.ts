@@ -3,7 +3,7 @@
  * from the top left corner to the exit at the bottom right. No loss: the steps are counted.
  */
 import { random } from '../../content/grid-games';
-import { arcade, clear, disc, type ArcadeGame, type ArcadeState } from './arcade';
+import { arcade, arcadePreview, clear, disc, type ArcadeGame, type ArcadeState } from './arcade';
 
 /** Open sides of each cell: north 1, east 2, south 4, west 8. */
 export interface MazeState extends ArcadeState { cols: number; rows: number; open: number[]; at: number; steps: number; repeat: number }
@@ -86,3 +86,4 @@ export const mazeGame: ArcadeGame<MazeState> = {
 };
 
 export const mount = arcade('maze', mazeGame);
+export const preview = arcadePreview(mazeGame);

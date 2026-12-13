@@ -72,3 +72,10 @@ testé sans navigateur) du dessin.
 
 Ordre du plus simple au plus dur : Cibles, Paires, Interrupteurs, Molettes, Taquin, Labyrinthe,
 Séquence, Tuyaux, Tir, Rythme, Détecteur, Esquive, Raquettes, Serpent, Briques.
+
+## 5. MJ-4 : améliorations
+
+- **Records** : meilleur temps du joueur par jeu, niveau, vies et score, gardé dans le navigateur
+  (`agi-r.mini-records`), affiché au départ (« Record : 42,0 s ») et à la victoire.
+- **Aperçu dans la fiche** : chaque jeu montre son plateau un instant après le départ (les jeux de
+  grille comme avant), aux couleurs de la fenêtre.

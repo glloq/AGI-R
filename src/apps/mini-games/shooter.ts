@@ -3,7 +3,7 @@
  * before they get out. Enough shot down wins; too many through loses.
  */
 import { random } from '../../content/grid-games';
-import { arcade, clear, disc, type ArcadeGame, type ArcadeState } from './arcade';
+import { arcade, arcadePreview, clear, disc, type ArcadeGame, type ArcadeState } from './arcade';
 
 interface Drone { x: number; y: number; vx: number }
 export interface ShooterState extends ArcadeState { level: number; drones: Drone[]; hits: number; escaped: number; lives: number; goal: number; wait: number; flash: { x: number; y: number; t: number }[]; next: () => number }
@@ -56,3 +56,4 @@ export const shooterGame: ArcadeGame<ShooterState> = {
 };
 
 export const mount = arcade('shooter', shooterGame);
+export const preview = arcadePreview(shooterGame);

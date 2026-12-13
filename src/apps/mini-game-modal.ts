@@ -11,7 +11,8 @@ import { paletteOf, type MiniGame, type MountMiniGame } from './mini-games/stage
 // Loaded with the window: nothing in the game's first CSS.
 import './mini-game-window.css';
 
-const GAMES: Record<MiniGameId, () => Promise<{ mount: MountMiniGame }>> = {
+type Preview = (canvas: HTMLCanvasElement, settings: MiniGameSettings, palette: ReturnType<typeof paletteOf>) => void;
+const GAMES: Record<MiniGameId, () => Promise<{ mount: MountMiniGame; preview: Preview }>> = {
   pipes: () => import('./grid-game-panel'),
   sliding: () => import('./grid-game-panel'),
   lights: () => import('./grid-game-panel'),
@@ -181,4 +182,10 @@ export function openMiniGameWindow(options: MiniGameWindowOptions): MiniGameWind
   others.onclick = menu;
   if (settings.choice) menu(); else play(settings.game);
   return { dialog, focus: () => (game ? game.focus() : (stage.querySelector('button') ?? cross).focus()), close: finish };
+}
+
+/** MJ-4: draws a game as it looks a moment after it starts (the Studio sheet's preview). */
+export async function previewMiniGame(canvas: HTMLCanvasElement, settings: MiniGameSettings) {
+  const { preview } = await GAMES[settings.game]();
+  preview(canvas, settings, paletteOf(settings.window));
 }

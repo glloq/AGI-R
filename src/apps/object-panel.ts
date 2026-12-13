@@ -1,6 +1,5 @@
 import { clueUpdates } from '../content/puzzles';
 import { MINI_GAME_IDS, MINI_GAMES, sizeWords, windowOf, WINDOW_DEFAULTS, WINDOW_FRAMES, WINDOW_FRAME_WORDS, WINDOW_SIZES, WINDOW_SIZE_WORDS } from '../content/mini-games';
-import type { GridGameId } from '../content/grid-games';
 import { MINI_GAME_RULES } from '../content/mini-game-rules';
 import { notesSuccess, rewardable, rewardsOf, rewardTargets, successMemory, withReward, withSuccessNote } from '../content/puzzle-rewards';
 import { consoleFaces, faceIds, type FaceId } from '../content/console-faces';
@@ -725,15 +724,12 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       field('Taille de la fenêtre', choice(WINDOW_SIZES, WINDOW_SIZE_WORDS, look.size, 'size')),
       field('Fond', colour('background')), field('Cadre', colour('frameColor')), field('Couleur du jeu', colour('accent')),
       trial);
-    if (about.kind === 'grid') {
-      const preview = el('canvas', { className: 'grid-game-canvas grid-game-preview', width: 36 + grid.size * 56, height: 36 + grid.size * 56 });
-      preview.setAttribute('aria-label', 'Aperçu de la grille au départ');
-      void Promise.all([import('./grid-game-panel'), import('../content/grid-games'), import('./mini-games/stage')]).then(([{ drawGrid }, { gridPuzzle }, { paletteOf }]) => {
-        const id = grid.game as GridGameId;
-        drawGrid(preview, id, gridPuzzle(id, grid.size, grid.seed), -1, false, paletteOf(grid.window));
-      });
-      section.insertBefore(preview, section.querySelector('h4'));
-    }
+    // MJ-4: every game shows its board a moment after it starts.
+    const preview = el('canvas', { className: 'grid-game-canvas grid-game-preview', width: 240, height: 180 });
+    preview.setAttribute('aria-label', 'Aperçu du jeu au départ');
+    preview.dataset.miniPreview = grid.game;
+    void import('./mini-game-modal').then(({ previewMiniGame }) => previewMiniGame(preview, grid));
+    section.insertBefore(preview, section.querySelector('h4'));
     section.dataset.gridSettings = grid.game;
     return section;
   }
