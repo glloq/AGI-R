@@ -295,7 +295,7 @@ describe('Complexe, carte légère (CX-1)', () => {
 
   it('joué : la borne d’arcade du mur sud propose tous les mini-jeux, ZIA félicite (MJ-1 à MJ-3)', () => {
     const world = new World(direct());
-    const screen = world.room.entities.find(entity => entity.id === 'puzzle-paddle-1-screen')!;
+    const screen = world.room.entities.find(entity => entity.id === 'arcade-cabinet-1-cabinet')!;
     expect(screen.label).toBe('Borne d’arcade');
     const grid = screen.mechanism?.type === 'terminal' ? screen.mechanism.grid : undefined;
     expect(grid).toMatchObject({ game: 'paddle', window: { frame: 'arcade', size: 'large' } });

@@ -24,6 +24,16 @@ export interface MiniGameInfo {
   readonly goal?: string;
 }
 
+/**
+ * MJ-12 (docs/86 § 11): the colour of the arcade cabinet for each game (sides, marquee, buttons),
+ * chosen with the game in the sheet. Bright for arcade, cooler for logic and memory.
+ */
+export const CABINET_COLORS: Readonly<Record<MiniGameId, string>> = {
+  target: '#e5604f', pairs: '#b46cf0', lights: '#f2c230', wheels: '#3fb8a8', sliding: '#5a8de8', maze: '#4fc36a',
+  sequence: '#e8508e', pipes: '#2fa4d8', crates: '#c08a3e', shooter: '#ff6a2a', crossing: '#8ad13c', rhythm: '#d14fd8',
+  detector: '#3f7fd8', dodge: '#ff9a1f', tunnel: '#22c4c4', paddle: '#f08a24', snake: '#3ccf5a', bricks: '#e8483c',
+};
+
 /** Rules and controls (rules, hints, results) are in mini-game-rules.ts, loaded with the window. */
 export const MINI_GAMES: Readonly<Record<MiniGameId, MiniGameInfo>> = {
   target: { label: 'Cibles', kind: 'arcade', group: 'Réflexes', prompt: 'Calibrer le viseur', lives: 'Cibles manquées permises', goal: 'Cibles à toucher' },

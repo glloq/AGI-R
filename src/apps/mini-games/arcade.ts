@@ -6,7 +6,7 @@
 import { MINI_GAMES, type MiniGameId } from '../../content/mini-games';
 import { MINI_GAME_RULES } from '../../content/mini-game-rules';
 import { keepRecord, recordOf, secondsWords } from './records';
-import { beep, stepBeep, type Tally } from './beeps';
+import { beep, note, stepBeep, type Tally } from './beeps';
 import { soundEnabled } from '../layout';
 import { canvasPoint, mix, stageCanvas, type MiniGameContext, type MountMiniGame, type Palette } from './stage';
 
@@ -42,6 +42,8 @@ export interface ArcadeGame<S extends ArcadeState> {
   status(state: S): string;
   /** MJ-7: the counters its sounds follow (a point, a hit, a move). */
   tally(state: S): Tally;
+  /** MJ-12: a note (Hz) the game sounds while it is > 0, played once each time it changes (Séquence). */
+  voice?(state: S): number;
   /** Games played by clicks only start at the first click on the board (default: any key or click). */
   readonly startsOnTap?: boolean;
 }
@@ -130,6 +132,7 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
       // Keys and taps count once, in the first small step.
       let first = true;
       const before = game.tally(state);
+      const heard = game.voice?.(state) ?? 0;
       for (let left = seconds; left > 1e-9 && state.phase === 'play'; left -= 0.05) {
         game.step(state, first ? input : { ...input, pressed: new Set(), taps: [] }, Math.min(0.05, left));
         first = false;
@@ -137,6 +140,8 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
       played += seconds;
       const sound = (state.phase as Phase) === 'won' ? 'win' : (state.phase as Phase) === 'lost' ? 'lose' : stepBeep(before, game.tally(state));
       if (sound) beep(sound, soundEnabled());
+      const voice = game.voice?.(state) ?? 0;
+      if (voice > 0 && voice !== heard) note(voice, soundEnabled());
       if ((state.phase as Phase) === 'won') newRecord = keepRecord(recordKey(), Math.round(played * 10) / 10);
       if ((state.phase as Phase) === 'won' && !won) { won = true; context.win(); }
       if ((state.phase as Phase) === 'lost') {

@@ -6,7 +6,6 @@ import { reactionEntities, type Reaction } from './reactions';
 import { artworkNames } from './surface-materials';
 import { ziaTintWords, type ZiaTint } from './zia-screens';
 import { puzzleWords } from './puzzles';
-import { MINI_GAME_IDS, MINI_GAMES } from './mini-games';
 
 export type EquipmentFamily = 'speaker' | 'camera' | 'item' | 'display' | 'machine' | 'industry' | 'platform' | 'puzzle' | 'minigame';
 
@@ -193,9 +192,10 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   // easiest to the hardest for the player; solved, it gives its signal (a light, a door…).
   minigame: {
     name: 'Mini-jeux',
-    help: 'Un écran qui ouvre un petit jeu 2D (grille ou arcade) dans sa fenêtre ; réussi, il donne son signal.',
+    help: 'Une borne d’arcade : son jeu (18, du plus simple au plus dur) se choisit dans l’inspecteur ; réussi, il donne son signal.',
     types: [],
-    models: MINI_GAME_IDS.map(game => ({ value: `prefab:puzzle-${game}`, label: `${MINI_GAMES[game].label} (${MINI_GAMES[game].group.toLowerCase()})` })),
+    // MJ-12 (greg 2026-12-13): one cabinet; its game is chosen in the inspector.
+    models: [{ value: 'prefab:arcade-cabinet', label: 'Borne d’arcade' }],
     next: 'when',
     unlinked: 'Ne donne son signal à rien encore',
   },

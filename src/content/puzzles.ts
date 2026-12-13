@@ -2,7 +2,7 @@
  * Lots E-1 to E-6 (docs/73): the puzzles of « Énigmes » in the « Outils » tab. Each card places a
  * puzzle already wired to its door (prefabs of the Lab); its parts keep their own sheets.
  */
-import { MINI_GAMES, sizeWords, type MiniGameId } from './mini-games';
+import { CABINET_COLORS, MINI_GAMES, sizeWords, type MiniGameId } from './mini-games';
 import type { Entity, Room } from './room';
 
 /**
@@ -55,6 +55,18 @@ function miniGamePrefab(game: MiniGameId, lamp: string, size: number, seed: numb
 export const pipesPrefab = miniGamePrefab('pipes', 'Voyant du circuit', 4, 4127);
 export const slidingPrefab = miniGamePrefab('sliding', 'Voyant des fusibles', 3, 2718);
 export const lightsPrefab = miniGamePrefab('lights', 'Voyant du tableau', 3, 1618);
-/** MJ-2: the arcade games, at « Moyen » (size 4). */
-export const arcadePrefabs: Readonly<Record<string, MiniGamePrefab>> = Object.fromEntries((['target', 'pairs', 'sequence', 'dodge', 'paddle', 'snake', 'bricks', 'wheels', 'maze', 'shooter', 'rhythm', 'detector', 'crates', 'crossing', 'tunnel'] as const)
-  .map((game, index) => [`puzzle-${game}`, miniGamePrefab(game, `Voyant : ${MINI_GAMES[game].label.toLowerCase()}`, 4, 3001 + index * 97)]));
+
+/**
+ * MJ-12 (docs/86 § 11, greg 2026-12-13): the one arcade cabinet of « Mini-jeux ». Its game (and so
+ * its colour) is chosen in the inspector; solved, it gives its signal to whatever is linked to it.
+ */
+export const arcadeCabinetPrefab: MiniGamePrefab = {
+  label: 'Borne d’arcade',
+  entities: [
+    { id: 'cabinet', label: 'Borne d’arcade', position: [0, 0.75, 0], size: [0.62, 1.5, 0.6], color: CABINET_COLORS.paddle, solid: true, model: 'arcade-cabinet',
+      mechanism: { type: 'terminal', prompt: MINI_GAMES.paddle.prompt, answers: ['raquettes'], grid: { game: 'paddle', size: 4, seed: 3001, window: { frame: 'arcade' } } } } as Entity,
+    // Its reward by default, as the screens before it: a light that turns on once won.
+    { id: 'lamp', label: 'Voyant de la borne', position: [0.45, 1.3, 0], size: [0.1, 0.1, 0.1], color: '#6fdc8c', solid: false, mechanism: { type: 'lamp' } } as Entity,
+  ],
+  links: [{ from: 'cabinet', to: 'lamp' }],
+};

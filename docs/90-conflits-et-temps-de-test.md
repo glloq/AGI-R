@@ -60,6 +60,14 @@ fusion suivante attendait la fin de la suite complète en cours (≈ 30 min) ava
 une troisième fusion annulait celle en attente. Désormais une nouvelle fusion annule la suite en cours
 sur `main` : le `main` le plus récent est construit, publié en ~5 min et testé.
 
+### CF-2c — Des runners libres pour publier
+
+Mesuré à 18 h 40 (Paris) : le compte fait tourner 20 tâches à la fois ; quatre PR prêtes en suite
+complète (10 runners chacune) les prenaient toutes, et le déploiement Pages de `main` a attendu
+13 min un runner (build du site : 33 s). Les tests navigateur d'une branche ou d'une PR prennent
+désormais 6 runners au plus (`max-parallel`), `main` 10 : le build, la publication et le déploiement
+trouvent un runner libre. Une suite complète de PR seule passe d'environ 25 à 40 min.
+
 ## 3. Pistes suivantes (non faites, à valider)
 
 - **CF-3 Complexe en morceaux** : `complexe.ts` (47 fusions touchées) découpée en un fichier par pièce ou
