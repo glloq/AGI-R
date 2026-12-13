@@ -5,6 +5,9 @@ import { capabilityStatesSchema } from './capabilities';
 import { projectorSchema, type PhotoContent, type ProjectorChange } from './robot-projector';
 import { reactionStateSchema } from './reactions';
 import { terminalsStateSchema } from './terminals-state';
+import { artworkIds } from '../content/surface-materials';
+import { ZIA_LIMITS, ziaMoods } from '../content/zia';
+import { statIds } from '../content/play-stats';
 
 const coordinate = z.number().check(z.gte(-100), z.lte(100));
 const position = z.tuple([coordinate, coordinate, coordinate]);
@@ -17,6 +20,16 @@ const id = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/));
  * Complete logical state of one room, JSON-safe and versioned. Derived values (signals, optical
  * paths, visuals) are recomputed on restore, never stored.
  */
+/** One message of ZIA as the world keeps it. */
+const ziaMessage = {
+  seq: z.int().check(z.gte(1)),
+  text: z.optional(z.string().check(z.maxLength(200))),
+  symbol: z.optional(z.string().check(z.maxLength(4))),
+  mood: z.optional(z.enum(ziaMoods)),
+  choices: z.optional(z.array(z.strictObject({ label: z.string().check(z.maxLength(40)), send: id })).check(z.maxLength(ZIA_LIMITS.choices))),
+  image: z.optional(z.enum(artworkIds)),
+};
+
 export const worldSnapshotSchema = z.strictObject({
   /**
    * 2 (v16 rooms, docs/35): a lever or crank output is its step (1 to N). Version 1 held its
@@ -132,6 +145,21 @@ export const worldSnapshotSchema = z.strictObject({
   reactions: z.optional(reactionStateSchema),
   /** Programmable terminals (v36, docs/47): sessions, histories, queues, variables. */
   terminals: z.optional(terminalsStateSchema),
+  /** ZIA (lots Z-3 to Z-7, docs/72 § 7): her messages, her mood, the logic's network; absent while untouched. */
+  zia: z.optional(z.strictObject({
+    seq: z.int().check(z.gte(0)),
+    mood: z.enum(ziaMoods),
+    override: z.optional(z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)])),
+    posts: z.array(z.strictObject({ ...ziaMessage, at: positive, via: z.enum(['network', 'speaker']), speaker: z.optional(id), answered: z.optional(z.int().check(z.gte(0), z.lt(ZIA_LIMITS.choices))) })).check(z.maxLength(ZIA_LIMITS.history)),
+    pending: z.array(z.strictObject(ziaMessage)).check(z.maxLength(ZIA_LIMITS.pending)),
+  })),
+  /** Statistics of the play (Z-12); absent while nothing was counted. */
+  stats: z.optional(z.strictObject({
+    values: z.partialRecord(z.enum(statIds), z.number().check(z.gte(0))),
+    rooms: z.array(id).check(z.maxLength(64)),
+    track: z.optional(z.tuple([z.number(), z.number(), z.number(), z.number(), z.number(), z.number()])),
+    peak: z.optional(z.number()),
+  })),
   /** Messages of the reactions being shown. */
   sayings: z.optional(z.array(z.strictObject({ text: z.string().check(z.maxLength(200)), start: positive, seconds: positive, style: z.optional(z.enum(['title', 'note'])) }))),
 });
@@ -188,4 +216,6 @@ export type WorldAction =
   /** Jumps a skippable cinematic to its end (docs/39): the only action a control lock lets through. */
   | { readonly type: 'cinematic-skip' }
   /** Opens the start capsule (v74, ADR 0148): a click on the picture; the first move does it too. */
-  | { readonly type: 'capsule-start' };
+  | { readonly type: 'capsule-start' }
+  /** Answers message `seq` of ZIA with its choice `choice` (lot Z-6): refused without her network. */
+  | { readonly type: 'zia-answer'; readonly seq: number; readonly choice: number };

@@ -35,7 +35,7 @@ test('page « Terminaux » : énigme créée, modifiée, simulée, validée puis
   const ateliers = page.getByRole('group', { name: 'Ateliers' });
   const dock = page.locator('[data-term-dock]');
   const message = page.locator('[data-term-message]');
-  const panel = page.locator('[data-term-panel]');
+  const panel = page.locator('[data-term-panel], [data-term-settings]');
   const tab = (name: string) => dock.locator(`[data-term-tab="${name}"]`);
   /** A section of the page; those of « Avancé » once it is unfolded. */
   const openSection = async (name: string) => {

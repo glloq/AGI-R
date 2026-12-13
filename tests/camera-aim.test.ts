@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { cameraAimSegments, cameraMountBoxes, coneColour, hasBracket } from '../src/content/camera-aim';
+import { tiltRange } from '../src/runtime/surveillance';
+
+const camera = { type: 'security-camera', range: 4, halfAngle: 0.35, yaw: 0, pitch: 0.5, sweep: 0.8, period: 8, track: true, cone: true } as const;
+
+describe('caméras du Lab (lot CM-1)', () => {
+  it('pose un socle de deux pavés derrière et sous la tête', () => {
+    const boxes = cameraMountBoxes([0.14, 0.12, 0.3]);
+    expect(boxes).toHaveLength(2);
+    // The plate stands at the back of the box (the wall), the arm under the head up to its pivot.
+    expect(boxes[0]!.centre[2]).toBeLessThan(-0.15);
+    expect(boxes[1]!.centre[1] + boxes[1]!.size[1] / 2).toBeLessThanOrEqual(-0.06 + 1e-9);
+    expect(boxes[1]!.centre[2] + boxes[1]!.size[2] / 2).toBeCloseTo(0, 6);
+  });
+
+  it('ne double pas le support du kit des anciennes caméras', () => {
+    expect(hasBracket({ position: [0, 1.6, 0.1], size: [0.14, 0.12, 0.3] }, [{ model: 'camera-bracket', position: [0, 1.44, 0.05] }])).toBe(true);
+    expect(hasBracket({ position: [0, 1.6, 0.1], size: [0.14, 0.12, 0.3] }, [{ model: 'camera-bracket', position: [2, 1.44, 0] }])).toBe(false);
+  });
+
+  it('borne le haut-bas du suivi autour de l’inclinaison, ou le laisse libre', () => {
+    expect(tiltRange({ pitch: 0.5 })).toEqual([0, 1.4]);
+    expect(tiltRange({ pitch: 0.5, tilt: 0.2 })).toEqual([0.3, 0.7]);
+    expect(tiltRange({ pitch: 1.3, tilt: 0.5 })).toEqual([0.8, 1.4]);
+  });
+
+  it('trace le champ, le balayage et le haut-bas dans la vue de l’éditeur', () => {
+    const lines = cameraAimSegments({ position: [0, 2, 0] }, camera);
+    const sweep = lines.filter(line => line.color[0] === 1 && line.color[1] === 0.72);
+    expect(sweep.length).toBe(3);
+    // A fixed camera that does not follow: only its aim and its field.
+    expect(cameraAimSegments({ position: [0, 2, 0] }, { ...camera, sweep: 0, track: false })).toHaveLength(6);
+    // Every point is within the range of the lens.
+    for (const { points } of lines) for (let i = 0; i < points.length; i += 3) {
+      expect(Math.hypot(points[i]!, points[i + 1]! - 2, points[i + 2]!)).toBeLessThanOrEqual(4 + 1e-9);
+    }
+  });
+
+  it('colore le champ selon le réglage, rouge par défaut', () => {
+    expect(coneColour({})).toBe('#ff3b30');
+    expect(coneColour({ coneColor: 'blue' })).toBe('#4aa8ff');
+  });
+});

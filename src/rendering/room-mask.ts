@@ -175,6 +175,11 @@ export interface Spill {
   readonly tint: readonly [number, number, number];
   /** The entity of the leaf that shuts it (`plan-door-…`), for a door that has one. */
   readonly leaf?: string;
+  /**
+   * The darker side (its room's index + 1): only that room gets the light. Spread on a disc, it
+   * went through the walls into any room around, a closed dark room included (greg, 2026-12-12).
+   */
+  readonly room: number;
 }
 
 /** The openings of a plan between two rooms of different light (pure). */
@@ -191,7 +196,8 @@ export function spills(plan: Pick<FloorPlan, 'rooms' | 'doors'>, dark: readonly 
     const [a, b] = rooms.map(index => tints[index]!) as [readonly [number, number, number], readonly [number, number, number]];
     if (Math.abs(luma(a) - luma(b)) < 0.1) continue;
     const kind = door.kind ?? 'passage';
-    found.push({ x: door.x, z: door.z + storey * fold.stride, tint: luma(a) > luma(b) ? a : b, ...(kind === 'door' || kind === 'sliding' ? { leaf: `plan-door-${door.id}` } : {}) });
+    const lit = luma(a) > luma(b);
+    found.push({ x: door.x, z: door.z + storey * fold.stride, tint: lit ? a : b, room: rooms[lit ? 1 : 0]! + 1, ...(kind === 'door' || kind === 'sliding' ? { leaf: `plan-door-${door.id}` } : {}) });
     if (found.length === MAX_SPILLS) break;
   }
   return found;
@@ -199,7 +205,12 @@ export function spills(plan: Pick<FloorPlan, 'rooms' | 'doors'>, dark: readonly 
 
 /** The rooms whose ambience is changed: the dark ones, and those given a light mode (EX-1). */
 const tinted = (plan: Pick<FloorPlan, 'rooms'>, dark: readonly boolean[]) =>
-  plan.rooms.flatMap((room, index) => dark[index] || roomTint(room) ? roomRects(room).map(item => ({ item, room })) : []).slice(0, MAX_DARK_RECTS);
+  plan.rooms.flatMap((room, index) => dark[index] || roomTint(room) ? roomRects(room).map(item => ({ item, room, index })) : []).slice(0, MAX_DARK_RECTS);
+
+/** The room of each rectangle of `darkRects` (its index + 1): the light of an opening stays in the room it leads to. */
+export function darkRoomIds(plan: Pick<FloorPlan, 'rooms'>, dark: readonly boolean[] = []) {
+  return tinted(plan, dark).map(({ index }) => index + 1);
+}
 
 /** The rectangles of the dark rooms of a plan, as centre and half size on the ground (x, z, hx, hz), flat; each storey moved by `fold`. */
 export function darkRects(plan: Pick<FloorPlan, 'rooms'>, dark: readonly boolean[] = [], fold: StoreyFold = FLAT) {
@@ -386,12 +397,14 @@ export const roomMaskUniforms = {
   agiDarkRooms: { value: new Float32Array(0) },
   /** Their ambience (`darkTints`), r, g, b each. */
   agiDarkTints: { value: new Float32Array(0) },
+  /** Their room (`darkRoomIds`), index + 1. */
+  agiDarkIds: { value: new Float32Array(0) },
   agiRoomMap: { value: null as T.Texture | null },
   /** Grid origin (x, z) and size (m). */
   agiRoomBox: { value: new T.Vector4(0, 0, 1, 1) },
   agiPointRooms: { value: new Float32Array(0) },
   agiSpotRooms: { value: new Float32Array(0) },
-  /** Openings that spill light (`spills`): x, z, unused, how open (w); and the light of their lit side. */
+  /** Openings that spill light (`spills`): x, z, the room lit (index + 1), how open (w); and the light of their lit side. */
   agiSpills: { value: new Float32Array(0) },
   agiSpillTints: { value: new Float32Array(0) },
   /** Dark boxes of the ducts (`ductBoxes`): x, z, half x, half z; bottom, top (two vec4 each). */
@@ -434,15 +447,23 @@ const AMBIENT_AT = `${FLAT_DECLARATION}uniform float agiRoomDim;
 uniform vec4 agiDarkRooms[ ${DARK} ];
 uniform vec3 agiDarkTints[ ${DARK} ];
 #ifdef ${SPILLS}
+uniform float agiDarkIds[ ${DARK} ];
 uniform vec4 agiSpills[ ${SPILLS} ];
 uniform vec3 agiSpillTints[ ${SPILLS} ];
 #endif
 vec3 agiAmbientAt( vec3 at, float slack ) {
   vec2 p = agiFlat( at ).xz;
   vec3 tint = vec3( 1.0 );
+#ifdef ${SPILLS}
+  float agiRoom = 0.0;
+#endif
   for ( int i = ${DARK} - 1; i >= 0; i -- ) {
     vec2 away = abs( p - agiDarkRooms[ i ].xy ) - agiDarkRooms[ i ].zw;
-    tint = mix( tint, agiDarkTints[ i ], step( max( away.x, away.y ), slack ) );
+    float agiInside = step( max( away.x, away.y ), slack );
+    tint = mix( tint, agiDarkTints[ i ], agiInside );
+#ifdef ${SPILLS}
+    agiRoom = mix( agiRoom, agiDarkIds[ i ], agiInside );
+#endif
   }
 #ifdef ${SPILLS}
   for ( int i = 0; i < ${SPILLS}; i ++ ) {
@@ -450,7 +471,9 @@ vec3 agiAmbientAt( vec3 at, float slack ) {
     float agiFar = dot( agiAway, agiAway );
     float agiNear = max( 0.0, 1.0 - agiFar * ${(1 / SPILL.radius ** 2).toFixed(4)} );
     float agiWide = max( 0.0, 1.0 - agiFar * ${(1 / (SPILL.radius * SPILL.wide) ** 2).toFixed(4)} );
-    tint = max( tint, agiSpillTints[ i ] * ( ( agiNear * agiNear * ${SPILL.share.toFixed(2)} + agiWide * ${SPILL.wideShare.toFixed(2)} ) * agiSpills[ i ].w ) );
+    tint = max( tint, agiSpillTints[ i ] * ( ( agiNear * agiNear * ${SPILL.share.toFixed(2)} + agiWide * ${SPILL.wideShare.toFixed(2)} ) * agiSpills[ i ].w
+      // Only in the room the opening leads to: not through the walls into the rooms around.
+      * step( abs( agiRoom - agiSpills[ i ].z ), 0.5 ) ) );
   }
 #endif
   return mix( vec3( 1.0 ), tint, agiRoomDim );
@@ -693,6 +716,8 @@ export class RoomLightMask {
   readonly dark = new Float32Array(0);
   /** Their ambience (`darkTints`). */
   readonly tints = new Float32Array(0);
+  /** Their room (`darkRoomIds`). */
+  readonly ids = new Float32Array(0);
   private readonly texture?: T.DataTexture;
   private readonly position = new T.Vector3();
   /** Materials patched so far (for the diagnostics). */
@@ -735,6 +760,7 @@ export class RoomLightMask {
     const fold = this.grid.fold;
     this.dark = new Float32Array(darkRects(plan, dark, fold));
     this.tints = new Float32Array(darkTints(plan, dark));
+    this.ids = new Float32Array(darkRoomIds(plan, dark));
     if (this.ducts.length) {
       this.ductData = new Float32Array(this.ducts.flatMap(box => [box.x, box.z, box.halfX, box.halfZ, box.bottom, box.top, 0, 0]));
       this.ductSpills = ductSpills(plan, entities, dark, fold);
@@ -744,7 +770,7 @@ export class RoomLightMask {
     // Only between rooms whose ambience the mask changes.
     if (this.dark.length) {
       this.spills = spills({ rooms: plan.rooms, doors: plan.doors ?? [] }, dark, fold);
-      this.spillData = new Float32Array(this.spills.flatMap(item => [item.x, item.z, 0, item.leaf ? 0 : 1]));
+      this.spillData = new Float32Array(this.spills.flatMap(item => [item.x, item.z, item.room, item.leaf ? 0 : 1]));
       this.spillTints = new Float32Array(this.spills.flatMap(item => [...item.tint]));
     }
     this.storeys.set(fold.levels[0] ?? 1e6, fold.levels[1] ?? 1e6, 1e6, fold.stride);
@@ -811,6 +837,7 @@ export class RoomLightMask {
     roomMaskUniforms.agiRoomOn.value = this.grid ? 1 : 0;
     roomMaskUniforms.agiDarkRooms.value = this.dark;
     roomMaskUniforms.agiDarkTints.value = this.tints;
+    roomMaskUniforms.agiDarkIds.value = this.ids;
     roomMaskUniforms.agiDucts.value = this.ductData;
     roomMaskUniforms.agiDuctSpills.value = this.ductSpillData;
     roomMaskUniforms.agiDuctSpillTints.value = this.ductSpillTints;

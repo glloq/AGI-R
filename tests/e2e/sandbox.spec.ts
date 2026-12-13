@@ -245,7 +245,8 @@ test('règle le levier sur le cran qui aligne la transmission', async ({ page })
 test('pivote progressivement sur place en vue robot puis stabilise le cap', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-11-30T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-30T12:00:01Z'));
-  await page.goto('./#/lab');
+  // Noir: R-01 free on the floor, heading 0 (Complexe starts it in its capsule, CX-1).
+  await page.goto('./?scene=noir#/lab');
   await untilPlayable(page);
   const canvas = page.locator('canvas[data-robot-model]');
   await canvas.focus();
@@ -275,7 +276,7 @@ test('pivote progressivement sur place en vue robot puis stabilise le cap', asyn
 test('pilote les chenilles indépendamment de la caméra et braque en roulant', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-11-30T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-30T12:00:01Z'));
-  await page.goto('./#/lab');
+  await page.goto('./?scene=noir#/lab');
   await untilPlayable(page);
   const canvas = page.locator('canvas[data-robot-model]');
   await canvas.focus();

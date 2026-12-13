@@ -43,7 +43,7 @@ test('catalogue : objets et assemblages ; outils : un tuyau se pose point par po
   const home = left.locator('[data-tools-home]');
   await expect(home.locator('.tools-group h4')).toHaveText(['Tracer', 'Afficher', 'Sons et surveillance', 'Parcours', 'Interaction et logique']);
   await expect(home.locator('.tools-group').first().getByRole('button')).toHaveText(['Marquage', 'Électrique', 'Tuyaux', 'Bordures et rambardes', 'Balisage lumineux']);
-  await expect(home.locator('.tools-soon')).toHaveCount(2);
+  await expect(home.locator('.tools-soon')).toHaveCount(1);
   for (const tile of await home.locator('.tools-soon').all()) await expect(tile).toBeDisabled();
   // A tile opens the tool's panel (lots TR-5, TR-11): a rail of small tool pictures, the family shown
   // with its free drawing and its models (marking first: 5 on the floor, 4 painted on the walls and
@@ -69,14 +69,14 @@ test('catalogue : objets et assemblages ; outils : un tuyau se pose point par po
   await expect(left.locator('[data-catalog-route]')).toHaveCount(5);
   await left.locator('[data-catalog-route="pipe:incendie"]').click();
   await expect(view).toHaveAttribute('data-route-profile', 'pipe');
-  const win = page.locator('[data-window="routes"]');
+  const win = page.locator('[data-route-panel]');
   await expect(win).toBeVisible();
   await expect(page.locator('[data-route-side] [data-route-preset="incendie"]')).toHaveAttribute('aria-pressed', 'true');
   for (const [x, y] of await screen(view, [[-0.5, 0, 0.5], [2.2, 1.2, -2.925]])) await page.mouse.click(x, y);
   await page.keyboard.press('Enter');
   await expect(view).toHaveAttribute('data-tube-selected', /^tuyau-/);
   await expect.poll(async () => Number(await view.getAttribute('data-tubes'))).toBeGreaterThan(828);
-  // × closes the tool: back to « Sélection ».
-  await win.getByRole('button', { name: /Fermer|×/ }).first().click();
+  // « Ranger l’outil » (lot TT-1, no window any more): back to « Sélection ».
+  await win.locator('[data-route-leave]').click();
   await expect(view).toHaveAttribute('data-edit-tool', 'select');
 });

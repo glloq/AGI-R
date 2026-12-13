@@ -1,6 +1,13 @@
 // Player et campagne.
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { approachPrompt, driveUntil, face, faceTowards, fixtureRoom, goTo, openTestRoom, pushUntil, robotPosition, turnSteps, untilPlayable, west } from './helpers';
+
+/** Each exit shows the end-of-level table first (Z-12): « Continuer » goes on to the next room. */
+async function passEndTable(page: Page) {
+  const table = page.locator('[data-end-table]');
+  await expect.poll(async () => { await page.clock.runFor(50).catch(() => undefined); return table.isVisible(); }, { timeout: 15_000 }).toBe(true);
+  await table.locator('[data-end-table-continue]').click();
+}
 
 test('joue la liaison et passe de Lab à Player avec un seul canvas', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/switch'));
@@ -39,6 +46,7 @@ test('termine la campagne au clavier jusqu’au message final', async ({ page })
   const canvas = page.locator('canvas[data-robot-model]');
   const title = page.getByRole('heading', { level: 1 });
   const arrive = async (room: string) => {
+    await passEndTable(page);
     await expect(title).toHaveText(room);
     await untilPlayable(page);
     await page.clock.runFor(300);
@@ -203,11 +211,13 @@ test('joue au clavier de l’atelier jusqu’à la baie optique en ouvrant la po
   await face(page, 0, true);
   await driveUntil(page, 'Vers l’annexe');
   await page.keyboard.press('e');
+  await passEndTable(page);
   await expect(title).toHaveText('Annexe de liaison');
   await untilPlayable(page);
   await face(page, 0, true);
   await driveUntil(page, 'Vers la salle des relais');
   await page.keyboard.press('e');
+  await passEndTable(page);
   await expect(title).toHaveText('Salle des relais');
   await untilPlayable(page);
   await expect(page.locator('[data-progress]')).toContainText('Salle 3/7');
@@ -222,6 +232,7 @@ test('joue au clavier de l’atelier jusqu’à la baie optique en ouvrant la po
   await face(page, Math.atan2(1.15, 2.05), true);
   await driveUntil(page, 'Vers la baie optique', 6000);
   await page.keyboard.press('e');
+  await passEndTable(page);
   await expect(title).toHaveText('Baie optique');
   await untilPlayable(page);
   await page.clock.runFor(600);
@@ -252,6 +263,7 @@ test('visite l’annexe du Player et retraverse la porte déjà ouverte', async 
   await expect(status).toContainText('Vers l’annexe');
   await page.keyboard.up('w');
   await page.keyboard.press('e');
+  await passEndTable(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Annexe de liaison');
   await untilPlayable(page);
   await expect(canvas).toHaveCount(1);
@@ -267,6 +279,7 @@ test('visite l’annexe du Player et retraverse la porte déjà ouverte', async 
   await page.clock.runFor(100);
   await expect(status).toContainText('Retour vers l’atelier');
   await page.keyboard.press('e');
+  await passEndTable(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Atelier de référence');
   await untilPlayable(page);
   await page.keyboard.down('w');
@@ -308,7 +321,8 @@ test('ouvre le Lab directement dans un atelier avec atelier=… ; un nom inconnu
 });
 
 test('page joueur : pas de bouton d’exposition ; le clic droit allume la lampe du robot, sans bouger la caméra', async ({ page }) => {
-  await page.goto('./?page=jouer&scene=complexe');
+  // Noir: R-01 free on the floor, in the outside view (Complexe starts it in its capsule, its eyes held: CX-1).
+  await page.goto('./?page=jouer&scene=noir');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await expect(canvas).toHaveAttribute('data-robot-lamp', 'off');
@@ -326,10 +340,14 @@ test('page joueur : pas de bouton d’exposition ; le clic droit allume la lampe
   await expect(canvas).toHaveAttribute('data-robot-lamp', 'on');
   expect(await camera()).toEqual(before);
   // A right drag does not turn the view either; a second right click switches the lamp off.
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down({ button: 'right' });
-  await page.mouse.move(box.x + box.width / 2 + 120, box.y + box.height / 2 + 40, { steps: 6 });
-  await page.mouse.up({ button: 'right' });
+  // The drag is dispatched in one go: held past 300 ms the right button is the boost (HJ-3),
+  // which a slow runner reached with real mouse steps (the lamp then stayed on).
+  await canvas.evaluate((element, start) => {
+    const at = (x: number, y: number, buttons: number) => ({ bubbles: true, cancelable: true, composed: true, pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 2, buttons, clientX: x, clientY: y });
+    element.dispatchEvent(new PointerEvent('pointerdown', at(start[0]!, start[1]!, 2)));
+    for (let step = 1; step <= 6; step++) element.dispatchEvent(new PointerEvent('pointermove', { ...at(start[0]! + step * 20, start[1]! + step * 7, 2), button: -1 }));
+    element.dispatchEvent(new PointerEvent('pointerup', at(start[0]! + 120, start[1]! + 40, 0)));
+  }, [box.width / 2, box.height / 2].map((value, index) => value + (index ? box.y : box.x)));
   await expect(canvas).toHaveAttribute('data-robot-lamp', 'off');
   expect(await camera()).toEqual(before);
 });

@@ -1,6 +1,6 @@
 import { BOOST_LAMP_POWER, DEFAULT_LAMP_POWER, LAMP_HEAT, type LampPower } from './lighting';
 import type { Room } from '../content/room';
-import { DEFAULT_ROBOT_MODE, robotModeIds, type RobotModeId } from '../content/robot-modes';
+import { COMPACT_BATTERY_FACTOR, DEFAULT_ROBOT_MODE, robotModeIds, type RobotModeId } from '../content/robot-modes';
 import { robotDimensions } from './robot';
 
 /** Neck travel relative to the rest pose, in metres (lowering the head lets R-01 pass under). */
@@ -102,6 +102,8 @@ export function clampAimFor(mode: RobotModeId, aim: readonly number[]): Aim {
 }
 
 export type BatteryConfig = NonNullable<Room['battery']>;
+/** The share of a cost R-01 pays in `mode` with this battery. */
+export const batteryFactor = (battery: BatteryConfig, mode: RobotModeId) => (mode === 'compact' ? battery.compactFactor ?? COMPACT_BATTERY_FACTOR : 1);
 
 export interface BodyState {
   head: number;
@@ -138,7 +140,7 @@ export class RobotBody {
   charge: number | null;
 
   constructor(readonly battery: BatteryConfig | undefined) {
-    this.charge = battery ? battery.capacity : null;
+    this.charge = battery ? battery.capacity * (battery.startPercent ?? 100) / 100 : null;
   }
 
   /** Total height used for collisions: the chassis plus the current neck extension. */
@@ -159,7 +161,7 @@ export class RobotBody {
   spend(amount: number) {
     if (this.charge === null || amount <= 0) return !this.empty;
     if (this.empty) return false;
-    this.charge = Math.max(0, this.charge - amount);
+    this.charge = Math.max(0, this.charge - amount * batteryFactor(this.battery!, this.mode));
     return true;
   }
 

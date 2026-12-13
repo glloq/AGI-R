@@ -15,12 +15,17 @@ import { TICK_SECONDS } from '../core/clock';
 import type { AnimationEngine, AnimationHost } from './animation/engine';
 import { Conveyors } from './animation/conveyors';
 import { Speakers } from './announcements';
+import { Zia } from './zia';
 import { Cameras, Printers } from './surveillance';
 import type { DetectorReason } from './explain';
 import { Sequence } from './sequence';
 import { mirrorTilt, SignalGraph, type Signal } from './signals';
 import { commandSource, isCommandSource, Reactions } from './reactions';
-import { commandedInputs } from '../content/reactions';
+import { commandedInputs, type Step } from '../content/reactions';
+import type { ZiaNetwork } from '../content/zia';
+import type { HistoryReader, PlayerHistory } from '../content/player-history';
+import { recordedStats, type StatId } from '../content/play-stats';
+import { PlayStats } from './play-stats';
 import type { Terminals } from './terminals';
 import type { GameVariables } from './terminals-state';
 import { family } from './families';
@@ -145,7 +150,7 @@ export type ConsoleOp = 'power-on' | 'power-off' | 'eject' | 'insert';
 /** Actions that cost no battery: the head, the lamp switch, the camera and the projector. */
 /** Battery level at which R-01 is folded into the compact tank (greg, 2026-12-11). */
 export const LOW_BATTERY_FOLD = 0.05;
-const FREE_ACTIONS: ReadonlySet<WorldAction['type']> = new Set(['head', 'lamp', 'lamp-power', 'read-photo', 'aim', 'photo', 'memorize', 'photo-undo', 'projector', 'terminal']);
+const FREE_ACTIONS: ReadonlySet<WorldAction['type']> = new Set(['head', 'lamp', 'lamp-power', 'read-photo', 'aim', 'photo', 'memorize', 'photo-undo', 'projector', 'terminal', 'zia-answer']);
 
 
 
@@ -207,6 +212,15 @@ export class World {
   private readonly printers: Printers;
   /** Speakers and intercoms (docs/engine/30). */
   private readonly speakers: Speakers;
+  /** ZIA (lots Z-3 to Z-7, docs/72 § 7): her messages, mood and network. */
+  readonly zia: Zia;
+  /** Statistics of the play (lot Z-12): counted each tick, saved with the world. */
+  readonly stats: PlayStats;
+  /**
+   * Z-11: what the player did in earlier plays of this level (the session reads it from their
+   * machine before the first step). Absent: a first play (the Lab, tests).
+   */
+  history: HistoryReader | undefined;
   /** Bodies of each solid an animation moves, and the objects a belt may carry. */
   private readonly animatedBodies = new Map<string, Entity[]>();
   /** Moving platforms played on command (`signal`, `auto`): the world tells their clip which way to go. */
@@ -506,6 +520,8 @@ export class World {
     this.cameras = new Cameras(this.room.entities);
     this.printers = new Printers(this.room.entities);
     this.speakers = new Speakers(this.room.entities);
+    this.zia = new Zia(this.room.floorPlan, this.room.entities, this.room.ziaReplies);
+    this.stats = new PlayStats(new Set(recordedStats(this.room.stats)));
     this.grippables = this.room.entities.filter(entity => entity.grippable === true);
     // Mouvements, shots and actions of R-01 of the reactions (v35) are clips of the same engine (docs/46 § 8).
     this.reactionClips = this.room.reactions?.length ? reactionClips(this.room) : undefined;
@@ -684,13 +700,14 @@ export class World {
     const wanted = this.body.mode;
     // A capsule that opens only at the front (ADR 0150): R-01 leaves it with its head folded
     // (compact) where the level allows that mode, or else looking down.
+    // Out of it, R-01 stands up again into the start mode unless the author keeps it folded (CX-2).
     if ((capsule.mechanism as CapsuleMechanism).opening === 'facade') {
       if (wanted !== 'compact' && this.robotModes.includes('compact')) {
         this.body.mode = 'compact';
         this.body.head = ROBOT_MODES.compact.neck.rest;
         this.body.aim = clampAimFor('compact', [0, -FOLDED_AIM.down, 0]);
         if (!this.collides(x, z, y)) {
-          this.capsuleMode = wanted;
+          if ((capsule.mechanism as CapsuleMechanism).standUp !== false) this.capsuleMode = wanted;
           return;
         }
         this.body.mode = wanted;
@@ -791,6 +808,12 @@ export class World {
         this.events.emit({ kind: 'terminal', terminal: program.id, event, ...(detail !== undefined ? { detail } : {}) });
         this.changes++;
       },
+      // Z-10: « ZIA répond » in a dialogue shares her mood with her messages.
+      ziaMood: () => this.zia.state.mood,
+      history: () => this.history,
+      stat: (id: StatId) => this.stats.value(id),
+      setZiaMood: mood => { this.zia.state.mood = mood; this.changes++; },
+      ziaReplies: () => this.room.ziaReplies,
     };
   }
 
@@ -826,6 +849,11 @@ export class World {
       terminal: (order: { terminal: string; op: import('../content/reactions').TerminalOp; target?: string | undefined; text?: string | undefined }) => this.terminals?.order(order, this.time),
       sent: (message: string, reaction: string) => this.events.emit({ kind: 'message', message, source: `reaction:${reaction}` }),
       capability: (op: CapabilityOp, id: CapabilityId) => this.changeCapability(op, id),
+      zia: (step: Extract<Step, { do: 'zia' }>) => { this.zia.post(step, this.time, this.player); this.changes++; },
+      ziaNetwork: (value: ZiaNetwork | 'rooms') => { this.zia.setNetwork(value); this.changes++; },
+      ziaMood: () => this.zia.state.mood,
+      history: () => this.history,
+      stat: (id: StatId) => this.stats.value(id),
       say: (text: string, seconds: number, style?: 'title' | 'note') => {
         this.sayings.splice(0, this.sayings.length, ...this.sayings.filter(item => item.text !== text), { text, start: this.time, seconds, ...(style ? { style } : {}) });
         this.changes++;
@@ -967,6 +995,25 @@ export class World {
   }
 
   /** Complete, JSON-safe logical state (see world-snapshot.ts). */
+  /**
+   * Z-11: the player comes back to this level: their history is read by the conditions « Le
+   * joueur… », her mood comes back, and so do the memories the author keeps between plays.
+   * Called by the session before the first step.
+   */
+  useHistory(history: PlayerHistory) {
+    const live = () => ({ falls: this.falls, disconnections: this.disconnections });
+    this.history = { history, get live() { return live(); } };
+    if (history.mood) this.zia.state.mood = history.mood;
+    this.stats.add('tries', history.plays);
+    if (Object.keys(history.kept).length) this.reactions?.restoreKept(history.kept);
+    this.changes++;
+  }
+
+  /** Z-11: the memories kept between plays, as they are now (for the session to store). */
+  keptMemories() {
+    return this.reactions?.keptMemories() ?? {};
+  }
+
   snapshot(): WorldSnapshot {
     const record = <V>(map: ReadonlyMap<string, V>) => Object.fromEntries(map);
     return {
@@ -1013,6 +1060,8 @@ export class World {
       ...(this.reactions ? { reactions: this.reactions.snapshot() } : {}),
       ...(this.terminals ? { terminals: { ...this.terminals.snapshot(), globals: this.terminalGlobals() } } : {}),
       ...(this.sayings.length ? { sayings: this.sayings.map(item => ({ ...item })) } : {}),
+      ...(this.zia.snapshot() ? { zia: this.zia.snapshot() } : {}),
+      ...(this.stats.snapshot() ? { stats: this.stats.snapshot() } : {}),
     };
   }
 
@@ -1139,6 +1188,8 @@ export class World {
     assign(this.edges, state.edges ?? {});
     for (const [id, value] of this.reactions?.outputs() ?? []) this.outputs.set(id, value);
     this.sayings.splice(0, this.sayings.length, ...(state.sayings ?? []));
+    this.zia.restore(state.zia);
+    this.stats.restore(state.stats);
     this.inventory.clear();
     for (const id of state.inventory) this.inventory.add(id);
     this.away.clear();
@@ -1208,6 +1259,8 @@ export class World {
     if (this.body.empty) return false;
     if (action.type === 'cinematic-skip') return this.animation?.skip(TICK_SECONDS) === true && this.changed(true);
     if (action.type === 'capsule-start') return this.capsules.begin() && this.changed(true);
+    // Answering ZIA is not an action of the robot: allowed during a cinematic too.
+    if (action.type === 'zia-answer') return this.answerZia(action.seq, action.choice);
     // A cinematic that locks the controls refuses the player's actions (the head still follows the
     // camera when only driving and actions are locked).
     const lock = this.controlLock;
@@ -1256,7 +1309,7 @@ export class World {
       this.changes++;
       return true;
     }
-    if (action.type === 'interact') return this.interact(action.entity);
+    if (action.type === 'interact') { const done = this.interact(action.entity); if (done) this.stats.add('interactions'); return done; }
     if (action.type === 'set-step') return this.operated(action.entity, this.setStep(action.entity, action.index));
     if (action.type === 'enter-number') return this.operated(action.entity, this.enterNumber(action.entity, action.value));
     if (action.type === 'console') return this.operateConsole(action.entity, action.op, action.item);
@@ -1265,7 +1318,7 @@ export class World {
     if (action.type === 'grip') return this.toggleGrip();
     // Camera and projector capabilities (docs/30 § 3 bis); the photo memory is the projector's
     // view of the carried photo floppies (see `projector` above).
-    if (action.type === 'photo') return this.can('camera') && this.changed(this.projector.takePhoto(action.content));
+    if (action.type === 'photo') { const taken = this.can('camera') && this.changed(this.projector.takePhoto(action.content)); if (taken) this.stats.add('photos'); return taken; }
     if (action.type === 'memorize') return this.changed(this.projector.memorize());
     if (action.type === 'photo-undo') return this.changed(this.projector.undo(action.slot));
     if (action.type === 'projector') {
@@ -1280,8 +1333,18 @@ export class World {
       const target = this.entities.get(action.entity);
       return target ? this.readPhoto(target, action.code) : false;
     }
-    if (action.type === 'cinematic-skip' || action.type === 'capsule-start') return false;
+    if (action.type === 'cinematic-skip' || action.type === 'capsule-start' || action.type === 'zia-answer') return false;
     return this.rotateGrip(action.direction);
+  }
+
+  /** The player answers ZIA (lot Z-6): the answer's message reaches the reactions and the terminals. */
+  private answerZia(seq: number, choice: number) {
+    const message = this.zia.answer(seq, choice, this.player);
+    if (!message) return false;
+    this.reactions?.post(message);
+    this.stats.add('zia-answers');
+    this.events.emit({ kind: 'message', message, source: 'zia' });
+    return this.changed(true);
   }
 
   /** A control the player operated (a step chosen, a number entered): « est actionné » for the reactions. */
@@ -2002,6 +2065,7 @@ export class World {
   private disconnect() {
     this.putBack(this.start ?? { position: this.room.spawn, heading: 0 });
     this.disconnections++;
+    this.stats.add('disconnections');
     this.disconnectedAt = this.time;
   }
 
@@ -2031,6 +2095,7 @@ export class World {
     this.putBack(this.checkpoint ?? this.safe ?? this.start ?? { position: this.room.spawn, heading: 0 });
     this.safeNow = this.safe;
     this.falls++;
+    this.stats.add('pit-falls');
   }
 
   /** What the animation engine may ask of the world: signals, solids that move, the robot's real actions. */
@@ -2180,7 +2245,8 @@ export class World {
   private watch(seconds: number) {
     const body: Position = [this.player[0], this.player[1] + this.body.height / 2, this.player[2]];
     const eye: Position = [this.player[0], this.player[1] + robotDimensions.eyeHeight, this.player[2]];
-    const { outputs, moved } = this.cameras.advance(seconds, id => this.active(id), {
+    // Its own sight, linked or not (lot CM-1: a camera alone still follows R-01 and darkens its cone).
+    const { outputs, moved } = this.cameras.advance(seconds, id => this.cameraSees(id), {
       input: (id, port) => this.inputValue(id, port),
       position: entity => this.position(entity),
       targets: () => [body, eye],
@@ -2188,6 +2254,11 @@ export class World {
     });
     this.commitOutputs(outputs);
     if (moved) this.changes++;
+  }
+
+  /** True while camera `id` sees R-01 (its own output, whether anything is linked to it or not). */
+  cameraSees(id: string) {
+    return this.outputs.get(id) === true;
   }
 
   /** World yaw and pitch of a surveillance camera's head (the view turns its model by them). */
@@ -2360,6 +2431,7 @@ export class World {
       height = next;
     }
     this.fall = Math.sqrt(2 * GRAVITY * height);
+    this.stats.add('jumps');
     this.moving = true;
     this.changes++;
     return true;
@@ -2939,6 +3011,7 @@ export class World {
       this.sinceBump += covered;
       if (stride < 0.1 && this.stride >= 0.5 && speed >= robotDimensions.speed / 2 && this.sinceBump >= BUMP_TRAVEL) {
         this.bumps++;
+        this.stats.add('bumps');
         this.sinceBump = 0;
       }
       this.stride = stride;
@@ -3013,6 +3086,8 @@ export class World {
         this.changes++;
       }
     }
+    // ZIA's messages that waited for her network come once R-01 has it.
+    if (this.zia.state.pending.length && this.zia.deliver(this.time, this.player)) this.changes++;
     // Terminals after the reactions: what both sent this tick is heard at the next one (docs/47).
     if (this.terminals) {
       const revision = this.terminals.revision;
@@ -3023,6 +3098,11 @@ export class World {
     this.events.flush();
     this.syncActivity();
     this.capabilities.flush();
+    this.stats.observe({
+      player: this.player, time: this.time, fall: this.fall,
+      battery: this.body.level, boosting: this.body.boosting, holding: this.gripper.held !== undefined,
+      objectives: this.objectiveCheck?.proven.length ?? 0, room: this.zia.roomAt(this.player)?.id, ziaMessages: this.zia.state.seq,
+    });
   }
 
   /**

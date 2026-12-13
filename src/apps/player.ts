@@ -98,6 +98,9 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
   }
   const sessionOptions = {
     ...notebookOptions,
+    // Game over (greg, 2026-12-12): « GO TO NEURAL BOOT » restarts the room from zero (the Neural
+    // Boot branch routes this same restart through its mini-world).
+    onRestart: () => restart.click(),
     onInterval: (interval: number | undefined, rate: number, floor: boolean) => {
       // Only a first launch left in « Normal » is judged, never against the player's settings, and
       // only once the adaptive resolution has nothing left to give (ADR 0135).
@@ -387,6 +390,7 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
   };
   restart.onclick = async () => {
     if (!session || opening) return;
+    session.endPlay('restart');
     const before = journey.checkpoint();
     // Behind the game's Neural Boot, in its recovery mode (q. 391); directly in the Lab.
     if (options.boot?.next) {
@@ -448,5 +452,7 @@ export function resumeNotice(result: ResumeResult, title: (room: string) => stri
 
 /** The progress a checkpoint records, without the clocks of the rooms (they advance at every step). */
 export function progressSignature(checkpoint: Checkpoint) {
-  return JSON.stringify({ ...checkpoint, worlds: checkpoint.worlds.map(({ room, snapshot }) => ({ room, snapshot: { ...snapshot, time: 0 } })) });
+  // The clock and the play's statistics (Z-12) move every tick: they are not progress (they are
+  // saved with the next checkpoint that has some).
+  return JSON.stringify({ ...checkpoint, worlds: checkpoint.worlds.map(({ room, snapshot }) => ({ room, snapshot: { ...snapshot, time: 0, stats: undefined } })) });
 }

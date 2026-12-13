@@ -1,5 +1,5 @@
 import { actionSoundEvent, resolvedActionSound } from '../audio/action-sounds';
-import { soundBarriers, spatialSoundGain } from '../audio/occlusion';
+import { soundBarriers, soundPath } from '../audio/occlusion';
 import { PerspectiveCamera, Vector2, Vector3, type WebGLRenderer } from 'three';
 import { levelNeeds } from '../content/level-needs';
 import { adaptiveResolutionAllowed } from '../content/engine-settings';
@@ -14,8 +14,10 @@ import { AIM, aimRange, clampAimFor, REST_AIM, ROBOT_MODES } from '../runtime/ro
 import { RobotPhoto, type DiskRecord } from '../rendering/robot-photo';
 import { announcementNote, diskNote, Notebook, photoNote, readingNote, terminalNotes } from '../runtime/notebook';
 import { mountAnnouncementHud } from './announcement-hud';
-import type { ZiaAnnouncements } from './zia-box';
-import { ziaSupports } from '../runtime/zia-reach';
+import type { ZiaUi } from './zia/zia-ui';
+import { levelUsesZia } from '../runtime/zia';
+import { openPlayerHistory, type PlayEnding } from './player-history-store';
+import { shownStats } from '../content/play-stats';
 import { mountNotebookDialog } from './notebook-dialog';
 import { mountInteractionFocus } from './interaction-focus';
 import type { TerminalCamera, TerminalUi } from './terminal-ui';
@@ -56,6 +58,7 @@ import { GpuTimer } from '../rendering/gpu-timer';
 import { cueForSignal, resolveCue } from '../audio/cues';
 import { SoundPlayer } from '../audio/sound-player';
 import { rollOf } from '../audio/rolling';
+import { playEyesBoot } from './robot-eyes-boot';
 import { adaptiveResolution, comicMode, reducedAnimations, soundEnabled } from './layout';
 import { bodyOnly, EDGE_DROP, inclineOf, LOW_BATTERY, PERCHED_HEIGHT, reactionForAction, RobotMood, STARTLING, type MoodPose, type Reaction } from '../runtime/robot-mood';
 import { DriveFeel, withFeel } from '../runtime/drive-feel';
@@ -111,6 +114,8 @@ export function startSession(
      * whether the machine holds the profile of a first launch (docs/engine/21).
      */
     onInterval?: (interval: number | undefined, rate: number, floor: boolean) => void;
+    /** Game over (empty battery): restarts the level from zero; the screen's button calls it. */
+    onRestart?: () => void;
     /** Studio test: R-01 starts here instead of the room's start (`World.placeRobot`, heading in radians). */
     start?: { readonly x: number; readonly z: number; readonly heading: number };
     /** The graphics profile shown first (OP-5): the view is built in it, not in « Normal » first. */
@@ -189,7 +194,7 @@ export function startSession(
   let orbit: Orbit = defaultOrbit();
   let zoom = 28;
   let binoculars = false;
-  let drag: { x: number; y: number; pan?: boolean; middle?: boolean; startX: number; startY: number } | undefined;
+  let drag: { x: number; y: number; pan?: boolean; swap?: boolean; middle?: boolean; startX: number; startY: number } | undefined;
   let firstPerson = false;
   /**
    * The robot view held (a ventilation duct, PL-10; the folded head of the compact tank or a start
@@ -349,6 +354,8 @@ export function startSession(
   let bumpsSeen = world.bumps;
   /** B3 played (or passed over) once the room is ready to play. */
   let booted = false;
+  /** Ends the boot of R-01's eyes while it plays (CX-2). */
+  let endEyesBoot: (() => void) | undefined;
   /** B1: objects within reach the robot has already looked at during this visit. */
   const noticed = new Set<string>();
   /**
@@ -411,15 +418,19 @@ export function startSession(
     const mechanism = changed?.mechanism;
     const type = mechanism?.type;
     const speaking = mechanism?.type === 'speaker' && value === true;
-    const gain = changed && (assigned || (speaking && mechanism.tones)) && !options.editable && !options.autopilot
-      ? spatialSoundGain(changed, world.player, audioBarriers, openForAudio) : 0;
-    if (gain > 0 && sounds.play(assigned, undefined, gain)) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
+    // What the robot hears of it: how loud, and muffled when a wall stands in the way.
+    const { gain, muffled } = changed && (assigned || (speaking && mechanism.tones)) && !options.editable && !options.autopilot
+      ? soundPath(changed, world.player, audioBarriers, openForAudio) : { gain: 0, muffled: false };
+    if (gain > 0 && sounds.play(assigned, undefined, gain, undefined, muffled)) {
+      expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
+      expose('soundMuffled', String(muffled));
+    }
     if (changed && speaking) {
-      sounds.tune(mechanism.tones, gain);
+      sounds.tune(mechanism.tones, gain, muffled);
       if (!changed.soundDecor) note(announcementNote(world.room.id, changed));
     }
     if (type === 'light') shade = undefined;
-    if (type === 'exit' && (value === true || (typeof value === 'number' && value !== 0))) react('victory');
+    if (type === 'exit' && (value === true || (typeof value === 'number' && value !== 0))) { react('victory'); playerHistory?.end('won'); }
     else if (type === 'light' && value === false && roomLights.length && roomLights.every(light => !world.active(light.id))) {
       // S2: the last light of the room goes out, the room is suddenly dark.
       react('fear');
@@ -512,10 +523,35 @@ export function startSession(
     chosenTarget = entity.id;
     chosenAmong = list.map(item => item.id).join();
   }
-  /** What E does on a control with a single action (and the « Actionner » button of a panel). */
+  /**
+   * R-01 takes the exit: the play is won (Z-11), then the table of its statistics the author chose
+   * to show (Z-12, loaded on demand; none chosen: no table), then the next room.
+   */
+  let ending = false;
+  function leave(exit: string) {
+    if (ending) return;
+    playerHistory?.end('won');
+    const shown = shownStats(world.room.stats);
+    if (options.editable || options.autopilot || !shown.length) { onExit?.(exit); return; }
+    ending = true;
+    paused = true;
+    void import('./end-table').then(({ showEndTable }) => {
+      if (signal.aborted) return;
+      showEndTable(host, {
+        title: world.room.title, shown, values: world.stats.state.values,
+        history: playerHistory?.history(), previous: playerHistory?.previousRecords(), rooms: world.room.floorPlan?.rooms.length,
+      }, () => {
+        ending = false;
+        paused = false;
+        clock.resetSimulation();
+        onExit?.(exit);
+      });
+    });
+  }
+    /** What E does on a control with a single action (and the « Actionner » button of a panel). */
   function direct(entity: Entity) {
     if (entity.mechanism?.type === 'exit') {
-      if (world.canExit(entity)) onExit?.(entity.id);
+      if (world.canExit(entity)) leave(entity.id);
     } else queue.push({ type: 'interact', entity: entity.id });
   }
   const focusPanel = mountInteractionFocus(host, canvas, {
@@ -564,18 +600,14 @@ export function startSession(
    * the robot there and opens the split view; the other targets keep their focus panels.
    */
   /**
-   * The message box of ZIA (lot Z-3, docs/72): loaded only in play, in a room where ZIA has a
-   * speaker or a screen. Announcements of a speaker in reach become her messages.
+   * ZIA in play (lots Z-3 to Z-7, docs/72 § 7): her notification, her network icon in the corner,
+   * the phone and her bubbles by the speakers; loaded only in a level that uses her.
    */
-  const ziaSupportList = options.editable || options.autopilot ? [] : ziaSupports(world.room.entities);
-  let ziaAnnouncements: ZiaAnnouncements | undefined;
-  if (ziaSupportList.length) {
-    void import('./zia-box').then(({ mountZiaAnnouncements }) => {
-      if (signal.aborted) return;
-      ziaAnnouncements = mountZiaAnnouncements(host, ziaSupportList, world, point => view.projectVisible(point), value => expose('ziaBox', value));
-      wake();
-    });
-  }
+  let ziaUi: ZiaUi | undefined;
+  const usesZia = !options.editable && !options.autopilot && levelUsesZia(world.room);
+  // Z-11 (greg 2026-12-12): the player's history of this level, on their machine, read by the logic.
+  const playerHistory = !options.editable && !options.autopilot ? openPlayerHistory(world.room.id, world) : undefined;
+  let historyWritten = 0;
   /** Labels of the jump aid (edit mode, lot P-1): where each one stands in the room. */
   let jumpLabels: { element: HTMLElement; at: readonly [number, number, number] }[] = [];
   let jumpLayer: HTMLElement | undefined;
@@ -808,7 +840,7 @@ export function startSession(
   const profileSelect = () => host.ownerDocument.querySelector<HTMLSelectElement>('[data-profile]');
   const corner = mountPlayerCorner(host, () => {
     const mode = ROBOT_MODES[world.body.mode];
-    return { presence, modes: world.robotModes, neck: mode.neck.min !== mode.neck.max, turn: mode.aim.yaw > 0, lean: mode.aim.roll > 0, world };
+    return { presence, modes: world.robotModes, neck: mode.neck.min !== mode.neck.max, turn: mode.aim.yaw > 0, lean: mode.aim.roll > 0, world, zia: usesZia };
   }, {
     quality(choice?: Quality) {
       const select = profileSelect();
@@ -818,7 +850,23 @@ export function startSession(
       }
       return (select?.value ?? 'normal') as Quality;
     },
+    ...(options.onRestart ? { restart: options.onRestart } : {}),
   });
+  if (usesZia) {
+    void import('./zia/zia-ui').then(({ mountZiaUi }) => {
+      if (signal.aborted) return;
+      ziaUi = mountZiaUi(host, {
+        world,
+        insert: node => corner.insert(node),
+        project: point => view.projectVisible(point),
+        answer: (seq, choice) => { queue.push({ type: 'zia-answer', seq, choice }); wake(); },
+        sound: event => { if (sounds.play(resolvedActionSound(world.room, event))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`); },
+        expose: value => expose('zia', value),
+        wake,
+      });
+      wake();
+    });
+  }
   view.exposure = brightness();
   // « Luminosité de la vue » in the Lab's settings (HJ-3) changes it live.
   window.addEventListener('agi-brightness', () => { view.exposure = brightness(); wake(); }, { signal });
@@ -1101,6 +1149,8 @@ export function startSession(
     // hold the robot view; once none does, the view of before comes back.
     const hold = world.inDuct || ROBOT_MODES[world.body.mode].folded || world.capsuleView;
     if (hold && heldView === undefined) {
+      // Out of a front-opening start capsule (CX-2, réponse 500): R-01 folded stays in its eyes (the
+      // folded head holds the view); once it stands up again, the view of before comes back.
       heldView = firstPerson;
       setFirstPerson(true);
     } else if (!hold && heldView !== undefined) {
@@ -1157,7 +1207,9 @@ export function startSession(
     bumpsSeen = world.bumps;
     if (!booted && readyToSimulate()) {
       booted = true;
-      if (moods && !firstPerson && !paused) mood.boot(now);
+      // Started in a capsule open only at the front, seen through R-01's eyes: they boot (CX-2).
+      if (!options.editable && world.capsuleView) endEyesBoot = playEyesBoot(host, canvas, reducedAnimations());
+      else if (moods && !firstPerson && !paused) mood.boot(now);
     }
     if (!moods || firstPerson || paused || !readyToSimulate()) {
       mood.input(now);
@@ -1343,7 +1395,12 @@ export function startSession(
       exposeNumbers('robotPosition', () => fixed(3, world.player), ...world.player);
       expose('photos', String(photo.revision));
       const announcements = world.announcements();
-      expose('announcement', announcementHud.update(ziaAnnouncements?.update(announcements) ?? announcements));
+      expose('announcement', announcementHud.update(announcements));
+      ziaUi?.update();
+      if (playerHistory) {
+        if (world.room.battery !== undefined && world.body.level <= 0) playerHistory.end('battery');
+        else if (performance.now() - historyWritten > 1000) { historyWritten = performance.now(); playerHistory.update(); }
+      }
       // The pixels shown follow what World projects: the slot and the floppy it reads.
       const activeDisk = projector.activeDisk;
       const diskKey = activeDisk ? world.photoDiskKey(activeDisk) : undefined;
@@ -1372,7 +1429,7 @@ export function startSession(
       }
       expose('lampHeat', world.body.overheated ? 'overheated' : (world.body.lampHeat / LAMP_HEAT.limit).toFixed(1));
       exposeNumbers('headHeight', () => world.body.head.toFixed(2), world.body.head);
-      corner.battery(world.room.battery ? world.body.level : undefined, Boolean(world.charging));
+      corner.battery(world.room.battery ? world.body.level : undefined, Boolean(world.charging), draw ? canvas : undefined);
       if (world.room.battery) exposeNumbers('battery', () => world.body.level.toFixed(3), world.body.level);
       else expose('battery', 'none');
       exposeNumbers('headYaw', () => world.body.aim[0].toFixed(2), world.body.aim[0]);
@@ -1424,7 +1481,7 @@ export function startSession(
       const mode = ROBOT_MODES[world.body.mode];
       const hintSource = {
         modes: world.robotModes, neck: mode.neck.min !== mode.neck.max, turn: mode.aim.yaw > 0, lean: mode.aim.roll > 0,
-        can: (id: CapabilityId) => presence(id) === 'ready', photo: Boolean(pictures.last || pictures.memory),
+        can: (id: CapabilityId) => presence(id) === 'ready', photo: Boolean(pictures.last || pictures.memory), zia: usesZia,
       };
       const hintKey = firstPerson ? [hintSource.modes.join('/'), hintSource.neck, hintSource.turn, hintSource.lean, hintSource.photo, ...(['camera', 'zoom', 'projector', 'lamp', 'gripper', 'notebook'] as const).map(hintSource.can)].map(Number).join('') : '';
       if (firstPerson && !keyHintsHud && !keyHintsLoading) {
@@ -1628,6 +1685,11 @@ export function startSession(
       event.preventDefault();
       if (!event.repeat && !firstPerson && !charging && allowed('jump')) charging = { ticks: 0 };
     }
+    // C: ZIA's phone, in a level that uses her (lot Z-6).
+    if (key === 'c' && !event.repeat && ziaUi) {
+      ziaUi.togglePhone();
+      wake();
+    }
     if (key === 'm' && !event.repeat && !options.editable && (notes.open || allowed('notebook'))) {
       pressed.clear();
       world.stopDrive();
@@ -1641,7 +1703,8 @@ export function startSession(
   canvas.addEventListener('pointerdown', event => {
     if (lent) return;
     canvas.focus();
-    // Editor: right button (or Shift+left on empty space) slides the view. The middle button held
+    // Editor: right button (or Shift+left on empty space) slides the view; Maj + right, in the other
+    // plane (see `swap` below). The middle button held
     // turns the view around its pivot, whatever the tool or camera style (greg, 2026-12-11), and
     // never chooses anything.
     const pan = editorCamera() && (event.button === 2 || (event.button === 0 && event.shiftKey));
@@ -1653,7 +1716,11 @@ export function startSession(
     const middle = event.button === 1;
     if (event.button !== 0 && !pan && !middle) return;
     event.preventDefault();
-    drag = { x: event.clientX, y: event.clientY, pan, middle, startX: event.clientX, startY: event.clientY };
+    // Maj held when the right button goes down: for the whole drag the slide takes the other mode
+    // of the « Caméra au sol / libre » button (greg, 2026-12-12): with the ground camera the view
+    // moves in height too, with the free camera the height stays locked. Maj + left: usual slide.
+    const swap = pan && event.button === 2 && event.shiftKey;
+    drag = { x: event.clientX, y: event.clientY, pan, swap, middle, startX: event.clientX, startY: event.clientY };
     canvas.setPointerCapture(event.pointerId);
   }, { signal });
   // The middle button turns the view: no browser autoscroll (Windows) nor paste (Linux) on top.
@@ -1667,7 +1734,7 @@ export function startSession(
       // Grab the floor: the room follows the pointer. « Caméra libre » (lot C2, as in Meshs):
       // the view slides in the plane of the screen, up and down too.
       const scale = orbit.distance * 0.0022;
-      if (cameraStyle === 'free') slideFocus(-dx * scale, dy * scale);
+      if ((cameraStyle === 'free') !== Boolean(drag.swap)) slideFocus(-dx * scale, dy * scale);
       else panFocus(-dx * scale, dy * scale);
     } else if (firstPerson) turnHead(-dx * 0.007, -dy * 0.007);
     else turnOrbit({ yaw: -dx * 0.007, pitch: dy * 0.006 });
@@ -1796,6 +1863,8 @@ export function startSession(
         view.setJumpGuides(links);
         showJumpLabels(links);
       },
+      /** Lines of the chosen camera (lot CM-1): range, field, sweep left and right, tilt. */
+      aims: (segments: Parameters<View['setAimGuides']>[0]) => view.setAimGuides(segments),
       routeHandles: (points: readonly (readonly [number, number, number])[], grab: (index: number, event: PointerEvent) => void) => showRouteHandles(points, grab),
       gizmo: (mode: 'move' | 'rotate' | 'scale' | undefined, center?: readonly number[], hot?: 'x' | 'y' | 'z') => view.setGizmo(mode, center, hot),
       /** Live room lighting (ambient, key light, contact shadows, reflections). */
@@ -1993,7 +2062,11 @@ export function startSession(
     /** The robot's notebook (M) and its dialog. */
     notebook,
     toggleNotebook: () => { if (notes.open || allowed('notebook')) notes.toggle(); },
+    /** Z-11: the play ends by a restart (before the next play reads the history). */
+    endPlay: (ending: PlayEnding) => playerHistory?.end(ending),
     dispose() {
+      endEyesBoot?.();
+      playerHistory?.update();
       clearTimeout(pivotTimer);
       photo.dropPending();
       robotHud.dispose();
@@ -2004,7 +2077,7 @@ export function startSession(
       robotControls.remove();
       corner.dispose();
       announcementHud.dispose();
-      ziaAnnouncements?.dispose();
+      ziaUi?.dispose();
       jumpLayer?.remove();
       chargeGauge.remove();
       interactButton.remove();

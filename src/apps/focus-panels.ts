@@ -235,6 +235,7 @@ function keypadPanel(affordance: Extract<Affordance, { kind: 'keypad' }>, contex
 }
 
 function answerPanel(affordance: Extract<Affordance, { kind: 'answer' }>, context: PanelContext): Panel {
+  if (affordance.grid) return gridPanel(affordance, context);
   const form = el('form', { className: 'focus-terminal' });
   form.innerHTML = `
     <p data-question></p>
@@ -264,6 +265,28 @@ function answerPanel(affordance: Extract<Affordance, { kind: 'answer' }>, contex
     else result.textContent = 'Commande indisponible.';
   };
   return { element: form, update: () => undefined, focus: () => input.focus() };
+}
+
+/**
+ * A mini-game seen from above (lot E-7a): its grid is drawn by a module loaded on the first one
+ * opened (`grid-game-panel.ts`); solved, it gives the terminal's answer.
+ */
+function gridPanel(affordance: Extract<Affordance, { kind: 'answer' }>, context: PanelContext): Panel {
+  const box = el('div', { className: 'focus-grid' });
+  box.append(el('p', { className: 'hint' }, 'Chargement du mini-jeu…'));
+  let focus = () => box.focus();
+  context.seen({});
+  void import('./grid-game-panel').then(({ gridGame }) => {
+    const game = gridGame(context.entity.id, affordance.prompt, affordance.grid!, affordance.solved, () => {
+      const response = context.answer(affordance.grid!.answer);
+      if (response === 'accepted') context.seen({ answer: affordance.grid!.answer });
+      return response === 'accepted';
+    });
+    box.replaceChildren(game.element);
+    focus = game.focus;
+    game.focus();
+  });
+  return { element: box, update: () => undefined, focus: () => focus() };
 }
 
 function consolePanel(affordance: Extract<Affordance, { kind: 'console' }>, context: PanelContext): Panel {

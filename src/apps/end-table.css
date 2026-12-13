@@ -1,0 +1,14 @@
+/* Lot Z-12: the table at the end of a level. */
+.end-table { position: absolute; inset: 0; z-index: 40; display: grid; place-items: center; background: rgba(2, 8, 6, .72); }
+.end-table-panel { min-width: min(520px, 92vw); max-width: 92vw; max-height: 88vh; overflow: auto; padding: 20px 24px; border: 1px solid #2f6b3a; border-radius: 10px; background: #07140d; color: #d8f5df; font: 14px/1.4 system-ui, sans-serif; }
+.end-table-kicker { margin: 0; color: #a6ff3a; font: 700 12px/1 ui-monospace, monospace; letter-spacing: .2em; }
+.end-table-title { margin: 6px 0 4px; font-size: 22px; }
+.end-table-note { margin: 0 0 10px; color: #8fb59a; }
+.end-table-grid { width: 100%; border-collapse: collapse; margin: 8px 0 16px; }
+.end-table-grid th, .end-table-grid td { padding: 4px 8px; text-align: right; border-bottom: 1px solid rgba(166, 255, 58, .12); white-space: nowrap; }
+.end-table-grid th:first-child { text-align: left; font-weight: 400; }
+.end-table-grid thead th { color: #8fb59a; font-size: 12px; font-weight: 600; }
+.end-table-group th { padding-top: 10px; color: #a6ff3a; font-size: 12px; font-weight: 700 !important; text-transform: uppercase; letter-spacing: .08em; }
+.end-table-value { font-weight: 700; }
+.end-table-star { color: #ffd34d; }
+.end-table-go { display: block; margin-left: auto; padding: 8px 18px; border: 0; border-radius: 6px; background: #a6ff3a; color: #07140d; font-weight: 700; cursor: pointer; }

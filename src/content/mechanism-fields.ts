@@ -66,7 +66,7 @@ export const mechanismFields: MechanismFields = {
     positions: custom('Positions'),
     blocksLight: { kind: 'toggle', label: 'Arrête la lumière et les rayons' },
   },
-  terminal: { prompt: custom('Terminal'), answers: custom('Terminal'), hint: custom('Terminal'), ghost: custom('Terminal') },
+  terminal: { prompt: custom('Terminal'), answers: custom('Terminal'), hint: custom('Terminal'), ghost: custom('Terminal'), grid: custom('Mini-jeu') },
   'boolean-select': {},
   'number-select': {},
   'to-number': {
@@ -96,6 +96,7 @@ export const mechanismFields: MechanismFields = {
     reserve: { kind: 'number', label: 'Réserve d’énergie', min: 0, max: 1000000, step: 10, unit: 'u', help: 'En unités de batterie : la capsule recharge R-01 tant qu’elle en a. Une batterie de 30 se recharge réserve ÷ 30 fois.' },
     rechargeSeconds: { ...seconds('Durée d’une recharge complète', 1, 9.9), advanced: true },
     light: { kind: 'toggle', label: 'Lumière douce une fois ouverte' },
+    standUp: custom('Robot R-01'),
   },
   'push-block': { weight: custom('Bloc à pousser'), step: custom('Bloc à pousser') },
   'weight-plate': { threshold: custom('Plaque de poids') },
@@ -104,6 +105,9 @@ export const mechanismFields: MechanismFields = {
     halfAngle: degrees('Demi-angle de visée', 0.1, 90),
   },
   'security-camera': {
+    // Lot CM-1: range, aim, sweep and tilt are set on the two drawings of the camera's section.
+    tilt: custom('Caméra'),
+    coneColor: { kind: 'choice', label: 'Couleur du champ en jeu', options: [['red', 'Rouge'], ['amber', 'Ambre'], ['green', 'Vert'], ['blue', 'Bleu'], ['white', 'Blanc']], fallback: 'red' },
     range: metres('Portée', 0.5, 20),
     halfAngle: degrees('Demi-angle du champ', 3, 68),
     yaw: degrees('Orientation (milieu du balayage)', -90, 90, { help: 'Angle entre l’avant de la caméra et le milieu de son balayage.' }),

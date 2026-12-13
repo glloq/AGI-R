@@ -13,6 +13,9 @@ export const ACTION_SOUNDS = {
   'console-ok': 'click',
   'control-error': 'error',
   'answer-error': 'error',
+  /** ZIA (greg, answer 155): a new message of hers, her network found again. */
+  'zia-message': 'chime',
+  'zia-network': 'detect',
 } as const satisfies Record<string, Cue>;
 
 export type ActionSound = keyof typeof ACTION_SOUNDS;
@@ -20,6 +23,11 @@ export type ActionSound = keyof typeof ACTION_SOUNDS;
 export type VariantId = `son-${string}`;
 export type SoundKey = Cue | VariantId;
 export type CueAssignment = SoundKey | 'silent';
+
+/** Layers of one recipe (4 before SO-V5): each is one voice of the 32 when it plays. */
+export const MAX_SOUND_LAYERS = 6;
+/** Most random swing of a recipe at each play (SO-V5): semitones of pitch, decibels of loudness. */
+export const MAX_SOUND_VARY = { pitch: 12, gain: 12 } as const;
 
 export const MIN_SOUND_REACH = 0.5;
 export const MAX_SOUND_REACH = 50;

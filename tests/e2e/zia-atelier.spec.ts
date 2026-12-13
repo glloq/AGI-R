@@ -1,0 +1,92 @@
+// Lot Z-9 (greg 2026-12-12) : l'atelier ZIA prend toute la largeur (plus de vue 3D par défaut) en
+// trois colonnes — outils à gauche, travail au centre, réglages à droite — et montre ses lieux sur
+// le plan 2D : le réseau de chaque pièce (un clic le change), son terminal, ses haut-parleurs.
+import { expect, test } from '@playwright/test';
+import { fixtureRoom, openTestRoom } from './helpers';
+
+test('atelier ZIA : pleine largeur, trois colonnes, lieux sur le plan, réseau d’une pièce changé d’un clic', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openTestRoom(page, fixtureRoom('salles/bureaux'), { start: 'sandbox' });
+  await page.locator('[data-edit-mode]').click();
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'ZIA' }).click();
+  const shell = page.locator('.studio-shell');
+  const dock = page.locator('[data-term-dock]');
+  await expect(shell).toHaveAttribute('data-terminals', 'edit', { timeout: 20_000 });
+  await dock.locator('[data-term-template]').selectOption('riddle');
+  await dock.locator('[data-term-entity]').selectOption('terminal');
+  await dock.locator('[data-term-create-program]').click();
+  // The page covers the room: no 3D view beside it.
+  const box = (await dock.boundingBox())!;
+  expect(box.x).toBeLessThan(40);
+  expect(box.width).toBeGreaterThan(1300);
+  // Centre: the graph; right: the settings of the node chosen.
+  await dock.locator('[data-term-tab="dialogues"]').click();
+  const graph = (await dock.locator('.term-graph-box').boundingBox())!;
+  expect(graph.height).toBeGreaterThan(400);
+  await expect(dock.locator('[data-term-settings]')).toContainText('Sorties');
+  // Commands: the list at the centre, the form on the right.
+  await dock.locator('[data-term-tab="commands"]').click();
+  await expect(dock.locator('[data-term-settings] [data-term-fiche^="commands:"]')).toBeVisible();
+  await expect(dock.locator('[data-term-panel] [data-term-sentences="commands"]')).toBeVisible();
+  // Her places: the rooms of the plan, her terminal.
+  const places = dock.locator('[data-zia-places]');
+  await expect(places.locator('[data-zia-place-room]').first()).toBeVisible();
+  await expect(places.locator('[data-zia-place="terminal"]')).toHaveCount(1);
+  const first = places.locator('[data-zia-place-room]').first();
+  await expect(first).toHaveAttribute('data-network', '3');
+  await first.click();
+  await expect(places.locator('[data-zia-place-room]').first()).toHaveAttribute('data-network', '2');
+  await expect(page.locator('[data-term-message]')).toContainText('moyen');
+  await page.screenshot({ path: test.info().outputPath('zia-atelier.png') });
+  // Undone with the room's history.
+  await page.keyboard.press('Control+z');
+  await expect(places.locator('[data-zia-place-room]').first()).toHaveAttribute('data-network', '3');
+  // « Salle 3D » brings the room back on the left.
+  await dock.locator('[data-term-wide]').click();
+  await expect(shell).toHaveAttribute('data-terminals', 'room');
+  expect((await dock.boundingBox())!.x).toBeGreaterThan(300);
+});
+
+// Lot Z-10 (greg, réponse 483) : ses répliques types, réutilisables, réécrites ou ajoutées pour le
+// niveau, puis posées dans une conversation avec le bloc « ZIA répond ».
+test('répliques de ZIA : les siennes, une réécrite, une nouvelle, puis « ZIA répond » dans le graphe', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openTestRoom(page, fixtureRoom('salles/bureaux'), { start: 'sandbox' });
+  await page.locator('[data-edit-mode]').click();
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'ZIA' }).click();
+  const dock = page.locator('[data-term-dock]');
+  await dock.locator('[data-term-template]').selectOption('riddle');
+  await dock.locator('[data-term-entity]').selectOption('terminal');
+  await dock.locator('[data-term-create-program]').click();
+  await dock.locator('[data-term-tab="replies"]').click();
+  const cards = dock.locator('[data-zia-reply]');
+  for (const id of ['yes', 'no', 'angry', 'sulk', 'direction', 'big-z']) await expect(dock.locator(`[data-zia-reply="${id}"]`)).toBeVisible();
+  // Hers: her lines in each tone, read only; « Réécrire » copies them into the level.
+  await dock.locator('[data-zia-reply="big-z"]').click();
+  const settings = dock.locator('[data-term-settings]');
+  await expect(settings.locator('[data-zia-reply-fiche="big-z"]')).toContainText('BIG Z');
+  await settings.locator('[data-zia-reply-rewrite]').click();
+  await expect(dock.locator('[data-zia-reply="big-z"]')).toContainText('réécrite');
+  const lines = settings.locator('[data-zia-reply-lines]');
+  await lines.fill('Pas moi : le formulaire de BIG Z.\nBIG Z vérifie, pas moi.');
+  await lines.blur();
+  await expect(dock.locator('[data-zia-reply="big-z"]')).toContainText('BIG Z vérifie');
+  // A new one of the level.
+  const before = await cards.count();
+  await dock.locator('[data-zia-reply-add]').click();
+  await expect(cards).toHaveCount(before + 1);
+  await settings.getByLabel('Nom de la réplique').fill('Bien vu');
+  await settings.getByLabel('Nom de la réplique').blur();
+  await expect(dock.locator('[data-zia-reply="replique"]')).toContainText('Bien vu');
+  // In a conversation: « ZIA répond », the reply chosen among hers and the level's.
+  await dock.locator('[data-term-tab="dialogues"]').click();
+  await dock.getByLabel('Type du nouveau nœud').selectOption('zia');
+  await dock.locator('[data-term-add-node]').click();
+  const say = settings.getByLabel('Réplique type');
+  await expect(say).toBeVisible();
+  await say.selectOption('replique');
+  await expect(dock.locator('.term-graph-box')).toContainText('replique');
+  await page.screenshot({ path: test.info().outputPath('zia-repliques.png') });
+});

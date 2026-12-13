@@ -3,6 +3,9 @@ import { animationCues } from './animation/schema';
 import { cueLabels } from './animation/words';
 import { artworkIds, artworkNames } from './surface-materials';
 import { consoleFaces, faceIds } from './console-faces';
+import { PLAY_STATS, statIds } from './play-stats';
+import { historyEndings, historyEndingWords, historyTermCounters, historyTermWords } from './player-history';
+import { ZIA_DIRECTIONS, ZIA_MOODS, ziaDirections, ziaMoods, ziaReplyChoices } from './zia';
 import { faceGestures } from './face-gestures';
 import { gestureIds } from './gesture-ids';
 import { logicMechanisms } from './asset-kit';
@@ -24,7 +27,7 @@ import {
  * picked among what the room and the program hold.
  */
 
-export type PartsRoom = Pick<Room, 'entities' | 'links' | 'memories' | 'animations' | 'objectives' | 'reactions' | 'terminals'>;
+export type PartsRoom = Pick<Room, 'entities' | 'links' | 'memories' | 'animations' | 'objectives' | 'reactions' | 'terminals'> & { readonly ziaReplies?: Room['ziaReplies'] };
 export interface PartsContext {
   readonly room: PartsRoom;
   readonly program: TerminalProgram;
@@ -37,7 +40,9 @@ export type RefSource =
   | 'clip' | 'var' | 'var-flag' | 'var-number' | 'var-text' | 'command' | 'dialogue' | 'node' | 'hint'
   | 'item' | 'disk' | 'objective' | 'entity' | 'choice'
   /** v45 (docs/49): the room's presence detectors, the program's named blocks and threads. */
-  | 'zone' | 'block' | 'topic';
+  | 'zone' | 'block' | 'topic'
+  /** Z-10: ZIA's typical replies, hers and the author's. */
+  | 'zia-reply';
 
 export type FieldSpec =
   | { readonly key: string; readonly label: string; readonly type: 'ref'; readonly source: RefSource; readonly from?: string; readonly optional?: true }
@@ -89,7 +94,7 @@ const cueChoices = pairs(animationCues, cueLabels);
 export const nodeTypeWords: Readonly<Record<NodeType, string>> = {
   message: 'message', choice: 'choix', input: 'saisie', condition: 'condition', branch: 'aiguillage', action: 'action', emit: 'signal envoyé',
   'wait-signal': 'attente d’un signal', wait: 'pause', hint: 'indice', animation: 'animation', sound: 'son', 'set-var': 'variable',
-  mode: 'changement de mode', call: 'appel', return: 'retour', end: 'fin',
+  mode: 'changement de mode', call: 'appel', zia: 'ZIA répond', return: 'retour', end: 'fin',
 };
 const modeChoices = pairs(terminalModes, terminalModeWords);
 const artworkChoices = pairs(artworkIds, artworkNames);
@@ -164,6 +169,12 @@ export const termKinds: readonly PartKind[] = [
   term('objective', 'Étape d’objectif atteinte', 'Salle', [ref('objective', 'Étape', 'objective'), bool('done', 'Atteinte', ['oui', 'pas encore'])]),
   term('block', 'Bloc logique', 'Blocs', [ref('block', 'Bloc', 'block'), bool('is', 'Vaut', ['vrai', 'faux'])]),
   term('topic', 'Fil déjà raconté', 'Terminal', [ref('topic', 'Fil', 'topic'), bool('told', 'Déjà', ['oui', 'non'])]),
+  // Z-10 (greg answer 483): her mood, shared with her messages and « ZIA répond ».
+  term('zia-mood', 'Humeur de ZIA', 'ZIA', [choose('ziaMood', 'Humeur', ziaMoods.map(mood => [mood, ZIA_MOODS[mood].label] as const)), bool('is', 'Elle l’est', ['oui', 'non'])]),
+  // Z-11 (greg 2026-12-12): the player's earlier plays of this level.
+  term('played', 'Le joueur : ses parties', 'Joueur', [choose('played', 'Compteur', historyTermCounters.map(counter => [counter, historyTermWords[counter]] as const)), choose('compare', 'Comparaison', compareChoices), number('value', 'Nombre', 0, 1e6, 1, { integer: true })]),
+  term('last-ending', 'Le joueur : fin de la partie précédente', 'Joueur', [choose('lastEnding', 'Fin', historyEndings.map(ending => [ending, historyEndingWords[ending]] as const)), bool('is', 'Elle a fini ainsi', ['oui', 'non'])]),
+  term('stat', 'Statistique de la partie', 'Joueur', [choose('stat', 'Statistique', statIds.map(stat => [stat, PLAY_STATS[stat].label] as const)), choose('compare', 'Comparaison', compareChoices), number('value', 'Nombre', 0, 1e6, 1)]),
 ];
 
 const on = (key: string, label: string, fields: readonly FieldSpec[] = []) => kind(key, label, 'Quand', { on: key }, fields);
@@ -209,6 +220,11 @@ export const nodeFieldKinds: Readonly<Record<string, readonly FieldSpec[]>> = {
   'set-var': [ref('var', 'Variable', 'var'), { key: 'value', label: 'Valeur', type: 'value', of: 'var', from: 'var' }],
   mode: [choose('mode', 'Mode', modeChoices)],
   call: [ref('dialogue', 'Dialogue appelé', 'dialogue')],
+  zia: [
+    ref('say', 'Réplique type', 'zia-reply'),
+    choose('direction', 'Direction montrée', ziaDirections.map(way => [way, `${ZIA_DIRECTIONS[way].symbol} ${ZIA_DIRECTIONS[way].words}`] as const), { optional: true }),
+    choose('mood', 'Humeur (vide : celle de la réplique)', ziaMoods.map(mood => [mood, ZIA_MOODS[mood].label] as const), { optional: true }),
+  ],
 };
 
 // ---- Choices and defaults -----------------------------------------------------------------------
@@ -220,7 +236,7 @@ const emptyWords: Readonly<Record<RefSource, string>> = {
   var: 'aucune variable (onglet Variables)', 'var-flag': 'aucune variable oui / non', 'var-number': 'aucune variable nombre', 'var-text': 'aucune variable texte',
   command: 'aucune commande', dialogue: 'aucun dialogue', node: 'aucun nœud', hint: 'aucun indice', item: 'aucun objet à prendre dans la salle',
   disk: 'aucune disquette dans la salle', objective: 'aucune étape d’objectif (Réglages niveau › Objectifs)', entity: 'aucun objet dans la salle', choice: 'aucun choix dans les dialogues',
-  zone: 'aucune zone, plaque ni caméra dans la salle', block: 'aucun bloc logique (section « Blocs logiques »)', topic: 'aucun fil de discussion',
+  'zia-reply': 'aucune réplique type', zone: 'aucune zone, plaque ni caméra dans la salle', block: 'aucun bloc logique (section « Blocs logiques »)', topic: 'aucun fil de discussion',
 };
 export const emptyText = (source: RefSource) => emptyWords[source];
 
@@ -279,6 +295,7 @@ export function refChoices(context: PartsContext, source: RefSource, item: Item 
     case 'zone': return room.entities.filter(entity => (presenceTypes as readonly string[]).includes(entity.mechanism?.type ?? '')).map(entity => [entity.id, entity.label] as const);
     case 'block': return program.blocks.map(block => [block.id, block.label] as const);
     case 'topic': return program.topics.map(topic => [topic.id, topic.label] as const);
+    case 'zia-reply': return ziaReplyChoices(room.ziaReplies);
     case 'choice': {
       const seen = new Set<string>();
       const result: Pair[] = [];

@@ -16,7 +16,7 @@ test('sprinklers : générés depuis un tuyau, régénérés, annulés puis reti
   await left.locator('[data-tool-tile="pipe"]').click();
   await left.locator('[data-route-item="sud-1"]').click();
   await expect(view).toHaveAttribute('data-tube-selected', 'sud-1');
-  const window = page.locator('[data-window="routes"]');
+  const window = page.locator('[data-route-panel]');
   const generate = window.locator('[data-tube-sprinklers]');
   await expect(generate).toHaveText('Générer les sprinklers');
   await expect(window.locator('[data-tube-sprinklers-off]')).toBeHidden();

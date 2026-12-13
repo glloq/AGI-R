@@ -878,17 +878,18 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 /* « Plan » (docs/24): two modes in the header, the pen's opening bar, the plan with a context bar
    next to the selection, and the plan settings in the footer. */
 .floor-plan { width: min(1440px, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); padding: 10px 14px; overflow: hidden; }
-.floor-plan-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; }
+.floor-plan-head { display: flex; align-items: center; gap: 6px 10px; margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid #2c3f4a; }
 .floor-plan-head-tools { display: inline-flex; gap: 4px; margin-left: auto; }
 .floor-plan-head-tools [aria-pressed='true'] { background: #d7a464; border-color: #d7a464; color: #10181d; }
 .floor-plan-head h2 { margin: 0 8px 0 0; font-size: 1.05rem; }
 /* Name of the room at the top left, as a title (greg 2026-12-10); storeys at the bottom left. */
-.floor-plan-name input { font-size: 1.05rem; font-weight: 700; background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 4px 8px; min-width: 16ch; color: inherit; }
+.floor-plan-name { flex: 0 1 15ch; min-width: 8ch; }
+.floor-plan-name input { width: 100%; font-size: .9rem; font-weight: 700; background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 4px 6px; color: inherit; text-overflow: ellipsis; }
 .floor-plan-name input:hover, .floor-plan-name input:focus { border-color: #2c3f4a; background: #0d1418; }
-.floor-plan-modes { display: inline-flex; gap: 12px; align-items: flex-end; }
-.floor-plan-group { display: inline-flex; flex-direction: column; gap: 3px; }
+.floor-plan-modes { display: inline-flex; flex: 1 1 auto; min-width: 0; gap: 6px; align-items: center; }
+.floor-plan-group { display: inline-flex; }
+.floor-plan-group + .floor-plan-group { padding-left: 6px; border-left: 1px solid #2c3f4a; }
 .floor-plan-group-tools { display: inline-flex; gap: 4px; }
-.floor-plan-group-label { font-size: .66rem; text-transform: uppercase; letter-spacing: .06em; opacity: .6; }
 .floor-plan-modes [aria-pressed='true'], .floor-plan-penbar [aria-pressed='true'], .floor-plan-panels [aria-pressed='true'] { background: #d7a464; border-color: #d7a464; color: #10181d; font-weight: 700; }
 .floor-plan-head [data-plan-close] { font-size: 1.2rem; }
 .floor-plan-penbar { display: flex; flex-direction: column; gap: 8px; font-size: .8rem; }
@@ -948,21 +949,21 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .floor-plan-stage { position: relative; flex: 1 1 auto; min-width: 0; }
 .floor-plan-presets { display: inline-flex; flex-wrap: wrap; gap: 3px; }
 .floor-plan-presets button { padding: 3px 9px; font-size: .78rem; }
-.floor-plan-tools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 14px; margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid #2c3f4a; }
-.floor-plan-modes button, .floor-plan-panels button { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; min-width: 64px; padding: 6px 6px 5px; font-size: .74rem; border-radius: 8px; }
-.floor-plan-modes svg, .floor-plan-panels svg { width: 20px; height: 20px; }
-.floor-plan-storeys { display: inline-flex; align-items: stretch; border: 1px solid #2c3f4a; border-radius: 8px; overflow: hidden; }
-.floor-plan-storeys button { padding: 6px 12px; font-size: .82rem; border: 0; border-right: 1px solid #2c3f4a; border-radius: 0; }
+.floor-plan-modes button, .floor-plan-panels button { display: inline-flex; align-items: center; gap: 5px; padding: 5px 8px; font-size: .78rem; border-radius: 7px; }
+.floor-plan-modes svg, .floor-plan-panels svg { width: 18px; height: 18px; }
+.floor-plan-storeys { display: inline-flex; align-items: stretch; border: 1px solid #2c3f4a; border-radius: 8px; overflow: hidden; background: rgba(13, 20, 24, .88); }
+.floor-plan-storeys button { min-width: 38px; padding: 5px 8px; font-size: .78rem; font-weight: 700; border: 0; border-right: 1px solid #2c3f4a; border-radius: 0; }
+.floor-plan-storeys .floor-plan-storey-empty:not([aria-pressed='true']) { opacity: .45; font-weight: 400; }
 .floor-plan-storeys button:last-child { border-right: 0; }
-.floor-plan-storeys [data-plan-storey-add] { color: #f2c68f; font-weight: 700; }
+.floor-plan-storeys [data-plan-storey-add] { color: #9aa7ae; font-style: italic; }
 .floor-plan-storeys [data-plan-storey-remove] { color: #e8a093; }
 .floor-plan-storeys [aria-pressed='true'] { background: #5f8fa8; border-color: #5f8fa8; color: #0d1418; font-weight: 700; }
 /* Narrow windows: the panels show their icons only (their names stay in the tooltip). */
-@media (max-width: 1100px) { .floor-plan-modes button span, .floor-plan-panels button span { display: none; } .floor-plan-modes button, .floor-plan-panels button { min-width: 40px; } }
+@media (max-width: 1080px) { .floor-plan-modes button span, .floor-plan-panels button span, .floor-plan-level-button span { display: none; } }
 .floor-plan-options { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
 .floor-plan-options[hidden] { display: none; }
 .floor-plan-body { display: grid; grid-template-columns: 18.5rem minmax(0, 1fr); gap: 10px; align-items: stretch; }
-.floor-plan-side { display: flex; flex-direction: column; gap: 14px; max-height: clamp(260px, calc(100vh - 240px), 740px); overflow: auto; padding: 12px; border: 1px solid #2c3f4a; border-radius: 8px; background: #121c22; font-size: .82rem; }
+.floor-plan-side { display: flex; flex-direction: column; gap: 14px; max-height: clamp(260px, calc(100vh - 170px), 820px); overflow: auto; padding: 12px; border: 1px solid #2c3f4a; border-radius: 8px; background: #121c22; font-size: .82rem; }
 .floor-plan-side > section:not([hidden]) ~ section:not([hidden]) { padding-top: 12px; border-top: 1px solid #2c3f4a; }
 .floor-plan-side h3[data-plan-tool-title] { display: flex; align-items: center; gap: 8px; }
 .floor-plan-field-group { display: flex; flex-direction: column; gap: 6px; }
@@ -1005,7 +1006,7 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .floor-plan-row { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0; }
 .floor-plan-row button { font-size: .76rem; padding: 3px 7px; }
 /* The plan takes the height left by the header, the pen bar and the footer (no scrolling). */
-.floor-plan canvas { width: 100%; height: clamp(260px, calc(100vh - 240px), 740px); border: 1px solid #2c3f4a; border-radius: 6px; touch-action: none; cursor: crosshair; display: block; }
+.floor-plan canvas { width: 100%; height: clamp(260px, calc(100vh - 170px), 820px); border: 1px solid #2c3f4a; border-radius: 6px; touch-action: none; cursor: crosshair; display: block; }
 .floor-plan canvas[data-plan-tool='hand'] { cursor: grab; }
 .floor-plan-context { display: flex; flex-direction: column; align-items: stretch; gap: 8px; font-size: .82rem; }
 .floor-plan-context > span:first-child { font-weight: 700; font-size: .95rem; }
@@ -1019,7 +1020,12 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .floor-plan-more label { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
 .floor-plan-more label > .level-palette-swatches { flex-basis: 100%; }
 .floor-plan-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 6px; font-size: .82rem; }
-.floor-plan-actions { margin-left: auto; display: inline-flex; gap: 6px; }
+.floor-plan-actions { display: inline-flex; gap: 6px; }
+.floor-plan-actions button { white-space: nowrap; }
+.floor-plan-foot > output { flex: 1 1 0; min-width: 0; }
+.floor-plan-layers { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; padding: 4px 10px; border: 1px solid #2c3f4a; border-radius: 8px; }
+.floor-plan-layers label { display: inline-flex; align-items: center; gap: 4px; margin: 0; }
+.floor-plan-foot > .floor-plan-actions { flex: 1 1 0; justify-content: flex-end; }
 /* Messages over the top of the plan: they never move it (a click lands where it is aimed). */
 .floor-plan-problems { position: absolute; z-index: 1; top: 6px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 24px); margin: 0;
   padding: 0; list-style: none; color: #ffd4cf; font-size: .82rem; pointer-events: none; }
@@ -1452,6 +1458,8 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .player-corner > button[hidden] { display: none; }
 .player-corner > button:hover, .player-corner > button[aria-expanded="true"] { box-shadow: inset 0 0 0 1px rgba(255, 179, 71, .7); color: var(--cap-active); }
 .player-gear { width: 40px; justify-content: center; padding: 0 !important; }
+.player-battery { padding: 0 8px !important; gap: 2px !important; }
+.player-battery > span:not(.player-battery-gauge):empty { display: none; }
 .player-gear svg { width: 22px; height: 22px; }
 .player-battery-gauge { position: relative; width: 24px; height: 12px; border: 2px solid currentColor; border-radius: 3px; }
 .player-battery-gauge::after { content: ""; position: absolute; right: -5px; top: 2px; width: 3px; height: 4px; background: currentColor; border-radius: 0 1px 1px 0; }
@@ -1490,18 +1498,47 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 @keyframes player-charge-pulse { 50% { opacity: .55; } }
 .player-charge[data-state="low"], .player-charge[data-state="critical"] { color: #ffb347; box-shadow: inset 0 0 0 1px rgba(255, 179, 71, .4); }
 .player-charge[data-state="critical"] { color: #ff5a4f; animation: player-battery-blink 1s steps(2) infinite; }
-/* The view as the battery dies (greg, 2026-12-11): black and white from 10 %, bars and blur from 2 % (CSS only: no extra draw). */
-.stage[data-battery-stage] > canvas { filter: grayscale(1); }
-.stage[data-battery-stage="dying"] > canvas { filter: grayscale(1) contrast(1.15) blur(calc(var(--dying, 0) * 2.5px)); }
-.player-glitch { position: absolute; inset: 0; z-index: 3; display: none; pointer-events: none; opacity: calc(.25 + var(--dying, 0) * .75);
+/* The view as the battery dies (greg, 2026-12-12): grey fading in from 20 % to 10 %, black and white,
+   artefacts from 7 % worsening to 0 %, the worst under 5 % (CSS and a rare 2D copy only: no extra 3D draw). */
+.stage[data-battery-stage="fade"] > canvas { filter: grayscale(var(--grey, 0)); }
+.stage[data-battery-stage="bw"] > canvas { filter: grayscale(1); }
+.stage[data-battery-stage="dying"] > canvas { filter: grayscale(1) contrast(calc(1 + var(--dying, 0) * .35)) brightness(calc(1 - var(--dying, 0) * .4)) blur(calc(var(--dying, 0) * 2.5px)); }
+.stage[data-battery-critical] > canvas { animation: player-jitter 1.3s steps(1) infinite; }
+@keyframes player-jitter { 0%, 100% { transform: none; } 11% { transform: translate(-3px, 1px); } 13% { transform: none; } 47% { transform: translateX(4px); } 49% { transform: none; } 78% { transform: translate(-1px, -2px) skewX(1.5deg); } 81% { transform: none; } }
+.player-glitch { position: absolute; inset: 0; z-index: 3; display: none; pointer-events: none; opacity: calc(.2 + var(--dying, 0) * .8);
   background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .55) 0 3px, transparent 3px 9px), linear-gradient(transparent 40%, rgba(255, 255, 255, .08) 50%, transparent 60%);
   background-size: 100% 100%, 100% 300%; animation: player-glitch-roll 1.6s linear infinite; }
+/* The edges darken towards the end, and under 5 % the screen browns out now and then. */
+.player-glitch::before { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 35%, #000 100%); opacity: var(--dying, 0); }
+.player-glitch::after { content: ""; position: absolute; inset: 0; background: #000; opacity: 0; }
+.stage[data-battery-critical] > .player-glitch::after { animation: player-brownout 2.3s steps(1) infinite; }
+@keyframes player-brownout { 0%, 100% { opacity: 0; } 18% { opacity: calc(.35 + var(--dying, 0) * .4); } 21% { opacity: 0; } 63% { opacity: calc(.2 + var(--dying, 0) * .5); } 64% { opacity: 0; } 66% { opacity: .3; } 68% { opacity: 0; } }
 .stage[data-battery-stage="dying"] > .player-glitch { display: block; }
 @keyframes player-glitch-roll { to { background-position: 0 0, 0 300%; } }
+.player-lag { position: absolute; inset: 0; z-index: 2; display: none; pointer-events: none; filter: grayscale(1) contrast(1.2); }
+.player-lag > canvas { width: 100%; height: 100%; display: block; }
+@media (prefers-reduced-motion: reduce) { .stage[data-battery-critical] > canvas, .stage[data-battery-critical] > .player-glitch::after { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .player-glitch, .player-charge[data-state="critical"] { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .player-charge-gauge > b { animation: none !important; transition: none; } }
-.studio-shell[data-mode="edit"] .stage > :is(.player-charge, .player-glitch) { display: none !important; }
-.studio-shell[data-mode="edit"] .stage > canvas { filter: none !important; }
+/* Game over (greg, 2026-12-12): black over the dying view, the same rolling bars, a short text and a big button. */
+.player-over { position: absolute; inset: 0; z-index: 6; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; background: #000;
+  color: #ff5a4f; font: 700 1rem ui-monospace, monospace; text-align: center; animation: player-over-in 1.4s ease-in both; }
+.player-over[hidden] { display: none; }
+.player-over::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .5;
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .6) 0 3px, transparent 3px 9px), linear-gradient(transparent 40%, rgba(255, 90, 79, .12) 50%, transparent 60%);
+  background-size: 100% 100%, 100% 300%; animation: player-glitch-roll 1.6s linear infinite; }
+.player-over-title { position: relative; font-size: clamp(2rem, 7vw, 4.4rem); letter-spacing: .12em; text-shadow: 0 0 10px rgba(255, 90, 79, .6); animation: player-over-flicker 2.4s steps(1) infinite; }
+.player-over-title::after { content: attr(data-text); position: absolute; inset: 0; color: #7df9ff; opacity: .35; transform: translateX(3px); clip-path: inset(55% 0 20% 0); }
+.player-over-line { position: relative; color: #c9d8d4; letter-spacing: .08em; text-transform: uppercase; opacity: .85; }
+.player-over-go { position: relative; margin-top: 18px; padding: 16px 34px; border: 2px solid #7dff6a; border-radius: 10px; background: rgba(125, 255, 106, .12); color: #7dff6a;
+  font: 700 clamp(1.1rem, 2.6vw, 1.6rem) ui-monospace, monospace; letter-spacing: .1em; cursor: pointer; box-shadow: 0 0 18px rgba(125, 255, 106, .25); animation: player-over-go 1.4s 1s both; }
+.player-over-go:is(:hover, :focus-visible) { background: #7dff6a; color: #031006; outline: none; }
+@keyframes player-over-in { 0% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes player-over-go { from { opacity: 0; transform: translateY(8px); } }
+@keyframes player-over-flicker { 0%, 100% { opacity: 1; } 7% { opacity: .35; } 9% { opacity: 1; } 52% { opacity: .7; transform: translateX(-2px); } 54% { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .player-over, .player-over::before, .player-over-title, .player-over-go { animation: none; } }
+.studio-shell[data-mode="edit"] .stage > :is(.player-charge, .player-glitch, .player-lag, .player-over) { display: none !important; }
+.studio-shell[data-mode="edit"] .stage > canvas { filter: none !important; animation: none !important; }
 /* The robot's commands (HJ-2): three short columns, only what R-01 has here; greyed: not yet usable. */
 .commands-help { width: min(860px, 94vw); }
 .commands-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 4px 24px; }
@@ -1532,14 +1569,17 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 /* Rangement du modal (réponses 170 à 178) : « Niveau » dans l'en-tête, la vue en bas à droite, sous le plan (elle ne couvre rien). */
 .floor-plan-level-button { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; font-size: .8rem; }
 .floor-plan-level-button svg { width: 16px; height: 16px; }
-.floor-plan-view { display: flex; margin-left: auto; align-items: center; gap: 4px; padding: 4px 6px; border: 1px solid #2c3f4a; border-radius: 8px; background: rgba(13, 20, 24, .88); font-size: .76rem; }
+.floor-plan-view { display: flex; align-items: center; gap: 4px; padding: 4px 6px; border: 1px solid #2c3f4a; border-radius: 8px; background: rgba(13, 20, 24, .88); font-size: .76rem; }
 .floor-plan-view label { display: inline-flex; align-items: center; gap: 4px; margin: 0 4px 0 0; }
 .floor-plan-view svg { width: 16px; height: 16px; }
 .floor-plan-lampbar .hint { display: block; margin: 0; color: var(--muted); font-size: .75rem; }
 .floor-plan-ambient-link { display: flex; flex-direction: column; gap: 5px; padding-top: 8px; border-top: 1px solid #2c3f4a; color: #b5c3cb; font-size: .76rem; }
 .floor-plan-link { text-align: left; font-size: .78rem; }
 .floor-plan-context [aria-pressed='true'] { background: #d7a464; border-color: #d7a464; color: #10181d; }
-.floor-plan-view + .floor-plan-actions { margin-left: 0; padding-left: 10px; border-left: 1px solid #2c3f4a; }
+.floor-plan-view input[type='range'] { width: 110px; }
+.floor-plan-corner { position: absolute; right: 8px; bottom: 8px; display: flex; align-items: center; gap: 6px; }
+.floor-plan .floor-plan-grid { flex-direction: row; display: inline-flex; margin-right: 4px; align-items: center; gap: 4px; margin: 0; padding: 3px 6px; border: 1px solid #2c3f4a; border-radius: 8px; background: rgba(13, 20, 24, .88); font-size: .76rem; }
+.floor-plan-grid select { padding: 2px 4px; font-size: .76rem; }
 
 /* « Outils » tab of the left panel (lot OU-1): named tiles by group, then the tool's panel. */
 .tools-tab [hidden] { display: none !important; }
@@ -1564,3 +1604,22 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .assembly-slider output { text-align: right; color: var(--muted); }
 .assembly-members { display: flex; flex-wrap: wrap; gap: 4px; padding-top: 6px; border-top: 1px solid var(--line); }
 .assembly-members button { padding: 2px 6px; font-size: 11.5px; }
+
+/* Lot E-7a: mini-game seen from above, in the focus panel of its screen. */
+.grid-game { display: grid; gap: 6px; justify-items: center; }
+.grid-game-title { margin: 0; font-weight: 600; }
+.grid-game-canvas { max-width: 100%; height: auto; border-radius: 6px; cursor: pointer; }
+.grid-game-canvas:focus-visible { outline: 2px solid #4fb3e8; outline-offset: 2px; }
+.grid-game-actions { display: flex; gap: 12px; align-items: center; }
+.grid-game-preview { cursor: default; max-width: 200px; }
+
+/* Boot of R-01's eyes (CX-2, apps/robot-eyes-boot.ts): black, start-up lines, eyelids opening. */
+.eyes-boot { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 3; animation: eyes-boot-flicker var(--boot) steps(1) forwards; }
+.eyes-boot-lid { position: absolute; left: 0; right: 0; height: 50%; background: #000; top: 0; animation: eyes-boot-top var(--boot) cubic-bezier(.6, 0, .3, 1) forwards; }
+.eyes-boot-lid + .eyes-boot-lid { top: auto; bottom: 0; animation-name: eyes-boot-bottom; }
+.eyes-boot pre { position: absolute; left: 8%; top: 38%; margin: 0; color: #7fe0a0; font: 600 clamp(11px, 1.6vw, 16px)/1.5 ui-monospace, monospace; text-shadow: 0 0 6px #3f9; animation: eyes-boot-text var(--boot) linear forwards; }
+.eyes-boot[data-reduced] pre { display: none; }
+@keyframes eyes-boot-top { 0%, 55% { transform: translateY(0); } 70% { transform: translateY(-60%); } 76% { transform: translateY(-40%); } 100% { transform: translateY(-101%); } }
+@keyframes eyes-boot-bottom { 0%, 55% { transform: translateY(0); } 70% { transform: translateY(60%); } 76% { transform: translateY(40%); } 100% { transform: translateY(101%); } }
+@keyframes eyes-boot-text { 0% { clip-path: inset(0 0 100% 0); } 45% { clip-path: inset(0); opacity: 1; } 58%, 100% { clip-path: inset(0); opacity: 0; } }
+@keyframes eyes-boot-flicker { 0%, 74% { background: transparent; } 78% { background: #c8ffe033; } 82%, 100% { background: transparent; } }

@@ -47,6 +47,11 @@ export interface PlanOverlay {
    */
   /** Floor lines, cables and pipes of the room (valid ones, docs/54 and 55), seen from above. */
   readonly routes?: readonly Route[];
+  /**
+   * The room's objects (greg 2026-12-12), each as its footprint: centre, size on the ground, free
+   * turn (degrees), colour. Drawn under the walls, outlined, so that the room's space reads at once.
+   */
+  readonly objects?: readonly PlanObject[];
   readonly resources?: {
     readonly rooms: ReadonlyMap<string, { readonly state: ResourceShade; readonly text: string }>;
     /** The room whose scenario costs the most: outlined, dashed. */
@@ -68,6 +73,41 @@ const fixed = (value: number) => Number(value.toFixed(2));
 
 /** Above this height (m), a tube is drawn dashed: overhead, as on a building plan. */
 export const OVERHEAD = 1.2;
+
+/** An object of the room seen from above: its footprint (see `PlanOverlay.objects`). */
+export interface PlanObject {
+  readonly x: number;
+  readonly z: number;
+  readonly width: number;
+  readonly depth: number;
+  readonly angle: number;
+  readonly color: string;
+  /** As tall as a wall (atelier Sons, lot SO-U10): filled fuller than a low object. */
+  readonly tall?: boolean;
+}
+
+/** The objects' footprints: a pale fill in their colour, a thin outline. Writes `data-plan-objects`. */
+function drawObjects(ctx: CanvasRenderingContext2D, view: PlanView, objects: readonly PlanObject[], at: (x: number, z: number) => [number, number]) {
+  ctx.save();
+  ctx.lineWidth = 1;
+  for (const item of objects) {
+    const [x, z] = at(item.x, item.z);
+    const [w, d] = [Math.max(2, item.width * view.scale), Math.max(2, item.depth * view.scale)];
+    ctx.save();
+    ctx.translate(x, z);
+    if (item.angle) ctx.rotate(-item.angle * Math.PI / 180);
+    ctx.globalAlpha = item.tall ? 0.5 : 0.28;
+    ctx.fillStyle = item.color;
+    ctx.fillRect(-w / 2, -d / 2, w, d);
+    ctx.globalAlpha = 0.85;
+    ctx.strokeStyle = '#c9d4da';
+    ctx.strokeRect(-w / 2, -d / 2, w, d);
+    ctx.restore();
+  }
+  ctx.restore();
+  const canvas = ctx.canvas as HTMLCanvasElement;
+  if (canvas.dataset) canvas.dataset.planObjects = String(objects.length);
+}
 
 /**
  * Floor lines as bands in their colour (dashed when they are), tubes as their width seen from
@@ -106,6 +146,31 @@ function drawRoutes(ctx: CanvasRenderingContext2D, view: PlanView, routes: reado
   ctx.lineJoin = 'miter';
   const canvas = ctx.canvas as HTMLCanvasElement;
   if (canvas.dataset) canvas.dataset.planRoutes = String(routes.length);
+}
+
+/**
+ * What a plan builds, for its picture: its pieces, the boxes of its walls, its runs of wall. Kept
+ * while the same plan is drawn again (a pan, a zoom, a pointer move): a plan is never changed in
+ * place, an edit makes a new one.
+ */
+const pieces = new WeakMap<FloorPlan, { built: ReturnType<typeof floorPlanEntities>; walls: ReturnType<typeof collisionBodies>; runs?: ReturnType<typeof planSegments> }>();
+function piecesOf(plan: FloorPlan) {
+  let kept = pieces.get(plan);
+  if (!kept) {
+    let built: ReturnType<typeof floorPlanEntities> = [];
+    try {
+      built = floorPlanEntities(plan);
+    } catch {
+      built = [];
+    }
+    kept = {
+      built,
+      walls: collisionBodies(built.filter(item => item.structure === 'wall' && !item.id.startsWith('plan-skirting-')))
+        .filter(item => !(item.id.startsWith('plan-duct-') && Math.abs(item.size[1] - DUCT.shell) < 1e-6)),
+    };
+    pieces.set(plan, kept);
+  }
+  return kept;
 }
 
 /**
@@ -184,12 +249,8 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
     }
   });
   // Walls as built (top view): at least 3 px wide so they stay easy to catch.
-  let built: ReturnType<typeof floorPlanEntities> = [];
-  try {
-    built = floorPlanEntities(plan);
-  } catch {
-    built = [];
-  }
+  const kept = piecesOf(plan);
+  const { built, walls } = kept;
   // A ramp or stairs seen from above: lines across the way up (a tread each for stairs).
   const climb = (way: { readonly rect: { x: number; z: number; width: number; depth: number }; readonly slope: string; readonly stairs: boolean }, fill: string, line: string) => {
     const [x, z] = at(way.rect.x, way.rect.z);
@@ -335,7 +396,7 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
   for (const item of doorClimbs(plan)) for (const step of item.steps) climb(step, 'rgba(255, 217, 138, 0.18)', 'rgba(255, 217, 138, 0.75)');
   // A duct's roof is not a wall: the duct shows under it (PL-10b-2); skirting boards neither (PL-17).
   // A duct's shell (PL-18) is one entity of several boxes: its walls are drawn, not its roof.
-  for (const wall of collisionBodies(built.filter(item => item.structure === 'wall' && !item.id.startsWith('plan-skirting-'))).filter(item => !(item.id.startsWith('plan-duct-') && Math.abs(item.size[1] - DUCT.shell) < 1e-6))) {
+  for (const wall of walls) {
     const [x, z] = at(wall.position[0] - wall.size[0] / 2, wall.position[2] - wall.size[2] / 2);
     const w = Math.max(3, wall.size[0] * view.scale);
     const d = Math.max(3, wall.size[2] * view.scale);
@@ -510,6 +571,7 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
       ctx.strokeRect(x - 3, z - 3, side + 6, side + 6);
     }
   }
+  drawObjects(ctx, view, overlay.objects ?? [], at);
   drawRoutes(ctx, view, overlay.routes ?? [], at);
   // Ceiling lights, with the « Lumière » panel or the lamp tool (elsewhere a dot on the floor would
   // pass for a column): a small sun with its rays, a long lamp as its bar, in the light's colour.
@@ -582,7 +644,7 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
   }
   // Openings by kind: passage orange, doors brown and thick, arch dashed, low passage thin.
   // A door on an outside wall leads nowhere: drawn grey and dotted (it stays shut).
-  const runs = planSegments(plan);
+  const runs = kept.runs ??= planSegments(plan);
   for (const door of plan.doors) {
     const place = doorPlacement(plan, door);
     if (!place) continue;
@@ -609,7 +671,7 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
     if (room) {
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 2;
-      for (const segment of planSegments(plan)) {
+      for (const segment of runs) {
         if (segment.before === room || segment.after === room) line(segment.axis, segment.line, segment.from, segment.to);
       }
     }

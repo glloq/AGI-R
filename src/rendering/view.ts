@@ -32,6 +32,9 @@ import { contactMovers, ContactShadows, contactPatches, standingDecor, staysPut 
 import { AnimationBinder } from './animation/binder';
 import { BeltVisual } from './animation/belt';
 import { ViewCone } from './animation/view-cone';
+import { CameraMount, cameraMountMaterial } from './animation/camera-mount';
+import { coneColour, hasBracket } from '../content/camera-aim';
+import { frontYaw } from '../runtime/surveillance';
 import { animatedEntities } from '../content/animation/validate';
 import type { AnimationEngine, CameraPose } from '../runtime/animation/engine';
 import type { DebugLayers } from './debug-layers';
@@ -59,6 +62,7 @@ import type { ImportedModels, ModelRig } from './imported-model';
 import { ResourceLease } from './lease';
 import { RoomLights, type ShadowPlan } from './room-lights';
 import { INDICATOR_GLOW, LampGlows, type GlowLamp } from './lamp-glows';
+import type { EditBatches } from './edit-batches';
 import type { LampBeam } from './lamp-beam';
 import { FIXED_GRID, reachedByLamps } from './fixed-lights';
 import { SuspensionRig } from './suspension-rig';
@@ -74,7 +78,8 @@ import type { World } from '../runtime/world';
 import type { Entity } from '../content/room';
 import { localSize } from '../content/room-edit';
 import { consoleScreen, insertedDisk, screenKey } from '../runtime/console-screen';
-import { animatedZiaScreens, ziaScreenView } from '../runtime/zia-screen';
+import { animatedZiaScreens, flatScreenView, isSlideshow } from '../runtime/zia-screen';
+import { ZIA_MOODS } from '../content/zia';
 import { isZiaScreenModel, ziaCanvasSize, ziaColours, ziaScreenRect } from '../content/zia-screens';
 import { ConsoleScreen } from './console/screen';
 import { acrossDark, RoomLightMask, roomMaskUniforms } from './room-mask';
@@ -147,9 +152,13 @@ export class View {
     trial?: { rest: T.Quaternion; turn: number; share: number };
     /** Field of view of a surveillance camera (animation/view-cone.ts). */
     cone?: ViewCone;
+    /** Lot CM-1: the plate and arm under a camera head, still while the head turns. */
+    mount?: CameraMount;
     /** Workshop capsule (ADR 0148): its parts follow the World's pose (capsule-visual.ts). */
     capsule?: CapsuleVisual;
   }[] = [];
+  /** Material of the camera mounts (lot CM-1), created with the first one. */
+  private mountMaterial?: T.Material;
   /** Materials of the capsules, created with the first one. */
   private capsuleMaterials?: CapsuleMaterials;
   /** Entities an animation moves, turns or recolours: never merged into the static batches. */
@@ -197,6 +206,11 @@ export class View {
   }));
   private lastOptics: World['opticalResult'] | undefined;
   private readonly previews = new Map<string, readonly [number, number, number]>();
+  /** Editor: the fixed structure merged by material (lot OP-12), its module once loaded, and when to rebuild it. */
+  private editBatches: EditBatches | undefined;
+  private batchModule: typeof import('./edit-batches') | undefined;
+  private batchLoading = false;
+  private batchDue = 0;
   /** Edit mode: share (0..1) of its action a moving piece is drawn at while « Essayer » is held (lot OU-3b). */
   private readonly trials = new Map<string, number>();
   /** CRT screens of AGI-R consoles, children of their console visual. */
@@ -212,6 +226,8 @@ export class View {
   private readonly guides = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, opacity: 0.85 }));
   /** Edit mode: jump aid of the selection (lot P-1): one coloured line per reachable surface. Never drawn in play. */
   private readonly jumps = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, opacity: 0.95 }));
+  /** Edit mode: lines of the chosen camera (lot CM-1): range, field, sweep, tilt. Never drawn in play. */
+  private readonly aims = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, opacity: 0.9 }));
   /** Edit mode: outlines of R-01 in the keys around the one shown (« pelure d'oignon » of a gesture). */
   private readonly robotGhosts = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ color: 0x8cc8ff, depthTest: false, transparent: true, opacity: 0.55 }));
   private ghostMoods: readonly MoodPose[] = [];
@@ -446,13 +462,9 @@ export class View {
     this.scene.add(this.hemisphere, this.fill, this.contact.group);
     const sun = this.sun;
     this.roomLights = new RoomLights(this.scene, world);
-    // The robot's head lamp glows too, seen from outside (never from its own eye: hidden up close).
-    const lamp = this.lamp;
-    const camera = this.camera;
-    const body = this.placeholder;
-    const headLamp = { color: lamp.color, power: 2, moving: true, position: new T.Vector3(),
-      get level() { return lamp.intensity > 0 && body.visible && camera.position.distanceToSquared(lamp.getWorldPosition(headLamp.position)) > 0.8 * 0.8 ? 1 : 0; } };
-    this.baseGlows = [...this.roomLights.glowLamps(), headLamp];
+    // No glow on the robot's head lamp: seen from behind in third person it flashed white round the
+    // head (greg, 2026-12-12); its beam shows where it lights.
+    this.baseGlows = this.roomLights.glowLamps();
     this.lampGlows = new LampGlows(this.baseGlows);
     this.scene.add(this.lampGlows.mesh);
     this.binder = new AnimationBinder(this.roomLights);
@@ -512,6 +524,10 @@ export class View {
     this.jumps.renderOrder = 2;
     this.jumps.frustumCulled = false;
     this.scene.add(this.jumps);
+    this.aims.visible = false;
+    this.aims.renderOrder = 2;
+    this.aims.frustumCulled = false;
+    this.scene.add(this.aims);
     this.robotGhosts.visible = false;
     this.robotGhosts.renderOrder = 2;
     this.robotGhosts.frustumCulled = false;
@@ -638,6 +654,8 @@ export class View {
     // Edits since the last frame rebuild the lines once, never more often than frames are drawn.
     if (this.linesDirty) this.buildLines([...this.lineEntities.values()]);
     this.stage(world, orbit, zoom, scale, ticks, lamp, look);
+    // After the cut-away of this frame: the merged structure shows what the frame shows (OP-12).
+    if (this.editable) this.syncEditBatches();
     const pushed = this.pushedShadows.due(world.seconds, this.shadowsDirty);
     if (pushed.redraw) this.shadowsDirty = true;
     // A redraw still owed (the block slides on): the next frame comes even if nothing else moves.
@@ -803,6 +821,14 @@ export class View {
           this.changes++;
         }
       }
+      if (this.editable && !item.place && mechanism?.type === 'security-camera') {
+        // Lot CM-1: in the editor the head looks where it is aimed (the middle of its sweep, its pitch).
+        const yaw = frontYaw(entity) + mechanism.yaw;
+        if (object.rotation.order !== 'YXZ' || object.rotation.y !== yaw || object.rotation.x !== mechanism.pitch) {
+          object.rotation.set(mechanism.pitch, yaw, 0, 'YXZ');
+          this.changes++;
+        }
+      }
       if (!this.editable && !item.place && mechanism?.type === 'security-camera') {
         // The head turns about its centre: yaw of the sweep, then pitch down (docs/engine/29).
         const pose = world.cameraPose(entity.id);
@@ -852,7 +878,8 @@ export class View {
       }
       // The belt's surface scrolls by what the simulation ran (still in the editor).
       item.belt?.update(object.position, this.editable ? 0 : world.beltTravel(entity.id), object.visible);
-      if (item.cone?.update(object, object.visible && !this.editable && world.inputValue(entity.id, 'in') !== false, !this.editable && world.active(entity.id))) this.changes++;
+      if (item.mount?.update(object.position, frontYaw(entity), object.visible)) this.changes++;
+      if (item.cone?.update(object, object.visible && !this.editable && world.inputValue(entity.id, 'in') !== false, !this.editable && world.cameraSees(entity.id))) this.changes++;
       if (item.rig && !item.posed) {
         // Parts and clips follow the inputs over simulation time (deterministic, visual only).
         const value = world.inputValue(entity.id, 'value');
@@ -893,11 +920,11 @@ export class View {
       const moving = animatedZiaScreens(this.ziaScreens.values(), world.player);
       let key = '';
       for (const item of this.ziaScreens.values()) {
-        if (item.painted && !moving.has(item)) continue;
-        const view = ziaScreenView(item.entity, world.player, world.seconds);
+        if (item.painted && !moving.has(item) && !isSlideshow(item.entity)) continue;
+        const view = flatScreenView(item.entity, world.player, world.seconds, ZIA_MOODS[world.zia.state.mood].face);
         if (item.screen.update(view, world.seconds)) this.changes++;
         item.painted = true;
-        key += `${item.entity.id}:${view.face}${view.gaze ? `@${view.gaze.join(',')}` : ''};`;
+        key += `${item.entity.id}:${view.face ?? view.image ?? view.mode}${view.gaze ? `@${view.gaze.join(',')}` : ''};`;
       }
       this.expose('ziaScreens', key);
     }
@@ -1615,10 +1642,11 @@ export class View {
       object.add(screen.mesh);
       this.screens.set(entity.id, { entity, screen });
     }
-    else if (entity.zia && isZiaScreenModel(entity.model) && !glb) {
+    else if ((entity.zia || entity.screen) && isZiaScreenModel(entity.model) && !glb) {
+      // Lot EC-1: a flat screen showing its own images draws on the same glass as ZIA's face.
       const size = localSize(entity);
       const rect = ziaScreenRect(entity.model, size);
-      const screen = new ConsoleScreen(size, { rect, canvas: ziaCanvasSize(rect), colours: ziaColours[entity.zia.tint] });
+      const screen = new ConsoleScreen(size, { rect, canvas: ziaCanvasSize(rect), colours: ziaColours[entity.zia?.tint ?? 'green'] });
       object.add(screen.mesh);
       this.ziaScreens.set(entity.id, { entity, screen, painted: false });
     }
@@ -1629,10 +1657,16 @@ export class View {
     }
     let cone: ViewCone | undefined;
     if (entity.mechanism?.type === 'security-camera' && entity.mechanism.cone) {
-      cone = new ViewCone(entity.mechanism.range, entity.mechanism.halfAngle);
+      cone = new ViewCone(entity.mechanism.range, entity.mechanism.halfAngle, parseInt(coneColour(entity.mechanism).slice(1), 16));
       this.scene.add(cone.mesh);
     }
-    this.dynamic.push({ entity, object, indicator: clue ? indicator : undefined, imported: glb !== undefined, ...(own ? { own: true } : {}), ...(own?.rig ? { rig: own.rig } : {}), ...(belt ? { belt } : {}), ...(cone ? { cone } : {}) });
+    let mount: CameraMount | undefined;
+    if (entity.mechanism?.type === 'security-camera' && !glb && !hasBracket(entity, this.lineEntities.values())) {
+      mount = new CameraMount(entity.size, this.mountMaterial ??= cameraMountMaterial());
+      mount.update(object.position, frontYaw(entity), true);
+      this.scene.add(mount.mesh);
+    }
+    this.dynamic.push({ entity, object, indicator: clue ? indicator : undefined, imported: glb !== undefined, ...(own ? { own: true } : {}), ...(own?.rig ? { rig: own.rig } : {}), ...(belt ? { belt } : {}), ...(cone ? { cone } : {}), ...(mount ? { mount } : {}) });
     this.scene.add(object);
     if (outlinedEntity(entity)) this.outlines.add(object);
     this.reflectionsDirty = true;
@@ -1744,6 +1778,7 @@ export class View {
     item!.rig?.dispose();
     item!.belt?.dispose();
     item!.cone?.dispose();
+    item!.mount?.dispose();
     item!.capsule?.dispose();
     this.kit.releaseInstance(item!.object);
     this.screens.get(id)?.screen.dispose();
@@ -1884,6 +1919,7 @@ export class View {
     const drawn = (lines: T.LineSegments) => (lines.geometry.getAttribute('position')?.count ?? 0) > 0;
     this.wires.visible = on && drawn(this.wires);
     this.jumps.visible = this.editable && on && drawn(this.jumps);
+    this.aims.visible = this.editable && on && drawn(this.aims);
     this.guides.visible = this.editable && on && drawn(this.guides);
     this.renderer.domElement.dataset.editLines = String(on);
     this.changes++;
@@ -1909,6 +1945,24 @@ export class View {
     this.jumps.geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
     this.jumps.visible = this.editable && this.editLines && positions.length > 0;
     this.renderer.domElement.dataset.jumpGuides = String(links.length);
+    this.changes++;
+  }
+
+  /** Edit mode: the lines of the chosen camera (lot CM-1), same form as `setGuides`; an empty list hides them. */
+  setAimGuides(segments: readonly { readonly points: readonly number[]; readonly color: readonly [number, number, number] }[]) {
+    const positions: number[] = [];
+    const colors: number[] = [];
+    for (const { points, color } of segments) {
+      for (let index = 0; index + 2 < points.length; index += 3) {
+        positions.push(points[index]!, points[index + 1]!, points[index + 2]!);
+        colors.push(color[0], color[1], color[2]);
+      }
+    }
+    this.aims.geometry.dispose();
+    this.aims.geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+    this.aims.geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+    this.aims.visible = this.editable && this.editLines && positions.length > 0;
+    this.renderer.domElement.dataset.cameraAims = String(positions.length / 6);
     this.changes++;
   }
 
@@ -2077,8 +2131,8 @@ export class View {
     if (this.ziaScreens.size) {
       const moving = animatedZiaScreens(this.ziaScreens.values(), world.player);
       for (const item of this.ziaScreens.values()) {
-        if (item.painted && !moving.has(item)) continue;
-        const view = ziaScreenView(item.entity, world.player, world.seconds);
+        if (item.painted && !moving.has(item) && !isSlideshow(item.entity)) continue;
+        const view = flatScreenView(item.entity, world.player, world.seconds, ZIA_MOODS[world.zia.state.mood].face);
         key += item.painted ? screenKey(view) + item.screen.motionKey(view, world.seconds) + ';' : 'new;';
       }
     }
@@ -2202,6 +2256,66 @@ export class View {
 
 
   /**
+   * Editor (lot OP-12, docs/61 § 18): the fixed structure merged by material, a handful of calls
+   * instead of one per wall. Rebuilt a moment after the merged set changed (an entity added,
+   * replaced or removed); meanwhile what changed is drawn on its own.
+   */
+  private syncEditBatches() {
+    let batchable = 0;
+    let known = 0;
+    const batches = this.editBatches;
+    batches?.begin();
+    for (const item of this.dynamic) {
+      if (!batchableItem(item, this.fixedPosters)) continue;
+      batchable++;
+      if (!batches?.knows(item)) continue;
+      known++;
+      const id = item.entity.id;
+      // Shown as the frame shows it (hidden, cut away, « Essayer » keeps it), merged where it stands.
+      const shown = !this.hiddenIds.has(id) && (!this.cutIds.has(id) || this.trials.has(id)) && item.shown !== false;
+      const placed = !this.previews.has(id) && !this.trials.has(id) && !item.place;
+      if (shown && placed && batches.has(item)) {
+        batches.show(item);
+        item.object.visible = false;
+      } else item.object.visible = shown;
+    }
+    if (batches?.end()) {
+      this.changes++;
+      this.shadowsDirty = true;
+    }
+    // Read by the tests: entities drawn by the batches / entities they hold, and their draw calls.
+    if (this.editBatches) {
+      this.expose('editBatched', `${this.editBatches.shown}/${this.editBatches.size}`);
+      this.expose('editBatchCalls', String(this.editBatches.calls));
+    }
+    const stale = this.editBatches ? batchable !== known || known !== this.editBatches.known : batchable > 0;
+    if (!stale) {
+      this.batchDue = 0;
+      return;
+    }
+    if (!this.batchModule) {
+      if (this.batchLoading) return;
+      this.batchLoading = true;
+      void import('./edit-batches').then(module => {
+        this.batchModule = module;
+        this.changes++;
+      }, () => undefined);
+      return;
+    }
+    const now = performance.now();
+    if (!this.batchDue) this.batchDue = now + (this.editBatches ? this.batchModule.REBUILD_DELAY : 0);
+    if (now < this.batchDue) {
+      this.changes++;
+      return;
+    }
+    this.batchDue = 0;
+    this.editBatches?.dispose();
+    this.editBatches = new this.batchModule.EditBatches(this.dynamic.filter(item => batchableItem(item, this.fixedPosters)));
+    this.scene.add(this.editBatches.group);
+    this.changes++;
+  }
+
+  /**
    * Lit indicators glow too (lot GR-15, docs/61 § 17): a small dot of light, in the glows' one
    * draw call. Rebuilt only when the objects with an indicator change (loading, an edit).
    */
@@ -2230,12 +2344,15 @@ export class View {
       item.rig?.dispose();
       item.belt?.dispose();
       item.cone?.dispose();
+      item.mount?.dispose();
       item.capsule?.dispose();
     }
+    this.mountMaterial?.dispose();
     this.capsuleMaterials?.dispose();
     this.binder.dispose();
     this.roomLights.dispose();
     this.lampGlows.dispose();
+    this.editBatches?.dispose();
     this.lampBeam?.dispose();
     this.roomMask.dispose();
     for (const resource of this.ownedBattery) resource.dispose();
@@ -2252,6 +2369,8 @@ export class View {
     this.guides.material.dispose();
     this.jumps.geometry.dispose();
     this.jumps.material.dispose();
+    this.aims.geometry.dispose();
+    this.aims.material.dispose();
     if (this.lines) floorLines()?.disposeFloorLines(this.lines);
     this.robotGhosts.geometry.dispose();
     this.robotGhosts.material.dispose();
@@ -2283,4 +2402,15 @@ function indicatorGlow(item: { readonly entity: { readonly color: string }; read
       return 1;
     },
   };
+}
+
+/**
+ * Editor: an entity merged with the fixed structure (OP-12): a kit object that never moves and
+ * has no outline of its own (walls, floors, ceilings, plain blocks), or a fixed poster (merged by
+ * atlas page, as in the game); nothing imported or animated.
+ */
+function batchableItem(item: { readonly entity: Entity; readonly indicator?: unknown; readonly imported?: boolean; readonly own?: boolean; readonly rig?: unknown; readonly belt?: unknown; readonly cone?: unknown; readonly capsule?: unknown }, posters: ReadonlySet<string>) {
+  const fixed = (isStatic(item.entity) && !item.entity.mechanism) || posters.has(item.entity.id);
+  return fixed && !outlinedEntity(item.entity) && !item.indicator && !item.imported && !item.own
+    && !item.rig && !item.belt && !item.cone && !item.capsule;
 }

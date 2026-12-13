@@ -25,3 +25,22 @@ test('Lab : le pavillon annonce sa mélodie en sous-titre et le carnet la garde'
   await expect(notebook).toContainText('Annonce · Pavillon de sonorisation');
   await expect(notebook).toContainText('Notes : 3 1 4 2');
 });
+
+test('Jeu : une annonce entendue à travers un mur sonne assourdie, de la même pièce elle sonne claire (SO-U9)', async ({ page }) => {
+  // The ceiling speaker of the fixture, moved behind the row of walls north of the start: its
+  // welcome still rings when the robot enters the start zone, through the wall.
+  const room = fixtureRoom('salles/haut-parleurs');
+  const entities = (room.entities as { id: string; position: number[] }[]).map(entity =>
+    entity.id === 'welcome' ? { ...entity, position: [11.9, 1.5, -2.5] } : entity);
+  await openTestRoom(page, { ...room, entities });
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await canvas.focus();
+  await page.keyboard.down('w');
+  await expect(canvas).toHaveAttribute('data-announcement', 'welcome', { timeout: 10_000 });
+  await expect(canvas).toHaveAttribute('data-sound-muffled', 'true');
+  // On to the horn in front of the middle door, in the robot's own room: clear.
+  await expect(canvas).toHaveAttribute('data-announcement', 'pa-tune-1-horn', { timeout: 10_000 });
+  await page.keyboard.up('w');
+  await expect(canvas).toHaveAttribute('data-sound-muffled', 'false');
+});

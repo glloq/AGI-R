@@ -180,23 +180,54 @@ describe('cage d’escalier du tank (ES-3)', () => {
     expect(Math.max(shape.exit.width, shape.exit.depth)).toBeCloseTo(2 * CAGE.lane + CAGE.divider, 6);
     const entities = floorPlanEntities(plan);
     const walls = entities.find(item => item.id === 'plan-stairs-cage-murs')!;
-    expect(walls.position[1] + walls.size[1] / 2).toBeCloseTo(rise + CAGE.guard, 4);
+    // Walls of 1.5 m and a lid over them (greg 2026-12-12).
+    expect(walls.position[1] + walls.size[1] / 2).toBeCloseTo(rise + CAGE.guard + CAGE.roof, 4);
     // An open way from that floor onto the storey: no wall box above the floor across it.
     const passage = shape.passage!;
     expect(Math.max(passage.width, passage.depth)).toBeCloseTo(CAGE.passage, 6);
     const [x0, y0, z0] = [walls.position[0] - walls.size[0] / 2, walls.position[1] - walls.size[1] / 2, walls.position[2] - walls.size[2] / 2];
     const across = walls.colliders!.map(item => ({
       x: x0 + item.min[0] * walls.size[0], z: z0 + item.min[2] * walls.size[2], width: (item.max[0] - item.min[0]) * walls.size[0], depth: (item.max[2] - item.min[2]) * walls.size[2],
-      high: y0 + item.max[1] * walls.size[1],
-    })).filter(item => item.high > rise + 0.1 && (intersection(item, passage)?.width ?? 0) > 1e-3 && (intersection(item, passage)?.depth ?? 0) > 1e-3);
+      low: y0 + item.min[1] * walls.size[1], high: y0 + item.max[1] * walls.size[1],
+    })).filter(item => item.high > rise + 0.1 && item.low < rise + CAGE.guard - 1e-3 && (intersection(item, passage)?.width ?? 0) > 1e-3 && (intersection(item, passage)?.depth ?? 0) > 1e-3);
     expect(across).toEqual([]);
     const landings = entities.find(item => item.id === 'plan-stairs-cage-paliers')!;
     expect(landings.colliders).toHaveLength(4);
-    // A spiral keeps its rail of 1 m round the hole, without a floor.
+    // A spiral, without a floor, is closed the same: walls of 1.5 m and a lid.
     const spiral = twoStoreys({ steps: 'spiral' });
     expect(cageShape(spiral.stairs[0]!, rise).deck).toBeUndefined();
     const ring = floorPlanEntities(spiral).find(item => item.id === 'plan-stairs-cage-murs')!;
-    expect(ring.position[1] + ring.size[1] / 2).toBeCloseTo(rise + CAGE.rail, 4);
+    expect(ring.position[1] + ring.size[1] / 2).toBeCloseTo(rise + CAGE.guard + CAGE.roof, 4);
+  });
+  it('fermée (greg 2026-12-12) : l’entrée est une porte, pas une fente jusqu’à l’étage ; un couvercle, sauf sous une autre cage', () => {
+    const plan = twoStoreys({ steps: 'switchback', belt: true });
+    const rise = storeyElevation(plan, 1);
+    const shape = cageShape(plan.stairs[0]!, rise);
+    const walls = floorPlanEntities(plan).find(item => item.id === 'plan-stairs-cage-murs')!;
+    const boxes = walls.colliders!.map(item => {
+      const [x0, y0, z0] = [0, 1, 2].map(k => walls.position[k]! - walls.size[k]! / 2);
+      return {
+        rect: { x: x0! + item.min[0] * walls.size[0], z: z0! + item.min[2] * walls.size[2], width: (item.max[0] - item.min[0]) * walls.size[0], depth: (item.max[2] - item.min[2]) * walls.size[2] },
+        low: y0! + item.min[1] * walls.size[1], high: y0! + item.max[1] * walls.size[1],
+      };
+    });
+    expect(walls.colliders!.length).toBeLessThanOrEqual(12);
+    // Over the way in, the wall from the door's head up to the floor above.
+    const over = boxes.filter(item => (intersection(item.rect, shape.entrance)?.width ?? 0) > 1e-3 && (intersection(item.rect, shape.entrance)?.depth ?? 0) > 1e-3 && item.low > 0.1 && item.low < rise - 0.01);
+    expect(over).toHaveLength(1);
+    expect(over[0]!.low).toBeCloseTo(CAGE.door, 3);
+    expect(over[0]!.high).toBeCloseTo(rise, 3);
+    // The lid covers the whole cage.
+    const lid = boxes.find(item => item.low > rise + CAGE.guard - 1e-3)!;
+    expect(lid.rect.width * lid.rect.depth).toBeCloseTo(shape.rect.width * shape.rect.depth, 4);
+    // A cage stacked over it on the storey above: no lid, the climb goes on.
+    const three = floorPlanSchema.parse({
+      ...plan, storeys: [...plan.storeys!, { label: 'Deuxième' }],
+      rooms: [...plan.rooms, { ...plan.rooms[1]!, id: 'haut2', label: 'Haut 2', storey: 2 }],
+      stairs: [...plan.stairs, { ...plan.stairs[0]!, id: 'cage2', storey: 1 }],
+    });
+    const lower = floorPlanEntities(three).find(item => item.id === 'plan-stairs-cage-murs')!;
+    expect(lower.colliders!.length).toBe(walls.colliders!.length - 1);
   });
   it('budget : les volées à tapis restent du décor fusionné (seule la bande défile), murs dans la finition de la pièce', () => {
     const plan = twoStoreys({ steps: 'switchback', belt: true });

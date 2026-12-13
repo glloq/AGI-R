@@ -1,11 +1,13 @@
 import { audioCost, MAX_AUDIO_SETTINGS_KIB } from './resources/audio-cost';
-import { ACTION_SOUNDS, CUES, MAX_SOUND_REACH, MIN_SOUND_REACH, type VariantId } from './sound-cues';
+import { ACTION_SOUNDS, CUES, MAX_SOUND_LAYERS, MAX_SOUND_REACH, MAX_SOUND_VARY, MIN_SOUND_REACH, type VariantId } from './sound-cues';
 import * as z from 'zod/mini';
 import { kitAssetFits, kitAssetIds, logicMechanisms } from './asset-kit';
 import { artworkIds, faces, frameStyles, IMAGE_ID, isPictureId, POSTER_ID, isSurfaceMaterial, markingSymbols } from './surface-materials';
 import { bundledImage } from './image-library';
 import { faceIds } from './console-faces';
 import { isZiaScreenModel, ziaTints } from './zia-screens';
+import { ziaRepliesSchema } from './zia';
+import { statsSettingsSchema } from './play-stats';
 import { capabilityIds, capabilitySourcesSchema, capabilityStartSchema, IDLE_DELAY } from './level-settings';
 import { robotModesSchema } from './robot-modes';
 import { engineSettingsSchema } from './engine-settings';
@@ -107,6 +109,18 @@ const mechanisms = z.discriminatedUnion('type', [
     ghost: z.optional(z.strictObject({
       answers: list(z.string().check(z.trim(), z.minLength(1), z.maxLength(80)), 1, 4),
       message: z.optional(text(1, 240)),
+    })),
+    /**
+     * Mini-game seen from above (lot E-7a, docs/73, greg answers 420–422): pressing E opens a
+     * grid instead of the question; solving it gives the terminal's answer. `pipes`: tiles to turn
+     * until the entry reaches the exit. `seed` draws the grid (always solvable); `reset`: the
+     * grid starts again each time it is opened (otherwise it keeps its state).
+     */
+    grid: z.optional(z.strictObject({
+      game: z.enum(['pipes', 'sliding', 'lights']),
+      size: int(3, 6),
+      seed: int(0, 999999),
+      reset: z.optional(z.literal(true)),
     })),
   }),
   z.strictObject({ type: z.literal('boolean-select') }),
@@ -231,6 +245,12 @@ const mechanisms = z.discriminatedUnion('type', [
     type: z.literal('capsule'), start: flag(false), opening: z._default(z.enum(['facade', 'full']), 'full'),
     openSeconds: z._default(num(0.5, 5), 1.6), reserve: z._default(num(0, 1000000), 100000),
     rechargeSeconds: z._default(num(1, 9.9), 8), light: flag(true),
+    /**
+     * CX-2 (greg, réponse 500): out of a start capsule that opens only at the front, R-01 stands up
+     * again into the level's start mode when it unfolds (the tall tank). `false`: it stays folded
+     * (compact), seen through its eyes. Absent = true.
+     */
+    standUp: z.optional(z.boolean()),
   }),
   /**
    * Hidden teleport (v64, docs/57 § 2.3): R-01 crossing the box's middle plane across `axis`, going
@@ -264,6 +284,9 @@ const mechanisms = z.discriminatedUnion('type', [
     type: z.literal('security-camera'), range: z._default(num(0.5, 20), 4), halfAngle: z._default(num(0.05, 1.2), 0.35),
     yaw: z._default(num(-1.6, 1.6), 0), pitch: z._default(num(0, 1.4), 0.5), sweep: z._default(num(0, 3), 0.8), period: z._default(num(1, 120), 8),
     track: flag(true), cone: flag(true),
+    // Lot CM-1 (greg 2026-12-12), optional, no schema bump: how far up and down from `pitch` the head
+    // may turn while it follows R-01 (absent: anywhere from level to 80°), and the colour of its cone.
+    tilt: z.optional(num(0, 1.4)), coneColor: z.optional(z.enum(['red', 'amber', 'green', 'blue', 'white'])),
   }),
   /**
    * Printer (v29, docs/engine/29): when its input turns on, it prints `sheet`, a marking of the room
@@ -770,6 +793,11 @@ export const floorPlanSchema = z.strictObject({
      */
     skirting: z.optional(z.enum(['painted', 'wood', 'cove'])),
     /**
+     * Quality of ZIA's network in the room (lot Z-4, docs/72 § 7, optional field: no new version):
+     * 3 good, 2 medium, 1 weak, 0 none. Absent: good. The logic may set it everywhere for a while.
+     */
+    ziaNetwork: z.optional(z.int().check(z.gte(0), z.lte(3))),
+    /**
      * Ceiling lighting of the room by preset (lot MS-3, optional field: no new version, docs/78), in place of `lights`:
      * `none`, ceiling fittings (`ceiling`), hanging lamps (`pendant`) or the whole ceiling as a
      * LED panel (`glow`: no lamp, the ceiling glows and the room's ambience rises a notch).
@@ -1023,17 +1051,20 @@ export const MAX_SOUND_VARIANTS = 24;
 // The regex narrows every accepted string to VariantId and is exported in the JSON Schema.
 const variantId = z.string().check(z.regex(/^son-[a-z0-9][a-z0-9-]{0,47}$/)) as z.ZodMiniType<VariantId, string>;
 const soundAssignment = z.union([z.enum([...CUES, 'silent']), variantId]);
-const soundLayer = { seconds: num(0.02, 2), gain: num(0, 0.6), delay: z.optional(num(0, 1)) };
+// SO-V5 (optional fields, wider bounds: older levels stay valid, no new version): a decay shape
+// and an attack on every layer, a band-pass with its resonance for noise, 6 layers, a random swing.
+const soundLayer = {
+  seconds: num(0.02, 2), gain: num(0, 1), delay: z.optional(num(0, 1)),
+  attack: z.optional(num(0.001, 0.2)), decay: z.optional(z.enum(['exp', 'linear', 'hold'])),
+};
 const soundHz = num(20, 8000);
 const soundRecipe = z.strictObject({
   pitch: num(0.5, 2), gain: num(0, 1), speed: z.optional(num(0.5, 2)),
+  vary: z.optional(z.strictObject({ pitch: z.optional(num(0, MAX_SOUND_VARY.pitch)), gain: z.optional(num(0, MAX_SOUND_VARY.gain)) })),
   layers: z.optional(list(z.union([
-    z.strictObject({
-      ...soundLayer, wave: z.enum(['sine', 'triangle', 'square', 'sawtooth']), from: soundHz, to: soundHz,
-      attack: z.optional(num(0.001, 0.2)),
-    }),
-    z.strictObject({ ...soundLayer, cutoff: soundHz, filter: z.optional(z.enum(['lowpass', 'highpass'])) }),
-  ]), 1, 4)),
+    z.strictObject({ ...soundLayer, wave: z.enum(['sine', 'triangle', 'square', 'sawtooth']), from: soundHz, to: soundHz }),
+    z.strictObject({ ...soundLayer, cutoff: soundHz, filter: z.optional(z.enum(['lowpass', 'highpass', 'bandpass'])), q: z.optional(num(0.1, 30)) }),
+  ]), 1, MAX_SOUND_LAYERS)),
 });
 
 /** Current document schema, without migration: used for exports and JSON Schema. */
@@ -1140,6 +1171,13 @@ export const roomDocumentSchema = z.strictObject({
     perMetre: z._default(num(0, 1000), 1), perRadian: z._default(num(0, 1000), 0.2),
     lampPerSecond: z._default(num(0, 1000), 0.02), perAction: z._default(num(0, 1000), 2),
     idlePerSecond: z._default(num(0, 1000), 0),
+    /**
+     * Share of every cost while R-01 is folded (« Tank compact », greg 2026-12-12): absent, half
+     * (`COMPACT_BATTERY_FACTOR`). Optional field: older levels stay valid and get the half too.
+     */
+    compactFactor: z.optional(num(0, 1)),
+    /** Charge at the start, in percent of `capacity`; absent: full. A level can start weak. */
+    startPercent: z.optional(num(1, 100)),
   })),
   entities: z.array(z.strictObject({
     id,
@@ -1236,6 +1274,18 @@ export const roomDocumentSchema = z.strictObject({
      */
     zia: z.optional(z.strictObject({ tint: z._default(z.enum(ziaTints), 'green'), gaze: flag(true), react: flag(true) })),
     /**
+     * Lot EC-1 (greg 2026-12-12), optional, no schema bump: what a flat screen of the kit shows by
+     * itself — a still image, a few images in turn every `seconds` (a short video), or nothing
+     * (off). Absent: ZIA's face when `zia` is set, else the kit's own glass. `colour: false` shows
+     * the images in the screen's phosphor tint.
+     */
+    screen: z.optional(z.strictObject({
+      show: z.enum(['image', 'slides', 'off']),
+      images: z.optional(z.array(z.enum(artworkIds)).check(z.minLength(1), z.maxLength(8))),
+      seconds: z.optional(num(0.5, 30)),
+      colour: z.optional(z.boolean()),
+    })),
+    /**
      * Imported model drawn instead of the kit (v19, docs/37): the id of a model stored with the
      * importer. Visual only; when it is missing, the kit visual (`model`) is drawn.
      */
@@ -1314,7 +1364,11 @@ export const roomDocumentSchema = z.strictObject({
     backstage: z.optional(z.boolean()),
     soundGain: z.optional(num(0, 1)),
     soundReach: z.optional(num(MIN_SOUND_REACH, MAX_SOUND_REACH)),
-    soundTransmission: z.optional(z.strictObject({ wall: num(0, 1), openDoor: num(0, 1) })),
+    /**
+     * What a wall or a closed door, an open door, and (optional, lot SO-U10) the floor between two
+     * storeys let through of this source; left out, the usual values of `audio/occlusion.ts`.
+     */
+    soundTransmission: z.optional(z.strictObject({ wall: num(0, 1), openDoor: num(0, 1), floor: z.optional(num(0, 1)) })),
     soundPurpose: z.optional(z.literal('ambience')),
     soundDecor: z.optional(z.literal(true)),
     soundCues: z.optional(z.partialRecord(z.enum(CUES), soundAssignment)),
@@ -1363,6 +1417,10 @@ export const roomDocumentSchema = z.strictObject({
   terminals: z.optional(terminalsSchema),
   /** Their test scenarios (v36): Lab data, removed from a level exported for the game. */
   terminalScenarios: z.optional(terminalScenariosSchema),
+  /** ZIA's typical replies written by the author (Z-10, docs/72 § 7): optional, no schema bump. */
+  ziaReplies: z.optional(ziaRepliesSchema),
+  /** Statistics recorded and shown at the end of the level (Z-12): optional, no schema bump. */
+  stats: z.optional(statsSettingsSchema),
   /**
    * Palette of the level fixed by its author (v52, docs/53 § 7.5 bis): the colours its objects
    * should share, offered first in the Meshs atelier's « Peinture ». Absent: the palette is
@@ -1457,6 +1515,8 @@ export const roomDocumentSchema = z.strictObject({
   // ZIA shows only on a screen of the kit (v86).
   room.entities.forEach((entity, index) => {
     if (entity.zia && !isZiaScreenModel(entity.model)) context.addIssue({ code: 'custom', path: ['entities', index, 'zia'], message: 'ZIA ne s’affiche que sur un écran du kit (moniteur, télé, écran mural…).' });
+    if (entity.screen && !isZiaScreenModel(entity.model)) context.addIssue({ code: 'custom', path: ['entities', index, 'screen'], message: 'Seul un écran plat du kit montre une image (moniteur, télé, grand écran…).' });
+    if (entity.screen && entity.screen.show !== 'off' && !entity.screen.images?.length) context.addIssue({ code: 'custom', path: ['entities', index, 'screen', 'images'], message: 'Choisissez au moins une image pour cet écran.' });
   });
   // Backstage: pure logic only, and nothing the robot could bump into.
   room.entities.forEach((entity, index) => {

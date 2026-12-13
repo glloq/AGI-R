@@ -5,7 +5,7 @@ import { DUCT } from '../src/content/floor-plan-ducts';
 import { moveDuctPoint } from '../src/content/floor-plan-ops';
 import { floorPlanSchema } from '../src/content/room';
 import { singleRoomPlan } from '../src/content/floor-plan';
-import { complexePlan } from '../src/content/maps/complexe';
+import { complexePlan } from './fixtures/maps/complexe-v1';
 
 const plan = floorPlanSchema.parse({
   ...singleRoomPlan(6, 4),

@@ -2,6 +2,7 @@ import { renderAssemblyPanel } from './assembly-panel';
 import { withCapsuleBattery } from '../content/capsule';
 import { levelPalette, type LevelPalette } from '../content/mesh-palette';
 import { paletteSwatches } from './palette-swatches';
+import { pictureKey } from './picture-key';
 import { entityUsage, removeEntityReferences } from '../content/animation/edit';
 import { reactionEntities } from '../content/reactions';
 import { ambianceCost, ambianceOf, ambiancePresets, ambianceRefusal, setAmbiance, type AmbianceMode } from '../content/ambiance';
@@ -33,6 +34,7 @@ import { withSolidBodies } from '../content/tube-solid';
 import { reroute } from '../content/floor-line-avoid';
 import { isSlope } from '../runtime/terrain';
 import { CLIMB_COLOURS, jumpLinks, linkLabel, mainTop } from '../runtime/jump-reach';
+import { cameraAimSegments } from '../content/camera-aim';
 import { routeStops } from '../content/route-clips';
 
 /** Colour of a moving platform's route in the edit view (lot P-2). */
@@ -528,6 +530,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
    */
   function showJumps(moved?: readonly Entity[]) {
     const session = host.session();
+    showCameraAim(moved);
     const found = moved ? moved.find(item => item.id === selected) : entity();
     // A point being dragged (lot P-2b): its route is shown as it will be.
     const main = found && routeDrag && routeDrag.id === found.id ? { ...found, route: routeDrag.route } : found;
@@ -554,6 +557,14 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // Its points in 3D (greg answer 210): a dot on each, to drag on the ground, Shift to raise it.
     const points = main!.route?.points ?? [];
     session.edit.routeHandles(points.map(lift), (index, event) => grabRoutePoint(main!, top.y, index, event));
+  }
+
+  /** Lot CM-1: a camera chosen alone shows its range, field, sweep and tilt in the view. */
+  function showCameraAim(moved?: readonly Entity[]) {
+    const found = moved ? moved.find(item => item.id === selected) : entity();
+    const alone = moved ? moved.length === 1 : group().length === 1;
+    const camera = editing() && alone && found?.mechanism?.type === 'security-camera' ? found : undefined;
+    host.session().edit.aims(camera ? cameraAimSegments(camera, camera.mechanism as Extract<Entity['mechanism'], { type: 'security-camera' }>) : []);
   }
 
   /** A point of a moving platform being dragged: the route shown meanwhile, committed on release. */
@@ -1031,10 +1042,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // Room light is applied live: sliders preview without rebuilding the view.
     if (JSON.stringify(previous.lighting) !== JSON.stringify(next.lighting)) edit.lighting(next.lighting);
     if (JSON.stringify(previous.settings?.engine) !== JSON.stringify(next.settings?.engine)) edit.engine(next.settings?.engine);
-    const before = new Map(previous.entities.map(item => [item.id, JSON.stringify(item)]));
+    // A volume, a reach or a sound chosen in « Sons » changes nothing of the picture: nothing is built again for it.
+    const before = new Map(previous.entities.map(item => [item.id, pictureKey(item)]));
     const after = new Set(next.entities.map(item => item.id));
     for (const id of before.keys()) if (!after.has(id)) edit.remove(id);
-    for (const item of next.entities) if (before.get(item.id) !== JSON.stringify(item)) edit.upsert(item);
+    for (const item of next.entities) if (before.get(item.id) !== pictureKey(item)) edit.upsert(item);
     if (JSON.stringify(previous.routes ?? []) !== JSON.stringify(next.routes ?? [])) edit.routes(next.routes ?? []);
     lines.roomChanged();
   }

@@ -155,7 +155,9 @@ export const METRICS = [
     method: 'Textures et modèles importés que la salle nomme.' },
   { id: 'export.audio-recipes', label: 'Sons personnalisés', plain: 'Sons personnalisés', excess: 'trop de sons personnalisés', category: 'export', unit: 'count', reach: 'level', budgets: b(4, 8, 12, 14),
     method: 'Nombre de réglages de synthèse enregistrés dans le niveau. Ce budget ne compte pas les voix simultanées.' },
-  { id: 'export.audio-size', label: 'Réglages audio', plain: 'Taille des réglages audio', excess: 'trop de données audio', category: 'export', unit: 'KiB', reach: 'level', budgets: b(0.25, 0.5, 0.75, 1),
+  { id: 'export.audio-size', label: 'Réglages audio', plain: 'Taille des réglages audio', excess: 'trop de données audio', category: 'export', unit: 'KiB', reach: 'level', budgets: b(1.5, 3, 5, 8),
+    // SO-V5: a 6-layer recipe weighs ≈ 0.6 KiB; the old 0.25–1 KiB turned red at two variants
+    // for no running cost (docs/76, point 9). The top profile meets the schema's cap (8 KiB).
     method: 'Taille JSON brute des réglages de synthèse, sans fichier audio ni estimation de la mémoire Web Audio.' },
   { id: 'export.audio', label: 'Sources audio', plain: 'Sources sonores', excess: 'trop de sources sonores', category: 'export', unit: 'count', reach: 'level', budgets: b(4, 8, 12, 16),
     method: 'Haut-parleurs (mélodies synthétisées, aucun fichier audio dans le moteur).' },

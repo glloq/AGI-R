@@ -1,4 +1,5 @@
 import { clueUpdates } from '../content/puzzles';
+import { notesSuccess, rewardable, rewardsOf, rewardTargets, successMemory, withReward, withSuccessNote } from '../content/puzzle-rewards';
 import { consoleFaces, faceIds, type FaceId } from '../content/console-faces';
 import { surfacePresetPicker } from './surface-preset-picker';
 import { ceilingLightsPanel } from './ceiling-lights-panel';
@@ -24,6 +25,7 @@ import { robotSettings } from './robot-settings';
 const ROOM_CHECKS = 4;
 /** « Mécanismes de la salle » starts open up to this many. */
 const ROOM_MECHANISMS_OPEN = 24;
+import { cameraDiagrams } from './camera-panel';
 import { PUSH_SPEED, PUSH_STEP, PUSH_STEP_RANGE, PushBlocks } from '../runtime/push-blocks';
 import { applyFloorPlan, applyRoomTheme, editLamp, LAMP_LOOK_SPECS, leadsNowhere, planLamps, restyleDoor, roomHeight, roomRaise, ROOM_RAISES, withRoomHeight, withRoomRaise, type LampLook } from '../content/floor-plan';
 import { PILLAR_LOOKS, ROOM_THEMES, type PillarShape, type RoomTheme } from '../content/floor-plan-data';
@@ -271,7 +273,74 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   }
 
   /** ZIA on a screen of the kit (lot Z-2, docs/72): shown or not, her tint, her eyes, her reaction. */
-  function ziaSection(entity: Entity) {
+  /**
+   * A flat screen of the kit (lot EC-1, greg 2026-12-12): what it shows by itself — ZIA's face, a
+   * still image, a few images in turn (a short video), nothing — chosen in pictures; then whether
+   * ZIA may show on it, in which tint. Any flat screen may serve ZIA.
+   */
+  async function screenSection(entity: Entity) {
+    const { paintArtwork } = await import('../rendering/surfaces/artworks');
+    const section = el('section', { className: 'screen-section' }, el('h3', {}, 'Écran'));
+    section.dataset.screenSection = '';
+    const shown = entity.screen;
+    const mode = shown ? shown.show : entity.zia ? 'zia' : 'kit';
+    const refresh = () => {
+      const fresh = editor.document?.entities.find(item => item.id === entity.id);
+      if (fresh) void screenSection(fresh).then(next => section.replaceWith(next));
+    };
+    const save = (next: NonNullable<Entity['screen']> | undefined, zia?: boolean) => {
+      update(entity.id, item => {
+        const { screen: _screen, zia: _zia, ...rest } = item;
+        void _screen;
+        void _zia;
+        const keepZia = zia ?? Boolean(item.zia);
+        return { ...rest, ...(next ? { screen: next } : {}), ...(keepZia ? { zia: { tint: 'green', gaze: true, react: true, ...item.zia } } : {}) } as Entity;
+      });
+      refresh();
+    };
+    const choose = el('select', {});
+    choose.dataset.screenShow = '';
+    for (const [value, label] of [['zia', 'Le visage de ZIA'], ['image', 'Une image fixe'], ['slides', 'Une petite vidéo (images qui défilent)'], ['off', 'Rien : écran éteint'], ['kit', 'Le dessin du kit (décor)']] as const) choose.add(new Option(label, value));
+    choose.value = mode;
+    const images = shown?.images ?? [];
+    choose.onchange = () => {
+      const value = choose.value;
+      if (value === 'zia') return save(undefined, true);
+      if (value === 'kit') return save(undefined, false);
+      if (value === 'off') return save({ ...shown, show: 'off' });
+      save({ ...shown, show: value as 'image' | 'slides', images: images.length ? (value === 'image' ? images.slice(0, 1) : images) : ['landscape'] });
+    };
+    section.append(field('Ce que montre l’écran', choose));
+    if (shown && shown.show !== 'off') {
+      // The images: one for a still image; for a video, each click adds or removes one, in that order.
+      const grid = el('div', { className: 'settings-tiles screen-images' });
+      for (const value of artworkIds) {
+        const at = images.indexOf(value);
+        const button = el('button', { type: 'button', title: artworkNames[value] }, paintArtwork(value, [1.6, 1], 'none', 72), el('span', {}, shown.show === 'slides' && at >= 0 ? `${at + 1}. ${artworkNames[value]}` : artworkNames[value]));
+        button.dataset.screenImage = value;
+        button.setAttribute('aria-pressed', String(at >= 0));
+        button.onclick = () => {
+          if (shown.show === 'image') return save({ ...shown, images: [value] });
+          const next = at >= 0 ? images.filter(item => item !== value) : [...images, value].slice(0, 8);
+          if (next.length) save({ ...shown, images: next });
+        };
+        grid.append(button);
+      }
+      section.append(el('h4', {}, shown.show === 'slides' ? 'Images, dans l’ordre (8 au plus)' : 'Image'), grid);
+      if (shown.show === 'slides') {
+        section.append(rangeField('Chaque image reste', 0.5, 10, 0.5, shown.seconds ?? 3, value => `${String(value).replace('.', ',')} s`, seconds => save({ ...shown, seconds })));
+      }
+      section.append(checkbox('Couleurs d’origine (sinon dans la teinte de l’écran)', shown.colour !== false, on => {
+        const { colour: _colour, ...rest } = shown;
+        void _colour;
+        save(on ? rest : { ...rest, colour: false });
+      }));
+    }
+    section.append(ziaSection(entity, mode === 'zia'));
+    return section;
+  }
+
+  function ziaSection(entity: Entity, forced = false) {
     const section = el('section', { className: 'zia-section' }, el('h3', {}, 'ZIA'));
     section.dataset.ziaSection = '';
     const zia = entity.zia;
@@ -285,7 +354,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       const fresh = editor.document?.entities.find(item => item.id === entity.id);
       if (fresh && (patch === undefined || !entity.zia)) section.replaceWith(ziaSection(fresh));
     };
-    section.append(checkbox('ZIA peut s’afficher sur cet écran', zia !== undefined, on => set(on ? {} : undefined)));
+    // Lot EC-1: showing her face, the screen is hers; otherwise she may still come on it.
+    if (!forced) section.append(checkbox('ZIA peut s’afficher sur cet écran', zia !== undefined, on => set(on ? {} : undefined)));
     if (zia) {
       const tints = el('div', { className: 'zia-tints', role: 'group' });
       tints.setAttribute('aria-label', 'Teinte de l’écran');
@@ -535,9 +605,93 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       note.dataset.terminalProgrammed = '';
       return el('section', {}, el('h3', {}, 'Terminal'), ...(card ? [card] : []), note, ghost);
     }
+    if (mechanism.grid) return gridSection(entity, mechanism, prompt);
     return el('section', {}, el('h3', {}, 'Terminal'), ...(card ? [card] : []), field('Question', prompt),
       el('div', { className: 'answers-field' }, el('span', {}, 'Réponses acceptées'), answers, add),
       field('Indice facultatif', hint), field('Tester une réponse', trial), verdict, ghost);
+  }
+
+  /**
+   * A mini-game seen from above (lot E-7a, answers 420–422): its title, its size, a new draw, and
+   * whether it starts again each time; a preview of the grid as the player first sees it.
+   */
+  function gridSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'terminal' }>, title: HTMLTextAreaElement) {
+    const grid = mechanism.grid!;
+    const setGrid = (patch: Partial<NonNullable<typeof mechanism.grid>>) => {
+      const next = { ...grid, ...patch };
+      if (next.reset !== true) delete (next as { reset?: true }).reset;
+      withMechanism<typeof mechanism>(entity, { grid: next });
+    };
+    const games = [['pipes', 'Tuyaux'], ['sliding', 'Taquin'], ['lights', 'Interrupteurs']] as const;
+    const game = el('select', {}, ...games.map(([value, label]) => {
+      const option = el('option', { value }, label);
+      option.selected = value === grid.game;
+      return option;
+    }));
+    game.dataset.gridKind = '';
+    game.onchange = () => setGrid({ game: game.value as typeof grid.game });
+    const size = el('select', {}, ...[3, 4, 5, 6].map(n => {
+      const option = el('option', { value: String(n) }, `${n} × ${n}`);
+      option.selected = n === grid.size;
+      return option;
+    }));
+    size.dataset.gridSize = '';
+    size.onchange = () => setGrid({ size: Number(size.value) });
+    const draw = el('button', { type: 'button' }, 'Nouvelle grille');
+    draw.dataset.gridDraw = '';
+    draw.onclick = () => setGrid({ seed: Math.floor(Math.random() * 999999) });
+    const reset = el('input', { type: 'checkbox', checked: grid.reset === true });
+    reset.dataset.gridReset = '';
+    reset.onchange = () => setGrid({ reset: reset.checked ? true : undefined });
+    const preview = el('canvas', { className: 'grid-game-canvas grid-game-preview', width: 36 + grid.size * 56, height: 36 + grid.size * 56 });
+    preview.setAttribute('aria-label', 'Aperçu de la grille au départ');
+    const rule = el('p', { className: 'hint' }, 'R-01 appuie sur E devant l’écran : la grille s’ouvre ; réussie, l’écran donne son signal.');
+    void Promise.all([import('./grid-game-panel'), import('../content/grid-games')]).then(([{ drawGrid }, { gridPuzzle, GRID_GAMES }]) => {
+      drawGrid(preview, grid.game, gridPuzzle(grid.game, grid.size, grid.seed));
+      rule.textContent = `R-01 appuie sur E devant l’écran : la grille s’ouvre. ${GRID_GAMES[grid.game].rule} ; réussie, l’écran donne son signal.`;
+    });
+    const section = el('section', { className: 'grid-game-settings' }, el('h3', {}, 'Mini-jeu'), rule,
+      field('Jeu', game), field('Titre affiché', title), field('Taille', size), draw,
+      el('label', { className: 'settings-check' }, reset, 'Repartir de zéro à chaque ouverture'),
+      preview);
+    section.dataset.gridSettings = grid.game;
+    return section;
+  }
+
+  /**
+   * The reward of a puzzle (lot E-8, greg answer 217): solved, it drives one object of the room
+   * (open a door, light a lamp, start or show a platform), and may note its success as a state of
+   * the level's logic, read by reactions and the « Logique » tab.
+   */
+  function rewardSection(room: Room, entity: Entity) {
+    const targets = rewardTargets(room, entity.id);
+    const current = rewardsOf(room, entity.id)[0];
+    const choice = el('select', {}, el('option', { value: '' }, 'Rien encore'), ...targets.map(target => {
+      const option = el('option', { value: target.id }, target.words);
+      option.selected = target.id === current;
+      return option;
+    }));
+    choice.dataset.puzzleReward = '';
+    choice.onchange = () => {
+      const now = editor.document;
+      if (!now) return;
+      const words = targets.find(target => target.id === choice.value)?.words;
+      if (editor.commit(withReward(now, entity.id, choice.value || undefined), entity.id)) editor.report(words ? `Récompense : ${words[0]!.toLowerCase()}${words.slice(1)} (Ctrl+Z pour revenir).` : 'Récompense retirée (Ctrl+Z pour revenir).');
+    };
+    const note = el('input', { type: 'checkbox', checked: notesSuccess(room, entity.id) });
+    note.dataset.puzzleSuccess = '';
+    note.onchange = () => {
+      const now = editor.document;
+      if (now && editor.commit(withSuccessNote(now, entity.id, note.checked), entity.id)) {
+        editor.report(note.checked ? `État « Réussi : ${entity.label} » ajouté à la Logique (Ctrl+Z pour revenir).` : 'État de réussite retiré.');
+      }
+    };
+    const section = el('section', { className: 'puzzle-reward' }, el('h3', {}, 'Récompense'),
+      el('p', { className: 'hint' }, 'Une fois réussie, l’énigme agit sur :'),
+      field('Récompense', choice),
+      el('label', { className: 'settings-check' }, note, 'Noter la réussite dans la Logique (un état vrai, lisible par les réactions)'));
+    section.dataset.puzzleRewardMemory = successMemory(entity.id);
+    return section;
   }
 
   /** The lever detent being edited, by lever (kept while the panel is drawn again). */
@@ -1080,6 +1234,31 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       rangeField('Seuil', 1, 200, 1, mechanism.threshold, value => `${value}`, threshold => withMechanism<typeof mechanism>(entity, { threshold })),
       el('p', { className: 'hint' }, 'Active quand le poids posé dessus (blocs, robot) atteint le seuil.'));
   }
+  /**
+   * Surveillance camera (lot CM-1, greg 2026-12-12): two drawings to aim it (from above: range and
+   * sweep; from the side: pitch and tilt), then its other settings as fields, the exact values folded.
+   */
+  function cameraSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'security-camera' }>) {
+    const section = el('section', {}, el('h3', {}, 'Caméra de surveillance'));
+    section.dataset.cameraSection = '';
+    section.append(cameraDiagrams(mechanism, entity.position[1], patch => update(entity.id, item => {
+      const next = { ...(item.mechanism as typeof mechanism), ...patch } as Record<string, unknown>;
+      for (const [key, value] of Object.entries(patch)) if (value === undefined) delete next[key];
+      return { ...item, mechanism: next } as Entity;
+    })));
+    const fields = mechanismFields['security-camera'] as Record<string, Field>;
+    for (const key of ['halfAngle', 'period', 'track', 'cone', 'coneColor']) {
+      const control = mechanismField(entity, mechanism, key, fields[key]!);
+      if (control) section.append(control);
+    }
+    const exact = el('details', { className: 'settings-advanced' }, el('summary', {}, 'Valeurs exactes'));
+    for (const key of ['range', 'yaw', 'pitch', 'sweep']) {
+      const control = mechanismField(entity, mechanism, key, fields[key]!);
+      if (control) exact.append(control);
+    }
+    section.append(exact);
+    return section;
+  }
   /** A logic block may leave the picture: computed as before, never drawn nor aimed at in play. */
   function backstageSection(entity: Entity) {
     const section = el('section', {}, el('h3', {}, 'Présence en jeu'),
@@ -1574,10 +1753,12 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       else if (mechanism?.type === 'socket') section = socketSection(entity, mechanism);
       else if (mechanism?.type === 'push-block') section = pushBlockSection(entity, mechanism);
       else if (mechanism?.type === 'weight-plate') section = weightPlateSection(entity, mechanism);
+      else if (mechanism?.type === 'security-camera') section = cameraSection(entity, mechanism);
       else if (mechanism) section = genericSection(entity, mechanism);
       if (section) body.append(section);
+      if (rewardable(entity)) body.append(rewardSection(room, entity));
       // A screen of the kit (lot Z-2): ZIA may show her face on it.
-      if (isZiaScreenModel(entity.model)) body.append(ziaSection(entity));
+      if (isZiaScreenModel(entity.model)) body.append(await screenSection(entity));
       if (mechanism && logicMechanisms.includes(mechanism.type)) body.append(backstageSection(entity));
       const driven = mechanism ? drivenLine(entity, mechanism) : undefined;
       if (driven) (section ?? body).append(driven);
