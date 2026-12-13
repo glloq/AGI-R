@@ -1310,7 +1310,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
 
   function planDoorSection(room: Room, entity: Entity) {
     const plan = room.floorPlan;
-    const door = plan?.doors.find(item => `plan-door-${item.id}` === entity.id);
+    const door = plan?.doors.find(item => `plan-door-${item.id}` === entity.id || `plan-leaf-${item.id}` === entity.id);
     if (!plan || !door) return undefined;
     const nowhere = leadsNowhere(plan, door);
     const picker = doorPicker(pick => {
@@ -1322,7 +1322,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         editor.report(error instanceof Error ? error.message : String(error));
       }
     }, { captions: true });
-    picker.set({ kind: door.kind, look: door.look }, nowhere);
+    picker.set({ kind: door.kind, look: door.look, motion: door.motion, flip: door.flip }, nowhere);
     picker.element.dataset.inspectorDoorPicker = '';
     return el('section', {}, el('h3', {}, 'Portes et ouvertures'),
       el('p', { className: 'hint' }, nowhere

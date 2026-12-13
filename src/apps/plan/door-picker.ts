@@ -1,8 +1,12 @@
 import { kitImage } from './kit-pictures';
-import { DOOR_LOOK_SPECS, doorLooksFor, OPENING_DEFAULTS, openingKindsFor, type DoorLook, type OpeningKind } from '../../content/floor-plan-data';
+import { DOOR_LOOK_SPECS, DOOR_MOTION_LABELS, doorLooksFor, doorMotion, doorMotionsFor, OPENING_DEFAULTS, openingKindsFor, type DoorLook, type DoorMotion, type OpeningKind } from '../../content/floor-plan-data';
 
 /** What the picker chooses: the kind of opening and, for a leaf or a shut low passage, its look. */
-export interface DoorPick { readonly kind: OpeningKind; readonly look?: DoorLook | undefined }
+export interface DoorPick {
+  readonly kind: OpeningKind; readonly look?: DoorLook | undefined;
+  /** Lot AC-1 (docs/93): how the leaf opens, among those of its look; `flip` the other way. */
+  readonly motion?: DoorMotion | undefined; readonly flip?: boolean | undefined;
+}
 
 /** Short names under the tiles (the full name is in the tooltip). */
 const KIND_NAMES: Record<OpeningKind, string> = { passage: 'Passage', door: 'Porte', sliding: 'Coulissante', arch: 'Arche', crawl: 'Passage bas' };
@@ -58,9 +62,11 @@ export function openingPicture(kind: OpeningKind | typeof PLAIN, size = 48): str
     hole(10, 0, 28, 44);
   } else if (kind === 'crawl') hole(17, 32, 14, 12);
   else if (kind === 'door') {
+    // AC-1: a door opens as its look says (row « Ouverture »): the leaf alone, its handle.
     hole(15, 14, 18, 30);
-    leaf(15, 24, 18, 20);
-    arrow([24, 40], [24, 28]);
+    leaf(15, 14, 18, 30);
+    ctx.fillStyle = '#f2a541';
+    ctx.fillRect(28 * u, 28 * u, 3 * u, 2 * u);
   } else if (kind === 'sliding') {
     hole(15, 14, 18, 30);
     leaf(24, 14, 18, 30);
@@ -68,6 +74,58 @@ export function openingPicture(kind: OpeningKind | typeof PLAIN, size = 48): str
   } else {
     hole(15, 14, 18, 30);
     leaf(15, 14, 18, 30);
+  }
+  const url = canvas.toDataURL('image/png');
+  painted.set(key, url);
+  return url;
+}
+
+/**
+ * Pictogram of how a leaf opens (AC-1): the opening seen from the front, the leaf or leaves and an
+ * orange arrow (up, down, along the wall), or seen from above for a swinging leaf (a quarter circle).
+ */
+export function motionPicture(motion: DoorMotion | 'flip', size = 40): string {
+  const key = `motion:${motion}:${size}`;
+  const known = painted.get(key);
+  if (known !== undefined) return known;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return '';
+  ctx.scale(size / 40, size / 40);
+  ctx.fillStyle = '#8d979c';
+  ctx.fillRect(0, 0, 40, 40);
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = '#f2a541';
+  ctx.fillStyle = '#f2a541';
+  const arrow = (x0: number, y0: number, x1: number, y1: number) => {
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    const a = Math.atan2(y1 - y0, x1 - x0);
+    ctx.beginPath(); ctx.moveTo(x1 + Math.cos(a) * 3, y1 + Math.sin(a) * 3);
+    ctx.lineTo(x1 + Math.cos(a + 2.4) * 5, y1 + Math.sin(a + 2.4) * 5);
+    ctx.lineTo(x1 + Math.cos(a - 2.4) * 5, y1 + Math.sin(a - 2.4) * 5); ctx.fill();
+  };
+  const leaf = (x: number, y: number, w: number, h: number) => {
+    ctx.fillStyle = '#b9c4ca'; ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = '#4c565b'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    ctx.strokeStyle = '#f2a541'; ctx.fillStyle = '#f2a541'; ctx.lineWidth = 2.5;
+  };
+  const hole = () => { ctx.fillStyle = '#141a1e'; ctx.fillRect(11, 6, 18, 30); };
+  if (motion === 'swing' || motion === 'swing2' || motion === 'flip') {
+    // Seen from above: the wall, the open leaf and its arc.
+    ctx.fillStyle = '#4c565b'; ctx.fillRect(2, 24, 8, 4); ctx.fillRect(30, 24, 8, 4);
+    const arc = (cx: number, from: number, to: number, r: number) => {
+      ctx.strokeStyle = '#b9c4ca'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx, 26); ctx.lineTo(cx + r * Math.cos(to), 26 + r * Math.sin(to)); ctx.stroke();
+      ctx.strokeStyle = '#f2a541'; ctx.lineWidth = 1.5; ctx.setLineDash([2, 2]); ctx.beginPath(); ctx.arc(cx, 26, r, Math.min(from, to), Math.max(from, to)); ctx.stroke(); ctx.setLineDash([]);
+    };
+    if (motion === 'swing2') { arc(10, 0, -Math.PI / 2, 10); arc(30, Math.PI, -Math.PI / 2, 10); } else if (motion === 'swing') arc(10, 0, -Math.PI / 2, 20);
+    else { arc(10, 0, -Math.PI / 2, 20); arc(10, 0, Math.PI / 2, 12); }
+  } else {
+    hole();
+    if (motion === 'up') { leaf(11, 6, 18, 14); arrow(20, 32, 20, 18); }
+    else if (motion === 'down') { leaf(11, 24, 18, 12); arrow(20, 8, 20, 22); }
+    else if (motion === 'slide') { leaf(20, 6, 18, 30); arrow(30, 21, 16, 21); }
+    else { leaf(2, 6, 12, 30); leaf(26, 6, 12, 30); arrow(17, 21, 12, 21); arrow(23, 21, 28, 21); }
   }
   const url = canvas.toDataURL('image/png');
   painted.set(key, url);
@@ -109,7 +167,11 @@ export function doorPicker(choose: (pick: DoorPick) => void, options: { readonly
   looks.className = 'door-picker-row';
   looks.setAttribute('role', 'group');
   looks.setAttribute('aria-label', 'Aspect');
-  element.append(kinds, looks);
+  const motions = document.createElement('div');
+  motions.className = 'door-picker-row';
+  motions.setAttribute('role', 'group');
+  motions.setAttribute('aria-label', 'Ouverture');
+  element.append(kinds, looks, motions);
   let pick: DoorPick = { kind: 'passage' };
   let where: boolean | undefined;
 
@@ -125,7 +187,7 @@ export function doorPicker(choose: (pick: DoorPick) => void, options: { readonly
       button.onclick = () => {
         // A look kept when it fits the new kind (a wooden door that rises, then slides).
         const look = pick.look && DOOR_LOOK_SPECS[pick.look].kinds.includes(kind) ? pick.look : undefined;
-        set({ kind, look }, where);
+        set({ kind, look, flip: pick.flip }, where);
         choose(pick);
       };
       kinds.append(button);
@@ -145,10 +207,37 @@ export function doorPicker(choose: (pick: DoorPick) => void, options: { readonly
       button.dataset.doorLook = value;
       button.setAttribute('aria-pressed', String(value === chosen));
       button.onclick = () => {
-        set({ kind: pick.kind, look: value === PLAIN ? undefined : value }, where);
+        // A motion kept when the new look allows it (AC-1).
+        const look = value === PLAIN ? undefined : value;
+        set({ kind: pick.kind, look, motion: pick.motion && doorMotionsFor(look).includes(pick.motion) ? pick.motion : undefined, flip: pick.flip }, where);
         choose(pick);
       };
       looks.append(button);
+    }
+    // AC-1: how the leaf opens, the look's own motions only (a barn door never rises), and the other way.
+    motions.replaceChildren();
+    motions.hidden = !leaf || where === true;
+    if (!motions.hidden) {
+      const current = doorMotion(pick, pick.look);
+      for (const motion of doorMotionsFor(pick.look)) {
+        const button = tile(DOOR_MOTION_LABELS[motion], `Ouverture : ${DOOR_MOTION_LABELS[motion]}`, motionPicture(motion), captions);
+        button.dataset.doorMotion = motion;
+        button.setAttribute('aria-pressed', String(motion === current));
+        button.onclick = () => {
+          set({ ...pick, motion }, where);
+          choose(pick);
+        };
+        motions.append(button);
+      }
+      const flip = tile('Autre sens', 'Ouvrir dans l’autre sens (vers l’autre pièce, ou coulisser de l’autre côté)', motionPicture('flip'), captions);
+      flip.dataset.doorFlip = '';
+      flip.setAttribute('aria-pressed', String(Boolean(pick.flip)));
+      flip.hidden = current === 'up' || current === 'down' || current === 'slide2';
+      flip.onclick = () => {
+        set({ ...pick, flip: !pick.flip }, where);
+        choose(pick);
+      };
+      motions.append(flip);
     }
   }
 
