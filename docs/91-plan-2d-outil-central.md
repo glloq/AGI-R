@@ -26,8 +26,8 @@ modale du plan, Sons, moniteur — et une quatrième en SVG pour ZIA. PV-1 crée
 
 ## 2. PV-1 : Automatiser sur le plan (livré)
 
-- Bouton **« Plan 2D »** dans l'en-tête du panneau d'Automatiser (enfoncé par défaut, retenu dans le
-  navigateur, clé `agi-r-automation-plan`). Pendant l'édition, le plan de l'étage remplace la petite
+- Bouton **« Plan 2D »** dans l'en-tête du panneau d'Automatiser (la vue 3D par défaut, réponse 680 ;
+  le choix est retenu dans le navigateur, clé `agi-r-automation-plan`). Pendant l'édition, le plan de l'étage remplace la petite
   vue 3D ; pendant le test, la vue 3D revient (le jeu se joue en 3D).
 - La vue 3D est **prêtée** pendant que le plan est montré (comme à Meshs) : la salle ne dessine plus
   et ne simule plus, et revient telle quelle.
@@ -44,17 +44,21 @@ modale du plan, Sons, moniteur — et une quatrième en SVG pour ZIA. PV-1 crée
 
 ## 3. Lots suivants
 
-| Lot | Contenu |
-|---|---|
-| PV-2 | Réactions sur le plan : « ⌖ » (désigner un objet) par un clic sur le plan ; seuls les objets de la réaction ouverte en couleur |
-| PV-3 | Construire : bouton « Plan » dans les aides de la vue ; poser, glisser et tourner les objets au sol sur le plan, retrouver un objet de l'arborescence ; la 3D reste pour la hauteur et l'aspect |
-| PV-4 | Réglages du niveau : départ du robot, capsule et zones d'objectif montrés et posés sur le plan |
-| PV-5 | Un seul composant de plan : moniteur de ressources, puis Lieux de ZIA et plan de Sons quand leurs fils ont fusionné |
-| PV-6 | Modale du plan : restes de PL-13 et PL-2c (cotes, saisie au clavier) |
+Priorité de 0 à 10 (10 = le plus urgent), selon les priorités de greg du 2026-12-13 (interfaces et
+placement des contrôles d'abord, liens entre onglets, pas d'optimisation poussée) :
+
+| Lot | Contenu | Priorité |
+|---|---|---|
+| PV-3 | Construire : bouton « Plan » dans les aides de la vue ; poser, glisser et tourner les objets au sol sur le plan, retrouver un objet de l'arborescence ; la 3D reste pour la hauteur et l'aspect | 8 |
+| PV-2 | Réactions sur le plan : « ⌖ » (désigner un objet) par un clic sur le plan ; seuls les objets de la réaction ouverte en couleur | 7 |
+| PV-4 | Réglages du niveau : départ du robot, capsule et zones d'objectif montrés et posés sur le plan | 6 |
+| PV-6 | Modale du plan : restes de PL-13 et PL-2c (cotes, saisie au clavier) | 4 |
+| PV-5 | Un seul composant de plan : moniteur de ressources, puis Lieux de ZIA et plan de Sons quand leurs fils ont fusionné | 3 |
 
 ## 4. Questions (680-699)
 
-- 680 : le plan à la place de la vue 3D dans Automatiser, par défaut : oui (fait) ou 3D par défaut ?
-- 681 : pendant le test dans Automatiser, la vue 3D revient (fait) ; ou le plan avec le robot dessus ?
-- 682 : prochain lot PV-3 (placer les objets sur le plan dans Construire) avant PV-2 ?
-- 683 : le mobilier « relié à rien » en gris sur le plan : utile pour se repérer, ou à cacher ?
+Réponses de greg (2026-12-13 16 h 55) :
+- 680 : les deux possibles, la 3D par défaut (fait).
+- 681 : la 3D revient pendant le test (fait).
+- 682 : oui, PV-3 ensuite.
+- 683 : le mobilier gris est gardé.

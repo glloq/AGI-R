@@ -58,13 +58,13 @@ const VIEW_MIN = 200;
 const BIG = { view: 110, test: 0.62 } as const;
 const DOCK_MIN = 180;
 /**
- * Lot PV-1 (docs/91): the plan in place of the 3D view while editing, on by default (greg,
- * 2026-12-13: the 2D plan is the Lab's light view). Its own key, so the test suite can start on the 3D view.
+ * Lot PV-1 (docs/91): the plan in place of the 3D view while editing, on demand: the 3D view by
+ * default, the plan remembered once chosen (greg's answer 680, 2026-12-13).
  */
 const PLAN_KEY = 'agi-r-automation-plan';
 const ROLE_COLOURS: Readonly<Record<PlanMarkRole, string>> = { sensor: '#6fd08c', actuator: '#f2a541', both: '#7fd0e6', other: '#8a959c' };
 const ROLE_WORDS: Readonly<Record<PlanMarkRole, string>> = { sensor: 'envoie un signal', actuator: 'reçoit un signal', both: 'reçoit et envoie', other: 'relié à rien' };
-const loadPlanPref = () => { try { return localStorage.getItem(PLAN_KEY) !== 'off'; } catch { return true; } };
+const loadPlanPref = () => { try { return localStorage.getItem(PLAN_KEY) === 'on'; } catch { return false; } };
 
 const markup = `
   <div class="auto-grip" data-auto-resize role="separator" aria-orientation="horizontal" tabindex="0" aria-label="Hauteur du graphe (flèches haut et bas)" title="Glisser pour régler la hauteur du graphe"></div>
