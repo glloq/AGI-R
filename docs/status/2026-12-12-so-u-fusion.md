@@ -5,8 +5,8 @@ fusion elle-même est faite par le fil qui tient le projet, quand c'est possible
 
 ## Quoi fusionner
 
-- Branche : `claude/happy-albattani-1ztx5p`, tête `0a9e9b0` pour le code testé (`b25af7c` plus deux
-  commits de documentation), plus le commit qui remplit « Suite navigateur ».
+- Branche : `claude/happy-albattani-1ztx5p`. Code testé : `b25af7c` ; les commits suivants n'ajoutent
+  que cette note.
 - Elle **contient `main` à `c992358`** (PR #165, sélecteur de couleur), fusionné en local : tant que
   `main` ne bouge pas, la fusion est sans conflit. Si `main` a avancé, fusionner `main` dans la
   branche en local d'abord (`git merge origin/main`), comme le veut docs/80 ; la branche ne touche
@@ -89,7 +89,7 @@ Lancés en entier sur `b25af7c` :
 - `npm run game:package` : 4 tests réussis, rien de modifié.
 - `npm run build`, `npm run budget:game` : voir « Poids et coûts ».
 
-Suite navigateur complète : voir « Suite navigateur » ci-dessous.
+Suite navigateur complète : 468 tests réussis, voir « Suite navigateur » ci-dessous.
 
 ## Limites connues
 
@@ -101,32 +101,40 @@ Suite navigateur complète : voir « Suite navigateur » ci-dessous.
 
 ## Suite navigateur
 
-Lancée en entier le 13 décembre 2026 (00 h 18 à 02 h 10, heure de Paris) sur `0a9e9b0`, qui contient
-`main` à `c992358` (`main` n'avait pas avancé : `git fetch origin main` le 13 à 02 h 10). Le code
-est celui de `b25af7c` : les deux commits suivants ne touchent que `docs/status/`. Typecheck, lint,
-`npm test` et `npm run game:package` n'ont donc pas été relancés (voir « Tests sur l'état à
-fusionner »).
+Suite complète, une passe sur `b25af7c` (le commit suivant, `0a9e9b0`, n'ajoute que cette note), le
+13 décembre. Un seul navigateur, réglages de la CI (`CI=1`, 2 reprises), `--trace off`, en deux
+moitiés équilibrées lancées l'une après l'autre :
 
-Commandes, l'une après l'autre, un seul navigateur, réglages de la CI (`CI=1` : 2 reprises) :
+    node tools/e2e-shard.mjs 1/2   puis   CI=1 npx playwright test <ces tests> --trace off --reporter=list
+    node tools/e2e-shard.mjs 2/2   puis   la même commande
 
-```
-node tools/e2e-shard.mjs 1/2 > /tmp/shard1.txt     # 229 groupes, 71,8 min prévues
-node tools/e2e-shard.mjs 2/2 > /tmp/shard2.txt     # 229 groupes, 71,8 min prévues
-AGI_R_CHROMIUM=/opt/pw-browsers/chromium CI=1 npx playwright test $(cat /tmp/shard1.txt) --trace off --reporter=list
-AGI_R_CHROMIUM=/opt/pw-browsers/chromium CI=1 npx playwright test $(cat /tmp/shard2.txt) --trace off --reporter=list
-```
+| Moitié | Tests | Réussis | Échecs | Instables | Durée |
+|---|---:|---:|---:|---:|---:|
+| 1/2 | 238 | 238 | 0 | 1 | 55,2 min |
+| 2/2 | 230 | 230 | 0 | 0 | 49,4 min |
+| **Total** | **468** | **468** | **0** | **1** | 104,6 min |
 
-(`AGI_R_CHROMIUM` : le Playwright du dépôt, 1.65.1, cherche une autre version du navigateur que celle
-installée dans le conteneur.)
+**Aucun échec.** Un test instable, réussi à la première reprise : `tests/e2e/hud-joueur.spec.ts:49`,
+« Game over : batterie à 0 %, écran noir « LOW BATTERY »… ». À la première tentative, l'indicateur
+`.player-lag` est resté caché pendant les 10 s d'attente. C'est un test de `main` sur l'interface du
+joueur, que cette branche ne modifie pas ; il dépend du temps réel, sur une machine sans carte
+graphique.
+
+`main` n'a pas bougé depuis `c992358` à la fin de la passe : **la branche est prête à être fusionnée.**
+
+### Seconde passe, indépendante
+
+Une autre session a relancé la même suite en même temps, dans un autre conteneur, sur `0a9e9b0` (même
+code que `b25af7c`), le 13 décembre de 00 h 18 à 02 h 10 (heure de Paris), avec les mêmes commandes
+plus `AGI_R_CHROMIUM=/opt/pw-browsers/chromium` (le Playwright du dépôt, 1.65.1, y cherchait une autre
+version du navigateur que celle installée) :
 
 | Moitié | Tests | Réussis | Échecs | Reprises | Durée |
-|---|---|---|---|---|---|
+|---|---:|---:|---:|---:|---:|
 | 1/2 | 238 | 238 | 0 | 0 | 55,8 min |
 | 2/2 | 230 | 230 | 0 | 0 | 54,1 min |
-| **Total** | **468** | **468** | **0** | **0** | **109,9 min** |
+| **Total** | **468** | **468** | **0** | **0** | 109,9 min |
 
-Aucun test instable : aucun n'a eu besoin d'une reprise. Prêt à fusionner.
-
-Déjà passés sur l'état d'avant la fusion des trois derniers commits de `main`, de façon ciblée :
-`tests/e2e/sounds-editor.spec.ts`, `speaker.spec.ts`, `game-export.spec.ts`,
-`resource-monitor.spec.ts`, 15 tests sur 15.
+Aucune reprise dans cette passe : `hud-joueur.spec.ts:49` y a réussi du premier coup, ce qui confirme
+une instabilité de temps réel et non un défaut de la branche. `git fetch origin main` à la fin :
+toujours `c992358`.
