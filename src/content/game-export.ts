@@ -5,6 +5,7 @@ import { gameTerminals } from './terminals';
 import { campaignManifestSchema } from './campaign-manifest';
 import { packGame } from './game-package';
 import { soundsForPlay } from './sound-export';
+import { DEFAULT_DESIGN_PROFILE } from './resources/profile';
 
 /**
  * « Exporter pour le jeu » (ADR 0097, ADR 0098): the smallest file that plays the same level.
@@ -61,8 +62,10 @@ export function describeGameLevel(level: ReturnType<typeof gameLevel>) {
 function withoutEditData(room: Room): Room {
   const copy = structuredClone(room);
   if (copy.objectives) delete copy.objectives.note;
-  // The design resource profile (v47, docs/51) only steers the Lab's Resource Monitor.
-  if (copy.settings?.resources) {
+  // The design resource profile (v47, docs/51) steers the Lab's Resource Monitor, and the caps of
+  // the sound player (audio v2, A1): kept when it is not the default one, so the game plays the
+  // sounds the atelier showed.
+  if (copy.settings?.resources && (copy.settings.resources.target ?? DEFAULT_DESIGN_PROFILE) === DEFAULT_DESIGN_PROFILE) {
     delete copy.settings.resources;
     if (!Object.keys(copy.settings).length) delete copy.settings;
   }

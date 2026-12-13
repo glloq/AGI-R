@@ -112,13 +112,16 @@ describe('export pour le jeu : seulement ce que le niveau utilise (ADR 0097)', (
     }
   });
 
-  it('le profil de conception du Resource Monitor (v47) ne part pas, les réglages joués restent', async () => {
+  it('le profil de conception (v47) reste quand il règle les plafonds du son (audio v2, A1), part quand c’est celui par défaut', async () => {
     const base = await load('reveil');
     const room = roomSchema.parse({ ...base, settings: { ...base.settings, resources: { target: 'balanced' } } });
     const level = gameLevel(room);
-    expect(level.room.settings?.resources).toBeUndefined();
-    expect(JSON.stringify(level.room)).not.toContain('"resources"');
-    expect({ ...level.room.settings }).toEqual(Object.fromEntries(Object.entries(gameLevel(base).room.settings ?? {})));
+    expect(level.room.settings?.resources).toEqual({ target: 'balanced' });
+    const played: Record<string, unknown> = { ...level.room.settings };
+    delete played.resources;
+    expect(played).toEqual(Object.fromEntries(Object.entries(gameLevel(base).room.settings ?? {})));
+    const usual = gameLevel(roomSchema.parse({ ...base, settings: { ...base.settings, resources: { target: 'low-spec' } } }));
+    expect(JSON.stringify(usual.room)).not.toContain('"resources"');
   });
 
   it('les scénarios de test et les notes des terminaux ne partent pas', async () => {
