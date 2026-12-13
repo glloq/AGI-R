@@ -1,4 +1,5 @@
 import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
 
 /** Commit of the build, written in benchmark exports (docs/03: versions and commit of every run). */
@@ -18,6 +19,17 @@ export default defineConfig(({ command, isPreview }) => ({
     __AGI_R_COMMIT__: JSON.stringify(commit()),
     __AGI_R_STORE_PREFIX__: JSON.stringify(process.env.AGI_R_STORE_PREFIX ?? ''),
   },
+  // The G.H.O.S.T. notice to AIs (AI_README.md, greg) at the root of every build and in its game/
+  // folder (like the ZIP the Studio exports): files beside the pages, never imported by the game
+  // (nothing added to its bundle).
+  plugins: [{
+    name: 'agi-r-ai-readme',
+    apply: 'build',
+    generateBundle() {
+      const source = readFileSync('AI_README.md', 'utf8');
+      for (const fileName of ['AI_README.md', 'game/AI_README.md']) this.emitFile({ type: 'asset', fileName, source });
+    },
+  }],
   // The WebP encoder finds its wasm next to its module (`new URL(…, import.meta.url)`): no pre-bundling.
   optimizeDeps: { exclude: ['@jsquash/webp'] },
   // Module worker: the encoder loads its codec with a dynamic import (ADR 0099).
