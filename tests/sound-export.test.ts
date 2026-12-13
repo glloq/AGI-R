@@ -154,7 +154,9 @@ test('Complexe à l’export : le type des points du Plan sonore reste au Lab, l
   expect(level.room.entities.some(entity => entity.soundPurpose)).toBe(false);
   expect(level.room.entities.filter(entity => entity.soundDecor).map(entity => entity.id)).toEqual(['accueil-jingle', 'zia-ventilation']);
   expect(level.room.entities.find(entity => entity.id === 'accueil-jingle')!.soundReach).toBe(8);
-  expect(level.room.settings?.soundLibrary).toEqual({ 'son-carton': { label: '-', base: 'thud', recipe: { pitch: 0.7, gain: 0.8 } } });
+  expect(level.room.settings?.soundLibrary?.['son-carton']).toEqual({ label: '-', base: 'thud', recipe: { pitch: 0.7, gain: 0.8 } });
+  // Audio v2: the belt's phases and the button's composed click are heard: kept.
+  expect(Object.keys(level.room.settings?.soundLibrary ?? {})).toHaveLength(5);
   expect(level.removed).toMatchObject({ soundVariants: 0, soundSettings: 2 });
   expect(describeGameLevel(level)).toContain('2 réglage(s) de son sans effet');
 

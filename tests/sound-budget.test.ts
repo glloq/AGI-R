@@ -15,28 +15,30 @@ test('Sons : le budget de Complexe compte ses sons continus, ses voix au pire, s
   const budget = soundBudget(room);
   expect(budget.profile).toBe('low-spec');
   expect(budget.lines.map(line => line.id)).toEqual(['continuous', 'voices', 'recipes', 'size', 'speakers', 'replaced']);
-  expect(measure(room, 'continuous')).toMatchObject({ value: 1, text: '1 / 4', percent: 25, state: 'optimal' });
+  // The ventilation upstairs and the stairwell belt's run phase (audio v2, A5).
+  expect(measure(room, 'continuous')).toMatchObject({ value: 2, text: '2 / 4', percent: 50, state: 'optimal' });
   // The hum (chime, 2 layers) held, plus the richest triggered sound of the level.
   const voices = measure(room, 'voices');
   expect(voices.text).toBe(`${voices.value} / ${SOUND_LIMITS.voices['low-spec']}`);
   expect(voices.value).toBeGreaterThan(CUE_ASSETS.chime.length);
   expect(voices.value).toBeLessThanOrEqual(CUE_ASSETS.chime.length + 6);
-  expect(measure(room, 'recipes')).toMatchObject({ value: 1, text: `1 / ${designBudget('export.audio-recipes', 'low-spec')}` });
-  expect(measure(room, 'size').text).toMatch(/^0,\d+ \/ 3 Kio$/);
+  // The crate's push, the belt's three phases and the red button's composed click (audio v2).
+  expect(measure(room, 'recipes')).toMatchObject({ value: 5, text: `5 / ${designBudget('export.audio-recipes', 'low-spec')}` });
+  expect(measure(room, 'size').text).toMatch(/^1,\d+ \/ 3 Kio$/);
   // What the exported game keeps of it (SO-U12): less, without the types of the points of the Plan sonore.
-  const kept = /Le jeu exporté en garde (0,\d+) Kio/.exec(measure(room, 'size').detail);
+  const kept = /Le jeu exporté en garde (\d,\d+) Kio/.exec(measure(room, 'size').detail);
   expect(kept).not.toBeNull();
   expect(Number(kept![1]!.replace(',', '.'))).toBeLessThan(measure(room, 'size').value);
   expect(measure(room, 'speakers')).toMatchObject({ value: 3, text: '3 / 8', state: 'optimal' });
-  // Objects whose sound was replaced: counted, never limited (none in the light map; one once a door takes a variant).
-  expect(measure(room, 'replaced')).toMatchObject({ value: 0, text: '0', percent: null });
+  // Objects whose sound was replaced: counted, never limited (the red button's click; one more once a door takes a variant).
+  expect(measure(room, 'replaced')).toMatchObject({ value: 1, text: '1', percent: null });
   const door = room.entities.find(entity => entity.id === 'plan-door-porte-rouge')!;
   const replaced = { ...room, entities: room.entities.map(entity => entity === door ? { ...door, soundCues: { 'door-open': 'son-carton' as const } } : entity) };
-  expect(measure(replaced, 'replaced')).toMatchObject({ value: 1, text: '1', percent: null });
+  expect(measure(replaced, 'replaced')).toMatchObject({ value: 2, text: '2', percent: null });
   expect(measure(replaced, 'replaced').detail).toContain(door.label);
   // The line shows the most loaded measure; nothing to do yet.
-  expect(budget.limiting?.id).toBe('speakers');
-  expect(budget.percent).toBeCloseTo(37.5);
+  expect(budget.limiting?.id).toBe('recipes');
+  expect(budget.percent).toBeCloseTo(62.5);
   expect(budget.state).toBe('optimal');
   expect(budget.lines.some(line => line.advice)).toBe(false);
 });
@@ -48,9 +50,9 @@ test('Sons : trop de sons continus pour le profil : la mesure passe au-dessus de
   const loaded = roomSchema.parse({ ...room, entities: [...room.entities, ...more],
     reactions: [...room.reactions ?? [], ...more.map(entity => ambienceReaction(`ambiance-${entity.id}`, entity, { on: 'level-starts' }, 10))] });
   const continuous = measure(loaded, 'continuous');
-  expect(continuous).toMatchObject({ value: 5, text: '5 / 4', percent: 125, state: 'over' });
+  expect(continuous).toMatchObject({ value: 6, text: '6 / 4', percent: 150, state: 'over' });
   expect(continuous.advice).toContain('Ventilation de l’étage');
-  expect(continuous.advice).toContain('(5)');
+  expect(continuous.advice).toContain('(6)');
   const budget = soundBudget(loaded);
   expect(budget.limiting?.id).toBe('continuous');
   expect(budget.state).toBe('over');
@@ -60,14 +62,14 @@ test('Sons : trop de sons continus pour le profil : la mesure passe au-dessus de
 
   // « PC ancien » : the same level weighs more against smaller limits; « libre » limits nothing.
   const old = roomSchema.parse({ ...room, settings: { ...room.settings, resources: { target: 'ultra-low' } } });
-  expect(measure(old, 'continuous')).toMatchObject({ text: '1 / 2', percent: 50 });
+  expect(measure(old, 'continuous')).toMatchObject({ text: '2 / 2', percent: 100 });
   expect(measure(old, 'speakers')).toMatchObject({ text: '3 / 4', state: 'watch' });
   expect(measure(old, 'speakers').advice).toBeTruthy();
   const free = soundBudget(roomSchema.parse({ ...room, settings: { ...room.settings, resources: { target: 'free' } } }));
   expect(free.state).toBe('free');
   expect(free.percent).toBeNull();
   expect(free.lines.every(line => line.percent === null && line.state === 'free' && !line.advice)).toBe(true);
-  expect(free.lines.find(line => line.id === 'continuous')!.text).toBe('1');
+  expect(free.lines.find(line => line.id === 'continuous')!.text).toBe('2');
 });
 
 test('Sons : les couches d’un son viennent de sa recette du niveau, sinon du son d’origine ; une variante inconnue ne compte pas', () => {
