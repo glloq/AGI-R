@@ -32,8 +32,8 @@ export interface SoundsRemoved {
   readonly settings: number;
 }
 
-type SoundFields = Pick<Entity, 'soundCues' | 'soundGain' | 'soundReach' | 'soundTransmission' | 'soundPurpose' | 'soundDecor' | 'soundClue'>;
-const SOUND_FIELDS = ['soundCues', 'soundGain', 'soundReach', 'soundTransmission', 'soundPurpose', 'soundDecor', 'soundClue'] as const satisfies readonly (keyof SoundFields)[];
+type SoundFields = Pick<Entity, 'soundCues' | 'soundGain' | 'soundReach' | 'soundTransmission' | 'soundPurpose' | 'soundDecor' | 'soundClue' | 'soundEvents'>;
+const SOUND_FIELDS = ['soundCues', 'soundGain', 'soundReach', 'soundTransmission', 'soundPurpose', 'soundDecor', 'soundClue', 'soundEvents'] as const satisfies readonly (keyof SoundFields)[];
 
 /**
  * The sound settings of one object as the game needs them, or `undefined` when nothing changes.
@@ -60,6 +60,8 @@ function playedSounds(entity: Entity): { fields: SoundFields; removed: number } 
       if (entity.soundReach !== undefined) { fields.soundReach = entity.soundReach; removed--; }
       // A clue (audio v2, A2) keeps its priority and its note in the notebook.
       if (entity.soundClue) { fields.soundClue = true; removed--; }
+      // The three phases of a machine (A5) are heard only from a mechanism's state.
+      if (entity.mechanism && entity.soundEvents && Object.values(entity.soundEvents).some(Boolean)) { fields.soundEvents = entity.soundEvents; removed--; }
       const through = entity.soundTransmission;
       if (through) {
         const usualFloor = through.floor === undefined || through.floor === USUAL_SOUND_TRANSMISSION.floor;
@@ -104,7 +106,10 @@ export function soundsForPlay(room: Room): { room: Room; removed: SoundsRemoved 
 
   const library = settings?.soundLibrary;
   const assigned = new Set<string>(actions.map(([, sound]) => sound));
-  for (const entity of kept) for (const sound of Object.values(entity.soundCues ?? {})) assigned.add(sound);
+  for (const entity of kept) {
+    for (const sound of Object.values(entity.soundCues ?? {})) assigned.add(sound);
+    for (const sound of Object.values(entity.soundEvents ?? {})) if (sound) assigned.add(sound);
+  }
   // What an assigned sound plays through its composites stays too (audio v2, A2).
   const needed = soundDependencies(library, assigned);
   const variants = Object.entries(library ?? {}).flatMap(([id, variant]) => variant && needed.has(id as VariantId) ? [[id, variant] as const] : []);

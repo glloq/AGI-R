@@ -1445,6 +1445,12 @@ export const roomDocumentSchema = z.strictObject({
      * (their visual fallback, docs/03).
      */
     soundClue: z.optional(z.literal(true)),
+    /**
+     * The sounds of a machine in three phases (audio v2, A5): `start` when it turns on, `run` looped
+     * while it is on (its pitch following a conveyor's speed), `stop` when it turns off. Variants
+     * of the bank, made in the atelier Sons from parametric industrial components.
+     */
+    soundEvents: z.optional(z.strictObject({ start: z.optional(variantId), run: z.optional(variantId), stop: z.optional(variantId) })),
     soundCues: z.optional(z.partialRecord(z.enum(CUES), soundAssignment)),
     mechanism: z.optional(mechanisms),
   })).check(z.maxLength(ROOM_LIMITS.entities)),
@@ -1528,6 +1534,7 @@ export const roomDocumentSchema = z.strictObject({
   Object.entries(room.settings?.actionSounds ?? {}).forEach(([event, value]) => checkSound(value, ['settings', 'actionSounds', event]));
   room.entities.forEach((entity, index) => {
     Object.entries(entity.soundCues ?? {}).forEach(([event, value]) => checkSound(value, ['entities', index, 'soundCues', event]));
+    Object.entries(entity.soundEvents ?? {}).forEach(([event, value]) => { if (value) checkSound(value, ['entities', index, 'soundEvents', event]); });
   });
   if (audioCost(room).kib > MAX_AUDIO_SETTINGS_KIB) {
     context.addIssue({ code: 'custom', path: ['settings', 'audio'], message: `Les réglages audio du niveau sont limités à ${MAX_AUDIO_SETTINGS_KIB} Kio.` });

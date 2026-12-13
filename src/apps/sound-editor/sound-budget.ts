@@ -73,7 +73,7 @@ export function soundBudget(room: Room): SoundBudget {
   }));
   const sources = room.entities.filter(entity => cuesOf(entity).length > 0);
   // Repeated ambiences, and every object with a background noise (SO-U6), mechanism or not (A1).
-  const continuous = [...new Set([...sources.filter(entity => soundKindOf(room, entity) === 'continuous'), ...room.entities.filter(entity => entity.soundLoop)])];
+  const continuous = [...new Set([...sources.filter(entity => soundKindOf(room, entity) === 'continuous'), ...room.entities.filter(entity => entity.soundLoop || (entity.mechanism && entity.soundEvents?.run))])];
   const speakers = sources.filter(entity => entity.mechanism?.type === 'speaker');
   const replaced = sources.filter(entity => entity.mechanism?.type !== 'speaker' && entity.soundCues !== undefined);
   const cost = audioCost(room);
@@ -82,7 +82,7 @@ export function soundBudget(room: Room): SoundBudget {
 
   // Worst moment: every continuous sound at once, plus the richest sound a gesture can start.
   // A loop holds its noise, and its hum when it has one; the player plays the profile's cap at most.
-  const loopVoices = (entity: Entity) => entity.soundLoop ? (LOOP_RECIPES[entity.soundLoop.kind].hum ? 2 : 1) : 0;
+  const loopVoices = (entity: Entity) => entity.soundEvents?.run && entity.mechanism ? 1 : entity.soundLoop ? (LOOP_RECIPES[entity.soundLoop.kind].hum ? 2 : 1) : 0;
   const held = continuous.reduce((sum, entity) => sum + heaviest(entity) + loopVoices(entity), 0);
   let richest = { layers: 0, name: '' };
   for (const entity of sources) {

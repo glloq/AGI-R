@@ -24,6 +24,19 @@ import { board, content, demoRoom, say } from '../demos/demo-kit';
  * subtitle too, the visual fallback of docs/03) open the exit terminal.
  */
 const HEIGHT = 3;
+
+/**
+ * The machine sounds of the bench (A5), as the atelier's « Son de machine » makes them with its
+ * default controls (convoyeur, vérin pneumatique): three ZzFX phases per family, in the bank.
+ */
+const recipe = { pitch: 1, gain: 1 };
+const MACHINE_SOUNDS: NonNullable<NonNullable<Room['settings']>['soundLibrary']> = {
+  'son-convoyeur-depart': { label: 'Convoyeur · Démarrage', base: 'door-open', recipe, zzfx: [0.5, 0, 44.65, 0.02, 0.3, null, 3, null, null, null, 44.65, 0.2, null, 0.42, null, null, null, null, null, null, -1200] },
+  'son-convoyeur-marche': { label: 'Convoyeur · Marche', base: 'lift', recipe, zzfx: [0.45, 0, 89.73, null, 1.048, 0, 3, null, null, null, null, null, 0.09524, 0.45, null, null, null, null, null, 0.32, -1160] },
+  'son-convoyeur-arret': { label: 'Convoyeur · Arrêt', base: 'door-close', recipe, zzfx: [0.45, 0, 89.3, 0.005, 0.05, 0.4, 3, null, -0.5, null, null, null, null, 0.42, null, null, null, null, null, null, -1100] },
+  'son-verin-depart': { label: 'Vérin · Démarrage', base: 'door-open', recipe, zzfx: [0.7, 0, 900, 0.002, 0.09, 0.15, 4, null, null, null, null, null, null, 0.4, null, null, null, 0.5, 0.02, null, 1800] },
+  'son-verin-arret': { label: 'Vérin · Arrêt', base: 'door-close', recipe, zzfx: [0.8, 0, 130, 0.001, 0.01, 0.12, 1, null, null, null, -40, 0.02, null, 0.4, null, null, null, 0.3, 0.03] },
+};
 const WALL = 0.15;
 
 type Rect = [number, number, number, number];
@@ -77,6 +90,7 @@ export function acousticLabRoom(): Room {
     spawn: [8, 0, 9.5],
     settings: {
       capabilities: { lamp: 'start', jump: 'off', camera: 'off', projector: 'off', gripper: 'off' },
+      soundLibrary: MACHINE_SOUNDS,
       loading: { title: 'Acoustic Lab', mode: 'mix', transmissions: [{ id: 'acoustic-1', text: 'Z Industries : banc acoustique. Écoutez l’alarme de la salle de contrôle.' }] },
     },
     entities: structure => {
@@ -87,6 +101,7 @@ export function acousticLabRoom(): Room {
         const z = 1.6 + Math.floor(index / 5) * 1.6;
         put('conveyor', `convoyeur-${index + 1}`, `Convoyeur ${index + 1}`, [x, z], {
           soundReach: 6, soundLoop: { kind: 'machine', gain: 0.35 },
+          soundEvents: { start: 'son-convoyeur-depart', run: 'son-convoyeur-marche', stop: 'son-convoyeur-arret' },
         });
       }
       // 10 motors in the machine room, 5 pistons beside them.
@@ -94,7 +109,7 @@ export function acousticLabRoom(): Room {
         add(soundPoint(`moteur-${index + 1}`, `Moteur ${index + 1}`, [17 + (index % 5) * 2, 0.6, 1.2 + Math.floor(index / 5) * 2.2], index % 3 ? 'machine' : 'bourdon', 7, 0.6));
       }
       for (let index = 0; index < ACOUSTIC_LAB_COUNTS.pistons; index++) {
-        put('slider', `verin-${index + 1}`, `Vérin ${index + 1}`, [17 + index * 2, 6.4], { soundReach: 8 });
+        put('slider', `verin-${index + 1}`, `Vérin ${index + 1}`, [17 + index * 2, 6.4], { soundReach: 8, soundEvents: { start: 'son-verin-depart', stop: 'son-verin-arret' } });
       }
       // 10 fans: six on the storey of ventilation, two in the corridor, two in the control room.
       const fans: [number, number, number][] = [

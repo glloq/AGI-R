@@ -2301,6 +2301,11 @@ export class World {
     return [...said.reverse(), ...this.speakers.current];
   }
 
+  /** Speed of a conveyor belt now, in m/s (0 when stopped; the sound of its motor follows it, A5). */
+  beltSpeed(id: string) {
+    return this.conveyors.speed(id);
+  }
+
   /** Distance run by a conveyor belt, in metres (the view scrolls its texture by it). */
   beltTravel(id: string) {
     return this.conveyors.travel(id);

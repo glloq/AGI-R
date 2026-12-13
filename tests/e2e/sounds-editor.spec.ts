@@ -329,7 +329,7 @@ test('Sons : l’inspecteur range les sons par usage, une portée par objet, la 
   // The door of the red room: its name as the title, one block per usage (when the sound plays).
   await dock.locator('.sound-pins button[data-sound-source="plan-door-porte-rouge"]').click();
   await expect(right.getByRole('heading', { level: 2 })).toHaveText('Porte industrielle · Accueil / Salle rouge');
-  await expect(right.getByRole('heading', { level: 3 })).toHaveText(['Sons de la source', 'Bruit de fond', 'Volume et portée']);
+  await expect(right.getByRole('heading', { level: 3 })).toHaveText(['Sons de la source', 'Bruit de fond', 'Son de machine', 'Volume et portée']);
   const usages = right.locator('.sound-usage');
   await expect(usages).toHaveCount(2);
   const opening = right.getByLabel('À l’ouverture');

@@ -14,6 +14,7 @@ import { roomOwners, sourceGroups } from './source-tree';
 import { groundReach, storeyReach } from './storey-reach';
 import { synthControls } from './synth-controls';
 import { zzfxDesigner } from './zzfx-designer';
+import { openMachineSounds } from './machine-sounds';
 import { componentKind } from '../../content/sound-bank';
 import { openSoundImport, soundFileInput } from './audio-import/import-dialog';
 import { LICENSE_LABELS } from './audio-import/sources';
@@ -1165,6 +1166,18 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
         }), 'loop-play');
         tryLoop.disabled = !active.soundLoop;
         inspector.append(el('h3', {}, 'Bruit de fond'), el('div', { className: 'sound-field-row' }, field('En boucle', loop), tryLoop));
+        // The three phases of a machine (audio v2, A5): made from an industrial component.
+        if (active.mechanism && active.mechanism.type !== 'speaker') {
+          const phases = Object.keys(active.soundEvents ?? {}).length;
+          const machine = keyed(glyphButton(phases ? 'Modifier le son de machine' : 'Créer un son de machine', 'sliders', () => {
+            openMachineSounds({ dialog: recipe, room: () => editor.document, commit: next => editor.commit(next), level: () => level.valueAsNumber / 100 },
+              active, id => editZzfx(id));
+          }), 'machine');
+          inspector.append(el('h3', {}, 'Son de machine'), el('div', { className: 'sound-field-row' }, machine),
+            el('p', { className: 'sound-source-type' }, phases
+              ? `${phases} phase${phases > 1 ? 's' : ''} : démarrage à la mise en marche, marche en boucle, arrêt.`
+              : 'Démarrage, marche en boucle et arrêt, faits à partir d’un moteur, d’un vérin, d’un convoyeur…'));
+        }
         inspector.append(el('h3', {}, 'Volume et portée'),
           el('div', { className: 'sound-field-row' }, field('Volume en jeu', volume), volumeReadout),
           el('div', { className: 'sound-field-row' }, field('Portée (m)', reach), onPlan),

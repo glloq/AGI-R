@@ -337,9 +337,19 @@ export function startSession(
   const audioBarriers = soundBarriers(world.room.entities);
   const openForAudio = (door: Entity) => world.active(door.id);
   // The continuous sounds of the objects (SO-U6), followed a few times a second.
-  const loopSources = world.room.entities.filter(entity => entity.soundLoop);
+  // A machine's « run » phase (A5) is one too, heard while the machine runs.
+  const loopSources = world.room.entities.filter(entity => entity.soundLoop || (entity.mechanism && entity.soundEvents?.run));
   // One level per source, kept from one update to the next (A1: no allocation per update).
-  const loopLevels = loopSources.map(entity => ({ id: entity.id, kind: entity.soundLoop!.kind, gain: 0, muffled: false, priority: loopPriority(entity) }));
+  const loopLevels = loopSources.map(entity => ({ id: entity.id, kind: entity.soundLoop?.kind ?? 'machine', gain: 0, muffled: false, priority: loopPriority(entity), sound: entity.soundEvents?.run, rate: 1 }));
+  // Conveyors with phases (A5): their start and stop follow their speed, not a signal.
+  const belts = world.room.entities.filter(entity => entity.mechanism?.type === 'conveyor' && entity.soundEvents);
+  const beltRunning = new Map(belts.map(entity => [entity.id, false]));
+  const machinePhase = (entity: Entity, running: boolean) => {
+    const sound = running ? entity.soundEvents?.start : entity.soundEvents?.stop;
+    if (!sound || options.editable || options.autopilot) return;
+    const { gain, muffled } = soundPath(entity, world.player, audioBarriers, openForAudio);
+    if (gain > 0 && sounds.play(sound, undefined, gain, undefined, muffled, { source: entity.id, ...(entity.soundClue ? { priority: 0 } : {}) })) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
+  };
   let loopsAt = -Infinity;
   const entityById = new Map(world.room.entities.map(item => [item.id, item]));
   // R-01's moods (docs/36): played only where a player watches the robot in third person; never
@@ -428,7 +438,10 @@ export function startSession(
     browserEvent('signal', entity, value);
     const changed = entityById.get(entity);
     const cue = cueForSignal(changed, value);
-    const assigned = cue && resolveCue(cue, changed?.soundCues?.[cue]);
+    // A machine's start or stop (A5) plays instead of its usual cue; a conveyor's follow its speed.
+    const on = typeof value === 'number' ? value !== 0 : value;
+    const phase = changed?.mechanism?.type !== 'conveyor' ? (on ? changed?.soundEvents?.start : changed?.soundEvents?.stop) : undefined;
+    const assigned = phase ?? (cue && resolveCue(cue, changed?.soundCues?.[cue]));
     const mechanism = changed?.mechanism;
     const type = mechanism?.type;
     const speaking = mechanism?.type === 'speaker' && value === true;
@@ -1349,15 +1362,24 @@ export function startSession(
     const rolling = running && world.body.mode !== 'humanoid' ? world.groundEntity : undefined;
     sounds.roll(rolling ? rollOf(rolling.surface?.material) : undefined, Math.hypot(world.motion.forward, world.motion.lateral));
     expose('rolling', sounds.rollingKind ?? 'none');
-    if (loopSources.length && time - loopsAt > 200) {
+    if ((loopSources.length || belts.length) && time - loopsAt > 200) {
       loopsAt = time;
       const hearing = running && !options.editable && !options.autopilot;
       if (hearing) loopSources.forEach((entity, index) => {
         const { gain, muffled } = soundPath(entity, world.player, audioBarriers, openForAudio);
         const level = loopLevels[index]!;
-        level.gain = gain * (entity.soundLoop!.gain ?? 1);
+        const belt = entity.mechanism?.type === 'conveyor' ? Math.abs(world.beltSpeed(entity.id)) : -1;
+        // A machine's run phase sounds while it runs: a conveyor while its belt moves (its pitch
+        // following the speed), another mechanism while it is on.
+        const running = !level.sound || (belt >= 0 ? belt > 0.05 : world.active(entity.id));
+        level.gain = running ? gain * (entity.soundLoop?.gain ?? 1) : 0;
+        level.rate = belt > 0 && entity.mechanism?.type === 'conveyor' ? 0.6 + 0.4 * Math.min(1, belt / Math.max(0.1, Math.abs(entity.mechanism.speed))) : 1;
         level.muffled = muffled;
       });
+      if (hearing) for (const entity of belts) {
+        const running = Math.abs(world.beltSpeed(entity.id)) > 0.05;
+        if (running !== beltRunning.get(entity.id)) { beltRunning.set(entity.id, running); machinePhase(entity, running); }
+      }
       sounds.loops(hearing ? loopLevels : []);
       expose('soundLoops', Object.entries(sounds.loopGains).map(([id, gain]) => `${id}:${gain.toFixed(2)}`).join(' '));
     }

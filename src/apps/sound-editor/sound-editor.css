@@ -301,3 +301,12 @@
 .zzfx-param { display: grid; grid-template-columns: 11em 1fr 5em auto; gap: 6px; align-items: center; font-size: 12px; }
 .zzfx-param input[type='number'] { width: 5em; }
 .zzfx-lock { display: inline-flex; gap: 2px; align-items: center; cursor: pointer; }
+
+/* Son de machine (audio v2, A5) */
+.machine-form { display: grid; gap: 0.6rem; min-width: min(34rem, 90vw); }
+.machine-controls { display: grid; gap: 0.4rem; }
+.machine-range { display: grid; gap: 0.1rem; }
+.machine-ends { font-size: 0.75rem; opacity: 0.7; }
+.machine-phases { display: grid; gap: 0.4rem; }
+.machine-phase { display: grid; grid-template-columns: 9rem auto auto; align-items: center; gap: 0.5rem; }
+.machine-phase canvas { width: 220px; height: 48px; border-radius: 4px; }

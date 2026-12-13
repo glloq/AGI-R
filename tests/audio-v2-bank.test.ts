@@ -17,6 +17,16 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
+/** The bench without its machine sounds (A5): these tests write a bank of their own. */
+function bareLab() {
+  const room = acousticLabRoom();
+  return { ...room, settings: { ...room.settings, soundLibrary: undefined }, entities: room.entities.map(entity => {
+    const { soundEvents: _events, ...rest } = entity;
+    void _events;
+    return rest;
+  }) };
+}
+
 const BLIP = [1, 0.3, 880, 0, 0.05, 0.1, 1, 1, null, null, 200, 0.04];
 
 it('A3 : ZzFX déterministe par graine, longueur prévue, tampon réutilisé', () => {
@@ -114,7 +124,7 @@ it('A2 : le registre refuse une référence absente, un cycle, et suit les dépe
   expect(soundBankIssues(variants as never)).toEqual([]);
   const looped = { ...variants, 'son-relais': { ...variants['son-relais']!, parts: [{ ref: 'son-machine' as const }] } };
   expect(soundBankIssues(looped as never).some(issue => issue.message.includes('lui-même'))).toBe(true);
-  const room = acousticLabRoom();
+  const room = bareLab();
   const library = (extra: Record<string, unknown>) => ({ ...room, settings: { ...room.settings, soundLibrary: {
     'son-a': { label: 'A', base: 'click', recipe: { pitch: 1, gain: 1 }, zzfx: [1, null, 440], seed: 3 }, ...extra } } });
   expect(() => roomSchema.parse(library({}))).not.toThrow();
@@ -123,7 +133,7 @@ it('A2 : le registre refuse une référence absente, un cycle, et suit les dépe
 
 it('A2 : l’export pour le jeu garde les composants d’un son composé affecté', async () => {
   const { soundsForPlay } = await import('../src/content/sound-export');
-  const room = acousticLabRoom();
+  const room = bareLab();
   const recipe = { pitch: 1, gain: 1 };
   const parsed = roomSchema.parse({ ...room, settings: { ...room.settings,
     soundLibrary: {
@@ -141,7 +151,7 @@ it('A2 : l’export pour le jeu garde les composants d’un son composé affect�
 
 it('A4 : fichiers importés : référence vérifiée, l’export garde ceux qui sonnent, sans nom ni étiquettes, crédit si la licence l’exige', async () => {
   const { soundsForPlay } = await import('../src/content/sound-export');
-  const room = acousticLabRoom();
+  const room = bareLab();
   const recipe = { pitch: 1, gain: 1 };
   const file = (license: string) => ({ label: 'Vérin', mime: 'audio/ogg', data: 'T2dnUw==', seconds: 0.4, rate: 16000, tags: ['pneumatique'], original: 'a'.repeat(64), credit: { license, author: 'Kenney', url: 'https://kenney.nl' } });
   const parsed = roomSchema.parse({ ...room, settings: { ...room.settings,

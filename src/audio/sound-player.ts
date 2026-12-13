@@ -120,6 +120,14 @@ interface LoopVoice {
   readonly sources: readonly AudioScheduledSourceNode[];
   readonly out: GainNode;
   muffled: boolean;
+  /** The bank sound it loops (A5: a machine's « run » phase), when it plays one. */
+  readonly sound?: VariantId;
+  /** That sound's source, whose rate follows the machine (a conveyor's speed). */
+  readonly sample?: AudioBufferSourceNode;
+  /** Lets the cached samples go once it stops. */
+  readonly letGo?: () => void;
+  /** Its sound's own loudness (the variant's recipe). */
+  readonly level: number;
   /** Fading out (no longer heard): when its sources stop. */
   fadingUntil?: number;
 }
@@ -131,6 +139,13 @@ interface LoopVoice {
 export interface LoopLevel {
   readonly id: string; readonly kind: SoundLoopKind; readonly gain: number; readonly muffled: boolean;
   readonly priority?: SoundPriority;
+  /**
+   * A sound of the bank looped instead of the kind's noise (A5: a machine's « run » phase, ZzFX or
+   * imported); the kind's noise stands in while its samples are not made yet.
+   */
+  readonly sound?: VariantId;
+  /** Playback rate of that sound (a conveyor's pitch follows its speed), 1 by default. */
+  readonly rate?: number;
 }
 
 /** A loop no longer heard fades out over this long before its sources stop (s). */
@@ -754,22 +769,24 @@ export class SoundPlayer {
     }
     for (const level of heard) {
       let voice = this.loopVoices.get(level.id);
-      if (voice && voice.kind !== level.kind) {
+      const sample = level.sound ? this.loopSample(context, level.sound) : undefined;
+      if (voice && (voice.kind !== level.kind || voice.sound !== (sample && level.sound))) {
         this.loopVoices.delete(level.id);
         this.cutLoop(voice);
         voice = undefined;
       }
       if (!voice) {
         this.loopRoom(now);
-        voice = this.loopVoice(context, level.kind, level.muffled);
+        voice = sample ? this.sampleLoop(context, level.kind, level.sound!, sample, level.muffled) : this.loopVoice(context, level.kind, level.muffled);
         this.loopVoices.set(level.id, voice);
       }
+      if (voice.sample) voice.sample.playbackRate.setTargetAtTime(level.rate ?? 1, now, 0.12);
       if (voice.muffled !== level.muffled) {
         voice.out.disconnect();
         voice.out.connect(this.out(context, level.muffled));
         voice.muffled = level.muffled;
       }
-      voice.out.gain.setTargetAtTime(LOOP_RECIPES[level.kind].gain * level.gain, now, 0.12);
+      voice.out.gain.setTargetAtTime(voice.level * level.gain, now, 0.12);
     }
   }
 
@@ -799,6 +816,7 @@ export class SoundPlayer {
   private cutLoop(voice: LoopVoice) {
     for (const source of voice.sources) { try { source.stop(); } catch { /* already stopped */ } }
     for (const node of voice.nodes) node.disconnect();
+    voice.letGo?.();
   }
 
   /** A fade that ended: its nodes unhooked, out of the fading list. */
@@ -808,6 +826,37 @@ export class SoundPlayer {
     this.fading.splice(index, 1);
     voice.sources[0]!.onended = null;
     for (const node of voice.nodes) node.disconnect();
+    voice.letGo?.();
+  }
+
+  /**
+   * The samples of a bank sound to loop (A5): a ZzFX sound or an imported file, made or decoded
+   * once in the cache; none for a composite or a synthesised cue (they don't loop), nor while its
+   * samples are not ready (the kind's noise stands in, the sound comes in at a later update).
+   */
+  private loopSample(context: AudioContext, id: VariantId): AudioBuffer | undefined {
+    const variant = this.variants?.[id];
+    if (variant?.zzfx) return this.zzfxBuffer(context, zzfxKey(variant), variant, 'room');
+    if (!variant?.sample) return undefined;
+    const buffer = this.cache.get(`sample:${variant.sample}`);
+    if (!buffer) void this.decode(variant.sample, 'room');
+    return buffer;
+  }
+
+  /** A loop of a bank sound: looped samples → loudness → output; its samples held while it sounds. */
+  private sampleLoop(context: AudioContext, kind: SoundLoopKind, sound: VariantId, buffer: AudioBuffer, muffled: boolean): LoopVoice {
+    const variant = this.variants![sound]!;
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    // ZzFX opens every sound on a 9-sample ramp: the loop goes back past it, not through it.
+    if (variant.zzfx && buffer.length > 20) { source.loopStart = 10 / buffer.sampleRate; source.loopEnd = buffer.duration; }
+    const out = context.createGain();
+    out.gain.value = 0;
+    source.connect(out).connect(this.out(context, muffled));
+    source.start();
+    const key = variant.zzfx ? zzfxKey(variant) : `sample:${variant.sample}`;
+    return { kind, nodes: [source, out], sources: [source], out, muffled, sound, sample: source, letGo: this.cache.hold(key), level: variant.recipe.gain ?? 1 };
   }
 
   private loopVoice(context: AudioContext, kind: SoundLoopKind, muffled: boolean): LoopVoice {
@@ -842,7 +891,7 @@ export class SoundPlayer {
       nodes.push(hum, level);
     }
     for (const source of sources) source.start();
-    return { kind, nodes, sources, out, muffled };
+    return { kind, nodes, sources, out, muffled, level: recipe.gain };
   }
 
   private stopLoops() {
