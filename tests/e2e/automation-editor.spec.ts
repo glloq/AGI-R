@@ -24,6 +24,7 @@ type Ports = Record<string, { out?: [number, number]; in: Record<string, [number
 
 test('atelier « Automatiser » : graphe du câblage, règle en phrase, bloc, fil tiré et coupé, valeurs en direct', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => { if (!localStorage.getItem('agi-r.automation-editor.v1')) localStorage.setItem('agi-r.automation-editor.v1', JSON.stringify({ wide: true })); });
   await openTestRoom(page, fixtureRoom('salles/lampe'), { start: 'sandbox' });
   const view = page.locator('canvas[data-robot-model]');
   await expect(view).toHaveAttribute('data-robot-position', /,/);
@@ -247,6 +248,8 @@ test('atelier « Automatiser » : une scène câblée s’ouvre en énigmes, à 
 /** Opens the atelier on a scene of the Lab, in the editor. */
 async function openAtelier(page: Page, scene: string) {
   await page.setViewportSize({ width: 1440, height: 900 });
+  // The graph is worked on with the panel widened under the settings (q. 580: three columns by default).
+  await page.addInitScript(() => { if (!localStorage.getItem('agi-r.automation-editor.v1')) localStorage.setItem('agi-r.automation-editor.v1', JSON.stringify({ wide: true })); });
   await openTestRoom(page, fixtureRoom(`salles/${scene}`), { start: 'sandbox' });
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await switchMode(page);
@@ -1837,4 +1840,24 @@ test('suite d’actions (A13) : « alors une suite d’actions… » écrit une 
   await expect(graph).toHaveAttribute('data-nodes', String(nodes));
   await expect(page.locator('[data-auto-count]')).toHaveText(count);
   expect((await exported()).animations.clips.map(item => item.id)).toEqual(['sas', 'clignotant']);
+});
+
+test('atelier « Automatiser » en trois colonnes : réglages sur toute la hauteur, panneau élargi à la demande (q. 580)', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.addInitScript(() => localStorage.setItem('agi-r.automation-editor.v1', JSON.stringify({ wide: false })));
+  await openTestRoom(page, fixtureRoom('salles/lampe'), { start: 'sandbox' });
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await switchMode(page);
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Automatiser' }).click();
+  await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
+  const box = async (selector: string) => (await page.locator(selector).first().boundingBox())!;
+  let [left, side, dock] = [await box('.studio-left'), await box('.studio-right'), await box('[data-auto-dock]')];
+  expect(Math.abs(side.height - left.height)).toBeLessThanOrEqual(2);
+  expect(dock.x + dock.width).toBeLessThanOrEqual(side.x);
+  await page.locator('button[data-auto-wide]').click();
+  await expect(page.locator('button[data-auto-wide]')).toHaveAttribute('aria-pressed', 'true');
+  [left, side, dock] = [await box('.studio-left'), await box('.studio-right'), await box('[data-auto-dock]')];
+  expect(Math.abs(dock.x + dock.width - (side.x + side.width))).toBeLessThanOrEqual(2);
+  expect(side.y + side.height).toBeLessThanOrEqual(dock.y);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('agi-r.automation-editor.v1') ?? '{}').wide)).toBe(true);
 });

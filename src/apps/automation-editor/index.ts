@@ -46,8 +46,10 @@ export type AutomationEditor = ReturnType<typeof mountAutomationEditor>;
 /** `view`: « Réactions » (docs/45) or « Câblage avancé » (the graph); absent until the author chose one. */
 type View = 'reactions' | 'wiring';
 /** `share`: the panel's part of the height for the graph; `rxShare` for « Réactions », where the card needs more. */
-interface Prefs { share: number; rxShare: number; collapsed: boolean; fit: boolean; all: boolean; big: boolean; zoom: number; view?: View; left?: 'logic' | 'tree' }
+interface Prefs { share: number; rxShare: number; collapsed: boolean; wide: boolean; fit: boolean; all: boolean; big: boolean; zoom: number; view?: View; left?: 'logic' | 'tree' }
 const PREFS_KEY = 'agi-r.automation-editor.v1';
+/** Narrower than this, the dock takes the width under the settings whatever the choice (q. 580). */
+const WIDE_BELOW = 1280;
 const SHARE = { min: 0.3, max: 0.78, fallback: 0.58, reactions: 0.66 } as const;
 const VIEW_MIN = 200;
 /** « Graphe en grand »: the 3D view is a thumbnail, and the graph keeps most of the height while the level plays. */
@@ -62,6 +64,7 @@ const markup = `
       <button type="button" role="tab" data-auto-view="wiring" aria-selected="false" title="Câblage avancé : le circuit des signaux en graphe (fils, blocs logiques, règles en phrase)">Câblage avancé</button>
     </span>
     <span class="auto-spring"></span>
+    <button type="button" class="has-icon" data-auto-wide aria-pressed="false" aria-label="Élargir le panneau" title="Élargir : le panneau passe aussi sous les réglages (les réglages raccourcissent). Sinon, trois colonnes : liste, travail, réglages sur toute la hauteur">${icon('panelRight')}</button>
     <button type="button" class="has-icon" data-auto-big aria-pressed="false" aria-label="Atelier en grand" title="Atelier en grand : la vue 3D devient une vignette, et le panneau garde la hauteur pendant le test">${icon('scale')}</button>
     <button type="button" class="has-icon" data-auto-collapse aria-pressed="false" aria-label="Replier le panneau" title="Replier ou déplier le panneau">${icon('down')}</button>
   </div>
@@ -95,7 +98,7 @@ const markup = `
     <span class="auto-count" data-auto-count title="Une salle contient au plus ${ROOM_LIMITS.entities} objets et ${ROOM_LIMITS.links} fils, blocs en coulisses compris"></span></p>`;
 
 function loadPrefs(): Prefs {
-  const prefs: Prefs = { share: SHARE.fallback, rxShare: SHARE.reactions, collapsed: false, fit: false, all: false, big: false, zoom: 1 };
+  const prefs: Prefs = { share: SHARE.fallback, rxShare: SHARE.reactions, collapsed: false, wide: false, fit: false, all: false, big: false, zoom: 1 };
   try {
     const stored = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<Prefs>;
     if (typeof stored.share === 'number') prefs.share = Math.max(SHARE.min, Math.min(SHARE.max, stored.share));
@@ -104,6 +107,7 @@ function loadPrefs(): Prefs {
     prefs.fit = stored.fit === true;
     prefs.all = stored.all === true;
     prefs.big = stored.big === true;
+    prefs.wide = stored.wide === true;
     if (typeof stored.zoom === 'number' && Number.isFinite(stored.zoom)) prefs.zoom = Math.max(ZOOM.min, Math.min(ZOOM.max, stored.zoom));
     if (stored.view === 'reactions' || stored.view === 'wiring') prefs.view = stored.view;
     if (stored.left === 'logic' || stored.left === 'tree') prefs.left = stored.left;
@@ -947,6 +951,15 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     shell.style.setProperty('--auto-all', `${available}px`);
     dock.dataset.collapsed = String(dockFolded());
     shell.toggleAttribute('data-auto-large', prefs.big && !dockFolded());
+    // Three columns (NL-4, q. 580): the settings keep the whole height, unless the panel is widened
+    // (or the atelier is in large, whose graph takes the whole width).
+    // Under 1280 px the middle column is too narrow for the graph and the card: the panel keeps the width.
+    const forced = prefs.big || window.innerWidth < WIDE_BELOW;
+    shell.toggleAttribute('data-auto-wide', prefs.wide || forced);
+    const wide = q<HTMLButtonElement>('[data-auto-wide]');
+    wide.setAttribute('aria-pressed', String(prefs.wide || forced));
+    wide.disabled = forced;
+    wide.setAttribute('aria-label', prefs.wide ? 'Rétrécir le panneau' : 'Élargir le panneau');
     const collapse = q<HTMLButtonElement>('[data-auto-collapse]');
     collapse.innerHTML = icon(dockFolded() ? 'up' : 'down');
     collapse.setAttribute('aria-pressed', String(dockFolded()));
@@ -958,6 +971,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     if (editor.editing) { prefs.collapsed = !prefs.collapsed; savePrefs(); } else testOpen = !testOpen;
     applyLayout();
   };
+  q<HTMLButtonElement>('[data-auto-wide]').onclick = () => { prefs.wide = !prefs.wide; savePrefs(); applyLayout(); };
   const bigButton = q<HTMLButtonElement>('[data-auto-big]');
   bigButton.setAttribute('aria-pressed', String(prefs.big));
   bigButton.onclick = () => { prefs.big = !prefs.big; savePrefs(); bigButton.setAttribute('aria-pressed', String(prefs.big)); applyLayout(); };
@@ -1200,6 +1214,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     dock.hidden = true;
     delete shell.dataset.automate;
     shell.removeAttribute('data-auto-large');
+    shell.removeAttribute('data-auto-wide');
     closeWhy();
     stackPanel.close();
     for (const name of ['--auto-dock', '--auto-view', '--auto-all']) shell.style.removeProperty(name);
