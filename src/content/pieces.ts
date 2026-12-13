@@ -223,9 +223,9 @@ function freeId(room: Pick<Room, 'entities'>, prefix: string) {
  * A new entity for a palette entry (`kind` or `kit:<asset>`), centred at (x, z) on the floor or
  * at its usual height. The caller validates the room it is added to.
  */
-/** Card of the platform for a person (lot PF-1): 3 × 2 m at 1,5 m, on legs, railing at 1 m. */
+/** Card of the platform for a person (lot PF-1, greg answer 724): 3 × 2 m at 0,9 m, on legs, railing at 1 m. */
 export const HUMAN_PLATFORM = 'form:platform:human';
-export const HUMAN_PLATFORM_PARAMS = { scale: 1, w: 3, d: 2, h: 1.5, mount: 2, edge: 1, style: 4 } as const;
+export const HUMAN_PLATFORM_PARAMS = { scale: 1, w: 3, d: 2, h: 0.9, mount: 2, edge: 1, style: 4 } as const;
 
 function humanPlatform(entity: Entity, room: Pick<Room, 'entities'>): Entity {
   let made = entity;

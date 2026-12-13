@@ -256,6 +256,8 @@ const mechanisms = z.discriminatedUnion('type', [
      * once it went through it (the last one it went through); none yet, the last safe place.
      */
     checkpoint: z.optional(z.literal(true)),
+    /** Lot PF-2b (greg answer 728): this pit's own fall time, in place of the level's `fallHold`. */
+    hold: z.optional(num(0, 3)),
   }),
   /**
    * Workshop capsule of R-01 (v74, ADR 0148, docs/66, content/capsule.ts): the crate R-01 starts

@@ -75,9 +75,9 @@ describe('plateformes réglables (lot PF-1, docs/92)', () => {
     const human = createPiece({ entities: [] }, HUMAN_PLATFORM, 0, 0);
     expect(human.label).toBe('Plateforme humaine');
     expect(platformChoice(human.form!.params)).toMatchObject({ scale: 'human', mount: 'legs', edge: 'rail' });
-    expect(deckTop(human)).toBeCloseTo(1.5, 3);
+    expect(deckTop(human)).toBeCloseTo(0.9, 3);
     // Railing 1 m over the deck.
-    expect(human.position[1] + human.size[1] / 2).toBeCloseTo(2.5, 2);
+    expect(human.position[1] + human.size[1] / 2).toBeCloseTo(1.9, 2);
     expect(roomSchema.safeParse({ ...shell(), entities: [...shell().entities, human] }).success).toBe(true);
   });
 });

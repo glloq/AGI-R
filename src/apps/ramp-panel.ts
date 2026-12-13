@@ -177,3 +177,40 @@ export function beltSection(entity: Entity, update: Update, room: Room | undefin
   section.append(reverse);
   return section;
 }
+
+/**
+ * « Trou noir » (lot PF-2b, greg answer 728): how long R-01 is seen falling into this pit, the
+ * level's time (Robot › En cas de chute) unless this pit has its own.
+ */
+export function pitSection(entity: Entity, update: Update, room?: Room): HTMLElement {
+  const section = el('section', { className: 'form-settings platform-settings pit-settings' }, el('h3', {}, 'Trou noir'));
+  section.dataset.formSettings = 'pit';
+  const zone = entity.mechanism as { type: 'zone'; hold?: number };
+  const level = room?.settings?.fallHold ?? 0.8;
+  const own = zone.hold;
+  const seconds = (value: number) => `${String(Math.round(value * 10) / 10).replace('.', ',')} s`;
+  const write = (hold: number | undefined) => {
+    let made: Entity | undefined;
+    update(entity.id, item => {
+      const { hold: _old, ...rest } = item.mechanism as { type: 'zone'; hold?: number };
+      void _old;
+      return (made = { ...item, mechanism: { ...rest, ...(hold === undefined ? {} : { hold }) } } as Entity);
+    });
+    if (made) section.replaceWith(pitSection(made, update, room));
+  };
+  section.append(choices('Chute vue', 'hold', [
+    choice(`Du niveau (${seconds(level)})`, '', own === undefined, () => write(undefined), { pitHold: 'level' }),
+    choice('Propre à ce trou', '', own !== undefined, () => write(own ?? level), { pitHold: 'own' }),
+  ]));
+  if (own !== undefined) {
+    const range = el('input', { type: 'range', min: '0', max: '3', step: '0.1', value: String(own) });
+    range.setAttribute('aria-label', 'Durée de la chute dans ce trou');
+    range.dataset.pitHoldSeconds = '';
+    const shown = el('output', {}, seconds(own));
+    range.oninput = () => { shown.textContent = seconds(range.valueAsNumber); };
+    range.onchange = () => write(range.valueAsNumber);
+    section.append(el('label', { className: 'settings-slider form-param' }, 'Durée', range, shown));
+  }
+  section.append(el('p', { className: 'hint' }, 'R-01 tombe sous le noir, la caméra reste au-dessus, puis il repart (0 : aussitôt).'));
+  return section;
+}

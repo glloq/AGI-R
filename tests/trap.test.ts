@@ -138,6 +138,13 @@ describe('pièges (lot P-3)', () => {
     expect(slow.falls).toBe(0);
     run(slow, 0.6);
     expect(slow.falls).toBe(1);
+    // A pit with its own time (answer 728) wins over the level's.
+    const ownPit = { ...pit, mechanism: { ...(pit.mechanism as object), hold: 0 } } as Entity;
+    const own = new World(room([ownPit], [-1.5, 0, 0], { fallHold: 2 }));
+    run(own, 1.2);
+    put(own, 1, 0, 1);
+    run(own, 0.1);
+    expect(own.falls).toBe(1);
   });
 
   it('chute en mode « déconnexion » : R-01 repart du départ du niveau', () => {

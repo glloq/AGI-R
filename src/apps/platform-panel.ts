@@ -46,7 +46,7 @@ const hex = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
 
 /** Heights for a person's platform (lot PF-1): a step up to a floor above. */
 const HUMAN_HEIGHTS = [
-  { value: 1, label: '1 m', title: 'Quai, estrade haute' },
+  { value: 0.9, label: '0,9 m', title: 'Quai, estrade haute (hauteur par défaut)' },
   { value: 1.5, label: '1,5 m', title: 'Mezzanine basse' },
   { value: 2.2, label: '2,2 m', title: 'Passerelle : on passe dessous' },
   { value: 3, label: '3 m', title: 'Un étage' },

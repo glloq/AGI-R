@@ -322,7 +322,7 @@ export class World {
    * R-01 falling into a pit (lot PF-2, docs/92): where it went in (the camera stays over it), the
    * floor of the hole and how long it has been falling. Nothing else moves it meanwhile.
    */
-  sinking?: { readonly at: Position; readonly floor: number; time: number };
+  sinking?: { readonly at: Position; readonly floor: number; readonly hold: number; time: number };
   /** Falls into a pit that sent R-01 back to its safe place. */
   falls = 0;
   private readonly facingSensors: Entity[];
@@ -2115,10 +2115,12 @@ export class World {
    * below the black plane (the floor hides it), the camera kept over the hole, `fallHold` seconds
    * (0.8 by default), then the level's rule sends it on. 0: at once, as before.
    */
-  private fallIn() {
-    const hold = this.room.settings?.fallHold ?? FALL_HOLD;
+  private fallIn(pit: Entity) {
+    // The pit's own time (answer 728) first, else the level's.
+    const own = pit.mechanism?.type === 'zone' ? pit.mechanism.hold : undefined;
+    const hold = own ?? this.room.settings?.fallHold ?? FALL_HOLD;
     if (hold <= 0) return this.fallen();
-    this.sinking = { at: [...this.player], floor: this.player[1], time: 0 };
+    this.sinking = { at: [...this.player], floor: this.player[1], hold, time: 0 };
     this.moving = false;
     this.traction.restore({ speed: 0, angularSpeed: 0 });
     this.changes++;
@@ -2132,7 +2134,7 @@ export class World {
     this.player[1] = sinking.floor - depth;
     this.moving = false;
     this.changes++;
-    if (sinking.time + 1e-9 < (this.room.settings?.fallHold ?? FALL_HOLD)) return;
+    if (sinking.time + 1e-9 < sinking.hold) return;
     this.sinking = undefined;
     this.fallen();
   }
@@ -3085,7 +3087,8 @@ export class World {
     if (this.teleports.length) this.teleport(startX, startZ);
     if (this.checkpoints.length) this.passCheckpoints();
     if (this.pits.length) {
-      if (this.pits.some(pit => this.inPit(pit))) this.fallIn();
+      const pit = this.pits.find(item => this.inPit(item));
+      if (pit) this.fallIn(pit);
       else this.keepSafe(seconds);
     }
     if (this.capsules.count) this.stepCapsules(seconds);

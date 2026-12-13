@@ -253,7 +253,7 @@ test('plateformes : glisser une image dans la vue, plateforme humaine sur pieds,
   await expect(sheet).toHaveAttribute('data-platform-scale', 'human');
   await expect(sheet.locator('h3')).toHaveText('Plateforme humaine');
   await expect(sheet.locator('[data-platform-mount="legs"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(sheet.locator('[data-platform-height="1.5"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(sheet.locator('[data-platform-height="0.9"]')).toHaveAttribute('aria-pressed', 'true');
   // Hung from the ceiling: rods up to it, their length shown.
   await sheet.locator('[data-platform-mount="ceiling"]').click();
   await expect(sheet.locator('[data-platform-mount="ceiling"]')).toHaveAttribute('aria-pressed', 'true');
