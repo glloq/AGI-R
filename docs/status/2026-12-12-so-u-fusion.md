@@ -5,8 +5,8 @@ fusion elle-même est faite par le fil qui tient le projet, quand c'est possible
 
 ## Quoi fusionner
 
-- Branche : `claude/happy-albattani-1ztx5p`, tête `b25af7c` au moment de cette note (plus le commit
-  de cette note).
+- Branche : `claude/happy-albattani-1ztx5p`. Code testé : `b25af7c` ; les commits suivants n'ajoutent
+  que cette note.
 - Elle **contient `main` à `c992358`** (PR #165, sélecteur de couleur), fusionné en local : tant que
   `main` ne bouge pas, la fusion est sans conflit. Si `main` a avancé, fusionner `main` dans la
   branche en local d'abord (`git merge origin/main`), comme le veut docs/80 ; la branche ne touche
@@ -89,7 +89,7 @@ Lancés en entier sur `b25af7c` :
 - `npm run game:package` : 4 tests réussis, rien de modifié.
 - `npm run build`, `npm run budget:game` : voir « Poids et coûts ».
 
-Suite navigateur complète : voir « Suite navigateur » ci-dessous.
+Suite navigateur complète : 468 tests réussis, voir « Suite navigateur » ci-dessous.
 
 ## Limites connues
 
@@ -101,10 +101,23 @@ Suite navigateur complète : voir « Suite navigateur » ci-dessous.
 
 ## Suite navigateur
 
-**Pas encore de résultat : ne pas fusionner avant que cette section soit remplie.** La suite
-complète (deux moitiés, un seul navigateur, réglages de la CI : `CI=1`, 2 reprises) tourne sur
-`b25af7c` au moment de ce commit ; elle dure environ deux heures et demie ici.
+Suite complète, une passe sur `b25af7c` (le commit suivant, `0a9e9b0`, n'ajoute que cette note), le
+13 décembre. Un seul navigateur, réglages de la CI (`CI=1`, 2 reprises), `--trace off`, en deux
+moitiés équilibrées lancées l'une après l'autre :
 
-Déjà passés sur l'état d'avant la fusion des trois derniers commits de `main`, de façon ciblée :
-`tests/e2e/sounds-editor.spec.ts`, `speaker.spec.ts`, `game-export.spec.ts`,
-`resource-monitor.spec.ts`, 15 tests sur 15.
+    node tools/e2e-shard.mjs 1/2   puis   CI=1 npx playwright test <ces tests> --trace off --reporter=list
+    node tools/e2e-shard.mjs 2/2   puis   la même commande
+
+| Moitié | Tests | Réussis | Échecs | Instables | Durée |
+|---|---:|---:|---:|---:|---:|
+| 1/2 | 238 | 238 | 0 | 1 | 55,2 min |
+| 2/2 | 230 | 230 | 0 | 0 | 49,4 min |
+| **Total** | **468** | **468** | **0** | **1** | 104,6 min |
+
+**Aucun échec.** Un test instable, réussi à la première reprise : `tests/e2e/hud-joueur.spec.ts:49`,
+« Game over : batterie à 0 %, écran noir « LOW BATTERY »… ». À la première tentative, l'indicateur
+`.player-lag` est resté caché pendant les 10 s d'attente. C'est un test de `main` sur l'interface du
+joueur, que cette branche ne modifie pas ; il dépend du temps réel, sur une machine sans carte
+graphique.
+
+`main` n'a pas bougé depuis `c992358` à la fin de la passe : **la branche est prête à être fusionnée.**
