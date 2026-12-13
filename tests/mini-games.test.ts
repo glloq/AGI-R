@@ -9,6 +9,11 @@ import { dodgeGame } from '../src/apps/mini-games/dodge';
 import { paddleGame } from '../src/apps/mini-games/paddle';
 import { snakeGame, steer } from '../src/apps/mini-games/snake';
 import { bricksGame } from '../src/apps/mini-games/bricks';
+import { check, wheelsGame } from '../src/apps/mini-games/wheels';
+import { carve, mazeGame, move } from '../src/apps/mini-games/maze';
+import { shooterGame } from '../src/apps/mini-games/shooter';
+import { press, rhythmGame } from '../src/apps/mini-games/rhythm';
+import { detectorGame, open } from '../src/apps/mini-games/detector';
 import { MINI_GAME_IDS, MINI_GAMES, inkOn, sizeWords, windowOf } from '../src/content/mini-games';
 import { arcadePrefabs } from '../src/content/puzzles';
 import { prefabLibrary as prefabs } from '../src/content/prefabs';
@@ -117,13 +122,13 @@ describe('mini-jeux d’arcade (MJ-2)', () => {
 
 describe('fenêtre et catalogue des mini-jeux (MJ-1)', () => {
   it('chaque jeu a sa fiche, sa carte « Mini-jeux » et son prefab', () => {
-    expect(MINI_GAME_IDS).toHaveLength(10);
+    expect(MINI_GAME_IDS).toHaveLength(15);
     for (const id of MINI_GAME_IDS) {
       expect(MINI_GAMES[id].label).toBeTruthy();
       expect(EQUIPMENT.minigame.models.map(model => model.value)).toContain(`prefab:puzzle-${id}`);
       expect(prefabs[`puzzle-${id}`]).toBeDefined();
     }
-    expect(Object.keys(arcadePrefabs)).toHaveLength(7);
+    expect(Object.keys(arcadePrefabs)).toHaveLength(12);
     expect(sizeWords('pipes', 4)).toBe('4 × 4');
     expect(sizeWords('paddle', 6)).toBe('Expert');
   });
@@ -140,5 +145,101 @@ describe('fenêtre et catalogue des mini-jeux (MJ-1)', () => {
     expect(windowOf({ size: 'full', accent: '#ff0000' })).toMatchObject({ frame: 'console', size: 'full', accent: '#ff0000' });
     expect(inkOn('#ffffff')).toBe('#11181c');
     expect(inkOn('#000000')).toBe('#e8eef1');
+  });
+});
+
+describe('mini-jeux MJ-3', () => {
+  it('Molettes : suivre les flèches trouve le code dans les essais, valider au hasard perd', () => {
+    for (let level = 0; level < 4; level++) {
+      const state = play(wheelsGame.init(level, 31));
+      const low = state.secret.map(() => 0), high = state.secret.map(() => 9);
+      // Halving each wheel by its arrow: four tries at most for a digit.
+      while (state.phase === 'play') {
+        state.digits = low.map((value, index) => Math.floor((value + high[index]!) / 2));
+        check(state);
+        state.hints.forEach((hint, index) => { if (hint! > 0) low[index] = state.digits[index]! + 1; else if (hint! < 0) high[index] = state.digits[index]! - 1; else low[index] = high[index] = state.digits[index]!; });
+      }
+      expect(state.phase).toBe('won');
+    }
+    const lost = play(wheelsGame.init(0, 31, { lives: 1 }));
+    lost.digits = lost.secret.map(digit => (digit + 1) % 10);
+    check(lost);
+    expect(lost.phase).toBe('lost');
+  });
+
+  it('Labyrinthe : le chemin existe jusqu’à la sortie, les murs arrêtent', () => {
+    for (let level = 0; level < 4; level++) {
+      const state = play(mazeGame.init(level, 77));
+      // Walk the maze by the right hand rule: a perfect maze always leads out.
+      const sides = [1, 2, 4, 8] as const;
+      let facing = 1;
+      for (let i = 0; i < 20000 && state.phase === 'play'; i++) {
+        for (const turn of [1, 0, 3, 2]) {
+          const side = sides[(facing + turn) % 4]!;
+          if (state.open[state.at]! & side) { facing = (facing + turn) % 4; move(state, side); break; }
+        }
+      }
+      expect(state.phase).toBe('won');
+    }
+    const maze = carve(8, 6, 1);
+    expect(maze.every(open => open > 0)).toBe(true);
+    const state = play(mazeGame.init(0, 1));
+    const closed = ([1, 2, 4, 8] as const).find(side => !(state.open[0]! & side))!;
+    move(state, closed);
+    expect(state.at).toBe(0);
+  });
+
+  it('Tir : toucher chaque drone gagne, les laisser passer perd ; le score se règle', () => {
+    const won = play(shooterGame.init(1, 4, { goal: 5 }));
+    run(shooterGame, won, state => input({ taps: state.drones.filter(d => d.x > 0 && d.x < 480).map(({ x, y }) => ({ x, y })) }), 60);
+    expect(won.phase).toBe('won');
+    expect(won.hits).toBe(5);
+    const lost = play(shooterGame.init(1, 4, { lives: 2 }));
+    run(shooterGame, lost, NO_INPUT, 60);
+    expect(lost.phase).toBe('lost');
+    expect(lost.escaped).toBeGreaterThanOrEqual(2);
+  });
+
+  it('Rythme : jouer chaque note sur la ligne gagne, taper au hasard compte des erreurs', () => {
+    const won = play(rhythmGame.init(2, 8));
+    run(rhythmGame, won, state => {
+      for (const note of [...state.notes]) if (Math.abs(note.y - 300) < 8) press(state, note.lane);
+      return NO_INPUT;
+    }, 120);
+    expect(won.phase).toBe('won');
+    const lost = play(rhythmGame.init(0, 8, { lives: 2 }));
+    press(lost, 0);
+    press(lost, 1);
+    rhythmGame.step(lost, NO_INPUT, 0.01);
+    expect(lost.phase).toBe('lost');
+  });
+
+  it('Détecteur : la première case est sûre, ouvrir toutes les cases sûres gagne, toucher une fuite perd', () => {
+    for (let level = 0; level < 4; level++) {
+      const state = play(detectorGame.init(level, 13));
+      open(state, 0);
+      expect(state.leaks![0]).toBe(false);
+      expect(state.leaks!.filter(Boolean)).toHaveLength(state.count);
+      state.leaks!.forEach((leak, cell) => { if (!leak) open(state, cell); });
+      expect(state.phase).toBe('won');
+    }
+    const lost = play(detectorGame.init(0, 13));
+    open(lost, 0);
+    open(lost, lost.leaks!.indexOf(true));
+    expect(lost.phase).toBe('lost');
+    const spared = play(detectorGame.init(0, 13, { lives: 2 }));
+    open(spared, 0);
+    open(spared, spared.leaks!.indexOf(true));
+    expect(spared.phase).toBe('play');
+  });
+
+  it('vies et score réglés par l’auteur (réponse 566)', () => {
+    expect(targetGame.init(0, 1, { lives: 5, goal: 3 })).toMatchObject({ lives: 5, need: 3 });
+    expect(sequenceGame.init(0, 1, { goal: 12 }).code).toHaveLength(12);
+    expect(dodgeGame.init(0, 1, { goal: 9, lives: 1 })).toMatchObject({ duration: 9, lives: 1 });
+    expect(paddleGame.init(0, 1, { goal: 7 }).goal).toBe(7);
+    expect(snakeGame.init(0, 1, { goal: 4 }).goal).toBe(4);
+    expect(bricksGame.init(0, 1, { lives: 6 }).lives).toBe(6);
+    for (const id of MINI_GAME_IDS) if (MINI_GAMES[id].kind === 'grid') expect(MINI_GAMES[id].lives ?? MINI_GAMES[id].goal).toBeUndefined();
   });
 });

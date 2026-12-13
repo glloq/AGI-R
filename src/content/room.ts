@@ -122,6 +122,11 @@ const mechanisms = z.discriminatedUnion('type', [
       size: int(3, 6),
       seed: int(0, 999999),
       reset: z.optional(z.literal(true)),
+      /** MJ-3 (docs/86, greg answer 563): the world keeps running during the game (paused otherwise). */
+      live: z.optional(z.literal(true)),
+      /** MJ-3 (answer 566): lives (misses, errors, balls…) and the score to reach, instead of the level's. */
+      lives: z.optional(int(1, 9)),
+      goal: z.optional(int(1, 99)),
       /** MJ-1 (docs/86): the 2D window the game opens in (type, size, colours); defaults when absent. */
       window: z.optional(z.strictObject({
         frame: z.optional(z.enum(WINDOW_FRAMES)),

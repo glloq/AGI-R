@@ -5,7 +5,7 @@
 import { random } from '../../content/grid-games';
 import { arcade, clear, type ArcadeGame, type ArcadeState } from './arcade';
 
-export interface SequenceState extends ArcadeState { code: number[]; length: number; showing: boolean; clock: number; index: number; errors: number; lit: number; litFor: number; flash: number; wrong: number }
+export interface SequenceState extends ArcadeState { code: number[]; length: number; showing: boolean; clock: number; index: number; errors: number; lives: number; lit: number; litFor: number; flash: number; wrong: number }
 
 const W = 480, H = 360;
 const PADS = ['#4fb3e8', '#6fdc8c', '#f2c94c', '#e5604f'];
@@ -13,10 +13,10 @@ const pad = (index: number) => ({ x: 70 + (index % 2) * 175, y: 20 + Math.floor(
 
 export const sequenceGame: ArcadeGame<SequenceState> = {
   width: W, height: H,
-  init(level, seed) {
+  init(level, seed, tune) {
     const next = random(seed);
-    const code = Array.from({ length: 4 + 2 * level }, () => Math.floor(next() * 4));
-    return { phase: 'ready', code, length: 1, showing: true, clock: -0.6, index: 0, errors: 0, lit: -1, litFor: 0, flash: 0.6 - 0.08 * level, wrong: 0 };
+    const code = Array.from({ length: Math.min(20, tune?.goal ?? 4 + 2 * level) }, () => Math.floor(next() * 4));
+    return { phase: 'ready', code, length: 1, showing: true, clock: -0.6, index: 0, errors: 0, lives: tune?.lives ?? 3, lit: -1, litFor: 0, flash: 0.6 - 0.08 * level, wrong: 0 };
   },
   step(state, input, seconds) {
     state.litFor -= seconds;
@@ -41,7 +41,7 @@ export const sequenceGame: ArcadeGame<SequenceState> = {
       if (choice !== state.code[state.index]) {
         state.errors++;
         state.wrong = 0.5;
-        if (state.errors >= 3) { state.phase = 'lost'; return; }
+        if (state.errors >= state.lives) { state.phase = 'lost'; return; }
         state.showing = true;
         state.clock = -0.8;
         continue;
@@ -68,7 +68,7 @@ export const sequenceGame: ArcadeGame<SequenceState> = {
       g.fillText(String(index + 1), x + w / 2, y + h / 2 + 6);
     }
   },
-  status: state => `${state.showing ? 'Regarder' : 'À vous'} · Code : ${state.length} / ${state.code.length} · Erreurs : ${state.errors} / 3`,
+  status: state => `${state.showing ? 'Regarder' : 'À vous'} · Code : ${state.length} / ${state.code.length} · Erreurs : ${state.errors} / ${state.lives}`,
 };
 
 export const mount = arcade('sequence', sequenceGame);

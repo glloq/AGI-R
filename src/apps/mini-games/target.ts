@@ -6,13 +6,13 @@ import { random } from '../../content/grid-games';
 import { arcade, clear, disc, type ArcadeGame, type ArcadeState } from './arcade';
 
 interface Target { x: number; y: number; r: number; age: number }
-export interface TargetState extends ArcadeState { level: number; hits: number; misses: number; need: number; life: number; wait: number; targets: Target[]; next: () => number }
+export interface TargetState extends ArcadeState { level: number; hits: number; misses: number; lives: number; need: number; life: number; wait: number; targets: Target[]; next: () => number }
 
 const W = 480, H = 360;
 
 export const targetGame: ArcadeGame<TargetState> = {
   width: W, height: H, startsOnTap: true,
-  init: (level, seed) => ({ phase: 'ready', level, hits: 0, misses: 0, need: 8 + 2 * level, life: 1.9 - 0.3 * level, wait: 0.4, targets: [], next: random(seed) }),
+  init: (level, seed, tune) => ({ phase: 'ready', level, hits: 0, misses: 0, lives: tune?.lives ?? 3, need: tune?.goal ?? 8 + 2 * level, life: 1.9 - 0.3 * level, wait: 0.4, targets: [], next: random(seed) }),
   step(state, input, seconds) {
     const radius = 32 - 5 * state.level;
     for (const tap of input.taps) {
@@ -29,7 +29,7 @@ export const targetGame: ArcadeGame<TargetState> = {
       state.targets.push({ x: radius + state.next() * (W - 2 * radius), y: radius + state.next() * (H - 2 * radius), r: radius, age: 0 });
       state.wait = 0.55 - 0.08 * state.level;
     }
-    if (state.misses >= 3) state.phase = 'lost';
+    if (state.misses >= state.lives) state.phase = 'lost';
     else if (state.hits >= state.need) state.phase = 'won';
   },
   draw(g, state, palette) {
@@ -41,7 +41,7 @@ export const targetGame: ArcadeGame<TargetState> = {
       disc(g, target.x, target.y, target.r * 0.2, palette.background);
     }
   },
-  status: state => `Cibles : ${state.hits} / ${state.need} · Manquées : ${state.misses} / 3`,
+  status: state => `Cibles : ${state.hits} / ${state.need} · Manquées : ${state.misses} / ${state.lives}`,
 };
 
 export const mount = arcade('target', targetGame);

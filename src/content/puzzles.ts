@@ -56,5 +56,5 @@ export const pipesPrefab = miniGamePrefab('pipes', 'Voyant du circuit', 4, 4127)
 export const slidingPrefab = miniGamePrefab('sliding', 'Voyant des fusibles', 3, 2718);
 export const lightsPrefab = miniGamePrefab('lights', 'Voyant du tableau', 3, 1618);
 /** MJ-2: the arcade games, at « Moyen » (size 4). */
-export const arcadePrefabs: Readonly<Record<string, MiniGamePrefab>> = Object.fromEntries((['target', 'pairs', 'sequence', 'dodge', 'paddle', 'snake', 'bricks'] as const)
+export const arcadePrefabs: Readonly<Record<string, MiniGamePrefab>> = Object.fromEntries((['target', 'pairs', 'sequence', 'dodge', 'paddle', 'snake', 'bricks', 'wheels', 'maze', 'shooter', 'rhythm', 'detector'] as const)
   .map((game, index) => [`puzzle-${game}`, miniGamePrefab(game, `Voyant : ${MINI_GAMES[game].label.toLowerCase()}`, 4, 3001 + index * 97)]));

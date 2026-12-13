@@ -18,17 +18,20 @@ export interface ArcadeInput {
   readonly pressed: ReadonlySet<string>;
   /** The pointer over the canvas, in canvas units (mouse or finger). */
   readonly pointer?: { readonly x: number; readonly y: number };
-  /** Clicks and taps since the last step. */
-  readonly taps: readonly { readonly x: number; readonly y: number }[];
+  /** Clicks and taps since the last step; `alt`: right click (MJ-3, to mark). */
+  readonly taps: readonly { readonly x: number; readonly y: number; readonly alt?: boolean }[];
 }
 
 export interface ArcadeState { phase: Phase }
 
+/** MJ-3 (answer 566): lives and score set by the author; absent = the level's. */
+export interface Tune { readonly lives?: number | undefined; readonly goal?: number | undefined }
+
 export interface ArcadeGame<S extends ArcadeState> {
   readonly width: number;
   readonly height: number;
-  /** `level` 0 (easy) … 3 (expert); the same seed always gives the same game. */
-  init(level: number, seed: number): S;
+  /** `level` 0 (easy) … 3 (expert); the same seed always gives the same game; `tune`: the author's lives and goal (MJ-3). */
+  init(level: number, seed: number, tune?: Tune): S;
   /** Advances `seconds` (at most 0.05); sets `phase` to won or lost. */
   step(state: S, input: ArcadeInput, seconds: number): void;
   draw(g: CanvasRenderingContext2D, state: S, palette: Palette): void;
@@ -56,11 +59,13 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
     const canvas = stageCanvas(game.width, game.height, id);
     canvas.setAttribute('aria-label', `Mini-jeu « ${about.label} » : ${rules.rule.toLowerCase()}. ${rules.hint}`);
     const g = canvas.getContext('2d');
-    let state = game.init(level, context.settings.seed);
+    const tune: Tune = { lives: context.settings.lives, goal: context.settings.goal };
+    const fresh = () => game.init(level, context.settings.seed, tune);
+    let state = fresh();
     let won = context.solved;
     const held = new Set<string>();
     const pressed = new Set<string>();
-    let taps: { x: number; y: number }[] = [];
+    let taps: { x: number; y: number; alt?: boolean }[] = [];
     let pointer: { x: number; y: number } | undefined;
     let frame = 0, last = 0;
 
@@ -110,7 +115,7 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
       if (state.phase === 'play') frame = requestAnimationFrame(tick);
     };
     const start = () => {
-      if (state.phase === 'lost' || (state.phase === 'won')) state = game.init(level, context.settings.seed);
+      if (state.phase === 'lost' || state.phase === 'won') state = fresh();
       state.phase = 'play';
       last = 0;
       pressed.clear();
@@ -131,6 +136,7 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
       held.add(key);
       if (!event.repeat) pressed.add(key);
     });
+    canvas.addEventListener('contextmenu', event => event.preventDefault());
     canvas.addEventListener('keyup', event => { held.delete(event.key.toLowerCase()); });
     canvas.addEventListener('blur', () => held.clear());
     canvas.addEventListener('pointermove', event => { pointer = canvasPoint(canvas, event); });
@@ -139,13 +145,13 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
       const point = canvasPoint(canvas, event);
       pointer = point;
       if (state.phase !== 'play') { start(); return; }
-      taps.push(point);
+      taps.push(event.button === 2 ? { ...point, alt: true } : point);
     });
     show();
     return {
       element: canvas,
       focus: () => canvas.focus(),
-      restart: () => { state = game.init(level, context.settings.seed); show(); },
+      restart: () => { state = fresh(); show(); },
       dispose: () => { cancelAnimationFrame(frame); frame = 0; },
     };
   };

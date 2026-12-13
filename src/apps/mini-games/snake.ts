@@ -27,8 +27,8 @@ export function steer(state: SnakeState, dir: Cell) {
 
 export const snakeGame: ArcadeGame<SnakeState> = {
   width: W, height: H,
-  init(level, seed) {
-    const state: SnakeState = { phase: 'ready', body: [[6, 9], [5, 9], [4, 9]], dir: [1, 0], turn: [], food: [0, 0], eaten: 0, goal: 8 + 3 * level, clock: 0, period: 1 / (6 + 1.5 * level), next: random(seed) };
+  init(level, seed, tune) {
+    const state: SnakeState = { phase: 'ready', body: [[6, 9], [5, 9], [4, 9]], dir: [1, 0], turn: [], food: [0, 0], eaten: 0, goal: Math.min(60, tune?.goal ?? 8 + 3 * level), clock: 0, period: 1 / (6 + 1.5 * level), next: random(seed) };
     place(state);
     return state;
   },

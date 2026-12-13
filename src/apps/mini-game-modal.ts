@@ -22,6 +22,11 @@ const GAMES: Record<MiniGameId, () => Promise<{ mount: MountMiniGame }>> = {
   paddle: () => import('./mini-games/paddle'),
   snake: () => import('./mini-games/snake'),
   bricks: () => import('./mini-games/bricks'),
+  wheels: () => import('./mini-games/wheels'),
+  maze: () => import('./mini-games/maze'),
+  shooter: () => import('./mini-games/shooter'),
+  rhythm: () => import('./mini-games/rhythm'),
+  detector: () => import('./mini-games/detector'),
 };
 
 export interface MiniGameWindowOptions {

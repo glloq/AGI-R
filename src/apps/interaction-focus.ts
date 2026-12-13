@@ -19,6 +19,8 @@ export interface FocusOptions {
   /** Driving stops while a panel is open; camera framing on the focused object (optional). */
   opened(): void;
   frame(entity: Entity | undefined): void;
+  /** MJ-3 (greg answer 563): the world waits while a mini-game is played (unless the author keeps it running). */
+  hold?(on: boolean): void;
 }
 
 function framingPreference(value?: boolean) {
@@ -38,7 +40,7 @@ function framingPreference(value?: boolean) {
  */
 export function mountInteractionFocus(host: HTMLElement, canvas: HTMLCanvasElement, options: FocusOptions) {
   const { world } = options;
-  let current: { entity: Entity; dialog: HTMLDialogElement; panel: Panel; key: string } | undefined;
+  let current: { entity: Entity; dialog: HTMLDialogElement; panel: Panel; key: string; held?: boolean } | undefined;
   /** Opening loads the panels chunk: a second E meanwhile cancels it. */
   let pending: string | undefined;
   let framing = framingPreference();
@@ -46,8 +48,9 @@ export function mountInteractionFocus(host: HTMLElement, canvas: HTMLCanvasEleme
   function close(refocus = true) {
     pending = undefined;
     if (!current) return;
-    const { dialog } = current;
+    const { dialog, held } = current;
     current = undefined;
+    if (held) options.hold?.(false);
     options.frame(undefined);
     dialog.close();
     dialog.remove();
@@ -86,7 +89,9 @@ export function mountInteractionFocus(host: HTMLElement, canvas: HTMLCanvasEleme
         closed: () => { if (current?.dialog === window.dialog) close(); },
       });
       options.seen(entity, {});
-      current = { entity, dialog: window.dialog, key: affordanceKey(now), panel: { element: window.dialog, update: () => undefined, focus: window.focus } };
+      const held = !grid.live;
+      current = { entity, dialog: window.dialog, key: affordanceKey(now), held, panel: { element: window.dialog, update: () => undefined, focus: window.focus } };
+      if (held) options.hold?.(true);
       canvas.dataset.focusPanel = entity.id;
       options.opened();
       return;

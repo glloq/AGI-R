@@ -625,6 +625,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const setGrid = (patch: Partial<Grid>) => {
       const next = { ...grid, ...patch };
       if (next.reset !== true) delete (next as { reset?: true }).reset;
+      if (next.live !== true) delete (next as { live?: true }).live;
+      for (const key of ['lives', 'goal'] as const) if (next[key] === undefined) delete next[key];
       if (next.window) {
         const window = Object.fromEntries(Object.entries(next.window).filter(([, value]) => value !== undefined));
         if (Object.keys(window).length) next.window = window; else delete (next as { window?: unknown }).window;
@@ -658,6 +660,21 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const reset = el('input', { type: 'checkbox', checked: grid.reset === true });
     reset.dataset.gridReset = '';
     reset.onchange = () => setGrid({ reset: reset.checked ? true : undefined });
+    // MJ-3 (greg answers 563, 566): the world waits during the game unless kept running; lives and
+    // score to reach, when the game has them (empty = the level's).
+    const live = el('input', { type: 'checkbox', checked: grid.live === true });
+    live.dataset.gridLive = '';
+    live.onchange = () => setGrid({ live: live.checked ? true : undefined });
+    const tuned = (key: 'lives' | 'goal', label: string | undefined, max: number) => {
+      if (!label) return [];
+      const input = el('input', { type: 'number', min: '1', max: String(max), step: '1', placeholder: 'Selon le niveau', value: grid[key] === undefined ? '' : String(grid[key]) });
+      input.dataset.gridTune = key;
+      input.onchange = () => {
+        const value = Math.round(Number(input.value));
+        setGrid({ [key]: input.value === '' || !Number.isFinite(value) ? undefined : Math.min(max, Math.max(1, value)) });
+      };
+      return [field(label, input)];
+    };
     // The window (MJ-1): type, size, colours.
     const look = windowOf(grid.window);
     const choice = <T extends string>(values: readonly T[], words: Record<T, string>, current: T, key: 'frame' | 'size') => {
@@ -687,6 +704,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const section = el('section', { className: 'grid-game-settings' }, el('h3', {}, 'Mini-jeu'), rule,
       field('Jeu', game), field('Titre affiché', title), field(about.kind === 'grid' ? 'Taille' : 'Niveau', size), draw,
       el('label', { className: 'settings-check' }, reset, 'Repartir de zéro à chaque ouverture'),
+      ...tuned('lives', about.lives, 9), ...tuned('goal', about.goal, 99),
+      el('label', { className: 'settings-check' }, live, 'Le monde continue pendant la partie (batterie, ZIA, mécanismes)'),
       el('h4', {}, 'Fenêtre du jeu'),
       field('Type', choice(WINDOW_FRAMES, WINDOW_FRAME_WORDS, look.frame, 'frame')),
       field('Taille de la fenêtre', choice(WINDOW_SIZES, WINDOW_SIZE_WORDS, look.size, 'size')),

@@ -351,13 +351,36 @@ export function complexeRoom(): Room {
     ['snake', 'Serpent', { frame: 'console', background: '#06140a', frameColor: '#1c2b34', accent: '#a6ff3a' }],
     ['bricks', 'Briques', { frame: 'tablet', size: 'full', frameColor: '#20262b', accent: '#f2c94c' }],
   ];
-  const placed = arcade.reduce((level, [game], index) => insertPrefab(level, `puzzle-${game}`, [1.05 + index * 0.95, 0, 6.65], turnedPrefab(prefabLibrary[`puzzle-${game}`]!)), games);
+  const southRow = arcade.reduce((level, [game], index) => insertPrefab(level, `puzzle-${game}`, [1.05 + index * 0.95, 0, 6.65], turnedPrefab(prefabLibrary[`puzzle-${game}`]!)), games);
+  // MJ-3: five more, standing in the middle of the hall (facing south, not solid).
+  const middle: [string, string, MiniGameWindow | undefined][] = [
+    ['wheels', 'Molettes', { frame: 'plain', background: '#1b1f24', accent: '#e2b13c' }],
+    ['maze', 'Labyrinthe', { frame: 'console', size: 'large' }],
+    ['shooter', 'Tir', { frame: 'arcade', background: '#020409', frameColor: '#0d2238', accent: '#4fe3ff' }],
+    ['rhythm', 'Rythme', { frame: 'tablet', background: '#14081f', frameColor: '#2a1440', accent: '#e05cff' }],
+    ['detector', 'Détecteur', { frame: 'console', background: '#0c1a12', accent: '#6fdc8c' }],
+  ];
+  const placed = middle.reduce((level, [game], index) => insertPrefab(level, `puzzle-${game}`, [5.4 + index * 0.8, 0, 3.4], prefabLibrary[`puzzle-${game}`]!), southRow);
+  arcade.push(...middle);
   // No light per game (Complexe stays a light map, a lamp takes one wire): the screen turns green.
   const lamps = new Set(arcade.map(([game]) => `puzzle-${game}-1-lamp`));
   const arcadeRow = { ...placed, entities: placed.entities.filter(entity => !lamps.has(entity.id)), links: placed.links.filter(link => !lamps.has(link.to)) };
   const names: Record<string, string> = { 'puzzle-pipes-1-screen': 'Écran Tuyaux', 'puzzle-lights-1-screen': 'Écran Interrupteurs', 'puzzle-sliding-1-screen': 'Écran Taquin',
     ...Object.fromEntries(arcade.map(([game, label]) => [`puzzle-${game}-1-screen`, `Borne ${label}`])) };
   const windows = Object.fromEntries(arcade.flatMap(([game, , window]) => window ? [[`puzzle-${game}-1-screen`, window]] : []));
+  // MJ-3 (greg answer 564): ZIA cheers each borne won, once.
+  const cheers: Record<string, string> = {
+    target: 'Viseur calibré ! Tu as l’œil.', pairs: 'Toutes les paires ! Ta mémoire vaut mieux que la mienne… presque.',
+    sequence: 'Code lumineux rejoué sans faute. Je suis impressionnée.', dodge: 'Pas une égratignure ! Enfin, presque.',
+    paddle: 'Tu as battu le processeur de garde. Ne le lui répète pas.', snake: 'La sonde a tout pris. Bravo, pilote !',
+    bricks: 'Pare-feu percé ! On ne dira rien à la sécurité.', wheels: 'Combinaison trouvée. Tu as triché ? Non ? Bien.',
+    maze: 'Sortie trouvée. Moi, je me perds encore dans mes propres fichiers.', shooter: 'Plus un drone parasite. Le réseau respire.',
+    rhythm: 'Tu as le rythme ! Je danserais si j’avais des jambes.', detector: 'Fuites localisées. Les tuyaux te remercient.',
+  };
+  arcadeRow.reactions = [...(arcadeRow.reactions ?? []), ...arcade.map(([game, label]) => ({
+    id: `zia-borne-${game}`, label: `ZIA : borne ${label} réussie`, group: 'ZIA', once: true,
+    when: [{ on: 'turns-on', entity: `puzzle-${game}-1-screen` }], do: [{ do: 'zia', text: cheers[game]!, mood: 'happy' }],
+  }) as unknown as NonNullable<Room['reactions']>[number])];
   const named = withSuccessNote({ ...arcadeRow, entities: arcadeRow.entities.map(entity => {
     const window = windows[entity.id];
     const labelled = names[entity.id] ? { ...entity, label: names[entity.id]! } : entity;

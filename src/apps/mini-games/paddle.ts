@@ -19,8 +19,8 @@ function serve(state: PaddleState, toward: 1 | -1) {
 
 export const paddleGame: ArcadeGame<PaddleState> = {
   width: W, height: H,
-  init(level, seed) {
-    const state: PaddleState = { phase: 'ready', level, you: 0, cpu: 0, goal: level < 2 ? 3 : 5, py: H / 2, cy: H / 2, bx: 0, by: 0, vx: 0, vy: 0, serve: 0, next: random(seed) };
+  init(level, seed, tune) {
+    const state: PaddleState = { phase: 'ready', level, you: 0, cpu: 0, goal: tune?.goal ?? (level < 2 ? 3 : 5), py: H / 2, cy: H / 2, bx: 0, by: 0, vx: 0, vy: 0, serve: 0, next: random(seed) };
     serve(state, -1);
     return state;
   },

@@ -53,8 +53,18 @@ testé sans navigateur) du dessin.
   « Fenêtre du jeu » (type, taille, fond, cadre, couleur du jeu) et **Essayer dans sa fenêtre**.
 - Réussi, l'écran donne sa réponse : récompense et état de la Logique comme avant (E-8).
 
-## 4. Suites possibles
+## 4. MJ-3 (réponses de greg 563 à 566 : « oui pour tout »)
 
-- MJ-3 : d'autres jeux (détecteur de fuites, tir sur cibles mobiles, labyrinthe, rythme), score
-  minimal réglable, nombre de vies réglable.
-- MJ-4 : mettre le monde en pause pendant la partie (batterie), choix de l'auteur.
+- **Pause** : le monde attend pendant la partie (simulation, batterie, ZIA, mécanismes) ; l'auteur
+  coche « Le monde continue pendant la partie » (`grid.live`) pour l'inverse.
+- **Vies et score** réglables quand le jeu en a (`grid.lives` 1 à 9, `grid.goal` 1 à 99 ; vide =
+  selon le niveau) : Cibles, Séquence, Esquive, Raquettes (score), Serpent (score), Briques (balles),
+  Molettes (essais), Tir, Rythme, Détecteur (fuites touchées permises).
+- **Cinq jeux** : Molettes (code à molettes, flèches ↑ ↓ après chaque essai), Labyrinthe (tiré de
+  la graine, toujours une sortie), Tir (drones qui traversent), Rythme (trois colonnes, notes sur la
+  ligne), Détecteur de fuites (chiffres des fuites voisines, première case toujours sûre, clic droit,
+  F ou barre du haut pour marquer).
+- Complexe : cinq bornes de plus au milieu de l'accueil, et ZIA félicite à chaque borne réussie.
+
+Ordre du plus simple au plus dur : Cibles, Paires, Interrupteurs, Molettes, Taquin, Labyrinthe,
+Séquence, Tuyaux, Tir, Rythme, Détecteur, Esquive, Raquettes, Serpent, Briques.

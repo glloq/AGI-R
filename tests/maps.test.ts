@@ -292,18 +292,20 @@ describe('Complexe, carte légère (CX-1)', () => {
     expect(world.position(platform)[0]).toBeCloseTo(0.9, 2);
   });
 
-  it('joué : la rangée de bornes d’arcade du mur sud ouvre chaque jeu dans son type de fenêtre (MJ-1, MJ-2)', () => {
+  it('joué : la rangée de bornes d’arcade du mur sud ouvre chaque jeu dans son type de fenêtre, ZIA félicite (MJ-1 à MJ-3)', () => {
     const world = new World(direct());
-    const games = ['target', 'pairs', 'sequence', 'dodge', 'paddle', 'snake', 'bricks'];
+    const games = ['target', 'pairs', 'sequence', 'dodge', 'paddle', 'snake', 'bricks', 'wheels', 'maze', 'shooter', 'rhythm', 'detector'];
     const frames = new Set<string>();
     games.forEach((game, index) => {
       const screen = world.room.entities.find(entity => entity.id === `puzzle-${game}-1-screen`)!;
       expect(screen.label).toMatch(/^Borne /);
-      expect(screen.position[0]).toBeCloseTo(1.05 + index * 0.95, 2);
+      expect(screen.position[0]).toBeCloseTo(index < 7 ? 1.05 + index * 0.95 : 5.4 + (index - 7) * 0.8, 2);
+      // MJ-3 (answer 564): ZIA cheers each borne won.
+      expect(world.room.reactions?.find(reaction => reaction.id === `zia-borne-${game}`)?.when).toEqual([{ on: 'turns-on', entity: screen.id }]);
       const grid = screen.mechanism?.type === 'terminal' ? screen.mechanism.grid : undefined;
       expect(grid?.game).toBe(game);
       frames.add(grid?.window?.frame ?? 'console');
-      at(world, screen.position[0], 5.9);
+      at(world, screen.position[0], index < 7 ? 5.9 : 4.1);
       const affordance = world.affordance(screen.id);
       expect(affordance?.kind === 'answer' && affordance.grid?.game).toBe(game);
       expect(world.submitAnswer(screen.id, screen.mechanism?.type === 'terminal' ? screen.mechanism.answers[0]! : '')).toBe('accepted');

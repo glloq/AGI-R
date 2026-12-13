@@ -13,7 +13,7 @@ const ROW_COLORS = ['#e5604f', '#f2994a', '#f2c94c', '#6fdc8c', '#4fb3e8', '#bb6
 
 export const bricksGame: ArcadeGame<BricksState> = {
   width: W, height: H,
-  init: level => ({ phase: 'ready', level, x: W / 2, bx: W / 2, by: PY - BALL, vx: 0, vy: 0, held: true, lives: 3, rows: 3 + level, bricks: new Array<boolean>(COLS * (3 + level)).fill(true) }),
+  init: (level, _seed, tune) => ({ phase: 'ready', level, x: W / 2, bx: W / 2, by: PY - BALL, vx: 0, vy: 0, held: true, lives: tune?.lives ?? 3, rows: 3 + level, bricks: new Array<boolean>(COLS * (3 + level)).fill(true) }),
   step(state, input, seconds) {
     const half = paddleWidth(state) / 2;
     if (input.pointer && !input.left && !input.right) state.x += Math.max(-420 * seconds, Math.min(420 * seconds, input.pointer.x - state.x));
