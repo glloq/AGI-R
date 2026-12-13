@@ -51,4 +51,4 @@ de quoi tester vite, sans dépasser ses budgets (salle de ZIA 39/40 matériaux, 
 
 ## 4. Fait
 
-PF-1, PF-2, PF-3 : docs/status/2026-12-13-pf-1-pf-3.md.
+PF-1, PF-2, PF-3 : docs/status/2026-12-13-pf-1-pf-3.md. PF-4, PF-6 : docs/status/2026-12-13-pf-4-pf-6.md.
