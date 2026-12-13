@@ -1,4 +1,5 @@
 import './loading/preview-storage';
+import './loading/build-stamp';
 import { bootConfig, mountNeuralBoot, type NeuralBoot, type NeuralBootConfig } from './loading/neural-boot';
 import type { FetchedFile } from './loading/game-package-fetch';
 
@@ -54,7 +55,7 @@ function failed(error: unknown) {
 }
 
 async function start() {
-  if (host && !classic) boot = mountNeuralBoot(host, { title: 'Zindustries', ...await bootSettings() }, () => handOver());
+  if (host && !classic) boot = mountNeuralBoot(host, { title: 'Zindustries', ...await bootSettings() }, () => handOver(), { pace: true });
   if (!boot) {
     host?.remove();
     document.querySelector<HTMLElement>('#boot')!.hidden = false;

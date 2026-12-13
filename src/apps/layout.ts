@@ -1,3 +1,4 @@
+import { masterVolume, MAX_VOLUME } from '../audio/volume';
 import { profileRecord, storedProfile, type StoredProfile } from '../core/profile-advisor';
 
 /** The game controls, shown in the « Aide » window of every page. */
@@ -188,7 +189,8 @@ const PREFERENCES = [
 ] as const;
 
 /** Their check boxes, for the « Réglages » dialog of the Player and of the Lab. */
-export const preferenceFields = PREFERENCES.map(({ data, label }) => `<label class="inline"><input type="checkbox" data-${data}> ${label}</label>`).join('\n        ');
+export const preferenceFields = `<label>Volume général <input type="range" data-volume min="0" max="${MAX_VOLUME * 100}" step="10"> <output data-volume-value></output></label>
+        ` + PREFERENCES.map(({ data, label }) => `<label class="inline"><input type="checkbox" data-${data}> ${label}</label>`).join('\n        ');
 
 /** Shows each preference as it is kept and keeps what the player changes. */
 export function wirePreferences(host: HTMLElement) {
@@ -197,6 +199,13 @@ export function wirePreferences(host: HTMLElement) {
     box.checked = value();
     box.onchange = () => value(box.checked);
   }
+  const volume = host.querySelector<HTMLInputElement>('[data-volume]');
+  const shown = host.querySelector<HTMLOutputElement>('[data-volume-value]');
+  if (!volume) return;
+  const show = () => { if (shown) shown.textContent = `${volume.value} %`; };
+  volume.value = String(Math.round(masterVolume() * 100));
+  show();
+  volume.oninput = () => { masterVolume(Number(volume.value) / 100); show(); };
 }
 
 /**

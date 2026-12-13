@@ -12,10 +12,22 @@ import { makeMesh, type EditableMesh } from './mesh';
 export const PLATFORM_KINDS = ['square', 'round', 'l', 'steps', 'bridge'] as const;
 export const PLATFORM_STYLES = ['concrete', 'grating', 'wood', 'crate', 'industrial'] as const;
 export const PLATFORM_EDGES = ['none', 'rail', 'band'] as const;
+/**
+ * How the deck holds (lot PF-1, docs/92): a full block down to the floor (as before), floating,
+ * on legs, on brackets against a wall (behind it, +z), or hung from the ceiling by rods (`up` long).
+ */
+export const PLATFORM_MOUNTS = ['block', 'float', 'legs', 'wall', 'ceiling'] as const;
+/** Colours over the style (lot PF-1): 0 keeps the style's own. */
+export const PLATFORM_TINTS = [undefined, 0xb8bec4, 0x3f6ea8, 0xa8433f, 0x4f8a4a, 0xd8a820, 0xe4e6e8] as const;
+/** Sizes (lot PF-1): for R-01 (small, railing 50 cm) or for a person (mezzanine, railing 1 m). */
+export const PLATFORM_SCALES = ['robot', 'human'] as const;
 export type PlatformKind = (typeof PLATFORM_KINDS)[number];
+export type PlatformMount = (typeof PLATFORM_MOUNTS)[number];
 
 /** Height of a railing over the deck (m) and its bars' thickness. */
 export const RAIL_HEIGHT = 0.5;
+/** Railing of a platform for a person (lot PF-1). */
+export const HUMAN_RAIL_HEIGHT = 1;
 const BAR = 0.04;
 
 type Box = { min: [number, number, number]; max: [number, number, number]; color: number; top?: number };
@@ -23,7 +35,7 @@ export interface PlatformLayout {
   /** Painted boxes of the visual (deck, details, railings). */
   readonly boxes: readonly Box[];
   /** Round deck (12 sides), drawn as a prism instead of a box. */
-  readonly disc?: { readonly radiusX: number; readonly radiusZ: number; readonly height: number; readonly color: number; readonly top: number };
+  readonly disc?: { readonly radiusX: number; readonly radiusZ: number; readonly bottom: number; readonly height: number; readonly color: number; readonly top: number };
   /** Collision boxes, local (min, max). */
   readonly colliders: readonly { readonly min: readonly [number, number, number]; readonly max: readonly [number, number, number] }[];
 }
@@ -36,14 +48,28 @@ const STYLE: Record<(typeof PLATFORM_STYLES)[number], { top: number; side: numbe
   industrial: { top: 0x56616c, side: 0x46505a, accent: 0xe8b51e },
 };
 const RAIL = 0xd9a21b;
+const STEEL = 0x5d666e;
 const BLACK = 0x22262a;
 
 const pick = <T>(list: readonly T[], index: number | undefined) => list[Math.min(list.length - 1, Math.max(0, Math.round(index ?? 0)))]!;
 
 /** The kind, style and edge named by the numeric parameters of the form. */
 export function platformChoice(p: Readonly<Record<string, number>>) {
-  return { kind: pick(PLATFORM_KINDS, p.kind), style: pick(PLATFORM_STYLES, p.style), edge: pick(PLATFORM_EDGES, p.edge) };
+  const kind = pick(PLATFORM_KINDS, p.kind);
+  return {
+    kind, style: pick(PLATFORM_STYLES, p.style), edge: pick(PLATFORM_EDGES, p.edge),
+    // Steps and bridge keep their own build (a block of steps, a deck on two legs).
+    mount: kind === 'steps' || kind === 'bridge' ? 'block' as PlatformMount : pick(PLATFORM_MOUNTS, p.mount),
+    tint: Math.min(PLATFORM_TINTS.length - 1, Math.max(0, Math.round(p.tint ?? 0))),
+    scale: pick(PLATFORM_SCALES, p.scale),
+  };
 }
+
+/** Thickness of a deck that does not reach the floor (lot PF-1). */
+export const deckThickness = (p: Readonly<Record<string, number>>) => Math.min(p.h ?? 0.3, pick(PLATFORM_SCALES, p.scale) === 'human' ? 0.15 : 0.06);
+
+const shade = (color: number, factor: number) =>
+  (Math.round(((color >> 16) & 255) * factor) << 16) | (Math.round(((color >> 8) & 255) * factor) << 8) | Math.round((color & 255) * factor);
 
 /** Whether a railing can go round that form (not round). */
 export const railable = (kind: PlatformKind) => kind !== 'round';
@@ -53,8 +79,13 @@ export function platformLayout(p: Readonly<Record<string, number>>): PlatformLay
   const w = p.w ?? 1;
   const d = p.d ?? 1;
   const h = p.h ?? 0.3;
-  const { kind, style, edge } = platformChoice(p);
-  const colours = STYLE[style];
+  const { kind, style, edge, mount, tint, scale } = platformChoice(p);
+  const tinted = PLATFORM_TINTS[tint];
+  const colours = tinted === undefined ? STYLE[style] : { top: tinted, side: shade(tinted, 0.8), accent: STYLE[style].accent };
+  const railHeight = scale === 'human' ? HUMAN_RAIL_HEIGHT : RAIL_HEIGHT;
+  // The deck's underside: the floor for a block, else the deck's thickness under its top.
+  const t = deckThickness(p);
+  const under = mount === 'block' ? 0 : h - t;
   const boxes: Box[] = [];
   const colliders: { min: [number, number, number]; max: [number, number, number] }[] = [];
   const x0 = -w / 2;
@@ -69,16 +100,16 @@ export function platformLayout(p: Readonly<Record<string, number>>): PlatformLay
   const decks: [number, number, number, number, number][] = [];
   let disc: PlatformLayout['disc'];
   if (kind === 'square') {
-    solid([x0, 0, z0], [x1, h, z1]);
+    solid([x0, under, z0], [x1, h, z1]);
     decks.push([x0, x1, z0, z1, h]);
   } else if (kind === 'round') {
-    disc = { radiusX: w / 2, radiusZ: d / 2, height: h, color: colours.side, top: colours.top };
+    disc = { radiusX: w / 2, radiusZ: d / 2, bottom: under, height: h, color: colours.side, top: colours.top };
     // Two crossed boxes inside the 12 sides: the robot stands on (nearly) all of the disc.
-    colliders.push({ min: [-0.46 * w, 0, -0.19 * d], max: [0.46 * w, h, 0.19 * d] }, { min: [-0.19 * w, 0, -0.46 * d], max: [0.19 * w, h, 0.46 * d] });
+    colliders.push({ min: [-0.46 * w, under, -0.19 * d], max: [0.46 * w, h, 0.19 * d] }, { min: [-0.19 * w, under, -0.46 * d], max: [0.19 * w, h, 0.46 * d] });
   } else if (kind === 'l') {
     // The back strip, full width, and the left strip in front of it: an L seen from above.
-    solid([x0, 0, 0], [x1, h, z1]);
-    solid([x0, 0, z0], [0, h, 0]);
+    solid([x0, under, 0], [x1, h, z1]);
+    solid([x0, under, z0], [0, h, 0]);
     decks.push([x0, x1, 0, z1, h], [x0, 0, z0, 0, h]);
   } else if (kind === 'steps') {
     // Three steps rising towards the back, each a third of the height and of the depth.
@@ -99,6 +130,7 @@ export function platformLayout(p: Readonly<Record<string, number>>): PlatformLay
       solid([x0 + w * 0.1, 0, z1 - leg * 1.5], [x1 - w * 0.1, h - t, z1 - leg / 2], colours.accent);
     }
   }
+  supports(mount, scale, p, x0, x1, z0, z1, under, h, kind, solid, boxes);
   // The style's details on each deck (no collision); the decks' top faces carry its top colour.
   for (const [a, b, c, e, top] of decks) details(style, a, b, c, e, top, colours.accent, boxes);
   if (edge === 'band') {
@@ -124,20 +156,74 @@ export function platformLayout(p: Readonly<Record<string, number>>): PlatformLay
       const [mz0, mz1] = alongX ? [az + (az < 0 ? inset : -inset) - BAR / 2, az + (az < 0 ? inset : -inset) + BAR / 2] : [az, bz];
       const base = kind === 'steps' ? h / 3 : top;
       // The top rail and a middle one, posts at the ends and about every metre.
-      boxes.push({ min: [mx0, top + RAIL_HEIGHT - BAR, mz0], max: [mx1, top + RAIL_HEIGHT, mz1], color: RAIL });
-      boxes.push({ min: [mx0, top + RAIL_HEIGHT / 2 - BAR / 2, mz0], max: [mx1, top + RAIL_HEIGHT / 2 + BAR / 2, mz1], color: RAIL });
+      boxes.push({ min: [mx0, top + railHeight - BAR, mz0], max: [mx1, top + railHeight, mz1], color: RAIL });
+      boxes.push({ min: [mx0, top + railHeight / 2 - BAR / 2, mz0], max: [mx1, top + railHeight / 2 + BAR / 2, mz1], color: RAIL });
       const length = alongX ? mx1 - mx0 : mz1 - mz0;
-      const posts = Math.max(1, Math.ceil(length / 1));
+      const posts = Math.max(1, Math.ceil(length / (scale === 'human' ? 1.5 : 1)));
       for (let k = 0; k <= posts; k++) {
         const t = Math.min(length - BAR, Math.max(0, (length * k) / posts - BAR / 2));
         const px = alongX ? mx0 + t : mx0;
         const pz = alongX ? mz0 : mz0 + t;
-        boxes.push({ min: [px, base, pz], max: [alongX ? px + BAR : mx1, top + RAIL_HEIGHT - BAR, alongX ? mz1 : pz + BAR], color: RAIL });
+        boxes.push({ min: [px, base, pz], max: [alongX ? px + BAR : mx1, top + railHeight - BAR, alongX ? mz1 : pz + BAR], color: RAIL });
       }
-      colliders.push({ min: [mx0, base, mz0], max: [mx1, top + RAIL_HEIGHT, mz1] });
+      colliders.push({ min: [mx0, base, mz0], max: [mx1, top + railHeight, mz1] });
     }
   }
   return { boxes, disc, colliders };
+}
+
+type Solid = (min: [number, number, number], max: [number, number, number], color?: number) => void;
+
+/**
+ * What holds a deck that does not reach the floor (lot PF-1): legs at its corners (and every
+ * 2 m), brackets on the wall behind it (+z), or rods up to the ceiling `up` metres above it.
+ * Steel, solid (R-01 drives round a leg, never through it).
+ */
+function supports(mount: PlatformMount, scale: (typeof PLATFORM_SCALES)[number], p: Readonly<Record<string, number>>, x0: number, x1: number, z0: number, z1: number, under: number, h: number, kind: PlatformKind, solid: Solid, boxes: Box[]) {
+  if (mount === 'block' || mount === 'float') return;
+  const post = scale === 'human' ? 0.1 : 0.05;
+  const inset = post * 0.6;
+  // Along X, a support at each end and about every 2 m; the L keeps its missing front-right corner free.
+  const spots = (a: number, b: number) => {
+    const n = Math.max(1, Math.ceil((b - a) / 2));
+    return Array.from({ length: n + 1 }, (_, k) => a + inset + ((b - a - 2 * inset - post) * k) / n);
+  };
+  const xs = spots(x0, x1);
+  if (mount === 'legs') {
+    if (under <= 0.01) return;
+    for (const z of [z0 + inset, z1 - inset - post]) for (const x of xs) {
+      if (kind === 'l' && z < 0 && x > 0) continue;
+      solid([x, 0, z], [x + post, under, z + post], STEEL);
+    }
+    return;
+  }
+  if (mount === 'wall') {
+    // A plate on the wall and a bracket under the deck: an arm and a strut in three steps.
+    const depth = Math.min(z1 - z0, Math.max(0.2, (z1 - z0) * 0.6));
+    const drop = Math.min(under, depth * 0.8);
+    boxes.push({ min: [x0, under - drop, z1], max: [x1, h, z1 + 0.02], color: STEEL });
+    for (const x of xs) for (let k = 0; k < 3; k++) {
+      const top = under - (drop * k) / 3;
+      solid([x, top - drop / 3, z1 - (depth * (3 - k)) / 3], [x + post, top, z1], STEEL);
+    }
+    return;
+  }
+  // Ceiling: thin rods from the deck's corners up to `up` metres over its top.
+  const up = Math.max(0, p.up ?? 1);
+  if (up <= 0.01) return;
+  const rod = scale === 'human' ? 0.03 : 0.015;
+  for (const z of [z0 + inset, z1 - inset - rod]) for (const x of [x0 + inset, x1 - inset - rod]) {
+    if (kind === 'l' && z < 0 && x > 0) continue;
+    solid([x, h, z], [x + rod, h + up, z + rod], STEEL);
+  }
+}
+
+/** Lowest point of a platform over the floor (lot PF-1): 0 unless nothing reaches the floor. */
+export function platformBase(p: Readonly<Record<string, number>>) {
+  const layout = platformLayout(p);
+  let low = layout.disc ? layout.disc.bottom : Infinity;
+  for (const box of layout.boxes) low = Math.min(low, box.min[1]);
+  return Number.isFinite(low) ? Math.max(0, low) : 0;
 }
 
 /** Details of a style on a deck: grating bars, wood planks, crate frame, industrial band. */
@@ -169,10 +255,10 @@ function cuboid([x0, y0, z0]: readonly number[], [x1, y1, z1]: readonly number[]
 }
 
 /** A 12-sided prism, radii along X and Z, from the floor to `height`; its top a lighter cap. */
-function prism(rx: number, rz: number, height: number, side: number, top: number): EditableMesh {
+function prism(rx: number, rz: number, base: number, height: number, side: number, top: number): EditableMesh {
   const n = 12;
   const positions: number[] = [];
-  for (const y of [0, height]) for (let k = 0; k < n; k++) positions.push(rx * Math.cos((2 * Math.PI * k) / n), y, rz * Math.sin((2 * Math.PI * k) / n));
+  for (const y of [base, height]) for (let k = 0; k < n; k++) positions.push(rx * Math.cos((2 * Math.PI * k) / n), y, rz * Math.sin((2 * Math.PI * k) / n));
   const sides: number[][] = [];
   // Seen from outside, counter-clockwise: going round +Y, k then k+1 at the bottom, back on top.
   for (let k = 0; k < n; k++) sides.push([k, n + k, n + ((k + 1) % n), (k + 1) % n]);
@@ -199,7 +285,7 @@ function join(meshes: readonly EditableMesh[]): EditableMesh {
 export function buildPlatform(p: Readonly<Record<string, number>>): EditableMesh {
   const layout = platformLayout(p);
   const parts = layout.boxes.map(box => cuboid(box.min, box.max, box.color, box.top));
-  if (layout.disc) parts.push(prism(layout.disc.radiusX, layout.disc.radiusZ, layout.disc.height, layout.disc.color, layout.disc.top));
+  if (layout.disc) parts.push(prism(layout.disc.radiusX, layout.disc.radiusZ, layout.disc.bottom, layout.disc.height, layout.disc.color, layout.disc.top));
   const mesh = join(parts);
   // Centred: the primitives are, and the entity's box is fitted to the mesh's bounds.
   let [minY, maxY] = [Infinity, -Infinity];
@@ -223,7 +309,7 @@ export function platformColliders(p: Readonly<Record<string, number>>) {
   const max = [-Infinity, -Infinity, -Infinity];
   const grow = (point: readonly number[]) => point.forEach((value, k) => { min[k] = Math.min(min[k]!, value); max[k] = Math.max(max[k]!, value); });
   for (const box of layout.boxes) { grow(box.min); grow(box.max); }
-  if (layout.disc) { grow([-layout.disc.radiusX, 0, -layout.disc.radiusZ]); grow([layout.disc.radiusX, layout.disc.height, layout.disc.radiusZ]); }
+  if (layout.disc) { grow([-layout.disc.radiusX, layout.disc.bottom, -layout.disc.radiusZ]); grow([layout.disc.radiusX, layout.disc.height, layout.disc.radiusZ]); }
   const fraction = (value: number, k: number) => Math.round(Math.min(1, Math.max(0, (value - min[k]!) / Math.max(1e-6, max[k]! - min[k]!))) * 10000) / 10000;
   return layout.colliders.map(box => ({
     min: box.min.map(fraction) as [number, number, number],

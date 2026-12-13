@@ -226,3 +226,141 @@ test('parcours en un clic : le pont sur un trou pose quai, pont mobile, trou noi
   await expect(page.locator('[data-form-settings="platform"]')).toBeVisible();
   await expect(page.locator('[data-form-settings="platform"]')).toContainText('Mouvement');
 });
+
+// Lots PF-1 et PF-3 (docs/92, greg 2026-12-13) : modèles en images glissés dans la vue ; plateforme
+// humaine séparée, liaison mécanique et couleur dans la fiche.
+test('plateformes : glisser une image dans la vue, plateforme humaine sur pieds, au plafond, couleur', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
+  const canvas = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.getByRole('button', { name: 'Plateformes', exact: true }).click();
+  const side = left.locator('[data-equipment-side]');
+  const human = side.locator('[data-equipment-model="form:platform:human"]');
+  await expect(human.locator('img')).toHaveCount(1);
+  await expect(human).toHaveAttribute('draggable', 'true');
+  if (process.env.AGI_R_SAVE_PHOTOS) {
+    await expect(human.locator('img')).toHaveAttribute('src', /./, { timeout: 30_000 });
+    await expect(side.locator('[data-equipment-model="kit:roof-walkway"] img')).toHaveAttribute('src', /./, { timeout: 30_000 }).catch(() => undefined);
+    await side.locator('.route-models').screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/plateformes-images.png` });
+  }
+  // Dragged into the view: posed where it is let go, chosen, its sheet open.
+  const box = (await canvas.boundingBox())!;
+  await human.dragTo(canvas, { targetPosition: { x: box.width * 0.5, y: box.height * 0.7 } });
+  await expect(canvas).toHaveAttribute('data-edit-selection', /^plateforme-humaine-\d+$/);
+  const sheet = page.locator('[data-form-settings="platform"]');
+  await expect(sheet).toHaveAttribute('data-platform-scale', 'human');
+  await expect(sheet.locator('h3')).toHaveText('Plateforme humaine');
+  await expect(sheet.locator('[data-platform-mount="legs"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(sheet.locator('[data-platform-height="0.9"]')).toHaveAttribute('aria-pressed', 'true');
+  // Hung from the ceiling: rods up to it, their length shown.
+  await sheet.locator('[data-platform-mount="ceiling"]').click();
+  await expect(sheet.locator('[data-platform-mount="ceiling"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(sheet.locator('[data-form-param="up"]')).toBeVisible();
+  // Blue.
+  await sheet.locator('[data-platform-tint="2"]').click();
+  await expect(sheet.locator('[data-platform-tint="2"]')).toHaveAttribute('aria-pressed', 'true');
+  await frameSelection(page);
+  if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/plateforme-humaine.png` });
+});
+
+// Lot PF-4 (docs/92) : une rampe ajoutée sur un côté de la plateforme, liée, qui suit sa hauteur.
+test('rampe liée : ajoutée depuis la fiche de la plateforme, réglée, elle suit la hauteur', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
+  const canvas = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.getByRole('button', { name: 'Plateformes', exact: true }).click();
+  const side = left.locator('[data-equipment-side]');
+  await side.locator('[data-equipment-model="form:platform"]').click();
+  await expect(canvas).toHaveAttribute('data-edit-selection', /^forme-platform-\d+$/);
+  const platformId = (await canvas.getAttribute('data-edit-selection'))!;
+  const sheet = page.locator('[data-form-settings="platform"]');
+  await sheet.locator('[data-ramp-side="north"]').click();
+  await expect(canvas).toHaveAttribute('data-edit-selection', /^rampe-\d+$/);
+  const ramp = page.locator('[data-form-settings="ramp"]');
+  await expect(ramp.locator('[data-ramp-parent]')).toHaveAttribute('data-ramp-parent', platformId);
+  await expect(ramp.locator('[data-ramp-steepness="0.25"]')).toHaveAttribute('aria-pressed', 'true');
+  await ramp.locator('[data-ramp-surface="ice"]').click();
+  await expect(ramp.locator('[data-ramp-surface="ice"]')).toHaveAttribute('aria-pressed', 'true');
+  // Back to the platform: 48 cm, the ramp follows.
+  await side.locator(`[data-equipment-item="${platformId}"]`).click();
+  await expect(sheet.locator('[data-platform-ramps]')).toHaveAttribute('data-platform-ramps', '1');
+  await sheet.locator('[data-platform-height="0.48"]').click();
+  await expect(sheet.locator('[data-platform-height="0.48"]')).toHaveAttribute('aria-pressed', 'true');
+  await sheet.locator('[data-ramp-side="north"]').click();
+  await expect(canvas).toHaveAttribute('data-edit-selection', /^rampe-\d+$/);
+  await expect(page.locator('[data-form-settings="ramp"]')).toContainText('Montée 48 cm');
+  await frameSelection(page);
+  if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/rampe-liee.png` });
+});
+
+// Lot PF-6 (docs/92) : tapis roulant prolongé par tronçons, virage compris, vitesse de la ligne.
+test('tapis roulant : prolongé tout droit puis en virage depuis sa fiche', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
+  const canvas = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.getByRole('button', { name: 'Plateformes', exact: true }).click();
+  await left.locator('[data-equipment-side] [data-equipment-model="floor-belt"]').click();
+  const belt = page.locator('[data-form-settings="belt"]');
+  await expect(belt).toHaveAttribute('data-belt-pieces', '1');
+  await expect(belt.locator('[data-belt-side="west"]')).toBeDisabled();
+  await belt.locator('[data-belt-side="east"]').click();
+  await expect(canvas).toHaveAttribute('data-edit-selection', /^tapis-\d+$/);
+  await expect(page.locator('[data-form-settings="belt"]')).toHaveAttribute('data-belt-pieces', '2');
+  await page.locator('[data-form-settings="belt"] [data-belt-side="north"]').click();
+  await expect(page.locator('[data-form-settings="belt"]')).toHaveAttribute('data-belt-pieces', '3');
+  // Answer 704: a slope up, then flat again at the top.
+  await expect(page.locator('[data-form-settings="belt"] [data-belt-climb="down"]')).toBeDisabled();
+  await page.locator('[data-form-settings="belt"] [data-belt-climb="up"]').click();
+  await expect(page.locator('[data-form-settings="belt"]')).toHaveAttribute('data-belt-pieces', '4');
+  await page.locator('[data-form-settings="belt"] [data-belt-side="north"]').click();
+  await expect(page.locator('[data-form-settings="belt"]')).toHaveAttribute('data-belt-pieces', '5');
+  await frameSelection(page);
+  if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/tapis-virage.png` });
+});
+
+// Lot PF-5 (réponses 705, 729) : le trajet d'une plateforme mobile s'ouvre dans « Animer », ses points y sont modifiables.
+test('plateforme mobile : « Ouvrir dans Animer » montre son trajet, réglable là aussi', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.getByRole('button', { name: 'Plateformes', exact: true }).click();
+  await left.locator('[data-equipment-side] [data-equipment-model="form:platform"]').click();
+  const sheet = page.locator('[data-form-settings="platform"]');
+  await sheet.locator('[data-platform-move="cycle"]').click();
+  const id = (await page.locator('canvas[data-robot-model]').getAttribute('data-edit-selection'))!;
+  await sheet.locator(`[data-platform-animate="${id}"]`).click();
+  const routes = page.locator('[data-anim-routes]');
+  await expect(routes).toBeVisible({ timeout: 20_000 });
+  const editor = routes.locator(`[data-anim-route-editor="${id}"]`);
+  await expect(editor).toBeVisible();
+  await expect(editor).toHaveAttribute('data-platform-movement', 'cycle');
+  // Changed in « Animer »: a signal-less mode, « R-01 dessus ».
+  await editor.locator('[data-platform-move="auto"]').click();
+  await expect(routes.locator(`[data-anim-route-editor="${id}"]`)).toHaveAttribute('data-platform-movement', 'auto');
+});
+
+// Lot PF-7 (réponse 725) : la rambarde d'une plateforme prise dans l'outil « Rambardes ».
+test('plateforme : rambarde de l’outil (barreaux) sur les côtés libres, puis rambarde intégrée', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
+  const canvas = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.getByRole('button', { name: 'Plateformes', exact: true }).click();
+  await left.locator('[data-equipment-side] [data-equipment-model="form:platform:human"]').click();
+  const sheet = page.locator('[data-form-settings="platform"]');
+  await sheet.locator('[data-platform-rail="rambarde-barreaux"]').click();
+  await expect(sheet.locator('[data-platform-rail="rambarde-barreaux"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(sheet.locator('[data-platform-edge="none"]')).toHaveAttribute('aria-pressed', 'true');
+  await frameSelection(page);
+  if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/plateforme-rambarde-outil.png` });
+  await sheet.locator('[data-platform-rail="none"]').click();
+  await expect(sheet.locator('[data-platform-edge="rail"]')).toHaveAttribute('aria-pressed', 'true');
+});

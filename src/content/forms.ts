@@ -2,7 +2,7 @@ import { bounds } from '../geometry/mesh';
 import { buildPrimitive, primitiveDefaults, primitives, type Axis, type PrimitiveId, type PrimitiveParam } from '../geometry/primitives';
 import type { Entity, Room } from './room';
 import { localSize, orientationMatrix } from './room-edit';
-import { platformColliders } from '../geometry/platform';
+import { platformBase, platformColliders } from '../geometry/platform';
 import { stairRailColliders } from '../geometry/stair-rail';
 
 /**
@@ -67,6 +67,12 @@ export function formSize(form: Form): [number, number, number] {
   return box.max.map((value, k) => Math.max(0.01, round(value - box.min[k]!))) as [number, number, number];
 }
 
+/**
+ * Height of a form's lowest point over the floor it stands on (lot PF-1): a floating or hung
+ * platform's deck is that high; every other form touches the floor (0).
+ */
+export const formBase = (form: Form) => form.shape === 'platform' ? platformBase(form.params) : 0;
+
 function freeId(room: Pick<Room, 'entities'>, prefix: string) {
   let serial = 1;
   while (room.entities.some(entity => entity.id === `${prefix}-${serial}`)) serial++;
@@ -79,7 +85,7 @@ export function createFormPiece(room: Pick<Room, 'entities'>, shape: string, x =
   const form: Form = { shape, params: cleanParams(shape, primitiveDefaults(shape)) };
   const size = formSize(form);
   return {
-    id: freeId(room, `forme-${shape}`), label: primitives[shape].label, position: [x, round(size[1] / 2), z], size,
+    id: freeId(room, `forme-${shape}`), label: primitives[shape].label, position: [x, round(formBase(form) + size[1] / 2), z], size,
     color: '#8fa3ad', solid: true, model: 'block', form, ...collidersOf(form),
   } as Entity;
 }
@@ -113,7 +119,8 @@ export function withFormChange(entity: Entity, change: { param?: [key: string, v
   const local = localSize(entity);
   const stretch = change.axis ? [1, 1, 1] : local.map((value, k) => value / before[k]!);
   const size = worldSize(entity, natural.map((value, k) => Math.max(0.01, round(value * stretch[k]!))) as Vec3);
-  const bottom = entity.position[1] - entity.size[1] / 2;
+  // The floor it stands on is kept: a deck lifted off the floor (lot PF-1) keeps its height.
+  const bottom = entity.position[1] - entity.size[1] / 2 - formBase(form) + formBase(next);
   const { colliders: _old, ...rest } = entity;
   void _old;
   return { ...rest, form: next, ...collidersOf(next), size, position: [entity.position[0], round(bottom + size[1] / 2), entity.position[2]] };

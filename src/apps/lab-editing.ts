@@ -74,6 +74,8 @@ export function mountLabEditing(lab: LabEditingHost) {
       toolsTab.showPanel();
     },
     addItem: value => catalogAdd(value),
+    // Lot PF-3: the models of « Outils » glide into the view like the catalogue's.
+    dragItem: { start: value => { dragged = value; }, end: () => { dragged = undefined; tools.clear(); } },
     // « Conduits » of the « Outils » tab (lot CD-1): « Voir dans le plan 2D ».
     openPlanDuct: id => floorPlan.open({ kind: 'duct', id }),
   });
