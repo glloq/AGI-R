@@ -41,6 +41,8 @@ export const playerHistorySchema = z.strictObject({
   lastFalls: z._default(count, 0),
   /** Her mood when the player left. */
   mood: z.optional(z.enum(ziaMoods)),
+  /** Her affection when the player left (ZA-4). */
+  affection: z.optional(z.int().check(z.gte(0), z.lte(100))),
   /** Memories marked « gardée entre les parties », as they were. */
   kept: z._default(z.record(z.string().check(z.maxLength(64)), z.union([z.boolean(), z.number()])), {}),
   /** Best time of a won play (s). */

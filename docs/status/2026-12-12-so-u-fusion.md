@@ -35,7 +35,7 @@ fusion elle-même est faite par le fil qui tient le projet, quand c'est possible
 
 1. **Préfixe de lot « SO-U »** : provisoire, jamais reçu du coordinateur (docs/80). Les fichiers
    `docs/status/2026-12-12-so-u*.md` et les noms de tests le portent ; à confirmer ou à renommer.
-2. **`docs/atelier-sons-interface.md`** : document sans numéro, faute d'en avoir reçu un.
+2. **`docs/87-atelier-sons-interface.md`** : document sans numéro, faute d'en avoir reçu un.
    `tests/doc-numbers.test.ts` passe (aucun numéro en double). Lui donner un numéro, ou le laisser
    ainsi.
 3. **Variante « sas hydraulique »** (démonstration de SO-V5) : absente de la nouvelle Complexe, qui
@@ -97,7 +97,7 @@ Suite navigateur complète : 468 tests réussis, voir « Suite navigateur » ci-
   sans carte graphique ; l'assourdissement (`MUFFLE_HZ`, 700 Hz) et la part des planchers (20 %)
   sont des premiers réglages, à juger à l'oreille.
 - Lots prévus et non faits : SO-U6 (point sonore), SO-U7 (texte flottant), SO-U8 (ambiance
-  importée) ; voir `docs/atelier-sons-interface.md`.
+  importée) ; voir `docs/87-atelier-sons-interface.md`.
 
 ## Suite navigateur
 
@@ -151,3 +151,12 @@ Troisième passe de la suite navigateur lancée sur `d16d2ce` (mêmes commandes)
 fusionner sans attendre sa fin** (13 décembre, 2 h 36 heure de Paris) : à ce moment, moitié 1/2,
 132 tests réussis sur 238, aucun échec, aucune reprise. La passe continue après la fusion ; son
 résultat final est donné dans le fil du projet, et tout échec sera corrigé sur une nouvelle branche.
+
+## Décisions après la fusion (2026-12-13)
+
+Fusion faite : PR #166 (`fa05603`) ; PR #155 fermée. Réponses de greg et du coordinateur :
+
+- **540** Préfixe de lot « SO-U » : gardé tel quel.
+- **541** Le document de l'interface prend le numéro 87 : `docs/87-atelier-sons-interface.md`.
+- **542** Variante « sas hydraulique » : laissée hors de Complexe, aucun test ni démonstration n'en a
+  besoin (elle reste dans `tests/fixtures/maps/complexe-v1.ts`).

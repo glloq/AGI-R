@@ -54,11 +54,11 @@ test('page « Terminaux » : énigme créée, modifiée, simulée, validée puis
   await ateliers.getByRole('button', { name: 'ZIA' }).click();
   await expect(shell).toHaveAttribute('data-terminals', 'edit', { timeout: 20_000 });
   await expect(ateliers.getByRole('button', { name: 'Construire' })).toHaveAttribute('aria-pressed', 'false');
-  await expect(message).toContainText('Aucun terminal programmé');
-  // No program: the creation panel only (object, model and what it does), no empty tabs.
+  // ZIA opens on her exchanges (ZA-1); a section of the terminal offers to program one.
+  await expect(dock.locator('[data-term-tab="exchanges"]')).toHaveAttribute('aria-current', 'true');
+  await tab('general').click();
   const create = dock.locator('[data-term-create]');
   await expect(create).toBeVisible();
-  await expect(dock.locator('.term-columns')).toBeHidden();
 
   // 2. A riddle from its model, on the room's terminal.
   await dock.locator('[data-term-template]').selectOption('riddle');

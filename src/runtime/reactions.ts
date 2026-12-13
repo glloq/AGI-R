@@ -52,6 +52,8 @@ export interface ReactionHost {
   history?(): HistoryReader | undefined;
   /** A statistic of this play (Z-12). */
   stat?(id: StatId): number;
+  /** Her affection for R-01 (ZA-4). */
+  ziaAffection?(): number;
 }
 
 /** What the runner needs of the clips made from the reactions (content/reaction-clips.ts). */
@@ -316,6 +318,7 @@ export class Reactions {
     ziaMood: () => this.host.ziaMood?.() ?? 'neutral',
     history: () => this.host.history?.(),
     stat: id => this.host.stat?.(id) ?? 0,
+    ziaAffection: () => this.host.ziaAffection?.() ?? 50,
   };
 
   private term(term: Term): boolean {
