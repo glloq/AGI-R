@@ -73,6 +73,8 @@ it('les objectifs ne changent rien à la simulation : mêmes états avec et sans
   }
   const state: Partial<ReturnType<World['snapshot']>> = watched.snapshot();
   delete state.objectives;
+  // The statistics count the steps reached (Z-12): the only trace of the objectives.
+  if (state.stats) delete state.stats.values.objectives;
   expect(state).toEqual(plain.snapshot());
   expect(plain.objectiveProgress).toBeUndefined();
 });

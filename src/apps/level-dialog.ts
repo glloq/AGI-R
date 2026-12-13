@@ -22,12 +22,13 @@ import { darkRoom } from '../content/engine-settings';
 import { blinks, LANGUAGE_COLORS, NIGHT_GLOW, nightGlow } from '../content/light-language';
 import { engineTab } from './level-engine-tab';
 import { objectivesTab, without } from './level-objectives-tab';
+import { statsTab } from './level-stats-tab';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
 type Settings = NonNullable<Room['settings']>;
 type Loading = NonNullable<Settings['loading']>;
 
-export type LevelTab = 'general' | 'ambience' | 'ghost' | 'browser' | 'loading' | 'engine' | 'objectives' | 'checks';
+export type LevelTab = 'general' | 'ambience' | 'ghost' | 'browser' | 'loading' | 'engine' | 'objectives' | 'stats' | 'checks';
 
 const TABS: readonly { id: LevelTab; label: string }[] = [
   { id: 'general', label: 'Général' },
@@ -37,6 +38,7 @@ const TABS: readonly { id: LevelTab; label: string }[] = [
   { id: 'loading', label: 'Chargement' },
   { id: 'engine', label: 'Moteur & performances' },
   { id: 'objectives', label: 'Objectifs' },
+  { id: 'stats', label: 'Statistiques' },
   { id: 'checks', label: 'Vérification' },
 ];
 
@@ -192,7 +194,11 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
       const rest = without(editor.document!, 'objectives');
       return commit(next ? { ...rest, objectives: next } : rest);
     });
-    const builders: Record<LevelTab, (room: Room) => Node[]> = { general, objectives, ambience, ghost, browser, loading, engine, checks };
+    const stats = (level: Room) => statsTab(level, next => {
+      const rest = without(editor.document!, 'stats');
+      return commit(next ? { ...rest, stats: next } : rest);
+    });
+    const builders: Record<LevelTab, (room: Room) => Node[]> = { general, objectives, stats, ambience, ghost, browser, loading, engine, checks };
     panel.replaceChildren(...builders[current](room));
     if (current === 'ambience' && focusPart) {
       const part = panel.querySelector<HTMLElement>(`[data-light-part="${focusPart}"]`);

@@ -1,6 +1,13 @@
 // Player et campagne.
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { approachPrompt, driveUntil, face, faceTowards, fixtureRoom, goTo, openTestRoom, pushUntil, robotPosition, turnSteps, untilPlayable, west } from './helpers';
+
+/** Each exit shows the end-of-level table first (Z-12): « Continuer » goes on to the next room. */
+async function passEndTable(page: Page) {
+  const table = page.locator('[data-end-table]');
+  await expect.poll(async () => { await page.clock.runFor(50).catch(() => undefined); return table.isVisible(); }, { timeout: 15_000 }).toBe(true);
+  await table.locator('[data-end-table-continue]').click();
+}
 
 test('joue la liaison et passe de Lab à Player avec un seul canvas', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/switch'));
@@ -39,6 +46,7 @@ test('termine la campagne au clavier jusqu’au message final', async ({ page })
   const canvas = page.locator('canvas[data-robot-model]');
   const title = page.getByRole('heading', { level: 1 });
   const arrive = async (room: string) => {
+    await passEndTable(page);
     await expect(title).toHaveText(room);
     await untilPlayable(page);
     await page.clock.runFor(300);
@@ -203,11 +211,13 @@ test('joue au clavier de l’atelier jusqu’à la baie optique en ouvrant la po
   await face(page, 0, true);
   await driveUntil(page, 'Vers l’annexe');
   await page.keyboard.press('e');
+  await passEndTable(page);
   await expect(title).toHaveText('Annexe de liaison');
   await untilPlayable(page);
   await face(page, 0, true);
   await driveUntil(page, 'Vers la salle des relais');
   await page.keyboard.press('e');
+  await passEndTable(page);
   await expect(title).toHaveText('Salle des relais');
   await untilPlayable(page);
   await expect(page.locator('[data-progress]')).toContainText('Salle 3/7');
@@ -222,6 +232,7 @@ test('joue au clavier de l’atelier jusqu’à la baie optique en ouvrant la po
   await face(page, Math.atan2(1.15, 2.05), true);
   await driveUntil(page, 'Vers la baie optique', 6000);
   await page.keyboard.press('e');
+  await passEndTable(page);
   await expect(title).toHaveText('Baie optique');
   await untilPlayable(page);
   await page.clock.runFor(600);
@@ -252,6 +263,7 @@ test('visite l’annexe du Player et retraverse la porte déjà ouverte', async 
   await expect(status).toContainText('Vers l’annexe');
   await page.keyboard.up('w');
   await page.keyboard.press('e');
+  await passEndTable(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Annexe de liaison');
   await untilPlayable(page);
   await expect(canvas).toHaveCount(1);
@@ -267,6 +279,7 @@ test('visite l’annexe du Player et retraverse la porte déjà ouverte', async 
   await page.clock.runFor(100);
   await expect(status).toContainText('Retour vers l’atelier');
   await page.keyboard.press('e');
+  await passEndTable(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Atelier de référence');
   await untilPlayable(page);
   await page.keyboard.down('w');
