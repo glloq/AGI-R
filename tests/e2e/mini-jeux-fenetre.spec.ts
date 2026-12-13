@@ -157,7 +157,11 @@ test('MJ-8 : Caisses se joue au clavier et U annule, Tunnel démarre au clic', a
   // Some of the four directions move the probe: each move is counted, U counts its undo too.
   for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) await page.keyboard.press(key);
   await expect(crates).toHaveAttribute('data-mini-status', /Coups : [1-9]/);
+  // MJ-9: a game won before (a record in this browser) is marked in the list.
+  await page.evaluate(() => localStorage.setItem('agi-r.mini-records', JSON.stringify({ 'tunnel:1:::': 12.5 })));
   await window.locator('[data-mini-menu]').click();
+  await expect(window.locator('[data-mini-choice="tunnel"]')).toHaveAttribute('data-mini-won', '');
+  await expect(window.locator('[data-mini-choice="crates"]')).not.toHaveAttribute('data-mini-won');
   await window.locator('[data-mini-choice="tunnel"]').click();
   const tunnel = window.locator('canvas[data-mini-game="tunnel"]');
   await tunnel.click();
