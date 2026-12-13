@@ -572,6 +572,8 @@ export function startSession(
       showEndTable(host, {
         title: world.room.title, shown, values: world.stats.state.values,
         history: playerHistory?.history(), previous: playerHistory?.previousRecords(), rooms: world.room.floorPlan?.rooms.length,
+        roomTimes: Object.entries(world.stats.state.roomTimes ?? {}).filter(([, seconds]) => seconds >= 0.5).sort((a, b) => b[1] - a[1])
+          .map(([id, seconds]) => [world.room.floorPlan?.rooms.find(room => room.id === id)?.label ?? id, seconds] as const),
       }, () => {
         ending = false;
         paused = false;
@@ -1791,7 +1793,8 @@ export function startSession(
     // Maj held when the right button goes down: for the whole drag the slide takes the other mode
     // of the « Caméra au sol / libre » button (greg, 2026-12-12): with the ground camera the view
     // moves in height too, with the free camera the height stays locked. Maj + left: usual slide.
-    const swap = pan && event.button === 2 && event.shiftKey;
+    // Ctrl does the same (greg, q. 760): Firefox forces its own menu when Maj is held at the release.
+    const swap = pan && event.button === 2 && (event.shiftKey || event.ctrlKey);
     drag = { x: event.clientX, y: event.clientY, pan, swap, middle, startX: event.clientX, startY: event.clientY };
     canvas.setPointerCapture(event.pointerId);
   }, { signal });
@@ -1814,7 +1817,10 @@ export function startSession(
   }, { signal });
   /** The mode R-01 had before a middle click folded it into the compact tank (greg, 2026-12-11). */
   let beforeCompact: RobotModeId | undefined;
+  /** When the last slide of the view ended: its right button release opens no menu (below). */
+  let slideEnded = -Infinity;
   canvas.addEventListener('pointerup', event => {
+    if (drag?.pan) slideEnded = performance.now();
     // Play: a middle click (no drag) folds R-01 into the compact tank, the next one gives back the
     // mode it had (refused with its reason, as M, when the level or the space forbids it).
     if (drag?.middle && !editorCamera() && readyToSimulate() && !paused && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 6) {
@@ -1855,6 +1861,12 @@ export function startSession(
   // Right button in play: the robot lamp, as F, pressed on `pointerdown` (refused with its reason
   // when the level forbids it or a floppy must grant it first); no menu of the browser.
   canvas.addEventListener('contextmenu', event => event.preventDefault(), { signal });
+  // Editor: the release of a right drag (with or without Maj) opens no menu of the browser, even
+  // when the pointer ends over something else than the view (greg, 2026-12-13). Firefox alone
+  // forces its own menu while Maj is held at the release: no page can stop it there.
+  window.addEventListener('contextmenu', event => {
+    if (editorCamera() && (drag?.pan || performance.now() - slideEnded < 500)) event.preventDefault();
+  }, { signal, capture: true });
   window.addEventListener('pointerup', event => { if (event.button === 2) lampRelease(); }, { signal });
   canvas.addEventListener('wheel', event => {
     if (firstPerson) {

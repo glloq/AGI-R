@@ -31,6 +31,8 @@ export const PLAY_STATS = {
   'pit-falls': { label: 'Chutes dans un trou', group: 'Échecs', unit: 'count', best: 'low' },
   disconnections: { label: 'Déconnexions (trou noir)', group: 'Échecs', unit: 'count', best: 'low' },
   'battery-used': { label: 'Batterie consommée', group: 'Batterie', unit: '%', best: 'low' },
+  /** Lot Z-13 (greg 2026-12-13): what is left at the end (or now). */
+  'battery-left': { label: 'Batterie restante', group: 'Batterie', unit: '%', best: 'high', total: 'max' },
   charges: { label: 'Recharges', group: 'Batterie', unit: 'count' },
   'lamp-boosts': { label: 'Boosts de la lampe', group: 'Batterie', unit: 'count' },
   interactions: { label: 'Objets actionnés', group: 'Énigmes', unit: 'count' },
@@ -40,12 +42,14 @@ export const PLAY_STATS = {
   rooms: { label: 'Pièces visitées', group: 'Exploration', unit: 'count', best: 'high', total: 'max' },
   'zia-messages': { label: 'Messages de ZIA', group: 'ZIA', unit: 'count' },
   'zia-answers': { label: 'Réponses à ZIA', group: 'ZIA', unit: 'count' },
+  /** Lot Z-13: what the player wrote that none of her keywords answered (she babbled at random). */
+  'zia-babble': { label: 'Messages à ZIA pour rien', group: 'ZIA', unit: 'count' },
 } as const satisfies Record<string, StatSpec>;
 export type StatId = keyof typeof PLAY_STATS;
 export const statIds = Object.keys(PLAY_STATS) as [StatId, ...StatId[]];
 
 /** Shown at the end when the author chose nothing. */
-export const DEFAULT_SHOWN_STATS: readonly StatId[] = ['time', 'tries', 'distance', 'jumps', 'drops', 'bumps', 'pit-falls', 'battery-used', 'rooms'];
+export const DEFAULT_SHOWN_STATS: readonly StatId[] = ['time', 'tries', 'distance', 'jumps', 'drops', 'bumps', 'pit-falls', 'battery-used', 'battery-left', 'rooms', 'zia-babble'];
 
 /**
  * The author's choice (optional, no schema bump): `record` the statistics kept (absent: all),

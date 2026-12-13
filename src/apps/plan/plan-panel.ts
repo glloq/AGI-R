@@ -41,6 +41,10 @@ export interface PlanPanel {
   render(): void;
   /** Shows the whole storey again. */
   fit(): void;
+  /** The ground point under a point of the page (client pixels), on the storey shown. */
+  groundAt(clientX: number, clientY: number): [number, number] | undefined;
+  /** Shows a ground point of a storey: its storey, and the plan slid to it when it is out of sight. */
+  reveal(x: number, z: number, storey: number): void;
   storey: number;
   dispose(): void;
 }
@@ -78,6 +82,7 @@ export function mountPlanPanel(host: PlanPanelHost, className = ''): PlanPanel {
   element.append(canvas, bar, tip, empty);
 
   let storey = 0;
+  let drawnOnce = false;
   let view: PlanView | undefined;
   /** The storey the view was fitted to: an edited plan keeps the view, another storey refits. */
   let fittedTo: { storey: number } | undefined;
@@ -107,6 +112,7 @@ export function mountPlanPanel(host: PlanPanelHost, className = ''): PlanPanel {
     canvas.hidden = plan === undefined;
     canvas.dataset.planStorey = String(storey);
     if (!plan || !element.isConnected) return;
+    drawnOnce = true;
     const { width, height } = size();
     const ratio = Math.min(2, window.devicePixelRatio || 1);
     if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
@@ -146,6 +152,8 @@ export function mountPlanPanel(host: PlanPanelHost, className = ''): PlanPanel {
    */
   const on = <K extends 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel' | 'pointerleave' | 'wheel' | 'dblclick' | 'contextmenu'>(type: K, handler: (event: WindowEventMap[K]) => void, passive = true) => {
     window.addEventListener(type, event => {
+      // A panel dropped with its page (a tab of a dialog drawn again) lets go of the window.
+      if (drawnOnce && !element.isConnected) { dispose(); return; }
       if (event.target !== canvas) return;
       event.stopPropagation();
       handler(event);
@@ -222,11 +230,31 @@ export function mountPlanPanel(host: PlanPanelHost, className = ''): PlanPanel {
   // A new size of the panel (the atelier's height changed): drawn again at the new size.
   const resize = new ResizeObserver(() => render());
   resize.observe(canvas);
+  function dispose() { lifetime.abort(); resize.disconnect(); element.remove(); }
+
+  function groundAt(clientX: number, clientY: number): [number, number] | undefined {
+    if (!view) return undefined;
+    const rect = canvas.getBoundingClientRect();
+    return toGround(view, size(), clientX - rect.left, clientY - rect.top);
+  }
+  function reveal(x: number, z: number, onStorey: number) {
+    if (onStorey !== storey) {
+      storey = onStorey;
+      // The new storey is fitted first, then slid to the point if it is still out of sight.
+      render();
+    }
+    if (!view) return render();
+    const { width, height } = size();
+    const [px, pz] = toScreen(view, { width, height }, x, z);
+    const margin = 40;
+    if (px < margin || pz < margin || px > width - margin || pz > height - margin) view = { ...view, x, z };
+    render();
+  }
 
   return {
-    element, canvas, render, fit,
+    element, canvas, render, fit, groundAt, reveal,
     get storey() { return storey; },
     set storey(value: number) { if (value !== storey) { storey = value; render(); } },
-    dispose() { lifetime.abort(); resize.disconnect(); element.remove(); },
+    dispose,
   };
 }

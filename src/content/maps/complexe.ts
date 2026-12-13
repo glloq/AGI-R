@@ -80,7 +80,9 @@ export function complexePlan(): FloorPlanInput {
     ambience: { level: 0.8, shadows: false },
     storeys: [{ label: 'Rez-de-chaussée' }, { label: 'Étage de ZIA' }],
     rooms: ROOMS,
-    doors: MANUAL_DOORS.map(({ door, z }, n) => ({ id: door, x: 9, z, kind: 'door' as const, auto: false, look: n ? 'fire' as const : 'industrial' as const })),
+    // Lot AC-1 (docs/93): the red room's industrial door slides in two leaves, the dark room's fire
+    // door swings on its hinges (its look's own motion, it never rises).
+    doors: MANUAL_DOORS.map(({ door, z }, n) => ({ id: door, x: 9, z, kind: 'door' as const, auto: false, ...(n ? { look: 'fire' as const } : { look: 'industrial' as const, motion: 'slide2' as const, width: 1.1 }) })),
     stairs: [CAGE],
     ducts: [
       // From the hall through the east wall into the dark room; its hatch in the hall opens by
@@ -243,6 +245,11 @@ export function complexeRoom(): Room {
       add(up(piece(structure, 'terminal', 'terminal', 'Terminal de sortie', [8.4, 3.4], {
         mechanism: { type: 'terminal', prompt: 'Code de sortie ?', answers: [COMPLEXE_CODE], hint: 'La pièce sombre : allumez la lampe et regardez le sol.' },
       }, 3)));
+      // Lot Z-13: the score board on the south wall, dark until R-01 comes within 5 m (near the hatch),
+      // then the play's results; the code typed at the terminal lights it again (new random lines).
+      add(up(piece(structure, 'kit:video-conference-screen', 'tableau-scores', 'Tableau des scores', [7.4, 6.85], {
+        screen: { show: 'scores', scores: { title: 'Résultats de R-01' } },
+      }, 2), 1.3));
       add(up(piece(structure, 'exit', 'sortie', 'Trappe de sortie', [7.4, 2.6], { model: 'exit-hatch', mechanism: { type: 'exit', locked: true } })));
       // Jumps (P-1, P-0): a step (small hop), a crate (charged jump), a landing (at the limit).
       for (const [id, label, x, h, style, edge] of [['saut-marche', 'Marche (12 cm)', 4.4, 0.12, 0, 0], ['saut-caisse', 'Caisse (30 cm)', 5.3, 0.3, 3, 0], ['saut-palier', 'Palier (48 cm)', 6.3, 0.48, 4, 2]] as const) {
@@ -292,6 +299,7 @@ export function complexeRoom(): Room {
     reactions: [
       { id: 'intro', label: 'Accueil', when: [{ on: 'level-starts' }], do: [say('Station technique. Sortez de la capsule et levez la tête.', 5)] },
       { id: 'bouton-rouge', label: 'Bouton de la salle rouge', group: 'Portes', once: true, when: [{ on: 'activated', entity: 'bouton-rouge' }], do: [say('La salle rouge s’ouvre.')] },
+      { id: 'scores-sortie', label: 'Code accepté : les scores', once: true, when: [{ on: 'turns-on', entity: 'terminal' }], do: [{ do: 'scores', board: 'tableau-scores' }] },
       { id: 'rouge', label: 'Plaque de la salle rouge', once: true, when: [{ on: 'turns-on', entity: 'plaque-rouge' }], do: [cue('success'), say('Plaque chargée : le terminal de l’étage attend le code.')] },
       { id: 'ambiance-zia', label: 'Ambiance · Ventilation de l’étage', group: 'Ambiances du Plan sonore', rerun: 'ignore',
         when: [{ on: 'level-starts' }, { on: 'every', seconds: 10 }], do: [{ do: 'pulse', entity: 'zia-ventilation', input: 'in' }] },

@@ -25,7 +25,8 @@ import { mountReactionsPanel } from './reactions-panel';
 import { mountViewMenu } from './view-menu';
 import { mountLogicIndex } from './logic-index';
 import type { LogicOpen } from '../../content/level-logic';
-import { markAt, planMarks, planWires, type PlanMark, type PlanMarkRole } from '../../content/plan-wiring';
+import { markAt, planMarks, planWires, reactionWires, type PlanMark, type PlanMarkRole } from '../../content/plan-wiring';
+import type { Reaction } from '../../content/reactions';
 import { mountPlanPanel } from '../plan/plan-panel';
 import { viewLease } from '../plan/view-lease';
 
@@ -780,7 +781,11 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   // The level's palette under the surface colours of the mouvements (docs/53 § 7.5 quater).
   const paletteFields = levelPaletteFields(dock, room);
   signal.addEventListener('abort', () => paletteFields.dispose());
+  /** The reaction the card shows (lot PV-2): the plan shows its objects and who starts what. */
+  let shownReaction: Reaction | undefined;
+  let redrawPlan = () => { /* Set once the plan is mounted. */ };
   const reactionsPanel = mountReactionsPanel(q('[data-auto-reactions]'), {
+    shown: reaction => { shownReaction = reaction; redrawPlan(); },
     room,
     editing: () => editor.editing,
     report,
@@ -855,6 +860,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       shownRoom = undefined;
       render();
       view.invalidate();
+      redrawPlan();
       report(next === 'reactions' ? 'Réactions : choisissez-en une à gauche, ou « + Réaction ». Chaque changement de la fiche est enregistré (Ctrl+Z pour revenir).'
         : 'Câblage avancé : le circuit des signaux, fil par fil. Les réactions s’écrivent dans l’onglet « Réactions ».');
     };
@@ -1177,11 +1183,16 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       if (!found) return;
       const selected = new Set(editor.editing ? editor.selectedIds : []);
       const here = new Map(found.marks.filter(mark => mark.storey === storey).map(mark => [mark.id, mark]));
+      // « Réactions » with a reaction open (PV-2): its objects only, from what starts it to what it reads or commands.
+      const reaction = dock.dataset.view === 'reactions' && shownReaction ? reactionWires(shownReaction) : undefined;
+      const roleOf = (mark: PlanMark): PlanMarkRole => !reaction ? mark.role
+        : reaction.from.includes(mark.id) ? 'sensor' : reaction.to.includes(mark.id) ? 'actuator' : 'other';
+      const wires = reaction?.wires ?? found.wires;
       // Wires first, under the objects: dashed through logic blocks, an arrow where the signal arrives.
       ctx.save();
       ctx.lineWidth = 2;
       let drawn = 0;
-      for (const wire of found.wires) {
+      for (const wire of wires) {
         const from = here.get(wire.from);
         const to = here.get(wire.to);
         if (!from || !to) continue;
@@ -1213,8 +1224,9 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
         ctx.save();
         ctx.translate(x, z);
         if (mark.angle) ctx.rotate(-mark.angle * Math.PI / 180);
-        ctx.globalAlpha = mark.role === 'other' ? 0.3 : 0.75;
-        ctx.fillStyle = ROLE_COLOURS[mark.role];
+        const role = roleOf(mark);
+        ctx.globalAlpha = role === 'other' ? (reaction ? 0.15 : 0.3) : 0.75;
+        ctx.fillStyle = ROLE_COLOURS[role];
         ctx.fillRect(-w / 2, -d / 2, w, d);
         ctx.globalAlpha = 1;
         if (selected.has(mark.id)) {
@@ -1227,6 +1239,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       const canvasElement = ctx.canvas as HTMLCanvasElement;
       canvasElement.dataset.planMarks = String(here.size);
       canvasElement.dataset.planWires = String(drawn);
+      canvasElement.dataset.planReaction = reaction ? [...reaction.from, '>', ...reaction.to].join(' ') : '';
       canvasElement.dataset.planSelected = [...selected].filter(id => here.has(id)).join(' ');
       // Where each object is drawn (CSS pixels of the canvas), for tests and tools.
       canvasElement.dataset.planSpots = JSON.stringify(Object.fromEntries([...here.values()].map(mark => [mark.id, at(mark.x, mark.z).map(Math.round)])));
@@ -1250,6 +1263,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     },
   }, 'auto-plan');
   plan.canvas.dataset.autoPlanCanvas = '';
+  redrawPlan = () => { if (!plan.element.hidden) plan.render(); };
   plan.canvas.setAttribute('aria-label', 'Plan du niveau : les objets reliés en couleur (vert : envoie, orange : reçoit), les fils en traits (tirets : par des blocs logiques). Un clic choisit un objet, glisser déplace le plan, la molette zoome.');
   const legend = document.createElement('div');
   legend.className = 'auto-plan-legend';
