@@ -155,7 +155,12 @@ const LOOP_SILENT = 0.005;
 /** The edge a loop sounding now has over a new one of the same loudness (A7). */
 const LOOP_HOLD = 1.25;
 /** The cache key of a ZzFX component: its parameters and seed say all of its samples. */
-const zzfxKey = (variant: PlayedVariant) => `zzfx:${variant.seed ?? 1}:${variant.zzfx!.join(',')}`;
+const zzfxKeys = new WeakMap<PlayedVariant, string>();
+const zzfxKey = (variant: PlayedVariant) => {
+  let key = zzfxKeys.get(variant);
+  if (key === undefined) zzfxKeys.set(variant, key = `zzfx:${variant.seed ?? 1}:${variant.zzfx!.join(',')}`);
+  return key;
+};
 
 /** A mono buffer: from the context, or from the browser alone before any context. */
 function makeBuffer(context: AudioContext | undefined, length: number, rate: number): AudioBuffer | undefined {
@@ -784,8 +789,10 @@ export class SoundPlayer {
     }
     for (const level of heard) {
       let voice = this.loopVoices.get(level.id);
-      const sample = level.sound ? this.loopSample(context, level.sound) : undefined;
-      if (voice && (voice.kind !== level.kind || voice.sound !== (sample && level.sound))) {
+      // The samples of its bank sound, looked up only while the voice does not play them yet.
+      const settled = voice && voice.kind === level.kind && voice.sound === level.sound;
+      const sample = !settled && level.sound ? this.loopSample(context, level.sound) : undefined;
+      if (voice && !settled && (voice.kind !== level.kind || voice.sound !== (sample && level.sound))) {
         this.loopVoices.delete(level.id);
         this.cutLoop(voice);
         voice = undefined;

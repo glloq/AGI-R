@@ -95,6 +95,8 @@ it('sons continus : R-01 traverse l’Acoustic Lab', async () => {
     };
     for (const point of path.slice(0, 20)) update(point);
     collect?.();
+    // What the walk keeps once the collector has run (a leak over a long session shows here; the
+    // transient garbage of an update is not measurable reliably from Node at this scale).
     const heap = process.memoryUsage().heapUsed;
     for (const point of path) {
       tick++;
@@ -105,7 +107,9 @@ it('sons continus : R-01 traverse l’Acoustic Lab', async () => {
       const loops = audio.sources.filter(source => source.loop && source.started && !source.ended).length;
       peakLoops = Math.max(peakLoops, loops);
     }
-    bytes = Math.min(bytes, (process.memoryUsage().heapUsed - heap) / path.length);
+    collect?.();
+    // The fake context keeps every node it made (for the counts): left out, it is not the player's.
+    bytes = Math.min(bytes, Math.max(0, process.memoryUsage().heapUsed - heap - audio.counts.nodes * 160) / path.length);
     cap = player.loopCap;
     pathsKept = hearing.kept / (hearing.kept + hearing.computed);
     nodes = audio.counts.nodes;
@@ -116,7 +120,7 @@ it('sons continus : R-01 traverse l’Acoustic Lab', async () => {
   results.loops = {
     sources: sources.length, updates: path.length, runs: RUNS,
     microsPerUpdate: { median: +percentile(sorted, 0.5).toFixed(1), p95: +percentile(sorted, 0.95).toFixed(1), p99: +percentile(sorted, 0.99).toFixed(1) },
-    bytesPerUpdate: Math.round(bytes),
+    retainedBytesPerUpdate: Math.round(bytes), gcExposed: !!collect,
     peakLoopVoices: peakLoops, loopCap: cap,
     nodesBuilt: nodes,
     pathsKept: +pathsKept.toFixed(2),

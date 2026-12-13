@@ -7,11 +7,12 @@
     "updates": 790,
     "runs": 5,
     "microsPerUpdate": {
-      "median": 8.6,
-      "p95": 55,
-      "p99": 127.3
+      "median": 7.2,
+      "p95": 57.6,
+      "p99": 123
     },
-    "bytesPerUpdate": 11703,
+    "retainedBytesPerUpdate": 0,
+    "gcExposed": true,
     "peakLoopVoices": 4,
     "loopCap": 4,
     "nodesBuilt": 313,
@@ -20,7 +21,7 @@
   "cues": {
     "asked": 2000,
     "played": 2000,
-    "microsPerCue": 4,
+    "microsPerCue": 3.6,
     "nodesPerPlayed": 2.8
   },
   "memory": {
@@ -30,10 +31,10 @@
   },
   "compile": {
     "levels": 9,
-    "compileMs": 140.8,
+    "compileMs": 141.2,
     "soundBytes": {
-      "before": 26127,
-      "after": 25890
+      "before": 27071,
+      "after": 26734
     },
     "shared": [],
     "perLevel": [
@@ -81,9 +82,12 @@
       },
       {
         "id": "carte-complexe",
-        "before": 5750,
-        "after": 5725,
-        "modules": []
+        "before": 6694,
+        "after": 6569,
+        "modules": [
+          "zzfx",
+          "composite"
+        ]
       },
       {
         "id": "z-industries-acoustic-lab",
@@ -97,8 +101,8 @@
   },
   "zzfx": {
     "sounds": 5,
-    "prepareMs": 22.56,
-    "microsPerPlay": 4.4,
+    "prepareMs": 26.18,
+    "microsPerPlay": 3.5,
     "pcmBytes": 356396,
     "builds": 5,
     "hits": 2000
