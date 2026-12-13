@@ -1,0 +1,40 @@
+/* The Lab's colour picker (color-picker.ts): a small window that can be moved, over everything. */
+.color-picker { position: fixed; inset: auto; margin: 0; z-index: 40; width: 200px; box-sizing: border-box; padding: 0 8px 8px;
+  display: flex; flex-direction: column; gap: 7px; overflow: visible; border: 1px solid #3c5562; border-radius: 8px;
+  background: rgba(14, 21, 26, .97); color: #e8eef0; font: 12px system-ui, sans-serif; box-shadow: 0 8px 24px rgba(0, 0, 0, .5); }
+.color-picker[hidden] { display: none; }
+.color-picker.is-dragged { opacity: .92; }
+.color-picker-head { display: flex; align-items: center; gap: 5px; height: 28px; margin: 0 -8px; padding: 0 3px 0 7px;
+  border-bottom: 1px solid #2f4450; border-radius: 8px 8px 0 0; background: #1b2a32; cursor: grab; user-select: none; touch-action: none; }
+.color-picker.is-dragged .color-picker-head { cursor: grabbing; }
+.color-picker-grip { opacity: .55; font-size: 13px; }
+.color-picker-title { flex: 1; margin: 0; font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.color-picker-close { width: 22px; height: 22px; margin: 0; padding: 0; border-radius: 4px; font-size: 15px; line-height: 1; }
+.color-picker-wheel { position: relative; width: 152px; height: 152px; margin: 0 auto; border-radius: 50%; touch-action: none; cursor: crosshair; }
+.color-picker-wheel canvas { display: block; width: 100%; height: 100%; border-radius: 50%; }
+.color-picker-wheel:focus-visible { outline: 2px solid #d7a464; outline-offset: 2px; }
+.color-picker-dot { position: absolute; width: 12px; height: 12px; margin: -8px 0 0 -8px; border: 2px solid #fff; border-radius: 50%;
+  box-shadow: 0 0 0 1px #000, 0 1px 3px #000a; pointer-events: none; }
+.color-picker-bright { width: 100%; height: 14px; margin: 0; -webkit-appearance: none; appearance: none; border-radius: 7px; border: 1px solid #3c5562;
+  background: linear-gradient(to right, #000, var(--bright-top, #fff)); }
+.color-picker-bright::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 16px; border: 2px solid #fff; border-radius: 4px;
+  background: var(--picked, #888); box-shadow: 0 0 0 1px #000; }
+.color-picker-bright::-moz-range-thumb { width: 10px; height: 14px; border: 2px solid #fff; border-radius: 4px; background: var(--picked, #888); }
+.color-picker-compare { display: flex; align-items: center; gap: 0; }
+.color-picker-before, .color-picker-after { width: 34px; height: 20px; margin: 0; padding: 0; border: 1px solid #3c5562; }
+.color-picker-before { border-radius: 4px 0 0 4px; border-right: 0; cursor: pointer; }
+.color-picker-after { border-radius: 0 4px 4px 0; }
+.color-picker .color-picker-hex { position: static; margin-left: auto; padding: 0; background: none; color: #e8eef0; font: 12px ui-monospace, monospace; pointer-events: auto; user-select: all; }
+.color-picker-recent { display: flex; flex-wrap: wrap; gap: 4px; }
+.color-picker-recent[hidden] { display: none; }
+.color-picker-swatch { width: 16px; height: 16px; min-width: 0; margin: 0; padding: 0; border: 1px solid #0008; border-radius: 3px; }
+.color-picker-swatch[aria-pressed="true"] { outline: 2px solid #fff; outline-offset: 1px; }
+.color-picker-values summary { cursor: pointer; color: #b9c9cf; }
+.color-picker-values[open] { display: flex; flex-direction: column; gap: 5px; }
+.color-picker-values input { box-sizing: border-box; min-width: 0; width: 100%; margin: 0; padding: 2px 3px; font: 12px ui-monospace, monospace; }
+.color-picker-code { display: flex; align-items: center; gap: 5px; }
+.color-picker-code input[data-invalid] { outline: 1px solid #e0524c; }
+.color-picker-triple { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.color-picker-triple label { display: flex; align-items: center; gap: 2px; }
+.color-picker-triple input { -moz-appearance: textfield; appearance: textfield; text-align: right; }
+.color-picker-triple input::-webkit-inner-spin-button, .color-picker-triple input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }

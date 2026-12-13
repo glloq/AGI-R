@@ -1,5 +1,6 @@
 import { colorDistance } from '../geometry/operations';
 import { colorName, SAME_SHADE, signalOf, type LevelPalette } from '../content/mesh-palette';
+import { setFieldPalette } from './color-picker/field-palette';
 
 /**
  * The level's palette under a colour field of Construire (docs/53 § 7.5 ter): one small button per
@@ -44,6 +45,8 @@ export function paletteSwatches(input: HTMLInputElement, label: string): Palette
   };
   input.addEventListener('input', press);
   input.addEventListener('change', press);
+  // The same colours in the Lab's colour picker, when it is opened on this field.
+  setFieldPalette(input, () => row.hidden || !current ? [] : current.level.map(item => ({ color: colorName(item.color), label: item.label })));
   return {
     element: row,
     update(palette) {

@@ -176,3 +176,18 @@ test('batterie (greg, 2026-12-12) : 90 par défaut, conso repliée et charge au 
   expect(room.battery.compactFactor).toBeCloseTo(0.25, 6);
   expect(room.battery.startPercent).toBe(3);
 });
+
+test('capsule ouverte en façade : « Se relever à la sortie » se décoche et s’enregistre (CX-2, réponse 500)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/capsule'), { edit: true });
+  let robot = await openRobotSettings(page);
+  await expect(robot.locator('[data-robot-capsule-stand-up]')).toBeHidden();
+  await robot.locator('[data-robot-capsule-opening]').selectOption('facade');
+  robot = page.locator('[data-robot-settings]');
+  const standUp = robot.locator('[data-robot-capsule-stand-up]');
+  await expect(standUp).toBeVisible();
+  await expect(standUp).toBeChecked();
+  await standUp.uncheck();
+  const capsule = (await downloadRoom(page)).entities.find((entity: { id: string }) => entity.id === 'capsule-depart').mechanism;
+  expect(capsule).toMatchObject({ opening: 'facade', standUp: false });
+});

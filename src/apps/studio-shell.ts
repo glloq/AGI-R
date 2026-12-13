@@ -2,6 +2,7 @@ import { roomTemplates } from '../content/room-template-list';
 import { catalogMarkup, lightingPanelMarkup, sceneTreeMarkup } from './studio-markup';
 import { floorPlanMarkup } from './floor-plan-markup';
 import { controlsHelp, preferenceFields, profileField, wirePreferences } from './layout';
+import { closeOutside } from './color-picker/field-palette';
 import { icon } from './icons';
 import { tabStep } from './dom';
 import { brightness } from './player-corner';
@@ -127,6 +128,7 @@ ${floorPlanMarkup}
         </select></label>
         <label>Luminosité de la vue (jeu testé dans le Lab) <input type="range" min="0.6" max="1.8" step="0.05" data-brightness-pref></label>
         ${preferenceFields}
+        <label class="inline" title="Sinon, seule la croix (ou Entrée, Échap) la ferme : pratique pour regarder la vue 3D en choisissant"><input type="checkbox" data-color-close-outside> Fermer la fenêtre des couleurs au clic en dehors</label>
         <output data-load-details></output>
         <form method="dialog"><button>Fermer</button></form>
       </dialog>
@@ -271,6 +273,9 @@ ${floorPlanMarkup}
   const ateliers = new MutationObserver(() => build.setAttribute('aria-pressed', String(!pressed())));
   for (const other of others) ateliers.observe(other, { attributes: true, attributeFilter: ['aria-pressed'] });
   wirePreferences(host);
+  const colorClose = host.querySelector<HTMLInputElement>('[data-color-close-outside]')!;
+  colorClose.checked = closeOutside();
+  colorClose.onchange = () => closeOutside(colorClose.checked);
   const light = host.querySelector<HTMLInputElement>('[data-brightness-pref]')!;
   light.value = String(brightness());
   light.oninput = () => {
