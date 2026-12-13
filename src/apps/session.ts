@@ -58,6 +58,7 @@ import { GpuTimer } from '../rendering/gpu-timer';
 import { cueForSignal, resolveCue } from '../audio/cues';
 import { SoundPlayer } from '../audio/sound-player';
 import { loopPriority } from '../audio/priorities';
+import { LoopHearing } from '../audio/loop-hearing';
 import { audioProfileOf } from '../content/audio-profiles';
 import { designProfileOf } from '../content/resources/profile';
 import { rollOf } from '../audio/rolling';
@@ -340,6 +341,8 @@ export function startSession(
   // A machine's « run » phase (A5) is one too, heard while the machine runs.
   const loopSources = world.room.entities.filter(entity => entity.soundLoop || (entity.mechanism && entity.soundEvents?.run));
   // One level per source, kept from one update to the next (A1: no allocation per update).
+  // Their paths, worked out again only when R-01 moves or a door changes (A7).
+  const hearingLoops = new LoopHearing(loopSources, audioBarriers, openForAudio);
   const loopLevels = loopSources.map(entity => ({ id: entity.id, kind: entity.soundLoop?.kind ?? 'machine', gain: 0, muffled: false, priority: loopPriority(entity), sound: entity.soundEvents?.run, rate: 1 }));
   // Conveyors with phases (A5): their start and stop follow their speed, not a signal.
   const belts = world.room.entities.filter(entity => entity.mechanism?.type === 'conveyor' && entity.soundEvents);
@@ -1365,8 +1368,10 @@ export function startSession(
     if ((loopSources.length || belts.length) && time - loopsAt > 200) {
       loopsAt = time;
       const hearing = running && !options.editable && !options.autopilot;
+      if (hearing) hearingLoops.update(world.player);
       if (hearing) loopSources.forEach((entity, index) => {
-        const { gain, muffled } = soundPath(entity, world.player, audioBarriers, openForAudio);
+        const gain = hearingLoops.gains[index]!;
+        const muffled = hearingLoops.muffled[index] === 1;
         const level = loopLevels[index]!;
         const belt = entity.mechanism?.type === 'conveyor' ? Math.abs(world.beltSpeed(entity.id)) : -1;
         // A machine's run phase sounds while it runs: a conveyor while its belt moves (its pitch

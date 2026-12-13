@@ -102,3 +102,46 @@ it('A1 : les voix libérées se déconnectent (pas de nœud vivant après la fin
   // Only the destination stays (the master and the shared nodes are unhooked at dispose).
   expect(audio.counts.alive).toBeLessThanOrEqual(1);
 });
+
+it('A7 : les trajets des sons continus ne sont refaits que si R-01 bouge ou si une porte change', async () => {
+  const { LoopHearing } = await import('../src/audio/loop-hearing');
+  const { acousticLabRoom } = await import('../src/content/maps/acoustic-lab');
+  const { soundBarriers, soundPath } = await import('../src/audio/occlusion');
+  const room = acousticLabRoom();
+  const sources = room.entities.filter(entity => entity.soundLoop);
+  const barriers = soundBarriers(room.entities);
+  let openDoors = false;
+  const hearing = new LoopHearing(sources, barriers, () => openDoors);
+  expect(hearing.update([8, 0.4, 9.5])).toBe(true);
+  expect(hearing.update([8.1, 0.4, 9.5])).toBe(false);
+  expect(hearing.update([8.2, 0.4, 9.6])).toBe(false);
+  // The same as worked out from scratch where it was last computed.
+  const first = soundPath(sources[0]!, [8, 0.4, 9.5], barriers, () => false);
+  expect(hearing.gains[0]).toBeCloseTo(first.gain, 5);
+  openDoors = true;
+  expect(hearing.update([8.2, 0.4, 9.6])).toBe(true);
+  expect(hearing.update([8.6, 0.4, 9.6])).toBe(true);
+  expect([hearing.computed, hearing.kept]).toEqual([3, 2]);
+});
+
+it('A7 : une boucle qui sonne garde sa place face à une à peine plus forte (pas de va-et-vient)', () => {
+  const sounds = player('ultra-low');
+  const level = (id: string, gain: number): LoopLevel => ({ id, kind: 'machine', gain, muffled: false });
+  // Two loops at once in this profile: a and b sound.
+  sounds.loops([level('a', 0.5), level('b', 0.5), level('c', 0.3)]);
+  expect(Object.keys(sounds.loopGains).sort()).toEqual(['a', 'b']);
+  // c gets 10 % louder than b: b keeps its place; twice as loud, c takes it.
+  sounds.loops([level('a', 0.5), level('b', 0.5), level('c', 0.55)]);
+  expect(Object.keys(sounds.loopGains).sort()).toEqual(['a', 'b']);
+  sounds.loops([level('a', 0.5), level('b', 0.5), level('c', 1)]);
+  expect(Object.keys(sounds.loopGains).sort()).toEqual(['a', 'c']);
+  // A new loop needs twice the silence threshold to start; one sounding fades only below it.
+  const quiet = player('standard');
+  quiet.loops([level('x', 0.008)]);
+  expect(quiet.loopsSounding).toBe(0);
+  quiet.loops([level('x', 0.02)]);
+  quiet.loops([level('x', 0.008)]);
+  expect(Object.keys(quiet.loopGains)).toEqual(['x']);
+  sounds.dispose();
+  quiet.dispose();
+});

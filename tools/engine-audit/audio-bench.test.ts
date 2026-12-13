@@ -19,7 +19,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { afterAll, expect, it, vi } from 'vitest';
 import { acousticLabRoom } from '../../src/content/maps/acoustic-lab';
-import { soundBarriers, soundPath } from '../../src/audio/occlusion';
+import { soundBarriers } from '../../src/audio/occlusion';
+import { LoopHearing } from '../../src/audio/loop-hearing';
 import { SoundPlayer, type LoopLevel } from '../../src/audio/sound-player';
 import { loopPriority } from '../../src/audio/priorities';
 import type { Entity } from '../../src/content/room';
@@ -69,6 +70,7 @@ it('sons continus : R-01 traverse l’Acoustic Lab', async () => {
   let peakLoops = 0;
   let cap = 0;
   let nodes = 0;
+  let pathsKept = 0;
   for (let run = 0; run < RUNS; run++) {
     const audio = fakeAudioContext();
     vi.stubGlobal('AudioContext', audio.FakeContext);
@@ -80,12 +82,14 @@ it('sons continus : R-01 traverse l’Acoustic Lab', async () => {
     const open = (door: Entity) => (tick >> 5) % 2 === 0 && door.id.length % 2 === 0;
     // As the session: one level object per source, kept (A1); the reference A built new ones.
     const levels = sources.map(entity => ({ id: entity.id, kind: entity.soundLoop.kind, gain: 0, muffled: false, priority: loopPriority(entity), sound: entity.soundEvents?.run }));
+    // As the session (A7): the paths worked out again only when R-01 moved 25 cm or a door changed.
+    const hearing = new LoopHearing(sources, barriers, open);
     const update = (listener: [number, number, number]) => {
+      hearing.update(listener);
       sources.forEach((entity, index) => {
-        const { gain, muffled } = soundPath(entity, listener, barriers, open);
         const level: { gain: number; muffled: boolean } = levels[index]!;
-        level.gain = gain * (entity.soundLoop.gain ?? 1);
-        level.muffled = muffled;
+        level.gain = hearing.gains[index]! * (entity.soundLoop.gain ?? 1);
+        level.muffled = hearing.muffled[index] === 1;
       });
       player.loops(levels as LoopLevel[]);
     };
@@ -103,6 +107,7 @@ it('sons continus : R-01 traverse l’Acoustic Lab', async () => {
     }
     bytes = Math.min(bytes, (process.memoryUsage().heapUsed - heap) / path.length);
     cap = player.loopCap;
+    pathsKept = hearing.kept / (hearing.kept + hearing.computed);
     nodes = audio.counts.nodes;
     player.dispose();
     expect(doors.length).toBeGreaterThan(0);
@@ -114,6 +119,7 @@ it('sons continus : R-01 traverse l’Acoustic Lab', async () => {
     bytesPerUpdate: Math.round(bytes),
     peakLoopVoices: peakLoops, loopCap: cap,
     nodesBuilt: nodes,
+    pathsKept: +pathsKept.toFixed(2),
   };
 });
 

@@ -150,8 +150,10 @@ export interface LoopLevel {
 
 /** A loop no longer heard fades out over this long before its sources stop (s). */
 const LOOP_FADE = 0.5;
-/** Below this loudness a loop is not heard. */
+/** Below this loudness a loop is not heard; a new one starts only above twice that (A7). */
 const LOOP_SILENT = 0.005;
+/** The edge a loop sounding now has over a new one of the same loudness (A7). */
+const LOOP_HOLD = 1.25;
 /** The cache key of a ZzFX component: its parameters and seed say all of its samples. */
 const zzfxKey = (variant: PlayedVariant) => `zzfx:${variant.seed ?? 1}:${variant.zzfx!.join(',')}`;
 
@@ -168,10 +170,14 @@ const priorityOf = (level: LoopLevel) => level.priority ?? 3;
  * then the more important at equal loudness (a decorative ambience nearby still beats a faint
  * machine: what is heard most is kept).
  */
-const outranks = (a: LoopLevel, b: LoopLevel) => {
+const outranks = (a: LoopLevel, b: LoopLevel, held: ReadonlyMap<string, unknown>) => {
   const clue = (priorityOf(a) === 0 ? 1 : 0) - (priorityOf(b) === 0 ? 1 : 0);
   if (clue) return clue > 0;
-  return a.gain > b.gain || (a.gain === b.gain && priorityOf(a) < priorityOf(b));
+  // A loop sounding now keeps its place against one a little louder (A7: no swap back and forth
+  // at each step of R-01 between two machines heard alike).
+  const ga = a.gain * (held.has(a.id) ? LOOP_HOLD : 1);
+  const gb = b.gain * (held.has(b.id) ? LOOP_HOLD : 1);
+  return ga > gb || (ga === gb && priorityOf(a) < priorityOf(b));
 };
 
 /**
@@ -748,11 +754,12 @@ export class SoundPlayer {
     heard.length = 0;
     if (this.enabled()) {
       // The `cap` first by rank, without sorting them all (A1): an insertion in a short list.
+      const held = this.loopVoices;
       for (const level of levels) {
-        if (level.gain <= LOOP_SILENT) continue;
-        if (heard.length === cap && !outranks(level, heard[cap - 1]!)) continue;
+        if (level.gain <= (held.has(level.id) ? LOOP_SILENT : 2 * LOOP_SILENT)) continue;
+        if (heard.length === cap && !outranks(level, heard[cap - 1]!, held)) continue;
         let index = heard.length < cap ? heard.length : cap - 1;
-        while (index > 0 && outranks(level, heard[index - 1]!)) { heard[index] = heard[index - 1]!; index--; }
+        while (index > 0 && outranks(level, heard[index - 1]!, held)) { heard[index] = heard[index - 1]!; index--; }
         heard[index] = level;
       }
     }
