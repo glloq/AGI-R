@@ -1,11 +1,28 @@
-import { CUE_ASSETS, type SynthAsset } from '../../audio/cue-assets';
+import { CUE_ASSETS, dbToGain, gainToDb, type Decay, type SynthAsset } from '../../audio/cue-assets';
 import type { Cue } from '../../audio/cues';
+import { MAX_SOUND_LAYERS } from '../../content/sound-cues';
 import { button, el, field } from '../dom';
 
 type Layer = SynthAsset[number];
-const colors = ['#7ce4bc', '#efbe78', '#b9a2ff', '#ed95b1'] as const;
+const colors = ['#7ce4bc', '#efbe78', '#b9a2ff', '#ed95b1', '#8fd3ff', '#d6e58a'] as const;
 const secondsLabel = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 3 });
-const waves = ['sine', 'triangle', 'square', 'sawtooth'] as const;
+const waves = { sine: 'Sinus', triangle: 'Triangle', square: 'Carré', sawtooth: 'Scie' } as const;
+const filters = { lowpass: 'Passe-bas', highpass: 'Passe-haut', bandpass: 'Passe-bande' } as const;
+const decays = { exp: 'Rapide', linear: 'Régulière', hold: 'Tenue' } as const satisfies Record<Decay, string>;
+/** Gains are shown in dB; −60 dB and below is silence (a gain of 0). */
+const SILENT_DB = -60;
+const isTone = (layer: Layer) => 'wave' in layer;
+
+/** The layer's loudness at `age` seconds into it, as the player shapes it (sound-player `envelope`). */
+export function layerAmplitude(layer: Layer, age: number, peak: number) {
+  if (age < 0 || age >= layer.seconds || peak === 0) return 0;
+  const attack = Math.min(layer.attack ?? (isTone(layer) ? 0.008 : 0), layer.seconds * 0.9);
+  if (age < attack) return peak * age / attack;
+  const decay = layer.decay ?? (isTone(layer) ? 'exp' : 'linear');
+  if (decay === 'exp') return peak * (0.0001 / peak) ** ((age - attack) / (layer.seconds - attack));
+  const from = decay === 'hold' ? Math.max(attack, layer.seconds - Math.min(0.06, layer.seconds / 3)) : attack;
+  return age < from ? peak : peak * (layer.seconds - age) / (layer.seconds - from);
+}
 
 export function synthControls(cue: Cue, saved: SynthAsset | undefined, masterGain: () => number, speed: () => number, audition: (layer: Layer, index: number) => void) {
   const factory = CUE_ASSETS[cue];
@@ -61,14 +78,7 @@ export function synthControls(cue: Cue, saved: SynthAsset | undefined, masterGai
 
     const samples = 220;
     const total = new Float32Array(samples);
-    const amplitudeAt = (layer: Layer, time: number) => {
-      const age = time - (layer.delay ?? 0);
-      const peak = layer.gain * master;
-      if (age < 0 || age >= layer.seconds || peak === 0) return 0;
-      if (!('wave' in layer)) return peak * (1 - age / layer.seconds);
-      const attack = Math.min(layer.attack ?? 0.008, layer.seconds * 0.9);
-      return age < attack ? peak * age / attack : peak * (0.0001 / peak) ** ((age - attack) / (layer.seconds - attack));
-    };
+    const amplitudeAt = (layer: Layer, time: number) => layerAmplitude(layer, time - (layer.delay ?? 0), layer.gain * master);
     const trace = (color: string, valueAt: (i: number, fraction: number) => number) => {
       ctx.strokeStyle = color;
       ctx.beginPath();
@@ -99,14 +109,25 @@ export function synthControls(cue: Cue, saved: SynthAsset | undefined, masterGai
       el('span', { style: `--trace-color: ${colors[index]}` }, `Couche ${index + 1}`)),
     el('span', { className: 'sound-synth-total' }, 'Enveloppe cumulée'));
     area.replaceChildren(...layers.map((layer, index) => {
-      const update = (patch: Partial<Layer>) => { layers[index] = { ...layers[index]!, ...patch } as Layer; curve(); };
+      const update = (patch: Partial<Record<string, unknown>>) => {
+        const next: Record<string, unknown> = { ...layers[index]!, ...patch };
+        // An emptied optional field leaves the layer (the data keeps only what differs).
+        for (const key of Object.keys(next)) if (next[key] === undefined) delete next[key];
+        layers[index] = next as unknown as Layer;
+        curve();
+      };
       const number = (label: string, value: number, min: number, max: number, step: number, change: (value: number) => void) => {
         const input = el('input', { type: 'number', required: true, min: String(min), max: String(max), step: String(step), value: String(value) });
         input.oninput = () => { if (input.validity.valid) change(input.valueAsNumber); };
         return field(label, input);
       };
-      const select = <T extends string>(label: string, choices: readonly T[], value: T, change: (value: T) => void) => {
-        const input = el('select', {}, ...choices.map(choice => el('option', { value: choice }, choice)));
+      const optional = (label: string, value: number | undefined, min: number, max: number, step: number, placeholder: string, change: (value: number | undefined) => void) => {
+        const input = el('input', { type: 'number', min: String(min), max: String(max), step: String(step), placeholder, value: value === undefined ? '' : String(value) });
+        input.oninput = () => { if (input.validity.valid) change(input.value === '' ? undefined : input.valueAsNumber); };
+        return field(label, input);
+      };
+      const select = <T extends string>(label: string, choices: Readonly<Record<T, string>>, value: T, change: (value: T) => void) => {
+        const input = el('select', {}, ...(Object.entries(choices) as [T, string][]).map(([choice, name]) => el('option', { value: choice }, name)));
         input.value = value;
         input.onchange = () => change(input.value as T);
         return field(label, input);
@@ -117,15 +138,20 @@ export function synthControls(cue: Cue, saved: SynthAsset | undefined, masterGai
         number('Arrivée (Hz)', layer.to, 20, 8000, 1, to => update({ to })),
         number('Attaque (s)', layer.attack ?? 0.008, 0.001, 0.2, 0.001, attack => update({ attack })),
       ] : [
-        select('Filtre', ['lowpass', 'highpass'] as const, layer.filter ?? (layer.cutoff < 1000 ? 'lowpass' : 'highpass'), filter => update({ filter })),
-        number('Coupure (Hz)', layer.cutoff, 20, 8000, 1, cutoff => update({ cutoff })),
+        select('Filtre', filters, layer.filter ?? (layer.cutoff < 1000 ? 'lowpass' : 'highpass'), filter => { update({ filter }); render(index); }),
+        number(layer.filter === 'bandpass' ? 'Centre (Hz)' : 'Coupure (Hz)', layer.cutoff, 20, 8000, 1, cutoff => update({ cutoff })),
+        optional('Résonance (Q)', layer.q, 0.1, 30, 0.1, 'Par défaut', q => update({ q })),
+        optional('Attaque (s)', layer.attack, 0.001, 0.2, 0.001, 'Aucune', attack => update({ attack })),
       ];
+      const gainDb = el('input', { type: 'number', required: true, min: String(SILENT_DB), max: '0', step: 'any',
+        value: String(Math.max(SILENT_DB, Math.round(gainToDb(layer.gain) * 10) / 10)) });
+      gainDb.oninput = () => { if (gainDb.validity.valid) update({ gain: gainDb.valueAsNumber <= SILENT_DB ? 0 : dbToGain(gainDb.valueAsNumber) }); };
       const solo = button('Écouter cette couche', () => audition(layers[index]!, index));
       const duplicate = button('Dupliquer la couche', () => {
         layers.splice(index + 1, 0, { ...layers[index]! });
         render(index + 1);
       });
-      duplicate.disabled = layers.length >= 4;
+      duplicate.disabled = layers.length >= MAX_SOUND_LAYERS;
       const remove = button('Retirer la couche', () => { layers.splice(index, 1); render(Math.max(0, index - 1)); });
       remove.disabled = layers.length === 1;
       return el('details', { open: index === openIndex },
@@ -133,11 +159,12 @@ export function synthControls(cue: Cue, saved: SynthAsset | undefined, masterGai
         el('div', { className: 'sound-layer-fields' }, ...specific,
           number('Durée (s)', layer.seconds, 0.02, 2, 0.01, seconds => update({ seconds })),
           number('Départ (s)', layer.delay ?? 0, 0, 1, 0.01, delay => update({ delay })),
-          number('Gain', layer.gain, 0, 0.6, 0.01, gain => update({ gain })),
+          select('Décroissance', decays, layer.decay ?? (isTone(layer) ? 'exp' : 'linear'), decay => update({ decay: decay === (isTone(layer) ? 'exp' : 'linear') ? undefined : decay })),
+          field('Gain (dB, −60 = muet)', gainDb),
           el('div', { className: 'sound-recipe-actions' }, solo, duplicate, remove)),
       );
     }));
-    addTone.disabled = addNoise.disabled = layers.length >= 4;
+    addTone.disabled = addNoise.disabled = layers.length >= MAX_SOUND_LAYERS;
     curve();
   }
 

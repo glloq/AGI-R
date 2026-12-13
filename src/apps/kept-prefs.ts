@@ -9,6 +9,8 @@
 export const KEPT_PREFS_VERSION = 1;
 export const MESH_PREFS_KEY = 'agi-r-meshs-prefs';
 export const GESTURE_PREFS_KEY = 'agi-r-animer-prefs';
+/** Atelier « Sons »: the tab of its left panel (sources or library). */
+export const SOUND_PREFS_KEY = 'agi-r-sons-prefs';
 /** Most settings kept (a damaged or foreign record cannot grow without bound). */
 const MOST = 64;
 

@@ -4,6 +4,7 @@ import { roomSchema } from './room-migrations';
 import { gameTerminals } from './terminals';
 import { campaignManifestSchema } from './campaign-manifest';
 import { packGame } from './game-package';
+import { soundsForPlay } from './sound-export';
 
 /**
  * « Exporter pour le jeu » (ADR 0097, ADR 0098): the smallest file that plays the same level.
@@ -21,12 +22,14 @@ import { packGame } from './game-package';
  *    other part names (walls, floors, decor). They become « - »: the schema wants one.
  * 4. The floor plan keeps what the game reads (the rooms' rectangles, for the light of each room);
  *    the walls, floors, doors, pillars and lamps it generated are already objects of the level.
+ * 5. Sounds (`sound-export.ts`, lot SO-U12): the variants nothing audible is assigned to, the type
+ *    of a point of the Plan sonore, the settings that change nothing in play, the variants' names.
  *
  * Then two passes checked, never assumed: the result, read back by the schema, must give the same
  * room; otherwise the pass is not applied.
  *
- * 5. Values equal to the schema's default: the schema puts them back when the file is read.
- * 6. Float noise of computed values (`0.9000000000000004` → `0.9`): 12 significant digits, a
+ * 6. Values equal to the schema's default: the schema puts them back when the file is read.
+ * 7. Float noise of computed values (`0.9000000000000004` → `0.9`): 12 significant digits, a
  *    change below 1e-9 of the value, checked as such.
  *
  * Imported textures and models are already limited to those the room uses (`levelFile`).
@@ -35,31 +38,22 @@ export function gameLevel(input: Room) {
   const before = JSON.stringify(input).length;
   const edited = withoutEditData(roomSchema.parse(gameTerminals(input)));
   const { room: kept, removed } = withoutUnused(edited);
-  const library = kept.settings?.soundLibrary;
-  if (library) {
-    const assigned = new Set([
-      ...Object.values(kept.settings?.actionSounds ?? {}),
-      ...kept.entities.flatMap(entity => Object.values(entity.soundCues ?? {})),
-    ]);
-    for (const id of Object.keys(library) as (keyof typeof library)[]) {
-      if (!assigned.has(id)) delete library[id];
-    }
-    if (!Object.keys(library).length) delete kept.settings!.soundLibrary;
-  }
-  const used = roomSchema.parse(withPlanForPlay(withoutHiddenNames(kept)));
+  const sounds = soundsForPlay(kept);
+  const used = roomSchema.parse(withPlanForPlay(withoutHiddenNames(sounds.room)));
   const reference = roomSchema.parse(used);
   // Checked, never assumed: a pass that changes the level read back is not applied.
   const compact = withoutDefaults(roomDocumentOf(roomSchema), used) as Room;
   const defaults = sameJson(roomSchema.parse(compact), reference) ? compact : used;
   const rounded = withoutNoise(defaults) as Room;
   const room = close(roomSchema.parse(rounded), reference) ? rounded : defaults;
-  return { room, removed, bytes: { before, after: JSON.stringify(room).length } };
+  return { room, removed: { ...removed, soundVariants: sounds.removed.variants, soundSettings: sounds.removed.settings }, bytes: { before, after: JSON.stringify(room).length } };
 }
 
 /** « 12,1 ko au lieu de 15,9 ko, 1 mémoire et 2 clips inutilisés retirés » (the room text, before its resources). */
 export function describeGameLevel(level: ReturnType<typeof gameLevel>) {
   const kb = (bytes: number) => `${(bytes / 1024).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} ko`;
-  const names = { memories: 'mémoire(s)', motions: 'mouvement(s)', clips: 'clip(s)', cameras: 'caméra(s)', reactions: 'réaction(s) désactivée(s)', tracks: 'piste(s) jamais jouée(s)' } as const;
+  const names = { memories: 'mémoire(s)', motions: 'mouvement(s)', clips: 'clip(s)', cameras: 'caméra(s)', reactions: 'réaction(s) désactivée(s)', tracks: 'piste(s) jamais jouée(s)',
+    soundVariants: 'variante(s) sonore(s)', soundSettings: 'réglage(s) de son sans effet' } as const;
   const parts = (Object.keys(names) as (keyof typeof names)[]).filter(key => level.removed[key] > 0).map(key => `${level.removed[key]} ${names[key]}`);
   return `${kb(level.bytes.after)} au lieu de ${kb(level.bytes.before)}${parts.length ? ` ; inutilisés, retirés : ${parts.join(', ')}` : ''}`;
 }

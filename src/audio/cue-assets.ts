@@ -1,5 +1,11 @@
 import type { Cue } from './cues';
 
+/**
+ * How a layer fades after its attack (SO-V5): `exp` falls fast (the tones' default), `linear`
+ * falls evenly (the noises' default), `hold` keeps its level then lets go in a short release.
+ */
+export type Decay = 'exp' | 'linear' | 'hold';
+
 export interface ToneLayer {
   /** Start and end frequency (Hz) of the sweep. */
   readonly from: number;
@@ -10,17 +16,27 @@ export interface ToneLayer {
   readonly gain: number;
   /** Delay before this tone (s), for two-note chimes. */
   readonly delay?: number;
+  readonly decay?: Decay;
 }
 
 export interface NoiseLayer {
   readonly seconds: number;
+  /** Cutoff (low- and high-pass) or centre (band-pass) of the filter, Hz. */
   readonly cutoff: number;
-  readonly filter?: 'lowpass' | 'highpass';
+  readonly filter?: 'lowpass' | 'highpass' | 'bandpass';
+  /** Sharpness of the filter (resonance); absent: the browser's default. */
+  readonly q?: number;
+  readonly attack?: number;
   readonly gain: number;
   readonly delay?: number;
+  readonly decay?: Decay;
 }
 
 export type SynthAsset = readonly (ToneLayer | NoiseLayer)[];
+
+/** Decibels to an amplitude factor and back: the editor shows gains in dB, the data keeps factors. */
+export const dbToGain = (db: number) => 10 ** (db / 20);
+export const gainToDb = (gain: number) => gain > 0 ? 20 * Math.log10(gain) : -Infinity;
 
 /** Built-in recipes, keyed by the cue identifiers used in existing levels. */
 export const CUE_ASSETS: Readonly<Record<Cue, SynthAsset>> = {

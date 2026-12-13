@@ -1,5 +1,5 @@
 import { DIGIT_HZ, TONE_SECONDS, TUNE_DELAY } from '../runtime/announcements';
-import { CUE_ASSETS, type NoiseLayer, type SynthAsset, type ToneLayer } from './cue-assets';
+import { CUE_ASSETS, type Decay, type NoiseLayer, type SynthAsset, type ToneLayer } from './cue-assets';
 import { isVariant, type Cue, type SoundKey, type VariantId } from './cues';
 import { ROLL_RECIPES, rollLevel } from './rolling';
 import type { RollSound } from '../content/surface-presets';
@@ -9,11 +9,37 @@ const SAME_CUE_GAP_MS = 120;
 export const EFFECT_VOICES = 32;
 export const ANNOUNCEMENT_VOICES = 12;
 
-export type CueSettings = { readonly pitch: number; readonly gain: number; readonly speed?: number; readonly layers?: SynthAsset };
+/** `vary`: the most each play may stray, in semitones of pitch and decibels of loudness (SO-V5). */
+export type CueSettings = {
+  readonly pitch: number; readonly gain: number; readonly speed?: number; readonly layers?: SynthAsset;
+  readonly vary?: { readonly pitch?: number; readonly gain?: number };
+};
+
+/** Shapes a layer's loudness: a linear attack to `peak`, then its decay until `seconds` (SO-V5). */
+function envelope(param: AudioParam, start: number, seconds: number, peak: number, attack: number, decay: Decay) {
+  const top = start + Math.min(attack, seconds * 0.9);
+  const end = start + seconds;
+  if (attack > 0) {
+    param.setValueAtTime(0, start);
+    param.linearRampToValueAtTime(peak, top);
+  } else param.setValueAtTime(peak, start);
+  if (decay === 'exp') param.exponentialRampToValueAtTime(0.0001, end);
+  else {
+    // Hold: the level stays, then a short release (a third of the layer at most) avoids a click.
+    if (decay === 'hold') param.setValueAtTime(peak, Math.max(top, end - Math.min(0.06, seconds / 3)));
+    param.linearRampToValueAtTime(0, end);
+  }
+}
 
 interface Voice {
   stop(): void;
 }
+
+/**
+ * A sound heard through a wall (SO-U9): its highs stay behind. One low-pass shared by every
+ * muffled voice, built on the first one: no node more per voice, nothing when no wall is crossed.
+ */
+export const MUFFLE_HZ = 700;
 
 /** The one rolling voice (MS-4): looping noise → floor filter → joint pulses → loudness. */
 interface RollingVoice {
@@ -34,6 +60,7 @@ interface RollingVoice {
 export class SoundPlayer {
   private context: AudioContext | undefined;
   private master: GainNode | undefined;
+  private muffle: BiquadFilterNode | undefined;
   private noiseSample: AudioBuffer | undefined;
   private readonly effects = new Set<Voice>();
   private readonly announcements = new Set<Voice>();
@@ -43,12 +70,20 @@ export class SoundPlayer {
   lastCue: Cue | undefined;
   /** Loudness of the last cue played, 0 to 1 (diagnostics and tests). */
   lastVolume = 1;
+  /** The last cue played came through a wall (diagnostics and tests). */
+  lastMuffled = false;
   private rolling: RollingVoice | undefined;
   /** Floor and loudness of the rolling noise (diagnostics and tests; MS-4). */
   rollingKind: RollSound | undefined;
   rollingGain = 0;
 
-  constructor(private readonly enabled: () => boolean, private readonly settings?: Partial<Record<Cue, CueSettings>>, private readonly variants?: Partial<Record<VariantId, { base: Cue; recipe: CueSettings }>>) {}
+  constructor(
+    private readonly enabled: () => boolean,
+    private readonly settings?: Partial<Record<Cue, CueSettings>>,
+    private readonly variants?: Partial<Record<VariantId, { base: Cue; recipe: CueSettings }>>,
+    /** Draws of the per-play swing (`vary`): presentation only, the world and replays never see it. */
+    private readonly random: () => number = Math.random,
+  ) {}
 
   private ensure() {
     if (this.context) return this.context;
@@ -65,8 +100,23 @@ export class SoundPlayer {
     return this.context;
   }
 
-  /** Plays a cue at `volume` (0 to 1, full by default: a gesture key's volume, v53). */
-  play(key: SoundKey | undefined, now = performance.now(), volume = 1, settings?: CueSettings) {
+  /** Where a voice goes: the master, or the low-pass of the sounds heard through a wall. */
+  private out(context: AudioContext, muffled: boolean): AudioNode {
+    if (!muffled) return this.master!;
+    if (!this.muffle) {
+      this.muffle = context.createBiquadFilter();
+      this.muffle.type = 'lowpass';
+      this.muffle.frequency.value = MUFFLE_HZ;
+      this.muffle.connect(this.master!);
+    }
+    return this.muffle;
+  }
+
+  /**
+   * Plays a cue at `volume` (0 to 1, full by default: a gesture key's volume, v53); `muffled`
+   * when it is heard through a wall.
+   */
+  play(key: SoundKey | undefined, now = performance.now(), volume = 1, settings?: CueSettings, muffled = false) {
     if (!key || !this.enabled()) return false;
     const variant = isVariant(key) ? this.variants?.[key] : undefined;
     const cue = isVariant(key) ? variant?.base : key;
@@ -79,16 +129,21 @@ export class SoundPlayer {
     this.lastCue = cue;
     const loudness = Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : 1;
     this.lastVolume = loudness;
+    this.lastMuffled = muffled;
     // Silent: counted (diagnostics), nothing scheduled (an exponential ramp can't start at 0).
-    const gain = loudness * (settings?.gain ?? 1);
+    const vary = settings?.vary;
+    // One draw each in −1…1: the swing is symmetric round the recipe.
+    const swing = (range: number | undefined) => range ? range * (this.random() * 2 - 1) : 0;
+    const gain = loudness * (settings?.gain ?? 1) * 10 ** (swing(vary?.gain) / 20);
     if (gain === 0) return true;
     const context = this.ensure();
     if (!context || !this.master) return true;
     if (context.state === 'suspended') void context.resume().catch(() => undefined);
     const start = context.currentTime + 0.005;
+    const out = this.out(context, muffled);
     const layers = settings?.layers ?? CUE_ASSETS[cue];
     this.makeRoom(this.effects, EFFECT_VOICES - layers.length);
-    const pitch = settings?.pitch ?? 1;
+    const pitch = (settings?.pitch ?? 1) * 2 ** (swing(vary?.pitch) / 12);
     const speed = settings?.speed ?? 1;
     for (const layer of layers) {
       if (layer.gain === 0) continue;
@@ -98,10 +153,12 @@ export class SoundPlayer {
           ...layer, from: layer.from * pitch, to: layer.to * pitch,
           seconds: layer.seconds / speed, attack: (layer.attack ?? 0.008) / speed,
         };
-        this.tone(context, at, adjusted, gain, this.effects);
+        this.tone(context, at, adjusted, gain, this.effects, out);
       } else {
-        const adjusted = pitch === 1 && speed === 1 ? layer : { ...layer, cutoff: layer.cutoff * pitch, seconds: layer.seconds / speed };
-        this.noise(context, at, adjusted, gain);
+        const adjusted = pitch === 1 && speed === 1 ? layer : {
+          ...layer, cutoff: layer.cutoff * pitch, seconds: layer.seconds / speed, attack: layer.attack && layer.attack / speed,
+        };
+        this.noise(context, at, adjusted, gain, out);
       }
     }
     return true;
@@ -111,17 +168,18 @@ export class SoundPlayer {
    * A speaker's tune (digits 0–9, one note each), after its chime. The subtitle writes the same
    * digits: silent browsers and players without sound lose nothing.
    */
-  tune(tones: string, volume = 1) {
+  tune(tones: string, volume = 1, muffled = false) {
     if (!tones || volume === 0 || !this.enabled()) return false;
     const context = this.ensure();
     if (!context || !this.master) return true;
     const start = context.currentTime + TUNE_DELAY;
     if (context.state === 'suspended') void context.resume().catch(() => undefined);
+    const out = this.out(context, muffled);
     const notes = [...tones.slice(0, ANNOUNCEMENT_VOICES)];
     this.makeRoom(this.announcements, ANNOUNCEMENT_VOICES - notes.length);
     notes.forEach((digit, k) => {
       const hz = DIGIT_HZ[Number(digit)] ?? DIGIT_HZ[0]!;
-      this.tone(context, start + k * TONE_SECONDS, { from: hz, to: hz, seconds: TONE_SECONDS * 0.85, wave: 'triangle', gain: 0.18 }, volume, this.announcements);
+      this.tone(context, start + k * TONE_SECONDS, { from: hz, to: hz, seconds: TONE_SECONDS * 0.85, wave: 'triangle', gain: 0.18 }, volume, this.announcements, out);
     });
     return true;
   }
@@ -145,16 +203,14 @@ export class SoundPlayer {
     source.onended = release;
   }
 
-  private tone(context: AudioContext, start: number, tone: ToneLayer, volume: number, voices: Set<Voice>) {
+  private tone(context: AudioContext, start: number, tone: ToneLayer, volume: number, voices: Set<Voice>, out: AudioNode) {
     const oscillator = context.createOscillator();
     const gain = context.createGain();
     oscillator.type = tone.wave;
     oscillator.frequency.setValueAtTime(tone.from, start);
     oscillator.frequency.linearRampToValueAtTime(tone.to, start + tone.seconds);
-    gain.gain.setValueAtTime(0, start);
-    gain.gain.linearRampToValueAtTime(tone.gain * volume, start + Math.min(tone.attack ?? 0.008, tone.seconds * 0.9));
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + tone.seconds);
-    oscillator.connect(gain).connect(this.master!);
+    envelope(gain.gain, start, tone.seconds, tone.gain * volume, tone.attack ?? 0.008, tone.decay ?? 'exp');
+    oscillator.connect(gain).connect(out);
     oscillator.start(start);
     oscillator.stop(start + tone.seconds + 0.02);
     this.track(voices, oscillator, gain);
@@ -174,17 +230,17 @@ export class SoundPlayer {
     return buffer;
   }
 
-  private noise(context: AudioContext, start: number, layer: NoiseLayer, volume: number) {
+  private noise(context: AudioContext, start: number, layer: NoiseLayer, volume: number, out: AudioNode) {
     const source = context.createBufferSource();
     source.buffer = this.noiseBuffer(context);
     source.loop = layer.seconds > source.buffer.duration;
     const filter = context.createBiquadFilter();
     filter.type = layer.filter ?? (layer.cutoff < 1000 ? 'lowpass' : 'highpass');
     filter.frequency.value = layer.cutoff;
+    if (layer.q !== undefined) filter.Q.value = layer.q;
     const gain = context.createGain();
-    gain.gain.setValueAtTime(layer.gain * volume, start);
-    gain.gain.linearRampToValueAtTime(0, start + layer.seconds);
-    source.connect(filter).connect(gain).connect(this.master!);
+    envelope(gain.gain, start, layer.seconds, layer.gain * volume, layer.attack ?? 0, layer.decay ?? 'linear');
+    source.connect(filter).connect(gain).connect(out);
     source.start(start);
     source.stop(start + layer.seconds);
     this.track(this.effects, source, filter, gain);
@@ -259,6 +315,8 @@ export class SoundPlayer {
   dispose() {
     this.stop();
     this.noiseSample = undefined;
+    this.muffle?.disconnect();
+    this.muffle = undefined;
     this.master?.disconnect();
     void this.context?.close().catch(() => undefined);
     this.context = undefined;
