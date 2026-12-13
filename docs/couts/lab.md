@@ -15,6 +15,7 @@
 - **NL-1** (2026-12-13, `docs/status/2026-12-13-nl-1.md`) : outils `tools/engine-audit/lab-open.mjs` (ouverture) et `lab-edit-cost.mjs` (gestes). Mesuré sur main 648ebb9 : 1re visite 129 JS (974 ko gz), 40 programmes, 18 tâches longues (3,2 s) ; 2e visite 28 programmes, 2,6 s de tâches longues, surtout la liaison des shaders au premier dessin. Au repos : 4,1 ms/s de script, aucun dessin. Sélection 22 ms, déplacement 15 ms de script. Code mort retiré (2 modules, 19 fonctions, 16 règles CSS).
 - **NL-2** (2026-12-13) : images des portes et lampes du plan rendues en un lot (un contexte WebGL, un programme) au lieu d'un contexte par image ; matières des formes libérées en fin de lot. 1re ouverture : 40 → 29 programmes, 18 → 8 tâches longues.
 - **Ne pas refaire (mesuré, gain trop faible)** : charger les familles de décor à la demande dans le Lab (≈ 130 ko gz de 1re visite seulement, < 10 ms d'exécution) ; regrouper les petites fonctions utilitaires en double (53 cas, quasi rien après gzip).
-- **Pistes restantes** : le nombre de programmes de shaders liés à l'ouverture (28 à la 2e visite, 29 à la 1re).
+- **NL-3** (2026-12-13) : recensement des 28 programmes de la 2e visite (`docs/status/2026-12-13-nl-3.md`) : 12 matières éclairées, toutes d'un rendu voulu ; 13 aides de l'éditeur, peu coûteuses. Rien d'évitable sans changer le rendu ; compilation déjà en tâche de fond.
+- **Pistes restantes** : aucune mesurée au-dessus du bruit.
 - **À surveiller** : les ateliers ajoutés par d'autres fils (MS-3 lampes de plafond : +10 shaders à l'ouverture). Recompter les shaders de l'ouverture après chaque changement de rendu.
 - **Revu le** : 2026-12-13.

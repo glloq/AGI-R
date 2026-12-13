@@ -1,5 +1,5 @@
 import type { CapabilityGlyph } from '../content/capability-catalog';
-import { iconPaths } from './icons';
+import { PLAY_PATHS } from './icons-play';
 
 /**
  * One SVG sprite for every capability glyph (ADR 0087): written once into the page, each icon of
@@ -13,14 +13,14 @@ const NS = 'http://www.w3.org/2000/svg';
 const glyphs: Readonly<Record<CapabilityGlyph, string>> = {
   gripper: '<path d="M12 3v4"/><path d="M7 7h10"/><path d="M8 7l-3 5.5L8.5 18"/><path d="M16 7l3 5.5-3.5 5.5"/><path d="M10 18h.01M14 18h.01"/>',
   laser: '<rect x="3" y="9" width="7" height="6" rx="1"/><path d="M10 12h2"/><path d="M14 12h7" stroke-dasharray="2 1.6"/><path d="M17 8.5l2.5-2M17 15.5l2.5 2"/>',
-  camera: iconPaths('camera'),
-  projector: iconPaths('projector'),
-  zoom: iconPaths('zoomIn'),
+  camera: PLAY_PATHS.camera,
+  projector: PLAY_PATHS.projector,
+  zoom: PLAY_PATHS.zoomIn,
   lamp: '<path d="M3 9.5h6l3.5-3v11L9 14.5H3z"/><path d="M15.5 8.5l5-2M16 12h5M15.5 15.5l5 2"/>',
-  floppy: iconPaths('floppy'),
+  floppy: PLAY_PATHS.floppy,
   jump: '<path d="M12 16V5"/><path d="M8 9l4-4 4 4"/><path d="M8 18.5h8"/><path d="M4 21h16"/>',
   notebook: '<rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M9 3v18"/><path d="M12 8h4M12 12h4M12 16h2"/>',
-  lock: iconPaths('lock'),
+  lock: PLAY_PATHS.lock,
   // Robot modes (ADR 0092): the head sunk into the hull; the neck up; standing on two legs.
   'mode-compact': '<rect x="3" y="15" width="18" height="5" rx="2.5"/><path d="M5 15v-4h14v4"/><path d="M9.5 13h5"/><path d="M12 4v4.5M9.5 6.5L12 9l2.5-2.5"/>',
   'mode-tall': '<rect x="3" y="16" width="18" height="5" rx="2.5"/><path d="M6 16v-3h12v3"/><path d="M12 13V8.5"/><rect x="8.5" y="4" width="7" height="4.5" rx="1"/><path d="M10.5 6.25h3"/>',
