@@ -77,6 +77,16 @@ describe('Affiches et papiers (CO-1)', () => {
       for (const line of entity.mechanism.text.split('\n')) expect(line.length).toBeLessThanOrEqual(40);
     }
   });
+
+  it('le texte simple sans fond vient en premier, posé sur n’importe quelle surface (greg 2026-12-13)', async () => {
+    const { createPiece, pieceMount } = await import('../src/content/pieces');
+    const { EQUIPMENT } = await import('../src/content/equipment');
+    expect(EQUIPMENT.display.models[0]!.value).toBe('text-plain');
+    const entity = createPiece({ entities: [] }, 'text-plain') as unknown as { mechanism: { type: string; content: string; frame: string; textStyle: { background?: string } } };
+    expect(entity.mechanism).toMatchObject({ type: 'decal', content: 'text', frame: 'none' });
+    expect(entity.mechanism.textStyle.background).toBeUndefined();
+    expect(pieceMount('text-plain')).toBe('any');
+  });
 });
 
 describe('Écrans (CO-2, EC-1)', () => {

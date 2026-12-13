@@ -59,6 +59,10 @@ const pieces = {
   document: { label: 'Document', solid: false, size: [0.21, 0.297, 0.01], y: 1.1,
     mechanism: { type: 'decal', facing: '+z', content: 'document', document: { title: 'Note', lines: ['Code du casier : 4 1 7', 'Ne pas oublier.'] }, frame: 'none', clue: true, reveal: 'always' } },
   // Posters and papers with text, ready to fill in (lot CO-1, docs/67): three layouts and a post-it.
+  // Greg 2026-12-13 (docs/93): a plain text without background, laid on any surface (a crate, a
+  // machine, a wall) by dragging it there; its ink is `color`.
+  'text-plain': { label: 'Texte simple (sans fond)', solid: false, size: [0.5, 0.12, 0.004], y: 1.4, color: '#1d2b33',
+    mechanism: { type: 'decal', facing: '+z', content: 'text', text: 'TEXTE', textStyle: { font: 'sans', bold: true, align: 'center' }, frame: 'none', clue: false, reveal: 'always' } },
   'poster-title': { label: 'Affiche à titre', solid: false, size: [0.6, 0.85, 0.01], y: 1.3, color: '#1d2b33',
     mechanism: { type: 'decal', facing: '+z', content: 'text', text: 'ZONE B\nACCÈS\nRÉSERVÉ', textStyle: { font: 'sans', bold: true, align: 'center', background: '#f2c230' }, frame: 'thin', clue: false, reveal: 'always' } },
   'poster-notice': { label: 'Consigne', solid: false, size: [0.42, 0.3, 0.01], y: 1.3, color: '#22313a',
@@ -304,7 +308,7 @@ export function pieceOptions(): [value: string, label: string][] {
 /** Where a palette entry is placed by drag and drop (see runtime/placement). */
 export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any' {
   if (choice === 'ceiling-light') return 'ceiling';
-  if (['switch', 'lamp', 'decal', 'spot-light', 'light-sensor', 'document', 'photo', 'lever', 'crank', 'gear', 'timed-button', 'counter', 'selector', 'step-button', 'keypad',
+  if (['switch', 'lamp', 'decal', 'text-plain', 'spot-light', 'light-sensor', 'document', 'photo', 'lever', 'crank', 'gear', 'timed-button', 'counter', 'selector', 'step-button', 'keypad',
     'receiver', 'facing-sensor', 'security-camera', 'speaker', 'and', 'or', 'xor', 'not', 'latch', 'signal-timer', 'sequence', 'compare', 'sum', 'number-select', 'to-number', 'count', 'game-state'].includes(choice)) return 'any';
   if (['poster', 'painting', 'plan', 'poster-banner', 'poster-boxed', 'poster-alert', 'poster-info'].includes(choice) || choice.startsWith('poster:')) return 'wall';
   if (choice === 'sheet-a4') return 'any';

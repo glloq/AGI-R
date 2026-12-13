@@ -48,9 +48,11 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   // Lot CO-1: posters and papers, with what each says and whether it is a clue.
   display: {
     name: 'Affiches et papiers',
-    help: 'Affiches, panneaux, consignes, post-it et documents : leur texte se change dans l’inspecteur.',
+    help: 'Texte simple à poser sur n’importe quel objet, affiches, plaques, panneaux, consignes, post-it et documents : leur texte se change dans l’inspecteur.',
     types: ['decal'],
     models: [
+      // Greg 2026-12-13: the plain text first, the easiest to lay on any object.
+      { value: 'text-plain', label: 'Texte simple (sans fond)' },
       { value: 'poster-title', label: 'Affiche à titre' },
       { value: 'poster-notice', label: 'Consigne' },
       { value: 'poster-sign', label: 'Panneau' },
