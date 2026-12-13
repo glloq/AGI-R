@@ -68,6 +68,11 @@ complète (10 runners chacune) les prenaient toutes, et le déploiement Pages de
 désormais 6 runners au plus (`max-parallel`), `main` 10 : le build, la publication et le déploiement
 trouvent un runner libre. Une suite complète de PR seule passe d'environ 25 à 40 min.
 
+CF-2d : mesuré ensuite, le petit job « publish » (créé en même temps que les tests navigateur) attendait
+encore 13 min derrière eux. La demande de publication part maintenant du job `checks`, qui tient
+déjà un runner, et le workflow Pages tient en un seul job (assembler, envoyer, déployer) : une seule
+attente de runner au lieu de trois.
+
 ### CF-3 — Complexe en morceaux (réponse 721 de greg)
 
 `complexe.ts` (47 fusions) et `tests/maps.test.ts` (32) étaient écrits par presque chaque fil. La carte
