@@ -137,3 +137,31 @@ it('sons déclenchés : temps et nœuds par son', () => {
   results.memory = { pcmBytes: audio.counts.pcmBytes, buffers: audio.counts.buffers, contexts: audio.counts.contexts };
   player.dispose();
 });
+
+it('ZzFX (A3) : génération une fois, puis lecture depuis le cache', async () => {
+  const audio = fakeAudioContext(48000);
+  vi.stubGlobal('AudioContext', audio.FakeContext);
+  // Five typical sounds of a level: a blip, an impact, a relay, a hiss, a long machine start.
+  const sounds: (number | null)[][] = [
+    [1, 0, 880, 0, 0.05, 0.1, 1], [1.5, 0, 90, 0.01, 0.05, 0.3, 4, 1, null, null, null, null, null, 1],
+    [1, 0, 1200, 0, 0.01, 0.02, 5, 0.5, null, null, null, null, 0.01], [0.6, 0, 300, 0.2, 0.6, 0.4, 4, 1, null, null, null, null, null, 1, null, null, null, 0.5, null, null, -900],
+    [1, 0, 60, 0.4, 1, 0.6, 2, 1, 2, null, 40, 0.5, null, 0.2, 3, null, 0.1, 0.7, 0.2, 0.3],
+  ];
+  const variants = Object.fromEntries(sounds.map((zzfx, index) => [`son-z${index}`, { base: 'click', recipe: { pitch: 1, gain: 1 }, zzfx, seed: index + 1 }]));
+  const player = new SoundPlayer(() => true, undefined, variants as never);
+  player.play('click', 0);
+  await import('../../src/audio/zzfx');
+  const started = performance.now();
+  await player.prepare();
+  const prepareMs = performance.now() - started;
+  const plays = 2000;
+  const replay = performance.now();
+  for (let index = 0; index < plays; index++) {
+    player.play(`son-z${index % sounds.length}` as never, 1000 + index * 200);
+    if (index % 20 === 0) audio.advance(1);
+  }
+  const microsPerPlay = (performance.now() - replay) * 1000 / plays;
+  const stats = player.pcmStats();
+  results.zzfx = { sounds: sounds.length, prepareMs: +prepareMs.toFixed(2), microsPerPlay: +microsPerPlay.toFixed(1), pcmBytes: stats.bytes, builds: stats.builds, hits: stats.hits };
+  player.dispose();
+});

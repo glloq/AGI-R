@@ -10,6 +10,13 @@ import type { RollSound } from '../content/surface-presets';
 import { AUDIO_PROFILES, type AudioProfile, type SoundPriority } from '../content/audio-profiles';
 import { audioContext, holdAudioContext, wake } from './context';
 import { CUE_GAP_MS, CUE_PRIORITY, SAME_CUE_BURST } from './priorities';
+import { PcmCache, type PcmScope } from './pcm-cache';
+/** The ZzFX generator (A3), loaded with the first level that has a ZzFX sound (A6: optional module). */
+type Zzfx = typeof import('./zzfx');
+let zzfx: Zzfx | undefined;
+let zzfxLoading: Promise<Zzfx> | undefined;
+const loadZzfx = () => zzfxLoading ??= import('./zzfx').then(module => (zzfx = module));
+import type { BankVariant } from '../content/sound-bank';
 
 /** Layers of triggered sounds sounding at once, whatever the profile (each layer is a voice). */
 export const EFFECT_VOICES = 32;
@@ -32,6 +39,17 @@ export type CueSettings = {
   readonly pitch: number; readonly gain: number; readonly speed?: number; readonly layers?: SynthAsset;
   readonly vary?: { readonly pitch?: number; readonly gain?: number };
 };
+
+/**
+ * A variant of the level's bank as the player reads it (A2): its base cue and recipe, and its kind
+ * of component when it is not plain layers (`content/sound-bank.ts`).
+ */
+export interface PlayedVariant extends BankVariant {
+  readonly base: Cue;
+  readonly recipe: CueSettings;
+  readonly seed?: number;
+  readonly priority?: number;
+}
 
 /** Where a triggered sound comes from (A1-A2): its source (the gap is per source) and its priority. */
 export interface CueOrigin {
@@ -113,6 +131,16 @@ export interface LoopLevel {
 const LOOP_FADE = 0.5;
 /** Below this loudness a loop is not heard. */
 const LOOP_SILENT = 0.005;
+/** The cache key of a ZzFX component: its parameters and seed say all of its samples. */
+const zzfxKey = (variant: PlayedVariant) => `zzfx:${variant.seed ?? 1}:${variant.zzfx!.join(',')}`;
+
+/** A mono buffer: from the context, or from the browser alone before any context. */
+function makeBuffer(context: AudioContext | undefined, length: number, rate: number): AudioBuffer | undefined {
+  if (context) return context.createBuffer(1, length, rate);
+  const Buffer = (globalThis as { AudioBuffer?: typeof AudioBuffer }).AudioBuffer;
+  return Buffer ? new Buffer({ length, sampleRate: rate, numberOfChannels: 1 }) : undefined;
+}
+
 const priorityOf = (level: LoopLevel) => level.priority ?? 3;
 /**
  * Whether `a` goes before `b` among the loops heard: a clue's (0) always first, then the louder,
@@ -136,6 +164,8 @@ export class SoundPlayer {
   private release: (() => void) | undefined;
   private master: GainNode | undefined;
   private readonly profile: AudioProfile;
+  /** Generated and decoded samples, shared, within the profile's budget (A2). */
+  private readonly cache: PcmCache;
   private readonly gaps: Readonly<Record<SoundPriority, number>>;
   /** Triggered sounds playing, oldest first (A2). */
   private readonly instances: Instance[] = [];
@@ -176,12 +206,13 @@ export class SoundPlayer {
   constructor(
     private readonly enabled: () => boolean,
     private readonly settings?: Partial<Record<Cue, CueSettings>>,
-    private readonly variants?: Partial<Record<VariantId, { base: Cue; recipe: CueSettings }>>,
+    private readonly variants?: Partial<Record<VariantId, PlayedVariant>>,
     /** Draws of the per-play swing (`vary`): presentation only, the world and replays never see it. */
     private readonly random: () => number = Math.random,
     options: PlayerOptions = {},
   ) {
     this.profile = options.profile ?? AUDIO_PROFILES['low-spec'];
+    this.cache = new PcmCache(this.profile.pcmBytes);
     this.gaps = { ...CUE_GAP_MS, ...options.gapMs };
   }
 
@@ -275,7 +306,7 @@ export class SoundPlayer {
     const cue = isVariant(key) ? variant?.base : key;
     if (!cue) return false;
     settings ??= variant?.recipe ?? this.settings?.[cue];
-    const priority = origin?.priority ?? CUE_PRIORITY[cue];
+    const priority = origin?.priority ?? (variant?.priority as SoundPriority | undefined) ?? CUE_PRIORITY[cue];
     if (!this.admit(key, now, priority, origin?.source)) return false;
     this.played++;
     this.lastCue = cue;
@@ -286,38 +317,25 @@ export class SoundPlayer {
     const vary = settings?.vary;
     // One draw each in −1…1: the swing is symmetric round the recipe.
     const swing = (range: number | undefined) => range ? range * (this.random() * 2 - 1) : 0;
-    const gain = loudness * (settings?.gain ?? 1) * 10 ** (swing(vary?.gain) / 20);
+    const swung = loudness * 10 ** (swing(vary?.gain) / 20);
+    const gain = swung * (settings?.gain ?? 1);
     if (gain === 0) return true;
     const context = this.ensure();
     if (!context || !this.master) return true;
     wake(context);
     const start = context.currentTime + 0.005;
     const out = this.out(context, muffled);
-    const layers = settings?.layers ?? CUE_ASSETS[cue];
-    if (!this.roomForEffect(layers.length, priority)) {
+    const voices = variant ? this.voicesOf(variant, 0) : (settings?.layers ?? CUE_ASSETS[cue]).length;
+    if (!this.roomForEffect(voices, priority)) {
       this.dropped++;
       return true;
     }
     const instance: Instance = { priority, voices: new Set() };
     this.instances.push(instance);
-    const pitch = (settings?.pitch ?? 1) * 2 ** (swing(vary?.pitch) / 12);
-    const speed = settings?.speed ?? 1;
-    for (const layer of layers) {
-      if (layer.gain === 0) continue;
-      const at = start + (layer.delay ?? 0) / speed;
-      if ('wave' in layer) {
-        const adjusted = pitch === 1 && speed === 1 ? layer : {
-          ...layer, from: layer.from * pitch, to: layer.to * pitch,
-          seconds: layer.seconds / speed, attack: (layer.attack ?? 0.008) / speed,
-        };
-        this.tone(context, at, adjusted, gain, this.effects, out, undefined, undefined, instance);
-      } else {
-        const adjusted = pitch === 1 && speed === 1 ? layer : {
-          ...layer, cutoff: layer.cutoff * pitch, seconds: layer.seconds / speed, attack: layer.attack && layer.attack / speed,
-        };
-        this.noise(context, at, adjusted, gain, out, instance);
-      }
-    }
+    const bend = 2 ** (swing(vary?.pitch) / 12);
+    // A variant plays as a component of the bank, its recipe (or the one tried) applied once.
+    if (variant) this.component(context, variant, start, swung, bend, 1, out, instance, 0, settings);
+    else this.layers(context, settings?.layers ?? CUE_ASSETS[cue], start, gain, (settings?.pitch ?? 1) * bend, settings?.speed ?? 1, out, instance);
     if (!instance.voices.size) this.forget(instance);
     return true;
   }
@@ -378,6 +396,119 @@ export class SoundPlayer {
     return true;
   }
 
+  /** Voices a variant plays at once (A2): its layers, one buffer, or its parts'. */
+  private voicesOf(variant: PlayedVariant, depth: number): number {
+    if (variant.parts) {
+      if (depth > 3) return 0;
+      let sum = 0;
+      for (const part of variant.parts) {
+        const inner = this.variants?.[part.ref];
+        if (inner) sum += this.voicesOf(inner, depth + 1);
+      }
+      return sum;
+    }
+    if (variant.zzfx || variant.sample) return 1;
+    return (variant.recipe.layers ?? CUE_ASSETS[variant.base]).length;
+  }
+
+  /**
+   * Plays a component of the bank at `start` (A2): its parts each at their delay, a ZzFX sound from
+   * its buffer (made once, A3), or its layers. `gain` and `pitch` come from the outer sound; the
+   * component's own recipe multiplies them.
+   */
+  private component(context: AudioContext, variant: PlayedVariant, start: number, gain: number, pitch: number, speed: number, out: AudioNode, instance: Instance, depth: number, recipe: CueSettings = variant.recipe) {
+    const own = recipe;
+    const level = gain * (own.gain ?? 1);
+    const tone = pitch * (own.pitch ?? 1);
+    const pace = speed * (own.speed ?? 1);
+    if (level === 0) return;
+    if (variant.parts) {
+      if (depth > 3) return;
+      for (const part of variant.parts) {
+        const inner = this.variants?.[part.ref];
+        if (inner) this.component(context, inner, start + (part.delay ?? 0) / pace, level * (part.gain ?? 1), tone * (part.pitch ?? 1), pace, out, instance, depth + 1);
+      }
+      return;
+    }
+    if (variant.zzfx) {
+      const key = zzfxKey(variant);
+      const buffer = this.zzfxBuffer(context, key, variant, 'room');
+      if (buffer) this.buffered(context, buffer, key, start, level, tone * pace, out, instance);
+      return;
+    }
+    this.layers(context, own.layers ?? CUE_ASSETS[variant.base], start, level, tone, pace, out, instance);
+  }
+
+  private layers(context: AudioContext, layers: SynthAsset, start: number, gain: number, pitch: number, speed: number, out: AudioNode, instance: Instance) {
+    for (const layer of layers) {
+      if (layer.gain === 0) continue;
+      const at = start + (layer.delay ?? 0) / speed;
+      if ('wave' in layer) {
+        const adjusted = pitch === 1 && speed === 1 ? layer : {
+          ...layer, from: layer.from * pitch, to: layer.to * pitch,
+          seconds: layer.seconds / speed, attack: (layer.attack ?? 0.008) / speed,
+        };
+        this.tone(context, at, adjusted, gain, this.effects, out, undefined, undefined, instance);
+      } else {
+        const adjusted = pitch === 1 && speed === 1 ? layer : {
+          ...layer, cutoff: layer.cutoff * pitch, seconds: layer.seconds / speed, attack: layer.attack && layer.attack / speed,
+        };
+        this.noise(context, at, adjusted, gain, out, instance);
+      }
+    }
+  }
+
+  /** The samples of a ZzFX component, made once and kept in the cache (A3; none in a silent browser). */
+  private zzfxBuffer(context: AudioContext | undefined, key: string, variant: PlayedVariant, scope: PcmScope) {
+    const generator = zzfx;
+    if (!generator) {
+      // Not loaded yet (a sound played before `prepare` ended): loaded now, heard next time.
+      void loadZzfx();
+      return this.cache.get(key);
+    }
+    return this.cache.obtain(key, scope, () => {
+      const params = variant.zzfx!;
+      const length = generator.zzfxLength(params);
+      const buffer = makeBuffer(context, Math.max(1, length), generator.ZZFX_RATE);
+      if (!buffer) return undefined;
+      generator.zzfxSamples(params, variant.seed ?? 1, generator.ZZFX_RATE, buffer.getChannelData(0));
+      return buffer;
+    });
+  }
+
+  /** A buffer played once: source → loudness → output; the buffer is held while it plays. */
+  private buffered(context: AudioContext, buffer: AudioBuffer, key: string, start: number, gain: number, rate: number, out: AudioNode, instance: Instance) {
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    if (rate !== 1) source.playbackRate.value = rate;
+    const level = context.createGain();
+    level.gain.value = gain;
+    source.connect(level).connect(out);
+    source.start(start);
+    this.track(this.effects, source, [level], instance, this.cache.hold(key));
+  }
+
+  /**
+   * Makes the samples of the level's generated sounds ahead (A2-A3: at the level's start, not at
+   * the first play), as far as the cache's budget allows. Without an audio context yet, only when
+   * the browser can make a buffer alone.
+   */
+  async prepare(scope: PcmScope = 'room') {
+    if (!Object.values(this.variants ?? {}).some(variant => variant?.zzfx)) return 0;
+    await loadZzfx();
+    let made = 0;
+    for (const variant of Object.values(this.variants ?? {})) {
+      if (!variant?.zzfx) continue;
+      const key = zzfxKey(variant);
+      if (this.cache.has(key)) continue;
+      if (this.zzfxBuffer(this.context, key, variant, scope)) made++;
+    }
+    return made;
+  }
+
+  /** What the shared samples cost (diagnostics, A8). */
+  pcmStats() { return this.cache.stats(); }
+
   /** The echo bus of an output, set for one tune: `amount` comes back each `beat` × ¾ (≤ 0.6 s). */
   private echo(context: AudioContext, out: AudioNode, start: number, amount: number, beat: number) {
     let echo = this.echoes.get(out);
@@ -408,11 +539,12 @@ export class SoundPlayer {
     if (index >= 0) this.instances.splice(index, 1);
   }
 
-  private track(voices: Set<Voice>, source: AudioScheduledSourceNode, nodes: readonly AudioNode[], instance?: Instance) {
+  private track(voices: Set<Voice>, source: AudioScheduledSourceNode, nodes: readonly AudioNode[], instance?: Instance, after?: () => void) {
     let released = false;
     const release = () => {
       if (released) return;
       released = true;
+      after?.();
       voices.delete(voice);
       if (instance) {
         instance.voices.delete(voice);

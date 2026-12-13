@@ -1,5 +1,6 @@
 import type { Entity, Room } from './room';
-import { ACTION_SOUNDS, type ActionSound } from './sound-cues';
+import { ACTION_SOUNDS, type ActionSound, type VariantId } from './sound-cues';
+import { soundDependencies } from './sound-bank';
 
 /**
  * What a wall, an open door and a floor let through when a source says nothing: the values the
@@ -92,7 +93,9 @@ export function soundsForPlay(room: Room): { room: Room; removed: SoundsRemoved 
   const library = settings?.soundLibrary;
   const assigned = new Set<string>(actions.map(([, sound]) => sound));
   for (const entity of kept) for (const sound of Object.values(entity.soundCues ?? {})) assigned.add(sound);
-  const variants = Object.entries(library ?? {}).flatMap(([id, variant]) => variant && assigned.has(id) ? [[id, variant] as const] : []);
+  // What an assigned sound plays through its composites stays too (audio v2, A2).
+  const needed = soundDependencies(library, assigned);
+  const variants = Object.entries(library ?? {}).flatMap(([id, variant]) => variant && needed.has(id as VariantId) ? [[id, variant] as const] : []);
   const variantsRemoved = Object.keys(library ?? {}).length - variants.length;
   const named = variants.some(([, variant]) => variant.label !== UNSEEN);
 

@@ -330,6 +330,8 @@ export function startSession(
   // Caps of the level's profile (A1): those the atelier Sons shows the author.
   const sounds = new SoundPlayer(() => !options.editable && !options.autopilot && soundEnabled(), world.room.settings?.audio, world.room.settings?.soundLibrary, Math.random,
     { profile: audioProfileOf(designProfileOf(world.room.settings)) });
+  // The level's generated sounds (ZzFX, A3) made once at its start, not at their first play.
+  if (!options.editable && !options.autopilot) void sounds.prepare();
   const audioBarriers = soundBarriers(world.room.entities);
   const openForAudio = (door: Entity) => world.active(door.id);
   // The continuous sounds of the objects (SO-U6), followed a few times a second.

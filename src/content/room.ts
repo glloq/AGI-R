@@ -12,6 +12,7 @@ import { ziaKeywordsSchema } from './zia-keywords';
 import { statsSettingsSchema } from './play-stats';
 import { tuneSchema } from './tune';
 import { SOUND_LOOPS } from './sound-loops';
+import { MAX_SOUND_PARTS, soundBankIssues } from './sound-bank';
 import { capabilityIds, capabilitySourcesSchema, capabilityStartSchema, IDLE_DELAY } from './level-settings';
 import { robotModesSchema } from './robot-modes';
 import { engineSettingsSchema } from './engine-settings';
@@ -1109,6 +1110,18 @@ export const roomDocumentSchema = z.strictObject({
     audio: z.optional(z.partialRecord(z.enum(CUES), soundRecipe)),
     soundLibrary: z.optional(z.partialRecord(variantId, z.strictObject({
       label: text(1, 60), base: z.enum(CUES), recipe: soundRecipe,
+      /**
+       * The kind of component (audio v2, A2, `sound-bank.ts`); none of these: `synth` (the recipe's
+       * layers). `zzfx`: ZzFX's 21 parameters in its order (null: its default) and `seed`, made
+       * into samples once (A3). `parts`: other variants played together (a composite).
+       */
+      zzfx: z.optional(z.array(z.nullable(num(-20000, 20000))).check(z.maxLength(21))),
+      seed: z.optional(z.int().check(z.minimum(0), z.maximum(0xffffffff))),
+      parts: z.optional(list(z.strictObject({
+        ref: variantId, delay: z.optional(num(0, 4)), gain: z.optional(num(0, 1)), pitch: z.optional(num(0.25, 4)),
+      }), 1, MAX_SOUND_PARTS)),
+      /** Priority of the sound (A2, 0 a clue … 5 a decoration); absent, its base cue's. */
+      priority: z.optional(z.int().check(z.minimum(0), z.maximum(5))),
     }))),
     capabilities: z.optional(capabilitySourcesSchema),
     /**
@@ -1471,6 +1484,7 @@ export const roomDocumentSchema = z.strictObject({
   if (Object.keys(soundLibrary ?? {}).length > MAX_SOUND_VARIANTS) {
     context.addIssue({ code: 'custom', path: ['settings', 'soundLibrary'], message: `Au plus ${MAX_SOUND_VARIANTS} variantes sonores.` });
   }
+  for (const issue of soundBankIssues(soundLibrary)) context.addIssue({ code: 'custom', path: ['settings', 'soundLibrary', issue.id], message: issue.message });
   const checkSound = (value: string, path: (string | number)[]) => {
     if (value.startsWith('son-') && !Object.hasOwn(soundLibrary ?? {}, value)) {
       context.addIssue({ code: 'custom', path, message: `Variante sonore introuvable : ${value}.` });
