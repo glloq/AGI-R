@@ -453,14 +453,14 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .level-palette-off { font-size: 10px; align-self: center; margin-left: 4px; padding: 0 4px; border-radius: 3px; background: #ffb34733; color: #ffcf8a; }
 .level-palette-off[hidden] { display: none; }
 .sandbox-editor details > summary { cursor: pointer; font-weight: 600; color: var(--accent); margin: 4px 0; }
-/* Robot camera: the photo frame (what a photo keeps), corners only so the view stays clear. */
-.photo-frame { position: absolute; pointer-events: none; box-sizing: border-box; z-index: 2;
+/* Robot camera: the photo frame (what a photo keeps), its corners only (no rectangle, greg q. 611) so the view stays clear. */
+.photo-frame { position: absolute; pointer-events: none; box-sizing: border-box; z-index: 2; --frame-ink: #fff; --frame-arm: 22px;
   background:
-    linear-gradient(#fff, #fff) top left / 22px 2px no-repeat, linear-gradient(#fff, #fff) top left / 2px 22px no-repeat,
-    linear-gradient(#fff, #fff) top right / 22px 2px no-repeat, linear-gradient(#fff, #fff) top right / 2px 22px no-repeat,
-    linear-gradient(#fff, #fff) bottom left / 22px 2px no-repeat, linear-gradient(#fff, #fff) bottom left / 2px 22px no-repeat,
-    linear-gradient(#fff, #fff) bottom right / 22px 2px no-repeat, linear-gradient(#fff, #fff) bottom right / 2px 22px no-repeat;
-  outline: 1px dashed rgba(255, 255, 255, .35); filter: drop-shadow(0 0 2px #000); }
+    linear-gradient(var(--frame-ink), var(--frame-ink)) top left / var(--frame-arm) 2px no-repeat, linear-gradient(var(--frame-ink), var(--frame-ink)) top left / 2px var(--frame-arm) no-repeat,
+    linear-gradient(var(--frame-ink), var(--frame-ink)) top right / var(--frame-arm) 2px no-repeat, linear-gradient(var(--frame-ink), var(--frame-ink)) top right / 2px var(--frame-arm) no-repeat,
+    linear-gradient(var(--frame-ink), var(--frame-ink)) bottom left / var(--frame-arm) 2px no-repeat, linear-gradient(var(--frame-ink), var(--frame-ink)) bottom left / 2px var(--frame-arm) no-repeat,
+    linear-gradient(var(--frame-ink), var(--frame-ink)) bottom right / var(--frame-arm) 2px no-repeat, linear-gradient(var(--frame-ink), var(--frame-ink)) bottom right / 2px var(--frame-arm) no-repeat;
+  filter: drop-shadow(0 0 2px #000); }
 .photo-frame[hidden] { display: none; }
 /* Play mode: the game view first; the editing panels only appear in edit mode. */
 .studio-shell[data-mode="play"] .studio-body { grid-template-columns: 0 0 minmax(0, 1fr) 0 0; }
@@ -1611,13 +1611,10 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .grid-game-preview { cursor: default; max-width: 200px; }
 
 
-/* Boot of R-01's eyes (CX-2, apps/robot-eyes-boot.ts): black, start-up lines, eyelids opening. */
-.eyes-boot { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 3; animation: eyes-boot-flicker var(--boot) steps(1) forwards; }
-.eyes-boot-lid { position: absolute; left: 0; right: 0; height: 50%; background: #000; top: 0; animation: eyes-boot-top var(--boot) cubic-bezier(.6, 0, .3, 1) forwards; }
-.eyes-boot-lid + .eyes-boot-lid { top: auto; bottom: 0; animation-name: eyes-boot-bottom; }
-.eyes-boot pre { position: absolute; left: 8%; top: 38%; margin: 0; color: #7fe0a0; font: 600 clamp(11px, 1.6vw, 16px)/1.5 ui-monospace, monospace; text-shadow: 0 0 6px #3f9; animation: eyes-boot-text var(--boot) linear forwards; }
-.eyes-boot[data-reduced] pre { display: none; }
-@keyframes eyes-boot-top { 0%, 55% { transform: translateY(0); } 70% { transform: translateY(-60%); } 76% { transform: translateY(-40%); } 100% { transform: translateY(-101%); } }
-@keyframes eyes-boot-bottom { 0%, 55% { transform: translateY(0); } 70% { transform: translateY(60%); } 76% { transform: translateY(40%); } 100% { transform: translateY(101%); } }
-@keyframes eyes-boot-text { 0% { clip-path: inset(0 0 100% 0); } 45% { clip-path: inset(0); opacity: 1; } 58%, 100% { clip-path: inset(0); opacity: 0; } }
-@keyframes eyes-boot-flicker { 0%, 74% { background: transparent; } 78% { background: #c8ffe033; } 82%, 100% { background: transparent; } }
+/* Boot of R-01 (CX-2, RB-1, apps/robot-eyes-boot.ts): the closed eyes and the hidden HUD, shown before
+   the first picture; the sequence's own CSS (robot-boot.css) loads with it, on demand. */
+.eyes-boot { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
+.eyes-boot-lid { position: absolute; left: 0; right: 0; top: 0; height: 50.5%; background: #000; }
+.eyes-boot-lid + .eyes-boot-lid { top: auto; bottom: 0; }
+[data-robot-booting] :is(.robot-aim, .photo-frame, .player-corner > *, .robot-head, .robot-view-controls, .photo-slots, .key-hints, .robot-modes, .capability-hud, .capability-hud > *, .announcement, .zia-notify, .zia-bubbles, [data-status], .interact-button, .jump-charge):not([data-boot-shown]) { visibility: hidden !important; }
+[data-robot-booting] [data-boot-shown] { visibility: visible; }

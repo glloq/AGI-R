@@ -98,6 +98,8 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
   }
   const sessionOptions = {
     ...notebookOptions,
+    // Every level of the game starts with R-01's boot (RB-2).
+    robotBoot: true,
     // Game over (greg, 2026-12-12): « GO TO NEURAL BOOT » restarts the room from zero (the Neural
     // Boot branch routes this same restart through its mini-world).
     onRestart: () => restart.click(),

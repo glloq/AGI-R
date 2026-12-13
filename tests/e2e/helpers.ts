@@ -413,6 +413,14 @@ export async function untilPlayable(page: Page) {
     await page.clock.runFor(50).catch(() => page.waitForTimeout(50));
     return (await canvas.count()) > 0;
   }, { timeout: 30_000 }).toBe(true);
+  // The game and the player pages boot R-01 first, the robot held (CX-2, RB-1, RB-2, under 4 s):
+  // the clock runs by large steps (each step draws frames, slow in software rendering).
+  await expect.poll(async () => {
+    const boot = await canvas.getAttribute('data-robot-boot');
+    if (boot !== 'wait' && boot !== 'on') return true;
+    await page.clock.runFor(boot === 'on' ? 1000 : 200).catch(() => page.waitForTimeout(200));
+    return false;
+  }, { timeout: 120_000 }).toBe(true);
 }
 
 /**
@@ -524,6 +532,8 @@ export async function openTestRoom(page: Page, room: { readonly title: string } 
   } else if (!edit) {
     await switchMode(page);
     await until(placed);
+    // Every start in play boots R-01 first (RB-2, under 4 s, the robot held).
+    await until(() => page.evaluate(() => !/^(wait|on)$/.test(document.querySelector('canvas[data-robot-model]')?.getAttribute('data-robot-boot') ?? '')));
     // The keys drive R-01 at once, as after a direct link.
     await page.locator('canvas[data-robot-model]').focus();
   }
