@@ -24,6 +24,13 @@ const DIST = 'dist';
  */
 export const GAME_BUDGET = { target: 450, ceiling: 500, step: 1.5 };
 
+/**
+ * The Neural Boot is counted apart (greg, 2026-12-13, ADR 0157): the game's target and ceiling
+ * apply to the game without its boot screen; what the page downloads before the boot's first frame
+ * (entry, boot engine, Vite's helper) has a ceiling of its own.
+ */
+export const BOOT_BUDGET = { ceiling: 30 };
+
 const gz = path => gzipSync(readFileSync(path), { level: 9 }).byteLength;
 const kb = bytes => Math.round(bytes / 102.4) / 10;
 
@@ -82,10 +89,13 @@ function measure(page, { startup = false } = {}) {
   // The styles of the engine come with it (listed by the preload helper of the entry).
   if (startup) for (const file of scripts) for (const match of readFileSync(file, 'utf8').matchAll(/["'`]((?:\.\/)?assets\/[^"'`]+\.css)["'`]/g)) css.push(join(DIST, match[1].replace(/^\.\//, '')));
   for (const file of started) lazy.delete(file);
+  const boot = startup ? sum(initial) : 0;
   return {
     page,
-    js: kb(sum(started)),
-    boot: kb(sum(initial)),
+    // The game without its boot screen (BOOT_BUDGET); `total` is everything downloaded at a start.
+    js: kb(sum(started) - boot),
+    total: kb(sum(started)),
+    boot: kb(boot),
     css: kb(sum(css)),
     html: kb(gz(htmlPath)),
     initialChunks: [...started].map(file => ({ file: posix.basename(file), kb: kb(gz(file)) })).sort((a, b) => b.kb - a.kb),
@@ -102,11 +112,12 @@ const results = [measure('index.html', { startup: true }), measure('studio/index
 if (process.argv.includes('--json')) console.log(JSON.stringify(results, null, 2));
 else {
   for (const result of results) {
-    console.log(`${result.page} : JavaScript initial ${result.js} ko gz (${result.initialChunks.length} fichiers), CSS ${result.css} ko gz, HTML ${result.html} ko gz ; ${result.lazyChunks} module(s) à la demande`);
-    if (result.boot !== result.js) console.log(`  dont avant la première image (écran de démarrage) : ${result.boot} ko gz ; le reste est importé aussitôt après`);
+    if (result.boot) {
+      console.log(`${result.page} : JavaScript initial ${result.js} ko gz sans l’écran de démarrage, + ${result.boot} ko gz de Neural Boot avant sa première image (total ${result.total} ko, ${result.initialChunks.length} fichiers), CSS ${result.css} ko gz, HTML ${result.html} ko gz ; ${result.lazyChunks} module(s) à la demande`);
+    } else console.log(`${result.page} : JavaScript initial ${result.js} ko gz (${result.initialChunks.length} fichiers), CSS ${result.css} ko gz, HTML ${result.html} ko gz ; ${result.lazyChunks} module(s) à la demande`);
     for (const chunk of result.initialChunks.slice(0, 8)) console.log(`  ${String(chunk.kb).padStart(7)} ko  ${chunk.file}`);
   }
-  console.log(`Budget du jeu : cible ${GAME_BUDGET.target} ko, limite ${GAME_BUDGET.ceiling} ko (docs/couts/README.md).`);
+  console.log(`Budget du jeu (sans le boot) : cible ${GAME_BUDGET.target} ko, limite ${GAME_BUDGET.ceiling} ko ; Neural Boot : limite ${BOOT_BUDGET.ceiling} ko (docs/couts/README.md, ADR 0157).`);
 }
 const option = name => {
   const at = process.argv.indexOf(name);
@@ -114,15 +125,19 @@ const option = name => {
 };
 const game = results[0];
 const write = option('--write');
-if (write) writeFileSync(write, JSON.stringify({ js: game.js, commit: process.env.GITHUB_SHA ?? null }) + '\n');
+if (write) writeFileSync(write, JSON.stringify({ js: game.js, boot: game.boot, commit: process.env.GITHUB_SHA ?? null }) + '\n');
 const baseFile = option('--base');
 const base = baseFile && existsSync(baseFile) ? JSON.parse(readFileSync(baseFile, 'utf8')) : null;
 const delta = base ? Math.round((game.js - base.js) * 10) / 10 : null;
 if (base) console.log(`Écart avec main (${String(base.commit ?? '?').slice(0, 7)}) : ${delta >= 0 ? '+' : ''}${delta} ko (au-delà de +${GAME_BUDGET.step} ko : une note dans tools/budget-notes/).`);
 if (process.env.GITHUB_STEP_SUMMARY) {
-  writeFileSync(process.env.GITHUB_STEP_SUMMARY, `Jeu ${game.js} ko gz${base ? ` (${delta >= 0 ? '+' : ''}${delta} ko sur main)` : ''}, cible ${GAME_BUDGET.target} ko, limite ${GAME_BUDGET.ceiling} ko.\n`, { flag: 'a' });
+  writeFileSync(process.env.GITHUB_STEP_SUMMARY, `Jeu ${game.js} ko gz sans le boot, boot ${game.boot} ko${base ? ` (${delta >= 0 ? '+' : ''}${delta} ko sur main)` : ''}, cible ${GAME_BUDGET.target} ko, limite ${GAME_BUDGET.ceiling} ko.\n`, { flag: 'a' });
 }
 if (process.argv.includes('--check')) {
+  if (game.boot > BOOT_BUDGET.ceiling) {
+    console.error(`Le Neural Boot dépasse sa limite : ${game.boot} ko > ${BOOT_BUDGET.ceiling} ko avant sa première image (ADR 0157).`);
+    process.exit(1);
+  }
   if (game.js > GAME_BUDGET.ceiling) {
     console.error(`Le jeu dépasse sa limite : ${game.js} ko > ${GAME_BUDGET.ceiling} ko de JavaScript initial (palier fixé par greg, docs/couts/README.md).`);
     process.exit(1);
