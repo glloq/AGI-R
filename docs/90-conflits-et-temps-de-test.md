@@ -85,6 +85,13 @@ suivent : `tests/complexe.test.ts` (carte entière), `complexe-accueil`, `comple
 Carte identique vérifiée (mêmes objets, liens, réactions et tracés ; seul l'ordre des listes change).
 Un fil qui ajoute une nouveauté écrit sa propre partie et son propre test.
 
+### CF-7 — Le numéro de version dans le coin (greg, 2026-12-13 21 h)
+
+En bas à droite du jeu et du Lab, en tout petit : « AGI-R v<numéro> · <commit> » ; sur un aperçu,
+« Aperçu <branche> · v<numéro> · <commit> ». Le numéro compte les commits de la ligne de `main`
+(il monte à chaque fusion), écrit au build (`vite.config.ts`, `src/loading/build-stamp.ts`) : rien à
+télécharger, ~0,2 ko. greg peut dire quelle version il teste.
+
 ## 3. Pistes suivantes (non faites, à valider)
 
 

@@ -1,4 +1,5 @@
 import './loading/preview-storage';
+import './loading/build-stamp';
 import './style.css';
 import { wireBootPage } from './loading/boot-page';
 import { LAB_BOOT, mountNeuralBoot, type NeuralBoot } from './loading/neural-boot';

@@ -62,7 +62,10 @@ jobs:
       actions: write
       pull-requests: read
     steps:
+      # The whole history: the build stamp counts the commits of main's line (docs/90).
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
