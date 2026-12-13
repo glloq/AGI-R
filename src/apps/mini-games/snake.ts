@@ -3,7 +3,7 @@
  * edges and its own tail stop it. Taking enough cells wins.
  */
 import { random } from '../../content/grid-games';
-import { arcade, clear, type ArcadeGame, type ArcadeState } from './arcade';
+import { arcade, arcadePreview, clear, type ArcadeGame, type ArcadeState } from './arcade';
 
 type Cell = readonly [number, number];
 export interface SnakeState extends ArcadeState { body: Cell[]; dir: Cell; turn: Cell[]; food: Cell; eaten: number; goal: number; clock: number; period: number; next: () => number }
@@ -27,8 +27,8 @@ export function steer(state: SnakeState, dir: Cell) {
 
 export const snakeGame: ArcadeGame<SnakeState> = {
   width: W, height: H,
-  init(level, seed) {
-    const state: SnakeState = { phase: 'ready', body: [[6, 9], [5, 9], [4, 9]], dir: [1, 0], turn: [], food: [0, 0], eaten: 0, goal: 8 + 3 * level, clock: 0, period: 1 / (6 + 1.5 * level), next: random(seed) };
+  init(level, seed, tune) {
+    const state: SnakeState = { phase: 'ready', body: [[6, 9], [5, 9], [4, 9]], dir: [1, 0], turn: [], food: [0, 0], eaten: 0, goal: Math.min(60, tune?.goal ?? 8 + 3 * level), clock: 0, period: 1 / (6 + 1.5 * level), next: random(seed) };
     place(state);
     return state;
   },
@@ -70,6 +70,8 @@ export const snakeGame: ArcadeGame<SnakeState> = {
     });
   },
   status: state => `Cellules : ${state.eaten} / ${state.goal}`,
+  tally: state => ({ score: state.eaten, hurt: 0 }),
 };
 
 export const mount = arcade('snake', snakeGame);
+export const preview = arcadePreview(snakeGame);

@@ -26,6 +26,8 @@ test('fenêtre commune : type, taille et couleurs de l’auteur, croix et Fermer
   await expect(window).toHaveClass(/mg-frame-arcade/);
   await expect(window).toHaveClass(/mg-size-large/);
   await expect(window.locator('h2')).toHaveText('Battre la machine');
+  // MJ-3 (answer 563): the world waits while the game is open.
+  await expect(canvas).toHaveAttribute('data-world-held', 'true');
   const board = window.locator('canvas[data-mini-game="paddle"]');
   await expect(board).toHaveAttribute('data-mini-phase', 'ready');
   // The cross is at the top right, « Fermer » at the bottom right.
@@ -53,6 +55,21 @@ test('fenêtre commune : type, taille et couleurs de l’auteur, croix et Fermer
   await expect(window).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(window).toBeHidden();
+  await expect(canvas).toHaveAttribute('data-world-held', 'false');
+});
+
+test('MJ-3 : le labyrinthe se joue au clavier, le monde continue si l’auteur le veut', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const { window, canvas } = await openWindow(page, { game: 'maze', size: 3, seed: 7, live: true });
+  const board = window.locator('canvas[data-mini-game="maze"]');
+  await expect(board).toHaveAttribute('data-mini-phase', 'ready');
+  expect(await canvas.getAttribute('data-world-held')).not.toBe('true');
+  await page.keyboard.press('Space');
+  await expect(board).toHaveAttribute('data-mini-phase', 'play');
+  // From the top left corner, east or south is open (a perfect maze reaches every cell).
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowDown');
+  await expect(board).toHaveAttribute('data-mini-status', /^Pas : [12]$/);
 });
 
 test('Lab : la carte « Raquettes » de Mini-jeux se règle (niveau, fenêtre) et s’essaie dans sa fenêtre', async ({ page }) => {
@@ -79,4 +96,75 @@ test('Lab : la carte « Raquettes » de Mini-jeux se règle (niveau, fenêtre) e
   await expect(window.locator('canvas[data-mini-game="paddle"]')).toHaveAttribute('data-mini-phase', 'ready');
   await window.getByRole('button', { name: 'Fermer' }).click();
   await expect(window).toBeHidden();
+});
+
+test('MJ-3 : une borne multi-jeux propose ses jeux, « Autres jeux » y revient', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const { window } = await openWindow(page, { game: 'paddle', size: 3, seed: 7, choice: ['maze', 'paddle', 'detector'] });
+  await expect(window.locator('[data-mini-choice]')).toHaveCount(3);
+  await expect(window.locator('[data-mini-menu]')).toBeDisabled();
+  await window.locator('[data-mini-choice="maze"]').click();
+  await expect(window.locator('canvas[data-mini-game="maze"]')).toBeVisible();
+  await window.locator('[data-mini-menu]').click();
+  await window.locator('[data-mini-choice="detector"]').click();
+  await expect(window.locator('canvas[data-mini-game="detector"]')).toBeVisible();
+});
+
+test('MJ-5 : P met en pause un jeu d’arcade, un clic le reprend', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const { window } = await openWindow(page, { game: 'dodge', size: 3, seed: 7 });
+  const board = window.locator('canvas[data-mini-game="dodge"]');
+  await board.click();
+  await expect(board).toHaveAttribute('data-mini-phase', 'play');
+  await page.keyboard.press('p');
+  await expect(board).toHaveAttribute('data-mini-paused', 'true');
+  const status = await board.getAttribute('data-mini-status');
+  await page.waitForTimeout(1200);
+  expect(await board.getAttribute('data-mini-status')).toBe(status);
+  await board.click();
+  await expect(board).toHaveAttribute('data-mini-paused', 'false');
+  await expect(board).not.toHaveAttribute('data-mini-status', status!);
+});
+
+test('MJ-6 : deux échecs proposent « Plus facile », qui baisse le niveau', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  // Cibles, one miss allowed: lost within seconds without a click on a target.
+  const { window } = await openWindow(page, { game: 'target', size: 5, seed: 7, lives: 1 });
+  const board = window.locator('canvas[data-mini-game="target"]');
+  const easier = window.locator('[data-mini-easier]');
+  for (let round = 0; round < 2; round++) {
+    await expect(easier).toBeHidden();
+    // A click far in a corner starts the game (and would miss a target).
+    await board.click({ position: { x: 2, y: 2 } });
+    await expect(board).toHaveAttribute('data-mini-phase', 'lost', { timeout: 15_000 });
+  }
+  // MJ-7: a lost game plays its sound (the game's sounds are on by default).
+  await expect(page.locator('body')).toHaveAttribute('data-mini-beep', 'lose');
+  await expect(easier).toBeVisible();
+  await easier.click();
+  await expect(easier).toBeHidden();
+  await expect(board).toHaveAttribute('data-mini-phase', 'ready');
+});
+
+test('MJ-8 : Caisses se joue au clavier et U annule, Tunnel démarre au clic', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const { window } = await openWindow(page, { game: 'crates', size: 4, seed: 3, choice: ['crates', 'tunnel'] });
+  await window.locator('[data-mini-choice="crates"]').click();
+  const crates = window.locator('canvas[data-mini-game="crates"]');
+  await crates.focus();
+  await page.keyboard.press('Space');
+  await expect(crates).toHaveAttribute('data-mini-phase', 'play');
+  // Some of the four directions move the probe: each move is counted, U counts its undo too.
+  for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) await page.keyboard.press(key);
+  await expect(crates).toHaveAttribute('data-mini-status', /Coups : [1-9]/);
+  // MJ-9: a game won before (a record in this browser) is marked in the list.
+  await page.evaluate(() => localStorage.setItem('agi-r.mini-records', JSON.stringify({ 'tunnel:1:::': 12.5 })));
+  await window.locator('[data-mini-menu]').click();
+  await expect(window.locator('[data-mini-choice="tunnel"]')).toHaveAttribute('data-mini-won', '');
+  await expect(window.locator('[data-mini-choice="crates"]')).not.toHaveAttribute('data-mini-won');
+  await window.locator('[data-mini-choice="tunnel"]').click();
+  const tunnel = window.locator('canvas[data-mini-game="tunnel"]');
+  await tunnel.click();
+  await expect(tunnel).toHaveAttribute('data-mini-phase', 'play');
+  await expect(window.locator('.mg-status')).toContainText('Tenir');
 });

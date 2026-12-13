@@ -958,9 +958,4 @@ export function gameTerminals<R extends { terminals?: readonly TerminalProgram[]
   } as unknown as R;
 }
 
-/** The program driving an entity, if any. */
-export function programOf(room: { readonly terminals?: readonly TerminalProgram[] | undefined }, entity: string) {
-  return room.terminals?.find(program => program.entity === entity);
-}
-
 export type { Comparison, FaceId, CapabilityId };

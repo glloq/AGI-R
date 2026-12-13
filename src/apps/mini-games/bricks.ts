@@ -2,7 +2,7 @@
  * MJ-2 (docs/86) « Briques », the hardest: a paddle at the bottom sends a ball into rows of bricks.
  * All broken wins; three balls lost lose. The ball waits on the paddle until Space or a tap.
  */
-import { arcade, clear, disc, type ArcadeGame, type ArcadeState } from './arcade';
+import { arcade, arcadePreview, clear, disc, type ArcadeGame, type ArcadeState } from './arcade';
 
 export interface BricksState extends ArcadeState { level: number; x: number; bx: number; by: number; vx: number; vy: number; held: boolean; lives: number; bricks: boolean[]; rows: number }
 
@@ -13,7 +13,7 @@ const ROW_COLORS = ['#e5604f', '#f2994a', '#f2c94c', '#6fdc8c', '#4fb3e8', '#bb6
 
 export const bricksGame: ArcadeGame<BricksState> = {
   width: W, height: H,
-  init: level => ({ phase: 'ready', level, x: W / 2, bx: W / 2, by: PY - BALL, vx: 0, vy: 0, held: true, lives: 3, rows: 3 + level, bricks: new Array<boolean>(COLS * (3 + level)).fill(true) }),
+  init: (level, _seed, tune) => ({ phase: 'ready', level, x: W / 2, bx: W / 2, by: PY - BALL, vx: 0, vy: 0, held: true, lives: tune?.lives ?? 3, rows: 3 + level, bricks: new Array<boolean>(COLS * (3 + level)).fill(true) }),
   step(state, input, seconds) {
     const half = paddleWidth(state) / 2;
     if (input.pointer && !input.left && !input.right) state.x += Math.max(-420 * seconds, Math.min(420 * seconds, input.pointer.x - state.x));
@@ -72,6 +72,8 @@ export const bricksGame: ArcadeGame<BricksState> = {
     for (let life = 0; life < state.lives; life++) disc(g, 14 + life * 16, 16, 5, palette.accent);
   },
   status: state => `Briques : ${state.bricks.filter(Boolean).length} · Balles : ${state.lives}`,
+  tally: state => ({ score: state.bricks.filter(b => !b).length, hurt: -state.lives, moves: (state.vx > 0 ? 1 : 0) + (state.vy > 0 ? 2 : 0) }),
 };
 
 export const mount = arcade('bricks', bricksGame);
+export const preview = arcadePreview(bricksGame);

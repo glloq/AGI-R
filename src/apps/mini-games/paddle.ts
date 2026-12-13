@@ -3,7 +3,7 @@
  * machine's on the right (its speed is the level). The first to the score wins.
  */
 import { random } from '../../content/grid-games';
-import { arcade, clear, disc, type ArcadeGame, type ArcadeState } from './arcade';
+import { arcade, arcadePreview, clear, disc, type ArcadeGame, type ArcadeState } from './arcade';
 
 export interface PaddleState extends ArcadeState { level: number; you: number; cpu: number; goal: number; py: number; cy: number; bx: number; by: number; vx: number; vy: number; serve: number; next: () => number }
 
@@ -19,8 +19,8 @@ function serve(state: PaddleState, toward: 1 | -1) {
 
 export const paddleGame: ArcadeGame<PaddleState> = {
   width: W, height: H,
-  init(level, seed) {
-    const state: PaddleState = { phase: 'ready', level, you: 0, cpu: 0, goal: level < 2 ? 3 : 5, py: H / 2, cy: H / 2, bx: 0, by: 0, vx: 0, vy: 0, serve: 0, next: random(seed) };
+  init(level, seed, tune) {
+    const state: PaddleState = { phase: 'ready', level, you: 0, cpu: 0, goal: tune?.goal ?? (level < 2 ? 3 : 5), py: H / 2, cy: H / 2, bx: 0, by: 0, vx: 0, vy: 0, serve: 0, next: random(seed) };
     serve(state, -1);
     return state;
   },
@@ -68,6 +68,8 @@ export const paddleGame: ArcadeGame<PaddleState> = {
     disc(g, state.bx, state.by, BALL, palette.ink);
   },
   status: state => `Vous ${state.you} · Machine ${state.cpu} · En ${state.goal}`,
+  tally: state => ({ score: state.you, hurt: state.cpu, moves: state.vx > 0 ? 1 : 0 }),
 };
 
 export const mount = arcade('paddle', paddleGame);
+export const preview = arcadePreview(paddleGame);

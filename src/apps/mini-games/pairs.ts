@@ -3,7 +3,7 @@
  * are counted. The deal comes from the seed.
  */
 import { random } from '../../content/grid-games';
-import { arcade, clear, disc, type ArcadeGame, type ArcadeState } from './arcade';
+import { arcade, arcadePreview, clear, disc, type ArcadeGame, type ArcadeState } from './arcade';
 import { mix } from './stage';
 
 export interface PairsState extends ArcadeState { cols: number; rows: number; kinds: number[]; found: boolean[]; open: number[]; wait: number; moves: number; cursor: number }
@@ -77,6 +77,8 @@ export const pairsGame: ArcadeGame<PairsState> = {
     });
   },
   status: state => `Paires : ${state.found.filter(Boolean).length / 2} / ${state.kinds.length / 2} · Coups : ${state.moves}`,
+  tally: state => ({ score: state.found.filter(Boolean).length, hurt: 0, moves: state.moves }),
 };
 
 export const mount = arcade('pairs', pairsGame);
+export const preview = arcadePreview(pairsGame);

@@ -31,6 +31,8 @@ export interface MiniGameContext {
   win(): boolean;
   /** The line at the bottom left of the window (moves, score, lives…). */
   status(text: string): void;
+  /** MJ-6: shows (or hides) « Plus facile » in the window; a click calls `easier`. */
+  easier?(easier: (() => void) | undefined): void;
 }
 
 export interface MiniGame {

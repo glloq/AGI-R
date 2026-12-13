@@ -12,7 +12,7 @@ import { board, content, cue, demoRoom, piece, say } from '../demos/demo-kit';
 import { createFormPiece, withFormChange } from '../forms';
 import { insertPrefab, prefabLibrary } from '../prefabs';
 import { turnedPrefab } from '../door-prefabs';
-import type { MiniGameWindow } from '../mini-games';
+import { MINI_GAME_IDS, type MiniGameWindow } from '../mini-games';
 import { withSuccessNote } from '../puzzle-rewards';
 
 /**
@@ -177,7 +177,9 @@ export function complexeRoom(): Room {
       // and through the ceiling into ZIA's storey (SO-U10).
       add(piece(structure, 'speaker', 'accueil-jingle', 'Jingle d’accueil', [7, 0.18], {
         position: [7, 2.3, 0.18], soundPurpose: 'ambience', soundDecor: true, soundReach: 8,
-        mechanism: { type: 'speaker', message: 'Jingle d’accueil.', tones: '135', seconds: 2 },
+        // Played on the bells of the « Carillon d’accueil » tune (SO-M3): instrument, rhythm and echo.
+        mechanism: { type: 'speaker', message: 'Jingle d’accueil.', tones: '4247', seconds: 2,
+          tune: { instrument: 'carillon', tempo: 110, beats: [1, 1, 1, 2], echo: 0.35 } },
       }));
       // A camera on its mount (CM-1), high on the south wall: it sweeps the hall and follows R-01.
       put('security-camera', 'accueil-camera', 'Caméra de l’accueil', [3.8, 6.775], {
@@ -347,23 +349,24 @@ export function complexeRoom(): Room {
   // in front of R-01 as it leaves its capsule; each lights its green lamp once solved.
   const games = [['puzzle-sliding', 5.6], ['puzzle-lights', 6.5], ['puzzle-pipes', 7.4]].reduce(
     (level, [prefab, x]) => insertPrefab(level, prefab as string, [x as number, 0, 0.3], prefabLibrary[prefab as string]!), built);
-  // Lots MJ-1, MJ-2 (docs/86): one arcade borne against the hall's south wall, by the capsule.
-  // A borne costs about three objects to draw: the hall (94 % of « PC modeste ») has room for one.
-  const arcade: [string, string, MiniGameWindow | undefined][] = [
-    ['paddle', 'Raquettes', { frame: 'arcade', size: 'large', background: '#05070a', frameColor: '#1a1030', accent: '#ff8800' }],
-  ];
-  const placed = arcade.reduce((level, [game], index) => insertPrefab(level, `puzzle-${game}`, [1.4 + index * 0.95, 0, 6.65], turnedPrefab(prefabLibrary[`puzzle-${game}`]!)), games);
-  // No light per game (Complexe stays a light map, a lamp takes one wire): the screen turns green.
-  const lamps = new Set(arcade.map(([game]) => `puzzle-${game}-1-lamp`));
-  const arcadeRow = { ...placed, entities: placed.entities.filter(entity => !lamps.has(entity.id)), links: placed.links.filter(link => !lamps.has(link.to)) };
-  const names: Record<string, string> = { 'puzzle-pipes-1-screen': 'Écran Tuyaux', 'puzzle-lights-1-screen': 'Écran Interrupteurs', 'puzzle-sliding-1-screen': 'Écran Taquin',
-    ...Object.fromEntries(arcade.map(([game, label]) => [`puzzle-${game}-1-screen`, `Borne ${label}`])) };
-  const windows = Object.fromEntries(arcade.flatMap(([game, , window]) => window ? [[`puzzle-${game}-1-screen`, window]] : []));
-  const named = withSuccessNote({ ...arcadeRow, entities: arcadeRow.entities.map(entity => {
-    const window = windows[entity.id];
-    const labelled = names[entity.id] ? { ...entity, label: names[entity.id]! } : entity;
-    return window && labelled.mechanism?.type === 'terminal' && labelled.mechanism.grid ? { ...labelled, mechanism: { ...labelled.mechanism, grid: { ...labelled.mechanism.grid, window } } } : labelled;
-  }) }, 'puzzle-sliding-1-screen', true);
+  // Lots MJ-1 to MJ-3 (docs/86): one multi-game arcade borne against the hall's south wall, by the
+  // capsule: the player chooses among all the games. A borne costs about three objects to draw and
+  // the hall (94 % of « PC modeste ») has room for one. ZIA cheers the first game won (answer 564).
+  const placed = insertPrefab(games, 'puzzle-paddle', [1.4, 0, 6.65], turnedPrefab(prefabLibrary['puzzle-paddle']!));
+  const borne = 'puzzle-paddle-1-screen';
+  const window: MiniGameWindow = { frame: 'arcade', size: 'large', background: '#05070a', frameColor: '#1a1030', accent: '#ff8800' };
+  const cheer = { id: 'zia-borne', label: 'ZIA : borne d’arcade réussie', group: 'ZIA', once: true, when: [{ on: 'turns-on', entity: borne }],
+    do: [{ do: 'zia', text: 'Tu as gagné à la borne ! Je savais que tu avais des réflexes cachés.', mood: 'happy' }] } as unknown as NonNullable<Room['reactions']>[number];
+  const names: Record<string, string> = { 'puzzle-pipes-1-screen': 'Écran Tuyaux', 'puzzle-lights-1-screen': 'Écran Interrupteurs', 'puzzle-sliding-1-screen': 'Écran Taquin', [borne]: 'Borne d’arcade' };
+  const named = withSuccessNote({ ...placed,
+    // No light (a light map): the screen turns green.
+    entities: placed.entities.filter(entity => entity.id !== 'puzzle-paddle-1-lamp').map(entity => {
+      const labelled = names[entity.id] ? { ...entity, label: names[entity.id]! } : entity;
+      return entity.id === borne && labelled.mechanism?.type === 'terminal' && labelled.mechanism.grid
+        ? { ...labelled, mechanism: { ...labelled.mechanism, grid: { ...labelled.mechanism.grid, window, choice: [...MINI_GAME_IDS] } } } : labelled;
+    }),
+    links: placed.links.filter(link => link.to !== 'puzzle-paddle-1-lamp'),
+    reactions: [...(placed.reactions ?? []), cheer] }, 'puzzle-sliding-1-screen', true);
   // « Animer »: the alarm lamp of the red room (ambiances, docs/46 § 6.6).
   return roomSchema.parse(setAmbiance(named, 'plan-lamp-rouge-1', animationPresets.find(item => item.id === 'emergency')!, 'always'));
 }

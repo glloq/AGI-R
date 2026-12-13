@@ -282,6 +282,8 @@ export function startSession(
   let held = options.held === true;
   /** The optional work of the first frame, kept while the session is held. */
   let afterRelease: (() => void) | undefined;
+  /** MJ-3: a mini-game is being played (the world waits, the view keeps drawing). */
+  let gameHold = false;
   let awaitingRestore = false;
   let nextUpdate = 0;
   let started = performance.now();
@@ -426,7 +428,7 @@ export function startSession(
       expose('soundMuffled', String(muffled));
     }
     if (changed && speaking) {
-      sounds.tune(mechanism.tones, gain, muffled);
+      sounds.tune(mechanism.tones, gain, muffled, mechanism.tune);
       if (!changed.soundDecor) note(announcementNote(world.room.id, changed));
     }
     if (type === 'light') shade = undefined;
@@ -575,6 +577,12 @@ export function startSession(
     opened: () => {
       pressed.clear();
       world.stopDrive();
+    },
+    hold: on => {
+      gameHold = on;
+      // No catching up on the time spent in the game.
+      clock.resetSimulation();
+      expose('worldHeld', String(on));
     },
     frame: entity => {
       // Play only: the editor owns the orbit focus.
@@ -1290,7 +1298,7 @@ export function startSession(
       return;
     }
     if (previewTick) previewClock.advance(time, rate, previewTick);
-    const running = !paused && readyToSimulate();
+    const running = !paused && !gameHold && readyToSimulate();
     const render = clock.advance(time, rate, tickSimulation, running);
     // The tracks on the floor (MS-4): its preset's noise, as loud as the robot is fast; none
     // paused, in the air, or walking on legs (the humanoid has no tracks).
