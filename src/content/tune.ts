@@ -37,6 +37,8 @@ export const tuneSchema = z.strictObject({
   tempo: z.optional(z.number().check(z.gte(40), z.lte(240))),
   /** Length of each note in beats, in order; a missing one lasts one beat. */
   beats: z.optional(z.array(z.number().check(z.gte(0.25), z.lte(4))).check(z.maxLength(MAX_TUNE_NOTES))),
+  /** Beats of silence after each note, in order; a missing one is none (SO-M4). */
+  rests: z.optional(z.array(z.number().check(z.gte(0), z.lte(4))).check(z.maxLength(MAX_TUNE_NOTES))),
   harmony: z.optional(z.enum(TUNE_HARMONIES)),
   /** How much of each note comes back, 0 (none) to 0.8. */
   echo: z.optional(z.number().check(z.gte(0), z.lte(0.8))),
@@ -70,7 +72,7 @@ export function tuneNotes(tones: string, tune?: Tune, legacyHz?: readonly number
     const hz = !tune && legacyHz ? legacyHz[digit] ?? legacyHz[0]! : digitHz(digit, tune?.scale, tune?.key);
     const seconds = (tune?.beats?.[k] ?? 1) * beat;
     const note = { digit, hz, at, seconds };
-    at += seconds;
+    at += seconds + (tune?.rests?.[k] ?? 0) * beat;
     return note;
   });
 }

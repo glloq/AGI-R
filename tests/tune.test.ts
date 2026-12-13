@@ -123,3 +123,14 @@ it('compositeur : les durées suivent les notes ajoutées ou retirées, un régl
   expect(tidy({ instrument: 'bip', scale: 'majeur', key: 0, tempo: 150, echo: 0, harmony: 'aucune', beats: [1, 1] })).toBeUndefined();
   expect(tidy({ instrument: 'flute', tempo: 150 })).toEqual({ instrument: 'flute' });
 });
+
+it('silences (SO-M4) : un silence après une note décale la suivante et allonge l’annonce ; le compositeur les garde alignés', () => {
+  const tune = { tempo: 120, rests: [1, 0] };
+  expect(tuneNotes('135', tune).map(note => note.at)).toEqual([0, 1, 1.5]);
+  expect(tuneSeconds('135', tune)).toBeCloseTo(2);
+  expect(tuneSchema.safeParse({ rests: [0.5, 5] }).success).toBe(false);
+  const draft = { tones: '13', tune: { rests: [0, 2] } };
+  // The silence after the last note stays when a note is added after it, and goes with its note.
+  expect(withTones(draft, '135').tune?.rests).toEqual([0, 2, 0]);
+  expect(withTones(draft, '1').tune).toBeUndefined();
+});
