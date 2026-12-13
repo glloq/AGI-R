@@ -4,7 +4,8 @@
  * is always safe (the leaks are placed after it, from the seed).
  */
 import { random } from '../../content/grid-games';
-import { arcade, arcadePreview, clear, type ArcadeGame, type ArcadeState } from './arcade';
+import { arcade, arcadePreview, clear, block, type ArcadeGame, type ArcadeState } from './arcade';
+import { mix } from './stage';
 
 export interface DetectorState extends ArcadeState { cols: number; rows: number; count: number; seed: number; leaks: boolean[] | undefined; opened: boolean[]; marked: boolean[]; touched: number; lives: number; cursor: number; marking: boolean }
 
@@ -89,8 +90,7 @@ export const detectorGame: ArcadeGame<DetectorState> = {
     const { size, left, top } = origin(state);
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillStyle = state.marking ? palette.accent : palette.dim;
-    g.fillRect(W / 2 - 170, 4, 340, BAR - 8);
+    block(g, W / 2 - 170, 4, 340, BAR - 8, state.marking ? palette.accent : palette.dim, 8);
     g.fillStyle = state.marking ? palette.background : palette.ink;
     g.font = 'bold 14px sans-serif';
     g.fillText(state.marking ? 'Mode : marquer une fuite' : 'Mode : ouvrir (toucher pour marquer)', W / 2, BAR / 2);
@@ -98,8 +98,8 @@ export const detectorGame: ArcadeGame<DetectorState> = {
     state.opened.forEach((opened, cell) => {
       const x = left + (cell % state.cols) * size, y = top + Math.floor(cell / state.cols) * size;
       const leak = opened && state.leaks?.[cell];
-      g.fillStyle = leak ? palette.bad : opened ? palette.background : palette.dim;
-      g.fillRect(x + 1, y + 1, size - 2, size - 2);
+      if (opened && !leak) { g.fillStyle = mix(palette.background, palette.ink, 0.04); g.fillRect(x + 1, y + 1, size - 2, size - 2); }
+      else block(g, x + 1, y + 1, size - 2, size - 2, leak ? palette.bad : palette.dim, 3);
       if (cell === state.cursor && state.phase === 'play') { g.strokeStyle = palette.accent; g.lineWidth = 2; g.strokeRect(x + 2, y + 2, size - 4, size - 4); }
       if (state.marked[cell]) { g.fillStyle = palette.accent; g.beginPath(); g.moveTo(x + size * 0.3, y + size * 0.75); g.lineTo(x + size * 0.3, y + size * 0.2); g.lineTo(x + size * 0.75, y + size * 0.35); g.lineTo(x + size * 0.3, y + size * 0.5); g.fill(); }
       if (opened && !leak) {

@@ -113,3 +113,23 @@ Séquence, Tuyaux, Tir, Rythme, Détecteur, Esquive, Raquettes, Serpent, Briques
 
 - Dans la liste d'une borne multi-jeux, un jeu que le joueur a déjà gagné (un record gardé par ce
   navigateur, sur n'importe quel écran) porte « ✓ réussi ».
+
+## 9. MJ-10 : réglages simples dans le Lab (greg, 2026-12-13 16 h)
+
+- La fiche commence par l'essentiel : jeu, aperçu, difficulté (ou taille), titre, **thème de la
+  fenêtre** en un clic (Console bleue, Arcade néon, Terminal vert, Ambre, Tablette claire : type et
+  trois couleurs), taille de la fenêtre, puis **Essayer dans sa fenêtre**.
+- Le reste est replié dans « Réglages avancés » : nouveau tirage, repartir de zéro, vies et score,
+  monde qui continue, « Plus facile », type et couleurs une à une.
+- Correction : chaque réglage part de l'écran tel qu'il est enregistré (avant, un second réglage
+  pouvait défaire le premier tant que la fiche n'était pas redessinée).
+
+## 10. MJ-11 : des jeux plus agréables à regarder
+
+- Fond de plateau éclairé par le haut, grille de points discrète, coins assombris : dessiné une fois
+  par taille et couleurs puis recopié (une copie par image).
+- Blocs arrondis avec reflet en haut et ombre en bas (raquettes, briques, cartes, chariots, caisses,
+  tuiles, molettes, notes) ; balles et sondes avec un point de lumière et un halo.
+- Écrans de départ, de pause, de fin : une carte arrondie bordée de la couleur du résultat.
+- Coût : quelques chemins arrondis de plus par image, toujours au plus 30 images/s ; rien dans le
+  jeu initial.

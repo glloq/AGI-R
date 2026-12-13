@@ -10,6 +10,7 @@ import type { MiniGameSettings } from '../runtime/affordance';
 import { MINI_GAME_RULES } from '../content/mini-game-rules';
 import { keepRecord, recordOf } from './mini-games/records';
 import { beep } from './mini-games/beeps';
+import { block, clear, orb, roundRect } from './mini-games/arcade';
 import { soundEnabled } from './layout';
 import { canvasPoint, mix, paletteOf, stageCanvas, type MountMiniGame, type Palette } from './mini-games/stage';
 
@@ -26,13 +27,11 @@ export function drawPipes(canvas: HTMLCanvasElement, grid: PipeGrid, cursor = -1
   if (!g) return;
   const { size } = grid;
   const { wet } = pipeFlow(grid);
-  g.fillStyle = palette.background;
-  g.fillRect(0, 0, canvas.width, canvas.height);
+  clear(g, canvas.width, canvas.height, palette);
   const at = (cell: number) => [MARGIN + (cell % size) * CELL, MARGIN + Math.floor(cell / size) * CELL] as const;
   for (let cell = 0; cell < size * size; cell++) {
     const [x, y] = at(cell);
-    g.fillStyle = cell === cursor ? mix(palette.dim, palette.ink, 0.2) : palette.dim;
-    g.fillRect(x + 2, y + 2, CELL - 4, CELL - 4);
+    block(g, x + 2, y + 2, CELL - 4, CELL - 4, cell === cursor ? mix(palette.dim, palette.ink, 0.2) : palette.dim, 6);
     const tile = grid.tiles[cell]!;
     const cx = x + CELL / 2, cy = y + CELL / 2;
     g.strokeStyle = wet.has(cell) ? (solved ? palette.good : palette.accent) : mix(palette.ink, palette.background, 0.45);
@@ -62,9 +61,8 @@ function drawSliding(g: CanvasRenderingContext2D, grid: PipeGrid, cursor: number
   g.textBaseline = 'middle';
   grid.tiles.forEach((tile, cell) => {
     const x = MARGIN + (cell % size) * CELL, y = MARGIN + Math.floor(cell / size) * CELL;
-    if (tile === 0) { g.fillStyle = cell === cursor ? mix(palette.dim, palette.ink, 0.2) : mix(palette.background, '#000000', 0.3); g.fillRect(x + 2, y + 2, CELL - 4, CELL - 4); return; }
-    g.fillStyle = solved ? mix(palette.good, palette.background, 0.5) : cell === cursor ? mix(palette.dim, palette.ink, 0.3) : tile === cell + 1 ? mix(palette.good, palette.dim, 0.75) : mix(palette.dim, palette.ink, 0.1);
-    g.fillRect(x + 3, y + 3, CELL - 6, CELL - 6);
+    if (tile === 0) { g.fillStyle = cell === cursor ? mix(palette.dim, palette.ink, 0.2) : mix(palette.background, '#000000', 0.3); roundRect(g, x + 2, y + 2, CELL - 4, CELL - 4, 6); g.fill(); return; }
+    block(g, x + 3, y + 3, CELL - 6, CELL - 6, solved ? mix(palette.good, palette.background, 0.5) : cell === cursor ? mix(palette.dim, palette.ink, 0.3) : tile === cell + 1 ? mix(palette.good, palette.dim, 0.75) : mix(palette.dim, palette.ink, 0.1), 8);
     g.fillStyle = palette.ink;
     g.fillText(String(tile), x + CELL / 2, y + CELL / 2 + 1);
   });
@@ -75,12 +73,9 @@ function drawLights(g: CanvasRenderingContext2D, grid: PipeGrid, cursor: number,
   const { size } = grid;
   grid.tiles.forEach((tile, cell) => {
     const x = MARGIN + (cell % size) * CELL, y = MARGIN + Math.floor(cell / size) * CELL;
-    g.fillStyle = cell === cursor ? mix(palette.dim, palette.ink, 0.2) : palette.dim;
-    g.fillRect(x + 2, y + 2, CELL - 4, CELL - 4);
-    g.beginPath();
-    g.arc(x + CELL / 2, y + CELL / 2, CELL * 0.3, 0, Math.PI * 2);
-    g.fillStyle = tile ? (solved ? palette.good : palette.accent) : mix(palette.background, palette.ink, 0.22);
-    g.fill();
+    block(g, x + 2, y + 2, CELL - 4, CELL - 4, cell === cursor ? mix(palette.dim, palette.ink, 0.2) : palette.dim, 6);
+    if (tile) orb(g, x + CELL / 2, y + CELL / 2, CELL * 0.3, solved ? palette.good : palette.accent, true);
+    else { g.beginPath(); g.arc(x + CELL / 2, y + CELL / 2, CELL * 0.3, 0, Math.PI * 2); g.fillStyle = mix(palette.background, palette.ink, 0.22); g.fill(); }
   });
 }
 
@@ -89,8 +84,7 @@ export function drawGrid(canvas: HTMLCanvasElement, game: GridGameId, grid: Pipe
   if (game === 'pipes') return drawPipes(canvas, grid, cursor, solved, palette);
   const g = canvas.getContext('2d');
   if (!g) return;
-  g.fillStyle = palette.background;
-  g.fillRect(0, 0, canvas.width, canvas.height);
+  clear(g, canvas.width, canvas.height, palette);
   (game === 'sliding' ? drawSliding : drawLights)(g, grid, cursor, solved, palette);
 }
 

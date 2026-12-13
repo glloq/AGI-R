@@ -3,7 +3,7 @@
  * before they get out. Enough shot down wins; too many through loses.
  */
 import { random } from '../../content/grid-games';
-import { arcade, arcadePreview, clear, disc, type ArcadeGame, type ArcadeState } from './arcade';
+import { arcade, arcadePreview, clear, disc, orb, type ArcadeGame, type ArcadeState } from './arcade';
 
 interface Drone { x: number; y: number; vx: number }
 export interface ShooterState extends ArcadeState { level: number; drones: Drone[]; hits: number; escaped: number; lives: number; goal: number; wait: number; flash: { x: number; y: number; t: number }[]; next: () => number }
@@ -43,14 +43,14 @@ export const shooterGame: ArcadeGame<ShooterState> = {
     g.lineWidth = 1;
     for (let lane = 0; lane < 5; lane++) { g.beginPath(); g.moveTo(0, 40 + lane * 62); g.lineTo(W, 40 + lane * 62); g.stroke(); }
     for (const drone of state.drones) {
-      disc(g, drone.x, drone.y, R * 0.6, palette.bad);
+      orb(g, drone.x, drone.y, R * 0.6, palette.bad, true);
       g.strokeStyle = palette.ink;
       g.lineWidth = 3;
       g.beginPath();
       g.moveTo(drone.x - R, drone.y - R * 0.6); g.lineTo(drone.x + R, drone.y - R * 0.6);
       g.stroke();
     }
-    for (const item of state.flash) disc(g, item.x, item.y, R * (1.6 - item.t * 2), palette.accent);
+    for (const item of state.flash) { g.globalAlpha = Math.max(0, 1 - item.t * 2); disc(g, item.x, item.y, R * (1.6 - item.t * 2), palette.accent); g.globalAlpha = 1; }
   },
   status: state => `Abattus : ${state.hits} / ${state.goal} · Passés : ${state.escaped} / ${state.lives}`,
   tally: state => ({ score: state.hits, hurt: state.escaped }),

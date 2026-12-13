@@ -3,7 +3,7 @@
  * are counted. The deal comes from the seed.
  */
 import { random } from '../../content/grid-games';
-import { arcade, arcadePreview, clear, disc, type ArcadeGame, type ArcadeState } from './arcade';
+import { arcade, arcadePreview, clear, disc, block, roundRect, type ArcadeGame, type ArcadeState } from './arcade';
 import { mix } from './stage';
 
 export interface PairsState extends ArcadeState { cols: number; rows: number; kinds: number[]; found: boolean[]; open: number[]; wait: number; moves: number; cursor: number }
@@ -61,9 +61,9 @@ export const pairsGame: ArcadeGame<PairsState> = {
     state.kinds.forEach((kind, index) => {
       const { x, y, w, h } = cell(state, index);
       const up = state.found[index] || state.open.includes(index);
-      g.fillStyle = state.found[index] ? palette.dim : up ? '#e8eef1' : mix(palette.dim, palette.accent, 0.4);
-      g.fillRect(x + 4, y + 4, w - 8, h - 8);
-      if (index === state.cursor && state.phase === 'play') { g.strokeStyle = palette.accent; g.lineWidth = 3; g.strokeRect(x + 4, y + 4, w - 8, h - 8); }
+      block(g, x + 4, y + 4, w - 8, h - 8, state.found[index] ? palette.dim : up ? '#e8eef1' : mix(palette.dim, palette.accent, 0.4), 8);
+      if (!up) { g.strokeStyle = mix(palette.dim, palette.ink, 0.25); g.lineWidth = 1.5; roundRect(g, x + 12, y + 12, w - 24, h - 24, 5); g.stroke(); }
+      if (index === state.cursor && state.phase === 'play') { g.strokeStyle = palette.accent; g.lineWidth = 3; roundRect(g, x + 4, y + 4, w - 8, h - 8, 8); g.stroke(); }
       if (!up) return;
       const cx = x + w / 2, cy = y + h / 2, r = Math.min(w, h) * 0.26;
       const color = COLORS[kind % 4]!;
@@ -71,9 +71,9 @@ export const pairsGame: ArcadeGame<PairsState> = {
       // Three shapes × four colours: twelve kinds.
       const shape = Math.floor(kind / 4);
       if (shape === 0) disc(g, cx, cy, r, color);
-      else if (shape === 1) g.fillRect(cx - r, cy - r, 2 * r, 2 * r);
+      else if (shape === 1) block(g, cx - r, cy - r, 2 * r, 2 * r, color, 4);
       else { g.beginPath(); g.moveTo(cx, cy - r); g.lineTo(cx + r, cy + r); g.lineTo(cx - r, cy + r); g.fill(); }
-      if (state.found[index]) { g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(x + 4, y + 4, w - 8, h - 8); }
+      if (state.found[index]) { g.fillStyle = 'rgba(0,0,0,0.35)'; roundRect(g, x + 4, y + 4, w - 8, h - 8, 8); g.fill(); }
     });
   },
   status: state => `Paires : ${state.found.filter(Boolean).length / 2} / ${state.kinds.length / 2} · Coups : ${state.moves}`,

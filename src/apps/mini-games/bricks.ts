@@ -2,7 +2,7 @@
  * MJ-2 (docs/86) « Briques », the hardest: a paddle at the bottom sends a ball into rows of bricks.
  * All broken wins; three balls lost lose. The ball waits on the paddle until Space or a tap.
  */
-import { arcade, arcadePreview, clear, disc, type ArcadeGame, type ArcadeState } from './arcade';
+import { arcade, arcadePreview, clear, block, orb, type ArcadeGame, type ArcadeState } from './arcade';
 
 export interface BricksState extends ArcadeState { level: number; x: number; bx: number; by: number; vx: number; vy: number; held: boolean; lives: number; bricks: boolean[]; rows: number }
 
@@ -63,13 +63,11 @@ export const bricksGame: ArcadeGame<BricksState> = {
     state.bricks.forEach((up, index) => {
       if (!up) return;
       const { x, y } = brick(index);
-      g.fillStyle = ROW_COLORS[Math.floor(index / COLS) % ROW_COLORS.length]!;
-      g.fillRect(x, y, BW, BH);
+      block(g, x, y, BW, BH, ROW_COLORS[Math.floor(index / COLS) % ROW_COLORS.length]!, 3);
     });
-    g.fillStyle = palette.accent;
-    g.fillRect(state.x - paddleWidth(state) / 2, PY, paddleWidth(state), 8);
-    disc(g, state.bx, state.by, BALL, palette.ink);
-    for (let life = 0; life < state.lives; life++) disc(g, 14 + life * 16, 16, 5, palette.accent);
+    block(g, state.x - paddleWidth(state) / 2, PY, paddleWidth(state), 8, palette.accent, 4);
+    orb(g, state.bx, state.by, BALL, palette.ink, true);
+    for (let life = 0; life < state.lives; life++) orb(g, 14 + life * 16, 16, 5, palette.accent);
   },
   status: state => `Briques : ${state.bricks.filter(Boolean).length} · Balles : ${state.lives}`,
   tally: state => ({ score: state.bricks.filter(b => !b).length, hurt: -state.lives, moves: (state.vx > 0 ? 1 : 0) + (state.vy > 0 ? 2 : 0) }),
