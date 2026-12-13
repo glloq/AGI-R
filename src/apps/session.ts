@@ -872,7 +872,12 @@ export function startSession(
         project: point => view.projectVisible(point),
         answer: (seq, choice) => { queue.push({ type: 'zia-answer', seq, choice }); wake(); },
         type: text => { queue.push({ type: 'zia-type', text }); wake(); },
-        sound: event => { if (sounds.play(resolvedActionSound(world.room, event))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`); },
+        sound: (event, from) => {
+          // Through a speaker (SO-U7), her beep comes out of it: its reach and the walls count.
+          const speaker = from ? entityById.get(from) : undefined;
+          const { gain, muffled } = speaker ? soundPath(speaker, world.player, audioBarriers, openForAudio) : { gain: 1, muffled: false };
+          if (gain > 0 && sounds.play(resolvedActionSound(world.room, event), undefined, gain, undefined, muffled)) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
+        },
         expose: value => expose('zia', value),
         wake,
       });

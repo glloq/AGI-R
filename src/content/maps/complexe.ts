@@ -234,7 +234,8 @@ export function complexeRoom(): Room {
       add(up(piece(structure, 'speaker', 'zia-ventilation', 'Ventilation de l’étage', [8.82, 5], {
         position: [8.82, 2.2, 5], soundPurpose: 'ambience', soundDecor: true, soundReach: 9,
         // And its breath in between (SO-U6): a continuous hiss within the same 9 m, muffled below.
-        soundLoop: { kind: 'ventilation', gain: 0.8 },
+        // A sound point: nothing to see, the hum comes out of the wall (backstage, not solid).
+        soundLoop: { kind: 'ventilation', gain: 0.8 }, backstage: true, solid: false,
         mechanism: { type: 'speaker', message: 'Ventilation de l’étage.', tones: '1212', seconds: 2 },
       }, 3)));
       // The way out: the terminal wants the code of the dark room, then the hatch opens.

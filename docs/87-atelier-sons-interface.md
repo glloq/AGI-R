@@ -215,8 +215,19 @@ boucle filtré, lente respiration, ronflement grave pour la machine et le bourdo
 - **Atelier Sons** : bloc « Bruit de fond » dans l'inspecteur, liste « En boucle » et bouton
   « Écouter 3 s ».
 - **Complexe** : la ventilation de la salle de ZIA souffle en continu.
-- **Limite** : un objet sans aucun son déclenché n'apparaît pas encore dans la liste des sources de
-  l'atelier ; l'objet « point sonore » sans mesh reste à faire.
+- **Point sonore** (suite, même jour) : « Ajouter » → « Point sonore (bruit de fond) » pose un
+  haut-parleur **en coulisses** (rien à voir ni à heurter, il n'est pas dessiné en jeu) qui souffle
+  en boucle, portée 6 m. Le schéma accepte en coulisses un haut-parleur qui a un bruit de fond (en
+  plus des blocs logiques) ; choisir « Aucun » le fait sortir des coulisses. Une source qui a un
+  bruit de fond est de type « Continu » ; l'export pour le jeu garde sa portée même sans mécanisme.
+  Dans Complexe, la ventilation de l'étage de ZIA en est un.
+- **Limite** : un objet sans mécanisme ni son déclenché n'apparaît pas dans la liste des sources.
+
+### SO-U7 : voix de ZIA par un haut-parleur (2026-12-13)
+
+La bulle flottante existait déjà (lots Z, docs/85) : sans réseau, ZIA parle par le haut-parleur le
+plus proche de la pièce. Ajouté : son bip « nouveau message » sort **de ce haut-parleur**, avec sa
+portée, les murs et les portes (même règle que les autres sons).
 
 ### SO-U8a : partition MIDI importée (2026-12-13)
 
