@@ -8,6 +8,8 @@ import { consoleFaces, faceIds, type FaceId } from '../content/console-faces';
 import { surfacePresetPicker } from './surface-preset-picker';
 import { ceilingLightsPanel } from './ceiling-lights-panel';
 import { isZiaScreenModel, ziaColours, ziaTints, ziaTintWords } from '../content/zia-screens';
+import { DEFAULT_SCORE_LINES, SCORE_ROWS, SCORE_WHEN_WORDS, scoreLineIds, scoreLineLabel, scoreWhen, type ScoreLineId, type ScoreSettings } from '../content/score-board';
+import { DEFAULT_SCORE_TITLE } from '../runtime/zia-screen';
 import type { Entity, Mechanism, Room } from '../content/room';
 import { roomSize } from '../content/room-edit';
 import { artworkIds, artworkNames, type artworkIds as ArtworkIds } from '../content/surface-materials';
@@ -306,7 +308,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     };
     const choose = el('select', {});
     choose.dataset.screenShow = '';
-    for (const [value, label] of [['zia', 'Le visage de ZIA'], ['image', 'Une image fixe'], ['slides', 'Une petite vidéo (images qui défilent)'], ['off', 'Rien : écran éteint'], ['kit', 'Le dessin du kit (décor)']] as const) choose.add(new Option(label, value));
+    for (const [value, label] of [['zia', 'Le visage de ZIA'], ['image', 'Une image fixe'], ['slides', 'Une petite vidéo (images qui défilent)'], ['scores', 'Le tableau des scores de la partie'], ['off', 'Rien : écran éteint'], ['kit', 'Le dessin du kit (décor)']] as const) choose.add(new Option(label, value));
     choose.value = mode;
     const images = shown?.images ?? [];
     choose.onchange = () => {
@@ -314,10 +316,12 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       if (value === 'zia') return save(undefined, true);
       if (value === 'kit') return save(undefined, false);
       if (value === 'off') return save({ ...shown, show: 'off' });
+      if (value === 'scores') return save({ show: 'scores', ...(shown?.scores ? { scores: shown.scores } : {}) });
       save({ ...shown, show: value as 'image' | 'slides', images: images.length ? (value === 'image' ? images.slice(0, 1) : images) : ['landscape'] });
     };
     section.append(field('Ce que montre l’écran', choose));
-    if (shown && shown.show !== 'off') {
+    if (shown?.show === 'scores') section.append(scoreSection(shown, save));
+    else if (shown && shown.show !== 'off') {
       // The images: one for a still image; for a video, each click adds or removes one, in that order.
       const grid = el('div', { className: 'settings-tiles screen-images' });
       for (const value of artworkIds) {
@@ -344,6 +348,56 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     }
     section.append(ziaSection(entity, mode === 'zia'));
     return section;
+  }
+
+  /**
+   * Lot Z-13 (greg 2026-12-13): the score board — what lights it, its title, its lines (greg's by
+   * default: time, time in each room, messages to ZIA for nothing, shocks, battery left) and
+   * whether counters drawn at random fill the rest of the screen.
+   */
+  function scoreSection(shown: NonNullable<Entity['screen']>, save: (next: NonNullable<Entity['screen']>) => void) {
+    const scores = shown.scores ?? {};
+    const put = (next: ScoreSettings) => {
+      const clean = Object.fromEntries(Object.entries(next).filter(([, value]) => value !== undefined)) as ScoreSettings;
+      const { scores: _old, ...rest } = shown;
+      void _old;
+      save({ ...rest, ...(Object.keys(clean).length ? { scores: clean } : {}) });
+    };
+    const part = el('div', { className: 'score-settings' });
+    part.dataset.scoreSettings = '';
+    part.append(el('p', { className: 'hint' }, 'L’écran reste noir, puis montre les statistiques de la partie et les suit tant que R-01 est devant. Réglez dans « Réglages du niveau › Statistiques » les compteurs enregistrés.'));
+    const when = el('select', {});
+    when.dataset.scoreWhen = '';
+    for (const value of scoreWhen) when.add(new Option(SCORE_WHEN_WORDS[value], value));
+    when.value = scores.when ?? 'near';
+    when.onchange = () => put({ ...scores, when: when.value === 'near' ? undefined : when.value as 'logic' });
+    part.append(field('Il s’allume', when));
+    const title = el('input', { maxLength: 32, value: scores.title ?? DEFAULT_SCORE_TITLE });
+    title.dataset.scoreTitle = '';
+    title.onchange = () => {
+      const text = title.value.trim();
+      put({ ...scores, title: text && text !== DEFAULT_SCORE_TITLE ? text : undefined });
+    };
+    part.append(field('Titre', title));
+    // The lines in their order: a click adds one at the end, or takes it away.
+    const lines = scores.lines ?? DEFAULT_SCORE_LINES;
+    const sameAsDefault = (next: readonly ScoreLineId[]) => next.length === DEFAULT_SCORE_LINES.length && next.every((line, index) => line === DEFAULT_SCORE_LINES[index]);
+    const list = el('div', { className: 'settings-tiles score-lines' });
+    for (const line of scoreLineIds) {
+      const at = lines.indexOf(line);
+      const chip = el('button', { type: 'button', className: 'chip' }, at >= 0 ? `${at + 1}. ${scoreLineLabel(line)}` : scoreLineLabel(line));
+      chip.dataset.scoreLine = line;
+      chip.setAttribute('aria-pressed', String(at >= 0));
+      chip.onclick = () => {
+        const next = at >= 0 ? lines.filter(item => item !== line) : [...lines, line].slice(0, SCORE_ROWS);
+        put({ ...scores, lines: sameAsDefault(next) ? undefined : next });
+      };
+      list.append(chip);
+    }
+    part.append(el('h4', {}, `Lignes, dans l’ordre (${SCORE_ROWS} au plus)`), list);
+    part.append(checkbox('Compléter l’écran par des compteurs pris au hasard', scores.random !== false, on => put({ ...scores, random: on ? undefined : false })));
+    part.append(el('button', { type: 'button', onclick: () => put({}) }, 'Revenir aux lignes de base'));
+    return part;
   }
 
   function ziaSection(entity: Entity, forced = false) {
@@ -1256,7 +1310,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
 
   function planDoorSection(room: Room, entity: Entity) {
     const plan = room.floorPlan;
-    const door = plan?.doors.find(item => `plan-door-${item.id}` === entity.id);
+    const door = plan?.doors.find(item => `plan-door-${item.id}` === entity.id || `plan-leaf-${item.id}` === entity.id);
     if (!plan || !door) return undefined;
     const nowhere = leadsNowhere(plan, door);
     const picker = doorPicker(pick => {
@@ -1268,7 +1322,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         editor.report(error instanceof Error ? error.message : String(error));
       }
     }, { captions: true });
-    picker.set({ kind: door.kind, look: door.look }, nowhere);
+    picker.set({ kind: door.kind, look: door.look, motion: door.motion, flip: door.flip }, nowhere);
     picker.element.dataset.inspectorDoorPicker = '';
     return el('section', {}, el('h3', {}, 'Portes et ouvertures'),
       el('p', { className: 'hint' }, nowhere

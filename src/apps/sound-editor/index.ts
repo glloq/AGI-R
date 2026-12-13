@@ -20,7 +20,7 @@ import { MAX_SOUND_REACH, MAX_SOUND_VARY, MIN_SOUND_REACH } from '../../content/
 import { CUES, isVariant, resolveCue, type Cue, type CueAssignment, type SoundKey, type VariantId } from '../../audio/cues';
 import { SoundPlayer, type CueSettings } from '../../audio/sound-player';
 import { announcementSeconds } from '../../runtime/announcements';
-import { planBounds, singleRoomPlan } from '../../content/floor-plan';
+import { isPlanDoorLeaf, planBounds, singleRoomPlan } from '../../content/floor-plan';
 import { storeyCount, storeyElevation, storeyLabel, storeyPlan } from '../../content/floor-plan-storeys';
 import { createPiece } from '../../content/pieces';
 import type { Entity, FloorPlan, Room } from '../../content/room';
@@ -821,7 +821,8 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       if (barrierKey !== nextBarriers || zoneCache.size > 400) zoneCache.clear();
       barrierKey = nextBarriers;
       owners = roomOwners(room);
-      kinds = new Map(room.entities.filter(entity => cuesOf(entity).length > 0).map(entity => [entity.id, soundKindOf(room, entity)]));
+      // The second leaf of a double door sounds with the first: one source per door.
+      kinds = new Map(room.entities.filter(entity => cuesOf(entity).length > 0 && !(isPlanDoorLeaf(entity) && entity.id.startsWith('plan-leaf-'))).map(entity => [entity.id, soundKindOf(room, entity)]));
       for (const { kind, count } of kindButtons) {
         let total = 0;
         for (const value of kinds.values()) if (value === kind) total++;

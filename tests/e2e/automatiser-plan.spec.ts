@@ -23,12 +23,12 @@ test('Automatiser sur le plan 2D : objets reliés, fils, clic qui choisit, vue 3
   await expect(page.locator('[data-auto-plan-toggle]')).toHaveAttribute('aria-pressed', 'true');
   // Three wires between objects of the room (the zone and its door, the crank and the mirror, the reader and the exit).
   await expect(plan).toHaveAttribute('data-plan-wires', '3');
-  const spots = JSON.parse((await plan.getAttribute('data-plan-spots'))!) as Record<string, [number, number]>;
-  expect(Object.keys(spots)).toEqual(expect.arrayContaining(['manivelle', 'miroir', 'lecteur', 'sortie']));
+  const spots = async () => JSON.parse((await plan.getAttribute('data-plan-spots'))!) as Record<string, [number, number]>;
+  expect(Object.keys(await spots())).toEqual(expect.arrayContaining(['manivelle', 'miroir', 'lecteur', 'sortie']));
 
   // A click on the crank picks it: in the room (the inspector) and in the plan.
   const box = (await plan.boundingBox())!;
-  const [x, y] = spots.manivelle!;
+  const [x, y] = (await spots()).manivelle!;
   await page.mouse.click(box.x + x, box.y + y);
   await expect(plan).toHaveAttribute('data-plan-selected', 'manivelle');
   await expect(page.locator('[data-auto-message]')).toContainText('Manivelle du miroir');
@@ -38,6 +38,24 @@ test('Automatiser sur le plan 2D : objets reliés, fils, clic qui choisit, vue 3
   await page.mouse.move(box.x + 140, box.y + 90, { steps: 4 });
   await page.mouse.up();
   await expect(plan).toHaveAttribute('data-plan-selected', 'manivelle');
+
+  // PV-2: in « Réactions », the reaction open shows its objects, from what starts it to what it commands.
+  await page.locator('[data-auto-view="reactions"]').click();
+  await expect(plan).toHaveAttribute('data-plan-reaction', '');
+  await page.locator('[data-rx-reaction="faisceau"]').click();
+  await expect(plan).toHaveAttribute('data-plan-reaction', 'detecteur > plan-door-porte-technique');
+  await expect(plan).toHaveAttribute('data-plan-wires', '1');
+  // ⌖ by a click on the plan: the reader becomes what starts the reaction.
+  await page.locator('[data-key$=".subject:pipette"]').first().click();
+  const reader = (await spots()).lecteur!;
+  await page.mouse.click(box.x + reader[0], box.y + reader[1]);
+  await expect(page.locator('[data-auto-message]')).toContainText('désigné');
+  await expect(plan).toHaveAttribute('data-plan-reaction', 'lecteur > plan-door-porte-technique');
+  await page.keyboard.press('Control+z');
+  await expect(plan).toHaveAttribute('data-plan-reaction', 'detecteur > plan-door-porte-technique');
+  await page.locator('[data-auto-view="wiring"]').click();
+  await expect(plan).toHaveAttribute('data-plan-reaction', '');
+  await expect(plan).toHaveAttribute('data-plan-wires', '3');
 
   // Back to the 3D view by the button: the view is the room's again.
   await page.locator('[data-auto-plan-toggle]').click();

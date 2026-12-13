@@ -68,6 +68,8 @@ export interface ReactionsPanelHost {
   camera?(pose: CameraPose | undefined): void;
   /** Opens a rule of the wiring in « Câblage avancé » (a state link, docs/62 PM-2). */
   openRule?(edge: { readonly to: string; readonly input: string }): void;
+  /** The reaction the card shows, after each drawing of the card (the plan follows it, lot PV-2). */
+  shown?(reaction: Reaction | undefined): void;
 }
 
 type ListKey = 'steps' | 'then' | 'else';
@@ -145,6 +147,7 @@ const pickGroups: readonly { readonly label: string; readonly picks: readonly Pi
     { id: 'say', label: 'Afficher un message', hint: 'un sous-titre', icon: 'message', family: 'say' },
     { id: 'sound', label: 'Jouer un son', hint: 'clic, réussite…', icon: 'sound', family: 'sound' },
     { id: 'capability', label: 'Capacité du robot', hint: 'faire connaître, panne, installer…', icon: 'robot', family: 'robot' },
+    { id: 'scores', label: 'Afficher les scores', hint: 'sur un tableau des scores posé', icon: 'message', family: 'say' },
   ] },
   { label: 'Mémoires et messages', picks: [
     { id: 'memory', label: 'Changer une mémoire', hint: 'oui / non, compter, étape', icon: 'memory', family: 'memory' },
@@ -553,14 +556,14 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
 
   /** The pointer next to a list of objects (« ⌖ » in docs/45): the next object picked in the view fills it, if it suits. */
   function pipetteButton(key: string, apply: (id: string) => boolean) {
-    const node = button('', { class: 'rx-pipette has-icon', 'data-key': `${key}:pipette`, 'aria-pressed': String(pipette?.key === key), 'aria-label': 'Désigner l’objet dans la vue 3D', title: 'Désigner l’objet : cliquez ici, puis sur l’objet dans la vue 3D ou l’arborescence (Échap annule)' });
+    const node = button('', { class: 'rx-pipette has-icon', 'data-key': `${key}:pipette`, 'aria-pressed': String(pipette?.key === key), 'aria-label': 'Désigner l’objet dans la vue', title: 'Désigner l’objet : cliquez ici, puis sur l’objet dans la vue 3D, le plan 2D ou l’arborescence (Échap annule)' });
     node.append(iconNode('pointer'));
     node.onclick = () => {
       if (pipette?.key === key) { pipette = undefined; renderCard(); return host.report('Désignation annulée.'); }
       pipette = { key, apply };
       lastSelected = host.selected();
       renderCard();
-      host.report('Cliquez l’objet voulu dans la vue 3D ou dans l’arborescence (Échap annule).');
+      host.report('Cliquez l’objet voulu dans la vue 3D, le plan 2D ou l’arborescence (Échap annule).');
     };
     return node;
   }
@@ -767,6 +770,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       case 'say': return { do: 'say', text: 'Message au joueur', seconds: 4 };
       case 'zia': return { do: 'zia', text: 'Bonjour R-01 !' };
       case 'zia-network': return { do: 'zia-network', value: 0 };
+      case 'scores': return { do: 'scores' };
       case 'capability': return subjectStep(`k:${capabilityCatalog[0]!.id}`);
       case 'send': return { do: 'send', message: knownMessages()[0] ?? 'signal' };
       case 'terminal': { const first = terminals()[0]; return first ? terminalStep(first.id, 'say') : undefined; }
@@ -906,7 +910,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       { group: 'Mémoires', options: memoryOptions() },
       { group: 'Animations', options: clipOptions() },
       ...motionSubjectGroups,
-      { group: 'Sons et textes', options: [['sound', 'Jouer un son'], ['say', 'Afficher un message au joueur']] },
+      { group: 'Sons et textes', options: [['sound', 'Jouer un son'], ['say', 'Afficher un message au joueur'], ['scores', 'Afficher les scores']] },
       { group: 'Capacités du robot', options: capabilityCatalog.map(item => [`k:${item.id}`, item.label] as const) },
       { group: 'Messages', options: [['send', 'Envoyer un message']] },
       { group: 'ZIA', options: [['zia', 'ZIA écrit'], ['zia-network', 'Réseau de ZIA'], ...terminalOptions()] },
@@ -941,6 +945,13 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
         line.append(textField(`${key}.text`, step.text, text => { if (text) put({ ...step, text }); }, { label: 'Texte affiché', max: 200 }));
         line.append(numberField(`${key}.seconds`, step.seconds, seconds => put({ ...step, seconds }), { min: 0.5, max: 30, step: 0.5, label: 'Durée' }), ' s');
         break;
+      case 'scores': {
+        // Lot Z-13: which score board comes on (every one by default).
+        const boards = (room?.entities ?? []).filter(item => item.screen?.show === 'scores');
+        line.append(select(`${key}.board`, [['', boards.length ? 'chaque tableau' : 'chaque tableau (aucun posé : un écran plat du Catalogue, « Tableau des scores »)'], ...boards.map(item => [item.id, `« ${item.label} »`] as const)], step.board ?? '',
+          value => put(value ? { do: 'scores', board: value } : { do: 'scores' }), 'Tableau'));
+        break;
+      }
       case 'send': line.append(textField(`${key}.message`, step.message, text => put({ ...step, message: toId(text) }), { label: 'Nom du message', list: 'rx-messages', max: 60 })); break;
       case 'terminal': {
         const program = terminals().find(item => item.id === step.terminal);
@@ -1118,6 +1129,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const wanted = focusAfter ?? active;
     focusAfter = undefined;
     card.replaceChildren();
+    host.shown?.(chosen?.kind === 'reaction' ? draft : undefined);
     if (!room) return;
     const motion = chosen?.kind === 'motion' ? room.motions?.find(item => item.id === chosen!.id) : undefined;
     if (motion) {

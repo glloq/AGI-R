@@ -242,6 +242,11 @@ export function createPiece(room: Pick<Room, 'entities'>, choice: string, x = 0.
   }
   // A screen of the kit where ZIA shows her face (lot Z-2, docs/72).
   if (choice.startsWith('zia:')) return { ...createPiece(room, `kit:${choice.slice(4)}`, x, z), zia: { tint: 'green', gaze: true, react: true } } as Entity;
+  // Lot Z-13: a flat screen set as the score board (dark until R-01 comes near).
+  if (choice.startsWith('scores:')) {
+    const piece = createPiece(room, `kit:${choice.slice(7)}`, x, z);
+    return { ...piece, id: freeId(room, 'tableau-scores'), label: 'Tableau des scores', screen: { show: 'scores' } } as Entity;
+  }
   // A parametric form (lot FP-1): its parameters stay editable in the inspector.
   if (choice.startsWith('form:')) return createFormPiece(room, choice.slice(5), x, z);
   if (choice.startsWith('kit:')) {
@@ -308,6 +313,7 @@ export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any'
   if (choice === 'desk-tent' || choice === 'desk-tilted' || choice === 'stand-a4' || choice === 'rollup') return 'floor';
   if (choice === 'hanging-poster') return 'ceiling';
   if (choice.startsWith('zia:')) return pieceMount(`kit:${choice.slice(4)}`);
+  if (choice.startsWith('scores:')) return pieceMount(`kit:${choice.slice(7)}`);
   if (['kit:vent', 'kit:keypad', 'kit:sign', 'kit:fan', 'kit:ladder', 'kit:valve', 'kit:whiteboard', 'kit:clock', 'kit:corkboard',
     'kit:time-clock', 'kit:timecard-rack', 'kit:key-cabinet', 'kit:pressure-gauge', 'kit:wall-ac', 'kit:emergency-stop',
     'kit:breaker-panel', 'kit:electric-meter', 'kit:junction-box', 'kit:extractor-fan', 'kit:tool-pegboard',

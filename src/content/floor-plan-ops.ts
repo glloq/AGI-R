@@ -1,4 +1,4 @@
-import { checkFloorPlan, doorLook, doorPlacement, lampProblem, mayLeadNowhere, OPENING_DEFAULTS, OPENING_FRAMES, partitionProblem, partitionRoom, planSegments, roomAt, roomRects, withRects, type DoorLook, type LampLook, type OpeningKind, type Segment } from './floor-plan';
+import { checkFloorPlan, doorLook, doorMotionsFor, type DoorMotion, doorPlacement, lampProblem, mayLeadNowhere, OPENING_DEFAULTS, OPENING_FRAMES, partitionProblem, partitionRoom, planSegments, roomAt, roomRects, withRects, type DoorLook, type LampLook, type OpeningKind, type Segment } from './floor-plan';
 import { area, closePath, connected, contains, cut, intersection, narrowest, polygonProblem, polygonRects, regions, subtractAll, touching, type Barrier, type Point, type Rect } from './plan-rects';
 import { DUCT, ductElevation, ductFootprint, ductHeight, ductSides, junctionAt, levelAlong, OUTER, type DuctLook } from './floor-plan-ducts';
 
@@ -34,6 +34,9 @@ export interface StrokeOptions {
   readonly opening: OpeningKind;
   /** Look of the new opening (ADR 0084): kept when it fits its kind and its place. */
   readonly look?: DoorLook | undefined;
+  /** How the new door opens (AC-1, docs/93), kept when its look allows it; `flip` the other way. */
+  readonly motion?: DoorMotion | undefined;
+  readonly flip?: boolean | undefined;
   readonly width: number;
   /** Finishes and theme of a new room (the chosen room, or the last one). */
   readonly model?: PlanRoom;
@@ -111,7 +114,7 @@ function attempt(make: () => FloorPlan): { plan: FloorPlan } | { reason: string 
   }
 }
 
-function opening(plan: FloorPlan, segment: Segment, centre: number, width: number, wanted: OpeningKind, look?: DoorLook): Stroke {
+function opening(plan: FloorPlan, segment: Segment, centre: number, width: number, wanted: OpeningKind, look?: DoorLook, motion?: DoorMotion, flip?: boolean): Stroke {
   const shown = { axis: segment.axis, line: segment.line, from: centre - width / 2, to: centre + width / 2 };
   // On an outside wall nothing is behind: a passage or an arch is posed as a door, shut until a
   // room is added behind it (a hole would let R-01 out of the level); a low passage keeps its
@@ -124,7 +127,7 @@ function opening(plan: FloorPlan, segment: Segment, centre: number, width: numbe
   const at = segment.axis === 'x' ? { x: centre, z: segment.line } : { x: segment.line, z: centre };
   // The chosen look, when it fits (a flap needs a low passage leading nowhere; a bricked doorway too).
   const fits = look && doorLook({ kind, look }, outside) === look;
-  const next = floorPlanSchema.parse({ ...plan, doors: [...plan.doors, { id, ...at, kind, width, height, ...(fits ? { look } : {}), ...(OPENING_FRAMES[kind] !== 'none' ? { frame: OPENING_FRAMES[kind] } : {}) }] });
+  const next = floorPlanSchema.parse({ ...plan, doors: [...plan.doors, { id, ...at, kind, width, height, ...(fits ? { look } : {}), ...(motion && (kind === 'door' || kind === 'sliding') && doorMotionsFor(fits ? look : undefined).includes(motion) ? { motion } : {}), ...(flip && kind !== 'crawl' ? { flip: true as const } : {}), ...(OPENING_FRAMES[kind] !== 'none' ? { frame: OPENING_FRAMES[kind] } : {}) }] });
   const problem = problemOf(next);
   if (problem) return { kind: 'invalid', reason: problem.replace(/^La porte \d+/, 'L’ouverture'), segment: shown };
   return note ? { kind: 'opening', segment: shown, plan: next, id, note } : { kind: 'opening', segment: shown, plan: next, id };
@@ -335,7 +338,7 @@ export function interpretStroke(input: FloorPlanInput, a: Point, b: Point, optio
   if (length < options.click) {
     if (!start) return { kind: 'none' };
     const along = start.axis === 'x' ? a[0] : a[1];
-    return opening(plan, start, snap(along, half), options.width, options.opening, options.look);
+    return opening(plan, start, snap(along, half), options.width, options.opening, options.look, options.motion, options.flip);
   }
   // Along the wall it started on: the opening is as wide as the stroke.
   if (start) {
@@ -343,7 +346,7 @@ export function interpretStroke(input: FloorPlanInput, a: Point, b: Point, optio
     const acrossB = start.axis === 'x' ? b[1] : b[0];
     if (Math.abs(acrossB - start.line) <= reach && Math.abs(alongB - alongA) >= 0.4) {
       const width = Math.max(0.4, snap(Math.abs(alongB - alongA), half));
-      return opening(plan, start, snap((alongA + alongB) / 2, half), width, options.opening, options.look);
+      return opening(plan, start, snap((alongA + alongB) / 2, half), width, options.opening, options.look, options.motion, options.flip);
     }
   }
   // From one wall of a room to an opposite wall of the same room: a partition across it.
