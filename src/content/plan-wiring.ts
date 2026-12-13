@@ -137,3 +137,35 @@ export function reactionWires(reaction: Pick<Reaction, 'when' | 'if' | 'do'>): {
   const to = [...reactionEntities(reaction)].filter(id => !from.includes(id));
   return { from, to, wires: from.flatMap(source => to.map(target => ({ from: source, to: target, through: 0 }))) };
 }
+
+/** A point of the level's route on the plan (lot PV-4): the start, then each objective's object. */
+export interface RouteMark {
+  /** `start`, or the id of the objective step. */
+  readonly id: string;
+  /** « D » for the start, else the step's number. */
+  readonly text: string;
+  readonly x: number;
+  readonly z: number;
+  readonly storey: number;
+  /** The object a step watches (absent for the start). */
+  readonly entity?: string;
+}
+
+/**
+ * The route of a level on its plan (lot PV-4, docs/91): where R-01 starts (its capsule when it
+ * starts in one), then the object of each objective step in order. A step whose object is gone is
+ * left out (the tab says it).
+ */
+export function levelRoute(room: { readonly entities: readonly Entity[]; readonly spawn: readonly number[]; readonly floorPlan?: FloorPlan | undefined; readonly objectives?: { readonly steps: readonly { readonly id: string; readonly signal: string }[] } | undefined }): RouteMark[] {
+  const plan = room.floorPlan;
+  const storeyOfY = (y: number) => (plan ? storeyAt(plan, y) : 0);
+  const capsule = room.entities.find(entity => entity.mechanism?.type === 'capsule' && (entity.mechanism as { start?: boolean }).start);
+  const start = capsule ? capsule.position : room.spawn;
+  const marks: RouteMark[] = [{ id: 'start', text: 'D', x: start[0]!, z: start[2]!, storey: storeyOfY(capsule ? capsule.position[1] - capsule.size[1] / 2 : start[1]!) }];
+  (room.objectives?.steps ?? []).forEach((step, index) => {
+    const entity = room.entities.find(item => item.id === step.signal);
+    if (!entity) return;
+    marks.push({ id: step.id, text: String(index + 1), x: entity.position[0], z: entity.position[2], storey: storeyOfY(entity.position[1] - entity.size[1] / 2), entity: entity.id });
+  });
+  return marks;
+}

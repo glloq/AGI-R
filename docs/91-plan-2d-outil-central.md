@@ -1,6 +1,6 @@
 # Le plan 2D, vue légère et centrale du Lab (lots PV)
 
-Date : 2026-12-13. Statut : audit des onglets, lots PV ; PV-1, PV-2, PV-3 et PV-3b livrés.
+Date : 2026-12-13. Statut : audit des onglets, lots PV ; PV-1, PV-2, PV-3, PV-3b et PV-4 livrés.
 
 Demande de greg (2026-12-13, points 5 et 6) : le plan 2D devient un élément central du Lab, pour
 éviter la vue 3D, coûteuse, dans les onglets qui n'en ont pas besoin. L'accent est sur les
@@ -77,6 +77,16 @@ modale du plan, Sons, moniteur — et une quatrième en SVG pour ZIA. PV-1 crée
 - Limite : un élément de mur (affiche, interrupteur mural) posé depuis le plan vise le sol ; il se
   pose en 3D, ou se glisse ensuite.
 
+## 3b. PV-4 : le parcours du niveau sur le plan (livré)
+
+- « Réglages du niveau › Objectifs » montre le plan du niveau : **D** le départ (la capsule quand
+  R-01 y démarre), puis l'objet de chaque étape numéroté, reliés en tirets quand l'ordre compte.
+- Les objets qui donnent un signal sont en gris : **un clic en ajoute une étape** ; un clic sur un
+  objet déjà suivi montre son étape.
+- Le départ et la capsule se déplacent toujours dans Construire (glisser le robot ou la capsule, en 3D
+  ou sur le plan).
+- Code : `levelRoute` (`content/plan-wiring.ts`), `level-objectives-tab.ts`.
+
 ## 4. Lots suivants
 
 Priorité de 0 à 10 (10 = le plus urgent), selon les priorités de greg du 2026-12-13 (interfaces et
@@ -84,7 +94,6 @@ placement des contrôles d'abord, liens entre onglets, pas d'optimisation pouss�
 
 | Lot | Contenu | Priorité |
 |---|---|---|
-| PV-4 | Réglages du niveau : départ du robot, capsule et zones d'objectif montrés et posés sur le plan | 6 |
 | PV-6 | Modale du plan : restes de PL-13 et PL-2c (cotes, saisie au clavier) | 4 |
 | PV-5 | Un seul composant de plan : moniteur de ressources, puis Lieux de ZIA et plan de Sons quand leurs fils ont fusionné | 3 |
 

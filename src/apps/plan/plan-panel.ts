@@ -82,6 +82,7 @@ export function mountPlanPanel(host: PlanPanelHost, className = ''): PlanPanel {
   element.append(canvas, bar, tip, empty);
 
   let storey = 0;
+  let drawnOnce = false;
   let view: PlanView | undefined;
   /** The storey the view was fitted to: an edited plan keeps the view, another storey refits. */
   let fittedTo: { storey: number } | undefined;
@@ -111,6 +112,7 @@ export function mountPlanPanel(host: PlanPanelHost, className = ''): PlanPanel {
     canvas.hidden = plan === undefined;
     canvas.dataset.planStorey = String(storey);
     if (!plan || !element.isConnected) return;
+    drawnOnce = true;
     const { width, height } = size();
     const ratio = Math.min(2, window.devicePixelRatio || 1);
     if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
@@ -150,6 +152,8 @@ export function mountPlanPanel(host: PlanPanelHost, className = ''): PlanPanel {
    */
   const on = <K extends 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel' | 'pointerleave' | 'wheel' | 'dblclick' | 'contextmenu'>(type: K, handler: (event: WindowEventMap[K]) => void, passive = true) => {
     window.addEventListener(type, event => {
+      // A panel dropped with its page (a tab of a dialog drawn again) lets go of the window.
+      if (drawnOnce && !element.isConnected) { dispose(); return; }
       if (event.target !== canvas) return;
       event.stopPropagation();
       handler(event);
@@ -226,6 +230,7 @@ export function mountPlanPanel(host: PlanPanelHost, className = ''): PlanPanel {
   // A new size of the panel (the atelier's height changed): drawn again at the new size.
   const resize = new ResizeObserver(() => render());
   resize.observe(canvas);
+  function dispose() { lifetime.abort(); resize.disconnect(); element.remove(); }
 
   function groundAt(clientX: number, clientY: number): [number, number] | undefined {
     if (!view) return undefined;
@@ -250,6 +255,6 @@ export function mountPlanPanel(host: PlanPanelHost, className = ''): PlanPanel {
     element, canvas, render, fit, groundAt, reveal,
     get storey() { return storey; },
     set storey(value: number) { if (value !== storey) { storey = value; render(); } },
-    dispose() { lifetime.abort(); resize.disconnect(); element.remove(); },
+    dispose,
   };
 }
