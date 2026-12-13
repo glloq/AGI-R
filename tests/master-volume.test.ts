@@ -1,0 +1,69 @@
+import { afterEach, expect, test, vi } from 'vitest';
+import { MASTER_GAIN, SoundPlayer } from '../src/audio/sound-player';
+import { masterVolume, MAX_VOLUME } from '../src/audio/volume';
+
+class Node {
+  readonly feeds: Node[] = [];
+  readonly param = () => ({ value: 0, target: undefined as number | undefined, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime(value: number) { this.target = value; } });
+  gain = this.param();
+  frequency = this.param();
+  Q = this.param();
+  threshold = this.param();
+  knee = this.param();
+  ratio = this.param();
+  attack = this.param();
+  release = this.param();
+  type = '';
+  onended: (() => void) | null = null;
+  constructor(readonly kind: string) {}
+  connect(node: Node) { this.feeds.push(node); return node; }
+  disconnect() { this.feeds.length = 0; }
+  start() {}
+  stop() {}
+}
+
+function audio() {
+  const made: Node[] = [];
+  const make = (kind: string) => () => { const node = new Node(kind); made.push(node); return node; };
+  const destination = new Node('destination');
+  vi.stubGlobal('AudioContext', class {
+    currentTime = 0;
+    sampleRate = 48_000;
+    destination = destination;
+    createGain = make('gain');
+    createDynamicsCompressor = make('limiter');
+    createBiquadFilter = make('filter');
+    createOscillator = make('oscillator');
+    createBufferSource = make('buffer');
+    createBuffer = (_channels: number, frames: number) => ({ duration: frames / 48_000, getChannelData: () => new Float32Array(frames) });
+    close = async () => {};
+  });
+  return { made, destination };
+}
+
+afterEach(() => { vi.unstubAllGlobals(); masterVolume(1); });
+
+test('Volume général : le maître vaut MASTER_GAIN × volume, passe par un limiteur, et suit le réglage', () => {
+  masterVolume(1);
+  const { made, destination } = audio();
+  const player = new SoundPlayer(() => true);
+  player.play('click', 0);
+  const master = made.find(node => node.kind === 'gain')!;
+  const limiter = made.find(node => node.kind === 'limiter')!;
+  expect(MASTER_GAIN).toBeGreaterThan(1);
+  expect(master.gain.value).toBeCloseTo(MASTER_GAIN);
+  expect(master.feeds).toEqual([limiter]);
+  expect(limiter.feeds).toEqual([destination]);
+
+  masterVolume(1.5);
+  expect(master.gain.target).toBeCloseTo(MASTER_GAIN * 1.5);
+  player.dispose();
+  masterVolume(0.5);
+  expect(master.gain.target).toBeCloseTo(MASTER_GAIN * 1.5);
+});
+
+test('Volume général : borné de 0 à MAX_VOLUME, gardé par le navigateur', () => {
+  expect(masterVolume(9)).toBe(MAX_VOLUME);
+  expect(masterVolume(-1)).toBe(0);
+  expect(masterVolume(Number.NaN)).toBe(1);
+});

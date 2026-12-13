@@ -7,10 +7,16 @@ import { CUE_ASSETS, type Decay, type NoiseLayer, type SynthAsset, type ToneLaye
 import { isVariant, type Cue, type SoundKey, type VariantId } from './cues';
 import { ROLL_RECIPES, rollLevel } from './rolling';
 import type { RollSound } from '../content/surface-presets';
+import { masterVolume, onMasterVolume } from './volume';
 import { AUDIO_PROFILES, type AudioProfile, type SoundPriority } from '../content/audio-profiles';
 import { audioContext, holdAudioContext, wake } from './context';
 import { CUE_GAP_MS, CUE_PRIORITY, SAME_CUE_BURST } from './priorities';
 import { PcmCache, type PcmScope } from './pcm-cache';
+/**
+ * Gain of the master at 100 % volume. It was 0.6, which left the recipes (0.06 to 0.2) around
+ * −30 dBFS: too quiet on laptop speakers. The limiter after it keeps several sounds from clipping.
+ */
+export const MASTER_GAIN = 2;
 /** The ZzFX generator (A3), loaded with the first level that has a ZzFX sound (A6: optional module). */
 type Zzfx = typeof import('./zzfx');
 let zzfx: Zzfx | undefined;
@@ -195,6 +201,8 @@ export class SoundPlayer {
   /** Lets the shared context go (A1: one context per page). */
   private release: (() => void) | undefined;
   private master: GainNode | undefined;
+  private limiter: DynamicsCompressorNode | undefined;
+  private stopVolume: (() => void) | undefined;
   private readonly profile: AudioProfile;
   /** Generated and decoded samples, shared, within the profile's budget (A2). */
   private readonly cache: PcmCache;
@@ -275,8 +283,22 @@ export class SoundPlayer {
     try {
       this.release ??= holdAudioContext();
       this.master = context.createGain();
-      this.master.gain.value = 0.6;
-      this.master.connect(context.destination);
+      this.master.gain.value = MASTER_GAIN * masterVolume();
+      // A limiter after the master: louder sounds without clipping when several play at once.
+      if (typeof context.createDynamicsCompressor === 'function') {
+        this.limiter = context.createDynamicsCompressor();
+        this.limiter.threshold.value = -6;
+        this.limiter.knee.value = 6;
+        this.limiter.ratio.value = 12;
+        this.limiter.attack.value = 0.003;
+        this.limiter.release.value = 0.15;
+        this.master.connect(this.limiter).connect(context.destination);
+      } else {
+        this.master.connect(context.destination);
+      }
+      this.stopVolume ??= onMasterVolume((volume) => {
+        if (this.master && this.context) this.master.gain.setTargetAtTime(MASTER_GAIN * volume, this.context.currentTime, 0.03);
+      });
       this.context = context;
     } catch {
       this.context = undefined;
@@ -964,6 +986,10 @@ export class SoundPlayer {
     this.swayLfo = undefined;
     this.sway = undefined;
     this.master?.disconnect();
+    this.limiter?.disconnect();
+    this.limiter = undefined;
+    this.stopVolume?.();
+    this.stopVolume = undefined;
     // The context is shared (A1): let it go; the last user closes it.
     this.release?.();
     this.release = undefined;

@@ -5,6 +5,7 @@
  * when the player turned the game's sounds off, or when the browser has no audio.
  */
 import { audioContext, holdAudioContext, wake } from '../../audio/context';
+import { masterVolume } from '../../audio/volume';
 
 export type Beep = 'move' | 'good' | 'bad' | 'lose' | 'win';
 
@@ -23,7 +24,8 @@ let held = false;
 
 /** Plays `beep` unless `on` is false. Never throws: no audio means no sound. */
 export function beep(kind: Beep, on: boolean) {
-  if (!on || silent) return;
+  const loudness = masterVolume();
+  if (!on || silent || loudness <= 0) return;
   try {
     const audio = audioContext();
     if (!audio) { silent = true; return; }
@@ -36,7 +38,7 @@ export function beep(kind: Beep, on: boolean) {
       const level = audio.createGain();
       tone.type = recipe.wave;
       tone.frequency.value = hz;
-      level.gain.setValueAtTime(recipe.gain, start + at);
+      level.gain.setValueAtTime(recipe.gain * loudness, start + at);
       level.gain.exponentialRampToValueAtTime(0.0001, start + at + seconds);
       tone.connect(level).connect(audio.destination);
       tone.start(start + at);
