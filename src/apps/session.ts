@@ -6,7 +6,7 @@ import { adaptiveResolutionAllowed } from '../content/engine-settings';
 import { floorFor, ResolutionGovernor } from '../core/resolution-governor';
 import { PHOTO_LIMITS } from '../runtime/optics/photo-path';
 import { economyLoading, LoadingGovernor } from '../core/loading';
-import { loadingMode, reportBoot } from '../loading/browser';
+import { BOOT_BREATH_MS, bootPacing, loadingMode, reportBoot } from '../loading/browser';
 import { firstPhotoSurface, photoFrame, robotSight } from '../runtime/photo-sight';
 import { jumpPower } from '../runtime/terrain';
 import { floorLines, hasFloorLines, loadFloorLines } from '../rendering/floor-lines-loader';
@@ -297,6 +297,11 @@ export function startSession(
    * compiled without drawing (`compile`, `compiling`), then drawn (`draw`, docs/32 § 6, C1 and C3).
    */
   let firstFrame: 'paint' | 'compile' | 'compiling' | 'draw' = 'paint';
+  /**
+   * Behind a Neural Boot asking for it: no heavy step of the first frame (compiling, the first
+   * draw) before this instant, so the mini-world moves between them (src/loading/browser.ts).
+   */
+  let paceUntil = 0;
   let selectedLoadingMode = loadingMode();
   let governor: LoadingGovernor | undefined;
   let constrainedLoading = false;
@@ -1318,15 +1323,30 @@ export function startSession(
     // compilation blocks the page: shown and hidden inside one frozen task, it never appeared
     // (docs/32 § 6, C1).
     // Then its shader programs are compiled without drawing (C3), the frames going on meanwhile.
+    if (firstPlayableMs === undefined && firstFrame !== 'compiling' && bootPacing() && performance.now() < paceUntil) {
+      run();
+      return;
+    }
     if (firstFrame !== 'draw') {
-      if (firstFrame === 'paint') firstFrame = 'compile';
-      else if (firstFrame === 'compile') {
+      if (firstFrame === 'paint') {
+        firstFrame = 'compile';
+        // The room was just built (a freeze): a breath before its shaders compile.
+        paceUntil = performance.now() + BOOT_BREATH_MS;
+      } else if (firstFrame === 'compile' && bootPacing() && view.buildPendingEnvironment()) {
+        // Its reflections filtered by the graphics process (a freeze): another breath, then the shaders.
+        paceUntil = performance.now() + BOOT_BREATH_MS;
+      } else if (firstFrame === 'compile') {
         firstFrame = 'compiling';
         reportBoot(host, { state: 'loading', text: 'Préparation des shaders…' });
         const fov = firstPerson ? viewZoom : binoculars ? zoom : 60;
         void view.precompile(world, seen(orbit), fov, scale, clock.ticks, world.body.lamp, look())
           .catch(() => undefined)
-          .then(() => { if (!signal.aborted) firstFrame = 'draw'; });
+          .then(() => {
+            if (signal.aborted) return;
+            firstFrame = 'draw';
+            // Compiled (often a freeze of its own): a breath before the first draw.
+            paceUntil = performance.now() + BOOT_BREATH_MS;
+          });
       }
       run();
       return;

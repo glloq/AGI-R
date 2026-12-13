@@ -1,6 +1,7 @@
 import './loading/preview-storage';
 import './style.css';
 import { wireBootPage } from './loading/boot-page';
+import { breathe } from './loading/browser';
 import { LAB_BOOT, mountNeuralBoot, type NeuralBoot } from './loading/neural-boot';
 import { rotateLore } from './loading/neural-boot-lore';
 import { useAuthorTextures } from './loading/author-textures';
@@ -30,10 +31,29 @@ const loadDecor = () => import('./apps/studio-decor').then(module => Promise.all
 /**
  * The Neural Boot of the Lab (greg, 2026-12-13) during the first load of the page; `?boot=classique`
  * or a browser without a 2D canvas keep the classic screen. Later loads use the compact card.
+ * As in the game, the cube opens once the Lab is ready and the player enters it (Échap: straight
+ * in), the load leaving the mini-world room to move. Under automation (`navigator.webdriver`, the
+ * browser tests) the boot leaves as soon as the Lab is ready, as before.
  */
+const automated = navigator.webdriver === true;
 const host = document.querySelector<HTMLElement>('#neural-boot');
 const neural: NeuralBoot | undefined = host && new URLSearchParams(location.search).get('boot') !== 'classique'
-  ? mountNeuralBoot(host, LAB_BOOT, () => undefined) : undefined;
+  ? mountNeuralBoot(host, LAB_BOOT, () => freeLab(), { pace: !automated }) : undefined;
+/** The Lab under the boot takes neither focus nor keys (Z Q S D fly the ball) until the boot leaves. */
+const labPage = document.querySelector<HTMLElement>('#app')!;
+function freeLab() {
+  labPage.inert = false;
+  window.removeEventListener('keydown', skip, true);
+}
+function skip(event: KeyboardEvent) {
+  if (event.key !== 'Escape' || !neural) return;
+  neural.close();
+  freeLab();
+}
+if (neural && !automated) {
+  labPage.inert = true;
+  window.addEventListener('keydown', skip, true);
+}
 // Decorative in the Lab (nothing to do there, it leaves by itself): out of the accessibility tree, so
 // the Lab's own heading and controls stay the only ones while it covers them.
 if (neural) {
@@ -61,11 +81,13 @@ const { app, showBoot } = wireBootPage({
       return true;
     }
     if (update.state === 'ready') {
-      neural.close();
+      if (automated) neural.close();
+      else if (neural.ready()) neural.setText('Lab prêt : entre dans le cube (Échap : tout de suite).');
       return true;
     }
     // An error: the boot gives way, the classic screen shows the message and « Réessayer ».
     neural.fail();
+    freeLab();
     return false;
   },
 });
@@ -87,6 +109,9 @@ async function navigate() {
   showBoot({ state: 'loading', text: path === '/atelier' ? 'Ouverture du plan 2D…' : 'Chargement du moteur…' });
   try {
     const [{ mount }] = await Promise.all([routes[path](), loadDecor()]);
+    if (current !== revision) return;
+    // Behind the Neural Boot: the mini-world moves a moment before the Lab's construction freezes it.
+    await breathe();
     if (current !== revision) return;
     cleanup = mount(app);
     if (path === '/atelier') showBoot({ state: 'ready' });

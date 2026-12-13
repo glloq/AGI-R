@@ -54,7 +54,7 @@ function failed(error: unknown) {
 }
 
 async function start() {
-  if (host && !classic) boot = mountNeuralBoot(host, { title: 'Zindustries', ...await bootSettings() }, () => handOver());
+  if (host && !classic) boot = mountNeuralBoot(host, { title: 'Zindustries', ...await bootSettings() }, () => handOver(), { pace: true });
   if (!boot) {
     host?.remove();
     document.querySelector<HTMLElement>('#boot')!.hidden = false;
