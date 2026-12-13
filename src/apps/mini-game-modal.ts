@@ -95,6 +95,10 @@ export function openMiniGameWindow(options: MiniGameWindowOptions): MiniGameWind
   const status = document.createElement('p');
   status.className = 'grid-game-status mg-status';
   status.setAttribute('role', 'status');
+  // MJ-3: a multi-game borne shows its games first; « Autres jeux » comes back to them.
+  const others = button('Autres jeux');
+  others.dataset.miniMenu = '';
+  others.hidden = !settings.choice;
   const restart = button('Recommencer');
   restart.dataset.gridRestart = '';
   const close = button('Fermer');
@@ -104,8 +108,8 @@ export function openMiniGameWindow(options: MiniGameWindowOptions): MiniGameWind
     const note = document.createElement('span');
     note.className = 'mg-trial';
     note.textContent = 'Essai : gagner ne change rien au niveau.';
-    footer.append(status, note, restart, close);
-  } else footer.append(status, restart, close);
+    footer.append(status, note, others, restart, close);
+  } else footer.append(status, others, restart, close);
   dialog.append(header, stage, footer);
 
   let solved = options.solved;
@@ -130,11 +134,14 @@ export function openMiniGameWindow(options: MiniGameWindowOptions): MiniGameWind
 
   (options.host ?? document.body).append(dialog);
   dialog.showModal();
-  void GAMES[settings.game]().then(({ mount }) => {
+  const play = (chosen: MiniGameId) => void GAMES[chosen]().then(({ mount }) => {
     if (done) return;
+    game?.dispose();
+    others.disabled = false;
+    restart.hidden = false;
     game = mount({
-      id: options.id,
-      settings,
+      id: `${options.id}:${chosen}`,
+      settings: { ...settings, game: chosen },
       palette: paletteOf(settings.window),
       solved: options.solved,
       win: () => {
@@ -149,5 +156,29 @@ export function openMiniGameWindow(options: MiniGameWindowOptions): MiniGameWind
     stage.replaceChildren(game.element);
     game.focus();
   });
-  return { dialog, focus: () => (game ? game.focus() : cross.focus()), close: finish };
+  const menu = () => {
+    game?.dispose();
+    game = undefined;
+    others.disabled = true;
+    restart.hidden = true;
+    status.textContent = solved ? 'Borne déjà réussie : rejouer pour le plaisir.' : 'Choisir un jeu.';
+    const list = document.createElement('div');
+    list.className = 'mg-menu';
+    list.setAttribute('role', 'list');
+    for (const id of settings.choice!) {
+      const entry = button(MINI_GAMES[id].label);
+      entry.dataset.miniChoice = id;
+      entry.setAttribute('role', 'listitem');
+      const group = document.createElement('small');
+      group.textContent = MINI_GAMES[id].group;
+      entry.append(group);
+      entry.onclick = () => play(id);
+      list.append(entry);
+    }
+    stage.replaceChildren(list);
+    list.querySelector('button')?.focus();
+  };
+  others.onclick = menu;
+  if (settings.choice) menu(); else play(settings.game);
+  return { dialog, focus: () => (game ? game.focus() : (stage.querySelector('button') ?? cross).focus()), close: finish };
 }

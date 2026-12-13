@@ -97,3 +97,15 @@ test('Lab : la carte « Raquettes » de Mini-jeux se règle (niveau, fenêtre) e
   await window.getByRole('button', { name: 'Fermer' }).click();
   await expect(window).toBeHidden();
 });
+
+test('MJ-3 : une borne multi-jeux propose ses jeux, « Autres jeux » y revient', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const { window } = await openWindow(page, { game: 'paddle', size: 3, seed: 7, choice: ['maze', 'paddle', 'detector'] });
+  await expect(window.locator('[data-mini-choice]')).toHaveCount(3);
+  await expect(window.locator('[data-mini-menu]')).toBeDisabled();
+  await window.locator('[data-mini-choice="maze"]').click();
+  await expect(window.locator('canvas[data-mini-game="maze"]')).toBeVisible();
+  await window.locator('[data-mini-menu]').click();
+  await window.locator('[data-mini-choice="detector"]').click();
+  await expect(window.locator('canvas[data-mini-game="detector"]')).toBeVisible();
+});

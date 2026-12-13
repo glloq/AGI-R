@@ -64,7 +64,11 @@ testé sans navigateur) du dessin.
   la graine, toujours une sortie), Tir (drones qui traversent), Rythme (trois colonnes, notes sur la
   ligne), Détecteur de fuites (chiffres des fuites voisines, première case toujours sûre, clic droit,
   F ou barre du haut pour marquer).
-- Complexe : cinq bornes de plus au milieu de l'accueil, et ZIA félicite à chaque borne réussie.
+- **Borne multi-jeux** (`grid.choice`, deux jeux ou plus) : la fenêtre montre d'abord la liste des
+  jeux, « Autres jeux » y revient ; un jeu gagné réussit la borne.
+- Complexe : une seule borne (une borne coûte environ trois objets à dessiner, l'accueil est à 94 %
+  du budget « PC modeste ») ; elle est multi-jeux avec les 15 jeux, et ZIA félicite la première
+  victoire.
 
 Ordre du plus simple au plus dur : Cibles, Paires, Interrupteurs, Molettes, Taquin, Labyrinthe,
 Séquence, Tuyaux, Tir, Rythme, Détecteur, Esquive, Raquettes, Serpent, Briques.

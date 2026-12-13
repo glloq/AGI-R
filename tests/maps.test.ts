@@ -292,12 +292,14 @@ describe('Complexe, carte légère (CX-1)', () => {
     expect(world.position(platform)[0]).toBeCloseTo(0.9, 2);
   });
 
-  it('joué : la borne d’arcade du mur sud ouvre Raquettes dans une fenêtre de borne (MJ-1, MJ-2)', () => {
+  it('joué : la borne d’arcade du mur sud propose tous les mini-jeux, ZIA félicite (MJ-1 à MJ-3)', () => {
     const world = new World(direct());
     const screen = world.room.entities.find(entity => entity.id === 'puzzle-paddle-1-screen')!;
-    expect(screen.label).toBe('Borne Raquettes');
+    expect(screen.label).toBe('Borne d’arcade');
     const grid = screen.mechanism?.type === 'terminal' ? screen.mechanism.grid : undefined;
     expect(grid).toMatchObject({ game: 'paddle', window: { frame: 'arcade', size: 'large' } });
+    expect(grid?.choice).toHaveLength(15);
+    expect(world.room.reactions?.find(reaction => reaction.id === 'zia-borne')?.when).toEqual([{ on: 'turns-on', entity: screen.id }]);
     at(world, screen.position[0], 5.9);
     expect(world.submitAnswer(screen.id, 'raquettes')).toBe('accepted');
   });

@@ -626,7 +626,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       const next = { ...grid, ...patch };
       if (next.reset !== true) delete (next as { reset?: true }).reset;
       if (next.live !== true) delete (next as { live?: true }).live;
-      for (const key of ['lives', 'goal'] as const) if (next[key] === undefined) delete next[key];
+      for (const key of ['lives', 'goal', 'choice'] as const) if (next[key] === undefined) delete next[key];
       if (next.window) {
         const window = Object.fromEntries(Object.entries(next.window).filter(([, value]) => value !== undefined));
         if (Object.keys(window).length) next.window = window; else delete (next as { window?: unknown }).window;
@@ -693,6 +693,19 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       input.onchange = () => setGrid({ window: { ...grid.window, [key]: input.value === WINDOW_DEFAULTS[key] ? undefined : input.value } });
       return input;
     };
+    // MJ-3: a multi-game borne: the player chooses among the games ticked here (two or more).
+    const chosen = new Set(grid.choice ?? []);
+    const choices = el('details', { className: 'mini-game-choice' }, el('summary', {}, chosen.size ? `Borne multi-jeux : ${chosen.size} jeux` : 'Borne multi-jeux (le joueur choisit son jeu)'),
+      ...MINI_GAME_IDS.map(id => {
+        const box = el('input', { type: 'checkbox', checked: chosen.has(id) });
+        box.dataset.gridChoice = id;
+        box.onchange = () => {
+          if (box.checked) chosen.add(id); else chosen.delete(id);
+          setGrid({ choice: chosen.size >= 2 ? MINI_GAME_IDS.filter(game => chosen.has(game)) : undefined });
+        };
+        return el('label', { className: 'settings-check' }, box, MINI_GAMES[id].label);
+      }));
+    choices.open = chosen.size > 0;
     const trial = el('button', { type: 'button' }, 'Essayer dans sa fenêtre');
     trial.dataset.miniTrial = '';
     trial.onclick = () => {
@@ -706,6 +719,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       el('label', { className: 'settings-check' }, reset, 'Repartir de zéro à chaque ouverture'),
       ...tuned('lives', about.lives, 9), ...tuned('goal', about.goal, 99),
       el('label', { className: 'settings-check' }, live, 'Le monde continue pendant la partie (batterie, ZIA, mécanismes)'),
+      choices,
       el('h4', {}, 'Fenêtre du jeu'),
       field('Type', choice(WINDOW_FRAMES, WINDOW_FRAME_WORDS, look.frame, 'frame')),
       field('Taille de la fenêtre', choice(WINDOW_SIZES, WINDOW_SIZE_WORDS, look.size, 'size')),
