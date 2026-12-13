@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { SoundPlayer } from '../src/audio/sound-player';
+import { SoundPlayer, VIBRATO_CENTS, VIBRATO_HZ } from '../src/audio/sound-player';
 import { createClosedRoom } from '../src/content/room-builder';
 import type { Entity } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
@@ -21,7 +21,10 @@ class Node {
   frequency = new Param();
   gain = new Param();
   delayTime = new Param();
+  detune = new Param();
   readonly starts: number[] = [];
+  readonly listeners: string[] = [];
+  addEventListener(type: string) { this.listeners.push(type); }
   readonly targets: Node[] = [];
   connect(node: Node) { this.targets.push(node); return node; }
   disconnect() {}
@@ -187,3 +190,21 @@ function audioClock() {
   });
   return { oscillators, context };
 }
+
+it('vibrato (SO-M6) : la flûte ondule par un seul oscillateur lent partagé, relié au désaccord de chaque note', () => {
+  const { oscillators } = audio();
+  const player = new SoundPlayer(() => true);
+  player.tune('135', 1, false, { instrument: 'flute' });
+  player.tune('2', 1, false, { instrument: 'flute' });
+  // Two partials a note, four notes, and one slow oscillator for the vibrato.
+  expect(oscillators).toHaveLength(4 * 2 + 1);
+  const lfo = oscillators.find(oscillator => oscillator.frequency.value === VIBRATO_HZ)!;
+  expect(lfo).toBeDefined();
+  const depth = lfo.targets[0]!;
+  expect(depth.gain.value).toBe(VIBRATO_CENTS);
+  expect(depth.targets).toHaveLength(8);
+  expect(oscillators.filter(oscillator => oscillator.listeners.includes('ended'))).toHaveLength(8);
+  // The marimba does not sway.
+  player.tune('1', 1, false, { instrument: 'marimba' });
+  expect(depth.targets).toHaveLength(8);
+});
