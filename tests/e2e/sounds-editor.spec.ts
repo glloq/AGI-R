@@ -146,9 +146,9 @@ test('Sons : sources en arbre par étage et par pièce, nœud « Robot », ongle
   // Storey, room, source: the rooms of the floor plan, each with its count.
   await expect(tree.getByRole('heading')).toHaveText(['Rez-de-chaussée', 'Étage de ZIA']);
   const hall = tree.locator('details').filter({ has: page.locator('summary', { hasText: 'Accueil' }) });
-  await expect(hall.locator('summary small')).toHaveText('8');
+  await expect(hall.locator('summary small')).toHaveText('9');
   await expect(hall.getByRole('button')).toHaveText(['Trappe 1 · conduit conduit-sombre', 'Bouton de la salle rouge', 'Bouton de la pièce sombre',
-    'Jingle d’accueil', 'Caméra de l’accueil', 'Écran Taquin', 'Écran Interrupteurs', 'Écran Tuyaux']);
+    'Jingle d’accueil', 'Caméra de l’accueil', 'Écran Taquin', 'Écran Interrupteurs', 'Écran Tuyaux', 'Borne d’arcade']);
   await expect(tree.locator('details').filter({ has: page.locator('summary', { hasText: 'Entre deux pièces' }) }).getByRole('button')).toHaveCount(2);
   // A folded room stays folded; a search opens what it finds; choosing a source on the plan opens its room.
   await hall.locator('summary').click();
@@ -206,7 +206,7 @@ test('Sons : types de points en couleurs sur le plan, filtres cumulables, « Son
   const stroke = (selector: string) => dock.locator(selector).first().evaluate(node => getComputedStyle(node).stroke);
 
   // Four types, each with its count: the filters are the legend, all shown at first, on one row with the tools.
-  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*18$/, /^Continu\s*1$/, /^ZIA\s*1$/, /^Ambiance\s*1$/]);
+  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*19$/, /^Continu\s*1$/, /^ZIA\s*1$/, /^Ambiance\s*1$/]);
   expect(await pressed()).toEqual(['true', 'true', 'true', 'true']);
   expect((await dock.locator('.sound-bar').boundingBox())!.height).toBeLessThan(50);
   // One colour and one icon per type, on the plan as in the tree.
@@ -238,7 +238,7 @@ test('Sons : types de points en couleurs sur le plan, filtres cumulables, « Son
   await expect(cadence).toHaveValue('10');
   await cadence.fill('');
   await cadence.press('Tab');
-  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*18$/, /^Continu\s*0$/, /^ZIA\s*1$/, /^Ambiance\s*2$/]);
+  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*19$/, /^Continu\s*0$/, /^ZIA\s*1$/, /^Ambiance\s*2$/]);
   await expect(tree).toHaveText('Aucune source correspondante.');
   await type('Ambiance').click();
   await expect(tree.getByRole('button')).toHaveText(['Jingle d’accueil', 'Ventilation de l’étage']);

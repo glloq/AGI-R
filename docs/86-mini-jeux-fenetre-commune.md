@@ -53,8 +53,33 @@ testé sans navigateur) du dessin.
   « Fenêtre du jeu » (type, taille, fond, cadre, couleur du jeu) et **Essayer dans sa fenêtre**.
 - Réussi, l'écran donne sa réponse : récompense et état de la Logique comme avant (E-8).
 
-## 4. Suites possibles
+## 4. MJ-3 (réponses de greg 563 à 566 : « oui pour tout »)
 
-- MJ-3 : d'autres jeux (détecteur de fuites, tir sur cibles mobiles, labyrinthe, rythme), score
-  minimal réglable, nombre de vies réglable.
-- MJ-4 : mettre le monde en pause pendant la partie (batterie), choix de l'auteur.
+- **Pause** : le monde attend pendant la partie (simulation, batterie, ZIA, mécanismes) ; l'auteur
+  coche « Le monde continue pendant la partie » (`grid.live`) pour l'inverse.
+- **Vies et score** réglables quand le jeu en a (`grid.lives` 1 à 9, `grid.goal` 1 à 99 ; vide =
+  selon le niveau) : Cibles, Séquence, Esquive, Raquettes (score), Serpent (score), Briques (balles),
+  Molettes (essais), Tir, Rythme, Détecteur (fuites touchées permises).
+- **Cinq jeux** : Molettes (code à molettes, flèches ↑ ↓ après chaque essai), Labyrinthe (tiré de
+  la graine, toujours une sortie), Tir (drones qui traversent), Rythme (trois colonnes, notes sur la
+  ligne), Détecteur de fuites (chiffres des fuites voisines, première case toujours sûre, clic droit,
+  F ou barre du haut pour marquer).
+- **Borne multi-jeux** (`grid.choice`, deux jeux ou plus) : la fenêtre montre d'abord la liste des
+  jeux, « Autres jeux » y revient ; un jeu gagné réussit la borne.
+- Complexe : une seule borne (une borne coûte environ trois objets à dessiner, l'accueil est à 94 %
+  du budget « PC modeste ») ; elle est multi-jeux avec les 15 jeux, et ZIA félicite la première
+  victoire.
+
+Ordre du plus simple au plus dur : Cibles, Paires, Interrupteurs, Molettes, Taquin, Labyrinthe,
+Séquence, Tuyaux, Tir, Rythme, Détecteur, Esquive, Raquettes, Serpent, Briques.
+
+## 5. MJ-4 : améliorations
+
+- **Records** : meilleur temps du joueur par jeu, niveau, vies et score, gardé dans le navigateur
+  (`agi-r.mini-records`), affiché au départ (« Record : 42,0 s ») et à la victoire.
+- **Aperçu dans la fiche** : chaque jeu montre son plateau un instant après le départ (les jeux de
+  grille comme avant), aux couleurs de la fenêtre.
+- **Pause** (MJ-5) : P met un jeu d'arcade en pause (et quitter le plateau aussi) ; un clic ou P reprend.
+- **Records des grilles** : moins de coups pour une grille donnée, affiché pendant la partie.
+- **Plus facile** (MJ-6) : après deux échecs de suite, un jeu d'arcade propose « Plus facile » (un
+  niveau de moins tant que la fenêtre est ouverte) ; l'auteur peut l'interdire (`grid.strict`).

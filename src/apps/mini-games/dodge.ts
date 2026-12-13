@@ -3,16 +3,16 @@
  * Holding until the countdown ends wins; three hits lose (a second of grace after each).
  */
 import { random } from '../../content/grid-games';
-import { arcade, clear, type ArcadeGame, type ArcadeState } from './arcade';
+import { arcade, arcadePreview, clear, type ArcadeGame, type ArcadeState } from './arcade';
 
 interface Debris { x: number; y: number; w: number; h: number; speed: number }
-export interface DodgeState extends ArcadeState { level: number; x: number; time: number; duration: number; hits: number; grace: number; wait: number; debris: Debris[]; next: () => number }
+export interface DodgeState extends ArcadeState { level: number; x: number; time: number; duration: number; hits: number; lives: number; grace: number; wait: number; debris: Debris[]; next: () => number }
 
 const W = 480, H = 360, PLAYER = 34, FLOOR = H - 28;
 
 export const dodgeGame: ArcadeGame<DodgeState> = {
   width: W, height: H,
-  init: (level, seed) => ({ phase: 'ready', level, x: W / 2, time: 0, duration: 20 + 5 * level, hits: 0, grace: 0, wait: 0.5, debris: [], next: random(seed) }),
+  init: (level, seed, tune) => ({ phase: 'ready', level, x: W / 2, time: 0, duration: tune?.goal ?? 20 + 5 * level, hits: 0, lives: tune?.lives ?? 3, grace: 0, wait: 0.5, debris: [], next: random(seed) }),
   step(state, input, seconds) {
     state.time += seconds;
     state.grace -= seconds;
@@ -37,7 +37,7 @@ export const dodgeGame: ArcadeGame<DodgeState> = {
         state.debris.splice(state.debris.indexOf(hit), 1);
       }
     }
-    if (state.hits >= 3) state.phase = 'lost';
+    if (state.hits >= state.lives) state.phase = 'lost';
     else if (state.time >= state.duration) state.phase = 'won';
   },
   draw(g, state, palette) {
@@ -55,7 +55,8 @@ export const dodgeGame: ArcadeGame<DodgeState> = {
     g.textAlign = 'right';
     g.fillText(`${Math.max(0, Math.ceil(state.duration - state.time))} s`, W - 10, 22);
   },
-  status: state => `Tenir : ${Math.max(0, Math.ceil(state.duration - state.time))} s · Chocs : ${state.hits} / 3`,
+  status: state => `Tenir : ${Math.max(0, Math.ceil(state.duration - state.time))} s · Chocs : ${state.hits} / ${state.lives}`,
 };
 
 export const mount = arcade('dodge', dodgeGame);
+export const preview = arcadePreview(dodgeGame);
