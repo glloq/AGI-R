@@ -1,7 +1,7 @@
 import type { KitAssetId } from '../../content/asset-kit';
 import { mix, rgb, type Axis, type Mesher, type RGB, type Vec3 } from './mesher';
 import { OPEN_UNDERSIDE, STAIR_RISER } from '../../runtime/terrain';
-import { consoleScreenRect, terminalScreenLayout } from './console-layout';
+import { arcadeScreenLayout, consoleScreenRect, terminalScreenLayout } from './console-layout';
 import {
   black, darkSteel, fitted, glass, hazard, shades, skin, steel, white, wood,
   type Builder,
@@ -438,6 +438,43 @@ const terminal: Builder = ({ body, light }, { size: [w, h, d], color }) => {
   light.quad(corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1), c.light, axes[2]);
 };
 
+
+/**
+ * MJ-12 (docs/86 § 11): a small arcade cabinet, low poly. The colour of the entity (that of the
+ * game chosen, set by the sheet) paints the sides, the marquee and the buttons; the rest is dark.
+ * Front +Z: plinth, lower body with coin door, sloped control panel with a stick knob and two buttons,
+ * screen leaning back in the upper body, lit marquee on top.
+ */
+const arcadeCabinet: Builder = ({ body, light }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  const y0 = -h / 2;
+  // Plinth and lower body.
+  body.box([0, y0 + 0.03 * h, 0], [w, 0.06 * h, d], darkSteel);
+  body.box([0, y0 + 0.3 * h, -0.05 * d], [0.86 * w, 0.48 * h, 0.9 * d], c.dark);
+  body.box([0, y0 + 0.3 * h, 0.4 * d], [0.8 * w, 0.44 * h, 0.01 * d], black);
+  for (const s of [-1, 1]) body.box([s * 0.465 * w, y0 + 0.5 * h, 0], [0.07 * w, 0.88 * h, d], c.base);
+  body.box([0, y0 + 0.26 * h, 0.4 * d + skin], [0.3 * w, 0.14 * h, 0.02 * d], c.dark);
+  // Control panel: a slab leaning forward, a stick and two buttons.
+  const lean = -0.35;
+  const panelAxes: [Vec3, Vec3, Vec3] = [[1, 0, 0], [0, Math.cos(lean), -Math.sin(lean)], [0, Math.sin(lean), Math.cos(lean)]];
+  // Panel parts are sized by the smaller of height and depth: any box keeps them inside.
+  const m = Math.min(h, d);
+  const panel: Vec3 = [0, y0 + 0.56 * h, 0.24 * d];
+  body.orientedBox(panel, panelAxes, [0.43 * w, 0.03 * m, 0.17 * d], c.dark);
+  const top = (x: number, z: number, lift: number): Vec3 => [panel[0] + x, panel[1] + panelAxes[1][1] * lift + panelAxes[2][1] * z, panel[2] + panelAxes[1][2] * lift + panelAxes[2][2] * z];
+  const knob = Math.min(0.07 * w, 0.06 * d);
+  light.box(top(-0.18 * w, 0, 0.07 * m), [knob, 0.06 * m, knob], c.light);
+  for (const x of [0.08, 0.2]) light.box(top(x * w, 0, 0.04 * m), [knob, 0.03 * m, knob], c.light);
+  // Upper body around the screen, the screen glass, the marquee.
+  body.box([0, y0 + 0.74 * h, -0.12 * d], [0.86 * w, 0.36 * h, 0.66 * d], c.dark);
+  const { axes, half, center } = arcadeScreenLayout([w, h, d]);
+  body.orientedBox(center, axes, [half[0] * 1.08, half[1] * 1.1, half[2]], darkSteel);
+  const corner = (a: number, b: number): Vec3 => [0, 1, 2].map(k =>
+    center[k]! + axes[0][k]! * a * 0.9 * half[0] + axes[1][k]! * b * 0.86 * half[1] + axes[2][k]! * (half[2] + skin)) as Vec3;
+  light.quad(corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1), rgb(color, 0.45), axes[2]);
+  body.box([0, y0 + 0.95 * h, -0.02 * d], [0.86 * w, 0.1 * h, 0.8 * d], c.base);
+  light.box([0, y0 + 0.95 * h, 0.38 * d + skin], [0.8 * w, 0.07 * h, 0.02 * d], c.light);
+};
 
 /**
  * AGI-R console (concept « Terminal v2 »): olive chassis under a wide-toothed gear crown, cream
@@ -1143,7 +1180,7 @@ export const kitBuilders: Record<KitAssetId, Builder> = {
   block, 'switch-panel': switchPanel, 'push-button': pushButton, 'logic-unit': logicUnit,
   'signal-lamp': signalLamp, 'blast-door': blastDoor, shutter, crank, lever, gear, mirror, projector, 'slide-projector': slideProjector,
   receiver, 'filter-frame': filterFrame, module: moduleCartridge, socket, 'floor-plate': floorPlate,
-  'cargo-crate': cargoCrate, terminal, 'ai-console': aiConsole, floppy, 'exit-hatch': exitHatch, beacon, barrel, pillar,
+  'cargo-crate': cargoCrate, terminal, 'arcade-cabinet': arcadeCabinet, 'ai-console': aiConsole, floppy, 'exit-hatch': exitHatch, beacon, barrel, pillar,
   'pipe-vertical': pipe(1), 'pipe-horizontal': ({ body, light }, spec) =>
     pipe(spec.size[0] >= spec.size[2] ? 0 : 2)({ body, light }, spec),
   shelf, workbench, locker, 'server-rack': serverRack, vent, 'cable-reel': cableReel,

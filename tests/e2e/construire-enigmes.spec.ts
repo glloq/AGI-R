@@ -45,20 +45,23 @@ test('énigmes : la récompense se choisit dans la fiche, la réussite se note d
   // The mini-games have their own family since lot MJ-1 (docs/86).
   await left.getByRole('button', { name: 'Mini-jeux', exact: true }).click();
   const side = left.locator('[data-equipment-side]');
-  await side.locator('[data-equipment-model="prefab:puzzle-lights"]').click();
-  const screen = side.locator('[data-equipment-item]').filter({ hasText: 'Interrupteurs 3 × 3' });
+  // MJ-12: one arcade cabinet; its game is chosen by icon in the sheet.
+  await side.locator('[data-equipment-model="prefab:arcade-cabinet"]').click();
+  await side.locator('[data-equipment-item]').filter({ hasText: 'Raquettes moyen' }).click();
+  await page.locator('[data-grid-settings] [data-grid-game="lights"]').click();
+  const screen = side.locator('[data-equipment-item]').filter({ hasText: 'Interrupteurs 4 × 4' });
   await expect(screen).not.toContainText('Ne donne son signal à rien');
   await screen.click();
   // The card's light is its reward already.
   const reward = page.locator('[data-puzzle-reward]');
-  await expect(reward.locator('option:checked')).toHaveText('Allumer « Voyant du tableau »');
+  await expect(reward.locator('option:checked')).toHaveText('Allumer « Voyant de la borne »');
   await page.locator('[data-puzzle-success]').check();
-  await expect(page.locator('[data-edit-message]')).toContainText('État « Réussi : Écran du mini-jeu » ajouté à la Logique');
+  await expect(page.locator('[data-edit-message]')).toContainText('État « Réussi : Borne d’arcade » ajouté à la Logique');
   await reward.selectOption({ label: 'Rien encore' });
   await expect(page.locator('[data-edit-message]')).toContainText('Récompense retirée');
   // No wire left: its only tie is the reaction that notes the success.
-  await expect(side.locator('[data-equipment-item]').filter({ hasText: 'Interrupteurs 3 × 3' })).toContainText('Relié : 1 réaction');
+  await expect(side.locator('[data-equipment-item]').filter({ hasText: 'Interrupteurs 4 × 4' })).toContainText('Relié : 1 réaction');
   await expect(page.locator('[data-puzzle-success]')).toBeChecked();
   await page.locator('[data-puzzle-success]').uncheck();
-  await expect(side.locator('[data-equipment-item]').filter({ hasText: 'Interrupteurs 3 × 3' })).toContainText('Ne donne son signal à rien encore');
+  await expect(side.locator('[data-equipment-item]').filter({ hasText: 'Interrupteurs 4 × 4' })).toContainText('Ne donne son signal à rien encore');
 });

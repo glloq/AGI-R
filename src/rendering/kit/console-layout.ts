@@ -4,4 +4,4 @@
  * whatever the console size. The geometry lives in content (terminal-screen.ts): the robot's
  * approach and the terminal camera read it too.
  */
-export { consoleScreenRect, terminalScreenLayout } from '../../content/terminal-screen';
+export { arcadeScreenLayout, consoleScreenRect, terminalScreenLayout } from '../../content/terminal-screen';

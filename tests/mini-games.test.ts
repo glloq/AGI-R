@@ -19,7 +19,9 @@ import { crossingGame } from '../src/apps/mini-games/crossing';
 import { tunnelGame, sliceAt } from '../src/apps/mini-games/tunnel';
 import { stepBeep } from '../src/apps/mini-games/beeps';
 import { MINI_GAME_IDS, MINI_GAMES, inkOn, sizeWords, windowOf } from '../src/content/mini-games';
-import { arcadePrefabs } from '../src/content/puzzles';
+import { quarterAt, SEQUENCE_NOTES } from '../src/apps/mini-games/sequence';
+import { screenFace } from '../src/content/terminal-screen';
+import { CABINET_COLORS } from '../src/content/mini-games';
 import { prefabLibrary as prefabs } from '../src/content/prefabs';
 import { EQUIPMENT, equipmentOf } from '../src/content/equipment';
 
@@ -125,21 +127,26 @@ describe('mini-jeux d’arcade (MJ-2)', () => {
 });
 
 describe('fenêtre et catalogue des mini-jeux (MJ-1)', () => {
-  it('chaque jeu a sa fiche, sa carte « Mini-jeux » et son prefab', () => {
+  it('chaque jeu a sa fiche et sa couleur de borne ; « Mini-jeux » n’a qu’une carte : la borne (MJ-12)', () => {
     expect(MINI_GAME_IDS).toHaveLength(18);
     for (const id of MINI_GAME_IDS) {
       expect(MINI_GAMES[id].label).toBeTruthy();
-      expect(EQUIPMENT.minigame.models.map(model => model.value)).toContain(`prefab:puzzle-${id}`);
-      expect(prefabs[`puzzle-${id}`]).toBeDefined();
+      expect(CABINET_COLORS[id]).toMatch(/^#[0-9a-f]{6}$/);
     }
-    expect(Object.keys(arcadePrefabs)).toHaveLength(15);
+    expect(EQUIPMENT.minigame.models.map(model => model.value)).toEqual(['prefab:arcade-cabinet']);
+    const cabinet = prefabs['arcade-cabinet']!.entities[0]!;
+    expect(cabinet).toMatchObject({ model: 'arcade-cabinet', color: CABINET_COLORS.paddle, mechanism: { type: 'terminal', grid: { game: 'paddle' } } });
+    // The robot looks at the cabinet's own screen, in its upper body, facing +Z.
+    const face = screenFace(cabinet);
+    expect(face.center[1]).toBeGreaterThan(cabinet.position[1]);
+    expect(face.normal[2]).toBeGreaterThan(0.9);
     expect(sizeWords('pipes', 4)).toBe('4 × 4');
     expect(sizeWords('paddle', 6)).toBe('Expert');
   });
 
   it('un écran de mini-jeu est rangé dans « Mini-jeux », pas dans « Énigmes »', () => {
-    const room = { entities: [...prefabs['puzzle-paddle']!.entities] };
-    expect(equipmentOf(room, 'minigame').map(item => item.id)).toEqual(['screen']);
+    const room = { entities: [...prefabs['arcade-cabinet']!.entities] };
+    expect(equipmentOf(room, 'minigame').map(item => item.id)).toEqual(['cabinet']);
     expect(equipmentOf(room, 'minigame')[0]!.detail).toBe('Raquettes moyen');
     expect(equipmentOf(room, 'puzzle')).toEqual([]);
   });
@@ -318,5 +325,20 @@ describe('mini-jeux MJ-8', () => {
     const lost = play(tunnelGame.init(0, 8));
     run(tunnelGame, lost, NO_INPUT, 60);
     expect(lost.phase).toBe('lost');
+  });
+});
+
+describe('Séquence en disque (MJ-12)', () => {
+  it('quatre quarts dans l’ordre de lecture, une note chacun ; le moyeu et l’extérieur ne jouent rien', () => {
+    expect([quarterAt(140, 90), quarterAt(340, 90), quarterAt(140, 270), quarterAt(340, 270)]).toEqual([0, 1, 2, 3]);
+    expect(quarterAt(240, 180)).toBe(-1);
+    expect(quarterAt(5, 5)).toBe(-1);
+    expect(new Set(SEQUENCE_NOTES).size).toBe(4);
+    const state = play(sequenceGame.init(0, 3));
+    while (state.showing) run(sequenceGame, state, NO_INPUT, 0.05);
+    const at = [[140, 90], [340, 90], [140, 270], [340, 270]][state.code[0]!]!;
+    sequenceGame.step(state, input({ taps: [{ x: at[0]!, y: at[1]! }] }), 0.01);
+    expect(sequenceGame.voice!(state)).toBe(SEQUENCE_NOTES[state.code[0]!]);
+    expect(state.errors).toBe(0);
   });
 });

@@ -30,6 +30,19 @@ export function terminalScreenLayout([w, h, d]: Vec3) {
   return { tilt, axes, half, center, glass: { width: 2 * 0.86 * half[0], height: 2 * 0.8 * half[1] } };
 }
 
+/**
+ * MJ-12 (docs/86 § 11): the arcade cabinet's screen, set in the upper body and leaning back a
+ * little above the control panel. Shared by the kit builder and the robot's approach.
+ */
+export function arcadeScreenLayout([w, h, d]: Vec3) {
+  const tilt = 0.22;
+  type Mutable = [number, number, number];
+  const axes: [Mutable, Mutable, Mutable] = [[1, 0, 0], [0, Math.cos(tilt), -Math.sin(tilt)], [0, Math.sin(tilt), Math.cos(tilt)]];
+  const half: Mutable = [0.36 * w, 0.13 * h, 0.03 * d];
+  const center: Mutable = [0, -h / 2 + 0.72 * h, 0.12 * d];
+  return { tilt, axes, half, center, glass: { width: 2 * 0.9 * half[0], height: 2 * 0.86 * half[1] } };
+}
+
 /** A screen in the room: its centre, its outward normal, its right and up axes, its size (m). */
 export interface ScreenFace {
   readonly center: Vec3;
@@ -54,6 +67,9 @@ export function screenFace(entity: Pick<Entity, 'position' | 'size' | 'yaw' | 'a
   if (entity.mechanism?.type === 'ai-console') {
     const rect = consoleScreenRect([w, h, d]);
     local = { center: rect.center, normal: [0, 0, 1], up: [0, 1, 0], width: rect.width, height: rect.height };
+  } else if (entity.model === 'arcade-cabinet') {
+    const layout = arcadeScreenLayout([w, h, d]);
+    local = { center: add(layout.center, layout.axes[2], layout.half[2]), normal: layout.axes[2], up: layout.axes[1], width: layout.glass.width, height: layout.glass.height };
   } else if (entity.mechanism?.type === 'terminal') {
     const layout = terminalScreenLayout([w, h, d]);
     local = { center: add(layout.center, layout.axes[2], layout.half[2]), normal: layout.axes[2], up: layout.axes[1], width: layout.glass.width, height: layout.glass.height };

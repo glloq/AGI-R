@@ -1,6 +1,7 @@
 import { clueUpdates } from '../content/puzzles';
-import { MINI_GAME_IDS, MINI_GAMES, inkOn, sizeWords, windowOf, WINDOW_DEFAULTS, WINDOW_FRAMES, WINDOW_FRAME_WORDS, WINDOW_SIZES, WINDOW_SIZE_WORDS } from '../content/mini-games';
+import { CABINET_COLORS, MINI_GAME_IDS, MINI_GAMES, inkOn, sizeWords, windowOf, WINDOW_DEFAULTS, WINDOW_FRAMES, WINDOW_FRAME_WORDS, WINDOW_SIZES, WINDOW_SIZE_WORDS } from '../content/mini-games';
 import { MINI_GAME_THEMES, themeOf } from './mini-game-themes';
+import { miniGameIcon } from './mini-game-icons';
 import { MINI_GAME_RULES } from '../content/mini-game-rules';
 import { notesSuccess, rewardable, rewardsOf, rewardTargets, successMemory, withReward, withSuccessNote } from '../content/puzzle-rewards';
 import { consoleFaces, faceIds, type FaceId } from '../content/console-faces';
@@ -638,19 +639,27 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       withMechanism<typeof mechanism>(entity, { grid: next });
     };
     const about = MINI_GAMES[grid.game], rules = MINI_GAME_RULES[grid.game];
-    const groups = [...new Set(MINI_GAME_IDS.map(id => MINI_GAMES[id].group))];
-    const game = el('select', {}, ...groups.map(group => {
-      const optgroup = document.createElement('optgroup');
-      optgroup.label = group;
-      optgroup.append(...MINI_GAME_IDS.filter(id => MINI_GAMES[id].group === group).map(id => {
-        const option = el('option', { value: id }, MINI_GAMES[id].label);
-        option.selected = id === grid.game;
-        return option;
-      }));
-      return optgroup;
-    }));
+    // MJ-12 (greg): each game is chosen by its icon; its name shows on hover.
+    const game = el('div', { className: 'mini-game-picker' });
+    game.setAttribute('role', 'group');
+    game.setAttribute('aria-label', 'Jeu');
     game.dataset.gridKind = '';
-    game.onchange = () => setGrid({ game: game.value as Grid['game'] });
+    game.innerHTML = MINI_GAME_IDS.map(id => `<button type="button" data-grid-game="${id}" title="${MINI_GAMES[id].label} (${MINI_GAMES[id].group.toLowerCase()})" aria-pressed="${id === grid.game}">${miniGameIcon(id)}</button>`).join('');
+    const choose = (chosen: Grid['game']) => {
+      for (const button of game.querySelectorAll<HTMLElement>('[data-grid-game]')) button.setAttribute('aria-pressed', String(button.dataset.gridGame === chosen));
+      const before = stored().game;
+      setGrid({ game: chosen });
+      // MJ-12: the arcade cabinet takes the colour of its game; a title left as the old game's
+      // follows the new one.
+      update(entity.id, item => {
+        const terminal = item.mechanism as typeof mechanism;
+        const prompt = terminal.prompt === MINI_GAMES[before].prompt ? MINI_GAMES[chosen].prompt : terminal.prompt;
+        return { ...item, ...(item.model === 'arcade-cabinet' ? { color: CABINET_COLORS[chosen] } : {}), mechanism: { ...terminal, prompt } } as Entity;
+      });
+      // The rules, levels, lives and preview depend on the game: the sheet is drawn again.
+      void render(true).then(() => container.querySelector<HTMLElement>(`[data-grid-game="${chosen}"]`)?.focus());
+    };
+    for (const button of game.querySelectorAll<HTMLButtonElement>('[data-grid-game]')) button.onclick = () => choose(button.dataset.gridGame as Grid['game']);
     const size = el('select', {}, ...[3, 4, 5, 6].map(n => {
       const option = el('option', { value: String(n) }, sizeWords(grid.game, n));
       option.selected = n === grid.size;
@@ -710,7 +719,9 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
           if (box.checked) chosen.add(id); else chosen.delete(id);
           setGrid({ choice: chosen.size >= 2 ? MINI_GAME_IDS.filter(game => chosen.has(game)) : undefined });
         };
-        return el('label', { className: 'settings-check' }, box, MINI_GAMES[id].label);
+        const icon = el('span', { className: 'mini-game-choice-icon' });
+        icon.innerHTML = miniGameIcon(id, 20);
+        return el('label', { className: 'mini-game-choice-item', title: MINI_GAMES[id].label }, box, icon);
       }));
     choices.open = chosen.size > 0;
     const trial = el('button', { type: 'button' }, 'Essayer dans sa fenêtre');
