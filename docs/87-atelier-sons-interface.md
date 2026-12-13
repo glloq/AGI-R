@@ -1,8 +1,7 @@
 # Atelier Sons : chemin pour l'interface (lots SO-U)
 
 Date : 2026-12-12. Demande de greg du même jour. Base : `claude/so-v5-moteur-son` (PR #155, lot SO-V5).
-Ce document n'a pas de numéro : le numéro de doc et le préfixe de lot **SO-U** sont provisoires, à
-confirmer par le coordinateur (docs/80 R8). Le guide de l'auteur reste `docs/75-atelier-sons.md`.
+Numéro de doc 87 et préfixe de lot **SO-U** confirmés par le coordinateur le 2026-12-13 (docs/80 R8). Le guide de l'auteur reste `docs/75-atelier-sons.md`.
 
 ## 1. État de départ (mesuré sur Complexe, 1366 × 768)
 
