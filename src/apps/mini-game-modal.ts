@@ -7,11 +7,13 @@
  */
 import { MINI_GAMES, inkOn, windowOf, type MiniGameId } from '../content/mini-games';
 import type { MiniGameSettings } from '../runtime/affordance';
+import { wonBefore } from './mini-games/records';
 import { paletteOf, type MiniGame, type MountMiniGame } from './mini-games/stage';
 // Loaded with the window: nothing in the game's first CSS.
 import './mini-game-window.css';
 
-const GAMES: Record<MiniGameId, () => Promise<{ mount: MountMiniGame }>> = {
+type Preview = (canvas: HTMLCanvasElement, settings: MiniGameSettings, palette: ReturnType<typeof paletteOf>) => void;
+const GAMES: Record<MiniGameId, () => Promise<{ mount: MountMiniGame; preview: Preview }>> = {
   pipes: () => import('./grid-game-panel'),
   sliding: () => import('./grid-game-panel'),
   lights: () => import('./grid-game-panel'),
@@ -22,6 +24,14 @@ const GAMES: Record<MiniGameId, () => Promise<{ mount: MountMiniGame }>> = {
   paddle: () => import('./mini-games/paddle'),
   snake: () => import('./mini-games/snake'),
   bricks: () => import('./mini-games/bricks'),
+  wheels: () => import('./mini-games/wheels'),
+  maze: () => import('./mini-games/maze'),
+  shooter: () => import('./mini-games/shooter'),
+  rhythm: () => import('./mini-games/rhythm'),
+  detector: () => import('./mini-games/detector'),
+  crates: () => import('./mini-games/crates'),
+  crossing: () => import('./mini-games/crossing'),
+  tunnel: () => import('./mini-games/tunnel'),
 };
 
 export interface MiniGameWindowOptions {
@@ -90,6 +100,13 @@ export function openMiniGameWindow(options: MiniGameWindowOptions): MiniGameWind
   const status = document.createElement('p');
   status.className = 'grid-game-status mg-status';
   status.setAttribute('role', 'status');
+  // MJ-3: a multi-game borne shows its games first; « Autres jeux » comes back to them.
+  const others = button('Autres jeux');
+  others.dataset.miniMenu = '';
+  others.hidden = !settings.choice;
+  const easier = button('Plus facile');
+  easier.dataset.miniEasier = '';
+  easier.hidden = true;
   const restart = button('Recommencer');
   restart.dataset.gridRestart = '';
   const close = button('Fermer');
@@ -99,8 +116,8 @@ export function openMiniGameWindow(options: MiniGameWindowOptions): MiniGameWind
     const note = document.createElement('span');
     note.className = 'mg-trial';
     note.textContent = 'Essai : gagner ne change rien au niveau.';
-    footer.append(status, note, restart, close);
-  } else footer.append(status, restart, close);
+    footer.append(status, note, others, easier, restart, close);
+  } else footer.append(status, others, easier, restart, close);
   dialog.append(header, stage, footer);
 
   let solved = options.solved;
@@ -125,11 +142,15 @@ export function openMiniGameWindow(options: MiniGameWindowOptions): MiniGameWind
 
   (options.host ?? document.body).append(dialog);
   dialog.showModal();
-  void GAMES[settings.game]().then(({ mount }) => {
+  const play = (chosen: MiniGameId) => void GAMES[chosen]().then(({ mount }) => {
     if (done) return;
+    game?.dispose();
+    easier.hidden = true;
+    others.disabled = false;
+    restart.hidden = false;
     game = mount({
-      id: options.id,
-      settings,
+      id: `${options.id}:${chosen}`,
+      settings: { ...settings, game: chosen },
       palette: paletteOf(settings.window),
       solved: options.solved,
       win: () => {
@@ -140,9 +161,52 @@ export function openMiniGameWindow(options: MiniGameWindowOptions): MiniGameWind
         return solved;
       },
       status: text => { status.textContent = text; },
+      easier: action => {
+        easier.hidden = !action;
+        easier.onclick = action ? () => { action(); game?.focus(); } : null;
+      },
     });
     stage.replaceChildren(game.element);
     game.focus();
   });
-  return { dialog, focus: () => (game ? game.focus() : cross.focus()), close: finish };
+  const menu = () => {
+    game?.dispose();
+    easier.hidden = true;
+    game = undefined;
+    others.disabled = true;
+    restart.hidden = true;
+    status.textContent = solved ? 'Borne déjà réussie : rejouer pour le plaisir.' : 'Choisir un jeu.';
+    const list = document.createElement('div');
+    list.className = 'mg-menu';
+    list.setAttribute('role', 'list');
+    for (const id of settings.choice!) {
+      const entry = button(MINI_GAMES[id].label);
+      entry.dataset.miniChoice = id;
+      entry.setAttribute('role', 'listitem');
+      const group = document.createElement('small');
+      group.textContent = MINI_GAMES[id].group;
+      entry.append(group);
+      // MJ-9: the games this player already won (a record kept by this browser, any screen).
+      if (wonBefore(`${id}:`)) {
+        const won = document.createElement('small');
+        won.className = 'mg-won';
+        won.textContent = '✓ réussi';
+        entry.dataset.miniWon = '';
+        entry.append(won);
+      }
+      entry.onclick = () => play(id);
+      list.append(entry);
+    }
+    stage.replaceChildren(list);
+    list.querySelector('button')?.focus();
+  };
+  others.onclick = menu;
+  if (settings.choice) menu(); else play(settings.game);
+  return { dialog, focus: () => (game ? game.focus() : (stage.querySelector('button') ?? cross).focus()), close: finish };
+}
+
+/** MJ-4: draws a game as it looks a moment after it starts (the Studio sheet's preview). */
+export async function previewMiniGame(canvas: HTMLCanvasElement, settings: MiniGameSettings) {
+  const { preview } = await GAMES[settings.game]();
+  preview(canvas, settings, paletteOf(settings.window));
 }

@@ -55,7 +55,7 @@ test('mini-jeu tuyaux : la grille s’ouvre avec E, garde son état, réussie el
     await click(cell);
   }
   await expect(board).toHaveAttribute('data-grid-solved', 'true');
-  await expect(panel.locator('.grid-game-status')).toHaveText('Réussi : l’eau passe.');
+  await expect(panel.locator('.grid-game-status')).toHaveText(/^Réussi : l’eau passe\. En \d+ coups/);
 });
 
 /** The focus room, its terminal given a mini-game, the robot in front of it and the panel open. */
@@ -95,7 +95,7 @@ test('mini-jeu interrupteurs : chaque clic bascule aussi les voisins, tout allum
     .find(set => lightsSolved(set.reduce((grid, cell) => gridPress('lights', grid, cell), start)))!;
   for (const cell of presses) await click(cell);
   await expect(board).toHaveAttribute('data-grid-solved', 'true');
-  await expect(panel.locator('.grid-game-status')).toHaveText('Réussi : tout est allumé.');
+  await expect(panel.locator('.grid-game-status')).toHaveText(/^Réussi : tout est allumé\. En \d+ coups/);
 });
 
 test('mini-jeu taquin : seule une tuile voisine de la case vide glisse, au clic ou au clavier', async ({ page }) => {

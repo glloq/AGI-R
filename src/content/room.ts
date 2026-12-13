@@ -10,6 +10,7 @@ import { ziaRepliesSchema } from './zia';
 import { MINI_GAME_IDS, WINDOW_FRAMES, WINDOW_SIZES } from './mini-games';
 import { ziaKeywordsSchema } from './zia-keywords';
 import { statsSettingsSchema } from './play-stats';
+import { tuneSchema } from './tune';
 import { capabilityIds, capabilitySourcesSchema, capabilityStartSchema, IDLE_DELAY } from './level-settings';
 import { robotModesSchema } from './robot-modes';
 import { engineSettingsSchema } from './engine-settings';
@@ -123,6 +124,15 @@ const mechanisms = z.discriminatedUnion('type', [
       size: int(3, 6),
       seed: int(0, 999999),
       reset: z.optional(z.literal(true)),
+      /** MJ-3 (docs/86, greg answer 563): the world keeps running during the game (paused otherwise). */
+      live: z.optional(z.literal(true)),
+      /** MJ-3 (answer 566): lives (misses, errors, balls…) and the score to reach, instead of the level's. */
+      lives: z.optional(int(1, 9)),
+      goal: z.optional(int(1, 99)),
+      /** MJ-3 (docs/86): a multi-game borne: the player chooses among these games (any one won solves it). */
+      choice: z.optional(list(z.enum(MINI_GAME_IDS), 2, MINI_GAME_IDS.length)),
+      /** MJ-6: never offer « Plus facile » after two losses (an arcade game offers it otherwise). */
+      strict: z.optional(z.literal(true)),
       /** MJ-1 (docs/86): the 2D window the game opens in (type, size, colours); defaults when absent. */
       window: z.optional(z.strictObject({
         frame: z.optional(z.enum(WINDOW_FRAMES)),
@@ -306,12 +316,14 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('printer'), sheet: id, seconds: z._default(num(0.5, 30), 3) }),
   /**
    * Speaker or intercom (v30, docs/engine/30): when its input turns on, or when R-01 presses E on it,
-   * it speaks `message` (a subtitle, kept in the notebook) and plays `tones`, a tune of digits 0–9
+   * it speaks `message` (a subtitle, kept in the notebook) and plays `tones`, a tune of digits 0–9 (32 at most since SO-M5)
    * (one note each, also written in the subtitle), for `seconds` at least. Output: speaking.
    */
   z.strictObject({
-    type: z.literal('speaker'), message: text(1, 240), tones: z._default(z.string().check(z.regex(/^[0-9]{0,12}$/)), ''),
+    type: z.literal('speaker'), message: text(1, 240), tones: z._default(z.string().check(z.regex(/^[0-9]{0,32}$/)), ''),
     seconds: z._default(num(1, 30), 4),
+    /** How the tune sounds (SO-M1): instrument, scale, key, tempo, note lengths, accompaniment, echo. */
+    tune: z.optional(tuneSchema),
   }),
   /**
    * `hold`: on once the input has stayed on for `seconds`. v31 (docs/43) — `pulse`: on for

@@ -146,9 +146,9 @@ test('Sons : sources en arbre par étage et par pièce, nœud « Robot », ongle
   // Storey, room, source: the rooms of the floor plan, each with its count.
   await expect(tree.getByRole('heading')).toHaveText(['Rez-de-chaussée', 'Étage de ZIA']);
   const hall = tree.locator('details').filter({ has: page.locator('summary', { hasText: 'Accueil' }) });
-  await expect(hall.locator('summary small')).toHaveText('8');
+  await expect(hall.locator('summary small')).toHaveText('9');
   await expect(hall.getByRole('button')).toHaveText(['Trappe 1 · conduit conduit-sombre', 'Bouton de la salle rouge', 'Bouton de la pièce sombre',
-    'Jingle d’accueil', 'Caméra de l’accueil', 'Écran Taquin', 'Écran Interrupteurs', 'Écran Tuyaux']);
+    'Jingle d’accueil', 'Caméra de l’accueil', 'Écran Taquin', 'Écran Interrupteurs', 'Écran Tuyaux', 'Borne d’arcade']);
   await expect(tree.locator('details').filter({ has: page.locator('summary', { hasText: 'Entre deux pièces' }) }).getByRole('button')).toHaveCount(2);
   // A folded room stays folded; a search opens what it finds; choosing a source on the plan opens its room.
   await hall.locator('summary').click();
@@ -206,7 +206,7 @@ test('Sons : types de points en couleurs sur le plan, filtres cumulables, « Son
   const stroke = (selector: string) => dock.locator(selector).first().evaluate(node => getComputedStyle(node).stroke);
 
   // Four types, each with its count: the filters are the legend, all shown at first, on one row with the tools.
-  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*18$/, /^Continu\s*1$/, /^ZIA\s*1$/, /^Ambiance\s*1$/]);
+  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*19$/, /^Continu\s*1$/, /^ZIA\s*1$/, /^Ambiance\s*1$/]);
   expect(await pressed()).toEqual(['true', 'true', 'true', 'true']);
   expect((await dock.locator('.sound-bar').boundingBox())!.height).toBeLessThan(50);
   // One colour and one icon per type, on the plan as in the tree.
@@ -238,7 +238,7 @@ test('Sons : types de points en couleurs sur le plan, filtres cumulables, « Son
   await expect(cadence).toHaveValue('10');
   await cadence.fill('');
   await cadence.press('Tab');
-  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*18$/, /^Continu\s*0$/, /^ZIA\s*1$/, /^Ambiance\s*2$/]);
+  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*19$/, /^Continu\s*0$/, /^ZIA\s*1$/, /^Ambiance\s*2$/]);
   await expect(tree).toHaveText('Aucune source correspondante.');
   await type('Ambiance').click();
   await expect(tree.getByRole('button')).toHaveText(['Jingle d’accueil', 'Ventilation de l’étage']);
@@ -610,4 +610,101 @@ test('Sons : une modification ne refait que ce qu’elle change — zones, plan 
   await page.mouse.up();
   await expect.poll(() => count('data-plan-paints')).toBeGreaterThan(paints);
   expect(await count('data-zone-passes')).toBe(after);
+});
+
+test('Sons : le compositeur de mélodie, modèles, clavier, durées et instrument (SO-M2)', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./studio/?page=studio&scene=complexe&atelier=sons');
+  const dock = page.getByRole('region', { name: 'Sons' });
+  await expect(dock).toBeVisible({ timeout: 25_000 });
+  await dock.locator('.sound-pins button[aria-label="Jingle d’accueil"]').click();
+  const right = page.locator('[data-panel="right"] .sound-right');
+  const composer = right.locator('[data-tune-composer]');
+  await expect(composer).toBeVisible();
+  // Complexe's jingle: the « Carillon d’accueil », four notes, the last one two beats long.
+  const notes = composer.locator('[data-tune-note]');
+  await expect(notes).toHaveCount(4);
+  await expect(notes.last()).toContainText('2');
+  await expect(composer.getByLabel('Instrument')).toHaveValue('carillon');
+
+  await composer.getByLabel('Modèle').selectOption({ label: 'Victoire' });
+  await expect(notes).toHaveCount(5);
+  await expect(composer.getByLabel('Chiffres (code des claviers)')).toHaveValue('02457');
+  await expect(composer.getByLabel('Instrument')).toHaveValue('marimba');
+  await expect(right.getByRole('status').filter({ hasText: 'Préécoute · Mélodie' })).toBeVisible();
+
+  // A key of the keyboard plays its note and adds it, one beat long; a click on a note lengthens it.
+  await composer.locator('[data-tune-key="9"]').click();
+  await expect(notes).toHaveCount(6);
+  await expect(composer.getByLabel('Chiffres (code des claviers)')).toHaveValue('024579');
+  await expect(notes.first()).toContainText('½');
+  await notes.first().click();
+  await expect(notes.first()).toContainText('1');
+  await expect(notes.first()).not.toContainText('½');
+  await composer.getByRole('button', { name: '⌫' }).click();
+  await expect(notes).toHaveCount(5);
+
+  await composer.getByLabel('Instrument').selectOption('flute');
+  await composer.getByLabel('Gamme').selectOption('pentatonique');
+  await expect(composer.locator('[data-tune-key="5"] small')).toHaveText('do');
+  await expect(composer.getByLabel('Instrument')).toHaveValue('flute');
+  await expect(composer.getByLabel('Gamme')).toHaveValue('pentatonique');
+});
+
+test('Sons : silences dans la mélodie et notes tapées au clavier de l’ordinateur (SO-M4)', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./studio/?page=studio&scene=complexe&atelier=sons');
+  const dock = page.getByRole('region', { name: 'Sons' });
+  await expect(dock).toBeVisible({ timeout: 25_000 });
+  await dock.locator('.sound-pins button[aria-label="Jingle d’accueil"]').click();
+  const composer = page.locator('[data-panel="right"] [data-tune-composer]');
+  const notes = composer.locator('[data-tune-note]');
+  const digits = composer.getByLabel('Chiffres (code des claviers)');
+  await expect(notes).toHaveCount(4);
+  // The focus on the composer, digits typed on the keyboard play and add their notes.
+  await composer.locator('[data-tune-key="0"]').focus();
+  await page.keyboard.press('2');
+  await page.keyboard.press('5');
+  await expect(digits).toHaveValue('424725');
+  await page.keyboard.press('Backspace');
+  await expect(digits).toHaveValue('42472');
+  // A silence after the last note, then a note after it: the silence stays between them.
+  await composer.getByRole('button', { name: '𝄽', exact: true }).click();
+  await expect(composer.locator('[data-tune-rest="4"]')).toContainText('½');
+  await composer.locator('[data-tune-key="7"]').click();
+  await expect(digits).toHaveValue('424727');
+  await expect(composer.locator('[data-tune-rest]')).toHaveCount(1);
+  // A click on the silence lengthens it, after two beats it goes away.
+  const rest = composer.locator('[data-tune-rest="4"]');
+  await rest.click();
+  await expect(rest).toContainText('1');
+  await rest.click();
+  await expect(rest).toContainText('2');
+  await rest.click();
+  await expect(composer.locator('[data-tune-rest]')).toHaveCount(0);
+});
+
+test('Sons : une musique d’ambiance de 24 notes, rangée sur plusieurs lignes (SO-M5)', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./studio/?page=studio&scene=complexe&atelier=sons');
+  const dock = page.getByRole('region', { name: 'Sons' });
+  await expect(dock).toBeVisible({ timeout: 25_000 });
+  await dock.locator('.sound-pins button[aria-label="Jingle d’accueil"]').click();
+  const composer = page.locator('[data-panel="right"] [data-tune-composer]');
+  await composer.getByLabel('Modèle').selectOption({ label: 'Boîte à musique (ambiance)' });
+  const notes = composer.locator('[data-tune-note]');
+  await expect(notes).toHaveCount(24);
+  await expect(composer.getByLabel('Chiffres (code des claviers)')).toHaveValue('245754201242101245787545');
+  // Every note stays readable inside the panel: the row wraps instead of squeezing them.
+  const row = await composer.locator('.tune-notes').boundingBox();
+  const first = await notes.first().boundingBox();
+  const last = await notes.last().boundingBox();
+  expect(first!.width).toBeGreaterThanOrEqual(26);
+  expect(last!.y).toBeGreaterThan(first!.y);
+  expect(last!.x + last!.width).toBeLessThanOrEqual(row!.x + row!.width + 1);
+  // Up to 32 notes: the keyboard stops there.
+  await composer.locator('[data-tune-key="0"]').focus();
+  for (let k = 0; k < 9; k++) await page.keyboard.press('3');
+  await expect(notes).toHaveCount(32);
+  await expect(composer.locator('[data-tune-key="0"]')).toBeDisabled();
 });

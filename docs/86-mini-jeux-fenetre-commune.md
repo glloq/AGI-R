@@ -53,8 +53,63 @@ testé sans navigateur) du dessin.
   « Fenêtre du jeu » (type, taille, fond, cadre, couleur du jeu) et **Essayer dans sa fenêtre**.
 - Réussi, l'écran donne sa réponse : récompense et état de la Logique comme avant (E-8).
 
-## 4. Suites possibles
+## 4. MJ-3 (réponses de greg 563 à 566 : « oui pour tout »)
 
-- MJ-3 : d'autres jeux (détecteur de fuites, tir sur cibles mobiles, labyrinthe, rythme), score
-  minimal réglable, nombre de vies réglable.
-- MJ-4 : mettre le monde en pause pendant la partie (batterie), choix de l'auteur.
+- **Pause** : le monde attend pendant la partie (simulation, batterie, ZIA, mécanismes) ; l'auteur
+  coche « Le monde continue pendant la partie » (`grid.live`) pour l'inverse.
+- **Vies et score** réglables quand le jeu en a (`grid.lives` 1 à 9, `grid.goal` 1 à 99 ; vide =
+  selon le niveau) : Cibles, Séquence, Esquive, Raquettes (score), Serpent (score), Briques (balles),
+  Molettes (essais), Tir, Rythme, Détecteur (fuites touchées permises).
+- **Cinq jeux** : Molettes (code à molettes, flèches ↑ ↓ après chaque essai), Labyrinthe (tiré de
+  la graine, toujours une sortie), Tir (drones qui traversent), Rythme (trois colonnes, notes sur la
+  ligne), Détecteur de fuites (chiffres des fuites voisines, première case toujours sûre, clic droit,
+  F ou barre du haut pour marquer).
+- **Borne multi-jeux** (`grid.choice`, deux jeux ou plus) : la fenêtre montre d'abord la liste des
+  jeux, « Autres jeux » y revient ; un jeu gagné réussit la borne.
+- Complexe : une seule borne (une borne coûte environ trois objets à dessiner, l'accueil est à 94 %
+  du budget « PC modeste ») ; elle est multi-jeux avec les 15 jeux, et ZIA félicite la première
+  victoire.
+
+Ordre du plus simple au plus dur : Cibles, Paires, Interrupteurs, Molettes, Taquin, Labyrinthe,
+Séquence, Tuyaux, Tir, Rythme, Détecteur, Esquive, Raquettes, Serpent, Briques.
+
+## 5. MJ-4 : améliorations
+
+- **Records** : meilleur temps du joueur par jeu, niveau, vies et score, gardé dans le navigateur
+  (`agi-r.mini-records`), affiché au départ (« Record : 42,0 s ») et à la victoire.
+- **Aperçu dans la fiche** : chaque jeu montre son plateau un instant après le départ (les jeux de
+  grille comme avant), aux couleurs de la fenêtre.
+- **Pause** (MJ-5) : P met un jeu d'arcade en pause (et quitter le plateau aussi) ; un clic ou P reprend.
+- **Records des grilles** : moins de coups pour une grille donnée, affiché pendant la partie.
+- **Plus facile** (MJ-6) : après deux échecs de suite, un jeu d'arcade propose « Plus facile » (un
+  niveau de moins tant que la fenêtre est ouverte) ; l'auteur peut l'interdire (`grid.strict`).
+
+## 6. MJ-7 : sons des mini-jeux
+
+- Quelques notes d'oscillateur, sans fichier à charger (`apps/mini-games/beeps.ts`, chargé avec le
+  premier jeu) : un geste (coup de grille, pas du labyrinthe, molette, rebond de balle), un point, un
+  choc ou une vie perdue, une partie perdue, une partie gagnée.
+- Chaque jeu d'arcade donne ses compteurs (`tally` : points, chocs, gestes) ; la boucle compare avant
+  et après chaque pas. Rien de propre à un jeu dans la boucle.
+- Suivent le réglage « Sons » du joueur (`agi-r-sound`) ; un seul contexte audio pour tous les jeux,
+  créé au premier son (toujours après un clic ou une touche). Hors de `src/audio` : les sons du
+  monde ne changent pas.
+
+## 7. MJ-8 : trois jeux de plus (18 en tout)
+
+- **Caisses** (Logique) : pousser chaque caisse sur un repère, jamais la tirer ; U annule un coup.
+  Plateaux dessinés à la main, deux par niveau, retournés en miroir selon la graine ; un test les
+  résout tous (recherche en largeur) : 1 à 36 coups.
+- **Traversée** (Réflexes) : traverser une halle de rails, une case par appui ; un chariot renvoie
+  en bas. Vies = chocs permis, score = traversées (2 par défaut).
+- **Tunnel** (Arcade) : la sonde tombe seule, clic, Espace ou ↑ la fait remonter ; tenir jusqu'à la
+  fin du compte à rebours. Réglé pour qu'un pilote qui vise le centre gagne presque toujours, même
+  en Expert.
+- Ordre : Cibles, Paires, Interrupteurs, Molettes, Taquin, Labyrinthe, Séquence, Tuyaux, Caisses,
+  Tir, Traversée, Rythme, Détecteur, Esquive, Tunnel, Raquettes, Serpent, Briques. La borne de
+  Complexe propose les 18.
+
+## 8. MJ-9 : jeux déjà réussis
+
+- Dans la liste d'une borne multi-jeux, un jeu que le joueur a déjà gagné (un record gardé par ce
+  navigateur, sur n'importe quel écran) porte « ✓ réussi ».

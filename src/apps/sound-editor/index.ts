@@ -13,6 +13,7 @@ import { ambienceReaction, cuesOf, soundKindOf, soundKinds, soundTuned, usageOf,
 import { roomOwners, sourceGroups } from './source-tree';
 import { groundReach, storeyReach } from './storey-reach';
 import { synthControls } from './synth-controls';
+import { tuneComposer } from './tune-composer';
 import { MAX_SOUND_REACH, MAX_SOUND_VARY, MIN_SOUND_REACH } from '../../content/sound-cues';
 import { CUES, isVariant, resolveCue, type Cue, type CueAssignment, type SoundKey, type VariantId } from '../../audio/cues';
 import { SoundPlayer, type CueSettings } from '../../audio/sound-player';
@@ -1112,10 +1113,18 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
             if (message.value.trim()) update({ ...active, mechanism: { ...mechanism, message: message.value } });
             else message.value = mechanism.message;
           };
-          const tones = keyed(el('input', { value: mechanism.tones, pattern: '[0-9]{0,12}', maxLength: 12, inputMode: 'numeric' }), 'tones');
-          tones.onchange = () => {
-            if (tones.reportValidity()) update({ ...active, mechanism: { ...mechanism, tones: tones.value } });
-          };
+          const composer = tuneComposer({ tones: mechanism.tones, tune: mechanism.tune },
+            next => {
+              const changed = { ...mechanism, tones: next.tones, tune: next.tune };
+              if (!next.tune) delete changed.tune;
+              update({ ...active, mechanism: changed });
+            },
+            (notes, tune, immediate) => {
+              if (player.tune(notes, gainFromListener(active) * level.valueAsNumber / 100, muffledAtListener(active), tune, immediate ? 0.02 : undefined)) {
+                stop.disabled = false;
+                status.textContent = 'Préécoute · Mélodie';
+              }
+            }, keyed);
           const height = keyed(el('input', { type: 'number', step: '0.1', min: '-100', max: '100', value: String(active.position[1]) }), 'height');
           height.onchange = () => {
             if (height.checkValidity() && Number.isFinite(height.valueAsNumber)) {
@@ -1129,7 +1138,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
             inspector.append(field('Son seul, sans sous-titre ni carnet', decor));
           }
           if (!active.soundDecor) inspector.append(field('Annonce', message));
-          inspector.append(field('Mélodie (0–9)', tones), field('Altitude (m)', height));
+          inspector.append(el('h4', {}, 'Mélodie'), composer, field('Altitude (m)', height));
           if (active.soundPurpose !== 'ambience') {
             inspector.append(announcementAddress(room, active, candidate => editor.commit(candidate, active.id)));
           } else {
@@ -1139,7 +1148,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
             inspector.append(glyphButton('Écouter la mélodie', 'sound', () => {
               const cue = resolveCue('chime', active.soundCues?.chime);
               if (cue) listen(cue, undefined, active);
-              if (player.tune(mechanism.tones, gainFromListener(active) * level.valueAsNumber / 100, muffledAtListener(active))) {
+              if (player.tune(mechanism.tones, gainFromListener(active) * level.valueAsNumber / 100, muffledAtListener(active), mechanism.tune)) {
                 stop.disabled = false;
                 status.textContent = 'Préécoute · Mélodie';
               }

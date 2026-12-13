@@ -77,8 +77,6 @@ export function makeMesh(positions: readonly number[], polygons: readonly (reado
   return { positions: [...positions], faces, nextFace: faces.length };
 }
 
-export const emptyMesh = (): EditableMesh => ({ positions: [], faces: [], nextFace: 0 });
-
 /**
  * Newell normal of a face, not normalised: its length is twice the polygon's area. Robust for
  * non-planar quads and concave polygons.
@@ -127,13 +125,6 @@ export function edgeFaces(mesh: Pick<EditableMesh, 'faces'>) {
     }
   });
   return edges;
-}
-
-/** Faces around each vertex (indices in `faces`). */
-export function vertexFaces(mesh: EditableMesh) {
-  const around: number[][] = Array.from({ length: vertexCount(mesh) }, () => []);
-  mesh.faces.forEach((face, index) => { for (const v of face.verts) around[v]!.push(index); });
-  return around;
 }
 
 export function bounds(mesh: Pick<EditableMesh, 'positions'>): { min: Vec3; max: Vec3 } | undefined {

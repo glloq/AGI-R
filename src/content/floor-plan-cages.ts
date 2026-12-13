@@ -1,4 +1,4 @@
-import { intersection, subtractAll, type Rect } from './plan-rects';
+import { subtractAll, type Rect } from './plan-rects';
 import type { Entity, FloorPlan } from './room';
 
 /*
@@ -234,11 +234,4 @@ export function cageEntities(stairs: Pick<Stairs, 'id' | 'x' | 'z' | 'direction'
     size: [shape.inside.width, round(rise + 0.5), shape.inside.depth],
   } as Entity);
   return entities;
-}
-
-/** Whether a slab entity lies over a stairwell (to be cut round its inside). */
-export function overCage(entity: Pick<Entity, 'position' | 'size'>, inside: Rect) {
-  const [x, , z] = entity.position;
-  const [w, , d] = entity.size;
-  return intersection({ x: x - w / 2, z: z - d / 2, width: w, depth: d }, inside) !== undefined;
 }

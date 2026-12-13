@@ -1,6 +1,5 @@
 import { clueUpdates } from '../content/puzzles';
 import { MINI_GAME_IDS, MINI_GAMES, sizeWords, windowOf, WINDOW_DEFAULTS, WINDOW_FRAMES, WINDOW_FRAME_WORDS, WINDOW_SIZES, WINDOW_SIZE_WORDS } from '../content/mini-games';
-import type { GridGameId } from '../content/grid-games';
 import { MINI_GAME_RULES } from '../content/mini-game-rules';
 import { notesSuccess, rewardable, rewardsOf, rewardTargets, successMemory, withReward, withSuccessNote } from '../content/puzzle-rewards';
 import { consoleFaces, faceIds, type FaceId } from '../content/console-faces';
@@ -625,6 +624,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const setGrid = (patch: Partial<Grid>) => {
       const next = { ...grid, ...patch };
       if (next.reset !== true) delete (next as { reset?: true }).reset;
+      if (next.live !== true) delete (next as { live?: true }).live;
+      for (const key of ['lives', 'goal', 'choice', 'strict'] as const) if (next[key] === undefined) delete next[key];
       if (next.window) {
         const window = Object.fromEntries(Object.entries(next.window).filter(([, value]) => value !== undefined));
         if (Object.keys(window).length) next.window = window; else delete (next as { window?: unknown }).window;
@@ -658,6 +659,24 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const reset = el('input', { type: 'checkbox', checked: grid.reset === true });
     reset.dataset.gridReset = '';
     reset.onchange = () => setGrid({ reset: reset.checked ? true : undefined });
+    // MJ-3 (greg answers 563, 566): the world waits during the game unless kept running; lives and
+    // score to reach, when the game has them (empty = the level's).
+    const strict = el('input', { type: 'checkbox', checked: grid.strict !== true });
+    strict.dataset.gridStrict = '';
+    strict.onchange = () => setGrid({ strict: strict.checked ? undefined : true });
+    const live = el('input', { type: 'checkbox', checked: grid.live === true });
+    live.dataset.gridLive = '';
+    live.onchange = () => setGrid({ live: live.checked ? true : undefined });
+    const tuned = (key: 'lives' | 'goal', label: string | undefined, max: number) => {
+      if (!label) return [];
+      const input = el('input', { type: 'number', min: '1', max: String(max), step: '1', placeholder: 'Selon le niveau', value: grid[key] === undefined ? '' : String(grid[key]) });
+      input.dataset.gridTune = key;
+      input.onchange = () => {
+        const value = Math.round(Number(input.value));
+        setGrid({ [key]: input.value === '' || !Number.isFinite(value) ? undefined : Math.min(max, Math.max(1, value)) });
+      };
+      return [field(label, input)];
+    };
     // The window (MJ-1): type, size, colours.
     const look = windowOf(grid.window);
     const choice = <T extends string>(values: readonly T[], words: Record<T, string>, current: T, key: 'frame' | 'size') => {
@@ -676,6 +695,19 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       input.onchange = () => setGrid({ window: { ...grid.window, [key]: input.value === WINDOW_DEFAULTS[key] ? undefined : input.value } });
       return input;
     };
+    // MJ-3: a multi-game borne: the player chooses among the games ticked here (two or more).
+    const chosen = new Set(grid.choice ?? []);
+    const choices = el('details', { className: 'mini-game-choice' }, el('summary', {}, chosen.size ? `Borne multi-jeux : ${chosen.size} jeux` : 'Borne multi-jeux (le joueur choisit son jeu)'),
+      ...MINI_GAME_IDS.map(id => {
+        const box = el('input', { type: 'checkbox', checked: chosen.has(id) });
+        box.dataset.gridChoice = id;
+        box.onchange = () => {
+          if (box.checked) chosen.add(id); else chosen.delete(id);
+          setGrid({ choice: chosen.size >= 2 ? MINI_GAME_IDS.filter(game => chosen.has(game)) : undefined });
+        };
+        return el('label', { className: 'settings-check' }, box, MINI_GAMES[id].label);
+      }));
+    choices.open = chosen.size > 0;
     const trial = el('button', { type: 'button' }, 'Essayer dans sa fenêtre');
     trial.dataset.miniTrial = '';
     trial.onclick = () => {
@@ -687,20 +719,21 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const section = el('section', { className: 'grid-game-settings' }, el('h3', {}, 'Mini-jeu'), rule,
       field('Jeu', game), field('Titre affiché', title), field(about.kind === 'grid' ? 'Taille' : 'Niveau', size), draw,
       el('label', { className: 'settings-check' }, reset, 'Repartir de zéro à chaque ouverture'),
+      ...tuned('lives', about.lives, 9), ...tuned('goal', about.goal, 99),
+      el('label', { className: 'settings-check' }, live, 'Le monde continue pendant la partie (batterie, ZIA, mécanismes)'),
+      ...(about.kind === 'arcade' ? [el('label', { className: 'settings-check' }, strict, 'Proposer « Plus facile » après deux échecs')] : []),
+      choices,
       el('h4', {}, 'Fenêtre du jeu'),
       field('Type', choice(WINDOW_FRAMES, WINDOW_FRAME_WORDS, look.frame, 'frame')),
       field('Taille de la fenêtre', choice(WINDOW_SIZES, WINDOW_SIZE_WORDS, look.size, 'size')),
       field('Fond', colour('background')), field('Cadre', colour('frameColor')), field('Couleur du jeu', colour('accent')),
       trial);
-    if (about.kind === 'grid') {
-      const preview = el('canvas', { className: 'grid-game-canvas grid-game-preview', width: 36 + grid.size * 56, height: 36 + grid.size * 56 });
-      preview.setAttribute('aria-label', 'Aperçu de la grille au départ');
-      void Promise.all([import('./grid-game-panel'), import('../content/grid-games'), import('./mini-games/stage')]).then(([{ drawGrid }, { gridPuzzle }, { paletteOf }]) => {
-        const id = grid.game as GridGameId;
-        drawGrid(preview, id, gridPuzzle(id, grid.size, grid.seed), -1, false, paletteOf(grid.window));
-      });
-      section.insertBefore(preview, section.querySelector('h4'));
-    }
+    // MJ-4: every game shows its board a moment after it starts.
+    const preview = el('canvas', { className: 'grid-game-canvas grid-game-preview', width: 240, height: 180 });
+    preview.setAttribute('aria-label', 'Aperçu du jeu au départ');
+    preview.dataset.miniPreview = grid.game;
+    void import('./mini-game-modal').then(({ previewMiniGame }) => previewMiniGame(preview, grid));
+    section.insertBefore(preview, section.querySelector('h4'));
     section.dataset.gridSettings = grid.game;
     return section;
   }

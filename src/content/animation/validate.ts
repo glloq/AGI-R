@@ -1,5 +1,5 @@
 import { behaviour as findBehaviour, validParam } from './behaviours';
-import { functionalOn, properties, validValue, type AnimationTarget } from './properties';
+import { properties, validValue, type AnimationTarget } from './properties';
 import { ANIMATION_LIMITS, type AnimationClip, type Animations, type AnimationTrack } from './schema';
 
 type Issue = (path: (string | number)[], message: string) => void;
@@ -252,22 +252,6 @@ export function animationConflicts(room: RoomLike): AnimationConflict[] {
     });
   }
   return conflicts;
-}
-
-/** Ids of the entities a clip animates on the simulation side (solid movers, lights switched). */
-export function functionalTargets(room: RoomLike): Set<string> {
-  const entities = new Map(room.entities.map(entity => [entity.id, entity]));
-  const found = new Set<string>();
-  for (const clip of room.animations?.clips ?? []) {
-    for (const track of clip.tracks) {
-      if (track.type !== 'keys' && track.type !== 'behaviour') continue;
-      for (const target of track.targets) {
-        const entity = entities.get(target);
-        if (entity && functionalOn(track.property, entity)) found.add(target);
-      }
-    }
-  }
-  return found;
 }
 
 const FOLLOWING = new Set(['light', 'articulated', 'decal', 'conveyor']);

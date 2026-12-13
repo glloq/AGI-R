@@ -179,3 +179,25 @@ ffmpeg -i musique.wav -ac 1 -c:a libopus -b:a 16k -application audio musique.web
 ```bash
 ffmpeg -i musique.wav -ac 1 -ar 22050 -c:a libmp3lame -b:a 32k musique.mp3
 ```
+
+## Mélodies plus agréables (lots SO-M, 2026-12-13)
+
+Demande de greg du 13 décembre : « finir la partie son pour permettre la création de mélodies plus
+agréables ». Première étape de la famille « partition » recommandée ci-dessus : tout reste synthétisé,
+sans fichier ni mémoire en plus.
+
+Avant : une mélodie était 12 chiffres au plus, une note de 0,4 s chacune, toujours le même bip en
+triangle sur la gamme majeure. Les chiffres restent la mélodie (les claviers à code les comparent et le
+sous-titre les écrit) ; un réglage facultatif `tune` du haut-parleur dit comment ils sonnent.
+
+| Lot | Ce qu'il apporte |
+|---|---|
+| SO-M1 | Moteur : 6 instruments (bip d'origine, doux, carillon, marimba, flûte, orgue ; 1 à 3 oscillateurs par note), 4 gammes (majeure, pentatonique, mineure, blues), tonalité (±12 demi-tons), tempo (40 à 240), durée de chaque note (½ à 4 temps), accompagnement (basse tenue ou tierces), écho (un délai par sortie, partagé). L'annonce dure le temps de la mélodie. |
+| SO-M2 | Atelier Sons : compositeur dans l'inspecteur du haut-parleur. Modèles prêts (Carillon d'accueil, Victoire, Mystère, Alerte douce, Berceuse, Bonjour robot), clavier des dix chiffres nommés dans leur gamme (un clic joue la note et l'ajoute), notes en ligne aussi larges que leur durée (un clic change la durée), ⌫, chiffres saisis au clavier, réglages. |
+| SO-M3 | Complexe : le jingle d'accueil devient le « Carillon d'accueil » (4247, carillon, 110 / min, dernière note longue, écho). |
+| SO-M4 | Silences : un silence (½ à 4 temps) après n'importe quelle note (`rests`), bouton 𝄽 et clic pour l'allonger ou le retirer. Le compositeur se joue aussi au clavier de l'ordinateur : un chiffre joue et ajoute sa note, Retour arrière retire la dernière. |
+| SO-M5 | Musique d'ambiance : 32 notes au plus au lieu de 12 (un code de clavier reste ce que l'auteur en fait). Les notes d'une longue mélodie sont programmées au fil de l'eau, 2,5 s à l'avance : quelle que soit sa longueur, seules les notes à venir tiennent des oscillateurs. Modèle « Boîte à musique (ambiance) », 24 notes. Les notes du compositeur passent à la ligne. |
+| SO-M6 | Vibrato de la flûte et de l'instrument « doux » : un seul oscillateur lent (5,5 Hz, ±12 cents) pour tout le lecteur, relié au désaccord de chaque note qui ondule et détaché à sa fin. |
+
+Sans réglage, une mélodie sonne exactement comme avant. Schéma : un champ optionnel, pas de montée de
+version. Pistes suivantes : lecture des ambiances en boucle.
