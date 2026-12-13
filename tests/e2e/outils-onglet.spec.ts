@@ -3,7 +3,7 @@
 // opens its tool's panel, « ← Tous les outils » comes back.
 import { expect, test } from '@playwright/test';
 
-test.use({ storageState: { cookies: [], origins: [{ origin: 'http://127.0.0.1:4173', localStorage: [{ name: 'agi-r-adaptive-resolution', value: 'off' }] }] } });
+test.use({ storageState: { cookies: [], origins: [{ origin: 'http://127.0.0.1:4173', localStorage: [{ name: 'agi-r-adaptive-resolution', value: 'off' }, { name: 'agi-r-lab-robot-boot', value: 'off' }] }] } });
 
 test('onglet Outils : ouvert au premier lancement, puis le dernier choisi ; tuile et retour', async ({ page }) => {
   await page.goto('./?page=studio&scene=noir&edit=1&atelier=construire');

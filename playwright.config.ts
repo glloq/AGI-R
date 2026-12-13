@@ -27,9 +27,11 @@ export default defineConfig({
     // on, the size of every image would depend on the runner. The suite draws at the resolution
     // of the profile (docs/03: never in the normal test); tests/e2e/adaptive-default.spec.ts and
     // the first-launch test of profile.spec.ts start from an empty storage instead.
+    // R-01's boot in the Lab (q. 613) is on for an author, off for the suite (tests/e2e/maps.spec.ts
+    // checks it with the Lab's own setting).
     // The left panel opens on « Outils » at the first launch (lot OU-1): the suite starts on the
     // catalogue, as before; tests/e2e/outils-onglet.spec.ts checks the first launch.
-    storageState: { cookies: [], origins: [{ origin: 'http://127.0.0.1:4173', localStorage: [{ name: 'agi-r-adaptive-resolution', value: 'off' }, { name: 'agi-r-studio-left-tab', value: 'catalog' }] }] },
+    storageState: { cookies: [], origins: [{ origin: 'http://127.0.0.1:4173', localStorage: [{ name: 'agi-r-adaptive-resolution', value: 'off' }, { name: 'agi-r-studio-left-tab', value: 'catalog' }, { name: 'agi-r-lab-robot-boot', value: 'off' }] }] },
     launchOptions: {
       executablePath: process.env.AGI_R_CHROMIUM || undefined,
       args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],

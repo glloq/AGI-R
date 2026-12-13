@@ -149,6 +149,26 @@ export function reducedAnimations(on?: boolean): boolean {
   return reduced;
 }
 
+const labBootKey = 'agi-r-lab-robot-boot';
+let labBoot: boolean | undefined;
+/**
+ * R-01's boot when the Lab tests a level (greg, q. 613): on by default, off in « Réglages du Lab »
+ * for quick tries. The game and the player page always play it.
+ */
+export function labRobotBoot(on?: boolean): boolean {
+  if (on !== undefined) {
+    labBoot = on;
+    try { localStorage.setItem(labBootKey, on ? 'on' : 'off'); } catch { /* this page only */ }
+    return on;
+  }
+  if (labBoot === undefined) {
+    let saved: string | null = null;
+    try { saved = localStorage.getItem(labBootKey); } catch { /* storage refused */ }
+    labBoot = saved !== 'off';
+  }
+  return labBoot;
+}
+
 /** The graphics profile choice of « Réglages »: the same three lines in the Player and the Lab. */
 export const profileField = `<label>Profil <select data-profile>
           <option value="normal">Normal · 20 FPS (même image que Qualité)</option>
