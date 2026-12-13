@@ -11,11 +11,23 @@ function commit() {
   }
 }
 
+/** Build stamp shown in the corner of the game and the Lab (src/loading/build-stamp.ts, docs/90). */
+function stamp() {
+  const git = (args: string) => execSync(`git ${args}`, { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+  let number: number | null = null;
+  try { if (git('rev-parse --is-shallow-repository') === 'false') number = Number(git('rev-list --count --first-parent HEAD')); } catch { /* no git */ }
+  let branch = process.env.GITHUB_HEAD_REF || process.env.GITHUB_REF_NAME || '';
+  if (!branch) try { branch = git('rev-parse --abbrev-ref HEAD'); } catch { /* no git */ }
+  const date = new Date().toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short' });
+  return { number, commit: commit(), branch, date };
+}
+
 export default defineConfig(({ command, isPreview }) => ({
   // A branch preview is published under /AGI-R/apercu/<branche>/ with its own storage (docs/90).
   base: process.env.AGI_R_BASE || (command === 'build' || isPreview ? '/AGI-R/' : '/'),
   define: {
     __AGI_R_COMMIT__: JSON.stringify(commit()),
+    __AGI_R_STAMP__: JSON.stringify(stamp()),
     __AGI_R_STORE_PREFIX__: JSON.stringify(process.env.AGI_R_STORE_PREFIX ?? ''),
   },
   // The WebP encoder finds its wasm next to its module (`new URL(…, import.meta.url)`): no pre-bundling.

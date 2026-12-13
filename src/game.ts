@@ -1,4 +1,5 @@
 import './loading/preview-storage';
+import './loading/build-stamp';
 import { bootConfig, mountNeuralBoot, type NeuralBoot, type NeuralBootConfig } from './loading/neural-boot';
 import type { FetchedFile } from './loading/game-package-fetch';
 

@@ -68,12 +68,33 @@ complète (10 runners chacune) les prenaient toutes, et le déploiement Pages de
 désormais 6 runners au plus (`max-parallel`), `main` 10 : le build, la publication et le déploiement
 trouvent un runner libre. Une suite complète de PR seule passe d'environ 25 à 40 min.
 
+CF-2d : mesuré ensuite, le petit job « publish » (créé en même temps que les tests navigateur) attendait
+encore 13 min derrière eux. La demande de publication part maintenant du job `checks`, qui tient
+déjà un runner, et le workflow Pages tient en un seul job (assembler, envoyer, déployer) : une seule
+attente de runner au lieu de trois.
+
+### CF-3 — Complexe en morceaux (réponse 721 de greg)
+
+`complexe.ts` (47 fusions) et `tests/maps.test.ts` (32) étaient écrits par presque chaque fil. La carte
+est maintenant assemblée depuis `src/content/maps/complexe/` : `commun.ts` (plan, constantes, aides,
+type `ComplexePart`) et `parties/` (`10-accueil`, `20-salle-rouge`, `30-piece-sombre`, `40-etage-zia`,
+`50-zia`, `60-mini-jeux`, `90-ambiance`), pris par `import.meta.glob` dans l'ordre de leur nom ;
+`complexe.ts` garde le départ, la batterie, les réglages, les objectifs et les statistiques. Les tests
+suivent : `tests/complexe.test.ts` (carte entière), `complexe-accueil`, `complexe-etage-zia`,
+`complexe-mini-jeux`, `complexe-sons`, aides dans `tests/complexe-kit.ts` ; `maps.test.ts` garde Noir.
+Carte identique vérifiée (mêmes objets, liens, réactions et tracés ; seul l'ordre des listes change).
+Un fil qui ajoute une nouveauté écrit sa propre partie et son propre test.
+
+### CF-7 — Le numéro de version dans le coin (greg, 2026-12-13 21 h)
+
+En bas à droite du jeu et du Lab, en tout petit : « AGI-R v<numéro> · <commit> » ; sur un aperçu,
+« Aperçu <branche> · v<numéro> · <commit> ». Le numéro compte les commits de la ligne de `main`
+(il monte à chaque fusion), écrit au build (`vite.config.ts`, `src/loading/build-stamp.ts`) : rien à
+télécharger, ~0,2 ko. greg peut dire quelle version il teste.
+
 ## 3. Pistes suivantes (non faites, à valider)
 
-- **CF-3 Complexe en morceaux** : `complexe.ts` (47 fusions touchées) découpée en un fichier par pièce ou
-  par nouveauté (`src/content/maps/complexe/*.ts`, assemblés par `import.meta.glob`) ; deux fils qui
-  ajoutent chacun leur démonstration n'écrivent plus le même fichier. Idem `tests/maps.test.ts` en un
-  fichier de test par partie jouée.
+
 - **CF-4 Scènes de test sans version** : les 27 scènes JSON de `tests/fixtures/scenes/` changent à
   chaque conversion du schéma (14 fois) ; les charger par la migration (version laissée à celle de leur
   écriture) supprime ces conflits.

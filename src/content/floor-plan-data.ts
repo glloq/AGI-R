@@ -77,7 +77,7 @@ export const ROOM_THEMES: Record<RoomTheme, { readonly label: string; readonly f
 /** Default size of each kind of opening (width, height in metres). */
 export const OPENING_DEFAULTS: Record<OpeningKind, { readonly label: string; readonly width: number; readonly height: number }> = {
   passage: { label: 'Passage', width: 0.9, height: 2.1 },
-  door: { label: 'Porte (monte)', width: 0.9, height: 2.1 },
+  door: { label: 'Porte', width: 0.9, height: 2.1 },
   sliding: { label: 'Porte coulissante', width: 1.2, height: 2.1 },
   arch: { label: 'Arche (sans linteau)', width: 2, height: 2.5 },
   crawl: { label: 'Passage bas (robot)', width: 0.6, height: 0.55 },
@@ -96,24 +96,54 @@ export type DoorLook = NonNullable<FloorPlan['doors'][number]['look']>;
  * (a door that rises or slides; a low passage), and whether they need the opening to lead nowhere
  * (a bricked doorway, a flap or a vent: they never open). The leaf still collides as its box.
  */
-export const DOOR_LOOK_SPECS: Record<DoorLook, { readonly label: string; readonly model: Entity['model'] & string; readonly kinds: readonly OpeningKind[]; readonly nowhere?: true }> = {
-  wood: { label: 'Bois à panneaux', model: 'wooden-door', kinds: ['door', 'sliding'] },
-  office: { label: 'Bureau', model: 'swing-door', kinds: ['door', 'sliding'] },
-  glass: { label: 'Vitrée', model: 'glass-door', kinds: ['door', 'sliding'] },
-  fire: { label: 'Coupe-feu', model: 'fire-door', kinds: ['door', 'sliding'] },
-  industrial: { label: 'Industrielle', model: 'blast-door', kinds: ['door', 'sliding'] },
-  bulkhead: { label: 'Étanche à volant', model: 'bulkhead-door', kinds: ['door', 'sliding'] },
-  airlock: { label: 'Sas', model: 'airlock-door', kinds: ['door', 'sliding'] },
-  rollup: { label: 'Rideau métallique', model: 'rollup-door', kinds: ['door', 'sliding'] },
-  bars: { label: 'Grille', model: 'cell-bars', kinds: ['door', 'sliding'] },
-  cold: { label: 'Chambre froide', model: 'cold-room-door', kinds: ['door', 'sliding'] },
-  barn: { label: 'Grange', model: 'barn-door', kinds: ['door', 'sliding'] },
-  elevator: { label: 'Ascenseur', model: 'elevator-doors', kinds: ['door', 'sliding'] },
+/** How a door opens (lot AC-1, docs/93): `DOOR_MOTIONS` of room.ts. */
+export type DoorMotion = NonNullable<PlanDoor['motion']>;
+/** Every motion, in the order of the picker (a plain panel allows them all). */
+export const ALL_DOOR_MOTIONS: readonly DoorMotion[] = ['up', 'down', 'slide', 'slide2', 'swing', 'swing2'];
+/** Names of the motions (tooltips of the picker, inspector). */
+export const DOOR_MOTION_LABELS: Record<DoorMotion, string> = {
+  up: 'Monte', down: 'Descend dans le sol', slide: 'Coulisse (1 vantail)', slide2: 'Coulisse (2 vantaux)',
+  swing: 'Battante (1 battant)', swing2: 'Battante (2 battants)',
+};
+
+export const DOOR_LOOK_SPECS: Record<DoorLook, { readonly label: string; readonly model: Entity['model'] & string; readonly kinds: readonly OpeningKind[]; readonly nowhere?: true;
+  /** Lot AC-1 (docs/93): the motions that fit the look, its default first (a barn door never rises). */
+  readonly motions?: readonly DoorMotion[] }> = {
+  wood: { label: 'Bois à panneaux', model: 'wooden-door', kinds: ['door', 'sliding'], motions: ['swing', 'swing2', 'slide'] },
+  office: { label: 'Bureau', model: 'swing-door', kinds: ['door', 'sliding'], motions: ['swing', 'swing2', 'slide'] },
+  glass: { label: 'Vitrée', model: 'glass-door', kinds: ['door', 'sliding'], motions: ['slide2', 'slide', 'swing', 'swing2'] },
+  fire: { label: 'Coupe-feu', model: 'fire-door', kinds: ['door', 'sliding'], motions: ['swing', 'swing2'] },
+  industrial: { label: 'Industrielle', model: 'blast-door', kinds: ['door', 'sliding'], motions: ['up', 'down', 'slide', 'slide2'] },
+  bulkhead: { label: 'Étanche à volant', model: 'bulkhead-door', kinds: ['door', 'sliding'], motions: ['swing'] },
+  airlock: { label: 'Sas', model: 'airlock-door', kinds: ['door', 'sliding'], motions: ['slide2', 'slide', 'up'] },
+  rollup: { label: 'Rideau métallique', model: 'rollup-door', kinds: ['door', 'sliding'], motions: ['up'] },
+  bars: { label: 'Grille', model: 'cell-bars', kinds: ['door', 'sliding'], motions: ['slide', 'up', 'down'] },
+  cold: { label: 'Chambre froide', model: 'cold-room-door', kinds: ['door', 'sliding'], motions: ['swing', 'slide'] },
+  barn: { label: 'Grange', model: 'barn-door', kinds: ['door', 'sliding'], motions: ['slide', 'slide2'] },
+  elevator: { label: 'Ascenseur', model: 'elevator-doors', kinds: ['door', 'sliding'], motions: ['slide2', 'slide'] },
   bricked: { label: 'Murée', model: 'bricked-doorway', kinds: ['door', 'sliding'], nowhere: true },
   flap: { label: 'Chatière', model: 'robot-flap', kinds: ['crawl'], nowhere: true },
   vent: { label: 'Grille d’aération', model: 'vent-cover', kinds: ['crawl'], nowhere: true },
   hatch: { label: 'Trappe basculante', model: 'tilt-hatch', kinds: ['crawl'], nowhere: true },
 };
+
+/** The motions a door may take with this look (every one for a plain panel). */
+export function doorMotionsFor(look: DoorLook | undefined): readonly DoorMotion[] {
+  const own = look ? DOOR_LOOK_SPECS[look].motions : undefined;
+  return own?.length ? own : ALL_DOOR_MOTIONS;
+}
+
+/**
+ * How a door opens (AC-1, question 740): its own motion when its look allows it; else, without one,
+ * the old way (a door rises, a sliding door slides) when the look allows it; else the look's default.
+ * `look` is the look it is built with (`doorLook`).
+ */
+export function doorMotion(door: { readonly kind: OpeningKind; readonly motion?: DoorMotion | undefined }, look: DoorLook | undefined): DoorMotion {
+  const allowed = doorMotionsFor(look);
+  if (door.motion && allowed.includes(door.motion)) return door.motion;
+  const before: DoorMotion = door.kind === 'sliding' ? 'slide' : 'up';
+  return !door.motion && allowed.includes(before) ? before : allowed[0]!;
+}
 
 /** Default look of a shut low passage: the robot flap. A door has none (a plain panel). */
 export const DEFAULT_CRAWL_LOOK: DoorLook = 'flap';
