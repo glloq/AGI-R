@@ -33,7 +33,28 @@ function fileOf(url, from) {
   return clean.startsWith('/') ? join(DIST, clean) : join(dirname(from), clean);
 }
 
-function measure(page) {
+/** Files reached from `files` through static imports; `lazy` collects the `import()` targets met. */
+function closure(files, lazy = new Set()) {
+  const reached = new Set();
+  const queue = [...files];
+  while (queue.length) {
+    const file = queue.shift();
+    if (reached.has(file) || !existsSync(file)) continue;
+    reached.add(file);
+    const code = readFileSync(file, 'utf8');
+    for (const match of code.matchAll(/(?:^|[;}\n])\s*import\s*(?:[\w*{}\s,$]+from\s*)?["'`]([^"'`]+\.js)["'`]/g)) queue.push(fileOf(match[1], file));
+    for (const match of code.matchAll(/import\(\s*["'`]([^"'`]+\.js)["'`]\s*\)/g)) lazy.add(fileOf(match[1], file));
+  }
+  return reached;
+}
+
+/**
+ * Lot NB (Neural Boot): the game's page draws its boot screen from a small entry, then imports the
+ * engine (`import('./game-runtime')`) at once. That engine is part of every start: the game's
+ * budget counts the entry and the static closure of the imports written in the entry itself
+ * (`startup`), never less than before; `initial` is what comes before the boot's first frame.
+ */
+function measure(page, { startup = false } = {}) {
   const html = readFileSync(join(DIST, page), 'utf8');
   const htmlPath = join(DIST, page);
   const entries = [...html.matchAll(/<script type="module"[^>]*src="([^"]+)"/g), ...html.matchAll(/<link rel="modulepreload"[^>]*href="([^"]+)"/g)]
@@ -54,12 +75,20 @@ function measure(page) {
   // chunks never reached statically.
   for (const file of [...lazy]) if (initial.has(file)) lazy.delete(file);
   const sum = files => [...files].reduce((total, file) => total + gz(file), 0);
+  const scripts = entries.filter(file => existsSync(file));
+  const first = new Set();
+  for (const file of scripts) for (const match of readFileSync(file, 'utf8').matchAll(/import\(\s*["'`]([^"'`]+\.js)["'`]\s*\)/g)) first.add(fileOf(match[1], file));
+  const started = startup ? closure([...initial, ...first], lazy) : initial;
+  // The styles of the engine come with it (listed by the preload helper of the entry).
+  if (startup) for (const file of scripts) for (const match of readFileSync(file, 'utf8').matchAll(/["'`]((?:\.\/)?assets\/[^"'`]+\.css)["'`]/g)) css.push(join(DIST, match[1].replace(/^\.\//, '')));
+  for (const file of started) lazy.delete(file);
   return {
     page,
-    js: kb(sum(initial)),
+    js: kb(sum(started)),
+    boot: kb(sum(initial)),
     css: kb(sum(css)),
     html: kb(gz(htmlPath)),
-    initialChunks: [...initial].map(file => ({ file: posix.basename(file), kb: kb(gz(file)) })).sort((a, b) => b.kb - a.kb),
+    initialChunks: [...started].map(file => ({ file: posix.basename(file), kb: kb(gz(file)) })).sort((a, b) => b.kb - a.kb),
     lazyChunks: lazy.size,
   };
 }
@@ -69,11 +98,12 @@ if (!existsSync(join(DIST, 'studio/index.html'))) {
   process.exit(1);
 }
 // The game at the root of the site, the Studio under studio/ (ADR 0101 DP10).
-const results = ['index.html', 'studio/index.html'].map(measure);
+const results = [measure('index.html', { startup: true }), measure('studio/index.html')];
 if (process.argv.includes('--json')) console.log(JSON.stringify(results, null, 2));
 else {
   for (const result of results) {
     console.log(`${result.page} : JavaScript initial ${result.js} ko gz (${result.initialChunks.length} fichiers), CSS ${result.css} ko gz, HTML ${result.html} ko gz ; ${result.lazyChunks} module(s) à la demande`);
+    if (result.boot !== result.js) console.log(`  dont avant la première image (écran de démarrage) : ${result.boot} ko gz ; le reste est importé aussitôt après`);
     for (const chunk of result.initialChunks.slice(0, 8)) console.log(`  ${String(chunk.kb).padStart(7)} ko  ${chunk.file}`);
   }
   console.log(`Budget du jeu : cible ${GAME_BUDGET.target} ko, limite ${GAME_BUDGET.ceiling} ko (docs/couts/README.md).`);
