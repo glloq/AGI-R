@@ -75,8 +75,8 @@ it('saut chargé : appui court = petit saut ; trois secondes = environ 45 cm ; u
   const { jumpPower, JUMP_CHARGE } = await import('../src/runtime/terrain');
   expect(jumpPower(0.1)).toBe(0);
   expect(jumpPower(JUMP_CHARGE.tap)).toBe(0);
-  expect(jumpPower(1.625)).toBeCloseTo(0.5, 2);
-  expect(jumpPower(3)).toBe(1);
+  expect(jumpPower(1.125)).toBeCloseTo(0.5, 2);
+  expect(jumpPower(2)).toBe(1);
   expect(jumpPower(10)).toBe(1);
   const peak = (world: World, power: number) => {
     expect(world.apply({ type: 'jump', power })).toBe(true);
