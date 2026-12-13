@@ -16,6 +16,8 @@ export interface EndTableInput {
   readonly previous?: PlayerHistory['records'] | undefined;
   /** Rooms of the level, for « 3 / 9 ». */
   readonly rooms?: number | undefined;
+  /** Lot Z-13: the time in each room, [name, seconds], shown under the time. */
+  readonly roomTimes?: readonly (readonly [string, number])[] | undefined;
 }
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string) => {
@@ -67,6 +69,14 @@ export function showEndTable(host: HTMLElement, input: EndTableInput, done: () =
     }
     row.append(el('th', '', spec.label), mine, el('td', '', spec.best ? statText(id, record) : '—'), el('td', '', id === 'tries' || id === 'time' ? '—' : statText(id, input.history?.totals[id])));
     body.append(row);
+    if (id === 'time') {
+      for (const [name, seconds] of input.roomTimes ?? []) {
+        const line = el('tr', 'end-table-sub');
+        line.dataset.endRoom = name;
+        line.append(el('th', '', `· ${name}`), el('td', 'end-table-value', statText('time', seconds)), el('td', '', '—'), el('td', '', '—'));
+        body.append(line);
+      }
+    }
   }
   table.append(body);
   panel.append(table);

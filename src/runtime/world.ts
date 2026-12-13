@@ -26,6 +26,8 @@ import type { ZiaNetwork } from '../content/zia';
 import type { HistoryReader, PlayerHistory } from '../content/player-history';
 import { recordedStats, type StatId } from '../content/play-stats';
 import { PlayStats } from './play-stats';
+import { SCORE_RANGE, scoreRows } from '../content/score-board';
+import { isZiaScreenModel } from '../content/zia-screens';
 import type { Terminals } from './terminals';
 import type { GameVariables } from './terminals-state';
 import { family } from './families';
@@ -852,6 +854,7 @@ export class World {
       capability: (op: CapabilityOp, id: CapabilityId) => this.changeCapability(op, id),
       zia: (step: Extract<Step, { do: 'zia' }>) => { this.zia.post(step, this.time, this.player); this.changes++; },
       ziaNetwork: (value: ZiaNetwork | 'rooms') => { this.zia.setNetwork(value); this.changes++; },
+      scores: (board: string | undefined) => this.showScores(board),
       ziaMood: () => this.zia.state.mood,
       ziaAffection: () => this.zia.affection, ziaHeard: (id: string) => this.zia.heard(id),
       history: () => this.history,
@@ -1357,6 +1360,7 @@ export class World {
     const message = this.zia.type(text, this.time, this.player, this.room.ziaKeywords, this.reactions?.reader);
     if (message === undefined) return false;
     this.stats.add('zia-answers');
+    if (this.zia.babbled) this.stats.add('zia-babble');
     if (message) {
       this.reactions?.post(message);
       this.events.emit({ kind: 'message', message, source: 'zia' });
@@ -3120,6 +3124,45 @@ export class World {
       battery: this.body.level, boosting: this.body.boosting, holding: this.gripper.held !== undefined,
       objectives: this.objectiveCheck?.proven.length ?? 0, room: this.zia.roomAt(this.player)?.id, ziaMessages: this.zia.state.seq,
     });
+    // Lot Z-13: a score board set to come on « à l'approche » lights when R-01 comes near.
+    for (const board of this.scoreBoards) {
+      if (board.screen?.scores?.when !== 'logic' && this.stats.board(board.id) === undefined && this.nearBoard(board)) this.showScores(board.id);
+    }
+  }
+
+  /** Lot Z-13: the score boards of the room (flat screens of the kit showing `scores`). */
+  private scoreBoardList?: readonly Entity[];
+  get scoreBoards(): readonly Entity[] {
+    return this.scoreBoardList ??= this.room.entities.filter(entity => entity.screen?.show === 'scores' && isZiaScreenModel(entity.model));
+  }
+
+  private nearBoard(board: Entity) {
+    const [x, y, z] = this.player;
+    return Math.abs(board.position[1] - y) < 2.5 && Math.hypot(board.position[0] - x, board.position[2] - z) <= SCORE_RANGE;
+  }
+
+  /** Lot Z-13: a score board (absent: every one) comes on; again, its random lines change. */
+  showScores(board?: string) {
+    for (const item of this.scoreBoards) {
+      if ((board === undefined || item.id === board) && this.stats.showBoard(item.id, this.time)) this.changes++;
+    }
+  }
+
+  private readonly scoreCache = new Map<string, [string, string][]>();
+  /**
+   * Lot Z-13: what a score board shows, undefined while it is dark. Read again while R-01 is near
+   * (the board follows the play); farther, its last rows stay.
+   */
+  scoreBoardRows(entity: Entity): readonly (readonly [string, string])[] | undefined {
+    const seed = this.stats.board(entity.id);
+    if (seed === undefined) return undefined;
+    const cached = this.scoreCache.get(entity.id);
+    if (cached && !this.nearBoard(entity)) return cached;
+    const names = Object.fromEntries((this.room.floorPlan?.rooms ?? []).map(room => [room.id, room.label]));
+    const rows = scoreRows(entity.screen?.scores, { values: this.stats.state.values, roomTimes: this.stats.state.roomTimes, roomNames: names, recorded: this.stats.recorded, seed });
+    if (cached && cached.length === rows.length && cached.every((row, index) => row[0] === rows[index]![0] && row[1] === rows[index]![1])) return cached;
+    this.scoreCache.set(entity.id, rows);
+    return rows;
   }
 
   /**

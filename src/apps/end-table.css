@@ -12,3 +12,5 @@
 .end-table-value { font-weight: 700; }
 .end-table-star { color: #ffd34d; }
 .end-table-go { display: block; margin-left: auto; padding: 8px 18px; border: 0; border-radius: 6px; background: #a6ff3a; color: #07140d; font-weight: 700; cursor: pointer; }
+.end-table-sub th, .end-table-sub td { color: #8fb59a; font-size: 13px; }
+.end-table-sub th:first-child { padding-left: 20px; }

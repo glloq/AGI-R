@@ -44,8 +44,8 @@ export function ziaScreenRect(model: ZiaScreenModel, size: Vec3): ZiaScreenRect 
   return { center: [rect.center[0], rect.center[1], rect.center[2] + 0.004], width: rect.width, height: rect.height };
 }
 
-/** Canvas of a ZIA screen: 96 pixels high, as wide as its format asks (64 to 256). */
-export function ziaCanvasSize(rect: Pick<ZiaScreenRect, 'width' | 'height'>): [number, number] {
-  const height = 96;
-  return [Math.max(64, Math.min(256, Math.round(height * rect.width / Math.max(0.01, rect.height) / 2) * 2)), height];
+/** Canvas of a ZIA screen: 96 pixels high, as wide as its format asks (64 to 256); `scale` 2 for a score board (Z-13). */
+export function ziaCanvasSize(rect: Pick<ZiaScreenRect, 'width' | 'height'>, scale = 1): [number, number] {
+  const height = 96 * scale;
+  return [Math.max(64 * scale, Math.min(256 * scale, Math.round(height * rect.width / Math.max(0.01, rect.height) / 2) * 2)), height];
 }

@@ -331,6 +331,8 @@ const simpleSteps = [
   }),
   /** Her network everywhere (0 to 3), or back to each room's own (`rooms`): a breakdown, a repair (Z-4). */
   step({ do: z.literal('zia-network'), value: z.union([int(0, 3), z.literal('rooms')]) }),
+  /** Lot Z-13: a score board comes on (again: its random lines change); `board` absent: every one. */
+  step({ do: z.literal('scores'), board: z.optional(id) }),
 ] as const;
 
 /** Lists inside lists, three levels at most (the schema is written out level by level). */
@@ -580,6 +582,7 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
           break;
         }
         case 'zia': if (step.say !== undefined && !ziaKnows(step.say, room.ziaReplies)) issue([...at, 'say'], 'ZIA ne connaît pas cette réplique type : elle a été retirée de la bibliothèque.'); break;
+        case 'scores': if (step.board !== undefined && !entities.has(step.board)) issue([...at, 'board'], 'Cette action allume un tableau des scores absent de la salle.'); break;
         case 'stop-reaction': if (step.reaction !== undefined && !(room.reactions ?? []).some(item => item.id === step.reaction)) issue(at, 'Cette action arrête une réaction qui n’existe pas.'); break;
         case 'animate': case 'behave': case 'stop-motion': case 'motion':
           if (!entities.has(step.entity)) issue([...at, 'entity'], 'Ce mouvement vise un objet absent de la salle.');

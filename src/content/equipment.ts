@@ -107,7 +107,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   // show a still image or a few images in turn; computers, consoles and projectors stay in the catalogue.
   machine: {
     name: 'Écrans',
-    help: 'Écrans plats : ZIA peut s’y afficher ; sinon une image fixe, une petite vidéo (images qui défilent) ou rien. Tout se règle dans l’inspecteur.',
+    help: 'Écrans plats : ZIA peut s’y afficher ; sinon une image fixe, une petite vidéo (images qui défilent), le tableau des scores de la partie ou rien. Tout se règle dans l’inspecteur.',
     types: [],
     assets: ['monitor', 'video-conference-screen', 'tv-stand', 'monitor-wall', 'patient-monitor', 'room-booking-panel'],
     background: '#06140a',
@@ -118,6 +118,8 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       { value: 'zia:tv-stand', label: 'Écran sur pied' },
       { value: 'zia:room-booking-panel', label: 'Petit écran mural' },
       { value: 'zia:monitor-wall', label: 'Mur d’écrans' },
+      // Lot Z-13: a large flat screen set as the score board of the play.
+      { value: 'scores:video-conference-screen', label: 'Tableau des scores' },
       { value: 'screen-text', label: 'Écran à texte' },
     ],
   },
@@ -278,7 +280,7 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
       ...(message ? { detail: message.length > 48 ? `${message.slice(0, 47)}…` : message } : {}),
       ...(kind ? { kind, pair: pair!, lonely: kind === 'item' ? !disk && !sockets.length : !wanted } : {}),
       ...(entity.zia || entity.screen ? { tags: [
-        ...(entity.screen ? [entity.screen.show === 'off' ? 'Éteint' : entity.screen.show === 'image' ? 'Image fixe' : `Vidéo : ${entity.screen.images?.length ?? 0} images`] : []),
+        ...(entity.screen ? [entity.screen.show === 'off' ? 'Éteint' : entity.screen.show === 'scores' ? 'Tableau des scores' : entity.screen.show === 'image' ? 'Image fixe' : `Vidéo : ${entity.screen.images?.length ?? 0} images`] : []),
         ...(entity.zia ? [`ZIA · ${ziaTintWords[entity.zia.tint as ZiaTint] ?? ''}`] : []),
       ] } : {}),
       ...(mechanism.type === 'decal' ? { tags: [mechanism.clue ? 'Indice' : '', mechanism.reveal === 'robot-lamp' ? 'Lampe de R-01' : mechanism.reveal === 'light' ? 'Éclairé seulement' : ''].filter(Boolean) } : {}),
