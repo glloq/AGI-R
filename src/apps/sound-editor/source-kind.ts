@@ -63,6 +63,8 @@ export function ambienceReaction(id: string, source: Entity, start: AmbienceStar
 export function soundKindOf(room: Room, entity: Entity): SoundKind {
   if (entity.mechanism?.type !== 'speaker') return 'interaction';
   if (entity.soundPurpose !== 'ambience') return 'zia';
+  // A sound point (SO-U6): its background noise never stops.
+  if (entity.soundLoop) return 'continuous';
   return ambienceRoute(room, entity.id)?.when[1]?.on === 'every' ? 'continuous' : 'ambience';
 }
 

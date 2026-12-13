@@ -135,6 +135,8 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   let kinds = new Map<string, SoundKind>();
   /** The speaker being put on the plan. */
   let placingKind: Exclude<SoundKind, 'interaction'> = 'zia';
+  /** The point being put is a sound point (SO-U6): an invisible source with a background noise. */
+  let placingNoise = false;
   /** The node « Robot » of the tree is open: the inspector shows the sounds of its actions. */
   let robot = false;
   const folded = new Set<string>();
@@ -709,9 +711,10 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   });
   robotNode.classList.add('sound-robot-node');
   // « Ajouter » : the points one can put on the plan, by their full names.
-  const addPoint = (label: string, kind: typeof placingKind, title: string) => {
+  const addPoint = (label: string, kind: typeof placingKind, title: string, noise = false) => {
     const control = glyphButton(label, soundKinds.find(part => part.id === kind)!.glyph, () => {
       placingKind = kind;
+      placingNoise = noise;
       robot = false;
       reveal(kind);
       draw();
@@ -725,6 +728,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     el('p', { className: 'sound-result-count' }, 'Choisissez un point, puis cliquez sur le plan pour le poser sur l’étage affiché.'),
     addPoint('Haut-parleur de ZIA (annonce)', 'zia', 'Un haut-parleur qui lit une annonce et sa mélodie, sur son entrée ou à l’interaction'),
     addPoint('Son continu (boucle)', 'continuous', 'Un son de décor répété dès le démarrage du niveau ; la cadence se règle ensuite dans ses réglages'),
+    addPoint('Point sonore (bruit de fond)', 'continuous', 'Un point invisible qui souffle ou ronronne sans arrêt (ventilation, machine, eau, vent, bourdon), entendu dans sa portée', true),
     addPoint('Haut-parleur d’ambiance', 'ambience', 'Un son de décor joué une fois : au démarrage, à l’entrée d’une zone ou sur commande'),
     glyphButton('Point d’écoute', 'robot', () => setPlacement(true, undefined, false, true)));
   map.append(canvas, triggerArea, zones, reachPreview, speakerZone, listenerPin, origins, pins, speakerPreview, reachReadout, speakerReadout, corner.element);
@@ -1042,7 +1046,8 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
         loop.onchange = () => {
           const kind = SOUND_LOOPS.find(item => item === loop.value);
           const changed = { ...active, soundLoop: kind ? { ...active.soundLoop, kind } : undefined };
-          if (!kind) delete changed.soundLoop;
+          // Without its noise, a sound point comes out of the wings: an ordinary visible speaker.
+          if (!kind) { delete changed.soundLoop; delete changed.backstage; }
           update(changed);
         };
         const tryLoop = keyed(glyphButton('Écouter 3 s', 'sound', () => {
@@ -1473,10 +1478,12 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     const entity = existing ?? createPiece(room, 'speaker', x, z);
     if (entity.mechanism?.type !== 'speaker') return;
     const speaker: Entity = { ...entity, position: speakerPosition(room, entity, x, z, !!existing),
-      ...(!existing && placingKind !== 'zia' ? { soundPurpose: 'ambience', soundDecor: true } : {}) };
+      ...(!existing && placingKind !== 'zia' ? { soundPurpose: 'ambience', soundDecor: true } : {}),
+      // A sound point: nothing to see nor to bump into, only its background noise (SO-U6).
+      ...(!existing && placingNoise ? { label: 'Point sonore', solid: false, backstage: true, soundLoop: { kind: 'ventilation' as const }, soundReach: 6 } : {}) };
     const entities = existing ? room.entities.map(item => item.id === existing.id ? speaker : item) : [...room.entities, speaker];
     // « Son continu » : the speaker and the reaction that repeats it from the start of the level.
-    const loop = !existing && placingKind === 'continuous' && entity.mechanism.type === 'speaker'
+    const loop = !existing && placingKind === 'continuous' && !placingNoise && entity.mechanism.type === 'speaker'
       ? [ambienceReaction(`ambiance-${crypto.randomUUID()}`, speaker, { on: 'level-starts' },
         Math.max(10, Math.ceil(announcementSeconds(entity.mechanism) + 0.1)))]
       : [];

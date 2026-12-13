@@ -54,3 +54,4 @@ node tools/e2e-shard.mjs --plan 10
 ```
 
 Voir ce que la suite légère jouerait pour une branche : `git diff --name-only origin/main...HEAD > /tmp/ch.txt && node tools/e2e-plan.mjs light /tmp/ch.txt`.
+- docs/90 (2026-12-13) : aperçus par branche, publication dès le build, suite complète sur la PR prête (ADR 0160).

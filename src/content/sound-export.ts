@@ -26,8 +26,8 @@ const SOUND_FIELDS = ['soundCues', 'soundGain', 'soundReach', 'soundTransmission
  * The sound settings of one object as the game needs them, or `undefined` when nothing changes.
  *
  * - `soundPurpose` sorts the points of the Plan sonore (« ambiance »): the game never reads it.
- * - An object without a mechanism never sounds (a cue comes from a mechanism's signal, a melody
- *   from a speaker): all its sound settings go.
+ * - An object without a mechanism nor a background noise (`soundLoop`, SO-U6) never sounds (a cue
+ *   comes from a mechanism's signal, a melody from a speaker): all its sound settings go.
  * - A volume of 1, a cue assigned to itself, a transmission equal to the usual one (or its floor
  *   share alone) say what the game does anyway.
  * - A source at volume 0 is never heard: its reach, its transmission and its sounds go. Its volume
@@ -39,7 +39,7 @@ function playedSounds(entity: Entity): { fields: SoundFields; removed: number } 
   const cues = Object.entries(entity.soundCues ?? {}).filter(([, sound]) => sound !== undefined);
   // What is set, a sound assigned counting for one; what stays is taken off as it is kept.
   let removed = cues.length + SOUND_FIELDS.filter(key => key !== 'soundCues' && entity[key] !== undefined).length;
-  if (entity.mechanism) {
+  if (entity.mechanism || entity.soundLoop) {
     if (entity.soundDecor) { fields.soundDecor = true; removed--; }
     if (entity.soundGain === 0) { fields.soundGain = 0; removed--; }
     else {

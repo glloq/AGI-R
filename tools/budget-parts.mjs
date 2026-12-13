@@ -35,7 +35,8 @@ if (!args.includes('--no-build')) {
 if (!existsSync(join(OUT, 'index.html'))) throw new Error(`${OUT}/index.html absent : lancer sans --no-build.`);
 
 const fileOf = (url, from) => {
-  const clean = url.replace(/^\/AGI-R\//, '/');
+  // A branch is built as its preview (docs/90): its base is AGI_R_BASE.
+  const clean = url.startsWith(process.env.AGI_R_BASE || '/AGI-R/') ? url.slice((process.env.AGI_R_BASE || '/AGI-R/').length - 1) : url;
   return clean.startsWith('/') ? join(OUT, clean) : join(dirname(from), clean);
 };
 const html = join(OUT, 'index.html');

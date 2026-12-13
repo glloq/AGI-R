@@ -12,8 +12,12 @@ function commit() {
 }
 
 export default defineConfig(({ command, isPreview }) => ({
-  base: command === 'build' || isPreview ? '/AGI-R/' : '/',
-  define: { __AGI_R_COMMIT__: JSON.stringify(commit()) },
+  // A branch preview is published under /AGI-R/apercu/<branche>/ with its own storage (docs/90).
+  base: process.env.AGI_R_BASE || (command === 'build' || isPreview ? '/AGI-R/' : '/'),
+  define: {
+    __AGI_R_COMMIT__: JSON.stringify(commit()),
+    __AGI_R_STORE_PREFIX__: JSON.stringify(process.env.AGI_R_STORE_PREFIX ?? ''),
+  },
   // The WebP encoder finds its wasm next to its module (`new URL(…, import.meta.url)`): no pre-bundling.
   optimizeDeps: { exclude: ['@jsquash/webp'] },
   // Module worker: the encoder loads its codec with a dynamic import (ADR 0099).
