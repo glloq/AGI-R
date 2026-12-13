@@ -69,6 +69,28 @@ export function mountInteractionFocus(host: HTMLElement, canvas: HTMLCanvasEleme
       return;
     }
     pending = entity.id;
+    // A mini-game (lots E-7, MJ-1): its own 2D window in the middle of the screen, not a side panel.
+    if (affordance.kind === 'answer' && affordance.grid) {
+      const { openMiniGameWindow } = await import('./mini-game-modal');
+      const now = world.affordance(entity.id);
+      if (pending !== entity.id || now?.kind !== 'answer' || !now.grid) return;
+      pending = undefined;
+      const grid = now.grid;
+      const window = openMiniGameWindow({
+        id: entity.id, label: entity.label, title: now.prompt, settings: grid, solved: now.solved, host,
+        win: () => {
+          const response = options.answer({ type: 'answer', entity: entity.id, text: grid.answer });
+          if (response === 'accepted') options.seen(entity, { answer: grid.answer });
+          return response === 'accepted';
+        },
+        closed: () => { if (current?.dialog === window.dialog) close(); },
+      });
+      options.seen(entity, {});
+      current = { entity, dialog: window.dialog, key: affordanceKey(now), panel: { element: window.dialog, update: () => undefined, focus: window.focus } };
+      canvas.dataset.focusPanel = entity.id;
+      options.opened();
+      return;
+    }
     const { buildPanel } = await import('./focus-panels');
     if (pending !== entity.id) return;
     pending = undefined;

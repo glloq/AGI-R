@@ -1,4 +1,7 @@
 import { clueUpdates } from '../content/puzzles';
+import { MINI_GAME_IDS, MINI_GAMES, sizeWords, windowOf, WINDOW_DEFAULTS, WINDOW_FRAMES, WINDOW_FRAME_WORDS, WINDOW_SIZES, WINDOW_SIZE_WORDS } from '../content/mini-games';
+import type { GridGameId } from '../content/grid-games';
+import { MINI_GAME_RULES } from '../content/mini-game-rules';
 import { notesSuccess, rewardable, rewardsOf, rewardTargets, successMemory, withReward, withSuccessNote } from '../content/puzzle-rewards';
 import { consoleFaces, faceIds, type FaceId } from '../content/console-faces';
 import { surfacePresetPicker } from './surface-preset-picker';
@@ -612,48 +615,92 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   }
 
   /**
-   * A mini-game seen from above (lot E-7a, answers 420–422): its title, its size, a new draw, and
-   * whether it starts again each time; a preview of the grid as the player first sees it.
+   * A mini-game (lots E-7a, MJ-1, MJ-2, docs/86): the game (easiest first), its size or level, a
+   * new draw, whether it starts again each time; its window (type, size, colours); « Essayer »
+   * opens the same window as in the game. A grid game also shows its board as first seen.
    */
   function gridSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'terminal' }>, title: HTMLTextAreaElement) {
     const grid = mechanism.grid!;
-    const setGrid = (patch: Partial<NonNullable<typeof mechanism.grid>>) => {
+    type Grid = NonNullable<typeof mechanism.grid>;
+    const setGrid = (patch: Partial<Grid>) => {
       const next = { ...grid, ...patch };
       if (next.reset !== true) delete (next as { reset?: true }).reset;
+      if (next.window) {
+        const window = Object.fromEntries(Object.entries(next.window).filter(([, value]) => value !== undefined));
+        if (Object.keys(window).length) next.window = window; else delete (next as { window?: unknown }).window;
+      }
       withMechanism<typeof mechanism>(entity, { grid: next });
     };
-    const games = [['pipes', 'Tuyaux'], ['sliding', 'Taquin'], ['lights', 'Interrupteurs']] as const;
-    const game = el('select', {}, ...games.map(([value, label]) => {
-      const option = el('option', { value }, label);
-      option.selected = value === grid.game;
-      return option;
+    const about = MINI_GAMES[grid.game], rules = MINI_GAME_RULES[grid.game];
+    const groups = [...new Set(MINI_GAME_IDS.map(id => MINI_GAMES[id].group))];
+    const game = el('select', {}, ...groups.map(group => {
+      const optgroup = document.createElement('optgroup');
+      optgroup.label = group;
+      optgroup.append(...MINI_GAME_IDS.filter(id => MINI_GAMES[id].group === group).map(id => {
+        const option = el('option', { value: id }, MINI_GAMES[id].label);
+        option.selected = id === grid.game;
+        return option;
+      }));
+      return optgroup;
     }));
     game.dataset.gridKind = '';
-    game.onchange = () => setGrid({ game: game.value as typeof grid.game });
+    game.onchange = () => setGrid({ game: game.value as Grid['game'] });
     const size = el('select', {}, ...[3, 4, 5, 6].map(n => {
-      const option = el('option', { value: String(n) }, `${n} × ${n}`);
+      const option = el('option', { value: String(n) }, sizeWords(grid.game, n));
       option.selected = n === grid.size;
       return option;
     }));
     size.dataset.gridSize = '';
     size.onchange = () => setGrid({ size: Number(size.value) });
-    const draw = el('button', { type: 'button' }, 'Nouvelle grille');
+    const draw = el('button', { type: 'button' }, about.kind === 'grid' ? 'Nouvelle grille' : 'Nouveau tirage');
     draw.dataset.gridDraw = '';
     draw.onclick = () => setGrid({ seed: Math.floor(Math.random() * 999999) });
     const reset = el('input', { type: 'checkbox', checked: grid.reset === true });
     reset.dataset.gridReset = '';
     reset.onchange = () => setGrid({ reset: reset.checked ? true : undefined });
-    const preview = el('canvas', { className: 'grid-game-canvas grid-game-preview', width: 36 + grid.size * 56, height: 36 + grid.size * 56 });
-    preview.setAttribute('aria-label', 'Aperçu de la grille au départ');
-    const rule = el('p', { className: 'hint' }, 'R-01 appuie sur E devant l’écran : la grille s’ouvre ; réussie, l’écran donne son signal.');
-    void Promise.all([import('./grid-game-panel'), import('../content/grid-games')]).then(([{ drawGrid }, { gridPuzzle, GRID_GAMES }]) => {
-      drawGrid(preview, grid.game, gridPuzzle(grid.game, grid.size, grid.seed));
-      rule.textContent = `R-01 appuie sur E devant l’écran : la grille s’ouvre. ${GRID_GAMES[grid.game].rule} ; réussie, l’écran donne son signal.`;
-    });
+    // The window (MJ-1): type, size, colours.
+    const look = windowOf(grid.window);
+    const choice = <T extends string>(values: readonly T[], words: Record<T, string>, current: T, key: 'frame' | 'size') => {
+      const select = el('select', {}, ...values.map(value => {
+        const option = el('option', { value }, words[value]);
+        option.selected = value === current;
+        return option;
+      }));
+      select.dataset.miniWindow = key;
+      select.onchange = () => setGrid({ window: { ...grid.window, [key]: select.value === WINDOW_DEFAULTS[key] ? undefined : select.value } });
+      return select;
+    };
+    const colour = (key: 'background' | 'frameColor' | 'accent') => {
+      const input = el('input', { type: 'color', value: look[key] });
+      input.dataset.miniWindow = key;
+      input.onchange = () => setGrid({ window: { ...grid.window, [key]: input.value === WINDOW_DEFAULTS[key] ? undefined : input.value } });
+      return input;
+    };
+    const trial = el('button', { type: 'button' }, 'Essayer dans sa fenêtre');
+    trial.dataset.miniTrial = '';
+    trial.onclick = () => {
+      void import('./mini-game-modal').then(({ openMiniGameWindow }) => {
+        openMiniGameWindow({ id: `trial:${entity.id}`, label: entity.label, title: mechanism.prompt, settings: grid, solved: false, trial: true, win: () => true, closed: () => trial.focus() });
+      });
+    };
+    const rule = el('p', { className: 'hint' }, `R-01 appuie sur E devant l’écran : le jeu s’ouvre dans sa fenêtre. ${rules.rule} ; réussi, l’écran donne son signal.`);
     const section = el('section', { className: 'grid-game-settings' }, el('h3', {}, 'Mini-jeu'), rule,
-      field('Jeu', game), field('Titre affiché', title), field('Taille', size), draw,
+      field('Jeu', game), field('Titre affiché', title), field(about.kind === 'grid' ? 'Taille' : 'Niveau', size), draw,
       el('label', { className: 'settings-check' }, reset, 'Repartir de zéro à chaque ouverture'),
-      preview);
+      el('h4', {}, 'Fenêtre du jeu'),
+      field('Type', choice(WINDOW_FRAMES, WINDOW_FRAME_WORDS, look.frame, 'frame')),
+      field('Taille de la fenêtre', choice(WINDOW_SIZES, WINDOW_SIZE_WORDS, look.size, 'size')),
+      field('Fond', colour('background')), field('Cadre', colour('frameColor')), field('Couleur du jeu', colour('accent')),
+      trial);
+    if (about.kind === 'grid') {
+      const preview = el('canvas', { className: 'grid-game-canvas grid-game-preview', width: 36 + grid.size * 56, height: 36 + grid.size * 56 });
+      preview.setAttribute('aria-label', 'Aperçu de la grille au départ');
+      void Promise.all([import('./grid-game-panel'), import('../content/grid-games'), import('./mini-games/stage')]).then(([{ drawGrid }, { gridPuzzle }, { paletteOf }]) => {
+        const id = grid.game as GridGameId;
+        drawGrid(preview, id, gridPuzzle(id, grid.size, grid.seed), -1, false, paletteOf(grid.window));
+      });
+      section.insertBefore(preview, section.querySelector('h4'));
+    }
     section.dataset.gridSettings = grid.game;
     return section;
   }

@@ -73,6 +73,7 @@ const EQUIPMENT_PICTURES: Record<EquipmentFamily, string> = {
   item: g('<path d="M22 16 H50 L46 40 H26 Z"/><path d="M28 16 V12 A8 8 0 0 1 44 12 V16"/>'),
   platform: g('<rect x="8" y="24" width="56" height="8"/><path d="M16 24 V14 H56 V24"/>'),
   puzzle: g('<rect x="14" y="8" width="20" height="28" rx="2"/><path d="M19 16 H29 M19 22 H29 M19 28 H25"/><path d="M44 10 H58 V36 H44 Z M52 22 H55"/>'),
+  minigame: g('<rect x="10" y="6" width="52" height="32" rx="3"/><path d="M18 30 V20 M14 25 H22"/><circle cx="48" cy="20" r="3"/><circle cx="54" cy="27" r="3"/>'),
   industry: g('<rect x="6" y="26" width="60" height="8" rx="4"/><path d="M20 26 V12 L34 8 L44 16"/><rect x="40" y="16" width="10" height="10"/>'),
 };
 
@@ -100,8 +101,8 @@ export const TOOL_GROUPS: readonly { readonly label: string; readonly tools: rea
     // Lot CD-1 (docs/81): the ducts of the floor plan, their points moved in the view.
     { kind: 'duct', key: 'ducts', name: 'Conduits', help: 'passages du robot replié : points posés et déplacés dans la vue (les mêmes que dans le plan 2D)',
       picture: g('<path d="M6 32 H34 V14 H66"/><path d="M6 24 H26 V6" stroke-opacity=".4"/>') }] },
-  // Lot E-7a: the mini-games seen from above are cards of « Énigmes ».
-  { label: 'Interaction et logique', tools: [family('item'), family('puzzle')] },
+  // Lots E-7, MJ-1, MJ-2 (docs/86): the mini-games have their own family, next to « Énigmes ».
+  { label: 'Interaction et logique', tools: [family('item'), family('puzzle'), family('minigame')] },
 ];
 
 /** The rail button of a tool: what the home tile of « Outils » clicks. */
