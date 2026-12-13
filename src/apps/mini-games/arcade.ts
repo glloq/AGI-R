@@ -6,6 +6,8 @@
 import { MINI_GAMES, type MiniGameId } from '../../content/mini-games';
 import { MINI_GAME_RULES } from '../../content/mini-game-rules';
 import { keepRecord, recordOf, secondsWords } from './records';
+import { beep, stepBeep, type Tally } from './beeps';
+import { soundEnabled } from '../layout';
 import { canvasPoint, stageCanvas, type MiniGameContext, type MountMiniGame, type Palette } from './stage';
 
 export type Phase = 'ready' | 'play' | 'won' | 'lost';
@@ -38,6 +40,8 @@ export interface ArcadeGame<S extends ArcadeState> {
   draw(g: CanvasRenderingContext2D, state: S, palette: Palette): void;
   /** The line at the bottom of the window. */
   status(state: S): string;
+  /** MJ-7: the counters its sounds follow (a point, a hit, a move). */
+  tally(state: S): Tally;
   /** Games played by clicks only start at the first click on the board (default: any key or click). */
   readonly startsOnTap?: boolean;
 }
@@ -115,11 +119,14 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
       taps = [];
       // Keys and taps count once, in the first small step.
       let first = true;
+      const before = game.tally(state);
       for (let left = seconds; left > 1e-9 && state.phase === 'play'; left -= 0.05) {
         game.step(state, first ? input : { ...input, pressed: new Set(), taps: [] }, Math.min(0.05, left));
         first = false;
       }
       played += seconds;
+      const sound = (state.phase as Phase) === 'won' ? 'win' : (state.phase as Phase) === 'lost' ? 'lose' : stepBeep(before, game.tally(state));
+      if (sound) beep(sound, soundEnabled());
       if ((state.phase as Phase) === 'won') newRecord = keepRecord(recordKey(), Math.round(played * 10) / 10);
       if ((state.phase as Phase) === 'won' && !won) { won = true; context.win(); }
       if ((state.phase as Phase) === 'lost') {

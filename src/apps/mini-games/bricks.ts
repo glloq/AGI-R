@@ -72,6 +72,7 @@ export const bricksGame: ArcadeGame<BricksState> = {
     for (let life = 0; life < state.lives; life++) disc(g, 14 + life * 16, 16, 5, palette.accent);
   },
   status: state => `Briques : ${state.bricks.filter(Boolean).length} · Balles : ${state.lives}`,
+  tally: state => ({ score: state.bricks.filter(b => !b).length, hurt: -state.lives, moves: (state.vx > 0 ? 1 : 0) + (state.vy > 0 ? 2 : 0) }),
 };
 
 export const mount = arcade('bricks', bricksGame);

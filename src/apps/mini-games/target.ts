@@ -42,6 +42,7 @@ export const targetGame: ArcadeGame<TargetState> = {
     }
   },
   status: state => `Cibles : ${state.hits} / ${state.need} · Manquées : ${state.misses} / ${state.lives}`,
+  tally: state => ({ score: state.hits, hurt: state.misses }),
 };
 
 export const mount = arcade('target', targetGame);

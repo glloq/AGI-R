@@ -77,6 +77,7 @@ export const pairsGame: ArcadeGame<PairsState> = {
     });
   },
   status: state => `Paires : ${state.found.filter(Boolean).length / 2} / ${state.kinds.length / 2} · Coups : ${state.moves}`,
+  tally: state => ({ score: state.found.filter(Boolean).length, hurt: 0, moves: state.moves }),
 };
 
 export const mount = arcade('pairs', pairsGame);

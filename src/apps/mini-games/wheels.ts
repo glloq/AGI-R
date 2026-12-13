@@ -76,6 +76,7 @@ export const wheelsGame: ArcadeGame<WheelsState> = {
     g.fillText('Valider', W / 2, BAR + 28);
   },
   status: state => `Essais : ${state.tries} / ${state.lives}`,
+  tally: state => ({ score: 0, hurt: state.tries, moves: state.digits.reduce((sum, digit, index) => sum + digit * 10 ** index, 0) + state.cursor * 1e6 }),
 };
 
 export const mount = arcade('wheels', wheelsGame);

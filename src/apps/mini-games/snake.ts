@@ -70,6 +70,7 @@ export const snakeGame: ArcadeGame<SnakeState> = {
     });
   },
   status: state => `Cellules : ${state.eaten} / ${state.goal}`,
+  tally: state => ({ score: state.eaten, hurt: 0 }),
 };
 
 export const mount = arcade('snake', snakeGame);

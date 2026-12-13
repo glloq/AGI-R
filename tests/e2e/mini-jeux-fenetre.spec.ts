@@ -138,6 +138,8 @@ test('MJ-6 : deux échecs proposent « Plus facile », qui baisse le niveau', as
     await board.click({ position: { x: 2, y: 2 } });
     await expect(board).toHaveAttribute('data-mini-phase', 'lost', { timeout: 15_000 });
   }
+  // MJ-7: a lost game plays its sound (the game's sounds are on by default).
+  await expect(page.locator('body')).toHaveAttribute('data-mini-beep', 'lose');
   await expect(easier).toBeVisible();
   await easier.click();
   await expect(easier).toBeHidden();

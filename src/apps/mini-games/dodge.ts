@@ -56,6 +56,7 @@ export const dodgeGame: ArcadeGame<DodgeState> = {
     g.fillText(`${Math.max(0, Math.ceil(state.duration - state.time))} s`, W - 10, 22);
   },
   status: state => `Tenir : ${Math.max(0, Math.ceil(state.duration - state.time))} s · Chocs : ${state.hits} / ${state.lives}`,
+  tally: state => ({ score: 0, hurt: state.hits }),
 };
 
 export const mount = arcade('dodge', dodgeGame);

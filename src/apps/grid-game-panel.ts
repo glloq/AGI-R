@@ -9,6 +9,8 @@ import { MINI_GAMES } from '../content/mini-games';
 import type { MiniGameSettings } from '../runtime/affordance';
 import { MINI_GAME_RULES } from '../content/mini-game-rules';
 import { keepRecord, recordOf } from './mini-games/records';
+import { beep } from './mini-games/beeps';
+import { soundEnabled } from './layout';
 import { canvasPoint, mix, paletteOf, stageCanvas, type MountMiniGame, type Palette } from './mini-games/stage';
 
 /** The grids being played, kept when the window closes (answer 422) unless the author resets them. */
@@ -128,6 +130,7 @@ export const mount: MountMiniGame = context => {
       newRecord = keepRecord(`${key}:moves`, state.moves);
       solved = context.win();
     }
+    beep(gridSolved(game, state.grid) ? 'win' : 'move', soundEnabled());
     show();
   };
   canvas.onclick = event => {

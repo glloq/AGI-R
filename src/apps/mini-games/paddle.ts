@@ -68,6 +68,7 @@ export const paddleGame: ArcadeGame<PaddleState> = {
     disc(g, state.bx, state.by, BALL, palette.ink);
   },
   status: state => `Vous ${state.you} · Machine ${state.cpu} · En ${state.goal}`,
+  tally: state => ({ score: state.you, hurt: state.cpu, moves: state.vx > 0 ? 1 : 0 }),
 };
 
 export const mount = arcade('paddle', paddleGame);

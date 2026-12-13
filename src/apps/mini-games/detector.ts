@@ -109,6 +109,7 @@ export const detectorGame: ArcadeGame<DetectorState> = {
     });
   },
   status: state => `Fuites : ${state.count} · Marquées : ${state.marked.filter(Boolean).length} · Touchées : ${state.touched} / ${state.lives}`,
+  tally: state => ({ score: 0, hurt: state.touched, moves: state.opened.filter(Boolean).length + state.marked.filter(Boolean).length }),
 };
 
 export const mount = arcade('detector', detectorGame);

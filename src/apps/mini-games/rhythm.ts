@@ -62,6 +62,7 @@ export const rhythmGame: ArcadeGame<RhythmState> = {
     for (const note of state.notes) g.fillRect(LEFT + note.lane * LANE_W + 14, note.y - 9, LANE_W - 28, 18);
   },
   status: state => `Notes : ${state.hits} / ${state.goal} · Manquées : ${state.misses} / ${state.lives}`,
+  tally: state => ({ score: state.hits, hurt: state.misses }),
 };
 
 export const mount = arcade('rhythm', rhythmGame);
