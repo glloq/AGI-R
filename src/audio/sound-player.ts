@@ -12,6 +12,9 @@ export const EFFECT_VOICES = 32;
 export const ANNOUNCEMENT_VOICES = 12;
 /** Oscillators of one tune at most (SO-M1): 12 notes, their partials and accompaniment. */
 export const TUNE_VOICES = 48;
+/** Vibrato of the flute and the soft voice (SO-M6): 5,5 swings a second, ±12 cents. */
+export const VIBRATO_HZ = 5.5;
+export const VIBRATO_CENTS = 12;
 /** How far ahead the notes of a tune are scheduled (s, SO-M5). */
 export const TUNE_LOOKAHEAD = 2.5;
 /** A tune of 12 notes at most (the length before SO-M5) is scheduled at once, as before. */
@@ -73,6 +76,8 @@ export class SoundPlayer {
   private master: GainNode | undefined;
   private muffle: BiquadFilterNode | undefined;
   private readonly echoes = new Map<AudioNode, Echo>();
+  private sway: GainNode | undefined;
+  private swayLfo: OscillatorNode | undefined;
   /** The pending steps of the long tunes being played (SO-M5). */
   private readonly tuneTimers = new Set<ReturnType<typeof setTimeout>>();
   private noiseSample: AudioBuffer | undefined;
@@ -202,7 +207,7 @@ export class SoundPlayer {
         this.tone(context, start + at, {
           from: hz * partial.ratio, to: hz * partial.ratio, seconds, wave: partial.wave,
           gain: partial.gain * level, attack: Math.min(partial.attack, seconds / 3), decay: partial.decay,
-        }, volume, this.announcements, out, echo);
+        }, volume, this.announcements, out, echo, partial.vibrato ? this.vibrato(context) : undefined);
       }
     };
     // A long tune (SO-M5) is scheduled a little ahead at a time: only the notes of the next
@@ -271,7 +276,24 @@ export class SoundPlayer {
     source.onended = release;
   }
 
-  private tone(context: AudioContext, start: number, tone: ToneLayer, volume: number, voices: Set<Voice>, out: AudioNode, echo?: AudioNode) {
+  /**
+   * The vibrato of the tunes (SO-M6): one slow oscillator for the whole player, its swing in cents
+   * fed to the detune of every note that sways: two nodes once, none per note.
+   */
+  private vibrato(context: AudioContext) {
+    if (this.sway) return this.sway;
+    const lfo = context.createOscillator();
+    lfo.frequency.value = VIBRATO_HZ;
+    const depth = context.createGain();
+    depth.gain.value = VIBRATO_CENTS;
+    lfo.connect(depth);
+    lfo.start();
+    this.sway = depth;
+    this.swayLfo = lfo;
+    return depth;
+  }
+
+  private tone(context: AudioContext, start: number, tone: ToneLayer, volume: number, voices: Set<Voice>, out: AudioNode, echo?: AudioNode, sway?: AudioNode) {
     const oscillator = context.createOscillator();
     const gain = context.createGain();
     oscillator.type = tone.wave;
@@ -280,6 +302,12 @@ export class SoundPlayer {
     envelope(gain.gain, start, tone.seconds, tone.gain * volume, tone.attack ?? 0.008, tone.decay ?? 'exp');
     oscillator.connect(gain).connect(out);
     if (echo) gain.connect(echo);
+    if (sway) {
+      sway.connect(oscillator.detune);
+      // Unhooked when the note ends, so the shared vibrato keeps no dead note.
+      const release = () => sway.disconnect(oscillator.detune);
+      oscillator.addEventListener('ended', release, { once: true });
+    }
     oscillator.start(start);
     oscillator.stop(start + tone.seconds + 0.02);
     this.track(voices, oscillator, gain);
@@ -395,6 +423,11 @@ export class SoundPlayer {
     this.muffle = undefined;
     for (const echo of this.echoes.values()) for (const node of [echo.delay, echo.feedback, echo.send]) node.disconnect();
     this.echoes.clear();
+    try { this.swayLfo?.stop(); } catch { /* already stopped */ }
+    this.swayLfo?.disconnect();
+    this.sway?.disconnect();
+    this.swayLfo = undefined;
+    this.sway = undefined;
     this.master?.disconnect();
     void this.context?.close().catch(() => undefined);
     this.context = undefined;

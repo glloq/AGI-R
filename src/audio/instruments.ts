@@ -13,13 +13,15 @@ export interface Partial {
   readonly attack: number;
   readonly decay: Decay;
   readonly ring?: number;
+  /** Sways in pitch (SO-M6), through the player's one shared vibrato. */
+  readonly vibrato?: boolean;
 }
 
 export const INSTRUMENTS: Record<TuneInstrument, readonly Partial[]> = {
   // The beeps of before (one triangle, 85 % of the slot).
   bip: [{ wave: 'triangle', ratio: 1, gain: 0.18, attack: 0.008, decay: 'exp' }],
   doux: [
-    { wave: 'sine', ratio: 1, gain: 0.22, attack: 0.03, decay: 'exp', ring: 0.7 },
+    { wave: 'sine', ratio: 1, gain: 0.22, attack: 0.03, decay: 'exp', ring: 0.7, vibrato: true },
     { wave: 'sine', ratio: 2, gain: 0.03, attack: 0.03, decay: 'exp', ring: 0.4 },
   ],
   // A bell's partials are not harmonic: 2.76 and 5.4 give the struck metal.
@@ -33,8 +35,8 @@ export const INSTRUMENTS: Record<TuneInstrument, readonly Partial[]> = {
     { wave: 'sine', ratio: 4, gain: 0.05, attack: 0.002, decay: 'exp', ring: 0.1 },
   ],
   flute: [
-    { wave: 'sine', ratio: 1, gain: 0.16, attack: 0.07, decay: 'hold' },
-    { wave: 'triangle', ratio: 2, gain: 0.02, attack: 0.07, decay: 'hold' },
+    { wave: 'sine', ratio: 1, gain: 0.16, attack: 0.07, decay: 'hold', vibrato: true },
+    { wave: 'triangle', ratio: 2, gain: 0.02, attack: 0.07, decay: 'hold', vibrato: true },
   ],
   orgue: [
     { wave: 'sine', ratio: 1, gain: 0.11, attack: 0.02, decay: 'hold' },
