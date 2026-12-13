@@ -2,7 +2,7 @@
 .plan-corner { position: absolute; right: 8px; bottom: 8px; z-index: 4; display: flex; gap: 6px; cursor: default; }
 .plan-storeys, .plan-zoom { display: flex; border: 1px solid #49616d; border-radius: 6px; overflow: hidden; background: rgba(13, 20, 24, .88); }
 .plan-storeys[hidden] { display: none; }
-.plan-corner button { display: grid; place-items: center; min-width: 28px; height: 26px; padding: 0 6px; border: 0; border-radius: 0; background: transparent; font-size: .78rem; font-variant-numeric: tabular-nums; }
+.plan-corner button, .plan-corner button.has-icon { display: grid; place-items: center; min-width: 28px; height: 26px; padding: 0 6px; border: 0; border-radius: 0; background: transparent; font-size: .78rem; font-variant-numeric: tabular-nums; }
 .plan-corner button[hidden] { display: none; }
 .plan-corner button + button { border-left: 1px solid #49616d; }
 .plan-corner button:hover { background: #22343e; }

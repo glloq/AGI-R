@@ -24,7 +24,10 @@ export function planLayers(layers: readonly PlanLayer[], options: { shown?: Iter
   for (const layer of layers) {
     const count = el('small', {});
     const button = el('button', { type: 'button', title: `${layer.title ?? layer.label}. Double-clic : seulement ceci.` }, el('span', {}, layer.label), count);
-    if (layer.glyph) button.insertAdjacentHTML('afterbegin', icon(layer.glyph));
+    if (layer.glyph) {
+      button.insertAdjacentHTML('afterbegin', icon(layer.glyph));
+      button.classList.add('has-icon');
+    }
     button.dataset.layer = layer.id;
     button.onclick = () => {
       if (shown.has(layer.id)) shown.delete(layer.id);

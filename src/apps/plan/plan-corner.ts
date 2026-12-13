@@ -33,7 +33,7 @@ export interface StoreyOptions {
 export function planCorner(actions: PlanCornerActions, className = '') {
   const storeys = el('div', { className: 'plan-storeys', role: 'group', ariaLabel: 'Étage affiché', hidden: true });
   const tool = (label: string, glyph: IconName, action: () => void, key: string) => {
-    const control = el('button', { type: 'button', title: label, ariaLabel: label });
+    const control = el('button', { type: 'button', title: label, ariaLabel: label, className: 'has-icon' });
     control.innerHTML = icon(glyph);
     control.onclick = action;
     control.dataset.planCorner = key;
