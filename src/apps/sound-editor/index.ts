@@ -1054,7 +1054,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
           window.setTimeout(() => player.loops([]), 3000);
         }), 'loop-play');
         tryLoop.disabled = !active.soundLoop;
-        inspector.append(el('h3', {}, 'Son continu'), el('div', { className: 'sound-field-row' }, field('En boucle', loop), tryLoop));
+        inspector.append(el('h3', {}, 'Bruit de fond'), el('div', { className: 'sound-field-row' }, field('En boucle', loop), tryLoop));
         inspector.append(el('h3', {}, 'Volume et portée'),
           el('div', { className: 'sound-field-row' }, field('Volume en jeu', volume), volumeReadout),
           el('div', { className: 'sound-field-row' }, field('Portée (m)', reach), onPlan),

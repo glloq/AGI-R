@@ -202,7 +202,7 @@ sous-titre les écrit) ; un réglage facultatif `tune` du haut-parleur dit comme
 Sans réglage, une mélodie sonne exactement comme avant. Schéma : un champ optionnel, pas de montée de
 version.
 
-### SO-U6 : sons continus (2026-12-13)
+### SO-U6 : bruits de fond en boucle (2026-12-13)
 
 Premier pas du point sonore : un objet qui a des sons (porte, machine, haut-parleur, ventilation de
 décor…) peut aussi **bourdonner en continu**. Champ optionnel `soundLoop` de l'objet : `kind`
@@ -212,9 +212,24 @@ boucle filtré, lente respiration, ronflement grave pour la machine et le bourdo
 - **Jeu** : la session suit les sons continus 5 fois par seconde, avec la même portée, les mêmes murs
   et les mêmes portes que les autres sons. Seuls les **4 plus forts** jouent ; un son qui sort de
   portée s'éteint en fondu et libère ses nœuds. Rien dans l'éditeur, en pause ni en pilote auto.
-- **Atelier Sons** : bloc « Son continu » dans l'inspecteur, liste « En boucle » et bouton
+- **Atelier Sons** : bloc « Bruit de fond » dans l'inspecteur, liste « En boucle » et bouton
   « Écouter 3 s ».
 - **Complexe** : la ventilation de la salle de ZIA souffle en continu.
 - **Limite** : un objet sans aucun son déclenché n'apparaît pas encore dans la liste des sources de
   l'atelier ; l'objet « point sonore » sans mesh reste à faire.
+
+### SO-U8a : partition MIDI importée (2026-12-13)
+
+Première marche de l'ambiance importée (§ SO-U8) : dans le compositeur du haut-parleur, « Importer un
+MIDI » lit un fichier `.mid` **dans le Lab seulement** et en fait des chiffres et leur réglage `tune`.
+Le jeu ne lit jamais de MIDI : il joue la mélodie avec son synthé, sans octet de plus.
+
+- Seule la mélodie est gardée : la note la plus haute à chaque instant (un accord donne sa note du
+  dessus, une note grave tenue dessous est l'accompagnement), batterie (canal 10) laissée de côté,
+  les **32 premières notes**.
+- Durées et silences arrondis au quart de temps (¼ à 4 temps), tempo du fichier (40 à 240).
+- Gamme, tonalité et octave : celles qui jouent le plus de notes exactement ; une note hors de la
+  gamme est jouée sur la plus proche, et l'atelier dit combien.
+- Instrument, accompagnement et écho choisis avant l'import sont gardés.
+- Formats 0 et 1 ; un MIDI en temps SMPTE est refusé avec un message.
 
