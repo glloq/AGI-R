@@ -3,7 +3,7 @@
  * A note let through or a press with no note near counts as a miss.
  */
 import { random } from '../../content/grid-games';
-import { arcade, arcadePreview, clear, type ArcadeGame, type ArcadeState } from './arcade';
+import { arcade, arcadePreview, clear, block, roundRect, type ArcadeGame, type ArcadeState } from './arcade';
 
 interface Note { lane: number; y: number }
 export interface RhythmState extends ArcadeState { level: number; notes: Note[]; hits: number; misses: number; lives: number; goal: number; wait: number; glow: number[]; next: () => number }
@@ -49,7 +49,8 @@ export const rhythmGame: ArcadeGame<RhythmState> = {
     for (let lane = 0; lane < LANES; lane++) {
       g.fillStyle = state.glow[lane]! > 0 ? palette.accent : palette.dim;
       g.globalAlpha = state.glow[lane]! > 0 ? 0.35 : 1;
-      g.fillRect(LEFT + lane * LANE_W + 4, 0, LANE_W - 8, H);
+      roundRect(g, LEFT + lane * LANE_W + 4, -8, LANE_W - 8, H, 8);
+      g.fill();
       g.globalAlpha = 1;
       g.fillStyle = palette.ink;
       g.font = 'bold 16px sans-serif';
@@ -59,7 +60,7 @@ export const rhythmGame: ArcadeGame<RhythmState> = {
     g.fillStyle = palette.ink;
     g.fillRect(LEFT, LINE - 2, LANES * LANE_W, 4);
     g.fillStyle = palette.accent;
-    for (const note of state.notes) g.fillRect(LEFT + note.lane * LANE_W + 14, note.y - 9, LANE_W - 28, 18);
+    for (const note of state.notes) block(g, LEFT + note.lane * LANE_W + 14, note.y - 9, LANE_W - 28, 18, palette.accent, 9);
   },
   status: state => `Notes : ${state.hits} / ${state.goal} · Manquées : ${state.misses} / ${state.lives}`,
   tally: state => ({ score: state.hits, hurt: state.misses }),

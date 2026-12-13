@@ -4,7 +4,7 @@
  * grace after each); holding out until the end of the countdown wins.
  */
 import { random } from '../../content/grid-games';
-import { arcade, arcadePreview, clear, disc, type ArcadeGame, type ArcadeState } from './arcade';
+import { arcade, arcadePreview, clear, orb, type ArcadeGame, type ArcadeState } from './arcade';
 
 /** One slice of duct every `SLICE` pixels: its ceiling and floor. */
 interface Slice { top: number; bottom: number }
@@ -61,7 +61,7 @@ export const tunnelGame: ArcadeGame<TunnelState> = {
       const slice = state.slices[i];
       if (slice) g.fillRect(i * SLICE - state.scroll, slice.top, SLICE + 1, slice.bottom - slice.top);
     }
-    if (state.grace <= 0 || Math.floor(state.grace * 10) % 2) disc(g, X, state.y, RADIUS, palette.accent);
+    if (state.grace <= 0 || Math.floor(state.grace * 10) % 2) orb(g, X, state.y, RADIUS, palette.accent, true);
     g.fillStyle = palette.ink;
     g.font = 'bold 16px sans-serif';
     g.textAlign = 'right';

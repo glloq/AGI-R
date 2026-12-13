@@ -8,7 +8,7 @@ import { MINI_GAME_RULES } from '../../content/mini-game-rules';
 import { keepRecord, recordOf, secondsWords } from './records';
 import { beep, stepBeep, type Tally } from './beeps';
 import { soundEnabled } from '../layout';
-import { canvasPoint, stageCanvas, type MiniGameContext, type MountMiniGame, type Palette } from './stage';
+import { canvasPoint, mix, stageCanvas, type MiniGameContext, type MountMiniGame, type Palette } from './stage';
 
 export type Phase = 'ready' | 'play' | 'won' | 'lost';
 
@@ -89,19 +89,29 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
       if (!g) return;
       game.draw(g, state, context.palette);
       if (state.phase === 'play' && !pausedGame) return;
-      // Start, lost and won screens over the board.
-      g.fillStyle = 'rgba(0, 0, 0, 0.55)';
+      // Start, lost and won screens: a card over the dimmed board (MJ-11).
+      const tint = state.phase === 'won' && !pausedGame ? context.palette.good : state.phase === 'lost' && !pausedGame ? context.palette.bad : context.palette.accent;
+      g.fillStyle = 'rgba(0, 0, 0, 0.45)';
       g.fillRect(0, 0, game.width, game.height);
+      const cw = Math.min(game.width - 40, 400), ch = 150, cx = (game.width - cw) / 2, cy = game.height / 2 - 82;
+      roundRect(g, cx, cy, cw, ch, 14);
+      g.fillStyle = 'rgba(12, 16, 20, 0.88)';
+      g.fill();
+      g.lineWidth = 2;
+      g.strokeStyle = tint;
+      g.stroke();
+      g.fillStyle = tint;
+      g.fillRect(cx + 24, cy + 64, cw - 48, 2);
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       const lines = pausedGame ? ['Pause', game.status(state), 'Clic ou P pour reprendre'] : state.phase === 'ready' ? [about.label, rules.rule, game.startsOnTap ? 'Clic pour commencer · P : pause' : 'Clic ou Espace pour commencer · P : pause']
         : state.phase === 'lost' ? ['Perdu', game.status(state), 'Clic ou Espace pour rejouer'] : ['Réussi', rules.done, context.solved ? 'Déjà réussi avant' : ''];
-      g.fillStyle = state.phase === 'won' ? context.palette.good : state.phase === 'lost' ? context.palette.bad : context.palette.accent;
+      g.fillStyle = tint;
       g.font = 'bold 30px sans-serif';
       g.fillText(lines[0]!, game.width / 2, game.height / 2 - 36);
       g.fillStyle = '#e8eef1';
       g.font = '15px sans-serif';
-      wrap(g, lines[1]!, game.width / 2, game.height / 2 + 4, game.width - 60);
+      wrap(g, lines[1]!, game.width / 2, game.height / 2 + 4, cw - 36);
       g.font = '13px sans-serif';
       g.fillText(lines[2]!, game.width / 2, game.height / 2 + 52);
     };
@@ -213,10 +223,75 @@ export function disc(g: CanvasRenderingContext2D, x: number, y: number, radius: 
   g.fill();
 }
 
-/** The board's background. */
-export function clear(g: CanvasRenderingContext2D, width: number, height: number, palette: Palette, color = palette.background) {
+/** MJ-11: the boards' backgrounds, drawn once per size and colours, then copied each frame. */
+const backdrops = new Map<string, HTMLCanvasElement>();
+
+/**
+ * The board's background (MJ-11): a soft light from the top, a faint dot grid and darker corners,
+ * from a cached picture (one copy per frame). `color` alone gives a plain fill.
+ */
+export function clear(g: CanvasRenderingContext2D, width: number, height: number, palette: Palette, color?: string) {
+  if (color || typeof document === 'undefined') {
+    g.fillStyle = color ?? palette.background;
+    g.fillRect(0, 0, width, height);
+    return;
+  }
+  const key = `${width}x${height}:${palette.background}:${palette.ink}`;
+  let picture = backdrops.get(key);
+  if (!picture) {
+    picture = document.createElement('canvas');
+    picture.width = width;
+    picture.height = height;
+    const b = picture.getContext('2d');
+    if (b) {
+      const light = b.createLinearGradient(0, 0, 0, height);
+      light.addColorStop(0, mix(palette.background, palette.ink, 0.07));
+      light.addColorStop(1, palette.background);
+      b.fillStyle = light;
+      b.fillRect(0, 0, width, height);
+      b.fillStyle = mix(palette.background, palette.ink, 0.1);
+      for (let y = 12; y < height; y += 24) for (let x = 12; x < width; x += 24) b.fillRect(x, y, 1.5, 1.5);
+      const shade = b.createRadialGradient(width / 2, height / 2, Math.min(width, height) * 0.35, width / 2, height / 2, Math.max(width, height) * 0.75);
+      shade.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      shade.addColorStop(1, 'rgba(0, 0, 0, 0.28)');
+      b.fillStyle = shade;
+      b.fillRect(0, 0, width, height);
+    }
+    if (backdrops.size > 24) backdrops.clear();
+    backdrops.set(key, picture);
+  }
+  g.drawImage(picture, 0, 0);
+}
+
+/** A rounded rectangle path (a plain one where the browser has no roundRect). */
+export function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  g.beginPath();
+  if (typeof g.roundRect === 'function') g.roundRect(x, y, w, h, Math.max(0, Math.min(r, w / 2, h / 2)));
+  else g.rect(x, y, w, h);
+}
+
+/** MJ-11: a raised block: rounded, lit on top, shaded below (paddles, bricks, cards, carts…). */
+export function block(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string, r = Math.min(6, w / 4, h / 4)) {
+  roundRect(g, x, y, w, h, r);
   g.fillStyle = color;
-  g.fillRect(0, 0, width, height);
+  g.fill();
+  g.fillStyle = 'rgba(255, 255, 255, 0.2)';
+  g.fillRect(x + r / 2, y + 1, w - r, Math.max(1.5, Math.min(4, h * 0.2)));
+  g.fillStyle = 'rgba(0, 0, 0, 0.22)';
+  g.fillRect(x + r / 2, y + h - Math.max(1.5, Math.min(3, h * 0.15)), w - r, Math.max(1.5, Math.min(3, h * 0.15)));
+}
+
+/** MJ-11: a ball or a probe: a disc with a small light spot and, when `glow`, a halo. */
+export function orb(g: CanvasRenderingContext2D, x: number, y: number, radius: number, color: string, glow = false) {
+  if (glow) {
+    g.globalAlpha = 0.22;
+    disc(g, x, y, radius * 1.7, color);
+    g.globalAlpha = 1;
+  }
+  disc(g, x, y, radius, color);
+  g.globalAlpha = 0.55;
+  disc(g, x - radius * 0.32, y - radius * 0.32, radius * 0.32, '#ffffff');
+  g.globalAlpha = 1;
 }
 
 /**

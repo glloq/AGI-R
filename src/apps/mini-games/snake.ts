@@ -3,7 +3,8 @@
  * edges and its own tail stop it. Taking enough cells wins.
  */
 import { random } from '../../content/grid-games';
-import { arcade, arcadePreview, clear, type ArcadeGame, type ArcadeState } from './arcade';
+import { arcade, arcadePreview, clear, block, orb, type ArcadeGame, type ArcadeState } from './arcade';
+import { mix } from './stage';
 
 type Cell = readonly [number, number];
 export interface SnakeState extends ArcadeState { body: Cell[]; dir: Cell; turn: Cell[]; food: Cell; eaten: number; goal: number; clock: number; period: number; next: () => number }
@@ -62,12 +63,8 @@ export const snakeGame: ArcadeGame<SnakeState> = {
     g.strokeStyle = palette.dim;
     g.lineWidth = 2;
     g.strokeRect(1, 1, W - 2, H - 2);
-    g.fillStyle = palette.good;
-    g.fillRect(state.food[0] * SIZE + 4, state.food[1] * SIZE + 4, SIZE - 8, SIZE - 8);
-    state.body.forEach(([x, y], index) => {
-      g.fillStyle = index === 0 ? palette.ink : palette.accent;
-      g.fillRect(x * SIZE + 1, y * SIZE + 1, SIZE - 2, SIZE - 2);
-    });
+    orb(g, (state.food[0] + 0.5) * SIZE, (state.food[1] + 0.5) * SIZE, SIZE * 0.32, palette.good, true);
+    state.body.forEach(([x, y], index) => block(g, x * SIZE + 1, y * SIZE + 1, SIZE - 2, SIZE - 2, index === 0 ? palette.ink : mix(palette.accent, palette.background, Math.min(0.45, index * 0.03)), 4));
   },
   status: state => `Cellules : ${state.eaten} / ${state.goal}`,
   tally: state => ({ score: state.eaten, hurt: 0 }),

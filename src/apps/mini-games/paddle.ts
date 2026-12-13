@@ -3,7 +3,8 @@
  * machine's on the right (its speed is the level). The first to the score wins.
  */
 import { random } from '../../content/grid-games';
-import { arcade, arcadePreview, clear, disc, type ArcadeGame, type ArcadeState } from './arcade';
+import { arcade, arcadePreview, clear, block, orb, roundRect, type ArcadeGame, type ArcadeState } from './arcade';
+import { mix } from './stage';
 
 export interface PaddleState extends ArcadeState { level: number; you: number; cpu: number; goal: number; py: number; cy: number; bx: number; by: number; vx: number; vy: number; serve: number; next: () => number }
 
@@ -56,16 +57,15 @@ export const paddleGame: ArcadeGame<PaddleState> = {
   draw(g, state, palette) {
     clear(g, W, H, palette);
     g.fillStyle = palette.dim;
-    for (let y = 8; y < H; y += 24) g.fillRect(W / 2 - 2, y, 4, 12);
+    for (let y = 8; y < H; y += 24) { roundRect(g, W / 2 - 2, y, 4, 12, 2); g.fill(); }
+    g.fillStyle = mix(palette.ink, palette.background, 0.55);
     g.font = 'bold 36px monospace';
     g.textAlign = 'center';
     g.fillText(String(state.you), W / 2 - 60, 46);
     g.fillText(String(state.cpu), W / 2 + 60, 46);
-    g.fillStyle = palette.accent;
-    g.fillRect(LEFT, state.py - PH / 2, PW, PH);
-    g.fillStyle = palette.ink;
-    g.fillRect(RIGHT, state.cy - PH / 2, PW, PH);
-    disc(g, state.bx, state.by, BALL, palette.ink);
+    block(g, LEFT, state.py - PH / 2, PW, PH, palette.accent);
+    block(g, RIGHT, state.cy - PH / 2, PW, PH, palette.ink);
+    orb(g, state.bx, state.by, BALL, palette.ink, true);
   },
   status: state => `Vous ${state.you} · Machine ${state.cpu} · En ${state.goal}`,
   tally: state => ({ score: state.you, hurt: state.cpu, moves: state.vx > 0 ? 1 : 0 }),

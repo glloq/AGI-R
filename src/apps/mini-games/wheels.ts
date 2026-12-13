@@ -3,7 +3,7 @@
  * digit must go up or down. Found within the tries wins.
  */
 import { random } from '../../content/grid-games';
-import { arcade, arcadePreview, clear, type ArcadeGame, type ArcadeState } from './arcade';
+import { arcade, arcadePreview, clear, block, roundRect, type ArcadeGame, type ArcadeState } from './arcade';
 
 export interface WheelsState extends ArcadeState { secret: number[]; digits: number[]; hints: (-1 | 0 | 1 | undefined)[]; tries: number; lives: number; cursor: number }
 
@@ -53,9 +53,8 @@ export const wheelsGame: ArcadeGame<WheelsState> = {
     state.secret.forEach((_, index) => {
       const { x, w } = column(state, index);
       const cx = x + w / 2;
-      g.fillStyle = palette.dim;
-      g.fillRect(x + 4, 30, w - 8, 230);
-      if (index === state.cursor && state.phase === 'play') { g.strokeStyle = palette.accent; g.lineWidth = 3; g.strokeRect(x + 4, 30, w - 8, 230); }
+      block(g, x + 4, 30, w - 8, 230, palette.dim, 10);
+      if (index === state.cursor && state.phase === 'play') { g.strokeStyle = palette.accent; g.lineWidth = 3; roundRect(g, x + 4, 30, w - 8, 230, 10); g.stroke(); }
       g.fillStyle = palette.ink;
       g.font = '22px sans-serif';
       g.fillText('▲', cx, 70);
@@ -69,8 +68,7 @@ export const wheelsGame: ArcadeGame<WheelsState> = {
         g.fillText(hint === 0 ? '✓' : hint > 0 ? '↑' : '↓', cx, 278);
       }
     });
-    g.fillStyle = palette.accent;
-    g.fillRect(140, BAR + 6, 200, 44);
+    block(g, 140, BAR + 6, 200, 44, palette.accent, 10);
     g.fillStyle = palette.background;
     g.font = 'bold 18px sans-serif';
     g.fillText('Valider', W / 2, BAR + 28);
