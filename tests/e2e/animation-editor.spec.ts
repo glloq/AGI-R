@@ -407,18 +407,28 @@ test.describe('atelier d’animation', () => {
     const box = async (selector: string) => (await page.locator(selector).first().boundingBox())!;
     const usage = (name: string) => page.locator(`[data-anim-usage="${name}"]`);
 
-    // 1. The window: library on the left over the whole height, a small view and the settings of the
-    //    animation side by side, the dock under them; nothing of the room editor's panels.
+    // 1. The window in three columns (NL-4, q. 580): library on the left and settings of the animation
+    //    on the right over the whole height, the small view and the dock under it in the middle;
+    //    nothing of the room editor's panels.
     await expect(page.locator('[data-left-tab="catalog"]')).toBeHidden();
     await expect(page.locator('[data-left-tab="tree"]')).toBeVisible();
     await expect(page.locator('[data-sandbox-editor]')).toBeHidden();
-    const [left, view, side, dock] = [await box('.studio-left'), await box('.stage'), await box('.studio-right'), await box('[data-anim-dock]')];
+    let [left, view, side, dock] = [await box('.studio-left'), await box('.stage'), await box('.studio-right'), await box('[data-anim-dock]')];
     expect(Math.abs(left.y + left.height - (dock.y + dock.height))).toBeLessThanOrEqual(2);
+    expect(Math.abs(side.y + side.height - (dock.y + dock.height))).toBeLessThanOrEqual(2);
     expect(view.x + view.width).toBeLessThanOrEqual(side.x);
-    expect(Math.abs(side.height - view.height)).toBeLessThanOrEqual(2);
     expect(dock.y).toBeGreaterThanOrEqual(view.y + view.height);
-    expect(Math.abs(dock.x + dock.width - (side.x + side.width))).toBeLessThanOrEqual(2);
+    expect(dock.x + dock.width).toBeLessThanOrEqual(side.x);
     expect(dock.height).toBeGreaterThan(view.height * 1.2);
+    // « Élargir »: the dock also takes the width under the settings, which keep the view's height; kept for the next visit.
+    await page.locator('button[data-anim-wide]').click();
+    await expect(page.locator('button[data-anim-wide]')).toHaveAttribute('aria-pressed', 'true');
+    [left, view, side, dock] = [await box('.studio-left'), await box('.stage'), await box('.studio-right'), await box('[data-anim-dock]')];
+    expect(Math.abs(side.height - view.height)).toBeLessThanOrEqual(2);
+    expect(Math.abs(dock.x + dock.width - (side.x + side.width))).toBeLessThanOrEqual(2);
+    await page.locator('button[data-anim-wide]').click();
+    await expect(page.locator('button[data-anim-wide]')).toHaveAttribute('aria-pressed', 'false');
+    expect(Math.abs((await box('.studio-right')).height - (await box('.studio-left')).height)).toBeLessThanOrEqual(2);
     expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(1);
     // The editor's tools lie in a row over the low view, inside it.
     const tools = await box('.editor-tools');
@@ -784,6 +794,8 @@ for (const [width, height] of [[1024, 600], [1280, 720], [1366, 768], [1920, 108
     test.setTimeout(90_000);
     const context = await browser.newContext({ viewport: { width, height }, baseURL: testInfo.project.use.baseURL! });
     const page = await context.newPage();
+    // The timeline as the main surface: the panel widened under the settings (q. 580).
+    await page.addInitScript(() => localStorage.setItem('agi-r.animation-editor.v2', JSON.stringify({ wide: true })));
     const canvas = await animate(page, 'anim-cellule');
     await page.locator('[data-anim-clip]').selectOption('cycle');
     // A room that has animations opens on the timeline.

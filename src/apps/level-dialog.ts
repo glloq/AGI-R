@@ -9,6 +9,7 @@ import { applyRoomStyle, roomStyles, type RoomStyleId } from '../content/room-st
 import { describeError } from '../content/validation-messages';
 import { bootTransmissions, shuffleBag } from '../loading/transmissions';
 import { levelSequence } from '../loading/boot-screen';
+import { neuralBootControls } from './level-boot-tab';
 import { GHOST_MESSAGE } from '../runtime/world';
 import type { EditLight } from '../rendering/view';
 import type { mountSandboxEditor } from './sandbox-editor';
@@ -504,7 +505,7 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
   function loading(room: Room): Node[] {
     const screen: Loading = room.settings?.loading ?? { mode: 'mix', transmissions: [] };
     const save = (next: Loading) => {
-      const empty = !next.title && !next.transmissions.length;
+      const empty = !next.title && !next.transmissions.length && !next.boot;
       commit(withSettings(editor.document!, { loading: empty ? undefined : next }));
     };
     const title = el('input', { maxLength: 60, value: screen.title ?? '', placeholder: 'TRANSMISSION INTERNE · R-01' });
@@ -551,13 +552,16 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
       line.textContent = next();
     });
     return [
-      hint('Messages affichés pendant le chargement de ce niveau, dès son premier chargement : le premier aussitôt, puis un toutes les 6 secondes. Aucune attente n’est ajoutée : un chargement court n’en montre qu’un, brièvement. Un message de chargement ne doit donc jamais être indispensable.'),
+      hint('Messages affichés pendant le chargement de ce niveau, dès son premier chargement (dans le jeu : panneau Zindustries du Neural Boot, après son propre message) : le premier aussitôt, puis un toutes les 6 secondes. Aucune attente n’est ajoutée : un chargement court n’en montre qu’un, brièvement. Un message de chargement ne doit donc jamais être indispensable.'),
       el('div', { className: 'level-columns' },
         el('div', {},
           field('Étiquette (remplace « TRANSMISSION INTERNE · R-01 »)', title),
           field('Ordre', mode),
           field('Messages (un par ligne, 12 au plus, 160 caractères chacun)', texts)),
         el('div', {}, el('h3', {}, 'Aperçu'), card, el('div', { className: 'level-inline' }, step, restart))),
+      el('div', { className: 'level-boot' }, ...neuralBootControls(screen.boot, boot => save({ ...screen, boot }), {
+        title: room.title, loading: { title: screen.title, mode: screen.mode, texts: screen.transmissions.map(item => item.text) },
+      })),
     ];
   }
 
@@ -592,7 +596,12 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
 
   const unsubscribe = editor.onChange(() => { if (dialog.open) render(); });
   // Back in the panel after a change made outside it (undo in the view, selection…).
-  panel.addEventListener('focusout', () => queueMicrotask(() => { if (dialog.open && !panel.contains(document.activeElement)) render(); }));
+  // Not when the focus goes to another control of the panel (a button pressed right after a field):
+  // rebuilt between its mousedown and mouseup, the button would never get its click.
+  panel.addEventListener('focusout', event => {
+    if (event.relatedTarget instanceof Node && panel.contains(event.relatedTarget)) return;
+    queueMicrotask(() => { if (dialog.open && !panel.contains(document.activeElement)) render(); });
+  });
 
   return {
     /** Opens on a tab (the last one by default), at a light part for the ambience. */

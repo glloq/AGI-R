@@ -7,9 +7,15 @@
 .studio-shell[data-animate] .studio-body { grid-template-rows: var(--anim-view, 300px) auto; row-gap: 6px; align-items: stretch; }
 .studio-shell[data-animate] .studio-body > [data-panel="left"] { grid-row: 1 / span 2; max-height: none; height: var(--anim-all, auto); box-sizing: border-box; }
 .studio-shell[data-animate] .studio-body > [data-splitter="left"] { grid-row: 1 / span 2; }
-.studio-shell[data-animate] .studio-body > [data-panel="right"] { max-height: none; height: var(--anim-view, 300px); box-sizing: border-box; padding: 8px 10px; }
+/* Three columns (NL-4, q. 580): the settings keep the right over the whole height, like the list on
+   the left, and the dock stays under the view; « Élargir » gives the dock the width under the settings. */
+.studio-shell[data-animate] .studio-body > [data-splitter="right"] { grid-row: 1 / span 2; }
+.studio-shell[data-animate][data-anim-wide] .studio-body > [data-splitter="right"] { grid-row: 1; }
+.studio-shell[data-animate][data-anim-wide] .studio-body > [data-panel="right"] { grid-row: 1; height: var(--anim-view, 300px); }
+.studio-shell[data-animate] .studio-body > [data-panel="right"] { grid-row: 1 / span 2; max-height: none; height: var(--anim-all, auto); box-sizing: border-box; padding: 8px 10px; }
 .studio-shell[data-animate] .studio-center .stage { height: var(--anim-view, 300px); }
-.studio-body > .anim-dock { grid-column: 3 / span 3; grid-row: 2; height: var(--anim-dock, 320px); margin-left: 6px; }
+.studio-body > .anim-dock { grid-column: 3; grid-row: 2; height: var(--anim-dock, 320px); }
+.studio-shell[data-anim-wide] .studio-body > .anim-dock { grid-column: 3 / span 3; }
 /* The Lab's own inspector (materials, wiring, place) is not the subject here: only the animation's settings stay. */
 .studio-shell[data-animate] .studio-right > :not(.anim-inspector) { display: none; }
 .studio-shell[data-animate] .anim-inspector { border-bottom: 0; padding-bottom: 0; margin-bottom: 0; }

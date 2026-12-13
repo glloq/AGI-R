@@ -63,20 +63,22 @@ const SNAPS = [['0', 'Libre'], [String(TICK_SECONDS), '1 tick (1/30 s)'], ['0.05
 const SPEEDS = ['0.1', '0.25', '0.5', '1', '2', '4'] as const;
 
 /** `share`: part of the height below the Studio's top bar that the dock takes (the view has the rest). */
-interface Prefs { share: number; collapsed: boolean; tab: Tab; snap: number; mode: PreviewMode; view: PreviewView; aids: Record<Aid, boolean> }
+interface Prefs { share: number; collapsed: boolean; wide: boolean; tab: Tab; snap: number; mode: PreviewMode; view: PreviewView; aids: Record<Aid, boolean> }
 // v2: the dock's height became a share of the window (v1 stored pixels, for a view that came first).
 const PREFS_KEY = 'agi-r.animation-editor.v2';
+/** Narrower than this, the dock takes the width under the settings whatever the choice (q. 580). */
+const WIDE_BELOW = 1280;
 const SHARE = { min: 0.3, max: 0.78, initial: 0.6 } as const;
 /** The view never gets less than this, the dock never less than that (pixels). */
 const VIEW_MIN = 200;
 const DOCK_MIN = 180;
-const defaults = (): Prefs => ({ share: SHARE.initial, collapsed: false, tab: 'timeline', snap: 0.05, mode: 'isolated', view: 'subject', aids: { paths: true, pivots: true, ghosts: false, cameras: true } });
+const defaults = (): Prefs => ({ share: SHARE.initial, collapsed: false, wide: false, tab: 'timeline', snap: 0.05, mode: 'isolated', view: 'subject', aids: { paths: true, pivots: true, ghosts: false, cameras: true } });
 function loadPrefs(): Prefs {
   const base = defaults();
   try {
     const stored = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<Prefs>;
     return {
-      share: typeof stored.share === 'number' ? Math.max(SHARE.min, Math.min(SHARE.max, stored.share)) : base.share, collapsed: stored.collapsed === true,
+      share: typeof stored.share === 'number' ? Math.max(SHARE.min, Math.min(SHARE.max, stored.share)) : base.share, collapsed: stored.collapsed === true, wide: stored.wide === true,
       tab: tabs.some(([id]) => id === stored.tab) ? stored.tab! : base.tab, snap: typeof stored.snap === 'number' ? stored.snap : base.snap,
       mode: stored.mode === 'synchronised' ? 'synchronised' : 'isolated',
       // Looking through a camera is a moment, not a habit: the mode never opens on it.
@@ -107,6 +109,7 @@ const markup = `
     <label class="anim-time" title="Tête de lecture, en secondes de l’animation"><input type="number" data-anim-time min="0" step="0.05" value="0" aria-label="Tête de lecture (s)"><span data-anim-duration>/ 0 s</span></label>
     <label class="anim-speed" title="Vitesse de l’aperçu (la vitesse de l’animation en jeu se règle dans l’inspecteur)"><select data-anim-speed aria-label="Vitesse de l’aperçu">${SPEEDS.map(value => `<option value="${value}"${value === '1' ? ' selected' : ''}>× ${value.replace('.', ',')}</option>`).join('')}</select></label>
     <span class="anim-gap"></span>
+    <button type="button" class="has-icon" data-anim-wide aria-pressed="false" aria-label="Élargir le panneau" title="Élargir : la timeline passe aussi sous les réglages (les réglages raccourcissent). Sinon, trois colonnes : liste, travail, réglages sur toute la hauteur">${icon('panelRight')}</button>
     <button type="button" class="has-icon" data-anim-collapse aria-pressed="false" aria-label="Replier le panneau" title="Replier ou déplier le panneau">${icon('down')}</button>
   </header>
   <div class="anim-bar anim-bar-pose">
@@ -1437,6 +1440,14 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     shell.style.setProperty('--anim-view', `${available - dockHeight - 6}px`);
     shell.style.setProperty('--anim-all', `${available}px`);
     dock.dataset.collapsed = String(dockFolded());
+    // Three columns (NL-4, q. 580): the settings keep the whole height, unless the author widens the panel.
+    // Under 1280 px the middle column is too narrow for the timeline: the panel keeps the width.
+    const forced = window.innerWidth < WIDE_BELOW;
+    shell.toggleAttribute('data-anim-wide', prefs.wide || forced);
+    const wide = q<HTMLButtonElement>('[data-anim-wide]');
+    wide.setAttribute('aria-pressed', String(prefs.wide || forced));
+    wide.disabled = forced;
+    wide.setAttribute('aria-label', prefs.wide ? 'Rétrécir le panneau' : 'Élargir le panneau');
     const collapse = q<HTMLButtonElement>('[data-anim-collapse]');
     collapse.innerHTML = icon(dockFolded() ? 'up' : 'down');
     collapse.setAttribute('aria-pressed', String(dockFolded()));
@@ -1449,6 +1460,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     applyLayout();
   }
   q<HTMLButtonElement>('[data-anim-collapse]').onclick = () => setCollapsed(!dockFolded());
+  q<HTMLButtonElement>('[data-anim-wide]').onclick = () => { prefs.wide = !prefs.wide; savePrefs(); applyLayout(); };
   const clampShare = (value: number) => Math.max(SHARE.min, Math.min(SHARE.max, value));
   const grip = q('[data-anim-resize]');
   grip.addEventListener('pointerdown', event => {
@@ -1561,6 +1573,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     viewBar.hidden = true;
     delete shell.dataset.animate;
     delete shell.dataset.animRecording;
+    shell.removeAttribute('data-anim-wide');
     for (const name of ['--anim-dock', '--anim-view', '--anim-all']) shell.style.removeProperty(name);
     if (leftTab.getAttribute('aria-selected') === 'true') host.querySelector<HTMLButtonElement>('[data-left-tab="catalog"]')!.click();
     message.textContent = '';

@@ -101,6 +101,8 @@ test('Le lien du README ouvre l’éditeur sur le niveau de base sans lancer la 
   });
   await page.goto('./studio/?page=studio&scene=complexe&edit=1');
   await expect(page.locator('[data-edit-mode]')).toHaveAttribute('aria-pressed', 'true', { timeout: 20_000 });
+  // The Lab's Neural Boot leaves once the room is ready (its own level title is an h1 too).
+  await expect(page.locator('#neural-boot')).toHaveCount(0, { timeout: 20_000 });
   await expect(page.locator('h1')).toHaveText('Complexe');
   await expect(page.locator('[data-atelier-build]')).toHaveAttribute('aria-pressed', 'true');
   expect(await page.evaluate(() => (window as unknown as { played?: boolean }).played ?? false)).toBe(false);
