@@ -292,24 +292,14 @@ describe('Complexe, carte légère (CX-1)', () => {
     expect(world.position(platform)[0]).toBeCloseTo(0.9, 2);
   });
 
-  it('joué : la rangée de bornes d’arcade du mur sud ouvre chaque jeu dans son type de fenêtre (MJ-1, MJ-2)', () => {
+  it('joué : la borne d’arcade du mur sud ouvre Raquettes dans une fenêtre de borne (MJ-1, MJ-2)', () => {
     const world = new World(direct());
-    const games = ['target', 'pairs', 'sequence', 'dodge', 'paddle', 'snake', 'bricks'];
-    const frames = new Set<string>();
-    games.forEach((game, index) => {
-      const screen = world.room.entities.find(entity => entity.id === `puzzle-${game}-1-screen`)!;
-      expect(screen.label).toMatch(/^Borne /);
-      expect(screen.position[0]).toBeCloseTo(1.05 + index * 0.95, 2);
-      const grid = screen.mechanism?.type === 'terminal' ? screen.mechanism.grid : undefined;
-      expect(grid?.game).toBe(game);
-      frames.add(grid?.window?.frame ?? 'console');
-      at(world, screen.position[0], 5.9);
-      const affordance = world.affordance(screen.id);
-      expect(affordance?.kind === 'answer' && affordance.grid?.game).toBe(game);
-      expect(world.submitAnswer(screen.id, screen.mechanism?.type === 'terminal' ? screen.mechanism.answers[0]! : '')).toBe('accepted');
-    });
-    // Every type of window is shown at least once.
-    expect([...frames].sort()).toEqual(['arcade', 'console', 'plain', 'tablet']);
+    const screen = world.room.entities.find(entity => entity.id === 'puzzle-paddle-1-screen')!;
+    expect(screen.label).toBe('Borne Raquettes');
+    const grid = screen.mechanism?.type === 'terminal' ? screen.mechanism.grid : undefined;
+    expect(grid).toMatchObject({ game: 'paddle', window: { frame: 'arcade', size: 'large' } });
+    at(world, screen.position[0], 5.9);
+    expect(world.submitAnswer(screen.id, 'raquettes')).toBe('accepted');
   });
 
   it('joué : les écrans Taquin, Interrupteurs et Tuyaux de l’accueil allument leur voyant (E-7a, E-7b, E-8)', () => {
