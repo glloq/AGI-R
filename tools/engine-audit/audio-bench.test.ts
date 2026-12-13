@@ -21,6 +21,7 @@ import { afterAll, expect, it, vi } from 'vitest';
 import { acousticLabRoom } from '../../src/content/maps/acoustic-lab';
 import { soundBarriers, soundPath } from '../../src/audio/occlusion';
 import { SoundPlayer, type LoopLevel } from '../../src/audio/sound-player';
+import { loopPriority } from '../../src/audio/priorities';
 import type { Entity } from '../../src/content/room';
 import { fakeAudioContext } from '../../tests/fake-audio';
 
@@ -75,10 +76,17 @@ it('sons continus : R-01 traverse l’Acoustic Lab', () => {
     let tick = 0;
     // A door opens as R-01 passes it, every few metres: the paths through it change.
     const open = (door: Entity) => (tick >> 5) % 2 === 0 && door.id.length % 2 === 0;
-    const update = (listener: [number, number, number]) => player.loops(sources.map((entity): LoopLevel => {
-      const { gain, muffled } = soundPath(entity, listener, barriers, open);
-      return { id: entity.id, kind: entity.soundLoop.kind, gain: gain * (entity.soundLoop.gain ?? 1), muffled };
-    }));
+    // As the session: one level object per source, kept (A1); the reference A built new ones.
+    const levels = sources.map(entity => ({ id: entity.id, kind: entity.soundLoop.kind, gain: 0, muffled: false, priority: loopPriority(entity) }));
+    const update = (listener: [number, number, number]) => {
+      sources.forEach((entity, index) => {
+        const { gain, muffled } = soundPath(entity, listener, barriers, open);
+        const level: { gain: number; muffled: boolean } = levels[index]!;
+        level.gain = gain * (entity.soundLoop.gain ?? 1);
+        level.muffled = muffled;
+      });
+      player.loops(levels as LoopLevel[]);
+    };
     for (const point of path.slice(0, 20)) update(point);
     collect?.();
     const heap = process.memoryUsage().heapUsed;
@@ -92,7 +100,7 @@ it('sons continus : R-01 traverse l’Acoustic Lab', () => {
       peakLoops = Math.max(peakLoops, loops);
     }
     bytes = Math.min(bytes, (process.memoryUsage().heapUsed - heap) / path.length);
-    cap = (player as unknown as { loopCap?: number }).loopCap ?? 4;
+    cap = player.loopCap;
     nodes = audio.counts.nodes;
     player.dispose();
     expect(doors.length).toBeGreaterThan(0);

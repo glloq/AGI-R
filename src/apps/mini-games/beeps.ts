@@ -4,6 +4,8 @@
  * first sound (always after a click or a key: browsers refuse audio before one) and kept. Silent
  * when the player turned the game's sounds off, or when the browser has no audio.
  */
+import { audioContext, holdAudioContext, wake } from '../../audio/context';
+
 export type Beep = 'move' | 'good' | 'bad' | 'lose' | 'win';
 
 /** Notes of each sound: frequency (Hz), start and length (s); one wave and loudness per sound. */
@@ -15,14 +17,18 @@ const RECIPES: Record<Beep, { wave: OscillatorType; gain: number; notes: readonl
   win: { wave: 'triangle', gain: 0.09, notes: [[523, 0, 0.1], [659, 0.1, 0.1], [784, 0.2, 0.1], [1047, 0.3, 0.3]] },
 };
 
-let audio: AudioContext | undefined | null;
+let silent = false;
+/** The mini-games hold the page's shared context once (audio v2, A1: one context per page). */
+let held = false;
 
 /** Plays `beep` unless `on` is false. Never throws: no audio means no sound. */
 export function beep(kind: Beep, on: boolean) {
-  if (!on || audio === null) return;
+  if (!on || silent) return;
   try {
-    audio ??= new AudioContext();
-    if (audio.state === 'suspended') void audio.resume();
+    const audio = audioContext();
+    if (!audio) { silent = true; return; }
+    if (!held) { holdAudioContext(); held = true; }
+    wake(audio);
     const recipe = RECIPES[kind];
     const start = audio.currentTime + 0.01;
     for (const [hz, at, seconds] of recipe.notes) {
@@ -38,7 +44,7 @@ export function beep(kind: Beep, on: boolean) {
     }
     document.body.dataset.miniBeep = kind;
   } catch {
-    audio = null;
+    silent = true;
   }
 }
 

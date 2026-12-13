@@ -77,13 +77,13 @@ export class FakeBuffer {
 export function fakeAudioContext(sampleRate = 8000) {
   const counts = audioCounts();
   const sources: FakeNode[] = [];
-  let current: { currentTime: number } | undefined;
+  const made: { currentTime: number }[] = [];
   class FakeContext {
     currentTime = 0;
     readonly sampleRate = sampleRate;
     state = 'running';
     readonly destination = new FakeNode(counts);
-    constructor() { counts.contexts++; current = this; }
+    constructor() { counts.contexts++; made.push(this); }
     createGain = () => new FakeNode(counts);
     createDelay = () => new FakeNode(counts);
     createStereoPanner = () => new FakeNode(counts);
@@ -102,6 +102,7 @@ export function fakeAudioContext(sampleRate = 8000) {
   const endAll = () => { for (const source of sources.splice(0)) if (source.stopped) source.end(); };
   /** Moves the clock of the last context made, ending the sources whose stop time is passed. */
   const advance = (seconds: number) => {
+    const current = made.at(-1);
     if (!current) return;
     current.currentTime += seconds;
     for (let index = sources.length - 1; index >= 0; index--) {

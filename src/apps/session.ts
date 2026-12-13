@@ -12,7 +12,7 @@ import { jumpPower } from '../runtime/terrain';
 import { floorLines, hasFloorLines, loadFloorLines } from '../rendering/floor-lines-loader';
 import { AIM, aimRange, clampAimFor, REST_AIM, ROBOT_MODES } from '../runtime/robot-body';
 import { RobotPhoto, type DiskRecord } from '../rendering/robot-photo';
-import { announcementNote, diskNote, Notebook, photoNote, readingNote, terminalNotes } from '../runtime/notebook';
+import { announcementNote, diskNote, soundClueNote, Notebook, photoNote, readingNote, terminalNotes } from '../runtime/notebook';
 import { mountAnnouncementHud } from './announcement-hud';
 import type { ZiaUi } from './zia/zia-ui';
 import { levelUsesZia } from '../runtime/zia';
@@ -57,6 +57,9 @@ import { estimateTextureMemory } from '../rendering/texture-memory';
 import { GpuTimer } from '../rendering/gpu-timer';
 import { cueForSignal, resolveCue } from '../audio/cues';
 import { SoundPlayer } from '../audio/sound-player';
+import { loopPriority } from '../audio/priorities';
+import { audioProfileOf } from '../content/audio-profiles';
+import { designProfileOf } from '../content/resources/profile';
 import { rollOf } from '../audio/rolling';
 import { playEyesBoot } from './robot-eyes-boot';
 import { adaptiveResolution, comicMode, reducedAnimations, soundEnabled } from './layout';
@@ -324,11 +327,15 @@ export function startSession(
   let logTruncated = false;
 
   // Sound cues by mechanism type (none in the editor, nor for a benchmark's autopilot).
-  const sounds = new SoundPlayer(() => !options.editable && !options.autopilot && soundEnabled(), world.room.settings?.audio, world.room.settings?.soundLibrary);
+  // Caps of the level's profile (A1): those the atelier Sons shows the author.
+  const sounds = new SoundPlayer(() => !options.editable && !options.autopilot && soundEnabled(), world.room.settings?.audio, world.room.settings?.soundLibrary, Math.random,
+    { profile: audioProfileOf(designProfileOf(world.room.settings)) });
   const audioBarriers = soundBarriers(world.room.entities);
   const openForAudio = (door: Entity) => world.active(door.id);
   // The continuous sounds of the objects (SO-U6), followed a few times a second.
   const loopSources = world.room.entities.filter(entity => entity.soundLoop);
+  // One level per source, kept from one update to the next (A1: no allocation per update).
+  const loopLevels = loopSources.map(entity => ({ id: entity.id, kind: entity.soundLoop!.kind, gain: 0, muffled: false, priority: loopPriority(entity) }));
   let loopsAt = -Infinity;
   const entityById = new Map(world.room.entities.map(item => [item.id, item]));
   // R-01's moods (docs/36): played only where a player watches the robot in third person; never
@@ -426,9 +433,10 @@ export function startSession(
     // What the robot hears of it: how loud, and muffled when a wall stands in the way.
     const { gain, muffled } = changed && (assigned || (speaking && mechanism.tones)) && !options.editable && !options.autopilot
       ? soundPath(changed, world.player, audioBarriers, openForAudio) : { gain: 0, muffled: false };
-    if (gain > 0 && sounds.play(assigned, undefined, gain, undefined, muffled)) {
+    if (gain > 0 && sounds.play(assigned, undefined, gain, undefined, muffled, { source: entity, ...(changed?.soundClue ? { priority: 0 } : {}) })) {
       expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
       expose('soundMuffled', String(muffled));
+      if (changed?.soundClue && type !== 'speaker') note(soundClueNote(world.room.id, changed, muffled));
     }
     if (changed && speaking) {
       sounds.tune(mechanism.tones, gain, muffled, mechanism.tune);
@@ -1316,10 +1324,13 @@ export function startSession(
     if (loopSources.length && time - loopsAt > 200) {
       loopsAt = time;
       const hearing = running && !options.editable && !options.autopilot;
-      sounds.loops(hearing ? loopSources.map(entity => {
+      if (hearing) loopSources.forEach((entity, index) => {
         const { gain, muffled } = soundPath(entity, world.player, audioBarriers, openForAudio);
-        return { id: entity.id, kind: entity.soundLoop!.kind, gain: gain * (entity.soundLoop!.gain ?? 1), muffled };
-      }) : []);
+        const level = loopLevels[index]!;
+        level.gain = gain * (entity.soundLoop!.gain ?? 1);
+        level.muffled = muffled;
+      });
+      sounds.loops(hearing ? loopLevels : []);
       expose('soundLoops', Object.entries(sounds.loopGains).map(([id, gain]) => `${id}:${gain.toFixed(2)}`).join(' '));
     }
     if (render) {

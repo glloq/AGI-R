@@ -2,14 +2,16 @@ import { DIGIT_HZ, TUNE_DELAY } from '../runtime/announcements';
 import { digitHz, tuneNotes, TUNE_SCALES, type Tune } from '../content/tune';
 import { INSTRUMENTS, partialSeconds } from './instruments';
 import { LOOP_RECIPES } from './loops';
-import { MAX_LOOP_VOICES, type SoundLoopKind } from '../content/sound-loops';
+import type { SoundLoopKind } from '../content/sound-loops';
 import { CUE_ASSETS, type Decay, type NoiseLayer, type SynthAsset, type ToneLayer } from './cue-assets';
 import { isVariant, type Cue, type SoundKey, type VariantId } from './cues';
 import { ROLL_RECIPES, rollLevel } from './rolling';
 import type { RollSound } from '../content/surface-presets';
+import { AUDIO_PROFILES, type AudioProfile, type SoundPriority } from '../content/audio-profiles';
+import { audioContext, holdAudioContext, wake } from './context';
+import { CUE_GAP_MS, CUE_PRIORITY, SAME_CUE_BURST } from './priorities';
 
-/** Cues closer than this are merged (a door and its lamp change on the same tick). */
-const SAME_CUE_GAP_MS = 120;
+/** Layers of triggered sounds sounding at once, whatever the profile (each layer is a voice). */
 export const EFFECT_VOICES = 32;
 export const ANNOUNCEMENT_VOICES = 12;
 /** Oscillators of one tune at most (SO-M1): 12 notes, their partials and accompaniment. */
@@ -31,6 +33,19 @@ export type CueSettings = {
   readonly vary?: { readonly pitch?: number; readonly gain?: number };
 };
 
+/** Where a triggered sound comes from (A1-A2): its source (the gap is per source) and its priority. */
+export interface CueOrigin {
+  readonly source?: string;
+  readonly priority?: SoundPriority;
+}
+
+/** The player's caps (A1): those of the level's profile, the same the Lab's budget line shows. */
+export interface PlayerOptions {
+  readonly profile?: AudioProfile;
+  /** Gap of each priority instead of `CUE_GAP_MS` (ms; 0 never merges). */
+  readonly gapMs?: Partial<Record<SoundPriority, number>>;
+}
+
 /** Shapes a layer's loudness: a linear attack to `peak`, then its decay until `seconds` (SO-V5). */
 function envelope(param: AudioParam, start: number, seconds: number, peak: number, attack: number, decay: Decay) {
   const top = start + Math.min(attack, seconds * 0.9);
@@ -49,6 +64,12 @@ function envelope(param: AudioParam, start: number, seconds: number, peak: numbe
 
 interface Voice {
   stop(): void;
+}
+
+/** One triggered sound playing (A2): its layers, and how much it matters. */
+interface Instance {
+  readonly priority: SoundPriority;
+  readonly voices: Set<Voice>;
 }
 
 /**
@@ -75,10 +96,34 @@ interface LoopVoice {
   readonly sources: readonly AudioScheduledSourceNode[];
   readonly out: GainNode;
   muffled: boolean;
+  /** Fading out (no longer heard): when its sources stop. */
+  fadingUntil?: number;
 }
 
-/** What a loop sounds like where R-01 stands this frame: its loudness, through a wall or not. */
-export interface LoopLevel { readonly id: string; readonly kind: SoundLoopKind; readonly gain: number; readonly muffled: boolean }
+/**
+ * What a loop sounds like where R-01 stands this frame: its loudness, through a wall or not, and
+ * its priority (a clue's loop first; absent, a machine).
+ */
+export interface LoopLevel {
+  readonly id: string; readonly kind: SoundLoopKind; readonly gain: number; readonly muffled: boolean;
+  readonly priority?: SoundPriority;
+}
+
+/** A loop no longer heard fades out over this long before its sources stop (s). */
+const LOOP_FADE = 0.5;
+/** Below this loudness a loop is not heard. */
+const LOOP_SILENT = 0.005;
+const priorityOf = (level: LoopLevel) => level.priority ?? 3;
+/**
+ * Whether `a` goes before `b` among the loops heard: a clue's (0) always first, then the louder,
+ * then the more important at equal loudness (a decorative ambience nearby still beats a faint
+ * machine: what is heard most is kept).
+ */
+const outranks = (a: LoopLevel, b: LoopLevel) => {
+  const clue = (priorityOf(a) === 0 ? 1 : 0) - (priorityOf(b) === 0 ? 1 : 0);
+  if (clue) return clue > 0;
+  return a.gain > b.gain || (a.gain === b.gain && priorityOf(a) < priorityOf(b));
+};
 
 /**
  * Plays cues with the Web Audio API. The context is created on the first cue after a user
@@ -87,7 +132,18 @@ export interface LoopLevel { readonly id: string; readonly kind: SoundLoopKind; 
  */
 export class SoundPlayer {
   private context: AudioContext | undefined;
+  /** Lets the shared context go (A1: one context per page). */
+  private release: (() => void) | undefined;
   private master: GainNode | undefined;
+  private readonly profile: AudioProfile;
+  private readonly gaps: Readonly<Record<SoundPriority, number>>;
+  /** Triggered sounds playing, oldest first (A2). */
+  private readonly instances: Instance[] = [];
+  /** Loops fading out, oldest first: they still sound and count in the cap (A1). */
+  private readonly fading: LoopVoice[] = [];
+  /** Work arrays of `loops`, kept between calls (A1: no allocation per update). */
+  private readonly heard: LoopLevel[] = [];
+  private readonly keep = new Set<string>();
   private muffle: BiquadFilterNode | undefined;
   private readonly echoes = new Map<AudioNode, Echo>();
   private sway: GainNode | undefined;
@@ -100,7 +156,11 @@ export class SoundPlayer {
   private noiseSample: AudioBuffer | undefined;
   private readonly effects = new Set<Voice>();
   private readonly announcements = new Set<Voice>();
-  private readonly last = new Map<SoundKey, number>();
+  /** Last play of a sound by source (`key@source`), and of a sound from any source with its burst. */
+  private readonly last = new Map<string, number>();
+  private readonly bursts = new Map<SoundKey, { at: number; count: number }>();
+  /** Triggered sounds refused because higher priorities held every place (diagnostics, A2). */
+  dropped = 0;
   /** Cues played since the session started (diagnostics and tests). */
   played = 0;
   lastCue: Cue | undefined;
@@ -119,21 +179,78 @@ export class SoundPlayer {
     private readonly variants?: Partial<Record<VariantId, { base: Cue; recipe: CueSettings }>>,
     /** Draws of the per-play swing (`vary`): presentation only, the world and replays never see it. */
     private readonly random: () => number = Math.random,
-  ) {}
+    options: PlayerOptions = {},
+  ) {
+    this.profile = options.profile ?? AUDIO_PROFILES['low-spec'];
+    this.gaps = { ...CUE_GAP_MS, ...options.gapMs };
+  }
+
+  /** Loops sounding at once at most, fades included (the profile's). */
+  get loopCap() { return this.profile.loops; }
+  /** Triggered sounds sounding at once at most (the profile's). */
+  get effectCap() { return this.profile.effects; }
+  /** Triggered sounds playing now (diagnostics). */
+  get effectsPlaying() { return this.instances.length; }
+  /** Loop voices sounding now, fading ones included (diagnostics and tests). */
+  get loopsSounding() { return this.loopVoices.size + this.fading.length; }
 
   private ensure() {
-    if (this.context) return this.context;
-    const Context = (globalThis as { AudioContext?: typeof AudioContext }).AudioContext;
-    if (!Context) return undefined;
+    if (this.context && this.context.state !== 'closed') return this.context;
+    const context = audioContext();
+    if (!context) return undefined;
     try {
-      this.context = new Context();
-      this.master = this.context.createGain();
+      this.release ??= holdAudioContext();
+      this.master = context.createGain();
       this.master.gain.value = 0.6;
-      this.master.connect(this.context.destination);
+      this.master.connect(context.destination);
+      this.context = context;
     } catch {
       this.context = undefined;
     }
     return this.context;
+  }
+
+  /**
+   * Whether `key` from `origin` may play at `now`: not the same sound of the same source within
+   * its gap, nor more than `SAME_CUE_BURST` of it from all sources (A1). Records the play.
+   */
+  private admit(key: SoundKey, now: number, priority: SoundPriority, source: string | undefined) {
+    const gap = this.gaps[priority];
+    if (gap <= 0) return true;
+    const own = source === undefined ? key : `${key}@${source}`;
+    const previous = this.last.get(own);
+    if (previous !== undefined && now - previous < gap) return false;
+    const burst = this.bursts.get(key);
+    if (burst && now - burst.at < gap) {
+      if (burst.count >= SAME_CUE_BURST && priority > 1) return false;
+      burst.count++;
+    } else if (burst) {
+      burst.at = now;
+      burst.count = 1;
+    } else this.bursts.set(key, { at: now, count: 1 });
+    this.last.set(own, now);
+    return true;
+  }
+
+  /**
+   * Room for a triggered sound of `layers` voices at `priority` (A2): the oldest sound of the
+   * lowest priority (no higher than this one) stops while the profile's cap or the 32 voices are
+   * reached. False when only more important sounds hold the places; a clue (0) always plays.
+   */
+  private roomForEffect(layers: number, priority: SoundPriority) {
+    while (this.instances.length >= this.profile.effects || this.effects.size + layers > EFFECT_VOICES) {
+      let victim: Instance | undefined;
+      for (const instance of this.instances) {
+        if (instance.priority === 0 || instance.priority < priority) continue;
+        if (!victim || instance.priority > victim.priority) victim = instance;
+      }
+      if (!victim) return priority === 0;
+      for (const voice of [...victim.voices]) voice.stop();
+      // A voice stopped before its start leaves its instance empty: forget it all the same.
+      const index = this.instances.indexOf(victim);
+      if (index >= 0) this.instances.splice(index, 1);
+    }
+    return true;
   }
 
   /** Where a voice goes: the master, or the low-pass of the sounds heard through a wall. */
@@ -152,15 +269,14 @@ export class SoundPlayer {
    * Plays a cue at `volume` (0 to 1, full by default: a gesture key's volume, v53); `muffled`
    * when it is heard through a wall.
    */
-  play(key: SoundKey | undefined, now = performance.now(), volume = 1, settings?: CueSettings, muffled = false) {
+  play(key: SoundKey | undefined, now = performance.now(), volume = 1, settings?: CueSettings, muffled = false, origin?: CueOrigin) {
     if (!key || !this.enabled()) return false;
     const variant = isVariant(key) ? this.variants?.[key] : undefined;
     const cue = isVariant(key) ? variant?.base : key;
     if (!cue) return false;
     settings ??= variant?.recipe ?? this.settings?.[cue];
-    const previous = this.last.get(key);
-    if (previous !== undefined && now - previous < SAME_CUE_GAP_MS) return false;
-    this.last.set(key, now);
+    const priority = origin?.priority ?? CUE_PRIORITY[cue];
+    if (!this.admit(key, now, priority, origin?.source)) return false;
     this.played++;
     this.lastCue = cue;
     const loudness = Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : 1;
@@ -174,11 +290,16 @@ export class SoundPlayer {
     if (gain === 0) return true;
     const context = this.ensure();
     if (!context || !this.master) return true;
-    if (context.state === 'suspended') void context.resume().catch(() => undefined);
+    wake(context);
     const start = context.currentTime + 0.005;
     const out = this.out(context, muffled);
     const layers = settings?.layers ?? CUE_ASSETS[cue];
-    this.makeRoom(this.effects, EFFECT_VOICES - layers.length);
+    if (!this.roomForEffect(layers.length, priority)) {
+      this.dropped++;
+      return true;
+    }
+    const instance: Instance = { priority, voices: new Set() };
+    this.instances.push(instance);
     const pitch = (settings?.pitch ?? 1) * 2 ** (swing(vary?.pitch) / 12);
     const speed = settings?.speed ?? 1;
     for (const layer of layers) {
@@ -189,14 +310,15 @@ export class SoundPlayer {
           ...layer, from: layer.from * pitch, to: layer.to * pitch,
           seconds: layer.seconds / speed, attack: (layer.attack ?? 0.008) / speed,
         };
-        this.tone(context, at, adjusted, gain, this.effects, out);
+        this.tone(context, at, adjusted, gain, this.effects, out, undefined, undefined, instance);
       } else {
         const adjusted = pitch === 1 && speed === 1 ? layer : {
           ...layer, cutoff: layer.cutoff * pitch, seconds: layer.seconds / speed, attack: layer.attack && layer.attack / speed,
         };
-        this.noise(context, at, adjusted, gain, out);
+        this.noise(context, at, adjusted, gain, out, instance);
       }
     }
+    if (!instance.voices.size) this.forget(instance);
     return true;
   }
 
@@ -211,7 +333,7 @@ export class SoundPlayer {
     const context = this.ensure();
     if (!context || !this.master) return true;
     const start = context.currentTime + delay;
-    if (context.state === 'suspended') void context.resume().catch(() => undefined);
+    wake(context);
     const out = this.out(context, muffled);
     const notes = tuneNotes(tones, tune, DIGIT_HZ);
     const instrument = tune?.instrument ?? 'bip';
@@ -281,15 +403,28 @@ export class SoundPlayer {
     }
   }
 
-  private track(voices: Set<Voice>, source: AudioScheduledSourceNode, ...nodes: AudioNode[]) {
+  private forget(instance: Instance) {
+    const index = this.instances.indexOf(instance);
+    if (index >= 0) this.instances.splice(index, 1);
+  }
+
+  private track(voices: Set<Voice>, source: AudioScheduledSourceNode, nodes: readonly AudioNode[], instance?: Instance) {
+    let released = false;
     const release = () => {
+      if (released) return;
+      released = true;
       voices.delete(voice);
+      if (instance) {
+        instance.voices.delete(voice);
+        if (!instance.voices.size) this.forget(instance);
+      }
       source.onended = null;
       source.disconnect();
       for (const node of nodes) node.disconnect();
     };
-    const voice = { stop: () => { source.stop(); release(); } };
+    const voice = { stop: () => { try { source.stop(); } catch { /* already stopped */ } release(); } };
     voices.add(voice);
+    instance?.voices.add(voice);
     source.onended = release;
   }
 
@@ -310,7 +445,7 @@ export class SoundPlayer {
     return depth;
   }
 
-  private tone(context: AudioContext, start: number, tone: ToneLayer, volume: number, voices: Set<Voice>, out: AudioNode, echo?: AudioNode, sway?: AudioNode) {
+  private tone(context: AudioContext, start: number, tone: ToneLayer, volume: number, voices: Set<Voice>, out: AudioNode, echo?: AudioNode, sway?: AudioNode, instance?: Instance) {
     const oscillator = context.createOscillator();
     const gain = context.createGain();
     oscillator.type = tone.wave;
@@ -327,7 +462,7 @@ export class SoundPlayer {
     }
     oscillator.start(start);
     oscillator.stop(start + tone.seconds + 0.02);
-    this.track(voices, oscillator, gain);
+    this.track(voices, oscillator, [gain], instance);
   }
 
   private noiseBuffer(context: AudioContext) {
@@ -344,7 +479,7 @@ export class SoundPlayer {
     return buffer;
   }
 
-  private noise(context: AudioContext, start: number, layer: NoiseLayer, volume: number, out: AudioNode) {
+  private noise(context: AudioContext, start: number, layer: NoiseLayer, volume: number, out: AudioNode, instance?: Instance) {
     const source = context.createBufferSource();
     source.buffer = this.noiseBuffer(context);
     source.loop = layer.seconds > source.buffer.duration;
@@ -357,7 +492,7 @@ export class SoundPlayer {
     source.connect(filter).connect(gain).connect(out);
     source.start(start);
     source.stop(start + layer.seconds);
-    this.track(this.effects, source, filter, gain);
+    this.track(this.effects, source, [filter, gain], instance);
   }
 
   /**
@@ -411,29 +546,52 @@ export class SoundPlayer {
 
   /**
    * The continuous sounds heard where R-01 stands (SO-U6), called a few times a second: the
-   * loudest `MAX_LOOP_VOICES` play, each voice built once and only its loudness following R-01; a
-   * loop no longer heard fades out and is released.
+   * profile's `loops` first by priority then loudness play, each voice built once and only its
+   * loudness following R-01. A loop no longer heard fades out; fading voices count in the cap
+   * (A1), and one of the same kind is brought back instead of building another.
    */
   loops(levels: readonly LoopLevel[]) {
-    const heard = this.enabled() ? [...levels].filter(level => level.gain > 0.005).sort((a, b) => b.gain - a.gain).slice(0, MAX_LOOP_VOICES) : [];
-    this.loopGains = Object.fromEntries(heard.map(level => [level.id, level.gain]));
-    if (!heard.length && !this.loopVoices.size) return;
+    const cap = this.profile.loops;
+    const heard = this.heard;
+    heard.length = 0;
+    if (this.enabled()) {
+      // The `cap` first by rank, without sorting them all (A1): an insertion in a short list.
+      for (const level of levels) {
+        if (level.gain <= LOOP_SILENT) continue;
+        if (heard.length === cap && !outranks(level, heard[cap - 1]!)) continue;
+        let index = heard.length < cap ? heard.length : cap - 1;
+        while (index > 0 && outranks(level, heard[index - 1]!)) { heard[index] = heard[index - 1]!; index--; }
+        heard[index] = level;
+      }
+    }
+    for (const id in this.loopGains) if (!heard.some(level => level.id === id)) delete this.loopGains[id];
+    for (const level of heard) this.loopGains[level.id] = level.gain;
+    if (!heard.length && !this.loopVoices.size && !this.fading.length) return;
     const context = heard.length ? this.ensure() : this.context;
     if (!context || !this.master) return;
     const now = context.currentTime;
-    const keep = new Set(heard.map(level => level.id));
+    this.settleFades(now);
+    const keep = this.keep;
+    keep.clear();
+    for (const level of heard) keep.add(level.id);
     for (const [id, voice] of this.loopVoices) {
       if (keep.has(id)) continue;
-      voice.out.gain.setTargetAtTime(0, now, 0.15);
       this.loopVoices.delete(id);
-      for (const source of voice.sources) source.stop(now + 0.8);
-      const sources = voice.sources;
-      sources[0]!.onended = () => { for (const node of voice.nodes) node.disconnect(); };
+      voice.out.gain.setTargetAtTime(0, now, LOOP_FADE / 4);
+      voice.fadingUntil = now + LOOP_FADE;
+      for (const source of voice.sources) source.stop(now + LOOP_FADE);
+      voice.sources[0]!.onended = () => this.endLoop(voice);
+      this.fading.push(voice);
     }
     for (const level of heard) {
       let voice = this.loopVoices.get(level.id);
-      if (!voice || voice.kind !== level.kind) {
-        if (voice) { for (const source of voice.sources) source.stop(); for (const node of voice.nodes) node.disconnect(); }
+      if (voice && voice.kind !== level.kind) {
+        this.loopVoices.delete(level.id);
+        this.cutLoop(voice);
+        voice = undefined;
+      }
+      if (!voice) {
+        this.loopRoom(now);
         voice = this.loopVoice(context, level.kind, level.muffled);
         this.loopVoices.set(level.id, voice);
       }
@@ -444,6 +602,43 @@ export class SoundPlayer {
       }
       voice.out.gain.setTargetAtTime(LOOP_RECIPES[level.kind].gain * level.gain, now, 0.12);
     }
+  }
+
+  /** Forgets the fades whose sources have stopped (the browser may not have said so yet). */
+  private settleFades(now: number) {
+    for (let index = this.fading.length - 1; index >= 0; index--) {
+      const voice = this.fading[index]!;
+      if ((voice.fadingUntil ?? 0) <= now) this.endLoop(voice);
+    }
+  }
+
+  /**
+   * Room for one more loop voice: while the voices heard and those fading reach the cap, the
+   * oldest fade stops now (A1: fades no longer sound past the cap).
+   */
+  private loopRoom(now: number) {
+    while (this.fading.length && this.loopVoices.size + this.fading.length >= this.profile.loops) {
+      const oldest = this.fading[0]!;
+      oldest.out.gain.cancelScheduledValues(now);
+      oldest.out.gain.setValueAtTime(0, now);
+      for (const source of oldest.sources) { try { source.stop(now); } catch { /* already stopped */ } }
+      this.endLoop(oldest);
+    }
+  }
+
+  /** A loop that leaves at once (its kind changed): stopped and unhooked. */
+  private cutLoop(voice: LoopVoice) {
+    for (const source of voice.sources) { try { source.stop(); } catch { /* already stopped */ } }
+    for (const node of voice.nodes) node.disconnect();
+  }
+
+  /** A fade that ended: its nodes unhooked, out of the fading list. */
+  private endLoop(voice: LoopVoice) {
+    const index = this.fading.indexOf(voice);
+    if (index < 0) return;
+    this.fading.splice(index, 1);
+    voice.sources[0]!.onended = null;
+    for (const node of voice.nodes) node.disconnect();
   }
 
   private loopVoice(context: AudioContext, kind: SoundLoopKind, muffled: boolean): LoopVoice {
@@ -482,11 +677,10 @@ export class SoundPlayer {
   }
 
   private stopLoops() {
-    for (const voice of this.loopVoices.values()) {
-      for (const source of voice.sources) { try { source.stop(); } catch { /* already stopped */ } }
-      for (const node of voice.nodes) node.disconnect();
-    }
+    for (const voice of this.loopVoices.values()) this.cutLoop(voice);
+    for (const voice of this.fading) this.cutLoop(voice);
     this.loopVoices.clear();
+    this.fading.length = 0;
     this.loopGains = {};
   }
 
@@ -512,7 +706,9 @@ export class SoundPlayer {
     this.stopLoops();
     this.makeRoom(this.effects, 0);
     this.makeRoom(this.announcements, 0);
+    this.instances.length = 0;
     this.last.clear();
+    this.bursts.clear();
   }
 
   dispose() {
@@ -528,7 +724,9 @@ export class SoundPlayer {
     this.swayLfo = undefined;
     this.sway = undefined;
     this.master?.disconnect();
-    void this.context?.close().catch(() => undefined);
+    // The context is shared (A1): let it go; the last user closes it.
+    this.release?.();
+    this.release = undefined;
     this.context = undefined;
     this.master = undefined;
   }

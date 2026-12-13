@@ -1400,6 +1400,12 @@ export const roomDocumentSchema = z.strictObject({
      * long as the level runs, through walls muffled. `gain` 0 to 1 (absent: 1).
      */
     soundLoop: z.optional(z.strictObject({ kind: z.enum(SOUND_LOOPS), gain: z.optional(num(0, 1)) })),
+    /**
+     * The sounds of this object are a clue the puzzle needs (audio v2, A2): priority 0, never
+     * merged, stolen, simplified or silenced by the caps, and written in the notebook when heard
+     * (their visual fallback, docs/03).
+     */
+    soundClue: z.optional(z.literal(true)),
     soundCues: z.optional(z.partialRecord(z.enum(CUES), soundAssignment)),
     mechanism: z.optional(mechanisms),
   })).check(z.maxLength(ROOM_LIMITS.entities)),

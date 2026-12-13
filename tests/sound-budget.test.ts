@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { SoundPlayer } from '../src/audio/sound-player';
 import { soundBudget, soundLayers, SOUND_LIMITS, type SoundMeasure } from '../src/apps/sound-editor/sound-budget';
 import { ambienceReaction } from '../src/apps/sound-editor/source-kind';
 import { CUE_ASSETS } from '../src/audio/cue-assets';
@@ -53,8 +54,8 @@ test('Sons : trop de sons continus pour le profil : la mesure passe au-dessus de
   const budget = soundBudget(loaded);
   expect(budget.limiting?.id).toBe('continuous');
   expect(budget.state).toBe('over');
-  // Five held sounds of two layers each, plus the richest triggered one.
-  expect(measure(loaded, 'voices').value).toBe(measure(room, 'voices').value + 4 * CUE_ASSETS.chime.length);
+  // Five held sounds of two layers each and their background noise (one voice, A1), plus the richest triggered one.
+  expect(measure(loaded, 'voices').value).toBe(measure(room, 'voices').value + 4 * (CUE_ASSETS.chime.length + 1));
   expect(measure(loaded, 'speakers')).toMatchObject({ value: 7, state: 'near' });
 
   // « PC ancien » : the same level weighs more against smaller limits; « libre » limits nothing.
@@ -77,4 +78,12 @@ test('Sons : les couches d’un son viennent de sa recette du niveau, sinon du s
   const recipe = room.settings!.soundLibrary![variant!]!;
   expect(soundLayers(room, variant!)).toBe((recipe.recipe.layers ?? CUE_ASSETS[recipe.base]).length);
   expect(soundLayers(room, 'son-inconnu')).toBe(0);
+});
+
+test('A1 : un objet avec un bruit de fond compte dans les sons continus, même sans haut-parleur', () => {
+  const room = complexeRoom();
+  const crate = room.entities.find(entity => entity.mechanism?.type === 'push-block')!;
+  const loaded = roomSchema.parse({ ...room, entities: room.entities.map(entity => entity === crate ? { ...entity, soundLoop: { kind: 'machine' } } : entity) });
+  expect(measure(loaded, 'continuous').value).toBe(measure(room, 'continuous').value + 1);
+  expect(SOUND_LIMITS.continuous['low-spec']).toBe(new SoundPlayer(() => true).loopCap);
 });

@@ -19,8 +19,8 @@ export interface SoundsRemoved {
   readonly settings: number;
 }
 
-type SoundFields = Pick<Entity, 'soundCues' | 'soundGain' | 'soundReach' | 'soundTransmission' | 'soundPurpose' | 'soundDecor'>;
-const SOUND_FIELDS = ['soundCues', 'soundGain', 'soundReach', 'soundTransmission', 'soundPurpose', 'soundDecor'] as const satisfies readonly (keyof SoundFields)[];
+type SoundFields = Pick<Entity, 'soundCues' | 'soundGain' | 'soundReach' | 'soundTransmission' | 'soundPurpose' | 'soundDecor' | 'soundClue'>;
+const SOUND_FIELDS = ['soundCues', 'soundGain', 'soundReach', 'soundTransmission', 'soundPurpose', 'soundDecor', 'soundClue'] as const satisfies readonly (keyof SoundFields)[];
 
 /**
  * The sound settings of one object as the game needs them, or `undefined` when nothing changes.
@@ -45,6 +45,8 @@ function playedSounds(entity: Entity): { fields: SoundFields; removed: number } 
     else {
       if (entity.soundGain !== undefined && entity.soundGain !== 1) { fields.soundGain = entity.soundGain; removed--; }
       if (entity.soundReach !== undefined) { fields.soundReach = entity.soundReach; removed--; }
+      // A clue (audio v2, A2) keeps its priority and its note in the notebook.
+      if (entity.soundClue) { fields.soundClue = true; removed--; }
       const through = entity.soundTransmission;
       if (through) {
         const usualFloor = through.floor === undefined || through.floor === USUAL_SOUND_TRANSMISSION.floor;
