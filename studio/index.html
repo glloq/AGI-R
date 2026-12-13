@@ -10,6 +10,9 @@
        later loads (scene, room, test) use the compact card (class boot--compact, set by
        src/loading/boot-screen.ts). The page background itself is not changed. */
     body { margin: 0; }
+    /* Neural Boot of the Lab (lot NB, greg 2026-12-13): the mini-world while the Lab loads, in its
+       shadow root (src/loading/neural-boot), Lab colours. Black until its first frame. */
+    #neural-boot { position: fixed; z-index: 60; inset: 0; background: #000; }
     #boot { --neon: #c6ff18; position: fixed; z-index: 50; inset: 0; box-sizing: border-box; padding: 24px; overflow: auto;
       display: grid; align-content: center; justify-items: center; gap: 18px; background: #070e09; color: #d9e7d2;
       font: 14px system-ui, sans-serif; text-align: center; }
@@ -81,6 +84,7 @@
   </style>
 </head>
 <body>
+  <div id="neural-boot"></div>
   <section id="boot" aria-label="Démarrage du R-01">
     <div class="boot-logo-screen" id="boot-logo-screen"><svg class="logo" viewBox="0 0 320 240" role="img" aria-label="Logo AGI-R">
   <defs>
