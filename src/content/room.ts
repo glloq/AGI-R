@@ -6,6 +6,7 @@ import { artworkIds, faces, frameStyles, IMAGE_ID, isPictureId, POSTER_ID, isSur
 import { bundledImage } from './image-library';
 import { faceIds } from './console-faces';
 import { isZiaScreenModel, ziaTints } from './zia-screens';
+import { scoreSettingsSchema } from './score-board';
 import { ziaRepliesSchema } from './zia';
 import { MINI_GAME_IDS, WINDOW_FRAMES, WINDOW_SIZES } from './mini-games';
 import { ziaKeywordsSchema } from './zia-keywords';
@@ -1307,10 +1308,13 @@ export const roomDocumentSchema = z.strictObject({
      * the images in the screen's phosphor tint.
      */
     screen: z.optional(z.strictObject({
-      show: z.enum(['image', 'slides', 'off']),
+      /** Lot Z-13 (optional value, no schema bump): `scores`, the score board of the play. */
+      show: z.enum(['image', 'slides', 'off', 'scores']),
       images: z.optional(z.array(z.enum(artworkIds)).check(z.minLength(1), z.maxLength(8))),
       seconds: z.optional(num(0.5, 30)),
       colour: z.optional(z.boolean()),
+      /** Lot Z-13: the lines of the score board, what lights it (`score-board.ts`). */
+      scores: z.optional(scoreSettingsSchema),
     })),
     /**
      * Imported model drawn instead of the kit (v19, docs/37): the id of a model stored with the
@@ -1550,7 +1554,7 @@ export const roomDocumentSchema = z.strictObject({
   room.entities.forEach((entity, index) => {
     if (entity.zia && !isZiaScreenModel(entity.model)) context.addIssue({ code: 'custom', path: ['entities', index, 'zia'], message: 'ZIA ne s’affiche que sur un écran du kit (moniteur, télé, écran mural…).' });
     if (entity.screen && !isZiaScreenModel(entity.model)) context.addIssue({ code: 'custom', path: ['entities', index, 'screen'], message: 'Seul un écran plat du kit montre une image (moniteur, télé, grand écran…).' });
-    if (entity.screen && entity.screen.show !== 'off' && !entity.screen.images?.length) context.addIssue({ code: 'custom', path: ['entities', index, 'screen', 'images'], message: 'Choisissez au moins une image pour cet écran.' });
+    if (entity.screen && entity.screen.show !== 'off' && entity.screen.show !== 'scores' && !entity.screen.images?.length) context.addIssue({ code: 'custom', path: ['entities', index, 'screen', 'images'], message: 'Choisissez au moins une image pour cet écran.' });
   });
   // Backstage: pure logic, or a sound point (a speaker with a background noise, SO-U6), and nothing
   // the robot could bump into.

@@ -567,6 +567,8 @@ export function startSession(
       showEndTable(host, {
         title: world.room.title, shown, values: world.stats.state.values,
         history: playerHistory?.history(), previous: playerHistory?.previousRecords(), rooms: world.room.floorPlan?.rooms.length,
+        roomTimes: Object.entries(world.stats.state.roomTimes ?? {}).filter(([, seconds]) => seconds >= 0.5).sort((a, b) => b[1] - a[1])
+          .map(([id, seconds]) => [world.room.floorPlan?.rooms.find(room => room.id === id)?.label ?? id, seconds] as const),
       }, () => {
         ending = false;
         paused = false;
