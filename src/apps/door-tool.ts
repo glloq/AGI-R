@@ -48,13 +48,18 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
     <div data-door-tool-picker></div>
     <p class="route-message" data-door-tool-message hidden></p>
     <section class="route-list"><h4 data-door-tool-title></h4><ul data-door-tool-list></ul></section>`;
-  const picker = doorPicker(next => {
-    pick = next;
-    say('Cliquez sur un mur dans la vue pour poser cette ouverture.', 'info');
-    refresh();
-  }, { label: 'Taille et type d’ouverture' });
-  picker.set(pick, undefined);
-  element.querySelector('[data-door-tool-picker]')!.append(picker.element);
+  // Built on the first opening: its pictures are rendered then, not with the catalogue's (OP-11).
+  let picker: ReturnType<typeof doorPicker> | undefined;
+  function ensurePicker() {
+    if (picker) return;
+    picker = doorPicker(next => {
+      pick = next;
+      say('Cliquez sur un mur dans la vue pour poser cette ouverture.', 'info');
+      refresh();
+    }, { label: 'Taille et type d’ouverture' });
+    picker.set(pick, undefined);
+    element.querySelector('[data-door-tool-picker]')!.append(picker.element);
+  }
 
   const plan = (): FloorPlan | undefined => {
     const current = host.room()?.floorPlan;
@@ -146,6 +151,7 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
     setOpen(value: boolean) {
       open = value;
       element.hidden = !value;
+      if (value) ensurePicker();
       if (value) refresh();
       const canvas = stage.querySelector('canvas');
       if (canvas) canvas.dataset.doorTool = value ? 'on' : '';
