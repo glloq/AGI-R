@@ -503,7 +503,16 @@ export function startSession(
     capabilities: capabilities.views(),
     modes: world.robotModes,
   }), () => {
-    if (world.room.settings?.loading?.robot?.view === 'robot' && heldView !== undefined) heldView = true;
+    const keep = world.room.settings?.loading?.robot?.view === 'robot';
+    if (heldView === undefined) return;
+    // In a front-opening capsule the robot view stays held until R-01 is out (ADR 0150).
+    if (world.capsuleView) {
+      if (keep) heldView = true;
+      return;
+    }
+    const back = keep || heldView;
+    heldView = undefined;
+    setFirstPerson(back);
   });
   /** Benchmark only: GPU time per frame when the browser exposes a timer query. */
   const gpuTimer = options.onFrame ? new GpuTimer(view.renderer.getContext() as WebGL2RenderingContext) : undefined;

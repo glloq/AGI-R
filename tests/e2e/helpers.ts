@@ -531,6 +531,8 @@ export async function openTestRoom(page: Page, room: { readonly title: string } 
   } else if (!edit) {
     await switchMode(page);
     await until(placed);
+    // Every start in play boots R-01 first (RB-2, under 4 s, the robot held).
+    await until(() => page.evaluate(() => !/^(wait|on)$/.test(document.querySelector('canvas[data-robot-model]')?.getAttribute('data-robot-boot') ?? '')));
     // The keys drive R-01 at once, as after a direct link.
     await page.locator('canvas[data-robot-model]').focus();
   }
