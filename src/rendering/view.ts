@@ -3,7 +3,7 @@ import { shellOf } from './ink-feet';
 import { fullLook, type GraphicsProfile } from '../core/graphics-profiles';
 import { DEFAULT_REFLECTIONS, operated } from '../content/room';
 import { ACTIVE_GLOW, blinkOn, blinkPhase, blinks, nightGlow } from '../content/light-language';
-import { nextPaint } from '../loading/browser';
+import { bootPacing, nextPaint } from '../loading/browser';
 import { castsShadow, drawnInPlay, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, markStanding, receivesShadow, type Indicator } from './kit/scene';
 import { fixedPosters } from '../content/static-entity';
 import { PushedShadows } from './pushed-shadows';
@@ -1541,7 +1541,9 @@ export class View {
     this.kit.setReflective(reflections > 0);
     // The editor shows its room first and builds the environment after its first frame (OP-5): in
     // software rendering it held the Lab's opening for two seconds (4.9 against 3.0 s, Complexe).
-    this.environmentLater = reflections > 0 && !this.environment && this.editable && !hasReflectionEnvironment(this.renderer);
+    // Behind a Neural Boot asking for breaths, the game's view builds it in a step of its own too
+    // (`buildPendingEnvironment`), between the room's construction and its shaders.
+    this.environmentLater = reflections > 0 && !this.environment && (this.editable || bootPacing()) && !hasReflectionEnvironment(this.renderer);
     if (reflections > 0 && !this.environment && !this.environmentLater) {
       // Built once per renderer, so by the first « Qualité » room of a visit only. The time read
       // here is the time to issue the commands: the graphics process filters afterwards, and the
@@ -2090,6 +2092,23 @@ export class View {
    * Done before the next frame once something that holds materials entered the scene or the
    * lighting changed; the materials shared between views are reset by the next view the same way.
    */
+  /**
+   * Behind a Neural Boot (greg, 2026-12-13): the environment put off at construction is built now,
+   * before the shaders are compiled (its materials then compile once, with it). True when it was:
+   * the graphics process filters it at the next presentation, a freeze of its own.
+   */
+  buildPendingEnvironment(): boolean {
+    if (!this.environmentLater || this.editable) return false;
+    this.environmentLater = false;
+    if (this.disposed || this.environment || this.reflections <= 0 || this.renderer.getContext().isContextLost()) return false;
+    const started = performance.now();
+    this.environment = reflectionEnvironment(this.renderer);
+    this.expose('environmentMs', (performance.now() - started).toFixed(0));
+    this.reflectionsDirty = true;
+    this.changes++;
+    return true;
+  }
+
   /** The editor's environment, once its first frame is on screen (OP-5). */
   private buildEnvironmentLater() {
     this.environmentLater = false;
