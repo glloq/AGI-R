@@ -1,0 +1,108 @@
+import type { Entity, Room } from './room';
+import { ACTION_SOUNDS, type ActionSound } from './sound-cues';
+
+/**
+ * What a wall, an open door and a floor let through when a source says nothing: the values the
+ * game falls back on (`DEFAULT_SOUND_TRANSMISSION`, `audio/occlusion.ts`; `tests/sound-export.test.ts`
+ * keeps the two equal). Written here because the export never reaches the game's audio code.
+ */
+export const USUAL_SOUND_TRANSMISSION = { wall: 0.2, openDoor: 1, floor: 0.2 } as const;
+
+/** The label the schema asks for, where nobody reads it (as `game-export.ts` for the other names). */
+const UNSEEN = '-';
+
+/** What the export took out of the sounds of a level. */
+export interface SoundsRemoved {
+  /** Variants of the library that no sound the player can hear is assigned to. */
+  readonly variants: number;
+  /** Settings that changed nothing in play: fields of objects and assignments of the level. */
+  readonly settings: number;
+}
+
+type SoundFields = Pick<Entity, 'soundCues' | 'soundGain' | 'soundReach' | 'soundTransmission' | 'soundPurpose' | 'soundDecor'>;
+const SOUND_FIELDS = ['soundCues', 'soundGain', 'soundReach', 'soundTransmission', 'soundPurpose', 'soundDecor'] as const satisfies readonly (keyof SoundFields)[];
+
+/**
+ * The sound settings of one object as the game needs them, or `undefined` when nothing changes.
+ *
+ * - `soundPurpose` sorts the points of the Plan sonore (« ambiance »): the game never reads it.
+ * - An object without a mechanism never sounds (a cue comes from a mechanism's signal, a melody
+ *   from a speaker): all its sound settings go.
+ * - A volume of 1, a cue assigned to itself, a transmission equal to the usual one (or its floor
+ *   share alone) say what the game does anyway.
+ * - A source at volume 0 is never heard: its reach, its transmission and its sounds go. Its volume
+ *   stays, and `soundDecor` too (a muted speaker still decides whether ZIA may speak through it).
+ */
+function playedSounds(entity: Entity): { fields: SoundFields; removed: number } | undefined {
+  if (!SOUND_FIELDS.some(key => entity[key] !== undefined)) return undefined;
+  const fields: { -readonly [K in keyof SoundFields]: SoundFields[K] } = {};
+  const cues = Object.entries(entity.soundCues ?? {}).filter(([, sound]) => sound !== undefined);
+  // What is set, a sound assigned counting for one; what stays is taken off as it is kept.
+  let removed = cues.length + SOUND_FIELDS.filter(key => key !== 'soundCues' && entity[key] !== undefined).length;
+  if (entity.mechanism) {
+    if (entity.soundDecor) { fields.soundDecor = true; removed--; }
+    if (entity.soundGain === 0) { fields.soundGain = 0; removed--; }
+    else {
+      if (entity.soundGain !== undefined && entity.soundGain !== 1) { fields.soundGain = entity.soundGain; removed--; }
+      if (entity.soundReach !== undefined) { fields.soundReach = entity.soundReach; removed--; }
+      const through = entity.soundTransmission;
+      if (through) {
+        const usualFloor = through.floor === undefined || through.floor === USUAL_SOUND_TRANSMISSION.floor;
+        if (through.wall !== USUAL_SOUND_TRANSMISSION.wall || through.openDoor !== USUAL_SOUND_TRANSMISSION.openDoor || !usualFloor) {
+          fields.soundTransmission = { wall: through.wall, openDoor: through.openDoor, ...(usualFloor ? {} : { floor: through.floor }) };
+          // A usual floor share written beside other shares goes alone: one setting less.
+          if (!usualFloor || through.floor === undefined) removed--;
+        }
+      }
+      const kept = cues.filter(([cue, sound]) => sound !== cue);
+      if (kept.length) { fields.soundCues = Object.fromEntries(kept) as NonNullable<Entity['soundCues']>; removed -= kept.length; }
+    }
+  }
+  return removed ? { fields, removed } : undefined;
+}
+
+/**
+ * The sounds of a level for « Exporter pour le jeu » (lot SO-U12): the same sounds, heard the same
+ * way, without what only the atelier Sons reads and what changes nothing in play. Then the variants
+ * of the library that nothing audible is assigned to, and the names of the others (the player never
+ * sees a variant's name; the schema wants one, it becomes « - »).
+ *
+ * Pure, and it copies only what it changes: the atelier calls it to show what the game will keep.
+ */
+export function soundsForPlay(room: Room): { room: Room; removed: SoundsRemoved } {
+  let settingsRemoved = 0;
+  let entities: Entity[] | undefined;
+  room.entities.forEach((entity, index) => {
+    const played = playedSounds(entity);
+    if (!played) return;
+    const copy: Record<string, unknown> = { ...entity };
+    for (const key of SOUND_FIELDS) delete copy[key];
+    (entities ??= [...room.entities])[index] = { ...copy, ...played.fields } as Entity;
+    settingsRemoved += played.removed;
+  });
+  const kept = entities ?? room.entities;
+
+  const settings = room.settings;
+  const actions = Object.entries(settings?.actionSounds ?? {}).filter(([event, sound]) => sound !== undefined && sound !== ACTION_SOUNDS[event as ActionSound]);
+  const actionsRemoved = Object.keys(settings?.actionSounds ?? {}).length - actions.length;
+  settingsRemoved += actionsRemoved;
+
+  const library = settings?.soundLibrary;
+  const assigned = new Set<string>(actions.map(([, sound]) => sound));
+  for (const entity of kept) for (const sound of Object.values(entity.soundCues ?? {})) assigned.add(sound);
+  const variants = Object.entries(library ?? {}).flatMap(([id, variant]) => variant && assigned.has(id) ? [[id, variant] as const] : []);
+  const variantsRemoved = Object.keys(library ?? {}).length - variants.length;
+  const named = variants.some(([, variant]) => variant.label !== UNSEEN);
+
+  const removed = { variants: variantsRemoved, settings: settingsRemoved };
+  if (!entities && !actionsRemoved && !variantsRemoved && !named) return { room, removed };
+  const next = { ...settings } as { -readonly [K in keyof NonNullable<Room['settings']>]: NonNullable<Room['settings']>[K] };
+  if (actions.length) next.actionSounds = Object.fromEntries(actions) as NonNullable<typeof next.actionSounds>;
+  else delete next.actionSounds;
+  if (variants.length) next.soundLibrary = Object.fromEntries(variants.map(([id, variant]) => [id, { ...variant, label: UNSEEN }])) as NonNullable<typeof next.soundLibrary>;
+  else delete next.soundLibrary;
+  const out: { -readonly [K in keyof Room]: Room[K] } = { ...room, entities: kept };
+  if (Object.keys(next).length) out.settings = next;
+  else delete out.settings;
+  return { room: out, removed };
+}

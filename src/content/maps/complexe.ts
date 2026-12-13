@@ -168,6 +168,14 @@ export function complexeRoom(): Room {
         'Pièce sombre : [F] la lampe, le sol.',
         'La cage du tank monte à l’étage.',
       ], [7.4, 1.3, 6.92], '-z', 1.4));
+      // A welcome jingle (SO-U4): an ambience speaker played once when the level starts, so the Plan
+      // sonore shows its four types of points (interaction, continu, ZIA, ambiance). High on the north
+      // wall, 2 m from the red room: its zone stops at the walls, goes on muffled behind them (SO-U9)
+      // and through the ceiling into ZIA's storey (SO-U10).
+      add(piece(structure, 'speaker', 'accueil-jingle', 'Jingle d’accueil', [7, 0.18], {
+        position: [7, 2.3, 0.18], soundPurpose: 'ambience', soundDecor: true, soundReach: 8,
+        mechanism: { type: 'speaker', message: 'Jingle d’accueil.', tones: '135', seconds: 2 },
+      }));
       // A camera on its mount (CM-1), high on the south wall: it sweeps the hall and follows R-01.
       put('security-camera', 'accueil-camera', 'Caméra de l’accueil', [3.8, 6.775], {
         position: [3.8, 2.3, 6.775], yaw: 2,
@@ -265,6 +273,8 @@ export function complexeRoom(): Room {
       { id: 'rouge', label: 'Plaque de la salle rouge', once: true, when: [{ on: 'turns-on', entity: 'plaque-rouge' }], do: [cue('success'), say('Plaque chargée : le terminal de l’étage attend le code.')] },
       { id: 'ambiance-zia', label: 'Ambiance · Ventilation de l’étage', group: 'Ambiances du Plan sonore', rerun: 'ignore',
         when: [{ on: 'level-starts' }, { on: 'every', seconds: 10 }], do: [{ do: 'pulse', entity: 'zia-ventilation', input: 'in' }] },
+      { id: 'ambiance-accueil', label: 'Ambiance · Jingle d’accueil', group: 'Ambiances du Plan sonore', rerun: 'ignore',
+        when: [{ on: 'level-starts' }], do: [{ do: 'pulse', entity: 'accueil-jingle', input: 'in' }] },
       // ZIA (lots Z-3 to Z-7, docs/72 § 7): her notification, her network, the phone (C), a bubble by her speaker.
       { id: 'zia-bonjour', label: 'ZIA salue R-01', group: 'ZIA', once: true, when: [{ on: 'level-starts' }],
         // Z-11: she remembers the player's earlier plays of Complexe (kept on their machine).

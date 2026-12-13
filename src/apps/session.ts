@@ -1,5 +1,5 @@
 import { actionSoundEvent, resolvedActionSound } from '../audio/action-sounds';
-import { soundBarriers, spatialSoundGain } from '../audio/occlusion';
+import { soundBarriers, soundPath } from '../audio/occlusion';
 import { PerspectiveCamera, Vector2, Vector3, type WebGLRenderer } from 'three';
 import { levelNeeds } from '../content/level-needs';
 import { adaptiveResolutionAllowed } from '../content/engine-settings';
@@ -408,11 +408,15 @@ export function startSession(
     const mechanism = changed?.mechanism;
     const type = mechanism?.type;
     const speaking = mechanism?.type === 'speaker' && value === true;
-    const gain = changed && (assigned || (speaking && mechanism.tones)) && !options.editable && !options.autopilot
-      ? spatialSoundGain(changed, world.player, audioBarriers, openForAudio) : 0;
-    if (gain > 0 && sounds.play(assigned, undefined, gain)) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
+    // What the robot hears of it: how loud, and muffled when a wall stands in the way.
+    const { gain, muffled } = changed && (assigned || (speaking && mechanism.tones)) && !options.editable && !options.autopilot
+      ? soundPath(changed, world.player, audioBarriers, openForAudio) : { gain: 0, muffled: false };
+    if (gain > 0 && sounds.play(assigned, undefined, gain, undefined, muffled)) {
+      expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
+      expose('soundMuffled', String(muffled));
+    }
     if (changed && speaking) {
-      sounds.tune(mechanism.tones, gain);
+      sounds.tune(mechanism.tones, gain, muffled);
       if (!changed.soundDecor) note(announcementNote(world.room.id, changed));
     }
     if (type === 'light') shade = undefined;
