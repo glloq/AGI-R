@@ -11,11 +11,11 @@ test('vue 3D : plafonds, murs de dos, pièce seule, caméra libre et éclairage 
   const aids = page.getByRole('group', { name: 'Aides de la vue' });
   await expect(aids).toBeVisible();
 
-  // In the bar over the view, from the left (greg, 2026-12-09): pivot, camera | light | ceilings,
+  // In the bar over the view, from the left (greg, 2026-12-09): pivot, plan 2D (PV-3), camera | light | ceilings,
   // near walls, one room | collisions, infos, lines (2026-12-11) | grid, rotation. Pivot, light, ceilings and near walls on by default.
   const bar = page.locator('.editor-topbar');
   const order = await bar.locator('[data-edit-pivot], [data-aid], [data-edit-snap]').evaluateAll(nodes => nodes.map(node => (node as HTMLElement).dataset.aid ?? ('editPivot' in (node as HTMLElement).dataset ? 'pivot' : 'grid')));
-  expect(order).toEqual(['pivot', 'camera', 'light', 'ceilings', 'cutaway', 'room', 'storey', 'collisions', 'info', 'lines', 'grid']);
+  expect(order).toEqual(['pivot', 'plan', 'camera', 'light', 'ceilings', 'cutaway', 'room', 'storey', 'collisions', 'info', 'lines', 'grid']);
   await expect(bar.locator('[data-edit-pivot]')).toHaveAttribute('aria-pressed', 'true');
   await expect(aids.getByRole('button', { name: 'Éclairage : travail ou jeu' })).toHaveAttribute('aria-pressed', 'true');
 

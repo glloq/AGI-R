@@ -1,0 +1,82 @@
+// Lot PV-3 (docs/91) : dans Construire, le bouton « Plan 2D » des aides de la vue montre le plan
+// du niveau à la place de la vue 3D (prêtée) ; un clic choisit un objet, glisser le déplace au sol
+// (une étape d'annulation), les touches de la vue marchent depuis le plan ; la structure du plan
+// d'étage refuse d'être déplacée. La vue 3D reste celle par défaut (réponse 680).
+import { expect, test } from '@playwright/test';
+import { fixtureRoom, openTestRoom, switchMode } from './helpers';
+
+test('Construire sur le plan 2D : choisir, glisser, annuler, tourner, vue 3D prêtée', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openTestRoom(page, fixtureRoom('salles/laboratoire'));
+  const view = page.locator('canvas[data-robot-model]');
+  await expect(view).toHaveAttribute('data-robot-position', /,/);
+  await switchMode(page);
+  const shell = page.locator('.studio-shell');
+  const aid = page.locator('[data-aid="plan"]');
+  await expect(aid).toHaveAttribute('aria-pressed', 'false');
+  const plan = page.locator('[data-build-plan-canvas]');
+  await expect(plan).toBeHidden();
+
+  await aid.click();
+  await expect(aid).toHaveAttribute('aria-pressed', 'true');
+  await expect(plan).toBeVisible();
+  await expect(shell).toHaveAttribute('data-build-plan', '');
+  await expect(view).toHaveAttribute('data-lent', 'true');
+  const spots = async () => JSON.parse((await plan.getAttribute('data-plan-spots'))!) as Record<string, [number, number]>;
+  const box = (await plan.boundingBox())!;
+  const before = (await spots()).manivelle!;
+
+  // A click chooses the crank (the inspector shows it).
+  await page.mouse.click(box.x + before[0], box.y + before[1]);
+  await expect(plan).toHaveAttribute('data-plan-selected', 'manivelle');
+  await expect(page.locator('[data-edit-message]')).not.toContainText('bloqué');
+
+  // A drag slides it on the ground: one undo step.
+  await page.mouse.move(box.x + before[0], box.y + before[1]);
+  await page.mouse.down();
+  await page.mouse.move(box.x + before[0] + 30, box.y + before[1] + 20, { steps: 5 });
+  await page.mouse.move(box.x + before[0] + 60, box.y + before[1] + 40, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => (await spots()).manivelle![0]).toBeGreaterThan(before[0] + 30);
+  const after = (await spots()).manivelle!;
+  expect(after[1]).toBeGreaterThan(before[1] + 15);
+  await expect(plan).toHaveAttribute('data-plan-selected', 'manivelle');
+  // The keys of the view work from the plan: Ctrl+Z puts it back.
+  await page.keyboard.press('Control+z');
+  await expect.poll(async () => (await spots()).manivelle).toEqual(before);
+  // R turns it, from the plan too.
+  const angle = await plan.getAttribute('data-plan-angle');
+  await page.keyboard.press('r');
+  await expect(plan).not.toHaveAttribute('data-plan-angle', angle!);
+  await page.keyboard.press('Control+z');
+  await expect(plan).toHaveAttribute('data-plan-angle', angle!);
+
+  // The structure of the floor plan stays where the plan puts it.
+  const door = (await spots())['plan-door-porte-sas']!;
+  await page.mouse.move(box.x + door[0], box.y + door[1]);
+  await page.mouse.down();
+  await page.mouse.move(box.x + door[0] + 40, box.y + door[1], { steps: 5 });
+  await page.mouse.up();
+  await expect(page.locator('[data-edit-message]')).toContainText('plan d’étage');
+  expect((await spots())['plan-door-porte-sas']).toEqual(door);
+
+  // A click in the void empties the selection; the button gives the 3D view back, remembered.
+  await page.mouse.click(box.x + 6, box.y + box.height - 60);
+  await expect(plan).toHaveAttribute('data-plan-selected', '');
+  await aid.click();
+  await expect(plan).toBeHidden();
+  await expect(view).toHaveAttribute('data-lent', 'false');
+  expect(await page.evaluate(() => localStorage.getItem('agi-r-build-plan'))).toBe('off');
+  // An atelier with its own view sets the plan aside; back in Construire it comes back.
+  await aid.click();
+  await expect(plan).toBeVisible();
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Automatiser' }).click();
+  await expect(shell).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
+  await expect(plan).toBeHidden();
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Construire' }).click();
+  await expect(plan).toBeVisible();
+  // Tester: the game plays in 3D.
+  await switchMode(page);
+  await expect(plan).toBeHidden();
+  await expect(view).not.toHaveAttribute('data-lent', 'true');
+});
