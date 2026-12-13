@@ -81,3 +81,11 @@ describe('plateformes réglables (lot PF-1, docs/92)', () => {
     expect(roomSchema.safeParse({ ...shell(), entities: [...shell().entities, human] }).success).toBe(true);
   });
 });
+
+describe('Complexe, carte crash test (PF-1)', () => {
+  it('le palier de 48 cm est sur pieds, bleu', async () => {
+    const { complexeRoom } = await import('../src/content/maps/complexe');
+    const landing = complexeRoom().entities.find(entity => entity.id === 'saut-palier')!;
+    expect(platformChoice(landing.form!.params)).toMatchObject({ mount: 'legs', tint: 2 });
+  });
+});

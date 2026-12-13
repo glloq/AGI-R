@@ -246,7 +246,8 @@ export function complexeRoom(): Room {
       add(up(piece(structure, 'exit', 'sortie', 'Trappe de sortie', [7.4, 2.6], { model: 'exit-hatch', mechanism: { type: 'exit', locked: true } })));
       // Jumps (P-1, P-0): a step (small hop), a crate (charged jump), a landing (at the limit).
       for (const [id, label, x, h, style, edge] of [['saut-marche', 'Marche (12 cm)', 4.4, 0.12, 0, 0], ['saut-caisse', 'Caisse (30 cm)', 5.3, 0.3, 3, 0], ['saut-palier', 'Palier (48 cm)', 6.3, 0.48, 4, 2]] as const) {
-        add(platform(id, label, [x, 2.9], { w: 0.6, d: 0.6, h, style, edge }));
+        // PF-1 (docs/92): the landing on steel legs, blue; R-01 (38 cm) drives under its deck (42 cm).
+        add(platform(id, label, [x, 2.9], { w: 0.6, d: 0.6, h, style, edge, ...(id === 'saut-palier' ? { mount: 2, tint: 2 } : {}) }));
       }
       // A moving platform (P-2, P-2b): R-01 drives on, it leaves to the east, then rises 30 cm northwards.
       add(platform('zia-plateforme-mobile', 'Plateforme mobile', [0.9, 3], { w: 0.8, d: 0.8, h: 0.07, style: 4, edge: 2 },

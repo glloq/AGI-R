@@ -52,8 +52,9 @@ describe('pièges (lot P-3)', () => {
     run(world, 0.9);
     expect(at(world)[1]).toBeCloseTo(0.06, 2);
     expect(world.falls).toBe(0);
-    // 1 s on it, then it shakes 0,4 s and falls 0,45 s: R-01 falls into the pit, back where it stood.
-    run(world, 1.2);
+    // 1 s on it, then it shakes 0,4 s and falls 0,45 s: R-01 falls into the pit (0,8 s seen
+    // falling, lot PF-2), back where it stood.
+    run(world, 2);
     expect(world.falls).toBe(1);
     expect(world.player[0]).toBeCloseTo(-1.5, 1);
     expect(world.player[1]).toBeCloseTo(0, 3);
@@ -75,7 +76,7 @@ describe('pièges (lot P-3)', () => {
     run(world, 1.2);
     // Not yet through it: the last safe place.
     put(world, 1, 0, 1);
-    run(world, 0.1);
+    run(world, 0.9);
     expect(world.falls).toBe(1);
     expect(world.player[0]).toBeCloseTo(-1.5, 1);
     put(world, -2.4, 0, 2.1);
@@ -86,7 +87,7 @@ describe('pièges (lot P-3)', () => {
     expect(saved.checkpoint.position).toEqual([-2.5, 0, 2]);
     expect(World.restore(world.room, saved)!.snapshot()).toEqual(world.snapshot());
     put(world, 1, 0, 1);
-    run(world, 0.1);
+    run(world, 0.9);
     expect(world.falls).toBe(2);
     expect(world.player[0]).toBeCloseTo(-2.5, 3);
     expect(world.player[2]).toBeCloseTo(2, 3);
@@ -107,11 +108,43 @@ describe('pièges (lot P-3)', () => {
     expect(first.type === 'keys' ? first.keys[0]!.v : undefined).toEqual([0, -TRAP_AWAY, 0]);
   });
 
+  it('vraie chute (lot PF-2) : R-01 s’enfonce sous le plan noir, caméra fixe, puis repart ; réglable', () => {
+    const world = new World(room([pit]));
+    run(world, 1.2);
+    put(world, 1, 0, 1);
+    run(world, 0.1);
+    // Falling: under the floor, no reprise yet, the hole kept where it went in; it answers nothing.
+    expect(world.sinking?.at).toEqual([1, 0, 1]);
+    expect(world.falls).toBe(0);
+    run(world, 0.4);
+    expect(world.player[1]).toBeLessThan(-0.38);
+    expect(world.player[1]).toBeGreaterThan(-0.5);
+    world.step(1, 0, 1 / 30);
+    expect(world.player[0]).toBeCloseTo(1, 6);
+    run(world, 0.35);
+    expect(world.sinking).toBeUndefined();
+    expect(world.falls).toBe(1);
+    expect(world.player[1]).toBeCloseTo(0, 3);
+    // 0 s: back at once, as before; 2 s: still falling after 1,5 s.
+    const quick = new World(room([pit], [-1.5, 0, 0], { fallHold: 0 }));
+    run(quick, 1.2);
+    put(quick, 1, 0, 1);
+    run(quick, 0.1);
+    expect(quick.falls).toBe(1);
+    const slow = new World(room([pit], [-1.5, 0, 0], { fallHold: 2 }));
+    run(slow, 1.2);
+    put(slow, 1, 0, 1);
+    run(slow, 1.5);
+    expect(slow.falls).toBe(0);
+    run(slow, 0.6);
+    expect(slow.falls).toBe(1);
+  });
+
   it('chute en mode « déconnexion » : R-01 repart du départ du niveau', () => {
     const world = new World(room([pit], [-1.5, 0, 0], { fall: 'disconnect' }));
     run(world, 1.2);
     put(world, 1, 0, 1);
-    run(world, 0.1);
+    run(world, 0.9);
     expect(world.disconnections).toBe(1);
     expect(world.falls).toBe(0);
     expect(world.player[0]).toBeCloseTo(-1.5, 3);

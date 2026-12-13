@@ -22,6 +22,10 @@ const escape = (text: string) => text.replace(/[&<>"]/g, char => `&${({ '&': 'am
 /** Pictures of the models (lot PF-3), drawn once per visit with the catalogue's thumbnails. */
 const pictures = new Map<string, string>();
 const PICTURE_SIZE = 40;
+/** Markers drawn flat on the floor, whose 3D thumbnail would say nothing: a drawn picture instead. */
+const svgPicture = (body: string) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">${body}</svg>`)}`;
+pictures.set('pit', svgPicture('<path d="M4 26 20 18 36 26 20 34z" fill="#000" stroke="#f2c31b" stroke-width="2" stroke-dasharray="3 2"/>'));
+pictures.set('checkpoint', svgPicture('<ellipse cx="20" cy="26" rx="15" ry="7" fill="none" stroke="#35c9b0" stroke-width="4"/><path d="M20 6v18M20 6l9 4-9 4" stroke="#35c9b0" stroke-width="2" fill="#35c9b0"/>'));
 
 export function mountEquipmentSide(host: EquipmentHost) {
   const element = document.createElement('div');

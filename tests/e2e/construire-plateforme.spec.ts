@@ -226,3 +226,41 @@ test('parcours en un clic : le pont sur un trou pose quai, pont mobile, trou noi
   await expect(page.locator('[data-form-settings="platform"]')).toBeVisible();
   await expect(page.locator('[data-form-settings="platform"]')).toContainText('Mouvement');
 });
+
+// Lots PF-1 et PF-3 (docs/92, greg 2026-12-13) : modèles en images glissés dans la vue ; plateforme
+// humaine séparée, liaison mécanique et couleur dans la fiche.
+test('plateformes : glisser une image dans la vue, plateforme humaine sur pieds, au plafond, couleur', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
+  const canvas = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.getByRole('button', { name: 'Plateformes', exact: true }).click();
+  const side = left.locator('[data-equipment-side]');
+  const human = side.locator('[data-equipment-model="form:platform:human"]');
+  await expect(human.locator('img')).toHaveCount(1);
+  await expect(human).toHaveAttribute('draggable', 'true');
+  if (process.env.AGI_R_SAVE_PHOTOS) {
+    await expect(human.locator('img')).toHaveAttribute('src', /./, { timeout: 30_000 });
+    await expect(side.locator('[data-equipment-model="kit:roof-walkway"] img')).toHaveAttribute('src', /./, { timeout: 30_000 }).catch(() => undefined);
+    await side.locator('.route-models').screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/plateformes-images.png` });
+  }
+  // Dragged into the view: posed where it is let go, chosen, its sheet open.
+  const box = (await canvas.boundingBox())!;
+  await human.dragTo(canvas, { targetPosition: { x: box.width * 0.5, y: box.height * 0.7 } });
+  await expect(canvas).toHaveAttribute('data-edit-selection', /^plateforme-humaine-\d+$/);
+  const sheet = page.locator('[data-form-settings="platform"]');
+  await expect(sheet).toHaveAttribute('data-platform-scale', 'human');
+  await expect(sheet.locator('h3')).toHaveText('Plateforme humaine');
+  await expect(sheet.locator('[data-platform-mount="legs"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(sheet.locator('[data-platform-height="1.5"]')).toHaveAttribute('aria-pressed', 'true');
+  // Hung from the ceiling: rods up to it, their length shown.
+  await sheet.locator('[data-platform-mount="ceiling"]').click();
+  await expect(sheet.locator('[data-platform-mount="ceiling"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(sheet.locator('[data-form-param="up"]')).toBeVisible();
+  // Blue.
+  await sheet.locator('[data-platform-tint="2"]').click();
+  await expect(sheet.locator('[data-platform-tint="2"]')).toHaveAttribute('aria-pressed', 'true');
+  await frameSelection(page);
+  if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/plateforme-humaine.png` });
+});

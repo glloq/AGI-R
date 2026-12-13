@@ -44,3 +44,11 @@ de quoi tester vite, sans dépasser ses budgets (salle de ZIA 39/40 matériaux, 
   reste indépendante une fois posée ?
 - **704** Tapis par points : même tracé que les conduits mais au sol seulement (reco), ou aussi en
   pente entre deux hauteurs ?
+- **705** Lien avec Animer : le mouvement d'une plateforme est un clip généré par le moteur. Le bouton
+  « Ouvrir dans Animer » doit-il (a) montrer ce clip dans Animer en lecture, modifiable seulement dans la
+  fiche (reco, rien ne se perd), ou (b) le convertir en vrai clip d'Animer (plus de réglages, mais la fiche
+  « Mouvement » ne le gère plus) ?
+
+## 4. Fait
+
+PF-1, PF-2, PF-3 : docs/status/2026-12-13-pf-1-pf-3.md.
