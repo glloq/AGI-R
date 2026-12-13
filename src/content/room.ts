@@ -316,11 +316,11 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('printer'), sheet: id, seconds: z._default(num(0.5, 30), 3) }),
   /**
    * Speaker or intercom (v30, docs/engine/30): when its input turns on, or when R-01 presses E on it,
-   * it speaks `message` (a subtitle, kept in the notebook) and plays `tones`, a tune of digits 0–9
+   * it speaks `message` (a subtitle, kept in the notebook) and plays `tones`, a tune of digits 0–9 (32 at most since SO-M5)
    * (one note each, also written in the subtitle), for `seconds` at least. Output: speaking.
    */
   z.strictObject({
-    type: z.literal('speaker'), message: text(1, 240), tones: z._default(z.string().check(z.regex(/^[0-9]{0,12}$/)), ''),
+    type: z.literal('speaker'), message: text(1, 240), tones: z._default(z.string().check(z.regex(/^[0-9]{0,32}$/)), ''),
     seconds: z._default(num(1, 30), 4),
     /** How the tune sounds (SO-M1): instrument, scale, key, tempo, note lengths, accompaniment, echo. */
     tune: z.optional(tuneSchema),

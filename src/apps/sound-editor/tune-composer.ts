@@ -118,7 +118,7 @@ export function tuneComposer(
   erase.disabled = !draft.tones;
   erase.onclick = () => change(withTones(draft, draft.tones.slice(0, -1)));
 
-  const digits = keyed(el('input', { value: draft.tones, pattern: '[0-9]{0,12}', maxLength: 12, inputMode: 'numeric' }), 'tones');
+  const digits = keyed(el('input', { value: draft.tones, pattern: `[0-9]{0,${MAX_TUNE_NOTES}}`, maxLength: MAX_TUNE_NOTES, inputMode: 'numeric' }), 'tones');
   digits.onchange = () => {
     if (digits.reportValidity()) change(withTones(draft, digits.value));
   };

@@ -196,7 +196,7 @@ sous-titre les écrit) ; un réglage facultatif `tune` du haut-parleur dit comme
 | SO-M2 | Atelier Sons : compositeur dans l'inspecteur du haut-parleur. Modèles prêts (Carillon d'accueil, Victoire, Mystère, Alerte douce, Berceuse, Bonjour robot), clavier des dix chiffres nommés dans leur gamme (un clic joue la note et l'ajoute), notes en ligne aussi larges que leur durée (un clic change la durée), ⌫, chiffres saisis au clavier, réglages. |
 | SO-M3 | Complexe : le jingle d'accueil devient le « Carillon d'accueil » (4247, carillon, 110 / min, dernière note longue, écho). |
 | SO-M4 | Silences : un silence (½ à 4 temps) après n'importe quelle note (`rests`), bouton 𝄽 et clic pour l'allonger ou le retirer. Le compositeur se joue aussi au clavier de l'ordinateur : un chiffre joue et ajoute sa note, Retour arrière retire la dernière. |
+| SO-M5 | Musique d'ambiance : 32 notes au plus au lieu de 12 (un code de clavier reste ce que l'auteur en fait). Les notes d'une longue mélodie sont programmées au fil de l'eau, 2,5 s à l'avance : quelle que soit sa longueur, seules les notes à venir tiennent des oscillateurs. Modèle « Boîte à musique (ambiance) », 24 notes. Les notes du compositeur passent à la ligne. |
 
 Sans réglage, une mélodie sonne exactement comme avant. Schéma : un champ optionnel, pas de montée de
-version. Pistes suivantes : plus de 12 notes pour les musiques d'ambiance
-(sans changer les codes), vibrato de la flûte, lecture des ambiances en boucle.
+version. Pistes suivantes : vibrato de la flûte, lecture des ambiances en boucle.

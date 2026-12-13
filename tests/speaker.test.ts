@@ -96,10 +96,12 @@ it('l’annonce en cours se sauvegarde et se restaure', () => {
   expect(restored.active('speaker')).toBe(false);
 });
 
-it('validation : un message, des notes en chiffres (12 au plus)', () => {
+it('validation : un message, des notes en chiffres (32 au plus)', () => {
   expect(roomSchema.safeParse(speakerRoom({ tones: '0123456789' })).success).toBe(true);
   expect(roomSchema.safeParse(speakerRoom({ tones: 'do-ré' })).success).toBe(false);
-  expect(roomSchema.safeParse(speakerRoom({ tones: '1234567890123' })).success).toBe(false);
+  // 32 notes since SO-M5 (the background music of an ambience), not one more.
+  expect(roomSchema.safeParse(speakerRoom({ tones: '1234567890123' })).success).toBe(true);
+  expect(roomSchema.safeParse(speakerRoom({ tones: '0123456789'.repeat(3) + '012' })).success).toBe(false);
   expect(roomSchema.safeParse(speakerRoom({ message: '' })).success).toBe(false);
 });
 

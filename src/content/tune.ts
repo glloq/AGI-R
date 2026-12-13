@@ -24,7 +24,8 @@ export const TUNE_SCALE_IDS = Object.keys(TUNE_SCALES) as TuneScale[];
 export const TUNE_HARMONIES = ['aucune', 'basse', 'tierces'] as const;
 export type TuneHarmony = (typeof TUNE_HARMONIES)[number];
 
-export const MAX_TUNE_NOTES = 12;
+/** Notes of a tune at most: 12 until SO-M5, 32 for the background music of an ambience. */
+export const MAX_TUNE_NOTES = 32;
 /** 150 beats a minute: one beat lasts the 0.4 s of a note before SO-M1. */
 export const DEFAULT_TEMPO = 150;
 
