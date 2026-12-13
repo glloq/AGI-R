@@ -19,4 +19,7 @@ export function keepRecord(key: string, value: number): boolean {
   return true;
 }
 
+/** MJ-9: true when the player has a record starting with `prefix` (a game won at least once). */
+export const wonBefore = (prefix: string) => Object.keys(read()).some(key => key.startsWith(prefix));
+
 export const secondsWords = (seconds: number) => seconds < 60 ? `${seconds.toFixed(1).replace('.', ',')} s` : `${Math.floor(seconds / 60)} min ${String(Math.round(seconds % 60)).padStart(2, '0')}`;

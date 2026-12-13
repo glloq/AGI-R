@@ -108,3 +108,8 @@ Séquence, Tuyaux, Tir, Rythme, Détecteur, Esquive, Raquettes, Serpent, Briques
 - Ordre : Cibles, Paires, Interrupteurs, Molettes, Taquin, Labyrinthe, Séquence, Tuyaux, Caisses,
   Tir, Traversée, Rythme, Détecteur, Esquive, Tunnel, Raquettes, Serpent, Briques. La borne de
   Complexe propose les 18.
+
+## 8. MJ-9 : jeux déjà réussis
+
+- Dans la liste d'une borne multi-jeux, un jeu que le joueur a déjà gagné (un record gardé par ce
+  navigateur, sur n'importe quel écran) porte « ✓ réussi ».

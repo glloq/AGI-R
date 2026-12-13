@@ -7,6 +7,7 @@
  */
 import { MINI_GAMES, inkOn, windowOf, type MiniGameId } from '../content/mini-games';
 import type { MiniGameSettings } from '../runtime/affordance';
+import { wonBefore } from './mini-games/records';
 import { paletteOf, type MiniGame, type MountMiniGame } from './mini-games/stage';
 // Loaded with the window: nothing in the game's first CSS.
 import './mini-game-window.css';
@@ -185,6 +186,14 @@ export function openMiniGameWindow(options: MiniGameWindowOptions): MiniGameWind
       const group = document.createElement('small');
       group.textContent = MINI_GAMES[id].group;
       entry.append(group);
+      // MJ-9: the games this player already won (a record kept by this browser, any screen).
+      if (wonBefore(`${id}:`)) {
+        const won = document.createElement('small');
+        won.className = 'mg-won';
+        won.textContent = '✓ réussi';
+        entry.dataset.miniWon = '';
+        entry.append(won);
+      }
       entry.onclick = () => play(id);
       list.append(entry);
     }
