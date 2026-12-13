@@ -33,7 +33,12 @@ const loadDecor = () => import('./apps/studio-decor').then(module => Promise.all
 const host = document.querySelector<HTMLElement>('#neural-boot');
 const neural: NeuralBoot | undefined = host && new URLSearchParams(location.search).get('boot') !== 'classique'
   ? mountNeuralBoot(host, LAB_BOOT, () => undefined) : undefined;
-if (neural) document.querySelector<HTMLElement>('#boot')!.hidden = true;
+// Decorative in the Lab (nothing to do there, it leaves by itself): out of the accessibility tree, so
+// the Lab's own heading and controls stay the only ones while it covers them.
+if (neural) {
+  host!.setAttribute('aria-hidden', 'true');
+  document.querySelector<HTMLElement>('#boot')!.hidden = true;
+}
 else host?.remove();
 // The internal transmissions in its Zindustries panel, as in the game.
 const lore = neural ? rotateLore(text => neural.setText(text), () => live()) : undefined;
