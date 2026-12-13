@@ -25,6 +25,8 @@ import { mountReactionsPanel } from './reactions-panel';
 import { mountViewMenu } from './view-menu';
 import { mountLogicIndex } from './logic-index';
 import type { LogicOpen } from '../../content/level-logic';
+import { markAt, planMarks, planWires, type PlanMark, type PlanMarkRole } from '../../content/plan-wiring';
+import { mountPlanPanel } from '../plan/plan-panel';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
 type Session = ReturnType<typeof startSession>;
@@ -55,6 +57,14 @@ const VIEW_MIN = 200;
 /** « Graphe en grand »: the 3D view is a thumbnail, and the graph keeps most of the height while the level plays. */
 const BIG = { view: 110, test: 0.62 } as const;
 const DOCK_MIN = 180;
+/**
+ * Lot PV-1 (docs/91): the plan in place of the 3D view while editing, on demand: the 3D view by
+ * default, the plan remembered once chosen (greg's answer 680, 2026-12-13).
+ */
+const PLAN_KEY = 'agi-r-automation-plan';
+const ROLE_COLOURS: Readonly<Record<PlanMarkRole, string>> = { sensor: '#6fd08c', actuator: '#f2a541', both: '#7fd0e6', other: '#8a959c' };
+const ROLE_WORDS: Readonly<Record<PlanMarkRole, string>> = { sensor: 'envoie un signal', actuator: 'reçoit un signal', both: 'reçoit et envoie', other: 'relié à rien' };
+const loadPlanPref = () => { try { return localStorage.getItem(PLAN_KEY) === 'on'; } catch { return false; } };
 
 const markup = `
   <div class="auto-grip" data-auto-resize role="separator" aria-orientation="horizontal" tabindex="0" aria-label="Hauteur du graphe (flèches haut et bas)" title="Glisser pour régler la hauteur du graphe"></div>
@@ -64,6 +74,7 @@ const markup = `
       <button type="button" role="tab" data-auto-view="wiring" aria-selected="false" title="Câblage avancé : le circuit des signaux en graphe (fils, blocs logiques, règles en phrase)">Câblage avancé</button>
     </span>
     <span class="auto-spring"></span>
+    <button type="button" class="has-icon" data-auto-plan-toggle aria-pressed="false" title="Plan : le plan 2D du niveau à la place de la vue 3D, avec les objets reliés et leurs fils ; un clic choisit un objet. La vue 3D revient pendant le test">${icon('plan')}<span>Plan 2D</span></button>
     <button type="button" class="has-icon" data-auto-wide aria-pressed="false" aria-label="Élargir le panneau" title="Élargir : le panneau passe aussi sous les réglages (les réglages raccourcissent). Sinon, trois colonnes : liste, travail, réglages sur toute la hauteur">${icon('panelRight')}</button>
     <button type="button" class="has-icon" data-auto-big aria-pressed="false" aria-label="Atelier en grand" title="Atelier en grand : la vue 3D devient une vignette, et le panneau garde la hauteur pendant le test">${icon('scale')}</button>
     <button type="button" class="has-icon" data-auto-collapse aria-pressed="false" aria-label="Replier le panneau" title="Replier ou déplier le panneau">${icon('down')}</button>
@@ -1146,6 +1157,136 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     },
   };
 
+  // ---- Plan (lot PV-1, docs/91): the 2D plan in place of the 3D view while editing ---------------
+  // The view's renderer is lent while the plan is shown (as to Meshs): the room neither draws nor
+  // simulates, and comes back as it was. While the level plays, the 3D view comes back.
+  let planOn = loadPlanPref();
+  const planButton = q<HTMLButtonElement>('[data-auto-plan-toggle]');
+  let marksOf: { room: Room; graph: WiringGraph; marks: PlanMark[]; wires: ReturnType<typeof planWires> } | undefined;
+  const marks = () => {
+    const current = room();
+    if (!current) return undefined;
+    if (marksOf?.room !== current || marksOf.graph !== full) marksOf = { room: current, graph: full, marks: planMarks(current, full), wires: planWires(full) };
+    return marksOf;
+  };
+  const plan = mountPlanPanel({
+    plan: () => room()?.floorPlan,
+    draw(ctx, storey, at, planView) {
+      const found = marks();
+      if (!found) return;
+      const selected = new Set(editor.editing ? editor.selectedIds : []);
+      const here = new Map(found.marks.filter(mark => mark.storey === storey).map(mark => [mark.id, mark]));
+      // Wires first, under the objects: dashed through logic blocks, an arrow where the signal arrives.
+      ctx.save();
+      ctx.lineWidth = 2;
+      let drawn = 0;
+      for (const wire of found.wires) {
+        const from = here.get(wire.from);
+        const to = here.get(wire.to);
+        if (!from || !to) continue;
+        const [x1, z1] = at(from.x, from.z);
+        const [x2, z2] = at(to.x, to.z);
+        const lit = selected.has(wire.from) || selected.has(wire.to);
+        ctx.strokeStyle = lit ? '#ffe19a' : '#e7ca78aa';
+        ctx.setLineDash(wire.through ? [6, 4] : []);
+        ctx.beginPath();
+        ctx.moveTo(x1, z1);
+        ctx.lineTo(x2, z2);
+        ctx.stroke();
+        const angle = Math.atan2(z2 - z1, x2 - x1);
+        const back = Math.min(10, Math.hypot(x2 - x1, z2 - z1) / 3);
+        ctx.setLineDash([]);
+        ctx.fillStyle = ctx.strokeStyle;
+        ctx.beginPath();
+        ctx.moveTo(x2, z2);
+        ctx.lineTo(x2 - back * Math.cos(angle - 0.4), z2 - back * Math.sin(angle - 0.4));
+        ctx.lineTo(x2 - back * Math.cos(angle + 0.4), z2 - back * Math.sin(angle + 0.4));
+        ctx.fill();
+        drawn++;
+      }
+      ctx.restore();
+      for (const mark of here.values()) {
+        const [x, z] = at(mark.x, mark.z);
+        const w = Math.max(5, mark.width * planView.scale);
+        const d = Math.max(5, mark.depth * planView.scale);
+        ctx.save();
+        ctx.translate(x, z);
+        if (mark.angle) ctx.rotate(-mark.angle * Math.PI / 180);
+        ctx.globalAlpha = mark.role === 'other' ? 0.3 : 0.75;
+        ctx.fillStyle = ROLE_COLOURS[mark.role];
+        ctx.fillRect(-w / 2, -d / 2, w, d);
+        ctx.globalAlpha = 1;
+        if (selected.has(mark.id)) {
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = '#ffffff';
+          ctx.strokeRect(-w / 2 - 2, -d / 2 - 2, w + 4, d + 4);
+        }
+        ctx.restore();
+      }
+      const canvasElement = ctx.canvas as HTMLCanvasElement;
+      canvasElement.dataset.planMarks = String(here.size);
+      canvasElement.dataset.planWires = String(drawn);
+      canvasElement.dataset.planSelected = [...selected].filter(id => here.has(id)).join(' ');
+      // Where each object is drawn (CSS pixels of the canvas), for tests and tools.
+      canvasElement.dataset.planSpots = JSON.stringify(Object.fromEntries([...here.values()].map(mark => [mark.id, at(mark.x, mark.z).map(Math.round)])));
+    },
+    pick(x, z, storey, event) {
+      if (!editor.editing) return;
+      const mark = markAt(marks()?.marks ?? [], storey, x, z);
+      const add = event.shiftKey || event.ctrlKey || event.metaKey;
+      if (mark && full.nodes.some(node => node.id === mark.id)) {
+        pickNode(mark.id, add);
+        view.select(mark.id, true);
+      } else if (mark) {
+        if (add) editor.toggle(mark.id);
+        else editor.select(mark.id);
+      } else if (!add) pickNode(undefined);
+      report(mark ? `« ${mark.label} » : ${ROLE_WORDS[mark.role]}.` : 'Rien sous le clic : la sélection est vidée.');
+    },
+    tip(x, z, storey) {
+      const mark = markAt(marks()?.marks ?? [], storey, x, z);
+      return mark ? `${mark.label} — ${ROLE_WORDS[mark.role]}` : undefined;
+    },
+  }, 'auto-plan');
+  plan.canvas.dataset.autoPlanCanvas = '';
+  plan.canvas.setAttribute('aria-label', 'Plan du niveau : les objets reliés en couleur (vert : envoie, orange : reçoit), les fils en traits (tirets : par des blocs logiques). Un clic choisit un objet, glisser déplace le plan, la molette zoome.');
+  const legend = document.createElement('div');
+  legend.className = 'auto-plan-legend';
+  legend.innerHTML = (['sensor', 'actuator', 'both', 'other'] as const).map(role => `<span><i style="background:${ROLE_COLOURS[role]}"></i>${ROLE_WORDS[role]}</span>`).join('');
+  plan.element.append(legend);
+  plan.element.hidden = true;
+  host.querySelector('.studio-center .stage')?.append(plan.element);
+  let lease: { release(): void } | undefined;
+  let leasedFrom: Session | undefined;
+  function letGo() {
+    try { lease?.release(); } catch { /* A session already gone: nothing to give back. */ }
+    lease = undefined;
+    leasedFrom = undefined;
+  }
+  function syncPlan() {
+    const shown = on && editor.editing && planOn;
+    planButton.setAttribute('aria-pressed', String(planOn));
+    shell.toggleAttribute('data-auto-plan', shown);
+    plan.element.hidden = !shown;
+    if (!shown) return letGo();
+    // A rebuilt room (a room loaded, a model changed) has a new session: its view is lent again.
+    const session = lab.session();
+    if (leasedFrom !== session) {
+      letGo();
+      try {
+        if (!session.edit.lent) { lease = session.edit.lend(); leasedFrom = session; }
+      } catch { /* The view stays the room's: the plan simply covers it. */ }
+    }
+    plan.render();
+  }
+  planButton.addEventListener('click', () => {
+    planOn = !planOn;
+    try { localStorage.setItem(PLAN_KEY, planOn ? 'on' : 'off'); } catch { /* Kept for this visit only. */ }
+    syncPlan();
+    if (planOn) plan.fit();
+    report(planOn ? 'Plan : les objets reliés en couleur et leurs fils. Un clic choisit un objet (Maj : en ajoute), glisser déplace le plan, la molette zoome.' : 'Vue 3D : la salle telle qu’elle est.');
+  }, { signal });
+
   function sync() {
     if (!on) return;
     const editing = editor.editing;
@@ -1170,6 +1311,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       reactionsPanel.live();
     }, 250);
     render();
+    syncPlan();
   }
   const stopWatching = editor.onChange(() => sync());
   const modeWatch = new MutationObserver(() => sync());
@@ -1200,6 +1342,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       return;
     }
     on = false;
+    syncPlan();
     clearInterval(poll);
     poll = 0;
     reactionsPanel.release();
@@ -1240,6 +1383,8 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       stopWatching();
       modeWatch.disconnect();
       topWatch.disconnect();
+      letGo();
+      plan.dispose();
       view.dispose();
       lifetime.abort();
       dock.replaceChildren();
