@@ -13,7 +13,7 @@ test('énigmes : le code se pose en un clic, la note près du clavier suit le no
   await left.getByRole('button', { name: 'Énigmes', exact: true }).click();
   await expect(left.locator('[data-route-family]')).toHaveText('Énigmes');
   const side = left.locator('[data-equipment-side]');
-  await expect(side.locator('[data-equipment-model]')).toHaveCount(9);
+  await expect(side.locator('[data-equipment-model]')).toHaveCount(6); // the three mini-games moved to « Mini-jeux » (MJ-1)
   await side.locator('[data-equipment-model="prefab:door-vault"]').click();
   const keypad = side.locator('[data-equipment-item]').filter({ hasText: 'Code 0451' });
   await expect(keypad).toHaveCount(1);
@@ -42,11 +42,12 @@ test('énigmes : la récompense se choisit dans la fiche, la réussite se note d
   await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
-  await left.getByRole('button', { name: 'Énigmes', exact: true }).click();
+  // The mini-games have their own family since lot MJ-1 (docs/86).
+  await left.getByRole('button', { name: 'Mini-jeux', exact: true }).click();
   const side = left.locator('[data-equipment-side]');
   await side.locator('[data-equipment-model="prefab:puzzle-lights"]').click();
   const screen = side.locator('[data-equipment-item]').filter({ hasText: 'Interrupteurs 3 × 3' });
-  await expect(screen).not.toContainText('N’ouvre rien');
+  await expect(screen).not.toContainText('Ne donne son signal à rien');
   await screen.click();
   // The card's light is its reward already.
   const reward = page.locator('[data-puzzle-reward]');
@@ -59,5 +60,5 @@ test('énigmes : la récompense se choisit dans la fiche, la réussite se note d
   await expect(side.locator('[data-equipment-item]').filter({ hasText: 'Interrupteurs 3 × 3' })).toContainText('Relié : 1 réaction');
   await expect(page.locator('[data-puzzle-success]')).toBeChecked();
   await page.locator('[data-puzzle-success]').uncheck();
-  await expect(side.locator('[data-equipment-item]').filter({ hasText: 'Interrupteurs 3 × 3' })).toContainText('N’ouvre rien encore');
+  await expect(side.locator('[data-equipment-item]').filter({ hasText: 'Interrupteurs 3 × 3' })).toContainText('Ne donne son signal à rien encore');
 });
