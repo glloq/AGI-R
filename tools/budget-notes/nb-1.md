@@ -7,4 +7,4 @@
 - Piège : pas d'`await` de haut niveau dans `src/game.ts` : il fait éclater le moteur importé en 87 fichiers (+12,5 ko gz).
 - Pistes : minifier `engine.js` (déjà compact) ne rapporterait que ~1 ko ; une langue de texte unique aussi.
 
-Mise à jour du 2026-12-13 (fusion sur main, avec NB-3 et le boot du Lab) : main 427,0 → **452,3 ko gz** (+25,3 ko, toujours le seul boot ; 453,6 après la fusion de l’atelier ZIA), soit 2,3 à 3,6 ko au-dessus de la cible de 450 et 47,7 sous la limite. Le Lab : 5,6 → 29 ko gz de JavaScript initial (le même moteur, sa version Lab : couleurs et textes seulement).
+Mise à jour du 2026-12-13 (fusion sur main, avec NB-3 et le boot du Lab) : main 427,0 → **452,3 ko gz** (+25,3 ko, toujours le seul boot ; 454,7 après la fusion de l’atelier ZIA et des mini-jeux), soit 2,3 à 4,7 ko au-dessus de la cible de 450 et 47,7 sous la limite. Le Lab : 5,6 → 29 ko gz de JavaScript initial (le même moteur, sa version Lab : couleurs et textes seulement).
