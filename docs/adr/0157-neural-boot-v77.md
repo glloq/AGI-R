@@ -1,6 +1,6 @@
 # ADR 0157 — Neural Boot V77 : écran de démarrage et de passage de salle du jeu
 
-Date : 2026-12-12. Statut : intégré sur la branche `feature/neural-boot-v77`, **en attente de validation de greg** (pas de fusion sur main avant).
+Date : 2026-12-12. Statut : fusionné sur main le 2026-12-13 à la demande de greg.
 
 ## Contexte
 
@@ -14,11 +14,13 @@ greg a validé le design du Neural Boot V77 (mini-monde Canvas 2D : la boule vol
 4. **Sans sauvegarde, toujours le cube (q. 390)** : une première visite entre par le cube ; avec une sauvegarde, l'accueil s'affiche par-dessus le mini-monde.
 5. **Transmissions internes gardées (q. 392)** dans le panneau Zindustries : le message de l'auteur (ou la mention V77), puis toutes les 6 s les messages de chargement du niveau puis ceux du jeu (ordre `levelSequence` de l'écran classique). Le « boot de lore » (partie spéciale) viendra plus tard.
 6. **Réglages par niveau** dans Réglages du niveau → Chargement (`settings.loading.boot`, champ optionnel, pas de montée de schéma) : couleurs de la lumière et de la boule, animation de la boule, rayons du cube, **titre dédié** (q. 394, sinon le titre de la salle) et message du panneau. Le premier niveau est copié dans le manifeste du paquet, lu avant tout le reste.
-7. `?boot=classique` garde l'ancien écran tant que greg n'a pas validé.
+7. **Le Lab aussi** (greg, 2026-12-13) : au premier chargement de la page, le même moteur dans une version Lab (`LAB_BOOT` : lumière verte, boule jaune, cube rouge, « Zindustries Lab », textes de l'atelier). Pas de cube à franchir : il s'efface dès que le Lab est prêt ; les chargements suivants gardent la carte compacte.
+8. `?boot=classique` garde l'ancien écran (jeu et Lab) ; ses tests passent par ce paramètre.
 
 ## Conséquences
 
-- Poids : 440,4 ko pour le jeu (dont 25,3 avant la première image), sous la cible de 450 ko.
+- Poids : 452,3 ko pour le jeu au 2026-12-13 (main sans boot : 427,0), dont 25,3 avant la première image : 2,3 ko au-dessus de la cible, sous la limite de 500 (tools/budget-notes/nb-1.md). Lab : +23 ko initiaux.
+- Le choix « Chargement » (économique) de l'écran classique n'est plus proposé au premier chargement ; il reste dans les réglages et avec `?boot=classique`.
 - Temps jusqu'au premier geste divisé par 2 à 3 sur processeur bridé ; « prêt » inchangé ou meilleur (docs/status/2026-12-12-nb-1.md).
 - Entrer dans une salle demande maintenant le geste du cube (quelques secondes) : choix de greg, à revoir à l'usage.
 - Les tâches synchrones longues (construction de salle, shaders) figent encore le mini-monde 1 à 2,5 s.

@@ -6,3 +6,5 @@
 - Pourquoi pas à la demande : c'est précisément la seule chose qui doit arriver avant tout le reste. Le boot est déjà minimal (aucune image, police, son ou dépendance ; sons synthétisés), et sa référence `public/demos/AGI-R_NeuralBoot_V77_runtime.html` pèse elle-même 25,6 ko gz.
 - Piège : pas d'`await` de haut niveau dans `src/game.ts` : il fait éclater le moteur importé en 87 fichiers (+12,5 ko gz).
 - Pistes : minifier `engine.js` (déjà compact) ne rapporterait que ~1 ko ; une langue de texte unique aussi.
+
+Mise à jour du 2026-12-13 (fusion sur main, avec NB-3 et le boot du Lab) : main 427,0 → **452,3 ko gz** (+25,3 ko, toujours le seul boot), soit 2,3 ko au-dessus de la cible de 450 et 47,7 sous la limite. Le Lab : 5,6 → 29 ko gz de JavaScript initial (le même moteur, sa version Lab : couleurs et textes seulement).

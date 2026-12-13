@@ -135,6 +135,8 @@ test('passer dans la salle suivante rouvre le mini-monde, avec le titre et le me
   await canvas.focus();
   await expect(canvas).toHaveAttribute('data-target', 'annex-exit', { timeout: 20_000 });
   await page.keyboard.press('e');
+  // The room's results first (« Niveau terminé »), then the next room.
+  await page.getByRole('button', { name: 'Continuer' }).click();
   await expect(page.locator('#neural-boot')).toBeAttached({ timeout: 20_000 });
   const shown = () => page.evaluate(() => {
     const root = document.querySelector('#neural-boot')?.shadowRoot;
@@ -147,4 +149,32 @@ test('passer dans la salle suivante rouvre le mini-monde, avec le titre et le me
   await enterThroughBoot(page);
   expect(await page.evaluate(() => document.querySelectorAll('canvas').length)).toBe(await page.locator('.stage canvas').count());
   await expect(page.locator('[data-progress]')).toContainText('Salle 2/7');
+});
+
+test('le Lab s’ouvre sur son propre Neural Boot (vert, jaune, rouge), qui s’efface seul quand le Lab est prêt', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(String(error)));
+  // The Lab's engine is held back: its boot alone runs meanwhile.
+  let release = () => {};
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route(/\/assets\/lab-[^/]+\.js$/, async route => {
+    await held;
+    await route.continue();
+  });
+  await page.goto('./studio/?page=sandbox&scene=noir', { waitUntil: 'commit' });
+  await expect.poll(() => page.evaluate(() => Number(document.documentElement.dataset.neuralFirstFrame ?? 0))).toBeGreaterThan(0);
+  const shown = await page.evaluate(() => {
+    const root = document.querySelector('#neural-boot')!.shadowRoot!;
+    return { title: root.querySelector('#levelTitle')!.textContent, text: root.querySelector('#loretext')!.textContent, brand: root.querySelector('#lorebar')!.textContent };
+  });
+  // The engine binds the final asterisk with a no-break space.
+  expect({ ...shown, text: shown.text?.replace(/\s/g, ' ') }).toEqual({ title: 'LAB // ATELIER DE CRÉATION', text: 'Préparation des ateliers : construire, animer, automatiser… *', brand: 'Zindustries Lab' });
+  await expect(page.locator('#boot')).toBeHidden();
+  release();
+  // Ready: no cube to enter in the Lab, the boot is freed.
+  await expect(page.locator('#neural-boot')).toHaveCount(0, { timeout: 60_000 });
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  // Its canvases lived in its shadow root: the host gone, they are gone too.
+  expect(await page.evaluate(() => [...document.querySelectorAll('*')].some(node => node.shadowRoot?.querySelector('#scene')))).toBe(false);
+  expect(errors).toEqual([]);
 });

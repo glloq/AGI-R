@@ -46,7 +46,8 @@ test('affiche le démarrage avant le moteur et joue en chargement économique', 
   });
   try {
     const requestedRuntime = page.waitForRequest(/\/assets\/lab-[^/]+\.js$/);
-    await page.goto('./?page=sandbox&scene=complexe', { waitUntil: 'commit' });
+    // The classic screen and its « Chargement » choice (`?boot=classique`; the Neural Boot has none).
+    await page.goto('./?page=sandbox&scene=complexe&boot=classique', { waitUntil: 'commit' });
     await requestedRuntime;
     const boot = page.getByRole('region', { name: 'Démarrage du R-01' });
     await expect(boot).toContainText('Chargement du moteur');
@@ -99,7 +100,8 @@ test('démarrage V5 : plein écran animé au premier chargement, carte compacte 
     await route.continue();
   });
   try {
-    await page.goto('./?page=sandbox&scene=noir', { waitUntil: 'commit' });
+    // The classic screen (kept behind `?boot=classique`; the Lab opens on its Neural Boot by default).
+    await page.goto('./?page=sandbox&scene=noir&boot=classique', { waitUntil: 'commit' });
     const boot = page.getByRole('region', { name: 'Démarrage du R-01' });
     const screen = page.locator('#boot-logo-screen');
     await expect(boot).toContainText('Chargement du moteur');
@@ -170,6 +172,8 @@ test('la carte de chargement est réellement peinte et la page ne gèle pas apr�
 
 test('démarrage V5 : mouvement réduit, logo directement stabilisé', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  // The classic screen, kept behind `?boot=classique`.
+  await page.goto('./?page=sandbox&scene=noir&boot=classique');
   await openTestRoom(page, fixtureRoom('salles/switch'), { start: 'sandbox' });
   const screen = page.locator('#boot-logo-screen');
   await expect(screen).toHaveClass(/\bdone\b/);
