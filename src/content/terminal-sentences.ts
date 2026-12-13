@@ -147,6 +147,7 @@ export function termSentence(room: Room, program: Named, term: TerminalTerm): st
   if ('played' in term) return `le joueur compte ${comparisonWords[term.compare]} ${plainNumber(term.value)} ${historyTermWords[term.played]}`;
   if ('lastEnding' in term) return `la partie précédente ${yes(term.is, 'a fini', 'n’a pas fini')} : ${historyEndingWords[term.lastEnding]}`;
   if ('ziaMood' in term) return `ZIA ${yes(term.is, 'est', 'n’est pas')} ${ZIA_MOODS[term.ziaMood].label}`;
+  if ('ziaAffection' in term) return `l’affection de ZIA ${comparisonWords[term.ziaAffection]} ${plainNumber(term.value)}`;
   return `le fil ${named(program.topics, term.topic)} ${yes(term.told, 'a été raconté', 'n’a pas encore été raconté')}`;
 }
 

@@ -24,6 +24,8 @@ export interface ZiaUiOptions {
   /** Client coordinates of a point of the world in view, or undefined. */
   project(point: readonly [number, number, number]): readonly [number, number] | undefined;
   answer(seq: number, choice: number): void;
+  /** ZA-3: the player writes to her (only offered when the level has keywords). */
+  type?(text: string): void;
   sound(event: 'zia-message' | 'zia-network'): void;
   expose(value: string): void;
   /** Asks for a frame (a click changed what shows). */
@@ -128,7 +130,29 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
   const list = el('ol', 'zia-phone-list');
   list.setAttribute('role', 'log');
   const phoneFoot = el('p', 'zia-phone-foot');
-  phone.append(phoneHead, list, phoneFoot);
+  // ZA-3 (greg's answer 486): free words to her, where the level gives her keywords.
+  const typing = el('form', 'zia-phone-type');
+  typing.dataset.ziaType = '';
+  const typingInput = el('input', 'zia-phone-input');
+  typingInput.type = 'text';
+  typingInput.maxLength = 120;
+  typingInput.placeholder = 'Écrire à ZIA…';
+  typingInput.setAttribute('aria-label', 'Écrire à ZIA');
+  const typingSend = el('button', 'zia-phone-send', 'Envoyer');
+  typingSend.type = 'submit';
+  typing.append(typingInput, typingSend);
+  // The game's keys must not drive R-01 while the player writes.
+  typingInput.addEventListener('keydown', event => { event.stopPropagation(); if (event.key === 'Escape') typingInput.blur(); });
+  typingInput.addEventListener('keyup', event => event.stopPropagation());
+  typing.onsubmit = event => {
+    event.preventDefault();
+    const text = typingInput.value.trim();
+    if (!text) return;
+    typingInput.value = '';
+    options.type?.(text);
+  };
+  typing.hidden = true;
+  phone.append(phoneHead, list, typing, phoneFoot);
   // ---- Bubbles by the speakers ---------------------------------------------------------------
   const bubbles = el('div', 'zia-bubbles');
   host.append(notify, phone, bubbles);
@@ -191,10 +215,10 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
   function renderPhone() {
     const posts = zia.state.posts.filter(post => post.via === 'network');
     const last = posts.at(-1);
-    const key = `${network}|${mood()}|${posts.length}|${last?.seq ?? 0}|${posts.map(post => post.answered ?? '').join(',')}|${last ? typed(last, ziaText(last)).length : 0}|${paintArtwork ? 1 : 0}`;
+    const key = `${network}|${mood()}|${zia.affection}|${posts.length}|${last?.seq ?? 0}|${posts.map(post => post.answered ?? '').join(',')}|${last ? typed(last, ziaText(last)).length : 0}|${paintArtwork ? 1 : 0}`;
     if (key === phoneShown) return false;
     phoneShown = key;
-    phoneMood.textContent = `${ZIA_MOODS[mood()].label} · réseau ${network >= 0 ? ZIA_NETWORK_WORDS[network as ZiaNetwork] : '?'}`;
+    phoneMood.textContent = `${ZIA_MOODS[mood()].label} · ♥ ${zia.affection} · réseau ${network >= 0 ? ZIA_NETWORK_WORDS[network as ZiaNetwork] : '?'}`;
     phoneBars.innerHTML = bars(network);
     const canAnswer = network >= ZIA_ANSWER_NETWORK;
     list.replaceChildren(...posts.flatMap(post => {
@@ -206,6 +230,7 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
         const canvas = network >= ZIA_ANSWER_NETWORK ? picture(post) : undefined;
         item.append(canvas ?? el('span', 'zia-phone-nopicture', network >= ZIA_ANSWER_NETWORK ? 'Image en chargement…' : 'Image : réseau trop faible'));
       }
+      if (post.asked) items.push(el('li', 'zia-phone-mine', post.asked));
       items.push(item);
       if (post.choices && post.answered !== undefined) items.push(el('li', 'zia-phone-mine', post.choices[post.answered]?.label ?? ''));
       else if (post.choices) {
@@ -221,6 +246,7 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
       }
       return items;
     }));
+    typing.hidden = !(options.type && canAnswer && (world.room.ziaKeywords?.entries.length ?? 0) > 0);
     phoneFoot.textContent = network === 0 ? 'Aucun réseau : ZIA ne peut parler que par un haut-parleur.'
       : network === 1 ? 'Réseau faible : ZIA écrit, mais on ne peut pas lui répondre.'
         : posts.length ? '' : 'Aucun message pour l’instant.';

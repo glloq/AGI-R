@@ -26,6 +26,9 @@ import { mountPreview } from './preview';
 import { mountTestPanel } from './test-panel';
 import { mountPlaces } from './places';
 import { renderReplies } from './replies';
+import { renderExchange, renderExchangeList, renderTemplates } from './exchanges';
+import { renderKeywords } from './keywords';
+import { renderMoods } from './moods';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
 type Session = ReturnType<typeof startSession>;
@@ -37,16 +40,24 @@ export interface TerminalEditorHost {
 }
 export type TerminalEditor = ReturnType<typeof mountTerminalEditor>;
 
-type Tab = 'general' | ElementKind | 'conditions' | 'signals' | 'animations' | 'replies' | 'test';
+type Tab = 'exchanges' | 'templates' | 'keywords' | 'moods' | 'general' | ElementKind | 'conditions' | 'signals' | 'animations' | 'replies' | 'test';
 interface Section { readonly id: Tab; readonly label: string; readonly count?: ElementKind; readonly hint: string }
 /** The sections of the level's terminal (docs/48 § 6.4, U3): what the author does often first. */
+/** ZIA herself (lot ZA-1, docs/85): what she says and when, her typical replies. */
+const ziaSections: readonly Section[] = [
+  { id: 'exchanges', label: 'Échanges', hint: 'Ce que ZIA dit et quand : phrases, questions et réponses du joueur, en conversation' },
+  { id: 'keywords', label: 'Mots-clés', hint: 'Ce que ZIA répond aux mots que le joueur lui écrit sur le téléphone' },
+  { id: 'moods', label: 'Humeurs et affection', hint: 'Ses humeurs, son visage, son ton ; son affection pour R-01 et ce qui la change' },
+  { id: 'templates', label: 'Modèles en un clic', hint: 'Des échanges complets à placer : bonjour, question oui/non, indices, taquinerie, bravo, coupure réseau, photo, direction, bouderie' },
+  { id: 'replies', label: 'Répliques types', hint: 'Oui, non, énervée, boude, direction, BIG Z… et les vôtres : des phrases de même sens, réutilisables' },
+];
+/** The level's terminal (greg's answer 485: a section of the library). */
 const sections: readonly Section[] = [
   { id: 'general', label: 'Accueil & aide', hint: 'Nom, mode, accueil, aide, réponse aux commandes inconnues' },
   { id: 'topics', label: 'Fils de discussion', count: 'topics', hint: 'Ce que le terminal raconte, et quand : première visite, zone, énigme résolue, objectif atteint…' },
   { id: 'blocks', label: 'Blocs logiques', count: 'blocks', hint: 'Des conditions nommées, écrites une fois, réutilisées par les fils et les commandes' },
   { id: 'commands', label: 'Commandes', count: 'commands', hint: 'Ce que le joueur tape et ce que le terminal répond' },
   { id: 'dialogues', label: 'Conversations', count: 'dialogues', hint: 'Dialogues à choix et saisies, en graphe' },
-  { id: 'replies', label: 'Répliques de ZIA', hint: 'Oui, non, énervée, boude, direction, BIG Z… et les vôtres : des phrases de même sens, réutilisables' },
   { id: 'inbound', label: 'Dans la salle', count: 'inbound', hint: 'Ce que le terminal fait quand la salle change' },
   { id: 'hints', label: 'Indices', count: 'hints', hint: 'Du plus vague à la solution' },
   { id: 'animations', label: 'Apparence', hint: 'Expressions demandées à la console' },
@@ -75,10 +86,11 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
   const toggle = host.querySelector<HTMLButtonElement>('[data-terminals-mode]')!;
   let on = false;
   let current: string | undefined;
-  let tab: Tab = 'general';
+  let tab: Tab = 'exchanges';
   const selection: Partial<Record<ElementKind, number>> = {};
   let node: string | undefined;
   let reply: string | undefined;
+  let exchange: string | undefined;
   /** Nodes picked together in the graph (Ctrl / Maj + clic): copied, pasted, removed, moved at once. */
   let picked = new Set<string>();
   let nodeClipboard: DialogueNode[] = [];
@@ -96,8 +108,13 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
   badge.dataset.termBadge = '';
   const message = h('span', { role: 'status' });
   message.dataset.termMessage = '';
+  const ziaNav = h('nav', { className: 'term-sections', ariaLabel: 'ZIA' });
+  ziaNav.dataset.ziaSections = '';
   const nav = h('nav', { className: 'term-sections', ariaLabel: 'Sections du terminal' });
   nav.dataset.termSections = '';
+  // The list of the chosen ZIA section (her exchanges), under her sections (lot ZA-1).
+  const library = h('div', { className: 'zia-library' });
+  library.dataset.ziaLibrary = '';
   const more = h('details', { className: 'term-advanced' }, h('summary', { textContent: 'Avancé' }));
   more.dataset.termAdvanced = '';
   const filter = h('input', { type: 'search', placeholder: 'Chercher…' });
@@ -245,19 +262,19 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     commit: candidate => commitRoom(candidate),
     report: text => report(text),
   });
-  const columns = h('div', { className: 'term-columns' }, h('div', { className: 'term-left' }, filter, nav, more, places.element), h('div', { className: 'term-main' }, panel), inspector);
+  const columns = h('div', { className: 'term-columns' }, h('div', { className: 'term-left' }, h('h4', { className: 'zia-group', textContent: 'ZIA' }), ziaNav, library, h('h4', { className: 'zia-group', textContent: 'Terminal du niveau' }), filter, nav, more, places.element), h('div', { className: 'term-main' }, panel), inspector);
 
   dock.replaceChildren(
     h('div', { className: 'term-head' },
-      h('strong', { textContent: 'Terminal du niveau' }), title, programSelect, badge,
+      h('strong', { textContent: 'ZIA' }), title, programSelect, badge,
       h('span', { className: 'term-spring' }),
       // Annuler / Rétablir and the way back are the Lab's header (docs/41 § 3.2): one history, the room's.
       wideButton, menu, importInput),
-    create, columns,
+    columns,
     h('p', { className: 'term-status' }, message), messageList);
 
   const sectionButtons = new Map<Tab, HTMLButtonElement>();
-  for (const [list, holder] of [[sections, nav], [advanced, more]] as const) {
+  for (const [list, holder] of [[ziaSections, ziaNav], [sections, nav], [advanced, more]] as const) {
     for (const item of list) {
       const entry = button(item.label, () => { tab = item.id; node = undefined; render(); }, item.hint, { termTab: item.id });
       sectionButtons.set(item.id, entry);
@@ -419,7 +436,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     const target = program();
     const entity = target ? document?.entities.find(item => item.id === target.entity) : undefined;
     const holder = entity?.label ?? target?.entity;
-    title.textContent = !target ? '— à programmer —' : holder === target.label ? `« ${holder} »` : `« ${holder} » — ${target.label}`;
+    title.textContent = !target ? '' : holder === target.label ? `« ${holder} »` : `« ${holder} » — ${target.label}`;
     // Several programs only in a file from before « one per level »: the checker asks to keep one.
     options(programSelect, list.map(item => [item.id, `${item.label} (${item.id})`] as const), target?.id);
     programSelect.hidden = list.length < 2;
@@ -430,8 +447,6 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     if (!target && entitySelect.value) askFor(entitySelect.value);
     options(moveSelect, free.length ? free.map(item => [item.id, item.label] as const) : [['', '— aucun autre objet libre —'] as const]);
     moveSelect.disabled = !free.length;
-    create.hidden = Boolean(target);
-    columns.hidden = !target;
     badge.hidden = !target;
     menu.hidden = !target;
     const counts = lintCounts(items);
@@ -445,7 +460,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
   /** The sections, with how many elements each holds; « Avancé » opens on one of its sections. */
   function renderSections() {
     const target = program();
-    for (const item of [...sections, ...advanced]) {
+    for (const item of [...ziaSections, ...sections, ...advanced]) {
       const entry = sectionButtons.get(item.id)!;
       const count = item.count && target ? (target[item.count] as readonly unknown[]).length : undefined;
       entry.textContent = count === undefined ? item.label : `${item.label} (${count})`;
@@ -682,16 +697,23 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     settings.replaceChildren();
     panel.dataset.termView = tab;
     const target = program();
+    library.replaceChildren();
+    const exchanges = { room: () => room(), commit: (candidate: Room) => commitRoom(candidate), report: (text: string) => report(text), chosen: () => exchange, choose: (id: string | undefined) => { exchange = id; render(); } };
+    if (tab === 'exchanges') { test.hide(); renderExchangeList(exchanges, library); renderExchange(exchanges, panel, settings); return; }
+    if (tab === 'moods') { test.hide(); renderMoods({ ...exchanges, open: id => { exchange = id; tab = 'exchanges'; render(); } }, panel, settings); return; }
+    if (tab === 'keywords') { test.hide(); renderKeywords(exchanges, panel, settings); return; }
+    if (tab === 'templates') { test.hide(); renderTemplates(exchanges, panel, id => { exchange = id; tab = 'exchanges'; render(); }); return; }
     if (tab === 'test') { panel.append(testHost); test.show(); return; }
     test.hide();
-    if (!target) { panel.append(h('p', { textContent: 'Aucun terminal programmé dans cette salle.' })); return; }
+    if (tab === 'replies') { renderReplies({ room: () => room(), commit: candidate => commitRoom(candidate), report: text => report(text), chosen: () => reply, choose: id => { reply = id; render(); } }, panel, settings); return; }
+    // No program yet: a terminal section offers to program one (the rest of ZIA stays open).
+    if (!target) { panel.append(create); return; }
     const items = lint();
     if (tab === 'general') renderGeneral(target);
     else if (tab === 'dialogues') renderDialogues(target, items);
     else if (tab === 'conditions') renderConditions(target);
     else if (tab === 'signals') renderSignals();
     else if (tab === 'animations') renderAnimations(target);
-    else if (tab === 'replies') renderReplies({ room: () => room(), commit: candidate => commitRoom(candidate), report: text => report(text), chosen: () => reply, choose: id => { reply = id; render(); } }, panel, settings);
     else renderElements(target, tab);
     if (tab === 'topics') panel.prepend(h('p', { className: 'term-note', textContent: 'Un fil se lit QUAND → SI → ALORS. Ses conditions reprennent les zones, les objectifs, les mémoires et les portes logiques des autres onglets ; une condition qui sert souvent devient un bloc logique.' }));
     if (tab === 'inbound') panel.append(h('p', { className: 'term-note' }, 'Ce que le terminal envoie à la salle et ce qu’il en reçoit : ', button('Messages de la salle', () => { tab = 'signals'; render(); }, 'Qui envoie, qui écoute chaque message', { termOpenSignals: '' }), '.'));
@@ -729,6 +751,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     const settingsScroll = inspector.scrollTop;
     renderPanel();
     renderInspector(items);
+    previewFold.hidden = tab === 'exchanges' || tab === 'templates' || tab === 'keywords' || tab === 'moods' || !target;
     places.render();
     panel.scrollTop = scroll;
     inspector.scrollTop = settingsScroll;
@@ -773,12 +796,12 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
       dock.hidden = false;
       layout();
       const document = room();
-      if (!document?.terminals?.length) tab = 'general';
       render();
       preview.show();
       frameTerminal();
-      report(document?.terminals?.length ? 'Terminal du niveau : l’aperçu à droite le joue comme en jeu ; « Tester » (en haut) le joue dans la salle.'
-        : 'Aucun terminal programmé : choisissez l’objet et son rôle, puis « Programmer ».');
+      report(tab === 'exchanges' ? 'ZIA : ses échanges à gauche, la conversation au centre, ses réglages et le téléphone à droite.'
+        : document?.terminals?.length ? 'Terminal du niveau : l’aperçu à droite le joue comme en jeu ; « Tester » (en haut) le joue dans la salle.'
+          : 'Aucun terminal programmé : choisissez l’objet et son rôle, puis « Programmer ».');
       return;
     }
     on = false;
@@ -817,7 +840,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
       await setOn(true);
       const target = entity ? room()?.terminals?.find(item => item.entity === entity) : undefined;
       if (target) { current = target.id; tab = 'general'; }
-      else if (entity && freeTerminalEntities(room()!).some(item => item.id === entity)) entitySelect.value = entity;
+      else if (entity && freeTerminalEntities(room()!).some(item => item.id === entity)) { entitySelect.value = entity; tab = 'general'; }
       render();
     },
     dispose() {

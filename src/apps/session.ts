@@ -860,6 +860,7 @@ export function startSession(
         insert: node => corner.insert(node),
         project: point => view.projectVisible(point),
         answer: (seq, choice) => { queue.push({ type: 'zia-answer', seq, choice }); wake(); },
+        type: text => { queue.push({ type: 'zia-type', text }); wake(); },
         sound: event => { if (sounds.play(resolvedActionSound(world.room, event))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`); },
         expose: value => expose('zia', value),
         wake,

@@ -6,7 +6,7 @@ import { capabilityIds, capabilityOps } from './level-settings';
 import { artworkIds } from './surface-materials';
 import { statIds, type StatId } from './play-stats';
 import { historyEndings, historyTermCounters, historyTermValue, type HistoryReader } from './player-history';
-import { ZIA_LIMITS, ziaDirections, ziaKnows, ziaMoods, type ZiaMood, type ZiaReply } from './zia';
+import { ZIA_AFFECTION_START, ZIA_LIMITS, ziaDirections, ziaKnows, ziaMoods, type ZiaMood, type ZiaReply } from './zia';
 
 /**
  * Reactions of a room (schema v33, docs/45, ADR 0078): what the author writes in the atelier
@@ -82,6 +82,8 @@ export const termSchema = z.union([
   z.strictObject({ lastEnding: z.enum(historyEndings), is: z.boolean() }),
   /** Z-12: a statistic of this play (shocks, jumps, distance…) compared to a value. */
   z.strictObject({ stat: z.enum(statIds), compare: z.enum(comparisons), value: num(0, 1e6) }),
+  /** ZA-4: her affection for R-01 (0 to 100, 50 at first) compared to a value. */
+  z.strictObject({ ziaAffection: z.enum(comparisons), value: num(0, 100) }),
 ]);
 export type Term = z.infer<typeof termSchema>;
 
@@ -99,6 +101,8 @@ export interface TermReader {
   history?(): HistoryReader | undefined;
   /** Z-12: a statistic of this play (0 when not recorded). */
   stat?(id: StatId): number;
+  /** ZA-4: her affection for R-01 (absent: 50). */
+  ziaAffection?(): number;
 }
 
 /**
@@ -109,6 +113,7 @@ export function termHolds(term: Term, read: TermReader): boolean {
   if ('ziaMood' in term) return ((read.ziaMood?.() ?? 'neutral') === term.ziaMood) === term.is;
   if ('played' in term) return compareValue(term.compare, historyTermValue(read.history?.(), term.played), term.value);
   if ('stat' in term) return compareValue(term.compare, read.stat?.(term.stat) ?? 0, term.value);
+  if ('ziaAffection' in term) return compareValue(term.ziaAffection, read.ziaAffection?.() ?? ZIA_AFFECTION_START, term.value);
   if ('lastEnding' in term) return ((read.history?.()?.history.ending ?? 'none') === term.lastEnding) === term.is;
   if ('clip' in term) {
     const status = read.clip(term.clip) ?? 'idle';
@@ -316,6 +321,8 @@ const simpleSteps = [
     image: z.optional(z.enum(artworkIds)),
     /** Z-10: the direction she shows (a big symbol; `{dir}` of her line). */
     direction: z.optional(z.enum(ziaDirections)),
+    /** ZA-4 (greg's answer 488): how much this changes her affection for R-01 (−100 to +100). */
+    affection: z.optional(int(-100, 100)),
   }),
   /** Her network everywhere (0 to 3), or back to each room's own (`rooms`): a breakdown, a repair (Z-4). */
   step({ do: z.literal('zia-network'), value: z.union([int(0, 3), z.literal('rooms')]) }),

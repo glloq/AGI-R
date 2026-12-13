@@ -106,6 +106,16 @@ export const ziaRepliesSchema = z.array(replySchema).check(
 export const ziaKnows = (say: string, replies: readonly Pick<ZiaReply, 'id'>[] | undefined) =>
   say in ZIA_INTENTS || (replies?.some(reply => reply.id === say) ?? false);
 
+/** ZA-4 (greg's answer 488): her affection for R-01, 0 to 100; 50 at the first play. */
+export const ZIA_AFFECTION_START = 50;
+/** Under it she answers coldly (her lines in a sulky tone), over the other warmly, unless the message sets her mood. */
+export const ZIA_AFFECTION_TONES = { cold: 25, warm: 75 } as const;
+export const clampAffection = (value: number) => Math.max(0, Math.min(100, Math.round(value)));
+/** The tone of her lines for an affection, when the message names no mood. */
+export function affectionTone(affection: number, mood: ZiaMood): ZiaMood {
+  return affection < ZIA_AFFECTION_TONES.cold ? 'sulky' : affection > ZIA_AFFECTION_TONES.warm ? 'happy' : mood;
+}
+
 /** Choices one message offers at most; messages kept in her conversation. */
 export const ZIA_LIMITS = { choices: 4, history: 30, pending: 8 } as const;
 
