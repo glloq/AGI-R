@@ -51,3 +51,17 @@ describe('rampes liées aux plateformes (lot PF-4, docs/92)', () => {
     expect(turned.size[0]).toBeCloseTo(ramp.size[2], 3);
   });
 });
+
+describe('rampe qui s’accroche (réponse 727)', () => {
+  it('une rampe libre posée contre une plateforme prend sa hauteur et la suit', async () => {
+    const { platformAtTop, hooked } = await import('../src/content/platform-ramps');
+    const deck = platform({ w: 1.2, d: 1.2, h: 0.48 }, 0, 0);
+    const free = { id: 'r', label: 'Rampe', position: [0, 0.15, -1.32], size: [0.8, 0.3, 1.2], color: '#8a9aa3', solid: false, shape: 'ramp', slope: '+z' } as const;
+    const lean = platformAtTop({ entities: [deck, free as never] }, free as never)!;
+    expect(lean).toMatchObject({ side: 'north' });
+    const ramp = hooked(free as never, lean.platform, lean.side);
+    expect(ramp.parent).toBe('deck');
+    expect(ramp.size[1]).toBeCloseTo(0.48, 3);
+    expect(ramp.position[2] + ramp.size[2] / 2).toBeCloseTo(-0.6, 3);
+  });
+});

@@ -125,3 +125,30 @@ export function withRampShape(ramp: Entity, change: { steepness?: number; height
   position[axis] = round(low + rising * run / 2);
   return { ...ramp, size, position };
 }
+
+/**
+ * The platform a free ramp leans on (answer 727): one whose side its high end touches (within
+ * 30 cm), with the side the ramp stands on. The ramp then takes the platform's height.
+ */
+export function platformAtTop(room: Pick<Room, 'entities'>, ramp: Entity): { platform: Entity; side: RampSide } | undefined {
+  if (!ramp.slope) return undefined;
+  const side = sideOfSlope(ramp.slope);
+  const { axis, sign } = RAMP_SIDES[side];
+  const other = axis === 0 ? 2 : 0;
+  const high = ramp.position[axis] - sign * ramp.size[axis] / 2;
+  let best: { platform: Entity; side: RampSide; gap: number } | undefined;
+  for (const platform of room.entities) {
+    if (platform.id === ramp.id || platform.form?.shape !== 'platform' || platform.route) continue;
+    const face = platform.position[axis] + sign * platform.size[axis] / 2;
+    const gap = Math.abs(face - high);
+    if (gap > 0.3 || Math.abs(platform.position[other] - ramp.position[other]) > platform.size[other] / 2) continue;
+    if (!best || gap < best.gap) best = { platform, side, gap };
+  }
+  return best && { platform: best.platform, side: best.side };
+}
+
+/** A free ramp tied to the platform it leans on, fitted to its height and side. */
+export function hooked(ramp: Entity, platform: Entity, side: RampSide): Entity {
+  const other = RAMP_SIDES[side].axis === 0 ? 2 : 0;
+  return { ...ramp, ...placed(platform, side, steepnessOf(ramp), ramp.size[other], ramp.position[other]), parent: platform.id };
+}

@@ -1,5 +1,5 @@
 import type { Entity, Room } from '../content/room';
-import { RAMP_SIDES, RAMP_STEEPNESS, rampFor, rampsOf, runAxis, sideOfSlope, steepnessOf, withRampShape, withSlope, type RampSide } from '../content/platform-ramps';
+import { hooked, platformAtTop, RAMP_SIDES, RAMP_STEEPNESS, rampFor, rampsOf, runAxis, sideOfSlope, steepnessOf, withRampShape, withSlope, type RampSide } from '../content/platform-ramps';
 import { beltLine, extendBelt, flowOf, sideOfFlow, withLineSpeed } from '../content/belt-chain';
 import { el } from './dom';
 
@@ -87,6 +87,15 @@ export function rampSection(entity: Entity, update: Update, room?: Room, edit?: 
     }
     section.append(tie);
   } else {
+    // Answer 727: leaning on a platform, it hooks onto it (its height, then follows it).
+    const lean = room ? platformAtTop(room, entity) : undefined;
+    if (lean) {
+      const hook = el('button', { type: 'button', className: 'platform-choice' }, `Accrocher à « ${lean.platform.label} »`);
+      hook.dataset.rampHook = lean.platform.id;
+      hook.title = 'La rampe prend la hauteur de la plateforme et la suit';
+      hook.onclick = () => change(ramp => hooked(ramp, lean.platform, lean.side));
+      section.append(hook);
+    }
     const rise = el('input', { type: 'range', min: '0.05', max: '2', step: '0.01', value: String(entity.size[1]) });
     rise.setAttribute('aria-label', 'Montée');
     rise.dataset.rampRise = '';
@@ -144,10 +153,25 @@ export function beltSection(entity: Entity, update: Update, room: Room | undefin
     if (side === opposite[flow]) {
       b.disabled = true;
       b.title = 'Un tapis ne revient pas sur lui-même';
+    } else if (!extendBelt(room, last, side)) {
+      b.disabled = true;
+      b.title = 'Après une pente, le tapis repart tout droit';
     } else b.title = `Prolonger la ligne de 1,5 m vers ${RAMP_SIDES[side].label.toLowerCase()}${side === flow ? '' : ' (virage)'}`;
     return b;
   });
   section.append(choices('Prolonger vers', 'extend', sides));
+  // Answer 704: a sloped piece straight on, up or down (30 cm per metre).
+  const slopes = (['up', 'down'] as const).map(climb => {
+    const b = choice(climb === 'up' ? 'Monter' : 'Descendre', '', false, () => {
+      const next = extendBelt(room, last, flow, 1.5, climb);
+      if (next) edit(current => ({ ...current, entities: [...current.entities, extendBelt(current, current.entities.find(item => item.id === last.id) ?? last, flow, 1.5, climb)!] }), next.id);
+    }, { beltClimb: climb });
+    const possible = extendBelt(room, last, flow, 1.5, climb);
+    b.disabled = !possible;
+    b.title = possible ? `Une pente de 1,5 m tout droit (${climb === 'up' ? '+' : '−'}${Math.round(possible.size[1] * 100)} cm)` : 'Le tapis est déjà au sol';
+    return b;
+  });
+  section.append(choices('Pente', 'climb', slopes));
   const { axis } = flowOf(entity);
   const length = el('input', { type: 'range', min: '0.3', max: '6', step: '0.1', value: String(entity.size[axis]) });
   length.setAttribute('aria-label', 'Longueur du tronçon');

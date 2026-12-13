@@ -2254,7 +2254,9 @@ export class World {
         let occupied = false;
         // On a sloped belt (ES-5, stairwell of the tank), anywhere between its foot and its top.
         const on = belt.slope && (belt.shape === 'stairs' || belt.shape === 'ramp')
-          ? this.player[1] >= cy - belt.size[1] / 2 - 0.02 && this.player[1] <= top + 0.02 : Math.abs(this.player[1] - top) < 0.02;
+          ? this.player[1] >= cy - belt.size[1] / 2 - 0.02 && this.player[1] <= top + 0.02
+          // Lot PF-6 (answer 704): still carried when the foot of the next, sloped piece lifts R-01 a little.
+          : this.player[1] > top - 0.02 && this.player[1] < top + 0.07;
         if (this.fall === 0 && on && over(this.player[0], this.player[2])) {
           occupied = true;
           if (dx !== 0 && this.canStand(this.player[0] + dx, this.player[2])) { this.player[0] += dx; this.moving = true; }

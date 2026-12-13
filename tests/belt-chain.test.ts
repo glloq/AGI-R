@@ -34,3 +34,20 @@ describe('tapis roulant par points (lot PF-6, docs/92)', () => {
     expect(back.entities.filter(item => item.mechanism?.type === 'conveyor').map(item => (item.mechanism as { speed: number }).speed)).toEqual([-0.6, -0.6]);
   });
 });
+
+describe('tapis en pente (réponse 704)', () => {
+  it('monte puis repart à plat en haut ; R-01 porté jusqu’en haut', () => {
+    const first = { ...createPiece({ entities: [] }, 'floor-belt', -2.5, 0), id: 'tapis-0' };
+    const up = extendBelt({ entities: [first] }, first, 'east', 1.5, 'up')!;
+    expect(up).toMatchObject({ shape: 'ramp', slope: '+x', parent: 'tapis-0' });
+    expect(extendBelt({ entities: [first, up] }, up, 'north')).toBeUndefined();
+    const top = extendBelt({ entities: [first, up] }, up, 'east', 1)!;
+    expect(top.position[1] + top.size[1] / 2).toBeCloseTo(0.06 + 1.75 * 0.3, 2);
+    expect(extendBelt({ entities: [first] }, first, 'east', 1.5, 'down')).toBeUndefined();
+    const room = roomSchema.parse({ ...shell(), spawn: [-3.3, 0.06, 0], entities: [...shell().entities, first, up, top] });
+    const world = new World(room);
+    world.placeRobot(-3.3, 0, Math.PI / 2);
+    for (let i = 0; i < 30 * 8; i++) world.step(0, 0, 1 / 30);
+    expect(world.player[1]).toBeCloseTo(0.585, 2);
+  });
+});

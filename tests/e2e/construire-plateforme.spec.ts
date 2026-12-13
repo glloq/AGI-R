@@ -314,6 +314,12 @@ test('tapis roulant : prolongé tout droit puis en virage depuis sa fiche', asyn
   await expect(page.locator('[data-form-settings="belt"]')).toHaveAttribute('data-belt-pieces', '2');
   await page.locator('[data-form-settings="belt"] [data-belt-side="north"]').click();
   await expect(page.locator('[data-form-settings="belt"]')).toHaveAttribute('data-belt-pieces', '3');
+  // Answer 704: a slope up, then flat again at the top.
+  await expect(page.locator('[data-form-settings="belt"] [data-belt-climb="down"]')).toBeDisabled();
+  await page.locator('[data-form-settings="belt"] [data-belt-climb="up"]').click();
+  await expect(page.locator('[data-form-settings="belt"]')).toHaveAttribute('data-belt-pieces', '4');
+  await page.locator('[data-form-settings="belt"] [data-belt-side="north"]').click();
+  await expect(page.locator('[data-form-settings="belt"]')).toHaveAttribute('data-belt-pieces', '5');
   await frameSelection(page);
   if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/tapis-virage.png` });
 });
