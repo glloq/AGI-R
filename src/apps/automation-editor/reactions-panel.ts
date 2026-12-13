@@ -68,6 +68,8 @@ export interface ReactionsPanelHost {
   camera?(pose: CameraPose | undefined): void;
   /** Opens a rule of the wiring in « Câblage avancé » (a state link, docs/62 PM-2). */
   openRule?(edge: { readonly to: string; readonly input: string }): void;
+  /** The reaction the card shows, after each drawing of the card (the plan follows it, lot PV-2). */
+  shown?(reaction: Reaction | undefined): void;
 }
 
 type ListKey = 'steps' | 'then' | 'else';
@@ -553,14 +555,14 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
 
   /** The pointer next to a list of objects (« ⌖ » in docs/45): the next object picked in the view fills it, if it suits. */
   function pipetteButton(key: string, apply: (id: string) => boolean) {
-    const node = button('', { class: 'rx-pipette has-icon', 'data-key': `${key}:pipette`, 'aria-pressed': String(pipette?.key === key), 'aria-label': 'Désigner l’objet dans la vue 3D', title: 'Désigner l’objet : cliquez ici, puis sur l’objet dans la vue 3D ou l’arborescence (Échap annule)' });
+    const node = button('', { class: 'rx-pipette has-icon', 'data-key': `${key}:pipette`, 'aria-pressed': String(pipette?.key === key), 'aria-label': 'Désigner l’objet dans la vue', title: 'Désigner l’objet : cliquez ici, puis sur l’objet dans la vue 3D, le plan 2D ou l’arborescence (Échap annule)' });
     node.append(iconNode('pointer'));
     node.onclick = () => {
       if (pipette?.key === key) { pipette = undefined; renderCard(); return host.report('Désignation annulée.'); }
       pipette = { key, apply };
       lastSelected = host.selected();
       renderCard();
-      host.report('Cliquez l’objet voulu dans la vue 3D ou dans l’arborescence (Échap annule).');
+      host.report('Cliquez l’objet voulu dans la vue 3D, le plan 2D ou l’arborescence (Échap annule).');
     };
     return node;
   }
@@ -1118,6 +1120,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const wanted = focusAfter ?? active;
     focusAfter = undefined;
     card.replaceChildren();
+    host.shown?.(chosen?.kind === 'reaction' ? draft : undefined);
     if (!room) return;
     const motion = chosen?.kind === 'motion' ? room.motions?.find(item => item.id === chosen!.id) : undefined;
     if (motion) {

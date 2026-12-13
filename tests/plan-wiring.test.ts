@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { roomSchema } from '../src/content/room-migrations';
 import { wiringGraph } from '../src/content/wiring-graph';
-import { markAt, planMarks, planWires, storeyAt } from '../src/content/plan-wiring';
+import { markAt, planMarks, planWires, reactionWires, storeyAt } from '../src/content/plan-wiring';
 import { animatedRoom, light, logic, toggle } from './animation-helpers';
 
 // Lot PV-1 (docs/91): (a, b) → et → mémoire → lampe ; c → lampe2 ; d and lampe3 alone.
@@ -54,4 +54,14 @@ test('l’étage d’un objet se lit à sa hauteur', () => {
   expect(storeyAt(plan, 0)).toBe(0);
   expect(storeyAt(plan, 2.9)).toBe(0);
   expect(storeyAt(plan, 3.2)).toBe(1);
+});
+
+test('une réaction sur le plan : de ce qui la lance à ce qu’elle lit ou commande', () => {
+  const wires = reactionWires({
+    when: [{ on: 'turns-on', entity: 'detecteur' }, { on: 'level-starts' }],
+    do: [{ do: 'set', entity: 'porte', input: 'in', value: true }, { do: 'say', text: 'Ouvert', seconds: 2 }],
+  } as never);
+  expect(wires.from).toEqual(['detecteur']);
+  expect(wires.to).toEqual(['porte']);
+  expect(wires.wires).toEqual([{ from: 'detecteur', to: 'porte', through: 0 }]);
 });
