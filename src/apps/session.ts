@@ -1771,7 +1771,8 @@ export function startSession(
     // Maj held when the right button goes down: for the whole drag the slide takes the other mode
     // of the « Caméra au sol / libre » button (greg, 2026-12-12): with the ground camera the view
     // moves in height too, with the free camera the height stays locked. Maj + left: usual slide.
-    const swap = pan && event.button === 2 && event.shiftKey;
+    // Ctrl does the same (greg, q. 760): Firefox forces its own menu when Maj is held at the release.
+    const swap = pan && event.button === 2 && (event.shiftKey || event.ctrlKey);
     drag = { x: event.clientX, y: event.clientY, pan, swap, middle, startX: event.clientX, startY: event.clientY };
     canvas.setPointerCapture(event.pointerId);
   }, { signal });
