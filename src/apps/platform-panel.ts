@@ -4,6 +4,8 @@ import { routeLeg } from '../content/route-clips';
 import { withFormChange } from '../content/forms';
 import { platformChoice, PLATFORM_EDGES, PLATFORM_KINDS, PLATFORM_MOUNTS, PLATFORM_STYLES, PLATFORM_TINTS, railable, type PlatformMount } from '../geometry/platform';
 import { againstWall, nearestWall, withCeilingRods } from '../content/platform-anchors';
+import { rampsOf, withLinkedRamps } from '../content/platform-ramps';
+import { platformRampsGroup, type RoomEdit } from './ramp-panel';
 import { el } from './dom';
 
 type Update = (id: string, change: (entity: Entity) => Entity, live?: boolean) => void;
@@ -69,7 +71,7 @@ const cm = (metres: number) => metres >= 1 ? `${Math.round(metres * 100) / 100} 
  * do), its form, style and edges in pictures. Every change rebuilds the shape and its collision
  * boxes; the jump aid follows.
  */
-export function platformSection(entity: Entity, update: Update, room?: Room): HTMLElement {
+export function platformSection(entity: Entity, update: Update, room?: Room, edit?: RoomEdit): HTMLElement {
   const form = entity.form!;
   const p = form.params;
   const choice = platformChoice(p);
@@ -79,10 +81,17 @@ export function platformSection(entity: Entity, update: Update, room?: Room): HT
   section.dataset.platformScale = choice.scale;
   // The sheet redraws itself after a choice (pressed buttons, a railing refused round): the
   // inspector is not drawn again for a change of the same object.
-  const change = (edit: (item: Entity) => Entity, live = false) => {
+  const change = (make: (item: Entity) => Entity, live = false) => {
     let next: Entity | undefined;
-    update(entity.id, item => (next = edit(item)), live);
-    if (!live && next) section.replaceWith(platformSection(next, update, room));
+    // Its ramps (lot PF-4) follow it in the same step: the whole room is changed once.
+    if (!live && edit && room && rampsOf(room, entity.id).length) {
+      let after: Room | undefined;
+      edit(current => (after = withLinkedRamps({ ...current, entities: current.entities.map(item => item.id === entity.id ? (next = make(item)) : item) }, entity.id)), entity.id);
+      if (next) section.replaceWith(platformSection(next, update, after ?? room, edit));
+      return;
+    }
+    update(entity.id, item => (next = make(item)), live);
+    if (!live && next) section.replaceWith(platformSection(next, update, room, edit));
   };
   // Hung from the ceiling, the rods follow the deck's height (lot PF-1).
   const refit = (item: Entity) => room && platformChoice(item.form!.params).mount === 'ceiling' ? withCeilingRods(room, item) : item;
@@ -168,7 +177,9 @@ export function platformSection(entity: Entity, update: Update, room?: Room): HT
   section.append(el('p', { className: 'hint' }, choice.edge === 'rail'
     ? `La rambarde (${human ? '1 m' : '50 cm'}) arrête R-01 ; l’avant reste ouvert pour monter.`
     : 'Collisions : le plateau (et ses marches ou ses pieds), sans les détails du style.'));
-  const redraw = (next: Entity) => section.replaceWith(platformSection(next, update, room));
+  const redraw = (next: Entity) => section.replaceWith(platformSection(next, update, room, edit));
+  const ramps = platformRampsGroup(entity, room, edit);
+  if (ramps) section.append(ramps);
   section.append(movementSection(entity, update, room, redraw), trapSection(entity, update, room, redraw), springSection(entity, update, redraw));
   return section;
 }

@@ -1843,7 +1843,12 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       // At the top of the inspector, under the name (the slot), or first in this panel.
       const planElement = planElementSection(room, entity);
       // A parametric form (lot FP-1): its parameters, always editable, at the top as well.
-      const form = formSection(entity, update, room);
+      // Several objects in one step (a platform and its ramps, lot PF-4).
+      const form = formSection(entity, update, room, (change, select) => {
+        flush();
+        const current = editor.document;
+        if (current) editor.commit(change(current), select ?? entity.id);
+      });
       const top = [planElement, form].filter(node => node !== undefined);
       if (actions.planSlot) actions.planSlot.replaceChildren(...top);
       else body.append(...top);

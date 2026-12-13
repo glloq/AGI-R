@@ -264,3 +264,35 @@ test('plateformes : glisser une image dans la vue, plateforme humaine sur pieds,
   await frameSelection(page);
   if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/plateforme-humaine.png` });
 });
+
+// Lot PF-4 (docs/92) : une rampe ajoutée sur un côté de la plateforme, liée, qui suit sa hauteur.
+test('rampe liée : ajoutée depuis la fiche de la plateforme, réglée, elle suit la hauteur', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
+  const canvas = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.getByRole('button', { name: 'Plateformes', exact: true }).click();
+  const side = left.locator('[data-equipment-side]');
+  await side.locator('[data-equipment-model="form:platform"]').click();
+  await expect(canvas).toHaveAttribute('data-edit-selection', /^forme-platform-\d+$/);
+  const platformId = (await canvas.getAttribute('data-edit-selection'))!;
+  const sheet = page.locator('[data-form-settings="platform"]');
+  await sheet.locator('[data-ramp-side="north"]').click();
+  await expect(canvas).toHaveAttribute('data-edit-selection', /^rampe-\d+$/);
+  const ramp = page.locator('[data-form-settings="ramp"]');
+  await expect(ramp.locator('[data-ramp-parent]')).toHaveAttribute('data-ramp-parent', platformId);
+  await expect(ramp.locator('[data-ramp-steepness="0.25"]')).toHaveAttribute('aria-pressed', 'true');
+  await ramp.locator('[data-ramp-surface="ice"]').click();
+  await expect(ramp.locator('[data-ramp-surface="ice"]')).toHaveAttribute('aria-pressed', 'true');
+  // Back to the platform: 48 cm, the ramp follows.
+  await side.locator(`[data-equipment-item="${platformId}"]`).click();
+  await expect(sheet.locator('[data-platform-ramps]')).toHaveAttribute('data-platform-ramps', '1');
+  await sheet.locator('[data-platform-height="0.48"]').click();
+  await expect(sheet.locator('[data-platform-height="0.48"]')).toHaveAttribute('aria-pressed', 'true');
+  await sheet.locator('[data-ramp-side="north"]').click();
+  await expect(canvas).toHaveAttribute('data-edit-selection', /^rampe-\d+$/);
+  await expect(page.locator('[data-form-settings="ramp"]')).toContainText('Montée 48 cm');
+  await frameSelection(page);
+  if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/rampe-liee.png` });
+});

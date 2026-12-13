@@ -3,6 +3,7 @@ import { formAxis, formLabel, formParams, formSize, withFormChange, withNaturalS
 import { localSize } from '../content/room-edit';
 import { el } from './dom';
 import { platformSection, springSection } from './platform-panel';
+import { rampSection, type RoomEdit } from './ramp-panel';
 
 type Update = (id: string, change: (entity: Entity) => Entity, live?: boolean) => void;
 
@@ -14,12 +15,14 @@ const cm = (metres: number) => metres >= 1 ? `${Math.round(metres * 100) / 100} 
  * editable. A slider previews live (one undo step per gesture); the box follows the shape. The
  * colour sits here too: a form has no kit model to open in Meshs.
  */
-export function formSection(entity: Entity, update: Update, room?: Room): HTMLElement | undefined {
+export function formSection(entity: Entity, update: Update, room?: Room, edit?: RoomEdit): HTMLElement | undefined {
   const form = entity.form;
+  // A ramp (lot PF-4): rise, steepness, width, way, surface, colour.
+  if (!form && entity.shape === 'ramp' && entity.slope && !entity.mechanism) return rampSection(entity, update, room, edit);
   // A springboard of the catalogue (lot P-4): a plain block, its sheet « Tremplin » alone.
   if (!form) return entity.spring ? springSection(entity, update) : undefined;
   // A platform (lot P-0): its own sheet, in pictures.
-  if (form.shape === 'platform') return platformSection(entity, update, room);
+  if (form.shape === 'platform') return platformSection(entity, update, room, edit);
   const section = el('section', { className: 'form-settings' }, el('h3', {}, `Forme : ${formLabel(form.shape)}`));
   section.dataset.formSettings = form.shape;
   const params = formParams(form.shape);

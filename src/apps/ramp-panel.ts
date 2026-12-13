@@ -1,0 +1,121 @@
+import type { Entity, Room } from '../content/room';
+import { RAMP_SIDES, RAMP_STEEPNESS, rampFor, rampsOf, runAxis, sideOfSlope, steepnessOf, withRampShape, withSlope, type RampSide } from '../content/platform-ramps';
+import { el } from './dom';
+
+type Update = (id: string, change: (entity: Entity) => Entity, live?: boolean) => void;
+/** A change of the whole room (several objects in one undo step), then the object to choose. */
+export type RoomEdit = (change: (room: Room) => Room, select?: string) => void;
+
+const cm = (metres: number) => metres >= 1 ? `${Math.round(metres * 100) / 100} m` : `${Math.round(metres * 100)} cm`;
+/** Colours of a ramp: the plain grey and the platforms' tints (lot PF-1). */
+const COLOURS = [['#8a9aa3', 'Gris'], ['#b8bec4', 'Gris clair'], ['#3f6ea8', 'Bleu'], ['#a8433f', 'Rouge'], ['#4f8a4a', 'Vert'], ['#d8a820', 'Jaune'], ['#a8743f', 'Bois']] as const;
+
+function choices(label: string, name: string, buttons: HTMLButtonElement[]) {
+  const row = el('div', { className: 'platform-choices', role: 'group' }, ...buttons);
+  row.setAttribute('aria-label', label);
+  row.dataset.ramp = name;
+  return el('div', { className: 'platform-group' }, el('span', { className: 'platform-label' }, label), row);
+}
+function choice(label: string, inner: string, pressed: boolean, click: () => void, data: Record<string, string>) {
+  const b = el('button', { type: 'button', className: 'platform-choice', title: label });
+  b.innerHTML = `${inner}<span>${label}</span>`;
+  b.setAttribute('aria-pressed', String(pressed));
+  for (const [key, value] of Object.entries(data)) b.dataset[key] = value;
+  b.onclick = click;
+  return b;
+}
+const arrow = (side: RampSide) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="8" y="8" width="8" height="8"/><path d="${({ north: 'M12 2v5', south: 'M12 22v-5', west: 'M2 12h5', east: 'M22 12h-5' } as const)[side]}" stroke-width="3"/></svg>`;
+
+/**
+ * « Rampes » of a platform's sheet (lot PF-4, docs/92): a ramp added on a side, from the floor
+ * to the deck, tied to the platform (it follows its height); the ramps already there listed.
+ */
+export function platformRampsGroup(entity: Entity, room: Room | undefined, edit: RoomEdit | undefined): HTMLElement | undefined {
+  if (!room || !edit || entity.route) return undefined;
+  const ramps = rampsOf(room, entity.id);
+  const taken = new Set(ramps.map(ramp => sideOfSlope(ramp.slope!)));
+  const box = el('div', { className: 'platform-ramps' });
+  box.dataset.platformRamps = String(ramps.length);
+  box.append(el('h4', {}, 'Rampes'));
+  const add = (Object.keys(RAMP_SIDES) as RampSide[]).map(side => {
+    const b = choice(RAMP_SIDES[side].label, arrow(side), taken.has(side), () => {
+      if (taken.has(side)) {
+        const ramp = ramps.find(item => sideOfSlope(item.slope!) === side)!;
+        edit(current => current, ramp.id);
+        return;
+      }
+      const made = rampFor(room, entity, side);
+      edit(current => ({ ...current, entities: [...current.entities, rampFor(current, current.entities.find(item => item.id === entity.id) ?? entity, side)] }), made.id);
+    }, { rampSide: side });
+    b.title = taken.has(side) ? `Choisir la rampe côté ${RAMP_SIDES[side].label.toLowerCase()}` : `Ajouter une rampe côté ${RAMP_SIDES[side].label.toLowerCase()} : du sol au plateau, elle suit sa hauteur`;
+    return b;
+  });
+  box.append(choices('Ajouter une rampe', 'add', add));
+  box.append(el('p', { className: 'hint' }, ramps.length
+    ? `${ramps.length} rampe${ramps.length > 1 ? 's' : ''} liée${ramps.length > 1 ? 's' : ''} : elle${ramps.length > 1 ? 's suivent' : ' suit'} la hauteur de la plateforme.`
+    : 'Un côté : une rampe du sol au plateau, liée à la plateforme.'));
+  return box;
+}
+
+/**
+ * « Rampe » of the inspector (lot PF-4): its rise, steepness, width, the way it rises, slippery
+ * or not, its colour. Tied to a platform, its rise is the platform's (the sheet says so).
+ */
+export function rampSection(entity: Entity, update: Update, room?: Room, edit?: RoomEdit): HTMLElement {
+  const section = el('section', { className: 'form-settings platform-settings ramp-settings' }, el('h3', {}, 'Rampe'));
+  section.dataset.formSettings = 'ramp';
+  const change = (next: (ramp: Entity) => Entity, live = false) => {
+    let made: Entity | undefined;
+    update(entity.id, ramp => (made = next(ramp)), live);
+    if (!live && made) section.replaceWith(rampSection(made, update, room, edit));
+  };
+  const platform = entity.parent ? room?.entities.find(item => item.id === entity.parent) : undefined;
+  const slope = entity.slope ?? '+z';
+  const axis = runAxis(slope);
+  const other = axis === 0 ? 2 : 0;
+  const steepness = steepnessOf(entity);
+  section.append(el('p', { className: 'hint' }, `Montée ${cm(entity.size[1])} sur ${cm(entity.size[axis])}.`));
+  if (platform) {
+    const tie = el('p', { className: 'hint' }, `Liée à « ${platform.label} » : elle suit sa hauteur. `);
+    tie.dataset.rampParent = platform.id;
+    if (edit) {
+      const loose = el('button', { type: 'button', className: 'linkish' }, 'Détacher');
+      loose.dataset.rampDetach = '';
+      loose.onclick = () => change(ramp => { const { parent: _parent, ...rest } = ramp; void _parent; return rest as Entity; });
+      tie.append(loose);
+    }
+    section.append(tie);
+  } else {
+    const rise = el('input', { type: 'range', min: '0.05', max: '2', step: '0.01', value: String(entity.size[1]) });
+    rise.setAttribute('aria-label', 'Montée');
+    rise.dataset.rampRise = '';
+    rise.oninput = () => change(ramp => withRampShape(ramp, { height: rise.valueAsNumber }), true);
+    rise.onchange = () => change(ramp => withRampShape(ramp, { height: rise.valueAsNumber }));
+    section.append(el('label', { className: 'settings-slider form-param' }, 'Montée', rise));
+  }
+  section.append(choices('Pente', 'steepness', RAMP_STEEPNESS.map(item => {
+    const b = choice(item.label, '', Math.abs(item.value - steepness) < 0.01, () => change(ramp => withRampShape(ramp, { steepness: item.value })), { rampSteepness: String(item.value) });
+    b.title = item.title;
+    return b;
+  })));
+  const width = el('input', { type: 'range', min: '0.3', max: '3', step: '0.05', value: String(entity.size[other]) });
+  width.setAttribute('aria-label', 'Largeur');
+  width.dataset.rampWidth = '';
+  const shown = el('output', {}, cm(entity.size[other]));
+  width.oninput = () => { shown.textContent = cm(width.valueAsNumber); change(ramp => withRampShape(ramp, { width: width.valueAsNumber }), true); };
+  width.onchange = () => change(ramp => withRampShape(ramp, { width: width.valueAsNumber }));
+  section.append(el('label', { className: 'settings-slider form-param' }, 'Largeur', width, shown));
+  // The way it rises: towards the platform when tied (turning it would leave the platform).
+  if (!platform) section.append(choices('Monte vers', 'slope', (Object.keys(RAMP_SIDES) as RampSide[]).map(side =>
+    choice(RAMP_SIDES[side].label, arrow(side), slope === ({ north: '-z', south: '+z', west: '-x', east: '+x' } as const)[side],
+      () => change(ramp => withSlope(ramp, ({ north: '-z', south: '+z', west: '-x', east: '+x' } as const)[side])), { rampSlope: side }))));
+  const icy = entity.physics?.material === 'ice';
+  section.append(choices('Surface', 'surface', [
+    choice('Normale', '', !icy, () => change(ramp => { const { physics: _physics, ...rest } = ramp; void _physics; return rest as Entity; }), { rampSurface: 'normal' }),
+    choice('Glissante', '', icy, () => change(ramp => ({ ...ramp, physics: { material: 'ice' } }) as Entity), { rampSurface: 'ice' }),
+  ]));
+  if (icy) section.append(el('p', { className: 'hint' }, 'Glissante : R-01 ne peut pas la remonter (toboggan).'));
+  section.append(choices('Couleur', 'colour', COLOURS.map(([colour, label]) =>
+    choice(label, `<span class="platform-swatch" style="background:${colour}"></span>`, entity.color.toLowerCase() === colour, () => change(ramp => ({ ...ramp, color: colour })), { rampColour: colour }))));
+  return section;
+}
