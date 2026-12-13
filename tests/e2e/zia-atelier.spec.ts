@@ -116,6 +116,11 @@ test('échanges de ZIA (ZA-1, ZA-2) : un échange créé, sa phrase, une questio
   await expect(dock.locator('[data-zia-exchange]')).toHaveCount(3);
   await thread.locator('[data-zia-follow]').first().click();
   await expect(thread.locator('[data-zia-text]')).toHaveValue('Parfait !');
+  // ZA-5: the arrows go through the list of exchanges.
+  await dock.locator('[data-zia-exchange][aria-current="true"]').focus();
+  await page.keyboard.press('ArrowUp');
+  await expect(thread.locator('[data-zia-text]').first()).toHaveValue('Salut, petit robot.');
+  await expect(dock.locator('[data-zia-exchange][aria-current="true"]')).toBeFocused();
   // A template in one click opens as an exchange.
   await dock.locator('[data-term-tab="templates"]').click();
   await dock.locator('[data-zia-template="sulk"]').click();

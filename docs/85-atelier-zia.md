@@ -21,7 +21,7 @@ Demande de greg (2026-12-13, 1 h 20) : finir proprement ZIA et son interface, av
 | **ZA-2** | Modèles d'échange en un clic : bonjour selon la partie précédente, question oui/non, indice progressif, taquinerie sur une statistique, bravo à une étape, coupure réseau, photo, direction, bouderie puis pardon. Chacun demande seulement l'objet ou le moment. | fait |
 | **ZA-3** | Mots-clés (réponse 486) : le joueur écrit librement au téléphone quand le réseau est bon ; ZIA répond selon des mots-clés et leurs synonymes, avec une réponse par défaut. | fait |
 | **ZA-4** | Humeurs et jauge d'affection (réponse 488) : tableau des humeurs, passages, affection qui monte ou baisse avec les réponses et choisit ses répliques ; aperçu du visage. | fait |
-| **ZA-5** | Clavier et accessibilité, Complexe refaite avec l'atelier, retrait de ce qui fait doublon dans l'ancien éditeur. | à faire |
+| **ZA-5** | Clavier et accessibilité, Complexe refaite avec l'atelier, retrait de ce qui fait doublon dans l'ancien éditeur. | fait |
 
 ## Réponses de greg
 
