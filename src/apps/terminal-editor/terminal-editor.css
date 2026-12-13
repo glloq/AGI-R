@@ -17,7 +17,6 @@
 .term-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
 .term-head select { max-width: 240px; height: auto; padding: 3px 4px; }
 .term-dock input:not([type="checkbox"]):not([type="file"]), .term-dock textarea { padding: 3px 5px; }
-.term-sep { width: 1px; height: 20px; background: var(--line); }
 .term-spring { flex: 1; }
 .term-title { color: #e3ecf1; max-width: 46ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .term-menu { position: relative; }

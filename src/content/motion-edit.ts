@@ -26,10 +26,6 @@ export const simpleKindLabels: Readonly<Record<SimpleKind, string>> = {
   move: 'Déplacer', turn: 'Tourner', scale: 'Agrandir ou rétrécir', appear: 'Faire apparaître', disappear: 'Faire disparaître',
   light: 'Allumer ou éteindre en fondu', glow: 'Faire luire en fondu', color: 'Changer la couleur',
 };
-export const simpleKindHints: Readonly<Record<SimpleKind, string>> = {
-  move: 'de quelques mètres, en N secondes', turn: 'de N degrés, autour d’une charnière', scale: 'd’un facteur, en N secondes',
-  appear: 'en fondu', disappear: 'en fondu', light: 'jusqu’à une intensité', glow: 'l’émission de sa matière', color: 'en fondu vers une couleur',
-};
 
 const isLight = (entity: AnimationTarget) => entity.mechanism?.type === 'light';
 /** The property a simple mouvement writes on this object. */

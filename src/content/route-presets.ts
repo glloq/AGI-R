@@ -122,8 +122,6 @@ export const PAINT_PRESETS: readonly BarrierPreset[] = [
 
 export const ROUTE_PRESETS: Readonly<Record<RouteAsset, readonly RoutePreset[]>> = { marking: MARKING_PRESETS, cable: CABLE_PRESETS, pipe: PIPE_PRESETS, barrier: BARRIER_PRESETS, glow: GLOW_PRESETS };
 
-export const ASSET_NAMES: Readonly<Record<RouteAsset, string>> = { marking: 'Marquage au sol', cable: 'Câble', pipe: 'Tuyau', barrier: 'Bordure', glow: 'Balisage lumineux' };
-
 /** The preset of an asset by id, or its first. */
 export function presetOf<A extends RouteAsset>(asset: A, id: string | undefined): Extract<RoutePreset, { asset: A }> {
   const list = ROUTE_PRESETS[asset] as readonly Extract<RoutePreset, { asset: A }>[];

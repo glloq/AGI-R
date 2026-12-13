@@ -159,6 +159,3 @@ export function bakeColliders(positions: ArrayLike<number>, size: readonly [numb
     return [0, 1, 2].every(k => min[k]! < max[k]!) ? [{ min, max }] : [];
   });
 }
-
-/** Volume of the box filled by colliders, as a share (0..1; overlaps counted twice). */
-export const colliderCover = (colliders: readonly Collider[]) => colliders.reduce((sum, box) => sum + volume(box), 0);
