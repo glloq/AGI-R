@@ -1,3 +1,4 @@
+import { COMMON_KEYWORDS } from '../zia-keywords';
 import { setAmbiance } from '../ambiance';
 import { animationPresets } from '../animation/presets';
 import { ROOM_THEMES, type RoomLightMode, type RoomTheme } from '../floor-plan-data';
@@ -256,6 +257,8 @@ export function complexeRoom(): Room {
       { from: 'terminal', to: 'sortie', input: 'in' },
     ],
     // Z-11: kept between the plays of the player (their machine): how many times they said yes to ZIA.
+    // ZA-3: the player writes to ZIA on the phone (C); she answers her keywords.
+    ziaKeywords: { entries: [...COMMON_KEYWORDS, { id: 'code', words: ['code', 'mot de passe', '4127'], text: 'Le code ? Cherche dans la pièce sombre, lampe allumée.', mood: 'mischief', send: 'zia-code-demande' }] },
     // Z-12: a varied end-of-level table for testing (every counter is recorded by default).
     stats: { show: ['time', 'tries', 'distance', 'jumps', 'drops', 'high-drops', 'drop-max', 'bumps', 'pit-falls', 'battery-used', 'pickups', 'rooms', 'zia-answers'] },
     memories: [{ id: 'zia-oui-dits', label: 'Oui dits à ZIA', kind: 'counter', min: 0, max: 999, initial: 0, keep: true }],

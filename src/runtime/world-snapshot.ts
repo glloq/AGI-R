@@ -28,6 +28,8 @@ const ziaMessage = {
   mood: z.optional(z.enum(ziaMoods)),
   choices: z.optional(z.array(z.strictObject({ label: z.string().check(z.maxLength(40)), send: id })).check(z.maxLength(ZIA_LIMITS.choices))),
   image: z.optional(z.enum(artworkIds)),
+  /** What the player wrote to her, that this message answers (ZA-3). */
+  asked: z.optional(z.string().check(z.maxLength(120))),
 };
 
 export const worldSnapshotSchema = z.strictObject({
@@ -218,4 +220,6 @@ export type WorldAction =
   /** Opens the start capsule (v74, ADR 0148): a click on the picture; the first move does it too. */
   | { readonly type: 'capsule-start' }
   /** Answers message `seq` of ZIA with its choice `choice` (lot Z-6): refused without her network. */
-  | { readonly type: 'zia-answer'; readonly seq: number; readonly choice: number };
+  | { readonly type: 'zia-answer'; readonly seq: number; readonly choice: number }
+  /** ZA-3: the player writes to ZIA on the phone (her keywords answer). */
+  | { readonly type: 'zia-type'; readonly text: string };

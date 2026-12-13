@@ -67,3 +67,32 @@ describe('modèles d’échange en un clic (lot ZA-2)', () => {
     expect(world.zia.state.posts.some(post => post.text?.includes('Déjà 2'))).toBe(true);
   });
 });
+
+describe('mots-clés de ZIA (lot ZA-3)', () => {
+  it('trouve le premier mot-clé du texte, sans accents ni majuscules, mots entiers', async () => {
+    const { COMMON_KEYWORDS, matchKeyword } = await import('../src/content/zia-keywords');
+    expect(matchKeyword(COMMON_KEYWORDS, 'Bonjour ZIA !')?.id).toBe('salut');
+    expect(matchKeyword(COMMON_KEYWORDS, 'MERCI beaucoup')?.id).toBe('merci');
+    expect(matchKeyword(COMMON_KEYWORDS, 'Qui es-tu ?')?.id).toBe('qui');
+    expect(matchKeyword(COMMON_KEYWORDS, 'tu es génial')?.id).toBe('merci');
+    expect(matchKeyword(COMMON_KEYWORDS, 'nonchalant')).toBeUndefined();
+    expect(matchKeyword(COMMON_KEYWORDS, '   ')).toBeUndefined();
+  });
+
+  it('dans Complexe : écrire à ZIA, sa réponse, le message envoyé ; refusé sans réseau', async () => {
+    const { World } = await import('../src/runtime/world');
+    const world = new World(complexeRoom());
+    world.zia.setNetwork(3);
+    expect(world.apply({ type: 'zia-type', text: 'Quel est le code ?' })).toBe(true);
+    const post = world.zia.state.posts.at(-1)!;
+    expect(post.asked).toBe('Quel est le code ?');
+    expect(post.text).toContain('pièce sombre');
+    expect(world.apply({ type: 'zia-type', text: 'blablabla' })).toBe(true);
+    expect(world.zia.state.posts.at(-1)!.text).toContain('pas compris');
+    world.zia.setNetwork(1);
+    expect(world.apply({ type: 'zia-type', text: 'bonjour' })).toBe(false);
+    const snapshot = world.snapshot();
+    const { worldSnapshotSchema } = await import('../src/runtime/world-snapshot');
+    expect(worldSnapshotSchema.safeParse(JSON.parse(JSON.stringify(snapshot))).success).toBe(true);
+  });
+});

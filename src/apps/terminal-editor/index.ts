@@ -27,6 +27,7 @@ import { mountTestPanel } from './test-panel';
 import { mountPlaces } from './places';
 import { renderReplies } from './replies';
 import { renderExchange, renderExchangeList, renderTemplates } from './exchanges';
+import { renderKeywords } from './keywords';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
 type Session = ReturnType<typeof startSession>;
@@ -38,12 +39,13 @@ export interface TerminalEditorHost {
 }
 export type TerminalEditor = ReturnType<typeof mountTerminalEditor>;
 
-type Tab = 'exchanges' | 'templates' | 'general' | ElementKind | 'conditions' | 'signals' | 'animations' | 'replies' | 'test';
+type Tab = 'exchanges' | 'templates' | 'keywords' | 'general' | ElementKind | 'conditions' | 'signals' | 'animations' | 'replies' | 'test';
 interface Section { readonly id: Tab; readonly label: string; readonly count?: ElementKind; readonly hint: string }
 /** The sections of the level's terminal (docs/48 § 6.4, U3): what the author does often first. */
 /** ZIA herself (lot ZA-1, docs/85): what she says and when, her typical replies. */
 const ziaSections: readonly Section[] = [
   { id: 'exchanges', label: 'Échanges', hint: 'Ce que ZIA dit et quand : phrases, questions et réponses du joueur, en conversation' },
+  { id: 'keywords', label: 'Mots-clés', hint: 'Ce que ZIA répond aux mots que le joueur lui écrit sur le téléphone' },
   { id: 'templates', label: 'Modèles en un clic', hint: 'Des échanges complets à placer : bonjour, question oui/non, indices, taquinerie, bravo, coupure réseau, photo, direction, bouderie' },
   { id: 'replies', label: 'Répliques types', hint: 'Oui, non, énervée, boude, direction, BIG Z… et les vôtres : des phrases de même sens, réutilisables' },
 ];
@@ -696,6 +698,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     library.replaceChildren();
     const exchanges = { room: () => room(), commit: (candidate: Room) => commitRoom(candidate), report: (text: string) => report(text), chosen: () => exchange, choose: (id: string | undefined) => { exchange = id; render(); } };
     if (tab === 'exchanges') { test.hide(); renderExchangeList(exchanges, library); renderExchange(exchanges, panel, settings); return; }
+    if (tab === 'keywords') { test.hide(); renderKeywords(exchanges, panel, settings); return; }
     if (tab === 'templates') { test.hide(); renderTemplates(exchanges, panel, id => { exchange = id; tab = 'exchanges'; render(); }); return; }
     if (tab === 'test') { panel.append(testHost); test.show(); return; }
     test.hide();
@@ -745,7 +748,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     const settingsScroll = inspector.scrollTop;
     renderPanel();
     renderInspector(items);
-    previewFold.hidden = tab === 'exchanges' || tab === 'templates' || !target;
+    previewFold.hidden = tab === 'exchanges' || tab === 'templates' || tab === 'keywords' || !target;
     places.render();
     panel.scrollTop = scroll;
     inspector.scrollTop = settingsScroll;

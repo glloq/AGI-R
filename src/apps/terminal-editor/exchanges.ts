@@ -29,7 +29,7 @@ export interface ExchangesHost {
 
 type ZiaStep = Extract<Step, { do: 'zia' }>;
 /** A copy of `item` without its optional fields `keys` (absent, not undefined). */
-function omit<T extends object, K extends keyof T>(item: T, ...keys: K[]): Omit<T, K> {
+export function omit<T extends object, K extends keyof T>(item: T, ...keys: K[]): Omit<T, K> {
   const copy: Partial<T> = { ...item };
   for (const key of keys) delete copy[key];
   return copy as Omit<T, K>;

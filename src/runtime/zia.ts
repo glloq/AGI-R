@@ -3,6 +3,7 @@ import type { Step } from '../content/reactions';
 import { inRoom } from '../content/room-rects';
 import { ZIA_ANSWER_NETWORK, ZIA_LIMITS, ZIA_NETWORK_DEFAULT, type ZiaMood, type ZiaNetwork, type ZiaReply } from '../content/zia';
 import { ziaSays } from '../content/zia-lines';
+import { matchKeyword, ZIA_FALLBACK, ZIA_KEYWORD_LIMITS, type ZiaKeywords } from '../content/zia-keywords';
 
 type Vec3 = readonly [number, number, number];
 type ZiaStep = Extract<Step, { do: 'zia' }>;
@@ -38,6 +39,8 @@ export interface ZiaPost {
   readonly speaker?: string | undefined;
   /** The answer picked (index of `choices`). */
   answered?: number | undefined;
+  /** What the player wrote to her, that this message answers (ZA-3). */
+  readonly asked?: string | undefined;
 }
 
 export interface ZiaState {
@@ -115,7 +118,7 @@ export class Zia {
   }
 
   /** « ZIA écrit »: a message (or only a mood) arrives where R-01 stands. Returns whether anything shows. */
-  post(step: ZiaStep, time: number, robot: Vec3) {
+  post(step: ZiaStep, time: number, robot: Vec3, asked?: string) {
     const seq = this.state.seq + 1;
     const said = !step.text && step.say ? ziaSays(step.say, step.mood ?? this.state.mood, seq, this.replies, step.direction) : undefined;
     const mood = step.mood ?? said?.mood;
@@ -126,6 +129,7 @@ export class Zia {
     const message = {
       seq, text: words, ...(said?.symbol ? { symbol: said.symbol } : {}), ...(mood ? { mood } : {}),
       ...(step.choices ? { choices: step.choices } : {}), ...(step.image ? { image: step.image } : {}),
+      ...(asked ? { asked } : {}),
     };
     if (this.network(robot) > 0) return this.keep({ ...message, at: time, via: 'network' });
     const speaker = this.speakerFor(robot);
@@ -167,6 +171,22 @@ export class Zia {
     if (!post || !choice) return undefined;
     post.answered = index;
     return choice.send;
+  }
+
+  /**
+   * The player writes to her (ZA-3, greg's answer 486): refused without a good enough network.
+   * She answers the first keyword entry the text holds, else her fallback. Returns the message the
+   * entry sends to the logic ('' when none), or undefined when refused.
+   */
+  type(typed: string, time: number, robot: Vec3, keywords: ZiaKeywords | undefined) {
+    const text = typed.trim().slice(0, ZIA_KEYWORD_LIMITS.typed);
+    if (!text || this.network(robot) < ZIA_ANSWER_NETWORK) return undefined;
+    const entry = matchKeyword(keywords?.entries ?? [], text);
+    const step: ZiaStep = entry
+      ? { do: 'zia', ...(entry.text ? { text: entry.text } : { say: entry.say! }), ...(entry.mood ? { mood: entry.mood } : {}) }
+      : { do: 'zia', text: keywords?.fallback ?? ZIA_FALLBACK };
+    this.post(step, time, robot, text);
+    return entry?.send ?? '';
   }
 
   snapshot(): ZiaState | undefined {

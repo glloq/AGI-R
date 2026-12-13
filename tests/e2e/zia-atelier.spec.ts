@@ -125,3 +125,19 @@ test('échanges de ZIA (ZA-1, ZA-2) : un échange créé, sa phrase, une questio
   await page.keyboard.press('Control+z');
   await expect(dock.locator('[data-zia-exchange]')).toHaveCount(3);
 });
+
+test('mots-clés de ZIA (ZA-3) : les courants en un clic, une phrase essayée', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openTestRoom(page, fixtureRoom('salles/bureaux'), { start: 'sandbox' });
+  await page.locator('[data-edit-mode]').click();
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'ZIA' }).click();
+  const dock = page.locator('[data-term-dock]');
+  await dock.locator('[data-term-tab="keywords"]').click();
+  await dock.locator('[data-zia-common-keywords]').click();
+  await expect(dock.locator('[data-zia-keyword]')).toHaveCount(8);
+  await dock.locator('[data-zia-keyword-try]').fill('Merci ZIA');
+  await expect(dock.locator('[data-zia-keyword-result]')).toContainText('Avec plaisir');
+  await dock.locator('[data-zia-keyword-try]').fill('rien à voir');
+  await expect(dock.locator('[data-zia-keyword-result]')).toContainText('aucun mot-clé');
+});
