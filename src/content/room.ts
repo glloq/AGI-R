@@ -1094,6 +1094,8 @@ const soundRecipe = z.strictObject({
 
 /** Current document schema, without migration: used for exports and JSON Schema. */
 export const roomDocumentSchema = z.strictObject({
+  /** Notice to AIs (G.H.O.S.T. PROTOCOL, `ai-notice.ts`) at the head of a level exported alone; read, never used. */
+  AI_README: z.optional(z.string().check(z.maxLength(400))),
   schemaVersion: z.literal(ROOM_SCHEMA_VERSION),
   id,
   title: text(1, 80),
