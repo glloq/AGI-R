@@ -13,6 +13,7 @@ import { statsSettingsSchema } from './play-stats';
 import { tuneSchema } from './tune';
 import { SOUND_LOOPS } from './sound-loops';
 import { MAX_SOUND_PARTS, soundBankIssues } from './sound-bank';
+import { MAX_SOUND_FILE_CHARS, MAX_SOUND_FILES, SOUND_FILE_ID, SOUND_FILE_MIMES, SOUND_LICENSES, type SoundFileId } from './sound-files';
 import { capabilityIds, capabilitySourcesSchema, capabilityStartSchema, IDLE_DELAY } from './level-settings';
 import { robotModesSchema } from './robot-modes';
 import { engineSettingsSchema } from './engine-settings';
@@ -1076,6 +1077,7 @@ const lightingSchema = z.strictObject({
 export const MAX_SOUND_VARIANTS = 24;
 // The regex narrows every accepted string to VariantId and is exported in the JSON Schema.
 const variantId = z.string().check(z.regex(/^son-[a-z0-9][a-z0-9-]{0,47}$/)) as z.ZodMiniType<VariantId, string>;
+const soundFileId = z.string().check(z.regex(SOUND_FILE_ID)) as z.ZodMiniType<SoundFileId, string>;
 const soundAssignment = z.union([z.enum([...CUES, 'silent']), variantId]);
 // SO-V5 (optional fields, wider bounds: older levels stay valid, no new version): a decay shape
 // and an attack on every layer, a band-pass with its resonance for noise, 6 layers, a random swing.
@@ -1117,12 +1119,33 @@ export const roomDocumentSchema = z.strictObject({
        * into samples once (A3). `parts`: other variants played together (a composite).
        */
       zzfx: z.optional(z.array(z.nullable(num(-20000, 20000))).check(z.maxLength(21))),
+      /** An imported file of `soundFiles` (A4). */
+      sample: z.optional(soundFileId),
       seed: z.optional(z.int().check(z.minimum(0), z.maximum(0xffffffff))),
       parts: z.optional(list(z.strictObject({
         ref: variantId, delay: z.optional(num(0, 4)), gain: z.optional(num(0, 1)), pitch: z.optional(num(0.25, 4)),
       }), 1, MAX_SOUND_PARTS)),
       /** Priority of the sound (A2, 0 a clue … 5 a decoration); absent, its base cue's. */
       priority: z.optional(z.int().check(z.minimum(0), z.maximum(5))),
+    }))),
+    /**
+     * Sound files imported in the Lab (audio v2, A4, `sound-files.ts`): encoded bytes in base64,
+     * played by the bank's `sample` variants. `rate`: the rate the game decodes them at (less
+     * memory than the context's); `loop`: the part repeated when the sound loops. `credit`: where
+     * the file comes from and its licence (a `cc-by` credit stays in the game).
+     */
+    soundFiles: z.optional(z.partialRecord(soundFileId, z.strictObject({
+      label: text(1, 60), mime: z.enum(SOUND_FILE_MIMES),
+      data: z.string().check(z.maxLength(MAX_SOUND_FILE_CHARS), z.regex(/^[A-Za-z0-9+/]*={0,2}$/)),
+      seconds: num(0.01, 600),
+      rate: z.optional(z.int().check(z.minimum(8000), z.maximum(48000))),
+      loop: z.optional(z.strictObject({ start: num(0, 600), end: num(0, 600) })),
+      credit: z.optional(z.strictObject({
+        license: z.enum(SOUND_LICENSES), author: z.optional(text(1, 80)), url: z.optional(text(1, 300)), proof: z.optional(text(1, 300)),
+      })),
+      /** Lab only (stripped by the export): tags of the library, the hash of the original file. */
+      tags: z.optional(list(text(1, 30), 1, 8)),
+      original: z.optional(z.string().check(z.regex(/^[0-9a-f]{64}$/))),
     }))),
     capabilities: z.optional(capabilitySourcesSchema),
     /**
@@ -1488,6 +1511,15 @@ export const roomDocumentSchema = z.strictObject({
     context.addIssue({ code: 'custom', path: ['settings', 'soundLibrary'], message: `Au plus ${MAX_SOUND_VARIANTS} variantes sonores.` });
   }
   for (const issue of soundBankIssues(soundLibrary)) context.addIssue({ code: 'custom', path: ['settings', 'soundLibrary', issue.id], message: issue.message });
+  const soundFiles = room.settings?.soundFiles ?? {};
+  for (const [id, variant] of Object.entries(soundLibrary ?? {})) {
+    if (variant?.sample && !soundFiles[variant.sample as SoundFileId]) context.addIssue({ code: 'custom', path: ['settings', 'soundLibrary', id, 'sample'], message: `Fichier sonore introuvable : ${variant.sample}.` });
+  }
+  const files = Object.values(soundFiles);
+  if (files.length > MAX_SOUND_FILES) context.addIssue({ code: 'custom', path: ['settings', 'soundFiles'], message: `Au plus ${MAX_SOUND_FILES} fichiers sonores.` });
+  if (files.reduce((sum, file) => sum + (file?.data.length ?? 0), 0) > MAX_SOUND_FILE_CHARS) {
+    context.addIssue({ code: 'custom', path: ['settings', 'soundFiles'], message: `Les fichiers sonores d’un niveau sont limités à ${Math.round(MAX_SOUND_FILE_CHARS * 3 / 4 / 1024)} Kio.` });
+  }
   const checkSound = (value: string, path: (string | number)[]) => {
     if (value.startsWith('son-') && !Object.hasOwn(soundLibrary ?? {}, value)) {
       context.addIssue({ code: 'custom', path, message: `Variante sonore introuvable : ${value}.` });

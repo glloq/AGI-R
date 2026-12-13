@@ -331,7 +331,7 @@ export function startSession(
   // Sound cues by mechanism type (none in the editor, nor for a benchmark's autopilot).
   // Caps of the level's profile (A1): those the atelier Sons shows the author.
   const sounds = new SoundPlayer(() => !options.editable && !options.autopilot && soundEnabled(), world.room.settings?.audio, world.room.settings?.soundLibrary, Math.random,
-    { profile: audioProfileOf(designProfileOf(world.room.settings)) });
+    { profile: audioProfileOf(designProfileOf(world.room.settings)), files: world.room.settings?.soundFiles });
   // The level's generated sounds (ZzFX, A3) made once at its start, not at their first play.
   if (!options.editable && !options.autopilot) void sounds.prepare();
   const audioBarriers = soundBarriers(world.room.entities);

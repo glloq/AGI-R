@@ -14,6 +14,10 @@ import { roomOwners, sourceGroups } from './source-tree';
 import { groundReach, storeyReach } from './storey-reach';
 import { synthControls } from './synth-controls';
 import { zzfxDesigner } from './zzfx-designer';
+import { componentKind } from '../../content/sound-bank';
+import { openSoundImport, soundFileInput } from './audio-import/import-dialog';
+import { LICENSE_LABELS } from './audio-import/sources';
+import { base64Bytes } from '../../content/sound-files';
 import { tuneComposer } from './tune-composer';
 import { SOUND_LOOPS } from '../../content/sound-loops';
 import { SOUND_LOOP_LABELS } from './tune-presets';
@@ -399,6 +403,16 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     }
     if (!soundEnabled()) {
       status.textContent = 'Le son est coupé dans les réglages.';
+    } else if (isVariant(key) && variantOf(key) && componentKind(variantOf(key)!) !== 'synth') {
+      // A ZzFX, imported or composed sound (audio v2): played by the bank, as in the game.
+      const room = editor.document;
+      player.useBank(room?.settings?.soundLibrary as never, room?.settings?.soundFiles);
+      void player.prepare().then(() => {
+        if (player.play(key, performance.now(), gain, undefined, muffled)) {
+          if (gain > 0) stop.disabled = false;
+          status.textContent = `Préécoute · ${soundLabel(key)}${muffled ? ' · assourdi par un mur' : ''}`;
+        }
+      });
     } else if (player.play(cue, performance.now(), gain, settings, muffled)) {
       if (gain > 0) stop.disabled = false;
       status.textContent = `Préécoute · ${soundLabel(key)}${muffled ? ' · assourdi par un mur' : ''}`;
@@ -448,9 +462,59 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     recipe.showModal();
   }
 
+  const importInput = soundFileInput(file => {
+    void openSoundImport({
+      dialog: recipe, room: () => editor.document, commit: next => editor.commit(next),
+      cues: librarySections.flatMap(section => section.cues.map(cue => ({ value: cue, label: labels[cue] }))),
+    }, file);
+  });
+
+  /** An imported sound of the level (audio v2, A4): its file, licence and weight, its volume and pitch. */
+  function editSample(key: VariantId) {
+    const room = editor.document;
+    const variant = variantOf(key);
+    const file = variant?.sample ? room?.settings?.soundFiles?.[variant.sample] : undefined;
+    if (!room || !variant || !file) return;
+    const name = el('input', { type: 'text', maxLength: 60, required: true, value: variant.label });
+    const gain = el('input', { type: 'number', min: '0', max: '100', step: '1', value: String(Math.round(variant.recipe.gain * 100)) });
+    const pitch = el('input', { type: 'number', min: '0.5', max: '2', step: '0.01', value: String(variant.recipe.pitch) });
+    const bytes = base64Bytes(file.data);
+    const credit = file.credit;
+    const uses = variantUses(room, key);
+    const remove = button('Supprimer ce son', () => {
+      const current = editor.document;
+      if (!current || variantUses(current, key)) return;
+      const soundLibrary = { ...current.settings?.soundLibrary };
+      delete soundLibrary[key];
+      const soundFiles = { ...current.settings?.soundFiles };
+      // The file goes with its last sound.
+      if (!Object.values(soundLibrary).some(item => item?.sample === variant.sample)) delete soundFiles[variant.sample!];
+      if (editor.commit({ ...current, settings: { ...current.settings, soundLibrary: Object.keys(soundLibrary).length ? soundLibrary : undefined, soundFiles: Object.keys(soundFiles).length ? soundFiles : undefined } })) recipe.close();
+    });
+    remove.disabled = uses > 0;
+    if (uses) remove.title = 'Retirez les affectations avant de supprimer ce son.';
+    const form = el('form', {},
+      el('h2', {}, `Son importé · ${variant.label}`),
+      el('p', { className: 'sound-result-count' }, `${file.mime.replace('audio/', '')} · ${(bytes / 1024).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} Kio · ${file.seconds.toLocaleString('fr-FR')} s · ${file.rate ? `${file.rate / 1000} kHz en jeu` : '48 kHz en jeu'}${file.loop ? ' · boucle' : ''} · ${uses} affectation${uses === 1 ? '' : 's'}`),
+      el('p', { className: 'sound-result-count' }, credit ? `${LICENSE_LABELS[credit.license]}${credit.author ? ` · ${credit.author}` : ''}${credit.proof ? ` · preuve : ${credit.proof}` : ''}` : LICENSE_LABELS.unknown),
+      field('Nom', name), field('Volume (%)', gain), field('Hauteur (multiplicateur)', pitch),
+      el('div', { className: 'sound-recipe-actions' }, glyphButton('Écouter', 'sound', () => listen(key)), remove, button('Annuler', () => recipe.close()), el('button', { type: 'submit' }, 'Enregistrer')));
+    form.onsubmit = event => {
+      event.preventDefault();
+      const current = editor.document;
+      if (!current || !name.value.trim()) return;
+      const soundLibrary = { ...current.settings?.soundLibrary, [key]: { ...variant, label: name.value.trim(), recipe: { ...variant.recipe, gain: (gain.valueAsNumber || 0) / 100, pitch: pitch.valueAsNumber || 1 } } };
+      if (editor.commit({ ...current, settings: { ...current.settings, soundLibrary } })) recipe.close();
+    };
+    recipe.onclose = () => { player.stop(); };
+    recipe.replaceChildren(form);
+    recipe.showModal();
+  }
+
   function editCue(key: SoundKey) {
     const variant = variantOf(key);
     if (variant?.zzfx && isVariant(key)) { editZzfx(key); return; }
+    if (variant?.sample && isVariant(key)) { editSample(key); return; }
     const cue = isVariant(key) ? variant?.base : key;
     if (!cue) return;
     const current = recipeOf(key) ?? { pitch: 1, gain: 1 };
@@ -619,7 +683,10 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     const zzfx = glyphButton('Nouveau son ZzFX', 'sliders', () => editZzfx(undefined));
     zzfx.dataset.newZzfx = '';
     zzfx.title = 'Créer un son par le générateur ZzFX : familles, mutations, variantes, favoris';
-    library.append(el('h3', {}, 'Création'), el('div', { className: 'sound-library-row' }, zzfx));
+    const importer = glyphButton('Importer un son', 'sound', () => importInput.click());
+    importer.dataset.importSound = '';
+    importer.title = 'Importer un fichier (WAV, MP3, FLAC, OGG, Opus…) : découpe, normalisation, fondus, encodage Opus, licence';
+    library.append(el('h3', {}, 'Création'), el('div', { className: 'sound-library-row' }, zzfx), el('div', { className: 'sound-library-row' }, importer), importInput);
   }
 
   const moveSpeaker = barButton('Déplacer', 'pivot', () => {

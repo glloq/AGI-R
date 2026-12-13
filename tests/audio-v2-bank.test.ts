@@ -7,7 +7,7 @@ import { AUDIO_PROFILES } from '../src/content/audio-profiles';
 import { componentKind, soundBankIssues, soundDependencies } from '../src/content/sound-bank';
 import { roomSchema } from '../src/content/room-migrations';
 import { acousticLabRoom } from '../src/content/maps/acoustic-lab';
-import { fakeAudioContext } from './fake-audio';
+import { fakeAudioContext, FakeBuffer } from './fake-audio';
 
 let audio: ReturnType<typeof fakeAudioContext>;
 beforeEach(() => {
@@ -137,4 +137,52 @@ it('A2 : l’export pour le jeu garde les composants d’un son composé affect�
   expect(Object.keys(played.room.settings?.soundLibrary ?? {}).sort()).toEqual(['son-blip', 'son-machine', 'son-relais']);
   expect(played.removed.variants).toBe(1);
   expect(() => roomSchema.parse(played.room)).not.toThrow();
+});
+
+it('A4 : fichiers importés : référence vérifiée, l’export garde ceux qui sonnent, sans nom ni étiquettes, crédit si la licence l’exige', async () => {
+  const { soundsForPlay } = await import('../src/content/sound-export');
+  const room = acousticLabRoom();
+  const recipe = { pitch: 1, gain: 1 };
+  const file = (license: string) => ({ label: 'Vérin', mime: 'audio/ogg', data: 'T2dnUw==', seconds: 0.4, rate: 16000, tags: ['pneumatique'], original: 'a'.repeat(64), credit: { license, author: 'Kenney', url: 'https://kenney.nl' } });
+  const parsed = roomSchema.parse({ ...room, settings: { ...room.settings,
+    soundFiles: { 'snd-0123456789abcdef': file('cc-by-4.0'), 'snd-00000000000000aa': file('cc0'), 'snd-00000000000000bb': file('unknown') },
+    soundLibrary: {
+      'son-verin': { label: 'Vérin', base: 'thud', recipe, sample: 'snd-0123456789abcdef' },
+      'son-cc0': { label: 'Libre', base: 'click', recipe, sample: 'snd-00000000000000aa' },
+    },
+    actionSounds: { push: 'son-verin', 'grip-ok': 'son-cc0' } } });
+  const played = soundsForPlay(parsed);
+  const files = played.room.settings?.soundFiles ?? {};
+  expect(Object.keys(files).sort()).toEqual(['snd-00000000000000aa', 'snd-0123456789abcdef']);
+  expect(played.removed.files).toBe(1);
+  expect(files['snd-0123456789abcdef']).toEqual({ label: '-', mime: 'audio/ogg', data: 'T2dnUw==', seconds: 0.4, rate: 16000, credit: { license: 'cc-by-4.0', author: 'Kenney', url: 'https://kenney.nl' } });
+  expect(files['snd-00000000000000aa']?.credit).toBeUndefined();
+  expect(() => roomSchema.parse(played.room)).not.toThrow();
+  expect(() => roomSchema.parse({ ...parsed, settings: { ...parsed.settings, soundLibrary: { 'son-x': { label: 'X', base: 'click', recipe, sample: 'snd-ffffffffffffffff' } } } })).toThrow(/introuvable/);
+});
+
+it('A4 : un son importé est décodé une fois au départ (rééchantillonné à sa fréquence), puis joué depuis le cache', async () => {
+  let decodes = 0;
+  let renders = 0;
+  vi.stubGlobal('OfflineAudioContext', class {
+    constructor(readonly channels: number, readonly length: number, readonly sampleRate: number) {}
+    decodeAudioData = async () => { decodes++; return new FakeBuffer(2, 48000, 48000); };
+    createBufferSource = () => ({ connect() {}, start() {}, buffer: undefined });
+    destination = {};
+    startRendering = async () => { renders++; return new FakeBuffer(1, this.length, this.sampleRate); };
+  });
+  const files = { 'snd-0123456789abcdef': { data: 'T2dnUw==', rate: 16000 } };
+  const bank = { 'son-verin': { base: 'thud', recipe: { pitch: 1, gain: 1 }, sample: 'snd-0123456789abcdef' } };
+  const sounds = new SoundPlayer(() => true, undefined, bank as never, Math.random, { profile: AUDIO_PROFILES['low-spec'], files });
+  expect(await sounds.prepare()).toBe(1);
+  expect(await sounds.prepare()).toBe(0);
+  expect(decodes).toBe(1);
+  expect(renders).toBe(1);
+  // 1 s at 16 kHz mono: a third of 48 kHz, half again for the second channel gone.
+  expect(sounds.pcmStats().bytes).toBe(16000 * 4);
+  const sources = audio.counts.bufferSources;
+  for (let index = 0; index < 5; index++) sounds.play('son-verin', index * 500);
+  expect(audio.counts.bufferSources - sources).toBe(5);
+  expect(decodes).toBe(1);
+  sounds.dispose();
 });

@@ -16,7 +16,11 @@ type Zzfx = typeof import('./zzfx');
 let zzfx: Zzfx | undefined;
 let zzfxLoading: Promise<Zzfx> | undefined;
 const loadZzfx = () => zzfxLoading ??= import('./zzfx').then(module => (zzfx = module));
+/** The decoder of imported files (A4), loaded with the first level that has one. */
+let decoding: Promise<typeof import('./sample-decode')> | undefined;
+const loadDecoder = () => decoding ??= import('./sample-decode');
 import type { BankVariant } from '../content/sound-bank';
+import type { DecodableFile } from './sample-decode';
 
 /** Layers of triggered sounds sounding at once, whatever the profile (each layer is a voice). */
 export const EFFECT_VOICES = 32;
@@ -62,6 +66,8 @@ export interface PlayerOptions {
   readonly profile?: AudioProfile;
   /** Gap of each priority instead of `CUE_GAP_MS` (ms; 0 never merges). */
   readonly gapMs?: Partial<Record<SoundPriority, number>>;
+  /** The level's imported files (A4), played by its `sample` variants. */
+  readonly files?: Readonly<Partial<Record<string, DecodableFile>>>;
 }
 
 /** Shapes a layer's loudness: a linear attack to `peak`, then its decay until `seconds` (SO-V5). */
@@ -166,6 +172,7 @@ export class SoundPlayer {
   private readonly profile: AudioProfile;
   /** Generated and decoded samples, shared, within the profile's budget (A2). */
   private readonly cache: PcmCache;
+  private files: Readonly<Partial<Record<string, DecodableFile>>>;
   private readonly gaps: Readonly<Record<SoundPriority, number>>;
   /** Triggered sounds playing, oldest first (A2). */
   private readonly instances: Instance[] = [];
@@ -206,14 +213,24 @@ export class SoundPlayer {
   constructor(
     private readonly enabled: () => boolean,
     private readonly settings?: Partial<Record<Cue, CueSettings>>,
-    private readonly variants?: Partial<Record<VariantId, PlayedVariant>>,
+    private variants?: Partial<Record<VariantId, PlayedVariant>>,
     /** Draws of the per-play swing (`vary`): presentation only, the world and replays never see it. */
     private readonly random: () => number = Math.random,
     options: PlayerOptions = {},
   ) {
     this.profile = options.profile ?? AUDIO_PROFILES['low-spec'];
     this.cache = new PcmCache(this.profile.pcmBytes);
+    this.files = options.files ?? {};
     this.gaps = { ...CUE_GAP_MS, ...options.gapMs };
+  }
+
+  /**
+   * The bank the player reads (the Lab's tries, A3-A4): the document's variants and files, so a
+   * try sounds as the game will. Cached samples of a changed component are made again (new key).
+   */
+  useBank(variants: Partial<Record<VariantId, PlayedVariant>> | undefined, files?: Readonly<Partial<Record<string, DecodableFile>>>) {
+    this.variants = variants;
+    this.files = files ?? {};
   }
 
   /** Loops sounding at once at most, fades included (the profile's). */
@@ -436,6 +453,14 @@ export class SoundPlayer {
       if (buffer) this.buffered(context, buffer, key, start, level, tone * pace, out, instance);
       return;
     }
+    if (variant.sample) {
+      // Decoded at the level's start (`prepare`); a file not decoded yet is decoded now, heard next time.
+      const key = `sample:${variant.sample}`;
+      const buffer = this.cache.get(key);
+      if (buffer) this.buffered(context, buffer, key, start, level, tone * pace, out, instance);
+      else void this.decode(variant.sample, 'room');
+      return;
+    }
     this.layers(context, own.layers ?? CUE_ASSETS[variant.base], start, level, tone, pace, out, instance);
   }
 
@@ -494,9 +519,11 @@ export class SoundPlayer {
    * the browser can make a buffer alone.
    */
   async prepare(scope: PcmScope = 'room') {
-    if (!Object.values(this.variants ?? {}).some(variant => variant?.zzfx)) return 0;
-    await loadZzfx();
     let made = 0;
+    const samples = [...new Set(Object.values(this.variants ?? {}).flatMap(variant => variant?.sample ? [variant.sample] : []))];
+    for (const id of samples) if (await this.decode(id, scope)) made++;
+    if (!Object.values(this.variants ?? {}).some(variant => variant?.zzfx)) return made;
+    await loadZzfx();
     for (const variant of Object.values(this.variants ?? {})) {
       if (!variant?.zzfx) continue;
       const key = zzfxKey(variant);
@@ -504,6 +531,16 @@ export class SoundPlayer {
       if (this.zzfxBuffer(this.context, key, variant, scope)) made++;
     }
     return made;
+  }
+
+  /** Decodes an imported file once into the cache (A4): every asker waits for the same decoding. */
+  private async decode(id: string, scope: PcmScope) {
+    const file = this.files[id];
+    if (!file) return undefined;
+    const key = `sample:${id}`;
+    if (this.cache.has(key)) return undefined;
+    const { decodeSoundFile } = await loadDecoder();
+    return this.cache.obtainAsync(key, scope, () => decodeSoundFile(file, this.context));
   }
 
   /** What the shared samples cost (diagnostics, A8). */

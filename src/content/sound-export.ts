@@ -1,6 +1,7 @@
 import type { Entity, Room } from './room';
 import { ACTION_SOUNDS, type ActionSound, type VariantId } from './sound-cues';
 import { soundDependencies } from './sound-bank';
+import { creditRequired, type SoundFileId } from './sound-files';
 
 /**
  * What a wall, an open door and a floor let through when a source says nothing: the values the
@@ -12,8 +13,19 @@ export const USUAL_SOUND_TRANSMISSION = { wall: 0.2, openDoor: 1, floor: 0.2 } a
 /** The label the schema asks for, where nobody reads it (as `game-export.ts` for the other names). */
 const UNSEEN = '-';
 
+type SoundFile = NonNullable<NonNullable<NonNullable<Room['settings']>['soundFiles']>[SoundFileId]>;
+
+/** An imported file as the game needs it: no name, tags nor original; a credit only if owed. */
+function playedFile(file: SoundFile): SoundFile {
+  const { tags: _tags, original: _original, credit, ...kept } = file;
+  void _tags; void _original;
+  return { ...kept, label: UNSEEN, ...(credit && creditRequired(credit.license) ? { credit } : {}) };
+}
+
 /** What the export took out of the sounds of a level. */
 export interface SoundsRemoved {
+  /** Imported files no kept sound plays (A4). */
+  readonly files: number;
   /** Variants of the library that no sound the player can hear is assigned to. */
   readonly variants: number;
   /** Settings that changed nothing in play: fields of objects and assignments of the level. */
@@ -99,13 +111,22 @@ export function soundsForPlay(room: Room): { room: Room; removed: SoundsRemoved 
   const variantsRemoved = Object.keys(library ?? {}).length - variants.length;
   const named = variants.some(([, variant]) => variant.label !== UNSEEN);
 
-  const removed = { variants: variantsRemoved, settings: settingsRemoved };
-  if (!entities && !actionsRemoved && !variantsRemoved && !named) return { room, removed };
+  // Imported files (A4): those a kept variant plays, without what only the Lab reads (their name,
+  // tags, the hash of the original); a credit stays where the licence asks for one.
+  const used = new Set(variants.flatMap(([, variant]) => variant.sample ? [variant.sample] : []));
+  const files = Object.entries(settings?.soundFiles ?? {}).flatMap(([id, file]) => file && used.has(id as SoundFileId) ? [[id, playedFile(file)] as const] : []);
+  const filesRemoved = Object.keys(settings?.soundFiles ?? {}).length - files.length;
+  const filesTrimmed = files.some(([id, file]) => JSON.stringify(file) !== JSON.stringify(settings?.soundFiles?.[id as SoundFileId]));
+
+  const removed = { variants: variantsRemoved, settings: settingsRemoved, files: filesRemoved };
+  if (!entities && !actionsRemoved && !variantsRemoved && !named && !filesRemoved && !filesTrimmed) return { room, removed };
   const next = { ...settings } as { -readonly [K in keyof NonNullable<Room['settings']>]: NonNullable<Room['settings']>[K] };
   if (actions.length) next.actionSounds = Object.fromEntries(actions) as NonNullable<typeof next.actionSounds>;
   else delete next.actionSounds;
   if (variants.length) next.soundLibrary = Object.fromEntries(variants.map(([id, variant]) => [id, { ...variant, label: UNSEEN }])) as NonNullable<typeof next.soundLibrary>;
   else delete next.soundLibrary;
+  if (files.length) next.soundFiles = Object.fromEntries(files) as NonNullable<typeof next.soundFiles>;
+  else delete next.soundFiles;
   const out: { -readonly [K in keyof Room]: Room[K] } = { ...room, entities: kept };
   if (Object.keys(next).length) out.settings = next;
   else delete out.settings;
