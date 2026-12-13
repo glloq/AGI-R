@@ -22,7 +22,9 @@ export type RouteProfile = 'floor-line' | TubeProfile;
 type Method = 'draw' | 'connect';
 
 /** What « Tracé » needs of the editor: the floor-line tool's needs, and the surfaces tubes are laid on. */
-export interface RouteHost extends FloorLineHost, EquipmentHost, Partial<Pick<DuctHost, 'commitPlan' | 'openPlan'>> {
+export interface RouteHost extends FloorLineHost, EquipmentHost, Partial<Pick<DuctHost, 'commitPlan' | 'openPlan' | 'handles'>> {
+  /** Shows the 3D view again when the plan 2D stands in its place (lot PV-3): the ducts are set in 3D. */
+  show3d?(): void;
   surfaces(): readonly Entity[];
   /** A tool card or a model of the side panel (lot TR-5): turn the editor's « line » tool on and draw it. */
   draw?(asset: RouteAsset, presetId: string): void;
@@ -263,6 +265,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     ray: host.ray,
     project: host.project,
     guides: segments => { ductGuides = segments; guides(); },
+    handles: list => host.handles?.(list),
     grid: host.grid,
     surfaces: host.surfaces,
     ...(host.openPlan ? { openPlan: host.openPlan } : {}),
@@ -473,6 +476,8 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     for (const part of side.querySelectorAll<HTMLElement>('.route-free, .route-side-main > .route-models, .route-side > .route-list')) part.hidden = equipment !== undefined || ductsOpen;
     equipmentSide.element.hidden = equipment === undefined;
     ductTool.setOpen(ductsOpen);
+    // The ducts are set in the 3D view (lot CD-6): the « Plan 2D » in place of the view goes back to 3D.
+    if (ductsOpen) host.show3d?.();
     if (ductsOpen) {
       familyTitle.textContent = 'Conduits';
       return;

@@ -124,7 +124,12 @@ test('Conduits : types cul-de-sac et trappe, bouts réglés, plan 2D masqué pui
   await expect(view).toHaveAttribute('data-duct-selected', 'conduit-2');
   await expect(side).toBeVisible();
 
-  // A climb: the arrival 25 cm higher, by a ramp on its last side.
+  // Its points are balls drawn over everything (lot CD-6), whatever « Traits » says.
+  await expect(view).toHaveAttribute('data-edit-handles', /^[1-9]/);
+  // A climb: the arrival 25 cm higher, by a ramp on its last side. « ＋ Nouveau conduit » leaves the
+  // chosen duct and shows the types again (lot CD-6).
+  await expect(side.locator('[data-duct-preset]')).toHaveCount(0);
+  await side.locator('[data-duct-new]').click();
   await side.locator('[data-duct-preset="climb"]').click();
   await side.locator('[data-duct-rise]').selectOption('0.25');
   await side.locator('[data-duct-draw]').click();
@@ -134,6 +139,7 @@ test('Conduits : types cul-de-sac et trappe, bouts réglés, plan 2D masqué pui
   await expect(view).toHaveAttribute('data-duct-levels', '0,0.25');
 
   // An automatic opening (CD-3): the hatch at its arrival opens as R-01 comes.
+  await side.locator('[data-duct-new]').click();
   await side.locator('[data-duct-preset="auto"]').click();
   await side.locator('[data-duct-draw]').click();
   for (const [x, y] of await screen(view, [[-2.2, 0, 0.8], [-2.2, 0, 4.2]])) await page.mouse.click(x, y);
@@ -141,9 +147,20 @@ test('Conduits : types cul-de-sac et trappe, bouts réglés, plan 2D masqué pui
   await expect(view).toHaveAttribute('data-duct-selected', 'conduit-4');
   await expect(view).toHaveAttribute('data-duct-ends', 'open,auto');
 
-  // The key or floppy, set aside (greg, 2026-12-12): greyed, and not offered at an end.
-  await expect(side.locator('[data-duct-preset="locked"]')).toBeDisabled();
+  // The key or floppy, set aside (greg, 2026-12-12): not offered at an end, and greyed.
   await expect(side.locator('[data-duct-end="1"] option[value="key"]')).toHaveCount(0);
+
+  // The whole duct taken out (lot CD-6): its button, then Ctrl+Z brings it back; Suppr with no point chosen too.
+  await side.locator('[data-duct-remove]').click();
+  await expect(side.locator('[data-duct-item="conduit-4"]')).toHaveCount(0);
+  await expect(view).not.toHaveAttribute('data-duct-selected', /./);
+  await page.keyboard.press('Control+z');
+  await expect(side.locator('[data-duct-item="conduit-4"]')).toHaveCount(1);
+  await side.locator('[data-duct-item="conduit-4"]').click();
+  await view.focus();
+  await page.keyboard.press('Delete');
+  await expect(side.locator('[data-duct-item="conduit-4"]')).toHaveCount(0);
+  await expect(side.locator('[data-duct-preset="locked"]')).toBeDisabled();
 });
 
 test('Conduits : téléportation au point cliqué d’un autre conduit, trou au fond qui y mène (CD-2b)', async ({ page }) => {

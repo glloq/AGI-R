@@ -116,9 +116,13 @@
 .route-poster-grid img { display: block; width: 40px; height: auto; }
 
 /* « Conduits » of the « Outils » tab (lot CD-1, docs/81). */
-.duct-side { display: grid; gap: 8px; }
+.duct-side { display: grid; gap: 8px; min-width: 0; max-width: 100%; }
+/* The column is narrow (≈ 180 px): nothing in the tool may widen it (greg 2026-12-13, the rail slid away). */
+.duct-side > *, .duct-side section { min-width: 0; max-width: 100%; }
+.duct-side select { min-width: 0; max-width: 100%; }
+.duct-side p, .duct-side small { overflow-wrap: anywhere; }
 .duct-side h4 { margin: 4px 0; }
-.duct-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
+.duct-presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .duct-preset { display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 58px; margin: 0; padding: 6px 2px; font-size: 11px; line-height: 1.15; text-align: center; }
 .duct-preset .route-tool-picture { width: 40px; height: 26px; }
 .duct-preset small { font-size: 10px; color: var(--muted); }
@@ -146,3 +150,4 @@
 .route-edit-panel .tube-points input { padding: 0 2px; font-size: 10.5px; }
 .route-edit-panel .route-actions { grid-template-columns: 1fr 1fr 1fr; }
 .route-edit-panel .route-actions button { font-size: 11px; white-space: normal; line-height: 1.1; padding: 0 2px; }
+.duct-remove { color: var(--danger, #e06c6c); }

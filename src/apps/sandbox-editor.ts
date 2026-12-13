@@ -277,6 +277,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     project: point => host.session().edit.project(point),
     showRoutes: routes => host.session().edit.routes(routes),
     guides: segments => host.session().edit.guides(segments),
+    handles: list => host.session().edit.handles(list),
+    show3d: () => document.querySelector<HTMLButtonElement>('[data-aid="plan"][aria-pressed="true"]')?.click(),
     grid: () => Number(gridStep.value) || 0.01,
     blocked: (origin, direction, distance) => (draft?.entities ?? []).some(item => {
       // The floor, ramps and stairs carry the line; invisible volumes and hidden objects do not hide it.
