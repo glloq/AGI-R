@@ -1,0 +1,131 @@
+/**
+ * Work of the sound engine (chantier audio v2, lot A1), without a browser: a silent Web Audio
+ * context (`tests/fake-audio.ts`) counts the nodes, the buffers and their PCM bytes, while the
+ * clock of the run says what the JavaScript side costs. The scene is « Z Industries — Acoustic
+ * Lab » (`src/content/maps/acoustic-lab.ts`): 40 continuous sources, 5 doors, two storeys.
+ *
+ * Three measures:
+ * - the continuous sounds followed as R-01 walks through the rooms (5 updates a second, as the
+ *   session): time per update (median, P95, P99), bytes allocated per update, the most loop
+ *   voices sounding at once (fades included) against the player's cap;
+ * - triggered cues: time and nodes per cue;
+ * - the PCM bytes held and the audio contexts opened.
+ *
+ *   AGI_R_AUDIO_BENCH_LABEL=A npm run bench:audio   → docs/engine/data/audio-bench-A.json
+ *
+ * Node on the development machine: times compare the stages A to F of the chantier on one
+ * machine; they qualify no hardware (docs/03).
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { afterAll, expect, it, vi } from 'vitest';
+import { acousticLabRoom } from '../../src/content/maps/acoustic-lab';
+import { soundBarriers, soundPath } from '../../src/audio/occlusion';
+import { SoundPlayer, type LoopLevel } from '../../src/audio/sound-player';
+import type { Entity } from '../../src/content/room';
+import { fakeAudioContext } from '../../tests/fake-audio';
+
+const LABEL = process.env.AGI_R_AUDIO_BENCH_LABEL ?? 'courant';
+const RUNS = Number(process.env.AGI_R_BENCH_RUNS ?? 5);
+const collect = (globalThis as { gc?: () => void }).gc;
+const results: Record<string, unknown> = { label: LABEL, node: process.version, date: new Date().toISOString().slice(0, 10) };
+
+/** R-01's walk: the corridor, the workshop, the machine room, the control room and back (m). */
+const WAYPOINTS: [number, number, number][] = [
+  [8, 0.4, 9.5], [4, 0.4, 9.5], [4, 0.4, 5], [12, 0.4, 5], [12, 0.4, 9.5], [18, 0.4, 9.5], [18, 0.4, 4], [24, 0.4, 4],
+  [18, 0.4, 4], [18, 0.4, 9.5], [23, 0.4, 9.5], [23, 0.4, 14], [23, 0.4, 9.5], [8, 0.4, 9.5],
+];
+/** 0,5 m a second, one update every 200 ms: 10 cm a step. */
+const STEP = 0.1;
+
+function walk() {
+  const points: [number, number, number][] = [];
+  for (let index = 1; index < WAYPOINTS.length; index++) {
+    const [ax, ay, az] = WAYPOINTS[index - 1]!;
+    const [bx, by, bz] = WAYPOINTS[index]!;
+    const steps = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / STEP));
+    for (let step = 0; step < steps; step++) points.push([ax + (bx - ax) * step / steps, ay + (by - ay) * step / steps, az + (bz - az) * step / steps]);
+  }
+  return points;
+}
+
+const percentile = (sorted: readonly number[], share: number) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * share))]!;
+
+afterAll(() => {
+  mkdirSync('docs/engine/data', { recursive: true });
+  writeFileSync(`docs/engine/data/audio-bench-${LABEL}.json`, `${JSON.stringify(results, null, 2)}\n`);
+  console.log(JSON.stringify(results, null, 2));
+  vi.unstubAllGlobals();
+});
+
+it('sons continus : R-01 traverse l’Acoustic Lab', () => {
+  const room = acousticLabRoom();
+  const sources = room.entities.filter((entity): entity is Entity & { soundLoop: NonNullable<Entity['soundLoop']> } => !!entity.soundLoop);
+  const barriers = soundBarriers(room.entities);
+  const doors = room.entities.filter(entity => entity.mechanism?.type === 'door');
+  const path = walk();
+  const times: number[] = [];
+  let bytes = Infinity;
+  let peakLoops = 0;
+  let cap = 0;
+  let nodes = 0;
+  for (let run = 0; run < RUNS; run++) {
+    const audio = fakeAudioContext();
+    vi.stubGlobal('AudioContext', audio.FakeContext);
+    const player = new SoundPlayer(() => true);
+    let tick = 0;
+    // A door opens as R-01 passes it, every few metres: the paths through it change.
+    const open = (door: Entity) => (tick >> 5) % 2 === 0 && door.id.length % 2 === 0;
+    const update = (listener: [number, number, number]) => player.loops(sources.map((entity): LoopLevel => {
+      const { gain, muffled } = soundPath(entity, listener, barriers, open);
+      return { id: entity.id, kind: entity.soundLoop.kind, gain: gain * (entity.soundLoop.gain ?? 1), muffled };
+    }));
+    for (const point of path.slice(0, 20)) update(point);
+    collect?.();
+    const heap = process.memoryUsage().heapUsed;
+    for (const point of path) {
+      tick++;
+      const started = performance.now();
+      update(point);
+      times.push((performance.now() - started) * 1000);
+      audio.advance(0.2);
+      const loops = audio.sources.filter(source => source.loop && source.started && !source.ended).length;
+      peakLoops = Math.max(peakLoops, loops);
+    }
+    bytes = Math.min(bytes, (process.memoryUsage().heapUsed - heap) / path.length);
+    cap = (player as unknown as { loopCap?: number }).loopCap ?? 4;
+    nodes = audio.counts.nodes;
+    player.dispose();
+    expect(doors.length).toBeGreaterThan(0);
+  }
+  const sorted = [...times].sort((a, b) => a - b);
+  results.loops = {
+    sources: sources.length, updates: path.length, runs: RUNS,
+    microsPerUpdate: { median: +percentile(sorted, 0.5).toFixed(1), p95: +percentile(sorted, 0.95).toFixed(1), p99: +percentile(sorted, 0.99).toFixed(1) },
+    bytesPerUpdate: Math.round(bytes),
+    peakLoopVoices: peakLoops, loopCap: cap,
+    nodesBuilt: nodes,
+  };
+});
+
+it('sons déclenchés : temps et nœuds par son', () => {
+  const audio = fakeAudioContext();
+  vi.stubGlobal('AudioContext', audio.FakeContext);
+  const player = new SoundPlayer(() => true);
+  const cues = ['thud', 'shutter', 'door-open', 'click', 'success'] as const;
+  const plays = 2000;
+  // Warm-up: the context, the noise buffer.
+  player.play('click', 0);
+  const before = audio.counts.nodes;
+  const started = performance.now();
+  for (let index = 0; index < plays; index++) {
+    player.play(cues[index % cues.length], 1000 + index * 40);
+    if (index % 20 === 0) audio.advance(1);
+  }
+  const micros = (performance.now() - started) * 1000 / plays;
+  results.cues = {
+    asked: plays, played: player.played - 1, microsPerCue: +micros.toFixed(1),
+    nodesPerPlayed: +((audio.counts.nodes - before) / Math.max(1, player.played - 1)).toFixed(1),
+  };
+  results.memory = { pcmBytes: audio.counts.pcmBytes, buffers: audio.counts.buffers, contexts: audio.counts.contexts };
+  player.dispose();
+});

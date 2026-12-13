@@ -22,7 +22,8 @@
     "audit:imports": "node tools/engine-audit/import-graph.mjs",
     "budget:game": "node tools/bundle-budget.mjs --check",
     "budget:parts": "node tools/budget-parts.mjs",
-    "game:package": "AGI_R_WRITE_GAME_PACKAGE=1 vitest run tests/game-package.test.ts"
+    "game:package": "AGI_R_WRITE_GAME_PACKAGE=1 vitest run tests/game-package.test.ts",
+    "bench:audio": "vitest run --config tools/engine-audit/vitest.bench.config.ts audio-bench --disable-console-intercept"
   },
   "repository": {
     "type": "git",
