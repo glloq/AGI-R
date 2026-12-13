@@ -416,7 +416,7 @@ export function startSession(
       expose('soundMuffled', String(muffled));
     }
     if (changed && speaking) {
-      sounds.tune(mechanism.tones, gain, muffled);
+      sounds.tune(mechanism.tones, gain, muffled, mechanism.tune);
       if (!changed.soundDecor) note(announcementNote(world.room.id, changed));
     }
     if (type === 'light') shade = undefined;

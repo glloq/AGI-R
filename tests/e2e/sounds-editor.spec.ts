@@ -611,3 +611,42 @@ test('Sons : une modification ne refait que ce qu’elle change — zones, plan 
   await expect.poll(() => count('data-plan-paints')).toBeGreaterThan(paints);
   expect(await count('data-zone-passes')).toBe(after);
 });
+
+test('Sons : le compositeur de mélodie, modèles, clavier, durées et instrument (SO-M2)', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./studio/?page=studio&scene=complexe&atelier=sons');
+  const dock = page.getByRole('region', { name: 'Sons' });
+  await expect(dock).toBeVisible({ timeout: 25_000 });
+  await dock.locator('.sound-pins button[aria-label="Jingle d’accueil"]').click();
+  const right = page.locator('[data-panel="right"] .sound-right');
+  const composer = right.locator('[data-tune-composer]');
+  await expect(composer).toBeVisible();
+  // Complexe's jingle: the « Carillon d’accueil », four notes, the last one two beats long.
+  const notes = composer.locator('[data-tune-note]');
+  await expect(notes).toHaveCount(4);
+  await expect(notes.last()).toContainText('2');
+  await expect(composer.getByLabel('Instrument')).toHaveValue('carillon');
+
+  await composer.getByLabel('Modèle').selectOption({ label: 'Victoire' });
+  await expect(notes).toHaveCount(5);
+  await expect(composer.getByLabel('Chiffres (code des claviers)')).toHaveValue('02457');
+  await expect(composer.getByLabel('Instrument')).toHaveValue('marimba');
+  await expect(right.getByRole('status').filter({ hasText: 'Préécoute · Mélodie' })).toBeVisible();
+
+  // A key of the keyboard plays its note and adds it, one beat long; a click on a note lengthens it.
+  await composer.locator('[data-tune-key="9"]').click();
+  await expect(notes).toHaveCount(6);
+  await expect(composer.getByLabel('Chiffres (code des claviers)')).toHaveValue('024579');
+  await expect(notes.first()).toContainText('½');
+  await notes.first().click();
+  await expect(notes.first()).toContainText('1');
+  await expect(notes.first()).not.toContainText('½');
+  await composer.getByRole('button', { name: '⌫' }).click();
+  await expect(notes).toHaveCount(5);
+
+  await composer.getByLabel('Instrument').selectOption('flute');
+  await composer.getByLabel('Gamme').selectOption('pentatonique');
+  await expect(composer.locator('[data-tune-key="5"] small')).toHaveText('do');
+  await expect(composer.getByLabel('Instrument')).toHaveValue('flute');
+  await expect(composer.getByLabel('Gamme')).toHaveValue('pentatonique');
+});

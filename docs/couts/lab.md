@@ -15,3 +15,4 @@
 - **Pistes restantes** : réduire ce que le Lab charge à l'ouverture (familles chargées d'office par `apps/studio-decor`).
 - **À surveiller** : les ateliers ajoutés par d'autres fils (MS-3 lampes de plafond : +10 shaders à l'ouverture). Recompter les shaders de l'ouverture après chaque changement de rendu.
 - **Revu le** : 2026-12-12.
+- **Atelier Sons** (SO-M2, 2026-12-13) : compositeur de mélodie dans l'inspecteur du haut-parleur. Reconstruit comme le reste de l'inspecteur à chaque changement du niveau ; une note essayée au clavier ne crée que les oscillateurs de cette note. 65,4 → 69,9 ko brut (23,8 → 25,6 ko gz), CSS 15,1 → 15,7 ko. Modèles et libellés restent dans ce module à la demande.
