@@ -57,3 +57,29 @@ test('en jeu : son visage sur deux écrans, elle regarde le robot qui s’approc
   await page.keyboard.up('ArrowUp');
   await page.screenshot({ path: test.info().outputPath('zia-en-jeu.png') });
 });
+
+test('en jeu : le tableau des scores s’allume à l’approche, E l’ouvre en grand (Z-13, réponse 660)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const { readFileSync } = await import('node:fs');
+  const fixture = JSON.parse(readFileSync('tests/e2e/fixtures/veilleuse.json', 'utf8'));
+  const room = {
+    ...fixture, title: 'Tableau des scores',
+    entities: [...fixture.entities,
+      { id: 'socle', label: 'Socle', position: [0.7, 0.35, 0.6], size: [0.6, 0.7, 0.4], color: '#5f6b75', solid: true },
+      { id: 'tableau', label: 'Tableau des scores', position: [0.7, 0.9, 0.6], size: [0.5, 0.4, 0.2], color: '#2c343a', solid: true, model: 'monitor', screen: { show: 'scores', scores: { title: 'Bravo R-01' } } },
+    ],
+  };
+  await openTestRoom(page, room, { start: 'sandbox' });
+  const view = page.locator('canvas[data-robot-model]');
+  await expect(view).toHaveAttribute('data-zia-screens', /tableau:scores/);
+  await view.focus();
+  await page.keyboard.press('KeyE');
+  const board = page.locator('[data-score-board]');
+  await expect(board).toBeVisible();
+  await expect(board).toContainText('Bravo R-01');
+  await expect(board).toContainText('Temps total');
+  await expect(board).toContainText('Batterie restante');
+  await page.screenshot({ path: test.info().outputPath('tableau-scores-en-grand.png') });
+  await page.keyboard.press('Escape');
+  await expect(board).toHaveCount(0);
+});

@@ -1,6 +1,8 @@
 import { mechanismNames } from '../content/inspector-profile';
 import { signalKind, type Room } from '../content/room';
+import { levelRoute, markAt, planMarks } from '../content/plan-wiring';
 import { button, el, field, hint } from './dom';
+import { mountPlanPanel } from './plan/plan-panel';
 
 type Objectives = NonNullable<Room['objectives']>;
 type Step = Objectives['steps'][number];
@@ -94,6 +96,86 @@ export function objectivesTab(room: Room, commit: (objectives: Room['objectives'
   add.dataset.objectiveAdd = '';
   add.disabled = !sources.length || current.steps.length >= 24;
 
+  // The route on the plan (lot PV-4, docs/91): the start, then each step's object, numbered; a click
+  // on an object that gives a signal adds a step with it, or shows the step that watches it.
+  const route = room.floorPlan ? routePlan() : undefined;
+  function routePlan() {
+    const ids = new Set(sources.map(entity => entity.id));
+    const marks = planMarks(room, { nodes: [], edges: [] }).filter(mark => ids.has(mark.id));
+    const stepOf = (id: string) => current.steps.findIndex(step => step.signal === id);
+    const panel = mountPlanPanel({
+      plan: () => room.floorPlan,
+      draw(ctx, storey, at, view) {
+        const shown = levelRoute(room).filter(mark => mark.storey === storey);
+        ctx.save();
+        for (const mark of marks) {
+          if (mark.storey !== storey) continue;
+          const [x, z] = at(mark.x, mark.z);
+          const w = Math.max(6, mark.width * view.scale);
+          const d = Math.max(6, mark.depth * view.scale);
+          ctx.globalAlpha = stepOf(mark.id) >= 0 ? 0.9 : 0.45;
+          ctx.fillStyle = stepOf(mark.id) >= 0 ? '#f2a541' : '#8a959c';
+          ctx.fillRect(x - w / 2, z - d / 2, w, d);
+        }
+        ctx.globalAlpha = 1;
+        // In order: a line from the start to step 1, then to step 2…
+        if (current.order === 'sequence' && shown.length > 1) {
+          ctx.strokeStyle = '#e7ca78';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath();
+          shown.forEach((mark, index) => {
+            const [x, z] = at(mark.x, mark.z);
+            if (index) ctx.lineTo(x, z); else ctx.moveTo(x, z);
+          });
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        ctx.font = 'bold 12px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (const mark of shown) {
+          const [x, z] = at(mark.x, mark.z);
+          ctx.fillStyle = mark.id === 'start' ? '#6fd08c' : '#f2a541';
+          ctx.beginPath();
+          ctx.arc(x, z, 10, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#10181e';
+          ctx.fillText(mark.text, x, z + 0.5);
+        }
+        ctx.restore();
+        const canvas = ctx.canvas as HTMLCanvasElement;
+        canvas.dataset.planRoute = shown.map(mark => mark.entity ?? mark.id).join(' ');
+        canvas.dataset.planSpots = JSON.stringify(Object.fromEntries(marks.filter(mark => mark.storey === storey).map(mark => [mark.id, at(mark.x, mark.z).map(Math.round)])));
+      },
+      pick(x, z, storey) {
+        const mark = markAt(marks, storey, x, z);
+        if (!mark) return;
+        const index = stepOf(mark.id);
+        if (index >= 0) {
+          const row = document.querySelector<HTMLElement>(`[data-objective-step="${current.steps[index]!.id}"]`);
+          row?.scrollIntoView({ block: 'nearest' });
+          row?.querySelector<HTMLElement>('input, select')?.focus();
+          return;
+        }
+        if (current.steps.length >= 24) return;
+        let number = current.steps.length + 1;
+        while (current.steps.some(step => step.id === `etape-${number}`)) number++;
+        save({ ...current, steps: [...current.steps, { id: `etape-${number}`, signal: mark.id, expected: kindOf(mark.id) === 'number' ? 0 : true }] });
+      },
+      tip(x, z, storey) {
+        const mark = markAt(marks, storey, x, z);
+        if (!mark) return undefined;
+        const index = stepOf(mark.id);
+        return index >= 0 ? `${mark.label} — étape ${index + 1}` : `${mark.label} — clic : ajouter une étape`;
+      },
+    }, 'level-route-plan');
+    panel.canvas.dataset.levelRoutePlan = '';
+    panel.canvas.setAttribute('aria-label', 'Parcours du niveau sur le plan : D le départ, puis l’objet de chaque étape. Un clic sur un objet qui donne un signal ajoute une étape.');
+    queueMicrotask(() => panel.render());
+    return panel.element;
+  }
+
   const note = el('textarea', { rows: 3, maxLength: 400, value: current.note ?? '', placeholder: 'Ce qu’il reste à vérifier à l’œil (facultatif)' });
   note.onchange = () => {
     const rest = without(current, 'note');
@@ -103,6 +185,7 @@ export function objectivesTab(room: Room, commit: (objectives: Room['objectives'
   return [
     hint('Ce que le niveau résolu doit avoir montré : pour chaque étape, un objet de la salle et la valeur attendue de son signal. En essai, « Pourquoi ? » montre les étapes obtenues et ce qui bloque la suivante. Un objectif n’ouvre rien : ce qui ouvre une porte reste dans le câblage.'),
     ...(sources.length ? [] : [hint('Aucun objet de ce niveau ne donne de signal : posez d’abord une commande, un capteur ou une porte.')]),
+    ...(route ? [hint('Sur le plan : D le départ, puis l’objet de chaque étape. Un clic sur un objet gris (il donne un signal) l’ajoute comme étape.'), route] : []),
     ...(current.steps.length ? [field('Ordre des étapes', order)] : []),
     ...rows,
     add,

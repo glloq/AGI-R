@@ -261,6 +261,8 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
   return {
     /** The light of the view changed elsewhere (level settings): the button follows. */
     sync: draw,
+    /** Lot PV-3b: the ray of a page point while the plan covers the view (undefined: aim in 3D). */
+    planRay: (x: number, y: number) => buildPlan.ray(x, y),
     /** Leaving the editor: everything shown again. */
     reset() {
       alone = undefined;

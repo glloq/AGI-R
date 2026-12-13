@@ -210,8 +210,13 @@ export class Zia {
     else delete this.state.lastKeyword;
     const step: ZiaStep = { do: 'zia', ...(answer.text !== undefined ? { text: answer.text } : { say: answer.say! }), ...(answer.mood ? { mood: answer.mood } : {}), ...(answer.affection ? { affection: answer.affection } : {}) };
     this.post(step, time, robot, text);
+    // Lot Z-13: no keyword answered (or only « n'importe quoi »): she babbled, the message was for nothing.
+    this.babbled = !answer.entry || answer.entry.match === 'anything';
     return answer.send ?? '';
   }
+
+  /** Lot Z-13: whether the last message the player wrote got only her babble. */
+  babbled = false;
 
   /** ZA-6: how often a keyword answered (or a family was heard, `#id`). */
   heard(id: string) {

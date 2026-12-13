@@ -29,9 +29,11 @@ export const SLIDE_SECONDS = 3;
  * seconds, nothing; or, without `screen`, ZIA's face. A pure function of the entity, the robot's
  * position and the time: a slideshow changes picture at whole steps of world time only.
  */
-export function flatScreenView(entity: Pick<Entity, 'position' | 'size' | 'yaw' | 'angle' | 'mechanism' | 'model' | 'zia' | 'screen'>, robot: Vec3, seconds: number, rest: FaceId = 'neutral'): ScreenView {
+export function flatScreenView(entity: Pick<Entity, 'position' | 'size' | 'yaw' | 'angle' | 'mechanism' | 'model' | 'zia' | 'screen'>, robot: Vec3, seconds: number, rest: FaceId = 'neutral', scores?: readonly (readonly [string, string])[]): ScreenView {
   const shown = entity.screen;
   if (!shown) return ziaScreenView(entity, robot, seconds, rest);
+  // Lot Z-13: a score board is dark until it comes on, then shows its rows.
+  if (shown.show === 'scores') return scores ? { mode: 'scores', title: shown.scores?.title ?? DEFAULT_SCORE_TITLE, rows: scores } : { mode: 'off' };
   const images = shown.images ?? [];
   if (shown.show === 'off' || !images.length) return { mode: 'off' };
   const index = shown.show === 'slides' ? Math.floor(seconds / (shown.seconds ?? SLIDE_SECONDS)) % images.length : 0;
@@ -40,6 +42,11 @@ export function flatScreenView(entity: Pick<Entity, 'position' | 'size' | 'yaw' 
 
 /** A slideshow moves by itself: it is repainted when its picture changes, even far from the robot. */
 export const isSlideshow = (entity: Pick<Entity, 'screen'>) => entity.screen?.show === 'slides' && (entity.screen.images?.length ?? 0) > 1;
+
+/** Lot Z-13: a score board changes by itself (it comes on, it follows the play): read at each frame. */
+export const changesAlone = (entity: Pick<Entity, 'screen'>) => isSlideshow(entity) || entity.screen?.show === 'scores';
+
+export const DEFAULT_SCORE_TITLE = 'Résultats';
 
 /**
  * What a screen of the room shows of ZIA (lot Z-2, docs/72): her face at rest, blinking every few

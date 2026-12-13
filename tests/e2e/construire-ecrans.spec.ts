@@ -42,3 +42,31 @@ test('écran plat : visage de ZIA, puis image fixe, puis petite vidéo de deux i
   await page.locator('[data-screen-section] [data-screen-show]').selectOption('off');
   await expect(page.locator('[data-screen-section] [data-screen-image]')).toHaveCount(0);
 });
+
+test('tableau des scores : posé depuis « Écrans », réglé dans l’inspecteur, noir puis allumé à l’essai (Z-13)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/haut-parleurs'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.getByRole('button', { name: 'Écrans', exact: true }).click();
+  const side = left.locator('[data-equipment-side]');
+  await side.locator('[data-equipment-model="scores:video-conference-screen"]').click();
+  const id = (await view.getAttribute('data-edit-selection'))!;
+  expect(id).toMatch(/^tableau-scores/);
+  await expect(side.locator(`[data-equipment-item="${id}"] [data-equipment-tags]`)).toContainText('Tableau des scores');
+  const settings = page.locator('[data-screen-section] [data-score-settings]');
+  await expect(page.locator('[data-screen-section] [data-screen-show]')).toHaveValue('scores');
+  // greg's lines by default, in their order; a click adds one at the end.
+  await expect(settings.locator('[data-score-line="time"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(settings.locator('[data-score-line="battery-left"]')).toContainText('5.');
+  await settings.locator('[data-score-line="jumps"]').click();
+  await expect(page.locator('[data-screen-section] [data-score-line="jumps"]')).toContainText('6.');
+  await page.locator('[data-screen-section] [data-score-when]').selectOption('logic');
+  await expect(page.locator('[data-screen-section] [data-score-when]')).toHaveValue('logic');
+  await page.locator('[data-screen-section] [data-score-title]').fill('Bravo');
+  await page.locator('[data-screen-section] [data-score-title]').blur();
+  // Dark in the editor: nothing has lit it.
+  await expect(view).toHaveAttribute('data-zia-screens', new RegExp(`${id}:off`));
+  await page.screenshot({ path: test.info().outputPath('tableau-scores-inspecteur.png') });
+});

@@ -30,6 +30,8 @@ export function paintConsoleScreen(canvas: HTMLCanvasElement, view: ScreenView, 
     g.fill();
   } else if (view.mode === 'boot') {
     paintLogo(g, width, height);
+  } else if (view.mode === 'scores') {
+    paintScores(g, view.title ?? '', view.rows ?? [], width, height, colours.ink);
   } else if (view.mode === 'image' && view.image) {
     paintPicture(g, view.image as (typeof artworkIds)[number], view.colour ?? false, view.title, width, height);
   } else {
@@ -95,6 +97,35 @@ function paintPicture(g: CanvasRenderingContext2D, image: (typeof artworkIds)[nu
     g.font = 'bold 15px monospace';
     g.fillText(title.toUpperCase(), width / 2, 13, width * 0.9);
   }
+}
+
+/**
+ * A score board (lot Z-13): its title over a rule, then one row per line, the label on the left
+ * and the value on the right, sized to the canvas (9 rows fit).
+ */
+function paintScores(g: CanvasRenderingContext2D, title: string, rows: readonly (readonly [string, string])[], width: number, height: number, ink: string) {
+  const margin = Math.round(width * 0.05);
+  const band = Math.round(height * 0.16);
+  const row = (height - band - 8) / Math.max(9, rows.length);
+  g.fillStyle = g.strokeStyle = ink;
+  g.textBaseline = 'middle';
+  g.textAlign = 'center';
+  g.font = `bold ${Math.round(band * 0.62)}px monospace`;
+  g.fillText(title.toUpperCase(), width / 2, band / 2 + 2, width - 2 * margin);
+  g.globalAlpha = 0.6;
+  g.fillRect(margin, band, width - 2 * margin, 2);
+  g.globalAlpha = 1;
+  g.font = `${Math.round(row * 0.68)}px monospace`;
+  rows.forEach(([label, value], index) => {
+    const y = band + 6 + row * (index + 0.5);
+    g.textAlign = 'right';
+    g.fillText(value, width - margin, y);
+    const room = Math.max(10, width - 2 * margin - g.measureText(value).width - 8);
+    g.textAlign = 'left';
+    g.globalAlpha = label.startsWith('·') ? 0.75 : 1;
+    g.fillText(label, margin, y, room);
+    g.globalAlpha = 1;
+  });
 }
 
 /** Boot logo: « AGI » over a large « R », an orbit arc and a star, in phosphor green. */
