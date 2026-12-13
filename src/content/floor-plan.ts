@@ -1695,7 +1695,17 @@ export function planWithMovedDoors(before: Pick<Room, 'entities' | 'floorPlan'>,
     const delta = entity.position[k]! - was.position[k]!;
     if (Math.abs(delta) < EPS) continue;
     done.add(door.id);
-    plan = slideOpening(plan, door.id, (at.axis === 'x' ? door.x : door.z) + delta);
+    // As far as the plan allows: off the corners and the other openings (else a shorter slide).
+    const from = at.axis === 'x' ? door.x : door.z;
+    const coordinate = (next: FloorPlan) => { const item = next.doors.find(other => other.id === door.id)!; return at.axis === 'x' ? item.x : item.z; };
+    const end = coordinate(slideOpening(plan, door.id, from + delta));
+    let fits: FloorPlan | undefined;
+    for (let back = 0; back <= Math.abs(end - from) + EPS && !fits; back += 0.05) {
+      const next = slideOpening(plan, door.id, end - Math.sign(end - from) * back);
+      if (Math.abs(coordinate(next) - from) > EPS && !checkFloorPlan(next).length) fits = next;
+    }
+    if (!fits) continue;
+    plan = fits;
     moved = true;
   }
   return moved ? plan : undefined;
