@@ -110,7 +110,7 @@ export function soundBudget(room: Room): SoundBudget {
   const lines: SoundBudgetLine[] = [
     line('continuous', 'Sons continus', continuous.length, own(SOUND_LIMITS.continuous),
       'Sources répétées sans que le joueur agisse : elles occupent des voix en permanence.',
-      `${few(continuous.map(nameOf))} : en retirer une, ou effacer « Répéter toutes les… » pour la jouer une seule fois.`),
+      `${few(continuous.map(nameOf))} : en retirer une, ou effacer « Répéter toutes les… » pour la jouer une seule fois, ou son « Bruit de fond ».`),
     line('voices', 'Voix au pire', held + richest.layers, own(SOUND_LIMITS.voices),
       `Estimation : les couches des sons continus (${held}) et celles du son déclenché le plus riche (${richest.layers}${richest.name ? `, ${richest.name}` : ''}). Le lecteur mixe 32 voix d’effets au plus ; au-delà, il coupe les plus anciennes.`,
       'Retirer des couches dans l’éditeur des sons continus, ou réduire leur nombre.'),

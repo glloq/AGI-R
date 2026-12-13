@@ -233,11 +233,14 @@ test('Sons : types de points en couleurs sur le plan, filtres cumulables, « Son
   await expect(dock.getByRole('group', { name: 'Étage affiché' }).getByRole('button', { name: 'Étage de ZIA' })).toHaveAttribute('aria-pressed', 'true');
   await expect(right.locator('.sound-source-type').first()).toHaveText('Continu · Haut-parleur · Étage de ZIA');
   expect(await stroke('.sound-reach[data-selected] .sound-reach-direct')).toBe('rgb(255, 138, 92)');
-  // Its reaction no longer repeats it: the point becomes an « ambiance », a type that is hidden here.
+  // Its reaction no longer repeats it: its background noise (SO-U6) keeps it « continu ».
   const cadence = right.getByLabel('Répéter toutes les… (s)');
   await expect(cadence).toHaveValue('10');
   await cadence.fill('');
   await cadence.press('Tab');
+  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*19$/, /^Continu\s*1$/, /^ZIA\s*1$/, /^Ambiance\s*1$/]);
+  // Without its background noise either, the point becomes an « ambiance », a type that is hidden here.
+  await right.getByLabel('En boucle').selectOption('');
   await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*19$/, /^Continu\s*0$/, /^ZIA\s*1$/, /^Ambiance\s*2$/]);
   await expect(tree).toHaveText('Aucune source correspondante.');
   await type('Ambiance').click();
@@ -728,6 +731,14 @@ test('Sons : son continu d’un objet, choisi dans l’inspecteur et essayé (SO
   await expect(loop).toHaveValue('eau');
   await loop.selectOption('');
   await expect(right.getByRole('button', { name: 'Écouter 3 s' })).toBeDisabled();
+  // « Ajouter » → « Point sonore » : an invisible source that only breathes, 6 m around it.
+  await left.getByRole('tab', { name: 'Ajouter' }).click();
+  await left.getByRole('button', { name: 'Point sonore (bruit de fond)' }).click();
+  await dock.locator('.sound-map').click({ position: { x: 430, y: 160 } });
+  await expect(right.getByRole('heading', { level: 2 })).toContainText('Point sonore');
+  await expect(right.getByLabel('En boucle')).toHaveValue('ventilation');
+  await expect(right).toContainText('Inaudible au-delà de 6 m');
+  await expect(dock.locator('.sound-pins button[data-kind="continuous"][aria-pressed="true"]')).toHaveCount(1);
 });
 
 /** A small MIDI file: a C major arpeggio over a low C (the chord's top note is the melody), 120 / min. */

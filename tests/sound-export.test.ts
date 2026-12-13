@@ -162,3 +162,24 @@ test('Complexe à l’export : le type des points du Plan sonore reste au Lab, l
   expect(cluttering.removed).toMatchObject({ soundVariants: 3, soundSettings: 14 });
   expect(describeGameLevel(cluttering)).toMatch(/3 variante\(s\) sonore\(s\), 14 réglage\(s\) de son sans effet$/);
 });
+
+test('un objet sans mécanisme qui a un bruit de fond garde sa portée et son volume à l’export (SO-U6)', () => {
+  const base = createClosedRoom('bruit-export', 'Bruit à l’export', { width: 8, depth: 6, height: 2.4 });
+  const noise = { id: 'souffle', label: 'Souffle', position: [1, 1, 1] as [number, number, number], size: [0.4, 0.4, 0.4] as [number, number, number],
+    color: '#888888', solid: false, soundLoop: { kind: 'vent' as const }, soundReach: 4, soundGain: 0.5 };
+  const room = roomSchema.parse({ ...base, entities: [...base.entities, noise] }) as Room;
+  const kept = soundsForPlay(room).room.entities.find(entity => entity.id === 'souffle')!;
+  expect(kept).toMatchObject({ soundLoop: { kind: 'vent' }, soundReach: 4, soundGain: 0.5 });
+});
+
+test('un point sonore (haut-parleur avec bruit de fond) peut être en coulisses, pas un haut-parleur muet (SO-U6)', () => {
+  const room = complexeRoom();
+  const ventilation = room.entities.find(entity => entity.id === 'zia-ventilation')!;
+  // Complexe's floor ventilation is one: nothing to see, only its hum.
+  expect(ventilation).toMatchObject({ backstage: true, solid: false, soundLoop: { kind: 'ventilation' } });
+  const point = { ...ventilation, id: 'point-sonore' };
+  expect(roomSchema.safeParse({ ...room, entities: [...room.entities, point] }).success).toBe(true);
+  const silent: Record<string, unknown> = { ...point };
+  delete silent.soundLoop;
+  expect(roomSchema.safeParse({ ...room, entities: [...room.entities, silent] }).success).toBe(false);
+});

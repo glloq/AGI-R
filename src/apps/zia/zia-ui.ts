@@ -26,7 +26,8 @@ export interface ZiaUiOptions {
   answer(seq: number, choice: number): void;
   /** ZA-3: the player writes to her (only offered when the level has keywords). */
   type?(text: string): void;
-  sound(event: 'zia-message' | 'zia-network'): void;
+  /** A beep of ZIA; `from`: the speaker it comes out of (its reach and the walls on the way count, SO-U7). */
+  sound(event: 'zia-message' | 'zia-network', from?: string): void;
   expose(value: string): void;
   /** Asks for a frame (a click changed what shows). */
   wake(): void;
@@ -291,6 +292,7 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
     node.setAttribute('role', 'status');
     node.append(el('strong', 'zia-bubble-name', 'ZIA'), words('zia-bubble-text', post, text));
     bubbles.append(node);
+    options.sound('zia-message', speaker.id);
     const [x, y, z] = speaker.position;
     floating.push({ post, node, at: [x, y + Math.max(0.25, speaker.size[1] / 2 + 0.15), z], until: world.seconds + readSeconds(text, false) });
   }
