@@ -1,5 +1,5 @@
 import type { CapabilityId } from '../content/level-settings';
-import { icon } from './icons';
+import { playIcon as icon } from './icons-play';
 import type { CommandPresence, Quality } from './player-settings';
 import type { World } from '../runtime/world';
 import type { RobotModeId } from '../content/robot-modes';

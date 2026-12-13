@@ -338,7 +338,6 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .catalog-groups .catalog-route { display: flex; align-items: center; gap: 6px; cursor: pointer; }
 .catalog-route .route-swatch { flex: none; width: 22px; height: 10px; border-radius: 3px; background: var(--swatch); }
 .catalog-route .route-swatch[data-hazard] { background: repeating-linear-gradient(135deg, #e5c430 0 4px, #111 4px 8px); }
-.catalog-route-hint { margin: 8px 0 0; font-size: .78rem; }
 .catalog-groups [data-catalog-section^="routes/"] ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .catalog-route span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .catalog-families { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 8px; }
@@ -1483,8 +1482,6 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .player-quality > button { flex: 1; display: grid; gap: 2px; padding: 7px 0; border: 0; border-radius: 0; background: none; color: inherit; cursor: pointer; }
 .player-quality > button small { font-size: .66rem; opacity: .75; }
 .player-quality > button[aria-checked="true"] { background: #e8a23a; color: #111; }
-.player-brightness { display: block; margin-bottom: 4px; }
-.player-brightness input { width: 100%; accent-color: #e8a23a; }
 .player-help-button { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 8px; padding: 8px; }
 .player-help-button svg { width: 18px; height: 18px; }
 /* Charging on a station (greg, 2026-12-11): a big battery in the middle of the view, every view. */
@@ -1610,6 +1607,7 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .grid-game-canvas:focus-visible { outline: 2px solid #4fb3e8; outline-offset: 2px; }
 .grid-game-actions { display: flex; gap: 12px; align-items: center; }
 .grid-game-preview { cursor: default; max-width: 200px; }
+
 
 /* Boot of R-01's eyes (CX-2, apps/robot-eyes-boot.ts): black, start-up lines, eyelids opening. */
 .eyes-boot { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 3; animation: eyes-boot-flicker var(--boot) steps(1) forwards; }

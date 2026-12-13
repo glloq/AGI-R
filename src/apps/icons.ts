@@ -1,10 +1,14 @@
+import { PLAY_PATHS, iconSvg } from './icons-play';
+
+export { iconSvg };
+
 /**
  * Interface icons as inline SVG (24 × 24, stroke = currentColor): no font or file to load, they
  * follow the button colour. A button keeps its name for screen readers (aria-label or text).
  */
 const paths = {
+  ...PLAY_PATHS,
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .9-1 1.6v.6"/><path d="M12 17h.01"/>',
-  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   pointer: '<path d="M5 3l13 7-6 1.5L9.5 18z"/><path d="M12.5 12.5l5 5"/>',
   move: '<path d="M12 3v18M3 12h18"/><path d="M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>',
   rotate: '<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4.5h-4.5"/>',
@@ -34,7 +38,6 @@ const paths = {
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   up: '<path d="M6 15l6-6 6 6"/>',
   down: '<path d="M6 9l6 6 6-6"/>',
-  zoomIn: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M11 8v6M8 11h6"/>',
   zoomOut: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M8 11h6"/>',
   loopcut: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 2.5v19" stroke-dasharray="3 2"/>',
   knife: '<path d="M3.5 20.5 12 12"/><path d="M12 12 19.5 4.5c1.4 1.4 1.4 3.8 0 5.2L14.2 15z"/>',
@@ -48,8 +51,6 @@ const paths = {
   eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   eyeOff: '<path d="M3 3l18 18"/><path d="M10.6 5.1A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7a9.8 9.8 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
   /** Robot view: camera shutter, projector, lean the head left or right, keep a photo in memory. */
-  camera: '<path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.6"/>',
-  projector: '<rect x="3" y="8" width="12" height="9" rx="1.5"/><circle cx="9" cy="12.5" r="2.3"/><path d="M15 10.5l6-3v10l-6-3"/>',
   leanLeft: '<path d="M7 7.5A7 7 0 1 1 5 12"/><path d="M3.5 6.5L7 7.5l-1 3.6"/><path d="M9 15.5l6-3.5"/>',
   leanRight: '<path d="M17 7.5A7 7 0 1 0 19 12"/><path d="M20.5 6.5L17 7.5l1 3.6"/><path d="M15 15.5l-6-3.5"/>',
   level: '<path d="M4 12h16"/><circle cx="12" cy="12" r="2"/>',
@@ -62,7 +63,6 @@ const paths = {
   keystoneBottom: '<path d="M7 5h10l4 14H3z"/>',
   flipH: '<path d="M12 3v18"/><path d="M9 7L4 12l5 5z"/><path d="M15 7l5 5-5 5"/>',
   flipV: '<path d="M3 12h18"/><path d="M7 9l5-5 5 5z"/><path d="M7 15l5 5 5-5"/>',
-  floppy: '<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4"/><rect x="8" y="13" width="8" height="5"/>',
   /** Plan tools: a rectangle room, walls corner by corner, a pillar, a door, the styles. */
   roomRect: '<rect x="4" y="6" width="16" height="12" rx="1"/><path d="M4 6l2-2M20 18l-2 2" opacity=".5"/>',
   portal: '<path d="M4 12h12"/><path d="M12 7l5 5-5 5"/><circle cx="19.5" cy="12" r="1.5"/><path d="M4 7v10"/>',
@@ -83,7 +83,6 @@ const paths = {
   scale: '<rect x="4" y="11" width="9" height="9"/><path d="M13 11l7-7M15 4h5v5"/>',
   chain: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   chainOff: '<path d="M15 12l3-3a4 4 0 0 0-5.7-5.7L10 5.6"/><path d="M9 12l-3 3a4 4 0 0 0 5.7 5.7l2.3-2.3"/><path d="M4 4l16 16"/>',
-  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   // Reactions (docs/45): what starts one, what it checks, what it does.
   bolt: '<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>',
   filter: '<path d="M4 5h16l-6 7.5V19l-4-2v-4.5z"/>',
@@ -116,8 +115,4 @@ export function iconPaths(name: IconName): string {
 /** An icon as markup, hidden from screen readers (the button carries the name). */
 export function icon(name: IconName) {
   return iconSvg(paths[name]);
-}
-/** An icon from its own paths, for a Studio-only module (keeps them out of the game's bundle). */
-export function iconSvg(inner: string) {
-  return `<svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${inner}</svg>`;
 }

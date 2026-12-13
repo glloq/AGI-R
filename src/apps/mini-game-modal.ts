@@ -1,0 +1,212 @@
+/*
+ * Lot MJ-1 (docs/86, greg 2026-12-13): the common 2D window of every mini-game. Always the same
+ * layout: the title and a cross at the top right, the game in all the rest, the status line,
+ * « Recommencer » and « Fermer » at the bottom right. The author chooses the type of window (its
+ * frame), its size, and its colours (background, frame, accent). Loaded on the first mini-game
+ * opened (game or Lab); each game is its own small chunk, loaded when it opens.
+ */
+import { MINI_GAMES, inkOn, windowOf, type MiniGameId } from '../content/mini-games';
+import type { MiniGameSettings } from '../runtime/affordance';
+import { wonBefore } from './mini-games/records';
+import { paletteOf, type MiniGame, type MountMiniGame } from './mini-games/stage';
+// Loaded with the window: nothing in the game's first CSS.
+import './mini-game-window.css';
+
+type Preview = (canvas: HTMLCanvasElement, settings: MiniGameSettings, palette: ReturnType<typeof paletteOf>) => void;
+const GAMES: Record<MiniGameId, () => Promise<{ mount: MountMiniGame; preview: Preview }>> = {
+  pipes: () => import('./grid-game-panel'),
+  sliding: () => import('./grid-game-panel'),
+  lights: () => import('./grid-game-panel'),
+  target: () => import('./mini-games/target'),
+  pairs: () => import('./mini-games/pairs'),
+  sequence: () => import('./mini-games/sequence'),
+  dodge: () => import('./mini-games/dodge'),
+  paddle: () => import('./mini-games/paddle'),
+  snake: () => import('./mini-games/snake'),
+  bricks: () => import('./mini-games/bricks'),
+  wheels: () => import('./mini-games/wheels'),
+  maze: () => import('./mini-games/maze'),
+  shooter: () => import('./mini-games/shooter'),
+  rhythm: () => import('./mini-games/rhythm'),
+  detector: () => import('./mini-games/detector'),
+  crates: () => import('./mini-games/crates'),
+  crossing: () => import('./mini-games/crossing'),
+  tunnel: () => import('./mini-games/tunnel'),
+};
+
+export interface MiniGameWindowOptions {
+  /** The screen's entity id: the game keeps its state by it. */
+  readonly id: string;
+  /** The dialog's accessible name (the screen's label). */
+  readonly label: string;
+  /** The title shown at the top (the screen's prompt). */
+  readonly title: string;
+  readonly settings: MiniGameSettings;
+  readonly solved: boolean;
+  /** Won: gives the screen's answer; true when the world accepts it. */
+  win(): boolean;
+  /** The window closed (cross, « Fermer », Échap). */
+  closed(): void;
+  /** Where the dialog goes (the game view; the body in the Lab). */
+  readonly host?: HTMLElement;
+  /** « Essayer » in the Lab: a note says winning changes nothing. */
+  readonly trial?: boolean;
+}
+
+export interface MiniGameWindow {
+  readonly dialog: HTMLDialogElement;
+  focus(): void;
+  close(): void;
+}
+
+const button = (text: string, label?: string) => {
+  const element = document.createElement('button');
+  element.type = 'button';
+  element.textContent = text;
+  if (label) element.setAttribute('aria-label', label);
+  return element;
+};
+
+export function openMiniGameWindow(options: MiniGameWindowOptions): MiniGameWindow {
+  const { settings } = options;
+  const look = windowOf(settings.window);
+  const about = MINI_GAMES[settings.game];
+  const dialog = document.createElement('dialog');
+  dialog.className = `mini-game-window mg-frame-${look.frame} mg-size-${look.size}`;
+  dialog.setAttribute('aria-label', options.label);
+  dialog.dataset.miniGameWindow = settings.game;
+  dialog.style.setProperty('--mg-bg', look.background);
+  dialog.style.setProperty('--mg-frame', look.frameColor);
+  dialog.style.setProperty('--mg-frame-ink', inkOn(look.frameColor));
+  dialog.style.setProperty('--mg-accent', look.accent);
+  dialog.style.setProperty('--mg-accent-ink', inkOn(look.accent));
+
+  const title = document.createElement('h2');
+  title.textContent = options.title;
+  // The cross: its name does not contain « Fermer », the button at the bottom keeps that name.
+  const cross = button('✕', 'Quitter le mini-jeu');
+  cross.className = 'mg-cross';
+  cross.title = 'Fermer (Échap)';
+  const header = document.createElement('header');
+  header.append(title, cross);
+
+  const stage = document.createElement('div');
+  stage.className = 'mg-stage';
+  const loading = document.createElement('p');
+  loading.className = 'mg-loading';
+  loading.textContent = `Chargement de « ${about.label} »…`;
+  stage.append(loading);
+
+  const status = document.createElement('p');
+  status.className = 'grid-game-status mg-status';
+  status.setAttribute('role', 'status');
+  // MJ-3: a multi-game borne shows its games first; « Autres jeux » comes back to them.
+  const others = button('Autres jeux');
+  others.dataset.miniMenu = '';
+  others.hidden = !settings.choice;
+  const easier = button('Plus facile');
+  easier.dataset.miniEasier = '';
+  easier.hidden = true;
+  const restart = button('Recommencer');
+  restart.dataset.gridRestart = '';
+  const close = button('Fermer');
+  close.className = 'mg-close';
+  const footer = document.createElement('footer');
+  if (options.trial) {
+    const note = document.createElement('span');
+    note.className = 'mg-trial';
+    note.textContent = 'Essai : gagner ne change rien au niveau.';
+    footer.append(status, note, others, easier, restart, close);
+  } else footer.append(status, others, easier, restart, close);
+  dialog.append(header, stage, footer);
+
+  let solved = options.solved;
+  restart.disabled = solved;
+  let game: MiniGame | undefined;
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    game?.dispose();
+    if (dialog.open) dialog.close();
+    dialog.remove();
+    options.closed();
+  };
+  cross.onclick = finish;
+  close.onclick = finish;
+  // Échap (the dialog's cancel) and any other way the browser closes it.
+  dialog.addEventListener('close', finish);
+  // Keys stay in the window: the robot does not drive while a game is played.
+  dialog.addEventListener('keydown', event => event.stopPropagation());
+  restart.onclick = () => { game?.restart(); game?.focus(); };
+
+  (options.host ?? document.body).append(dialog);
+  dialog.showModal();
+  const play = (chosen: MiniGameId) => void GAMES[chosen]().then(({ mount }) => {
+    if (done) return;
+    game?.dispose();
+    easier.hidden = true;
+    others.disabled = false;
+    restart.hidden = false;
+    game = mount({
+      id: `${options.id}:${chosen}`,
+      settings: { ...settings, game: chosen },
+      palette: paletteOf(settings.window),
+      solved: options.solved,
+      win: () => {
+        if (solved) return true;
+        solved = options.win();
+        restart.disabled = solved;
+        dialog.dataset.miniGameSolved = String(solved);
+        return solved;
+      },
+      status: text => { status.textContent = text; },
+      easier: action => {
+        easier.hidden = !action;
+        easier.onclick = action ? () => { action(); game?.focus(); } : null;
+      },
+    });
+    stage.replaceChildren(game.element);
+    game.focus();
+  });
+  const menu = () => {
+    game?.dispose();
+    easier.hidden = true;
+    game = undefined;
+    others.disabled = true;
+    restart.hidden = true;
+    status.textContent = solved ? 'Borne déjà réussie : rejouer pour le plaisir.' : 'Choisir un jeu.';
+    const list = document.createElement('div');
+    list.className = 'mg-menu';
+    list.setAttribute('role', 'list');
+    for (const id of settings.choice!) {
+      const entry = button(MINI_GAMES[id].label);
+      entry.dataset.miniChoice = id;
+      entry.setAttribute('role', 'listitem');
+      const group = document.createElement('small');
+      group.textContent = MINI_GAMES[id].group;
+      entry.append(group);
+      // MJ-9: the games this player already won (a record kept by this browser, any screen).
+      if (wonBefore(`${id}:`)) {
+        const won = document.createElement('small');
+        won.className = 'mg-won';
+        won.textContent = '✓ réussi';
+        entry.dataset.miniWon = '';
+        entry.append(won);
+      }
+      entry.onclick = () => play(id);
+      list.append(entry);
+    }
+    stage.replaceChildren(list);
+    list.querySelector('button')?.focus();
+  };
+  others.onclick = menu;
+  if (settings.choice) menu(); else play(settings.game);
+  return { dialog, focus: () => (game ? game.focus() : (stage.querySelector('button') ?? cross).focus()), close: finish };
+}
+
+/** MJ-4: draws a game as it looks a moment after it starts (the Studio sheet's preview). */
+export async function previewMiniGame(canvas: HTMLCanvasElement, settings: MiniGameSettings) {
+  const { preview } = await GAMES[settings.game]();
+  preview(canvas, settings, paletteOf(settings.window));
+}

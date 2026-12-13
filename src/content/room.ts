@@ -7,6 +7,7 @@ import { bundledImage } from './image-library';
 import { faceIds } from './console-faces';
 import { isZiaScreenModel, ziaTints } from './zia-screens';
 import { ziaRepliesSchema } from './zia';
+import { MINI_GAME_IDS, WINDOW_FRAMES, WINDOW_SIZES } from './mini-games';
 import { ziaKeywordsSchema } from './zia-keywords';
 import { statsSettingsSchema } from './play-stats';
 import { tuneSchema } from './tune';
@@ -118,10 +119,28 @@ const mechanisms = z.discriminatedUnion('type', [
      * grid starts again each time it is opened (otherwise it keeps its state).
      */
     grid: z.optional(z.strictObject({
-      game: z.enum(['pipes', 'sliding', 'lights']),
+      /** MJ-2 (docs/86): the arcade games join the grid games (`size` is then their level, 3 to 6). */
+      game: z.enum(MINI_GAME_IDS),
       size: int(3, 6),
       seed: int(0, 999999),
       reset: z.optional(z.literal(true)),
+      /** MJ-3 (docs/86, greg answer 563): the world keeps running during the game (paused otherwise). */
+      live: z.optional(z.literal(true)),
+      /** MJ-3 (answer 566): lives (misses, errors, balls…) and the score to reach, instead of the level's. */
+      lives: z.optional(int(1, 9)),
+      goal: z.optional(int(1, 99)),
+      /** MJ-3 (docs/86): a multi-game borne: the player chooses among these games (any one won solves it). */
+      choice: z.optional(list(z.enum(MINI_GAME_IDS), 2, MINI_GAME_IDS.length)),
+      /** MJ-6: never offer « Plus facile » after two losses (an arcade game offers it otherwise). */
+      strict: z.optional(z.literal(true)),
+      /** MJ-1 (docs/86): the 2D window the game opens in (type, size, colours); defaults when absent. */
+      window: z.optional(z.strictObject({
+        frame: z.optional(z.enum(WINDOW_FRAMES)),
+        size: z.optional(z.enum(WINDOW_SIZES)),
+        background: z.optional(color),
+        frameColor: z.optional(color),
+        accent: z.optional(color),
+      })),
     })),
   }),
   z.strictObject({ type: z.literal('boolean-select') }),

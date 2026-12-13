@@ -225,7 +225,3 @@ export function presetRefusal(preset: AnimationPreset, entity: AnimationTarget, 
   }
   return reason;
 }
-
-export function findPreset(id: string) {
-  return animationPresets.find(preset => preset.id === id);
-}

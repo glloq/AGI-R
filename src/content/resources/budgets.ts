@@ -49,7 +49,6 @@ export const RESOURCE_BUDGETS_VERSION = 2;
 
 export const resourceCategories = ['gpu', 'cpu', 'memory', 'export'] as const;
 export type ResourceCategory = typeof resourceCategories[number];
-export const categoryLabels: Readonly<Record<ResourceCategory, string>> = { gpu: 'GPU', cpu: 'CPU', memory: 'Mémoire', export: 'Export' };
 /** The same families in words (docs/51 § 5); the technical name stays in the tooltip. */
 export const categoryPlain: Readonly<Record<ResourceCategory, string>> = { gpu: 'Affichage', cpu: 'Calcul', memory: 'Mémoire', export: 'Poids' };
 export const categoryHints: Readonly<Record<ResourceCategory, string>> = {

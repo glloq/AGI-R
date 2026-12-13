@@ -41,7 +41,7 @@ describe('mini-jeu « Tuyaux » (lot E-7a)', () => {
     const screen = room.entities.find(entity => entity.id.endsWith('-screen'))!;
     expect(screen.mechanism?.type === 'terminal' && screen.mechanism.grid).toEqual({ game: 'pipes', size: 4, seed: 4127 });
     expect(room.links.some(link => link.from === screen.id && link.to.endsWith('-lamp'))).toBe(true);
-    expect(equipmentOf(room, 'puzzle').map(item => item.detail)).toContain('Tuyaux 4 × 4');
+    expect(equipmentOf(room, 'minigame').map(item => item.detail)).toContain('Tuyaux 4 × 4');
   });
 });
 
@@ -116,7 +116,7 @@ describe('mini-jeux « Taquin » et « Interrupteurs » (lot E-7b)', () => {
     let room = roomSchema.parse(createClosedRoom('t', 'T', { width: 6, depth: 6, height: 3 }));
     room = insertPrefab(insertPrefab(room, 'puzzle-sliding', [-1, 0, 0]), 'puzzle-lights', [1, 0, 0]);
     expect(roomSchema.safeParse(room).success).toBe(true);
-    const details = equipmentOf(room, 'puzzle').map(item => item.detail);
+    const details = equipmentOf(room, 'minigame').map(item => item.detail);
     expect(details).toContain('Taquin 3 × 3');
     expect(details).toContain('Interrupteurs 3 × 3');
   });

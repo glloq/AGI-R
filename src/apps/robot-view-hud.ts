@@ -1,5 +1,5 @@
 import type { CapabilityStatus } from '../content/level-settings';
-import { icon } from './icons';
+import { playIcon as icon } from './icons-play';
 
 /** Narrowest and widest lens of the robot camera (vertical field of view, degrees). */
 export const LENS = { min: 12, max: 65 } as const;

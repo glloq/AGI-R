@@ -141,7 +141,6 @@
 .anim-clip-name { flex: 1; min-width: 0; text-align: left; border: 0; background: none; color: inherit; padding: 4px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .anim-clip-row.is-open .anim-clip-name { color: var(--accent); font-weight: 700; }
 .anim-icon { padding: 2px 5px !important; display: inline-flex; }
-.anim-folder > summary { cursor: pointer; color: #c7d3d8; }
 /* The library by usage: every usage shows, with its count and its « + », even when it is empty. */
 .anim-usage { border: 1px solid var(--line); border-radius: 6px; padding: 2px 4px 4px 6px; }
 .anim-usage-head { display: flex; align-items: center; gap: 6px; min-height: 26px; }

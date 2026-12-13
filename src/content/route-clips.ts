@@ -183,6 +183,3 @@ export function carriedByRoutes(entities: readonly Carried[]): Map<string, strin
 export function routeClips(room: RouteRoom): AnimationClip[] {
   return room.entities.flatMap(entity => entity.route ? [routeClip(entity.id, entity.route)] : entity.trap ? [trapClip(entity.id, entity.trap.kind)] : []);
 }
-
-/** Whether the room has a moving platform or a trap (the animation engine is then needed). */
-export const hasRoutes = (room: RouteRoom) => room.entities.some(entity => entity.route !== undefined || entity.trap !== undefined);
