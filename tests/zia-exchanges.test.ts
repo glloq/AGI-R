@@ -74,7 +74,7 @@ describe('mots-clés de ZIA (lot ZA-3)', () => {
     expect(matchKeyword(COMMON_KEYWORDS, 'Bonjour ZIA !')?.id).toBe('salut');
     expect(matchKeyword(COMMON_KEYWORDS, 'MERCI beaucoup')?.id).toBe('merci');
     expect(matchKeyword(COMMON_KEYWORDS, 'Qui es-tu ?')?.id).toBe('qui');
-    expect(matchKeyword(COMMON_KEYWORDS, 'tu es génial')?.id).toBe('merci');
+    expect(matchKeyword(COMMON_KEYWORDS, 'tu es génial')?.id).toBe('compliment');
     expect(matchKeyword(COMMON_KEYWORDS, 'nonchalant')).toBeUndefined();
     expect(matchKeyword(COMMON_KEYWORDS, '   ')).toBeUndefined();
   });
@@ -88,7 +88,7 @@ describe('mots-clés de ZIA (lot ZA-3)', () => {
     expect(post.asked).toBe('Quel est le code ?');
     expect(post.text).toContain('pièce sombre');
     expect(world.apply({ type: 'zia-type', text: 'blablabla' })).toBe(true);
-    expect(world.zia.state.posts.at(-1)!.text).toContain('pas compris');
+    expect(world.zia.state.posts.at(-1)!.text).toMatch(/pas compris|Reformule|pas saisi/);
     world.zia.setNetwork(1);
     expect(world.apply({ type: 'zia-type', text: 'bonjour' })).toBe(false);
     const snapshot = world.snapshot();
@@ -105,9 +105,10 @@ describe('humeurs et affection de ZIA (lot ZA-4)', () => {
     expect(world.zia.affection).toBe(50);
     world.zia.setNetwork(3);
     world.apply({ type: 'zia-type', text: 'tu es adorable' });
-    expect(world.zia.affection).toBe(60);
+    expect(world.zia.affection).toBe(55);
     world.apply({ type: 'zia-type', text: 'merci' });
     world.apply({ type: 'zia-type', text: 'merci' });
+    world.apply({ type: 'zia-type', text: 'merci beaucoup' });
     expect(world.zia.affection).toBe(70);
     for (let t = 0; t < 90; t++) world.step(0, 0, 1 / 30);
     expect(world.zia.state.posts.some(post => post.text?.includes('Je t’aime bien'))).toBe(true);
@@ -131,5 +132,69 @@ describe('humeurs et affection de ZIA (lot ZA-4)', () => {
     world.useHistory({ ...freshHistory(), plays: 2, affection: 20 });
     expect(world.zia.affection).toBe(20);
     expect(termText(complexeRoom(), { ziaAffection: 'at-least', value: 70 })).toContain('affection de ZIA');
+  });
+});
+
+describe('pseudo-IA de ZIA (lot ZA-6)', () => {
+  it('familles de mots, pluriels, préfixes, suite de mots, code exact : le plus précis répond', async () => {
+    const { keywordFits, chooseKeyword, familiesIn, ZIA_WORD_FAMILIES } = await import('../src/content/zia-keywords');
+    expect(familiesIn('Espèce d’ABRUTIE !', ZIA_WORD_FAMILIES)).toContain('insulte');
+    expect(familiesIn('ta gueule', ZIA_WORD_FAMILIES)).toContain('insulte');
+    expect(familiesIn('consigne', ZIA_WORD_FAMILIES)).not.toContain('insulte');
+    expect(keywordFits({ id: 'a', words: ['robot'], text: 'x' }, 'les robots')).toBe(true);
+    expect(keywordFits({ id: 'a', words: ['batt*'], text: 'x' }, 'ma batterie')).toBe(true);
+    const order = { id: 'o', words: ['ouvre', 'porte'], match: 'order' as const, text: 'x' };
+    expect(keywordFits(order, 'ouvre vite la porte')).toBe(true);
+    expect(keywordFits(order, 'la porte, ouvre')).toBe(false);
+    expect(keywordFits({ id: 't', words: ['rouge', 'porte'], match: 'all' as const, text: 'x' }, 'porte ROUGE')).toBe(true);
+    const code = { id: 'c', words: ['Zia Root'], match: 'code' as const, text: 'x' };
+    expect(keywordFits(code, 'zia root')).toBe(true);
+    expect(keywordFits(code, 'zia root stp')).toBe(false);
+    const entries = [{ id: 'mot', words: ['porte'], text: 'a' }, order, code];
+    expect(chooseKeyword(entries, 'ouvre la porte')?.id).toBe('o');
+    expect(chooseKeyword(entries, 'zia root')?.id).toBe('c');
+  });
+
+  it('conditions et escalade : les insultes montent puis elle boude, les excuses la radoucissent', async () => {
+    const { answerTyped, remember, COMMON_KEYWORDS } = await import('../src/content/zia-keywords');
+    const keywords = { entries: [...COMMON_KEYWORDS] };
+    let memory = { heard: {} as Record<string, number>, seq: 0 };
+    let affection = 50;
+    const reader = { signal: () => undefined, memory: () => undefined, declared: () => undefined, clip: () => undefined, ziaAffection: () => affection };
+    const said: string[] = [];
+    for (const text of ['t’es nulle', 'idiote', 'connasse', 'abruti', 'stupide']) {
+      const answer = answerTyped(keywords, text, memory, reader);
+      memory = remember(memory, answer);
+      affection = Math.max(0, affection + (answer.affection ?? 0));
+      said.push(`${answer.entry?.id}:${answer.text}`);
+    }
+    expect(said.slice(0, 3)).toEqual(['insulte:Pardon ?', 'insulte:Tu es sérieux, R-01 ?', 'insulte:Encore une et je boude.']);
+    expect(said[3]!.startsWith('boude:')).toBe(true);
+    expect(memory.heard['#insulte']).toBe(5);
+    expect(affection).toBeLessThanOrEqual(40);
+    expect(answerTyped(keywords, 'pardon', memory, reader).entry?.id).toBe('excuse-boude');
+    affection = 80;
+    expect(answerTyped(keywords, 'pardon', memory, reader).entry?.id).toBe('excuse');
+    expect(answerTyped(keywords, 'je t’aime', memory, reader).entry?.id).toBe('gentil-ami');
+  });
+
+  it('dans Complexe : la logique lit ce qu’elle a entendu (5 insultes : réseau coupé), code et famille du niveau, sauvé', async () => {
+    const { World } = await import('../src/runtime/world');
+    const { worldSnapshotSchema } = await import('../src/runtime/world-snapshot');
+    const { termText } = await import('../src/content/reaction-words');
+    const world = new World(complexeRoom());
+    world.zia.setNetwork(3);
+    world.apply({ type: 'zia-type', text: 'ZIA root' });
+    expect(world.zia.state.posts.at(-1)!.text).toContain('Accès développeur');
+    world.apply({ type: 'zia-type', text: 'c’est quoi ce labo ?' });
+    expect(world.zia.state.posts.at(-1)!.text).toMatch(/station|Complexe/);
+    for (const text of ['nul', 'idiot', 'débile', 'crétin', 'imbécile']) world.apply({ type: 'zia-type', text });
+    expect(world.zia.heard('#insulte')).toBe(5);
+    for (let t = 0; t < 90; t++) world.step(0, 0, 1 / 30);
+    expect(world.zia.state.posts.some(post => post.text?.includes('Je coupe le réseau'))).toBe(true);
+    const saved = JSON.parse(JSON.stringify(world.snapshot()));
+    expect(worldSnapshotSchema.safeParse(saved).success).toBe(true);
+    expect(World.restore(complexeRoom(), saved)!.zia.heard('#insulte')).toBe(5);
+    expect(termText(complexeRoom(), { ziaHeard: '#insulte', compare: 'at-least', value: 5 })).toContain('Insultes');
   });
 });

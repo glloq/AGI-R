@@ -11,6 +11,7 @@ import { inputName } from './wiring-graph';
 import { capabilityLabels, capabilityOpLabels } from './level-settings';
 import { actionText, quoted, releaseText } from './wiring-reading';
 import { ZIA_DIRECTIONS, ZIA_INTENTS, ZIA_MOODS, ZIA_NETWORK_WORDS, type ZiaIntent, type ZiaNetwork, type ZiaReply } from './zia';
+import { heardName, type ZiaKeywords } from './zia-keywords';
 import { historyEndingWords, historyTermWords } from './player-history';
 import { PLAY_STATS } from './play-stats';
 
@@ -25,6 +26,7 @@ export type ReactionRoom = Pick<Room, 'entities' | 'links'> & {
   readonly terminals?: readonly { readonly id: string; readonly label?: string }[] | undefined;
   readonly motions?: readonly Motion[] | undefined;
   readonly ziaReplies?: readonly ZiaReply[] | undefined;
+  readonly ziaKeywords?: ZiaKeywords | undefined;
 };
 
 const isLogic = (type: string) => (logicMechanisms as readonly string[]).includes(type);
@@ -172,6 +174,7 @@ export function termText(room: ReactionRoom, term: Term): string {
   if ('lastEnding' in term) return `la partie précédente ${term.is ? 'a fini' : 'n’a pas fini'} : ${historyEndingWords[term.lastEnding]}`;
   if ('ziaMood' in term) return `ZIA ${term.is ? 'est' : 'n’est pas'} ${ZIA_MOODS[term.ziaMood].label}`;
   if ('ziaAffection' in term) return `l’affection de ZIA ${compared(term.ziaAffection, term.value)}`;
+  if ('ziaHeard' in term) return `ZIA a entendu ${heardName(room.ziaKeywords, term.ziaHeard)} ${comparisonWords[term.compare]} ${plainNumber(term.value)} fois`;
   if ('clip' in term) return `${clipName(room, term.clip)} est ${term.is === 'running' ? 'en cours' : term.is === 'done' ? 'terminée' : 'au repos'}`;
   if ('entity' in term) {
     const name = entityName(room, term.entity);

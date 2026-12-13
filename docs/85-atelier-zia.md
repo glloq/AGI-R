@@ -22,6 +22,7 @@ Demande de greg (2026-12-13, 1 h 20) : finir proprement ZIA et son interface, av
 | **ZA-3** | Mots-clés (réponse 486) : le joueur écrit librement au téléphone quand le réseau est bon ; ZIA répond selon des mots-clés et leurs synonymes, avec une réponse par défaut. | fait |
 | **ZA-4** | Humeurs et jauge d'affection (réponse 488) : tableau des humeurs, passages, affection qui monte ou baisse avec les réponses et choisit ses répliques ; aperçu du visage. | fait |
 | **ZA-5** | Clavier et accessibilité, Complexe refaite avec l'atelier, retrait de ce qui fait doublon dans l'ancien éditeur. | fait |
+| **ZA-6** | Pseudo-IA au téléphone (greg, 2026-12-13 3 h) : familles de mots (insultes, excuses, menaces…), code exact, suite de mots, tous les mots ; condition par mot-clé (affection, humeur, nombre de fois entendu) ; plusieurs réponses au hasard ou en escalade ; compteurs lus par la logique ; conversation d'essai dans l'atelier. | fait |
 
 ## Réponses de greg
 

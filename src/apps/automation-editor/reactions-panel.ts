@@ -1,5 +1,6 @@
 import { animationCues } from '../../content/animation/schema';
 import { ZIA_MOODS, ziaMoods } from '../../content/zia';
+import { heardChoices } from '../../content/zia-keywords';
 import { PLAY_STATS, statIds, type StatId } from '../../content/play-stats';
 import { historyEndings, historyEndingWords, historyTermCounters, historyTermWords, type HistoryTermCounter } from '../../content/player-history';
 import { cueLabels } from '../../content/animation/words';
@@ -630,7 +631,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     return row;
   }
 
-  function termSubject(term: Term) { return 'entity' in term ? `e:${term.entity}` : 'memory' in term ? `m:${term.memory}` : 'ziaMood' in term ? 'z:mood' : 'ziaAffection' in term ? 'z:affection' : 'played' in term ? `h:${term.played}` : 'stat' in term ? `s:${term.stat}` : 'lastEnding' in term ? 'h:ending' : `c:${term.clip}`; }
+  function termSubject(term: Term) { return 'entity' in term ? `e:${term.entity}` : 'memory' in term ? `m:${term.memory}` : 'ziaMood' in term ? 'z:mood' : 'ziaAffection' in term ? 'z:affection' : 'ziaHeard' in term ? `z:heard:${term.ziaHeard}` : 'played' in term ? `h:${term.played}` : 'stat' in term ? `s:${term.stat}` : 'lastEnding' in term ? 'h:ending' : `c:${term.clip}`; }
   function termChoices(subject: string): [string, string, () => Term][] {
     const [kind, id = ''] = subject.split(/:(.*)/s) as [string, string?];
     if (kind === 'e') { const entity = entityOf(id); return entity ? objectTerms(entity).map(choice => [choice.value, choice.label, choice.make]) : []; }
@@ -638,6 +639,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if (kind === 'h' && id === 'ending') return [true, false].flatMap(is => historyEndings.map(ending => [`${is ? '' : 'not-'}${ending}`, `${is ? 'a fini' : 'n’a pas fini'} : ${historyEndingWords[ending]}`, () => ({ lastEnding: ending, is })] as [string, string, () => Term]));
     if (kind === 's') return comparisons.map(mode => [mode, `${comparisonWords[mode]}…`, () => ({ stat: id as StatId, compare: mode, value: 1 })] as [string, string, () => Term]);
     if (kind === 'h') return comparisons.map(mode => [mode, `${comparisonWords[mode]}…`, () => ({ played: id as HistoryTermCounter, compare: mode, value: 1 })] as [string, string, () => Term]);
+    if (kind === 'z' && id.startsWith('heard:')) return comparisons.map(mode => [mode, `${comparisonWords[mode]}…`, () => ({ ziaHeard: id.slice(6), compare: mode, value: 1 })] as [string, string, () => Term]);
     if (kind === 'z' && id === 'affection') return comparisons.map(mode => [mode, `${comparisonWords[mode]}…`, () => ({ ziaAffection: mode, value: 50 })] as [string, string, () => Term]);
     if (kind === 'z') return [true, false].flatMap(is => ziaMoods.map(mood => [`${is ? '' : 'not-'}${mood}`, `${is ? 'est' : 'n’est pas'} ${ZIA_MOODS[mood].label}`, () => ({ ziaMood: mood, is })] as [string, string, () => Term]));
     const memory = memories().find(item => item.id === id);
@@ -667,7 +669,8 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
         { group: 'Objets', options: objectOptions(item => objectTerms(item).length > 0) },
         { group: 'Mémoires', options: memoryOptions() },
         { group: 'Animations', options: clipOptions() },
-        { group: 'ZIA', options: [['z:mood', 'Humeur de ZIA'], ['z:affection', 'Affection de ZIA (0 à 100)']] },
+        { group: 'ZIA', options: [['z:mood', 'Humeur de ZIA'], ['z:affection', 'Affection de ZIA (0 à 100)'],
+          ...heardChoices(room?.ziaKeywords).map(([id, label]) => [`z:heard:${id}`, `ZIA a entendu : ${label}`] as [string, string])] },
         { group: 'Statistiques de la partie', options: statIds.map(stat => [`s:${stat}`, PLAY_STATS[stat].label] as [string, string]) },
         { group: 'Le joueur (ses parties de ce niveau)', options: [...historyTermCounters.map(counter => [`h:${counter}`, `Nombre de ${historyTermWords[counter]}`] as [string, string]), ['h:ending', 'Fin de la partie précédente']] },
       ], subject, value => { const first = termChoices(value)[0]; if (first) put(first[2]()); }, 'Ce qui est lu'));
