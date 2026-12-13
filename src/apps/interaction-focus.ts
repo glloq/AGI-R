@@ -19,6 +19,8 @@ export interface FocusOptions {
   /** Driving stops while a panel is open; camera framing on the focused object (optional). */
   opened(): void;
   frame(entity: Entity | undefined): void;
+  /** MJ-3 (greg answer 563): the world waits while a mini-game is played (unless the author keeps it running). */
+  hold?(on: boolean): void;
 }
 
 function framingPreference(value?: boolean) {
@@ -38,7 +40,7 @@ function framingPreference(value?: boolean) {
  */
 export function mountInteractionFocus(host: HTMLElement, canvas: HTMLCanvasElement, options: FocusOptions) {
   const { world } = options;
-  let current: { entity: Entity; dialog: HTMLDialogElement; panel: Panel; key: string } | undefined;
+  let current: { entity: Entity; dialog: HTMLDialogElement; panel: Panel; key: string; held?: boolean } | undefined;
   /** Opening loads the panels chunk: a second E meanwhile cancels it. */
   let pending: string | undefined;
   let framing = framingPreference();
@@ -46,8 +48,9 @@ export function mountInteractionFocus(host: HTMLElement, canvas: HTMLCanvasEleme
   function close(refocus = true) {
     pending = undefined;
     if (!current) return;
-    const { dialog } = current;
+    const { dialog, held } = current;
     current = undefined;
+    if (held) options.hold?.(false);
     options.frame(undefined);
     dialog.close();
     dialog.remove();
@@ -69,6 +72,30 @@ export function mountInteractionFocus(host: HTMLElement, canvas: HTMLCanvasEleme
       return;
     }
     pending = entity.id;
+    // A mini-game (lots E-7, MJ-1): its own 2D window in the middle of the screen, not a side panel.
+    if (affordance.kind === 'answer' && affordance.grid) {
+      const { openMiniGameWindow } = await import('./mini-game-modal');
+      const now = world.affordance(entity.id);
+      if (pending !== entity.id || now?.kind !== 'answer' || !now.grid) return;
+      pending = undefined;
+      const grid = now.grid;
+      const window = openMiniGameWindow({
+        id: entity.id, label: entity.label, title: now.prompt, settings: grid, solved: now.solved, host,
+        win: () => {
+          const response = options.answer({ type: 'answer', entity: entity.id, text: grid.answer });
+          if (response === 'accepted') options.seen(entity, { answer: grid.answer });
+          return response === 'accepted';
+        },
+        closed: () => { if (current?.dialog === window.dialog) close(); },
+      });
+      options.seen(entity, {});
+      const held = !grid.live;
+      current = { entity, dialog: window.dialog, key: affordanceKey(now), held, panel: { element: window.dialog, update: () => undefined, focus: window.focus } };
+      if (held) options.hold?.(true);
+      canvas.dataset.focusPanel = entity.id;
+      options.opened();
+      return;
+    }
     const { buildPanel } = await import('./focus-panels');
     if (pending !== entity.id) return;
     pending = undefined;

@@ -1,4 +1,4 @@
-import { categoryHints, categoryPlain, designProfileCodes, designProfileLabels, metricDefinition, resourceCategories, type MetricId } from '../../content/resources/budgets';
+import { categoryHints, categoryPlain, designProfileCodes, designProfileLabels, metricDefinition, resourceCategories } from '../../content/resources/budgets';
 import { formatPercent, formatValue, stateLabels, usageState, utilisation, type ElementFamily, type Metric, type Provenance, type UsageState } from '../../content/resources/metrics';
 import type { ResourceReport, ScopeReport } from '../../content/resources/analysis';
 import { el } from '../dom';
@@ -85,11 +85,6 @@ export function metricLine(metric: Metric) {
 
 export function metricPercent(metric: Metric) {
   return utilisation(metric.value, metric.budget);
-}
-
-/** The plain name of a metric (the technical one is in the details). */
-export function metricLabel(id: MetricId) {
-  return metricDefinition(id).plain;
 }
 
 export { stateLabels };

@@ -1,0 +1,236 @@
+/*
+ * Lot MJ-2 (docs/86): the loop shared by the arcade mini-games. Each game is a pure state
+ * (`init`, `step`) and a drawing; this module reads the keys and the pointer, steps the game at
+ * most 30 times a second (docs/03: no extra frame), and draws the start, lost and won screens.
+ */
+import { MINI_GAMES, type MiniGameId } from '../../content/mini-games';
+import { MINI_GAME_RULES } from '../../content/mini-game-rules';
+import { keepRecord, recordOf, secondsWords } from './records';
+import { beep, stepBeep, type Tally } from './beeps';
+import { soundEnabled } from '../layout';
+import { canvasPoint, stageCanvas, type MiniGameContext, type MountMiniGame, type Palette } from './stage';
+
+export type Phase = 'ready' | 'play' | 'won' | 'lost';
+
+export interface ArcadeInput {
+  readonly left: boolean;
+  readonly right: boolean;
+  readonly up: boolean;
+  readonly down: boolean;
+  /** Keys pressed since the last step (lower case: ' ', '1', 'arrowleft'…). */
+  readonly pressed: ReadonlySet<string>;
+  /** The pointer over the canvas, in canvas units (mouse or finger). */
+  readonly pointer?: { readonly x: number; readonly y: number };
+  /** Clicks and taps since the last step; `alt`: right click (MJ-3, to mark). */
+  readonly taps: readonly { readonly x: number; readonly y: number; readonly alt?: boolean }[];
+}
+
+export interface ArcadeState { phase: Phase }
+
+/** MJ-3 (answer 566): lives and score set by the author; absent = the level's. */
+export interface Tune { readonly lives?: number | undefined; readonly goal?: number | undefined }
+
+export interface ArcadeGame<S extends ArcadeState> {
+  readonly width: number;
+  readonly height: number;
+  /** `level` 0 (easy) … 3 (expert); the same seed always gives the same game; `tune`: the author's lives and goal (MJ-3). */
+  init(level: number, seed: number, tune?: Tune): S;
+  /** Advances `seconds` (at most 0.05); sets `phase` to won or lost. */
+  step(state: S, input: ArcadeInput, seconds: number): void;
+  draw(g: CanvasRenderingContext2D, state: S, palette: Palette): void;
+  /** The line at the bottom of the window. */
+  status(state: S): string;
+  /** MJ-7: the counters its sounds follow (a point, a hit, a move). */
+  tally(state: S): Tally;
+  /** Games played by clicks only start at the first click on the board (default: any key or click). */
+  readonly startsOnTap?: boolean;
+}
+
+export const NO_INPUT: ArcadeInput = { left: false, right: false, up: false, down: false, pressed: new Set(), taps: [] };
+
+const LEFT = new Set(['arrowleft', 'q', 'a']), RIGHT = new Set(['arrowright', 'd']);
+const UP = new Set(['arrowup', 'z', 'w']), DOWN = new Set(['arrowdown', 's']);
+
+/** Steps a state for `seconds` with the same input, in small steps (tests and the loop). */
+export function run<S extends ArcadeState>(game: ArcadeGame<S>, state: S, input: ArcadeInput | ((state: S) => ArcadeInput), seconds: number) {
+  for (let left = seconds; left > 1e-9 && state.phase === 'play'; left -= 0.05) game.step(state, typeof input === 'function' ? input(state) : input, Math.min(0.05, left));
+}
+
+/** The window's part of an arcade game: canvas, inputs, loop, overlays. */
+export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S>): MountMiniGame {
+  return (context: MiniGameContext) => {
+    const about = MINI_GAMES[id], rules = MINI_GAME_RULES[id];
+    // MJ-6: two losses in a row offer « Plus facile » (one level down, while the window is open).
+    let level = Math.min(3, Math.max(0, context.settings.size - 3));
+    let losses = 0;
+    const canvas = stageCanvas(game.width, game.height, id);
+    canvas.setAttribute('aria-label', `Mini-jeu « ${about.label} » : ${rules.rule.toLowerCase()}. ${rules.hint}`);
+    const g = canvas.getContext('2d');
+    const tune: Tune = { lives: context.settings.lives, goal: context.settings.goal };
+    const fresh = () => game.init(level, context.settings.seed, tune);
+    let state = fresh();
+    let won = context.solved;
+    const held = new Set<string>();
+    const pressed = new Set<string>();
+    let taps: { x: number; y: number; alt?: boolean }[] = [];
+    let pointer: { x: number; y: number } | undefined;
+    let frame = 0, last = 0;
+    // MJ-4: the time of the game, for the record of this game and level in this browser.
+    const recordKey = () => `${id}:${level}:${tune.lives ?? ''}:${tune.goal ?? ''}`;
+    let played = 0, newRecord = false;
+    // MJ-5: P (or leaving the board) pauses a game being played; a click or P again goes on.
+    let pausedGame = false;
+    const record = () => { const best = recordOf(recordKey()); return best === undefined ? '' : ` · Record : ${secondsWords(best)}`; };
+
+    const show = () => {
+      canvas.dataset.miniPhase = state.phase;
+      canvas.dataset.miniStatus = game.status(state);
+      context.status(state.phase === 'won' ? `${rules.done} En ${secondsWords(played)}${newRecord ? ' : nouveau record !' : record()}` : state.phase === 'lost' ? `Perdu. ${game.status(state)}` : `${game.status(state)}${state.phase === 'ready' ? record() : ''}`);
+      if (!g) return;
+      game.draw(g, state, context.palette);
+      if (state.phase === 'play' && !pausedGame) return;
+      // Start, lost and won screens over the board.
+      g.fillStyle = 'rgba(0, 0, 0, 0.55)';
+      g.fillRect(0, 0, game.width, game.height);
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      const lines = pausedGame ? ['Pause', game.status(state), 'Clic ou P pour reprendre'] : state.phase === 'ready' ? [about.label, rules.rule, game.startsOnTap ? 'Clic pour commencer · P : pause' : 'Clic ou Espace pour commencer · P : pause']
+        : state.phase === 'lost' ? ['Perdu', game.status(state), 'Clic ou Espace pour rejouer'] : ['Réussi', rules.done, context.solved ? 'Déjà réussi avant' : ''];
+      g.fillStyle = state.phase === 'won' ? context.palette.good : state.phase === 'lost' ? context.palette.bad : context.palette.accent;
+      g.font = 'bold 30px sans-serif';
+      g.fillText(lines[0]!, game.width / 2, game.height / 2 - 36);
+      g.fillStyle = '#e8eef1';
+      g.font = '15px sans-serif';
+      wrap(g, lines[1]!, game.width / 2, game.height / 2 + 4, game.width - 60);
+      g.font = '13px sans-serif';
+      g.fillText(lines[2]!, game.width / 2, game.height / 2 + 52);
+    };
+
+    const tick = (time: number) => {
+      frame = 0;
+      if (state.phase !== 'play' || pausedGame) return;
+      // 30 frames a second at most: the 3D view behind keeps its own cadence.
+      const seconds = last ? Math.min(0.1, (time - last) / 1000) : 1 / 30;
+      if (seconds < 1 / 31) { frame = requestAnimationFrame(tick); return; }
+      last = time;
+      const input: ArcadeInput = { left: [...LEFT].some(key => held.has(key)), right: [...RIGHT].some(key => held.has(key)),
+        up: [...UP].some(key => held.has(key)), down: [...DOWN].some(key => held.has(key)), pressed: new Set(pressed), taps, ...(pointer ? { pointer } : {}) };
+      pressed.clear();
+      taps = [];
+      // Keys and taps count once, in the first small step.
+      let first = true;
+      const before = game.tally(state);
+      for (let left = seconds; left > 1e-9 && state.phase === 'play'; left -= 0.05) {
+        game.step(state, first ? input : { ...input, pressed: new Set(), taps: [] }, Math.min(0.05, left));
+        first = false;
+      }
+      played += seconds;
+      const sound = (state.phase as Phase) === 'won' ? 'win' : (state.phase as Phase) === 'lost' ? 'lose' : stepBeep(before, game.tally(state));
+      if (sound) beep(sound, soundEnabled());
+      if ((state.phase as Phase) === 'won') newRecord = keepRecord(recordKey(), Math.round(played * 10) / 10);
+      if ((state.phase as Phase) === 'won' && !won) { won = true; context.win(); }
+      if ((state.phase as Phase) === 'lost') {
+        losses++;
+        if (losses >= 2 && level > 0 && !context.settings.strict) context.easier?.(() => { level--; losses = 0; context.easier?.(undefined); state = fresh(); show(); });
+      }
+      show();
+      if (state.phase === 'play') frame = requestAnimationFrame(tick);
+    };
+    const pause = (on: boolean) => {
+      if (pausedGame === on) return;
+      pausedGame = on;
+      canvas.dataset.miniPaused = String(on);
+      held.clear();
+      if (on) { cancelAnimationFrame(frame); frame = 0; } else { last = 0; if (!frame) frame = requestAnimationFrame(tick); }
+      show();
+    };
+    const start = () => {
+      if (state.phase === 'lost' || state.phase === 'won') state = fresh();
+      state.phase = 'play';
+      played = 0;
+      newRecord = false;
+      last = 0;
+      pressed.clear();
+      taps = [];
+      if (!frame) frame = requestAnimationFrame(tick);
+      show();
+    };
+
+    canvas.addEventListener('keydown', event => {
+      const key = event.key.toLowerCase();
+      if (key === 'escape' || key === 'tab' || event.ctrlKey || event.metaKey) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (key === 'p' && state.phase === 'play' && !event.repeat) { pause(!pausedGame); return; }
+      if (pausedGame) return;
+      if (state.phase !== 'play') {
+        if ((key === ' ' || key === 'enter') && !game.startsOnTap) start();
+        return;
+      }
+      held.add(key);
+      if (!event.repeat) pressed.add(key);
+    });
+    canvas.addEventListener('contextmenu', event => event.preventDefault());
+    canvas.addEventListener('keyup', event => { held.delete(event.key.toLowerCase()); });
+    canvas.addEventListener('blur', () => { held.clear(); if (state.phase === 'play') pause(true); });
+    canvas.addEventListener('pointermove', event => { pointer = canvasPoint(canvas, event); });
+    canvas.addEventListener('pointerdown', event => {
+      canvas.focus();
+      const point = canvasPoint(canvas, event);
+      pointer = point;
+      if (pausedGame) { pause(false); return; }
+      if (state.phase !== 'play') { start(); return; }
+      taps.push(event.button === 2 ? { ...point, alt: true } : point);
+    });
+    show();
+    return {
+      element: canvas,
+      focus: () => canvas.focus(),
+      restart: () => { pausedGame = false; state = fresh(); show(); },
+      dispose: () => { cancelAnimationFrame(frame); frame = 0; },
+    };
+  };
+}
+
+/** Text on two lines at most, centred. */
+function wrap(g: CanvasRenderingContext2D, text: string, x: number, y: number, width: number) {
+  const words = text.split(' ');
+  let line = '';
+  const lines: string[] = [];
+  for (const word of words) {
+    const next = line ? `${line} ${word}` : word;
+    if (g.measureText(next).width > width && line) { lines.push(line); line = word; } else line = next;
+  }
+  lines.push(line);
+  lines.forEach((value, index) => g.fillText(value, x, y + (index - (lines.length - 1) / 2) * 20));
+}
+
+/** A circle filled. */
+export function disc(g: CanvasRenderingContext2D, x: number, y: number, radius: number, color: string) {
+  g.beginPath();
+  g.arc(x, y, radius, 0, Math.PI * 2);
+  g.fillStyle = color;
+  g.fill();
+}
+
+/** The board's background. */
+export function clear(g: CanvasRenderingContext2D, width: number, height: number, palette: Palette, color = palette.background) {
+  g.fillStyle = color;
+  g.fillRect(0, 0, width, height);
+}
+
+/**
+ * MJ-4: the board of a game a moment after it starts, for the Studio sheet (no loop, no input).
+ */
+export function arcadePreview<S extends ArcadeState>(game: ArcadeGame<S>) {
+  return (canvas: HTMLCanvasElement, settings: MiniGameContext['settings'], palette: Palette) => {
+    canvas.width = game.width;
+    canvas.height = game.height;
+    const g = canvas.getContext('2d');
+    if (!g) return;
+    const state = game.init(Math.min(3, Math.max(0, settings.size - 3)), settings.seed, { lives: settings.lives, goal: settings.goal });
+    state.phase = 'play';
+    run(game, state, NO_INPUT, 1.5);
+    game.draw(g, state, palette);
+  };
+}

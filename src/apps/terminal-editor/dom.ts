@@ -70,8 +70,6 @@ export function choice(items: readonly Pair[], value: string | undefined, change
   return keyed(control, key);
 }
 
-export const numberOr = (text: string) => (text.trim() === '' ? undefined : Number(text.replace(',', '.')));
-
 /** A copy of `item` with `key` set, or removed when the value is undefined or empty. */
 export const without = <T extends object>(item: T, key: string, value: unknown) => {
   const copy = { ...item } as Record<string, unknown>;

@@ -115,6 +115,7 @@ export async function renderThumbnails(values: readonly string[], ready: (value:
   const bounds = new Box3();
   const centre = new Vector3();
   const extent = new Vector3();
+  const formMaterials = new Set<Material>();
   try {
     // `first` names what is on screen now (the family the author just chose): drawn next.
     const waiting = new Set(models);
@@ -148,8 +149,10 @@ export async function renderThumbnails(values: readonly string[], ready: (value:
       renderer.render(scene, camera);
       const url = canvas.toDataURL('image/png');
       scene.remove(object);
-      // A form owns its geometry and material (the kit's stay shared).
-      if (value.startsWith('form:')) object.traverse(node => { if (node instanceof Mesh) { node.geometry.dispose(); (node.material as Material).dispose(); } });
+      // A form owns its geometry and material (the kit's stay shared). Its material is released
+      // with the batch, not now: disposed alone it took its shader program with it, and the next
+      // form linked the same program again (NL-2: 13 programs for 3 distinct ones).
+      if (value.startsWith('form:')) object.traverse(node => { if (node instanceof Mesh) { node.geometry.dispose(); formMaterials.add(node.material as Material); } });
       cache.set(value, url);
       ready(value, url);
       marks.thumbnailsDrawn = String(Number(marks.thumbnailsDrawn ?? 0) + 1);
@@ -158,6 +161,7 @@ export async function renderThumbnails(values: readonly string[], ready: (value:
       await nextPaint();
     }
   } finally {
+    for (const material of formMaterials) material.dispose();
     kit.dispose();
     renderer.dispose();
     renderer.forceContextLoss();

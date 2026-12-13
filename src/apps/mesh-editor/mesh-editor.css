@@ -17,7 +17,6 @@
 .mesh-dock[data-busy="true"] { cursor: progress; }
 
 .mesh-header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
-.mesh-brand { font-weight: 700; color: var(--accent); }
 /* Tabs of the open assets (docs/59 § 3): the strip takes the free room, scrolls when too narrow. */
 .mesh-tabs { flex: 0 1 auto; min-width: 120px; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: thin; align-self: stretch; align-items: flex-end; }
 .mesh-tab { display: flex; align-items: center; gap: 4px; flex: 0 1 auto; min-width: 70px; max-width: 220px; padding: 2px 2px 2px 7px; border: 1px solid var(--line); border-bottom: 0; border-radius: 6px 6px 0 0; background: #15212a; color: #b9c8d1; cursor: pointer; user-select: none; }

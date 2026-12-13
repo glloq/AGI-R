@@ -3,6 +3,8 @@ import type { ConsoleState } from './consoles';
 
 type Axis = 'x' | 'y' | 'z';
 type Decal = Extract<Mechanism, { type: 'decal' }>;
+/** A mini-game's settings (lots E-7, MJ-1, MJ-2): game, size or level, draw, window. */
+export type MiniGameSettings = NonNullable<Extract<Mechanism, { type: 'terminal' }>['grid']>;
 
 /** Reading range of an entity that is only read (a poster, a plaque): sight, not the gripper's reach. */
 export const INSPECT_RANGE = 2.5;
@@ -30,7 +32,7 @@ export type Affordance =
   | { readonly kind: 'detents'; readonly axis: Axis; readonly angles: readonly number[]; readonly index: number }
   | { readonly kind: 'answer'; readonly prompt: string; readonly hint?: string; readonly solved: boolean;
     /** Lot E-7a: a mini-game seen from above instead of the question; solving it gives the answer. */
-    readonly grid?: { readonly game: 'pipes' | 'sliding' | 'lights'; readonly size: number; readonly seed: number; readonly reset?: true; readonly answer: string } }
+    readonly grid?: MiniGameSettings & { readonly answer: string } }
   /** v18: a rotary selector, its named positions and the current one (index from 0). */
   | { readonly kind: 'choices'; readonly labels: readonly string[]; readonly index: number }
   /** v18: a keypad, its number of digits and the number it sends now. */

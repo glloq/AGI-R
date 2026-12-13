@@ -104,11 +104,6 @@ function slopeSurface(entity: Entity, cx: number, cz: number, bottom: number, x:
  */
 export type Barred = ReadonlySet<Entity> | undefined;
 
-/** True for solids low enough to be climbed onto instead of blocking (steps, plates, platforms). */
-export function isStep(entity: Entity, at: Vec3, floor: number) {
-  return entity.solid && at[1] + entity.size[1] / 2 <= floor + STEP_HEIGHT + 1e-9;
-}
-
 /**
  * Ground for a robot whose feet are at `floor`: the highest support reachable by stepping.
  * Supports higher than a step are walls for the movement test, never ground.

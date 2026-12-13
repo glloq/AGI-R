@@ -29,9 +29,6 @@ export function freelyTurnable(entity: Pick<Entity, 'mechanism' | 'tilt' | 'shap
   return !entity.mechanism && !entity.tilt && entity.shape !== 'ramp' && entity.shape !== 'stairs';
 }
 
-/** The whole turn of an entity about Y in degrees: its quarter turns and its free angle. */
-export const totalTurn = (entity: Pick<Entity, 'yaw' | 'angle'>) => (entity.yaw ?? 0) * 90 + (entity.angle ?? 0);
-
 /**
  * Turns an entity by `degrees` about the vertical through its centre. Whole quarter turns go
  * through `rotateEntity` (exact boxes, world directions); what is left (−45° to 45°) is kept as

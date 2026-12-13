@@ -1,5 +1,5 @@
-// Lots E-7a, E-7b (docs/73, réponses 420–422) : un mini-jeu (Tuyaux, Interrupteurs, Taquin) s'ouvre dans le panneau de
-// l'écran ; tourner les tuiles relie l'entrée à la sortie et l'écran donne son signal. Quitter
+// Lots E-7a, E-7b (docs/73, réponses 420–422) : un mini-jeu (Tuyaux, Interrupteurs, Taquin) s'ouvre dans la fenêtre
+// commune des mini-jeux (MJ-1, docs/86) ; tourner les tuiles relie l'entrée à la sortie et l'écran donne son signal. Quitter
 // garde la grille.
 import { expect, test, type Page } from '@playwright/test';
 import { gridPress, gridPuzzle, lightsSolved, pipePuzzle, pipeSolution, turned, type GridGameId } from '../../src/content/grid-games';
@@ -34,9 +34,12 @@ test('mini-jeu tuyaux : la grille s’ouvre avec E, garde son état, réussie el
   });
   // Measured at each click: the panel may lay out again when it opens a second time.
   const click = async (cell: number) => {
+    // The board is drawn « contain » in the window's stage (lot MJ-1): centred, letterboxed.
     const box = (await board.boundingBox())!;
-    const scale = box.width / (36 + 3 * 56);
-    await board.click({ position: { x: (18 + (cell % 3) * 56 + 28) * scale, y: (18 + Math.floor(cell / 3) * 56 + 28) * scale } });
+    const side = 36 + 3 * 56;
+    const scale = Math.min(box.width, box.height) / side;
+    const left = (box.width - side * scale) / 2, top = (box.height - side * scale) / 2;
+    await board.click({ position: { x: left + (18 + (cell % 3) * 56 + 28) * scale, y: top + (18 + Math.floor(cell / 3) * 56 + 28) * scale } });
   };
   // One turn, then the panel is closed and opened again: the grid kept it (answer 422).
   const first = clicks.findIndex(count => count > 0);
@@ -52,7 +55,7 @@ test('mini-jeu tuyaux : la grille s’ouvre avec E, garde son état, réussie el
     await click(cell);
   }
   await expect(board).toHaveAttribute('data-grid-solved', 'true');
-  await expect(panel.locator('.grid-game-status')).toHaveText('Réussi : l’eau passe.');
+  await expect(panel.locator('.grid-game-status')).toHaveText(/^Réussi : l’eau passe\. En \d+ coups/);
 });
 
 /** The focus room, its terminal given a mini-game, the robot in front of it and the panel open. */
@@ -73,9 +76,12 @@ async function openGame(page: Page, game: GridGameId, seed: number) {
   await expect(board).toBeVisible();
   await expect(board).toHaveAttribute('data-grid-tiles', gridPuzzle(game, 3, seed).tiles.join(','));
   const click = async (cell: number) => {
+    // The board is drawn « contain » in the window's stage (lot MJ-1): centred, letterboxed.
     const box = (await board.boundingBox())!;
-    const scale = box.width / (36 + 3 * 56);
-    await board.click({ position: { x: (18 + (cell % 3) * 56 + 28) * scale, y: (18 + Math.floor(cell / 3) * 56 + 28) * scale } });
+    const side = 36 + 3 * 56;
+    const scale = Math.min(box.width, box.height) / side;
+    const left = (box.width - side * scale) / 2, top = (box.height - side * scale) / 2;
+    await board.click({ position: { x: left + (18 + (cell % 3) * 56 + 28) * scale, y: top + (18 + Math.floor(cell / 3) * 56 + 28) * scale } });
   };
   return { panel, board, click };
 }
@@ -89,7 +95,7 @@ test('mini-jeu interrupteurs : chaque clic bascule aussi les voisins, tout allum
     .find(set => lightsSolved(set.reduce((grid, cell) => gridPress('lights', grid, cell), start)))!;
   for (const cell of presses) await click(cell);
   await expect(board).toHaveAttribute('data-grid-solved', 'true');
-  await expect(panel.locator('.grid-game-status')).toHaveText('Réussi : tout est allumé.');
+  await expect(panel.locator('.grid-game-status')).toHaveText(/^Réussi : tout est allumé\. En \d+ coups/);
 });
 
 test('mini-jeu taquin : seule une tuile voisine de la case vide glisse, au clic ou au clavier', async ({ page }) => {

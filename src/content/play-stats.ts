@@ -43,7 +43,6 @@ export const PLAY_STATS = {
 } as const satisfies Record<string, StatSpec>;
 export type StatId = keyof typeof PLAY_STATS;
 export const statIds = Object.keys(PLAY_STATS) as [StatId, ...StatId[]];
-export const statSpec = (id: StatId): StatSpec => PLAY_STATS[id];
 
 /** Shown at the end when the author chose nothing. */
 export const DEFAULT_SHOWN_STATS: readonly StatId[] = ['time', 'tries', 'distance', 'jumps', 'drops', 'bumps', 'pit-falls', 'battery-used', 'rooms'];

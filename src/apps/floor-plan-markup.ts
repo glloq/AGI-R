@@ -13,9 +13,7 @@ export type Tool = 'hand' | 'rect' | 'walls' | 'pillar' | 'door' | 'stairs' | 'l
 export type Panel = 'styles' | 'settings';
 
 export const KINDS = Object.keys(OPENING_DEFAULTS) as OpeningKind[];
-export const themeOptions = Object.entries(ROOM_THEMES).map(([id, info]) => `<option value="${id}">${info.label}</option>`).join('');
 export const pillarShapeOptions = (Object.keys(PILLAR_LOOKS) as PillarShape[]).map(id => `<option value="${id}">${PILLAR_LOOKS[id].label}</option>`).join('');
-export const kindOptions = KINDS.map(id => `<option value="${id}">${OPENING_DEFAULTS[id].label}</option>`).join('');
 
 /** What each tool does, shown on its button and in the hint line. */
 export const TOOLS: Record<Tool, { label: string; key: string; icon: Parameters<typeof icon>[0]; help: string }> = {
