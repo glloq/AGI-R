@@ -5,8 +5,8 @@ fusion elle-même est faite par le fil qui tient le projet, quand c'est possible
 
 ## Quoi fusionner
 
-- Branche : `claude/happy-albattani-1ztx5p`, tête `b25af7c` au moment de cette note (plus le commit
-  de cette note).
+- Branche : `claude/happy-albattani-1ztx5p`, tête `0a9e9b0` pour le code testé (`b25af7c` plus deux
+  commits de documentation), plus le commit qui remplit « Suite navigateur ».
 - Elle **contient `main` à `c992358`** (PR #165, sélecteur de couleur), fusionné en local : tant que
   `main` ne bouge pas, la fusion est sans conflit. Si `main` a avancé, fusionner `main` dans la
   branche en local d'abord (`git merge origin/main`), comme le veut docs/80 ; la branche ne touche
@@ -101,9 +101,31 @@ Suite navigateur complète : voir « Suite navigateur » ci-dessous.
 
 ## Suite navigateur
 
-**Pas encore de résultat : ne pas fusionner avant que cette section soit remplie.** La suite
-complète (deux moitiés, un seul navigateur, réglages de la CI : `CI=1`, 2 reprises) tourne sur
-`b25af7c` au moment de ce commit ; elle dure environ deux heures et demie ici.
+Lancée en entier le 13 décembre 2026 (00 h 18 à 02 h 10, heure de Paris) sur `0a9e9b0`, qui contient
+`main` à `c992358` (`main` n'avait pas avancé : `git fetch origin main` le 13 à 02 h 10). Le code
+est celui de `b25af7c` : les deux commits suivants ne touchent que `docs/status/`. Typecheck, lint,
+`npm test` et `npm run game:package` n'ont donc pas été relancés (voir « Tests sur l'état à
+fusionner »).
+
+Commandes, l'une après l'autre, un seul navigateur, réglages de la CI (`CI=1` : 2 reprises) :
+
+```
+node tools/e2e-shard.mjs 1/2 > /tmp/shard1.txt     # 229 groupes, 71,8 min prévues
+node tools/e2e-shard.mjs 2/2 > /tmp/shard2.txt     # 229 groupes, 71,8 min prévues
+AGI_R_CHROMIUM=/opt/pw-browsers/chromium CI=1 npx playwright test $(cat /tmp/shard1.txt) --trace off --reporter=list
+AGI_R_CHROMIUM=/opt/pw-browsers/chromium CI=1 npx playwright test $(cat /tmp/shard2.txt) --trace off --reporter=list
+```
+
+(`AGI_R_CHROMIUM` : le Playwright du dépôt, 1.65.1, cherche une autre version du navigateur que celle
+installée dans le conteneur.)
+
+| Moitié | Tests | Réussis | Échecs | Reprises | Durée |
+|---|---|---|---|---|---|
+| 1/2 | 238 | 238 | 0 | 0 | 55,8 min |
+| 2/2 | 230 | 230 | 0 | 0 | 54,1 min |
+| **Total** | **468** | **468** | **0** | **0** | **109,9 min** |
+
+Aucun test instable : aucun n'a eu besoin d'une reprise. Prêt à fusionner.
 
 Déjà passés sur l'état d'avant la fusion des trois derniers commits de `main`, de façon ciblée :
 `tests/e2e/sounds-editor.spec.ts`, `speaker.spec.ts`, `game-export.spec.ts`,
