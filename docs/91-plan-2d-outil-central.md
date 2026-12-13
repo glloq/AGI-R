@@ -1,6 +1,6 @@
 # Le plan 2D, vue légère et centrale du Lab (lots PV)
 
-Date : 2026-12-13. Statut : audit des onglets, lots PV ; PV-1 livré.
+Date : 2026-12-13. Statut : audit des onglets, lots PV ; PV-1 et PV-3 livrés.
 
 Demande de greg (2026-12-13, points 5 et 6) : le plan 2D devient un élément central du Lab, pour
 éviter la vue 3D, coûteuse, dans les onglets qui n'en ont pas besoin. L'accent est sur les
@@ -42,20 +42,37 @@ modale du plan, Sons, moniteur — et une quatrième en SVG pour ZIA. PV-1 crée
   d'une hauteur), `apps/plan/plan-panel.ts` (composant commun), `apps/automation-editor/index.ts`.
 - Diagnostics du canevas : `data-plan-marks`, `data-plan-wires`, `data-plan-selected`, `data-plan-spots`.
 
-## 3. Lots suivants
+## 3. PV-3 : Construire sur le plan (livré)
+
+- Bouton **« Plan 2D »** en tête des aides de la vue (barre au-dessus de la vue 3D). La vue 3D reste
+  celle par défaut ; le choix est retenu (`agi-r-build-plan`). Le plan se met de côté quand un
+  atelier a sa propre vue (Animer, Automatiser, ZIA, Meshs, Sons) et pendant le test.
+- La vue 3D est prêtée pendant ce temps ; la barre de la vue et les outils (Sélection, Déplacer…)
+  restent, le cube de vue et les cotes de saut se cachent.
+- Les objets de la salle à leur taille et dans leur couleur ; la sélection cerclée de blanc, avec un
+  trait sur sa face avant. Un clic choisit un objet (Maj : en ajoute), **glisser le déplace au sol**
+  avec ce qui lui est lié (calé sur la grille de la vue, une étape d'annulation), un clic dans le
+  vide vide la sélection ; glisser le vide déplace le plan, la molette zoome.
+- Les touches de la vue marchent depuis le plan : R tourne, flèches, Suppr, Ctrl+Z, Ctrl+D…
+- La structure du plan d'étage (murs, portes) refuse d'être déplacée, avec le message habituel.
+- Code : `apps/plan/build-plan.ts`, `apps/plan/view-lease.ts` (prêt de la vue, partagé avec
+  Automatiser), `slideSelection` et `movable` de l'éditeur. Le composant de plan prend ses gestes
+  avant l'éditeur de la vue (sinon un clic sur le plan visait aussi un objet 3D sous lui).
+
+## 4. Lots suivants
 
 Priorité de 0 à 10 (10 = le plus urgent), selon les priorités de greg du 2026-12-13 (interfaces et
 placement des contrôles d'abord, liens entre onglets, pas d'optimisation poussée) :
 
 | Lot | Contenu | Priorité |
 |---|---|---|
-| PV-3 | Construire : bouton « Plan » dans les aides de la vue ; poser, glisser et tourner les objets au sol sur le plan, retrouver un objet de l'arborescence ; la 3D reste pour la hauteur et l'aspect | 8 |
+| PV-3b | Construire sur le plan : poser depuis le catalogue par glisser sur le plan, centrer le plan sur l'objet choisi dans l'arborescence | 8 |
 | PV-2 | Réactions sur le plan : « ⌖ » (désigner un objet) par un clic sur le plan ; seuls les objets de la réaction ouverte en couleur | 7 |
 | PV-4 | Réglages du niveau : départ du robot, capsule et zones d'objectif montrés et posés sur le plan | 6 |
 | PV-6 | Modale du plan : restes de PL-13 et PL-2c (cotes, saisie au clavier) | 4 |
 | PV-5 | Un seul composant de plan : moniteur de ressources, puis Lieux de ZIA et plan de Sons quand leurs fils ont fusionné | 3 |
 
-## 4. Questions (680-699)
+## 5. Questions (680-699)
 
 Réponses de greg (2026-12-13 16 h 55) :
 - 680 : les deux possibles, la 3D par défaut (fait).

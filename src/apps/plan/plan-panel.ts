@@ -25,6 +25,13 @@ export interface PlanPanelHost {
   pick?(x: number, z: number, storey: number, event: PointerEvent): void;
   /** The text of the tip under the pointer (undefined: no tip). */
   tip?(x: number, z: number, storey: number): string | undefined;
+  /**
+   * A press at a ground point (PV-3): true when the host takes it (an object to drag): the pointer
+   * then goes to `move` and `drop` instead of sliding the plan. Without a drag, `drop` gets `moved` false.
+   */
+  grab?(x: number, z: number, storey: number, event: PointerEvent): boolean;
+  move?(x: number, z: number, event: PointerEvent): void;
+  drop?(x: number, z: number, moved: boolean, event: PointerEvent): void;
 }
 
 export interface PlanPanel {
@@ -47,6 +54,8 @@ export function mountPlanPanel(host: PlanPanelHost, className = ''): PlanPanel {
   const canvas = document.createElement('canvas');
   canvas.className = 'plan-panel-canvas';
   canvas.setAttribute('role', 'img');
+  // Focusable: the keys of the view (R, arrows, Suppr, Ctrl+Z) reach the editor from the plan.
+  canvas.tabIndex = 0;
   const bar = document.createElement('div');
   bar.className = 'plan-panel-bar';
   const storeys = document.createElement('select');
@@ -72,7 +81,7 @@ export function mountPlanPanel(host: PlanPanelHost, className = ''): PlanPanel {
   let view: PlanView | undefined;
   /** The storey the view was fitted to: an edited plan keeps the view, another storey refits. */
   let fittedTo: { storey: number } | undefined;
-  let drag: { x: number; y: number; moved: boolean } | undefined;
+  let drag: { x: number; y: number; moved: boolean; held?: boolean } | undefined;
   const size = (): CanvasSize => ({ width: canvas.clientWidth || 400, height: canvas.clientHeight || 260 });
 
   function storeyShown(plan: FloorPlan) {
@@ -130,16 +139,37 @@ export function mountPlanPanel(host: PlanPanelHost, className = ''): PlanPanel {
 
   const lifetime = new AbortController();
   const { signal } = lifetime;
+  /**
+   * The canvas's own gestures, taken on the window before anything else: the panel may sit in the
+   * stage of the 3D view, whose editor listens to every canvas of the stage (a 3D pick under a
+   * plan click). The plan answers its pointer alone; its keys still reach the editor (R, arrows…).
+   */
+  const on = <K extends 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel' | 'pointerleave' | 'wheel' | 'dblclick' | 'contextmenu'>(type: K, handler: (event: WindowEventMap[K]) => void, passive = true) => {
+    window.addEventListener(type, event => {
+      if (event.target !== canvas) return;
+      event.stopPropagation();
+      handler(event);
+    }, { capture: true, passive, signal });
+  };
   storeys.addEventListener('change', () => { storey = Number(storeys.value) || 0; render(); }, { signal });
   fitButton.addEventListener('click', fit, { signal });
-  canvas.addEventListener('dblclick', fit, { signal });
-  canvas.addEventListener('pointerdown', event => {
+  on('dblclick', fit);
+  on('pointerdown', event => {
     if (event.button !== 0 && event.button !== 1 && event.button !== 2) return;
     canvas.setPointerCapture(event.pointerId);
-    drag = { x: event.clientX, y: event.clientY, moved: event.button !== 0 };
-  }, { signal });
-  canvas.addEventListener('contextmenu', event => event.preventDefault(), { signal });
-  canvas.addEventListener('pointermove', event => {
+    canvas.focus({ preventScroll: true });
+    const at = event.button === 0 ? ground(event) : undefined;
+    const held = at !== undefined && host.grab?.(at[0], at[1], storey, event) === true;
+    drag = { x: event.clientX, y: event.clientY, moved: event.button !== 0, held };
+  });
+  on('contextmenu', event => event.preventDefault(), false);
+  on('pointermove', event => {
+    if (drag?.held) {
+      if (Math.abs(event.clientX - drag.x) + Math.abs(event.clientY - drag.y) > 3) drag.moved = true;
+      const at = drag.moved ? ground(event) : undefined;
+      if (at) host.move?.(at[0], at[1], event);
+      return;
+    }
     if (drag && view) {
       const dx = event.clientX - drag.x;
       const dy = event.clientY - drag.y;
@@ -161,23 +191,34 @@ export function mountPlanPanel(host: PlanPanelHost, className = ''): PlanPanel {
     tip.textContent = text;
     tip.style.left = `${event.clientX - rect.left + 14}px`;
     tip.style.top = `${event.clientY - rect.top + 10}px`;
-  }, { signal });
+  });
   canvas.addEventListener('pointerleave', () => { tip.hidden = true; }, { signal });
-  canvas.addEventListener('pointerup', event => {
+  on('pointerup', event => {
     const moved = drag?.moved ?? true;
+    const held = drag?.held === true;
     drag = undefined;
+    if (held) {
+      const at = ground(event);
+      if (at) host.drop?.(at[0], at[1], moved, event);
+      return;
+    }
     if (moved || event.button !== 0) return;
     const at = ground(event);
     if (at) host.pick?.(at[0], at[1], storey, event);
-  }, { signal });
-  canvas.addEventListener('pointercancel', () => { drag = undefined; }, { signal });
-  canvas.addEventListener('wheel', event => {
+  });
+  on('pointercancel', event => {
+    const held = drag?.held === true;
+    drag = undefined;
+    // A drag given up: the host puts the object back where it was.
+    if (held) host.drop?.(Number.NaN, Number.NaN, false, event);
+  });
+  on('wheel', event => {
     if (!view) return;
     event.preventDefault();
     const rect = canvas.getBoundingClientRect();
     view = zoomAt(view, size(), event.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP, event.clientX - rect.left, event.clientY - rect.top);
     render();
-  }, { passive: false, signal });
+  }, false);
   // A new size of the panel (the atelier's height changed): drawn again at the new size.
   const resize = new ResizeObserver(() => render());
   resize.observe(canvas);

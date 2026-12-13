@@ -4,7 +4,7 @@
 .plan-panel-canvas { flex: 1; width: 100%; height: 100%; min-height: 0; display: block; cursor: grab; touch-action: none; }
 .plan-panel-canvas:active { cursor: grabbing; }
 .plan-panel-canvas[hidden] { display: none; }
-.plan-panel-bar { position: absolute; left: 8px; bottom: 8px; display: flex; gap: 6px; align-items: center; }
+.plan-panel-bar { position: absolute; left: 8px; top: 8px; display: flex; gap: 6px; align-items: center; }
 .plan-panel-bar select, .plan-panel-bar button { font-size: .78rem; padding: 3px 8px; background: #16252c; }
 .plan-panel-bar [hidden] { display: none; }
 .plan-panel-tip { position: absolute; z-index: 2; max-width: 280px; padding: 4px 8px; border: 1px solid var(--line, #2c3d47); border-radius: 6px; background: #0c151bee; color: #e8f0f3; font-size: .78rem; pointer-events: none; }
