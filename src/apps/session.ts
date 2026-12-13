@@ -493,10 +493,18 @@ export function startSession(
   const hud = host.querySelector<HTMLElement>('[data-hud]')!;
   const canvas = view.renderer.domElement;
   /**
-   * Boot of R-01 (CX-2, RB-1): a level started in a capsule open only at the front, seen through
-   * its eyes, opens on closed eyes at once; the boot plays once the room is ready, the robot held.
+   * Boot of R-01 (CX-2, RB-1, RB-2): every level started in play opens on closed eyes at once; the
+   * boot plays in the robot view once the room is ready, the robot held. After it, the view the
+   * level asks for (`settings.loading.robot.view`): absent, the view of before comes back.
    */
-  const eyesBoot = !options.editable && world.capsuleView ? prepareEyesBoot(host, canvas, reducedAnimations) : undefined;
+  const eyesBoot = options.editable ? undefined : prepareEyesBoot(host, canvas, reducedAnimations, () => ({
+    settings: world.room.settings?.loading?.robot,
+    battery: world.room.battery ? world.body.level * 100 : undefined,
+    capabilities: capabilities.views(),
+    modes: world.robotModes,
+  }), () => {
+    if (world.room.settings?.loading?.robot?.view === 'robot' && heldView !== undefined) heldView = true;
+  });
   /** Benchmark only: GPU time per frame when the browser exposes a timer query. */
   const gpuTimer = options.onFrame ? new GpuTimer(view.renderer.getContext() as WebGL2RenderingContext) : undefined;
   if (gpuTimer) canvas.dataset.gpuTimer = gpuTimer.available ? 'available' : 'unavailable';

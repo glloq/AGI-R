@@ -1,76 +1,103 @@
 import './robot-boot.css';
+import { BATTERY_FULL_TEXTS, BATTERY_STEPS, BOOT_HEADER, COMIC_LINES, LINK_TEXTS, MEMORY_TEXTS } from '../content/robot-boot-texts';
+import { DEFAULT_LINK_PERCENT, type RobotBootSettings } from '../content/robot-boot-settings';
+import type { CapabilityId, CapabilityStatus } from '../content/level-settings';
+import type { RobotModeId } from '../content/robot-modes';
 
 /**
- * The boot sequence of R-01 (lot RB-1, greg 2026-12-13), loaded on demand by `robot-eyes-boot`:
- * an old robot that wakes up like an old PC, half serious.
+ * The boot sequence of R-01 (lots RB-1, RB-2, greg 2026-12-13), loaded on demand by
+ * `robot-eyes-boot`: an old Z Industries robot that wakes up like an old PC, half serious.
  *
  *   0.00 s  black (the eyelids, already shown)
- *   0.15 s  a dot of light at the centre, charging; it flashes at 1.3 s, goes out at 1.45 s
- *   0.30 s  start-up lines typed on the black (label, then its answer)
- *   1.00 s  the corners of the camera light up in green, blink once, stay
- *   1.50 s  the eyelids open on the picture
- *   1.80 s  the HUD icons come one after the other, the robot's capabilities last
- *   3.55 s  the corners go back to white; 3.80 s the robot is free
+ *   0.10 s  `Z OIS V.09.05  BUILD 01.07.09-R` top left, word by word
+ *   0.15 s  a dot of light at the centre, charging
+ *   0.55 s  the lines typed under it (link, memory, comic line, capabilities), the battery top right
+ *   1.00 s  the corners of the camera light up green and wide, blink once, stay
+ *   1.35 s  the dot stretches into a line across the screen (an old cathode-ray TV)
+ *   1.55 s  the line splits up and down: the black opens on the picture
+ *   1.90 s  the HUD icons come one after the other, the robot's capabilities last
+ *   2.50 s  the corners shrink back and turn white
+ *   3.50 s  the texts go; 3.80 s the robot is free
  *
  * Presentation only: CSS over the picture, no frame drawn for it. With fewer animations
  * (Réglages), the eyes open at once and the HUD comes in one go.
  */
 
-/** Start-up lines: a label, its answer. `{link}` is the quality of ZIA's network here. */
-const LINES: readonly (readonly [string, string])[] = [
-  ['ZINDUSTRIES BIOS v0.77 · R-01', ''],
-  ['USER BOOT', 'OK'],
-  ['MEMORY TEST 640 Ko', 'largement assez'],
-  ['LINK QUALITY', '{link}'],
-];
-/** One or two of these, drawn at each start, between the lines above and the last one. */
-const JOKES: readonly (readonly [string, string])[] = [
-  ['CHENILLES', 'dérouillées'],
-  ['CAFÉ', 'introuvable'],
-  ['HUMOUR', 'module 12 %'],
-  ['GARANTIE', 'expirée (1987)'],
-  ['PEUR DU NOIR', 'désactivée'],
-  ['MISE À JOUR', 'reportée'],
-  ['DISQUETTE A:', 'présente, je crois'],
-  ['ODEUR DE POUSSIÈRE', 'normale'],
-];
-const LAST: readonly [string, string] = ['OPTICS', 'allumage'];
-
-/** HUD elements in the order they come (before the capabilities, one by one). */
-const ORDER = ['.robot-aim', '.player-gear', '.player-zia-network', '.player-battery', '.robot-head', '.robot-view-controls', '.photo-slots', '.key-hints-left', '.key-hints-right', '.robot-modes'];
-/** Shown at the very end, with the free robot: messages and the status line. */
-const LATE = ['.announcement', '.zia-notify', '.zia-bubbles', '[data-status]', '.interact-button', '.jump-charge'];
-
-const T = { dot: 150, text: 300, frame: 1000, flash: 1300, dotOff: 1450, open: 1500, icons: 1800, iconsEnd: 3450, frameBack: 3550, end: 3800 };
+/** What the boot reports about the level, read when it starts. */
+export interface BootReport {
+  readonly settings?: RobotBootSettings;
+  /** Charge at the start (0-100), when the level has a battery. */
+  readonly battery?: number;
+  readonly capabilities: readonly { readonly id: CapabilityId; readonly status: CapabilityStatus }[];
+  readonly modes: readonly RobotModeId[];
+}
 
 export interface BootSequence {
   readonly host: HTMLElement;
   /** The eyelids' layer (`robot-eyes-boot`), where the dot and the lines go. */
   readonly layer: HTMLElement;
   readonly reduced: boolean;
+  readonly report: BootReport;
   /** Called once the robot may move. */
   readonly done: () => void;
 }
 
-function linkQuality(host: HTMLElement) {
-  const level = host.querySelector<HTMLElement>('[data-zia-network]')?.dataset.level;
-  return level === undefined || level === '-1' ? 'aucun réseau (ZIA ?)' : level === '0' ? 'NOK, coupé' : 'OK';
+/** HUD elements in the order they come (before the capabilities, one by one). */
+const ORDER = ['.robot-aim', '.player-gear', '.player-zia-network', '.player-battery', '.robot-head', '.robot-view-controls', '.photo-slots', '.key-hints-left', '.key-hints-right', '.robot-modes'];
+/** Shown at the very end, with the free robot: messages and the status line. */
+const LATE = ['.announcement', '.zia-notify', '.zia-bubbles', '[data-status]', '.interact-button', '.jump-charge'];
+
+const T = { header: 100, word: 80, dot: 150, lines: 550, battery: 700, frame: 1000, stretch: 1350, open: 1550, icons: 1900, iconsEnd: 3350, frameBack: 2500, textOff: 3500, end: 3800 };
+/** Width of a label and its dots, in characters. */
+const COLUMN = 24;
+
+/** The robot's equipment as the boot lists it (greg's names), from what the level gives. */
+const EQUIPMENT: readonly (readonly [string, CapabilityId | RobotModeId | 'always'])[] = [
+  ['TRACK DRIVE', 'always'], ['NECK EXTENSION', 'tall'], ['HEAD ROTATION', 'always'], ['OPTICAL ZOOM', 'zoom'], ['HEADLIGHTS', 'lamp'],
+  ['GRIPPERS', 'gripper'], ['DISK DRIVE', 'photoMemory'], ['PHOTO CAPTURE', 'camera'], ['IMAGE PROJECTION', 'projector'], ['JUMP', 'jump'], ['HUMANOID MODE', 'humanoid'],
+];
+const STATUS_TEXT: Readonly<Record<CapabilityStatus, string>> = { ready: 'ENABLED', locked: 'NOT INSTALLED', suspended: 'SUSPENDED', faulty: 'FAULTY', off: '' };
+const MODES: readonly string[] = ['compact', 'tall', 'humanoid'];
+
+const pick = <T>(list: readonly T[], random: () => number) => list[Math.min(list.length - 1, Math.floor(random() * list.length))]!;
+/** `LABEL ....... ANSWER`. */
+export const dotted = (label: string, answer: string) => `${label} ${'.'.repeat(Math.max(3, COLUMN - label.length))} ${answer}`;
+
+/** The battery's text for a charge at the start (greg's steps; at full charge, one drawn). */
+export function batteryText(percent: number, random: () => number = Math.random) {
+  return BATTERY_STEPS.find(([ceiling]) => percent <= ceiling)?.[1] ?? pick(BATTERY_FULL_TEXTS, random);
 }
 
-/** Two jokes at most, different, picked at random. */
-function jokes(random: () => number) {
-  const first = Math.floor(random() * JOKES.length);
-  const second = (first + 1 + Math.floor(random() * (JOKES.length - 1))) % JOKES.length;
-  return random() < 0.5 ? [JOKES[first]!] : [JOKES[first]!, JOKES[second]!];
-}
-
-/** The start-up lines of this boot, `{link}` filled. */
-export function bootLines(link: string, random: () => number = Math.random) {
-  return [...LINES, ...jokes(random), LAST].map(([label, answer]) => [label, answer.replace('{link}', link)] as const);
+/** The lines of this boot under the header, and the battery line (top right), as the level sets them. */
+export function bootLines(report: BootReport, random: () => number = Math.random) {
+  const settings = report.settings ?? {};
+  const text = (value: string | false | undefined, list: readonly string[]) => value === false ? undefined : value ?? pick(list, random);
+  const lines: string[] = [];
+  const link = text(settings.link, LINK_TEXTS);
+  if (link) lines.push(`${dotted('LINK QUALITY', `${Math.round(settings.linkPercent ?? DEFAULT_LINK_PERCENT)} %`)}  ${link}`);
+  const memory = text(settings.memory, MEMORY_TEXTS);
+  if (memory) lines.push(dotted('MEMORY', memory));
+  const comic = text(settings.comic, COMIC_LINES);
+  if (comic) {
+    const [label, answer] = comic.split('|');
+    lines.push(answer ? dotted(label!, answer) : label!);
+  }
+  if (settings.capabilities !== false) {
+    const status = new Map<string, CapabilityStatus>(report.capabilities.map(({ id, status }) => [id, status]));
+    for (const [label, source] of EQUIPMENT) {
+      const answer = source === 'always' ? 'ENABLED'
+        : MODES.includes(source) ? report.modes.includes(source as RobotModeId) ? 'ENABLED' : ''
+          : STATUS_TEXT[status.get(source) ?? 'off'];
+      if (answer) lines.push(dotted(label, answer));
+    }
+  }
+  const battery = report.battery === undefined || settings.battery === false ? undefined
+    : `${dotted('BATTERY LEVEL', `${Math.round(report.battery)} %`)}\n${settings.battery ?? batteryText(report.battery, random)}`;
+  return { lines, battery };
 }
 
 /** Plays the sequence; returns a function that stops it (the caller then removes the layer). */
-export function playBootSequence({ host, layer, reduced, done }: BootSequence): () => void {
+export function playBootSequence({ host, layer, reduced, report, done }: BootSequence): () => void {
   const timers: ReturnType<typeof setTimeout>[] = [];
   const at = (ms: number, run: () => void) => timers.push(setTimeout(run, ms));
   const frame = host.querySelector<HTMLElement>('.photo-frame');
@@ -84,20 +111,20 @@ export function playBootSequence({ host, layer, reduced, done }: BootSequence): 
   }
   const dot = Object.assign(document.createElement('i'), { className: 'boot-dot' });
   const text = Object.assign(document.createElement('pre'), { className: 'boot-lines' });
-  layer.append(dot, text);
+  const header = Object.assign(document.createElement('strong'), { className: 'boot-header' });
+  const power = Object.assign(document.createElement('pre'), { className: 'boot-lines boot-battery' });
+  text.append(header);
+  layer.append(dot, text, power);
+  // The header, word by word (a pause at each space).
+  BOOT_HEADER.split(/(?<= )/).forEach((word, index) => at(T.header + index * T.word, () => { header.textContent += word; }));
   at(T.dot, () => { dot.dataset.on = 'charge'; });
-  const lines = bootLines(linkQuality(host));
-  const step = (T.flash - 80 - T.text) / lines.length;
-  lines.forEach(([label, answer], index) => {
-    const row = Object.assign(document.createElement('span'), { textContent: answer ? `${label} ` : label });
-    const reply = Object.assign(document.createElement('b'), { textContent: answer ? `${'.'.repeat(Math.max(2, 24 - label.length))} ${answer}` : '' });
-    at(T.text + index * step, () => text.append(row));
-    if (answer) at(T.text + index * step + step * 0.55, () => { row.append(reply); });
-  });
+  const { lines, battery } = bootLines(report);
+  const step = Math.min(90, (T.stretch - 50 - T.lines) / Math.max(1, lines.length));
+  lines.forEach((line, index) => at(T.lines + index * step, () => text.append(Object.assign(document.createElement('span'), { textContent: line }))));
+  if (battery) at(T.battery, () => { power.textContent = battery; });
   at(T.frame, () => { if (frame) { frame.dataset.bootFrame = 'blink'; show(frame); } });
-  at(T.flash, () => { dot.dataset.on = 'flash'; });
-  at(T.dotOff, () => { dot.dataset.on = 'off'; text.dataset.off = ''; });
-  at(T.open, () => { layer.dataset.phase = 'open'; });
+  at(T.stretch, () => { dot.dataset.on = 'line'; });
+  at(T.open, () => { layer.dataset.phase = 'open'; dot.dataset.on = 'split'; });
   // The icons: the fixed ones first, then each capability the level shows, the robot's last.
   at(T.icons, () => {
     const items = [...ORDER.flatMap(selector => [...host.querySelectorAll(selector)]),
@@ -111,9 +138,8 @@ export function playBootSequence({ host, layer, reduced, done }: BootSequence): 
     }));
   });
   at(T.frameBack, () => { if (frame) frame.dataset.bootFrame = 'back'; });
-  at(T.end, () => {
-    done();
-  });
+  at(T.textOff, () => { text.dataset.off = ''; power.dataset.off = ''; });
+  at(T.end, done);
   return () => {
     timers.forEach(clearTimeout);
     if (frame) delete frame.dataset.bootFrame;

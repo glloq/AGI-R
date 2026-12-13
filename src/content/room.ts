@@ -15,6 +15,7 @@ import { capabilityIds, capabilitySourcesSchema, capabilityStartSchema, IDLE_DEL
 import { robotModesSchema } from './robot-modes';
 import { engineSettingsSchema } from './engine-settings';
 import { neuralBootSettingsSchema } from './neural-boot-settings';
+import { robotBootSettingsSchema } from './robot-boot-settings';
 import { resourceSettingsSchema } from './resources/profile';
 import { lightLanguageSchema } from './light-language';
 import { normalizeAnswer } from './answers';
@@ -1141,6 +1142,8 @@ export const roomDocumentSchema = z.strictObject({
       transmissions: z._default(list(z.strictObject({ id, text: text(1, 160) }), 0, 12), []),
       /** The game's Neural Boot when this level starts the campaign (lot NB): colours, ball's effect, cube's rays. */
       boot: z.optional(neuralBootSettingsSchema),
+      /** R-01's boot at the start of the level (lot RB-2): its lines and the view after it. */
+      robot: z.optional(robotBootSettingsSchema),
     })),
     /**
      * Browser Protocol (v14): fictional logs written to the browser console and game cookies set

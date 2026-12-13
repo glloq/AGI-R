@@ -1,6 +1,8 @@
+import type { BootReport } from './robot-boot-sequence';
+
 /**
- * Boot of R-01 (lot CX-2, then RB-1, greg 2026-12-13): when a level starts in a capsule open only
- * at the front, seen through R-01's eyes, the player first watches the robot wake up. This small
+ * Boot of R-01 (lot CX-2, then RB-1 and RB-2, greg 2026-12-13): at the start of every level, seen
+ * through R-01's eyes, the player first watches the robot wake up. This small
  * part is on the game's start path: it shows the black eyelids and hides the HUD at once (before
  * the first picture), holds the robot, and loads the sequence itself (`robot-boot-sequence`: its
  * texts, its CSS, its timeline) apart, on demand. The whole boot lasts under 4 s: the game and the
@@ -17,7 +19,7 @@ export interface EyesBoot {
 }
 
 /** Shows the closed eyes over `host` now; `start()` plays the boot. */
-export function prepareEyesBoot(host: HTMLElement, canvas: HTMLElement, reduced: () => boolean): EyesBoot {
+export function prepareEyesBoot(host: HTMLElement, canvas: HTMLElement, reduced: () => boolean, report: () => BootReport, ended?: () => void): EyesBoot {
   const layer = document.createElement('div');
   layer.className = 'eyes-boot';
   layer.setAttribute('aria-hidden', 'true');
@@ -39,6 +41,7 @@ export function prepareEyesBoot(host: HTMLElement, canvas: HTMLElement, reduced:
     delete host.dataset.robotBooting;
     for (const element of host.querySelectorAll('[data-boot-shown]')) element.removeAttribute('data-boot-shown');
     canvas.dataset.robotBoot = 'done';
+    ended?.();
   }
   return {
     get holding() { return holding; },
@@ -51,7 +54,7 @@ export function prepareEyesBoot(host: HTMLElement, canvas: HTMLElement, reduced:
       sequence.then(module => {
         if (!holding) return;
         clearTimeout(fallback);
-        stop = module.playBootSequence({ host, layer, reduced: reduced(), done: end });
+        stop = module.playBootSequence({ host, layer, reduced: reduced(), report: report(), done: end });
       }, () => undefined);
     },
     end,

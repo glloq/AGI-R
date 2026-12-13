@@ -1,34 +1,46 @@
-/* Boot sequence of R-01 (RB-1, robot-boot-sequence.ts), loaded on demand with it. Old PCs: opacity,
-   transforms and steps only, no blur, nothing drawn once the boot is over. */
-.eyes-boot-lid { transition: transform .32s cubic-bezier(.6, 0, .3, 1); }
+/* Boot sequence of R-01 (RB-1, RB-2, robot-boot-sequence.ts), loaded on demand with it. Old PCs:
+   opacity, transforms and steps only, no blur, nothing drawn once the boot is over. */
+@property --frame-arm { syntax: '<length>'; inherits: false; initial-value: 22px; }
+
+/* The black opens from the middle, like an old cathode-ray TV. */
+.eyes-boot-lid { transition: transform .3s cubic-bezier(.7, 0, .3, 1); }
 .eyes-boot[data-phase="open"] .eyes-boot-lid { transform: translateY(-101%); }
 .eyes-boot[data-phase="open"] .eyes-boot-lid + .eyes-boot-lid { transform: translateY(101%); }
-.eyes-boot[data-phase="open"] { animation: boot-flicker .4s steps(1) forwards; }
+.eyes-boot[data-phase="open"] { animation: boot-flicker .45s steps(1) forwards; }
 @keyframes boot-flicker { 0%, 30% { background: transparent; } 40% { background: #c8ffe026; } 55%, 100% { background: transparent; } }
 
-/* The dot of light at the centre: charging, a flash, out. */
-.boot-dot { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%; z-index: 1;
+/* The dot of light at the centre: charging, a line across the screen, then the line splits. */
+.boot-dot { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 4px; z-index: 2;
   background: #eafff2; box-shadow: 0 0 6px 2px #4f9, 0 0 18px 6px #2c86; opacity: 0; transform: scale(.2); }
-.boot-dot[data-on="charge"] { animation: boot-dot-charge 1.15s ease-in forwards; }
-@keyframes boot-dot-charge { 0% { opacity: 0; transform: scale(.2); } 25% { opacity: .9; transform: scale(.7); } 45% { opacity: .5; } 65% { opacity: 1; transform: scale(1); } 80% { opacity: .6; } 100% { opacity: 1; transform: scale(1.2); } }
-.boot-dot[data-on="flash"] { opacity: 1; transform: scale(2.6); box-shadow: 0 0 10px 4px #8fc, 0 0 40px 16px #3f9a; transition: transform .08s, box-shadow .08s; }
-.boot-dot[data-on="off"] { opacity: 0; transform: scale(.1); transition: opacity .12s, transform .12s; }
+.boot-dot[data-on="charge"] { animation: boot-dot-charge 1.2s ease-in forwards; }
+@keyframes boot-dot-charge { 0% { opacity: 0; transform: scale(.2); } 25% { opacity: .9; transform: scale(.7); } 45% { opacity: .5; } 65% { opacity: 1; transform: scale(1); } 80% { opacity: .6; } 100% { opacity: 1; transform: scale(1.4); } }
+.boot-dot[data-on="line"] { opacity: 1; width: 100%; left: 0; margin-left: 0; height: 2px; margin-top: -1px; border-radius: 0; transform: scaleX(1);
+  animation: boot-dot-line .2s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes boot-dot-line { 0% { transform: scaleX(.006) scaleY(4); } 100% { transform: scaleX(1) scaleY(1); } }
+.boot-dot[data-on="split"] { opacity: 0; width: 100%; left: 0; margin-left: 0; height: 2px; margin-top: -1px; border-radius: 0; transition: opacity .12s; }
+/* The line splits in two: each half of the black carries it away, up and down, then it fades. */
+.eyes-boot[data-phase="open"] .eyes-boot-lid { box-shadow: 0 2px 0 #c8ffe0, 0 4px 10px #3f9; animation: boot-lid-edge .3s ease-in forwards; }
+.eyes-boot[data-phase="open"] .eyes-boot-lid + .eyes-boot-lid { box-shadow: 0 -2px 0 #c8ffe0, 0 -4px 10px #3f9; }
+@keyframes boot-lid-edge { 70% { filter: none; } 100% { filter: brightness(.4); } }
 
-/* Start-up lines, typed on the black. */
-.boot-lines { position: absolute; left: 8%; top: 24%; margin: 0; z-index: 1; color: #7fe0a0; white-space: pre-line;
-  font: 600 clamp(10px, 1.35vw, 15px)/1.55 ui-monospace, monospace; text-shadow: 0 0 6px #3f9; }
-.boot-lines span { display: block; }
-.boot-lines span:last-child::after { content: '_'; animation: boot-caret .3s steps(1) infinite; }
-.boot-lines b { font-weight: 600; color: #b9ffd2; }
-.boot-lines[data-off] { opacity: 0; transition: opacity .1s; }
+/* Start-up lines, typed on the black, still there a moment over the picture. */
+.boot-lines { position: absolute; left: max(70px, 6%); top: max(66px, 10%); margin: 0; z-index: 2; color: #7fe0a0; white-space: pre;
+  font: 600 clamp(9px, 1.05vw, 13px)/1.45 ui-monospace, monospace; text-shadow: 0 0 5px #3f9, 0 0 3px #000, 0 1px 2px #000; }
+.boot-lines span, .boot-header { display: block; }
+.boot-header { color: #c8ffe0; margin-bottom: .5em; font-weight: 700; }
+.boot-lines > :last-child::after { content: '_'; animation: boot-caret .3s steps(1) infinite; }
+.boot-battery { left: auto; right: 3.5%; text-align: right; }
+.boot-battery:empty { display: none; }
+.boot-lines[data-off] { opacity: 0; transition: opacity .25s; }
 @keyframes boot-caret { 50% { opacity: 0; } }
 
-/* The corners of the camera light up green like an old screen: one blink, then steady; white again at the end. */
-.photo-frame[data-boot-frame] { --frame-ink: #5f9; transition: none; }
+/* The corners of the camera light up green and wide like an old screen: one blink, then steady;
+   back to their size and to white after 1.5 s. */
+.photo-frame[data-boot-frame] { --frame-ink: #5f9; --frame-arm: 64px; }
 .photo-frame[data-boot-frame="blink"] { animation: boot-frame-blink .45s steps(1) forwards; }
 @keyframes boot-frame-blink { 0% { opacity: 1; } 20% { opacity: .15; } 38% { opacity: 1; } 100% { opacity: 1; } }
-.photo-frame[data-boot-frame="back"] { animation: boot-frame-back .25s steps(2) forwards; }
-@keyframes boot-frame-back { 0% { --frame-ink: #5f9; } 50% { --frame-ink: #c8ffe0; } 100% { --frame-ink: #fff; } }
+.photo-frame[data-boot-frame="back"] { --frame-ink: #fff; --frame-arm: 22px; animation: boot-frame-back .35s steps(3) forwards; }
+@keyframes boot-frame-back { 0% { --frame-ink: #5f9; --frame-arm: 64px; } 100% { --frame-ink: #fff; --frame-arm: 22px; } }
 
 /* Each HUD icon as it comes: a short switch-on. */
 [data-boot-in] { animation: boot-icon-in .28s steps(3) both; }
