@@ -86,6 +86,27 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
   /** The storey shown alone (« Étage seul »), and what was hidden for it. */
   let floor: { storey: number; hidden: string[] } | undefined;
 
+  /**
+   * Maj held over the Lab, or a right drag begun with it (its mode stays until the release): the
+   * « Caméra libre » button shows the other mode while it lasts (greg, 2026-12-13).
+   */
+  const shift = { key: false, drag: false, get on() { return this.key || this.drag; } };
+  const typing = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+  const setShift = (key: boolean, drag = shift.drag) => {
+    if (key === shift.key && drag === shift.drag) return;
+    const was = shift.on;
+    shift.key = key;
+    shift.drag = drag;
+    if (shift.on !== was) draw();
+  };
+  window.addEventListener('keydown', event => { if (event.key === 'Shift' && !typing(event.target)) setShift(true); });
+  window.addEventListener('keyup', event => { if (event.key === 'Shift') setShift(false); });
+  window.addEventListener('blur', () => setShift(false, false));
+  stage.addEventListener('pointerdown', event => {
+    if (event.button === 2 && event.shiftKey && event.target instanceof HTMLCanvasElement) setShift(shift.key, true);
+  }, { capture: true });
+  window.addEventListener('pointerup', event => { if (event.button === 2) setShift(event.shiftKey && shift.key, false); }, { capture: true });
+
   function draw() {
     const room = editor.document;
     planButton.setAttribute('aria-pressed', String(buildPlan.on));
@@ -115,7 +136,9 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
     storeyButton.title = storeys.length < 2 ? 'Étage seul : le niveau n’a qu’un étage'
       : floor ? `Seul « ${storeys[floor.storey]!.label} » est montré. Cliquer pour ${floor.storey + 1 < storeys.length ? `« ${storeys[floor.storey + 1]!.label} »` : 'tout montrer'}`
         : `Montrer un seul étage pour y travailler (les autres sont cachés dans l’éditeur) : cliquer pour « ${storeys[0]!.label} », encore pour le suivant`;
-    camera.setAttribute('aria-pressed', String(aids.camera === 'free'));
+    // Maj held (or a right drag begun with it): the button shows the mode the drag takes.
+    camera.setAttribute('aria-pressed', String((aids.camera === 'free') !== shift.on));
+    camera.toggleAttribute('data-shift', shift.on);
     camera.title = aids.camera === 'free'
       ? 'Caméra libre, comme dans Meshs : clic molette tourne autour du pivot, clic droit (ou Maj) glisse la vue dans le plan de l’écran, en hauteur aussi ; Maj + clic droit : hauteur bloquée. Cliquer pour revenir à la caméra au sol'
       : 'Caméra au sol : clic molette tourne autour du pivot, clic droit (ou Maj) glisse la vue sur le sol ; Maj + clic droit : en hauteur aussi. Cliquer pour la caméra libre de Meshs (glisser aussi en hauteur)';

@@ -88,6 +88,50 @@ test('Construire : Maj au début du clic droit prend l’autre mode de « Camér
   }
 });
 
+test('Construire : Maj montre l’autre mode sur le bouton caméra, et le glisser avec Maj n’ouvre pas de menu', async ({ page }) => {
+  // greg, 2026-12-13 : Maj tenu montre le mode que prendra le glisser ; relâcher un clic droit
+  // glissé avec Maj n'ouvre pas le menu du navigateur, comme sans Maj.
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await page.goto('./?page=studio&scene=noir&edit=1&atelier=construire');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-edit-selection', '');
+  const camera = page.getByRole('group', { name: 'Aides de la vue' }).getByRole('button', { name: 'Caméra libre' });
+  await expect(camera).toHaveAttribute('aria-pressed', 'false');
+  await page.keyboard.down('Shift');
+  await expect(camera).toHaveAttribute('aria-pressed', 'true');
+  await expect(camera).toHaveAttribute('data-shift', '');
+  await page.keyboard.up('Shift');
+  await expect(camera).toHaveAttribute('aria-pressed', 'false');
+  await expect(camera).not.toHaveAttribute('data-shift', '');
+
+  // Every menu event of the page, and whether the page kept the browser's menu shut.
+  await page.evaluate(() => {
+    const seen: boolean[] = [];
+    (window as unknown as { menus: boolean[] }).menus = seen;
+    window.addEventListener('contextmenu', event => queueMicrotask(() => seen.push(event.defaultPrevented)));
+  });
+  const box = (await canvas.boundingBox())!;
+  const x = box.x + box.width * 0.5;
+  const y = box.y + box.height * 0.5;
+  await page.mouse.move(x, y);
+  await page.keyboard.down('Shift');
+  await page.mouse.down({ button: 'right' });
+  await page.keyboard.up('Shift');
+  // The drag keeps its mode after Maj is let go: the button still shows it until the release.
+  await expect(camera).toHaveAttribute('aria-pressed', 'true');
+  await page.mouse.move(x + 40, y - 200, { steps: 8 });
+  // A menu at the release (Windows), even with the pointer off the view, stays shut.
+  await page.evaluate(([px, py]) => {
+    const target = document.elementFromPoint(px!, py!) ?? document.body;
+    target.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, shiftKey: true, clientX: px, clientY: py }));
+  }, [x + 40, y - 200]);
+  await page.mouse.up({ button: 'right' });
+  await expect(camera).toHaveAttribute('aria-pressed', 'false');
+  const menus = await page.evaluate(() => (window as unknown as { menus: boolean[] }).menus);
+  expect(menus.length).toBeGreaterThan(0);
+  expect(menus.every(Boolean)).toBe(true);
+});
+
 test('Meshs : le clic molette tourne autour de l’asset, outil Vue comme Sélection', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await page.setViewportSize({ width: 1280, height: 720 });

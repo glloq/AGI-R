@@ -547,6 +547,7 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 /* View aids (lot C2), in the bar over the view since 2026-12-09: on = blue, the game light = amber. */
 .editor-view-aids { display: flex; flex: none; align-items: center; gap: 4px; }
 .editor-view-aids button[aria-pressed="true"], .editor-topbar [data-edit-pivot][aria-pressed="true"] { background: #2f6e8a; border-color: #8fd0ea; color: #f2fbff; font-weight: 400; }
+.editor-view-aids [data-aid="camera"][data-shift] { outline: 2px dashed #8fd0ea; outline-offset: 1px; }
 .editor-view-aids [data-aid="light"]:not([data-mode="work"]) { background: #5a4422; border-color: #f0b45a; color: #ffd89a; }
 .editor-setting .icon { width: 15px; height: 15px; }
 .editor-topbar button { display: inline-flex; align-items: center; justify-content: center; gap: 2px; flex: none; min-width: 28px; height: 26px; padding: 0 4px; font-size: .72rem; font-weight: 700; }
