@@ -1,6 +1,6 @@
 # Le plan 2D, vue légère et centrale du Lab (lots PV)
 
-Date : 2026-12-13. Statut : audit des onglets, lots PV ; PV-1 et PV-3 livrés.
+Date : 2026-12-13. Statut : audit des onglets, lots PV ; PV-1, PV-3 et PV-3b livrés.
 
 Demande de greg (2026-12-13, points 5 et 6) : le plan 2D devient un élément central du Lab, pour
 éviter la vue 3D, coûteuse, dans les onglets qui n'en ont pas besoin. L'accent est sur les
@@ -59,6 +59,16 @@ modale du plan, Sons, moniteur — et une quatrième en SVG pour ZIA. PV-1 crée
   Automatiser), `slideSelection` et `movable` de l'éditeur. Le composant de plan prend ses gestes
   avant l'éditeur de la vue (sinon un clic sur le plan visait aussi un objet 3D sous lui).
 
+### PV-3b (livré)
+
+- Le catalogue vise le plan quand il est montré : un clic sur un élément l'ajoute vers le milieu du
+  plan, un glisser le pose là où on le lâche (sur le sol, ou sur une table : un rayon vertical part
+  de sous le plafond de la pièce). Les outils qui visent un point (départ du robot, spot) aussi.
+- Un objet choisi ailleurs (arborescence, inspecteur) : le plan passe à son étage et glisse jusqu'à
+  lui s'il est hors de vue.
+- Limite : un élément de mur (affiche, interrupteur mural) posé depuis le plan vise le sol ; il se
+  pose en 3D, ou se glisse ensuite.
+
 ## 4. Lots suivants
 
 Priorité de 0 à 10 (10 = le plus urgent), selon les priorités de greg du 2026-12-13 (interfaces et
@@ -66,7 +76,6 @@ placement des contrôles d'abord, liens entre onglets, pas d'optimisation pouss�
 
 | Lot | Contenu | Priorité |
 |---|---|---|
-| PV-3b | Construire sur le plan : poser depuis le catalogue par glisser sur le plan, centrer le plan sur l'objet choisi dans l'arborescence | 8 |
 | PV-2 | Réactions sur le plan : « ⌖ » (désigner un objet) par un clic sur le plan ; seuls les objets de la réaction ouverte en couleur | 7 |
 | PV-4 | Réglages du niveau : départ du robot, capsule et zones d'objectif montrés et posés sur le plan | 6 |
 | PV-6 | Modale du plan : restes de PL-13 et PL-2c (cotes, saisie au clavier) | 4 |

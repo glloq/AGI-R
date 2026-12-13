@@ -41,6 +41,10 @@ export interface PlanPanel {
   render(): void;
   /** Shows the whole storey again. */
   fit(): void;
+  /** The ground point under a point of the page (client pixels), on the storey shown. */
+  groundAt(clientX: number, clientY: number): [number, number] | undefined;
+  /** Shows a ground point of a storey: its storey, and the plan slid to it when it is out of sight. */
+  reveal(x: number, z: number, storey: number): void;
   storey: number;
   dispose(): void;
 }
@@ -223,8 +227,27 @@ export function mountPlanPanel(host: PlanPanelHost, className = ''): PlanPanel {
   const resize = new ResizeObserver(() => render());
   resize.observe(canvas);
 
+  function groundAt(clientX: number, clientY: number): [number, number] | undefined {
+    if (!view) return undefined;
+    const rect = canvas.getBoundingClientRect();
+    return toGround(view, size(), clientX - rect.left, clientY - rect.top);
+  }
+  function reveal(x: number, z: number, onStorey: number) {
+    if (onStorey !== storey) {
+      storey = onStorey;
+      // The new storey is fitted first, then slid to the point if it is still out of sight.
+      render();
+    }
+    if (!view) return render();
+    const { width, height } = size();
+    const [px, pz] = toScreen(view, { width, height }, x, z);
+    const margin = 40;
+    if (px < margin || pz < margin || px > width - margin || pz > height - margin) view = { ...view, x, z };
+    render();
+  }
+
   return {
-    element, canvas, render, fit,
+    element, canvas, render, fit, groundAt, reveal,
     get storey() { return storey; },
     set storey(value: number) { if (value !== storey) { storey = value; render(); } },
     dispose() { lifetime.abort(); resize.disconnect(); element.remove(); },
