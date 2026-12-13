@@ -109,7 +109,7 @@ const NO_BLOCKS = {
   state: {}, motionState: {}, yawState: {}, activeCount: 0, dynamicCount: 0, angled: false, tests: 0,
   restore: (state: object, motion?: object, yaws?: object) => !Object.keys(state).length && !Object.keys(motion ?? {}).length && !Object.keys(yaws ?? {}).length,
   position: () => undefined, signals: () => [], load: () => undefined, intersectsMovedActuator: () => false,
-  cargo: () => [], raise: () => undefined, revert: () => undefined, angle: () => 0,
+  cargo: () => [], raise: () => undefined, revert: () => undefined, angle: () => 0, knocks: [],
 } as unknown as PushBlocks;
 
 /** Gap left between R-01 and the block it pushes by contact, so that the next tick starts free (m). */
@@ -158,6 +158,8 @@ const FREE_ACTIONS: ReadonlySet<WorldAction['type']> = new Set(['head', 'lamp', 
 const BUMP_TRAVEL = 0.25;
 /** How far ahead a shock looks for what it met (m, A9): past the step short of it collisions stop at. */
 const BUMP_PROBE = 0.08;
+/** Knocks of blocks kept for the page at most (A9): more in one frame would not be heard apart. */
+const MAX_KNOCKS = 8;
 /** T7: pressing against something that does not move, at least this fast (m/s), for longer than this (s). */
 const STRAIN_SPEED = 0.2;
 const STRAIN_DELAY = 1;
@@ -396,6 +398,11 @@ export class World {
   bumps = 0;
   /** The last shock was the rear of the robot (reversing into the obstacle). */
   bumpedBackward = false;
+  /**
+   * Blocks that landed or hit a solid since the page last took them (A9), with their speed (m/s).
+   * Presentation only, like `bumps`: the page plays them and empties the list.
+   */
+  readonly blockKnocks: { readonly block: Entity; readonly speed: number; readonly landed: boolean }[] = [];
   /** What the last shock met (A9: its knock sounds like its material), undefined for none found. */
   bumpedEntity: Entity | undefined;
   /** Share of its way the last tick of travel covered (0 when standing). */
@@ -3013,6 +3020,8 @@ export class World {
       this.commitOutputs(this.blocks.signals(), true);
       this.changes++;
     }
+    // A9: the knocks of this tick, kept until the page takes them (a few at most: one per block).
+    if (this.blocks.knocks.length && this.blockKnocks.length < MAX_KNOCKS) this.blockKnocks.push(...this.blocks.knocks.slice(0, MAX_KNOCKS - this.blockKnocks.length));
     const length = Math.hypot(x, z);
     this.moving = false;
     this.pushed = false;

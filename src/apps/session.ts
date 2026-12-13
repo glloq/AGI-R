@@ -62,7 +62,7 @@ import { LoopHearing } from '../audio/loop-hearing';
 import { audioProfileOf } from '../content/audio-profiles';
 import { designProfileOf } from '../content/resources/profile';
 import { rollOf } from '../audio/rolling';
-import { knockSettings } from '../audio/impacts';
+import { KNOCK_FULL_SPEED, KNOCK_QUIET, KNOCK_REACH, knockSettings } from '../audio/impacts';
 import { entityFamily, familySound } from '../content/material-sounds';
 import { prepareEyesBoot } from './robot-eyes-boot';
 import { adaptiveResolution, comicMode, reducedAnimations, soundEnabled } from './layout';
@@ -385,6 +385,7 @@ export function startSession(
   let bumpsSeen = world.bumps;
   /** A9: shocks already knocked, the robot's place when the climb was last measured, and the climb (−1 down … 1 up). */
   let knocksSeen = world.bumps;
+  let blockKnocksHeard = 0;
   const rollFrom: [number, number, number] = [world.player[0], world.player[1], world.player[2]];
   let climb = 0;
   /** B3 played (or passed over) once the room is ready to play. */
@@ -1387,6 +1388,23 @@ export function startSession(
       const family = entityFamily(world.bumpedEntity);
       const own = familySound(world.room, family, 'impact');
       if (running && (own ? sounds.play(own, performance.now(), 0.9) : sounds.play('thud', performance.now(), 1, knockSettings(family, 0.9)))) expose('knock', `${world.bumps}:${family}${own ? `:${own}` : ''}`);
+    }
+    // A9: crates that landed or hit a wall knock with their own material, where they are.
+    if (world.blockKnocks.length) {
+      for (const { block, speed } of world.blockKnocks) {
+        if (!running || options.editable || options.autopilot) break;
+        const family = entityFamily(block);
+        const own = familySound(world.room, family, 'impact');
+        const strength = Math.min(1, speed / KNOCK_FULL_SPEED);
+        const source = block.soundReach === undefined ? { ...block, soundReach: KNOCK_REACH } : block;
+        const { gain, muffled } = soundPath(source, world.player, audioBarriers, openForAudio, world.position(block));
+        const loud = gain * strength;
+        if (loud > KNOCK_QUIET && (own ? sounds.play(own, performance.now(), loud, undefined, muffled, { source: block.id }) : sounds.play('thud', performance.now(), 1, knockSettings(family, loud), muffled, { source: block.id }))) {
+          blockKnocksHeard++;
+          expose('blockKnock', `${blockKnocksHeard}:${block.id}:${family}`);
+        }
+      }
+      world.blockKnocks.length = 0;
     }
     if ((loopSources.length || belts.length) && time - loopsAt > 200) {
       loopsAt = time;

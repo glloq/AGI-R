@@ -1008,12 +1008,12 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     addPoint('Point sonore (bruit de fond)', 'continuous', 'Un point invisible qui souffle ou ronronne sans arrêt (ventilation, machine, eau, vent, bourdon), entendu dans sa portée', true),
     addPoint('Haut-parleur d’ambiance', 'ambience', 'Un son de décor joué une fois : au démarrage, à l’entrée d’une zone ou sur commande'),
     glyphButton('Point d’écoute', 'robot', () => setPlacement(true, undefined, false, true)));
-  map.append(canvas, triggerArea, zones, reachPreview, speakerZone, listenerPin, origins, pins, speakerPreview, reachReadout, speakerReadout, groundLegend, corner.element);
+  map.append(canvas, triggerArea, zones, reachPreview, speakerZone, listenerPin, origins, pins, speakerPreview, reachReadout, speakerReadout, el('div', { className: 'ground-layer' }, showGround, groundLegend), corner.element);
   // Centre: one row above the plan (types of points on the left, tools on the right), then the plan.
   dock.replaceChildren(
     el('div', { className: 'sound-bar' }, kindBar,
       el('div', { className: 'sound-plan-actions', role: 'group', ariaLabel: 'Outils du plan sonore' },
-        moveSpeaker, editSource, setReach, showZones, showGround, openDoors, setListener, clearListener)),
+        moveSpeaker, editSource, setReach, showZones, openDoors, setListener, clearListener)),
     placement, map, recipe, coverage);
   // Left panel of the Lab: the sources shown, the library and the points to add, one tab each.
   const tabs = [

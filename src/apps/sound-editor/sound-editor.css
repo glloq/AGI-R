@@ -359,7 +359,9 @@
 .material-use select { min-width: 0; }
 
 /* « Bruit au sol » (A9): the legend of the families drawn on the plan. */
-.ground-legend { position: absolute; top: 8px; left: 8px; display: flex; flex-wrap: wrap; gap: 4px; max-width: 60%; pointer-events: none; }
+.ground-layer { position: absolute; top: 8px; left: 8px; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; max-width: 70%; z-index: 2; }
+.ground-layer .sound-bar-button { background: #101418cc; }
+.ground-legend { display: flex; flex-wrap: wrap; gap: 4px; pointer-events: none; }
 .ground-legend[hidden] { display: none; }
 .ground-chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border-radius: 9px; background: #101418cc; color: #e8edf0; font-size: 11px; }
 .ground-chip::before { content: ''; width: 9px; height: 9px; border-radius: 2px; background: var(--family); }

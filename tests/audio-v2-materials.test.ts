@@ -75,3 +75,32 @@ it('A9 : la couche « Bruit au sol » de Complexe montre ses sols et ses objets 
   const families = groundFamilies(room.floorPlan, objects);
   expect(families).toEqual(expect.arrayContaining(['carpet', 'metal', 'concrete']));
 });
+
+it('A9 : une caisse qui tombe d’un quai cogne en se posant, avec sa vitesse ; elle ne cogne qu’une fois', async () => {
+  const { roomSchema: parse } = await import('../src/content/room-migrations');
+  const shell = createClosedRoom('chute', 'Chute', { width: 12, depth: 12, height: 3 });
+  const deck = { id: 'quai', label: 'quai', position: [0, 0.3, -1], size: [2, 0.6, 3], color: '#888888', solid: true };
+  const crate = { id: 'caisse', label: 'caisse', position: [0, 0.8, -2.2], size: [0.4, 0.4, 0.4], color: '#996633', solid: true,
+    mechanism: { type: 'push-block', weight: 5 }, physics: { gravity: true }, surface: { material: 'wood' } };
+  const world = new World(parse.parse({ ...shell, spawn: [0, 0.6, -1], entities: [...shell.entities, deck, crate], links: [] }));
+  const knocks: { id: string; speed: number; landed: boolean }[] = [];
+  for (let tick = 0; tick < 240; tick++) {
+    world.drive(tick < 120 ? 1 : 0, 0, dt);
+    for (const knock of world.blockKnocks) knocks.push({ id: knock.block.id, speed: knock.speed, landed: knock.landed });
+    world.blockKnocks.length = 0;
+  }
+  const landings = knocks.filter(knock => knock.landed);
+  expect(landings).toHaveLength(1);
+  expect(landings[0]!.id).toBe('caisse');
+  expect(landings[0]!.speed).toBeGreaterThan(1.5);
+  expect(entityFamily(world.room.entities.find(entity => entity.id === 'caisse'))).toBe('wood');
+});
+
+it('A9 : dans Complexe, la caisse en métal repose sur la palette de la pièce sombre (à pousser pour l’entendre tomber)', () => {
+  const world = new World(complexeRoom());
+  const crate = world.room.entities.find(entity => entity.id === 'sombre-caisse-metal')!;
+  for (let tick = 0; tick < 30; tick++) world.drive(0, 0, dt);
+  expect(world.position(crate)[1]).toBeCloseTo(0.35, 2);
+  expect(world.blockKnocks).toHaveLength(0);
+  expect(entityFamily(crate)).toBe('metal');
+});

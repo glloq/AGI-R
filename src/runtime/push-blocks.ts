@@ -8,6 +8,8 @@ type Locate = (entity: Entity) => Position;
 import { PUSH_STEP } from './push-limits';
 export { PUSH_SPEED, PUSH_STEP, PUSH_STEP_RANGE } from './push-limits';
 const EPSILON = 1e-8;
+/** Below this speed (m/s) a block landing or stopped against a solid makes no knock (A9). */
+export const KNOCK_SPEED = 0.6;
 /** Gap left between a block pushed up to contact and the solid that stops it (m). */
 const CONTACT = 1e-6;
 /** A pushed block slides over a lip this high (a lift platform at floor level, a threshold). */
@@ -85,6 +87,12 @@ export class PushBlocks {
   readonly twisted = { vx: 0, vz: 0, w: 0 };
 
   /** `surface`: the resolved physical material of a body (undefined: the base floor), from the world. */
+  /**
+   * Knocks of the last `advance` (audio v2, A9): a block that landed, or that a solid stopped while
+   * it glided, and how fast. Presentation only: never saved nor replayed, emptied each tick.
+   */
+  readonly knocks: { readonly block: Entity; readonly speed: number; readonly landed: boolean }[] = [];
+
   constructor(entities: Entity[], private readonly surface: (entity: Entity | undefined) => SurfacePhysics = () => NEUTRAL_SURFACE) {
     this.blocks = entities.filter(entity => entity.mechanism?.type === 'push-block');
     this.plates = entities.filter(entity => entity.mechanism?.type === 'weight-plate');
@@ -466,6 +474,7 @@ export class PushBlocks {
    */
   advance(seconds: number, locate: Locate, free: (at: Position, size: Position) => boolean) {
     let moved = false;
+    this.knocks.length = 0;
     for (const [id, velocity] of this.motion) {
       const block = this.blocks.find(candidate => candidate.id === id)!;
       const dynamic = this.dynamics.get(block)!;
@@ -495,8 +504,14 @@ export class PushBlocks {
           if (cargo.length) this.raise(cargo, drop, locate);
           moved = busy = true;
         }
-        if (!busy || to[1] - half - floor <= 1e-6) velocity[1] = 0;
+        if (!busy || to[1] - half - floor <= 1e-6) {
+          // A9: landing hard enough knocks (presentation only).
+          if (-velocity[1] >= KNOCK_SPEED) this.knocks.push({ block, speed: -velocity[1], landed: true });
+          velocity[1] = 0;
+        }
       } else {
+        // A9: put down by its glide in the same tick it was falling: it landed (presentation only).
+        if (-velocity[1] >= KNOCK_SPEED) this.knocks.push({ block, speed: -velocity[1], landed: true });
         velocity[1] = 0;
         const slope = under && isSlope(under) ? under : undefined;
         let pulled = false;
@@ -549,7 +564,11 @@ export class PushBlocks {
           this.revert();
           done = 0;
         }
-        if (done !== step) velocity[axis] = 0;
+        if (done !== step) {
+          // A9: stopped short by a solid while gliding fast enough: it knocks (presentation only).
+          if (Math.abs(velocity[axis]) >= KNOCK_SPEED) this.knocks.push({ block, speed: Math.abs(velocity[axis]), landed: false });
+          velocity[axis] = 0;
+        }
         if (done !== 0) moved = busy = true;
       }
       if (!busy && velocity[0] === 0 && velocity[1] === 0 && velocity[2] === 0) this.motion.delete(id);

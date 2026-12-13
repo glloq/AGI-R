@@ -17,6 +17,10 @@ const KNOCKS: Readonly<Record<SoundFamily, SynthAsset>> = {
   rubber: [{ seconds: 0.08, cutoff: 300, gain: 0.4 }, { from: 140, to: 100, seconds: 0.08, wave: 'sine', gain: 0.22 }],
 };
 
+/** Speed (m/s) at which a block's knock is at its loudest (A9). */
+export const KNOCK_FULL_SPEED = 3;
+/** How far a block's knock carries when the object sets no reach (m). */
+export const KNOCK_REACH = 10;
 /** Below this strength (0 to 1) a knock is not worth a voice. */
 export const KNOCK_QUIET = 0.15;
 
