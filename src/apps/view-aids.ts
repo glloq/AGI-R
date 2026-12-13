@@ -97,7 +97,7 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
     const was = shift.on;
     shift.key = key;
     shift.drag = drag;
-    if (shift.on !== was) draw();
+    if (shift.on !== was) drawCamera();
   };
   // Ctrl alone does the same (q. 760, Firefox); a shortcut (Ctrl+Z…) puts the button back at once.
   const swapKey = (event: KeyboardEvent) => event.key === 'Shift' || event.key === 'Control';
@@ -111,6 +111,12 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
     if (event.button === 2 && (event.shiftKey || event.ctrlKey) && event.target instanceof HTMLCanvasElement) setShift(shift.key, true);
   }, { capture: true });
   window.addEventListener('pointerup', event => { if (event.button === 2) setShift((event.shiftKey || event.ctrlKey) && shift.key, false); }, { capture: true });
+
+  /** Only the camera button: Maj and Ctrl redraw it alone, nothing else of the bar. */
+  function drawCamera() {
+    camera.setAttribute('aria-pressed', String((viewAids().camera === 'free') !== shift.on));
+    camera.toggleAttribute('data-shift', shift.on);
+  }
 
   function draw() {
     const room = editor.document;
@@ -142,8 +148,7 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
       : floor ? `Seul « ${storeys[floor.storey]!.label} » est montré. Cliquer pour ${floor.storey + 1 < storeys.length ? `« ${storeys[floor.storey + 1]!.label} »` : 'tout montrer'}`
         : `Montrer un seul étage pour y travailler (les autres sont cachés dans l’éditeur) : cliquer pour « ${storeys[0]!.label} », encore pour le suivant`;
     // Maj held (or a right drag begun with it): the button shows the mode the drag takes.
-    camera.setAttribute('aria-pressed', String((aids.camera === 'free') !== shift.on));
-    camera.toggleAttribute('data-shift', shift.on);
+    drawCamera();
     camera.title = aids.camera === 'free'
       ? 'Caméra libre, comme dans Meshs : clic molette tourne autour du pivot, clic droit (ou Maj) glisse la vue dans le plan de l’écran, en hauteur aussi ; Maj ou Ctrl + clic droit : hauteur bloquée. Cliquer pour revenir à la caméra au sol'
       : 'Caméra au sol : clic molette tourne autour du pivot, clic droit (ou Maj) glisse la vue sur le sol ; Maj ou Ctrl + clic droit : en hauteur aussi. Cliquer pour la caméra libre de Meshs (glisser aussi en hauteur)';
