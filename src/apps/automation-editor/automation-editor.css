@@ -7,9 +7,15 @@
 .studio-shell[data-automate] .studio-body { grid-template-rows: var(--auto-view, 300px) auto; row-gap: 6px; align-items: stretch; }
 .studio-shell[data-automate] .studio-body > [data-panel="left"] { grid-row: 1 / span 2; max-height: none; height: var(--auto-all, auto); box-sizing: border-box; }
 .studio-shell[data-automate] .studio-body > [data-splitter="left"] { grid-row: 1 / span 2; }
-.studio-shell[data-automate] .studio-body > [data-panel="right"] { max-height: none; height: var(--auto-view, 300px); box-sizing: border-box; }
+/* Three columns (NL-4, q. 580): the settings keep the right over the whole height, like the list on
+   the left, and the dock stays under the view; « Élargir » gives the dock the width under the settings. */
+.studio-shell[data-automate] .studio-body > [data-splitter="right"] { grid-row: 1 / span 2; }
+.studio-shell[data-automate][data-auto-wide] .studio-body > [data-splitter="right"] { grid-row: 1; }
+.studio-shell[data-automate][data-auto-wide] .studio-body > [data-panel="right"] { grid-row: 1; height: var(--auto-view, 300px); }
+.studio-shell[data-automate] .studio-body > [data-panel="right"] { grid-row: 1 / span 2; max-height: none; height: var(--auto-all, auto); box-sizing: border-box; }
 .studio-shell[data-automate] .studio-center .stage { height: var(--auto-view, 300px); }
-.studio-body > .auto-dock { grid-column: 3 / span 3; grid-row: 2; height: var(--auto-dock, 320px); margin-left: 6px; }
+.studio-body > .auto-dock { grid-column: 3; grid-row: 2; height: var(--auto-dock, 320px); }
+.studio-shell[data-auto-wide] .studio-body > .auto-dock { grid-column: 3 / span 3; }
 /* A low view: the editor's tools lie in a row under its top bar instead of a column down its side. */
 .studio-shell[data-automate] .editor-tools { flex-direction: row; top: 40px; }
 .studio-shell[data-automate] .editor-tools .editor-keep { margin: 0 0 0 1px; height: 30px; }
@@ -272,7 +278,7 @@
 .rx-side-head [data-rx-models-toggle] { margin-left: auto; }
 .rx-primary { border-color: #3e7c6c; background: #2f5d52; color: #fff; font-weight: 600; }
 .rx-primary:hover:not(:disabled) { background: #387064; }
-.rx-tabs { display: flex; border-bottom: 1px solid var(--line); }
+.rx-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); border-bottom: 1px solid var(--line); }
 .rx-tabs button { flex: 1 1 0; padding: 4px 6px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); }
 .rx-tabs button[aria-selected="true"] { border-bottom-color: var(--accent); color: #fff; font-weight: 600; }
 .rx-tabs b { display: inline-block; min-width: 1.4em; margin-left: 3px; padding: 0 4px; border-radius: 9px; background: #22323d; font-size: .7rem; font-weight: 600; }
