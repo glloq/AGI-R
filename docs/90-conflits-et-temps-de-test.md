@@ -53,6 +53,13 @@ pas encore le lot de l'autre fil. La suite complète ne tournait qu'après la fu
   est fini ; fusionner quand elle est verte. Si `main` a reçu une autre fusion qui touche les mêmes
   parties depuis, fusionner `main` dans la branche et attendre la nouvelle suite.
 
+### CF-2b — `main` n'attend plus la suite de la fusion précédente
+
+Mesuré juste après la fusion de CF-1 : la CI de `main` était en file unique sans annulation ; la
+fusion suivante attendait la fin de la suite complète en cours (≈ 30 min) avant même son build, et
+une troisième fusion annulait celle en attente. Désormais une nouvelle fusion annule la suite en cours
+sur `main` : le `main` le plus récent est construit, publié en ~5 min et testé.
+
 ## 3. Pistes suivantes (non faites, à valider)
 
 - **CF-3 Complexe en morceaux** : `complexe.ts` (47 fusions touchées) découpée en un fichier par pièce ou
