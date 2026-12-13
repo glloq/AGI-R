@@ -3,7 +3,7 @@ import { ZIA_INTENTS, ZIA_MOODS, ziaIntents, ziaMoods, type ZiaMood } from '../.
 import { COMMON_KEYWORDS, matchKeyword, ZIA_FALLBACK, ZIA_KEYWORD_LIMITS, type ZiaKeyword, type ZiaKeywords } from '../../content/zia-keywords';
 import { uniqueId } from '../../content/terminal-nodes';
 import { button, choice, field, h, input } from './dom';
-import { omit, type ExchangesHost } from './exchanges';
+import { AFFECTION_CHOICES, omit, type ExchangesHost } from './exchanges';
 
 /**
  * « Mots-clés » of the atelier ZIA (lot ZA-3, greg's answer 486): what she answers to the words the
@@ -44,6 +44,10 @@ export function renderKeywords(host: ExchangesHost, panel: HTMLElement, settings
       const rest = omit(entry, 'mood');
       setEntry(index, value ? { ...rest, mood: value as ZiaMood } : rest);
     }, 'Humeur', `${key}.mood`);
+    const affection = choice(AFFECTION_CHOICES, String(entry.affection ?? 0), value => {
+      const rest = omit(entry, 'affection');
+      setEntry(index, Number(value) ? { ...rest, affection: Number(value) } : rest);
+    }, 'Affection de ZIA', `${key}.affection`);
     const send = input(entry.send ?? '', value => {
       const rest = omit(entry, 'send');
       const clean = value.trim();
@@ -62,7 +66,7 @@ export function renderKeywords(host: ExchangesHost, panel: HTMLElement, settings
     };
     const card = h('li', { className: 'zia-keyword' },
       h('div', { className: 'zia-keyword-words' }, h('b', { textContent: 'Le joueur écrit' }), words),
-      h('div', { className: 'zia-keyword-answer' }, h('b', { textContent: 'ZIA' }), kind, answer, mood),
+      h('div', { className: 'zia-keyword-answer' }, h('b', { textContent: 'ZIA' }), kind, answer, mood, affection),
       h('div', { className: 'zia-keyword-send' }, h('small', { textContent: 'puis envoie' }), send),
       h('span', { className: 'zia-step-tools' }, button('↑', () => move(-1), 'Avant (le premier qui convient répond)'), button('↓', () => move(1), 'Après'),
         button('✕', () => save({ ...current, entries: current.entries.filter((_, at) => at !== index) }, 'Mot-clé retiré.'), 'Retirer')));

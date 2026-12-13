@@ -1,7 +1,7 @@
 import type { Entity, FloorPlan } from '../content/room';
 import type { Step } from '../content/reactions';
 import { inRoom } from '../content/room-rects';
-import { ZIA_ANSWER_NETWORK, ZIA_LIMITS, ZIA_NETWORK_DEFAULT, type ZiaMood, type ZiaNetwork, type ZiaReply } from '../content/zia';
+import { affectionTone, clampAffection, ZIA_AFFECTION_START, ZIA_ANSWER_NETWORK, ZIA_LIMITS, ZIA_NETWORK_DEFAULT, type ZiaMood, type ZiaNetwork, type ZiaReply } from '../content/zia';
 import { ziaSays } from '../content/zia-lines';
 import { matchKeyword, ZIA_FALLBACK, ZIA_KEYWORD_LIMITS, type ZiaKeywords } from '../content/zia-keywords';
 
@@ -46,6 +46,8 @@ export interface ZiaPost {
 export interface ZiaState {
   seq: number;
   mood: ZiaMood;
+  /** ZA-4: her affection for R-01 (absent: `ZIA_AFFECTION_START`). */
+  affection?: number | undefined;
   override?: ZiaNetwork | undefined;
   posts: ZiaPost[];
   pending: Omit<ZiaPost, 'via' | 'at' | 'speaker'>[];
@@ -120,7 +122,9 @@ export class Zia {
   /** « ZIA écrit »: a message (or only a mood) arrives where R-01 stands. Returns whether anything shows. */
   post(step: ZiaStep, time: number, robot: Vec3, asked?: string) {
     const seq = this.state.seq + 1;
-    const said = !step.text && step.say ? ziaSays(step.say, step.mood ?? this.state.mood, seq, this.replies, step.direction) : undefined;
+    if (step.affection) this.setAffection(this.affection + step.affection);
+    // Her lines take the tone of her affection when the message names no mood (ZA-4).
+    const said = !step.text && step.say ? ziaSays(step.say, step.mood ?? affectionTone(this.affection, this.state.mood), seq, this.replies, step.direction) : undefined;
     const mood = step.mood ?? said?.mood;
     if (mood) this.state.mood = mood;
     const words = step.text ?? said?.text;
@@ -153,6 +157,17 @@ export class Zia {
     return true;
   }
 
+  /** Her affection for R-01, 0 to 100 (ZA-4). */
+  get affection() {
+    return this.state.affection ?? ZIA_AFFECTION_START;
+  }
+
+  setAffection(value: number) {
+    const next = clampAffection(value);
+    if (next === ZIA_AFFECTION_START) delete this.state.affection;
+    else this.state.affection = next;
+  }
+
   /** The logic sets her network everywhere, or gives each room its own back. */
   setNetwork(value: ZiaNetwork | 'rooms') {
     if (value === 'rooms') delete this.state.override;
@@ -183,7 +198,7 @@ export class Zia {
     if (!text || this.network(robot) < ZIA_ANSWER_NETWORK) return undefined;
     const entry = matchKeyword(keywords?.entries ?? [], text);
     const step: ZiaStep = entry
-      ? { do: 'zia', ...(entry.text ? { text: entry.text } : { say: entry.say! }), ...(entry.mood ? { mood: entry.mood } : {}) }
+      ? { do: 'zia', ...(entry.text ? { text: entry.text } : { say: entry.say! }), ...(entry.mood ? { mood: entry.mood } : {}), ...(entry.affection ? { affection: entry.affection } : {}) }
       : { do: 'zia', text: keywords?.fallback ?? ZIA_FALLBACK };
     this.post(step, time, robot, text);
     return entry?.send ?? '';
@@ -191,7 +206,7 @@ export class Zia {
 
   snapshot(): ZiaState | undefined {
     const state = this.state;
-    if (!state.seq && state.mood === 'neutral' && state.override === undefined && !state.pending.length) return undefined;
+    if (!state.seq && state.mood === 'neutral' && state.override === undefined && !state.pending.length && state.affection === undefined) return undefined;
     return { ...state, posts: state.posts.map(post => ({ ...post })), pending: state.pending.map(item => ({ ...item })) };
   }
 

@@ -96,3 +96,40 @@ describe('mots-clés de ZIA (lot ZA-3)', () => {
     expect(worldSnapshotSchema.safeParse(JSON.parse(JSON.stringify(snapshot))).success).toBe(true);
   });
 });
+
+describe('humeurs et affection de ZIA (lot ZA-4)', () => {
+  it('les messages et les mots-clés changent son affection (bornée), la logique la lit, elle est sauvée', async () => {
+    const { World } = await import('../src/runtime/world');
+    const { worldSnapshotSchema } = await import('../src/runtime/world-snapshot');
+    const world = new World(complexeRoom());
+    expect(world.zia.affection).toBe(50);
+    world.zia.setNetwork(3);
+    world.apply({ type: 'zia-type', text: 'tu es adorable' });
+    expect(world.zia.affection).toBe(60);
+    world.apply({ type: 'zia-type', text: 'merci' });
+    world.apply({ type: 'zia-type', text: 'merci' });
+    expect(world.zia.affection).toBe(70);
+    for (let t = 0; t < 90; t++) world.step(0, 0, 1 / 30);
+    expect(world.zia.state.posts.some(post => post.text?.includes('Je t’aime bien'))).toBe(true);
+    const saved = JSON.parse(JSON.stringify(world.snapshot()));
+    expect(worldSnapshotSchema.safeParse(saved).success).toBe(true);
+    const again = World.restore(complexeRoom(), saved)!;
+    expect(again.zia.affection).toBe(70);
+    world.zia.setAffection(500);
+    expect(world.zia.affection).toBe(100);
+  });
+
+  it('son affection change le ton de ses répliques types, revient de la partie précédente, se lit en mots', async () => {
+    const { World } = await import('../src/runtime/world');
+    const { freshHistory } = await import('../src/content/player-history');
+    const { affectionTone } = await import('../src/content/zia');
+    const { termText } = await import('../src/content/reaction-words');
+    expect(affectionTone(10, 'neutral')).toBe('sulky');
+    expect(affectionTone(90, 'neutral')).toBe('happy');
+    expect(affectionTone(50, 'curious')).toBe('curious');
+    const world = new World(complexeRoom());
+    world.useHistory({ ...freshHistory(), plays: 2, affection: 20 });
+    expect(world.zia.affection).toBe(20);
+    expect(termText(complexeRoom(), { ziaAffection: 'at-least', value: 70 })).toContain('affection de ZIA');
+  });
+});

@@ -294,10 +294,10 @@ export function complexeRoom(): Room {
       { id: 'zia-oui', label: 'ZIA : réponse oui', group: 'ZIA', when: [{ on: 'message', message: 'zia-oui' }],
         do: [{ do: 'add-memory', memory: 'zia-oui-dits', value: 1 },
           { do: 'if', if: { mode: 'all', terms: [{ memory: 'zia-oui-dits', compare: 'at-least', value: 2 }] },
-            then: [{ do: 'zia', text: 'Encore oui ! Tu me dis toujours oui, toi.', mood: 'happy' }],
-            else: [{ do: 'zia', text: 'Super ! Tiens, un souvenir de mes années de service.', mood: 'proud', image: 'robot-poster' }] }] },
+            then: [{ do: 'zia', text: 'Encore oui ! Tu me dis toujours oui, toi.', mood: 'happy', affection: 10 }],
+            else: [{ do: 'zia', text: 'Super ! Tiens, un souvenir de mes années de service.', mood: 'proud', image: 'robot-poster', affection: 10 }] }] },
       { id: 'zia-non', label: 'ZIA : réponse non', group: 'ZIA', when: [{ on: 'message', message: 'zia-non' }],
-        do: [{ do: 'zia', text: 'Non ? Tu viens pourtant de me répondre…', mood: 'mischief' }, { do: 'wait', seconds: 3 }, { do: 'zia', say: 'big-z' }] },
+        do: [{ do: 'zia', text: 'Non ? Tu viens pourtant de me répondre…', mood: 'mischief', affection: -5 }, { do: 'wait', seconds: 3 }, { do: 'zia', say: 'big-z' }] },
       // Z-10: her medium network in the hall, then a direction (the way up, by the tank's stairwell).
       { id: 'zia-accueil', label: 'ZIA : l’accueil capte moyennement', group: 'ZIA', once: true, when: [{ on: 'activated', entity: 'bouton-rouge' }],
         do: [{ do: 'wait', seconds: 2 }, { do: 'zia', text: 'Dans l’accueil, mon réseau est moyen : mes mots y arrivent lettre par lettre. Regarde les barres en haut à droite.', mood: 'curious' },
@@ -324,6 +324,10 @@ export function complexeRoom(): Room {
       { id: 'zia-grande-chute', label: 'ZIA : chute de plus de 2 m', group: 'ZIA', once: true, when: [{ on: 'every', seconds: 2 }],
         if: { mode: 'all', terms: [{ stat: 'high-drops', compare: 'at-least', value: 1 }] },
         do: [{ do: 'zia', text: 'Plus de deux mètres de chute ! Tes amortisseurs ont tenu ?', mood: 'concerned' }] },
+      // ZA-4: her affection for R-01 (kept between plays) changes what she says.
+      { id: 'zia-affection', label: 'ZIA : elle s’attache', group: 'ZIA', once: true, when: [{ on: 'every', seconds: 2 }],
+        if: { mode: 'all', terms: [{ ziaAffection: 'at-least', value: 70 }] },
+        do: [{ do: 'zia', text: 'Tu sais quoi, R-01 ? Je t’aime bien, toi.', mood: 'happy' }] },
       { id: 'zia-pas-peur', label: 'ZIA : pas peur', group: 'ZIA', when: [{ on: 'message', message: 'zia-pas-peur' }], do: [{ do: 'zia', say: 'chat', mood: 'mischief' }] },
     ],
     objectives: {
