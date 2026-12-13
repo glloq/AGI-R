@@ -323,3 +323,25 @@ test('tapis roulant : prolongé tout droit puis en virage depuis sa fiche', asyn
   await frameSelection(page);
   if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/tapis-virage.png` });
 });
+
+// Lot PF-5 (réponses 705, 729) : le trajet d'une plateforme mobile s'ouvre dans « Animer », ses points y sont modifiables.
+test('plateforme mobile : « Ouvrir dans Animer » montre son trajet, réglable là aussi', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.getByRole('button', { name: 'Plateformes', exact: true }).click();
+  await left.locator('[data-equipment-side] [data-equipment-model="form:platform"]').click();
+  const sheet = page.locator('[data-form-settings="platform"]');
+  await sheet.locator('[data-platform-move="cycle"]').click();
+  const id = (await page.locator('canvas[data-robot-model]').getAttribute('data-edit-selection'))!;
+  await sheet.locator(`[data-platform-animate="${id}"]`).click();
+  const routes = page.locator('[data-anim-routes]');
+  await expect(routes).toBeVisible({ timeout: 20_000 });
+  const editor = routes.locator(`[data-anim-route-editor="${id}"]`);
+  await expect(editor).toBeVisible();
+  await expect(editor).toHaveAttribute('data-platform-movement', 'cycle');
+  // Changed in « Animer »: a signal-less mode, « R-01 dessus ».
+  await editor.locator('[data-platform-move="auto"]').click();
+  await expect(routes.locator(`[data-anim-route-editor="${id}"]`)).toHaveAttribute('data-platform-movement', 'auto');
+});

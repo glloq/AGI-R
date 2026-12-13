@@ -1859,7 +1859,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         flush();
         const current = editor.document;
         if (current) editor.commit(change(current), select ?? entity.id);
-      });
+      }, actions.animate ? clip => actions.animate!(clip) : undefined);
       const top = [planElement, form].filter(node => node !== undefined);
       if (actions.planSlot) actions.planSlot.replaceChildren(...top);
       else body.append(...top);

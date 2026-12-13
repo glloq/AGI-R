@@ -1,6 +1,6 @@
 import { ROUTE_POINTS, type Entity, type Room } from '../content/room';
 import { ruleSources } from '../content/wiring-rules';
-import { routeLeg } from '../content/route-clips';
+import { routeClipId, routeLeg } from '../content/route-clips';
 import { withFormChange } from '../content/forms';
 import { platformChoice, PLATFORM_EDGES, PLATFORM_KINDS, PLATFORM_MOUNTS, PLATFORM_STYLES, PLATFORM_TINTS, railable, type PlatformMount } from '../geometry/platform';
 import { againstWall, nearestWall, withCeilingRods } from '../content/platform-anchors';
@@ -71,7 +71,7 @@ const cm = (metres: number) => metres >= 1 ? `${Math.round(metres * 100) / 100} 
  * do), its form, style and edges in pictures. Every change rebuilds the shape and its collision
  * boxes; the jump aid follows.
  */
-export function platformSection(entity: Entity, update: Update, room?: Room, edit?: RoomEdit): HTMLElement {
+export function platformSection(entity: Entity, update: Update, room?: Room, edit?: RoomEdit, animate?: (clip: string) => void): HTMLElement {
   const form = entity.form!;
   const p = form.params;
   const choice = platformChoice(p);
@@ -87,11 +87,11 @@ export function platformSection(entity: Entity, update: Update, room?: Room, edi
     if (!live && edit && room && rampsOf(room, entity.id).length) {
       let after: Room | undefined;
       edit(current => (after = withLinkedRamps({ ...current, entities: current.entities.map(item => item.id === entity.id ? (next = make(item)) : item) }, entity.id)), entity.id);
-      if (next) section.replaceWith(platformSection(next, update, after ?? room, edit));
+      if (next) section.replaceWith(platformSection(next, update, after ?? room, edit, animate));
       return;
     }
     update(entity.id, item => (next = make(item)), live);
-    if (!live && next) section.replaceWith(platformSection(next, update, room, edit));
+    if (!live && next) section.replaceWith(platformSection(next, update, room, edit, animate));
   };
   // Hung from the ceiling, the rods follow the deck's height (lot PF-1).
   const refit = (item: Entity) => room && platformChoice(item.form!.params).mount === 'ceiling' ? withCeilingRods(room, item) : item;
@@ -177,10 +177,10 @@ export function platformSection(entity: Entity, update: Update, room?: Room, edi
   section.append(el('p', { className: 'hint' }, choice.edge === 'rail'
     ? `La rambarde (${human ? '1 m' : '50 cm'}) arrête R-01 ; l’avant reste ouvert pour monter.`
     : 'Collisions : le plateau (et ses marches ou ses pieds), sans les détails du style.'));
-  const redraw = (next: Entity) => section.replaceWith(platformSection(next, update, room, edit));
+  const redraw = (next: Entity) => section.replaceWith(platformSection(next, update, room, edit, animate));
   const ramps = platformRampsGroup(entity, room, edit);
   if (ramps) section.append(ramps);
-  section.append(movementSection(entity, update, room, redraw), trapSection(entity, update, room, redraw), springSection(entity, update, redraw));
+  section.append(movementSection(entity, update, room, redraw, animate), trapSection(entity, update, room, redraw), springSection(entity, update, redraw));
   return section;
 }
 
@@ -209,7 +209,7 @@ const metres = (value: number) => `${String(Math.round(value * 100) / 100).repla
  * itself, on a signal, or when R-01 stands on it. The points are offsets from its place, drawn in
  * blue in the view; the engine plays them as a clip (`route-clips.ts`) that carries R-01.
  */
-function movementSection(entity: Entity, update: Update, room: Room | undefined, redraw: (next: Entity) => void): HTMLElement {
+export function movementSection(entity: Entity, update: Update, room: Room | undefined, redraw: (next: Entity) => void, animate?: (clip: string) => void): HTMLElement {
   const route = entity.route;
   const box = el('div', { className: 'platform-movement' });
   box.dataset.platformMovement = route?.mode ?? 'none';
@@ -247,6 +247,14 @@ function movementSection(entity: Entity, update: Update, room: Room | undefined,
   row.dataset.platform = 'move';
   box.append(el('h4', {}, 'Mouvement'), row);
   if (!route) return box;
+  // Lot PF-5 (answers 705, 729): the same route in « Animer », its points editable there too.
+  if (animate) {
+    const open = el('button', { type: 'button', className: 'platform-choice platform-animate' }, 'Ouvrir dans Animer');
+    open.dataset.platformAnimate = entity.id;
+    open.title = 'Voir et régler ce trajet dans l’atelier « Animer », avec les autres animations du niveau';
+    open.onclick = () => animate(routeClipId(entity.id));
+    box.append(open);
+  }
 
   if (route.mode === 'signal') {
     const select = el('select', {}, ...sources.map(source => {
