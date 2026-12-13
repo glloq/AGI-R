@@ -81,3 +81,5 @@ Séquence, Tuyaux, Tir, Rythme, Détecteur, Esquive, Raquettes, Serpent, Briques
   grille comme avant), aux couleurs de la fenêtre.
 - **Pause** (MJ-5) : P met un jeu d'arcade en pause (et quitter le plateau aussi) ; un clic ou P reprend.
 - **Records des grilles** : moins de coups pour une grille donnée, affiché pendant la partie.
+- **Plus facile** (MJ-6) : après deux échecs de suite, un jeu d'arcade propose « Plus facile » (un
+  niveau de moins tant que la fenêtre est ouverte) ; l'auteur peut l'interdire (`grid.strict`).

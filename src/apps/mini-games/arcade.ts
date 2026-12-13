@@ -56,7 +56,9 @@ export function run<S extends ArcadeState>(game: ArcadeGame<S>, state: S, input:
 export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S>): MountMiniGame {
   return (context: MiniGameContext) => {
     const about = MINI_GAMES[id], rules = MINI_GAME_RULES[id];
-    const level = Math.min(3, Math.max(0, context.settings.size - 3));
+    // MJ-6: two losses in a row offer « Plus facile » (one level down, while the window is open).
+    let level = Math.min(3, Math.max(0, context.settings.size - 3));
+    let losses = 0;
     const canvas = stageCanvas(game.width, game.height, id);
     canvas.setAttribute('aria-label', `Mini-jeu « ${about.label} » : ${rules.rule.toLowerCase()}. ${rules.hint}`);
     const g = canvas.getContext('2d');
@@ -70,11 +72,11 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
     let pointer: { x: number; y: number } | undefined;
     let frame = 0, last = 0;
     // MJ-4: the time of the game, for the record of this game and level in this browser.
-    const recordKey = `${id}:${level}:${tune.lives ?? ''}:${tune.goal ?? ''}`;
+    const recordKey = () => `${id}:${level}:${tune.lives ?? ''}:${tune.goal ?? ''}`;
     let played = 0, newRecord = false;
     // MJ-5: P (or leaving the board) pauses a game being played; a click or P again goes on.
     let pausedGame = false;
-    const record = () => { const best = recordOf(recordKey); return best === undefined ? '' : ` · Record : ${secondsWords(best)}`; };
+    const record = () => { const best = recordOf(recordKey()); return best === undefined ? '' : ` · Record : ${secondsWords(best)}`; };
 
     const show = () => {
       canvas.dataset.miniPhase = state.phase;
@@ -118,8 +120,12 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
         first = false;
       }
       played += seconds;
-      if ((state.phase as Phase) === 'won') newRecord = keepRecord(recordKey, Math.round(played * 10) / 10);
+      if ((state.phase as Phase) === 'won') newRecord = keepRecord(recordKey(), Math.round(played * 10) / 10);
       if ((state.phase as Phase) === 'won' && !won) { won = true; context.win(); }
+      if ((state.phase as Phase) === 'lost') {
+        losses++;
+        if (losses >= 2 && level > 0 && !context.settings.strict) context.easier?.(() => { level--; losses = 0; context.easier?.(undefined); state = fresh(); show(); });
+      }
       show();
       if (state.phase === 'play') frame = requestAnimationFrame(tick);
     };

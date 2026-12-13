@@ -125,3 +125,21 @@ test('MJ-5 : P met en pause un jeu d’arcade, un clic le reprend', async ({ pag
   await expect(board).toHaveAttribute('data-mini-paused', 'false');
   await expect(board).not.toHaveAttribute('data-mini-status', status!);
 });
+
+test('MJ-6 : deux échecs proposent « Plus facile », qui baisse le niveau', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  // Cibles, one miss allowed: lost within seconds without a click on a target.
+  const { window } = await openWindow(page, { game: 'target', size: 5, seed: 7, lives: 1 });
+  const board = window.locator('canvas[data-mini-game="target"]');
+  const easier = window.locator('[data-mini-easier]');
+  for (let round = 0; round < 2; round++) {
+    await expect(easier).toBeHidden();
+    // A click far in a corner starts the game (and would miss a target).
+    await board.click({ position: { x: 2, y: 2 } });
+    await expect(board).toHaveAttribute('data-mini-phase', 'lost', { timeout: 15_000 });
+  }
+  await expect(easier).toBeVisible();
+  await easier.click();
+  await expect(easier).toBeHidden();
+  await expect(board).toHaveAttribute('data-mini-phase', 'ready');
+});

@@ -100,6 +100,9 @@ export function openMiniGameWindow(options: MiniGameWindowOptions): MiniGameWind
   const others = button('Autres jeux');
   others.dataset.miniMenu = '';
   others.hidden = !settings.choice;
+  const easier = button('Plus facile');
+  easier.dataset.miniEasier = '';
+  easier.hidden = true;
   const restart = button('Recommencer');
   restart.dataset.gridRestart = '';
   const close = button('Fermer');
@@ -109,8 +112,8 @@ export function openMiniGameWindow(options: MiniGameWindowOptions): MiniGameWind
     const note = document.createElement('span');
     note.className = 'mg-trial';
     note.textContent = 'Essai : gagner ne change rien au niveau.';
-    footer.append(status, note, others, restart, close);
-  } else footer.append(status, others, restart, close);
+    footer.append(status, note, others, easier, restart, close);
+  } else footer.append(status, others, easier, restart, close);
   dialog.append(header, stage, footer);
 
   let solved = options.solved;
@@ -138,6 +141,7 @@ export function openMiniGameWindow(options: MiniGameWindowOptions): MiniGameWind
   const play = (chosen: MiniGameId) => void GAMES[chosen]().then(({ mount }) => {
     if (done) return;
     game?.dispose();
+    easier.hidden = true;
     others.disabled = false;
     restart.hidden = false;
     game = mount({
@@ -153,12 +157,17 @@ export function openMiniGameWindow(options: MiniGameWindowOptions): MiniGameWind
         return solved;
       },
       status: text => { status.textContent = text; },
+      easier: action => {
+        easier.hidden = !action;
+        easier.onclick = action ? () => { action(); game?.focus(); } : null;
+      },
     });
     stage.replaceChildren(game.element);
     game.focus();
   });
   const menu = () => {
     game?.dispose();
+    easier.hidden = true;
     game = undefined;
     others.disabled = true;
     restart.hidden = true;

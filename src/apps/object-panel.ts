@@ -625,7 +625,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       const next = { ...grid, ...patch };
       if (next.reset !== true) delete (next as { reset?: true }).reset;
       if (next.live !== true) delete (next as { live?: true }).live;
-      for (const key of ['lives', 'goal', 'choice'] as const) if (next[key] === undefined) delete next[key];
+      for (const key of ['lives', 'goal', 'choice', 'strict'] as const) if (next[key] === undefined) delete next[key];
       if (next.window) {
         const window = Object.fromEntries(Object.entries(next.window).filter(([, value]) => value !== undefined));
         if (Object.keys(window).length) next.window = window; else delete (next as { window?: unknown }).window;
@@ -661,6 +661,9 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     reset.onchange = () => setGrid({ reset: reset.checked ? true : undefined });
     // MJ-3 (greg answers 563, 566): the world waits during the game unless kept running; lives and
     // score to reach, when the game has them (empty = the level's).
+    const strict = el('input', { type: 'checkbox', checked: grid.strict !== true });
+    strict.dataset.gridStrict = '';
+    strict.onchange = () => setGrid({ strict: strict.checked ? undefined : true });
     const live = el('input', { type: 'checkbox', checked: grid.live === true });
     live.dataset.gridLive = '';
     live.onchange = () => setGrid({ live: live.checked ? true : undefined });
@@ -718,6 +721,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       el('label', { className: 'settings-check' }, reset, 'Repartir de zéro à chaque ouverture'),
       ...tuned('lives', about.lives, 9), ...tuned('goal', about.goal, 99),
       el('label', { className: 'settings-check' }, live, 'Le monde continue pendant la partie (batterie, ZIA, mécanismes)'),
+      ...(about.kind === 'arcade' ? [el('label', { className: 'settings-check' }, strict, 'Proposer « Plus facile » après deux échecs')] : []),
       choices,
       el('h4', {}, 'Fenêtre du jeu'),
       field('Type', choice(WINDOW_FRAMES, WINDOW_FRAME_WORDS, look.frame, 'frame')),
