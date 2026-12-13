@@ -79,3 +79,5 @@ Séquence, Tuyaux, Tir, Rythme, Détecteur, Esquive, Raquettes, Serpent, Briques
   (`agi-r.mini-records`), affiché au départ (« Record : 42,0 s ») et à la victoire.
 - **Aperçu dans la fiche** : chaque jeu montre son plateau un instant après le départ (les jeux de
   grille comme avant), aux couleurs de la fenêtre.
+- **Pause** (MJ-5) : P met un jeu d'arcade en pause (et quitter le plateau aussi) ; un clic ou P reprend.
+- **Records des grilles** : moins de coups pour une grille donnée, affiché pendant la partie.

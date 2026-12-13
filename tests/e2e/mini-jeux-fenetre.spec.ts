@@ -109,3 +109,19 @@ test('MJ-3 : une borne multi-jeux propose ses jeux, « Autres jeux » y revient'
   await window.locator('[data-mini-choice="detector"]').click();
   await expect(window.locator('canvas[data-mini-game="detector"]')).toBeVisible();
 });
+
+test('MJ-5 : P met en pause un jeu d’arcade, un clic le reprend', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const { window } = await openWindow(page, { game: 'dodge', size: 3, seed: 7 });
+  const board = window.locator('canvas[data-mini-game="dodge"]');
+  await board.click();
+  await expect(board).toHaveAttribute('data-mini-phase', 'play');
+  await page.keyboard.press('p');
+  await expect(board).toHaveAttribute('data-mini-paused', 'true');
+  const status = await board.getAttribute('data-mini-status');
+  await page.waitForTimeout(1200);
+  expect(await board.getAttribute('data-mini-status')).toBe(status);
+  await board.click();
+  await expect(board).toHaveAttribute('data-mini-paused', 'false');
+  await expect(board).not.toHaveAttribute('data-mini-status', status!);
+});
