@@ -26,7 +26,8 @@ test('vue 3D : plafonds, murs de dos, pièce seule, caméra libre et éclairage 
   expect(hidden).toBeGreaterThanOrEqual(3);
   await ceilings.click();
   await expect(ceilings).toHaveAttribute('aria-pressed', 'false');
-  await expect(canvas).toHaveAttribute('data-edit-hidden', '0');
+  // What stays hidden: the backstage blocks, here the sound point of ZIA's ventilation (SO-U6).
+  await expect(canvas).toHaveAttribute('data-edit-hidden', '1');
 
   // Near walls: on by default; off, nothing is cut away.
   const cutaway = aids.getByRole('button', { name: 'Couper les murs devant la caméra' });
@@ -50,7 +51,7 @@ test('vue 3D : plafonds, murs de dos, pièce seule, caméra libre et éclairage 
   await expect(page.locator('[data-edit-message]')).not.toContainText('« Salle rouge »');
   await room.click();
   await expect(room).toHaveAttribute('aria-pressed', 'false');
-  await expect(canvas).toHaveAttribute('data-edit-hidden', '0');
+  await expect(canvas).toHaveAttribute('data-edit-hidden', '1');
 
   // Free camera (as in Meshs): a right drag up moves the focus in height too; kept after a reload.
   const camera = aids.getByRole('button', { name: 'Caméra libre' });
