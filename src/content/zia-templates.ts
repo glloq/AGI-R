@@ -135,10 +135,10 @@ export const ZIA_TEMPLATES: readonly ZiaTemplate[] = [
     summary: 'ZIA demande si elle est utile ; « non » la vexe, et un bouton « Pardon » la fait sourire à nouveau.',
     make: room => {
       const made = place(room, 'Bouderie', [{ on: 'level-starts' }], [{ do: 'wait', seconds: 40 }]);
-      let next = addQuestion(made.room, made.id, [1], 'Je te suis utile, au moins ?', [{ label: 'Oui', reply: 'Je le savais.', mood: 'proud' }, { label: 'Non', reply: 'Très bien. Je boude.', mood: 'sulky' }]);
+      let next = addQuestion(made.room, made.id, [1], 'Je te suis utile, au moins ?', [{ label: 'Oui', reply: 'Je le savais.', mood: 'proud', affection: 10 }, { label: 'Non', reply: 'Très bien. Je boude.', mood: 'sulky', affection: -10 }]);
       const ask = next.reactions!.find(item => item.id === made.id)!.do[1] as Extract<Step, { do: 'zia' }>;
       const no = next.reactions!.find(item => item.when.some(trigger => trigger.on === 'message' && trigger.message === ask.choices![1]!.send))!;
-      next = addQuestion(next, no.id, [1], '…', [{ label: 'Pardon', reply: 'Bon. Je te pardonne. Cette fois.', mood: 'happy' }]);
+      next = addQuestion(next, no.id, [1], '…', [{ label: 'Pardon', reply: 'Bon. Je te pardonne. Cette fois.', mood: 'happy', affection: 5 }]);
       return { room: next, id: made.id };
     },
   },

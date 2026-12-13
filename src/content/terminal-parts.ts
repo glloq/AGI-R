@@ -174,6 +174,7 @@ export const termKinds: readonly PartKind[] = [
   // Z-11 (greg 2026-12-12): the player's earlier plays of this level.
   term('played', 'Le joueur : ses parties', 'Joueur', [choose('played', 'Compteur', historyTermCounters.map(counter => [counter, historyTermWords[counter]] as const)), choose('compare', 'Comparaison', compareChoices), number('value', 'Nombre', 0, 1e6, 1, { integer: true })]),
   term('last-ending', 'Le joueur : fin de la partie précédente', 'Joueur', [choose('lastEnding', 'Fin', historyEndings.map(ending => [ending, historyEndingWords[ending]] as const)), bool('is', 'Elle a fini ainsi', ['oui', 'non'])]),
+  term('zia-affection', 'Affection de ZIA', 'ZIA', [choose('ziaAffection', 'Comparaison', compareChoices), number('value', 'Valeur (0 à 100)', 0, 100, 1)]),
   term('stat', 'Statistique de la partie', 'Joueur', [choose('stat', 'Statistique', statIds.map(stat => [stat, PLAY_STATS[stat].label] as const)), choose('compare', 'Comparaison', compareChoices), number('value', 'Nombre', 0, 1e6, 1)]),
 ];
 

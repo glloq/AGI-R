@@ -810,6 +810,7 @@ export class World {
       },
       // Z-10: « ZIA répond » in a dialogue shares her mood with her messages.
       ziaMood: () => this.zia.state.mood,
+      ziaAffection: () => this.zia.affection,
       history: () => this.history,
       stat: (id: StatId) => this.stats.value(id),
       setZiaMood: mood => { this.zia.state.mood = mood; this.changes++; },
@@ -852,6 +853,7 @@ export class World {
       zia: (step: Extract<Step, { do: 'zia' }>) => { this.zia.post(step, this.time, this.player); this.changes++; },
       ziaNetwork: (value: ZiaNetwork | 'rooms') => { this.zia.setNetwork(value); this.changes++; },
       ziaMood: () => this.zia.state.mood,
+      ziaAffection: () => this.zia.affection,
       history: () => this.history,
       stat: (id: StatId) => this.stats.value(id),
       say: (text: string, seconds: number, style?: 'title' | 'note') => {
@@ -1004,6 +1006,8 @@ export class World {
     const live = () => ({ falls: this.falls, disconnections: this.disconnections });
     this.history = { history, get live() { return live(); } };
     if (history.mood) this.zia.state.mood = history.mood;
+    // ZA-4: her affection comes back from the player's earlier plays.
+    if (history.affection !== undefined) this.zia.setAffection(history.affection);
     this.stats.add('tries', history.plays);
     if (Object.keys(history.kept).length) this.reactions?.restoreKept(history.kept);
     this.changes++;

@@ -34,6 +34,8 @@ export function omit<T extends object, K extends keyof T>(item: T, ...keys: K[])
   for (const key of keys) delete copy[key];
   return copy as Omit<T, K>;
 }
+/** How much a message changes her affection (ZA-4): the steps offered. */
+export const AFFECTION_CHOICES = [['-20', '♥ −20'], ['-10', '♥ −10'], ['-5', '♥ −5'], ['0', '♥ inchangée'], ['5', '♥ +5'], ['10', '♥ +10'], ['20', '♥ +20']] as const;
 const MOOD_CHOICES = [['', 'humeur inchangée'], ...ziaMoods.map(mood => [mood, ZIA_MOODS[mood].label] as const)] as const;
 
 /** The list of exchanges (left column). */
@@ -158,6 +160,11 @@ export function renderExchange(host: ExchangesHost, panel: HTMLElement, settings
       set(value ? { ...rest, mood: value as ZiaMood } : rest);
     }, 'Humeur de ZIA', `mood.${key}`);
     mood.dataset.ziaMood = key;
+    const affection = choice(AFFECTION_CHOICES, String(step.affection ?? 0), value => {
+      const rest = omit(step, 'affection');
+      set(Number(value) ? { ...rest, affection: Number(value) } : rest);
+    }, 'Affection de ZIA', `aff.${key}`);
+    affection.dataset.ziaAffection = key;
     const body: Node[] = [];
     if (step.text !== undefined) {
       const text = h('textarea', { value: step.text, rows: 2, maxLength: 200 });
@@ -199,14 +206,14 @@ export function renderExchange(host: ExchangesHost, panel: HTMLElement, settings
         'Un bouton de plus pour le joueur, et ce que ZIA répond', { ziaAddAnswer: key }));
     }
     return h('div', { className: 'zia-bubble', dataset: { mood: step.mood ?? 'neutral' } },
-      h('div', { className: 'zia-bubble-head' }, h('b', { textContent: 'ZIA' }), kind, mood), ...body, answers);
+      h('div', { className: 'zia-bubble-head' }, h('b', { textContent: 'ZIA' }), kind, mood, affection), ...body, answers);
   };
   drawSteps(reaction.do, [], thread);
   const end = reaction.do.length;
   const addBar = h('div', { className: 'zia-add-bar' },
     button('+ ZIA dit', () => setSteps(insertStep(reaction.do, [end], { do: 'zia', text: '…' }), 'ZIA dit une phrase de plus.'), 'Une bulle de plus', { ziaAddLine: '' }),
     button('+ Question oui / non', () => putRoom(current => addQuestion(current, reaction.id, [end], 'Tu es d’accord ?', [
-      { label: 'Oui', reply: 'Parfait !', mood: 'happy' }, { label: 'Non', reply: 'Tant pis…', mood: 'sulky' },
+      { label: 'Oui', reply: 'Parfait !', mood: 'happy', affection: 5 }, { label: 'Non', reply: 'Tant pis…', mood: 'sulky', affection: -5 },
     ]), 'Question ajoutée : deux boutons, et la réponse de ZIA à chacun (dans la liste à gauche).'), 'ZIA pose une question ; le joueur répond par un bouton', { ziaAddQuestion: '' }),
     button('+ Réplique type', () => setSteps(insertStep(reaction.do, [end], { do: 'zia', say: 'bravo' }), 'Réplique type ajoutée : une phrase tirée au hasard selon son humeur.'), 'Oui, non, bravo, boude, direction… dits selon son humeur', { ziaAddSay: '' }),
     button('+ Pause', () => setSteps(insertStep(reaction.do, [end], { do: 'wait', seconds: 2 })), 'Attendre avant la suite', { ziaAddPause: '' }),

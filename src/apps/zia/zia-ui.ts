@@ -215,10 +215,10 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
   function renderPhone() {
     const posts = zia.state.posts.filter(post => post.via === 'network');
     const last = posts.at(-1);
-    const key = `${network}|${mood()}|${posts.length}|${last?.seq ?? 0}|${posts.map(post => post.answered ?? '').join(',')}|${last ? typed(last, ziaText(last)).length : 0}|${paintArtwork ? 1 : 0}`;
+    const key = `${network}|${mood()}|${zia.affection}|${posts.length}|${last?.seq ?? 0}|${posts.map(post => post.answered ?? '').join(',')}|${last ? typed(last, ziaText(last)).length : 0}|${paintArtwork ? 1 : 0}`;
     if (key === phoneShown) return false;
     phoneShown = key;
-    phoneMood.textContent = `${ZIA_MOODS[mood()].label} · réseau ${network >= 0 ? ZIA_NETWORK_WORDS[network as ZiaNetwork] : '?'}`;
+    phoneMood.textContent = `${ZIA_MOODS[mood()].label} · ♥ ${zia.affection} · réseau ${network >= 0 ? ZIA_NETWORK_WORDS[network as ZiaNetwork] : '?'}`;
     phoneBars.innerHTML = bars(network);
     const canAnswer = network >= ZIA_ANSWER_NETWORK;
     list.replaceChildren(...posts.flatMap(post => {

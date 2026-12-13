@@ -135,7 +135,7 @@ export function newExchange<R extends Pick<Room, 'reactions' | 'entities'>>(room
  * ZIA asks a question at `path` (the step there and after move down): her words and one button per
  * answer, each answer a message that starts a new follow-up exchange where she replies.
  */
-export function addQuestion<R extends Pick<Room, 'reactions' | 'entities'>>(room: R, exchange: string, path: StepPath, question: string, answers: readonly { label: string; reply: string; mood?: ZiaMood }[]): R {
+export function addQuestion<R extends Pick<Room, 'reactions' | 'entities'>>(room: R, exchange: string, path: StepPath, question: string, answers: readonly { label: string; reply: string; mood?: ZiaMood; affection?: number }[]): R {
   const parent = room.reactions?.find(item => item.id === exchange);
   if (!parent) throw new Error('Échange introuvable.');
   let next: R = room;
@@ -146,7 +146,7 @@ export function addQuestion<R extends Pick<Room, 'reactions' | 'entities'>>(room
     choices.push({ label: answer.label, send: message });
     next = withReaction(next, {
       id: message, label: `${parent.label} : ${answer.label}`, group: parent.group ?? ZIA_GROUP,
-      when: [{ on: 'message', message }], do: [{ do: 'zia', text: answer.reply, ...(answer.mood ? { mood: answer.mood } : {}) }], rerun: 'ignore',
+      when: [{ on: 'message', message }], do: [{ do: 'zia', text: answer.reply, ...(answer.mood ? { mood: answer.mood } : {}), ...(answer.affection ? { affection: answer.affection } : {}) }], rerun: 'ignore',
     });
   }
   const ask: ZiaStep = { do: 'zia', text: question, choices };

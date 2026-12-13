@@ -141,3 +141,17 @@ test('mots-clés de ZIA (ZA-3) : les courants en un clic, une phrase essayée', 
   await dock.locator('[data-zia-keyword-try]').fill('rien à voir');
   await expect(dock.locator('[data-zia-keyword-result]')).toContainText('aucun mot-clé');
 });
+
+test('humeurs et affection (ZA-4) : ses visages, une bulle qui fait monter l’affection, le résumé la montre', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openTestRoom(page, fixtureRoom('salles/bureaux'), { start: 'sandbox' });
+  await page.locator('[data-edit-mode]').click();
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'ZIA' }).click();
+  const dock = page.locator('[data-term-dock]');
+  await dock.locator('[data-zia-add-exchange]').click();
+  await dock.locator('[data-zia-affection="0"]').selectOption('10');
+  await dock.locator('[data-term-tab="moods"]').click();
+  await expect(dock.locator('[data-zia-mood-card]')).toHaveCount(9);
+  await expect(dock.locator('[data-zia-affection-summary]')).toContainText('♥ +10');
+});

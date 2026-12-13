@@ -18,6 +18,8 @@ const keywordSchema = z.strictObject({
   text: z.optional(z.string().check(z.minLength(1), z.maxLength(200))),
   say: z.optional(z.string().check(z.regex(/^[a-z][a-z0-9-]{0,39}$/))),
   mood: z.optional(z.enum(Object.keys(ZIA_MOODS) as [ZiaMood, ...ZiaMood[]])),
+  /** ZA-4: how much it changes her affection. */
+  affection: z.optional(z.int().check(z.gte(-100), z.lte(100))),
   /** The message it sends to the logic, if any. */
   send: z.optional(message),
 }).check(z.refine(entry => entry.text !== undefined || entry.say !== undefined, 'Une réponse de ZIA est nécessaire.'));
@@ -53,11 +55,11 @@ export function matchKeyword(entries: readonly ZiaKeyword[], typed: string): Zia
 /** Common entries, added in one click by the atelier (the author rewrites them freely). */
 export const COMMON_KEYWORDS: readonly ZiaKeyword[] = [
   { id: 'salut', words: ['salut', 'bonjour', 'coucou', 'hello', 'hey'], say: 'hello', mood: 'happy' },
-  { id: 'merci', words: ['merci', 'thanks', 'super', 'genial'], text: 'Avec plaisir, R-01.', mood: 'proud' },
+  { id: 'merci', words: ['merci', 'thanks', 'super', 'genial'], text: 'Avec plaisir, R-01.', mood: 'proud', affection: 5 },
   { id: 'aide', words: ['aide', 'indice', 'help', 'bloque', 'comment'], say: 'hint', mood: 'curious' },
   { id: 'qui', words: ['qui es tu', 't es qui', 'zia', 'ton nom'], text: 'Je suis ZIA. Je vis dans le vieux terminal à disquettes.', mood: 'proud' },
-  { id: 'insulte', words: ['nulle', 'idiote', 'stupide', 'tais toi'], say: 'angry', mood: 'angry' },
-  { id: 'gentil', words: ['je t aime', 'adorable', 'gentille', 'bravo zia'], text: 'Oh… merci. Ne le dis à personne.', mood: 'happy' },
+  { id: 'insulte', words: ['nulle', 'idiote', 'stupide', 'tais toi'], say: 'angry', mood: 'angry', affection: -10 },
+  { id: 'gentil', words: ['je t aime', 'adorable', 'gentille', 'bravo zia'], text: 'Oh… merci. Ne le dis à personne.', mood: 'happy', affection: 10 },
   { id: 'oui', words: ['oui', 'ok', 'd accord', 'yes'], say: 'yes' },
   { id: 'non', words: ['non', 'jamais', 'no'], say: 'no' },
 ];
