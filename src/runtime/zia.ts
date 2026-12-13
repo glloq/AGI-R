@@ -3,7 +3,8 @@ import type { Step } from '../content/reactions';
 import { inRoom } from '../content/room-rects';
 import { affectionTone, clampAffection, ZIA_AFFECTION_START, ZIA_ANSWER_NETWORK, ZIA_LIMITS, ZIA_NETWORK_DEFAULT, type ZiaMood, type ZiaNetwork, type ZiaReply } from '../content/zia';
 import { ziaSays } from '../content/zia-lines';
-import { matchKeyword, ZIA_FALLBACK, ZIA_KEYWORD_LIMITS, type ZiaKeywords } from '../content/zia-keywords';
+import { answerTyped, remember, ZIA_KEYWORD_LIMITS, type ZiaKeywords } from '../content/zia-keywords';
+import type { TermReader } from '../content/reactions';
 
 type Vec3 = readonly [number, number, number];
 type ZiaStep = Extract<Step, { do: 'zia' }>;
@@ -48,6 +49,10 @@ export interface ZiaState {
   mood: ZiaMood;
   /** ZA-4: her affection for R-01 (absent: `ZIA_AFFECTION_START`). */
   affection?: number | undefined;
+  /** ZA-6: how often each keyword answered and each family was heard (`#id`). */
+  heard?: Record<string, number> | undefined;
+  /** ZA-7: the keyword that answered last (for her follow-ups). */
+  lastKeyword?: string | undefined;
   override?: ZiaNetwork | undefined;
   posts: ZiaPost[];
   pending: Omit<ZiaPost, 'via' | 'at' | 'speaker'>[];
@@ -193,20 +198,29 @@ export class Zia {
    * She answers the first keyword entry the text holds, else her fallback. Returns the message the
    * entry sends to the logic ('' when none), or undefined when refused.
    */
-  type(typed: string, time: number, robot: Vec3, keywords: ZiaKeywords | undefined) {
+  type(typed: string, time: number, robot: Vec3, keywords: ZiaKeywords | undefined, reader?: TermReader) {
     const text = typed.trim().slice(0, ZIA_KEYWORD_LIMITS.typed);
     if (!text || this.network(robot) < ZIA_ANSWER_NETWORK) return undefined;
-    const entry = matchKeyword(keywords?.entries ?? [], text);
-    const step: ZiaStep = entry
-      ? { do: 'zia', ...(entry.text ? { text: entry.text } : { say: entry.say! }), ...(entry.mood ? { mood: entry.mood } : {}), ...(entry.affection ? { affection: entry.affection } : {}) }
-      : { do: 'zia', text: keywords?.fallback ?? ZIA_FALLBACK };
+    const memory = { heard: this.state.heard ?? {}, seq: this.state.seq, last: this.state.lastKeyword };
+    const reading: TermReader | undefined = reader && { ...reader, ziaMood: () => this.state.mood, ziaAffection: () => this.affection };
+    const answer = answerTyped(keywords, text, memory, reading);
+    const next = remember(memory, answer);
+    if (Object.keys(next.heard).length) this.state.heard = next.heard;
+    if (answer.entry) this.state.lastKeyword = answer.entry.id;
+    else delete this.state.lastKeyword;
+    const step: ZiaStep = { do: 'zia', ...(answer.text !== undefined ? { text: answer.text } : { say: answer.say! }), ...(answer.mood ? { mood: answer.mood } : {}), ...(answer.affection ? { affection: answer.affection } : {}) };
     this.post(step, time, robot, text);
-    return entry?.send ?? '';
+    return answer.send ?? '';
+  }
+
+  /** ZA-6: how often a keyword answered (or a family was heard, `#id`). */
+  heard(id: string) {
+    return this.state.heard?.[id] ?? 0;
   }
 
   snapshot(): ZiaState | undefined {
     const state = this.state;
-    if (!state.seq && state.mood === 'neutral' && state.override === undefined && !state.pending.length && state.affection === undefined) return undefined;
+    if (!state.seq && state.mood === 'neutral' && state.override === undefined && !state.pending.length && state.affection === undefined && state.heard === undefined && state.lastKeyword === undefined) return undefined;
     return { ...state, posts: state.posts.map(post => ({ ...post })), pending: state.pending.map(item => ({ ...item })) };
   }
 

@@ -24,3 +24,7 @@ greg a validé le design du Neural Boot V77 (mini-monde Canvas 2D : la boule vol
 - Temps jusqu'au premier geste divisé par 2 à 3 sur processeur bridé ; « prêt » inchangé ou meilleur (docs/status/2026-12-12-nb-1.md).
 - Entrer dans une salle demande maintenant le geste du cube (quelques secondes) : choix de greg, à revoir à l'usage.
 - Les tâches synchrones longues (construction de salle, shaders) figent encore le mini-monde 1 à 2,5 s.
+
+## Complément du 2026-12-13 : budget compté à part
+
+Choix de greg (carte de décision) : la cible de 450 ko et la limite de 500 ko du jeu s'appliquent au jeu **sans** son écran de démarrage ; ce qui arrive avant la première image du Neural Boot a sa propre limite de **30 ko** gzip (`BOOT_BUDGET` dans `tools/bundle-budget.mjs`, vérifiée par la CI). Mesure au 2026-12-13 : jeu 429,0 ko, boot 25,3 ko, total téléchargé 454,3 ko. Le moteur du boot est déjà compact (sa CSS et son balisage minifiés ne gagnent rien) ; aucun octet n'est gagné par ce choix, c'est la façon de compter qui change.

@@ -285,9 +285,32 @@
 .zia-keyword-result { color: #cfe3ea; font-size: .9rem; }
 .zia-moods { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
 .zia-mood { display: flex; gap: 10px; align-items: flex-start; padding: 8px; border-radius: 8px; background: #142532; border: 1px solid #263844; }
-.zia-mood canvas { border-radius: 8px; flex: none; }
+.zia-mood canvas { border-radius: 8px; flex: none; width: 64px !important; height: 64px !important; max-width: none; }
 .zia-mood h4 { margin: 0 0 2px; color: #e9f5f8; text-transform: capitalize; }
 .zia-mood p { margin: 2px 0; font-size: .82rem; }
 .zia-mood button, .zia-affection button { border: 0; background: none; color: var(--accent); padding: 0; text-decoration: underline; }
 .zia-affection h4 { margin: 10px 0 2px; }
 .zia-affection ul { margin: 0; padding-left: 1.1rem; }
+/* ZA-6: pseudo-AI keywords (conditions, several answers, families, trial conversation). */
+.zia-keyword-if { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.zia-keyword-if small, .zia-keyword-send small { color: #8aa3b0; }
+.zia-keyword-answer textarea { flex: 1; min-width: 14em; resize: vertical; font: inherit; font-size: .9rem; }
+.zia-family textarea { font: inherit; font-size: .85rem; }
+.zia-keyword-id { margin-left: auto; }
+.zia-num { width: 5em; }
+.zia-families-pick { font-size: .85rem; }
+.zia-families-pick summary { cursor: pointer; color: #8fd0ff; }
+.zia-families-grid { display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 4px 0; }
+.zia-families-grid label { display: inline-flex !important; align-items: center; gap: 4px; width: auto; margin: 0; }
+.zia-families-grid input { width: auto !important; min-width: 0 !important; flex: none !important; margin: 0; }
+.zia-families { margin-top: 12px; display: grid; gap: 4px; }
+.zia-family { padding: 4px 8px; border-radius: 6px; background: #12202b; }
+.zia-family summary { cursor: pointer; }
+.zia-family textarea { width: 100%; box-sizing: border-box; }
+.zia-trial-log { list-style: none; margin: 0 0 6px; padding: 6px; display: grid; gap: 4px; max-height: 40vh; overflow: auto; background: #0f1a22; border-radius: 8px; }
+.zia-trial-log li { padding: 4px 8px; border-radius: 10px; max-width: 85%; font-size: .9rem; }
+.zia-trial-joueur { justify-self: end; background: #2a4a5e; }
+.zia-trial-zia { justify-self: start; background: #1f3340; color: #e6f3f8; }
+.zia-trial-note { justify-self: start; background: none; color: #7f97a3; font-size: .75rem !important; padding: 0 8px !important; }
+.zia-trial-tools { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.zia-trial-state { margin: 0; color: #cfe3ea; font-size: .85rem; }

@@ -84,6 +84,8 @@ export const termSchema = z.union([
   z.strictObject({ stat: z.enum(statIds), compare: z.enum(comparisons), value: num(0, 1e6) }),
   /** ZA-4: her affection for R-01 (0 to 100, 50 at first) compared to a value. */
   z.strictObject({ ziaAffection: z.enum(comparisons), value: num(0, 100) }),
+  /** ZA-6: how many times the player's words called one of her keywords (or a family, `#id`). */
+  z.strictObject({ ziaHeard: z.string().check(z.regex(/^#?[a-z][a-z0-9-]{0,39}$/)), compare: z.enum(comparisons), value: num(0, 999) }),
 ]);
 export type Term = z.infer<typeof termSchema>;
 
@@ -103,6 +105,8 @@ export interface TermReader {
   stat?(id: StatId): number;
   /** ZA-4: her affection for R-01 (absent: 50). */
   ziaAffection?(): number;
+  /** ZA-6: how often a keyword answered (or a family was heard, `#id`); absent: 0. */
+  ziaHeard?(id: string): number;
 }
 
 /**
@@ -114,6 +118,7 @@ export function termHolds(term: Term, read: TermReader): boolean {
   if ('played' in term) return compareValue(term.compare, historyTermValue(read.history?.(), term.played), term.value);
   if ('stat' in term) return compareValue(term.compare, read.stat?.(term.stat) ?? 0, term.value);
   if ('ziaAffection' in term) return compareValue(term.ziaAffection, read.ziaAffection?.() ?? ZIA_AFFECTION_START, term.value);
+  if ('ziaHeard' in term) return compareValue(term.compare, read.ziaHeard?.(term.ziaHeard) ?? 0, term.value);
   if ('lastEnding' in term) return ((read.history?.()?.history.ending ?? 'none') === term.lastEnding) === term.is;
   if ('clip' in term) {
     const status = read.clip(term.clip) ?? 'idle';

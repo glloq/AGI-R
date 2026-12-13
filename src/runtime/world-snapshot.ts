@@ -152,6 +152,8 @@ export const worldSnapshotSchema = z.strictObject({
     seq: z.int().check(z.gte(0)),
     mood: z.enum(ziaMoods),
     affection: z.optional(z.int().check(z.gte(0), z.lte(100))),
+    lastKeyword: z.optional(z.string().check(z.regex(/^[a-z][a-z0-9-]{0,39}$/))),
+    heard: z.optional(z.record(z.string().check(z.regex(/^#?[a-z][a-z0-9-]{0,39}$/)), z.int().check(z.gte(0), z.lte(999)))),
     override: z.optional(z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)])),
     posts: z.array(z.strictObject({ ...ziaMessage, at: positive, via: z.enum(['network', 'speaker']), speaker: z.optional(id), answered: z.optional(z.int().check(z.gte(0), z.lt(ZIA_LIMITS.choices))) })).check(z.maxLength(ZIA_LIMITS.history)),
     pending: z.array(z.strictObject(ziaMessage)).check(z.maxLength(ZIA_LIMITS.pending)),

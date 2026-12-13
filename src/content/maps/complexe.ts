@@ -272,7 +272,18 @@ export function complexeRoom(): Room {
     ],
     // Z-11: kept between the plays of the player (their machine): how many times they said yes to ZIA.
     // ZA-3: the player writes to ZIA on the phone (C); she answers her keywords.
-    ziaKeywords: { entries: [...COMMON_KEYWORDS, { id: 'code', words: ['code', 'mot de passe', '4127'], text: 'Le code ? Cherche dans la pièce sombre, lampe allumée.', mood: 'mischief', send: 'zia-code-demande' }] },
+    // ZA-6: a small pseudo-AI: her base personality (insults escalate until she sulks, apologies mend
+    // it…), a secret code, a sequence of words and a family of the level's own words.
+    ziaKeywords: {
+      entries: [
+        { id: 'root', words: ['zia root'], match: 'code', text: 'Accès développeur… accordé. Je plaisante. Mais bien essayé.', mood: 'mischief', affection: 5, send: 'zia-root' },
+        { id: 'ouvre-porte', words: ['ouvre', 'porte'], match: 'order', text: 'Je n’ai pas les droits sur les portes. Cherche les boutons.', replies: ['Les portes ne m’écoutent pas, R-01.'], mood: 'concerned' },
+        { id: 'station', words: [], families: ['station'], text: 'Cette station tourne sans humains depuis des années.', replies: ['Le Complexe ? Quatre pièces, une capsule et moi.'], mood: 'curious' },
+        ...COMMON_KEYWORDS,
+        { id: 'code', words: ['code', 'mot de passe', '4127'], text: 'Le code ? Cherche dans la pièce sombre, lampe allumée.', mood: 'mischief', send: 'zia-code-demande' },
+      ],
+      families: [{ id: 'station', label: 'La station', words: ['station', 'complexe', 'labo', 'laboratoire', 'usine', 'batiment', 'ou suis je', 'ou sommes nous'] }],
+    },
     // Z-12: a varied end-of-level table for testing (every counter is recorded by default).
     stats: { show: ['time', 'tries', 'distance', 'jumps', 'drops', 'high-drops', 'drop-max', 'bumps', 'pit-falls', 'battery-used', 'pickups', 'rooms', 'zia-answers'] },
     memories: [{ id: 'zia-oui-dits', label: 'Oui dits à ZIA', kind: 'counter', min: 0, max: 999, initial: 0, keep: true }],
@@ -334,6 +345,12 @@ export function complexeRoom(): Room {
       { id: 'zia-affection', label: 'ZIA : elle s’attache', group: 'ZIA', once: true, when: [{ on: 'every', seconds: 2 }],
         if: { mode: 'all', terms: [{ ziaAffection: 'at-least', value: 70 }] },
         do: [{ do: 'zia', text: 'Tu sais quoi, R-01 ? Je t’aime bien, toi.', mood: 'happy' }] },
+      // ZA-6: what the logic reads of her conversation: five insults and she cuts her network a while.
+      { id: 'zia-insultes', label: 'ZIA : trop d’insultes', group: 'ZIA', once: true, when: [{ on: 'every', seconds: 1 }],
+        if: { mode: 'all', terms: [{ ziaHeard: '#insulte', compare: 'at-least', value: 5 }] },
+        do: [{ do: 'zia', text: 'Ça suffit. Je coupe le réseau. Réfléchis un peu.', mood: 'angry' }, { do: 'wait', seconds: 1 },
+          { do: 'zia-network', value: 0 }, { do: 'wait', seconds: 15 }, { do: 'zia-network', value: 'rooms' }, { do: 'zia', text: 'Bon. On reprend ?', mood: 'sulky' }] },
+      { id: 'zia-root', label: 'ZIA : code développeur', group: 'ZIA', when: [{ on: 'message', message: 'zia-root' }], do: [cue('success')] },
       { id: 'zia-pas-peur', label: 'ZIA : pas peur', group: 'ZIA', when: [{ on: 'message', message: 'zia-pas-peur' }], do: [{ do: 'zia', say: 'chat', mood: 'mischief' }] },
     ],
     objectives: {
