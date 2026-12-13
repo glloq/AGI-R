@@ -19,7 +19,7 @@ Date : 2026-12-09. Demande de greg : intégrer la capsule atelier V4 (branche `a
 | Session | `apps/session.ts`, `apps/session-hud.ts` | caméra de face, invite, clic, « Recharge en cours (réserve : N recharges) » |
 | Studio | catalogue « Commandes › Départ et recharge de R-01 » | « Capsule de départ » et « Station de recharge », réglages dans l'inspecteur |
 
-Taille par défaut : la V4 à 75 % (0,86 × 0,68 × 0,90 m) pour R-01 (38 cm, 40 cm de large). Une autre taille étire le modèle.
+Taille par défaut (lot CA-4, greg 2026-12-13 : un tiers plus petite, R-01 y rentre à peine) : 0,57 × 0,48 × 0,60 m, la V4 à 50 % en largeur et en profondeur, 53 % en hauteur. Dedans : 48 cm de large pour les 41 cm des chenilles, 52,5 cm de long pour les 49 cm du tank compact (pince et tête repliée comprises), 33,6 cm sous le capot fermé pour les 32 cm de la tête repliée baissée. Le tank déplié (38 cm) n'y tient pas fermé : il démarre replié et se relève dehors. Une autre taille étire le modèle (les capsules déjà posées gardent la leur, 0,86 × 0,68 × 0,90 avant CA-4).
 
 ## Salle de test
 
@@ -29,7 +29,7 @@ Taille par défaut : la V4 à 75 % (0,86 × 0,68 × 0,90 m) pour R-01 (38 cm, 40
 
 1. La grosse batterie est bien celle de la capsule (réserve, 100 000 par défaut) : gardé.
 2. Batterie de R-01 activée d'elle-même à la pose d'une capsule : fait (`withCapsuleBattery`, au premier ajout d'une capsule dans un niveau sans batterie : capacité 90 depuis HJ-6, réglages par défaut de l’inspecteur du robot ; un auteur qui la retire ensuite la garde retirée).
-3. Taille à 75 % de la V4 : gardée.
+3. Taille à 75 % de la V4 : gardée, puis réduite d'un tiers le 2026-12-13 (CA-4, voir plus haut).
 4. Variante décor : « Caisse de capsule (décor) » (`kit:capsule-crate`, lot de décor 27, 30 triangles comme la variante `decor` de la maquette), dans la même rubrique du catalogue ; elle s'empile comme toute caisse.
 
 5. Sortie en mode « façade seule » : uniquement en vue robot, tête baissée (lot CA-3, [ADR 0150](adr/0150-tete-repliee-du-tank-compact.md)). R-01 y part en tank compact, tête repliée, si le niveau l'autorise, sinon la tête baissée de 30° ; il se redresse une fois dehors.

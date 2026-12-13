@@ -2,7 +2,7 @@ import './robot-settings.css';
 import { capabilityHudState, capabilityHudStateLabels, capabilityKnownAtStart, capabilityIds, capabilityLabels, capabilityStatus, DEFAULT_CAPABILITY_SOURCES, IDLE_DELAY, type CapabilityId, type CapabilitySource, type CapabilityStart } from '../content/level-settings';
 import { capabilityCatalog, robotModeCatalog } from '../content/capability-catalog';
 import { allowedRobotModes, COMPACT_BATTERY_FACTOR, DEFAULT_ROBOT_MODE, robotModeIds, startRobotMode, type RobotModeId } from '../content/robot-modes';
-import { CAPSULE_BATTERY, CAPSULE_REFERENCE, capsuleToWorld, type CapsuleMechanism } from '../content/capsule';
+import { CAPSULE_BATTERY, CAPSULE_REFERENCE, capsuleScale, capsuleToWorld, type CapsuleMechanism } from '../content/capsule';
 import { createPiece } from '../content/pieces';
 import type { Entity, Room } from '../content/room';
 import { capabilityGlyph, ensureCapabilitySprite } from './capability-sprite';
@@ -52,8 +52,9 @@ export function withRobotStart(room: Room, start: RobotStart, capsuleId?: string
   if (start === 'direct') {
     const current = startCapsule(room);
     if (!current) return room;
-    // In front of the exit, a little more than R-01's half length away from the open facade.
-    const [x, , z] = capsuleToWorld(current, [0, 0, CAPSULE_REFERENCE.depth / 2 + 0.55]);
+    // In front of the exit, 41 cm from the open facade (a little more than R-01's half length),
+    // whatever the capsule's size (CA-4: the default one is a third smaller).
+    const [x, , z] = capsuleToWorld(current, [0, 0, CAPSULE_REFERENCE.depth / 2 + 0.41 / capsuleScale(current)[2]]);
     const floor = current.position[1] - current.size[1] / 2;
     return {
       ...room,

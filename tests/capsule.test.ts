@@ -2,8 +2,11 @@ import { expect, test } from 'vitest';
 import fixture from './e2e/fixtures/salles/capsule.json';
 import { buildKitAsset } from '../src/rendering/kit/build';
 import { loadKitAssets } from '../src/rendering/kit/decor-lots';
-import { CAPSULE_BATTERY, withCapsuleBattery, capsuleBodies, capsuleDock, capsuleExitHeading, capsuleFromWorld, capsulePose, capsuleRecharges, capsuleToWorld, capsuleTransfer, insideCapsule, onCapsuleContacts } from '../src/content/capsule';
+import { CAPSULE_BATTERY, CAPSULE_DOCK, CAPSULE_REFERENCE, CAPSULE_SIZE, capsuleScale, withCapsuleBattery, capsuleBodies, capsuleDock, capsuleExitHeading, capsuleFromWorld, capsulePose, capsuleRecharges, capsuleToWorld, capsuleTransfer, insideCapsule, onCapsuleContacts } from '../src/content/capsule';
 import { roomSchema } from '../src/content/room-migrations';
+import { createPiece } from '../src/content/pieces';
+import { robotDimensions } from '../src/runtime/robot';
+import { HEAD } from '../src/runtime/robot-body';
 
 /** The capsule's test room (tests/e2e/fixtures/salles/capsule.json), a fresh copy each time. */
 const capsuleLabRoom = () => roomSchema.parse(structuredClone(fixture));
@@ -276,4 +279,63 @@ test('capsule ouverte en façade, tank déplié interdit : R-01 reste replié (C
   tick(world, 75, 1);
   expect(insideCapsule(entity('capsule-depart'), world.player, 0.25)).toBe(false);
   expect(world.body.mode).toBe('compact');
+});
+
+/** The capsule's test room with both capsules at the default size of a placed piece (CA-4). */
+function smallCapsuleRoom(settings?: Record<string, unknown>) {
+  const room = capsuleLabRoom();
+  for (const item of room.entities) {
+    if (item.mechanism?.type !== 'capsule') continue;
+    const [w, h, d] = CAPSULE_SIZE;
+    item.size = item.yaw ? [d, h, w] : [w, h, d];
+    item.position = [item.position[0], h / 2, item.position[2]];
+  }
+  return roomSchema.parse({ ...room, settings: { ...room.settings, ...settings } });
+}
+
+test('capsule réduite (CA-4) : R-01 replié y rentre à peine, en largeur, en longueur et sous le capot', () => {
+  const room = smallCapsuleRoom();
+  const capsule = room.entities.find(item => item.id === 'capsule-depart')!;
+  expect(createPiece(room, 'capsule').size).toEqual(CAPSULE_SIZE);
+  expect(createPiece(room, 'capsule-station').size).toEqual(CAPSULE_SIZE);
+  const [sx, sy, sz] = capsuleScale(capsule);
+  // Inside the walls (0.48 ref each side of the middle), the back (−0.5) and the facade (0.55).
+  const inside = { width: 0.96 * sx, back: -0.5 * sz, front: 0.55 * sz, height: (CAPSULE_REFERENCE.hinge - CAPSULE_REFERENCE.floor) * sy };
+  const dock = CAPSULE_DOCK[2] * sz;
+  // The compact tank (low-poly model): 40.8 cm wide, 28 cm ahead (head, gripper), 21 cm behind, 32.3 cm high head down.
+  const spare = { side: (inside.width - 0.408) / 2, back: dock - 0.21 - inside.back, front: inside.front - dock - 0.28, top: inside.height - 0.323 };
+  for (const gap of Object.values(spare)) {
+    expect(gap).toBeGreaterThan(0.005);
+    expect(gap).toBeLessThan(0.045);
+  }
+  // The collision body of R-01 (28 cm high folded) too: it fits, the tall tank (38 cm) does not.
+  expect(inside.height).toBeGreaterThan(robotDimensions.height + HEAD.min);
+  expect(inside.height).toBeLessThan(robotDimensions.height);
+});
+
+test('capsule réduite (CA-4) : départ replié, sortie, retour et recharge dans la station', () => {
+  const world = new World(smallCapsuleRoom({ robotModes: { allowed: ['compact', 'tall'], start: 'tall' } }));
+  const room = smallCapsuleRoom();
+  const start = room.entities.find(item => item.id === 'capsule-depart')!;
+  const station = room.entities.find(item => item.id === 'capsule-station')!;
+  world.player.forEach((value, axis) => expect(value).toBeCloseTo(capsuleDock(start)[axis]!, 9));
+  // Too low for the tall tank: R-01 starts folded, and stands up once out.
+  expect(world.body.mode).toBe('compact');
+  world.apply({ type: 'capsule-start' });
+  tick(world, 60);
+  tick(world, 60, 1);
+  expect(insideCapsule(start, world.player)).toBe(false);
+  expect(world.player[1]).toBeCloseTo(0, 6);
+  expect(world.body.mode).toBe('tall');
+  // Back into the (open) station, folded, head first, up its ramp to the contacts.
+  expect(world.apply({ type: 'mode', mode: 'compact' })).toBe(true);
+  const front = capsuleToWorld(station, [0, 0, 1.6]);
+  world.player.splice(0, 3, front[0], 0, front[2]);
+  world.heading = capsuleExitHeading(station) + Math.PI;
+  tick(world, 90, 0.6);
+  tick(world, 30);
+  expect(onCapsuleContacts(station, world.player)).toBe(true);
+  world.body.charge = 5;
+  tick(world, 30);
+  expect(world.charging).toBe('capsule-station');
 });

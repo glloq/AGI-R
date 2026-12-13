@@ -158,8 +158,9 @@ export function complexeRoom(): Room {
     },
     entities: structure => {
       const { entities, add, put } = content(structure);
-      // The start capsule (CA-1, CA-3): open only at the front, its exit towards the hall (east).
-      put('capsule', 'capsule-depart', 'Capsule de départ', [0.62, 4], { mechanism: { type: 'capsule', start: true, opening: 'facade' } }, 1);
+      // The start capsule (CA-1, CA-3, CA-4): open only at the front, its exit towards the hall (east),
+      // its back against the west wall as before it was made a third smaller.
+      put('capsule', 'capsule-depart', 'Capsule de départ', [0.47, 4], { mechanism: { type: 'capsule', start: true, opening: 'facade' } }, 1);
       for (const { button, label, buttonZ } of MANUAL_DOORS) put('kit:wall-switch', button, label, [8.905, buttonZ], { position: [8.905, 0.35, buttonZ] }, 1);
       // Four chairs of one model round a low table (atelier Meshs: « Cet objet seul » or « Tous »).
       // (Clear of the way along the south wall to the duct, z 6,3.)
