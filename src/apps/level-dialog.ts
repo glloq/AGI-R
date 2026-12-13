@@ -10,6 +10,7 @@ import { describeError } from '../content/validation-messages';
 import { bootTransmissions, shuffleBag } from '../loading/transmissions';
 import { levelSequence } from '../loading/boot-screen';
 import { neuralBootControls } from './level-boot-tab';
+import { robotBootControls } from './level-robot-boot-tab';
 import { GHOST_MESSAGE } from '../runtime/world';
 import type { EditLight } from '../rendering/view';
 import type { mountSandboxEditor } from './sandbox-editor';
@@ -505,7 +506,7 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
   function loading(room: Room): Node[] {
     const screen: Loading = room.settings?.loading ?? { mode: 'mix', transmissions: [] };
     const save = (next: Loading) => {
-      const empty = !next.title && !next.transmissions.length && !next.boot;
+      const empty = !next.title && !next.transmissions.length && !next.boot && !next.robot;
       commit(withSettings(editor.document!, { loading: empty ? undefined : next }));
     };
     const title = el('input', { maxLength: 60, value: screen.title ?? '', placeholder: 'TRANSMISSION INTERNE · R-01' });
@@ -562,6 +563,7 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
       el('div', { className: 'level-boot' }, ...neuralBootControls(screen.boot, boot => save({ ...screen, boot }), {
         title: room.title, loading: { title: screen.title, mode: screen.mode, texts: screen.transmissions.map(item => item.text) },
       })),
+      el('div', { className: 'level-boot level-robot-boot' }, ...robotBootControls(screen.robot, robot => save({ ...screen, robot }))),
     ];
   }
 

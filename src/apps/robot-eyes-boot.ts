@@ -1,33 +1,62 @@
-/**
- * Boot of R-01's eyes (lot CX-2, greg 2026-12-12): when a level starts in a capsule open only at
- * the front, the robot view held, the player first sees R-01 wake up: black, a few lines of its
- * start-up, then its eyelids (two black bands) open on the picture with a short flicker.
- * Presentation only: CSS animations over the picture, no frame drawn for it, no input taken
- * (the capsule opens on the first move as before). Removed once done; `data-robot-boot` on the
- * picture says `on` while it plays, `done` after.
- */
-const SECONDS = 2.6;
-const LINES = ['R-01 · AMORÇAGE', 'Capteurs optiques…… OK', 'Liaison hôte…… OK', 'Vision : ouverture'];
+import type { BootReport } from './robot-boot-sequence';
 
-/** Plays the boot over `host` once; returns a function that ends it at once (disposal, skip). */
-export function playEyesBoot(host: HTMLElement, canvas: HTMLElement, reduced = false): () => void {
+/**
+ * Boot of R-01 (lot CX-2, then RB-1 and RB-2, greg 2026-12-13): at the start of every level, seen
+ * through R-01's eyes, the player first watches the robot wake up. This small
+ * part is on the game's start path: it shows the black eyelids and hides the HUD at once (before
+ * the first picture), holds the robot, and loads the sequence itself (`robot-boot-sequence`: its
+ * texts, its CSS, its timeline) apart, on demand. The whole boot lasts under 4 s: the game and the
+ * level finish loading under it, the player cannot move until it ends.
+ * `data-robot-boot` on the picture says `wait` (shown, not started), `on`, then `done`.
+ */
+export interface EyesBoot {
+  /** The robot is held: the simulation does not run. */
+  readonly holding: boolean;
+  /** Plays the sequence (the room is ready to play). Called once. */
+  start(): void;
+  /** Ends it at once (disposal). */
+  end(): void;
+}
+
+/** Shows the closed eyes over `host` now; `start()` plays the boot. */
+export function prepareEyesBoot(host: HTMLElement, canvas: HTMLElement, reduced: () => boolean, report: () => BootReport, ended?: () => void): EyesBoot {
   const layer = document.createElement('div');
   layer.className = 'eyes-boot';
   layer.setAttribute('aria-hidden', 'true');
-  if (reduced) layer.dataset.reduced = '';
-  layer.style.setProperty('--boot', `${reduced ? 0.6 : SECONDS}s`);
-  const text = document.createElement('pre');
-  text.textContent = LINES.join('\n');
-  layer.append(Object.assign(document.createElement('i'), { className: 'eyes-boot-lid' }), Object.assign(document.createElement('i'), { className: 'eyes-boot-lid' }), text);
+  layer.append(Object.assign(document.createElement('i'), { className: 'eyes-boot-lid' }), Object.assign(document.createElement('i'), { className: 'eyes-boot-lid' }));
   host.append(layer);
-  canvas.dataset.robotBoot = 'on';
-  let timer: ReturnType<typeof setTimeout> | undefined = setTimeout(() => end(), (reduced ? 0.6 : SECONDS) * 1000 + 100);
+  host.dataset.robotBooting = '';
+  canvas.dataset.robotBoot = 'wait';
+  const sequence = import('./robot-boot-sequence');
+  let holding = true;
+  let started = false;
+  let stop: (() => void) | undefined;
+  let fallback: ReturnType<typeof setTimeout> | undefined;
   function end() {
-    if (timer === undefined) return;
-    clearTimeout(timer);
-    timer = undefined;
+    if (!holding) return;
+    holding = false;
+    clearTimeout(fallback);
+    stop?.();
     layer.remove();
+    delete host.dataset.robotBooting;
+    for (const element of host.querySelectorAll('[data-boot-shown]')) element.removeAttribute('data-boot-shown');
     canvas.dataset.robotBoot = 'done';
+    ended?.();
   }
-  return end;
+  return {
+    get holding() { return holding; },
+    start() {
+      if (started || !holding) return;
+      started = true;
+      canvas.dataset.robotBoot = 'on';
+      // Without its sequence (a chunk that does not load), the eyes simply open.
+      fallback = setTimeout(end, 4000);
+      sequence.then(module => {
+        if (!holding) return;
+        clearTimeout(fallback);
+        stop = module.playBootSequence({ host, layer, reduced: reduced(), report: report(), done: end });
+      }, () => undefined);
+    },
+    end,
+  };
 }
