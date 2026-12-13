@@ -146,3 +146,6 @@
 .route-edit-panel .tube-points input { padding: 0 2px; font-size: 10.5px; }
 .route-edit-panel .route-actions { grid-template-columns: 1fr 1fr 1fr; }
 .route-edit-panel .route-actions button { font-size: 11px; white-space: normal; line-height: 1.1; padding: 0 2px; }
+/* AC-3: the door picker of « Portes et trappes », one row under the other in the narrow side. */
+[data-door-side] .door-picker { flex-direction: column; align-items: stretch; }
+[data-door-side] .door-picker-row { flex-wrap: wrap; }

@@ -74,6 +74,7 @@ test('outil Portes et trappes : une porte vitrée à deux vantaux posée d’un 
   await left.getByRole('button', { name: 'Portes et trappes', exact: true }).click();
   const side = left.locator('[data-door-side]');
   await expect(side).toBeVisible();
+  if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/outil-portes-avant.png` });
   await side.locator('[data-door-look="glass"]').click();
   await expect(side.locator('[data-door-motion="up"]')).toHaveCount(0);
   await side.locator('[data-door-motion="slide2"]').click();
