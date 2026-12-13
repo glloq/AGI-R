@@ -13,7 +13,8 @@ travaillent sur deux parties n'écrivent jamais le même fichier.
 
 ## Paliers de poids (greg, 2026-12-11)
 
-- **Limite dure : 500 ko** de JavaScript initial gzip, vérifiée par la CI (`tools/bundle-budget.mjs`).
+- **Limite dure : 500 ko** de JavaScript initial gzip, vérifiée par la CI (`tools/bundle-budget.mjs`), **sans le Neural Boot** (greg, 2026-12-13, ADR 0157).
+- **Neural Boot : limite 30 ko** gzip pour ce qui arrive avant sa première image (entrée, moteur du boot, aide de Vite), comptée à part.
 - **Cible : rester autour de 450 ko** : au-dessus, une PR qui ajoute du poids doit d'abord chercher
   ce qui peut passer à la demande.
 - **Écart par PR** : la CI compare le jeu de la branche à la dernière mesure de main ; au-delà de
