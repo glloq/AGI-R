@@ -1,9 +1,14 @@
 name: CI
 on:
-  # One run per push, on any branch: the pull request shows the checks of its last commit (a run
-  # on « pull_request » as well played everything twice, docs/68).
+  # One run per push on a branch without a ready pull request: the light suite (docs/68).
   push:
     # Documentation alone changes nothing the checks look at.
+    paths-ignore: ['docs/**', '**/*.md']
+  # A ready (not draft) pull request plays the full suite on the branch merged with main (GitHub's
+  # merge commit), before it merges: what another branch merged meanwhile breaks shows here, not on
+  # main (docs/90). Its pushes then skip their own run (job « route »): one run per push still.
+  pull_request:
+    types: [opened, reopened, ready_for_review, synchronize]
     paths-ignore: ['docs/**', '**/*.md']
   # Every night (03:00 in Paris in winter), the full suite on main, unless main's last commit
   # already passed it.
@@ -19,12 +24,35 @@ on:
 permissions:
   contents: read
   actions: read
+  pull-requests: read
 # A newer push to the same branch makes the older run pointless (main runs always finish).
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
+  # Whether this run has anything to do: a push to a branch whose pull request is ready is played by
+  # the pull request's run, and a draft pull request by its pushes.
+  route:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.route.outputs.run }}
+    steps:
+      - id: route
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=true
+          if [ "${{ github.event_name }}" = pull_request ] && [ "${{ github.event.pull_request.draft }}" = true ]; then
+            run=false
+            echo "PR brouillon : ses pushs jouent la suite légère."
+          elif [ "${{ github.event_name }}" = push ] && [ "$GITHUB_REF" != refs/heads/main ]; then
+            ready=$(gh api "repos/${{ github.repository }}/pulls?state=open&head=${{ github.repository_owner }}:${GITHUB_REF_NAME}" --jq '[.[] | select(.draft | not)] | length')
+            if [ "$ready" != 0 ]; then run=false; echo "PR prête : la suite complète tourne dans son run (branche fusionnée avec main)."; fi
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
   checks:
+    needs: route
+    if: needs.route.outputs.run == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -38,6 +66,11 @@ jobs:
       - run: npm test
       # Every browser test lands on exactly one of the ten e2e runners of the full suite (tools/e2e-shard.mjs).
       - run: node tools/e2e-shard.mjs --check 10
+      # A branch is built as its preview, published under /AGI-R/apercu/<branche>/ with its own
+      # storage (docs/90, tools/apercus.mjs).
+      - name: Preview settings of the branch
+        if: github.ref != 'refs/heads/main'
+        run: node tools/apercus.mjs env "${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}" >> "$GITHUB_ENV"
       - run: npm run build
       # The game's initial JavaScript stays under greg's limit, and a branch adds at most 1.5 kB over
       # main's last measure without a note in tools/budget-notes/ (docs/80 MD-3, docs/couts/). Main
@@ -70,11 +103,25 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 14
+  # Publishes this build without waiting for the browser tests (docs/90): main at the root of the site,
+  # a branch under apercu/. The site workflow assembles every current build (tools/apercus.mjs site).
+  publish:
+    needs: checks
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "${{ github.repository }}" --ref main
   # Which browser tests run, on how many runners (tools/e2e-plan.mjs, docs/68): the full suite on
   # main, at night and on demand, balanced over 10 runners by measured duration; on another branch,
   # the tests of the parts it changes compared with main, a smoke set, and no test of more than a
   # minute unless the branch changes its file.
   plan:
+    needs: route
+    if: needs.route.outputs.run == 'true'
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
@@ -88,6 +135,7 @@ jobs:
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
+          # Full suite: main, the night, a ready pull request (merged with main), on demand.
           LIGHT: ${{ github.ref != 'refs/heads/main' && github.event_name == 'push' || inputs.suite == 'légère' }}
         run: |
           if [ "${{ github.event_name }}" = schedule ] && [ "$(gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?head_sha=${{ github.sha }}&event=push&status=success" --jq .total_count)" != 0 ]; then

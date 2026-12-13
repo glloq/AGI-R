@@ -93,3 +93,19 @@ test('Noir : la lampe du robot révèle le code au mur de la salle des pompes', 
   await page.clock.runFor(300);
   await expect(page.locator('[data-status]')).toContainText('Code écrit au mur');
 });
+
+test('le Lab joue aussi le démarrage de R-01 quand « Réglages du Lab » le garde coché (q. 613), et plus une fois décoché', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await page.addInitScript(() => { if (!sessionStorage.getItem('rb-set')) { localStorage.setItem('agi-r-lab-robot-boot', 'on'); sessionStorage.setItem('rb-set', '1'); } });
+  await page.goto('./?page=studio&scene=noir');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-boot', /wait|on|done/);
+  await expect(canvas).toHaveAttribute('data-robot-boot', 'done', { timeout: 30_000 });
+  await page.getByRole('button', { name: 'Réglages du Lab' }).click();
+  const box = page.locator('[data-lab-robot-boot]');
+  await expect(box).toBeChecked();
+  await box.uncheck();
+  await page.reload();
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await expect(canvas).not.toHaveAttribute('data-robot-boot', /./);
+});

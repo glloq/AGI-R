@@ -86,8 +86,13 @@ test('Lab : la carte « Raquettes » de Mini-jeux se règle (niveau, fenêtre) e
   await expect(sheet).toBeVisible();
   await sheet.locator('[data-grid-size]').selectOption({ label: 'Expert' });
   await expect(side.locator('[data-equipment-item]').filter({ hasText: 'Raquettes expert' })).toBeVisible();
-  await page.locator('[data-grid-settings] [data-mini-window="frame"]').selectOption({ label: 'Tablette' });
+  // MJ-10: a theme sets the window's type and colours in one click; the rest waits folded.
+  await expect(page.locator('[data-grid-settings] [data-mini-advanced]')).not.toHaveAttribute('open');
+  await page.locator('[data-grid-settings] [data-mini-theme="tablet"]').click();
+  await expect(page.locator('[data-grid-settings] [data-mini-theme="tablet"]')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('[data-grid-settings] [data-mini-window="size"]').selectOption({ label: 'Petite' });
+  await page.locator('[data-grid-settings] [data-mini-advanced] summary').click();
+  await expect(page.locator('[data-grid-settings] [data-mini-window="frame"]')).toHaveValue('tablet');
   await page.locator('[data-grid-settings] [data-mini-trial]').click();
   const window = page.getByRole('dialog', { name: 'Écran du mini-jeu' });
   await expect(window).toHaveClass(/mg-frame-tablet/);
