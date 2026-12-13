@@ -138,3 +138,16 @@ version du navigateur que celle installée) :
 Aucune reprise dans cette passe : `hud-joueur.spec.ts:49` y a réussi du premier coup, ce qui confirme
 une instabilité de temps réel et non un défaut de la branche. `git fetch origin main` à la fin :
 toujours `c992358`.
+
+### Après la fusion de `main` à `686a058` (PR #164, Z-12)
+
+`main` a reçu Z-12 pendant les passes ci-dessus. Fusionné en local dans la branche (`d16d2ce`), sans
+conflit, bien que trois fichiers soient touchés des deux côtés (`src/apps/session.ts`,
+`src/content/maps/complexe.ts`, `src/content/room.ts`). Relancés en entier sur `d16d2ce` :
+`npx tsc --noEmit` et `npx eslint .` sans erreur ; `npm test` : 351 fichiers, 4 106 tests réussis,
+2 sautés ; `npm run game:package` : 4 tests réussis, rien de modifié ; jeu 427 ko gz (cible 450).
+
+Troisième passe de la suite navigateur lancée sur `d16d2ce` (mêmes commandes). **greg a demandé de
+fusionner sans attendre sa fin** (13 décembre, 2 h 36 heure de Paris) : à ce moment, moitié 1/2,
+132 tests réussis sur 238, aucun échec, aucune reprise. La passe continue après la fusion ; son
+résultat final est donné dans le fil du projet, et tout échec sera corrigé sur une nouvelle branche.
