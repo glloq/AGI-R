@@ -1,5 +1,6 @@
 import { capabilityLabels } from './level-settings';
 import { ZIA_MOODS } from './zia';
+import { heardName } from './zia-keywords';
 import { historyEndingWords, historyTermWords } from './player-history';
 import { PLAY_STATS } from './play-stats';
 import { plainNumber } from './mechanism-summary';
@@ -148,6 +149,7 @@ export function termSentence(room: Room, program: Named, term: TerminalTerm): st
   if ('lastEnding' in term) return `la partie précédente ${yes(term.is, 'a fini', 'n’a pas fini')} : ${historyEndingWords[term.lastEnding]}`;
   if ('ziaMood' in term) return `ZIA ${yes(term.is, 'est', 'n’est pas')} ${ZIA_MOODS[term.ziaMood].label}`;
   if ('ziaAffection' in term) return `l’affection de ZIA ${comparisonWords[term.ziaAffection]} ${plainNumber(term.value)}`;
+  if ('ziaHeard' in term) return `ZIA a entendu ${heardName(room.ziaKeywords, term.ziaHeard)} ${comparisonWords[term.compare]} ${plainNumber(term.value)} fois`;
   return `le fil ${named(program.topics, term.topic)} ${yes(term.told, 'a été raconté', 'n’a pas encore été raconté')}`;
 }
 

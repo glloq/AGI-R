@@ -57,6 +57,19 @@ export function renderExchangeList(host: ExchangesHost, list: HTMLElement) {
   }, 'Un nouvel échange de ZIA, qui commence au moment choisi', { ziaAddExchange: '' });
   const items = h('ul', { className: 'zia-exchange-list' });
   items.dataset.ziaExchanges = '';
+  items.setAttribute('aria-label', 'Échanges de ZIA (flèches haut et bas pour passer de l’un à l’autre)');
+  // ZA-5: ↑ ↓ go from one exchange to the next, the focus follows.
+  items.addEventListener('keydown', event => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    const rows = [...items.querySelectorAll<HTMLButtonElement>('[data-zia-exchange]')];
+    const at = rows.indexOf(document.activeElement as HTMLButtonElement);
+    const next = rows[Math.max(0, Math.min(rows.length - 1, at + (event.key === 'ArrowDown' ? 1 : -1)))];
+    if (!next) return;
+    event.preventDefault();
+    event.stopPropagation();
+    host.choose(next.dataset.ziaExchange);
+    list.querySelector<HTMLElement>(`[data-zia-exchange="${CSS.escape(next.dataset.ziaExchange!)}"]`)?.focus();
+  });
   // Each exchange, its follow-ups right under it (indented), in the level's order.
   const children = new Map<string, string[]>();
   for (const item of all) if (item.answerOf) children.set(item.answerOf, [...(children.get(item.answerOf) ?? []), item.reaction.id]);
@@ -124,6 +137,13 @@ export function renderExchange(host: ExchangesHost, panel: HTMLElement, settings
         }, 'Retirer', { ziaRemoveStep: path.join('.') }));
       const item = h('li', { className: `zia-step zia-step-${step.do}` });
       item.dataset.ziaStep = path.join('.');
+      // ZA-5: Alt+↑ / Alt+↓ move the step where the focus is.
+      item.addEventListener('keydown', event => {
+        if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
+        event.preventDefault();
+        event.stopPropagation();
+        setSteps(moveStep(reaction.do, path, event.key === 'ArrowUp' ? -1 : 1), 'Étape déplacée.');
+      });
       if (step.do === 'zia') item.append(bubble(step, path), tools);
       else if (step.do === 'wait') {
         item.append(h('span', { className: 'zia-pause' }, '⏱ pause de ',
