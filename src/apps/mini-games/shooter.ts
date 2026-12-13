@@ -53,6 +53,7 @@ export const shooterGame: ArcadeGame<ShooterState> = {
     for (const item of state.flash) disc(g, item.x, item.y, R * (1.6 - item.t * 2), palette.accent);
   },
   status: state => `Abattus : ${state.hits} / ${state.goal} · Passés : ${state.escaped} / ${state.lives}`,
+  tally: state => ({ score: state.hits, hurt: state.escaped }),
 };
 
 export const mount = arcade('shooter', shooterGame);

@@ -83,3 +83,14 @@ Séquence, Tuyaux, Tir, Rythme, Détecteur, Esquive, Raquettes, Serpent, Briques
 - **Records des grilles** : moins de coups pour une grille donnée, affiché pendant la partie.
 - **Plus facile** (MJ-6) : après deux échecs de suite, un jeu d'arcade propose « Plus facile » (un
   niveau de moins tant que la fenêtre est ouverte) ; l'auteur peut l'interdire (`grid.strict`).
+
+## 6. MJ-7 : sons des mini-jeux
+
+- Quelques notes d'oscillateur, sans fichier à charger (`apps/mini-games/beeps.ts`, chargé avec le
+  premier jeu) : un geste (coup de grille, pas du labyrinthe, molette, rebond de balle), un point, un
+  choc ou une vie perdue, une partie perdue, une partie gagnée.
+- Chaque jeu d'arcade donne ses compteurs (`tally` : points, chocs, gestes) ; la boucle compare avant
+  et après chaque pas. Rien de propre à un jeu dans la boucle.
+- Suivent le réglage « Sons » du joueur (`agi-r-sound`) ; un seul contexte audio pour tous les jeux,
+  créé au premier son (toujours après un clic ou une touche). Hors de `src/audio` : les sons du
+  monde ne changent pas.

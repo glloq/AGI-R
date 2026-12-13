@@ -69,6 +69,7 @@ export const sequenceGame: ArcadeGame<SequenceState> = {
     }
   },
   status: state => `${state.showing ? 'Regarder' : 'À vous'} · Code : ${state.length} / ${state.code.length} · Erreurs : ${state.errors} / ${state.lives}`,
+  tally: state => ({ score: state.length * 100 + state.index, hurt: state.errors }),
 };
 
 export const mount = arcade('sequence', sequenceGame);

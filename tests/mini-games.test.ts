@@ -14,6 +14,7 @@ import { carve, mazeGame, move } from '../src/apps/mini-games/maze';
 import { shooterGame } from '../src/apps/mini-games/shooter';
 import { press, rhythmGame } from '../src/apps/mini-games/rhythm';
 import { detectorGame, open } from '../src/apps/mini-games/detector';
+import { stepBeep } from '../src/apps/mini-games/beeps';
 import { MINI_GAME_IDS, MINI_GAMES, inkOn, sizeWords, windowOf } from '../src/content/mini-games';
 import { arcadePrefabs } from '../src/content/puzzles';
 import { prefabLibrary as prefabs } from '../src/content/prefabs';
@@ -255,5 +256,29 @@ describe('records du joueur (MJ-4)', () => {
     expect(recordOf('paddle:0::')).toBe(30);
     expect(secondsWords(30)).toBe('30,0 s');
     expect(secondsWords(75)).toBe('1 min 15');
+  });
+});
+
+describe('sons des mini-jeux (MJ-7)', () => {
+  it('un point, un choc et un geste donnent chacun leur son ; rien ne change, rien ne sonne', () => {
+    expect(stepBeep({ score: 1, hurt: 0 }, { score: 2, hurt: 0 })).toBe('good');
+    expect(stepBeep({ score: 1, hurt: 0 }, { score: 2, hurt: 1 })).toBe('bad');
+    expect(stepBeep({ score: 0, hurt: 0, moves: 3 }, { score: 0, hurt: 0, moves: 4 })).toBe('move');
+    expect(stepBeep({ score: 0, hurt: 0, moves: 3 }, { score: 0, hurt: 0, moves: 3 })).toBeUndefined();
+  });
+
+  it('les jeux comptent leurs points et leurs chocs', () => {
+    const target = play(targetGame.init(0, 7));
+    const before = targetGame.tally(target);
+    run(targetGame, target, state => input({ taps: state.targets.map(({ x, y }) => ({ x, y })) }), 3);
+    expect(stepBeep(before, targetGame.tally(target))).toBe('good');
+    const lost = play(bricksGame.init(0, 3));
+    const start = bricksGame.tally(lost);
+    run(bricksGame, lost, input({ pointer: { x: 0, y: 0 }, pressed: new Set([' ']) }), 30);
+    expect(bricksGame.tally(lost).hurt).toBeGreaterThan(start.hurt);
+    for (const game of [pairsGame, sequenceGame, dodgeGame, paddleGame, snakeGame, wheelsGame, mazeGame, shooterGame, rhythmGame, detectorGame] as const) {
+      const tally = (game.tally as (state: unknown) => { score: number; hurt: number })(game.init(1, 5));
+      expect(Number.isFinite(tally.score) && Number.isFinite(tally.hurt)).toBe(true);
+    }
   });
 });

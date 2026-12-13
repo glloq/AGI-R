@@ -83,6 +83,7 @@ export const mazeGame: ArcadeGame<MazeState> = {
     disc(g, left + (state.at % state.cols + 0.5) * size, top + (Math.floor(state.at / state.cols) + 0.5) * size, size * 0.32, palette.accent);
   },
   status: state => `Pas : ${state.steps}`,
+  tally: state => ({ score: 0, hurt: 0, moves: state.steps }),
 };
 
 export const mount = arcade('maze', mazeGame);
