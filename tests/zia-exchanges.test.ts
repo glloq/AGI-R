@@ -225,3 +225,23 @@ describe('suites de conversation (lot ZA-7)', () => {
     expect(again.zia.state.lastKeyword).toBeUndefined();
   });
 });
+
+describe('réponses vivantes (lot ZA-8)', () => {
+  it('{fois}, {joueur}, {affection} dans ses réponses ; « n’importe quoi » quand elle boude, après les autres', async () => {
+    const { answerTyped, remember, fillLine, COMMON_KEYWORDS } = await import('../src/content/zia-keywords');
+    expect(fillLine('{joueur} x{fois} ♥{affection} {autre}', { fois: 2, joueur: 'salut', affection: 40 })).toBe('salut x2 ♥40 {autre}');
+    const keywords = { entries: [...COMMON_KEYWORDS] };
+    const memory = { heard: {}, seq: 0 };
+    expect(answerTyped(keywords, 'répète', memory).text).toBe('« répète » ? Je ne suis pas un perroquet.');
+    let mood = 'neutral';
+    const reader = { signal: () => undefined, memory: () => undefined, declared: () => undefined, clip: () => undefined, ziaMood: () => mood as 'neutral' };
+    expect(answerTyped(keywords, 'zzz', memory, reader).entry).toBeUndefined();
+    mood = 'sulky';
+    expect(answerTyped(keywords, 'zzz', memory, reader).entry?.id).toBe('boude-silence');
+    expect(answerTyped(keywords, 'pardon', memory, reader).entry?.id).toBe('excuse');
+    let m = { heard: {} as Record<string, number>, seq: 0 };
+    const said: string[] = [];
+    for (let i = 0; i < 6; i++) { const a = answerTyped(keywords, 'bravo', m); said.push(a.text ?? ''); m = remember(m, a); }
+    expect(said.every(text => !text.includes('{'))).toBe(true);
+  });
+});

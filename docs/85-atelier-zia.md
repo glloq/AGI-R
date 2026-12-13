@@ -24,6 +24,7 @@ Demande de greg (2026-12-13, 1 h 20) : finir proprement ZIA et son interface, av
 | **ZA-5** | Clavier et accessibilité, Complexe refaite avec l'atelier, retrait de ce qui fait doublon dans l'ancien éditeur. | fait |
 | **ZA-6** | Pseudo-IA au téléphone (greg, 2026-12-13 3 h) : familles de mots (insultes, excuses, menaces…), code exact, suite de mots, tous les mots ; condition par mot-clé (affection, humeur, nombre de fois entendu) ; plusieurs réponses au hasard ou en escalade ; compteurs lus par la logique ; conversation d'essai dans l'atelier. | fait |
 | **ZA-7** | Suites de conversation : un mot-clé « juste après » un autre (elle pose une question, « oui » ou « non » y répondent), mémorisé et sauvé ; « pas compris » oublie la question. | fait |
+| **ZA-8** | Réponses vivantes : {fois}, {joueur}, {affection} dans ses réponses ; « n'importe quoi » (si rien d'autre ne répond, souvent sous condition : elle boude) ; conditions lues même sans partie (essai, tests). | fait |
 
 ## Réponses de greg
 

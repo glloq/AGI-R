@@ -56,7 +56,7 @@ export function renderKeywords(host: ExchangesHost, panel: HTMLElement, settings
     match.dataset.ziaKeywordMatch = entry.id;
     const words = input(entry.words.join(', '), value => {
       const list = value.split(',').map(word => word.trim().slice(0, ZIA_KEYWORD_LIMITS.word)).filter(Boolean).slice(0, ZIA_KEYWORD_LIMITS.words);
-      if (list.length || entry.families?.length) setEntry(index, { ...entry, words: list });
+      if (list.length || entry.families?.length || entry.match === 'anything') setEntry(index, { ...entry, words: list });
       else host.report('Il faut au moins un mot ou une famille de mots.');
     }, 'text', 'Mots du joueur (séparés par des virgules)', `${key}.words`);
     words.placeholder = entry.match === 'code' ? 'le code exact' : entry.families?.length ? 'mots en plus (facultatif)' : 'mots, séparés par des virgules';
@@ -76,7 +76,8 @@ export function renderKeywords(host: ExchangesHost, panel: HTMLElement, settings
         return h('label', {}, box, ` ${family.label}`);
       })));
     familyBox.dataset.ziaKeywordFamilies = entry.id;
-    if (entry.match === 'code') familyBox.hidden = true;
+    if (entry.match === 'code' || entry.match === 'anything') familyBox.hidden = true;
+    if (entry.match === 'anything') words.hidden = true;
 
     // « Seulement si » : her affection, her mood, how often she heard it.
     const kind = conditionKind(entry.if, entry);
@@ -124,7 +125,7 @@ export function renderKeywords(host: ExchangesHost, panel: HTMLElement, settings
     const all = [...(entry.text !== undefined ? [entry.text] : []), ...(entry.replies ?? [])];
     let answer: HTMLElement;
     if (written) {
-      const box = h('textarea', { value: all.join('\n'), rows: Math.min(6, Math.max(2, all.length + 1)), placeholder: 'Une réponse par ligne : elle en choisit une' });
+      const box = h('textarea', { value: all.join('\n'), rows: Math.min(6, Math.max(2, all.length + 1)), placeholder: 'Une réponse par ligne : elle en choisit une. {fois}, {joueur}, {affection} changent.' });
       box.setAttribute('aria-label', 'Ce que répond ZIA (une réponse par ligne)');
       box.dataset.termKey = `${key}.text`;
       box.onchange = () => {
@@ -217,7 +218,7 @@ export function renderKeywords(host: ExchangesHost, panel: HTMLElement, settings
   const list = h('ol', { className: 'zia-keywords' }, ...rows);
   list.dataset.ziaKeywords = '';
   panel.append(h('div', { className: 'zia-thread-head' }, h('h3', { textContent: 'Mots-clés : ce que ZIA répond au joueur' }),
-    h('p', { className: 'term-hint', textContent: 'Quand le réseau est bon, le joueur écrit à ZIA sur le téléphone. Le mot-clé le plus précis répond : une suite de la réponse d’avant (« juste après »), un code exact, puis tous les mots ou une suite de mots, puis un seul mot ou une famille. À précision égale, le premier de la liste. Accents, majuscules et pluriels sont ignorés ; « mot* » veut dire « commence par ». ⧉ crée une variante sous condition (affection, humeur, répétition).' })),
+    h('p', { className: 'term-hint', textContent: 'Quand le réseau est bon, le joueur écrit à ZIA sur le téléphone. Le mot-clé le plus précis répond : une suite de la réponse d’avant (« juste après »), un code exact, puis tous les mots ou une suite de mots, puis un seul mot ou une famille. À précision égale, le premier de la liste. Accents, majuscules et pluriels sont ignorés ; « mot* » veut dire « commence par » ; {fois}, {joueur} et {affection} changent dans ses réponses. ⧉ crée une variante sous condition (affection, humeur, répétition).' })),
   h('div', { className: 'zia-add-bar' }, common, add, addFamily, addSequence, addCode),
   list, current.entries.length ? '' : h('p', { className: 'term-hint', textContent: 'Aucun mot-clé : le téléphone ne propose pas d’écrire.' }),
   field('Quand rien ne correspond, ZIA dit', fallback),
