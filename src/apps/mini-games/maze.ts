@@ -3,7 +3,7 @@
  * from the top left corner to the exit at the bottom right. No loss: the steps are counted.
  */
 import { random } from '../../content/grid-games';
-import { arcade, arcadePreview, clear, disc, type ArcadeGame, type ArcadeState } from './arcade';
+import { arcade, arcadePreview, clear, block, orb, type ArcadeGame, type ArcadeState } from './arcade';
 
 /** Open sides of each cell: north 1, east 2, south 4, west 8. */
 export interface MazeState extends ArcadeState { cols: number; rows: number; open: number[]; at: number; steps: number; repeat: number }
@@ -67,10 +67,10 @@ export const mazeGame: ArcadeGame<MazeState> = {
   draw(g, state, palette) {
     clear(g, W, H, palette);
     const size = cellSize(state), left = (W - size * state.cols) / 2, top = (H - size * state.rows) / 2;
-    g.fillStyle = palette.good;
-    g.fillRect(left + (state.cols - 1) * size + 2, top + (state.rows - 1) * size + 2, size - 4, size - 4);
+    block(g, left + (state.cols - 1) * size + 3, top + (state.rows - 1) * size + 3, size - 6, size - 6, palette.good, 4);
     g.strokeStyle = palette.ink;
     g.lineWidth = 2;
+    g.lineCap = 'round';
     g.beginPath();
     state.open.forEach((open, cell) => {
       const x = left + (cell % state.cols) * size, y = top + Math.floor(cell / state.cols) * size;
@@ -80,7 +80,7 @@ export const mazeGame: ArcadeGame<MazeState> = {
       if (Math.floor(cell / state.cols) === state.rows - 1 && !(open & 4)) { g.moveTo(x, y + size); g.lineTo(x + size, y + size); }
     });
     g.stroke();
-    disc(g, left + (state.at % state.cols + 0.5) * size, top + (Math.floor(state.at / state.cols) + 0.5) * size, size * 0.32, palette.accent);
+    orb(g, left + (state.at % state.cols + 0.5) * size, top + (Math.floor(state.at / state.cols) + 0.5) * size, size * 0.32, palette.accent, true);
   },
   status: state => `Pas : ${state.steps}`,
   tally: state => ({ score: 0, hurt: 0, moves: state.steps }),

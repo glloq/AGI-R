@@ -1552,11 +1552,13 @@ export const roomDocumentSchema = z.strictObject({
     if (entity.screen && !isZiaScreenModel(entity.model)) context.addIssue({ code: 'custom', path: ['entities', index, 'screen'], message: 'Seul un écran plat du kit montre une image (moniteur, télé, grand écran…).' });
     if (entity.screen && entity.screen.show !== 'off' && !entity.screen.images?.length) context.addIssue({ code: 'custom', path: ['entities', index, 'screen', 'images'], message: 'Choisissez au moins une image pour cet écran.' });
   });
-  // Backstage: pure logic only, and nothing the robot could bump into.
+  // Backstage: pure logic, or a sound point (a speaker with a background noise, SO-U6), and nothing
+  // the robot could bump into.
   room.entities.forEach((entity, index) => {
     if (!entity.backstage) return;
-    if (!entity.mechanism || !logicMechanisms.includes(entity.mechanism.type)) {
-      context.addIssue({ code: 'custom', path: ['entities', index, 'backstage'], message: 'Seul un bloc logique (porte, mémoire, bloc d’animation) peut être en coulisses.' });
+    const soundPoint = entity.mechanism?.type === 'speaker' && !!entity.soundLoop;
+    if (!entity.mechanism || (!logicMechanisms.includes(entity.mechanism.type) && !soundPoint)) {
+      context.addIssue({ code: 'custom', path: ['entities', index, 'backstage'], message: 'Seul un bloc logique (porte, mémoire, bloc d’animation) ou un point sonore peut être en coulisses.' });
     } else if (entity.solid) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'backstage'], message: 'Un bloc en coulisses n’est pas solide.' });
     }

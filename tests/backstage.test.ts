@@ -27,9 +27,9 @@ test('une salle v25 migre jusqu’à la version courante sans autre changement :
 test('seul un bloc logique non solide peut être mis en coulisses', () => {
   expect(issues(wired(true))).toEqual([]);
   expect(issues(animatedRoom({ entities: [prop('caisse', [1, 0.2, 1], [0.4, 0.4, 0.4], false, { backstage: true })] })))
-    .toContain('Seul un bloc logique (porte, mémoire, bloc d’animation) peut être en coulisses.');
+    .toContain('Seul un bloc logique (porte, mémoire, bloc d’animation) ou un point sonore peut être en coulisses.');
   expect(issues(animatedRoom({ entities: [{ ...light('lampe'), backstage: true }] })))
-    .toContain('Seul un bloc logique (porte, mémoire, bloc d’animation) peut être en coulisses.');
+    .toContain('Seul un bloc logique (porte, mémoire, bloc d’animation) ou un point sonore peut être en coulisses.');
   expect(issues(animatedRoom({ entities: [{ ...logic('porte', { type: 'or' }), solid: true, backstage: true }] })))
     .toContain('Un bloc en coulisses n’est pas solide.');
   // Every pure logic mechanism is listed once, the three animation blocks among them.

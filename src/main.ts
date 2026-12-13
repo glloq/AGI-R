@@ -1,3 +1,4 @@
+import './loading/preview-storage';
 import './style.css';
 import { wireBootPage } from './loading/boot-page';
 import { LAB_BOOT, mountNeuralBoot, type NeuralBoot } from './loading/neural-boot';

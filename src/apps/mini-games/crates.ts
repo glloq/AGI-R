@@ -4,7 +4,7 @@
  * seed picks one of the level's boards and may mirror it. No loss: U takes a move back.
  */
 import { random } from '../../content/grid-games';
-import { arcade, arcadePreview, clear, disc, type ArcadeGame, type ArcadeState } from './arcade';
+import { arcade, arcadePreview, clear, block, orb, type ArcadeGame, type ArcadeState } from './arcade';
 
 /** `#` wall, `.` goal, `$` crate, `*` crate on a goal, `@` probe, `+` probe on a goal. */
 export const CRATE_BOARDS: readonly (readonly string[])[][] = [
@@ -85,14 +85,17 @@ export const cratesGame: ArcadeGame<CratesState> = {
     const size = cellSize(state), left = (W - size * state.cols) / 2, top = (H - size * rows(state)) / 2;
     state.walls.forEach((wall, cell) => {
       const x = left + (cell % state.cols) * size, y = top + Math.floor(cell / state.cols) * size;
-      if (wall) { g.fillStyle = palette.dim; g.fillRect(x, y, size, size); }
+      if (wall) block(g, x + 1, y + 1, size - 2, size - 2, palette.dim, 3);
       if (state.goals[cell]) { g.strokeStyle = palette.good; g.lineWidth = 2; g.strokeRect(x + size * 0.3, y + size * 0.3, size * 0.4, size * 0.4); }
     });
     for (const cell of state.crates) {
-      g.fillStyle = state.goals[cell] ? palette.good : '#c08a3e';
-      g.fillRect(left + (cell % state.cols) * size + 4, top + Math.floor(cell / state.cols) * size + 4, size - 8, size - 8);
+      const x = left + (cell % state.cols) * size + 4, y = top + Math.floor(cell / state.cols) * size + 4;
+      block(g, x, y, size - 8, size - 8, state.goals[cell] ? palette.good : '#c08a3e', 4);
+      g.strokeStyle = 'rgba(0, 0, 0, 0.3)';
+      g.lineWidth = 2;
+      g.beginPath(); g.moveTo(x + 5, y + 5); g.lineTo(x + size - 13, y + size - 13); g.moveTo(x + size - 13, y + 5); g.lineTo(x + 5, y + size - 13); g.stroke();
     }
-    disc(g, left + (state.at % state.cols + 0.5) * size, top + (Math.floor(state.at / state.cols) + 0.5) * size, size * 0.3, palette.accent);
+    orb(g, left + (state.at % state.cols + 0.5) * size, top + (Math.floor(state.at / state.cols) + 0.5) * size, size * 0.3, palette.accent, true);
   },
   status: state => `Caisses : ${placed(state)} / ${state.crates.length} · Coups : ${state.moves}`,
   tally: state => ({ score: placed(state), hurt: 0, moves: state.moves }),

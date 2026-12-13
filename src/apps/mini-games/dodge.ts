@@ -3,7 +3,7 @@
  * Holding until the countdown ends wins; three hits lose (a second of grace after each).
  */
 import { random } from '../../content/grid-games';
-import { arcade, arcadePreview, clear, type ArcadeGame, type ArcadeState } from './arcade';
+import { arcade, arcadePreview, clear, block, type ArcadeGame, type ArcadeState } from './arcade';
 
 interface Debris { x: number; y: number; w: number; h: number; speed: number }
 export interface DodgeState extends ArcadeState { level: number; x: number; time: number; duration: number; hits: number; lives: number; grace: number; wait: number; debris: Debris[]; next: () => number }
@@ -45,10 +45,9 @@ export const dodgeGame: ArcadeGame<DodgeState> = {
     g.fillStyle = palette.dim;
     g.fillRect(0, FLOOR + 16, W, H - FLOOR - 16);
     g.fillStyle = palette.bad;
-    for (const item of state.debris) g.fillRect(item.x, item.y, item.w, item.h);
+    for (const item of state.debris) block(g, item.x, item.y, item.w, item.h, palette.bad, 4);
     if (state.grace <= 0 || Math.floor(state.grace * 10) % 2) {
-      g.fillStyle = palette.accent;
-      g.fillRect(state.x - PLAYER / 2, FLOOR, PLAYER, 16);
+      block(g, state.x - PLAYER / 2, FLOOR, PLAYER, 16, palette.accent, 6);
     }
     g.fillStyle = palette.ink;
     g.font = 'bold 16px sans-serif';

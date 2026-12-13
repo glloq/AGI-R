@@ -36,7 +36,8 @@ const kb = bytes => Math.round(bytes / 102.4) / 10;
 
 /** Chunk file of an asset URL written in a page or a chunk (`/AGI-R/assets/x.js` → dist/assets/x.js). */
 function fileOf(url, from) {
-  const clean = url.replace(/^\/AGI-R\//, '/');
+  // A branch is built as its preview (docs/90): its base is AGI_R_BASE.
+  const clean = url.startsWith(process.env.AGI_R_BASE || '/AGI-R/') ? url.slice((process.env.AGI_R_BASE || '/AGI-R/').length - 1) : url;
   return clean.startsWith('/') ? join(DIST, clean) : join(dirname(from), clean);
 }
 

@@ -1,34 +1,34 @@
 name: GitHub Pages
+# The published site (docs/90, ADR 0160): main's last build at the root, and the last build of every
+# branch in progress under apercu/<branche>/ (index: apercu/). Started by the CI's « publish » job as
+# soon as a build passes lint, types, unit tests and the build itself, without waiting for the browser
+# tests; « Run workflow » rebuilds it by hand.
 on:
-  workflow_run:
-    workflows: [CI]
-    branches: [main]
-    types: [completed]
-  # Manual deployment of the selected branch (« Run workflow »). The github-pages environment
-  # must allow that branch; the published site then replaces main's until the next deployment.
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
+  pull-requests: read
+# One deployment at a time; a newer request replaces the waiting one (it assembles everything again).
 concurrency:
   group: pages
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     steps:
+      # The CI dispatches this workflow on main: the script of main assembles the site.
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-      - run: npm run build
+      - name: Assemble main and the branch previews
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/apercus.mjs site _site
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: _site
   deploy:
     needs: build
     runs-on: ubuntu-latest

@@ -3,7 +3,7 @@
  * back. Three mistakes lose (the round is shown again after a mistake).
  */
 import { random } from '../../content/grid-games';
-import { arcade, arcadePreview, clear, type ArcadeGame, type ArcadeState } from './arcade';
+import { arcade, arcadePreview, clear, block, type ArcadeGame, type ArcadeState } from './arcade';
 
 export interface SequenceState extends ArcadeState { code: number[]; length: number; showing: boolean; clock: number; index: number; errors: number; lives: number; lit: number; litFor: number; flash: number; wrong: number }
 
@@ -59,8 +59,7 @@ export const sequenceGame: ArcadeGame<SequenceState> = {
     for (let index = 0; index < 4; index++) {
       const { x, y, w, h } = pad(index);
       g.globalAlpha = state.lit === index ? 1 : 0.28;
-      g.fillStyle = PADS[index]!;
-      g.fillRect(x, y, w, h);
+      block(g, x, y, w, h, PADS[index]!, 16);
       g.globalAlpha = 1;
       g.fillStyle = palette.ink;
       g.font = 'bold 18px sans-serif';

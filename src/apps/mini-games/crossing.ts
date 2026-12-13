@@ -4,7 +4,7 @@
  * start (a life lost). Crossing `goal` times wins.
  */
 import { random } from '../../content/grid-games';
-import { arcade, arcadePreview, clear, disc, type ArcadeGame, type ArcadeState } from './arcade';
+import { arcade, arcadePreview, clear, block, orb, type ArcadeGame, type ArcadeState } from './arcade';
 
 interface Lane { speed: number; carts: { x: number; w: number }[] }
 export interface CrossingState extends ArcadeState { col: number; row: number; lanes: (Lane | undefined)[]; crossed: number; goal: number; hits: number; lives: number; grace: number }
@@ -67,8 +67,8 @@ export const crossingGame: ArcadeGame<CrossingState> = {
     g.fillRect(0, 0, W, CELL);
     g.globalAlpha = 1;
     g.fillStyle = palette.bad;
-    state.lanes.forEach((lane, row) => lane?.carts.forEach(cart => g.fillRect(cart.x + 2, row * CELL + 6, cart.w - 4, CELL - 12)));
-    if (state.grace <= 0 || Math.floor(state.grace * 10) % 2) disc(g, (state.col + 0.5) * CELL, (state.row + 0.5) * CELL, 13, palette.accent);
+    state.lanes.forEach((lane, row) => lane?.carts.forEach(cart => block(g, cart.x + 2, row * CELL + 6, cart.w - 4, CELL - 12, palette.bad, 6)));
+    if (state.grace <= 0 || Math.floor(state.grace * 10) % 2) orb(g, (state.col + 0.5) * CELL, (state.row + 0.5) * CELL, 13, palette.accent, true);
   },
   status: state => `Traversées : ${state.crossed} / ${state.goal} · Chocs : ${state.hits} / ${state.lives}`,
   tally: state => ({ score: state.crossed, hurt: state.hits, moves: state.row * COLS + state.col }),
