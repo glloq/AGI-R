@@ -87,6 +87,15 @@ modale du plan, Sons, moniteur — et une quatrième en SVG pour ZIA. PV-1 crée
   ou sur le plan).
 - Code : `levelRoute` (`content/plan-wiring.ts`), `level-objectives-tab.ts`.
 
+## 3c. PV-5a : les mêmes contrôles sur tous les plans (livré)
+
+Demande de greg (2026-12-13, 21 h 47) : le sélecteur d'étage et de zoom de l'onglet Sons est gardé partout, avec « le même code pour la même interface » et les mêmes boutons pour cacher ou montrer des choses.
+
+- `src/apps/plan/plan-corner.ts` est le coin de Sons (puces RDC/+1/+2, puis − / + / cadrer, en bas à droite), déplacé dans le dossier commun. Il accepte en option « + » (ajouter un étage) et « × » (retirer l'étage du haut) pour le modal. `sound-editor/plan-corner.ts` le reprend tel quel avec ses anciennes classes.
+- `src/apps/plan/plan-layers.ts` fournit la barre « Montrer sur le plan », reprise des boutons de types de Sons : un bouton pressé par couche, le clic montre ou cache, le double-clic garde la couche seule.
+- Branchés : les panneaux de plan (Automatiser, Construire, Objectifs), le modal Plan 2D (étages, zoom ; la réglette de zoom est retirée ; ses couches Conduits, Tuyaux, Câbles, Marquage, Objets passent en boutons) et le moniteur de ressources (zoom et cadrage ; le bouton « Recadrer » est retiré).
+- Reste pour Sons : ses boutons de types passeront sur `planLayers` dans le fil audio v2, qui y ajoutera sa couche « Matières / bruit au sol ».
+
 ## 4. Lots suivants
 
 Priorité de 0 à 10 (10 = le plus urgent), selon les priorités de greg du 2026-12-13 (interfaces et

@@ -135,10 +135,12 @@ test('termine la campagne au clavier jusqu’au message final', async ({ page })
   await goTo(page, 1.95, -1.0);
   await faceTowards(page, 1.5, -1.0, 'Lest de la mezzanine');
   // Against the ballast (ADR 0086) until it falls (its centre past x 1.08, the robot's at 1.40),
-  // then back from the edge of the deck (x 1.2) at once, as a player does: the ballast gone,
+  // pushed 4 cm further than that threshold (robot at 1.34): stopping right at it (1.38) left the
+  // ballast balanced on the edge whenever the frames fell a little differently (main red from PR 203
+  // on, docs/90). Then back from the edge of the deck (x 1.2) at once, as a player does: the ballast gone,
   // nothing holds R-01 back, it coasts up to 5 cm past the edge, and a robot left with its centre
   // over the void tips after half a second (docs/56 § 4).
-  await pushUntil(page, here => here.x <= 1.38, 8000, 0);
+  await pushUntil(page, here => here.x <= 1.34, 8000, 0);
   await page.keyboard.down('s');
   try {
     for (let elapsed = 0; elapsed < 2000 && (await robotPosition(page)).x < 1.45; elapsed += 50) await page.clock.runFor(50);

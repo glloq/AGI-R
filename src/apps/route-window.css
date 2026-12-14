@@ -146,6 +146,9 @@
 .route-edit-panel .tube-points input { padding: 0 2px; font-size: 10.5px; }
 .route-edit-panel .route-actions { grid-template-columns: 1fr 1fr 1fr; }
 .route-edit-panel .route-actions button { font-size: 11px; white-space: normal; line-height: 1.1; padding: 0 2px; }
+/* AC-3: the door picker of « Portes et trappes », one row under the other in the narrow side. */
+[data-door-side] .door-picker { flex-direction: column; align-items: stretch; }
+[data-door-side] .door-picker-row { flex-wrap: wrap; }
 /* Lot PF-3 (docs/92): the models of a family in pictures, dragged into the view or clicked. */
 .route-presets.route-model-tiles { grid-template-columns: repeat(3, 1fr); }
 .route-model-tiles button { flex-direction: column; justify-content: flex-start; gap: 2px; height: auto; min-height: 62px; padding: 4px 2px 3px; white-space: normal; overflow-wrap: anywhere; hyphens: auto; text-align: center; font-size: 10.5px; line-height: 1.1; cursor: grab; }

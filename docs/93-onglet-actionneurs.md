@@ -1,6 +1,6 @@
 # L'onglet « Actionneurs » et les portes (lots AC)
 
-Date : 2026-12-13. Statut : inventaire, étude et lots ; AC-1 et AC-2 livrés (docs/status/2026-12-13-ac-1.md).
+Date : 2026-12-13. Statut : AC-1 à AC-4 livrés (docs/status/2026-12-13-ac-1.md, docs/status/2026-12-13-ac-3-ac-4.md).
 
 Demande de greg (2026-12-13, 19 h 13) : la famille « Énigmes » des Outils ne lui plaît pas. Ce
 sont surtout des **actionneurs** spécifiques déjà câblés (code, boutons dans l'ordre, caisse à
@@ -108,8 +108,10 @@ montée de schéma (règle MD-4).
 - **747** Accès conduits : la trappe coulissante garde le même robot dessiné sur toutes les
   couleurs (oui d'après ton message) ; combien de couleurs ? Recommandé : 5 (jaune, rouge, bleu,
   vert, gris).
-- **748** Outil « Portes » : dans le groupe « Parcours » des Outils, ou en tête d'« Actionneurs » ?
-  Recommandé : Parcours (les portes vivent dans les murs du plan).
+- **748** Où mettre l'outil « Portes » ? **Réglé par greg (2026-12-13 19 h 47)** : en tête des
+  Outils, dans cet ordre : portes et trappes, conduits, affiches/plaques/documents (en images,
+  texte simple sans fond mis en avant), écrans/sons/vidéos, actionneurs, plateformes, industrie,
+  mini-jeux, tuyaux et câbles, marquage sol et mur (avec le balisage lumineux), rambardes.
 - **749** Objets portés dans les mains. **Réponse de greg (2026-12-13 19 h 26)** : pas bloquant
   pour les portes. Cible : deux bras (réductibles à un si besoin), épaule à deux axes de rotation,
   coude à un axe, poignet tournant dans l'axe du bras, un vérin (translation seule) avant et
