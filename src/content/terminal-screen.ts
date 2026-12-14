@@ -1,6 +1,6 @@
 import type { Entity } from './room';
 import { isZiaScreenModel, ziaScreenRect } from './zia-screens';
-import { ARCADE_SCREEN_FACE } from './arcade-cabinet-model';
+import { ARCADE_MARQUEE_FACE, ARCADE_SCREEN_FACE } from './arcade-cabinet-model';
 
 type Vec3 = readonly [number, number, number];
 
@@ -47,6 +47,22 @@ export function arcadeScreenLayout([w, h, d]: Vec3) {
   const face: Vec3 = [0, (bottom[0] + top[0]) / 2 * h, (bottom[1] + top[1]) / 2 * d];
   const center: Mutable = [0, face[1] - axes[2][1] * half[2], face[2] - axes[2][2] * half[2]];
   return { tilt, axes, half, center, glass: { width: 2 * 0.9 * half[0], height: 2 * 0.86 * half[1] } };
+}
+
+/**
+ * Lot BA-1 (docs/94): the title panel of the cabinet, on its lit marquee (leaning forward under the
+ * top). `center` lies `lift` in front of the face; `right` is +X, `up` runs up the face, `normal`
+ * faces the player (forward and a little down). Sizes in metres.
+ */
+export function arcadeMarqueeLayout([w, h, d]: Vec3, lift = 0.004) {
+  const { bottom, top } = ARCADE_MARQUEE_FACE;
+  const rise = (top[0] - bottom[0]) * h;
+  const ahead = (top[1] - bottom[1]) * d;
+  const length = Math.hypot(rise, ahead);
+  const up: Vec3 = [0, rise / length, ahead / length];
+  const normal: Vec3 = [0, -up[2], up[1]];
+  const center: Vec3 = [0, (bottom[0] + top[0]) / 2 * h + normal[1] * lift, (bottom[1] + top[1]) / 2 * d + normal[2] * lift];
+  return { center, up, normal, width: 0.92 * w, height: 0.8 * length };
 }
 
 /** A screen in the room: its centre, its outward normal, its right and up axes, its size (m). */

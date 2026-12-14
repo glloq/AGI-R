@@ -83,6 +83,7 @@ import { animatedZiaScreens, changesAlone, flatScreenView } from '../runtime/zia
 import { ZIA_MOODS } from '../content/zia';
 import { isZiaScreenModel, ziaCanvasSize, ziaColours, ziaScreenRect } from '../content/zia-screens';
 import { ConsoleScreen } from './console/screen';
+type ArcadeFaces = import('./kit/arcade-faces').ArcadeFaces;
 import { acrossDark, RoomLightMask, roomMaskUniforms } from './room-mask';
 import { DoorMotion, doorPose, doorSeconds } from './door-motion';
 import type { FloorLines } from './floor-lines';
@@ -219,6 +220,8 @@ export class View {
   /** CRT screens of AGI-R consoles, children of their console visual. */
   private readonly screens = new Map<string, { entity: Entity; screen: ConsoleScreen }>();
   /** Lot Z-2 (docs/72): the screens of the kit where ZIA shows her face; `painted` once drawn. */
+  /** Lot BA-1: the title and picture of each arcade cabinet, painted for its game. */
+  private readonly arcadeFaces = new Map<string, ArcadeFaces>();
   private readonly ziaScreens = new Map<string, { entity: Entity; screen: ConsoleScreen; painted: boolean }>();
   private readonly selection = new T.Box3Helper(new T.Box3(), 0xffd166);
   /** Catalogue drop preview: green when the placement is valid, red otherwise. */
@@ -1767,6 +1770,23 @@ export class View {
       object.add(screen.mesh);
       this.screens.set(entity.id, { entity, screen });
     }
+    else if (entity.model === 'arcade-cabinet' && !glb) {
+      // Its module comes with the first cabinet: a room without one never loads it.
+      void import('./kit/arcade-faces').then(({ ArcadeFaces, cabinetGame }) => {
+        if (this.disposed || !this.dynamic.some(item => item.entity.id === entity.id && item.object === object) || this.arcadeFaces.has(entity.id)) return;
+        const faces = new ArcadeFaces(localSize(entity), cabinetGame(entity.mechanism), () => this.changes++, object, entity.color);
+        object.add(faces.mesh);
+        this.arcadeFaces.set(entity.id, faces);
+        // The faces carry the indicator's triangles from now on: they follow its state.
+        const item = this.dynamic.find(candidate => candidate.object === object);
+        if (item?.indicator) {
+          const kit = item.indicator;
+          item.indicator = on => { kit(on); faces.lit(on); };
+          faces.lit(item.lit === true);
+        }
+        this.changes++;
+      });
+    }
     else if ((entity.zia || entity.screen) && isZiaScreenModel(entity.model) && !glb) {
       // Lot EC-1: a flat screen showing its own images draws on the same glass as ZIA's face.
       const size = localSize(entity);
@@ -1906,6 +1926,8 @@ export class View {
     item!.cone?.dispose();
     item!.mount?.dispose();
     item!.capsule?.dispose();
+    this.arcadeFaces.get(id)?.dispose();
+    this.arcadeFaces.delete(id);
     this.kit.releaseInstance(item!.object);
     this.screens.get(id)?.screen.dispose();
     this.screens.delete(id);

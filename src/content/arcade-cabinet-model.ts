@@ -17,3 +17,6 @@ export const ARCADE_CABINET_TRIANGLES = {
 
 /** Bords bas et haut de la face d'écran (boîte unité, y et z ; elle couvre toute la largeur). */
 export const ARCADE_SCREEN_FACE = { bottom: [-0.263, 0.092], top: [0.233, -0.015] } as const;
+
+/** Bords bas et haut du fronton lumineux (lot BA-1 : titre du jeu ; boîte unité, y et z). */
+export const ARCADE_MARQUEE_FACE = { bottom: [0.272, 0.063], top: [0.5, 0.194] } as const;

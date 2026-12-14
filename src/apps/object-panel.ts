@@ -1,7 +1,7 @@
 import { clueUpdates } from '../content/puzzles';
 import { CABINET_COLORS, MINI_GAME_IDS, MINI_GAMES, inkOn, sizeWords, windowOf, WINDOW_DEFAULTS, WINDOW_FRAMES, WINDOW_FRAME_WORDS, WINDOW_SIZES, WINDOW_SIZE_WORDS } from '../content/mini-games';
 import { MINI_GAME_THEMES, themeOf } from './mini-game-themes';
-import { miniGameIcon } from './mini-game-icons';
+import { miniGameIcon } from '../content/mini-game-icons';
 import { MINI_GAME_RULES } from '../content/mini-game-rules';
 import { notesSuccess, rewardable, rewardsOf, rewardTargets, successMemory, withReward, withSuccessNote } from '../content/puzzle-rewards';
 import { consoleFaces, faceIds, type FaceId } from '../content/console-faces';
