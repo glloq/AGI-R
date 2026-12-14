@@ -1,0 +1,34 @@
+# Automatiser — étude de l'orchestrateur AGI-R
+
+Statut : cadrage initial, révision 0.1. Branche de travail : `study/automatiser-orchestrateur`. Aucun changement du moteur à ce stade.
+
+## Objectif
+Faire d'Automatiser l'atelier central de coordination du niveau et de l'expérience joueur : créer, comprendre, tester et maintenir des comportements sans programmer. Un auteur doit pouvoir répondre à « qui fait quoi, quand, pourquoi et avec quel résultat ? » depuis un seul atelier.
+
+## Sources et limites
+- [Guide actuel](../42-guide-automatiser.md), [étude ateliers](../41-etude-ateliers-du-studio.md), [blocs](../43-etude-blocs-et-palette.md), [refonte réactions](../45-audit-et-refonte-automatiser.md), [mouvements](../46-etude-mouvements-et-mise-en-scene.md), [programmation mécanismes](../62-mecanismes-faciles-a-programmer.md), [guide animations](../40-guide-animations.md), [performance](../03-performance.md), [README](../../README.md).
+- Prototypes autonomes HTML V13–V15 de l'étude utilisateur, non assimilés au runtime. V15 présente notamment Robot contrôle/capacités, Vue caméra/interface et une simulation de prise en main. Les prototypes ne prouvent pas la disponibilité des ports dans le moteur.
+- Les documents historiques ont été lus partiellement pour le cadrage ; les sources TypeScript, les scènes et les tests restent à auditer en lot O00. Pas de mesure de performance ni de test auteur à ce stade.
+
+## Documents vivants (source de vérité de la cible)
+| Fichier | Responsabilité |
+|---|---|
+| [01-perimetre.md](01-perimetre.md) | Capacités, responsabilités, catalogue et contrats |
+| [02-ui-cible.md](02-ui-cible.md) | Architecture visuelle, composants, états, variantes et navigation |
+| [03-ux-cible.md](03-ux-cible.md) | Parcours, gestes, mesures d'usage et critères d'acceptation |
+| [04-feuille-de-route.md](04-feuille-de-route.md) | Lots ordonnés, dépendances, livrables et gates |
+| [05-validation.md](05-validation.md) | Scénarios, non-régression, benchmarks et preuves |
+| [06-journal.md](06-journal.md) | Décisions, révisions et reprise de travail |
+
+## Règles de réalisation
+1. Avant chaque lot, relire les six documents et les contrats de référence. Inventorier le code réel, distinguer existant/exposable/à développer.
+2. Étudier au minimum deux approches quand le choix a un impact architectural ou UX ; conserver la plus simple qui satisfait les scénarios. Consigner le rejet et les risques.
+3. Mettre à jour **les deux documents cibles UI et UX à chaque lot**, même si la conclusion est « inchangé », avec les raisons, impacts et identifiants. Mettre aussi à jour le catalogue, les tests et le journal selon le résultat.
+4. Maquette interactive puis évaluation sur tâches, puis seulement implémentation dans le Lab si le gate est franchi. Une maquette non validée n'est pas une spécification acceptée. Pas de reconstruction intégrale du Lab.
+5. Conserver les réactions Quand / Seulement si / Faire (stockées telles qu'écrites), les liens d'état Tant que, le câblage avancé, les mémoires, les messages et la navigation inter-ateliers. Ne convertir que si l'équivalence sémantique est prouvée.
+6. Pas de moteur 3D supplémentaire, pas de serveur, pas de bibliothèque lourde par défaut. Ne pas modifier le contrat de performance ni les indices essentiels. Aucune logique propre à une scène dans le moteur.
+7. Un lot = un ensemble cohérent de commits, état final reproductible, tests et documentation à jour ; pas de fusion sur main avant revue finale. Les autres branches restent indépendantes.
+8. Statuts : PROPOSÉ, EN ÉTUDE, MAQUETTÉ, VALIDÉ AUTEUR, INTÉGRÉ, VÉRIFIÉ, BLOQUÉ. Ne jamais confondre test logiciel, validation auteur et qualification matérielle.
+
+## Reprise
+Commencer par O00. Lire le journal et la matrice des gates. Toute décision UI/UX structurante non validée reste une hypothèse réversible. L'étude peut modifier l'ordre des lots si la dépendance est documentée.
