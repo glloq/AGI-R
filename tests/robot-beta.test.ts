@@ -85,5 +85,22 @@ test('R-01 bêta : changer de mode se fait en douceur, les yeux se ferment, les 
   robot.update([0, 0, -0.1], 0);
   expect(robot.beltPhases[0]).toBeCloseTo(0.1, 5);
   expect(robot.outline().length).toBeGreaterThan(0);
+  // greg (2026-12-14): the head turns ±45° with its piston rod; none in compact.
+  robot.mode('tall');
+  robot.pointHead(0, Math.PI / 2, 0);
+  expect(robot.group.getObjectByName('PIVOT_head_yaw')!.rotation.y).toBeCloseTo(Math.PI / 4, 5);
+  expect(robot.group.getObjectByName('SLIDE_neck_mesh')!.rotation.z).toBeCloseTo(-Math.PI / 4, 5);
+  robot.mode('compact');
+  robot.pointHead(0, 0.3, 0);
+  expect(robot.group.getObjectByName('PIVOT_head_yaw')!.rotation.y).toBe(0);
+  // A humanoid jump charges in the legs: the shins slide in.
+  robot.mode('humanoid');
+  robot.snap();
+  const shins = robot.group.getObjectByName('SLIDE_shins')!;
+  const standing = shins.position.y;
+  robot.crouch(0.5);
+  expect(shins.position.y).toBeLessThan(standing * 0.5);
+  robot.crouch(0);
+  expect(shins.position.y).toBeCloseTo(standing, 6);
   robot.dispose();
 });

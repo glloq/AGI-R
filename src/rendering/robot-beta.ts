@@ -24,6 +24,10 @@ const CROUCH = 0.03;
 const HUMANOID_PISTON = 0.03;
 /** Longest stroke of the telescopic shins (m). */
 const SHIN_STROKE = 0.12;
+/** The drawn head turns ±45° on its piston (greg, 2026-12-14); the camera may look further. */
+const HEAD_YAW = Math.PI / 4;
+/** Share of the shins' stroke folded away while a humanoid jump charges (the knees bend). */
+const JUMP_FOLD = 0.8;
 /** Share of the gap to the target pose closed per second (a change of mode takes about half a second). */
 const BLEND_RATE = 7;
 /** The pose of the joints a mode drives (radians, metres), blended from one mode to the next. */
@@ -55,6 +59,8 @@ export class BetaRobot implements RobotRig {
   /** Between the piston and the head: undoes the neck's tilt, so that the head stays level. */
   private readonly level = new Group();
   private readonly yaw: Object3D;
+  /** The piston rod mesh: it turns with the head. */
+  private rod: Object3D | undefined;
   private readonly pitch: Object3D;
   private readonly hips: Object3D[];
   /** Both telescopic shins (one mesh): they slide up out of the feet, which stay on the tracks. */
@@ -174,6 +180,7 @@ export class BetaRobot implements RobotRig {
       eyes.position.copy(middle);
     }
     this.eyes = eyes;
+    this.rod = this.piston.getObjectByName('SLIDE_neck_mesh');
     this.eyesScale = 1;
 
     // The belt loop of each track, from its mesh: a stadium around the belt seen from the side.
@@ -274,8 +281,8 @@ export class BetaRobot implements RobotRig {
 
   private retarget() {
     const mode = this.current;
-    this.target = mode === 'humanoid' ? { ...this.humanoid }
-      : mode === 'tall' ? { ...REST_POSE, neck: Math.PI / 2, piston: this.pistonBase + this.lift }
+    this.target = mode === 'humanoid' ? { ...this.humanoid, piston: this.humanoid.piston + Math.max(0, this.lift - HUMANOID_LIFT) }
+      : mode === 'tall' ? { ...REST_POSE, neck: Math.PI / 2, piston: this.pistonBase + Math.max(0, this.lift) }
         : { ...REST_POSE };
   }
 
@@ -322,8 +329,18 @@ export class BetaRobot implements RobotRig {
   }
 
   crouch(seconds: number) {
-    if (!(seconds > 0)) return;
+    if (!(seconds > 0)) {
+      this.shins.position.y = this.pose.shin;
+      return;
+    }
     const down = Math.min(1, seconds / 0.3);
+    if (this.current === 'humanoid') {
+      // Humanoid: the jump charges in the legs, the shins slide in and the body comes down with them.
+      const fold = this.pose.shin * JUMP_FOLD * down;
+      this.shins.position.y = this.pose.shin - fold;
+      this.chassis.position.y -= fold;
+      return;
+    }
     const sway = Math.sin(Math.max(0, seconds - 0.3) * Math.PI * 2 * 1.6) * down * (0.035 + 0.05 * jumpPower(seconds));
     this.chassis.position.y -= CROUCH * down;
     this.chassis.position.x += sway * 0.12;
@@ -348,7 +365,7 @@ export class BetaRobot implements RobotRig {
   }
 
   pointHead(lift: number, yaw: number, pitch: number, roll = 0) {
-    if (lift !== this.lift && this.current === 'tall') {
+    if (lift !== this.lift && this.current !== 'compact') {
       this.lift = lift;
       this.retarget();
       // The neck follows the keys at once (the camera does): only a change of mode blends.
@@ -356,7 +373,11 @@ export class BetaRobot implements RobotRig {
       this.applyMode();
     }
     this.lift = lift;
-    this.yaw.rotation.y = yaw;
+    // Compact: the head lies on the deck, neither turned nor slid out (greg, 2026-12-14).
+    const turn = this.current === 'compact' ? 0 : Math.max(-HEAD_YAW, Math.min(HEAD_YAW, yaw));
+    this.yaw.rotation.y = turn;
+    // The round piston rod with its flat top turns with the head (about its own axis, −Z).
+    if (this.rod) this.rod.rotation.z = -turn;
     this.pitch.rotation.set(pitch, 0, -roll, 'XYZ');
     // The last call of an image: the tracks have their pose (suspension and mood) by now.
     this.placeGrousers();

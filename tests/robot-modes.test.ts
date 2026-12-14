@@ -88,8 +88,12 @@ describe('dans le monde', () => {
     expect(world.body.mode).toBe('humanoid');
     expect(world.body.head).toBe(HUMANOID_LIFT);
     expect(world.body.height).toBeCloseTo(robotDimensions.height + HUMANOID_LIFT, 6);
-    // The neck keys do nothing in a fixed mode.
-    expect(world.apply({ type: 'head', direction: 1 })).toBe(false);
+    // greg (2026-12-14): in humanoid, H/B slide the head out of the hull and back, never below its rest.
+    expect(world.apply({ type: 'head', direction: 1 })).toBe(true);
+    expect(world.body.head).toBeGreaterThan(HUMANOID_LIFT);
+    expect(world.apply({ type: 'head', direction: -1 })).toBe(true);
+    expect(world.body.head).toBeCloseTo(HUMANOID_LIFT, 6);
+    expect(world.apply({ type: 'head', direction: -1 })).toBe(false);
     expect(world.apply({ type: 'aim', yaw: 0.8, pitch: 0.3, roll: 0.2 })).toBe(true);
     expect(world.body.aim).toEqual([0.8, 0.3, 0.2]);
     // Compact: the head folds down on the front (ADR 0150): 12° aside, 30° down at most, no lean.
