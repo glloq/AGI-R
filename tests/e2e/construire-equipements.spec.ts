@@ -49,15 +49,14 @@ test('rail : haut-parleurs et caméras de la salle, ajout d’un modèle, « Aut
   await expect(page.locator('[data-rx-card] [data-key="label"]')).toHaveValue(/Commander/);
 });
 
-test('rail : objets et socles de la salle, chacun avec sa paire (CO-9)', async ({ page }) => {
+test('rail : objets et socles de la salle dans « Actionneurs », chacun avec sa paire (CO-9, AC-4)', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await openTestRoom(page, fixtureRoom('salles/inventory'), { atelier: 'construire' });
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
-  await left.getByRole('button', { name: 'Objets et socles', exact: true }).click();
-  await expect(left.locator('[data-route-family]')).toHaveText('Objets et socles');
+  await left.getByRole('button', { name: 'Actionneurs', exact: true }).click();
+  await expect(left.locator('[data-route-family]')).toHaveText('Actionneurs');
   const side = left.locator('[data-equipment-side]');
-  await expect(side.locator('[data-equipment-model]')).toHaveCount(7);
   await expect(side.locator('[data-equipment-item="inventory-1-amber"] [data-equipment-pair]')).toHaveText(/^Se pose dans « .+ »$/);
   await expect(side.locator('[data-equipment-item="inventory-1-amber-socket"] [data-equipment-pair]')).toHaveText(/^Attend « .+ »$/);
   // A new module: no socket waits for it yet. A ready pair: the fuse and the box that takes it.
@@ -66,7 +65,8 @@ test('rail : objets et socles de la salle, chacun avec sa paire (CO-9)', async (
   await expect(side.locator('[data-equipment-item]')).toHaveCount(before + 1);
   await expect(side.locator('[data-equipment-pair][data-warn]').last()).toHaveText('Aucun socle ne l’attend');
   await side.locator('[data-equipment-model="prefab:door-fuse"]').click();
-  await expect(side.locator('[data-equipment-item]')).toHaveCount(before + 3);
+  // The fuse, the box that takes it, and the button behind the door (all actuators, AC-4).
+  await expect(side.locator('[data-equipment-item]')).toHaveCount(before + 4);
   await expect(side.locator('[data-equipment-pair]', { hasText: 'Attend « Fusible' }).last()).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('objets.png') });
 });

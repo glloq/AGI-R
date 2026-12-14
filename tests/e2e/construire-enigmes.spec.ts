@@ -1,5 +1,6 @@
-// Lots E-1 to E-6 (docs/73) : la famille « Énigmes » des Outils pose une énigme déjà reliée à sa
-// porte ; changer le code du clavier change la note posée à côté (réponse 136).
+// Lots E-1 to E-6 (docs/73) : une énigme toute prête du Catalogue (rubrique « Énigmes de porte » des
+// Assemblages, AC-4 : plus dans les Outils) pose son digicode, listé dans « Actionneurs » ; changer
+// le code du clavier change la note posée à côté (réponse 136).
 import { expect, test } from '@playwright/test';
 import { fixtureRoom, openTestRoom } from './helpers';
 
@@ -9,12 +10,14 @@ test('énigmes : le code se pose en un clic, la note près du clavier suit le no
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
   const left = page.locator('[data-panel="left"]');
+  await left.getByRole('tab', { name: 'Catalogue' }).click();
+  await left.getByRole('group', { name: 'Parties du catalogue' }).getByRole('button', { name: 'Assemblages' }).click();
+  await left.locator('[data-catalog-section="assemblies/portes"] > summary').click();
+  await left.locator('[data-catalog-item="prefab:door-vault"]').click();
   await left.getByRole('tab', { name: 'Outils' }).click();
-  await left.getByRole('button', { name: 'Énigmes', exact: true }).click();
-  await expect(left.locator('[data-route-family]')).toHaveText('Énigmes');
+  await left.getByRole('button', { name: 'Actionneurs', exact: true }).click();
+  await expect(left.locator('[data-route-family]')).toHaveText('Actionneurs');
   const side = left.locator('[data-equipment-side]');
-  await expect(side.locator('[data-equipment-model]')).toHaveCount(6); // the three mini-games moved to « Mini-jeux » (MJ-1)
-  await side.locator('[data-equipment-model="prefab:door-vault"]').click();
   const keypad = side.locator('[data-equipment-item]').filter({ hasText: 'Code 0451' });
   await expect(keypad).toHaveCount(1);
   await expect(keypad).not.toContainText('N’ouvre rien');
@@ -28,11 +31,11 @@ test('énigmes : le code se pose en un clic, la note près du clavier suit le no
   const note = page.locator('[data-tree-item$="-code"]').first();
   await note.click();
   await expect(page.getByRole('textbox', { name: /^Texte \(/ })).toHaveValue(/COFFRE\n7319/);
-  // The order of three buttons, listed with its order.
+  // The ready puzzles are no longer cards of the tools (AC-4): the actuators are single pieces.
   await left.getByRole('tab', { name: 'Outils' }).click();
-  await left.getByRole('button', { name: 'Énigmes', exact: true }).click();
-  await side.locator('[data-equipment-model="prefab:door-pattern"]').click();
-  await expect(side.locator('[data-equipment-item]').filter({ hasText: 'Ordre C · A · B' })).toHaveCount(1);
+  await left.getByRole('button', { name: 'Actionneurs', exact: true }).click();
+  await expect(side.locator('[data-equipment-model^="prefab:door-pattern"]')).toHaveCount(0);
+  await expect(side.locator('[data-equipment-model="kit:digicode"]')).toHaveCount(1);
 });
 
 // Lot E-8 (réponse 217) : la fiche d'une énigme choisit sa récompense et peut noter sa réussite
