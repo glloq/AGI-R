@@ -6,13 +6,15 @@ AGI-R (à lire « agir ») est un jeu solo d'énigmes et de chasse au trésor en
 
 ## ▶ Essayer
 
-**[Ouvrir l’éditeur de niveaux (AGI-R Lab)](https://glloq.github.io/AGI-R/studio/?page=studio&scene=complexe&edit=1)** : l’éditeur s’ouvre directement sur la carte d’exemple **Complexe**, dans l’atelier « Construire », sans lancer la partie. **Tester** joue la salle éditée, **Éditer** y revient.
+**[Jouer (niveau N1)](https://glloq.github.io/AGI-R/)** : le jeu seul, R‑01 replié dans sa capsule de départ.
+
+**[Ouvrir l’éditeur de niveaux (AGI-R Lab)](https://glloq.github.io/AGI-R/Lab)** : l’éditeur s’ouvre sur une pièce vide, dans l’atelier « Construire », prêt à construire un niveau depuis zéro. **Tester** joue la salle éditée, **Éditer** y revient. `https://glloq.github.io/AGI-R/Lab/<nom>` ouvre directement un niveau du Lab par son nom (`Lab/N1`, `Lab/Complexe`, `Lab/Noir`…), y compris les niveaux de développement qui ne sont pas listés ici.
 
 ### Jouer aux cartes d’exemple
 
 Version joueur : la carte seule, avec les boutons du jeu (Carnet, Recommencer, Aide, Réglages) et aucun outil du Lab. Ctrl+clic (ou clic molette) ouvre la carte dans un nouvel onglet.
 
-- [Campagne « Complexe R‑01 »](https://glloq.github.io/AGI-R/) — sept salles enchaînées, carnet et sauvegarde locale : le jeu seul, sans le Lab (`studio/#/play` reste la même campagne dans le Lab, avec le kit et les modèles importés dans le navigateur).
+- [Campagne « Complexe R‑01 »](https://glloq.github.io/AGI-R/studio/#/play) — sept salles enchaînées, carnet et sauvegarde locale, dans le Joueur du Lab.
 - [Complexe](https://glloq.github.io/AGI-R/studio/?page=jouer&scene=complexe) — six salles, cinq éclairages (accueil chaud, couloir et sas aux néons froids, salle serveurs surélevée dans la pénombre, chaufferie en secours rouge clignotant, réserve noire), câbles, tuyaux, lignes au sol, conduit, caisse sur une plaque et code peint dans le noir.
 - [Noir](https://glloq.github.io/AGI-R/studio/?page=jouer&scene=noir) — un sous-sol sans aucune lampe : la lampe du robot, la lueur des commandes et un câble lumineux guident jusqu’à la sortie.
 
