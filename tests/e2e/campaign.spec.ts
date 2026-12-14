@@ -2,9 +2,11 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { readZip } from '../../src/content/zip';
-import { openFiles } from './helpers';
+import { openFiles, serveCampaignFixture } from './helpers';
 
 test('le jeu publié se rouvre dans le Studio, se modifie et s’exporte à l’identique', async ({ page }) => {
+  // A published game of seven rooms and twelve links: the former campaign (the site's own is N1 alone).
+  await serveCampaignFixture(page);
   await page.goto('./studio/?page=studio&scene=complexe');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   const exporting = await openFiles(page, 'Exporter');
@@ -27,8 +29,8 @@ test('le jeu publié se rouvre dans le Studio, se modifie et s’exporte à l’
   expect(download.suggestedFilename()).toBe('complexe-r01-v1.zip');
   const files = readZip(new Uint8Array(readFileSync((await download.path())!)));
   // Plus the notice to AIs (AI_README.md), which the build also puts in the site's game/ folder.
-  expect([...files.keys()].sort()).toEqual(['AI_README.md', 'campaign.json', ...JSON.parse(readFileSync('public/game/campaign.json', 'utf8')).levels.map((level: { file: string }) => level.file)].sort());
-  for (const [name, bytes] of files) expect(Buffer.from(bytes).equals(readFileSync(name === 'AI_README.md' ? name : `public/game/${name}`)), name).toBe(true);
+  expect([...files.keys()].sort()).toEqual(['AI_README.md', 'campaign.json', ...JSON.parse(readFileSync('tests/fixtures/campagne-r01/campaign.json', 'utf8')).levels.map((level: { file: string }) => level.file)].sort());
+  for (const [name, bytes] of files) expect(Buffer.from(bytes).equals(readFileSync(name === 'AI_README.md' ? name : `tests/fixtures/campagne-r01/${name}`)), name).toBe(true);
   await expect(dialog.locator('[data-campaign-status]')).toContainText('Jeu « Complexe R-01 » exporté : 7 niveau(x)');
 
   // The room being edited joins the game; an exit unlinked, then the room removed.

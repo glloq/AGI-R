@@ -23,6 +23,11 @@ const scenes: readonly LabScene[] = [
   // The bench of the sound engine (audio v2), last of the example maps.
   { key: 'acoustic-lab', label: 'Z Industries — Acoustic Lab', roomId: 'z-industries-acoustic-lab', guide: 'Banc du moteur sonore : 20 convoyeurs, 10 moteurs, 10 ventilateurs, 5 vérins, 5 portes, deux étages. Le bouton de la salle de contrôle fait jouer l’alarme, dont les quatre notes (écrites aussi en sous-titre) ouvrent la sortie.',
     load: () => import('./maps/acoustic-lab').then(module => module.acousticLabRoom()) },
+  // The level of the published game (the site's root plays it) and the empty room /AGI-R/Lab opens.
+  { key: 'n1', label: 'N1', roomId: 'niveau-n1', guide: 'Le niveau du jeu publié : une pièce vide, R-01 replié (tank compact) dans sa capsule de départ.',
+    load: () => import('./maps/une-piece').then(module => module.n1Room()) },
+  { key: 'vide', label: 'Pièce vide', roomId: 'piece-vide', guide: 'Une seule pièce vide, prête à construire un niveau depuis zéro.',
+    load: () => import('./maps/une-piece').then(module => module.videRoom()) },
 ];
 
 /**
@@ -38,8 +43,13 @@ export const labCatalog: readonly LabScene[] = scenes.map(scene => scene.station
   },
 });
 
+/**
+ * The scene of a key, its case ignored: /AGI-R/Lab/N1 opens « n1 » (public/404.html sends a
+ * /AGI-R/Lab/<nom> address to `?scene=<nom>`).
+ */
 export function findLabScene(key: string | null | undefined) {
-  return labCatalog.find(scene => scene.key === key);
+  const wanted = key?.toLowerCase();
+  return labCatalog.find(scene => scene.key === key) ?? labCatalog.find(scene => scene.key.toLowerCase() === wanted);
 }
 
 /**
@@ -62,7 +72,7 @@ export const labEntries: readonly { readonly key: string; readonly label: string
  * stays reachable by its link (`?scene=<clé>`).
  */
 export const LAB_SHOWCASE = {
-  levels: { label: 'Cartes d’exemple', keys: ['complexe', 'noir', 'acoustic-lab'] },
+  levels: { label: 'Cartes d’exemple', keys: ['complexe', 'noir', 'acoustic-lab', 'n1', 'vide'] },
 } as const;
 
 export type ShowcaseGroup = keyof typeof LAB_SHOWCASE;

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AGI-R</title>
+  <script>
+    // Short addresses of the Lab (greg, 2026-12-14). GitHub Pages serves this page for any path it
+    // has no file for: /AGI-R/Lab opens the Lab on an empty room, /AGI-R/Lab/<nom> the level <nom>
+    // (a key of the Lab's catalogue, case ignored), straight in the editor. The same rule holds under
+    // a branch preview (/AGI-R/apercu/<branche>/Lab/…). Any other unknown address goes to the game.
+    (function () {
+      var match = /^(.*\/)lab(?:\/([^/]+))?\/?$/i.exec(location.pathname);
+      if (match) {
+        var scene = match[2] ? decodeURIComponent(match[2]) : 'vide';
+        location.replace(match[1] + 'studio/?page=studio&scene=' + encodeURIComponent(scene) + '&edit=1' + location.hash);
+        return;
+      }
+      var preview = /^(\/AGI-R\/(?:apercu\/[^/]+\/)?)/.exec(location.pathname);
+      document.addEventListener('DOMContentLoaded', function () {
+        document.querySelector('a').href = preview ? preview[1] : '/';
+      });
+    })();
+  </script>
+  <style>body { margin: 0; min-height: 100vh; display: grid; place-content: center; gap: 12px; background: #070e09; color: #d9e7d2; font: 16px system-ui, sans-serif; text-align: center; } a { color: #c6ff18; }</style>
+</head>
+<body>
+  <p>Cette adresse n’existe pas.</p>
+  <p><a href="/">Ouvrir le jeu</a></p>
+</body>
+</html>

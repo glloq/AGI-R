@@ -1,9 +1,9 @@
-// Le jeu (lots G2, G7, G10 ; ADR 0101 DP1, DP10) : à la racine du site, la campagne sans rien du Lab.
+// Le jeu (lots G2, G7, G10 ; ADR 0101 DP1, DP10) : à la racine du site, le niveau N1 (greg, 2026-12-14) sans rien du Lab.
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { enterThroughBoot, untilPlayable } from './helpers';
+import { enterThroughBoot, serveCampaignFixture, untilPlayable } from './helpers';
 
-test('le jeu, à la racine, joue la campagne : vue, progression, carnet, sans en-tête ni fichier du Lab', async ({ page }) => {
+test('le jeu, à la racine, joue le niveau N1 : vue, progression, carnet, sans en-tête ni fichier du Lab', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(String(error)));
   const scripts: string[] = [];
@@ -15,8 +15,10 @@ test('le jeu, à la racine, joue la campagne : vue, progression, carnet, sans en
   await enterThroughBoot(page);
   await untilPlayable(page);
   await expect(page.locator('canvas[data-robot-model]')).toHaveCount(1);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Atelier de référence');
-  await expect(page.locator('[data-progress]')).toContainText('Salle 1/7');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('N1');
+  await expect(page.locator('[data-progress]')).toContainText('Salle 1/1');
+  // R-01 starts folded (« Tank compact »).
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-modes', 'compact:active tall humanoid');
   await expect(page.locator('#boot')).toBeHidden();
   // The player's own controls only: help, settings, notebook.
   await expect(page.getByRole('button', { name: 'Aide' })).toBeVisible();
@@ -45,6 +47,9 @@ test('le jeu refuse un paquet d’une autre version, avec un message et « Rées
 });
 
 test('le jeu : la pause arrête la partie, l’accueil propose de continuer puis confirme une nouvelle partie', async ({ page }) => {
+  // A room whose start already changes the visit, so the first checkpoint is written at once (N1's
+  // empty room has nothing to save yet).
+  await serveCampaignFixture(page);
   await page.goto('./');
   await enterThroughBoot(page);
   await untilPlayable(page);
@@ -112,7 +117,7 @@ test('une sauvegarde d’un autre jeu n’est pas proposée : l’accueil le dit
       read.onerror = () => reject(read.error);
     };
     request.onerror = () => reject(request.error);
-  }))).toBe('complexe-r01-v1');
+  }))).toBe('agi-r-n1');
 });
 
 test('les anciens liens du Studio et du Lab mènent sous studio/, avec leur scène', async ({ page }) => {
@@ -133,4 +138,15 @@ test('le site publié sert AI_README.md (G.H.O.S.T. PROTOCOL) à sa racine et da
     expect(response.ok(), path).toBe(true);
     expect(await response.text(), path).toBe(expected);
   }
+});
+
+test('les adresses courtes du Lab : /Lab ouvre une pièce vide, /Lab/<nom> le niveau, majuscules ignorées', async ({ page }) => {
+  await page.goto('./Lab');
+  await expect(page).toHaveURL(/\/AGI-R\/studio\/\?page=studio&scene=vide&edit=1$/);
+  await expect(page.locator('[data-scene]')).toHaveValue('vide');
+  await page.goto('./Lab/N1');
+  await expect(page).toHaveURL(/\/AGI-R\/studio\/\?page=studio&scene=N1&edit=1$/);
+  await expect(page.locator('[data-scene]')).toHaveValue('n1');
+  await page.goto('./lab/noir/');
+  await expect(page.locator('[data-scene]')).toHaveValue('noir');
 });

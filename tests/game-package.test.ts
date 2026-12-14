@@ -1,6 +1,7 @@
-import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync, rmSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { campaignManifest, campaignRooms } from '../src/content/campaign';
+import { publishedManifest, publishedRooms } from '../src/content/published-game';
 import { gamePackageOf } from '../src/content/game-export';
 import { GAME_PACKAGE_VERSION, readGamePackage, readPackagedLevel } from '../src/content/game-package';
 import { ROOM_SCHEMA_VERSION } from '../src/content/room';
@@ -10,11 +11,17 @@ import { simulateTick } from '../src/runtime/replay';
 import { World } from '../src/runtime/world';
 
 /**
- * Game package of the campaign (lot G3, ADR 0103), shipped in `public/game/`. It is written by
- * the Studio's export and kept equal to it here: after a change of the campaign or of the export,
- * `npm run game:package` writes it again (AGI_R_WRITE_GAME_PACKAGE=1).
+ * Game packages written by the Studio's export and kept equal to it here (lot G3, ADR 0103): the
+ * published game (`public/game/`, the level N1, played at the site's root) and the former campaign
+ * « Complexe R-01 » (`tests/fixtures/campagne-r01/`, the engine's multi-room test package, served
+ * in place of the published one by the e2e tests that cross rooms). After a change of a level or of
+ * the export, `npm run game:package` writes both again (AGI_R_WRITE_GAME_PACKAGE=1).
  */
-const DIR = 'public/game';
+const PACKAGES = [
+  { name: 'jeu publié (N1)', dir: 'public/game', rooms: publishedRooms(), manifest: publishedManifest as unknown, interactions: 0 },
+  { name: 'campagne Complexe R-01', dir: 'tests/fixtures/campagne-r01', rooms: campaignRooms, manifest: campaignManifest, interactions: 20 },
+];
+const DIR = 'tests/fixtures/campagne-r01';
 
 /** Numbers within 1e-9 (the float noise the export rounds away), everything else equal. */
 function expectClose(actual: unknown, expected: unknown, path = '') {
@@ -30,47 +37,68 @@ function expectClose(actual: unknown, expected: unknown, path = '') {
   }
   expect(actual, path).toBe(expected);
 }
-const built = gamePackageOf(campaignRooms, campaignManifest);
-const manifestText = `${JSON.stringify(built.manifest, null, 2)}\n`;
-
-describe('paquet de jeu de la campagne', () => {
-  it('public/game est celui que le Studio exporte aujourd’hui (sinon : npm run game:package)', () => {
-    if (process.env.AGI_R_WRITE_GAME_PACKAGE === '1') {
-      mkdirSync(`${DIR}/levels`, { recursive: true });
-      for (const file of readdirSync(`${DIR}/levels`)) if (!built.files.has(`levels/${file}`)) throw new Error(`Fichier en trop : ${DIR}/levels/${file}`);
-      writeFileSync(`${DIR}/campaign.json`, manifestText);
-      for (const [name, bytes] of built.files) writeFileSync(`${DIR}/${name}`, bytes);
-    }
-    expect(readFileSync(`${DIR}/campaign.json`, 'utf8')).toBe(manifestText);
-    expect(readdirSync(`${DIR}/levels`).sort()).toEqual([...built.files.keys()].map(name => name.slice('levels/'.length)).sort());
-    for (const [name, bytes] of built.files) expect(new Uint8Array(readFileSync(`${DIR}/${name}`)), name).toEqual(bytes);
-  });
-
-  it('le jeu le relit sans migration et joue le même monde que la campagne écrite dans le Studio', () => {
-    const manifest = readGamePackage(JSON.parse(readFileSync(`${DIR}/campaign.json`, 'utf8')));
-    const rooms = manifest.levels.map(entry => readPackagedLevel(entry, new Uint8Array(readFileSync(`${DIR}/${entry.file}`))).room);
-    // The campaign's own checks (exits, spawn points, travelling objects, goal) hold on the package.
-    const packaged = new Journey(rooms, manifest.campaign);
-    expect(packaged.roomIds).toEqual(new Journey(campaignRooms, campaignManifest).roomIds);
-    let pressed = 0;
-    for (const [index, source] of campaignRooms.entries()) {
-      const original = new World(source);
-      const id = original.room.id;
-      const game = new World(rooms.find(room => room.id === id));
-      const pilot = trajectory(4000 + index);
-      for (let tick = 0; tick < 150; tick++) {
-        const target = tick % 10 === 9 ? original.nearestInteractable() : undefined;
-        expect(game.nearestInteractable()?.label, `${id}, tick ${tick}`).toBe(original.nearestInteractable()?.label);
-        if (target) pressed++;
-        const input = { drive: pilot.at(tick), actions: target ? [{ type: 'interact' as const, entity: target.id }] : [] };
-        simulateTick(original, input);
-        simulateTick(game, input);
+for (const { name, dir, rooms: sources, manifest: sourceManifest, interactions } of PACKAGES) {
+  const packaged = gamePackageOf(sources, sourceManifest);
+  const text = `${JSON.stringify(packaged.manifest, null, 2)}\n`;
+  describe(`paquet de jeu : ${name}`, () => {
+    it(`${dir} est celui que le Studio exporte aujourd’hui (sinon : npm run game:package)`, () => {
+      if (process.env.AGI_R_WRITE_GAME_PACKAGE === '1') {
+        mkdirSync(`${dir}/levels`, { recursive: true });
+        for (const file of readdirSync(`${dir}/levels`)) if (!packaged.files.has(`levels/${file}`)) rmSync(`${dir}/levels/${file}`);
+        writeFileSync(`${dir}/campaign.json`, text);
+        for (const [file, bytes] of packaged.files) writeFileSync(`${dir}/${file}`, bytes);
       }
-      expectClose(game.snapshot(), original.snapshot(), id);
-    }
-    expect(pressed).toBeGreaterThan(20);
-  }, 60_000);
+      expect(readFileSync(`${dir}/campaign.json`, 'utf8')).toBe(text);
+      expect(readdirSync(`${dir}/levels`).sort()).toEqual([...packaged.files.keys()].map(file => file.slice('levels/'.length)).sort());
+      for (const [file, bytes] of packaged.files) expect(new Uint8Array(readFileSync(`${dir}/${file}`)), file).toEqual(bytes);
+    });
 
+    it('le jeu le relit sans migration et joue le même monde que les salles écrites dans le Studio', () => {
+      const manifest = readGamePackage(JSON.parse(readFileSync(`${dir}/campaign.json`, 'utf8')));
+      const rooms = manifest.levels.map(entry => readPackagedLevel(entry, new Uint8Array(readFileSync(`${dir}/${entry.file}`))).room);
+      // The campaign's own checks (exits, spawn points, travelling objects, goal) hold on the package.
+      const journey = new Journey(rooms, manifest.campaign);
+      expect(journey.roomIds).toEqual(new Journey(sources, sourceManifest).roomIds);
+      let pressed = 0;
+      for (const [index, source] of sources.entries()) {
+        const original = new World(source);
+        const id = original.room.id;
+        const game = new World(rooms.find(room => room.id === id));
+        const pilot = trajectory(4000 + index);
+        for (let tick = 0; tick < 150; tick++) {
+          const target = tick % 10 === 9 ? original.nearestInteractable() : undefined;
+          expect(game.nearestInteractable()?.label, `${id}, tick ${tick}`).toBe(original.nearestInteractable()?.label);
+          if (target) pressed++;
+          const input = { drive: pilot.at(tick), actions: target ? [{ type: 'interact' as const, entity: target.id }] : [] };
+          simulateTick(original, input);
+          simulateTick(game, input);
+        }
+        expectClose(game.snapshot(), original.snapshot(), id);
+      }
+      expect(pressed).toBeGreaterThanOrEqual(interactions);
+    }, 60_000);
+
+    it('chaque niveau du paquet est déjà compilé : un second export n’y change rien', () => {
+      expect(existsSync(`${dir}/campaign.json`)).toBe(true);
+      const again = gamePackageOf([...packaged.files.values()].map(bytes => JSON.parse(new TextDecoder().decode(bytes))), sourceManifest);
+      expect([...again.files.values()]).toEqual([...packaged.files.values()]);
+    });
+  });
+}
+
+describe('le jeu publié (greg, 2026-12-14)', () => {
+  it('est le niveau N1 : une pièce, R-01 replié dans sa capsule de départ', () => {
+    const manifest = readGamePackage(JSON.parse(readFileSync('public/game/campaign.json', 'utf8')));
+    expect(manifest.campaign).toMatchObject({ id: 'agi-r-n1', entry: 'niveau-n1', routes: [] });
+    expect(manifest.levels.map(level => level.id)).toEqual(['niveau-n1']);
+    const [room] = manifest.levels.map(entry => readPackagedLevel(entry, new Uint8Array(readFileSync(`public/game/${entry.file}`))).room);
+    expect(room!.settings?.robotModes?.start).toBe('compact');
+    expect(room!.entities.filter(entity => entity.mechanism?.type === 'capsule').map(entity => (entity.mechanism as { start?: boolean }).start)).toEqual([true]);
+  });
+});
+
+describe('paquet de jeu : contrôles à la lecture', () => {
+  const manifestText = readFileSync(`${DIR}/campaign.json`, 'utf8');
   it('refuse un autre format, une autre version, un niveau absent, une taille ou une salle qui ne correspond pas', () => {
     const manifest = JSON.parse(manifestText);
     expect(() => readGamePackage({ ...manifest, format: 'autre' })).toThrow(/pas un paquet/);
@@ -83,9 +111,4 @@ describe('paquet de jeu de la campagne', () => {
     expect(() => readPackagedLevel({ ...second!, bytes: bytes.byteLength }, bytes)).toThrow(/contient la salle/);
   });
 
-  it('chaque niveau du paquet est déjà compilé : un second export n’y change rien', () => {
-    expect(existsSync(`${DIR}/campaign.json`)).toBe(true);
-    const again = gamePackageOf([...built.files.values()].map(bytes => JSON.parse(new TextDecoder().decode(bytes))), campaignManifest);
-    expect([...again.files.values()]).toEqual([...built.files.values()]);
-  });
 });
