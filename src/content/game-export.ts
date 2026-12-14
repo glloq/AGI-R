@@ -5,6 +5,7 @@ import { gameTerminals } from './terminals';
 import { campaignManifestSchema } from './campaign-manifest';
 import { packGame } from './game-package';
 import { soundsForPlay } from './sound-export';
+import { DEFAULT_DESIGN_PROFILE } from './resources/profile';
 
 /**
  * « Exporter pour le jeu » (ADR 0097, ADR 0098): the smallest file that plays the same level.
@@ -46,14 +47,14 @@ export function gameLevel(input: Room) {
   const defaults = sameJson(roomSchema.parse(compact), reference) ? compact : used;
   const rounded = withoutNoise(defaults) as Room;
   const room = close(roomSchema.parse(rounded), reference) ? rounded : defaults;
-  return { room, removed: { ...removed, soundVariants: sounds.removed.variants, soundSettings: sounds.removed.settings }, bytes: { before, after: JSON.stringify(room).length } };
+  return { room, removed: { ...removed, soundMerged: sounds.removed.merged, soundVariants: sounds.removed.variants, soundSettings: sounds.removed.settings, soundFiles: sounds.removed.files }, bytes: { before, after: JSON.stringify(room).length } };
 }
 
 /** « 12,1 ko au lieu de 15,9 ko, 1 mémoire et 2 clips inutilisés retirés » (the room text, before its resources). */
 export function describeGameLevel(level: ReturnType<typeof gameLevel>) {
   const kb = (bytes: number) => `${(bytes / 1024).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} ko`;
   const names = { memories: 'mémoire(s)', motions: 'mouvement(s)', clips: 'clip(s)', cameras: 'caméra(s)', reactions: 'réaction(s) désactivée(s)', tracks: 'piste(s) jamais jouée(s)',
-    soundVariants: 'variante(s) sonore(s)', soundSettings: 'réglage(s) de son sans effet' } as const;
+    soundMerged: 'son(s) en double', soundVariants: 'variante(s) sonore(s)', soundSettings: 'réglage(s) de son sans effet', soundFiles: 'fichier(s) sonore(s)' } as const;
   const parts = (Object.keys(names) as (keyof typeof names)[]).filter(key => level.removed[key] > 0).map(key => `${level.removed[key]} ${names[key]}`);
   return `${kb(level.bytes.after)} au lieu de ${kb(level.bytes.before)}${parts.length ? ` ; inutilisés, retirés : ${parts.join(', ')}` : ''}`;
 }
@@ -61,8 +62,10 @@ export function describeGameLevel(level: ReturnType<typeof gameLevel>) {
 function withoutEditData(room: Room): Room {
   const copy = structuredClone(room);
   if (copy.objectives) delete copy.objectives.note;
-  // The design resource profile (v47, docs/51) only steers the Lab's Resource Monitor.
-  if (copy.settings?.resources) {
+  // The design resource profile (v47, docs/51) steers the Lab's Resource Monitor, and the caps of
+  // the sound player (audio v2, A1): kept when it is not the default one, so the game plays the
+  // sounds the atelier showed.
+  if (copy.settings?.resources && (copy.settings.resources.target ?? DEFAULT_DESIGN_PROFILE) === DEFAULT_DESIGN_PROFILE) {
     delete copy.settings.resources;
     if (!Object.keys(copy.settings).length) delete copy.settings;
   }

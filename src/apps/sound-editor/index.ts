@@ -13,6 +13,14 @@ import { ambienceReaction, cuesOf, soundKindOf, soundKinds, soundTuned, usageOf,
 import { roomOwners, sourceGroups } from './source-tree';
 import { groundReach, storeyReach } from './storey-reach';
 import { synthControls } from './synth-controls';
+import { zzfxDesigner } from './zzfx-designer';
+import { openMachineSounds } from './machine-sounds';
+import { openTimeline } from './timeline-composer';
+import { kib, optimizeSounds, soundReport } from './sound-diagnostic';
+import { componentKind } from '../../content/sound-bank';
+import { openSoundImport, soundFileInput } from './audio-import/import-dialog';
+import { LICENSE_LABELS } from './audio-import/sources';
+import { base64Bytes } from '../../content/sound-files';
 import { tuneComposer } from './tune-composer';
 import { SOUND_LOOPS } from '../../content/sound-loops';
 import { SOUND_LOOP_LABELS } from './tune-presets';
@@ -27,6 +35,11 @@ import type { Entity, FloorPlan, Room } from '../../content/room';
 import { button, el, field, tabStep } from '../dom';
 import { roomBounds } from '../editor-camera-bar';
 import { KeptPrefs, SOUND_PREFS_KEY } from '../kept-prefs';
+import { materialSoundsPane } from './material-sounds-pane';
+import { planLayers } from '../plan/plan-layers';
+import { drawGroundNoise, FAMILY_COLOURS, groundFamilies, groundObjects } from './ground-noise';
+import { knockSettings } from '../../audio/impacts';
+import { SOUND_FAMILY_LABELS } from '../../content/material-sounds';
 import { soundEnabled } from '../layout';
 import { drawPlan, type PlanObject } from '../plan/render';
 import { icon, type IconName } from '../icons';
@@ -398,6 +411,16 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     }
     if (!soundEnabled()) {
       status.textContent = 'Le son est coupé dans les réglages.';
+    } else if (isVariant(key) && variantOf(key) && componentKind(variantOf(key)!) !== 'synth') {
+      // A ZzFX, imported or composed sound (audio v2): played by the bank, as in the game.
+      const room = editor.document;
+      player.useBank(room?.settings?.soundLibrary as never, room?.settings?.soundFiles);
+      void player.prepare().then(() => {
+        if (player.play(key, performance.now(), gain, undefined, muffled)) {
+          if (gain > 0) stop.disabled = false;
+          status.textContent = `Préécoute · ${soundLabel(key)}${muffled ? ' · assourdi par un mur' : ''}`;
+        }
+      });
     } else if (player.play(cue, performance.now(), gain, settings, muffled)) {
       if (gain > 0) stop.disabled = false;
       status.textContent = `Préécoute · ${soundLabel(key)}${muffled ? ' · assourdi par un mur' : ''}`;
@@ -415,8 +438,97 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     draw(true);
   }
 
+  /**
+   * A ZzFX sound of the level (audio v2, A3): made with the designer, saved as a variant of the
+   * bank. `key` absent: a new one, played instead of `base` where it is assigned.
+   */
+  function editZzfx(key: VariantId | undefined, base: Cue = 'click') {
+    const variant = key ? variantOf(key) : undefined;
+    const designer = zzfxDesigner(variant?.zzfx, variant?.seed ?? 1);
+    const name = el('input', { type: 'text', maxLength: 60, required: true, value: variant?.label ?? 'Son ZzFX' });
+    const replaces = el('select', {}, ...librarySections.flatMap(section => section.cues.map(cue => el('option', { value: cue, selected: cue === (variant?.base ?? base) }, labels[cue]))));
+    const form = el('form', { className: 'zzfx-form' },
+      el('h2', {}, key ? `Son ZzFX · ${variant?.label ?? ''}` : 'Nouveau son ZzFX'),
+      field('Nom du son', name), field('Joue à la place de', replaces),
+      designer.element,
+      el('div', { className: 'sound-recipe-actions' }, button('Annuler', () => recipe.close()), el('button', { type: 'submit' }, 'Enregistrer dans le niveau')));
+    form.onsubmit = event => {
+      event.preventDefault();
+      const room = editor.document;
+      const label = name.value.trim();
+      if (!room || !label) return;
+      const id: VariantId = key ?? `son-${crypto.randomUUID()}`;
+      const own = room.settings?.soundLibrary?.[id];
+      const soundLibrary = { ...room.settings?.soundLibrary, [id]: {
+        ...own, label, base: replaces.value as Cue, recipe: own?.recipe ?? { pitch: 1, gain: 1 },
+        zzfx: designer.params(), ...(designer.seed() !== 1 ? { seed: designer.seed() } : {}),
+      } };
+      if (editor.commit({ ...room, settings: { ...room.settings, soundLibrary } })) recipe.close();
+    };
+    recipe.onclose = () => { player.stop(); };
+    recipe.replaceChildren(form);
+    recipe.showModal();
+  }
+
+  /** A sound composed on the timeline (greg, 2026-12-13): tracks of sounds dragged in time. */
+  function composeSound(key: VariantId | undefined) {
+    openTimeline({ dialog: recipe, room: () => editor.document, commit: next => editor.commit(next), level: () => level.valueAsNumber / 100, labels }, key);
+  }
+
+  const importInput = soundFileInput(file => {
+    void openSoundImport({
+      dialog: recipe, room: () => editor.document, commit: next => editor.commit(next),
+      cues: librarySections.flatMap(section => section.cues.map(cue => ({ value: cue, label: labels[cue] }))),
+    }, file);
+  });
+
+  /** An imported sound of the level (audio v2, A4): its file, licence and weight, its volume and pitch. */
+  function editSample(key: VariantId) {
+    const room = editor.document;
+    const variant = variantOf(key);
+    const file = variant?.sample ? room?.settings?.soundFiles?.[variant.sample] : undefined;
+    if (!room || !variant || !file) return;
+    const name = el('input', { type: 'text', maxLength: 60, required: true, value: variant.label });
+    const gain = el('input', { type: 'number', min: '0', max: '100', step: '1', value: String(Math.round(variant.recipe.gain * 100)) });
+    const pitch = el('input', { type: 'number', min: '0.5', max: '2', step: '0.01', value: String(variant.recipe.pitch) });
+    const bytes = base64Bytes(file.data);
+    const credit = file.credit;
+    const uses = variantUses(room, key);
+    const remove = button('Supprimer ce son', () => {
+      const current = editor.document;
+      if (!current || variantUses(current, key)) return;
+      const soundLibrary = { ...current.settings?.soundLibrary };
+      delete soundLibrary[key];
+      const soundFiles = { ...current.settings?.soundFiles };
+      // The file goes with its last sound.
+      if (!Object.values(soundLibrary).some(item => item?.sample === variant.sample)) delete soundFiles[variant.sample!];
+      if (editor.commit({ ...current, settings: { ...current.settings, soundLibrary: Object.keys(soundLibrary).length ? soundLibrary : undefined, soundFiles: Object.keys(soundFiles).length ? soundFiles : undefined } })) recipe.close();
+    });
+    remove.disabled = uses > 0;
+    if (uses) remove.title = 'Retirez les affectations avant de supprimer ce son.';
+    const form = el('form', {},
+      el('h2', {}, `Son importé · ${variant.label}`),
+      el('p', { className: 'sound-result-count' }, `${file.mime.replace('audio/', '')} · ${(bytes / 1024).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} Kio · ${file.seconds.toLocaleString('fr-FR')} s · ${file.rate ? `${file.rate / 1000} kHz en jeu` : '48 kHz en jeu'}${file.loop ? ' · boucle' : ''} · ${uses} affectation${uses === 1 ? '' : 's'}`),
+      el('p', { className: 'sound-result-count' }, credit ? `${LICENSE_LABELS[credit.license]}${credit.author ? ` · ${credit.author}` : ''}${credit.proof ? ` · preuve : ${credit.proof}` : ''}` : LICENSE_LABELS.unknown),
+      field('Nom', name), field('Volume (%)', gain), field('Hauteur (multiplicateur)', pitch),
+      el('div', { className: 'sound-recipe-actions' }, glyphButton('Écouter', 'sound', () => listen(key)), remove, button('Annuler', () => recipe.close()), el('button', { type: 'submit' }, 'Enregistrer')));
+    form.onsubmit = event => {
+      event.preventDefault();
+      const current = editor.document;
+      if (!current || !name.value.trim()) return;
+      const soundLibrary = { ...current.settings?.soundLibrary, [key]: { ...variant, label: name.value.trim(), recipe: { ...variant.recipe, gain: (gain.valueAsNumber || 0) / 100, pitch: pitch.valueAsNumber || 1 } } };
+      if (editor.commit({ ...current, settings: { ...current.settings, soundLibrary } })) recipe.close();
+    };
+    recipe.onclose = () => { player.stop(); };
+    recipe.replaceChildren(form);
+    recipe.showModal();
+  }
+
   function editCue(key: SoundKey) {
     const variant = variantOf(key);
+    if (variant?.zzfx && isVariant(key)) { editZzfx(key); return; }
+    if (variant?.sample && isVariant(key)) { editSample(key); return; }
+    if (variant?.parts && isVariant(key)) { composeSound(key); return; }
     const cue = isVariant(key) ? variant?.base : key;
     if (!cue) return;
     const current = recipeOf(key) ?? { pitch: 1, gain: 1 };
@@ -569,19 +681,173 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     recipe.showModal();
   }
 
+  /** Favourite sounds of the library (A8), kept in this browser for every level. */
+  const FAVOURITES_KEY = 'agi-r.sons.favoris';
+  const favourites = new Set<string>((() => {
+    try { const kept = JSON.parse(localStorage.getItem(FAVOURITES_KEY) ?? '[]') as unknown; return Array.isArray(kept) ? kept.filter((item): item is string => typeof item === 'string') : []; } catch { return []; }
+  })());
+  const KIND_FILTERS = [['all', 'Tous les sons'], ['favourites', 'Favoris'], ['engine', 'Sons du moteur'], ['zzfx', 'ZzFX'], ['sample', 'Importés'], ['composite', 'Composés'], ['synth', 'Variantes réglées']] as const;
+  const librarySearch = el('input', { type: 'search', placeholder: 'Chercher un son, une étiquette…', ariaLabel: 'Chercher dans la bibliothèque' });
+  librarySearch.dataset.librarySearch = '';
+  const libraryFilter = el('select', { ariaLabel: 'Sorte de son' }, ...KIND_FILTERS.map(([value, label]) => el('option', { value }, label)));
+  libraryFilter.dataset.libraryFilter = '';
+  librarySearch.oninput = () => showLibrary();
+  libraryFilter.onchange = () => showLibrary();
+  const libraryList = el('div', { className: 'sound-library-list' });
+  library.append(el('div', { className: 'sound-library-search' }, librarySearch, libraryFilter), libraryList);
+
+  /** The library (A8 « Bibliothèque »): the engine's sounds and the level's, searched and sorted. */
   function showLibrary() {
+    const room = editor.document;
+    const words = librarySearch.value.trim().toLocaleLowerCase('fr-FR').split(/\s+/).filter(Boolean);
+    const filter = libraryFilter.value as typeof KIND_FILTERS[number][0];
+    const kindOf = (key: SoundKey) => isVariant(key) ? (variantOf(key) ? componentKind(variantOf(key)!) : 'synth') : 'engine';
+    const KIND_WORDS: Record<string, string> = { engine: 'moteur', zzfx: 'zzfx', sample: 'importé', composite: 'composé', synth: 'variante' };
+    const shown = (key: SoundKey) => {
+      const kind = kindOf(key);
+      if (filter === 'favourites' ? !favourites.has(key) : filter !== 'all' && filter !== kind) return false;
+      if (!words.length) return true;
+      const variant = isVariant(key) ? variantOf(key) : undefined;
+      const file = variant?.sample ? room?.settings?.soundFiles?.[variant.sample] : undefined;
+      const text = [soundLabel(key), KIND_WORDS[kind], ...(file?.tags ?? []), file?.credit?.author ?? '', file?.label ?? ''].join(' ').toLocaleLowerCase('fr-FR');
+      return words.every(word => text.includes(word));
+    };
     const row = (key: SoundKey, glyph: IconName) => {
       const label = soundLabel(key);
       const tune = glyphButton(label, glyph, () => editCue(key));
       tune.title = `Modifier ${label} pour ce niveau`;
       const preview = glyphButton('', 'sound', () => listen(key));
       preview.setAttribute('aria-label', `Écouter ${label}`);
-      return el('div', { className: 'sound-library-row' }, tune, preview);
+      const star = el('button', { type: 'button', className: 'sound-favourite' }, favourites.has(key) ? '★' : '☆');
+      star.setAttribute('aria-pressed', String(favourites.has(key)));
+      star.setAttribute('aria-label', `Favori : ${label}`);
+      star.dataset.favourite = key;
+      star.onclick = () => {
+        if (favourites.has(key)) favourites.delete(key); else favourites.add(key);
+        try { localStorage.setItem(FAVOURITES_KEY, JSON.stringify([...favourites])); } catch { /* private mode: kept for the session */ }
+        showLibrary();
+      };
+      return el('div', { className: 'sound-library-row' }, tune, preview, star);
     };
-    const variants = Object.keys(editor.document?.settings?.soundLibrary ?? {}) as VariantId[];
-    library.replaceChildren(...librarySections.flatMap(section =>
-      [el('h3', {}, section.label), ...section.cues.map(cue => row(cue, section.glyph))]));
-    if (variants.length) library.append(el('h3', {}, 'Variantes du niveau'), ...variants.map(key => row(key, 'sliders')));
+    const variants = (Object.keys(room?.settings?.soundLibrary ?? {}) as VariantId[]).filter(shown);
+    const sections = librarySections.flatMap(section => {
+      const cues = section.cues.filter(shown);
+      return cues.length ? [el('h3', {}, section.label), ...cues.map(cue => row(cue, section.glyph))] : [];
+    });
+    libraryList.replaceChildren(...sections);
+    if (variants.length) libraryList.append(el('h3', {}, 'Variantes du niveau'), ...variants.map(key => row(key, 'sliders')));
+    if (!libraryList.childElementCount) libraryList.append(el('p', { className: 'sound-result-count' }, 'Aucun son ne correspond.'));
+  }
+
+  /** « Création » (A8): the ways to make a sound of the level. */
+  function creationPane() {
+    const action = (label: string, glyph: IconName, run: () => void, help: string, data: string) => {
+      const control = glyphButton(label, glyph, run);
+      control.dataset[data] = '';
+      control.title = help;
+      return el('div', { className: 'sound-create-row' }, control, el('p', { className: 'sound-source-type' }, help));
+    };
+    return el('div', { className: 'sound-tab-pane sound-create' },
+      action('Composer un son', 'sound', () => composeSound(undefined), 'Des sons du moteur, ZzFX ou importés, glissés sur une ligne de temps : un son unique ou une répétition.', 'newComposite'),
+      action('Nouveau son ZzFX', 'sliders', () => editZzfx(undefined), 'Un son généré : familles, mutations, variantes à comparer, favoris.', 'newZzfx'),
+      action('Importer un son', 'sound', () => importInput.click(), 'Un fichier WAV, MP3, FLAC, OGG ou Opus : découpe, normalisation, fondus, encodage Opus, licence.', 'importSound'),
+      el('p', { className: 'sound-result-count' }, 'Son de machine : sélectionnez un objet à mécanisme sur le plan, puis « Créer un son de machine » dans ses réglages.'),
+      importInput);
+  }
+
+  /** « Matières » (A9): the knock and the rolling noise of each material family. */
+  let rollStop: ReturnType<typeof setTimeout> | undefined;
+  const materials = materialSoundsPane({
+    room: () => editor.document,
+    commit: next => editor.commit(next),
+    knock: (family, sound) => {
+      if (sound) listen(sound);
+      else listen('thud', knockSettings(family));
+    },
+    roll: (family, sound) => {
+      if (!soundEnabled()) { status.textContent = 'Le son est coupé dans les réglages.'; return; }
+      const room = editor.document;
+      player.useBank(room?.settings?.soundLibrary as never, room?.settings?.soundFiles);
+      clearTimeout(rollStop);
+      void player.prepare().then(() => {
+        player.roll(family, 1, 0, sound);
+        status.textContent = `Roulement : ${SOUND_FAMILY_LABELS[family]}`;
+        rollStop = setTimeout(() => { player.roll(undefined, 0); status.textContent = ''; }, 1200);
+      });
+    },
+  });
+
+  /** « Diagnostic » (A8): what the sounds cost, what to look at, and « Optimiser le niveau ». */
+  const diagnostic = el('div', { className: 'sound-tab-pane sound-diagnostic' });
+  function showDiagnostic() {
+    const room = editor.document;
+    if (!room || diagnostic.hidden) return;
+    const report = soundReport(room);
+    const kinds = report.kinds;
+    const line = (label: string, value: string, over = false) => {
+      const item = el('li', {}, el('span', {}, label), el('strong', {}, value));
+      if (over) item.classList.add('sound-over');
+      return item;
+    };
+    const optimize = glyphButton('Optimiser le niveau', 'sliders', () => openOptimize());
+    optimize.dataset.optimizeSounds = '';
+    optimize.disabled = !report.unused.length && !report.unusedFiles.length && !report.duplicates.length;
+    diagnostic.replaceChildren(
+      el('h3', {}, 'Sons du niveau'),
+      el('ul', { className: 'sound-diagnostic-list' },
+        line('Sons de la bibliothèque', `${kinds.synth + kinds.zzfx + kinds.sample + kinds.composite} (${kinds.zzfx} ZzFX, ${kinds.sample} importés, ${kinds.composite} composés)`),
+        line('Fichiers importés', `${report.files} · ${kib(report.fileBytes)}`),
+        line('Mémoire des échantillons', `${kib(report.pcmBytes)} / ${kib(report.profile.pcmBytes)}`, report.pcmBytes > report.profile.pcmBytes),
+        line('Sons continus', `${report.loops} (${report.profile.loops} à la fois)`, report.loops > report.profile.loops),
+        line('Effets à la fois', String(report.profile.effects)),
+        line('Niveau dans le Lab', kib(report.documentBytes)),
+        line('Exporté pour le jeu', kib(report.playedBytes))),
+      el('h3', {}, 'À regarder'),
+      el('ul', { className: 'sound-advice' }, ...report.advice.map(text => el('li', {}, text))),
+      el('div', { className: 'sound-library-row' }, optimize),
+      el('p', { className: 'sound-result-count' }, 'Les plafonds sont ceux du profil du niveau (Réglages du niveau, Ressources).'));
+    diagnostic.dataset.diagnostic = `${report.unused.length}:${report.duplicates.length}`;
+  }
+
+  /** The chosen changes, seen before and after, then made through the editor (Ctrl+Z takes them back). */
+  function openOptimize() {
+    const room = editor.document;
+    if (!room) return;
+    const before = soundReport(room);
+    const duplicates = el('input', { type: 'checkbox', checked: before.duplicates.length > 0, disabled: !before.duplicates.length });
+    const unused = el('input', { type: 'checkbox', checked: before.unused.length + before.unusedFiles.length > 0, disabled: !before.unused.length && !before.unusedFiles.length });
+    duplicates.dataset.optimizeChoice = 'duplicates';
+    unused.dataset.optimizeChoice = 'unused';
+    const table = el('table', { className: 'sound-optimize-table' });
+    const compare = () => {
+      const after = soundReport(optimizeSounds(room, { duplicates: duplicates.checked, unused: unused.checked }).room);
+      const row = (label: string, from: string, to: string) => el('tr', {}, el('th', {}, label), el('td', {}, from), el('td', {}, to));
+      table.replaceChildren(el('tr', {}, el('th', {}, ''), el('th', {}, 'Avant'), el('th', {}, 'Après')),
+        row('Sons de la bibliothèque', String(Object.values(before.kinds).reduce((a, b) => a + b, 0)), String(Object.values(after.kinds).reduce((a, b) => a + b, 0))),
+        row('Fichiers importés', `${before.files} · ${kib(before.fileBytes)}`, `${after.files} · ${kib(after.fileBytes)}`),
+        row('Mémoire des échantillons', kib(before.pcmBytes), kib(after.pcmBytes)),
+        row('Niveau dans le Lab', kib(before.documentBytes), kib(after.documentBytes)),
+        row('Exporté pour le jeu', kib(before.playedBytes), kib(after.playedBytes)));
+    };
+    duplicates.onchange = compare;
+    unused.onchange = compare;
+    compare();
+    const form = el('form', { className: 'sound-optimize' },
+      el('h2', {}, 'Optimiser le niveau'),
+      el('label', {}, duplicates, `Réunir les sons en double (${before.duplicates.reduce((sum, group) => sum + group.length - 1, 0)}) : chaque usage passe au premier`),
+      el('label', {}, unused, `Retirer les sons jamais joués (${before.unused.length}) et les fichiers sans son (${before.unusedFiles.length})`),
+      table,
+      el('p', { className: 'sound-source-type' }, 'Ce qui sonne en jeu ne change pas. Le bouton « Annuler » du Lab défait l’optimisation.'),
+      el('div', { className: 'sound-recipe-actions' }, button('Annuler', () => recipe.close()), el('button', { type: 'submit' }, 'Appliquer')));
+    form.dataset.optimizeDialog = '';
+    form.onsubmit = event => {
+      event.preventDefault();
+      const latest = editor.document;
+      if (!latest) return;
+      if (editor.commit(optimizeSounds(latest, { duplicates: duplicates.checked, unused: unused.checked }).room)) recipe.close();
+    };
+    recipe.replaceChildren(form);
+    recipe.showModal();
   }
 
   const moveSpeaker = barButton('Déplacer', 'pivot', () => {
@@ -613,6 +879,22 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     draw(true);
   });
   showZones.setAttribute('aria-pressed', 'false');
+  // « Bruit au sol » (A9): rooms, belts, ramps and objects in the colour of their material family.
+  let groundNoise = false;
+  const groundLegend = el('div', { className: 'ground-legend', hidden: true, ariaLabel: 'Familles de matières du plan' });
+  const groundLayer = planLayers([{ id: 'ground', label: 'Bruit au sol', glyph: 'level',
+    title: 'Bruit au sol : chaque pièce et chaque objet dans la couleur de sa matière (roulement et chocs) ; rayures : tapis, hachures : rampes, point : objet qui cogne' }], {
+    shown: [],
+    label: 'Couches du plan sonore',
+    onChange: next => {
+      groundNoise = next.has('ground');
+      groundLegend.hidden = !groundNoise;
+      painted = '';
+      draw(true);
+    },
+  });
+  const showGround = groundLayer.button('ground')!;
+  showGround.dataset.groundNoise = '';
   const openDoors = barButton('Simuler les portes ouvertes', 'door', () => {
     doorsOpen = !doorsOpen;
     openDoors.setAttribute('aria-pressed', String(doorsOpen));
@@ -666,23 +948,23 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
 
   // The types of points above the plan: each button shows or hides its type, and is its legend.
   const kindOf = (entity: Entity) => kinds.get(entity.id) ?? 'interaction';
-  const kindButtons = soundKinds.map(kind => {
-    const count = el('small', {}, '0');
-    const control = barButton(kind.label, kind.glyph, () => {
-      if (shown.has(kind.id)) shown.delete(kind.id);
-      else shown.add(kind.id);
-      updateKinds();
-      draw();
-    }, `${kind.title}. Double-clic : ce type seul.`);
-    control.ondblclick = () => {
+  // The common « show / hide » buttons of every plan (apps/plan/plan-layers.ts): a click shows or
+  // hides a type, a double click keeps it alone; each keeps its colour and its count.
+  const kindLayers = planLayers(soundKinds.map(kind => ({ id: kind.id, label: kind.label, glyph: kind.glyph, title: kind.title })), {
+    shown,
+    label: 'Types de points sonores affichés',
+    onChange: next => {
       shown.clear();
-      shown.add(kind.id);
+      for (const id of next) shown.add(id as SoundKind);
       updateKinds();
       draw();
-    };
+    },
+  });
+  const kindButtons = soundKinds.map(kind => {
+    const control = kindLayers.button(kind.id)!;
+    control.classList.add('sound-bar-button');
     control.dataset.kind = kind.id;
-    control.append(count);
-    return { kind: kind.id, control, count };
+    return { kind: kind.id, control };
   });
   const tunedFilter = barButton('Sources réglées seulement', 'filter', () => {
     tunedOnly = !tunedOnly;
@@ -690,7 +972,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     draw();
   }, 'Seulement les sources dont le son, le volume, la portée ou la transmission ont été réglés');
   function updateKinds() {
-    for (const { kind, control } of kindButtons) control.setAttribute('aria-pressed', String(shown.has(kind)));
+    for (const { kind } of kindButtons) kindLayers.set(kind, shown.has(kind));
     tunedFilter.setAttribute('aria-pressed', String(tunedOnly));
     filterKey = '';
   }
@@ -700,7 +982,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     tunedOnly = false;
     updateKinds();
   }
-  kindBar.append(...kindButtons.map(part => part.control), tunedFilter);
+  kindBar.append(...kindLayers.element.children, tunedFilter);
   updateKinds();
   showLibrary();
   // « Robot » : the sounds of its actions belong to the level, not to a place of the plan.
@@ -731,7 +1013,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     addPoint('Point sonore (bruit de fond)', 'continuous', 'Un point invisible qui souffle ou ronronne sans arrêt (ventilation, machine, eau, vent, bourdon), entendu dans sa portée', true),
     addPoint('Haut-parleur d’ambiance', 'ambience', 'Un son de décor joué une fois : au démarrage, à l’entrée d’une zone ou sur commande'),
     glyphButton('Point d’écoute', 'robot', () => setPlacement(true, undefined, false, true)));
-  map.append(canvas, triggerArea, zones, reachPreview, speakerZone, listenerPin, origins, pins, speakerPreview, reachReadout, speakerReadout, corner.element);
+  map.append(canvas, triggerArea, zones, reachPreview, speakerZone, listenerPin, origins, pins, speakerPreview, reachReadout, speakerReadout, el('div', { className: 'ground-layer' }, groundLayer.element, groundLegend), corner.element);
   // Centre: one row above the plan (types of points on the left, tools on the right), then the plan.
   dock.replaceChildren(
     el('div', { className: 'sound-bar' }, kindBar,
@@ -744,6 +1026,9 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       search, el('div', { className: 'sound-filter-status' }, resultCount, clearFilters), robotNode, sources) },
     { id: 'library', label: 'Bibliothèque', pane: el('div', { className: 'sound-tab-pane' }, library) },
     { id: 'add', label: 'Ajouter', pane: addPane },
+    { id: 'create', label: 'Création', pane: creationPane() },
+    { id: 'materials', label: 'Matières', pane: materials.pane },
+    { id: 'diagnostic', label: 'Diagnostic', pane: diagnostic },
   ].map(tab => ({ ...tab, button: el('button', { type: 'button', role: 'tab' }, tab.label) }));
   const chooseTab = (chosen: typeof tabs[number], keep = false) => {
     for (const tab of tabs) {
@@ -751,6 +1036,8 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       tab.button.tabIndex = tab === chosen ? 0 : -1;
       tab.pane.hidden = tab !== chosen;
     }
+    if (chosen.id === 'diagnostic') showDiagnostic();
+    if (chosen.id === 'materials') materials.refresh();
     if (keep) prefs.set('tab', tabs.indexOf(chosen));
   };
   tabs.forEach((tab, index) => {
@@ -769,7 +1056,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   });
   chooseTab(tabs[prefs.number('tab', 0, 0, tabs.length - 1)] ?? tabs[0]!);
   const leftPane = el('div', { className: 'sound-left', hidden: true },
-    el('div', { className: 'studio-left-tabs', role: 'tablist', ariaLabel: 'Sources, bibliothèque et ajout de sons' }, ...tabs.map(tab => tab.button)),
+    el('div', { className: 'studio-left-tabs', role: 'tablist', ariaLabel: 'Sources, bibliothèque, ajout, création, matières et diagnostic des sons' }, ...tabs.map(tab => tab.button)),
     ...tabs.map(tab => tab.pane));
   // Right panel of the Lab: the inspector of the selected source, over the whole height.
   const rightPane = el('section', { className: 'sound-right sound-inspector', ariaLabel: 'Réglages de la source', hidden: true },
@@ -816,6 +1103,8 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       libraryKey = nextLibrary;
       previous = room;
       if (refreshLibrary) showLibrary();
+      showDiagnostic();
+      if (!materials.pane.hidden) materials.refresh();
       barriers = soundBarriers(room.entities);
       const nextBarriers = barriers.map(barrier => `${barrier.id}:${barrier.position.join()}:${barrier.size.join()}:${barrier.angle ?? ''}:${barrier.structure ?? ''}:${barrier.mechanism?.type ?? ''}:${barrier.colliders ? JSON.stringify(barrier.colliders) : ''}`).join(';');
       if (barrierKey !== nextBarriers || zoneCache.size > 400) zoneCache.clear();
@@ -823,10 +1112,10 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       owners = roomOwners(room);
       // The second leaf of a double door sounds with the first: one source per door.
       kinds = new Map(room.entities.filter(entity => cuesOf(entity).length > 0 && !(isPlanDoorLeaf(entity) && entity.id.startsWith('plan-leaf-'))).map(entity => [entity.id, soundKindOf(room, entity)]));
-      for (const { kind, count } of kindButtons) {
+      for (const { kind } of kindButtons) {
         let total = 0;
         for (const value of kinds.values()) if (value === kind) total++;
-        count.textContent = String(total);
+        kindLayers.count(kind, total);
       }
       if (listener?.roomId !== room.id) listener = undefined;
       if (planChanged) {
@@ -1061,6 +1350,18 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
         }), 'loop-play');
         tryLoop.disabled = !active.soundLoop;
         inspector.append(el('h3', {}, 'Bruit de fond'), el('div', { className: 'sound-field-row' }, field('En boucle', loop), tryLoop));
+        // The three phases of a machine (audio v2, A5): made from an industrial component.
+        if (active.mechanism && active.mechanism.type !== 'speaker') {
+          const phases = Object.keys(active.soundEvents ?? {}).length;
+          const machine = keyed(glyphButton(phases ? 'Modifier le son de machine' : 'Créer un son de machine', 'sliders', () => {
+            openMachineSounds({ dialog: recipe, room: () => editor.document, commit: next => editor.commit(next), level: () => level.valueAsNumber / 100 },
+              active, id => editZzfx(id));
+          }), 'machine');
+          inspector.append(el('h3', {}, 'Son de machine'), el('div', { className: 'sound-field-row' }, machine),
+            el('p', { className: 'sound-source-type' }, phases
+              ? `${phases} phase${phases > 1 ? 's' : ''} : le démarrage et l’arrêt jouent à la place des sons de mise en marche et d’arrêt ci-dessus, la marche en boucle tant que l’objet tourne.`
+              : 'Démarrage, marche en boucle et arrêt, faits à partir d’un moteur, d’un vérin, d’un convoyeur…'));
+        }
         inspector.append(el('h3', {}, 'Volume et portée'),
           el('div', { className: 'sound-field-row' }, field('Volume en jeu', volume), volumeReadout),
           el('div', { className: 'sound-field-row' }, field('Portée (m)', reach), onPlan),
@@ -1241,6 +1542,16 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       ctx.save();
       drawPlan(ctx, viewport, view, geometry, { step: 1, objects: objects.list });
       ctx.restore();
+      if (groundNoise) {
+        const ground = groundObjects(room, floorLevel(room), room.floorPlan && storey + 1 < storeyTotal ? storeyElevation(room.floorPlan, storey + 1) : undefined);
+        drawGroundNoise(ctx, viewport, view, room.floorPlan ? geometry : undefined, ground);
+        groundLegend.replaceChildren(...groundFamilies(room.floorPlan ? geometry : undefined, ground).map(family => {
+          const chip = el('span', { className: 'ground-chip' }, SOUND_FAMILY_LABELS[family]);
+          chip.style.setProperty('--family', FAMILY_COLOURS[family]);
+          chip.dataset.family = family;
+          return chip;
+        }));
+      }
       painted = frame;
       paintedView = view;
       paintedPlan = geometry;

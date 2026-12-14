@@ -1,5 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { SoundPlayer } from '../src/audio/sound-player';
+import { AUDIO_PROFILES } from '../src/content/audio-profiles';
+
+/** The largest profile: the 32 layers bind before its 32 sounds (A1). */
+const standard = { profile: AUDIO_PROFILES.standard };
 
 class TestNode {
   onended: (() => void) | null = null;
@@ -41,7 +45,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 it('mutualise les tampons et libère les voix et le contexte à la sortie', () => {
   const { sources, createBuffer, close } = audioFixture();
-  const player = new SoundPlayer(() => true);
+  const player = new SoundPlayer(() => true, undefined, undefined, Math.random, standard);
   for (let index = 0; index < 20; index++) {
     player.play('thud', index * 120);
     player.play('shutter', index * 120);
@@ -65,7 +69,7 @@ it('mutualise les tampons et libère les voix et le contexte à la sortie', () =
 
 it('réserve les notes d’annonce quand les effets saturent', () => {
   const { sources } = audioFixture();
-  const player = new SoundPlayer(() => true);
+  const player = new SoundPlayer(() => true, undefined, undefined, Math.random, standard);
   player.tune('012345678901');
   for (let index = 0; index < 40; index++) player.play('thud', index * 120);
   expect(sources.filter(source => source.onended)).toHaveLength(44);

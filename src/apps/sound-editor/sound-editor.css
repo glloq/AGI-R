@@ -290,3 +290,78 @@
 .tune-notes small, .tune-keys small { font-size: .66rem; color: var(--muted); }
 .tune-keys { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; }
 .tune-keys button b { font-variant-numeric: tabular-nums; }
+
+/* ZzFX designer (audio v2, A3) */
+.zzfx-designer { display: grid; gap: 8px; }
+.zzfx-designer canvas[data-zzfx-wave] { width: 100%; max-width: 540px; height: auto; border-radius: 4px; }
+.zzfx-variants { display: flex; flex-wrap: wrap; gap: 8px; }
+.zzfx-variants > p { flex-basis: 100%; margin: 0; }
+.zzfx-variant { display: grid; gap: 4px; justify-items: center; padding: 4px; border: 1px solid #2d4454; border-radius: 4px; }
+.zzfx-group { display: grid; gap: 4px; margin: 0 0 6px; padding: 4px 8px; border: 1px solid #2d4454; border-radius: 4px; }
+.zzfx-param { display: grid; grid-template-columns: 11em 1fr 5em auto; gap: 6px; align-items: center; font-size: 12px; }
+.zzfx-param input[type='number'] { width: 5em; }
+.zzfx-lock { display: inline-flex; gap: 2px; align-items: center; cursor: pointer; }
+
+/* Son de machine (audio v2, A5) */
+.machine-form { display: grid; gap: 0.6rem; min-width: min(34rem, 90vw); }
+.machine-controls { display: grid; gap: 0.4rem; }
+.machine-range { display: grid; gap: 0.1rem; }
+.machine-ends { font-size: 0.75rem; opacity: 0.7; }
+.machine-phases { display: grid; gap: 0.4rem; }
+.machine-phase { display: grid; grid-template-columns: 9rem auto auto; align-items: center; gap: 0.5rem; }
+.machine-phase canvas { width: 220px; height: 48px; border-radius: 4px; }
+
+/* Compositeur sur ligne de temps (greg, 2026-12-13) */
+.sound-recipe:has(.timeline-form) { max-width: 96vw; width: min(72rem, 96vw); }
+.timeline-form { display: grid; gap: 0.6rem; }
+.timeline { --timeline-settings: 19rem; position: relative; display: grid; gap: 4px; padding: 6px; border-radius: 6px; background: #0f1a22; }
+.timeline-top, .timeline-lane { display: grid; grid-template-columns: var(--timeline-settings) 1fr; align-items: center; gap: 0; }
+.timeline-top > span { font-size: 0.8rem; opacity: 0.7; }
+.timeline-ruler, .timeline-strip { position: relative; height: 34px; }
+.timeline-lane { padding: 3px 0; border-top: 1px solid #1d2f3c; }
+.timeline-ruler { height: 18px; border-bottom: 1px solid #2d4454; }
+.timeline-tick { position: absolute; bottom: 0; height: 5px; border-left: 1px solid #2d4454; font-size: 0.7rem; }
+.timeline-second { height: 18px; padding-left: 3px; color: #9fb7c6; }
+.sound-recipe .timeline-settings { display: grid; grid-template-columns: auto auto auto auto; gap: 2px 6px; align-items: center; padding-right: 8px; font-size: 0.75rem; }
+.sound-recipe .timeline-settings label { display: grid; gap: 0; }
+.timeline-settings select { grid-column: 1 / -1; min-width: 0; }
+.timeline-settings button { align-self: end; }
+.timeline-settings input[type='number'] { width: 3.4rem; }
+.timeline-settings button { padding: 2px 6px; }
+.timeline-strip { background-color: #14232e; border-radius: 4px; }
+.timeline-block { position: absolute; top: 3px; bottom: 3px; border-radius: 4px; background: #3fb68b; color: #06140e; font-size: 0.72rem; white-space: nowrap; overflow: hidden; padding: 0 4px; cursor: grab; touch-action: none; }
+.timeline-block:focus-visible { outline: 2px solid #ffd166; }
+.timeline-repeat { background: #2c7f62; cursor: default; }
+.timeline-repeat[data-timeline-block$=':1'] { cursor: ew-resize; }
+.timeline-head { position: absolute; top: 0; bottom: 0; width: 2px; background: #ffd166; pointer-events: none; }
+.timeline-total { font-size: 0.85rem; opacity: 0.85; }
+.timeline-actions { display: flex; gap: 8px; align-items: center; }
+
+/* Bibliothèque, Création, Diagnostic (audio v2, A8) */
+.sound-library-search { display: grid; grid-template-columns: 1fr; gap: 4px; margin-bottom: 6px; }
+.sound-library-row .sound-favourite { min-width: 28px; padding: 2px 4px; color: #d7a464; background: transparent; border-color: transparent; }
+.sound-create { display: grid; gap: 8px; align-content: start; }
+.sound-create-row { display: grid; gap: 2px; }
+.sound-create-row p { margin: 0; font-size: 0.75rem; }
+.sound-diagnostic-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 0.8rem; }
+.sound-diagnostic-list li { display: flex; justify-content: space-between; gap: 6px; }
+.sound-diagnostic-list li.sound-over strong { color: #ff8a65; }
+.sound-advice { margin: 0; padding-left: 1.1rem; display: grid; gap: 4px; font-size: 0.78rem; }
+.sound-optimize { display: grid; gap: 8px; }
+.sound-optimize-table { border-collapse: collapse; font-size: 0.85rem; }
+.sound-optimize-table th, .sound-optimize-table td { padding: 3px 8px; text-align: left; border-bottom: 1px solid #22384a; }
+
+/* « Matières » (A9): one line per material family, its knock and its rolling noise. */
+.material-sounds-rows { display: grid; gap: 6px; }
+.material-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 6px; padding: 6px; border: 1px solid var(--line, #3334); border-radius: 6px; }
+.material-row.changed { border-color: var(--accent, #4aa3ff); }
+.material-use { grid-column: 1 / -1; display: grid; grid-template-columns: 5.5em 1fr auto; align-items: center; gap: 4px; margin: 0; }
+.material-use select { min-width: 0; }
+
+/* « Bruit au sol » (A9): the legend of the families drawn on the plan. */
+.ground-layer { position: absolute; top: 8px; left: 8px; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; max-width: 70%; z-index: 2; }
+.ground-layer .sound-bar-button { background: #101418cc; }
+.ground-legend { display: flex; flex-wrap: wrap; gap: 4px; pointer-events: none; }
+.ground-legend[hidden] { display: none; }
+.ground-chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border-radius: 9px; background: #101418cc; color: #e8edf0; font-size: 11px; }
+.ground-chip::before { content: ''; width: 9px; height: 9px; border-radius: 2px; background: var(--family); }

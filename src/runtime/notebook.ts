@@ -84,6 +84,14 @@ export function announcementNote(room: string, entity: Entity): Note | undefined
   return { id: `${room}/${entity.id}/heard`, room, kind: 'heard', title: entity.label, text };
 }
 
+/**
+ * Note of a sound the puzzle needs (audio v2, A2: `soundClue`), heard from an object that is not a
+ * speaker: what a player without sound would miss, written down.
+ */
+export function soundClueNote(room: string, entity: Entity, muffled: boolean): Note {
+  return { id: `${room}/${entity.id}/sound`, room, kind: 'heard', title: entity.label, text: muffled ? 'Son entendu à travers une paroi.' : 'Son entendu.' };
+}
+
 /** Note of a floppy read at a console (its label and text). */
 export function diskNote(room: string, entity: Entity): Note | undefined {
   const disk = entity.mechanism?.type === 'item' ? entity.mechanism.disk : undefined;

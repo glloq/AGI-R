@@ -1,10 +1,12 @@
-import { masterVolume } from '../../audio/volume';
 /*
  * Lot MJ-7 (docs/86): the small sounds of the mini-games. A few oscillator notes, no file to load:
  * a move, a point, a hit, a lost game, a won game. One audio context for every game, made on the
  * first sound (always after a click or a key: browsers refuse audio before one) and kept. Silent
  * when the player turned the game's sounds off, or when the browser has no audio.
  */
+import { audioContext, holdAudioContext, wake } from '../../audio/context';
+import { masterVolume } from '../../audio/volume';
+
 export type Beep = 'move' | 'good' | 'bad' | 'lose' | 'win';
 
 /** Notes of each sound: frequency (Hz), start and length (s); one wave and loudness per sound. */
@@ -16,15 +18,19 @@ const RECIPES: Record<Beep, { wave: OscillatorType; gain: number; notes: readonl
   win: { wave: 'triangle', gain: 0.09, notes: [[523, 0, 0.1], [659, 0.1, 0.1], [784, 0.2, 0.1], [1047, 0.3, 0.3]] },
 };
 
-let audio: AudioContext | undefined | null;
+let silent = false;
+/** The mini-games hold the page's shared context once (audio v2, A1: one context per page). */
+let held = false;
 
 /** Plays `beep` unless `on` is false. Never throws: no audio means no sound. */
 export function beep(kind: Beep, on: boolean) {
   const loudness = masterVolume();
-  if (!on || audio === null || loudness <= 0) return;
+  if (!on || silent || loudness <= 0) return;
   try {
-    audio ??= new AudioContext();
-    if (audio.state === 'suspended') void audio.resume();
+    const audio = audioContext();
+    if (!audio) { silent = true; return; }
+    if (!held) { holdAudioContext(); held = true; }
+    wake(audio);
     const recipe = RECIPES[kind];
     const start = audio.currentTime + 0.01;
     for (const [hz, at, seconds] of recipe.notes) {
@@ -40,17 +46,19 @@ export function beep(kind: Beep, on: boolean) {
     }
     document.body.dataset.miniBeep = kind;
   } catch {
-    audio = null;
+    silent = true;
   }
 }
 
 /** MJ-12: one note of `hz` (the quarters of « Séquence »), a little longer than a beep. */
 export function note(hz: number, on: boolean) {
   const loudness = masterVolume();
-  if (!on || audio === null || loudness <= 0) return;
+  if (!on || silent || loudness <= 0) return;
   try {
-    audio ??= new AudioContext();
-    if (audio.state === 'suspended') void audio.resume();
+    const audio = audioContext();
+    if (!audio) { silent = true; return; }
+    if (!held) { holdAudioContext(); held = true; }
+    wake(audio);
     const start = audio.currentTime + 0.01;
     const tone = audio.createOscillator();
     const level = audio.createGain();
@@ -63,7 +71,7 @@ export function note(hz: number, on: boolean) {
     tone.stop(start + 0.37);
     document.body.dataset.miniNote = String(hz);
   } catch {
-    audio = null;
+    silent = true;
   }
 }
 

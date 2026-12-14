@@ -20,6 +20,9 @@ const scenes: readonly LabScene[] = [
     load: () => import('./maps/complexe').then(module => module.complexeRoom()) },
   { key: 'noir', label: 'Noir', roomId: 'carte-noir', guide: 'Un sous-sol sans aucune lampe : seules la lampe du robot (F), la lueur des commandes et un câble lumineux éclairent. L’interrupteur du quai allume le câble jaune, qui mène à la salle des pompes et l’ouvre. Éclairez le capteur avec la lampe : le local de sortie s’ouvre. Le code est écrit au mur de la salle des pompes, visible sous la lampe.',
     load: () => import('./maps/noir').then(module => module.noirRoom()) },
+  // The bench of the sound engine (audio v2), last of the example maps.
+  { key: 'acoustic-lab', label: 'Z Industries — Acoustic Lab', roomId: 'z-industries-acoustic-lab', guide: 'Banc du moteur sonore : 20 convoyeurs, 10 moteurs, 10 ventilateurs, 5 vérins, 5 portes, deux étages. Le bouton de la salle de contrôle fait jouer l’alarme, dont les quatre notes (écrites aussi en sous-titre) ouvrent la sortie.',
+    load: () => import('./maps/acoustic-lab').then(module => module.acousticLabRoom()) },
 ];
 
 /**
@@ -59,7 +62,7 @@ export const labEntries: readonly { readonly key: string; readonly label: string
  * stays reachable by its link (`?scene=<clé>`).
  */
 export const LAB_SHOWCASE = {
-  levels: { label: 'Cartes d’exemple', keys: ['complexe', 'noir'] },
+  levels: { label: 'Cartes d’exemple', keys: ['complexe', 'noir', 'acoustic-lab'] },
 } as const;
 
 export type ShowcaseGroup = keyof typeof LAB_SHOWCASE;

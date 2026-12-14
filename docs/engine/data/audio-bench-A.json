@@ -1,0 +1,30 @@
+{
+  "label": "A",
+  "node": "v22.23.5",
+  "date": "2026-12-13",
+  "loops": {
+    "sources": 40,
+    "updates": 790,
+    "runs": 5,
+    "microsPerUpdate": {
+      "median": 24.6,
+      "p95": 96.2,
+      "p99": 164
+    },
+    "bytesPerUpdate": 1127,
+    "peakLoopVoices": 9,
+    "loopCap": 4,
+    "nodesBuilt": 761
+  },
+  "cues": {
+    "asked": 2000,
+    "played": 2000,
+    "microsPerCue": 3.3,
+    "nodesPerPlayed": 2.8
+  },
+  "memory": {
+    "pcmBytes": 8000,
+    "buffers": 1,
+    "contexts": 1
+  }
+}

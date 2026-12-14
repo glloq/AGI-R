@@ -48,13 +48,13 @@ test('Sons : un haut-parleur d’ambiance devient « continu » dès que sa réa
 
 test('Sons : une source est « réglée » dès qu’un son, un volume, une portée ou une transmission est posé', () => {
   const room = complexeRoom();
-  const plain = room.entities.find(entity => entity.id === 'bouton-rouge')!;
+  const plain = room.entities.find(entity => entity.id === 'bouton-sombre')!;
   expect(soundTuned(plain)).toBe(false);
   expect(soundTuned({ ...plain, soundGain: 0.5 })).toBe(true);
   expect(soundTuned({ ...plain, soundReach: 4 })).toBe(true);
   expect(soundTuned({ ...plain, soundCues: { click: 'silent' } })).toBe(true);
   expect(soundTuned({ ...plain, soundTransmission: { wall: 0, openDoor: 1 } })).toBe(true);
-  expect(room.entities.filter(soundTuned).map(entity => entity.id).sort()).toEqual(['accueil-jingle', 'zia-haut-parleur', 'zia-ventilation']);
+  expect(room.entities.filter(soundTuned).map(entity => entity.id).sort()).toEqual(['accueil-jingle', 'bouton-rouge', 'plan-stairs-cage-volee-2', 'zia-haut-parleur', 'zia-ventilation']);
 });
 
 test('Sons : chaque son d’une source a son usage, dit par le moment où il joue (SO-U3)', () => {

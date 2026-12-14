@@ -1,0 +1,105 @@
+{
+  "label": "E",
+  "node": "v22.23.5",
+  "date": "2026-12-13",
+  "loops": {
+    "sources": 40,
+    "updates": 790,
+    "runs": 5,
+    "microsPerUpdate": {
+      "median": 22.9,
+      "p95": 83,
+      "p99": 149.4
+    },
+    "bytesPerUpdate": 2761,
+    "peakLoopVoices": 4,
+    "loopCap": 4,
+    "nodesBuilt": 509
+  },
+  "cues": {
+    "asked": 2000,
+    "played": 2000,
+    "microsPerCue": 4.9,
+    "nodesPerPlayed": 2.8
+  },
+  "memory": {
+    "pcmBytes": 8000,
+    "buffers": 1,
+    "contexts": 1
+  },
+  "compile": {
+    "levels": 9,
+    "compileMs": 144.2,
+    "soundBytes": {
+      "before": 26127,
+      "after": 25890
+    },
+    "shared": [],
+    "perLevel": [
+      {
+        "id": "reference",
+        "before": 1151,
+        "after": 1151,
+        "modules": []
+      },
+      {
+        "id": "annex",
+        "before": 681,
+        "after": 681,
+        "modules": []
+      },
+      {
+        "id": "relay-hall",
+        "before": 1950,
+        "after": 1950,
+        "modules": []
+      },
+      {
+        "id": "optics-bay",
+        "before": 2044,
+        "after": 2044,
+        "modules": []
+      },
+      {
+        "id": "vault",
+        "before": 1856,
+        "after": 1856,
+        "modules": []
+      },
+      {
+        "id": "levels",
+        "before": 1292,
+        "after": 1292,
+        "modules": []
+      },
+      {
+        "id": "core",
+        "before": 2044,
+        "after": 2044,
+        "modules": []
+      },
+      {
+        "id": "carte-complexe",
+        "before": 5750,
+        "after": 5725,
+        "modules": []
+      },
+      {
+        "id": "z-industries-acoustic-lab",
+        "before": 9359,
+        "after": 9147,
+        "modules": [
+          "zzfx"
+        ]
+      }
+    ]
+  },
+  "zzfx": {
+    "sounds": 5,
+    "prepareMs": 23.2,
+    "microsPerPlay": 6.4,
+    "pcmBytes": 356396,
+    "builds": 5,
+    "hits": 2000
+  }
+}

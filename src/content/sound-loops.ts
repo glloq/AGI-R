@@ -6,5 +6,5 @@
 export const SOUND_LOOPS = ['ventilation', 'machine', 'eau', 'vent', 'bourdon'] as const;
 export type SoundLoopKind = (typeof SOUND_LOOPS)[number];
 
-/** How many loops play at once at most: the loudest ones where R-01 stands. */
+/** Loops sounding at once in the default profile (« PC modeste »); the player takes its level's (`content/audio-profiles.ts`, A1). */
 export const MAX_LOOP_VOICES = 4;

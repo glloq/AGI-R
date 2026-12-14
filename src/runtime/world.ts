@@ -111,7 +111,7 @@ const NO_BLOCKS = {
   state: {}, motionState: {}, yawState: {}, activeCount: 0, dynamicCount: 0, angled: false, tests: 0,
   restore: (state: object, motion?: object, yaws?: object) => !Object.keys(state).length && !Object.keys(motion ?? {}).length && !Object.keys(yaws ?? {}).length,
   position: () => undefined, signals: () => [], load: () => undefined, intersectsMovedActuator: () => false,
-  cargo: () => [], raise: () => undefined, revert: () => undefined, angle: () => 0,
+  cargo: () => [], raise: () => undefined, revert: () => undefined, angle: () => 0, knocks: [],
 } as unknown as PushBlocks;
 
 /** Gap left between R-01 and the block it pushes by contact, so that the next tick starts free (m). */
@@ -158,6 +158,10 @@ const FREE_ACTIONS: ReadonlySet<WorldAction['type']> = new Set(['head', 'lamp', 
 
 /** Free way between two shocks of the robot against an obstacle (m, docs/36 § 6.3). */
 const BUMP_TRAVEL = 0.25;
+/** How far ahead a shock looks for what it met (m, A9): past the step short of it collisions stop at. */
+const BUMP_PROBE = 0.08;
+/** Knocks of blocks kept for the page at most (A9): more in one frame would not be heard apart. */
+const MAX_KNOCKS = 8;
 /** Seconds R-01 is seen falling into a pit before it comes back (lot PF-2, greg 2026-12-13). */
 export const FALL_HOLD = 0.8;
 /** T7: pressing against something that does not move, at least this fast (m/s), for longer than this (s). */
@@ -403,6 +407,13 @@ export class World {
   bumps = 0;
   /** The last shock was the rear of the robot (reversing into the obstacle). */
   bumpedBackward = false;
+  /**
+   * Blocks that landed or hit a solid since the page last took them (A9), with their speed (m/s).
+   * Presentation only, like `bumps`: the page plays them and empties the list.
+   */
+  readonly blockKnocks: { readonly block: Entity; readonly speed: number; readonly landed: boolean }[] = [];
+  /** What the last shock met (A9: its knock sounds like its material), undefined for none found. */
+  bumpedEntity: Entity | undefined;
   /** Share of its way the last tick of travel covered (0 when standing). */
   private stride = 0;
   /** Way covered since the last shock (m). */
@@ -1891,6 +1902,14 @@ export class World {
     return false;
   }
 
+  /** The solid a little ahead of the robot along (`dx`, `dz`), on a shock only (A9). */
+  private obstacleAhead(dx: number, dz: number) {
+    const x = this.player[0] + dx * BUMP_PROBE;
+    const z = this.player[2] + dz * BUMP_PROBE;
+    for (const entity of this.layers.robot) if (this.hits(entity, x, z, this.player[1])) return entity;
+    return undefined;
+  }
+
   /** Whether the robot standing at (`x`, `z`) with its feet at `floor` would be inside this body. */
   private hits(entity: Entity, x: number, z: number, floor: number) {
     if (!entity.solid) return false;
@@ -2341,6 +2360,11 @@ export class World {
     // Messages of the reactions (docs/45) are said like an announcement, without a speaker.
     const said = this.sayings.map(item => ({ entity: { id: `message-${item.start}`, label: 'Message' }, message: item.text, tones: '', progress: Math.min(1, (this.time - item.start) / item.seconds), style: item.style }));
     return [...said.reverse(), ...this.speakers.current];
+  }
+
+  /** Speed of a conveyor belt now, in m/s (0 when stopped; the sound of its motor follows it, A5). */
+  beltSpeed(id: string) {
+    return this.conveyors.speed(id);
   }
 
   /** Distance run by a conveyor belt, in metres (the view scrolls its texture by it). */
@@ -3038,6 +3062,8 @@ export class World {
       this.commitOutputs(this.blocks.signals(), true);
       this.changes++;
     }
+    // A9: the knocks of this tick, kept until the page takes them (a few at most: one per block).
+    if (this.blocks.knocks.length && this.blockKnocks.length < MAX_KNOCKS) this.blockKnocks.push(...this.blocks.knocks.slice(0, MAX_KNOCKS - this.blockKnocks.length));
     // Lot PF-2: falling in the dark, R-01 answers nothing until it comes back.
     if (this.sinking) return this.sink(seconds);
     const length = Math.hypot(x, z);
@@ -3074,6 +3100,7 @@ export class World {
         this.bumps++;
         this.stats.add('bumps');
         this.sinceBump = 0;
+        this.bumpedEntity = this.obstacleAhead(x / length, z / length);
       }
       this.stride = stride;
       this.pressing = stride < 0.1 && speed >= STRAIN_SPEED ? this.pressing + seconds : 0;

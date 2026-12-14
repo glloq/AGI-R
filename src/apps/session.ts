@@ -12,7 +12,7 @@ import { jumpPower } from '../runtime/terrain';
 import { floorLines, hasFloorLines, loadFloorLines } from '../rendering/floor-lines-loader';
 import { AIM, aimRange, clampAimFor, REST_AIM, ROBOT_MODES } from '../runtime/robot-body';
 import { RobotPhoto, type DiskRecord } from '../rendering/robot-photo';
-import { announcementNote, diskNote, Notebook, photoNote, readingNote, terminalNotes } from '../runtime/notebook';
+import { announcementNote, diskNote, soundClueNote, Notebook, photoNote, readingNote, terminalNotes } from '../runtime/notebook';
 import { mountAnnouncementHud } from './announcement-hud';
 import type { ZiaUi } from './zia/zia-ui';
 import { levelUsesZia } from '../runtime/zia';
@@ -57,7 +57,13 @@ import { estimateTextureMemory } from '../rendering/texture-memory';
 import { GpuTimer } from '../rendering/gpu-timer';
 import { cueForSignal, resolveCue } from '../audio/cues';
 import { SoundPlayer } from '../audio/sound-player';
+import { loopPriority } from '../audio/priorities';
+import { LoopHearing } from '../audio/loop-hearing';
+import { audioProfileOf } from '../content/audio-profiles';
+import { designProfileOf } from '../content/resources/profile';
 import { rollOf } from '../audio/rolling';
+import { KNOCK_FULL_SPEED, KNOCK_QUIET, KNOCK_REACH, knockSettings } from '../audio/impacts';
+import { entityFamily, familySound } from '../content/material-sounds';
 import { prepareEyesBoot } from './robot-eyes-boot';
 import { adaptiveResolution, comicMode, reducedAnimations, soundEnabled } from './layout';
 import { bodyOnly, EDGE_DROP, inclineOf, LOW_BATTERY, PERCHED_HEIGHT, reactionForAction, RobotMood, STARTLING, type MoodPose, type Reaction } from '../runtime/robot-mood';
@@ -331,11 +337,29 @@ export function startSession(
   let logTruncated = false;
 
   // Sound cues by mechanism type (none in the editor, nor for a benchmark's autopilot).
-  const sounds = new SoundPlayer(() => !options.editable && !options.autopilot && soundEnabled(), world.room.settings?.audio, world.room.settings?.soundLibrary);
+  // Caps of the level's profile (A1): those the atelier Sons shows the author.
+  const sounds = new SoundPlayer(() => !options.editable && !options.autopilot && soundEnabled(), world.room.settings?.audio, world.room.settings?.soundLibrary, Math.random,
+    { profile: audioProfileOf(designProfileOf(world.room.settings)), files: world.room.settings?.soundFiles });
+  // The level's generated sounds (ZzFX, A3) made once at its start, not at their first play.
+  if (!options.editable && !options.autopilot) void sounds.prepare();
   const audioBarriers = soundBarriers(world.room.entities);
   const openForAudio = (door: Entity) => world.active(door.id);
   // The continuous sounds of the objects (SO-U6), followed a few times a second.
-  const loopSources = world.room.entities.filter(entity => entity.soundLoop);
+  // A machine's « run » phase (A5) is one too, heard while the machine runs.
+  const loopSources = world.room.entities.filter(entity => entity.soundLoop || (entity.mechanism && entity.soundEvents?.run));
+  // One level per source, kept from one update to the next (A1: no allocation per update).
+  // Their paths, worked out again only when R-01 moves or a door changes (A7).
+  const hearingLoops = new LoopHearing(loopSources, audioBarriers, openForAudio);
+  const loopLevels = loopSources.map(entity => ({ id: entity.id, kind: entity.soundLoop?.kind ?? 'machine', gain: 0, muffled: false, priority: loopPriority(entity), sound: entity.soundEvents?.run, rate: 1 }));
+  // Conveyors with phases (A5): their start and stop follow their speed, not a signal.
+  const belts = world.room.entities.filter(entity => entity.mechanism?.type === 'conveyor' && entity.soundEvents);
+  const beltRunning = new Map(belts.map(entity => [entity.id, false]));
+  const machinePhase = (entity: Entity, running: boolean) => {
+    const sound = running ? entity.soundEvents?.start : entity.soundEvents?.stop;
+    if (!sound || options.editable || options.autopilot) return;
+    const { gain, muffled } = soundPath(entity, world.player, audioBarriers, openForAudio);
+    if (gain > 0 && sounds.play(sound, undefined, gain, undefined, muffled, { source: entity.id, ...(entity.soundClue ? { priority: 0 } : {}) })) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
+  };
   let loopsAt = -Infinity;
   const entityById = new Map(world.room.entities.map(item => [item.id, item]));
   // R-01's moods (docs/36): played only where a player watches the robot in third person; never
@@ -364,6 +388,11 @@ export function startSession(
   let gestureHeard: { start: number; at: number } | undefined;
   /** Shocks of the world already shown (T6): only a new one makes the robot react. */
   let bumpsSeen = world.bumps;
+  /** A9: shocks already knocked, the robot's place when the climb was last measured, and the climb (−1 down … 1 up). */
+  let knocksSeen = world.bumps;
+  let blockKnocksHeard = 0;
+  const rollFrom: [number, number, number] = [world.player[0], world.player[1], world.player[2]];
+  let climb = 0;
   /** B3 played (or passed over) once the room is ready to play. */
   let booted = false;
   /** B1: objects within reach the robot has already looked at during this visit. */
@@ -424,16 +453,20 @@ export function startSession(
     browserEvent('signal', entity, value);
     const changed = entityById.get(entity);
     const cue = cueForSignal(changed, value);
-    const assigned = cue && resolveCue(cue, changed?.soundCues?.[cue]);
+    // A machine's start or stop (A5) plays instead of its usual cue; a conveyor's follow its speed.
+    const on = typeof value === 'number' ? value !== 0 : value;
+    const phase = changed?.mechanism?.type !== 'conveyor' ? (on ? changed?.soundEvents?.start : changed?.soundEvents?.stop) : undefined;
+    const assigned = phase ?? (cue && resolveCue(cue, changed?.soundCues?.[cue]));
     const mechanism = changed?.mechanism;
     const type = mechanism?.type;
     const speaking = mechanism?.type === 'speaker' && value === true;
     // What the robot hears of it: how loud, and muffled when a wall stands in the way.
     const { gain, muffled } = changed && (assigned || (speaking && mechanism.tones)) && !options.editable && !options.autopilot
       ? soundPath(changed, world.player, audioBarriers, openForAudio) : { gain: 0, muffled: false };
-    if (gain > 0 && sounds.play(assigned, undefined, gain, undefined, muffled)) {
+    if (gain > 0 && sounds.play(assigned, undefined, gain, undefined, muffled, { source: entity, ...(changed?.soundClue ? { priority: 0 } : {}) })) {
       expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
       expose('soundMuffled', String(muffled));
+      if (changed?.soundClue && type !== 'speaker') note(soundClueNote(world.room.id, changed, muffled));
     }
     if (changed && speaking) {
       sounds.tune(mechanism.tones, gain, muffled, mechanism.tune);
@@ -1359,15 +1392,63 @@ export function startSession(
     // The tracks on the floor (MS-4): its preset's noise, as loud as the robot is fast; none
     // paused, in the air, or walking on legs (the humanoid has no tracks).
     const rolling = running && world.body.mode !== 'humanoid' ? world.groundEntity : undefined;
-    sounds.roll(rolling ? rollOf(rolling.surface?.material) : undefined, Math.hypot(world.motion.forward, world.motion.lateral));
+    const rollKind = rolling ? rollOf(rolling.surface?.material) : undefined;
+    const pace = Math.hypot(world.motion.forward, world.motion.lateral);
+    // A9: up a slope the noise goes lower, down it higher (the height gained per metre driven).
+    const travelled = Math.hypot(world.player[0] - rollFrom[0], world.player[2] - rollFrom[2]);
+    if (travelled > 0.02) {
+      climb += (Math.max(-1, Math.min(1, (world.player[1] - rollFrom[1]) / travelled * 2)) - climb) * 0.5;
+      rollFrom[0] = world.player[0]; rollFrom[1] = world.player[1]; rollFrom[2] = world.player[2];
+    } else if (pace < 0.05) climb = 0;
+    sounds.roll(rollKind, pace, climb, rollKind && familySound(world.room, rollKind, 'roll'));
     expose('rolling', sounds.rollingKind ?? 'none');
-    if (loopSources.length && time - loopsAt > 200) {
+    expose('rollingSound', sounds.rollingSound ?? 'none');
+    expose('rollClimb', climb.toFixed(2));
+    // A9: a shock knocks like what it met (its family, or the level's sound for that family).
+    if (world.bumps !== knocksSeen) {
+      knocksSeen = world.bumps;
+      const family = entityFamily(world.bumpedEntity);
+      const own = familySound(world.room, family, 'impact');
+      if (running && (own ? sounds.play(own, performance.now(), 0.9) : sounds.play('thud', performance.now(), 1, knockSettings(family, 0.9)))) expose('knock', `${world.bumps}:${family}${own ? `:${own}` : ''}`);
+    }
+    // A9: crates that landed or hit a wall knock with their own material, where they are.
+    if (world.blockKnocks.length) {
+      for (const { block, speed } of world.blockKnocks) {
+        if (!running || options.editable || options.autopilot) break;
+        const family = entityFamily(block);
+        const own = familySound(world.room, family, 'impact');
+        const strength = Math.min(1, speed / KNOCK_FULL_SPEED);
+        const source = block.soundReach === undefined ? { ...block, soundReach: KNOCK_REACH } : block;
+        const { gain, muffled } = soundPath(source, world.player, audioBarriers, openForAudio, world.position(block));
+        const loud = gain * strength;
+        if (loud > KNOCK_QUIET && (own ? sounds.play(own, performance.now(), loud, undefined, muffled, { source: block.id }) : sounds.play('thud', performance.now(), 1, knockSettings(family, loud), muffled, { source: block.id }))) {
+          blockKnocksHeard++;
+          expose('blockKnock', `${blockKnocksHeard}:${block.id}:${family}`);
+        }
+      }
+      world.blockKnocks.length = 0;
+    }
+    if ((loopSources.length || belts.length) && time - loopsAt > 200) {
       loopsAt = time;
       const hearing = running && !options.editable && !options.autopilot;
-      sounds.loops(hearing ? loopSources.map(entity => {
-        const { gain, muffled } = soundPath(entity, world.player, audioBarriers, openForAudio);
-        return { id: entity.id, kind: entity.soundLoop!.kind, gain: gain * (entity.soundLoop!.gain ?? 1), muffled };
-      }) : []);
+      if (hearing) hearingLoops.update(world.player);
+      if (hearing) loopSources.forEach((entity, index) => {
+        const gain = hearingLoops.gains[index]!;
+        const muffled = hearingLoops.muffled[index] === 1;
+        const level = loopLevels[index]!;
+        const belt = entity.mechanism?.type === 'conveyor' ? Math.abs(world.beltSpeed(entity.id)) : -1;
+        // A machine's run phase sounds while it runs: a conveyor while its belt moves (its pitch
+        // following the speed), another mechanism while it is on.
+        const running = !level.sound || (belt >= 0 ? belt > 0.05 : world.active(entity.id));
+        level.gain = running ? gain * (entity.soundLoop?.gain ?? 1) : 0;
+        level.rate = belt > 0 && entity.mechanism?.type === 'conveyor' ? 0.6 + 0.4 * Math.min(1, belt / Math.max(0.1, Math.abs(entity.mechanism.speed))) : 1;
+        level.muffled = muffled;
+      });
+      if (hearing) for (const entity of belts) {
+        const running = Math.abs(world.beltSpeed(entity.id)) > 0.05;
+        if (running !== beltRunning.get(entity.id)) { beltRunning.set(entity.id, running); machinePhase(entity, running); }
+      }
+      sounds.loops(hearing ? loopLevels : []);
       expose('soundLoops', Object.entries(sounds.loopGains).map(([id, gain]) => `${id}:${gain.toFixed(2)}`).join(' '));
     }
     if (render) {

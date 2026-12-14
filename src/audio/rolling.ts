@@ -1,4 +1,5 @@
-import { floorPreset, presetMaterial, type RollSound } from '../content/surface-presets';
+import type { RollSound } from '../content/surface-presets';
+import { surfaceFamily } from '../content/material-sounds';
 
 /**
  * The rolling noise of R-01's tracks on each kind of floor (lot MS-4, docs/78): one filtered noise,
@@ -39,16 +40,25 @@ export const ROLL_FULL_SPEED = 1.2;
 /** Below this speed (m/s) the tracks make no sound. */
 export const ROLL_QUIET_SPEED = 0.04;
 
-/** The noise of the floor whose material this is: its preset's, the closest preset's for any other, concrete for none. */
-export function rollOf(material: string | undefined): RollSound {
-  if (!material) return 'concrete';
-  return floorPreset(material)?.roll ?? floorPreset(presetMaterial('floor', material))?.roll ?? 'concrete';
-}
+/** The noise of the floor whose material this is: its family (A9, `content/material-sounds.ts`). */
+export const rollOf = (material: string | undefined): RollSound => surfaceFamily(material);
 
-/** What the rolling voice plays at a speed: loudness (0 to 1), filter centre (Hz), joints per second. */
-export function rollLevel(kind: RollSound, speed: number) {
+/** How much a full climb (1: straight up the slope) lowers the noise, in octaves (A9, answer 623). */
+export const ROLL_CLIMB_OCTAVES = 0.5;
+
+/**
+ * What the rolling voice plays at a speed: loudness (0 to 1), filter centre (Hz), joints per
+ * second. `climb` (−1 to 1): going up a slope lowers the noise, going down raises it (A9).
+ */
+export function rollLevel(kind: RollSound, speed: number, climb = 0) {
   const recipe = ROLL_RECIPES[kind];
   const pace = Math.abs(speed);
   const level = pace < ROLL_QUIET_SPEED ? 0 : Math.min(1, pace / ROLL_FULL_SPEED);
-  return { gain: recipe.gain * level, cutoff: recipe.cutoff * (0.8 + 0.4 * level), pulses: recipe.joints * pace };
+  return { gain: recipe.gain * level, cutoff: recipe.cutoff * (0.8 + 0.4 * level) * climbPitch(climb), pulses: recipe.joints * pace, level };
+}
+
+/** Pitch factor of a climb: below 1 going up, above 1 going down. */
+export function climbPitch(climb: number) {
+  const slope = Math.max(-1, Math.min(1, climb || 0));
+  return 2 ** (-ROLL_CLIMB_OCTAVES * slope);
 }

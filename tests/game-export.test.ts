@@ -94,7 +94,7 @@ describe('export pour le jeu : seulement ce que le niveau utilise (ADR 0097)', (
       objectives: base.objectives ? { ...base.objectives, note: 'Vérifier à l’œil.' } : undefined,
     });
     const level = gameLevel(room);
-    expect(level.removed).toEqual({ memories: 1, motions: 1, clips: 1, cameras: 1, reactions: 0, tracks: 0, soundVariants: 0, soundSettings: 0 });
+    expect(level.removed).toEqual({ memories: 1, motions: 1, clips: 1, cameras: 1, reactions: 0, tracks: 0, soundMerged: 0, soundVariants: 0, soundSettings: 0, soundFiles: 0 });
     expect(level.room.motions?.map(item => item.id)).toEqual(base.motions!.map(item => item.id));
     expect(level.room.memories?.some(item => item.id === 'oubliee') ?? false).toBe(false);
     expect(level.room.animations!.clips.map(item => item.id)).toEqual(['au-demarrage']);
@@ -108,17 +108,20 @@ describe('export pour le jeu : seulement ce que le niveau utilise (ADR 0097)', (
       // Clips started by a control, a reaction or another clip, never with the level.
       expect(room.animations!.clips.some(clip => !clip.autoplay), key).toBe(true);
       const level = gameLevel(room);
-      expect(level.removed, key).toEqual({ memories: 0, motions: 0, clips: 0, cameras: 0, reactions: 0, tracks: 0, soundVariants: 0, soundSettings: 0 });
+      expect(level.removed, key).toEqual({ memories: 0, motions: 0, clips: 0, cameras: 0, reactions: 0, tracks: 0, soundMerged: 0, soundVariants: 0, soundSettings: 0, soundFiles: 0 });
     }
   });
 
-  it('le profil de conception du Resource Monitor (v47) ne part pas, les réglages joués restent', async () => {
+  it('le profil de conception (v47) reste quand il règle les plafonds du son (audio v2, A1), part quand c’est celui par défaut', async () => {
     const base = await load('reveil');
     const room = roomSchema.parse({ ...base, settings: { ...base.settings, resources: { target: 'balanced' } } });
     const level = gameLevel(room);
-    expect(level.room.settings?.resources).toBeUndefined();
-    expect(JSON.stringify(level.room)).not.toContain('"resources"');
-    expect({ ...level.room.settings }).toEqual(Object.fromEntries(Object.entries(gameLevel(base).room.settings ?? {})));
+    expect(level.room.settings?.resources).toEqual({ target: 'balanced' });
+    const played: Record<string, unknown> = { ...level.room.settings };
+    delete played.resources;
+    expect(played).toEqual(Object.fromEntries(Object.entries(gameLevel(base).room.settings ?? {})));
+    const usual = gameLevel(roomSchema.parse({ ...base, settings: { ...base.settings, resources: { target: 'low-spec' } } }));
+    expect(JSON.stringify(usual.room)).not.toContain('"resources"');
   });
 
   it('les scénarios de test et les notes des terminaux ne partent pas', async () => {

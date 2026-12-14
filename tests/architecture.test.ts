@@ -94,6 +94,8 @@ test('l’entrée du jeu n’atteint ni le Studio, ni le Lab, ni les ressources 
     /^loading\/(model-store|kit-store|texture-store|asset-db|game-images)/,
     /^content\/.*-lab\.ts$/, /^content\/demos\//, /^content\/game-export/, /^content\/resources\/(analysis|budgets)/,
     /^rendering\/kit\/pack/, /^content\/kit-catalog/,
+    // The audio compiler, the sounds' export and the atelier's tools (audio v2, A6): the game gets their result.
+    /^content\/sound-(compile|export)/, /^apps\/sound-editor\//,
     // The campaign arrives as a game package (lot G3): its sources and builders stay in the Studio.
     /^content\/campaign(\.ts|\/|-draft)/, /^content\/zip/, /^apps\/campaign-dialog/, /^content\/connection-campaign/, /^content\/floor-plan\.ts$/, /^content\/room-builder/,
   ];

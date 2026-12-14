@@ -1,0 +1,52 @@
+import type { Entity, Room } from './room';
+import type { VariantId } from './sound-cues';
+import type { PhysicsMaterialId } from './physics-materials';
+import { floorPreset, presetMaterial, ROLL_SOUNDS, type RollSound } from './surface-presets';
+
+/**
+ * Sounds of the materials (audio v2, A9, questions 620-624): every surface and every object
+ * belongs to one of the seven families of the rolling noise (béton, métal, grille, carrelage,
+ * bois, moquette, caoutchouc). The engine gives each family a rolling noise and a knock, so
+ * nothing needs a sound of its own; a level may change a family's, and only what it changes is
+ * written (`settings.materialSounds`).
+ */
+export type SoundFamily = RollSound;
+export const SOUND_FAMILIES = Object.keys(ROLL_SOUNDS) as SoundFamily[];
+export const SOUND_FAMILY_LABELS: Readonly<Record<SoundFamily, string>> = ROLL_SOUNDS;
+
+/** The family of a surface material (floor, wall, object face): its floor preset's, the closest one's, concrete for none. */
+export function surfaceFamily(material: string | undefined): SoundFamily {
+  if (!material) return 'concrete';
+  return floorPreset(material)?.roll ?? floorPreset(presetMaterial('floor', material))?.roll ?? 'concrete';
+}
+
+/** The family of a physical material (ADR 0132), what an object knocks with. */
+const PHYSICS_FAMILY: Readonly<Record<PhysicsMaterialId, SoundFamily>> = {
+  concrete: 'concrete', metal: 'metal', polished: 'tile', oily: 'metal', wood: 'wood', rubber: 'rubber',
+  ice: 'tile', plastic: 'rubber', gravel: 'concrete', custom: 'concrete',
+};
+
+/**
+ * The family of an object: the material of its faces (what it looks like it is made of), else
+ * its physical material, else concrete. A wall, a crate, a ramp, a floor: the same rule.
+ */
+export function entityFamily(entity: Pick<Entity, 'physics' | 'surface'> | undefined): SoundFamily {
+  if (entity?.surface?.material) return surfaceFamily(entity.surface.material);
+  const physics = entity?.physics?.material;
+  return physics ? PHYSICS_FAMILY[physics] : 'concrete';
+}
+
+export interface FamilySounds {
+  readonly roll?: VariantId;
+  readonly impact?: VariantId;
+}
+
+/** The sound the level gives a family for this use, undefined for the engine's. */
+export function familySound(room: Pick<Room, 'settings'>, family: SoundFamily, use: keyof FamilySounds): VariantId | undefined {
+  return room.settings?.materialSounds?.[family]?.[use];
+}
+
+/** Every sound of the bank the families name (export, diagnostic, renaming). */
+export function materialSoundRefs(room: Pick<Room, 'settings'>): VariantId[] {
+  return Object.values(room.settings?.materialSounds ?? {}).flatMap(sounds => sounds ? [sounds.roll, sounds.impact].filter((id): id is VariantId => !!id) : []);
+}
