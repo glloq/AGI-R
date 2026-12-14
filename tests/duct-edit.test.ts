@@ -75,3 +75,16 @@ describe('conduit entier (lot CD-5)', () => {
     expect(ductCentre([[0, 0.5, 3], [0, 0.6, -2], [4, 0.5, -2]])).toEqual([1.333, 0.85, -0.333]);
   });
 });
+
+describe('conduit retiré (lot CD-6)', () => {
+  it('ses téléportations partent avec lui ; un trou qui y tombait tombe désormais dans la pièce ou le noir', async () => {
+    const { removeDuct } = await import('../src/content/floor-plan-ops');
+    const plan = floorPlanSchema.parse(complexePlan());
+    const target = plan.ducts.find(item => plan.portals.some(portal => portal.to === item.id) || plan.ducts.some(other => other.openings?.some(opening => opening.to === item.id)))!;
+    const after = removeDuct(plan, target.id);
+    expect(after.ducts.some(item => item.id === target.id)).toBe(false);
+    expect(after.portals.some(portal => portal.from === target.id || portal.to === target.id)).toBe(false);
+    expect(after.ducts.some(item => item.openings?.some(opening => opening.to === target.id))).toBe(false);
+    expect(floorPlanSchema.safeParse(after).success).toBe(true);
+  });
+});

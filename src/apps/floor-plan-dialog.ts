@@ -2,7 +2,7 @@ import { levelPaletteFields } from './palette-fields';
 import { FRAME_STYLES } from '../content/opening-frame';
 import { applyRoomTheme, checkFloorPlan, DOOR_LOOK_SPECS, editLamp, LAMP_LOOK_SPECS, planLamps, restyleDoor, roomLampLook, doorPlacement, floorPlanEntities, leadsNowhere, MAX_STRUCTURE, movePartition, movePillar, moveRoom, moveWall, OPENING_DEFAULTS, partitionBoxes, partitionRoom, planBounds, planSegments, roomAt, roomLights, roomHeight, ROOM_HEIGHTS, roomRaise, ROOM_RAISES, roomRects, ROOM_LIGHT_MODES, type RoomLightMode, type DoorFrame, SKIRTING_STYLES, type SkirtingStyle, withRoomHeight, withRoomRaise, singleRoomPlan, slideOpening, wallAt, type DoorLook, type LampLook, type OpeningKind, type PillarShape, type RoomTheme, type WallRun } from '../content/floor-plan';
 import { stairsShape, storeyCount, storeyElevation, storeyFall, storeyLabel, storeyPlan, withStorey } from '../content/floor-plan-storeys';
-import { ductFootprint, ductEnds, ductMiddle } from '../content/floor-plan-ducts';
+import { ductEnds, ductMiddle } from '../content/floor-plan-ducts';
 import { interpretPartition, interpretPolygon, interpretStroke, mergeRooms, nextId, type Stroke, placeLamp } from '../content/floor-plan-ops';
 import type { PlanElement } from '../content/floor-plan-element';
 import { PLAN_PRESETS } from '../content/floor-plan-presets';
@@ -232,13 +232,6 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     return { path: shown, pathResult: shown.length >= 3 ? interpretPolygon(plan, shown, { model: modelRoom() }) : undefined };
   }
 
-  /** The duct under a point of the plan, a few pixels around it. */
-  function ductAt(x: number, z: number) {
-    if (!ductsShown()) return undefined;
-    const reach = metres(6);
-    return plan.ducts.find(item => ductFootprint(item).some(box =>
-      x >= box.x - reach && x <= box.x + box.width + reach && z >= box.z - reach && z <= box.z + box.depth + reach));
-  }
   /** Marks of the links to other storeys (PL-6b, PL-6c; greg's answer 121) on the storey shown. */
   function storeyLinks() {
     if (storeyCount(whole) < 2 || !ductsShown()) return [];
@@ -594,9 +587,8 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     if (steps) return { kind: 'stairs', id: steps.id };
     const near = plan.doors.find(item => Math.hypot(item.x - x, item.z - z) <= Math.max(metres(10), item.width / 2));
     if (near) return { kind: 'door', id: near.id };
-    // A duct: shown, and opened in the 3D view's « Conduits » tool (greg 2026-12-12 : edited there only).
-    const tunnel = ductAt(x, z);
-    if (tunnel) return { kind: 'duct', id: tunnel.id };
+    // Ducts are only shown on the plan, never picked (greg 2026-12-13): they are made and edited in
+    // the 3D view's « Conduits » tool (Outils › Parcours › Conduits).
     const inner = plan.partitions.find(item => partitionBoxes(plan, item).some(box =>
       x >= box.x - reach && x <= box.x + box.width + reach && z >= box.z - reach && z <= box.z + box.depth + reach));
     if (inner) return { kind: 'partition', id: inner.id };

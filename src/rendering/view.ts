@@ -227,6 +227,12 @@ export class View {
   private readonly wires = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, opacity: 0.9 }));
   /** Edit mode: helper lines of the animation mode (paths, pivots, ghost poses, virtual cameras). Never drawn in play. */
   private readonly guides = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, opacity: 0.85 }));
+  /**
+   * Edit mode: the handles of a point editor (ducts, lot CD-6; the conveyors by points may share
+   * them): small balls drawn over everything, always shown while a tool sets them, whatever
+   * « Traits » says. One draw call. Never drawn in play.
+   */
+  private readonly handles = new T.InstancedMesh(new T.SphereGeometry(1, 12, 8), new T.MeshBasicMaterial({ depthTest: false, transparent: true, opacity: 0.95 }), 64);
   /** Edit mode: jump aid of the selection (lot P-1): one coloured line per reachable surface. Never drawn in play. */
   private readonly jumps = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, opacity: 0.95 }));
   /** Edit mode: lines of the chosen camera (lot CM-1): range, field, sweep, tilt. Never drawn in play. */
@@ -523,6 +529,11 @@ export class View {
     this.guides.renderOrder = 2;
     this.guides.frustumCulled = false;
     this.scene.add(this.guides);
+    this.handles.visible = false;
+    this.handles.count = 0;
+    this.handles.renderOrder = 3;
+    this.handles.frustumCulled = false;
+    this.scene.add(this.handles);
     this.jumps.visible = false;
     this.jumps.renderOrder = 2;
     this.jumps.frustumCulled = false;
@@ -1999,6 +2010,27 @@ export class View {
   }
 
   /**
+   * Edit mode: the handles of a point editor (lot CD-6): a ball of `size` m (radius) at each place,
+   * in its colour, over everything. At most 64; an empty list hides them.
+   */
+  setHandles(list: readonly { readonly at: readonly [number, number, number]; readonly color: readonly [number, number, number]; readonly size: number }[]) {
+    const shown = list.slice(0, this.handles.instanceMatrix.count);
+    const matrix = new T.Matrix4();
+    const color = new T.Color();
+    shown.forEach(({ at, color: [r, g, b], size }, index) => {
+      matrix.makeScale(size, size, size).setPosition(at[0], at[1], at[2]);
+      this.handles.setMatrixAt(index, matrix);
+      this.handles.setColorAt(index, color.setRGB(r, g, b));
+    });
+    this.handles.count = shown.length;
+    this.handles.instanceMatrix.needsUpdate = true;
+    if (this.handles.instanceColor) this.handles.instanceColor.needsUpdate = true;
+    this.handles.visible = this.editable && shown.length > 0;
+    this.renderer.domElement.dataset.editHandles = String(shown.length);
+    this.changes++;
+  }
+
+  /**
    * Edit mode: R-01 outlined in other poses of a gesture (the keys before and after the one shown,
    * docs/36 § 12.7). None: no outline. Redrawn only when a pose or the robot changes.
    */
@@ -2428,6 +2460,8 @@ export class View {
     this.wires.material.dispose();
     this.guides.geometry.dispose();
     this.guides.material.dispose();
+    this.handles.geometry.dispose();
+    this.handles.material.dispose();
     this.jumps.geometry.dispose();
     this.jumps.material.dispose();
     this.aims.geometry.dispose();

@@ -594,6 +594,27 @@ function layoutOne(plan: FloorPlan, id: string, change: DuctLayoutChange): { pla
   return problem ? { reason: problem } : { plan: whole };
 }
 
+/**
+ * A duct taken out of the plan (lot CD-6): its teleports go with it, and a hole of another duct
+ * that fell into it now falls into the room or the dark below (its target forgotten).
+ */
+export function removeDuct(input: FloorPlanInput, id: string): FloorPlan {
+  const plan = floorPlanSchema.parse(input);
+  return {
+    ...plan,
+    ducts: plan.ducts.filter(item => item.id !== id).map(item => (item.openings?.some(opening => opening.to === id)
+      ? { ...item, openings: item.openings.map(opening => {
+        if (opening.to !== id) return opening;
+        const rest = { ...opening };
+        delete rest.to;
+        delete rest.toAt;
+        return rest;
+      }) }
+      : item)),
+    portals: plan.portals.filter(item => item.from !== id && item.to !== id),
+  };
+}
+
 type DuctLayoutChange = { readonly capped?: readonly [boolean, boolean]; readonly height?: number; readonly elevation?: number; readonly levels?: readonly number[]; readonly points?: readonly Point[]; readonly fans?: readonly number[] };
 
 function layoutInStorey(plan: FloorPlan, id: string, change: DuctLayoutChange): { plan: FloorPlan } | { reason: string } {

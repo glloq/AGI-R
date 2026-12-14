@@ -2025,6 +2025,8 @@ export function startSession(
       },
       /** Editor-only helper lines of the animation mode (paths, pivots, ghosts, cameras). */
       guides: (segments: Parameters<View['setGuides']>[0]) => view.setGuides(segments),
+      /** Editor-only handles of a point editor (ducts, lot CD-6): balls drawn over everything. */
+      handles: (list: Parameters<View['setHandles']>[0]) => view.setHandles(list),
       /** Counters of the animated visuals (diagnostics of the Studio). */
       get animationStats() { return view.animationStats; },
       /** Roots of the scene census of the Resource Monitor (docs/51), read on demand only. */
