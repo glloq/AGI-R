@@ -1,9 +1,9 @@
 /*
  * MJ-12 (docs/86 § 11, greg 2026-12-13): one small icon per mini-game for the Lab's choices; the
  * name shows on hover only. Plain SVG drawn in a 24 × 24 box, in the game's cabinet colour.
- * Lab only.
+ * Lab icons, and the attract picture of the cabinet's screen (lot BA-1).
  */
-import { CABINET_COLORS, MINI_GAMES, type MiniGameId } from '../content/mini-games';
+import { CABINET_COLORS, MINI_GAMES, type MiniGameId } from './mini-games';
 
 /** The drawing of each icon (SVG children); `c` is the game's colour. */
 const SHAPES: Readonly<Record<MiniGameId, (c: string) => string>> = {

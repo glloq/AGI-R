@@ -83,6 +83,7 @@ import { animatedZiaScreens, changesAlone, flatScreenView } from '../runtime/zia
 import { ZIA_MOODS } from '../content/zia';
 import { isZiaScreenModel, ziaCanvasSize, ziaColours, ziaScreenRect } from '../content/zia-screens';
 import { ConsoleScreen } from './console/screen';
+import { ArcadeFaces, cabinetGame } from './kit/arcade-faces';
 import { acrossDark, RoomLightMask, roomMaskUniforms } from './room-mask';
 import { DoorMotion, doorPose, doorSeconds } from './door-motion';
 import type { FloorLines } from './floor-lines';
@@ -219,6 +220,8 @@ export class View {
   /** CRT screens of AGI-R consoles, children of their console visual. */
   private readonly screens = new Map<string, { entity: Entity; screen: ConsoleScreen }>();
   /** Lot Z-2 (docs/72): the screens of the kit where ZIA shows her face; `painted` once drawn. */
+  /** Lot BA-1: the title and picture of each arcade cabinet, painted for its game. */
+  private readonly arcadeFaces = new Map<string, ArcadeFaces>();
   private readonly ziaScreens = new Map<string, { entity: Entity; screen: ConsoleScreen; painted: boolean }>();
   private readonly selection = new T.Box3Helper(new T.Box3(), 0xffd166);
   /** Catalogue drop preview: green when the placement is valid, red otherwise. */
@@ -1767,6 +1770,11 @@ export class View {
       object.add(screen.mesh);
       this.screens.set(entity.id, { entity, screen });
     }
+    else if (entity.model === 'arcade-cabinet' && !glb) {
+      const faces = new ArcadeFaces(localSize(entity), cabinetGame(entity.mechanism));
+      object.add(faces.group);
+      this.arcadeFaces.set(entity.id, faces);
+    }
     else if ((entity.zia || entity.screen) && isZiaScreenModel(entity.model) && !glb) {
       // Lot EC-1: a flat screen showing its own images draws on the same glass as ZIA's face.
       const size = localSize(entity);
@@ -1906,6 +1914,8 @@ export class View {
     item!.cone?.dispose();
     item!.mount?.dispose();
     item!.capsule?.dispose();
+    this.arcadeFaces.get(id)?.dispose();
+    this.arcadeFaces.delete(id);
     this.kit.releaseInstance(item!.object);
     this.screens.get(id)?.screen.dispose();
     this.screens.delete(id);
