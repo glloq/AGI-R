@@ -67,6 +67,8 @@ test('ZIA : les mêmes volets ; Construire garde les siens, au glisser aussi', a
   const leftEdge = page.locator('[data-term-dock] button[data-cols-toggle="left"]');
   const left = page.locator('.term-left');
   await expect(left).toBeVisible();
+  // Nothing wider than the column (the « + Échange » menu used to cut its texts).
+  expect(await left.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
   await slide(page, leftEdge, -50);
   await expect(left).toBeHidden();
   await leftEdge.click();

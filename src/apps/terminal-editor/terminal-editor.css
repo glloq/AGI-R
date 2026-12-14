@@ -316,3 +316,8 @@
 .zia-trial-state { margin: 0; color: #cfe3ea; font-size: .85rem; }
 /* Three parts (q. 800): the Lab's splitters and fold buttons (panel-columns). */
 .term-columns.panel-columns { --cols-left: clamp(190px, 18%, 240px); --cols-right: clamp(300px, 28%, 400px); }
+/* The left column keeps its width (q. 800): a long trigger name in the « + Échange » menu no
+   longer widens the library past the column, which cut its texts. */
+.zia-library, .zia-exchange-add { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.zia-exchange-add select, .zia-exchange-add button { width: 100%; min-width: 0; }
+.term-left > * { min-width: 0; }
