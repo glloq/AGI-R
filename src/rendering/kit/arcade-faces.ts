@@ -14,7 +14,7 @@ export function cabinetGame(mechanism: unknown): MiniGameId {
 /** Canvas pixels per metre of the faces: enough to read the title from 2 m, a few kB of texture. */
 const PIXELS_PER_METRE = 320;
 
-function face(width: number, height: number, center: Vec3, right: Vec3, up: Vec3, normal: Vec3, paint: (g: CanvasRenderingContext2D, w: number, h: number, done: () => void) => void) {
+function face(width: number, height: number, center: Vec3, right: Vec3, up: Vec3, normal: Vec3, paint: (g: CanvasRenderingContext2D, w: number, h: number, done: () => void) => void, painted: () => void) {
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(32, Math.round(width * PIXELS_PER_METRE));
   canvas.height = Math.max(16, Math.round(height * PIXELS_PER_METRE));
@@ -24,7 +24,7 @@ function face(width: number, height: number, center: Vec3, right: Vec3, up: Vec3
   mesh.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(new Vector3(...right), new Vector3(...up), new Vector3(...normal)));
   mesh.position.set(...center);
   const g = canvas.getContext('2d');
-  if (g) paint(g, canvas.width, canvas.height, () => { texture.needsUpdate = true; });
+  if (g) paint(g, canvas.width, canvas.height, () => { texture.needsUpdate = true; painted(); });
   return mesh;
 }
 
@@ -83,14 +83,15 @@ function paintAttract(game: MiniGameId) {
 export class ArcadeFaces {
   readonly group = new Group();
 
-  constructor(size: Vec3, game: MiniGameId) {
+  /** `painted`: called when a face's picture changes after the first frame (the icon loads). */
+  constructor(size: Vec3, game: MiniGameId, painted: () => void = () => undefined) {
     this.group.name = 'agir-arcade-faces';
     const marquee = arcadeMarqueeLayout(size);
-    this.group.add(face(marquee.width, marquee.height, marquee.center, [1, 0, 0], marquee.up, marquee.normal, paintTitle(game)));
+    this.group.add(face(marquee.width, marquee.height, marquee.center, [1, 0, 0], marquee.up, marquee.normal, paintTitle(game), painted));
     const screen = arcadeScreenLayout(size);
     const lift = screen.half[2] + 0.004;
     const center: Vec3 = [0, 1, 2].map(k => screen.center[k]! + screen.axes[2][k]! * lift) as unknown as Vec3;
-    this.group.add(face(screen.glass.width, screen.glass.height, center, screen.axes[0], screen.axes[1], screen.axes[2], paintAttract(game)));
+    this.group.add(face(screen.glass.width, screen.glass.height, center, screen.axes[0], screen.axes[1], screen.axes[2], paintAttract(game), painted));
   }
 
   dispose() {

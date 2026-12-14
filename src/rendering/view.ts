@@ -83,7 +83,7 @@ import { animatedZiaScreens, changesAlone, flatScreenView } from '../runtime/zia
 import { ZIA_MOODS } from '../content/zia';
 import { isZiaScreenModel, ziaCanvasSize, ziaColours, ziaScreenRect } from '../content/zia-screens';
 import { ConsoleScreen } from './console/screen';
-import { ArcadeFaces, cabinetGame } from './kit/arcade-faces';
+type ArcadeFaces = import('./kit/arcade-faces').ArcadeFaces;
 import { acrossDark, RoomLightMask, roomMaskUniforms } from './room-mask';
 import { DoorMotion, doorPose, doorSeconds } from './door-motion';
 import type { FloorLines } from './floor-lines';
@@ -1771,9 +1771,14 @@ export class View {
       this.screens.set(entity.id, { entity, screen });
     }
     else if (entity.model === 'arcade-cabinet' && !glb) {
-      const faces = new ArcadeFaces(localSize(entity), cabinetGame(entity.mechanism));
-      object.add(faces.group);
-      this.arcadeFaces.set(entity.id, faces);
+      // Its module comes with the first cabinet: a room without one never loads it.
+      void import('./kit/arcade-faces').then(({ ArcadeFaces, cabinetGame }) => {
+        if (this.disposed || !this.dynamic.some(item => item.entity.id === entity.id && item.object === object) || this.arcadeFaces.has(entity.id)) return;
+        const faces = new ArcadeFaces(localSize(entity), cabinetGame(entity.mechanism), () => this.changes++);
+        object.add(faces.group);
+        this.arcadeFaces.set(entity.id, faces);
+        this.changes++;
+      });
     }
     else if ((entity.zia || entity.screen) && isZiaScreenModel(entity.model) && !glb) {
       // Lot EC-1: a flat screen showing its own images draws on the same glass as ZIA's face.
