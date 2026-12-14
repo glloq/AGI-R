@@ -1,0 +1,41 @@
+# 03 — Document cible UX (vivant)
+Révision 0.1 — hypothèses et objectifs à mesurer.
+
+## Principes
+Cas simple simple ; cas complexe possible. L'auteur travaille avec des objets et intentions (ouvrir, attendre, montrer), pas des ports abstraits sauf besoin. Une seule source de données par logique, plusieurs vues cohérentes. Toujours indiquer pourquoi un choix est indisponible. Aucun changement de contexte ne détruit la sélection, la logique ou le zoom sans raison. Une action destructrice est annulable ; les tests ne mutent pas le niveau édité.
+
+## Parcours et cibles initiales
+Les nombres ci-dessous sont des objectifs de conception (gestes significatifs hors saisie de texte), non des mesures ni des gates matériels. O02 mesure le point de départ et ajuste avant de figer.
+| ID | Tâche auteur | Cible proposée | Critère fonctionnel |
+|---|---|---|---|
+| UX-01 | Bouton ouvre une porte | ≤5 gestes depuis sélection | réaction ou lien direct selon intention, pas de bloc caché |
+| UX-02 | Porte ouverte tant que plaque | ≤5 gestes | fermeture au relâchement |
+| UX-03 | Retrouver qui commande la porte | ≤2 gestes depuis objet | liste exhaustive des sources natives/auteur |
+| UX-04 | Ajouter un port d'objet | ≤3 gestes | choix compatible, conflit expliqué |
+| UX-05 | Créer une condition ET/temps | ≤6 gestes | sortie correcte et type explicite |
+| UX-06 | Grouper, rouvrir et réutiliser | ≤4 gestes pour groupe | interface préservée, état instance isolé |
+| UX-07 | Suivre signal vers autre pièce et revenir | ≤3 gestes | origine, destination, zoom et contexte restaurés |
+| UX-08 | Trouver cause de blocage | ≤3 gestes | chaîne causale, condition concrète, accès source |
+| UX-09 | Simuler un circuit | ≤2 gestes pour ouvrir banc | entrées dynamiques, reset, résultat attendu |
+| UX-10 | Autoriser zoom et montrer tutoriel | comparer fiche vs graphe | capacité et autorisation distinctes |
+| UX-11 | Cinématique et retour joueur | comparer deux approches | restitution sur fin et annulation |
+| UX-12 | Réaction ZIA selon temps/erreurs | comparer deux approches | message joué une fois avec seuils configurables |
+| UX-13 | Dupliquer un cycle pour un autre vérin | comparer remappage et module | pas de référence involontaire au premier |
+| UX-14 | Sauvegarder, quitter, reprendre | flux Lab existant | comportement et données préservés |
+| UX-15 | Tester niveau sans modifier édition | flux Éditer/Tester natif | réinitialisation propre, pas de fuite |
+
+## Parcours de navigation
+Créer depuis objet sélectionné (raccourcis « Quand il… » / « Le commander… » existants) ; depuis palette (glisser/clic, suggestions), depuis feuille (clic droit), depuis atelier propriétaire (ouvrir la logique associée). Revenir avec historique et état de vue. Recherche transversale affiche type, pièce, feuille et raison de correspondance. Auteur n'affiche pas de pseudo-feuilles système. Vue niveau affiche aussi les feuilles fermées. Pas de double sélection contradictoire entre 3D et arbre.
+
+## Gestion des erreurs
+Incompatibilité : expliquer avant connexion, proposer conversion seulement si explicite. Commande occupée : montrer maître et lien, ne pas voler silencieusement. Référence cassée : conserver la référence et guider réparation, ne pas remapper par nom. Suppression : aperçu des conséquences, annuler. Cycle instantané : bloquer si non pris en charge ; cycle avec mémoire/attente : analyser sémantique. Forçage : distinct de valeur réelle, reset systématique. Simulation : horloge contrôlable et journal borné, pas de faux retour moteur.
+
+## Méthode d'étude UX
+Pour chaque lot : tâche avant/après, étapes filmées ou captures, temps et gestes, erreurs, hésitations, retours arrière, scrolls et changements d'atelier, appréciation auteur et commentaire. Distinguer essai automatique et humain. Au moins une tâche simple et une complexe ; test clavier, souris, petit écran. Comparer alternatives sur mêmes données. Prioriser suppression des manipulations plutôt qu'ajout de contrôles.
+Statut auteur absent = NON VALIDÉ AUTEUR, jamais déduit d'un test Playwright. Avant implémentation lourde, soumettre maquette et points de décision. En cas de révision, mettre à jour les critères, pas uniquement la capture.
+
+## Registre de révision
+| Lot | Révision | Changement UX | Mesure / preuve |
+|---|---|---|---|
+| Cadrage | 0.1 | Parcours et cibles provisoires | Aucun test auteur |
+| O00+ | à remplir | Mise à jour obligatoire | mesure et décision |
