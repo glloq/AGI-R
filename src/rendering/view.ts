@@ -1774,9 +1774,16 @@ export class View {
       // Its module comes with the first cabinet: a room without one never loads it.
       void import('./kit/arcade-faces').then(({ ArcadeFaces, cabinetGame }) => {
         if (this.disposed || !this.dynamic.some(item => item.entity.id === entity.id && item.object === object) || this.arcadeFaces.has(entity.id)) return;
-        const faces = new ArcadeFaces(localSize(entity), cabinetGame(entity.mechanism), () => this.changes++);
-        object.add(faces.group);
+        const faces = new ArcadeFaces(localSize(entity), cabinetGame(entity.mechanism), () => this.changes++, object, entity.color);
+        object.add(faces.mesh);
         this.arcadeFaces.set(entity.id, faces);
+        // The faces carry the indicator's triangles from now on: they follow its state.
+        const item = this.dynamic.find(candidate => candidate.object === object);
+        if (item?.indicator) {
+          const kit = item.indicator;
+          item.indicator = on => { kit(on); faces.lit(on); };
+          faces.lit(item.lit === true);
+        }
         this.changes++;
       });
     }
