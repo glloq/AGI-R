@@ -427,7 +427,18 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
     const choices = el('div', { className: 'robot-start-choices', role: 'radiogroup', ariaLabel: 'En cas de chute' },
       option('checkpoint', 'Reprise', 'R-01 repart du dernier « Point de reprise » traversé, sinon d’où il se tenait sur un sol ferme une seconde avant.'),
       option('disconnect', 'Déconnexion', 'R-01 repart du départ du niveau.'));
-    return group('fall', 'En cas de chute', choices,
+    // Lot PF-2 (docs/92): how long R-01 is seen falling in the dark, the camera still over the hole.
+    const hold = room.settings?.fallHold ?? 0.8;
+    const range = el('input', { type: 'range', min: '0', max: '3', step: '0.1', value: String(hold) });
+    range.setAttribute('aria-label', 'Durée de la chute');
+    range.dataset.robotFallHold = '';
+    const shown = el('output', {}, `${String(hold).replace('.', ',')} s`);
+    range.oninput = () => { shown.textContent = `${String(range.valueAsNumber).replace('.', ',')} s`; };
+    // The default (0,8 s) is written as nothing: older levels stay unchanged.
+    range.onchange = () => commit(withSettings(latest(), { fallHold: Math.abs(range.valueAsNumber - 0.8) < 1e-6 ? undefined : range.valueAsNumber }));
+    const slider = el('label', { className: 'settings-slider' }, 'Chute vue', range, shown);
+    slider.title = 'R-01 tombe dans le noir, la caméra reste au-dessus du trou, puis il repart (0 : aussitôt)';
+    return group('fall', 'En cas de chute', choices, slider,
       hint(pits ? `Chute dans un des ${pits} trou(s) noir(s) du niveau.` : 'Aucun trou noir dans le niveau : posez-en un depuis « Plateformes ».'));
   }
 

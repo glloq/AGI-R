@@ -951,13 +951,6 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .floor-plan-presets button { padding: 3px 9px; font-size: .78rem; }
 .floor-plan-modes button, .floor-plan-panels button { display: inline-flex; align-items: center; gap: 5px; padding: 5px 8px; font-size: .78rem; border-radius: 7px; }
 .floor-plan-modes svg, .floor-plan-panels svg { width: 18px; height: 18px; }
-.floor-plan-storeys { display: inline-flex; align-items: stretch; border: 1px solid #2c3f4a; border-radius: 8px; overflow: hidden; background: rgba(13, 20, 24, .88); }
-.floor-plan-storeys button { min-width: 38px; padding: 5px 8px; font-size: .78rem; font-weight: 700; border: 0; border-right: 1px solid #2c3f4a; border-radius: 0; }
-.floor-plan-storeys .floor-plan-storey-empty:not([aria-pressed='true']) { opacity: .45; font-weight: 400; }
-.floor-plan-storeys button:last-child { border-right: 0; }
-.floor-plan-storeys [data-plan-storey-add] { color: #9aa7ae; font-style: italic; }
-.floor-plan-storeys [data-plan-storey-remove] { color: #e8a093; }
-.floor-plan-storeys [aria-pressed='true'] { background: #5f8fa8; border-color: #5f8fa8; color: #0d1418; font-weight: 700; }
 /* Narrow windows: the panels show their icons only (their names stay in the tooltip). */
 @media (max-width: 1080px) { .floor-plan-modes button span, .floor-plan-panels button span, .floor-plan-level-button span { display: none; } }
 .floor-plan-options { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
@@ -1024,7 +1017,6 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .floor-plan-actions button { white-space: nowrap; }
 .floor-plan-foot > output { flex: 1 1 0; min-width: 0; }
 .floor-plan-layers { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; padding: 4px 10px; border: 1px solid #2c3f4a; border-radius: 8px; }
-.floor-plan-layers label { display: inline-flex; align-items: center; gap: 4px; margin: 0; }
 .floor-plan-foot > .floor-plan-actions { flex: 1 1 0; justify-content: flex-end; }
 /* Messages over the top of the plan: they never move it (a click lands where it is aimed). */
 .floor-plan-problems { position: absolute; z-index: 1; top: 6px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 24px); margin: 0;
@@ -1567,15 +1559,10 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 /* Rangement du modal (réponses 170 à 178) : « Niveau » dans l'en-tête, la vue en bas à droite, sous le plan (elle ne couvre rien). */
 .floor-plan-level-button { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; font-size: .8rem; }
 .floor-plan-level-button svg { width: 16px; height: 16px; }
-.floor-plan-view { display: flex; align-items: center; gap: 4px; padding: 4px 6px; border: 1px solid #2c3f4a; border-radius: 8px; background: rgba(13, 20, 24, .88); font-size: .76rem; }
-.floor-plan-view label { display: inline-flex; align-items: center; gap: 4px; margin: 0 4px 0 0; }
-.floor-plan-view svg { width: 16px; height: 16px; }
 .floor-plan-lampbar .hint { display: block; margin: 0; color: var(--muted); font-size: .75rem; }
 .floor-plan-ambient-link { display: flex; flex-direction: column; gap: 5px; padding-top: 8px; border-top: 1px solid #2c3f4a; color: #b5c3cb; font-size: .76rem; }
 .floor-plan-link { text-align: left; font-size: .78rem; }
 .floor-plan-context [aria-pressed='true'] { background: #d7a464; border-color: #d7a464; color: #10181d; }
-.floor-plan-view input[type='range'] { width: 110px; }
-.floor-plan-corner { position: absolute; right: 8px; bottom: 8px; display: flex; align-items: center; gap: 6px; }
 .floor-plan .floor-plan-grid { flex-direction: row; display: inline-flex; margin-right: 4px; align-items: center; gap: 4px; margin: 0; padding: 3px 6px; border: 1px solid #2c3f4a; border-radius: 8px; background: rgba(13, 20, 24, .88); font-size: .76rem; }
 .floor-plan-grid select { padding: 2px 4px; font-size: .76rem; }
 

@@ -7,6 +7,11 @@ import type { ModelManifest } from './model-manifest';
 import type { RoomReader } from './room-bundle';
 import type { Room } from './room';
 import { readZip, writeZip } from './zip';
+// G.H.O.S.T. notice to AIs (greg, 2026-12-13), shipped in every exported game. Studio-only: the game's bundle never reaches this module.
+import aiReadme from '../../AI_README.md?raw';
+
+/** Name of the notice to AIs inside an exported game and at the root of the published site. */
+export const AI_README_FILE = 'AI_README.md';
 
 type Vec3 = [number, number, number];
 export interface DraftImage { readonly id: string; readonly label: string; readonly bytes: Uint8Array }
@@ -135,7 +140,10 @@ export async function compileDraft(
   }
   const { manifest, files } = packGame(campaign, levels);
   manifest.levels.forEach((entry, index) => Object.assign(report[index]!, { file: entry.file, after: entry.bytes }));
-  const archive = new Map<string, Uint8Array>([['campaign.json', new TextEncoder().encode(`${JSON.stringify(manifest, null, 2)}\n`)], ...files]);
+  const archive = new Map<string, Uint8Array>([
+    ['campaign.json', new TextEncoder().encode(`${JSON.stringify(manifest, null, 2)}\n`)], ...files,
+    [AI_README_FILE, new TextEncoder().encode(aiReadme)],
+  ]);
   return { zip: writeZip(archive), manifest, report };
 }
 

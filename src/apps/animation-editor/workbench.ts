@@ -68,6 +68,9 @@ export interface Workbench {
   changeClip(change: (clip: AnimationClip) => AnimationClip, message?: string): boolean;
   changeAnimations(next: Animations, message?: string): boolean;
   changeRoom(next: Room, message?: string): boolean;
+  /** The platform whose route is open in the library (lots PF-5, answers 705, 729), if any. */
+  routeOpen(): string | undefined;
+  setRouteOpen(id: string | undefined): void;
   /** Hides entities in the edit view only (backstage blocks: they are not part of the picture). */
   hideInView(ids: readonly string[]): void;
   /** Writes a value as a key at the play head (the inspector's « clé »). */

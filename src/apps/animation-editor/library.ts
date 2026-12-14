@@ -10,6 +10,8 @@ import { confirmNear } from './confirm';
 import { importAnimationFile } from './library-import';
 import { checkField, iconButton, keepFocus, numberField, section, selectField, textField, vectorInput } from './fields';
 import { aidLabels, aidNames, type Panel, type Workbench } from './workbench';
+import { movementSection } from '../platform-panel';
+import type { Entity } from '../../content/room';
 
 /** Entities a clip animates, in the order its tracks name them. */
 function clipTargets(clip: AnimationClip) {
@@ -203,6 +205,40 @@ export function mountLibrary(root: HTMLElement, bench: Workbench): Panel {
     return box;
   }
 
+  /**
+   * « Trajets des plateformes » (lot PF-5, greg answers 705, 729): the moving platforms of the
+   * room, their route played by the engine; its points edited here as in the platform's sheet.
+   */
+  function routesSection() {
+    const room = bench.room()!;
+    const moving = room.entities.filter(entity => entity.route);
+    const box = section(`Trajets des plateformes (${moving.length})`);
+    box.dataset.animRoutes = '';
+    if (!moving.length) {
+      box.append(hint('Aucune plateforme mobile : « Mouvement » dans la fiche d’une plateforme (Construire) en crée une.'));
+      return box;
+    }
+    box.append(hint('Joués par le moteur. Réglés ici ou dans la fiche de la plateforme (Construire).'));
+    const open = bench.routeOpen();
+    for (const entity of moving) {
+      const line = el('div', { className: `anim-clip-row${open === entity.id ? ' is-open' : ''}` });
+      line.dataset.animRouteRow = entity.id;
+      const name = button(entity.label, () => bench.setRouteOpen(open === entity.id ? undefined : entity.id), `${entity.route!.points.length} point(s) · ${({ cycle: 'seule', signal: 'sur signal', auto: 'R-01 dessus' } as const)[entity.route!.mode]}`);
+      name.className = 'anim-clip-name';
+      line.append(name, el('span', { className: 'anim-badges' }, el('small', { className: 'anim-badge', title: 'Trajet de plateforme' }, 'trajet')));
+      box.append(line);
+      if (open !== entity.id) continue;
+      const update = (id: string, change: (item: Entity) => Entity) => {
+        const now = bench.room();
+        if (now) bench.changeRoom({ ...now, entities: now.entities.map(item => item.id === id ? change(item) : item) });
+      };
+      const editor = movementSection(entity, update, room, () => bench.refresh());
+      editor.dataset.animRouteEditor = entity.id;
+      box.append(editor);
+    }
+    return box;
+  }
+
   function aidsSection() {
     const box = section('Aides visuelles');
     box.dataset.animAids = '';
@@ -223,7 +259,7 @@ export function mountLibrary(root: HTMLElement, bench: Workbench): Panel {
           root.append(hint('Le niveau joue. « Éditer » rouvre la bibliothèque d’animations.'));
           return;
         }
-        root.append(clipsSection(), camerasSection(), aidsSection(), reuseSection());
+        root.append(clipsSection(), routesSection(), camerasSection(), aidsSection(), reuseSection());
       });
     },
   };

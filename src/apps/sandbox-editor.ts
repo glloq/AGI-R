@@ -134,6 +134,8 @@ export interface EditorHost {
   routesOpened?(): void;
   /** Adds a catalogue item at the view centre (the rail's speakers and cameras, lots CO-7 and CO-8). */
   addItem?(value: string): void;
+  /** A model of « Outils » dragged towards the view (lot PF-3), as from the catalogue. */
+  dragItem?: { start(value: string): void; end(): void };
   /** Opens the floor plan on a duct (the « Conduits » tool, lot CD-1). */
   openPlanDuct?(id: string): void;
 }
@@ -296,6 +298,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     opened: () => host.routesOpened?.(),
     // Speakers and cameras of the rail (lots CO-7, CO-8).
     add: value => host.addItem?.(value),
+    dragStart: value => host.dragItem?.start(value),
+    dragEnd: () => host.dragItem?.end(),
     select: id => { setTool('select'); select(id); },
     automate: (id, next) => { setTool('select'); select(id); host.reactions?.({ create: next }); },
     // « Conduits » (lot CD-1): the room rebuilt from its plan, as the inspector's plan section does.

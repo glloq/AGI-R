@@ -14,8 +14,19 @@ concurrency:
   group: pages
   cancel-in-progress: false
 jobs:
-  build:
+  # One job (assemble, upload, deploy): every job waits for a free runner behind the browser tests of
+  # the CI (20 at a time on the account), so one wait instead of two (docs/90 CF-2d).
+  site:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       # The CI dispatches this workflow on main: the script of main assembles the site.
       - uses: actions/checkout@v4
@@ -29,15 +40,5 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
       - uses: actions/deploy-pages@v4
         id: deployment

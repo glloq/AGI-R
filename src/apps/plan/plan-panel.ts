@@ -2,13 +2,14 @@ import { planBounds } from '../../content/floor-plan';
 import { storeyCount, storeyLabel, storeyPlan } from '../../content/floor-plan-storeys';
 import type { FloorPlan } from '../../content/room';
 import './plan-panel.css';
+import { planCorner } from './plan-corner';
 import { drawPlan, type PlanOverlay } from './render';
 import { fitView, panBy, toGround, toScreen, zoomAt, type CanvasSize, type PlanView } from './view';
 
 /*
  * A plan of the level in a panel of an atelier (lot PV-1, docs/91): the plan of one storey drawn
  * on demand (never per frame), dragged to slide, the wheel to zoom, a double click to see it all,
- * and the storeys in a list when there are several. What the atelier shows over it (objects,
+ * and the storeys and the zoom in the common corner (plan-corner.ts). What the atelier shows over it (objects,
  * wires, a selection) is its own drawing (`draw`); a click without a drag gives it the ground point
  * (`pick`). The 2D plan is the Lab's light view: an atelier that only needs to point at things
  * shows this instead of the 3D view (greg, 2026-12-13).
@@ -60,18 +61,17 @@ export function mountPlanPanel(host: PlanPanelHost, className = ''): PlanPanel {
   canvas.setAttribute('role', 'img');
   // Focusable: the keys of the view (R, arrows, Suppr, Ctrl+Z) reach the editor from the plan.
   canvas.tabIndex = 0;
-  const bar = document.createElement('div');
-  bar.className = 'plan-panel-bar';
-  const storeys = document.createElement('select');
-  storeys.dataset.planPanelStorey = '';
-  storeys.setAttribute('aria-label', 'Étage montré');
-  storeys.title = 'Étage montré sur le plan';
-  const fitButton = document.createElement('button');
-  fitButton.type = 'button';
-  fitButton.dataset.planPanelFit = '';
-  fitButton.textContent = 'Tout voir';
-  fitButton.title = 'Voir tout l’étage (double clic sur le plan)';
-  bar.append(storeys, fitButton);
+  // Storey and zoom: the same corner as every plan of the Lab (greg 2026-12-13, the Sons one).
+  const corner = planCorner({
+    storey: index => { if (index !== storey) { storey = index; render(); } },
+    zoom: factor => {
+      if (!view) return;
+      const { width, height } = size();
+      view = zoomAt(view, { width, height }, factor, width / 2, height / 2);
+      render();
+    },
+    fit: () => fit(),
+  });
   const tip = document.createElement('div');
   tip.className = 'plan-panel-tip';
   tip.hidden = true;
@@ -79,9 +79,10 @@ export function mountPlanPanel(host: PlanPanelHost, className = ''): PlanPanel {
   empty.className = 'plan-panel-empty';
   empty.textContent = 'Cette salle n’a pas de plan d’étage : ouvrez le plan 2D (bouton Plan en haut) pour en créer un.';
   empty.hidden = true;
-  element.append(canvas, bar, tip, empty);
+  element.append(canvas, corner.element, tip, empty);
 
   let storey = 0;
+  let storeysKey: string | undefined;
   let drawnOnce = false;
   let view: PlanView | undefined;
   /** The storey the view was fitted to: an edited plan keeps the view, another storey refits. */
@@ -96,13 +97,13 @@ export function mountPlanPanel(host: PlanPanelHost, className = ''): PlanPanel {
   function syncStoreys(plan: FloorPlan | undefined) {
     const count = plan ? storeyCount(plan) : 1;
     if (storey >= count) storey = 0;
-    storeys.hidden = count < 2;
-    const key = plan ? Array.from({ length: count }, (_, index) => storeyLabel(plan, index)).join('|') : '';
-    if (storeys.dataset.key !== key) {
-      storeys.dataset.key = key;
-      storeys.replaceChildren(...(plan ? Array.from({ length: count }, (_, index) => new Option(storeyLabel(plan, index), String(index))) : []));
+    const labels = plan ? Array.from({ length: count }, (_, index) => storeyLabel(plan, index)) : [];
+    const key = labels.join('|');
+    if (storeysKey !== key) {
+      storeysKey = key;
+      corner.setStoreys(labels);
     }
-    storeys.value = String(storey);
+    corner.show(storey);
   }
 
   function render() {
@@ -159,8 +160,6 @@ export function mountPlanPanel(host: PlanPanelHost, className = ''): PlanPanel {
       handler(event);
     }, { capture: true, passive, signal });
   };
-  storeys.addEventListener('change', () => { storey = Number(storeys.value) || 0; render(); }, { signal });
-  fitButton.addEventListener('click', fit, { signal });
   on('dblclick', fit);
   on('pointerdown', event => {
     if (event.button !== 0 && event.button !== 1 && event.button !== 2) return;

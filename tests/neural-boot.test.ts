@@ -93,3 +93,27 @@ test('transmissions internes du panneau Zindustries (q. 392) : premier message 6
     vi.useRealTimers();
   }
 });
+
+test('respiration du Neural Boot : rien sans boot qui la demande, 450 ms sinon (greg, 2026-12-13)', async () => {
+  vi.useFakeTimers();
+  try {
+    const dataset: Record<string, string> = {};
+    vi.stubGlobal('document', { hidden: false, documentElement: { dataset } });
+    const { breathe, BOOT_BREATH_MS, bootPacing } = await import('../src/loading/browser');
+    expect(bootPacing()).toBe(false);
+    let done = false;
+    await breathe().then(() => { done = true; });
+    expect(done).toBe(true);
+    dataset.neuralPace = '';
+    done = false;
+    const pending = breathe().then(() => { done = true; });
+    await vi.advanceTimersByTimeAsync(BOOT_BREATH_MS - 1);
+    expect(done).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await pending;
+    expect(done).toBe(true);
+  } finally {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  }
+});
