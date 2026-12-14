@@ -1,0 +1,46 @@
+# 02 — Document cible UI (vivant)
+Révision 0.1 — hypothèses, non validées. À reprendre à chaque lot.
+
+## UI-01 : structure
+Conserver les composants Lab, thème, trois panneaux redimensionnables/repliables, en-tête fichier et Éditer/Tester communs. Pas d'en-tête d'application parallèle.
+```text
+┌ AGI-R Lab | fichier | Annuler/Rétablir | Éditer/Tester | ateliers ┐
+├ Outils / Auteur / Système / Arbre ┬ Espace de travail ┬ Inspecteur ┤
+│ recherche et filtre contextuels   │ mode et outils   │ contexte   │
+│ catégories / pièces / références │ onglets ouverts  │ paramètres │
+│ liste compactée et favoris        │ vue principale   │ connexions │
+│                                  │ volet test opt.  │ diagnostic │
+└──────────────────────────────────┴ état / erreurs / ressources ─┘
+```
+Gauche Outils : blocs par thème (Monde, Logique, Énigmes, Robot/Joueur/Vue, ZIA, Scène, Médias, Signaux, Modules ; regroupement final après audit). Recherche globale locale et raccourci de recherche, favoris/récents, suggestions par port. Aucun scroll vertical obligatoire pour passer de famille. Ne pas afficher un catalogue de modèles permanent.
+Auteur : uniquement logiques créées par l'auteur, hiérarchie niveau global → pièce → feuilles et sous-modules ; filtrer/rechercher, ajouter, renommer, rouvrir ; croix au survol ET focus pour fermer une vue, sans supprimer. Suppression distincte avec avertissement de dépendances et undo.
+Système : automatismes natifs, états, propriétaires et explications en lecture seule ; lien vers atelier propriétaire. Arbre : réutiliser l'arborescence existante, objets et ressources avec recherche/filtre par compatibilité. Sélection monde synchronisée.
+
+## UI-02 : vues centrales à comparer
+- Circuit : graphe typé, opérateurs compacts, feuilles, groupes, fils, connexions, sélection rectangle/ajout/retrait, alignement, distribution, accrochage optionnel, routage et coudes, auto-cadrage explicite, zoom/pan conservés par feuille.
+- Réaction : fiche Quand / Seulement si / Faire, édition simple sans graphe obligatoire, actions simultanées et après, liste/chronologie si déjà supportées.
+- Niveau : vue globale des feuilles et dépendances ; réutiliser plan 2D et sélection pièce, jamais un second moteur 3D. Ne pas fusionner automatiquement les logiques.
+- Séquence : vue spécialisée sur le modèle de réaction/animation existant ; étudier si onglet autonome est réellement utile.
+- Signaux : table filtrable de sources/destinations, types, état, portée et conflits ; clic pour localiser.
+- Tester : banc de test généré depuis les ports exposés, journal et chronogramme à la demande. Vue joueur flottante optionnelle SVG/HTML ou aperçu moteur existant, non simulée comme réelle.
+Limiter les modes visibles à ceux utiles au contexte ; préférer des vues secondaires repliables/modal aux nouvelles barres permanentes. Comparer graphe-first vs réaction-first en O02. Conserver une voie courte pour les cas simples.
+
+## UI-03 : langage graphique
+Port gauche = entrée, droite = sortie ; couleur ET forme pour type, libellé et unité au zoom approprié. État continu et événement visuellement distincts. Opérateur compact ; bloc temporel avec progression ; objet configurable avec ports sélectionnés ; signal distant avec provenance ; module avec ports externes et accès interne ; cadre non fonctionnel. Pas de rendu animé quand vue cachée. Sélection et focus distincts de l'état actif. Erreur, indisponibilité, forçage, lecture seule et conflit explicites, pas seulement couleur.
+Double clic objet : paramètres ; module : modal interne + option ouvrir onglet. Clic droit contexte ; fil tiré dans le vide : menu compatible. Fermer modal revient au même cadrage. Les ports reliés restent visibles.
+
+## UI-04 : inspecteur
+Onglets/sections Paramètres, Connexions, Diagnostic ; informations principales en haut, détails avancés repliés. Objet : nom, pièce, ports, provenance, natif/auteur, propriétaire, localiser/ouvrir atelier. Fil : source et destination + type, débrancher/reconnecter. Bloc : paramètres, valeurs, justification. Module : interface, instances, édition de définition. Multisélection : actions communes. Pas de formulaire dupliquant l'atelier propriétaire.
+État vide utile : créer une logique, choisir objet, consulter niveau. État chargé/erreur/absence de données/port non supporté/objet supprimé explicitement représenté.
+
+## UI-05 : robot et expérience
+Rubriques Robot contrôle, capacités, Joueur, Vue caméra/HUD, ZIA ; regrouper selon fréquence d'usage. Visualiser installé/débloqué/autorisé/disponible distinctement ; afficher propriétaire du contrôle et possibilité de restitution. Prévisualiser HUD, caméra et messages à partir des états simulés, étiquette SIMULATION ; mode réel réutilise le moteur du Lab.
+
+## UI-06 : dimensions et accessibilité
+Cibles de revue 1366×768, 1440×900, 1920×1080 ; panneau latéral repliable, aucun bouton crucial hors écran, focus clavier visible, libellés accessibles, tooltips, navigation clavier et raccourcis sans conflit avec saisie ou jeu. Préserver zoom navigateur. Contraste et tailles vérifiés sur captures et usage.
+
+## Registre de révision
+| Lot | Révision | Changement UI | Preuve |
+|---|---|---|---|
+| Cadrage | 0.1 | Cible initiale | Discussion + docs historiques ; aucun test auteur |
+| O00+ | à remplir | Mise à jour obligatoire à chaque lot | capture, lien commit, résultat |
