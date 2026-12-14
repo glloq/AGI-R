@@ -200,10 +200,14 @@ test('affiche la récupération WebGL et reprend après restauration du contexte
   await page.keyboard.up('d');
 });
 
-test('joue avec le R-01 low poly sans télécharger de modèle et garde les signaux optiques', async ({ page }) => {
+test('joue avec le R-01 low poly dès la première image, ne télécharge que le modèle du robot bêta et garde les signaux optiques', async ({ page }) => {
+  // RB-BETA: the beta R-01 (one GLB, after the first frame) is the only model a room without
+  // imported models fetches.
   let requests = 0;
+  let robot = 0;
   page.on('request', request => {
-    if (/\.(glb|gltf)(\?|$)/.test(request.url())) requests++;
+    if (/r01-beta\.glb(\?|$)/.test(request.url())) robot++;
+    else if (/\.(glb|gltf)(\?|$)/.test(request.url())) requests++;
   });
   await openTestRoom(page, fixtureRoom('salles/optics'), { start: 'sandbox' });
   const canvas = page.locator('canvas[data-robot-model]');
@@ -212,6 +216,7 @@ test('joue avec le R-01 low poly sans télécharger de modèle et garde les sign
   await turnSteps(page, 1);
   await expect(page.locator('[data-trace]')).toContainText('receiver · actif');
   expect(requests).toBe(0);
+  expect(robot).toBeLessThanOrEqual(1);
 });
 
 test('endurance : 50 changements de salle sans croissance de mémoire, de canvas ni de textures', async ({ page }) => {

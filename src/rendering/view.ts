@@ -53,6 +53,7 @@ import { TransformGizmo } from './transform-gizmo';
 import { checkpointMarker, pitMarker } from './floor-markers';
 import { orbitLook, placeOrbit, roomInterior, type Interior, type Orbit } from '../runtime/orbit-camera';
 import { LowPolyRobot } from './robot-lowpoly';
+import type { RobotRig } from './robot-rig';
 import { robotDimensions } from '../runtime/robot';
 import * as T from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
@@ -182,6 +183,8 @@ export class View {
   private readonly projection: PhotoProjection;
   private readonly placeholder = new T.Group();
   private readonly lowPoly = new LowPolyRobot();
+  /** The robot drawn: the low-poly one at first, the beta model once loaded (robot-beta.ts). */
+  private rig: RobotRig = this.lowPoly;
   /** Suspension of the drawn robot (tracks and chassis springs). */
   private readonly suspension = new SuspensionRig();
   private readonly sun = new T.DirectionalLight('#fff1db', 2.4);
@@ -540,6 +543,7 @@ export class View {
 
     // Default robot: procedural low-poly R-01, on screen from the first frame (no download).
     this.placeholder.add(this.lowPoly.group);
+    this.loadBetaRobot();
     if (world.room.battery) {
       // Battery bar on the back of R-01 (+Z), sized by the charge: one mesh, no case any more (HJ-2:
       // the HUD's battery says the rest, and the robot draws one object less).
@@ -950,8 +954,8 @@ export class View {
     this.heading.setFromAxisAngle(this.up, world.heading);
     this.robot.quaternion.copy(this.heading);
     const pose = this.suspension.update(world);
-    this.lowPoly.setPose(pose);
-    if (this.suspension.moving) this.changes++;
+    this.rig.setPose(pose);
+    if (this.suspension.moving || this.rig.moving) this.changes++;
     this.expose('suspension', [pose.left.lift, pose.right.lift, pose.chassis.roll, pose.chassis.pitch].map(value => value.toFixed(3)).join(','));
     // The power the player chose (L, GR-10): brighter and further, or fainter and nearer.
     const power = lampPower(world.body.lampPower);
@@ -1019,7 +1023,7 @@ export class View {
       (this.batteryFill.material as T.MeshBasicMaterial).color.setHSL(level / 3, 0.75, world.body.empty ? 0.25 : 0.55);
       this.batteryGauge.visible = !look.firstPerson;
     }
-    this.lowPoly.update(world.player, world.heading, world.motion.spin);
+    this.rig.update(world.player, world.heading, world.motion.spin);
     // The camera aims at the eyes of the current mode (ADR 0092): unchanged for the tall tank.
     // Lot PF-2: falling into a pit, the camera stays still over the hole while R-01 sinks in the dark.
     const anchor = world.sinking ? new T.Vector3(...world.sinking.at) : this.robot.position.clone();
@@ -1027,20 +1031,21 @@ export class View {
     const sight = robotSight(world, look);
     const eye = new T.Vector3(...sight.eye);
     const direction = new T.Vector3(...sight.direction);
-    this.lowPoly.crouch(look.charge ?? 0);
-    this.lowPoly.holdObject(Boolean(world.heldObject));
+    this.rig.crouch(look.charge ?? 0);
+    this.rig.holdObject(Boolean(world.heldObject));
     // A mood adds to the aim, within the neck's travel and the head's limits.
     const express = (mood: MoodPose) => {
-      this.lowPoly.express(mood);
-      this.lowPoly.closeEyes(mood.eyes);
+      this.rig.express(mood);
+      this.rig.closeEyes(mood.eyes);
       // The folded head (compact, ADR 0150) keeps its own limits; a mood does not unfold it.
       const range = aimRange(world.body.mode);
       const bound = (value: number, [min, max]: readonly [number, number]) => Math.max(min, Math.min(max, value));
-      this.lowPoly.fold(ROBOT_MODES[world.body.mode].folded);
+      this.rig.fold(ROBOT_MODES[world.body.mode].folded);
+      this.rig.mode?.(world.body.mode);
       const head = this.drawnHead;
       head.lift = Math.max(HEAD.min, world.body.head + mood.neck);
       head.aim = [bound(look.yaw + mood.yaw, range.yaw), bound(look.pitch + mood.headPitch, range.pitch), bound((look.roll ?? 0) + mood.headRoll, range.roll)];
-      this.lowPoly.pointHead(head.lift, ...head.aim);
+      this.rig.pointHead(head.lift, ...head.aim);
     };
     // « Pelure d'oignon » of a gesture (editor only): the robot is posed in each key around the one
     // shown and its outline kept, then posed as shown. Only when what it depends on changed.
@@ -1050,12 +1055,12 @@ export class View {
         this.ghostKey = key;
         const points: number[] = [];
         for (const mood of this.ghostMoods) {
-          this.lowPoly.setPose(pose);
+          this.rig.setPose(pose);
           express(mood);
-          this.lowPoly.outline(points);
+          this.rig.outline(points);
         }
-        this.lowPoly.setPose(pose);
-        this.lowPoly.crouch(look.charge ?? 0);
+        this.rig.setPose(pose);
+        this.rig.crouch(look.charge ?? 0);
         this.robotGhosts.geometry.dispose();
         this.robotGhosts.geometry = new T.BufferGeometry();
         this.robotGhosts.geometry.setAttribute('position', new T.Float32BufferAttribute(points, 3));
@@ -2257,6 +2262,39 @@ export class View {
   }
 
   /** Diagnostic attribute of the canvas, written only when its value changes (asked every frame). */
+  /**
+   * The beta R-01 (greg's Blender model) replaces the low-poly one once its file is in: the GLB
+   * and the glTF loader come after the first frame, outside the game's weight. `agi-r-robot` =
+   * `lowpoly` in the browser storage keeps the old robot (comparison, a PC that struggles).
+   */
+  private loadBetaRobot() {
+    let skin: string | null = null;
+    try { skin = localStorage.getItem('agi-r-robot'); } catch { /* storage refused: the default */ }
+    if (skin === 'lowpoly') {
+      this.expose('robotSkin', 'lowpoly');
+      return;
+    }
+    this.expose('robotSkin', 'loading');
+    void import('./robot-beta')
+      .then(({ loadBetaRobot, BETA_ROBOT_FILE }) => loadBetaRobot(`${import.meta.env.BASE_URL}${BETA_ROBOT_FILE}`))
+      .then(robot => {
+        if (!robot) throw new Error('R-01 bêta introuvable');
+        if (this.disposed) {
+          robot.dispose();
+          return;
+        }
+        this.outlines.forget(this.lowPoly.group);
+        this.lowPoly.group.removeFromParent();
+        this.placeholder.add(robot.group);
+        this.noCachedShadow(robot.group);
+        this.outlines.add(robot.group);
+        this.rig = robot;
+        this.changes++;
+        this.expose('robotSkin', 'beta');
+      })
+      .catch(() => this.expose('robotSkin', 'lowpoly'));
+  }
+
   private expose(key: string, value: string) {
     const data = this.renderer.domElement.dataset;
     if (data[key] !== value) data[key] = value;
@@ -2356,6 +2394,7 @@ export class View {
     this.pivot?.dispose();
     this.disposed = true;
     this.lowPoly.dispose();
+    if (this.rig !== this.lowPoly) this.rig.dispose();
     this.projection.dispose();
     this.observer.disconnect();
     this.cube.dispose();
