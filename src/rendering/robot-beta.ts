@@ -24,8 +24,6 @@ const CROUCH = 0.03;
 const HUMANOID_PISTON = 0.03;
 /** Longest stroke of the telescopic shins (m). */
 const SHIN_STROKE = 0.12;
-/** The drawn head turns ±45° on its piston (greg, 2026-12-14); the camera may look further. */
-const HEAD_YAW = Math.PI / 4;
 /** Share of the shins' stroke folded away while a humanoid jump charges (the knees bend). */
 const JUMP_FOLD = 0.8;
 /** Share of the gap to the target pose closed per second (a change of mode takes about half a second). */
@@ -376,7 +374,8 @@ export class BetaRobot implements RobotRig {
     }
     this.lift = lift;
     // Compact: the head lies on the deck, neither turned nor slid out (greg, 2026-12-14).
-    const turn = this.current === 'compact' ? 0 : Math.max(-HEAD_YAW, Math.min(HEAD_YAW, yaw));
+    // Elsewhere it turns as far as the aim (±90°, runtime/robot-body.ts AIM) and leans ±45°.
+    const turn = this.current === 'compact' ? 0 : yaw;
     this.yaw.rotation.y = turn;
     // The round piston rod with its flat top turns with the head (about its own axis, −Z).
     if (this.rod) this.rod.rotation.z = -turn;
