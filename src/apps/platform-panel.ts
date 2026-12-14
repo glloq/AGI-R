@@ -1,8 +1,14 @@
 import { ROUTE_POINTS, type Entity, type Room } from '../content/room';
 import { ruleSources } from '../content/wiring-rules';
-import { routeLeg } from '../content/route-clips';
+import { routeClipId, routeLeg } from '../content/route-clips';
 import { withFormChange } from '../content/forms';
-import { platformChoice, PLATFORM_EDGES, PLATFORM_KINDS, PLATFORM_STYLES, railable } from '../geometry/platform';
+import { platformChoice, PLATFORM_EDGES, PLATFORM_KINDS, PLATFORM_MOUNTS, PLATFORM_STYLES, PLATFORM_TINTS, railable, type PlatformMount } from '../geometry/platform';
+import { againstWall, nearestWall, withCeilingRods } from '../content/platform-anchors';
+import { rampsOf, withLinkedRamps } from '../content/platform-ramps';
+import { platformRampsGroup, type RoomEdit } from './ramp-panel';
+import { PLATFORM_RAIL_PRESETS, railOf, railPreset, withRail, withRailRefit } from '../content/platform-rails';
+import { barrierPicture } from './barrier-pictures';
+import { presetSwatch } from './route-tool';
 import { el } from './dom';
 
 type Update = (id: string, change: (entity: Entity) => Entity, live?: boolean) => void;
@@ -30,6 +36,25 @@ const EDGES: Record<(typeof PLATFORM_EDGES)[number], { label: string; icon: stri
   band: { label: 'Bande jaune', icon: '<path d="M3 15h18" stroke-width="3" stroke-dasharray="3 3"/>' },
 };
 
+/** How the deck holds (lot PF-1, docs/92), seen from the side. */
+const MOUNTS: Record<PlatformMount, { label: string; icon: string; title: string }> = {
+  block: { label: 'Bloc plein', icon: '<rect x="4" y="9" width="16" height="11"/><path d="M2 20h20"/>', title: 'Un bloc plein jusqu’au sol' },
+  float: { label: 'Volante', icon: '<rect x="4" y="8" width="16" height="3"/><path d="M2 20h20" stroke-dasharray="2 2"/>', title: 'Rien dessous : elle flotte (on passe dessous)' },
+  legs: { label: 'Pieds au sol', icon: '<rect x="4" y="7" width="16" height="3"/><path d="M6 10v10M18 10v10M2 20h20"/>', title: 'Sur des pieds jusqu’au sol' },
+  wall: { label: 'Au mur', icon: '<rect x="4" y="8" width="13" height="3"/><path d="M20 3v18M17 11l3 5M8 11h9"/>', title: 'Sur des consoles, collée au mur le plus proche' },
+  ceiling: { label: 'Au plafond', icon: '<rect x="4" y="14" width="16" height="3"/><path d="M2 4h20M6 4v10M18 4v10"/>', title: 'Suspendue au plafond par des tiges' },
+};
+const TINT_NAMES = ['Couleur du style', 'Gris clair', 'Bleu', 'Rouge', 'Vert', 'Jaune', 'Blanc'];
+const hex = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
+
+/** Heights for a person's platform (lot PF-1): a step up to a floor above. */
+const HUMAN_HEIGHTS = [
+  { value: 0.9, label: '0,9 m', title: 'Quai, estrade haute (hauteur par défaut)' },
+  { value: 1.5, label: '1,5 m', title: 'Mezzanine basse' },
+  { value: 2.2, label: '2,2 m', title: 'Passerelle : on passe dessous' },
+  { value: 3, label: '3 m', title: 'Un étage' },
+];
+
 /**
  * Heights that say what R-01 can do (terrain.ts): over a step, a small hop, a charged jump, or
  * beyond its reach. One click sets the deck there.
@@ -49,19 +74,31 @@ const cm = (metres: number) => metres >= 1 ? `${Math.round(metres * 100) / 100} 
  * do), its form, style and edges in pictures. Every change rebuilds the shape and its collision
  * boxes; the jump aid follows.
  */
-export function platformSection(entity: Entity, update: Update, room?: Room): HTMLElement {
+export function platformSection(entity: Entity, update: Update, room?: Room, edit?: RoomEdit, animate?: (clip: string) => void): HTMLElement {
   const form = entity.form!;
   const p = form.params;
   const choice = platformChoice(p);
-  const section = el('section', { className: 'form-settings platform-settings' }, el('h3', {}, 'Plateforme'));
+  const human = choice.scale === 'human';
+  const section = el('section', { className: 'form-settings platform-settings' }, el('h3', {}, human ? 'Plateforme humaine' : 'Plateforme robot'));
   section.dataset.formSettings = 'platform';
+  section.dataset.platformScale = choice.scale;
   // The sheet redraws itself after a choice (pressed buttons, a railing refused round): the
   // inspector is not drawn again for a change of the same object.
-  const set = (key: string, value: number, live = false) => {
+  const change = (make: (item: Entity) => Entity, live = false) => {
     let next: Entity | undefined;
-    update(entity.id, item => (next = withFormChange(item, { param: [key, value] })), live);
-    if (!live && next) section.replaceWith(platformSection(next, update, room));
+    // Its ramps (lot PF-4) follow it in the same step: the whole room is changed once.
+    if (!live && edit && room && (rampsOf(room, entity.id).length || railOf(room, entity.id))) {
+      let after: Room | undefined;
+      edit(current => (after = withRailRefit(withLinkedRamps({ ...current, entities: current.entities.map(item => item.id === entity.id ? (next = make(item)) : item) }, entity.id), entity.id)), entity.id);
+      if (next) section.replaceWith(platformSection(next, update, after ?? room, edit, animate));
+      return;
+    }
+    update(entity.id, item => (next = make(item)), live);
+    if (!live && next) section.replaceWith(platformSection(next, update, room, edit, animate));
   };
+  // Hung from the ceiling, the rods follow the deck's height (lot PF-1).
+  const refit = (item: Entity) => room && platformChoice(item.form!.params).mount === 'ceiling' ? withCeilingRods(room, item) : item;
+  const set = (key: string, value: number, live = false) => change(item => refit(withFormChange(item, { param: [key, value] })), live);
   const group = (label: string, name: string, buttons: HTMLButtonElement[]) => {
     const row = el('div', { className: 'platform-choices', role: 'group' }, ...buttons);
     row.setAttribute('aria-label', label);
@@ -78,9 +115,9 @@ export function platformSection(entity: Entity, update: Update, room?: Room): HT
   };
 
   // Size: width and depth on sliders, the height by what the robot can do.
-  for (const [key, label] of [['w', 'Largeur'], ['d', 'Profondeur']] as const) {
+  for (const [key, label] of [['w', 'Longueur'], ['d', 'Largeur']] as const) {
     const value = p[key] ?? 1;
-    const range = el('input', { type: 'range', min: '0.3', max: '4', step: '0.05', value: String(value) });
+    const range = el('input', { type: 'range', min: '0.3', max: human ? '8' : '4', step: '0.05', value: String(value) });
     range.setAttribute('aria-label', label);
     range.dataset.formParam = key;
     const output = el('output', {}, cm(value));
@@ -89,10 +126,11 @@ export function platformSection(entity: Entity, update: Update, room?: Room): HT
     section.append(el('label', { className: 'settings-slider form-param' }, label, range, output));
   }
   const height = p.h ?? 0.3;
-  const heights = HEIGHTS.map(item => choiceButton(item.label, '', Math.abs(item.value - height) < 0.005, () => set('h', item.value), { platformHeight: String(item.value) }));
-  for (const [index, b] of heights.entries()) b.title = HEIGHTS[index]!.title;
+  const steps = human ? HUMAN_HEIGHTS : HEIGHTS;
+  const heights = steps.map(item => choiceButton(item.label, '', Math.abs(item.value - height) < 0.005, () => set('h', item.value), { platformHeight: String(item.value) }));
+  for (const [index, b] of heights.entries()) b.title = steps[index]!.title;
   section.append(group(`Hauteur : ${cm(height)}`, 'height', heights));
-  const range = el('input', { type: 'range', min: '0.02', max: '2', step: '0.01', value: String(height) });
+  const range = el('input', { type: 'range', min: '0.02', max: human ? '4' : '2', step: '0.01', value: String(height) });
   range.setAttribute('aria-label', 'Hauteur libre');
   range.dataset.formParam = 'h';
   range.oninput = () => set('h', range.valueAsNumber, true);
@@ -110,11 +148,61 @@ export function platformSection(entity: Entity, update: Update, room?: Room): HT
     edges[1]!.title = 'Pas de rambarde autour d’une plateforme ronde';
   }
   section.append(group('Bords', 'edge', edges));
+  // Lot PF-7 (answer 725): the railings of the « Rambardes » tool, on a square deck's free sides.
+  if (edit && room && choice.kind === 'square') {
+    const worn = railPreset(railOf(room, entity.id));
+    const wear = (preset: string | undefined) => {
+      let next: Entity | undefined;
+      let after: Room | undefined;
+      edit(current => {
+        const item = current.entities.find(other => other.id === entity.id)!;
+        // The tool's railing replaces the platform's own (and its own comes back without it).
+        next = withFormChange(item, { param: ['edge', preset ? 0 : 1] });
+        const placed = { ...current, entities: current.entities.map(other => other.id === entity.id ? next! : other) };
+        return (after = withRail(placed, next, preset));
+      }, entity.id);
+      if (next) section.replaceWith(platformSection(next, update, after ?? room, edit, animate));
+    };
+    const looks = PLATFORM_RAIL_PRESETS.map(preset => choiceButton(preset.label, barrierPicture(preset.settings.kind, preset.settings.style, presetSwatch(preset)), worn === preset.id, () => wear(preset.id), { platformRail: preset.id }));
+    const none = choiceButton('Intégrée', svg(EDGES.rail.icon), worn === undefined && choice.edge === 'rail', () => wear(undefined), { platformRail: 'none' });
+    section.append(group('Rambarde de l’outil', 'rail', [none, ...looks]));
+  }
+  // Lot PF-1: what holds it (steps and bridge keep their own build), then its colour.
+  if (choice.kind !== 'steps' && choice.kind !== 'bridge') {
+    const wall = room ? nearestWall(room, entity) : undefined;
+    const mounts = PLATFORM_MOUNTS.map((mount, index) => choiceButton(MOUNTS[mount].label, svg(MOUNTS[mount].icon), choice.mount === mount, () => change(item => {
+      const next = withFormChange(item, { param: ['mount', index] });
+      if (mount === 'wall' && room) return againstWall(room, next);
+      return mount === 'ceiling' && room ? withCeilingRods(room, next) : next;
+    }), { platformMount: mount }));
+    for (const [index, b] of mounts.entries()) b.title = MOUNTS[PLATFORM_MOUNTS[index]!].title;
+    if (!wall) {
+      mounts[3]!.disabled = true;
+      mounts[3]!.title = 'Aucun mur en face de la plateforme à sa hauteur';
+    }
+    section.append(group('Liaison', 'mount', mounts));
+    if (choice.mount === 'ceiling') {
+      const up = p.up ?? 1;
+      const rods = el('input', { type: 'range', min: '0.05', max: '8', step: '0.05', value: String(up) });
+      rods.setAttribute('aria-label', 'Suspentes');
+      rods.dataset.formParam = 'up';
+      const output = el('output', {}, cm(up));
+      rods.oninput = () => { output.textContent = cm(rods.valueAsNumber); change(item => withFormChange(item, { param: ['up', rods.valueAsNumber] }), true); };
+      rods.onchange = () => change(item => withFormChange(item, { param: ['up', rods.valueAsNumber] }));
+      section.append(el('label', { className: 'settings-slider form-param' }, 'Suspentes', rods, output));
+    }
+  }
+  section.append(group('Couleur', 'tint', PLATFORM_TINTS.map((tint, index) => {
+    const colour = tint === undefined ? STYLES[choice.style].colour : hex(tint);
+    return choiceButton(TINT_NAMES[index]!, `<span class="platform-swatch" style="background:${colour}${tint === undefined ? `;border-color:${STYLES[choice.style].accent}` : ''}"></span>`, choice.tint === index, () => set('tint', index), { platformTint: String(index) });
+  })));
   section.append(el('p', { className: 'hint' }, choice.edge === 'rail'
-    ? 'La rambarde arrête R-01 ; l’avant reste ouvert pour monter.'
+    ? `La rambarde (${human ? '1 m' : '50 cm'}) arrête R-01 ; l’avant reste ouvert pour monter.`
     : 'Collisions : le plateau (et ses marches ou ses pieds), sans les détails du style.'));
-  const redraw = (next: Entity) => section.replaceWith(platformSection(next, update, room));
-  section.append(movementSection(entity, update, room, redraw), trapSection(entity, update, room, redraw), springSection(entity, update, redraw));
+  const redraw = (next: Entity) => section.replaceWith(platformSection(next, update, room, edit, animate));
+  const ramps = platformRampsGroup(entity, room, edit);
+  if (ramps) section.append(ramps);
+  section.append(movementSection(entity, update, room, redraw, animate), trapSection(entity, update, room, redraw), springSection(entity, update, redraw));
   return section;
 }
 
@@ -143,7 +231,7 @@ const metres = (value: number) => `${String(Math.round(value * 100) / 100).repla
  * itself, on a signal, or when R-01 stands on it. The points are offsets from its place, drawn in
  * blue in the view; the engine plays them as a clip (`route-clips.ts`) that carries R-01.
  */
-function movementSection(entity: Entity, update: Update, room: Room | undefined, redraw: (next: Entity) => void): HTMLElement {
+export function movementSection(entity: Entity, update: Update, room: Room | undefined, redraw: (next: Entity) => void, animate?: (clip: string) => void): HTMLElement {
   const route = entity.route;
   const box = el('div', { className: 'platform-movement' });
   box.dataset.platformMovement = route?.mode ?? 'none';
@@ -181,6 +269,14 @@ function movementSection(entity: Entity, update: Update, room: Room | undefined,
   row.dataset.platform = 'move';
   box.append(el('h4', {}, 'Mouvement'), row);
   if (!route) return box;
+  // Lot PF-5 (answers 705, 729): the same route in « Animer », its points editable there too.
+  if (animate) {
+    const open = el('button', { type: 'button', className: 'platform-choice platform-animate' }, 'Ouvrir dans Animer');
+    open.dataset.platformAnimate = entity.id;
+    open.title = 'Voir et régler ce trajet dans l’atelier « Animer », avec les autres animations du niveau';
+    open.onclick = () => animate(routeClipId(entity.id));
+    box.append(open);
+  }
 
   if (route.mode === 'signal') {
     const select = el('select', {}, ...sources.map(source => {

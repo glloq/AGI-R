@@ -840,7 +840,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     const add = event.shiftKey || event.ctrlKey || event.metaKey;
     // Maj held when the right button goes down: for the whole drag the view slides on the ground,
     // height locked, as the rooms' « Caméra au sol » (greg, 2026-12-12).
-    if (event.button === 2) { drag = { kind: 'pan', x: event.clientX, y: event.clientY, moved: false, add, key, ground: event.shiftKey }; return; }
+    if (event.button === 2) { drag = { kind: 'pan', x: event.clientX, y: event.clientY, moved: false, add, key, ground: event.shiftKey || event.ctrlKey }; return; }
     // The middle button held turns around the pivot, in « Vue » as in every other tool (greg,
     // 2026-12-11); a press without a move chooses nothing.
     if (event.button === 1) { event.preventDefault(); drag = { kind: 'orbit', x: event.clientX, y: event.clientY, moved: false, add, key, middle: true }; return; }

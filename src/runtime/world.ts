@@ -158,6 +158,8 @@ const FREE_ACTIONS: ReadonlySet<WorldAction['type']> = new Set(['head', 'lamp', 
 
 /** Free way between two shocks of the robot against an obstacle (m, docs/36 § 6.3). */
 const BUMP_TRAVEL = 0.25;
+/** Seconds R-01 is seen falling into a pit before it comes back (lot PF-2, greg 2026-12-13). */
+export const FALL_HOLD = 0.8;
 /** T7: pressing against something that does not move, at least this fast (m/s), for longer than this (s). */
 const STRAIN_SPEED = 0.2;
 const STRAIN_DELAY = 1;
@@ -318,6 +320,11 @@ export class World {
    */
   private safe: SafePlace | undefined;
   private safeNow: SafePlace | undefined;
+  /**
+   * R-01 falling into a pit (lot PF-2, docs/92): where it went in (the camera stays over it), the
+   * floor of the hole and how long it has been falling. Nothing else moves it meanwhile.
+   */
+  sinking?: { readonly at: Position; readonly floor: number; readonly hold: number; time: number };
   /** Falls into a pit that sent R-01 back to its safe place. */
   falls = 0;
   private readonly facingSensors: Entity[];
@@ -2108,6 +2115,35 @@ export class World {
   }
 
   /**
+   * R-01 goes into the pit (lot PF-2, docs/92, greg 2026-12-13): it really falls a few centimetres
+   * below the black plane (the floor hides it), the camera kept over the hole, `fallHold` seconds
+   * (0.8 by default), then the level's rule sends it on. 0: at once, as before.
+   */
+  private fallIn(pit: Entity) {
+    // The pit's own time (answer 728) first, else the level's.
+    const own = pit.mechanism?.type === 'zone' ? pit.mechanism.hold : undefined;
+    const hold = own ?? this.room.settings?.fallHold ?? FALL_HOLD;
+    if (hold <= 0) return this.fallen();
+    this.sinking = { at: [...this.player], floor: this.player[1], hold, time: 0 };
+    this.moving = false;
+    this.traction.restore({ speed: 0, angularSpeed: 0 });
+    this.changes++;
+  }
+
+  private sink(seconds: number) {
+    const sinking = this.sinking!;
+    sinking.time += seconds;
+    // Free fall, down to its full height (and a little) under the floor: out of sight, never in a floor below.
+    const depth = Math.min(robotDimensions.height + 0.07, 4.9 * sinking.time * sinking.time);
+    this.player[1] = sinking.floor - depth;
+    this.moving = false;
+    this.changes++;
+    if (sinking.time + 1e-9 < sinking.hold) return;
+    this.sinking = undefined;
+    this.fallen();
+  }
+
+  /**
    * A fall into a pit (lot P-3, greg answers 131, 214): the level's rule says where R-01 goes on,
    * the last checkpoint it went through first, else the last safe place.
    */
@@ -2222,7 +2258,9 @@ export class World {
         let occupied = false;
         // On a sloped belt (ES-5, stairwell of the tank), anywhere between its foot and its top.
         const on = belt.slope && (belt.shape === 'stairs' || belt.shape === 'ramp')
-          ? this.player[1] >= cy - belt.size[1] / 2 - 0.02 && this.player[1] <= top + 0.02 : Math.abs(this.player[1] - top) < 0.02;
+          ? this.player[1] >= cy - belt.size[1] / 2 - 0.02 && this.player[1] <= top + 0.02
+          // Lot PF-6 (answer 704): still carried when the foot of the next, sloped piece lifts R-01 a little.
+          : this.player[1] > top - 0.02 && this.player[1] < top + 0.07;
         if (this.fall === 0 && on && over(this.player[0], this.player[2])) {
           occupied = true;
           if (dx !== 0 && this.canStand(this.player[0] + dx, this.player[2])) { this.player[0] += dx; this.moving = true; }
@@ -3000,6 +3038,8 @@ export class World {
       this.commitOutputs(this.blocks.signals(), true);
       this.changes++;
     }
+    // Lot PF-2: falling in the dark, R-01 answers nothing until it comes back.
+    if (this.sinking) return this.sink(seconds);
     const length = Math.hypot(x, z);
     this.moving = false;
     this.pushed = false;
@@ -3053,7 +3093,8 @@ export class World {
     if (this.teleports.length) this.teleport(startX, startZ);
     if (this.checkpoints.length) this.passCheckpoints();
     if (this.pits.length) {
-      if (this.pits.some(pit => this.inPit(pit))) this.fallen();
+      const pit = this.pits.find(item => this.inPit(item));
+      if (pit) this.fallIn(pit);
       else this.keepSafe(seconds);
     }
     if (this.capsules.count) this.stepCapsules(seconds);

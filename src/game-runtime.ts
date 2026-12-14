@@ -92,7 +92,7 @@ export async function startGame(input: { base: URL; manifest?: Promise<FetchedFi
       document.body.append(host);
       let enter = () => {};
       const entered = new Promise<void>(resolve => { enter = resolve; });
-      const shown = mountNeuralBoot(host, { title: 'Zindustries', mode: kind, ...bootConfig(room.settings?.loading?.boot, room.title) }, () => enter());
+      const shown = mountNeuralBoot(host, { title: 'Zindustries', mode: kind, ...bootConfig(room.settings?.loading?.boot, room.title) }, () => enter(), { pace: true });
       if (!shown) {
         host.remove();
         return undefined;

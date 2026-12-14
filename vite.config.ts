@@ -1,4 +1,5 @@
 import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
 
 /** Commit of the build, written in benchmark exports (docs/03: versions and commit of every run). */
@@ -11,13 +12,36 @@ function commit() {
   }
 }
 
+/** Build stamp shown in the corner of the game and the Lab (src/loading/build-stamp.ts, docs/90). */
+function stamp() {
+  const git = (args: string) => execSync(`git ${args}`, { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+  let number: number | null = null;
+  try { if (git('rev-parse --is-shallow-repository') === 'false') number = Number(git('rev-list --count --first-parent HEAD')); } catch { /* no git */ }
+  let branch = process.env.GITHUB_HEAD_REF || process.env.GITHUB_REF_NAME || '';
+  if (!branch) try { branch = git('rev-parse --abbrev-ref HEAD'); } catch { /* no git */ }
+  const date = new Date().toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short' });
+  return { number, commit: commit(), branch, date };
+}
+
 export default defineConfig(({ command, isPreview }) => ({
   // A branch preview is published under /AGI-R/apercu/<branche>/ with its own storage (docs/90).
   base: process.env.AGI_R_BASE || (command === 'build' || isPreview ? '/AGI-R/' : '/'),
   define: {
     __AGI_R_COMMIT__: JSON.stringify(commit()),
+    __AGI_R_STAMP__: JSON.stringify(stamp()),
     __AGI_R_STORE_PREFIX__: JSON.stringify(process.env.AGI_R_STORE_PREFIX ?? ''),
   },
+  // The G.H.O.S.T. notice to AIs (AI_README.md, greg) at the root of every build and in its game/
+  // folder (like the ZIP the Studio exports): files beside the pages, never imported by the game
+  // (nothing added to its bundle).
+  plugins: [{
+    name: 'agi-r-ai-readme',
+    apply: 'build',
+    generateBundle() {
+      const source = readFileSync('AI_README.md', 'utf8');
+      for (const fileName of ['AI_README.md', 'game/AI_README.md']) this.emitFile({ type: 'asset', fileName, source });
+    },
+  }],
   // The WebP encoder finds its wasm next to its module (`new URL(…, import.meta.url)`): no pre-bundling.
   optimizeDeps: { exclude: ['@jsquash/webp'] },
   // Module worker: the encoder loads its codec with a dynamic import (ADR 0099).

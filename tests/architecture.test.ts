@@ -107,8 +107,8 @@ test('l’entrée du jeu n’atteint ni le Studio, ni le Lab, ni les ressources 
  */
 test('le jeu dessine son Neural Boot avant d’importer le moteur (lot NB)', () => {
   const boot = staticClosure('src/game.ts');
-  // The storage of a branch preview (docs/90) comes first: empty in the published game.
-  expect(boot.sort()).toEqual(['game.ts', 'loading/neural-boot/index.ts', 'loading/preview-storage.ts'].sort());
+  // The storage of a branch preview and the build stamp (docs/90) come first: a few hundred bytes.
+  expect(boot.sort()).toEqual(['game.ts', 'loading/neural-boot/index.ts', 'loading/preview-storage.ts', 'loading/build-stamp.ts'].sort());
   // The engine of the boot is generated from the V77 reference and imports nothing.
   expect(readFileSync('src/loading/neural-boot/engine.js', 'utf8')).not.toMatch(/^\s*import\b|\bimport\(/m);
   expect(readFileSync('src/game.ts', 'utf8')).toContain("import('./game-runtime')");

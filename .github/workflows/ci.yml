@@ -57,8 +57,15 @@ jobs:
     needs: route
     if: needs.route.outputs.run == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+      pull-requests: read
     steps:
+      # The whole history: the build stamp counts the commits of main's line (docs/90).
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
@@ -106,16 +113,13 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 14
-  # Publishes this build without waiting for the browser tests (docs/90): main at the root of the site,
-  # a branch under apercu/. The site workflow assembles every current build (tools/apercus.mjs site).
-  publish:
-    needs: checks
-    if: github.event_name != 'schedule'
-    runs-on: ubuntu-latest
-    permissions:
-      actions: write
-    steps:
-      - env:
+      # Publishes this build without waiting for the browser tests (docs/90): main at the root of the
+      # site, a branch under apercu/; the site workflow assembles every current build (tools/apercus.mjs
+      # site). Asked from this job, which already holds a runner: a job of its own waited 13 min for one
+      # behind the browser tests (CF-2d).
+      - name: Publish on the site
+        if: github.event_name != 'schedule'
+        env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run pages.yml --repo "${{ github.repository }}" --ref main
   # Which browser tests run, on how many runners (tools/e2e-plan.mjs, docs/68): the full suite on

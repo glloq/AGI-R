@@ -154,7 +154,7 @@ test('vue robot : appareil, zoom et projecteur selon le niveau (caché, cadenas,
   await expect(canvas).toHaveAttribute('data-view-zoom', before!);
 });
 
-test('saut chargé : appui court = petit saut, trois secondes d’appui = saut d’environ 45 cm', async ({ page }) => {
+test('saut chargé : appui court = petit saut, deux secondes d’appui = saut d’environ 45 cm', async ({ page }) => {
   test.setTimeout(process.env.CI ? 120_000 : 45_000);
   await openTestRoom(page, fixtureRoom('salles/photo-lock'));
   const canvas = page.locator('canvas[data-robot-model]');

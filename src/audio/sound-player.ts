@@ -7,9 +7,15 @@ import { CUE_ASSETS, type Decay, type NoiseLayer, type SynthAsset, type ToneLaye
 import { isVariant, type Cue, type SoundKey, type VariantId } from './cues';
 import { ROLL_RECIPES, rollLevel } from './rolling';
 import type { RollSound } from '../content/surface-presets';
+import { masterVolume, onMasterVolume } from './volume';
 
 /** Cues closer than this are merged (a door and its lamp change on the same tick). */
 const SAME_CUE_GAP_MS = 120;
+/**
+ * Gain of the master at 100 % volume. It was 0.6, which left the recipes (0.06 to 0.2) around
+ * −30 dBFS: too quiet on laptop speakers. The limiter after it keeps several sounds from clipping.
+ */
+export const MASTER_GAIN = 2;
 export const EFFECT_VOICES = 32;
 export const ANNOUNCEMENT_VOICES = 12;
 /** Oscillators of one tune at most (SO-M1): 12 notes, their partials and accompaniment. */
@@ -88,6 +94,8 @@ export interface LoopLevel { readonly id: string; readonly kind: SoundLoopKind; 
 export class SoundPlayer {
   private context: AudioContext | undefined;
   private master: GainNode | undefined;
+  private limiter: DynamicsCompressorNode | undefined;
+  private stopVolume: (() => void) | undefined;
   private muffle: BiquadFilterNode | undefined;
   private readonly echoes = new Map<AudioNode, Echo>();
   private sway: GainNode | undefined;
@@ -128,8 +136,22 @@ export class SoundPlayer {
     try {
       this.context = new Context();
       this.master = this.context.createGain();
-      this.master.gain.value = 0.6;
-      this.master.connect(this.context.destination);
+      this.master.gain.value = MASTER_GAIN * masterVolume();
+      // A limiter after the master: louder sounds without clipping when several play at once.
+      if (typeof this.context.createDynamicsCompressor === 'function') {
+        this.limiter = this.context.createDynamicsCompressor();
+        this.limiter.threshold.value = -6;
+        this.limiter.knee.value = 6;
+        this.limiter.ratio.value = 12;
+        this.limiter.attack.value = 0.003;
+        this.limiter.release.value = 0.15;
+        this.master.connect(this.limiter).connect(this.context.destination);
+      } else {
+        this.master.connect(this.context.destination);
+      }
+      this.stopVolume = onMasterVolume((volume) => {
+        if (this.master && this.context) this.master.gain.setTargetAtTime(MASTER_GAIN * volume, this.context.currentTime, 0.03);
+      });
     } catch {
       this.context = undefined;
     }
@@ -528,6 +550,10 @@ export class SoundPlayer {
     this.swayLfo = undefined;
     this.sway = undefined;
     this.master?.disconnect();
+    this.limiter?.disconnect();
+    this.limiter = undefined;
+    this.stopVolume?.();
+    this.stopVolume = undefined;
     void this.context?.close().catch(() => undefined);
     this.context = undefined;
     this.master = undefined;

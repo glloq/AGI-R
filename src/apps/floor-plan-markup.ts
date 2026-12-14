@@ -129,22 +129,11 @@ export const floorPlanMarkup = `
       <div class="floor-plan-stage" data-plan-stage>
         <ul class="floor-plan-problems" data-plan-problems role="status"></ul>
         <canvas data-plan-canvas width="960" height="540" tabindex="0" aria-label="Plan d’étage : un outil pour créer, la main pour modifier ; molette pour zoomer, clic droit pour déplacer la vue"></canvas>
-        <div class="floor-plan-corner">
-          <div class="floor-plan-storeys" role="group" aria-label="Étages" data-plan-storeys></div>
-          <div class="floor-plan-view" role="group" aria-label="Vue du plan">
-            <button type="button" class="icon-button has-icon" data-plan-zoom="out" aria-label="Dézoomer" title="Dézoomer (molette)">${icon('zoomOut')}</button>
-            <input type="range" data-plan-zoom-level min="0" max="100" step="1" aria-label="Zoom" title="Zoom (molette)">
-            <button type="button" class="icon-button has-icon" data-plan-zoom="in" aria-label="Zoomer" title="Zoomer (molette)">${icon('zoomIn')}</button>
-            <button type="button" class="icon-button has-icon" data-plan-fit aria-label="Tout voir" title="Tout voir (F)">${icon('fit')}</button>
-          </div>
-        </div>
       </div>
     </div>
     <footer class="floor-plan-foot">
       <output data-plan-summary></output>
-      <div class="floor-plan-layers" role="group" aria-label="Montrer sur le plan">
-        ${LAYERS.map(layer => `<label title="${layer.help}"><input type="checkbox" data-plan-show="${layer.id}"${layer.id === 'ducts' ? ' data-plan-show-ducts' : ''} checked> ${layer.label}</label>`).join('')}
-      </div>
+      <div class="floor-plan-layers" data-plan-layers></div>
       <span class="floor-plan-actions">
         <button type="button" data-plan-create>Créer la salle</button>
         <button type="button" data-plan-apply title="Reconstruit murs, sols, plafonds, piliers, lumières et portes de la salle en cours ; le contenu reste">Appliquer à la salle en cours</button>

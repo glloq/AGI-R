@@ -1,5 +1,6 @@
 // Le jeu (lots G2, G7, G10 ; ADR 0101 DP1, DP10) : à la racine du site, la campagne sans rien du Lab.
 import { expect, test } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import { enterThroughBoot, untilPlayable } from './helpers';
 
 test('le jeu, à la racine, joue la campagne : vue, progression, carnet, sans en-tête ni fichier du Lab', async ({ page }) => {
@@ -123,4 +124,13 @@ test('les anciens liens du Studio et du Lab mènent sous studio/, avec leur scè
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Atelier de référence');
   // The Lab's Player starts at once: no home screen there.
   await expect(page.locator('[data-game-home]')).toHaveCount(0);
+});
+
+test('le site publié sert AI_README.md (G.H.O.S.T. PROTOCOL) à sa racine et dans game/, comme le jeu exporté', async ({ request }) => {
+  const expected = readFileSync('AI_README.md', 'utf8');
+  for (const path of ['./AI_README.md', './game/AI_README.md']) {
+    const response = await request.get(path);
+    expect(response.ok(), path).toBe(true);
+    expect(await response.text(), path).toBe(expected);
+  }
 });

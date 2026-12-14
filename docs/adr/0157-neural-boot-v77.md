@@ -28,3 +28,11 @@ greg a validé le design du Neural Boot V77 (mini-monde Canvas 2D : la boule vol
 ## Complément du 2026-12-13 : budget compté à part
 
 Choix de greg (carte de décision) : la cible de 450 ko et la limite de 500 ko du jeu s'appliquent au jeu **sans** son écran de démarrage ; ce qui arrive avant la première image du Neural Boot a sa propre limite de **30 ko** gzip (`BOOT_BUDGET` dans `tools/bundle-budget.mjs`, vérifiée par la CI). Mesure au 2026-12-13 : jeu 429,0 ko, boot 25,3 ko, total téléchargé 454,3 ko. Le moteur du boot est déjà compact (sa CSS et son balisage minifiés ne gagnent rien) ; aucun octet n'est gagné par ce choix, c'est la façon de compter qui change.
+
+## Complément du 2026-12-13 (soir) : pouvoir bouger pendant le chargement
+
+Retour de greg : le mini-monde se figeait d'un bloc et le Lab s'ouvrait aussitôt. Décisions :
+
+- **Respirations** : tant qu'un Neural Boot le demande (`data-neural-pace`), le chargement laisse 450 ms au mini-monde entre ses étapes lourdes (construction de la salle, reflets, shaders, première image ; `breathe()` et `BOOT_BREATH_MS` dans `src/loading/browser.ts`). Le chargement dure un peu plus, mais on peut bouger entre les gels.
+- **Reflets à la demande** : derrière le boot, l'environnement de reflets (profil Qualité) n'est plus construit à la création de la vue mais à une étape à lui, juste avant les shaders, et seulement si le profil retenu en a besoin. Avant, il était construit dans le profil de départ puis souvent jeté (passage en Économique) : 1,4 s de gel en rendu logiciel pour rien.
+- **Lab** : on entre dans le cube comme dans le jeu (Échap : tout de suite) ; le Lab reste inerte dessous. Sous automatisation (`navigator.webdriver`, tests du navigateur), le boot du Lab s'efface dès que le Lab est prêt, sans respirations, comme avant.

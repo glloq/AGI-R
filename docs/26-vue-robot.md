@@ -7,7 +7,7 @@ Conception et état du 2026-12-01. Décision structurante : [ADR 0025](adr/0025-
 | Geste | Effet |
 |---|---|
 | Appui court sur Espace (moins d’un quart de seconde) | Le petit saut d’avant : environ 8 cm |
-| Espace maintenu | La charge monte de 0 à 1 en 3 s ; une jauge s’affiche au-dessus du bas de la vue |
+| Espace maintenu | La charge monte de 0 à 1 en 2 s ; une jauge s’affiche au-dessus du bas de la vue |
 | Espace relâché | Le saut, de 8 cm (charge 0) à 45 cm (charge 1) : R‑01 (38 cm) monte sur une caisse de 40 cm |
 
 - **Animation** : pendant la charge, la coque descend contre les chenilles en un tiers de seconde (3,5 cm), puis se balance de gauche à droite, de plus en plus fort.
@@ -85,4 +85,4 @@ Les autres réglages existent déjà :
   - trapèze (coins, centre fixe).
 - **e2e `robot-view.spec.ts`** :
   - vue robot complète : disquette rouge ramassée, zoom à l’anneau, tête penchée puis redressée, photo, « Garder », seconde photo, choix de la photo gardée, projecteur, corrections puis retour ;
-  - saut court puis saut chargé de 3 s (plus de 30 cm).
+  - saut court puis saut chargé de 2 s (plus de 30 cm).

@@ -111,7 +111,7 @@ test('Conduits : types cul-de-sac et trappe, bouts réglés, plan 2D masqué pui
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
   const plan = dialog.locator('canvas[data-plan-canvas]');
-  await dialog.locator('[data-plan-show-ducts]').uncheck();
+  await dialog.locator('[data-plan-layers] [data-layer="ducts"]').click();
   await expect(plan).toHaveAttribute('data-plan-ducts-shown', 'false');
   await dialog.locator('[data-plan-close]').click();
   await expect(dialog).toBeHidden();
