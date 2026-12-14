@@ -1,0 +1,45 @@
+# 06 — Journal de l'étude et reprise
+Révision 0.1.
+
+## Cadrage initial — 2026-12-15
+Statut : documentation initiale créée sur study/automatiser-orchestrateur, à partir de main. Aucune modification du moteur.
+
+### Constats sourcés
+- README et guide 42 : coexistence de réactions stockées et liens d'état/câblage ; mémoires, messages, navigation depuis objets, actions caméra et robot, diagnostic et test.
+- Étude 45 : l'ancienne traduction systématique vers le graphe a causé des problèmes UX ; préserver les réactions écrites telles quelles.
+- Étude 46 et guide 40 : gestes simples dans Automatiser, chorégraphies/poses et courbes dans Animer ; éviter duplication.
+- Étude 62 : besoin central de répondre à « qui fait quoi ? » entre ateliers.
+- Docs 03 : contrat 20/30 FPS et qualification sur matériel distincte de CI.
+- V13–V15 : prototypes autonomes, non intégrés ; V15 démontre interfaces robot/vue. Niveaux de preuve à vérifier.
+
+### Décisions de cadrage proposées
+D-001 : conserver coexistence sémantique réaction / état, comparer les vues ; pas de moteur supplémentaire.
+D-002 : branche unique de suivi, lots réversibles, documentation UI/UX vivante.
+D-003 : prioriser catalogue réel et UX avant ajout de ports ; distinguer besoins et existence.
+D-004 : réutiliser arborescence, plan, historique et persistance Lab ; éviter nouvelles sources de vérité.
+D-005 : validation auteur avant refonte majeure et mesures avant claims de performance.
+Ces décisions sont des choix de cadrage, pas de nouveaux ADR validés. Les règles existantes restent en vigueur.
+
+### Points non validés
+Audit TypeScript et tests, catalogue exhaustif, source des prototypes à versionner si disponible, état exact des branches de développement concurrentes, mesures de référence, arbitrages de portées, choix de vue par défaut, qualification auteur/matériel.
+
+### Prochaine reprise : O00
+1. Identifier commit de départ et branches liées à Automatiser ; lire ADR et guides complets, vérifier package.json et structure.
+2. Inventorier src/apps/automation-editor/, content/room.ts, wiring, reactions, terminaux, runtime/signals, robot, caméra, animation, HUD, audio, progression, sauvegarde/export, composants Lab, tests et scènes (chemins à confirmer).
+3. Relever les ports et commandes réels avec preuves ; comparer V13–V15 et interface réelle ; classifier les écarts.
+4. Capturer baseline UI et UX, exécuter les tests pertinents ; consigner résultats et limites.
+5. Mettre à jour 01/02/03/04/05, ajouter entrée au journal et commit. O01 reste bloqué tant que les inconnues critiques ne sont pas documentées.
+
+## Modèle à ajouter à chaque lot
+- Lot / date / commit de départ et de fin / état :
+- Objectif et sources exactes :
+- Audit des capacités et écarts :
+- Alternatives évaluées / décision / risques :
+- Révision UI (02) :
+- Révision UX (03) :
+- Catalogue et contrat (01) :
+- Maquette, captures et validation auteur :
+- Fichiers et comportement modifiés :
+- Tests et mesures (05) :
+- Limitations et régressions :
+- Gate obtenu, reste à faire et prochain lot :
