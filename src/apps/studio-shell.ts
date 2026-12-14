@@ -6,6 +6,7 @@ import { closeOutside } from './color-picker/field-palette';
 import { icon } from './icons';
 import { tabStep } from './dom';
 import { brightness } from './player-corner';
+import { bindPanelToggle, bindSplitter, rememberLayout } from './panel-columns';
 
 /**
  * AGI-R Studio layout: one 3D view in the middle, the test tools below. Header (docs/41 § 4.1): the
@@ -152,8 +153,8 @@ ${floorPlanMarkup}
         </aside>
         <div class="studio-splitter" data-splitter="left" role="separator" aria-orientation="vertical" aria-label="Largeur du catalogue" tabindex="0"></div>
         <div class="studio-center">
-          <button type="button" class="studio-edge studio-edge-left has-icon" data-toggle-panel="left" data-edit-only aria-pressed="true" aria-label="Catalogue" title="Catalogue et arborescence">${icon('panelLeft')}</button>
-          <button type="button" class="studio-edge studio-edge-right has-icon" data-toggle-panel="right" data-edit-only aria-pressed="true" aria-label="Inspecteur" title="Inspecteur">${icon('panelRight')}</button>
+          <button type="button" class="studio-edge studio-edge-left" data-toggle-panel="left" data-edit-only aria-pressed="true" aria-label="Catalogue"></button>
+          <button type="button" class="studio-edge studio-edge-right" data-toggle-panel="right" data-edit-only aria-pressed="true" aria-label="Inspecteur"></button>
           <div class="stage">
             <span class="robot-aim" aria-hidden="true">+</span>
             <output data-hud>Initialisation WebGL 2…</output>
@@ -178,49 +179,15 @@ ${floorPlanMarkup}
   host.querySelector('h1')!.textContent = title;
   const shell = host.querySelector<HTMLElement>('[data-studio]')!;
   const body = host.querySelector<HTMLElement>('[data-studio-body]')!;
-  const remember = (key: string, value?: string) => {
-    try {
-      if (value === undefined) return localStorage.getItem(`agi-r-studio-${key}`) ?? undefined;
-      localStorage.setItem(`agi-r-studio-${key}`, value);
-    } catch {
-      // Private mode or blocked storage: the layout simply is not remembered.
-    }
-    return undefined;
-  };
+  const remember = rememberLayout;
+  // The same splitters and fold buttons as the ateliers' own columns (panel-columns.ts, q. 800).
   for (const side of ['left', 'right'] as const) {
-    const saved = Number(remember(`${side}-width`));
-    if (saved >= 180 && saved <= 560) body.style.setProperty(`--${side}`, `${saved}px`);
-    const splitter = host.querySelector<HTMLElement>(`[data-splitter="${side}"]`)!;
-    const resize = (width: number) => {
-      const clamped = Math.round(Math.max(180, Math.min(560, width)));
-      body.style.setProperty(`--${side}`, `${clamped}px`);
-      remember(`${side}-width`, String(clamped));
-    };
-    splitter.onpointerdown = event => {
-      splitter.setPointerCapture(event.pointerId);
-      const rect = body.getBoundingClientRect();
-      splitter.onpointermove = move => resize(side === 'left' ? move.clientX - rect.left : rect.right - move.clientX);
-      splitter.onpointerup = () => { splitter.onpointermove = null; };
-    };
-    splitter.onkeydown = event => {
-      const current = parseFloat(getComputedStyle(body).getPropertyValue(`--${side}`)) || 280;
-      const delta = (event.key === 'ArrowRight' ? 20 : event.key === 'ArrowLeft' ? -20 : 0) * (side === 'left' ? 1 : -1);
-      if (delta) resize(current + delta);
-    };
+    bindSplitter(host.querySelector<HTMLElement>(`[data-splitter="${side}"]`)!, body, side, { key: side, variable: `--${side}`, min: 180, max: 560 });
   }
+  // Catalogue and inspector open by default (edit mode only).
   for (const toggle of host.querySelectorAll<HTMLButtonElement>('[data-toggle-panel]')) {
     const name = toggle.dataset.togglePanel!;
-    const apply = (visible: boolean) => {
-      shell.toggleAttribute(`data-hide-${name}`, !visible);
-      toggle.setAttribute('aria-pressed', String(visible));
-    };
-    // Catalogue and inspector open by default (edit mode only).
-    apply(remember(`${name}-hidden`) !== 'true');
-    toggle.onclick = () => {
-      const visible = toggle.getAttribute('aria-pressed') !== 'true';
-      apply(visible);
-      remember(`${name}-hidden`, String(!visible));
-    };
+    bindPanelToggle(toggle, name === 'left' ? 'left' : 'right', shell, `data-hide-${name}`, name);
   }
   // Left panel: catalogue or scene tree. Only the chosen tab is in the Tab order; the arrows,
   // Home and End move between tabs (WAI-ARIA tabs pattern, as in the level dialog).

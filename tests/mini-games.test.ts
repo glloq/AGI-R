@@ -144,11 +144,11 @@ describe('fenêtre et catalogue des mini-jeux (MJ-1)', () => {
     expect(sizeWords('paddle', 6)).toBe('Expert');
   });
 
-  it('un écran de mini-jeu est rangé dans « Mini-jeux », pas dans « Énigmes »', () => {
+  it('un écran de mini-jeu est rangé dans « Mini-jeux », pas dans « Actionneurs »', () => {
     const room = { entities: [...prefabs['arcade-cabinet']!.entities] };
     expect(equipmentOf(room, 'minigame').map(item => item.id)).toEqual(['cabinet']);
     expect(equipmentOf(room, 'minigame')[0]!.detail).toBe('Raquettes moyen');
-    expect(equipmentOf(room, 'puzzle')).toEqual([]);
+    expect(equipmentOf(room, 'actuator')).toEqual([]);
   });
 
   it('la fenêtre remplit ses réglages par défaut et choisit une encre lisible', () => {

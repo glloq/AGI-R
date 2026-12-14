@@ -1,0 +1,532 @@
+import { Box3, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3, type BufferGeometry, type Object3D, type Vector3Tuple } from 'three';
+import type { RobotModeId } from '../content/robot-modes';
+import { robotDimensions } from '../runtime/robot';
+import { HUMANOID_LIFT } from '../runtime/robot-body';
+import { jumpPower } from '../runtime/terrain';
+import type { SuspensionPose } from '../runtime/suspension';
+import type { MoodPose } from '../runtime/robot-mood';
+import { patchTones } from './bd-tones';
+import { patchFeet } from './ink-feet';
+import type { RobotRig } from './robot-rig';
+
+/** The beta R-01 (greg's Blender model, converted by tools/robot-beta/convert.mjs), under the game's folder. */
+export const BETA_ROBOT_FILE = 'robot/r01-beta.glb';
+/** Its triangle budget (docs: robot-beta/blender-export-r01.md), grousers included. */
+export const BETA_ROBOT_BUDGET = 3000;
+
+/** Grousers run around each belt, as on the low-poly robot. */
+const GROUSERS = 16;
+/** Their modelled height is kept to this share (2.4 cm stood proud of a 11 cm belt). */
+const GROUSER_FLATTEN = 0.4;
+/** How far the hull sinks onto the tracks while a jump charges (m). */
+const CROUCH = 0.03;
+/** The head out of the upright hull in the humanoid mode: the piston slides it out a little (m). */
+const HUMANOID_PISTON = 0.03;
+/** Longest stroke of the telescopic shins (m). */
+const SHIN_STROKE = 0.12;
+/** Share of the gap to the target pose closed per second (a change of mode takes about half a second). */
+const BLEND_RATE = 7;
+/** The pose of the joints a mode drives (radians, metres), blended from one mode to the next. */
+interface ModePose {
+  /** Neck cylinder raised from the deck, hull stood up (nose up), thighs from the hull: radians. */
+  neck: number; tilt: number; hip: number;
+  /** Piston and shins slid out, hull raised and moved along Z: metres. */
+  piston: number; shin: number; lift: number; ahead: number;
+}
+const POSE_KEYS = ['neck', 'tilt', 'hip', 'piston', 'shin', 'lift', 'ahead'] as const;
+const REST_POSE: ModePose = { neck: 0, tilt: 0, hip: 0, piston: 0, shin: 0, lift: 0, ahead: 0 };
+
+/**
+ * The beta R-01 from greg's Blender model: rigid parts under their hinges (PIVOT_, SLIDE_, names
+ * of robot-beta/blender-export-r01.md), driven like the low-poly robot. Its exported pose is the
+ * compact tank (neck cylinder laid on the deck, head in front); the tall tank raises the neck
+ * cylinder upright (eyes at 34 cm), the humanoid mode stands the body on its legs (provisional
+ * until the mode clips exist, question 781). Parts that do not move yet (arms, fingers) are merged
+ * with the hinge that moves them now: a dozen draw calls for the whole robot.
+ */
+export class BetaRobot implements RobotRig {
+  readonly group = new Group();
+  readonly triangles: number;
+  private readonly root: Object3D;
+  private readonly chassis: Object3D;
+  private readonly tracks: [Object3D, Object3D];
+  private readonly neck: Object3D;
+  private readonly piston: Object3D;
+  /** Between the piston and the head: undoes the neck's tilt, so that the head stays level. */
+  private readonly level = new Group();
+  private readonly yaw: Object3D;
+  private readonly pitch: Object3D;
+  private readonly hips: Object3D[];
+  /** Both telescopic shins (one mesh): they slide up out of the feet, which stay on the tracks. */
+  private readonly shins = new Group();
+  private readonly fingers: Object3D[];
+  private readonly eyes: Object3D | undefined;
+  private readonly eyesScale: number;
+  private readonly rest = new Map<Object3D, Vector3>();
+  private readonly grousers: InstancedMesh[] = [];
+  private readonly loop: { half: number; radius: number; y: number; z: number; height: number };
+  private readonly phases = [0, 0];
+  private readonly materials: MeshStandardMaterial[];
+  private readonly geometries = new Set<BufferGeometry>();
+  /** Piston travel that puts the eyes at their height in the tall tank (from the exported pose). */
+  private readonly pistonBase: number;
+  /** The humanoid pose, measured once on the model (hips above the shins, eyes at table height). */
+  private readonly humanoid: ModePose;
+  private target: ModePose = { ...REST_POSE };
+  private readonly pose: ModePose = { ...REST_POSE };
+  private current: RobotModeId = 'compact';
+  private lift = 0;
+  private last = 0;
+  private previous: { position: Vector3Tuple; heading: number; spin: number } | undefined;
+  private readonly matrix = new Matrix4();
+  private readonly turn = new Quaternion();
+  private readonly at = new Vector3();
+  private readonly squash = new Vector3(1, GROUSER_FLATTEN, 1);
+  private readonly xAxis = new Vector3(1, 0, 0);
+
+  constructor(scene: Object3D) {
+    const find = (name: string) => {
+      const node = scene.getObjectByName(name);
+      if (!node) throw new Error(`R-01 bêta : nœud ${name} absent.`);
+      return node;
+    };
+    this.root = find('R01');
+    this.chassis = find('CHASSIS');
+    this.tracks = [find('PIVOT_track_L'), find('PIVOT_track_R')];
+    this.neck = find('PIVOT_neck_lift');
+    this.piston = find('SLIDE_neck');
+    this.yaw = find('PIVOT_head_yaw');
+    this.pitch = find('PIVOT_head_pitch');
+    this.hips = [find('PIVOT_hip_L'), find('PIVOT_hip_R')];
+    const knees = [find('SLIDE_knee_L'), find('SLIDE_knee_R')];
+    this.shins.name = 'SLIDE_shins';
+    this.root.add(this.shins);
+    this.fingers = ['L', 'R'].flatMap(side => ['A1', 'B1'].map(finger => find(`PIVOT_finger_${side}_${finger}`)));
+    // The head turns about a frame kept level: inserted between the piston and the yaw hinge.
+    this.level.position.copy(this.yaw.position);
+    this.yaw.position.set(0, 0, 0);
+    this.piston.add(this.level);
+    this.level.add(this.yaw);
+
+    const body = new MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.25 });
+    patchTones(body);
+    patchFeet(body);
+    const glow = new MeshStandardMaterial({ color: 0x0b2a33, emissive: 0x7fe8ff, emissiveIntensity: 1.2, roughness: 0.3 });
+    const tread = new MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2 });
+    patchTones(tread);
+    patchFeet(tread);
+    this.materials = [body, glow, tread];
+
+    // Merge what does not move yet with the hinge that carries it now (arms, fingers on the hull;
+    // each foot on its track). Both hips turn about the same line: one mesh for both thighs, one
+    // for both shins, one for the grousers of both tracks. Ten draw calls, as many as the low-poly
+    // robot (Complexe is near its « PC modeste » budget).
+    const moving = new Set<Object3D>([this.root, this.chassis, ...this.tracks, this.neck, this.piston, this.pitch, this.hips[0]!, this.shins]);
+    const ownerOf = (node: Object3D) => (node === this.hips[1] ? this.hips[0]! : knees.includes(node) ? this.shins : node);
+    const meshes: Mesh[] = [];
+    scene.traverse(child => { if (child instanceof Mesh) meshes.push(child); });
+    scene.updateMatrixWorld(true);
+    let grouser: BufferGeometry | undefined;
+    let triangles = 0;
+    const bins = new Map<string, { owner: Object3D; glow: boolean; geometries: BufferGeometry[]; name: string }>();
+    for (const mesh of meshes) {
+      const geometry = (mesh.geometry as BufferGeometry).clone();
+      // KHR_mesh_quantization: the positions are normalized integers, scaled by the mesh node.
+      if (mesh.name === 'track_grouser') {
+        geometry.applyMatrix4(new Matrix4().makeScale(mesh.scale.x, mesh.scale.y, mesh.scale.z).setPosition(mesh.position));
+        grouser = toFloat(geometry);
+        continue;
+      }
+      let owner: Object3D = mesh.parent!;
+      while (!moving.has(ownerOf(owner))) owner = owner.parent!;
+      owner = ownerOf(owner);
+      const isGlow = !geometry.getAttribute('color');
+      geometry.applyMatrix4(new Matrix4().copy(owner.matrixWorld).invert().multiply(mesh.matrixWorld));
+      const key = `${owner.name}|${isGlow}`;
+      const bin = bins.get(key) ?? { owner, glow: isGlow, geometries: [], name: isGlow ? `${owner.name}_glow` : `${owner.name}_mesh` };
+      bin.geometries.push(toFloat(geometry));
+      bins.set(key, bin);
+    }
+    let eyes: Mesh | undefined;
+    for (const bin of bins.values()) {
+      const geometry = merge(bin.geometries);
+      this.geometries.add(geometry);
+      triangles += (geometry.index ? geometry.index.count : geometry.getAttribute('position').count) / 3;
+      const isTrack = this.tracks.includes(bin.owner);
+      const mesh = new Mesh(geometry, bin.glow ? glow : isTrack ? tread : body);
+      mesh.name = bin.name;
+      mesh.castShadow = !bin.glow;
+      mesh.receiveShadow = true;
+      bin.owner.add(mesh);
+      if (bin.glow && bin.owner === this.pitch) eyes = mesh;
+    }
+    // Drop the loader's meshes (their geometry was copied above).
+    for (const mesh of meshes) {
+      mesh.removeFromParent();
+      mesh.geometry.dispose();
+      for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) material.dispose();
+    }
+    // The eyes squash about their own middle.
+    if (eyes) {
+      eyes.geometry.computeBoundingBox();
+      const middle = eyes.geometry.boundingBox!.getCenter(new Vector3());
+      eyes.geometry.translate(-middle.x, -middle.y, -middle.z);
+      eyes.position.copy(middle);
+    }
+    this.eyes = eyes;
+    this.eyesScale = 1;
+
+    // The belt loop of each track, from its mesh: a stadium around the belt seen from the side.
+    const beltMesh = this.tracks[0].getObjectByName('PIVOT_track_L_mesh') as Mesh | undefined;
+    beltMesh?.geometry.computeBoundingBox();
+    const local = beltMesh?.geometry.boundingBox ?? new Box3(new Vector3(-0.04, -0.06, -0.2), new Vector3(0.04, 0.06, 0.2));
+    const radius = (local.max.y - local.min.y) / 2;
+    this.loop = {
+      radius, y: (local.max.y + local.min.y) / 2, z: (local.max.z + local.min.z) / 2,
+      half: Math.max(0, (local.max.z - local.min.z) / 2 - radius), height: 0,
+    };
+    if (grouser) {
+      grouser.computeBoundingBox();
+      this.loop.height = (grouser.boundingBox!.max.y - grouser.boundingBox!.min.y) * GROUSER_FLATTEN;
+      this.geometries.add(grouser);
+      triangles += (grouser.index ? grouser.index.count : grouser.getAttribute('position').count) / 3 * GROUSERS * 2;
+      // One instanced mesh for both tracks, under the robot: each grouser takes its track's pose.
+      const instances = new InstancedMesh(grouser, tread, GROUSERS * 2);
+      instances.castShadow = true;
+      instances.receiveShadow = true;
+      instances.frustumCulled = false;
+      this.root.add(instances);
+      this.grousers.push(instances);
+    }
+    this.triangles = Math.round(triangles);
+    for (const node of [this.chassis, ...this.tracks, this.piston]) this.rest.set(node, node.position.clone());
+    this.placeGrousers();
+
+    // Calibration: in the tall tank (neck upright), how far the piston slides for eyes at 34 cm.
+    const eye = scene.getObjectByName('EMPTY_eye') ?? this.pitch;
+    this.neck.rotation.x = Math.PI / 2;
+    this.level.rotation.x = -Math.PI / 2;
+    scene.updateMatrixWorld(true);
+    const eyeHeight = eye.getWorldPosition(new Vector3()).y;
+    this.pistonBase = robotDimensions.eyeHeight - eyeHeight;
+    this.neck.rotation.x = 0;
+    this.level.rotation.x = 0;
+    this.humanoid = this.measureHumanoid(scene, eye);
+    this.group.add(scene);
+    this.mode('tall');
+    this.snap();
+  }
+
+  /**
+   * The humanoid pose (greg, 2026-12-14): the hull upright above the feet, the thighs straight
+   * down from its hips onto the telescopic shins, which rise out of the feet (they stay at the
+   * centre of the tracks); the neck lies in the upright hull, the piston slides the head out a
+   * little and the head stays level. Measured on the model: where the knees fall once the hull
+   * stands, how far the shins must slide for the eyes to reach table height.
+   */
+  private measureHumanoid(scene: Object3D, eye: Object3D): ModePose {
+    const pose: ModePose = { ...REST_POSE, tilt: Math.PI / 2, hip: -Math.PI, piston: HUMANOID_PISTON };
+    // The knee: the front end of the thigh (it lies forward from the hip at rest).
+    const thigh = this.hips[0]!.getObjectByName('PIVOT_hip_L_mesh') as Mesh | undefined;
+    thigh?.geometry.computeBoundingBox();
+    const knee = new Vector3(0, 0, thigh?.geometry.boundingBox?.min.z ?? -0.19);
+    const shins = this.shins.getObjectByName('SLIDE_shins_mesh') as Mesh | undefined;
+    shins?.geometry.computeBoundingBox();
+    const top = shins?.geometry.boundingBox ?? new Box3(new Vector3(0, 0.04, -0.02), new Vector3(0, 0.16, 0.02));
+    const solve = (shin: number) => {
+      Object.assign(this.pose, pose, { shin, lift: 0, ahead: 0 });
+      this.applyMode();
+      scene.updateMatrixWorld(true);
+      const at = this.hips[0]!.localToWorld(knee.clone());
+      // The hull moves so that the knees sit on the tops of the shins.
+      return { lift: top.max.y + shin - at.y, ahead: (top.min.z + top.max.z) / 2 - at.z };
+    };
+    let offset = solve(0);
+    Object.assign(this.pose, offset);
+    this.applyMode();
+    scene.updateMatrixWorld(true);
+    const shin = Math.max(0, Math.min(SHIN_STROKE, robotDimensions.eyeHeight + HUMANOID_LIFT - eye.getWorldPosition(new Vector3()).y));
+    offset = solve(shin);
+    Object.assign(this.pose, REST_POSE);
+    this.applyMode();
+    return { ...pose, shin, ...offset };
+  }
+
+  /** The joints straight at the target pose (no blend): at load, and for tests. */
+  snap() {
+    Object.assign(this.pose, this.target);
+    this.applyMode();
+  }
+
+  get moving() {
+    const { pose, target } = this;
+    return POSE_KEYS.some(key => Math.abs(pose[key] - target[key]) > 1e-3);
+  }
+
+  mode(mode: RobotModeId) {
+    this.current = mode;
+    this.retarget();
+  }
+
+  fold() {
+    // The mode says it all (`mode`): folded is the compact pose.
+  }
+
+  private retarget() {
+    const mode = this.current;
+    this.target = mode === 'humanoid' ? { ...this.humanoid }
+      : mode === 'tall' ? { ...REST_POSE, neck: Math.PI / 2, piston: this.pistonBase + this.lift }
+        : { ...REST_POSE };
+  }
+
+  /** Blends the mode's joints towards their target (called once per image, by `update`). */
+  private blend() {
+    const now = performance.now();
+    const dt = this.last ? Math.min(0.2, (now - this.last) / 1000) : 0;
+    this.last = now;
+    const k = 1 - Math.exp(-BLEND_RATE * dt);
+    for (const key of POSE_KEYS) {
+      const gap = this.target[key] - this.pose[key];
+      this.pose[key] = Math.abs(gap) < 1e-4 ? this.target[key] : this.pose[key] + gap * k;
+    }
+    this.applyMode();
+  }
+
+  private applyMode() {
+    const { pose } = this;
+    this.neck.rotation.x = pose.neck;
+    // The head stays level whatever raises it: the neck, or the whole hull standing up.
+    this.level.rotation.x = -pose.neck - pose.tilt;
+    // The piston slides along the cylinder (−Z at rest, up once the neck or the hull stands).
+    this.piston.position.copy(this.rest.get(this.piston)!);
+    this.piston.position.z -= pose.piston;
+    for (const hip of this.hips) hip.rotation.x = pose.hip;
+    this.shins.position.y = pose.shin;
+    // Placed here too for the measures (setPose places it again, with the suspension, at each image).
+    const rest = this.rest.get(this.chassis);
+    if (rest) {
+      this.chassis.position.set(rest.x, rest.y + pose.lift, rest.z + pose.ahead);
+      this.chassis.rotation.set(pose.tilt, 0, 0);
+    }
+  }
+
+  setPose(pose: SuspensionPose) {
+    const sides = [pose.left, pose.right];
+    for (const [index, track] of this.tracks.entries()) {
+      track.position.y = this.rest.get(track)!.y + sides[index]!.lift;
+      track.rotation.x = sides[index]!.pitch;
+    }
+    const rest = this.rest.get(this.chassis)!;
+    this.chassis.position.set(rest.x, rest.y + pose.chassis.lift + this.pose.lift, rest.z + this.pose.ahead);
+    this.chassis.rotation.set(pose.chassis.pitch + this.pose.tilt, 0, pose.chassis.roll);
+  }
+
+  crouch(seconds: number) {
+    if (!(seconds > 0)) return;
+    const down = Math.min(1, seconds / 0.3);
+    const sway = Math.sin(Math.max(0, seconds - 0.3) * Math.PI * 2 * 1.6) * down * (0.035 + 0.05 * jumpPower(seconds));
+    this.chassis.position.y -= CROUCH * down;
+    this.chassis.position.x += sway * 0.12;
+    this.chassis.rotation.z += sway;
+  }
+
+  express(mood: Pick<MoodPose, 'lift' | 'pitch' | 'roll' | 'shift' | 'tracks'>) {
+    for (const [index, track] of this.tracks.entries()) {
+      track.position.y += mood.tracks[index]!.lift;
+      track.rotation.x += mood.tracks[index]!.pitch;
+    }
+    this.chassis.position.y += mood.lift;
+    this.chassis.position.x += mood.shift;
+    this.chassis.rotation.x += mood.pitch;
+    this.chassis.rotation.z += mood.roll;
+  }
+
+  closeEyes(closed: number) {
+    if (!this.eyes) return;
+    const open = this.eyesScale * (1 - 0.85 * Math.max(0, Math.min(1, closed)));
+    this.eyes.scale.y = open;
+  }
+
+  pointHead(lift: number, yaw: number, pitch: number, roll = 0) {
+    if (lift !== this.lift && this.current === 'tall') {
+      this.lift = lift;
+      this.retarget();
+      // The neck follows the keys at once (the camera does): only a change of mode blends.
+      this.pose.piston = this.target.piston;
+      this.applyMode();
+    }
+    this.lift = lift;
+    this.yaw.rotation.y = yaw;
+    this.pitch.rotation.set(pitch, 0, -roll, 'XYZ');
+    // The last call of an image: the tracks have their pose (suspension and mood) by now.
+    this.placeGrousers();
+  }
+
+  holdObject(held: boolean) {
+    // The fingers close on what the robot carries (A inwards, B the other way).
+    for (const [index, finger] of this.fingers.entries()) finger.rotation.x = held ? (index % 2 ? -0.5 : 0.5) : 0;
+  }
+
+  /** The pose of both tracks and belts last placed: the grousers are placed again when it changes. */
+  private placed = '';
+  /** Grousers of both tracks at their place along each belt (its phase: the distance it ran), in the robot's frame. */
+  private placeGrousers() {
+    const mesh = this.grousers[0];
+    if (!mesh) return;
+    const [left, right] = this.tracks;
+    const key = `${left.position.y},${left.rotation.x},${right.position.y},${right.rotation.x},${this.phases[0]},${this.phases[1]}`;
+    if (key === this.placed) return;
+    this.placed = key;
+    const { half, radius, y, z } = this.loop;
+    const perimeter = 4 * half + 2 * Math.PI * radius;
+    for (const [side, track] of this.tracks.entries()) {
+      track.updateMatrix();
+      for (let i = 0; i < GROUSERS; i++) {
+        // From the top of the rear wheel, forwards along the top run, round the front, back below.
+        let s = ((i * perimeter / GROUSERS + this.phases[side]!) % perimeter + perimeter) % perimeter;
+        let py: number, pz: number, angle: number;
+        if (s < 2 * half) { py = radius; pz = half - s; angle = 0; }
+        else if ((s -= 2 * half) < Math.PI * radius) { const phi = s / radius; py = radius * Math.cos(phi); pz = -half - radius * Math.sin(phi); angle = -phi; }
+        else if ((s -= Math.PI * radius) < 2 * half) { py = -radius; pz = -half + s; angle = -Math.PI; }
+        else { const phi = Math.PI + (s - 2 * half) / radius; py = radius * Math.cos(phi); pz = half - radius * Math.sin(phi); angle = -phi; }
+        // Half sunk into the belt (it is a plain box): no grouser lifts the robot off the floor.
+        const out = -this.loop.height / 2;
+        this.turn.setFromAxisAngle(this.xAxis, angle);
+        this.matrix.compose(this.at.set(0, y + py + Math.cos(angle) * out, z + pz - Math.sin(angle) * out), this.turn, this.squash);
+        this.matrix.premultiply(track.matrix);
+        mesh.setMatrixAt(side * GROUSERS + i, this.matrix);
+      }
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  update(position: Vector3Tuple, heading: number, spin = 0) {
+    this.blend();
+    const last = this.previous;
+    if (!last) {
+      this.previous = { position: [position[0], position[1], position[2]], heading, spin };
+      return;
+    }
+    const forward = -Math.sin(heading) * (position[0] - last.position[0]) - Math.cos(heading) * (position[2] - last.position[2]) + (spin - last.spin);
+    const turn = Math.atan2(Math.sin(heading - last.heading), Math.cos(heading - last.heading));
+    last.position[0] = position[0]; last.position[1] = position[1]; last.position[2] = position[2];
+    last.heading = heading;
+    last.spin = spin;
+    if (!forward && !turn) return;
+    this.phases[0] = this.phases[0]! + forward - turn * 0.15;
+    this.phases[1] = this.phases[1]! + forward + turn * 0.15;
+    this.placeGrousers();
+  }
+
+  private boxes: [Object3D, Box3][] | undefined;
+  outline(points: number[] = []) {
+    this.group.updateWorldMatrix(true, true);
+    if (!this.boxes) {
+      const own = (part: Object3D) => {
+        const box = new Box3();
+        const inverse = new Matrix4().copy(part.matrixWorld).invert();
+        for (const child of part.children) {
+          if (!(child instanceof Mesh) || child instanceof InstancedMesh) continue;
+          child.geometry.computeBoundingBox();
+          box.union(child.geometry.boundingBox!.clone().applyMatrix4(new Matrix4().multiplyMatrices(inverse, child.matrixWorld)));
+        }
+        return box;
+      };
+      this.boxes = [this.chassis, this.pitch, ...this.tracks].map(part => [part, own(part)]);
+    }
+    for (const [part, box] of this.boxes) {
+      if (box.isEmpty()) continue;
+      const corners = [0, 1, 2, 3, 4, 5, 6, 7].map(index => new Vector3(
+        index & 1 ? box.max.x : box.min.x, index & 2 ? box.max.y : box.min.y, index & 4 ? box.max.z : box.min.z,
+      ).applyMatrix4(part.matrixWorld));
+      for (let index = 0; index < 8; index++) {
+        for (const bit of [1, 2, 4]) {
+          if (index & bit) continue;
+          const a = corners[index]!;
+          const b = corners[index | bit]!;
+          points.push(a.x, a.y, a.z, b.x, b.y, b.z);
+        }
+      }
+    }
+    return points;
+  }
+
+  get beltPhases(): readonly number[] {
+    return this.phases;
+  }
+
+  dispose() {
+    for (const grousers of this.grousers) grousers.dispose();
+    for (const geometry of this.geometries) geometry.dispose();
+    for (const material of this.materials) material.dispose();
+    this.group.removeFromParent();
+  }
+}
+
+/** Plain float positions and normals (the quantized ones merge badly and patch no shader). */
+function toFloat(geometry: BufferGeometry) {
+  for (const name of ['position', 'normal', 'color'] as const) {
+    const attribute = geometry.getAttribute(name);
+    if (!attribute) continue;
+    const size = name === 'color' ? 3 : attribute.itemSize;
+    const values = new Float32Array(attribute.count * size);
+    for (let i = 0; i < attribute.count; i++) {
+      values[i * size] = attribute.getX(i);
+      values[i * size + 1] = attribute.getY(i);
+      values[i * size + 2] = attribute.getZ(i);
+    }
+    geometry.deleteAttribute(name);
+    geometry.setAttribute(name, new Float32BufferAttribute(values, size));
+  }
+  // The normals of a scaled mesh: renormalised once here.
+  const normal = geometry.getAttribute('normal');
+  if (normal) {
+    const v = new Vector3();
+    for (let i = 0; i < normal.count; i++) {
+      v.set(normal.getX(i), normal.getY(i), normal.getZ(i)).normalize();
+      normal.setXYZ(i, v.x, v.y, v.z);
+    }
+  }
+  return geometry;
+}
+
+/** One indexed geometry from several with the same attributes (no addon import for a dozen meshes). */
+function merge(geometries: BufferGeometry[]) {
+  if (geometries.length === 1) return geometries[0]!;
+  const first = geometries[0]!;
+  const names = Object.keys(first.attributes);
+  const out = first.clone();
+  let vertices = 0;
+  const indices: number[] = [];
+  const data = new Map<string, number[]>(names.map(name => [name, []]));
+  for (const geometry of geometries) {
+    for (const name of names) {
+      const attribute = geometry.getAttribute(name);
+      const list = data.get(name)!;
+      for (let i = 0; i < attribute.count * attribute.itemSize; i++) list.push((attribute.array as ArrayLike<number>)[i]!);
+    }
+    const index = geometry.index;
+    const count = geometry.getAttribute('position').count;
+    if (index) for (let i = 0; i < index.count; i++) indices.push(index.getX(i) + vertices);
+    else for (let i = 0; i < count; i++) indices.push(i + vertices);
+    vertices += count;
+    geometry.dispose();
+  }
+  for (const name of names) out.setAttribute(name, new Float32BufferAttribute(data.get(name)!, first.getAttribute(name).itemSize));
+  out.setIndex(indices);
+  return out;
+}
+
+/** Loads the beta R-01 (its GLB and the glTF loader, both on demand). Undefined if it cannot. */
+export async function loadBetaRobot(url: string): Promise<BetaRobot | undefined> {
+  // Fetched once per page: each room's view builds its own robot from the same bytes.
+  file ??= fetch(url).then(response => (response.ok ? response.arrayBuffer() : undefined));
+  const [bytes, { GLTFLoader }] = await Promise.all([file, import('three/addons/loaders/GLTFLoader.js')]);
+  if (!bytes) {
+    file = undefined;
+    return undefined;
+  }
+  const gltf = await new GLTFLoader().parseAsync(bytes.slice(0), '');
+  return new BetaRobot(gltf.scene);
+}
+let file: Promise<ArrayBuffer | undefined> | undefined;

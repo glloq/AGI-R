@@ -26,6 +26,7 @@ import { levelObjects, mountWelcome } from './welcome';
 import { copyAsset } from '../../content/mesh-asset-edit';
 import type { KitAssetId } from '../../content/asset-kit';
 import { MESH_TAB_LIMIT, MeshTabs } from './tabs';
+import { threeColumns } from '../panel-columns';
 
 /** What draws a room object: an imported model (with the other models of its asset), or a kit element. */
 type Drawn = { model: string; family?: readonly string[] } | { kit: KitAssetId };
@@ -381,7 +382,14 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     return true;
   }
 
-  dock.replaceChildren(header, modeBar, h('div', { className: 'mesh-body' }, left.element, center, inspector.element), h('div', { className: 'mesh-statusbar' }, status, message));
+  // The Lab's three parts, the same controls as Construire and Animer (q. 800): widths and folds remembered.
+  const meshBody = h('div', { className: 'mesh-body' });
+  threeColumns(meshBody, left.element, center, inspector.element, {
+    key: 'meshs',
+    left: { label: 'Bibliothèque et éléments', min: 170, max: 460 },
+    right: { label: 'Inspecteur de l’asset', min: 200, max: 480 },
+  });
+  dock.replaceChildren(header, modeBar, meshBody, h('div', { className: 'mesh-statusbar' }, status, message));
 
   function drawStatus() {
     const { asset, selection } = model;

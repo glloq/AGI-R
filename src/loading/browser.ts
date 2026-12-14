@@ -88,6 +88,19 @@ export function breathe(): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, BOOT_BREATH_MS));
 }
 
+/**
+ * Work cut in slices behind the boot (shaders linked one by one, textures sent one by one): a
+ * slice runs this long at most, then the page gives the boot BOOT_SLICE_GAP_MS (one of its frames
+ * at 8 to 12 per second, and the player's keys) before the next one.
+ */
+export const BOOT_SLICE_MS = 40;
+export const BOOT_SLICE_GAP_MS = 110;
+/** Resolves after one gap between two slices of work, at once without a boot asking for it. */
+export function sliceGap(): Promise<void> {
+  if (!bootPacing() || document.hidden) return Promise.resolve();
+  return new Promise(resolve => setTimeout(resolve, BOOT_SLICE_GAP_MS));
+}
+
 export function nextPaint(): Promise<void> {
   return new Promise(resolve => {
     let done = false;

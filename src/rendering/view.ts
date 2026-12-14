@@ -3,7 +3,7 @@ import { shellOf } from './ink-feet';
 import { fullLook, type GraphicsProfile } from '../core/graphics-profiles';
 import { DEFAULT_REFLECTIONS, operated } from '../content/room';
 import { ACTIVE_GLOW, blinkOn, blinkPhase, blinks, nightGlow } from '../content/light-language';
-import { bootPacing, nextPaint } from '../loading/browser';
+import { BOOT_SLICE_MS, bootPacing, nextPaint, sliceGap } from '../loading/browser';
 import { castsShadow, drawnInPlay, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, markStanding, receivesShadow, type Indicator } from './kit/scene';
 import { fixedPosters } from '../content/static-entity';
 import { PushedShadows } from './pushed-shadows';
@@ -53,6 +53,7 @@ import { TransformGizmo } from './transform-gizmo';
 import { checkpointMarker, pitMarker } from './floor-markers';
 import { orbitLook, placeOrbit, roomInterior, type Interior, type Orbit } from '../runtime/orbit-camera';
 import { LowPolyRobot } from './robot-lowpoly';
+import type { RobotRig } from './robot-rig';
 import { robotDimensions } from '../runtime/robot';
 import * as T from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
@@ -182,6 +183,8 @@ export class View {
   private readonly projection: PhotoProjection;
   private readonly placeholder = new T.Group();
   private readonly lowPoly = new LowPolyRobot();
+  /** The robot drawn: the low-poly one at first, the beta model once loaded (robot-beta.ts). */
+  private rig: RobotRig = this.lowPoly;
   /** Suspension of the drawn robot (tracks and chassis springs). */
   private readonly suspension = new SuspensionRig();
   private readonly sun = new T.DirectionalLight('#fff1db', 2.4);
@@ -224,6 +227,12 @@ export class View {
   private readonly wires = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, opacity: 0.9 }));
   /** Edit mode: helper lines of the animation mode (paths, pivots, ghost poses, virtual cameras). Never drawn in play. */
   private readonly guides = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, opacity: 0.85 }));
+  /**
+   * Edit mode: the handles of a point editor (ducts, lot CD-6; the conveyors by points may share
+   * them): small balls drawn over everything, always shown while a tool sets them, whatever
+   * « Traits » says. One draw call. Never drawn in play.
+   */
+  private readonly handles = new T.InstancedMesh(new T.SphereGeometry(1, 12, 8), new T.MeshBasicMaterial({ depthTest: false, transparent: true, opacity: 0.95 }), 64);
   /** Edit mode: jump aid of the selection (lot P-1): one coloured line per reachable surface. Never drawn in play. */
   private readonly jumps = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, opacity: 0.95 }));
   /** Edit mode: lines of the chosen camera (lot CM-1): range, field, sweep, tilt. Never drawn in play. */
@@ -347,6 +356,11 @@ export class View {
   private readonly dirtyLights = new Set<T.Object3D>();
   /** The shadow-casting lights of this view (all created with it), found once. */
   private castingLights?: (T.Object3D & { shadow: T.LightShadow })[];
+  /** The first shadow maps drawn (at once, or one light per frame behind a Neural Boot). */
+  private shadowsWarm = false;
+  /** Behind a Neural Boot: the lights whose first shadow map is still to draw, one per frame. */
+  private shadowQueue?: (T.Object3D & { shadow: T.LightShadow })[];
+  private shadowsOwed = false;
   private disposed = false;
   private changes = 0;
   /** Floor lines of the level (docs/54): one mesh, rebuilt in edit mode when a route or the ground changes. */
@@ -520,6 +534,11 @@ export class View {
     this.guides.renderOrder = 2;
     this.guides.frustumCulled = false;
     this.scene.add(this.guides);
+    this.handles.visible = false;
+    this.handles.count = 0;
+    this.handles.renderOrder = 3;
+    this.handles.frustumCulled = false;
+    this.scene.add(this.handles);
     this.jumps.visible = false;
     this.jumps.renderOrder = 2;
     this.jumps.frustumCulled = false;
@@ -540,6 +559,7 @@ export class View {
 
     // Default robot: procedural low-poly R-01, on screen from the first frame (no download).
     this.placeholder.add(this.lowPoly.group);
+    this.loadBetaRobot();
     if (world.room.battery) {
       // Battery bar on the back of R-01 (+Z), sized by the charge: one mesh, no case any more (HJ-2:
       // the HUD's battery says the rest, and the robot draws one object less).
@@ -656,22 +676,39 @@ export class View {
     this.stage(world, orbit, zoom, scale, ticks, lamp, look);
     // After the cut-away of this frame: the merged structure shows what the frame shows (OP-12).
     if (this.editable) this.syncEditBatches();
+    // The queue of first shadow maps is through and something changed meanwhile: all again.
+    if (this.shadowsOwed && !this.shadowQueue) {
+      this.shadowsOwed = false;
+      this.shadowsDirty = true;
+    }
     const pushed = this.pushedShadows.due(world.seconds, this.shadowsDirty);
     if (pushed.redraw) this.shadowsDirty = true;
     // A redraw still owed (the block slides on): the next frame comes even if nothing else moves.
     if (pushed.waiting) this.changes++;
-    if (this.shadowsDirty || this.dirtyLights.size) {
+    if (this.shadowsDirty || this.dirtyLights.size || this.shadowQueue) {
       if (!this.castingLights) {
         this.castingLights = this.lights();
         // Lights created since the last plan (projection spots) take the level's filter too.
         const radius = SHADOW_RADIUS[shadowFilter(this.lookProfile, this.engine)];
         for (const light of this.castingLights) light.shadow.radius = radius;
       }
+      // Behind a Neural Boot (greg, 2026-12-14), the first shadow maps are drawn one light per
+      // frame (all of them at once: the longest freeze of the load), the boot moving in between.
+      const started = this.shadowsDirty && !this.shadowsWarm && !this.editable && bootPacing();
+      if (started) this.shadowQueue = [...this.castingLights];
+      // A change while the queue runs: every map is drawn again once it is through.
+      else if (this.shadowQueue && (this.shadowsDirty || this.dirtyLights.size)) this.shadowsOwed = true;
+      const next = this.shadowQueue?.shift();
       for (const light of this.castingLights) {
         // Before Three.js creates the map: ours has no colour image to keep (shadow-target.ts).
         leanShadowMap(this.renderer, light as T.Light & { shadow: T.LightShadow });
         light.shadow.autoUpdate = false;
-        light.shadow.needsUpdate = this.shadowsDirty || this.dirtyLights.has(light);
+        light.shadow.needsUpdate = this.shadowQueue ? light === next || (this.dirtyLights.has(light) && !this.shadowQueue.includes(light)) : this.shadowsDirty || this.dirtyLights.has(light);
+      }
+      this.shadowsWarm = true;
+      if (this.shadowQueue) {
+        if (this.shadowQueue.length) this.changes++;
+        else this.shadowQueue = undefined;
       }
       this.renderer.shadowMap.needsUpdate = true;
       // Diagnostics: frames whose shadow maps were redrawn (tests of ADR 0086).
@@ -705,9 +742,92 @@ export class View {
     this.roomMask.prepare(this.scene, this.camera, this.lamp);
     this.roomLights.prepare(this.scene);
     if (this.reflectionsDirty) this.applyReflections();
-    await this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
+    // Behind a Neural Boot (greg, 2026-12-14): without parallel compilation (Firefox, software
+    // rendering) the first draw would link every program in one frozen task, and some stacks
+    // finish them only at their first draw: linked, sent and drawn a few at a time instead, the
+    // boot drawing and moving between two slices.
+    if (bootPacing() && !this.editable) await this.compileInSlices();
+    else await this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
     // A view that never plays (edit mode) has no warm-up to release them later.
     if (!this.disposed && !this.renderer.getContext().isContextLost()) releaseLinkedShaders(this.renderer);
+  }
+
+  /**
+   * The scene's programs built and linked one object at a time (one per material and kind of
+   * mesh), then its textures sent: each slice at most BOOT_SLICE_MS, a gap for the boot after it.
+   * A program is linked for good when its uniforms are read (what the first draw would wait for).
+   */
+  private async compileInSlices(root: T.Object3D = this.scene) {
+    const firsts = new Map<string, T.Object3D>();
+    const textures = new Set<T.Texture>();
+    root.traverse(object => {
+      const material = (object as T.Mesh).material as T.Material | T.Material[] | undefined;
+      if (!material || !(object instanceof T.Mesh || object instanceof T.Points || object instanceof T.Line || object instanceof T.Sprite)) return;
+      for (const one of Array.isArray(material) ? material : [material]) {
+        const kind = `${one.uuid}:${(object as T.InstancedMesh).isInstancedMesh ? 'i' : ''}${(object as T.SkinnedMesh).isSkinnedMesh ? 's' : ''}${object.type}`;
+        if (!firsts.has(kind)) firsts.set(kind, object);
+        for (const value of Object.values(one)) if (value instanceof T.Texture && !(value as T.Texture & { isRenderTargetTexture?: boolean }).isRenderTargetTexture) textures.add(value);
+      }
+    });
+    let since = performance.now();
+    const slice = async () => {
+      if (performance.now() - since < BOOT_SLICE_MS) return;
+      await sliceGap();
+      since = performance.now();
+    };
+    // Where the browser links in parallel, it does so without blocking the page.
+    if (this.renderer.extensions.has('KHR_parallel_shader_compile')) await this.renderer.compileAsync(root, this.camera, this.scene).catch(() => undefined);
+    else for (const object of firsts.values()) {
+      if (this.disposed || this.renderer.getContext().isContextLost()) return;
+      // Its parents' matrices are already up to date (stage); an object alone keeps them.
+      const materials = this.renderer.compile(object, this.camera, this.scene);
+      for (const material of materials) (this.renderer.properties.get(material) as { currentProgram?: { getUniforms(): unknown } }).currentProgram?.getUniforms();
+      await slice();
+    }
+    for (const texture of textures) {
+      if (this.disposed || this.renderer.getContext().isContextLost()) return;
+      if (texture.image) this.renderer.initTexture(texture);
+      await slice();
+    }
+    if (root === this.scene) await this.warmDraws([...firsts.values()], slice);
+  }
+
+  /**
+   * Some graphics stacks (software rendering, some drivers) finish a program only at its first
+   * draw: each kind of object is drawn once alone, on one pixel of the view, with the room's lights (same
+   * programs as the real frame), before the first frame. The pixel read waits for the draw.
+   */
+  private async warmDraws(objects: T.Object3D[], slice: () => Promise<void>) {
+    const gl = this.renderer.getContext();
+    const pixel = new Uint8Array(4);
+    const drawn: T.Object3D[] = [];
+    this.scene.traverse(object => { if ((object as T.Mesh).isMesh || (object as T.Points).isPoints || (object as T.Line).isLine || (object as T.Sprite).isSprite) drawn.push(object); });
+    const saved = drawn.map(object => [object.visible, object.frustumCulled] as const);
+    const shadows = this.renderer.shadowMap.needsUpdate;
+    const restore = () => drawn.forEach((object, index) => { const [visible, culled] = saved[index]!; object.visible = visible; object.frustumCulled = culled; });
+    try {
+      for (const object of objects) {
+        if (this.disposed || gl.isContextLost()) return;
+        const index = drawn.indexOf(object);
+        if (index < 0 || !saved[index]![0]) continue;
+        for (const other of drawn) other.visible = false;
+        object.visible = true;
+        object.frustumCulled = false;
+        this.renderer.shadowMap.needsUpdate = false;
+        // In the view's own image (its formats), one pixel only: hidden under the boot.
+        this.renderer.setScissor(0, 0, 1, 1);
+        this.renderer.setScissorTest(true);
+        this.renderer.render(this.scene, this.camera);
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+        this.renderer.setScissorTest(false);
+        restore();
+        await slice();
+      }
+    } finally {
+      restore();
+      this.renderer.setScissorTest(false);
+      this.renderer.shadowMap.needsUpdate = shadows;
+    }
   }
 
   /** The scene and camera as the next frame shows them (no GPU work). */
@@ -950,8 +1070,8 @@ export class View {
     this.heading.setFromAxisAngle(this.up, world.heading);
     this.robot.quaternion.copy(this.heading);
     const pose = this.suspension.update(world);
-    this.lowPoly.setPose(pose);
-    if (this.suspension.moving) this.changes++;
+    this.rig.setPose(pose);
+    if (this.suspension.moving || this.rig.moving) this.changes++;
     this.expose('suspension', [pose.left.lift, pose.right.lift, pose.chassis.roll, pose.chassis.pitch].map(value => value.toFixed(3)).join(','));
     // The power the player chose (L, GR-10): brighter and further, or fainter and nearer.
     const power = lampPower(world.body.lampPower);
@@ -1019,7 +1139,7 @@ export class View {
       (this.batteryFill.material as T.MeshBasicMaterial).color.setHSL(level / 3, 0.75, world.body.empty ? 0.25 : 0.55);
       this.batteryGauge.visible = !look.firstPerson;
     }
-    this.lowPoly.update(world.player, world.heading, world.motion.spin);
+    this.rig.update(world.player, world.heading, world.motion.spin);
     // The camera aims at the eyes of the current mode (ADR 0092): unchanged for the tall tank.
     // Lot PF-2: falling into a pit, the camera stays still over the hole while R-01 sinks in the dark.
     const anchor = world.sinking ? new T.Vector3(...world.sinking.at) : this.robot.position.clone();
@@ -1027,20 +1147,21 @@ export class View {
     const sight = robotSight(world, look);
     const eye = new T.Vector3(...sight.eye);
     const direction = new T.Vector3(...sight.direction);
-    this.lowPoly.crouch(look.charge ?? 0);
-    this.lowPoly.holdObject(Boolean(world.heldObject));
+    this.rig.crouch(look.charge ?? 0);
+    this.rig.holdObject(Boolean(world.heldObject));
     // A mood adds to the aim, within the neck's travel and the head's limits.
     const express = (mood: MoodPose) => {
-      this.lowPoly.express(mood);
-      this.lowPoly.closeEyes(mood.eyes);
+      this.rig.express(mood);
+      this.rig.closeEyes(mood.eyes);
       // The folded head (compact, ADR 0150) keeps its own limits; a mood does not unfold it.
       const range = aimRange(world.body.mode);
       const bound = (value: number, [min, max]: readonly [number, number]) => Math.max(min, Math.min(max, value));
-      this.lowPoly.fold(ROBOT_MODES[world.body.mode].folded);
+      this.rig.fold(ROBOT_MODES[world.body.mode].folded);
+      this.rig.mode?.(world.body.mode);
       const head = this.drawnHead;
       head.lift = Math.max(HEAD.min, world.body.head + mood.neck);
       head.aim = [bound(look.yaw + mood.yaw, range.yaw), bound(look.pitch + mood.headPitch, range.pitch), bound((look.roll ?? 0) + mood.headRoll, range.roll)];
-      this.lowPoly.pointHead(head.lift, ...head.aim);
+      this.rig.pointHead(head.lift, ...head.aim);
     };
     // « Pelure d'oignon » of a gesture (editor only): the robot is posed in each key around the one
     // shown and its outline kept, then posed as shown. Only when what it depends on changed.
@@ -1050,12 +1171,12 @@ export class View {
         this.ghostKey = key;
         const points: number[] = [];
         for (const mood of this.ghostMoods) {
-          this.lowPoly.setPose(pose);
+          this.rig.setPose(pose);
           express(mood);
-          this.lowPoly.outline(points);
+          this.rig.outline(points);
         }
-        this.lowPoly.setPose(pose);
-        this.lowPoly.crouch(look.charge ?? 0);
+        this.rig.setPose(pose);
+        this.rig.crouch(look.charge ?? 0);
         this.robotGhosts.geometry.dispose();
         this.robotGhosts.geometry = new T.BufferGeometry();
         this.robotGhosts.geometry.setAttribute('position', new T.Float32BufferAttribute(points, 3));
@@ -1994,6 +2115,27 @@ export class View {
   }
 
   /**
+   * Edit mode: the handles of a point editor (lot CD-6): a ball of `size` m (radius) at each place,
+   * in its colour, over everything. At most 64; an empty list hides them.
+   */
+  setHandles(list: readonly { readonly at: readonly [number, number, number]; readonly color: readonly [number, number, number]; readonly size: number }[]) {
+    const shown = list.slice(0, this.handles.instanceMatrix.count);
+    const matrix = new T.Matrix4();
+    const color = new T.Color();
+    shown.forEach(({ at, color: [r, g, b], size }, index) => {
+      matrix.makeScale(size, size, size).setPosition(at[0], at[1], at[2]);
+      this.handles.setMatrixAt(index, matrix);
+      this.handles.setColorAt(index, color.setRGB(r, g, b));
+    });
+    this.handles.count = shown.length;
+    this.handles.instanceMatrix.needsUpdate = true;
+    if (this.handles.instanceColor) this.handles.instanceColor.needsUpdate = true;
+    this.handles.visible = this.editable && shown.length > 0;
+    this.renderer.domElement.dataset.editHandles = String(shown.length);
+    this.changes++;
+  }
+
+  /**
    * Edit mode: R-01 outlined in other poses of a gesture (the keys before and after the one shown,
    * docs/36 § 12.7). None: no outline. Redrawn only when a pose or the robot changes.
    */
@@ -2257,6 +2399,49 @@ export class View {
   }
 
   /** Diagnostic attribute of the canvas, written only when its value changes (asked every frame). */
+  /**
+   * The beta R-01 (greg's Blender model) replaces the low-poly one once its file is in: the GLB
+   * and the glTF loader come after the first frame, outside the game's weight. `agi-r-robot` =
+   * `lowpoly` in the browser storage keeps the old robot (comparison, a PC that struggles).
+   */
+  private loadBetaRobot() {
+    let skin: string | null = null;
+    try { skin = localStorage.getItem('agi-r-robot'); } catch { /* storage refused: the default */ }
+    if (skin === 'lowpoly') {
+      this.expose('robotSkin', 'lowpoly');
+      return;
+    }
+    this.expose('robotSkin', 'loading');
+    void import('./robot-beta')
+      .then(({ loadBetaRobot, BETA_ROBOT_FILE }) => loadBetaRobot(`${import.meta.env.BASE_URL}${BETA_ROBOT_FILE}`))
+      .then(robot => {
+        if (!robot) throw new Error('R-01 bêta introuvable');
+        if (this.disposed) {
+          robot.dispose();
+          return;
+        }
+        // Behind a Neural Boot, its programs linked in slices before it is drawn (not in one freeze).
+        if (bootPacing() && !this.editable) return this.compileInSlices(robot.group).then(() => robot);
+        return robot;
+      })
+      .then(robot => {
+        if (!robot) return;
+        if (this.disposed) {
+          robot.dispose();
+          return;
+        }
+        this.outlines.forget(this.lowPoly.group);
+        this.lowPoly.group.removeFromParent();
+        this.placeholder.add(robot.group);
+        this.noCachedShadow(robot.group);
+        this.outlines.add(robot.group);
+        this.rig = robot;
+        this.changes++;
+        this.expose('robotSkin', 'beta');
+      })
+      .catch(() => this.expose('robotSkin', 'lowpoly'));
+  }
+
   private expose(key: string, value: string) {
     const data = this.renderer.domElement.dataset;
     if (data[key] !== value) data[key] = value;
@@ -2356,6 +2541,7 @@ export class View {
     this.pivot?.dispose();
     this.disposed = true;
     this.lowPoly.dispose();
+    if (this.rig !== this.lowPoly) this.rig.dispose();
     this.projection.dispose();
     this.observer.disconnect();
     this.cube.dispose();
@@ -2389,6 +2575,8 @@ export class View {
     this.wires.material.dispose();
     this.guides.geometry.dispose();
     this.guides.material.dispose();
+    this.handles.geometry.dispose();
+    this.handles.material.dispose();
     this.jumps.geometry.dispose();
     this.jumps.material.dispose();
     this.aims.geometry.dispose();
