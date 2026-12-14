@@ -3,7 +3,7 @@ import { shellOf } from './ink-feet';
 import { fullLook, type GraphicsProfile } from '../core/graphics-profiles';
 import { DEFAULT_REFLECTIONS, operated } from '../content/room';
 import { ACTIVE_GLOW, blinkOn, blinkPhase, blinks, nightGlow } from '../content/light-language';
-import { bootPacing, nextPaint } from '../loading/browser';
+import { BOOT_SLICE_MS, bootPacing, nextPaint, sliceGap } from '../loading/browser';
 import { castsShadow, drawnInPlay, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, markStanding, receivesShadow, type Indicator } from './kit/scene';
 import { fixedPosters } from '../content/static-entity';
 import { PushedShadows } from './pushed-shadows';
@@ -350,6 +350,11 @@ export class View {
   private readonly dirtyLights = new Set<T.Object3D>();
   /** The shadow-casting lights of this view (all created with it), found once. */
   private castingLights?: (T.Object3D & { shadow: T.LightShadow })[];
+  /** The first shadow maps drawn (at once, or one light per frame behind a Neural Boot). */
+  private shadowsWarm = false;
+  /** Behind a Neural Boot: the lights whose first shadow map is still to draw, one per frame. */
+  private shadowQueue?: (T.Object3D & { shadow: T.LightShadow })[];
+  private shadowsOwed = false;
   private disposed = false;
   private changes = 0;
   /** Floor lines of the level (docs/54): one mesh, rebuilt in edit mode when a route or the ground changes. */
@@ -660,22 +665,39 @@ export class View {
     this.stage(world, orbit, zoom, scale, ticks, lamp, look);
     // After the cut-away of this frame: the merged structure shows what the frame shows (OP-12).
     if (this.editable) this.syncEditBatches();
+    // The queue of first shadow maps is through and something changed meanwhile: all again.
+    if (this.shadowsOwed && !this.shadowQueue) {
+      this.shadowsOwed = false;
+      this.shadowsDirty = true;
+    }
     const pushed = this.pushedShadows.due(world.seconds, this.shadowsDirty);
     if (pushed.redraw) this.shadowsDirty = true;
     // A redraw still owed (the block slides on): the next frame comes even if nothing else moves.
     if (pushed.waiting) this.changes++;
-    if (this.shadowsDirty || this.dirtyLights.size) {
+    if (this.shadowsDirty || this.dirtyLights.size || this.shadowQueue) {
       if (!this.castingLights) {
         this.castingLights = this.lights();
         // Lights created since the last plan (projection spots) take the level's filter too.
         const radius = SHADOW_RADIUS[shadowFilter(this.lookProfile, this.engine)];
         for (const light of this.castingLights) light.shadow.radius = radius;
       }
+      // Behind a Neural Boot (greg, 2026-12-14), the first shadow maps are drawn one light per
+      // frame (all of them at once: the longest freeze of the load), the boot moving in between.
+      const started = this.shadowsDirty && !this.shadowsWarm && !this.editable && bootPacing();
+      if (started) this.shadowQueue = [...this.castingLights];
+      // A change while the queue runs: every map is drawn again once it is through.
+      else if (this.shadowQueue && (this.shadowsDirty || this.dirtyLights.size)) this.shadowsOwed = true;
+      const next = this.shadowQueue?.shift();
       for (const light of this.castingLights) {
         // Before Three.js creates the map: ours has no colour image to keep (shadow-target.ts).
         leanShadowMap(this.renderer, light as T.Light & { shadow: T.LightShadow });
         light.shadow.autoUpdate = false;
-        light.shadow.needsUpdate = this.shadowsDirty || this.dirtyLights.has(light);
+        light.shadow.needsUpdate = this.shadowQueue ? light === next || (this.dirtyLights.has(light) && !this.shadowQueue.includes(light)) : this.shadowsDirty || this.dirtyLights.has(light);
+      }
+      this.shadowsWarm = true;
+      if (this.shadowQueue) {
+        if (this.shadowQueue.length) this.changes++;
+        else this.shadowQueue = undefined;
       }
       this.renderer.shadowMap.needsUpdate = true;
       // Diagnostics: frames whose shadow maps were redrawn (tests of ADR 0086).
@@ -709,9 +731,92 @@ export class View {
     this.roomMask.prepare(this.scene, this.camera, this.lamp);
     this.roomLights.prepare(this.scene);
     if (this.reflectionsDirty) this.applyReflections();
-    await this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
+    // Behind a Neural Boot (greg, 2026-12-14): without parallel compilation (Firefox, software
+    // rendering) the first draw would link every program in one frozen task, and some stacks
+    // finish them only at their first draw: linked, sent and drawn a few at a time instead, the
+    // boot drawing and moving between two slices.
+    if (bootPacing() && !this.editable) await this.compileInSlices();
+    else await this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
     // A view that never plays (edit mode) has no warm-up to release them later.
     if (!this.disposed && !this.renderer.getContext().isContextLost()) releaseLinkedShaders(this.renderer);
+  }
+
+  /**
+   * The scene's programs built and linked one object at a time (one per material and kind of
+   * mesh), then its textures sent: each slice at most BOOT_SLICE_MS, a gap for the boot after it.
+   * A program is linked for good when its uniforms are read (what the first draw would wait for).
+   */
+  private async compileInSlices(root: T.Object3D = this.scene) {
+    const firsts = new Map<string, T.Object3D>();
+    const textures = new Set<T.Texture>();
+    root.traverse(object => {
+      const material = (object as T.Mesh).material as T.Material | T.Material[] | undefined;
+      if (!material || !(object instanceof T.Mesh || object instanceof T.Points || object instanceof T.Line || object instanceof T.Sprite)) return;
+      for (const one of Array.isArray(material) ? material : [material]) {
+        const kind = `${one.uuid}:${(object as T.InstancedMesh).isInstancedMesh ? 'i' : ''}${(object as T.SkinnedMesh).isSkinnedMesh ? 's' : ''}${object.type}`;
+        if (!firsts.has(kind)) firsts.set(kind, object);
+        for (const value of Object.values(one)) if (value instanceof T.Texture && !(value as T.Texture & { isRenderTargetTexture?: boolean }).isRenderTargetTexture) textures.add(value);
+      }
+    });
+    let since = performance.now();
+    const slice = async () => {
+      if (performance.now() - since < BOOT_SLICE_MS) return;
+      await sliceGap();
+      since = performance.now();
+    };
+    // Where the browser links in parallel, it does so without blocking the page.
+    if (this.renderer.extensions.has('KHR_parallel_shader_compile')) await this.renderer.compileAsync(root, this.camera, this.scene).catch(() => undefined);
+    else for (const object of firsts.values()) {
+      if (this.disposed || this.renderer.getContext().isContextLost()) return;
+      // Its parents' matrices are already up to date (stage); an object alone keeps them.
+      const materials = this.renderer.compile(object, this.camera, this.scene);
+      for (const material of materials) (this.renderer.properties.get(material) as { currentProgram?: { getUniforms(): unknown } }).currentProgram?.getUniforms();
+      await slice();
+    }
+    for (const texture of textures) {
+      if (this.disposed || this.renderer.getContext().isContextLost()) return;
+      if (texture.image) this.renderer.initTexture(texture);
+      await slice();
+    }
+    if (root === this.scene) await this.warmDraws([...firsts.values()], slice);
+  }
+
+  /**
+   * Some graphics stacks (software rendering, some drivers) finish a program only at its first
+   * draw: each kind of object is drawn once alone, on one pixel of the view, with the room's lights (same
+   * programs as the real frame), before the first frame. The pixel read waits for the draw.
+   */
+  private async warmDraws(objects: T.Object3D[], slice: () => Promise<void>) {
+    const gl = this.renderer.getContext();
+    const pixel = new Uint8Array(4);
+    const drawn: T.Object3D[] = [];
+    this.scene.traverse(object => { if ((object as T.Mesh).isMesh || (object as T.Points).isPoints || (object as T.Line).isLine || (object as T.Sprite).isSprite) drawn.push(object); });
+    const saved = drawn.map(object => [object.visible, object.frustumCulled] as const);
+    const shadows = this.renderer.shadowMap.needsUpdate;
+    const restore = () => drawn.forEach((object, index) => { const [visible, culled] = saved[index]!; object.visible = visible; object.frustumCulled = culled; });
+    try {
+      for (const object of objects) {
+        if (this.disposed || gl.isContextLost()) return;
+        const index = drawn.indexOf(object);
+        if (index < 0 || !saved[index]![0]) continue;
+        for (const other of drawn) other.visible = false;
+        object.visible = true;
+        object.frustumCulled = false;
+        this.renderer.shadowMap.needsUpdate = false;
+        // In the view's own image (its formats), one pixel only: hidden under the boot.
+        this.renderer.setScissor(0, 0, 1, 1);
+        this.renderer.setScissorTest(true);
+        this.renderer.render(this.scene, this.camera);
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+        this.renderer.setScissorTest(false);
+        restore();
+        await slice();
+      }
+    } finally {
+      restore();
+      this.renderer.setScissorTest(false);
+      this.renderer.shadowMap.needsUpdate = shadows;
+    }
   }
 
   /** The scene and camera as the next frame shows them (no GPU work). */
@@ -2279,6 +2384,16 @@ export class View {
       .then(({ loadBetaRobot, BETA_ROBOT_FILE }) => loadBetaRobot(`${import.meta.env.BASE_URL}${BETA_ROBOT_FILE}`))
       .then(robot => {
         if (!robot) throw new Error('R-01 bêta introuvable');
+        if (this.disposed) {
+          robot.dispose();
+          return;
+        }
+        // Behind a Neural Boot, its programs linked in slices before it is drawn (not in one freeze).
+        if (bootPacing() && !this.editable) return this.compileInSlices(robot.group).then(() => robot);
+        return robot;
+      })
+      .then(robot => {
+        if (!robot) return;
         if (this.disposed) {
           robot.dispose();
           return;
