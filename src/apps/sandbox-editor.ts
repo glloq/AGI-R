@@ -1951,6 +1951,14 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     },
     /** A room rebuilt by the floor plan: may move its walls, floors and ceilings (one undo step). */
     commitPlan(candidate: unknown, id?: string) { return commit(candidate, id ?? selected, true); },
+    /** Draws these pieces at `share` (0..1) of their action, the document unchanged; 0 puts them back (AC-3b). */
+    trial(ids: readonly string[], share: number) {
+      for (const id of ids) {
+        if (share > 0) trials.add(id);
+        else trials.delete(id);
+        host.session().edit.trial(id, share > 0 ? share : undefined);
+      }
+    },
     select(id: string | undefined) { select(id); },
     /** From the catalogue (lot C3): draws a marking, cable or pipe of this model, point by point. */
     drawRoute(asset: 'marking' | 'cable' | 'pipe' | 'barrier' | 'glow', presetId: string) { drawRoute(asset, presetId); },

@@ -1324,11 +1324,19 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     }, { captions: true });
     picker.set({ kind: door.kind, look: door.look, motion: door.motion, flip: door.flip }, nowhere);
     picker.element.dataset.inspectorDoorPicker = '';
+    // AC-3b (docs/93): the door drawn part-way open in the view, both leaves, the document unchanged.
+    const leaves = room.entities.filter(item => item.id === `plan-door-${door.id}` || item.id === `plan-leaf-${door.id}`).map(item => item.id);
+    const trial = el('input', { type: 'range', min: '0', max: '1', step: '0.05', value: '0' });
+    trial.dataset.doorTrial = '';
+    trial.setAttribute('aria-label', 'Essayer l’ouverture');
+    trial.oninput = () => editor.trial(leaves, Number(trial.value));
+    const tryRow = leaves.length && !nowhere && (door.kind === 'door' || door.kind === 'sliding')
+      ? el('label', { className: 'assembly-slider assembly-trial' }, 'Essayer l’ouverture', trial) : undefined;
     return el('section', {}, el('h3', {}, 'Portes et ouvertures'),
       el('p', { className: 'hint' }, nowhere
         ? 'Aucune pièce derrière : la porte reste fermée (porte, porte murée, chatière, grille). Ajoutez une pièce derrière dans « Plan » pour l’ouvrir.'
         : 'Une pièce derrière : passage, arche, passage bas ou porte qui s’ouvre, dans l’aspect choisi.'),
-      picker.element);
+      picker.element, ...(tryRow ? [tryRow] : []));
   }
 
   function doorSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'door' }>) {

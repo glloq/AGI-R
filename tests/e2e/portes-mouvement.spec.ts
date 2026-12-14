@@ -29,6 +29,13 @@ test('porte du plan : aspect bois, mouvement battant puis double, déplacée le 
   if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/porte-mouvement.png` });
   await page.locator('[data-inspector-door-picker] [data-door-motion="swing2"]').click();
   await expect.poll(() => entityCount(page, 'plan-leaf-porte-reunion')).toBe(1);
+  // AC-3b: « Essayer l'ouverture » draws both leaves part-way open, the document unchanged.
+  const canvas = page.locator('canvas[data-robot-model]');
+  const trial = page.locator('[data-inspector-door-picker] ~ label [data-door-trial]');
+  await trial.fill('0.5');
+  await expect(canvas).toHaveAttribute('data-edit-trial', 'plan-door-porte-reunion:0.50,plan-leaf-porte-reunion:0.50');
+  await trial.fill('0');
+  await expect(canvas).toHaveAttribute('data-edit-trial', '');
   // Moved in the view by its X field: the door runs along its wall (z stays), the plan follows.
   await selectEntity(page, 'plan-door-porte-reunion');
   const panel = page.locator('[data-sandbox-editor]');

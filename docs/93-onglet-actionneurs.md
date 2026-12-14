@@ -1,6 +1,7 @@
 # L'onglet « Actionneurs » et les portes (lots AC)
 
-Date : 2026-12-13. Statut : AC-1 à AC-4 livrés (docs/status/2026-12-13-ac-1.md, docs/status/2026-12-13-ac-3-ac-4.md).
+Date : 2026-12-13. Statut : AC-1 à AC-4 et AC-3b livrés (docs/status/2026-12-13-ac-1.md, docs/status/2026-12-13-ac-3-ac-4.md,
+docs/status/2026-12-14-ac-3b.md). Reste : AC-5 à AC-12 (§ 5 : où reprendre).
 
 Demande de greg (2026-12-13, 19 h 13) : la famille « Énigmes » des Outils ne lui plaît pas. Ce
 sont surtout des **actionneurs** spécifiques déjà câblés (code, boutons dans l'ordre, caisse à
@@ -125,3 +126,29 @@ montée de schéma (règle MD-4).
 - Le glisser-déposer des Outils et les vignettes (fil plateformes).
 - Le plan 2D de Construire (PV-3, fil plan 2D central) : il applique la même règle que la vue
   3D (`slideSelection`) ; AC-2 libère donc aussi les portes dans le plan de Construire.
+
+## 5. Où reprendre (pour la suite, 2026-12-14)
+
+Fait et sur main :
+- **AC-1/AC-2** (PR 203) : `motion`/`flip` des portes du plan (`src/content/room.ts`, table aspect → mouvements
+  dans `src/content/floor-plan-data.ts`, vantaux dans `doorLeaves` de `src/content/floor-plan.ts`, 2e vantail
+  `plan-leaf-<id>`) ; glisser une porte dans la 3D = `planWithMovedDoors` (appelé dans `commit()` de
+  `src/apps/sandbox-editor.ts`) ; sélecteur `src/apps/plan/door-picker.ts`.
+- **AC-3/AC-4** (PR 208) : outil `src/apps/door-tool.ts` (branché dans `src/apps/route-tool.ts`, `TOOL_GROUPS` dans
+  l'ordre de greg) ; famille `actuator` dans `src/content/equipment.ts`.
+- **AC-3b** : curseur « Essayer l'ouverture » dans la section « Portes et ouvertures » de l'inspecteur
+  (`planDoorSection`, `src/apps/object-panel.ts`) → `editor.trial(ids, part)` (`src/apps/sandbox-editor.ts`) →
+  `View.setTrial` (déjà utilisé par les assemblages, OU-3b). Les deux vantaux bougent ensemble.
+
+À faire, dans l'ordre conseillé :
+- **AC-6 battante à ressort** (moteur) : ajouter un mouvement `push` (optionnel, aspects bois/bureau/vitrée/
+  panneau) ; dans `src/runtime/world.ts`, quand R-01 avance contre un vantail battant fermé, l'ouvrir du côté
+  opposé au robot (inverser `swing.toward` selon le côté), le garder ouvert tant que le robot est dans la zone
+  du battant, puis le refermer (même durée que `seconds`). S'inspirer de `pushPivot` (caisses) pour le contact.
+  Option « verrouillée » = entrée booléenne déjà présente sur les portes.
+- **AC-5 accès robot** : passages bas et bouts de conduit (ouvert, grille, trappe coulissante colorée).
+- **AC-8** formes de boutons, **AC-10** ouvrants à gonds (réutiliser `swing`), **AC-9** objets ronds,
+  **AC-7** portes spéciales, **AC-11** variables, **AC-12** mains (spec de greg, réponse 749).
+- Poids du jeu : ~459 ko pour une cible de 450 (greg) : réutiliser le code des portes (`swing`, `doorLeaves`)
+  plutôt que d'en ajouter ; le code du Lab reste dans `src/apps`.
+- Vignettes des Affiches : mises de côté (greg, 2026-12-14).
