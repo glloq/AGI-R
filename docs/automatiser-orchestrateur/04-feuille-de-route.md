@@ -1,0 +1,39 @@
+# 04 — Feuille de route et portes de validation
+Révision 0.1. Tous les lots sont PROPOSÉS, sauf le cadrage documentaire initial terminé. Les changements de code sont conditionnés par les gates. Un lot peut être découpé en étude / prototype / intégration / vérification. Pas de fusion automatique.
+
+| Lot | Objet | Dépendances | Livrable et gate de sortie |
+|---|---|---|---|
+| O00 | Audit réel du dépôt | cadrage | Cartographie du code, ADR, schéma, runtime, registre de ports, tests, scènes, branches concurrentes. Inventaire CAP avec preuves et état. Baseline reproductible, limites signalées. |
+| O01 | Contrat d'orchestration | O00 | Typage, états vs événements, commande vs consigne, propriétaires, portées, cycle de vie, politique conflits. Choix argumentés et compatibilité des données existantes. |
+| O02 | Étude ergonomique globale | O00/O01 | Comparer réaction-first, graphe-first, hybride ; parcours UX-01 à 15, métriques avant/après, captures et maquette HTML autonome. Validation auteur avant changement majeur. |
+| O03 | Socle visuel et navigation | O02 | 3 panneaux natifs, Outils/Auteur/Système/Arbre, feuilles, historique, zoom, recherche, raccourcis, favoris. Tests clavier et petites résolutions. |
+| O04 | Objets, ports, ateliers | O01/O03 | Adaptateur du registre réel, inspecteur, filtrage, localisation, modes natif/conditionnel/commandé si supportés, conflit explicite. Scénarios porte et convoyeur. |
+| O05 | Écriture des logiques | O03/O04 | Fiches réaction et liens d'état conservés, câblage compatible, typage, multi-sélection, port labels, copier/coller, validation transactionnelle. Équivalence démontrée. |
+| O06 | Robot, joueur et capacités | O04/O05 | Port catalogue réel, séparation installé/débloqué/autorisé/disponible, contrôles et restitution ; scénario capsule et zoom. |
+| O07 | Vue, HUD, caméra et ZIA | O06 | Réutilisation des ressources natives, messages, priorités et annulation, aperçu léger, scénario connexion/intro/réaction conditionnelle. |
+| O08 | Modules, variables et signaux | O05/O01 | Cadres, sous-nœuds à ports, fonctions et instances si retenues, portée, remappage et dépendances inter-pièces ; pas de fuites d'état. |
+| O09 | Niveau et map 2D | O08 | Vue globale, filtrage pièce, feuilles fermées, objets et signaux, diagnostics localisables ; réutilisation de la map du Lab. |
+| O10 | Cycles et temporalité | O05/O07/O08 | Séquenceur étudié avec modèles natifs, parallèle/attente, machines, animation/caméra, annulation et garde-fou. Pas de moteur concurrent. |
+| O11 | Énigmes et progression | O06/O07/O10 | Tests formes, optique, codes, temps, méthodes alternatives, objectifs, sauvegarde et reprise ; intégration des interfaces de niveau. |
+| O12 | Simulation et diagnostic | O04–O11 | Banc universel, test bloc/feuille/pièce/niveau, horloge déterministe, forçage, journal, chronogramme, scenarios enregistrés, provenance et blocages. |
+| O13 | Optimisation et export | transversal, clôture après O12 | Mesures du coût éditeur/runtime, export dépouillé, vérification migration, non-régression et budget. Ne compiler que si bénéfice démontré. |
+| O14 | Qualification finale | tous | Scènes de référence, tests auteurs, revue UI/UX, comparaison de mesures et compatibilité, mise à jour des docs officielles/ADR, PR de synthèse si demandée. |
+
+## Boucle obligatoire par lot
+A. Lire cible UI/UX et journal ; récupérer état réel de branche, vérifier les sources.
+B. Rédiger mini-audit : faits, lacunes, options, impacts et dépendances, risques, choix provisoire. Ne pas traiter une proposition comme existante.
+C. Réviser 01/02/03 et 05 selon l'étude ; reporter la différence avant/après.
+D. Produire maquette légère testable quand la décision est visuelle ; conserver une démonstration reproductible, captures, tâches. Validation utilisateur pour changements structurants.
+E. Implémenter seulement le périmètre validé ; réutiliser types, moteurs, composants et historique natifs. Migrations additives ou explicites, pas de réécriture opportuniste.
+F. Tester cas nominal, échec, undo/redo, sauvegarde/recharge, changement d'atelier, annulation, export, ressources, compatibilité. Tests ciblés + suite pertinente. Inscrire commandes et résultats réels.
+G. Mettre à jour 02-ui-cible et 03-ux-cible dans tous les cas (révision et raisons), mettre à jour le journal, indiquer statut et reste à faire. Commits petits et lisibles, sur la branche d'étude.
+
+## Gates
+G0 : preuves du code et baseline identifiées ; documentation existante conciliée.
+G1 : contrat sémantique et périmètre approuvés, pas de duplication runtime.
+G2 : maquette UI/UX et parcours validés par auteur (ou explicitement en attente).
+G3 : intégration testée, ancien comportement conservé, conflits et migrations gérés.
+G4 : scénarios et preuves de performances comparables ; matériel absent = NON QUALIFIÉ.
+G5 : documentation cible finale cohérente, toutes lacunes bloquantes résolues, revue de branche. Pas de merge sans décision.
+
+Les gates sont cumulatifs et ne sont pas un calendrier. O00 est la prochaine action. L'ordre peut être révisé avec justification. Une validation de maquette ne vaut pas validation du moteur.
