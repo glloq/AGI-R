@@ -221,6 +221,23 @@ export class Mesher {
     this.prims.push({ start, end: this.triangles, solid: true });
   }
 
+  /**
+   * Triangles as wound by an imported model (counter-clockwise seen from outside), 9 numbers per
+   * triangle, each point mapped by `place`. For meshes that are not convex (arcade cabinet).
+   */
+  facets(points: ArrayLike<number>, place: (x: number, y: number, z: number) => Vec3, color: RGB) {
+    const start = this.triangles;
+    for (let i = 0; i + 8 < points.length; i += 9) {
+      const a = place(points[i]!, points[i + 1]!, points[i + 2]!);
+      const b = place(points[i + 3]!, points[i + 4]!, points[i + 5]!);
+      const c = place(points[i + 6]!, points[i + 7]!, points[i + 8]!);
+      const n = cross(sub(b, a), sub(c, a));
+      const centre: Vec3 = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3];
+      this.triangle(a, b, c, color, sub(centre, n));
+    }
+    this.prims.push({ start, end: this.triangles, solid: false });
+  }
+
   /** One flat quad (corners in order around it), facing along `outward`. */
   quad(a: Vec3, b: Vec3, c: Vec3, d: Vec3, color: RGB, outward: Vec3) {
     const centre: Vec3 = [(a[0] + b[0] + c[0] + d[0]) / 4, (a[1] + b[1] + c[1] + d[1]) / 4, (a[2] + b[2] + c[2] + d[2]) / 4];

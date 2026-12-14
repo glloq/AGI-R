@@ -1,5 +1,6 @@
 import type { Entity } from './room';
 import { isZiaScreenModel, ziaScreenRect } from './zia-screens';
+import { ARCADE_SCREEN_FACE } from './arcade-cabinet-model';
 
 type Vec3 = readonly [number, number, number];
 
@@ -31,15 +32,20 @@ export function terminalScreenLayout([w, h, d]: Vec3) {
 }
 
 /**
- * MJ-12 (docs/86 § 11): the arcade cabinet's screen, set in the upper body and leaning back a
- * little above the control panel. Shared by the kit builder and the robot's approach.
+ * MJ-12 (docs/86 § 11): the arcade cabinet's screen, on the screen face of greg's model
+ * (ARCADE_SCREEN_FACE, leaning back above the control panel). Shared by the kit builder and the
+ * robot's approach. `center` + `axes[2]` × `half[2]` lies on the face.
  */
 export function arcadeScreenLayout([w, h, d]: Vec3) {
-  const tilt = 0.22;
   type Mutable = [number, number, number];
+  const { bottom, top } = ARCADE_SCREEN_FACE;
+  const rise = (top[0] - bottom[0]) * h;
+  const back = (bottom[1] - top[1]) * d;
+  const tilt = Math.atan2(back, rise);
   const axes: [Mutable, Mutable, Mutable] = [[1, 0, 0], [0, Math.cos(tilt), -Math.sin(tilt)], [0, Math.sin(tilt), Math.cos(tilt)]];
-  const half: Mutable = [0.36 * w, 0.13 * h, 0.03 * d];
-  const center: Mutable = [0, -h / 2 + 0.72 * h, 0.12 * d];
+  const half: Mutable = [0.42 * w, 0.42 * Math.hypot(rise, back), 0.03 * Math.min(d, h)];
+  const face: Vec3 = [0, (bottom[0] + top[0]) / 2 * h, (bottom[1] + top[1]) / 2 * d];
+  const center: Mutable = [0, face[1] - axes[2][1] * half[2], face[2] - axes[2][2] * half[2]];
   return { tilt, axes, half, center, glass: { width: 2 * 0.9 * half[0], height: 2 * 0.86 * half[1] } };
 }
 
