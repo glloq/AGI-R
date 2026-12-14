@@ -136,9 +136,10 @@ describe('fenêtre et catalogue des mini-jeux (MJ-1)', () => {
     expect(EQUIPMENT.minigame.models.map(model => model.value)).toEqual(['prefab:arcade-cabinet']);
     const cabinet = prefabs['arcade-cabinet']!.entities[0]!;
     expect(cabinet).toMatchObject({ model: 'arcade-cabinet', color: CABINET_COLORS.paddle, mechanism: { type: 'terminal', grid: { game: 'paddle' } } });
-    // The robot looks at the cabinet's own screen, in its upper body, facing +Z.
+    // The robot looks at the cabinet's own screen, above the control panel (greg's model), facing +Z.
     const face = screenFace(cabinet);
-    expect(face.center[1]).toBeGreaterThan(cabinet.position[1]);
+    expect(face.center[1]).toBeGreaterThan(cabinet.position[1] - 0.2 * cabinet.size[1]);
+    expect(face.center[1] - face.height / 2).toBeGreaterThan(cabinet.position[1] - 0.3 * cabinet.size[1]);
     expect(face.normal[2]).toBeGreaterThan(0.9);
     expect(sizeWords('pipes', 4)).toBe('4 × 4');
     expect(sizeWords('paddle', 6)).toBe('Expert');
