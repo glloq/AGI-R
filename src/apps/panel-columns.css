@@ -1,0 +1,43 @@
+/* The Lab's three parts in an atelier (panel-columns.ts, q. 800): three separate cards, splitters
+   between them, fold buttons on the centre's edges — as in Construire and Animer. */
+.panel-columns { --cols-left: 250px; --cols-right: 320px; display: grid !important; grid-template-columns: var(--cols-left) 6px minmax(0, 1fr) 6px var(--cols-right) !important; gap: 0 !important; min-height: 0; }
+.panel-columns[data-cols-hide-left] { grid-template-columns: 0 0 minmax(0, 1fr) 6px var(--cols-right) !important; }
+.panel-columns[data-cols-hide-right] { grid-template-columns: var(--cols-left) 6px minmax(0, 1fr) 0 0 !important; }
+.panel-columns[data-cols-hide-left][data-cols-hide-right] { grid-template-columns: 0 0 minmax(0, 1fr) 0 0 !important; }
+.panel-columns[data-cols-hide-left] > [data-cols-side="left"], .panel-columns[data-cols-hide-left] > [data-cols-splitter="left"],
+.panel-columns[data-cols-hide-right] > [data-cols-side="right"], .panel-columns[data-cols-hide-right] > [data-cols-splitter="right"] { display: none !important; }
+.panel-columns > .panel-columns-side { min-width: 0; min-height: 0; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+.panel-columns > .panel-columns-center { position: relative; min-width: 0; min-height: 0; }
+.panel-columns > .panel-columns-splitter { min-height: 0; }
+/* The fold buttons stay above the atelier's own view and its overlays. */
+.panel-columns-center > .panel-columns-edge { z-index: 12; }
+
+/* Fold buttons (panel-columns.ts bindPanelToggle, q. 800). Open: an orange tab stuck to its panel,
+   the arrow pointing at the panel (it closes it). Folded: a dark handle with a lit border and grip
+   lines, the arrow pointing into the work (it pulls the panel out). Slid: it follows the pointer. */
+.studio-edge { position: absolute; z-index: 4; top: 50%; display: grid; grid-auto-flow: column; place-items: center; gap: 1px; width: 22px; height: 64px; padding: 0; transform: translate(var(--edge-slide, 0), -50%); color: var(--muted); background: #22343e; border: 1px solid #49616d; cursor: grab; touch-action: none; transition: background .12s, color .12s; }
+.studio-edge-left { left: -4px; border-radius: 0 8px 8px 0; }
+.studio-edge-right { right: -4px; border-radius: 8px 0 0 8px; }
+.studio-edge[data-sliding] { cursor: grabbing; transition: none; box-shadow: 0 0 0 2px var(--accent); }
+.studio-edge .edge-arrow { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; transition: transform .12s; }
+.studio-edge .edge-grip { width: 3px; height: 22px; border-left: 1px solid currentColor; border-right: 1px solid currentColor; opacity: .55; }
+/* Open: tab of the panel; the arrow points at it. */
+.studio-edge[data-open="true"] { color: #132129; background: #d7a464; border-color: #d7a464; }
+.studio-edge[data-open="true"] .edge-grip { display: none; }
+.studio-edge-right[data-open="true"] .edge-arrow { transform: scaleX(-1); }
+/* Folded: a wider handle with grip lines; the arrow points into the work. */
+.studio-edge[data-open="false"] { width: 26px; color: #d7a464; background: #15232c; border-color: #d7a464; border-style: dashed; }
+.studio-edge-left[data-open="false"] .edge-arrow { transform: scaleX(-1); }
+.studio-edge-left[data-open="false"] { grid-auto-flow: column; }
+.studio-edge-right[data-open="false"] .edge-grip { order: 2; }
+.studio-edge:hover { filter: brightness(1.12); }
+.studio-edge:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Fixed places: a folded side leaves its column empty instead of shifting the others. */
+.panel-columns > [data-cols-side="left"] { grid-column: 1; grid-row: 1; }
+.panel-columns > [data-cols-splitter="left"] { grid-column: 2; grid-row: 1; }
+.panel-columns > .panel-columns-center { grid-column: 3; grid-row: 1; }
+.panel-columns > [data-cols-splitter="right"] { grid-column: 4; grid-row: 1; }
+.panel-columns > [data-cols-side="right"] { grid-column: 5; grid-row: 1; }
+/* In an atelier's centre (which clips what overflows), the buttons stand inside its edges. */
+.panel-columns-center > .studio-edge-left { left: 0; }
+.panel-columns-center > .studio-edge-right { right: 0; }

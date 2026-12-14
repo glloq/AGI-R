@@ -29,6 +29,7 @@ import { renderReplies } from './replies';
 import { renderExchange, renderExchangeList, renderTemplates } from './exchanges';
 import { renderKeywords } from './keywords';
 import { renderMoods } from './moods';
+import { threeColumns } from '../panel-columns';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
 type Session = ReturnType<typeof startSession>;
@@ -262,7 +263,12 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     commit: candidate => commitRoom(candidate),
     report: text => report(text),
   });
-  const columns = h('div', { className: 'term-columns' }, h('div', { className: 'term-left' }, h('h4', { className: 'zia-group', textContent: 'ZIA' }), ziaNav, library, h('h4', { className: 'zia-group', textContent: 'Terminal du niveau' }), filter, nav, more, places.element), h('div', { className: 'term-main' }, panel), inspector);
+  const columns = h('div', { className: 'term-columns' });
+  // The Lab's three parts, the same controls as Construire and Animer (q. 800): widths and folds remembered.
+  threeColumns(columns,
+    h('div', { className: 'term-left' }, h('h4', { className: 'zia-group', textContent: 'ZIA' }), ziaNav, library, h('h4', { className: 'zia-group', textContent: 'Terminal du niveau' }), filter, nav, more, places.element),
+    h('div', { className: 'term-main' }, panel), inspector,
+    { key: 'zia', left: { label: 'Échanges et outils de ZIA', min: 190, max: 420 }, right: { label: 'Réglages et aperçu', min: 280, max: 560 } });
 
   dock.replaceChildren(
     h('div', { className: 'term-head' },
