@@ -62,7 +62,9 @@ const PARTS = {
   chassis_battery: ['CHASSIS', 'chassis_battery'],
   track_l: ['PIVOT_track_L', 'track_L_belt'],
   thigh_l: ['PIVOT_hip_L', 'leg_L_thigh'],
-  knees_slider_l: ['SLIDE_knee_L', 'leg_L_shin'],
+  // Tibia télescopique (greg, 2026-12-14) : la tige sort du pied, le fourreau (le cube gris du pied)
+  // monte avec le genou.
+  knees_slider_l: ['PIVOT_track_L', 'leg_L_shin_rod'],
   foot_l: ['PIVOT_track_L', 'leg_L_foot'],
   pivot_cylinder_head: ['PIVOT_neck_lift', 'neck_cylinder'],
   piston_head_pivot: ['SLIDE_neck', 'neck_piston'],
@@ -80,6 +82,11 @@ const PARTS = {
   finger_b1_l: ['PIVOT_finger_L_B1', 'finger_L_B1'],
   finger_b2_l: ['PIVOT_finger_L_B2', 'finger_L_B2'],
   track_grouser: ['PIVOT_track_L', 'track_grouser'],
+};
+
+/** Pièces de l'export dont un matériau appartient à une autre charnière : { pièce: { matériau: [charnière, pièce] } }. */
+const SPLIT = {
+  foot_l: { 'Material.001': ['SLIDE_knee_L', 'leg_L_shin_sleeve'] },
 };
 
 const simple = name => name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_');
@@ -201,19 +208,23 @@ for (const piece of pieces) {
   if (!piece.mesh) continue;
   const [pivotName, partName] = PARTS[leftOf(piece.name)];
   const side = /_r$/.test(piece.name) ? 'R' : 'L';
-  const pivot = pivots.get(pivotName.replace('_L', `_${side}`));
-  const part = partName.replace('_L', `_${side}`);
+  const piecePivot = pivots.get(pivotName.replace('_L', `_${side}`));
+  const piecePart = partName.replace('_L', `_${side}`);
   const matrix = multiply(NORMALIZE, piece.world);
   const normals = normalMatrix(matrix);
   const flip = det3(matrix) < 0;
   // Le crampon unique est répété par le moteur : il est centré sur lui-même et à plat.
-  const grouser = part === 'track_grouser';
+  const grouser = piecePart === 'track_grouser';
   const norms = [0, 4, 8].map(k => Math.hypot(piece.world[k], piece.world[k + 1], piece.world[k + 2]));
   // Sans sa rotation : à plat, la crête en travers de la chenille (le moteur l'oriente sur la courroie).
   const pieceMatrix = grouser ? multiply(NORMALIZE, [norms[0], 0, 0, 0, 0, norms[1], 0, 0, 0, 0, norms[2], 0, 0, 0, 0, 1]) : matrix;
   for (const primitive of piece.mesh.primitives) {
     const material = gltf.materials?.[primitive.material]?.name ?? 'Material.002';
     const look = MATERIALS[material] ?? MATERIALS['Material.002'];
+    // Une pièce de l'export qui réunit deux pièces du robot : ce matériau va à une autre charnière.
+    const split = SPLIT[leftOf(piece.name)]?.[material];
+    const pivot = split ? pivots.get(split[0].replace('_L', `_${side}`)) : piecePivot;
+    const part = split ? split[1].replace('_L', `_${side}`) : piecePart;
     const key = `${grouser ? part : 'body'}|${look.glow && !grouser ? 'glow' : 'body'}`;
     const target = pivot.parts.get(key) ?? { name: grouser ? part : look.glow ? `${pivot.name}_glow` : pivot.name, glow: Boolean(look.glow) && !grouser, positions: [], normals: [], colors: [], indices: [], parts: new Set() };
     pivot.parts.set(key, target);
