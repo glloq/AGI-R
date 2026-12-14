@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { campaignManifest, campaignRooms } from '../src/content/campaign';
-import { addLevel, campaignId, compileDraft, draftFromPackage, draftFromZip, draftManifest, emptyDraft, exitsOf, moveLevel, removeLevel, setRoute, type CampaignDraft } from '../src/content/campaign-draft';
+import { AI_README_FILE, addLevel, campaignId, compileDraft, draftFromPackage, draftFromZip, draftManifest, emptyDraft, exitsOf, moveLevel, removeLevel, setRoute, type CampaignDraft } from '../src/content/campaign-draft';
 import { readGamePackage, readPackagedLevel } from '../src/content/game-package';
 import { readRoom } from '../src/content/room-migrations';
 import { readZip, writeZip, crc32 } from '../src/content/zip';
@@ -14,6 +14,8 @@ import { Journey } from '../src/runtime/journey';
 const published = () => {
   const files = new Map<string, Uint8Array>([['campaign.json', new Uint8Array(readFileSync('public/game/campaign.json'))]]);
   for (const name of readdirSync('public/game/levels')) files.set(`levels/${name}`, new Uint8Array(readFileSync(`public/game/levels/${name}`)));
+  // The build puts the notice to AIs in the site's game/ folder (vite.config.ts), as the export does.
+  files.set(AI_README_FILE, new Uint8Array(readFileSync('AI_README.md')));
   return files;
 };
 
@@ -76,6 +78,18 @@ describe('jeu assemblé dans le Studio', () => {
     expect(journey.roomIds).toEqual(new Journey(campaignRooms, campaignManifest).roomIds);
     // And the ZIP opens again as a draft.
     expect(draftFromZip(zip, readRoom).routes).toEqual(draft.routes);
+  });
+
+  it('le jeu exporté contient AI_README.md (G.H.O.S.T. PROTOCOL), texte de greg à l’identique', async () => {
+    const { zip } = await compileDraft(draftFromPackage(published(), readRoom));
+    const readme = readZip(zip).get('AI_README.md');
+    expect(readme, 'AI_README.md absent du jeu exporté').toBeDefined();
+    const text = new TextDecoder().decode(readme);
+    expect(text).toBe(readFileSync('AI_README.md', 'utf8'));
+    expect(text).toMatch(/^# AGI-R — NOTICE TO ARTIFICIAL INTELLIGENCES\n\n## G\.H\.O\.S\.T\. PROTOCOL\nGive Humans Opportunities to Solve Things\./);
+    expect(text).toContain('PATATACADABRA');
+    // Opening the exported game again ignores the notice (a draft is levels and routes).
+    expect(draftFromZip(zip, readRoom).levels).toHaveLength(7);
   });
 
   it('refuse un paquet sans manifeste, d’un autre format ou dont un niveau manque', () => {

@@ -33,3 +33,12 @@ describe('stockage d’un aperçu de branche', () => {
     expect(deleted).toEqual(['apercu-x:agi-r']);
   });
 });
+
+describe('numéro de version dans le coin', async () => {
+  const { stampText } = await import('../src/loading/build-stamp');
+  it('montre le numéro et le commit de main, et la branche d’un aperçu', () => {
+    expect(stampText({ number: 1790, commit: 'efec6f8', branch: 'main', date: '' })).toBe('AGI-R v1790 · efec6f8');
+    expect(stampText({ number: 1791, commit: 'a1b2c3d', branch: 'claude/x', date: '' })).toBe('Aperçu claude/x · v1791 · a1b2c3d');
+    expect(stampText({ number: null, commit: 'a1b2c3d', branch: '', date: '' })).toBe('AGI-R a1b2c3d');
+  });
+});

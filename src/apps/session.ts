@@ -6,7 +6,7 @@ import { adaptiveResolutionAllowed } from '../content/engine-settings';
 import { floorFor, ResolutionGovernor } from '../core/resolution-governor';
 import { PHOTO_LIMITS } from '../runtime/optics/photo-path';
 import { economyLoading, LoadingGovernor } from '../core/loading';
-import { loadingMode, reportBoot } from '../loading/browser';
+import { BOOT_BREATH_MS, bootPacing, loadingMode, reportBoot } from '../loading/browser';
 import { firstPhotoSurface, photoFrame, robotSight } from '../runtime/photo-sight';
 import { jumpPower } from '../runtime/terrain';
 import { floorLines, hasFloorLines, loadFloorLines } from '../rendering/floor-lines-loader';
@@ -303,6 +303,11 @@ export function startSession(
    * compiled without drawing (`compile`, `compiling`), then drawn (`draw`, docs/32 § 6, C1 and C3).
    */
   let firstFrame: 'paint' | 'compile' | 'compiling' | 'draw' = 'paint';
+  /**
+   * Behind a Neural Boot asking for it: no heavy step of the first frame (compiling, the first
+   * draw) before this instant, so the mini-world moves between them (src/loading/browser.ts).
+   */
+  let paceUntil = 0;
   let selectedLoadingMode = loadingMode();
   let governor: LoadingGovernor | undefined;
   let constrainedLoading = false;
@@ -600,6 +605,8 @@ export function startSession(
       showEndTable(host, {
         title: world.room.title, shown, values: world.stats.state.values,
         history: playerHistory?.history(), previous: playerHistory?.previousRecords(), rooms: world.room.floorPlan?.rooms.length,
+        roomTimes: Object.entries(world.stats.state.roomTimes ?? {}).filter(([, seconds]) => seconds >= 0.5).sort((a, b) => b[1] - a[1])
+          .map(([id, seconds]) => [world.room.floorPlan?.rooms.find(room => room.id === id)?.label ?? id, seconds] as const),
       }, () => {
         ending = false;
         paused = false;
@@ -1351,15 +1358,30 @@ export function startSession(
     // compilation blocks the page: shown and hidden inside one frozen task, it never appeared
     // (docs/32 § 6, C1).
     // Then its shader programs are compiled without drawing (C3), the frames going on meanwhile.
+    if (firstPlayableMs === undefined && firstFrame !== 'compiling' && bootPacing() && performance.now() < paceUntil) {
+      run();
+      return;
+    }
     if (firstFrame !== 'draw') {
-      if (firstFrame === 'paint') firstFrame = 'compile';
-      else if (firstFrame === 'compile') {
+      if (firstFrame === 'paint') {
+        firstFrame = 'compile';
+        // The room was just built (a freeze): a breath before its shaders compile.
+        paceUntil = performance.now() + BOOT_BREATH_MS;
+      } else if (firstFrame === 'compile' && bootPacing() && view.buildPendingEnvironment()) {
+        // Its reflections filtered by the graphics process (a freeze): another breath, then the shaders.
+        paceUntil = performance.now() + BOOT_BREATH_MS;
+      } else if (firstFrame === 'compile') {
         firstFrame = 'compiling';
         reportBoot(host, { state: 'loading', text: 'Préparation des shaders…' });
         const fov = firstPerson ? viewZoom : binoculars ? zoom : 60;
         void view.precompile(world, seen(orbit), fov, scale, clock.ticks, world.body.lamp, look())
           .catch(() => undefined)
-          .then(() => { if (!signal.aborted) firstFrame = 'draw'; });
+          .then(() => {
+            if (signal.aborted) return;
+            firstFrame = 'draw';
+            // Compiled (often a freeze of its own): a breath before the first draw.
+            paceUntil = performance.now() + BOOT_BREATH_MS;
+          });
       }
       run();
       return;
@@ -1852,7 +1874,8 @@ export function startSession(
     // Maj held when the right button goes down: for the whole drag the slide takes the other mode
     // of the « Caméra au sol / libre » button (greg, 2026-12-12): with the ground camera the view
     // moves in height too, with the free camera the height stays locked. Maj + left: usual slide.
-    const swap = pan && event.button === 2 && event.shiftKey;
+    // Ctrl does the same (greg, q. 760): Firefox forces its own menu when Maj is held at the release.
+    const swap = pan && event.button === 2 && (event.shiftKey || event.ctrlKey);
     drag = { x: event.clientX, y: event.clientY, pan, swap, middle, startX: event.clientX, startY: event.clientY };
     canvas.setPointerCapture(event.pointerId);
   }, { signal });
@@ -1875,7 +1898,10 @@ export function startSession(
   }, { signal });
   /** The mode R-01 had before a middle click folded it into the compact tank (greg, 2026-12-11). */
   let beforeCompact: RobotModeId | undefined;
+  /** When the last slide of the view ended: its right button release opens no menu (below). */
+  let slideEnded = -Infinity;
   canvas.addEventListener('pointerup', event => {
+    if (drag?.pan) slideEnded = performance.now();
     // Play: a middle click (no drag) folds R-01 into the compact tank, the next one gives back the
     // mode it had (refused with its reason, as M, when the level or the space forbids it).
     if (drag?.middle && !editorCamera() && readyToSimulate() && !paused && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 6) {
@@ -1916,6 +1942,12 @@ export function startSession(
   // Right button in play: the robot lamp, as F, pressed on `pointerdown` (refused with its reason
   // when the level forbids it or a floppy must grant it first); no menu of the browser.
   canvas.addEventListener('contextmenu', event => event.preventDefault(), { signal });
+  // Editor: the release of a right drag (with or without Maj) opens no menu of the browser, even
+  // when the pointer ends over something else than the view (greg, 2026-12-13). Firefox alone
+  // forces its own menu while Maj is held at the release: no page can stop it there.
+  window.addEventListener('contextmenu', event => {
+    if (editorCamera() && (drag?.pan || performance.now() - slideEnded < 500)) event.preventDefault();
+  }, { signal, capture: true });
   window.addEventListener('pointerup', event => { if (event.button === 2) lampRelease(); }, { signal });
   canvas.addEventListener('wheel', event => {
     if (firstPerson) {

@@ -935,6 +935,9 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     render();
   }
 
+  /** The platform whose route is open in the library (lot PF-5). */
+  let routeOpen: string | undefined;
+
   function openClip(id: string | undefined) {
     if (preview?.running) preview.pause();
     if (pending.size) pending.clear();
@@ -1005,6 +1008,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     select,
     seek,
     changeClip, changeAnimations, changeRoom,
+    routeOpen: () => routeOpen,
+    setRouteOpen: id => { routeOpen = id; render(); },
     hideInView: ids => editor.setHidden(ids, true),
     keyValue(entities, property, value) {
       const current = clip();
@@ -1585,7 +1590,16 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     toggle: () => setOn(!on),
     setOn,
     /** Opens a clip of the room (deep links from the inspector of a controller, tests). */
-    open(id: string) { if (on) openClip(id); },
+    open(id: string) {
+      if (!on) return;
+      // A platform's route (lot PF-5): its points in the library, the sheet's own editor.
+      if (id.startsWith('~p')) {
+        routeOpen = id.slice(2);
+        render();
+        return;
+      }
+      openClip(id);
+    },
     dispose() {
       void setOn(false);
       stopWatching();

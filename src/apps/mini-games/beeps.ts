@@ -50,6 +50,31 @@ export function beep(kind: Beep, on: boolean) {
   }
 }
 
+/** MJ-12: one note of `hz` (the quarters of « Séquence »), a little longer than a beep. */
+export function note(hz: number, on: boolean) {
+  const loudness = masterVolume();
+  if (!on || silent || loudness <= 0) return;
+  try {
+    const audio = audioContext();
+    if (!audio) { silent = true; return; }
+    if (!held) { holdAudioContext(); held = true; }
+    wake(audio);
+    const start = audio.currentTime + 0.01;
+    const tone = audio.createOscillator();
+    const level = audio.createGain();
+    tone.type = 'triangle';
+    tone.frequency.value = hz;
+    level.gain.setValueAtTime(0.1 * loudness, start);
+    level.gain.exponentialRampToValueAtTime(0.0001, start + 0.35);
+    tone.connect(level).connect(audio.destination);
+    tone.start(start);
+    tone.stop(start + 0.37);
+    document.body.dataset.miniNote = String(hz);
+  } catch {
+    silent = true;
+  }
+}
+
 /**
  * A game's counters for its sounds: `score` grows on a point, `hurt` on a hit or a lost life,
  * `moves` changes on a move or a bounce.

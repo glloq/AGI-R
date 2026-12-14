@@ -4,7 +4,7 @@ import { kitAssets } from './kit-catalog';
 import { functionalDefault } from './catalog-sections';
 import type { Entity, Room } from './room';
 import { createModelPiece, knownModel } from './model-pieces';
-import { createFormPiece } from './forms';
+import { createFormPiece, withFormChange } from './forms';
 
 /**
  * Element palette shared by the Studio plan and the Sandbox 3D editor: same defaults, same ids,
@@ -223,6 +223,16 @@ function freeId(room: Pick<Room, 'entities'>, prefix: string) {
  * A new entity for a palette entry (`kind` or `kit:<asset>`), centred at (x, z) on the floor or
  * at its usual height. The caller validates the room it is added to.
  */
+/** Card of the platform for a person (lot PF-1, greg answer 724): 3 × 2 m at 0,9 m, on legs, railing at 1 m. */
+export const HUMAN_PLATFORM = 'form:platform:human';
+export const HUMAN_PLATFORM_PARAMS = { scale: 1, w: 3, d: 2, h: 0.9, mount: 2, edge: 1, style: 4 } as const;
+
+function humanPlatform(entity: Entity, room: Pick<Room, 'entities'>): Entity {
+  let made = entity;
+  for (const [key, value] of Object.entries(HUMAN_PLATFORM_PARAMS)) made = withFormChange(made, { param: [key, value] });
+  return { ...made, id: freeId(room, 'plateforme-humaine'), label: 'Plateforme humaine' };
+}
+
 export function createPiece(room: Pick<Room, 'entities'>, choice: string, x = 0.6, z = -0.6): Entity {
   if (choice.startsWith('model:')) {
     // An imported model (« Mes modèles », docs/37), known once the Studio has listed it.
@@ -242,7 +252,14 @@ export function createPiece(room: Pick<Room, 'entities'>, choice: string, x = 0.
   }
   // A screen of the kit where ZIA shows her face (lot Z-2, docs/72).
   if (choice.startsWith('zia:')) return { ...createPiece(room, `kit:${choice.slice(4)}`, x, z), zia: { tint: 'green', gaze: true, react: true } } as Entity;
+  // Lot Z-13: a flat screen set as the score board (dark until R-01 comes near).
+  if (choice.startsWith('scores:')) {
+    const piece = createPiece(room, `kit:${choice.slice(7)}`, x, z);
+    return { ...piece, id: freeId(room, 'tableau-scores'), label: 'Tableau des scores', screen: { show: 'scores' } } as Entity;
+  }
   // A parametric form (lot FP-1): its parameters stay editable in the inspector.
+  // Lot PF-1 (docs/92): a platform for a person (a mezzanine on legs, railing at 1 m), its own card.
+  if (choice === HUMAN_PLATFORM) return humanPlatform(createFormPiece(room, 'platform', x, z), room);
   if (choice.startsWith('form:')) return createFormPiece(room, choice.slice(5), x, z);
   if (choice.startsWith('kit:')) {
     const asset = choice.slice(4) as KitAssetId;
@@ -308,6 +325,7 @@ export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any'
   if (choice === 'desk-tent' || choice === 'desk-tilted' || choice === 'stand-a4' || choice === 'rollup') return 'floor';
   if (choice === 'hanging-poster') return 'ceiling';
   if (choice.startsWith('zia:')) return pieceMount(`kit:${choice.slice(4)}`);
+  if (choice.startsWith('scores:')) return pieceMount(`kit:${choice.slice(7)}`);
   if (['kit:vent', 'kit:keypad', 'kit:sign', 'kit:fan', 'kit:ladder', 'kit:valve', 'kit:whiteboard', 'kit:clock', 'kit:corkboard',
     'kit:time-clock', 'kit:timecard-rack', 'kit:key-cabinet', 'kit:pressure-gauge', 'kit:wall-ac', 'kit:emergency-stop',
     'kit:breaker-panel', 'kit:electric-meter', 'kit:junction-box', 'kit:extractor-fan', 'kit:tool-pegboard',

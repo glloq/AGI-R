@@ -26,8 +26,9 @@ test('le jeu publié se rouvre dans le Studio, se modifie et s’exporte à l’
   let download = await pending;
   expect(download.suggestedFilename()).toBe('complexe-r01-v1.zip');
   const files = readZip(new Uint8Array(readFileSync((await download.path())!)));
-  expect([...files.keys()].sort()).toEqual(['campaign.json', ...JSON.parse(readFileSync('public/game/campaign.json', 'utf8')).levels.map((level: { file: string }) => level.file)].sort());
-  for (const [name, bytes] of files) expect(Buffer.from(bytes).equals(readFileSync(`public/game/${name}`)), name).toBe(true);
+  // Plus the notice to AIs (AI_README.md), which the build also puts in the site's game/ folder.
+  expect([...files.keys()].sort()).toEqual(['AI_README.md', 'campaign.json', ...JSON.parse(readFileSync('public/game/campaign.json', 'utf8')).levels.map((level: { file: string }) => level.file)].sort());
+  for (const [name, bytes] of files) expect(Buffer.from(bytes).equals(readFileSync(name === 'AI_README.md' ? name : `public/game/${name}`)), name).toBe(true);
   await expect(dialog.locator('[data-campaign-status]')).toContainText('Jeu « Complexe R-01 » exporté : 7 niveau(x)');
 
   // The room being edited joins the game; an exit unlinked, then the room removed.

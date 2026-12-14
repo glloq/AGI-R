@@ -25,10 +25,13 @@ permissions:
   contents: read
   actions: read
   pull-requests: read
-# A newer push to the same branch makes the older run pointless (main runs always finish).
+# A newer push to the same branch, main included, makes the older run pointless. On main, a run that
+# kept running made the next merge wait for its whole suite (≈ 30 min) before building and publishing
+# it (docs/90): the newest main is built, published and tested; a merge cancelled before its suite ends
+# is covered by the next one (and a ready pull request already played the full suite merged with main).
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: true
 jobs:
   # Whether this run has anything to do: a push to a branch whose pull request is ready is played by
   # the pull request's run, and a draft pull request by its pushes.
@@ -54,8 +57,15 @@ jobs:
     needs: route
     if: needs.route.outputs.run == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+      pull-requests: read
     steps:
+      # The whole history: the build stamp counts the commits of main's line (docs/90).
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
@@ -103,16 +113,13 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 14
-  # Publishes this build without waiting for the browser tests (docs/90): main at the root of the site,
-  # a branch under apercu/. The site workflow assembles every current build (tools/apercus.mjs site).
-  publish:
-    needs: checks
-    if: github.event_name != 'schedule'
-    runs-on: ubuntu-latest
-    permissions:
-      actions: write
-    steps:
-      - env:
+      # Publishes this build without waiting for the browser tests (docs/90): main at the root of the
+      # site, a branch under apercu/; the site workflow assembles every current build (tools/apercus.mjs
+      # site). Asked from this job, which already holds a runner: a job of its own waited 13 min for one
+      # behind the browser tests (CF-2d).
+      - name: Publish on the site
+        if: github.event_name != 'schedule'
+        env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run pages.yml --repo "${{ github.repository }}" --ref main
   # Which browser tests run, on how many runners (tools/e2e-plan.mjs, docs/68): the full suite on
@@ -157,6 +164,10 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
+      # The account runs 20 jobs at a time. Four pull requests on 10 runners each filled them: the
+      # build, the publication and the Pages deployment of main waited 13 min for a runner (docs/90
+      # CF-2c). A branch or a pull request uses 6 at most, main 10: small jobs find a free runner.
+      max-parallel: ${{ github.ref == 'refs/heads/main' && 10 || 6 }}
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4

@@ -13,7 +13,7 @@ import { roomSchema } from '../content/room-migrations';
 import { createPiece } from '../content/pieces';
 import { entityKind, inspectorProfile, isConstruction, materialRefusal } from '../content/inspector-profile';
 import { entityConnections, signalName } from '../content/connections';
-import { structureChange } from '../content/floor-plan';
+import { applyFloorPlan, isPlanDoorLeaf, planWithMovedDoors, structureChange } from '../content/floor-plan';
 import { icon, iconSvg } from './icons';
 import { ceilingsOf, viewAids } from './view-aids-pref';
 import { copyEntities, freelyTurnable, tiltEntity, turnEntity } from '../content/room-edit';
@@ -134,6 +134,8 @@ export interface EditorHost {
   routesOpened?(): void;
   /** Adds a catalogue item at the view centre (the rail's speakers and cameras, lots CO-7 and CO-8). */
   addItem?(value: string): void;
+  /** A model of « Outils » dragged towards the view (lot PF-3), as from the catalogue. */
+  dragItem?: { start(value: string): void; end(): void };
   /** Opens the floor plan on a duct (the « Conduits » tool, lot CD-1). */
   openPlanDuct?(id: string): void;
 }
@@ -294,6 +296,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     opened: () => host.routesOpened?.(),
     // Speakers and cameras of the rail (lots CO-7, CO-8).
     add: value => host.addItem?.(value),
+    dragStart: value => host.dragItem?.start(value),
+    dragEnd: () => host.dragItem?.end(),
     select: id => { setTool('select'); select(id); },
     automate: (id, next) => { setTool('select'); select(id); host.reactions?.({ create: next }); },
     // « Conduits » (lot CD-1): the room rebuilt from its plan, as the inspector's plan section does.
@@ -464,7 +468,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
    */
   const unlocked = new Set<string>();
   /** Fixed in the 3D editor: part of the floor plan and not unlocked. */
-  const isFixed = (item: Entity) => Boolean(item.structure) && !unlocked.has(item.id);
+  // AC-2 (docs/93): a door leaf of the plan is free: it slides along its wall (commit).
+  const isFixed = (item: Entity) => Boolean(item.structure) && !unlocked.has(item.id) && !isPlanDoorLeaf(item);
   /** « Bloquer le déplacement » : editor-only, never saved (like hiding and locking). */
   const pinned = new Set<string>();
   /** Neither moved, turned nor scaled here: floor-plan structure, or blocked by the author. */
@@ -1058,6 +1063,20 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
    */
   function commit(candidate: unknown, keepSelection = selected, plan = false) {
     if (!draft) return false;
+    // Lot AC-2 (docs/93): a door of the plan moved here slides along its wall; the plan rebuilds it.
+    if (!plan && !pose && candidate && typeof candidate === 'object' && Array.isArray((candidate as Room).entities) && draft.floorPlan) {
+      try {
+        const doors = planWithMovedDoors(draft, candidate as Room);
+        if (doors) {
+          candidate = applyFloorPlan(candidate as Room, doors);
+          plan = true;
+        }
+      } catch (error) {
+        message.textContent = describeError(error);
+        showSelection();
+        return false;
+      }
+    }
     // Linked objects follow their parent (moves and quarter turns); deleted parents free them.
     try {
       if (candidate && typeof candidate === 'object' && Array.isArray((candidate as Room).entities)) candidate = carryChildren(draft, candidate as Room);
@@ -1380,6 +1399,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     if (!point || !current) return;
     const step = Number(gridStep.value);
     drag.preview = [snap(point[0] + drag.offset[0], step), drag.height, snap(point[2] + drag.offset[1], step)];
+    // AC-2: a door leaf of the plan stays in its wall (its thin side is across the wall).
+    if (isPlanDoorLeaf(current)) {
+      const across = current.size[0] < current.size[2] ? 0 : 2;
+      drag.preview[across] = drag.members.get(drag.id)![across]!;
+    }
     // The main entity snaps to the grid; the others keep their offsets to it.
     const origin0 = drag.members.get(drag.id)!;
     const dx = drag.preview[0] - origin0[0];
@@ -1887,6 +1911,24 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     edit(room?: Room) { return enter(room); },
     /** Validates and applies a whole document change (one undo step); selects `id` when given. */
     commit(candidate: unknown, id?: string) { return commit(candidate, id ?? selected); },
+    /**
+     * Lot PV-3 (docs/91): the selection, with what is linked under it, slid by (dx, dz) on the
+     * ground as a drag in the view would: the main object snaps to the grid, the others follow.
+     * One undo step; false when refused (structure of the plan, a blocked object, an invalid room).
+     */
+    slideSelection(dx: number, dz: number) {
+      const main = entity();
+      if (!editing() || !draft || !main || blocked()) return false;
+      const step = Number(gridStep.value) || 0.01;
+      const tx = snap(main.position[0] + dx, step) - main.position[0];
+      const tz = snap(main.position[2] + dz, step) - main.position[2];
+      if (Math.abs(tx) < 1e-6 && Math.abs(tz) < 1e-6) return false;
+      const ids = new Set(assembly().map(item => item.id));
+      return commitGroup({ ...draft, entities: draft.entities.map(item => ids.has(item.id)
+        ? { ...item, position: [Number((item.position[0] + tx).toFixed(3)), item.position[1], Number((item.position[2] + tz).toFixed(3))] as Vec3 } : item) });
+    },
+    /** Whether the selection may move (not the plan's structure, not blocked). Says why not. */
+    get movable() { return Boolean(entity()) && !blocked(); },
     /** Entities hidden in the editor view (H, « Masquer », the eye of the scene tree). */
     isHidden(id: string) { return hidden.has(id); },
     /** Hides or shows entities in the editor view only (the game always shows them). */

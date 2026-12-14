@@ -9,7 +9,7 @@ import { PLAN_PRESETS } from '../content/floor-plan-presets';
 import { bounds, nextCorner } from '../content/plan-rects';
 import { floorPlanSchema, type Entity, type FloorPlan, type Room } from '../content/room';
 import { routesOf } from '../content/route-schema';
-import { doorPicker } from './plan/door-picker';
+import { doorPicker, type DoorPick } from './plan/door-picker';
 import { lampPicker } from './plan/lamp-picker';
 import { icon } from './icons';
 import { KINDS, LAYERS, pillarShapeOptions, swatch, TOOLS, type Layer, type Panel, type Tool } from './floor-plan-markup';
@@ -17,7 +17,9 @@ import { storeyOfEntity } from '../content/storey-view';
 import { ROOM_THEMES } from '../content/floor-plan-data';
 import { History } from './plan/history';
 import { drawPlan, type PlanObject } from './plan/render';
-import { fitView, MAX_SCALE, MIN_SCALE, panBy, toGround, zoomAt, type PlanView } from './plan/view';
+import { fitView, panBy, toGround, zoomAt, type PlanView } from './plan/view';
+import { planCorner } from './plan/plan-corner';
+import { planLayers } from './plan/plan-layers';
 import { el } from './dom';
 import { surfacePresetPicker } from './surface-preset-picker';
 import { ceilingLightsPanel } from './ceiling-lights-panel';
@@ -57,35 +59,53 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   const ctx = canvas.getContext('2d')!;
   const context = q<HTMLElement>('[data-plan-context]');
   const grid = q<HTMLSelectElement>('[data-plan-grid]');
-  const zoomLevel = q<HTMLInputElement>('[data-plan-zoom-level]');
   /**
-   * Ducts shown on the plan (lot CD-2, réponse 380 de greg : le plan sera vite surchargé) ; hidden,
-   * they are not drawn nor picked, and are set in the 3D view. Kept in this browser; the duct tool shows them again.
+   * What the plan shows (greg 2026-12-12, 2026-12-13: the same buttons on every plan, plan-layers.ts),
+   * each kept in this browser. Ducts (lot CD-2, réponse 380 de greg : le plan sera vite surchargé) :
+   * hidden, they are not drawn nor picked, and are set in the 3D view; the duct tool shows them again.
    */
-  const ductsBox = q<HTMLInputElement>('[data-plan-show-ducts]');
   const DUCTS_SHOWN_KEY = 'agi-r-plan-ducts-shown';
-  ductsBox.checked = (() => { try { return localStorage.getItem(DUCTS_SHOWN_KEY) !== 'off'; } catch { return true; } })();
-  const ductsShown = () => ductsBox.checked;
+  const LAYERS_KEY = 'agi-r-plan-layers-hidden';
+  const hiddenLayers = new Set<string>((() => { try { return JSON.parse(localStorage.getItem(LAYERS_KEY) ?? '[]') as string[]; } catch { return []; } })());
+  if ((() => { try { return localStorage.getItem(DUCTS_SHOWN_KEY) === 'off'; } catch { return false; } })()) hiddenLayers.add('ducts');
+  else hiddenLayers.delete('ducts');
+  const layers = planLayers(LAYERS.map(layer => ({ id: layer.id, label: layer.label, title: layer.help })), {
+    shown: LAYERS.map(layer => layer.id).filter(id => !hiddenLayers.has(id)),
+    onChange: shown => {
+      const ductsBefore = !hiddenLayers.has('ducts');
+      hiddenLayers.clear();
+      for (const layer of LAYERS) if (!shown.has(layer.id)) hiddenLayers.add(layer.id);
+      try {
+        localStorage.setItem(LAYERS_KEY, JSON.stringify([...hiddenLayers].filter(id => id !== 'ducts')));
+        localStorage.setItem(DUCTS_SHOWN_KEY, shown.has('ducts') ? 'on' : 'off');
+      } catch { /* private mode */ }
+      if (ductsBefore && !shown.has('ducts') && selection?.kind === 'duct') selection = undefined;
+      refresh();
+    },
+  });
+  q<HTMLElement>('[data-plan-layers]').replaceWith(layers.element);
+  layers.element.classList.add('floor-plan-layers');
+  layers.element.dataset.planLayers = '';
+  // Storey and zoom: the same corner as every plan of the Lab (greg 2026-12-13, the Sons one), with
+  // « + » to add a storey on top (+2 only once +1 exists) and « × » on the top storey to take it away.
+  const corner = planCorner({
+    storey: index => { if (index !== storey) goToStorey(index); },
+    // Around the middle of the plan, like the wheel around the pointer.
+    zoom: factor => { view = zoomAt(view, size(), factor, size().width / 2, size().height / 2); draw(); },
+    fit: () => fit(),
+    addStorey: () => addStorey(),
+    removeStorey: () => removeStorey(),
+  }, 'floor-plan-corner');
+  q<HTMLElement>('[data-plan-stage]').append(corner.element);
+  const ductsShown = () => layers.has('ducts');
   const showDucts = (on: boolean) => {
-    ductsBox.checked = on;
+    layers.set('ducts', on);
     try { localStorage.setItem(DUCTS_SHOWN_KEY, on ? 'on' : 'off'); } catch { /* private mode */ }
+    if (on) hiddenLayers.delete('ducts');
+    else hiddenLayers.add('ducts');
     if (!on && selection?.kind === 'duct') selection = undefined;
     refresh();
   };
-  ductsBox.onchange = () => showDucts(ductsBox.checked);
-  // Pipes, cables, floor markings and objects on the plan (greg 2026-12-12), each kept in this browser.
-  const LAYERS_KEY = 'agi-r-plan-layers-hidden';
-  const hiddenLayers = new Set<string>((() => { try { return JSON.parse(localStorage.getItem(LAYERS_KEY) ?? '[]') as string[]; } catch { return []; } })());
-  const layerBoxes = LAYERS.filter(layer => layer.id !== 'ducts').map(layer => [layer.id, q<HTMLInputElement>(`[data-plan-show="${layer.id}"]`)] as const);
-  for (const [id, box] of layerBoxes) {
-    box.checked = !hiddenLayers.has(id);
-    box.onchange = () => {
-      if (box.checked) hiddenLayers.delete(id);
-      else hiddenLayers.add(id);
-      try { localStorage.setItem(LAYERS_KEY, JSON.stringify([...hiddenLayers])); } catch { /* private mode */ }
-      draw();
-    };
-  }
   const layerShown = (id: Layer) => !hiddenLayers.has(id);
   const height = q<HTMLInputElement>('[data-plan-height]');
   const wall = q<HTMLInputElement>('[data-plan-wall]');
@@ -102,7 +122,6 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   const redoButton = q<HTMLButtonElement>('[data-plan-redo]');
   const hint = q<HTMLElement>('[data-plan-hint]');
   const toolTitle = q<HTMLElement>('[data-plan-tool-title]');
-  const storeyBar = q<HTMLElement>('[data-plan-storeys]');
   const shadows = q<HTMLInputElement>('[data-plan-shadows]');
   const styleLights = q<HTMLInputElement>('[data-plan-style-lights]');
   // The level's palette under the finishes' tints of the chosen room, as under every surface colour.
@@ -123,6 +142,9 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   let openingKind: OpeningKind = 'passage';
   /** Look of the next opening (ADR 0084): a kit model, kept when it fits the kind and the wall. */
   let openingLook: DoorLook | undefined;
+  /** How the next door opens (AC-1, docs/93), and the other way. */
+  let openingMotion: DoorPick['motion'];
+  let openingFlip: boolean | undefined;
   /** Look of the next lamp (ADR 0085); undefined: the lamp of the room's style. */
   let lampLook: LampLook | undefined;
   /** The lamp the lamp tool would place under the pointer, and whether it may. */
@@ -263,7 +285,6 @@ export function mountFloorPlan(host: HTMLElement, actions: {
 
   function draw() {
     drawPlan(ctx, size(), view, ductsShown() ? plan : { ...plan, ducts: [], portals: [] }, { step: step(), below: storey ? storeyPlan(whole, storey - 1) : undefined, selection, routes: shownRoutes(), objects: shownObjects(), stroke: stroke?.result, from: stroke?.from, to: stroke?.to, pillar: pillarHover, lamp: lampHover, lights: lampsShown(), storeyLinks: storeyLinks(), ...pathOverlay() });
-    zoomLevel.value = String(Math.round(100 * Math.log(view.scale / MIN_SCALE) / Math.log(MAX_SCALE / MIN_SCALE)));
     hint.textContent = path
       ? pathKind(path) === 'interior'
         ? `Mur intérieur : ${path.length} point(s). Cliquez le point suivant ; Entrée ou un double-clic valide le mur ; Échap retire le dernier point.`
@@ -380,6 +401,8 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   }
   // The kinds and looks of the next opening, in pictures: every one (the wall is not known yet).
   const toolPicker = doorPicker(pick => {
+    openingMotion = pick.motion;
+    openingFlip = pick.flip;
     // Another look only: the width chosen stays.
     if (pick.kind === openingKind) setLook(pick.look);
     else setKind(pick.kind, pick.look);
@@ -391,7 +414,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   /** The look of the next opening, when it fits its kind. */
   function setLook(look: DoorLook | undefined) {
     openingLook = look && DOOR_LOOK_SPECS[look].kinds.includes(openingKind) ? look : undefined;
-    toolPicker.set({ kind: openingKind, look: openingLook }, undefined);
+    toolPicker.set({ kind: openingKind, look: openingLook, motion: openingMotion, flip: openingFlip }, undefined);
   }
   function setKind(kind: OpeningKind, look = openingLook) {
     openingKind = kind;
@@ -428,7 +451,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     return copy;
   }
   const strokeOptions = () => ({
-    step: step(), reach: Math.max(0.12, metres(8)), click: Math.max(0.1, metres(6)), opening: openingKind, look: openingLook,
+    step: step(), reach: Math.max(0.12, metres(8)), click: Math.max(0.1, metres(6)), opening: openingKind, look: openingLook, motion: openingMotion, flip: openingFlip,
     width: Number.isFinite(openingWidth.valueAsNumber) ? openingWidth.valueAsNumber : OPENING_DEFAULTS[openingKind].width,
     model: modelRoom(),
   });
@@ -1005,7 +1028,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       // Kinds and looks in pictures, as the wall allows: with a room behind, what opens; on an
       // outside wall, what stays shut (a door, a bricked doorway, a flap…).
       const kind = doorPicker(pick => change(restyleDoor(plan, opening.id, pick)), { label: 'Type d’ouverture' });
-      kind.set({ kind: opening.kind, look: opening.look }, leadsNowhere(plan, opening));
+      kind.set({ kind: opening.kind, look: opening.look, motion: opening.motion, flip: opening.flip }, leadsNowhere(plan, opening));
       kind.element.dataset.planDoorKind = '';
       const number = (field: 'width' | 'height', label: string, min: number) => {
         const input = el('input', { type: 'number', min: String(min), max: field === 'width' ? '8' : '7.5', step: '0.05', value: String(opening[field]), ariaLabel: label });
@@ -1258,20 +1281,6 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   grid.onchange = () => draw();
   undoButton.onclick = () => travel('undo');
   redoButton.onclick = () => travel('redo');
-  q<HTMLButtonElement>('[data-plan-fit]').onclick = () => fit();
-  // The zoom as a slider (greg 2026-12-12), on a log scale from the farthest to the nearest view.
-  zoomLevel.oninput = () => {
-    const target = MIN_SCALE * (MAX_SCALE / MIN_SCALE) ** (zoomLevel.valueAsNumber / 100);
-    view = zoomAt(view, size(), target / view.scale, size().width / 2, size().height / 2);
-    draw();
-  };
-  for (const button of dialog.querySelectorAll<HTMLButtonElement>('[data-plan-zoom]')) {
-    button.onclick = () => {
-      // Around the middle of the plan, like the wheel around the pointer.
-      view = zoomAt(view, size(), button.dataset.planZoom === 'in' ? 1.25 : 1 / 1.25, size().width / 2, size().height / 2);
-      draw();
-    };
-  }
   for (const button of dialog.querySelectorAll<HTMLButtonElement>('[data-plan-preset]')) {
     button.onclick = () => {
       const preset = PLAN_PRESETS.find(item => item.id === button.dataset.planPreset)!;
@@ -1315,40 +1324,30 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     plan = storeyPlan(whole, storey);
     goToStorey(count);
   }
+  function removeStorey() {
+    const count = storeyCount(whole);
+    if (count < 2 || storey !== count - 1) return;
+    const keep = (item: { readonly storey?: number | undefined }) => (item.storey ?? 0) !== storey;
+    const { storeys: labels = [], ...rest } = whole;
+    const ducts = whole.ducts.filter(keep);
+    const ids = new Set(ducts.map(duct => duct.id));
+    whole = { ...rest, ...(count > 2 ? { storeys: labels.slice(0, -1) } : {}), rooms: whole.rooms.filter(keep), pillars: whole.pillars.filter(keep), lamps: whole.lamps.filter(keep),
+      partitions: whole.partitions.filter(keep), ducts, doors: whole.doors.filter(keep), portals: whole.portals.filter(portal => ids.has(portal.from) && ids.has(portal.to)) } as FloorPlan;
+    storey = count - 2;
+    plan = storeyPlan(whole, storey);
+    goToStorey(storey);
+  }
   function renderStoreys() {
     const count = storeyCount(whole);
-    const buttons = [0, 1, 2].filter(index => index <= count).map(index => {
-      const exists = index < count;
-      // Each storey says how many rooms it has (the one drawn: as it is now).
-      const rooms = !exists ? 0 : index === storey ? plan.rooms.length : whole.rooms.filter(item => (item.storey ?? 0) === index).length;
-      const name = exists ? storeyLabel(whole, index) : 'Ajouter un étage';
-      const button = el('button', { type: 'button', ariaLabel: name, title: exists ? `Dessiner ${name} (${rooms} pièce${rooms > 1 ? 's' : ''})` : `Ajouter l’étage ${index > 0 ? `+${index}` : ''}, vide, à dessiner sur le filigrane de l’étage du dessous` }, index ? `+${index}` : 'RdC');
-      if (exists) {
-        button.dataset.planStorey = String(index);
-        button.setAttribute('aria-pressed', String(index === storey));
-        button.onclick = () => { if (index !== storey) goToStorey(index); };
-      } else {
-        button.dataset.planStoreyAdd = '';
-        button.onclick = () => addStorey();
-      }
-      button.classList.toggle('floor-plan-storey-empty', !rooms);
-      return button;
+    const indexes = Array.from({ length: count }, (_, index) => index);
+    // Each storey says how many rooms it has (the one drawn: as it is now).
+    const rooms = indexes.map(index => index === storey ? plan.rooms.length : whole.rooms.filter(item => (item.storey ?? 0) === index).length);
+    corner.setStoreys(indexes.map(index => storeyLabel(whole, index)), {
+      titles: indexes.map(index => `Dessiner ${storeyLabel(whole, index)} (${rooms[index]} pièce${rooms[index]! > 1 ? 's' : ''})`),
+      empty: new Set(indexes.filter(index => !rooms[index])),
+      canAdd: count < 3,
     });
-    const remove = el('button', { type: 'button', ariaLabel: 'Retirer l’étage', title: 'Retire l’étage du haut et tout ce qu’il contient' }, '×');
-    remove.dataset.planStoreyRemove = '';
-    remove.hidden = count < 2 || storey !== count - 1;
-    remove.onclick = () => {
-      const keep = (item: { readonly storey?: number | undefined }) => (item.storey ?? 0) !== storey;
-      const { storeys: labels = [], ...rest } = whole;
-      const ducts = whole.ducts.filter(keep);
-      const ids = new Set(ducts.map(duct => duct.id));
-      whole = { ...rest, ...(count > 2 ? { storeys: labels.slice(0, -1) } : {}), rooms: whole.rooms.filter(keep), pillars: whole.pillars.filter(keep), lamps: whole.lamps.filter(keep),
-        partitions: whole.partitions.filter(keep), ducts, doors: whole.doors.filter(keep), portals: whole.portals.filter(portal => ids.has(portal.from) && ids.has(portal.to)) } as FloorPlan;
-      storey = count - 2;
-      plan = storeyPlan(whole, storey);
-      goToStorey(storey);
-    };
-    storeyBar.replaceChildren(...buttons, remove);
+    corner.show(storey);
   }
 
   create.onclick = async () => {

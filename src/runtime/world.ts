@@ -26,6 +26,8 @@ import type { ZiaNetwork } from '../content/zia';
 import type { HistoryReader, PlayerHistory } from '../content/player-history';
 import { recordedStats, type StatId } from '../content/play-stats';
 import { PlayStats } from './play-stats';
+import { SCORE_RANGE, scoreRows } from '../content/score-board';
+import { isZiaScreenModel } from '../content/zia-screens';
 import type { Terminals } from './terminals';
 import type { GameVariables } from './terminals-state';
 import { family } from './families';
@@ -160,6 +162,8 @@ const BUMP_TRAVEL = 0.25;
 const BUMP_PROBE = 0.08;
 /** Knocks of blocks kept for the page at most (A9): more in one frame would not be heard apart. */
 const MAX_KNOCKS = 8;
+/** Seconds R-01 is seen falling into a pit before it comes back (lot PF-2, greg 2026-12-13). */
+export const FALL_HOLD = 0.8;
 /** T7: pressing against something that does not move, at least this fast (m/s), for longer than this (s). */
 const STRAIN_SPEED = 0.2;
 const STRAIN_DELAY = 1;
@@ -320,6 +324,11 @@ export class World {
    */
   private safe: SafePlace | undefined;
   private safeNow: SafePlace | undefined;
+  /**
+   * R-01 falling into a pit (lot PF-2, docs/92): where it went in (the camera stays over it), the
+   * floor of the hole and how long it has been falling. Nothing else moves it meanwhile.
+   */
+  sinking?: { readonly at: Position; readonly floor: number; readonly hold: number; time: number };
   /** Falls into a pit that sent R-01 back to its safe place. */
   falls = 0;
   private readonly facingSensors: Entity[];
@@ -863,6 +872,7 @@ export class World {
       capability: (op: CapabilityOp, id: CapabilityId) => this.changeCapability(op, id),
       zia: (step: Extract<Step, { do: 'zia' }>) => { this.zia.post(step, this.time, this.player); this.changes++; },
       ziaNetwork: (value: ZiaNetwork | 'rooms') => { this.zia.setNetwork(value); this.changes++; },
+      scores: (board: string | undefined) => this.showScores(board),
       ziaMood: () => this.zia.state.mood,
       ziaAffection: () => this.zia.affection, ziaHeard: (id: string) => this.zia.heard(id),
       history: () => this.history,
@@ -1368,6 +1378,7 @@ export class World {
     const message = this.zia.type(text, this.time, this.player, this.room.ziaKeywords, this.reactions?.reader);
     if (message === undefined) return false;
     this.stats.add('zia-answers');
+    if (this.zia.babbled) this.stats.add('zia-babble');
     if (message) {
       this.reactions?.post(message);
       this.events.emit({ kind: 'message', message, source: 'zia' });
@@ -2123,6 +2134,35 @@ export class World {
   }
 
   /**
+   * R-01 goes into the pit (lot PF-2, docs/92, greg 2026-12-13): it really falls a few centimetres
+   * below the black plane (the floor hides it), the camera kept over the hole, `fallHold` seconds
+   * (0.8 by default), then the level's rule sends it on. 0: at once, as before.
+   */
+  private fallIn(pit: Entity) {
+    // The pit's own time (answer 728) first, else the level's.
+    const own = pit.mechanism?.type === 'zone' ? pit.mechanism.hold : undefined;
+    const hold = own ?? this.room.settings?.fallHold ?? FALL_HOLD;
+    if (hold <= 0) return this.fallen();
+    this.sinking = { at: [...this.player], floor: this.player[1], hold, time: 0 };
+    this.moving = false;
+    this.traction.restore({ speed: 0, angularSpeed: 0 });
+    this.changes++;
+  }
+
+  private sink(seconds: number) {
+    const sinking = this.sinking!;
+    sinking.time += seconds;
+    // Free fall, down to its full height (and a little) under the floor: out of sight, never in a floor below.
+    const depth = Math.min(robotDimensions.height + 0.07, 4.9 * sinking.time * sinking.time);
+    this.player[1] = sinking.floor - depth;
+    this.moving = false;
+    this.changes++;
+    if (sinking.time + 1e-9 < sinking.hold) return;
+    this.sinking = undefined;
+    this.fallen();
+  }
+
+  /**
    * A fall into a pit (lot P-3, greg answers 131, 214): the level's rule says where R-01 goes on,
    * the last checkpoint it went through first, else the last safe place.
    */
@@ -2237,7 +2277,9 @@ export class World {
         let occupied = false;
         // On a sloped belt (ES-5, stairwell of the tank), anywhere between its foot and its top.
         const on = belt.slope && (belt.shape === 'stairs' || belt.shape === 'ramp')
-          ? this.player[1] >= cy - belt.size[1] / 2 - 0.02 && this.player[1] <= top + 0.02 : Math.abs(this.player[1] - top) < 0.02;
+          ? this.player[1] >= cy - belt.size[1] / 2 - 0.02 && this.player[1] <= top + 0.02
+          // Lot PF-6 (answer 704): still carried when the foot of the next, sloped piece lifts R-01 a little.
+          : this.player[1] > top - 0.02 && this.player[1] < top + 0.07;
         if (this.fall === 0 && on && over(this.player[0], this.player[2])) {
           occupied = true;
           if (dx !== 0 && this.canStand(this.player[0] + dx, this.player[2])) { this.player[0] += dx; this.moving = true; }
@@ -3022,6 +3064,8 @@ export class World {
     }
     // A9: the knocks of this tick, kept until the page takes them (a few at most: one per block).
     if (this.blocks.knocks.length && this.blockKnocks.length < MAX_KNOCKS) this.blockKnocks.push(...this.blocks.knocks.slice(0, MAX_KNOCKS - this.blockKnocks.length));
+    // Lot PF-2: falling in the dark, R-01 answers nothing until it comes back.
+    if (this.sinking) return this.sink(seconds);
     const length = Math.hypot(x, z);
     this.moving = false;
     this.pushed = false;
@@ -3076,7 +3120,8 @@ export class World {
     if (this.teleports.length) this.teleport(startX, startZ);
     if (this.checkpoints.length) this.passCheckpoints();
     if (this.pits.length) {
-      if (this.pits.some(pit => this.inPit(pit))) this.fallen();
+      const pit = this.pits.find(item => this.inPit(item));
+      if (pit) this.fallIn(pit);
       else this.keepSafe(seconds);
     }
     if (this.capsules.count) this.stepCapsules(seconds);
@@ -3147,6 +3192,45 @@ export class World {
       battery: this.body.level, boosting: this.body.boosting, holding: this.gripper.held !== undefined,
       objectives: this.objectiveCheck?.proven.length ?? 0, room: this.zia.roomAt(this.player)?.id, ziaMessages: this.zia.state.seq,
     });
+    // Lot Z-13: a score board set to come on « à l'approche » lights when R-01 comes near.
+    for (const board of this.scoreBoards) {
+      if (board.screen?.scores?.when !== 'logic' && this.stats.board(board.id) === undefined && this.nearBoard(board)) this.showScores(board.id);
+    }
+  }
+
+  /** Lot Z-13: the score boards of the room (flat screens of the kit showing `scores`). */
+  private scoreBoardList?: readonly Entity[];
+  get scoreBoards(): readonly Entity[] {
+    return this.scoreBoardList ??= this.room.entities.filter(entity => entity.screen?.show === 'scores' && isZiaScreenModel(entity.model));
+  }
+
+  private nearBoard(board: Entity) {
+    const [x, y, z] = this.player;
+    return Math.abs(board.position[1] - y) < 2.5 && Math.hypot(board.position[0] - x, board.position[2] - z) <= SCORE_RANGE;
+  }
+
+  /** Lot Z-13: a score board (absent: every one) comes on; again, its random lines change. */
+  showScores(board?: string) {
+    for (const item of this.scoreBoards) {
+      if ((board === undefined || item.id === board) && this.stats.showBoard(item.id, this.time)) this.changes++;
+    }
+  }
+
+  private readonly scoreCache = new Map<string, [string, string][]>();
+  /**
+   * Lot Z-13: what a score board shows, undefined while it is dark. Read again while R-01 is near
+   * (the board follows the play); farther, its last rows stay.
+   */
+  scoreBoardRows(entity: Entity): readonly (readonly [string, string])[] | undefined {
+    const seed = this.stats.board(entity.id);
+    if (seed === undefined) return undefined;
+    const cached = this.scoreCache.get(entity.id);
+    if (cached && !this.nearBoard(entity)) return cached;
+    const names = Object.fromEntries((this.room.floorPlan?.rooms ?? []).map(room => [room.id, room.label]));
+    const rows = scoreRows(entity.screen?.scores, { values: this.stats.state.values, roomTimes: this.stats.state.roomTimes, roomNames: names, recorded: this.stats.recorded, seed });
+    if (cached && cached.length === rows.length && cached.every((row, index) => row[0] === rows[index]![0] && row[1] === rows[index]![1])) return cached;
+    this.scoreCache.set(entity.id, rows);
+    return rows;
   }
 
   /**
@@ -3242,7 +3326,9 @@ export class World {
     const found: { entity: Entity; distance: number; control: boolean; order: number }[] = [];
     for (const [order, entity] of this.room.entities.entries()) {
       const interactive = entity.mechanism !== undefined && ports[entity.mechanism.type].interactive === true;
-      if ((!interactive && !inspectable(entity)) || !this.visible(entity)) continue;
+      // Lot Z-13 (greg's answer 660): a lit score board is read in large with E.
+      const board = entity.screen?.show === 'scores' && this.stats.board(entity.id) !== undefined;
+      if ((!interactive && !inspectable(entity) && !board) || !this.visible(entity)) continue;
       if (entity.mechanism?.type === 'item' && this.inventory.size >= INVENTORY_CAPACITY) continue;
       // A fixed projector answers E only when it can: give its floppy back, or take one.
       if (entity.mechanism?.type === 'photo-projector' &&

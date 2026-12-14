@@ -6,6 +6,7 @@ import { artworkIds, faces, frameStyles, IMAGE_ID, isPictureId, POSTER_ID, isSur
 import { bundledImage } from './image-library';
 import { faceIds } from './console-faces';
 import { isZiaScreenModel, ziaTints } from './zia-screens';
+import { scoreSettingsSchema } from './score-board';
 import { ziaRepliesSchema } from './zia';
 import { MINI_GAME_IDS, WINDOW_FRAMES, WINDOW_SIZES } from './mini-games';
 import { ziaKeywordsSchema } from './zia-keywords';
@@ -259,6 +260,8 @@ const mechanisms = z.discriminatedUnion('type', [
      * once it went through it (the last one it went through); none yet, the last safe place.
      */
     checkpoint: z.optional(z.literal(true)),
+    /** Lot PF-2b (greg answer 728): this pit's own fall time, in place of the level's `fallHold`. */
+    hold: z.optional(num(0, 3)),
   }),
   /**
    * Workshop capsule of R-01 (v74, ADR 0148, docs/66, content/capsule.ts): the crate R-01 starts
@@ -613,7 +616,8 @@ export const ports: Record<MechanismType, Ports> = {
   'to-number': { inputs: { in: 'boolean' }, output: 'number' },
   count: { inputs: { up: 'boolean', down: 'boolean', reset: 'boolean' }, output: 'number', delayed: true },
   'game-state': { output: 'boolean', delayed: true },
-  door: { inputs: { in: 'boolean' } },
+  // AC-1 (docs/93): a door gives its own state on, open or shut (the second leaf of a double door follows it).
+  door: { inputs: { in: 'boolean' }, output: 'boolean' },
   'photo-clue': {},
   'photo-reader': { inputs: { angle: 'number' }, output: 'boolean' },
   lamp: { inputs: { in: 'boolean' } },
@@ -772,6 +776,12 @@ export const FIXTURE_KINDS = ['none', 'ceiling', 'pendant', 'glow'] as const;
 export const FIXTURE_LAYOUTS = ['grid', 'line', 'edges'] as const;
 /** Looks of a floor plan's door leaf or flap (ADR 0084); without one, a plain panel (or the robot flap). */
 export const DOOR_LOOKS = ['wood', 'office', 'glass', 'fire', 'industrial', 'bulkhead', 'airlock', 'rollup', 'bars', 'cold', 'barn', 'elevator', 'bricked', 'flap', 'vent', 'hatch'] as const;
+/**
+ * How a door of the plan opens (lot AC-1, docs/93): rises, sinks into the floor, slides along the
+ * wall (one leaf or two), swings on its hinges (one leaf or two). Each look allows some of them
+ * (`DOOR_LOOK_SPECS`): a barn door slides, a wooden door swings.
+ */
+export const DOOR_MOTIONS = ['up', 'down', 'slide', 'slide2', 'swing', 'swing2'] as const;
 
 export const floorPlanSchema = z.strictObject({
   version: z.literal(1),
@@ -1008,6 +1018,13 @@ export const floorPlanSchema = z.strictObject({
      * Absent or `none`: no frame. The plan's tool gives a new opening the default of its kind.
      */
     frame: z.optional(z.enum(['none', 'wood', 'painted', 'dark', 'metal'])),
+    /**
+     * How the leaf opens (lot AC-1, docs/93), when its look allows it; absent, a door rises and a
+     * sliding door slides, unless the look forbids it (then the look's own motion). Optional, no migration.
+     */
+    motion: z.optional(z.enum(DOOR_MOTIONS)),
+    /** The other way (AC-1): a swinging leaf opens into the other room, a sliding one slides the other way. */
+    flip: z.optional(z.literal(true)),
   })).check(z.maxLength(64)),
 });
 export type FloorPlan = z.output<typeof floorPlanSchema>;
@@ -1098,6 +1115,8 @@ const soundRecipe = z.strictObject({
 
 /** Current document schema, without migration: used for exports and JSON Schema. */
 export const roomDocumentSchema = z.strictObject({
+  /** Notice to AIs (G.H.O.S.T. PROTOCOL, `ai-notice.ts`) at the head of a level exported alone; read, never used. */
+  AI_README: z.optional(z.string().check(z.maxLength(400))),
   schemaVersion: z.literal(ROOM_SCHEMA_VERSION),
   id,
   title: text(1, 80),
@@ -1176,6 +1195,11 @@ export const roomDocumentSchema = z.strictObject({
      * stood safely (`checkpoint`, absent), or is « déconnecté » and starts the level again.
      */
     fall: z.optional(z.enum(['checkpoint', 'disconnect'])),
+    /**
+     * Seconds R-01 is seen falling into a pit, the camera still over it, before it comes back
+     * (lot PF-2, docs/92; 0.8 when absent).
+     */
+    fallHold: z.optional(num(0, 3)),
     ghostProtocol: z.optional(z.strictObject({ enabled: z.boolean(), message: z.optional(text(1, 240)) })),
     /**
      * Loading screen of this level (v14): shown as soon as the level is known, from its first
@@ -1352,10 +1376,13 @@ export const roomDocumentSchema = z.strictObject({
      * the images in the screen's phosphor tint.
      */
     screen: z.optional(z.strictObject({
-      show: z.enum(['image', 'slides', 'off']),
+      /** Lot Z-13 (optional value, no schema bump): `scores`, the score board of the play. */
+      show: z.enum(['image', 'slides', 'off', 'scores']),
       images: z.optional(z.array(z.enum(artworkIds)).check(z.minLength(1), z.maxLength(8))),
       seconds: z.optional(num(0.5, 30)),
       colour: z.optional(z.boolean()),
+      /** Lot Z-13: the lines of the score board, what lights it (`score-board.ts`). */
+      scores: z.optional(scoreSettingsSchema),
     })),
     /**
      * Imported model drawn instead of the kit (v19, docs/37): the id of a model stored with the
@@ -1621,7 +1648,7 @@ export const roomDocumentSchema = z.strictObject({
   room.entities.forEach((entity, index) => {
     if (entity.zia && !isZiaScreenModel(entity.model)) context.addIssue({ code: 'custom', path: ['entities', index, 'zia'], message: 'ZIA ne s’affiche que sur un écran du kit (moniteur, télé, écran mural…).' });
     if (entity.screen && !isZiaScreenModel(entity.model)) context.addIssue({ code: 'custom', path: ['entities', index, 'screen'], message: 'Seul un écran plat du kit montre une image (moniteur, télé, grand écran…).' });
-    if (entity.screen && entity.screen.show !== 'off' && !entity.screen.images?.length) context.addIssue({ code: 'custom', path: ['entities', index, 'screen', 'images'], message: 'Choisissez au moins une image pour cet écran.' });
+    if (entity.screen && entity.screen.show !== 'off' && entity.screen.show !== 'scores' && !entity.screen.images?.length) context.addIssue({ code: 'custom', path: ['entities', index, 'screen', 'images'], message: 'Choisissez au moins une image pour cet écran.' });
   });
   // Backstage: pure logic, or a sound point (a speaker with a background noise, SO-U6), and nothing
   // the robot could bump into.

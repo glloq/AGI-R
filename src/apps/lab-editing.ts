@@ -74,6 +74,8 @@ export function mountLabEditing(lab: LabEditingHost) {
       toolsTab.showPanel();
     },
     addItem: value => catalogAdd(value),
+    // Lot PF-3: the models of « Outils » glide into the view like the catalogue's.
+    dragItem: { start: value => { dragged = value; }, end: () => { dragged = undefined; tools.clear(); } },
     // « Conduits » of the « Outils » tab (lot CD-1): « Voir dans le plan 2D ».
     openPlanDuct: id => floorPlan.open({ kind: 'duct', id }),
   });
@@ -123,6 +125,8 @@ export function mountLabEditing(lab: LabEditingHost) {
       if (lab.active() && editor.editing) lab.session().edit.lightingView(mode);
     },
   }, collisions);
+  // Lot PV-3b (docs/91): with the plan shown, the catalogue aims at the plan, not the paused 3D view.
+  tools.aimFrom((x, y) => aids.planRay(x, y));
   // Every light of the room, editable at once (floating panel opened from « Ambiance »).
   const lightingPanel = mountLightingPanel(host, editor);
   // « Réglages niveau » (docs/33): one modal with tabs, loaded on its first opening.

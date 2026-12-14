@@ -3,7 +3,7 @@ import { shellOf } from './ink-feet';
 import { fullLook, type GraphicsProfile } from '../core/graphics-profiles';
 import { DEFAULT_REFLECTIONS, operated } from '../content/room';
 import { ACTIVE_GLOW, blinkOn, blinkPhase, blinks, nightGlow } from '../content/light-language';
-import { nextPaint } from '../loading/browser';
+import { bootPacing, nextPaint } from '../loading/browser';
 import { castsShadow, drawnInPlay, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, markStanding, receivesShadow, type Indicator } from './kit/scene';
 import { fixedPosters } from '../content/static-entity';
 import { PushedShadows } from './pushed-shadows';
@@ -78,7 +78,7 @@ import type { World } from '../runtime/world';
 import type { Entity } from '../content/room';
 import { localSize } from '../content/room-edit';
 import { consoleScreen, insertedDisk, screenKey } from '../runtime/console-screen';
-import { animatedZiaScreens, flatScreenView, isSlideshow } from '../runtime/zia-screen';
+import { animatedZiaScreens, changesAlone, flatScreenView } from '../runtime/zia-screen';
 import { ZIA_MOODS } from '../content/zia';
 import { isZiaScreenModel, ziaCanvasSize, ziaColours, ziaScreenRect } from '../content/zia-screens';
 import { ConsoleScreen } from './console/screen';
@@ -920,8 +920,8 @@ export class View {
       const moving = animatedZiaScreens(this.ziaScreens.values(), world.player);
       let key = '';
       for (const item of this.ziaScreens.values()) {
-        if (item.painted && !moving.has(item) && !isSlideshow(item.entity)) continue;
-        const view = flatScreenView(item.entity, world.player, world.seconds, ZIA_MOODS[world.zia.state.mood].face);
+        if (item.painted && !moving.has(item) && !changesAlone(item.entity)) continue;
+        const view = flatScreenView(item.entity, world.player, world.seconds, ZIA_MOODS[world.zia.state.mood].face, item.entity.screen?.show === 'scores' ? world.scoreBoardRows(item.entity) : undefined);
         if (item.screen.update(view, world.seconds)) this.changes++;
         item.painted = true;
         key += `${item.entity.id}:${view.face ?? view.image ?? view.mode}${view.gaze ? `@${view.gaze.join(',')}` : ''};`;
@@ -1021,7 +1021,9 @@ export class View {
     }
     this.lowPoly.update(world.player, world.heading, world.motion.spin);
     // The camera aims at the eyes of the current mode (ADR 0092): unchanged for the tall tank.
-    const target = this.focus ? new T.Vector3(...this.focus) : this.robot.position.clone().add(new T.Vector3(0, robotDimensions.eyeHeight + ROBOT_MODES[world.body.mode].neck.rest, 0));
+    // Lot PF-2: falling into a pit, the camera stays still over the hole while R-01 sinks in the dark.
+    const anchor = world.sinking ? new T.Vector3(...world.sinking.at) : this.robot.position.clone();
+    const target = this.focus ? new T.Vector3(...this.focus) : anchor.add(new T.Vector3(0, robotDimensions.eyeHeight + ROBOT_MODES[world.body.mode].neck.rest, 0));
     const sight = robotSight(world, look);
     const eye = new T.Vector3(...sight.eye);
     const direction = new T.Vector3(...sight.direction);
@@ -1539,7 +1541,9 @@ export class View {
     this.kit.setReflective(reflections > 0);
     // The editor shows its room first and builds the environment after its first frame (OP-5): in
     // software rendering it held the Lab's opening for two seconds (4.9 against 3.0 s, Complexe).
-    this.environmentLater = reflections > 0 && !this.environment && this.editable && !hasReflectionEnvironment(this.renderer);
+    // Behind a Neural Boot asking for breaths, the game's view builds it in a step of its own too
+    // (`buildPendingEnvironment`), between the room's construction and its shaders.
+    this.environmentLater = reflections > 0 && !this.environment && (this.editable || bootPacing()) && !hasReflectionEnvironment(this.renderer);
     if (reflections > 0 && !this.environment && !this.environmentLater) {
       // Built once per renderer, so by the first « Qualité » room of a visit only. The time read
       // here is the time to issue the commands: the graphics process filters afterwards, and the
@@ -1646,7 +1650,8 @@ export class View {
       // Lot EC-1: a flat screen showing its own images draws on the same glass as ZIA's face.
       const size = localSize(entity);
       const rect = ziaScreenRect(entity.model, size);
-      const screen = new ConsoleScreen(size, { rect, canvas: ziaCanvasSize(rect), colours: ziaColours[entity.zia?.tint ?? 'green'] });
+      // Lot Z-13: a score board draws its rows on a canvas twice as high.
+      const screen = new ConsoleScreen(size, { rect, canvas: ziaCanvasSize(rect, entity.screen?.show === 'scores' ? 2 : 1), colours: ziaColours[entity.zia?.tint ?? 'green'] });
       object.add(screen.mesh);
       this.ziaScreens.set(entity.id, { entity, screen, painted: false });
     }
@@ -2087,6 +2092,23 @@ export class View {
    * Done before the next frame once something that holds materials entered the scene or the
    * lighting changed; the materials shared between views are reset by the next view the same way.
    */
+  /**
+   * Behind a Neural Boot (greg, 2026-12-13): the environment put off at construction is built now,
+   * before the shaders are compiled (its materials then compile once, with it). True when it was:
+   * the graphics process filters it at the next presentation, a freeze of its own.
+   */
+  buildPendingEnvironment(): boolean {
+    if (!this.environmentLater || this.editable) return false;
+    this.environmentLater = false;
+    if (this.disposed || this.environment || this.reflections <= 0 || this.renderer.getContext().isContextLost()) return false;
+    const started = performance.now();
+    this.environment = reflectionEnvironment(this.renderer);
+    this.expose('environmentMs', (performance.now() - started).toFixed(0));
+    this.reflectionsDirty = true;
+    this.changes++;
+    return true;
+  }
+
   /** The editor's environment, once its first frame is on screen (OP-5). */
   private buildEnvironmentLater() {
     this.environmentLater = false;
@@ -2131,8 +2153,8 @@ export class View {
     if (this.ziaScreens.size) {
       const moving = animatedZiaScreens(this.ziaScreens.values(), world.player);
       for (const item of this.ziaScreens.values()) {
-        if (item.painted && !moving.has(item) && !isSlideshow(item.entity)) continue;
-        const view = flatScreenView(item.entity, world.player, world.seconds, ZIA_MOODS[world.zia.state.mood].face);
+        if (item.painted && !moving.has(item) && !changesAlone(item.entity)) continue;
+        const view = flatScreenView(item.entity, world.player, world.seconds, ZIA_MOODS[world.zia.state.mood].face, item.entity.screen?.show === 'scores' ? world.scoreBoardRows(item.entity) : undefined);
         key += item.painted ? screenKey(view) + item.screen.motionKey(view, world.seconds) + ';' : 'new;';
       }
     }

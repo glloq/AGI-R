@@ -1,0 +1,25 @@
+/* Storey and zoom of every plan of the Lab, bottom right (the Sons control, greg 2026-12-13). */
+.plan-corner { position: absolute; right: 8px; bottom: 8px; z-index: 4; display: flex; gap: 6px; cursor: default; }
+.plan-storeys, .plan-zoom { display: flex; border: 1px solid #49616d; border-radius: 6px; overflow: hidden; background: rgba(13, 20, 24, .88); }
+.plan-storeys[hidden] { display: none; }
+.plan-corner button, .plan-corner button.has-icon { display: grid; place-items: center; min-width: 28px; height: 26px; padding: 0 6px; border: 0; border-radius: 0; background: transparent; font-size: .78rem; font-variant-numeric: tabular-nums; }
+.plan-corner button[hidden] { display: none; }
+.plan-corner button + button { border-left: 1px solid #49616d; }
+.plan-corner button:hover { background: #22343e; }
+.plan-corner .plan-storeys button[aria-pressed="true"] { background: #d7a464; color: #132129; font-weight: 700; }
+.plan-corner .plan-storeys .plan-storey-empty:not([aria-pressed="true"]) { opacity: .5; }
+.plan-corner [data-plan-storey-add] { color: #9aa7ae; font-style: italic; }
+.plan-corner [data-plan-storey-remove] { color: #e8a093; }
+.plan-corner .icon, .plan-corner svg { width: 15px; height: 15px; }
+.plan-corner .plan-storeys button[data-heard] { position: relative; }
+.plan-corner .plan-storeys button[data-heard]::after {
+  content: ""; position: absolute; top: 2px; right: 2px; width: 6px; height: 6px; border-radius: 50%; background: var(--kind, #75c4d2);
+}
+
+/* Show or hide what is drawn on a plan: one button per layer, the same on every plan. */
+.plan-layers { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.plan-layers button { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border: 1px solid #49616d; border-radius: 6px; background: transparent; color: #9aa7ae; font-size: .76rem; }
+.plan-layers button[aria-pressed="true"] { background: #22343e; color: #e8f0f3; border-color: #6c8796; }
+.plan-layers button .icon, .plan-layers button svg { width: 14px; height: 14px; }
+.plan-layers button small { color: #9aa7ae; font-variant-numeric: tabular-nums; }
+.plan-layers button small:empty { display: none; }

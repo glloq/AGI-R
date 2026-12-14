@@ -6,7 +6,6 @@ import { reactionEntities, type Reaction } from './reactions';
 import { artworkNames } from './surface-materials';
 import { ziaTintWords, type ZiaTint } from './zia-screens';
 import { puzzleWords } from './puzzles';
-import { MINI_GAME_IDS, MINI_GAMES } from './mini-games';
 
 export type EquipmentFamily = 'speaker' | 'camera' | 'item' | 'display' | 'machine' | 'industry' | 'platform' | 'puzzle' | 'minigame';
 
@@ -107,7 +106,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   // show a still image or a few images in turn; computers, consoles and projectors stay in the catalogue.
   machine: {
     name: 'Écrans',
-    help: 'Écrans plats : ZIA peut s’y afficher ; sinon une image fixe, une petite vidéo (images qui défilent) ou rien. Tout se règle dans l’inspecteur.',
+    help: 'Écrans plats : ZIA peut s’y afficher ; sinon une image fixe, une petite vidéo (images qui défilent), le tableau des scores de la partie ou rien. Tout se règle dans l’inspecteur.',
     types: [],
     assets: ['monitor', 'video-conference-screen', 'tv-stand', 'monitor-wall', 'patient-monitor', 'room-booking-panel'],
     background: '#06140a',
@@ -118,6 +117,8 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       { value: 'zia:tv-stand', label: 'Écran sur pied' },
       { value: 'zia:room-booking-panel', label: 'Petit écran mural' },
       { value: 'zia:monitor-wall', label: 'Mur d’écrans' },
+      // Lot Z-13: a large flat screen set as the score board of the play.
+      { value: 'scores:video-conference-screen', label: 'Tableau des scores' },
       { value: 'screen-text', label: 'Écran à texte' },
     ],
   },
@@ -144,7 +145,9 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
     assets: ['floor-grating', 'roof-walkway'],
     models: [
       // Lot P-0: the parametric platform first (size, form, style and edges in the inspector).
-      { value: 'form:platform', label: 'Plateforme' },
+      // Lot PF-1 (docs/92): for R-01 and for a person, two cards.
+      { value: 'form:platform', label: 'Plateforme robot' },
+      { value: 'form:platform:human', label: 'Plateforme humaine' },
       { value: 'lift', label: 'Ascenseur' },
       { value: 'prefab:ramp', label: 'Rampe' },
       // Lot P-4 (greg answer 134): thrown up, slid down, carried along.
@@ -191,9 +194,10 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   // easiest to the hardest for the player; solved, it gives its signal (a light, a door…).
   minigame: {
     name: 'Mini-jeux',
-    help: 'Un écran qui ouvre un petit jeu 2D (grille ou arcade) dans sa fenêtre ; réussi, il donne son signal.',
+    help: 'Une borne d’arcade : son jeu (18, du plus simple au plus dur) se choisit dans l’inspecteur ; réussi, il donne son signal.',
     types: [],
-    models: MINI_GAME_IDS.map(game => ({ value: `prefab:puzzle-${game}`, label: `${MINI_GAMES[game].label} (${MINI_GAMES[game].group.toLowerCase()})` })),
+    // MJ-12 (greg 2026-12-13): one cabinet; its game is chosen in the inspector.
+    models: [{ value: 'prefab:arcade-cabinet', label: 'Borne d’arcade' }],
     next: 'when',
     unlinked: 'Ne donne son signal à rien encore',
   },
@@ -278,7 +282,7 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
       ...(message ? { detail: message.length > 48 ? `${message.slice(0, 47)}…` : message } : {}),
       ...(kind ? { kind, pair: pair!, lonely: kind === 'item' ? !disk && !sockets.length : !wanted } : {}),
       ...(entity.zia || entity.screen ? { tags: [
-        ...(entity.screen ? [entity.screen.show === 'off' ? 'Éteint' : entity.screen.show === 'image' ? 'Image fixe' : `Vidéo : ${entity.screen.images?.length ?? 0} images`] : []),
+        ...(entity.screen ? [entity.screen.show === 'off' ? 'Éteint' : entity.screen.show === 'scores' ? 'Tableau des scores' : entity.screen.show === 'image' ? 'Image fixe' : `Vidéo : ${entity.screen.images?.length ?? 0} images`] : []),
         ...(entity.zia ? [`ZIA · ${ziaTintWords[entity.zia.tint as ZiaTint] ?? ''}`] : []),
       ] } : {}),
       ...(mechanism.type === 'decal' ? { tags: [mechanism.clue ? 'Indice' : '', mechanism.reveal === 'robot-lamp' ? 'Lampe de R-01' : mechanism.reveal === 'light' ? 'Éclairé seulement' : ''].filter(Boolean) } : {}),

@@ -8,6 +8,7 @@ import { collisionBodies, routeBodies } from '../content/collision-bodies';
 import { COLLISION_TIERS, collisionTiers, TIER_COLOURS, TIER_LABELS } from '../content/collision-tiers';
 import { ceilingsOf, setViewAids, viewAids } from './view-aids-pref';
 import { levelStoreys, otherStoreys } from '../content/storey-view';
+import { mountBuildPlan } from './plan/build-plan';
 
 /** View aids icons (lot C2), kept here: icons.ts is in the game's bundle. */
 const AID_ICONS = {
@@ -48,6 +49,7 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
   group.dataset.viewAids = '';
   const sep = '<span class="editor-topbar-sep" aria-hidden="true"></span>';
   group.innerHTML = `
+    <button class="has-icon" type="button" data-aid="plan" aria-label="Plan 2D à la place de la vue 3D" aria-pressed="false">${iconSvg(iconPaths('plan'))}</button>${sep}
     <button class="has-icon" type="button" data-aid="camera" aria-label="Caméra libre" aria-pressed="false">${iconSvg(AID_ICONS.orbitFree)}</button>${sep}
     <button class="has-icon" type="button" data-aid="light" aria-label="Éclairage : travail ou jeu" aria-pressed="true">${iconSvg(iconPaths('bulb'))}</button>${sep}
     <button class="has-icon" type="button" data-aid="ceilings" aria-label="Masquer les plafonds" aria-pressed="false">${iconSvg(AID_ICONS.ceilings)}</button>
@@ -68,6 +70,10 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
   const collisionButton = button('collisions');
   const infoButton = button('info');
   const linesButton = button('lines');
+  // Lot PV-3 (docs/91): the plan in place of the 3D view, to lay out the objects on the ground.
+  const planButton = button('plan');
+  const buildPlan = mountBuildPlan(stage, editor, session, () => draw());
+  planButton.onclick = () => buildPlan.toggle();
   // Legend of the collision view, over the view's bottom left corner; built only when shown.
   const legend = document.createElement('div');
   legend.className = 'collision-legend';
@@ -80,8 +86,44 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
   /** The storey shown alone (« Étage seul »), and what was hidden for it. */
   let floor: { storey: number; hidden: string[] } | undefined;
 
+  /**
+   * Maj held over the Lab, or a right drag begun with it (its mode stays until the release): the
+   * « Caméra libre » button shows the other mode while it lasts (greg, 2026-12-13).
+   */
+  const shift = { key: false, drag: false, get on() { return this.key || this.drag; } };
+  const typing = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+  const setShift = (key: boolean, drag = shift.drag) => {
+    if (key === shift.key && drag === shift.drag) return;
+    const was = shift.on;
+    shift.key = key;
+    shift.drag = drag;
+    if (shift.on !== was) drawCamera();
+  };
+  // Ctrl alone does the same (q. 760, Firefox); a shortcut (Ctrl+Z…) puts the button back at once.
+  const swapKey = (event: KeyboardEvent) => event.key === 'Shift' || event.key === 'Control';
+  window.addEventListener('keydown', event => {
+    if (swapKey(event) && !typing(event.target)) setShift(true);
+    else if (!swapKey(event)) setShift(false);
+  });
+  window.addEventListener('keyup', event => { if (swapKey(event)) setShift(false); });
+  window.addEventListener('blur', () => setShift(false, false));
+  stage.addEventListener('pointerdown', event => {
+    if (event.button === 2 && (event.shiftKey || event.ctrlKey) && event.target instanceof HTMLCanvasElement) setShift(shift.key, true);
+  }, { capture: true });
+  window.addEventListener('pointerup', event => { if (event.button === 2) setShift((event.shiftKey || event.ctrlKey) && shift.key, false); }, { capture: true });
+
+  /** Only the camera button: Maj and Ctrl redraw it alone, nothing else of the bar. */
+  function drawCamera() {
+    camera.setAttribute('aria-pressed', String((viewAids().camera === 'free') !== shift.on));
+    camera.toggleAttribute('data-shift', shift.on);
+  }
+
   function draw() {
     const room = editor.document;
+    planButton.setAttribute('aria-pressed', String(buildPlan.on));
+    planButton.title = buildPlan.on
+      ? 'Plan 2D montré à la place de la vue 3D (en pause) : glisser un objet le déplace au sol, R le tourne. Cliquer pour revenir à la vue 3D'
+      : 'Plan 2D à la place de la vue 3D : poser et déplacer les objets au sol sans la 3D (la vue 3D se met en pause)';
     const ceilingIds = room ? ceilingsOf(room.entities) : [];
     const hidden = ceilingIds.length > 0 && ceilingIds.every(id => editor.isHidden(id));
     ceilings.setAttribute('aria-pressed', String(hidden));
@@ -105,10 +147,11 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
     storeyButton.title = storeys.length < 2 ? 'Étage seul : le niveau n’a qu’un étage'
       : floor ? `Seul « ${storeys[floor.storey]!.label} » est montré. Cliquer pour ${floor.storey + 1 < storeys.length ? `« ${storeys[floor.storey + 1]!.label} »` : 'tout montrer'}`
         : `Montrer un seul étage pour y travailler (les autres sont cachés dans l’éditeur) : cliquer pour « ${storeys[0]!.label} », encore pour le suivant`;
-    camera.setAttribute('aria-pressed', String(aids.camera === 'free'));
+    // Maj held (or a right drag begun with it): the button shows the mode the drag takes.
+    drawCamera();
     camera.title = aids.camera === 'free'
-      ? 'Caméra libre, comme dans Meshs : clic molette tourne autour du pivot, clic droit (ou Maj) glisse la vue dans le plan de l’écran, en hauteur aussi ; Maj + clic droit : hauteur bloquée. Cliquer pour revenir à la caméra au sol'
-      : 'Caméra au sol : clic molette tourne autour du pivot, clic droit (ou Maj) glisse la vue sur le sol ; Maj + clic droit : en hauteur aussi. Cliquer pour la caméra libre de Meshs (glisser aussi en hauteur)';
+      ? 'Caméra libre, comme dans Meshs : clic molette tourne autour du pivot, clic droit (ou Maj) glisse la vue dans le plan de l’écran, en hauteur aussi ; Maj ou Ctrl + clic droit : hauteur bloquée. Cliquer pour revenir à la caméra au sol'
+      : 'Caméra au sol : clic molette tourne autour du pivot, clic droit (ou Maj) glisse la vue sur le sol ; Maj ou Ctrl + clic droit : en hauteur aussi. Cliquer pour la caméra libre de Meshs (glisser aussi en hauteur)';
     infoButton.setAttribute('aria-pressed', String(aids.info));
     infoButton.title = aids.info
       ? 'Infos de la sélection montrées dans la vue (cotes de saut…). Cliquer pour les cacher'
@@ -160,7 +203,7 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
     const style = viewAids().camera === 'free' ? 'ground' : 'free';
     setViewAids({ camera: style });
     session().edit.cameraStyle = style;
-    editor.report(style === 'free' ? 'Caméra libre (comme Meshs) : clic molette pour tourner, clic droit pour glisser la vue, en hauteur aussi ; Maj + clic droit : hauteur bloquée.' : 'Caméra au sol : clic molette pour tourner, clic droit pour glisser la vue sur le sol ; Maj + clic droit : en hauteur aussi.');
+    editor.report(style === 'free' ? 'Caméra libre (comme Meshs) : clic molette pour tourner, clic droit pour glisser la vue, en hauteur aussi ; Maj ou Ctrl + clic droit : hauteur bloquée.' : 'Caméra au sol : clic molette pour tourner, clic droit pour glisser la vue sur le sol ; Maj ou Ctrl + clic droit : en hauteur aussi.');
     draw();
   };
   collisionButton.onclick = () => {
@@ -251,6 +294,8 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
   return {
     /** The light of the view changed elsewhere (level settings): the button follows. */
     sync: draw,
+    /** Lot PV-3b: the ray of a page point while the plan covers the view (undefined: aim in 3D). */
+    planRay: (x: number, y: number) => buildPlan.ray(x, y),
     /** Leaving the editor: everything shown again. */
     reset() {
       alone = undefined;
@@ -259,6 +304,7 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
     },
     dispose() {
       stop();
+      buildPlan.dispose();
       group.remove();
       legend.remove();
     },

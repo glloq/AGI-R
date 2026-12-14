@@ -35,10 +35,15 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
    */
   let startDrag: { pointer: number; x: number; y: number; moved: boolean; capsule?: Entity; to?: Vec3; valid: boolean } | undefined;
 
+  /** Set while a plan covers the view: the ray of a page point (undefined: the 3D view's). */
+  let planRay: ((x: number, y: number) => { origin: Vec3; direction: Vec3 } | undefined) | undefined;
+
   function hitAt(x: number, y: number, ignore?: string) {
     const room = editor.document;
     if (!room) return undefined;
-    const { origin, direction } = session().edit.ray(x, y);
+    // The plan shown in place of the 3D view (lot PV-3b, docs/91): a ray straight down at the
+    // ground point under the pointer, so the catalogue adds on the plan where it is aimed.
+    const { origin, direction } = planRay?.(x, y) ?? session().edit.ray(x, y);
     // Walls and ceiling cut away by the editor camera let the pointer reach the room behind.
     const cut = session().edit.cutaway;
     const visible = cut.size ? { entities: room.entities.filter(entity => !cut.has(entity.id)) } : room;
@@ -251,6 +256,8 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
 
   return {
     centre,
+    /** Lot PV-3b: the rays of the plan that covers the view, or undefined to aim in 3D again. */
+    aimFrom(ray: typeof planRay) { planRay = ray; },
     /** Updates the drop preview for the element being dragged; returns whether a drop is possible. */
     preview(choice: string, x: number, y: number) {
       if (!editor.editing) return false;

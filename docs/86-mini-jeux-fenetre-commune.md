@@ -133,3 +133,38 @@ Séquence, Tuyaux, Tir, Rythme, Détecteur, Esquive, Raquettes, Serpent, Briques
 - Écrans de départ, de pause, de fin : une carte arrondie bordée de la couleur du résultat.
 - Coût : quelques chemins arrondis de plus par image, toujours au plus 30 images/s ; rien dans le
   jeu initial.
+
+## 11. MJ-12 : une seule borne d'arcade (greg, 2026-12-13 17 h 24)
+
+- **Un seul asset 3D** : `arcade-cabinet` du kit (petite borne low poly, 0,62 × 1,5 × 0,6 m) :
+  socle, caisson, panneau de commande incliné (manette, deux boutons), écran penché, fronton
+  lumineux. La couleur de l'entité peint les flancs, le fronton et les boutons ; elle suit le jeu
+  choisi (`CABINET_COLORS`, une couleur par jeu). L'écran a sa géométrie partagée
+  (`arcadeScreenLayout`) : le robot s'y place et le regarde comme un terminal.
+- **Outils → Mini-jeux** n'a plus qu'une carte, « Borne d'arcade » (`prefab:arcade-cabinet` : la
+  borne et son voyant relié, récompense par défaut). Le glisser-déposer des cartes d'Outils vient
+  du fil plateformes (générique pour toutes les familles).
+- **Inspecteur** : le jeu se choisit par **icône** (une par jeu, nom au survol) ; la fiche se
+  redessine pour ce jeu, la borne prend sa couleur, un titre resté celui de l'ancien jeu suit le
+  nouveau. La borne multi-jeux coche aussi des icônes.
+- Les écrans des trois jeux de grille (Tuyaux, Taquin, Interrupteurs) restent dans le Catalogue →
+  Énigmes de porte ; les 15 cartes « un jeu par écran » sont retirées.
+- **Séquence** (jeu de mémoire, demandé par greg) : disque en quatre quarts de couleur autour d'un
+  moyeu qui montre la manche, une note par quart (`voice` de la boucle d'arcade).
+- Complexe : la borne du mur sud de l'accueil est cette borne (son voyant retiré : carte de lumière).
+
+### Familles d'interactions à venir (structure, rien de codé)
+
+greg prévoit d'autres familles à côté de l'arcade : logique, électrique, électronique, optique,
+avec mix 3D dans le monde (caméra bloquée sur l'objet, interface de joueur propre à l'énigme :
+points et angles limités pour l'optique, nombre d'outils limité…). Ce que la borne pose déjà :
+
+1. **Un asset par famille**, réglé dans l'inspecteur (comme la borne : un modèle du kit, une
+   couleur ou une variante selon le contenu choisi).
+2. **Le contenu** reste un champ du mécanisme `terminal` (`grid` pour l'arcade) ; une famille
+   nouvelle ajoutera son champ facultatif (pas de montée de schéma) et son module chargé à la
+   demande, comme `apps/mini-games/*`.
+3. **Le choix par icônes** (`apps/mini-game-icons.ts`) se généralise : un jeu d'icônes par famille.
+4. **La vue** : l'arcade s'ouvre dans la fenêtre 2D commune ; les familles 3D garderont la même
+   coque (titre, ✕, statut, Fermer) mais une caméra bloquée sur l'objet au lieu du canevas.
+5. Rien n'est écrit pour ces familles tant que greg n'a pas choisi la première.

@@ -85,7 +85,7 @@ const stem = (line: string) => line.replace(/\s*\d+\/\d+$/, '');
  * its styles and identifiers touch nothing of the page. Returns undefined without a 2D canvas (the
  * page keeps its classic boot screen). `onTransfer` runs once, right before the boot is released.
  */
-export function mountNeuralBoot(host: HTMLElement, config: NeuralBootConfig, onTransfer: () => void): NeuralBoot | undefined {
+export function mountNeuralBoot(host: HTMLElement, config: NeuralBootConfig, onTransfer: () => void, options: { pace?: boolean } = {}): NeuralBoot | undefined {
   const root = host.shadowRoot ?? host.attachShadow({ mode: 'open' });
   const style = document.createElement('style');
   style.textContent = NEURAL_BOOT_CSS;
@@ -114,6 +114,7 @@ export function mountNeuralBoot(host: HTMLElement, config: NeuralBootConfig, onT
     engine = undefined;
     root.replaceChildren();
     host.remove();
+    delete document.documentElement.dataset.neuralPace;
   }
 
   engine = startNeuralBoot(root, config, {
@@ -145,6 +146,8 @@ export function mountNeuralBoot(host: HTMLElement, config: NeuralBootConfig, onT
     root.replaceChildren();
     return undefined;
   }
+  // The load leaves the mini-world room to move between its heavy steps (src/loading/browser.ts).
+  if (options.pace) document.documentElement.dataset.neuralPace = '';
 
   const handle: NeuralBoot = {
     get phase() {

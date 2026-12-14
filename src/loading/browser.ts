@@ -74,6 +74,20 @@ export function reportBoot(host: HTMLElement, detail: BootUpdate) {
  * on screen during that step instead of being shown and hidden inside one frozen task. A hidden
  * tab paints nothing: a short timer then lets the load go on.
  */
+/**
+ * Breathing room for the Neural Boot (greg, 2026-12-13): a heavy synchronous step (building the
+ * room, compiling its shaders, drawing it first) freezes the page, the mini-world with it. While a
+ * boot asks for it (`data-neural-pace` on <html>), the load leaves it this long between two such
+ * steps, so the player can move the ball between the freezes: the load is a little longer.
+ */
+export const BOOT_BREATH_MS = 450;
+export const bootPacing = () => document.documentElement.dataset.neuralPace !== undefined;
+/** Resolves after BOOT_BREATH_MS of boot frames, at once without a boot asking for it. */
+export function breathe(): Promise<void> {
+  if (!bootPacing() || document.hidden) return Promise.resolve();
+  return new Promise(resolve => setTimeout(resolve, BOOT_BREATH_MS));
+}
+
 export function nextPaint(): Promise<void> {
   return new Promise(resolve => {
     let done = false;

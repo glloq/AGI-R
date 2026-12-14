@@ -1,4 +1,4 @@
-import { DOOR_LOOK_SPECS, doorLook, ROOM_LIGHT_MODES, type RoomLightMode, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, OPENING_FRAMES, type DoorFrame, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, SKIRTING_STYLES, type SkirtingStyle, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme } from './floor-plan-data';
+import { DOOR_LOOK_SPECS, doorLook, doorMotion, doorMotionsFor, DOOR_MOTION_LABELS, type DoorMotion, ROOM_LIGHT_MODES, type RoomLightMode, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, OPENING_FRAMES, type DoorFrame, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, SKIRTING_STYLES, type SkirtingStyle, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme } from './floor-plan-data';
 import { DUCT_DECK, autoHatchLinks, ductEnds, isHatchReader, keyHatchLinks, ductEntities, ductFootprint, ductProblem, ductRamps, junctionAt, portalEntities, portalPlacement, wallHoles, type DuctSurroundings } from './floor-plan-ducts';
 import { kitColors } from './asset-kit';
 import { FRAME_SIZES, frameFor } from './opening-frame';
@@ -16,7 +16,7 @@ import { currentRoomSchema, floorPlanSchema, ROOM_LIMITS, ROOM_SCHEMA_VERSION, S
  * slides into the wall), an arch (no lintel) or a low passage for the robot.
  */
 
-export { DOOR_LOOK_SPECS, doorLook, ROOM_LIGHT_MODES, SKIRTING_STYLES, type SkirtingStyle, type RoomLightMode, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, OPENING_FRAMES, type DoorFrame, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme };
+export { DOOR_LOOK_SPECS, doorLook, doorMotion, doorMotionsFor, DOOR_MOTION_LABELS, type DoorMotion, ROOM_LIGHT_MODES, SKIRTING_STYLES, type SkirtingStyle, type RoomLightMode, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, OPENING_FRAMES, type DoorFrame, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme };
 
 type PlanRoom = FloorPlan['rooms'][number];
 type PlanDoor = FloorPlan['doors'][number];
@@ -818,14 +818,62 @@ function wallSurface(plan: FloorPlan, position: Vec3, size: Vec3): NonNullable<E
  * A door of the plan given another kind or look (ADR 0084): a new kind takes its usual height (an
  * arch goes up to the ceiling); a look that does not fit the kind is dropped.
  */
-export function restyleDoor(plan: FloorPlan, doorId: string, pick: { readonly kind: OpeningKind; readonly look?: DoorLook | undefined }): FloorPlan {
+export function restyleDoor(plan: FloorPlan, doorId: string, pick: { readonly kind: OpeningKind; readonly look?: DoorLook | undefined; readonly motion?: DoorMotion | undefined; readonly flip?: boolean | undefined }): FloorPlan {
   return { ...plan, doors: plan.doors.map(door => {
     if (door.id !== doorId) return door;
     const height = pick.kind === door.kind ? door.height : pick.kind === 'arch' ? plan.height : Math.min(OPENING_DEFAULTS[pick.kind].height, round(plan.height - 0.2));
-    const next: typeof door = { ...door, kind: pick.kind, height, look: pick.look };
+    // AC-1: the motion chosen, else the door's own while its kind stays; dropped when the look refuses it.
+    const motion = pick.motion ?? (pick.kind === door.kind ? door.motion : undefined);
+    const flip = pick.flip ?? door.flip;
+    const next: typeof door = { ...door, kind: pick.kind, height, look: pick.look, motion, flip: flip || undefined };
     if (!pick.look || !DOOR_LOOK_SPECS[pick.look].kinds.includes(pick.kind)) delete next.look;
+    if (!motion || !doorMotionsFor(next.look).includes(motion) || pick.kind === 'crawl' || pick.kind === 'passage' || pick.kind === 'arch') delete next.motion;
+    if (!next.flip) delete next.flip;
     return next;
   }) };
+}
+
+/** A door of two leaves (AC-1): its second leaf follows the first. */
+const isDouble = (door: PlanDoor) => ['slide2', 'swing2'].includes(doorMotion(door, doorLook(door, false)));
+
+type Leaf = { position: Vec3; size: Vec3; mechanism: Extract<NonNullable<Entity['mechanism']>, { type: 'door' }> };
+
+/**
+ * The leaves of a door of the plan and how they open (lot AC-1, docs/93): one leaf, or two halves
+ * for a double door (`plan-leaf-…` follows `plan-door-…`, floorPlanLinks). `base` is the closed leaf
+ * across the whole opening, and the old rising `travel`. A swinging leaf opens into the larger room
+ * (question 741), the other one with `flip`; a sliding leaf slides towards +axis, the other way with `flip`.
+ * A door of an upper storey never sinks (it would pass through the room below): it rises.
+ */
+function doorLeaves(door: PlanDoor, motion: DoorMotion, first: Segment, base: { position: Vec3; size: Vec3; travel: Vec3 }): Leaf[] {
+  const along = first.axis === 'x' ? 0 : 2;
+  const width = base.size[along];
+  const area = (room: PlanRoom | undefined) => room ? room.width * room.depth + (room.parts ?? []).reduce((sum, part) => sum + part.width * part.depth, 0) : -1;
+  const intoAfter = (area(first.after) >= area(first.before)) !== Boolean(door.flip);
+  const sign = door.flip ? -1 : 1;
+  const axisName = first.axis === 'x' ? 'x' : 'z';
+  const crossName = first.axis === 'x' ? 'z' : 'x';
+  const half = (side: -1 | 1): { position: Vec3; size: Vec3 } => {
+    const position = [...base.position] as Vec3;
+    position[along] = round(position[along] + side * width / 4);
+    const size = [...base.size] as Vec3;
+    size[along] = round(width / 2);
+    return { position, size };
+  };
+  const slideBy = (length: number, side: number): Vec3 => {
+    const travel: Vec3 = [0, 0, 0];
+    travel[along] = round(side * length * 0.95);
+    return travel;
+  };
+  const swing = (side: -1 | 1) => ({ hinge: `${side < 0 ? '-' : '+'}${axisName}` as const, toward: `${intoAfter ? '+' : '-'}${crossName}` as const });
+  switch (motion === 'down' && door.storey ? 'up' : motion) {
+    case 'down': return [{ position: base.position, size: base.size, mechanism: { type: 'door', travel: [0, -base.travel[1], 0] } }];
+    case 'slide': return [{ position: base.position, size: base.size, mechanism: { type: 'door', travel: slideBy(width, sign) } }];
+    case 'slide2': return ([-1, 1] as const).map(side => ({ ...half(side), mechanism: { type: 'door', travel: slideBy(width / 2, side) } }));
+    case 'swing': return [{ position: base.position, size: base.size, mechanism: { type: 'door', travel: [0, 0, 0], swing: swing(door.flip ? 1 : -1) } }];
+    case 'swing2': return ([-1, 1] as const).map(side => ({ ...half(side), mechanism: { type: 'door', travel: [0, 0, 0], swing: swing(side) } }));
+    default: return [{ position: base.position, size: base.size, mechanism: { type: 'door', travel: base.travel } }];
+  }
 }
 
 /**
@@ -984,8 +1032,7 @@ function storeyFloorEntities(plan: FloorPlan, roofHoles: Readonly<Record<string,
     const centre = round(doorBase(door, segments) + door.height / 2);
     const position: Vec3 = first.axis === 'x' ? [middle, centre, first.line] : [first.line, centre, middle];
     const size: Vec3 = first.axis === 'x' ? [to - from, door.height, thickness] : [thickness, door.height, to - from];
-    const slide = (to - from) * 0.95;
-    const travel: Vec3 = door.kind === 'door' ? [0, door.height * 0.95, 0] : first.axis === 'x' ? [slide, 0, 0] : [0, 0, slide];
+    const travel: Vec3 = [0, door.height * 0.95, 0];
     const nowhere = leadsNowhere(plan, door, segments);
     const id = doorLook(door, nowhere);
     const look = id ? DOOR_LOOK_SPECS[id] : undefined;
@@ -1001,10 +1048,11 @@ function storeyFloorEntities(plan: FloorPlan, roofHoles: Readonly<Record<string,
       } as Entity);
       continue;
     }
-    entities.push({
-      id: `plan-door-${door.id}`, label: `Porte${named} · ${first.before?.label ?? '?'} / ${first.after?.label ?? '?'}`, structure: 'door', solid: true,
-      position, size, ...drawn, mechanism: { type: 'door', travel },
-    } as Entity);
+    const label = `Porte${named} · ${first.before?.label ?? '?'} / ${first.after?.label ?? '?'}`;
+    entities.push(...doorLeaves(door, doorMotion(door, id), first, { position, size, travel }).map((leaf, index) => ({
+      id: index ? `plan-leaf-${door.id}` : `plan-door-${door.id}`, label: index ? `${label} (2e vantail)` : label, structure: 'door', solid: true,
+      position: leaf.position, size: leaf.size, ...drawn, mechanism: leaf.mechanism,
+    } as Entity)));
   }
   // Pillars: floor to ceiling, in the wall finish (or tint) of their room, in their shape.
   for (const pillar of plan.pillars) {
@@ -1276,10 +1324,13 @@ export function floorPlanLinks(input: FloorPlanInput): { from: string; to: strin
   const segments = planSegments(plan);
   const doors = plan.doors.filter(door => hasLeaf(door) && door.auto && doorPlacement(plan, door) && !leadsNowhere(plan, door, segments))
     .map(door => ({ from: `plan-zone-${door.id}`, to: `plan-door-${door.id}` }));
+  // AC-1: the second leaf of a double door follows the first (its zone, a wire or a reaction).
+  const leaves = plan.doors.filter(door => hasLeaf(door) && doorPlacement(plan, door) && !leadsNowhere(plan, door, segments) && isDouble(door))
+    .map(door => ({ from: `plan-door-${door.id}`, to: `plan-leaf-${door.id}` }));
   // Self-opening hatches (lot CD-3); an end joined to another duct has no hatch.
   const hatches = autoHatchLinks(plan.ducts.map(duct => ({ ...duct, hatch: duct.hatch?.map((on, end) => on && !junctionAt(duct, end as 0 | 1, plan.ducts)) as [boolean, boolean] | undefined })));
   const keyed = keyHatchLinks(plan.ducts.map(duct => ({ ...duct, hatch: duct.hatch?.map((on, end) => on && !junctionAt(duct, end as 0 | 1, plan.ducts)) as [boolean, boolean] | undefined })));
-  return [...doors, ...hatches, ...keyed];
+  return [...doors, ...leaves, ...hatches, ...keyed];
 }
 
 /** Whether R-01 (a disc of `margin` m) would stand in a pillar or an interior wall at (x, z). */
@@ -1390,7 +1441,10 @@ export function applyFloorPlan(room: Room, input: FloorPlanInput): Room {
     // A floor of the plan keeps its physical material (v60): its id is the room's, whatever the plan redraws.
     if (entity.structure === 'floor' && before?.structure === 'floor' && before.physics) return { ...entity, physics: before.physics } as Entity;
     if (!entity.mechanism || before?.mechanism?.type !== entity.mechanism.type) return entity;
-    return { ...entity, label: before.label, mechanism: { ...before.mechanism, ...entity.mechanism } } as Entity;
+    const mechanism: Record<string, unknown> = { ...before.mechanism, ...entity.mechanism };
+    // AC-1: how a leaf opens is the plan's (a door made to rise again loses its hinges).
+    if (entity.mechanism.type === 'door' && !entity.mechanism.swing) delete mechanism.swing;
+    return { ...entity, label: before.label, mechanism } as Entity;
   }).filter(readerFor(room.entities.filter(entity => !entity.structure)));
   const ids = new Set([...structure.map(entity => entity.id), ...room.entities.filter(entity => !entity.structure).map(entity => entity.id)]);
   // Content resting on a floor (or hanging from a wall) that the new plan removes is set free.
@@ -1618,3 +1672,44 @@ export function slideOpening(input: FloorPlanInput, doorId: string, along: numbe
   return floorPlanSchema.parse({ ...plan, doors: plan.doors.map(item => item.id === doorId
     ? at.axis === 'x' ? { ...item, x: value, z: round(at.line) } : { ...item, z: value, x: round(at.line) } : item) });
 }
+
+/**
+ * Lot AC-2 (docs/93): the doors of the plan whose leaf was moved in the 3D view (or on the plan of
+ * « Construire »), slid along their wall by as much as the leaf moved; undefined when none moved.
+ * A move across the wall is ignored: the door stays in its wall (the plan moves it to another one).
+ */
+export function planWithMovedDoors(before: Pick<Room, 'entities' | 'floorPlan'>, after: Pick<Room, 'entities'>): FloorPlan | undefined {
+  if (!before.floorPlan) return undefined;
+  let plan = floorPlanSchema.parse(before.floorPlan);
+  const old = new Map(before.entities.map(entity => [entity.id, entity]));
+  let moved = false;
+  const done = new Set<string>();
+  for (const entity of after.entities) {
+    const match = /^plan-(?:door|leaf)-(.+)$/.exec(entity.id);
+    const was = old.get(entity.id);
+    if (!match || !was || done.has(match[1]!)) continue;
+    const door = plan.doors.find(item => item.id === match[1]);
+    const at = door && doorPlacement(plan, door);
+    if (!door || !at) continue;
+    const k = at.axis === 'x' ? 0 : 2;
+    const delta = entity.position[k]! - was.position[k]!;
+    if (Math.abs(delta) < EPS) continue;
+    done.add(door.id);
+    // As far as the plan allows: off the corners and the other openings (else a shorter slide).
+    const from = at.axis === 'x' ? door.x : door.z;
+    const coordinate = (next: FloorPlan) => { const item = next.doors.find(other => other.id === door.id)!; return at.axis === 'x' ? item.x : item.z; };
+    const end = coordinate(slideOpening(plan, door.id, from + delta));
+    let fits: FloorPlan | undefined;
+    for (let back = 0; back <= Math.abs(end - from) + EPS && !fits; back += 0.05) {
+      const next = slideOpening(plan, door.id, end - Math.sign(end - from) * back);
+      if (Math.abs(coordinate(next) - from) > EPS && !checkFloorPlan(next).length) fits = next;
+    }
+    if (!fits) continue;
+    plan = fits;
+    moved = true;
+  }
+  return moved ? plan : undefined;
+}
+
+/** Whether an entity is a leaf of a door of the plan (AC-2: it moves along its wall in the 3D view). */
+export const isPlanDoorLeaf = (entity: Pick<Entity, 'id' | 'structure'>) => entity.structure === 'door' && /^plan-(?:door|leaf)-/.test(entity.id);

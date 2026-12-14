@@ -72,16 +72,24 @@ test('MJ-3 : le labyrinthe se joue au clavier, le monde continue si l’auteur l
   await expect(board).toHaveAttribute('data-mini-status', /^Pas : [12]$/);
 });
 
-test('Lab : la carte « Raquettes » de Mini-jeux se règle (niveau, fenêtre) et s’essaie dans sa fenêtre', async ({ page }) => {
+test('Lab : la borne d’arcade de Mini-jeux choisit son jeu par icône, se règle et s’essaie dans sa fenêtre', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
   await left.getByRole('button', { name: 'Mini-jeux', exact: true }).click();
   const side = left.locator('[data-equipment-side]');
-  await side.locator('[data-equipment-model="prefab:puzzle-paddle"]').click();
+  await side.locator('[data-equipment-model="prefab:arcade-cabinet"]').click();
   const screen = side.locator('[data-equipment-item]').filter({ hasText: 'Raquettes moyen' });
   await screen.click();
+  // MJ-12: one cabinet; its game is chosen by icon (the name on hover), the sheet follows it.
+  await expect(page.locator('[data-grid-settings="paddle"]')).toBeVisible();
+  await page.locator('[data-grid-settings] [data-grid-game="bricks"]').click();
+  await expect(page.locator('[data-grid-settings="bricks"]')).toBeVisible();
+  await expect(page.locator('[data-grid-settings] [data-grid-game="bricks"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-grid-settings] [data-grid-game="bricks"]')).toHaveAttribute('title', /Briques/);
+  await expect(side.locator('[data-equipment-item]').filter({ hasText: 'Briques moyen' })).toBeVisible();
+  await page.locator('[data-grid-settings] [data-grid-game="paddle"]').click();
   const sheet = page.locator('[data-grid-settings="paddle"]');
   await expect(sheet).toBeVisible();
   await sheet.locator('[data-grid-size]').selectOption({ label: 'Expert' });
@@ -94,7 +102,7 @@ test('Lab : la carte « Raquettes » de Mini-jeux se règle (niveau, fenêtre) e
   await page.locator('[data-grid-settings] [data-mini-advanced] summary').click();
   await expect(page.locator('[data-grid-settings] [data-mini-window="frame"]')).toHaveValue('tablet');
   await page.locator('[data-grid-settings] [data-mini-trial]').click();
-  const window = page.getByRole('dialog', { name: 'Écran du mini-jeu' });
+  const window = page.getByRole('dialog', { name: 'Borne d’arcade' });
   await expect(window).toHaveClass(/mg-frame-tablet/);
   await expect(window).toHaveClass(/mg-size-small/);
   await expect(window.locator('.mg-trial')).toHaveText('Essai : gagner ne change rien au niveau.');
