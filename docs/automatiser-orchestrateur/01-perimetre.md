@@ -1,0 +1,55 @@
+# 01 — Périmètre et contrat de l'orchestrateur
+Révision 0.1 — cible proposée, à confronter au code en O00.
+
+## Principes sémantiques
+Réaction = événement ponctuel, conditions lues au déclenchement, liste d'actions ordonnées/parallelisées selon le modèle natif. Lien d'état = dépendance continue « tant que ». Séquence/animation = ressource existante ou orchestration d'étapes ; ne pas créer un troisième moteur par commodité graphique. Un fil n'est pas une impulsion. Une action ne doit pas être rejouée à chaque frame.
+
+| ID | Domaine | États et événements à étudier | Commandes à étudier | Source d'autorité |
+|---|---|---|---|---|
+| CAP-01 | Monde / pièces | présence, entrée/sortie, position, visibilité, collision, alimentation | afficher, activer, verrouiller, réinitialiser | Construire / registre scène |
+| CAP-02 | Mécanismes | capteurs, poids, distance, course, rotation, fin de cycle, obstacle | portes, vérins, moteurs, convoyeurs, préhension, AGV | mécanismes natifs |
+| CAP-03 | R-01 physique | batterie, recharge, position, mode, chute, objet porté | déplacement, rotation, recharge, remise en place, équipements | contrôleur robot |
+| CAP-04 | R-01 capacités | installé, débloqué, autorisé, disponible ; usage ponctuel | déblocage durable, autorisation temporaire, lampe, zoom, photo, pince, disquette | capacités natives |
+| CAP-05 | Joueur | appui/relâchement, regard, interaction, temps, tentatives, inactivité | autorisations, tutoriels, prise/restitution contrôle | contrôleur joueur |
+| CAP-06 | Vue caméra | mode, cible, FOV, position, transition, contrôle | plan, suivi, zoom, verrou, retour joueur | caméra / Animer |
+| CAP-07 | HUD et écran | visibilité, cible, message actif, choix | objectif, réticule, icônes, sous-titres, flash/fondu/confettis | interface native |
+| CAP-08 | ZIA / terminaux | connexion, choix, message reçu, émotion, indice | dialogue, expression, moustache, regard, réponse conditionnelle | terminal / ressources ZIA |
+| CAP-09 | Énigmes | code, séquence, comptage, tolérance, spatial, optique, méthode de résolution | démarrer, valider, réarmer, échec | logique auteur + capteurs |
+| CAP-10 | Sons | état lecture, fin, source | jouer, boucle, arrêter, volume, spatialisation | Sons |
+| CAP-11 | Animations | début, fin, progression, interruption | jouer, pause, reprise, vitesse, inversion, arrêter | Animer |
+| CAP-12 | Progression | objectifs, pièce, checkpoint, temps, erreurs, capacités, secrets | valider, récompenser, reprendre, terminer | niveau / sauvegarde |
+| CAP-13 | Données | bool, nombre, texte, enum, référence, événement | mémoire, message, compteur, étape, comparaison | modèle logique natif |
+| CAP-14 | Effets environnementaux | lumière fonctionnelle ou décorative, matériaux, ambiance | réglages autorisés et références d'effets | rendu / monde |
+| CAP-15 | Export | dépendances, versions, état initial | compilation/normalisation si nécessaire | pipeline export existant |
+
+Tous les ports ci-dessus sont des **besoins**, pas une déclaration de disponibilité. O00 doit transformer ce tableau en inventaire par port : ID stable, fichier:ligne et commit, propriétaire, sens, type/unité, valeur initiale, lecture/écriture, événement vs état, validation, politique de commande, coût, simulation, statut EXISTANT/EXPOSABLE/À DÉVELOPPER/NON RETENU, test associé. En cas de port indisponible, UI explicite et non fonctionnelle, pas de simulation présentée comme réelle.
+
+## Contrat cible à étudier (pas un schéma imposé)
+```ts
+type PortDescriptor = {
+  id: string; label: string;
+  role: 'state' | 'event' | 'command';
+  type: 'boolean' | 'number' | 'text' | 'enum' | 'resource' | 'void';
+  unit?: string; constraints?: unknown;
+  owner: string; scope: string;
+  availability: 'native' | 'planned' | 'unsupported';
+  policy?: 'exclusive' | 'lease' | 'combined';
+  simulation?: string;
+};
+```
+Le registre existant est la source à réutiliser ; l'adaptateur doit rester fin. Les identifiants de port sont indépendants des traductions et des noms des objets. Ressources et animations passent par ID, pas par copie des données. Distinguer état actuel, consigne, événement et résultat d'une action.
+
+## Arbitrage et cycle de vie
+Règle existante : une entrée, un seul maître (guide 42). Préserver cette règle par défaut. Étudier un mécanisme explicite de possession temporaire pour caméra/contrôle, avec restitution sur fin, annulation, erreur, reset, sortie de pièce et changement de niveau. Pas de priorité numérique arbitraire globale ni de contournement implicite. Une politique cumulative n'est possible que si le système natif la définit. Distinguer autorisation durable et restriction temporaire. Journaliser l'origine d'une commande refusée.
+
+Portées : niveau, pièce, objet, énigme, instance de module, action temporaire. Fermer un onglet ne désactive pas sa logique. Une pièce hors vue peut produire des signaux utiles ; aucune suspension automatique sans analyse de dépendances et preuve d'équivalence. Persistance par le schéma et la sauvegarde existants, pas de localStorage parallèle pour les données du niveau. Le local peut retenir l'état de présentation uniquement.
+
+## Modules
+Cadre = pure présentation ; sous-nœud = regroupement avec interface explicite ; fonction pure = sans état ; instance de module = paramètres, état indépendant, références remappables. Étudier compatibilité avec réactions et câblage natif avant stockage. Ports raccordés non supprimables sans transaction explicite. Conversion entre représentations uniquement si réversible/exacte.
+
+## Points ouverts
+- Portée réelle des commandes et capacités R-01, ZIA et effets HUD.
+- Format de définition des modules et stratégie de migration.
+- Signaux distants : références natives vs bus nommé ; portée et persistance.
+- Compatibilité du mode Séquence avec Animer et réactions parallèles.
+- Politique exacte de reprise sur conflit et d'arrêt d'action.
