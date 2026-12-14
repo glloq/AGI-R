@@ -25,6 +25,12 @@ export function clampAim([yaw, pitch, roll]: readonly number[]): Aim {
  * forwards, the head lying on the front of the tank. It looks down about 30°, up about 85° and
  * only 12° to either side; it does not lean.
  */
+/**
+ * The head on its raised neck (tall tank, humanoid; greg, 2026-12-14): ±90° aside, about 50° down,
+ * up to 80° to see the ceiling, ±45° of lean.
+ */
+export const RAISED_AIM = { yaw: Math.PI / 2, pitch: Math.PI * 80 / 180, roll: Math.PI / 4, down: Math.PI * 50 / 180 } as const;
+
 export const FOLDED_AIM = { yaw: Math.PI / 15, pitch: Math.PI * 85 / 180, roll: 0, down: Math.PI / 6 } as const;
 
 /**
@@ -81,9 +87,9 @@ export interface RobotDriveProfile {
 export const ROBOT_MODES: Readonly<Record<RobotModeId, RobotModeProfile>> = {
   compact: { neck: { min: HEAD.min, max: HEAD.min, rest: HEAD.min }, aim: FOLDED_AIM, folded: true, ahead: 0.17,
     drive: { cog: 0.12, grip: 1.15, climb: 0.45, push: 60, lead: 0.03, tip: 0.5, lean: 0.6 } },
-  tall: { neck: { min: HEAD.min, max: HEAD.max, rest: 0 }, aim: AIM, folded: false, ahead: 0,
+  tall: { neck: { min: HEAD.min, max: HEAD.max, rest: 0 }, aim: RAISED_AIM, folded: false, ahead: 0,
     drive: { cog: 0.2, grip: 1, climb: 0.6, push: 40, lead: 0.06, tip: 0.35, lean: 1 } },
-  humanoid: { neck: { min: HUMANOID_LIFT, max: HUMANOID_LIFT + HEAD.max, rest: HUMANOID_LIFT }, aim: AIM, folded: false, ahead: 0,
+  humanoid: { neck: { min: HUMANOID_LIFT, max: HUMANOID_LIFT + HEAD.max, rest: HUMANOID_LIFT }, aim: RAISED_AIM, folded: false, ahead: 0,
     drive: { cog: 0.38, grip: 0.85, climb: 0.9, push: 25, lead: 0.12, tip: 0.22, lean: 1.5 } },
 };
 

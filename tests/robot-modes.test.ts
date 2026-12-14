@@ -64,7 +64,9 @@ describe('profils des modes', () => {
     expect(clampAimFor('compact', [1, -1, 0.5])).toEqual([0.209, -0.524, 0]);
     expect(clampAimFor('compact', [0, 1.6, 0])).toEqual([0, 1.484, 0]);
     // Standing, the head still bounds both ways alike.
-    expect(clampAimFor('tall', [0, -1, 0])).toEqual([0, -0.785, 0]);
+    // greg (2026-12-14): the raised head looks 50° down and up to 80° (the ceiling).
+    expect(clampAimFor('tall', [0, -1, 0])).toEqual([0, -0.873, 0]);
+    expect(clampAimFor('tall', [0, 1.6, 0])).toEqual([0, 1.396, 0]);
     expect(ROBOT_MODES.tall.neck).toEqual({ min: HEAD.min, max: HEAD.max, rest: 0 });
     expect(robotDimensions.eyeHeight + HUMANOID_LIFT).toBeCloseTo(0.76, 5);
   });
