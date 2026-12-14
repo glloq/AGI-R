@@ -4,7 +4,7 @@ import { Box3, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { BETA_ROBOT_BUDGET, BETA_ROBOT_FILE, BetaRobot } from '../src/rendering/robot-beta';
 import { robotDimensions } from '../src/runtime/robot';
-import { HUMANOID_LIFT } from '../src/runtime/robot-body';
+import { HEAD, HUMANOID_LIFT } from '../src/runtime/robot-body';
 
 async function load() {
   const bytes = readFileSync(`public/${BETA_ROBOT_FILE}`);
@@ -91,8 +91,14 @@ test('R-01 bêta : changer de mode se fait en douceur, les yeux se ferment, les 
   expect(robot.group.getObjectByName('PIVOT_head_yaw')!.rotation.y).toBeCloseTo(Math.PI / 4, 5);
   expect(robot.group.getObjectByName('SLIDE_neck_mesh')!.rotation.z).toBeCloseTo(-Math.PI / 4, 5);
   robot.mode('compact');
-  robot.pointHead(0, 0.3, 0);
+  robot.pointHead(HEAD.min, 0.3, 0);
+  robot.snap();
   expect(robot.group.getObjectByName('PIVOT_head_yaw')!.rotation.y).toBe(0);
+  // Compact: the piston stays in (H/B do nothing there), an author's gesture still slides it out.
+  const piston = robot.group.getObjectByName('SLIDE_neck')!;
+  const home = piston.position.z;
+  robot.pointHead(HEAD.min + 0.05, 0, 0);
+  expect(piston.position.z).toBeCloseTo(home - 0.05, 5);
   // A humanoid jump charges in the legs: the shins slide in.
   robot.mode('humanoid');
   robot.snap();
@@ -102,5 +108,13 @@ test('R-01 bêta : changer de mode se fait en douceur, les yeux se ferment, les 
   expect(shins.position.y).toBeLessThan(standing * 0.5);
   robot.crouch(0);
   expect(shins.position.y).toBeCloseTo(standing, 6);
+  // The sleeve of each telescopic shin rises with the knee and still covers the rod from the foot.
+  robot.setPose({ left: { lift: 0, pitch: 0 }, right: { lift: 0, pitch: 0 }, chassis: { lift: 0, roll: 0, pitch: 0 } });
+  robot.group.updateMatrixWorld(true);
+  const sleeve = new Box3().setFromObject(robot.group.getObjectByName('SLIDE_shins_mesh')!);
+  const thighs = new Box3().setFromObject(robot.group.getObjectByName('PIVOT_hip_L_mesh')!);
+  expect(sleeve.max.y).toBeCloseTo(thighs.min.y, 2);
+  const track = new Box3().setFromObject(robot.group.getObjectByName('PIVOT_track_L_mesh')!);
+  expect(sleeve.min.y).toBeLessThan(track.max.y);
   robot.dispose();
 });
