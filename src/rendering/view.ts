@@ -116,6 +116,9 @@ const VIEW_TRANSITION = 450;
 const packable = (entity: Entity) => !entity.surface && entity.mechanism?.type !== 'decal';
 
 
+/** How long the first-person eye glides to its new height after a change of mode (ms). */
+const EYE_EASE_MS = 900;
+
 export class View {
   readonly renderer: T.WebGLRenderer;
   readonly camera = new T.PerspectiveCamera(52, 1, 0.1, 100);
@@ -186,6 +189,11 @@ export class View {
   private readonly lowPoly = new LowPolyRobot();
   /** The robot drawn: the low-poly one at first, the beta model once loaded (robot-beta.ts). */
   private rig: RobotRig = this.lowPoly;
+  /** First person: the eye's offset from the robot, eased for a while after a change of mode. */
+  private readonly eyeOffset = new T.Vector3();
+  private eyeMode: string | undefined;
+  private eyeEaseUntil = 0;
+  private eyeEaseLast = 0;
   /** Suspension of the drawn robot (tracks and chassis springs). */
   private readonly suspension = new SuspensionRig();
   private readonly sun = new T.DirectionalLight('#fff1db', 2.4);
@@ -1259,6 +1267,22 @@ export class View {
       this.cameraReady = false;
       this.transition = undefined;
     } else if (look.firstPerson) {
+      // A change of posture (compact, tank, humanoid) carries the eye to its new height smoothly,
+      // as the robot unfolds (greg, 2026-12-14); driving and H/B stay direct.
+      const offset = eye.clone().sub(this.robot.position);
+      if (this.eyeMode !== world.body.mode) {
+        if (this.eyeMode !== undefined) this.eyeEaseUntil = now + EYE_EASE_MS;
+        this.eyeMode = world.body.mode;
+      }
+      if (now < this.eyeEaseUntil) {
+        const step = 1 - Math.exp(-Math.min(0.1, (now - this.eyeEaseLast) / 1000) * 7);
+        this.eyeOffset.lerp(offset, step);
+        eye.copy(this.robot.position).add(this.eyeOffset);
+        this.changes++;
+      } else {
+        this.eyeOffset.copy(offset);
+      }
+      this.eyeEaseLast = now;
       // The robot's eye: leaning the head leans the picture.
       this.camera.position.copy(eye);
       this.camera.up.set(...sight.up);
