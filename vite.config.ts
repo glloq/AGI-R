@@ -1,5 +1,6 @@
 import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import type { Connect } from 'vite';
 import { defineConfig } from 'vitest/config';
 
 /** Commit of the build, written in benchmark exports (docs/03: versions and commit of every run). */
@@ -23,6 +24,18 @@ function stamp() {
   return { number, commit: commit(), branch, date };
 }
 
+/**
+ * Short addresses of the Lab (/AGI-R/Lab, /AGI-R/Lab/<nom>): GitHub Pages answers them with
+ * public/404.html, whose script opens the Lab. The dev server and `vite preview` (the e2e tests) would
+ * serve the game instead (single-page fallback): they answer them with the same page.
+ */
+const labAddresses: Connect.NextHandleFunction = (request, response, next) => {
+  const path = (request.url ?? '').split(/[?#]/)[0]!;
+  if (!/\/lab(\/[^/]*)?\/?$/i.test(path) || /\/studio\//.test(path)) return next();
+  response.setHeader('Content-Type', 'text/html; charset=utf-8');
+  response.end(readFileSync('public/404.html'));
+};
+
 export default defineConfig(({ command, isPreview }) => ({
   // A branch preview is published under /AGI-R/apercu/<branche>/ with its own storage (docs/90).
   base: process.env.AGI_R_BASE || (command === 'build' || isPreview ? '/AGI-R/' : '/'),
@@ -35,6 +48,10 @@ export default defineConfig(({ command, isPreview }) => ({
   // folder (like the ZIP the Studio exports): files beside the pages, never imported by the game
   // (nothing added to its bundle).
   plugins: [{
+    name: 'agi-r-lab-addresses',
+    configureServer: server => { server.middlewares.use(labAddresses); },
+    configurePreviewServer: server => { server.middlewares.use(labAddresses); },
+  }, {
     name: 'agi-r-ai-readme',
     apply: 'build',
     generateBundle() {

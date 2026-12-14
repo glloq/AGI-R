@@ -12,8 +12,8 @@ import { Journey } from '../src/runtime/journey';
 
 // « Assembler le jeu » (ADR 0104): the game being assembled in the Studio, and its ZIP package.
 const published = () => {
-  const files = new Map<string, Uint8Array>([['campaign.json', new Uint8Array(readFileSync('public/game/campaign.json'))]]);
-  for (const name of readdirSync('public/game/levels')) files.set(`levels/${name}`, new Uint8Array(readFileSync(`public/game/levels/${name}`)));
+  const files = new Map<string, Uint8Array>([['campaign.json', new Uint8Array(readFileSync('tests/fixtures/campagne-r01/campaign.json'))]]);
+  for (const name of readdirSync('tests/fixtures/campagne-r01/levels')) files.set(`levels/${name}`, new Uint8Array(readFileSync(`tests/fixtures/campagne-r01/levels/${name}`)));
   // The build puts the notice to AIs in the site's game/ folder (vite.config.ts), as the export does.
   files.set(AI_README_FILE, new Uint8Array(readFileSync('AI_README.md')));
   return files;

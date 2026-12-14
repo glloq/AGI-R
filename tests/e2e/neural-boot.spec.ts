@@ -1,7 +1,8 @@
 // Neural Boot V77 (lot NB, docs/neural-boot-v77-integration.md § 7): the mini-world before the engine,
 // the cube closed until the room is really ready, the room held until the hand-over, everything freed.
 import { expect, test, type Page } from '@playwright/test';
-import { enterThroughBoot, untilPlayable } from './helpers';
+import { readFileSync } from 'node:fs';
+import { enterThroughBoot, serveCampaignFixture, untilPlayable } from './helpers';
 
 /** The engine's metrics, read in the boot's shadow root through its canvas (the handle is not global). */
 const bootState = (page: Page) => page.evaluate(() => {
@@ -60,6 +61,8 @@ test('la salle ne joue pas avant le transfert : le robot attend sous le mini-mon
 });
 
 test('une partie sauvegardée : l’accueil passe par-dessus le mini-monde, qui attend le choix', async ({ page }) => {
+  // A room whose start writes a checkpoint at once (N1's empty room has nothing to save yet).
+  await serveCampaignFixture(page);
   await page.goto('./');
   await enterThroughBoot(page);
   await expect(page.locator('[data-checkpoint]')).toHaveText('Progression sauvegardée.');
@@ -105,11 +108,12 @@ test('passer dans la salle suivante rouvre le mini-monde, avec le titre et le me
     }
     return JSON.stringify(room);
   };
+  // Two rooms are needed: the former seven-room campaign (the published game is N1 alone), patched.
+  const fixture = 'tests/fixtures/campagne-r01';
   await page.route('**/game/campaign.json', async route => {
-    const manifest = await (await route.fetch()).json() as { levels: { id: string; file: string; bytes: number }[] };
+    const manifest = JSON.parse(readFileSync(`${fixture}/campaign.json`, 'utf8')) as { levels: { id: string; file: string; bytes: number }[] };
     for (const level of manifest.levels) {
-      const response = await page.request.get(`game/${level.file}`);
-      const text = patch(level.id, await response.json());
+      const text = patch(level.id, JSON.parse(readFileSync(`${fixture}/${level.file}`, 'utf8')));
       files.set(level.file, text);
       level.bytes = new TextEncoder().encode(text).length;
     }
