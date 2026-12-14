@@ -251,6 +251,6 @@
 .mesh-pick-image { max-height: 90vh; overflow: auto; }
 .mesh-pick-image > strong { display: block; margin: 4px 0; font-size: .78rem; }
 /* Three parts (q. 800): separate cards with the Lab's splitters and fold buttons (panel-columns). */
-.mesh-body.panel-columns { --cols-left: clamp(170px, 19%, 250px); --cols-right: clamp(200px, 22%, 300px); padding: 6px; }
+.mesh-body.panel-columns { --cols-left: clamp(170px, 19%, 240px); --cols-right: clamp(200px, 22%, 290px); }
 .mesh-body.panel-columns > .mesh-left, .mesh-body.panel-columns > .mesh-right { border: 1px solid var(--line); }
 .mesh-body.panel-columns > .mesh-center { border-radius: 8px; overflow: hidden; }

@@ -221,10 +221,17 @@ test('Meshs : Isoler montre les seuls éléments choisis ; Rayons X fait prendre
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   await page.locator('[data-mesh-primitive="cylinder"]').dblclick();
   const bar = page.locator('[data-mesh-tools]');
+  // « Isoler » is among the first tools folded into « ⋯ » (priority 3): where it stands depends on
+  // the view's width and the fonts, so it is opened from « ⋯ » when it is there.
+  const isolate = async () => {
+    const tool = bar.locator('[data-mesh-isolate]');
+    if (!await tool.isVisible()) await bar.locator('[data-mesh-more] > summary').click();
+    await tool.click();
+  };
   // « Isoler »: only the cylinder (chosen) is drawn; again: everything.
-  await bar.locator('[data-mesh-isolate]').click();
+  await isolate();
   await expect(viewport(page)).toHaveAttribute('data-mesh-isolated', '1');
-  await bar.locator('[data-mesh-isolate]').click();
+  await isolate();
   await expect(viewport(page)).not.toHaveAttribute('data-mesh-isolated', /.*/);
   // Modélisation, points of the cube: a rectangle over the whole view takes the points seen …
   await page.locator('[data-mesh-tree] [data-mesh-node] .mesh-tree-name').first().click();
