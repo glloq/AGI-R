@@ -63,7 +63,7 @@ const PARTS = {
   track_l: ['PIVOT_track_L', 'track_L_belt'],
   thigh_l: ['PIVOT_hip_L', 'leg_L_thigh'],
   knees_slider_l: ['SLIDE_knee_L', 'leg_L_shin'],
-  foot_l: ['SLIDE_knee_L', 'leg_L_foot'],
+  foot_l: ['PIVOT_track_L', 'leg_L_foot'],
   pivot_cylinder_head: ['PIVOT_neck_lift', 'neck_cylinder'],
   piston_head_pivot: ['SLIDE_neck', 'neck_piston'],
   head_yaw_pitch: ['PIVOT_head_pitch', 'head_shell'],

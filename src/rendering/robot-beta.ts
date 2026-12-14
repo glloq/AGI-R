@@ -20,12 +20,21 @@ const GROUSERS = 16;
 const GROUSER_FLATTEN = 0.4;
 /** How far the hull sinks onto the tracks while a jump charges (m). */
 const CROUCH = 0.03;
-/** Neck travel of the humanoid mode taken by the piston; the rest raises the body on its legs. */
-const HUMANOID_PISTON = 0.1;
+/** The head out of the upright hull in the humanoid mode: the piston slides it out a little (m). */
+const HUMANOID_PISTON = 0.03;
+/** Longest stroke of the telescopic shins (m). */
+const SHIN_STROKE = 0.12;
 /** Share of the gap to the target pose closed per second (a change of mode takes about half a second). */
 const BLEND_RATE = 7;
 /** The pose of the joints a mode drives (radians, metres), blended from one mode to the next. */
-interface ModePose { neck: number; piston: number; body: number; hip: number; knee: number }
+interface ModePose {
+  /** Neck cylinder raised from the deck, hull stood up (nose up), thighs from the hull: radians. */
+  neck: number; tilt: number; hip: number;
+  /** Piston and shins slid out, hull raised and moved along Z: metres. */
+  piston: number; shin: number; lift: number; ahead: number;
+}
+const POSE_KEYS = ['neck', 'tilt', 'hip', 'piston', 'shin', 'lift', 'ahead'] as const;
+const REST_POSE: ModePose = { neck: 0, tilt: 0, hip: 0, piston: 0, shin: 0, lift: 0, ahead: 0 };
 
 /**
  * The beta R-01 from greg's Blender model: rigid parts under their hinges (PIVOT_, SLIDE_, names
@@ -48,7 +57,8 @@ export class BetaRobot implements RobotRig {
   private readonly yaw: Object3D;
   private readonly pitch: Object3D;
   private readonly hips: Object3D[];
-  private readonly knees: Object3D[];
+  /** Both telescopic shins (one mesh): they slide up out of the feet, which stay on the tracks. */
+  private readonly shins = new Group();
   private readonly fingers: Object3D[];
   private readonly eyes: Object3D | undefined;
   private readonly eyesScale: number;
@@ -60,9 +70,10 @@ export class BetaRobot implements RobotRig {
   private readonly geometries = new Set<BufferGeometry>();
   /** Piston travel that puts the eyes at their height in the tall tank (from the exported pose). */
   private readonly pistonBase: number;
-  private readonly thigh: number;
-  private target: ModePose = { neck: 0, piston: 0, body: 0, hip: 0, knee: 0 };
-  private readonly pose: ModePose = { neck: 0, piston: 0, body: 0, hip: 0, knee: 0 };
+  /** The humanoid pose, measured once on the model (hips above the shins, eyes at table height). */
+  private readonly humanoid: ModePose;
+  private target: ModePose = { ...REST_POSE };
+  private readonly pose: ModePose = { ...REST_POSE };
   private current: RobotModeId = 'compact';
   private lift = 0;
   private last = 0;
@@ -87,7 +98,9 @@ export class BetaRobot implements RobotRig {
     this.yaw = find('PIVOT_head_yaw');
     this.pitch = find('PIVOT_head_pitch');
     this.hips = [find('PIVOT_hip_L'), find('PIVOT_hip_R')];
-    this.knees = [find('SLIDE_knee_L'), find('SLIDE_knee_R')];
+    const knees = [find('SLIDE_knee_L'), find('SLIDE_knee_R')];
+    this.shins.name = 'SLIDE_shins';
+    this.root.add(this.shins);
     this.fingers = ['L', 'R'].flatMap(side => ['A1', 'B1'].map(finger => find(`PIVOT_finger_${side}_${finger}`)));
     // The head turns about a frame kept level: inserted between the piston and the yaw hinge.
     this.level.position.copy(this.yaw.position);
@@ -105,10 +118,11 @@ export class BetaRobot implements RobotRig {
     this.materials = [body, glow, tread];
 
     // Merge what does not move yet with the hinge that carries it now (arms, fingers on the hull;
-    // shins and feet on the thighs). Both hips turn about the same line: one mesh for both legs.
-    // Ten draw calls, as many as the low-poly robot (Complexe is near its « PC modeste » budget).
-    const moving = new Set<Object3D>([this.root, this.chassis, ...this.tracks, this.neck, this.piston, this.pitch, this.hips[0]!]);
-    const ownerOf = (node: Object3D) => (node === this.hips[1] ? this.hips[0]! : node);
+    // each foot on its track). Both hips turn about the same line: one mesh for both thighs, one
+    // for both shins, one for the grousers of both tracks. Ten draw calls, as many as the low-poly
+    // robot (Complexe is near its « PC modeste » budget).
+    const moving = new Set<Object3D>([this.root, this.chassis, ...this.tracks, this.neck, this.piston, this.pitch, this.hips[0]!, this.shins]);
+    const ownerOf = (node: Object3D) => (node === this.hips[1] ? this.hips[0]! : knees.includes(node) ? this.shins : node);
     const meshes: Mesh[] = [];
     scene.traverse(child => { if (child instanceof Mesh) meshes.push(child); });
     scene.updateMatrixWorld(true);
@@ -176,18 +190,17 @@ export class BetaRobot implements RobotRig {
       this.loop.height = (grouser.boundingBox!.max.y - grouser.boundingBox!.min.y) * GROUSER_FLATTEN;
       this.geometries.add(grouser);
       triangles += (grouser.index ? grouser.index.count : grouser.getAttribute('position').count) / 3 * GROUSERS * 2;
-      for (const [index, track] of this.tracks.entries()) {
-        const instances = new InstancedMesh(grouser, tread, GROUSERS);
-        instances.castShadow = true;
-        instances.receiveShadow = true;
-        track.add(instances);
-        this.grousers.push(instances);
-        this.placeGrousers(index);
-        instances.computeBoundingSphere();
-      }
+      // One instanced mesh for both tracks, under the robot: each grouser takes its track's pose.
+      const instances = new InstancedMesh(grouser, tread, GROUSERS * 2);
+      instances.castShadow = true;
+      instances.receiveShadow = true;
+      instances.frustumCulled = false;
+      this.root.add(instances);
+      this.grousers.push(instances);
     }
     this.triangles = Math.round(triangles);
     for (const node of [this.chassis, ...this.tracks, this.piston]) this.rest.set(node, node.position.clone());
+    this.placeGrousers();
 
     // Calibration: in the tall tank (neck upright), how far the piston slides for eyes at 34 cm.
     const eye = scene.getObjectByName('EMPTY_eye') ?? this.pitch;
@@ -198,11 +211,45 @@ export class BetaRobot implements RobotRig {
     this.pistonBase = robotDimensions.eyeHeight - eyeHeight;
     this.neck.rotation.x = 0;
     this.level.rotation.x = 0;
-    // Length of a thigh (hip to knee): how far the legs raise the body when they stand.
-    this.thigh = this.knees[0]!.position.length();
+    this.humanoid = this.measureHumanoid(scene, eye);
     this.group.add(scene);
     this.mode('tall');
     this.snap();
+  }
+
+  /**
+   * The humanoid pose (greg, 2026-12-14): the hull upright above the feet, the thighs straight
+   * down from its hips onto the telescopic shins, which rise out of the feet (they stay at the
+   * centre of the tracks); the neck lies in the upright hull, the piston slides the head out a
+   * little and the head stays level. Measured on the model: where the knees fall once the hull
+   * stands, how far the shins must slide for the eyes to reach table height.
+   */
+  private measureHumanoid(scene: Object3D, eye: Object3D): ModePose {
+    const pose: ModePose = { ...REST_POSE, tilt: Math.PI / 2, hip: -Math.PI, piston: HUMANOID_PISTON };
+    // The knee: the front end of the thigh (it lies forward from the hip at rest).
+    const thigh = this.hips[0]!.getObjectByName('PIVOT_hip_L_mesh') as Mesh | undefined;
+    thigh?.geometry.computeBoundingBox();
+    const knee = new Vector3(0, 0, thigh?.geometry.boundingBox?.min.z ?? -0.19);
+    const shins = this.shins.getObjectByName('SLIDE_shins_mesh') as Mesh | undefined;
+    shins?.geometry.computeBoundingBox();
+    const top = shins?.geometry.boundingBox ?? new Box3(new Vector3(0, 0.04, -0.02), new Vector3(0, 0.16, 0.02));
+    const solve = (shin: number) => {
+      Object.assign(this.pose, pose, { shin, lift: 0, ahead: 0 });
+      this.applyMode();
+      scene.updateMatrixWorld(true);
+      const at = this.hips[0]!.localToWorld(knee.clone());
+      // The hull moves so that the knees sit on the tops of the shins.
+      return { lift: top.max.y + shin - at.y, ahead: (top.min.z + top.max.z) / 2 - at.z };
+    };
+    let offset = solve(0);
+    Object.assign(this.pose, offset);
+    this.applyMode();
+    scene.updateMatrixWorld(true);
+    const shin = Math.max(0, Math.min(SHIN_STROKE, robotDimensions.eyeHeight + HUMANOID_LIFT - eye.getWorldPosition(new Vector3()).y));
+    offset = solve(shin);
+    Object.assign(this.pose, REST_POSE);
+    this.applyMode();
+    return { ...pose, shin, ...offset };
   }
 
   /** The joints straight at the target pose (no blend): at load, and for tests. */
@@ -213,7 +260,7 @@ export class BetaRobot implements RobotRig {
 
   get moving() {
     const { pose, target } = this;
-    return Math.abs(pose.neck - target.neck) + Math.abs(pose.piston - target.piston) + Math.abs(pose.body - target.body) + Math.abs(pose.hip - target.hip) > 1e-3;
+    return POSE_KEYS.some(key => Math.abs(pose[key] - target[key]) > 1e-3);
   }
 
   mode(mode: RobotModeId) {
@@ -227,11 +274,9 @@ export class BetaRobot implements RobotRig {
 
   private retarget() {
     const mode = this.current;
-    const tall = mode !== 'compact';
-    const humanoid = mode === 'humanoid';
-    const piston = tall ? this.pistonBase + (humanoid ? HUMANOID_PISTON : this.lift) : 0;
-    const body = humanoid ? Math.max(0, HUMANOID_LIFT - HUMANOID_PISTON) : 0;
-    this.target = { neck: tall ? Math.PI / 2 : 0, piston, body, hip: humanoid ? -Math.PI / 2 : 0, knee: humanoid ? Math.max(0, body - this.thigh) : 0 };
+    this.target = mode === 'humanoid' ? { ...this.humanoid }
+      : mode === 'tall' ? { ...REST_POSE, neck: Math.PI / 2, piston: this.pistonBase + this.lift }
+        : { ...REST_POSE };
   }
 
   /** Blends the mode's joints towards their target (called once per image, by `update`). */
@@ -240,7 +285,7 @@ export class BetaRobot implements RobotRig {
     const dt = this.last ? Math.min(0.2, (now - this.last) / 1000) : 0;
     this.last = now;
     const k = 1 - Math.exp(-BLEND_RATE * dt);
-    for (const key of ['neck', 'piston', 'body', 'hip', 'knee'] as const) {
+    for (const key of POSE_KEYS) {
       const gap = this.target[key] - this.pose[key];
       this.pose[key] = Math.abs(gap) < 1e-4 ? this.target[key] : this.pose[key] + gap * k;
     }
@@ -250,11 +295,19 @@ export class BetaRobot implements RobotRig {
   private applyMode() {
     const { pose } = this;
     this.neck.rotation.x = pose.neck;
-    this.level.rotation.x = -pose.neck;
-    // The piston slides along the cylinder (−Z at rest, up once the neck stands).
+    // The head stays level whatever raises it: the neck, or the whole hull standing up.
+    this.level.rotation.x = -pose.neck - pose.tilt;
+    // The piston slides along the cylinder (−Z at rest, up once the neck or the hull stands).
     this.piston.position.copy(this.rest.get(this.piston)!);
     this.piston.position.z -= pose.piston;
     for (const hip of this.hips) hip.rotation.x = pose.hip;
+    this.shins.position.y = pose.shin;
+    // Placed here too for the measures (setPose places it again, with the suspension, at each image).
+    const rest = this.rest.get(this.chassis);
+    if (rest) {
+      this.chassis.position.set(rest.x, rest.y + pose.lift, rest.z + pose.ahead);
+      this.chassis.rotation.set(pose.tilt, 0, 0);
+    }
   }
 
   setPose(pose: SuspensionPose) {
@@ -264,8 +317,8 @@ export class BetaRobot implements RobotRig {
       track.rotation.x = sides[index]!.pitch;
     }
     const rest = this.rest.get(this.chassis)!;
-    this.chassis.position.set(rest.x, rest.y + pose.chassis.lift + this.pose.body, rest.z);
-    this.chassis.rotation.set(pose.chassis.pitch, 0, pose.chassis.roll);
+    this.chassis.position.set(rest.x, rest.y + pose.chassis.lift + this.pose.lift, rest.z + this.pose.ahead);
+    this.chassis.rotation.set(pose.chassis.pitch + this.pose.tilt, 0, pose.chassis.roll);
   }
 
   crouch(seconds: number) {
@@ -305,6 +358,8 @@ export class BetaRobot implements RobotRig {
     this.lift = lift;
     this.yaw.rotation.y = yaw;
     this.pitch.rotation.set(pitch, 0, -roll, 'XYZ');
+    // The last call of an image: the tracks have their pose (suspension and mood) by now.
+    this.placeGrousers();
   }
 
   holdObject(held: boolean) {
@@ -312,24 +367,35 @@ export class BetaRobot implements RobotRig {
     for (const [index, finger] of this.fingers.entries()) finger.rotation.x = held ? (index % 2 ? -0.5 : 0.5) : 0;
   }
 
-  private placeGrousers(side: number) {
-    const mesh = this.grousers[side];
+  /** The pose of both tracks and belts last placed: the grousers are placed again when it changes. */
+  private placed = '';
+  /** Grousers of both tracks at their place along each belt (its phase: the distance it ran), in the robot's frame. */
+  private placeGrousers() {
+    const mesh = this.grousers[0];
     if (!mesh) return;
+    const [left, right] = this.tracks;
+    const key = `${left.position.y},${left.rotation.x},${right.position.y},${right.rotation.x},${this.phases[0]},${this.phases[1]}`;
+    if (key === this.placed) return;
+    this.placed = key;
     const { half, radius, y, z } = this.loop;
     const perimeter = 4 * half + 2 * Math.PI * radius;
-    for (let i = 0; i < GROUSERS; i++) {
-      // From the top of the rear wheel, forwards along the top run, round the front, back below.
-      let s = ((i * perimeter / GROUSERS + this.phases[side]!) % perimeter + perimeter) % perimeter;
-      let py: number, pz: number, angle: number;
-      if (s < 2 * half) { py = radius; pz = half - s; angle = 0; }
-      else if ((s -= 2 * half) < Math.PI * radius) { const phi = s / radius; py = radius * Math.cos(phi); pz = -half - radius * Math.sin(phi); angle = -phi; }
-      else if ((s -= Math.PI * radius) < 2 * half) { py = -radius; pz = -half + s; angle = -Math.PI; }
-      else { const phi = Math.PI + (s - 2 * half) / radius; py = radius * Math.cos(phi); pz = half - radius * Math.sin(phi); angle = -phi; }
-      // Half sunk into the belt (it is a plain box): no grouser lifts the robot off the floor.
-      const out = -this.loop.height / 2;
-      this.turn.setFromAxisAngle(this.xAxis, angle);
-      this.matrix.compose(this.at.set(0, y + py + Math.cos(angle) * out, z + pz - Math.sin(angle) * out), this.turn, this.squash);
-      mesh.setMatrixAt(i, this.matrix);
+    for (const [side, track] of this.tracks.entries()) {
+      track.updateMatrix();
+      for (let i = 0; i < GROUSERS; i++) {
+        // From the top of the rear wheel, forwards along the top run, round the front, back below.
+        let s = ((i * perimeter / GROUSERS + this.phases[side]!) % perimeter + perimeter) % perimeter;
+        let py: number, pz: number, angle: number;
+        if (s < 2 * half) { py = radius; pz = half - s; angle = 0; }
+        else if ((s -= 2 * half) < Math.PI * radius) { const phi = s / radius; py = radius * Math.cos(phi); pz = -half - radius * Math.sin(phi); angle = -phi; }
+        else if ((s -= Math.PI * radius) < 2 * half) { py = -radius; pz = -half + s; angle = -Math.PI; }
+        else { const phi = Math.PI + (s - 2 * half) / radius; py = radius * Math.cos(phi); pz = half - radius * Math.sin(phi); angle = -phi; }
+        // Half sunk into the belt (it is a plain box): no grouser lifts the robot off the floor.
+        const out = -this.loop.height / 2;
+        this.turn.setFromAxisAngle(this.xAxis, angle);
+        this.matrix.compose(this.at.set(0, y + py + Math.cos(angle) * out, z + pz - Math.sin(angle) * out), this.turn, this.squash);
+        this.matrix.premultiply(track.matrix);
+        mesh.setMatrixAt(side * GROUSERS + i, this.matrix);
+      }
     }
     mesh.instanceMatrix.needsUpdate = true;
   }
@@ -349,8 +415,7 @@ export class BetaRobot implements RobotRig {
     if (!forward && !turn) return;
     this.phases[0] = this.phases[0]! + forward - turn * 0.15;
     this.phases[1] = this.phases[1]! + forward + turn * 0.15;
-    this.placeGrousers(0);
-    this.placeGrousers(1);
+    this.placeGrousers();
   }
 
   private boxes: [Object3D, Box3][] | undefined;
