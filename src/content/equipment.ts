@@ -7,7 +7,7 @@ import { artworkNames } from './surface-materials';
 import { ziaTintWords, type ZiaTint } from './zia-screens';
 import { puzzleWords } from './puzzles';
 
-export type EquipmentFamily = 'speaker' | 'camera' | 'item' | 'display' | 'machine' | 'industry' | 'platform' | 'puzzle' | 'minigame';
+export type EquipmentFamily = 'speaker' | 'camera' | 'actuator' | 'display' | 'machine' | 'industry' | 'platform' | 'minigame';
 
 export interface EquipmentModel { readonly value: string; readonly label: string }
 
@@ -45,30 +45,14 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
     next: 'when',
     unlinked: 'Ne commande rien encore',
   },
-  // Lot CO-9: objects R-01 picks up and the sockets they go into.
-  item: {
-    name: 'Objets et socles',
-    help: 'R-01 ramasse un objet et le pose dans le socle qui l’attend : le socle donne alors un signal.',
-    types: ['item', 'socket'],
-    models: [
-      { value: 'module', label: 'Module' },
-      { value: 'portable', label: 'Portable' },
-      { value: 'floppy', label: 'Disquette' },
-      { value: 'socket', label: 'Socle' },
-      // Ready pairs: the object, what takes it, and the door it opens.
-      { value: 'prefab:door-fuse', label: 'Fusible + boîte' },
-      { value: 'prefab:door-key', label: 'Clé + serrure' },
-      { value: 'prefab:model-safe', label: 'Carte + lecteur' },
-    ],
-    next: 'when',
-    unlinked: 'Ne commande rien encore',
-  },
   // Lot CO-1: posters and papers, with what each says and whether it is a clue.
   display: {
     name: 'Affiches et papiers',
-    help: 'Affiches, panneaux, consignes, post-it et documents : leur texte se change dans l’inspecteur.',
+    help: 'Texte simple à poser sur n’importe quel objet, affiches, plaques, panneaux, consignes, post-it et documents : leur texte se change dans l’inspecteur.',
     types: ['decal'],
     models: [
+      // Greg 2026-12-13: the plain text first, the easiest to lay on any object.
+      { value: 'text-plain', label: 'Texte simple (sans fond)' },
       { value: 'poster-title', label: 'Affiche à titre' },
       { value: 'poster-notice', label: 'Consigne' },
       { value: 'poster-sign', label: 'Panneau' },
@@ -125,14 +109,13 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   // Lot CO-5: what moves in a workshop, from the engine's conveyor and articulated parts.
   industry: {
     name: 'Industrie',
-    help: 'Convoyeurs qui portent caisses et robot, bras d’atelier, caisses à pousser : de quoi monter une ligne de production.',
-    types: ['conveyor', 'articulated', 'push-block'],
+    help: 'Convoyeurs qui portent caisses et robot, bras d’atelier : de quoi monter une ligne de production.',
+    types: ['conveyor', 'articulated'],
     assets: ['robot-arm', 'agv'],
     models: [
       { value: 'conveyor', label: 'Convoyeur' },
       { value: 'prefab:robot-arm-cell', label: 'Cellule de bras' },
       { value: 'kit:robot-arm', label: 'Bras (décor)' },
-      { value: 'push-block', label: 'Caisse à pousser' },
     ],
     next: 'do',
     unlinked: 'Tourne seul, sans commande',
@@ -168,27 +151,46 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
     next: 'do',
     unlinked: 'Va et vient seul',
   },
-  // Lots E-1 to E-6 (docs/73): puzzles already wired to their door; reset at once when missed (answer 135).
-  puzzle: {
-    name: 'Énigmes',
-    help: 'Une énigme toute prête et sa porte : code, boutons dans l’ordre, caisse à pousser, engrenages, lumière, logique.',
-    types: ['terminal', 'sequence', 'weight-plate', 'light-sensor', 'gear', 'and', 'or', 'xor', 'not'],
+  // Lot AC-4 (docs/93, greg 2026-12-13): everything R-01 uses to set something going, one piece at a
+  // time (what ties them is made in « Automatiser » and the Logic). Replaces « Énigmes » (its ready
+  // puzzles stay in the catalogue) and « Objets et socles ».
+  actuator: {
+    name: 'Actionneurs',
+    help: 'Ce que R-01 utilise pour actionner quelque chose : objets à ramasser et socles, boutons, interrupteurs, leviers, digicode, zones de détection, caisses à pousser. Ce qu’ils commandent se règle dans « Automatiser ».',
+    types: ['item', 'socket', 'switch', 'timed-button', 'step-button', 'lever', 'crank', 'selector', 'keypad', 'terminal', 'zone', 'plate', 'weight-plate', 'light-sensor', 'facing-sensor', 'push-block'],
     models: [
-      // E-1: the code noted by the keypad (answer 136); changing the code changes the note.
-      { value: 'prefab:door-vault', label: 'Code' },
-      // E-2: three buttons in the noted order; a wrong one starts again.
-      { value: 'prefab:door-pattern', label: 'Boutons dans l’ordre' },
-      // E-3: a crate pushed onto the plate.
-      { value: 'prefab:door-crate', label: 'Caisse à pousser' },
-      // E-5: a lever and its gears, the door wants the middle step.
-      { value: 'prefab:transmission', label: 'Engrenages' },
-      // E-4: light on a cell (the robot's lamp).
-      { value: 'prefab:door-photocell', label: 'Cellule à éclairer' },
-      // E-6: two switches through a logic gate.
-      { value: 'prefab:door-barn', label: 'Logique' },
+      // Collectables (greg: floppy, card; key and fuse will go to the humanoid mode later).
+      { value: 'floppy', label: 'Disquette' },
+      { value: 'prefab:model-safe', label: 'Carte d’accès + lecteur' },
+      { value: 'prefab:door-key', label: 'Clé + serrure (mode humanoïde plus tard)' },
+      { value: 'prefab:door-fuse', label: 'Fusible + boîte (mode humanoïde plus tard)' },
+      { value: 'module', label: 'Module à transporter' },
+      { value: 'portable', label: 'Objet à saisir' },
+      { value: 'socket', label: 'Socle' },
+      // Buttons and switches.
+      { value: 'kit:wall-button', label: 'Bouton mural' },
+      { value: 'kit:wall-switch', label: 'Interrupteur mural' },
+      { value: 'kit:emergency-stop', label: 'Arrêt d’urgence' },
+      { value: 'switch', label: 'Interrupteur' },
+      { value: 'timed-button', label: 'Bouton temporisé' },
+      { value: 'step-button', label: 'Bouton à crans' },
+      { value: 'lever', label: 'Levier' },
+      { value: 'crank', label: 'Manivelle' },
+      { value: 'selector', label: 'Sélecteur rotatif' },
+      { value: 'kit:digicode', label: 'Digicode (code à taper)' },
+      { value: 'kit:keypad', label: 'Clavier à chiffres' },
+      { value: 'kit:handwheel', label: 'Volant à crans' },
+      // Detection.
+      { value: 'zone', label: 'Zone de détection (invisible)' },
+      { value: 'plate', label: 'Plaque au sol' },
+      { value: 'weight-plate', label: 'Plaque de poids' },
+      { value: 'light-sensor', label: 'Capteur de lumière' },
+      { value: 'facing-sensor', label: 'Capteur d’orientation' },
+      // Pushed by R-01.
+      { value: 'push-block', label: 'Caisse à pousser' },
     ],
     next: 'when',
-    unlinked: 'N’ouvre rien encore',
+    unlinked: 'Ne commande rien encore',
   },
   // Lots E-7 and MJ-1, MJ-2 (docs/86): a screen whose game opens in the common 2D window, from the
   // easiest to the hardest for the player; solved, it gives its signal (a light, a door…).
@@ -204,7 +206,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
 };
 
 interface EquipmentRoom {
-  readonly entities: readonly { readonly id: string; readonly label?: string; readonly model?: string; readonly zia?: { readonly tint: string } | undefined; readonly screen?: { readonly show: string; readonly images?: readonly string[] | undefined } | undefined; readonly form?: { readonly shape: string; readonly params?: Readonly<Record<string, number>> } | undefined; readonly route?: { readonly mode: 'cycle' | 'signal' | 'auto' } | undefined; readonly trap?: { readonly kind: 'collapse' | 'signal' | 'appear' } | undefined; readonly spring?: { readonly height: number } | undefined; readonly size?: readonly number[]; readonly mechanism?: { readonly type: string; readonly message?: string; readonly item?: string; readonly disk?: unknown; readonly content?: string; readonly text?: string; readonly document?: { readonly title: string }; readonly artwork?: string; readonly texture?: string; readonly symbol?: string; readonly clue?: boolean; readonly reveal?: string; readonly textStyle?: { readonly background?: string }; readonly speed?: number; readonly axis?: string; readonly on?: boolean; readonly travel?: unknown; readonly mode?: string; readonly grid?: unknown } | undefined }[];
+  readonly entities: readonly { readonly id: string; readonly label?: string; readonly model?: string; readonly structure?: string; readonly zia?: { readonly tint: string } | undefined; readonly screen?: { readonly show: string; readonly images?: readonly string[] | undefined } | undefined; readonly form?: { readonly shape: string; readonly params?: Readonly<Record<string, number>> } | undefined; readonly route?: { readonly mode: 'cycle' | 'signal' | 'auto' } | undefined; readonly trap?: { readonly kind: 'collapse' | 'signal' | 'appear' } | undefined; readonly spring?: { readonly height: number } | undefined; readonly size?: readonly number[]; readonly mechanism?: { readonly type: string; readonly message?: string; readonly item?: string; readonly disk?: unknown; readonly content?: string; readonly text?: string; readonly document?: { readonly title: string }; readonly artwork?: string; readonly texture?: string; readonly symbol?: string; readonly clue?: boolean; readonly reveal?: string; readonly textStyle?: { readonly background?: string }; readonly speed?: number; readonly axis?: string; readonly on?: boolean; readonly travel?: unknown; readonly mode?: string; readonly grid?: unknown } | undefined }[];
   readonly links?: readonly { readonly from: string; readonly to: string }[] | undefined;
   readonly reactions?: readonly Pick<Reaction, 'when' | 'if' | 'do'>[] | undefined;
 }
@@ -244,10 +246,13 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
   const named = (room.reactions ?? []).map(reaction => reactionEntities(reaction));
   // A text screen belongs to the screens, not to the posters.
   const screen = (entity: EquipmentRoom['entities'][number]) => entity.mechanism?.type === 'decal' && entity.mechanism.content === 'text' && entity.mechanism.textStyle?.background === EQUIPMENT.machine.background;
-  // A screen with a mini-game is one of « Mini-jeux », not of « Énigmes ».
+  // A screen with a mini-game is one of « Mini-jeux ».
   const game = (entity: EquipmentRoom['entities'][number]) => entity.mechanism?.type === 'terminal' && entity.mechanism.grid !== undefined;
+  // AC-4: the volumes the plan and the tools make (a door's approach, a duct, a pit, a checkpoint) are no actuators.
+  const plumbing = (entity: EquipmentRoom['entities'][number]) => entity.structure !== undefined || (entity.mechanism?.type === 'zone'
+    && ['duct', 'fold', 'pit', 'checkpoint'].some(key => (entity.mechanism as Record<string, unknown>)[key] !== undefined));
   const belongs = (entity: EquipmentRoom['entities'][number]) => (family === 'minigame' && game(entity))
-    || (entity.mechanism && types.includes(entity.mechanism.type) && !(family === 'display' && screen(entity)) && !(family === 'puzzle' && game(entity)))
+    || (entity.mechanism && types.includes(entity.mechanism.type) && !(family === 'display' && screen(entity)) && !(family === 'actuator' && (plumbing(entity) || game(entity))))
     || (entity.model !== undefined && assets?.includes(entity.model)) || (background !== undefined && screen(entity))
     || (family === 'platform' && (entity.form?.shape === 'platform' || (entity.mechanism?.type === 'zone' && ((entity.mechanism as { pit?: boolean }).pit === true || (entity.mechanism as { checkpoint?: boolean }).checkpoint === true))))
       // Lot P-4: springboards, and the belts laid on the floor.
@@ -265,7 +270,7 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
     const moves = entity.route ? { cycle: ', mobile', signal: ', mobile sur signal', auto: ', mobile (R-01 dessus)' }[entity.route.mode]
       : entity.trap ? { collapse: ', s’effondre', signal: ', disparaît sur signal', appear: ', apparaît sur signal' }[entity.trap.kind] : '';
     const platform = entity.form?.shape === 'platform' ? `${platformWords(entity.form.params ?? {})}${moves}` : undefined;
-    const puzzle = family === 'puzzle' || family === 'minigame' ? puzzleWords(entity as Parameters<typeof puzzleWords>[0]) : undefined;
+    const puzzle = family === 'actuator' || family === 'minigame' ? puzzleWords(entity as Parameters<typeof puzzleWords>[0]) : undefined;
     const spring = entity.spring ? `Lance R-01 à ${String(entity.spring.height).replace('.', ',')} m` : undefined;
     const message = (puzzle ?? mechanism.message ?? shown ?? motion ?? platform ?? spring)?.trim();
     const label = (id: string) => { const found = room.entities.find(other => other.id === id); return found ? `« ${found.label || found.id} »` : undefined; };

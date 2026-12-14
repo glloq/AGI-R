@@ -28,15 +28,17 @@ describe('Équipements du rail : haut-parleurs et caméras (CO-7, CO-8)', () => 
   });
 });
 
-describe('Objets et socles (CO-9)', () => {
+describe('Objets et socles, dans « Actionneurs » (CO-9, AC-4)', () => {
   const inventory = JSON.parse(readFileSync('tests/e2e/fixtures/salles/inventory.json', 'utf8'));
   it('un objet dit dans quel socle il se pose, un socle quel objet il attend', () => {
-    const items = equipmentOf(inventory, 'item');
+    const items = equipmentOf(inventory, 'actuator');
     const amber = items.find(item => item.id === 'inventory-1-amber')!;
     expect(amber.kind).toBe('item');
     expect(amber.pair).toMatch(/^Se pose dans « .+ »$/);
     expect(amber.lonely).toBe(false);
     const socket = items.find(item => item.id === 'inventory-1-amber-socket')!;
+    // AC-4: the actuators of the room, never the volumes of the plan (a door's approach, a duct).
+    expect(items.every(item => !item.id.startsWith('plan-'))).toBe(true);
     expect(socket.kind).toBe('socket');
     expect(socket.pair).toMatch(/^Attend « .+ »$/);
   });
@@ -46,14 +48,14 @@ describe('Objets et socles (CO-9)', () => {
       { id: 'carte', label: 'Carte', mechanism: { type: 'item' } },
       { id: 'lecteur', label: 'Lecteur', mechanism: { type: 'socket', item: 'perdue' } },
     ] };
-    const [card, reader] = equipmentOf(room, 'item');
+    const [card, reader] = equipmentOf(room, 'actuator');
     expect(card).toMatchObject({ pair: 'Aucun socle ne l’attend', lonely: true });
     expect(reader).toMatchObject({ pair: 'Son objet est introuvable', lonely: true });
   });
 });
 
 it('une disquette se lit dans une console : pas d’avertissement de socle (CO-9)', () => {
-  const [disk] = equipmentOf({ entities: [{ id: 'd', label: 'Disquette', mechanism: { type: 'item', disk: {} } }] }, 'item');
+  const [disk] = equipmentOf({ entities: [{ id: 'd', label: 'Disquette', mechanism: { type: 'item', disk: {} } }] }, 'actuator');
   expect(disk).toMatchObject({ pair: 'Se lit dans une console', lonely: false });
 });
 
@@ -74,6 +76,16 @@ describe('Affiches et papiers (CO-1)', () => {
       expect(entity.color).not.toBe('#d8a45f');
       for (const line of entity.mechanism.text.split('\n')) expect(line.length).toBeLessThanOrEqual(40);
     }
+  });
+
+  it('le texte simple sans fond vient en premier, posé sur n’importe quelle surface (greg 2026-12-13)', async () => {
+    const { createPiece, pieceMount } = await import('../src/content/pieces');
+    const { EQUIPMENT } = await import('../src/content/equipment');
+    expect(EQUIPMENT.display.models[0]!.value).toBe('text-plain');
+    const entity = createPiece({ entities: [] }, 'text-plain') as unknown as { mechanism: { type: string; content: string; frame: string; textStyle: { background?: string } } };
+    expect(entity.mechanism).toMatchObject({ type: 'decal', content: 'text', frame: 'none' });
+    expect(entity.mechanism.textStyle.background).toBeUndefined();
+    expect(pieceMount('text-plain')).toBe('any');
   });
 });
 
