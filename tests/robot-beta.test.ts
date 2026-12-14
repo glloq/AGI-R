@@ -55,6 +55,18 @@ test('R-01 bêta : le tank haut lève le cou (yeux à 34 cm), l’humanoïde se 
   robot.setPose({ left: { lift: 0, pitch: 0 }, right: { lift: 0, pitch: 0 }, chassis: { lift: 0, roll: 0, pitch: 0 } });
   robot.group.updateMatrixWorld(true);
   expect(eye(robot).y).toBeCloseTo(robotDimensions.eyeHeight + HUMANOID_LIFT, 1);
+  // greg (2026-12-14): the hull upright above the feet, the head level above it, the thighs
+  // straight down onto the shins, the feet still on the tracks.
+  const hull = robot.group.getObjectByName('CHASSIS')!;
+  expect(hull.rotation.x).toBeCloseTo(Math.PI / 2, 3);
+  expect(Math.abs(eye(robot).z)).toBeLessThan(0.05);
+  const thighs = new Box3().setFromObject(robot.group.getObjectByName('PIVOT_hip_L_mesh')!);
+  const shins = new Box3().setFromObject(robot.group.getObjectByName('SLIDE_shins_mesh')!);
+  expect(thighs.min.y).toBeCloseTo(shins.max.y, 2);
+  expect(thighs.max.y - thighs.min.y).toBeGreaterThan(thighs.max.z - thighs.min.z);
+  const foot = new Box3().setFromObject(robot.group.getObjectByName('PIVOT_track_L_mesh')!);
+  expect(foot.min.y).toBeGreaterThan(-0.01);
+  expect(shins.min.y).toBeGreaterThan(foot.min.y);
   robot.dispose();
 });
 
