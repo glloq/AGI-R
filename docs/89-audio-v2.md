@@ -111,7 +111,7 @@ Demande de greg (2026-12-13 21 h 47). Réponses aux questions 620 à 624 : oui �
   - Bouton « Bruit au sol » du plan : les pièces sont teintées par la famille de leur sol, les tapis sont rayés, les rampes hachurées, et les objets qui cognent ont un point. Une légende des familles présentes s'affiche.
 - **Plan commun.** Le fil du plan 2D déplace le coin étage/zoom de Sons dans `apps/plan/plan-corner.ts` et crée `plan-layers.ts`. « Bruit au sol » y deviendra une couche.
 - **Chocs des caisses** (greg, 22 h 44 : « oui »). Une caisse qui se pose après une chute, ou qu'un solide arrête alors qu'elle glisse à 0,6 m/s ou plus, cogne avec sa propre famille. Le son est joué à l'endroit de la caisse : volume selon la vitesse (plein à 3 m/s), portée de 10 m par défaut, étouffé à travers un mur. Côté moteur : `PushBlocks.knocks`, puis `World.blockKnocks`, au plus 8 par image ; c'est de la présentation, jamais sauvegardée ni rejouée. Dans le jeu : `data-block-knock`.
-- **Complexe.** Une caisse en métal est posée sur la palette de la pièce sombre. Il faut la pousser au bord pour l'entendre tomber.
+- **Complexe.** Les cartons de la pièce sombre sont posés sur la palette : il faut les pousser hors de la palette pour les entendre tomber. Une caisse de plus aurait fait passer le scénario de l'accueil au-delà de 100 objets dessinés en « PC modeste ».
 - **Limites.**
   - Une caisse poussée lentement jusqu'au mur ne cogne pas : seul un arrêt brusque fait du bruit.
   - Les objets saisis et posés par la pince (G) ne tombent pas : ils sont posés.

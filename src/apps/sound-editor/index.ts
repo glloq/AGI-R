@@ -36,6 +36,7 @@ import { button, el, field, tabStep } from '../dom';
 import { roomBounds } from '../editor-camera-bar';
 import { KeptPrefs, SOUND_PREFS_KEY } from '../kept-prefs';
 import { materialSoundsPane } from './material-sounds-pane';
+import { planLayers } from '../plan/plan-layers';
 import { drawGroundNoise, FAMILY_COLOURS, groundFamilies, groundObjects } from './ground-noise';
 import { knockSettings } from '../../audio/impacts';
 import { SOUND_FAMILY_LABELS } from '../../content/material-sounds';
@@ -881,14 +882,18 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   // « Bruit au sol » (A9): rooms, belts, ramps and objects in the colour of their material family.
   let groundNoise = false;
   const groundLegend = el('div', { className: 'ground-legend', hidden: true, ariaLabel: 'Familles de matières du plan' });
-  const showGround = barButton('Bruit au sol', 'level', () => {
-    groundNoise = !groundNoise;
-    showGround.setAttribute('aria-pressed', String(groundNoise));
-    groundLegend.hidden = !groundNoise;
-    painted = '';
-    draw(true);
-  }, 'Bruit au sol : chaque pièce et chaque objet dans la couleur de sa matière (roulement et chocs) ; rayures : tapis, hachures : rampes, point : objet qui cogne');
-  showGround.setAttribute('aria-pressed', 'false');
+  const groundLayer = planLayers([{ id: 'ground', label: 'Bruit au sol', glyph: 'level',
+    title: 'Bruit au sol : chaque pièce et chaque objet dans la couleur de sa matière (roulement et chocs) ; rayures : tapis, hachures : rampes, point : objet qui cogne' }], {
+    shown: [],
+    label: 'Couches du plan sonore',
+    onChange: next => {
+      groundNoise = next.has('ground');
+      groundLegend.hidden = !groundNoise;
+      painted = '';
+      draw(true);
+    },
+  });
+  const showGround = groundLayer.button('ground')!;
   showGround.dataset.groundNoise = '';
   const openDoors = barButton('Simuler les portes ouvertes', 'door', () => {
     doorsOpen = !doorsOpen;
@@ -943,23 +948,23 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
 
   // The types of points above the plan: each button shows or hides its type, and is its legend.
   const kindOf = (entity: Entity) => kinds.get(entity.id) ?? 'interaction';
-  const kindButtons = soundKinds.map(kind => {
-    const count = el('small', {}, '0');
-    const control = barButton(kind.label, kind.glyph, () => {
-      if (shown.has(kind.id)) shown.delete(kind.id);
-      else shown.add(kind.id);
-      updateKinds();
-      draw();
-    }, `${kind.title}. Double-clic : ce type seul.`);
-    control.ondblclick = () => {
+  // The common « show / hide » buttons of every plan (apps/plan/plan-layers.ts): a click shows or
+  // hides a type, a double click keeps it alone; each keeps its colour and its count.
+  const kindLayers = planLayers(soundKinds.map(kind => ({ id: kind.id, label: kind.label, glyph: kind.glyph, title: kind.title })), {
+    shown,
+    label: 'Types de points sonores affichés',
+    onChange: next => {
       shown.clear();
-      shown.add(kind.id);
+      for (const id of next) shown.add(id as SoundKind);
       updateKinds();
       draw();
-    };
+    },
+  });
+  const kindButtons = soundKinds.map(kind => {
+    const control = kindLayers.button(kind.id)!;
+    control.classList.add('sound-bar-button');
     control.dataset.kind = kind.id;
-    control.append(count);
-    return { kind: kind.id, control, count };
+    return { kind: kind.id, control };
   });
   const tunedFilter = barButton('Sources réglées seulement', 'filter', () => {
     tunedOnly = !tunedOnly;
@@ -967,7 +972,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     draw();
   }, 'Seulement les sources dont le son, le volume, la portée ou la transmission ont été réglés');
   function updateKinds() {
-    for (const { kind, control } of kindButtons) control.setAttribute('aria-pressed', String(shown.has(kind)));
+    for (const { kind } of kindButtons) kindLayers.set(kind, shown.has(kind));
     tunedFilter.setAttribute('aria-pressed', String(tunedOnly));
     filterKey = '';
   }
@@ -977,7 +982,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     tunedOnly = false;
     updateKinds();
   }
-  kindBar.append(...kindButtons.map(part => part.control), tunedFilter);
+  kindBar.append(...kindLayers.element.children, tunedFilter);
   updateKinds();
   showLibrary();
   // « Robot » : the sounds of its actions belong to the level, not to a place of the plan.
@@ -1008,7 +1013,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     addPoint('Point sonore (bruit de fond)', 'continuous', 'Un point invisible qui souffle ou ronronne sans arrêt (ventilation, machine, eau, vent, bourdon), entendu dans sa portée', true),
     addPoint('Haut-parleur d’ambiance', 'ambience', 'Un son de décor joué une fois : au démarrage, à l’entrée d’une zone ou sur commande'),
     glyphButton('Point d’écoute', 'robot', () => setPlacement(true, undefined, false, true)));
-  map.append(canvas, triggerArea, zones, reachPreview, speakerZone, listenerPin, origins, pins, speakerPreview, reachReadout, speakerReadout, el('div', { className: 'ground-layer' }, showGround, groundLegend), corner.element);
+  map.append(canvas, triggerArea, zones, reachPreview, speakerZone, listenerPin, origins, pins, speakerPreview, reachReadout, speakerReadout, el('div', { className: 'ground-layer' }, groundLayer.element, groundLegend), corner.element);
   // Centre: one row above the plan (types of points on the left, tools on the right), then the plan.
   dock.replaceChildren(
     el('div', { className: 'sound-bar' }, kindBar,
@@ -1107,10 +1112,10 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       owners = roomOwners(room);
       // The second leaf of a double door sounds with the first: one source per door.
       kinds = new Map(room.entities.filter(entity => cuesOf(entity).length > 0 && !(isPlanDoorLeaf(entity) && entity.id.startsWith('plan-leaf-'))).map(entity => [entity.id, soundKindOf(room, entity)]));
-      for (const { kind, count } of kindButtons) {
+      for (const { kind } of kindButtons) {
         let total = 0;
         for (const value of kinds.values()) if (value === kind) total++;
-        count.textContent = String(total);
+        kindLayers.count(kind, total);
       }
       if (listener?.roomId !== room.id) listener = undefined;
       if (planChanged) {

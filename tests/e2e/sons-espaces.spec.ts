@@ -6,7 +6,7 @@ test('Sons : bibliothèque cherchée et favoris, diagnostic du niveau (audio v2,
   const dock = page.getByRole('region', { name: 'Sons' });
   await expect(dock).toBeVisible({ timeout: 25_000 });
   const left = page.locator('[data-panel="left"] .sound-left');
-  await expect(left.getByRole('tab')).toHaveText(['Sources', 'Bibliothèque', 'Ajouter', 'Création', 'Diagnostic']);
+  await expect(left.getByRole('tab')).toHaveText(['Sources', 'Bibliothèque', 'Ajouter', 'Création', 'Matières', 'Diagnostic']);
   await left.getByRole('tab', { name: 'Bibliothèque' }).click();
   await left.locator('[data-library-search]').fill('vérin');
   await expect(left.locator('.sound-library-list .sound-library-row')).toHaveCount(2);
