@@ -44,3 +44,17 @@ Contrat officiel [03](../03-performance.md) : 20 FPS nominal, max 30, simulation
 
 ## Critères finaux
 Aucun échec bloquant non résolu ; tous les besoins retenus reliés à une preuve ; docs UI/UX révisées ; état réel des ports et limites explicites ; aucun changement non documenté du contrat natif ; PR révisable. Qualification matérielle et validation humaine non obtenues restent signalées.
+
+## O00 — registre de preuves initial
+| Élément | Résultat | Preuve / limite |
+|---|---|---|
+| Inventaire 63 déclarations de ports | E-SCHEMA | [catalogue](O00-catalogue-ports.md) au commit de référence |
+| Code UI, exécuteurs et types principaux | LU PARTIELLEMENT | [audit](O00-audit.md) |
+| Checkout Git | BLOQUÉ | git ls-remote : DNS github.com indisponible |
+| Node | BLOQUÉ | local 22.16.0, exigence package.json >=24 <25 |
+| Typecheck/tests unitaires/E2E | NON EXÉCUTÉS | commandes et suites repérées dans audit |
+| Captures UI réelle, temps/gestes UX | NON MESURÉS | O00b |
+| Benchmark CPU/RAM/poids/PC cible | NON QUALIFIÉ | O00b et O13 |
+| Validation auteur | NON VALIDÉ | O02 |
+
+Aucun scénario S01–S18 marqué PASS sur la base de cette lecture. Ajouter preuves d'équivalence réaction/lien, test du statut capacité cachée mais utilisable, port optionnel non connecté, restauration de caméra/contrôle, messages et statistiques, export et migration. Les fixtures et commandes seront identifiées sur checkout.

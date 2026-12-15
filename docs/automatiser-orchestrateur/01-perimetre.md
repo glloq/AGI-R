@@ -53,3 +53,6 @@ Cadre = pure présentation ; sous-nœud = regroupement avec interface explicite 
 - Signaux distants : références natives vs bus nommé ; portée et persistance.
 - Compatibilité du mode Séquence avec Animer et réactions parallèles.
 - Politique exacte de reprise sur conflit et d'arrêt d'action.
+
+## Révision O00 — 0.2
+[Audit détaillé](O00-audit.md) et [catalogue des 63 types](O00-catalogue-ports.md). Le contrat proposé au § précédent est une **interface de présentation**, pas une extension automatique du modèle. Câblage = bool/nombre, sortie unique par mécanisme ; événements, texte et ressources passent en priorité par les réactions, messages et paramètres existants. RobotCapabilities est l'autorité : source start/disk/off, known/acquired/faulty/suspended/inUse, status et HUD distincts, ops reveal/hide/fault/repair/disable/enable/grant. Ne pas remplacer par les booléens V15. Reuse du bus WorldEvent, ReactionHost, termHolds, levelLogic, SignalGraph et du pruning existant. Les hypothèses de ports non vérifiées restent X/? dans O00 ; les nouveaux types de fils exigent une étude justifiée et une compatibilité démontrée.

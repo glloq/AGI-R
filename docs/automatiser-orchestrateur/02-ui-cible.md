@@ -44,3 +44,9 @@ Cibles de revue 1366×768, 1440×900, 1920×1080 ; panneau latéral repliable, a
 |---|---|---|---|
 | Cadrage | 0.1 | Cible initiale | Discussion + docs historiques ; aucun test auteur |
 | O00+ | à remplir | Mise à jour obligatoire à chaque lot | capture, lien commit, résultat |
+
+## Révision O00 — 0.2 (audit statique)
+UI-01 : les deux panneaux natifs Logique/Arborescence et le dock Réactions/Câblage existent ; conserver l'index transverse et l'accès propriétaire. Outils/Auteur/Système/Arbre = organisation à tester, pas remplacement immédiat. UI-02 : réutiliser Canvas 2D (GraphView), Plan 2D natif, aperçu réel et préférence de grand graphe ; maquette plein écran = mode focus candidat. UI-03 : ports booléen/nombre uniquement dans les fils natifs ; événement/texte/ressource restent actions et paramètres de réaction tant qu'aucune extension n'est validée. UI-04 : utiliser levelLogic (7 familles et commandent/déclenche/lisent) pour inspecteur et dépendances. UI-05 : afficher états et opérations de RobotCapabilities, champs ZIA existants ; les ports FOV/HUD/recharge V15 non prouvés sont marqués candidats. Le banc natif pause/pas/vitesse/forçage est la base de Tester. Pas de duplication SVG pour le graphe réel. 
+| Lot | Révision | Changement UI | Preuve |
+|---|---|---|---|
+| O00 | 0.2 | Réutilisation des composants natifs et correction du contrat des ports | [audit](O00-audit.md), pas de captures réelles |

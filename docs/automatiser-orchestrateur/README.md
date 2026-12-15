@@ -32,3 +32,6 @@ Faire d'Automatiser l'atelier central de coordination du niveau et de l'expérie
 
 ## Reprise
 Commencer par O00. Lire le journal et la matrice des gates. Toute décision UI/UX structurante non validée reste une hypothèse réversible. L'étude peut modifier l'ordre des lots si la dépendance est documentée.
+
+## O00 — avancement partiel
+Voir [audit O00](O00-audit.md) et [catalogue des ports natifs](O00-catalogue-ports.md). Audit statique terminé pour les interfaces principales, baseline du Lab non obtenue. G0 reste ouvert ; reprendre O00b avant O01. La V15 est une maquette, pas le contrat natif.

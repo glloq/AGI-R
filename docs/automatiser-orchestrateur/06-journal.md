@@ -43,3 +43,6 @@ Audit TypeScript et tests, catalogue exhaustif, source des prototypes à version
 - Tests et mesures (05) :
 - Limitations et régressions :
 - Gate obtenu, reste à faire et prochain lot :
+
+## O00a — 2026-12-15
+Départ 45ee94be1272dbda754ba7f4650ac560b59c6902. Statut : audit statique avancé, G0 NON FRANCHI. Ajout [O00-audit](O00-audit.md) et [catalogue de ports](O00-catalogue-ports.md). Révisions UI/UX 0.2 et périmètre : 63 mécanismes, fils bool/nombre, une sortie ; réutiliser GraphView Canvas, Plan 2D, levelLogic, test-tools, RobotCapabilities, ReactionHost, conditions stats/ZIA et export. V15 contient 24 ports candidats et une simulation autonome, aucune preuve d'intégration. Choix de conception : contrat d'affichage/adaptateur avant extension du schéma, ne pas assimiler événements/ressources aux fils. Pas de code modifié. Limitations : checkout indisponible (DNS), Node local 22 contre 24 requis, aucun test ni benchmark exécuté, pas de captures Lab ni essai auteur. Prochaine reprise O00b : compléter inventaire runtime par port, branches, tests, baseline et preuves sur environnement compatible ; voir section D de l'audit. O01 reste conditionné à G0.

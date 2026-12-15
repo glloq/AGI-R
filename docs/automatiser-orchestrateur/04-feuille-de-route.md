@@ -37,3 +37,6 @@ G4 : scénarios et preuves de performances comparables ; matériel absent = NON 
 G5 : documentation cible finale cohérente, toutes lacunes bloquantes résolues, revue de branche. Pas de merge sans décision.
 
 Les gates sont cumulatifs et ne sont pas un calendrier. O00 est la prochaine action. L'ordre peut être révisé avec justification. Une validation de maquette ne vaut pas validation du moteur.
+
+## État O00 et reprise
+O00a (lecture statique) documenté : [audit](O00-audit.md), [ports](O00-catalogue-ports.md). O00b (audit runtime complet, checkout, tests et baseline UI/UX) reste EN ÉTUDE/BLOQUÉ pour exécution locale ; pas de gate G0. O01 ne débute pas en implémentation tant que les inconnues critiques ne sont pas résolues. O03–O07 privilégient extension de composants natifs plutôt que remplacement ; O12 étend test-tools, O13 mesure avant optimisation et réutilise pruning/compilation actuels.

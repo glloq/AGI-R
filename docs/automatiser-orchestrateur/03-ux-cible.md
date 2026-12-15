@@ -39,3 +39,9 @@ Statut auteur absent = NON VALIDÉ AUTEUR, jamais déduit d'un test Playwright. 
 |---|---|---|---|
 | Cadrage | 0.1 | Parcours et cibles provisoires | Aucun test auteur |
 | O00+ | à remplir | Mise à jour obligatoire | mesure et décision |
+
+## Révision O00 — 0.2 (audit statique)
+UX-01/02 : conserver les parcours distincts « Quand… faire » et « Tant que », non interchangeables. UX-03 : baseline statique de l'index natif (sélection + résumé commandent/déclenche/lisent) ; compter réellement les gestes avant de proposer un gain. UX-04 : distinguer port de fil natif d'une action de réaction ; commande refusée avec raison. UX-09/15 : réutiliser test réel et forçage natifs ; scénario simulé isolé en complément, pas une seconde source de résultats. UX-10 : préserver état known/status/inUse/acquired distincts et état HUD, tester capacité cachée mais utilisable. UX-11 : réutiliser shot/camera-back et lock move/all ; vérifier reprise sur interruption. UX-12 : les stats, humeur et affection ZIA sont déjà des conditions ; étudier accès rapide plutôt que bloc nouveau. UX-06/07/13 : ne pas présumer que feuilles et modules V15 sont compatibles avec Room. Toutes cibles de gestes restent hypothèses ; pas de mesure auteur.
+| Lot | Révision | Changement UX | Mesure / preuve |
+|---|---|---|---|
+| O00 | 0.2 | Corrige parcours et capacités à partir de l'existant | [audit](O00-audit.md) ; baseline non mesurée |
