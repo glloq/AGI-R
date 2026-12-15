@@ -68,3 +68,9 @@ UI-01 : façade commune sans nouvelle source fonctionnelle ; Auteur affiche feui
 | Lot | Révision | Changement UI | Preuve |
 |---|---|---|---|
 | O01 | 0.5 | Façade, feuilles, sous-nœuds et remappage | étude de contrat, aucune maquette Lab validée |
+
+## Révision O02a — 0.6
+UI-01/02 : [prototype comparatif](prototypes/AGIR-Automatiser-O02.html) trois panneaux et onglets A/B/C, fiche ou cartes avec menus natifs simulés. 851 px centre à 1366×768, 925 à 1440×900 ; aucune barre horizontale au niveau document, centre scrolle. Les barres de mesure sont propres à l'étude. Pour O02b : contexte explicite Quand/Tant que, accès direct depuis sélection/port/étape, éviter choix initial systématique, panneaux et banc repliables, mode focus. UI-04 : inspecteur de provenance et lien localiser, test visuel réussi ; poursuivre vraie sélection et références. UI-03/07/08 : sous-nœuds, modules, signaux et carte plus réaliste restent à maquetter. [Mesures](O02a-comparatif-ui-ux.md).
+| Lot | Révision | Changement UI | Preuve |
+|---|---|---|---|
+| O02a | 0.6 | Comparatif initial et surface utile | Chromium, prototype seul ; pas de Lab ni validation auteur |

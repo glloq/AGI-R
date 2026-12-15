@@ -98,3 +98,6 @@ Corriger campagne de stress : 50/250/500 entités max et 150 liens par Room ; 10
 | S41 | cache index invalidé au commit/undo/redo et changement de Room, aucun recalcul par frame en édition inactive |
 | S42 | erreur certaine vs avertissement vs inconnue ; commande refusée/pending, diagnostic source non inventé |
 Les preuves de référence CI restent celles de O00c ; aucun test de la cible ni benchmark exécuté.
+
+## O02a — preuves de maquette (pas du runtime)
+[Résultats détaillés](O02a-comparatif-ui-ux.md). Chromium local, HTML autonome : T1/T2/T3 × A/B/C 9/9 configurations et comportements simulés corrects ; gestes A 4/3/4, B 3/4/5, C 4/4/5. Fermeture/réouverture, reset, erreur/abandon, localisation, export JSON OK. 5 résolutions sans débordement horizontal document. Aucune exception JS. Scénarios S01–S42 restent non qualifiés sur le vrai moteur ; aucun test UX humain ni benchmark AGI-R. Les temps scriptés ne sont pas comparables à des durées auteur.

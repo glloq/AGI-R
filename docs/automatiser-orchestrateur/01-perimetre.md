@@ -65,3 +65,6 @@ Réutiliser mechanismFields/Traits/Summary, reactionWords et wiringPalette/Graph
 
 ## Révision O01 — 0.5
 Voir [contrat O01a](O01a-contrat-orchestrateur.md) et [organisation O01b](O01b-feuilles-modules-portees.md). Choix proposé : façade UI typée, index dérivé et factories natives ; Room seule vérité, editor.commit atomique, pas de nouveau graphe persistant fonctionnel. Distinguer état, événement, condition, action, fil, ressource, mémoire. Clé règle room/to/input ; ID feuille indépendant du groupe calculé. Remplacement fil explicite (connect remplace nativement), validation complète, aucune mutation partielle. Sous-nœud visuel sans effet gameplay, ports de bord natifs ; modèle de copie/remappage avant instance partagée. Scope pièce plan ≠ World ; pas de bus inter-World présumé. Métadonnées auteur séparées, migration/export à étudier. G1 non validé.
+
+## Révision O02a — 0.6
+Aucun changement des contrats natifs. Maquette [O02a](O02a-comparatif-ui-ux.md) compare trois projections d'une configuration simplifiée (reaction/wire), pas trois moteurs. Façade C reste candidate, préférer intention déduite du contexte lorsque non ambiguë, sans conversion implicite. Ne pas déduire de gain runtime ni existence de port des neuf tests maquette. O02b élargit aux domaines robot, caméra, ZIA, cycles et ressources.

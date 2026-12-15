@@ -44,3 +44,6 @@ Voir [audit O00](O00-audit.md) et [catalogue des ports natifs](O00-catalogue-por
 
 ## O01 — étude préparatoire du contrat
 [O01a architecture et contrat](O01a-contrat-orchestrateur.md) ; [O01b feuilles, modules et portées](O01b-feuilles-modules-portees.md). Orientation : façade d'édition et projections natives, aucun nouveau runtime. Révisions UI/UX 0.5. G0 et G1 non franchis ; O02 maquettes comparatives possibles comme étude, intégration bloquée.
+
+## O02a — maquette comparative
+[Comparaison et résultats](O02a-comparatif-ui-ux.md), [prototype autonome](prototypes/AGIR-Automatiser-O02.html). UI/UX 0.6. Neuf parcours scriptés réussis ; le choix d'intention neutre de C coûte un geste sur les cas présélectionnés de A/B. Ce n'est pas une validation auteur. G0/G1/G2 restent ouverts ; O02b améliore les parcours contextuels et scénarios complexes.

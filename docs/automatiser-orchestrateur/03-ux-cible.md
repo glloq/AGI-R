@@ -63,3 +63,9 @@ UX-01/02 : intention ponctuelle vs état continu explicite au choix, pas convers
 | Lot | Révision | Changement UX | Mesure / preuve |
 |---|---|---|---|
 | O01 | 0.5 | Intention, transactions, navigation et réutilisation | objectifs provisoires, non mesurés |
+
+## Révision O02a — 0.6
+UX-01/02/05 : parcours scriptés A=4/3/4, B=3/4/5, C=4/4/5 gestes significatifs, 9/9 configurations et comportements simulés conformes ; le coût supplémentaire C provient du choix d'intention initial, pas d'une preuve de moindre lisibilité. UX-03/09/21 : localisation, banc reset et fermeture/réouverture fonctionnels dans prototype. Export JSON des essais corrects/abandonnés et erreurs, durée jusqu'à configuration correcte ; aucune mesure humaine. O02b doit comparer à présélection identique, contexte réel, tâches complexes, temps et erreurs observés sur essais auteur. Les cibles précédentes restent provisoires ; aucune validation de l'interface finale. [Protocole et résultats](O02a-comparatif-ui-ux.md).
+| Lot | Révision | Changement UX | Mesure / preuve |
+|---|---|---|---|
+| O02a | 0.6 | Parcours élémentaires et instrumentation | gestes scriptés sur maquette, temps non exploité |

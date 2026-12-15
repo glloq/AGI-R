@@ -49,3 +49,6 @@ O00a (lecture statique) documenté : [audit](O00-audit.md), [ports](O00-catalogu
 
 ## O01 — étude préparatoire
 [O01a](O01a-contrat-orchestrateur.md) : comparaison A/B/C/D, façade C candidate, contrat de présentation, arbitrage/commit. [O01b](O01b-feuilles-modules-portees.md) : feuilles, sous-nœuds visuels, modèles de copie et portées. O08 subdivisé en a projection/remappage, b modèle de copie si justifié, c instance partagée différée. G0 demeure partiel, G1 non validé. O02a peut commencer comme maquette comparative autonome, sans intégration ; prévoir validation des choix et qualification O00 en parallèle avant O03. Pas de changement de schéma/runtime sans preuve.
+
+## O02a — comparatif initial réalisé
+[Maquette et résultats](O02a-comparatif-ui-ux.md). O02b : palette contextuelle, approche hybride sans geste superflu, plusieurs feuilles/logiques, sous-nœuds, capsule/ZIA/cycles et comparaison auteur ; O02c si besoin : synthèse et validation. G0/G1/G2 non franchis, aucun passage en intégration. Réutiliser preuves O00c et compléter qualification avant O03.
