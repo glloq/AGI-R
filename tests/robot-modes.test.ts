@@ -67,7 +67,7 @@ describe('profils des modes', () => {
     // greg (2026-12-14): the raised head looks 50° down and up to 80° (the ceiling).
     expect(clampAimFor('tall', [0, -1, 0])).toEqual([0, -0.873, 0]);
     expect(clampAimFor('tall', [0, 1.6, 0])).toEqual([0, 1.396, 0]);
-    expect(ROBOT_MODES.tall.neck).toEqual({ min: HEAD.min, max: HEAD.max, rest: 0 });
+    expect(ROBOT_MODES.tall.neck).toEqual({ min: HEAD.min, max: HEAD.max, rest: HEAD.step });
     expect(robotDimensions.eyeHeight + HUMANOID_LIFT).toBeCloseTo(0.76, 5);
   });
 });
@@ -77,7 +77,7 @@ describe('dans le monde', () => {
     const world = new World(room());
     expect(world.robotModes).toEqual(['compact', 'tall']);
     expect(world.body.mode).toBe('tall');
-    expect(world.body.head).toBe(0);
+    expect(world.body.head).toBe(HEAD.step);
     expect(world.snapshot().body.mode).toBeUndefined();
     expect(world.apply({ type: 'mode', mode: 'humanoid' })).toBe(false);
     expect(world.modeRefusal('humanoid')).toBe('off');
@@ -107,7 +107,7 @@ describe('dans le monde', () => {
     expect(world.apply({ type: 'head', direction: 1 })).toBe(false);
     // Tall: as before the modes, the neck moves again.
     expect(world.apply({ type: 'mode', mode: 'tall' })).toBe(true);
-    expect(world.body.head).toBe(0);
+    expect(world.body.head).toBe(HEAD.step);
     expect(world.apply({ type: 'head', direction: 1 })).toBe(true);
   });
 
