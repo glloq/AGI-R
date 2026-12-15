@@ -126,3 +126,6 @@ Empreintes des trois HTML et test_o02c.py identiques aux blobs du repo. Rejeu `C
 | S54 | métadonnées de placement graphique distinctes de entity.position ; zéro changement physique, save/load, migration et export parité |
 | S55 | palette réorganisée conserve insert/append/free, raccourcis, timeline et diagnostics natifs ; confirmation remplacement par vrai write(rule) |
 Aucun S01–S55 déclaré PASS moteur. Revue auteur A1–A10 en attente, qualification matérielle non obtenue. Les tâches existantes sont mappées aux suites dans O03-plan-integration.md.
+
+## Passation — règles de preuve
+La matrice S01–S55 conserve ses assertions et ses statuts historiques. [07-passation-codex.md](07-passation-codex.md) donne un ordre d'affectation indicatif par lot ; vérifier chaque assertion exacte avant PASS. Baseline, typecheck/lint/unitaires, E2E ciblés/voisins puis suites complètes aux grandes étapes selon AGENTS.md, build et budget. Séparer preuves maquette/CI/Lab/auteur/matériel. Aucun test ni benchmark nouveau exécuté durant la passation. G0 global partiel, G1/G2 ouverts. Ne pas déclarer la qualification locale d'un lot UI comme validation globale.

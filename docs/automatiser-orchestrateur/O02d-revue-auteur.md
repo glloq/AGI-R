@@ -36,3 +36,6 @@ Pour chaque exercice : auteur/testeur (ou identifiant anonyme), prototype/commit
  
 ## Gate
 G2 n'est validé qu'après retour explicite sur les choix structurants et tâches réalisées, ou décision documentée de différer certaines tâches avec réserve. Pas de résultat auteur inféré des tests Chromium. G0/G1 doivent être traités séparément. Après revue, mettre à jour 02/03/05/06, décisions, preuves et périmètre O03 ; aucun lancement automatique du code.
+
+## Passation technique — 2026-12-15
+L'auteur demande de préparer un lancement Codex et de réutiliser l'étude pour choisir la meilleure solution. D01–D08 sont donc recommandées comme valeurs de référence dans [07-passation-codex.md](07-passation-codex.md). Le prompt à transmettre délègue les choix réversibles et propose la qualification par tranche. Les huit lignes ci-dessus restent sans réponse individuelle ; aucun résultat de tâche A1–A10 ni validation G2 humaine n'est inventé. Codex devra adapter la cible au code réel, documenter les écarts et conserver les gates et preuves.

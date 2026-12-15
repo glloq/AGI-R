@@ -1,5 +1,5 @@
 # 03 — Document cible UX (vivant)
-Révision **0.9** — synthèse proposée après O02d, non validée auteur. Les révisions historiques sont conservées ; les principes et critères ci-dessous priment comme cible. [Synthèse O02](O02-synthese-cible.md).
+Révision **0.10** — synthèse proposée après O02d, non validée auteur. Les révisions historiques sont conservées ; les principes et critères ci-dessous priment comme cible. [Synthèse O02](O02-synthese-cible.md).
 
 ## Principes
 Cas simple simple ; cas complexe possible. Créer depuis un objet, un port, une étape ou l'atelier propriétaire, en déduisant l'intention uniquement si le verbe l'identifie. Menu neutre disponible. Une logique native, plusieurs vues, aucun changement de sémantique par changement d'affichage. Ne jamais cacher la provenance d'une commande, ni détruire la sélection ou le contexte sans raison. Une opération fonctionnelle validée = un undo ; tester ne modifie pas document. 
@@ -44,6 +44,9 @@ Comparer alternatives avec même source, sélection, tâches et préconditions. 
 
 ## Précisions d'intégration 0.9
 Navigation explicite prioritaire, référence résolue sur document courant, retour au contexte si valide. Pas de masquage de logiques historiques non classées, distinction onglet transitoire/feuille persistante. Préserver gestes et éditeurs natifs, y compris timeline, insertion sur fil et clavier ; aucune perte de fonctions au profit de synthèse. Huit décisions et dix exercices dans [revue auteur](O02d-revue-auteur.md) à réaliser avant acceptation ; mesures depuis objet non préparé, temps et gestes séparés. Rejeu O02c seul ne valide pas Lab ni auteur.
+
+## Passation 0.10 — référence de réalisation
+Les décisions techniques D01–D08 recommandées, les replis et l'ordre des lots figurent dans [07-passation-codex.md](07-passation-codex.md). Le prompt envoyé par l'auteur déclenche la délégation et la réalisation progressive ; aucune validation humaine n'est présumée. Préserver les fonctions natives et les critères de cette cible, documenter tout écart après confrontation au code. Aucune nouvelle mesure ni changement de production à cette révision.
 
 ## Registre de révision
 | Lot | Révision | Changement UX | Mesure / preuve |
@@ -98,3 +101,9 @@ UX-03/07/21 : navigation typée, demande explicite prioritaire, retour contexte 
 | Lot | Révision | Changement UX | Mesure / preuve |
 |---|---|---|---|
 | O02d | 0.9 | Revue des parcours et intégration progressive | tests maquette reproduits, auteur en attente |
+
+## Passation Codex — 0.10
+Conserver critères UX-01–26 et exercices A1–A10. Les décisions D01–D08 sont des choix techniques recommandés, à éprouver sur Lab ; ne pas confondre délégation de choix et résultat auteur. [Passation](07-passation-codex.md) : mesurer parcours depuis objet non préparé, gestes et temps séparément, focus et non-régression, consigner écarts. Révision UI/UX à chaque tranche même si inchangé. Pas de mesure supplémentaire ici.
+| Lot | Révision | Changement UX | Mesure / preuve |
+|---|---|---|---|
+| Passation | 0.10 | Priorités, replis et critères de reprise | études existantes, validation humaine en attente |

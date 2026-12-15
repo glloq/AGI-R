@@ -1,6 +1,6 @@
 # Automatiser — étude de l'orchestrateur AGI-R
 
-Statut : cadrage initial, révision 0.1. Branche de travail : `study/automatiser-orchestrateur`. Aucun changement du moteur à ce stade.
+Statut : passation Codex préparée, révision UI/UX 0.10. Branche de travail : `study/automatiser-orchestrateur`. Aucun changement du moteur à ce stade.
 
 ## Objectif
 Faire d'Automatiser l'atelier central de coordination du niveau et de l'expérience joueur : créer, comprendre, tester et maintenir des comportements sans programmer. Un auteur doit pouvoir répondre à « qui fait quoi, quand, pourquoi et avec quel résultat ? » depuis un seul atelier.
@@ -31,7 +31,7 @@ Faire d'Automatiser l'atelier central de coordination du niveau et de l'expérie
 8. Statuts : PROPOSÉ, EN ÉTUDE, MAQUETTÉ, VALIDÉ AUTEUR, INTÉGRÉ, VÉRIFIÉ, BLOQUÉ. Ne jamais confondre test logiciel, validation auteur et qualification matérielle.
 
 ## Reprise
-Commencer par O00. Lire le journal et la matrice des gates. Toute décision UI/UX structurante non validée reste une hypothèse réversible. L'étude peut modifier l'ordre des lots si la dépendance est documentée.
+Point d'entrée actuel : [07-passation-codex.md](07-passation-codex.md) et [PROMPT-CODEX.md](PROMPT-CODEX.md). Commencer O03-0 après lancement par l'auteur. La reprise initiale O00 ci-dessous est historique. Lire le journal et la matrice des gates. Toute décision UI/UX structurante non validée reste une hypothèse réversible. L'étude peut modifier l'ordre des lots si la dépendance est documentée.
 
 ## O00 — avancement partiel
 Voir [audit O00](O00-audit.md) et [catalogue des ports natifs](O00-catalogue-ports.md). Audit statique terminé pour les interfaces principales, baseline du Lab non obtenue. G0 reste ouvert ; reprendre O00b avant O01. La V15 est une maquette, pas le contrat natif.
@@ -56,3 +56,6 @@ Voir [audit O00](O00-audit.md) et [catalogue des ports natifs](O00-catalogue-por
 
 ## O02d — revue et plan d'intégration
 [Revue de consolidation](O02d-consolidation-native.md), [plan O03/O04](O03-plan-integration.md), [revue auteur](O02d-revue-auteur.md). Cibles UI/UX 0.9. Prototype O02c rejoué, empreintes vérifiées, comparaison main confirme diff documentaire seulement. G0/G1/G2 ouverts. Prochaine reprise : prévol O03-0 et décisions auteur ; aucun code de production.
+
+## Passation Codex — point d'entrée actuel
+**[07-passation-codex.md](07-passation-codex.md)** : décisions recommandées D01–D08, ordre O03-0 à O14, gates par tranche, critères de test, budget et politique de commits. **[PROMPT-CODEX.md](PROMPT-CODEX.md)** : prompt unique à transmettre à Codex. Révision UI/UX 0.10. La passation est une préparation, pas un lancement ni une validation humaine. Reprendre O03-0 lorsque l'auteur lance le prompt. Les anciennes reprises restent historiques.

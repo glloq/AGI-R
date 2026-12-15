@@ -77,3 +77,6 @@ Prototype complémentaire à O02b, non intégré. Fils bool/nombre, projection g
 
 ## Révision O02d — 0.9
 [Consolidation](O02d-consolidation-native.md) : distinction vue fonctionnelle/native, provenance Auteur/Système/autre atelier/non classée ; aucune logique historique masquée. GraphView utilise une sortie par WiringNode : projection groupe avec ViewPort→NativeEndpoint à étudier O08, pas de groupe runtime. Coordonnée de dessin ≠ entity.position. write(rule)/writeStack et editor.commit sont le chemin réel de câblage ; préserver validations. O03a/b UI sans changement schéma ; métadonnées persistantes O03c après étude et export. Aucune qualification de nouveau port ni modification moteur. [Plan](O03-plan-integration.md).
+
+## Passation Codex — 0.10
+Choix recommandé : façade hybride sur Room et moteurs natifs, projection graphique et métadonnées auteur séparées, pas de VM/bus/ports fictifs. [Passation](07-passation-codex.md) fixe l'ordre des travaux et les replis. Les capacités CAP non confirmées restent des besoins à auditer par tranche ; aucun nouveau port déclaré existant. Ne pas interpréter le choix technique délégué comme une qualification runtime.

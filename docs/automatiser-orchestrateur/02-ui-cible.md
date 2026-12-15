@@ -1,5 +1,5 @@
 # 02 — Document cible UI (vivant)
-Révision **0.9** — synthèse actualisée après O02d, hypothèses non validées auteur. Les révisions historiques ci-dessous sont conservées comme preuves ; en cas d'écart, cette partie est la cible proposée actuelle. [Synthèse O02](O02-synthese-cible.md).
+Révision **0.10** — synthèse actualisée après O02d, hypothèses non validées auteur. Les révisions historiques ci-dessous sont conservées comme preuves ; en cas d'écart, cette partie est la cible proposée actuelle. [Synthèse O02](O02-synthese-cible.md).
 
 ## UI-01 : structure
 Conserver la coque, les composants, le thème et le flux Éditer/Tester du Lab. Trois panneaux repliables indépendamment, redimensionnables, Focus restaure les dimensions précédentes, pas de deuxième application.
@@ -33,6 +33,9 @@ Table Signaux distingue état et événement, Room/pièce/campagne/terminal, sou
 
 ## Précisions d'intégration 0.9
 Réutiliser studio-shell/splitters natifs, dock/stage et GraphView ; la plage 160–400 px de maquette n'est pas prescriptive. Demande explicite > dernière vue de feuille > Mixte initiale proposée, fallback currentView natif. Auteur = feuilles explicites ; conserver logiques non classées dans index transversal, Système = provenance vérifiée. Onglets transitoires O03a, synthèse O03b, métadonnées auteur O03c après étude ; aucune mutation runtime ni entity.position pour une opération graphique. Modal aperçu + onglet édition en première étape. Préserver fiche/timeline, insertion sur fil, diagnostics et routes natives. [Plan](O03-plan-integration.md), [revue](O02d-revue-auteur.md).
+
+## Passation 0.10 — référence de réalisation
+Les décisions techniques D01–D08 recommandées, les replis et l'ordre des lots figurent dans [07-passation-codex.md](07-passation-codex.md). Le prompt envoyé par l'auteur déclenche la délégation et la réalisation progressive ; aucune validation humaine n'est présumée. Préserver les fonctions natives et les critères de cette cible, documenter tout écart après confrontation au code. Aucune nouvelle mesure ni changement de production à cette révision.
 
 ## Registre de révision
 | Lot | Révision | Changement UI | Preuve |
@@ -87,3 +90,9 @@ Consolidation : UI-01 utiliser studio-shell et splitters natifs 180–560 (les l
 | Lot | Révision | Changement UI | Preuve |
 |---|---|---|---|
 | O02d | 0.9 | Cartographie native et périmètre d'intégration minimal | sources et rejeu O02c, auteur non validé |
+
+## Passation Codex — 0.10
+D01–D08 recommandées comme référence de réalisation dans [07-passation-codex.md](07-passation-codex.md) : Mixte initiale et dernière vue, contexte, modal aperçu + onglet, cycle compact/timeline, robot/vue natifs, copie indépendante, feuilles auteur après O03c, Focus et stage natif. Réutiliser coque/Canvas/plan et inspecteur ; si option native meilleure, documenter écart. Aucune nouvelle maquette ni code. L'autorisation d'exécuter vient du prompt envoyé par l'auteur ; G2 humain reste ouvert.
+| Lot | Révision | Changement UI | Preuve |
+|---|---|---|---|
+| Passation | 0.10 | Décisions recommandées et ordre d'intégration | synthèse des preuves O00–O02d, non test humain |

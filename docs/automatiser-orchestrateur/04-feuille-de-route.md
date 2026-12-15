@@ -61,3 +61,6 @@ O00a (lecture statique) documenté : [audit](O00-audit.md), [ports](O00-catalogu
 
 ## O02d — sortie documentaire et prévol O03
 [Consolidation](O02d-consolidation-native.md), [plan détaillé](O03-plan-integration.md), [revue](O02d-revue-auteur.md). O03-0 qualification et décisions ; O03a coque/navigation sans schéma ; O03b façade/index/synthèse sans stockage parallèle ; O03c métadonnées auteur après étude schéma/migration/export ; O04 catalogue et inspecteur. G0 partiel, G1/G2 non franchis. Qualification G0 par tranche UI sans ports seulement si dérogation explicitement validée, dettes O00 maintenues. Pas de code de production commencé.
+
+## Passation — ordre opérationnel
+[07-passation-codex.md](07-passation-codex.md) et [prompt](PROMPT-CODEX.md) préparés pour O03-0 → O03a/b/c → O04–O14, tranches qualifiées et commits indépendants. Délégation des décisions réversibles et qualification locale par tranche uniquement une fois le prompt lancé par auteur ; G0/G1/G2 globaux non acquis. Ne pas bloquer une tâche UI indépendante sur port futur, ni contourner baseline et tests ; blocage local documenté. Respecter AGENTS.md et pas de merge main.
