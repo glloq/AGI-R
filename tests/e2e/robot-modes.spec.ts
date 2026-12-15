@@ -31,6 +31,17 @@ test('jeu : trois modes en haut à gauche, M et clic, poutre basse, vue robot br
   await page.keyboard.press('Digit3');
   await expect(canvas).toHaveAttribute('data-robot-modes', 'compact tall humanoid:active');
   await expect(canvas).toHaveAttribute('data-head-height', '0.52');
+  // greg (2026-12-15): in humanoid the camera turns all the way round the robot (beyond ±90°).
+  const middle = (await canvas.boundingBox())!;
+  await page.mouse.move(middle.x + middle.width / 2, middle.y + middle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(middle.x + middle.width / 2 + 330, middle.y + middle.height / 2, { steps: 10 });
+  await page.mouse.up();
+  await expect.poll(async () => Math.abs(Number(await canvas.getAttribute('data-orbit-yaw')))).toBeGreaterThan(1.7);
+  await page.mouse.down();
+  await page.mouse.move(middle.x + middle.width / 2, middle.y + middle.height / 2, { steps: 10 });
+  await page.mouse.up();
+  await expect.poll(async () => Math.abs(Number(await canvas.getAttribute('data-orbit-yaw')))).toBeLessThan(0.01);
   // A click: compact, the head in the chassis; the canvas keeps the keyboard.
   await modes.locator('[data-robot-mode="compact"]').click();
   await expect(canvas).toHaveAttribute('data-robot-modes', 'compact:active tall humanoid');

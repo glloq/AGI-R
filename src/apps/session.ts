@@ -958,12 +958,16 @@ export function startSession(
     orbit = editorCamera()
       ? adjustOrbit(orbit, change, () => Infinity, EDITOR_LIMITS)
       : adjustOrbit(orbit, change, next => interiorReach(eye, orbitDirection(seen(next)), view.interior));
-    // Play: the camera stays within 90° of either side of the robot (the head can follow it).
-    if (!editorCamera()) orbit = { ...orbit, yaw: clamp(orbit.yaw, -AIM.yaw, AIM.yaw) };
+    // Play: the camera stays within 90° of either side of the robot (the head can follow it);
+    // humanoid: all the way round (greg, 2026-12-15), the head stays at its limit.
+    if (!editorCamera()) orbit = { ...orbit, yaw: orbitYaw(orbit.yaw) };
+    expose('orbitYaw', orbit.yaw.toFixed(3));
     expose('orbitPitch', orbit.pitch.toFixed(2));
     expose('orbitTilt', (orbit.tilt ?? 0).toFixed(2));
   }
   const editorCamera = () => Boolean(options.editable && focus);
+  /** The orbit's yaw in play: free in humanoid (wrapped), within the head's ±90° otherwise. */
+  const orbitYaw = (yaw: number) => (world.body.mode === 'humanoid' ? Math.atan2(Math.sin(yaw), Math.cos(yaw)) : clamp(yaw, -AIM.yaw, AIM.yaw));
   /** Editor: moves the focus in the ground plane, relative to the camera (right, forward). */
   function panFocus(right: number, forward: number) {
     if (!focus) return;
@@ -1242,6 +1246,7 @@ export function startSession(
       aimMode = world.body.mode;
       const range = aimRange(aimMode);
       aimGoal.splice(0, 3, clamp(aimGoal[0], ...range.yaw), clamp(aimGoal[1], ...range.pitch), clamp(aimGoal[2], ...range.roll));
+      if (!editorCamera()) orbit = { ...orbit, yaw: orbitYaw(orbit.yaw) };
       presentMode();
     }
     // Sounds the reactions asked for (docs/45), heard the same way.
