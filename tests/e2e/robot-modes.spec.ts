@@ -38,6 +38,8 @@ test('jeu : trois modes en haut à gauche, M et clic, poutre basse, vue robot br
   await page.mouse.move(middle.x + middle.width / 2 + 330, middle.y + middle.height / 2, { steps: 10 });
   await page.mouse.up();
   await expect.poll(async () => Math.abs(Number(await canvas.getAttribute('data-orbit-yaw')))).toBeGreaterThan(1.7);
+  // Past the head's limits, the head comes back straight, slowly (greg, 2026-12-15).
+  await expect.poll(async () => Math.abs(Number(await canvas.getAttribute('data-head-yaw')))).toBeLessThan(0.05);
   await page.mouse.down();
   await page.mouse.move(middle.x + middle.width / 2, middle.y + middle.height / 2, { steps: 10 });
   await page.mouse.up();
