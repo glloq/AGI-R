@@ -143,3 +143,6 @@ Demande auteur après UI-04 de libérer le centre et de placer la vue dans l’i
 
 ### 15 décembre 2026 · UI-06
 Réutilisation de roomOfPoint, roomAlone, otherStoreys, storeyElevation et cameraPreset. Le masque temporaire se combine avec les objets cachés de l’éditeur au moment du rendu et de la sélection 3D. Il reste indépendant de isHidden, de l’arborescence et des projections de règles. La sélection conserve son identifiant et la salle reste entière. La première capture de Complexe révélait des aides de saut de Construire devant la caisse. Elles sont retirées en aperçu.
+
+### 15 décembre 2026 · UI-07a
+Reprise de 0c1e6b24. La saisie reconstruisait le résumé et les commandes de câblage, et les sections fermées pouvaient masquer les résultats. Séparation de la mise à jour des résultats du rendu complet. Partage des noms par projection de levelLogic avec Mixte. Sur la première capture, le style générique du volet plaçait la case de portée au-dessus du libellé. Correction locale et contrôle Chromium. Aucune modification du document ou des capacités du moteur.

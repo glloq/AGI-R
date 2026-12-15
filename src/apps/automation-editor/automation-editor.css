@@ -533,7 +533,7 @@
 .logic-title small { color: var(--muted); }
 .logic-help { margin: 0; color: var(--muted); font-size: .82rem; line-height: 1.35; }
 .logic-head input[type="search"] { width: 100%; }
-.logic-only { display: flex; align-items: center; gap: 6px; font-size: .85rem; }
+.logic-head .logic-only { display: flex; min-height: 28px; overflow-wrap: anywhere; cursor: pointer; align-items: center; gap: 6px; font-size: .85rem; }
 .logic-only[hidden] { display: none; }
 .logic-summary { border: 1px solid #4b5d47; border-radius: 8px; padding: 6px 8px; background: #17241c; display: flex; flex-direction: column; gap: 4px; }
 .logic-summary[hidden] { display: none; }
@@ -721,3 +721,9 @@
 }
 .auto-scope { width: 100%; color: #a4eede; overflow-wrap: anywhere; }
 .auto-scope[hidden] { display: none; }
+
+/* Search keeps the selected object's controls mounted, including unfinished choices. */
+[data-logic-searching] > :is(.logic-tabs, .logic-summary, .logic-warnings) { display: none; }
+.logic-index .logic-title { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; }
+.logic-title [data-logic-total] { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.logic-index :is(.logic-line, input, summary, button):focus-visible { outline: 2px solid #9de8db; outline-offset: -2px; }

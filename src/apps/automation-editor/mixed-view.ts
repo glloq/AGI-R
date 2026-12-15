@@ -1,3 +1,4 @@
+import { objectNames } from './presentation-index';
 import { mountScope } from './logic-scope';
 import type { Room } from '../../content/room';
 import { reactionShortcuts } from '../../content/reaction-words';
@@ -26,7 +27,7 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
   root.append(filters, context, result);
   const sheets = mountSheets(root, commit, draw);
   sheets.bar.append(search);
-  const names = new Map<string, string>();
+  let names: ReadonlyMap<string, string>;
   let current: LevelLogic | undefined;
   let selected: string | undefined;
   let family: LogicSystem | undefined;
@@ -101,8 +102,7 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
         command.hidden = !commands;
       } else related.value = '';
       if (changed) {
-        names.clear();
-        for (const item of room.entities) names.set(item.id, item.label);
+        names = objectNames(logic, room);
         scope.fill(room, logic);
         sheets.fill(room, logic);
       } else if (wasFiltered) draw();

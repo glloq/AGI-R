@@ -754,3 +754,9 @@ Le passage se fait **en édition**. Pendant l'essai, le menu d'un nœud ne le pr
 Dans **Automatiser**, choisissez un objet de la salle rouge dans l’arborescence de **Complexe**. La vue 3D de droite cadre sa pièce et affiche son nom et son étage. Choisissez ensuite le terminal de sortie à l’étage de ZIA. La caméra suit la nouvelle pièce. Les cibles des autres pièces restent disponibles pour construire une règle à distance.
 
 **Voir tout** rétablit la vue d’ensemble en respectant les objets déjà cachés. **Isoler** réactive le suivi. Ces commandes existent dans l’inspecteur et dans la fenêtre 3D. Le filtre **Pièce du plan** dans Mixte reste un choix indépendant qui agit sur la liste. Sans plan ou sans pièce identifiable, la vue conserve le contexte du niveau.
+
+### Retrouver une règle depuis Logique
+
+Dans le volet gauche, saisissez un nom d’objet ou un mot de la règle. Les sections correspondantes s’ouvrent temporairement. Le compteur indique combien de lignes correspondent sur le total du niveau. Si la sélection limite la recherche à un objet sans résultat, choisissez **Chercher dans tout le niveau** pour conserver le texte et la sélection 3D.
+
+Les flèches haut et bas parcourent les résultats. Entrée ouvre la ligne choisie, ou la première depuis le champ. Depuis une ligne, Échap revient au champ. Dans le champ, Échap efface le texte et rétablit les sections repliées.

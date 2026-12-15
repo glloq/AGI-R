@@ -114,3 +114,16 @@ test('synthèse et colonne partagent une lecture par révision, même après rec
   expect(reads).toBe(3);
   expect(index(first)).toEqual(levelLogic(first));
 });
+
+test('les noms recherchés sont communs aux deux vues et suivent le renommage puis son annulation', async () => {
+  const { objectNames, presentationIndex } = await import('../src/apps/automation-editor/presentation-index');
+  const index = presentationIndex();
+  const first = base({}, [{ from: 'p', to: 'l', input: 'in' }]);
+  const renamed = { ...first, entities: first.entities.map(item => item.id === 'l' ? { ...item, label: 'Phare nord' } : item) };
+  const names = objectNames(index(first), first);
+  expect(objectNames(index(first), first)).toBe(names);
+  const search = (room: Room) => filterLogic(index(room), { names: objectNames(index(room), room), words: 'phare nord' });
+  expect(search(first)).toHaveLength(0);
+  expect(search(renamed).length).toBeGreaterThan(0);
+  expect(search(first)).toHaveLength(0);
+});

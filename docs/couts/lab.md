@@ -80,3 +80,6 @@ Mesure avant le dernier ajustement des familles de blocs, 103 984 octets JS et 1
 
 ### Automatiser UI-06 · Pièce et étage
 Sur le build de revue, le module Automatiser différé atteint 104 693 octets JS gzip et 10 185 octets CSS gzip. Le jeu initial atteint 448,1 ko JS gzip, 473,8 avec Neural Boot. La projection de pièce dépend du document et de la sélection. Aucun parcours des pièces à chaque image. Un masque identique évite de relancer setHidden et l’invalidation des ombres. Aucun chronométrage sur PC ancien.
+
+### Automatiser UI-07a · Recherche dans Logique
+Module différé 105 025 octets JS gzip (+332 depuis UI-06), CSS 10 272 octets (+87). Jeu initial 448,1 ko JS gzip, 473,8 avec Neural Boot. La table de noms est créée à la demande et partagée entre Logique et Mixte par révision. La saisie actualise les résultats et le compteur, sans recréer les commandes de sélection. Aucun travail ajouté à la boucle de rendu. Temps sur ancien PC à mesurer.

@@ -171,3 +171,6 @@ Cette décision remplace la bande 3D de UI-04. En édition ordinaire, le centre 
 
 ### UI-06 · Pièce et étage dans la vue 3D
 L’inspecteur et le dialogue présentent la pièce, l’étage et Voir tout dans une commande commune. Isoler réactive le suivi. Aucun contrôle supplémentaire dans la barre du graphe. Les aides de saut et les poignées de trajet de Construire disparaissent dans cet aperçu.
+
+### UI-07a · Recherche dans le volet Logique
+Le titre porte le compteur des lignes trouvées sur le total du niveau. La recherche suit directement le titre. La case de portée et le nom de l’objet forment une seule ligne lorsque la place le permet. Pendant la saisie, seuls les résultats et le choix de portée restent affichés. Les raccourcis, commandes de l’objet et avertissements retrouvent leur place à l’effacement.

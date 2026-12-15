@@ -182,3 +182,6 @@ Depuis Logique, ouvrir une réaction replie la liste redondante. Afficher la lis
 
 ### UI-06 · Conserver les cibles du niveau
 Le suivi est actif à l’entrée sur un document. Lorsque l’objet appartient à une pièce identifiable, la caméra cadre cette pièce à la bonne altitude. Un autre choix dans la même pièce conserve le point de vue. Sans sélection exploitable, la caméra retrouve le contexte initial. Voir tout suspend le suivi. La recherche, le filtre de pièce explicite, les listes de câblage et les règles conservent leurs propres critères. On peut ainsi relier un déclencheur du rez-de-chaussée à une action à l’étage.
+
+### UI-07a · Parcourir les résultats
+Les termes peuvent désigner les noms d’objets dans les deux vues. Flèches haut et bas pour parcourir, Entrée pour ouvrir, Échap pour revenir au champ puis effacer. Les résultats apparaissent même dans une section repliée. En cas de recherche vide sur l’objet, une commande élargit la portée au niveau sans modifier le texte ni la sélection 3D. Le filtre sur la sélection peut être réactivé par la case.
