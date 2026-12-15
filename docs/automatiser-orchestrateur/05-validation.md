@@ -104,3 +104,15 @@ Les preuves de référence CI restent celles de O00c ; aucun test de la cible ni
 
 ## O02b — preuves de maquette (NON runtime)
 [Rapport](O02b-hybride-contextuel.md) : Chromium, six tâches × deux variantes 12/12, 22 vs 28 gestes contextuel/neutre ; valeurs capsule/zoom/vue/HUD, ZIA avec garde stat proposée, porte, convoyeur. Navigation inter-pièces, copie porte, undo/redo, refus, export JSON 12 entrées, recherche, repli et resize/Focus vérifiés ; 5 résolutions sans débordement horizontal document, zéro exception JS. Aucun S01–S42 marqué PASS dans moteur. S43 proposé : même source et même choix, accès direct économise uniquement étape d'intention ; mesurer parcours humain complet. S44 proposé : mode Focus/resize conserve préférences après repli, pas de destruction de logique. S45 proposé : édition actions ordonnées et modification atomique, refus de références/maître, état simulé distinct. Les vrais sous-nœuds et le cycle complexe restent à tester.
+
+## O02c — preuves de maquette et nouveaux scénarios
+[Rapport](O02c-cablage-modules-cycles.md), [script reproductible](prototypes/test_o02c.py). Trois campagnes Chromium réussies (câblage et cycle ; copie et mémoire ; rectangle, boucle, fan-out et chronogramme), zéro exception JS ; Node --check du JS extrait réussi. Mesures : cinq étapes entièrement visibles avec banc à 1366×768, 5 résolutions sans débordement horizontal. Aucun test runtime nouveau ; aucun S marqué PASS sur moteur.
+| ID | Assertions cible (à exécuter dans le Lab) |
+|---|---|
+| S46 | câblage clic/glisser, palette compatible et choix d'entrée, remplacement/annulation atomiques, validation native incluant cycles retardés |
+| S47 | projection de groupe avec deux types d'entrée, fan-out, sortie supplémentaire, retrait branche, onglet et zoom conservé, dégroupage fonctionnellement identique |
+| S48 | copie groupe avec remappage de chaque référence, refus double destination, mémoires privées et ressources, limites et undo |
+| S49 | cycle compact 5 étapes visibles, sélection et édition inspecteur ; comportement natif avec attente, timeout, arrêt/reprise et reset |
+| S50 | chronogramme borné, source et cadence des échantillons, lecture sans changer l'état ; vérifier coût de trace active/inactive |
+| S51 | sélection multiple/rectangle, pan/zoom, position graphique distincte de la 3D, conservation contexte et undo |
+Limites : O02c refuse tous cycles dans fixture, n'exécute pas moteur, copie seulement blocs logiques et bascules, aucune persistance ni mesure humaine. G0/G1/G2 ouverts.

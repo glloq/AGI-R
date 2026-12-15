@@ -1,43 +1,35 @@
 # 02 — Document cible UI (vivant)
-Révision 0.1 — hypothèses, non validées. À reprendre à chaque lot.
+Révision **0.8** — synthèse actualisée après O02c, hypothèses non validées auteur. Les révisions historiques ci-dessous sont conservées comme preuves ; en cas d'écart, cette partie est la cible proposée actuelle. [Synthèse O02](O02-synthese-cible.md).
 
 ## UI-01 : structure
-Conserver les composants Lab, thème, trois panneaux redimensionnables/repliables, en-tête fichier et Éditer/Tester communs. Pas d'en-tête d'application parallèle.
-```text
-┌ AGI-R Lab | fichier | Annuler/Rétablir | Éditer/Tester | ateliers ┐
-├ Outils / Auteur / Système / Arbre ┬ Espace de travail ┬ Inspecteur ┤
-│ recherche et filtre contextuels   │ mode et outils   │ contexte   │
-│ catégories / pièces / références │ onglets ouverts  │ paramètres │
-│ liste compactée et favoris        │ vue principale   │ connexions │
-│                                  │ volet test opt.  │ diagnostic │
-└──────────────────────────────────┴ état / erreurs / ressources ─┘
-```
-Gauche Outils : blocs par thème (Monde, Logique, Énigmes, Robot/Joueur/Vue, ZIA, Scène, Médias, Signaux, Modules ; regroupement final après audit). Recherche globale locale et raccourci de recherche, favoris/récents, suggestions par port. Aucun scroll vertical obligatoire pour passer de famille. Ne pas afficher un catalogue de modèles permanent.
-Auteur : uniquement logiques créées par l'auteur, hiérarchie niveau global → pièce → feuilles et sous-modules ; filtrer/rechercher, ajouter, renommer, rouvrir ; croix au survol ET focus pour fermer une vue, sans supprimer. Suppression distincte avec avertissement de dépendances et undo.
-Système : automatismes natifs, états, propriétaires et explications en lecture seule ; lien vers atelier propriétaire. Arbre : réutiliser l'arborescence existante, objets et ressources avec recherche/filtre par compatibilité. Sélection monde synchronisée.
+Conserver la coque, les composants, le thème et le flux Éditer/Tester du Lab. Trois panneaux repliables indépendamment, redimensionnables, Focus restaure les dimensions précédentes, pas de deuxième application.
+- Outils : accès par intention et contexte d'objet/port/étape, domaines métier, recherche, favoris/récents à étudier ; menu neutre si intention ambiguë. Port sélectionné filtre les types compatibles et explique refus ; un choix explicite si plusieurs entrées compatibles. Réutiliser palette native.
+- Auteur : uniquement feuilles/logiques créées, hiérarchie global Room → pièce du plan → feuille → groupe. Fermer onglet (croix au survol ET focus) ne désactive ni ne supprime. Supprimer présentation distinct de supprimer fonction ; référence partagée, pas copie.
+- Système : automatismes natifs, états/propriétaires, index et provenance ; lecture seule et accès à l'atelier. Arbre : arborescence et ressources natives, sélection synchronisée, filtrage/compatibilité. Plan 2D natif, pas second moteur 3D.
+- En-tête et barre d'état compacts ; étude UX de maquette n'est pas une barre permanente dans le Lab.
 
-## UI-02 : vues centrales à comparer
-- Circuit : graphe typé, opérateurs compacts, feuilles, groupes, fils, connexions, sélection rectangle/ajout/retrait, alignement, distribution, accrochage optionnel, routage et coudes, auto-cadrage explicite, zoom/pan conservés par feuille.
-- Réaction : fiche Quand / Seulement si / Faire, édition simple sans graphe obligatoire, actions simultanées et après, liste/chronologie si déjà supportées.
-- Niveau : vue globale des feuilles et dépendances ; réutiliser plan 2D et sélection pièce, jamais un second moteur 3D. Ne pas fusionner automatiquement les logiques.
-- Séquence : vue spécialisée sur le modèle de réaction/animation existant ; étudier si onglet autonome est réellement utile.
-- Signaux : table filtrable de sources/destinations, types, état, portée et conflits ; clic pour localiser.
-- Tester : banc de test généré depuis les ports exposés, journal et chronogramme à la demande. Vue joueur flottante optionnelle SVG/HTML ou aperçu moteur existant, non simulée comme réelle.
-Limiter les modes visibles à ceux utiles au contexte ; préférer des vues secondaires repliables/modal aux nouvelles barres permanentes. Comparer graphe-first vs réaction-first en O02. Conserver une voie courte pour les cas simples.
+## UI-02 : vues centrales
+Vue mixte de feuille = synthèse des réactions et liens d'état, filtre Réactions/Circuits. Fiche Quand/Seulement si/Faire pour réaction ponctuelle, graphe natif Canvas pour états continus, sans conversion implicite. Séquence : résumé compact (action, attente, délai, état actif), paramètres seulement dans inspecteur ; étudier correspondance native et branches/parallèle. Niveau = carte et dépendances par pièce, feuilles fermées visibles ; Signaux = source, destination, type, portée, provenance et accès. Tester = banc escamotable, réel via outils natifs, pause/pas/vitesse/forçage et trace. Aperçu joueur existant en priorité ; simulation autonome clairement identifiée.
+Onglets, breadcrumb, retour, sélection et zoom/pan mémorisés par feuille ou sous-nœud ; cadrage automatique seulement à première ouverture ou action explicite. Panneaux ajustables, modes spécialisés seulement lorsque pertinents.
 
 ## UI-03 : langage graphique
-Port gauche = entrée, droite = sortie ; couleur ET forme pour type, libellé et unité au zoom approprié. État continu et événement visuellement distincts. Opérateur compact ; bloc temporel avec progression ; objet configurable avec ports sélectionnés ; signal distant avec provenance ; module avec ports externes et accès interne ; cadre non fonctionnel. Pas de rendu animé quand vue cachée. Sélection et focus distincts de l'état actif. Erreur, indisponibilité, forçage, lecture seule et conflit explicites, pas seulement couleur.
-Double clic objet : paramètres ; module : modal interne + option ouvrir onglet. Clic droit contexte ; fil tiré dans le vide : menu compatible. Fermer modal revient au même cadrage. Les ports reliés restent visibles.
+Port gauche entrée, droite sortie ; forme et couleur distinctes bool/nombre, libellé et unité. Événement/texte/ressource dans les réactions/paramètres, pas de fil supplémentaire sans contrat validé. Opérateurs compacts, objet ports sélectionnés depuis registre, fils et dépendances réels. État demandé/mesuré/refus/attente/forçage distincts. Clic ou glisser pour connecter ; sortie vers vide propose compatibles ; sélection rectangle/Maj+clic, déplacement, alignement/distribution et accrochage à étudier, branche de fil sélectionnable séparément. Remplacement fil avec aperçu/confirmation et undo atomique ; cycles selon validation native (y compris délais autorisés).
+Cadre pure présentation ; sous-nœud avec ports de bord calculés, liens internes repliés et fan-out conservé, sorties internes explicitement exposables, tous ports raccordés visibles. Modal aperçu avec option onglet édition, édition directe dans modal à arbitrer. Sous-nœud n'est pas module exécutable ; aucune modification physique ou runtime lors de repli/déplacement. Imbrication et routage à étudier. Réutiliser Canvas en production, maquette DOM/SVG ne prescrit pas implémentation.
 
 ## UI-04 : inspecteur
-Onglets/sections Paramètres, Connexions, Diagnostic ; informations principales en haut, détails avancés repliés. Objet : nom, pièce, ports, provenance, natif/auteur, propriétaire, localiser/ouvrir atelier. Fil : source et destination + type, débrancher/reconnecter. Bloc : paramètres, valeurs, justification. Module : interface, instances, édition de définition. Multisélection : actions communes. Pas de formulaire dupliquant l'atelier propriétaire.
-État vide utile : créer une logique, choisir objet, consulter niveau. État chargé/erreur/absence de données/port non supporté/objet supprimé explicitement représenté.
+Paramètres / connexions / diagnostic, priorité aux champs utiles ; objet, fil, bloc, étape, feuille, groupe, sélection multiple. Générer depuis registres (mechanismFields/Traits/Summary, properties, reactionWords, ports et levelLogic). Distinguer réglage natif, consigne, mesure, garde, visuel/fonctionnel, raison indisponible et propriétaires. Ouvrir atelier et localiser source/destination. Étape sélectionnée : formulaire et déplacement/suppression, séquence compacte reste visible. Ressource : référence typée et accès atelier, pas édition spécialisée dupliquée. Erreur, référence manquante, lecture seule et conflit explicites, pas seulement couleur.
 
 ## UI-05 : robot et expérience
-Rubriques Robot contrôle, capacités, Joueur, Vue caméra/HUD, ZIA ; regrouper selon fréquence d'usage. Visualiser installé/débloqué/autorisé/disponible distinctement ; afficher propriétaire du contrôle et possibilité de restitution. Prévisualiser HUD, caméra et messages à partir des états simulés, étiquette SIMULATION ; mode réel réutilise le moteur du Lab.
+Robot physique (World/RobotBody), capacités (RobotCapabilities), Joueur et statistiques, Contrôle (none/move/all et raisons), Vue caméra/HUD (Session et plan actif), ZIA/terminaux. Réutiliser états/commandes natifs et montrer candidat non supporté comme tel. Distinguer statut, connu/acquis/actif, caméra joueur retenue et plan actif ; usage effectif ≠ icône HUD. Statistique non enregistrée distincte de zéro, provenance si observable. Ressources et effets via ateliers. Pas de contrôleur parallèle.
 
 ## UI-06 : dimensions et accessibilité
-Cibles de revue 1366×768, 1440×900, 1920×1080 ; panneau latéral repliable, aucun bouton crucial hors écran, focus clavier visible, libellés accessibles, tooltips, navigation clavier et raccourcis sans conflit avec saisie ou jeu. Préserver zoom navigateur. Contraste et tailles vérifiés sur captures et usage.
+Revue 1366×768, 1440×900, 1920×1080, écran réduit ; panneau repliable, focus visible, boutons accessibles, raccourcis sans conflit, contraste et labels. O02c : centre 846×600 px à 1366×768 sans banc, Focus 1366×600 ; cinq étapes de cycle entièrement visibles avec banc. Absence de débordement document sur cinq résolutions, mobile non qualifié. Mesurer dans le Lab avant figer. Pas de rendu animé quand vue cachée ; trace à la demande.
+
+## UI-07 : réutilisation
+Cadre, projection de sous-nœud, puis copie/remappage de logique native. Prévisualiser sources conservées/partagées, cibles libres, état privé, références ressources et limites. Pas de vol de commande ni copie d'état de test. Module partagé différé jusqu'à besoin démontré. Réutiliser duplicateMontage et retargetReaction ; compléter remappage des références selon type.
+
+## UI-08 : signaux, diagnostic et test
+Table Signaux distingue état et événement, Room/pièce/campagne/terminal, source et destinations, valeur réelle ou inconnue, conflits. Localiser sans copier la logique. Test séparé de l'édition, réarmement explicite ; trace bornée et chronogramme échantillonné à la demande, pas de surveillance permanente. Afficher arrêt ≠ rollback, refus/attente native si observable, contrainte, état réel. Pas de nouveau bus ou moteur ; compteurs selon limites natifs et budgets officiels.
 
 ## Registre de révision
 | Lot | Révision | Changement UI | Preuve |
@@ -80,3 +72,9 @@ UI-01 : [prototype O02b](prototypes/AGIR-Automatiser-O02b.html), Outils/Auteur/S
 | Lot | Révision | Changement UI | Preuve |
 |---|---|---|---|
 | O02b | 0.7 | Vue hybride, contexte, espace utile et inspecteur | Chromium autonome, pas Lab ni auteur |
+
+## Révision O02c — 0.8
+Cible consolidée en tête du document. Graphe, sélection, liens typés, groupe de projection, fan-out et copie limitée éprouvés sur fixture. Cycle : les cinq étapes visibles avec banc à 1366×768 après déplacement des formulaires dans inspecteur. Chronogramme échantillonné à la demande. [Rapport](O02c-cablage-modules-cycles.md). La maquette DOM/SVG ne remplace pas Canvas. O02b reste référence fiche/mixte/robot. G2 non validé auteur.
+| Lot | Révision | Changement UI | Preuve |
+|---|---|---|---|
+| O02c | 0.8 | Cible consolidée, câblage, sous-nœuds, copie et séquence compacte | trois campagnes Chromium maquette, captures inspectées |

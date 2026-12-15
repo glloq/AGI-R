@@ -55,3 +55,6 @@ O00a (lecture statique) documenté : [audit](O00-audit.md), [ports](O00-catalogu
 
 ## O02b — étude hybride réalisée
 [Prototype et rapport](O02b-hybride-contextuel.md), révision 0.7. O02c : consolider navigation, vrais sous-nœuds visuels et édition/câblage, scénario de cycle/attentes, remappage des références ; revue auteur et limites. Préparer périmètre O03/O04, compléter qualification O00. Aucun gate franchi ; aucun développement de production.
+
+## O02c — étude des fonctions avancées réalisée
+[Rapport](O02c-cablage-modules-cycles.md) et [synthèse des décisions](O02-synthese-cible.md). O02d : revue de consolidation, essais auteur sur O02b/c et Lab, choix définitifs et périmètre minimal O03a/b/O04. G0/G1/G2 non franchis. Ne pas fusionner les simulateurs HTML ni démarrer code de production avant qualification. O08 utilise projection de sous-nœuds puis copie native/remappage complet ; O10 étudie représentation compacte sur modèle natif ; O12 trace bornée et chronogramme.

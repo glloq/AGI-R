@@ -50,3 +50,6 @@ Voir [audit O00](O00-audit.md) et [catalogue des ports natifs](O00-catalogue-por
 
 ## O02b — création contextuelle et vue mixte
 [Étude et mesures O02b](O02b-hybride-contextuel.md), [prototype](prototypes/AGIR-Automatiser-O02b.html). UI/UX 0.7, douze parcours scriptés, cinq logiques démo, panneaux et banc repliables, navigation et réaffectation limitée. O02c revue et maquette consolidée ; G0/G1/G2 ouverts.
+
+## O02c — câblage avancé et cycles
+[Rapport](O02c-cablage-modules-cycles.md), [prototype](prototypes/AGIR-Automatiser-O02c.html), [tests](prototypes/test_o02c.py), [synthèse O02](O02-synthese-cible.md). UI/UX 0.8 consolidées. Trois campagnes Chromium réussies ; choix de conception à valider, aucun code de production. O02d : revue auteur et préparation du périmètre d'intégration, qualification O00 avant code.

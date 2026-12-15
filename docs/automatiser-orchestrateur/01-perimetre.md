@@ -71,3 +71,6 @@ Aucun changement des contrats natifs. Maquette [O02a](O02a-comparatif-ui-ux.md) 
 
 ## Révision O02b — 0.7
 Contrat natif inchangé. Le prototype [O02b](O02b-hybride-contextuel.md) filtre événements/états et actions de la fixture ; ne pas assimiler le modèle maquette à Room. Stat non enregistrée traitée comme indisponible dans simulateur = cible proposée, à raccorder à autorité réelle (lecture native 0 si absente). Réaction multi-actions ordonnée et lien continu distincts ; réaffectation porte à cible compatible avec source partagée, aucun état privé. Refus de conflit maquette conservateur, validation réelle demeure editor.commit/Room. Carte repliable ≠ sous-nœud à ports.
+
+## Révision O02c — 0.8
+Prototype complémentaire à O02b, non intégré. Fils bool/nombre, projection groupe avec frontières et fan-out, copie/remappage de blocs et états privés ; séquence compacte et chronogramme à la demande. Les 9 types et leur comportement sont des fixtures, non le catalogue natif. Le refus de tous les cycles dans la maquette ne remplace pas signalOrder ; la copie ne couvre pas mémoires de réaction, clips, ressources ou World. Ne pas créer de GRAFCET supplémentaire. Conserver Room et les moteurs natifs. [Rapport](O02c-cablage-modules-cycles.md), [synthèse](O02-synthese-cible.md).

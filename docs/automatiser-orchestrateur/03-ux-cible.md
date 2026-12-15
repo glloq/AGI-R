@@ -1,38 +1,46 @@
 # 03 — Document cible UX (vivant)
-Révision 0.1 — hypothèses et objectifs à mesurer.
+Révision **0.8** — synthèse proposée après O02c, non validée auteur. Les révisions historiques sont conservées ; les principes et critères ci-dessous priment comme cible. [Synthèse O02](O02-synthese-cible.md).
 
 ## Principes
-Cas simple simple ; cas complexe possible. L'auteur travaille avec des objets et intentions (ouvrir, attendre, montrer), pas des ports abstraits sauf besoin. Une seule source de données par logique, plusieurs vues cohérentes. Toujours indiquer pourquoi un choix est indisponible. Aucun changement de contexte ne détruit la sélection, la logique ou le zoom sans raison. Une action destructrice est annulable ; les tests ne mutent pas le niveau édité.
+Cas simple simple ; cas complexe possible. Créer depuis un objet, un port, une étape ou l'atelier propriétaire, en déduisant l'intention uniquement si le verbe l'identifie. Menu neutre disponible. Une logique native, plusieurs vues, aucun changement de sémantique par changement d'affichage. Ne jamais cacher la provenance d'une commande, ni détruire la sélection ou le contexte sans raison. Une opération fonctionnelle validée = un undo ; tester ne modifie pas document. 
+L'auteur doit comprendre un cycle sans scroller au travers des formulaires ; résumé des étapes et inspecteur sur sélection. Une projection repliée doit afficher tous les raccordements externes et permettre d'atteindre l'intérieur et les branches. Une copie doit expliciter ce qui est partagé ou privé.
 
-## Parcours et cibles initiales
-Les nombres ci-dessous sont des objectifs de conception (gestes significatifs hors saisie de texte), non des mesures ni des gates matériels. O02 mesure le point de départ et ajuste avant de figer.
-| ID | Tâche auteur | Cible proposée | Critère fonctionnel |
-|---|---|---|---|
-| UX-01 | Bouton ouvre une porte | ≤5 gestes depuis sélection | réaction ou lien direct selon intention, pas de bloc caché |
-| UX-02 | Porte ouverte tant que plaque | ≤5 gestes | fermeture au relâchement |
-| UX-03 | Retrouver qui commande la porte | ≤2 gestes depuis objet | liste exhaustive des sources natives/auteur |
-| UX-04 | Ajouter un port d'objet | ≤3 gestes | choix compatible, conflit expliqué |
-| UX-05 | Créer une condition ET/temps | ≤6 gestes | sortie correcte et type explicite |
-| UX-06 | Grouper, rouvrir et réutiliser | ≤4 gestes pour groupe | interface préservée, état instance isolé |
-| UX-07 | Suivre signal vers autre pièce et revenir | ≤3 gestes | origine, destination, zoom et contexte restaurés |
-| UX-08 | Trouver cause de blocage | ≤3 gestes | chaîne causale, condition concrète, accès source |
-| UX-09 | Simuler un circuit | ≤2 gestes pour ouvrir banc | entrées dynamiques, reset, résultat attendu |
-| UX-10 | Autoriser zoom et montrer tutoriel | comparer fiche vs graphe | capacité et autorisation distinctes |
-| UX-11 | Cinématique et retour joueur | comparer deux approches | restitution sur fin et annulation |
-| UX-12 | Réaction ZIA selon temps/erreurs | comparer deux approches | message joué une fois avec seuils configurables |
-| UX-13 | Dupliquer un cycle pour un autre vérin | comparer remappage et module | pas de référence involontaire au premier |
-| UX-14 | Sauvegarder, quitter, reprendre | flux Lab existant | comportement et données préservés |
-| UX-15 | Tester niveau sans modifier édition | flux Éditer/Tester natif | réinitialisation propre, pas de fuite |
+## Parcours et cibles
+Gestes significatifs hors saisie ; objectifs provisoires, pas mesures humaines. Les scénarios O02 sont scriptés et ne remplacent pas le Lab. Toutes les cibles gardent leur sens métier et devront être mesurées depuis un contexte identique.
+| ID | Tâche auteur | Cible proposée / vérification |
+|---|---|---|
+| UX-01 | Bouton ouvre une porte | ≤5 gestes depuis sélection, réaction ponctuelle |
+| UX-02 | Porte ouverte tant que plaque | ≤5, retour faux au relâchement |
+| UX-03 | Retrouver qui commande l'objet | ≤2 depuis objet, toutes sources et lien atelier |
+| UX-04 | Ajouter port compatible | ≤3, expliquer incompatibilité, état lisible ≠ sortie |
+| UX-05 | Condition ET/temps | ≤6, types et temps explicites, opérateurs natifs |
+| UX-06 | Grouper, rouvrir, réutiliser | ≤4 pour groupe après choix des membres, aucun changement de logique |
+| UX-07 | Suivre signal vers autre pièce et revenir | ≤3, source/destination, scope et retour au cadrage |
+| UX-08 | Identifier condition bloquante | ≤3, commande vs état/refus, provenance |
+| UX-09 | Simuler | ≤2 pour ouvrir banc, reset et trace |
+| UX-10 | Autoriser zoom + tutoriel | distinguer statut capacité/usage, comparer fiche/graphe |
+| UX-11 | Cinématique et retour joueur | verrou combiné, fin/interruption, vue retenue |
+| UX-12 | Réaction ZIA selon performance | stat absente distincte, seuil et déclenchement unique |
+| UX-13 | Dupliquer cycle vers autre vérin | aperçu remappage, références et mémoire indépendante |
+| UX-14 | Sauvegarder/reprendre | flux Lab existant, comportement et données préservés |
+| UX-15 | Tester sans modifier édition | flux natif, reset sans fuite |
+| UX-16 | Comprendre demande/état/refus | ≤3, état observable et provenance |
+| UX-17 | Comprendre verrou caméra/contrôle | ≤3, causes et restitution |
+| UX-18 | Sélectionner son ou ouvrir Sons | ≤3, ressources réellement supportées |
+| UX-19 | Sélectionner commande terminal | ≤4, cible programme/entité et événement compatibles |
+| UX-20 | Origine et portée variable terminal | ≤3 |
+| UX-21 | Rouvrir une feuille fermée | ≤2, contexte conservé |
+| UX-22 | Retrouver les ports externes d'un groupe | ≤2 ; fan-out et types, dégroupage exact |
+| UX-23 | Réaffecter une copie | distinguer sources partagées, état privé, sorties libres ; mesurer sans imposer temps arbitraire |
+| UX-24 | Comprendre un cycle de 5 étapes | 5 étapes lisibles à 1366×768 avec banc ouvert ; 1 sélection pour paramètres |
+| UX-25 | Remplacer ou retirer une branche de fil | aperçu et accord explicites, une transaction, autres branches intactes |
+| UX-26 | Diagnostiquer attente/timeout d'un cycle | étape, capteur attendu, délai, commande conservée ; chronogramme à la demande |
+ 
+## Navigation et erreurs
+Rechercher, localiser dans l'arbre/plan, accéder depuis objet ou lien, revenir avec vue précédente ; Auteur ne liste pas de pseudo-feuilles système. Vue niveau inclut feuilles fermées. Une action ciblant une référence supprimée est refusée avec cause ; remappage par choix explicite, jamais par nom. Entrée occupée : montrer maître et remplacement avant commit ; cycles selon règles natives ; conditions/événements et fils distincts. Arrêter un cycle n'annule pas ses effets passés ; reset séparé. Forçage et valeurs simulées toujours distincts de l'état réel.
 
-## Parcours de navigation
-Créer depuis objet sélectionné (raccourcis « Quand il… » / « Le commander… » existants) ; depuis palette (glisser/clic, suggestions), depuis feuille (clic droit), depuis atelier propriétaire (ouvrir la logique associée). Revenir avec historique et état de vue. Recherche transversale affiche type, pièce, feuille et raison de correspondance. Auteur n'affiche pas de pseudo-feuilles système. Vue niveau affiche aussi les feuilles fermées. Pas de double sélection contradictoire entre 3D et arbre.
-
-## Gestion des erreurs
-Incompatibilité : expliquer avant connexion, proposer conversion seulement si explicite. Commande occupée : montrer maître et lien, ne pas voler silencieusement. Référence cassée : conserver la référence et guider réparation, ne pas remapper par nom. Suppression : aperçu des conséquences, annuler. Cycle instantané : bloquer si non pris en charge ; cycle avec mémoire/attente : analyser sémantique. Forçage : distinct de valeur réelle, reset systématique. Simulation : horloge contrôlable et journal borné, pas de faux retour moteur.
-
-## Méthode d'étude UX
-Pour chaque lot : tâche avant/après, étapes filmées ou captures, temps et gestes, erreurs, hésitations, retours arrière, scrolls et changements d'atelier, appréciation auteur et commentaire. Distinguer essai automatique et humain. Au moins une tâche simple et une complexe ; test clavier, souris, petit écran. Comparer alternatives sur mêmes données. Prioriser suppression des manipulations plutôt qu'ajout de contrôles.
-Statut auteur absent = NON VALIDÉ AUTEUR, jamais déduit d'un test Playwright. Avant implémentation lourde, soumettre maquette et points de décision. En cas de révision, mettre à jour les critères, pas uniquement la capture.
+## Méthode d'étude
+Comparer alternatives avec même source, sélection, tâches et préconditions. Séparer gestes significatifs et clics physiques, temps auteur, erreurs, hésitations, scrolls, retours et préférence ; alterner ordre des variantes et séparer entraînement/mesure. Au moins une tâche simple et complexe ; clavier, souris et petit écran. O02b : 22 vs 28 gestes depuis objet présélectionné ; O02c : assertions fonctionnelles et mesure de surface, pas de nouveau comparatif de durée/gestes humains. Le prototype O02c reste indépendant du Lab et O02b. Statut auteur absent = NON VALIDÉ AUTEUR. Avant changement lourd, revue et qualification ; aucun PASS moteur sur simple simulation HTML.
 
 ## Registre de révision
 | Lot | Révision | Changement UX | Mesure / preuve |
@@ -75,3 +83,9 @@ UX-01/02/05/10/12 : six tâches, mêmes données et même source sélectionnée,
 | Lot | Révision | Changement UX | Mesure / preuve |
 |---|---|---|---|
 | O02b | 0.7 | Suppression du choix d'intention redondant | gestes scriptés sur fixture, pas test auteur |
+
+## Révision O02c — 0.8
+Cible consolidée en tête du document. UX-06/22 : Maj+clic/rectangle, groupe et dégroupage, ports externes et fan-out conservés. UX-13/23 : copie limitée avec sources explicites, cibles libres, mémoire indépendante, refus de doublon. UX-24 : 5 étapes entièrement visibles avec banc à 1366×768 (contre 2 entièrement dans premier dessin). UX-25 : remplacement/annulation et retrait branche isolée ; UX-26 : attente, timeout, arrêt et chronogramme. Aucune mesure humaine, aucun temps de création nouveau. [Rapport](O02c-cablage-modules-cycles.md). O02d revue auteur et baseline Lab.
+| Lot | Révision | Changement UX | Mesure / preuve |
+|---|---|---|---|
+| O02c | 0.8 | Critères avancés et cible consolidée | assertions DOM et état de simulation, 5 résolutions |
