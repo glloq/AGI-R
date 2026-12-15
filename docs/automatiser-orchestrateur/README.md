@@ -35,3 +35,6 @@ Commencer par O00. Lire le journal et la matrice des gates. Toute décision UI/U
 
 ## O00 — avancement partiel
 Voir [audit O00](O00-audit.md) et [catalogue des ports natifs](O00-catalogue-ports.md). Audit statique terminé pour les interfaces principales, baseline du Lab non obtenue. G0 reste ouvert ; reprendre O00b avant O01. La V15 est une maquette, pas le contrat natif.
+
+## O00b — approfondissement des autorités runtime
+[Audit O00b](O00b-autorites-runtime.md) : catalogue Robot/Joueur/Vue, 12 propriétés animation et leur impact, commande acceptée/refusée/attente, verrous, ordonnancement et sauvegarde. G0 demeure ouvert : blocage Git/Node reproduit, tests non exécutés. Reprendre O00c.

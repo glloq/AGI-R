@@ -58,3 +58,15 @@ Aucun échec bloquant non résolu ; tous les besoins retenus reliés à une preu
 | Validation auteur | NON VALIDÉ | O02 |
 
 Aucun scénario S01–S18 marqué PASS sur la base de cette lecture. Ajouter preuves d'équivalence réaction/lien, test du statut capacité cachée mais utilisable, port optionnel non connecté, restauration de caméra/contrôle, messages et statistiques, export et migration. Les fixtures et commandes seront identifiées sur checkout.
+
+## O00b — assertions supplémentaires (NON EXÉCUTÉES)
+| ID | Assertions |
+|---|---|
+| S19 | porte bloquée par robot/caisse : transaction refusée, état inchangé, retry natif, résultat après libération ; source du diagnostic à définir |
+| S20 | réaction halt : clips possédés stoppés, commande durable reste ; reset séparé |
+| S21 | verrou capsule + réaction + animation, exceptions natives, reprise après arrêt, vue retenue si mode replié |
+| S22 | stat non enregistrée distincte d'un vrai zéro dans l'UI ; ordre réaction puis stats, conditions cohérentes au tick |
+| S23 | rotation/opacité/visible décoratifs vs light.on fonctionnel et motion.offset solide ; pas d'indice essentiel supprimé |
+| S24 | reset World actif, autres mondes et capacités acquises gardés ; distinction pièce du plan / salle campagne |
+| S25 | inventaire transporté ≠ pince physique, activité HUD zoom ≠ événement de capture |
+Tests sources repérés et titres dans [O00b §6](O00b-autorites-runtime.md). Pas de PASS : git ls-remote DNS impossible et Node 22.16.0 vs 24. Baseline toujours non mesurée.

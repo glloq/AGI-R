@@ -40,3 +40,6 @@ Les gates sont cumulatifs et ne sont pas un calendrier. O00 est la prochaine act
 
 ## État O00 et reprise
 O00a (lecture statique) documenté : [audit](O00-audit.md), [ports](O00-catalogue-ports.md). O00b (audit runtime complet, checkout, tests et baseline UI/UX) reste EN ÉTUDE/BLOQUÉ pour exécution locale ; pas de gate G0. O01 ne débute pas en implémentation tant que les inconnues critiques ne sont pas résolues. O03–O07 privilégient extension de composants natifs plutôt que remplacement ; O12 étend test-tools, O13 mesure avant optimisation et réutilise pruning/compilation actuels.
+
+## O00b — état et décision
+[O00b](O00b-autorites-runtime.md) documenté : points d'autorité robot/joueur/vue, transaction signal, propriétés, portées/sauvegarde, tests repérés. G0 NON FRANCHI. O00c : compléter mécanismes, audio/terminaux et gestion des branches ; établir un plan de qualification exécutable sur Node 24/checkout. O01 étude préparatoire possible, pas de validation ni d'intégration avant gate. O04 doit reprendre registre de propriétés ; O06–O07 distinguent World/Session/Capabilities ; O12 étudie provenance/refus/retry et ordre du tick. Pas de nouveau runtime.

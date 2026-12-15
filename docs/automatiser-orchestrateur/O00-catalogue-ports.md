@@ -69,3 +69,6 @@ Source : [room.ts L596–677](../../src/content/room.ts#L596-L677), commit 45ee9
  
 ## Champs à compléter par port lors d'O00b
 ID stable `mechanism/port`, sens, type, unité, défaut, bornes, propriétaire effectif, politique maître unique, lecture/écriture, événement ou état, fonction World fichier:ligne, test et résultat, coût et stratégie de simulation. Ne pas transformer ce document en registre runtime parallèle. Les capacités et événements de réaction sont recensés dans [O00-audit.md](O00-audit.md), à compléter en catalogue des commandes et conditions.
+
+## O00b — complément transversal
+[Catalogue des autorités runtime](O00b-autorites-runtime.md) : robot, joueur, vue, stats et 12 propriétés natives. Port mécanisme en attente/refusé possible : World.commitOutputs transaction et Reactions.flush retry. Valeur forcée test uniquement, état visuel distinct du fonctionnel. Pour chaque entrée compléter sa source effective, garde, consigne, retour réel, unité/valeur par défaut et test. Ne pas déduire une garantie de résultat du type déclaré. Porte/convoyeur et autres mécanismes à compléter individuellement en O00c.

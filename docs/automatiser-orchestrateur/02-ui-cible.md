@@ -50,3 +50,9 @@ UI-01 : les deux panneaux natifs Logique/Arborescence et le dock Réactions/Câb
 | Lot | Révision | Changement UI | Preuve |
 |---|---|---|---|
 | O00 | 0.2 | Réutilisation des composants natifs et correction du contrat des ports | [audit](O00-audit.md), pas de captures réelles |
+
+## Révision O00b — 0.3
+UI-03/04 : état demandé / état réel / refus / attente (si source disponible) / forçage distincts ; entrée maître fil ou réaction, alerte animation/fil, bouton localiser source. Inspecteur des propriétés généré depuis animation/properties avec badge textuel « Visuel », « Jeu », « Selon solidité », limites, raisons indisponibles. UI-05 : séparer panneau Robot physique (batterie directe, mode, tête, inventaire et pince), Capacités (statut, connu, acquis, actif), Vue (vue joueur retenue, plan actif, FOV session), Contrôle (none/move/all + provenance si exposée), Joueur stats (enregistrée ou non, unité, portée). Montrer simulation vs monde réel. Éviter les interrupteurs booléens donnant une impression de contrôle de commandes non exposées. UI-02 : chronogramme ordonné par tick, inclure état refusé/pending si observable, stats après réactions. [Preuves et limites](O00b-autorites-runtime.md).
+| Lot | Révision | Changement UI | Preuve |
+|---|---|---|---|
+| O00b | 0.3 | Séparer commande/état, contrôle/vue, impact des propriétés | audit statique, aucune maquette Lab validée |

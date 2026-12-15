@@ -45,3 +45,9 @@ UX-01/02 : conserver les parcours distincts « Quand… faire » et « Tant que 
 | Lot | Révision | Changement UX | Mesure / preuve |
 |---|---|---|---|
 | O00 | 0.2 | Corrige parcours et capacités à partir de l'existant | [audit](O00-audit.md) ; baseline non mesurée |
+
+## Révision O00b — 0.3
+UX-03/08 : expliquer « demandé mais refusé » (collision/maître) et distinguer retry natif d'un fil faux. UX-09/15 : forçage temporaire explicite, halt laisse commandes déjà faites ; reset distinct. UX-10 : usage zoom doit être défini par action, pas état HUD seul. UX-11 : scénarios verrou combiné, exceptions et retour vue retenue ; ne pas forcer une deuxième personne si capsule/repli/conduit impose la première. UX-12 : signaler statistique non enregistrée, valeur dernier tick, portée temps partie/pièce/épreuve. UX-14 : distinguer reset salle World, pièce du plan et campagne ; acquisition et autres salles conservées selon Journey. UX-04/05 : éviter opérateur nouveau pour tolérance objectifs et propriétés déjà supportées. Objectif supplémentaire UX-16 : identifier en ≤3 gestes la différence entre commande, état et refus (hypothèse à mesurer). UX-17 : comprendre pourquoi caméra/contrôle n'est pas rendu (≤3 gestes, cible provisoire). [Audit](O00b-autorites-runtime.md).
+| Lot | Révision | Changement UX | Mesure / preuve |
+|---|---|---|---|
+| O00b | 0.3 | Parcours refus, verrou, stats et reprise | source lue, aucune mesure de gestes |
