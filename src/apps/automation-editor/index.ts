@@ -1,12 +1,12 @@
 import { montageView } from './boundary';
 import { testSnapshot } from './test-snapshot';
-import { showBoundary } from './boundary-dialog';
+import { reviewCopy, showBoundary } from './boundary-dialog';
 import { levelPaletteFields } from '../palette-fields';
 import './automation-editor.css';
 import { ROOM_LIMITS, type Room } from '../../content/room';
 import { disconnect, findNodes, refusal, wireText, wiringGraph, type WiringGraph } from '../../content/wiring-graph';
 import { mechanismNames } from '../../content/inspector-profile';
-import { duplicateMontage, removeBlocks } from '../../content/wiring-copy';
+import { duplicateMontage, removeBlocks, type Duplicated } from '../../content/wiring-copy';
 import { isGate, isLogicBlock, palette, paletteBlocks, placeBlock, placement, removeBlock, switchGate, type GateKind, type PaletteBlock, type PaletteTarget } from '../../content/wiring-palette';
 import { nodeHelp } from '../../content/wiring-walk';
 import type { Sentence } from '../../content/wiring-reading';
@@ -359,11 +359,21 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     return true;
   }
   /** Duplicates nodes with their wiring (the selection, or what « Copier » holds), as one undo step. */
-  function duplicate(ids: readonly string[] = picked(), offset = 0.25) {
+  function duplicate(ids: readonly string[] = picked(), offset = 0.25, preview = false) {
     const current = room();
     if (!current || !editor.editing) return;
     const result = duplicateMontage(current, ids, offset);
     if ('refusal' in result) return report(result.refusal);
+    if (!preview) return applyCopy(result, ids);
+    const session = editor.documentSession;
+    reviewCopy(host, result, () => {
+      if (!editor.editing || current !== room() || session !== editor.documentSession) {
+        return report('La salle a changé. Relancez l’aperçu de la copie.');
+      }
+      applyCopy(result, ids);
+    });
+  }
+  function applyCopy(result: Duplicated<Room>, ids: readonly string[]) {
     const heads = ids.flatMap(id => result.ids.get(id) ?? []);
     if (!commit(result.room, heads[0])) return;
     // A copy stays out of the 3D view when its model does: backstage blocks, and what the author hid.
@@ -787,6 +797,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     openRule,
     remove: () => void (cut() || removePicked() || removeChosen()),
     duplicate: () => duplicate(),
+    previewCopy: () => duplicate(picked(), 0.25, true),
     isolate() {
       isolation = { ids: picked(), framing: isolation?.framing ?? view.snapshot() };
       shownRoom = undefined;

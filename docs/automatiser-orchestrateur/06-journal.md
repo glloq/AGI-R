@@ -118,3 +118,6 @@ Parcours Complexe sans modification du niveau, guide auteur, ADR 0161 et [bilan 
 
 ### O08b · 15 décembre 2026
 Projection à un saut depuis le graphe complet. GraphView et les gestes clavier lisent le même sous-ensemble. Les identifiants, entrées et fils restent natifs. Le changement de document invalide la projection. Le repli multiport reste ouvert.
+
+### O08c · 15 décembre 2026
+Réutilisation de duplicateMontage, copyEntities et editor.commit. La copie native refuse les contrôleurs uniques d’animation et respecte le budget de la salle. Le remappage général des mémoires, messages, clips et ressources demeure ouvert.

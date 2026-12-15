@@ -187,3 +187,6 @@ Scénario Complexe du fichier automatiser-qualification réussi en 17,8 s sur Ch
 
 ### O08b · Isolation partielle de S47
 Vitest wiring-graph contrôle les branches, les références de ports, les positions bornées, les identifiants invalides et le graphe original intact. Chromium sur lampe augmentée vérifie deux nœuds isolés, le clic via coordonnées Canvas puis la restitution de tous les ports après zoom. [Bilan](../status/2026-12-15-o08b.md).
+
+### O08c · Aperçu partiel
+Sur lampe, Playwright vérifie les noms de copie et le fil interne annoncé, annule, rouvre, confirme et vérifie que le nombre de fils passe de un à deux puis revient à un en une annulation. [Bilan O08c](../status/2026-12-15-o08c.md).

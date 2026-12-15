@@ -273,3 +273,27 @@ test('isoler un montage conserve les ports natifs et restaure le cadrage', async
   await expect(graph).toHaveAttribute('data-nodes', String(Object.keys(initial).length));
   await expect.poll(ports).toEqual(initial);
 });
+
+test('aperçu de la copie du montage, annulation puis copie en un seul geste annulable', async ({ page }) => {
+  await openTestRoom(page, fixtureRoom('salles/lampe'), { atelier: 'automatiser', start: 'sandbox' });
+  await page.locator('[data-auto-view="wiring"]').click();
+  const graph = page.locator('[data-auto-graph]');
+  await selectEntity(page, 'lamp-switch');
+  await graph.press('Shift+ArrowRight');
+  const dialog = page.getByRole('dialog', { name: 'Aperçu de la copie' });
+  const preview = async () => {
+    await graph.press('Shift+F10');
+    await page.locator('[data-auto-do="preview-copy"]').click();
+    await expect(dialog).toContainText('Fils internes copiés · 1');
+    await expect(dialog).toContainText('Lampe centrale (copie)');
+    await expect(graph).toHaveAttribute('data-edges', '1');
+  };
+  await preview();
+  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await expect(dialog).toHaveCount(0);
+  await preview();
+  await dialog.getByRole('button', { name: 'Confirmer la copie' }).click();
+  await expect(graph).toHaveAttribute('data-edges', '2');
+  await page.locator('[data-edit-undo]').click();
+  await expect(graph).toHaveAttribute('data-edges', '1');
+});

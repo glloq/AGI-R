@@ -31,6 +31,11 @@ Dans Automatiser, un clic droit sur un objet de la vue 3D le choisit et ouvre un
 
 ## Copier une logique
 
+Dans **Câblage avancé**, sélectionnez plusieurs nœuds avec Maj et les flèches. Ouvrez le menu avec Maj+F10.
+
+- **Isoler le montage et ses voisins** affiche la sélection et les objets qui y sont directement reliés. Cliquez sur **Quitter le montage** pour retrouver le cadrage précédent.
+- **Aperçu de la copie** présente les objets et les fils que la duplication va produire. Les entrées venant de l’extérieur gardent leurs sources. Les sorties vers le reste du circuit ne sont pas recopiées, car les destinations sont déjà occupées. Annulez pour ne rien modifier ou confirmez puis utilisez Ctrl+Z pour retirer la copie entière. Ctrl+D conserve la duplication directe.
+
 **Pour d'autres objets.** Dans la fiche d'une réaction, le bouton **Copier pour d'autres objets** (icône de branche) liste chaque objet qu'elle nomme et propose les objets du même genre de la salle (un interrupteur pour un interrupteur, une porte pour une porte). Choisissez ce que devient chacun, puis **Créer la copie** : la nouvelle réaction fait la même chose aux nouveaux objets, et son nom suit (« Ouvrir Porte A » devient « Ouvrir Porte B »). Ctrl+Z revient.
 
 **Des actions d'une fiche à l'autre.** **Copier les actions** (en tête de fiche) copie toute la liste « Faire » ; Ctrl+C sur une action n'en copie qu'une. Sous chaque liste d'actions, **Coller** les ajoute à la fin ; Ctrl+V sur une action les insère juste en dessous.

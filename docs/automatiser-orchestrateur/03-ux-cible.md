@@ -155,3 +155,6 @@ Dans Complexe, restreindre à Accueil puis revenir au niveau. Vérifier ensuite 
 
 ### O08b · Inspection locale
 Maj+flèche étend la sélection, Maj+F10 ouvre les actions. Les entrées déjà occupées restent occupées même si leur source est hors champ. Choisir un objet câblé extérieur depuis la scène quitte le filtre. Les règles restent celles de la salle.
+
+### O08c · Confirmation
+Annuler ferme la proposition. Confirmer applique le candidat affiché via le commit de la salle. Un changement de session ou de document invalide la proposition. Ctrl+D garde son comportement direct.

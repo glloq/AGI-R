@@ -144,3 +144,6 @@ Le compteur de Mixte reste dans le flux des filtres, sans recouvrir la recherche
 
 ### O08b · Isolation dans le Canvas
 Le menu de sélection multiple propose « Isoler le montage et ses voisins ». GraphView affiche les membres et leurs voisins directs sur une seule bande, avec les colonnes vides retirées. « Quitter le montage » restitue la vue précédente.
+
+### O08c · Aperçu de copie native
+Le menu multiple ouvre un dialogue de correspondances entre noms originaux et copies. Les fils internes copiés, entrées conservées et sorties omises ont chacun leur compteur.

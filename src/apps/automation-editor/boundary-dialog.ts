@@ -1,3 +1,5 @@
+import type { Room } from '../../content/room';
+import type { Duplicated } from '../../content/wiring-copy';
 import { inputName, type WiringGraph, type WiringEdge } from '../../content/wiring-graph';
 import { boundary } from './boundary';
 import { el, button } from './reaction-dom';
@@ -19,6 +21,22 @@ export function showBoundary(root: HTMLElement, graph: WiringGraph, selected: re
   for (const [from, branches] of outgoing) dialog.append(el('strong', { text: endpoint(from) + ' · ' + branches.length + ' destination(s)' }),
     el('ul', {}, ...branches.map(describe)));
   dialog.append(el('details', {}, el('summary', { text: 'Fils internes · ' + internal.length }), el('ul', {}, ...internal.map(describe))), close);
+  root.append(dialog);
+  dialog.onclose = () => dialog.remove();
+  dialog.showModal();
+}
+
+/** Review the actual native candidate, including attached descendants. */
+export function reviewCopy(root: HTMLElement, result: Duplicated<Room>, apply: () => void) {
+  const dialog = el('dialog', { 'aria-label': 'Aperçu de la copie' });
+  const names = new Map(result.room.entities.map(item => [item.id, item.label]));
+  const { inside, kept, dropped } = result.wires;
+  dialog.append(el('h3', { text: 'Copier le câblage et les objets' }),
+    el('p', { text: 'Fils internes copiés · ' + inside + ' · Entrées conservées · ' + kept + ' · Sorties non copiées · ' + dropped }),
+    el('ul', {}, ...Array.from(result.ids, ([from, to]) => el('li', { text: names.get(from) + ' → ' + names.get(to) }))),
+    el('p', { text: 'Décalage de 25 cm sur X et Z. Les réactions et ressources du niveau ne sont pas dupliquées.' }),
+    button('Annuler', {}, () => dialog.close()),
+    button('Confirmer la copie', {}, () => { dialog.close(); apply(); }));
   root.append(dialog);
   dialog.onclose = () => dialog.remove();
   dialog.showModal();

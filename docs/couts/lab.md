@@ -54,3 +54,7 @@ Module différé gzip de 99 412 octets JS et 9 334 octets CSS. Contenu Mixte abs
 ### Automatiser O08b · 15 décembre 2026
 
 Module différé 99 993 octets JS gzip (+581 depuis O13), CSS 9 334 octets. Jeu initial 448 ko gzip hors boot. Le sous-graphe est construit lors d’une invalidation du graphe avec isolation active. Les tableaux de ports et les fils sont réutilisés. Aucun traitement ajouté à la boucle de dessin.
+
+### Automatiser O08c · 15 décembre 2026
+
+Module différé 100 355 octets JS gzip (+362 depuis O08b), CSS 9 334 octets. Jeu initial 448 ko gzip hors boot. Le dialogue retient le candidat natif pendant la revue. Seule la demande explicite construit la liste de correspondances.
