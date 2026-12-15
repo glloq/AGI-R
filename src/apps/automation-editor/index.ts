@@ -23,6 +23,8 @@ import { mountRulesView } from './rules-view';
 import { mountTestTools } from './test-tools';
 import { mountReactionsPanel } from './reactions-panel';
 import { mountViewMenu } from './view-menu';
+import { presentationIndex } from './presentation-index';
+import { mountMixed } from './mixed-view';
 import { mountLogicIndex } from './logic-index';
 import type { LogicOpen } from '../../content/level-logic';
 import { markAt, planMarks, planWires, reactionWires, type PlanMark, type PlanMarkRole } from '../../content/plan-wiring';
@@ -48,9 +50,9 @@ export interface AutomationEditorHost {
 export type AutomationEditor = ReturnType<typeof mountAutomationEditor>;
 
 /** `view`: « Réactions » (docs/45) or « Câblage avancé » (the graph); absent until the author chose one. */
-type View = 'reactions' | 'wiring';
+type View = 'reactions' | 'wiring' | 'mixed';
 /** `share`: the panel's part of the height for the graph; `rxShare` for « Réactions », where the card needs more. */
-interface Prefs { share: number; rxShare: number; collapsed: boolean; wide: boolean; fit: boolean; all: boolean; big: boolean; zoom: number; view?: View; left?: 'logic' | 'tree' }
+interface Prefs { share: number; rxShare: number; collapsed: boolean; wide: boolean; fit: boolean; all: boolean; big: boolean; zoom: number; view?: Exclude<View, 'mixed'>; left?: 'logic' | 'tree' }
 const PREFS_KEY = 'agi-r.automation-editor.v1';
 /** Narrower than this, the dock takes the width under the settings whatever the choice (q. 580). */
 const WIDE_BELOW = 1280;
@@ -73,6 +75,7 @@ const markup = `
   <div class="auto-head">
     <button type="button" data-auto-back aria-label="Retour à la vue précédente" title="Retour à la vue précédente" disabled>←</button>
     <span class="auto-views" role="tablist" aria-label="Vue de l’atelier">
+      <button type="button" role="tab" data-auto-view="mixed" aria-selected="false" title="Synthèse de toute la logique du niveau">Mixte</button>
       <button type="button" role="tab" data-auto-view="reactions" aria-selected="false" title="Réactions : « Quand… seulement si… faire… », écrites comme une liste d’actions, et les mémoires de la salle">Réactions</button>
       <button type="button" role="tab" data-auto-view="wiring" aria-selected="false" title="Câblage avancé : le circuit des signaux en graphe (fils, blocs logiques, règles en phrase)">Câblage avancé</button>
     </span>
@@ -103,7 +106,7 @@ const markup = `
     <button type="button" class="has-icon" data-wiring-only data-auto-all aria-pressed="false" aria-label="Toutes les entrées" title="Montrer toutes les entrées des nœuds, y compris les commandes rarement reliées d’une animation (pause, sens inverse, vitesse…)">${icon('sliders')}</button>
     <button type="button" class="has-icon" data-wiring-only data-auto-fit aria-pressed="false" aria-label="Ajuster à la largeur" title="Ajuster le graphe à la largeur du panneau">${icon('fit')}</button>
   </div>
-  <div class="auto-body"><div class="auto-reactions" data-auto-reactions data-reactions-only></div><canvas class="auto-graph" data-wiring-only data-auto-graph tabindex="0" aria-label="Graphe du câblage : capteurs à gauche, logique au milieu, actionneurs à droite. La barre « Quand… alors… » relie au clavier. Au clavier : les flèches vont de nœud en nœud (avec Maj, elles ajoutent à la sélection), Entrée parcourt les fils du nœud, L tire un fil vers une entrée choisie aux flèches, F2 renomme, la touche Menu ou Maj+F10 liste ce qui peut se faire. Touches + et − pour zoomer, 0 pour revenir à 100 %. Ctrl+D duplique la sélection avec ses fils."></canvas>
+  <div class="auto-body"><section data-auto-mixed aria-label="Synthèse du niveau"></section><div class="auto-reactions" data-auto-reactions data-reactions-only></div><canvas class="auto-graph" data-wiring-only data-auto-graph tabindex="0" aria-label="Graphe du câblage : capteurs à gauche, logique au milieu, actionneurs à droite. La barre « Quand… alors… » relie au clavier. Au clavier : les flèches vont de nœud en nœud (avec Maj, elles ajoutent à la sélection), Entrée parcourt les fils du nœud, L tire un fil vers une entrée choisie aux flèches, F2 renomme, la touche Menu ou Maj+F10 liste ce qui peut se faire. Touches + et − pour zoomer, 0 pour revenir à 100 %. Ctrl+D duplique la sélection avec ses fils."></canvas>
     <p class="auto-empty" data-wiring-only data-auto-empty hidden></p>
     <div class="auto-rules" data-wiring-only data-auto-rules aria-label="Règles de la salle, en phrases" hidden></div>
     <div class="auto-stack" data-wiring-only data-auto-stack role="region" aria-label="Suite d’actions" hidden></div>
@@ -809,8 +812,9 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
    * list; a line opens in the view, the atelier or the dialog that edits it.
    */
   const showView = (wanted: View) => { if (currentView() !== wanted) dock.querySelector<HTMLButtonElement>(`[data-auto-view="${wanted}"]`)!.click(); };
+  const index = presentationIndex();
   const logicIndex = mountLogicIndex(host.querySelector<HTMLElement>('[data-logic-index]')!, {
-    room,
+    index, room,
     selected: () => editor.selection?.id,
     create: mode => { showView('reactions'); reactionsPanel.create(mode); },
     open(target: LogicOpen) {
@@ -822,6 +826,8 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       else lab.objectives?.();
     },
   }, signal);
+  const mixed = mountMixed(q('[data-auto-mixed]'), logicIndex.visit);
+  let overview = false;
   // A right click on an object of the view: what can be programmed with it (docs/62, PM-6).
   mountViewMenu(host, {
     active: () => on && editor.editing,
@@ -843,6 +849,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   /** The view shown: the author's choice; before any, the wiring for a room built with wires only. */
   const currentView = (): View => {
     const current = room();
+    if (overview && editor.editing) return 'mixed';
     return prefs.view ?? (current?.links.length && !current.reactions?.length && !current.memories?.length ? 'wiring' : 'reactions');
   };
   const focusButton = q<HTMLButtonElement>('[data-auto-focus]');
@@ -859,6 +866,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   const history: { mode: View; graph: ReturnType<GraphView['snapshot']> }[] = [];
   let returning = false;
   function resetNavigation() {
+    overview = false;
     logicIndex.clearTabs();
     history.length = 0;
     back.disabled = true;
@@ -888,9 +896,10 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
         history.push({ mode: currentView(), graph: view.snapshot() });
         back.disabled = false;
       }
-      prefs.view = next;
-      savePrefs();
-      if (next === 'reactions') { setRead(false); stackPanel.close(); closeWhy(); closeMenu(); } else reactionsPanel.release();
+      overview = next === 'mixed';
+      if (next !== 'mixed') { prefs.view = next; savePrefs(); }
+      if (next !== 'wiring') { setRead(false); stackPanel.close(); closeWhy(); closeMenu(); }
+      if (next !== 'reactions') reactionsPanel.release();
       applyView();
       applyLayout();
       // The graph was hidden: drawn again at its size.
@@ -898,6 +907,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       render();
       view.invalidate();
       redrawPlan();
+      if (overview) return report('Mixte : choisissez une ligne pour ouvrir son atelier. Ctrl+F pour chercher dans le niveau.');
       report(next === 'reactions' ? 'Réactions : choisissez-en une à gauche, ou « + Réaction ». Chaque changement de la fiche est enregistré (Ctrl+Z pour revenir).'
         : 'Câblage avancé : le circuit des signaux, fil par fil. Les réactions s’écrivent dans l’onglet « Réactions ».');
     };
@@ -971,6 +981,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       return render();
     }
     logicIndex.fill();
+    if (currentView() === 'mixed') mixed.fill(index(current));
     if (editing) {
       reactionsPanel.selection(chosen);
       view.select(chosen, true);
@@ -995,7 +1006,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     const top = Math.round(body.getBoundingClientRect().top + window.scrollY);
     const available = Math.max(VIEW_MIN + DOCK_MIN, window.innerHeight - top - 12);
     // While the level plays the view comes first — unless the graph was asked in large.
-    const own = dock.dataset.view === 'reactions' ? prefs.rxShare : prefs.share;
+    const own = dock.dataset.view === 'wiring' ? prefs.share : prefs.rxShare;
     const share = prefs.big ? (editor.editing ? 1 : BIG.test) : editor.editing ? own : Math.min(own, 0.38);
     const viewMin = prefs.big && editor.editing ? BIG.view : VIEW_MIN;
     // The row of the views (« Réactions », « Câblage avancé ») is added to the panel, not taken from the graph.
@@ -1081,7 +1092,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     if (event.target !== document.body && !dock.contains(event.target as Node)) return;
     event.preventDefault();
     event.stopPropagation();
-    const field = dock.dataset.view === 'reactions' ? q<HTMLInputElement>('[data-rx-find]') : findInput;
+    const field = overview ? mixed.search : dock.dataset.view === 'reactions' ? q<HTMLInputElement>('[data-rx-find]') : findInput;
     field.focus();
     field.select();
   }, { capture: true, signal });
@@ -1101,7 +1112,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     if (dockFolded() || prefs.big) return;
     grip.setPointerCapture(event.pointerId);
     const startY = event.clientY;
-    const key = dock.dataset.view === 'reactions' ? 'rxShare' : 'share';
+    const key = dock.dataset.view === 'wiring' ? 'share' : 'rxShare';
     const startShare = prefs[key];
     const available = applyLayout();
     const move = (moveEvent: PointerEvent) => { prefs[key] = clampShare(startShare + (startY - moveEvent.clientY) / available); applyLayout(); };
@@ -1111,7 +1122,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   grip.addEventListener('keydown', event => {
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
     event.preventDefault();
-    const key = dock.dataset.view === 'reactions' ? 'rxShare' : 'share';
+    const key = dock.dataset.view === 'wiring' ? 'share' : 'rxShare';
     prefs[key] = clampShare(prefs[key] + (event.key === 'ArrowUp' ? 0.04 : -0.04));
     savePrefs();
     applyLayout();

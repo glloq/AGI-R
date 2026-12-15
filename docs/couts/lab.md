@@ -27,3 +27,5 @@
 Chunks Vite bruts de référence 281758 octets JS et 41017 CSS, après Focus et retour 282797 et 41544. Jeu inchangé à 447,8 ko gzip hors boot. Aucun polling ajouté.
 
 O03a3–a4 : 283483 octets JS et 41910 CSS bruts, jeu 447,9 ko gzip hors boot. Six accès maximum par révision.
+
+O03b : 285298 octets JS et 43016 CSS bruts, jeu 447,8 ko gzip hors boot. Index unique pour la révision actuelle. Mesurer encore les niveaux chargés de 500 objets.

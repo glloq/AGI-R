@@ -138,3 +138,6 @@ Deux tests mesure-o03 sur build séparé, Chromium système avec délais CI, ré
 
 ### O03a3–a4 · S53 partiel
 Test accès temporaires de mesure-o03 réussi sur build Vite séparé. Réaction → mémoire → réaction, fermeture au clavier et réouverture depuis la ligne toujours présente. Reste à vérifier les fils, la conservation au fil des commits et S55.
+
+### O03b · S37/S41/S53 partiels
+Typecheck et lint réussis. Cinq tests mesure-o03 réussis avec délais CI sur preview du build isolé. Recherche vide de résultat, Ctrl+F, 13 lignes dont 6 réactions, aller-retour fiche Alarme et règle pulse-door/in. Chargement 24877 ms, câblage 410 ms, recherche 70 ms sous charge concurrente, sans conclusion de gain. Vitest level-logic vérifie une lecture sur quatre recherches, invalidation après changement et retour.

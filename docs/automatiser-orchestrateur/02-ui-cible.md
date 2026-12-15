@@ -105,3 +105,6 @@ Focus dans la barre du panneau dégage la largeur sans déplacer la scène. La f
 
 ### O03a3–a4 · Accès temporaires
 Dans Logique, jusqu’à six raccourcis vers réactions, mémoires et règles. La croix reste visible au clavier. Arborescence et menus du Canvas conservés. Quand et Commander restent accessibles sur un objet déjà programmé.
+
+### O03b · Mixte
+Mode explicite du panneau central. Les cartes des sept familles indiquent leur provenance et leur détail. Le filtre Circuits conserve les liens d’état, Réactions les événements. Tout montre aussi les lignes sans groupe. La vue demandée et les choix historiques restent prioritaires.

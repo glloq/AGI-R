@@ -116,3 +116,6 @@ Entrée ou Espace sur Focus masque puis restitue les colonnes. Retour remonte le
 
 ### O03a3–a4 · Revenir à une fiche
 Ouvrir une ligne, puis une autre. Le premier raccourci rouvre sa fiche. Fermer rend le focus à la liste ou au champ de recherche. Les accès disparaissent à la révision suivante, au changement de mode édition/test ou à la sortie. Aucune feuille créée.
+
+### O03b · De la synthèse au propriétaire
+Choisir Mixte, puis Ctrl+F. Chercher alarme, ouvrir la réaction et revenir par la flèche. La recherche du niveau reste indépendante du filtre objet dans la colonne. Un clic sur une règle ouvre sa phrase, sans conversion.

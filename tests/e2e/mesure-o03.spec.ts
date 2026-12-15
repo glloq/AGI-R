@@ -71,3 +71,37 @@ test('les accès temporaires rouvrent les fiches et se ferment sans supprimer', 
   await first.click();
   await expect(tabs.locator('[data-logic-go]')).toHaveCount(2);
 });
+
+test('Mixte retrouve les signaux, ouvre la fiche et conserve la recherche au retour', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await openTestRoom(page, fixtureRoom('salles/reactions'), { atelier: 'automatiser', start: 'sandbox' });
+  await page.locator('[data-auto-view="mixed"]').click();
+  const mixed = page.locator('[data-auto-mixed]');
+  await expect(mixed.locator('[data-mixed-line]')).toHaveCount(13);
+  await mixed.getByRole('button', { name: 'Réactions', exact: true }).click();
+  await expect(mixed.locator('[data-mixed-line]')).toHaveCount(6);
+  await mixed.getByRole('button', { name: 'Tout', exact: true }).click();
+  await page.keyboard.press('Control+f');
+  const search = mixed.getByRole('searchbox');
+  await expect(search).toBeFocused();
+  await search.fill('introuvable');
+  await expect(mixed).toContainText('Aucun résultat');
+  await search.fill('alarme');
+  await expect(mixed.locator('[data-mixed-line="message:alarme"]')).toBeVisible();
+  await mixed.locator('[data-mixed-line="reaction:alarm"]').click();
+  await expect(page.locator('[data-rx-card] [data-key="label"]')).toHaveValue('Alarme');
+  await page.locator('[data-auto-back]').click();
+  await expect(search).toHaveValue('alarme');
+});
+
+test('Mixte ouvre une règle dans le câblage sans conversion', async ({ page }) => {
+  await openTestRoom(page, fixtureRoom('salles/automates'), { atelier: 'automatiser', start: 'sandbox' });
+  await page.locator('[data-auto-view="mixed"]').click();
+  await page.locator('[data-auto-mixed]').getByRole('button', { name: 'Circuits' }).click();
+  const rule = page.locator('[data-mixed-line="rule:pulse-door/in"]');
+  await rule.click();
+  await expect(page.locator('[data-auto-rules]')).toBeVisible();
+  await page.locator('[data-auto-back]').click();
+  await expect(rule).toBeVisible();
+  await expect(page.locator('[data-logic-line="rule:pulse-door/in"]')).toBeVisible();
+});

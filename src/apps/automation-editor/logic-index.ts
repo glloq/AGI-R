@@ -1,11 +1,12 @@
 import type { Room } from '../../content/room';
-import { filterLogic, levelLogic, logicRoleWords, objectLogic, type LevelLogic, type LogicLine, type LogicOpen, type LogicSystem } from '../../content/level-logic';
+import { filterLogic, logicRoleWords, objectLogic, type LevelLogic, type LogicLine, type LogicOpen, type LogicSystem } from '../../content/level-logic';
 import type { IconName } from '../icons';
 import { button, el, glyph } from './reaction-dom';
 
 /** What the page « Logique » needs from the atelier: the room, the selection, and where a line opens. */
 export interface LogicIndexHost {
   room(): Room | undefined;
+  index(room: Room): LevelLogic;
   selected(): string | undefined;
   open(target: LogicOpen): void;
   /** A new reaction from the object selected: started by it, or commanding it. */
@@ -122,7 +123,7 @@ export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal:
     room = next;
     selected = host.selected();
     if (!room) { list.replaceChildren(); return; }
-    logic = levelLogic(room);
+    logic = host.index(room);
     const total = root.querySelector<HTMLElement>('[data-logic-total]')!;
     total.textContent = logic.total ? `(${logic.total})` : '';
     onlyLabel.hidden = selected === undefined;

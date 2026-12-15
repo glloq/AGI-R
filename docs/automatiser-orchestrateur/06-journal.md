@@ -79,3 +79,6 @@ GraphView fournit snapshot/restore et clamp. La grille temporaire laisse les pr�
 
 ### O03a3–a4 · Navigation partielle
 LogicLine fournit déjà clé et propriétaire. Réutilisation de host.open et des intentions de création existantes. Accès de révision uniquement pour éviter toute réassociation après import. Palette par domaine différée.
+
+### O03b · Index partagé
+La colonne et Mixte appellent le même index de présentation. Cache borné à la dernière identité de Room, remplacée par commit et undo du Sandbox. Lecture seule et routes LogicOpen, aucune nouvelle cadence. Maintien du défaut historique avant revue humaine.

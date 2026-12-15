@@ -98,3 +98,16 @@ test('logique du niveau : le terminal écrit une mémoire et envoie un message q
   expect(logic.sections.find(section => section.system === 'message')!.lines[0]!.detail).toBe('envoyé par terminal « Console du sas » · reçu par réaction « Bip »');
   expect(logic.warnings).toEqual([]);
 });
+
+test('synthèse et colonne partagent une lecture par révision, même après recherche et annulation', async () => {
+  const { presentationIndex } = await import('../src/apps/automation-editor/presentation-index');
+  let reads = 0;
+  const index = presentationIndex(room => { reads++; return levelLogic(room); });
+  const first = base();
+  const second = base({}, [{ from: 'p', to: 'l', input: 'in' }]);
+  for (const words of ['', 'a', 'al', 'ala']) filterLogic(index(first), { words });
+  expect(reads).toBe(1);
+  expect(index(second).total).toBeGreaterThan(index(first).total);
+  expect(reads).toBe(3);
+  expect(index(first)).toEqual(levelLogic(first));
+});
