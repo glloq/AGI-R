@@ -637,3 +637,4 @@
 .rx-picker-head input { order: 1; min-width: 100px; flex: 1; }
 .rx-picker-head button { order: 2; }
 .rx-picker-grid + .rx-picker-grid { margin-top: 6px; }
+.mixed-filters select { min-width: 0; max-width: min(200px, 100%); }

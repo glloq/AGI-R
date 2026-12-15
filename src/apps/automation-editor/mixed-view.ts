@@ -1,3 +1,4 @@
+import { mountScope } from './logic-scope';
 import type { Room } from '../../content/room';
 import { mountSheets } from './author-sheets';
 import { filterLogic, type LevelLogic, type LogicLine, type LogicSystem } from '../../content/level-logic';
@@ -26,18 +27,19 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     });
     filters.append(filter);
   }
+  const scope = mountScope(filters, draw);
   filters.append(count);
   function draw() {
     if (!current) return;
     const sections = filterLogic(current, { words: search.value });
-    const lines = sections.filter(section => !family || section.system === family).flatMap(section => section.lines).filter(sheets.includes);
+    const lines = sections.filter(section => !family || section.system === family).flatMap(section => section.lines).filter(sheets.includes).filter(scope.includes);
     count.textContent = lines.length + ' / ' + current.total;
     result.replaceChildren(...lines.map(line => buttonFor(line)));
     if (!lines.length) result.append(el('p', { text: current.total ? 'Aucun résultat pour ce filtre.' : 'Aucune logique. Ouvrez Réactions ou Câblage avancé pour commencer.' }));
   }
   function buttonFor(line: LogicLine) {
     const card = button('', { 'data-mixed-line': line.system + ':' + line.key }, () => open(line));
-    card.append(el('small', { text: origin[line.system] + (line.off ? ' · désactivée' : '') }),
+    card.append(el('small', { text: origin[line.system] + scope.label(line) + (line.off ? ' · désactivée' : '') }),
       el('strong', { text: line.group ? line.group + ' · ' + line.label : line.label }),
       el('span', { text: line.detail }));
     return card;
@@ -48,6 +50,7 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     fill(room: Room, logic: LevelLogic) {
       if (current === logic) return;
       current = logic;
+      scope.fill(room, logic);
       sheets.fill(room, logic);
     },
   };

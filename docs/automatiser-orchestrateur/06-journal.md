@@ -97,3 +97,6 @@ Réutilisation des catalogues, des valeurs initiales de robotDefault et du chemi
 
 ### O08a · Frontière du montage
 Projection pure de WiringEdge, aucune écriture. Le bilan ne crée pas de groupe persistant. Dessin et hit-test des sous-nœuds, ports libres et remappage de copie O08b/c restent ouverts.
+
+### O09 · Pièces et signaux
+planRoomGroups fournit la même appartenance que l’Arbre. Le filtre spatial retient les lignes qui nomment un objet du groupe. Les références sans objet restent visibles dans Toutes les pièces. Les murs partagés et la navigation de retour depuis une autre pièce restent ouverts.

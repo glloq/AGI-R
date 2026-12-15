@@ -123,3 +123,6 @@ Le champ du menu + action filtre les familles et les motifs de refus. Les choix 
 
 ### O08a · Frontière du montage
 Le menu contextuel d’une sélection multiple propose Connexions du montage. La boîte détaille les entrées, les sorties par émetteur et les fils internes repliés.
+
+### O09 · Pièces et signaux
+Mixte propose les pièces du plan et les mémoires et messages déclarés dans la logique. Chaque carte indique les pièces de ses objets, hors coulisses.

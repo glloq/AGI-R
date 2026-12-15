@@ -134,3 +134,6 @@ Chercher installer zoom puis flèche bas et Entrée crée Installer sur Zoom dan
 
 ### O08a · Frontière du montage
 Sélectionner plusieurs nœuds, Maj+F10, Connexions du montage. Échap revient au même graphe. Le bilan lit les arêtes complètes, même si une énigme est filtrée.
+
+### O09 · Pièces et signaux
+Dans conduit, choisir local pour isoler le voyant. Toutes les pièces retrouve les autres circuits. Sur réactions, le message alarme montre ses deux fiches liées et sa provenance.

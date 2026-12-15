@@ -39,3 +39,5 @@ O05 : JS 291186 octets et CSS 43674 bruts, jeu 448,0 ko gzip hors boot. Un séle
 O06–O07 : JS 292817 octets et CSS 43844 bruts, jeu 448,0 ko gzip hors boot. Recherche locale pendant la saisie dans le menu ouvert, sans polling.
 
 O08a · Frontière du montage · 293931 octets JS et 43844 CSS bruts, jeu 448,0 ko gzip hors boot. Un parcours des fils à la demande.
+
+O09 · Pièces et signaux · 295203 octets JS et 43904 CSS bruts, jeu 448,0 ko gzip hors boot. Groupes dérivés à chaque révision visible de Mixte.

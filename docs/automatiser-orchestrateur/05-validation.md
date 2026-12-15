@@ -156,3 +156,6 @@ Playwright recherche d’action réussi. Absence de résultat, refus caméra san
 
 ### O08a · Frontière du montage
 S47/S51 partiels. Vitest automation-boundary valide les deux types, le fan-out et la restitution des arêtes. Playwright bilan du montage réussit sur lampe avec Ctrl+A et Maj+F10, sélection et fil conservés.
+
+### O09 · Pièces et signaux
+Deux tests automatiser-synthese réussis. Filtrage réversible et références de message exactes. S40 partiel, aucun essai inter-World.
