@@ -190,3 +190,6 @@ Vitest wiring-graph contrôle les branches, les références de ports, les posit
 
 ### O08c · Aperçu partiel
 Sur lampe, Playwright vérifie les noms de copie et le fil interne annoncé, annule, rouvre, confirme et vérifie que le nombre de fils passe de un à deux puis revient à un en une annulation. [Bilan O08c](../status/2026-12-15-o08c.md).
+
+### O08b · S47, bloc multiport
+Vitest vérifie deux entrées, deux sorties, types numérique et booléen, conservation des identités de fils, détail inchangé et absence de ports inventés sur un montage fermé. Playwright coupe par clic une des deux branches, annule et retrouve trois fils après dépliage. [Compte rendu](../status/2026-12-15-o08b-repli.md).

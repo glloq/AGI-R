@@ -121,3 +121,6 @@ Projection à un saut depuis le graphe complet. GraphView et les gestes clavier 
 
 ### O08c · 15 décembre 2026
 Réutilisation de duplicateMontage, copyEntities et editor.commit. La copie native refuse les contrôleurs uniques d’animation et respecte le budget de la salle. Le remappage général des mémoires, messages, clips et ressources demeure ouvert.
+
+### 15 décembre 2026 · Repli O08b
+La projection conserve les objets de bord avec leurs entrées natives et regroupe les lignes dans GraphView. Le dessin et les clics utilisent les mêmes positions. La première capture a motivé la suppression du sélecteur d’énigme inactif pendant l’isolation et la simplification des compteurs.

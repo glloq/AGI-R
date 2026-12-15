@@ -1,4 +1,4 @@
-import { montageView } from './boundary';
+import { foldMontage, montageView } from './boundary';
 import { testSnapshot } from './test-snapshot';
 import { reviewCopy, showBoundary } from './boundary-dialog';
 import { levelPaletteFields } from '../palette-fields';
@@ -92,6 +92,7 @@ const markup = `
     <button type="button" class="has-icon" data-auto-collapse aria-pressed="false" aria-label="Replier le panneau" title="Replier ou déplier le panneau">${icon('down')}</button>
   </div>
   <div class="auto-bar">
+    <button type="button" data-auto-fold hidden>Replier</button>
     <button type="button" data-auto-unisolate hidden>Quitter le montage</button>
     <label class="auto-field" data-wiring-only>Énigme <select data-auto-group title="Montrer tout le câblage, une seule énigme (des objets reliés entre eux), ou ce qui n’est relié à rien"></select></label>
     <span class="auto-rule" data-wiring-only data-auto-rule role="group" aria-label="Relier par une règle"></span>
@@ -181,7 +182,18 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   /** The graph drawn: `full`, or one puzzle of it. */
   let shown = full;
   const leaveMontage = q<HTMLButtonElement>('[data-auto-unisolate]');
-  let isolation: { ids: readonly string[]; framing: ReturnType<GraphView['snapshot']> } | undefined;
+  const fold = q<HTMLButtonElement>('[data-auto-fold]');
+  fold.onclick = () => {
+    if (!isolation) return;
+    const previous = isolation.detail;
+    if (previous) delete isolation.detail;
+    else isolation.detail = view.snapshot();
+    shownRoom = undefined;
+    render();
+    if (previous) view.restore(previous);
+    canvas.focus();
+  };
+  let isolation: { detail?: ReturnType<GraphView['snapshot']>; ids: readonly string[]; framing: ReturnType<GraphView['snapshot']> } | undefined;
   function endIsolation(restore: boolean) {
     const previous = isolation;
     if (!previous) return;
@@ -985,9 +997,11 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       groupSelect.value = choice;
       const isolated = isolation && editing && currentView() === 'wiring' ? montageView(full, isolation.ids) : undefined;
       if (!isolated) isolation = undefined;
-      leaveMontage.hidden = !isolated;
-      groupSelect.disabled = !!isolated;
-      shown = isolated ?? (choice === 'all' ? full : wiringGraph(current, choice, prefs.all));
+      fold.hidden = leaveMontage.hidden = !isolated;
+      fold.textContent = isolation?.detail ? 'Déplier' : 'Replier';
+      fold.setAttribute('aria-pressed', String(!!isolation?.detail));
+      groupSelect.parentElement!.hidden = !!isolated;
+      shown = isolated && isolation?.detail ? foldMontage(isolated, isolation.ids) : isolated ?? (choice === 'all' ? full : wiringGraph(current, choice, prefs.all));
       // The wiring changed: a wire being pulled from the keyboard aimed at inputs of the old one.
       gestures.reset();
       view.set(shown, editing);
@@ -1035,7 +1049,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     syncCut();
     const chosen = editing ? editor.selection?.id : undefined;
     // A selection made in the 3D view or in the tree shows where it stands in the graph.
-    if (isolation && chosen && !shown.nodes.some(node => node.id === chosen) && full.nodes.some(node => node.id === chosen)) return endIsolation(false);
+    if (isolation && chosen && !isolation.ids.includes(chosen) && !shown.nodes.some(node => node.id === chosen) && full.nodes.some(node => node.id === chosen)) return endIsolation(false);
     if (!isolation && chosen && choice !== 'all' && !full.groups.find(group => group.id === choice)?.nodes.includes(chosen) && full.nodes.some(node => node.id === chosen)) {
       choice = 'all';
       return render();

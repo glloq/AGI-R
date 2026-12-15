@@ -158,3 +158,6 @@ Maj+flèche étend la sélection, Maj+F10 ouvre les actions. Les entrées déjà
 
 ### O08c · Confirmation
 Annuler ferme la proposition. Confirmer applique le candidat affiché via le commit de la salle. Un changement de session ou de document invalide la proposition. Ctrl+D garde son comportement direct.
+
+### O08b · Travailler sur les branches
+Replier masque les fils internes. Chaque branche extérieure reste sélectionnable et annulable séparément. Déplier restitue le cadrage détaillé. Sans branche extérieure, le titre et le compteur restent disponibles. Quitter le montage revient au graphe initial.

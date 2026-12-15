@@ -1,4 +1,4 @@
-import { montageView } from '../src/apps/automation-editor/boundary';
+import { foldMontage, montageView } from '../src/apps/automation-editor/boundary';
 import { expect, test } from 'vitest';
 import { roomSchema } from '../src/content/room-migrations';
 import { createPiece } from '../src/content/pieces';
@@ -177,4 +177,36 @@ test('montage isolé · un voisinage direct, branches intactes et dessin indépe
   expect(montageView(graph, ['et', 'absent'])).toBeUndefined();
   expect(montageView(graph, ['a', 'et'])!.nodes.some(node => node.id === 'lampe')).toBe(false);
   expect(graph).toEqual(original);
+});
+
+test('montage replié · deux entrées, sortie partagée, deuxième sortie et restitution', () => {
+  const full = wiringGraph(connect(room(), 'memoire', 'lampe3', 'in'));
+  const ids = ['et', 'memoire', 'c'];
+  const detail = montageView(full, ids)!;
+  const before = structuredClone(detail);
+  const folded = foldMontage(detail, ids);
+  const rows = folded.nodes.filter(node => node.x === folded.block.x);
+  expect(rows.map(node => node.id).sort()).toEqual(['c', 'et', 'memoire']);
+  expect(rows.filter(node => node.output)).toHaveLength(2);
+  expect(rows.flatMap(node => node.inputs.map(input => input.name))).toEqual(['a', 'b']);
+  expect(folded.edges.filter(edge => edge.from === 'memoire')).toHaveLength(2);
+  expect(folded.edges.every(edge => full.edges.includes(edge))).toBe(true);
+  expect(folded.edges.some(edge => edge.to === 'memoire')).toBe(false);
+  for (const row of rows) expect(row.y + row.h).toBeLessThanOrEqual(folded.block.y + folded.block.h);
+  expect(detail).toEqual(before);
+  const closed = foldMontage(detail, detail.nodes.map(node => node.id));
+  expect(closed.nodes).toEqual([]);
+  expect(closed.edges).toEqual([]);
+});
+
+test('montage replié · le type des entrées reste celui des ports câblés', () => {
+  const base = room();
+  const source = roomSchema.parse({ ...base, entities: [...base.entities,
+    { ...createPiece(base, 'sum'), id: 'somme' }, logic('seuil', { type: 'compare', mode: 'equal', value: 1 })] });
+  const wired = connect(source, 'somme', 'seuil', 'with');
+  const graph = wiringGraph(wired);
+  const projection = foldMontage(graph, ['seuil', 'lampe']);
+  expect(projection.nodes.find(node => node.id === 'seuil')?.inputs).toEqual([{ name: 'with', type: 'number', from: 'somme' }]);
+  expect(projection.nodes.find(node => node.id === 'lampe')?.inputs[0]?.type).toBe('boolean');
+  expect(projection.nodes.find(node => node.id === 'somme')?.output).toBe('number');
 });

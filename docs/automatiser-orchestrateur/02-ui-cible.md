@@ -147,3 +147,6 @@ Le menu de sélection multiple propose « Isoler le montage et ses voisins ». G
 
 ### O08c · Aperçu de copie native
 Le menu multiple ouvre un dialogue de correspondances entre noms originaux et copies. Les fils internes copiés, entrées conservées et sorties omises ont chacun leur compteur.
+
+### O08b · Bloc multiport
+Après isolation, Replier rassemble les lignes des objets de bord dans un bloc. Les compteurs indiquent les entrées, les sorties distinctes et les fils internes. Le sélecteur d’énigme disparaît pendant l’isolation. [Capture](preuves/montage-replie.jpg).

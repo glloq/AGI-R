@@ -1,3 +1,4 @@
+import type { FoldedGraph } from './boundary';
 import { mechanismNames } from '../../content/inspector-profile';
 import { inputName, inputPoint, outputPoint, signalPath, WIRING, type WiringEdge, type WiringGraph, type WiringNode } from '../../content/wiring-graph';
 import { familyOf } from '../../content/wiring-walk';
@@ -53,7 +54,7 @@ const DIM = 0.28;
  */
 export class GraphView {
   private readonly context: CanvasRenderingContext2D;
-  private graph: WiringGraph = { nodes: [], edges: [], groups: [], width: 0, height: 0 };
+  private graph: WiringGraph | FoldedGraph = { nodes: [], edges: [], groups: [], width: 0, height: 0 };
   private byId = new Map<string, WiringNode>();
   private scale = 1;
   private scroll: [number, number] = [0, 0];
@@ -532,9 +533,17 @@ export class GraphView {
     ctx.setLineDash([]);
     ctx.globalAlpha = 1;
 
+    const block = 'block' in graph ? graph.block : undefined;
+    if (block) {
+      ctx.fillStyle = COLORS.logic;
+      ctx.fillRect(block.x, block.y, block.w, block.h);
+      ctx.fillStyle = COLORS.text;
+      ctx.fillText(block.title, block.x + 8, block.y + WIRING.head / 2);
+    }
     const pull = this.pull;
     for (const node of graph.nodes) {
       if (node.y > bottom || node.y + node.h < top) continue;
+      const row = node.x === block?.x;
       const chosen = node.id === this.chosen || this.extra.has(node.id);
       const landing = drop?.node === node.id;
       const marked = this.found?.has(node.id) === true;
@@ -546,11 +555,11 @@ export class GraphView {
       ctx.lineWidth = node.id === this.chosen && this.extra.size ? 3 : chosen || landing || marked ? 2 : 1;
       ctx.setLineDash(landing ? [5, 3] : node.backstage ? [4, 3] : []);
       ctx.beginPath();
-      this.box(node.x, node.y, node.w, node.h, 5);
+      this.box(node.x, node.y, node.w, node.h, row ? 0 : 5);
       ctx.fill();
       ctx.stroke();
       ctx.setLineDash([]);
-      ctx.fillStyle = COLORS[node.role];
+      ctx.fillStyle = row ? COLORS.node : COLORS[node.role];
       ctx.beginPath();
       this.box(node.x + 1, node.y + 1, node.w - 2, WIRING.head - 1, [4, 4, 0, 0]);
       ctx.fill();
@@ -572,7 +581,7 @@ export class GraphView {
       const indent = family ? 15 : 0;
       ctx.fillText(this.cut(node.label, Math.max(30, room - indent)), node.x + 8 + indent, node.y + WIRING.head / 2 + 1);
       ctx.font = '11px system-ui, sans-serif';
-      if (!node.inputs.length) {
+      if (!row && !node.inputs.length) {
         ctx.fillStyle = COLORS.muted;
         ctx.fillText(this.cut(node.detail ? `${mechanismNames[node.type]} · ${node.detail}` : mechanismNames[node.type], node.w - 16), node.x + 8, node.y + WIRING.head + WIRING.row / 2);
       }

@@ -48,3 +48,46 @@ export function montageView(graph: WiringGraph, ids: readonly string[]): WiringG
     height: h + WIRING.margin * 2,
   };
 }
+
+/** Geometry belongs to the canvas. A port row still belongs to its native entity.
+ * A neighbour on both sides of a feedback loop appears once, on the left. */
+export interface FoldedGraph extends WiringGraph {
+  readonly block: { x: number; y: number; w: number; h: number; title: string };
+}
+
+export function foldMontage(graph: WiringGraph, ids: readonly string[]): FoldedGraph {
+  const members = new Set(ids);
+  const { incoming, internal, outgoing } = boundary(graph.edges, ids);
+  const sources = new Set(incoming.map(edge => edge.from));
+  const edges = graph.edges.filter(edge => members.has(edge.from) !== members.has(edge.to));
+  const inputs = new Map<string, Set<string>>();
+  for (const edge of edges) {
+    const names = inputs.get(edge.to) ?? new Set<string>();
+    names.add(edge.input);
+    inputs.set(edge.to, names);
+  }
+  const left = sources.size ? 1 : 0;
+  const x = (column: number) => WIRING.margin + column * (WIRING.node + WIRING.columnGap);
+  const top = WIRING.margin + WIRING.band;
+  const next = new Map<number, number>([[left, top + WIRING.head]]);
+  const nodes = [];
+  for (const node of graph.nodes) {
+    const member = members.has(node.id);
+    const names = inputs.get(node.id);
+    const emits = member ? outgoing.has(node.id) : sources.has(node.id);
+    if (!names && !emits) continue;
+    const column = member ? left : sources.has(node.id) ? 0 : left + 1;
+    const y = next.get(column) ?? top;
+    const ports = node.inputs.filter(input => names?.has(input.name));
+    const h = member ? WIRING.head + ports.length * WIRING.row + WIRING.foot : node.h;
+    const { output, ...base } = node;
+    nodes.push({ ...base, x: x(column), y, h, group: 0, column, inputs: ports, spare: [], folded: 0,
+      ...(emits && output ? { output } : {}) });
+    next.set(column, y + h + (member ? 0 : WIRING.rowGap));
+  }
+  const block = { x: x(left), y: top, w: WIRING.node, h: next.get(left)! - top, title: 'Montage · ' + members.size + ' nœuds' };
+  const height = Math.max(...next.values()) + WIRING.margin;
+  const label = 'Entrées ' + incoming.length + ' · Sorties ' + outgoing.size + ' · Fils internes ' + internal.length;
+  return { nodes, edges, block, height, width: x(Math.max(...next.keys())) + WIRING.node + WIRING.margin,
+    groups: [{ id: 'montage', label, nodes: nodes.map(node => node.id), y: WIRING.margin, h: height - WIRING.margin * 2 }] };
+}
