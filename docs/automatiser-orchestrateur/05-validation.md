@@ -141,3 +141,6 @@ Test accès temporaires de mesure-o03 réussi sur build Vite séparé. Réaction
 
 ### O03b · S37/S41/S53 partiels
 Typecheck et lint réussis. Cinq tests mesure-o03 réussis avec délais CI sur preview du build isolé. Recherche vide de résultat, Ctrl+F, 13 lignes dont 6 réactions, aller-retour fiche Alarme et règle pulse-door/in. Chargement 24877 ms, câblage 410 ms, recherche 70 ms sous charge concurrente, sans conclusion de gain. Vitest level-logic vérifie une lecture sur quatre recherches, invalidation après changement et retour.
+
+### O03c · S33/S39/S54 partiels
+Vitest logic-sheets et level-logic, 6 réussites. Rejet des doublons, clés supplémentaires, titre blanc, référence incomplète et dépassements. Aller-retour JSON, export gameLevel identique octet pour octet, snapshots comparés à chacun des 120 ticks sur reactionsLabRoom. Playwright feuille auteur a révélé une sélection trop tôt après commit. Après correction, test réussi, y compris annulation, renommage, fermeture, suppression, undo et redo. Reste à qualifier fichier .agir réel avec ressources, portée pièce et restauration des préférences.

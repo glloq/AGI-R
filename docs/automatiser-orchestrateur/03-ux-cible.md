@@ -119,3 +119,6 @@ Ouvrir une ligne, puis une autre. Le premier raccourci rouvre sa fiche. Fermer r
 
 ### O03b · De la synthèse au propriétaire
 Choisir Mixte, puis Ctrl+F. Chercher alarme, ouvrir la réaction et revenir par la flèche. La recherche du niveau reste indépendante du filtre objet dans la colonne. Un clic sur une règle ouvre sa phrase, sans conversion.
+
+### O03c · Organiser sans dupliquer
+Nommer, cocher et enregistrer. Échap abandonne. Une même réaction peut figurer dans plusieurs feuilles. Renommer garde l’identifiant. Supprimer demande une confirmation et ne retire que la feuille. Annuler et Rétablir utilisent l’historique de la salle. Recherche et choix de famille restent communs à Mixte pour le moment.

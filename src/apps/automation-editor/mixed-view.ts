@@ -1,3 +1,5 @@
+import type { Room } from '../../content/room';
+import { mountSheets } from './author-sheets';
 import { filterLogic, type LevelLogic, type LogicLine, type LogicSystem } from '../../content/level-logic';
 import { button, el } from './reaction-dom';
 
@@ -7,12 +9,13 @@ const origin: Record<LogicSystem, string> = {
 };
 
 /** A projection of the native lines. The key is scoped to its family, never a new rule ID. */
-export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void) {
+export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, commit: (room: Room) => boolean) {
   const search = el('input', { type: 'search', placeholder: 'Objet, action, signal…', 'aria-label': 'Chercher dans la synthèse' });
   const result = el('div', { class: 'mixed-lines' });
   const count = el('output');
   const filters = el('div', { class: 'mixed-filters' }, search);
   root.append(filters, result);
+  const sheets = mountSheets(root, commit, draw);
   let current: LevelLogic | undefined;
   let family: LogicSystem | undefined;
   for (const [title, system] of [['Tout', undefined], ['Réactions', 'reaction'], ['Circuits', 'rule']] as const) {
@@ -27,7 +30,7 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void) {
   function draw() {
     if (!current) return;
     const sections = filterLogic(current, { words: search.value });
-    const lines = sections.filter(section => !family || section.system === family).flatMap(section => section.lines);
+    const lines = sections.filter(section => !family || section.system === family).flatMap(section => section.lines).filter(sheets.includes);
     count.textContent = lines.length + ' / ' + current.total;
     result.replaceChildren(...lines.map(line => buttonFor(line)));
     if (!lines.length) result.append(el('p', { text: current.total ? 'Aucun résultat pour ce filtre.' : 'Aucune logique. Ouvrez Réactions ou Câblage avancé pour commencer.' }));
@@ -42,10 +45,10 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void) {
   search.oninput = draw;
   return {
     search,
-    fill(logic: LevelLogic) {
+    fill(room: Room, logic: LevelLogic) {
       if (current === logic) return;
       current = logic;
-      draw();
+      sheets.fill(room, logic);
     },
   };
 }

@@ -1113,6 +1113,18 @@ const soundRecipe = z.strictObject({
   ]), 1, MAX_SOUND_LAYERS)),
 });
 
+// Editor-only references. Missing targets stay visible for repair, never recreate a rule.
+const sheetRef = z.union([
+  z.strictObject({ at: z.literal('reaction'), id }),
+  z.strictObject({ at: z.literal('rule'), to: id, input: id }),
+]);
+const logicSheet = z.strictObject({
+  id, label: text(1, 64).check(z.regex(/\S/)),
+  refs: list(sheetRef, 0, 256).check(z.refine(items =>
+    new Set(items.map(item => item.at === 'reaction' ? item.id : item.to + '/' + item.input)).size === items.length,
+  'Référence en double.')),
+});
+
 /** Current document schema, without migration: used for exports and JSON Schema. */
 export const roomDocumentSchema = z.strictObject({
   /** Notice to AIs (G.H.O.S.T. PROTOCOL, `ai-notice.ts`) at the head of a level exported alone; read, never used. */
@@ -1533,6 +1545,9 @@ export const roomDocumentSchema = z.strictObject({
   terminals: z.optional(terminalsSchema),
   /** Their test scenarios (v36): Lab data, removed from a level exported for the game. */
   terminalScenarios: z.optional(terminalScenariosSchema),
+  /** Author views, stripped by gameLevel before collecting resources. */
+  logicSheets: z.optional(list(logicSheet, 1, 32).check(z.refine(items =>
+    new Set(items.map(item => item.id)).size === items.length, 'Identifiant de feuille en double.'))),
   /** ZIA's typical replies written by the author (Z-10, docs/72 § 7): optional, no schema bump. */
   ziaReplies: z.optional(ziaRepliesSchema),
   /** What ZIA answers to words the player types on the phone (ZA-3): optional, no schema bump. */

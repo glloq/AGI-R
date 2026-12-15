@@ -61,6 +61,7 @@ export function describeGameLevel(level: ReturnType<typeof gameLevel>) {
 
 function withoutEditData(room: Room): Room {
   const copy = structuredClone(room);
+  delete copy.logicSheets;
   if (copy.objectives) delete copy.objectives.note;
   // The design resource profile (v47, docs/51) steers the Lab's Resource Monitor, and the caps of
   // the sound player (audio v2, A1): kept when it is not the default one, so the game plays the

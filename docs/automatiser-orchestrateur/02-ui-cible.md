@@ -108,3 +108,6 @@ Dans Logique, jusqu’à six raccourcis vers réactions, mémoires et règles. L
 
 ### O03b · Mixte
 Mode explicite du panneau central. Les cartes des sept familles indiquent leur provenance et leur détail. Le filtre Circuits conserve les liens d’état, Réactions les événements. Tout montre aussi les lignes sans groupe. La vue demandée et les choix historiques restent prioritaires.
+
+### O03c · Feuilles de niveau
+Dans Mixte, Niveau entier conserve toutes les lignes. + Feuille crée une vue nommée. Modifier propose les réactions et circuits identifiés par leurs clés. Les références absentes sont signalées et peuvent être décochées. Fermer ramène au niveau entier.

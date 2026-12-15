@@ -620,3 +620,9 @@
   .auto-head { gap: 4px; }
   .auto-head .auto-views button, .auto-head > button { padding-inline: 5px; }
 }
+.sheet-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 6px; }
+.sheet-bar select { min-width: 0; max-width: 45%; }
+.sheet-bar output { color: var(--muted); }
+.sheet-choices { max-height: 42vh; overflow-y: auto; }
+.sheet-choices label { display: block; padding: 3px; overflow-wrap: anywhere; }
+.sheet-choices label:hover { background: #243746; }

@@ -826,7 +826,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       else lab.objectives?.();
     },
   }, signal);
-  const mixed = mountMixed(q('[data-auto-mixed]'), logicIndex.visit);
+  const mixed = mountMixed(q('[data-auto-mixed]'), logicIndex.visit, commit);
   let overview = false;
   // A right click on an object of the view: what can be programmed with it (docs/62, PM-6).
   mountViewMenu(host, {
@@ -981,7 +981,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       return render();
     }
     logicIndex.fill();
-    if (currentView() === 'mixed') mixed.fill(index(current));
+    if (currentView() === 'mixed') mixed.fill(current, index(current));
     if (editing) {
       reactionsPanel.selection(chosen);
       view.select(chosen, true);
