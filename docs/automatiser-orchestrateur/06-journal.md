@@ -91,3 +91,6 @@ Réutilisation de ports, isOptionalInput, mechanismNames, mechanismSummary, inpu
 
 ### O05 · Fil direct
 Réutilisation de refusal et de wire vers writeRule et editor.commit. Recontrôle de la révision avant confirmation. Aucune conversion automatique dans le choix d’une sortie. La barre en phrase, les combinaisons ET/OU et la palette restent en place.
+
+### O06–O07 · Recherche dans le menu natif
+Réutilisation des catalogues, des valeurs initiales de robotDefault et du chemin add de la fiche. Pas de nouveau type de Step ni de banque audio. Les capacités et le pilotage physique sont des intentions distinctes. Les contrats runtime O00b restent à qualifier.

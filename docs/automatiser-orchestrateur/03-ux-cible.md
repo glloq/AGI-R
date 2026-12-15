@@ -128,3 +128,6 @@ Sélectionner Lampe centrale puis Interrupteur de la lampe dans la scène lampe.
 
 ### O05 · Remplacer un fil
 Une source déjà reliée est exclue de la liste de remplacement. Une boucle refusée affiche son motif et bloque Relier. Échap abandonne. Le geste direct du graphe et le sélecteur empruntent la même route. Le mode de combinaison de la phrase garde son comportement natif.
+
+### O06–O07 · Préciser une intention
+Chercher installer zoom puis flèche bas et Entrée crée Installer sur Zoom dans la réaction. Chercher son obturateur choisit le signal sonore natif. Aucun essai joueur ni effet immédiat. Les résultats incluent les actions indisponibles avec leur motif.

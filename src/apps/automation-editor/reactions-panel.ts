@@ -1,3 +1,4 @@
+import { actionSearch } from './action-search';
 import { animationCues } from '../../content/animation/schema';
 import { ZIA_MOODS, ziaMoods } from '../../content/zia';
 import { heardChoices } from '../../content/zia-keywords';
@@ -832,12 +833,14 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       grid.append(column);
     }
     menu.append(grid);
+    if (room) actionSearch(menu, room, add);
     menu.onkeydown = event => {
       if (event.key === 'Escape') { event.stopPropagation(); picker = undefined; focusAfter = `${key}.add`; renderCard(); return; }
       if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-      const items = [...menu.querySelectorAll<HTMLButtonElement>('[data-rx-pick]')];
+      const items = [...menu.querySelectorAll<HTMLButtonElement>('[data-rx-pick]:not([hidden])')];
+      if (!items.length) return;
       const at2 = items.indexOf(document.activeElement as HTMLButtonElement);
-      items[(at2 + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
+      items[at2 < 0 ? (event.key === 'ArrowDown' ? 0 : items.length - 1) : (at2 + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
       event.preventDefault();
     };
     return menu;

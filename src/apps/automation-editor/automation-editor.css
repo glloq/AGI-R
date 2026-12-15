@@ -633,3 +633,7 @@
 .port-picker { display: grid; gap: 5px; margin: 6px 0; grid-template-columns: minmax(0, 1fr); }
 .port-picker select { min-width: 0; }
 .port-picker output:empty { display: none; }
+.rx-picker-head { flex-wrap: wrap; gap: 5px; }
+.rx-picker-head input { order: 1; min-width: 100px; flex: 1; }
+.rx-picker-head button { order: 2; }
+.rx-picker-grid + .rx-picker-grid { margin-top: 6px; }

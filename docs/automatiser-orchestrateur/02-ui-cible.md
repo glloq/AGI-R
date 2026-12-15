@@ -117,3 +117,6 @@ Dans Logique, sélectionner un mécanisme puis développer Connexions. Chaque en
 
 ### O05 · Choix de source
 Dans Connexions, sélectionner l’entrée native puis une sortie du même type. La liste est construite au dépliage. Le dialogue de remplacement affiche cible, entrée, ancienne et nouvelle sources. Annuler reçoit le focus initial.
+
+### O06–O07 · Recherche de commandes
+Le champ du menu + action filtre les familles et les motifs de refus. Les choix précis sont dérivés des capacités et opérations, des gestes de R-01, des sons natifs, clips et caméras de la salle. Les commandes ZIA gardent leurs fiches typées.

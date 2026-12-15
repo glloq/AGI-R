@@ -150,3 +150,6 @@ Vitest automation-ports réussi pour porte, voyant, capsule, convoyeur, comparat
 
 ### O05 · S38/S55 partiels
 Playwright fil posé réussi. Porte libre reliée à Interrupteur libre, remplacement par Interrupteur jaune annulé par Échap puis confirmé. Une annulation restaure le premier fil, la suivante revient à Aucun fil. Reste à qualifier le dialogue directement à la souris et avec L dans le Canvas et les écritures composées.
+
+### O06–O07 · Actions natives, qualification partielle
+Playwright recherche d’action réussi. Absence de résultat, refus caméra sans caméra virtuelle, sélection clavier de k:zoom/grant, son shutter et deux annulations. Ne qualifie pas le déblocage durable, la batterie, le HUD, le verrou caméra ou le dialogue ZIA en jeu.

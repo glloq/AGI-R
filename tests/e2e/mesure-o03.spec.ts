@@ -195,3 +195,30 @@ test('un fil posé puis remplacé depuis la sélection : Échap conserve la sour
   await page.locator('[data-edit-undo]').click();
   await expect(port).toContainText('Aucun fil');
 });
+
+test('recherche d’action : capacité exacte, refus caméra, son nommé et annulation', async ({ page }) => {
+  test.setTimeout(120000);
+  await openTestRoom(page, fixtureRoom('salles/reactions'), { atelier: 'automatiser', start: 'sandbox' });
+  await page.locator('[data-logic-line="reaction:intro"]').click();
+  const card = page.locator('[data-rx-card]');
+  const add = card.locator('[data-key="do.add"]');
+  const search = card.getByRole('searchbox', { name: 'Chercher une action' });
+  await add.click();
+  await search.fill('introuvable');
+  await expect(card).toContainText('Aucune action trouvée');
+  await search.fill('camera');
+  await expect(card.locator('[data-rx-pick="shot-camera"]')).toHaveAttribute('aria-disabled', 'true');
+  await search.fill('installer zoom');
+  await search.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(card.locator('[data-key="do.1.subject"]')).toHaveValue('k:zoom');
+  await expect(card.locator('[data-key="do.1.verb"]')).toHaveValue('grant');
+  await add.click();
+  await search.fill('son obturateur');
+  await card.getByRole('menuitem', { name: 'Son · obturateur' }).click();
+  await expect(card.locator('[data-key="do.2.cue"]')).toHaveValue('shutter');
+  await page.locator('[data-edit-undo]').click();
+  await expect(card.locator('[data-rx-step]')).toHaveCount(2);
+  await page.locator('[data-edit-undo]').click();
+  await expect(card.locator('[data-rx-step]')).toHaveCount(1);
+});
