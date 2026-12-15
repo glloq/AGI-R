@@ -378,11 +378,11 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     if ('refusal' in result) return report(result.refusal);
     if (!preview) return applyCopy(result, ids);
     const session = editor.documentSession;
-    reviewCopy(host, result, () => {
+    reviewCopy(host, result, candidate => {
       if (!editor.editing || current !== room() || session !== editor.documentSession) {
         return report('La salle a changé. Relancez l’aperçu de la copie.');
       }
-      applyCopy(result, ids);
+      applyCopy(candidate, ids);
     });
   }
   function applyCopy(result: Duplicated<Room>, ids: readonly string[]) {

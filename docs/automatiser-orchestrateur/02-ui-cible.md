@@ -150,3 +150,6 @@ Le menu multiple ouvre un dialogue de correspondances entre noms originaux et co
 
 ### O08b · Bloc multiport
 Après isolation, Replier rassemble les lignes des objets de bord dans un bloc. Les compteurs indiquent les entrées, les sorties distinctes et les fils internes. Le sélecteur d’énigme disparaît pendant l’isolation. [Capture](preuves/montage-replie.jpg).
+
+### O08c · Réactions locales
+Dans l’aperçu, une case décochée liste les réactions locales proposées. Une ligne distincte nomme les réactions liées aux objets mais exclues. Si la limite de réactions empêche une copie complète, le dialogue affiche le refus et laisse disponible la copie simple.

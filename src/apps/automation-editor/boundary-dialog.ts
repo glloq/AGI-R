@@ -1,3 +1,4 @@
+import { localReactions } from './montage-reactions';
 import type { Room } from '../../content/room';
 import type { Duplicated } from '../../content/wiring-copy';
 import { inputName, type WiringGraph, type WiringEdge } from '../../content/wiring-graph';
@@ -27,16 +28,21 @@ export function showBoundary(root: HTMLElement, graph: WiringGraph, selected: re
 }
 
 /** Review the actual native candidate, including attached descendants. */
-export function reviewCopy(root: HTMLElement, result: Duplicated<Room>, apply: () => void) {
+export function reviewCopy(root: HTMLElement, result: Duplicated<Room>, apply: (candidate: Duplicated<Room>) => void) {
   const dialog = el('dialog', { 'aria-label': 'Aperçu de la copie' });
   const names = new Map(result.room.entities.map(item => [item.id, item.label]));
   const { inside, kept, dropped } = result.wires;
+  const local = localReactions(result);
+  const include = el('input', { type: 'checkbox' });
   dialog.append(el('h3', { text: 'Copier le câblage et les objets' }),
     el('p', { text: 'Fils internes copiés · ' + inside + ' · Entrées conservées · ' + kept + ' · Sorties non copiées · ' + dropped }),
     el('ul', {}, ...Array.from(result.ids, ([from, to]) => el('li', { text: names.get(from) + ' → ' + names.get(to) }))),
-    el('p', { text: 'Décalage de 25 cm sur X et Z. Les réactions et ressources du niveau ne sont pas dupliquées.' }),
+    el('p', { text: 'Décalage de 25 cm sur X et Z. Les ressources du niveau restent partagées.' }),
+    local.refusal ? el('p', { text: 'Copie des réactions impossible · ' + local.refusal }) : '',
+    local.included?.length ? el('label', {}, include, ' Copier les réactions locales · ' + local.included.join(', ')) : '',
+    local.skipped?.length ? el('p', { text: 'Réactions hors périmètre, non copiées · ' + local.skipped.join(', ') }) : '',
     button('Annuler', {}, () => dialog.close()),
-    button('Confirmer la copie', {}, () => { dialog.close(); apply(); }));
+    button('Confirmer la copie', {}, () => { dialog.close(); apply(include.checked && local.room ? { ...result, room: local.room } : result); }));
   root.append(dialog);
   dialog.onclose = () => dialog.remove();
   dialog.showModal();

@@ -333,3 +333,28 @@ test('montage replié · choisir une branche sur le Canvas, couper, annuler puis
   await expect(fold).toBeHidden();
   await expect(page.locator('[data-auto-group]')).toBeVisible();
 });
+
+test('montage · copie facultative d’une réaction locale et annulation commune', async ({ page }) => {
+  const reaction = { id: 'flash', label: 'Flash', when: [{ on: 'activated', entity: 'lamp-switch' }],
+    do: [{ do: 'set', entity: 'centre-lamp', input: 'in', value: true }] };
+  await openTestRoom(page, { ...fixtureRoom('salles/lampe'), links: [], reactions: [reaction] }, { atelier: 'automatiser', start: 'sandbox' });
+  await page.locator('[data-auto-view="wiring"]').click();
+  const graph = page.locator('[data-auto-graph]');
+  await selectEntity(page, 'lamp-switch');
+  await graph.press('Control+a');
+  const count = await graph.getAttribute('data-nodes');
+  await graph.press('Shift+F10');
+  await page.locator('[data-auto-do="preview-copy"]').click();
+  const dialog = page.getByRole('dialog', { name: 'Aperçu de la copie' });
+  const include = dialog.getByRole('checkbox', { name: /Copier les réactions locales.*Flash/ });
+  await expect(include).not.toBeChecked();
+  await include.check();
+  await dialog.getByRole('button', { name: 'Confirmer la copie' }).click();
+  await expect(graph).not.toHaveAttribute('data-nodes', count!);
+  await page.locator('[data-auto-view="mixed"]').click();
+  const lines = page.locator('[data-mixed-line^="reaction:"]');
+  await expect(lines).toHaveCount(2);
+  await page.locator('[data-edit-undo]').click();
+  await expect(lines).toHaveCount(1);
+  await expect(graph).toHaveAttribute('data-nodes', count!);
+});

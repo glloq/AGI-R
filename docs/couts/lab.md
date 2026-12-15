@@ -61,3 +61,6 @@ Module différé 100 355 octets JS gzip (+362 depuis O08b), CSS 9 334 octets. Je
 
 ### Automatiser O08b · Bloc multiport
 JS différé 100 907 octets gzip (+552 depuis ee7d8ff0), CSS 9 334 octets, jeu initial 448 ko hors boot. Projection calculée à la reconstruction de la vue isolée. Aucun stockage du bloc dans Room, ni boucle de rendu ajoutée.
+
+### Automatiser O08c · Réactions locales
+JS différé 101 261 octets gzip (+354 depuis f4217e7a), CSS 9 334 octets, jeu initial 447,9 ko hors boot. Le calcul du candidat enrichi est limité à la demande d’aperçu. Aucun changement de format ni de moteur joueur.

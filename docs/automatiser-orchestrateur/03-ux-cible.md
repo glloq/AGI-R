@@ -161,3 +161,6 @@ Annuler ferme la proposition. Confirmer applique le candidat affiché via le com
 
 ### O08b · Travailler sur les branches
 Replier masque les fils internes. Chaque branche extérieure reste sélectionnable et annulable séparément. Déplier restitue le cadrage détaillé. Sans branche extérieure, le titre et le compteur restent disponibles. Quitter le montage revient au graphe initial.
+
+### O08c · Copie sur demande
+La case applique tout le lot admissible avec les objets dans un seul commit. Les identifiants sont réaffectés par retargetReaction. Les déclencheurs, conditions et étapes imbriquées doivent rester locaux. Les actions autorisées sont set, set-number, wait, repeat et if. Les verrous sont exclus. Les autres ressources restent partagées.

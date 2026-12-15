@@ -124,3 +124,6 @@ Réutilisation de duplicateMontage, copyEntities et editor.commit. La copie nati
 
 ### 15 décembre 2026 · Repli O08b
 La projection conserve les objets de bord avec leurs entrées natives et regroupe les lignes dans GraphView. Le dessin et les clics utilisent les mêmes positions. La première capture a motivé la suppression du sélecteur d’énigme inactif pendant l’isolation et la simplification des compteurs.
+
+### 15 décembre 2026 · Réactions locales O08c
+La copie directe reste inchangée. À la demande, le dialogue prépare une variante du candidat avec les réactions locales, sans écriture avant confirmation. Réutilisation de reactionEntities, reactionConditions, walkSteps et retargetReaction. Le remappage de mémoires, messages et clips reste ouvert.

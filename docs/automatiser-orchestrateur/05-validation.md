@@ -193,3 +193,7 @@ Sur lampe, Playwright vérifie les noms de copie et le fil interne annoncé, ann
 
 ### O08b · S47, bloc multiport
 Vitest vérifie deux entrées, deux sorties, types numérique et booléen, conservation des identités de fils, détail inchangé et absence de ports inventés sur un montage fermé. Playwright coupe par clic une des deux branches, annule et retrouve trois fils après dépliage. [Compte rendu](../status/2026-12-15-o08b-repli.md).
+
+### O08c · Réactions locales et indépendance des copies
+
+Vitest montage-reactions vérifie la répétition imbriquée, les cibles externes, les verrous, le plafond et la présence de nouveaux identifiants. Deux exécutions de World avec interaction sur l’interrupteur source puis sur sa copie donnent respectivement les valeurs [vrai, faux] et [faux, vrai] sur les deux lampes après 35 ticks. Playwright sur lampe adaptée vérifie l’option initialement décochée, la confirmation, les deux réactions dans Mixte puis le retour en une annulation à une réaction et au nombre initial de nœuds. [Compte rendu](../status/2026-12-15-o08c-reactions.md).
