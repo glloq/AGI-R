@@ -107,3 +107,6 @@ Conserver critères UX-01–26 et exercices A1–A10. Les décisions D01–D08 s
 | Lot | Révision | Changement UX | Mesure / preuve |
 |---|---|---|---|
 | Passation | 0.10 | Priorités, replis et critères de reprise | études existantes, validation humaine en attente |
+
+### O03-0 · Parcours mesuré
+Ouvrir directement Automatiser sur salles/reactions, passer à Câblage avancé, chercher « alarme » et retrouver le message. Une action par transition après chargement. Le temps Playwright inclut ses attentes.

@@ -129,3 +129,6 @@ Aucun S01–S55 déclaré PASS moteur. Revue auteur A1–A10 en attente, qualifi
 
 ## Passation — règles de preuve
 La matrice S01–S55 conserve ses assertions et ses statuts historiques. [07-passation-codex.md](07-passation-codex.md) donne un ordre d'affectation indicatif par lot ; vérifier chaque assertion exacte avant PASS. Baseline, typecheck/lint/unitaires, E2E ciblés/voisins puis suites complètes aux grandes étapes selon AGENTS.md, build et budget. Séparer preuves maquette/CI/Lab/auteur/matériel. Aucun test ni benchmark nouveau exécuté durant la passation. G0 global partiel, G1/G2 ouverts. Ne pas déclarer la qualification locale d'un lot UI comme validation globale.
+
+### O03-0 · Référence 7c79fa66
+Test mesure-o03.spec.ts, Chromium système et SwiftShader, une passe en concurrence avec la suite ciblée. Ouverture avec chargement 15 302 ms, clic câblage 83 ms, recherche 174 ms. Captures JPEG dans les sorties Playwright. Largeurs document 1366/1440/1920/1024, panneaux 740×457, 814×555, 1294×674, 724×289. Ce ne sont ni des seuils ni une qualification matérielle.

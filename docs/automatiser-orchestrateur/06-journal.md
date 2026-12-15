@@ -70,3 +70,6 @@ Départ 315cbddcc6d91c261ead8418d3cac8af6cd061f8. Ajout O02d-consolidation-nativ
 
 ## Passation Codex — 2026-12-15
 Départ fc098908e73da99bf0436fd731f542217e043b45. Demande auteur : préparer le lancement complet sur Codex en réutilisant l'étude pour choisir la meilleure solution. Ajout [07-passation-codex.md](07-passation-codex.md) et [PROMPT-CODEX.md](PROMPT-CODEX.md), UI/UX 0.10. Choix recommandés D01–D08, plan O03-0/O03a–c/O04–O14, contraintes AGENTS.md relues (Node 24, 20/30 FPS, 500 ko dur/~450 cible, tests et docs/status), gates par tranche proposés dans prompt à lancer. Aucun D01–D08 déclaré accepté individuellement, aucun test nouveau, aucun code modifié. Reprise Codex sur branche au dernier HEAD : prévol, première tranche native utilisable, preuve et commit. G0/G1/G2 globaux ouverts ; validation auteur/matériel non obtenue. Pas de merge main.
+
+### 2026-12-15 · O03-0
+HEAD propre 7c79fa66, 16 commits devant main, aucun derrière. Node 24.22.3, npm 11.19.1, npm ci. G0/G1 locaux pour la coque uniquement : audit O00 A confirmé dans index.ts, GraphView et panel-columns. Préserver la sélection, la lease du plan et les préférences des splitters. G2 humain et inventaire global ouverts. Build Playwright avec tsc, budget jeu 447,8 ko gzip, boot 25,7. Contrôles longs en cours, premier délai dépassé sur automation-editor, voir bilan de reprise.

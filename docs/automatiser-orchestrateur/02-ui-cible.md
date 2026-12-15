@@ -96,3 +96,6 @@ D01–D08 recommandées comme référence de réalisation dans [07-passation-cod
 | Lot | Révision | Changement UI | Preuve |
 |---|---|---|---|
 | Passation | 0.10 | Décisions recommandées et ordre d'intégration | synthèse des preuves O00–O02d, non test humain |
+
+### O03-0 · Lab de référence
+Dans salles/reactions, panneau central de 740 × 457 à 1366 × 768 et 814 × 555 à 1440 × 900. Comparer Focus à cette géométrie réelle. Conserver les deux modes et les splitters natifs.
