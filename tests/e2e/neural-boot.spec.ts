@@ -60,33 +60,26 @@ test('la salle ne joue pas avant le transfert : le robot attend sous le mini-mon
   await enterThroughBoot(page);
 });
 
-test('une partie sauvegardée : l’accueil passe par-dessus le mini-monde, qui attend le choix', async ({ page }) => {
+test('une partie sauvegardée : reprise automatique derrière le mini-monde, sans accueil', async ({ page }) => {
   // A room whose start writes a checkpoint at once (N1's empty room has nothing to save yet).
   await serveCampaignFixture(page);
   await page.goto('./');
   await enterThroughBoot(page);
   await expect(page.locator('[data-checkpoint]')).toHaveText('Progression sauvegardée.');
   await page.reload();
-  const home = page.locator('#neural-boot [data-game-home]');
-  await expect(home).toBeVisible({ timeout: 30_000 });
-  // The ball and the camera wait: the boot's controls are greyed while the choice is open.
-  await expect.poll(async () => (await bootState(page))?.locked).toBe(true);
-  expect(await page.evaluate(() => document.documentElement.dataset.neuralReadyAt)).toBeUndefined();
-  await home.getByRole('button', { name: 'Continuer' }).click();
-  await expect(page.locator('[data-game-home]')).toBeHidden();
-  // The screen went back to the game's stage, the ball flies again.
-  await expect(page.locator('.stage [data-game-home]')).toHaveCount(1);
+  await expect(page.locator('[data-checkpoint]')).toHaveText('Progression restaurée.', { timeout: 30_000 });
+  await expect(page.locator('.stage [data-game-home]')).toBeHidden();
+  await expect(page.locator('#neural-boot [data-game-home]')).toHaveCount(0);
   await expect.poll(async () => (await bootState(page))?.locked).toBe(false);
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-held', 'true', { timeout: 60_000 });
   await enterThroughBoot(page);
   await expect(page.locator('[data-checkpoint]')).toHaveText('Progression restaurée.');
 });
 
-test('?boot=classique garde l’ancien écran de démarrage et son accueil', async ({ page }) => {
+test('?boot=classique démarre aussi automatiquement sans accueil', async ({ page }) => {
   await page.goto('./?boot=classique');
   await expect(page.locator('#neural-boot')).toHaveCount(0);
-  const home = page.locator('[data-game-home]');
-  await expect(home).toBeVisible({ timeout: 30_000 });
-  await home.getByRole('button', { name: 'Nouvelle partie' }).click();
+  await expect(page.locator('[data-game-home]')).toBeHidden({ timeout: 30_000 });
   await untilPlayable(page);
   await expect(page.locator('canvas[data-robot-model]')).not.toHaveAttribute('data-held', 'true');
   await expect(page.locator('#boot')).toBeHidden();

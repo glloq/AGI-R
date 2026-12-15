@@ -36,6 +36,8 @@ export interface CampaignSource {
 /** The game's own screens (home and pause, lot G7): the game turns them on, the Lab's Player does not. */
 export interface PlayerOptions {
   readonly menus?: boolean;
+  /** Open the home screen only on an explicit request from the pause menu. */
+  readonly startMenu?: boolean;
   /** The Neural Boot the game starts behind (lot NB); the Lab's Player has none. */
   readonly boot?: PlayerBoot;
 }
@@ -118,9 +120,13 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
   host.querySelector<HTMLButtonElement>('[data-open-notebook]')!.onclick = () => session?.toggleNotebook();
   if (options.menus) {
     // Pause menu (lot G7): the session waits while it is open; « Retour à l'accueil » saves, then
-    // opens the page again on its home screen.
+    // opens the page again on its home screen, explicitly (ordinary reloads auto-resume).
     const openMenu = wirePauseMenu(host, paused => session?.setPaused(paused), () => {
-      void save(true).catch(() => undefined).finally(() => location.reload());
+      void save(true).catch(() => undefined).finally(() => {
+        const url = new URL(location.href);
+        url.searchParams.set('accueil', '1');
+        location.assign(url.href);
+      });
     });
     host.querySelector<HTMLButtonElement>('[data-open-menu]')!.onclick = openMenu;
   }
@@ -226,20 +232,24 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
       database = opened;
       const saved = await readCheckpoint(opened);
       if (lifecycle.signal.aborted) return;
-      // The game asks first (home screen): continue the saved visit, or start a new one over it.
-      // What the save would give is known first (DP9): « Continuer » only for one that resumes.
-      const found = saved === undefined ? undefined : await journey.resume(saved, false);
-      if (lifecycle.signal.aborted) return;
-      const resumes = found?.state === 'restored' || found?.state === 'migrated';
-      // Behind the Neural Boot, a first visit starts at once: the home screen only offers a choice
-      // when a save exists, over the mini-world (lot NB).
-      const choice = !options.menus ? 'continue' : options.boot && found === undefined ? 'new'
-        : await choosing(chooseStart(host, campaignTitle, found === undefined ? 'none' : resumes ? 'resumes' : 'other', lifecycle.signal));
+      // Ordinary launches resume once, without a home screen or a second validation.
+      // Only an explicit return to the home screen may replace a saved visit on confirmation.
+      let choice: 'continue' | 'new' = options.menus && saved === undefined ? 'new' : 'continue';
+      if (options.menus && options.startMenu) {
+        const found = saved === undefined ? undefined : await journey.resume(saved, false);
+        if (lifecycle.signal.aborted) return;
+        const resumes = found?.state === 'restored' || found?.state === 'migrated';
+        choice = await choosing(chooseStart(host, campaignTitle, found === undefined ? 'none' : resumes ? 'resumes' : 'other', lifecycle.signal));
+      }
       if (lifecycle.signal.aborted) return;
       if (choice === 'new') notice.textContent = 'Nouvelle partie.';
       else if (saved === undefined) notice.textContent = 'Nouvelle visite.';
-      else notice.textContent = resumeNotice(await journey.resume(saved), id => journey.roomTitle(id));
-      // A new game over a save writes its first checkpoint at once (the old one is replaced).
+      else {
+        const result = await journey.resume(saved);
+        if (lifecycle.signal.aborted) return;
+        notice.textContent = resumeNotice(result, id => journey.roomTitle(id));
+      }
+      // Only an explicitly confirmed new game immediately replaces an existing save.
       queued = choice === 'new' && saved !== undefined ? '' : progressSignature(journey.checkpoint());
       // The photos of the floppies come back (a picture missing from the store is forgotten).
       for (const saved of [...journey.photos.values()]) {
@@ -264,8 +274,8 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
       if (lifecycle.signal.aborted) return;
     } catch {
       notice.textContent = 'Sauvegarde locale indisponible.';
-      // Without a save the home screen still opens the game (nothing to continue).
-      if (options.menus && !database && !options.boot) await chooseStart(host, campaignTitle, 'none', lifecycle.signal);
+      // Storage failure must never block automatic startup. An explicitly requested home still works.
+      if (options.menus && options.startMenu && !database) await choosing(chooseStart(host, campaignTitle, 'none', lifecycle.signal));
     }
     if (lifecycle.signal.aborted) return;
     options.boot?.step('Décor et modèles du niveau');

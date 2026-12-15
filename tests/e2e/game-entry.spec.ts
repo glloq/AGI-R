@@ -63,11 +63,12 @@ test('le jeu : la pause arrête la partie, l’accueil propose de continuer puis
   await page.getByRole('dialog', { name: 'Aide' }).getByRole('button', { name: 'Fermer' }).click();
   await menu.getByRole('button', { name: 'Reprendre' }).click();
   await expect(menu).toBeHidden();
-  // Back to the home screen: the visit was saved, « Continuer » is offered and resumes it.
+  // An explicit return to the home screen still offers « Continuer » and a confirmed restart.
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await menu.getByRole('button', { name: 'Retour à l’accueil' }).click();
   const home = page.locator('[data-game-home]');
   await expect(home.getByRole('button', { name: 'Continuer' })).toBeVisible();
+  await expect(page).not.toHaveURL(/accueil=1/);
   await expect(home.locator('[data-home-note]')).toHaveText('Une partie est sauvegardée dans ce navigateur.');
   // « Nouvelle partie » over a save asks to confirm first.
   const fresh = home.locator('[data-home-new]');
@@ -82,7 +83,7 @@ test('le jeu : la pause arrête la partie, l’accueil propose de continuer puis
   await expect(page.locator('[data-checkpoint]')).toHaveText('Progression restaurée.');
 });
 
-test('une sauvegarde d’un autre jeu n’est pas proposée : l’accueil le dit, la nouvelle partie la remplace (DP9)', async ({ page }) => {
+test('une sauvegarde incompatible ne bloque pas le démarrage ; remplacement explicite depuis l’accueil (DP9)', async ({ page }) => {
   await page.goto('./');
   // The database exists once the player has read it (no save: no home screen behind the boot).
   await expect(page.locator('[data-checkpoint]')).not.toHaveText('Lecture de la sauvegarde…');
@@ -98,6 +99,11 @@ test('une sauvegarde d’un autre jeu n’est pas proposée : l’accueil le dit
     request.onerror = () => reject(request.error);
   }));
   await page.reload();
+  await expect(page.locator('[data-checkpoint]')).toHaveText(/Sauvegarde .*nouvelle visite/);
+  await expect(page.locator('[data-game-home]')).toBeHidden();
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-held', 'true', { timeout: 60_000 });
+  // Request the home explicitly before the held room starts and writes new progress.
+  await page.goto('./?accueil=1');
   const home = page.locator('[data-game-home]');
   await expect(home).toBeVisible();
   await expect(home.getByRole('button', { name: 'Continuer' })).toBeHidden();

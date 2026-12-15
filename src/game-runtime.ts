@@ -102,11 +102,20 @@ export async function startGame(input: { base: URL; manifest?: Promise<FetchedFi
       shown.step(kind === 'over' ? 'Restauration de la salle' : 'Ouverture de la salle', 0.7);
       return { handOver: entered, fail: () => shown.fail() };
     };
+    // Only the explicit Pause → Home action requests the start menu. Consume that request once,
+    // so refreshing a page always resumes its checkpoint without reopening the menu.
+    const url = new URL(location.href);
+    const startMenu = url.searchParams.get('accueil') === '1';
+    if (startMenu) {
+      url.searchParams.delete('accueil');
+      history.replaceState(history.state, '', url.href);
+    }
     mountPlayer(app, { rooms, manifest: manifest.campaign }, {}, {
       menus: true,
+      startMenu,
       ...(first ? { boot: { step: (line: string) => first.step(line, progressOf(line)), choosing: (home: HTMLElement | undefined) => first.over(home), handOver, next } } : {}),
     });
-    // Without the Neural Boot, the home screen waits for the player: the boot screen gives way to it.
+    // Without the Neural Boot, the classic card gives way to the player (or explicit home).
     if (!boot) showBoot({ state: 'ready' });
   } catch (error) {
     showBoot({ state: 'error', text: error instanceof Error ? error.message : String(error) });
