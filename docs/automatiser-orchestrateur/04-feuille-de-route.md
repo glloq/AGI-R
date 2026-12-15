@@ -1,4 +1,6 @@
 # 04 — Feuille de route et portes de validation
+
+> 15 décembre 2026 — [État des tranches intégrées et points ouverts](../status/2026-12-15-o03-o14.md). Les jalons historiques ci-dessous décrivent la cible. La qualification globale reste ouverte.
 Révision 0.1. Tous les lots sont PROPOSÉS, sauf le cadrage documentaire initial terminé. Les changements de code sont conditionnés par les gates. Un lot peut être découpé en étude / prototype / intégration / vérification. Pas de fusion automatique.
 
 | Lot | Objet | Dépendances | Livrable et gate de sortie |

@@ -181,3 +181,6 @@ Playwright Bilan réussi sur réactions avec lecture de quatre objectifs et de Z
 | 1024×600 | 724×229 | 990×229 | |
 
 Chargement, navigation et recherche en ms sur la scène de mesure initiale, de 15302 / 83 / 174 à 12771 / 336 / 61. Navigation plus lente sur ce relevé isolé, à reproduire sous charge contrôlée. Aucune conclusion sur les FPS.
+
+### O14 · Complexe
+Scénario Complexe du fichier automatiser-qualification réussi en 17,8 s sur Chromium logiciel. La première pièce (Accueil) donne 13 lignes sur 45, toutes issues du niveau. Après retrait du filtre les 45 identifiants reviennent dans le même ordre. [Capture](preuves/complexe.jpg) et [bilan des tests](../status/2026-12-15-o03-o14.md).

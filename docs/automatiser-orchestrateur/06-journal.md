@@ -112,3 +112,6 @@ Lecture à la demande de World.objectiveProgress, signalValue, forcedSignals, Ro
 
 ### O13 · 2026-12-15
 Construction différée du contenu Mixte, libération en sortie. Correction du compteur après inspection des captures. Les accès sont résolus depuis la révision courante et bornés à la session du document. Voir les preuves O13 dans 05.
+
+### O14 · 2026-12-15 · Revue intermédiaire
+Parcours Complexe sans modification du niveau, guide auteur, ADR 0161 et [bilan de branche](../status/2026-12-15-o03-o14.md). Reprendre en priorité la projection O08 dans GraphView. Aucune validation auteur déduite des essais logiciels.

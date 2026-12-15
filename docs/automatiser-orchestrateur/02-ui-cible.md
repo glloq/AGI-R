@@ -138,3 +138,6 @@ Le bouton Bilan du test affiche objectifs, signaux, commandes de la sélection, 
 
 ### O13 · Espace disponible
 Le compteur de Mixte reste dans le flux des filtres, sans recouvrir la recherche. Focus élargit la surface centrale. Le repli conserve la vue active.
+
+### O14 · Lecture sur Complexe
+[Mixte à 1366×768, pièce Accueil](preuves/complexe.jpg). Examiner la lisibilité des cartes, le compteur et la place du plan avec un auteur.

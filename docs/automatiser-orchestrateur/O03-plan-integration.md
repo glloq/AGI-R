@@ -1,4 +1,6 @@
 # O03 — Plan d'intégration incrémental dans le Lab
+
+> 15 décembre 2026 — [État des tranches intégrées et points ouverts](../status/2026-12-15-o03-o14.md). Les jalons historiques ci-dessous décrivent la cible. La qualification globale reste ouverte.
 Révision 0.1. Préparé en O02d, non commencé. Cible UI/UX 0.9. Référence 315cbddcc6d91c261ead8418d3cac8af6cd061f8. Ne pas importer les fichiers HTML comme runtime. Ne pas modifier main. Les chemins nouveaux ci-dessous sont **proposés**, les fichiers existants ont été vérifiés.
 
 ## Prévol O03-0 (aucun code fonctionnel)

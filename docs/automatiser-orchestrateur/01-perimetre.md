@@ -1,4 +1,6 @@
 # 01 — Périmètre et contrat de l'orchestrateur
+
+> 15 décembre 2026 — [État des tranches intégrées et points ouverts](../status/2026-12-15-o03-o14.md). Les jalons historiques ci-dessous décrivent la cible. La qualification globale reste ouverte.
 Révision 0.1 — cible proposée, à confronter au code en O00.
 
 ## Principes sémantiques

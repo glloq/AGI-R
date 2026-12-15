@@ -149,3 +149,6 @@ Marquer une pause pour inspecter un instant stable. Les objectifs distinguent va
 
 ### O13 · Session du document
 Les six accès récents suivent le renommage et son annulation. Réimporter même un niveau de même identifiant réinitialise recherche et accès. Les feuilles restent dans le JSON auteur.
+
+### O14 · Parcours de revue
+Dans Complexe, restreindre à Accueil puis revenir au niveau. Vérifier ensuite avec un auteur le passage du signal à la fiche et le retour au contexte de départ. [Guide](../42-guide-automatiser.md).

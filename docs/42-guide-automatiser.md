@@ -4,6 +4,14 @@ Date : 2026-12-04. Pour qui : la personne qui construit une salle dans le Studio
 
 L'atelier montre **ce qui déclenche quoi** dans la salle, en un seul dessin, et permet de le changer. Il n'ajoute rien à la salle que vous ne pouviez déjà écrire dans l'inspecteur : ce sont les mêmes liaisons, vues d'ensemble.
 
+## Retrouver un mécanisme dans Mixte
+
+1. Dans Complexe, ouvrez **Automatiser → Mixte**, puis choisissez **Accueil** dans « Pièce du plan ». La liste se réduit aux lignes qui citent des objets de cette pièce. Un message peut encore être reçu ailleurs. Effacez le filtre de pièce pour suivre ce signal à travers le niveau.
+2. Choisissez **Réactions** pour chercher un événement ou **Circuits** pour un lien continu. Cliquez sur une ligne pour ouvrir son éditeur. Utilisez **Focus** pour gagner de la largeur puis cliquez de nouveau pour retrouver les colonnes.
+3. Avec **+ Feuille**, nommez un ensemble et cochez des réactions ou des liens à retrouver ensemble. **Fermer** revient au niveau. **Modifier** permet de revoir le classement. Supprimer la feuille conserve les mécanismes. Le fichier auteur sauvegarde les feuilles. Le jeu exporté les omet.
+
+Pendant un test, ouvrez **Bilan** puis actualisez pour lire le nouvel état du monde. Cette lecture reste ponctuelle. Elle ne permet pas de reconstituer les événements entre deux lectures.
+
 ## Logique du niveau : tout ce qui programme le niveau, en une liste
 
 Dans « Automatiser », la colonne de gauche s'ouvre sur l'onglet **Logique** ([docs/62](62-mecanismes-faciles-a-programmer.md), lot PM-1) ; l'arborescence reste à un clic, et l'atelier retient l'onglet choisi. La liste réunit ce que les ateliers ont écrit : **réactions**, **liens d'état** (le câblage), **animations** (ce qu'elles bougent, ce qui les lance), **terminal** (ce qu'il écrit et envoie), **mémoires** (écrites par, lues par), **messages** (envoyés par, reçus par) et **objectifs**. Un clic ouvre la ligne là où elle se modifie : la fiche dans « Réactions », la règle dans « Câblage avancé », l'animation dans « Animer », la page « Terminaux », les objectifs des réglages du niveau.
