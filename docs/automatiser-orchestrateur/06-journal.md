@@ -88,3 +88,6 @@ Room.logicSheets optionnel sans nouvelle version selon AGENTS. Limites initiales
 
 ### O04 · Descripteurs de sélection
 Réutilisation de ports, isOptionalInput, mechanismNames, mechanismSummary, inputName et inputRange. signalKind ne prouve pas une sortie. Les traits et champs restent gérés par leurs propriétaires natifs. Catalogue global et diagnostic en jeu ouverts.
+
+### O05 · Fil direct
+Réutilisation de refusal et de wire vers writeRule et editor.commit. Recontrôle de la révision avant confirmation. Aucune conversion automatique dans le choix d’une sortie. La barre en phrase, les combinaisons ET/OU et la palette restent en place.

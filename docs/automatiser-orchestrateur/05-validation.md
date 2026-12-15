@@ -147,3 +147,6 @@ Vitest logic-sheets et level-logic, 6 réussites. Rejet des doublons, clés supp
 
 ### O04 · S16–19 et S37 partiels
 Vitest automation-ports réussi pour porte, voyant, capsule, convoyeur, comparateur et huit entrées d’animation. Playwright connexions de la sélection réussi sur lampe. Coûts dans docs/couts/lab.md. Aucune conclusion sur refus ou commande en attente dans World.
+
+### O05 · S38/S55 partiels
+Playwright fil posé réussi. Porte libre reliée à Interrupteur libre, remplacement par Interrupteur jaune annulé par Échap puis confirmé. Une annulation restaure le premier fil, la suivante revient à Aucun fil. Reste à qualifier le dialogue directement à la souris et avec L dans le Canvas et les écritures composées.

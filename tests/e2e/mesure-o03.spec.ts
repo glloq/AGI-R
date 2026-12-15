@@ -164,3 +164,34 @@ test('les connexions de la sélection distinguent la source de sa lampe', async 
   await expect(panel).toContainText('Sortie oui/non · 1 fil');
   await expect(panel.locator('[data-port-input]')).toHaveCount(0);
 });
+
+test('un fil posé puis remplacé depuis la sélection : Échap conserve la source et Annuler la rétablit', async ({ page }) => {
+  test.setTimeout(120000);
+  await openTestRoom(page, fixtureRoom('salles/reactions'), { atelier: 'automatiser', start: 'sandbox' });
+  await selectEntity(page, 'free-door');
+  await page.locator('[data-left-tab="logic"]').click();
+  const panel = page.locator('.logic-ports');
+  const port = panel.locator('[data-port-input="in"]');
+  const source = panel.getByRole('combobox', { name: 'Source du fil' });
+  await panel.locator('summary').click();
+  await expect(port).toContainText('Aucun fil');
+  await source.selectOption('free-switch');
+  await panel.getByRole('button', { name: 'Relier' }).click();
+  await expect(port).toContainText('Interrupteur libre');
+  await panel.locator('summary').click();
+  await source.selectOption('count-switch');
+  const replace = panel.getByRole('button', { name: 'Remplacer…' });
+  await replace.click();
+  const dialog = page.getByRole('dialog', { name: 'Remplacer un fil' });
+  await expect(dialog).toContainText('Interrupteur jaune');
+  await expect(dialog).toContainText('Interrupteur libre');
+  await dialog.getByRole('button', { name: 'Annuler' }).press('Escape');
+  await expect(port).toContainText('Interrupteur libre');
+  await replace.click();
+  await dialog.getByRole('button', { name: 'Remplacer' }).click();
+  await expect(port).toContainText('Interrupteur jaune');
+  await page.locator('[data-edit-undo]').click();
+  await expect(port).toContainText('Interrupteur libre');
+  await page.locator('[data-edit-undo]').click();
+  await expect(port).toContainText('Aucun fil');
+});

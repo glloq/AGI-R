@@ -33,3 +33,5 @@ O03b : 285298 octets JS et 43016 CSS bruts, jeu 447,8 ko gzip hors boot. Index u
 O03c : 288318 octets JS et 43342 CSS bruts, jeu 448,0 ko gzip hors boot. Le schéma commun inclut la validation optionnelle. Les feuilles sont retirées avant compilation joueur.
 
 O04 : JS 289622 octets et CSS 43520 bruts, jeu 448,0 ko gzip hors boot. Micro-mesure ponctuelle Vitest sous charge, médiane sur 21 lectures incluant portDescription pour chaque mécanisme puis levelLogic. Un interrupteur commandant des voyants, documents validés par roomSchema. 50 objets/49 fils 1,63 ms, 250/150 4,94 ms, 500/150 5,51 ms. Hors DOM et rendu, aucune extrapolation matérielle.
+
+O05 : JS 291186 octets et CSS 43674 bruts, jeu 448,0 ko gzip hors boot. Un sélecteur par objet déplié, validation de boucle à la sélection.

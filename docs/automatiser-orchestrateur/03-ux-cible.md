@@ -125,3 +125,6 @@ Nommer, cocher et enregistrer. Échap abandonne. Une même réaction peut figure
 
 ### O04 · Lire une commande
 Sélectionner Lampe centrale puis Interrupteur de la lampe dans la scène lampe. La première reçoit la commande et ne propose aucune sortie. Le second indique sa destination. Vérifier en test l’état effectivement atteint.
+
+### O05 · Remplacer un fil
+Une source déjà reliée est exclue de la liste de remplacement. Une boucle refusée affiche son motif et bloque Relier. Échap abandonne. Le geste direct du graphe et le sélecteur empruntent la même route. Le mode de combinaison de la phrase garde son comportement natif.

@@ -630,3 +630,6 @@
 .logic-ports summary { cursor: pointer; color: #a7dafa; }
 .logic-ports p { padding: 4px 0; margin: 0; }
 .logic-ports small { color: var(--muted); }
+.port-picker { display: grid; gap: 5px; margin: 6px 0; grid-template-columns: minmax(0, 1fr); }
+.port-picker select { min-width: 0; }
+.port-picker output:empty { display: none; }

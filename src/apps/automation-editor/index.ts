@@ -25,6 +25,7 @@ import { mountReactionsPanel } from './reactions-panel';
 import { mountViewMenu } from './view-menu';
 import { presentationIndex } from './presentation-index';
 import { mountMixed } from './mixed-view';
+import { confirmWire } from './confirm-wire';
 import { mountLogicIndex } from './logic-index';
 import type { LogicOpen } from '../../content/level-logic';
 import { markAt, planMarks, planWires, reactionWires, type PlanMark, type PlanMarkRole } from '../../content/plan-wiring';
@@ -300,7 +301,17 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     // The folded inputs count too: a wire dropped on a gate opens its next one.
     const type = [...target?.inputs ?? [], ...target?.spare ?? []].find(item => item.name === input)?.type;
     if (!source || !type) return report(type ? 'Cet objet n’émet pas de signal.' : 'Cet objet n’a pas cette entrée.');
-    write({ conditions: [{ source }], steps: [{ action: { key: `${to}/${input}`, label: '', group: 'object', type, entity: to, input } }] });
+    const current = room();
+    if (!current || !editor.editing) return;
+    const why = refusal(current, from, to, input);
+    if (why) return report(why);
+    const apply = () => {
+      if (!on || !editor.editing || room() !== current) return report('La salle a changé. Recommencez le câblage.');
+      write({ conditions: [{ source }], steps: [{ action: { key: `${to}/${input}`, label: '', group: 'object', type, entity: to, input } }] });
+    };
+    const before = current.links.find(link => link.to === to && link.input === input);
+    if (before && before.from !== from) confirmWire(host, label(before.from), label(from), label(to), input, apply);
+    else apply();
   }
   /** « Couper le fil » cuts the wire picked; with a logic block picked instead, it removes the block. */
   const cutLabel = cutButton.querySelector('span')!;
@@ -814,7 +825,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   const showView = (wanted: View) => { if (currentView() !== wanted) dock.querySelector<HTMLButtonElement>(`[data-auto-view="${wanted}"]`)!.click(); };
   const index = presentationIndex();
   const logicIndex = mountLogicIndex(host.querySelector<HTMLElement>('[data-logic-index]')!, {
-    index, room,
+    index, room, wire,
     selected: () => editor.selection?.id,
     create: mode => { showView('reactions'); reactionsPanel.create(mode); },
     open(target: LogicOpen) {

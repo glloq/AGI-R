@@ -114,3 +114,6 @@ Dans Mixte, Niveau entier conserve toutes les lignes. + Feuille crée une vue no
 
 ### O04 · Connexions objet
 Dans Logique, sélectionner un mécanisme puis développer Connexions. Chaque entrée indique son type, sa plage numérique native et le fil qui la pilote. La sortie indique les destinataires. Les paramètres restent dans l’inspecteur du Lab.
+
+### O05 · Choix de source
+Dans Connexions, sélectionner l’entrée native puis une sortie du même type. La liste est construite au dépliage. Le dialogue de remplacement affiche cible, entrée, ancienne et nouvelle sources. Annuler reçoit le focus initial.

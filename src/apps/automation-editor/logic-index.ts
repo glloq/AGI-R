@@ -8,6 +8,7 @@ import { button, el, glyph } from './reaction-dom';
 export interface LogicIndexHost {
   room(): Room | undefined;
   index(room: Room): LevelLogic;
+  wire(from: string, to: string, input: string): void;
   selected(): string | undefined;
   open(target: LogicOpen): void;
   /** A new reaction from the object selected: started by it, or commanding it. */
@@ -105,7 +106,7 @@ export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal:
     summary.hidden = false;
     summary.append(el('p', { class: 'logic-summary-title', text: `« ${name(selected)} »` }));
     const entity = room?.entities.find(item => item.id === selected);
-    if (room && entity) summary.append(objectPorts(room, entity));
+    if (room && entity) summary.append(objectPorts(room, entity, host.wire));
     if (!mine.commanded.length && !mine.starts.length && !mine.read.length) {
       summary.append(el('p', { class: 'logic-help', text: 'Rien ne programme encore cet objet.' }));
     }
