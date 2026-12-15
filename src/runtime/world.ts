@@ -158,6 +158,8 @@ const FREE_ACTIONS: ReadonlySet<WorldAction['type']> = new Set(['head', 'lamp', 
 
 /** Free way between two shocks of the robot against an obstacle (m, docs/36 § 6.3). */
 const BUMP_TRAVEL = 0.25;
+/** Coming down faster than this (m/s, a drop of about 30 cm) is a hard landing that knocks. */
+const LANDING_SPEED = 2.5;
 /** How far ahead a shock looks for what it met (m, A9): past the step short of it collisions stop at. */
 const BUMP_PROBE = 0.08;
 /** Knocks of blocks kept for the page at most (A9): more in one frame would not be heard apart. */
@@ -414,6 +416,14 @@ export class World {
   readonly blockKnocks: { readonly block: Entity; readonly speed: number; readonly landed: boolean }[] = [];
   /** What the last shock met (A9: its knock sounds like its material), undefined for none found. */
   bumpedEntity: Entity | undefined;
+  /**
+   * Hard landings of R-01 since the world was made (gag knocks): coming down faster than
+   * LANDING_SPEED. Presentation only, like `bumps`.
+   */
+  landings = 0;
+  /** Speed (m/s) of the last hard landing, and what it landed on. */
+  landingSpeed = 0;
+  landedEntity: Entity | undefined;
   /** Share of its way the last tick of travel covered (0 when standing). */
   private stride = 0;
   /** Way covered since the last shock (m). */
@@ -2523,6 +2533,7 @@ export class World {
   /** Vertical motion after a horizontal move: climb a step or slope, stick to it, or fall. */
   private settle(seconds: number) {
     const floor = this.player[1];
+    const falling = this.fall;
     this.groundQueries++;
     const ground = groundContact(this.layers.ground, this.locate, this.player[0], this.player[2], robotDimensions.radius, floor, this.contact, this.barred, this.body.mode === 'humanoid').height;
     let next: number;
@@ -2546,6 +2557,11 @@ export class World {
       this.moving = true;
     }
     this.grounded();
+    if (falling < -LANDING_SPEED && this.fall === 0) {
+      this.landings++;
+      this.landingSpeed = -falling;
+      this.landedEntity = this.contact.entity;
+    }
   }
 
   /** What the robot stands on, looked up afresh (a new world, a restored one, a robot put elsewhere). */

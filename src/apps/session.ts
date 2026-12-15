@@ -62,7 +62,7 @@ import { LoopHearing } from '../audio/loop-hearing';
 import { audioProfileOf } from '../content/audio-profiles';
 import { designProfileOf } from '../content/resources/profile';
 import { rollOf } from '../audio/rolling';
-import { KNOCK_FULL_SPEED, KNOCK_QUIET, KNOCK_REACH, knockSettings } from '../audio/impacts';
+import { KNOCK_FULL_SPEED, KNOCK_QUIET, KNOCK_REACH, LANDING_FULL_SPEED, bumpSettings, gagSettings, knockSettings } from '../audio/impacts';
 import { entityFamily, familySound } from '../content/material-sounds';
 import { prepareEyesBoot } from './robot-eyes-boot';
 import { adaptiveResolution, comicMode, reducedAnimations, soundEnabled } from './layout';
@@ -390,6 +390,8 @@ export function startSession(
   let bumpsSeen = world.bumps;
   /** A9: shocks already knocked, the robot's place when the climb was last measured, and the climb (−1 down … 1 up). */
   let knocksSeen = world.bumps;
+  let landingsSeen = world.landings;
+  let gagTurn = 0;
   let blockKnocksHeard = 0;
   const rollFrom: [number, number, number] = [world.player[0], world.player[1], world.player[2]];
   let climb = 0;
@@ -1405,11 +1407,24 @@ export function startSession(
     expose('rollingSound', sounds.rollingSound ?? 'none');
     expose('rollClimb', climb.toFixed(2));
     // A9: a shock knocks like what it met (its family, or the level's sound for that family).
+    // Gags (2026-12-15): R-01's tin body adds a cartoon effect, a new one each shock or hard landing.
+    const shock = (entity: Entity | undefined, strength: number, label: string) => {
+      const family = entityFamily(entity);
+      const own = familySound(world.room, family, 'impact');
+      const now = performance.now();
+      const turn = gagTurn++;
+      const played = own
+        ? sounds.play(own, now, strength) && (sounds.play('thud', now, 1, gagSettings(turn, strength), false, { source: 'r01-gag' }), true)
+        : sounds.play('thud', now, 1, bumpSettings(family, turn, strength));
+      if (played) expose(label, `${label === 'knock' ? world.bumps : world.landings}:${family}${own ? `:${own}` : ''}`);
+    };
     if (world.bumps !== knocksSeen) {
       knocksSeen = world.bumps;
-      const family = entityFamily(world.bumpedEntity);
-      const own = familySound(world.room, family, 'impact');
-      if (running && (own ? sounds.play(own, performance.now(), 0.9) : sounds.play('thud', performance.now(), 1, knockSettings(family, 0.9)))) expose('knock', `${world.bumps}:${family}${own ? `:${own}` : ''}`);
+      if (running) shock(world.bumpedEntity, 1, 'knock');
+    }
+    if (world.landings !== landingsSeen) {
+      landingsSeen = world.landings;
+      if (running && !options.autopilot) shock(world.landedEntity, Math.min(1, 0.5 + world.landingSpeed / LANDING_FULL_SPEED / 2), 'landing');
     }
     // A9: crates that landed or hit a wall knock with their own material, where they are.
     if (world.blockKnocks.length) {

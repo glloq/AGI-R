@@ -28,3 +28,58 @@ export const KNOCK_QUIET = 0.15;
 export function knockSettings(family: SoundFamily, strength = 1): CueSettings {
   return { pitch: 1, gain: Math.max(0, Math.min(1, strength)), layers: KNOCKS[family], vary: { pitch: 1, gain: 1.5 } };
 }
+
+/**
+ * The gags of R-01's own shocks (greg, 2026-12-15: « limite gag »): over the knock of what it
+ * met, its tin body answers with a cartoon effect, a different one each shock so it never wears
+ * thin. A few synthesised layers each, nothing stored: same cost as a knock.
+ */
+const TIN: SynthAsset = [
+  { seconds: 0.04, cutoff: 3200, filter: 'bandpass', q: 4, gain: 0.22 },
+  { from: 760, to: 720, seconds: 0.28, wave: 'triangle', gain: 0.12 },
+];
+export const GAGS: readonly { readonly name: string; readonly layers: SynthAsset }[] = [
+  // Boing: the spring of a jack-in-the-box, wobbling to rest.
+  { name: 'boing', layers: [
+    { from: 140, to: 520, seconds: 0.08, wave: 'sine', gain: 0.32 },
+    { from: 520, to: 210, seconds: 0.2, wave: 'sine', gain: 0.26, delay: 0.07 },
+    { from: 260, to: 380, seconds: 0.1, wave: 'sine', gain: 0.16, delay: 0.26 },
+    { from: 380, to: 250, seconds: 0.14, wave: 'sine', gain: 0.1, delay: 0.35 },
+  ] },
+  // Bolts rattling loose, then one screw tinkling on the floor.
+  { name: 'boulons', layers: [
+    { seconds: 0.03, cutoff: 4600, filter: 'bandpass', q: 6, gain: 0.3, delay: 0.06 },
+    { seconds: 0.03, cutoff: 3900, filter: 'bandpass', q: 6, gain: 0.24, delay: 0.12 },
+    { seconds: 0.03, cutoff: 5200, filter: 'bandpass', q: 6, gain: 0.18, delay: 0.19 },
+    { from: 2640, to: 2600, seconds: 0.09, wave: 'triangle', gain: 0.08, delay: 0.3 },
+    { from: 2640, to: 2600, seconds: 0.07, wave: 'triangle', gain: 0.05, delay: 0.4 },
+  ] },
+  // Bonk and dizzy birds round the head.
+  { name: 'bonk', layers: [
+    { from: 560, to: 120, seconds: 0.12, wave: 'square', gain: 0.12 },
+    { from: 1900, to: 1650, seconds: 0.08, wave: 'sine', gain: 0.09, delay: 0.2 },
+    { from: 2200, to: 1950, seconds: 0.08, wave: 'sine', gain: 0.08, delay: 0.32 },
+    { from: 1750, to: 1550, seconds: 0.08, wave: 'sine', gain: 0.07, delay: 0.44 },
+  ] },
+  // Slide whistle falling: the robot sliding down after the hit.
+  { name: 'sifflet', layers: [
+    { from: 1500, to: 330, seconds: 0.38, wave: 'sine', gain: 0.16, delay: 0.05, decay: 'hold' },
+    { from: 90, to: 55, seconds: 0.12, wave: 'sine', gain: 0.3, delay: 0.42 },
+  ] },
+];
+
+/** R-01 knocking into something of `family` (or landing hard on it): the knock louder, its tin body, and gag number `turn`. */
+export function bumpSettings(family: SoundFamily, turn: number, strength = 1): CueSettings {
+  const gag = GAGS[((turn % GAGS.length) + GAGS.length) % GAGS.length]!;
+  const knock = KNOCKS[family].map(layer => ({ ...layer, gain: layer.gain * 1.5 }));
+  return { pitch: 1, gain: Math.max(0, Math.min(1, strength)), layers: [...knock, ...TIN, ...gag.layers], vary: { pitch: 2, gain: 1.5 } };
+}
+
+/** The gag alone, over a level's own impact sound. */
+export function gagSettings(turn: number, strength = 1): CueSettings {
+  const gag = GAGS[((turn % GAGS.length) + GAGS.length) % GAGS.length]!;
+  return { pitch: 1, gain: Math.max(0, Math.min(1, strength)), layers: [...TIN, ...gag.layers], vary: { pitch: 2, gain: 1.5 } };
+}
+
+/** Speed (m/s) of a landing at its loudest. */
+export const LANDING_FULL_SPEED = 5;
