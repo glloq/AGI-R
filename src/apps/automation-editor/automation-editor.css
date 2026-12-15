@@ -587,3 +587,13 @@
 .studio-shell[data-auto-plan] .stage > :not(.auto-plan):not([data-toast]) { visibility: hidden; }
 .auto-plan-legend { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 10px; padding: 3px 8px; border-radius: 6px; background: #0c151bcc; font-size: .74rem; color: #c9d4da; pointer-events: none; }
 .auto-plan-legend i { display: inline-block; width: 10px; height: 10px; margin-right: 4px; border-radius: 2px; vertical-align: -1px; }
+
+/* Focus leaves both native fold states and the splitter variables untouched. */
+.studio-shell[data-automate="test"] [data-auto-focus] { display: none; }
+.studio-shell[data-automate="edit"][data-auto-focus] .studio-body { grid-template-columns: 0 0 minmax(0, 1fr) 0 0; }
+.studio-shell[data-automate="edit"][data-auto-focus] .studio-body > :is([data-panel], [data-splitter]),
+.studio-shell[data-automate="edit"][data-auto-focus] .studio-edge { display: none; }
+.auto-head [data-auto-focus][aria-pressed="true"] { background: #24554d; border-color: #58cbb6; color: white; }
+@container (max-width: 650px) {
+  .auto-head [data-auto-plan-toggle] span { display: none; }
+}

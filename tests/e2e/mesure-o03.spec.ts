@@ -24,3 +24,34 @@ test('mesures Automatiser sur la salle réactions', async ({ page }, info) => {
   await expect(page.locator('[data-logic-line="message:alarme"]')).toBeVisible();
   console.log('Recherche (ms)', Date.now() - time);
 });
+
+test('Focus et retour préservent les colonnes et le zoom du câblage', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await openTestRoom(page, fixtureRoom('salles/lampe'), { atelier: 'automatiser', start: 'sandbox' });
+  const dock = page.locator('[data-auto-dock]');
+  const focus = dock.locator('[data-auto-focus]');
+  await expect(focus).toBeVisible();
+  const width = () => dock.evaluate(el => el.clientWidth);
+  const initial = await width();
+  await focus.press('Enter');
+  await expect(page.locator('[data-panel="left"]')).toBeHidden();
+  await expect(page.locator('[data-panel="right"]')).toBeHidden();
+  expect(await width()).toBeGreaterThan(initial);
+  await focus.press('Space');
+  expect(await width()).toBe(initial);
+  await page.locator('[data-auto-view="wiring"]').click();
+  await page.locator('[data-auto-zoom="in"]').click();
+  const percent = page.locator('[data-auto-zoom="reset"]');
+  await expect(percent).not.toHaveText('100 %');
+  const zoom = await percent.innerText();
+  await page.locator('[data-auto-view="reactions"]').click();
+  await page.locator('[data-auto-back]').click();
+  await expect(page.locator('[data-auto-graph]')).toBeVisible();
+  await expect(percent).toHaveText(zoom);
+  await expect(page.locator('[data-auto-view="wiring"]')).toBeFocused();
+  await focus.click();
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Construire' }).click();
+  await expect(dock).toBeHidden();
+  await expect(page.locator('[data-panel="left"]')).toBeVisible();
+  await expect(page.locator('[data-panel="right"]')).toBeVisible();
+});

@@ -157,6 +157,17 @@ export class GraphView {
     this.invalidate();
   }
   setLive(live: LiveValues | undefined) { this.live = live; this.invalidate(); }
+  /** Session navigation only, in drawing pixels. Never move a room entity. */
+  snapshot() {
+    return { zoom: this.zoom, fit: this.fit, x: this.scroll[0], y: this.scroll[1] };
+  }
+  restore(state: ReturnType<GraphView['snapshot']>) {
+    this.zoom = state.zoom;
+    this.fit = state.fit;
+    this.scroll = [state.x, state.y];
+    this.clamp();
+    this.invalidate();
+  }
   setFit(fit: boolean) {
     if (this.fit === fit) return;
     this.fit = fit;

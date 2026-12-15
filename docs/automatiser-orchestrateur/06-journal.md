@@ -73,3 +73,6 @@ Départ fc098908e73da99bf0436fd731f542217e043b45. Demande auteur : préparer le 
 
 ### 2026-12-15 · O03-0
 HEAD propre 7c79fa66, 16 commits devant main, aucun derrière. Node 24.22.3, npm 11.19.1, npm ci. G0/G1 locaux pour la coque uniquement : audit O00 A confirmé dans index.ts, GraphView et panel-columns. Préserver la sélection, la lease du plan et les préférences des splitters. G2 humain et inventaire global ouverts. Build Playwright avec tsc, budget jeu 447,8 ko gzip, boot 25,7. Contrôles longs en cours, premier délai dépassé sur automation-editor, voir bilan de reprise.
+
+### O03a1–a2 · Intégration
+GraphView fournit snapshot/restore et clamp. La grille temporaire laisse les préférences natives intactes. Aucune écriture de Room. Reprendre par les accès et onglets transitoires.

@@ -71,12 +71,14 @@ const loadPlanPref = () => { try { return localStorage.getItem(PLAN_KEY) === 'on
 const markup = `
   <div class="auto-grip" data-auto-resize role="separator" aria-orientation="horizontal" tabindex="0" aria-label="Hauteur du graphe (flèches haut et bas)" title="Glisser pour régler la hauteur du graphe"></div>
   <div class="auto-head">
+    <button type="button" data-auto-back aria-label="Retour à la vue précédente" title="Retour à la vue précédente" disabled>←</button>
     <span class="auto-views" role="tablist" aria-label="Vue de l’atelier">
       <button type="button" role="tab" data-auto-view="reactions" aria-selected="false" title="Réactions : « Quand… seulement si… faire… », écrites comme une liste d’actions, et les mémoires de la salle">Réactions</button>
       <button type="button" role="tab" data-auto-view="wiring" aria-selected="false" title="Câblage avancé : le circuit des signaux en graphe (fils, blocs logiques, règles en phrase)">Câblage avancé</button>
     </span>
     <span class="auto-spring"></span>
-    <button type="button" class="has-icon" data-auto-plan-toggle aria-pressed="false" title="Plan : le plan 2D du niveau à la place de la vue 3D, avec les objets reliés et leurs fils ; un clic choisit un objet. La vue 3D revient pendant le test">${icon('plan')}<span>Plan 2D</span></button>
+    <button type="button" data-auto-focus aria-pressed="false" title="Focus : masquer temporairement les deux colonnes">Focus</button>
+    <button type="button" class="has-icon" data-auto-plan-toggle aria-label="Plan 2D" aria-pressed="false" title="Plan : le plan 2D du niveau à la place de la vue 3D, avec les objets reliés et leurs fils ; un clic choisit un objet. La vue 3D revient pendant le test">${icon('plan')}<span>Plan 2D</span></button>
     <button type="button" class="has-icon" data-auto-wide aria-pressed="false" aria-label="Élargir le panneau" title="Élargir : le panneau passe aussi sous les réglages (les réglages raccourcissent). Sinon, trois colonnes : liste, travail, réglages sur toute la hauteur">${icon('panelRight')}</button>
     <button type="button" class="has-icon" data-auto-big aria-pressed="false" aria-label="Atelier en grand" title="Atelier en grand : la vue 3D devient une vignette, et le panneau garde la hauteur pendant le test">${icon('scale')}</button>
     <button type="button" class="has-icon" data-auto-collapse aria-pressed="false" aria-label="Replier le panneau" title="Replier ou déplier le panneau">${icon('down')}</button>
@@ -843,6 +845,35 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     const current = room();
     return prefs.view ?? (current?.links.length && !current.reactions?.length && !current.memories?.length ? 'wiring' : 'reactions');
   };
+  const focusButton = q<HTMLButtonElement>('[data-auto-focus]');
+  function focusColumns(enabled: boolean) {
+    shell.toggleAttribute('data-auto-focus', enabled);
+    focusButton.setAttribute('aria-pressed', String(enabled));
+  }
+  focusButton.onclick = () => {
+    focusColumns(!shell.hasAttribute('data-auto-focus'));
+    applyLayout();
+  };
+
+  const back = q<HTMLButtonElement>('[data-auto-back]');
+  const history: { mode: View; graph: ReturnType<GraphView['snapshot']> }[] = [];
+  let returning = false;
+  function resetNavigation() {
+    history.length = 0;
+    back.disabled = true;
+    focusColumns(false);
+  }
+  back.onclick = () => {
+    const previous = history.pop();
+    if (!previous) return;
+    returning = true;
+    try {
+      showView(previous.mode);
+      if (previous.mode === 'wiring') view.restore(previous.graph);
+      back.disabled = !history.length;
+      q<HTMLButtonElement>(`[data-auto-view="${previous.mode}"]`).focus();
+    } finally { returning = false; }
+  };
   function applyView() {
     const shownView = currentView();
     dock.dataset.view = shownView;
@@ -851,6 +882,11 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   for (const tab of dock.querySelectorAll<HTMLButtonElement>('[data-auto-view]')) {
     tab.onclick = () => {
       const next = tab.dataset.autoView as View;
+      if (!returning && currentView() !== next) {
+        if (history.length >= 16) history.shift();
+        history.push({ mode: currentView(), graph: view.snapshot() });
+        back.disabled = false;
+      }
       prefs.view = next;
       savePrefs();
       if (next === 'reactions') { setRead(false); stackPanel.close(); closeWhy(); closeMenu(); } else reactionsPanel.release();
@@ -1297,6 +1333,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     if (shell.dataset.automate !== mode) {
       // Back from a test: its speed and its forced signals end with it.
       if (shell.dataset.automate === 'test') tools.leave();
+      resetNavigation();
       shell.dataset.automate = mode;
       testOpen = false;
       reactionsPanel.test(!editing);
@@ -1358,6 +1395,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     }
     toggle.setAttribute('aria-pressed', 'false');
     dock.hidden = true;
+    resetNavigation();
     delete shell.dataset.automate;
     shell.removeAttribute('data-auto-large');
     shell.removeAttribute('data-auto-wide');

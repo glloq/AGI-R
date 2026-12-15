@@ -22,3 +22,6 @@
 - **Atelier Sons** (SO-M2, 2026-12-13) : compositeur de mélodie dans l'inspecteur du haut-parleur. Reconstruit comme le reste de l'inspecteur à chaque changement du niveau ; une note essayée au clavier ne crée que les oscillateurs de cette note. 65,4 → 69,9 ko brut (23,8 → 25,6 ko gz), CSS 15,1 → 15,7 ko. Modèles et libellés restent dans ce module à la demande.
 - **Atelier Sons** (SO-U6, 2026-12-13) : bloc « Bruit de fond » (une liste, un bouton de préécoute de 3 s qui libère sa voix après).
 - **Atelier Sons** (SO-U8a, 2026-12-13) : import MIDI (`midi-import.ts`, lu au choix du fichier, une recherche de 4 gammes × 25 tonalités × 9 octaves sur 32 notes au plus, moins d'une milliseconde).
+
+### O03a1–a2 · Automatiser
+Chunks Vite bruts de référence 281758 octets JS et 41017 CSS, après Focus et retour 282797 et 41544. Jeu inchangé à 447,8 ko gzip hors boot. Aucun polling ajouté.

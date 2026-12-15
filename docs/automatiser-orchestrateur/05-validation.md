@@ -132,3 +132,6 @@ La matrice S01–S55 conserve ses assertions et ses statuts historiques. [07-pas
 
 ### O03-0 · Référence 7c79fa66
 Test mesure-o03.spec.ts, Chromium système et SwiftShader, une passe en concurrence avec la suite ciblée. Ouverture avec chargement 15 302 ms, clic câblage 83 ms, recherche 174 ms. Captures JPEG dans les sorties Playwright. Largeurs document 1366/1440/1920/1024, panneaux 740×457, 814×555, 1294×674, 724×289. Ce ne sont ni des seuils ni une qualification matérielle.
+
+### O03a1–a2 · S52 partiel
+Deux tests mesure-o03 sur build séparé, Chromium système avec délais CI, réussis. Largeurs inchangées hors Focus, agrandissement puis restauration, retour avec zoom et focus clavier, sortie vers Construire. Pas encore de preuve pan après redimensionnement, de fuite mémoire ou de qualification des autres ateliers.

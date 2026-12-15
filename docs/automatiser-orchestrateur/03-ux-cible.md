@@ -110,3 +110,6 @@ Conserver critères UX-01–26 et exercices A1–A10. Les décisions D01–D08 s
 
 ### O03-0 · Parcours mesuré
 Ouvrir directement Automatiser sur salles/reactions, passer à Câblage avancé, chercher « alarme » et retrouver le message. Une action par transition après chargement. Le temps Playwright inclut ses attentes.
+
+### O03a1–a2 · Retour
+Entrée ou Espace sur Focus masque puis restitue les colonnes. Retour remonte les 16 derniers changements de mode et replace le focus clavier sur la vue. Zoom, ajustement et défilement du Canvas sont restaurés dans les limites du dessin. Sortie et passage en test effacent cet historique.

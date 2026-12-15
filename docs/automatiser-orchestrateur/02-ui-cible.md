@@ -99,3 +99,6 @@ D01–D08 recommandées comme référence de réalisation dans [07-passation-cod
 
 ### O03-0 · Lab de référence
 Dans salles/reactions, panneau central de 740 × 457 à 1366 × 768 et 814 × 555 à 1440 × 900. Comparer Focus à cette géométrie réelle. Conserver les deux modes et les splitters natifs.
+
+### O03a1–a2 · Coque intégrée
+Focus dans la barre du panneau dégage la largeur sans déplacer la scène. La flèche de retour précède les vues. Les commandes de hauteur, Plan 2D et grand format restent indépendantes.
