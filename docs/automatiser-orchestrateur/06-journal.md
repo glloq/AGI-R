@@ -140,3 +140,6 @@ Reprise de 22738e08. La fiche de la salle Réactions conserve les champs natifs 
 
 ### 15 décembre 2026 · UI-05
 Demande auteur après UI-04 de libérer le centre et de placer la vue dans l’inspecteur. La grille de studio-shell, ses poignées et son inspecteur sont conservés. Le dialogue natif déplace le conteneur de scène avec ses écouteurs. Le mode de sélection du Lab prend temporairement la place de l’outil de transformation. Le cube occupait près de la moitié de la vignette sur la première capture, il reste dans la fenêtre agrandie. Les tests de hauteur et de largeur du partage utilisent désormais le plan 2D. Le premier essai de règle longue a dépassé la limite de 104 px de la barre. Réduction ciblée des espacements et de la largeur des listes d’actions.
+
+### 15 décembre 2026 · UI-06
+Réutilisation de roomOfPoint, roomAlone, otherStoreys, storeyElevation et cameraPreset. Le masque temporaire se combine avec les objets cachés de l’éditeur au moment du rendu et de la sélection 3D. Il reste indépendant de isHidden, de l’arborescence et des projections de règles. La sélection conserve son identifiant et la salle reste entière. La première capture de Complexe révélait des aides de saut de Construire devant la caisse. Elles sont retirées en aperçu.

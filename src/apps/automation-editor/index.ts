@@ -902,7 +902,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     active: () => on && editor.editing && !shell.querySelector('.auto-camera[open]'),
     room,
     ray: (x, y) => lab.session().edit.ray(x, y),
-    pickable: id => !editor.isHidden(id) && !editor.isLocked(id) && !lab.session().edit.cutaway.has(id),
+    pickable: id => !editor.previewMasked(id) && !editor.isHidden(id) && !editor.isLocked(id) && !lab.session().edit.cutaway.has(id),
     select: id => editor.select(id),
     create: createReaction,
     logic: () => { host.querySelector<HTMLButtonElement>('[data-left-tab="logic"]')?.click(); logicIndex.focus(); },
@@ -1110,7 +1110,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   }, { signal });
 
   const camera = q<HTMLButtonElement>('[data-auto-camera]');
-  const preview = roomPreview(shell, camera, () => editor.frame(), signal);
+  const preview = roomPreview(shell, camera, lab, signal);
   const grip = q('[data-auto-resize]');
   let visibleShare = 0;
   const maxShare = () => editor.editing ? SHARE.max : 0.38;

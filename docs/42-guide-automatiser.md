@@ -748,3 +748,9 @@ Le passage se fait **en édition**. Pendant l'essai, le menu d'un nœud ne le pr
 2. Choisissez **Quand** pour préciser le déclencheur, **Seulement si** pour ajouter une condition facultative, puis **Faire** pour ordonner les actions. Chaque accès place le focus sur le titre. Tab atteint ensuite les commandes du bloc. **Nom** revient au titre modifiable. **Options** déplie les réglages.
 3. Dans **Faire**, utilisez les flèches gauche et droite pour passer de **Liste** à **Résumé** puis **Chronologie**. Les mêmes flèches changent d’onglet lorsqu’un onglet a le focus. Début et Fin rejoignent les deux extrémités.
 4. Ctrl+F ou Cmd+F rouvre la liste et place le curseur dans la recherche. Désactivez **Focus** pour retrouver les volets. Dans la disposition avec plan, sur la poignée de hauteur, les flèches haut et bas ajustent le panneau et Début ou Fin le placent au minimum ou au maximum.
+
+### Suivre un objet sur plusieurs étages
+
+Dans **Automatiser**, choisissez un objet de la salle rouge dans l’arborescence de **Complexe**. La vue 3D de droite cadre sa pièce et affiche son nom et son étage. Choisissez ensuite le terminal de sortie à l’étage de ZIA. La caméra suit la nouvelle pièce. Les cibles des autres pièces restent disponibles pour construire une règle à distance.
+
+**Voir tout** rétablit la vue d’ensemble en respectant les objets déjà cachés. **Isoler** réactive le suivi. Ces commandes existent dans l’inspecteur et dans la fenêtre 3D. Le filtre **Pièce du plan** dans Mixte reste un choix indépendant qui agit sur la liste. Sans plan ou sans pièce identifiable, la vue conserve le contexte du niveau.

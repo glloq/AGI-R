@@ -225,3 +225,9 @@ Les [trois colonnes](preuves/centre.jpg) et la [fenêtre 3D](preuves/camera.jpg)
 Mixte sans débordement horizontal sur les quatre formats testés. À 1024 × 600, la hauteur utile de Mixte passe de 229 à 407 px en disposition ordinaire. La largeur passe de 724 à 386 px car l’inspecteur reste ouvert. Focus donne 978 × 437 px. La fiche de réaction passe à 978 × 404 px en Focus liste masquée. Les commandes de hauteur, d’élargissement et de réduction de la scène partagée sont testées avec Plan 2D.
 
 Après correction de la largeur de la phrase, la palette restait repliée à 802 px. Les cinq familles conservent leurs noms à partir de 711 px. Les deux parcours historiques de câblage (création et coupe d’un fil, règle longue et graphe en grand) sont passés sur le build commun avec l’isolation de la vue. La limite existante de 104 px pour la barre est conservée.
+
+### UI-06 · La 3D suit la pièce, les règles restent globales
+
+[Complexe, salle rouge](preuves/piece.jpg). La caisse cadre la salle rouge. Le terminal de sortie cadre l’étage de ZIA avec un centre à plus de 2 m. Le scénario compare les identifiants de toutes les lignes de Mixte et les valeurs de toutes les options de cible du câblage avant et après le changement de pièce. Il vérifie le retour au nombre initial d’objets masqués avec Voir tout puis en quittant l’atelier. Il ne crée pas un nouveau circuit interétage.
+
+Node 24.22.3, TypeScript, lint, build et budget réussis. Vitest complet avec 393 fichiers, 4 299 réussis et 2 ignorés. Après le réglage des tracés, les deux tests de projection ont aussi été rejoués séparément. Trois parcours Playwright sans relance sur le dernier build en 46,7 s (centre et fenêtre, sélection et restauration de l’outil, Complexe). Les autres parcours ciblés sont consignés en UI-05. La suite intégrale navigateur et la qualification sur matériel ancien restent ouvertes.

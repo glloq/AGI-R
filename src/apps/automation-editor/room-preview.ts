@@ -1,5 +1,8 @@
+import type { AutomationEditorHost } from './index';
+import { previewScope } from './preview-scope';
+
 /** The Lab keeps a single stage and camera. Only their DOM parent changes. */
-export function roomPreview(shell: HTMLElement, open: HTMLButtonElement, frame: () => void, signal: AbortSignal) {
+export function roomPreview(shell: HTMLElement, open: HTMLButtonElement, lab: AutomationEditorHost, signal: AbortSignal) {
   const stage = shell.querySelector<HTMLElement>('.studio-center .stage')!;
   const home = document.createComment('Vue du Lab');
   stage.before(home);
@@ -16,12 +19,76 @@ export function roomPreview(shell: HTMLElement, open: HTMLButtonElement, frame: 
   for (const root of [preview, dialog]) {
     const button = root.querySelector<HTMLButtonElement>('[data-frame]')!;
     button.title = 'Cadrer la sélection ou recentrer la salle';
-    button.onclick = frame;
+    button.onclick = () => lab.editor.frame();
   }
   shell.append(dialog);
   const handle = dialog.querySelector('button')!;
   const close = dialog.querySelector('button:last-child') as HTMLButtonElement;
   let active = false;
+  const { editor } = lab;
+  let follow = true;
+  let lastRoom: typeof editor.document;
+  let lastId: string | undefined;
+  let lastSession = editor.documentSession;
+  let scope: ReturnType<typeof previewScope>;
+  let restore: (() => void) | undefined;
+  const switches = [preview, dialog].map(root => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.hidden = true;
+    button.className = 'auto-scope';
+    button.onclick = () => { follow = !follow; refresh(true); };
+    if (root === dialog) dialog.querySelector('header')!.after(button);
+    else preview.append(button);
+    return button;
+  });
+  function refresh(force = false) {
+    const room = active ? editor.document : undefined;
+    const selected = editor.selection;
+    const id = room ? selected?.id : undefined;
+    if (lastSession !== editor.documentSession) {
+      lastSession = editor.documentSession;
+      restore = undefined;
+      follow = true;
+      force = true;
+    }
+    if (!force && lastRoom === room && lastId === id) return;
+    lastRoom = room;
+    lastId = id;
+    const previous = scope;
+    scope = room && previewScope(room, selected);
+    const session = lab.session();
+    if (scope && follow) {
+      if (!restore) {
+        const point = session.edit.focusPoint;
+        const focus: [number, number, number] | undefined = point && [...point];
+        const orbit = { ...session.orbit };
+        restore = () => {
+          if (editor.editing && lab.session() === session) {
+            session.edit.focus(focus);
+            session.orbit = orbit;
+          }
+        };
+      }
+      editor.previewMask(scope.hidden);
+      if (force || scope.id !== previous?.id) {
+        session.edit.focus(scope.camera.focus);
+        session.orbit = scope.camera.orbit;
+      }
+    } else {
+      editor.previewMask(undefined);
+      restore?.();
+      restore = undefined;
+    }
+    for (const button of switches) {
+      button.hidden = !scope;
+      if (scope) {
+        button.textContent = follow ? scope.label + ' · Voir tout' : 'Isoler ' + scope.label;
+        button.title = 'Filtre uniquement la vue 3D. Toutes les cibles restent disponibles.';
+      }
+    }
+  }
+  const stop = editor.onChange(() => refresh());
   function place(x: number, y: number) {
     dialog.style.left = Math.max(0, Math.min(innerWidth - dialog.offsetWidth, x)) + 'px';
     dialog.style.top = Math.max(0, Math.min(innerHeight - dialog.offsetHeight, y)) + 'px';
@@ -64,6 +131,7 @@ export function roomPreview(shell: HTMLElement, open: HTMLButtonElement, frame: 
   function set(enabled: boolean) {
     if (enabled === active) return;
     active = enabled;
+    refresh(true);
     if (active) {
       inspector.prepend(preview);
       preview.prepend(stage);
@@ -73,6 +141,6 @@ export function roomPreview(shell: HTMLElement, open: HTMLButtonElement, frame: 
       preview.remove();
     }
   }
-  signal.addEventListener('abort', () => { set(false); dialog.remove(); home.remove(); }, { once: true });
+  signal.addEventListener('abort', () => { stop(); set(false); dialog.remove(); home.remove(); }, { once: true });
   return set;
 }

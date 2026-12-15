@@ -179,3 +179,6 @@ La liste se replie indépendamment de Focus. Ctrl+F la restaure. Les accès de s
 
 ### UI-05 · Vérifier une cible sans quitter sa règle
 Depuis Logique, ouvrir une réaction replie la liste redondante. Afficher la liste ou Ctrl+F la restaure. Depuis l’arborescence, choisir une cible puis Cadrer dans l’inspecteur. Vue 3D ouvre la même caméra, même en Focus. Glisser la poignée ou utiliser ses flèches pour déplacer la fenêtre. La scène permet de sélectionner et naviguer. Les transformations restent dans Construire. Fermer ou Échap rend la scène à son volet. Plan 2D et Test reprennent leurs dispositions dédiées.
+
+### UI-06 · Conserver les cibles du niveau
+Le suivi est actif à l’entrée sur un document. Lorsque l’objet appartient à une pièce identifiable, la caméra cadre cette pièce à la bonne altitude. Un autre choix dans la même pièce conserve le point de vue. Sans sélection exploitable, la caméra retrouve le contexte initial. Voir tout suspend le suivi. La recherche, le filtre de pièce explicite, les listes de câblage et les règles conservent leurs propres critères. On peut ainsi relier un déclencheur du rez-de-chaussée à une action à l’étage.

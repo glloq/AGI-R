@@ -523,8 +523,9 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const max = [0, 1, 2].map(axis => Math.max(...boxes.map(item => item.position[axis]! + item.size[axis]! / 2)));
     return { position: min.map((value, axis) => (value + max[axis]!) / 2), size: min.map((value, axis) => max[axis]! - value) };
   }
+  let previewMask: ReadonlySet<string> | undefined;
   function applyVisibility() {
-    host.session().edit.hide(hidden);
+    host.session().edit.hide(previewMask ? new Set([...hidden, ...previewMask]) : hidden);
   }
   const editing = () => draft !== undefined;
 
@@ -547,7 +548,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // A point being dragged (lot P-2b): its route is shown as it will be.
     const main = found && routeDrag && routeDrag.id === found.id ? { ...found, route: routeDrag.route } : found;
     const alone = moved ? moved.length === 1 : group().length === 1;
-    const top = editing() && draft && main && alone ? mainTop(main) : undefined;
+    const top = !savedTool && editing() && draft && main && alone ? mainTop(main) : undefined;
     if (!top) {
       session.edit.jumps([]);
       session.edit.routeHandles([], () => undefined);
@@ -1272,7 +1273,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // Hidden and locked entities are not pickable: what is behind them can be reached.
     const cut = session.edit.cutaway;
     // Picked where the view shows it (an animated pose), dragged from where the room puts it.
-    const picked = pickEntity({ entities: draft!.entities.filter(item => !hidden.has(item.id) && !locked.has(item.id) && !cut.has(item.id)).map(shown) }, origin as Vec3, direction as Vec3);
+    const picked = pickEntity({ entities: draft!.entities.filter(item => !hidden.has(item.id) && !previewMask?.has(item.id) && !locked.has(item.id) && !cut.has(item.id)).map(shown) }, origin as Vec3, direction as Vec3);
     const hit = picked && entity(picked.id);
     if (!hit || !picked) return;
     if (event.shiftKey) {
@@ -1987,12 +1988,22 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       select(undefined);
       lines.select(id);
     },
+    /** Display and picking only. Keep the tree, author visibility and rule targets independent. */
+    previewMask(mask: ReadonlySet<string> | undefined) {
+      // setHidden invalidates the shadow maps. Selecting another object in the same room
+      // should not rebuild them.
+      if (previewMask === mask || (mask && previewMask?.size === mask.size && [...mask].every(id => previewMask!.has(id)))) return;
+      previewMask = mask;
+      if (editing()) applyVisibility();
+    },
+    previewMasked(id: string) { return !!previewMask?.has(id); },
     /** Temporarily constrain the scene to selection and camera navigation. */
     previewOnly(enabled: boolean) {
       if (enabled === !!savedTool) return;
       const previous = savedTool ?? tool;
       savedTool = enabled ? tool : undefined;
       setTool(previous);
+      if (editing()) showJumps();
     },
     /** Whether the route tool is on (the catalogue shows its tile as pressed). */
     get drawingRoute() { return tool === 'line'; },

@@ -168,3 +168,6 @@ Les quatre onglets latéraux occupent deux rangées. Une barre fixe au-dessus de
 
 ### UI-05 · Le centre est réservé à l’orchestration
 Cette décision remplace la bande 3D de UI-04. En édition ordinaire, le centre s’étend du bandeau au bas du Lab. À gauche restent Logique et Arborescence. À droite, la scène de l’inspecteur propose Cadrer et Agrandir la vue 3D. Une seule scène passe de cette vignette au dialogue de navigation. Le cube et les curseurs restent dans la grande vue. En dessous de 681 px de largeur centrale, la liste des réactions passe au-dessus de la fiche. Le partage vertical reste disponible avec le plan. Le jeu retrouve sa place pendant le test.
+
+### UI-06 · Pièce et étage dans la vue 3D
+L’inspecteur et le dialogue présentent la pièce, l’étage et Voir tout dans une commande commune. Isoler réactive le suivi. Aucun contrôle supplémentaire dans la barre du graphe. Les aides de saut et les poignées de trajet de Construire disparaissent dans cet aperçu.

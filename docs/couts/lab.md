@@ -77,3 +77,6 @@ Module différé du build Vite, 103 180 octets JS gzip (+990 depuis UI-03) et 9 
 
 ### Automatiser UI-05 · Centre et caméra
 Mesure avant le dernier ajustement des familles de blocs, 103 984 octets JS et 10 140 octets CSS gzip dans le module différé. JavaScript initial du jeu 447,9 ko gzip et 473,7 avec boot. La scène est déplacée avec son canevas. Pas de nouveau renderer ni de boucle de rendu. Coût par image non mesuré.
+
+### Automatiser UI-06 · Pièce et étage
+Sur le build de revue, le module Automatiser différé atteint 104 693 octets JS gzip et 10 185 octets CSS gzip. Le jeu initial atteint 448,1 ko JS gzip, 473,8 avec Neural Boot. La projection de pièce dépend du document et de la sélection. Aucun parcours des pièces à chaque image. Un masque identique évite de relancer setHidden et l’invalidation des ombres. Aucun chronométrage sur PC ancien.

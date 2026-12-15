@@ -719,3 +719,5 @@
   .auto-reactions { flex-direction: column; }
   .rx-side, .rx-journal { width: auto; max-height: 40%; border: 0; border-bottom: 1px solid var(--line); }
 }
+.auto-scope { width: 100%; color: #a4eede; overflow-wrap: anywhere; }
+.auto-scope[hidden] { display: none; }
