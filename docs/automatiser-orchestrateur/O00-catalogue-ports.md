@@ -72,3 +72,6 @@ ID stable `mechanism/port`, sens, type, unité, défaut, bornes, propriétaire e
 
 ## O00b — complément transversal
 [Catalogue des autorités runtime](O00b-autorites-runtime.md) : robot, joueur, vue, stats et 12 propriétés natives. Port mécanisme en attente/refusé possible : World.commitOutputs transaction et Reactions.flush retry. Valeur forcée test uniquement, état visuel distinct du fonctionnel. Pour chaque entrée compléter sa source effective, garde, consigne, retour réel, unité/valeur par défaut et test. Ne pas déduire une garantie de résultat du type déclaré. Porte/convoyeur et autres mécanismes à compléter individuellement en O00c.
+
+## O00c — enrichissement métier
+Voir [O00c §2](O00c-mecanismes-ressources.md) pour sémantique, unités, défauts établis de groupes de mécanismes. Réutiliser mechanismFields, mechanismTraits, inputRange et reactionWords. signalKind n'implique pas ports.output. Ne pas inventer états de retour (convoyeur.out = présence ; elevator.out = plateforme en haut ; animation.out = joue). Les ports non détaillés restent E-SCHEMA, non qualifiés individuellement. Limites Room 500 entités/150 fils.

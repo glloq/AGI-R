@@ -70,3 +70,16 @@ Aucun scénario S01–S18 marqué PASS sur la base de cette lecture. Ajouter pre
 | S24 | reset World actif, autres mondes et capacités acquises gardés ; distinction pièce du plan / salle campagne |
 | S25 | inventaire transporté ≠ pince physique, activité HUD zoom ≠ événement de capture |
 Tests sources repérés et titres dans [O00b §6](O00b-autorites-runtime.md). Pas de PASS : git ls-remote DNS impossible et Node 22.16.0 vs 24. Baseline toujours non mesurée.
+
+## O00c — preuve CI et scénarios supplémentaires
+[CI 49413495586](https://github.com/glloq/AGI-R/actions/runs/49413495586) SUCCESS au SHA main 077df5ee, code identique à la branche avant O00c (diff docs). Lint, typecheck, unitaires, build, budget et 10 shards navigateur réussis selon jobs. Aucun test nouveau exécuté ; aucun S déclaré PASS individuellement. Protocole : [qualification](O00c-qualification.md).
+| ID | Assertions (à exécuter) |
+|---|---|
+| S26 | conveyor.out présence, pas marche ; vitesse négative, marche native, approche, état et consigne distincts |
+| S27 | signalKind avec input.in sans output : lisible mais non câblable ; port secondaire optionnel |
+| S28 | animation trigger/follow, front vs niveau, progress lié, output playing vs done |
+| S29 | son cue autorisé, variante son-* non proposée comme action native ; si extension, export conserve dépendances/crédits et remappage |
+| S30 | terminal événement détaillé, topic, ordre valide, programme vs entité, messages au tick suivant sans écho propre |
+| S31 | variable terminal session/terminal/game, mémoires Room distinctes, portée et reprise |
+| S32 | limites Room 500/150, réactions/terminaux/audio ; aucune régression d'indice critique |
+Corriger campagne de stress : 50/250/500 entités max et 150 liens par Room ; 1000 uniquement hors schéma natif ou multi-World, clairement identifié.

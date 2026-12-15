@@ -43,3 +43,6 @@ O00a (lecture statique) documenté : [audit](O00-audit.md), [ports](O00-catalogu
 
 ## O00b — état et décision
 [O00b](O00b-autorites-runtime.md) documenté : points d'autorité robot/joueur/vue, transaction signal, propriétés, portées/sauvegarde, tests repérés. G0 NON FRANCHI. O00c : compléter mécanismes, audio/terminaux et gestion des branches ; établir un plan de qualification exécutable sur Node 24/checkout. O01 étude préparatoire possible, pas de validation ni d'intégration avant gate. O04 doit reprendre registre de propriétés ; O06–O07 distinguent World/Session/Capabilities ; O12 étudie provenance/refus/retry et ordre du tick. Pas de nouveau runtime.
+
+## O00c — état et reprise
+Étude statique [mécanismes/ressources](O00c-mecanismes-ressources.md) et [qualification](O00c-qualification.md). CI main 49413495586 réussie, diff docs uniquement, preuve logicielle de référence (pas test spécifique branche). G0 reste NON FRANCHI : port runtime exhaustif et baseline UX/matériel manquent. Prochain travail : préparer O01 comme étude de contrat et cartographie des portées, avec gate maintenu ; compléter O00 en parallèle sur checkout compatible avant intégration. O02 compare palette par intention avec palette V15 ; O04 utilise registres ; O07/O10/O12 réutilisent ressources et diagnostics ; O13 respecte plafonds natifs.

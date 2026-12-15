@@ -56,3 +56,9 @@ UI-03/04 : état demandé / état réel / refus / attente (si source disponible)
 | Lot | Révision | Changement UI | Preuve |
 |---|---|---|---|
 | O00b | 0.3 | Séparer commande/état, contrôle/vue, impact des propriétés | audit statique, aucune maquette Lab validée |
+
+## Révision O00c — 0.4
+UI-01/02 : tester palette hybride par contexte Quand/Seulement si/Faire/Relier puis famille, sans remplacer wiring-palette. UI-03 : état lisible ≠ sortie câblable ; sorties métier libellées (convoyeur « présence sur bande », ascenseur « en haut », imprimante « imprimé »). UI-04 : inspecteur fondé sur mechanismFields/Traits/Summary, champs custom/elsewhere orientent vers atelier ; afficher réglage natif, consigne, mesure, garde et unité séparément. UI-05/07 : sélecteurs de sons natifs, commandes/événements terminal ciblés, aperçu de file via diagnostic natif ; variante audio directe candidate explicitement marquée non exposée. Ajouter compteurs de limites et avertissement avant dépassement ; ressources référencées par ID. [Étude](O00c-mecanismes-ressources.md).
+| Lot | Révision | Changement UI | Preuve |
+|---|---|---|---|
+| O00c | 0.4 | Palette orientée intention, inspecteur sur registres, audio/terminaux et limites | lecture source, hypothèse non testée auteur |

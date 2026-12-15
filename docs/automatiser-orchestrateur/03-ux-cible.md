@@ -51,3 +51,9 @@ UX-03/08 : expliquer « demandé mais refusé » (collision/maître) et distingu
 | Lot | Révision | Changement UX | Mesure / preuve |
 |---|---|---|---|
 | O00b | 0.3 | Parcours refus, verrou, stats et reprise | source lue, aucune mesure de gestes |
+
+## Révision O00c — 0.4
+UX-04 : ne pas proposer sortie câblable pour un simple état lisible ; libellé métier et raison d'exclusion. UX-05 : réutiliser emplacement insert/append/free et gestes natifs. UX-08 : distinguer présence sur convoyeur, marche et vitesse, état visuel et fonctionnel. UX-18 proposé : sélectionner un son existant ou ouvrir Sons depuis une action en ≤3 gestes (ne pas promettre variante directe native). UX-19 : sélectionner événement/commande terminal compatible et retrouver la cible en ≤4 gestes ; contexte programme et entité distincts. UX-20 : retrouver la provenance d'une variable terminal et sa portée en ≤3 gestes. Toutes cibles provisoires ; comparer palette permanente vs hybride sur mêmes tâches, mesure et validation auteur O02. [O00c](O00c-mecanismes-ressources.md).
+| Lot | Révision | Changement UX | Mesure / preuve |
+|---|---|---|---|
+| O00c | 0.4 | Accès métier, ressources et portées, réduction des doublons | audit source, baseline non mesurée |
