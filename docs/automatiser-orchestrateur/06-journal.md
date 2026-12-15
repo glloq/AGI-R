@@ -106,3 +106,6 @@ stepsText conserve les délais, les attentes et les branches. Renvoi à la ligne
 
 ### O11 · Dépendances d’objectif
 Association par identifiant de l’étape et signal natif. Une référence indique une dépendance directe, sans prétendre prouver la résolution.
+
+### O12 · Instantané du test
+Lecture à la demande de World.objectiveProgress, signalValue, forcedSignals, RobotBody et RobotCapabilities. Une valeur absente reste inconnue. Aucun remplacement de TestTools ou de Session.

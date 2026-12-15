@@ -45,3 +45,5 @@ O09 · Pièces et signaux · 295203 octets JS et 43904 CSS bruts, jeu 448,0 ko g
 O10 · Séquences compactes · 295703 octets JS et 44411 CSS bruts, jeu 448,0 ko gzip hors boot. Le résumé ne crée pas les sélecteurs de chaque ligne.
 
 O11 · Dépendances d’objectif · 296011 octets JS et 44411 CSS bruts, jeu 448,0 ko gzip hors boot.
+
+O12 · Instantané du test · 298541 octets JS et 44566 CSS bruts avant simplification du test de verrou. Jeu 448,0 ko gzip hors boot. Pas de nouvelle boucle.

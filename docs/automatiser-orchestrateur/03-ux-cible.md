@@ -143,3 +143,6 @@ Choisir Résumé sur Ouvrir le sas, puis la deuxième action pour éditer son at
 
 ### O11 · Dépendances d’objectif
 Choisir une étape pour retrouver les lignes qui citent son objet ou sa mémoire. Deux étapes successives sur la même porte restent distinctes.
+
+### O12 · Instantané du test
+Marquer une pause pour inspecter un instant stable. Les objectifs distinguent valeur attendue, valeur lue et preuve acquise. Fermer rend la main sans changer la vitesse ni la pause.

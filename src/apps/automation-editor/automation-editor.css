@@ -645,3 +645,6 @@
 .rx-compact button:hover, .rx-compact button:focus-visible { background: #1f3340; }
 .rx-compact button span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rx-compact [data-now] { background: #24554d; }
+.auto-snapshot { max-height: 78vh; overflow-y: auto; overflow-wrap: anywhere; }
+.auto-snapshot li { margin-block: 5px; }
+.auto-snapshot h4 { color: #a7dafa; margin: 12px 0 4px; }

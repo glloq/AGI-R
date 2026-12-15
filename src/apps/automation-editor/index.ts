@@ -1,3 +1,4 @@
+import { testSnapshot } from './test-snapshot';
 import { showBoundary } from './boundary-dialog';
 import { levelPaletteFields } from '../palette-fields';
 import './automation-editor.css';
@@ -82,6 +83,7 @@ const markup = `
       <button type="button" role="tab" data-auto-view="wiring" aria-selected="false" title="Câblage avancé : le circuit des signaux en graphe (fils, blocs logiques, règles en phrase)">Câblage avancé</button>
     </span>
     <span class="auto-spring"></span>
+    <button type="button" data-auto-snapshot hidden title="Lire les objectifs, commandes, capacités et forçages du test">Bilan</button>
     <button type="button" data-auto-focus aria-pressed="false" title="Focus : masquer temporairement les deux colonnes">Focus</button>
     <button type="button" class="has-icon" data-auto-plan-toggle aria-label="Plan 2D" aria-pressed="false" title="Plan : le plan 2D du niveau à la place de la vue 3D, avec les objets reliés et leurs fils ; un clic choisit un objet. La vue 3D revient pendant le test">${icon('plan')}<span>Plan 2D</span></button>
     <button type="button" class="has-icon" data-auto-wide aria-pressed="false" aria-label="Élargir le panneau" title="Élargir : le panneau passe aussi sous les réglages (les réglages raccourcissent). Sinon, trois colonnes : liste, travail, réglages sur toute la hauteur">${icon('panelRight')}</button>
@@ -865,6 +867,9 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     if (overview && editor.editing) return 'mixed';
     return prefs.view ?? (current?.links.length && !current.reactions?.length && !current.memories?.length ? 'wiring' : 'reactions');
   };
+  q<HTMLButtonElement>('[data-auto-snapshot]').onclick = () => {
+    if (on && !editor.editing) testSnapshot(host, lab.session().world, tools.chosen);
+  };
   const focusButton = q<HTMLButtonElement>('[data-auto-focus]');
   function focusColumns(enabled: boolean) {
     shell.toggleAttribute('data-auto-focus', enabled);
@@ -970,7 +975,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     }
     if (!editing) closeMenu();
     q('[data-auto-rule]').hidden = paletteBar.hidden = cutButton.hidden = copyButton.hidden = !editing;
-    q('[data-auto-test]').hidden = whyButton.hidden = editing;
+    q('[data-auto-snapshot]').hidden = q('[data-auto-test]').hidden = whyButton.hidden = editing;
     // « Toutes les entrées » serves the wiring: it leaves its place to the commands of the test.
     allButton.hidden = !editing;
     // An object picked in the view or in the tree takes the place of the wire picked.

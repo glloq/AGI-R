@@ -165,3 +165,6 @@ Playwright Résumé réussi à 1366×768. Sept lignes présentes, édition de 1 
 
 ### O11 · Dépendances d’objectif
 Playwright objectifs réussi sur réactions. Deux étapes avec valeurs opposées sur hall-door et une mémoire alarm-raised liée à sa réaction. Formes, laser, Journey et checkpoints restent à qualifier.
+
+### O12 · Instantané du test
+Playwright Bilan réussi sur réactions avec lecture de quatre objectifs et de Zoom, actualisation, zéro forçage et conservation de la pause. Lint réussi, typecheck réussi après correction du type de verrou. Le chronogramme et les commandes en attente restent ouverts.

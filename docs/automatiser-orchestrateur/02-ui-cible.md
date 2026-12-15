@@ -132,3 +132,6 @@ Faire propose Résumé entre Liste et Chronologie. Une ligne par action racine, 
 
 ### O11 · Dépendances d’objectif
 Le filtre de signal propose les étapes avec la valeur attendue et le nom de la source.
+
+### O12 · Instantané du test
+Le bouton Bilan du test affiche objectifs, signaux, commandes de la sélection, forçages, mode, batterie, verrou de contrôle et capacités. Actualiser relit le monde courant.
