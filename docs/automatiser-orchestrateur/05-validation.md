@@ -162,3 +162,6 @@ Deux tests automatiser-synthese réussis. Filtrage réversible et références d
 
 ### O10 · Séquences compactes
 Playwright Résumé réussi à 1366×768. Sept lignes présentes, édition de 1 à 2 s, annulation à 1 s puis retour à la chronologie. Visibilité simultanée de cinq lignes et cycles industriels complets non qualifiés.
+
+### O11 · Dépendances d’objectif
+Playwright objectifs réussi sur réactions. Deux étapes avec valeurs opposées sur hall-door et une mémoire alarm-raised liée à sa réaction. Formes, laser, Journey et checkpoints restent à qualifier.

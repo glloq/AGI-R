@@ -103,3 +103,6 @@ planRoomGroups fournit la même appartenance que l’Arbre. Le filtre spatial re
 
 ### O10 · Séquences compactes
 stepsText conserve les délais, les attentes et les branches. Renvoi à la ligne native plutôt que seconde fiche de paramètres. Pas de nouvel ordonnanceur ni de rollback.
+
+### O11 · Dépendances d’objectif
+Association par identifiant de l’étape et signal natif. Une référence indique une dépendance directe, sans prétendre prouver la résolution.

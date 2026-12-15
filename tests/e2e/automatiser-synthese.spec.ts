@@ -44,3 +44,16 @@ test('Résumé ouvre le bon champ de délai et conserve la chronologie', async (
   await page.locator('[data-rx-do-view="timeline"]').click();
   await expect(page.locator('[data-rx-do-view="timeline"]')).toHaveAttribute('aria-checked', 'true');
 });
+
+test('les objectifs qui écoutent la même porte restent distincts et les mémoires retrouvent leurs auteurs', async ({ page }) => {
+  await openTestRoom(page, fixtureRoom('salles/reactions'), { atelier: 'automatiser', start: 'sandbox' });
+  await page.locator('[data-auto-view="mixed"]').click();
+  const goal = page.getByRole('combobox', { name: 'Signal du niveau' });
+  await goal.selectOption('objective:etape-2');
+  await expect(page.locator('[data-mixed-line="objective:etape-2"]')).toContainText('inactive');
+  await expect(page.locator('[data-mixed-line="objective:etape-1"]')).toHaveCount(0);
+  await expect(page.locator('[data-mixed-line="reaction:open-hall"]')).toBeVisible();
+  await goal.selectOption('objective:etape-4');
+  await expect(page.locator('[data-mixed-line="memory:alarm-raised"]')).toBeVisible();
+  await expect(page.locator('[data-mixed-line="reaction:alarm"]')).toBeVisible();
+});

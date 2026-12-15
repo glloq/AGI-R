@@ -9,6 +9,7 @@ export function mountScope(root: HTMLElement, draw: () => void) {
   const signal = el('select', { 'aria-label': 'Signal du niveau' });
   root.append(part, signal);
   part.onchange = signal.onchange = draw;
+  const objectives = new Map<string, string>();
   const owners = new Map<string, string>();
   const names = new Map<string, string>();
   function places(line: LogicLine) {
@@ -36,13 +37,19 @@ export function mountScope(root: HTMLElement, draw: () => void) {
         for (const id of group.members) if (!backstage.has(id)) owners.set(id, group.id);
       }
       options(part, 'Toutes les pièces', groups.map(group => new Option(group.label, group.id)));
-      const signals = logic.sections.filter(section => section.system === 'memory' || section.system === 'message');
+      objectives.clear();
+      for (const step of room.objectives?.steps ?? []) objectives.set('objective:' + step.id, step.signal);
+      const signals = logic.sections.filter(section => section.system === 'memory' || section.system === 'message' || section.system === 'objective');
       options(signal, 'Tous les signaux', signals.flatMap(section => section.lines.map(line =>
-        new Option((line.system === 'memory' ? 'Mémoire · ' : 'Message · ') + line.label, line.system + ':' + line.key))));
+        new Option(line.system === 'objective' ? 'Objectif · ' + line.label + ' · ' + line.detail
+          : (line.system === 'memory' ? 'Mémoire · ' : 'Message · ') + line.label, line.system + ':' + line.key))));
     },
     includes(line: LogicLine) {
       if (part.value && !places(line).has(part.value)) return false;
       if (!signal.value) return true;
+      const goal = objectives.get(signal.value);
+      if (goal) return line.system === 'objective' ? 'objective:' + line.key === signal.value
+        : line.objects.has(goal) || line.memories.has(goal);
       const refs = signal.value.startsWith('memory:') ? line.memories : line.messages;
       return refs.has(signal.value.slice(signal.value.indexOf(':') + 1));
     },

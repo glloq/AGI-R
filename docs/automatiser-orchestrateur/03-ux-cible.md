@@ -140,3 +140,6 @@ Dans conduit, choisir local pour isoler le voyant. Toutes les pièces retrouve l
 
 ### O10 · Séquences compactes
 Choisir Résumé sur Ouvrir le sas, puis la deuxième action pour éditer son attente dans la liste native. Le mode Chronologie garde son éditeur de clés.
+
+### O11 · Dépendances d’objectif
+Choisir une étape pour retrouver les lignes qui citent son objet ou sa mémoire. Deux étapes successives sur la même porte restent distinctes.

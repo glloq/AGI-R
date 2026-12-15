@@ -129,3 +129,6 @@ Mixte propose les pièces du plan et les mémoires et messages déclarés dans l
 
 ### O10 · Séquences compactes
 Faire propose Résumé entre Liste et Chronologie. Une ligne par action racine, avec numéro, simultanéité et libellé complet au survol.
+
+### O11 · Dépendances d’objectif
+Le filtre de signal propose les étapes avec la valeur attendue et le nom de la source.
