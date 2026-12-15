@@ -859,6 +859,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   const history: { mode: View; graph: ReturnType<GraphView['snapshot']> }[] = [];
   let returning = false;
   function resetNavigation() {
+    logicIndex.clearTabs();
     history.length = 0;
     back.disabled = true;
     focusColumns(false);

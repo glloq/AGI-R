@@ -102,3 +102,6 @@ Dans salles/reactions, panneau central de 740 × 457 à 1366 × 768 et 814 × 55
 
 ### O03a1–a2 · Coque intégrée
 Focus dans la barre du panneau dégage la largeur sans déplacer la scène. La flèche de retour précède les vues. Les commandes de hauteur, Plan 2D et grand format restent indépendantes.
+
+### O03a3–a4 · Accès temporaires
+Dans Logique, jusqu’à six raccourcis vers réactions, mémoires et règles. La croix reste visible au clavier. Arborescence et menus du Canvas conservés. Quand et Commander restent accessibles sur un objet déjà programmé.

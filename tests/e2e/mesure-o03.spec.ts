@@ -55,3 +55,19 @@ test('Focus et retour préservent les colonnes et le zoom du câblage', async ({
   await expect(page.locator('[data-panel="left"]')).toBeVisible();
   await expect(page.locator('[data-panel="right"]')).toBeVisible();
 });
+
+test('les accès temporaires rouvrent les fiches et se ferment sans supprimer', async ({ page }) => {
+  await openTestRoom(page, fixtureRoom('salles/reactions'), { atelier: 'automatiser', start: 'sandbox' });
+  const first = page.locator('[data-logic-line="reaction:open-hall"]');
+  await first.click();
+  await page.locator('[data-logic-line="memory:presses"]').click();
+  const tabs = page.getByRole('navigation', { name: 'Accès temporaires de cette révision' });
+  await expect(tabs.locator('[data-logic-go]')).toHaveCount(2);
+  await tabs.locator('[data-logic-go="reaction:open-hall"]').click();
+  await expect(page.locator('[data-rx-card] [data-rx-sentence]')).toContainText('Interrupteur du sas');
+  await tabs.getByRole('button', { name: /Fermer l’accès/ }).first().press('Enter');
+  await expect(tabs.locator('[data-logic-go]')).toHaveCount(1);
+  await expect(first).toBeVisible();
+  await first.click();
+  await expect(tabs.locator('[data-logic-go]')).toHaveCount(2);
+});

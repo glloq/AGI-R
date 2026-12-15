@@ -113,3 +113,6 @@ Ouvrir directement Automatiser sur salles/reactions, passer à Câblage avancé,
 
 ### O03a1–a2 · Retour
 Entrée ou Espace sur Focus masque puis restitue les colonnes. Retour remonte les 16 derniers changements de mode et replace le focus clavier sur la vue. Zoom, ajustement et défilement du Canvas sont restaurés dans les limites du dessin. Sortie et passage en test effacent cet historique.
+
+### O03a3–a4 · Revenir à une fiche
+Ouvrir une ligne, puis une autre. Le premier raccourci rouvre sa fiche. Fermer rend le focus à la liste ou au champ de recherche. Les accès disparaissent à la révision suivante, au changement de mode édition/test ou à la sortie. Aucune feuille créée.

@@ -135,3 +135,6 @@ Test mesure-o03.spec.ts, Chromium système et SwiftShader, une passe en concurre
 
 ### O03a1–a2 · S52 partiel
 Deux tests mesure-o03 sur build séparé, Chromium système avec délais CI, réussis. Largeurs inchangées hors Focus, agrandissement puis restauration, retour avec zoom et focus clavier, sortie vers Construire. Pas encore de preuve pan après redimensionnement, de fuite mémoire ou de qualification des autres ateliers.
+
+### O03a3–a4 · S53 partiel
+Test accès temporaires de mesure-o03 réussi sur build Vite séparé. Réaction → mémoire → réaction, fermeture au clavier et réouverture depuis la ligne toujours présente. Reste à vérifier les fils, la conservation au fil des commits et S55.

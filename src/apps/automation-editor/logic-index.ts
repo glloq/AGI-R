@@ -48,7 +48,32 @@ export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal:
   const summary = el('div', { class: 'logic-summary', 'data-logic-summary': '', 'aria-live': 'polite' });
   const warnings = el('details', { class: 'logic-warnings', 'data-logic-warnings': '' });
   const list = el('div', { class: 'logic-sections', 'data-logic-sections': '' });
-  root.replaceChildren(head, summary, warnings, list);
+  const tabs = el('nav', { class: 'logic-tabs', 'aria-label': 'Accès temporaires de cette révision', hidden: '' });
+  root.replaceChildren(head, tabs, summary, warnings, list);
+
+  // Strictly temporary: no stale closures when a draft is replaced, even with the same room id.
+  const recent = new Map<string, LogicLine>();
+  function drawTabs() {
+    tabs.hidden = !recent.size;
+    tabs.replaceChildren(...Array.from(recent, ([key, line]) => {
+      const go = button(line.label, { title: openWords[line.open.at], 'data-logic-go': key }, () => host.open(line.open));
+      const close = button('×', { 'aria-label': 'Fermer l’accès à ' + line.label, title: 'Fermer sans supprimer la logique' }, () => {
+        recent.delete(key);
+        drawTabs();
+        (tabs.querySelector('button') ?? search).focus();
+      });
+      return el('span', {}, go, close);
+    }));
+  }
+  function visit(line: LogicLine) {
+    if (line.system === 'reaction' || line.system === 'rule' || line.system === 'memory') {
+      const key = line.system + ':' + line.key;
+      if (!recent.has(key) && recent.size >= 6) recent.delete(recent.keys().next().value!);
+      recent.set(key, line);
+      drawTabs();
+    }
+    host.open(line.open);
+  }
 
   let room: Room | undefined;
   let logic: LevelLogic | undefined;
@@ -58,7 +83,7 @@ export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal:
   const name = (id: string) => room?.entities.find(entity => entity.id === id)?.label ?? id;
 
   const lineButton = (line: LogicLine, context?: string) => {
-    const node = button('', { class: 'logic-line', 'data-logic-line': `${line.system}:${line.key}`, title: openWords[line.open.at] }, () => host.open(line.open));
+    const node = button('', { class: 'logic-line', 'data-logic-line': `${line.system}:${line.key}`, title: openWords[line.open.at] }, () => visit(line));
     node.append(glyph(systemIcons[line.system], line.system),
       el('span', { class: 'logic-line-text' },
         el('span', { class: 'logic-line-label', text: `${line.system === 'reaction' && line.group ? `${line.group} · ` : ''}${line.label}${line.off ? ' (désactivée)' : ''}` }),
@@ -78,12 +103,11 @@ export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal:
     summary.hidden = false;
     summary.append(el('p', { class: 'logic-summary-title', text: `« ${name(selected)} »` }));
     if (!mine.commanded.length && !mine.starts.length && !mine.read.length) {
-      summary.append(el('p', { class: 'logic-help', text: 'Rien ne programme encore cet objet.' }),
-        el('div', { class: 'logic-new' },
-          button('+ Quand il est actionné…', { 'data-logic-new': 'when', title: 'Nouvelle réaction déclenchée par cet objet' }, () => host.create('when')),
-          button('+ Le commander…', { 'data-logic-new': 'do', title: 'Nouvelle réaction qui commande cet objet' }, () => host.create('do'))));
-      return;
+      summary.append(el('p', { class: 'logic-help', text: 'Rien ne programme encore cet objet.' }));
     }
+    summary.append(el('div', { class: 'logic-new' },
+      button('+ Quand il est actionné…', { 'data-logic-new': 'when', title: 'Nouvelle réaction déclenchée par cet objet' }, () => host.create('when')),
+      button('+ Le commander…', { 'data-logic-new': 'do', title: 'Nouvelle réaction qui commande cet objet' }, () => host.create('do'))));
     for (const [title, lines, role] of rows) {
       if (!lines.length) continue;
       const group = el('div', { class: 'logic-summary-row', 'data-logic-role': role });
@@ -93,7 +117,9 @@ export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal:
   }
 
   function render() {
-    room = host.room();
+    const next = host.room();
+    if (next !== room) { recent.clear(); drawTabs(); }
+    room = next;
     selected = host.selected();
     if (!room) { list.replaceChildren(); return; }
     logic = levelLogic(room);
@@ -129,6 +155,8 @@ export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal:
   search.addEventListener('input', () => render(), { signal });
   only.addEventListener('change', () => render(), { signal });
   return {
+    visit,
+    clearTabs() { recent.clear(); drawTabs(); },
     /** The room or the selection changed: drawn again only when one of them did. */
     fill(force = false) {
       // Hidden behind « Arborescence »: computed again when its tab is chosen (`force`).

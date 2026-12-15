@@ -76,3 +76,6 @@ HEAD propre 7c79fa66, 16 commits devant main, aucun derrière. Node 24.22.3, npm
 
 ### O03a1–a2 · Intégration
 GraphView fournit snapshot/restore et clamp. La grille temporaire laisse les préférences natives intactes. Aucune écriture de Room. Reprendre par les accès et onglets transitoires.
+
+### O03a3–a4 · Navigation partielle
+LogicLine fournit déjà clé et propriétaire. Réutilisation de host.open et des intentions de création existantes. Accès de révision uniquement pour éviter toute réassociation après import. Palette par domaine différée.
