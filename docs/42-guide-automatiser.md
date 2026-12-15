@@ -737,3 +737,10 @@ Le passage se fait **en édition**. Pendant l'essai, le menu d'un nœud ne le pr
 - Régler le rapport allumé/éteint de « toutes les N s » : c'est moitié-moitié.
 - Garder le graphe haut avec une longue phrase sur un petit écran : chaque ligne de la phrase prend sur le graphe (à 1024 × 600, une phrase à quatre conditions, deux actions et un « sinon » ne laisse au graphe qu'environ 70 px de haut ; passez en « Graphe en grand »).
 - Rejouer un test : les commandes du jeu (forcer, lancer, pause) ne sont ni enregistrées ni rejouées.
+
+### Écrire une réaction sur un petit écran
+
+1. Dans **Automatiser → Réactions**, ouvrez une réaction. Activez **Focus** pour garder un aperçu de la salle et agrandir la fiche. Le bouton **Masquer la liste** en haut de la fiche libère le reste de la largeur.
+2. Choisissez **Quand** pour préciser le déclencheur, **Seulement si** pour ajouter une condition facultative, puis **Faire** pour ordonner les actions. Chaque accès place le focus sur le titre. Tab atteint ensuite les commandes du bloc. **Nom** revient au titre modifiable. **Options** déplie les réglages.
+3. Dans **Faire**, utilisez les flèches gauche et droite pour passer de **Liste** à **Résumé** puis **Chronologie**. Les mêmes flèches changent d’onglet lorsqu’un onglet a le focus. Début et Fin rejoignent les deux extrémités.
+4. Ctrl+F ou Cmd+F rouvre la liste et place le curseur dans la recherche. Désactivez **Focus** pour retrouver la hauteur précédente. Sur la poignée de hauteur, les flèches haut et bas ajustent le panneau et Début ou Fin le placent au minimum ou au maximum.

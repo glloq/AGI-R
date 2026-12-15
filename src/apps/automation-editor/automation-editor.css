@@ -278,10 +278,10 @@
 .rx-side-head [data-rx-models-toggle] { margin-left: auto; }
 .rx-primary { border-color: #3e7c6c; background: #2f5d52; color: #fff; font-weight: 600; }
 .rx-primary:hover:not(:disabled) { background: #387064; }
-.rx-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); border-bottom: 1px solid var(--line); }
-.rx-tabs button { flex: 1 1 0; padding: 4px 6px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); }
+.rx-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+.rx-tabs button { flex: 1 1 0; padding: 4px 1px; min-height: 28px; white-space: normal; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); }
 .rx-tabs button[aria-selected="true"] { border-bottom-color: var(--accent); color: #fff; font-weight: 600; }
-.rx-tabs b { display: inline-block; min-width: 1.4em; margin-left: 3px; padding: 0 4px; border-radius: 9px; background: #22323d; font-size: .7rem; font-weight: 600; }
+.rx-tabs b { display: inline-block; min-width: 1.4em; margin-left: 1px; padding: 0 2px; border-radius: 9px; background: #22323d; font-size: .7rem; font-weight: 600; }
 .rx-side > input[type="search"] { height: 26px; box-sizing: border-box; font-size: .8rem; }
 .rx-selection { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 6px 7px; border: 1px solid #5a4a2a; border-radius: 7px; background: #1e1a12; font-size: .8rem; }
 .rx-selection-name { display: inline-flex; align-items: center; gap: 4px; flex: 1 1 100%; color: #f0d6a5; font-weight: 600; }
@@ -337,8 +337,8 @@
 .rx-model:hover, .rx-model:focus-visible { border-color: var(--accent); background: #1a3040; outline: none; }
 
 /* The card. */
-.rx-card { flex: 1 1 0; min-width: 0; overflow-y: auto; padding: 8px 14px 14px; box-sizing: border-box; }
-.rx-fields { margin: 0; padding: 0; border: 0; min-width: 0; max-width: 62rem; display: grid; gap: 8px; }
+.rx-card { flex: 1 1 0; min-width: 0; min-height: 0; scroll-padding-block: 8px; overflow-y: auto; padding: 8px 14px 14px; box-sizing: border-box; }
+.rx-fields { margin: 0; padding: 0; border: 0; min-width: 0; max-width: 62rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .rx-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .rx-title { flex: 1 1 14rem; min-width: 8rem; height: 30px; box-sizing: border-box; padding: 0 8px; border: 1px solid transparent; border-radius: 6px; background: none; color: #fff; font-size: 1.02rem; font-weight: 650; }
 .rx-title:hover { border-color: #33485a; }
@@ -667,3 +667,24 @@
 :is(.mixed-filters, .sheet-bar, .port-picker, .rx-picker) > output { position: static; padding: 0; background: none; font-variant-numeric: tabular-nums; }
 .logic-ports [data-port-kind]::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; background: #58c7b5; }
 .logic-ports [data-port-kind="number"]::before { border-radius: 0; background: #83befb; }
+
+/* Section links stay outside the scrolling card so a focused field is never covered. */
+.rx-work { container-type: inline-size; flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.rx-jumps { display: flex; flex-wrap: wrap; gap: 3px; padding: 3px 6px; border-bottom: 1px solid var(--line); background: #101c25; }
+.rx-jumps button { padding: 3px 6px; min-height: 26px; }
+.rx-jumps [data-rx-list-toggle] { margin-right: auto; }
+.rx-jumps [aria-expanded="false"] { background: #24554d; border-color: #58cbb6; }
+.rx-jumps [data-rx-jump="when"] { color: var(--rx-when); }
+.rx-jumps [data-rx-jump="if"] { color: var(--rx-if); }
+.rx-jumps [data-rx-jump="do"] { color: var(--rx-do); }
+.auto-dock :is(button, input, select, summary, h5, .auto-grip):focus-visible { outline: 2px solid #9de8db; outline-offset: -2px; }
+@container (min-width: 940px) {
+  .rx-reaction > .rx-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: none; }
+  .rx-reaction > .rx-fields > * { grid-column: 1 / -1; min-width: 0; }
+  .rx-reaction > .rx-fields > :is([data-block="when"], [data-block="if"]) { grid-column: auto; }
+}
+@container (max-width: 500px) {
+  .rx-card { padding-inline: 7px; }
+  .rx-jumps button { padding-inline: 4px; font-size: .76rem; }
+  .rx-block h5, .rx-options summary, .rx-options .auto-field { flex-wrap: wrap; }
+}

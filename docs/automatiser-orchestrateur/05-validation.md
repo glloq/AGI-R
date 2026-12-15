@@ -213,3 +213,7 @@ Contrôles Playwright sur le Lab avec Chromium logiciel. Aucun débordement hori
 
 ### UI-03 · Preuve Canvas
 Dans la salle Combiner et comparer, deuxième énigme à 1366×768 en Focus à 100  0e zoom. Le test Playwright mesure les quatre coins de l’entrée numérique et de la sortie booléenne du comparateur par rapport à leur centre. Quatre correspondances sur le carré, zéro sur le disque. [Capture](preuves/ports-comparateur.jpg). Cette mesure ne qualifie pas tous les zooms.
+
+### UI-04 · Fiche et clavier
+
+Sur le build intermédiaire, Vitest 4 297 réussis et 2 ignorés, puis 10 parcours Chromium réussis en 3,6 min (Mixte quatre formats, ports, clavier, hauteur, Résumé, retour Focus, quatre parcours Réactions). Après ajustement des libellés, du défilement et du CSS, TypeScript, lint, build Vite, budget et les deux parcours clavier et hauteur ont réussi (27,2 s). [Fiche à 1024](preuves/fiche-1024.jpg) et [retour à 1366](preuves/fiche-1366.jpg). Restauration de la taille avec Options ouvertes, visibilité de la création, annulation du glisser et retour par les onglets contrôlés. Lecteur d’écran, matériel ancien et validation auteur restent ouverts.

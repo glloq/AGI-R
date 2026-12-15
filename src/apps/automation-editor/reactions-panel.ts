@@ -182,7 +182,17 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       <div class="rx-list" data-rx-motions role="list" aria-label="Mouvements enregistrés" hidden></div>
       <details class="rx-warnings" data-rx-warnings open hidden><summary></summary><div data-rx-warning-list></div></details>
     </aside>
-    <section class="rx-card" data-rx-card aria-label="Fiche"></section>
+    <div class="rx-work">
+      <nav class="rx-jumps" aria-label="Accès à la fiche" hidden>
+        <button type="button" data-rx-list-toggle aria-expanded="true"></button>
+        <button type="button" data-rx-jump="label">Nom</button>
+        <button type="button" data-rx-jump="when">Quand</button>
+        <button type="button" data-rx-jump="if">Seulement si</button>
+        <button type="button" data-rx-jump="do">Faire</button>
+        <button type="button" data-rx-jump="options">Options</button>
+      </nav>
+      <section class="rx-card" data-rx-card aria-label="Fiche"></section>
+    </div>
     <aside class="rx-journal" data-rx-journal aria-label="Journal du test" hidden>
       <div class="rx-side-title"><span>Journal</span><button type="button" class="auto-drop" data-rx-clear aria-label="Vider le journal" title="Vider le journal">⌫</button></div>
       <ol data-rx-log></ol>
@@ -214,6 +224,30 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     },
   };
   const card = q('[data-rx-card]');
+  const jumps = q('.rx-jumps');
+  const side = q('.rx-side');
+  const listToggle = q<HTMLButtonElement>('[data-rx-list-toggle]');
+  function showList(visible = true) {
+    if (listToggle.textContent && side.hidden === !visible) return;
+    side.hidden = !visible;
+    if (visible) side.scrollTop = 0;
+    listToggle.textContent = visible ? 'Masquer la liste' : 'Afficher la liste';
+    listToggle.setAttribute('aria-expanded', String(visible));
+    listToggle.title = visible ? 'Masquer la liste pour agrandir la fiche' : 'Afficher la liste';
+  }
+  listToggle.onclick = () => showList(!!side.hidden);
+  for (const jump of jumps.querySelectorAll<HTMLButtonElement>('[data-rx-jump]')) {
+    jump.onclick = () => {
+      const key = jump.dataset.rxJump;
+      const section = card.querySelector<HTMLElement>(key === 'label' ? '.rx-title' : `[data-block="${key}"]`);
+      if (!section) return;
+      if (section instanceof HTMLDetailsElement) section.open = true;
+      const target = section.querySelector<HTMLElement>('h5, summary') ?? section;
+      if (target.tagName === 'H5') target.tabIndex = -1;
+      target.focus({ preventScroll: true });
+      card.scrollTop += section.getBoundingClientRect().top - card.getBoundingClientRect().top - 6;
+    };
+  }
   const models = q('[data-rx-models]');
   const find = q<HTMLInputElement>('[data-rx-find]');
   const journal = q('[data-rx-journal]');
@@ -409,7 +443,10 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     return false;
   }
   function showTab(next: Tab) {
-    for (const item of root.querySelectorAll<HTMLElement>('[data-rx-tab]')) item.setAttribute('aria-selected', String(item.dataset.rxTab === next));
+    for (const item of root.querySelectorAll<HTMLElement>('[data-rx-tab]')) {
+      item.setAttribute('aria-selected', String(item.dataset.rxTab === next));
+      item.tabIndex = item.dataset.rxTab === next ? 0 : -1;
+    }
     list.hidden = next !== 'reactions';
     memoriesBox.hidden = next !== 'memories';
     motionsBox.hidden = next !== 'motions';
@@ -1131,6 +1168,8 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const wanted = focusAfter ?? active;
     focusAfter = undefined;
     card.replaceChildren();
+    jumps.hidden = !editing() || chosen?.kind !== 'reaction' || !draft;
+    if (jumps.hidden) showList();
     host.shown?.(chosen?.kind === 'reaction' ? draft : undefined);
     if (!room) return;
     const motion = chosen?.kind === 'motion' ? room.motions?.find(item => item.id === chosen!.id) : undefined;
@@ -1326,12 +1365,13 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     // Liste │ Chronologie: the same actions, read in order or in time.
     const views = el('span', { class: 'rx-views', role: 'radiogroup', 'aria-label': 'Présentation de « Faire »' });
     for (const [value, text] of [['list', 'Liste'], ['compact', 'Résumé'], ['timeline', 'Chronologie']] as const) {
-      views.append(button(text, { role: 'radio', 'aria-checked': String(doView === value), 'data-rx-do-view': value }, () => {
+      views.append(button(text, { role: 'radio', 'aria-checked': String(doView === value), tabindex: doView === value ? '0' : '-1', 'data-rx-do-view': value }, () => {
         if (doView === value) return;
         doView = value;
         if (value !== 'timeline') posing.stop(true);
         syncPreview();
         renderCard();
+        card.querySelector<HTMLButtonElement>('[data-rx-do-view][aria-checked="true"]')?.focus();
       }));
     }
     doBlock.querySelector('h5')!.append(views);
@@ -1606,7 +1646,12 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   q<HTMLButtonElement>('[data-rx-new]').onclick = () => newReaction();
   q<HTMLButtonElement>('[data-rx-new-memory]').onclick = newMemory;
   q<HTMLButtonElement>('[data-rx-clear]').onclick = () => { const entries = host.world().reactions?.log; if (entries) entries.length = 0; log.replaceChildren(); logShown = 0; };
-  for (const tabButton of root.querySelectorAll<HTMLButtonElement>('[data-rx-tab]')) tabButton.onclick = () => showTab(tabButton.dataset.rxTab as Tab);
+  for (const tabButton of root.querySelectorAll<HTMLButtonElement>('[data-rx-tab]')) tabButton.onclick = () => {
+    showTab(tabButton.dataset.rxTab as Tab);
+    side.scrollTop = 0;
+  };
+  showTab('reactions');
+  showList();
   find.oninput = () => renderList();
   // The list at the keyboard: ↑ ↓ from one to the next, Suppr removes, Ctrl+D duplicates, F2 renames.
   for (const box of [list, memoriesBox]) {
@@ -1713,7 +1758,8 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     turn: (axis: 'x' | 'y' | 'z', degrees: number, ids: readonly string[]) => posing.active && editing() && posing.turn(axis, degrees, ids),
     keyDown: (event: KeyboardEvent) => posing.active && editing() && posing.keyDown(event),
     /** Leaving the view or the atelier: no more keys posed, the view shows the room again. */
-    release() { posing.stop(true); posing.show(false); },
+    showList,
+    release() { showList(); posing.stop(true); posing.show(false); },
     /** Opens the card of a reaction (from elsewhere: an inspector, a sentence). */
     open(id: string) { if (reactions().some(item => item.id === id)) choose({ kind: 'reaction', id }); },
     /** Opens the card of a memory (from « Logique du niveau »). */

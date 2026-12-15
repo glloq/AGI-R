@@ -134,3 +134,6 @@ Point de départ 1e5def0e. Comparaison de la capture Complexe avec O02b/c. La ca
 
 ### 15 décembre 2026 · UI-03
 Transposition de la convention de typage du prototype O02c dans le Canvas natif. Formes partagées entre légende et ports, types tirés de WiringGraph et de portDescription. Pas de changement des coordonnées, du modèle ou des règles de connexion. La capture révèle encore un fil qui passe derrière le bloc Seuil dans Combiner et comparer. Le routage reste à revoir.
+
+### 15 décembre 2026 · UI-04
+Reprise de 22738e08. La fiche de la salle Réactions conserve les champs natifs et les trois présentations de Faire. Les accès restent hors de la zone déroulante et coûtent 33 px de hauteur sur la configuration 1024 × 600. Focus et le repli de la liste rendent davantage de place sans enregistrer une autre taille de panneau. Le premier essai après ouverture des options dépassait d’un pixel. La grille accepte maintenant de rétrécir et les libellés se replient. La capture de retour révélait aussi les boutons de création partiellement hors champ. Le changement explicite d’onglet replace la liste en haut.

@@ -173,3 +173,6 @@ Dans Mixte, chercher « Voyant du sas » retrouve la réaction qui le commande, 
 
 ### UX · Lire un comparateur
 Suivre les deux carrés à gauche pour retrouver les nombres comparés. Le rond à droite donne le résultat oui/non qui commande le voyant. Les points de saisie et le rayon de détection restent identiques. Pendant un test, la forme reste lisible quand la couleur du fil indique son activité.
+
+### UI-04 · Se déplacer sans perdre la réaction
+La liste se replie indépendamment de Focus. Ctrl+F la restaure. Les accès de section déplacent le focus avant la saisie et ouvrent Options si nécessaire. Un seul arrêt de tabulation par groupe d’onglets ou de présentations de Faire, avec sélection par flèches horizontales, Début et Fin. La poignée annonce la hauteur en pixels et restaure le réglage de départ sur annulation du pointeur.

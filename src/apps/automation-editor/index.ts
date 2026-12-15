@@ -75,7 +75,7 @@ const ROLE_WORDS: Readonly<Record<PlanMarkRole, string>> = { sensor: 'envoie un 
 const loadPlanPref = () => { try { return localStorage.getItem(PLAN_KEY) === 'on'; } catch { return false; } };
 
 const markup = `
-  <div class="auto-grip" data-auto-resize role="separator" aria-orientation="horizontal" tabindex="0" aria-label="Hauteur du graphe (flèches haut et bas)" title="Glisser pour régler la hauteur du graphe"></div>
+  <div class="auto-grip" data-auto-resize role="separator" aria-orientation="horizontal" tabindex="0" aria-label="Hauteur du panneau (flèches haut et bas, Début et Fin)" title="Glisser pour régler la hauteur du panneau"></div>
   <div class="auto-head">
     <button type="button" data-auto-back aria-label="Retour à la vue précédente" title="Retour à la vue précédente" disabled>←</button>
     <span class="auto-views" role="tablist" aria-label="Vue de l’atelier">
@@ -85,7 +85,7 @@ const markup = `
     </span>
     <span class="auto-spring"></span>
     <button type="button" data-auto-snapshot hidden title="Lire les objectifs, commandes, capacités et forçages du test">Bilan</button>
-    <button type="button" data-auto-focus aria-pressed="false" title="Focus : masquer temporairement les deux colonnes">Focus</button>
+    <button type="button" data-auto-focus aria-pressed="false" title="Focus · agrandir la zone de travail et masquer les colonnes temporairement">Focus</button>
     <button type="button" class="has-icon" data-auto-plan-toggle aria-label="Plan 2D" aria-pressed="false" title="Plan : le plan 2D du niveau à la place de la vue 3D, avec les objets reliés et leurs fils ; un clic choisit un objet. La vue 3D revient pendant le test">${icon('plan')}<span>Plan 2D</span></button>
     <button type="button" class="has-icon" data-auto-wide aria-pressed="false" aria-label="Élargir le panneau" title="Élargir : le panneau passe aussi sous les réglages (les réglages raccourcissent). Sinon, trois colonnes : liste, travail, réglages sur toute la hauteur">${icon('panelRight')}</button>
     <button type="button" class="has-icon" data-auto-big aria-pressed="false" aria-label="Atelier en grand" title="Atelier en grand : la vue 3D devient une vignette, et le panneau garde la hauteur pendant le test">${icon('scale')}</button>
@@ -924,6 +924,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     focusButton.setAttribute('aria-pressed', String(enabled));
   }
   focusButton.onclick = () => {
+    if (prefs.collapsed) { prefs.collapsed = false; savePrefs(); }
     focusColumns(!shell.hasAttribute('data-auto-focus'));
     applyLayout();
   };
@@ -954,11 +955,15 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   function applyView() {
     const shownView = currentView();
     dock.dataset.view = shownView;
-    for (const tab of dock.querySelectorAll<HTMLButtonElement>('[data-auto-view]')) tab.setAttribute('aria-selected', String(tab.dataset.autoView === shownView));
+    for (const tab of dock.querySelectorAll<HTMLButtonElement>('[data-auto-view]')) {
+      tab.setAttribute('aria-selected', String(tab.dataset.autoView === shownView));
+      tab.tabIndex = tab.dataset.autoView === shownView ? 0 : -1;
+    }
   }
   for (const tab of dock.querySelectorAll<HTMLButtonElement>('[data-auto-view]')) {
     tab.onclick = () => {
       const next = tab.dataset.autoView as View;
+      if (editor.editing && prefs.collapsed) { prefs.collapsed = false; savePrefs(); }
       if (!returning && currentView() !== next) {
         if (history.length >= 16) history.shift();
         history.push({ mode: currentView(), graph: view.snapshot() });
@@ -1079,22 +1084,55 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   // While the level plays the game comes first: the panel starts folded (its bar stays, to unfold
   // the test tools on demand); the author's own folding applies to editing only.
   let testOpen = false;
+  // Only grouped controls own these keys. Native form fields and the canvas keep theirs.
+  dock.addEventListener('keydown', event => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented) return;
+    const target = event.target;
+    if (!(target instanceof HTMLButtonElement) || !target.matches('[data-auto-view], [data-rx-tab], [data-rx-do-view]')) return;
+    const items = [...target.parentElement!.querySelectorAll('button')].filter(item => !item.disabled && item.getClientRects().length);
+    const at = items.indexOf(target);
+    if (at < 0) return;
+    let next: number;
+    if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = items.length - 1;
+    else if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') next = (at + (event.key === 'ArrowRight' ? 1 : -1) + items.length) % items.length;
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+    items[next]!.focus();
+    items[next]!.click();
+  }, { signal });
+
+  const grip = q('[data-auto-resize]');
+  let visibleShare = 0;
+  const maxShare = () => editor.editing ? SHARE.max : 0.38;
   const dockFolded = () => editor.editing ? prefs.collapsed : !testOpen;
   const applyLayout = () => {
     const top = Math.round(body.getBoundingClientRect().top + window.scrollY);
     const available = Math.max(VIEW_MIN + DOCK_MIN, window.innerHeight - top - 12);
     // While the level plays the view comes first — unless the graph was asked in large.
     const own = dock.dataset.view === 'wiring' ? prefs.share : prefs.rxShare;
-    const share = prefs.big ? (editor.editing ? 1 : BIG.test) : editor.editing ? own : Math.min(own, 0.38);
-    const viewMin = prefs.big && editor.editing ? BIG.view : VIEW_MIN;
+    const focused = editor.editing && shell.hasAttribute('data-auto-focus');
+    const large = prefs.big || (focused && !planOn);
+    const share = large ? (editor.editing ? 1 : BIG.test) : Math.min(own, maxShare());
+    const viewMin = large && editor.editing ? BIG.view : VIEW_MIN;
     // The row of the views (« Réactions », « Câblage avancé ») is added to the panel, not taken from the graph.
     const head = q('.auto-head').offsetHeight;
-    const dockHeight = dockFolded() ? 44 : Math.max(DOCK_MIN, Math.min(available - viewMin - 6, Math.round(available * share) + head));
+    const heightAt = (value: number) => Math.max(DOCK_MIN, Math.min(available - viewMin - 6, Math.round(available * value) + head));
+    const dockHeight = dockFolded() ? 44 : heightAt(share);
+    visibleShare = (dockHeight - head) / available;
     shell.style.setProperty('--auto-dock', `${dockHeight}px`);
     shell.style.setProperty('--auto-view', `${available - dockHeight - 6}px`);
     shell.style.setProperty('--auto-all', `${available}px`);
     dock.dataset.collapsed = String(dockFolded());
-    shell.toggleAttribute('data-auto-large', prefs.big && !dockFolded());
+    shell.toggleAttribute('data-auto-large', large && !dockFolded());
+    grip.hidden = large || dockFolded();
+    const max = heightAt(maxShare());
+    grip.setAttribute('aria-valuemin', String(heightAt(SHARE.min)));
+    grip.setAttribute('aria-valuemax', String(max));
+    grip.setAttribute('aria-valuenow', String(dockHeight));
+    grip.setAttribute('aria-valuetext', dockHeight + ' pixels');
+    grip.tabIndex = heightAt(SHARE.min) < max ? 0 : -1;
     // Three columns (NL-4, q. 580): the settings keep the whole height, unless the panel is widened
     // (or the atelier is in large, whose graph takes the whole width).
     // Under 1280 px the middle column is too narrow for the graph and the card: the panel keeps the width.
@@ -1102,7 +1140,8 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     shell.toggleAttribute('data-auto-wide', prefs.wide || forced);
     const wide = q<HTMLButtonElement>('[data-auto-wide]');
     wide.setAttribute('aria-pressed', String(prefs.wide || forced));
-    wide.disabled = forced;
+    wide.disabled = forced || focused;
+    wide.hidden = bigButton.hidden = focused;
     wide.setAttribute('aria-label', prefs.wide ? 'Rétrécir le panneau' : 'Élargir le panneau');
     const collapse = q<HTMLButtonElement>('[data-auto-collapse]');
     collapse.innerHTML = icon(dockFolded() ? 'up' : 'down');
@@ -1112,7 +1151,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     return available;
   };
   q<HTMLButtonElement>('[data-auto-collapse]').onclick = () => {
-    if (editor.editing) { prefs.collapsed = !prefs.collapsed; savePrefs(); } else testOpen = !testOpen;
+    if (editor.editing) { prefs.collapsed = !prefs.collapsed; if (prefs.collapsed) focusColumns(false); savePrefs(); } else testOpen = !testOpen;
     applyLayout();
   };
   q<HTMLButtonElement>('[data-auto-wide]').onclick = () => { prefs.wide = !prefs.wide; savePrefs(); applyLayout(); };
@@ -1166,10 +1205,12 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   };
   // Ctrl+F from the graph or from the page goes to this search: the browser's own finds nothing in a drawing.
   window.addEventListener('keydown', event => {
-    if (!on || dockFolded() || rules.shown || !(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 'f') return;
+    if (!on || rules.shown || !(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 'f') return;
     if (event.target !== document.body && !dock.contains(event.target as Node)) return;
     event.preventDefault();
     event.stopPropagation();
+    if (dockFolded()) q<HTMLButtonElement>('[data-auto-collapse]').click();
+    if (dock.dataset.view === 'reactions') reactionsPanel.showList();
     const field = overview && mixed ? mixed.search : dock.dataset.view === 'reactions' ? q<HTMLInputElement>('[data-rx-find]') : findInput;
     field.focus();
     field.select();
@@ -1184,24 +1225,34 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     shownRoom = undefined;
     render();
   };
-  const clampShare = (value: number) => Math.max(SHARE.min, Math.min(SHARE.max, value));
-  const grip = q('[data-auto-resize]');
+  const clampShare = (value: number) => Math.max(SHARE.min, Math.min(maxShare(), value));
   grip.addEventListener('pointerdown', event => {
-    if (dockFolded() || prefs.big) return;
+    if (grip.hidden || grip.tabIndex < 0 || event.button !== 0) return;
     grip.setPointerCapture(event.pointerId);
     const startY = event.clientY;
     const key = dock.dataset.view === 'wiring' ? 'share' : 'rxShare';
     const startShare = prefs[key];
     const available = applyLayout();
-    const move = (moveEvent: PointerEvent) => { prefs[key] = clampShare(startShare + (startY - moveEvent.clientY) / available); applyLayout(); };
+    const startVisible = visibleShare;
+    const move = (moveEvent: PointerEvent) => { prefs[key] = clampShare(startVisible + (startY - moveEvent.clientY) / available); applyLayout(); };
     grip.addEventListener('pointermove', move, { signal });
-    grip.addEventListener('pointerup', () => { grip.removeEventListener('pointermove', move); savePrefs(); }, { once: true, signal });
+    const finish = (end: PointerEvent) => {
+      grip.removeEventListener('pointermove', move);
+      grip.removeEventListener('pointerup', finish);
+      grip.removeEventListener('pointercancel', finish);
+      if (end.type === 'pointercancel') { prefs[key] = startShare; applyLayout(); }
+      else savePrefs();
+    };
+    grip.addEventListener('pointerup', finish, { signal });
+    grip.addEventListener('pointercancel', finish, { signal });
   }, { signal });
   grip.addEventListener('keydown', event => {
-    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    if (grip.hidden || grip.tabIndex < 0 || !['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
+    event.stopPropagation();
     const key = dock.dataset.view === 'wiring' ? 'share' : 'rxShare';
-    prefs[key] = clampShare(prefs[key] + (event.key === 'ArrowUp' ? 0.04 : -0.04));
+    prefs[key] = event.key === 'Home' ? SHARE.min : event.key === 'End' ? maxShare()
+      : clampShare(visibleShare + (event.key === 'ArrowUp' ? 0.04 : -0.04));
     savePrefs();
     applyLayout();
   }, { signal });
@@ -1411,6 +1462,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   planButton.addEventListener('click', () => {
     planOn = !planOn;
     try { localStorage.setItem(PLAN_KEY, planOn ? 'on' : 'off'); } catch { /* Kept for this visit only. */ }
+    applyLayout();
     syncPlan();
     if (planOn) plan.fit();
     report(planOn ? 'Plan : les objets reliés en couleur et leurs fils. Un clic choisit un objet (Maj : en ajoute), glisser déplace le plan, la molette zoome.' : 'Vue 3D : la salle telle qu’elle est.');

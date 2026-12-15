@@ -162,3 +162,6 @@ Choisir un objet affiche son nom, un sélecteur de rôle et les créations réel
 
 ### UI-03 · Formes des ports · 15 décembre 2026
 Le rond turquoise indique un signal oui/non et le carré bleu un nombre. La légende occupe le bandeau existant quand le graphe présente un nombre et dispose de la largeur nécessaire. Connexions reprend ces formes à côté des libellés. [Comparateur](preuves/ports-comparateur.jpg).
+
+### UI-04 · Espace de la fiche
+Les quatre onglets latéraux occupent deux rangées. Une barre fixe au-dessus de la fiche permet de replier la liste et de rejoindre cinq sections. À partir de 940 px de largeur disponible dans la fiche, Quand et Seulement si partagent une ligne. Faire conserve toute la largeur. Focus réserve 110 px à la scène en édition 3D et respecte la hauteur ordinaire du plan 2D hors mode grand.
