@@ -74,3 +74,9 @@ UI-01/02 : [prototype comparatif](prototypes/AGIR-Automatiser-O02.html) trois pa
 | Lot | Révision | Changement UI | Preuve |
 |---|---|---|---|
 | O02a | 0.6 | Comparatif initial et surface utile | Chromium, prototype seul ; pas de Lab ni validation auteur |
+
+## Révision O02b — 0.7
+UI-01 : [prototype O02b](prototypes/AGIR-Automatiser-O02b.html), Outils/Auteur/Système/Arbre, recherche, palette par objet et intentions Quand/Tant que, accès neutre si nécessaire ; filtrage des actions compatibles de fixture. UI-02 : vue Mixte/Réactions/Circuits, cinq logiques sur quatre feuilles, filtre par feuille, fermer/réouvrir et localiser ; stage 846×595 à 1366×768 sans banc, 846×460 avec banc ; panneaux 160–400 px, Focus centre 1366 px, étude/test masqués par défaut. UI-04 : inspecteur source/cible et références inter-pièces, navigation sans copier la logique. UI-05/07 : scénarios capsule/zoom/vue/HUD et ZIA, édition ordonnée, prévisualisation réaffectation simple. Sous-nœuds à ports, graphe libre Canvas et vrai plan restent à faire ; carte repliable ne change pas comportement. [Mesures](O02b-hybride-contextuel.md).
+| Lot | Révision | Changement UI | Preuve |
+|---|---|---|---|
+| O02b | 0.7 | Vue hybride, contexte, espace utile et inspecteur | Chromium autonome, pas Lab ni auteur |

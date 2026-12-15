@@ -47,3 +47,6 @@ Voir [audit O00](O00-audit.md) et [catalogue des ports natifs](O00-catalogue-por
 
 ## O02a — maquette comparative
 [Comparaison et résultats](O02a-comparatif-ui-ux.md), [prototype autonome](prototypes/AGIR-Automatiser-O02.html). UI/UX 0.6. Neuf parcours scriptés réussis ; le choix d'intention neutre de C coûte un geste sur les cas présélectionnés de A/B. Ce n'est pas une validation auteur. G0/G1/G2 restent ouverts ; O02b améliore les parcours contextuels et scénarios complexes.
+
+## O02b — création contextuelle et vue mixte
+[Étude et mesures O02b](O02b-hybride-contextuel.md), [prototype](prototypes/AGIR-Automatiser-O02b.html). UI/UX 0.7, douze parcours scriptés, cinq logiques démo, panneaux et banc repliables, navigation et réaffectation limitée. O02c revue et maquette consolidée ; G0/G1/G2 ouverts.

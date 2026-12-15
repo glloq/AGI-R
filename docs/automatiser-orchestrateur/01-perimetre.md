@@ -68,3 +68,6 @@ Voir [contrat O01a](O01a-contrat-orchestrateur.md) et [organisation O01b](O01b-f
 
 ## Révision O02a — 0.6
 Aucun changement des contrats natifs. Maquette [O02a](O02a-comparatif-ui-ux.md) compare trois projections d'une configuration simplifiée (reaction/wire), pas trois moteurs. Façade C reste candidate, préférer intention déduite du contexte lorsque non ambiguë, sans conversion implicite. Ne pas déduire de gain runtime ni existence de port des neuf tests maquette. O02b élargit aux domaines robot, caméra, ZIA, cycles et ressources.
+
+## Révision O02b — 0.7
+Contrat natif inchangé. Le prototype [O02b](O02b-hybride-contextuel.md) filtre événements/états et actions de la fixture ; ne pas assimiler le modèle maquette à Room. Stat non enregistrée traitée comme indisponible dans simulateur = cible proposée, à raccorder à autorité réelle (lecture native 0 si absente). Réaction multi-actions ordonnée et lien continu distincts ; réaffectation porte à cible compatible avec source partagée, aucun état privé. Refus de conflit maquette conservateur, validation réelle demeure editor.commit/Room. Carte repliable ≠ sous-nœud à ports.

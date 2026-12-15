@@ -52,3 +52,6 @@ O00a (lecture statique) documenté : [audit](O00-audit.md), [ports](O00-catalogu
 
 ## O02a — comparatif initial réalisé
 [Maquette et résultats](O02a-comparatif-ui-ux.md). O02b : palette contextuelle, approche hybride sans geste superflu, plusieurs feuilles/logiques, sous-nœuds, capsule/ZIA/cycles et comparaison auteur ; O02c si besoin : synthèse et validation. G0/G1/G2 non franchis, aucun passage en intégration. Réutiliser preuves O00c et compléter qualification avant O03.
+
+## O02b — étude hybride réalisée
+[Prototype et rapport](O02b-hybride-contextuel.md), révision 0.7. O02c : consolider navigation, vrais sous-nœuds visuels et édition/câblage, scénario de cycle/attentes, remappage des références ; revue auteur et limites. Préparer périmètre O03/O04, compléter qualification O00. Aucun gate franchi ; aucun développement de production.

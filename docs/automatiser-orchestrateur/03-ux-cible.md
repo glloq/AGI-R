@@ -69,3 +69,9 @@ UX-01/02/05 : parcours scriptés A=4/3/4, B=3/4/5, C=4/4/5 gestes significatifs,
 | Lot | Révision | Changement UX | Mesure / preuve |
 |---|---|---|---|
 | O02a | 0.6 | Parcours élémentaires et instrumentation | gestes scriptés sur maquette, temps non exploité |
+
+## Révision O02b — 0.7
+UX-01/02/05/10/12 : six tâches, mêmes données et même source sélectionnée, contextuel 3/3/4/5/4/3 vs neutre 4/4/5/6/5/4, soit 22 vs 28 gestes d'édition ; 12/12 configurations et simulation conformes. Le gain construit par présélection n'inclut ni choix objet ni gestes réels d'ouverture menu ; pas de mesure humaine. UX-03/07/21 : localisation du voyant Atelier depuis logique Sas, fermeture/réouverture. UX-13 : copie simple vers Porte secondaire avec source partagée affichée et undo/redo ; remappage général non couvert. UX-09/15 : banc optionnel et réarmement ; essai remplace fixture uniquement, restauration démo explicite. Focus, redimensionnement et recherche testés. O02c : parcourir tâches avancées, comparer contexte réel, tester auteur ; ne pas déclarer cibles validées. [Rapport](O02b-hybride-contextuel.md).
+| Lot | Révision | Changement UX | Mesure / preuve |
+|---|---|---|---|
+| O02b | 0.7 | Suppression du choix d'intention redondant | gestes scriptés sur fixture, pas test auteur |
