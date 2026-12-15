@@ -137,3 +137,6 @@ Sélectionner plusieurs nœuds, Maj+F10, Connexions du montage. Échap revient a
 
 ### O09 · Pièces et signaux
 Dans conduit, choisir local pour isoler le voyant. Toutes les pièces retrouve les autres circuits. Sur réactions, le message alarme montre ses deux fiches liées et sa provenance.
+
+### O10 · Séquences compactes
+Choisir Résumé sur Ouvrir le sas, puis la deuxième action pour éditer son attente dans la liste native. Le mode Chronologie garde son éditeur de clés.

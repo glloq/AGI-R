@@ -126,3 +126,6 @@ Le menu contextuel d’une sélection multiple propose Connexions du montage. La
 
 ### O09 · Pièces et signaux
 Mixte propose les pièces du plan et les mémoires et messages déclarés dans la logique. Chaque carte indique les pièces de ses objets, hors coulisses.
+
+### O10 · Séquences compactes
+Faire propose Résumé entre Liste et Chronologie. Une ligne par action racine, avec numéro, simultanéité et libellé complet au survol.

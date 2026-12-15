@@ -41,3 +41,5 @@ O06–O07 : JS 292817 octets et CSS 43844 bruts, jeu 448,0 ko gzip hors boot. Re
 O08a · Frontière du montage · 293931 octets JS et 43844 CSS bruts, jeu 448,0 ko gzip hors boot. Un parcours des fils à la demande.
 
 O09 · Pièces et signaux · 295203 octets JS et 43904 CSS bruts, jeu 448,0 ko gzip hors boot. Groupes dérivés à chaque révision visible de Mixte.
+
+O10 · Séquences compactes · 295703 octets JS et 44411 CSS bruts, jeu 448,0 ko gzip hors boot. Le résumé ne crée pas les sélecteurs de chaque ligne.

@@ -100,3 +100,6 @@ Projection pure de WiringEdge, aucune écriture. Le bilan ne crée pas de groupe
 
 ### O09 · Pièces et signaux
 planRoomGroups fournit la même appartenance que l’Arbre. Le filtre spatial retient les lignes qui nomment un objet du groupe. Les références sans objet restent visibles dans Toutes les pièces. Les murs partagés et la navigation de retour depuis une autre pièce restent ouverts.
+
+### O10 · Séquences compactes
+stepsText conserve les délais, les attentes et les branches. Renvoi à la ligne native plutôt que seconde fiche de paramètres. Pas de nouvel ordonnanceur ni de rollback.

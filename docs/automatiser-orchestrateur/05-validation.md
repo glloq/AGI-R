@@ -159,3 +159,6 @@ S47/S51 partiels. Vitest automation-boundary valide les deux types, le fan-out e
 
 ### O09 · Pièces et signaux
 Deux tests automatiser-synthese réussis. Filtrage réversible et références de message exactes. S40 partiel, aucun essai inter-World.
+
+### O10 · Séquences compactes
+Playwright Résumé réussi à 1366×768. Sept lignes présentes, édition de 1 à 2 s, annulation à 1 s puis retour à la chronologie. Visibilité simultanée de cinq lignes et cycles industriels complets non qualifiés.

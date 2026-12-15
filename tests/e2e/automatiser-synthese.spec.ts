@@ -23,3 +23,24 @@ test('un message de niveau relie les fiches émettrice et réceptrice', async ({
   await expect(page.locator('[data-mixed-line="reaction:alarm-message"]')).toBeVisible();
   await expect(page.locator('[data-mixed-line="message:alarme"]')).toContainText('reçu par');
 });
+
+test('Résumé ouvre le bon champ de délai et conserve la chronologie', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await openTestRoom(page, fixtureRoom('salles/reactions'), { atelier: 'automatiser', start: 'sandbox' });
+  await page.locator('[data-logic-line="reaction:open-hall"]').click();
+  const compact = page.locator('[data-rx-do-view="compact"]');
+  await compact.click();
+  const rows = page.locator('.rx-compact button');
+  await expect(rows).toHaveCount(7);
+  await expect(rows.nth(1)).toContainText('1 s');
+  await rows.nth(1).click();
+  await expect(page.locator('[data-key="do.1.subject"]')).toBeFocused();
+  await page.locator('[data-key="do.1.seconds"]').fill('2');
+  await page.locator('[data-key="do.1.seconds"]').press('Tab');
+  await compact.click();
+  await expect(rows.nth(1)).toContainText('2 s');
+  await page.locator('[data-edit-undo]').click();
+  await expect(rows.nth(1)).toContainText('1 s');
+  await page.locator('[data-rx-do-view="timeline"]').click();
+  await expect(page.locator('[data-rx-do-view="timeline"]')).toHaveAttribute('aria-checked', 'true');
+});

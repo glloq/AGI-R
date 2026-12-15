@@ -13,7 +13,7 @@ import {
 } from '../../content/reactions';
 import {
   actionKey, detects, freshId, isInteractive, linkedInputs, memoryKindNames, memoryText, objectActions, objectRoles, objectTerms, objectTriggers, triggerChoice,
-  motionSummary, reactionObjects, reactionSentence, reactionSummary, reactionWarnings, roomIds, sentenceParts, stepFamily, stepText, toId, triggerFamily,
+  motionSummary, reactionObjects, reactionSentence, reactionSummary, reactionWarnings, roomIds, sentenceParts, stepFamily, stepsText, stepText, toId, triggerFamily,
   type StepFamily, type TriggerFamily,
 } from '../../content/reaction-words';
 import { applyModel, reactionModels } from '../../content/reaction-models';
@@ -240,7 +240,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   let draft: Reaction | undefined;
   let draftMemory: Memory | undefined;
   /** « Faire » as a list or as a timeline (docs/46 § 6.3). */
-  let doView: 'list' | 'timeline' = 'list';
+  let doView: 'list' | 'compact' | 'timeline' = 'list';
   /** « + action à 2,4 s »: the next action added to the top list starts there. */
   let placeAt: number | undefined;
   /** Keys posed in the view and the preview at the play head (docs/46 § 6.5). */
@@ -1251,6 +1251,24 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       report: text => host.report(text),
     }, stretchMotion);
   }
+  /** Existing action paths and sentence vocabulary. Open the list at the exact field. */
+  function compactSteps(reaction: Reaction, now: string | undefined) {
+    const list = el('ol', { class: 'rx-compact', 'aria-label': 'Résumé des actions' });
+    reaction.do.forEach((step, index) => {
+      const key = 'do.' + index;
+      const active = now === key || now?.startsWith(key + '.');
+      const text = stepsText(room!, [step]);
+      const open = button('', { title: text, 'data-key': key + '.summary' }, () => {
+        doView = 'list';
+        focusAfter = key + '.subject';
+        renderCard();
+      });
+      open.append(el('span', { text: (index + 1) + (step.start === 'with' ? ' ⇉' : ' ↓') }),
+        glyph(stepIcons[stepFamily(step)], stepFamily(step)), el('span', { text }));
+      list.append(el('li', { 'data-rx-step': key, ...(active ? { 'data-now': '' } : {}) }, open));
+    });
+    return list;
+  }
   function reactionCard(reaction: Reaction) {
     const box = el('div', { class: 'rx-reaction', 'data-rx-card-of': reaction.id });
     const fieldset = el('fieldset', { class: 'rx-fields' });
@@ -1305,14 +1323,14 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const storedReaction = reactions().find(item => item.id === reaction.id);
     const now = playing && storedReaction ? keyOf(storedReaction.do, playing) : undefined;
     const doBlock = block('do', 'Faire', doView === 'timeline' ? 'dans le temps : glisser une barre, tirer son bord, ◆ poser des clés' : 'de haut en bas — ↓ après la précédente, ⇉ avec elle', 'play',
-      doView === 'timeline' ? timelineFor(reaction, now) : stepsBox([], reaction.do, now));
+      doView === 'timeline' ? timelineFor(reaction, now) : doView === 'compact' ? compactSteps(reaction, now) : stepsBox([], reaction.do, now));
     // Liste │ Chronologie: the same actions, read in order or in time.
     const views = el('span', { class: 'rx-views', role: 'radiogroup', 'aria-label': 'Présentation de « Faire »' });
-    for (const [value, text] of [['list', 'Liste'], ['timeline', 'Chronologie']] as const) {
+    for (const [value, text] of [['list', 'Liste'], ['compact', 'Résumé'], ['timeline', 'Chronologie']] as const) {
       views.append(button(text, { role: 'radio', 'aria-checked': String(doView === value), 'data-rx-do-view': value }, () => {
         if (doView === value) return;
         doView = value;
-        if (value === 'list') posing.stop(true);
+        if (value !== 'timeline') posing.stop(true);
         syncPreview();
         renderCard();
       }));
