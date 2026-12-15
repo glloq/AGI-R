@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 
 export const SOURCE = 'public/demos/AGI-R_NeuralBoot_V77_runtime.html';
 export const TARGET = 'src/loading/neural-boot/engine.js';
+export const IGNITION = 'src/loading/neural-boot/ignition-audio.js';
 
 /** Replaces `from` exactly once in `text` (the reference changed if it is missing or repeated). */
 function once(text, from, to, what) {
@@ -24,7 +25,11 @@ function once(text, from, to, what) {
 
 const literal = text => '`' + text.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${') + '`';
 
-export function extract(html) {
+export function extract(html, ignition = readFileSync(IGNITION, 'utf8')) {
+  // Inline the one source of the V8 synth into the generated engine. No runtime import,
+  // duplicated production implementation or dependency on the game audio player.
+  const ignitionCode = ignition.replace(/^export (?=(?:const|function)\b)/gm, '');
+  if (/^\s*(?:import|export)\b|\bimport\(/m.test(ignitionCode)) throw new Error('Le synthétiseur V8 doit rester autonome.');
   const css = /<style>([\s\S]*?)<\/style>/.exec(html)?.[1];
   const markup = /<body>([\s\S]*?)<script>/.exec(html)?.[1];
   const script = /<script>'use strict';\n\(\(\)=>\{\n([\s\S]*?)\n\}\)\(\);<\/script>/.exec(html)?.[1];
@@ -82,7 +87,8 @@ export function extract(html) {
 // Moteur du Neural Boot V77 (dessin, animations, sons, régulation 12/10/8 i/s) tel que validé ;
 // seuls son DOM (une racine fantôme), sa configuration et ses signaux sont passés en arguments.
 /* eslint-disable */
-import { sampleRate as ignitionRate, flashTime as ignitionFlashTime, duration as ignitionDuration, ignitionPulse, ignitionOffset, fillIgnition, cachedIgnition, rememberIgnition } from './ignition-audio.js';
+${ignitionCode}
+const ignitionRate = sampleRate, ignitionFlashTime = flashTime, ignitionDuration = duration;
 export const NEURAL_BOOT_CSS = ${literal(style)};
 export const NEURAL_BOOT_MARKUP = ${literal(`<div class="nb-body">${markup}<slot name="over"></slot></div>`)};
 export function startNeuralBoot(root, options, hooks) {

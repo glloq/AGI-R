@@ -134,6 +134,8 @@ for (const [from, edges] of graph) {
  */
 const ALLOWED = {
   core: [],
+  // Browser services at the leaves, shared by boot and audio without importing either.
+  platform: [],
   // Editable geometry of the Meshs atelier (docs/53): pure arithmetic, no dependency.
   geometry: [],
   content: ['core', 'geometry'],
@@ -146,7 +148,7 @@ const ALLOWED = {
 };
 // `loading` reaches the WebP encoder only from its Lab worker (ADR 0099), never from the Player.
 const EXTERNAL = {
-  core: [], geometry: [], content: ['zod'], runtime: ['zod'], audio: [], loading: ['zod', '@jsquash/webp'],
+  core: [], platform: [], geometry: [], content: ['zod'], runtime: ['zod'], audio: [], loading: ['zod', '@jsquash/webp'],
   rendering: ['three'], apps: ['three', 'zod'], '(racine)': [],
 };
 const violations = [];
@@ -155,7 +157,11 @@ for (const [from, edges] of graph) {
   for (const edge of edges) {
     if (edge.to) {
       const target = folderOf(edge.to);
-      if (target !== folder && !(ALLOWED[folder] ?? []).includes(target)) violations.push(`${id(from)} → ${id(edge.to)} (${edge.kind})`);
+      // Only these two dependency-free browser services cross the loading/audio boundary.
+      // Do not open a general platform dependency to either layer.
+      const bootAudioPort = (folder === 'loading' || folder === 'audio') && target === 'platform'
+        && ['platform/audio-context.ts', 'platform/audio-volume.ts'].includes(id(edge.to));
+      if (target !== folder && !bootAudioPort && !(ALLOWED[folder] ?? []).includes(target)) violations.push(`${id(from)} → ${id(edge.to)} (${edge.kind})`);
     } else if (edge.kind !== 'type' && !(EXTERNAL[folder] ?? []).includes(edge.external)) violations.push(`${id(from)} → ${edge.spec} (${edge.kind})`);
   }
 }

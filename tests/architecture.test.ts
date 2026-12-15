@@ -110,8 +110,13 @@ test('l’entrée du jeu n’atteint ni le Studio, ni le Lab, ni les ressources 
 test('le jeu dessine son Neural Boot avant d’importer le moteur (lot NB)', () => {
   const boot = staticClosure('src/game.ts');
   // The storage of a branch preview and the build stamp (docs/90) come first: a few hundred bytes.
-  expect(boot.sort()).toEqual(['game.ts', 'loading/neural-boot/index.ts', 'loading/preview-storage.ts', 'loading/build-stamp.ts'].sort());
-  // The engine of the boot is generated from the V77 reference and imports nothing.
+  // Only the two browser audio leaves are added by V8; no player, audio bank or engine is reached.
+  expect(boot.sort()).toEqual(['game.ts', 'loading/neural-boot/index.ts', 'loading/preview-storage.ts', 'loading/build-stamp.ts', 'platform/audio-context.ts', 'platform/audio-volume.ts'].sort());
+  for (const leaf of ['platform/audio-context.ts', 'platform/audio-volume.ts']) {
+    expect(staticClosure(`src/${leaf}`)).toEqual([leaf]);
+    expect(readFileSync(`src/${leaf}`, 'utf8')).not.toMatch(/^\s*import\b|\bimport\(/m);
+  }
+  // The engine of the boot is generated from the V77 reference and the V8 synth, and imports nothing.
   expect(readFileSync('src/loading/neural-boot/engine.js', 'utf8')).not.toMatch(/^\s*import\b|\bimport\(/m);
   expect(readFileSync('src/game.ts', 'utf8')).toContain("import('./game-runtime')");
   const runtime = staticClosure('src/game-runtime.ts');
@@ -156,4 +161,16 @@ test('le jeu (index.html) et le Studio (studio/index.html) ont le même écran d
   const screen = (html: string) => /<section id="boot"[\s\S]*?<\/section>/.exec(html)![0].replace(/^(<section id="boot"[^>]*) hidden>/, '$1>');
   expect(styles(game)).toBe(styles(studio));
   expect(screen(game)).toBe(screen(studio));
+});
+
+// The two historical API paths must remain facades, never create a second service instance.
+test('le boot et le moteur audio partagent les mêmes services navigateur', async () => {
+  const legacyContext = await import('../src/audio/context');
+  const platformContext = await import('../src/platform/audio-context');
+  const legacyVolume = await import('../src/audio/volume');
+  const platformVolume = await import('../src/platform/audio-volume');
+  expect(legacyContext.audioContext).toBe(platformContext.audioContext);
+  expect(legacyContext.holdAudioContext).toBe(platformContext.holdAudioContext);
+  expect(legacyVolume.masterVolume).toBe(platformVolume.masterVolume);
+  expect(legacyVolume.onMasterVolume).toBe(platformVolume.onMasterVolume);
 });

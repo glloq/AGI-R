@@ -1,7 +1,7 @@
 import { NEURAL_BOOT_CSS, NEURAL_BOOT_MARKUP, startNeuralBoot, type NeuralBootConfig, type NeuralBootEngine, type NeuralBootMetrics } from './engine';
 
-import { audioContext, holdAudioContext } from '../../audio/context';
-import { masterVolume, onMasterVolume } from '../../audio/volume';
+import { audioContext, holdAudioContext } from '../../platform/audio-context';
+import { masterVolume, onMasterVolume } from '../../platform/audio-volume';
 
 export type { NeuralBootConfig } from './engine';
 
