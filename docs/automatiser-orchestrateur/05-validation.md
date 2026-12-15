@@ -144,3 +144,6 @@ Typecheck et lint réussis. Cinq tests mesure-o03 réussis avec délais CI sur p
 
 ### O03c · S33/S39/S54 partiels
 Vitest logic-sheets et level-logic, 6 réussites. Rejet des doublons, clés supplémentaires, titre blanc, référence incomplète et dépassements. Aller-retour JSON, export gameLevel identique octet pour octet, snapshots comparés à chacun des 120 ticks sur reactionsLabRoom. Playwright feuille auteur a révélé une sélection trop tôt après commit. Après correction, test réussi, y compris annulation, renommage, fermeture, suppression, undo et redo. Reste à qualifier fichier .agir réel avec ressources, portée pièce et restauration des préférences.
+
+### O04 · S16–19 et S37 partiels
+Vitest automation-ports réussi pour porte, voyant, capsule, convoyeur, comparateur et huit entrées d’animation. Playwright connexions de la sélection réussi sur lampe. Coûts dans docs/couts/lab.md. Aucune conclusion sur refus ou commande en attente dans World.

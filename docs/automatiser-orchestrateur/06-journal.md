@@ -85,3 +85,6 @@ La colonne et Mixte appellent le même index de présentation. Cache borné à l
 
 ### O03c · Feuilles globales
 Room.logicSheets optionnel sans nouvelle version selon AGENTS. Limites initiales 32 feuilles, 64 caractères et 256 références par feuille. Les seules références admises sont réaction par id et règle par to/input. Le dialogue prépare une modification, validée par editor.commit. La notification du Sandbox arrive en microtâche, donc sélection après reconstruction des options. withoutEditData retire les feuilles avant la collecte des dépendances dans gameLevel, partagé par compileDraft et gamePackageOf. Les références orphelines restent réparables, jamais de recherche par titre. Portée pièce et prévention de réutilisation d’un ancien identifiant de réaction restent à étudier.
+
+### O04 · Descripteurs de sélection
+Réutilisation de ports, isOptionalInput, mechanismNames, mechanismSummary, inputName et inputRange. signalKind ne prouve pas une sortie. Les traits et champs restent gérés par leurs propriétaires natifs. Catalogue global et diagnostic en jeu ouverts.

@@ -626,3 +626,7 @@
 .sheet-choices { max-height: 42vh; overflow-y: auto; }
 .sheet-choices label { display: block; padding: 3px; overflow-wrap: anywhere; }
 .sheet-choices label:hover { background: #243746; }
+.logic-ports { font-size: .8rem; overflow-wrap: anywhere; }
+.logic-ports summary { cursor: pointer; color: #a7dafa; }
+.logic-ports p { padding: 4px 0; margin: 0; }
+.logic-ports small { color: var(--muted); }

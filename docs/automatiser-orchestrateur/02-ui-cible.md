@@ -111,3 +111,6 @@ Mode explicite du panneau central. Les cartes des sept familles indiquent leur p
 
 ### O03c · Feuilles de niveau
 Dans Mixte, Niveau entier conserve toutes les lignes. + Feuille crée une vue nommée. Modifier propose les réactions et circuits identifiés par leurs clés. Les références absentes sont signalées et peuvent être décochées. Fermer ramène au niveau entier.
+
+### O04 · Connexions objet
+Dans Logique, sélectionner un mécanisme puis développer Connexions. Chaque entrée indique son type, sa plage numérique native et le fil qui la pilote. La sortie indique les destinataires. Les paramètres restent dans l’inspecteur du Lab.

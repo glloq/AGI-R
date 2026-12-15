@@ -122,3 +122,6 @@ Choisir Mixte, puis Ctrl+F. Chercher alarme, ouvrir la réaction et revenir par 
 
 ### O03c · Organiser sans dupliquer
 Nommer, cocher et enregistrer. Échap abandonne. Une même réaction peut figurer dans plusieurs feuilles. Renommer garde l’identifiant. Supprimer demande une confirmation et ne retire que la feuille. Annuler et Rétablir utilisent l’historique de la salle. Recherche et choix de famille restent communs à Mixte pour le moment.
+
+### O04 · Lire une commande
+Sélectionner Lampe centrale puis Interrupteur de la lampe dans la scène lampe. La première reçoit la commande et ne propose aucune sortie. Le second indique sa destination. Vérifier en test l’état effectivement atteint.

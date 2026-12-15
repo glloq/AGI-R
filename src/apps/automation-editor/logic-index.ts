@@ -1,3 +1,4 @@
+import { objectPorts } from './object-ports';
 import type { Room } from '../../content/room';
 import { filterLogic, logicRoleWords, objectLogic, type LevelLogic, type LogicLine, type LogicOpen, type LogicSystem } from '../../content/level-logic';
 import type { IconName } from '../icons';
@@ -103,6 +104,8 @@ export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal:
     ];
     summary.hidden = false;
     summary.append(el('p', { class: 'logic-summary-title', text: `« ${name(selected)} »` }));
+    const entity = room?.entities.find(item => item.id === selected);
+    if (room && entity) summary.append(objectPorts(room, entity));
     if (!mine.commanded.length && !mine.starts.length && !mine.read.length) {
       summary.append(el('p', { class: 'logic-help', text: 'Rien ne programme encore cet objet.' }));
     }

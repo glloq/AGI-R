@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { fixtureRoom, openTestRoom } from './helpers';
+import { fixtureRoom, openTestRoom, selectEntity } from './helpers';
 
 test('mesures Automatiser sur la salle réactions', async ({ page }, info) => {
   test.setTimeout(120000);
@@ -148,4 +148,19 @@ test('feuille auteur : annuler, classer, renommer, fermer, supprimer et annuler 
   await expect(mixed.locator('[data-mixed-line]')).toHaveCount(1);
   await page.locator('[data-edit-redo]').click();
   await expect(sheet.locator('option')).toHaveCount(1);
+});
+
+test('les connexions de la sélection distinguent la source de sa lampe', async ({ page }) => {
+  await openTestRoom(page, fixtureRoom('salles/lampe'), { atelier: 'automatiser', start: 'sandbox' });
+  const panel = page.locator('.logic-ports');
+  await selectEntity(page, 'centre-lamp');
+  await page.locator('[data-left-tab="logic"]').click();
+  await panel.locator('summary').click();
+  await expect(panel).toContainText('Aucune sortie câblable');
+  await expect(panel.locator('[data-port-input="in"]')).toContainText('Interrupteur de la lampe');
+  await selectEntity(page, 'lamp-switch');
+  await page.locator('[data-left-tab="logic"]').click();
+  await panel.locator('summary').click();
+  await expect(panel).toContainText('Sortie oui/non · 1 fil');
+  await expect(panel.locator('[data-port-input]')).toHaveCount(0);
 });
