@@ -33,6 +33,7 @@ import { mountLogicIndex } from './logic-index';
 import type { LogicOpen } from '../../content/level-logic';
 import { markAt, planMarks, planWires, reactionWires, type PlanMark, type PlanMarkRole } from '../../content/plan-wiring';
 import type { Reaction } from '../../content/reactions';
+import { roomPreview } from './room-preview';
 import { mountPlanPanel } from '../plan/plan-panel';
 import { viewLease } from '../plan/view-lease';
 
@@ -85,6 +86,7 @@ const markup = `
     </span>
     <span class="auto-spring"></span>
     <button type="button" data-auto-snapshot hidden title="Lire les objectifs, commandes, capacités et forçages du test">Bilan</button>
+    <button type="button" data-auto-camera aria-haspopup="dialog" title="Naviguer et sélectionner dans la salle">Vue 3D</button>
     <button type="button" data-auto-focus aria-pressed="false" title="Focus · agrandir la zone de travail et masquer les colonnes temporairement">Focus</button>
     <button type="button" class="has-icon" data-auto-plan-toggle aria-label="Plan 2D" aria-pressed="false" title="Plan : le plan 2D du niveau à la place de la vue 3D, avec les objets reliés et leurs fils ; un clic choisit un objet. La vue 3D revient pendant le test">${icon('plan')}<span>Plan 2D</span></button>
     <button type="button" class="has-icon" data-auto-wide aria-pressed="false" aria-label="Élargir le panneau" title="Élargir : le panneau passe aussi sous les réglages (les réglages raccourcissent). Sinon, trois colonnes : liste, travail, réglages sur toute la hauteur">${icon('panelRight')}</button>
@@ -879,7 +881,11 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     selected: () => editor.selection?.id,
     create: createReaction,
     open(target: LogicOpen) {
-      if (target.at === 'reaction') { showView('reactions'); reactionsPanel.open(target.id); }
+      if (target.at === 'reaction') {
+        showView('reactions');
+        reactionsPanel.open(target.id);
+        if (shell.hasAttribute('data-auto-central')) reactionsPanel.showList(false);
+      }
       else if (target.at === 'memory') { showView('reactions'); reactionsPanel.openMemory(target.id); }
       else if (target.at === 'rule') { showView('wiring'); openRule(target); }
       else if (target.at === 'animation') lab.animate(target.clip);
@@ -893,7 +899,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   let overview = false;
   // A right click on an object of the view: what can be programmed with it (docs/62, PM-6).
   mountViewMenu(host, {
-    active: () => on && editor.editing,
+    active: () => on && editor.editing && !shell.querySelector('.auto-camera[open]'),
     room,
     ray: (x, y) => lab.session().edit.ray(x, y),
     pickable: id => !editor.isHidden(id) && !editor.isLocked(id) && !lab.session().edit.cutaway.has(id),
@@ -1103,6 +1109,8 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     items[next]!.click();
   }, { signal });
 
+  const camera = q<HTMLButtonElement>('[data-auto-camera]');
+  const preview = roomPreview(shell, camera, () => editor.frame(), signal);
   const grip = q('[data-auto-resize]');
   let visibleShare = 0;
   const maxShare = () => editor.editing ? SHARE.max : 0.38;
@@ -1113,20 +1121,24 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     // While the level plays the view comes first — unless the graph was asked in large.
     const own = dock.dataset.view === 'wiring' ? prefs.share : prefs.rxShare;
     const focused = editor.editing && shell.hasAttribute('data-auto-focus');
-    const large = prefs.big || (focused && !planOn);
+    const central = editor.editing && !planOn && !dockFolded();
+    shell.toggleAttribute('data-auto-central', central);
+    preview(central);
+    camera.hidden = !central;
+    const large = !central && prefs.big;
     const share = large ? (editor.editing ? 1 : BIG.test) : Math.min(own, maxShare());
     const viewMin = large && editor.editing ? BIG.view : VIEW_MIN;
     // The row of the views (« Réactions », « Câblage avancé ») is added to the panel, not taken from the graph.
     const head = q('.auto-head').offsetHeight;
     const heightAt = (value: number) => Math.max(DOCK_MIN, Math.min(available - viewMin - 6, Math.round(available * value) + head));
-    const dockHeight = dockFolded() ? 44 : heightAt(share);
+    const dockHeight = central ? available : dockFolded() ? 44 : heightAt(share);
     visibleShare = (dockHeight - head) / available;
     shell.style.setProperty('--auto-dock', `${dockHeight}px`);
     shell.style.setProperty('--auto-view', `${available - dockHeight - 6}px`);
     shell.style.setProperty('--auto-all', `${available}px`);
     dock.dataset.collapsed = String(dockFolded());
     shell.toggleAttribute('data-auto-large', large && !dockFolded());
-    grip.hidden = large || dockFolded();
+    grip.hidden = central || large || dockFolded();
     const max = heightAt(maxShare());
     grip.setAttribute('aria-valuemin', String(heightAt(SHARE.min)));
     grip.setAttribute('aria-valuemax', String(max));
@@ -1137,11 +1149,11 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     // (or the atelier is in large, whose graph takes the whole width).
     // Under 1280 px the middle column is too narrow for the graph and the card: the panel keeps the width.
     const forced = prefs.big || window.innerWidth < WIDE_BELOW;
-    shell.toggleAttribute('data-auto-wide', prefs.wide || forced);
+    shell.toggleAttribute('data-auto-wide', !central && (prefs.wide || forced));
     const wide = q<HTMLButtonElement>('[data-auto-wide]');
     wide.setAttribute('aria-pressed', String(prefs.wide || forced));
     wide.disabled = forced || focused;
-    wide.hidden = bigButton.hidden = focused;
+    wide.hidden = bigButton.hidden = focused || central;
     wide.setAttribute('aria-label', prefs.wide ? 'Rétrécir le panneau' : 'Élargir le panneau');
     const collapse = q<HTMLButtonElement>('[data-auto-collapse]');
     collapse.innerHTML = icon(dockFolded() ? 'up' : 'down');
@@ -1487,6 +1499,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       testOpen = false;
       reactionsPanel.test(!editing);
       applyLayout();
+      editor.previewOnly(editing);
       if (editing) editor.setPose(hooks);
       else tools.enter();
       report(editing ? '' : 'Le niveau joue : les fils allumés portent un signal. Cliquez un nœud pour le commander (⚑ : forcé), « Lancer… » fait partir une animation. « Éditer » revient à l’atelier.');
@@ -1531,6 +1544,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       return;
     }
     on = false;
+    editor.previewOnly(false);
     syncPlan();
     clearInterval(poll);
     poll = 0;
@@ -1545,6 +1559,8 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     toggle.setAttribute('aria-pressed', 'false');
     dock.hidden = true;
     resetNavigation();
+    preview(false);
+    shell.removeAttribute('data-auto-central');
     delete shell.dataset.automate;
     shell.removeAttribute('data-auto-large');
     shell.removeAttribute('data-auto-wide');

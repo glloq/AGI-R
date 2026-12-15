@@ -97,9 +97,15 @@ test('réactions : liste par énigme, fiche lue en phrase, nouvelle réaction de
   await selectEntity(page, 'free-lamp');
   await page.locator('canvas[data-robot-model]').focus();
   await page.keyboard.press('Delete');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-selection', 'free-lamp');
+  // The preview has no deletion tool. Exercise the original rejection in Construire.
+  const ateliers = page.getByRole('group', { name: 'Ateliers' });
+  await ateliers.getByRole('button', { name: 'Construire' }).click();
+  await page.locator('canvas[data-robot-model]').press('Delete');
   await expect(page.locator('[data-edit-message]')).toContainText('est utilisé par');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-selection', 'free-lamp');
 
+  await ateliers.getByRole('button', { name: 'Automatiser' }).click();
   // 7. « Câblage avancé »: the graph and its tools; back to the reactions, kept for the next visit.
   await page.locator('[data-auto-view="wiring"]').click();
   await expect(dock).toHaveAttribute('data-view', 'wiring');

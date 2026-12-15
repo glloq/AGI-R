@@ -217,3 +217,11 @@ Dans la salle Combiner et comparer, deuxième énigme à 1366×768 en Focus à 1
 ### UI-04 · Fiche et clavier
 
 Sur le build intermédiaire, Vitest 4 297 réussis et 2 ignorés, puis 10 parcours Chromium réussis en 3,6 min (Mixte quatre formats, ports, clavier, hauteur, Résumé, retour Focus, quatre parcours Réactions). Après ajustement des libellés, du défilement et du CSS, TypeScript, lint, build Vite, budget et les deux parcours clavier et hauteur ont réussi (27,2 s). [Fiche à 1024](preuves/fiche-1024.jpg) et [retour à 1366](preuves/fiche-1366.jpg). Restauration de la taille avec Options ouvertes, visibilité de la création, annulation du glisser et retour par les onglets contrôlés. Lecteur d’écran, matériel ancien et validation auteur restent ouverts.
+
+### UI-05 · Centre et caméra
+
+Les [trois colonnes](preuves/centre.jpg) et la [fenêtre 3D](preuves/camera.jpg) utilisent le même canevas. Chromium logiciel a contrôlé le déplacement par poignée et flèches, Échap, Fermer, la conservation de la fiche, le cadrage d’une porte, sa sélection au clic, le refus de Suppr dans le dialogue et la restauration de Déplacer dans Construire. Le test de suppression d’un objet référencé passe après déplacement du contrôle de refus dans Construire. Suppr dans la vignette laisse la sélection intacte.
+
+Mixte sans débordement horizontal sur les quatre formats testés. À 1024 × 600, la hauteur utile de Mixte passe de 229 à 407 px en disposition ordinaire. La largeur passe de 724 à 386 px car l’inspecteur reste ouvert. Focus donne 978 × 437 px. La fiche de réaction passe à 978 × 404 px en Focus liste masquée. Les commandes de hauteur, d’élargissement et de réduction de la scène partagée sont testées avec Plan 2D.
+
+Après correction de la largeur de la phrase, la palette restait repliée à 802 px. Les cinq familles conservent leurs noms à partir de 711 px. Les deux parcours historiques de câblage (création et coupe d’un fil, règle longue et graphe en grand) sont passés sur le build commun avec l’isolation de la vue. La limite existante de 104 px pour la barre est conservée.

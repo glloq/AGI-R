@@ -74,3 +74,6 @@ JS différé 102 190 octets gzip (+228), CSS 9 596 octets (+54). Jeu 447,9 ko ho
 
 ### Automatiser UI-04 · Espace et navigation
 Module différé du build Vite, 103 180 octets JS gzip (+990 depuis UI-03) et 9 839 octets CSS gzip (+243). Jeu initial 447,9 ko JS gzip hors boot et 473,6 ko avec boot selon budget:game. Aucune dépendance ou boucle de rendu ajoutée. Calculs de taille dans la mise en page existante, déplacement de la fiche sur demande. Cadence sur PC ancien à mesurer.
+
+### Automatiser UI-05 · Centre et caméra
+Mesure avant le dernier ajustement des familles de blocs, 103 984 octets JS et 10 140 octets CSS gzip dans le module différé. JavaScript initial du jeu 447,9 ko gzip et 473,7 avec boot. La scène est déplacée avec son canevas. Pas de nouveau renderer ni de boucle de rendu. Coût par image non mesuré.

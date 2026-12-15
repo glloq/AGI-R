@@ -738,7 +738,8 @@ test('atelier « Automatiser » : phrase à plusieurs conditions, seuil, « N fo
   await expect(badge).toHaveText('1');
   await expect(graph).toHaveAttribute('data-nodes', '29');
 
-  // 5. « Graphe en grand »: the 3D view becomes a thumbnail, the graph takes its height.
+  // The split layout is available with the 2D plan.
+  await page.locator('[data-auto-plan-toggle]').click();
   const height = async (selector: string) => (await page.locator(selector).boundingBox())!.height;
   const before = await height('[data-auto-graph]');
   await page.locator('[data-auto-big]').click();
@@ -1854,6 +1855,7 @@ test('atelier « Automatiser » en trois colonnes : réglages sur toute la haute
   let [left, side, dock] = [await box('.studio-left'), await box('.studio-right'), await box('[data-auto-dock]')];
   expect(Math.abs(side.height - left.height)).toBeLessThanOrEqual(2);
   expect(dock.x + dock.width).toBeLessThanOrEqual(side.x);
+  await page.locator('[data-auto-plan-toggle]').click();
   await page.locator('button[data-auto-wide]').click();
   await expect(page.locator('button[data-auto-wide]')).toHaveAttribute('aria-pressed', 'true');
   [left, side, dock] = [await box('.studio-left'), await box('.studio-right'), await box('[data-auto-dock]')];

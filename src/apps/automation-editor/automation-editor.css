@@ -190,11 +190,19 @@
   .auto-palette [data-auto-family] { padding-inline: 6px; }
 }
 @container (max-width: 960px) {
+  .auto-palette .auto-mark { display: none; }
+  .auto-palette [data-auto-family] { padding-inline: 4px; }
+  .auto-bar { column-gap: 5px; }
+  .auto-bar select[data-auto-group] { max-width: 118px; }
+}
+@container (max-width: 710px) {
   .auto-palette [data-auto-family] { display: none; }
   .auto-palette [data-auto-family=""] { display: inline-flex; }
 }
 @container (max-width: 820px) {
   .auto-rule[data-long] select { max-width: 150px; }
+  .auto-rule[data-long] select[data-auto-to] { max-width: 130px; }
+  .auto-rule[data-long], .auto-rule[data-long] :is(.auto-field, .auto-term) { column-gap: 4px; }
   .auto-bar select { max-width: 150px; }
   /* No room for one more list: while a gate is selected, « actif quand » stands where the puzzle filter was. */
   .auto-bar[data-gate] > .auto-field { display: none; }
@@ -687,4 +695,27 @@
   .rx-card { padding-inline: 7px; }
   .rx-jumps button { padding-inline: 4px; font-size: .76rem; }
   .rx-block h5, .rx-options summary, .rx-options .auto-field { flex-wrap: wrap; }
+}
+
+/* The dock and the existing panel handles share the centre column. */
+.studio-shell[data-auto-central] .studio-body { grid-template-rows: var(--auto-all); row-gap: 0; }
+.studio-shell[data-auto-central] .studio-body > :is(.auto-dock, [data-panel], [data-splitter]) { grid-row: 1; }
+.studio-shell[data-auto-central] .studio-center { pointer-events: none; }
+.studio-shell[data-auto-central] .studio-edge { pointer-events: auto; }
+.studio-shell[data-auto-central] .auto-dock { margin-inline: 6px; }
+.studio-shell[data-auto-central] .auto-head { padding-top: 5px; flex-wrap: wrap; }
+.studio-shell[data-automate="edit"] .stage :is(.editor-topbar, .editor-tools) { display: none; }
+.auto-preview { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 12px; }
+.auto-preview .editor-camera { display: none; }
+.auto-preview .stage { width: 100%; height: clamp(124px, 22vh, 232px); }
+.auto-preview > button { flex: auto; padding: 5px; }
+.auto-camera { position: fixed; margin: 0; padding: 8px; width: min(760px, 90vw); color: inherit; background: #101c25; border: 1px solid #577987; border-radius: 10px; }
+.auto-camera::backdrop { background: #0005; }
+.auto-camera header { display: flex; gap: 8px; }
+.auto-camera header button:first-child { flex: 1; cursor: move; touch-action: none; }
+.auto-camera p { font-size: .82rem; margin: 6px; }
+.auto-camera .stage { height: min(60vh, 480px); }
+@container (max-width: 680px) {
+  .auto-reactions { flex-direction: column; }
+  .rx-side, .rx-journal { width: auto; max-height: 40%; border: 0; border-bottom: 1px solid var(--line); }
 }

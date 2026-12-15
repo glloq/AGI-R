@@ -255,7 +255,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
    * click chooses and a drag still turns the view, even when it starts on an object.
    */
   // No « Vue » tool (greg, 2026-12-09): « Sélection » chooses on a click and navigates on a drag.
-  let tool: 'select' | 'move' | 'rotate' | 'scale' | 'line' = 'select';
+  type Tool = 'select' | 'move' | 'rotate' | 'scale' | 'line';
+  let tool: Tool = 'select';
   /** « Sélection »: the object under a press, chosen when the press ends without a drag. */
   let pendingPick: { pointer: number; x: number; y: number; id: string; face: Face | undefined } | undefined;
   let hoverAxis: Axis | undefined;
@@ -366,7 +367,9 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   };
   /** Degrees of one turn (the Rotation setting). */
   const turnStep = () => Number(turnSelect.value);
+  let savedTool: Tool | undefined;
   function setTool(next: typeof tool) {
+    if (savedTool) next = 'select';
     tool = next;
     for (const button of toolBar.querySelectorAll<HTMLButtonElement>('[data-tool-mode]')) button.setAttribute('aria-pressed', String(button.dataset.toolMode === next));
     // « Garder les proportions » belongs to the scale tool: shown only with it.
@@ -1222,7 +1225,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     if (!editing() || event.button !== 0 || !(event.target instanceof HTMLCanvasElement)) return;
     // A gizmo handle of the selection wins over a route cross drawn under it.
     const handle = selected ? handleAt(event.clientX, event.clientY) : undefined;
-    if (!handle && lines.pointerDown(event, tool)) {
+    if (!savedTool && !handle && lines.pointerDown(event, tool)) {
       event.stopPropagation();
       event.preventDefault();
       event.target.focus();
@@ -1586,6 +1589,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     if (document.querySelector('[data-atelier-keys]:not([hidden])')) return;
     // A canvas of a dialog (the floor plan's) has its own keys: Échap, Suppr, R, I… are not the view's.
     if (event.target instanceof HTMLCanvasElement && event.target.closest('dialog')) return;
+    // The preview uses camera navigation and selection, with room history still available.
+    if (savedTool && event.target instanceof HTMLCanvasElement && stage.contains(event.target)) {
+      const undoRedo = (event.ctrlKey || event.metaKey) && ['z', 'y'].includes(event.key.toLowerCase());
+      if (!undoRedo && !['f', 'escape'].includes(event.key.toLowerCase())) return;
+    }
     // Mode « Animer »: transport, pose keys and the timeline's own shortcuts come first.
     if (pose?.key(event)) {
       event.preventDefault();
@@ -1978,6 +1986,13 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       if (!editing()) return;
       select(undefined);
       lines.select(id);
+    },
+    /** Temporarily constrain the scene to selection and camera navigation. */
+    previewOnly(enabled: boolean) {
+      if (enabled === !!savedTool) return;
+      const previous = savedTool ?? tool;
+      savedTool = enabled ? tool : undefined;
+      setTool(previous);
     },
     /** Whether the route tool is on (the catalogue shows its tile as pressed). */
     get drawingRoute() { return tool === 'line'; },

@@ -176,3 +176,6 @@ Suivre les deux carrés à gauche pour retrouver les nombres comparés. Le rond 
 
 ### UI-04 · Se déplacer sans perdre la réaction
 La liste se replie indépendamment de Focus. Ctrl+F la restaure. Les accès de section déplacent le focus avant la saisie et ouvrent Options si nécessaire. Un seul arrêt de tabulation par groupe d’onglets ou de présentations de Faire, avec sélection par flèches horizontales, Début et Fin. La poignée annonce la hauteur en pixels et restaure le réglage de départ sur annulation du pointeur.
+
+### UI-05 · Vérifier une cible sans quitter sa règle
+Depuis Logique, ouvrir une réaction replie la liste redondante. Afficher la liste ou Ctrl+F la restaure. Depuis l’arborescence, choisir une cible puis Cadrer dans l’inspecteur. Vue 3D ouvre la même caméra, même en Focus. Glisser la poignée ou utiliser ses flèches pour déplacer la fenêtre. La scène permet de sélectionner et naviguer. Les transformations restent dans Construire. Fermer ou Échap rend la scène à son volet. Plan 2D et Test reprennent leurs dispositions dédiées.

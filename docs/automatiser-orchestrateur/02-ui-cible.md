@@ -165,3 +165,6 @@ Le rond turquoise indique un signal oui/non et le carré bleu un nombre. La lég
 
 ### UI-04 · Espace de la fiche
 Les quatre onglets latéraux occupent deux rangées. Une barre fixe au-dessus de la fiche permet de replier la liste et de rejoindre cinq sections. À partir de 940 px de largeur disponible dans la fiche, Quand et Seulement si partagent une ligne. Faire conserve toute la largeur. Focus réserve 110 px à la scène en édition 3D et respecte la hauteur ordinaire du plan 2D hors mode grand.
+
+### UI-05 · Le centre est réservé à l’orchestration
+Cette décision remplace la bande 3D de UI-04. En édition ordinaire, le centre s’étend du bandeau au bas du Lab. À gauche restent Logique et Arborescence. À droite, la scène de l’inspecteur propose Cadrer et Agrandir la vue 3D. Une seule scène passe de cette vignette au dialogue de navigation. Le cube et les curseurs restent dans la grande vue. En dessous de 681 px de largeur centrale, la liste des réactions passe au-dessus de la fiche. Le partage vertical reste disponible avec le plan. Le jeu retrouve sa place pendant le test.

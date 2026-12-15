@@ -671,9 +671,13 @@ Rien de tout cela n'est écrit dans la salle ; revenir à l'éditeur, ou quitter
 
 ## Régler la place
 
-La poignée au-dessus du graphe change sa hauteur (mémorisée). Le bouton **Ajuster** fait tenir toute la largeur du graphe dans le panneau ; le chevron replie le panneau. La molette fait défiler ; glisser le fond déplace la vue. Le zoom, la recherche et le chemin d'un signal sont décrits [plus bas](#se-repérer-dans-un-grand-graphe).
+En édition, **Automatiser** occupe toute la hauteur du centre. À gauche, **Logique** ouvre la fiche d’une réaction en repliant la liste en double. **Afficher la liste** redonne accès aux modèles et aux autres réactions. À droite, l’inspecteur montre la salle. Choisissez un objet dans l’arborescence puis **Cadrer** pour le retrouver.
 
-**Graphe en grand** (le bouton à côté d'« Ajuster ») réduit la vue 3D à une vignette et donne la hauteur au graphe, en édition comme pendant le test ; le choix est mémorisé. Sur un écran de 1024 × 600, c'est ce qui rend lisible une énigme de plus de deux rangées, et ce qui garde le graphe utilisable quand la phrase prend plusieurs lignes.
+**Vue 3D** ou **Agrandir la vue 3D** ouvre une fenêtre. Glissez sa poignée ou utilisez les flèches sur celle-ci. Dans la scène, cliquez pour sélectionner, glissez pour tourner, glissez avec le bouton droit pour déplacer la caméra et utilisez la molette pour zoomer. Le cube change l’angle. Échap ou **Fermer** rend la vue à l’inspecteur. Pour déplacer un objet, revenez à **Construire**.
+
+**Plan 2D** partage le centre avec le plan. La poignée au-dessus du graphe change alors sa hauteur (mémorisée). Le bouton **Ajuster** fait tenir toute la largeur du graphe dans le panneau ; le chevron replie le panneau. La molette fait défiler ; glisser le fond déplace la vue. Le zoom, la recherche et le chemin d'un signal sont décrits [plus bas](#se-repérer-dans-un-grand-graphe).
+
+Avec le plan, **Atelier en grand** donne plus de hauteur au graphe. Ce choix reste mémorisé pour le test. En édition, **Focus** masque temporairement les deux volets. **Vue 3D** reste disponible en Focus lorsque le plan est fermé.
 
 ![Le graphe en grand](assets/automatiser/11-grand.jpg)
 
@@ -740,7 +744,7 @@ Le passage se fait **en édition**. Pendant l'essai, le menu d'un nœud ne le pr
 
 ### Écrire une réaction sur un petit écran
 
-1. Dans **Automatiser → Réactions**, ouvrez une réaction. Activez **Focus** pour garder un aperçu de la salle et agrandir la fiche. Le bouton **Masquer la liste** en haut de la fiche libère le reste de la largeur.
+1. Dans **Automatiser → Réactions**, ouvrez une réaction. Activez **Focus** pour masquer les volets et agrandir la fiche. Le bouton **Masquer la liste** en haut de la fiche libère le reste de la largeur.
 2. Choisissez **Quand** pour préciser le déclencheur, **Seulement si** pour ajouter une condition facultative, puis **Faire** pour ordonner les actions. Chaque accès place le focus sur le titre. Tab atteint ensuite les commandes du bloc. **Nom** revient au titre modifiable. **Options** déplie les réglages.
 3. Dans **Faire**, utilisez les flèches gauche et droite pour passer de **Liste** à **Résumé** puis **Chronologie**. Les mêmes flèches changent d’onglet lorsqu’un onglet a le focus. Début et Fin rejoignent les deux extrémités.
-4. Ctrl+F ou Cmd+F rouvre la liste et place le curseur dans la recherche. Désactivez **Focus** pour retrouver la hauteur précédente. Sur la poignée de hauteur, les flèches haut et bas ajustent le panneau et Début ou Fin le placent au minimum ou au maximum.
+4. Ctrl+F ou Cmd+F rouvre la liste et place le curseur dans la recherche. Désactivez **Focus** pour retrouver les volets. Dans la disposition avec plan, sur la poignée de hauteur, les flèches haut et bas ajustent le panneau et Début ou Fin le placent au minimum ou au maximum.
