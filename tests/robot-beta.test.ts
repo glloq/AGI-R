@@ -122,11 +122,29 @@ test('R-01 bêta : changer de mode se fait en douceur, les yeux se ferment, les 
   robot.mode('humanoid');
   robot.snap();
   const shins = robot.group.getObjectByName('SLIDE_shins')!;
-  const standing = shins.position.y;
+  const standing = robot.shinSlide;
+  const lean = shins.rotation.x;
+  robot.setPose({ left: { lift: 0, pitch: 0 }, right: { lift: 0, pitch: 0 }, chassis: { lift: 0, roll: 0, pitch: 0 } });
+  const hull = robot.group.getObjectByName('CHASSIS')!;
+  const before = hull.position.clone();
+  const tilt = hull.rotation.x;
   robot.crouch(0.5);
-  expect(shins.position.y).toBeLessThan(standing * 0.5);
-  robot.crouch(0);
-  expect(shins.position.y).toBeCloseTo(standing, 6);
+  // greg (2026-12-15): the knees bend, the hull comes straight down (not forward) leaning forward
+  // a little, the knees stay on the shins.
+  expect(robot.shinSlide).toBeLessThan(standing);
+  expect(shins.rotation.x).toBeLessThan(lean);
+  expect(hull.position.y).toBeLessThan(before.y - 0.05);
+  expect(hull.position.z).toBeCloseTo(before.z, 4);
+  expect(hull.rotation.x).toBeLessThan(tilt - 0.1);
+  expect(Math.abs(kneeGap(robot).y)).toBeLessThan(0.02);
+  expect(Math.abs(kneeGap(robot).z)).toBeLessThan(0.02);
+  robot.snap();
+  robot.setPose({ left: { lift: 0, pitch: 0 }, right: { lift: 0, pitch: 0 }, chassis: { lift: 0, roll: 0, pitch: 0 } });
+  expect(robot.shinSlide).toBeCloseTo(standing, 6);
+  // Bounces of the suspension slide the shins, the knees stay on them.
+  robot.setPose({ left: { lift: 0.01, pitch: 0 }, right: { lift: 0.01, pitch: 0.05 }, chassis: { lift: 0.02, roll: 0.05, pitch: 0.05 } });
+  expect(Math.abs(kneeGap(robot).y)).toBeLessThan(0.006);
+  expect(Math.abs(kneeGap(robot).z)).toBeLessThan(0.006);
   // The sleeve of each telescopic shin rises with the knee and still covers the rod from the foot.
   robot.setPose({ left: { lift: 0, pitch: 0 }, right: { lift: 0, pitch: 0 }, chassis: { lift: 0, roll: 0, pitch: 0 } });
   robot.group.updateMatrixWorld(true);

@@ -183,6 +183,8 @@ describe('blocs : gravité, bords et empilement', () => {
 
   it('« carry: false » : ce qui est posé dessus reste en place et tombe quand le bloc est parti', () => {
     const world = new World(room([crate('porteur', [0, 0.2, -0.5], { carry: false }), crate('charge', [0, 0.6, -0.5], { gravity: true })]));
+    // The head one notch down (the tall tank starts one up): R-01 passes under the load.
+    world.apply({ type: 'head', direction: -1 });
     drive(world, 3);
     drive(world, 2, 0);
     expect(at(world, 'porteur')[2]).toBeLessThan(-1.2);

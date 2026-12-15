@@ -108,6 +108,8 @@ it('parité : le projecteur fixe et le robot, à pose égale, donnent la même p
   const robot = carrying({ ...room, entities: room.entities.filter(entity => entity.id !== 'slide') }, ['plan']);
   expect(robot.apply({ type: 'projector', on: true })).toBe(true);
   robot.heading = 0;
+  // The fixed projector sits at the eyes of the tall tank with its head at 0 (not one notch up).
+  robot.apply({ type: 'head', direction: -1 });
   const eye = robot.projectorFrame.origin;
   robot.player.splice(0, 3, robot.player[0]! + projection.origin[0]! - eye[0]!, 0, robot.player[2]! + projection.origin[2]! - eye[2]!);
   const own = robot.projections[0]!;

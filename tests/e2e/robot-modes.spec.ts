@@ -30,7 +30,7 @@ test('jeu : trois modes en haut à gauche, M et clic, poutre basse, vue robot br
   await canvas.focus();
   await page.keyboard.press('Digit3');
   await expect(canvas).toHaveAttribute('data-robot-modes', 'compact tall humanoid:active');
-  await expect(canvas).toHaveAttribute('data-head-height', '0.42');
+  await expect(canvas).toHaveAttribute('data-head-height', '0.52');
   // A click: compact, the head in the chassis; the canvas keeps the keyboard.
   await modes.locator('[data-robot-mode="compact"]').click();
   await expect(canvas).toHaveAttribute('data-robot-modes', 'compact:active tall humanoid');
@@ -122,5 +122,5 @@ test('jeu : le clic molette replie R-01 en tank compact, le suivant lui rend son
   // The next middle click: back to the mode it had, humanoid (not the first of the list).
   await page.mouse.click(x, y, { button: 'middle' });
   await expect(canvas).toHaveAttribute('data-robot-modes', 'compact tall humanoid:active');
-  await expect(canvas).toHaveAttribute('data-head-height', '0.42');
+  await expect(canvas).toHaveAttribute('data-head-height', '0.52');
 });
