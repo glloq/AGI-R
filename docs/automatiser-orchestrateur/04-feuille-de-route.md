@@ -58,3 +58,6 @@ O00a (lecture statique) documenté : [audit](O00-audit.md), [ports](O00-catalogu
 
 ## O02c — étude des fonctions avancées réalisée
 [Rapport](O02c-cablage-modules-cycles.md) et [synthèse des décisions](O02-synthese-cible.md). O02d : revue de consolidation, essais auteur sur O02b/c et Lab, choix définitifs et périmètre minimal O03a/b/O04. G0/G1/G2 non franchis. Ne pas fusionner les simulateurs HTML ni démarrer code de production avant qualification. O08 utilise projection de sous-nœuds puis copie native/remappage complet ; O10 étudie représentation compacte sur modèle natif ; O12 trace bornée et chronogramme.
+
+## O02d — sortie documentaire et prévol O03
+[Consolidation](O02d-consolidation-native.md), [plan détaillé](O03-plan-integration.md), [revue](O02d-revue-auteur.md). O03-0 qualification et décisions ; O03a coque/navigation sans schéma ; O03b façade/index/synthèse sans stockage parallèle ; O03c métadonnées auteur après étude schéma/migration/export ; O04 catalogue et inspecteur. G0 partiel, G1/G2 non franchis. Qualification G0 par tranche UI sans ports seulement si dérogation explicitement validée, dettes O00 maintenues. Pas de code de production commencé.

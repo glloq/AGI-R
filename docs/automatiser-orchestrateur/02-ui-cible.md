@@ -1,5 +1,5 @@
 # 02 — Document cible UI (vivant)
-Révision **0.8** — synthèse actualisée après O02c, hypothèses non validées auteur. Les révisions historiques ci-dessous sont conservées comme preuves ; en cas d'écart, cette partie est la cible proposée actuelle. [Synthèse O02](O02-synthese-cible.md).
+Révision **0.9** — synthèse actualisée après O02d, hypothèses non validées auteur. Les révisions historiques ci-dessous sont conservées comme preuves ; en cas d'écart, cette partie est la cible proposée actuelle. [Synthèse O02](O02-synthese-cible.md).
 
 ## UI-01 : structure
 Conserver la coque, les composants, le thème et le flux Éditer/Tester du Lab. Trois panneaux repliables indépendamment, redimensionnables, Focus restaure les dimensions précédentes, pas de deuxième application.
@@ -30,6 +30,9 @@ Cadre, projection de sous-nœud, puis copie/remappage de logique native. Prévis
 
 ## UI-08 : signaux, diagnostic et test
 Table Signaux distingue état et événement, Room/pièce/campagne/terminal, source et destinations, valeur réelle ou inconnue, conflits. Localiser sans copier la logique. Test séparé de l'édition, réarmement explicite ; trace bornée et chronogramme échantillonné à la demande, pas de surveillance permanente. Afficher arrêt ≠ rollback, refus/attente native si observable, contrainte, état réel. Pas de nouveau bus ou moteur ; compteurs selon limites natifs et budgets officiels.
+
+## Précisions d'intégration 0.9
+Réutiliser studio-shell/splitters natifs, dock/stage et GraphView ; la plage 160–400 px de maquette n'est pas prescriptive. Demande explicite > dernière vue de feuille > Mixte initiale proposée, fallback currentView natif. Auteur = feuilles explicites ; conserver logiques non classées dans index transversal, Système = provenance vérifiée. Onglets transitoires O03a, synthèse O03b, métadonnées auteur O03c après étude ; aucune mutation runtime ni entity.position pour une opération graphique. Modal aperçu + onglet édition en première étape. Préserver fiche/timeline, insertion sur fil, diagnostics et routes natives. [Plan](O03-plan-integration.md), [revue](O02d-revue-auteur.md).
 
 ## Registre de révision
 | Lot | Révision | Changement UI | Preuve |
@@ -78,3 +81,9 @@ Cible consolidée en tête du document. Graphe, sélection, liens typés, groupe
 | Lot | Révision | Changement UI | Preuve |
 |---|---|---|---|
 | O02c | 0.8 | Cible consolidée, câblage, sous-nœuds, copie et séquence compacte | trois campagnes Chromium maquette, captures inspectées |
+
+## Révision O02d — 0.9
+Consolidation : UI-01 utiliser studio-shell et splitters natifs 180–560 (les limites 160–400 de la maquette ne sont pas prescriptives) ; préserver tabs accessibles, dock/stage et chargement différé. UI-02 ordre proposé demande explicite > dernière vue par feuille > Mixte initiale après validation ; garder currentView natif en repli. Auteur = feuilles explicites, non classées visibles dans index ; Système = provenance vérifiée, ne pas classer par nom/type. UI-03 : GraphView existant et ports de projection futurs, pas de position 3D modifiée. UI-04 : réutiliser fiche et timeline natives. UI-06 : Focus sur demande et restauration de stage, test réel prioritaire. O03a/b : onglets transitoires, synthèse et index sans schéma ; O03c : persistance auteur après ADR et preuve export. [Consolidation](O02d-consolidation-native.md) et [plan](O03-plan-integration.md).
+| Lot | Révision | Changement UI | Preuve |
+|---|---|---|---|
+| O02d | 0.9 | Cartographie native et périmètre d'intégration minimal | sources et rejeu O02c, auteur non validé |

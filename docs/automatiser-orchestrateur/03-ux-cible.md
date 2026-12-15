@@ -1,5 +1,5 @@
 # 03 — Document cible UX (vivant)
-Révision **0.8** — synthèse proposée après O02c, non validée auteur. Les révisions historiques sont conservées ; les principes et critères ci-dessous priment comme cible. [Synthèse O02](O02-synthese-cible.md).
+Révision **0.9** — synthèse proposée après O02d, non validée auteur. Les révisions historiques sont conservées ; les principes et critères ci-dessous priment comme cible. [Synthèse O02](O02-synthese-cible.md).
 
 ## Principes
 Cas simple simple ; cas complexe possible. Créer depuis un objet, un port, une étape ou l'atelier propriétaire, en déduisant l'intention uniquement si le verbe l'identifie. Menu neutre disponible. Une logique native, plusieurs vues, aucun changement de sémantique par changement d'affichage. Ne jamais cacher la provenance d'une commande, ni détruire la sélection ou le contexte sans raison. Une opération fonctionnelle validée = un undo ; tester ne modifie pas document. 
@@ -41,6 +41,9 @@ Rechercher, localiser dans l'arbre/plan, accéder depuis objet ou lien, revenir 
 
 ## Méthode d'étude
 Comparer alternatives avec même source, sélection, tâches et préconditions. Séparer gestes significatifs et clics physiques, temps auteur, erreurs, hésitations, scrolls, retours et préférence ; alterner ordre des variantes et séparer entraînement/mesure. Au moins une tâche simple et complexe ; clavier, souris et petit écran. O02b : 22 vs 28 gestes depuis objet présélectionné ; O02c : assertions fonctionnelles et mesure de surface, pas de nouveau comparatif de durée/gestes humains. Le prototype O02c reste indépendant du Lab et O02b. Statut auteur absent = NON VALIDÉ AUTEUR. Avant changement lourd, revue et qualification ; aucun PASS moteur sur simple simulation HTML.
+
+## Précisions d'intégration 0.9
+Navigation explicite prioritaire, référence résolue sur document courant, retour au contexte si valide. Pas de masquage de logiques historiques non classées, distinction onglet transitoire/feuille persistante. Préserver gestes et éditeurs natifs, y compris timeline, insertion sur fil et clavier ; aucune perte de fonctions au profit de synthèse. Huit décisions et dix exercices dans [revue auteur](O02d-revue-auteur.md) à réaliser avant acceptation ; mesures depuis objet non préparé, temps et gestes séparés. Rejeu O02c seul ne valide pas Lab ni auteur.
 
 ## Registre de révision
 | Lot | Révision | Changement UX | Mesure / preuve |
@@ -89,3 +92,9 @@ Cible consolidée en tête du document. UX-06/22 : Maj+clic/rectangle, groupe et
 | Lot | Révision | Changement UX | Mesure / preuve |
 |---|---|---|---|
 | O02c | 0.8 | Critères avancés et cible consolidée | assertions DOM et état de simulation, 5 résolutions |
+
+## Révision O02d — 0.9
+UX-03/07/21 : navigation typée, demande explicite prioritaire, retour contexte valide ; aucune logique historique cachée si non classée. UX-06/22 : modal aperçu + onglet édition en première étape, édition modale à valider. UX-14 : onglets transitoires ≠ feuilles sauvegardées ; aucun nouveau format avant étude persistance. UX-25 : confirmer au vrai chemin write(rule), conserver clavier, insertion sur fil et règles. UX-24 : cycle compact + timeline existante, pas de perte de fonctions. [Revue auteur](O02d-revue-auteur.md) : huit décisions et dix exercices à partir de contexte non présélectionné, pas de réponse humaine inventée. Rejeu O02c réussi ; cibles de gestes et gain global Lab non mesurés. [Plan O03](O03-plan-integration.md).
+| Lot | Révision | Changement UX | Mesure / preuve |
+|---|---|---|---|
+| O02d | 0.9 | Revue des parcours et intégration progressive | tests maquette reproduits, auteur en attente |

@@ -116,3 +116,13 @@ Les preuves de référence CI restent celles de O00c ; aucun test de la cible ni
 | S50 | chronogramme borné, source et cadence des échantillons, lecture sans changer l'état ; vérifier coût de trace active/inactive |
 | S51 | sélection multiple/rectangle, pan/zoom, position graphique distincte de la 3D, conservation contexte et undo |
 Limites : O02c refuse tous cycles dans fixture, n'exécute pas moteur, copie seulement blocs logiques et bascules, aucune persistance ni mesure humaine. G0/G1/G2 ouverts.
+
+## O02d — reproduction et scénarios d'intégration
+Empreintes des trois HTML et test_o02c.py identiques aux blobs du repo. Rejeu `CHROMIUM_PATH=/usr/bin/chromium python test_o02c.py AGIR-Automatiser-O02c.html` : trois campagnes PASS maquette, zéro exception, Focus et cinq étapes visibles, cinq résolutions. Premier lancement sans chemin navigateur échoué, corrigé avec Chromium système. Git DNS inaccessible, Node 22 vs 24 requis ; aucun test Lab. Diff main 22 fichiers documentaires, 14 commits avant O02d ; CI historique O00c reste preuve base uniquement. [Revue et plan](O02d-consolidation-native.md).
+| ID | Assertions cible supplémentaires (à exécuter) |
+|---|---|
+| S52 | quitter/revenir Automatiser et autres ateliers ; un seul stage/inspecteur, splitters et focus restaurés, aucune fuite de polling/pause/lease |
+| S53 | onglets transitoires vs feuille persistante ; navigation directe propriétaire, contexte conservé, logiques non classées toujours visibles |
+| S54 | métadonnées de placement graphique distinctes de entity.position ; zéro changement physique, save/load, migration et export parité |
+| S55 | palette réorganisée conserve insert/append/free, raccourcis, timeline et diagnostics natifs ; confirmation remplacement par vrai write(rule) |
+Aucun S01–S55 déclaré PASS moteur. Revue auteur A1–A10 en attente, qualification matérielle non obtenue. Les tâches existantes sont mappées aux suites dans O03-plan-integration.md.

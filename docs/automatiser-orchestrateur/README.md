@@ -53,3 +53,6 @@ Voir [audit O00](O00-audit.md) et [catalogue des ports natifs](O00-catalogue-por
 
 ## O02c — câblage avancé et cycles
 [Rapport](O02c-cablage-modules-cycles.md), [prototype](prototypes/AGIR-Automatiser-O02c.html), [tests](prototypes/test_o02c.py), [synthèse O02](O02-synthese-cible.md). UI/UX 0.8 consolidées. Trois campagnes Chromium réussies ; choix de conception à valider, aucun code de production. O02d : revue auteur et préparation du périmètre d'intégration, qualification O00 avant code.
+
+## O02d — revue et plan d'intégration
+[Revue de consolidation](O02d-consolidation-native.md), [plan O03/O04](O03-plan-integration.md), [revue auteur](O02d-revue-auteur.md). Cibles UI/UX 0.9. Prototype O02c rejoué, empreintes vérifiées, comparaison main confirme diff documentaire seulement. G0/G1/G2 ouverts. Prochaine reprise : prévol O03-0 et décisions auteur ; aucun code de production.

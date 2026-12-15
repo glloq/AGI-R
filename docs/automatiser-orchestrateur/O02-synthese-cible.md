@@ -35,3 +35,6 @@ O02a sert au comparatif initial, O02b au contextuel/mixte et aux réactions, O02
 | O08 | cadres, projection de sous-nœuds, copie/remappage transactionnelle ; état privé | pas d'instance partagée avant preuve |
 | O09–O12 | plan, signaux, cycles et progression ; diagnostic et tester | pas de bus ou ordonnanceur supplémentaire par commodité |
 O13 mesure coûts et export ; O14 qualification. Définir les fichiers exacts et tests en audit du checkout avant code. Chaque lot revoit UI/UX et documente les écarts. Gate G0 : compléter audit ports et baseline ; G1 : contrat accepté ; G2 : auteur valide les choix. Aucun de ces gates n'est actuellement franchi.
+
+## Révision 0.9 — O02d
+[Cartographie native](O02d-consolidation-native.md), [revue auteur D01–D08 / A1–A10](O02d-revue-auteur.md), [plan O03/O04](O03-plan-integration.md). Cible candidate : Mixte initiale et dernière vue par feuille, priorité aux routes explicites ; auteur explicite, non classé accessible, provenance Système vérifiée. Réutilisation studio-shell, GraphView, writeRule, timeline, plan et index ; aucune fusion des simulateurs. Métadonnées persistantes séparées dans O03c après preuve ; onglets transitoires dans O03a. Aucun choix validé auteur ; gates ouverts.
