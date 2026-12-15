@@ -68,3 +68,6 @@ JS différé 101 261 octets gzip (+354 depuis f4217e7a), CSS 9 334 octets, jeu i
 ### Mixte orienté objet · 15 décembre 2026
 
 Module Automatiser différé sur le build de revue, 101 962 octets JS gzip et 9 542 octets CSS gzip (+701 et +208 sur le relevé précédent). Jeu initial 448 ko JS gzip hors boot. Les noms sont indexés au renouvellement de la logique. Une sélection sans filtre de rôle actualise uniquement les commandes et les rôles. La projection est libérée en sortie de session. Aucune nouvelle boucle de rendu.
+
+### Automatiser UI-03 · Ports typés
+JS différé 102 190 octets gzip (+228), CSS 9 596 octets (+54). Jeu 447,9 ko hors boot, 473,7 avec boot. La présence de ports numériques est calculée lors du changement de graphe. La légende ajoute deux symboles et deux textes par bande visible sur les graphes concernés, dans le rendu existant. Coût par image non mesuré.

@@ -665,3 +665,5 @@
 .auto-snapshot h4 { color: #a7dafa; margin: 12px 0 4px; }
 /* Lab HUD outputs are absolutely positioned. Form feedback belongs in normal flow. */
 :is(.mixed-filters, .sheet-bar, .port-picker, .rx-picker) > output { position: static; padding: 0; background: none; font-variant-numeric: tabular-nums; }
+.logic-ports [data-port-kind]::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; background: #58c7b5; }
+.logic-ports [data-port-kind="number"]::before { border-radius: 0; background: #83befb; }

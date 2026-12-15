@@ -131,3 +131,6 @@ La copie directe reste inchangée. À la demande, le dialogue prépare une varia
 ### 15 décembre 2026 · Mixte orienté objet
 
 Point de départ 1e5def0e. Comparaison de la capture Complexe avec O02b/c. La carte et l’index répétaient un nombre d’actions sans montrer leurs cibles. Réemploi de levelLogic, objectLogic, des icônes de l’index et des choix de réaction natifs. La première inspection sur l’interrupteur a révélé une commande sans cible possible dans la colonne Logique. Les accès rapides partagent désormais reactionShortcuts. La recherche tient compte des noms des objets référencés dans Mixte. Les autres consommateurs de filterLogic conservent leur recherche historique.
+
+### 15 décembre 2026 · UI-03
+Transposition de la convention de typage du prototype O02c dans le Canvas natif. Formes partagées entre légende et ports, types tirés de WiringGraph et de portDescription. Pas de changement des coordonnées, du modèle ou des règles de connexion. La capture révèle encore un fil qui passe derrière le bloc Seuil dans Combiner et comparer. Le routage reste à revoir.

@@ -123,3 +123,33 @@ test('Mixte suit le rôle de la sélection, efface les filtres et crée une réa
   await page.locator('[data-auto-back]').click();
   await expect(cards).toHaveCount(13);
 });
+
+test('Câblage distingue le nombre carré et la sortie oui/non ronde du comparateur', async ({ page }, info) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await openTestRoom(page, fixtureRoom('salles/combinaisons'), { atelier: 'automatiser', start: 'sandbox' });
+  await page.locator('[data-auto-view="wiring"]').click();
+  await page.locator('[data-auto-dock] [data-auto-focus]').click();
+  await page.locator('[data-auto-group]').selectOption({ index: 2 });
+  const canvas = page.locator('[data-auto-graph]');
+  await canvas.press('0');
+  await expect(canvas).toHaveAttribute('data-edges', '4');
+  await expect(canvas).toHaveAttribute('data-scale', '1.00');
+  await expect.poll(() => canvas.evaluate((el: HTMLCanvasElement) => {
+    el.dispatchEvent(new Event('diagnostic'));
+    const ports = JSON.parse(el.dataset.ports!) as Record<string, { out: [number, number]; in: Record<string, [number, number]> }>;
+    const ctx = el.getContext('2d')!;
+    const ratio = el.width / el.clientWidth;
+    // At 100%, a square fills its four corners. A disc of the same radius does not.
+    function corners([x, y]: [number, number]) {
+      const sample = (dx: number, dy: number) => ctx.getImageData(Math.floor((x + dx) * ratio), Math.floor((y + dy) * ratio), 1, 1).data;
+      const center = sample(0, 0);
+      if (center[1]! < 120) return -1;
+      return [[-4,-4], [3,-4], [-4,3], [3,3]].filter(([dx, dy]) => {
+        const color = sample(dx!, dy!);
+        return center.every((v, i) => Math.abs(color[i]! - v) < 10);
+      }).length;
+    }
+    return [corners(ports.enough!.in.in!), corners(ports.enough!.out)];
+  })).toEqual([4, 0]);
+  await page.screenshot({ path: info.outputPath('ports.jpg') });
+});

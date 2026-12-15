@@ -37,7 +37,7 @@ export interface LiveValues {
 const COLORS = {
   back: '#0f1921', band: '#8fa3ad', bandLine: '#22323d', node: '#1a2833', line: '#3d535e', text: '#dfe8ee', muted: '#8fa3ad',
   sensor: '#2c6b62', logic: '#454b78', actuator: '#84572a', chosen: '#f0c27a',
-  boolean: '#58c7b5', number: '#d7a464', idle: '#3d535e', live: '#a8f5e6', refused: '#c96a5c', detail: '#c8d3b0',
+  boolean: '#58c7b5', number: '#83befb', idle: '#3d535e', live: '#a8f5e6', refused: '#c96a5c', detail: '#c8d3b0',
 } as const;
 const PORT = 5;
 const GRAB = 11;
@@ -66,6 +66,7 @@ export class GraphView {
   private band: [number, number, number, number] | undefined;
   private live: LiveValues | undefined;
   private editable = true;
+  private numbered = false;
   private fit = false;
   private pending = 0;
   private pull: { from: string; at: [number, number]; target?: { id: string; input: string; refusal?: string } } | undefined;
@@ -146,6 +147,7 @@ export class GraphView {
   set(graph: WiringGraph, editable: boolean) {
     this.graph = graph;
     this.editable = editable;
+    this.numbered = graph.nodes.some(node => node.output === 'number' || node.inputs.some(input => input.type === 'number'));
     this.byId = new Map(graph.nodes.map(node => [node.id, node]));
     if (this.chosenWire && !graph.edges.some(edge => edge.to === this.chosenWire!.to && edge.input === this.chosenWire!.input && edge.from === this.chosenWire!.from)) this.selectWire(undefined);
     this.canvas.dataset.nodes = String(graph.nodes.length);
@@ -475,6 +477,16 @@ export class GraphView {
     else this.context.rect(x, y, w, h);
   }
 
+  /** Same anchors and grab radius for both shapes, including when aiming a wire. */
+  private port(x: number, y: number, type: WiringEdge['type'], radius = PORT) {
+    const ctx = this.context;
+    ctx.beginPath();
+    if (type === 'number') ctx.rect(x - radius, y - radius, radius * 2, radius * 2);
+    else ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
   private draw() {
     const started = performance.now();
     const { canvas, context: ctx, graph } = this;
@@ -505,8 +517,23 @@ export class GraphView {
     ctx.font = '600 11px system-ui, sans-serif';
     for (const group of graph.groups) {
       if (group.y > bottom || group.y + group.h < top) continue;
+      const mid = group.y + WIRING.band / 2 - 2;
+      const available = width / this.scale - WIRING.margin * 2;
+      const legend = this.numbered && available >= 360;
+      const titleWidth = legend ? Math.min(graph.width, available - 180) : graph.width;
       ctx.fillStyle = COLORS.band;
-      ctx.fillText(this.cut(group.label.toUpperCase(), Math.max(120, graph.width - WIRING.margin * 2)), WIRING.margin, group.y + WIRING.band / 2 - 2);
+      ctx.fillText(this.cut(group.label.toUpperCase(), Math.max(120, titleWidth - WIRING.margin * 2)), WIRING.margin, mid);
+      if (legend) {
+        const right = available + this.scroll[0] / this.scale;
+        ctx.strokeStyle = COLORS.back;
+        ctx.lineWidth = 1;
+        ctx.fillStyle = COLORS.boolean;
+        this.port(right - 150, mid, 'boolean');
+        ctx.fillText('Oui / non', right - 139, mid);
+        ctx.fillStyle = COLORS.number;
+        this.port(right - 68, mid, 'number');
+        ctx.fillText('Nombre', right - 57, mid);
+      }
       ctx.fillStyle = COLORS.bandLine;
       ctx.fillRect(WIRING.margin, group.y + WIRING.band - 6, Math.max(width / this.scale, graph.width) - WIRING.margin * 2, 1);
     }
@@ -608,10 +635,7 @@ export class GraphView {
         ctx.fillStyle = aimed ? (pull!.target!.refusal ? COLORS.refused : COLORS.chosen) : input.from ? COLORS[input.type] : COLORS.node;
         ctx.strokeStyle = COLORS[input.type];
         ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(x, y, aimed ? PORT + 2 : PORT, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+        this.port(x, y, input.type, aimed ? PORT + 2 : PORT);
         ctx.globalAlpha = base;
       });
       if (node.folded) {
@@ -626,10 +650,7 @@ export class GraphView {
         ctx.fillStyle = COLORS[node.output];
         ctx.strokeStyle = COLORS.back;
         ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(x, y, PORT, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+        this.port(x, y, node.output);
       }
       ctx.globalAlpha = 1;
     }

@@ -210,3 +210,6 @@ Sur Complexe à 1366×768, comparaison des captures [avant](preuves/complexe.jpg
 | 1920×1080 | 1294×614 | 1886×614 |
 
 Contrôles Playwright sur le Lab avec Chromium logiciel. Aucun débordement horizontal du panneau dans les quatre formats testés. Retour de Focus, remise à zéro, absence de commande sur l’interrupteur, création depuis la sélection puis annulation vérifiés. Aucun résultat de performance matérielle ni d’acceptation auteur déduit de ces contrôles.
+
+### UI-03 · Preuve Canvas
+Dans la salle Combiner et comparer, deuxième énigme à 1366×768 en Focus à 100  0e zoom. Le test Playwright mesure les quatre coins de l’entrée numérique et de la sortie booléenne du comparateur par rapport à leur centre. Quatre correspondances sur le carré, zéro sur le disque. [Capture](preuves/ports-comparateur.jpg). Cette mesure ne qualifie pas tous les zooms.

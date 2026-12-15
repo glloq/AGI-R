@@ -15,14 +15,14 @@ export function objectPorts(room: Room, entity: Entity, wire: (from: string, to:
   if (info.summary) panel.append(el('p', { text: info.summary }));
   const labels = new Map(room.entities.map(item => [item.id, item.label]));
   const outgoing = room.links.filter(link => link.from === entity.id);
-  panel.append(el('p', { text: info.output
+  panel.append(el('p', { 'data-port-kind': info.output, text: info.output
     ? 'Sortie ' + (info.output === 'number' ? 'nombre' : 'oui/non') + (info.delayed ? ' · différée' : '') + ' · ' + outgoing.length + ' fil(s)'
     : 'Aucune sortie câblable.' }));
   for (const link of outgoing) panel.append(el('p', { text: '→ ' + labels.get(link.to) + ' · ' + link.input }));
   for (const input of info.inputs) {
     const link = room.links.find(item => item.to === entity.id && item.input === input.id);
     const kind = input.type === 'number' ? 'nombre · ' + input.range : 'oui/non';
-    panel.append(el('p', { 'data-port-input': input.id },
+    panel.append(el('p', { 'data-port-input': input.id, 'data-port-kind': input.type },
       el('strong', { text: input.label + (input.optional ? ' (optionnelle)' : '') }),
       ' · ' + kind, el('br'), link ? '← ' + labels.get(link.from) : 'Aucun fil'));
   }

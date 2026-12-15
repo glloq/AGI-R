@@ -159,3 +159,6 @@ Dans l’aperçu, une case décochée liste les réactions locales proposées. U
 Les études O02b et O02c placent les outils par intention près du travail en cours. Dans le Lab, la recherche rejoint la ligne des feuilles. La barre des filtres reste visible au défilement. Les cartes reprennent les pictogrammes de Logique et distinguent les familles par une bordure, une icône et un nom. Une seule carte occupe la largeur. Les cibles d’une réaction apparaissent sous le résumé lorsque celui-ci ne les nomme pas.
 
 Choisir un objet affiche son nom, un sélecteur de rôle et les créations réellement disponibles. Le menu 3D, la colonne Logique, Mixte et la création dans la fiche partagent la vérification des actions et des déclencheurs. La sélection seule laisse la synthèse entière visible.
+
+### UI-03 · Formes des ports · 15 décembre 2026
+Le rond turquoise indique un signal oui/non et le carré bleu un nombre. La légende occupe le bandeau existant quand le graphe présente un nombre et dispose de la largeur nécessaire. Connexions reprend ces formes à côté des libellés. [Comparateur](preuves/ports-comparateur.jpg).
