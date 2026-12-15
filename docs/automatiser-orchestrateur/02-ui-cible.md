@@ -135,3 +135,6 @@ Le filtre de signal propose les étapes avec la valeur attendue et le nom de la 
 
 ### O12 · Instantané du test
 Le bouton Bilan du test affiche objectifs, signaux, commandes de la sélection, forçages, mode, batterie, verrou de contrôle et capacités. Actualiser relit le monde courant.
+
+### O13 · Espace disponible
+Le compteur de Mixte reste dans le flux des filtres, sans recouvrir la recherche. Focus élargit la surface centrale. Le repli conserve la vue active.

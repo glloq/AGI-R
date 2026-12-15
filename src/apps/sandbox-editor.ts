@@ -228,6 +228,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   }
 
   let draft: Room | undefined;
+  // Unlike Room.id this changes on reimport, unlike draft identity it survives edits and undo.
+  let documentSession = 0;
   let selected: string | undefined;
   const past: Room[] = [];
   const future: Room[] = [];
@@ -1160,6 +1162,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     }
     host.rebuild(room, true);
     draft = room;
+    documentSession++;
     past.length = future.length = 0;
     hidden.clear();
     // Backstage logic blocks are not part of the picture: hidden until the author asks for them
@@ -1906,6 +1909,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   return {
     /** The edited document while editing (Studio export uses it rather than the paused world). */
     get document() { return draft; },
+    get documentSession() { return documentSession; },
     get editing() { return editing(); },
     /** Grid step in metres (0 = free), shared with the Studio tools. */
     get grid() { return Number(gridStep.value); },

@@ -109,3 +109,6 @@ Association par identifiant de l’étape et signal natif. Une référence indiq
 
 ### O12 · Instantané du test
 Lecture à la demande de World.objectiveProgress, signalValue, forcedSignals, RobotBody et RobotCapabilities. Une valeur absente reste inconnue. Aucun remplacement de TestTools ou de Session.
+
+### O13 · 2026-12-15
+Construction différée du contenu Mixte, libération en sortie. Correction du compteur après inspection des captures. Les accès sont résolus depuis la révision courante et bornés à la session du document. Voir les preuves O13 dans 05.

@@ -146,3 +146,6 @@ Choisir une étape pour retrouver les lignes qui citent son objet ou sa mémoire
 
 ### O12 · Instantané du test
 Marquer une pause pour inspecter un instant stable. Les objectifs distinguent valeur attendue, valeur lue et preuve acquise. Fermer rend la main sans changer la vitesse ni la pause.
+
+### O13 · Session du document
+Les six accès récents suivent le renommage et son annulation. Réimporter même un niveau de même identifiant réinitialise recherche et accès. Les feuilles restent dans le JSON auteur.

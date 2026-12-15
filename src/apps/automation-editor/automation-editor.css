@@ -648,3 +648,9 @@
 .auto-snapshot { max-height: 78vh; overflow-y: auto; overflow-wrap: anywhere; }
 .auto-snapshot li { margin-block: 5px; }
 .auto-snapshot h4 { color: #a7dafa; margin: 12px 0 4px; }
+/* Lab HUD outputs are absolutely positioned. Form feedback belongs in normal flow. */
+:is(.mixed-filters, .sheet-bar, .port-picker, .rx-picker) > output { position: static; padding: 0; background: none; font-variant-numeric: tabular-nums; }
+.mixed-lines button { background: #192934; border-color: #334957; }
+.mixed-lines button:hover, .mixed-lines button:focus-visible { background: #213845; border-color: #68bcb5; }
+.mixed-lines small { font-size: .73rem; }
+.mixed-lines [data-mixed-line^="memory:"] small { color: #dec1f5; }

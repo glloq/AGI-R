@@ -168,3 +168,16 @@ Playwright objectifs réussi sur réactions. Deux étapes avec valeurs opposées
 
 ### O12 · Instantané du test
 Playwright Bilan réussi sur réactions avec lecture de quatre objectifs et de Zoom, actualisation, zéro forçage et conservation de la pause. Lint réussi, typecheck réussi après correction du type de verrou. Le chronogramme et les commandes en attente restent ouverts.
+
+### O13 · Chromium logiciel, salle réactions
+
+17 scénarios réussis en 4,9 min sur les fichiers mesure-o03, automatiser-synthese et automatiser-qualification. Export du fichier puis relecture du JSON, renommage et annulation, changement d’atelier, repli et retour de Focus vérifiés. Largeurs sans débordement horizontal.
+
+| Fenêtre | Mixte | Focus | Captures de référence et de la nouvelle vue |
+|---|---|---|---|
+| 1366×768 | 740×397 | 1332×397 | [Réactions](preuves/reactions-1366.jpg) · [Mixte](preuves/mixte-1366.jpg) |
+| 1440×900 | 814×495 | 1406×495 | [Réactions](preuves/reactions-1440.jpg) · [Mixte](preuves/mixte-1440.jpg) |
+| 1920×1080 | 1294×614 | 1886×614 | |
+| 1024×600 | 724×229 | 990×229 | |
+
+Chargement, navigation et recherche en ms sur la scène de mesure initiale, de 15302 / 83 / 174 à 12771 / 336 / 61. Navigation plus lente sur ce relevé isolé, à reproduire sous charge contrôlée. Aucune conclusion sur les FPS.

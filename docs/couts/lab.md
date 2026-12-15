@@ -47,3 +47,6 @@ O10 · Séquences compactes · 295703 octets JS et 44411 CSS bruts, jeu 448,0 ko
 O11 · Dépendances d’objectif · 296011 octets JS et 44411 CSS bruts, jeu 448,0 ko gzip hors boot.
 
 O12 · Instantané du test · 298541 octets JS et 44566 CSS bruts avant simplification du test de verrou. Jeu 448,0 ko gzip hors boot. Pas de nouvelle boucle.
+
+### Automatiser O13 · 2026-12-15
+Module différé gzip de 99 412 octets JS et 9 334 octets CSS. Contenu Mixte absent au départ et libéré en sortie. Jeu initial de 447,8 à 448 ko gzip hors boot (+25,7 ko de boot). Aucune dépendance ajoutée.

@@ -841,7 +841,9 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       else lab.objectives?.();
     },
   }, signal);
-  const mixed = mountMixed(q('[data-auto-mixed]'), logicIndex.visit, commit);
+  const mixedRoot = q('[data-auto-mixed]');
+  let mixed: ReturnType<typeof mountMixed> | undefined;
+  let documentSession = editor.documentSession;
   let overview = false;
   // A right click on an object of the view: what can be programmed with it (docs/62, PM-6).
   mountViewMenu(host, {
@@ -885,6 +887,8 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   let returning = false;
   function resetNavigation() {
     overview = false;
+    mixedRoot.replaceChildren();
+    mixed = undefined;
     logicIndex.clearTabs();
     history.length = 0;
     back.disabled = true;
@@ -999,7 +1003,10 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       return render();
     }
     logicIndex.fill();
-    if (currentView() === 'mixed') mixed.fill(current, index(current));
+    if (currentView() === 'mixed') {
+      mixed ??= mountMixed(mixedRoot, logicIndex.visit, commit);
+      mixed.fill(current, index(current));
+    }
     if (editing) {
       reactionsPanel.selection(chosen);
       view.select(chosen, true);
@@ -1110,7 +1117,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     if (event.target !== document.body && !dock.contains(event.target as Node)) return;
     event.preventDefault();
     event.stopPropagation();
-    const field = overview ? mixed.search : dock.dataset.view === 'reactions' ? q<HTMLInputElement>('[data-rx-find]') : findInput;
+    const field = overview && mixed ? mixed.search : dock.dataset.view === 'reactions' ? q<HTMLInputElement>('[data-rx-find]') : findInput;
     field.focus();
     field.select();
   }, { capture: true, signal });
@@ -1360,6 +1367,11 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     if (!on) return;
     const editing = editor.editing;
     const mode = editing ? 'edit' : 'test';
+    if (documentSession !== editor.documentSession) {
+      documentSession = editor.documentSession;
+      resetNavigation();
+      logicIndex.reset();
+    }
     if (shell.dataset.automate !== mode) {
       // Back from a test: its speed and its forced signals end with it.
       if (shell.dataset.automate === 'test') tools.leave();

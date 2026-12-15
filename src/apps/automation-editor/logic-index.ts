@@ -123,11 +123,19 @@ export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal:
 
   function render() {
     const next = host.room();
-    if (next !== room) { recent.clear(); drawTabs(); }
+    const changed = next !== room;
     room = next;
     selected = host.selected();
     if (!room) { list.replaceChildren(); return; }
     logic = host.index(room);
+    if (changed && recent.size) {
+      for (const [key, previous] of recent) {
+        const updated = logic.sections.find(section => section.system === previous.system)?.lines.find(line => line.key === previous.key);
+        if (updated) recent.set(key, updated);
+        else recent.delete(key);
+      }
+      drawTabs();
+    }
     const total = root.querySelector<HTMLElement>('[data-logic-total]')!;
     total.textContent = logic.total ? `(${logic.total})` : '';
     onlyLabel.hidden = selected === undefined;
@@ -162,6 +170,16 @@ export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal:
   return {
     visit,
     clearTabs() { recent.clear(); drawTabs(); },
+    reset() {
+      search.value = '';
+      folded.clear();
+      only.checked = true;
+      room = undefined;
+      logic = undefined;
+      list.replaceChildren();
+      summary.replaceChildren();
+      warnings.replaceChildren();
+    },
     /** The room or the selection changed: drawn again only when one of them did. */
     fill(force = false) {
       // Hidden behind « Arborescence »: computed again when its tab is chosen (`force`).
