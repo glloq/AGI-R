@@ -13,7 +13,7 @@ import {
 } from '../../content/reactions';
 import {
   actionKey, detects, freshId, isInteractive, linkedInputs, memoryKindNames, memoryText, objectActions, objectRoles, objectTerms, objectTriggers, triggerChoice,
-  motionSummary, reactionObjects, reactionSentence, reactionSummary, reactionWarnings, roomIds, sentenceParts, stepFamily, stepsText, stepText, toId, triggerFamily,
+  motionSummary, reactionObjects, reactionShortcuts, reactionSentence, reactionSummary, reactionWarnings, roomIds, sentenceParts, stepFamily, stepsText, stepText, toId, triggerFamily,
   type StepFamily, type TriggerFamily,
 } from '../../content/reaction-words';
 import { applyModel, reactionModels } from '../../content/reaction-models';
@@ -427,8 +427,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if (!room || !editing()) return;
     if (reactions().length >= REACTION_LIMITS.reactions) return host.report(`Une salle compte au plus ${REACTION_LIMITS.reactions} réactions.`);
     const picked = objects().find(item => item.id === host.selected());
-    const starts = picked && (isInteractive(picked) || detects(picked)) ? objectTriggers(picked)[0] : undefined;
-    const commands = picked ? objectActions(room, picked)[0] : undefined;
+    const { starts, commands } = picked ? reactionShortcuts(room, picked) : {};
     const how = mode ?? (starts ? 'when' : commands ? 'do' : undefined);
     const when: Trigger = (how === 'when' && starts?.make()) || defaultTrigger(picked?.id);
     const target = objects().find(item => item.id !== picked?.id && objectActions(room!, item).length);

@@ -1,3 +1,4 @@
+import { reactionShortcuts } from '../../content/reaction-words';
 import { objectPorts } from './object-ports';
 import type { Room } from '../../content/room';
 import { filterLogic, logicRoleWords, objectLogic, type LevelLogic, type LogicLine, type LogicOpen, type LogicSystem } from '../../content/level-logic';
@@ -15,7 +16,7 @@ export interface LogicIndexHost {
   create(mode: 'when' | 'do'): void;
 }
 
-const systemIcons: Readonly<Record<LogicSystem, IconName>> = {
+export const systemIcons: Readonly<Record<LogicSystem, IconName>> = {
   reaction: 'bolt', rule: 'chain', animation: 'film', terminal: 'terminal', memory: 'memory', message: 'message', objective: 'flag',
 };
 const systemHelp: Readonly<Record<LogicSystem, string>> = {
@@ -110,9 +111,12 @@ export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal:
     if (!mine.commanded.length && !mine.starts.length && !mine.read.length) {
       summary.append(el('p', { class: 'logic-help', text: 'Rien ne programme encore cet objet.' }));
     }
-    summary.append(el('div', { class: 'logic-new' },
-      button('+ Quand il est actionné…', { 'data-logic-new': 'when', title: 'Nouvelle réaction déclenchée par cet objet' }, () => host.create('when')),
-      button('+ Le commander…', { 'data-logic-new': 'do', title: 'Nouvelle réaction qui commande cet objet' }, () => host.create('do'))));
+    if (room && entity) {
+      const { starts, commands } = reactionShortcuts(room, entity);
+      if (starts || commands) summary.append(el('div', { class: 'logic-new' },
+        starts ? button('+ Quand il ' + starts.label + '…', { 'data-logic-new': 'when' }, () => host.create('when')) : undefined,
+        commands ? button('+ Le commander…', { 'data-logic-new': 'do' }, () => host.create('do')) : undefined));
+    }
     for (const [title, lines, role] of rows) {
       if (!lines.length) continue;
       const group = el('div', { class: 'logic-summary-row', 'data-logic-role': role });

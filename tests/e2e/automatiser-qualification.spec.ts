@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { fixtureRoom, openFiles, openTestRoom } from './helpers';
+import { fixtureRoom, openFiles, openTestRoom, selectEntity } from './helpers';
 
 test('Mixte et Focus sur quatre formats, panneau replié et retour sans vue résiduelle', async ({ page }, info) => {
   test.setTimeout(180000);
@@ -86,4 +86,40 @@ test('Complexe conserve ses lignes après un aller-retour par une pièce du plan
   await page.screenshot({ path: info.outputPath('complexe.jpg') });
   await part.selectOption('');
   expect(await keys()).toEqual(all);
+});
+
+test('Mixte suit le rôle de la sélection, efface les filtres et crée une réaction annulable', async ({ page }, info) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await openTestRoom(page, fixtureRoom('salles/reactions'), { atelier: 'automatiser', start: 'sandbox' });
+  await page.locator('[data-auto-view="mixed"]').click();
+  const mixed = page.locator('[data-auto-mixed]');
+  const role = mixed.getByRole('combobox', { name: 'Rôle de la sélection' });
+  const cards = mixed.locator('[data-mixed-line]');
+  await mixed.getByRole('searchbox').fill('Voyant du sas');
+  await expect(cards).toHaveCount(1);
+  await expect(cards).toContainText('Agit sur · Voyant du sas, Porte du sas');
+  await mixed.getByRole('searchbox').clear();
+  await selectEntity(page, 'hall-door');
+  await role.selectOption('commanded');
+  await expect(cards).toHaveCount(1);
+  await expect(cards).toHaveAttribute('data-mixed-line', 'reaction:open-hall');
+  await expect(mixed.locator('[data-mixed-create="do"]')).toBeVisible();
+  await selectEntity(page, 'hall-switch');
+  await expect(mixed).toContainText('Aucun résultat');
+  await expect(mixed.locator('[data-mixed-create="do"]')).toBeHidden();
+  await expect(page.locator('[data-logic-new="do"]')).toHaveCount(0);
+  await role.selectOption('starts');
+  await expect(cards).toHaveCount(1);
+  await expect(cards).toContainText('Ouvrir le sas');
+  await page.screenshot({ path: info.outputPath('sas.jpg') });
+  await mixed.getByRole('searchbox').fill('absent');
+  await mixed.getByRole('button', { name: 'Effacer', exact: true }).click();
+  await expect(cards).toHaveCount(13);
+  await expect(role).toHaveValue('');
+  await expect(mixed.getByRole('searchbox')).toBeFocused();
+  await mixed.locator('[data-mixed-create="when"]').click();
+  await expect(page.locator('[data-rx-card] [data-key="label"]')).toHaveValue('Quand Interrupteur du sas');
+  await page.locator('[data-edit-undo]').click();
+  await page.locator('[data-auto-back]').click();
+  await expect(cards).toHaveCount(13);
 });

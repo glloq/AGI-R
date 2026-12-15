@@ -164,3 +164,9 @@ Replier masque les fils internes. Chaque branche extérieure reste sélectionnab
 
 ### O08c · Copie sur demande
 La case applique tout le lot admissible avec les objets dans un seul commit. Les identifiants sont réaffectés par retargetReaction. Les déclencheurs, conditions et étapes imbriquées doivent rester locaux. Les actions autorisées sont set, set-number, wait, repeat et if. Les verrous sont exclus. Les autres ressources restent partagées.
+
+### UX · Remonter d’un effet à sa cause dans le jeu
+
+Dans Mixte, chercher « Voyant du sas » retrouve la réaction qui le commande, même lorsque son résumé dit « 7 actions ». Choisir la porte du sas puis « Le commandent » retrouve également cette réaction. Si l’auteur sélectionne ensuite l’interrupteur, le filtre reste sur le même rôle. Choisir « Il déclenche » montre le départ du mécanisme. Les nombres du sélecteur décrivent les relations dans le niveau. Le compteur de résultats tient compte de la feuille et de tous les filtres.
+
+« Effacer » remet à zéro recherche, rôle, type, pièce et signal, conserve la feuille et replace le focus dans la recherche. Les créations utilisent la fiche Réactions et l’historique ordinaires. L’ajout à une feuille reste une opération explicite.

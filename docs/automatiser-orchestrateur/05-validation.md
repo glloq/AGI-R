@@ -197,3 +197,16 @@ Vitest vérifie deux entrées, deux sorties, types numérique et booléen, conse
 ### O08c · Réactions locales et indépendance des copies
 
 Vitest montage-reactions vérifie la répétition imbriquée, les cibles externes, les verrous, le plafond et la présence de nouveaux identifiants. Deux exécutions de World avec interaction sur l’interrupteur source puis sur sa copie donnent respectivement les valeurs [vrai, faux] et [faux, vrai] sur les deux lampes après 35 ticks. Playwright sur lampe adaptée vérifie l’option initialement décochée, la confirmation, les deux réactions dans Mixte puis le retour en une annulation à une réaction et au nombre initial de nœuds. [Compte rendu](../status/2026-12-15-o08c-reactions.md).
+
+### Mixte · 15 décembre 2026
+
+Sur Complexe à 1366×768, comparaison des captures [avant](preuves/complexe.jpg) et [après](preuves/complexe-mixte.jpg) avec Accueil. Six cartes complètes visibles contre quatre, pour les mêmes 13 lignes sur 45. Dans la salle réactions, [le rôle de l’interrupteur](preuves/sas-mixte.jpg) mène à « Ouvrir le sas ». La recherche retrouve aussi cette ligne par le voyant commandé. [Vue 1024×600](preuves/mixte-1024.jpg).
+
+| Fenêtre | Zone Mixte | En Focus |
+|---|---|---|
+| 1024×600 | 724×229 | 990×229 |
+| 1366×768 | 740×397 | 1332×397 |
+| 1440×900 | 814×495 | 1406×495 |
+| 1920×1080 | 1294×614 | 1886×614 |
+
+Contrôles Playwright sur le Lab avec Chromium logiciel. Aucun débordement horizontal du panneau dans les quatre formats testés. Retour de Focus, remise à zéro, absence de commande sur l’interrupteur, création depuis la sélection puis annulation vérifiés. Aucun résultat de performance matérielle ni d’acceptation auteur déduit de ces contrôles.

@@ -44,6 +44,8 @@ export function mountScope(root: HTMLElement, draw: () => void) {
         new Option(line.system === 'objective' ? 'Objectif · ' + line.label + ' · ' + line.detail
           : (line.system === 'memory' ? 'Mémoire · ' : 'Message · ') + line.label, line.system + ':' + line.key))));
     },
+    active: () => !!(part.value || signal.value),
+    clear() { part.value = signal.value = ''; },
     includes(line: LogicLine) {
       if (part.value && !places(line).has(part.value)) return false;
       if (!signal.value) return true;

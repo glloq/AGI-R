@@ -25,6 +25,9 @@ test('logique du niveau : chaque système est lu, chaque ligne dit les objets qu
   const [reactions, rules, memories, messages] = logic.sections;
   expect(reactions!.lines.map(line => [line.label, line.group])).toEqual([['Ouvrir', 'Sas'], ['Alarme', undefined]]);
   const open = reactions!.lines[0]!;
+  const names = new Map(room.entities.map(item => [item.id, item.label]));
+  expect(filterLogic(logic, { names, words: 'PORTE' }).flatMap(section => section.lines)).toEqual([open]);
+  expect(filterLogic(logic, { names, words: 'Porte', object: 'p' })).toEqual([]);
   expect([...open.objects.get('s')!]).toEqual(['listens']);
   expect([...open.objects.get('q')!]).toEqual(['reads']);
   expect([...open.objects.get('d')!]).toEqual(['commands']);

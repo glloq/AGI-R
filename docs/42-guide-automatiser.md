@@ -10,6 +10,8 @@ L'atelier montre **ce qui déclenche quoi** dans la salle, en un seul dessin, et
 2. Choisissez **Réactions** pour chercher un événement ou **Circuits** pour un lien continu. Cliquez sur une ligne pour ouvrir son éditeur. Utilisez **Focus** pour gagner de la largeur puis cliquez de nouveau pour retrouver les colonnes.
 3. Avec **+ Feuille**, nommez un ensemble et cochez des réactions ou des liens à retrouver ensemble. **Fermer** revient au niveau. **Modifier** permet de revoir le classement. Supprimer la feuille conserve les mécanismes. Le fichier auteur sauvegarde les feuilles. Le jeu exporté les omet.
 
+Dans **Mixte**, choisissez un objet de la scène et utilisez **Le commandent**, **Il déclenche** ou **Le lisent**. La recherche reconnaît aussi le nom d’un objet visé par une action. **Effacer** conserve la feuille en cours. Les boutons de création ouvrent une réaction préremplie selon les possibilités du mécanisme. Ctrl+Z annule sa création.
+
 Pendant un test, ouvrez **Bilan** puis actualisez pour lire le nouvel état du monde. Cette lecture reste ponctuelle. Elle ne permet pas de reconstituer les événements entre deux lectures.
 
 ## Logique du niveau : tout ce qui programme le niveau, en une liste

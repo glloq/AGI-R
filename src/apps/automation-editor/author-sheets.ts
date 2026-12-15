@@ -90,6 +90,7 @@ export function mountSheets(root: HTMLElement, commit: (room: Room) => boolean, 
   }
 
   return {
+    bar,
     includes: (line: LogicLine) => !keys || keys.has(lineKey(line)),
     fill(next: Room, logic: LevelLogic) {
       const id = pending ?? selector.value;

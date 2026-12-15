@@ -873,10 +873,11 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
    */
   const showView = (wanted: View) => { if (currentView() !== wanted) dock.querySelector<HTMLButtonElement>(`[data-auto-view="${wanted}"]`)!.click(); };
   const index = presentationIndex();
+  const createReaction = (mode: 'when' | 'do') => { showView('reactions'); reactionsPanel.create(mode); };
   const logicIndex = mountLogicIndex(host.querySelector<HTMLElement>('[data-logic-index]')!, {
     index, room, wire,
     selected: () => editor.selection?.id,
-    create: mode => { showView('reactions'); reactionsPanel.create(mode); },
+    create: createReaction,
     open(target: LogicOpen) {
       if (target.at === 'reaction') { showView('reactions'); reactionsPanel.open(target.id); }
       else if (target.at === 'memory') { showView('reactions'); reactionsPanel.openMemory(target.id); }
@@ -897,7 +898,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     ray: (x, y) => lab.session().edit.ray(x, y),
     pickable: id => !editor.isHidden(id) && !editor.isLocked(id) && !lab.session().edit.cutaway.has(id),
     select: id => editor.select(id),
-    create: mode => { showView('reactions'); reactionsPanel.create(mode); },
+    create: createReaction,
     logic: () => { host.querySelector<HTMLButtonElement>('[data-left-tab="logic"]')?.click(); logicIndex.focus(); },
   }, signal);
   for (const tab of host.querySelectorAll<HTMLButtonElement>('[data-left-tab="logic"], [data-left-tab="tree"]')) {
@@ -1056,8 +1057,8 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     }
     logicIndex.fill();
     if (currentView() === 'mixed') {
-      mixed ??= mountMixed(mixedRoot, logicIndex.visit, commit);
-      mixed.fill(current, index(current));
+      mixed ??= mountMixed(mixedRoot, logicIndex.visit, commit, createReaction);
+      mixed.fill(current, index(current), chosen);
     }
     if (editing) {
       reactionsPanel.selection(chosen);

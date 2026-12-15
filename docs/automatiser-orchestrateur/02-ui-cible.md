@@ -153,3 +153,9 @@ Après isolation, Replier rassemble les lignes des objets de bord dans un bloc. 
 
 ### O08c · Réactions locales
 Dans l’aperçu, une case décochée liste les réactions locales proposées. Une ligne distincte nomme les réactions liées aux objets mais exclues. Si la limite de réactions empêche une copie complète, le dialogue affiche le refus et laisse disponible la copie simple.
+
+### UI-01/02 · Mixte et objet sélectionné · 15 décembre 2026
+
+Les études O02b et O02c placent les outils par intention près du travail en cours. Dans le Lab, la recherche rejoint la ligne des feuilles. La barre des filtres reste visible au défilement. Les cartes reprennent les pictogrammes de Logique et distinguent les familles par une bordure, une icône et un nom. Une seule carte occupe la largeur. Les cibles d’une réaction apparaissent sous le résumé lorsque celui-ci ne les nomme pas.
+
+Choisir un objet affiche son nom, un sélecteur de rôle et les créations réellement disponibles. Le menu 3D, la colonne Logique, Mixte et la création dans la fiche partagent la vérification des actions et des déclencheurs. La sélection seule laisse la synthèse entière visible.

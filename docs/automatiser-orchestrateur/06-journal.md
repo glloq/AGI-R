@@ -127,3 +127,7 @@ La projection conserve les objets de bord avec leurs entrées natives et regroup
 
 ### 15 décembre 2026 · Réactions locales O08c
 La copie directe reste inchangée. À la demande, le dialogue prépare une variante du candidat avec les réactions locales, sans écriture avant confirmation. Réutilisation de reactionEntities, reactionConditions, walkSteps et retargetReaction. Le remappage de mémoires, messages et clips reste ouvert.
+
+### 15 décembre 2026 · Mixte orienté objet
+
+Point de départ 1e5def0e. Comparaison de la capture Complexe avec O02b/c. La carte et l’index répétaient un nombre d’actions sans montrer leurs cibles. Réemploi de levelLogic, objectLogic, des icônes de l’index et des choix de réaction natifs. La première inspection sur l’interrupteur a révélé une commande sans cible possible dans la colonne Logique. Les accès rapides partagent désormais reactionShortcuts. La recherche tient compte des noms des objets référencés dans Mixte. Les autres consommateurs de filterLogic conservent leur recherche historique.

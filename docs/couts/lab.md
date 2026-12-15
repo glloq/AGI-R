@@ -64,3 +64,7 @@ JS différé 100 907 octets gzip (+552 depuis ee7d8ff0), CSS 9 334 octets, jeu i
 
 ### Automatiser O08c · Réactions locales
 JS différé 101 261 octets gzip (+354 depuis f4217e7a), CSS 9 334 octets, jeu initial 447,9 ko hors boot. Le calcul du candidat enrichi est limité à la demande d’aperçu. Aucun changement de format ni de moteur joueur.
+
+### Mixte orienté objet · 15 décembre 2026
+
+Module Automatiser différé sur le build de revue, 101 962 octets JS gzip et 9 542 octets CSS gzip (+701 et +208 sur le relevé précédent). Jeu initial 448 ko JS gzip hors boot. Les noms sont indexés au renouvellement de la logique. Une sélection sans filtre de rôle actualise uniquement les commandes et les rôles. La projection est libérée en sortie de session. Aucune nouvelle boucle de rendu.
