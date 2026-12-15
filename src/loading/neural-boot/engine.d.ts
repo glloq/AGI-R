@@ -53,6 +53,8 @@ export interface NeuralBootMetrics {
   readonly audioState: string;
   readonly ignitionPrepared: boolean;
   readonly ignitionStarted: boolean;
+  readonly introStarted: boolean;
+  readonly introSilent: boolean;
   readonly ignitionOffset: number | null;
   readonly ignitionFlashTime: number;
   readonly ignitionPcmBytes: number;

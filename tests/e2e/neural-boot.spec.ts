@@ -183,7 +183,7 @@ test('le Lab s’ouvre sur son propre Neural Boot (vert, jaune, rouge), qui s’
   expect(errors).toEqual([]);
 });
 
-test('allumage industriel : le PCM est préparé avant le flash et un déblocage tardif ne le rejoue pas', async ({ page }) => {
+test('allumage industriel : un déblocage tardif démarre la charge complète avant le flash', async ({ page }) => {
   // A deterministic, silent Web Audio probe: the real boot is drawn, but audio stays suspended
   // until the test explicitly permits resume. No dependence on Chromium's autoplay policy.
   await page.addInitScript(() => {
@@ -205,8 +205,12 @@ test('allumage industriel : le PCM est préparé avant le flash et un déblocage
       createBufferSource() {
         return { buffer: null as { sampleRate: number } | null, onended: null,
           connect() { /* silent */ }, disconnect() { /* silent */ }, stop() { /* silent */ },
-          start() {
-            if (this.buffer?.sampleRate === 16000) document.documentElement.dataset.testIgnitionPlayed = 'yes';
+          start(_when: number, offset = 0) {
+            if (this.buffer?.sampleRate === 16000) {
+              const data = document.documentElement.dataset;
+              data.testIgnitionPlayed = String(Number(data.testIgnitionPlayed ?? 0) + 1);
+              data.testIgnitionOffset = String(offset);
+            }
           } };
       }
       async resume() {
@@ -230,13 +234,19 @@ test('allumage industriel : le PCM est préparé avant le flash et un déblocage
     await page.goto('./', { waitUntil: 'commit' });
     await expect.poll(() => page.evaluate(() => Number(document.documentElement.dataset.neuralFirstFrame ?? 0))).toBeGreaterThan(0);
     await expect.poll(() => page.evaluate(() => document.documentElement.dataset.testIgnitionPcm)).toBe('34720');
-    // Real time advances even when the audio is suspended. The flash is at 1.6 seconds.
+    // Loading is independent; the ignition clock stays at zero while autoplay is blocked.
     await page.waitForTimeout(1800);
+    const scene = page.locator('#neural-boot #scene');
+    await expect(scene).toHaveAttribute('data-ignition-state', 'waiting');
+    await expect(page.getByRole('button', { name: 'Démarrer avec le son' })).toBeVisible();
     await page.evaluate(() => { document.documentElement.dataset.testUnlockAudio = 'yes'; });
     await page.keyboard.press('Space');
     await expect.poll(() => page.evaluate(() => document.documentElement.dataset.testAudioRunning)).toBe('yes');
-    await page.waitForTimeout(300);
-    expect(await page.evaluate(() => document.documentElement.dataset.testIgnitionPlayed)).toBeUndefined();
+    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.testIgnitionPlayed)).toBe('1');
+    expect(await page.evaluate(() => document.documentElement.dataset.testIgnitionOffset)).toBe('0');
+    await expect(scene).toHaveAttribute('data-ignition-state', 'flashed', { timeout: 5000 });
+    await page.keyboard.press('Space');
+    expect(await page.evaluate(() => document.documentElement.dataset.testIgnitionPlayed)).toBe('1');
     await expect(page.locator('#neural-boot')).toBeVisible();
   } finally { release(); }
 });
