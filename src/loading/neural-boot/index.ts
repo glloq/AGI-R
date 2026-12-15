@@ -1,5 +1,8 @@
 import { NEURAL_BOOT_CSS, NEURAL_BOOT_MARKUP, startNeuralBoot, type NeuralBootConfig, type NeuralBootEngine, type NeuralBootMetrics } from './engine';
 
+import { audioContext, holdAudioContext } from '../../audio/context';
+import { masterVolume, onMasterVolume } from '../../audio/volume';
+
 export type { NeuralBootConfig } from './engine';
 
 /**
@@ -118,6 +121,12 @@ export function mountNeuralBoot(host: HTMLElement, config: NeuralBootConfig, onT
   }
 
   engine = startNeuralBoot(root, config, {
+    acquireAudio: () => {
+      const context = audioContext();
+      return context ? { context, release: holdAudioContext() } : undefined;
+    },
+    volume: masterVolume,
+    onVolume: onMasterVolume,
     onFirstFrame: () => mark('neuralFirstFrame'),
     onTransfer: () => {
       if (phase !== 'playable-ready' && phase !== 'absorbing') return;

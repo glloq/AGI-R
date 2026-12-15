@@ -117,3 +117,30 @@ test('respiration du Neural Boot : rien sans boot qui la demande, 450 ms sinon (
     vi.useRealTimers();
   }
 });
+
+// V8 validated mix; independent of visual frame rate and chunk boundaries.
+test('allumage V8 : signal déterministe, 1,6 s de charge, sans écrêtage', async () => {
+  const { renderIgnition, fillIgnition, sampleRate, flashTime, duration, ignitionOffset, ignitionPulse } =
+    await import('../src/loading/neural-boot/ignition-audio.js');
+  const pcm = renderIgnition();
+  expect(sampleRate).toBe(16000);
+  expect(flashTime).toBe(1.6);
+  expect(duration).toBeCloseTo(2.17);
+  expect(pcm.length).toBe(34720);
+  expect(pcm[25000]).toBeCloseTo(-0.11483687907457352, 6);
+  expect(Math.max(...pcm.map(Math.abs))).toBeCloseTo(0.8279199004173279, 6);
+  expect(pcm.every(Number.isFinite)).toBe(true);
+  const chunked = new Float32Array(pcm.length);
+  for (const _ of fillIgnition(chunked)) { /* step the same generator as runtime */ }
+  expect(chunked).toEqual(pcm);
+  expect(ignitionOffset(.5)).toBe(.5);
+  expect(ignitionOffset(-1)).toBe(0);
+  expect(ignitionOffset(1.6)).toBeUndefined();
+  expect(ignitionOffset(4)).toBeUndefined();
+  let phase = 0;
+  for (let i=0; i<=25600; i++) {
+    const t=i/sampleRate;
+    phase+=2*Math.PI*(3+24*(t/flashTime)**2)*.5/sampleRate;
+    if (i%1600===0) expect(ignitionPulse(t+1e-9)).toBeCloseTo(.2+.8*Math.sin(phase)**6, 8);
+  }
+});

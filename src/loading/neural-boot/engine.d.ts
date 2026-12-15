@@ -24,6 +24,10 @@ export interface NeuralBootConfig {
 export type NeuralBootOrbFx = 'none' | 'sparks' | 'bubbles' | 'rays' | 'orbit' | 'pulse' | 'pixels' | 'rings' | 'arcs' | 'electric' | 'streaks' | 'fireflies';
 
 export interface NeuralBootHooks {
+  /** Optional shared Web Audio lease; never close another player's context. */
+  acquireAudio?(): { context: AudioContext; release(): void } | undefined;
+  volume?(): number;
+  onVolume?(listener: (value: number) => void): () => void;
   /** Once, the frame after the iris closed on the cube. */
   onTransfer?(mode: 'new' | 'over'): void;
   /** The first frame of the mini-world was drawn. */
@@ -47,6 +51,11 @@ export interface NeuralBootMetrics {
   readonly maxCpuMs: number;
   readonly firstFrameMs: number;
   readonly audioState: string;
+  readonly ignitionPrepared: boolean;
+  readonly ignitionStarted: boolean;
+  readonly ignitionOffset: number | null;
+  readonly ignitionFlashTime: number;
+  readonly ignitionPcmBytes: number;
   readonly [key: string]: unknown;
 }
 
