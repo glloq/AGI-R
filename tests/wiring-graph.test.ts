@@ -1,3 +1,4 @@
+import { montageView } from '../src/apps/automation-editor/boundary';
 import { expect, test } from 'vitest';
 import { roomSchema } from '../src/content/room-migrations';
 import { createPiece } from '../src/content/pieces';
@@ -159,4 +160,21 @@ test('chercher un nœud : par son nom, son réglage ou son type, sans accents ni
   const place = (id: string) => graph.nodes.find(node => node.id === id)!;
   expect(all.length).toBeGreaterThan(1);
   expect(all).toEqual([...all].sort((a, b) => place(a).y - place(b).y || place(a).x - place(b).x));
+});
+
+test('montage isolé · un voisinage direct, branches intactes et dessin indépendant', () => {
+  const graph = wiringGraph(connect(room(), 'memoire', 'lampe3', 'in'));
+  const original = structuredClone(graph);
+  const projection = montageView(graph, ['et', 'memoire'])!;
+  expect(projection.nodes.map(node => node.id).sort()).toEqual(['a', 'b', 'et', 'lampe', 'lampe3', 'memoire']);
+  expect(projection.edges).toEqual(graph.edges.filter(edge => edge.from !== 'c'));
+  for (const node of projection.nodes) {
+    expect(node.inputs).toBe(graph.nodes.find(item => item.id === node.id)!.inputs);
+    expect(node.y + node.h).toBeLessThan(projection.height);
+    expect(node.x + node.w).toBeLessThan(projection.width);
+  }
+  expect(montageView(graph, ['et', 'et'])).toBeUndefined();
+  expect(montageView(graph, ['et', 'absent'])).toBeUndefined();
+  expect(montageView(graph, ['a', 'et'])!.nodes.some(node => node.id === 'lampe')).toBe(false);
+  expect(graph).toEqual(original);
 });

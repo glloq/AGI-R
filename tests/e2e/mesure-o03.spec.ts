@@ -242,3 +242,34 @@ test('le bilan du montage conserve la sélection et les fils du Canvas', async (
   await expect(graph).toHaveAttribute('data-selected', selection!);
   await expect(graph).toHaveAttribute('data-edges', '1');
 });
+
+test('isoler un montage conserve les ports natifs et restaure le cadrage', async ({ page }) => {
+  const scene = fixtureRoom('salles/lampe');
+  const entities = scene.entities as { id: string }[];
+  const other = { ...entities.find(entity => entity.id === 'lamp-switch'), id: 'outside', label: 'Autre interrupteur' };
+  await openTestRoom(page, { ...scene, entities: [...entities, other] }, { atelier: 'automatiser', start: 'sandbox' });
+  await page.locator('[data-auto-view="wiring"]').click();
+  const graph = page.locator('[data-auto-graph]');
+  const ports = async () => {
+    await graph.dispatchEvent('diagnostic');
+    return JSON.parse((await graph.getAttribute('data-ports'))!) as Record<string, { out: [number, number] }>;
+  };
+  await selectEntity(page, 'lamp-switch');
+  await graph.press('Shift+ArrowRight');
+  await expect(graph).toHaveAttribute('data-selected', /centre-lamp/);
+  const initial = await ports();
+  expect(initial.outside).toBeDefined();
+  await graph.press('Shift+F10');
+  await page.locator('[data-auto-do="isolate"]').click();
+  await expect(graph).toHaveAttribute('data-nodes', '2');
+  await expect(graph).toHaveAttribute('data-edges', '1');
+  const projected = await ports();
+  expect(projected.outside).toBeUndefined();
+  const [x, y] = projected['lamp-switch']!.out;
+  await graph.click({ position: { x: x - 30, y } });
+  await expect(graph).toHaveAttribute('data-chosen', 'lamp-switch');
+  await graph.press('+');
+  await page.locator('[data-auto-unisolate]').click();
+  await expect(graph).toHaveAttribute('data-nodes', String(Object.keys(initial).length));
+  await expect.poll(ports).toEqual(initial);
+});

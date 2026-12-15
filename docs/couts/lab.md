@@ -50,3 +50,7 @@ O12 · Instantané du test · 298541 octets JS et 44566 CSS bruts avant simplifi
 
 ### Automatiser O13 · 2026-12-15
 Module différé gzip de 99 412 octets JS et 9 334 octets CSS. Contenu Mixte absent au départ et libéré en sortie. Jeu initial de 447,8 à 448 ko gzip hors boot (+25,7 ko de boot). Aucune dépendance ajoutée.
+
+### Automatiser O08b · 15 décembre 2026
+
+Module différé 99 993 octets JS gzip (+581 depuis O13), CSS 9 334 octets. Jeu initial 448 ko gzip hors boot. Le sous-graphe est construit lors d’une invalidation du graphe avec isolation active. Les tableaux de ports et les fils sont réutilisés. Aucun traitement ajouté à la boucle de dessin.

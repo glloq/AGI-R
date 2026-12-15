@@ -184,3 +184,6 @@ Chargement, navigation et recherche en ms sur la scène de mesure initiale, de 1
 
 ### O14 · Complexe
 Scénario Complexe du fichier automatiser-qualification réussi en 17,8 s sur Chromium logiciel. La première pièce (Accueil) donne 13 lignes sur 45, toutes issues du niveau. Après retrait du filtre les 45 identifiants reviennent dans le même ordre. [Capture](preuves/complexe.jpg) et [bilan des tests](../status/2026-12-15-o03-o14.md).
+
+### O08b · Isolation partielle de S47
+Vitest wiring-graph contrôle les branches, les références de ports, les positions bornées, les identifiants invalides et le graphe original intact. Chromium sur lampe augmentée vérifie deux nœuds isolés, le clic via coordonnées Canvas puis la restitution de tous les ports après zoom. [Bilan](../status/2026-12-15-o08b.md).

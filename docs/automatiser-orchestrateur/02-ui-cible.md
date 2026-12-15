@@ -141,3 +141,6 @@ Le compteur de Mixte reste dans le flux des filtres, sans recouvrir la recherche
 
 ### O14 · Lecture sur Complexe
 [Mixte à 1366×768, pièce Accueil](preuves/complexe.jpg). Examiner la lisibilité des cartes, le compteur et la place du plan avec un auteur.
+
+### O08b · Isolation dans le Canvas
+Le menu de sélection multiple propose « Isoler le montage et ses voisins ». GraphView affiche les membres et leurs voisins directs sur une seule bande, avec les colonnes vides retirées. « Quitter le montage » restitue la vue précédente.

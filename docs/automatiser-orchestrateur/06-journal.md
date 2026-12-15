@@ -115,3 +115,6 @@ Construction différée du contenu Mixte, libération en sortie. Correction du c
 
 ### O14 · 2026-12-15 · Revue intermédiaire
 Parcours Complexe sans modification du niveau, guide auteur, ADR 0161 et [bilan de branche](../status/2026-12-15-o03-o14.md). Reprendre en priorité la projection O08 dans GraphView. Aucune validation auteur déduite des essais logiciels.
+
+### O08b · 15 décembre 2026
+Projection à un saut depuis le graphe complet. GraphView et les gestes clavier lisent le même sous-ensemble. Les identifiants, entrées et fils restent natifs. Le changement de document invalide la projection. Le repli multiport reste ouvert.

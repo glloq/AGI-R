@@ -152,3 +152,6 @@ Les six accès récents suivent le renommage et son annulation. Réimporter mêm
 
 ### O14 · Parcours de revue
 Dans Complexe, restreindre à Accueil puis revenir au niveau. Vérifier ensuite avec un auteur le passage du signal à la fiche et le retour au contexte de départ. [Guide](../42-guide-automatiser.md).
+
+### O08b · Inspection locale
+Maj+flèche étend la sélection, Maj+F10 ouvre les actions. Les entrées déjà occupées restent occupées même si leur source est hors champ. Choisir un objet câblé extérieur depuis la scène quitte le filtre. Les règles restent celles de la salle.

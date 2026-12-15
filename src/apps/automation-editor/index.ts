@@ -1,3 +1,4 @@
+import { montageView } from './boundary';
 import { testSnapshot } from './test-snapshot';
 import { showBoundary } from './boundary-dialog';
 import { levelPaletteFields } from '../palette-fields';
@@ -91,6 +92,7 @@ const markup = `
     <button type="button" class="has-icon" data-auto-collapse aria-pressed="false" aria-label="Replier le panneau" title="Replier ou déplier le panneau">${icon('down')}</button>
   </div>
   <div class="auto-bar">
+    <button type="button" data-auto-unisolate hidden>Quitter le montage</button>
     <label class="auto-field" data-wiring-only>Énigme <select data-auto-group title="Montrer tout le câblage, une seule énigme (des objets reliés entre eux), ou ce qui n’est relié à rien"></select></label>
     <span class="auto-rule" data-wiring-only data-auto-rule role="group" aria-label="Relier par une règle"></span>
     <span class="auto-test" data-auto-test role="group" aria-label="Commandes du test" hidden></span>
@@ -178,6 +180,20 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   let full: WiringGraph = wiringGraph({ entities: [], links: [] });
   /** The graph drawn: `full`, or one puzzle of it. */
   let shown = full;
+  const leaveMontage = q<HTMLButtonElement>('[data-auto-unisolate]');
+  let isolation: { ids: readonly string[]; framing: ReturnType<GraphView['snapshot']> } | undefined;
+  function endIsolation(restore: boolean) {
+    const previous = isolation;
+    if (!previous) return;
+    isolation = undefined;
+    shownRoom = undefined;
+    render();
+    if (restore) {
+      view.restore(previous.framing);
+      canvas.focus();
+    }
+  }
+  leaveMontage.onclick = () => endIsolation(true);
   let shownRoom: Room | undefined;
   let shownChoice = '';
   let wasEditing: boolean | undefined;
@@ -771,6 +787,12 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     openRule,
     remove: () => void (cut() || removePicked() || removeChosen()),
     duplicate: () => duplicate(),
+    isolate() {
+      isolation = { ids: picked(), framing: isolation?.framing ?? view.snapshot() };
+      shownRoom = undefined;
+      render();
+      canvas.focus();
+    },
     previewBoundary: () => showBoundary(host, full, picked()),
     blocks(where) {
       // The palette goes by what is selected: the wire or the node the menu was opened on.
@@ -938,7 +960,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   // ---- Showing ---------------------------------------------------------------------------------
   const option = (text: string, value: string) => new Option(text, value);
   const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? 's' : ''}`;
-  function render() {
+  function render(): void {
     const current = room();
     const editing = editor.editing;
     if (!current) return;
@@ -950,7 +972,11 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       const puzzles = full.groups.filter(group => group.id !== 'free');
       groupSelect.replaceChildren(option(`Tout (${puzzles.length} énigme${puzzles.length > 1 ? 's' : ''})`, 'all'), ...full.groups.map(group => option(`${group.label} (${group.nodes.length})`, group.id)));
       groupSelect.value = choice;
-      shown = choice === 'all' ? full : wiringGraph(current, choice, prefs.all);
+      const isolated = isolation && editing && currentView() === 'wiring' ? montageView(full, isolation.ids) : undefined;
+      if (!isolated) isolation = undefined;
+      leaveMontage.hidden = !isolated;
+      groupSelect.disabled = !!isolated;
+      shown = isolated ?? (choice === 'all' ? full : wiringGraph(current, choice, prefs.all));
       // The wiring changed: a wire being pulled from the keyboard aimed at inputs of the old one.
       gestures.reset();
       view.set(shown, editing);
@@ -998,7 +1024,8 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     syncCut();
     const chosen = editing ? editor.selection?.id : undefined;
     // A selection made in the 3D view or in the tree shows where it stands in the graph.
-    if (chosen && choice !== 'all' && !full.groups.find(group => group.id === choice)?.nodes.includes(chosen) && full.nodes.some(node => node.id === chosen)) {
+    if (isolation && chosen && !shown.nodes.some(node => node.id === chosen) && full.nodes.some(node => node.id === chosen)) return endIsolation(false);
+    if (!isolation && chosen && choice !== 'all' && !full.groups.find(group => group.id === choice)?.nodes.includes(chosen) && full.nodes.some(node => node.id === chosen)) {
       choice = 'all';
       return render();
     }
@@ -1369,6 +1396,8 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     const mode = editing ? 'edit' : 'test';
     if (documentSession !== editor.documentSession) {
       documentSession = editor.documentSession;
+      isolation = undefined;
+      shownRoom = undefined;
       resetNavigation();
       logicIndex.reset();
     }
