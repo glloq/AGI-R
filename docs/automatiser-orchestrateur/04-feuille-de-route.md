@@ -46,3 +46,6 @@ O00a (lecture statique) documenté : [audit](O00-audit.md), [ports](O00-catalogu
 
 ## O00c — état et reprise
 Étude statique [mécanismes/ressources](O00c-mecanismes-ressources.md) et [qualification](O00c-qualification.md). CI main 49413495586 réussie, diff docs uniquement, preuve logicielle de référence (pas test spécifique branche). G0 reste NON FRANCHI : port runtime exhaustif et baseline UX/matériel manquent. Prochain travail : préparer O01 comme étude de contrat et cartographie des portées, avec gate maintenu ; compléter O00 en parallèle sur checkout compatible avant intégration. O02 compare palette par intention avec palette V15 ; O04 utilise registres ; O07/O10/O12 réutilisent ressources et diagnostics ; O13 respecte plafonds natifs.
+
+## O01 — étude préparatoire
+[O01a](O01a-contrat-orchestrateur.md) : comparaison A/B/C/D, façade C candidate, contrat de présentation, arbitrage/commit. [O01b](O01b-feuilles-modules-portees.md) : feuilles, sous-nœuds visuels, modèles de copie et portées. O08 subdivisé en a projection/remappage, b modèle de copie si justifié, c instance partagée différée. G0 demeure partiel, G1 non validé. O02a peut commencer comme maquette comparative autonome, sans intégration ; prévoir validation des choix et qualification O00 en parallèle avant O03. Pas de changement de schéma/runtime sans preuve.

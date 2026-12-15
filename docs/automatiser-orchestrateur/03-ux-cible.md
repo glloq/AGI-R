@@ -57,3 +57,9 @@ UX-04 : ne pas proposer sortie câblable pour un simple état lisible ; libellé
 | Lot | Révision | Changement UX | Mesure / preuve |
 |---|---|---|---|
 | O00c | 0.4 | Accès métier, ressources et portées, réduction des doublons | audit source, baseline non mesurée |
+
+## Révision O01 — 0.5
+UX-01/02 : intention ponctuelle vs état continu explicite au choix, pas conversion automatique. UX-04/05 : remplacement fil confirmé, raison et conséquences, un undo. UX-06 : groupe/dégroupage ne modifie pas comportement, ouverture modal/onglet et retour. UX-07 : origine/destination et portée, pas de bus implicite inter-World. UX-13 : remappage des références, lire existant ou dupliquer indépendant, preview des fils externes et mémoire partagée. UX-14 : organisation sauvegardée via données d'édition natives si retenue ; vue locale seulement. UX-21 proposé : retrouver une feuille fermée et restaurer vue en ≤2 gestes. UX-22 : regrouper/dégrouper sans perdre aucun fil, afficher toutes les connexions externes en ≤2 gestes. UX-23 : choisir les références d'une copie et identifier celles partagées avant validation ; comparer sur même fixture, pas de cible de temps arbitraire. O02 compare graphe-first/réaction-first/hybride et feuilles natives/calculées/explicites. [O01a](O01a-contrat-orchestrateur.md), [O01b](O01b-feuilles-modules-portees.md).
+| Lot | Révision | Changement UX | Mesure / preuve |
+|---|---|---|---|
+| O01 | 0.5 | Intention, transactions, navigation et réutilisation | objectifs provisoires, non mesurés |

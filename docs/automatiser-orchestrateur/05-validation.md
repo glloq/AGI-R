@@ -83,3 +83,18 @@ Tests sources repérés et titres dans [O00b §6](O00b-autorites-runtime.md). Pa
 | S31 | variable terminal session/terminal/game, mémoires Room distinctes, portée et reprise |
 | S32 | limites Room 500/150, réactions/terminaux/audio ; aucune régression d'indice critique |
 Corriger campagne de stress : 50/250/500 entités max et 150 liens par Room ; 1000 uniquement hors schéma natif ou multi-World, clairement identifié.
+
+## O01 — scénarios de contrat complémentaires (NON EXÉCUTÉS)
+| ID | Assertions |
+|---|---|
+| S33 | même logique référencée dans deux feuilles : édition unique, fermeture/suppression feuille sans effet fonctionnel, restauration vue |
+| S34 | groupe/dégroupage : entities/links identiques, ports externes typés, fan-out, cycle retardé, port optionnel ; undo |
+| S35 | copie/remappage : entrants conservés ou remappés explicitement, sortants non volés, état privé indépendant, mémoire partagée annoncée, ressources valides |
+| S36 | remplacer fil occupé : aperçu et confirmation, commit atomique, undo, refus collision/optique/réaction sans mutation |
+| S37 | descripteur obsolète après undo/suppression : recalcul compatibilité, aucune commande de cible erronée |
+| S38 | état vs événement : bouton ouvre durablement, plaque suit niveau, animation trigger/follow, pas de double déclenchement |
+| S39 | export : aucune métadonnée feuille/cadre/sélection, résultat gameplay équivalent tick à tick ; migration/roundtrip édition |
+| S40 | pièce de plan vs World, message Room, scopes terminal, pas de liaison inter-World artificielle |
+| S41 | cache index invalidé au commit/undo/redo et changement de Room, aucun recalcul par frame en édition inactive |
+| S42 | erreur certaine vs avertissement vs inconnue ; commande refusée/pending, diagnostic source non inventé |
+Les preuves de référence CI restent celles de O00c ; aucun test de la cible ni benchmark exécuté.

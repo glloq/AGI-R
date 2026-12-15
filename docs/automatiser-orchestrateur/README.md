@@ -41,3 +41,6 @@ Voir [audit O00](O00-audit.md) et [catalogue des ports natifs](O00-catalogue-por
 
 ## O00c — mécanismes et ressources
 [Étude O00c](O00c-mecanismes-ressources.md), [baseline CI et protocole](O00c-qualification.md). Cibles UI/UX 0.4. CI main réussie sur code identique au point de départ ; pas de CI propre à la branche ni mesure auteur/matériel. G0 partiellement satisfait, non franchi.
+
+## O01 — étude préparatoire du contrat
+[O01a architecture et contrat](O01a-contrat-orchestrateur.md) ; [O01b feuilles, modules et portées](O01b-feuilles-modules-portees.md). Orientation : façade d'édition et projections natives, aucun nouveau runtime. Révisions UI/UX 0.5. G0 et G1 non franchis ; O02 maquettes comparatives possibles comme étude, intégration bloquée.

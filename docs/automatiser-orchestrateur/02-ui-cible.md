@@ -62,3 +62,9 @@ UI-01/02 : tester palette hybride par contexte Quand/Seulement si/Faire/Relier p
 | Lot | Révision | Changement UI | Preuve |
 |---|---|---|---|
 | O00c | 0.4 | Palette orientée intention, inspecteur sur registres, audio/terminaux et limites | lecture source, hypothèse non testée auteur |
+
+## Révision O01 — 0.5
+UI-01 : façade commune sans nouvelle source fonctionnelle ; Auteur affiche feuilles créées, Système index natif, Arbre monde/ressources. UI-02 : feuille = projection éditoriale, éventuellement vue mixte réactions/circuit ; onglet ferme la vue, supprimer feuille ne supprime pas logique, breadcrumb et zoom par feuille. UI-03 : cadre pure présentation ; sous-nœud de bord calculé, fan-out préservé, ouvrir modal ou onglet. Une carte multiports ne crée pas de nouveaux ports natifs. UI-04 : inspecteur généré selon rôle et contexte ; affichage pourquoi indisponible, état de révision, prévisualisation remplacement/destruction, origine diagnostic. UI-07 : modèles de copie avec écran remappage, entrées/sorties/mémoires/ressources et limites, instance partagée différée. UI-08 : table Signaux distingue instant/état et Room/pièce/campagne, navigation vers source. [O01a](O01a-contrat-orchestrateur.md), [O01b](O01b-feuilles-modules-portees.md).
+| Lot | Révision | Changement UI | Preuve |
+|---|---|---|---|
+| O01 | 0.5 | Façade, feuilles, sous-nœuds et remappage | étude de contrat, aucune maquette Lab validée |
