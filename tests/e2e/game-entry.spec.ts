@@ -1,5 +1,5 @@
 // Le jeu (lots G2, G7, G10 ; ADR 0101 DP1, DP10) : à la racine du site, le niveau N1 (greg, 2026-12-14) sans rien du Lab.
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { enterThroughBoot, serveCampaignFixture, untilPlayable } from './helpers';
 
@@ -83,13 +83,16 @@ test('le jeu : la pause arrête la partie, l’accueil propose de continuer puis
   await expect(page.locator('[data-checkpoint]')).toHaveText('Progression restaurée.');
 });
 
-test('une sauvegarde incompatible ne bloque pas le démarrage ; remplacement explicite depuis l’accueil (DP9)', async ({ page }) => {
-  await page.goto('./');
-  // The database exists once the player has read it (no save: no home screen behind the boot).
-  await expect(page.locator('[data-checkpoint]')).not.toHaveText('Lecture de la sauvegarde…');
-  // A save of another campaign in this browser (same site, another game).
+/** Seed the save on the same origin without a player that could overwrite it on pagehide. */
+async function seedIncompatibleSave(page: Page) {
+  await page.goto('./AI_README.md');
   await page.evaluate(() => new Promise<void>((resolve, reject) => {
     const request = indexedDB.open('agi-r', 2);
+    request.onupgradeneeded = () => {
+      const database = request.result;
+      if (!database.objectStoreNames.contains('checkpoints')) database.createObjectStore('checkpoints');
+      if (!database.objectStoreNames.contains('photos')) database.createObjectStore('photos');
+    };
     request.onsuccess = () => {
       const transaction = request.result.transaction('checkpoints', 'readwrite');
       transaction.objectStore('checkpoints').put({ version: 3, campaign: 'autre-jeu', room: 'ailleurs', worlds: [] }, 'player');
@@ -98,11 +101,19 @@ test('une sauvegarde incompatible ne bloque pas le démarrage ; remplacement exp
     };
     request.onerror = () => reject(request.error);
   }));
-  await page.reload();
+}
+
+test('une sauvegarde incompatible ne bloque pas le démarrage automatique (DP9)', async ({ page }) => {
+  await seedIncompatibleSave(page);
+  await page.goto('./');
   await expect(page.locator('[data-checkpoint]')).toHaveText(/Sauvegarde .*nouvelle visite/);
   await expect(page.locator('[data-game-home]')).toBeHidden();
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-held', 'true', { timeout: 60_000 });
-  // Request the home explicitly before the held room starts and writes new progress.
+  await enterThroughBoot(page);
+});
+
+test('une sauvegarde incompatible : remplacement explicite depuis l’accueil (DP9)', async ({ page }) => {
+  await seedIncompatibleSave(page);
   await page.goto('./?accueil=1');
   const home = page.locator('[data-game-home]');
   await expect(home).toBeVisible();
