@@ -28,15 +28,25 @@ const SHIN_STROKE = 0.12;
 const JUMP_FOLD = 0.8;
 /** Share of the gap to the target pose closed per second (a change of mode takes about half a second). */
 const BLEND_RATE = 7;
+/** Humanoid (greg, 2026-12-15): the hull leans back a little (rad, ~10°)… */
+const HUMANOID_LEAN = 0.17;
+/** …and the knees stay bent, about 160° between thigh and shin (rad off straight). */
+const KNEE_BEND = 0.35;
+/** Steps of the stand-up table: the legs' joints measured along the change of mode. */
+const STAND_STEPS = 12;
 /** The pose of the joints a mode drives (radians, metres), blended from one mode to the next. */
 interface ModePose {
   /** Neck cylinder raised from the deck, hull stood up (nose up), thighs from the hull: radians. */
   neck: number; tilt: number; hip: number;
   /** Piston and shins slid out, hull raised and moved along Z: metres. */
   piston: number; shin: number; lift: number; ahead: number;
+  /** 0 tank, 1 humanoid: the only leg value blended; tilt, hip, shin, lift and ahead follow from it. */
+  stand: number;
 }
-const POSE_KEYS = ['neck', 'tilt', 'hip', 'piston', 'shin', 'lift', 'ahead'] as const;
-const REST_POSE: ModePose = { neck: 0, tilt: 0, hip: 0, piston: 0, shin: 0, lift: 0, ahead: 0 };
+/** Blended keys (the legs follow `stand` through the measured table, so the knees never leave the sleeves). */
+const POSE_KEYS = ['neck', 'piston', 'stand'] as const;
+const REST_POSE: ModePose = { neck: 0, tilt: 0, hip: 0, piston: 0, shin: 0, lift: 0, ahead: 0, stand: 0 };
+type Legs = Pick<ModePose, 'tilt' | 'hip' | 'shin' | 'lift' | 'ahead'>;
 
 /**
  * The beta R-01 from greg's Blender model: rigid parts under their hinges (PIVOT_, SLIDE_, names
@@ -76,6 +86,8 @@ export class BetaRobot implements RobotRig {
   private readonly pistonBase: number;
   /** The humanoid pose, measured once on the model (hips above the shins, eyes at table height). */
   private readonly humanoid: ModePose;
+  /** The legs along the stand-up, from tank (0) to humanoid (STAND_STEPS): feet fixed on the tracks. */
+  private standTable: Legs[] = [];
   private target: ModePose = { ...REST_POSE };
   private readonly pose: ModePose = { ...REST_POSE };
   private current: RobotModeId = 'compact';
@@ -231,7 +243,9 @@ export class BetaRobot implements RobotRig {
    * stands, how far the shins must slide for the eyes to reach table height.
    */
   private measureHumanoid(scene: Object3D, eye: Object3D): ModePose {
-    const pose: ModePose = { ...REST_POSE, tilt: Math.PI / 2, hip: -Math.PI, piston: HUMANOID_PISTON };
+    // Hull leaning back by HUMANOID_LEAN, thighs KNEE_BEND off the vertical shins, knee forward.
+    const tilt = Math.PI / 2 + HUMANOID_LEAN;
+    const hip = -Math.PI / 2 + KNEE_BEND - tilt;
     // The knee: the front end of the thigh (it lies forward from the hip at rest).
     const thigh = this.hips[0]!.getObjectByName('PIVOT_hip_L_mesh') as Mesh | undefined;
     thigh?.geometry.computeBoundingBox();
@@ -239,28 +253,48 @@ export class BetaRobot implements RobotRig {
     const shins = this.shins.getObjectByName('SLIDE_shins_mesh') as Mesh | undefined;
     shins?.geometry.computeBoundingBox();
     const top = shins?.geometry.boundingBox ?? new Box3(new Vector3(0, 0.04, -0.02), new Vector3(0, 0.16, 0.02));
-    const solve = (shin: number) => {
-      Object.assign(this.pose, pose, { shin, lift: 0, ahead: 0 });
+    const solve = (s: number, shin: number): Legs => {
+      Object.assign(this.pose, { tilt: tilt * s, hip: hip * s, shin, lift: 0, ahead: 0 });
       this.applyMode();
       scene.updateMatrixWorld(true);
       const at = this.hips[0]!.localToWorld(knee.clone());
-      // The hull moves so that the knees sit on the tops of the shins.
-      return { lift: top.max.y + shin - at.y, ahead: (top.min.z + top.max.z) / 2 - at.z };
+      // The hull moves so that the knees sit on the tops of the shins (the feet never move).
+      return { tilt: tilt * s, hip: hip * s, shin, lift: top.max.y + shin - at.y, ahead: (top.min.z + top.max.z) / 2 - at.z };
     };
-    let offset = solve(0);
-    Object.assign(this.pose, offset);
+    let legs = solve(1, 0);
+    Object.assign(this.pose, legs, { piston: HUMANOID_PISTON });
     this.applyMode();
     scene.updateMatrixWorld(true);
     const shin = Math.max(0, Math.min(SHIN_STROKE, robotDimensions.eyeHeight + HUMANOID_LIFT - eye.getWorldPosition(new Vector3()).y));
-    offset = solve(shin);
+    // The table: at each step the knees on the sleeves, which cover the shins from foot to knee;
+    // the tank's own offset (its knees off the sleeves) fades out, so the tracks stay the reference.
+    const tank = solve(0, 0);
+    this.standTable = [];
+    for (let i = 0; i <= STAND_STEPS; i++) {
+      const s = i / STAND_STEPS;
+      legs = solve(s, shin * s);
+      this.standTable.push({ ...legs, lift: legs.lift - (1 - s) * tank.lift, ahead: legs.ahead - (1 - s) * tank.ahead });
+    }
     Object.assign(this.pose, REST_POSE);
     this.applyMode();
-    return { ...pose, shin, ...offset };
+    return { ...REST_POSE, ...this.standTable[STAND_STEPS]!, piston: HUMANOID_PISTON, stand: 1 };
+  }
+
+  /** The legs at `stand` (0 tank, 1 humanoid), read from the table. */
+  private legs(stand: number) {
+    const table = this.standTable;
+    if (!table.length) return;
+    const at = Math.max(0, Math.min(STAND_STEPS, stand * STAND_STEPS));
+    const i = Math.min(STAND_STEPS - 1, Math.floor(at));
+    const f = at - i;
+    const a = table[i]!, b = table[i + 1]!;
+    for (const key of ['tilt', 'hip', 'shin', 'lift', 'ahead'] as const) this.pose[key] = a[key] + (b[key] - a[key]) * f;
   }
 
   /** The joints straight at the target pose (no blend): at load, and for tests. */
   snap() {
     Object.assign(this.pose, this.target);
+    this.legs(this.pose.stand);
     this.applyMode();
   }
 
@@ -296,6 +330,7 @@ export class BetaRobot implements RobotRig {
       const gap = this.target[key] - this.pose[key];
       this.pose[key] = Math.abs(gap) < 1e-4 ? this.target[key] : this.pose[key] + gap * k;
     }
+    this.legs(this.pose.stand);
     this.applyMode();
   }
 
