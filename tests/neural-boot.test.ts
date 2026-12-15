@@ -131,7 +131,8 @@ test('allumage V8 : signal déterministe, 1,6 s de charge, sans écrêtage', asy
   expect(Math.max(...pcm.map(Math.abs))).toBeCloseTo(0.8279199004173279, 6);
   expect(pcm.every(Number.isFinite)).toBe(true);
   const chunked = new Float32Array(pcm.length);
-  for (const _ of fillIgnition(chunked)) { /* step the same generator as runtime */ }
+  const iterator = fillIgnition(chunked);
+  while (!iterator.next().done) { /* step the same generator as runtime */ }
   expect(chunked).toEqual(pcm);
   expect(ignitionOffset(.5)).toBe(.5);
   expect(ignitionOffset(-1)).toBe(0);

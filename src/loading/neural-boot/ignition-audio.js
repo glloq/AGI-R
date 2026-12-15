@@ -45,7 +45,8 @@ export function* fillIgnition(data) {
 }
 export function renderIgnition() {
   const data = new Float32Array(Math.ceil(duration * sampleRate));
-  for (const _ of fillIgnition(data)) { /* synchronous reference */ }
+  const iterator = fillIgnition(data);
+  while (!iterator.next().done) { /* synchronous reference */ }
   return data;
 }
 const cache = new WeakMap();

@@ -7,3 +7,5 @@ Production : remplacer le clic de 24 ms par le PCM procédural de 2.17 s, 16 kHz
 Les deux HTML V77 historiques restent inchangés (empreintes testées). Les adaptations production sont appliquées par tools/neural-boot-extract.mjs et engine.js est régénéré. Ne pas modifier engine.js à la main.
 
 Validation : contrôler node tools/neural-boot-extract.mjs --check, npm test -- tests/neural-boot.test.ts, npm run typecheck, npm run test:e2e -- tests/e2e/neural-boot.spec.ts, puis tools/boot-bench.mjs et écoute Firefox sur PC faible (première ouverture, reprise audio, changements de salle, reset, erreur, volume à 0, onglet masqué). Mesurer décalage audio/flash, première image, CPU max et mémoire. Le visuel n'est pas retardé artificiellement si le navigateur refuse l'audio.
+
+Le cube conserve sa précharge noir/blanc jusqu'au flash même si le niveau est déjà prêt ; aucune modification de l'autorisation réelle. Un test Playwright instrumente un contexte audio suspendu et vérifie que le PCM de 34 720 échantillons est créé et que le flash n'est pas rejoué à un déblocage tardif.

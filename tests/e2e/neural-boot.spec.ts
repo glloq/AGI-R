@@ -182,3 +182,61 @@ test('le Lab s’ouvre sur son propre Neural Boot (vert, jaune, rouge), qui s’
   expect(await page.evaluate(() => [...document.querySelectorAll('*')].some(node => node.shadowRoot?.querySelector('#scene')))).toBe(false);
   expect(errors).toEqual([]);
 });
+
+test('allumage industriel : le PCM est préparé avant le flash et un déblocage tardif ne le rejoue pas', async ({ page }) => {
+  // A deterministic, silent Web Audio probe: the real boot is drawn, but audio stays suspended
+  // until the test explicitly permits resume. No dependence on Chromium's autoplay policy.
+  await page.addInitScript(() => {
+    class DeferredAudioContext extends EventTarget {
+      state = 'suspended';
+      sampleRate = 48000;
+      currentTime = 0;
+      destination = {};
+      createBuffer(numberOfChannels: number, length: number, sampleRate: number) {
+        const samples = new Float32Array(length);
+        if (sampleRate === 16000) document.documentElement.dataset.testIgnitionPcm = String(length);
+        return { numberOfChannels, length, sampleRate, getChannelData: () => samples,
+          copyToChannel: (data: Float32Array) => samples.set(data) };
+      }
+      createGain() {
+        return { gain: { value: 1, setTargetAtTime(value: number) { this.value = value; } },
+          connect() { /* silent */ }, disconnect() { /* silent */ } };
+      }
+      createBufferSource() {
+        return { buffer: null as { sampleRate: number } | null, onended: null,
+          connect() { /* silent */ }, disconnect() { /* silent */ }, stop() { /* silent */ },
+          start() {
+            if (this.buffer?.sampleRate === 16000) document.documentElement.dataset.testIgnitionPlayed = 'yes';
+          } };
+      }
+      async resume() {
+        if (document.documentElement.dataset.testUnlockAudio === 'yes' && this.state !== 'running') {
+          this.state = 'running';
+          document.documentElement.dataset.testAudioRunning = 'yes';
+          this.dispatchEvent(new Event('statechange'));
+        }
+      }
+      async close() { this.state = 'closed'; }
+    }
+    Object.defineProperty(window, 'AudioContext', { configurable: true, value: DeferredAudioContext });
+  });
+  let release = () => {};
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route(/\/assets\/three-[^/]+\.js$/, async route => {
+    await held;
+    await route.continue();
+  });
+  try {
+    await page.goto('./', { waitUntil: 'commit' });
+    await expect.poll(() => page.evaluate(() => Number(document.documentElement.dataset.neuralFirstFrame ?? 0))).toBeGreaterThan(0);
+    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.testIgnitionPcm)).toBe('34720');
+    // Real time advances even when the audio is suspended. The flash is at 1.6 seconds.
+    await page.waitForTimeout(1800);
+    await page.evaluate(() => { document.documentElement.dataset.testUnlockAudio = 'yes'; });
+    await page.keyboard.press('Space');
+    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.testAudioRunning)).toBe('yes');
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => document.documentElement.dataset.testIgnitionPlayed)).toBeUndefined();
+    await expect(page.locator('#neural-boot')).toBeVisible();
+  } finally { release(); }
+});

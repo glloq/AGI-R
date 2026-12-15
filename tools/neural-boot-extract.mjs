@@ -68,6 +68,13 @@ export function extract(html) {
   replace("stopDing();stopFrameLoop();mode=kind;", "stopDing();stopIgnition();ignitionOffsetSeconds=null;stopFrameLoop();mode=kind;", "reset audio");
   replace("draw(0);updateInterface(0);scheduleFrame()}", "draw(0);updateInterface(0);scheduleFrame();if(audio)syncAudioState()}", "lecture après reset");
   replace("if(document.hidden){stopFrameLoop()}else if(phase!=='done'&&!raf){last=prevRender=performance.now();frameGapMean=0;scheduleFrame()}", "if(document.hidden){stopFrameLoop();stopIgnition();stopDing()}else if(phase!=='done'&&!raf){last=prevRender=performance.now();frameGapMean=0;scheduleFrame();syncAudioState()}", "onglet masqué");
+  replace("loading=!ready&&cubeStyle!=='color'", "loading=(!ready||elapsed<lightClickTime())&&cubeStyle!=='color'", "cube noir jusqu’au flash");
+  replace("lightPower=lit.power,edgePulse=!ready&&cubeStyle!=='color'?bootEdgePulse(t):1,edgeWidth=!ready&&cubeStyle!=='color'?bootEdgeWidth(t):1.25", "lightPower=lit.power,charging=(!ready||t<lightClickTime())&&cubeStyle!=='color',edgePulse=charging?bootEdgePulse(t):1,edgeWidth=charging?bootEdgeWidth(t):1.25", "pulsations même si ready");
+  replace("canvas.dataset.edgePulse=(!ready&&cubeStyle!=='color'?edgePulse:1)", "canvas.dataset.edgePulse=(charging?edgePulse:1)", "diagnostic pulsations");
+  replace("canvas.dataset.edgeWidth=(!ready&&cubeStyle!=='color'?edgeWidth:1.25)", "canvas.dataset.edgeWidth=(charging?edgeWidth:1.25)", "diagnostic épaisseur");
+  replace("canvas.dataset.cubeAppearance=(!ready&&cubeStyle!=='color')||cubeStyle==='blackAlways'", "canvas.dataset.cubeAppearance=charging||cubeStyle==='blackAlways'", "diagnostic charge");
+  replace("prepareCubeFaces(cube,!binary&&(ready||cubeStyle==='color')&&cubeStyle!=='blackAlways');", "prepareCubeFaces(cube,!binary&&!charging&&(ready||cubeStyle==='color')&&cubeStyle!=='blackAlways');", "couleur après flash");
+  replace("if(!ready&&cubeStyle!=='color'&&t<lightClickTime()+.16)drawBootFloorPreview(t);", "if(cubeStyle!=='color'&&t<lightClickTime()+.16)drawBootFloorPreview(t);", "précharge du sol");
   const global = /window\.NeuralBoot|document\.getElementById|document\.body|document\.querySelector/.exec(code);
   if (global) throw new Error(`Un accès global au document reste dans le moteur extrait : ${code.slice(global.index - 20, global.index + 80)}`);
 
