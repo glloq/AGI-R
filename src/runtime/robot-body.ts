@@ -38,6 +38,8 @@ export const FOLDED_AIM = { yaw: Math.PI / 15, pitch: Math.PI * 85 / 180, roll: 
  * robot 0.80 m tall. Until the humanoid model exists, the telescopic neck carries the head there.
  */
 export const HUMANOID_LIFT = 0.42;
+/** The humanoid's fixed head lift: about five notches out (greg, 2026-12-15). */
+export const HUMANOID_HEAD = HUMANOID_LIFT + 5 * HEAD.step;
 
 export interface RobotModeProfile {
   /** Neck travel allowed in this mode, and where the neck goes when the robot takes it. */
@@ -87,9 +89,11 @@ export interface RobotDriveProfile {
 export const ROBOT_MODES: Readonly<Record<RobotModeId, RobotModeProfile>> = {
   compact: { neck: { min: HEAD.min, max: HEAD.min, rest: HEAD.min }, aim: FOLDED_AIM, folded: true, ahead: 0.17,
     drive: { cog: 0.12, grip: 1.15, climb: 0.45, push: 60, lead: 0.03, tip: 0.5, lean: 0.6 } },
+  // greg (2026-12-15): the tall tank starts one notch up (one H); the humanoid's head is out
+  // about five notches and stays there (H/B do nothing).
   tall: { neck: { min: HEAD.min, max: HEAD.max, rest: 0 }, aim: RAISED_AIM, folded: false, ahead: 0,
     drive: { cog: 0.2, grip: 1, climb: 0.6, push: 40, lead: 0.06, tip: 0.35, lean: 1 } },
-  humanoid: { neck: { min: HUMANOID_LIFT, max: HUMANOID_LIFT + HEAD.max, rest: HUMANOID_LIFT }, aim: RAISED_AIM, folded: false, ahead: 0,
+  humanoid: { neck: { min: HUMANOID_HEAD, max: HUMANOID_HEAD, rest: HUMANOID_HEAD }, aim: RAISED_AIM, folded: false, ahead: 0,
     drive: { cog: 0.38, grip: 0.85, climb: 0.9, push: 25, lead: 0.12, tip: 0.22, lean: 1.5 } },
 };
 

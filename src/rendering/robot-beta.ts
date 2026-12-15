@@ -21,7 +21,7 @@ const GROUSER_FLATTEN = 0.4;
 /** How far the hull sinks onto the tracks while a jump charges (m). */
 const CROUCH = 0.03;
 /** The head out of the upright hull in the humanoid mode: the piston slides it out a little (m). */
-const HUMANOID_PISTON = 0.06;
+const HUMANOID_PISTON = 0.03;
 /** Longest stroke of the telescopic shins (m). */
 const SHIN_STROKE = 0.12;
 /** Share of the shins' stroke folded away while a humanoid jump charges (the knees bend). */
@@ -36,9 +36,10 @@ const KNEE_BEND = 0.35;
 const STAND_STEPS = 12;
 /** Humanoid shins lean forward about the feet (greg, 2026-12-15: 10-15°), rad (−: top forward). */
 const SHIN_TILT = -0.22;
-/** The knees at the bottom of a humanoid jump's charge: bent further, the shins further forward. */
-const JUMP_KNEE = 0.5;
-const JUMP_SHIN_TILT = -0.2;
+/** Bottom of a humanoid jump's charge (greg, 2026-12-15): the body comes straight down (m) and
+ * leans forward a little (rad), like a person about to jump; the knees bend to follow. */
+const JUMP_DROP = 0.08;
+const JUMP_LEAN = 0.18;
 /** The pose of the joints a mode drives (radians, metres), blended from one mode to the next. */
 interface ModePose {
   /** Neck cylinder raised from the deck, hull stood up (nose up), thighs from the hull: radians. */
@@ -102,6 +103,7 @@ export class BetaRobot implements RobotRig {
    * shin, under the knee) slide along the leaning shin. */
   private upperStart = 0;
   private upperBase = new Float32Array(0);
+  private lowerBase = new Float32Array(0);
   private readonly upperTop = new Vector3();
   private slideNow = NaN;
   private suspension: SuspensionPose | undefined;
@@ -233,6 +235,8 @@ export class BetaRobot implements RobotRig {
       shinMesh.geometry.translate(-pivot.x, -pivot.y, -pivot.z);
       this.shins.position.copy(pivot);
       const top = new Box3();
+      this.lowerBase = new Float32Array(this.upperStart);
+      for (let i = 0; i < this.upperStart; i++) this.lowerBase[i] = position.getY(i);
       this.upperBase = new Float32Array(position.count - this.upperStart);
       for (let i = this.upperStart; i < position.count; i++) {
         this.upperBase[i - this.upperStart] = position.getY(i);
@@ -323,7 +327,27 @@ export class BetaRobot implements RobotRig {
       legs = solve(s, shin * s);
       this.standTable.push({ ...legs, lift: legs.lift - (1 - s) * tank.lift, ahead: legs.ahead - (1 - s) * tank.ahead });
     }
-    this.crouchLegs = solve(1, shin * (1 - JUMP_FOLD), JUMP_KNEE, SHIN_TILT + JUMP_SHIN_TILT);
+    // The jump's charge: hull straight down and leaning forward, the hips and shins found so that
+    // the knees stay on the shins (closest to folding JUMP_FOLD of the stroke).
+    const up = this.standTable[STAND_STEPS]!;
+    const pivot = this.rest.get(this.shins)!;
+    const want = shin * (1 - JUMP_FOLD);
+    let best: Legs | undefined;
+    for (let i = 0; i <= 80; i++) {
+      const hip = up.hip - 0.6 + i * 0.025;
+      const legs = { tilt: up.tilt - JUMP_LEAN, hip, shin: 0, lean: 0, lift: up.lift - JUMP_DROP, ahead: up.ahead };
+      Object.assign(this.pose, legs);
+      this.applyMode();
+      scene.updateMatrixWorld(true);
+      const at = this.hips[0]!.localToWorld(knee.clone());
+      const dy = at.y - pivot.y, dz = at.z - pivot.z;
+      const slide = Math.hypot(dy, dz) - this.upperTop.y;
+      const lean = Math.atan2(dz, dy);
+      if (slide < 0 || slide > SHIN_STROKE || lean > up.lean - 0.05) continue;
+      const found = { ...legs, shin: slide, lean };
+      if (!best || Math.abs(slide - want) < Math.abs(best.shin - want)) best = found;
+    }
+    this.crouchLegs = best;
     Object.assign(this.pose, REST_POSE);
     this.applyMode();
     return { ...REST_POSE, ...this.standTable[STAND_STEPS]!, piston: HUMANOID_PISTON, stand: 1 };
@@ -428,6 +452,8 @@ export class BetaRobot implements RobotRig {
     const mesh = this.shins.getObjectByName('SLIDE_shins_mesh') as Mesh | undefined;
     if (!mesh || !this.upperBase.length) return;
     const position = mesh.geometry.getAttribute('position');
+    // Three stages: the foot stays, the middle (telescopic) part rises half way, the knee part all the way.
+    for (let i = 0; i < this.lowerBase.length; i++) position.setY(i, this.lowerBase[i]! + slide / 2);
     for (let i = 0; i < this.upperBase.length; i++) position.setY(this.upperStart + i, this.upperBase[i]! + slide);
     position.needsUpdate = true;
     mesh.geometry.computeBoundingBox();

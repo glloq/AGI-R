@@ -6,7 +6,7 @@ import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 import { allowedRobotModes, robotModeIds, robotModeRefusal, robotModesSchema, startRobotMode } from '../src/content/robot-modes';
 import { robotModesLabRoom } from './fixtures/scenes/robot-modes-lab';
 import { simulateTick, replay, roomFingerprint } from '../src/runtime/replay';
-import { aimRange, clampAimFor, HEAD, HUMANOID_LIFT, ROBOT_MODES } from '../src/runtime/robot-body';
+import { aimRange, clampAimFor, HEAD, HUMANOID_HEAD, HUMANOID_LIFT, ROBOT_MODES } from '../src/runtime/robot-body';
 import { robotDimensions } from '../src/runtime/robot';
 import { headSight } from '../src/runtime/head-sight';
 import { robotLampEmitter } from '../src/runtime/lighting';
@@ -88,13 +88,13 @@ describe('dans le monde', () => {
   it('le mode de départ du niveau ; chaque mode règle le cou, la hauteur de collision et la visée', () => {
     const world = new World(room({ allowed: ['compact', 'tall', 'humanoid'], start: 'humanoid' }));
     expect(world.body.mode).toBe('humanoid');
-    expect(world.body.head).toBe(HUMANOID_LIFT);
-    expect(world.body.height).toBeCloseTo(robotDimensions.height + HUMANOID_LIFT, 6);
-    // greg (2026-12-14): in humanoid, H/B slide the head out of the hull and back, never below its rest.
-    expect(world.apply({ type: 'head', direction: 1 })).toBe(true);
-    expect(world.body.head).toBeGreaterThan(HUMANOID_LIFT);
-    expect(world.apply({ type: 'head', direction: -1 })).toBe(true);
-    expect(world.body.head).toBeCloseTo(HUMANOID_LIFT, 6);
+    expect(world.body.head).toBeCloseTo(HUMANOID_HEAD, 6);
+    expect(world.body.height).toBeCloseTo(robotDimensions.height + HUMANOID_HEAD, 6);
+    // greg (2026-12-15): in humanoid, the head is out about five notches and H/B do nothing.
+    expect(HUMANOID_HEAD - HUMANOID_LIFT).toBeCloseTo(5 * HEAD.step, 6);
+    expect(world.apply({ type: 'head', direction: 1 })).toBe(false);
+    expect(world.apply({ type: 'head', direction: -1 })).toBe(false);
+    expect(world.body.head).toBeCloseTo(HUMANOID_HEAD, 6);
     expect(world.apply({ type: 'head', direction: -1 })).toBe(false);
     expect(world.apply({ type: 'aim', yaw: 0.8, pitch: 0.3, roll: 0.2 })).toBe(true);
     expect(world.body.aim).toEqual([0.8, 0.3, 0.2]);

@@ -125,10 +125,17 @@ test('R-01 bêta : changer de mode se fait en douceur, les yeux se ferment, les 
   const standing = robot.shinSlide;
   const lean = shins.rotation.x;
   robot.setPose({ left: { lift: 0, pitch: 0 }, right: { lift: 0, pitch: 0 }, chassis: { lift: 0, roll: 0, pitch: 0 } });
+  const hull = robot.group.getObjectByName('CHASSIS')!;
+  const before = hull.position.clone();
+  const tilt = hull.rotation.x;
   robot.crouch(0.5);
-  // greg (2026-12-15): the knees bend too, the shins lean further, the knees stay on them.
-  expect(robot.shinSlide).toBeLessThan(standing * 0.5);
-  expect(shins.rotation.x).toBeLessThan(lean - 0.1);
+  // greg (2026-12-15): the knees bend, the hull comes straight down (not forward) leaning forward
+  // a little, the knees stay on the shins.
+  expect(robot.shinSlide).toBeLessThan(standing);
+  expect(shins.rotation.x).toBeLessThan(lean);
+  expect(hull.position.y).toBeLessThan(before.y - 0.05);
+  expect(hull.position.z).toBeCloseTo(before.z, 4);
+  expect(hull.rotation.x).toBeLessThan(tilt - 0.1);
   expect(Math.abs(kneeGap(robot).y)).toBeLessThan(0.02);
   expect(Math.abs(kneeGap(robot).z)).toBeLessThan(0.02);
   robot.snap();
