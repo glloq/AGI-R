@@ -94,3 +94,6 @@ Réutilisation de refusal et de wire vers writeRule et editor.commit. Recontrôl
 
 ### O06–O07 · Recherche dans le menu natif
 Réutilisation des catalogues, des valeurs initiales de robotDefault et du chemin add de la fiche. Pas de nouveau type de Step ni de banque audio. Les capacités et le pilotage physique sont des intentions distinctes. Les contrats runtime O00b restent à qualifier.
+
+### O08a · Frontière du montage
+Projection pure de WiringEdge, aucune écriture. Le bilan ne crée pas de groupe persistant. Dessin et hit-test des sous-nœuds, ports libres et remappage de copie O08b/c restent ouverts.

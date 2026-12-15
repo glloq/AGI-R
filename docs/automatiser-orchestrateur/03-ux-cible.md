@@ -131,3 +131,6 @@ Une source déjà reliée est exclue de la liste de remplacement. Une boucle ref
 
 ### O06–O07 · Préciser une intention
 Chercher installer zoom puis flèche bas et Entrée crée Installer sur Zoom dans la réaction. Chercher son obturateur choisit le signal sonore natif. Aucun essai joueur ni effet immédiat. Les résultats incluent les actions indisponibles avec leur motif.
+
+### O08a · Frontière du montage
+Sélectionner plusieurs nœuds, Maj+F10, Connexions du montage. Échap revient au même graphe. Le bilan lit les arêtes complètes, même si une énigme est filtrée.

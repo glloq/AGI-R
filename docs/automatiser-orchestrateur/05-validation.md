@@ -153,3 +153,6 @@ Playwright fil posé réussi. Porte libre reliée à Interrupteur libre, remplac
 
 ### O06–O07 · Actions natives, qualification partielle
 Playwright recherche d’action réussi. Absence de résultat, refus caméra sans caméra virtuelle, sélection clavier de k:zoom/grant, son shutter et deux annulations. Ne qualifie pas le déblocage durable, la batterie, le HUD, le verrou caméra ou le dialogue ZIA en jeu.
+
+### O08a · Frontière du montage
+S47/S51 partiels. Vitest automation-boundary valide les deux types, le fan-out et la restitution des arêtes. Playwright bilan du montage réussit sur lampe avec Ctrl+A et Maj+F10, sélection et fil conservés.

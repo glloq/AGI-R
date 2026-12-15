@@ -222,3 +222,23 @@ test('recherche d’action : capacité exacte, refus caméra, son nommé et annu
   await page.locator('[data-edit-undo]').click();
   await expect(card.locator('[data-rx-step]')).toHaveCount(1);
 });
+
+test('le bilan du montage conserve la sélection et les fils du Canvas', async ({ page }) => {
+  await openTestRoom(page, fixtureRoom('salles/lampe'), { atelier: 'automatiser', start: 'sandbox' });
+  await page.locator('[data-auto-view="wiring"]').click();
+  const graph = page.locator('[data-auto-graph]');
+  await selectEntity(page, 'lamp-switch');
+  await graph.press('Control+a');
+  await expect(graph).toHaveAttribute('data-selected', /centre-lamp/);
+  const selection = await graph.getAttribute('data-selected');
+  await graph.press('Shift+F10');
+  await page.locator('[data-auto-do="boundary"]').click();
+  const dialog = page.getByRole('dialog', { name: 'Connexions du montage' });
+  await expect(dialog).toContainText('Fils internes · 1');
+  await dialog.locator('summary').click();
+  await expect(dialog.getByRole('listitem')).toContainText('Lampe centrale');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(graph).toHaveAttribute('data-selected', selection!);
+  await expect(graph).toHaveAttribute('data-edges', '1');
+});

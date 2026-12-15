@@ -120,3 +120,6 @@ Dans Connexions, sélectionner l’entrée native puis une sortie du même type.
 
 ### O06–O07 · Recherche de commandes
 Le champ du menu + action filtre les familles et les motifs de refus. Les choix précis sont dérivés des capacités et opérations, des gestes de R-01, des sons natifs, clips et caméras de la salle. Les commandes ZIA gardent leurs fiches typées.
+
+### O08a · Frontière du montage
+Le menu contextuel d’une sélection multiple propose Connexions du montage. La boîte détaille les entrées, les sorties par émetteur et les fils internes repliés.

@@ -1,3 +1,4 @@
+import { showBoundary } from './boundary-dialog';
 import { levelPaletteFields } from '../palette-fields';
 import './automation-editor.css';
 import { ROOM_LIMITS, type Room } from '../../content/room';
@@ -768,6 +769,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     openRule,
     remove: () => void (cut() || removePicked() || removeChosen()),
     duplicate: () => duplicate(),
+    previewBoundary: () => showBoundary(host, full, picked()),
     blocks(where) {
       // The palette goes by what is selected: the wire or the node the menu was opened on.
       if (where.edge) pickWire(where.edge);
