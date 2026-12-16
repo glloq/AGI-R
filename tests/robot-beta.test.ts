@@ -183,3 +183,28 @@ test('R-01 bêta : du tank à l’humanoïde, les chenilles ne bougent pas et le
   }
   robot.dispose();
 });
+
+test('R-01 bêta (lot ROBOT) : LED de surchauffe derrière la tête, vérin qui descend en chargeant le saut du tank levé', async () => {
+  const { robot } = await load();
+  const led = robot.group.getObjectByName('overheat-led')!;
+  expect(led.visible).toBe(false);
+  robot.warn(true);
+  expect(led.visible).toBe(true);
+  robot.mode('tall');
+  robot.pointHead(0, 0, 0);
+  settle(robot);
+  // Behind the head: the LED is further back (+Z) than the eye.
+  expect(led.getWorldPosition(new Vector3()).z).toBeGreaterThan(eye(robot).z);
+  const standing = eye(robot).y;
+  robot.crouch(0.4);
+  robot.group.updateMatrixWorld(true);
+  const half = eye(robot).y;
+  robot.snap();
+  robot.crouch(1.2);
+  robot.group.updateMatrixWorld(true);
+  const down = eye(robot).y;
+  expect(half).toBeLessThan(standing);
+  expect(down).toBeLessThan(half);
+  expect(standing - down).toBeGreaterThan(0.05);
+  robot.dispose();
+});

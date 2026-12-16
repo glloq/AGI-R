@@ -25,12 +25,24 @@ export const AIR_CONTROL = 0.6;
 const DESCENT = 0.5;
 /** Below this the residual slide is over (m/s). */
 const SLIP_END = 1e-4;
+/**
+ * Boost (Maj, lot ROBOT, greg 2026-12-16): the motor pulls away this many times harder (m/s² ×),
+ * the top speed is the mode's `boost` share above the normal one. Above the normal top speed the
+ * tracks no longer hold like on concrete: the robot drifts in bends (`drift`) and may lose control.
+ */
+export const BOOST_PULL = 2;
+/** Seconds without control after a loss of control (a spin of the tank, a stumble of the humanoid). */
+export const LOST_SECONDS = { tracks: 0.9, legs: 1.1 } as const;
+/** Turn rate (rad/s) a tank that loses control spins at, the way it skids. */
+const SPIN_OUT = 3.2;
 
 export interface DriveState {
   speed: number;
   angularSpeed: number;
   /** Real velocity (x, z, m/s) while it differs from the tracks' (ADR 0132); absent: it follows them. */
   slip?: [number, number];
+  /** Seconds left without control after a loss of control (lot ROBOT); absent: in control. */
+  lost?: number;
 }
 
 /**
@@ -49,17 +61,24 @@ export class TrackedDrive {
   sliding = false;
   /** Track speed before this tick's `advance` (where a slide starts from). */
   private before = 0;
+  /** Seconds left without control (a spin, a stumble; lot ROBOT). */
+  lost = 0;
+  /** Share of the adherence kept this tick (the mode's `drift` above the normal top speed; 1 otherwise). */
+  hold = 1;
 
   get state(): DriveState {
-    return this.sliding ? { speed: this.speed, angularSpeed: this.angularSpeed, slip: [this.vx, this.vz] } : { speed: this.speed, angularSpeed: this.angularSpeed };
+    const state: DriveState = this.sliding ? { speed: this.speed, angularSpeed: this.angularSpeed, slip: [this.vx, this.vz] } : { speed: this.speed, angularSpeed: this.angularSpeed };
+    if (this.lost > 0) state.lost = this.lost;
+    return state;
   }
 
-  restore({ speed, angularSpeed, slip }: DriveState) {
+  restore({ speed, angularSpeed, slip, lost }: DriveState) {
     this.speed = speed;
     this.angularSpeed = angularSpeed;
     this.sliding = slip !== undefined;
     this.vx = slip?.[0] ?? 0;
     this.vz = slip?.[1] ?? 0;
+    this.lost = lost ?? 0;
   }
 
   /** Caps the forward or backward speed (pushing a block, ADR 0086): it picks up again from there. */
@@ -72,6 +91,7 @@ export class TrackedDrive {
     this.angularSpeed = 0;
     this.vx = this.vz = 0;
     this.sliding = false;
+    this.lost = 0;
   }
 
   /** Speed of the tracks (m/s, signed) and real velocity (world x, z) of the last tick. */
@@ -91,13 +111,20 @@ export class TrackedDrive {
    * The motor. `factor` scales the top speed (1 on level concrete: the resistance of the surface
    * and the slope under the robot, `slopeFactor`).
    */
-  advance(throttle: number, steering: number, seconds: number, factor = 1) {
+  advance(throttle: number, steering: number, seconds: number, factor = 1, pull = 1) {
+    this.before = this.speed;
+    if (this.lost > 0) {
+      // Out of control (lot ROBOT): the keys do nothing; the tracks run down, the spin dies out.
+      this.lost = Math.max(0, this.lost - seconds);
+      this.speed = approach(this.speed, 0, 2 * seconds);
+      this.angularSpeed = approach(this.angularSpeed, 0, 3 * seconds);
+      return { speed: this.speed, turn: this.angularSpeed * seconds };
+    }
     const targetTurn = -steering * maxTurnSpeed;
     const braking = Math.abs(targetTurn) < Math.abs(this.angularSpeed);
     let targetSpeed = throttle * robotDimensions.speed * (throttle < 0 ? 0.65 : 1);
     if (factor !== 1) targetSpeed *= factor;
-    this.before = this.speed;
-    this.speed = approach(this.speed, targetSpeed, (throttle === 0 ? 5 : 3) * seconds);
+    this.speed = approach(this.speed, targetSpeed, (throttle === 0 ? 5 : 3 * pull) * seconds);
     this.angularSpeed = approach(this.angularSpeed, targetTurn, (braking ? angularBraking : 6) * seconds);
     return { speed: this.speed, turn: this.angularSpeed * seconds };
   }
@@ -118,7 +145,7 @@ export class TrackedDrive {
     }
     const ux = fx * this.speed;
     const uz = fz * this.speed;
-    const grip = neutral ? surface.grip : surface.grip * profile.grip;
+    const grip = (neutral ? surface.grip : surface.grip * profile.grip) * this.hold;
     if (!airborne && ny < 1) {
       // Down the slope: what gravity pulls with, less what friction holds back, once adherence gave way.
       const sine = Math.hypot(nx, nz);
@@ -134,7 +161,7 @@ export class TrackedDrive {
     const dz = uz - this.vz;
     const gap = Math.hypot(dx, dz);
     const slowing = ux * ux + uz * uz < this.vx * this.vx + this.vz * this.vz - 1e-9;
-    const rate = TRACTION * (airborne ? AIR_CONTROL : slowing ? Math.min(grip, neutral ? surface.friction : surface.friction * profile.grip) : grip) * seconds;
+    const rate = TRACTION * (airborne ? AIR_CONTROL : slowing ? Math.min(grip, (neutral ? surface.friction : surface.friction * profile.grip) * this.hold) : grip) * seconds;
     if (gap <= rate || gap < SLIP_END) {
       this.vx = ux;
       this.vz = uz;
@@ -145,6 +172,20 @@ export class TrackedDrive {
       this.sliding = true;
     }
     return this.sliding;
+  }
+
+  /**
+   * Loss of control (lot ROBOT): faster than the mode's normal top speed and skidding sideways
+   * (`lateral`, m/s, to the right) past what the mode holds, the tank spins out the way it skids,
+   * the humanoid stumbles (the tracks stop, no spin). On a slippery floor (`grip` below 1) it
+   * goes sooner. Returns true when control was lost now.
+   */
+  loseControl(lateral: number, profile: RobotDriveProfile, grip = 1) {
+    if (this.lost > 0 || Math.abs(lateral) <= profile.spinOut * (0.6 + 0.4 * Math.min(1, grip))) return false;
+    this.lost = LOST_SECONDS[profile.gait];
+    if (profile.gait === 'tracks') this.angularSpeed = Math.sign(lateral) * -SPIN_OUT;
+    else this.speed = 0;
+    return true;
   }
 
   /** The robot covered (`vx`, `vz`) instead (a wall, a block pushed): the slide goes on from there. */

@@ -177,7 +177,7 @@ describe('dans le monde', () => {
   it('la barre ne montre que ce que le niveau propose ; une capacité interdite en est absente', () => {
     const world = new World(room({ capabilities: { gripper: 'start', camera: 'disk', jump: 'off' } }));
     expect(states(world)).toEqual({
-      gripper: 'available', camera: 'locked', projector: 'hidden', zoom: 'hidden', lamp: 'hidden', photoMemory: 'hidden', jump: 'hidden', notebook: 'hidden',
+      gripper: 'available', camera: 'locked', projector: 'hidden', zoom: 'hidden', lamp: 'hidden', photoMemory: 'hidden', jump: 'hidden', boost: 'hidden', notebook: 'hidden',
     });
     expect(world.can('lamp')).toBe(true);
     expect(world.can('jump')).toBe(false);
@@ -286,7 +286,7 @@ describe('dans le monde', () => {
     expect(levelIssues(authored)).toEqual([]);
     const world = new World(authored);
     expect(states(world)).toEqual({
-      gripper: 'available', camera: 'locked', projector: 'hidden', zoom: 'hidden', lamp: 'faulty', photoMemory: 'hidden', jump: 'hidden', notebook: 'hidden',
+      gripper: 'available', camera: 'locked', projector: 'hidden', zoom: 'hidden', lamp: 'faulty', photoMemory: 'hidden', jump: 'hidden', boost: 'hidden', notebook: 'hidden',
     });
     expect(press(world, 'repair-switch')).toBe(true);
     ticks(world, 2);

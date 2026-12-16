@@ -1,4 +1,5 @@
 import { Box3, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3, type BufferGeometry, type Object3D, type Vector3Tuple } from 'three';
+import { createOverheatLed, disposeLed, placeOnBack } from './overheat-led';
 import type { RobotModeId } from '../content/robot-modes';
 import { robotDimensions } from '../runtime/robot';
 import { HEAD, HUMANOID_LIFT } from '../runtime/robot-body';
@@ -40,6 +41,16 @@ const SHIN_TILT = -0.22;
  * leans forward a little (rad), like a person about to jump; the knees bend to follow. */
 const JUMP_DROP = 0.08;
 const JUMP_LEAN = 0.18;
+/**
+ * The tall tank's legs (lot ROBOT, greg 2026-12-16): the thighs a little relaxed (rad, the knees
+ * lower) and the shins a little longer (m); the hull rises by what that takes, the neck's piston
+ * gives it back so that the eyes stay at 34 cm.
+ */
+const TALL_RELAX = 0.06;
+const TALL_SHIN = 0.01;
+/** A tall tank's jump charge: the neck's piston comes down its stroke (m) in this many seconds. */
+const TALL_JUMP_DOWN = 0.8;
+const TALL_JUMP_STROKE = 0.03;
 /** The pose of the joints a mode drives (radians, metres), blended from one mode to the next. */
 interface ModePose {
   /** Neck cylinder raised from the deck, hull stood up (nose up), thighs from the hull: radians. */
@@ -48,12 +59,14 @@ interface ModePose {
   piston: number; shin: number; lift: number; ahead: number;
   /** 0 tank, 1 humanoid: the only leg value blended; tilt, hip, shin, lift and ahead follow from it. */
   stand: number;
+  /** 0 folded, 1 the tall tank's relaxed legs (lot ROBOT), blended too. */
+  relax: number;
   /** Shins leaning about the feet (rad), from `stand` too. */
   lean: number;
 }
 /** Blended keys (the legs follow `stand` through the measured table, so the knees never leave the sleeves). */
-const POSE_KEYS = ['neck', 'piston', 'stand'] as const;
-const REST_POSE: ModePose = { neck: 0, tilt: 0, hip: 0, piston: 0, shin: 0, lift: 0, ahead: 0, stand: 0, lean: 0 };
+const POSE_KEYS = ['neck', 'piston', 'stand', 'relax'] as const;
+const REST_POSE: ModePose = { neck: 0, tilt: 0, hip: 0, piston: 0, shin: 0, lift: 0, ahead: 0, stand: 0, relax: 0, lean: 0 };
 type Legs = Pick<ModePose, 'tilt' | 'hip' | 'shin' | 'lift' | 'ahead' | 'lean'>;
 const LEG_KEYS = ['tilt', 'hip', 'shin', 'lift', 'ahead', 'lean'] as const;
 
@@ -97,6 +110,8 @@ export class BetaRobot implements RobotRig {
   private readonly humanoid: ModePose;
   /** The legs along the stand-up, from tank (0) to humanoid (STAND_STEPS): feet fixed on the tracks. */
   private standTable: Legs[] = [];
+  /** The tall tank's relaxed legs, as offsets from the folded ones (lot ROBOT). */
+  private tallLegs: Legs = { tilt: 0, hip: 0, shin: 0, lift: 0, ahead: 0, lean: 0 };
   /** The legs at the bottom of a humanoid jump's charge. */
   private crouchLegs: Legs | undefined;
   /** Shins mesh: the lower part (grey cube) stays on the foot; vertices from `upperStart` (the upper
@@ -286,6 +301,7 @@ export class BetaRobot implements RobotRig {
     this.group.add(scene);
     this.mode('tall');
     this.snap();
+    placeOnBack(this.led, this.pitch);
   }
 
   /**
@@ -321,6 +337,9 @@ export class BetaRobot implements RobotRig {
     // The table: at each step the knees on the sleeves, which cover the shins from foot to knee;
     // the tank's own offset (its knees off the sleeves) fades out, so the tracks stay the reference.
     const tank = solve(0, 0);
+    // The tall tank (lot ROBOT): thighs relaxed, shins a little out, knees still on the shins.
+    const relaxed = solve(0, TALL_SHIN, TALL_RELAX);
+    this.tallLegs = { ...relaxed, lift: relaxed.lift - tank.lift, ahead: relaxed.ahead - tank.ahead };
     this.standTable = [];
     for (let i = 0; i <= STAND_STEPS; i++) {
       const s = i / STAND_STEPS;
@@ -362,6 +381,9 @@ export class BetaRobot implements RobotRig {
     const f = at - i;
     const a = table[i]!, b = table[i + 1]!;
     for (const key of LEG_KEYS) this.pose[key] = a[key] + (b[key] - a[key]) * f;
+    // The tall tank's relaxed legs on top (lot ROBOT): they fade out as the robot stands up.
+    const relax = this.pose.relax * (1 - Math.min(1, stand));
+    if (relax) for (const key of LEG_KEYS) this.pose[key] += this.tallLegs[key] * relax;
   }
 
   /** The joints straight at the target pose (no blend): at load, and for tests. */
@@ -388,7 +410,7 @@ export class BetaRobot implements RobotRig {
   private retarget() {
     const mode = this.current;
     this.target = mode === 'humanoid' ? { ...this.humanoid, piston: this.humanoid.piston + Math.max(0, this.lift - HUMANOID_LIFT) }
-      : mode === 'tall' ? { ...REST_POSE, neck: Math.PI / 2, piston: this.pistonBase + Math.max(0, this.lift) }
+      : mode === 'tall' ? { ...REST_POSE, neck: Math.PI / 2, relax: 1, piston: this.pistonBase - this.tallLegs.lift + Math.max(0, this.lift) }
         // Compact: the piston stays in; only an author's gesture (a cinematic) slides it out.
         : { ...REST_POSE, piston: Math.max(0, this.lift - HEAD.min) };
   }
@@ -480,6 +502,12 @@ export class BetaRobot implements RobotRig {
       for (const hip of this.hips) hip.rotation.x = this.pose.hip + at('hip');
       this.shinsAt(this.slideNow + at('shin'), this.pose.lean + at('lean'));
       return;
+    }
+    if (this.current === 'tall') {
+      // Tall tank (lot ROBOT, greg 2026-12-16): the neck's piston comes slowly all the way down.
+      const lowered = Math.min(1, seconds / TALL_JUMP_DOWN);
+      const eased = lowered * lowered * (3 - 2 * lowered);
+      this.piston.position.z = this.rest.get(this.piston)!.z - this.pose.piston + TALL_JUMP_STROKE * eased;
     }
     const sway = Math.sin(Math.max(0, seconds - 0.3) * Math.PI * 2 * 1.6) * down * (0.035 + 0.05 * jumpPower(seconds));
     this.chassis.position.y -= CROUCH * down;
@@ -619,7 +647,15 @@ export class BetaRobot implements RobotRig {
     return this.phases;
   }
 
+  /** The LED behind the head (lot ROBOT): lit while the lamp overheated, as the view blinks it. */
+  private readonly led = createOverheatLed();
+
+  warn(lit: boolean) {
+    this.led.visible = lit;
+  }
+
   dispose() {
+    disposeLed(this.led);
     for (const grousers of this.grousers) grousers.dispose();
     for (const geometry of this.geometries) geometry.dispose();
     for (const material of this.materials) material.dispose();

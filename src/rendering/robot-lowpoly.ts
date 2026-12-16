@@ -1,4 +1,5 @@
 import { Box3, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3, type BufferGeometry, type Object3D, type Vector3Tuple } from 'three';
+import { createOverheatLed, disposeLed } from './overheat-led';
 import { patchTones } from './bd-tones';
 import { patchFeet } from './ink-feet';
 import { robotDimensions } from '../runtime/robot';
@@ -284,6 +285,8 @@ export class LowPolyRobot {
     this.jaws.visible = false;
     this.triangles = triangles;
     if (triangles > LOWPOLY_ROBOT_BUDGET) throw new Error(`R-01 low poly hors budget : ${triangles} triangles.`);
+    this.led.position.set(0, 0.02, 0.078);
+    this.tilt.add(this.led);
     this.pointHead(0, 0, 0);
   }
 
@@ -468,7 +471,15 @@ export class LowPolyRobot {
     return this.phases;
   }
 
+  /** The LED behind the head (lot ROBOT): lit while the lamp overheated, as the view blinks it. */
+  private readonly led = createOverheatLed();
+
+  warn(lit: boolean) {
+    this.led.visible = lit;
+  }
+
   dispose() {
+    disposeLed(this.led);
     // An instanced mesh owns its matrices on the GPU: only its own `dispose` frees that buffer
     // (two of 1 KiB stayed per session, found by tools/engine-audit/room-cycles.mjs).
     for (const grousers of this.grousers) grousers.dispose();

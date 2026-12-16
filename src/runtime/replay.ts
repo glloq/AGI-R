@@ -5,7 +5,8 @@ import type { WorldAction, WorldSnapshot } from './world-snapshot';
 
 /** Everything the player did during one fixed tick: held drive axes and discrete actions. */
 export interface TickInput {
-  readonly drive?: readonly [throttle: number, steering: number];
+  /** `boost` (lot ROBOT): 1 while Maj is held; absent: no boost (older replays). */
+  readonly drive?: readonly [throttle: number, steering: number, boost?: number];
   readonly actions?: readonly WorldAction[];
 }
 
@@ -19,8 +20,8 @@ export function simulateTick(world: World, input: TickInput = {}, onAction?: (ac
     const result = world.apply(action);
     onAction?.(action, result);
   }
-  const [throttle, steering] = input.drive ?? [0, 0];
-  world.drive(throttle, steering, TICK_SECONDS);
+  const [throttle, steering, boost] = input.drive ?? [0, 0];
+  world.drive(throttle, steering, TICK_SECONDS, boost === 1);
 }
 
 /** Runs `ticks` ticks from a room (or a snapshot of it), feeding sparse inputs by tick index. */

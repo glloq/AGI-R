@@ -79,6 +79,14 @@ export interface RobotDriveProfile {
   readonly tip: number;
   /** Amplitude of the procedural reactions of the hull (1: the tall tank). */
   readonly lean: number;
+  /** Boost (lot ROBOT): top speed as a share of the normal one while Maj is held. */
+  readonly boost: number;
+  /** Share of the adherence kept above the normal top speed: the robot drifts in bends. */
+  readonly drift: number;
+  /** Sideways skid (m/s) above the normal top speed past which the robot loses control. */
+  readonly spinOut: number;
+  /** How it loses control: the tank spins out, the humanoid (on its legs) stumbles. */
+  readonly gait: 'tracks' | 'legs';
 }
 
 /**
@@ -88,13 +96,13 @@ export interface RobotDriveProfile {
  */
 export const ROBOT_MODES: Readonly<Record<RobotModeId, RobotModeProfile>> = {
   compact: { neck: { min: HEAD.min, max: HEAD.min, rest: HEAD.min }, aim: FOLDED_AIM, folded: true, ahead: 0.17,
-    drive: { cog: 0.12, grip: 1.15, climb: 0.45, push: 60, lead: 0.03, tip: 0.5, lean: 0.6 } },
+    drive: { cog: 0.12, grip: 1.15, climb: 0.45, push: 60, lead: 0.03, tip: 0.5, lean: 0.6, boost: 1.6, drift: 0.45, spinOut: 1.6, gait: 'tracks' } },
   // greg (2026-12-15): the tall tank starts one notch up (one H); the humanoid's head is out
   // about five notches and stays there (H/B do nothing).
   tall: { neck: { min: HEAD.min, max: HEAD.max, rest: HEAD.step }, aim: RAISED_AIM, folded: false, ahead: 0,
-    drive: { cog: 0.2, grip: 1, climb: 0.6, push: 40, lead: 0.06, tip: 0.35, lean: 1 } },
+    drive: { cog: 0.2, grip: 1, climb: 0.6, push: 40, lead: 0.06, tip: 0.35, lean: 1, boost: 1.8, drift: 0.35, spinOut: 1.3, gait: 'tracks' } },
   humanoid: { neck: { min: HUMANOID_HEAD, max: HUMANOID_HEAD, rest: HUMANOID_HEAD }, aim: RAISED_AIM, folded: false, ahead: 0,
-    drive: { cog: 0.38, grip: 0.85, climb: 0.9, push: 25, lead: 0.12, tip: 0.22, lean: 1.5 } },
+    drive: { cog: 0.38, grip: 0.85, climb: 0.9, push: 25, lead: 0.12, tip: 0.22, lean: 1.5, boost: 1.5, drift: 0.4, spinOut: 0.8, gait: 'legs' } },
 };
 
 /** Bounds of the head aim of a mode, per axis: [min, max] in radians. */
