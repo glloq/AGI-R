@@ -1763,6 +1763,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     record: (candidate: Room, current: Room) => (posing.active && editing() ? posing.record(candidate, current) : candidate),
     turn: (axis: 'x' | 'y' | 'z', degrees: number, ids: readonly string[]) => posing.active && editing() && posing.turn(axis, degrees, ids),
     keyDown: (event: KeyboardEvent) => posing.active && editing() && posing.keyDown(event),
+    poseTarget: () => editing() ? posing.targetEntity : undefined,
     /** Leaving the view or the atelier: no more keys posed, the view shows the room again. */
     showList,
     release() { showList(); posing.stop(true); posing.show(false); },

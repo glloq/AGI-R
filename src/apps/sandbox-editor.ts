@@ -104,6 +104,8 @@ function rememberFolds(root: HTMLElement) {
 
 /** What the animation editor gives the 3D editor while its mode is on. */
 export interface PoseHooks {
+  /** One explicit target whose temporary pose may be edited in a read-only preview. */
+  previewTarget?(): string | undefined;
   /** Offset of the previewed animation on an entity (undefined: none). */
   offset(id: string): readonly number[] | undefined;
   /**
@@ -696,6 +698,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     if (modelChoice.parentElement !== modelHome) {
       if (modelHome === appearance) colorLabel.after(modelChoice);
       else openMeshes.after(modelChoice);
+    }
+    // Quick settings for a published model live beside its shortcut to the full Meshs atelier.
+    const modelGrain = q<HTMLElement>('[data-model-grain-box]');
+    if (modelGrain.parentElement !== modelHome) {
+      if (modelHome === appearance) modelChoice.after(modelGrain);
+      else openMeshes.after(modelGrain);
     }
     appearance.hidden = !profile || !construction || (!profile.color && !profile.material && !profile.marking);
     const kindText = current ? entityKind(current) : '';
@@ -1593,7 +1601,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // The preview uses camera navigation and selection, with room history still available.
     if (savedTool && event.target instanceof HTMLCanvasElement && stage.contains(event.target)) {
       const undoRedo = (event.ctrlKey || event.metaKey) && ['z', 'y'].includes(event.key.toLowerCase());
-      if (!undoRedo && !['f', 'escape'].includes(event.key.toLowerCase())) return;
+      const key = event.key.toLowerCase();
+      const poseTarget = pose?.previewTarget?.();
+      const posing = poseTarget !== undefined && selected === poseTarget && group().length === 1
+        && !event.ctrlKey && !event.metaKey && !event.altKey
+        && ['r', 'k', 'enter', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'pageup', 'pagedown'].includes(key);
+      if (!undoRedo && !posing && !['f', 'escape'].includes(key)) return;
     }
     // Mode « Animer »: transport, pose keys and the timeline's own shortcuts come first.
     if (pose?.key(event)) {

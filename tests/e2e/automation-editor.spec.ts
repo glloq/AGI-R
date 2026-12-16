@@ -275,9 +275,13 @@ function graphOf(page: Page) {
       const box = (await graph.boundingBox())!;
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       for (let turn = 0; turn < 20; turn++) {
-        const [, y] = await place(id);
-        if (y > 14 && y < box.height - 14) break;
-        await page.mouse.wheel(0, y > 14 ? 100 : -100);
+        const [x, y] = await place(id);
+        const deltaX = x < 14 ? -100 : x > box.width - 14 ? 100 : 0;
+        const deltaY = y < 14 ? -100 : y > box.height - 14 ? 100 : 0;
+        if (!deltaX && !deltaY) break;
+        // Scroll on both axes with the normal graph handler. The caller may be holding Maj
+        // for its click, so do not feed that modifier into the scroll.
+        await graph.dispatchEvent('wheel', { deltaX, deltaY, cancelable: true });
         await page.waitForTimeout(80);
       }
       const [x, y] = await place(id);
@@ -1839,7 +1843,7 @@ test('suite d’actions (A13) : « alors une suite d’actions… » écrit une 
   await expect(status).toContainText('la suite « Ouverture » est retirée avec ses 3 blocs en coulisses');
   await page.locator('[data-auto-read]').click();
   await expect(graph).toHaveAttribute('data-nodes', String(nodes));
-  await expect(page.locator('[data-auto-count]')).toHaveText(count);
+  await expect(page.locator('[data-auto-count]')).toHaveText(count, { useInnerText: true });
   expect((await exported()).animations.clips.map(item => item.id)).toEqual(['sas', 'clignotant']);
 });
 

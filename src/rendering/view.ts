@@ -456,7 +456,7 @@ export class View {
       this.changes++;
       // Diagnostic for tests and Studio: imported textures actually shown in this room.
       this.renderer.domElement.dataset.importedTextures = String(++importedTextures);
-    }));
+    }, new URLSearchParams(globalThis.location?.search).get('relief-pilot') === '1'));
     // Light language of the level (content/light-language.ts): read once, a change rebuilds the view.
     const language = world.room.settings?.lightLanguage;
     this.nightGlow = nightGlow(language);
@@ -1731,6 +1731,7 @@ export class View {
     const own = glb || marking ? undefined : this.models?.instantiate(entity);
     const instance = glb || own || !packable(entity) ? undefined : this.kitPack?.instantiate(entity);
     const packed = own ? this.lease.adopt(own.object) : instance && this.lease.adopt(instance);
+    if (own && packed) this.surfaces.grains.applyModel(packed);
     const source = glb ?? packed;
     if (!source && (isStatic(entity) || this.fixedPosters.has(entity.id)) && !this.editable && !this.animated.has(entity.id)) {
       if (entity.mechanism?.type === 'conveyor') {

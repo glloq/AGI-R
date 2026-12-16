@@ -161,6 +161,14 @@ export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal:
   const total = head.querySelector<HTMLElement>('[data-logic-total]')!;
   function renderResults() {
     if (!logic) return;
+    // A native details toggle is dispatched later. Capture the user's folded sections
+    // before replacing their DOM, but never remember the forced-open search results.
+    if (!root.hasAttribute('data-logic-searching')) {
+      for (const box of list.querySelectorAll<HTMLDetailsElement>('details[data-logic-section]')) {
+        const system = box.dataset.logicSection as LogicSystem;
+        if (box.open) folded.delete(system); else folded.add(system);
+      }
+    }
     const searching = !!search.value.trim();
     root.toggleAttribute('data-logic-searching', searching);
     const names = searching && room ? { names: objectNames(logic, room) } : {};

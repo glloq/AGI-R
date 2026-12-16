@@ -1333,6 +1333,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     offset: id => reactionsPanel.offset(id),
     record: (candidate, current) => reactionsPanel.record(candidate, current),
     turn: (axis, degrees, ids) => reactionsPanel.turn(axis, degrees, ids),
+    previewTarget: reactionsPanel.poseTarget,
     key(event) {
       if (reactionsPanel.keyDown(event)) return true;
       // A block being dragged from the palette: Échap drops the gesture, not the selection.

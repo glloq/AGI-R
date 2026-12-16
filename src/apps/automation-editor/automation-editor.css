@@ -744,3 +744,18 @@
   .logic-guide small:not([hidden]) { display: block; line-height: 1.2; margin-top: 2px; }
   .logic-guide p { margin: 4px 0; line-height: 1.25; }
 }
+
+/* With the 3D preview in the inspector, keep the central graph usable on narrow layouts.
+   The rule scrolls horizontally rather than claiming the height of the canvas. */
+@container (max-width: 900px) {
+  .auto-rule[data-long] { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+  .auto-rule[data-long] > *, .auto-rule[data-long] .auto-term { flex: none; flex-wrap: nowrap; }
+}
+@container (max-width: 520px) {
+  .auto-bar { gap: 3px; padding-bottom: 3px; }
+  .auto-bar button { min-width: 27px; padding-inline: 3px; }
+  .auto-bar > .auto-field { gap: 3px; font-size: .73rem; }
+  .auto-bar select[data-auto-group] { width: 72px; }
+  .auto-rule { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+  .auto-rule > *, .auto-rule .auto-term { flex: none; flex-wrap: nowrap; }
+}

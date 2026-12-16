@@ -334,7 +334,11 @@ export class GraphView {
     const left = node.x * this.scale;
     const top = node.y * this.scale;
     const inside = left >= this.scroll[0] && left + node.w * this.scale <= this.scroll[0] + width && top >= this.scroll[1] && top + node.h * this.scale <= this.scroll[1] + height;
-    if (!inside) this.scroll = [left - (width - node.w * this.scale) / 2, top - (height - node.h * this.scale) / 2];
+    if (!inside) {
+      this.scroll = [left - (width - node.w * this.scale) / 2, top - (height - node.h * this.scale) / 2];
+      // Menus and keyboard navigation read these coordinates before the next animation frame.
+      this.clamp();
+    }
   }
 
   // ---- Reading gestures -----------------------------------------------------------------------
