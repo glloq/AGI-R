@@ -1,7 +1,7 @@
 // Plan d'étage : lampes au plafond choisies en images, posées, déplacées, retirées ; le même choix
 // dans l'inspecteur (ADR 0085).
 import { expect, test, type Page } from '@playwright/test';
-import { fixtureRoom, openTestRoom, selectEntity } from './helpers';
+import { openTestRoom, selectEntity, shelllessRoom } from './helpers';
 
 /** The room as it is, from « Exporter » in the header. */
 async function downloadRoom(page: Page) {
@@ -17,7 +17,7 @@ type Built = { id: string; size: number[]; position: number[]; model?: string; m
 
 test('plan : lampes au plafond en images, posées, changées, retirées ; le même choix dans l’inspecteur', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 60_000);
-  await openTestRoom(page, fixtureRoom('salles/lampe'), { edit: true });
+  await openTestRoom(page, shelllessRoom('salles/lampe'), { edit: true });
   const view = page.locator('canvas[data-robot-model]');
 
   // A light placed by hand (not of a plan): the inspector shows the kit lamps in pictures, no names.
