@@ -1,0 +1,37 @@
+import { expect,test } from '@playwright/test';
+
+test('UCS-AGIR : filtrer, écouter un Opus et une recette, ajouter un seul son au niveau',async({page})=>{
+ await page.setViewportSize({width:1366,height:768});
+ await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+ const dock=page.getByRole('region',{name:'Sons'});
+ await expect(dock).toBeVisible({timeout:25_000});
+ const left=page.locator('[data-panel="left"] .sound-left');
+ await left.getByRole('tab',{name:'Bibliothèque'}).click();
+ const files:string[]=[];
+ page.on('request',request=>{if(request.url().includes('/sound-catalog/'))files.push(request.url());});
+ await left.locator('[data-sound-catalogue]').click();
+ const dialog=page.getByRole('dialog',{name:'Édition du son'});
+ await expect(dialog.getByText('386 sons',{exact:false})).toBeVisible();
+ expect(files.filter(url=>!/samples\.json$/.test(url))).toHaveLength(0);
+ await dialog.getByLabel('Type de son').selectOption('zzfx');
+ await dialog.getByLabel('Rechercher dans UCS-AGIR').fill('Relais attraction');
+ await dialog.locator('[data-ucs-id="z-relay-pick"] button').first().click();
+ await dialog.getByRole('button',{name:'Écouter',exact:true}).click();
+ await expect(dialog.getByText('Préécoute : Relais attraction')).toBeVisible();
+ await dialog.getByRole('button',{name:'Ajouter au niveau'}).click();
+ await expect(dialog.getByText('Relais attraction ajouté à la bibliothèque du niveau.')).toBeVisible();
+ await expect(dialog.getByRole('button',{name:'Ajouter au niveau'})).toBeDisabled();
+ await dialog.getByLabel('Type de son').selectOption('sample');
+ await dialog.getByLabel('Rechercher dans UCS-AGIR').fill('Ressort');
+ const row=dialog.locator('.ucs-row').first();
+ await row.locator('button').first().click();
+ const name=await row.locator('button').first().textContent();
+ await dialog.getByRole('button',{name:'Écouter',exact:true}).click();
+ await expect(dialog.getByText('Préécoute : '+name)).toBeVisible();
+ expect(files.filter(url=>!/samples\.json$/.test(url))).toHaveLength(1);
+ await dialog.getByRole('button',{name:'Ajouter au niveau'}).click();
+ await expect(dialog.getByText(name+' ajouté à la bibliothèque du niveau.')).toBeVisible();
+ await dialog.getByRole('button',{name:'Fermer'}).click();
+ await expect(left.getByRole('button',{name:'Relais attraction',exact:true})).toBeVisible();
+ await expect(left.getByRole('button',{name:name!,exact:true})).toBeVisible();
+});
