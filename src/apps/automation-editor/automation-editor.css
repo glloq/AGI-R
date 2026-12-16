@@ -756,6 +756,8 @@
   .auto-bar button { min-width: 27px; padding-inline: 3px; }
   .auto-bar > .auto-field { gap: 3px; font-size: .73rem; }
   .auto-bar select[data-auto-group] { width: 72px; }
+  /* On small docks Combiner replaces the group filter without adding a row. */
+  .auto-bar select[data-auto-combine] { width: 94px; }
   .auto-rule { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
   .auto-rule > *, .auto-rule .auto-term { flex: none; flex-wrap: nowrap; }
 }
