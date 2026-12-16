@@ -22,3 +22,82 @@
 - **Atelier Sons** (SO-M2, 2026-12-13) : compositeur de mélodie dans l'inspecteur du haut-parleur. Reconstruit comme le reste de l'inspecteur à chaque changement du niveau ; une note essayée au clavier ne crée que les oscillateurs de cette note. 65,4 → 69,9 ko brut (23,8 → 25,6 ko gz), CSS 15,1 → 15,7 ko. Modèles et libellés restent dans ce module à la demande.
 - **Atelier Sons** (SO-U6, 2026-12-13) : bloc « Bruit de fond » (une liste, un bouton de préécoute de 3 s qui libère sa voix après).
 - **Atelier Sons** (SO-U8a, 2026-12-13) : import MIDI (`midi-import.ts`, lu au choix du fichier, une recherche de 4 gammes × 25 tonalités × 9 octaves sur 32 notes au plus, moins d'une milliseconde).
+
+### O03a1–a2 · Automatiser
+Chunks Vite bruts de référence 281758 octets JS et 41017 CSS, après Focus et retour 282797 et 41544. Jeu inchangé à 447,8 ko gzip hors boot. Aucun polling ajouté.
+
+O03a3–a4 : 283483 octets JS et 41910 CSS bruts, jeu 447,9 ko gzip hors boot. Six accès maximum par révision.
+
+O03b : 285298 octets JS et 43016 CSS bruts, jeu 447,8 ko gzip hors boot. Index unique pour la révision actuelle. Mesurer encore les niveaux chargés de 500 objets.
+
+O03c : 288318 octets JS et 43342 CSS bruts, jeu 448,0 ko gzip hors boot. Le schéma commun inclut la validation optionnelle. Les feuilles sont retirées avant compilation joueur.
+
+O04 : JS 289622 octets et CSS 43520 bruts, jeu 448,0 ko gzip hors boot. Micro-mesure ponctuelle Vitest sous charge, médiane sur 21 lectures incluant portDescription pour chaque mécanisme puis levelLogic. Un interrupteur commandant des voyants, documents validés par roomSchema. 50 objets/49 fils 1,63 ms, 250/150 4,94 ms, 500/150 5,51 ms. Hors DOM et rendu, aucune extrapolation matérielle.
+
+O05 : JS 291186 octets et CSS 43674 bruts, jeu 448,0 ko gzip hors boot. Un sélecteur par objet déplié, validation de boucle à la sélection.
+
+O06–O07 : JS 292817 octets et CSS 43844 bruts, jeu 448,0 ko gzip hors boot. Recherche locale pendant la saisie dans le menu ouvert, sans polling.
+
+O08a · Frontière du montage · 293931 octets JS et 43844 CSS bruts, jeu 448,0 ko gzip hors boot. Un parcours des fils à la demande.
+
+O09 · Pièces et signaux · 295203 octets JS et 43904 CSS bruts, jeu 448,0 ko gzip hors boot. Groupes dérivés à chaque révision visible de Mixte.
+
+O10 · Séquences compactes · 295703 octets JS et 44411 CSS bruts, jeu 448,0 ko gzip hors boot. Le résumé ne crée pas les sélecteurs de chaque ligne.
+
+O11 · Dépendances d’objectif · 296011 octets JS et 44411 CSS bruts, jeu 448,0 ko gzip hors boot.
+
+O12 · Instantané du test · 298541 octets JS et 44566 CSS bruts avant simplification du test de verrou. Jeu 448,0 ko gzip hors boot. Pas de nouvelle boucle.
+
+### Automatiser O13 · 2026-12-15
+Module différé gzip de 99 412 octets JS et 9 334 octets CSS. Contenu Mixte absent au départ et libéré en sortie. Jeu initial de 447,8 à 448 ko gzip hors boot (+25,7 ko de boot). Aucune dépendance ajoutée.
+
+### Automatiser O08b · 15 décembre 2026
+
+Module différé 99 993 octets JS gzip (+581 depuis O13), CSS 9 334 octets. Jeu initial 448 ko gzip hors boot. Le sous-graphe est construit lors d’une invalidation du graphe avec isolation active. Les tableaux de ports et les fils sont réutilisés. Aucun traitement ajouté à la boucle de dessin.
+
+### Automatiser O08c · 15 décembre 2026
+
+Module différé 100 355 octets JS gzip (+362 depuis O08b), CSS 9 334 octets. Jeu initial 448 ko gzip hors boot. Le dialogue retient le candidat natif pendant la revue. Seule la demande explicite construit la liste de correspondances.
+
+### Automatiser O08b · Bloc multiport
+JS différé 100 907 octets gzip (+552 depuis ee7d8ff0), CSS 9 334 octets, jeu initial 448 ko hors boot. Projection calculée à la reconstruction de la vue isolée. Aucun stockage du bloc dans Room, ni boucle de rendu ajoutée.
+
+### Automatiser O08c · Réactions locales
+JS différé 101 261 octets gzip (+354 depuis f4217e7a), CSS 9 334 octets, jeu initial 447,9 ko hors boot. Le calcul du candidat enrichi est limité à la demande d’aperçu. Aucun changement de format ni de moteur joueur.
+
+### Mixte orienté objet · 15 décembre 2026
+
+Module Automatiser différé sur le build de revue, 101 962 octets JS gzip et 9 542 octets CSS gzip (+701 et +208 sur le relevé précédent). Jeu initial 448 ko JS gzip hors boot. Les noms sont indexés au renouvellement de la logique. Une sélection sans filtre de rôle actualise uniquement les commandes et les rôles. La projection est libérée en sortie de session. Aucune nouvelle boucle de rendu.
+
+### Automatiser UI-03 · Ports typés
+JS différé 102 190 octets gzip (+228), CSS 9 596 octets (+54). Jeu 447,9 ko hors boot, 473,7 avec boot. La présence de ports numériques est calculée lors du changement de graphe. La légende ajoute deux symboles et deux textes par bande visible sur les graphes concernés, dans le rendu existant. Coût par image non mesuré.
+
+### Automatiser UI-04 · Espace et navigation
+Module différé du build Vite, 103 180 octets JS gzip (+990 depuis UI-03) et 9 839 octets CSS gzip (+243). Jeu initial 447,9 ko JS gzip hors boot et 473,6 ko avec boot selon budget:game. Aucune dépendance ou boucle de rendu ajoutée. Calculs de taille dans la mise en page existante, déplacement de la fiche sur demande. Cadence sur PC ancien à mesurer.
+
+### Automatiser UI-05 · Centre et caméra
+Mesure avant le dernier ajustement des familles de blocs, 103 984 octets JS et 10 140 octets CSS gzip dans le module différé. JavaScript initial du jeu 447,9 ko gzip et 473,7 avec boot. La scène est déplacée avec son canevas. Pas de nouveau renderer ni de boucle de rendu. Coût par image non mesuré.
+
+### Automatiser UI-06 · Pièce et étage
+Sur le build de revue, le module Automatiser différé atteint 104 693 octets JS gzip et 10 185 octets CSS gzip. Le jeu initial atteint 448,1 ko JS gzip, 473,8 avec Neural Boot. La projection de pièce dépend du document et de la sélection. Aucun parcours des pièces à chaque image. Un masque identique évite de relancer setHidden et l’invalidation des ombres. Aucun chronométrage sur PC ancien.
+
+### Automatiser UI-07a · Recherche dans Logique
+Module différé 105 025 octets JS gzip (+332 depuis UI-06), CSS 10 272 octets (+87). Jeu initial 448,1 ko JS gzip, 473,8 avec Neural Boot. La table de noms est créée à la demande et partagée entre Logique et Mixte par révision. La saisie actualise les résultats et le compteur, sans recréer les commandes de sélection. Aucun travail ajouté à la boucle de rendu. Temps sur ancien PC à mesurer.
+
+### Automatiser UI-07b · Retour clavier
+JS différé 105 227 octets gzip (+202), CSS inchangé à 10 272 octets. Jeu initial 448,1 ko gzip hors boot et 473,8 avec boot. La ligne est recherchée lors du retour au clavier.
+
+### Automatiser UI-08a · Guide de création
+Module différé 105 984 octets JS gzip (+757) et 10 383 octets CSS (+111). Jeu initial 448,1 ko gzip hors boot, 473,8 avec Neural Boot. La liste des cibles et les groupes du plan sont calculés à l’ouverture du guide. Seuls les verbes de la cible choisie sont générés. Aucune dépendance ni boucle de rendu ajoutée.
+
+### Automatiser UI-08b · Déclencheur depuis la cible
+JS différé 106 116 octets gzip (+132), CSS 10 383 octets gzip (stable). Jeu initial 448,1 ko gzip hors boot et 473,8 avec Neural Boot. À l’ouverture du guide inverse, filtrage des objets du niveau par événements disponibles. Aucun calcul par image ajouté. Durée sur ancien PC à mesurer.
+
+### Automatiser UI-08c · Recherche dans le guide
+Module différé 106 571 octets JS gzip (+455) et 10 400 octets CSS gzip (+17) par rapport à 7cfe05c6. Jeu initial 448,1 ko gzip hors boot et 473,8 avec Neural Boot. Index des mots construit à l’ouverture pour les listes de sept objets ou plus. La saisie parcourt les options existantes et leurs groupes, sans reconstruire le plan ni ajouter de rendu par image. Latence de saisie sur ancien PC à mesurer.
+
+### Automatiser UI-08d · Écrans bas
+Module différé 106 576 octets JS gzip (+5) et 10 462 octets CSS gzip (+62) par rapport à db884baa. Jeu initial 448,1 ko gzip hors boot et 473,8 avec Neural Boot. Un appel de défilement à l’ouverture du formulaire, aucune boucle ou écoute de redimensionnement supplémentaire. Le gain de 53 px sur le scénario Complexe concerne la mise en page, sans mesure de FPS.
+
+### Automatiser UI-08e · Inspecteur repliable
+Module différé 106 662 octets JS gzip (+86) et 10 494 octets CSS gzip (+32) par rapport à f7140ad1. Jeu initial 448,1 ko gzip hors boot et 473,8 avec Neural Boot. Un bouton et un gestionnaire de clic, sans boucle supplémentaire. Le gain mesuré concerne la hauteur disponible. Aucun gain GPU ou de fréquence de rendu revendiqué.

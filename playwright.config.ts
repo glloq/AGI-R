@@ -10,7 +10,8 @@ export default defineConfig({
   // the report still lists such tests as « flaky ». Locally a test must pass on its first run.
   retries: process.env.CI ? 2 : 0,
   // In CI, a JSON report next to the dots: its durations rebalance the runners (tools/e2e-durations.mjs).
-  reporter: process.env.CI ? [['dot'], ['json']] : 'list',
+  // GitHub annotations identify the failing test even when the artifact store is unavailable.
+  reporter: process.env.CI ? (process.env.GITHUB_ACTIONS ? [['dot'], ['json'], ['github']] : [['dot'], ['json']]) : 'list',
   // Same reason: real-time scenarios take several times longer there than on a workstation. And the
   // runners are not alike: on one CI run, the same tests took from 0.65 to 1.33 times their usual
   // time depending on the machine (docs/68). At 60 s, the scenarios of about 55 s (maintenance
