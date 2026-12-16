@@ -472,7 +472,13 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const name = picked ? (how === 'do' ? `Commander ${picked.label}` : `Quand ${picked.label}`) : 'Nouvelle réaction';
     const id = freshId(name, roomIds(room));
     const reaction: Reaction = { id, label: name.slice(0, 80), when: [when], do: [first], rerun: 'ignore' };
-    if (save({ ...room, reactions: [...reactions(), reaction] }, `Réaction « ${reaction.label} » créée : réglez « Quand » et « Faire » dans la fiche.`)) choose({ kind: 'reaction', id });
+    insertReaction(reaction);
+  }
+  function insertReaction(reaction: Reaction) {
+    if (!room || !editing() || reactions().length >= REACTION_LIMITS.reactions) return false;
+    if (!save({ ...room, reactions: [...reactions(), reaction] }, `Réaction « ${reaction.label} » créée : réglez « Quand » et « Faire » dans la fiche.`)) return false;
+    choose({ kind: 'reaction', id: reaction.id });
+    return true;
   }
   function newMemory() {
     if (!room || !editing()) return;
@@ -1765,6 +1771,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     /** Opens the card of a memory (from « Logique du niveau »). */
     openMemory(id: string) { if (memories().some(item => item.id === id)) choose({ kind: 'memory', id }); },
     /** Starts a new reaction from the object selected: started by it, or commanding it. */
+    insertReaction,
     create: (mode?: 'when' | 'do') => newReaction(mode),
   };
 }

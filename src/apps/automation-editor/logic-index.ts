@@ -1,3 +1,5 @@
+import { reactionGuide } from './reaction-guide';
+import type { Reaction } from '../../content/reactions';
 import { objectNames } from './presentation-index';
 import { reactionShortcuts } from '../../content/reaction-words';
 import { objectPorts } from './object-ports';
@@ -15,6 +17,7 @@ export interface LogicIndexHost {
   open(target: LogicOpen, keyboard?: boolean): void;
   /** A new reaction from the object selected: started by it, or commanding it. */
   create(mode: 'when' | 'do'): void;
+  guided(room: Room, source: string, reaction: Reaction): void;
 }
 
 export const systemIcons: Readonly<Record<LogicSystem, IconName>> = {
@@ -113,7 +116,12 @@ export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal:
       summary.append(el('p', { class: 'logic-help', text: 'Rien ne programme encore cet objet.' }));
     }
     if (room && entity) {
+      const revision = room;
       const { starts, commands } = reactionShortcuts(room, entity);
+      if (starts) {
+        const guide = reactionGuide(revision, entity, reaction => host.guided(revision, entity.id, reaction));
+        if (guide) summary.append(guide);
+      }
       if (starts || commands) summary.append(el('div', { class: 'logic-new' },
         starts ? button('+ Quand il ' + starts.label + '…', { 'data-logic-new': 'when' }, () => host.create('when')) : undefined,
         commands ? button('+ Le commander…', { 'data-logic-new': 'do' }, () => host.create('do')) : undefined));

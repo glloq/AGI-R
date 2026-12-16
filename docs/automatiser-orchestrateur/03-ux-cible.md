@@ -188,3 +188,6 @@ Les termes peuvent désigner les noms d’objets dans les deux vues. Flèches ha
 
 ### UI-07b · Retour au résultat
 Entrée sur une réaction des résultats rejoint Nom sans commencer une saisie. Depuis les boutons de navigation de la fiche, Échap rend d’abord la main au sélecteur ou à la pipette actifs. Sinon, il retrouve le résultat par son identifiant ou rejoint la recherche si le résultat n’est plus visible. La requête est conservée.
+
+### UI-08a · Lire avant de créer
+La cible est initialement vide. L’auteur choisit une entrée libre au moyen du verbe proposé par le jeu. La phrase décrit le réglage initial, y compris les valeurs par défaut. Les paramètres détaillés se règlent ensuite dans la fiche. Échap ou Annuler abandonne les choix. Une réaction est validée et enregistrée en une seule opération. Les raccourcis directs restent disponibles.

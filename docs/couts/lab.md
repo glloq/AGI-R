@@ -86,3 +86,6 @@ Module différé 105 025 octets JS gzip (+332 depuis UI-06), CSS 10 272 octets (
 
 ### Automatiser UI-07b · Retour clavier
 JS différé 105 227 octets gzip (+202), CSS inchangé à 10 272 octets. Jeu initial 448,1 ko gzip hors boot et 473,8 avec boot. La ligne est recherchée lors du retour au clavier.
+
+### Automatiser UI-08a · Guide de création
+Module différé 105 984 octets JS gzip (+757) et 10 383 octets CSS (+111). Jeu initial 448,1 ko gzip hors boot, 473,8 avec Neural Boot. La liste des cibles et les groupes du plan sont calculés à l’ouverture du guide. Seuls les verbes de la cible choisie sont générés. Aucune dépendance ni boucle de rendu ajoutée.

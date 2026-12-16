@@ -149,3 +149,6 @@ Reprise de 0c1e6b24. La saisie reconstruisait le résumé et les commandes de c�
 
 ### 16 décembre 2026 · UI-07b
 Suite de 1c677196. La fiche et les lignes peuvent être reconstruites après un commit. Le retour depuis la navigation retrouve la ligne de réaction dans les sections ouvertes sans conserver de référence DOM périmée. La sélection et la requête restent indépendantes.
+
+### 16 décembre 2026 · UI-08a
+Suite de 77a2498a. Les raccourcis rapides proposent une première action par défaut. Un parcours facultatif permet maintenant de choisir la cible avant tout enregistrement. Il utilise reactionShortcuts, objectTriggers, reactionObjects, commandableInputs, objectActions, planRoomGroups et reactionSentence. La fiche applique la même insertion que la création rapide, avec roomSchema puis editor.commit. La vérification de la révision et de la sélection précède l’écriture.

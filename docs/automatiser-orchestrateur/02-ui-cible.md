@@ -177,3 +177,6 @@ Le titre porte le compteur des lignes trouvées sur le total du niveau. La reche
 
 ### UI-07b · Passage du volet à la fiche
 Le bouton Nom sert de point d’entrée au clavier. Son infobulle et la description accessible de la navigation indiquent le retour par Échap. Une activation depuis Logique déplie aussi le panneau central si nécessaire.
+
+### UI-08a · Créer pas à pas
+Le résumé Logique d’un déclencheur compatible propose un guide replié. Trois listes natives présentent événement, objet du niveau et action. Les objets sont classés par pièce lorsqu’un plan existe, avec leur identifiant pour distinguer les homonymes. La phrase et les commandes de confirmation restent dans le volet gauche. La fiche centrale prend le relais après création.

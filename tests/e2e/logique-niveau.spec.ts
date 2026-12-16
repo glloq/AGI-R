@@ -307,3 +307,76 @@ test('recherche au clavier, sections repliées et extension au niveau sans perdr
   await expect(search).toBeFocused();
   await expect(search).toHaveValue('alarme principale');
 });
+
+test('création guidée · prévisualiser, annuler puis créer et défaire en une étape', async ({ page }, info) => {
+  await openAutomatiser(page, 'reactions');
+  await selectEntity(page, 'free-switch');
+  const guide = page.locator('.logic-guide');
+  const start = guide.locator('summary');
+  const target = guide.getByLabel('Objet à commander');
+  const create = guide.getByRole('button', { name: 'Créer la réaction' });
+  const list = page.locator('[data-rx-list] [data-rx-reaction]');
+  await expect(list).toHaveCount(6);
+  await start.press('Enter');
+  await expect(create).toBeDisabled();
+  await target.selectOption('free-door');
+  await guide.getByLabel('Action sur la cible').selectOption('toggle:in');
+  const text = 'Quand on actionne « Interrupteur libre » : Basculer « Porte libre ».';
+  await expect(guide.getByRole('status')).toHaveText(text);
+  await expect(list).toHaveCount(6);
+  await page.screenshot({ path: info.outputPath('guide.jpg') });
+  await guide.getByRole('button', { name: 'Annuler' }).click();
+  await expect(start).toBeFocused();
+  await expect(list).toHaveCount(6);
+  await start.press('Enter');
+  await expect(target).toHaveValue('');
+  await target.selectOption('free-door');
+  await guide.getByLabel('Action sur la cible').selectOption('toggle:in');
+  await create.press('Enter');
+  await expect(page.locator('[data-rx-card] [data-rx-sentence]')).toHaveText(text);
+  await expect(list).toHaveCount(7);
+  await expect(page.locator('[data-rx-jump="label"]')).toBeFocused();
+  await page.locator('[data-edit-undo]').click();
+  await expect(list).toHaveCount(6);
+});
+
+test('création guidée · Complexe conserve les cibles hors de la pièce et exclut les entrées câblées', async ({ page }) => {
+  await page.goto('./?page=studio&scene=complexe&edit=1&atelier=automatiser');
+  await expect(page.locator('[data-logic-search]')).toBeVisible();
+  await selectEntity(page, 'zia-interrupteur-piege');
+  const guide = page.locator('.logic-guide');
+  await guide.locator('summary').click();
+  const options = guide.getByLabel('Objet à commander').locator('option');
+  await expect(options.first()).toHaveCount(1);
+  await expect(guide.locator('optgroup[label="Accueil"] option[value="accueil-jingle"]')).toHaveCount(1);
+  await expect(guide.locator('option[value^="plan-door-"]')).toHaveCount(0);
+  const scope = page.locator('.auto-preview .auto-scope');
+  await expect(scope).toContainText('Étage de ZIA');
+  const list = page.locator('[data-rx-list] [data-rx-reaction]');
+  await page.locator('[data-auto-view="reactions"]').click();
+  const before = await list.count();
+  await guide.getByLabel('Objet à commander').selectOption('accueil-jingle');
+  await guide.getByLabel('Action sur la cible').selectOption('pulse:in');
+  const preview = await guide.getByRole('status').innerText();
+  expect(preview).toContain('Jingle d’accueil');
+  await guide.getByRole('button', { name: 'Créer la réaction' }).click();
+  await expect(list).toHaveCount(before + 1);
+  await expect(page.locator('[data-rx-card] [data-rx-sentence]')).toHaveText(preview);
+  await expect(scope).toContainText('Étage de ZIA');
+  await page.locator('[data-edit-undo]').click();
+  await expect(list).toHaveCount(before);
+});
+
+test('guide sans cible libre · le fil de la lampe reste intact', async ({ page }) => {
+  await openAutomatiser(page, 'lampe');
+  await selectEntity(page, 'lamp-switch');
+  const guide = page.locator('.logic-guide');
+  const start = guide.locator('summary');
+  await start.press('Enter');
+  await expect(guide).toContainText('Aucun objet avec une entrée libre');
+  await expect(guide.getByRole('button', { name: 'Créer la réaction' })).toHaveCount(0);
+  await start.press('Escape');
+  await expect(start).toBeFocused();
+  await expect(guide).not.toHaveAttribute('open', '');
+  await expect(page.locator('[data-auto-graph]')).toHaveAttribute('data-edges', '1');
+});

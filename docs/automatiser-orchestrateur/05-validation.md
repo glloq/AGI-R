@@ -237,3 +237,6 @@ Node 24.22.3, TypeScript, lint, build et budget réussis. Vitest complet avec 39
 
 ### UI-07b · Retour clavier
 Trois parcours Chromium réussis en 49,3 s sur le build Vite de reprise. Recherche, ouverture du panneau replié, aller-retour sur une réaction, renommage, annulation faisant disparaître le résultat et retour au champ. Les deux autres scénarios couvrent la fiche à 1024 et 1366 px, la hauteur du panneau avec plan et l’annulation du glisser. Contrôles TypeScript et ESLint ciblé réussis pendant la tranche. Aucune qualification avec lecteur d’écran.
+
+### UI-08a · Guide de création
+[Aperçu avant enregistrement](preuves/guide-creation.jpg). Node 24.22.3, TypeScript, ESLint ciblé, Vite et budget réussis. 29 tests Vitest réussis dans level-logic, reaction-words, reactions, automation-preview et logic-sheets. Sept parcours Chromium sur le build de revue, sans relance. La recherche, le filtre du volet et les créations directes depuis Mixte et Réactions sont conservés. Le guide vérifie l’absence d’écriture avant confirmation, Annuler, la phrase créée, l’annulation en une étape et le cas sans entrée libre dans Lampe. Dans Complexe, création et annulation de l’impulsion depuis l’interrupteur de la dalle vers le jingle d’accueil, portes câblées exclues et étage affiché inchangé. Le scénario vérifie la configuration, sans mesure de restitution sonore.

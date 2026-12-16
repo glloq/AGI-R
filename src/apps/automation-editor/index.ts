@@ -880,6 +880,18 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     index, room, wire,
     selected: () => editor.selection?.id,
     create: createReaction,
+    guided(revision, source, reaction) {
+      if (!editor.editing || editor.document !== revision || editor.selection?.id !== source) {
+        report('Le niveau ou la sélection a changé. Reprenez la création depuis Logique.');
+        return;
+      }
+      showView('reactions');
+      reactionsPanel.fill(revision);
+      if (reactionsPanel.insertReaction(reaction)) {
+        reactionsPanel.showList(false);
+        q('[data-rx-jump="label"]').focus();
+      }
+    },
     open(target: LogicOpen, keyboard) {
       if (target.at === 'reaction') {
         showView('reactions');

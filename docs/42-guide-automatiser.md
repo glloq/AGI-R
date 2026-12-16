@@ -762,3 +762,11 @@ Dans le volet gauche, saisissez un nom d’objet ou un mot de la règle. Les sec
 Les flèches haut et bas parcourent les résultats. Entrée ouvre la ligne choisie, ou la première depuis le champ. Depuis une ligne, Échap revient au champ. Dans le champ, Échap efface le texte et rétablit les sections repliées.
 
 Depuis un résultat de réaction dans **Logique**, Entrée ouvre la fiche et place le focus sur **Nom**. Entrée à nouveau permet de modifier le titre. Depuis les boutons de navigation de la fiche, Échap retrouve la ligne dans Logique si le volet est ouvert. Si le résultat a disparu après une modification, le curseur revient dans la recherche.
+
+### Créer pas à pas depuis un interrupteur ou un capteur
+
+1. Dans **Arborescence**, sélectionnez l’objet qui doit déclencher la réaction, puis ouvrez **Logique**. Cochez **Seulement** pour retrouver son résumé si nécessaire.
+2. Ouvrez **Créer pas à pas**. Choisissez l’événement dans **Quand**, puis la **Cible** et l’action dans **Faire**. Les cibles sont regroupées par pièce quand le plan le permet. Une entrée déjà commandée par un fil reste indisponible.
+3. Relisez la phrase. **Annuler** ou Échap ferme le guide sans écrire la réaction. **Créer la réaction** ouvre sa fiche pour ajouter des conditions, des délais et des actions supplémentaires. Une annulation suffit pour retirer la création tant que la fiche n’a pas été modifiée.
+
+Dans **Complexe**, essayez l’Interrupteur de la dalle de l’étage de ZIA puis le Jingle d’accueil, avec l’action Donner une impulsion. La vue 3D peut rester centrée sur l’étage.
