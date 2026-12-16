@@ -48,7 +48,9 @@ export class SurfaceLibrary {
       ...(emission ? { emissive: 0xffffff, emissiveMap: texture, emissiveIntensity: emission } : {}),
     });
     const level = previewSurfaceGrain(grain, this.preview.grain);
-    const grainPattern = level && level !== 'off' && !emission ? grainForSurface(id) : undefined;
+    // Grain changes the lit surface, never the emissive map. Protect imported images by
+    // accepting only the known procedural recipes, not by dropping the author's grain on glow.
+    const grainPattern = level && level !== 'off' ? grainForSurface(id) : undefined;
     if (grainPattern && level) this.grains.apply(material, { ...defaultGrain(grainPattern), level });
     const depth = previewSurfaceDepth(relief, this.preview.grain && !emission, this.reliefPilot);
     if (depth && pilotReliefApplies(this.reliefPilot, id, depth, emission)) {
