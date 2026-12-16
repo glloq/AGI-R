@@ -1,4 +1,5 @@
 import * as z from 'zod/mini';
+import { grainSchema } from './material-grain';
 import { MODEL_ID, MODEL_LIMITS, modelRoles, positionsSchema } from './model-manifest';
 import { POSTER_ID, TEXTURE_ID } from './surface-materials';
 import { bounds as meshBounds, type EditableMesh, type Vec3 } from '../geometry/mesh';
@@ -105,6 +106,7 @@ export const assetMaterialSchema = z.strictObject({
   /** Emissive colour (screens, indicators); the intensity is the engine's (indicator states). */
   emissive: z.optional(rgb),
   doubleSided: z.optional(z.literal(true)),
+  grain: z.optional(grainSchema),
   /**
    * Panneau (version 7, docs/59 § 10): an image of the Lab's texture store or a poster of the
    * game (`img-poster-…`), or a short text, drawn

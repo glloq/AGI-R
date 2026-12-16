@@ -104,3 +104,51 @@ describe('kit AGI-R comme source éditable', () => {
     expect(diagnose(mesh).degenerate).toEqual([]);
   });
 });
+
+test('grain : GLB sans image, même géométrie, deux copies et une zone indépendante', async () => {
+  const { Mesh, MeshStandardMaterial } = await import('three');
+  const { defaultGrain } = await import('../src/content/material-grain');
+  const { GrainTextures } = await import('../src/rendering/material-grain');
+  const { ImportedModels } = await import('../src/rendering/imported-model');
+  const { ResourceLease } = await import('../src/rendering/lease');
+  const { readGlbJson } = await import('../src/content/glb-json');
+  const plain = cabinet();
+  const grain = defaultGrain('painted');
+  const asset = { ...plain, materials: plain.materials.map((material, i) => i ? material : { ...material, grain }) };
+  const compiled = await compileAssetGlb(asset);
+  const control = await compileAssetGlb(plain);
+  expect(compiled.drawCalls).toBe(control.drawCalls);
+  expect(compiled.triangles).toBe(control.triangles);
+  expect(readGlbJson(compiled.bytes).images).toBeUndefined();
+  expect(embeddedAsset(compiled.bytes)?.materials[0]?.grain).toEqual(grain);
+  expect(compiled.manifest.grainZones).toEqual({ 0: plain.materials[0]!.label });
+
+  const model = await analyseModel(buffer(compiled.bytes), 'armoire.glb');
+  const manifest = modelManifestSchema.parse(model.manifest);
+  const library = new ImportedModels();
+  const textures = new GrainTextures();
+  const lease = new ResourceLease();
+  const key = 'mdl-0123456789abcdef';
+  library.add(key, model, manifest);
+  try {
+    const entity = { id: 'armoire', label: 'Armoire', importedModel: key, position: [0, 0, 0], size: manifest.size, solid: true, color: '#ffffff' } as const;
+    const materials = (patch: Partial<import('../src/content/room').Entity> = {}) => {
+      const result: import('three').MeshStandardMaterial[] = [];
+      const copy = lease.adopt(library.instantiate({ ...entity, position: [0, 0, 0], ...patch })!.object);
+      textures.applyModel(copy);
+      copy.traverse(node => {
+        if (node instanceof Mesh && node.material instanceof MeshStandardMaterial) result.push(node.material);
+      });
+      return result;
+    };
+    const defaults = materials();
+    const edited = materials({ modelGrain: 'off', modelGrainZones: { 0: 'strong' } });
+    const off = materials({ modelGrainZones: { 0: 'off' } });
+    expect(defaults.filter(mat => mat.userData.agiGrainPatch)).toHaveLength(1);
+    expect(edited.filter(mat => mat.userData.agiGrainPatch)).toHaveLength(1);
+    expect(off.filter(mat => mat.userData.agiGrainPatch)).toHaveLength(0);
+    expect(edited[0]).not.toBe(defaults[0]);
+    expect(materials()[0]).toBe(defaults[0]);
+    expect(edited[1]).toBe(defaults[1]); // voyant untouched
+  } finally { lease.dispose(); library.dispose(); textures.dispose(); }
+});

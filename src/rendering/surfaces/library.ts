@@ -1,3 +1,5 @@
+import { defaultGrain, grainForSurface } from '../../content/material-grain';
+import { GrainTextures } from '../material-grain';
 import { MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, Texture } from 'three';
 import { finishDefaults, surfaceMaterials, type ProceduralMaterialId } from '../../content/surface-materials';
 import { paintMissing, paintSurface } from './procedural';
@@ -18,6 +20,7 @@ export type TextureSource = (id: string) => Promise<CanvasImageSource | undefine
  * the material keeps a map throughout, so the swap never recompiles a shader.
  */
 export class SurfaceLibrary {
+  readonly grains = new GrainTextures();
   private readonly materials = new Map<string, MeshStandardMaterial>();
   private readonly textures = new Set<Texture>();
   private readonly pictures = new Map<string, Texture>();
@@ -33,7 +36,7 @@ export class SurfaceLibrary {
   material(key: string) {
     let material = this.materials.get(key);
     if (material) return material;
-    const { material: id, roughness: rough, emission, metalness: metal, relief } = parseMaterialKey(key);
+    const { material: id, roughness: rough, emission, metalness: metal, relief, grain } = parseMaterialKey(key);
     const defaults = finishDefaults(id);
     const texture = this.texture(id);
     material = new MeshStandardMaterial({
@@ -42,7 +45,9 @@ export class SurfaceLibrary {
       metalness: metal ?? defaults.metalness,
       ...(emission ? { emissive: 0xffffff, emissiveMap: texture, emissiveIntensity: emission } : {}),
     });
-    if (relief) {
+    const grainPattern = grain && grain !== 'off' && !emission ? grainForSurface(id) : undefined;
+    if (grainPattern && grain) this.grains.apply(material, { ...defaultGrain(grainPattern), level: grain });
+    if (relief && !grainPattern) {
       this.reliefs.set(material, relief);
       this.shapeRelief(material, relief);
     }
@@ -121,6 +126,7 @@ export class SurfaceLibrary {
   dispose() {
     this.disposed = true;
     this.reliefs.clear();
+    this.grains.dispose();
     for (const material of this.materials.values()) material.dispose();
     for (const texture of this.textures) texture.dispose();
     this.materials.clear();

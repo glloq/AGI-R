@@ -1,3 +1,4 @@
+import { grainLevelSchema, type GrainLevel } from '../../content/material-grain';
 import type { Entity } from '../../content/room';
 import { surfaceMaterials, type Face } from '../../content/surface-materials';
 
@@ -41,18 +42,20 @@ export function largestFace(entity: Pick<Entity, 'size'>): Face {
  * Material variant key: the surface id plus roughness and emission when set. Faces sharing a key
  * share one material (and batch together); every variant shares the texture of its id.
  */
-export function materialKey({ material, roughness, emission, metalness, relief }: { material: string; roughness?: number; emission?: number; metalness?: number; relief?: number }) {
-  if (roughness === undefined && !emission && metalness === undefined && !relief) return material;
+export function materialKey({ material, roughness, emission, metalness, relief, grain }: { material: string; roughness?: number; emission?: number; metalness?: number; relief?: number; grain?: GrainLevel }) {
+  if (roughness === undefined && !emission && metalness === undefined && !relief && !grain) return material;
   const key = `${material}|${roughness ?? ''}|${emission ?? ''}`;
+  if (grain && grain !== 'off') return `${key}|${metalness ?? ''}|${relief ?? ''}|${grain}`;
+  if (grain === 'off' && key === `${material}||` && metalness === undefined && !relief) return material;
   // Relief (MS-5) last: the keys written before it stay the same.
   if (relief) return `${key}|${metalness ?? ''}|${relief}`;
   return metalness === undefined ? key : `${key}|${metalness}`;
 }
 
 export function parseMaterialKey(key: string) {
-  const [material, roughness, emission, metalness, relief] = key.split('|');
+  const [material, roughness, emission, metalness, relief, grain] = key.split('|');
   const read = (value: string | undefined) => (value ? Number(value) : undefined);
-  return { material: material!, roughness: read(roughness), emission: read(emission), metalness: read(metalness), relief: read(relief) };
+  return { material: material!, roughness: read(roughness), emission: read(emission), metalness: read(metalness), relief: read(relief), grain: grain ? grainLevelSchema.safeParse(grain).data : undefined };
 }
 
 export function defaultTile(material: string) {
@@ -74,6 +77,7 @@ export function faceSurface(entity: Pick<Entity, 'surface'>, face: Face) {
     emission: override?.emission ?? surface.emission,
     metalness: override?.metalness ?? surface.metalness,
     relief: override?.relief ?? surface.relief,
+    grain: override?.grain ?? surface.grain,
     uv: override?.uv ?? surface.uv,
   };
 }

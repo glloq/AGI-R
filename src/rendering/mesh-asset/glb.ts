@@ -65,18 +65,26 @@ function rootWith(asset: MeshAsset, manifest: ModelManifest) {
  * pieces merged in its frame — the room's rig turns or slides that node about its origin.
  */
 export async function compileAssetGlb(asset: MeshAsset, resolve?: AssetResolver, maps?: PictureMaps) {
-  const manifest = assetManifest(asset, resolve);
+  const sourceManifest = assetManifest(asset, resolve);
+  const zoneIds = new Map<AssetMaterial, string>();
+  const zoneOf = (material: AssetMaterial) => {
+    let id = zoneIds.get(material);
+    if (id === undefined && zoneIds.size < MODEL_LIMITS.meshes) zoneIds.set(material, id = String(zoneIds.size));
+    return id;
+  };
   const layout = partLayout(asset);
   const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
   const pieces = [
-    { id: undefined as string | undefined, merged: mergedAssetObject(asset, resolve, layout.parts.length ? { nodes: new Set(layout.meshesOf.get(undefined) ?? []), base: identity } : undefined, maps) },
-    ...layout.parts.map(bucket => ({ id: bucket.part.id, merged: mergedAssetObject(asset, resolve, { nodes: new Set(layout.meshesOf.get(bucket.part.id) ?? []), base: invert(bucket.world) }, maps) })),
+    { id: undefined as string | undefined, merged: mergedAssetObject(asset, resolve, layout.parts.length ? { nodes: new Set(layout.meshesOf.get(undefined) ?? []), base: identity } : undefined, maps, undefined, zoneOf) },
+    ...layout.parts.map(bucket => ({ id: bucket.part.id, merged: mergedAssetObject(asset, resolve, { nodes: new Set(layout.meshesOf.get(bucket.part.id) ?? []), base: invert(bucket.world) }, maps, undefined, zoneOf) })),
   ];
   try {
     const missing = [...new Set(pieces.flatMap(piece => piece.merged.missing))];
     if (missing.length) throw new Error(`Assets référencés introuvables : ${missing.join(', ')}.`);
     const triangles = pieces.reduce((total, piece) => total + piece.merged.triangles, 0);
     if (!triangles) throw new Error('L’asset ne contient aucune face visible.');
+    const grainZones = Object.fromEntries([...zoneIds].map(([material, id]) => [id, material.label]));
+    const manifest = zoneIds.size ? { ...sourceManifest, grainZones } : sourceManifest;
     const root = rootWith(asset, manifest);
     if (pieces[0]!.merged.triangles) root.add(pieces[0]!.merged.object);
     const groups = new Map<string, Group>();

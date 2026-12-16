@@ -733,7 +733,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     if (!changed.length) return '';
     // From now on these objects share the new model: « tous » follows it.
     source.drawn = { model: published };
-    const entities = room.entities.map(entity => targets.has(entity.id) ? { ...entity, importedModel: published } : entity);
+    const entities = room.entities.map(entity => targets.has(entity.id) && entity.importedModel !== published ? { ...entity, importedModel: published, modelGrainZones: undefined } : entity);
     if (!editor.commit({ ...room, entities })) return `« ${source.label} » n’a pas pu prendre ce modèle. `;
     return changed.length === 1 ? `« ${changed[0]!.label} » est maintenant dessiné par ce modèle. ` : `${changed.length} objets (« ${source.label} » et ceux qui partageaient son modèle) sont maintenant dessinés par ce modèle. `;
   }
@@ -765,6 +765,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
       const holding = source.entity === entity.id ? tabs.holding(asset) : undefined;
       if (holding) {
         switchTab(holding);
+        setMode('paint');
         model.report(`« ${model.asset.label} » (déjà ouvert) : l’asset d’où vient le modèle de « ${name} ».`);
         return;
       }
@@ -797,6 +798,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     }
     const opened = (id: string | undefined, load: () => string) => openTab(id, () => {
       const said = load();
+      setMode('paint');
       sources.set(model.asset.id, { entity: entity.id, label: name, scope, drawn });
       return said;
     });

@@ -491,7 +491,7 @@ export function removeMaterial(asset: MeshAsset, index: number): MeshAsset {
  * duplicates leave. Returns the number of materials removed.
  */
 export function shareMaterials(asset: MeshAsset): { asset: MeshAsset; removed: number } {
-  const key = (material: AssetMaterial) => JSON.stringify([material.color, material.roughness, material.metalness, material.emissive ?? null, material.doubleSided ?? false]);
+  const key = (material: AssetMaterial) => JSON.stringify([material.color, material.roughness, material.metalness, material.emissive ?? null, material.doubleSided ?? false, material.picture ?? null, material.grain ?? null]);
   const first = new Map<string, number>();
   const map = asset.materials.map((material, i) => {
     const k = key(material);

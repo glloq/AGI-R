@@ -691,6 +691,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       if (modelHome === appearance) colorLabel.after(modelChoice);
       else openMeshes.after(modelChoice);
     }
+    // Quick settings for a published model live beside its shortcut to the full Meshs atelier.
+    const modelGrain = q<HTMLElement>('[data-model-grain-box]');
+    if (modelGrain.parentElement !== modelHome) {
+      if (modelHome === appearance) modelChoice.after(modelGrain);
+      else openMeshes.after(modelGrain);
+    }
     appearance.hidden = !profile || !construction || (!profile.color && !profile.material && !profile.marking);
     const kindText = current ? entityKind(current) : '';
     kind.textContent = kindText;

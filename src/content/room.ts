@@ -1,3 +1,4 @@
+import { grainLevelSchema, grainZoneSchema } from './material-grain';
 import { audioCost, MAX_AUDIO_SETTINGS_KIB } from './resources/audio-cost';
 import { ACTION_SOUNDS, CUES, MAX_SOUND_LAYERS, MAX_SOUND_REACH, MAX_SOUND_VARY, MIN_SOUND_REACH, type VariantId } from './sound-cues';
 import * as z from 'zod/mini';
@@ -757,6 +758,7 @@ const planFinish = z.strictObject({
   roughness: z.optional(num(0, 1)), metalness: z.optional(num(0, 1)), emission: z.optional(num(0, 2)),
   /** Relief drawn from the painted pattern itself (MS-5, 0 flat … 1 deep; Normal and Qualité only). */
   relief: z.optional(num(0, 1)),
+  grain: z.optional(grainLevelSchema),
 });
 
 /**
@@ -1344,12 +1346,14 @@ export const roomDocumentSchema = z.strictObject({
       roughness: z.optional(num(0, 1)), emission: z.optional(num(0, 2)), metalness: z.optional(num(0, 1)),
       /** Relief drawn from the pattern (MS-5, 0..1): an optional field, no new version (docs/80). */
       relief: z.optional(num(0, 1)),
+      grain: z.optional(grainLevelSchema),
       uv: z.optional(uvPlacement),
       faces: z.optional(z.partialRecord(z.enum(faces), z.strictObject({
         material: surfaceId, tint: z.optional(color), scale: z.optional(num(0.05, 20)),
         rotation: z.optional(z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)])),
         roughness: z.optional(num(0, 1)), emission: z.optional(num(0, 2)), metalness: z.optional(num(0, 1)),
         relief: z.optional(num(0, 1)),
+        grain: z.optional(grainLevelSchema),
         uv: z.optional(uvPlacement),
       }))),
     })),
@@ -1389,6 +1393,8 @@ export const roomDocumentSchema = z.strictObject({
      * importer. Visual only; when it is missing, the kit visual (`model`) is drawn.
      */
     importedModel: z.optional(z.string().check(z.regex(MODEL_ID))),
+    modelGrain: z.optional(grainLevelSchema),
+    modelGrainZones: z.optional(z.record(grainZoneSchema, grainLevelSchema)),
     /**
      * Parametric form (v76, lot FP-1, docs/61): a shape of the Studio's library (`geometry/primitives`)
      * and its parameters, built when the room is shown and fitted to the box. Visual only, like
