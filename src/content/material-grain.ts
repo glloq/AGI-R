@@ -1,4 +1,5 @@
 import * as z from 'zod/mini';
+import type { ProceduralMaterialId } from './surface-materials';
 
 /** Game data only: a shared 64² recipe, not an image or executable shader. */
 export const grainPatterns = ['concrete', 'board-concrete', 'resin', 'painted'] as const;
@@ -21,11 +22,23 @@ export const grainSchema = z.strictObject({
 export type MaterialGrain = z.infer<typeof grainSchema>;
 export const defaultGrain = (pattern: GrainPattern): MaterialGrain => ({ pattern, level: 'medium', tile: 0.65, relief: 0.6 });
 
+/** The base motif stays in place. Every built-in surface shares one of the four existing recipes. */
+const surfaceGrainPatterns: Record<ProceduralMaterialId, GrainPattern> = {
+  concrete: 'concrete', 'board-concrete': 'board-concrete', brick: 'concrete',
+  stone: 'concrete', terrazzo: 'concrete', plaster: 'concrete',
+  wood: 'board-concrete',
+  resin: 'resin', tiles: 'resin', marble: 'resin', checker: 'resin',
+  carpet: 'resin', wallpaper: 'resin', linoleum: 'resin', acoustic: 'resin',
+  'ceiling-tiles': 'resin', 'rubber-floor': 'resin',
+  painted: 'painted', 'brushed-metal': 'painted', 'tread-plate': 'painted',
+  grating: 'painted', panels: 'painted', hazard: 'painted', corrugated: 'painted',
+  rust: 'painted', perforated: 'painted',
+};
+
 export function grainForSurface(material: string): GrainPattern | undefined {
-  switch (material) {
-    case 'concrete': case 'board-concrete': case 'resin': return material;
-    case 'painted': return 'painted';
-  }
+  return Object.hasOwn(surfaceGrainPatterns, material)
+    ? surfaceGrainPatterns[material as ProceduralMaterialId]
+    : undefined; // Never modify an image used as a visual clue.
 }
 
 /** Stable within one published GLB; the next publication gets a new model id. */
