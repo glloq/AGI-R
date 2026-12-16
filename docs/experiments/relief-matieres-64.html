@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AGI-R : relief des matières 64²</title>
+<style>body{background:#151619;color:#eee;font:16px system-ui;margin:1.5rem auto;padding:0 12px;max-width:980px} canvas{width:100%;height:auto;border:1px solid #444;display:block;touch-action:none} label{display:inline-block;margin:0 1rem .7rem 0} p{color:#bec2cc} .caption{display:flex;justify-content:space-around;margin:.4rem 0;font-weight:bold}</style>
+<h1>Relief 64² sous la lampe</h1>
+<p>À gauche : motif et grain plats. À droite : mêmes couleurs, mais les joints et les pastilles réagissent à la lumière. Bougez le pointeur sur l’image pour déplacer la lampe à l’identique des deux côtés.</p>
+<label>Matière <select id="mat"><option value="tile">Carrelage</option><option value="metal">Tôle à pastilles</option></select></label>
+<label>Relief <input type="range" id="depth" min="0" max="2" step="0.05" value="0.9"></label>
+<label>Distance <input type="range" id="dist" min="0" max="2" step="0.05" value="0.7"></label>
+<div class="caption"><span>Motif + grain</span><span>Motif + grain + relief</span></div>
+<canvas id="view" width="960" height="440" aria-label="Comparatif du rendu de matière"></canvas>
+<p id="status" role="status">Une texture RGBA 64 × 64 par matière, mipmaps comprises ≈ 21,3 Kio de texels. Une lecture de texture par fragment. Ce banc ne mesure pas les FPS du jeu.</p>
+<script type="module">
+const N=64, wrap=x=>(x+N)%N, sat=x=>Math.max(0,Math.min(1,x)), smooth=x=>{x=sat(x);return x*x*(3-2*x)};
+function synth(kind){
+  const heights=new Float32Array(N*N), tones=new Float32Array(N*N), data=new Uint8Array(N*N*4);
+  let seed=kind==='tile'?3571:5813;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    const noise=(seed>>>24)/255-.5, u=(x+.5)/N,v=(y+.5)/N;
+    const edge=Math.min(u,1-u,v,1-v);
+    let bump;
+    if(kind==='tile') bump=smooth((edge-.029)/.080);
+    else {
+      const di=(a,b)=>Math.min(Math.abs(a-b),1-Math.abs(a-b));
+      const peak=(cx,cy)=>smooth(1-Math.hypot(di(u,cx)*1.5,di(v,cy))/.22);
+      bump=Math.max(peak(.25,.25),peak(.75,.75));
+    }
+    const i=y*N+x;
+    heights[i]=bump*(kind==='tile'?.78:1)+noise*.032;
+    tones[i]=(kind==='tile'?.44+bump*.20:.49+bump*.025)+noise*.058;
+  }
+  const h=(x,y)=>heights[wrap(y)*N+wrap(x)];
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    const i=y*N+x,j=i*4;
+    data[j]=Math.round(255*sat(tones[i])); // R : motif et micrograin
+    data[j+1]=Math.round(128+127*Math.max(-1,Math.min(1,(h(x+1,y)-h(x-1,y))*2.2))); // G/B : pentes signées
+    data[j+2]=Math.round(128+127*Math.max(-1,Math.min(1,(h(x,y+1)-h(x,y-1))*2.2)));
+    data[j+3]=255;
+  }
+  return data;
+}
+const FS=`#version 300 es
+precision highp float;
+uniform sampler2D tex; uniform vec2 lamp; uniform float depth, distanceFactor; uniform int metal;
+in vec2 uv; out vec4 pixel;
+void main(){
+  vec2 p=vec2(fract(uv.x*2.0),uv.y);
+  float z=1.0/(0.34+0.66*p.y);
+  vec2 xy=vec2((p.x-.5)*z*2.35,(1.0-p.y)*z*1.85);
+  vec2 st=xy*(1.15+distanceFactor*1.7);
+  vec3 t=textureGrad(tex,st,dFdx(st),dFdy(st)).rgb;
+  vec2 slope=(t.gb-vec2(128.0/255.0))*(255.0/127.0);
+  float activeSide=step(0.5,uv.x);
+  vec3 n=normalize(vec3(-slope*depth*activeSide,1));
+  vec3 l=vec3(lamp-xy,.56);
+  float atten=1.0/(1.0+dot(l,l)*.31);
+  vec3 base=metal==1?vec3(.62,.67,.71):vec3(.74,.61,.45);
+  float light=max(0.0,dot(n,normalize(l)))*atten;
+  pixel=vec4(base*t.r*(.68+light*1.56),1);
+}`;
+const VS=`#version 300 es
+out vec2 uv;
+void main(){ vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2)); uv=p; gl_Position=vec4(p*2.0-1.0,0,1); }`;
+const cv=document.querySelector('#view'), st=document.querySelector('#status'), pick=document.querySelector('#mat'), depth=document.querySelector('#depth'), dist=document.querySelector('#dist');
+const gl=cv.getContext('webgl2',{alpha:false,antialias:false}); 
+try{
+ if(!gl)throw Error('WebGL 2 est nécessaire pour afficher le comparatif.');
+ function shader(kind,src){const s=gl.createShader(kind);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
+ const p=gl.createProgram();gl.attachShader(p,shader(gl.VERTEX_SHADER,VS));gl.attachShader(p,shader(gl.FRAGMENT_SHADER,FS));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
+ gl.useProgram(p);gl.bindVertexArray(gl.createVertexArray());gl.viewport(0,0,cv.width,cv.height);
+ const uniforms=Object.fromEntries(['tex','lamp','depth','distanceFactor','metal'].map(n=>[n,gl.getUniformLocation(p,n)]));
+ const textures=new Map();
+ function paint(x=.35,y=.75){
+   const kind=pick.value;
+   if(!textures.has(kind)){
+     const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
+     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,N,N,0,gl.RGBA,gl.UNSIGNED_BYTE,synth(kind));
+     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+     gl.generateMipmap(gl.TEXTURE_2D);textures.set(kind,t);
+   }
+   gl.bindTexture(gl.TEXTURE_2D,textures.get(kind));gl.uniform1i(uniforms.tex,0);gl.uniform2f(uniforms.lamp,x,y);
+   gl.uniform1f(uniforms.depth,+depth.value);gl.uniform1f(uniforms.distanceFactor,+dist.value);gl.uniform1i(uniforms.metal,+(kind==='metal'));gl.drawArrays(gl.TRIANGLES,0,3);
+ }
+ let lamp=[.35,.75];cv.addEventListener('pointermove',ev=>{
+   const r=cv.getBoundingClientRect(), u=(ev.clientX-r.left)/r.width*2, v=1-(ev.clientY-r.top)/r.height;
+   const z=1/(.34+.66*v);lamp=[(u-Math.floor(u)-.5)*z*2.35,(1-v)*z*1.85];paint(...lamp);
+ });[pick,depth,dist].forEach(e=>e.addEventListener('input',()=>paint(...lamp)));
+ paint(...lamp);
+}catch(e){st.textContent=e.message;}
+</script></html>
