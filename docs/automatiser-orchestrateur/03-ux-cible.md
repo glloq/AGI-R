@@ -199,3 +199,6 @@ L’auteur garde sa cible dans l’inspecteur. Les objets ayant un événement s
 ### UI-08c · Homonymes et navigation entre pièces
 
 Le filtre local du guide accepte les mots du libellé, de la pièce du plan et de l’identifiant sans tenir compte de la casse, de l’ordre ou des accents. Entrée passe au sélecteur et choisit l’unique résultat éventuel. La confirmation reste séparée. Échap efface d’abord la recherche non vide, puis ferme le guide. Une sélection encore visible conserve ses paramètres. Si elle disparaît, le guide efface ce choix et désactive la création. La recherche de Logique et le cadrage de l’inspecteur restent indépendants.
+
+### UI-08d · Cadrage du guide
+À l’ouverture du formulaire, le volet défile du minimum nécessaire pour montrer le guide et réserver de la place à la pièce, à l’identifiant et à la phrase. Aucune reprise de focus ni recentrage forcé à chaque frappe. Le défilement natif reste disponible pour les textes longs ou une fenêtre plus petite.

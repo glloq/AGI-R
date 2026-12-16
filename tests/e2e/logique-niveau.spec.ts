@@ -455,3 +455,41 @@ test('guide inverse · un déclencheur à un autre étage reste disponible depui
   await expect(guide).not.toHaveAttribute('open', '');
   await expect(scope).toContainText('Accueil');
 });
+
+test('guide compact · choisir et annuler sans défilement manuel sur petit écran', async ({ page }, info) => {
+  await page.setViewportSize({ width: 1024, height: 600 });
+  await page.goto('./?page=studio&scene=complexe&edit=1&atelier=automatiser');
+  await expect(page.locator('[data-logic-search]')).toBeVisible();
+  await selectEntity(page, 'accueil-jingle');
+  const guide = page.locator('.logic-guide').filter({ hasText: 'Choisir un déclencheur' });
+  const title = guide.locator('summary');
+  await title.press('Enter');
+  const filter = guide.getByRole('searchbox');
+  await filter.fill('zia-interrupteur-piege');
+  await filter.press('Enter');
+  const trigger = guide.getByLabel('Objet déclencheur');
+  await expect(trigger).toBeFocused();
+  await trigger.press('Tab');
+  await expect(guide.getByLabel('Événement')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(guide.getByLabel('Action sur la cible')).toBeFocused();
+  await page.screenshot({ path: info.outputPath('compact.jpg') });
+  const cancel = guide.getByRole('button', { name: 'Annuler' });
+  await expect(guide).toBeInViewport({ ratio: 1 });
+  await expect(guide.getByRole('button', { name: 'Créer la réaction' })).toBeInViewport({ ratio: 1 });
+  await expect(cancel).toBeInViewport({ ratio: 1 });
+  await expect(title).toBeInViewport({ ratio: 1 });
+  await cancel.click();
+  await expect(title).toBeFocused();
+  await expect(guide).not.toHaveAttribute('open', '');
+
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await title.click();
+  await expect(filter).toHaveValue('');
+  await trigger.selectOption('zia-interrupteur-piege');
+  await guide.getByLabel('Action sur la cible').selectOption('pulse:in');
+  await expect(guide).toBeInViewport({ ratio: 1 });
+  await trigger.press('Escape');
+  await expect(title).toBeFocused();
+  await expect(guide).not.toHaveAttribute('open', '');
+});

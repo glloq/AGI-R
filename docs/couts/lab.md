@@ -95,3 +95,6 @@ JS différé 106 116 octets gzip (+132), CSS 10 383 octets gzip (stable). Jeu in
 
 ### Automatiser UI-08c · Recherche dans le guide
 Module différé 106 571 octets JS gzip (+455) et 10 400 octets CSS gzip (+17) par rapport à 7cfe05c6. Jeu initial 448,1 ko gzip hors boot et 473,8 avec Neural Boot. Index des mots construit à l’ouverture pour les listes de sept objets ou plus. La saisie parcourt les options existantes et leurs groupes, sans reconstruire le plan ni ajouter de rendu par image. Latence de saisie sur ancien PC à mesurer.
+
+### Automatiser UI-08d · Écrans bas
+Module différé 106 576 octets JS gzip (+5) et 10 462 octets CSS gzip (+62) par rapport à db884baa. Jeu initial 448,1 ko gzip hors boot et 473,8 avec Neural Boot. Un appel de défilement à l’ouverture du formulaire, aucune boucle ou écoute de redimensionnement supplémentaire. Le gain de 53 px sur le scénario Complexe concerne la mise en page, sans mesure de FPS.

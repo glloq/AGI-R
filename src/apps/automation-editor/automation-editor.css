@@ -726,9 +726,10 @@
 [data-logic-searching] > :is(.logic-tabs, .logic-summary, .logic-warnings) { display: none; }
 .logic-index .logic-title { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; }
 .logic-title [data-logic-total] { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.logic-index :is(.logic-line, input, summary, button):focus-visible { outline: 2px solid #9de8db; outline-offset: -2px; }
+.logic-index :is(.logic-line, input, select, summary, button):focus-visible { outline: 2px solid #9de8db; outline-offset: -2px; }
 
-.logic-guide { padding: 5px; background: #101c25; border: 1px solid #426358; border-radius: 6px; min-width: 0; }
+/* Reserve space for the identifier and sentence when an object is selected. */
+.logic-guide { scroll-margin-block: 6px 5rem; padding: 5px; background: #101c25; border: 1px solid #426358; border-radius: 6px; min-width: 0; }
 .logic-guide summary { cursor: pointer; color: #a4eede; padding: 4px; }
 .logic-guide input, .logic-guide select { width: 100%; min-width: 0; min-height: 28px; }
 .logic-guide small { color: #b6cdd6; overflow-wrap: anywhere; }
@@ -736,3 +737,9 @@
 .logic-guide p { font-size: .82rem; line-height: 1.4; overflow-wrap: anywhere; margin: 6px 0; }
 .logic-guide .logic-new button { padding: 5px 6px; min-height: 30px; font-size: .8rem; }
 .logic-guide .logic-new button:first-child:enabled { color: #d7ffe9; background: #20533e; border-color: #54b28e; }
+@media (max-height: 800px) {
+  .logic-guide label { gap: 2px; margin-top: 3px; }
+  .logic-guide select { height: 30px; padding-block: 2px; }
+  .logic-guide small:not([hidden]) { display: block; line-height: 1.2; margin-top: 2px; }
+  .logic-guide p { margin: 4px 0; line-height: 1.25; }
+}

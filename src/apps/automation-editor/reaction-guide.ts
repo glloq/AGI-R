@@ -106,6 +106,7 @@ export function reactionGuide(room: Room, selected: Entity, role: 'source' | 'ta
     if (reverse) panel.append(when);
     panel.append(el('label', {}, 'Faire', action), sentence, el('div', { class: 'logic-new' }, submit, cancel));
     update();
+    panel.scrollIntoView({ block: 'nearest' });
   };
   return panel;
 }

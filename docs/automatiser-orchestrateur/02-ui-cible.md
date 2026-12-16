@@ -188,3 +188,6 @@ Dans le volet Logique, une cible avec entrée libre affiche **Choisir un déclen
 ### UI-08c · Listes longues du guide
 
 Au-delà de six objets, un champ de recherche et un compteur annoncé accompagnent le sélecteur natif. Les groupes vides disparaissent pendant le filtrage. Sous la sélection, la pièce connue et l’identifiant complet sont lisibles sur plusieurs lignes et reliés au contrôle par aria-describedby. La liste courte garde ce détail sans champ de recherche.
+
+### UI-08d · Guide sur écran bas
+À 800 px de hauteur de fenêtre ou moins, le guide resserre les intervalles entre les champs et l’interligne du détail et de la phrase. Les sélecteurs occupent 30 px et les boutons de confirmation conservent au moins 30 px. Le contour de focus de Logique s’applique aussi aux listes déroulantes.

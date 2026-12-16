@@ -160,3 +160,6 @@ Le scénario Complexe a révélé que le haut-parleur est aussi interactif. La p
 
 ### 16 décembre 2026 · UI-08c
 Suite de 7cfe05c6. Le Jingle d’accueil propose 47 déclencheurs dans Complexe. Le guide partage désormais la normalisation et la recherche par mots du menu d’actions. Les options et leurs groupes sont réutilisés pendant la saisie. Seuil de sept objets choisi pour limiter la hauteur du volet sur les petites listes, à revoir avec l’auteur. La première capture montrait un identifiant tronqué dans le sélecteur. Ajout du détail complet associé au champ. Aucun changement de Room ou des règles joueur.
+
+### 16 décembre 2026 · UI-08d
+Suite de db884baa. Dans Complexe à 1024 × 600, après Tab jusqu’au verbe, le haut du guide remontait derrière le bandeau. Un premier alignement systématique en tête de volet masquait le nom de la cible. Le cadrage final utilise scrollIntoView avec nearest et une marge basse de 5 rem. Sur le cas mesuré, le nom reste visible en même temps que les deux commandes. Seuil de 800 px choisi pour garder les espacements usuels sur les grandes fenêtres.
