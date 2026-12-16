@@ -7,6 +7,7 @@ import { parseMaterialKey } from './geometry';
 import { patchTones } from '../bd-tones';
 import { patchFeet } from '../ink-feet';
 import { patchMapRelief, pilotReliefApplies } from './relief-pilot';
+import { previewSurfaceDepth, previewSurfaceGrain } from './surface-preview';
 
 /** Bump strength of a full relief (MS-5): the pattern's light and dark read as raised and sunk. */
 export const RELIEF_DEPTH = 3;
@@ -31,7 +32,7 @@ export class SurfaceLibrary {
   private readonly reliefs = new Map<MeshStandardMaterial, number>();
   private reliefOn = true;
 
-  constructor(private readonly source?: TextureSource, private readonly resolution = 256, private readonly onChange?: () => void, private readonly reliefPilot = false) {}
+  constructor(private readonly source?: TextureSource, private readonly resolution = 256, private readonly onChange?: () => void, private readonly reliefPilot = false, private readonly preview = { grain: false, smoothLight: false }) {}
 
   /** Material for a surface key (`id` or `id|roughness|emission`); textures are shared per id. */
   material(key: string) {
@@ -46,17 +47,19 @@ export class SurfaceLibrary {
       metalness: metal ?? defaults.metalness,
       ...(emission ? { emissive: 0xffffff, emissiveMap: texture, emissiveIntensity: emission } : {}),
     });
-    const grainPattern = grain && grain !== 'off' && !emission ? grainForSurface(id) : undefined;
-    if (grainPattern && grain) this.grains.apply(material, { ...defaultGrain(grainPattern), level: grain });
-    if (relief && pilotReliefApplies(this.reliefPilot, id, relief, emission)) {
-      patchMapRelief(material, relief * 0.075);
+    const level = previewSurfaceGrain(grain, this.preview.grain);
+    const grainPattern = level && level !== 'off' && !emission ? grainForSurface(id) : undefined;
+    if (grainPattern && level) this.grains.apply(material, { ...defaultGrain(grainPattern), level });
+    const depth = previewSurfaceDepth(relief, this.preview.grain && !emission, this.reliefPilot);
+    if (depth && pilotReliefApplies(this.reliefPilot, id, depth, emission)) {
+      patchMapRelief(material, depth * 0.075);
     } else if (relief && !grainPattern) {
       this.reliefs.set(material, relief);
       this.shapeRelief(material, relief);
     }
     material.name = `surface:${key}`;
     // Flat tones of the comic look on walls, floors and ceilings, like on the objects (ADR 0135).
-    patchTones(material);
+    if (!(this.preview.smoothLight && !emission && Object.hasOwn(surfaceMaterials, id))) patchTones(material);
     patchFeet(material);
     this.materials.set(key, material);
     return material;
