@@ -694,7 +694,15 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   librarySearch.oninput = () => showLibrary();
   libraryFilter.onchange = () => showLibrary();
   const libraryList = el('div', { className: 'sound-library-list' });
-  library.append(el('div', { className: 'sound-library-search' }, librarySearch, libraryFilter), libraryList);
+  const catalogueButton = glyphButton('Catalogue UCS-AGIR', 'sound', () => {
+    player.stop();
+    void import('./catalogue/panel').then(({ openCatalogue }) => {
+      if (on && !recipe.open) openCatalogue({ dialog: recipe, room: () => editor.document, commit: next => editor.commit(next),
+        enabled: () => soundEnabled(), gain: () => level.valueAsNumber / 100 });
+    }).catch(() => { status.textContent = 'Catalogue indisponible.'; });
+  });
+  catalogueButton.dataset.soundCatalogue = '';
+  library.append(catalogueButton, el('div', { className: 'sound-library-search' }, librarySearch, libraryFilter), libraryList);
 
   /** The library (A8 « Bibliothèque »): the engine's sounds and the level's, searched and sorted. */
   function showLibrary() {

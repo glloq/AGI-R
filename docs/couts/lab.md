@@ -101,3 +101,5 @@ Module différé 106 576 octets JS gzip (+5) et 10 462 octets CSS gzip (+62) par
 
 ### Automatiser UI-08e · Inspecteur repliable
 Module différé 106 662 octets JS gzip (+86) et 10 494 octets CSS gzip (+32) par rapport à f7140ad1. Jeu initial 448,1 ko gzip hors boot et 473,8 avec Neural Boot. Un bouton et un gestionnaire de clic, sans boucle supplémentaire. Le gain mesuré concerne la hauteur disponible. Aucun gain GPU ou de fréquence de rendu revendiqué.
+
+- **Atelier Sons · UCS-AGIR (2026-12-16)** : 375 recettes ZzFX seules (aucun fichier audio de catalogue), module paresseux au clic « Catalogue » : 55,82 ko JS brut / 16,94 ko gzip et 0,56 ko CSS gzip. 25 entrées DOM par page, index textuel mémorisé par recette, générateur et lecteur existants ; un son préparé à la demande, cache de préécoute plafonné à 2 Mio. PCM individuel max 168 460 octets mesuré. Player initial inchangé à 451,4 ko gzip hors Neural Boot. Voir [validation UCS-AGIR](../status/2026-12-16-ucs-agir.md).
