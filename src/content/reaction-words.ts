@@ -94,6 +94,15 @@ export function actionKey(step: Step): string {
   }
 }
 
+/** Quick creation must target the selected object, never a fallback elsewhere. */
+export function reactionShortcuts(room: ReactionRoom, item: Pick<Entity, 'id' | 'label' | 'mechanism'>) {
+  const available = item.mechanism && !isLogic(item.mechanism.type);
+  return {
+    starts: available && (isInteractive(item) || detects(item)) ? objectTriggers(item)[0] : undefined,
+    commands: available ? objectActions(room, item)[0] : undefined,
+  };
+}
+
 /** What can trigger a reaction from an object, with the words of its family (§ 9.3). */
 export function objectTriggers(entity: Pick<Entity, 'id' | 'mechanism'>): Choice<Trigger>[] {
   const choices: Choice<Trigger>[] = [];

@@ -1,3 +1,4 @@
+import { actionSearch } from './action-search';
 import { animationCues } from '../../content/animation/schema';
 import { ZIA_MOODS, ziaMoods } from '../../content/zia';
 import { heardChoices } from '../../content/zia-keywords';
@@ -12,7 +13,7 @@ import {
 } from '../../content/reactions';
 import {
   actionKey, detects, freshId, isInteractive, linkedInputs, memoryKindNames, memoryText, objectActions, objectRoles, objectTerms, objectTriggers, triggerChoice,
-  motionSummary, reactionObjects, reactionSentence, reactionSummary, reactionWarnings, roomIds, sentenceParts, stepFamily, stepText, toId, triggerFamily,
+  motionSummary, reactionObjects, reactionShortcuts, reactionSentence, reactionSummary, reactionWarnings, roomIds, sentenceParts, stepFamily, stepsText, stepText, toId, triggerFamily,
   type StepFamily, type TriggerFamily,
 } from '../../content/reaction-words';
 import { applyModel, reactionModels } from '../../content/reaction-models';
@@ -181,7 +182,17 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       <div class="rx-list" data-rx-motions role="list" aria-label="Mouvements enregistrés" hidden></div>
       <details class="rx-warnings" data-rx-warnings open hidden><summary></summary><div data-rx-warning-list></div></details>
     </aside>
-    <section class="rx-card" data-rx-card aria-label="Fiche"></section>
+    <div class="rx-work">
+      <nav class="rx-jumps" aria-label="Accès à la fiche" aria-description="Échap revient à la ligne dans Logique si le volet est ouvert." hidden>
+        <button type="button" data-rx-list-toggle aria-expanded="true"></button>
+        <button type="button" data-rx-jump="label" title="Modifier le nom · Échap pour revenir au volet Logique ouvert">Nom</button>
+        <button type="button" data-rx-jump="when">Quand</button>
+        <button type="button" data-rx-jump="if">Seulement si</button>
+        <button type="button" data-rx-jump="do">Faire</button>
+        <button type="button" data-rx-jump="options">Options</button>
+      </nav>
+      <section class="rx-card" data-rx-card aria-label="Fiche"></section>
+    </div>
     <aside class="rx-journal" data-rx-journal aria-label="Journal du test" hidden>
       <div class="rx-side-title"><span>Journal</span><button type="button" class="auto-drop" data-rx-clear aria-label="Vider le journal" title="Vider le journal">⌫</button></div>
       <ol data-rx-log></ol>
@@ -213,6 +224,30 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     },
   };
   const card = q('[data-rx-card]');
+  const jumps = q('.rx-jumps');
+  const side = q('.rx-side');
+  const listToggle = q<HTMLButtonElement>('[data-rx-list-toggle]');
+  function showList(visible = true) {
+    if (listToggle.textContent && side.hidden === !visible) return;
+    side.hidden = !visible;
+    if (visible) side.scrollTop = 0;
+    listToggle.textContent = visible ? 'Masquer la liste' : 'Afficher la liste';
+    listToggle.setAttribute('aria-expanded', String(visible));
+    listToggle.title = visible ? 'Masquer la liste pour agrandir la fiche' : 'Afficher la liste';
+  }
+  listToggle.onclick = () => showList(!!side.hidden);
+  for (const jump of jumps.querySelectorAll<HTMLButtonElement>('[data-rx-jump]')) {
+    jump.onclick = () => {
+      const key = jump.dataset.rxJump;
+      const section = card.querySelector<HTMLElement>(key === 'label' ? '.rx-title' : `[data-block="${key}"]`);
+      if (!section) return;
+      if (section instanceof HTMLDetailsElement) section.open = true;
+      const target = section.querySelector<HTMLElement>('h5, summary') ?? section;
+      if (target.tagName === 'H5') target.tabIndex = -1;
+      target.focus({ preventScroll: true });
+      card.scrollTop += section.getBoundingClientRect().top - card.getBoundingClientRect().top - 6;
+    };
+  }
   const models = q('[data-rx-models]');
   const find = q<HTMLInputElement>('[data-rx-find]');
   const journal = q('[data-rx-journal]');
@@ -239,7 +274,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   let draft: Reaction | undefined;
   let draftMemory: Memory | undefined;
   /** « Faire » as a list or as a timeline (docs/46 § 6.3). */
-  let doView: 'list' | 'timeline' = 'list';
+  let doView: 'list' | 'compact' | 'timeline' = 'list';
   /** « + action à 2,4 s »: the next action added to the top list starts there. */
   let placeAt: number | undefined;
   /** Keys posed in the view and the preview at the play head (docs/46 § 6.5). */
@@ -408,7 +443,10 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     return false;
   }
   function showTab(next: Tab) {
-    for (const item of root.querySelectorAll<HTMLElement>('[data-rx-tab]')) item.setAttribute('aria-selected', String(item.dataset.rxTab === next));
+    for (const item of root.querySelectorAll<HTMLElement>('[data-rx-tab]')) {
+      item.setAttribute('aria-selected', String(item.dataset.rxTab === next));
+      item.tabIndex = item.dataset.rxTab === next ? 0 : -1;
+    }
     list.hidden = next !== 'reactions';
     memoriesBox.hidden = next !== 'memories';
     motionsBox.hidden = next !== 'motions';
@@ -426,8 +464,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if (!room || !editing()) return;
     if (reactions().length >= REACTION_LIMITS.reactions) return host.report(`Une salle compte au plus ${REACTION_LIMITS.reactions} réactions.`);
     const picked = objects().find(item => item.id === host.selected());
-    const starts = picked && (isInteractive(picked) || detects(picked)) ? objectTriggers(picked)[0] : undefined;
-    const commands = picked ? objectActions(room, picked)[0] : undefined;
+    const { starts, commands } = picked ? reactionShortcuts(room, picked) : {};
     const how = mode ?? (starts ? 'when' : commands ? 'do' : undefined);
     const when: Trigger = (how === 'when' && starts?.make()) || defaultTrigger(picked?.id);
     const target = objects().find(item => item.id !== picked?.id && objectActions(room!, item).length);
@@ -435,7 +472,13 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const name = picked ? (how === 'do' ? `Commander ${picked.label}` : `Quand ${picked.label}`) : 'Nouvelle réaction';
     const id = freshId(name, roomIds(room));
     const reaction: Reaction = { id, label: name.slice(0, 80), when: [when], do: [first], rerun: 'ignore' };
-    if (save({ ...room, reactions: [...reactions(), reaction] }, `Réaction « ${reaction.label} » créée : réglez « Quand » et « Faire » dans la fiche.`)) choose({ kind: 'reaction', id });
+    insertReaction(reaction);
+  }
+  function insertReaction(reaction: Reaction) {
+    if (!room || !editing() || reactions().length >= REACTION_LIMITS.reactions) return false;
+    if (!save({ ...room, reactions: [...reactions(), reaction] }, `Réaction « ${reaction.label} » créée : réglez « Quand » et « Faire » dans la fiche.`)) return false;
+    choose({ kind: 'reaction', id: reaction.id });
+    return true;
   }
   function newMemory() {
     if (!room || !editing()) return;
@@ -832,12 +875,14 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       grid.append(column);
     }
     menu.append(grid);
+    if (room) actionSearch(menu, room, add);
     menu.onkeydown = event => {
       if (event.key === 'Escape') { event.stopPropagation(); picker = undefined; focusAfter = `${key}.add`; renderCard(); return; }
       if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-      const items = [...menu.querySelectorAll<HTMLButtonElement>('[data-rx-pick]')];
+      const items = [...menu.querySelectorAll<HTMLButtonElement>('[data-rx-pick]:not([hidden])')];
+      if (!items.length) return;
       const at2 = items.indexOf(document.activeElement as HTMLButtonElement);
-      items[(at2 + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
+      items[at2 < 0 ? (event.key === 'ArrowDown' ? 0 : items.length - 1) : (at2 + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
       event.preventDefault();
     };
     return menu;
@@ -1129,6 +1174,8 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const wanted = focusAfter ?? active;
     focusAfter = undefined;
     card.replaceChildren();
+    jumps.hidden = !editing() || chosen?.kind !== 'reaction' || !draft;
+    if (jumps.hidden) showList();
     host.shown?.(chosen?.kind === 'reaction' ? draft : undefined);
     if (!room) return;
     const motion = chosen?.kind === 'motion' ? room.motions?.find(item => item.id === chosen!.id) : undefined;
@@ -1248,6 +1295,24 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       report: text => host.report(text),
     }, stretchMotion);
   }
+  /** Existing action paths and sentence vocabulary. Open the list at the exact field. */
+  function compactSteps(reaction: Reaction, now: string | undefined) {
+    const list = el('ol', { class: 'rx-compact', 'aria-label': 'Résumé des actions' });
+    reaction.do.forEach((step, index) => {
+      const key = 'do.' + index;
+      const active = now === key || now?.startsWith(key + '.');
+      const text = stepsText(room!, [step]);
+      const open = button('', { title: text, 'data-key': key + '.summary' }, () => {
+        doView = 'list';
+        focusAfter = key + '.subject';
+        renderCard();
+      });
+      open.append(el('span', { text: (index + 1) + (step.start === 'with' ? ' ⇉' : ' ↓') }),
+        glyph(stepIcons[stepFamily(step)], stepFamily(step)), el('span', { text }));
+      list.append(el('li', { 'data-rx-step': key, ...(active ? { 'data-now': '' } : {}) }, open));
+    });
+    return list;
+  }
   function reactionCard(reaction: Reaction) {
     const box = el('div', { class: 'rx-reaction', 'data-rx-card-of': reaction.id });
     const fieldset = el('fieldset', { class: 'rx-fields' });
@@ -1302,16 +1367,17 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const storedReaction = reactions().find(item => item.id === reaction.id);
     const now = playing && storedReaction ? keyOf(storedReaction.do, playing) : undefined;
     const doBlock = block('do', 'Faire', doView === 'timeline' ? 'dans le temps : glisser une barre, tirer son bord, ◆ poser des clés' : 'de haut en bas — ↓ après la précédente, ⇉ avec elle', 'play',
-      doView === 'timeline' ? timelineFor(reaction, now) : stepsBox([], reaction.do, now));
+      doView === 'timeline' ? timelineFor(reaction, now) : doView === 'compact' ? compactSteps(reaction, now) : stepsBox([], reaction.do, now));
     // Liste │ Chronologie: the same actions, read in order or in time.
     const views = el('span', { class: 'rx-views', role: 'radiogroup', 'aria-label': 'Présentation de « Faire »' });
-    for (const [value, text] of [['list', 'Liste'], ['timeline', 'Chronologie']] as const) {
-      views.append(button(text, { role: 'radio', 'aria-checked': String(doView === value), 'data-rx-do-view': value }, () => {
+    for (const [value, text] of [['list', 'Liste'], ['compact', 'Résumé'], ['timeline', 'Chronologie']] as const) {
+      views.append(button(text, { role: 'radio', 'aria-checked': String(doView === value), tabindex: doView === value ? '0' : '-1', 'data-rx-do-view': value }, () => {
         if (doView === value) return;
         doView = value;
-        if (value === 'list') posing.stop(true);
+        if (value !== 'timeline') posing.stop(true);
         syncPreview();
         renderCard();
+        card.querySelector<HTMLButtonElement>('[data-rx-do-view][aria-checked="true"]')?.focus();
       }));
     }
     doBlock.querySelector('h5')!.append(views);
@@ -1586,7 +1652,12 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   q<HTMLButtonElement>('[data-rx-new]').onclick = () => newReaction();
   q<HTMLButtonElement>('[data-rx-new-memory]').onclick = newMemory;
   q<HTMLButtonElement>('[data-rx-clear]').onclick = () => { const entries = host.world().reactions?.log; if (entries) entries.length = 0; log.replaceChildren(); logShown = 0; };
-  for (const tabButton of root.querySelectorAll<HTMLButtonElement>('[data-rx-tab]')) tabButton.onclick = () => showTab(tabButton.dataset.rxTab as Tab);
+  for (const tabButton of root.querySelectorAll<HTMLButtonElement>('[data-rx-tab]')) tabButton.onclick = () => {
+    showTab(tabButton.dataset.rxTab as Tab);
+    side.scrollTop = 0;
+  };
+  showTab('reactions');
+  showList();
   find.oninput = () => renderList();
   // The list at the keyboard: ↑ ↓ from one to the next, Suppr removes, Ctrl+D duplicates, F2 renames.
   for (const box of [list, memoriesBox]) {
@@ -1692,13 +1763,16 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     record: (candidate: Room, current: Room) => (posing.active && editing() ? posing.record(candidate, current) : candidate),
     turn: (axis: 'x' | 'y' | 'z', degrees: number, ids: readonly string[]) => posing.active && editing() && posing.turn(axis, degrees, ids),
     keyDown: (event: KeyboardEvent) => posing.active && editing() && posing.keyDown(event),
+    poseTarget: () => editing() ? posing.targetEntity : undefined,
     /** Leaving the view or the atelier: no more keys posed, the view shows the room again. */
-    release() { posing.stop(true); posing.show(false); },
+    showList,
+    release() { showList(); posing.stop(true); posing.show(false); },
     /** Opens the card of a reaction (from elsewhere: an inspector, a sentence). */
     open(id: string) { if (reactions().some(item => item.id === id)) choose({ kind: 'reaction', id }); },
     /** Opens the card of a memory (from « Logique du niveau »). */
     openMemory(id: string) { if (memories().some(item => item.id === id)) choose({ kind: 'memory', id }); },
     /** Starts a new reaction from the object selected: started by it, or commanding it. */
+    insertReaction,
     create: (mode?: 'when' | 'do') => newReaction(mode),
   };
 }

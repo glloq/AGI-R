@@ -275,9 +275,13 @@ function graphOf(page: Page) {
       const box = (await graph.boundingBox())!;
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       for (let turn = 0; turn < 20; turn++) {
-        const [, y] = await place(id);
-        if (y > 14 && y < box.height - 14) break;
-        await page.mouse.wheel(0, y > 14 ? 100 : -100);
+        const [x, y] = await place(id);
+        const deltaX = x < 14 ? -100 : x > box.width - 14 ? 100 : 0;
+        const deltaY = y < 14 ? -100 : y > box.height - 14 ? 100 : 0;
+        if (!deltaX && !deltaY) break;
+        // Scroll on both axes with the normal graph handler. The caller may be holding Maj
+        // for its click, so do not feed that modifier into the scroll.
+        await graph.dispatchEvent('wheel', { deltaX, deltaY, cancelable: true });
         await page.waitForTimeout(80);
       }
       const [x, y] = await place(id);
@@ -738,7 +742,8 @@ test('atelier « Automatiser » : phrase à plusieurs conditions, seuil, « N fo
   await expect(badge).toHaveText('1');
   await expect(graph).toHaveAttribute('data-nodes', '29');
 
-  // 5. « Graphe en grand »: the 3D view becomes a thumbnail, the graph takes its height.
+  // The split layout is available with the 2D plan.
+  await page.locator('[data-auto-plan-toggle]').click();
   const height = async (selector: string) => (await page.locator(selector).boundingBox())!.height;
   const before = await height('[data-auto-graph]');
   await page.locator('[data-auto-big]').click();
@@ -1838,7 +1843,7 @@ test('suite d’actions (A13) : « alors une suite d’actions… » écrit une 
   await expect(status).toContainText('la suite « Ouverture » est retirée avec ses 3 blocs en coulisses');
   await page.locator('[data-auto-read]').click();
   await expect(graph).toHaveAttribute('data-nodes', String(nodes));
-  await expect(page.locator('[data-auto-count]')).toHaveText(count);
+  await expect(page.locator('[data-auto-count]')).toHaveText(count, { useInnerText: true });
   expect((await exported()).animations.clips.map(item => item.id)).toEqual(['sas', 'clignotant']);
 });
 
@@ -1854,6 +1859,7 @@ test('atelier « Automatiser » en trois colonnes : réglages sur toute la haute
   let [left, side, dock] = [await box('.studio-left'), await box('.studio-right'), await box('[data-auto-dock]')];
   expect(Math.abs(side.height - left.height)).toBeLessThanOrEqual(2);
   expect(dock.x + dock.width).toBeLessThanOrEqual(side.x);
+  await page.locator('[data-auto-plan-toggle]').click();
   await page.locator('button[data-auto-wide]').click();
   await expect(page.locator('button[data-auto-wide]')).toHaveAttribute('aria-pressed', 'true');
   [left, side, dock] = [await box('.studio-left'), await box('.studio-right'), await box('[data-auto-dock]')];

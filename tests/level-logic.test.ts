@@ -25,6 +25,9 @@ test('logique du niveau : chaque système est lu, chaque ligne dit les objets qu
   const [reactions, rules, memories, messages] = logic.sections;
   expect(reactions!.lines.map(line => [line.label, line.group])).toEqual([['Ouvrir', 'Sas'], ['Alarme', undefined]]);
   const open = reactions!.lines[0]!;
+  const names = new Map(room.entities.map(item => [item.id, item.label]));
+  expect(filterLogic(logic, { names, words: 'PORTE' }).flatMap(section => section.lines)).toEqual([open]);
+  expect(filterLogic(logic, { names, words: 'Porte', object: 'p' })).toEqual([]);
   expect([...open.objects.get('s')!]).toEqual(['listens']);
   expect([...open.objects.get('q')!]).toEqual(['reads']);
   expect([...open.objects.get('d')!]).toEqual(['commands']);
@@ -97,4 +100,30 @@ test('logique du niveau : le terminal écrit une mémoire et envoie un message q
   expect(memory.detail).toBe('Drapeau · écrite par terminal « Console du sas » · lue par réaction « Ouvrir », les objectifs');
   expect(logic.sections.find(section => section.system === 'message')!.lines[0]!.detail).toBe('envoyé par terminal « Console du sas » · reçu par réaction « Bip »');
   expect(logic.warnings).toEqual([]);
+});
+
+test('synthèse et colonne partagent une lecture par révision, même après recherche et annulation', async () => {
+  const { presentationIndex } = await import('../src/apps/automation-editor/presentation-index');
+  let reads = 0;
+  const index = presentationIndex(room => { reads++; return levelLogic(room); });
+  const first = base();
+  const second = base({}, [{ from: 'p', to: 'l', input: 'in' }]);
+  for (const words of ['', 'a', 'al', 'ala']) filterLogic(index(first), { words });
+  expect(reads).toBe(1);
+  expect(index(second).total).toBeGreaterThan(index(first).total);
+  expect(reads).toBe(3);
+  expect(index(first)).toEqual(levelLogic(first));
+});
+
+test('les noms recherchés sont communs aux deux vues et suivent le renommage puis son annulation', async () => {
+  const { objectNames, presentationIndex } = await import('../src/apps/automation-editor/presentation-index');
+  const index = presentationIndex();
+  const first = base({}, [{ from: 'p', to: 'l', input: 'in' }]);
+  const renamed = { ...first, entities: first.entities.map(item => item.id === 'l' ? { ...item, label: 'Phare nord' } : item) };
+  const names = objectNames(index(first), first);
+  expect(objectNames(index(first), first)).toBe(names);
+  const search = (room: Room) => filterLogic(index(room), { names: objectNames(index(room), room), words: 'phare nord' });
+  expect(search(first)).toHaveLength(0);
+  expect(search(renamed).length).toBeGreaterThan(0);
+  expect(search(first)).toHaveLength(0);
 });

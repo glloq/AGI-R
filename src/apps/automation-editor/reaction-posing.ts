@@ -59,6 +59,7 @@ export class ReactionPosing {
   constructor(private readonly host: PosingHost) {}
 
   get active() { return this.target !== undefined; }
+  get targetEntity() { return this.step()?.entity; }
   get held() { return this.pending.size > 0; }
   isTarget(path: Path) { return this.target?.join('.') === path.join('.'); }
 

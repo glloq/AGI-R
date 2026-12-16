@@ -104,6 +104,8 @@ function rememberFolds(root: HTMLElement) {
 
 /** What the animation editor gives the 3D editor while its mode is on. */
 export interface PoseHooks {
+  /** One explicit target whose temporary pose may be edited in a read-only preview. */
+  previewTarget?(): string | undefined;
   /** Offset of the previewed animation on an entity (undefined: none). */
   offset(id: string): readonly number[] | undefined;
   /**
@@ -228,6 +230,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   }
 
   let draft: Room | undefined;
+  // Unlike Room.id this changes on reimport, unlike draft identity it survives edits and undo.
+  let documentSession = 0;
   let selected: string | undefined;
   const past: Room[] = [];
   const future: Room[] = [];
@@ -253,7 +257,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
    * click chooses and a drag still turns the view, even when it starts on an object.
    */
   // No « Vue » tool (greg, 2026-12-09): « Sélection » chooses on a click and navigates on a drag.
-  let tool: 'select' | 'move' | 'rotate' | 'scale' | 'line' = 'select';
+  type Tool = 'select' | 'move' | 'rotate' | 'scale' | 'line';
+  let tool: Tool = 'select';
   /** « Sélection »: the object under a press, chosen when the press ends without a drag. */
   let pendingPick: { pointer: number; x: number; y: number; id: string; face: Face | undefined } | undefined;
   let hoverAxis: Axis | undefined;
@@ -364,7 +369,9 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   };
   /** Degrees of one turn (the Rotation setting). */
   const turnStep = () => Number(turnSelect.value);
+  let savedTool: Tool | undefined;
   function setTool(next: typeof tool) {
+    if (savedTool) next = 'select';
     tool = next;
     for (const button of toolBar.querySelectorAll<HTMLButtonElement>('[data-tool-mode]')) button.setAttribute('aria-pressed', String(button.dataset.toolMode === next));
     // « Garder les proportions » belongs to the scale tool: shown only with it.
@@ -518,8 +525,9 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const max = [0, 1, 2].map(axis => Math.max(...boxes.map(item => item.position[axis]! + item.size[axis]! / 2)));
     return { position: min.map((value, axis) => (value + max[axis]!) / 2), size: min.map((value, axis) => max[axis]! - value) };
   }
+  let previewMask: ReadonlySet<string> | undefined;
   function applyVisibility() {
-    host.session().edit.hide(hidden);
+    host.session().edit.hide(previewMask ? new Set([...hidden, ...previewMask]) : hidden);
   }
   const editing = () => draft !== undefined;
 
@@ -542,7 +550,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // A point being dragged (lot P-2b): its route is shown as it will be.
     const main = found && routeDrag && routeDrag.id === found.id ? { ...found, route: routeDrag.route } : found;
     const alone = moved ? moved.length === 1 : group().length === 1;
-    const top = editing() && draft && main && alone ? mainTop(main) : undefined;
+    const top = !savedTool && editing() && draft && main && alone ? mainTop(main) : undefined;
     if (!top) {
       session.edit.jumps([]);
       session.edit.routeHandles([], () => undefined);
@@ -1166,6 +1174,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     }
     host.rebuild(room, true);
     draft = room;
+    documentSession++;
     past.length = future.length = 0;
     hidden.clear();
     // Backstage logic blocks are not part of the picture: hidden until the author asks for them
@@ -1225,7 +1234,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     if (!editing() || event.button !== 0 || !(event.target instanceof HTMLCanvasElement)) return;
     // A gizmo handle of the selection wins over a route cross drawn under it.
     const handle = selected ? handleAt(event.clientX, event.clientY) : undefined;
-    if (!handle && lines.pointerDown(event, tool)) {
+    if (!savedTool && !handle && lines.pointerDown(event, tool)) {
       event.stopPropagation();
       event.preventDefault();
       event.target.focus();
@@ -1272,7 +1281,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // Hidden and locked entities are not pickable: what is behind them can be reached.
     const cut = session.edit.cutaway;
     // Picked where the view shows it (an animated pose), dragged from where the room puts it.
-    const picked = pickEntity({ entities: draft!.entities.filter(item => !hidden.has(item.id) && !locked.has(item.id) && !cut.has(item.id)).map(shown) }, origin as Vec3, direction as Vec3);
+    const picked = pickEntity({ entities: draft!.entities.filter(item => !hidden.has(item.id) && !previewMask?.has(item.id) && !locked.has(item.id) && !cut.has(item.id)).map(shown) }, origin as Vec3, direction as Vec3);
     const hit = picked && entity(picked.id);
     if (!hit || !picked) return;
     if (event.shiftKey) {
@@ -1589,6 +1598,16 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     if (document.querySelector('[data-atelier-keys]:not([hidden])')) return;
     // A canvas of a dialog (the floor plan's) has its own keys: Échap, Suppr, R, I… are not the view's.
     if (event.target instanceof HTMLCanvasElement && event.target.closest('dialog')) return;
+    // The preview uses camera navigation and selection, with room history still available.
+    if (savedTool && event.target instanceof HTMLCanvasElement && stage.contains(event.target)) {
+      const undoRedo = (event.ctrlKey || event.metaKey) && ['z', 'y'].includes(event.key.toLowerCase());
+      const key = event.key.toLowerCase();
+      const poseTarget = pose?.previewTarget?.();
+      const posing = poseTarget !== undefined && selected === poseTarget && group().length === 1
+        && !event.ctrlKey && !event.metaKey && !event.altKey
+        && ['r', 'k', 'enter', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'pageup', 'pagedown'].includes(key);
+      if (!undoRedo && !posing && !['f', 'escape'].includes(key)) return;
+    }
     // Mode « Animer »: transport, pose keys and the timeline's own shortcuts come first.
     if (pose?.key(event)) {
       event.preventDefault();
@@ -1912,6 +1931,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   return {
     /** The edited document while editing (Studio export uses it rather than the paused world). */
     get document() { return draft; },
+    get documentSession() { return documentSession; },
     get editing() { return editing(); },
     /** Grid step in metres (0 = free), shared with the Studio tools. */
     get grid() { return Number(gridStep.value); },
@@ -1980,6 +2000,23 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       if (!editing()) return;
       select(undefined);
       lines.select(id);
+    },
+    /** Display and picking only. Keep the tree, author visibility and rule targets independent. */
+    previewMask(mask: ReadonlySet<string> | undefined) {
+      // setHidden invalidates the shadow maps. Selecting another object in the same room
+      // should not rebuild them.
+      if (previewMask === mask || (mask && previewMask?.size === mask.size && [...mask].every(id => previewMask!.has(id)))) return;
+      previewMask = mask;
+      if (editing()) applyVisibility();
+    },
+    previewMasked(id: string) { return !!previewMask?.has(id); },
+    /** Temporarily constrain the scene to selection and camera navigation. */
+    previewOnly(enabled: boolean) {
+      if (enabled === !!savedTool) return;
+      const previous = savedTool ?? tool;
+      savedTool = enabled ? tool : undefined;
+      setTool(previous);
+      if (editing()) showJumps();
     },
     /** Whether the route tool is on (the catalogue shows its tile as pressed). */
     get drawingRoute() { return tool === 'line'; },

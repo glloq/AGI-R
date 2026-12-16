@@ -1,18 +1,26 @@
+import { reactionGuide } from './reaction-guide';
+import type { Reaction } from '../../content/reactions';
+import { objectNames } from './presentation-index';
+import { reactionShortcuts } from '../../content/reaction-words';
+import { objectPorts } from './object-ports';
 import type { Room } from '../../content/room';
-import { filterLogic, levelLogic, logicRoleWords, objectLogic, type LevelLogic, type LogicLine, type LogicOpen, type LogicSystem } from '../../content/level-logic';
+import { filterLogic, logicRoleWords, objectLogic, type LevelLogic, type LogicLine, type LogicOpen, type LogicSystem } from '../../content/level-logic';
 import type { IconName } from '../icons';
 import { button, el, glyph } from './reaction-dom';
 
 /** What the page « Logique » needs from the atelier: the room, the selection, and where a line opens. */
 export interface LogicIndexHost {
   room(): Room | undefined;
+  index(room: Room): LevelLogic;
+  wire(from: string, to: string, input: string): void;
   selected(): string | undefined;
-  open(target: LogicOpen): void;
+  open(target: LogicOpen, keyboard?: boolean): void;
   /** A new reaction from the object selected: started by it, or commanding it. */
   create(mode: 'when' | 'do'): void;
+  guided(room: Room, selectionId: string, reaction: Reaction): void;
 }
 
-const systemIcons: Readonly<Record<LogicSystem, IconName>> = {
+export const systemIcons: Readonly<Record<LogicSystem, IconName>> = {
   reaction: 'bolt', rule: 'chain', animation: 'film', terminal: 'terminal', memory: 'memory', message: 'message', objective: 'flag',
 };
 const systemHelp: Readonly<Record<LogicSystem, string>> = {
@@ -37,18 +45,42 @@ const openWords: Readonly<Record<LogicOpen['at'], string>> = {
  */
 export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal: AbortSignal) {
   root.classList.add('logic-index');
-  const search = el('input', { type: 'search', placeholder: 'Chercher…', 'aria-label': 'Chercher dans la logique du niveau', 'data-logic-search': '' });
+  const search = el('input', { type: 'search', placeholder: 'Chercher dans la logique…', title: 'Flèches pour parcourir les résultats, Entrée pour ouvrir, Échap pour revenir', 'aria-label': 'Chercher dans la logique du niveau', 'data-logic-search': '' });
   const only = el('input', { type: 'checkbox', 'data-logic-only': '' });
   only.checked = true;
   const onlyLabel = el('label', { class: 'logic-only', 'data-logic-only-label': '' }, only, el('span', { 'data-logic-only-name': '' }));
   const head = el('div', { class: 'logic-head' },
-    el('p', { class: 'logic-title' }, el('strong', { text: 'Logique du niveau' }), ' ', el('small', { 'data-logic-total': '' })),
-    el('p', { class: 'logic-help', text: 'Tout ce qui programme le niveau, quel que soit l’atelier qui l’a écrit. Un clic ouvre la ligne là où elle se modifie.' }),
+    el('p', { class: 'logic-title' }, el('strong', { text: 'Logique du niveau' }), ' ', el('small', { 'data-logic-total': '', role: 'status' })),
     search, onlyLabel);
   const summary = el('div', { class: 'logic-summary', 'data-logic-summary': '', 'aria-live': 'polite' });
   const warnings = el('details', { class: 'logic-warnings', 'data-logic-warnings': '' });
   const list = el('div', { class: 'logic-sections', 'data-logic-sections': '' });
-  root.replaceChildren(head, summary, warnings, list);
+  const tabs = el('nav', { class: 'logic-tabs', 'aria-label': 'Accès temporaires de cette révision', hidden: '' });
+  root.replaceChildren(head, tabs, summary, warnings, list);
+
+  // Strictly temporary: no stale closures when a draft is replaced, even with the same room id.
+  const recent = new Map<string, LogicLine>();
+  function drawTabs() {
+    tabs.hidden = !recent.size;
+    tabs.replaceChildren(...Array.from(recent, ([key, line]) => {
+      const go = button(line.label, { title: openWords[line.open.at], 'data-logic-go': key }, () => host.open(line.open));
+      const close = button('×', { 'aria-label': 'Fermer l’accès à ' + line.label, title: 'Fermer sans supprimer la logique' }, () => {
+        recent.delete(key);
+        drawTabs();
+        (tabs.querySelector('button') ?? search).focus();
+      });
+      return el('span', {}, go, close);
+    }));
+  }
+  function visit(line: LogicLine, keyboard = false) {
+    if (line.system === 'reaction' || line.system === 'rule' || line.system === 'memory') {
+      const key = line.system + ':' + line.key;
+      if (!recent.has(key) && recent.size >= 6) recent.delete(recent.keys().next().value!);
+      recent.set(key, line);
+      drawTabs();
+    }
+    host.open(line.open, keyboard);
+  }
 
   let room: Room | undefined;
   let logic: LevelLogic | undefined;
@@ -58,7 +90,8 @@ export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal:
   const name = (id: string) => room?.entities.find(entity => entity.id === id)?.label ?? id;
 
   const lineButton = (line: LogicLine, context?: string) => {
-    const node = button('', { class: 'logic-line', 'data-logic-line': `${line.system}:${line.key}`, title: openWords[line.open.at] }, () => host.open(line.open));
+    const node = button('', { class: 'logic-line', 'data-logic-line': `${line.system}:${line.key}`, title: openWords[line.open.at] });
+    node.onclick = event => visit(line, event.detail === 0 && !context);
     node.append(glyph(systemIcons[line.system], line.system),
       el('span', { class: 'logic-line-text' },
         el('span', { class: 'logic-line-label', text: `${line.system === 'reaction' && line.group ? `${line.group} · ` : ''}${line.label}${line.off ? ' (désactivée)' : ''}` }),
@@ -77,12 +110,20 @@ export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal:
     ];
     summary.hidden = false;
     summary.append(el('p', { class: 'logic-summary-title', text: `« ${name(selected)} »` }));
+    const entity = room?.entities.find(item => item.id === selected);
+    if (room && entity) summary.append(objectPorts(room, entity, host.wire));
     if (!mine.commanded.length && !mine.starts.length && !mine.read.length) {
-      summary.append(el('p', { class: 'logic-help', text: 'Rien ne programme encore cet objet.' }),
-        el('div', { class: 'logic-new' },
-          button('+ Quand il est actionné…', { 'data-logic-new': 'when', title: 'Nouvelle réaction déclenchée par cet objet' }, () => host.create('when')),
-          button('+ Le commander…', { 'data-logic-new': 'do', title: 'Nouvelle réaction qui commande cet objet' }, () => host.create('do'))));
-      return;
+      summary.append(el('p', { class: 'logic-help', text: 'Rien ne programme encore cet objet.' }));
+    }
+    if (room && entity) {
+      const revision = room;
+      const { starts, commands } = reactionShortcuts(room, entity);
+      const create = (reaction: Reaction) => host.guided(revision, entity.id, reaction);
+      if (starts) summary.append(reactionGuide(revision, entity, 'source', create));
+      if (commands) summary.append(reactionGuide(revision, entity, 'target', create));
+      if (starts || commands) summary.append(el('div', { class: 'logic-new' },
+        starts ? button('+ Quand il ' + starts.label + '…', { 'data-logic-new': 'when' }, () => host.create('when')) : undefined,
+        commands ? button('+ Le commander…', { 'data-logic-new': 'do' }, () => host.create('do')) : undefined));
     }
     for (const [title, lines, role] of rows) {
       if (!lines.length) continue;
@@ -93,12 +134,20 @@ export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal:
   }
 
   function render() {
-    room = host.room();
+    const next = host.room();
+    const changed = next !== room;
+    room = next;
     selected = host.selected();
     if (!room) { list.replaceChildren(); return; }
-    logic = levelLogic(room);
-    const total = root.querySelector<HTMLElement>('[data-logic-total]')!;
-    total.textContent = logic.total ? `(${logic.total})` : '';
+    logic = host.index(room);
+    if (changed && recent.size) {
+      for (const [key, previous] of recent) {
+        const updated = logic.sections.find(section => section.system === previous.system)?.lines.find(line => line.key === previous.key);
+        if (updated) recent.set(key, updated);
+        else recent.delete(key);
+      }
+      drawTabs();
+    }
     onlyLabel.hidden = selected === undefined;
     root.querySelector<HTMLElement>('[data-logic-only-name]')!.textContent = selected === undefined ? '' : `Seulement « ${name(selected)} »`;
     renderSummary();
@@ -106,19 +155,49 @@ export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal:
     warnings.hidden = !logic.warnings.length;
     warnings.replaceChildren(el('summary', { text: `À vérifier (${logic.warnings.length})` }),
       ...logic.warnings.map(item => button(item.text, { class: 'logic-warning', 'data-logic-warning': '' }, item.open ? () => host.open(item.open!) : undefined)));
-    const sections = filterLogic(logic, { object: only.checked ? selected : undefined, words: search.value });
+    renderResults();
+  }
+
+  const total = head.querySelector<HTMLElement>('[data-logic-total]')!;
+  function renderResults() {
+    if (!logic) return;
+    // A native details toggle is dispatched later. Capture the user's folded sections
+    // before replacing their DOM, but never remember the forced-open search results.
+    if (!root.hasAttribute('data-logic-searching')) {
+      for (const box of list.querySelectorAll<HTMLDetailsElement>('details[data-logic-section]')) {
+        const system = box.dataset.logicSection as LogicSystem;
+        if (box.open) folded.delete(system); else folded.add(system);
+      }
+    }
+    const searching = !!search.value.trim();
+    root.toggleAttribute('data-logic-searching', searching);
+    const names = searching && room ? { names: objectNames(logic, room) } : {};
+    const sections = filterLogic(logic, { ...names, object: only.checked ? selected : undefined, words: search.value });
+    const count = sections.reduce((sum, section) => sum + section.lines.length, 0);
+    total.textContent = count === logic.total ? `(${count})` : `${count} / ${logic.total}`;
     if (!logic.total) {
-      list.replaceChildren(el('p', { class: 'logic-empty', text: 'Ce niveau n’est pas encore programmé : « + Réaction » (en bas) écrit « Quand… faire… » ; « Modèles… » propose des énigmes courantes.' }));
+      list.replaceChildren(el('p', { class: 'logic-empty', text: 'Dans Réactions, choisissez + Réaction ou partez d’un modèle.' }));
       return;
     }
     if (!sections.length) {
       list.replaceChildren(el('p', { class: 'logic-empty', text: search.value.trim() ? 'Rien ne correspond à la recherche.' : 'Aucune autre ligne ne nomme cet objet.' }));
+      if (selected !== undefined && only.checked) {
+        list.append(button('Chercher dans tout le niveau', { 'data-logic-expand': '' }, () => {
+          only.checked = false;
+          render();
+          search.focus();
+        }));
+      }
       return;
     }
     list.replaceChildren(...sections.map(section => {
       const box = el('details', { class: 'logic-section', 'data-logic-section': section.system });
-      box.open = !folded.has(section.system);
-      box.ontoggle = () => { if (box.open) folded.delete(section.system); else folded.add(section.system); };
+      box.open = searching || !folded.has(section.system);
+      if (!searching) box.ontoggle = () => {
+        if (!box.isConnected) return;
+        if (box.open) folded.delete(section.system);
+        else folded.add(section.system);
+      };
       const summaryNode = el('summary', { title: systemHelp[section.system] });
       summaryNode.append(glyph(systemIcons[section.system], section.system), ` ${section.title} `, el('small', { text: `${section.lines.length}` }));
       box.append(summaryNode, ...section.lines.map(line => lineButton(line)));
@@ -126,9 +205,53 @@ export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal:
     }));
   }
 
-  search.addEventListener('input', () => render(), { signal });
+  search.addEventListener('input', renderResults, { signal });
+  root.addEventListener('keydown', event => {
+    const target = event.target;
+    if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (!(target instanceof HTMLElement) || (target !== search && !(list.contains(target) && target.matches('[data-logic-line]')))) return;
+    if (event.key === 'Escape') {
+      if (target === search && !search.value) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (target === search) { search.value = ''; renderResults(); }
+      else search.focus();
+      return;
+    }
+    const enter = target === search && event.key === 'Enter';
+    if (!enter && event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    const rows = [...list.querySelectorAll<HTMLButtonElement>('details[open] [data-logic-line]')];
+    if (!rows.length) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const down = event.key === 'ArrowDown';
+    const index = target === search ? (down || enter ? 0 : rows.length - 1) : rows.findIndex(row => row === target) + (down ? 1 : -1);
+    const row = rows[index];
+    (row ?? search).focus();
+    if (enter) row?.click();
+  }, { signal });
   only.addEventListener('change', () => render(), { signal });
   return {
+    visit,
+    /** Look the line up again after a commit. Its DOM node may have been replaced. */
+    returnToReaction(id: string) {
+      if (!search.getClientRects().length) return false;
+      const row = list.querySelector<HTMLButtonElement>(`details[open] [data-logic-line="reaction:${CSS.escape(id)}"]`);
+      (row ?? search).focus();
+      return true;
+    },
+    clearTabs() { recent.clear(); drawTabs(); },
+    reset() {
+      search.value = '';
+      root.removeAttribute('data-logic-searching');
+      folded.clear();
+      only.checked = true;
+      room = undefined;
+      logic = undefined;
+      list.replaceChildren();
+      summary.replaceChildren();
+      warnings.replaceChildren();
+    },
     /** The room or the selection changed: drawn again only when one of them did. */
     fill(force = false) {
       // Hidden behind « Arborescence »: computed again when its tab is chosen (`force`).
@@ -138,6 +261,7 @@ export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal:
     },
     /** « Ce qui le commande » (right click in the view, PM-6): the list filtered on the selection. */
     focus() {
+      search.value = '';
       only.checked = true;
       render();
       root.querySelector<HTMLElement>('[data-logic-summary]')?.scrollIntoView({ block: 'nearest' });

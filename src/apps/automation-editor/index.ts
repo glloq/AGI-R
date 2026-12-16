@@ -1,9 +1,12 @@
+import { foldMontage, montageView } from './boundary';
+import { testSnapshot } from './test-snapshot';
+import { reviewCopy, showBoundary } from './boundary-dialog';
 import { levelPaletteFields } from '../palette-fields';
 import './automation-editor.css';
 import { ROOM_LIMITS, type Room } from '../../content/room';
 import { disconnect, findNodes, refusal, wireText, wiringGraph, type WiringGraph } from '../../content/wiring-graph';
 import { mechanismNames } from '../../content/inspector-profile';
-import { duplicateMontage, removeBlocks } from '../../content/wiring-copy';
+import { duplicateMontage, removeBlocks, type Duplicated } from '../../content/wiring-copy';
 import { isGate, isLogicBlock, palette, paletteBlocks, placeBlock, placement, removeBlock, switchGate, type GateKind, type PaletteBlock, type PaletteTarget } from '../../content/wiring-palette';
 import { nodeHelp } from '../../content/wiring-walk';
 import type { Sentence } from '../../content/wiring-reading';
@@ -23,10 +26,14 @@ import { mountRulesView } from './rules-view';
 import { mountTestTools } from './test-tools';
 import { mountReactionsPanel } from './reactions-panel';
 import { mountViewMenu } from './view-menu';
+import { presentationIndex } from './presentation-index';
+import { mountMixed } from './mixed-view';
+import { confirmWire } from './confirm-wire';
 import { mountLogicIndex } from './logic-index';
 import type { LogicOpen } from '../../content/level-logic';
 import { markAt, planMarks, planWires, reactionWires, type PlanMark, type PlanMarkRole } from '../../content/plan-wiring';
 import type { Reaction } from '../../content/reactions';
+import { roomPreview } from './room-preview';
 import { mountPlanPanel } from '../plan/plan-panel';
 import { viewLease } from '../plan/view-lease';
 
@@ -48,9 +55,9 @@ export interface AutomationEditorHost {
 export type AutomationEditor = ReturnType<typeof mountAutomationEditor>;
 
 /** `view`: « Réactions » (docs/45) or « Câblage avancé » (the graph); absent until the author chose one. */
-type View = 'reactions' | 'wiring';
+type View = 'reactions' | 'wiring' | 'mixed';
 /** `share`: the panel's part of the height for the graph; `rxShare` for « Réactions », where the card needs more. */
-interface Prefs { share: number; rxShare: number; collapsed: boolean; wide: boolean; fit: boolean; all: boolean; big: boolean; zoom: number; view?: View; left?: 'logic' | 'tree' }
+interface Prefs { share: number; rxShare: number; collapsed: boolean; wide: boolean; fit: boolean; all: boolean; big: boolean; zoom: number; view?: Exclude<View, 'mixed'>; left?: 'logic' | 'tree' }
 const PREFS_KEY = 'agi-r.automation-editor.v1';
 /** Narrower than this, the dock takes the width under the settings whatever the choice (q. 580). */
 const WIDE_BELOW = 1280;
@@ -69,19 +76,26 @@ const ROLE_WORDS: Readonly<Record<PlanMarkRole, string>> = { sensor: 'envoie un 
 const loadPlanPref = () => { try { return localStorage.getItem(PLAN_KEY) === 'on'; } catch { return false; } };
 
 const markup = `
-  <div class="auto-grip" data-auto-resize role="separator" aria-orientation="horizontal" tabindex="0" aria-label="Hauteur du graphe (flèches haut et bas)" title="Glisser pour régler la hauteur du graphe"></div>
+  <div class="auto-grip" data-auto-resize role="separator" aria-orientation="horizontal" tabindex="0" aria-label="Hauteur du panneau (flèches haut et bas, Début et Fin)" title="Glisser pour régler la hauteur du panneau"></div>
   <div class="auto-head">
+    <button type="button" data-auto-back aria-label="Retour à la vue précédente" title="Retour à la vue précédente" disabled>←</button>
     <span class="auto-views" role="tablist" aria-label="Vue de l’atelier">
+      <button type="button" role="tab" data-auto-view="mixed" aria-selected="false" title="Synthèse de toute la logique du niveau">Mixte</button>
       <button type="button" role="tab" data-auto-view="reactions" aria-selected="false" title="Réactions : « Quand… seulement si… faire… », écrites comme une liste d’actions, et les mémoires de la salle">Réactions</button>
       <button type="button" role="tab" data-auto-view="wiring" aria-selected="false" title="Câblage avancé : le circuit des signaux en graphe (fils, blocs logiques, règles en phrase)">Câblage avancé</button>
     </span>
     <span class="auto-spring"></span>
-    <button type="button" class="has-icon" data-auto-plan-toggle aria-pressed="false" title="Plan : le plan 2D du niveau à la place de la vue 3D, avec les objets reliés et leurs fils ; un clic choisit un objet. La vue 3D revient pendant le test">${icon('plan')}<span>Plan 2D</span></button>
+    <button type="button" data-auto-snapshot hidden title="Lire les objectifs, commandes, capacités et forçages du test">Bilan</button>
+    <button type="button" data-auto-camera aria-haspopup="dialog" title="Naviguer et sélectionner dans la salle">Vue 3D</button>
+    <button type="button" data-auto-focus aria-pressed="false" title="Focus · agrandir la zone de travail et masquer les colonnes temporairement">Focus</button>
+    <button type="button" class="has-icon" data-auto-plan-toggle aria-label="Plan 2D" aria-pressed="false" title="Plan : le plan 2D du niveau à la place de la vue 3D, avec les objets reliés et leurs fils ; un clic choisit un objet. La vue 3D revient pendant le test">${icon('plan')}<span>Plan 2D</span></button>
     <button type="button" class="has-icon" data-auto-wide aria-pressed="false" aria-label="Élargir le panneau" title="Élargir : le panneau passe aussi sous les réglages (les réglages raccourcissent). Sinon, trois colonnes : liste, travail, réglages sur toute la hauteur">${icon('panelRight')}</button>
     <button type="button" class="has-icon" data-auto-big aria-pressed="false" aria-label="Atelier en grand" title="Atelier en grand : la vue 3D devient une vignette, et le panneau garde la hauteur pendant le test">${icon('scale')}</button>
     <button type="button" class="has-icon" data-auto-collapse aria-pressed="false" aria-label="Replier le panneau" title="Replier ou déplier le panneau">${icon('down')}</button>
   </div>
   <div class="auto-bar">
+    <button type="button" data-auto-fold hidden>Replier</button>
+    <button type="button" data-auto-unisolate hidden>Quitter le montage</button>
     <label class="auto-field" data-wiring-only>Énigme <select data-auto-group title="Montrer tout le câblage, une seule énigme (des objets reliés entre eux), ou ce qui n’est relié à rien"></select></label>
     <span class="auto-rule" data-wiring-only data-auto-rule role="group" aria-label="Relier par une règle"></span>
     <span class="auto-test" data-auto-test role="group" aria-label="Commandes du test" hidden></span>
@@ -101,7 +115,7 @@ const markup = `
     <button type="button" class="has-icon" data-wiring-only data-auto-all aria-pressed="false" aria-label="Toutes les entrées" title="Montrer toutes les entrées des nœuds, y compris les commandes rarement reliées d’une animation (pause, sens inverse, vitesse…)">${icon('sliders')}</button>
     <button type="button" class="has-icon" data-wiring-only data-auto-fit aria-pressed="false" aria-label="Ajuster à la largeur" title="Ajuster le graphe à la largeur du panneau">${icon('fit')}</button>
   </div>
-  <div class="auto-body"><div class="auto-reactions" data-auto-reactions data-reactions-only></div><canvas class="auto-graph" data-wiring-only data-auto-graph tabindex="0" aria-label="Graphe du câblage : capteurs à gauche, logique au milieu, actionneurs à droite. La barre « Quand… alors… » relie au clavier. Au clavier : les flèches vont de nœud en nœud (avec Maj, elles ajoutent à la sélection), Entrée parcourt les fils du nœud, L tire un fil vers une entrée choisie aux flèches, F2 renomme, la touche Menu ou Maj+F10 liste ce qui peut se faire. Touches + et − pour zoomer, 0 pour revenir à 100 %. Ctrl+D duplique la sélection avec ses fils."></canvas>
+  <div class="auto-body"><section data-auto-mixed aria-label="Synthèse du niveau"></section><div class="auto-reactions" data-auto-reactions data-reactions-only></div><canvas class="auto-graph" data-wiring-only data-auto-graph tabindex="0" aria-label="Graphe du câblage : capteurs à gauche, logique au milieu, actionneurs à droite. Port rond pour oui ou non, carré pour un nombre. La barre « Quand… alors… » relie au clavier. Au clavier : les flèches vont de nœud en nœud (avec Maj, elles ajoutent à la sélection), Entrée parcourt les fils du nœud, L tire un fil vers une entrée choisie aux flèches, F2 renomme, la touche Menu ou Maj+F10 liste ce qui peut se faire. Touches + et − pour zoomer, 0 pour revenir à 100 %. Ctrl+D duplique la sélection avec ses fils."></canvas>
     <p class="auto-empty" data-wiring-only data-auto-empty hidden></p>
     <div class="auto-rules" data-wiring-only data-auto-rules aria-label="Règles de la salle, en phrases" hidden></div>
     <div class="auto-stack" data-wiring-only data-auto-stack role="region" aria-label="Suite d’actions" hidden></div>
@@ -169,6 +183,31 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   let full: WiringGraph = wiringGraph({ entities: [], links: [] });
   /** The graph drawn: `full`, or one puzzle of it. */
   let shown = full;
+  const leaveMontage = q<HTMLButtonElement>('[data-auto-unisolate]');
+  const fold = q<HTMLButtonElement>('[data-auto-fold]');
+  fold.onclick = () => {
+    if (!isolation) return;
+    const previous = isolation.detail;
+    if (previous) delete isolation.detail;
+    else isolation.detail = view.snapshot();
+    shownRoom = undefined;
+    render();
+    if (previous) view.restore(previous);
+    canvas.focus();
+  };
+  let isolation: { detail?: ReturnType<GraphView['snapshot']>; ids: readonly string[]; framing: ReturnType<GraphView['snapshot']> } | undefined;
+  function endIsolation(restore: boolean) {
+    const previous = isolation;
+    if (!previous) return;
+    isolation = undefined;
+    shownRoom = undefined;
+    render();
+    if (restore) {
+      view.restore(previous.framing);
+      canvas.focus();
+    }
+  }
+  leaveMontage.onclick = () => endIsolation(true);
   let shownRoom: Room | undefined;
   let shownChoice = '';
   let wasEditing: boolean | undefined;
@@ -295,7 +334,17 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     // The folded inputs count too: a wire dropped on a gate opens its next one.
     const type = [...target?.inputs ?? [], ...target?.spare ?? []].find(item => item.name === input)?.type;
     if (!source || !type) return report(type ? 'Cet objet n’émet pas de signal.' : 'Cet objet n’a pas cette entrée.');
-    write({ conditions: [{ source }], steps: [{ action: { key: `${to}/${input}`, label: '', group: 'object', type, entity: to, input } }] });
+    const current = room();
+    if (!current || !editor.editing) return;
+    const why = refusal(current, from, to, input);
+    if (why) return report(why);
+    const apply = () => {
+      if (!on || !editor.editing || room() !== current) return report('La salle a changé. Recommencez le câblage.');
+      write({ conditions: [{ source }], steps: [{ action: { key: `${to}/${input}`, label: '', group: 'object', type, entity: to, input } }] });
+    };
+    const before = current.links.find(link => link.to === to && link.input === input);
+    if (before && before.from !== from) confirmWire(host, label(before.from), label(from), label(to), input, apply);
+    else apply();
   }
   /** « Couper le fil » cuts the wire picked; with a logic block picked instead, it removes the block. */
   const cutLabel = cutButton.querySelector('span')!;
@@ -324,11 +373,21 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     return true;
   }
   /** Duplicates nodes with their wiring (the selection, or what « Copier » holds), as one undo step. */
-  function duplicate(ids: readonly string[] = picked(), offset = 0.25) {
+  function duplicate(ids: readonly string[] = picked(), offset = 0.25, preview = false) {
     const current = room();
     if (!current || !editor.editing) return;
     const result = duplicateMontage(current, ids, offset);
     if ('refusal' in result) return report(result.refusal);
+    if (!preview) return applyCopy(result, ids);
+    const session = editor.documentSession;
+    reviewCopy(host, result, candidate => {
+      if (!editor.editing || current !== room() || session !== editor.documentSession) {
+        return report('La salle a changé. Relancez l’aperçu de la copie.');
+      }
+      applyCopy(candidate, ids);
+    });
+  }
+  function applyCopy(result: Duplicated<Room>, ids: readonly string[]) {
     const heads = ids.flatMap(id => result.ids.get(id) ?? []);
     if (!commit(result.room, heads[0])) return;
     // A copy stays out of the 3D view when its model does: backstage blocks, and what the author hid.
@@ -752,6 +811,14 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     openRule,
     remove: () => void (cut() || removePicked() || removeChosen()),
     duplicate: () => duplicate(),
+    previewCopy: () => duplicate(picked(), 0.25, true),
+    isolate() {
+      isolation = { ids: picked(), framing: isolation?.framing ?? view.snapshot() };
+      shownRoom = undefined;
+      render();
+      canvas.focus();
+    },
+    previewBoundary: () => showBoundary(host, full, picked()),
     blocks(where) {
       // The palette goes by what is selected: the wire or the node the menu was opened on.
       if (where.edge) pickWire(where.edge);
@@ -806,13 +873,32 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
    * « Logique » in the left panel (docs/62, PM-1): every system that programs the level in one
    * list; a line opens in the view, the atelier or the dialog that edits it.
    */
-  const showView = (wanted: View) => { if (currentView() !== wanted) dock.querySelector<HTMLButtonElement>(`[data-auto-view="${wanted}"]`)!.click(); };
+  const showView = (wanted: View) => { if (currentView() !== wanted || (editor.editing && prefs.collapsed)) dock.querySelector<HTMLButtonElement>(`[data-auto-view="${wanted}"]`)!.click(); };
+  const index = presentationIndex();
+  const createReaction = (mode: 'when' | 'do') => { showView('reactions'); reactionsPanel.create(mode); };
   const logicIndex = mountLogicIndex(host.querySelector<HTMLElement>('[data-logic-index]')!, {
-    room,
+    index, room, wire,
     selected: () => editor.selection?.id,
-    create: mode => { showView('reactions'); reactionsPanel.create(mode); },
-    open(target: LogicOpen) {
-      if (target.at === 'reaction') { showView('reactions'); reactionsPanel.open(target.id); }
+    create: createReaction,
+    guided(revision, selectionId, reaction) {
+      if (!editor.editing || editor.document !== revision || editor.selection?.id !== selectionId) {
+        report('Le niveau ou la sélection a changé. Reprenez la création depuis Logique.');
+        return;
+      }
+      showView('reactions');
+      reactionsPanel.fill(revision);
+      if (reactionsPanel.insertReaction(reaction)) {
+        reactionsPanel.showList(false);
+        q('[data-rx-jump="label"]').focus();
+      }
+    },
+    open(target: LogicOpen, keyboard) {
+      if (target.at === 'reaction') {
+        showView('reactions');
+        reactionsPanel.open(target.id);
+        if (shell.hasAttribute('data-auto-central')) reactionsPanel.showList(false);
+        if (keyboard && shownReaction?.id === target.id) q('[data-rx-jump="label"]').focus();
+      }
       else if (target.at === 'memory') { showView('reactions'); reactionsPanel.openMemory(target.id); }
       else if (target.at === 'rule') { showView('wiring'); openRule(target); }
       else if (target.at === 'animation') lab.animate(target.clip);
@@ -820,14 +906,18 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       else lab.objectives?.();
     },
   }, signal);
+  const mixedRoot = q('[data-auto-mixed]');
+  let mixed: ReturnType<typeof mountMixed> | undefined;
+  let documentSession = editor.documentSession;
+  let overview = false;
   // A right click on an object of the view: what can be programmed with it (docs/62, PM-6).
   mountViewMenu(host, {
-    active: () => on && editor.editing,
+    active: () => on && editor.editing && !shell.querySelector('.auto-camera[open]'),
     room,
     ray: (x, y) => lab.session().edit.ray(x, y),
-    pickable: id => !editor.isHidden(id) && !editor.isLocked(id) && !lab.session().edit.cutaway.has(id),
+    pickable: id => !editor.previewMasked(id) && !editor.isHidden(id) && !editor.isLocked(id) && !lab.session().edit.cutaway.has(id),
     select: id => editor.select(id),
-    create: mode => { showView('reactions'); reactionsPanel.create(mode); },
+    create: createReaction,
     logic: () => { host.querySelector<HTMLButtonElement>('[data-left-tab="logic"]')?.click(); logicIndex.focus(); },
   }, signal);
   for (const tab of host.querySelectorAll<HTMLButtonElement>('[data-left-tab="logic"], [data-left-tab="tree"]')) {
@@ -841,19 +931,67 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   /** The view shown: the author's choice; before any, the wiring for a room built with wires only. */
   const currentView = (): View => {
     const current = room();
+    if (overview && editor.editing) return 'mixed';
     return prefs.view ?? (current?.links.length && !current.reactions?.length && !current.memories?.length ? 'wiring' : 'reactions');
+  };
+  q<HTMLButtonElement>('[data-auto-snapshot]').onclick = () => {
+    if (on && !editor.editing) testSnapshot(host, lab.session().world, tools.chosen);
+  };
+  const focusButton = q<HTMLButtonElement>('[data-auto-focus]');
+  function focusColumns(enabled: boolean) {
+    shell.toggleAttribute('data-auto-focus', enabled);
+    focusButton.setAttribute('aria-pressed', String(enabled));
+  }
+  focusButton.onclick = () => {
+    if (prefs.collapsed) { prefs.collapsed = false; savePrefs(); }
+    focusColumns(!shell.hasAttribute('data-auto-focus'));
+    applyLayout();
+  };
+
+  const back = q<HTMLButtonElement>('[data-auto-back]');
+  const history: { mode: View; graph: ReturnType<GraphView['snapshot']> }[] = [];
+  let returning = false;
+  function resetNavigation() {
+    overview = false;
+    mixedRoot.replaceChildren();
+    mixed = undefined;
+    logicIndex.clearTabs();
+    history.length = 0;
+    back.disabled = true;
+    focusColumns(false);
+  }
+  back.onclick = () => {
+    const previous = history.pop();
+    if (!previous) return;
+    returning = true;
+    try {
+      showView(previous.mode);
+      if (previous.mode === 'wiring') view.restore(previous.graph);
+      back.disabled = !history.length;
+      q<HTMLButtonElement>(`[data-auto-view="${previous.mode}"]`).focus();
+    } finally { returning = false; }
   };
   function applyView() {
     const shownView = currentView();
     dock.dataset.view = shownView;
-    for (const tab of dock.querySelectorAll<HTMLButtonElement>('[data-auto-view]')) tab.setAttribute('aria-selected', String(tab.dataset.autoView === shownView));
+    for (const tab of dock.querySelectorAll<HTMLButtonElement>('[data-auto-view]')) {
+      tab.setAttribute('aria-selected', String(tab.dataset.autoView === shownView));
+      tab.tabIndex = tab.dataset.autoView === shownView ? 0 : -1;
+    }
   }
   for (const tab of dock.querySelectorAll<HTMLButtonElement>('[data-auto-view]')) {
     tab.onclick = () => {
       const next = tab.dataset.autoView as View;
-      prefs.view = next;
-      savePrefs();
-      if (next === 'reactions') { setRead(false); stackPanel.close(); closeWhy(); closeMenu(); } else reactionsPanel.release();
+      if (editor.editing && prefs.collapsed) { prefs.collapsed = false; savePrefs(); }
+      if (!returning && currentView() !== next) {
+        if (history.length >= 16) history.shift();
+        history.push({ mode: currentView(), graph: view.snapshot() });
+        back.disabled = false;
+      }
+      overview = next === 'mixed';
+      if (next !== 'mixed') { prefs.view = next; savePrefs(); }
+      if (next !== 'wiring') { setRead(false); stackPanel.close(); closeWhy(); closeMenu(); }
+      if (next !== 'reactions') reactionsPanel.release();
       applyView();
       applyLayout();
       // The graph was hidden: drawn again at its size.
@@ -861,6 +999,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       render();
       view.invalidate();
       redrawPlan();
+      if (overview) return report('Mixte : choisissez une ligne pour ouvrir son atelier. Ctrl+F pour chercher dans le niveau.');
       report(next === 'reactions' ? 'Réactions : choisissez-en une à gauche, ou « + Réaction ». Chaque changement de la fiche est enregistré (Ctrl+Z pour revenir).'
         : 'Câblage avancé : le circuit des signaux, fil par fil. Les réactions s’écrivent dans l’onglet « Réactions ».');
     };
@@ -869,7 +1008,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   // ---- Showing ---------------------------------------------------------------------------------
   const option = (text: string, value: string) => new Option(text, value);
   const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? 's' : ''}`;
-  function render() {
+  function render(): void {
     const current = room();
     const editing = editor.editing;
     if (!current) return;
@@ -881,7 +1020,13 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       const puzzles = full.groups.filter(group => group.id !== 'free');
       groupSelect.replaceChildren(option(`Tout (${puzzles.length} énigme${puzzles.length > 1 ? 's' : ''})`, 'all'), ...full.groups.map(group => option(`${group.label} (${group.nodes.length})`, group.id)));
       groupSelect.value = choice;
-      shown = choice === 'all' ? full : wiringGraph(current, choice, prefs.all);
+      const isolated = isolation && editing && currentView() === 'wiring' ? montageView(full, isolation.ids) : undefined;
+      if (!isolated) isolation = undefined;
+      fold.hidden = leaveMontage.hidden = !isolated;
+      fold.textContent = isolation?.detail ? 'Déplier' : 'Replier';
+      fold.setAttribute('aria-pressed', String(!!isolation?.detail));
+      groupSelect.parentElement!.hidden = !!isolated;
+      shown = isolated && isolation?.detail ? foldMontage(isolated, isolation.ids) : isolated ?? (choice === 'all' ? full : wiringGraph(current, choice, prefs.all));
       // The wiring changed: a wire being pulled from the keyboard aimed at inputs of the old one.
       gestures.reset();
       view.set(shown, editing);
@@ -910,7 +1055,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     }
     if (!editing) closeMenu();
     q('[data-auto-rule]').hidden = paletteBar.hidden = cutButton.hidden = copyButton.hidden = !editing;
-    q('[data-auto-test]').hidden = whyButton.hidden = editing;
+    q('[data-auto-snapshot]').hidden = q('[data-auto-test]').hidden = whyButton.hidden = editing;
     // « Toutes les entrées » serves the wiring: it leaves its place to the commands of the test.
     allButton.hidden = !editing;
     // An object picked in the view or in the tree takes the place of the wire picked.
@@ -929,11 +1074,16 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     syncCut();
     const chosen = editing ? editor.selection?.id : undefined;
     // A selection made in the 3D view or in the tree shows where it stands in the graph.
-    if (chosen && choice !== 'all' && !full.groups.find(group => group.id === choice)?.nodes.includes(chosen) && full.nodes.some(node => node.id === chosen)) {
+    if (isolation && chosen && !isolation.ids.includes(chosen) && !shown.nodes.some(node => node.id === chosen) && full.nodes.some(node => node.id === chosen)) return endIsolation(false);
+    if (!isolation && chosen && choice !== 'all' && !full.groups.find(group => group.id === choice)?.nodes.includes(chosen) && full.nodes.some(node => node.id === chosen)) {
       choice = 'all';
       return render();
     }
     logicIndex.fill();
+    if (currentView() === 'mixed') {
+      mixed ??= mountMixed(mixedRoot, logicIndex.visit, commit, createReaction);
+      mixed.fill(current, index(current), chosen);
+    }
     if (editing) {
       reactionsPanel.selection(chosen);
       view.select(chosen, true);
@@ -953,30 +1103,78 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   // While the level plays the game comes first: the panel starts folded (its bar stays, to unfold
   // the test tools on demand); the author's own folding applies to editing only.
   let testOpen = false;
+  // Only grouped controls own these keys. Native form fields and the canvas keep theirs.
+  dock.addEventListener('keydown', event => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented) return;
+    const target = event.target;
+    if (!(target instanceof HTMLButtonElement)) return;
+    if (event.key === 'Escape' && target.closest('.rx-jumps') && shownReaction) {
+      if (reactionsPanel.cancel() || logicIndex.returnToReaction(shownReaction.id)) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      return;
+    }
+    if (!target.matches('[data-auto-view], [data-rx-tab], [data-rx-do-view]')) return;
+    const items = [...target.parentElement!.querySelectorAll('button')].filter(item => !item.disabled && item.getClientRects().length);
+    const at = items.indexOf(target);
+    if (at < 0) return;
+    let next: number;
+    if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = items.length - 1;
+    else if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') next = (at + (event.key === 'ArrowRight' ? 1 : -1) + items.length) % items.length;
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+    items[next]!.focus();
+    items[next]!.click();
+  }, { signal });
+
+  const camera = q<HTMLButtonElement>('[data-auto-camera]');
+  const preview = roomPreview(shell, camera, lab, signal);
+  const grip = q('[data-auto-resize]');
+  let visibleShare = 0;
+  const maxShare = () => editor.editing ? SHARE.max : 0.38;
   const dockFolded = () => editor.editing ? prefs.collapsed : !testOpen;
   const applyLayout = () => {
     const top = Math.round(body.getBoundingClientRect().top + window.scrollY);
     const available = Math.max(VIEW_MIN + DOCK_MIN, window.innerHeight - top - 12);
     // While the level plays the view comes first — unless the graph was asked in large.
-    const own = dock.dataset.view === 'reactions' ? prefs.rxShare : prefs.share;
-    const share = prefs.big ? (editor.editing ? 1 : BIG.test) : editor.editing ? own : Math.min(own, 0.38);
-    const viewMin = prefs.big && editor.editing ? BIG.view : VIEW_MIN;
+    const own = dock.dataset.view === 'wiring' ? prefs.share : prefs.rxShare;
+    const focused = editor.editing && shell.hasAttribute('data-auto-focus');
+    const central = editor.editing && !planOn && !dockFolded();
+    shell.toggleAttribute('data-auto-central', central);
+    preview(central);
+    camera.hidden = !central;
+    const large = !central && prefs.big;
+    const share = large ? (editor.editing ? 1 : BIG.test) : Math.min(own, maxShare());
+    const viewMin = large && editor.editing ? BIG.view : VIEW_MIN;
     // The row of the views (« Réactions », « Câblage avancé ») is added to the panel, not taken from the graph.
     const head = q('.auto-head').offsetHeight;
-    const dockHeight = dockFolded() ? 44 : Math.max(DOCK_MIN, Math.min(available - viewMin - 6, Math.round(available * share) + head));
+    const heightAt = (value: number) => Math.max(DOCK_MIN, Math.min(available - viewMin - 6, Math.round(available * value) + head));
+    const dockHeight = central ? available : dockFolded() ? 44 : heightAt(share);
+    visibleShare = (dockHeight - head) / available;
     shell.style.setProperty('--auto-dock', `${dockHeight}px`);
     shell.style.setProperty('--auto-view', `${available - dockHeight - 6}px`);
     shell.style.setProperty('--auto-all', `${available}px`);
     dock.dataset.collapsed = String(dockFolded());
-    shell.toggleAttribute('data-auto-large', prefs.big && !dockFolded());
+    shell.toggleAttribute('data-auto-large', large && !dockFolded());
+    grip.hidden = central || large || dockFolded();
+    const max = heightAt(maxShare());
+    grip.setAttribute('aria-valuemin', String(heightAt(SHARE.min)));
+    grip.setAttribute('aria-valuemax', String(max));
+    grip.setAttribute('aria-valuenow', String(dockHeight));
+    grip.setAttribute('aria-valuetext', dockHeight + ' pixels');
+    grip.tabIndex = heightAt(SHARE.min) < max ? 0 : -1;
     // Three columns (NL-4, q. 580): the settings keep the whole height, unless the panel is widened
     // (or the atelier is in large, whose graph takes the whole width).
     // Under 1280 px the middle column is too narrow for the graph and the card: the panel keeps the width.
     const forced = prefs.big || window.innerWidth < WIDE_BELOW;
-    shell.toggleAttribute('data-auto-wide', prefs.wide || forced);
+    shell.toggleAttribute('data-auto-wide', !central && (prefs.wide || forced));
     const wide = q<HTMLButtonElement>('[data-auto-wide]');
     wide.setAttribute('aria-pressed', String(prefs.wide || forced));
-    wide.disabled = forced;
+    wide.disabled = forced || focused;
+    wide.hidden = bigButton.hidden = focused || central;
     wide.setAttribute('aria-label', prefs.wide ? 'Rétrécir le panneau' : 'Élargir le panneau');
     const collapse = q<HTMLButtonElement>('[data-auto-collapse]');
     collapse.innerHTML = icon(dockFolded() ? 'up' : 'down');
@@ -986,7 +1184,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     return available;
   };
   q<HTMLButtonElement>('[data-auto-collapse]').onclick = () => {
-    if (editor.editing) { prefs.collapsed = !prefs.collapsed; savePrefs(); } else testOpen = !testOpen;
+    if (editor.editing) { prefs.collapsed = !prefs.collapsed; if (prefs.collapsed) focusColumns(false); savePrefs(); } else testOpen = !testOpen;
     applyLayout();
   };
   q<HTMLButtonElement>('[data-auto-wide]').onclick = () => { prefs.wide = !prefs.wide; savePrefs(); applyLayout(); };
@@ -1040,11 +1238,13 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   };
   // Ctrl+F from the graph or from the page goes to this search: the browser's own finds nothing in a drawing.
   window.addEventListener('keydown', event => {
-    if (!on || dockFolded() || rules.shown || !(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 'f') return;
+    if (!on || rules.shown || !(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 'f') return;
     if (event.target !== document.body && !dock.contains(event.target as Node)) return;
     event.preventDefault();
     event.stopPropagation();
-    const field = dock.dataset.view === 'reactions' ? q<HTMLInputElement>('[data-rx-find]') : findInput;
+    if (dockFolded()) q<HTMLButtonElement>('[data-auto-collapse]').click();
+    if (dock.dataset.view === 'reactions') reactionsPanel.showList();
+    const field = overview && mixed ? mixed.search : dock.dataset.view === 'reactions' ? q<HTMLInputElement>('[data-rx-find]') : findInput;
     field.focus();
     field.select();
   }, { capture: true, signal });
@@ -1058,24 +1258,34 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     shownRoom = undefined;
     render();
   };
-  const clampShare = (value: number) => Math.max(SHARE.min, Math.min(SHARE.max, value));
-  const grip = q('[data-auto-resize]');
+  const clampShare = (value: number) => Math.max(SHARE.min, Math.min(maxShare(), value));
   grip.addEventListener('pointerdown', event => {
-    if (dockFolded() || prefs.big) return;
+    if (grip.hidden || grip.tabIndex < 0 || event.button !== 0) return;
     grip.setPointerCapture(event.pointerId);
     const startY = event.clientY;
-    const key = dock.dataset.view === 'reactions' ? 'rxShare' : 'share';
+    const key = dock.dataset.view === 'wiring' ? 'share' : 'rxShare';
     const startShare = prefs[key];
     const available = applyLayout();
-    const move = (moveEvent: PointerEvent) => { prefs[key] = clampShare(startShare + (startY - moveEvent.clientY) / available); applyLayout(); };
+    const startVisible = visibleShare;
+    const move = (moveEvent: PointerEvent) => { prefs[key] = clampShare(startVisible + (startY - moveEvent.clientY) / available); applyLayout(); };
     grip.addEventListener('pointermove', move, { signal });
-    grip.addEventListener('pointerup', () => { grip.removeEventListener('pointermove', move); savePrefs(); }, { once: true, signal });
+    const finish = (end: PointerEvent) => {
+      grip.removeEventListener('pointermove', move);
+      grip.removeEventListener('pointerup', finish);
+      grip.removeEventListener('pointercancel', finish);
+      if (end.type === 'pointercancel') { prefs[key] = startShare; applyLayout(); }
+      else savePrefs();
+    };
+    grip.addEventListener('pointerup', finish, { signal });
+    grip.addEventListener('pointercancel', finish, { signal });
   }, { signal });
   grip.addEventListener('keydown', event => {
-    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    if (grip.hidden || grip.tabIndex < 0 || !['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
-    const key = dock.dataset.view === 'reactions' ? 'rxShare' : 'share';
-    prefs[key] = clampShare(prefs[key] + (event.key === 'ArrowUp' ? 0.04 : -0.04));
+    event.stopPropagation();
+    const key = dock.dataset.view === 'wiring' ? 'share' : 'rxShare';
+    prefs[key] = event.key === 'Home' ? SHARE.min : event.key === 'End' ? maxShare()
+      : clampShare(visibleShare + (event.key === 'ArrowUp' ? 0.04 : -0.04));
     savePrefs();
     applyLayout();
   }, { signal });
@@ -1123,6 +1333,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     offset: id => reactionsPanel.offset(id),
     record: (candidate, current) => reactionsPanel.record(candidate, current),
     turn: (axis, degrees, ids) => reactionsPanel.turn(axis, degrees, ids),
+    previewTarget: reactionsPanel.poseTarget,
     key(event) {
       if (reactionsPanel.keyDown(event)) return true;
       // A block being dragged from the palette: Échap drops the gesture, not the selection.
@@ -1285,6 +1496,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   planButton.addEventListener('click', () => {
     planOn = !planOn;
     try { localStorage.setItem(PLAN_KEY, planOn ? 'on' : 'off'); } catch { /* Kept for this visit only. */ }
+    applyLayout();
     syncPlan();
     if (planOn) plan.fit();
     report(planOn ? 'Plan : les objets reliés en couleur et leurs fils. Un clic choisit un objet (Maj : en ajoute), glisser déplace le plan, la molette zoome.' : 'Vue 3D : la salle telle qu’elle est.');
@@ -1294,13 +1506,22 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     if (!on) return;
     const editing = editor.editing;
     const mode = editing ? 'edit' : 'test';
+    if (documentSession !== editor.documentSession) {
+      documentSession = editor.documentSession;
+      isolation = undefined;
+      shownRoom = undefined;
+      resetNavigation();
+      logicIndex.reset();
+    }
     if (shell.dataset.automate !== mode) {
       // Back from a test: its speed and its forced signals end with it.
       if (shell.dataset.automate === 'test') tools.leave();
+      resetNavigation();
       shell.dataset.automate = mode;
       testOpen = false;
       reactionsPanel.test(!editing);
       applyLayout();
+      editor.previewOnly(editing);
       if (editing) editor.setPose(hooks);
       else tools.enter();
       report(editing ? '' : 'Le niveau joue : les fils allumés portent un signal. Cliquez un nœud pour le commander (⚑ : forcé), « Lancer… » fait partir une animation. « Éditer » revient à l’atelier.');
@@ -1345,6 +1566,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       return;
     }
     on = false;
+    editor.previewOnly(false);
     syncPlan();
     clearInterval(poll);
     poll = 0;
@@ -1358,6 +1580,9 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     }
     toggle.setAttribute('aria-pressed', 'false');
     dock.hidden = true;
+    resetNavigation();
+    preview(false);
+    shell.removeAttribute('data-auto-central');
     delete shell.dataset.automate;
     shell.removeAttribute('data-auto-large');
     shell.removeAttribute('data-auto-wide');
