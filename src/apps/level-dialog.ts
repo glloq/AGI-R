@@ -96,9 +96,10 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
   const test = button('Tester le niveau', () => { dialog.close(); actions.test(); }, 'Ferme les réglages et joue la salle éditée');
   const exporter = button('Exporter…', () => { dialog.close(); actions.export(); }, 'Salle JSON, ou avec ses images');
   dialog.append(
-    el('header', { className: 'level-head' }, heading, close),
+    // « Fermer » at the bottom right, the red cross in the top right corner (lot LAB-1).
+    el('header', { className: 'level-head' }, heading),
     tablist, panel,
-    el('footer', { className: 'level-foot' }, count, message, el('span', { className: 'level-foot-actions' }, peek, test, exporter)),
+    el('footer', { className: 'level-foot' }, count, message, el('span', { className: 'level-foot-actions' }, peek, test, exporter, close)),
   );
   host.querySelector('[data-studio]')!.append(dialog);
 

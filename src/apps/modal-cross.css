@@ -1,0 +1,6 @@
+/* Lot LAB-1: the red cross of every Lab window, top right. */
+.modal-cross { position: absolute; top: 6px; right: 6px; z-index: 5; width: 26px; height: 26px; min-height: 0; padding: 0;
+  display: grid; place-items: center; border: 1px solid #7a2a2a; border-radius: 50%; background: #c0392b; color: #fff;
+  font: 700 13px/1 system-ui, sans-serif; cursor: pointer; }
+.modal-cross:hover, .modal-cross:focus-visible { background: #e04a3a; outline: 2px solid #ffb3a8; outline-offset: 1px; }
+.studio-modal .modal-close-end { margin-left: auto; }
