@@ -1,3 +1,4 @@
+import { grainZoneSchema } from './material-grain';
 import * as z from 'zod/mini';
 import { positionAt, type Positions } from './positions';
 
@@ -90,6 +91,7 @@ export type ModelClip = z.infer<typeof modelClipSchema>;
 const fraction = num(0, 1);
 export const modelManifestSchema = z.strictObject({
   version: z.literal(1),
+  grainZones: z.optional(z.record(grainZoneSchema, z.string().check(z.maxLength(40)))),
   label: text(1, 40),
   /** Bounds of the visible meshes at rest (metres) and their centre in the model's space. */
   size: z.tuple([num(MODEL_LIMITS.minSize, MODEL_LIMITS.maxSize), num(MODEL_LIMITS.minSize, MODEL_LIMITS.maxSize), num(MODEL_LIMITS.minSize, MODEL_LIMITS.maxSize)]),

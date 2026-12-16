@@ -1,3 +1,4 @@
+import { GrainTextures } from '../material-grain';
 import {
   AmbientLight, Box3, Box3Helper, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, DoubleSide, EdgesGeometry, FrontSide, GridHelper, Group, HemisphereLight,
   LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshNormalMaterial, NearestFilter, OrthographicCamera,
@@ -104,6 +105,7 @@ export class AssetViewportScene {
   readonly grid = new GridHelper(4, 40, 0x51626e, 0x2a3640);
   private readonly nodes = new Map<string, NodeEntry>();
   private materials: Material[] = [];
+  private readonly grains = new GrainTextures();
   private materialSource: MeshAsset['materials'] | undefined;
   private display: DisplayMode = 'solid';
   /** « Rayons X »: surfaces see-through, so that what is behind can be seen and chosen. */
@@ -138,7 +140,7 @@ export class AssetViewportScene {
     const sun = new DirectionalLight(0xffffff, 2.2);
     sun.position.set(3, 6, 4);
     this.scene.add(new HemisphereLight(0xe8f8ff, 0x445260, 1.2), new AmbientLight(0xffffff, 0.5), sun, this.grid, this.root, this.overlays, this.gizmo.group, this.pivot.group, this.hovered);
-    this.owned.push(this.grid, this.normalMaterial, this.gizmo, this.pivot, this.hovered.geometry, this.hovered.material, this.colliderMaterial, this.colliderEdges);
+    this.owned.push(this.grains, this.grid, this.normalMaterial, this.gizmo, this.pivot, this.hovered.geometry, this.hovered.material, this.colliderMaterial, this.colliderEdges);
   }
 
   /**
@@ -157,7 +159,7 @@ export class AssetViewportScene {
         case 'checker': return new MeshBasicMaterial({ map: this.checker ??= checkerTexture(), side: material.doubleSided ? DoubleSide : FrontSide });
         case 'normals': return this.normalMaterial;
         default: {
-          const made = materialFor(material, material.picture ? this.pictures?.(material) : undefined);
+          const made = materialFor(material, material.picture ? this.pictures?.(material) : undefined, this.grains);
           if (this.display === 'flat') made.flatShading = true;
           if (this.display === 'wire') { made.transparent = true; made.opacity = 0.55; }
           return made;
@@ -245,7 +247,7 @@ export class AssetViewportScene {
           entry = { object, mesh, faceOfTriangle, ...(hidden ? { hidden } : {}), dispose: () => geometry.dispose() };
         } else if (node.asset) {
           const other = resolve?.(node.asset.id, node.asset.revision);
-          const merged = other ? mergedAssetObject(other, resolve, undefined, this.pictures) : undefined;
+          const merged = other ? mergedAssetObject(other, resolve, undefined, this.pictures, this.grains) : undefined;
           const object = merged ? merged.object : new Mesh(new BufferGeometry(), new MeshBasicMaterial({ color: 0xc0392b, wireframe: true }));
           entry = { object, ...(ref ? { ref } : {}), dispose: () => { if (merged) merged.dispose(); else { object.geometry.dispose(); (object.material as Material).dispose(); } } };
         } else continue;

@@ -1731,6 +1731,7 @@ export class View {
     const own = glb || marking ? undefined : this.models?.instantiate(entity);
     const instance = glb || own || !packable(entity) ? undefined : this.kitPack?.instantiate(entity);
     const packed = own ? this.lease.adopt(own.object) : instance && this.lease.adopt(instance);
+    if (own && packed) this.surfaces.grains.applyModel(packed);
     const source = glb ?? packed;
     if (!source && (isStatic(entity) || this.fixedPosters.has(entity.id)) && !this.editable && !this.animated.has(entity.id)) {
       if (entity.mechanism?.type === 'conveyor') {

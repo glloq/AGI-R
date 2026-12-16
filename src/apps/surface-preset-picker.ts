@@ -1,3 +1,4 @@
+import { grainForSurface, grainLevelLabels, grainLevels, type GrainLevel } from '../content/material-grain';
 import type { FloorPlan, Room } from '../content/room';
 import { floorPreset, presetLabel, ROLL_SOUNDS, surfacePresets, type SurfaceUse } from '../content/surface-presets';
 import { finishDefaults, isPictureId, surfaceMaterials, type ProceduralMaterialId } from '../content/surface-materials';
@@ -148,10 +149,15 @@ export function openSurfaceFinish(use: SurfaceUse, start: PlanFinish, change: (n
     ? el('p', { className: 'hint' }, `Roulement de R-01 : ${ROLL_SOUNDS[preset.roll]}. Adhérence conseillée : ${PHYSICS_LABELS[preset.physics].toLowerCase()} (réglée dans « Physique » du sol).`)
     : procedural ? el('p', { className: 'hint' }, use === 'walls' ? 'Les murs d’une pièce prennent tous ce revêtement, côté pièce.' : 'Tout le plafond de la pièce prend ce revêtement.')
       : el('p', { className: 'hint' }, 'Image importée : ses couleurs et sa place se règlent dans l’inspecteur.');
+  const grain = el('select', { ariaLabel: 'Grain' });
+  grain.dataset.finishGrain = '';
+  grain.append(new Option('Par défaut', ''), ...grainLevels.map(level => new Option(grainLevelLabels[level], level)));
+  grain.value = finish.grain ?? '';
+  grain.onchange = () => grain.value ? send({ grain: grain.value as GrainLevel }) : send({}, ['grain']);
   const reset = el('button', { type: 'button', title: 'Teinte, motif et finition du preset' }, 'Valeurs du preset');
   reset.dataset.finishReset = '';
   reset.onclick = () => {
-    send({}, ['tint', 'scale', 'rotation', 'roughness', 'metalness', 'emission', 'relief']);
+    send({}, ['tint', 'scale', 'rotation', 'roughness', 'metalness', 'emission', 'relief', 'grain']);
     close();
     openSurfaceFinish(use, finish, change, room);
   };
@@ -163,6 +169,7 @@ export function openSurfaceFinish(use: SurfaceUse, start: PlanFinish, change: (n
     block('Couleur', el('div', { className: 'surface-finish-row' }, tint, plain)),
     block('Motif', el('label', {}, 'Taille (m) ', scale), turns),
     block('Finition',
+      ...(grainForSurface(finish.material) ? [el('label', {}, 'Grain ', grain)] : []),
       slider('roughness', 'Rugosité', 1, defaults.roughness, '0 : lisse et brillant, 1 : mat'),
       slider('metalness', 'Réflexion', 1, defaults.metalness, 'Reflets de la pièce sur la surface (ancien réglage « Métal »)'),
       slider('emission', 'Émission', 2, 0, 'La surface brille de sa propre couleur, sans éclairer la pièce')),

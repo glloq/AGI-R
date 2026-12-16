@@ -1,3 +1,4 @@
+import { defaultGrain, grainLabels, grainLevelLabels, grainLevels, grainPatterns, type GrainLevel, type GrainPattern } from '../../content/material-grain';
 import { ASSET_CLIP_LIMIT, ASSET_PART_LIMIT, assetFamilies, industrialPalette, type AssetClip, type AssetFamily, type AssetMaterial, type AssetNode, type AssetPart } from '../../content/mesh-asset';
 import { clipDuration, clipPoints, partOfNode, pivotPresets, type PivotPreset } from '../../content/mesh-asset-parts';
 import { eased, MODEL_LIMITS, modelRoleLabels, modelRoles, type ModelRole } from '../../content/model-manifest';
@@ -482,6 +483,23 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
         swatch.style.background = hex(entry.color);
         return swatch;
       }));
+      const recipe = h('select');
+      recipe.dataset.meshGrainPattern = String(index);
+      recipe.append(new Option('Aucun', ''), ...grainPatterns.map(pattern => new Option(grainLabels[pattern], pattern)));
+      recipe.value = material.grain?.pattern ?? '';
+      recipe.onchange = () => model.updateMaterial(index, { grain: recipe.value ? { ...defaultGrain(recipe.value as GrainPattern), ...material.grain, pattern: recipe.value as GrainPattern } : undefined });
+      const grain = material.grain;
+      const level = h('select');
+      level.append(...grainLevels.map(value => new Option(grainLevelLabels[value], value)));
+      level.value = grain?.level ?? 'off';
+      level.onchange = () => { if (grain) model.updateMaterial(index, { grain: { ...grain, level: level.value as GrainLevel } }); };
+      const grainFields = h('div', { className: 'mesh-stack' },
+        h('label', { className: 'mesh-field' }, h('span', { textContent: 'Matière du grain' }), recipe),
+        ...(grain ? [
+          h('label', { className: 'mesh-field' }, h('span', { textContent: 'Intensité du grain' }), level),
+          numberField('Taille du motif du grain (m)', grain.tile, value => model.updateMaterial(index, { grain: { ...grain, tile: Math.min(4, Math.max(0.1, value)) } }), { step: 0.05, min: 0.1, max: 4 }),
+          numberField('Microrelief', grain.relief, value => model.updateMaterial(index, { grain: { ...grain, relief: Math.min(1, Math.max(0, value)) } }), { step: 0.05, min: 0, max: 1 }),
+        ] : []));
       const uses = model.materialUses(index);
       const details = h('details', { className: 'mesh-material' },
         h('summary', {}, dot(material.color), `${material.label}${material.emissive !== undefined ? ' ✦' : ''}${material.picture ? (material.picture.kind === 'text' ? ' ✎' : ' ▣') : ''} · ${uses} face(s)`),
@@ -490,6 +508,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
         h('span', { className: 'mesh-note', textContent: 'Styles industriels (couleur et finition) :' }),
         styles,
         pictureBlock(material, index),
+        ...(!material.picture && material.emissive === undefined ? [grainFields] : []),
         h('label', { className: 'mesh-field' }, h('span', { textContent: 'Lumineuse' }), check(material.emissive !== undefined, on => model.updateMaterial(index, { emissive: on ? material.color : undefined }), 'Zone lumineuse en jeu (voyant, écran, néon) : sa couleur éclaire, l’intensité suit l’état du voyant')),
         h('label', { className: 'mesh-field' }, h('span', { textContent: 'Deux faces' }), check(!!material.doubleSided, on => model.updateMaterial(index, { doubleSided: on ? true : undefined }), 'Visible des deux côtés (plaque fine, grillage) : coûte plus au rendu')),
         h('details', { className: 'mesh-fine' }, h('summary', { textContent: 'Réglages fins' }),
