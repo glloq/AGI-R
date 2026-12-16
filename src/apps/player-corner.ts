@@ -3,6 +3,7 @@ import { playIcon as icon } from './icons-play';
 import type { CommandPresence, Quality } from './player-settings';
 import type { World } from '../runtime/world';
 import type { RobotModeId } from '../content/robot-modes';
+import { onMasterVolume, soundMuted } from '../audio/volume';
 
 export type { CommandPresence, Quality } from './player-settings';
 
@@ -76,8 +77,18 @@ export function mountPlayerCorner(host: HTMLElement, source: () => CornerSource,
   const gear = button('player-gear has-icon', 'Réglages du jeu');
   gear.dataset.gameSettingsButton = '';
   gear.innerHTML = icon('settings');
-  gear.title = 'Réglages du jeu : qualité, luminosité, aide';
+  gear.title = 'Réglages du jeu : qualité, son, aide';
   gear.setAttribute('aria-expanded', 'false');
+  // The sound cut (JOUEUR-1, greg 2026-12-16): a crossed speaker beside the gear while the sound
+  // is cut in the settings; a click on it gives the sound back.
+  const mute = button('player-mute has-icon', 'Son coupé : remettre le son');
+  mute.dataset.soundMuted = '';
+  mute.innerHTML = icon('muted');
+  mute.title = 'Son coupé · cliquer pour remettre le son';
+  const showMute = () => { mute.hidden = !soundMuted(); };
+  showMute();
+  const stopMute = onMasterVolume(showMute);
+  mute.onclick = () => { soundMuted(false); };
   // The battery detail.
   const detail = Object.assign(document.createElement('div'), { className: 'player-pop player-battery-detail' });
   detail.dataset.batteryDetail = '';
@@ -161,7 +172,7 @@ export function mountPlayerCorner(host: HTMLElement, source: () => CornerSource,
     lagShown = true;
     lag.style.display = 'block';
   }
-  corner.append(battery, gear, detail);
+  corner.append(battery, mute, gear, detail);
   host.append(corner, charge, glitch, lag, over);
   function showOver(on: boolean) {
     if (on === overShown) return false;
@@ -300,8 +311,8 @@ export function mountPlayerCorner(host: HTMLElement, source: () => CornerSource,
       }
       return writeDetail() || written;
     },
-    /** Puts a button of another part between the battery and the gear (ZIA's network, lot Z-4). */
-    insert(node: HTMLElement) { corner.insertBefore(node, gear); },
+    /** Puts a button of another part between the battery and the gear (ZIA's network, lot Z-4); the sound cut stays by the gear. */
+    insert(node: HTMLElement) { corner.insertBefore(node, mute); },
     /** The panels open (tests, diagnostics). */
     describe() {
       return panel && !panel.hidden ? 'settings' : !detail.hidden ? 'battery' : 'closed';
@@ -309,6 +320,7 @@ export function mountPlayerCorner(host: HTMLElement, source: () => CornerSource,
     close,
     dispose() {
       host.ownerDocument.removeEventListener('pointerdown', outside);
+      stopMute();
       clearTimeout(fullTimer);
       corner.remove();
       charge.remove();
