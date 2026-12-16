@@ -380,3 +380,54 @@ test('guide sans cible libre · le fil de la lampe reste intact', async ({ page 
   await expect(guide).not.toHaveAttribute('open', '');
   await expect(page.locator('[data-auto-graph]')).toHaveAttribute('data-edges', '1');
 });
+
+test('guide inverse · choisir le déclencheur sans quitter la porte puis défaire', async ({ page }, info) => {
+  await openAutomatiser(page, 'reactions');
+  await selectEntity(page, 'free-door');
+  const guide = page.locator('.logic-guide');
+  await guide.locator('summary').press('Enter');
+  const source = guide.getByLabel('Objet déclencheur');
+  const event = guide.getByLabel('Événement');
+  const create = guide.getByRole('button', { name: 'Créer la réaction' });
+  const list = page.locator('[data-rx-list] [data-rx-reaction]');
+  await expect(event).toBeDisabled();
+  await guide.getByLabel('Action sur la cible').selectOption('toggle:in');
+  await source.selectOption('free-switch');
+  await event.selectOption('activated');
+  await source.selectOption('');
+  await expect(event).toBeDisabled();
+  await expect(create).toBeDisabled();
+  await source.selectOption('free-switch');
+  const text = 'Quand on actionne « Interrupteur libre » : Basculer « Porte libre ».';
+  await expect(guide.getByRole('status')).toHaveText(text);
+  await expect(list).toHaveCount(6);
+  await page.screenshot({ path: info.outputPath('guide-inverse.jpg') });
+  await create.press('Enter');
+  await expect(page.locator('[data-rx-card] [data-rx-sentence]')).toHaveText(text);
+  await expect(list).toHaveCount(7);
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-selection', 'free-door');
+  await page.locator('[data-edit-undo]').click();
+  await expect(list).toHaveCount(6);
+});
+
+test('guide inverse · un déclencheur à un autre étage reste disponible depuis l’accueil', async ({ page }) => {
+  await page.goto('./?page=studio&scene=complexe&edit=1&atelier=automatiser');
+  await expect(page.locator('[data-logic-search]')).toBeVisible();
+  await selectEntity(page, 'accueil-jingle');
+  const scope = page.locator('.auto-preview .auto-scope');
+  await expect(scope).toContainText('Accueil');
+  const forward = page.locator('.logic-guide').filter({ hasText: 'Choisir une cible' });
+  await forward.locator('summary').click();
+  await expect(forward.getByLabel('Objet à commander')).toBeVisible();
+  const guide = page.locator('.logic-guide').filter({ hasText: 'Choisir un déclencheur' });
+  await guide.locator('summary').click();
+  await expect(forward).not.toHaveAttribute('open', '');
+  await guide.getByLabel('Objet déclencheur').selectOption('zia-interrupteur-piege');
+  await guide.getByLabel('Action sur la cible').selectOption('pulse:in');
+  await expect(guide.getByRole('status')).toContainText('Jingle d’accueil');
+  await expect(scope).toContainText('Accueil');
+  await guide.getByLabel('Action sur la cible').press('Escape');
+  await expect(guide.locator('summary')).toBeFocused();
+  await expect(guide).not.toHaveAttribute('open', '');
+  await expect(scope).toContainText('Accueil');
+});

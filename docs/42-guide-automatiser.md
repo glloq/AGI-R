@@ -766,7 +766,13 @@ Depuis un résultat de réaction dans **Logique**, Entrée ouvre la fiche et pla
 ### Créer pas à pas depuis un interrupteur ou un capteur
 
 1. Dans **Arborescence**, sélectionnez l’objet qui doit déclencher la réaction, puis ouvrez **Logique**. Cochez **Seulement** pour retrouver son résumé si nécessaire.
-2. Ouvrez **Créer pas à pas**. Choisissez l’événement dans **Quand**, puis la **Cible** et l’action dans **Faire**. Les cibles sont regroupées par pièce quand le plan le permet. Une entrée déjà commandée par un fil reste indisponible.
+2. Ouvrez **Choisir une cible**. Choisissez l’événement dans **Quand**, puis la **Cible** et l’action dans **Faire**. Les cibles sont regroupées par pièce quand le plan le permet. Une entrée déjà commandée par un fil reste indisponible.
 3. Relisez la phrase. **Annuler** ou Échap ferme le guide sans écrire la réaction. **Créer la réaction** ouvre sa fiche pour ajouter des conditions, des délais et des actions supplémentaires. Une annulation suffit pour retirer la création tant que la fiche n’a pas été modifiée.
 
 Dans **Complexe**, essayez l’Interrupteur de la dalle de l’étage de ZIA puis le Jingle d’accueil, avec l’action Donner une impulsion. La vue 3D peut rester centrée sur l’étage.
+
+### Partir de la porte à ouvrir
+
+Sélectionnez **Porte libre** dans la salle Réactions. Dans **Logique**, ouvrez **Choisir un déclencheur**. Choisissez **Interrupteur libre**, puis **est actionné** et **Basculer**. Vérifiez la phrase avant de créer la réaction. Vous pouvez aussi choisir l’action en premier et essayer plusieurs déclencheurs sans la perdre.
+
+Le choix du déclencheur couvre tout le niveau. Certains objets comme le Jingle d’accueil proposent les deux parcours. **Choisir une cible** part de leur événement. **Choisir un déclencheur** permet de les commander. Changer de parcours ferme le précédent et efface ses choix non enregistrés.

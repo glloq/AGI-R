@@ -191,3 +191,7 @@ Entrée sur une réaction des résultats rejoint Nom sans commencer une saisie. 
 
 ### UI-08a · Lire avant de créer
 La cible est initialement vide. L’auteur choisit une entrée libre au moyen du verbe proposé par le jeu. La phrase décrit le réglage initial, y compris les valeurs par défaut. Les paramètres détaillés se règlent ensuite dans la fiche. Échap ou Annuler abandonne les choix. Une réaction est validée et enregistrée en une seule opération. Les raccourcis directs restent disponibles.
+
+### UI-08b · Partir de l’effet souhaité
+
+L’auteur garde sa cible dans l’inspecteur. Les objets ayant un événement sont proposés à l’échelle du niveau, regroupés par pièce si le plan le permet. Changer de déclencheur reconstruit uniquement les événements et préserve le verbe choisi sur la cible. Revenir au choix vide désactive l’événement et la création. Échap referme le guide et rend le focus à son titre. Les objets ayant les deux rôles proposent Choisir une cible et Choisir un déclencheur dans un accordéon natif. Ouvrir un autre parcours abandonne les choix non confirmés.

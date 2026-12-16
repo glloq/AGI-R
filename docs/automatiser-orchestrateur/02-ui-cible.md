@@ -180,3 +180,7 @@ Le bouton Nom sert de point d’entrée au clavier. Son infobulle et la descript
 
 ### UI-08a · Créer pas à pas
 Le résumé Logique d’un déclencheur compatible propose un guide replié. Trois listes natives présentent événement, objet du niveau et action. Les objets sont classés par pièce lorsqu’un plan existe, avec leur identifiant pour distinguer les homonymes. La phrase et les commandes de confirmation restent dans le volet gauche. La fiche centrale prend le relais après création.
+
+### UI-08b · Choisir un déclencheur depuis la cible
+
+Dans le volet Logique, une cible avec entrée libre affiche **Choisir un déclencheur**. Le même volet présente Déclencheur, Quand, Faire puis la phrase annoncée et les boutons de confirmation et d’annulation. Le titre du résumé identifie la cible. Aucun panneau supplémentaire ne recouvre le centre.

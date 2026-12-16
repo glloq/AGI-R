@@ -240,3 +240,11 @@ Trois parcours Chromium réussis en 49,3 s sur le build Vite de reprise. Recherc
 
 ### UI-08a · Guide de création
 [Aperçu avant enregistrement](preuves/guide-creation.jpg). Node 24.22.3, TypeScript, ESLint ciblé, Vite et budget réussis. 29 tests Vitest réussis dans level-logic, reaction-words, reactions, automation-preview et logic-sheets. Sept parcours Chromium sur le build de revue, sans relance. La recherche, le filtre du volet et les créations directes depuis Mixte et Réactions sont conservés. Le guide vérifie l’absence d’écriture avant confirmation, Annuler, la phrase créée, l’annulation en une étape et le cas sans entrée libre dans Lampe. Dans Complexe, création et annulation de l’impulsion depuis l’interrupteur de la dalle vers le jingle d’accueil, portes câblées exclues et étage affiché inchangé. Le scénario vérifie la configuration, sans mesure de restitution sonore.
+
+### UI-08b · 16 décembre 2026 · [Guide inverse](preuves/guide-inverse.jpg)
+
+Node 24.22.3. TypeScript, ESLint des fichiers TS modifiés, build Vite et budget jeu réussis. Vitest complet avec trois workers et délai de 30 secondes par test, 4 300 réussites et 2 tests ignorés sur 393 fichiers en 136,42 s. Aucun test désactivé dans la tranche.
+
+Chromium logiciel sur build, fichier logique-niveau.spec.ts. Lors des premiers passages en parallèle de Vitest, les deux scénarios Complexe ont dépassé les 10 s d’attente du champ de recherche initial. Les quatre autres scénarios sont passés.
+
+Après Vitest, le test inverse a révélé le rôle double du Jingle et l’absence du champ Objet déclencheur. Après correction des deux parcours, 6/6 scénarios Chromium réussis en 1,3 min sans nouvelle tentative automatique et avec les délais initiaux. Recherche au clavier, création directe et annulation, cibles interétages et entrées câblées, lampe sans cible, porte avec effacement du déclencheur et annulation en une étape, bascule entre les deux rôles du Jingle avec Échap et vue conservée sur Accueil. La suite Vitest complète précède cette dernière correction. Après correction, 29/29 tests Vitest ciblés réussis (level-logic, reaction-words, reactions, automation-preview, logic-sheets), TypeScript, ESLint ciblé, Vite et budget vérifiés. Suite navigateur complète, ancien PC, FPS, lecteur d’écran et validation auteur restent à vérifier.

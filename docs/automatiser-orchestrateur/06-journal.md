@@ -152,3 +152,8 @@ Suite de 1c677196. La fiche et les lignes peuvent être reconstruites après un 
 
 ### 16 décembre 2026 · UI-08a
 Suite de 77a2498a. Les raccourcis rapides proposent une première action par défaut. Un parcours facultatif permet maintenant de choisir la cible avant tout enregistrement. Il utilise reactionShortcuts, objectTriggers, reactionObjects, commandableInputs, objectActions, planRoomGroups et reactionSentence. La fiche applique la même insertion que la création rapide, avec roomSchema puis editor.commit. La vérification de la révision et de la sélection précède l’écriture.
+
+### 16 décembre 2026 · UI-08b
+Suite de 2c1ba023. Le guide de création supposait que la sélection était le déclencheur. Le rôle de la sélection est maintenant explicite. Le contrôle avant insertion compare toujours la sélection et la révision initiales. Les événements proviennent de objectTriggers, les verbes de objectActions. La phrase, la validation et la transaction restent communes aux deux parcours. Aucun brouillon enregistré dans le niveau.
+
+Le scénario Complexe a révélé que le haut-parleur est aussi interactif. La première version donnait priorité à son événement et masquait le choix du déclencheur. Les deux rôles disponibles ont désormais chacun leur titre explicite. Le regroupement natif des éléments details limite la place occupée. Le titre Choisir une cible remplace Créer pas à pas.

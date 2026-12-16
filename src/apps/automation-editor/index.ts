@@ -880,8 +880,8 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     index, room, wire,
     selected: () => editor.selection?.id,
     create: createReaction,
-    guided(revision, source, reaction) {
-      if (!editor.editing || editor.document !== revision || editor.selection?.id !== source) {
+    guided(revision, selectionId, reaction) {
+      if (!editor.editing || editor.document !== revision || editor.selection?.id !== selectionId) {
         report('Le niveau ou la sélection a changé. Reprenez la création depuis Logique.');
         return;
       }
