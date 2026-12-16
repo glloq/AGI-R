@@ -1,3 +1,5 @@
+import { AXIS_NAMES, grabAt as grabPoint, lockOf, nudgeOf, toggledLock, type Axis } from '../content/points-3d';
+import { POINT_COLORS } from './point-marks';
 import type { Entity, FloorPlan, Room } from '../content/room';
 import { floorPlanSchema } from '../content/room';
 import { applyFloorPlan } from '../content/floor-plan';
@@ -47,9 +49,10 @@ export interface DuctHost {
 export interface PointHandle { readonly at: Vec3; readonly color: readonly [number, number, number]; readonly size: number }
 
 const GRAB = 14;
-const WHITE = [1, 1, 1] as const;
-const HOT = [1, 0.55, 0.15] as const;
-const PLUS = [0.35, 0.7, 1] as const;
+// The Lab's one look of 3D points (lot POINTS-1).
+const WHITE = POINT_COLORS.point;
+const HOT = POINT_COLORS.hot;
+const PLUS = POINT_COLORS.plus;
 /** The whole duct's handle (lot CD-5). */
 const MOVE = [0.3, 0.9, 0.55] as const;
 const OUTLINE = [0.45, 0.86, 0.81] as const;
@@ -65,7 +68,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
   let message: string | undefined;
   let messageKind: 'error' | 'info' = 'info';
   /** A point being dragged: its index (after the « + » adds it), where it goes, its height (Maj). */
-  let drag: { pointer: number; index: number; whole?: boolean; insert?: number; start: Point; to?: Point; level?: number; lifted: boolean; moved: boolean } | undefined;
+  let drag: { pointer: number; index: number; whole?: boolean; insert?: number; start: Point; to?: Point; level?: number; lifted: boolean; moved: boolean; lock?: Axis } | undefined;
   /** A duct being laid by clicks: its storey and points. */
   let drawing: { storey: number; points: [number, number][] } | undefined;
   let hover: Point | undefined;
@@ -152,15 +155,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     // The whole duct's handle (lot CD-5) first: it stands apart, over the middle.
     const [cx, cy] = host.project(ductCentre(ductHandles(whole, duct)));
     if (Math.hypot(cx - x, cy - y) <= GRAB) return { index: -1, whole: true };
-    let best: { index: number; insert?: number; distance: number } | undefined;
-    const consider = (at: Vec3, found: { index: number; insert?: number }) => {
-      const [sx, sy] = host.project(at);
-      const distance = Math.hypot(sx - x, sy - y);
-      if (distance <= GRAB && (!best || distance < best.distance)) best = { ...found, distance };
-    };
-    ductHandles(whole, duct).forEach((at, index) => consider(at, { index }));
-    if (!best && duct.points.length < 16) ductMiddles(whole, duct).forEach((at, side) => consider(at, { index: side + 1, insert: side }));
-    return best && (best.insert === undefined ? { index: best.index } : { index: best.index, insert: best.insert });
+    return grabPoint(ductHandles(whole, duct), duct.points.length < 16 ? ductMiddles(whole, duct) : undefined, host.project, x, y, GRAB);
   }
 
   /** The points and heights the chosen duct shows now (a drag under way included). */
@@ -834,7 +829,7 @@ ${duct && whole && !drawing ? chosenCard : creation}
         const { points, levels } = shownShape(duct);
         const handle = ductHandles(whole, duct, points, levels)[drag.index]!;
         const lift = ductBase(whole, duct) + ductHeight(duct) + DUCT.shell + HANDLE_LIFT;
-        if (event.shiftKey) {
+        if (event.shiftKey || drag.lock === 1) {
           const value = alongAxis(origin, direction, handle, 1, 0.05);
           if (value !== undefined) {
             drag.level = clampLevel(value - lift);
@@ -844,7 +839,9 @@ ${duct && whole && !drawing ? chosenCard : creation}
           drag.lifted = false;
           const level = onLevel(origin, direction, handle[1], step());
           if (level) {
-            drag.to = level;
+            // X or Z pressed while dragging (lot POINTS-1): the point keeps its other coordinate.
+            const from = drag.insert === undefined ? duct.points[drag.index]! : drag.start;
+            drag.to = drag.lock === 0 ? [level[0], from[1]] : drag.lock === 2 ? [from[0], level[1]] : level;
             drag.moved = true;
           }
         }
@@ -912,19 +909,26 @@ ${duct && whole && !drawing ? chosenCard : creation}
         } else return false;
         return true;
       }
+      // X, Y or Z while dragging a point (lot POINTS-1): it is held on that axis (again: free).
+      const lock = drag && !drag.whole && !event.ctrlKey && !event.metaKey ? lockOf(key) : undefined;
+      if (drag && lock !== undefined) {
+        drag.lock = toggledLock(drag.lock, lock);
+        say(drag.lock === undefined ? undefined : `Point tenu sur l’axe ${AXIS_NAMES[drag.lock]} (${AXIS_NAMES[drag.lock]} encore : libre).`, 'info');
+        drawGuides();
+        return true;
+      }
       // Page↑ / Page↓: the chosen point up or down 5 cm (Alt: 1 cm), seen from above too; arrows: X and Z.
       const duct = chosen();
-      if (duct && point !== undefined && !drag && !event.ctrlKey && !event.metaKey) {
-        const delta = event.altKey ? 0.01 : 0.05;
+      const nudge = nudgeOf(event);
+      if (duct && point !== undefined && nudge && !drag && !event.ctrlKey && !event.metaKey) {
         const index = point;
-        if (key === 'pageup' || key === 'pagedown') {
-          setLevel(index, (ductLevels(duct)[index] ?? 0) + (key === 'pageup' ? delta : -delta));
+        if (nudge.axis === 1) {
+          setLevel(index, (ductLevels(duct)[index] ?? 0) + nudge.delta);
           return true;
         }
-        const nudge = ({ arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] } as Record<string, [number, number]>)[key];
-        if (nudge) {
+        {
           const from = duct.points[index]!;
-          const to: Point = [Math.round((from[0] + nudge[0] * delta) * 1000) / 1000, Math.round((from[1] + nudge[1] * delta) * 1000) / 1000];
+          const to: Point = nudge.axis === 0 ? [Math.round((from[0] + nudge.delta) * 1000) / 1000, from[1]] : [from[0], Math.round((from[1] + nudge.delta) * 1000) / 1000];
           edit(duct.storey ?? 0, storey => moveDuctPoint(storey, duct.id, index, to));
           refresh();
           return true;
