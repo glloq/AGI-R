@@ -14,3 +14,9 @@
 .ucs-details { padding: 7px; border: 1px solid #39505e; border-radius: 4px; font-size: .85rem; }
 .ucs-details p { margin: 3px 0; }
 @media (max-width: 640px) { .ucs-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ucs-row { grid-template-columns:minmax(0,1fr) 3rem 3.8rem 2rem 1rem; gap:2px; padding:2px; } }
+.ucs-browser { display: grid; gap: 6px; min-width: 0; }
+.ucs-browser-compact .ucs-filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.ucs-browser-compact .ucs-list { max-height: 34vh; }
+.ucs-browser-compact .ucs-row { grid-template-columns: minmax(0,1fr) 3rem 2rem 1rem; }
+.ucs-browser-compact .ucs-row > :nth-child(3) { display:none; }
+.ucs-browser-compact .ucs-pagination { flex-wrap: wrap; }

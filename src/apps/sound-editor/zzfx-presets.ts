@@ -143,7 +143,7 @@ export function mutate(params: readonly number[], strength: MutationStrength, lo
 
 /** Favourites of the author (this browser only, never in a level). */
 const FAVOURITES_KEY = 'agi-r.sons.zzfx-favoris';
-export interface Favourite { readonly label: string; readonly params: (number | null)[] }
+export interface Favourite { readonly label: string; readonly params: (number | null)[]; readonly seed?:number }
 
 export function readFavourites(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): Favourite[] {
   try {

@@ -14,6 +14,8 @@ import { roomOwners, sourceGroups } from './source-tree';
 import { groundReach, storeyReach } from './storey-reach';
 import { synthControls } from './synth-controls';
 import { zzfxDesigner } from './zzfx-designer';
+import type { Entry as CatalogueEntry } from './catalogue/model';
+import { normalize } from './catalogue/taxonomy';
 import { openMachineSounds } from './machine-sounds';
 import { openTimeline } from './timeline-composer';
 import { kib, optimizeSounds, soundReport } from './sound-diagnostic';
@@ -31,7 +33,7 @@ import { announcementSeconds } from '../../runtime/announcements';
 import { isPlanDoorLeaf, planBounds, singleRoomPlan } from '../../content/floor-plan';
 import { storeyCount, storeyElevation, storeyLabel, storeyPlan } from '../../content/floor-plan-storeys';
 import { createPiece } from '../../content/pieces';
-import type { Entity, FloorPlan, Room } from '../../content/room';
+import { MAX_SOUND_VARIANTS, type Entity, type FloorPlan, type Room } from '../../content/room';
 import { button, el, field, tabStep } from '../dom';
 import { roomBounds } from '../editor-camera-bar';
 import { KeptPrefs, SOUND_PREFS_KEY } from '../kept-prefs';
@@ -442,37 +444,60 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
    * A ZzFX sound of the level (audio v2, A3): made with the designer, saved as a variant of the
    * bank. `key` absent: a new one, played instead of `base` where it is assigned.
    */
-  function editZzfx(key: VariantId | undefined, base: Cue = 'click') {
+  function editZzfx(key: VariantId | undefined, base: Cue = 'click', initial?:CatalogueEntry) {
     const variant = key ? variantOf(key) : undefined;
-    const designer = zzfxDesigner(variant?.zzfx, variant?.seed ?? 1);
-    const name = el('input', { type: 'text', maxLength: 60, required: true, value: variant?.label ?? 'Son ZzFX' });
-    const replaces = el('select', {}, ...librarySections.flatMap(section => section.cues.map(cue => el('option', { value: cue, selected: cue === (variant?.base ?? base) }, labels[cue]))));
+    const designer = zzfxDesigner(variant?.zzfx??initial?.zzfx, variant?.seed ?? initial?.seed ?? 1,{enabled:soundEnabled,gain:()=>level.valueAsNumber/100});
+    const name = el('input', { type: 'text', maxLength: 60, required: true, value: variant?.label ?? initial?.label ?? 'Son ZzFX' });
+    const replaces = el('select', {}, ...librarySections.flatMap(section => section.cues.map(cue => el('option', { value: cue, selected: cue === (variant?.base ?? initial?.base ?? base) }, labels[cue]))));
+    const chooseMount=el('div',{className:'zzfx-catalogue-mount'});
+    let chosen:CatalogueEntry|undefined,loaded=false,closed=false;
+    const load=button('Charger cette recette',()=>{
+      if(!chosen)return;
+      designer.load(chosen.zzfx,chosen.seed);
+      if(!key){name.value=chosen.label;replaces.value=chosen.base;}
+      picker.open=false;
+    });
+    load.disabled=true;
+    const picker=el('details',{className:'timeline-catalogue'},el('summary',{},'Partir d’une recette du catalogue UCS-AGIR'),chooseMount,load);
+    picker.ontoggle=()=>{
+      if(!picker.open||loaded||closed)return;
+      loaded=true;chooseMount.textContent='Chargement…';
+      void import('./catalogue/browser').then(({catalogueBrowser})=>{
+        if(closed)return;
+        const browser=catalogueBrowser({compact:true,onSelection:entry=>{chosen=entry;load.disabled=!entry;}});
+        chooseMount.replaceChildren(browser.element);browser.refresh();
+      }).catch(()=>{loaded=false;chooseMount.textContent='Catalogue indisponible.';});
+    };
+    const saveNotice=el('p',{className:'sound-result-count',role:'status'});
     const form = el('form', { className: 'zzfx-form' },
       el('h2', {}, key ? `Son ZzFX · ${variant?.label ?? ''}` : 'Nouveau son ZzFX'),
       field('Nom du son', name), field('Joue à la place de', replaces),
-      designer.element,
+      picker, designer.element,saveNotice,
       el('div', { className: 'sound-recipe-actions' }, button('Annuler', () => recipe.close()), el('button', { type: 'submit' }, 'Enregistrer dans le niveau')));
     form.onsubmit = event => {
       event.preventDefault();
       const room = editor.document;
       const label = name.value.trim();
       if (!room || !label) return;
+      if(!key&&Object.keys(room.settings?.soundLibrary??{}).length>=MAX_SOUND_VARIANTS){saveNotice.textContent=`Limite du niveau : ${MAX_SOUND_VARIANTS} variantes sonores.`;return;}
       const id: VariantId = key ?? `son-${crypto.randomUUID()}`;
       const own = room.settings?.soundLibrary?.[id];
       const soundLibrary = { ...room.settings?.soundLibrary, [id]: {
         ...own, label, base: replaces.value as Cue, recipe: own?.recipe ?? { pitch: 1, gain: 1 },
-        zzfx: designer.params(), ...(designer.seed() !== 1 ? { seed: designer.seed() } : {}),
+        zzfx: designer.params(), seed: designer.seed(),
       } };
       if (editor.commit({ ...room, settings: { ...room.settings, soundLibrary } })) recipe.close();
+      else saveNotice.textContent='Le niveau refuse ce son. Vérifiez le nom et les réglages.';
     };
-    recipe.onclose = () => { player.stop(); };
+    recipe.onclose = () => { closed=true;designer.dispose();player.stop(); };
     recipe.replaceChildren(form);
     recipe.showModal();
   }
 
   /** A sound composed on the timeline (greg, 2026-12-13): tracks of sounds dragged in time. */
-  function composeSound(key: VariantId | undefined) {
-    openTimeline({ dialog: recipe, room: () => editor.document, commit: next => editor.commit(next), level: () => level.valueAsNumber / 100, labels }, key);
+  function composeSound(key: VariantId | undefined, initial?:CatalogueEntry|SoundKey) {
+    player.stop();
+    openTimeline({ dialog: recipe, room: () => editor.document, commit: next => editor.commit(next), level: () => level.valueAsNumber / 100, labels, enabled:soundEnabled }, key,initial);
   }
 
   const importInput = soundFileInput(file => {
@@ -698,16 +723,16 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     player.stop();
     void import('./catalogue/panel').then(({ openCatalogue }) => {
       if (on && !recipe.open) openCatalogue({ dialog: recipe, room: () => editor.document, commit: next => editor.commit(next),
-        enabled: () => soundEnabled(), gain: () => level.valueAsNumber / 100 });
+        enabled: () => soundEnabled(), gain: () => level.valueAsNumber / 100, edit:entry=>{if(on)editZzfx(undefined,entry.base,entry);},compose:entry=>{if(on)composeSound(undefined,entry);} });
     }).catch(() => { status.textContent = 'Catalogue indisponible.'; });
   });
   catalogueButton.dataset.soundCatalogue = '';
-  library.append(catalogueButton, el('div', { className: 'sound-library-search' }, librarySearch, libraryFilter), libraryList);
+  library.append(el('div',{className:'sound-library-tools'},catalogueButton,button('Composer',()=>composeSound(undefined)),button('Créer ZzFX',()=>editZzfx(undefined)),button('Importer',()=>importInput.click())), el('div', { className: 'sound-library-search' }, librarySearch, libraryFilter), libraryList);
 
   /** The library (A8 « Bibliothèque »): the engine's sounds and the level's, searched and sorted. */
   function showLibrary() {
     const room = editor.document;
-    const words = librarySearch.value.trim().toLocaleLowerCase('fr-FR').split(/\s+/).filter(Boolean);
+    const words = normalize(librarySearch.value.trim()).split(/\s+/).filter(Boolean);
     const filter = libraryFilter.value as typeof KIND_FILTERS[number][0];
     const kindOf = (key: SoundKey) => isVariant(key) ? (variantOf(key) ? componentKind(variantOf(key)!) : 'synth') : 'engine';
     const KIND_WORDS: Record<string, string> = { engine: 'moteur', zzfx: 'zzfx', sample: 'importé', composite: 'composé', synth: 'variante' };
@@ -717,8 +742,8 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       if (!words.length) return true;
       const variant = isVariant(key) ? variantOf(key) : undefined;
       const file = variant?.sample ? room?.settings?.soundFiles?.[variant.sample] : undefined;
-      const text = [soundLabel(key), KIND_WORDS[kind], ...(file?.tags ?? []), file?.credit?.author ?? '', file?.label ?? ''].join(' ').toLocaleLowerCase('fr-FR');
-      return words.every(word => text.includes(word));
+      const text = [soundLabel(key), KIND_WORDS[kind], ...(file?.tags ?? []), file?.credit?.author ?? '', file?.label ?? ''].join(' ');
+      return words.every(word => normalize(text).includes(word));
     };
     const row = (key: SoundKey, glyph: IconName) => {
       const label = soundLabel(key);
@@ -735,7 +760,8 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
         try { localStorage.setItem(FAVOURITES_KEY, JSON.stringify([...favourites])); } catch { /* private mode: kept for the session */ }
         showLibrary();
       };
-      return el('div', { className: 'sound-library-row' }, tune, preview, star);
+      const mix=button('+',()=>composeSound(undefined,key),'Composer avec '+label);mix.setAttribute('aria-label','Composer avec '+label);mix.dataset.libraryCompose=key;
+      return el('div', { className: 'sound-library-row sound-library-item' }, tune, preview, star,mix);
     };
     const variants = (Object.keys(room?.settings?.soundLibrary ?? {}) as VariantId[]).filter(shown);
     const sections = librarySections.flatMap(section => {
@@ -743,7 +769,8 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       return cues.length ? [el('h3', {}, section.label), ...cues.map(cue => row(cue, section.glyph))] : [];
     });
     libraryList.replaceChildren(...sections);
-    if (variants.length) libraryList.append(el('h3', {}, 'Variantes du niveau'), ...variants.map(key => row(key, 'sliders')));
+    const groups=[['zzfx','ZzFX du niveau'],['composite','Compositions'],['sample','Sons importés'],['synth','Variantes réglées']] as const;
+    for(const [kind,label] of groups){const group=variants.filter(id=>componentKind(variantOf(id)!)===kind).sort((a,b)=>soundLabel(a).localeCompare(soundLabel(b),'fr'));if(group.length)libraryList.append(el('h3',{},label),...group.map(id=>row(id,'sliders')));}
     if (!libraryList.childElementCount) libraryList.append(el('p', { className: 'sound-result-count' }, 'Aucun son ne correspond.'));
   }
 

@@ -39,7 +39,7 @@ it('Ligne de temps : durée des pistes et forme gardée sans valeurs par défaut
   expect(soundSeconds(room, 'click')).toBeCloseTo(0.03, 3);
   const parts = [compactPart({ ref: 'click', delay: 0, gain: 1, pitch: 1, repeat: 4, every: 0.25 }), compactPart({ ref: 'thud', delay: 0.5, gain: 0.5, pitch: 2, repeat: 1, every: 0.25 })];
   expect(parts).toEqual([{ ref: 'click', repeat: 4, every: 0.25 }, { ref: 'thud', delay: 0.5, gain: 0.5, pitch: 2 }]);
-  // The last click starts at 0.75 s and lasts 0.03 s; the thud ends at 0.5 + 0.18 / 2.
+  // The last click starts at 0.75 s and lasts 0.03 s; the thud ends at 0.68 (pitch does not shorten live oscillator layers).
   expect(partsSeconds(room, parts)).toBeCloseTo(0.78, 3);
 });
 
@@ -57,4 +57,12 @@ it('Ligne de temps : le joueur programme chaque répétition à son heure, sons 
   const first = starts[0]!;
   expect(starts.map(at => Math.round((at - first) * 1000))).toEqual(expect.arrayContaining([0, 125, 250, 375, 500]));
   sounds.dispose();
+});
+
+it('Ligne de temps : durée des composants respecte la vitesse et la hauteur des buffers, pas la hauteur des oscillateurs',()=>{
+ const room=acousticLabRoom();
+ expect(soundSeconds(room,'click',0,2)).toBeCloseTo(soundSeconds(room,'click'),5);
+ const ref='son-mesure-zzfx';
+ const next={...room,settings:{...room.settings,soundLibrary:{...room.settings?.soundLibrary,[ref]:{label:'Mesure',base:'click' as const,recipe:{pitch:2,gain:1,speed:2},zzfx:[.5,0,220,0,.4,.1]}}}};
+ expect(soundSeconds(next,ref,0,2)).toBeCloseTo((.5+9/22050)/8,3);
 });

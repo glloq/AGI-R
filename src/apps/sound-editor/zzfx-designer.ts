@@ -71,11 +71,16 @@ export interface ZzfxDesigner {
   /** The compact parameters a level keeps. */
   params(): (number | null)[];
   seed(): number;
+  load(params: readonly (number | null)[], seed: number): void;
+  dispose(): void;
 }
 
-export function zzfxDesigner(initial: readonly (number | null)[] | undefined, initialSeed = 1): ZzfxDesigner {
+export function zzfxDesigner(initial: readonly (number | null)[] | undefined, initialSeed = 1, options: { enabled?:()=>boolean; gain?:()=>number } = {}): ZzfxDesigner {
   let values: ZzfxValues = fullParams(initial ?? presetOf(PRESET_FAMILIES[0]!, 1));
-  const seed = initialSeed;
+  let seed = initialSeed;
+  let frame:ReturnType<typeof setTimeout>|undefined;
+  let voice:AudioBufferSourceNode|undefined;
+  const stop=()=>{try{voice?.stop();}catch{/* ended */}voice=undefined;};
   let draws = initialSeed;
   const locked = new Set<ZzfxParam>();
   const canvas = el('canvas', { width: 540, height: 120, role: 'img', ariaLabel: 'Forme d’onde et enveloppe du son ZzFX' });
@@ -85,10 +90,12 @@ export function zzfxDesigner(initial: readonly (number | null)[] | undefined, in
   code.dataset.zzfxCode = '';
   const variants = el('div', { className: 'zzfx-variants' });
   variants.dataset.zzfxVariants = '';
-  const inputs = new Map<ZzfxParam, { range: HTMLInputElement; number: HTMLInputElement; lock: HTMLInputElement }>();
+  const inputs = new Map<ZzfxParam, { range: HTMLInputElement; number: HTMLInputElement; lock: HTMLInputElement; label:HTMLSpanElement }>();
 
   const samplesOf = (params: readonly number[]) => zzfxSamples(params, seed, ZZFX_RATE);
   const play = (params: readonly number[]) => {
+    if(options.enabled&&!options.enabled())return;
+    stop();
     const context = audioContext();
     if (!context) return;
     wake(context);
@@ -98,36 +105,41 @@ export function zzfxDesigner(initial: readonly (number | null)[] | undefined, in
     const source = context.createBufferSource();
     source.buffer = buffer;
     const level = context.createGain();
-    level.gain.value = 0.6;
+    level.gain.value = 0.6*(options.gain?.()??1);
     source.connect(level).connect(context.destination);
-    source.onended = () => { source.disconnect(); level.disconnect(); };
+    voice=source;
+    source.onended = () => { if(voice===source)voice=undefined;source.disconnect(); level.disconnect(); };
     source.start();
     canvas.dataset.zzfxPlayed = String(Number(canvas.dataset.zzfxPlayed ?? 0) + 1);
   };
 
   function render() {
+    if(frame!==undefined){clearTimeout(frame);frame=undefined;}
     const samples = samplesOf(values);
     drawWave(canvas, samples, values);
     const compact = compactParams(values);
     const json = JSON.stringify({ zzfx: compact, seed }).length;
-    facts.textContent = `${(samples.length / ZZFX_RATE).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} s · ${kib(samples.length * 4)} en mémoire (${ZZFX_RATE / 1000} kHz, fabriqué une fois) · ${json} octets dans le niveau`;
+    let peak=0;for(const sample of samples)peak=Math.max(peak,Math.abs(sample));
+    facts.textContent = `${(samples.length / ZZFX_RATE).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} s · ${kib(samples.length * 4)} PCM · ${json} octets dans le niveau · ${peak>0?(20*Math.log10(peak)).toFixed(1)+' dBFS':'silence'}${peak>1?' · risque de saturation':''}`;
+    facts.classList.toggle('zzfx-peak-warning',peak>1);
     code.value = zzfxCode(compact);
     for (const [name, input] of inputs) {
       const value = values[ZZFX_PARAMS.indexOf(name)]!;
       input.range.value = String(value);
       input.number.value = String(value);
-      if (name === 'shape') input.number.title = SHAPE_LABELS[value] ?? '';
+      if (name === 'shape') {input.number.title = SHAPE_LABELS[value] ?? '';input.label.textContent='Forme · '+(SHAPE_LABELS[value]??value);}
     }
   }
 
-  function setValues(next: ZzfxValues) {
+  function setValues(next: ZzfxValues, deferred=false) {
     values = next;
-    render();
+    if(deferred){if(frame===undefined)frame=setTimeout(()=>{frame=undefined;render();},50);}
+    else render();
   }
 
   // Parameters by group, each with its lock (A3: verrouillage individuel).
-  const groups = GROUPS.map(group => {
-    const rows = ZZFX_PARAMS.filter(name => PARAM_INFO[name].group === group).map(name => {
+  const essential=new Set<ZzfxParam>(['volume','frequency','shape','attack','sustain','release']);
+  const rowsFor=(params: readonly ZzfxParam[])=>params.map(name => {
       const info = PARAM_INFO[name];
       const range = el('input', { type: 'range', min: String(info.min), max: String(info.max), step: String(info.step), ariaLabel: info.label });
       const number = el('input', { type: 'number', min: String(info.min), max: String(info.max), step: 'any', ariaLabel: `${info.label} (valeur)` });
@@ -135,20 +147,21 @@ export function zzfxDesigner(initial: readonly (number | null)[] | undefined, in
       range.dataset.zzfxParam = name;
       lock.dataset.zzfxLock = name;
       const index = ZZFX_PARAMS.indexOf(name);
-      const change = (value: number) => {
+      const change = (value: number, deferred=false) => {
         if (!Number.isFinite(value)) return;
         const next = [...values];
         next[index] = Math.min(info.max, Math.max(info.min, value));
-        setValues(next);
+        setValues(next,deferred);
       };
-      range.oninput = () => change(range.valueAsNumber);
+      range.oninput = () => {number.value=range.value;change(range.valueAsNumber,true);};
       number.onchange = () => change(number.valueAsNumber);
       lock.onchange = () => { if (lock.checked) locked.add(name); else locked.delete(name); };
-      inputs.set(name, { range, number, lock });
-      return el('div', { className: 'zzfx-param' }, el('span', {}, info.unit ? `${info.label} (${info.unit})` : info.label), range, number, el('label', { className: 'zzfx-lock' }, lock, '🔒'));
+      const label=el('span',{},info.unit ? `${info.label} (${info.unit})` : info.label);
+      inputs.set(name, { range, number, lock,label });
+      return el('div', { className: 'zzfx-param' }, label, range, number, el('label', { className: 'zzfx-lock' }, lock, '🔒'));
     });
-    return el('fieldset', { className: 'zzfx-group' }, el('legend', {}, group), ...rows);
-  });
+  const essentials=el('fieldset',{className:'zzfx-group zzfx-essential'},el('legend',{},'Réglages essentiels'),...rowsFor(ZZFX_PARAMS.filter(name=>essential.has(name))));
+  const groups = GROUPS.map(group => el('fieldset', { className: 'zzfx-group' }, el('legend', {}, group), ...rowsFor(ZZFX_PARAMS.filter(name=>PARAM_INFO[name].group===group&&!essential.has(name))))).filter(group=>group.children.length>1);
 
   const family = el('select', { ariaLabel: 'Famille de sons' }, ...PRESET_FAMILIES.map(item => el('option', { value: item.id }, item.label)));
   family.dataset.zzfxFamily = '';
@@ -188,13 +201,14 @@ export function zzfxDesigner(initial: readonly (number | null)[] | undefined, in
     ...readFavourites().map((item, index) => el('option', { value: String(index) }, item.label)));
   fillFavourites();
   favourites.onchange = () => {
+    if(!favourites.value)return;
     const chosen = readFavourites()[Number(favourites.value)];
-    if (chosen) { setValues(fullParams(chosen.params)); play(values); }
+    if (chosen) { seed=Number.isInteger(chosen.seed)&&chosen.seed!>=0&&chosen.seed!<=0xffffffff?chosen.seed!:1;draws=seed;setValues(fullParams(chosen.params)); play(values); }
     favourites.value = '';
   };
   const addFavourite = button('Ajouter aux favoris', () => {
     const chosen = PRESET_FAMILIES.find(item => item.id === family.value);
-    saveFavourite({ label: `${chosen?.label ?? 'Son'} ${new Date().toLocaleTimeString('fr-FR')}`, params: compactParams(values) });
+    saveFavourite({ label: `${chosen?.label ?? 'Son'} ${new Date().toLocaleTimeString('fr-FR')}`, params: compactParams(values), seed });
     fillFavourites();
   });
   code.onchange = () => {
@@ -205,12 +219,15 @@ export function zzfxDesigner(initial: readonly (number | null)[] | undefined, in
   const listen = button('Écouter', () => play(values));
   listen.dataset.zzfxListen = '';
   const element = el('div', { className: 'zzfx-designer' },
-    el('div', { className: 'sound-recipe-actions' }, family, generate, listen, ...mutations),
-    canvas, facts, variants,
+    el('div', { className: 'sound-recipe-actions' }, family, generate, listen, button('Arrêter',stop), ...mutations),
+    canvas, facts, essentials, variants,
     el('div', { className: 'sound-recipe-actions' }, favourites, addFavourite),
     field('Code ZzFX (coller un son de ZzFX ici)', code),
     el('details', { className: 'sound-synth-advanced' }, el('summary', {}, 'Paramètres (mode expert)'), ...groups));
   element.dataset.zzfxDesigner = '';
   render();
-  return { element, params: () => compactParams(values), seed: () => seed };
+  return { element, params: () => compactParams(values), seed: () => seed,
+    load:(params,newSeed)=>{stop();seed=newSeed;draws=newSeed;variants.replaceChildren();setValues(fullParams(params));},
+    dispose:()=>{stop();if(frame!==undefined)clearTimeout(frame);frame=undefined;},
+  };
 }
