@@ -6,6 +6,7 @@ import { paintMissing, paintSurface } from './procedural';
 import { parseMaterialKey } from './geometry';
 import { patchTones } from '../bd-tones';
 import { patchFeet } from '../ink-feet';
+import { patchMapRelief, pilotReliefApplies } from './relief-pilot';
 
 /** Bump strength of a full relief (MS-5): the pattern's light and dark read as raised and sunk. */
 export const RELIEF_DEPTH = 3;
@@ -30,7 +31,7 @@ export class SurfaceLibrary {
   private readonly reliefs = new Map<MeshStandardMaterial, number>();
   private reliefOn = true;
 
-  constructor(private readonly source?: TextureSource, private readonly resolution = 256, private readonly onChange?: () => void) {}
+  constructor(private readonly source?: TextureSource, private readonly resolution = 256, private readonly onChange?: () => void, private readonly reliefPilot = false) {}
 
   /** Material for a surface key (`id` or `id|roughness|emission`); textures are shared per id. */
   material(key: string) {
@@ -47,7 +48,9 @@ export class SurfaceLibrary {
     });
     const grainPattern = grain && grain !== 'off' && !emission ? grainForSurface(id) : undefined;
     if (grainPattern && grain) this.grains.apply(material, { ...defaultGrain(grainPattern), level: grain });
-    if (relief && !grainPattern) {
+    if (relief && pilotReliefApplies(this.reliefPilot, id, relief, emission)) {
+      patchMapRelief(material, relief * 0.075);
+    } else if (relief && !grainPattern) {
       this.reliefs.set(material, relief);
       this.shapeRelief(material, relief);
     }
