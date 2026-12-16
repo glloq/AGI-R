@@ -382,8 +382,8 @@ function shotFields(context: FieldsContext, step: Shot) {
   return { inline, below };
 }
 
-const robotVerbs = ['goto', 'turn', 'look', 'head', 'jump', 'lamp', 'interact', 'grip', 'react', 'gesture'] as const;
-function robotDefault(verb: (typeof robotVerbs)[number], room: Room): RobotCommand {
+export const robotVerbs = ['goto', 'turn', 'look', 'head', 'jump', 'lamp', 'interact', 'grip', 'react', 'gesture'] as const;
+export function robotDefault(verb: (typeof robotVerbs)[number], room: Room): RobotCommand {
   switch (verb) {
     case 'goto': return { do: 'goto', to: [room.spawn[0], room.spawn[2]], timeout: 12, otherwise: 'continue' };
     case 'turn': return { do: 'turn', heading: 0, timeout: 6, otherwise: 'continue' };

@@ -1,3 +1,4 @@
+import { grainForSurface, grainLevels, grainLevelLabels, type GrainLevel } from '../content/material-grain';
 import { TWO_SIDED_SUPPORTS, type BOARD_BACKGROUNDS, type PICTURE_FITS, type DISPLAY_SUPPORTS, type DOCUMENT_STYLES, type Entity, type Mechanism, type TEXT_FONTS } from '../content/room';
 import { refitColliders } from './collision-geometry';
 import { artworkIds, artworkNames, faces, finishDefaults, markingSymbols, surfaceMaterials, type Face } from '../content/surface-materials';
@@ -122,6 +123,39 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
   // Another model for the same object (docs/engine/31): variants first, then other fitting models.
   const appearance = q<HTMLSelectElement>('[data-model-choice]');
   const appearanceLabel = q<HTMLLabelElement>('[data-model-choice-label]');
+  const modelGrain = q<HTMLSelectElement>('[data-model-grain]');
+  const modelGrainLabel = q<HTMLElement>('[data-model-grain-box]');
+  const modelGrainZone = q<HTMLSelectElement>('[data-model-grain-zone]');
+  let zoneModel: string | undefined;
+  let zones: Record<string, string> | undefined;
+  const showModelGrain = () => {
+    const zone = modelGrainZone.value;
+    modelGrain.options[0]!.text = zone ? 'Comme l’objet' : 'Comme dans Meshs';
+    modelGrain.value = (zone ? entity?.modelGrainZones?.[zone] : entity?.modelGrain) ?? '';
+  };
+  modelGrainZone.onchange = showModelGrain;
+  function showModelZones(next: Entity | undefined) {
+    const id = next?.mechanism?.type === 'decal' ? undefined : next?.importedModel;
+    if (id !== zoneModel) { zoneModel = id; zones = undefined; }
+    const render = () => {
+      const current = modelGrainZone.value;
+      modelGrainZone.replaceChildren(new Option('Tout l’objet', ''), ...Object.entries(zones ?? {}).map(([key, name]) => new Option(name, key)));
+      if (zones && Object.hasOwn(zones, current)) modelGrainZone.value = current;
+      modelGrainLabel.hidden = !zones || !Object.keys(zones).length;
+      showModelGrain();
+    };
+    render();
+    if (id && !zones) void import('../loading/model-store').then(module => module.readModel(id)).then(model => {
+      if (zoneModel !== id) return;
+      zones = model?.manifest.grainZones ?? {};
+      render();
+    }).catch(() => undefined);
+  }
+  const surfaceGrain = q<HTMLSelectElement>('[data-surface-grain]');
+  const surfaceGrainLabel = q<HTMLLabelElement>('[data-surface-grain-label]');
+  for (const [select, inherited] of [[modelGrain, 'Comme dans Meshs'], [surfaceGrain, 'Par défaut']] as const) {
+    select.append(new Option(inherited, ''), ...grainLevels.map(level => new Option(grainLevelLabels[level], level)));
+  }
   // « Plateau et pieds » (2D atelier only): the Lab chooses collisions in « Config Mesh » (mesh-panel.ts).
   const colliders = root.querySelector<HTMLInputElement>('[data-colliders]');
   const collidersLabel = root.querySelector<HTMLLabelElement>('[data-colliders-label]');
@@ -204,6 +238,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
       scale.value = surface?.scale !== undefined ? String(surface.scale) : '';
       rotation.value = String(surface?.rotation ?? 0);
       showFinish(surface?.material, surface);
+      surfaceGrain.value = surface?.grain ?? '';
       placement = surface?.uv;
     } else {
       const override = surface?.faces?.[target];
@@ -213,14 +248,23 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
       scale.value = override?.scale !== undefined ? String(override.scale) : '';
       rotation.value = String(override?.rotation ?? 0);
       showFinish(override?.material ?? effective?.material, override);
+      surfaceGrain.value = override?.grain ?? '';
       placement = override?.uv ?? (override ? undefined : surface?.uv);
     }
     uvSummary.textContent = describePlacement(placement);
     q<HTMLButtonElement>('[data-uv-open]').disabled = !entity || !material.value;
     showPlacement();
+    showGrain();
     scale.placeholder = material.value && Object.hasOwn(surfaceMaterials, material.value)
       ? String(surfaceMaterials[material.value as keyof typeof surfaceMaterials].tile) : '1';
     refreshPickers();
+  }
+
+  function showGrain() {
+    const target = face.value as Face | '';
+    const chosen = material.value || (target ? entity?.surface?.material : undefined);
+    surfaceGrainLabel.hidden = !chosen || !grainForSurface(chosen);
+    surfaceGrain.options[0]!.text = target ? 'Comme les autres faces' : 'Par défaut';
   }
 
   /** Shows the colour and placement fields that apply: no tint nor placement without a material. */
@@ -351,7 +395,9 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
   decalBehaviour.addEventListener('change', instant);
   colliders?.addEventListener('change', instant);
   appearance.addEventListener('change', instant);
+  modelGrain.addEventListener('change', instant);
   material.onchange = () => {
+    showGrain();
     if (material.value && Object.hasOwn(surfaceMaterials, material.value)) {
       scale.placeholder = String(surfaceMaterials[material.value as keyof typeof surfaceMaterials].tile);
     }
@@ -402,6 +448,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
         collidersLabel.hidden = !preset;
         colliders.checked = Boolean(next?.colliders);
       }
+      showModelZones(next);
       surfaceFields.hidden = !next || !inspectorProfile(next).material;
       for (const element of root.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-surface-fields] :is(input,select)')) element.disabled = !next;
       showSurface();
@@ -454,6 +501,18 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
     /** Applies the fields to an entity; the result still goes through room validation. */
     apply(target: Entity): Entity {
       let next: Entity = { ...target };
+      if (!modelGrainLabel.hidden && zoneModel === target.importedModel) {
+        const zone = modelGrainZone.value;
+        const level = modelGrain.value as GrainLevel | '';
+        if (zone && zones && Object.hasOwn(zones, zone)) {
+          const values = { ...target.modelGrainZones };
+          if (level) values[zone] = level;
+          else delete values[zone];
+          if (Object.keys(values).length) next.modelGrainZones = values;
+          else delete next.modelGrainZones;
+        } else if (level) next.modelGrain = level;
+        else delete next.modelGrain;
+      }
       const faceName = face.value as Face | '';
       const chosenScale = scale.value === '' ? undefined : scale.valueAsNumber;
       const chosenTint = tint.value.toLowerCase() === '#ffffff' ? undefined : tint.value;
@@ -464,6 +523,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
         emission: emission.dataset.explicit !== 'true' || !emission.valueAsNumber ? undefined : Math.min(2, Math.max(0, emission.valueAsNumber)),
         metalness: metalness.dataset.explicit !== 'true' ? undefined : Math.min(1, Math.max(0, metalness.valueAsNumber)),
         uv: placement,
+        grain: surfaceGrainLabel.hidden || !surfaceGrain.value ? undefined : surfaceGrain.value as GrainLevel,
       };
       if (!surfaceFields.hidden) {
         if (!faceName) {
@@ -475,8 +535,8 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
           if (material.value) next.surface = { material: 'concrete', tint: next.color, faces: { [faceName]: { material: material.value, tint: chosenTint, scale: chosenScale, ...finish } } };
         } else {
           const facesNow = { ...next.surface.faces };
-          if (!material.value) delete facesNow[faceName];
-          else facesNow[faceName] = { material: material.value, tint: chosenTint, scale: chosenScale, ...finish };
+          if (!material.value && finish.grain === undefined) delete facesNow[faceName];
+          else facesNow[faceName] = { ...(!material.value ? next.surface.faces?.[faceName] : undefined), material: material.value || next.surface.material, tint: chosenTint, scale: chosenScale, ...finish };
           next.surface = { ...next.surface, faces: Object.keys(facesNow).length ? facesNow : undefined };
         }
       }

@@ -336,7 +336,7 @@ export function objectLogic(logic: LevelLogic, id: string): ObjectLogic {
 }
 
 /** The sections kept by a filter: an object (and the memories and messages its lines use), and words. */
-export function filterLogic(logic: LevelLogic, filter: { readonly object?: string | undefined; readonly words?: string | undefined }): LogicSection[] {
+export function filterLogic(logic: LevelLogic, filter: { readonly object?: string | undefined; readonly words?: string | undefined; readonly names?: ReadonlyMap<string, string> }): LogicSection[] {
   const words = (filter.words ?? '').trim().toLowerCase();
   let keep: (line: LogicLine) => boolean = () => true;
   if (filter.object !== undefined) {
@@ -346,8 +346,14 @@ export function filterLogic(logic: LevelLogic, filter: { readonly object?: strin
     const messages = new Set(direct.flatMap(line => [...line.messages]));
     keep = line => line.objects.has(id) || (line.system === 'memory' && memories.has(line.key)) || (line.system === 'message' && messages.has(line.key));
   }
+  function matches(line: LogicLine) {
+    if (!words || `${line.label} ${line.detail} ${line.group ?? ''} ${[...line.messages].join(' ')}`.toLowerCase().includes(words)) return true;
+    if (filter.names) for (const id of line.objects.keys()) {
+      if (filter.names.get(id)?.toLowerCase().includes(words)) return true;
+    }
+    return false;
+  }
   return logic.sections.map(section => ({
-    ...section,
-    lines: section.lines.filter(line => keep(line) && (!words || `${line.label} ${line.detail} ${line.group ?? ''} ${[...line.messages].join(' ')}`.toLowerCase().includes(words))),
+    ...section, lines: section.lines.filter(line => keep(line) && matches(line)),
   })).filter(section => section.lines.length);
 }

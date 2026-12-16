@@ -418,7 +418,7 @@ test('monte la rampe au clavier puis passe tête baissée sous le linteau', asyn
   await page.clock.runFor(1500);
   await page.keyboard.up('w');
   expect((await robotPosition(page)).z).toBeGreaterThan(at(0, -0.5)[1]);
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 6; i++) {
     await page.keyboard.press('b');
     await page.clock.runFor(50);
   }

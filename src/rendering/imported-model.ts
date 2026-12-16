@@ -1,5 +1,7 @@
+import { grainFromExtras } from './material-grain';
+import type { GrainLevel } from '../content/material-grain';
 import {
-  AnimationMixer, Box3, Group, Mesh, Quaternion, SkinnedMesh, Texture, Vector3,
+  AnimationMixer, Box3, Group, Mesh, MeshStandardMaterial, Quaternion, SkinnedMesh, Texture, Vector3,
   type AnimationAction, type AnimationClip, type Bone, type Object3D,
 } from 'three';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
@@ -361,6 +363,7 @@ export class ModelRig {
 interface Template {
   readonly scene: Object3D; readonly manifest?: ModelManifest; readonly box: Pick<ModelManifest, 'size' | 'center'>;
   readonly animations: AnimationClip[]; readonly skinned: boolean;
+  readonly grains: Map<MeshStandardMaterial, Map<GrainLevel, MeshStandardMaterial>>;
 }
 
 /**
@@ -371,6 +374,11 @@ interface Template {
 export class ImportedModels {
   private readonly templates = new Map<string, Template>();
 
+  private release(template: Template) {
+    for (const variants of template.grains.values()) for (const material of variants.values()) material.dispose();
+    disposeModel(template.scene);
+  }
+
   get ids() {
     return [...this.templates.keys()];
   }
@@ -380,8 +388,8 @@ export class ImportedModels {
     let skinned = false;
     model.scene.traverse(node => { if (node instanceof SkinnedMesh) skinned = true; });
     const previous = this.templates.get(id);
-    if (previous) disposeModel(previous.scene);
-    this.templates.set(id, { scene: model.scene, manifest, box: manifest, animations: model.animations, skinned });
+    if (previous) this.release(previous);
+    this.templates.set(id, { scene: model.scene, manifest, box: manifest, animations: model.animations, skinned, grains: new Map() });
   }
 
   /**
@@ -390,8 +398,8 @@ export class ImportedModels {
    */
   addForm(key: string, scene: Object3D, box: Pick<ModelManifest, 'size' | 'center'>) {
     const previous = this.templates.get(key);
-    if (previous) disposeModel(previous.scene);
-    this.templates.set(key, { scene, box, animations: [], skinned: false });
+    if (previous) this.release(previous);
+    this.templates.set(key, { scene, box, animations: [], skinned: false, grains: new Map() });
   }
 
   /** Whether a model or form is loaded under this id. */
@@ -407,7 +415,7 @@ export class ImportedModels {
   adopt(other: ImportedModels) {
     for (const [id, template] of other.templates) {
       const previous = this.templates.get(id);
-      if (previous) disposeModel(previous.scene);
+      if (previous) this.release(previous);
       this.templates.set(id, template);
     }
     other.templates.clear();
@@ -422,6 +430,29 @@ export class ImportedModels {
     const wrapper = new Group();
     wrapper.name = entity.id;
     const copy = template.skinned ? cloneSkinned(template.scene) : template.scene.clone(true);
+    if (manifest && (entity.modelGrain || entity.modelGrainZones)) {
+      const grainVariant = (source: import('three').Material) => {
+        if (!(source instanceof MeshStandardMaterial) || source.map || source.emissive.getHex() || source.transparent) return source;
+        const recipe = grainFromExtras(source.userData.agirMaterialGrain);
+        if (!recipe) return source;
+        const id: unknown = source.userData.agirGrainZone;
+        const level = (typeof id === 'string' && manifest.grainZones && Object.hasOwn(manifest.grainZones, id) ? entity.modelGrainZones?.[id] : undefined) ?? entity.modelGrain ?? recipe.level;
+        if (level === recipe.level) return source;
+        let variants = template.grains.get(source);
+        if (!variants) template.grains.set(source, variants = new Map());
+        let material = variants.get(level);
+        if (!material) {
+          material = source.clone();
+          material.userData.agirMaterialGrain = { ...recipe, level };
+          variants.set(level, material);
+        }
+        return material;
+      };
+      copy.traverse(node => {
+        if (!(node instanceof Mesh) || !node.geometry.hasAttribute('normal')) return;
+        node.material = Array.isArray(node.material) ? node.material.map(grainVariant) : grainVariant(node.material);
+      });
+    }
     const quarters = visualQuarterTurns(entity);
     const size = quarters || entity.tilt ? localSize(entity) : entity.size;
     const scale = size.map((value, k) => value / box.size[k]!) as Vec3;
@@ -436,7 +467,7 @@ export class ImportedModels {
   }
 
   dispose() {
-    for (const template of this.templates.values()) disposeModel(template.scene);
+    for (const template of this.templates.values()) this.release(template);
     this.templates.clear();
   }
 }

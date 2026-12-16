@@ -1,6 +1,7 @@
 import {
   BufferAttribute, BufferGeometry, DoubleSide, FrontSide, Group, Mesh, MeshStandardMaterial, type Material, type Object3D, type Texture,
 } from 'three';
+import type { GrainTextures } from '../material-grain';
 import { compileMesh, type CompiledMesh } from '../../geometry/compile';
 import type { EditableMesh } from '../../geometry/mesh';
 import { flattenAsset, meshOf, type AssetMaterial, type AssetResolver, type MeshAsset } from '../../content/mesh-asset';
@@ -10,14 +11,19 @@ import { flattenAsset, meshOf, type AssetMaterial, type AssetResolver, type Mesh
  * (one draw call per material), materials are shared per asset material. Typed arrays of the
  * compiler are used as they are (no copy).
  */
-export function materialFor(material: AssetMaterial, map?: Texture) {
+export function materialFor(material: AssetMaterial, map?: Texture, grains?: GrainTextures) {
   // Colours are in the vertices (faces, corners); the material only shades them. A panel's picture
   // (lot MR-6) carries its own colours: its vertices are white in the game file (`mergedAssetObject`).
-  return new MeshStandardMaterial({
+  const made = new MeshStandardMaterial({
     color: 0xffffff, vertexColors: !map, roughness: material.roughness, metalness: material.metalness, ...(map ? { map } : {}),
     ...(material.emissive === undefined ? {} : { emissive: material.emissive, emissiveIntensity: 1 }),
     side: material.doubleSided ? DoubleSide : FrontSide, name: material.label,
   });
+  if (material.grain && material.grain.level !== 'off' && !material.picture && material.emissive === undefined) {
+    made.userData.agirMaterialGrain = material.grain;
+    grains?.apply(made, material.grain);
+  }
+  return made;
 }
 
 /** One geometry from compiled groups; `faceOfTriangle` follows the index order. */
@@ -67,7 +73,7 @@ export function compileFor(mesh: EditableMesh, materials: readonly AssetMaterial
 /** The drawn picture of a panel material (lot MR-6), when one is ready. */
 export type PictureMaps = (material: AssetMaterial) => Texture | undefined;
 
-export function mergedAssetObject(asset: MeshAsset, resolve?: AssetResolver, only?: { nodes: ReadonlySet<string>; base: readonly number[] }, maps?: PictureMaps) {
+export function mergedAssetObject(asset: MeshAsset, resolve?: AssetResolver, only?: { nodes: ReadonlySet<string>; base: readonly number[] }, maps?: PictureMaps, grains?: GrainTextures, zoneOf?: (material: AssetMaterial) => string | undefined) {
   const { meshes, missing } = flattenAsset(asset, resolve, 0, only);
   const materialKeys: AssetMaterial[] = [];
   const keyOf = new Map<AssetMaterial, number>();
@@ -91,7 +97,11 @@ export function mergedAssetObject(asset: MeshAsset, resolve?: AssetResolver, onl
   }
   const compiled = compileMesh({ positions, faces, nextFace: faces.length }, { materialColor: index => materialKeys[index]?.color ?? 0x8fa3ad });
   const { geometry } = geometryOf(compiled);
-  const materials = materialKeys.map(material => materialFor(material, material.picture ? maps?.(material) : undefined));
+  const materials = materialKeys.map(material => {
+    const made = materialFor(material, material.picture ? maps?.(material) : undefined, grains);
+    if (made.userData.agirMaterialGrain && zoneOf) made.userData.agirGrainZone = zoneOf(material);
+    return made;
+  });
   const mesh = new Mesh(geometry, materials);
   mesh.name = 'mesh';
   return { object: mesh, missing, triangles: compiled.triangles, drawCalls: compiled.groups.length, dispose: () => { geometry.dispose(); for (const material of materials) material.dispose(); } };

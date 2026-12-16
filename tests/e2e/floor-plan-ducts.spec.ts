@@ -93,7 +93,7 @@ test('conduit joué : R-01 debout bute, replié il entre et voit par ses yeux, l
   await expect(view).toHaveAttribute('data-head-height', '-0.10');
   await expect(view).toHaveAttribute('data-view-mode', 'robot');
   await page.keyboard.press('Digit2');
-  await attribute('data-head-height').toBe('0.00');
+  await attribute('data-head-height').toBe('0.02');
   await attribute('data-view-mode').toBe('orbit');
 });
 

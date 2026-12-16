@@ -42,3 +42,24 @@ La capture lit les pixels du framebuffer juste après le rendu de la vue embarqu
 
 
 En vue embarquée, la conduite suit les chenilles. Avec **Q/D**, le châssis peut pivoter à l’arrêt ou tourner en avançant ou en reculant. **Z/S** commandent la translation dans son axe. Les vitesses linéaire et angulaire montent progressivement et sont freinées au relâchement. La marche arrière est limitée à 65 % de la vitesse avant. Le mouvement de la tête à la souris est amorti indépendamment de la conduite. Les flèches offrent les mêmes commandes. En caméra extérieure, les déplacements latéraux restent relatifs à la caméra.
+
+## Règle des jambes du R-01 bêta (greg, 2026-12-15)
+
+Règle durable pour le design (Blender) et pour le mouvement en jeu. Chaque jambe est une chaîne de
+six pièces séparées, de bas en haut :
+
+1. **Chenille** : la référence fixe au sol. Rien ne la bouge pendant un changement de posture,
+   sauf la suspension quand le joueur se déplace.
+2. **Pied** (base du vérin) : posé au centre de la chenille et fixé à elle.
+3. **Partie centrale du tibia** (télescopique) : articulée sur le pied, elle se plie vers l'avant
+   par rapport à la chenille et au sol.
+4. **Genou** : le haut du tibia, avec la barre de liaison et de rotation du genou. Il coulisse
+   dans la partie centrale.
+5. **Cuisse** : elle tourne autour de la barre du genou.
+6. **Bassin / châssis** : il porte les hanches.
+
+Dans l'export de greg, ces pièces sont `track_l`, `foot_l` (le cube gris, matériau
+`Material.001`, est la partie centrale), `knees_slider_l` et `thigh_l`. Dans
+`tools/robot-beta/convert.mjs`, elles correspondent à `PIVOT_track_L` → `PIVOT_shin_L` (rotation
+au pied) → `SLIDE_knee_L` (coulisse) → `PIVOT_hip_L`. Le genou doit toujours rester posé sur le
+haut du tibia.

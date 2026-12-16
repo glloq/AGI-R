@@ -4,6 +4,16 @@ Date : 2026-12-04. Pour qui : la personne qui construit une salle dans le Studio
 
 L'atelier montre **ce qui déclenche quoi** dans la salle, en un seul dessin, et permet de le changer. Il n'ajoute rien à la salle que vous ne pouviez déjà écrire dans l'inspecteur : ce sont les mêmes liaisons, vues d'ensemble.
 
+## Retrouver un mécanisme dans Mixte
+
+1. Dans Complexe, ouvrez **Automatiser → Mixte**, puis choisissez **Accueil** dans « Pièce du plan ». La liste se réduit aux lignes qui citent des objets de cette pièce. Un message peut encore être reçu ailleurs. Effacez le filtre de pièce pour suivre ce signal à travers le niveau.
+2. Choisissez **Réactions** pour chercher un événement ou **Circuits** pour un lien continu. Cliquez sur une ligne pour ouvrir son éditeur. Utilisez **Focus** pour gagner de la largeur puis cliquez de nouveau pour retrouver les colonnes.
+3. Avec **+ Feuille**, nommez un ensemble et cochez des réactions ou des liens à retrouver ensemble. **Fermer** revient au niveau. **Modifier** permet de revoir le classement. Supprimer la feuille conserve les mécanismes. Le fichier auteur sauvegarde les feuilles. Le jeu exporté les omet.
+
+Dans **Mixte**, choisissez un objet de la scène et utilisez **Le commandent**, **Il déclenche** ou **Le lisent**. La recherche reconnaît aussi le nom d’un objet visé par une action. **Effacer** conserve la feuille en cours. Les boutons de création ouvrent une réaction préremplie selon les possibilités du mécanisme. Ctrl+Z annule sa création.
+
+Pendant un test, ouvrez **Bilan** puis actualisez pour lire le nouvel état du monde. Cette lecture reste ponctuelle. Elle ne permet pas de reconstituer les événements entre deux lectures.
+
 ## Logique du niveau : tout ce qui programme le niveau, en une liste
 
 Dans « Automatiser », la colonne de gauche s'ouvre sur l'onglet **Logique** ([docs/62](62-mecanismes-faciles-a-programmer.md), lot PM-1) ; l'arborescence reste à un clic, et l'atelier retient l'onglet choisi. La liste réunit ce que les ateliers ont écrit : **réactions**, **liens d'état** (le câblage), **animations** (ce qu'elles bougent, ce qui les lance), **terminal** (ce qu'il écrit et envoie), **mémoires** (écrites par, lues par), **messages** (envoyés par, reçus par) et **objectifs**. Un clic ouvre la ligne là où elle se modifie : la fiche dans « Réactions », la règle dans « Câblage avancé », l'animation dans « Animer », la page « Terminaux », les objectifs des réglages du niveau.
@@ -22,6 +32,12 @@ Une réaction **fait** quelque chose à un instant, et ce qu'elle fait reste fai
 Dans Automatiser, un clic droit sur un objet de la vue 3D le choisit et ouvre un petit menu : **Nouvelle réaction quand il …** (s'il est actionné ou détecte quelque chose), **Le commander…** (s'il obéit à une action), et **Ce qui le commande, ce qu'il déclenche**, qui ouvre « Logique » filtrée sur lui. Un glisser du bouton droit tourne toujours la caméra, sans menu. Échap ferme le menu.
 
 ## Copier une logique
+
+Dans **Câblage avancé**, sélectionnez plusieurs nœuds avec Maj et les flèches. Ouvrez le menu avec Maj+F10.
+
+- **Isoler le montage et ses voisins** affiche la sélection et les objets qui y sont directement reliés. Cliquez sur **Quitter le montage** pour retrouver le cadrage précédent. Utilisez **Replier** pour masquer les fils internes. Une sortie peut conserver plusieurs branches. Cliquez sur un fil pour le couper, puis sur **Déplier** pour retrouver les détails.
+- **Aperçu de la copie** présente les objets et les fils que la duplication va produire. Les entrées venant de l’extérieur gardent leurs sources. Les sorties vers le reste du circuit ne sont pas recopiées, car les destinations sont déjà occupées. Annulez pour ne rien modifier ou confirmez puis utilisez Ctrl+Z pour retirer la copie entière. Ctrl+D conserve la duplication directe.
+- Cochez **Copier les réactions locales** pour que les copies réagissent entre elles. Par exemple, la copie d’un interrupteur commande la copie de sa lampe. Les réactions qui dépendent d’un objet extérieur, de mémoires, de messages ou de commandes du joueur sont exclues. Vérifiez la liste avant de confirmer.
 
 **Pour d'autres objets.** Dans la fiche d'une réaction, le bouton **Copier pour d'autres objets** (icône de branche) liste chaque objet qu'elle nomme et propose les objets du même genre de la salle (un interrupteur pour un interrupteur, une porte pour une porte). Choisissez ce que devient chacun, puis **Créer la copie** : la nouvelle réaction fait la même chose aux nouveaux objets, et son nom suit (« Ouvrir Porte A » devient « Ouvrir Porte B »). Ctrl+Z revient.
 
@@ -209,7 +225,7 @@ En édition, dans la barre du haut : **Automatiser** (à côté de « Construire
 - **Un nœud** = un objet de la salle. Son nom en titre ; dessous, **son réglage** quand il en a un (« ≥ 3 », « pendant 4 s », « 3 fois », « A × B », « toutes », « 0 … 5 »), sinon son type ; puis la liste de ses entrées s'il en a plusieurs. Un contour en pointillé : le bloc est **en coulisses** (il calcule, le joueur ne le voit pas).
 - **Un repère devant le nom d'un bloc** dit de quelle famille de la palette il vient, par sa forme et sa couleur, les mêmes que sur le bouton de la famille : losange bleu (Conditions), carré évidé rose (Mémoire), cadran jaune (Temps), dièse ambre (Nombres), drapeau vert (Jeu). Les objets de la salle n'en ont pas.
 - **Le pointeur posé sur un nœud** fait venir une bulle qui dit ce qu'il est : pour un bloc, la ligne de la palette (« Retenir : reste actif une fois déclenché… ») ; pour un objet, ce qu'il émet et ce qu'il reçoit.
-- **Un fil** part du point à droite d'un nœud (sa sortie) et arrive sur le point à gauche d'un autre (une entrée). Turquoise : signal oui/non. Ambre : nombre ou cran. En pointillé : un fil qui **revient en arrière**, vers une mémoire ou un délai.
+- **Un fil** part du point à droite d'un nœud (sa sortie) et arrive sur le point à gauche d'un autre (une entrée). Un port rond turquoise transporte un signal oui/non. Un port carré bleu transporte un nombre ou un cran. Les mêmes formes figurent dans Connexions. En pointillé : un fil qui **revient en arrière**, vers une mémoire ou un délai.
 - **Une bande** = une **énigme** : un groupe d'objets reliés entre eux, nommé d'après ce qu'il commande. La bande « Non reliés » range les objets qui ont un port mais aucun fil. Le menu **Énigme** n'affiche qu'une bande.
 - **Un contrôleur d'animation** ne montre que « démarrer » et « arrêter », plus ce qui est relié ; la ligne « + 6 autres commandes » rappelle le reste (remettre à zéro, pause, autoriser, inverser, vitesse, avancement). Le bouton **Toutes les entrées**, à droite de la barre, les déplie pour y tirer un fil ; la phrase « Quand… alors… » les propose toujours.
 - **Une porte « Combiner »** a jusqu'à quatre entrées (a, b, c, d) ; elle ne montre que **a**, **b** et celles qui ont un fil. Un fil relâché sur le corps de la porte ouvre l'entrée suivante. De même, un **comparateur** ne montre son entrée « comparé à » que si un nombre y est relié — et il écrit alors le nom de ce nombre à la place d'une valeur (« ≥ Seuil »). Un bloc **Ordre** ne montre que les entrées que ses pas nomment, et « remettre à zéro ». **Toutes les entrées** les déplie toutes.
@@ -655,9 +671,15 @@ Rien de tout cela n'est écrit dans la salle ; revenir à l'éditeur, ou quitter
 
 ## Régler la place
 
-La poignée au-dessus du graphe change sa hauteur (mémorisée). Le bouton **Ajuster** fait tenir toute la largeur du graphe dans le panneau ; le chevron replie le panneau. La molette fait défiler ; glisser le fond déplace la vue. Le zoom, la recherche et le chemin d'un signal sont décrits [plus bas](#se-repérer-dans-un-grand-graphe).
+En édition, **Automatiser** occupe toute la hauteur du centre. À gauche, **Logique** ouvre la fiche d’une réaction en repliant la liste en double. **Afficher la liste** redonne accès aux modèles et aux autres réactions. À droite, l’inspecteur montre la salle. Choisissez un objet dans l’arborescence puis **Cadrer** pour le retrouver.
 
-**Graphe en grand** (le bouton à côté d'« Ajuster ») réduit la vue 3D à une vignette et donne la hauteur au graphe, en édition comme pendant le test ; le choix est mémorisé. Sur un écran de 1024 × 600, c'est ce qui rend lisible une énigme de plus de deux rangées, et ce qui garde le graphe utilisable quand la phrase prend plusieurs lignes.
+**Vue 3D** ou **Agrandir la vue 3D** ouvre une fenêtre. Glissez sa poignée ou utilisez les flèches sur celle-ci. Dans la scène, cliquez pour sélectionner, glissez pour tourner, glissez avec le bouton droit pour déplacer la caméra et utilisez la molette pour zoomer. Le cube change l’angle. Échap ou **Fermer** rend la vue à l’inspecteur. Pour déplacer un objet, revenez à **Construire**.
+
+Dans l’inspecteur, **Replier** libère de la place pour les propriétés. **Agrandir la vue 3D** reste disponible et la fenêtre suit la sélection même si vous changez de pièce. Fermer la fenêtre conserve le repli. Utilisez **Afficher l’aperçu** pour retrouver la miniature et ses commandes.
+
+**Plan 2D** partage le centre avec le plan. La poignée au-dessus du graphe change alors sa hauteur (mémorisée). Le bouton **Ajuster** fait tenir toute la largeur du graphe dans le panneau ; le chevron replie le panneau. La molette fait défiler ; glisser le fond déplace la vue. Le zoom, la recherche et le chemin d'un signal sont décrits [plus bas](#se-repérer-dans-un-grand-graphe).
+
+Avec le plan, **Atelier en grand** donne plus de hauteur au graphe. Ce choix reste mémorisé pour le test. En édition, **Focus** masque temporairement les deux volets. **Vue 3D** reste disponible en Focus lorsque le plan est fermé.
 
 ![Le graphe en grand](assets/automatiser/11-grand.jpg)
 
@@ -721,3 +743,46 @@ Le passage se fait **en édition**. Pendant l'essai, le menu d'un nœud ne le pr
 - Régler le rapport allumé/éteint de « toutes les N s » : c'est moitié-moitié.
 - Garder le graphe haut avec une longue phrase sur un petit écran : chaque ligne de la phrase prend sur le graphe (à 1024 × 600, une phrase à quatre conditions, deux actions et un « sinon » ne laisse au graphe qu'environ 70 px de haut ; passez en « Graphe en grand »).
 - Rejouer un test : les commandes du jeu (forcer, lancer, pause) ne sont ni enregistrées ni rejouées.
+
+### Écrire une réaction sur un petit écran
+
+1. Dans **Automatiser → Réactions**, ouvrez une réaction. Activez **Focus** pour masquer les volets et agrandir la fiche. Le bouton **Masquer la liste** en haut de la fiche libère le reste de la largeur.
+2. Choisissez **Quand** pour préciser le déclencheur, **Seulement si** pour ajouter une condition facultative, puis **Faire** pour ordonner les actions. Chaque accès place le focus sur le titre. Tab atteint ensuite les commandes du bloc. **Nom** revient au titre modifiable. **Options** déplie les réglages.
+3. Dans **Faire**, utilisez les flèches gauche et droite pour passer de **Liste** à **Résumé** puis **Chronologie**. Les mêmes flèches changent d’onglet lorsqu’un onglet a le focus. Début et Fin rejoignent les deux extrémités.
+4. Ctrl+F ou Cmd+F rouvre la liste et place le curseur dans la recherche. Désactivez **Focus** pour retrouver les volets. Dans la disposition avec plan, sur la poignée de hauteur, les flèches haut et bas ajustent le panneau et Début ou Fin le placent au minimum ou au maximum.
+
+### Suivre un objet sur plusieurs étages
+
+Dans **Automatiser**, choisissez un objet de la salle rouge dans l’arborescence de **Complexe**. La vue 3D de droite cadre sa pièce et affiche son nom et son étage. Choisissez ensuite le terminal de sortie à l’étage de ZIA. La caméra suit la nouvelle pièce. Les cibles des autres pièces restent disponibles pour construire une règle à distance.
+
+**Voir tout** rétablit la vue d’ensemble en respectant les objets déjà cachés. **Isoler** réactive le suivi. Ces commandes existent dans l’inspecteur et dans la fenêtre 3D. Le filtre **Pièce du plan** dans Mixte reste un choix indépendant qui agit sur la liste. Sans plan ou sans pièce identifiable, la vue conserve le contexte du niveau.
+
+### Retrouver une règle depuis Logique
+
+Dans le volet gauche, saisissez un nom d’objet ou un mot de la règle. Les sections correspondantes s’ouvrent temporairement. Le compteur indique combien de lignes correspondent sur le total du niveau. Si la sélection limite la recherche à un objet sans résultat, choisissez **Chercher dans tout le niveau** pour conserver le texte et la sélection 3D.
+
+Les flèches haut et bas parcourent les résultats. Entrée ouvre la ligne choisie, ou la première depuis le champ. Depuis une ligne, Échap revient au champ. Dans le champ, Échap efface le texte et rétablit les sections repliées.
+
+Depuis un résultat de réaction dans **Logique**, Entrée ouvre la fiche et place le focus sur **Nom**. Entrée à nouveau permet de modifier le titre. Depuis les boutons de navigation de la fiche, Échap retrouve la ligne dans Logique si le volet est ouvert. Si le résultat a disparu après une modification, le curseur revient dans la recherche.
+
+### Créer pas à pas depuis un interrupteur ou un capteur
+
+1. Dans **Arborescence**, sélectionnez l’objet qui doit déclencher la réaction, puis ouvrez **Logique**. Cochez **Seulement** pour retrouver son résumé si nécessaire.
+2. Ouvrez **Choisir une cible**. Choisissez l’événement dans **Quand**, puis la **Cible** et l’action dans **Faire**. Les cibles sont regroupées par pièce quand le plan le permet. Une entrée déjà commandée par un fil reste indisponible.
+3. Relisez la phrase. **Annuler** ou Échap ferme le guide sans écrire la réaction. **Créer la réaction** ouvre sa fiche pour ajouter des conditions, des délais et des actions supplémentaires. Une annulation suffit pour retirer la création tant que la fiche n’a pas été modifiée.
+
+Dans **Complexe**, essayez l’Interrupteur de la dalle de l’étage de ZIA puis le Jingle d’accueil, avec l’action Donner une impulsion. La vue 3D peut rester centrée sur l’étage.
+
+### Partir de la porte à ouvrir
+
+Sélectionnez **Porte libre** dans la salle Réactions. Dans **Logique**, ouvrez **Choisir un déclencheur**. Choisissez **Interrupteur libre**, puis **est actionné** et **Basculer**. Vérifiez la phrase avant de créer la réaction. Vous pouvez aussi choisir l’action en premier et essayer plusieurs déclencheurs sans la perdre.
+
+Le choix du déclencheur couvre tout le niveau. Certains objets comme le Jingle d’accueil proposent les deux parcours. **Choisir une cible** part de leur événement. **Choisir un déclencheur** permet de les commander. Changer de parcours ferme le précédent et efface ses choix non enregistrés.
+
+### Retrouver un objet parmi plusieurs pièces
+
+À partir de sept choix, le guide affiche un filtre au-dessus de la liste. Essayez **etage dalle** dans Complexe depuis le Jingle d’accueil. Vous pouvez mélanger des mots du nom, de la pièce et de l’identifiant, dans n’importe quel ordre et sans accents.
+
+- **Entrée** choisit le résultat unique ou place le focus sur la liste quand il reste plusieurs choix. La création demande toujours une confirmation distincte.
+- **Échap** dans un filtre rempli l’efface. Échap avec un filtre vide ferme le guide.
+- Sous le choix, vérifiez l’identifiant complet et la pièce si elle est connue. Une recherche qui exclut cet objet efface la sélection et bloque la création jusqu’au prochain choix.

@@ -1,9 +1,12 @@
+import { defaultGrain, grainForSurface } from '../../content/material-grain';
+import { GrainTextures } from '../material-grain';
 import { MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, Texture } from 'three';
 import { finishDefaults, surfaceMaterials, type ProceduralMaterialId } from '../../content/surface-materials';
 import { paintMissing, paintSurface } from './procedural';
 import { parseMaterialKey } from './geometry';
 import { patchTones } from '../bd-tones';
 import { patchFeet } from '../ink-feet';
+import { patchMapRelief, pilotReliefApplies } from './relief-pilot';
 
 /** Bump strength of a full relief (MS-5): the pattern's light and dark read as raised and sunk. */
 export const RELIEF_DEPTH = 3;
@@ -18,6 +21,7 @@ export type TextureSource = (id: string) => Promise<CanvasImageSource | undefine
  * the material keeps a map throughout, so the swap never recompiles a shader.
  */
 export class SurfaceLibrary {
+  readonly grains = new GrainTextures();
   private readonly materials = new Map<string, MeshStandardMaterial>();
   private readonly textures = new Set<Texture>();
   private readonly pictures = new Map<string, Texture>();
@@ -27,13 +31,13 @@ export class SurfaceLibrary {
   private readonly reliefs = new Map<MeshStandardMaterial, number>();
   private reliefOn = true;
 
-  constructor(private readonly source?: TextureSource, private readonly resolution = 256, private readonly onChange?: () => void) {}
+  constructor(private readonly source?: TextureSource, private readonly resolution = 256, private readonly onChange?: () => void, private readonly reliefPilot = false) {}
 
   /** Material for a surface key (`id` or `id|roughness|emission`); textures are shared per id. */
   material(key: string) {
     let material = this.materials.get(key);
     if (material) return material;
-    const { material: id, roughness: rough, emission, metalness: metal, relief } = parseMaterialKey(key);
+    const { material: id, roughness: rough, emission, metalness: metal, relief, grain } = parseMaterialKey(key);
     const defaults = finishDefaults(id);
     const texture = this.texture(id);
     material = new MeshStandardMaterial({
@@ -42,7 +46,11 @@ export class SurfaceLibrary {
       metalness: metal ?? defaults.metalness,
       ...(emission ? { emissive: 0xffffff, emissiveMap: texture, emissiveIntensity: emission } : {}),
     });
-    if (relief) {
+    const grainPattern = grain && grain !== 'off' && !emission ? grainForSurface(id) : undefined;
+    if (grainPattern && grain) this.grains.apply(material, { ...defaultGrain(grainPattern), level: grain });
+    if (relief && pilotReliefApplies(this.reliefPilot, id, relief, emission)) {
+      patchMapRelief(material, relief * 0.075);
+    } else if (relief && !grainPattern) {
       this.reliefs.set(material, relief);
       this.shapeRelief(material, relief);
     }
@@ -121,6 +129,7 @@ export class SurfaceLibrary {
   dispose() {
     this.disposed = true;
     this.reliefs.clear();
+    this.grains.dispose();
     for (const material of this.materials.values()) material.dispose();
     for (const texture of this.textures) texture.dispose();
     this.materials.clear();

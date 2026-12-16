@@ -4,7 +4,7 @@
  * and what already commands it (the filter of « Logique du niveau »). A right drag still turns the
  * camera: the menu opens only for a click that did not move.
  */
-import { detects, isInteractive, objectActions, objectTriggers } from '../../content/reaction-words';
+import { reactionShortcuts } from '../../content/reaction-words';
 import { type Room } from '../../content/room';
 import { pickEntity } from '../../runtime/editor-pick';
 import { icon } from '../icons';
@@ -81,9 +81,9 @@ export function mountViewMenu(root: HTMLElement, host: ViewMenuHost, signal: Abo
     title.className = 'view-menu-title';
     title.textContent = picked.label;
     menu.replaceChildren(title);
-    const starts = isInteractive(picked) || detects(picked) ? objectTriggers(picked)[0] : undefined;
+    const { starts, commands } = reactionShortcuts(room, picked);
     if (starts) menu.append(item('bolt', `Nouvelle réaction quand il ${starts.label}…`, 'when', () => host.create('when')));
-    if (objectActions(room, picked).length) menu.append(item('play', 'Le commander…', 'do', () => host.create('do')));
+    if (commands) menu.append(item('play', 'Le commander…', 'do', () => host.create('do')));
     menu.append(item('filter', 'Ce qui le commande, ce qu’il déclenche', 'logic', () => host.logic()));
     menu.hidden = false;
     // Inside the window, near the pointer.

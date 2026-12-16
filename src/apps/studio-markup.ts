@@ -36,6 +36,11 @@ export const lightingPanelMarkup = `
  */
 export const entityFieldsMarkup = `
   <label class="entity-model" data-model-choice-label hidden title="Le même objet, dessiné par un autre modèle du kit : ses réglages, sa taille et ses connexions sont gardés">Modèle <select data-model-choice></select></label>
+  <fieldset data-model-grain-box hidden><legend>Grain de cet objet</legend>
+    <label>Cible <select data-model-grain-zone></select></label>
+    <label>Intensité <select data-model-grain></select></label>
+    <p class="hint">Réglage de cette copie seulement. Pour créer de nouvelles zones, ouvrir dans Meshs.</p>
+  </fieldset>
   <fieldset class="entity-surface" data-surface-fields>
     <legend>Matériau</legend>
     <label>Faces <select data-surface-face></select></label>
@@ -55,6 +60,7 @@ export const entityFieldsMarkup = `
       <span class="hint" data-uv-summary></span></p>
     <details class="finish-group" data-finish-group data-remember="finish"><summary>Finition (rugosité, émission, métal)</summary>
     <div class="finish-sliders">
+      <label data-surface-grain-label hidden>Grain <select data-surface-grain></select></label>
       <label title="0 : brillant, reflets nets · 1 : mat, lumière diffuse.">Rugosité <input data-surface-roughness type="range" min="0" max="1" step="0.05"><output data-finish-out="roughness"></output></label>
       <label title="La face brille de sa propre texture (écran, néon, voyant), même dans le noir ; elle n’éclaire pas ses voisins.">Émission <input data-surface-emission type="range" min="0" max="2" step="0.1"><output data-finish-out="emission"></output></label>
       <label title="Un métal renvoie son environnement au lieu de la lumière : il brille avec les reflets (profil Qualité) et paraît plus sombre ailleurs. 0 pour la peinture, le bois, le plastique.">Métal <input data-surface-metalness type="range" min="0" max="1" step="0.05"><output data-finish-out="metalness"></output></label>

@@ -32,6 +32,9 @@ export interface GesturesHost {
   /** Cuts the wire picked, or removes the logic blocks selected. */
   remove(): void;
   duplicate(): void;
+  previewCopy(): void;
+  isolate(): void;
+  previewBoundary(): void;
   /** Opens the palette of blocks for a wire, a node, or nothing. */
   blocks(target: DropTarget): void;
   /** Inserts « Inverser (NON) » on a wire. */
@@ -179,6 +182,9 @@ export function mountGraphGestures(host: GesturesHost, signal: AbortSignal) {
         { id: 'rename', text: 'Renommer', key: 'F2', run: () => rename(item.id) },
         { id: 'wire', text: 'Tirer un fil de sa sortie', key: 'L', ...(item.output ? {} : { disabled: 'Ce nœud n’émet pas de signal.' }), run: () => startPull(item.id) },
         { id: 'append', text: 'Brancher un bloc à sa sortie…', ...(item.output ? {} : { disabled: 'Ce nœud n’émet pas de signal.' }), run: () => host.blocks({ node: item.id }) },
+        ...(several ? [{ id: 'boundary', text: 'Connexions du montage…', run: () => host.previewBoundary() },
+          { id: 'isolate', text: 'Isoler le montage et ses voisins', run: () => host.isolate() },
+          { id: 'preview-copy', text: 'Aperçu de la copie…', run: () => host.previewCopy() }] : []),
         { id: 'copy', text: several ? 'Dupliquer avec leurs fils' : 'Dupliquer avec ses fils', key: 'Ctrl+D', run: () => host.duplicate() },
         { id: 'locate', text: 'Montrer dans la salle', run: () => host.locate(item.id) },
         ...(several ? [] : animate),
