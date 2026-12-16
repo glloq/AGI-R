@@ -1111,7 +1111,15 @@ export function startSession(
 
   /** The head turning back straight slowly (humanoid, camera past its limits): rate per second. */
   const HEAD_BACK_RATE = 2.5;
+  /** Back within the limits, the head follows the camera again below this margin (no flicker at ±90°). */
+  const HEAD_BACK_MARGIN = 0.15;
+  /**
+   * Humanoid, third person: the camera went past the head's limits, the head is straight or on its
+   * way (RB-BETA-11). `headEase`: the head is moving between both goals, at the slow rate, never
+   * in one jump (greg, 2026-12-16).
+   */
   let headBack = false;
+  let headEase = false;
   const chargeSeconds = () => (charging ? charging.ticks / 30 : 0);
   /** Robot view: turns the head (within its limits) by `yaw` and `pitch` radians. */
   function turnHead(yaw: number, pitch: number) {
@@ -1162,7 +1170,10 @@ export function startSession(
     } else if (!firstPerson && !editorCamera()) {
       // Humanoid, the camera past the head's limits (it turns all the way round): the head comes
       // back straight, slowly (greg, 2026-12-15).
-      headBack = world.body.mode === 'humanoid' && Math.abs(orbit.yaw) > AIM.yaw;
+      const away = Math.abs(orbit.yaw);
+      const back = world.body.mode === 'humanoid' && (headBack ? away > AIM.yaw - HEAD_BACK_MARGIN : away > AIM.yaw);
+      if (back !== headBack) headEase = true;
+      headBack = back;
       aimGoal[0] = headBack ? 0 : clamp(orbit.yaw, -AIM.yaw, AIM.yaw);
       aimGoal[1] = clamp(REST_AIM[1] + (orbit.tilt ?? 0), -AIM.pitch, AIM.pitch);
     } else if (firstPerson && (aimGoal[0] || aimGoal[2]) && performance.now() / 1000 - lastInputAt > HEAD_RECENTER) {
@@ -1172,8 +1183,11 @@ export function startSession(
     }
     const damping = 1 - Math.exp(-18 * seconds);
     const slow = 1 - Math.exp(-HEAD_BACK_RATE * seconds);
-    aimSmooth = aimSmooth.map((value, axis) => value + (aimGoal[axis]! - value) * (axis === 0 && headBack ? slow : damping)) as [number, number, number];
-    headBack = false;
+    // Out of third person (robot view, terminal, editor camera): the head obeys its own goal again.
+    if (firstPerson || terminalAim || editorCamera() || world.body.mode !== 'humanoid') headBack = headEase = false;
+    const easing = headBack || headEase;
+    aimSmooth = aimSmooth.map((value, axis) => value + (aimGoal[axis]! - value) * (axis === 0 && easing ? slow : damping)) as [number, number, number];
+    if (headEase && Math.abs(aimGoal[0] - aimSmooth[0]) < 0.02) headEase = false;
     const aim = clampAimFor(world.body.mode, aimSmooth);
     if (aim.some((value, axis) => value !== world.body.aim[axis])) actions.push({ type: 'aim', yaw: aim[0], pitch: aim[1], roll: aim[2] });
     const immediate = applied.splice(0);
