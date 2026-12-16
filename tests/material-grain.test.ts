@@ -1,5 +1,7 @@
 import { expect, test } from 'vitest';
-import { grainPatterns } from '../src/content/material-grain';
+import { grainForSurface, grainPatterns } from '../src/content/material-grain';
+import { surfacePresets } from '../src/content/surface-presets';
+import { surfaceMaterials } from '../src/content/surface-materials';
 import { grainFromExtras, grainPixels, GrainTextures } from '../src/rendering/material-grain';
 import { faceSurface, materialKey, parseMaterialKey } from '../src/rendering/surfaces/geometry';
 
@@ -30,4 +32,15 @@ test('la face hérite du grain sauf remplacement local, et son motif garde sa ta
   expect(east.scale).toBe(2);
   expect(parseMaterialKey(materialKey(normal)).grain).toBe('medium');
   expect(materialKey(east)).toBe(materialKey({ material: 'concrete' }));
+});
+
+test('tous les revêtements intégrés proposent un grain partagé, pas les images', () => {
+  for (const id of Object.keys(surfaceMaterials)) expect(grainPatterns).toContain(grainForSurface(id));
+  for (const use of ['floor', 'walls', 'ceiling'] as const) {
+    for (const id of surfacePresets(use)) expect(grainForSurface(id)).toBeDefined();
+  }
+  expect(grainForSurface('tread-plate')).toBe('painted');
+  expect(grainForSurface('brick')).toBe('concrete');
+  expect(grainForSurface('image:indice')).toBeUndefined();
+  expect(grainForSurface('constructor')).toBeUndefined();
 });
