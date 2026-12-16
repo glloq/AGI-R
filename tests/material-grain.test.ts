@@ -41,6 +41,6 @@ test('tous les revêtements intégrés proposent un grain partagé, pas les imag
   }
   expect(grainForSurface('tread-plate')).toBe('painted');
   expect(grainForSurface('brick')).toBe('concrete');
-  expect(grainForSurface('image:indice')).toBeUndefined();
+  expect(grainForSurface('img-indice')).toBeUndefined();
   expect(grainForSurface('constructor')).toBeUndefined();
 });
