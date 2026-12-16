@@ -21,7 +21,7 @@ describe('pilote de relief sans deuxième lecture du motif', () => {
       grain.apply(m, defaultGrain('painted'));
       patchMapRelief(m, 0.05);
       const shader = { ...ShaderLib.standard, uniforms: {} };
-      m.onBeforeCompile(shader, {} as Parameters<typeof m.onBeforeCompile>[1]);
+      m.onBeforeCompile(shader as unknown as Parameters<typeof m.onBeforeCompile>[0], {} as Parameters<typeof m.onBeforeCompile>[1]);
       const fragment = shader.fragmentShader.replace('#include <map_fragment>', ShaderChunk.map_fragment);
       expect(fragment.match(/texture2D\(\s*map\s*,/g)).toHaveLength(1);
       expect(fragment.indexOf('float agiMapHeight')).toBeLessThan(fragment.indexOf('diffuseColor.rgb *= 1.0'));
