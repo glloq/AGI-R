@@ -545,6 +545,15 @@ export function fixtureRoom(name: string): { title: string } & Record<string, un
 }
 
 /**
+ * A room fixture without its slab shell (floor, ceiling, walls): its plan 2D then opens on the
+ * default room of 6 × 5 m, 2,6 m high, instead of a plan read from the old shell (BUGS-1).
+ */
+export function shelllessRoom(name: string, shell = ['floor', 'ceiling', 'west', 'east', 'north', 'south']) {
+  const room = fixtureRoom(name) as ReturnType<typeof fixtureRoom> & { entities: { id: string }[] };
+  return { ...room, entities: room.entities.filter(item => !shell.includes(item.id)) };
+}
+
+/**
  * The game starts behind its Neural Boot (lot NB): the player holds Z (KeyW) and the ball flies to
  * the cube, which opens once the room is really ready; the boot gives the view to the game when the
  * iris closes. Resolves once the boot is gone and the room no longer held.

@@ -64,7 +64,7 @@ import { LoopHearing } from '../audio/loop-hearing';
 import { audioProfileOf } from '../content/audio-profiles';
 import { designProfileOf } from '../content/resources/profile';
 import { rollOf } from '../audio/rolling';
-import { KNOCK_FULL_SPEED, KNOCK_QUIET, KNOCK_REACH, knockSettings } from '../audio/impacts';
+import { KNOCK_FULL_SPEED, KNOCK_QUIET, KNOCK_REACH, LANDING_FULL_SPEED, bumpSettings, gagSettings, knockSettings } from '../audio/impacts';
 import { entityFamily, familySound } from '../content/material-sounds';
 import { prepareEyesBoot } from './robot-eyes-boot';
 import { adaptiveResolution, comicMode, reducedAnimations, soundEnabled } from './layout';
@@ -398,6 +398,8 @@ export function startSession(
   let bumpsSeen = world.bumps;
   /** A9: shocks already knocked, the robot's place when the climb was last measured, and the climb (−1 down … 1 up). */
   let knocksSeen = world.bumps;
+  let landingsSeen = world.landings;
+  let gagTurn = 0;
   let blockKnocksHeard = 0;
   const rollFrom: [number, number, number] = [world.player[0], world.player[1], world.player[2]];
   let climb = 0;
@@ -1119,7 +1121,15 @@ export function startSession(
 
   /** The head turning back straight slowly (humanoid, camera past its limits): rate per second. */
   const HEAD_BACK_RATE = 2.5;
+  /** Back within the limits, the head follows the camera again below this margin (no flicker at ±90°). */
+  const HEAD_BACK_MARGIN = 0.15;
+  /**
+   * Humanoid, third person: the camera went past the head's limits, the head is straight or on its
+   * way (RB-BETA-11). `headEase`: the head is moving between both goals, at the slow rate, never
+   * in one jump (greg, 2026-12-16).
+   */
   let headBack = false;
+  let headEase = false;
   const chargeSeconds = () => (charging ? charging.ticks / 30 : 0);
   /** Robot view: turns the head (within its limits) by `yaw` and `pitch` radians. */
   function turnHead(yaw: number, pitch: number) {
@@ -1155,7 +1165,17 @@ export function startSession(
     return firstPhotoSurface(world, eye, direction)?.entity;
   }
 
+  /** The start capsule was asked to open by itself (lot BUGS-1): once per level. */
+  let capsuleAutoOpened = false;
   function tickSimulation(seconds: number) {
+    // The start capsule opens by itself at the first tick the level plays, the robot's boot over
+    // (lot BUGS-1, greg 2026-12-16): no click to wait for, its door ends its move in the game's view.
+    if (!capsuleAutoOpened && world.capsules.starting === 'closed') {
+      capsuleAutoOpened = true;
+      queue.push({ type: 'capsule-start' });
+      // Read by the tests: the start capsule was opened without the player.
+      expose('capsuleAutoOpen', 'true');
+    }
     const held = (...keys: string[]) => Number(keys.some(key => pressed.has(key)));
     const x = held('d', 'arrowright') - held('q', 'arrowleft');
     const z = held('s', 'arrowdown') - held('w', 'z', 'arrowup');
@@ -1170,7 +1190,10 @@ export function startSession(
     } else if (!firstPerson && !editorCamera()) {
       // Humanoid, the camera past the head's limits (it turns all the way round): the head comes
       // back straight, slowly (greg, 2026-12-15).
-      headBack = world.body.mode === 'humanoid' && Math.abs(orbit.yaw) > AIM.yaw;
+      const away = Math.abs(orbit.yaw);
+      const back = world.body.mode === 'humanoid' && (headBack ? away > AIM.yaw - HEAD_BACK_MARGIN : away > AIM.yaw);
+      if (back !== headBack) headEase = true;
+      headBack = back;
       aimGoal[0] = headBack ? 0 : clamp(orbit.yaw, -AIM.yaw, AIM.yaw);
       // Up and down too (JOUEUR-1, greg 2026-12-16): the camera raised above its rest height looks
       // down, so do the head and its lamp; lowered (then tilted), they look up. The mode bounds it.
@@ -1183,8 +1206,11 @@ export function startSession(
     }
     const damping = 1 - Math.exp(-18 * seconds);
     const slow = 1 - Math.exp(-HEAD_BACK_RATE * seconds);
-    aimSmooth = aimSmooth.map((value, axis) => value + (aimGoal[axis]! - value) * (axis === 0 && headBack ? slow : damping)) as [number, number, number];
-    headBack = false;
+    // Out of third person (robot view, terminal, editor camera): the head obeys its own goal again.
+    if (firstPerson || terminalAim || editorCamera() || world.body.mode !== 'humanoid') headBack = headEase = false;
+    const easing = headBack || headEase;
+    aimSmooth = aimSmooth.map((value, axis) => value + (aimGoal[axis]! - value) * (axis === 0 && easing ? slow : damping)) as [number, number, number];
+    if (headEase && Math.abs(aimGoal[0] - aimSmooth[0]) < 0.02) headEase = false;
     const aim = clampAimFor(world.body.mode, aimSmooth);
     if (aim.some((value, axis) => value !== world.body.aim[axis])) actions.push({ type: 'aim', yaw: aim[0], pitch: aim[1], roll: aim[2] });
     const immediate = applied.splice(0);
@@ -1247,9 +1273,10 @@ export function startSession(
         else if (sounds.play(cue.cue)) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
       }
     }
-    // A ventilation duct (PL-10), the folded head or a front-opening start capsule (ADR 0150)
-    // hold the robot view; once none does, the view of before comes back.
-    const hold = world.inDuct || ROBOT_MODES[world.body.mode].folded || world.capsuleView;
+    // The folded head (ADR 0150) or a front-opening start capsule hold the robot view; once none
+    // does, the view of before comes back. A duct holds it through the folded head only (lot
+    // BUGS-1, greg 2026-12-16): R-01 standing that brushes a duct's volume from a room keeps its view.
+    const hold = ROBOT_MODES[world.body.mode].folded || world.capsuleView;
     if (hold && heldView === undefined) {
       // Out of a front-opening start capsule (CX-2, réponse 500): R-01 folded stays in its eyes (the
       // folded head holds the view); once it stands up again, the view of before comes back.
@@ -1429,11 +1456,24 @@ export function startSession(
     expose('rollingSound', sounds.rollingSound ?? 'none');
     expose('rollClimb', climb.toFixed(2));
     // A9: a shock knocks like what it met (its family, or the level's sound for that family).
+    // Gags (2026-12-15): R-01's tin body adds a cartoon effect, a new one each shock or hard landing.
+    const shock = (entity: Entity | undefined, strength: number, label: string) => {
+      const family = entityFamily(entity);
+      const own = familySound(world.room, family, 'impact');
+      const now = performance.now();
+      const turn = gagTurn++;
+      const played = own
+        ? sounds.play(own, now, strength) && (sounds.play('thud', now, 1, gagSettings(turn, strength), false, { source: 'r01-gag' }), true)
+        : sounds.play('thud', now, 1, bumpSettings(family, turn, strength));
+      if (played) expose(label, `${label === 'knock' ? world.bumps : world.landings}:${family}${own ? `:${own}` : ''}`);
+    };
     if (world.bumps !== knocksSeen) {
       knocksSeen = world.bumps;
-      const family = entityFamily(world.bumpedEntity);
-      const own = familySound(world.room, family, 'impact');
-      if (running && (own ? sounds.play(own, performance.now(), 0.9) : sounds.play('thud', performance.now(), 1, knockSettings(family, 0.9)))) expose('knock', `${world.bumps}:${family}${own ? `:${own}` : ''}`);
+      if (running) shock(world.bumpedEntity, 1, 'knock');
+    }
+    if (world.landings !== landingsSeen) {
+      landingsSeen = world.landings;
+      if (running && !options.autopilot) shock(world.landedEntity, Math.min(1, 0.5 + world.landingSpeed / LANDING_FULL_SPEED / 2), 'landing');
     }
     // A9: crates that landed or hit a wall knock with their own material, where they are.
     if (world.blockKnocks.length) {
@@ -2074,6 +2114,28 @@ export function startSession(
       focus(point?: [number, number, number]) {
         focus = point;
         view.setFocus(point);
+      },
+      /** Where the edit camera looks (kept across a new view: lot BUGS-1). */
+      get focused(): [number, number, number] | undefined {
+        return focus ? [...focus] as [number, number, number] : undefined;
+      },
+      /**
+       * The start moved (lot BUGS-1): R-01 goes there in this view, nothing rebuilt. False when the
+       * change needs a new view (another start capsule).
+       */
+      start(spawn: readonly [number, number, number], capsule?: Parameters<World['editStart']>[1]) {
+        if (!world.editStart([...spawn], capsule)) return false;
+        expose('robotPosition', world.player.map(value => value.toFixed(3)).join(','));
+        drawnSignature = undefined;
+        wake();
+        return true;
+      },
+      /** Lamps (or a capsule's light) moved, nothing else (lot BUGS-1): false when a new view is needed. */
+      moveLights(entities: Parameters<View['moveLights']>[0]) {
+        const moved = view.moveLights(entities);
+        drawnSignature = undefined;
+        wake();
+        return moved;
       },
       /**
        * Animation preview (Studio, mode « Animer »): the visuals show the values of `engine`

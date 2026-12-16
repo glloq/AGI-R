@@ -26,8 +26,8 @@ interface Capsule {
 export class Capsules {
   private readonly list: Capsule[] = [];
   private readonly byId = new Map<string, Capsule>();
-  /** The capsule R-01 starts in, if any. */
-  readonly start?: Entity;
+  /** The capsule R-01 starts in, if any (moved by the editor: `replace`). */
+  start?: Entity;
 
   constructor(entities: readonly Entity[]) {
     for (const entity of entities) {
@@ -38,6 +38,20 @@ export class Capsules {
       this.byId.set(entity.id, item);
       if (mechanism.start && !this.start) this.start = entity;
     }
+  }
+
+  /**
+   * Editor (lot BUGS-1): the same capsule moved, turned or resized in the Lab, the view kept.
+   * Its state stays (the edit view is paused); false when no capsule has this id.
+   */
+  replace(entity: Entity) {
+    const item = this.byId.get(entity.id);
+    if (!item || entity.mechanism?.type !== 'capsule') return false;
+    const next: Capsule = { ...item, entity, mechanism: entity.mechanism };
+    this.list[this.list.indexOf(item)] = next;
+    this.byId.set(entity.id, next);
+    if (this.start?.id === entity.id) this.start = entity;
+    return true;
   }
 
   get count() {

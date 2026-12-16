@@ -53,7 +53,8 @@ test('départ du robot : de la capsule au départ direct et retour, l’essai su
   await expect(tree).toHaveAttribute('aria-selected', 'false');
   await selectEntity(page, '');
   await page.getByRole('button', { name: 'Tester', exact: true }).click();
-  await expect(status).toHaveText(/Cliquez pour commencer/);
+  // R-01 starts closed in it, and it opens by itself (lot BUGS-1).
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-capsule-auto-open', 'true');
 });
 
 test('départ depuis la capsule sans capsule dans le niveau : une capsule est posée au départ', async ({ page }) => {

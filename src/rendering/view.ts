@@ -74,6 +74,7 @@ const WORLD_AXES = [new T.Vector3(1, 0, 0), new T.Vector3(0, 1, 0), new T.Vector
 
 export type EditLight = 'work' | 'lit' | 'start';
 import { SurfaceLibrary, type TextureSource } from './surfaces/library';
+import { surfacePreviewOptions } from './surfaces/surface-preview';
 import { mechanismTraits } from '../content/mechanism-traits';
 import type { World } from '../runtime/world';
 import type { Entity } from '../content/room';
@@ -450,13 +451,14 @@ export class View {
     this.camera.layers.enable(OPTIC_LAYER);
     // Imported textures arrive after the first frame: a loaded image asks for one more frame.
     let importedTextures = 0;
+    const surfacePreview = surfacePreviewOptions(globalThis.location?.search);
     this.kit = new KitLibrary(this.surfaces = new SurfaceLibrary(textures, 256, () => {
       // The canvas goes to the next view once this one is disposed.
       if (this.disposed) return;
       this.changes++;
       // Diagnostic for tests and Studio: imported textures actually shown in this room.
       this.renderer.domElement.dataset.importedTextures = String(++importedTextures);
-    }, new URLSearchParams(globalThis.location?.search).get('relief-pilot') === '1'));
+    }, surfacePreview.patternRelief, surfacePreview));
     // Light language of the level (content/light-language.ts): read once, a change rebuilds the view.
     const language = world.room.settings?.lightLanguage;
     this.nightGlow = nightGlow(language);
@@ -1886,6 +1888,19 @@ export class View {
     this.invalidateShadows();
     this.lineEntities.set(entity.id, entity);
     if (this.routes.length) this.linesDirty = true;
+  }
+
+  /**
+   * Editor (lot BUGS-1): lamps (and capsules with their light) moved without any other change:
+   * their lights follow in place, no new view. False when one of them is not a light of this view
+   * (the caller then builds a new view).
+   */
+  moveLights(entities: readonly Entity[]) {
+    if (!this.editable) throw new Error('La vue n’est pas en mode édition.');
+    let moved = true;
+    for (const entity of entities) moved = this.roomLights.moveLight(entity) && moved;
+    this.invalidateShadows();
+    return moved;
   }
 
   /** Replaces the routes of the level (an edit, or their module just loaded): drawn at the next frame. */
