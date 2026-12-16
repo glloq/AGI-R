@@ -1890,6 +1890,19 @@ export class View {
     if (this.routes.length) this.linesDirty = true;
   }
 
+  /**
+   * Editor (lot BUGS-1): lamps (and capsules with their light) moved without any other change:
+   * their lights follow in place, no new view. False when one of them is not a light of this view
+   * (the caller then builds a new view).
+   */
+  moveLights(entities: readonly Entity[]) {
+    if (!this.editable) throw new Error('La vue n’est pas en mode édition.');
+    let moved = true;
+    for (const entity of entities) moved = this.roomLights.moveLight(entity) && moved;
+    this.invalidateShadows();
+    return moved;
+  }
+
   /** Replaces the routes of the level (an edit, or their module just loaded): drawn at the next frame. */
   setRoutes(routes: Readonly<NonNullable<World['room']['routes']>>) {
     if (this.disposed) return;

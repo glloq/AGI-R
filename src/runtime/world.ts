@@ -2118,6 +2118,23 @@ export class World {
     this.changes++;
   }
 
+  /**
+   * Editor (lot BUGS-1): the start moved in the Lab, the view kept (paused, nothing simulated).
+   * Without a start capsule R-01 stands at `spawn`; with one moved, turned or resized (same id),
+   * it is docked in it again. False when the change needs a new world (another capsule).
+   */
+  editStart(spawn: Position, capsule?: Entity) {
+    if (capsule) {
+      if (this.capsules.start?.id !== capsule.id || !this.capsules.replace(capsule)) return false;
+      const [x, y, z] = capsuleDock(capsule);
+      this.putBack({ position: [x, y, z], heading: capsuleExitHeading(capsule) });
+      return true;
+    }
+    if (this.capsules.start) return false;
+    this.putBack({ position: spawn, heading: this.heading });
+    return true;
+  }
+
   /** « Déconnexion » (PL-21, lot P-3): R-01 starts again where the level began. */
   private disconnect() {
     this.putBack(this.start ?? { position: this.room.spawn, heading: 0 });

@@ -6,6 +6,7 @@ import { ductEnds, ductMiddle } from '../content/floor-plan-ducts';
 import { interpretPartition, interpretPolygon, interpretStroke, mergeRooms, nextId, type Stroke, placeLamp } from '../content/floor-plan-ops';
 import type { PlanElement } from '../content/floor-plan-element';
 import { PLAN_PRESETS } from '../content/floor-plan-presets';
+import { planFromShell } from '../content/plan-from-shell';
 import { bounds, nextCorner } from '../content/plan-rects';
 import { floorPlanSchema, type Entity, type FloorPlan, type Room } from '../content/room';
 import { routesOf } from '../content/route-schema';
@@ -1365,7 +1366,8 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     open(focus?: PlanElement) {
       const current = actions.current();
       const existing = current?.floorPlan;
-      whole = existing ? structuredClone(existing) : singleRoomPlan();
+      // A room without plan: its own shell, not a default room inside it (lot BUGS-1).
+      whole = existing ? structuredClone(existing) : (current && planFromShell(current)) ?? singleRoomPlan();
       storey = 0;
       plan = storeyPlan(whole, 0);
       renderStoreys();

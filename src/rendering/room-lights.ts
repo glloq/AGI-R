@@ -33,7 +33,8 @@ const DECAY = FIXED_DECAY;
 const CAPSULE_LIGHT = { color: '#ffc98a', intensity: 1.6, range: 2.6, closed: 0.35 } as const;
 
 interface RoomLight {
-  readonly entity: Entity;
+  /** Replaced when the editor moves the lamp (`moveLight`). */
+  entity: Entity;
   readonly light: T.PointLight | T.SpotLight;
   readonly intensity: number;
   readonly wantsShadow: boolean;
@@ -42,9 +43,9 @@ interface RoomLight {
   /** Lights the renderer counts together (kind and shadow): swaps happen inside a group. */
   readonly group: string;
   /** Room of the floor plan it hangs in (index + 1, 0 outside or without a plan). */
-  readonly room: number;
+  room: number;
   /** Its description for the fixed path (the colour follows the Three.js light). */
-  readonly still: FixedLight;
+  still: FixedLight;
   /** Lit by the fixed path: not a Three.js light of the scene. */
   fixed: boolean;
   /** The light of a workshop capsule: dim while it waits closed, full once open (not a signal). */
@@ -125,6 +126,36 @@ export class RoomLights {
         group: `${mechanism.kind}|${mechanism.shadows}`,
       });
     }
+  }
+
+  /**
+   * Editor (lot BUGS-1): a lamp moved, turned or resized, nothing else changed (same id, kind,
+   * power, colour, shadow): its light goes to the new place without a new view. Same count of
+   * lights per group: no shader recompiles. False when the lamp is not one of these lights.
+   */
+  moveLight(entity: Entity): boolean {
+    const item = this.lights.find(candidate => candidate.entity.id === entity.id);
+    if (!item) return false;
+    const mechanism = entity.mechanism;
+    if (item.capsule) {
+      if (mechanism?.type !== 'capsule') return false;
+      item.light.position.set(...capsuleToWorld(entity, CAPSULE_LAMP));
+    } else {
+      if (mechanism?.type !== 'light') return false;
+      const drop = mechanism.style === 'ceiling' || mechanism.style === 'bulb' ? entity.size[1] / 2 + 0.02 : 0;
+      item.light.position.set(entity.position[0], entity.position[1] - drop, entity.position[2]);
+      if (item.light instanceof T.SpotLight) {
+        const [dx, dy, dz] = lightDirection(mechanism);
+        item.light.target.position.set(entity.position[0] + dx, entity.position[1] + dy, entity.position[2] + dz);
+      }
+    }
+    const { x, y, z } = item.light.position;
+    item.entity = entity;
+    item.room = this.grid ? gridRoom(this.grid, x, z, y) : 0;
+    item.still = { ...item.still, room: item.room };
+    this.followed = undefined;
+    this.writeFixed();
+    return true;
   }
 
   /**
