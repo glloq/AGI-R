@@ -25,6 +25,7 @@ import type { Room } from '../content/room';
 import type { ModelManifest } from '../content/model-manifest';
 import type { RoomModel } from '../rendering/glb';
 import type { EditLight } from '../rendering/view';
+import { surfacePreviewSuffix } from '../rendering/surfaces/surface-preview';
 
 /** The ateliers a link can open (`atelier=<nom>`), by the button that opens each. */
 const ATELIERS = {
@@ -119,7 +120,7 @@ export function mount(host: HTMLElement) {
     edit.disabled = true;
     try {
       await writeStudioDraft({ json: JSON.stringify(editing?.editor.document ?? session.world.room, null, 2) });
-      if (mounted) location.assign('./?page=atelier&resume=1&from=studio');
+      if (mounted) location.assign('./?page=atelier&resume=1&from=studio' + surfacePreviewSuffix(location.search));
     } catch (error) {
       editStatus.textContent = error instanceof Error ? error.message : 'Impossible d’ouvrir la scène dans Studio.';
       edit.disabled = false;
@@ -140,7 +141,7 @@ export function mount(host: HTMLElement) {
     title.textContent = station?.label ?? selected.label;
     guide.textContent = station?.guide ?? selected.guide;
     showToast(station?.guide ?? selected.guide);
-    sceneUrl = `./?page=sandbox&scene=${station?.key ?? selected.key}`;
+    sceneUrl = `./?page=sandbox&scene=${station?.key ?? selected.key}` + surfacePreviewSuffix(location.search);
   }
 
   profile.onchange = () => {

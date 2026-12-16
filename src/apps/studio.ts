@@ -9,6 +9,7 @@ import { ports } from '../content/room';
 import { roomSchema } from '../content/room-migrations';
 import { download, fillGroupedOptions } from './layout';
 import { readStudioDraft, writeStudioDraft } from './studio-draft';
+import { surfacePreviewSuffix } from '../rendering/surfaces/surface-preview';
 
 export function mount(host: HTMLElement) {
   host.innerHTML = `
@@ -213,7 +214,7 @@ export function mount(host: HTMLElement) {
     try {
       validate();
       await writeStudioDraft({ json: input.value, model, kit });
-      if (!disposed) location.assign('./?page=studio-test');
+      if (!disposed) location.assign('./?page=studio-test' + surfacePreviewSuffix(location.search));
     } catch (error) {
       result.textContent = describeError(error);
       play.disabled = false;
@@ -226,7 +227,7 @@ export function mount(host: HTMLElement) {
     try {
       validate();
       await writeStudioDraft({ json: input.value, model, kit });
-      if (!disposed) location.assign('./?page=studio&draft=1');
+      if (!disposed) location.assign('./?page=studio&draft=1' + surfacePreviewSuffix(location.search));
     } catch (error) {
       result.textContent = describeError(error);
       back.disabled = false;
