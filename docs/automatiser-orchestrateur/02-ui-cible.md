@@ -184,3 +184,7 @@ Le résumé Logique d’un déclencheur compatible propose un guide replié. Tro
 ### UI-08b · Choisir un déclencheur depuis la cible
 
 Dans le volet Logique, une cible avec entrée libre affiche **Choisir un déclencheur**. Le même volet présente Déclencheur, Quand, Faire puis la phrase annoncée et les boutons de confirmation et d’annulation. Le titre du résumé identifie la cible. Aucun panneau supplémentaire ne recouvre le centre.
+
+### UI-08c · Listes longues du guide
+
+Au-delà de six objets, un champ de recherche et un compteur annoncé accompagnent le sélecteur natif. Les groupes vides disparaissent pendant le filtrage. Sous la sélection, la pièce connue et l’identifiant complet sont lisibles sur plusieurs lignes et reliés au contrôle par aria-describedby. La liste courte garde ce détail sans champ de recherche.

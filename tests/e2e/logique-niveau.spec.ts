@@ -355,7 +355,22 @@ test('création guidée · Complexe conserve les cibles hors de la pièce et exc
   const list = page.locator('[data-rx-list] [data-rx-reaction]');
   await page.locator('[data-auto-view="reactions"]').click();
   const before = await list.count();
-  await guide.getByLabel('Objet à commander').selectOption('accueil-jingle');
+  const filter = guide.getByRole('searchbox');
+  await filter.fill('JINGLE accueil');
+  await filter.press('Enter');
+  const target = guide.getByLabel('Objet à commander');
+  await expect(target).toBeFocused();
+  await expect(target).toHaveValue('accueil-jingle');
+  await expect(target).toHaveAccessibleDescription('Accueil · accueil-jingle');
+  await filter.fill('introuvable');
+  await expect(target).toHaveAccessibleDescription('');
+  await expect(target).toBeDisabled();
+  await expect(target).toHaveValue('');
+  await expect(guide.getByRole('button', { name: 'Créer la réaction' })).toBeDisabled();
+  await filter.press('Escape');
+  await expect(filter).toHaveValue('');
+  await expect(target).toBeEnabled();
+  await target.selectOption('accueil-jingle');
   await guide.getByLabel('Action sur la cible').selectOption('pulse:in');
   const preview = await guide.getByRole('status').innerText();
   expect(preview).toContain('Jingle d’accueil');
@@ -410,7 +425,7 @@ test('guide inverse · choisir le déclencheur sans quitter la porte puis défai
   await expect(list).toHaveCount(6);
 });
 
-test('guide inverse · un déclencheur à un autre étage reste disponible depuis l’accueil', async ({ page }) => {
+test('guide inverse · un déclencheur à un autre étage reste disponible depuis l’accueil', async ({ page }, info) => {
   await page.goto('./?page=studio&scene=complexe&edit=1&atelier=automatiser');
   await expect(page.locator('[data-logic-search]')).toBeVisible();
   await selectEntity(page, 'accueil-jingle');
@@ -422,7 +437,16 @@ test('guide inverse · un déclencheur à un autre étage reste disponible depui
   const guide = page.locator('.logic-guide').filter({ hasText: 'Choisir un déclencheur' });
   await guide.locator('summary').click();
   await expect(forward).not.toHaveAttribute('open', '');
-  await guide.getByLabel('Objet déclencheur').selectOption('zia-interrupteur-piege');
+  const filter = guide.getByRole('searchbox');
+  await filter.fill('etage DALLE zia-interrupteur-piege');
+  await expect(guide).toContainText('1 objet · Entrée pour choisir');
+  await filter.press('Enter');
+  await expect(guide.getByLabel('Objet déclencheur')).toHaveValue('zia-interrupteur-piege');
+  await filter.press('Escape');
+  await expect(guide.getByLabel('Objet déclencheur')).toHaveValue('zia-interrupteur-piege');
+  await expect(guide.getByLabel('Objet déclencheur')).toHaveAccessibleDescription(/Étage de ZIA · zia-interrupteur-piege/);
+  await guide.evaluate(node => node.scrollIntoView({ block: 'start' }));
+  await page.screenshot({ path: info.outputPath('guide-filtre.jpg') });
   await guide.getByLabel('Action sur la cible').selectOption('pulse:in');
   await expect(guide.getByRole('status')).toContainText('Jingle d’accueil');
   await expect(scope).toContainText('Accueil');

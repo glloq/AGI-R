@@ -776,3 +776,11 @@ Dans **Complexe**, essayez l’Interrupteur de la dalle de l’étage de ZIA pui
 Sélectionnez **Porte libre** dans la salle Réactions. Dans **Logique**, ouvrez **Choisir un déclencheur**. Choisissez **Interrupteur libre**, puis **est actionné** et **Basculer**. Vérifiez la phrase avant de créer la réaction. Vous pouvez aussi choisir l’action en premier et essayer plusieurs déclencheurs sans la perdre.
 
 Le choix du déclencheur couvre tout le niveau. Certains objets comme le Jingle d’accueil proposent les deux parcours. **Choisir une cible** part de leur événement. **Choisir un déclencheur** permet de les commander. Changer de parcours ferme le précédent et efface ses choix non enregistrés.
+
+### Retrouver un objet parmi plusieurs pièces
+
+À partir de sept choix, le guide affiche un filtre au-dessus de la liste. Essayez **etage dalle** dans Complexe depuis le Jingle d’accueil. Vous pouvez mélanger des mots du nom, de la pièce et de l’identifiant, dans n’importe quel ordre et sans accents.
+
+- **Entrée** choisit le résultat unique ou place le focus sur la liste quand il reste plusieurs choix. La création demande toujours une confirmation distincte.
+- **Échap** dans un filtre rempli l’efface. Échap avec un filtre vide ferme le guide.
+- Sous le choix, vérifiez l’identifiant complet et la pièce si elle est connue. Une recherche qui exclut cet objet efface la sélection et bloque la création jusqu’au prochain choix.

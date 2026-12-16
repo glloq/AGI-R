@@ -6,8 +6,7 @@ import type { Step } from '../../content/reactions';
 import type { Room } from '../../content/room';
 import { button, el } from './reaction-dom';
 import { robotDefault, robotVerbs } from './reaction-step-fields';
-
-const normalize = (words: string) => words.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+import { searchKey, wordFilter } from './search-words';
 
 /** The picker still owns insertion, timing, validation and undo. Generate concrete choices
  * only during search. The action names and defaults come from the same fields as the card. */
@@ -17,21 +16,20 @@ export function actionSearch(menu: HTMLElement, room: Room, add: (step: Step, la
   const message = el('output');
   const groups = [...menu.querySelectorAll<HTMLElement>('.rx-picker-group')];
   const items = [...menu.querySelectorAll<HTMLElement>('[data-rx-pick]')].map(item => ({
-    item, words: normalize((item.closest('.rx-picker-group')?.querySelector('h6')?.textContent ?? '') + ' ' + item.textContent),
+    item, words: searchKey((item.closest('.rx-picker-group')?.querySelector('h6')?.textContent ?? '') + ' ' + item.textContent),
   }));
   menu.querySelector('.rx-picker-head')!.append(search);
   menu.append(result, message);
   search.oninput = () => {
-    const terms = normalize(search.value.trim()).split(/\s+/).filter(Boolean);
-    const match = (words: string) => terms.every(term => words.includes(term));
+    const match = wordFilter(search.value);
     for (const { item, words } of items) item.hidden = !match(words);
     for (const group of groups) group.hidden = !group.querySelector('[data-rx-pick]:not([hidden])');
     result.replaceChildren();
     function offer(label: string, step: Step) {
-      if (!match(normalize(label))) return;
+      if (!match(searchKey(label))) return;
       result.append(button(label, { role: 'menuitem', class: 'rx-pick', 'data-rx-pick': 'specific' }, () => add(step, label)));
     }
-    if (terms.length) {
+    if (search.value.trim()) {
       for (const capability of capabilityCatalog) for (const op of capabilityOps) {
         offer('Capacité · ' + capabilityOpLabels[op] + ' · ' + capability.label, { do: 'capability', capability: capability.id, op });
       }

@@ -92,3 +92,6 @@ Module différé 105 984 octets JS gzip (+757) et 10 383 octets CSS (+111). Jeu 
 
 ### Automatiser UI-08b · Déclencheur depuis la cible
 JS différé 106 116 octets gzip (+132), CSS 10 383 octets gzip (stable). Jeu initial 448,1 ko gzip hors boot et 473,8 avec Neural Boot. À l’ouverture du guide inverse, filtrage des objets du niveau par événements disponibles. Aucun calcul par image ajouté. Durée sur ancien PC à mesurer.
+
+### Automatiser UI-08c · Recherche dans le guide
+Module différé 106 571 octets JS gzip (+455) et 10 400 octets CSS gzip (+17) par rapport à 7cfe05c6. Jeu initial 448,1 ko gzip hors boot et 473,8 avec Neural Boot. Index des mots construit à l’ouverture pour les listes de sept objets ou plus. La saisie parcourt les options existantes et leurs groupes, sans reconstruire le plan ni ajouter de rendu par image. Latence de saisie sur ancien PC à mesurer.

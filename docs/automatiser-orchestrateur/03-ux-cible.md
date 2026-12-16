@@ -195,3 +195,7 @@ La cible est initialement vide. L’auteur choisit une entrée libre au moyen du
 ### UI-08b · Partir de l’effet souhaité
 
 L’auteur garde sa cible dans l’inspecteur. Les objets ayant un événement sont proposés à l’échelle du niveau, regroupés par pièce si le plan le permet. Changer de déclencheur reconstruit uniquement les événements et préserve le verbe choisi sur la cible. Revenir au choix vide désactive l’événement et la création. Échap referme le guide et rend le focus à son titre. Les objets ayant les deux rôles proposent Choisir une cible et Choisir un déclencheur dans un accordéon natif. Ouvrir un autre parcours abandonne les choix non confirmés.
+
+### UI-08c · Homonymes et navigation entre pièces
+
+Le filtre local du guide accepte les mots du libellé, de la pièce du plan et de l’identifiant sans tenir compte de la casse, de l’ordre ou des accents. Entrée passe au sélecteur et choisit l’unique résultat éventuel. La confirmation reste séparée. Échap efface d’abord la recherche non vide, puis ferme le guide. Une sélection encore visible conserve ses paramètres. Si elle disparaît, le guide efface ce choix et désactive la création. La recherche de Logique et le cadrage de l’inspecteur restent indépendants.

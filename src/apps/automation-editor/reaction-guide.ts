@@ -3,6 +3,7 @@ import { REACTION_LIMITS, type Reaction } from '../../content/reactions';
 import { planRoomGroups } from '../../content/room-groups';
 import type { Entity, Room } from '../../content/room';
 import { button, el } from './reaction-dom';
+import { searchKey, wordFilter } from './search-words';
 
 /** A single object event and action. The existing card handles conditions and further steps. */
 export function reactionGuide(room: Room, selected: Entity, role: 'source' | 'target', create: (reaction: Reaction) => void) {
@@ -78,8 +79,13 @@ export function reactionGuide(room: Room, selected: Entity, role: 'source' | 'ta
     }
     fill(event, events);
     fill(action, choices);
+    const detail = el('small', { id: 'logic-selection-' + role, hidden: '' });
+    other.setAttribute('aria-describedby', detail.id);
     other.onchange = () => {
       const item = candidates.find(candidate => candidate.id === other.value);
+      detail.hidden = !item;
+      const area = other.selectedOptions[0]?.closest('optgroup')?.label;
+      detail.textContent = item ? [area, item.id].filter(Boolean).join(' · ') : '';
       if (reverse) {
         source = item;
         events = source ? objectTriggers(source) : [];
@@ -94,9 +100,55 @@ export function reactionGuide(room: Room, selected: Entity, role: 'source' | 'ta
     event.onchange = action.onchange = update;
     const when = el('label', {}, 'Quand', event);
     const object = el('label', {}, reverse ? 'Déclencheur' : 'Cible', other);
-    panel.append(reverse ? object : when, reverse ? when : object,
-      el('label', {}, 'Faire', action), sentence, el('div', { class: 'logic-new' }, submit, cancel));
+    if (!reverse) panel.append(when);
+    if (candidates.length > 6) panel.append(objectSearch(other));
+    panel.append(object, detail);
+    if (reverse) panel.append(when);
+    panel.append(el('label', {}, 'Faire', action), sentence, el('div', { class: 'logic-new' }, submit, cancel));
     update();
   };
   return panel;
+}
+
+/** Keep the native selector and its groups. Index only when a long list is opened. */
+function objectSearch(select: HTMLSelectElement) {
+  const field = el('input', { type: 'search', placeholder: 'Nom, pièce ou identifiant', 'aria-label': 'Filtrer les objets' });
+  const count = el('span', { 'aria-live': 'polite' });
+  const groups = [...select.querySelectorAll('optgroup')];
+  const rows = [...select.options].slice(1).map(option => ({
+    option, key: searchKey((option.closest('optgroup')?.label ?? '') + ' ' + option.text),
+  }));
+  function filter() {
+    const matches = wordFilter(field.value);
+    let total = 0;
+    for (const { option, key } of rows) {
+      const hidden = !matches(key);
+      if (hidden !== option.hidden) option.hidden = option.disabled = hidden;
+      if (!hidden) total++;
+    }
+    for (const group of groups) group.hidden = !group.querySelector('option:not([hidden])');
+    if (select.selectedOptions[0]?.hidden) choose('');
+    select.disabled = !total;
+    count.textContent = !total ? 'Aucun objet trouvé' : total === 1 ? '1 objet · Entrée pour choisir' : 'Filtrer · ' + total + ' objets';
+  }
+  function choose(id: string) {
+    select.value = id;
+    select.dispatchEvent(new Event('change'));
+  }
+  field.oninput = filter;
+  field.onkeydown = event => {
+    if (event.isComposing) return;
+    if (event.key === 'Escape' && field.value) {
+      field.value = '';
+      filter();
+    } else if (event.key === 'Enter') {
+      const options = select.querySelectorAll<HTMLOptionElement>('option:not([hidden])');
+      if (options.length === 2 && !select.value) choose(options[1]!.value);
+      if (!select.disabled) select.focus();
+    } else return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  filter();
+  return el('label', {}, count, field);
 }
