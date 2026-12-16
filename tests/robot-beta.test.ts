@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { Box3, Vector3 } from 'three';
+import { Box3, type Mesh, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { BETA_ROBOT_BUDGET, BETA_ROBOT_FILE, BetaRobot } from '../src/rendering/robot-beta';
 import { robotDimensions } from '../src/runtime/robot';
@@ -16,6 +16,18 @@ async function load() {
 const settle = (robot: BetaRobot) => {
   robot.snap();
   robot.group.updateMatrixWorld(true);
+};
+/** The knee (front end of the left thigh) and the top of the left sleeve, in the world. */
+const kneeGap = (robot: BetaRobot) => {
+  robot.group.updateMatrixWorld(true);
+  const thigh = robot.group.getObjectByName('PIVOT_hip_L_mesh') as Mesh;
+  thigh.geometry.computeBoundingBox();
+  const knee = thigh.localToWorld(new Vector3(0, 0, thigh.geometry.boundingBox!.min.z));
+  const sleeve = robot.group.getObjectByName('SLIDE_shins_mesh') as Mesh;
+  sleeve.geometry.computeBoundingBox();
+  const box = sleeve.geometry.boundingBox!;
+  const top = sleeve.localToWorld(new Vector3(0, box.max.y, (box.min.z + box.max.z) / 2));
+  return { y: knee.y - top.y, z: knee.z - top.z, knee };
 };
 const eye = (robot: BetaRobot) => robot.group.getObjectByName('EMPTY_eye')!.getWorldPosition(new Vector3());
 
@@ -55,14 +67,21 @@ test('R-01 bêta : le tank haut lève le cou (yeux à 34 cm), l’humanoïde se 
   robot.setPose({ left: { lift: 0, pitch: 0 }, right: { lift: 0, pitch: 0 }, chassis: { lift: 0, roll: 0, pitch: 0 } });
   robot.group.updateMatrixWorld(true);
   expect(eye(robot).y).toBeCloseTo(robotDimensions.eyeHeight + HUMANOID_LIFT, 1);
-  // greg (2026-12-14): the hull upright above the feet, the head level above it, the thighs
-  // straight down onto the shins, the feet still on the tracks.
+  // greg (2026-12-15): the hull above the feet leaning back a little (~10°), the head level, the
+  // knees bent (~160°, forward of the hips) on the tops of the sleeves, the feet still on the tracks.
   const hull = robot.group.getObjectByName('CHASSIS')!;
-  expect(hull.rotation.x).toBeCloseTo(Math.PI / 2, 3);
-  expect(Math.abs(eye(robot).z)).toBeLessThan(0.05);
+  expect(hull.rotation.x).toBeGreaterThan(Math.PI / 2 + 0.1);
+  expect(hull.rotation.x).toBeLessThan(Math.PI / 2 + 0.25);
+  expect(Math.abs(eye(robot).z)).toBeLessThan(0.13);
+  const gap = kneeGap(robot);
+  expect(Math.abs(gap.y)).toBeLessThan(0.005);
+  expect(Math.abs(gap.z)).toBeLessThan(0.005);
+  const hip = robot.group.getObjectByName('PIVOT_hip_L')!.getWorldPosition(new Vector3());
+  const bend = Math.atan2(hip.z - gap.knee.z, hip.y - gap.knee.y);
+  expect(bend).toBeGreaterThan(0.25);
+  expect(bend).toBeLessThan(0.45);
   const thighs = new Box3().setFromObject(robot.group.getObjectByName('PIVOT_hip_L_mesh')!);
   const shins = new Box3().setFromObject(robot.group.getObjectByName('SLIDE_shins_mesh')!);
-  expect(thighs.min.y).toBeCloseTo(shins.max.y, 2);
   expect(thighs.max.y - thighs.min.y).toBeGreaterThan(thighs.max.z - thighs.min.z);
   const foot = new Box3().setFromObject(robot.group.getObjectByName('PIVOT_track_L_mesh')!);
   expect(foot.min.y).toBeGreaterThan(-0.01);
@@ -103,18 +122,64 @@ test('R-01 bêta : changer de mode se fait en douceur, les yeux se ferment, les 
   robot.mode('humanoid');
   robot.snap();
   const shins = robot.group.getObjectByName('SLIDE_shins')!;
-  const standing = shins.position.y;
+  const standing = robot.shinSlide;
+  const lean = shins.rotation.x;
+  robot.setPose({ left: { lift: 0, pitch: 0 }, right: { lift: 0, pitch: 0 }, chassis: { lift: 0, roll: 0, pitch: 0 } });
+  const hull = robot.group.getObjectByName('CHASSIS')!;
+  const before = hull.position.clone();
+  const tilt = hull.rotation.x;
   robot.crouch(0.5);
-  expect(shins.position.y).toBeLessThan(standing * 0.5);
-  robot.crouch(0);
-  expect(shins.position.y).toBeCloseTo(standing, 6);
+  // greg (2026-12-15): the knees bend, the hull comes straight down (not forward) leaning forward
+  // a little, the knees stay on the shins.
+  expect(robot.shinSlide).toBeLessThan(standing);
+  expect(shins.rotation.x).toBeLessThan(lean);
+  expect(hull.position.y).toBeLessThan(before.y - 0.05);
+  expect(hull.position.z).toBeCloseTo(before.z, 4);
+  expect(hull.rotation.x).toBeLessThan(tilt - 0.1);
+  expect(Math.abs(kneeGap(robot).y)).toBeLessThan(0.02);
+  expect(Math.abs(kneeGap(robot).z)).toBeLessThan(0.02);
+  robot.snap();
+  robot.setPose({ left: { lift: 0, pitch: 0 }, right: { lift: 0, pitch: 0 }, chassis: { lift: 0, roll: 0, pitch: 0 } });
+  expect(robot.shinSlide).toBeCloseTo(standing, 6);
+  // Bounces of the suspension slide the shins, the knees stay on them.
+  robot.setPose({ left: { lift: 0.01, pitch: 0 }, right: { lift: 0.01, pitch: 0.05 }, chassis: { lift: 0.02, roll: 0.05, pitch: 0.05 } });
+  expect(Math.abs(kneeGap(robot).y)).toBeLessThan(0.006);
+  expect(Math.abs(kneeGap(robot).z)).toBeLessThan(0.006);
   // The sleeve of each telescopic shin rises with the knee and still covers the rod from the foot.
   robot.setPose({ left: { lift: 0, pitch: 0 }, right: { lift: 0, pitch: 0 }, chassis: { lift: 0, roll: 0, pitch: 0 } });
   robot.group.updateMatrixWorld(true);
   const sleeve = new Box3().setFromObject(robot.group.getObjectByName('SLIDE_shins_mesh')!);
-  const thighs = new Box3().setFromObject(robot.group.getObjectByName('PIVOT_hip_L_mesh')!);
-  expect(sleeve.max.y).toBeCloseTo(thighs.min.y, 2);
+  expect(Math.abs(kneeGap(robot).y)).toBeLessThan(0.005);
   const track = new Box3().setFromObject(robot.group.getObjectByName('PIVOT_track_L_mesh')!);
   expect(sleeve.min.y).toBeLessThan(track.max.y);
+  robot.dispose();
+});
+
+test('R-01 bêta : du tank à l’humanoïde, les chenilles ne bougent pas et les genoux restent sur les fourreaux', async () => {
+  const { robot } = await load();
+  const internals = robot as unknown as { pose: { stand: number }; legs(stand: number): void; applyMode(): void };
+  const flat = { left: { lift: 0, pitch: 0 }, right: { lift: 0, pitch: 0 }, chassis: { lift: 0, roll: 0, pitch: 0 } };
+  const track = () => new Box3().setFromObject(robot.group.getObjectByName('PIVOT_track_L_mesh')!);
+  robot.mode('tall');
+  settle(robot);
+  robot.setPose(flat);
+  const tank = kneeGap(robot);
+  const base = track();
+  let lastKnee = -Infinity;
+  for (const stand of [0.25, 0.5, 0.75, 1]) {
+    internals.pose.stand = stand;
+    internals.legs(stand);
+    internals.applyMode();
+    robot.setPose(flat);
+    const gap = kneeGap(robot);
+    // The tank's own offset fades out; past it the knee sits on the sleeve, which covers the rod.
+    expect(Math.abs(gap.y - (1 - stand) * tank.y)).toBeLessThan(0.006);
+    expect(Math.abs(gap.z - (1 - stand) * tank.z)).toBeLessThan(0.006);
+    expect(gap.knee.y).toBeGreaterThan(lastKnee - 0.02);
+    lastKnee = gap.knee.y;
+    const now = track();
+    expect(now.min.y).toBeCloseTo(base.min.y, 4);
+    expect(now.min.z).toBeCloseTo(base.min.z, 4);
+  }
   robot.dispose();
 });

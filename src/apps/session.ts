@@ -958,12 +958,16 @@ export function startSession(
     orbit = editorCamera()
       ? adjustOrbit(orbit, change, () => Infinity, EDITOR_LIMITS)
       : adjustOrbit(orbit, change, next => interiorReach(eye, orbitDirection(seen(next)), view.interior));
-    // Play: the camera stays within 90° of either side of the robot (the head can follow it).
-    if (!editorCamera()) orbit = { ...orbit, yaw: clamp(orbit.yaw, -AIM.yaw, AIM.yaw) };
+    // Play: the camera stays within 90° of either side of the robot (the head can follow it);
+    // humanoid: all the way round (greg, 2026-12-15), the head stays at its limit.
+    if (!editorCamera()) orbit = { ...orbit, yaw: orbitYaw(orbit.yaw) };
+    expose('orbitYaw', orbit.yaw.toFixed(3));
     expose('orbitPitch', orbit.pitch.toFixed(2));
     expose('orbitTilt', (orbit.tilt ?? 0).toFixed(2));
   }
   const editorCamera = () => Boolean(options.editable && focus);
+  /** The orbit's yaw in play: free in humanoid (wrapped), within the head's ±90° otherwise. */
+  const orbitYaw = (yaw: number) => (world.body.mode === 'humanoid' ? Math.atan2(Math.sin(yaw), Math.cos(yaw)) : clamp(yaw, -AIM.yaw, AIM.yaw));
   /** Editor: moves the focus in the ground plane, relative to the camera (right, forward). */
   function panFocus(right: number, forward: number) {
     if (!focus) return;
@@ -1105,6 +1109,9 @@ export function startSession(
     return { firstPerson: firstPerson && !cinematic, height: world.body.head, yaw, pitch, roll, projecting: projector.on, throwRatio: projector.throwRatio, charge: chargeSeconds(), adjust: { keystone: projector.keystone, flip: projector.flip }, mood: editPose ?? moodPose, cinematic };
   }
 
+  /** The head turning back straight slowly (humanoid, camera past its limits): rate per second. */
+  const HEAD_BACK_RATE = 2.5;
+  let headBack = false;
   const chargeSeconds = () => (charging ? charging.ticks / 30 : 0);
   /** Robot view: turns the head (within its limits) by `yaw` and `pitch` radians. */
   function turnHead(yaw: number, pitch: number) {
@@ -1153,7 +1160,10 @@ export function startSession(
       aimGoal[1] = terminalAim[1];
       aimGoal[2] = 0;
     } else if (!firstPerson && !editorCamera()) {
-      aimGoal[0] = clamp(orbit.yaw, -AIM.yaw, AIM.yaw);
+      // Humanoid, the camera past the head's limits (it turns all the way round): the head comes
+      // back straight, slowly (greg, 2026-12-15).
+      headBack = world.body.mode === 'humanoid' && Math.abs(orbit.yaw) > AIM.yaw;
+      aimGoal[0] = headBack ? 0 : clamp(orbit.yaw, -AIM.yaw, AIM.yaw);
       aimGoal[1] = clamp(REST_AIM[1] + (orbit.tilt ?? 0), -AIM.pitch, AIM.pitch);
     } else if (firstPerson && (aimGoal[0] || aimGoal[2]) && performance.now() / 1000 - lastInputAt > HEAD_RECENTER) {
       // The head turns back straight by itself when the player has let it be (greg, answer 342).
@@ -1161,7 +1171,9 @@ export function startSession(
       aimGoal[2] = 0;
     }
     const damping = 1 - Math.exp(-18 * seconds);
-    aimSmooth = aimSmooth.map((value, axis) => value + (aimGoal[axis]! - value) * damping) as [number, number, number];
+    const slow = 1 - Math.exp(-HEAD_BACK_RATE * seconds);
+    aimSmooth = aimSmooth.map((value, axis) => value + (aimGoal[axis]! - value) * (axis === 0 && headBack ? slow : damping)) as [number, number, number];
+    headBack = false;
     const aim = clampAimFor(world.body.mode, aimSmooth);
     if (aim.some((value, axis) => value !== world.body.aim[axis])) actions.push({ type: 'aim', yaw: aim[0], pitch: aim[1], roll: aim[2] });
     const immediate = applied.splice(0);
@@ -1242,6 +1254,7 @@ export function startSession(
       aimMode = world.body.mode;
       const range = aimRange(aimMode);
       aimGoal.splice(0, 3, clamp(aimGoal[0], ...range.yaw), clamp(aimGoal[1], ...range.pitch), clamp(aimGoal[2], ...range.roll));
+      if (!editorCamera()) orbit = { ...orbit, yaw: orbitYaw(orbit.yaw) };
       presentMode();
     }
     // Sounds the reactions asked for (docs/45), heard the same way.

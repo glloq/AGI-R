@@ -22,7 +22,8 @@ const lower = (count: number) => Array.from({ length: count }, (_, tick) => ({ t
 test('le robot passe sous un linteau bas seulement tête baissée', () => {
   const blocked = replay(lowPassage, forward(60), 60);
   expect(blocked.player[2]).toBeGreaterThan(0.2);
-  const crouched = replay(lowPassage, [...lower(5), ...forward(70).map(entry => ({ ...entry, tick: entry.tick + 5 }))], 75);
+  // The tall tank starts one notch up (greg, 2026-12-15): six notches down to the lowest.
+  const crouched = replay(lowPassage, [...lower(6), ...forward(70).map(entry => ({ ...entry, tick: entry.tick + 6 }))], 76);
   expect(crouched.body.head).toBeCloseTo(-0.1, 6);
   expect(crouched.player[2]).toBeLessThan(-0.3);
 });

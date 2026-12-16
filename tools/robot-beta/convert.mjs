@@ -40,7 +40,8 @@ const PIVOTS = [
   { name: 'PIVOT_track_L', parent: 'R01', at: 'track_l', axis: 'x', min: -20, max: 20, side: true },
   { name: 'CHASSIS', parent: 'R01', at: [0, 0.1, 0] },
   { name: 'PIVOT_hip_L', parent: 'CHASSIS', at: 'thigh_l', axis: 'x', min: -100, max: 10, side: true },
-  { name: 'SLIDE_knee_L', parent: 'PIVOT_hip_L', at: 'knees_slider_l', axis: 'y', min: 0, max: 0.12, side: true },
+  { name: 'PIVOT_shin_L', parent: 'PIVOT_track_L', at: 'foot_l', axis: 'x', min: -20, max: 20, side: true },
+  { name: 'SLIDE_knee_L', parent: 'PIVOT_shin_L', at: 'knees_slider_l', axis: 'y', min: 0, max: 0.12, side: true },
   { name: 'PIVOT_neck_lift', parent: 'CHASSIS', at: 'pivot_cylinder_head', axis: 'x', min: 0, max: 90 },
   { name: 'SLIDE_neck', parent: 'PIVOT_neck_lift', at: 'piston_head_pivot', axis: 'z', min: -0.1, max: 0.14 },
   { name: 'PIVOT_head_yaw', parent: 'SLIDE_neck', at: 'head_yaw_pitch', axis: 'y', min: -90, max: 90 },
@@ -62,9 +63,9 @@ const PARTS = {
   chassis_battery: ['CHASSIS', 'chassis_battery'],
   track_l: ['PIVOT_track_L', 'track_L_belt'],
   thigh_l: ['PIVOT_hip_L', 'leg_L_thigh'],
-  // Tibia télescopique (greg, 2026-12-14) : la tige sort du pied, le fourreau (le cube gris du pied)
-  // monte avec le genou.
-  knees_slider_l: ['PIVOT_track_L', 'leg_L_shin_rod'],
+  // Tibia télescopique (greg, 2026-12-15) : le cube gris du pied reste en bas, le haut du tibia
+  // (knees_slider) monte avec le genou ; les deux penchent ensemble autour du pied.
+  knees_slider_l: ['SLIDE_knee_L', 'leg_L_shin_upper'],
   foot_l: ['PIVOT_track_L', 'leg_L_foot'],
   pivot_cylinder_head: ['PIVOT_neck_lift', 'neck_cylinder'],
   piston_head_pivot: ['SLIDE_neck', 'neck_piston'],
@@ -86,7 +87,7 @@ const PARTS = {
 
 /** Pièces de l'export dont un matériau appartient à une autre charnière : { pièce: { matériau: [charnière, pièce] } }. */
 const SPLIT = {
-  foot_l: { 'Material.001': ['SLIDE_knee_L', 'leg_L_shin_sleeve'] },
+  foot_l: { 'Material.001': ['PIVOT_shin_L', 'leg_L_shin_sleeve'] },
 };
 
 const simple = name => name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_');

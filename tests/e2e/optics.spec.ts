@@ -101,9 +101,9 @@ test('cadre depuis le R-01, prend une vraie photo et la projette sur une surface
   await expect(canvas).toHaveAttribute('data-view-zoom', '49');
   // H/B raise and lower the head, N/V turn it 5° per press (HJ-3, HJ-4).
   await page.keyboard.press('h');
-  await expect(canvas).toHaveAttribute('data-head-height', '0.02');
+  await expect(canvas).toHaveAttribute('data-head-height', '0.04');
   await page.keyboard.press('b');
-  await expect(canvas).toHaveAttribute('data-head-height', '0.00');
+  await expect(canvas).toHaveAttribute('data-head-height', '0.02');
   await page.keyboard.press('n');
   await expect(canvas).toHaveAttribute('data-head-yaw', '-0.09');
   await page.keyboard.press('v');
