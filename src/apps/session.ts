@@ -1157,7 +1157,17 @@ export function startSession(
     return firstPhotoSurface(world, eye, direction)?.entity;
   }
 
+  /** The start capsule was asked to open by itself (lot BUGS-1): once per level. */
+  let capsuleAutoOpened = false;
   function tickSimulation(seconds: number) {
+    // The start capsule opens by itself at the first tick the level plays, the robot's boot over
+    // (lot BUGS-1, greg 2026-12-16): no click to wait for, its door ends its move in the game's view.
+    if (!capsuleAutoOpened && world.capsules.starting === 'closed') {
+      capsuleAutoOpened = true;
+      queue.push({ type: 'capsule-start' });
+      // Read by the tests: the start capsule was opened without the player.
+      expose('capsuleAutoOpen', 'true');
+    }
     const held = (...keys: string[]) => Number(keys.some(key => pressed.has(key)));
     const x = held('d', 'arrowright') - held('q', 'arrowleft');
     const z = held('s', 'arrowdown') - held('w', 'z', 'arrowup');
@@ -1252,9 +1262,10 @@ export function startSession(
         else if (sounds.play(cue.cue)) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
       }
     }
-    // A ventilation duct (PL-10), the folded head or a front-opening start capsule (ADR 0150)
-    // hold the robot view; once none does, the view of before comes back.
-    const hold = world.inDuct || ROBOT_MODES[world.body.mode].folded || world.capsuleView;
+    // The folded head (ADR 0150) or a front-opening start capsule hold the robot view; once none
+    // does, the view of before comes back. A duct holds it through the folded head only (lot
+    // BUGS-1, greg 2026-12-16): R-01 standing that brushes a duct's volume from a room keeps its view.
+    const hold = ROBOT_MODES[world.body.mode].folded || world.capsuleView;
     if (hold && heldView === undefined) {
       // Out of a front-opening start capsule (CX-2, réponse 500): R-01 folded stays in its eyes (the
       // folded head holds the view); once it stands up again, the view of before comes back.
@@ -2088,6 +2099,28 @@ export function startSession(
       focus(point?: [number, number, number]) {
         focus = point;
         view.setFocus(point);
+      },
+      /** Where the edit camera looks (kept across a new view: lot BUGS-1). */
+      get focused(): [number, number, number] | undefined {
+        return focus ? [...focus] as [number, number, number] : undefined;
+      },
+      /**
+       * The start moved (lot BUGS-1): R-01 goes there in this view, nothing rebuilt. False when the
+       * change needs a new view (another start capsule).
+       */
+      start(spawn: readonly [number, number, number], capsule?: Parameters<World['editStart']>[1]) {
+        if (!world.editStart([...spawn], capsule)) return false;
+        expose('robotPosition', world.player.map(value => value.toFixed(3)).join(','));
+        drawnSignature = undefined;
+        wake();
+        return true;
+      },
+      /** Lamps (or a capsule's light) moved, nothing else (lot BUGS-1): false when a new view is needed. */
+      moveLights(entities: Parameters<View['moveLights']>[0]) {
+        const moved = view.moveLights(entities);
+        drawnSignature = undefined;
+        wake();
+        return moved;
       },
       /**
        * Animation preview (Studio, mode « Animer »): the visuals show the values of `engine`

@@ -181,13 +181,14 @@ ${floorPlanMarkup}
   const body = host.querySelector<HTMLElement>('[data-studio-body]')!;
   const remember = rememberLayout;
   // The same splitters and fold buttons as the ateliers' own columns (panel-columns.ts, q. 800).
-  for (const side of ['left', 'right'] as const) {
-    bindSplitter(host.querySelector<HTMLElement>(`[data-splitter="${side}"]`)!, body, side, { key: side, variable: `--${side}`, min: 180, max: 560 });
-  }
-  // Catalogue and inspector open by default (edit mode only).
+  const widths = {
+    left: bindSplitter(host.querySelector<HTMLElement>('[data-splitter="left"]')!, body, 'left', { key: 'left', variable: '--left', min: 180, max: 560 }),
+    right: bindSplitter(host.querySelector<HTMLElement>('[data-splitter="right"]')!, body, 'right', { key: 'right', variable: '--right', min: 180, max: 560 }),
+  };
+  // Catalogue and inspector open by default (edit mode only); their fold buttons resize them when slid.
   for (const toggle of host.querySelectorAll<HTMLButtonElement>('[data-toggle-panel]')) {
-    const name = toggle.dataset.togglePanel!;
-    bindPanelToggle(toggle, name === 'left' ? 'left' : 'right', shell, `data-hide-${name}`, name);
+    const side = toggle.dataset.togglePanel === 'left' ? 'left' : 'right';
+    bindPanelToggle(toggle, side, shell, `data-hide-${toggle.dataset.togglePanel!}`, toggle.dataset.togglePanel!, rememberLayout, widths[side]);
   }
   // Left panel: catalogue or scene tree. Only the chosen tab is in the Tab order; the arrows,
   // Home and End move between tabs (WAI-ARIA tabs pattern, as in the level dialog).

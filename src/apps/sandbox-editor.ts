@@ -1039,27 +1039,42 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const capsule = room.entities.find(item => item.mechanism?.type === 'capsule' && item.mechanism.start);
     return capsule ? JSON.stringify([capsule.id, capsule.position, capsule.size, capsule.yaw ?? 0]) : '';
   };
-  /** Lighting, battery, level settings and lights are built once per view: those changes need a new edit view. */
+  /** Lamps and capsules with a light: the editor moves their lights in place (lot BUGS-1). */
+  const lit = (item: Entity) => item.mechanism?.type === 'light' || (item.mechanism?.type === 'capsule' && Boolean(item.mechanism.light));
+  /** Those lights as the view builds them, their place and size apart: a moved lamp keeps its look. */
+  const lightLooks = (room: Room) => room.entities.filter(lit).map(item => JSON.stringify({ ...item, position: undefined, size: undefined })).join();
+  /**
+   * Lighting, battery and level settings are built once per view: those changes need a new edit
+   * view. A lamp or the start that only moved does not (lot BUGS-1, greg 2026-12-16): the view
+   * moves them in place, the camera stays where the author works.
+   */
   function needsRebuild(before: Room, after: Room) {
-    const lightIds = (room: Room) => room.entities.filter(item => item.mechanism?.type === 'light').map(item => JSON.stringify(item)).join();
     return JSON.stringify(before.battery) !== JSON.stringify(after.battery) ||
       // Engine settings are applied live (shadow filter, lamp shadow): no new view for them.
       JSON.stringify({ ...before.settings, engine: undefined }) !== JSON.stringify({ ...after.settings, engine: undefined }) ||
-      JSON.stringify(before.spawn) !== JSON.stringify(after.spawn) ||
-      // R-01 starts in another capsule, or its capsule moved: the robot is put back in it.
-      startKey(before) !== startKey(after) ||
-      lightIds(before) !== lightIds(after);
+      lightLooks(before) !== lightLooks(after);
+  }
+
+  /** A new edit view for `next`, the camera kept where it looked. */
+  function rebuildView(next: Room) {
+    const kept = host.session().edit.focused;
+    host.rebuild(next, true);
+    host.session().edit.focus(kept ?? roomCentre(next));
+    applyVisibility();
+    lines.roomChanged();
   }
 
   function show(next: Room, previous: Room) {
-    if (needsRebuild(previous, next)) {
-      host.rebuild(next, true);
-      host.session().edit.focus(roomCentre(next));
-      applyVisibility();
-      lines.roomChanged();
-      return;
-    }
+    if (needsRebuild(previous, next)) return rebuildView(next);
     const edit = host.session().edit;
+    // R-01 moved (its start, or its start capsule moved, turned or resized): it goes there in this view.
+    if (JSON.stringify(previous.spawn) !== JSON.stringify(next.spawn) || startKey(previous) !== startKey(next)) {
+      const capsule = next.entities.find(item => item.mechanism?.type === 'capsule' && item.mechanism.start);
+      if (!edit.start(next.spawn, capsule)) return rebuildView(next);
+    }
+    const lamps = new Map(previous.entities.filter(lit).map(item => [item.id, JSON.stringify(item)]));
+    const moved = next.entities.filter(item => lit(item) && lamps.get(item.id) !== JSON.stringify(item));
+    if (moved.length && !edit.moveLights(moved)) return rebuildView(next);
     // Room light is applied live: sliders preview without rebuilding the view.
     if (JSON.stringify(previous.lighting) !== JSON.stringify(next.lighting)) edit.lighting(next.lighting);
     if (JSON.stringify(previous.settings?.engine) !== JSON.stringify(next.settings?.engine)) edit.engine(next.settings?.engine);

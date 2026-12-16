@@ -1,3 +1,4 @@
+import { withoutOldShell } from '../content/plan-from-shell';
 import { mountCatalog } from './studio-catalog';
 import { mountToolsTab } from './tools-tab';
 import { mountStudioTools } from './studio-tools';
@@ -404,7 +405,8 @@ export function mountLabEditing(lab: LabEditingHost) {
       const room = editor.document;
       if (!room) return false;
       try {
-        const done = editor.commitPlan(applyFloorPlan(room, plan));
+        // A room without plan loses its old shell: the plan's walls take their place (lot BUGS-1).
+        const done = editor.commitPlan(applyFloorPlan(withoutOldShell(room), plan));
         if (done) editor.report('Structure reconstruite depuis le plan d’étage (Ctrl+Z pour revenir).');
         return done;
       } catch (error) {
