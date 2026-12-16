@@ -706,7 +706,8 @@
 .studio-shell[data-auto-central] .auto-head { padding-top: 5px; flex-wrap: wrap; }
 .studio-shell[data-automate="edit"] .stage :is(.editor-topbar, .editor-tools) { display: none; }
 .auto-preview { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 12px; }
-.auto-preview .editor-camera { display: none; }
+.auto-preview .editor-camera, .auto-preview[data-folded] > :is(.stage, [data-frame], .auto-scope) { display: none; }
+.auto-preview > button:focus-visible { outline: 2px solid #9de8db; outline-offset: -2px; }
 .auto-preview .stage { width: 100%; height: clamp(124px, 22vh, 232px); }
 .auto-preview > button { flex: auto; padding: 5px; }
 .auto-camera { position: fixed; margin: 0; padding: 8px; width: min(760px, 90vw); color: inherit; background: #101c25; border: 1px solid #577987; border-radius: 10px; }

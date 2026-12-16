@@ -675,6 +675,8 @@ En édition, **Automatiser** occupe toute la hauteur du centre. À gauche, **Log
 
 **Vue 3D** ou **Agrandir la vue 3D** ouvre une fenêtre. Glissez sa poignée ou utilisez les flèches sur celle-ci. Dans la scène, cliquez pour sélectionner, glissez pour tourner, glissez avec le bouton droit pour déplacer la caméra et utilisez la molette pour zoomer. Le cube change l’angle. Échap ou **Fermer** rend la vue à l’inspecteur. Pour déplacer un objet, revenez à **Construire**.
 
+Dans l’inspecteur, **Replier** libère de la place pour les propriétés. **Agrandir la vue 3D** reste disponible et la fenêtre suit la sélection même si vous changez de pièce. Fermer la fenêtre conserve le repli. Utilisez **Afficher l’aperçu** pour retrouver la miniature et ses commandes.
+
 **Plan 2D** partage le centre avec le plan. La poignée au-dessus du graphe change alors sa hauteur (mémorisée). Le bouton **Ajuster** fait tenir toute la largeur du graphe dans le panneau ; le chevron replie le panneau. La molette fait défiler ; glisser le fond déplace la vue. Le zoom, la recherche et le chemin d'un signal sont décrits [plus bas](#se-repérer-dans-un-grand-graphe).
 
 Avec le plan, **Atelier en grand** donne plus de hauteur au graphe. Ce choix reste mémorisé pour le test. En édition, **Focus** masque temporairement les deux volets. **Vue 3D** reste disponible en Focus lorsque le plan est fermé.

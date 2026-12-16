@@ -10,6 +10,17 @@ export function roomPreview(shell: HTMLElement, open: HTMLButtonElement, lab: Au
   const preview = document.createElement('section');
   preview.className = 'auto-preview';
   preview.innerHTML = '<button type="button" aria-haspopup="dialog">Agrandir la vue 3D</button><button type="button" data-frame>Cadrer</button>';
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  function fold(folded: boolean) {
+    preview.toggleAttribute('data-folded', folded);
+    toggle.setAttribute('aria-expanded', String(!folded));
+    toggle.setAttribute('aria-label', folded ? 'Afficher l’aperçu 3D' : 'Replier l’aperçu 3D');
+    toggle.textContent = folded ? 'Afficher l’aperçu' : 'Replier';
+  }
+  fold(false);
+  toggle.onclick = () => fold(!preview.hasAttribute('data-folded'));
+  preview.append(toggle);
   const dialog = document.createElement('dialog');
   dialog.className = 'auto-camera';
   dialog.setAttribute('aria-label', 'Vue 3D de la salle');

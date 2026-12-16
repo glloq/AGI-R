@@ -163,3 +163,6 @@ Suite de 7cfe05c6. Le Jingle d’accueil propose 47 déclencheurs dans Complexe.
 
 ### 16 décembre 2026 · UI-08d
 Suite de db884baa. Dans Complexe à 1024 × 600, après Tab jusqu’au verbe, le haut du guide remontait derrière le bandeau. Un premier alignement systématique en tête de volet masquait le nom de la cible. Le cadrage final utilise scrollIntoView avec nearest et une marge basse de 5 rem. Sur le cas mesuré, le nom reste visible en même temps que les deux commandes. Seuil de 800 px choisi pour garder les espacements usuels sur les grandes fenêtres.
+
+### 16 décembre 2026 · UI-08e
+Suite de f7140ad1. La miniature de l’inspecteur restait déployée durant l’édition des propriétés. Ajout du repli volontaire sur tous les formats. Le masquage CSS est limité aux enfants de l’aperçu pour que la scène unique reste disponible lorsqu’elle passe dans le dialogue. État local au composant, aucune modification du moteur, de la caméra ou de Room.

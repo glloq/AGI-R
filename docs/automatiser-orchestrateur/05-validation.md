@@ -260,3 +260,14 @@ Chromium logiciel sur build, 7/7 réussis en 1,5 min sans relance automatique da
 Complexe à 1024 × 600, Jingle d’accueil, déclencheur zia-interrupteur-piege, focus sur Faire. Sur db884baa le titre sortait du volet, constat reproduit par l’échec du contrôle de visibilité. Hauteur du guide mesurée par getBoundingClientRect de 427,1 px avant à 374,1 px après resserrement. Sur le build final, contrôle de visibilité intégrale du guide et des boutons après Entrée et deux tabulations, clic sur Annuler, retour du focus, réouverture à 1280 × 720, choix de l’impulsion et fermeture par Échap.
 
 Node 24.22.3, TypeScript, ESLint ciblé, Vite et budget jeu réussis. Vitest ciblé avec deux workers, 30/30 tests dans automation-search, level-logic, reaction-words, reactions, automation-preview et logic-sheets. Playwright Chromium logiciel sur build, logique-niveau.spec.ts, 7/7 scénarios en 1,5 min sans relance automatique (guide compact, création guidée, guide inverse, absence de cible libre, recherche au clavier). Suite navigateur complète, lecteur d’écran et ancien PC non qualifiés.
+
+### UI-08e · 16 décembre 2026 · Inspecteur repliable
+
+Dans Complexe avec Jingle d’accueil sélectionné, différence de position verticale du champ Nom avant et après repli, en pixels CSS sous Chromium logiciel.
+
+| Fenêtre | Aperçu | Inspecteur replié | Hauteur récupérée |
+|---|---|---|---|
+| 1024 × 600 | [Ouvert](preuves/inspecteur-600.jpg) | [Replié](preuves/replie-600.jpg) | 174,5 px |
+| 1280 × 720 | [Ouvert](preuves/inspecteur-720.jpg) | [Replié](preuves/replie-720.jpg) | 200,9 px |
+
+Node 24.22.3, TypeScript, ESLint ciblé, Vite et budget jeu réussis. Vitest avec deux workers, 30/30 tests dans automation-search, level-logic, reaction-words, reactions, automation-preview et logic-sheets. Playwright sur build, automatiser-qualification.spec.ts, 4/4 en 1,1 min sans relance automatique. Scène unique, déplacement de la fenêtre, sélection sans modification, restauration des outils, portée des cibles, repli clavier et souris, fermeture par Échap et bouton, changement d’étage pendant le repli. Aucun test matériel ancien ou lecteur d’écran.

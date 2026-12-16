@@ -191,3 +191,6 @@ Au-delà de six objets, un champ de recherche et un compteur annoncé accompagne
 
 ### UI-08d · Guide sur écran bas
 À 800 px de hauteur de fenêtre ou moins, le guide resserre les intervalles entre les champs et l’interligne du détail et de la phrase. Les sélecteurs occupent 30 px et les boutons de confirmation conservent au moins 30 px. Le contour de focus de Logique s’applique aussi aux listes déroulantes.
+
+### UI-08e · Inspecteur repliable
+Le bouton Replier rejoint Agrandir la vue 3D et Cadrer. En position repliée, une seule ligne conserve Agrandir la vue 3D et Afficher l’aperçu. La scène, le cadrage et le filtre de pièce restent disponibles dans la fenêtre déplaçable. Les propriétés remontent dans le volet de droite sans redimensionner le centre.

@@ -98,3 +98,6 @@ Module différé 106 571 octets JS gzip (+455) et 10 400 octets CSS gzip (+17) p
 
 ### Automatiser UI-08d · Écrans bas
 Module différé 106 576 octets JS gzip (+5) et 10 462 octets CSS gzip (+62) par rapport à db884baa. Jeu initial 448,1 ko gzip hors boot et 473,8 avec Neural Boot. Un appel de défilement à l’ouverture du formulaire, aucune boucle ou écoute de redimensionnement supplémentaire. Le gain de 53 px sur le scénario Complexe concerne la mise en page, sans mesure de FPS.
+
+### Automatiser UI-08e · Inspecteur repliable
+Module différé 106 662 octets JS gzip (+86) et 10 494 octets CSS gzip (+32) par rapport à f7140ad1. Jeu initial 448,1 ko gzip hors boot et 473,8 avec Neural Boot. Un bouton et un gestionnaire de clic, sans boucle supplémentaire. Le gain mesuré concerne la hauteur disponible. Aucun gain GPU ou de fréquence de rendu revendiqué.

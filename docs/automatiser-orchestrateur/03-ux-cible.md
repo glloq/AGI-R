@@ -202,3 +202,6 @@ Le filtre local du guide accepte les mots du libellé, de la pièce du plan et d
 
 ### UI-08d · Cadrage du guide
 À l’ouverture du formulaire, le volet défile du minimum nécessaire pour montrer le guide et réserver de la place à la pièce, à l’identifiant et à la phrase. Aucune reprise de focus ni recentrage forcé à chaque frappe. Le défilement natif reste disponible pour les textes longs ou une fenêtre plus petite.
+
+### UI-08e · Libérer de la hauteur pour les propriétés
+L’aperçu démarre ouvert. Entrée ou un clic sur Replier conserve le focus sur le bouton dont le libellé et aria-expanded suivent l’état. Le repli concerne uniquement la miniature. Sélectionner un autre objet conserve le suivi de pièce de la fenêtre. Fermer ou Échap rend la scène à son emplacement précédent tout en respectant le repli. Aucun choix n’est écrit dans le niveau.
