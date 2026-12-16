@@ -58,7 +58,7 @@ export const entityFieldsMarkup = `
     </div>
     <p class="uv-summary"><button type="button" data-uv-open title="Placer la texture sur la face : décalage, échelle, angle, miroir">Placer la texture…</button>
       <span class="hint" data-uv-summary></span></p>
-    <details class="finish-group" data-finish-group data-remember="finish"><summary>Finition (grain, rugosité, émission, métal)</summary>
+    <details class="finish-group" data-finish-group data-remember="finish"><summary>Finition (rugosité, émission, métal)</summary>
     <div class="finish-sliders">
       <label data-surface-grain-label hidden>Grain <select data-surface-grain></select></label>
       <label title="0 : brillant, reflets nets · 1 : mat, lumière diffuse.">Rugosité <input data-surface-roughness type="range" min="0" max="1" step="0.05"><output data-finish-out="roughness"></output></label>
