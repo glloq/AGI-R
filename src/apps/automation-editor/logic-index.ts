@@ -12,7 +12,7 @@ export interface LogicIndexHost {
   index(room: Room): LevelLogic;
   wire(from: string, to: string, input: string): void;
   selected(): string | undefined;
-  open(target: LogicOpen): void;
+  open(target: LogicOpen, keyboard?: boolean): void;
   /** A new reaction from the object selected: started by it, or commanding it. */
   create(mode: 'when' | 'do'): void;
 }
@@ -69,14 +69,14 @@ export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal:
       return el('span', {}, go, close);
     }));
   }
-  function visit(line: LogicLine) {
+  function visit(line: LogicLine, keyboard = false) {
     if (line.system === 'reaction' || line.system === 'rule' || line.system === 'memory') {
       const key = line.system + ':' + line.key;
       if (!recent.has(key) && recent.size >= 6) recent.delete(recent.keys().next().value!);
       recent.set(key, line);
       drawTabs();
     }
-    host.open(line.open);
+    host.open(line.open, keyboard);
   }
 
   let room: Room | undefined;
@@ -87,7 +87,8 @@ export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal:
   const name = (id: string) => room?.entities.find(entity => entity.id === id)?.label ?? id;
 
   const lineButton = (line: LogicLine, context?: string) => {
-    const node = button('', { class: 'logic-line', 'data-logic-line': `${line.system}:${line.key}`, title: openWords[line.open.at] }, () => visit(line));
+    const node = button('', { class: 'logic-line', 'data-logic-line': `${line.system}:${line.key}`, title: openWords[line.open.at] });
+    node.onclick = event => visit(line, event.detail === 0 && !context);
     node.append(glyph(systemIcons[line.system], line.system),
       el('span', { class: 'logic-line-text' },
         el('span', { class: 'logic-line-label', text: `${line.system === 'reaction' && line.group ? `${line.group} · ` : ''}${line.label}${line.off ? ' (désactivée)' : ''}` }),
@@ -217,6 +218,13 @@ export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal:
   only.addEventListener('change', () => render(), { signal });
   return {
     visit,
+    /** Look the line up again after a commit. Its DOM node may have been replaced. */
+    returnToReaction(id: string) {
+      if (!search.getClientRects().length) return false;
+      const row = list.querySelector<HTMLButtonElement>(`details[open] [data-logic-line="reaction:${CSS.escape(id)}"]`);
+      (row ?? search).focus();
+      return true;
+    },
     clearTabs() { recent.clear(); drawTabs(); },
     reset() {
       search.value = '';

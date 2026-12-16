@@ -174,3 +174,6 @@ L’inspecteur et le dialogue présentent la pièce, l’étage et Voir tout dan
 
 ### UI-07a · Recherche dans le volet Logique
 Le titre porte le compteur des lignes trouvées sur le total du niveau. La recherche suit directement le titre. La case de portée et le nom de l’objet forment une seule ligne lorsque la place le permet. Pendant la saisie, seuls les résultats et le choix de portée restent affichés. Les raccourcis, commandes de l’objet et avertissements retrouvent leur place à l’effacement.
+
+### UI-07b · Passage du volet à la fiche
+Le bouton Nom sert de point d’entrée au clavier. Son infobulle et la description accessible de la navigation indiquent le retour par Échap. Une activation depuis Logique déplie aussi le panneau central si nécessaire.

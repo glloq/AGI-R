@@ -183,9 +183,9 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       <details class="rx-warnings" data-rx-warnings open hidden><summary></summary><div data-rx-warning-list></div></details>
     </aside>
     <div class="rx-work">
-      <nav class="rx-jumps" aria-label="Accès à la fiche" hidden>
+      <nav class="rx-jumps" aria-label="Accès à la fiche" aria-description="Échap revient à la ligne dans Logique si le volet est ouvert." hidden>
         <button type="button" data-rx-list-toggle aria-expanded="true"></button>
-        <button type="button" data-rx-jump="label">Nom</button>
+        <button type="button" data-rx-jump="label" title="Modifier le nom · Échap pour revenir au volet Logique ouvert">Nom</button>
         <button type="button" data-rx-jump="when">Quand</button>
         <button type="button" data-rx-jump="if">Seulement si</button>
         <button type="button" data-rx-jump="do">Faire</button>

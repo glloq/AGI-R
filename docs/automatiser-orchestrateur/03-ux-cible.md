@@ -185,3 +185,6 @@ Le suivi est actif à l’entrée sur un document. Lorsque l’objet appartient 
 
 ### UI-07a · Parcourir les résultats
 Les termes peuvent désigner les noms d’objets dans les deux vues. Flèches haut et bas pour parcourir, Entrée pour ouvrir, Échap pour revenir au champ puis effacer. Les résultats apparaissent même dans une section repliée. En cas de recherche vide sur l’objet, une commande élargit la portée au niveau sans modifier le texte ni la sélection 3D. Le filtre sur la sélection peut être réactivé par la case.
+
+### UI-07b · Retour au résultat
+Entrée sur une réaction des résultats rejoint Nom sans commencer une saisie. Depuis les boutons de navigation de la fiche, Échap rend d’abord la main au sélecteur ou à la pipette actifs. Sinon, il retrouve le résultat par son identifiant ou rejoint la recherche si le résultat n’est plus visible. La requête est conservée.

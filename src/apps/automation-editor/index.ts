@@ -873,18 +873,19 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
    * « Logique » in the left panel (docs/62, PM-1): every system that programs the level in one
    * list; a line opens in the view, the atelier or the dialog that edits it.
    */
-  const showView = (wanted: View) => { if (currentView() !== wanted) dock.querySelector<HTMLButtonElement>(`[data-auto-view="${wanted}"]`)!.click(); };
+  const showView = (wanted: View) => { if (currentView() !== wanted || (editor.editing && prefs.collapsed)) dock.querySelector<HTMLButtonElement>(`[data-auto-view="${wanted}"]`)!.click(); };
   const index = presentationIndex();
   const createReaction = (mode: 'when' | 'do') => { showView('reactions'); reactionsPanel.create(mode); };
   const logicIndex = mountLogicIndex(host.querySelector<HTMLElement>('[data-logic-index]')!, {
     index, room, wire,
     selected: () => editor.selection?.id,
     create: createReaction,
-    open(target: LogicOpen) {
+    open(target: LogicOpen, keyboard) {
       if (target.at === 'reaction') {
         showView('reactions');
         reactionsPanel.open(target.id);
         if (shell.hasAttribute('data-auto-central')) reactionsPanel.showList(false);
+        if (keyboard && shownReaction?.id === target.id) q('[data-rx-jump="label"]').focus();
       }
       else if (target.at === 'memory') { showView('reactions'); reactionsPanel.openMemory(target.id); }
       else if (target.at === 'rule') { showView('wiring'); openRule(target); }
@@ -1094,7 +1095,15 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   dock.addEventListener('keydown', event => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented) return;
     const target = event.target;
-    if (!(target instanceof HTMLButtonElement) || !target.matches('[data-auto-view], [data-rx-tab], [data-rx-do-view]')) return;
+    if (!(target instanceof HTMLButtonElement)) return;
+    if (event.key === 'Escape' && target.closest('.rx-jumps') && shownReaction) {
+      if (reactionsPanel.cancel() || logicIndex.returnToReaction(shownReaction.id)) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      return;
+    }
+    if (!target.matches('[data-auto-view], [data-rx-tab], [data-rx-do-view]')) return;
     const items = [...target.parentElement!.querySelectorAll('button')].filter(item => !item.disabled && item.getClientRects().length);
     const at = items.indexOf(target);
     if (at < 0) return;

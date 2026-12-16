@@ -83,3 +83,6 @@ Sur le build de revue, le module Automatiser différé atteint 104 693 octets JS
 
 ### Automatiser UI-07a · Recherche dans Logique
 Module différé 105 025 octets JS gzip (+332 depuis UI-06), CSS 10 272 octets (+87). Jeu initial 448,1 ko JS gzip, 473,8 avec Neural Boot. La table de noms est créée à la demande et partagée entre Logique et Mixte par révision. La saisie actualise les résultats et le compteur, sans recréer les commandes de sélection. Aucun travail ajouté à la boucle de rendu. Temps sur ancien PC à mesurer.
+
+### Automatiser UI-07b · Retour clavier
+JS différé 105 227 octets gzip (+202), CSS inchangé à 10 272 octets. Jeu initial 448,1 ko gzip hors boot et 473,8 avec boot. La ligne est recherchée lors du retour au clavier.

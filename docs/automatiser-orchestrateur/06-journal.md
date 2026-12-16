@@ -146,3 +146,6 @@ Réutilisation de roomOfPoint, roomAlone, otherStoreys, storeyElevation et camer
 
 ### 15 décembre 2026 · UI-07a
 Reprise de 0c1e6b24. La saisie reconstruisait le résumé et les commandes de câblage, et les sections fermées pouvaient masquer les résultats. Séparation de la mise à jour des résultats du rendu complet. Partage des noms par projection de levelLogic avec Mixte. Sur la première capture, le style générique du volet plaçait la case de portée au-dessus du libellé. Correction locale et contrôle Chromium. Aucune modification du document ou des capacités du moteur.
+
+### 16 décembre 2026 · UI-07b
+Suite de 1c677196. La fiche et les lignes peuvent être reconstruites après un commit. Le retour depuis la navigation retrouve la ligne de réaction dans les sections ouvertes sans conserver de référence DOM périmée. La sélection et la requête restent indépendantes.

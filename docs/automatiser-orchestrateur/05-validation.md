@@ -234,3 +234,6 @@ Node 24.22.3, TypeScript, lint, build et budget réussis. Vitest complet avec 39
 
 ### UI-07a · Recherche dans le volet Logique
 [Recherche « alarme » après élargissement au niveau](preuves/logique-recherche.jpg). Sous Node 24.22.3, TypeScript, ESLint ciblé, Vite et budget réussis. Neuf tests Vitest réussis dans level-logic, logic-sheets et automation-preview. Cinq scénarios Chromium sans relance couvrent la recherche au clavier, le filtre de sélection, le menu de la vue, l’import et la création annulable dans Mixte. Les deux scénarios de liste et de clavier ont été rejoués après ajustement de la case de portée (28,8 s). Le test contrôle aussi l’identité du bouton de création avant et après saisie. Pas de suite intégrale ni de mesure FPS pour cette tranche.
+
+### UI-07b · Retour clavier
+Trois parcours Chromium réussis en 49,3 s sur le build Vite de reprise. Recherche, ouverture du panneau replié, aller-retour sur une réaction, renommage, annulation faisant disparaître le résultat et retour au champ. Les deux autres scénarios couvrent la fiche à 1024 et 1366 px, la hauteur du panneau avec plan et l’annulation du glisser. Contrôles TypeScript et ESLint ciblé réussis pendant la tranche. Aucune qualification avec lecteur d’écran.

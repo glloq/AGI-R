@@ -760,3 +760,5 @@ Dans **Automatiser**, choisissez un objet de la salle rouge dans l’arborescenc
 Dans le volet gauche, saisissez un nom d’objet ou un mot de la règle. Les sections correspondantes s’ouvrent temporairement. Le compteur indique combien de lignes correspondent sur le total du niveau. Si la sélection limite la recherche à un objet sans résultat, choisissez **Chercher dans tout le niveau** pour conserver le texte et la sélection 3D.
 
 Les flèches haut et bas parcourent les résultats. Entrée ouvre la ligne choisie, ou la première depuis le champ. Depuis une ligne, Échap revient au champ. Dans le champ, Échap efface le texte et rétablit les sections repliées.
+
+Depuis un résultat de réaction dans **Logique**, Entrée ouvre la fiche et place le focus sur **Nom**. Entrée à nouveau permet de modifier le titre. Depuis les boutons de navigation de la fiche, Échap retrouve la ligne dans Logique si le volet est ouvert. Si le résultat a disparu après une modification, le curseur revient dans la recherche.
