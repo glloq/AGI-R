@@ -65,8 +65,8 @@ test('UCS-AGIR : composer deux recettes, modifier une piste en copie, enregistre
  await form.locator('[data-timeline-lane="1"]').getByRole('button',{name:'Modifier ZzFX'}).click();
  const designer=form.locator('[data-zzfx-designer]');
  await expect(designer).toBeVisible();
- await designer.getByLabel('Fréquence (valeur)').fill('500');
- await designer.getByLabel('Fréquence (valeur)').dispatchEvent('change');
+ await designer.getByLabel('Fréquence (valeur)',{exact:true}).fill('500');
+ await designer.getByLabel('Fréquence (valeur)',{exact:true}).dispatchEvent('change');
  await form.getByLabel('Nom de la piste ZzFX').fill('Boot personnalisé');
  await form.getByRole('button',{name:'Appliquer à la piste'}).click();
  await expect(form.locator('[data-timeline-sound="1"]')).not.toHaveValue('son-ucs-z-boot-neural-ready');
