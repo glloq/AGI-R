@@ -11,12 +11,18 @@ test('trou noir : contact de la chenille, HOST DISCONNECT, retour au départ', a
   const canvas = page.locator('canvas[data-robot-model]');
   const screen = page.locator('[data-host-disconnect]');
   await expect(screen).toBeHidden();
+  // The screen lasts 1.6 s of the page clock, which the walk below runs itself: a slow runner can
+  // step past it between two looks, so the page notes when it shows.
+  await page.evaluate(() => {
+    const node = document.querySelector<HTMLElement>('[data-host-disconnect]');
+    if (!node) return;
+    new MutationObserver(() => { if (!node.hidden) document.body.dataset.hostShown = 'yes'; }).observe(node, { attributes: true, attributeFilter: ['hidden'] });
+  });
   // Towards the hole, its middle never reaching it: the track is enough. The screen shows on the way.
-  const shown = expect(screen).toBeVisible({ timeout: 12_000 });
   await goTo(page, 1.4, 2.9, 6000).catch(() => undefined);
-  await shown;
+  await expect(canvas).toHaveAttribute('data-disconnections', /^[1-9]/, { timeout: 12_000 });
+  await expect(page.locator('body')).toHaveAttribute('data-host-shown', 'yes');
   await expect(screen).toContainText('HOST DISCONNECT');
-  await expect(canvas).toHaveAttribute('data-disconnections', /^[1-9]/);
   // Back at its start (x 0), then the screen goes.
   await page.keyboard.up('KeyZ').catch(() => undefined);
   await expect.poll(async () => (await robotPosition(page)).x, { timeout: 5000 }).toBeLessThan(1.2);
