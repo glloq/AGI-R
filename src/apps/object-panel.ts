@@ -6,6 +6,7 @@ import { MINI_GAME_RULES } from '../content/mini-game-rules';
 import { notesSuccess, rewardable, rewardsOf, rewardTargets, successMemory, withReward, withSuccessNote } from '../content/puzzle-rewards';
 import { consoleFaces, faceIds, type FaceId } from '../content/console-faces';
 import { surfacePresetPicker } from './surface-preset-picker';
+import type { Face } from '../content/surface-materials';
 import { ceilingLightsPanel } from './ceiling-lights-panel';
 import { isZiaScreenModel, ziaColours, ziaTints, ziaTintWords } from '../content/zia-screens';
 import { DEFAULT_SCORE_LINES, SCORE_ROWS, SCORE_WHEN_WORDS, scoreLineIds, scoreLineLabel, scoreWhen, type ScoreLineId, type ScoreSettings } from '../content/score-board';
@@ -45,6 +46,26 @@ import { doorPicker } from './plan/door-picker';
 import { formSection } from './form-panel';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
+type FloorPlanRoom = NonNullable<Room['floorPlan']>['rooms'][number];
+type SurfaceSide = 'floor' | 'walls' | 'ceiling';
+
+/** Outward direction of a face of a box on the ground plane (x, z); top and bottom: none. */
+const FACE_GROUND: Partial<Record<Face, readonly [number, number]>> = { east: [1, 0], west: [-1, 0], south: [0, 1], north: [0, -1] };
+
+/**
+ * The room a clicked face of the plan looks into (greg, q. 891): for a wall between two rooms, the
+ * one on the side of the face (the other one as `other`); `flip` shows the other side. A face
+ * clicked on top or none: the first room of the wall.
+ */
+export function aimedRoom(plan: NonNullable<Room['floorPlan']>, ids: readonly string[], entity: Pick<Entity, 'position'>, face: Face | undefined, flip = false) {
+  const found = ids.map(id => plan.rooms.find(room => room.id === id)).filter((room): room is FloorPlanRoom => room !== undefined);
+  if (!found.length) return undefined;
+  const ground = face ? FACE_GROUND[face] : undefined;
+  const facing = (room: FloorPlanRoom) => ground ? (room.x + room.width / 2 - entity.position[0]) * ground[0] + (room.z + room.depth / 2 - entity.position[2]) * ground[1] : 0;
+  const ordered = [...found].sort((a, b) => facing(b) - facing(a));
+  if (flip && ordered.length > 1) ordered.reverse();
+  return { room: ordered[0]!, other: ordered[1] };
+}
 type Artwork = (typeof ArtworkIds)[number];
 
 /**
@@ -60,6 +81,10 @@ type Artwork = (typeof ArtworkIds)[number];
 export function mountObjectPanel(container: HTMLElement, editor: Editor, actions: { openPlan?: (focus?: PlanElement) => void; planSlot?: HTMLElement; openLevel?: (tab?: LevelTab) => void; openTerminal?: (entity: string) => void; arm?: (tool: 'aim' | 'spawn') => void; reading?: HTMLElement; addStation?: () => void; animate?: (clip?: string) => void } = {}) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let shown = '';
+  /** The tab over a wall, floor or ceiling (q. 891), kept from one choice to the next. */
+  let surfaceTab: 'face' | 'room' = 'face';
+  /** The wall whose other side is shown in « Face visée ». */
+  let flipped: string | undefined;
 
 
   /** A slider's change waiting to be recorded (one undo step per gesture, not per pixel). */
@@ -1182,6 +1207,58 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       section.append(lock);
     }
     const rooms = element.kind === 'room' ? [element.id] : element.kind === 'wall' ? element.rooms : [];
+    const side = element.kind === 'wall' ? 'walls' as const : entity.structure === 'floor' ? 'floor' as const : entity.structure === 'ceiling' ? 'ceiling' as const : undefined;
+    /** The presets of one side of a room (library first, its finish folded under it). */
+    const surfaceOf = (target: FloorPlanRoom, at: SurfaceSide, named: boolean) => {
+      const title = { floor: 'Revêtement du sol', walls: named ? `Murs côté « ${target.label} »` : 'Revêtement des murs', ceiling: 'Revêtement du plafond' }[at];
+      const done = { floor: 'Sol de la pièce changé', walls: 'Murs de la pièce changés', ceiling: 'Plafond de la pièce changé' }[at];
+      return [el('b', { className: 'surface-preset-title' }, title), surfacePresetPicker(at, target[at], next => commitPlan(current => ({ ...current, rooms: current.rooms.map(item => {
+        if (item.id !== target.id) return item;
+        const custom = { ...item, [at]: next };
+        delete custom.theme;
+        return custom;
+      }) }), done), { room: () => editor.document })];
+    };
+    // Two tabs over the selection (greg, q. 891): « Face visée », the side of the room the clicked
+    // face looks into, its textures first; « Toute la pièce », the room's settings as before.
+    let box: HTMLElement = section;
+    const aimed = side ? aimedRoom(plan, rooms, entity, editor.aimedFace, flipped === entity.id) : undefined;
+    if (side && aimed) {
+      const tabs = el('div', { className: 'surface-tabs', role: 'tablist', 'aria-label': 'Ce que l’on règle' });
+      const facePane = el('div', { className: 'surface-pane' });
+      const roomPane = el('div', { className: 'surface-pane' });
+      facePane.dataset.surfacePane = 'face';
+      roomPane.dataset.surfacePane = 'room';
+      const tab = (id: 'face' | 'room', label: string, title: string) => {
+        const button = el('button', { type: 'button', role: 'tab', title }, label);
+        button.dataset.surfaceTab = id;
+        button.setAttribute('aria-selected', String(surfaceTab === id));
+        button.onclick = () => {
+          surfaceTab = id;
+          for (const other of tabs.querySelectorAll<HTMLButtonElement>('[data-surface-tab]')) other.setAttribute('aria-selected', String(other === button));
+          facePane.hidden = id !== 'face';
+          roomPane.hidden = id !== 'room';
+        };
+        return button;
+      };
+      tabs.append(tab('face', 'Face visée', 'La face cliquée dans la vue : ses textures et sa finition'), tab('room', 'Toute la pièce', 'Nom, style, hauteur et revêtements de la pièce'));
+      facePane.hidden = surfaceTab !== 'face';
+      roomPane.hidden = surfaceTab !== 'room';
+      facePane.append(...surfaceOf(aimed.room, side, false));
+      const where = el('p', { className: 'hint' }, side === 'walls' ? `Murs de « ${aimed.room.label} » (tous les murs de la pièce).` : `Pièce « ${aimed.room.label} ».`);
+      facePane.prepend(where);
+      if (aimed.other) {
+        const flip = el('button', { type: 'button', className: 'link-button', title: 'Régler l’autre face de ce mur' }, `Autre côté : « ${aimed.other.label} » ›`);
+        flip.dataset.surfaceFlip = '';
+        flip.onclick = () => {
+          flipped = flipped === entity.id ? undefined : entity.id;
+          void render(true);
+        };
+        where.append(' ', flip);
+      }
+      section.append(tabs, facePane, roomPane);
+      box = roomPane;
+    }
     for (const roomId of rooms) {
       const target = plan.rooms.find(item => item.id === roomId);
       if (!target) continue;
@@ -1207,22 +1284,14 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       const ceiling = el('input', { type: 'number', min: '2', max: '8', step: '0.1', value: String(roomHeight(plan, target)) });
       ceiling.dataset.planRoomHeight = roomId;
       ceiling.onchange = () => commitPlan(current => ({ ...current, rooms: current.rooms.map(item => item.id === roomId ? withRoomHeight(current, item, ceiling.valueAsNumber) : item) }), 'Plafond de la pièce changé');
-      section.append(field(rooms.length > 1 ? `Pièce « ${target.label} »` : 'Nom de la pièce', name), field('Style', style), field('Sol', raise), field('Plafond (m)', ceiling));
+      box.append(field(rooms.length > 1 ? `Pièce « ${target.label} »` : 'Nom de la pièce', name), field('Style', style), field('Sol', raise), field('Plafond (m)', ceiling));
       // The finish of the chosen side in pictures, among its presets (MS-1, MS-2, docs/78): the
       // floor or the ceiling of the room, or the walls of each room the wall stands between.
-      const side = element.kind === 'wall' ? 'walls' as const : entity.structure === 'floor' ? 'floor' as const : entity.structure === 'ceiling' ? 'ceiling' as const : undefined;
       if (side) {
-        const title = { floor: 'Revêtement du sol', walls: rooms.length > 1 ? `Murs côté « ${target.label} »` : 'Revêtement des murs', ceiling: 'Revêtement du plafond' }[side];
-        const done = { floor: 'Sol de la pièce changé', walls: 'Murs de la pièce changés', ceiling: 'Plafond de la pièce changé' }[side];
-        section.append(el('b', { className: 'surface-preset-title' }, title), surfacePresetPicker(side, target[side], next => commitPlan(current => ({ ...current, rooms: current.rooms.map(item => {
-          if (item.id !== roomId) return item;
-          const custom = { ...item, [side]: next };
-          delete custom.theme;
-          return custom;
-        }) }), done), { room: () => editor.document }));
+        box.append(...surfaceOf(target, side, rooms.length > 1));
         // The ceiling's lamps by preset (MS-3, docs/78), as in the plan.
         if (side === 'ceiling') {
-          section.append(el('b', { className: 'surface-preset-title' }, 'Lampes du plafond'), ceilingLightsPanel(plan, target, patch => commitPlan(current => ({ ...current, rooms: current.rooms.map(item => item.id === roomId ? { ...item, ...patch } : item) }), 'Lampes du plafond changées')));
+          box.append(el('b', { className: 'surface-preset-title' }, 'Lampes du plafond'), ceilingLightsPanel(plan, target, patch => commitPlan(current => ({ ...current, rooms: current.rooms.map(item => item.id === roomId ? { ...item, ...patch } : item) }), 'Lampes du plafond changées')));
         }
       }
     }
@@ -1990,6 +2059,11 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     for (const listener of robotListeners) listener(on);
     void render(true);
   }
+  // Another face of the same wall or floor clicked: « Face visée » follows it.
+  const stopAimed = editor.onAimedFace(() => {
+    flipped = undefined;
+    if (editor.selection?.structure) void render(true);
+  });
   const stop = editor.onChange(() => {
     // Another choice (an object) closes the robot's settings.
     if (robotShown && editor.selection) {
@@ -2004,6 +2078,6 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     showRobot,
     get robotShown() { return robotShown; },
     onRobot(listener: (shown: boolean) => void) { robotListeners.add(listener); return () => robotListeners.delete(listener); },
-    dispose: () => { stop(); container.replaceChildren(); },
+    dispose: () => { stop(); stopAimed(); container.replaceChildren(); },
   };
 }

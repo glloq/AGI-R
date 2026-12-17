@@ -1628,3 +1628,9 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .eyes-boot-lid + .eyes-boot-lid { top: auto; bottom: 0; }
 [data-robot-booting] :is(.robot-aim, .photo-frame, .player-corner > *, .robot-head, .robot-view-controls, .photo-slots, .key-hints, .robot-modes, .capability-hud, .capability-hud > *, .announcement, .zia-notify, .zia-bubbles, [data-status], .interact-button, .jump-charge):not([data-boot-shown]) { visibility: hidden !important; }
 [data-robot-booting] [data-boot-shown] { visibility: visible; }
+/* Tabs over a wall, floor or ceiling (q. 891): the aimed face, or the whole room. */
+.surface-tabs { display: flex; gap: 4px; }
+.surface-tabs button { flex: 1; padding: 5px; font-size: .82rem; }
+.surface-tabs button[aria-selected="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
+.surface-pane { display: grid; gap: 6px; }
+.surface-pane[hidden] { display: none; }

@@ -43,7 +43,7 @@ export const entityFieldsMarkup = `
   </fieldset>
   <fieldset class="entity-surface" data-surface-fields>
     <legend>Matériau</legend>
-    <label>Faces <select data-surface-face></select></label>
+    <label title="Un clic sur une face de l’objet dans la vue la choisit ici">Face réglée <select data-surface-face></select></label>
     <label>Matériau <select data-surface-material></select></label>
     <label data-surface-tint-label title="Teinte appliquée au matériau (blanc : ses couleurs d’origine)">Couleur du matériau <input data-surface-tint type="color" value="#ffffff"></label>
     <div class="placement-mode" role="radiogroup" aria-label="Placement de la texture" data-placement-modes>
