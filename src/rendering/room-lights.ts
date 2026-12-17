@@ -4,7 +4,10 @@ import type { Entity } from '../content/room';
 import { CAPSULE_LAMP, capsuleToWorld } from '../content/capsule';
 import { followPlan, LIGHT_BUDGET, planLights, type LightPlan, type LightProfile } from '../content/light-budget';
 import { pointShadowSide } from '../core/graphics-profiles';
-import { gridRoom, roomGrid, type RoomGrid } from './room-mask';
+import { DUCT_LIGHT_MARK, gridRoom, roomGrid, type RoomGrid } from './room-mask';
+
+/** The strip lights of a duct (floor-plan-ducts.ts). */
+const DUCT_LIGHT = /^plan-duct-.+-light-\d+$/;
 import { FIXED_DECAY, patchScene, writeFixedLights, type FixedLight } from './fixed-lights';
 import { SPOT_PENUMBRA, visualAngle, visualRange } from '../content/light-shape';
 import { lightDirection } from '../runtime/lighting';
@@ -119,8 +122,11 @@ export class RoomLights {
       light.visible = false;
       scene.add(light);
       const room = this.grid ? gridRoom(this.grid, entity.position[0], entity.position[2], entity.position[1]) : 0;
+      // A strip of a duct lights only its duct (RENDU-3): marked for both paths.
+      const duct = DUCT_LIGHT.test(entity.id);
+      light.userData.agiDuctLight = duct;
       this.lights.push({
-        entity, light, room, fixed: false, still: { position: light.position, color: new T.Color(), range: reach, spot, room },
+        entity, light, room, fixed: false, still: { position: light.position, color: new T.Color(), range: reach, spot, room: room + (duct ? DUCT_LIGHT_MARK : 0) },
         intensity: mechanism.intensity * CANDELA_PER_POWER[mechanism.kind],
         wantsShadow: mechanism.shadows, clue: mechanism.kind === 'spot' && mechanism.shadows,
         group: `${mechanism.kind}|${mechanism.shadows}`,
@@ -152,7 +158,7 @@ export class RoomLights {
     const { x, y, z } = item.light.position;
     item.entity = entity;
     item.room = this.grid ? gridRoom(this.grid, x, z, y) : 0;
-    item.still = { ...item.still, room: item.room };
+    item.still = { ...item.still, room: item.room + (DUCT_LIGHT.test(entity.id) ? DUCT_LIGHT_MARK : 0) };
     this.followed = undefined;
     this.writeFixed();
     return true;
