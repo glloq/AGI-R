@@ -9,6 +9,7 @@ import type { Room } from '../../content/room';
 import { artworkIds, artworkNames } from '../../content/surface-materials';
 import { ZIA_DIRECTIONS, ZIA_MOODS, ziaDirections, ziaMoods } from '../../content/zia';
 import { mountDialogueTest } from './dialogue-test';
+import { conditionEditor } from './dialogue-condition';
 import { area, button, choice, field, h, input, type Pair } from './dom';
 
 /**
@@ -36,7 +37,7 @@ export interface DialogueEditorState {
 
 const SVG = 'http://www.w3.org/2000/svg';
 const { width: W, row: ROW, head: HEAD } = DIALOGUE_NODE_SIZE;
-const PALETTE: readonly DialogueNodeKind[] = ['say', 'choice', 'typed', 'wait', 'mood', 'face', 'end'];
+const PALETTE: readonly DialogueNodeKind[] = ['say', 'choice', 'typed', 'wait', 'mood', 'face', 'if', 'end'];
 const KIND_HINTS: Readonly<Record<DialogueNodeKind, string>> = {
   start: 'Où le dialogue commence quand Automatiser le lance',
   say: 'L’IA dit une phrase : au téléphone, en notification ou par un haut-parleur',
@@ -45,6 +46,7 @@ const KIND_HINTS: Readonly<Record<DialogueNodeKind, string>> = {
   wait: 'Un temps : l’IA réfléchit, cherche ou ne fait rien',
   mood: 'Change l’humeur de l’IA (et l’affection, pour ZIA)',
   face: 'Une expression sur ses écrans, quelques secondes',
+  if: 'Lit la logique du niveau (humeur, affection, mémoires, parties du joueur) : sortie « oui » ou « non »',
   end: 'Le dialogue s’arrête ; peut envoyer un message à la logique',
 };
 /** Pan and zoom of each dialogue's graph, kept while the Lab is open. */
@@ -65,6 +67,7 @@ export function dialogueNodePreview(node: DialogueNode): string {
     case 'wait': return `${node.seconds} s, ${DIALOGUE_WAIT_LOOKS[node.look]}`;
     case 'mood': return [node.mood ? ZIA_MOODS[node.mood].label : '', node.affection ? `♥ ${node.affection > 0 ? '+' : ''}${node.affection}` : ''].filter(Boolean).join(', ') || '—';
     case 'face': return `${consoleFaces[node.face]?.label ?? node.face}, ${node.seconds} s`;
+    case 'if': return `si ${node.if.terms.length} condition${node.if.terms.length > 1 ? 's' : ''}`;
     case 'end': return node.send ? `envoie ${node.send}` : 'fin';
   }
 }
@@ -419,6 +422,11 @@ function renderNode(dialogue: Dialogue, node: DialogueNode, state: DialogueEdito
         field('Expression', choice(faceIds.map(id => [id, consoleFaces[id].label] as const), node.face, value => patch('face', value), 'Expression', 'dlg-face')),
         field('Secondes', input(node.seconds, value => { const seconds = Number(value); if (seconds >= 0.2 && seconds <= 30) patch('seconds', seconds); }, 'number', 'Secondes', 'dlg-seconds')));
       break;
+    case 'if': {
+      const current = host.room();
+      if (current) box.append(conditionEditor(current, node.if, next => set({ ...node, if: next })));
+      break;
+    }
     case 'start': case 'end': break;
   }
   // The outputs: where each leads, and the message it sends to the level's logic.

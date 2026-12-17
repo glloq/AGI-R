@@ -19,6 +19,8 @@ export function mountDialogueTest(dialogue: Dialogue, keywords: ZiaKeywords | un
   const answers = h('div', { className: 'dlg-test-answers' });
   answers.dataset.dlgTestAnswers = '';
   const element = h('section', { className: 'dlg-test' });
+  const truth = h('input', { type: 'checkbox', checked: true });
+  truth.dataset.dlgTestTruth = '';
   element.dataset.dlgTest = dialogue.id;
   let runner: Dialogues;
   let time = 0;
@@ -49,6 +51,11 @@ export function mountDialogueTest(dialogue: Dialogue, keywords: ZiaKeywords | un
     answered: id => chosen.get(id),
     mood: (who, mood, affection) => line(`${mood ? ZIA_MOODS[mood].label : ''}${affection ? ` ♥ ${affection > 0 ? '+' : ''}${affection}` : ''}`, 'mood', who),
     send: message => line(`→ Automatiser reçoit « ${message} »`, 'send'),
+    // Lot DG-4a: the level's logic is not running here; the author picks the way.
+    holds: () => {
+      line(`Condition : ${truth.checked ? 'oui' : 'non'}`, 'mood');
+      return truth.checked;
+    },
   };
   const stop = () => { if (timer !== undefined) clearInterval(timer); timer = undefined; };
   let shown = '';
@@ -111,7 +118,9 @@ export function mountDialogueTest(dialogue: Dialogue, keywords: ZiaKeywords | un
   element.append(
     h('h4', { textContent: 'Essayer la conversation' }),
     h('p', { className: 'term-hint', textContent: 'Le dialogue joué comme en jeu, avec un bon réseau. Rien du niveau ne change.' }),
-    log, answers, button('Recommencer', restart, 'Rejouer le dialogue depuis le départ', { dlgTestRestart: '' }));
+    log, answers,
+    h('label', { className: 'term-hint' }, truth, ' Les conditions sont vraies (sinon : « non »)'),
+    button('Recommencer', restart, 'Rejouer le dialogue depuis le départ', { dlgTestRestart: '' }));
   restart();
   return { element, stop };
 }

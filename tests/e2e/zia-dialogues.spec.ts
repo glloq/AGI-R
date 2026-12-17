@@ -76,3 +76,28 @@ test('DG-3 : rien de choisi, l’inspecteur joue la conversation (réponse, atte
   await expect(test_.locator('[data-dlg-test-log]')).toContainText('Fin du dialogue.');
   await page.screenshot({ path: test.info().outputPath('zia-dialogue-essai.png') });
 });
+
+test('DG-4a : un nœud Condition se règle dans l’inspecteur et l’essai suit « oui » ou « non »', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const { readFileSync } = await import('node:fs');
+  const fixture = JSON.parse(readFileSync('tests/e2e/fixtures/veilleuse.json', 'utf8'));
+  const dialogues = [{ id: 'si', label: 'Si', nodes: [
+    { kind: 'start', id: 'depart', next: 'test' },
+    { kind: 'if', id: 'test', if: { mode: 'all', terms: [{ ziaAffection: 'at-least', value: 50 }] }, then: { next: 'oui' }, else: { next: 'non' } },
+    { kind: 'say', id: 'oui', text: 'Je t’aime bien.' },
+    { kind: 'say', id: 'non', text: 'Bof.' },
+  ] }];
+  await openTestRoom(page, { ...fixture, title: 'Si', dialogues }, { atelier: 'terminaux' });
+  await page.locator('[data-term-tab="ia-dialogues"]').click();
+  const essai = page.locator('[data-dlg-test="si"]');
+  await expect(essai.locator('[data-dlg-test-log]')).toContainText('Je t’aime bien.', { timeout: 20_000 });
+  await essai.locator('[data-dlg-test-truth]').uncheck();
+  await essai.locator('[data-dlg-test-restart]').click();
+  await expect(essai.locator('[data-dlg-test-log]')).toContainText('Bof.');
+  // The node's condition: ZIA's mood instead of her affection.
+  await page.locator('[data-dlg-node="test"]').click();
+  const box = page.locator('[data-dlg-inspector="test"] [data-dlg-condition]');
+  await box.locator('[data-term-key="dlg-if-0-subject"]').selectOption('mood');
+  await expect(page.locator('[data-dlg-inspector="test"] [data-dlg-condition]')).toContainText('Si');
+  await expect(page.locator('[data-dlg-inspector="test"] [data-term-key="dlg-if-0-mood"]')).toBeVisible();
+});

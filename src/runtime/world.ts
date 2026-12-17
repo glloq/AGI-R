@@ -1407,6 +1407,7 @@ export class World {
       this.reactions?.post(message);
       this.events.emit({ kind: 'message', message, source: 'dialogue' });
     },
+    holds: condition => this.reactions?.condition(condition) ?? false,
   };
 
   /** The player answers ZIA (lot Z-6): the answer's message reaches the reactions and the terminals. */
