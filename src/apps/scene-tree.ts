@@ -2,7 +2,7 @@ import { descendants, sceneTree, type TreeNode } from '../content/hierarchy';
 import { planRoomGroups } from '../content/room-groups';
 import { icon } from './icons';
 import type { Entity, Room } from '../content/room';
-import { LIGHT_PARTS, type LightPart } from './lighting-panel';
+import type { LightPart } from './lighting-panel';
 import { meshKind } from '../content/mesh-config';
 import { meshKindMark } from './mesh-panel';
 import type { mountSandboxEditor } from './sandbox-editor';
@@ -76,6 +76,8 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
   filter.oninput = () => render(true);
   const expanded = new Set<string>();
   let shown = '';
+  /** A name being typed in the tree: no rebuild under the field (it would lose the focus). */
+  let renaming = false;
   // The salle of the active object opens when it is chosen, not at every refresh (it can be closed).
   let revealed: string | undefined;
 
@@ -175,6 +177,9 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
       const list = document.createElement('ul');
       list.setAttribute('role', 'group');
       const subset = room.entities.filter(entity => inside.has(entity.id));
+      // First, the room's lights: one click selects them all (lot LUMIERE-1, note 15).
+      const lamps = room.entities.filter(entity => entity.mechanism?.type === 'light' && (inside.has(entity.id) || everything().includes(entity.id))).map(entity => entity.id);
+      list.append(lightRow(`room-light:${id}`, 'Lumières de la pièce', lamps.length ? `${lamps.length} lampe${lamps.length > 1 ? 's' : ''}` : 'aucune', () => { if (lamps.length) editor.selectGroup(lamps); }));
       // Roots of the group: members whose support is not in the same room.
       for (const node of sceneTree(subset)) list.append(item(node, selected, active));
       li.append(list);
@@ -220,6 +225,14 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
       if (event.shiftKey) editor.toggle(node.entity.id);
       else editor.select(node.entity.id);
     };
+    // Right click: rename in place (lot CONSTRUIRE-3, greg's note 17).
+    row.addEventListener('contextmenu', event => {
+      event.preventDefault();
+      rename(label, node.entity.label, name => {
+        const room = editor.document;
+        return Boolean(room && editor.commit({ ...room, entities: room.entities.map(entity => entity.id === node.entity.id ? { ...entity, label: name } : entity) }));
+      });
+    });
     li.append(row);
     if (node.children.length && expanded.has(node.entity.id)) {
       const group = document.createElement('ul');
@@ -333,11 +346,58 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
         onClick: () => level?.selectRoute(route.id),
       })),
     })] : [];
-    return branch('level', `Niveau « ${room.title || room.id} »`, 'Base', {
+    const root = branch('level', `Niveau « ${room.title || room.id} »`, 'Base', {
       mark: iconMark('level', 'Niveau'),
       openByDefault: true,
       children: () => [...(level ? [planRow, settings] : []), ...routeRows, ...content],
     });
+    // Right click on the root: the level's name (CONSTRUIRE-3).
+    const rootRow = root.querySelector<HTMLElement>(':scope > .scene-tree-row')!;
+    rootRow.addEventListener('contextmenu', event => {
+      event.preventDefault();
+      const current = editor.document;
+      if (!current) return;
+      rename(rootRow.querySelector<HTMLElement>('.scene-tree-label')!, current.title, name => {
+        const now = editor.document;
+        return Boolean(now && editor.commit({ ...now, title: name }));
+      });
+    });
+    return root;
+  }
+
+  /**
+   * A name edited in place: Entrée or leaving the field keeps it (one undo step), Échap gives the old
+   * one back. While typing, the tree is not rebuilt.
+   */
+  function rename(label: HTMLElement, old: string, apply: (name: string) => boolean) {
+    const input = document.createElement('input');
+    input.className = 'scene-tree-rename';
+    input.value = old;
+    input.maxLength = 80;
+    input.dataset.treeRename = '';
+    input.setAttribute('aria-label', 'Nouveau nom');
+    renaming = true;
+    let done = false;
+    const finish = (keep: boolean) => {
+      if (done) return;
+      done = true;
+      renaming = false;
+      const name = input.value.trim();
+      if (keep && name && name !== old) {
+        try { if (!apply(name)) editor.report('Nom refusé.'); else editor.report(`Renommé « ${name} » (Ctrl+Z pour revenir).`); } catch { editor.report('Nom refusé.'); }
+      }
+      render(true);
+    };
+    input.onkeydown = event => {
+      event.stopPropagation();
+      if (event.key === 'Enter') { event.preventDefault(); finish(true); }
+      if (event.key === 'Escape') { event.preventDefault(); finish(false); }
+    };
+    input.onclick = event => event.stopPropagation();
+    input.onblur = () => finish(true);
+    label.replaceChildren(input);
+    input.focus();
+    input.select();
   }
 
   /** An icon left of a name (the « Niveau » rows). */
@@ -348,6 +408,29 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     mark.setAttribute('aria-label', text);
     mark.innerHTML = icon(name);
     return mark;
+  }
+
+  /** A light line of the tree (a source, or the lights of a room). */
+  function lightRow(key: string, name: string, kindText: string, onClick: () => void) {
+    const child = document.createElement('li');
+    child.setAttribute('role', 'treeitem');
+    child.dataset.treeItem = key;
+    const line = document.createElement('div');
+    line.className = 'scene-tree-row';
+    const spacer = document.createElement('button');
+    spacer.type = 'button';
+    spacer.className = 'scene-tree-toggle';
+    spacer.disabled = true;
+    const text = document.createElement('span');
+    text.className = 'scene-tree-label';
+    text.textContent = name;
+    const state = document.createElement('span');
+    state.className = 'scene-tree-kind';
+    state.textContent = kindText;
+    line.append(spacer, treeMark('sun', 'Lumière'), text, state);
+    line.onclick = onClick;
+    child.append(line);
+    return child;
   }
 
   /** « Lumière globale » : the lights that belong to the room, not to an object (always first). */
@@ -373,44 +456,28 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     const label = document.createElement('span');
     label.className = 'scene-tree-label';
     label.textContent = 'Lumière globale';
+    // One row for the light of the level (ambience, suns, shadow sun: set in the inspector's place),
+    // then every light source of the level (lot LUMIERE-1, greg's notes 13 and 14).
+    const sources = room.entities.filter(entity => entity.mechanism?.type === 'light');
     const tag = document.createElement('span');
     tag.className = 'scene-tree-kind';
-    tag.textContent = 'Salle';
+    tag.textContent = `${room.lighting?.sun ? 'Soleil à ombre · ' : ''}${sources.length} source${sources.length > 1 ? 's' : ''}`;
     row.append(toggle, treeMark('sun', 'Lumière'), label, tag);
+    row.title = 'Ciel, soleils d’ambiance et soleil à ombre : réglés à la place de l’inspecteur ; dessous, toutes les lampes du niveau';
     row.onclick = () => onLight('ambient');
     li.append(row);
     if (open) {
       const group = document.createElement('ul');
       group.setAttribute('role', 'group');
-      const lighting = room.lighting;
-      for (const { part, label: name, kind: type } of LIGHT_PARTS) {
-        const on = part === 'fill' ? Boolean(lighting?.fill) : part === 'sun' ? lighting.sun : true;
-        const child = document.createElement('li');
-        child.setAttribute('role', 'treeitem');
-        child.dataset.treeItem = `light:${part}`;
-        const line = document.createElement('div');
-        line.className = 'scene-tree-row';
-        const spacer = document.createElement('button');
-        spacer.type = 'button';
-        spacer.className = 'scene-tree-toggle';
-        spacer.disabled = true;
-        const text = document.createElement('span');
-        text.className = 'scene-tree-label';
-        text.textContent = name;
-        const state = document.createElement('span');
-        state.className = 'scene-tree-kind';
-        state.textContent = on ? type : `${type} · éteint`;
-        line.append(spacer, treeMark(part === 'ambient' ? 'sky' : 'sun', part === 'ambient' ? 'Ciel et sol' : 'Soleil'), text, state);
-        line.onclick = () => onLight(part);
-        child.append(line);
-        group.append(child);
-      }
+      for (const source of sources) group.append(lightRow(`light-source:${source.id}`, source.label, source.mechanism?.type === 'light' && source.mechanism.on === false ? 'Lampe · éteinte' : 'Lampe', () => editor.select(source.id)));
+      if (!sources.length) group.append(lightRow('light-source:none', 'Aucune lampe', 'Catalogue › Lumières', () => undefined));
       li.append(group);
     }
     return li;
   }
 
   function render(force = false) {
+    if (renaming) return;
     const room = editor.editing ? editor.document : undefined;
     hint.hidden = Boolean(room);
     actions.hidden = help.hidden = filterLabel.hidden = !room;
