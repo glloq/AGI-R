@@ -29,6 +29,8 @@ import { EngineClock, type RenderRate } from '../core/clock';
 import { GRAPHICS_PROFILES, graphicsProfileOf } from '../core/graphics-profiles';
 import { controlKey } from './controls';
 import { adjustOrbit, defaultOrbit, EDITOR_LIMITS, interiorReach, orbitDirection, placeOrbit, type Orbit } from '../runtime/orbit-camera';
+/** The third-person camera's rest height: above it the head looks down, below it up (JOUEUR-1). */
+const REST_ORBIT_PITCH = defaultOrbit().pitch;
 import { robotDimensions } from '../runtime/robot';
 import { World } from '../runtime/world';
 import { BOOST_LAMP_POWER, DEFAULT_LAMP_POWER, LAMP_HEAT, lampPower } from '../runtime/lighting';
@@ -275,6 +277,12 @@ export function startSession(
   frameOutline.setAttribute('aria-hidden', 'true');
   frameOutline.hidden = true;
   host.append(frameOutline);
+  // The robot's lens (JOUEUR-1, answer 842): a light shade drawn over the image at its corners,
+  // outside the photo frame (the photo is untouched), no extra render pass: one DOM layer.
+  const lens = host.querySelector<HTMLElement>('.robot-lens') ?? Object.assign(document.createElement('span'), { className: 'robot-lens' });
+  lens.setAttribute('aria-hidden', 'true');
+  lens.hidden = true;
+  host.append(lens);
   let frameKey = '';
   const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
   /** One lean of the head (radians, about 9°). */
@@ -1187,7 +1195,10 @@ export function startSession(
       if (back !== headBack) headEase = true;
       headBack = back;
       aimGoal[0] = headBack ? 0 : clamp(orbit.yaw, -AIM.yaw, AIM.yaw);
-      aimGoal[1] = clamp(REST_AIM[1] + (orbit.tilt ?? 0), -AIM.pitch, AIM.pitch);
+      // Up and down too (JOUEUR-1, greg 2026-12-16): the camera raised above its rest height looks
+      // down, so do the head and its lamp; lowered (then tilted), they look up. The mode bounds it.
+      // Not while the camera frames a control (it looks over the head on purpose).
+      aimGoal[1] = clamp(REST_AIM[1] - (focus ? 0 : orbit.pitch - REST_ORBIT_PITCH) + (orbit.tilt ?? 0), -AIM.pitch, AIM.pitch);
     } else if (firstPerson && (aimGoal[0] || aimGoal[2]) && performance.now() / 1000 - lastInputAt > HEAD_RECENTER) {
       // The head turns back straight by itself when the player has let it be (greg, answer 342).
       aimGoal[0] = 0;
@@ -1710,9 +1721,13 @@ export function startSession(
       if (nextFrame !== frameKey) {
         frameKey = nextFrame;
         frameOutline.hidden = !firstPerson;
+        lens.hidden = !firstPerson;
         if (firstPerson) {
           const box = photoFrame(size.width, size.height);
           Object.assign(frameOutline.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.width}px`, height: `${box.height}px` });
+          // The clear ellipse passes through the frame's corners (half-sides × √2).
+          lens.style.setProperty('--lens-rx', `${Math.round(box.width * Math.SQRT1_2)}px`);
+          lens.style.setProperty('--lens-ry', `${Math.round(box.height * Math.SQRT1_2)}px`);
         }
       }
       const { list, target } = targets();
