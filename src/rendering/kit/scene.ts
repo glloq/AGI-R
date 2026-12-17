@@ -108,10 +108,12 @@ class BatchBuffer {
       this.colors.push(...patch.tint);
     }
     this.uvs.push(...patch.uvs);
-    if (height !== undefined) this.footed(count);
-    if (height !== undefined || this.feet.length) {
+    // A lintel takes the line under the ceiling (its rim) without a foot line over the doorway (RENDU-1).
+    const inked = height !== undefined || shell !== undefined;
+    if (inked) this.footed(count);
+    if (inked || this.feet.length) {
       // The rim is measured on the face where it stands in the room.
-      const rim = height !== undefined && shell ? rimOf(patch.positions.map((value, index) => value + origin[index % 3]!), patch.normals.slice(0, 3), shell) : undefined;
+      const rim = shell ? rimOf(patch.positions.map((value, index) => value + origin[index % 3]!), patch.normals.slice(0, 3), shell) : undefined;
       for (let i = 0, v = 0; i < patch.positions.length; i += 3, v++) {
         this.feet.push(height === undefined ? 0 : footOf(patch.positions[i + 1]!, patch.normals[i + 1]!, height));
         if (rim) this.feet.push(rim[v * 3]!, rim[v * 3 + 1]!, rim[v * 3 + 2]!);
@@ -228,10 +230,20 @@ export class KitLibrary {
    * builds: their faces ink the corners of the room and the line under the ceiling (lot GR-7).
    */
   shell: readonly ShellBox[] = [];
+  /**
+   * Objects laid on another object of their assembly (lot RENDU-1, set by the view): no foot line,
+   * the assembly has one contour and no line inside.
+   */
+  footless: ReadonlySet<string> = new Set();
+
+  private footed(entity: Entity) {
+    return inkedFoot(entity) && !this.footless.has(entity.id);
+  }
 
   /** The shell a face of this entity measures its edges against, if it is a wall's or a pillar's. */
   private rimmed(entity: Entity) {
-    return (entity.structure === 'wall' || entity.structure === 'pillar') && !entity.tilt ? this.shell : undefined;
+    // A lintel too (RENDU-1): the line under the ceiling ran along the walls and stopped over each door.
+    return (entity.structure === 'wall' || entity.structure === 'pillar' || entity.structure === 'lintel') && !entity.tilt && entity.mesh?.outline !== false ? this.shell : undefined;
   }
 
   /** Painted box of a surfaced entity: one mesh per material, faces exactly on the collider. */
@@ -241,7 +253,7 @@ export class KitLibrary {
     for (const patch of surfacePatches(entity)) {
       let buffer = byMaterial.get(patch.material);
       if (!buffer) byMaterial.set(patch.material, buffer = new BatchBuffer());
-      buffer.appendPatch(patch, [0, 0, 0], inkedFoot(entity) ? entity.size[1] : undefined, this.rimmed(entity), entity.position);
+      buffer.appendPatch(patch, [0, 0, 0], this.footed(entity) ? entity.size[1] : undefined, this.rimmed(entity), entity.position);
     }
     for (const [material, buffer] of byMaterial) {
       const geometry = buffer.geometry()!;
@@ -261,7 +273,7 @@ export class KitLibrary {
     // An operated control keeps its light part apart too: it carries the night glow.
     const glows = operated(entity);
     // Clue status decides how the indicator is split off: it must be part of the cache key.
-    const foot = inkedFoot(entity);
+    const foot = this.footed(entity);
     const key = `${asset}|${entity.size.join(',')}|${entity.color}|${axis}|${entity.slope ?? ''}|${clue}|${glows}|${visualQuarterTurns(entity) % 2}|${entity.tilt?.join(',') ?? ''}|${foot}`;
     const cached = this.cache.get(key);
     if (cached) return cached;
@@ -420,7 +432,7 @@ export class KitLibrary {
       const cast = `${castsShadow(entity) ? 'cast' : 'none'}${receivesShadow(entity) ? '' : '-unlit'}`;
       // The shell of the room (walls, floors, ceilings) gets no ink outline: its batches stay apart.
       const ink = outlinedEntity(entity) ? 'object' : 'shell';
-      const foot = inkedFoot(entity);
+      const foot = this.footed(entity);
       if (entity.surface) {
         for (const patch of surfacePatches(entity)) batch(`surface|${cast}|${patch.material}|${ink}`).appendPatch(patch, entity.position, foot ? entity.size[1] : undefined, this.rimmed(entity));
         continue;

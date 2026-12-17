@@ -1,4 +1,4 @@
-import { BackSide, BufferAttribute, BufferGeometry, MeshBasicMaterial, Mesh, Vector2, Vector3, type Material, type Object3D } from 'three';
+import { AlwaysStencilFunc, BackSide, BufferAttribute, BufferGeometry, KeepStencilOp, Matrix4, MeshBasicMaterial, Mesh, NotEqualStencilFunc, Object3D, ReplaceStencilOp, Vector2, Vector3, type Material } from 'three';
 import { outlinable } from '../content/mesh-config';
 import type { Entity } from '../content/room';
 import { needsLights } from './lit-material';
@@ -12,8 +12,15 @@ import { INK_GLSL, inkWidth } from './ink-feet';
  * Nothing is computed per pixel and nothing is read back: no extra full-screen pass, no depth
  * texture, no render target. The cost is one draw call per outlined mesh, whose pixels are
  * almost all rejected by the depth test (the object itself is in front of its own hull), and one
- * attribute of 3 bytes per vertex computed once per geometry. Objects are outlined one by one:
- * where two of them overlap, the depth buffer decides, nothing else is worked out.
+ * attribute of 3 bytes per vertex computed once per geometry.
+ *
+ * One line around each object or assembly, none inside (lot RENDU-1, greg 2026-12-16): every
+ * outlined object draws its pixels with its assembly's number in the stencil buffer (no pass, no
+ * draw call: a state of the draws it makes anyway), and its hull is drawn only where the number
+ * differs. The hull of a part never falls on its own object or on another part of the same
+ * assembly (the boxes of a stack, the head of R-01 on its body, a paper on its table), nor on its
+ * own faces seen edge on, where it fought for the depth test; it still falls on the shell, on
+ * other objects and on the background.
  */
 
 /** Per-vertex direction in which the hull grows: the smoothed normal of the surface at that point. */
@@ -96,7 +103,7 @@ export function outlineNormals(geometry: BufferGeometry) {
  * blend into the decor, a prop that must not stand out.
  */
 export { outlinable };
-export const outlinedEntity = (entity: Pick<Entity, 'structure' | 'mechanism' | 'model' | 'importedModel' | 'shape' | 'size' | 'mesh'>) =>
+export const outlinedEntity = (entity: Pick<Entity, 'structure' | 'mechanism' | 'model' | 'importedModel' | 'shape' | 'size' | 'mesh'> & { readonly form?: unknown }) =>
   entity.mesh?.outline !== false && outlinable(entity);
 
 /**
@@ -104,7 +111,7 @@ export const outlinedEntity = (entity: Pick<Entity, 'structure' | 'mechanism' | 
  * and the pillars of the plan; not an object lying on a side (its base is not its bottom), nor
  * one whose author took the outline away (lot GR-6).
  */
-export const inkedFoot = (entity: Pick<Entity, 'structure' | 'mechanism' | 'model' | 'importedModel' | 'shape' | 'size' | 'tilt' | 'mesh'>) =>
+export const inkedFoot = (entity: Pick<Entity, 'structure' | 'mechanism' | 'model' | 'importedModel' | 'shape' | 'size' | 'tilt' | 'mesh'> & { readonly form?: unknown }) =>
   !entity.tilt && entity.mesh?.outline !== false && (entity.structure === 'wall' || entity.structure === 'pillar' || outlinedEntity(entity));
 
 /** A material that takes ink: lit (neither a screen nor a beam), opaque and written in the depth buffer. */
@@ -117,7 +124,33 @@ export const NO_OUTLINE = 'agirNoOutline';
  * the group instead of one per mesh, half the draw calls of the outline of a mechanism.
  */
 export const OUTLINE_WHOLE = 'agirOutlineWhole';
+/**
+ * Marks a node whose mesh children are fixed to it, though not at its origin (the head of R-01 and
+ * its glow under their hinge): one hull for them, built with their placement (lot RENDU-1).
+ */
+export const OUTLINE_RIGID = 'agirOutlineRigid';
 const HULL = 'agirOutlineHull';
+/** Number of the assembly a mesh belongs to, written in the stencil buffer by its draws (1-255). */
+const INK_ID = 'agirInkId';
+const OBJECT3D_HOOK = Object3D.prototype.onBeforeRender;
+
+/** Before each draw of a marked mesh: its pixels take its assembly's number (materials are shared: the number is set per draw). */
+function markInk(this: Object3D, ...args: Parameters<Object3D['onBeforeRender']>) {
+  const material = args[4] as Material;
+  material.stencilWrite = true;
+  material.stencilRef = this.userData[INK_ID] as number;
+  material.stencilFunc = AlwaysStencilFunc;
+  material.stencilZPass = ReplaceStencilOp;
+}
+/** After it: the material, shared with what is not marked, writes nothing in the stencil buffer. */
+function unmarkInk(this: Object3D, ...args: Parameters<Object3D['onAfterRender']>) {
+  (args[4] as Material).stencilWrite = false;
+}
+/** Before each draw of a hull: drawn where the stencil does not hold its own assembly's number. */
+function hullInk(this: Object3D, ...args: Parameters<Object3D['onBeforeRender']>) {
+  (args[4] as Material).stencilRef = this.userData[INK_ID] as number;
+}
+const opaque = (material: Material | Material[]) => Array.isArray(material) ? material.every(one => !one.transparent) : !material.transparent;
 const ignore = () => undefined;
 const takesInk = (node: Object3D): node is Mesh => {
   const mesh = node as Mesh;
@@ -133,7 +166,7 @@ const unmoved = (node: Object3D) => node.position.lengthSq() === 0 && node.quate
  * `placed`, as they are otherwise) and the smoothed normals of the whole, so that two parts of
  * one object, or two materials of one box, weld into a closed hull.
  */
-export function unionHull(meshes: readonly Mesh[], placed = false) {
+export function unionHull(meshes: readonly Mesh[], placed = false, frames?: readonly Matrix4[]) {
   let vertices = 0, corners = 0;
   for (const { geometry } of meshes) {
     vertices += geometry.getAttribute('position').count;
@@ -143,20 +176,21 @@ export function unionHull(meshes: readonly Mesh[], placed = false) {
   const index = vertices > 65_535 ? new Uint32Array(corners) : new Uint16Array(corners);
   const point = new Vector3();
   let vertex = 0, corner = 0;
-  for (const mesh of meshes) {
+  meshes.forEach((mesh, k) => {
     const position = mesh.geometry.getAttribute('position');
     const own = mesh.geometry.getIndex();
-    if (placed) mesh.updateMatrix();
+    if (placed && !frames) mesh.updateMatrix();
+    const frame = frames?.[k] ?? (placed ? mesh.matrix : undefined);
     for (let i = 0; i < position.count; i++) {
       point.fromBufferAttribute(position, i);
-      if (placed) point.applyMatrix4(mesh.matrix);
+      if (frame) point.applyMatrix4(frame);
       positions[(vertex + i) * 3] = point.x; positions[(vertex + i) * 3 + 1] = point.y; positions[(vertex + i) * 3 + 2] = point.z;
     }
     const count = own?.count ?? position.count;
     for (let i = 0; i < count; i++) index[corner + i] = vertex + (own ? own.getX(i) : i);
     vertex += position.count;
     corner += count;
-  }
+  });
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(positions, 3));
   geometry.setIndex(new BufferAttribute(index, 1));
@@ -176,6 +210,13 @@ export class Outlines {
 
   constructor() {
     this.material.name = 'outline';
+    // The hull is drawn where the stencil differs from its assembly's number (set per draw), and writes none.
+    this.material.stencilWrite = true;
+    this.material.stencilFunc = NotEqualStencilFunc;
+    this.material.stencilWriteMask = 0;
+    this.material.stencilFail = KeepStencilOp;
+    this.material.stencilZFail = KeepStencilOp;
+    this.material.stencilZPass = KeepStencilOp;
     this.material.onBeforeCompile = shader => {
       const anchor = '#include <project_vertex>';
       if (!shader.vertexShader.includes(anchor)) throw new Error('Contour : point d’insertion du shader introuvable (version de Three.js ?).');
@@ -209,17 +250,19 @@ export class Outlines {
 
   /** Geometries built here (one hull for several meshes), by the geometries they come from. */
   private readonly unions = new Map<string, BufferGeometry>();
-  /** The one hull of the merged static decor. */
-  private decorHull: Mesh | undefined;
+  /** The hulls of the merged static decor, one per assembly. */
+  private decorHulls: Mesh[] = [];
 
   /**
    * A hull drawn with `geometry` under `owner`, for the meshes that wear the object's materials:
    * it is drawn only while all of them take ink.
    */
-  private attach(owner: Object3D, geometry: BufferGeometry, wearers: readonly Mesh[]) {
+  private attach(owner: Object3D, geometry: BufferGeometry, wearers: readonly Mesh[], id: number) {
     const hull = new Mesh(geometry, this.material);
     const [first] = wearers;
     hull.userData[HULL] = true;
+    hull.userData[INK_ID] = id;
+    hull.onBeforeRender = hullInk;
     hull.matrixAutoUpdate = false;
     hull.layers.mask = first!.layers.mask;
     // After the opaque objects: the depth test then rejects all of the hull but the line.
@@ -238,7 +281,40 @@ export class Outlines {
     return hull;
   }
 
-  private visit(node: Object3D) {
+  /** Assembly numbers by key, given in turn (a key seen again keeps its number: an edited object, the robot's parts). */
+  private readonly ids = new Map<string, number>();
+  private lastId = 0;
+
+  private idOf(key: string) {
+    let id = this.ids.get(key);
+    if (id === undefined) {
+      // 255 numbers: past them, a number comes back for an assembly far down the list.
+      this.lastId = this.lastId % 255 + 1;
+      this.ids.set(key, id = this.lastId);
+    }
+    return id;
+  }
+
+  /** Every opaque mesh under `root` (hulls and what takes no outline aside) writes `id` in the stencil when drawn. */
+  private mark(root: Object3D, id: number) {
+    const walk = (node: Object3D) => {
+      if (node.userData[HULL] || node.userData[NO_OUTLINE]) return;
+      const mesh = node as Mesh;
+      if (mesh.isMesh && opaque(mesh.material)) {
+        // A hook of its own (none in the game today) keeps running before the mark.
+        const own = mesh.onBeforeRender;
+        if (own !== OBJECT3D_HOOK && own !== markInk) {
+          mesh.onBeforeRender = function (this: Object3D, ...args) { own.apply(this, args); markInk.apply(this, args); };
+        } else mesh.onBeforeRender = markInk;
+        mesh.onAfterRender = unmarkInk;
+        mesh.userData[INK_ID] = id;
+      }
+      for (const child of node.children) walk(child);
+    };
+    walk(root);
+  }
+
+  private visit(node: Object3D, id: number) {
     if (node.userData[HULL] || node.userData[NO_OUTLINE]) return;
     if (node.userData[OUTLINE_WHOLE]) {
       if (hasHull(node)) return;
@@ -247,47 +323,114 @@ export class Outlines {
         const key = wearers.map(mesh => mesh.geometry.uuid).join('|');
         let geometry = this.unions.get(key);
         if (!geometry) this.unions.set(key, geometry = unionHull(wearers));
-        this.attach(node, geometry, wearers);
+        this.attach(node, geometry, wearers, id);
+        return;
+      }
+    }
+    if (node.userData[OUTLINE_RIGID] && !hasHull(node)) {
+      const wearers = node.children.filter((child): child is Mesh => takesInk(child) && !child.userData[NO_OUTLINE]);
+      if (wearers.length > 1) {
+        const geometry = unionHull(wearers, true);
+        // Kept with the unions: freed with the view.
+        this.unions.set(`rigid:${geometry.uuid}`, geometry);
+        this.attach(node, geometry, wearers, id);
+        for (const child of node.children) if (!wearers.includes(child as Mesh)) this.visit(child, id);
         return;
       }
     }
     if (takesInk(node) && !hasHull(node)) {
       const geometry = node.geometry;
       if (!geometry.getAttribute(OUTLINE_NORMAL)) geometry.setAttribute(OUTLINE_NORMAL, outlineNormals(geometry));
-      this.attach(node, geometry, [node]);
+      this.attach(node, geometry, [node], id);
     }
     // A copy: the hull just added must not be walked.
-    for (const child of [...node.children]) this.visit(child);
+    for (const child of [...node.children]) this.visit(child, id);
+  }
+
+  /** Hulls of posed objects (their parts move against each other), with the meshes they wrap. */
+  private readonly posedHulls = new Map<Object3D, { hull: Mesh; wearers: Mesh[] }>();
+
+  private poseGeometry(root: Object3D, wearers: readonly Mesh[]) {
+    root.updateMatrixWorld(true);
+    const inverse = new Matrix4().copy(root.matrixWorld).invert();
+    return unionHull(wearers, true, wearers.map(mesh => new Matrix4().multiplyMatrices(inverse, mesh.matrixWorld)));
+  }
+
+  /**
+   * One hull for all the parts of an object that move against each other (the capsule: shell,
+   * lid, front), in its current pose: one draw call instead of one per part (lot RENDU-1). The
+   * hull is built again by {@link repose} when the pose changes (an opening, a second or two).
+   */
+  posed(root: Object3D, key = root.name || root.uuid) {
+    if (this.posedHulls.has(root)) return;
+    const started = performance.now();
+    const id = this.idOf(key);
+    this.mark(root, id);
+    const wearers: Mesh[] = [];
+    root.traverse(node => {
+      if (node.userData[NO_OUTLINE] || node.parent?.userData[NO_OUTLINE]) return;
+      if (takesInk(node)) wearers.push(node);
+    });
+    if (wearers.length) this.posedHulls.set(root, { hull: this.attach(root, this.poseGeometry(root, wearers), wearers, id), wearers });
+    this.ms += performance.now() - started;
+  }
+
+  /** The posed hull of `root` follows its parts again. */
+  repose(root: Object3D) {
+    const posed = this.posedHulls.get(root);
+    if (!posed) return;
+    const old = posed.hull.geometry;
+    posed.hull.geometry = this.poseGeometry(root, posed.wearers);
+    old.dispose();
   }
 
   /** Counts out the hulls under `root`, an object leaving the scene (the diagnostic `data-outline`). */
   forget(root: Object3D) {
     root.traverse(node => { if (node.userData[HULL]) this.hulls--; });
+    for (const [object, posed] of this.posedHulls) {
+      let inside = false;
+      for (let node: Object3D | null = object; node && !inside; node = node.parent) inside = node === root;
+      if (inside) {
+        posed.hull.geometry.dispose();
+        this.posedHulls.delete(object);
+      }
+    }
   }
 
-  /** Gives a hull to every lit, opaque mesh under `root` that has none yet. */
-  add(root: Object3D) {
+  /**
+   * Gives a hull to every lit, opaque mesh under `root` that has none yet. `key`: its assembly
+   * (lot RENDU-1): objects of one key share one line around them all, none between them.
+   */
+  add(root: Object3D, key = root.name || root.uuid) {
     const started = performance.now();
-    this.visit(root);
+    const id = this.idOf(key);
+    this.mark(root, id);
+    this.visit(root, id);
     this.ms += performance.now() - started;
   }
 
   /**
-   * The merged static decor: one hull, one draw call, for all its batches that take ink (the
-   * batches of the room shell are marked `NO_OUTLINE`). Replaces the hull of the previous decor.
+   * The merged static decor: per assembly (lot RENDU-1), the batches of its outlined props and one
+   * hull, one draw call, for those that take ink (the batches of the room shell are marked
+   * `NO_OUTLINE` and stay out). Replaces the hulls of the previous decor.
    */
-  decor(parent: Object3D, batches: readonly Mesh[]) {
+  decor(parent: Object3D, groups: readonly { readonly key: string; readonly batches: readonly Mesh[] }[]) {
     const started = performance.now();
-    if (this.decorHull) {
-      this.decorHull.removeFromParent();
-      this.decorHull.geometry.dispose();
-      this.decorHull = undefined;
+    for (const hull of this.decorHulls) {
+      hull.removeFromParent();
+      hull.geometry.dispose();
       this.hulls--;
     }
-    const wearers = batches.filter(mesh => !mesh.userData[NO_OUTLINE] && takesInk(mesh));
-    if (wearers.length) this.decorHull = this.attach(parent, unionHull(wearers, true), wearers);
+    this.decorHulls = [];
+    for (const { key, batches } of groups) {
+      const wearers = batches.filter(mesh => !mesh.userData[NO_OUTLINE] && takesInk(mesh));
+      if (!wearers.length) continue;
+      const id = this.idOf(key);
+      for (const mesh of wearers) this.mark(mesh, id);
+      this.decorHulls.push(this.attach(parent, unionHull(wearers, true), wearers, id));
+    }
     this.ms += performance.now() - started;
-    return this.decorHull;
+    return this.decorHulls;
   }
 
   /**
@@ -308,7 +451,9 @@ export class Outlines {
   }
 
   dispose() {
-    this.decorHull?.geometry.dispose();
+    for (const hull of this.decorHulls) hull.geometry.dispose();
+    for (const { hull } of this.posedHulls.values()) hull.geometry.dispose();
+    this.posedHulls.clear();
     for (const geometry of this.unions.values()) geometry.dispose();
     this.unions.clear();
     this.material.dispose();

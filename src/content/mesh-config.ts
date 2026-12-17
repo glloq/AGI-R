@@ -297,6 +297,7 @@ const SHELL: ReadonlySet<Entity['structure']> = new Set(['wall', 'floor', 'ceili
  * imported) nor mechanism is masonry: rooms older than the plan build their walls, floors and partitions with such blocks,
  * laid flush against each other.
  */
-export const outlinable = (entity: Pick<Entity, 'structure' | 'mechanism' | 'model' | 'importedModel' | 'shape' | 'size'>) =>
+export const outlinable = (entity: Pick<Entity, 'structure' | 'mechanism' | 'model' | 'importedModel' | 'shape' | 'size'> & { readonly form?: unknown }) =>
   !SHELL.has(entity.structure) && entity.mechanism?.type !== 'decal' && entity.mechanism?.type !== 'zone' &&
-  (entity.mechanism !== undefined || entity.importedModel !== undefined || kitAssetFor(entity) !== 'block');
+  // A parametric form (platform, shape of the Outils, lot RENDU-1) is an object, though drawn on the block.
+  (entity.mechanism !== undefined || entity.importedModel !== undefined || entity.form !== undefined || kitAssetFor(entity) !== 'block');

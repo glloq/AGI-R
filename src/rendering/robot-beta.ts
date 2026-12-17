@@ -7,6 +7,7 @@ import type { SuspensionPose } from '../runtime/suspension';
 import type { MoodPose } from '../runtime/robot-mood';
 import { patchTones } from './bd-tones';
 import { patchFeet } from './ink-feet';
+import { OUTLINE_RIGID } from './outline';
 import type { RobotRig } from './robot-rig';
 
 /** The beta R-01 (greg's Blender model, converted by tools/robot-beta/convert.mjs), under the game's folder. */
@@ -133,6 +134,8 @@ export class BetaRobot implements RobotRig {
     this.piston = find('SLIDE_neck');
     this.yaw = find('PIVOT_head_yaw');
     this.pitch = find('PIVOT_head_pitch');
+    // The head and its glow never move apart: one outline for both (lot RENDU-1, one draw call less).
+    this.pitch.userData[OUTLINE_RIGID] = true;
     this.hips = [find('PIVOT_hip_L'), find('PIVOT_hip_R')];
     const knees = [find('SLIDE_knee_L'), find('SLIDE_knee_R')];
     const shinPivots = ['L', 'R'].map(side => scene.getObjectByName(`PIVOT_shin_${side}`)).filter((node): node is Object3D => !!node);
