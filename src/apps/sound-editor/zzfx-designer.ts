@@ -76,8 +76,15 @@ export interface ZzfxDesigner {
 
 interface DesignerOptions {
   readonly compact?: boolean;
+  readonly quick?: boolean;
   readonly preview?: (params: (number | null)[], seed: number) => void;
 }
+
+const QUICK_CONTROLS: readonly ZzfxParam[] = ['shape', 'frequency', 'sustain', 'noise'];
+const QUICK_STARTS = [
+  ['bip', 'Bip', 'Signal court'], ['impact', 'Impact', 'Choc sec'],
+  ['electrique', 'Électrique', 'Tension et vibration'], ['souffle', 'Souffle', 'Air et vapeur'],
+] as const;
 
 const CHARACTER: readonly ZzfxParam[] = ['shape', 'frequency', 'noise', 'slide', 'modulation', 'filter', 'bitCrush'];
 
@@ -88,7 +95,12 @@ export function zzfxDesigner(initial: readonly (number | null)[] | undefined, in
   const locked = new Set<ZzfxParam>();
   const canvas = el('canvas', { width: 540, height: 120, role: 'img', ariaLabel: 'Forme d’onde et enveloppe du son ZzFX' });
   canvas.dataset.zzfxWave = '';
-  const envelope = options.compact ? envelopeEditor(setValues) : undefined;
+  const compactLayout = options.compact || options.quick;
+  const envelope = compactLayout ? envelopeEditor(setValues) : undefined;
+  const duration = el('span', { className: 'zzfx-quick-duration' });
+  const starts = new Map<string, HTMLButtonElement>();
+  let activeStart = '';
+  let shapeSelect: HTMLSelectElement | undefined;
   if (envelope) canvas.ariaLabel = 'Forme d’onde du son ZzFX';
   const facts = el('p', { className: 'sound-result-count', role: 'status' });
   const code = el('input', { type: 'text', ariaLabel: 'Code ZzFX', spellcheck: false });
@@ -122,6 +134,9 @@ export function zzfxDesigner(initial: readonly (number | null)[] | undefined, in
     envelope?.render(values);
     const compact = compactParams(values);
     const json = JSON.stringify({ zzfx: compact, seed }).length;
+    duration.textContent = `${(samples.length / ZZFX_RATE).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} s`;
+    for (const [id, control] of starts) control.setAttribute('aria-pressed', String(id === activeStart));
+    if (shapeSelect) shapeSelect.value = String(values[ZZFX_PARAMS.indexOf('shape')]);
     facts.textContent = `${(samples.length / ZZFX_RATE).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} s · ${kib(samples.length * 4)} en mémoire (${ZZFX_RATE / 1000} kHz, fabriqué une fois) · ${json} octets dans le niveau`;
     code.value = zzfxCode(compact);
     for (const [name, input] of inputs) {
@@ -133,6 +148,7 @@ export function zzfxDesigner(initial: readonly (number | null)[] | undefined, in
   }
 
   function setValues(next: ZzfxValues) {
+    activeStart = '';
     values = next;
     render();
   }
@@ -157,9 +173,10 @@ export function zzfxDesigner(initial: readonly (number | null)[] | undefined, in
     lock.onchange = () => { if (lock.checked) locked.add(name); else locked.delete(name); };
     inputs.set(name, { range, number, lock });
     const label = el('span', {}, info.unit ? `${info.label} (${info.unit})` : info.label);
-    if (options.compact) {
+    if (compactLayout) {
       if (name === 'shape') {
         const select = el('select', { ariaLabel: info.label }, ...SHAPE_LABELS.map((label, index) => el('option', { value: String(index) }, label)));
+        shapeSelect = select;
         select.value = String(values[index]);
         select.onchange = () => change(Number(select.value));
         return el('div', { className: 'zzfx-param' }, label, select);
@@ -169,11 +186,39 @@ export function zzfxDesigner(initial: readonly (number | null)[] | undefined, in
     return el('div', { className: 'zzfx-param' }, label, range, number, el('label', { className: 'zzfx-lock' }, lock, '🔒'));
   };
   const makeGroups = () => GROUPS.flatMap(group => {
-    const rows = ZZFX_PARAMS.filter(name => PARAM_INFO[name].group === group && (!options.compact || !CHARACTER.includes(name))).map(row);
+    const rows = ZZFX_PARAMS.filter(name => PARAM_INFO[name].group === group && (!compactLayout || !(options.quick ? QUICK_CONTROLS : CHARACTER).includes(name))).map(row);
     return rows.length ? [el('fieldset', { className: 'zzfx-group' }, el('legend', {}, group), ...rows)] : [];
   });
   const listen = button('Écouter', () => play(values));
   listen.dataset.zzfxListen = '';
+  if (options.quick && envelope) {
+    const presets = el('div', { className: 'zzfx-quick-presets', role: 'group', ariaLabel: 'Points de départ' });
+    for (const [id, label, description] of QUICK_STARTS) {
+      const family = PRESET_FAMILIES.find(item => item.id === id);
+      if (!family) continue;
+      const option = button('', () => {
+        values = fullParams(presetOf(family, seed));
+        activeStart = id;
+        render();
+      });
+      option.ariaLabel = label;
+      option.dataset.zzfxStarter = id;
+      option.append(el('strong', {}, label), el('small', {}, description));
+      starts.set(id, option);
+      presets.append(option);
+    }
+    activeStart = 'bip';
+    listen.classList.add('zzfx-quick-listen');
+    const element = el('div', { className: 'zzfx-designer zzfx-designer-compact zzfx-designer-quick' },
+      el('div', { className: 'zzfx-quick-group' }, el('h3', {}, 'Point de départ'), presets),
+      el('div', { className: 'zzfx-quick-audition' }, listen, canvas, duration),
+      el('div', { className: 'zzfx-quick-group' }, el('h3', {}, 'Réglages rapides'),
+        el('div', { className: 'zzfx-quick-controls' }, ...QUICK_CONTROLS.map(row))),
+      el('details', { className: 'zzfx-quick-expert' }, el('summary', {}, 'Réglages experts'), envelope.element, ...makeGroups(), facts));
+    element.dataset.zzfxDesigner = '';
+    render();
+    return { element, params: () => compactParams(values), seed: () => seed };
+  }
   if (envelope) {
     const element = el('div', { className: 'zzfx-designer zzfx-designer-compact' }, envelope.element, canvas, listen,
       el('fieldset', { className: 'zzfx-group' }, el('legend', {}, 'Timbre'), ...CHARACTER.map(row)),  el('details', { className: 'sound-synth-advanced' }, el('summary', {}, 'Réglages experts'), facts, ...makeGroups()));

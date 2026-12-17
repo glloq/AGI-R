@@ -339,12 +339,14 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     const variant = (zzfx: (number | null)[], seed: number, label = draftName.value.trim()): Variant => ({
       label, base: 'click', recipe: { gain: 1, pitch: 1 }, zzfx, seed,
     });
-    const designer = zzfxDesigner(undefined, 1, { compact: true, preview: (params, seed) => { void audition(undefined, variant(params, seed)); } });
+    const designer = zzfxDesigner(undefined, 1, { quick: true, preview: (params, seed) => { void audition(undefined, variant(params, seed)); } });
     const submit = el('button', { type: 'submit' }, 'Enregistrer et ajouter');
     const miniForm = el('form', {},
-      el('header', {}, el('h2', {}, 'Nouveau son ZzFX'), field('Nom', draftName)),
+      el('header', { className: 'compo-create-header' },
+        el('div', {}, el('span', { className: 'compo-create-kicker' }, 'ATELIER ZzFX'), el('h2', {}, 'Nouveau son')),
+        el('label', { className: 'compo-create-name' }, el('span', {}, 'Nom du son'), draftName)),
       el('div', { className: 'compo-create-body' }, designer.element),
-      el('footer', {}, result, button('Annuler', () => mini.close()), submit));
+      el('footer', {}, result, el('span', { className: 'compo-create-note' }, 'Bibliothèque + piste'), button('Annuler', () => mini.close()), submit));
     miniForm.onsubmit = event => {
       event.preventDefault();
       const current = host.room();

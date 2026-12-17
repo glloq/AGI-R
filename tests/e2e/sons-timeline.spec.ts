@@ -300,6 +300,17 @@ test('Sons : pistes silencieuses et création rapide ZzFX avec nom incrémenté'
   await dialog.getByRole('button', { name: 'Nouveau ZzFX', exact: true }).click();
   const mini = page.getByRole('dialog', { name: 'Nouveau son ZzFX' });
   await expect(mini.getByLabel('Nom du nouveau son')).toHaveValue('ZzFX 01');
+  const presets = mini.getByRole('group', { name: 'Points de départ' });
+  await expect(presets.getByRole('button', { name: 'Bip', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await presets.getByRole('button', { name: 'Impact', exact: true }).click();
+  await expect(presets.getByRole('button', { name: 'Impact', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(mini.locator('[data-zzfx-param="slide"]')).toBeHidden();
+  await expect(mini.locator('[data-zzfx-param="frequency"]')).toBeVisible();
+  await expect(mini.getByRole('button', { name: 'Écouter', exact: true })).toBeVisible();
+  await mini.getByText('Réglages experts', { exact: true }).click();
+  await expect(mini.locator('[data-envelope-handle="attack"]')).toBeVisible();
+  await mini.getByText('Réglages experts', { exact: true }).click();
+
   await mini.getByLabel('Nom du nouveau son').fill('Bobine rapide');
   await mini.getByRole('button', { name: 'Enregistrer et ajouter' }).click();
   await expect(mini).toBeHidden();
@@ -316,4 +327,26 @@ test('Sons : pistes silencieuses et création rapide ZzFX avec nom incrémenté'
   await studio.getByRole('button', { name: 'Montage sans piste fantôme', exact: true }).click();
   await expect(dialog.locator('[data-timeline-lane]')).toHaveCount(1);
   await expect(dialog.locator('[data-timeline-sound="0"] option:checked')).toHaveText('Bobine rapide');
+  await expect(dialog.getByRole('region', { name: 'Inspecteur du compositeur' }).getByLabel('Forme d’onde', { exact: true })).toHaveValue('4');
+});
+
+test('Sons : créer un ZzFX sur écran étroit avec écoute et enregistrement à portée', async ({ page }) => {
+  await page.setViewportSize({ width: 430, height: 760 });
+  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  await expect(page.getByRole('region', { name: 'Sons' })).toBeVisible({ timeout: 25_000 });
+  const create = page.locator('[data-panel="left"] .sound-left').getByRole('tab', { name: 'Création' });
+  if (!await create.isVisible()) await page.getByRole('button', { name: 'Sources et bibliothèque' }).click();
+  await create.click();
+  await page.locator('[data-new-composite]').click();
+  const compo = page.getByRole('dialog', { name: 'Atelier ZzFX' });
+  const newSound = compo.getByRole('button', { name: 'Nouveau ZzFX', exact: true });
+  if (!await newSound.isVisible()) await compo.locator('[data-cols-toggle="left"]').click();
+  await newSound.click();
+  const mini = page.getByRole('dialog', { name: 'Nouveau son ZzFX' });
+  await expect(mini.getByRole('button', { name: 'Écouter', exact: true })).toBeInViewport();
+  await expect(mini.getByRole('button', { name: 'Enregistrer et ajouter' })).toBeInViewport();
+  await expect.poll(() => mini.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThan(2);
+  await mini.getByRole('button', { name: 'Annuler' }).click();
+  await expect(mini).toBeHidden();
+  await expect(compo.locator('.timeline-block')).toHaveCount(0);
 });
