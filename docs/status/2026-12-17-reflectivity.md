@@ -36,7 +36,10 @@ combien une face renvoie la lumière.
 
 ## Complexe
 
-Salle rouge : sol en tôle à pastilles, rugosité 0,3, Reflectivity 1 (renvoie la lumière rouge).
+Pas de matériau en plus (Complexe est à 100 % de son budget : un sol réglé à part l'a mis à 101 % et
+bloqué l'export du test `game-export`). La tôle à pastilles de la Salle rouge a déjà Reflectivity 0,5
+par défaut, les murs en panneaux aussi : c'est là qu'on voit le nouveau rendu. Pour pousser à 1, régler
+le sol depuis l'inspecteur (onglet « Face visée »).
 
 ## Poids
 
