@@ -194,3 +194,11 @@ test('un objet non solide posé projette une ombre ; ni une lampe, ni un décor 
   expect(castsShadow({ ...vent, castShadow: true })).toBe(true);
   expect(castsShadow(table)).toBe(true);
 });
+
+test('linteau (RENDU-1b) : aucune ombre de contact sur la porte au-dessous', () => {
+  const entities = [
+    { id: 'porte', structure: 'door', solid: true, position: [9, 1.05, 1.5], size: [0.06, 2.1, 1], mechanism: { type: 'door' } },
+    { id: 'linteau', structure: 'lintel', solid: true, position: [9, 2.45, 1.5], size: [0.15, 0.7, 1.1] },
+  ] as unknown as Entity[];
+  expect(contactPatches(entities).filter(patch => patch.y > 2)).toEqual([]);
+});
