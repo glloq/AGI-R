@@ -310,10 +310,10 @@ test('habille la face intérieure d’un mur et tourne un bloc d’un quart de t
   await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
   const editor = page.getByLabel('Salle JSON v4');
   await page.getByLabel('Entité', { exact: true }).selectOption('north');
-  await page.getByLabel(/^Faces/).selectOption('');
+  await page.getByLabel(/^Face réglée/).selectOption('');
   await page.getByLabel(/^Matériau /).selectOption('concrete');
   await page.getByRole('button', { name: 'Appliquer les paramètres' }).click();
-  await page.getByLabel(/^Faces/).selectOption('south');
+  await page.getByLabel(/^Face réglée/).selectOption('south');
   await page.getByLabel(/^Matériau /).selectOption('brick');
   await page.getByLabel('Motif (m)').fill('0.6');
   await page.getByRole('button', { name: 'Appliquer les paramètres' }).click();

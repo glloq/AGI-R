@@ -4,6 +4,7 @@ import {
 import type { GrainTextures } from '../material-grain';
 import { compileMesh, type CompiledMesh } from '../../geometry/compile';
 import type { EditableMesh } from '../../geometry/mesh';
+import { applyReflectivity } from '../surfaces/reflectivity';
 import { flattenAsset, meshOf, type AssetMaterial, type AssetResolver, type MeshAsset } from '../../content/mesh-asset';
 
 /**
@@ -15,10 +16,12 @@ export function materialFor(material: AssetMaterial, map?: Texture, grains?: Gra
   // Colours are in the vertices (faces, corners); the material only shades them. A panel's picture
   // (lot MR-6) carries its own colours: its vertices are white in the game file (`mergedAssetObject`).
   const made = new MeshStandardMaterial({
-    color: 0xffffff, vertexColors: !map, roughness: material.roughness, metalness: material.metalness, ...(map ? { map } : {}),
+    color: 0xffffff, vertexColors: !map, roughness: material.roughness, ...(map ? { map } : {}),
     ...(material.emissive === undefined ? {} : { emissive: material.emissive, emissiveIntensity: 1 }),
     side: material.doubleSided ? DoubleSide : FrontSide, name: material.label,
   });
+  // « Reflectivity » (greg, q. 890), saved as `metalness`: the zone keeps its colour, its highlight grows.
+  applyReflectivity(made, material.metalness);
   if (material.grain && material.grain.level !== 'off' && !material.picture && material.emissive === undefined) {
     made.userData.agirMaterialGrain = material.grain;
     grains?.apply(made, material.grain);

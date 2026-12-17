@@ -903,6 +903,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       else if (target.at === 'rule') { showView('wiring'); openRule(target); }
       else if (target.at === 'animation') lab.animate(target.clip);
       else if (target.at === 'terminal') lab.terminal?.(target.entity);
+      else if (target.at === 'object') { editor.select(target.entity); (lab.host.querySelector<HTMLElement>('[data-atelier-build]') ?? document.querySelector<HTMLElement>('[data-atelier-build]'))?.click(); }
       else lab.objectives?.();
     },
   }, signal);

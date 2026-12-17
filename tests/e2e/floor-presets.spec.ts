@@ -40,7 +40,7 @@ test('plan : choisir le sol siliconé en image, le régler dans son modal, la da
   await expect(finish).toBeVisible();
   await expect(finish).toContainText('Sol siliconé');
   await expect(finish.getByRole('group', { name: 'Couleur' })).toBeVisible();
-  await expect(finish.getByLabel('Réflexion')).toBeVisible();
+  await expect(finish.getByLabel('Reflectivity')).toBeVisible();
   await finish.locator('[data-finish-rotation="90"]').click();
   await finish.locator('[data-finish-scale]').fill('1.5');
   await finish.locator('[data-finish-scale]').press('Tab');

@@ -8,7 +8,7 @@ import { filterLogic, objectLogic, type LevelLogic, type LogicLine, type LogicSy
 import { button, el, glyph } from './reaction-dom';
 
 const origin: Record<LogicSystem, string> = {
-  reaction: 'Réaction', rule: 'Lien continu', animation: 'Animation',
+  builtin: 'Intégré', reaction: 'Réaction', rule: 'Lien continu', animation: 'Animation',
   terminal: 'ZIA', memory: 'Mémoire', message: 'Message', objective: 'Objectif',
 };
 

@@ -21,9 +21,10 @@ export interface LogicIndexHost {
 }
 
 export const systemIcons: Readonly<Record<LogicSystem, IconName>> = {
-  reaction: 'bolt', rule: 'chain', animation: 'film', terminal: 'terminal', memory: 'memory', message: 'message', objective: 'flag',
+  builtin: 'sliders', reaction: 'bolt', rule: 'chain', animation: 'film', terminal: 'terminal', memory: 'memory', message: 'message', objective: 'flag',
 };
 const systemHelp: Readonly<Record<LogicSystem, string>> = {
+  builtin: 'Ce que les objets posés font seuls (pièges, plateformes, tremplins, convoyeurs, capsule). Réglé dans leur fiche de « Construire ».',
   reaction: 'Quand un événement : faire des actions. Écrites dans « Réactions ».',
   rule: 'Tant qu’un état dure : un autre état. Le circuit des fils, dans « Câblage avancé ».',
   animation: 'Écrites dans « Animer » : ce qu’elles bougent, et ce qui les lance.',
@@ -35,6 +36,7 @@ const systemHelp: Readonly<Record<LogicSystem, string>> = {
 const openWords: Readonly<Record<LogicOpen['at'], string>> = {
   reaction: 'Ouvrir la fiche dans « Réactions »', memory: 'Ouvrir la fiche de la mémoire', rule: 'Ouvrir la règle dans « Câblage avancé »',
   animation: 'Ouvrir l’animation dans « Animer »', terminal: 'Ouvrir le terminal dans « ZIA »', objectives: 'Ouvrir les objectifs du niveau',
+  object: 'Régler l’objet dans « Construire »',
 };
 
 /**

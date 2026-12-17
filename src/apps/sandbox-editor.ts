@@ -190,7 +190,15 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   const fields = mountEntityFields(form, () => textures, () => (draft?.entities ?? [])
     .filter(entity => entity.mechanism?.type === 'light').map(entity => ({ id: entity.id, label: entity.label })));
   /** Shows the material of one face of the selection and outlines it in the view. */
+  /** The face last clicked in the view, whatever the object (walls of the plan too, greg q. 891). */
+  let aimed: { id: string; face: Face } | undefined;
+  const aimedListeners = new Set<() => void>();
   function chooseFace(face: Face | undefined) {
+    const next = face && selected ? { id: selected, face } : undefined;
+    if (next?.id !== aimed?.id || next?.face !== aimed?.face) {
+      aimed = next;
+      for (const listener of aimedListeners) listener();
+    }
     const current = entity();
     const shown = current && face && inspectorProfile(current).material ? face : '';
     fields.selectFace(shown);
@@ -2071,6 +2079,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     /** Shows a room light without recording it (live slider preview). */
     previewLighting(lighting: Room['lighting']) { host.session().edit.lighting(lighting); },
     get selection() { return entity(); },
+    /** The face of the selection clicked in the view (undefined: chosen another way). */
+    get aimedFace() { return aimed && aimed.id === selected ? aimed.face : undefined; },
+    onAimedFace(listener: () => void) {
+      aimedListeners.add(listener);
+      return () => aimedListeners.delete(listener);
+    },
     /** Mode « Animer »: displayed poses and pose recording (undefined: the editor edits the room alone). */
     setPose(hooks: PoseHooks | undefined) {
       pose = hooks;
