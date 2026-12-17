@@ -41,6 +41,8 @@ export interface LogicLine {
   /** Memories and messages it writes or reads (to follow the chain between ateliers). */
   readonly memories: ReadonlySet<string>;
   readonly messages: ReadonlySet<string>;
+  /** Of `memories` and `messages`, those it writes or sends (the graph draws the arrow its way). */
+  readonly writes?: ReadonlySet<string> | undefined;
   readonly open: LogicOpen;
   /** The puzzle a reaction or a rule belongs to. */
   readonly group?: string | undefined;
@@ -144,6 +146,7 @@ export function levelLogic(room: LogicRoom): LevelLogic {
     return {
       system: 'reaction', key: reaction.id, label: reaction.label, detail: reactionSummary(room as Parameters<typeof reactionSummary>[0], reaction),
       objects: refs.objects, memories: new Set([...refs.memoriesWritten, ...refs.memoriesRead]), messages: new Set([...refs.sent, ...refs.heard]),
+      writes: new Set([...refs.memoriesWritten, ...refs.sent]),
       open: { at: 'reaction', id: reaction.id }, group: reaction.group, off: reaction.enabled === false,
     };
   });

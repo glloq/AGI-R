@@ -81,7 +81,7 @@ const markup = `
   <div class="auto-head">
     <button type="button" data-auto-back aria-label="Retour à la vue précédente" title="Retour à la vue précédente" disabled>←</button>
     <span class="auto-views" role="tablist" aria-label="Vue de l’atelier">
-      <button type="button" role="tab" data-auto-view="mixed" aria-selected="false" title="Synthèse de toute la logique du niveau">Mixte</button>
+      <button type="button" role="tab" data-auto-view="mixed" aria-selected="false" title="Graphe de toute la logique du niveau : objets, réactions, fils, mémoires, messages">Graphe</button>
       <button type="button" role="tab" data-auto-view="reactions" aria-selected="false" title="Réactions : « Quand… seulement si… faire… », écrites comme une liste d’actions, et les mémoires de la salle">Réactions</button>
       <button type="button" role="tab" data-auto-view="wiring" aria-selected="false" title="Câblage avancé : le circuit des signaux en graphe (fils, blocs logiques, règles en phrase)">Câblage avancé</button>
     </span>
@@ -1013,7 +1013,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       render();
       view.invalidate();
       redrawPlan();
-      if (overview) return report('Mixte : choisissez une ligne pour ouvrir son atelier. Ctrl+F pour chercher dans le niveau.');
+      if (overview) return report('Graphe : choisissez un nœud pour ouvrir son atelier. Ctrl+F pour chercher dans le niveau.');
       report(next === 'reactions' ? 'Réactions : choisissez-en une à gauche, ou « + Réaction ». Chaque changement de la fiche est enregistré (Ctrl+Z pour revenir).'
         : 'Câblage avancé : le circuit des signaux, fil par fil. Les réactions s’écrivent dans l’onglet « Réactions ».');
     };
@@ -1096,7 +1096,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     logicIndex.fill();
     abilities.fill();
     if (currentView() === 'mixed') {
-      mixed ??= mountMixed(mixedRoot, logicIndex.visit, commit, createReaction);
+      mixed ??= mountMixed(mixedRoot, logicIndex.visit, commit, createReaction, id => editor.select(id));
       mixed.fill(current, index(current), chosen);
     }
     if (editing) {

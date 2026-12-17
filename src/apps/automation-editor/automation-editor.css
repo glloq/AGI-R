@@ -630,7 +630,18 @@
 .mixed-context { padding: 5px 7px; margin-bottom: 6px; border-radius: 5px; background: #20383d; }
 .mixed-context strong { flex: 1 1 100px; font-size: .81rem; color: #a7e6d9; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .mixed-context select { min-width: 0; max-width: 100%; }
-.mixed-lines { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(224px, 100%), 1fr)); gap: 6px; }
+.mixed-lines { position: relative; overflow: auto; min-height: 200px; padding: 4px 4px 12px; }
+.logic-graph { position: relative; }
+.logic-graph-wires { position: absolute; inset: 0 auto auto 0; pointer-events: none; overflow: visible; }
+.logic-graph-wires path { fill: none; stroke-width: 2; stroke: #f0b45a; stroke-dasharray: 6 4; }
+.logic-graph-wires path[data-kind="wire"] { stroke: #76ddc4; stroke-dasharray: none; }
+.logic-graph-wires path[data-kind="builtin"] { stroke: #8894a0; stroke-dasharray: 2 4; }
+.logic-graph-wires path[data-dim], .logic-node[data-dim] { opacity: .25; }
+.logic-graph .logic-node { position: absolute; }
+.logic-node[data-chosen] { outline: 2px solid #f0d6a5; }
+.mixed-lines [data-graph-object] { --accent: #5fb7a6; }
+.logic-node-builtin { font-style: italic; color: #c3ccd3; border-top: 1px dashed #4a5863; padding-top: 3px; }
+.logic-node-builtin::before { content: "⚙ "; font-style: normal; }
 .mixed-lines p, .mixed-lines button:only-child { grid-column: 1 / -1; }
 .mixed-lines button { --accent: #95d5fa; display: flex; flex-direction: column; align-items: stretch; text-align: left; gap: 4px; padding: 7px 9px; white-space: normal; overflow-wrap: anywhere; background: #192934; border: 1px solid #334957; border-left: 3px solid var(--accent); }
 .mixed-lines button:hover, .mixed-lines button:focus-visible { background: #213845; border-color: var(--accent); }
