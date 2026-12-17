@@ -31,7 +31,7 @@ test('jeu : états au départ, infobulle, refus expliqué, terminal qui installe
   await expect(bar.locator('[data-capability="camera"] .capability-lock')).toBeVisible();
   await expect(bar.locator('[data-capability="lamp"] .capability-lock')).toBeHidden();
   await expect(page.locator('#agir-capability-sprite')).toHaveCount(1);
-  await expect(page.locator('#agir-capability-sprite symbol')).toHaveCount(13);
+  await expect(page.locator('#agir-capability-sprite symbol')).toHaveCount(14);
   const box = await bar.locator('[data-capability="lamp"] .capability-glyph').boundingBox();
   expect(box!.width).toBeGreaterThanOrEqual(28);
   expect(box!.width).toBeLessThanOrEqual(32);

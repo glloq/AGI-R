@@ -12,7 +12,7 @@ import { robotModeIds, robotModeLabels, type RobotModeId } from './robot-modes';
  * that does not work). The robot modes (ADR 0092) have their own glyphs, in the same sprite.
  */
 export const capabilityGlyphs = [
-  'gripper', 'laser', 'camera', 'projector', 'zoom', 'lamp', 'floppy', 'jump', 'notebook', 'lock',
+  'gripper', 'laser', 'camera', 'projector', 'zoom', 'lamp', 'floppy', 'jump', 'boost', 'notebook', 'lock',
   'mode-compact', 'mode-tall', 'mode-humanoid',
 ] as const;
 export type CapabilityGlyph = typeof capabilityGlyphs[number];
@@ -33,11 +33,12 @@ const entries: Readonly<Record<CapabilityId, Omit<CapabilityDescriptor, 'id' | '
   lamp: { glyph: 'lamp', keys: 'F ou clic droit · maintenu : boost' },
   photoMemory: { glyph: 'floppy', keys: 'Vue robot : mémoriser' },
   jump: { glyph: 'jump', keys: 'Espace' },
+  boost: { glyph: 'boost', keys: 'Maj maintenue (en avançant)' },
   notebook: { glyph: 'notebook', keys: 'M' },
 };
 
 /** Order of the bar, left to right: the hands first, then sight, light, memory and movement. */
-const order: readonly CapabilityId[] = ['gripper', 'camera', 'projector', 'zoom', 'lamp', 'photoMemory', 'jump', 'notebook'];
+const order: readonly CapabilityId[] = ['gripper', 'camera', 'projector', 'zoom', 'lamp', 'photoMemory', 'jump', 'boost', 'notebook'];
 
 export const capabilityCatalog: readonly CapabilityDescriptor[] = Object.freeze(
   order.map(id => Object.freeze({ id, label: capabilityLabels[id], ...entries[id] })),

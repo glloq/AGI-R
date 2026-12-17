@@ -381,6 +381,7 @@ export function startSession(
   /** Expressions already shown for the current loss of balance and the current skid (one each time). */
   let teetered = false;
   let skidded = false;
+  let lostControl = false;
   /** Edit mode: a pose of R-01 shown by the Studio (a gesture being made), over the mood. */
   let editPose: MoodPose | undefined;
   const react = (reaction: Reaction | undefined, towards?: number) => {
@@ -861,6 +862,13 @@ export function startSession(
   // The robot's own controls at the upper left: its mode (ADR 0092), then its capabilities.
   const robotControls = Object.assign(document.createElement('div'), { className: 'robot-hud' });
   host.append(robotControls);
+  // The LED behind the head, as the robot view shows it (lot ROBOT): a red light that blinks at the
+  // top of the view while the lamp overheated (CSS animation: no extra frame of the 3D view).
+  const overheatLed = Object.assign(document.createElement('div'), { className: 'overheat-led-hud', hidden: true, title: 'Surchauffe de la lampe' });
+  overheatLed.dataset.overheatLed = '';
+  overheatLed.setAttribute('role', 'status');
+  overheatLed.setAttribute('aria-label', 'Voyant de surchauffe de la lampe');
+  host.append(overheatLed);
   const modeHud = mountRobotModeHud(robotControls, mode => queue.push({ type: 'mode', mode }));
   /** Writes the mode selector when the mode changed (after a tick, never per frame). */
   function presentMode() {
@@ -899,7 +907,12 @@ export function startSession(
     } else if (hold.wasOn) queue.push({ type: 'lamp' });
     wake();
   }
-  const capabilityHud = mountCapabilityHud(robotControls, { lamp: () => queue.push({ type: 'lamp' }), lampPower: nextLampPower });
+  /** The boost button held by touch (lot ROBOT, answer 853): as Maj. */
+  let touchBoost = false;
+  const capabilityHud = mountCapabilityHud(robotControls, {
+    lamp: () => queue.push({ type: 'lamp' }), lampPower: nextLampPower,
+    boost: held => { touchBoost = held; wake(); },
+  });
   const capabilities = world.capabilities;
   const stopCapabilities = capabilities.events.subscribe(change => {
     capabilityHud.set(change);
@@ -914,6 +927,7 @@ export function startSession(
     capabilities.setActive('camera', firstPerson);
     capabilities.setActive('zoom', binoculars || (firstPerson && viewZoom < DEFAULT_VIEW_ZOOM));
     capabilities.setActive('jump', charging !== undefined);
+    capabilities.setActive('boost', pressed.has('shift') || touchBoost);
     capabilities.setActive('notebook', notes.open);
     capabilities.setActive('photoMemory', projector.on && photo.selected === 'memory');
     if (flush) capabilities.flush();
@@ -1215,7 +1229,9 @@ export function startSession(
     if (aim.some((value, axis) => value !== world.body.aim[axis])) actions.push({ type: 'aim', yaw: aim[0], pitch: aim[1], roll: aim[2] });
     const immediate = applied.splice(0);
     // A cinematic that locks the controls: the keys drive nothing (the world refuses them too).
-    const drive = options.autopilot?.(tickIndex) ?? (cinematicLock() === 'none' && !terminalUi?.busy ? [-z, x] as const : [0, 0] as const);
+    // Maj held (or the boost button held by touch): the motor's boost (lot ROBOT), recorded with the drive.
+    const boost = held('shift') || touchBoost;
+    const drive = options.autopilot?.(tickIndex) ?? (cinematicLock() === 'none' && !terminalUi?.busy ? (boost ? [-z, x, 1] as const : [-z, x] as const) : [0, 0] as const);
     simulateTick(world, { drive, actions }, (action, result) => {
       for (const listener of actionListeners) listener(action, result);
       focusPanel.result(action, result);
@@ -1392,6 +1408,9 @@ export function startSession(
     const skidding = world.motion.sliding && !world.airborne && Math.abs(world.motion.lateral) > 0.35;
     if (skidding && !skidded) react('surprise');
     skidded = skidding;
+    // Out of control after a boost too hard (lot ROBOT): a spin or a stumble frightens it, once.
+    if (world.motion.lost && !lostControl) react('fear');
+    lostControl = world.motion.lost;
     // The drive's own reactions on top (lean, sway, teeter, shake), not under « animations réduites ».
     const driven = mood.settings.reduced || world.body.empty ? (feel.reset(), undefined)
       : feel.update(world.motion, { now, airborne: world.airborne, heading: world.heading, lean: ROBOT_MODES[world.body.mode].drive.lean });
@@ -1647,6 +1666,8 @@ export function startSession(
         capabilityNotice = lampOverheated ? OVERHEAT_NOTICE : capabilityNotice === OVERHEAT_NOTICE ? ' · Lampe refroidie' : capabilityNotice;
       }
       expose('lampHeat', world.body.overheated ? 'overheated' : (world.body.lampHeat / LAMP_HEAT.limit).toFixed(1));
+      const ledShown = Boolean(world.body.overheated) && firstPerson;
+      if (overheatLed.hidden === ledShown) overheatLed.hidden = !ledShown;
       exposeNumbers('headHeight', () => world.body.head.toFixed(2), world.body.head);
       corner.battery(world.room.battery ? world.body.level : undefined, Boolean(world.charging), draw ? canvas : undefined);
       if (world.room.battery) exposeNumbers('battery', () => world.body.level.toFixed(3), world.body.level);
@@ -1702,7 +1723,7 @@ export function startSession(
         modes: world.robotModes, neck: mode.neck.min !== mode.neck.max, turn: mode.aim.yaw > 0, lean: mode.aim.roll > 0,
         can: (id: CapabilityId) => presence(id) === 'ready', photo: Boolean(pictures.last || pictures.memory), zia: usesZia,
       };
-      const hintKey = firstPerson ? [hintSource.modes.join('/'), hintSource.neck, hintSource.turn, hintSource.lean, hintSource.photo, ...(['camera', 'zoom', 'projector', 'lamp', 'gripper', 'notebook'] as const).map(hintSource.can)].map(Number).join('') : '';
+      const hintKey = firstPerson ? [hintSource.modes.join('/'), hintSource.neck, hintSource.turn, hintSource.lean, hintSource.photo, ...(['camera', 'zoom', 'projector', 'lamp', 'gripper', 'notebook', 'boost'] as const).map(hintSource.can)].map(Number).join('') : '';
       if (firstPerson && !keyHintsHud && !keyHintsLoading) {
         keyHintsLoading = true;
         void import('./key-hints-hud').then(module => {
@@ -1814,6 +1835,8 @@ export function startSession(
         key === 'z' || key === 'w' || key === 'arrowup' ? step : key === 's' || key === 'arrowdown' ? -step : 0);
       return;
     }
+    // Maj: the boost while held (lot ROBOT); it drives nothing by itself.
+    if (key === 'shift' && !editorCamera()) pressed.add(key);
     if (movement.has(key)) {
       event.preventDefault();
       // Driving away from the canvas leaves the focus panel; during the walk to a terminal, takes the robot back.

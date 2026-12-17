@@ -6,7 +6,7 @@ import { collisionBodies, routeBodies } from '../content/collision-bodies';
 import { ambience } from '../content/engine-settings';
 import { Consoles } from './consoles';
 import { fixedProjectorFrame, PhotoProjectors, shareProjections } from './photo-projectors';
-import { slopeFactor, TrackedDrive } from './tracked-drive';
+import { BOOST_PULL, slopeFactor, TrackedDrive } from './tracked-drive';
 import type { PushBlocks } from './push-blocks';
 import { PUSH_SPEED } from './push-limits';
 import type { BoxContact } from './boxes2d';
@@ -152,6 +152,8 @@ export type ConsoleOp = 'power-on' | 'power-off' | 'eject' | 'insert';
 /** Actions that cost no battery: the head, the lamp switch, the camera and the projector. */
 /** Battery level at which R-01 is folded into the compact tank (greg, 2026-12-11). */
 export const LOW_BATTERY_FOLD = 0.05;
+/** The boost (lot ROBOT) costs this many times the battery per metre. */
+export const BOOST_BATTERY = 2;
 const FREE_ACTIONS: ReadonlySet<WorldAction['type']> = new Set(['head', 'lamp', 'lamp-power', 'read-photo', 'aim', 'photo', 'memorize', 'photo-undo', 'projector', 'terminal', 'zia-answer', 'zia-type']);
 
 
@@ -189,8 +191,12 @@ export interface RobotMotion {
   lateral: number;
   /** Turn rate (rad/s, left positive). */
   turn: number;
-  /** The real velocity lags behind the tracks (slippery floor, steep slope, in the air). */
+  /** The real velocity lags behind the tracks (slippery floor, steep slope, in the air, a drift). */
   sliding: boolean;
+  /** Out of control after a spin or a stumble (lot ROBOT). */
+  lost: boolean;
+  /** The boost is on (Maj, lot ROBOT). */
+  boost: boolean;
   /** 0 steady … 1 about to tip off the edge it teeters on. */
   teeter: number;
   /** Tipping off its support. */
@@ -466,7 +472,9 @@ export class World {
   private pushedNow: { block: Entity; vx: number; vz: number } | undefined;
   /** Where R-01 meets the block it pushes (ADR 0151), worked out in place at each tick of a push. */
   private readonly meet: BoxContact = { nx: 0, nz: 0, depth: 0, px: 0, pz: 0, t0: 0, t1: 0 };
-  readonly motion: RobotMotion = { wheel: 0, forward: 0, lateral: 0, turn: 0, sliding: false, teeter: 0, tipping: false, lean: [0, 0], spin: 0, grip: 1, friction: 1, rough: NEUTRAL_SURFACE.rough, damping: NEUTRAL_SURFACE.damping };
+  /** Losses of control since the room was entered (lot ROBOT): presentation and tests. */
+  controlLosses = 0;
+  readonly motion: RobotMotion = { wheel: 0, forward: 0, lateral: 0, turn: 0, sliding: false, lost: false, boost: false, teeter: 0, tipping: false, lean: [0, 0], spin: 0, grip: 1, friction: 1, rough: NEUTRAL_SURFACE.rough, damping: NEUTRAL_SURFACE.damping };
   /** Diagnostics (Lab, Resource Monitor): ground queries of the robot since the world was made. */
   groundQueries = 0;
   /** Track samples kept while nothing changed (the view asks for them at every frame). */
@@ -2819,7 +2827,15 @@ export class World {
     this.traction.stop();
   }
 
-  drive(throttle: number, steering: number, seconds: number) {
+  /** Maj held and allowed this tick (lot ROBOT): the motor's boost. Presentation and battery only. */
+  driveBoost = false;
+
+  /**
+   * The player's drive for one tick: throttle, steering and, held, the boost (Maj, lot ROBOT,
+   * greg 2026-12-16): the top speed rises by the mode's `boost`, the tracks pull twice as hard,
+   * and above the normal top speed the robot drifts in bends and may lose control.
+   */
+  drive(throttle: number, steering: number, seconds: number, boost = false) {
     // The heat of the boost (HJ-1): an overheated lamp switches itself off.
     const heat = this.body.heatStep(seconds);
     if (heat === 'overheat' || heat === 'cooled') {
@@ -2847,12 +2863,18 @@ export class World {
     const [x, , z] = this.player;
     const empty = this.body.empty;
     if (empty) this.traction.stop();
+    // The boost needs the tracks driving forward, a battery not folded down, and the capability.
+    const boosting = boost && !empty && throttle > 0 && !this.lowBatteryFold && this.can('boost');
+    if (boosting !== this.driveBoost) {
+      this.driveBoost = boosting;
+      this.changes++;
+    }
     this.driveStep(empty ? 0 : throttle, empty ? 0 : steering, seconds);
     const battery = this.room.battery;
     if (battery && !empty) {
       const percent = Math.ceil(this.body.level * 100);
       const turned = Math.abs(Math.atan2(Math.sin(this.heading - heading), Math.cos(this.heading - heading)));
-      this.body.spend(Math.hypot(this.player[0] - x, this.player[2] - z) * battery.perMetre + turned * battery.perRadian +
+      this.body.spend(Math.hypot(this.player[0] - x, this.player[2] - z) * battery.perMetre * (this.driveBoost ? BOOST_BATTERY : 1) + turned * battery.perRadian +
         (this.body.lamp ? battery.lampPerSecond * lampPower(this.body.lampPower).use * seconds : 0) + battery.idlePerSecond * seconds);
       if (this.lowBatteryFold && this.body.mode !== 'compact') {
         this.body.mode = 'compact';
@@ -3034,7 +3056,11 @@ export class World {
       if (!neutral && surface.drag !== 0) factor = 1 - surface.drag;
       if (this.sloped && throttle !== 0) factor *= slopeFactor((this.normal[0] * Math.sin(this.heading) + this.normal[2] * Math.cos(this.heading)) * Math.sign(throttle), profile);
     }
-    const { speed, turn } = this.traction.advance(throttle, steering, seconds, factor);
+    if (this.driveBoost) factor *= profile.boost;
+    const { speed, turn } = this.traction.advance(throttle, steering, seconds, factor, this.driveBoost ? BOOST_PULL : 1);
+    // Above the normal top speed the ground no longer holds as on concrete (lot ROBOT): the robot drifts.
+    const fast = Math.abs(speed) > robotDimensions.speed + 1e-6 || (this.traction.sliding && Math.hypot(this.traction.velocityX, this.traction.velocityZ) > robotDimensions.speed + 1e-6);
+    this.traction.hold = fast ? profile.drift : 1;
     const middle = this.heading + turn / 2;
     // Normalising through atan2 is not idempotent to the last bit: only do it when turning.
     if (turn !== 0) {
@@ -3050,7 +3076,7 @@ export class World {
     const z = this.player[2];
     // On level concrete, tracks and ground agree: the robot goes where its tracks point, as before
     // ADR 0132. Elsewhere (a slippery floor, a slope it cannot hold, the air) the ground decides.
-    if ((neutral && !airborne && !this.traction.sliding) ||
+    if ((neutral && !airborne && !this.traction.sliding && !fast) ||
         !this.traction.slide(fx, fz, -Math.sin(middle - turn), -Math.cos(middle - turn), seconds, surface, profile, neutral, airborne, this.sloped ? this.normal[0] : 0, this.sloped ? this.normal[1] : 1, this.sloped ? this.normal[2] : 0)) {
       this.step(fx * sign, fz * sign, seconds, false, Math.abs(speed));
     } else {
@@ -3069,7 +3095,14 @@ export class World {
     motion.lateral = dx * -fz + dz * fx;
     motion.turn = turn / seconds;
     if (Math.abs(speed - motion.forward) > 1e-6 && this.fall === 0) motion.spin += (speed - motion.forward) * seconds;
+    // Too fast and skidding too far sideways: the tank spins out, the humanoid stumbles (lot ROBOT).
+    if (fast && !airborne && this.traction.sliding && this.traction.loseControl(motion.lateral, profile, neutral ? 1 : surface.grip * profile.grip)) {
+      this.controlLosses++;
+      this.changes++;
+    }
     motion.sliding = this.traction.sliding;
+    motion.lost = this.traction.lost > 0;
+    motion.boost = this.driveBoost;
     motion.teeter = this.teeter;
     motion.tipping = this.tip !== undefined;
     motion.grip = neutral ? 1 : surface.grip * profile.grip;
