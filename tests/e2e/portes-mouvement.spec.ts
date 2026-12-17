@@ -76,8 +76,8 @@ test('outil Portes et trappes : une porte vitrée à deux vantaux posée d’un 
   await selectEntity(page, '');
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
-  // The first tool of the list (greg's order): doors and hatches.
-  await expect(left.locator('[data-tools-home] button').first()).toHaveAccessibleName(/Portes et trappes/);
+  // greg's order (note 19): the rooms first, then doors and hatches.
+  await expect(left.locator('[data-tools-home] button').nth(1)).toHaveAccessibleName(/Portes et trappes/);
   await left.getByRole('button', { name: 'Portes et trappes', exact: true }).click();
   const side = left.locator('[data-door-side]');
   await expect(side).toBeVisible();

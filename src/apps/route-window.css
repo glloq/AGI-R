@@ -161,3 +161,14 @@
 /* CONDUITS-1: the draw button is the step to take, shown first. */
 .duct-new h4 + .duct-draw-main, .duct-draw-main { width: 100%; padding: 6px 10px; font-weight: 600; background: #1f4a3a; border-color: #3c8f6c; }
 .duct-draw-main[aria-pressed="true"] { background: #6b4a12; border-color: #d8a23a; }
+/* « Pièces » (lot PIECES-1): the room tool's side. */
+.room-side { display: grid; gap: 8px; min-width: 0; max-width: 100%; }
+.room-side p, .room-side small { overflow-wrap: anywhere; }
+.room-side h4 { margin: 4px 0; }
+.room-side .room-chosen { display: grid; gap: 6px; }
+.room-side .room-chosen label, .room-side .room-storey { display: grid; grid-template-columns: 5.5em minmax(0, 1fr); align-items: center; gap: 6px; }
+.room-side .room-chosen input, .room-side select { min-width: 0; max-width: 100%; }
+.room-side .room-size { margin: 0; opacity: .8; font-size: .9em; }
+.room-side .room-free { display: flex; flex-wrap: wrap; gap: 4px; }
+.room-side .room-free button { flex: 1 1 auto; height: 28px; margin: 0; padding: 0 6px; font-size: 12px; white-space: nowrap; }
+.room-side .room-free button[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
