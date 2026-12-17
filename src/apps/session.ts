@@ -1,4 +1,6 @@
 import { actionSoundEvent, resolvedActionSound } from '../audio/action-sounds';
+import { DoorMotion, doorSeconds } from '../rendering/door-motion';
+import { trackSpeeds } from '../audio/track-motors';
 import { soundBarriers, soundPath } from '../audio/occlusion';
 import { PerspectiveCamera, Vector2, Vector3, type WebGLRenderer } from 'three';
 import { levelNeeds } from '../content/level-needs';
@@ -351,14 +353,25 @@ export function startSession(
   // The level's generated sounds (ZzFX, A3) made once at its start, not at their first play.
   if (!options.editable && !options.autopilot) void sounds.prepare();
   const audioBarriers = soundBarriers(world.room.entities);
-  const openForAudio = (door: Entity) => world.active(door.id);
+  // SONS-1 (note 61): a door lets the sound through as far as its leaf is drawn open, eased like
+  // the view's (the next room rises with the opening, and falls to its least once it is shut).
+  const doorHearing = new Map<string, DoorMotion>();
+  const openForAudio = (door: Entity) => {
+    const open = world.active(door.id);
+    const seconds = doorSeconds(door);
+    if (seconds <= 0) return open;
+    let motion = doorHearing.get(door.id);
+    if (!motion) doorHearing.set(door.id, motion = new DoorMotion(open, world.seconds));
+    return motion.update(open, world.seconds, seconds).progress;
+  };
   // The continuous sounds of the objects (SO-U6), followed a few times a second.
   // A machine's « run » phase (A5) is one too, heard while the machine runs.
-  const loopSources = world.room.entities.filter(entity => entity.soundLoop || (entity.mechanism && entity.soundEvents?.run));
+  // SONS-1 (note 64): a conveyor without a sound of its own hums and rubs softly while it runs.
+  const loopSources = world.room.entities.filter(entity => entity.soundLoop || (entity.mechanism && entity.soundEvents?.run) || entity.mechanism?.type === 'conveyor');
   // One level per source, kept from one update to the next (A1: no allocation per update).
   // Their paths, worked out again only when R-01 moves or a door changes (A7).
   const hearingLoops = new LoopHearing(loopSources, audioBarriers, openForAudio);
-  const loopLevels = loopSources.map(entity => ({ id: entity.id, kind: entity.soundLoop?.kind ?? 'machine', gain: 0, muffled: false, priority: loopPriority(entity), sound: entity.soundEvents?.run, rate: 1 }));
+  const loopLevels = loopSources.map(entity => ({ id: entity.id, kind: entity.soundLoop?.kind ?? (entity.mechanism?.type === 'conveyor' && !entity.soundEvents?.run ? 'tapis' as const : 'machine' as const), gain: 0, muffled: false, priority: loopPriority(entity), sound: entity.soundEvents?.run, rate: 1 }));
   // Conveyors with phases (A5): their start and stop follow their speed, not a signal.
   const belts = world.room.entities.filter(entity => entity.mechanism?.type === 'conveyor' && entity.soundEvents);
   const beltRunning = new Map(belts.map(entity => [entity.id, false]));
@@ -1030,6 +1043,7 @@ export function startSession(
   function run() {
     if (document.hidden || unavailable || lent) {
       sounds.roll(undefined, 0);
+      sounds.motors(0, 0);
       return;
     }
     clearTimeout(sleeper);
@@ -1471,6 +1485,11 @@ export function startSession(
       rollFrom[0] = world.player[0]; rollFrom[1] = world.player[1]; rollFrom[2] = world.player[2];
     } else if (pace < 0.05) climb = 0;
     sounds.roll(rollKind, pace, climb, rollKind && familySound(world.room, rollKind, 'roll'));
+    // SONS-1 (note 59): the electric motors of the two tracks, heard before the rub on the floor.
+    const tracked = running && world.body.mode !== 'humanoid';
+    const [leftTrack, rightTrack] = tracked ? trackSpeeds(world.motion.wheel, world.motion.turn) : [0, 0];
+    sounds.motors(leftTrack, rightTrack, tracked && world.motion.boost);
+    expose('motors', `${sounds.motorGains[0].toFixed(2)},${sounds.motorGains[1].toFixed(2)}`);
     expose('rolling', sounds.rollingKind ?? 'none');
     expose('rollingSound', sounds.rollingSound ?? 'none');
     expose('rollClimb', climb.toFixed(2));
@@ -1525,9 +1544,11 @@ export function startSession(
         const belt = entity.mechanism?.type === 'conveyor' ? Math.abs(world.beltSpeed(entity.id)) : -1;
         // A machine's run phase sounds while it runs: a conveyor while its belt moves (its pitch
         // following the speed), another mechanism while it is on.
-        const running = !level.sound || (belt >= 0 ? belt > 0.05 : world.active(entity.id));
-        level.gain = running ? gain * (entity.soundLoop?.gain ?? 1) : 0;
-        level.rate = belt > 0 && entity.mechanism?.type === 'conveyor' ? 0.6 + 0.4 * Math.min(1, belt / Math.max(0.1, Math.abs(entity.mechanism.speed))) : 1;
+        // A conveyor sounds while its belt moves (SONS-1: its synthesised hum too, never when stopped).
+        const running = belt >= 0 ? belt > 0.05 : !level.sound || world.active(entity.id);
+        const pace = belt > 0 && entity.mechanism?.type === 'conveyor' ? Math.min(1, belt / Math.max(0.1, Math.abs(entity.mechanism.speed))) : 1;
+        level.gain = running ? gain * (entity.soundLoop?.gain ?? 1) * (level.sound ? 1 : 0.6 + 0.4 * pace) : 0;
+        level.rate = belt > 0 ? 0.6 + 0.4 * pace : 1;
         level.muffled = muffled;
       });
       if (hearing) for (const entity of belts) {

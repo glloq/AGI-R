@@ -1,11 +1,12 @@
 import { DIGIT_HZ, TUNE_DELAY } from '../runtime/announcements';
 import { digitHz, tuneNotes, TUNE_SCALES, type Tune } from '../content/tune';
 import { INSTRUMENTS, partialSeconds } from './instruments';
-import { LOOP_RECIPES } from './loops';
+import { LOOP_RECIPES, loopVariation } from './loops';
 import type { SoundLoopKind } from '../content/sound-loops';
 import { CUE_ASSETS, type Decay, type NoiseLayer, type SynthAsset, type ToneLayer } from './cue-assets';
 import { isVariant, type Cue, type SoundKey, type VariantId } from './cues';
 import { climbPitch, ROLL_RECIPES, rollLevel } from './rolling';
+import { motorLevel } from './track-motors';
 import type { RollSound } from '../content/surface-presets';
 import { onMasterVolume, playedVolume } from './volume';
 import { AUDIO_PROFILES, type AudioProfile, type SoundPriority } from '../content/audio-profiles';
@@ -19,6 +20,8 @@ import { PcmCache, type PcmScope } from './pcm-cache';
 export const MASTER_GAIN = 2;
 /** Loudness of a family's own rolling sound at full speed (A9). */
 const ROLL_SOUND_GAIN = 0.5;
+/** The rub of the tracks under the motors (SONS-1, note 59): the motors are heard first. */
+export const ROLL_UNDER_MOTORS = 0.6;
 /** The ZzFX generator (A3), loaded with the first level that has a ZzFX sound (A6: optional module). */
 type Zzfx = typeof import('./zzfx');
 let zzfx: Zzfx | undefined;
@@ -242,6 +245,10 @@ export class SoundPlayer {
   /** The last cue played came through a wall (diagnostics and tests). */
   lastMuffled = false;
   private rolling: RollingVoice | undefined;
+  /** The two track motors (SONS-1): a tone through a low-pass each, built on the first move. */
+  private motorVoices: { readonly tone: OscillatorNode; readonly filter: BiquadFilterNode; readonly out: GainNode }[] | undefined;
+  /** Loudness of the left and right motors (diagnostics and tests; SONS-1). */
+  readonly motorGains: [number, number] = [0, 0];
   /** The family's own rolling sound being looped (A9). */
   private rollLoop: LoopVoice | undefined;
   /** The bank sound rolling now, when a family has one (diagnostics and tests). */
@@ -746,7 +753,7 @@ export class SoundPlayer {
     if (!context || !this.master) return;
     const voice = this.rolling ??= this.rollingVoice(context);
     const now = context.currentTime;
-    voice.out.gain.setTargetAtTime(gain, now, 0.06);
+    voice.out.gain.setTargetAtTime(gain * ROLL_UNDER_MOTORS, now, 0.06);
     if (!kind || gain === 0) return;
     const recipe = ROLL_RECIPES[kind];
     if (voice.kind !== kind) {
@@ -762,6 +769,54 @@ export class SoundPlayer {
     voice.pulser.frequency.setTargetAtTime(Math.max(0.1, pulses), now, 0.05);
   }
 
+  /**
+   * The electric motors of the tracks (SONS-1, note 59): `left` and `right` the speeds of the two
+   * tracks (m/s, signed). Called each frame; the voices are built on the first move, then only
+   * their pitch, filter and loudness follow each track.
+   */
+  motors(left: number, right: number, boost = false) {
+    const levels = this.enabled() ? [motorLevel(left, boost), motorLevel(right, boost)] : [motorLevel(0), motorLevel(0)];
+    this.motorGains[0] = levels[0]!.gain;
+    this.motorGains[1] = levels[1]!.gain;
+    const loud = levels[0]!.gain > 0 || levels[1]!.gain > 0;
+    if (!loud && !this.motorVoices) return;
+    const context = loud ? this.ensure() : this.context;
+    if (!context || !this.master) return;
+    const voices = this.motorVoices ??= [0, 1].map(side => {
+      const tone = context.createOscillator();
+      tone.type = 'sawtooth';
+      // The two motors are not quite the same: a few cents apart, they beat a little.
+      if (tone.detune) tone.detune.value = side ? 7 : -7;
+      const filter = context.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.Q.value = 2.2;
+      const out = context.createGain();
+      out.gain.value = 0;
+      tone.connect(filter).connect(out).connect(this.master!);
+      tone.start();
+      return { tone, filter, out };
+    });
+    const now = context.currentTime;
+    voices.forEach((voice, side) => {
+      const level = levels[side]!;
+      voice.out.gain.setTargetAtTime(level.gain, now, 0.05);
+      if (level.gain === 0) return;
+      voice.tone.frequency.setTargetAtTime(level.pitch, now, 0.06);
+      voice.filter.frequency.setTargetAtTime(level.cutoff, now, 0.06);
+    });
+  }
+
+  private stopMotors() {
+    const voices = this.motorVoices;
+    if (!voices) return;
+    this.motorVoices = undefined;
+    this.motorGains[0] = this.motorGains[1] = 0;
+    for (const voice of voices) {
+      try { voice.tone.stop(); } catch { /* already stopped */ }
+      for (const node of [voice.tone, voice.filter, voice.out]) node.disconnect();
+    }
+  }
+
   /** Plays the family's own rolling sound at `level` (0 to 1); false while its samples are not made yet. */
   private rollSound(sound: VariantId, level: number, climb: number) {
     const context = this.ensure();
@@ -774,7 +829,7 @@ export class SoundPlayer {
     }
     const voice = this.rollLoop;
     const now = context.currentTime;
-    voice.out.gain.setTargetAtTime(ROLL_SOUND_GAIN * level * voice.level, now, 0.06);
+    voice.out.gain.setTargetAtTime(ROLL_SOUND_GAIN * ROLL_UNDER_MOTORS * level * voice.level, now, 0.06);
     voice.sample?.playbackRate.setTargetAtTime((0.8 + 0.4 * level) * climbPitch(climb), now, 0.05);
     return true;
   }
@@ -930,6 +985,8 @@ export class SoundPlayer {
     source.loop = true;
     // ZzFX opens every sound on a 9-sample ramp: the loop goes back past it, not through it.
     if (variant.zzfx && buffer.length > 20) { source.loopStart = 10 / buffer.sampleRate; source.loopEnd = buffer.duration; }
+    // SONS-1 (note 63): a bank sound looped a little higher or lower per voice.
+    if (source.detune) source.detune.value = loopVariation().detune;
     const out = context.createGain();
     out.gain.value = 0;
     source.connect(out).connect(this.out(context, muffled));
@@ -940,36 +997,47 @@ export class SoundPlayer {
 
   private loopVoice(context: AudioContext, kind: SoundLoopKind, muffled: boolean): LoopVoice {
     const recipe = LOOP_RECIPES[kind];
+    // SONS-1 (note 63): each voice its own pace, centre and drift, never twice the same loop.
+    const vary = loopVariation();
     const noise = context.createBufferSource();
     noise.buffer = this.noiseBuffer(context);
     noise.loop = true;
+    // Starting at a random place of the shared noise: two voices of one kind do not play in step.
+    const offset = Math.random() * (noise.buffer?.duration || 1);
     const filter = context.createBiquadFilter();
     filter.type = recipe.filter;
-    filter.frequency.value = recipe.cutoff;
+    const cutoff = recipe.cutoff * vary.cutoff;
+    filter.frequency.value = cutoff;
     filter.Q.value = recipe.q;
+    const drift = context.createOscillator();
+    drift.frequency.value = vary.drift;
+    const driftDepth = context.createGain();
+    driftDepth.gain.value = cutoff * vary.driftDepth;
+    drift.connect(driftDepth).connect(filter.frequency);
     // The swell: a slow oscillator moves the loudness between 1 − depth and 1.
     const swell = context.createGain();
     swell.gain.value = 1 - recipe.depth / 2;
     const swing = context.createOscillator();
-    swing.frequency.value = recipe.swell;
+    swing.frequency.value = recipe.swell * vary.swell;
     const depth = context.createGain();
     depth.gain.value = recipe.depth / 2;
     swing.connect(depth).connect(swell.gain);
     const out = context.createGain();
     out.gain.value = 0;
     noise.connect(filter).connect(swell).connect(out).connect(this.out(context, muffled));
-    const sources: AudioScheduledSourceNode[] = [noise, swing];
-    const nodes: AudioNode[] = [noise, filter, swell, swing, depth, out];
+    const sources: AudioScheduledSourceNode[] = [noise, swing, drift];
+    const nodes: AudioNode[] = [noise, filter, swell, swing, depth, drift, driftDepth, out];
     if (recipe.hum) {
       const hum = context.createOscillator();
       hum.frequency.value = recipe.hum;
+      if (hum.detune) hum.detune.value = vary.detune / 2;
       const level = context.createGain();
       level.gain.value = 0.5;
       hum.connect(level).connect(swell);
       sources.push(hum);
       nodes.push(hum, level);
     }
-    for (const source of sources) source.start();
+    for (const source of sources) if (source === noise) noise.start(0, offset); else source.start();
     return { kind, nodes, sources, out, muffled, level: recipe.gain };
   }
 
@@ -1002,6 +1070,7 @@ export class SoundPlayer {
   stop() {
     this.cancelTunes();
     this.stopRolling();
+    this.stopMotors();
     this.stopLoops();
     this.makeRoom(this.effects, 0);
     this.makeRoom(this.announcements, 0);

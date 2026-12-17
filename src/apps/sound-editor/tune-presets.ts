@@ -41,5 +41,5 @@ export const TUNE_PRESETS: readonly { readonly id: string; readonly label: strin
 
 /** Names of the continuous sounds (SO-U6). */
 export const SOUND_LOOP_LABELS: Record<SoundLoopKind, string> = {
-  ventilation: 'Ventilation', machine: 'Machine', eau: 'Eau qui coule', vent: 'Vent', bourdon: 'Bourdon grave',
+  ventilation: 'Ventilation', machine: 'Machine', eau: 'Eau qui coule', vent: 'Vent', bourdon: 'Bourdon grave', serveurs: 'Salle de serveurs', tapis: 'Tapis roulant',
 };
