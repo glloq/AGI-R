@@ -6,7 +6,7 @@ import { soundBankIssues } from '../src/content/sound-bank';
 import { roomSchema } from '../src/content/room-migrations';
 import { acousticLabRoom } from '../src/content/maps/acoustic-lab';
 import { soundsForPlay } from '../src/content/sound-export';
-import { clipsOverlap, compactPart, partsFrom, partsSeconds, repeatToFit, soundSeconds } from '../src/apps/sound-editor/timeline-composer';
+import { alignClipStart, clipsOverlap, compactPart, partsFrom, partsSeconds, repeatToFit, soundSeconds } from '../src/apps/sound-editor/timeline-composer';
 import { fakeAudioContext } from './fake-audio';
 
 let audio: ReturnType<typeof fakeAudioContext>;
@@ -154,4 +154,11 @@ it('Coupe sur une recette intégrée : reprend à la bonne fréquence et arrête
   expect(oscillator.stopAt! - oscillator.startedAt!).toBeCloseTo(0.75, 6);
   sounds.dispose();
   expect(audio.counts.alive).toBe(1); // Only the destination survives.
+});
+
+it('Compositeur : aimante au bord le plus proche sans rogner l’alignement à l’export', () => {
+  expect(alignClipStart(.181, .25, [.1841], .016, false)).toEqual({ at: .185, anchor: .1841 });
+  expect(alignClipStart(.244, .25, [.23], .02, false)).toEqual({ at: .25, anchor: .25 });
+  expect(alignClipStart(.18, .25, [.1841], .016, true)).toEqual({ at: .18, anchor: undefined });
+  expect(alignClipStart(4.02, .25, [4], .05, false).anchor).toBeUndefined();
 });

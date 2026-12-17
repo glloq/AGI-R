@@ -673,3 +673,5 @@
 .timeline-mix button { min-width: 24px; min-height: 23px; font-size: .72rem; }
 .timeline-mix button[aria-pressed="true"] { background: #d3a469; color: #10202a; border-color: #edbe84; }
 .timeline-lane[data-audition-muted] .timeline-strip .timeline-block { filter: saturate(.25) brightness(.66); }
+
+.timeline-snap-guide { position: absolute; z-index: 13; inset-block: 0; width: 2px; pointer-events: none; background: #f5ca85; }

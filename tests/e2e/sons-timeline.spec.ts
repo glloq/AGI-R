@@ -662,3 +662,35 @@ test('Sons : Muet et Solo affectent l’écoute mais pas le montage sauvegardé'
   await expect(mute).toHaveAttribute('aria-pressed', 'false');
   await expect(solo).toHaveAttribute('aria-pressed', 'false');
 });
+
+test('Sons : un bloc s’aligne sur le précédent et son départ reste éditable au millième', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  const studio = page.locator('[data-panel="left"] .sound-left');
+  await studio.getByRole('tab', { name: 'Création' }).click({ timeout: 25_000 });
+  await studio.locator('[data-new-composite]').click();
+  const dialog = page.getByRole('dialog', { name: 'Atelier ZzFX' });
+  await dialog.locator('[data-timeline-empty-choice="0"]').selectOption('thud');
+  const strip = dialog.locator('[data-timeline-lane="0"] .timeline-strip');
+  const left = dialog.getByRole('region', { name: 'Catalogue du compositeur' });
+  await left.locator('[data-compo-sound="thud"]').dragTo(strip, { targetPosition: { x: 180, y: 12 } });
+  const first = dialog.locator('[data-timeline-block="0:0"]');
+  const second = dialog.locator('[data-timeline-block="1:0"]');
+  const from = (await second.boundingBox())!;
+  const to = (await first.boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width + from.width / 2 + 3, from.y + from.height / 2, { steps: 6 });
+  await expect(strip.locator('.timeline-snap-guide')).toBeVisible();
+  await page.mouse.up();
+  await expect(strip.locator('.timeline-snap-guide')).toHaveCount(0);
+  const position = dialog.getByRole('spinbutton', { name: 'Départ (s)', exact: true });
+  const aligned = Number(await position.inputValue());
+  expect(aligned).toBeGreaterThan(.1);
+  expect(aligned).toBeLessThan(.25);
+  await position.fill('.613');
+  await position.press('Tab');
+  await expect(position).toHaveValue('0.613');
+  await second.press('Control+z');
+  expect(Number(await position.inputValue())).toBe(aligned);
+});

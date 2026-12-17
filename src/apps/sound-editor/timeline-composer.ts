@@ -131,6 +131,20 @@ export function repeatToFit(delay: number, every: number, length: number, horizo
   return Math.max(0, Math.min(MAX_PART_REPEAT, budget, 1 + Math.floor((horizon - delay - length + 1e-6) / every)));
 }
 const snap = (seconds: number, fine: boolean) => Math.max(0, Math.round(seconds / (fine ? GRID : 0.05)) * (fine ? GRID : 0.05));
+// Keep the anchor itself (for drawing) and its forward-rounded start (for repeatable export).
+export function alignClipStart(raw: number, grid: number, ends: readonly number[], proximity: number, bypass: boolean) {
+  if (bypass || raw > MAX_START || raw < 0) return { at: snap(raw, bypass), anchor: undefined };
+  let best: number | undefined;
+  let gap = proximity;
+  for (const mark of [...ends, Math.round(raw / grid) * grid]) {
+    const next = Math.abs(mark - raw);
+    if (mark < 0 || mark > MAX_START || next >= gap) continue;
+    best = mark; gap = next;
+  }
+  return best === undefined ? { at: snap(raw, false), anchor: undefined }
+    : { at: Math.ceil(best * 1000 - 1e-7) / 1000, anchor: best };
+}
+const rulerStep = (seconds: number) => seconds > 20 ? 1 : seconds > 5 ? 0.5 : 0.25;
 const fixed = (seconds: number) => `${seconds.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} s`;
 
 /** Opens the compositor on a new sound, or on the composite `key`. */
@@ -325,6 +339,14 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     return tracks.some(other => other !== prior && other.lane === candidate.lane &&
       clipsOverlap(candidate, clipSeconds(room, candidate), other, clipSeconds(room, other)));
   };
+  function snappedPlacement(raw: number, id: number, seconds: number, width: number, bypass: boolean, room: Room | undefined, source?: Clip) {
+    const ends = tracks.flatMap(clip => {
+      if (clip === source || clip.lane !== id || bypass) return [];
+      const length = clipSeconds(room, clip);
+      return Array.from({ length: clip.repeat }, (_, hit) => clip.delay + hit * clip.every + length);
+    });
+    return alignClipStart(raw, rulerStep(seconds), ends, 8 * seconds / width, bypass);
+  }
   const collision = () => { warning.textContent = 'Ce bloc chevauche un autre son de la piste.'; };
   const nextRow = () => Math.max(-1, ...rows) + 1;
   const emptyRow = () => rowIds().find(id => !tracks.some(track => track.lane === id));
@@ -341,7 +363,9 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   };
   const dragLabel = el('span');
   const dragGhost = el('div', { className: 'timeline-drop-ghost', ariaHidden: 'true' }, dragLabel);
-  function showDropGhost(strip: HTMLElement, seconds: number, rowNo: number, at: number, length: number, issue: string) {
+  const snapGuide = el('i', { className: 'timeline-snap-guide', ariaHidden: 'true' });
+  function clearDropGhost() { dragGhost.remove(); snapGuide.remove(); }
+  function showDropGhost(strip: HTMLElement, seconds: number, rowNo: number, at: number, length: number, issue: string, anchor?: number) {
     const left = Math.min(98, at / seconds * 100);
     dragGhost.style.left = `${left}%`;
     dragGhost.style.width = `${Math.max(0, Math.min(100 - left, length / seconds * 100))}%`;
@@ -349,6 +373,10 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     dragGhost.toggleAttribute('data-invalid', !!issue);
     dragLabel.textContent = `Piste ${rowNo} · ${fixed(at)}${issue ? ` · ${issue}` : ''}`;
     if (dragGhost.parentElement !== strip) strip.append(dragGhost);
+    if (anchor !== undefined && !issue) {
+      snapGuide.style.left = `${anchor / seconds * 100}%`;
+      if (snapGuide.parentElement !== strip) strip.append(snapGuide);
+    } else snapGuide.remove();
   }
   let catalogueDrag: { ref: Track['ref']; seconds: number } | undefined;
   function beginCatalogueDrag(ref: Track['ref']) {
@@ -357,7 +385,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   }
   function endCatalogueDrag() {
     catalogueDrag = undefined;
-    dragGhost.remove();
+    clearDropGhost();
   }
   const bankCapacity = (ref: Track['ref'], room = host.room()) => {
     if (isEngineCue(ref) || room?.settings?.soundLibrary?.[ref] || !catalogueApi.recipe(ref)) return true;
@@ -508,7 +536,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     warning.textContent = hits > MAX_SOUND_HITS ? `Au plus ${MAX_SOUND_HITS} sons joués en tout : retirez des répétitions.` : '';
     add.disabled = rows.size >= MAX_SOUND_PARTS;
     play.disabled = !tracks.length;
-    const minorStep = seconds > 20 ? 1 : seconds > 5 ? 0.5 : 0.25;
+    const minorStep = rulerStep(seconds);
     ruler.replaceChildren(...Array.from({ length: Math.floor(seconds / minorStep) + 1 }, (_, index) => {
       const at = index * minorStep;
       const labelled = index % 4 === 0;
@@ -609,6 +637,20 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     lanes.querySelectorAll<HTMLElement>('[data-timeline-lane]').forEach(row => row.toggleAttribute('data-selected', Number(row.dataset.timelineLane) === (track?.lane ?? activeEmpty)));
     lanes.querySelectorAll<HTMLElement>('[data-timeline-block]').forEach(block => block.toggleAttribute('data-selected', block.dataset.timelineBlock?.split(':')[0] === String(selected)));
     if (!track) { settings.replaceChildren(el('p', { className: 'hint' }, 'Choisissez un son dans le catalogue ou créez un nouveau ZzFX.')); return; }
+    const delay = el('input', { type: 'number', min: '0', max: String(MAX_START), step: '.001',
+      value: String(Math.round(track.delay * 1000) / 1000), required: true });
+    delay.dataset.clipDelay = '';
+    delay.onchange = () => {
+      const proposed = delay.valueAsNumber;
+      const previous = track.delay;
+      if (!delay.reportValidity()) { delay.value = String(previous); return; }
+      if (overlaps({ ...track, delay: proposed }, track)) { delay.value = String(previous); collision(); return; }
+      if (proposed === previous) return;
+      rememberEdit(track, { delay: previous }, { delay: proposed });
+      track.delay = proposed;
+      render();
+      settings.querySelector<HTMLElement>('[data-clip-delay]')?.focus();
+    };
     const pitch = el('input', { type: 'number', min: '0.25', max: '4', step: 'any', value: String(track.pitch), required: true });
     pitch.dataset.timelinePitch = String(selected);
     pitch.onchange = () => {
@@ -620,7 +662,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     };
     const variant = !isEngineCue(track.ref) ? libraryOf(host.room())[track.ref] : undefined;
     settings.replaceChildren(el('p', { className: 'compo-selected-name' }, variant?.label ?? refs.get(track.ref) ?? track.ref),
-      el('p', { className: 'hint' }, `Piste ${laneNumber(track.lane)} · départ ${fixed(track.delay)}`), field('Hauteur (×)', pitch));
+      el('p', { className: 'hint' }, `Piste ${laneNumber(track.lane)} · départ ${fixed(track.delay)}`), field('Départ (s)', delay), field('Hauteur (×)', pitch));
     if (track.trim || track.fadeIn || track.fadeOut) settings.append(button('Annuler coupe et fondus', () => {
       const restored = { ...track, trim: undefined, fadeIn: undefined, fadeOut: undefined };
       if (overlaps(restored, track)) { collision(); return; }
@@ -772,23 +814,24 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     };
     strip.title = 'Déposer un son du catalogue dans un espace libre, avant 4 s.';
     if (seconds > MAX_START) strip.style.setProperty('--compo-start-limit', `${MAX_START / seconds * 100}%`);
-    const dropTime = (event: DragEvent) => {
+    const dropTime = (event: DragEvent, current = room) => {
       const bounds = strip.getBoundingClientRect();
-      return bounds.width ? snap((event.clientX - bounds.left) / bounds.width * seconds, event.altKey) : undefined;
+      return bounds.width ? snappedPlacement((event.clientX - bounds.left) / bounds.width * seconds, id, seconds, bounds.width, event.altKey, current) : undefined;
     };
     strip.ondragover = event => {
       if (!event.dataTransfer?.types.includes(COMPOSER_DRAG)) return;
       event.preventDefault();
       event.dataTransfer.dropEffect = 'copy'; // receive the drop so keyboard and pointer users get the same explanation
-      const at = dropTime(event);
-      if (at === undefined || !catalogueDrag) return;
+      const placed = dropTime(event);
+      if (!placed || !catalogueDrag) return;
+      const { at, anchor } = placed;
       const { ref, seconds: length } = catalogueDrag;
       const issue = dropProblem(ref, id, at, length, room);
-      showDropGhost(strip, seconds, rowNo, at, length, issue);
+      showDropGhost(strip, seconds, rowNo, at, length, issue, anchor);
     };
     strip.ondragleave = event => {
       if (event.relatedTarget instanceof Node && strip.contains(event.relatedTarget)) return;
-      if (dragGhost.parentElement === strip) dragGhost.remove();
+      if (dragGhost.parentElement === strip) clearDropGhost();
     };
     strip.ondrop = event => {
       const ref = event.dataTransfer?.getData(COMPOSER_DRAG) as Track['ref'] | undefined;
@@ -797,7 +840,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
       const current = withDrafts(host.room());
       const length = catalogueDrag?.ref === ref ? catalogueDrag.seconds : catalogueLength(ref, current);
       endCatalogueDrag();
-      const at = dropTime(event);
+      const at = dropTime(event, current)?.at;
       if (at === undefined) return;
       if (at > MAX_START) { warning.textContent = 'Le premier passage d’un bloc doit commencer dans les 4 premières secondes. Les répétitions peuvent aller au-delà.'; return; }
       const issue = dropProblem(ref, id, at, length, current);
@@ -902,7 +945,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
       }
       block.style.opacity = String(0.35 + 0.65 * track.gain);
       // The first block moves the track; the second sets the time between repeats.
-      block.title = hit ? `Répétition ${hit + 1} · glisser la 2e règle l’écart (${fixed(track.every)})` : `Départ ${fixed(track.delay)} · glisser pour déplacer · ↑/↓ change de piste · Alt au centième`;
+      block.title = hit ? `Répétition ${hit + 1} · glisser la 2e règle l’écart (${fixed(track.every)})` : `Départ ${fixed(track.delay)} · glisser pour déplacer · ↑/↓ change de piste · Alt : libre au centième`;
       block.setAttribute('aria-label', hit ? `Écart des répétitions de la piste ${rowNo} : ${fixed(track.every)}` : `Départ de la piste ${rowNo} : ${fixed(track.delay)}`);
       block.onfocus = () => { if (selected !== index) { selected = index; activeEmpty = undefined; renderSelection(); } };
       block.onclick = () => block.focus();
@@ -930,22 +973,24 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
             const lane = Number(other.closest<HTMLElement>('[data-timeline-lane]')?.dataset.timelineLane);
             const rect = other.getBoundingClientRect();
             if (!rows.has(lane) || !rect.width) return undefined;
-            const at = snap(((pointer.clientX - grab - rect.left) / rect.width) * seconds, pointer.altKey);
+            const raw = ((pointer.clientX - grab - rect.left) / rect.width) * seconds;
+            const { at, anchor } = hit ? { at: snap(raw, pointer.altKey), anchor: undefined }
+              : snappedPlacement(raw, lane, seconds, rect.width, pointer.altKey, room, track);
             const candidate: Clip = hit ? { ...track, every: Math.min(2, Math.max(.02, at - initial.delay)) }
               : { ...track, lane, delay: Math.min(MAX_START, at) };
-            return { other, candidate, blocked: overlaps(candidate, track) };
+            return { other, candidate, anchor, blocked: overlaps(candidate, track) };
           };
           block.onpointermove = moved => {
             dragged ||= Math.abs(moved.clientX - event.clientX) >= 4 || (!hit && Math.abs(moved.clientY - event.clientY) >= 4);
             if (!dragged) return;
             const target = targetAt(moved);
-            if (!target) { dragGhost.remove(); return; }
-            const { other, candidate, blocked } = target;
-            showDropGhost(other, seconds, laneNumber(candidate.lane), candidate.delay + hit * candidate.every, length, blocked ? 'Chevauchement' : '');
+            if (!target) { clearDropGhost(); return; }
+            const { other, candidate, anchor, blocked } = target;
+            showDropGhost(other, seconds, laneNumber(candidate.lane), candidate.delay + hit * candidate.every, length, blocked ? 'Chevauchement' : '', anchor);
           };
           const clear = () => {
             block.onpointermove = block.onpointerup = block.onpointercancel = block.onlostpointercapture = null;
-            dragGhost.remove();
+            clearDropGhost();
           };
           block.onpointerup = up => {
             clear();
