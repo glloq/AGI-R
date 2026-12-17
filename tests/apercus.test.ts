@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error tool script without types
-import { choose, indexPage, previewEnv, slug, MAX_PREVIEWS } from '../tools/apercus.mjs';
+import { choose, indexPage, previewEnv, slug, MAX_PREVIEWS, EARLIER_BUILDS, EARLIER_PREVIEW_BUILDS } from '../tools/apercus.mjs';
 
 const now = Date.parse('2026-12-13T16:00:00Z');
 const artifact = (id: number, branch: string, created: string, sha = `sha${id}000000`) =>
@@ -27,6 +27,23 @@ describe('aperçus des branches', () => {
     ], { now, merged: (branch: string) => branch === 'claude/fusionnee' });
     expect(chosen.main.id).toBe(2);
     expect(chosen.previews.map((p: { branch: string; artifact: { id: number } }) => [p.branch, p.artifact.id])).toEqual([['claude/a', 4]]);
+  });
+
+  it('garde les fichiers des builds précédents (un par commit, récents) pour un Lab resté ouvert', () => {
+    const mains = Array.from({ length: EARLIER_BUILDS + 3 }, (_, i) => artifact(i + 1, 'main', new Date(now - i * 3_600_000).toISOString()));
+    const chosen = choose([
+      ...mains,
+      artifact(50, 'main', new Date(now - 30 * 60_000).toISOString(), mains[0]!.workflow_run.head_sha),
+      artifact(51, 'main', '2026-12-01T10:00:00Z'),
+      artifact(60, 'claude/a', '2026-12-13T15:00:00Z'),
+      artifact(61, 'claude/a', '2026-12-13T14:00:00Z'),
+      artifact(62, 'claude/a', '2026-12-13T13:00:00Z'),
+      artifact(63, 'claude/a', '2026-12-13T12:00:00Z'),
+    ], { now });
+    expect(chosen.main.id).toBe(1);
+    // The re-run of the same commit (50) and the old build (51) are not kept.
+    expect(chosen.mainEarlier.map((a: { id: number }) => a.id)).toEqual(mains.slice(1, EARLIER_BUILDS + 1).map(a => a.id));
+    expect(chosen.previews[0].earlier.map((a: { id: number }) => a.id)).toEqual([61, 62, 63].slice(0, EARLIER_PREVIEW_BUILDS));
   });
 
   it(`publie au plus ${MAX_PREVIEWS} aperçus, les plus récents d’abord`, () => {
