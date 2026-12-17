@@ -44,7 +44,7 @@ test('catalogue : objets et assemblages ; outils : un tuyau se pose point par po
   // greg's 4 families (lot OUTILS-1, notes 18, 22, 24 to 27).
   await expect(home.locator('.tools-group h4')).toHaveText(['Architecture', 'Affichage et médias', 'Interactions', 'Déco et construction']);
   await expect(home.locator('.tools-group').first().getByRole('button')).toHaveText(['Pièces', 'Portes et trappes', 'Conduits', 'Lampes', 'Tracés lumineux']);
-  await expect(home.locator('.tools-group').nth(2).getByRole('button')).toHaveText(['Actionneurs', 'Plateformes', 'Mini-jeux']);
+  await expect(home.locator('.tools-group').nth(2).getByRole('button')).toHaveText(['Actionneurs', 'Plateformes', 'Mini-jeux', 'Pièges de téléportation']);
   await expect(home.locator('.tools-group').last().getByRole('button')).toHaveText(['Industrie', 'Électrique', 'Tuyaux', 'Bordures et rambardes', 'Marquage']);
   await expect(home.locator('.tools-soon')).toHaveCount(1);
   for (const tile of await home.locator('.tools-soon').all()) await expect(tile).toBeDisabled();

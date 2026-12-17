@@ -169,6 +169,8 @@ const LANDING_SPEED = 2.5;
 const BUMP_PROBE = 0.08;
 /** Knocks of blocks kept for the page at most (A9): more in one frame would not be heard apart. */
 const MAX_KNOCKS = 8;
+/** Share of R-01's radius that reaches a hole that disconnects: its tracks, not its middle (PLATEFORMES-1). */
+export const PIT_CONTACT = 0.8;
 /** Seconds R-01 is seen falling into a pit before it comes back (lot PF-2, greg 2026-12-13). */
 export const FALL_HOLD = 0.8;
 /** T7: pressing against something that does not move, at least this fast (m/s), for longer than this (s). */
@@ -341,7 +343,7 @@ export class World {
    * R-01 falling into a pit (lot PF-2, docs/92): where it went in (the camera stays over it), the
    * floor of the hole and how long it has been falling. Nothing else moves it meanwhile.
    */
-  sinking?: { readonly at: Position; readonly floor: number; readonly hold: number; time: number };
+  sinking?: { readonly at: Position; readonly floor: number; readonly hold: number; time: number; readonly pit?: Entity };
   /** Falls into a pit that sent R-01 back to its safe place. */
   falls = 0;
   private readonly facingSensors: Entity[];
@@ -2135,10 +2137,17 @@ export class World {
   }
 
   /** R-01 landed in a hole into the dark (lot P-3): its centre over it, its tracks on its floor. */
+  /** What a fall into this pit does: its own rule (PLATEFORMES-1), else the level's. */
+  private pitRule(pit: Entity) {
+    return (pit.mechanism?.type === 'zone' ? pit.mechanism.fall : undefined) ?? this.room.settings?.fall;
+  }
+
   private inPit(pit: Entity) {
     const [x, y, z] = this.player;
     const [px, py, pz] = pit.position;
-    return this.fall === 0 && Math.abs(y - (py - pit.size[1] / 2)) <= 0.03 && Math.abs(x - px) <= pit.size[0] / 2 && Math.abs(z - pz) <= pit.size[2] / 2;
+    // A hole that disconnects (PLATEFORMES-1, note 40 of greg) takes R-01 as soon as a track touches it.
+    const touch = this.pitRule(pit) === 'disconnect' ? robotDimensions.radius * PIT_CONTACT : 0;
+    return this.fall === 0 && Math.abs(y - (py - pit.size[1] / 2)) <= 0.03 && Math.abs(x - px) <= pit.size[0] / 2 + touch && Math.abs(z - pz) <= pit.size[2] / 2 + touch;
   }
 
   /**
@@ -2190,6 +2199,8 @@ export class World {
   /** « Déconnexion » (PL-21, lot P-3): R-01 starts again where the level began. */
   private disconnect() {
     this.putBack(this.start ?? { position: this.room.spawn, heading: 0 });
+    // Rebooted at the start: the head as it stands after a start.
+    this.body.head = ROBOT_MODES[this.body.mode].neck.rest;
     this.disconnections++;
     this.stats.add('disconnections');
     this.disconnectedAt = this.time;
@@ -2221,8 +2232,10 @@ export class World {
     // The pit's own time (answer 728) first, else the level's.
     const own = pit.mechanism?.type === 'zone' ? pit.mechanism.hold : undefined;
     const hold = own ?? this.room.settings?.fallHold ?? FALL_HOLD;
-    if (hold <= 0) return this.fallen();
-    this.sinking = { at: [...this.player], floor: this.player[1], hold, time: 0 };
+    if (hold <= 0) return this.fallen(pit);
+    this.sinking = { at: [...this.player], floor: this.player[1], hold, time: 0, pit };
+    // Disconnected, the head folds as it goes down (PLATEFORMES-1).
+    if (this.pitRule(pit) === 'disconnect') this.body.head = ROBOT_MODES[this.body.mode].neck.min;
     this.moving = false;
     this.traction.restore({ speed: 0, angularSpeed: 0 });
     this.changes++;
@@ -2238,15 +2251,15 @@ export class World {
     this.changes++;
     if (sinking.time + 1e-9 < sinking.hold) return;
     this.sinking = undefined;
-    this.fallen();
+    this.fallen(sinking.pit);
   }
 
   /**
    * A fall into a pit (lot P-3, greg answers 131, 214): the level's rule says where R-01 goes on,
    * the last checkpoint it went through first, else the last safe place.
    */
-  private fallen() {
-    if (this.room.settings?.fall === 'disconnect') return this.disconnect();
+  private fallen(pit?: Entity) {
+    if ((pit ? this.pitRule(pit) : this.room.settings?.fall) === 'disconnect') return this.disconnect();
     this.putBack(this.checkpoint ?? this.safe ?? this.start ?? { position: this.room.spawn, heading: 0 });
     this.safeNow = this.safe;
     this.falls++;

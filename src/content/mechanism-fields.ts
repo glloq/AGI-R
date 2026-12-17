@@ -87,7 +87,7 @@ export const mechanismFields: MechanismFields = {
   sum: { operation: { kind: 'choice', label: 'Calcul', options: [['add', 'A + B'], ['subtract', 'A − B'], ['multiply', 'A × B'], ['min', 'Le plus petit'], ['max', 'Le plus grand']] } },
   compare: { mode: custom('Comparateur'), value: custom('Comparateur'), max: custom('Comparateur'), values: custom('Comparateur'), tolerance: custom('Comparateur') },
   plate: {},
-  zone: { duct: custom('Conduit de ventilation'), fold: custom('Cage d’escalier du tank'), pit: custom('Trou noir'), checkpoint: custom('Point de reprise'), hold: custom('Trou noir') },
+  zone: { duct: custom('Conduit de ventilation'), fold: custom('Cage d’escalier du tank'), pit: custom('Trou noir'), checkpoint: custom('Point de reprise'), hold: custom('Trou noir'), fall: custom('Trou noir') },
   teleport: { axis: custom('Téléportation'), direction: custom('Téléportation'), target: custom('Téléportation'), turn: custom('Téléportation'), lost: custom('Téléportation') },
   capsule: {
     start: { kind: 'toggle', label: 'R-01 démarre dedans', help: 'Le niveau commence dans cette capsule fermée : un clic ou une commande de déplacement l’ouvre. Une seule par niveau.' },
@@ -115,7 +115,7 @@ export const mechanismFields: MechanismFields = {
     sweep: degrees('Balayage de part et d’autre', 0, 171, { help: '0 : la caméra reste fixe.' }),
     period: seconds('Durée d’un aller-retour', 1, 120),
     track: { kind: 'toggle', label: 'Suit le robot quand elle le voit', fallback: true },
-    cone: { kind: 'toggle', label: 'Montre son champ de vision', fallback: true, help: 'Cône rouge translucide : le joueur voit où elle regarde.' },
+    cone: { kind: 'toggle', label: 'Le joueur voit son champ de vision', fallback: true, help: 'Cône translucide jusqu’au sol et aux murs, plus pâle au-delà de sa portée. Toujours visible dans le Lab ; décoché, le joueur ne le voit pas.' },
   },
   printer: {
     sheet: { kind: 'text', label: 'Feuille imprimée', maxLength: 64, identifier: true, help: 'Identifiant d’un marquage (document, texte) de la salle : caché jusqu’à l’impression.' },

@@ -6,6 +6,8 @@ import { faceTowards, goTo, robotPosition, untilPlayable } from './helpers';
 test('les cartes d’exemple s’ouvrent sur la page joueur, sans outil du Lab', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(String(error)));
+  // A shader of the room mask that does not compile (halos of the openings, RENDU-3) only logs.
+  page.on('console', message => { if (message.type() === 'error' && /shader|WebGLProgram/i.test(message.text())) errors.push(message.text().slice(0, 300)); });
   for (const [key, title] of [['complexe', 'Complexe'], ['noir', 'Noir']]) {
     await page.goto(`./?page=jouer&scene=${key}`);
     await expect(page.locator('canvas[data-robot-model]')).toBeVisible();

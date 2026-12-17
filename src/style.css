@@ -1550,6 +1550,8 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 @keyframes player-over-flicker { 0%, 100% { opacity: 1; } 7% { opacity: .35; } 9% { opacity: 1; } 52% { opacity: .7; transform: translateX(-2px); } 54% { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .player-over, .player-over::before, .player-over-title, .player-over-go { animation: none; } }
 .studio-shell[data-mode="edit"] .stage > :is(.player-charge, .player-glitch, .player-lag, .player-over) { display: none !important; }
+/* PLATEFORMES-1: the cut link of a hole into the dark, short and quick to come in. */
+.player-host-lost { animation-duration: .25s; pointer-events: none; }
 .studio-shell[data-mode="edit"] .stage > canvas { filter: none !important; animation: none !important; }
 /* The robot's commands (HJ-2): three short columns, only what R-01 has here; greyed: not yet usable. */
 .commands-help { width: min(860px, 94vw); }

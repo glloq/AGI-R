@@ -265,6 +265,11 @@ const mechanisms = z.discriminatedUnion('type', [
     checkpoint: z.optional(z.literal(true)),
     /** Lot PF-2b (greg answer 728): this pit's own fall time, in place of the level's `fallHold`. */
     hold: z.optional(num(0, 3)),
+    /**
+     * Lot PLATEFORMES-1 (note 40 of greg): this pit's own rule, in place of the level's \`fall\`;
+     * \`disconnect\`: a track touching it cuts R-01's link. Optional, no migration.
+     */
+    fall: z.optional(z.enum(['checkpoint', 'disconnect'])),
   }),
   /**
    * Workshop capsule of R-01 (v74, ADR 0148, docs/66, content/capsule.ts): the crate R-01 starts
@@ -979,6 +984,18 @@ export const floorPlanSchema = z.strictObject({
    * the ground storey) up to the floor of the one above, their first step centred on (x, z), rising
    * towards `direction`; the slab above is opened over them (a stairwell) and railed on its sides.
    */
+  /**
+   * Floor hatches down to the storey below (lot PIECES-2, note 21 of greg), optional, no migration:
+   * a square of the floor of \`storey\` (1 or 2) centred on (x, z), over a room of the storey below;
+   * the slabs under it are cut and its leaf falls away (a trap of the platforms, P-3): after R-01
+   * stood on it \`after\` seconds, or while the object \`on\` sends yes, then comes back. R-01 drops
+   * into the room below.
+   */
+  hatches: z.optional(z.array(z.strictObject({
+    id, storey: z.int().check(z.minimum(1), z.maximum(2)), x: coordinate, z: coordinate,
+    width: z._default(num(0.6, 2), 0.9), depth: z._default(num(0.6, 2), 0.9),
+    after: z.optional(num(0.2, 10)), back: z.optional(num(1, 60)), on: z.optional(id),
+  })).check(z.maxLength(8))),
   stairs: z._default(z.array(z.strictObject({
     id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(1))), x: coordinate, z: coordinate,
     direction: z.enum(['+x', '-x', '+z', '-z']),

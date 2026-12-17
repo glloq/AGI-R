@@ -31,7 +31,7 @@ installSpecularReflections();
 import { contactMovers, ContactShadows, contactPatches, standingDecor, staysPut } from './contact-shadows';
 import { AnimationBinder } from './animation/binder';
 import { BeltVisual } from './animation/belt';
-import { ViewCone } from './animation/view-cone';
+import { coneBox, ViewCone } from './animation/view-cone';
 import { CameraMount, cameraMountMaterial } from './animation/camera-mount';
 import { coneColour, hasBracket } from '../content/camera-aim';
 import { frontYaw } from '../runtime/surveillance';
@@ -60,7 +60,7 @@ function footless(entities: readonly Entity[]) {
 const ROBOT_INK = 'robot';
 const NO_DEBUG: DebugLayers = { colliders: false, lights: false, zones: false, optics: false, physics: false };
 import { TransformGizmo } from './transform-gizmo';
-import { checkpointMarker, pitMarker } from './floor-markers';
+import { checkpointMarker, PIT_SIGN, pitMarker } from './floor-markers';
 import { orbitLook, placeOrbit, roomInterior, type Interior, type Orbit } from '../runtime/orbit-camera';
 import { LowPolyRobot } from './robot-lowpoly';
 import type { RobotRig } from './robot-rig';
@@ -1047,7 +1047,24 @@ export class View {
       // The belt's surface scrolls by what the simulation ran (still in the editor).
       item.belt?.update(object.position, this.editable ? 0 : world.beltTravel(entity.id), object.visible);
       if (item.mount?.update(object.position, frontYaw(entity), object.visible)) this.changes++;
-      if (item.cone?.update(object, object.visible && !this.editable && world.inputValue(entity.id, 'in') !== false, !this.editable && world.cameraSees(entity.id))) this.changes++;
+      // The sign of a hole blinks while R-01 is within a metre of it (PLATEFORMES-1), in play.
+      if (!this.editable && pitOf(entity)) {
+        const sign = object.getObjectByName(PIT_SIGN) as T.Mesh | undefined;
+        const [px, , pz] = world.player;
+        const near = Math.abs(px - entity.position[0]) < entity.size[0] / 2 + 1 && Math.abs(pz - entity.position[2]) < entity.size[2] / 2 + 1;
+        const lit = !near || Math.floor(world.seconds * 4) % 2 === 0;
+        const count = lit ? Infinity : sign?.userData.signFrom as number;
+        if (sign && sign.geometry.drawRange.count !== count) {
+          sign.geometry.setDrawRange(0, count);
+          this.changes++;
+        }
+      }
+      const shown = this.editable || (entity.mechanism?.type === 'security-camera' && entity.mechanism.cone && world.inputValue(entity.id, 'in') !== false);
+      if (item.cone?.update(object, object.visible && !!shown, !this.editable && world.cameraSees(entity.id))) {
+        this.changes++;
+        // Diagnostic for tests (OUTILS-3): the cameras whose cone is drawn.
+        this.renderer.domElement.dataset.viewCones = String(this.dynamic.filter(other => other.cone?.mesh.visible).length);
+      }
       if (item.rig && !item.posed) {
         // Parts and clips follow the inputs over simulation time (deterministic, visual only).
         const value = world.inputValue(entity.id, 'value');
@@ -1881,8 +1898,9 @@ export class View {
       this.scene.add(belt.mesh);
     }
     let cone: ViewCone | undefined;
-    if (entity.mechanism?.type === 'security-camera' && entity.mechanism.cone) {
-      cone = new ViewCone(entity.mechanism.range, entity.mechanism.halfAngle, parseInt(coneColour(entity.mechanism).slice(1), 16));
+    // Every camera has its cone (lot OUTILS-3): always drawn in the Lab, in the game only when the author shows it.
+    if (entity.mechanism?.type === 'security-camera') {
+      cone = new ViewCone(entity.mechanism.range, entity.mechanism.halfAngle, parseInt(coneColour(entity.mechanism).slice(1), 16), coneBox(this.world?.room.floorPlan, entity.position));
       this.scene.add(cone.mesh);
     }
     let mount: CameraMount | undefined;
