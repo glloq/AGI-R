@@ -1,8 +1,14 @@
 import fs from 'node:fs/promises';import assert from 'node:assert/strict';
 const html=await fs.readFile(new URL('./AGI-R-Compositeur-ZzFX.html',import.meta.url),'utf8');const js=html.split('<script type="module">')[1].split('</script>')[0];
 class Element{
- constructor(){this.children=[];this.style={setProperty(){}};this.dataset={};this.hidden=false;this.value='';this.clientWidth=840;this.attributes={};this.defs={};this.isConnected=true}
+ constructor(){this.classList={add(){},toggle(){}};this.style={};this.children=[];this.style={setProperty(){}};this.dataset={};this.hidden=false;this.value='';this.clientWidth=840;this.attributes={};this.defs={};this.events={};this.className="";this.isConnected=true}
  append(...x){this.children.push(...x)} replaceChildren(...x){this.children=x}setAttribute(k,v){this.attributes[k]=v}querySelector(k){return this.defs[k]??=new Element()}
+ querySelectorAll(k){return this.defs[k]??[]}
+ getBoundingClientRect(){return {left:0,width:500}}
+ addEventListener(k,f){(this.events[k]??=new Set()).add(f)}
+ removeEventListener(k,f){this.events[k]?.delete(f)}
+ event(k,e){for(const f of [...(this.events[k]??[])])f(e)}
+ setPointerCapture(){} focus(){}
  getContext(){return {beginPath(){},moveTo(){},lineTo(){},stroke(){}}}
  click(){if(this.onclick)this.onclick({currentTarget:this})}
 }
@@ -16,16 +22,68 @@ const env={assert,starts,gains,get};
 globalThis.__env=env;globalThis.document={getElementById:get,createElement:()=>new Element(),createElementNS:()=>new Element(),querySelector:()=>null,querySelectorAll:()=>[],addEventListener(){},documentElement:new Element()};
 globalThis.AudioContext=AudioFake;globalThis.requestAnimationFrame=()=>1;globalThis.cancelAnimationFrame=()=>{};globalThis.confirm=()=>true;
 const test=`
-const {assert, starts, gains}=globalThis.__env;
+const {assert, starts, gains, get}=globalThis.__env;
 const ok=(name,fn)=>{fn();console.log('OK '+name)};
 ok('catalogue réel, cinq déclenchements et rendu initial',()=>{assert.equal(catalogue.length,11);assert.equal(count(),5);assert.equal(document.documentElement.dataset.ready,'true');assert(duration()>1)});
 ok('recettes ZzFX : tableaux, appels, valeurs absentes et entrées invalides',()=>{assert.deepEqual(readRecipe('[0.3,null,400]'),[0.3,null,400]);assert.deepEqual(readRecipe('zzfx(0.3,,400);'),[0.3,null,400]);assert.equal(readRecipe('zzfx(alert(1))'),undefined)});
 ok('génération déterministe et mémoire bornée',()=>{assert.deepEqual(zzfxSamples(catalogue[1].params,17),zzfxSamples(catalogue[1].params,17));for(let j=0;j<20;j++)sample(catalogue[1].params,j);assert.equal(cache.size,12)});
 ok('édition non destructive et annulation',()=>{let t=track();const seed=item(t).seed;const p=[...params(t)];edit(()=>{t.params=[...p];t.params[2]+=100});assert.equal(item(t).params[2],p[2]);assert.equal(item(t).seed,seed);$('undo').click();assert.equal(track().params,undefined)});
 ok('ajout, suppression et bornes du rognage et des fondus',()=>{const t=track();const n=tracks.length;insert(catalogue[0]);assert.equal(tracks.length,n+1);drop(track());assert.equal(tracks.length,n);const v=model('impact');v.cutEnd=100;v.fadeIn=100;v.fadeOut=100;fixed(v);assert(len(v)>.004);assert(v.fadeIn+v.fadeOut<=len(v))});
+
+const near=(a,b)=>assert(Math.abs(a-b)<.001, a+' != '+b);
+const node=(tagged,cls)=>tagged.children.find(x=>x&&typeof x==='object'&&x.className.split(' ').includes(cls));
+const timelineChildren=()=>get('timeline').children;
+function testPointer(which,start,end,type='pointerup'){
+ const row=timelineChildren()[2],lane=row.children[1],b=node(lane,'clip'),face=node(b,'clip-face');
+ const target=which==='body'?face:b.children.find(x=>x?.dataset?.focus===which);
+ const x=v=>({button:0,clientX:v,pointerId:1,currentTarget:target,altKey:true,stopPropagation(){}});
+ if(which==='body')target.onpointerdown(x(start));else target.onpointerdown(x(start));
+ if(start!==end)target.event('pointermove',x(end));target.event(type,x(end));
+}
+ok('déplacement du corps : grille, gain et rognage indépendants',()=>{
+ select(tracks[1]);const t=track(),n=editGesture(t,'move',.178,.05);
+ near(n.at,.45);near(n.cutEnd,t.cutEnd);near(n.gain,t.gain);
+ const before=t.at;testPointer('body',100,125);assert(track().at>before);$('undo').click();near(track().at,before);
+});
+ok('rognage : conserve le bord opposé et peut être restauré',()=>{
+ const t=track(),left=cutAt(t,.2,0),right=cutAt(t,.8,0);
+ near(left.at+len(left),t.at+len(t));near(left.cutEnd,t.cutEnd);
+ near(right.at,t.at);near(right.cutStart,t.cutStart);
+ assert(len(left)<len(t));assert(len(right)<len(t));
+ const restored=editGesture(right,'trim-out',.5,0);near(restored.cutEnd,0);
+});
+ok('clic de rognage : gauche et droite sans supposer un glisser',()=>{
+ const old=structuredClone(track());mode='trim';
+ testPointer('body',80,80);assert(track().cutStart>old.cutStart);near(track().cutEnd,old.cutEnd);$('undo').click();
+ testPointer('body',400,400);assert(track().cutEnd>old.cutEnd);near(track().cutStart,old.cutStart);$('undo').click();mode='move';
+});
+ok('les deux fondus ne peuvent ni se chevaucher ni raccourcir le clip',()=>{
+ const t=track(),first=editGesture(t,'fade-in',50,0),second=editGesture(first,'fade-out',-50,0);
+ near(len(second),len(t));assert(second.fadeIn+second.fadeOut<=len(second));near(second.cutStart,t.cutStart);near(second.cutEnd,t.cutEnd);
+});
+ok('fondu direct : entrée à gauche, sortie à droite, aucun changement de durée',()=>{
+ const before=structuredClone(track());
+ testPointer('fade-in',20,45);assert(track().fadeIn>before.fadeIn);near(track().fadeOut,before.fadeOut);near(len(track()),len(before));
+ testPointer('fade-out',100,75);assert(track().fadeOut>before.fadeOut);near(track().at,before.at);near(len(track()),len(before));
+ $('undo').click();$('undo').click();
+});
+ok('annulation d’un geste tactile : ne change ni les valeurs ni l’historique',()=>{
+ const t=track(),amount=undo.length;testPointer('trim-in',20,60,'pointercancel');near(track().cutStart,t.cutStart);assert.equal(undo.length,amount);
+});
+ok('inspecteur : modules réels, formes d’onde et paramètres dépendants',()=>{
+ assert.equal(expertGroups.flatMap(g=>g[1]).length+basicKeys.length,ZZFX_PARAMS.length);
+ const root=get('inspector');const find=(n,fn)=>fn(n)?n:n?.children?.filter(x=>typeof x==='object').map(x=>find(x,fn)).find(Boolean);
+ const shape=find(root,n=>n?.dataset?.param==='shape');assert.equal(shape.children.length,6);
+ const tremolo=find(root,n=>n?.dataset?.param==='tremolo');assert.equal(tremolo.disabled,true);
+ const cycle=find(root,n=>n?.dataset?.param==='repeatTime'&&n.dataset.field==='value');cycle.value='80';cycle.checkValidity=()=>true;cycle.onchange();
+ assert.notEqual(find(root,n=>n?.dataset?.param==='tremolo').disabled,true);
+ $('undo').click();
+});
+
 cursor=.45;await play();
 ok('reprise au milieu : offset positif puis autres lectures normales',()=>{assert(playing);assert(starts.length>=2);assert(starts[0][1]>.10);assert.equal(starts.at(-1)[1],0);assert(gains.some(g=>g[0]==='ramp'&&g[1]===0))});
 pause();
 ok('export compact avec recettes et paramètres de montage',()=>{const data=documentData();assert.equal(data.tracks.length,3);assert.equal(data.tracks[0].repeat,3);assert(data.tracks[1].cutEnd>0);assert(data.tracks[1].fadeOut>0)});
 `;
 try{await import('data:text/javascript;base64,'+Buffer.from(js+'\n'+test).toString('base64'))}catch(error){console.error(error.name+': '+error.message);process.exitCode=1}
+
