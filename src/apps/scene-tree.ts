@@ -2,7 +2,7 @@ import { descendants, sceneTree, type TreeNode } from '../content/hierarchy';
 import { planRoomGroups } from '../content/room-groups';
 import { icon } from './icons';
 import type { Entity, Room } from '../content/room';
-import { LIGHT_PARTS, type LightPart } from './lighting-panel';
+import type { LightPart } from './lighting-panel';
 import { meshKind } from '../content/mesh-config';
 import { meshKindMark } from './mesh-panel';
 import type { mountSandboxEditor } from './sandbox-editor';
@@ -177,6 +177,9 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
       const list = document.createElement('ul');
       list.setAttribute('role', 'group');
       const subset = room.entities.filter(entity => inside.has(entity.id));
+      // First, the room's lights: one click selects them all (lot LUMIERE-1, note 15).
+      const lamps = room.entities.filter(entity => entity.mechanism?.type === 'light' && (inside.has(entity.id) || everything().includes(entity.id))).map(entity => entity.id);
+      list.append(lightRow(`room-light:${id}`, 'Lumières de la pièce', lamps.length ? `${lamps.length} lampe${lamps.length > 1 ? 's' : ''}` : 'aucune', () => { if (lamps.length) editor.selectGroup(lamps); }));
       // Roots of the group: members whose support is not in the same room.
       for (const node of sceneTree(subset)) list.append(item(node, selected, active));
       li.append(list);
@@ -407,6 +410,29 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     return mark;
   }
 
+  /** A light line of the tree (a source, or the lights of a room). */
+  function lightRow(key: string, name: string, kindText: string, onClick: () => void) {
+    const child = document.createElement('li');
+    child.setAttribute('role', 'treeitem');
+    child.dataset.treeItem = key;
+    const line = document.createElement('div');
+    line.className = 'scene-tree-row';
+    const spacer = document.createElement('button');
+    spacer.type = 'button';
+    spacer.className = 'scene-tree-toggle';
+    spacer.disabled = true;
+    const text = document.createElement('span');
+    text.className = 'scene-tree-label';
+    text.textContent = name;
+    const state = document.createElement('span');
+    state.className = 'scene-tree-kind';
+    state.textContent = kindText;
+    line.append(spacer, treeMark('sun', 'Lumière'), text, state);
+    line.onclick = onClick;
+    child.append(line);
+    return child;
+  }
+
   /** « Lumière globale » : the lights that belong to the room, not to an object (always first). */
   function globalLight(room: Room) {
     const li = document.createElement('li');
@@ -430,38 +456,21 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     const label = document.createElement('span');
     label.className = 'scene-tree-label';
     label.textContent = 'Lumière globale';
+    // One row for the light of the level (ambience, suns, shadow sun: set in the inspector's place),
+    // then every light source of the level (lot LUMIERE-1, greg's notes 13 and 14).
+    const sources = room.entities.filter(entity => entity.mechanism?.type === 'light');
     const tag = document.createElement('span');
     tag.className = 'scene-tree-kind';
-    tag.textContent = 'Salle';
+    tag.textContent = `${room.lighting?.sun ? 'Soleil à ombre · ' : ''}${sources.length} source${sources.length > 1 ? 's' : ''}`;
     row.append(toggle, treeMark('sun', 'Lumière'), label, tag);
+    row.title = 'Ciel, soleils d’ambiance et soleil à ombre : réglés à la place de l’inspecteur ; dessous, toutes les lampes du niveau';
     row.onclick = () => onLight('ambient');
     li.append(row);
     if (open) {
       const group = document.createElement('ul');
       group.setAttribute('role', 'group');
-      const lighting = room.lighting;
-      for (const { part, label: name, kind: type } of LIGHT_PARTS) {
-        const on = part === 'fill' ? Boolean(lighting?.fill) : part === 'sun' ? lighting.sun : true;
-        const child = document.createElement('li');
-        child.setAttribute('role', 'treeitem');
-        child.dataset.treeItem = `light:${part}`;
-        const line = document.createElement('div');
-        line.className = 'scene-tree-row';
-        const spacer = document.createElement('button');
-        spacer.type = 'button';
-        spacer.className = 'scene-tree-toggle';
-        spacer.disabled = true;
-        const text = document.createElement('span');
-        text.className = 'scene-tree-label';
-        text.textContent = name;
-        const state = document.createElement('span');
-        state.className = 'scene-tree-kind';
-        state.textContent = on ? type : `${type} · éteint`;
-        line.append(spacer, treeMark(part === 'ambient' ? 'sky' : 'sun', part === 'ambient' ? 'Ciel et sol' : 'Soleil'), text, state);
-        line.onclick = () => onLight(part);
-        child.append(line);
-        group.append(child);
-      }
+      for (const source of sources) group.append(lightRow(`light-source:${source.id}`, source.label, source.mechanism?.type === 'light' && source.mechanism.on === false ? 'Lampe · éteinte' : 'Lampe', () => editor.select(source.id)));
+      if (!sources.length) group.append(lightRow('light-source:none', 'Aucune lampe', 'Catalogue › Lumières', () => undefined));
       li.append(group);
     }
     return li;

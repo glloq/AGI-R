@@ -68,8 +68,11 @@ test('clic droit dans l’arborescence : renommer un objet et le niveau (CONSTRU
   await field.fill('Autre nom');
   await field.press('Escape');
   await expect(crate.locator('.scene-tree-label')).toHaveText('Caisse rouge');
-  // The root: the level's name.
+  // The lights of the room, first in its group (LUMIERE-1, note 15).
   await page.getByLabel('Rechercher dans la salle').fill('');
+  await page.getByRole('button', { name: 'Tout déplier' }).click();
+  await expect(tree.locator('[data-tree-item^="room-light:"]').first()).toContainText(/\d+ lampes?/);
+  // The root: the level's name.
   const root = tree.locator(':scope > [data-tree-item="level"] > .scene-tree-row');
   await root.click({ button: 'right' });
   await field.fill('Ma salle');
