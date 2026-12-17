@@ -21,7 +21,7 @@ import { subdivide, type FaceTest } from '../subdivide';
 import { FIXED_CELL } from '../fixed-lights';
 import { NO_OUTLINE, OUTLINE_WHOLE, inkedFoot, outlinedEntity } from '../outline';
 import { patchTones } from '../bd-tones';
-import { FOOT, FOOT_ITEMS, footOf, patchFeet, rimOf, setFoot, type ShellBox } from '../ink-feet';
+import { FOOT, FOOT_ITEMS, footOf, patchFeet, rimCuts, rimOf, setFoot, splitBands, type ShellBox } from '../ink-feet';
 
 /** Mechanisms whose state is a functional clue: their indicator must light up when active. */
 export const emissiveMechanisms: ReadonlySet<string> = new Set(
@@ -100,7 +100,19 @@ class BatchBuffer {
    * `height`: the height of its box, when its foot takes ink. `shell`: the walls of the room, when
    * the face is a wall's (its corners and the line under the ceiling, lot GR-7).
    */
-  appendPatch(patch: FacePatch, offset: readonly number[], height?: number, shell?: readonly ShellBox[], origin: readonly number[] = offset) {
+  appendPatch(patch: FacePatch, offset: readonly number[], height?: number, shell?: readonly ShellBox[], origin: readonly number[] = offset, ceiling?: number) {
+    // Beside a doorway, the face is cut under the lintel: its end takes a line below only (RENDU-1b).
+    if (shell && ceiling === undefined) {
+      const world = patch.positions.map((value, index) => value + origin[index % 3]!);
+      const cuts = rimCuts(world, patch.normals, shell);
+      if (cuts.length) {
+        let top = -Infinity;
+        for (let i = 1; i < world.length; i += 3) top = Math.max(top, world[i]!);
+        const bands = splitBands(patch.positions, patch.uvs, patch.normals, cuts.map(cut => cut - origin[1]!));
+        for (const band of bands) this.appendPatch({ ...patch, ...band }, offset, height, shell, origin, top);
+        return;
+      }
+    }
     const count = patch.positions.length / 3;
     for (let i = 0; i < patch.positions.length; i += 3) {
       this.positions.push(patch.positions[i]! + offset[0]!, patch.positions[i + 1]! + offset[1]!, patch.positions[i + 2]! + offset[2]!);
@@ -113,7 +125,7 @@ class BatchBuffer {
     if (inked) this.footed(count);
     if (inked || this.feet.length) {
       // The rim is measured on the face where it stands in the room.
-      const rim = shell ? rimOf(patch.positions.map((value, index) => value + origin[index % 3]!), patch.normals.slice(0, 3), shell) : undefined;
+      const rim = shell ? rimOf(patch.positions.map((value, index) => value + origin[index % 3]!), patch.normals.slice(0, 3), shell, ceiling) : undefined;
       for (let i = 0, v = 0; i < patch.positions.length; i += 3, v++) {
         this.feet.push(height === undefined ? 0 : footOf(patch.positions[i + 1]!, patch.normals[i + 1]!, height));
         if (rim) this.feet.push(rim[v * 3]!, rim[v * 3 + 1]!, rim[v * 3 + 2]!);

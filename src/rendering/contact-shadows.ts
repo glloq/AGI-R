@@ -97,7 +97,8 @@ function patchesOf(entities: readonly Entity[], include: (entity: Entity) => boo
   };
   const patches: { id: string; patch: ContactPatch }[] = [];
   for (const entity of entities) {
-    if (NO_PATCH.has(entity.mechanism?.type ?? '') || entity.shape === 'ramp' || entity.shape === 'stairs' || !include(entity)) continue;
+    // A lintel spans its doorway between the walls: no shadow on the door under it (greg, RENDU-1b).
+    if (NO_PATCH.has(entity.mechanism?.type ?? '') || entity.structure === 'lintel' || entity.shape === 'ramp' || entity.shape === 'stairs' || !include(entity)) continue;
     const [w, h, d] = entity.size;
     if (w * d > MAX_AREA || h < 0.03 || Math.min(w, d) < 0.02) continue;
     const [x, y, z] = entity.position;
