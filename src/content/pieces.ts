@@ -185,7 +185,7 @@ const pieces = {
   receiver: { label: 'Détecteur optique', solid: false, size: [0.17, 0.21, 0.18], y: 0.4, mechanism: { type: 'receiver' } },
   'optical-filter': { label: 'Filtre coloré', solid: false, size: [0.22, 0.22, 0.04], y: 0.4, mechanism: { type: 'optical-filter', spectrum: 'red', controlled: false } },
   'security-camera': { label: 'Caméra de surveillance', solid: false, size: [0.14, 0.12, 0.3], y: 1.6, model: 'security-camera',
-    mechanism: { type: 'security-camera', range: 4, halfAngle: 0.35, yaw: 0, pitch: 0.5, sweep: 0.8, period: 8, track: true, cone: true } },
+    mechanism: { type: 'security-camera', range: 4, halfAngle: 0.35, yaw: 0, pitch: 0.5, sweep: 0.8, period: 8, track: true, cone: false } },
   speaker: { label: 'Haut-parleur (annonce)', solid: false, size: [0.2, 0.3, 0.14], y: 1.6, model: 'wall-speaker',
     mechanism: { type: 'speaker', message: 'Annonce : à écrire.', tones: '', seconds: 4 } },
   'facing-sensor': { label: 'Capteur d’orientation', solid: false, size: [0.25, 0.2, 0.12], y: 0.3, mechanism: { type: 'facing-sensor', range: 3, halfAngle: 0.3 } },

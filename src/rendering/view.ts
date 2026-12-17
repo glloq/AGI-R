@@ -31,7 +31,7 @@ installSpecularReflections();
 import { contactMovers, ContactShadows, contactPatches, standingDecor, staysPut } from './contact-shadows';
 import { AnimationBinder } from './animation/binder';
 import { BeltVisual } from './animation/belt';
-import { ViewCone } from './animation/view-cone';
+import { coneBox, ViewCone } from './animation/view-cone';
 import { CameraMount, cameraMountMaterial } from './animation/camera-mount';
 import { coneColour, hasBracket } from '../content/camera-aim';
 import { frontYaw } from '../runtime/surveillance';
@@ -1047,7 +1047,12 @@ export class View {
       // The belt's surface scrolls by what the simulation ran (still in the editor).
       item.belt?.update(object.position, this.editable ? 0 : world.beltTravel(entity.id), object.visible);
       if (item.mount?.update(object.position, frontYaw(entity), object.visible)) this.changes++;
-      if (item.cone?.update(object, object.visible && !this.editable && world.inputValue(entity.id, 'in') !== false, !this.editable && world.cameraSees(entity.id))) this.changes++;
+      const shown = this.editable || (entity.mechanism?.type === 'security-camera' && entity.mechanism.cone && world.inputValue(entity.id, 'in') !== false);
+      if (item.cone?.update(object, object.visible && !!shown, !this.editable && world.cameraSees(entity.id))) {
+        this.changes++;
+        // Diagnostic for tests (OUTILS-3): the cameras whose cone is drawn.
+        this.renderer.domElement.dataset.viewCones = String(this.dynamic.filter(other => other.cone?.mesh.visible).length);
+      }
       if (item.rig && !item.posed) {
         // Parts and clips follow the inputs over simulation time (deterministic, visual only).
         const value = world.inputValue(entity.id, 'value');
@@ -1881,8 +1886,9 @@ export class View {
       this.scene.add(belt.mesh);
     }
     let cone: ViewCone | undefined;
-    if (entity.mechanism?.type === 'security-camera' && entity.mechanism.cone) {
-      cone = new ViewCone(entity.mechanism.range, entity.mechanism.halfAngle, parseInt(coneColour(entity.mechanism).slice(1), 16));
+    // Every camera has its cone (lot OUTILS-3): always drawn in the Lab, in the game only when the author shows it.
+    if (entity.mechanism?.type === 'security-camera') {
+      cone = new ViewCone(entity.mechanism.range, entity.mechanism.halfAngle, parseInt(coneColour(entity.mechanism).slice(1), 16), coneBox(this.world?.room.floorPlan, entity.position));
       this.scene.add(cone.mesh);
     }
     let mount: CameraMount | undefined;

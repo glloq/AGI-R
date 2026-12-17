@@ -115,7 +115,7 @@ export const mechanismFields: MechanismFields = {
     sweep: degrees('Balayage de part et d’autre', 0, 171, { help: '0 : la caméra reste fixe.' }),
     period: seconds('Durée d’un aller-retour', 1, 120),
     track: { kind: 'toggle', label: 'Suit le robot quand elle le voit', fallback: true },
-    cone: { kind: 'toggle', label: 'Montre son champ de vision', fallback: true, help: 'Cône rouge translucide : le joueur voit où elle regarde.' },
+    cone: { kind: 'toggle', label: 'Le joueur voit son champ de vision', fallback: true, help: 'Cône translucide jusqu’au sol et aux murs, plus pâle au-delà de sa portée. Toujours visible dans le Lab ; décoché, le joueur ne le voit pas.' },
   },
   printer: {
     sheet: { kind: 'text', label: 'Feuille imprimée', maxLength: 64, identifier: true, help: 'Identifiant d’un marquage (document, texte) de la salle : caché jusqu’à l’impression.' },
