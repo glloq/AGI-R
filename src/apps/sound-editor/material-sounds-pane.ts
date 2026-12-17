@@ -3,7 +3,8 @@ import { el } from '../dom';
 const tagged = <T extends HTMLElement>(node: T, data: Record<string, string>) => { Object.assign(node.dataset, data); return node; };
 import type { Room } from '../../content/room';
 import type { VariantId } from '../../audio/cues';
-import { entityFamily, SOUND_FAMILIES, SOUND_FAMILY_LABELS, type FamilySounds, type SoundFamily } from '../../content/material-sounds';
+import { entityFamily, knockable, objectImpact, SOUND_FAMILIES, SOUND_FAMILY_LABELS, type FamilySounds, type SoundFamily } from '../../content/material-sounds';
+import type { Entity } from '../../content/room';
 
 /**
  * « Matières » (audio v2, A9): one line per material family, its knock and its rolling noise. The
@@ -18,6 +19,24 @@ export interface MaterialPaneHost {
   knock(family: SoundFamily, sound: VariantId | undefined): void;
   /** Plays a second of rolling on a family, the level's sound when it has one. */
   roll(family: SoundFamily, sound: VariantId | undefined): void;
+  /** Shows an object on the plan (SONS-2): the plan goes to its storey and marks it. */
+  locate?(entity: Entity): void;
+}
+
+/** The level with one object's own choc set (undefined: its family's again; « silent »: none). */
+export function withObjectImpact(room: Room, id: string, sound: VariantId | 'silent' | undefined): Room {
+  return {
+    ...room,
+    entities: room.entities.map(entity => {
+      if (entity.id !== id) return entity;
+      const cues = { ...entity.soundCues };
+      if (sound) cues.thud = sound;
+      else delete cues.thud;
+      const { soundCues: _old, ...rest } = entity;
+      void _old;
+      return (Object.keys(cues).length ? { ...rest, soundCues: cues } : rest) as Entity;
+    }),
+  };
 }
 
 const USES = [['impact', 'Choc'], ['roll', 'Roulement']] as const;
@@ -48,6 +67,8 @@ export function materialSoundsPane(host: MaterialPaneHost) {
     el('p', { className: 'sound-result-count' }, 'Chaque matière a déjà un son de choc et de roulement. Changez une ligne seulement si le niveau veut le sien.'),
     rows), { materialSounds: '' });
 
+  // The lists of objects opened stay open when the pane is drawn again (an edit, an undo).
+  const opened = new Set<SoundFamily>();
   function refresh() {
     const room = host.room();
     if (!room) { rows.replaceChildren(); return; }
@@ -73,10 +94,32 @@ export function materialSoundsPane(host: MaterialPaneHost) {
         return el('label', { className: 'material-use' }, el('span', {}, label), select, play);
       });
       const count = counts[family];
+      // SONS-2 (note 65): the objects R-01 can knock into, each with its own choc if wanted.
+      const objects = room.entities.filter(entity => knockable(entity) && entityFamily(entity) === family);
+      const objectRows = objects.map(entity => {
+        const current = objectImpact(entity);
+        const select = tagged(el('select', { ariaLabel: `Choc de ${entity.label}` },
+          el('option', { value: '' }, 'Son de la matière'),
+          el('option', { value: 'silent', selected: current === 'silent' }, 'Silence'),
+          ...library.flatMap(([id, variant]) => variant ? [el('option', { value: id, selected: current === id }, variant.label)] : [])), { objectImpact: entity.id });
+        select.onchange = () => {
+          const now = host.room();
+          if (now) host.commit(withObjectImpact(now, entity.id, (select.value || undefined) as VariantId | 'silent' | undefined));
+          refresh();
+        };
+        const play = tagged(el('button', { type: 'button', title: `Écouter le choc de ${entity.label}` }, '▶'), { objectListen: entity.id });
+        play.onclick = () => { if (select.value !== 'silent') host.knock(family, (select.value || own?.impact || undefined) as VariantId | undefined); };
+        const name = tagged(el('button', { type: 'button', className: 'material-object-name', title: 'Voir sur le plan' }, entity.label), { objectLocate: entity.id });
+        name.onclick = () => host.locate?.(entity);
+        return el('div', { className: current ? 'material-object changed' : 'material-object' }, name, select, play);
+      });
+      const list = objects.length ? tagged(el('details', { className: 'material-objects', open: opened.has(family) },
+        el('summary', {}, `Objets heurtables (${objects.length})`), ...objectRows), { materialObjects: family }) : undefined;
+      if (list) (list as HTMLDetailsElement).ontoggle = () => { if ((list as HTMLDetailsElement).open) opened.add(family); else opened.delete(family); };
       return tagged(el('div', { className: own ? 'material-row changed' : 'material-row' },
         el('strong', {}, SOUND_FAMILY_LABELS[family]),
         el('span', { className: 'sound-source-type' }, count ? `${count} objet${count > 1 ? 's' : ''}` : 'absent'),
-        ...uses), { materialFamily: family });
+        ...uses, ...(list ? [list] : [])), { materialFamily: family });
     }));
   }
   return { pane, refresh };

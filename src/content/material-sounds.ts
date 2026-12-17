@@ -50,3 +50,16 @@ export function familySound(room: Pick<Room, 'settings'>, family: SoundFamily, u
 export function materialSoundRefs(room: Pick<Room, 'settings'>): VariantId[] {
   return Object.values(room.settings?.materialSounds ?? {}).flatMap(sounds => sounds ? [sounds.roll, sounds.impact].filter((id): id is VariantId => !!id) : []);
 }
+
+/**
+ * The knock of one object (lot SONS-2, greg's note 65): its own choc (`soundCues.thud`, a sound of
+ * the level's bank or « silent »), else undefined (its family's then plays).
+ */
+export function objectImpact(entity: Pick<Entity, 'soundCues'> | undefined): VariantId | 'silent' | undefined {
+  const own = entity?.soundCues?.thud;
+  if (own === 'silent') return 'silent';
+  return own && own.startsWith('son-') ? own as VariantId : undefined;
+}
+
+/** Objects R-01 can knock into (solid, not a wall, floor or ceiling of the plan): the ones a choc can be set on. */
+export const knockable = (entity: Entity) => entity.solid && !entity.structure && !entity.id.startsWith('plan-');
