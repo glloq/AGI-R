@@ -8,5 +8,5 @@
 .lab-status-bar [data-status-bar-version] { font: 10px/18px ui-monospace, monospace; color: #6f8590; }
 body.has-lab-status-bar { --lab-bar: 20px; }
 body.has-lab-status-bar .agi-r-build-stamp { display: none !important; }
-/* Room under the bar, except in « Automatiser », which fits its dock to the window itself (atelier left as it is). */
-body.has-lab-status-bar main.is-studio:not(:has(.studio-shell[data-automate])) { padding-bottom: 22px; }
+/* No room added under the bar: the columns and the view already end above it (--lab-bar), and
+   the ateliers that fit themselves to the window (Animer, Automatiser) must not scroll. */
