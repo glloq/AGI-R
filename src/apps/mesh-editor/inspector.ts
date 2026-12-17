@@ -478,7 +478,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
       };
       // Industrial colours are styles of a zone (colour and finish together), not assets.
       const styles = h('div', { className: 'mesh-swatches' }, ...industrialPalette.map(entry => {
-        const swatch = button('', () => model.updateMaterial(index, { color: entry.color, roughness: entry.roughness, metalness: entry.metalness, ...(material.emissive !== undefined ? { emissive: entry.color } : {}) }), `${entry.label} : couleur et finition (rugosité ${entry.roughness}, métal ${entry.metalness})`, { meshZoneStyle: hex(entry.color) });
+        const swatch = button('', () => model.updateMaterial(index, { color: entry.color, roughness: entry.roughness, metalness: entry.metalness, ...(material.emissive !== undefined ? { emissive: entry.color } : {}) }), `${entry.label} : couleur et finition (rugosité ${entry.roughness}, reflectivity ${entry.metalness})`, { meshZoneStyle: hex(entry.color) });
         swatch.className = 'mesh-swatch';
         swatch.style.background = hex(entry.color);
         return swatch;
@@ -513,7 +513,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
         h('label', { className: 'mesh-field' }, h('span', { textContent: 'Deux faces' }), check(!!material.doubleSided, on => model.updateMaterial(index, { doubleSided: on ? true : undefined }), 'Visible des deux côtés (plaque fine, grillage) : coûte plus au rendu')),
         h('details', { className: 'mesh-fine' }, h('summary', { textContent: 'Réglages fins' }),
           numberField('Rugosité', material.roughness, value => model.updateMaterial(index, { roughness: Math.min(1, Math.max(0, value)) }), { step: 0.05, min: 0, max: 1 }),
-          numberField('Métal', material.metalness, value => model.updateMaterial(index, { metalness: Math.min(1, Math.max(0, value)) }), { step: 0.05, min: 0, max: 1 })),
+          numberField('Reflectivity', material.metalness, value => model.updateMaterial(index, { metalness: Math.min(1, Math.max(0, value)) }), { step: 0.05, min: 0, max: 1 })),
         h('div', { className: 'mesh-row' },
           button('Affecter', () => model.assignMaterial(index), 'Mettre les faces choisies dans cette zone', { meshZoneAssign: String(index) }),
           button('Choisir ses faces', () => model.selectMaterial(index), 'Sélectionner les faces de cette zone'),
