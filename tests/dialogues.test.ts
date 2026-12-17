@@ -132,3 +132,9 @@ test('DG-1, réponse 942 : sans réseau, une notification flotte près d’un ha
   expect(zia.post({ do: 'zia', text: 'Re-psst' }, 3, [11, 0, 5.3], undefined, 'notify')).toBe(false);
   expect(zia.state.pending.map(item => item.text)).toEqual(['Allô ?', 'Re-psst']);
 });
+
+test('Complexe DG-1 : ce que le Chat roux envoie (« roux-caisse-oui ») est attendu par une réaction', () => {
+  const room = direct();
+  const sent = dialogueLinks(room).flatMap(item => item.sends.map(send => send.message));
+  for (const message of sent) expect(room.reactions?.some(reaction => reaction.when.some(when => when.on === 'message' && when.message === message))).toBe(true);
+});

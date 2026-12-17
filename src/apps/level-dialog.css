@@ -69,3 +69,7 @@
 .level-boot-preview { width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #000; }
 .level-boot-preview-host { position: absolute; inset: 0; }
 .level-boot-preview-close { position: absolute; top: 8px; left: 8px; }
+/* Docked in the inspector (lot CONSTRUIRE-3): in the right column's place, the view stays usable. */
+.level-dialog.level-docked, .level-dialog.level-docked.level-peek { position: static; width: 100%; height: calc(100vh - 128px - var(--lab-bar, 0px)); max-width: none; margin: 0; border-radius: 6px; }
+.level-dialog.level-docked .level-tabs { flex-wrap: wrap; }
+[data-panel="right"][data-level-docked] > :not(.level-dialog) { display: none; }

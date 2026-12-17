@@ -24,7 +24,14 @@ test('arborescence : « Niveau » ouvre le plan 2D, un onglet des réglages et c
   const dialog = page.getByRole('dialog', { name: /Réglages du niveau/ });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('tab', { name: 'Objectifs' })).toHaveAttribute('aria-selected', 'true');
+  // In the inspector's place, not a modal (CONSTRUIRE-3, note 16); « Agrandir » gives the large window.
+  await expect(dialog).toHaveClass(/level-docked/);
+  await expect(page.locator('[data-panel="right"]')).toHaveAttribute('data-level-docked', '');
+  await dialog.getByRole('button', { name: 'Agrandir les réglages' }).click();
+  await expect(dialog).not.toHaveClass(/level-docked/);
+  await expect(dialog.getByRole('tab', { name: 'Objectifs' })).toHaveAttribute('aria-selected', 'true');
   await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await expect(page.locator('[data-panel="right"]')).not.toHaveAttribute('data-level-docked', '');
   // No « Robot » tab any more (greg 2026-12-11): the robot's row opens its settings in the inspector.
   await expect(tree.locator('[data-tree-item="level:tab:robot"]')).toHaveCount(0);
   await tree.locator('[data-tree-item="robot"] > .scene-tree-row').click();
@@ -42,4 +49,33 @@ test('arborescence : « Niveau » ouvre le plan 2D, un onglet des réglages et c
   // The 2D plan opens from its row.
   await tree.locator('[data-tree-item="level:plan"] > .scene-tree-row').click();
   await expect(page.locator('[data-floor-plan]')).toBeVisible();
+});
+
+test('clic droit dans l’arborescence : renommer un objet et le niveau (CONSTRUIRE-3, note 17)', async ({ page }) => {
+  await openTestRoom(page, fixtureRoom('salles/lampe'), { atelier: 'construire' });
+  await page.getByRole('tab', { name: 'Arborescence' }).click();
+  const tree = page.getByRole('tree', { name: 'Arborescence de la salle' });
+  await page.getByLabel('Rechercher dans la salle').fill('crate-east');
+  const crate = tree.locator('[data-tree-item="crate-east"] > .scene-tree-row');
+  await crate.click({ button: 'right' });
+  const field = tree.locator('[data-tree-rename]');
+  await expect(field).toBeFocused();
+  await field.fill('Caisse rouge');
+  await field.press('Enter');
+  await expect(crate.locator('.scene-tree-label')).toHaveText('Caisse rouge');
+  // Échap keeps the old name.
+  await crate.click({ button: 'right' });
+  await field.fill('Autre nom');
+  await field.press('Escape');
+  await expect(crate.locator('.scene-tree-label')).toHaveText('Caisse rouge');
+  // The lights of the room, first in its group (LUMIERE-1, note 15).
+  await page.getByLabel('Rechercher dans la salle').fill('');
+  await page.getByRole('button', { name: 'Tout déplier' }).click();
+  await expect(tree.locator('[data-tree-item^="room-light:"]').first()).toContainText(/\d+ lampes?/);
+  // The root: the level's name.
+  const root = tree.locator(':scope > [data-tree-item="level"] > .scene-tree-row');
+  await root.click({ button: 'right' });
+  await field.fill('Ma salle');
+  await field.press('Enter');
+  await expect(root.locator('.scene-tree-label')).toHaveText('Niveau « Ma salle »');
 });
