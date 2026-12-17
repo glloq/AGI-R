@@ -332,6 +332,7 @@ test('ouvre AGI-R Studio et va-et-vient avec le plan 2D sur la même salle', asy
   await expect(page.locator('.studio-brand')).toHaveText('AGI-R Lab');
   // The 2D plan (« Charger ») opens the room being played and brings it back into the 3D editor.
   const loading = await openFiles(page, 'Charger');
+  await loading.locator('[data-load-more] summary').click();
   await loading.getByRole('button', { name: 'Plan 2D et fichiers' }).click();
   await expect(page.getByRole('heading', { name: 'Plan 2D et fichiers', level: 1 })).toBeVisible();
   // « socket » is a station of the « Objets, modules et console » room.
@@ -350,6 +351,7 @@ test('ouvre la salle en cours dans le plan 2D depuis « Charger »', async ({ pa
   await openTestRoom(page, fixtureRoom('salles/timed'), { start: 'sandbox' });
   await untilPlayable(page);
   const loading = await openFiles(page, 'Charger');
+  await loading.locator('[data-load-more] summary').click();
   await loading.getByRole('button', { name: 'Plan 2D et fichiers' }).click();
   await expect(page.getByRole('heading', { name: 'Plan 2D et fichiers', level: 1 })).toBeVisible();
   await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
@@ -554,10 +556,10 @@ test('édite la salle dans la vue 3D : sélection, glisser sur la grille, quart 
   const moved = Number(await crateX.inputValue());
   expect(Math.abs(moved / 0.05 - Math.round(moved / 0.05))).toBeLessThan(1e-6);
   await expect(panel.getByLabel('Largeur')).toHaveValue('0.9');
-  // A quarter turn: R turns by the rotation step of the bar over the view (10° by default).
+  // A quarter turn: Maj+R (q. 841) turns by the rotation step of the bar over the view (10° by default).
   await page.locator('.editor-topbar').getByLabel('Rotation').selectOption('90');
   await editCanvas.focus();
-  await page.keyboard.press('r');
+  await page.keyboard.press('Shift+R');
   await expect(panel.getByLabel('Largeur')).toHaveValue('0.6');
   await expect(panel.getByLabel('Profondeur')).toHaveValue('0.9');
   // Adding is the catalogue's job (left): a click adds the element at the centre of the view.

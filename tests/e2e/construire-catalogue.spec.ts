@@ -41,10 +41,11 @@ test('catalogue : objets et assemblages ; outils : un tuyau se pose point par po
   // « Outils » (lot OU-1): named tiles by group, the tools to come greyed.
   await left.getByRole('tab', { name: 'Outils' }).click();
   const home = left.locator('[data-tools-home]');
-  // greg's order (AC-4, docs/93): what leads out of the room first, drawn lines last.
-  await expect(home.locator('.tools-group h4')).toHaveText(['Passages', 'Afficher et diffuser', 'Actionner', 'Parcours', 'Jeux', 'Tracer']);
-  await expect(home.locator('.tools-group').first().getByRole('button')).toHaveText(['Portes et trappes', 'Conduits']);
-  await expect(home.locator('.tools-group').last().getByRole('button')).toHaveText(['Électrique', 'Tuyaux', 'Marquage', 'Balisage lumineux', 'Bordures et rambardes']);
+  // greg's 4 families (lot OUTILS-1, notes 18, 22, 24 to 27).
+  await expect(home.locator('.tools-group h4')).toHaveText(['Architecture', 'Affichage et médias', 'Interactions', 'Déco et construction']);
+  await expect(home.locator('.tools-group').first().getByRole('button')).toHaveText(['Portes et trappes', 'Conduits', 'Balisage lumineux']);
+  await expect(home.locator('.tools-group').nth(2).getByRole('button')).toHaveText(['Actionneurs', 'Plateformes', 'Mini-jeux']);
+  await expect(home.locator('.tools-group').last().getByRole('button')).toHaveText(['Industrie', 'Électrique', 'Tuyaux', 'Bordures et rambardes', 'Marquage']);
   await expect(home.locator('.tools-soon')).toHaveCount(1);
   for (const tile of await home.locator('.tools-soon').all()) await expect(tile).toBeDisabled();
   // A tile opens the tool's panel (lots TR-5, TR-11): a rail of small tool pictures, the family shown

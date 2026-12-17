@@ -56,19 +56,21 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
       </div>
       <div class="resource-bar" data-resource-bar data-state="unknown" aria-label="Budget de ressources du niveau"></div>
       <dialog class="studio-modal" data-load aria-label="Charger une scène">
-        <h2>Charger une scène</h2>
+        <h2>Charger</h2>
         <section class="browser-maps" data-room-drafts aria-label="Cartes gardées dans ce navigateur" hidden>
-          <h3>Dans ce navigateur</h3>
-          <p class="hint">Cartes modifiées et pas encore exportées, gardées ici en secours (les 8 dernières).</p>
+          <h3>Mes sauvegardes</h3>
+          <p class="hint">Cartes modifiées pas encore exportées, gardées dans ce navigateur (les 8 dernières).</p>
           <ul data-room-drafts-list></ul>
         </section>
-        <p class="hint">Niveaux complets ou démos d’un mécanisme. Les autres scènes s’ouvrent par leur lien.</p>
-        <label for="lab-scene">Scène</label> <select id="lab-scene" data-scene></select>
+        <p class="hint">Niveaux du dépôt : un clic l’ouvre.</p>
+        <p class="load-scene-row" data-load-scene-row hidden><label for="lab-scene">Scène</label> <select id="lab-scene" data-scene></select></p>
         <span class="studio-scene" data-station-wrap hidden><label for="lab-station">Station</label> <select id="lab-station" data-station></select></span>
-        <label for="studio-room-file">Ouvrir un fichier de niveau</label>
-        <input id="studio-room-file" type="file" accept=".agir,.json,application/json" data-room-file>
-        <p class="hint">Un seul fichier : il contient la salle et ses textures et modèles importés.</p>
-        <p><button type="button" data-edit-scene title="La salle en cours s’ouvre dans le plan 2D ; « Revenir au Studio 3D » la rapporte ici">Plan 2D et fichiers</button></p>
+        <details class="load-file" data-load-more><summary>Fichier ou plan 2D…</summary>
+          <label for="studio-room-file">Ouvrir un fichier de niveau</label>
+          <input id="studio-room-file" type="file" accept=".agir,.json,application/json" data-room-file>
+          <p class="hint">Un seul fichier : il contient la salle et ses textures et modèles importés.</p>
+          <p><button type="button" data-edit-scene title="La salle en cours s’ouvre dans le plan 2D ; « Revenir au Studio 3D » la rapporte ici">Plan 2D et fichiers</button></p>
+        </details>
         <form method="dialog"><button>Fermer</button></form>
       </dialog>
       <dialog class="studio-modal" data-assets aria-label="Ressources">
@@ -87,19 +89,26 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
         ${files.export}
         <form method="dialog"><button>Fermer</button></form>
       </dialog>
-      <dialog class="studio-modal" data-new-room aria-label="Nouvelle scène">
+      <dialog class="studio-modal new-scene" data-new-room aria-label="Nouvelle scène">
         <h2>Nouvelle scène</h2>
-        <form data-new-room-form>
-          <label>Modèle de salle <select name="template">${templates}</select></label>
-          <div class="studio-dimensions">
-            <label>Largeur (m) <input name="width" type="number" min="2" max="12" step="0.1" value="6" required></label>
-            <label>Profondeur (m) <input name="depth" type="number" min="2" max="12" step="0.1" value="6" required></label>
-            <label>Hauteur (m) <input name="height" type="number" min="2" max="4" step="0.1" value="2.5" required></label>
-          </div>
-          <p class="actions"><button type="submit">Créer et éditer</button>
-            <button type="button" data-open-floor-plan title="Pièces, murs et portes sur un plan 2D, textures par pièce, toutes dimensions">Plan d’étage…</button>
-            <button type="button" data-new-room-close>Fermer</button></p>
-        </form>
+        <div class="new-styles" role="group" aria-label="Style de départ" data-new-styles></div>
+        <figure class="new-preview" data-new-preview></figure>
+        <p class="hint" data-new-summary></p>
+        <p class="actions"><button type="button" data-new-create>Créer ce plan</button>
+          <button type="button" data-open-floor-plan title="Le plan choisi ouvert dans le plan 2D : pièces, murs, portes, conduits, étages">Modifier ce plan…</button>
+          <button type="button" data-new-room-close>Fermer</button></p>
+        <details class="new-template" data-new-template>
+          <summary>Depuis un modèle de salle 3D…</summary>
+          <form data-new-room-form>
+            <label>Modèle de salle <select name="template">${templates}</select></label>
+            <div class="studio-dimensions">
+              <label>Largeur (m) <input name="width" type="number" min="2" max="12" step="0.1" value="6" required></label>
+              <label>Profondeur (m) <input name="depth" type="number" min="2" max="12" step="0.1" value="6" required></label>
+              <label>Hauteur (m) <input name="height" type="number" min="2" max="4" step="0.1" value="2.5" required></label>
+            </div>
+            <p class="actions"><button type="submit">Créer et éditer</button></p>
+          </form>
+        </details>
       </dialog>
 ${lightingPanelMarkup}
 ${floorPlanMarkup}
@@ -231,7 +240,12 @@ ${floorPlanMarkup}
     };
   }
   for (const [button, dialog] of [['[data-open-help]', '[data-help]'], ['[data-open-settings]', '[data-settings]'], ['[data-open-load]', '[data-load]'], ['[data-open-export]', '[data-export]'], ['[data-open-assets]', '[data-assets]'], ['[data-open-new]', '[data-new-room]']] as const) {
-    host.querySelector<HTMLButtonElement>(button)!.onclick = () => host.querySelector<HTMLDialogElement>(dialog)!.showModal();
+    // One click opens the window, the next closes it (« Charger », lot OUTILS-2, note 4).
+    host.querySelector<HTMLButtonElement>(button)!.onclick = () => {
+      const window = host.querySelector<HTMLDialogElement>(dialog)!;
+      if (window.open) window.close();
+      else window.showModal();
+    };
   }
   // Ateliers (docs/41): « Construire » is the editor itself, so it only has to close the atelier
   // that is open. Its pressed state mirrors the other segments'.

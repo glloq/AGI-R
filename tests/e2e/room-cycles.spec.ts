@@ -3,7 +3,18 @@
 // where the reflection environment must be built once per visit and shared (docs/engine/11 § 8).
 // The long version, with the heap and the long tasks, is tools/engine-audit/room-cycles.mjs.
 import { expect, test, type Page } from '@playwright/test';
-import { chooseScene, setProfile } from './helpers';
+import { setProfile } from './helpers';
+
+/** The scene changed with the « Charger » window kept open, as before OUTILS-2: the view behind
+ * stays the same from one trip to the next (the open window hides it the same way each time). */
+async function chooseScene(page: Page, scene: string) {
+  const dialog = page.getByRole('dialog', { name: 'Charger une scène' });
+  if (!await dialog.isVisible()) await page.getByRole('button', { name: 'Charger', exact: true }).click();
+  await dialog.locator('[data-scene]').evaluate((select, value) => {
+    (select as HTMLSelectElement).value = value;
+    select.dispatchEvent(new Event('change'));
+  }, scene);
+}
 
 type Live = Record<'textures' | 'buffers' | 'programs' | 'shaders' | 'framebuffers' | 'renderbuffers' | 'vertexArrays', number>;
 

@@ -1,3 +1,4 @@
+import { mountLoadList } from './load-list';
 import { watchModalCrosses } from './modal-cross';
 import { mountLabStatusBar } from './lab-status-bar';
 import type { GraphicsProfile } from '../core/profile-advisor';
@@ -72,6 +73,8 @@ export function mount(host: HTMLElement) {
   let sceneUrl = location.href;
   // A short sorted choice (demonstration levels, technical demos); a scene opened by its link is added.
   fillGroupedOptions(scene, labShowcase());
+  // « Charger » condensed (lot OUTILS-2): the levels as a list, one click opens one.
+  mountLoadList(host.querySelector<HTMLDialogElement>('[data-load]')!, scene);
   const showScene = (key: string) => {
     ensureSceneOption(scene, findLabScene(key));
     scene.value = key;

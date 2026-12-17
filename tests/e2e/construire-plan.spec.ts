@@ -44,9 +44,9 @@ test('Construire sur le plan 2D : choisir, glisser, annuler, tourner, vue 3D prÃ
   // The keys of the view work from the plan: Ctrl+Z puts it back.
   await page.keyboard.press('Control+z');
   await expect.poll(async () => (await spots()).manivelle).toEqual(before);
-  // R turns it, from the plan too.
+  // Maj+R (q. 841) turns it, from the plan too.
   const angle = await plan.getAttribute('data-plan-angle');
-  await page.keyboard.press('r');
+  await page.keyboard.press('Shift+R');
   await expect(plan).not.toHaveAttribute('data-plan-angle', angle!);
   await page.keyboard.press('Control+z');
   await expect(plan).toHaveAttribute('data-plan-angle', angle!);
