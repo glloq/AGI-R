@@ -3,6 +3,7 @@ import { aiCast, aiCastIds, type AiCastId } from './ai-cast';
 import { artworkIds } from './surface-materials';
 import { faceIds } from './console-faces';
 import { ziaDirections, ziaMoods } from './zia';
+import { conditionSchema } from './reactions';
 
 /**
  * Dialogues of the level's AIs (lot DG-1, docs/98, greg 2026-12-17): the logic of ZIA and the
@@ -57,6 +58,8 @@ const nodeSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('wait'), id, at, ...exit, seconds: z.number().check(z.gte(0.1), z.lte(DIALOGUE_LIMITS.wait)), look: z._default(z.enum(waitLooks), 'none'), who }),
   z.strictObject({ kind: z.literal('mood'), id, at, ...exit, who, mood: z.optional(z.enum(ziaMoods)), affection: z.optional(z.int().check(z.gte(-100), z.lte(100))) }),
   z.strictObject({ kind: z.literal('face'), id, at, ...exit, who, face: z.enum(faceIds), seconds: z._default(z.number().check(z.gte(0.2), z.lte(30)), 2) }),
+  /** Lot DG-4a (greg's answer 945): reads the level's logic (memories, ZIA, the player's plays…). */
+  z.strictObject({ kind: z.literal('if'), id, at, if: conditionSchema, then: z.optional(z.strictObject(exit)), else: z.optional(z.strictObject(exit)) }),
   z.strictObject({ kind: z.literal('end'), id, at, send: z.optional(message) }),
 ]);
 
@@ -80,7 +83,7 @@ export type DialogueNodeKind = DialogueNode['kind'];
 /** Names of the nodes in the Lab. */
 export const DIALOGUE_NODE_WORDS: Readonly<Record<DialogueNodeKind, string>> = {
   start: 'Départ', say: 'Message', choice: 'Question à choix', typed: 'Question texte',
-  wait: 'Attente', mood: 'Humeur', face: 'Animation', end: 'Fin',
+  wait: 'Attente', mood: 'Humeur', face: 'Animation', if: 'Condition', end: 'Fin',
 };
 
 /** Every output of the nodes, with its label (the choice, the words, « suite »). */
@@ -91,6 +94,9 @@ export function nodeExits(nodes: readonly DialogueNode[]) {
     else if (node.kind === 'typed') {
       for (const out of node.outs) exits.push({ node: node.id, label: out.label, next: out.next, send: out.send });
       exits.push({ node: node.id, label: 'autre chose', next: node.other?.next, send: node.other?.send });
+    } else if (node.kind === 'if') {
+      exits.push({ node: node.id, label: 'oui', next: node.then?.next, send: node.then?.send });
+      exits.push({ node: node.id, label: 'non', next: node.else?.next, send: node.else?.send });
     } else if (node.kind === 'end') exits.push({ node: node.id, label: 'fin', send: node.send });
     else exits.push({ node: node.id, label: 'suite', next: node.next, send: node.send });
   }

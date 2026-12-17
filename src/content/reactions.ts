@@ -134,7 +134,7 @@ export function termHolds(term: Term, read: TermReader): boolean {
   return typeof value === 'number' && compareValue(term.compare, value, term.value);
 }
 
-const conditionSchema = z.strictObject({
+export const conditionSchema = z.strictObject({
   /** `all`: every term; `any`: one at least; `at-least`: `count` of them. */
   mode: z._default(z.enum(['all', 'any', 'at-least']), 'all'),
   count: z.optional(int(1, REACTION_LIMITS.terms)),

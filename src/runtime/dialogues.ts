@@ -3,7 +3,7 @@ import type { FaceId } from '../content/console-faces';
 import { speakerOf, type Dialogue, type DialogueNode } from '../content/dialogues';
 import type { ZiaMood } from '../content/zia';
 import { keywordFits, wordFamilies, type ZiaKeywords } from '../content/zia-keywords';
-import type { Step } from '../content/reactions';
+import type { Condition, Step } from '../content/reactions';
 
 type ZiaStep = Extract<Step, { do: 'zia' }>;
 
@@ -35,6 +35,8 @@ export interface DialogueHost {
   mood(who: AiCastId, mood: ZiaMood | undefined, affection: number | undefined): void;
   /** A message to the level's logic. */
   send(message: string): void;
+  /** Lot DG-4a: whether a condition of the level's logic holds now. */
+  holds(condition: Condition): boolean;
 }
 
 /** At most this many nodes are crossed in one tick by a run (a graph without wait never loops forever). */
@@ -161,6 +163,7 @@ export class Dialogues {
           break;
         case 'mood': host.mood(who, node.mood, node.affection); this.follow(run, node, host); break;
         case 'face': this.face(who, node.face, time + node.seconds); this.follow(run, node, host); break;
+        case 'if': this.follow(run, (host.holds(node.if) ? node.then : node.else) ?? {}, host); break;
         case 'end': this.follow(run, { send: node.send }, host); break;
       }
       changed = true;

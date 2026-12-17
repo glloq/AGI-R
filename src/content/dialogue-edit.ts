@@ -24,6 +24,10 @@ export function nodeOuts(node: DialogueNode): NodeOut[] {
       ...node.outs.map((out, at) => ({ key: `out.${at}`, label: out.label, next: out.next, send: out.send })),
       { key: 'other', label: 'autre chose', next: node.other?.next, send: node.other?.send },
     ];
+    case 'if': return [
+      { key: 'then', label: 'oui', next: node.then?.next, send: node.then?.send },
+      { key: 'else', label: 'non', next: node.else?.next, send: node.else?.send },
+    ];
     case 'end': return [];
     default: return [{ key: 'next', label: 'suite', next: node.next, send: node.send }];
   }
@@ -77,6 +81,7 @@ export function defaultNode(kind: DialogueNodeKind, id: string, at?: [number, nu
     case 'wait': return { kind, id, ...place, seconds: 2, look: 'thinking' };
     case 'mood': return { kind, id, ...place, mood: 'happy' };
     case 'face': return { kind, id, ...place, face: 'happy', seconds: 2 };
+    case 'if': return { kind, id, ...place, if: { mode: 'all', terms: [{ ziaAffection: 'at-least', value: 50 }] } };
     case 'end': return { kind, id, ...place };
   }
 }
@@ -124,50 +129,42 @@ export function dialogueStarters(room: Pick<Room, 'reactions'>, id: string) {
 const mapNode = (dialogue: Dialogue, id: string, change: (node: DialogueNode) => DialogueNode): Dialogue =>
   ({ ...dialogue, nodes: dialogue.nodes.map(node => node.id === id ? change(node) : node) });
 
-/** Sets where the output `key` of node `id` leads (undefined: nowhere, the dialogue ends there). */
-export function linkOut(dialogue: Dialogue, id: string, key: string, to: string | undefined): Dialogue {
-  const next = to === id ? undefined : to;
-  const set = <T extends { next?: string | undefined }>(item: T): T => {
-    const copy = { ...item };
-    if (next) copy.next = next; else delete copy.next;
-    return copy;
-  };
+type Exit = { next?: string | undefined; send?: string | undefined };
+/** A copy of an exit with `key` set (removed when empty). */
+function setKey(item: Exit, key: 'next' | 'send', value: string | undefined): Exit {
+  const copy = { ...item };
+  if (value) copy[key] = value; else delete copy[key];
+  return copy;
+}
+
+/** Changes the exit `key` of node `id` (« next », « choice.N », « out.N », « other », « then », « else »). */
+function changeExit(dialogue: Dialogue, id: string, key: string, field: 'next' | 'send', value: string | undefined): Dialogue {
+  const [part, index] = key.split('.') as [string, string | undefined];
   return mapNode(dialogue, id, node => {
-    const [part, index] = key.split('.') as [string, string | undefined];
-    if (node.kind === 'choice' && part === 'choice') return { ...node, choices: node.choices.map((choice, at) => at === Number(index) ? set(choice) : choice) };
-    if (node.kind === 'typed' && part === 'out') return { ...node, outs: node.outs.map((out, at) => at === Number(index) ? set(out) : out) };
-    if (node.kind === 'typed' && part === 'other') {
-      const other = set(node.other ?? {});
-      const copy = { ...node };
-      delete copy.other;
-      return Object.keys(other).length ? { ...copy, other } : copy;
+    if (node.kind === 'choice' && part === 'choice') return { ...node, choices: node.choices.map((choice, at) => at === Number(index) ? { ...choice, ...setKey(choice, field, value), label: choice.label } as typeof choice : choice) };
+    if (node.kind === 'typed' && part === 'out') return { ...node, outs: node.outs.map((out, at) => at === Number(index) ? setKey(out, field, value) as typeof out : out) };
+    const branch = node.kind === 'typed' && part === 'other' ? 'other' : node.kind === 'if' && (part === 'then' || part === 'else') ? part : undefined;
+    if (branch) {
+      const holder = node as Record<string, unknown>;
+      const exit = setKey((holder[branch] as Exit | undefined) ?? {}, field, value);
+      const copy = { ...holder };
+      if (Object.keys(exit).length) copy[branch] = exit; else delete copy[branch];
+      return copy as DialogueNode;
     }
-    if (node.kind !== 'end' && node.kind !== 'choice' && node.kind !== 'typed' && part === 'next') return set(node);
+    if (node.kind === 'end') return field === 'send' ? setKey(node, 'send', value) as DialogueNode : node;
+    if (node.kind !== 'choice' && node.kind !== 'typed' && node.kind !== 'if' && part === 'next') return setKey(node, field, value) as DialogueNode;
     return node;
   });
 }
 
+/** Sets where the output `key` of node `id` leads (undefined: nowhere, the dialogue ends there). */
+export function linkOut(dialogue: Dialogue, id: string, key: string, to: string | undefined): Dialogue {
+  return changeExit(dialogue, id, key, 'next', to === id ? undefined : to);
+}
+
 /** Sets the level's message an output sends (empty: none). */
 export function sendOut(dialogue: Dialogue, id: string, key: string, message: string): Dialogue {
-  const set = <T extends { send?: string | undefined }>(item: T): T => {
-    const copy = { ...item };
-    if (message) copy.send = message; else delete copy.send;
-    return copy;
-  };
-  return mapNode(dialogue, id, node => {
-    const [part, index] = key.split('.') as [string, string | undefined];
-    if (node.kind === 'choice' && part === 'choice') return { ...node, choices: node.choices.map((choice, at) => at === Number(index) ? set(choice) : choice) };
-    if (node.kind === 'typed' && part === 'out') return { ...node, outs: node.outs.map((out, at) => at === Number(index) ? set(out) : out) };
-    if (node.kind === 'typed' && part === 'other') {
-      const other = set(node.other ?? {});
-      const copy = { ...node };
-      delete copy.other;
-      return Object.keys(other).length ? { ...copy, other } : copy;
-    }
-    if (node.kind === 'end') return set(node);
-    if (node.kind !== 'choice' && node.kind !== 'typed' && part === 'next') return set(node);
-    return node;
-  });
+  return changeExit(dialogue, id, key, 'send', message || undefined);
 }
 
 /**
@@ -176,7 +173,7 @@ export function sendOut(dialogue: Dialogue, id: string, key: string, message: st
  */
 export function addNode(dialogue: Dialogue, kind: DialogueNodeKind, from?: { node: string; key: string }): { dialogue: Dialogue; id: string } | undefined {
   if (kind === 'start' || dialogue.nodes.length >= DIALOGUE_LIMITS.nodes) return undefined;
-  const id = freeId(kind === 'say' ? 'message' : kind === 'choice' ? 'question' : kind === 'typed' ? 'question-texte' : kind === 'wait' ? 'attente' : kind === 'mood' ? 'humeur' : kind === 'face' ? 'animation' : 'fin', dialogue.nodes.map(node => node.id));
+  const id = freeId(kind === 'say' ? 'message' : kind === 'choice' ? 'question' : kind === 'typed' ? 'question-texte' : kind === 'wait' ? 'attente' : kind === 'mood' ? 'humeur' : kind === 'face' ? 'animation' : kind === 'if' ? 'condition' : 'fin', dialogue.nodes.map(node => node.id));
   const places = dialogueLayout(dialogue);
   const source = from ? dialogue.nodes.find(node => node.id === from.node) : undefined;
   const sourceAt = source ? places.get(source.id) : undefined;

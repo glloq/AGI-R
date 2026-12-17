@@ -25,6 +25,7 @@ Un dialogue : `{ id, label, who?, nodes }` ; `who` = l'IA qui parle par défaut 
 | Attente | secondes, ce que fait l'IA pendant (réfléchit, cherche, rien) | 1 |
 | Humeur | qui, humeur, affection (ZIA) | 1 |
 | Animation | expression ou geste du visage | 1 |
+| Condition (DG-4a, réponse 945) | conditions de la logique : humeur et affection de ZIA, mémoires, parties précédentes du joueur (les autres termes se règlent dans Automatiser) | 2 : « oui », « non » |
 | Fin | — | 0 (peut envoyer un message) |
 
 ## Contrat avec Automatiser (fil Automatiser, docs/97)

@@ -17,6 +17,7 @@ function host() {
     answered: seq => answers.get(seq),
     mood: (who, mood) => { moods.push([who, mood]); },
     send: message => { sent.push(message); },
+    holds: () => true,
   };
   return { self, posts, answers, sent, moods };
 }
@@ -137,4 +138,22 @@ test('Complexe DG-1 : ce que le Chat roux envoie (« roux-caisse-oui ») est att
   const room = direct();
   const sent = dialogueLinks(room).flatMap(item => item.sends.map(send => send.message));
   for (const message of sent) expect(room.reactions?.some(reaction => reaction.when.some(when => when.on === 'message' && when.message === message))).toBe(true);
+});
+
+test('DG-4a : un nœud Condition lit la logique du niveau (affection de ZIA, mémoire) et prend « oui » ou « non »', async () => {
+  const { World } = await import('../src/runtime/world');
+  const room = direct();
+  const dialogue = dialoguesSchema.parse([{ id: 'lit', label: 'Lit', nodes: [
+    { kind: 'start', id: 's', next: 'si' },
+    { kind: 'if', id: 'si', if: { mode: 'all', terms: [{ ziaAffection: 'at-least', value: 40 }, { memory: 'zia-oui-dits', compare: 'at-least', value: 1 }] },
+      then: { next: 'oui' }, else: { next: 'non', send: 'pas-encore' } },
+    { kind: 'say', id: 'oui', text: 'Tu m’as déjà dit oui.' },
+    { kind: 'say', id: 'non', text: 'Jamais de oui ?' },
+  ] }])[0]!;
+  expect(nodeExits(dialogue.nodes).filter(exit => exit.node === 'si').map(exit => exit.label)).toEqual(['oui', 'non']);
+  const world = new World({ ...room, dialogues: [...(room.dialogues ?? []), dialogue] });
+  at(world, 4, 3);
+  world.dialogues.start('lit');
+  settle(world, 0.2);
+  expect(world.zia.state.posts.at(-1)?.text).toBe('Jamais de oui ?');
 });
