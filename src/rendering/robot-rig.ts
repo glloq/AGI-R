@@ -27,6 +27,8 @@ export interface RobotRig {
   warn?(lit: boolean): void;
   /** The head taps a control (lot ACTIONS-1), `taps` times for a code, turned `yaw` towards it. */
   strike?(taps: number, yaw?: number): void;
+  /** A trainee's cardboard box over the arms, which are not drawn (lot ROBOT-3). */
+  trainee?(on: boolean): void;
   update(position: Vector3Tuple, heading: number, spin?: number): void;
   outline(points?: number[]): number[];
   readonly beltPhases: readonly number[];

@@ -1,4 +1,4 @@
-import { Box3, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3, type BufferGeometry, type Object3D, type Vector3Tuple } from 'three';
+import { Box3, BoxGeometry, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3, type BufferGeometry, type Object3D, type Vector3Tuple } from 'three';
 import { createOverheatLed, disposeLed, placeOnBack } from './overheat-led';
 import type { RobotModeId } from '../content/robot-modes';
 import { robotDimensions } from '../runtime/robot';
@@ -87,6 +87,12 @@ const LEG_KEYS = ['tilt', 'hip', 'shin', 'lift', 'ahead', 'lean'] as const;
  * until the mode clips exist, question 781). Parts that do not move yet (arms, fingers) are merged
  * with the hinge that moves them now: a dozen draw calls for the whole robot.
  */
+/** The nodes of the arms and the gripper's fingers in the export (tools/robot-beta/convert.mjs). */
+const ARM_NODE = /^(PIVOT_(shoulder|elbow|wrist|finger)_|SLIDE_ram_|arm_|finger_)/;
+/** The trainee's box: a margin round the arms, the colour of cardboard. */
+const TRAINEE_MARGIN = 0.012;
+const TRAINEE_CARDBOARD = 0xb48a58;
+
 export class BetaRobot implements RobotRig {
   readonly group = new Group();
   readonly triangles: number;
@@ -126,6 +132,12 @@ export class BetaRobot implements RobotRig {
   /** Shins mesh: the lower part (grey cube) stays on the foot; vertices from `upperStart` (the upper
    * shin, under the knee) slide along the leaning shin. */
   private upperStart = 0;
+  /** Indices of the hull before its arms (lot ROBOT-3); 0: no arms in the model. */
+  private hullCount = 0;
+  /** The arms' bounds, in the hull's frame. */
+  private readonly armBox = new Box3();
+  /** The trainee's cardboard box over the arms (lot ROBOT-3), made the first time. */
+  private box: Mesh | undefined;
   private upperBase = new Float32Array(0);
   private lowerBase = new Float32Array(0);
   private readonly upperTop = new Vector3();
@@ -206,7 +218,11 @@ export class BetaRobot implements RobotRig {
       const isGlow = !geometry.getAttribute('color');
       geometry.applyMatrix4(new Matrix4().copy(owner.matrixWorld).invert().multiply(mesh.matrixWorld));
       let upper = false;
-      for (let node: Object3D | null = mesh.parent; node && node !== owner; node = node.parent) if (knees.includes(node)) upper = true;
+      for (let node: Object3D | null = mesh.parent; node && node !== owner; node = node.parent) {
+        if (knees.includes(node)) upper = true;
+        // The arms and their fingers (merged with the hull): last in its mesh, so a trainee drops them.
+        if (owner === this.chassis && !isGlow && ARM_NODE.test(node.name)) upper = true;
+      }
       const key = `${owner.name}|${isGlow}|${upper}`;
       const bin = bins.get(key) ?? { owner, glow: isGlow, geometries: [], name: isGlow ? `${owner.name}_glow` : `${owner.name}_mesh` };
       bin.geometries.push(toFloat(geometry));
@@ -222,6 +238,20 @@ export class BetaRobot implements RobotRig {
     } else if (upperBin) {
       bins.delete('SLIDE_shins|false|true');
       bins.set('SLIDE_shins|false|false', upperBin);
+    }
+    // The arms, after the rest of the hull in one mesh: a trainee's box hides them (lot ROBOT-3).
+    const hull = bins.get(`${this.chassis.name}|false|false`);
+    const arms = bins.get(`${this.chassis.name}|false|true`);
+    if (arms) {
+      bins.delete(`${this.chassis.name}|false|true`);
+      for (const geometry of arms.geometries) {
+        geometry.computeBoundingBox();
+        this.armBox.union(geometry.boundingBox!);
+      }
+      if (hull) {
+        this.hullCount = hull.geometries.reduce((sum, geometry) => sum + (geometry.index ? geometry.index.count : geometry.getAttribute('position').count), 0);
+        hull.geometries.push(...arms.geometries);
+      } else bins.set(`${this.chassis.name}|false|false`, arms);
     }
     let eyes: Mesh | undefined;
     for (const bin of bins.values()) {
@@ -715,6 +745,34 @@ export class BetaRobot implements RobotRig {
       placeOnBack(this.led, this.pitch);
     }
     this.led.visible = lit;
+  }
+
+  /**
+   * A trainee (lot ROBOT-3, note 43): a low-poly cardboard box over the arms, which are no longer
+   * drawn (their part of the hull mesh is cut off); only the gripper is refused by the World.
+   */
+  trainee(on: boolean) {
+    const hull = this.chassis.getObjectByName(`${this.chassis.name}_mesh`) as Mesh | undefined;
+    if (hull && this.hullCount) hull.geometry.setDrawRange(0, on ? this.hullCount : Infinity);
+    if (!on && !this.box) return;
+    if (!this.box && !this.armBox.isEmpty()) {
+      const size = this.armBox.getSize(new Vector3()).addScalar(TRAINEE_MARGIN * 2);
+      const geometry = new BoxGeometry(size.x, size.y, size.z);
+      this.geometries.add(geometry);
+      const cardboard = new MeshStandardMaterial({ color: TRAINEE_CARDBOARD, roughness: 0.95, metalness: 0 });
+      this.materials.push(cardboard);
+      this.box = new Mesh(geometry, cardboard);
+      this.box.name = 'trainee_box';
+      this.box.castShadow = true;
+      this.box.receiveShadow = true;
+      this.armBox.getCenter(this.box.position);
+      this.chassis.add(this.box);
+    }
+    if (this.box) this.box.visible = on;
+  }
+
+  get isTrainee() {
+    return this.box?.visible === true;
   }
 
   dispose() {

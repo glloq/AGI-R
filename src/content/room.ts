@@ -1222,6 +1222,11 @@ export const roomDocumentSchema = z.strictObject({
      */
     capabilityStates: z.optional(capabilityStartSchema),
     /**
+     * A trainee R-01 (lot ROBOT-3, note 43): its arms under a cardboard box, the gripper refused
+     * (as `capabilities.gripper: 'off'`); the rest works. Absent: the arms are free.
+     */
+    trainee: z.optional(z.literal(true)),
+    /**
      * Robot modes (v44, ADR 0092): the shapes the player may take here and the one at the start.
      * Absent: the tall tank only, as before v44.
      */

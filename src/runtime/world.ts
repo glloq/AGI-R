@@ -544,7 +544,7 @@ export class World {
     this.globals = options.globals ?? new Map();
     this.acquired = options.acquired ?? new Set();
     this.capabilities = new RobotCapabilities({
-      sources: this.room.settings?.capabilities, start: this.room.settings?.capabilityStates, campaign: options.campaign, acquired: this.acquired,
+      sources: this.room.settings?.trainee ? { ...this.room.settings.capabilities, gripper: 'off' } : this.room.settings?.capabilities, start: this.room.settings?.capabilityStates, campaign: options.campaign, acquired: this.acquired,
     });
     this.player = [...this.room.spawn];
     this.body = new RobotBody(this.room.battery);

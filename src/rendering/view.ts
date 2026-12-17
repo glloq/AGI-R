@@ -1231,6 +1231,10 @@ export class View {
     this.rig.crouch(look.charge ?? 0);
     this.rig.holdObject(Boolean(world.heldObject));
     this.rig.warn?.(Boolean(world.body.overheated) && (!this.blinks || blinkOn(world.seconds)));
+    // ROBOT-3: a trainee level hides the arms under a cardboard box (the gripper is refused).
+    const trainee = Boolean(world.room.settings?.trainee);
+    this.rig.trainee?.(trainee);
+    if (this.renderer.domElement.dataset.robotTrainee !== String(trainee)) this.renderer.domElement.dataset.robotTrainee = String(trainee);
     // ACTIONS-1: a control pressed with the head, a tap per key of a code (a new world starts at 0).
     if (world !== this.strikeWorld) {
       this.strikeWorld = world;
