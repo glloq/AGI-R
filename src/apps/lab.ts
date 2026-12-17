@@ -28,6 +28,7 @@ import type { ModelManifest } from '../content/model-manifest';
 import type { RoomModel } from '../rendering/glb';
 import type { EditLight } from '../rendering/view';
 import { surfacePreviewSuffix } from '../rendering/surfaces/surface-preview';
+import { mountOutdatedNotice, tellMissingChunk } from './lab-outdated';
 
 /** The ateliers a link can open (`atelier=<nom>`), by the button that opens each. */
 const ATELIERS = {
@@ -121,6 +122,8 @@ export function mount(host: HTMLElement) {
     export: room => exportLevel(room, `${room.id}.json`, `Niveau « ${room.title} » exporté`),
   });
   host.querySelector<HTMLElement>('[data-open-load]')!.addEventListener('click', () => void recovery.refresh());
+  // A new version published while the Lab is open: its ateliers not loaded yet say so (lab-outdated.ts).
+  const stopOutdated = mountOutdatedNotice(host.querySelector<HTMLElement>('[data-studio]') ?? host, () => recovery.flush());
   edit.onclick = async () => {
     if (!active) return;
     edit.disabled = true;
@@ -297,6 +300,11 @@ export function mount(host: HTMLElement) {
       tools.editor.onChange(() => resources?.refresh());
       if (!mounted) tools.dispose();
       return tools;
+    }).catch((error: unknown) => {
+      // A failed load is not kept: the next « Éditer » tries again (lab-outdated.ts).
+      editingLoad = undefined;
+      tellMissingChunk(error);
+      throw error;
     });
     return editingLoad;
   }
@@ -642,6 +650,7 @@ export function mount(host: HTMLElement) {
     textures.dispose();
     modelPanel.dispose();
     recovery.dispose();
+    stopOutdated();
     resources?.dispose();
     editing?.dispose();
     if (active) session.dispose();
