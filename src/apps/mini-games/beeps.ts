@@ -5,7 +5,7 @@
  * when the player turned the game's sounds off, or when the browser has no audio.
  */
 import { audioContext, holdAudioContext, wake } from '../../audio/context';
-import { masterVolume } from '../../audio/volume';
+import { playedVolume } from '../../audio/volume';
 
 export type Beep = 'move' | 'good' | 'bad' | 'lose' | 'win';
 
@@ -24,7 +24,7 @@ let held = false;
 
 /** Plays `beep` unless `on` is false. Never throws: no audio means no sound. */
 export function beep(kind: Beep, on: boolean) {
-  const loudness = masterVolume();
+  const loudness = playedVolume();
   if (!on || silent || loudness <= 0) return;
   try {
     const audio = audioContext();
@@ -52,7 +52,7 @@ export function beep(kind: Beep, on: boolean) {
 
 /** MJ-12: one note of `hz` (the quarters of « Séquence »), a little longer than a beep. */
 export function note(hz: number, on: boolean) {
-  const loudness = masterVolume();
+  const loudness = playedVolume();
   if (!on || silent || loudness <= 0) return;
   try {
     const audio = audioContext();

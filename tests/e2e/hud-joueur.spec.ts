@@ -72,3 +72,38 @@ test('Game over (greg, 2026-12-12) : batterie à 0 %, écran noir « LOW BATTERY
   await expect(over).toBeHidden();
   await expect(page.locator('[data-battery-button]')).toHaveAttribute('aria-label', /(19|20) %/);
 });
+
+test('Écran joueur (JOUEUR-1) : son coupé et icône muet, tête qui suit la caméra en hauteur, lentille de la vue robot', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openTestRoom(page, fixtureRoom('salles/lighting'), { start: 'sandbox' });
+  const canvas = page.locator('canvas[data-robot-model]');
+  const mute = page.locator('[data-sound-muted]');
+  await expect(mute).toBeHidden();
+  // The gear: « Couper le son »; the crossed speaker shows beside the gear, a click on it gives the sound back.
+  await page.locator('[data-game-settings-button]').click();
+  const toggle = page.locator('[data-sound-toggle]');
+  await expect(toggle).toHaveText('Couper le son');
+  await toggle.click();
+  await expect(toggle).toHaveText('Remettre le son');
+  await expect(mute).toBeVisible();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('agi-r-muted'))).toBe('1');
+  const muteBox = (await mute.boundingBox())!;
+  const gearBox = (await page.locator('[data-game-settings-button]').boundingBox())!;
+  expect(muteBox.x + muteBox.width).toBeLessThanOrEqual(gearBox.x);
+  await mute.click();
+  await expect(mute).toBeHidden();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('agi-r-muted'))).toBeNull();
+  // Third person: the camera dragged up above the robot, the head looks down with it.
+  await canvas.focus();
+  const view = (await canvas.boundingBox())!;
+  await page.mouse.move(view.x + view.width / 2, view.y + view.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(view.x + view.width / 2, view.y + view.height / 2 + 120, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(async () => Number((await canvas.getAttribute('data-head-aim'))!.split(',')[1])).toBeLessThan(-0.2);
+  // The robot view: the lens over the corners, clear over the photo frame.
+  await expect(page.locator('.robot-lens')).toBeHidden();
+  await page.keyboard.press('KeyQ');
+  await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
+  await expect(page.locator('.robot-lens')).toBeVisible();
+});
