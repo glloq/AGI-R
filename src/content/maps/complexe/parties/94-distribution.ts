@@ -25,6 +25,8 @@ export default {
   ],
   finish: (room: Room) => ({
     ...room,
-    entities: room.entities.map(entity => SHOWN[entity.id] && entity.zia ? { ...entity, zia: { ...entity.zia, who: SHOWN[entity.id] } } : entity),
+    entities: room.entities.map(entity => SHOWN[entity.id] && entity.zia ? { ...entity, zia: { ...entity.zia, who: SHOWN[entity.id] } }
+      // Lot IA-4: ZIA's own screen shows her digital eyes (the terminal keeps her round ones).
+      : entity.id === 'zia-ecran-vert' && entity.zia ? { ...entity, zia: { ...entity.zia, eyes: 'digital' as const } } : entity),
   }),
 } satisfies ComplexePart;

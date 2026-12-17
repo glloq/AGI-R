@@ -26,9 +26,12 @@ test('inspecteur : un écran du kit montre le Chat roux, sans teinte de ZIA', as
   await expect(side.locator(`[data-equipment-item="${id}"] [data-equipment-tags]`)).toHaveText('IA · Chat roux');
   await expect(view).toHaveAttribute('data-zia-screens', new RegExp(`${id}:(neutral|friendly|blink)`));
   await page.screenshot({ path: test.info().outputPath('ia-inspecteur.png') });
-  // Back to ZIA: her tints again.
+  // Back to ZIA: her tints again, and her digital eyes on demand (IA-4).
   await page.locator('[data-zia-section] [data-zia-who="zia"]').click();
   await expect(page.locator('[data-zia-section] [data-zia-tint]')).toHaveCount(3);
+  await page.locator('[data-zia-section] [data-zia-digital] input').check();
+  await expect(page.locator('[data-zia-section] [data-zia-digital] input')).toBeChecked();
+  await expect(view).toHaveAttribute('data-zia-screens', new RegExp(`${id}:(neutral|friendly|blink)`));
 });
 
 test('onglet ZIA : la distribution compte les écrans de chacune et change qui un écran montre', async ({ page }) => {

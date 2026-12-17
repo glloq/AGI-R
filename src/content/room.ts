@@ -1389,6 +1389,8 @@ export const roomDocumentSchema = z.strictObject({
       tint: z._default(z.enum(ziaTints), 'green'), gaze: flag(true), react: flag(true),
       /** Lot IA-1 (docs/96, optional, no schema bump): which AI of the cast the screen shows; absent: ZIA. */
       who: z.optional(z.enum(aiCastIds)),
+      /** Lot IA-4 (optional): ZIA's digital eyes (glyphs of the bench V18) instead of her round ones. */
+      eyes: z.optional(z.literal('digital')),
     })),
     /**
      * Lot EC-1 (greg 2026-12-12), optional, no schema bump: what a flat screen of the kit shows by

@@ -1871,7 +1871,7 @@ export class View {
       const size = localSize(entity);
       const rect = ziaScreenRect(entity.model, size);
       // Lot Z-13: a score board draws its rows on a canvas twice as high.
-      const screen = new ConsoleScreen(size, { rect, canvas: ziaCanvasSize(rect, entity.screen?.show === 'scores' ? 2 : 1), colours: screenColours(entity.zia), who: entity.zia?.who });
+      const screen = new ConsoleScreen(size, { rect, canvas: ziaCanvasSize(rect, entity.screen?.show === 'scores' ? 2 : 1), colours: screenColours(entity.zia), who: entity.zia?.who, eyes: entity.zia?.eyes });
       object.add(screen.mesh);
       this.ziaScreens.set(entity.id, { entity, screen, painted: false });
     }

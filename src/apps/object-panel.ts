@@ -491,6 +491,16 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         tints.append(button);
       }
       section.append(tints);
+      // Lot IA-4 (greg's answer 903): her digital eyes, glyphs that play by emotion.
+      const digital = checkbox('Yeux numériques (✓ ? ! barres de calcul…)', zia.eyes === 'digital', on => {
+        update(entity.id, item => {
+          const { eyes: _eyes, ...kept } = { tint: 'green' as const, gaze: true, react: true, ...item.zia };
+          void _eyes;
+          return { ...item, zia: on ? { ...kept, eyes: 'digital' } : kept } as Entity;
+        });
+      });
+      digital.dataset.ziaDigital = '';
+      section.append(digital);
     }
     if (zia) {
       section.append(
