@@ -102,11 +102,10 @@ export const BARRIER_PRESETS: readonly BarrierPreset[] = [
  * Glowing lines (v71, docs/60 § 7, lot TR-3): lit without lighting, one draw call for all of a room.
  * Useful in a dark room (ADR 0137): a path to follow, the edge of a step.
  */
+// Two types (LUMIERE-1b, greg's note 29): colour, height and spacing are set in the line's window.
 export const GLOW_PRESETS: readonly GlowPreset[] = [
   { id: 'veilleuses', asset: 'glow', label: 'Veilleuses', help: 'Points blanc chaud tous les 50 cm au sol : un chemin à suivre dans le noir', settings: { kind: 'dots', color: 'warm', radius: 0.02, spacing: 0.5 }, rule: FLOOR },
-  { id: 'balisage', asset: 'glow', label: 'Balisage de sortie', help: 'Points verts tous les mètres, le long des murs à 30 cm', settings: { kind: 'dots', color: 'green', radius: 0.025, spacing: 1 }, rule: { kind: 'walls', height: 0.3 } },
   { id: 'bandeau', asset: 'glow', label: 'Bandeau LED', help: 'Bande blanche continue, le long des murs à 2 m', settings: { kind: 'strip', color: 'white', radius: 0.015, spacing: 0.5 }, rule: { kind: 'walls', height: 2 } },
-  { id: 'bandeau-bleu', asset: 'glow', label: 'Bandeau bleu', help: 'Bande bleue au sol : le bord d’une marche, d’une zone', settings: { kind: 'strip', color: 'blue', radius: 0.015, spacing: 0.5 }, rule: FLOOR },
 ];
 
 /**
