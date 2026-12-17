@@ -10,12 +10,13 @@ test('Sons : composer un son sur la ligne de temps, pistes glissées et répét�
   await left.locator('[data-new-composite]').click();
   const form = page.locator('dialog[open] [data-timeline-composer]');
   await expect(form).toBeVisible();
+  await form.locator('[data-timeline-empty-choice="0"]').selectOption('click');
   // Track 1: a click played four times; track 2: a thud, dragged to about half a second.
   await form.locator('[data-timeline-repeat="0"]').fill('4');
   await form.locator('[data-timeline-repeat="0"]').dispatchEvent('change');
   await expect(form.locator('[data-timeline-lane="0"] .timeline-block')).toHaveCount(4);
   await form.locator('[data-timeline-add]').click();
-  await form.locator('[data-timeline-sound="1"]').selectOption('thud');
+  await form.locator('[data-timeline-empty-choice="1"]').selectOption('thud');
   const strip = form.locator('[data-timeline-lane="1"] .timeline-strip');
   const box = (await strip.boundingBox())!;
   const block = form.locator('[data-timeline-block="1:0"]');
@@ -51,6 +52,7 @@ test('Sons : catalogue et inspecteur du modal reprennent les volets du Lab', asy
   await left.getByRole('tab', { name: 'Création' }).click({ timeout: 25_000 });
   await left.locator('[data-new-composite]').click();
   const form = page.locator('dialog[open] [data-timeline-composer]');
+  await form.locator('[data-timeline-empty-choice="0"]').selectOption('click');
   const catalogue = form.getByRole('region', { name: 'Catalogue du compositeur' });
   const inspector = form.getByRole('region', { name: 'Inspecteur du compositeur' });
   const search = catalogue.getByRole('searchbox');
@@ -97,6 +99,7 @@ test('Sons : le réglage ZzFX du compositeur enregistre une copie native et lais
   await save.click();
 
   await left.locator('[data-new-composite]').click();
+  await dialog.locator('[data-timeline-empty-choice="0"]').selectOption('click');
   await dialog.getByRole('button', { name: 'Bip témoin', exact: true }).click();
   const designer = dialog.locator('[data-zzfx-designer]');
   await expect(designer.locator('[data-zzfx-param="slide"]')).toBeVisible();
@@ -165,6 +168,7 @@ test('Sons : dézoomer jusqu’à 30 s, répéter dans le budget et retrouver le
   await left.getByRole('tab', { name: 'Création' }).click({ timeout: 25_000 });
   await left.locator('[data-new-composite]').click();
   const form = page.locator('dialog[open] [data-timeline-composer]');
+  await form.locator('[data-timeline-empty-choice="0"]').selectOption('click');
   const zoom = form.getByRole('group', { name: 'Zoom de la timeline' });
   const minus = zoom.getByRole('button', { name: 'Zoom arrière' });
   const extent = zoom.getByLabel('Durée affichée');
@@ -203,6 +207,7 @@ test('Sons : repère d’écoute, pause réelle et reprise sans relancer le mont
   await left.getByRole('tab', { name: 'Création' }).click({ timeout: 25_000 });
   await left.locator('[data-new-composite]').click();
   const dialog = page.locator('dialog[open]');
+  await dialog.locator('[data-timeline-empty-choice="0"]').selectOption('click');
   const repeat = dialog.locator('[data-timeline-repeat="0"]');
   await repeat.fill('16');
   await repeat.dispatchEvent('change');
@@ -257,7 +262,7 @@ test('Sons : rogner et fondre un son intégré sans le convertir', async ({ page
   await catalogue.getByRole('tab', { name: 'Création' }).click({ timeout: 25_000 });
   await catalogue.locator('[data-new-composite]').click();
   const dialog = page.getByRole('dialog', { name: 'Atelier ZzFX' });
-  await dialog.locator('[data-timeline-sound="0"]').selectOption('thud');
+  await dialog.locator('[data-timeline-empty-choice="0"]').selectOption('thud');
   const clip = dialog.locator('[data-timeline-block="0:0"]');
   const before = (await clip.boundingBox())!.width;
   await dialog.getByRole('button', { name: 'Rogner', exact: true }).click();
@@ -277,4 +282,38 @@ test('Sons : rogner et fondre un son intégré sans le convertir', async ({ page
   await catalogue.getByRole('button', { name: 'Choc édité', exact: true }).click();
   await expect(dialog.locator('[data-timeline-sound="0"]')).toHaveValue('thud');
   await expect(clip.locator('.compo-edge-end.compo-edge-fade')).toBeVisible();
+});
+
+test('Sons : pistes silencieuses et création rapide ZzFX avec nom incrémenté', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  const studio = page.locator('[data-panel="left"] .sound-left');
+  await studio.getByRole('tab', { name: 'Création' }).click({ timeout: 25_000 });
+  await studio.locator('[data-new-composite]').click();
+  const dialog = page.getByRole('dialog', { name: 'Atelier ZzFX' });
+  await expect(dialog.locator('[data-timeline-empty-choice]')).toHaveCount(1);
+  await expect(dialog.locator('.timeline-block')).toHaveCount(0);
+  await expect(dialog.locator('[data-timeline-listen]')).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Ajouter une piste vide' }).click();
+  await expect(dialog.locator('[data-timeline-empty-choice]')).toHaveCount(2);
+  await expect(dialog.locator('.timeline-block')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Nouveau ZzFX', exact: true }).click();
+  const mini = page.getByRole('dialog', { name: 'Nouveau son ZzFX' });
+  await expect(mini.getByLabel('Nom du nouveau son')).toHaveValue('ZzFX 01');
+  await mini.getByLabel('Nom du nouveau son').fill('Bobine rapide');
+  await mini.getByRole('button', { name: 'Enregistrer et ajouter' }).click();
+  await expect(mini).toBeHidden();
+  await expect(dialog.locator('[data-timeline-lane="1"] .timeline-block')).toHaveCount(1);
+  await expect(dialog.locator('[data-timeline-lane="0"] .timeline-block')).toHaveCount(0);
+  await expect(dialog.getByRole('region', { name: 'Catalogue du compositeur' }).getByRole('button', { name: 'Bobine rapide', exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Nouveau ZzFX', exact: true }).click();
+  await expect(mini.getByLabel('Nom du nouveau son')).toHaveValue('ZzFX 02');
+  await mini.getByRole('button', { name: 'Annuler' }).click();
+  await dialog.getByLabel('Nom du son').fill('Montage sans piste fantôme');
+  await dialog.getByRole('button', { name: 'Enregistrer dans le niveau' }).click();
+  await studio.getByRole('tab', { name: 'Bibliothèque' }).click();
+  await expect(studio.getByRole('button', { name: 'Bobine rapide', exact: true })).toBeVisible();
+  await studio.getByRole('button', { name: 'Montage sans piste fantôme', exact: true }).click();
+  await expect(dialog.locator('[data-timeline-lane]')).toHaveCount(1);
+  await expect(dialog.locator('[data-timeline-sound="0"] option:checked')).toHaveText('Bobine rapide');
 });

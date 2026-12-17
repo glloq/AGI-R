@@ -533,3 +533,18 @@
 .compo-inspector .zzfx-designer-compact { gap: 7px; }
 .compo-zzfx-panel .compo-zzfx-actions { position: sticky; bottom: 0; z-index: 3; background: #16242d; margin: 6px 0 0; padding: 5px 0; }
 .compo-zzfx-panel [data-compo-apply] { color: #15212a; background: #deb176; border-color: #deb176; }
+
+.compo-catalogue > button { width: 100%; margin-bottom: 8px; text-align: left; }
+.compo-catalogue > button svg { width: 14px; height: 14px; margin-inline-end: 4px; vertical-align: middle; }
+.timeline-strip.timeline-empty { display: grid; place-items: center; border: 1px dashed #46626e; }
+.timeline-empty > button { border: 0; background: transparent; color: #b6c8cf; font-size: .73rem; }
+.timeline-empty > button:hover { color: #f0c78d; }
+.compo-create-zzfx { width: min(390px, 94vw); max-height: 88dvh; border: 1px solid #45606c; border-radius: 9px; }
+.sound-recipe.compo-create-zzfx form { grid-template-rows: auto minmax(0, 1fr) auto; max-height: 78dvh; }
+.compo-create-zzfx h2 { font-size: 1rem; color: #efc384; margin: 0 0 8px; }
+.compo-create-zzfx header input { flex: 1; min-width: 0; }
+.compo-create-body { overflow: auto; padding: 2px 6px 6px 2px; }
+.compo-create-zzfx footer { display: flex; flex-wrap: wrap; gap: 6px; justify-content: end; }
+.compo-create-zzfx footer p { flex: 1 0 100%; margin: 0; }
+.compo-create-zzfx footer p:empty { display: none; }
+.compo-create-zzfx button[type="submit"] { background: #deb176; color: #15212a; font-weight: 700; }
