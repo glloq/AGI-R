@@ -511,3 +511,17 @@
   .compo-edit-tools svg { display: none; }
   .timeline { --timeline-settings: 7rem; }
 }
+
+/* The global output is a floating HUD; the zoom readout belongs in normal toolbar flow. */
+.timeline-zoom .timeline-extent { position: static; padding: 0 3px; background: none; min-width: 3.8rem; }
+.sound-recipe .compo-name { display: grid; gap: 3px; }
+.timeline-form :is(.compo-name input, .compo-catalogue > input, .timeline-settings input[type="number"], .compo-selection input[type="number"]) {
+  background: #101d25;
+  border: 1px solid #405662;
+  border-radius: 4px;
+  color: #eaf1f5;
+  padding: 4px 6px;
+}
+.sound-recipe .timeline-settings > label { grid-column: 1 / -1; margin: 0; justify-content: space-between; }
+.timeline-settings select { min-height: 25px; padding-block: 2px; }
+.timeline-settings input[type="number"] { height: 23px; box-sizing: border-box; }

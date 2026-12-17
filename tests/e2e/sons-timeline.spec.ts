@@ -167,6 +167,10 @@ test('Sons : dézoomer jusqu’à 30 s, répéter dans le budget et retrouver le
   const minus = zoom.getByRole('button', { name: 'Zoom arrière' });
   const extent = zoom.getByLabel('Durée affichée');
   await expect(extent).toHaveText('2,00 s');
+  const readout = (await extent.boundingBox())!;
+  const minusBox = (await minus.boundingBox())!;
+  expect(readout.x).toBeGreaterThanOrEqual(minusBox.x + minusBox.width);
+
   for (const seconds of [5, 10, 20, 30]) {
     await minus.click();
     await expect(extent).toHaveText(`${seconds},00 s`);

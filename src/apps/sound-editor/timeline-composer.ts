@@ -220,7 +220,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     tracks.push(defaultTrack(ref, 0, rowIds().length));
     render();
   };
-  const add = button('+ Piste', () => addTrack());
+  const add = button('Piste', () => addTrack());
   add.dataset.timelineAdd = '';
   add.insertAdjacentHTML('afterbegin', icon('plus'));
   const choices = () => [
