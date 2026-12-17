@@ -161,12 +161,22 @@ ok('l’annulation du pointeur restaure les valeurs et le clavier règle le nive
  assert.equal(called.length,0);assert.equal(g.chart.children[1].textContent,envelopeSummary(v));
  d.onkeydown({key:'ArrowDown',shiftKey:true,preventDefault(){},stopPropagation(){}});assert.equal(called.length,1);near(called[0][0][17],.9);
 });
+ok('l’enveloppe chiffrée est dans Expert ; les quatre réglages de caractère sont visibles sans doublon',()=>{
+ const root=get('inspector'),details=root.children.find(x=>x.children?.some(n=>n?.textContent==='Réglages experts'));
+ assert(details);const params=node=>[...new Set(node.children.flatMap(n=>n?.dataset?.param?[n.dataset.param]:n?.children?params(n):[]))];
+ const main=params({children:root.children.filter(n=>n!==details)}), advanced=params(details);
+ assert.deepEqual(main,['shape','frequency','noise','slide','modulation','filter','bitCrush']);
+ for(const knob of ['attack','decay','sustain','release'])assert(advanced.includes(knob));
+ assert(advanced.every(knob=>!main.includes(knob)));
+ assert.equal(new Set([...advanced,...main]).size,ZZFX_PARAMS.length);
+});
 cursor=.45;await play();
 ok('reprise au milieu : offset positif puis autres lectures normales',()=>{assert(playing);assert(starts.length>=2);assert(starts[0][1]>.10);assert.equal(starts.at(-1)[1],0);assert(gains.some(g=>g[0]==='ramp'&&g[1]===0))});
 pause();
 ok('export compact avec recettes et paramètres de montage',()=>{const data=documentData();assert.equal(data.tracks.length,3);assert.equal(data.tracks[0].repeat,3);assert(data.tracks[1].cutEnd>0);assert(data.tracks[1].fadeOut>0)});
 `;
 try{await import('data:text/javascript;base64,'+Buffer.from(js+'\n'+test).toString('base64'))}catch(error){console.error(error.name+': '+error.message);process.exitCode=1}
+
 
 
 

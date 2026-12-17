@@ -957,14 +957,20 @@ function renderBank(){
 function valueField(label,k,min,max,step,scale=1){const t=track(),labelEl=el('label',label+' '),i=el('input');Object.assign(i,{type:'number',min:String(min),max:String(max),step:String(step),value:String(+((t[k]||0)*scale).toFixed(2))});i.setAttribute('aria-label',label);i.onchange=()=>{if(!i.checkValidity()||i.value==='')return renderControls();const v=+i.value/scale;if(k==='repeat'&&count()-t.repeat+v>maxHits){msg('32 lectures maximum.');return renderControls()}
  const next={...t,[k]:v};fixed(next);if(!acceptClip(next)){msg('Le réglage dépasserait la durée ou créerait un chevauchement sur cette piste.');return renderControls()}edit(()=>Object.assign(t,next))};labelEl.append(i);return labelEl}
 function renderControls(){const c=$('controls'),t=track();c.replaceChildren();if(!t?.ref)return;c.append(valueField('Départ (ms)','at',0,maxDelay*1000,1,1000),valueField('Grave / aigu','pitch',-24,24,1),valueField('Lectures','repeat',1,16,1),valueField('Intervalle (ms)','every',20,maxInterval*1000,'any',1000),valueField('Coupe début (ms)','cutStart',0,4000,1,1000),valueField('Coupe fin (ms)','cutEnd',0,4000,1,1000),valueField('Fondu entrée (ms)','fadeIn',0,4000,1,1000),valueField('Fondu sortie (ms)','fadeOut',0,4000,1,1000),button('Supprimer ce bloc',()=>dropClip(t)))}
-const basicKeys=['shape','frequency','noise','attack','decay','sustain','release'];
+const basicKeys=['shape','frequency','noise','slide','modulation','filter','bitCrush'];
 const expertGroups=[
- ['Enveloppe et niveau',['sustainVolume','volume']],
- ['Hauteur et variations',['slide','deltaSlide','randomness','pitchJump','pitchJumpTime']],
- ['Timbre et mouvement',['shapeCurve','modulation','repeatTime','tremolo']],
- ['Effets de synthèse',['filter','bitCrush','delay']],
+ ['Enveloppe et niveau',['attack','decay','sustain','release','sustainVolume','volume']],
+ ['Hauteur et variations',['deltaSlide','randomness','pitchJump','pitchJumpTime']],
+ ['Timbre et mouvement',['shapeCurve','repeatTime','tremolo']],
+ ['Effets de synthèse',['delay']],
 ];
-const friendly={frequency:'Fréquence',attack:'Attaque',decay:'Déclin',sustain:'Tenue',release:'Relâchement',sustainVolume:'Niveau tenu',volume:'Gain source',repeatTime:'Cycle interne',tremolo:'Trémolo',filter:'Filtre signé',delay:'Écho',modulation:'Modulation'};
+const friendly={frequency:'Fréquence',attack:'Attaque',decay:'Déclin',sustain:'Tenue',release:'Relâchement',sustainVolume:'Niveau tenu',volume:'Gain source',repeatTime:'Cycle interne',tremolo:'Trémolo',slide:'Glissement',filter:'Filtre',bitCrush:'Grain numérique',delay:'Écho',modulation:'Modulation'};
+const timbreHints={
+ slide:'Négatif : le son descend. Positif : le son monte. Zéro : hauteur stable.',
+ modulation:'Fait osciller la fréquence du son. Zéro : désactivée.',
+ filter:'Négatif : coupe les aigus. Positif : coupe les graves. Zéro : désactivé.',
+ bitCrush:'Rend le son plus rugueux, façon électronique rétro. Zéro : désactivé.',
+};
 let expert=false;
 const envelopePoints=[
  {id:'attack',short:'A',label:'Attaque',i:3},
@@ -1041,7 +1047,7 @@ function envelope(initial,onCommit){
    if(next.some((v,i)=>Math.abs(v-shown[i])>1e-8))onCommit(next,h.id);
   };
  }
- chart.append(svg,details,el('div','A : attaque · D : déclin ↔ et niveau ↕ · T : fin de tenue.','drag-help'));
+ chart.append(svg,details,el('div','A : attaque · D : déclin ↔ et niveau ↕ · T : fin de tenue. Relâchement dans Expert.','drag-help'));
  draw(initial);return {chart,draw};
 }
 function renderInspector(){
@@ -1059,7 +1065,7 @@ function renderInspector(){
  });root.append(graph.chart);
  const control=key=>{
   const n=ZZFX_PARAMS.indexOf(key),info=PARAM_INFO[key],scale=info.unit==='s'?1000:1,label=friendly[key]||info.label,unit=info.unit==='s'?'ms':info.unit==='Hz'?'Hz':'';
-  const base=el('div','','param'),caption=el('span',label+(unit?' · '+unit:''));base.append(caption);
+  const base=el('div','','param'),caption=el('span',label+(unit?' · '+unit:''));if(timbreHints[key])base.title=timbreHints[key];base.append(caption);
   const rename=(i,name)=>{i.dataset.param=key;i.dataset.field=name;i.setAttribute('aria-label',label+(unit?' ('+unit+')':'')+(name==='value'?' · valeur':'') )};
   const apply=(value,field)=>{
    const q=limit(value,info.min,info.max);if(!Number.isFinite(q)||Math.abs(q-params(t)[n])<1e-8)return;
@@ -1084,7 +1090,7 @@ function renderInspector(){
   if(key==='repeatTime')base.title='Cycle interne du synthé ZzFX. Ne répète pas le bloc dans la composition.';
   base.append(i,o);return base;
  };
- root.append(el('h3','Source et enveloppe'),...basicKeys.map(control));
+ root.append(el('h3','Caractère du son'),...basicKeys.map(control),el('p','Filtre : − coupe les aigus, + coupe les graves.','params-note'));
  const details=el('details');details.open=expert;details.ontoggle=()=>{if(details.isConnected)expert=details.open};details.append(el('summary','Réglages experts'));
  for(const [label,keys] of expertGroups){const group=el('fieldset','','expert-group');group.append(el('legend',label),...keys.map(control));details.append(group)}
  details.append(el('p','Cycle interne ≠ répétitions de la piste. Le filtre coupe les aigus en négatif et les graves en positif.','params-note'));
@@ -1123,6 +1129,7 @@ Object.assign(relay,{repeat:3,gain:-4});Object.assign(motor,{gain:-7,cutEnd:.1,f
 fixed(motor);tracks=[relay,motor,impact];selected=motor.id;
 renderBank();render();document.documentElement.dataset.ready='true';
 </script></body></html>
+
 
 
 

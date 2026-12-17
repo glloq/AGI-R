@@ -61,6 +61,12 @@ Ouvrir `AGI-R-Compositeur-ZzFX.html` dans un navigateur. Aucun serveur ni dépen
 - Souris et tactile : un seul enregistrement à la fin du geste. Au clavier : gauche/droite par 5 ms (Maj : 50 ms), haut/bas sur D pour le niveau. Annulation du pointeur : aucun enregistrement. L’original du catalogue n’est pas modifié ; une durée qui chevaucherait un autre bloc est refusée.
 - Pendant le geste, seul le tracé change. La synthèse et la forme d’onde sont actualisées à la validation, sans ajouter de traitement au joueur.
 
+## Inspecteur simplifié (V6)
+
+Le graphe reste visible, avec ses trois poignées et les valeurs de l’enveloppe. Les curseurs numériques **Attaque, Déclin, Tenue et Relâchement** sont regroupés sous **Expert → Enveloppe et niveau** pour éviter le doublon. Le relâchement, qui n’a pas de poignée, reste indiqué sous le graphe.
+
+L’accès direct conserve la forme d’onde, la fréquence et le bruit, et ajoute quatre réglages de caractère natifs ZzFX : **Glissement**, **Modulation**, **Filtre** (− coupe les aigus, + coupe les graves) et **Grain numérique** (bitcrush). Ces commandes agissent sur la recette locale, pas sur le lecteur du jeu.
+
 ## Vérification
 
-`node docs/design/sons-zzfx/test-compositeur.mjs` (Node 22+). Tests de logique avec DOM et Web Audio simulés : vingt-six scénarios, dont déplacement, clic de rognage de chaque côté, poignées de fondu, inspecteur, reprise dans un bloc et export. Aucune écoute ni mesure de coût réel dans ces tests. À vérifier ensuite sous Firefox/Chromium avec Web Audio réel, puis sur l’ancien PC avant de choisir les budgets.
+`node docs/design/sons-zzfx/test-compositeur.mjs` (Node 22+). Tests de logique avec DOM et Web Audio simulés : vingt-sept scénarios, dont déplacement, clic de rognage de chaque côté, poignées de fondu, inspecteur, reprise dans un bloc et export. Aucune écoute ni mesure de coût réel dans ces tests. À vérifier ensuite sous Firefox/Chromium avec Web Audio réel, puis sur l’ancien PC avant de choisir les budgets.
