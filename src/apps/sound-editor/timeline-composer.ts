@@ -137,7 +137,33 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   const rows = new Set(tracks.length ? tracks.map(track => track.lane) : [0]);
   let selected = tracks.length ? 0 : -1;
   let activeEmpty: number | undefined = tracks.length ? undefined : 0;
-  let tool: 'trim' | 'fade' | undefined;
+  type EdgeTool = 'trim' | 'fade';
+  type EditValues = Partial<Pick<Clip, 'trim' | 'fadeIn' | 'fadeOut' | 'delay' | 'every'>>;
+  const history: { track: Clip; before: EditValues; after: EditValues; ref: Clip['ref'] }[] = [];
+  let tool: EdgeTool | undefined;
+  const rememberEdit = (track: Clip, before: EditValues, after: EditValues) => {
+    if ((Object.keys(before) as (keyof EditValues)[]).every(key => before[key] === after[key])) return;
+    if (history.length >= 24) history.shift();
+    history.push({ track, before, after, ref: track.ref });
+  };
+  function undoEdit() {
+    while (history.length) {
+      const entry = history.pop()!;
+      const index = tracks.indexOf(entry.track);
+      if (index < 0 || entry.ref !== entry.track.ref ||
+          (Object.keys(entry.after) as (keyof EditValues)[]).some(key => entry.track[key] !== entry.after[key])) continue;
+      if (overlaps({ ...entry.track, ...entry.before }, entry.track)) {
+        history.push(entry);
+        warning.textContent = 'Impossible d’annuler : ce bloc chevaucherait un autre son.';
+        return;
+      }
+      Object.assign(entry.track, entry.before);
+      selected = index; activeEmpty = undefined; setTool(undefined); render();
+      warning.textContent = 'Dernier geste annulé.';
+      lanes.querySelector<HTMLElement>(`[data-timeline-block="${index}:0"]`)?.focus();
+      return;
+    }
+  }
   const editableEdges = (ref: Track['ref']) => {
     if (isEngineCue(ref)) return true;
     const source = libraryOf(host.room())[ref];
@@ -188,7 +214,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   const toolButton = (key: 'trim' | 'fade', title: string) => {
     const control = button(title, () => {
       setTool(tool === key ? undefined : key);
-      if (tool) warning.textContent = 'Cliquez à l’intérieur du bloc, du côté à modifier. Au clavier : focus sur le bloc puis Maj + ← ou →.';
+      if (tool) warning.textContent = 'Glissez une poignée ou cliquez d’un côté du bloc. Le centre reste déplaçable. Maj + ← ou → : appliquer au clavier.';
     });
     control.dataset.timelineTool = key;
     control.setAttribute('aria-pressed', 'false');
@@ -238,6 +264,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     selected = tracks.length;
     activeEmpty = undefined;
     tracks.push(clip);
+    rememberSound(ref);
     render();
     return true;
   };
@@ -251,7 +278,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     ...groups.map(group => el('optgroup', { label: group.label }, ...group.entries.map(entry => el('option', { value: entry.ref }, entry.label)))),
     ...Object.entries(drafts).flatMap(([ref, draft]) => draft ? [el('option', { value: ref }, draft.label)] : []),
   ];
-  const catalogue = composerCatalogue(groups, { add: ref => { insert(ref); }, preview: ref => { void audition(ref); } });
+  const { pane: catalogue, remember: rememberSound } = composerCatalogue(groups, { add: ref => { insert(ref); }, preview: ref => { void audition(ref); } });
 
   catalogue.querySelector('h3')?.after(create);
   let zoom = 0;
@@ -435,7 +462,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   function editZzfx(track: Clip, source: Variant) {
     const make = (zzfx: (number | null)[], seed: number): Variant => ({ ...source, zzfx, seed });
     const designer = zzfxDesigner(source.zzfx, source.seed ?? 1, {
-      compact: true, preview: (params, seed) => { void audition(undefined, make(params, seed)); },
+      compact: true, preview: (params, seed) => { void audition(undefined, make(params, seed), track); },
     });
     const initial = JSON.stringify(designer.params());
     const changed = () => JSON.stringify(designer.params()) !== initial;
@@ -492,7 +519,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
       const replaced = { ...track, ref, trim: undefined, fadeIn: undefined, fadeOut: undefined };
       if (overlaps(replaced, track)) { sound.value = track.ref; collision(); return; }
       editors.delete(track);
-      Object.assign(track, replaced); selected = index; render();
+      Object.assign(track, replaced); rememberSound(ref); selected = index; render();
       lanes.querySelector<HTMLElement>(`[data-timeline-sound="${index}"]`)?.focus();
     };
     const repeat = el('input', { type: 'number', required: true, min: '1', max: String(MAX_PART_REPEAT), step: '1', value: String(track?.repeat ?? 1) });
@@ -582,19 +609,74 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
       if (track.trim) block.append(shape(Math.min(0.16, Math.abs(track.trim)), track.trim > 0 ? 'start' : 'end', 'trim'));
       if (track.fadeIn) block.append(shape(track.fadeIn, 'start', 'fade'));
       if (track.fadeOut) block.append(shape(track.fadeOut, 'end', 'fade'));
-      const editEdge = (position: number) => {
+      const edgeRatio = (kind: EdgeTool, ratio: number) =>
+        Math.round(Math.max(0, Math.min(kind === 'trim' ? 0.49 : 0.5, ratio)) * 100) / 100;
+      const editEdge = (kind: EdgeTool, start: boolean, value: number, focus?: string) => {
         if (!editable) { warning.textContent = 'Ce bloc contient une autre composition. Ouvrez-la pour modifier ses sons.'; return; }
-        const start = position <= 0.5;
-        const ratio = Math.round(Math.max(0, Math.min(tool === 'trim' ? 0.49 : 0.5, start ? position : 1 - position)) * 100) / 100;
-        // A new crop replaces the previous one; fades keep their other edge.
-        const changes: SoundEdges = tool === 'trim' ? { trim: (start ? 1 : -1) * ratio } : start ? { fadeIn: ratio } : { fadeOut: ratio };
+        const ratio = edgeRatio(kind, value);
+        const key = kind === 'trim' ? 'trim' : start ? 'fadeIn' : 'fadeOut';
+        const changes = { [key]: ratio ? (kind === 'trim' && !start ? -ratio : ratio) : undefined };
         if (overlaps({ ...track, ...changes }, track)) { collision(); return; }
+        rememberEdit(track, { [key]: track[key] }, changes);
         Object.assign(track, changes);
-        const operation = tool === 'trim' ? 'Rognage' : 'Fondu';
-        setTool(undefined); selected = index; render();
+        const operation = kind === 'trim' ? 'Rognage' : 'Fondu';
+        setTool(undefined); selected = index; activeEmpty = undefined; render();
         warning.textContent = `${operation} ${start ? 'au début' : 'à la fin'} : ${Math.round(ratio * 100)} %.`;
-        lanes.querySelector<HTMLElement>(`[data-timeline-block="${index}:${hit}"]`)?.focus();
+        const replacement = lanes.querySelector<HTMLElement>(`[data-timeline-block="${index}:${hit}"]`);
+        (focus ? replacement?.querySelector<HTMLElement>(`[data-edge-grip="${focus}"]`) : replacement)?.focus();
       };
+      const editAt = (kind: EdgeTool, position: number) => editEdge(kind, position <= 0.5, Math.min(position, 1 - position));
+      if (editable && !hit) for (const kind of ['fade', 'trim'] as const) for (const side of ['start', 'end'] as const) {
+        const start = side === 'start';
+        const id = `${kind}-${side}`;
+        const what = `${kind === 'trim' ? 'Rognage' : 'Fondu'} ${start ? 'au début' : 'à la fin'}`;
+        const grip = el('button', { type: 'button', ariaLabel: what, title: `${what} · glisser ou utiliser ← et → (Maj : 10 %)`,
+          className: 'compo-edge-grip' });
+        grip.dataset.edgeGrip = id;
+        const previous = () => kind === 'fade' ? (start ? track.fadeIn : track.fadeOut) ?? 0 : Math.max(0, (start ? 1 : -1) * (track.trim ?? 0));
+        grip.onclick = event => event.stopPropagation();
+        grip.onpointerdown = event => {
+          if (event.button !== 0) return;
+          event.preventDefault(); event.stopPropagation();
+          grip.focus();
+          grip.setPointerCapture(event.pointerId);
+          const origin = event.clientX;
+          const width = kind === 'trim' ? length / (1 - Math.abs(track.trim ?? 0)) : length;
+          const pixels = Math.max(18, width / seconds * strip.getBoundingClientRect().width);
+          const initial = previous();
+          const ratioAt = (x: number) => edgeRatio(kind, initial + (x - origin) / pixels * (start ? 1 : -1));
+          const update = (x: number) => {
+            const ratio = ratioAt(x);
+            if (ratio) {
+              ghost.style.width = `${ratio * 100}%`;
+              if (!ghost.isConnected) block.append(ghost);
+            } else ghost.remove();
+            warning.textContent = `${what} : ${Math.round(ratio * 100)} %.`;
+          };
+          const ghost = shape(0, side, kind);
+          ghost.classList.add('compo-edge-ghost');
+          // Keep the committed marker hidden only while previewing its replacement.
+          block.dataset.editingEdge = id;
+          const clear = () => {
+            grip.onpointermove = grip.onpointerup = grip.onpointercancel = grip.onlostpointercapture = null;
+            ghost.remove(); delete block.dataset.editingEdge;
+          };
+          grip.onpointermove = moved => update(moved.clientX);
+          grip.onpointercancel = grip.onlostpointercapture = () => { clear(); warning.textContent = ''; };
+          grip.onpointerup = up => {
+            clear();
+            if (Math.abs(up.clientX - origin) >= 2 && ratioAt(up.clientX) !== initial) editEdge(kind, start, ratioAt(up.clientX), id);
+            else warning.textContent = `${what} : faites glisser la poignée.`;
+          };
+        };
+        grip.onkeydown = event => {
+          if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'Home') return;
+          event.preventDefault(); event.stopPropagation();
+          const direction = (event.key === 'ArrowRight' ? 1 : -1) * (start ? 1 : -1);
+          editEdge(kind, start, event.key === 'Home' ? 0 : previous() + direction * (event.shiftKey ? 0.1 : 0.02), id);
+        };
+        block.append(grip);
+      }
       block.style.opacity = String(0.35 + 0.65 * track.gain);
       // The first block moves the track; the second sets the time between repeats.
       block.title = hit ? `Répétition ${hit + 1} · glisser la 2e règle l’écart (${fixed(track.every)})` : `Départ ${fixed(track.delay)} · glisser pour déplacer (Alt : au centième)`;
@@ -609,17 +691,16 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
         block.onpointerdown = event => {
           if (event.button !== 0) return;
           event.preventDefault();
-          if (tool) {
-            const box = block.getBoundingClientRect();
-            editEdge((event.clientX - box.left) / box.width);
-            return;
-          }
+          const armed = tool;
           block.focus();
           const initial = { delay: track.delay, every: track.every };
+          let dragged = false;
           block.setPointerCapture(event.pointerId);
           const box = strip.getBoundingClientRect();
           const grab = event.clientX - block.getBoundingClientRect().left;
           block.onpointermove = moved => {
+            dragged ||= Math.abs(moved.clientX - event.clientX) >= 4;
+            if (!dragged) return;
             move(snap(((moved.clientX - grab - box.left) / box.width) * seconds, moved.altKey));
             block.style.left = `${((hit ? track.delay + track.every : track.delay) / seconds) * 100}%`;
             block.setAttribute('aria-label', fixed(hit ? track.every : track.delay));
@@ -628,18 +709,24 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
             block.onpointermove = block.onpointerup = block.onpointercancel = null;
             const blocked = !cancel && overlaps(track, track);
             if (cancel || blocked) Object.assign(track, initial);
+            else rememberEdit(track, initial, { delay: track.delay, every: track.every });
             render();
             if (blocked) collision();
             lanes.querySelector<HTMLElement>(`[data-timeline-block="${index}:${hit}"]`)?.focus();
           };
-          block.onpointerup = () => finish();
+          block.onpointerup = () => {
+            if (armed && !dragged) {
+              block.onpointermove = block.onpointerup = block.onpointercancel = null;
+              editAt(armed, grab / block.getBoundingClientRect().width);
+            } else finish();
+          };
           block.onpointercancel = () => finish(true);
         };
         block.onkeydown = event => {
           if (tool) {
             if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setTool(undefined); }
             else if (event.shiftKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
-              event.preventDefault(); editEdge(event.key === 'ArrowLeft' ? 0.25 : 0.75);
+              event.preventDefault(); editAt(tool, event.key === 'ArrowLeft' ? 0.25 : 0.75);
             }
             return;
           }
@@ -652,6 +739,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
           event.preventDefault();
           const blocked = overlaps(track, track);
           if (blocked) Object.assign(track, initial);
+          else rememberEdit(track, initial, { delay: track.delay, every: track.every });
           render();
           if (blocked) collision();
           lanes.querySelector<HTMLElement>(`[data-timeline-block="${index}:${hit}"]`)?.focus();
@@ -661,7 +749,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
         if (event.button !== 0 || !tool) return;
         event.preventDefault();
         const box = block.getBoundingClientRect();
-        editEdge((event.clientX - box.left) / box.width);
+        editAt(tool, (event.clientX - box.left) / box.width);
       };
       strip.append(block);
     }
@@ -694,7 +782,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   }
 
   /** Both isolated sounds and compositions use the very same player as the game. */
-  async function audition(ref?: Track['ref'], trial?: Variant) {
+  async function audition(ref?: Track['ref'], trial?: Variant, trialClip?: Clip) {
     const room = host.room();
     if (!room) return;
     stop();
@@ -712,10 +800,16 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
       transport = clock;
       transportButton('loading');
     }
-    const deps = soundDependencies(library, ref ? [ref] : parts.map(part => part.ref));
+    const deps = soundDependencies(library, trial ? [] : ref ? [ref] : parts.map(part => part.ref));
     const needed: NonNullable<NonNullable<Room['settings']>['soundLibrary']> = {};
     for (const dep of deps) { const variant = library?.[dep]; if (variant) needed[dep] = variant; }
-    const bank = trial ? { [id]: trial } : ref ? needed : { ...needed, [id]: { label: '-', base: replaces.value as Cue, recipe: own?.recipe ?? { pitch: 1, gain: 1 }, parts } };
+    const sampleId: VariantId = `${id}-sample`;
+    const bank = trial ? trialClip ? {
+      [sampleId]: trial,
+      [id]: { label: '-', base: trial.base, recipe: { gain: 1, pitch: 1 }, parts: [
+        compactPart({ ...trialClip, ref: sampleId, delay: 0, repeat: 1 }),
+      ] },
+    } : { [id]: trial } : ref ? needed : { ...needed, [id]: { label: '-', base: replaces.value as Cue, recipe: own?.recipe ?? { pitch: 1, gain: 1 }, parts } };
     const made = new SoundPlayer(() => true, room.settings?.audio, bank, Math.random, { profile: AUDIO_PROFILES.standard, files: room.settings?.soundFiles, transportContext: clock });
     player = made;
     try {
@@ -731,6 +825,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
       warning.textContent = 'Le lecteur ne peut pas jouer cette sélection dans le budget de voix actuel.';
       return;
     }
+    if (trialClip) dialog.dataset.timelineTrialPlayed = String(Number(dialog.dataset.timelineTrialPlayed ?? 0) + 1);
     const began = (clock?.currentTime ?? 0) + 0.005;
     head.hidden = !montage;
     const step = () => {
@@ -773,6 +868,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   seek.oninput = () => { stop(); cueFrom = seek.valueAsNumber; showStart(); };
   replaces.onchange = stop;
   stop();
+  delete dialog.dataset.timelineTrialPlayed;
 
   const inspector = el('section', { className: 'compo-inspector', ariaLabel: 'Inspecteur du compositeur' },
     el('h3', {}, 'Inspecteur'), settings, el('details', {}, el('summary', {}, 'Affectation'), field('Joue à la place de', replaces)));
@@ -801,6 +897,13 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     el('header', { className: 'compo-header' }, title, label,
       el('button', { type: 'submit', className: 'compo-save', ariaLabel: 'Enregistrer dans le niveau' }, 'Enregistrer'), volumeControl, close), work);
   form.dataset.timelineComposer = '';
+  form.onkeydown = event => {
+    const target = event.target;
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'z' ||
+        !(target instanceof HTMLElement) || target.closest('input[type="text"], input[type="search"], input[type="number"], textarea, [contenteditable], .compo-create-zzfx')) return;
+    if (!history.length) return;
+    event.preventDefault(); undoEdit();
+  };
   head.hidden = true;
   form.onsubmit = event => {
     event.preventDefault();

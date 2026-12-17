@@ -609,3 +609,39 @@
   .zzfx-quick-presets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .compo-create-note, .compo-create-destination { flex-basis: 100%; }
 }
+
+/* Only the selected first pass gets grips: repeated hits share these edits. */
+.sound-recipe .timeline-block .compo-edge-grip {
+  display: none; position: absolute; z-index: 3; min-height: 0; min-width: 0;
+  width: min(14px, 26%); height: min(17px, 44%); padding: 0;
+  border: 1px solid #d5e0dc; border-radius: 2px; color: #dfede7;
+  background: #193a31; cursor: ew-resize; touch-action: none;
+}
+.sound-recipe .timeline-block[data-selected] .compo-edge-grip { display: grid; place-items: center; }
+.sound-recipe .compo-edge-grip[data-edge-grip^="fade"] { top: 0; }
+.sound-recipe .compo-edge-grip[data-edge-grip^="trim"] { bottom: 0; }
+.sound-recipe .compo-edge-grip[data-edge-grip$="start"] { left: 0; }
+.sound-recipe .compo-edge-grip[data-edge-grip$="end"] { right: 0; }
+.compo-edge-grip::before { content: ''; width: 52%; height: 55%; background: currentColor; pointer-events: none; }
+.compo-edge-grip[data-edge-grip="fade-start"]::before { clip-path: polygon(0 100%, 100% 0, 100% 100%); }
+.compo-edge-grip[data-edge-grip="fade-end"]::before { clip-path: polygon(0 0, 100% 100%, 0 100%); }
+.compo-edge-grip[data-edge-grip^="trim"]::before { width: 2px; box-shadow: -2px 0 currentColor, 2px 0 currentColor; }
+.sound-recipe .timeline-block .compo-edge-grip:is(:focus-visible, :hover) { color: #20170d; background: #f0c990; border-color: #f0c990; }
+.compo-edge-ghost { opacity: .8; z-index: 2; }
+.timeline-block[data-editing-edge^="trim"] .compo-edge-trim:not(.compo-edge-ghost),
+.timeline-block[data-editing-edge="fade-start"] .compo-edge-fade.compo-edge-start:not(.compo-edge-ghost),
+.timeline-block[data-editing-edge="fade-end"] .compo-edge-fade.compo-edge-end:not(.compo-edge-ghost) { visibility: hidden; }
+
+.compo-catalogue-filters { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; margin-bottom: 5px; }
+.timeline-form .compo-catalogue-filter {
+  width: 100%; min-width: 0; background: #101d25; border: 1px solid #405662;
+  border-radius: 4px; color: #eaf1f5; padding: 4px 5px;
+}
+.compo-catalogue-filters button[aria-pressed="true"] { border-color: #efbe78; color: #ffe0ac; }
+.zzfx-envelope-point-value {
+  position: absolute; z-index: 2; pointer-events: none; transform: translate(-50%, calc(-100% - 13px));
+  padding: 2px 4px; background: #0f1a22; border: 1px solid #efbe78; border-radius: 4px;
+  color: #ffe0ac; font-size: .65rem; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.zzfx-envelope-point-value.is-below { transform: translate(-50%, 13px); }
+.zzfx-compare button { flex: 1; }

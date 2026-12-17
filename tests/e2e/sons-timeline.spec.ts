@@ -76,7 +76,8 @@ test('Sons : catalogue et inspecteur du modal reprennent les volets du Lab', asy
   await expect(form.locator('[data-timeline-sound="2"]')).toHaveValue('thud');
   await expect(inspector).toContainText('Choc');
   await expect(strip.locator('.timeline-block')).toHaveCount(2);
-  await expect(form.locator('[data-timeline-block="1:0"]')).toBeEmpty();
+  await expect(form.locator('[data-timeline-block="1:0"]')).toHaveText('');
+  await expect(form.locator('[data-timeline-block="1:0"] svg.compo-wave')).toHaveCount(0);
   await form.getByLabel('Nom du son').fill('Piste avec deux sons');
   await form.getByRole('button', { name: 'Enregistrer dans le niveau' }).click();
   await expect(form).toBeHidden();
@@ -102,7 +103,10 @@ test('Sons : le réglage ZzFX du compositeur enregistre une copie native et lais
   await dialog.locator('[data-timeline-empty-choice="0"]').selectOption('click');
   await dialog.getByRole('button', { name: 'Bip témoin', exact: true }).click();
   const designer = dialog.locator('[data-zzfx-designer]');
-  await expect(designer.locator('[data-zzfx-param="slide"]')).toBeVisible();
+  await expect(designer.locator('[data-zzfx-param="slide"]')).toBeHidden();
+  await expect(designer.locator('[data-zzfx-param="filter"]')).toBeVisible();
+  await designer.getByRole('button', { name: 'Écouter avant', exact: true }).click();
+  await expect(dialog).toHaveAttribute('data-timeline-trial-played', '1');
   await expect(designer.locator('[data-zzfx-param="attack"]')).toBeHidden();
   const attack = designer.getByRole('slider', { name: 'Attaque', exact: true });
   const held = designer.getByRole('slider', { name: 'Déclin', exact: true });
@@ -110,6 +114,7 @@ test('Sons : le réglage ZzFX du compositeur enregistre une copie native et lais
   await attack.press('Shift+ArrowRight');
   const movedAttack = Math.round((oldAttack + 0.05) * 1000) / 1000;
   await expect(attack).toHaveAttribute('aria-valuenow', String(movedAttack));
+  await expect(designer.locator('.zzfx-envelope-point-value')).toHaveText(`${movedAttack.toLocaleString('fr-FR')} s`);
   const box = (await held.boundingBox())!;
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
@@ -126,6 +131,8 @@ test('Sons : le réglage ZzFX du compositeur enregistre une copie native et lais
   const frequency = designer.getByLabel('Fréquence (valeur)', { exact: true });
   await frequency.fill('1234');
   await frequency.dispatchEvent('change');
+  await designer.getByRole('button', { name: 'Écouter après', exact: true }).click();
+  await expect(dialog).toHaveAttribute('data-timeline-trial-played', '2');
   await dialog.locator('[data-timeline-block="0:0"]').focus();
   await expect(designer).toBeHidden();
   await dialog.locator('[data-timeline-block="1:0"]').focus();
@@ -356,4 +363,69 @@ test('Sons : créer un ZzFX sur écran étroit avec écoute et enregistrement à
   await mini.getByRole('button', { name: 'Annuler' }).click();
   await expect(mini).toBeHidden();
   await expect(compo.locator('.timeline-block')).toHaveCount(0);
+});
+
+
+test('Sons : catalogue filtrable, écoute à part et raccourci vers les sons utilisés', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  const studio = page.locator('[data-panel="left"] .sound-left');
+  await studio.getByRole('tab', { name: 'Création' }).click({ timeout: 25_000 });
+  await studio.locator('[data-new-composite]').click();
+  const dialog = page.getByRole('dialog', { name: 'Atelier ZzFX' });
+  const catalogue = dialog.getByRole('region', { name: 'Catalogue du compositeur' });
+  await catalogue.getByRole('combobox', { name: 'Famille de sons' }).selectOption({ label: 'Robot' });
+  const search = catalogue.getByRole('searchbox');
+  await search.fill('clic');
+  const clic = catalogue.locator('[data-compo-sound="click"]');
+  await expect(clic).toBeVisible();
+  await catalogue.getByRole('button', { name: 'Écouter Clic', exact: true }).click();
+  await expect(dialog.locator('.timeline-block')).toHaveCount(0);
+  await catalogue.getByRole('button', { name: 'Récents', exact: true }).click();
+  await expect(clic).toHaveCount(0);
+  await catalogue.getByRole('button', { name: 'Récents', exact: true }).click();
+  await clic.click();
+  await expect(dialog.locator('.timeline-block')).toHaveCount(1);
+  await search.clear();
+  await catalogue.getByRole('button', { name: 'Récents', exact: true }).click();
+  await expect(clic).toBeVisible();
+  await search.fill('inexistant');
+  await expect(catalogue.getByText('Aucun son récent ne correspond.')).toBeVisible();
+});
+
+test('Sons : glisser une poignée, annuler puis déplacer le bloc sans quitter le montage', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  const studio = page.locator('[data-panel="left"] .sound-left');
+  await studio.getByRole('tab', { name: 'Création' }).click({ timeout: 25_000 });
+  await studio.locator('[data-new-composite]').click();
+  const dialog = page.getByRole('dialog', { name: 'Atelier ZzFX' });
+  await dialog.locator('[data-timeline-empty-choice="0"]').selectOption('thud');
+  const clip = dialog.locator('[data-timeline-block="0:0"]');
+  const grip = clip.getByRole('button', { name: 'Rognage au début', exact: true });
+  const before = (await clip.boundingBox())!;
+  const handle = (await grip.boundingBox())!;
+  const start = { x: handle.x + handle.width / 2, y: handle.y + handle.height / 2 };
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + before.width * 0.22, start.y, { steps: 4 });
+  await expect(clip.locator('.compo-edge-ghost')).toBeVisible();
+  await page.mouse.up();
+  await expect(clip.locator('.compo-edge-start.compo-edge-trim')).toBeVisible();
+  expect((await clip.boundingBox())!.width).toBeLessThan(before.width);
+  await clip.press('Control+z');
+  await expect(clip.locator('.compo-edge-trim')).toHaveCount(0);
+  expect((await clip.boundingBox())!.width).toBeCloseTo(before.width, 0);
+  const fade = clip.getByRole('button', { name: 'Fondu à la fin', exact: true });
+  await fade.press('Shift+ArrowLeft');
+  await expect(clip.locator('.compo-edge-end.compo-edge-fade')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Fondu', exact: true }).click();
+  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(before.x + before.width / 2 + 57, before.y + before.height / 2, { steps: 5 });
+  await page.mouse.up();
+  expect((await clip.boundingBox())!.x).toBeGreaterThan(before.x + 30);
+  await expect(clip.locator('.compo-edge-end.compo-edge-fade')).toBeVisible();
+  await clip.press('Control+z');
+  expect((await clip.boundingBox())!.x).toBeCloseTo(before.x, 0);
 });

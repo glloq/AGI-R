@@ -86,17 +86,18 @@ const QUICK_STARTS = [
   ['electrique', 'Électrique', 'Tension et vibration'], ['souffle', 'Souffle', 'Air et vapeur'],
 ] as const;
 
-const CHARACTER: readonly ZzfxParam[] = ['shape', 'frequency', 'noise', 'slide', 'modulation', 'filter', 'bitCrush'];
+const CHARACTER: readonly ZzfxParam[] = ['shape', 'frequency', 'noise', 'filter'];
 
 export function zzfxDesigner(initial: readonly (number | null)[] | undefined, initialSeed = 1, options: DesignerOptions = {}): ZzfxDesigner {
   let values: ZzfxValues = fullParams(initial ?? presetOf(PRESET_FAMILIES[0]!, 1));
+  const baseline = [...values];
   const seed = initialSeed;
   let draws = initialSeed;
   const locked = new Set<ZzfxParam>();
   const canvas = el('canvas', { width: 540, height: 120, role: 'img', ariaLabel: 'Forme d’onde et enveloppe du son ZzFX' });
   canvas.dataset.zzfxWave = '';
   const compactLayout = options.compact || options.quick;
-  const envelope = compactLayout ? envelopeEditor(setValues) : undefined;
+  const envelope = compactLayout ? envelopeEditor(setValues, options.compact === true && !options.quick) : undefined;
   const duration = el('span', { className: 'zzfx-quick-duration' });
   const starts = new Map<string, HTMLButtonElement>();
   let activeStart = '';
@@ -220,7 +221,14 @@ export function zzfxDesigner(initial: readonly (number | null)[] | undefined, in
     return { element, params: () => compactParams(values), seed: () => seed };
   }
   if (envelope) {
-    const element = el('div', { className: 'zzfx-designer zzfx-designer-compact' }, envelope.element, canvas, listen,
+    const before = button('Avant', () => play(baseline), 'Écouter le son avant réglage');
+    before.dataset.zzfxCompare = 'before';
+    before.ariaLabel = 'Écouter avant';
+    const after = button('Après', () => play(values), 'Écouter le son avec les réglages en cours');
+    after.dataset.zzfxCompare = 'after';
+    after.ariaLabel = 'Écouter après';
+    const element = el('div', { className: 'zzfx-designer zzfx-designer-compact' }, envelope.element, canvas,
+      el('div', { className: 'sound-recipe-actions zzfx-compare', role: 'group', ariaLabel: 'Comparer avant et après' }, before, after),
       el('fieldset', { className: 'zzfx-group' }, el('legend', {}, 'Timbre'), ...CHARACTER.map(row)),  el('details', { className: 'sound-synth-advanced' }, el('summary', {}, 'Réglages experts'), facts, ...makeGroups()));
     element.dataset.zzfxDesigner = '';
     render();

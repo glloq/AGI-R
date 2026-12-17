@@ -24,8 +24,9 @@ export function adjustEnvelope(values: readonly number[], key: Handle, seconds: 
 
 const secondsLabel = (value: number) => `${value.toLocaleString('fr-FR', { maximumFractionDigits: 3 })} s`;
 
-export function envelopeEditor(commit: (values: ZzfxValues) => void) {
+export function envelopeEditor(commit: (values: ZzfxValues) => void, showValueAtPoint = false) {
   const plot = el('div', { className: 'zzfx-envelope-plot' });
+  const pointValue = el('span', { className: 'zzfx-envelope-point-value', ariaHidden: 'true', hidden: true });
   const readout = el('p', { className: 'zzfx-envelope-values' });
   const help = el('p', { className: 'hint' }, 'A : attaque · D : déclin et niveau · T : tenue. Glisser ou utiliser les flèches (Maj : grands pas).');
   const root = el('div', { className: 'zzfx-envelope', ariaLabel: 'Enveloppe ZzFX' }, plot, readout, help);
@@ -41,6 +42,7 @@ export function envelopeEditor(commit: (values: ZzfxValues) => void) {
   let current: readonly number[] = [];
   let scale = 1;
   let dragging = false;
+  let active: Handle | undefined;
 
   const points = HANDLES.map(({ key, name, glyph }) => {
     const handle = button(glyph, () => {}, name);
@@ -49,6 +51,10 @@ export function envelopeEditor(commit: (values: ZzfxValues) => void) {
     handle.setAttribute('aria-label', name);
     handle.setAttribute('aria-valuemin', '0');
     handle.setAttribute('aria-valuemax', String(PARAM_INFO[key].max));
+    if (showValueAtPoint) {
+      handle.onfocus = () => { active = key; if (current.length) paint(current, scale); };
+      handle.onblur = () => { active = undefined; pointValue.hidden = true; };
+    }
     handle.onkeydown = event => {
       if (dragging) return;
       const sign = event.key === 'ArrowRight' || event.key === 'ArrowUp' ? 1 : -1;
@@ -93,6 +99,8 @@ export function envelopeEditor(commit: (values: ZzfxValues) => void) {
     return handle;
   });
 
+  if (showValueAtPoint) plot.append(pointValue);
+
   function paint(values: readonly number[], span: number) {
     const attack = get(values, 'attack');
     const decline = get(values, 'decay');
@@ -118,6 +126,13 @@ export function envelopeEditor(commit: (values: ZzfxValues) => void) {
       handle.setAttribute('aria-valuenow', String(value));
       handle.setAttribute('aria-valuetext', `${secondsLabel(value)}${i === 1 ? `, niveau tenu ${Math.round(level * 100)} %` : ''}`);
       handle.title = `${labels[i]} : ${handle.getAttribute('aria-valuetext')}`;
+      if (active === HANDLES[i]!.key) {
+        pointValue.textContent = i === 1 ? `${secondsLabel(value)} · ${Math.round(level * 100)} %` : secondsLabel(value);
+        pointValue.style.left = `clamp(2.5rem, ${shownX}%, calc(100% - 2.5rem))`;
+        pointValue.style.top = `${py}%`;
+        pointValue.classList.toggle('is-below', py < 45);
+        pointValue.hidden = false;
+      }
       return `M${px} ${py}H${shownX}`;
     });
     guides.setAttribute('d', guide.join(' '));
