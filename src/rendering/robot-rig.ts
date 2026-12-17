@@ -25,6 +25,8 @@ export interface RobotRig {
   holdObject(held: boolean): void;
   /** The LED behind the head lit or not (lot ROBOT: it blinks while the lamp overheated). */
   warn?(lit: boolean): void;
+  /** The head taps a control (lot ACTIONS-1), `taps` times for a code, turned `yaw` towards it. */
+  strike?(taps: number, yaw?: number): void;
   update(position: Vector3Tuple, heading: number, spin?: number): void;
   outline(points?: number[]): number[];
   readonly beltPhases: readonly number[];

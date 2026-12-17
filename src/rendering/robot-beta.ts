@@ -52,6 +52,14 @@ const TALL_SHIN = 0.01;
 /** A tall tank's jump charge: the neck's piston comes down its stroke (m) in this many seconds. */
 const TALL_JUMP_DOWN = 0.8;
 const TALL_JUMP_STROKE = 0.03;
+/**
+ * Lot ACTIONS-1 (greg's note 53): R-01 presses a control with its head. The neck's telescopic
+ * piston thrusts the head out this far (m), the neck leans forward this much in the tall tank
+ * (rad); one tap lasts STRIKE_SECONDS, a code is typed with several.
+ */
+export const STRIKE_REACH = 0.07;
+const STRIKE_LEAN = 0.55;
+export const STRIKE_SECONDS = 0.32;
 /** The pose of the joints a mode drives (radians, metres), blended from one mode to the next. */
 interface ModePose {
   /** Neck cylinder raised from the deck, hull stood up (nose up), thighs from the hull: radians. */
@@ -263,6 +271,10 @@ export class BetaRobot implements RobotRig {
       if (this.upperBase.length) this.upperTop.set(0, top.max.y, (top.min.z + top.max.z) / 2);
     }
     this.rod = this.piston.getObjectByName('SLIDE_neck_mesh');
+    const rodMesh = this.rod as Mesh | undefined;
+    rodMesh?.geometry?.computeBoundingBox?.();
+    const box = rodMesh?.geometry?.boundingBox;
+    if (box) this.rodLength = Math.max(0.01, box.max.z - box.min.z);
     this.eyesScale = 1;
 
     // The belt loop of each track, from its mesh: a stadium around the belt seen from the side.
@@ -397,7 +409,31 @@ export class BetaRobot implements RobotRig {
 
   get moving() {
     const { pose, target } = this;
-    return POSE_KEYS.some(key => Math.abs(pose[key] - target[key]) > 1e-3);
+    return this.striking() > 0 || performance.now() < this.strikeEnd || POSE_KEYS.some(key => Math.abs(pose[key] - target[key]) > 1e-3);
+  }
+
+  /** When the taps of the head on a control began, and when they end (performance.now, ms). */
+  private strikeStart = 0;
+  private strikeEnd = 0;
+  /** The rod's length along its axis (m), for the telescopic stage that comes out with a strike. */
+  private rodLength = 0;
+  /** Where the control is, from the robot's heading (rad): the head turns to it while it taps. */
+  private strikeYaw = 0;
+
+  /** The head taps a control `taps` times (ACTIONS-1): the piston thrusts it out and back. */
+  strike(taps = 1, yaw = 0) {
+    const now = performance.now();
+    this.strikeYaw = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, yaw));
+    this.strikeStart = now;
+    this.strikeEnd = now + Math.max(1, Math.min(6, taps)) * STRIKE_SECONDS * 1000;
+  }
+
+  /** How far out the head is in its tap now, 0..1 (fast out, slower back). */
+  private striking() {
+    const now = performance.now();
+    if (now >= this.strikeEnd) return 0;
+    const phase = (((now - this.strikeStart) / 1000) % STRIKE_SECONDS) / STRIKE_SECONDS;
+    return phase < 0.35 ? Math.sin((phase / 0.35) * Math.PI / 2) : Math.cos(((phase - 0.35) / 0.65) * Math.PI / 2);
   }
 
   mode(mode: RobotModeId) {
@@ -552,6 +588,23 @@ export class BetaRobot implements RobotRig {
     // The round piston rod with its flat top turns with the head (about its own axis, −Z).
     if (this.rod) this.rod.rotation.z = -turn;
     this.pitch.rotation.set(pitch, 0, -roll, 'XYZ');
+    // ACTIONS-1: a tap of the head. The neck leans forward in the tall tank, the piston thrusts
+    // the head out and its rod stretches like a telescopic stage (no part more to draw).
+    // Each image starts from the mode's pose (applyMode, by `update`): the tap is added to it.
+    const tap = this.striking();
+    if (performance.now() < this.strikeEnd && this.current !== 'compact') {
+      this.yaw.rotation.y = this.strikeYaw;
+      if (this.rod) this.rod.rotation.z = -this.strikeYaw;
+    }
+    if (tap > 0) {
+      if (this.current === 'tall') {
+        this.neck.rotation.x -= STRIKE_LEAN * tap;
+        this.level.rotation.x = -this.neck.rotation.x - this.pose.tilt;
+      }
+      this.piston.position.z -= STRIKE_REACH * tap;
+      if (this.current === 'humanoid') this.pitch.rotation.x += 0.3 * tap;
+    }
+    if (this.rod) this.rod.scale.z = 1 + (this.rodLength > 0 ? STRIKE_REACH * tap / this.rodLength : 0);
     // The last call of an image: the tracks have their pose (suspension and mood) by now.
     this.placeGrousers();
   }

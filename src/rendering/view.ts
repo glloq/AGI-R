@@ -282,6 +282,9 @@ export class View {
   private readonly fill = new T.LightProbe();
   private readonly contact = new ContactShadows();
   private contactDirty = true;
+  /** Presses of the head already shown (ACTIONS-1). */
+  private strikesSeen = 0;
+  private strikeWorld: World | undefined;
   /** The lamps lit when the still shadows were last stretched (RENDU-2). */
   private contactLit = '';
   /** Debug layers of the Studio (collision boxes, lights, zones); off by default. */
@@ -1228,6 +1231,21 @@ export class View {
     this.rig.crouch(look.charge ?? 0);
     this.rig.holdObject(Boolean(world.heldObject));
     this.rig.warn?.(Boolean(world.body.overheated) && (!this.blinks || blinkOn(world.seconds)));
+    // ACTIONS-1: a control pressed with the head, a tap per key of a code (a new world starts at 0).
+    if (world !== this.strikeWorld) {
+      this.strikeWorld = world;
+      this.strikesSeen = world.strikes;
+    }
+    if (world.strikes !== this.strikesSeen) {
+      this.strikesSeen = world.strikes;
+      // The head turns to the control as it taps (E « aligne » R-01 on it): its yaw from the heading.
+      const target = world.strikeTarget ? world.room.entities.find(entity => entity.id === world.strikeTarget) : undefined;
+      const at = target ? world.position(target) : undefined;
+      const yaw = at ? Math.atan2(Math.sin(Math.atan2(-(at[0] - world.player[0]), -(at[2] - world.player[2])) - world.heading), Math.cos(Math.atan2(-(at[0] - world.player[0]), -(at[2] - world.player[2])) - world.heading)) : 0;
+      this.rig.strike?.(world.strikeTaps, yaw);
+      this.renderer.domElement.dataset.robotStrikes = String(world.strikes);
+      this.changes++;
+    }
     // A mood adds to the aim, within the neck's travel and the head's limits.
     const express = (mood: MoodPose) => {
       this.rig.express(mood);
