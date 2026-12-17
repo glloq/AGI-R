@@ -47,6 +47,9 @@ export default {
     // Lot DG-1 (docs/98): Automatiser only starts the dialogue; what the cat says is its graph below.
     { id: 'ia-roux-oui', label: 'Le Chat roux s’en mêle', group: 'IA', once: true, when: [{ on: 'message', message: 'zia-oui' }],
       do: [{ do: 'wait', seconds: 4 }, { do: 'dialogue', dialogue: 'chat-roux-caisse' }] },
+    // What the red cat's dialogue sends: the Chef has his word on it.
+    { id: 'ia-chef-caisse', label: 'Le Chef et la caisse du chat', group: 'IA', once: true, when: [{ on: 'message', message: 'roux-caisse-oui' }],
+      do: [{ do: 'wait', seconds: 6 }, { do: 'zia', who: 'noir', text: 'Une caisse pour le chat ? Pas pendant le service, R-01.', mood: 'concerned' }] },
   ],
   dialogues: [CHAT_ROUX],
   finish: (room: Room) => ({
