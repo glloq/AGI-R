@@ -35,3 +35,8 @@ test('Complexe IA-3 : le Chef écrit avec son humeur à lui, ZIA garde la sienne
   expect(world.zia.moodOf('roux')).toBe('neutral');
   expect(world.zia.state.posts.some(post => !post.who)).toBe(true);
 });
+
+test('Complexe IA-4 : l’écran vert de ZIA montre ses yeux numériques', () => {
+  const room = complexeRoom();
+  expect(room.entities.find(entity => entity.id === 'zia-ecran-vert')?.zia?.eyes).toBe('digital');
+});
