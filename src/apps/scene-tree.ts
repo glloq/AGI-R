@@ -76,6 +76,8 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
   filter.oninput = () => render(true);
   const expanded = new Set<string>();
   let shown = '';
+  /** A name being typed in the tree: no rebuild under the field (it would lose the focus). */
+  let renaming = false;
   // The salle of the active object opens when it is chosen, not at every refresh (it can be closed).
   let revealed: string | undefined;
 
@@ -220,6 +222,14 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
       if (event.shiftKey) editor.toggle(node.entity.id);
       else editor.select(node.entity.id);
     };
+    // Right click: rename in place (lot CONSTRUIRE-3, greg's note 17).
+    row.addEventListener('contextmenu', event => {
+      event.preventDefault();
+      rename(label, node.entity.label, name => {
+        const room = editor.document;
+        return Boolean(room && editor.commit({ ...room, entities: room.entities.map(entity => entity.id === node.entity.id ? { ...entity, label: name } : entity) }));
+      });
+    });
     li.append(row);
     if (node.children.length && expanded.has(node.entity.id)) {
       const group = document.createElement('ul');
@@ -333,11 +343,58 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
         onClick: () => level?.selectRoute(route.id),
       })),
     })] : [];
-    return branch('level', `Niveau « ${room.title || room.id} »`, 'Base', {
+    const root = branch('level', `Niveau « ${room.title || room.id} »`, 'Base', {
       mark: iconMark('level', 'Niveau'),
       openByDefault: true,
       children: () => [...(level ? [planRow, settings] : []), ...routeRows, ...content],
     });
+    // Right click on the root: the level's name (CONSTRUIRE-3).
+    const rootRow = root.querySelector<HTMLElement>(':scope > .scene-tree-row')!;
+    rootRow.addEventListener('contextmenu', event => {
+      event.preventDefault();
+      const current = editor.document;
+      if (!current) return;
+      rename(rootRow.querySelector<HTMLElement>('.scene-tree-label')!, current.title, name => {
+        const now = editor.document;
+        return Boolean(now && editor.commit({ ...now, title: name }));
+      });
+    });
+    return root;
+  }
+
+  /**
+   * A name edited in place: Entrée or leaving the field keeps it (one undo step), Échap gives the old
+   * one back. While typing, the tree is not rebuilt.
+   */
+  function rename(label: HTMLElement, old: string, apply: (name: string) => boolean) {
+    const input = document.createElement('input');
+    input.className = 'scene-tree-rename';
+    input.value = old;
+    input.maxLength = 80;
+    input.dataset.treeRename = '';
+    input.setAttribute('aria-label', 'Nouveau nom');
+    renaming = true;
+    let done = false;
+    const finish = (keep: boolean) => {
+      if (done) return;
+      done = true;
+      renaming = false;
+      const name = input.value.trim();
+      if (keep && name && name !== old) {
+        try { if (!apply(name)) editor.report('Nom refusé.'); else editor.report(`Renommé « ${name} » (Ctrl+Z pour revenir).`); } catch { editor.report('Nom refusé.'); }
+      }
+      render(true);
+    };
+    input.onkeydown = event => {
+      event.stopPropagation();
+      if (event.key === 'Enter') { event.preventDefault(); finish(true); }
+      if (event.key === 'Escape') { event.preventDefault(); finish(false); }
+    };
+    input.onclick = event => event.stopPropagation();
+    input.onblur = () => finish(true);
+    label.replaceChildren(input);
+    input.focus();
+    input.select();
   }
 
   /** An icon left of a name (the « Niveau » rows). */
@@ -411,6 +468,7 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
   }
 
   function render(force = false) {
+    if (renaming) return;
     const room = editor.editing ? editor.document : undefined;
     hint.hidden = Boolean(room);
     actions.hidden = help.hidden = filterLabel.hidden = !room;

@@ -1673,3 +1673,5 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .view-cube-axis[data-view-axis="y"]::before { transform: rotate(90deg); }
 .view-cube-axis[data-view-axis="z"] { color: #5b8cff; transform: translateZ(calc(var(--cube-half) + 14px)); }
 .view-cube-axis[data-view-axis="z"]::before { transform: rotateY(90deg); }
+/* Renaming in the tree (right click, CONSTRUIRE-3). */
+.scene-tree-rename { width: 100%; min-width: 0; font: inherit; padding: 0 3px; }

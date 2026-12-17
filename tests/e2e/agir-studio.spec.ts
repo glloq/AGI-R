@@ -1275,8 +1275,8 @@ test('lumière globale : trois soleils d’ambiance sans ombre, visibles dans l�
   await expect(level.getByRole('tab', { name: 'Ambiance' })).toHaveAttribute('aria-selected', 'true');
   const fill = level.locator('[data-light-part="fill"]');
   await expect(fill).toHaveAttribute('data-focused', 'true');
-  // « Aperçu dans la vue » : the settings move aside, the view shows the light being set.
-  await level.getByRole('button', { name: 'Aperçu dans la vue' }).click();
+  // Opened from the tree, the settings sit in the inspector's place, the view shows the light being set (CONSTRUIRE-3).
+  await expect(level).toHaveClass(/level-docked/);
   await expect(level.locator('[data-level-peek]')).toHaveAttribute('aria-pressed', 'true');
   await expect(fill.getByLabel('Intensité des soleils d’ambiance')).toBeDisabled();
   const shadows = await canvas.getAttribute('data-shadow-lights');

@@ -145,7 +145,8 @@ export function mountLabEditing(lab: LabEditingHost) {
     openRobot: () => settings.showRobot(true),
   })));
   let disposed = false;
-  async function openLevel(tab?: LevelTab, part?: LightPart) {
+  /** `dock`: in the inspector's place, beside the view (from the scene tree, lot CONSTRUIRE-3). */
+  async function openLevel(tab?: LevelTab, part?: LightPart, dock = false) {
     if (!editor.editing) await editor.edit();
     const loaded = await levelLoading();
     if (!loaded) return;
@@ -154,7 +155,7 @@ export function mountLabEditing(lab: LabEditingHost) {
       levelDialog.dispose();
       return;
     }
-    levelDialog.open(tab, part);
+    levelDialog.open(tab, part, dock);
   }
   // Left panel, second tab: the scene as an assembly tree (links made with K or « Lier »).
   const sceneTreePanel = mountSceneTree(host.querySelector<HTMLElement>('[data-scene-tree]')!, editor, () => {
@@ -164,13 +165,13 @@ export function mountLabEditing(lab: LabEditingHost) {
     const count = linked.entities.filter((entity, index) => entity.parent !== room.entities[index]!.parent).length;
     if (count && editor.commit(linked)) editor.report(`${count} objet(s) liés à ce qui les porte.`);
     else if (!count) editor.report('Tous les objets en contact sont déjà liés.');
-  }, part => void openLevel('ambience', part), () => {
+  }, part => void openLevel('ambience', part, true), () => {
     // The robot row: its settings for the level in the inspector (greg 2026-12-11).
     settings.showRobot(true);
   }, {
     robotShown: () => settings.robotShown,
     // « Niveau », the root of the tree (lot C5): settings by tab, the 2D plan, the routes.
-    openTab: tab => void openLevel(tab),
+    openTab: tab => void openLevel(tab, undefined, true),
     openPlan: () => floorPlan.open(),
     selectRoute: id => editor.selectRoute(id),
   });

@@ -85,7 +85,11 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
   count.onclick = () => show('checks');
   const message = el('output', { className: 'level-message' });
   // « Aperçu dans la vue » : the modal becomes a side panel, so the 3D view shows the ambience.
-  const peek = button('Aperçu dans la vue', () => setPeek(!dialog.classList.contains('level-peek')), 'Réduit les réglages sur le côté pour voir la vue 3D');
+  // Docked in the inspector (lot CONSTRUIRE-3, note 16): the same button gives the large window back.
+  const peek = button('Aperçu dans la vue', () => {
+    if (docked) placeOpen(false);
+    else setPeek(!dialog.classList.contains('level-peek'));
+  }, 'Réduit les réglages sur le côté pour voir la vue 3D');
   peek.setAttribute('aria-pressed', 'false');
   peek.dataset.levelPeek = '';
   const setPeek = (on: boolean) => {
@@ -102,6 +106,35 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
     el('footer', { className: 'level-foot' }, count, message, el('span', { className: 'level-foot-actions' }, peek, test, exporter, close)),
   );
   host.querySelector('[data-studio]')!.append(dialog);
+  /**
+   * Opened from the scene tree, the settings take the inspector's place, beside the view, without
+   * a modal (lot CONSTRUIRE-3, greg's note 16); the header button keeps the large window.
+   */
+  let docked = false;
+  const inspector = host.querySelector<HTMLElement>('[data-panel="right"]');
+  const placeOpen = (dock: boolean) => {
+    // A folded inspector: the large window instead.
+    const wanted = dock && Boolean(inspector?.getClientRects().length);
+    if (dialog.open && wanted === docked) return;
+    if (dialog.open) dialog.close();
+    docked = wanted;
+    dialog.classList.toggle('level-docked', docked);
+    if (docked) {
+      inspector!.prepend(dialog);
+      inspector!.dataset.levelDocked = '';
+      inspector!.scrollTop = 0;
+      setPeek(true);
+      dialog.show();
+    } else {
+      host.querySelector('[data-studio]')!.append(dialog);
+      setPeek(false);
+      dialog.showModal();
+    }
+  };
+  dialog.addEventListener('close', () => { if (inspector) delete inspector.dataset.levelDocked; });
+  dialog.addEventListener('keydown', event => {
+    if (docked && event.key === 'Escape') { event.preventDefault(); dialog.close(); }
+  });
 
   const tabs = new Map<LevelTab, HTMLButtonElement>();
   for (const { id, label } of TABS) {
@@ -608,11 +641,11 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
 
   return {
     /** Opens on a tab (the last one by default), at a light part for the ambience. */
-    open(tab?: LevelTab, part?: LightPart) {
+    open(tab?: LevelTab, part?: LightPart, dock = false) {
       if (tab) current = tab;
       focusPart = part;
       render(true);
-      if (!dialog.open) dialog.showModal();
+      placeOpen(dock);
     },
     close() { if (dialog.open) dialog.close(); },
     get isOpen() { return dialog.open; },
