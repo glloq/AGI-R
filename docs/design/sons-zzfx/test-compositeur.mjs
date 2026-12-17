@@ -4,7 +4,7 @@ class Element{
  constructor(){this.classList={add(){},toggle(){},remove(){}};this.style={};this.children=[];this.style={setProperty(){}};this.dataset={};this.hidden=false;this.value='';this.clientWidth=840;this.attributes={};this.defs={};this.events={};this.className="";this.isConnected=true}
  append(...x){this.children.push(...x)} replaceChildren(...x){this.children=x}setAttribute(k,v){this.attributes[k]=v}querySelector(k){return this.defs[k]??=new Element()}
  querySelectorAll(k){return this.defs[k]??[]}
- getBoundingClientRect(){return {left:0,width:500}}
+ getBoundingClientRect(){return {left:0,width:500,height:116}}
  addEventListener(k,f){(this.events[k]??=new Set()).add(f)}
  removeEventListener(k,f){this.events[k]?.delete(f)}
  event(k,e){for(const f of [...(this.events[k]??[])])f(e)}
@@ -136,12 +136,38 @@ ok('pic de voix : des clips successifs ne se cumulent pas',()=>{
  const a=model('bip',0),b=model('bip',len(a)),c=model('bip',.001);
  assert.equal(peakVoices([a,b]),1);assert.equal(peakVoices([a,c]),2);
 });
+ok('enveloppe : attaque, déclin/niveau et fin de tenue agissent sur les bons paramètres',()=>{
+ const v=[...ZZFX_DEFAULTS];v[3]=.1;v[18]=.05;v[4]=.2;v[17]=.65;
+ const a=adjustEnvelope(v,'attack',.04,.2),d=adjustEnvelope(v,'decay',.03,-.15),t=adjustEnvelope(v,'sustain',.07,.2);
+ near(a[3],.14);near(a[18],.05);near(a[17],.65);
+ near(d[18],.08);near(d[17],.5);near(d[4],.2);
+ near(t[4],.27);near(t[5],v[5]);near(t[17],.65);near(v[3],.1);
+ const cap=adjustEnvelope(v,'decay',100,-100);near(cap[18],PARAM_INFO.decay.max);near(cap[17],0);
+ assert(envelopeSummary(v).includes('Tenue 200 ms à 65 %'));
+});
+ok('les trois poignées sont visibles et le geste manuel ne valide qu’au relâchement',()=>{
+ const v=[...ZZFX_DEFAULTS];v[3]=.08;v[4]=.4;let applied=[];
+ const g=envelope(v,(p,id)=>applied.push([p,id]));const svg=g.chart.children[0],nodes=svg.children.filter(x=>x.attributes['data-envelope']);
+ assert.deepEqual(nodes.map(x=>x.attributes['data-envelope']),['attack','decay','sustain']);
+ const attack=nodes[0],evt=(x,y)=>({button:0,pointerId:6,clientX:x,clientY:y,preventDefault(){},stopPropagation(){}});
+ attack.onpointerdown(evt(100,50));attack.onpointermove(evt(145,50));attack.onpointermove(evt(165,50));
+ assert.equal(applied.length,0);assert(g.chart.children[1].textContent.includes('Attaque'));
+ attack.onpointerup(evt(165,50));assert.equal(applied.length,1);assert.equal(applied[0][1],'attack');assert(applied[0][0][3]>v[3]);
+});
+ok('l’annulation du pointeur restaure les valeurs et le clavier règle le niveau',()=>{
+ let called=[];const v=[...ZZFX_DEFAULTS],g=envelope(v,(p,id)=>called.push([p,id])),d=g.chart.children[0].children.find(x=>x.attributes['data-envelope']==='decay');
+ const evt=(x,y)=>({button:0,pointerId:9,clientX:x,clientY:y,preventDefault(){},stopPropagation(){}});
+ d.onpointerdown(evt(100,20));d.onpointermove(evt(120,50));d.onpointercancel();d.onpointerup(evt(120,50));
+ assert.equal(called.length,0);assert.equal(g.chart.children[1].textContent,envelopeSummary(v));
+ d.onkeydown({key:'ArrowDown',shiftKey:true,preventDefault(){},stopPropagation(){}});assert.equal(called.length,1);near(called[0][0][17],.9);
+});
 cursor=.45;await play();
 ok('reprise au milieu : offset positif puis autres lectures normales',()=>{assert(playing);assert(starts.length>=2);assert(starts[0][1]>.10);assert.equal(starts.at(-1)[1],0);assert(gains.some(g=>g[0]==='ramp'&&g[1]===0))});
 pause();
 ok('export compact avec recettes et paramètres de montage',()=>{const data=documentData();assert.equal(data.tracks.length,3);assert.equal(data.tracks[0].repeat,3);assert(data.tracks[1].cutEnd>0);assert(data.tracks[1].fadeOut>0)});
 `;
 try{await import('data:text/javascript;base64,'+Buffer.from(js+'\n'+test).toString('base64'))}catch(error){console.error(error.name+': '+error.message);process.exitCode=1}
+
 
 
 

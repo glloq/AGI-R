@@ -19,6 +19,8 @@
 .timeline .track.selected{background:#243845}
 /* Catalogue groupé et glisser-déposer non destructif dans une piste. */
 .listen .speaker{width:24px;height:24px;color:var(--accent);flex:none}.bank-section{margin:8px 0;border-top:1px solid var(--line);padding-top:6px}.bank-section summary{color:var(--text);font-size:13px;font-weight:650}.bank-section summary span{color:var(--muted);font-weight:400}.bank-row .drag-sound{cursor:grab;min-width:0}.bank-row .drag-sound:active{cursor:grabbing}.lane.drop-ok{outline:2px solid #78ddd7;outline-offset:-2px}.lane.drop-no,.lane .clip.blocked{outline:2px solid #f08081;outline-offset:-2px}.drop-ghost{position:absolute;inset-block:4px;pointer-events:none;z-index:5;border:1px dashed #7ee6dd;background:#3a9c9533;border-radius:4px}.lane.drop-no .drop-ghost{border-color:#f08081;background:#ef81812b}.mix-warning{color:#ffd17e}
+/* Trois poignées manipulables, indépendantes du rendu PCM. */
+.env.envelope-edit{height:116px;display:block;touch-action:none}.env .handle-guide{stroke:#5a9c9b;stroke-width:1}.env-handle{cursor:ew-resize;touch-action:none;outline:none}.env-handle[data-envelope=decay]{cursor:move}.env .node-hit{fill:transparent;pointer-events:all}.env .node-cap{fill:#1e5559;stroke:#9bebe6;stroke-width:1.5}.env-handle:hover .node-cap,.env-handle:focus .node-cap{stroke:#ffd17e;stroke-width:2}.env .node-label{fill:#e2ffff;font-size:8px;font-weight:700;pointer-events:none}.envelope-readout{font-size:11px;color:var(--muted);line-height:1.5;margin:5px 0 2px;font-variant-numeric:tabular-nums}
 </style>
 <body><section class="modal" id="app" aria-label="Compositeur ZzFX">
 <header class="bar"><input id="name" maxlength="60" aria-label="Nom de la composition" value="Démarrage du convoyeur"><button id="save" class="primary">Enregistrer</button><button id="fresh">+ Nouvelle compo</button><label class="listen" title="Volume d’écoute"><svg class="speaker" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h4l5-4v14l-5-4H3zM15 9a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12"/></svg><input id="listen" aria-label="Volume d’écoute" type="range" min="0" max="1" step=".01" value=".65"></label><button id="close">Fermer</button></header>
@@ -964,19 +966,83 @@ const expertGroups=[
 ];
 const friendly={frequency:'Fréquence',attack:'Attaque',decay:'Déclin',sustain:'Tenue',release:'Relâchement',sustainVolume:'Niveau tenu',volume:'Gain source',repeatTime:'Cycle interne',tremolo:'Trémolo',filter:'Filtre signé',delay:'Écho',modulation:'Modulation'};
 let expert=false;
-function envelope(p){
- const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
- svg.setAttribute('viewBox','0 0 250 76');svg.setAttribute('class','env');svg.setAttribute('role','img');
- const t=[p[3]||9/ZZFX_RATE,p[18],p[4],p[5]], echo=p[16],d=Math.max(.001,t.reduce((a,b)=>a+b,0)+echo),x=n=>8+234*n/d,y=61-49*limit(p[17],0,1);
- svg.setAttribute('aria-label','Enveloppe : attaque '+ms(p[3])+' ms, déclin '+ms(p[18])+' ms, tenue '+ms(p[4])+' ms, relâchement '+ms(p[5])+' ms');
- const ends=t.map((_,i)=>t.slice(0,i+1).reduce((a,b)=>a+b,0)), pts=[[x(ends[0]),12],[x(ends[1]),y],[x(ends[2]),y],[x(ends[3]),61]];
- const node=(name,attr)=>{const e=document.createElementNS(svg.namespaceURI,name);for(const [k,v]of Object.entries(attr))e.setAttribute(k,String(v));svg.append(e);return e};
- node('path',{d:'M8 61 L'+pts.map(([a,b])=>a+' '+b).join(' L')+' L8 61 Z',class:'shape'});
- if(echo)node('line',{x1:x(ends[3]),x2:242,y1:61,y2:61,class:'guide'});
- for(const [a,b]of pts)node('circle',{cx:a,cy:b,r:2.5,class:'shape-dot'});
- node('text',{x:8,y:73}).textContent='0';
- node('text',{x:242,y:73,'text-anchor':'end'}).textContent=ms(d)+' ms';
- return svg;
+const envelopePoints=[
+ {id:'attack',short:'A',label:'Attaque',i:3},
+ {id:'decay',short:'D',label:'Déclin et niveau tenu',i:18},
+ {id:'sustain',short:'T',label:'Fin de tenue',i:4},
+];
+const envelopeTime=p=>(p[3]||9/ZZFX_RATE)+p[18]+p[4]+p[5]+p[16];
+function adjustEnvelope(p,id,seconds,level=0){
+ const h=envelopePoints.find(x=>x.id===id),q=[...p];if(!h)return q;
+ const bounds=PARAM_INFO[id];
+ if(seconds)q[h.i]=limit(Math.round((p[h.i]+seconds)*1000)/1000,bounds.min,bounds.max);
+ if(id==='decay'&&level)q[17]=limit(Math.round((p[17]+level)*100)/100,0,1);
+ return q;
+}
+function envelopeSummary(p){
+ return 'Attaque '+ms(p[3])+' ms · Déclin '+ms(p[18])+' ms · Tenue '+ms(p[4])+' ms à '+Math.round(p[17]*100)+' % · Relâchement '+ms(p[5])+' ms'+(p[16]?' · Écho '+ms(p[16])+' ms':'')+' · Source '+ms(zzfxLength(p)/ZZFX_RATE)+' ms';
+}
+function envelope(initial,onCommit){
+ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'), attrs=(e,a)=>{for(const [k,v]of Object.entries(a))e.setAttribute(k,String(v));return e};
+ attrs(svg,{viewBox:'0 0 250 104',preserveAspectRatio:'none',class:'env envelope-edit',role:'group','aria-label':'Enveloppe ZzFX à trois points'});
+ const make=(name,a,parent=svg)=>{const e=attrs(document.createElementNS(ns,name),a);parent.append(e);return e};
+ const chart=el('div','','envelope-wrap'),details=el('div','','envelope-readout');
+ const axis=make('line',{x1:14,x2:236,y1:72,y2:72,class:'guide'}),shape=make('path',{class:'shape'}),echo=make('line',{y1:72,y2:72,class:'guide'});
+ const origin=make('text',{x:14,y:100});origin.textContent='0 ms';const endLabel=make('text',{x:236,y:100,'text-anchor':'end'});
+ const items=envelopePoints.map(h=>{
+  const stem=make('line',{class:'handle-guide'}),point=make('circle',{r:2.5,class:'shape-dot'}),hit=make('g',{class:'env-handle',tabindex:'0',role:'slider','data-envelope':h.id,'aria-label':h.label,'aria-valuemin':'0','aria-valuemax':ms(PARAM_INFO[h.id].max)});
+  make('circle',{r:11,class:'node-hit'},hit);make('circle',{r:7,class:'node-cap'},hit);
+  const mark=make('text',{'text-anchor':'middle',y:3,class:'node-label'},hit);mark.textContent=h.short;
+  return {h,stem,point,hit};
+ });
+ let shown=initial,drag=null;
+ const domain=p=>Math.max(.18,Math.ceil((envelopeTime(p)*1.22+.04)*10)/10);
+ function draw(p){
+  shown=p;
+  const times=[p[3]||9/ZZFX_RATE,p[18],p[4],p[5]],ends=times.map((_,i)=>times.slice(0,i+1).reduce((a,b)=>a+b,0));
+  const range=Math.max(drag?.range??0,drag?envelopeTime(p):domain(p)),x=n=>14+222*n/range,y=72-54*limit(p[17],0,1);
+  const points=[[x(ends[0]),18],[x(ends[1]),y],[x(ends[2]),y],[x(ends[3]),72]];
+  attrs(shape,{d:'M14 72 L'+points.map(([x,y])=>x+' '+y).join(' L')+' L14 72 Z'});
+  attrs(echo,{x1:points[3][0],x2:x(ends[3]+p[16])});endLabel.textContent=ms(range)+' ms';
+  const display=[];
+  for(const [i,{h,stem,point,hit}]of items.entries()){
+   const [px,py]=points[i],hx=limit(px,14,236);let hy=py;
+   for(const [ox,oy]of display)if(Math.abs(hx-ox)<20&&Math.abs(hy-oy)<19)hy=oy+20;
+   hy=Math.min(88,hy);display.push([hx,hy]);
+   attrs(point,{cx:px,cy:py});attrs(stem,{x1:px,y1:py,x2:hx,y2:hy});
+   attrs(hit,{transform:'translate('+hx+','+hy+')','aria-valuenow':ms(p[h.i]),'aria-valuetext':ms(p[h.i])+' millisecondes'+(h.id==='decay'?', niveau tenu '+Math.round(p[17]*100)+' pour cent':'')});
+  }
+  details.textContent=envelopeSummary(p);
+ }
+ for(const {h,hit}of items){
+  hit.onpointerdown=e=>{
+   if(e.button!==0||drag)return;e.preventDefault();e.stopPropagation();
+   const rect=svg.getBoundingClientRect();if(!rect.width||!rect.height)return;
+   drag={id:e.pointerId,x:e.clientX,y:e.clientY,rect,range:domain(shown),base:[...shown]};
+   hit.setPointerCapture(e.pointerId);
+  };
+  hit.onpointermove=e=>{
+   if(drag?.id!==e.pointerId)return;
+   const dt=(e.clientX-drag.x)*250/drag.rect.width*drag.range/222;
+   const dl=(drag.y-e.clientY)*104/drag.rect.height/54;
+   draw(adjustEnvelope(drag.base,h.id,dt,dl));
+  };
+  hit.onpointerup=e=>{
+   if(drag?.id!==e.pointerId)return;const base=drag.base,p=shown;drag=null;
+   if(p.some((v,i)=>Math.abs(v-base[i])>1e-8))onCommit(p,h.id);else draw(base);
+  };
+  const cancel=()=>{if(!drag)return;const {base}=drag;drag=null;draw(base)};
+  hit.onpointercancel=cancel;hit.onlostpointercapture=cancel;
+  hit.onkeydown=e=>{
+   const dx=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0,dy=e.key==='ArrowUp'?1:e.key==='ArrowDown'?-1:0;
+   if(!dx&&(!dy||h.id!=='decay'))return;
+   e.preventDefault();e.stopPropagation();
+   const next=adjustEnvelope(shown,h.id,dx*(e.shiftKey?.05:.005),dy*(e.shiftKey?.1:.01));
+   if(next.some((v,i)=>Math.abs(v-shown[i])>1e-8))onCommit(next,h.id);
+  };
+ }
+ chart.append(svg,details,el('div','A : attaque · D : déclin ↔ et niveau ↕ · T : fin de tenue.','drag-help'));
+ draw(initial);return {chart,draw};
 }
 function renderInspector(){
  const root=$('inspector');root.replaceChildren(el('h2','Inspecteur · ZzFX'));const t=track(),ref=item(t);if(!ref){root.append(el('p','Sélectionne un son dans le montage.'));return}
@@ -985,7 +1051,12 @@ function renderInspector(){
  const listen=button('▶ Original',()=>preview(ref.params,ref.seed),'Écouter la recette originale');
  const copy=button('▶ Version du bloc',()=>preview(params(t),ref.seed),'Écouter la recette du bloc sans montage');
  top.append(listen,copy);root.append(top);
- const chart=el('div');chart.append(envelope(params(t)));root.append(chart);
+ const graph=envelope(params(t),(p,handle)=>{
+  const next={...t,params:p};fixed(next);
+  if(!acceptClip(next)){msg('Le son dépasserait sur un autre bloc. L’enveloppe n’a pas été modifiée.');graph.draw(params(t));return}
+  edit(()=>Object.assign(t,next));
+  root.querySelector('[data-envelope="'+handle+'"]')?.focus({preventScroll:true});
+ });root.append(graph.chart);
  const control=key=>{
   const n=ZZFX_PARAMS.indexOf(key),info=PARAM_INFO[key],scale=info.unit==='s'?1000:1,label=friendly[key]||info.label,unit=info.unit==='s'?'ms':info.unit==='Hz'?'Hz':'';
   const base=el('div','','param'),caption=el('span',label+(unit?' · '+unit:''));base.append(caption);
@@ -1000,7 +1071,7 @@ function renderInspector(){
   if(key==='shape'){
    const i=el('select');rename(i,'shape');SHAPE_LABELS.forEach((v,n)=>{const o=el('option',v);o.value=String(n);i.append(o)});i.value=String(params(t)[n]);i.onchange=()=>apply(+i.value,'shape');base.append(i);return base;
   }
-  const i=el('input'),o=el('input'),p=params(t),log=key==='frequency',fmtVal=v=>String(+(v*scale).toFixed(3)),draw=v=>{const next=[...params(t)];next[n]=v;if(['attack','decay','sustain','release','sustainVolume','delay'].includes(key))chart.replaceChildren(envelope(next))};
+  const i=el('input'),o=el('input'),p=params(t),log=key==='frequency',fmtVal=v=>String(+(v*scale).toFixed(3)),draw=v=>{const next=[...params(t)];next[n]=v;if(['attack','decay','sustain','release','sustainVolume','delay'].includes(key))graph.draw(next)};
   Object.assign(o,{type:'number',min:fmtVal(info.min),max:fmtVal(info.max),step:'any',value:fmtVal(p[n])});
   Object.assign(i,{type:'range',min:log?'0':fmtVal(info.min),max:log?'1000':fmtVal(info.max),step:log?'1':fmtVal(info.step),value:log?String(1000*Math.log(p[n]/info.min)/Math.log(info.max/info.min)):fmtVal(p[n])});
   const get=()=>log?Math.round(info.min*(info.max/info.min)**(+i.value/1000)):+i.value/scale;
@@ -1052,6 +1123,7 @@ Object.assign(relay,{repeat:3,gain:-4});Object.assign(motor,{gain:-7,cutEnd:.1,f
 fixed(motor);tracks=[relay,motor,impact];selected=motor.id;
 renderBank();render();document.documentElement.dataset.ready='true';
 </script></body></html>
+
 
 
 

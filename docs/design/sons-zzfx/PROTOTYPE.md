@@ -52,6 +52,15 @@ Ouvrir `AGI-R-Compositeur-ZzFX.html` dans un navigateur. Aucun serveur ni dépen
 - Un tampon mono float à 22 050 Hz coûte **environ 86 Kio/s** hors surcoûts. Une même recette et graine réutilisent le tampon ; une autre recette peut demander un tampon de plus. Un montage de 30 secondes n’approche pas 30 secondes de PCM si les événements sont des recettes courtes réutilisées.
 - Avant de monter les limites : mesurer d’abord plusieurs effets d’un même puzzle puis avec le son du décor actif ; suivre le pic de voix, le total réservé, les refus et les PCM sur le vieux PC. Si la réservation gêne réellement, comparer une programmation à l’approche du début de chaque clip à un mixage mis en cache par niveau. Aucun des deux n’est nécessaire au prototype.
 
+## Enveloppe interactive (V5)
+
+- **A – attaque :** déplacer horizontalement pour régler le temps de montée.
+- **D – déclin :** gauche/droite pour la durée du déclin, haut/bas pour le niveau tenu.
+- **T – tenue :** déplacer la fin du plateau. La durée du relâchement reste inchangée et se règle dans son champ dédié.
+- Affichage en direct : attaque, déclin, tenue et son niveau, relâchement, écho éventuel et durée de la source. Il s’agit de l’enveloppe de synthèse, pas des fondus du montage.
+- Souris et tactile : un seul enregistrement à la fin du geste. Au clavier : gauche/droite par 5 ms (Maj : 50 ms), haut/bas sur D pour le niveau. Annulation du pointeur : aucun enregistrement. L’original du catalogue n’est pas modifié ; une durée qui chevaucherait un autre bloc est refusée.
+- Pendant le geste, seul le tracé change. La synthèse et la forme d’onde sont actualisées à la validation, sans ajouter de traitement au joueur.
+
 ## Vérification
 
-`node docs/design/sons-zzfx/test-compositeur.mjs` (Node 22+). Tests de logique avec DOM et Web Audio simulés : vingt-trois scénarios, dont déplacement, clic de rognage de chaque côté, poignées de fondu, inspecteur, reprise dans un bloc et export. Aucune écoute ni mesure de coût réel dans ces tests. À vérifier ensuite sous Firefox/Chromium avec Web Audio réel, puis sur l’ancien PC avant de choisir les budgets.
+`node docs/design/sons-zzfx/test-compositeur.mjs` (Node 22+). Tests de logique avec DOM et Web Audio simulés : vingt-six scénarios, dont déplacement, clic de rognage de chaque côté, poignées de fondu, inspecteur, reprise dans un bloc et export. Aucune écoute ni mesure de coût réel dans ces tests. À vérifier ensuite sous Firefox/Chromium avec Web Audio réel, puis sur l’ancien PC avant de choisir les budgets.
