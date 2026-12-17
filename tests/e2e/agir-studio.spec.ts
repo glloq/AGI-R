@@ -1411,18 +1411,18 @@ test('panneaux séparés : choisir et ajouter à gauche, l’inspecteur à droit
   await expect(right.locator('[data-open-meshes-kind]')).toHaveText(/^Décor du kit · /);
   await expect(signals).toBeHidden();
   await expect(right.locator('[data-colliders-label]')).toBeHidden();
-  // R turns the crate by the rotation step (15°) twice: a free angle of 30°.
+  // Maj+R (q. 841) turns the crate by the rotation step (15°) twice: a free angle of 30°.
   await canvas.focus();
-  await page.keyboard.press('r');
-  await page.keyboard.press('r');
+  await page.keyboard.press('Shift+R');
+  await page.keyboard.press('Shift+R');
   const turned = (await downloadRoom(page)).entities.find((entity: { id: string }) => entity.id === 'cargo-crate-1');
   expect(turned.angle).toBe(30);
-  // A switch: colour and wiring; it keeps quarter turns (R with 15° turns it by a quarter and says why).
+  // A switch: colour and wiring; it keeps quarter turns (Maj+R with 15° turns it by a quarter and says why).
   await page.getByLabel('Rechercher', { exact: true }).fill('Interrupteur');
   await page.locator('[data-catalog-item="switch"]').click();
   await expect(canvas).toHaveAttribute('data-edit-selection', 'switch-1');
   await canvas.focus();
-  await page.keyboard.press('r');
+  await page.keyboard.press('Shift+R');
   await expect(right.locator('[data-edit-message]')).toContainText('quarts de tour');
   const quarter = (await downloadRoom(page)).entities.find((entity: { id: string }) => entity.id === 'switch-1');
   expect(quarter.angle).toBeUndefined();

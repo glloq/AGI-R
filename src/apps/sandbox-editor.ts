@@ -1,3 +1,5 @@
+import { stuckPosition } from '../content/stick-to-surface';
+import { describeTransform, parseTransform, type TransformCommand } from '../content/transform-command';
 import { renderAssemblyPanel } from './assembly-panel';
 import { withCapsuleBattery } from '../content/capsule';
 import { levelPalette, type LevelPalette } from '../content/mesh-palette';
@@ -74,7 +76,8 @@ const topBarMarkup = `
   <span class="editor-topbar-sep" aria-hidden="true"></span>
   <button class="has-icon" type="button" data-edit-hide aria-label="Cacher" title="Cacher dans l’éditeur (Ctrl+H)">${icon('eyeOff')}</button>
   <button class="has-icon" type="button" data-edit-show-all aria-label="Tout montrer" title="Montrer tout ce qui est caché (Alt+H)">${icon('eye')}</button>
-  <button class="has-icon" type="button" data-edit-pin aria-label="Bloquer le déplacement" aria-pressed="false" title="Bloquer le déplacement : la sélection ne bouge plus (flèches, glisser, rotation, échelle) ; encore un clic pour la libérer">${icon('lock')}</button>`;
+  <button class="has-icon" type="button" data-edit-pin aria-label="Bloquer le déplacement" aria-pressed="false" title="Bloquer le déplacement : la sélection ne bouge plus (flèches, glisser, rotation, échelle) ; encore un clic pour la libérer">${icon('lock')}</button>
+  <button type="button" class="edit-stick" data-edit-stick aria-label="Coller à la surface" title="Coller à la surface : pose la sélection sur ce qui est dessous (sol ou objet), puis contre le mur le plus proche (60 cm au plus)">⤓▕</button>`;
 
 /** Metres as an author reads them (« 0,16 »). */
 const metres = (value: number) => String(Number(value.toFixed(3))).replace('.', ',');
@@ -732,7 +735,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       else home.append(settings);
     }
     // Actions on the selection (bar over the view): greyed out while nothing is selected.
-    for (const control of topBar.querySelectorAll<HTMLButtonElement>('[data-edit-copy], [data-edit-link-parent], [data-edit-unlink-parent], [data-edit-hide], [data-edit-pin]')) control.disabled = !current;
+    for (const control of topBar.querySelectorAll<HTMLButtonElement>('[data-edit-copy], [data-edit-link-parent], [data-edit-unlink-parent], [data-edit-hide], [data-edit-pin], [data-edit-stick]')) control.disabled = !current;
     tools<HTMLButtonElement>('[data-edit-paste]').disabled = !clipboard;
     tools<HTMLButtonElement>('[data-edit-pin]').setAttribute('aria-pressed', String(Boolean(current) && group().every(item => pinned.has(item.id))));
     // Structure: position, size and the actions that move or remove it belong to the plan.
@@ -1646,6 +1649,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const current = entity();
     let handled = true;
     const ctrl = event.ctrlKey || event.metaKey;
+    // A typed transform under way (« g x 10 », lot CONSTRUIRE-1): its keys go to it.
+    if (typed !== undefined && typedKey(event)) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     if (ctrl && key === 'z') travel(past, future);
     else if (ctrl && key === 'y') travel(future, past);
     else if (ctrl && key === 'c' && current) copySelection();
@@ -1656,7 +1665,9 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     else if (key === 'escape') select(undefined);
     else if (current && (key === 'delete' || key === 'backspace')) removeSelected();
     else if (key === 'f' && !ctrl && !event.altKey) frameSelection();
-    else if (current && key === 'r' && !event.repeat) turnSelection('y', event.shiftKey ? -1 : 1);
+    // Maj+R: the quarter turn (q. 841); G, R, S: a typed transform, as in Blender.
+    else if (current && key === 'r' && event.shiftKey && !event.repeat && !ctrl && !event.altKey) turnSelection('y', 1);
+    else if (current && ['g', 'r', 's'].includes(key) && !event.shiftKey && !ctrl && !event.altKey && !event.repeat && !blocked()) startTyped(key);
     else if (current && (key.startsWith('arrow') || key === 'pageup' || key === 'pagedown') && blocked()) {
       // Blocked: the message says why.
     } else if (current && key.startsWith('arrow')) {
@@ -1768,6 +1779,99 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   }
 
   /** Applies a change to every selected entity in one undo step. */
+  /** « Coller à la surface » (lot CONSTRUIRE-1, note 9): down on what is under, then against a wall. */
+  function stickSelection() {
+    if (!draft || blocked()) return;
+    const members = new Set(group().map(item => item.id));
+    const others = draft.entities.filter(item => !members.has(item.id));
+    const moved = new Map<string, [number, number, number]>();
+    for (const item of group()) {
+      const position = stuckPosition(item, others);
+      if (position) moved.set(item.id, position);
+    }
+    if (!moved.size) {
+      message.textContent = 'Déjà posé : rien dessous ni mur à moins de 60 cm.';
+      return;
+    }
+    if (commitGroup({ ...draft, entities: draft.entities.map(item => (moved.has(item.id) ? { ...item, position: moved.get(item.id)! } : item)) })) {
+      message.textContent = 'Collé à la surface (Ctrl+Z pour revenir).';
+    }
+  }
+
+  /** The transform being typed (« g x 10 »), shown under the view until Entrée or Échap. */
+  let typed: string | undefined;
+  function showTyped() {
+    if (typed === undefined) return;
+    const read = parseTransform(typed);
+    message.textContent = `⌨ ${typed.toUpperCase()} · ${read.command ? `${describeTransform(read.command)} — Entrée pour appliquer, Échap pour annuler` : read.problem}`;
+    message.dataset.typedTransform = typed;
+  }
+  function startTyped(key: string) {
+    typed = key;
+    showTyped();
+  }
+  function stopTyped(text?: string) {
+    typed = undefined;
+    delete message.dataset.typedTransform;
+    if (text !== undefined) message.textContent = text;
+  }
+  /** A key of the typed transform: letters of axes, digits, Entrée, Échap, Retour arrière. */
+  function typedKey(event: KeyboardEvent) {
+    if (typed === undefined) return false;
+    const key = event.key;
+    if (key === 'Escape') stopTyped('Saisie annulée.');
+    else if (key === 'Enter') {
+      const read = parseTransform(typed);
+      if (!read.command) {
+        showTyped();
+        return true;
+      }
+      stopTyped();
+      applyTyped(read.command);
+    } else if (key === 'Backspace') {
+      typed = typed.length > 1 ? typed.slice(0, -1) : typed;
+      showTyped();
+    } else if (/^[xyzXYZ0-9.,\- ]$/.test(key) && !event.ctrlKey && !event.metaKey) {
+      typed += key.toLowerCase();
+      showTyped();
+    } else if (/^[grsGRS]$/.test(key) && !event.ctrlKey && !event.metaKey) {
+      // Another of G, R, S starts over with it.
+      typed = key.toLowerCase();
+      showTyped();
+    } else return false;
+    return true;
+  }
+  function applyTyped(command: TransformCommand) {
+    const said = describeTransform(command);
+    if (command.op === 'move') {
+      const delta = command.value / 100;
+      changeGroup(item => {
+        const position: [number, number, number] = [item.position[0], item.position[1], item.position[2]];
+        position[command.axis!] = snap(position[command.axis!] + delta, 0.001);
+        return { ...item, position };
+      });
+    } else if (command.op === 'scale') {
+      changeGroup(item => ({ ...item, size: item.size.map((value, axis) => (command.axis === undefined || command.axis === axis ? snap(value * command.value, 0.001) : value)) as [number, number, number] }));
+    } else {
+      const axis = (['x', 'y', 'z'] as const)[command.axis ?? 1];
+      if (axis !== 'y' && command.value % 90 !== 0) {
+        message.textContent = `Autour de ${axis.toUpperCase()}, un objet se couche par quarts de tour : tapez 90, 180 ou -90.`;
+        return;
+      }
+      if (axis === 'y') {
+        if (!draft) return;
+        try {
+          const ids = new Set(group().map(item => item.id));
+          commitGroup({ ...draft, entities: draft.entities.map(item => (ids.has(item.id) ? (freelyTurnable(item) || command.value % 90 === 0 ? turnEntity(item, command.value) : turnEntity(item, Math.round(command.value / 90) * 90)) : item)) });
+        } catch (error) {
+          message.textContent = describeError(error);
+          return;
+        }
+      } else turnSelection(axis, Math.round(command.value / 90));
+    }
+    if (!message.textContent || message.textContent.startsWith('Salle modifiée')) message.textContent = `${said} : appliqué (Ctrl+Z pour revenir).`;
+  }
+
   function changeGroup(change: (item: Entity) => Entity) {
     if (!draft) return;
     const ids = new Set(group().map(item => item.id));
@@ -1948,6 +2052,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   tools<HTMLButtonElement>('[data-edit-hide]').onclick = hideGroup;
   tools<HTMLButtonElement>('[data-edit-show-all]').onclick = showAll;
   tools<HTMLButtonElement>('[data-edit-pin]').onclick = pinSelection;
+  tools<HTMLButtonElement>('[data-edit-stick]').onclick = stickSelection;
   undoButton.onclick = () => { if (historyOwner) historyOwner.undo(); else travel(past, future); };
   redoButton.onclick = () => { if (historyOwner) historyOwner.redo(); else travel(future, past); };
 

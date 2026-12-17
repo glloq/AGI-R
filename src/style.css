@@ -1647,3 +1647,13 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .load-levels button { width: 100%; text-align: left; padding: 5px 8px; }
 .load-levels button[aria-current="true"] { border-color: #d8a23a; color: #ffd98a; }
 .load-file summary { cursor: pointer; color: var(--muted, #9fb0b8); font-size: .85rem; }
+/* CONSTRUIRE-1 (note 10): the world axes on the view cube — X red, Y green (up), Z blue — beside
+   the typed transforms (« g x 10 »). They turn with the cube; they take no click. */
+.view-cube-axis { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; font: 700 10px/1 system-ui, sans-serif; }
+.view-cube-axis::before { content: ''; position: absolute; left: 0; top: -1px; width: calc(var(--cube-half) + 12px); height: 2px; background: currentColor; transform-origin: 0 50%; }
+.view-cube-axis[data-view-axis="x"] { color: #f2564b; transform: translateX(calc(var(--cube-half) + 14px)); }
+.view-cube-axis[data-view-axis="x"]::before { left: calc(-1 * var(--cube-half) - 14px); }
+.view-cube-axis[data-view-axis="y"] { color: #5fd16a; transform: translateY(calc(-1 * var(--cube-half) - 14px)); }
+.view-cube-axis[data-view-axis="y"]::before { transform: rotate(90deg); }
+.view-cube-axis[data-view-axis="z"] { color: #5b8cff; transform: translateZ(calc(var(--cube-half) + 14px)); }
+.view-cube-axis[data-view-axis="z"]::before { transform: rotateY(90deg); }

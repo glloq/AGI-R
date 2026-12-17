@@ -556,10 +556,10 @@ test('édite la salle dans la vue 3D : sélection, glisser sur la grille, quart 
   const moved = Number(await crateX.inputValue());
   expect(Math.abs(moved / 0.05 - Math.round(moved / 0.05))).toBeLessThan(1e-6);
   await expect(panel.getByLabel('Largeur')).toHaveValue('0.9');
-  // A quarter turn: R turns by the rotation step of the bar over the view (10° by default).
+  // A quarter turn: Maj+R (q. 841) turns by the rotation step of the bar over the view (10° by default).
   await page.locator('.editor-topbar').getByLabel('Rotation').selectOption('90');
   await editCanvas.focus();
-  await page.keyboard.press('r');
+  await page.keyboard.press('Shift+R');
   await expect(panel.getByLabel('Largeur')).toHaveValue('0.6');
   await expect(panel.getByLabel('Profondeur')).toHaveValue('0.9');
   // Adding is the catalogue's job (left): a click adds the element at the centre of the view.

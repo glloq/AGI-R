@@ -139,6 +139,9 @@ export function mountCameraBar(stage: HTMLElement, port: CameraBarPort, options:
       <div class="view-cube" data-view-cube>
         ${faces.map((face, index) => `<button type="button" class="view-cube-face" data-view="${face.view}" aria-label="${face.name}" style="transform: ${PLACES[index]} translateZ(var(--cube-half))">${face.label}</button>`).join('')}
         ${bottom}
+        <span class="view-cube-axis" data-view-axis="x" aria-hidden="true">X</span>
+        <span class="view-cube-axis" data-view-axis="y" aria-hidden="true">Y</span>
+        <span class="view-cube-axis" data-view-axis="z" aria-hidden="true">Z</span>
       </div>
     </div>
     <div class="view-slider" title="Hauteur de la caméra : vers le haut, elle s’élève (${heightName})">
