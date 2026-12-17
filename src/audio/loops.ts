@@ -28,4 +28,28 @@ export const LOOP_RECIPES: Record<SoundLoopKind, LoopRecipe> = {
   vent: { filter: 'bandpass', cutoff: 420, q: 2.5, gain: 0.2, swell: 0.15, depth: 0.6 },
   // A deep drone: almost only the tone.
   bourdon: { filter: 'lowpass', cutoff: 180, q: 0.7, gain: 0.08, swell: 0.1, depth: 0.2, hum: 55 },
+  // A server room (SONS-1, note 62): the high hiss of many small fans over a steady hum.
+  serveurs: { filter: 'bandpass', cutoff: 2600, q: 0.5, gain: 0.12, swell: 0.07, depth: 0.12, hum: 120 },
+  // A conveyor (SONS-1, note 64): a light drone and a soft rub of the belt, never cut.
+  tapis: { filter: 'lowpass', cutoff: 280, q: 0.8, gain: 0.13, swell: 2.4, depth: 0.12, hum: 62 },
 };
+
+/**
+ * Small differences between two voices of the same loop (SONS-1, note 63): each voice draws its
+ * swell's pace, its filter's centre and its drift once, so two machines side by side do not sound
+ * cloned and one machine does not repeat the same breath exactly. `random` returns 0 to 1.
+ */
+export function loopVariation(random: () => number = Math.random) {
+  const spread = (amount: number) => 1 + (random() * 2 - 1) * amount;
+  return {
+    /** Factor of the swell's pace (± 15 %). */
+    swell: spread(0.15),
+    /** Factor of the filter's centre (± 8 %). */
+    cutoff: spread(0.08),
+    /** A very slow drift of the filter's centre (0,03 to 0,08 Hz), how deep (share of the centre). */
+    drift: 0.03 + random() * 0.05,
+    driftDepth: 0.05,
+    /** Detune of a looped bank sound (cents, ± 25). */
+    detune: (random() * 2 - 1) * 25,
+  };
+}

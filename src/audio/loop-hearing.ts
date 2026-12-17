@@ -1,10 +1,12 @@
 import type { Entity } from '../content/room';
-import { soundPath } from './occlusion';
+import { soundPath, type DoorOpenness } from './occlusion';
 
 type Point = [number, number, number];
 
 /** R-01 moves less than this (m) between two updates: the paths of the sounds are kept. */
 export const HEARING_MOVE = 0.25;
+/** Steps of a door's opening that change what R-01 hears (SONS-1). */
+export const DOOR_STEPS = 8;
 
 /**
  * What R-01 hears of the continuous sounds of a level (chantier audio v2, A7): the path of each
@@ -25,20 +27,21 @@ export class LoopHearing {
   constructor(
     readonly sources: readonly Entity[],
     private readonly barriers: readonly Entity[],
-    private readonly isOpen: (door: Entity) => boolean,
+    private readonly isOpen: DoorOpenness,
     /** The doors among the barriers (their state changes the paths). */
     private readonly doors: readonly Entity[] = barriers.filter(barrier => barrier.mechanism?.type === 'door'),
   ) {
     this.gains = new Float32Array(sources.length);
     this.muffled = new Uint8Array(sources.length);
-    this.doorStates = new Uint8Array(this.doors.length).fill(2);
+    this.doorStates = new Uint8Array(this.doors.length).fill(255);
   }
 
   /** The paths at `listener`, worked out again when needed; whether they were. */
   update(listener: Point): boolean {
     let changed = !(Math.hypot(listener[0] - this.at[0], listener[1] - this.at[1], listener[2] - this.at[2]) < HEARING_MOVE);
     for (let index = 0; index < this.doors.length; index++) {
-      const state = this.isOpen(this.doors[index]!) ? 1 : 0;
+      // A moving leaf (SONS-1, note 61): its opening in eighths, so the paths follow it as it goes.
+      const state = Math.round(Math.max(0, Math.min(1, Number(this.isOpen(this.doors[index]!)))) * DOOR_STEPS);
       if (state !== this.doorStates[index]) { this.doorStates[index] = state; changed = true; }
     }
     if (!changed) { this.kept++; return false; }
