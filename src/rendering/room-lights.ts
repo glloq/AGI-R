@@ -323,6 +323,11 @@ export class RoomLights {
     return new T.Vector3(x - position[0]!, y - position[1]!, z - position[2]!).normalize();
   }
 
+  /** The lamps lit now, as one key (the still shadows are stretched again when it changes). */
+  litKey() {
+    return this.lights.filter(item => item.light.intensity > 0).map(item => item.entity.id).join(',');
+  }
+
   /** Gives the lamps of the fixed path, in their current state, to the shaders. */
   private writeFixed() {
     const fixed = this.lights.filter(item => item.fixed);

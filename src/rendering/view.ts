@@ -282,6 +282,8 @@ export class View {
   private readonly fill = new T.LightProbe();
   private readonly contact = new ContactShadows();
   private contactDirty = true;
+  /** The lamps lit when the still shadows were last stretched (RENDU-2). */
+  private contactLit = '';
   /** Debug layers of the Studio (collision boxes, lights, zones); off by default. */
   private debug?: { module: DebugModule; overlay: InstanceType<DebugModule['DebugOverlay']> };
   private debugLayers: DebugLayers = NO_DEBUG;
@@ -1150,8 +1152,13 @@ export class View {
     }
     if (this.roomLights.update(world, this.editable && this.editLight === 'lit')) {
       this.shadowsDirty = true;
-      // The still shadows stretch away from the lamps that are lit (RENDU-2).
-      this.contactDirty = true;
+      // The still shadows stretch away from the lamps that are lit (RENDU-2): rebuilt when one is
+      // switched on or off, not while a capsule's glow brightens.
+      const lit = this.roomLights.litKey();
+      if (lit !== this.contactLit) {
+        this.contactLit = lit;
+        this.contactDirty = true;
+      }
     }
     // Glows follow their lamps (switched, dimmed, tinted): a frame only when one changed.
     this.syncIndicatorGlows();
