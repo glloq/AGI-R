@@ -16,6 +16,13 @@ export const ACTION_SOUNDS = {
   /** ZIA (greg, answer 155): a new message of hers, her network found again. */
   'zia-message': 'chime',
   'zia-network': 'detect',
+  /**
+   * R-01's own shocks (greg, 2026-12-17: they must show in Sons): by default the knock of what it
+   * met with a cartoon gag of its tin body (audio/impacts.ts); a sound of the level replaces the
+   * knock, « Aucun son » silences them.
+   */
+  bump: 'thud',
+  landing: 'thud',
 } as const satisfies Record<string, Cue>;
 
 export type ActionSound = keyof typeof ACTION_SOUNDS;

@@ -164,11 +164,15 @@ test('Sons : sources en arbre par étage et par pièce, nœud « Robot », ongle
   await expect(right.locator('.sound-selection')).toHaveText('Caméra de l’accueil');
 
   // « Robot » : the sounds of its actions, for the whole level.
-  const robot = left.getByRole('button', { name: 'Robot · sons des actions' });
+  const robot = left.getByRole('button', { name: 'Robot · actions, chocs, roulement' });
   await robot.click();
   await expect(robot).toHaveAttribute('aria-pressed', 'true');
   await expect(right.locator('.sound-selection')).toHaveText('Robot');
   await expect(right.getByLabel('Saut réussi')).toBeVisible();
+  // Its shocks and hard landings too (2026-12-17), and the way to its rolling, by material.
+  await expect(right.getByLabel('Choc du robot contre un obstacle')).toHaveValue('');
+  await expect(right.getByLabel('Atterrissage dur du robot')).toBeVisible();
+  await expect(right.locator('[data-robot-materials]')).toBeVisible();
   await expect(dock.locator('.sound-pins button[aria-pressed="true"]')).toHaveCount(0);
   await right.getByLabel('Photo prise').selectOption('silent');
   await expect(right.getByLabel('Photo prise')).toHaveValue('silent');

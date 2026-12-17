@@ -160,6 +160,8 @@ const FREE_ACTIONS: ReadonlySet<WorldAction['type']> = new Set(['head', 'lamp', 
 
 /** Free way between two shocks of the robot against an obstacle (m, docs/36 § 6.3). */
 const BUMP_TRAVEL = 0.25;
+/** Share of its way the robot must lose at once to the obstacle for a shock (about 12° off the wall). */
+const BUMP_SHARE = 0.2;
 /** Coming down faster than this (m/s, a drop of about 30 cm) is a hard landing that knocks. */
 const LANDING_SPEED = 2.5;
 /** How far ahead a shock looks for what it met (m, A9): past the step short of it collisions stop at. */
@@ -422,6 +424,8 @@ export class World {
   readonly blockKnocks: { readonly block: Entity; readonly speed: number; readonly landed: boolean }[] = [];
   /** What the last shock met (A9: its knock sounds like its material), undefined for none found. */
   bumpedEntity: Entity | undefined;
+  /** How hard the last shock was (0.3 grazing … 1 head-on): the share of its way the robot lost. */
+  bumpStrength = 1;
   /**
    * Hard landings of R-01 since the world was made (gag knocks): coming down faster than
    * LANDING_SPEED. Presentation only, like `bumps`.
@@ -432,6 +436,8 @@ export class World {
   landedEntity: Entity | undefined;
   /** Share of its way the last tick of travel covered (0 when standing). */
   private stride = 0;
+  /** Share of its way the last tick of travel lost against an obstacle (0 when standing). */
+  private lost = 0;
   /** Way covered since the last shock (m). */
   private sinceBump = Infinity;
   /**
@@ -3162,15 +3168,28 @@ export class World {
       const covered = Math.hypot(this.player[0] - fromX, this.player[2] - fromZ);
       const stride = way > 0 ? covered / way : 0;
       this.sinceBump += covered;
-      if (stride < 0.1 && this.stride >= 0.5 && speed >= robotDimensions.speed / 2 && this.sinceBump >= BUMP_TRAVEL) {
+      // The way lost against something, axis by axis (greg, 2026-12-17): a wall met at an angle
+      // stops one axis only and the robot slides along it, so the share lost on the stopped axis
+      // makes the shock, from any side and reversing alike. Sliding on stays at the same share.
+      const wantX = nextX - fromX;
+      const wantZ = nextZ - fromZ;
+      const lostX = Math.max(0, Math.abs(wantX) - Math.abs(this.player[0] - fromX));
+      const lostZ = Math.max(0, Math.abs(wantZ) - Math.abs(this.player[2] - fromZ));
+      const lost = way > 0 ? Math.min(1, Math.hypot(lostX, lostZ) / way) : 0;
+      if (lost - this.lost >= BUMP_SHARE && this.stride >= 0.5 && speed >= robotDimensions.speed / 2 && this.sinceBump >= BUMP_TRAVEL) {
         this.bumps++;
         this.stats.add('bumps');
         this.sinceBump = 0;
-        this.bumpedEntity = this.obstacleAhead(x / length, z / length);
+        this.bumpStrength = Math.min(1, 0.3 + 0.7 * lost);
+        const px = Math.sign(wantX) * lostX;
+        const pz = Math.sign(wantZ) * lostZ;
+        const probe = Math.hypot(px, pz);
+        this.bumpedEntity = (probe > 0 ? this.obstacleAhead(px / probe, pz / probe) : undefined) ?? this.obstacleAhead(x / length, z / length);
       }
+      this.lost = lost;
       this.stride = stride;
       this.pressing = stride < 0.1 && speed >= STRAIN_SPEED ? this.pressing + seconds : 0;
-    } else this.stride = this.pressing = 0;
+    } else this.stride = this.lost = this.pressing = 0;
     this.straining = this.pushed || this.pressing > STRAIN_DELAY;
     // Let go of a block: it keeps the share of its speed its inertia gives it.
     const ahead = this.pushedNow as World['pushing'];
