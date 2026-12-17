@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';import assert from 'node:assert/strict';
 const html=await fs.readFile(new URL('./AGI-R-Compositeur-ZzFX.html',import.meta.url),'utf8');const js=html.split('<script type="module">')[1].split('</script>')[0];
 class Element{
- constructor(){this.classList={add(){},toggle(){}};this.style={};this.children=[];this.style={setProperty(){}};this.dataset={};this.hidden=false;this.value='';this.clientWidth=840;this.attributes={};this.defs={};this.events={};this.className="";this.isConnected=true}
+ constructor(){this.classList={add(){},toggle(){},remove(){}};this.style={};this.children=[];this.style={setProperty(){}};this.dataset={};this.hidden=false;this.value='';this.clientWidth=840;this.attributes={};this.defs={};this.events={};this.className="";this.isConnected=true}
  append(...x){this.children.push(...x)} replaceChildren(...x){this.children=x}setAttribute(k,v){this.attributes[k]=v}querySelector(k){return this.defs[k]??=new Element()}
  querySelectorAll(k){return this.defs[k]??[]}
  getBoundingClientRect(){return {left:0,width:500}}
@@ -103,11 +103,45 @@ ok('bouton Remplir fenêtre sur une composition longue et annulation',()=>{
  get('fill-window').click();assert.equal(track().repeat,16);assert(count()<=32);near(duration(),30);
  get('undo').click();assert.equal(track().repeat,before);zoomIndex=old;render();
 });
+ok('catalogue par familles : toutes les recettes classées une seule fois',()=>{
+ const ids=familyGroups.flatMap(([,list])=>list);assert.equal(ids.length,catalogue.length);assert.equal(new Set(ids).size,catalogue.length);
+ assert(catalogue.every(r=>ids.includes(r.id)));
+});
+ok('dépôt de deux sons sur la même piste : espace libre accepté, collision refusée',()=>{
+ const before=lanes().length,first=tracks[1],lane=timelineChildren()[2].children[1],ref=catalogue.find(x=>x.id==='bip');
+ draggingSound=ref.id;
+ const event={clientX:480,altKey:true,preventDefault(){},dataTransfer:{getData(t){return t===dragType?ref.id:''}}};
+ lane.ondrop(event);assert.equal(lanes().length,before);assert.equal(clips(),4);
+ const group=lanes().find(x=>laneOf(x[0])===laneOf(first));assert.equal(group.length,2);
+ const second=group[1];assert.equal(second.ref,ref.id);assert.equal(second.gain,first.gain);
+ assert.equal(acceptClip({...second,at:first.at+.01}),false);
+ insertOnLane(ref,group,first.at);assert.equal(clips(),4);
+ setMix(first,'gain',-11);assert.equal(second.gain,-11);assert.equal(first.gain,-11);
+ assert.equal(documentData().tracks.find(v=>v.source===ref.name).lane,laneOf(first));$('undo').click();
+ assert.equal(clips(),3);
+});
+ok('séquence sans chevauchement : les répétitions comptent aussi',()=>{
+ const a={...tracks[0],at:0,repeat:3,every:.18};
+ const b={...model('bip',.18),lane:laneOf(a)};
+ assert.equal(acceptClip(b,[a]),false);assert.equal(acceptClip({...b,at:.65},[a]),true);
+ assert.equal(acceptClip({...a,every:.001},[]),false);
+});
+ok('un clip exactement bord à bord reste autorisé et peut être supprimé seul',()=>{
+ const first=tracks[1],group=lanes().find(x=>laneOf(x[0])===laneOf(first));
+ const at=first.at+len(first);insertOnLane(catalogue[0],group,at);
+ assert.equal(clips(),4);const t=track();dropClip(t);assert.equal(clips(),3);assert.equal(lanes().length,3);
+ $('undo').click();$('undo').click();
+});
+ok('pic de voix : des clips successifs ne se cumulent pas',()=>{
+ const a=model('bip',0),b=model('bip',len(a)),c=model('bip',.001);
+ assert.equal(peakVoices([a,b]),1);assert.equal(peakVoices([a,c]),2);
+});
 cursor=.45;await play();
 ok('reprise au milieu : offset positif puis autres lectures normales',()=>{assert(playing);assert(starts.length>=2);assert(starts[0][1]>.10);assert.equal(starts.at(-1)[1],0);assert(gains.some(g=>g[0]==='ramp'&&g[1]===0))});
 pause();
 ok('export compact avec recettes et paramètres de montage',()=>{const data=documentData();assert.equal(data.tracks.length,3);assert.equal(data.tracks[0].repeat,3);assert(data.tracks[1].cutEnd>0);assert(data.tracks[1].fadeOut>0)});
 `;
 try{await import('data:text/javascript;base64,'+Buffer.from(js+'\n'+test).toString('base64'))}catch(error){console.error(error.name+': '+error.message);process.exitCode=1}
+
 
 

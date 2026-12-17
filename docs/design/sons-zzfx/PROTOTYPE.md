@@ -25,6 +25,33 @@ Ouvrir `AGI-R-Compositeur-ZzFX.html` dans un navigateur. Aucun serveur ni dépen
 - **Remplir fenêtre** applique au bloc sélectionné des répétitions finies jusqu’au bord droit visible. L’intervalle est conservé si possible ; il est ajusté si nécessaire pour remplir dans la limite de 16 lectures par piste et 32 au total. Ce n’est ni une boucle infinie ni un nouveau PCM par répétition. Le résultat ne suit pas les prochains changements de zoom ; une seule action peut s’annuler.
 - Le placement jusqu’à 30 s et les intervalles étendus sont des capacités du **prototype**, pas une modification du schéma de niveau ou des budgets du jeu. Adapter ou valider les valeurs à l’intégration.
 
+## Catalogue par familles et pistes multi-clips (V4)
+
+- Le volume d’écoute a une icône haut-parleur et conserve son libellé pour les lecteurs d’écran.
+- Familles repliables : Machines et mécanismes, Impacts et chocs, Signaux et interfaces, Souffles et ambiances, Mouvement et effets. Mes créations reste à part. La recherche inclut les noms et la famille ; cette première classification n’est pas un remplacement de la taxonomie audio du projet.
+- Préécoute avec ▶. Glisser le nom du son sur une piste pose le clip au point voulu ; vert si le dépôt est possible, rouge en cas de collision. Alternative au clavier : le bouton + insère à la tête de lecture sur la piste sélectionnée. Créer une piste avec + Piste si nécessaire.
+- Une piste peut contenir plusieurs clips successifs qui partagent gain, Solo et Muet. Les répétitions ne peuvent pas non plus chevaucher un clip sur la même piste. Mettre des sons sur deux pistes pour les superposer. Remplir fenêtre s’arrête devant le prochain clip de la piste s’il y en a un.
+- Le JSON du prototype (v2) contient maintenant un identifiant `lane`. Il reste distinct du format de niveau.
+
+## Outils à conserver et coût prévisible
+
+| Outil | Geste et complexité pour l’auteur | Coût joueur envisagé |
+| --- | --- | --- |
+| Catalogue, glisser-déposer, grille/zoom, annulation | Déposer à l’instant voulu, sans écran de plus ; faible | Interface d’édition uniquement |
+| Gain de piste, déplacement | Curseur ou glisser ; faible | Gain et départ à exporter sur les clips ; pas de mixeur supplémentaire |
+| Solo/muet, écoute isolée | Comparer des parties ; faible | Préécoute seulement |
+| Répétitions | Un intervalle ou Remplir fenêtre ; faible | Une lecture planifiée par occurrence, sans doubler le tampon ZzFX |
+| Rognage/fondus | Bords pour couper, coins pour les fondus ; faible avec la légende | Lecture d’une portion du tampon et gain programmé ; prise en charge joueur à valider séparément |
+| Variation ZzFX | Quelques contrôles, expert replié ; moyenne | Générer une recette différente à la préparation ou au cache miss, sans chaîne d’effets en temps réel |
+| Étirement à hauteur constante, fondus croisés automatiques, effets continus par piste | Plus de gestes, de réglages et de règles de chevauchement | Non retenus pour ce premier lot |
+
+### Budget : pistes, clips, voix ne sont pas la même chose
+
+- Choix actuel : **8 pistes visuelles, 8 clips au total, 16 répétitions par clip et 32 lectures**. Les pistes organisent le Lab. L’export pourra aplatir les clips en `SoundPart` et appliquer le gain de piste à chaque partie, sans ajouter de notion de piste au joueur. Les 8 parties et 32 lectures sont des limites du format existant ; garder une marge pour le reste du jeu.
+- Le [lecteur](../../../src/audio/sound-player.ts) compte chaque occurrence à l’avance, même quand les sons ne se chevauchent pas. Il partage un plafond de 32 voix d’effets. Les profils encadrent aussi le nombre d’effets (instances) et la taille du cache, ce qui n’est pas la même limite. Le pied du prototype montre le total programmé **et** le pic théorique de lectures simultanées ; son avertissement (plus de 4 simultanées ou 16 lectures) est une recommandation pour le montage, pas une mesure ni une limite du moteur.
+- Un tampon mono float à 22 050 Hz coûte **environ 86 Kio/s** hors surcoûts. Une même recette et graine réutilisent le tampon ; une autre recette peut demander un tampon de plus. Un montage de 30 secondes n’approche pas 30 secondes de PCM si les événements sont des recettes courtes réutilisées.
+- Avant de monter les limites : mesurer d’abord plusieurs effets d’un même puzzle puis avec le son du décor actif ; suivre le pic de voix, le total réservé, les refus et les PCM sur le vieux PC. Si la réservation gêne réellement, comparer une programmation à l’approche du début de chaque clip à un mixage mis en cache par niveau. Aucun des deux n’est nécessaire au prototype.
+
 ## Vérification
 
-`node docs/design/sons-zzfx/test-compositeur.mjs` (Node 22+). Tests de logique avec DOM et Web Audio simulés : dix-huit scénarios, dont déplacement, clic de rognage de chaque côté, poignées de fondu, inspecteur, reprise dans un bloc et export. Aucune écoute ni mesure de coût réel dans ces tests. À vérifier ensuite sous Firefox/Chromium avec Web Audio réel, puis sur l’ancien PC avant de choisir les budgets.
+`node docs/design/sons-zzfx/test-compositeur.mjs` (Node 22+). Tests de logique avec DOM et Web Audio simulés : vingt-trois scénarios, dont déplacement, clic de rognage de chaque côté, poignées de fondu, inspecteur, reprise dans un bloc et export. Aucune écoute ni mesure de coût réel dans ces tests. À vérifier ensuite sous Firefox/Chromium avec Web Audio réel, puis sur l’ancien PC avant de choisir les budgets.
