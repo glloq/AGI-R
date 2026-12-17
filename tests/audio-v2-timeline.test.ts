@@ -122,3 +122,22 @@ it('Transport Lab : le lecteur ne ferme ni le contexte emprunté ni le contexte 
   game.dispose();
   expect(audio.counts.closed).toBe(2);
 });
+
+it('Coupe sur une copie de lecture : même buffer, offset et longueur réduite, sans nœud de fondu', async () => {
+  const part = { ref: 'son-bip' as const, trim: 0.25, fadeIn: 0.1, fadeOut: 0.2 };
+  const bank = {
+    'son-bip': { base: 'click' as const, recipe, zzfx: [1, 0, 330, 0.01, 0.24, 0.05] },
+    'son-montage': { base: 'click' as const, recipe, parts: [part, { ref: 'son-bip' as const, delay: 0.5 }] },
+  };
+  const sounds = new SoundPlayer(() => true, undefined, bank);
+  await sounds.prepare();
+  expect(sounds.play('son-montage')).toBe(true);
+  const [cut, uncut] = audio.sources;
+  expect(cut?.buffer).toBe(uncut?.buffer);
+  const seconds = (cut?.buffer as AudioBuffer).duration;
+  expect(cut?.offset).toBeCloseTo(seconds * 0.25, 6);
+  expect(cut?.playFor).toBeCloseTo(seconds * 0.75, 6);
+  expect(uncut?.offset).toBeUndefined();
+  expect(soundBankIssues(bank)).toEqual([]);
+  expect(soundBankIssues({ 'son-montage': { parts: [{ ref: 'click', fadeIn: 0.2 }] } })[0]?.message).toContain('nécessitent un son ZzFX');
+});

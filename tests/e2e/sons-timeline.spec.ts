@@ -126,6 +126,15 @@ test('Sons : le réglage ZzFX du compositeur enregistre une copie native et lais
   await frequency.dispatchEvent('change');
   await dialog.getByRole('button', { name: 'Appliquer à ce bloc' }).click();
   await expect(dialog.locator('[data-timeline-sound="1"] option:checked')).toHaveText('Bip témoin · réglé');
+  const block = dialog.locator('[data-timeline-block="1:0"]');
+  await dialog.getByRole('button', { name: 'Rogner', exact: true }).click();
+  await block.press('Shift+ArrowLeft');
+  await expect(block.locator('.compo-edge-start.compo-edge-trim')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Rogner', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await dialog.getByRole('button', { name: 'Fondu', exact: true }).click();
+  const clip = (await block.boundingBox())!;
+  await page.mouse.click(clip.x + clip.width * 0.75, clip.y + clip.height * 0.5);
+  await expect(block.locator('.compo-edge-end.compo-edge-fade')).toBeVisible();
   await dialog.locator('[data-timeline-listen]').click();
   await expect(dialog).toHaveAttribute('data-timeline-played', '1');
   await dialog.getByLabel('Nom du son').fill('Montage du bip');
@@ -136,6 +145,8 @@ test('Sons : le réglage ZzFX du compositeur enregistre une copie native et lais
   await left.getByRole('button', { name: 'Montage du bip', exact: true }).click();
   await dialog.locator('[data-timeline-block="1:0"]').focus();
   await dialog.getByRole('button', { name: 'Régler le son ZzFX' }).click();
+  await expect(block.locator('.compo-edge-start.compo-edge-trim')).toBeVisible();
+  await expect(block.locator('.compo-edge-end.compo-edge-fade')).toBeVisible();
   await expect(frequency).toHaveValue('1234');
   await expect(attack).toHaveAttribute('aria-valuenow', String(movedAttack));
   await expect(held).toHaveAttribute('aria-valuenow', movedDecline);

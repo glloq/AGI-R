@@ -1,3 +1,4 @@
+import type { SoundEdges } from '../content/sound-bank';
 import { DIGIT_HZ, TUNE_DELAY } from '../runtime/announcements';
 import { digitHz, tuneNotes, TUNE_SCALES, type Tune } from '../content/tune';
 import { INSTRUMENTS, partialSeconds } from './instruments';
@@ -492,7 +493,7 @@ export class SoundPlayer {
    * its buffer (made once, A3), or its layers. `gain` and `pitch` come from the outer sound; the
    * component's own recipe multiplies them.
    */
-  private component(context: AudioContext, variant: PlayedVariant, start: number, gain: number, pitch: number, speed: number, out: AudioNode, instance: Instance, depth: number, recipe: CueSettings = variant.recipe) {
+  private component(context: AudioContext, variant: PlayedVariant, start: number, gain: number, pitch: number, speed: number, out: AudioNode, instance: Instance, depth: number, recipe: CueSettings = variant.recipe, edges?: SoundEdges) {
     const own = recipe;
     const level = gain * (own.gain ?? 1);
     const tone = pitch * (own.pitch ?? 1);
@@ -507,7 +508,7 @@ export class SoundPlayer {
         // A track of the timeline: played `repeat` times, `every` seconds apart.
         for (let hit = 0; hit < (part.repeat ?? 1); hit++) {
           const at = start + ((part.delay ?? 0) + hit * (part.every ?? 0.25)) / pace;
-          if (inner) this.component(context, inner, at, level * (part.gain ?? 1), tone * (part.pitch ?? 1), pace, out, instance, depth + 1);
+          if (inner) this.component(context, inner, at, level * (part.gain ?? 1), tone * (part.pitch ?? 1), pace, out, instance, depth + 1, inner.recipe, part);
           else if (cue) this.layers(context, settings?.layers ?? CUE_ASSETS[cue], at, level * (part.gain ?? 1) * (settings?.gain ?? 1), tone * (part.pitch ?? 1) * (settings?.pitch ?? 1), pace * (settings?.speed ?? 1), out, instance);
         }
       }
@@ -516,14 +517,14 @@ export class SoundPlayer {
     if (variant.zzfx) {
       const key = zzfxKey(variant);
       const buffer = this.zzfxBuffer(context, key, variant, 'room');
-      if (buffer) this.buffered(context, buffer, key, start, level, tone * pace, out, instance);
+      if (buffer) this.buffered(context, buffer, key, start, level, tone * pace, out, instance, edges);
       return;
     }
     if (variant.sample) {
       // Decoded at the level's start (`prepare`); a file not decoded yet is decoded now, heard next time.
       const key = `sample:${variant.sample}`;
       const buffer = this.cache.get(key);
-      if (buffer) this.buffered(context, buffer, key, start, level, tone * pace, out, instance);
+      if (buffer) this.buffered(context, buffer, key, start, level, tone * pace, out, instance, edges);
       else void this.decode(variant.sample, 'room');
       return;
     }
@@ -568,14 +569,27 @@ export class SoundPlayer {
   }
 
   /** A buffer played once: source → loudness → output; the buffer is held while it plays. */
-  private buffered(context: AudioContext, buffer: AudioBuffer, key: string, start: number, gain: number, rate: number, out: AudioNode, instance: Instance) {
+  private buffered(context: AudioContext, buffer: AudioBuffer, key: string, start: number, gain: number, rate: number, out: AudioNode, instance: Instance, edges?: SoundEdges) {
     const source = context.createBufferSource();
     source.buffer = buffer;
     if (rate !== 1) source.playbackRate.value = rate;
     const level = context.createGain();
-    level.gain.value = gain;
+    const trim = edges?.trim ?? 0;
+    const length = buffer.duration * (1 - Math.abs(trim));
+    const fadeIn = edges?.fadeIn ?? 0;
+    const fadeOut = edges?.fadeOut ?? 0;
+    const duration = length / rate;
+    if (fadeIn || fadeOut) {
+      level.gain.setValueAtTime(fadeIn ? 0 : gain, start);
+      if (fadeIn) level.gain.linearRampToValueAtTime(gain, start + duration * fadeIn);
+      if (fadeOut) {
+        level.gain.setValueAtTime(gain, start + duration * (1 - fadeOut));
+        level.gain.linearRampToValueAtTime(0, start + duration);
+      }
+    } else level.gain.value = gain;
     source.connect(level).connect(out);
-    source.start(start);
+    if (trim) source.start(start, buffer.duration * Math.max(0, trim), length);
+    else source.start(start);
     this.track(this.effects, source, [level], instance, this.cache.hold(key));
   }
 

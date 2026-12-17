@@ -427,3 +427,14 @@
 .timeline-timebar:focus-within { outline: 1px solid var(--accent, #d7a464); }
 .timeline-start-marker { position: absolute; height: 100%; border-left: 1px dashed #d7a464; }
 .timeline-actions [aria-label="Revenir au début"] svg { width: 14px; height: 14px; vertical-align: middle; }
+
+.timeline-lanes[data-tool]:not([data-tool=""]) .timeline-block { cursor: not-allowed; }
+.timeline-lanes[data-tool]:not([data-tool=""]) .timeline-block[data-buffered-edit] { cursor: crosshair; }
+.timeline-actions button[data-timeline-tool][aria-pressed="true"] { outline: 1px solid var(--accent, #d7a464); }
+.compo-edge { position: absolute; inset-block: 0; pointer-events: none; }
+.compo-edge-start { left: 0; }
+.compo-edge-end { right: 0; }
+.compo-edge-trim { background: repeating-linear-gradient(135deg, #707984 0 2px, #b8c2ca 2px 3px); z-index: 1; }
+.compo-edge-fade { background: #adb6bb; }
+.compo-edge-fade.compo-edge-start { clip-path: polygon(0 0, 100% 0, 0 100%); }
+.compo-edge-fade.compo-edge-end { clip-path: polygon(0 0, 100% 0, 100% 100%); }

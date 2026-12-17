@@ -57,7 +57,9 @@ export class FakeNode {
   disconnect() { if (!this.disconnected) this.counts.alive--; this.disconnected++; }
   /** When the source was asked to start (context time). */
   startedAt: number | undefined;
-  start(when = 0) { this.started++; this.startedAt = when; }
+  offset: number | undefined;
+  playFor: number | undefined;
+  start(when = 0, offset?: number, duration?: number) { this.started++; this.startedAt = when; this.offset = offset; this.playFor = duration; }
   stop(when = 0) { this.stopped++; this.stopAt = Math.min(this.stopAt ?? Infinity, when); }
   addEventListener(_type: string, listener: () => void) { this.listeners.push(listener); }
   /** Ends the source as the browser would once its stop time is reached. */
