@@ -1640,3 +1640,10 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .overheat-led-hud[hidden] { display: none; }
 @keyframes overheat-led { 50% { opacity: 0.15; box-shadow: none; } }
 @media (prefers-reduced-motion: reduce) { .overheat-led-hud { animation: none; } }
+/* « Charger » condensed (lot OUTILS-2): the levels as one-click names. */
+.load-levels { display: grid; gap: 8px; max-height: min(52vh, 460px); overflow: auto; }
+.load-levels h3 { margin: 4px 0 2px; font-size: .78rem; color: var(--muted, #9fb0b8); text-transform: uppercase; letter-spacing: .04em; }
+.load-levels ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 4px; }
+.load-levels button { width: 100%; text-align: left; padding: 5px 8px; }
+.load-levels button[aria-current="true"] { border-color: #d8a23a; color: #ffd98a; }
+.load-file summary { cursor: pointer; color: var(--muted, #9fb0b8); font-size: .85rem; }

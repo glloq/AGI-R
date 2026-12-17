@@ -332,6 +332,7 @@ test('ouvre AGI-R Studio et va-et-vient avec le plan 2D sur la même salle', asy
   await expect(page.locator('.studio-brand')).toHaveText('AGI-R Lab');
   // The 2D plan (« Charger ») opens the room being played and brings it back into the 3D editor.
   const loading = await openFiles(page, 'Charger');
+  await loading.locator('[data-load-more] summary').click();
   await loading.getByRole('button', { name: 'Plan 2D et fichiers' }).click();
   await expect(page.getByRole('heading', { name: 'Plan 2D et fichiers', level: 1 })).toBeVisible();
   // « socket » is a station of the « Objets, modules et console » room.
@@ -350,6 +351,7 @@ test('ouvre la salle en cours dans le plan 2D depuis « Charger »', async ({ pa
   await openTestRoom(page, fixtureRoom('salles/timed'), { start: 'sandbox' });
   await untilPlayable(page);
   const loading = await openFiles(page, 'Charger');
+  await loading.locator('[data-load-more] summary').click();
   await loading.getByRole('button', { name: 'Plan 2D et fichiers' }).click();
   await expect(page.getByRole('heading', { name: 'Plan 2D et fichiers', level: 1 })).toBeVisible();
   await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();

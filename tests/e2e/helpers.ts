@@ -303,8 +303,18 @@ export async function selectStation(page: Page, key: string) {
 export async function chooseScene(page: Page, scene: string, station?: string) {
   const dialog = page.getByRole('dialog', { name: 'Charger une scène' });
   if (!await dialog.isVisible()) await page.getByRole('button', { name: 'Charger', exact: true }).click();
-  await dialog.getByLabel('Scène', { exact: true }).selectOption(scene);
-  if (station) await dialog.getByLabel('Station', { exact: true }).selectOption(station);
+  // « Charger » condensed (lot OUTILS-2): a click on the level's name opens it and closes the window.
+  if (!station) {
+    await dialog.locator(`[data-load-level="${scene}"]`).click();
+    await expect(dialog).toBeHidden();
+    return;
+  }
+  // A station of a presentation room: the scene chosen, then its station, then « Fermer ».
+  await dialog.locator('[data-scene]').evaluate((select, value) => {
+    (select as HTMLSelectElement).value = value;
+    select.dispatchEvent(new Event('change'));
+  }, scene);
+  await dialog.getByLabel('Station', { exact: true }).selectOption(station);
   await dialog.getByRole('button', { name: 'Fermer' }).click();
 }
 
