@@ -66,6 +66,8 @@ export function complexeRoom(): Room {
     },
     links: PARTS.flatMap(part => part.links ?? []),
     ziaKeywords: PARTS.find(part => part.ziaKeywords)?.ziaKeywords,
+    // Lot DG-1 (docs/98): the dialogues of the AIs, started by the reactions.
+    dialogues: PARTS.flatMap(part => part.dialogues ?? []),
     // Z-12: a varied end-of-level table for testing (every counter is recorded by default).
     stats: { show: ['time', 'tries', 'distance', 'jumps', 'drops', 'high-drops', 'drop-max', 'bumps', 'pit-falls', 'battery-used', 'pickups', 'rooms', 'zia-answers'] },
     memories: PARTS.flatMap(part => part.memories ?? []),

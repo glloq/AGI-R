@@ -106,6 +106,7 @@ export interface ComplexePart {
   reactions?: Part<'reactions'>;
   routes?: unknown[];
   ziaKeywords?: Part<'ziaKeywords'>;
+  dialogues?: Part<'dialogues'>;
   memories?: Part<'memories'>;
   finish?: (room: Room) => Room;
 }
