@@ -1,6 +1,7 @@
 import * as T from 'three';
 import type { Entity } from '../content/room';
 import { patchTones } from './bd-tones';
+import { NO_OUTLINE } from './outline';
 
 /**
  * Drawing of the workshop capsule (ADR 0148), loaded on demand with the first level that has
@@ -212,6 +213,10 @@ export class CapsuleVisual {
       const post = mesh(parts.post, materials.body);
       post.position.set(x, CAPSULE_REFERENCE.hinge, -0.55);
       const strut = mesh(parts.post, materials.body);
+      // Thin sticks inside the capsule's own contour (lot RENDU-1): no hull of their own, four
+      // draw calls saved; the shell, the lid and the front keep the line around the whole.
+      post.userData[NO_OUTLINE] = true;
+      strut.userData[NO_OUTLINE] = true;
       this.posts.push(post);
       this.struts.push(strut);
       inner.add(post, strut);

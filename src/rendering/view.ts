@@ -48,6 +48,16 @@ const volume = (entity: Entity) => (entity.mechanism?.type === 'zone' && !entity
 /** A hole into the dark (lot P-3) and a checkpoint (lot P-3b) are drawn in play too, on the floor. */
 const pitOf = (entity: Entity) => entity.mechanism?.type === 'zone' && entity.mechanism.pit === true;
 const markedOnFloor = (entity: Entity) => entity.mechanism?.type === 'zone' && (entity.mechanism.pit === true || entity.mechanism.checkpoint === true);
+/** Entities laid on an outlined object they are attached to (lot RENDU-1): their foot takes no ink. */
+function footless(entities: readonly Entity[]) {
+  const byId = new Map(entities.map(entity => [entity.id, entity]));
+  return new Set(entities.filter(entity => {
+    const parent = entity.parent ? byId.get(entity.parent) : undefined;
+    return parent !== undefined && outlinedEntity(parent);
+  }).map(entity => entity.id));
+}
+/** The assembly R-01 is outlined as (lot RENDU-1). */
+const ROBOT_INK = 'robot';
 const NO_DEBUG: DebugLayers = { colliders: false, lights: false, zones: false, optics: false, physics: false };
 import { TransformGizmo } from './transform-gizmo';
 import { checkpointMarker, pitMarker } from './floor-markers';
@@ -66,6 +76,7 @@ import { INDICATOR_GLOW, LampGlows, type GlowLamp } from './lamp-glows';
 import type { EditBatches } from './edit-batches';
 import type { LampBeam } from './lamp-beam';
 import { FIXED_GRID, reachedByLamps } from './fixed-lights';
+import { inkBox, inkClasses, inkUnion, type InkBox } from './ink-classes';
 import { SuspensionRig } from './suspension-rig';
 import { NEUTRAL_MOOD, type MoodPose } from '../runtime/robot-mood';
 
@@ -287,8 +298,8 @@ export class View {
   private staticCut = false;
   /** Ink outline of the objects, when the view draws it. */
   private readonly outlines = new Outlines();
-  /** The one hull that outlines the merged static decor. */
-  private decorHull: T.Mesh | undefined;
+  /** The hulls that outline the merged static decor, one per assembly. */
+  private decorHulls: T.Mesh[] = [];
 
   /**
    * The decor is cut for the lamps lit at the vertices, in the profiles that have some, and in a
@@ -308,9 +319,29 @@ export class View {
     this.staticCut = this.cutsStatics;
     const reached = reachedByLamps(this.roomLights.fixable);
     const across = acrossDark(this.roomMask.dark, undefined, this.roomMask.spills);
-    this.staticMeshes = this.kit.buildStatic(this.statics, this.staticCut ? { maxEdge: FIXED_GRID, wanted: (corners, normal) => reached(corners, normal) || across(corners, normal) } : undefined);
+    const grid = this.staticCut ? { maxEdge: FIXED_GRID, wanted: (corners: Parameters<typeof reached>[0], normal: Parameters<typeof reached>[1]) => reached(corners, normal) || across(corners, normal) } : undefined;
+    // Outlined props are merged in a few ink classes (lot RENDU-1, rendering/ink-classes.ts): each
+    // class draws its own number in the stencil, so the line goes around each assembly and never
+    // between its parts, and stays between neighbours; the shell and the props without outline
+    // stay merged together.
+    const shell: Entity[] = [];
+    const members = new Map<string, Entity[]>();
+    const boxes = new Map<string, InkBox>();
+    for (const entity of this.statics) {
+      if (!outlinedEntity(entity) || entity.mechanism?.type === 'decal') { shell.push(entity); continue; }
+      const key = this.inkKey(entity);
+      const box = inkBox(entity);
+      const known = boxes.get(key);
+      boxes.set(key, known ? inkUnion(known, box) : box);
+      const list = members.get(key);
+      if (list) list.push(entity);
+      else members.set(key, [entity]);
+    }
+    this.staticMeshes = this.kit.buildStatic(shell, grid);
+    const groups = inkClasses(boxes).map((keys, index) => ({ key: `decor:${index}`, batches: this.kit.buildStatic(keys.flatMap(key => members.get(key)!), grid) }));
+    for (const { batches } of groups) this.staticMeshes.push(...batches);
     for (const mesh of this.staticMeshes) this.scene.add(mesh);
-    this.decorHull = this.outlines.decor(this.scene, this.staticMeshes);
+    this.decorHulls = this.outlines.decor(this.scene, groups);
     this.reflectionsDirty = true;
   }
 
@@ -516,6 +547,7 @@ export class View {
     markStanding(standingDecor(world.room.entities));
     // The walls the faces of the shell measure their corners against (lot GR-7).
     this.kit.shell = shellOf(world.room.entities);
+    this.kit.footless = footless(world.room.entities);
     const statics = [];
     this.fixedPosters = fixedPosters(world.room);
     let backstage = 0;
@@ -601,7 +633,8 @@ export class View {
     // Shadow maps are cached (rendered only when the room changes): R-01 stays out of them, or
     // its shadow would stay where it was. Its own soft shadow follows it (ContactShadows).
     this.noCachedShadow(this.robot);
-    this.outlines.add(this.robot);
+    // R-01 is one assembly: no line between its parts, whatever they do (RENDU-1).
+    this.outlines.add(this.robot, ROBOT_INK);
     this.beam.frustumCulled = false;
     this.scene.add(this.robot, this.beam);
 
@@ -1005,6 +1038,7 @@ export class View {
       if (item.capsule) {
         const pose = world.capsules.pose(entity.id);
         if (pose && item.capsule.update(pose)) {
+          this.outlines.repose(item.capsule.object);
           this.shadowsDirty ||= castsShadow(entity);
           this.changes++;
         }
@@ -1393,7 +1427,7 @@ export class View {
           label: mesh.name === 'tubes' ? 'Câbles et tuyaux' : mesh.name.startsWith('tubes:signal:') ? `Câble de signal « ${mesh.name.slice('tubes:signal:'.length)} »` : mesh.name === 'floor-lines' ? 'Lignes au sol' : `Lignes au sol sur « ${mesh.name.slice('floor-lines:'.length)} »`,
           object: mesh as T.Object3D,
         })),
-        ...(this.decorHull ? [{ id: 'decor:contour', label: 'Contour du décor', object: this.decorHull as T.Object3D }] : []),
+        ...this.decorHulls.map((hull, index) => ({ id: `decor:contour:${index}`, label: `Contour du décor ${index + 1}`, object: hull as T.Object3D })),
       ],
       perEntity: this.editable,
     };
@@ -1487,7 +1521,7 @@ export class View {
         item.lit = undefined;
       }
       this.scene.add(replacement);
-      if (outlinedEntity(item.entity)) this.outlines.add(replacement);
+      if (outlinedEntity(item.entity)) this.outlines.add(replacement, this.inkKey(item.entity));
       this.reflectionsDirty = true;
       count++;
     }
@@ -1504,7 +1538,7 @@ export class View {
       const replacement = prepare(item.entity, made.object);
       replacement.position.set(...item.entity.position);
       this.scene.add(replacement);
-      if (outlinedEntity(item.entity)) this.outlines.add(replacement);
+      if (outlinedEntity(item.entity)) this.outlines.add(replacement, this.inkKey(item.entity));
       this.reflectionsDirty = true;
       packed.push({ entity: item.entity, object: replacement, own });
       count++;
@@ -1521,7 +1555,7 @@ export class View {
       replacement.position.set(...entity.position);
       this.packed.push({ entity, object: replacement, own });
       this.scene.add(replacement);
-      if (outlinedEntity(entity)) this.outlines.add(replacement);
+      if (outlinedEntity(entity)) this.outlines.add(replacement, this.inkKey(entity));
       this.reflectionsDirty = true;
       count++;
     }
@@ -1723,6 +1757,22 @@ export class View {
   }
 
   /**
+   * The assembly an outlined entity is drawn in (lot RENDU-1): one line around it, none inside.
+   * The catalogue's assembly it was placed with, else the outlined object it is attached to (a
+   * paper on a table, carried up the links), else itself. The shell (a floor, a wall) never joins.
+   */
+  private inkKey(entity: Entity): string {
+    const byId = this.moving;
+    let top = entity;
+    const seen = new Set([entity.id]);
+    for (let parent = top.parent ? byId.get(top.parent) : undefined; !top.assembly && parent && outlinedEntity(parent) && !seen.has(parent.id); parent = top.parent ? byId.get(top.parent) : undefined) {
+      seen.add(parent.id);
+      top = parent;
+    }
+    return top.assembly ? `assembly:${top.assembly}` : top.id;
+  }
+
+  /**
    * Creates the visual of one entity and adds it to the scene. Returns false for a static prop
    * that belongs in the merged batches (never in edit mode).
    */
@@ -1842,7 +1892,7 @@ export class View {
     }
     this.dynamic.push({ entity, object, indicator: clue ? indicator : undefined, imported: glb !== undefined, ...(own ? { own: true } : {}), ...(own?.rig ? { rig: own.rig } : {}), ...(belt ? { belt } : {}), ...(cone ? { cone } : {}), ...(mount ? { mount } : {}) });
     this.scene.add(object);
-    if (outlinedEntity(entity)) this.outlines.add(object);
+    if (outlinedEntity(entity)) this.outlines.add(object, this.inkKey(entity));
     this.reflectionsDirty = true;
     return true;
   }
@@ -1861,6 +1911,8 @@ export class View {
       this.capsuleMaterials ??= new module.CapsuleMaterials();
       item.capsule = new module.CapsuleVisual(entity, capsuleScale(entity), this.capsuleMaterials, castsShadow(entity));
       group.add(item.capsule.object);
+      // Its parts move against each other: one hull in their current pose (lot RENDU-1).
+      if (outlinedEntity(entity)) this.outlines.posed(item.capsule.object, this.inkKey(entity));
     };
     if (capsuleVisual()) build();
     else {
@@ -1873,7 +1925,6 @@ export class View {
     }
     this.dynamic.push(item);
     this.scene.add(group);
-    if (outlinedEntity(entity)) this.outlines.add(group);
     this.reflectionsDirty = true;
     return true;
   }
@@ -1884,6 +1935,7 @@ export class View {
     this.removeEntity(entity.id);
     markStanding(standingDecor([...this.dynamic.map(item => item.entity), entity]));
     this.kit.shell = shellOf([...this.dynamic.map(item => item.entity), entity]);
+    this.kit.footless = footless([...this.dynamic.map(item => item.entity), entity]);
     this.addEntity(entity);
     this.contactDirty = true;
     this.invalidateShadows();
@@ -2499,7 +2551,7 @@ export class View {
         this.lowPoly.group.removeFromParent();
         this.placeholder.add(robot.group);
         this.noCachedShadow(robot.group);
-        this.outlines.add(robot.group);
+        this.outlines.add(robot.group, ROBOT_INK);
         this.rig = robot;
         this.changes++;
         this.expose('robotSkin', 'beta');

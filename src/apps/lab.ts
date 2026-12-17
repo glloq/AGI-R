@@ -1,3 +1,5 @@
+import { watchModalCrosses } from './modal-cross';
+import { mountLabStatusBar } from './lab-status-bar';
 import type { GraphicsProfile } from '../core/profile-advisor';
 import { viewAids } from './view-aids-pref';
 import { editPivotShown } from './edit-pivot-pref';
@@ -46,6 +48,10 @@ export function mount(host: HTMLElement) {
   let currentStation = requested.station ?? (initial.stations?.some(item => item.key === params('station')) ? params('station')! : undefined);
   // File tools live in the header's « Charger » and « Exporter » dialogs, beside the file opened.
   const stage = studioLayout(host, initial.label, sandboxEditorMarkup, { assets: texturesMarkup + modelsMarkup, export: studioKitMarkup });
+  // The thin bar along the bottom of the Lab: notices, help under the pointer, version (lot LAB-1).
+  mountLabStatusBar(host);
+  // A red cross in the corner of every Lab window, beside its « Fermer » (lot LAB-1).
+  watchModalCrosses(document.body);
   const profile = host.querySelector<HTMLSelectElement>('[data-profile]')!;
   // The author's own profile choice is kept by the browser (docs/engine/21). The Lab never
   // chooses a profile for the author: it shows « Normal » until told otherwise.

@@ -6,6 +6,8 @@ import {
 import { rigidTube, withAttach } from '../content/tube-follow';
 import { joinPoint, onAxis } from '../content/tube-junctions';
 import { alongAxis, liftAxis, middleOf, nudged, onLevel, withCoordinate } from '../content/tube-points';
+import { AXIS_NAMES, grabAt as grabPoint, lockOf, nudgeOf, toggledLock, type Axis } from '../content/points-3d';
+import { pointMarks, type PointBall } from './point-marks';
 import { branchesOf, REACH, withSprinklers } from '../content/sprinklers';
 import { PROTECTOR, TRAY, TUBE_HEX } from '../rendering/tube-mesh';
 import { barrierPicture } from './barrier-pictures';
@@ -44,6 +46,8 @@ export interface TubeHost {
   project(point: Vec3): readonly [number, number];
   showRoutes(routes: readonly RouteData[]): void;
   guides(segments: readonly Guide[]): void;
+  /** The points drawn as balls over everything (lot POINTS-1, the Lab's one look of 3D points). */
+  handles?(list: readonly PointBall[]): void;
   /** Entities a tube can be laid on, and that hide a tube behind them (shown, not locked, not cut away). */
   surfaces(): readonly Entity[];
   /** A tube was chosen (its profile): the entity selection and a chosen floor line are dropped. */
@@ -82,11 +86,7 @@ const HINT_DRAW: Record<'cable' | 'rigid', string> = {
   cable: 'Clic sur une surface : point de passage · Entrée ou double-clic : terminer · Retour arrière : retirer le dernier · Échap : annuler',
   rigid: 'Clic sur une surface : point de passage, à angle droit · Maj : tronçon libre · Entrée ou double-clic : terminer · Retour arrière : retirer le dernier · Échap : annuler',
 };
-const HINT_SELECTED = 'Glisser une croix : le point suit les surfaces (en l’air : il glisse à sa hauteur) · Maj en glissant : il monte ou descend, hors de sa surface · Ctrl : il revient sur une surface · Glisser un petit « + » bleu : nouveau point · Flèches, Page↑ Page↓ : décaler le point choisi de 5 cm (Alt : 1 cm) · Suppr : retirer le point, ou le tube';
-/** Colours of the axes drawn through the chosen point (X red, Y green, Z blue), and of the « + » handles. */
-const AXIS_COLORS: readonly (readonly [number, number, number])[] = [[0.95, 0.3, 0.3], [0.35, 0.85, 0.4], [0.35, 0.55, 1]];
-const PLUS_COLOR = [0.35, 0.7, 1] as const;
-const GRAB = 12;
+const HINT_SELECTED = 'Glisser une croix : le point suit les surfaces (en l’air : il glisse à sa hauteur) · Maj en glissant : il monte ou descend, hors de sa surface · Ctrl : il revient sur une surface · X, Y ou Z en glissant : le tenir sur cet axe · Glisser un petit « + » bleu : nouveau point · Flèches, Page↑ Page↓ : décaler le point choisi de 5 cm (Alt : 1 cm) · Suppr : retirer le point, ou le tube';
 /** The surface a point lies on, by its face (1 to 6), in the list of points (lot C4). */
 const FACE_WORDS = ['contre une face tournée vers +X', 'contre une face tournée vers −X', 'posé au sol ou sur un dessus', 'sous un plafond', 'contre une face tournée vers +Z', 'contre une face tournée vers −Z'];
 const HANDLE = 0.05;
@@ -194,7 +194,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
    * A point being dragged (lot TR-1): `base` is the tube's points when it began (with the point a
    * « + » handle adds); `axis` is set while Maj lifts it off its surface.
    */
-  let drag: { pointer: number; index: number; base: readonly TubePoint[]; added: boolean; moved?: TubePoint; axis?: 0 | 1 | 2 } | undefined;
+  let drag: { pointer: number; index: number; base: readonly TubePoint[]; added: boolean; moved?: TubePoint; axis?: 0 | 1 | 2; lock?: Axis } | undefined;
   let notice: string | undefined;
 
   const canvas = () => stage.querySelector('canvas');
@@ -267,41 +267,26 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
   /** Crosses on the points (the active one larger, in orange), and the cursor while drawing. */
   function drawGuides() {
     const guides: Guide[] = [];
-    const cross = ([x, y, z]: Vec3, half: number, color: readonly [number, number, number]) => {
-      guides.push({ points: [x - half, y, z, x + half, y, z, x, y - half, z, x, y + half, z, x, y, z - half, x, y, z + half], color });
-    };
+    const marks = pointMarks(host.handles !== undefined);
+    const cross = (at: Vec3, half: number, color: readonly [number, number, number]) => marks.mark(at, half, color);
     const tube = chosen();
     if (tube && !draft) {
       const hot = drag?.index ?? point;
-      const points = drag?.base ?? tube.points;
-      points.forEach((item, index) => {
-        const at = index === drag?.index && drag.moved ? drag.moved : item;
-        cross(centreOf(at), (index === hot ? 1.6 : 1) * (HANDLE + tube.radius), index === hot ? [1, 0.55, 0.15] : [1, 1, 1]);
-      });
+      const base = drag?.base ?? tube.points;
+      const points = base.map((item, index) => (index === drag?.index && drag.moved ? drag.moved : item));
       // « + » handles in the middle of each part (lot TR-1): dragged, they add a point there.
-      if (!drag && points.length < ROUTE_LIMITS.tubePoints) {
-        for (let segment = 0; segment < points.length - 1; segment++) cross(middleOf(points, segment), 0.6 * (HANDLE + tube.radius), PLUS_COLOR);
-      }
-      // The axes through the chosen point; while Maj lifts it, its line, long.
-      const at = hot !== undefined ? (hot === drag?.index && drag.moved ? drag.moved : points[hot]) : undefined;
-      if (at) {
-        const [x, y, z] = centreOf(at);
-        const reach = 0.25 + tube.radius;
-        for (const axis of [0, 1, 2] as const) {
-          const long = drag?.axis === axis ? 3 : reach;
-          const from: [number, number, number] = [x, y, z];
-          const to: [number, number, number] = [x, y, z];
-          from[axis] -= long;
-          to[axis] += long;
-          guides.push({ points: [...from, ...to], color: AXIS_COLORS[axis]! });
-        }
-      }
+      marks.points(points.map(centreOf), hot, HANDLE + tube.radius, !drag && points.length < ROUTE_LIMITS.tubePoints);
+      // The axes through the chosen point; the one it is held on (Maj, or X Y Z), long.
+      const at = hot !== undefined ? points[hot] : undefined;
+      if (at) marks.axes(centreOf(at), 0.25 + tube.radius, drag?.lock ?? drag?.axis);
     }
     for (const item of draft?.points ?? []) cross(centreOf(item), HANDLE, [1, 1, 1]);
     if (active && hover) {
       const settings = shown();
       cross(centreOf(hover), HANDLE + settings.radius, hexRgb((TUBE_HEX[settings.profile] as Record<string, string>)[settings.color] ?? '#888888'));
     }
+    guides.push(...marks.lines);
+    host.handles?.(marks.balls);
     host.guides(guides);
   }
 
@@ -663,24 +648,19 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
   function grabAt(x: number, y: number): { index: number; insert?: number } | undefined {
     const tube = chosen();
     if (!tube) return undefined;
-    let best: { index: number; insert?: number; distance: number } | undefined;
-    const consider = (at: Vec3, found: { index: number; insert?: number }) => {
-      const [sx, sy] = host.project(at);
-      const distance = Math.hypot(sx - x, sy - y);
-      if (distance <= GRAB && (!best || distance < best.distance)) best = { ...found, distance };
-    };
-    tube.points.forEach((item, index) => consider(centreOf(item), { index }));
-    // A point wins over a « + » at the same place (a short part).
-    if (!best && tube.points.length < ROUTE_LIMITS.tubePoints) {
-      for (let segment = 0; segment < tube.points.length - 1; segment++) consider(middleOf(tube.points, segment), { index: segment + 1, insert: segment });
-    }
-    return best && (best.insert === undefined ? { index: best.index } : { index: best.index, insert: best.insert });
+    const middles = tube.points.length < ROUTE_LIMITS.tubePoints ? tube.points.slice(1).map((_, part) => middleOf(tube.points, part)) : undefined;
+    return grabPoint(tube.points.map(centreOf), middles, host.project, x, y);
   }
 
   /** Where a dragged point goes (lot TR-1): along its axis with Maj, in its plane in the air, else on the surfaces. */
   function dragTo(event: PointerEvent, tube: Tube, grabbed: TubePoint): TubePoint | undefined {
     if (!drag) return undefined;
     const { origin, direction } = host.ray(event.clientX, event.clientY) as { origin: Vec3; direction: Vec3 };
+    // X, Y or Z pressed while dragging (lot POINTS-1): the point is held on that axis.
+    if (drag.lock !== undefined) {
+      const value = alongAxis(origin, direction, centreOf(grabbed), drag.lock);
+      return value === undefined ? drag.moved : withCoordinate(grabbed, drag.lock, value);
+    }
     if (event.shiftKey) {
       const axis = drag.axis ?? liftAxis(grabbed);
       drag.axis = axis;
@@ -876,6 +856,13 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     },
     keyDown(event: KeyboardEvent): boolean {
       const key = event.key.toLowerCase();
+      const lock = drag && !event.ctrlKey && !event.metaKey ? lockOf(key) : undefined;
+      if (drag && lock !== undefined) {
+        drag.lock = toggledLock(drag.lock, lock);
+        notice = drag.lock === undefined ? undefined : `Point tenu sur l’axe ${AXIS_NAMES[drag.lock]} (${AXIS_NAMES[drag.lock]} encore : libre).`;
+        refresh();
+        return true;
+      }
       if (event.key === 'Shift' && active) {
         free = true;
         preview();
@@ -893,10 +880,10 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
         return true;
       }
       // Arrows: X and Z, Page↑ / Page↓: height, 5 cm (Alt: 1 cm), as an object (lot TR-1).
-      const nudge = { arrowleft: [0, -1], arrowright: [0, 1], arrowup: [2, -1], arrowdown: [2, 1], pagedown: [1, -1], pageup: [1, 1] }[key] as [0 | 1 | 2, number] | undefined;
+      const nudge = nudgeOf(event);
       const tube = chosen();
       if (nudge && tube && point !== undefined && !drag && !event.ctrlKey && !event.metaKey) {
-        const moved = nudged(tube.points[point]!, nudge[0], nudge[1] * (event.altKey ? 0.01 : 0.05));
+        const moved = nudged(tube.points[point]!, nudge.axis, nudge.delta);
         const points = moveTubePoint(tube, point, moved);
         if (tubeTooClose(points)) notice = 'Ce point tomberait sur son voisin : il reste où il était.';
         else save(tube.id, item => ({ ...item, points }));
@@ -937,6 +924,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
       drag = undefined;
       bar.hidden = true;
       host.guides([]);
+      host.handles?.([]);
     },
   };
 }

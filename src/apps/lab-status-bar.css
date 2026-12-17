@@ -1,0 +1,12 @@
+/* Lot LAB-1 (greg 2026-12-16): one thin bar along the bottom of the Lab, in every atelier. */
+.lab-status-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; height: 18px; display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: 12px; align-items: center; padding: 0 10px;
+  background: #0d1418; border-top: 1px solid #22313a; color: #9fb0b8; font: 11px/18px system-ui, sans-serif; }
+.lab-status-bar > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
+.lab-status-bar [data-status-bar-notice] { color: #cfe0d6; }
+.lab-status-bar [data-status-bar-hover] { text-align: center; color: #e6c88f; }
+.lab-status-bar [data-status-bar-version] { font: 10px/18px ui-monospace, monospace; color: #6f8590; }
+body.has-lab-status-bar { --lab-bar: 20px; }
+body.has-lab-status-bar .agi-r-build-stamp { display: none !important; }
+/* No room added under the bar: the columns and the view already end above it (--lab-bar), and
+   the ateliers that fit themselves to the window (Animer, Automatiser) must not scroll. */
