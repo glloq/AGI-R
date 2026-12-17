@@ -474,7 +474,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
 
   /** A sound composed on the timeline (greg, 2026-12-13): tracks of sounds dragged in time. */
   function composeSound(key: VariantId | undefined) {
-    openTimeline({ dialog: recipe, room: () => editor.document, commit: next => editor.commit(next), level: () => level.valueAsNumber / 100, labels }, key);
+    openTimeline({ dialog: recipe, room: () => editor.document, commit: next => editor.commit(next), level: () => level.valueAsNumber / 100, labels, sections: librarySections }, key);
   }
 
   const importInput = soundFileInput(file => {

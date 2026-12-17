@@ -391,3 +391,28 @@
 .material-object .material-object-name { overflow: hidden; padding: 2px 5px; text-align: left; text-overflow: ellipsis; white-space: nowrap; font-size: .84rem; }
 .material-object select { min-width: 0; font-size: .82rem; }
 .material-object.changed .material-object-name { color: #d7a464; }
+/* SONS-3 (note 70): one composing workshop, library | timeline | ZzFX (expert). */
+.sound-recipe:has(.timeline-form) { width: min(86rem, 97vw); }
+.timeline-columns { display: grid; grid-template-columns: 13rem minmax(0, 1fr) auto; gap: 8px; align-items: start; }
+.timeline-centre { display: grid; gap: 0.5rem; min-width: 0; }
+.timeline-library { display: grid; gap: 2px; max-height: 60vh; overflow: auto; padding: 4px 6px; border-radius: 6px; background: #0f1a22; font-size: 0.8rem; }
+.timeline-library h3 { margin: 0 0 2px; font-size: 0.85rem; }
+.timeline-library summary { cursor: pointer; color: #9fb7c6; }
+.timeline-library-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 2px; align-items: center; }
+.timeline-library-name { overflow: hidden; padding: 2px 4px; border-radius: 4px; text-overflow: ellipsis; white-space: nowrap; cursor: grab; }
+.timeline-library-name:hover { background: #1d2f3c; }
+.timeline-library-row button { padding: 0 5px; min-height: 22px; }
+.timeline-expert { max-width: 36rem; padding: 4px 6px; border-radius: 6px; background: #0f1a22; }
+.timeline-expert:not([open]) { writing-mode: vertical-rl; }
+.timeline-expert > summary { cursor: pointer; color: #9fb7c6; font-size: 0.85rem; }
+.timeline-expert canvas { max-width: 100%; }
+.timeline-actions { flex-wrap: wrap; }
+.timeline-actions label { display: inline-flex; align-items: center; gap: 4px; font-size: 0.8rem; }
+.timeline-actions input[type='number'] { width: 3.6rem; }
+/* Folded: one line, every track's blocks over each other, settings hidden. */
+.timeline-folded .timeline { --timeline-settings: 0px; }
+.timeline-folded .timeline-settings { display: none; }
+.timeline-folded .timeline-lanes { display: grid; }
+.timeline-folded .timeline-lane { grid-area: 1 / 1; border-top: 0; pointer-events: none; }
+.timeline-folded .timeline-lane + .timeline-lane .timeline-strip { background: transparent; }
+.timeline-folded .timeline-block { pointer-events: auto; }
