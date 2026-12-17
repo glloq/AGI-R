@@ -88,9 +88,10 @@ test('Mixte retrouve les signaux, ouvre la fiche et conserve la recherche au ret
   await expect(mixed).toContainText('Aucun résultat');
   await search.fill('alarme');
   await expect(mixed.locator('[data-mixed-line="message:alarme"]')).toBeVisible();
+  // AUTO-4b : la fiche s'ouvre à droite, le graphe et sa recherche restent en place.
   await mixed.locator('[data-mixed-line="reaction:alarm"]').click();
-  await expect(page.locator('[data-rx-card] [data-key="label"]')).toHaveValue('Alarme');
-  await page.locator('[data-auto-back]').click();
+  await expect(page.locator('.auto-reaction-slot [data-rx-card] [data-key="label"]')).toHaveValue('Alarme');
+  await expect(page.locator('[data-auto-view="mixed"]')).toHaveAttribute('aria-selected', 'true');
   await expect(search).toHaveValue('alarme');
 });
 
