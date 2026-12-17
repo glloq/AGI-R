@@ -1,0 +1,24 @@
+import { expect, test } from 'vitest';
+import { complexeRoom } from '../src/content/maps/complexe';
+import { roomSchema } from '../src/content/room-migrations';
+import { aiCastIds, castOf } from '../src/content/ai-cast';
+import { screenColours, ziaColours } from '../src/content/zia-screens';
+
+test('Complexe IA-1 : les cinq IA de la distribution ont chacune un écran à l’étage de ZIA', () => {
+  const room = roomSchema.parse(complexeRoom());
+  const shown = room.entities.filter(entity => entity.zia).map(entity => castOf(entity.zia));
+  for (const id of aiCastIds) expect(shown).toContain(id);
+  const chef = room.entities.find(entity => entity.id === 'ia-ecran-chef')!;
+  const desk = room.entities.find(entity => entity.id === 'zia-bureau')!;
+  // On the desk, not in it nor beside it.
+  expect(chef.position[1] - chef.size[1] / 2).toBeCloseTo(desk.position[1] + desk.size[1] / 2, 1);
+  expect(Math.abs(chef.position[0] - desk.position[0]) + chef.size[0] / 2).toBeLessThanOrEqual(desk.size[0] / 2);
+  expect(room.entities.length).toBeLessThan(250);
+});
+
+test('IA-1 : un écran sans « who » reste celui de ZIA, dans sa teinte ; un autre prend ses propres couleurs', () => {
+  expect(castOf(undefined)).toBe('zia');
+  expect(screenColours({ tint: 'amber' })).toEqual(ziaColours.amber);
+  expect(screenColours({ tint: 'amber', who: 'roux' })).not.toEqual(ziaColours.amber);
+  expect(screenColours({ tint: 'blue', who: 'zia' })).toEqual(ziaColours.blue);
+});

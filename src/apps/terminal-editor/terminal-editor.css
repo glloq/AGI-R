@@ -321,3 +321,19 @@
 .zia-library, .zia-exchange-add { grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .zia-exchange-add select, .zia-exchange-add button { width: 100%; min-width: 0; }
 .term-left > * { min-width: 0; }
+
+/* Lot IA-2 (docs/96): « Distribution », who is who at the top of the ZIA page. */
+.cast-bar { display: grid; gap: 4px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.cast-cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.cast-card { display: grid; grid-template-columns: 70px minmax(0, 1fr); grid-auto-rows: auto; column-gap: 6px; align-items: center; justify-items: start; min-width: 0; padding: 4px 6px; text-align: left; border: 1px solid var(--line); border-radius: 6px; background: transparent; }
+.cast-card[aria-pressed="true"] { border-color: var(--cast-ink); box-shadow: inset 0 0 0 1px var(--cast-ink); }
+.cast-card .cast-face { grid-row: 1 / span 3; width: 70px; height: auto; border-radius: 3px; background: var(--cast-bg); }
+.cast-card .cast-name { font-weight: 700; color: var(--cast-ink); }
+.cast-card small { font-size: 11px; opacity: 0.8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.cast-card[data-cast-shown="0"] .cast-count { opacity: 0.5; }
+.cast-detail p { margin: 2px 0; font-size: 12px; }
+.cast-screens { max-width: 560px; list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 3px; }
+.cast-screens li { display: grid; grid-template-columns: 16px minmax(0, 1fr) 140px; align-items: center; gap: 6px; font-size: 12px; }
+.cast-screens li.cast-own { font-weight: 700; }
+.cast-screens .zia-tint { width: 14px; height: 10px; border-radius: 2px; }
+@media (max-width: 900px) { .cast-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

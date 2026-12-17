@@ -4,6 +4,8 @@
  * three tints. Pure geometry and colours: shared by the schema, the runtime and the view.
  */
 
+import { aiCast, type AiCastId } from './ai-cast';
+
 type Vec3 = readonly [number, number, number];
 
 export const ziaTints = ['green', 'amber', 'blue'] as const;
@@ -15,6 +17,12 @@ export const ziaColours: Readonly<Record<ZiaTint, { readonly ink: string; readon
   amber: { ink: '#ffb43a', background: '#1a0f04' },
   blue: { ink: '#5ad2ff', background: '#04121a' },
 };
+
+/** Lot IA-1: ink and background of a screen: her tint for ZIA, the own colours of another cast member. */
+export function screenColours(zia: { readonly tint?: ZiaTint | undefined; readonly who?: AiCastId | undefined } | undefined) {
+  const who = zia?.who;
+  return who && who !== 'zia' ? { ink: aiCast[who].ink, background: aiCast[who].background } : ziaColours[zia?.tint ?? 'green'];
+}
 
 /** The lit glass of a screen in its entity box (local axes, front +Z, centred on the box). */
 export interface ZiaScreenRect { readonly center: Vec3; readonly width: number; readonly height: number }

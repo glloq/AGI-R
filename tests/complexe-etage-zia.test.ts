@@ -15,7 +15,8 @@ describe('Complexe, l’étage de ZIA', () => {
   it('montre ZIA en trois teintes à l’étage, ses objets comptent pour l’étage, pas pour l’accueil dessous', () => {
     const room = complexeRoom();
     const screens = room.entities.filter(entity => entity.zia);
-    expect(screens.map(entity => entity.zia!.tint).sort()).toEqual(['amber', 'blue', 'green']);
+    // Lot IA-1: two more screens show other AIs of the cast (parties/94-distribution).
+    expect(screens.filter(entity => entity.id.startsWith('zia-')).map(entity => entity.zia!.tint).sort()).toEqual(['amber', 'blue', 'green']);
     for (const entity of screens) expect(entity.position[1]).toBeGreaterThan(up);
     const zia = planRoomGroups(room)!.groups.find(group => group.id === 'zia')!;
     for (const id of ['zia-ecran-vert', 'zia-ecran-bleu', 'zia-ecran-ambre', 'terminal', 'zia-tremplin']) expect(zia.members).toContain(id);

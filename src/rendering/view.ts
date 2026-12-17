@@ -93,7 +93,7 @@ import { localSize } from '../content/room-edit';
 import { consoleScreen, insertedDisk, screenKey } from '../runtime/console-screen';
 import { animatedZiaScreens, changesAlone, flatScreenView } from '../runtime/zia-screen';
 import { ZIA_MOODS } from '../content/zia';
-import { isZiaScreenModel, ziaCanvasSize, ziaColours, ziaScreenRect } from '../content/zia-screens';
+import { isZiaScreenModel, screenColours, ziaCanvasSize, ziaScreenRect } from '../content/zia-screens';
 import { ConsoleScreen } from './console/screen';
 type ArcadeFaces = import('./kit/arcade-faces').ArcadeFaces;
 import { acrossDark, RoomLightMask, roomMaskUniforms } from './room-mask';
@@ -1870,7 +1870,7 @@ export class View {
       const size = localSize(entity);
       const rect = ziaScreenRect(entity.model, size);
       // Lot Z-13: a score board draws its rows on a canvas twice as high.
-      const screen = new ConsoleScreen(size, { rect, canvas: ziaCanvasSize(rect, entity.screen?.show === 'scores' ? 2 : 1), colours: ziaColours[entity.zia?.tint ?? 'green'] });
+      const screen = new ConsoleScreen(size, { rect, canvas: ziaCanvasSize(rect, entity.screen?.show === 'scores' ? 2 : 1), colours: screenColours(entity.zia), who: entity.zia?.who });
       object.add(screen.mesh);
       this.ziaScreens.set(entity.id, { entity, screen, painted: false });
     }
