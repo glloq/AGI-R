@@ -6,7 +6,7 @@ import { soundBankIssues } from '../src/content/sound-bank';
 import { roomSchema } from '../src/content/room-migrations';
 import { acousticLabRoom } from '../src/content/maps/acoustic-lab';
 import { soundsForPlay } from '../src/content/sound-export';
-import { clipsOverlap, compactPart, partsSeconds, soundSeconds } from '../src/apps/sound-editor/timeline-composer';
+import { clipsOverlap, compactPart, partsSeconds, repeatToFit, soundSeconds } from '../src/apps/sound-editor/timeline-composer';
 import { fakeAudioContext } from './fake-audio';
 
 let audio: ReturnType<typeof fakeAudioContext>;
@@ -90,4 +90,12 @@ it('Compositeur : la piste est conservée dans le niveau et retirée de l’expo
   }, actionSounds: { push: 'son-piste' } } });
   expect(parsed.settings?.soundLibrary?.['son-piste']?.parts).toEqual(parts);
   expect(soundsForPlay(parsed).room.settings?.soundLibrary?.['son-piste']?.parts).toEqual([{ ref: 'click' }, { ref: 'thud', delay: 0.5 }]);
+});
+
+it('Répéter dans la fenêtre : borne sur la fin réelle, pas seulement sur le dernier départ', () => {
+  expect(repeatToFit(0.5, 0.5, 0.5, 2, 32)).toBe(3);
+  expect(repeatToFit(0.5, 0.5, 0.501, 2, 32)).toBe(2);
+  expect(repeatToFit(0, 0.1, 0.03, 30, 32)).toBe(16);
+  expect(repeatToFit(0, 0.1, 0.03, 30, 4)).toBe(4);
+  expect(repeatToFit(3, 0.5, 0.1, 2, 32)).toBe(0);
 });

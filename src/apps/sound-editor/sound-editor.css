@@ -414,3 +414,10 @@
 .sound-recipe .zzfx-envelope-plot button[data-envelope-handle='decay'] { cursor: move; }
 .zzfx-envelope-values, .zzfx-envelope .hint { margin: 4px 0 0; font-size: .73rem; }
 .timeline-block[data-selected] { outline: 1px solid #d7a464; }
+
+.timeline-zoom { display: inline-flex; align-items: center; gap: 5px; }
+.timeline-extent { min-width: 4.25rem; text-align: center; font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.timeline-strip {
+  background-image: linear-gradient(90deg, transparent var(--compo-start-limit, 100%), #090e154d 0),
+    repeating-linear-gradient(90deg, #26404f 0 1px, transparent 1px var(--compo-grid-step, 12.5%));
+}

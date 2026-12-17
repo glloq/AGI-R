@@ -81,6 +81,13 @@ export function clipsOverlap(a: Pick<Track, 'delay' | 'repeat' | 'every'>, aLeng
 }
 
 const GRID = 0.01;
+// The format accepts a first hit at 4 s; later hits are stored as native repeats.
+const MAX_START = 4;
+const ZOOM_SPANS = [2, 5, 10, 20, 30] as const;
+
+export function repeatToFit(delay: number, every: number, length: number, horizon: number, budget: number): number {
+  return Math.max(0, Math.min(MAX_PART_REPEAT, budget, 1 + Math.floor((horizon - delay - length + 1e-6) / every)));
+}
 const snap = (seconds: number, fine: boolean) => Math.max(0, Math.round(seconds / (fine ? GRID : 0.05)) * (fine ? GRID : 0.05));
 const fixed = (seconds: number) => `${seconds.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} s`;
 
@@ -101,7 +108,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   const ruler = el('div', { className: 'timeline-ruler', ariaHidden: 'true' });
   const head = el('div', { className: 'timeline-head', ariaHidden: 'true' });
   const total = el('span', { className: 'timeline-total' });
-  const warning = el('p', { className: 'sound-source-type', role: 'status' });
+  const warning = el('p', { className: 'sound-source-type', role: 'status', ariaLabel: 'Messages du compositeur' });
   let player: SoundPlayer | undefined;
   let frame = 0;
   let selected = 0;
@@ -138,17 +145,50 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   ];
   const catalogue = composerCatalogue(groups, { add: ref => addTrack(ref), preview: ref => { void audition(ref); } });
 
-  /** Seconds shown by the timeline: what the tracks last, rounded up, 2 s at least. */
-  const span = () => Math.max(2, Math.ceil(partsSeconds(withDrafts(host.room()), tracks.map(compactPart)) * 2 + 0.5) / 2);
+  let zoom = 0;
+  let visibleSeconds = 2;
+  // Never hide the tail of a composition when zooming in. The extent is not saved.
+  const span = () => Math.max(ZOOM_SPANS[zoom]!, Math.ceil(partsSeconds(withDrafts(host.room()), tracks.map(compactPart)) * 2 - 1e-6) / 2);
 
-  function render() {
-    const seconds = span();
+  const setZoom = (change: number) => {
+    zoom = Math.min(ZOOM_SPANS.length - 1, Math.max(0, zoom + change));
+    renderTimeline();
+  };
+  const zoomIn = button('+', () => setZoom(-1), 'Zoom avant');
+  const zoomOut = button('−', () => setZoom(1), 'Zoom arrière');
+  zoomIn.ariaLabel = 'Zoom avant';
+  zoomOut.ariaLabel = 'Zoom arrière';
+  const extent = el('output', { className: 'timeline-extent', ariaLabel: 'Durée affichée' });
+  const repeatFill = button('Répéter', () => {
+    const track = tracks[selected];
+    if (!track) return;
+    const length = soundSeconds(withDrafts(host.room()), track.ref, 0, track.pitch);
+    const every = Math.max(track.every, Math.ceil(length * 1000) / 1000);
+    if (track.repeat > 1 && every !== track.every) { warning.textContent = 'Espacez les répétitions existantes avant de remplir la piste.'; return; }
+    if (every > 2) { warning.textContent = 'Ce bloc est trop long pour être répété sans chevauchement (intervalle maximal : 2 s).'; return; }
+    const available = MAX_SOUND_HITS - tracks.reduce((sum, other) => sum + (other === track ? 0 : other.repeat), 0);
+    const maximum = repeatToFit(track.delay, every, length, span(), available);
+    let repeat = maximum;
+    while (repeat > track.repeat && overlaps({ ...track, repeat, every }, track)) repeat--;
+    if (repeat <= track.repeat) { warning.textContent = 'Pas de place pour ajouter une répétition dans la durée et les limites de cette piste.'; return; }
+    track.repeat = repeat;
+    track.every = every;
+    render();
+    if (repeat < maximum || repeat === MAX_PART_REPEAT || repeat === available) warning.textContent = `${repeat} passages : limite de la piste ou du nombre de sons atteinte.`;
+  }, 'Répéter le bloc sélectionné jusqu’à la fin de la zone affichée, sans chevauchement');
+  repeatFill.dataset.timelineFill = '';
+
+  function renderTimeline() {
+    const seconds = visibleSeconds = span();
+    extent.textContent = fixed(seconds);
+    zoomIn.disabled = zoom === 0;
+    zoomOut.disabled = zoom === ZOOM_SPANS.length - 1;
     const room = withDrafts(host.room());
     const hits = tracks.reduce((sum, track) => sum + track.repeat, 0);
     total.textContent = `Durée ${fixed(partsSeconds(room, tracks.map(compactPart)))} · ${rowIds().length} piste${rowIds().length > 1 ? 's' : ''} · ${hits} son${hits > 1 ? 's' : ''} joué${hits > 1 ? 's' : ''}`;
     warning.textContent = hits > MAX_SOUND_HITS ? `Au plus ${MAX_SOUND_HITS} sons joués en tout : retirez des répétitions.` : '';
     add.disabled = tracks.length >= MAX_SOUND_PARTS;
-    const minorStep = Math.max(0.25, 2 ** Math.ceil(Math.log2(seconds / 120)));
+    const minorStep = seconds > 20 ? 1 : seconds > 5 ? 0.5 : 0.25;
     ruler.replaceChildren(...Array.from({ length: Math.floor(seconds / minorStep) + 1 }, (_, index) => {
       const at = index * minorStep;
       const labelled = index % 4 === 0;
@@ -156,13 +196,19 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
       tick.style.left = `${(at / seconds) * 100}%`;
       return tick;
     }));
-    lanes.replaceChildren(...rowIds().map(id => lane(id, seconds, room)));
+    lanes.replaceChildren(...rowIds().map(id => lane(id, seconds, room, minorStep)));
+    lanes.querySelectorAll<HTMLElement>('[data-timeline-block]').forEach(block => block.toggleAttribute('data-selected', block.dataset.timelineBlock?.split(':')[0] === String(selected)));
+  }
+
+  function render() {
+    renderTimeline();
     renderSelection();
   }
 
   function renderSelection() {
     edited = undefined;
     const track = tracks[selected];
+    repeatFill.disabled = !track;
     lanes.querySelectorAll<HTMLElement>('[data-timeline-lane]').forEach(row => row.toggleAttribute('data-selected', Number(row.dataset.timelineLane) === track?.lane));
     lanes.querySelectorAll<HTMLElement>('[data-timeline-block]').forEach(block => block.toggleAttribute('data-selected', block.dataset.timelineBlock?.split(':')[0] === String(selected)));
     if (!track) { settings.replaceChildren(el('p', { className: 'hint' }, 'Sélectionnez un bloc.')); return; }
@@ -210,7 +256,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
       designer.element);
   }
 
-  function lane(id: number, seconds: number, room: Room | undefined) {
+  function lane(id: number, seconds: number, room: Room | undefined, minorStep: number) {
     const indices = tracks.flatMap((clip, index) => clip.lane === id ? [index] : []);
     const index = indices.includes(selected) ? selected : indices[0]!;
     const track = tracks[index]!;
@@ -245,7 +291,8 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
       for (const clip of tracks) if (clip.lane === id) clip.gain = gain.valueAsNumber / 100;
       strip.querySelectorAll<HTMLElement>('.timeline-block').forEach(block => { block.style.opacity = String(0.35 + 0.65 * gain.valueAsNumber / 100); });
     };
-    strip.title = 'Déposer un son du catalogue dans un espace libre de cette piste.';
+    strip.title = 'Déposer un son du catalogue dans un espace libre, avant 4 s.';
+    if (seconds > MAX_START) strip.style.setProperty('--compo-start-limit', `${MAX_START / seconds * 100}%`);
     strip.ondragover = event => {
       if (!event.dataTransfer?.types.includes(COMPOSER_DRAG)) return;
       event.preventDefault();
@@ -258,15 +305,16 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
       if (tracks.length >= MAX_SOUND_PARTS) { warning.textContent = `Au plus ${MAX_SOUND_PARTS} blocs dans la composition.`; return; }
       const bounds = strip.getBoundingClientRect();
       if (!bounds.width) return;
-      const clip = defaultTrack(ref, Math.min(4, snap((event.clientX - bounds.left) / bounds.width * seconds, event.altKey)), id);
+      const at = snap((event.clientX - bounds.left) / bounds.width * seconds, event.altKey);
+      if (at > MAX_START) { warning.textContent = 'Le premier passage d’un bloc doit commencer dans les 4 premières secondes. Les répétitions peuvent aller au-delà.'; return; }
+      const clip = defaultTrack(ref, at, id);
       clip.gain = track.gain;
       if (overlaps(clip)) { collision(); return; }
       selected = tracks.length;
       tracks.push(clip);
       render();
     };
-    // A line every quarter of a second, as on the ruler.
-    strip.style.backgroundImage = `repeating-linear-gradient(90deg, #26404f 0 1px, transparent 1px ${100 / (seconds * 4)}%)`;
+    strip.style.setProperty('--compo-grid-step', `${100 * minorStep / seconds}%`);
     for (const clipIndex of indices) blocks(tracks[clipIndex]!, clipIndex, seconds, rowNo, room, strip);
     const row = el('div', { className: 'timeline-lane' }, controls, strip);
     row.dataset.timelineLane = String(id);
@@ -288,7 +336,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
       block.onfocus = () => { if (selected !== index) { selected = index; renderSelection(); } };
       if (hit < 2) {
         const move = (seconds: number) => {
-          if (hit === 0) track.delay = Math.min(4, seconds);
+          if (hit === 0) track.delay = Math.min(MAX_START, seconds);
           else track.every = Math.min(2, Math.max(0.02, seconds - track.delay));
         };
         block.onpointerdown = event => {
@@ -378,14 +426,13 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
       warning.textContent = 'Le lecteur ne peut pas jouer cette sélection dans le budget de voix actuel.';
       return;
     }
-    const seconds = span();
     const began = performance.now();
     head.hidden = !montage;
     const step = () => {
       if (player !== made || !dialog.open) return;
       const at = (performance.now() - began) / 1000;
       if (made.effectsPlaying === 0) { stop(); return; }
-      if (montage) head.style.left = `${Math.min(100, at * (own?.recipe.speed ?? 1) / seconds * 100)}%`;
+      if (montage) head.style.left = `${Math.min(100, at * (own?.recipe.speed ?? 1) / visibleSeconds * 100)}%`;
       frame = requestAnimationFrame(step);
     };
     step();
@@ -399,7 +446,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     el('h3', {}, 'Inspecteur'), settings, el('details', {}, el('summary', {}, 'Affectation'), field('Joue à la place de', replaces)));
   const timeline = el('div', { className: 'timeline' }, el('div', { className: 'timeline-top' }, el('span', {}, 'Pistes'), ruler), lanes, el('div', { className: 'compo-playhead-rail', ariaHidden: 'true' }, head));
   const center = el('div', { className: 'compo-center' },
-    el('div', { className: 'timeline-actions' }, play, add, total), el('div', { className: 'compo-scroll' }, timeline), warning);
+    el('div', { className: 'timeline-actions' }, play, add, repeatFill, el('div', { className: 'timeline-zoom', role: 'group', ariaLabel: 'Zoom de la timeline' }, zoomOut, extent, zoomIn), total), el('div', { className: 'compo-scroll' }, timeline), warning);
   const work = el('div', { className: 'compo-work' });
   const initiallyCollapsed = matchMedia('(max-width: 860px)').matches;
   threeColumns(work, catalogue, center, inspector, {

@@ -68,7 +68,7 @@ test('Sons : catalogue et inspecteur du modal reprennent les volets du Lab', asy
   await search.fill('Choc');
   const strip = form.locator('[data-timeline-lane="1"] .timeline-strip');
   await catalogue.locator('[data-compo-sound="thud"]').dragTo(strip, { targetPosition: { x: 1, y: 8 } });
-  await expect(form.getByRole('status')).toContainText('chevauche');
+  await expect(form.getByRole('status', { name: 'Messages du compositeur' })).toContainText('chevauche');
   await expect(strip.locator('.timeline-block')).toHaveCount(1);
   await catalogue.locator('[data-compo-sound="thud"]').dragTo(strip, { targetPosition: { x: 165, y: 8 } });
   await expect(form.locator('[data-timeline-sound="2"]')).toHaveValue('thud');
@@ -142,4 +142,38 @@ test('Sons : le réglage ZzFX du compositeur enregistre une copie native et lais
   await dialog.getByRole('button', { name: 'Fermer le compositeur' }).click();
   await left.getByRole('button', { name: 'Bip témoin', exact: true }).click();
   await expect(dialog.locator('[data-zzfx-code]')).toHaveValue(original);
+});
+
+test('Sons : dézoomer jusqu’à 30 s, répéter dans le budget et retrouver le montage', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  const left = page.locator('[data-panel="left"] .sound-left');
+  await left.getByRole('tab', { name: 'Création' }).click({ timeout: 25_000 });
+  await left.locator('[data-new-composite]').click();
+  const form = page.locator('dialog[open] [data-timeline-composer]');
+  const zoom = form.getByRole('group', { name: 'Zoom de la timeline' });
+  const minus = zoom.getByRole('button', { name: 'Zoom arrière' });
+  const extent = zoom.getByLabel('Durée affichée');
+  await expect(extent).toHaveText('2,00 s');
+  for (const seconds of [5, 10, 20, 30]) {
+    await minus.click();
+    await expect(extent).toHaveText(`${seconds},00 s`);
+  }
+  await expect(minus).toBeDisabled();
+  const strip = form.locator('[data-timeline-lane="0"] .timeline-strip');
+  await form.locator('[data-compo-sound="thud"]').dragTo(strip);
+  await expect(form.getByRole('status', { name: 'Messages du compositeur' })).toContainText('4 premières secondes');
+  await expect(strip.locator('.timeline-block')).toHaveCount(1);
+
+  await form.locator('[data-timeline-fill]').click();
+  await expect(strip.locator('.timeline-block')).toHaveCount(16);
+  await expect(form.getByRole('status', { name: 'Messages du compositeur' })).toContainText('16 passages');
+  await zoom.getByRole('button', { name: 'Zoom avant' }).click();
+  await expect(extent).toHaveText('20,00 s');
+  await form.getByLabel('Nom du son').fill('Répétition cadrée');
+  await form.getByRole('button', { name: 'Enregistrer dans le niveau' }).click();
+  await left.getByRole('tab', { name: 'Bibliothèque' }).click();
+  await left.getByRole('button', { name: 'Répétition cadrée', exact: true }).click();
+  await expect(strip.locator('.timeline-block')).toHaveCount(16);
+  await expect(extent).not.toHaveText('20,00 s');
 });
