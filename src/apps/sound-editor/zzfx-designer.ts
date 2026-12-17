@@ -73,7 +73,14 @@ export interface ZzfxDesigner {
   seed(): number;
 }
 
-export function zzfxDesigner(initial: readonly (number | null)[] | undefined, initialSeed = 1): ZzfxDesigner {
+interface DesignerOptions {
+  readonly compact?: boolean;
+  readonly preview?: (params: (number | null)[], seed: number) => void;
+}
+
+const CHARACTER: readonly ZzfxParam[] = ['shape', 'frequency', 'noise', 'slide', 'modulation', 'filter', 'bitCrush'];
+
+export function zzfxDesigner(initial: readonly (number | null)[] | undefined, initialSeed = 1, options: DesignerOptions = {}): ZzfxDesigner {
   let values: ZzfxValues = fullParams(initial ?? presetOf(PRESET_FAMILIES[0]!, 1));
   const seed = initialSeed;
   let draws = initialSeed;
@@ -89,6 +96,7 @@ export function zzfxDesigner(initial: readonly (number | null)[] | undefined, in
 
   const samplesOf = (params: readonly number[]) => zzfxSamples(params, seed, ZZFX_RATE);
   const play = (params: readonly number[]) => {
+    if (options.preview) { options.preview(compactParams(params), seed); return; }
     const context = audioContext();
     if (!context) return;
     wake(context);
@@ -126,29 +134,49 @@ export function zzfxDesigner(initial: readonly (number | null)[] | undefined, in
   }
 
   // Parameters by group, each with its lock (A3: verrouillage individuel).
-  const groups = GROUPS.map(group => {
-    const rows = ZZFX_PARAMS.filter(name => PARAM_INFO[name].group === group).map(name => {
-      const info = PARAM_INFO[name];
-      const range = el('input', { type: 'range', min: String(info.min), max: String(info.max), step: String(info.step), ariaLabel: info.label });
-      const number = el('input', { type: 'number', min: String(info.min), max: String(info.max), step: 'any', ariaLabel: `${info.label} (valeur)` });
-      const lock = el('input', { type: 'checkbox', ariaLabel: `Verrouiller ${info.label}`, title: 'Verrouillé : les mutations ne le changent pas' });
-      range.dataset.zzfxParam = name;
-      lock.dataset.zzfxLock = name;
-      const index = ZZFX_PARAMS.indexOf(name);
-      const change = (value: number) => {
-        if (!Number.isFinite(value)) return;
-        const next = [...values];
-        next[index] = Math.min(info.max, Math.max(info.min, value));
-        setValues(next);
-      };
-      range.oninput = () => change(range.valueAsNumber);
-      number.onchange = () => change(number.valueAsNumber);
-      lock.onchange = () => { if (lock.checked) locked.add(name); else locked.delete(name); };
-      inputs.set(name, { range, number, lock });
-      return el('div', { className: 'zzfx-param' }, el('span', {}, info.unit ? `${info.label} (${info.unit})` : info.label), range, number, el('label', { className: 'zzfx-lock' }, lock, '🔒'));
-    });
-    return el('fieldset', { className: 'zzfx-group' }, el('legend', {}, group), ...rows);
+  const row = (name: ZzfxParam) => {
+    const info = PARAM_INFO[name];
+    const range = el('input', { type: 'range', min: String(info.min), max: String(info.max), step: String(info.step), ariaLabel: info.label });
+    const number = el('input', { type: 'number', min: String(info.min), max: String(info.max), step: 'any', ariaLabel: `${info.label} (valeur)` });
+    const lock = el('input', { type: 'checkbox', ariaLabel: `Verrouiller ${info.label}`, title: 'Verrouillé : les mutations ne le changent pas' });
+    range.dataset.zzfxParam = name;
+    lock.dataset.zzfxLock = name;
+    const index = ZZFX_PARAMS.indexOf(name);
+    const change = (value: number) => {
+      if (!Number.isFinite(value)) return;
+      const next = [...values];
+      next[index] = Math.min(info.max, Math.max(info.min, value));
+      setValues(next);
+    };
+    range.oninput = () => change(range.valueAsNumber);
+    number.onchange = () => change(number.valueAsNumber);
+    lock.onchange = () => { if (lock.checked) locked.add(name); else locked.delete(name); };
+    inputs.set(name, { range, number, lock });
+    const label = el('span', {}, info.unit ? `${info.label} (${info.unit})` : info.label);
+    if (options.compact) {
+      if (name === 'shape') {
+        const select = el('select', { ariaLabel: info.label }, ...SHAPE_LABELS.map((label, index) => el('option', { value: String(index) }, label)));
+        select.value = String(values[index]);
+        select.onchange = () => change(Number(select.value));
+        return el('div', { className: 'zzfx-param' }, label, select);
+      }
+      return el('div', { className: 'zzfx-param' }, label, range, number);
+    }
+    return el('div', { className: 'zzfx-param' }, label, range, number, el('label', { className: 'zzfx-lock' }, lock, '🔒'));
+  };
+  const makeGroups = () => GROUPS.flatMap(group => {
+    const rows = ZZFX_PARAMS.filter(name => PARAM_INFO[name].group === group && (!options.compact || !CHARACTER.includes(name))).map(row);
+    return rows.length ? [el('fieldset', { className: 'zzfx-group' }, el('legend', {}, group), ...rows)] : [];
   });
+  const listen = button('Écouter', () => play(values));
+  listen.dataset.zzfxListen = '';
+  if (options.compact) {
+    const element = el('div', { className: 'zzfx-designer zzfx-designer-compact' }, canvas, facts, listen,
+      ...CHARACTER.map(row), el('details', { className: 'sound-synth-advanced' }, el('summary', {}, 'Réglages experts'), ...makeGroups()));
+    element.dataset.zzfxDesigner = '';
+    render();
+    return { element, params: () => compactParams(values), seed: () => seed };
+  }
 
   const family = el('select', { ariaLabel: 'Famille de sons' }, ...PRESET_FAMILIES.map(item => el('option', { value: item.id }, item.label)));
   family.dataset.zzfxFamily = '';
@@ -202,14 +230,12 @@ export function zzfxDesigner(initial: readonly (number | null)[] | undefined, in
     if (parsed) { setValues(fullParams(parsed)); play(values); } else render();
   };
 
-  const listen = button('Écouter', () => play(values));
-  listen.dataset.zzfxListen = '';
   const element = el('div', { className: 'zzfx-designer' },
     el('div', { className: 'sound-recipe-actions' }, family, generate, listen, ...mutations),
     canvas, facts, variants,
     el('div', { className: 'sound-recipe-actions' }, favourites, addFavourite),
     field('Code ZzFX (coller un son de ZzFX ici)', code),
-    el('details', { className: 'sound-synth-advanced' }, el('summary', {}, 'Paramètres (mode expert)'), ...groups));
+    el('details', { className: 'sound-synth-advanced' }, el('summary', {}, 'Paramètres (mode expert)'), ...makeGroups()));
   element.dataset.zzfxDesigner = '';
   render();
   return { element, params: () => compactParams(values), seed: () => seed };

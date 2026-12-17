@@ -397,3 +397,11 @@
 .ground-legend[hidden] { display: none; }
 .ground-chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border-radius: 9px; background: #101418cc; color: #e8edf0; font-size: 11px; }
 .ground-chip::before { content: ''; width: 9px; height: 9px; border-radius: 2px; background: var(--family); }
+
+/* The composer reuses the designer in the same narrow inspector as the other Lab controls. */
+.compo-zzfx-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+.zzfx-designer-compact .zzfx-param { grid-template-columns: minmax(0, 1fr) 4rem; margin-bottom: 3px; }
+.zzfx-designer-compact .zzfx-param > span { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.zzfx-designer-compact .zzfx-param > :is(input, select) { box-sizing: border-box; width: 100%; min-width: 0; margin: 0; }
+.zzfx-designer-compact .zzfx-param > select { grid-column: 1 / -1; }
+.zzfx-designer-compact .zzfx-group { min-width: 0; }

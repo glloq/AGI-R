@@ -4,11 +4,12 @@ import { SoundPlayer } from '../../audio/sound-player';
 import { zzfxLength, ZZFX_RATE } from '../../audio/zzfx';
 import { AUDIO_PROFILES } from '../../content/audio-profiles';
 import { isEngineCue, MAX_PART_REPEAT, MAX_SOUND_HITS, MAX_SOUND_PARTS, soundDependencies, type SoundPart } from '../../content/sound-bank';
-import type { Room } from '../../content/room';
+import { MAX_SOUND_VARIANTS, type Room } from '../../content/room';
 import { button, el, field } from '../dom';
 import { icon } from '../icons';
 import { threeColumns } from '../panel-columns';
 import { COMPOSER_DRAG, composerCatalogue, composerGroups, type CueSection } from './composer-catalogue';
+import { zzfxDesigner } from './zzfx-designer';
 
 /**
  * The compositor of the atelier Sons (greg, 2026-12-13): a timeline where tracks of sounds, from
@@ -27,6 +28,8 @@ export interface TimelineHost {
   readonly sections: readonly CueSection[];
 }
 
+type Library = NonNullable<NonNullable<Room['settings']>['soundLibrary']>;
+type Variant = NonNullable<Library[VariantId]>;
 type Track = { ref: VariantId | Cue; delay: number; gain: number; pitch: number; repeat: number; every: number };
 const defaultTrack = (ref: Track['ref'] = 'click', delay = 0): Track => ({ ref, delay, gain: 1, pitch: 1, repeat: 1, every: 0.25 });
 
@@ -90,6 +93,12 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   let player: SoundPlayer | undefined;
   let frame = 0;
   let selected = 0;
+  let edited: (() => boolean) | undefined;
+  const drafts: Library = {};
+  const libraryOf = (room: Room | undefined): Library => ({ ...room?.settings?.soundLibrary, ...drafts });
+  const withDrafts = (room: Room | undefined): Room | undefined => room
+    ? { ...room, settings: { ...room.settings, soundLibrary: libraryOf(room) } }
+    : undefined;
   const groups = composerGroups(start, host.labels, host.sections, key);
   const refs = new Map(groups.flatMap(group => group.entries.map(entry => [entry.ref, entry.label] as const)));
   const settings = el('div', { className: 'compo-selection' });
@@ -101,16 +110,18 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   };
   const add = button('+ Piste', () => addTrack());
   add.dataset.timelineAdd = '';
-  const choices = () => groups.map(group => el('optgroup', { label: group.label }, ...group.entries.map(entry =>
-    el('option', { value: entry.ref }, entry.label))));
+  const choices = () => [
+    ...groups.map(group => el('optgroup', { label: group.label }, ...group.entries.map(entry => el('option', { value: entry.ref }, entry.label)))),
+    ...Object.entries(drafts).flatMap(([ref, draft]) => draft ? [el('option', { value: ref }, draft.label)] : []),
+  ];
   const catalogue = composerCatalogue(groups, { add: ref => addTrack(ref), preview: ref => { void audition(ref); } });
 
   /** Seconds shown by the timeline: what the tracks last, rounded up, 2 s at least. */
-  const span = () => Math.max(2, Math.ceil(partsSeconds(host.room(), tracks.map(compactPart)) * 2 + 0.5) / 2);
+  const span = () => Math.max(2, Math.ceil(partsSeconds(withDrafts(host.room()), tracks.map(compactPart)) * 2 + 0.5) / 2);
 
   function render() {
     const seconds = span();
-    const room = host.room();
+    const room = withDrafts(host.room());
     const hits = tracks.reduce((sum, track) => sum + track.repeat, 0);
     total.textContent = `Durée ${fixed(partsSeconds(room, tracks.map(compactPart)))} · ${tracks.length} piste${tracks.length > 1 ? 's' : ''} · ${hits} son${hits > 1 ? 's' : ''} joué${hits > 1 ? 's' : ''}`;
     warning.textContent = hits > MAX_SOUND_HITS ? `Au plus ${MAX_SOUND_HITS} sons joués en tout : retirez des répétitions.` : '';
@@ -128,6 +139,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   }
 
   function renderSelection() {
+    edited = undefined;
     const track = tracks[selected];
     lanes.querySelectorAll<HTMLElement>('[data-timeline-lane]').forEach((row, index) => row.toggleAttribute('data-selected', index === selected));
     if (!track) { settings.replaceChildren(el('p', { className: 'hint' }, 'Sélectionnez un bloc.')); return; }
@@ -139,8 +151,35 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
       render();
       settings.querySelector('input')?.focus();
     };
-    settings.replaceChildren(el('p', { className: 'compo-selected-name' }, refs.get(track.ref) ?? track.ref),
-      el('p', { className: 'hint' }, `Piste ${selected + 1} · départ ${fixed(track.delay)}`), field('Vitesse et hauteur (×)', pitch));
+    const variant = !isEngineCue(track.ref) ? libraryOf(host.room())[track.ref] : undefined;
+    settings.replaceChildren(el('p', { className: 'compo-selected-name' }, variant?.label ?? refs.get(track.ref) ?? track.ref),
+      el('p', { className: 'hint' }, `Piste ${selected + 1} · départ ${fixed(track.delay)}`), field('Hauteur (×)', pitch));
+    if (variant?.zzfx) settings.append(button('Régler le son ZzFX', () => editZzfx(track, variant)));
+  }
+
+  function editZzfx(track: Track, source: Variant) {
+    const make = (zzfx: (number | null)[], seed: number): Variant => ({ ...source, zzfx, seed });
+    const designer = zzfxDesigner(source.zzfx, source.seed ?? 1, {
+      compact: true, preview: (params, seed) => { void audition(undefined, make(params, seed)); },
+    });
+    const initial = JSON.stringify(designer.params());
+    edited = () => JSON.stringify(designer.params()) !== initial;
+    const apply = button('Appliquer à ce bloc', () => {
+      if (!isEngineCue(track.ref) && drafts[track.ref] && tracks.filter(other => other.ref === track.ref).length === 1) {
+        drafts[track.ref] = make(designer.params(), designer.seed());
+      } else {
+        const id: VariantId = `son-${crypto.randomUUID()}`;
+        drafts[id] = { ...make(designer.params(), designer.seed()), label: `${source.label.slice(0, 51)} · réglé` };
+        track.ref = id;
+      }
+      stop();
+      render();
+      settings.querySelector('button')?.focus();
+    });
+    settings.replaceChildren(
+      el('p', { className: 'hint' }, 'Appliquer à ce bloc crée une copie. Le son original ne change pas.'),
+      el('div', { className: 'compo-zzfx-actions' }, apply, button('Retour', () => { stop(); renderSelection(); })),
+      designer.element);
   }
 
   function lane(track: Track, index: number, seconds: number, room: Room | undefined) {
@@ -257,21 +296,22 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   }
 
   /** Both isolated sounds and compositions use the very same player as the game. */
-  async function audition(ref?: Track['ref']) {
+  async function audition(ref?: Track['ref'], trial?: Variant) {
     const room = host.room();
     if (!room) return;
     stop();
-    const library = room.settings?.soundLibrary;
+    const library = libraryOf(room);
     const id: VariantId = `son-${crypto.randomUUID()}`;
     const parts = tracks.map(compactPart);
-    if (!ref && parts.reduce((sum, part) => sum + (part.repeat ?? 1), 0) > MAX_SOUND_HITS) return;
+    const montage = ref === undefined && trial === undefined;
+    if (montage && parts.reduce((sum, part) => sum + (part.repeat ?? 1), 0) > MAX_SOUND_HITS) return;
     const deps = soundDependencies(library, ref ? [ref] : parts.map(part => part.ref));
     const needed: NonNullable<NonNullable<Room['settings']>['soundLibrary']> = {};
     for (const dep of deps) { const variant = library?.[dep]; if (variant) needed[dep] = variant; }
-    const bank = ref ? needed : { ...needed, [id]: { label: '-', base: replaces.value as Cue, recipe: own?.recipe ?? { pitch: 1, gain: 1 }, parts } };
+    const bank = trial ? { [id]: trial } : ref ? needed : { ...needed, [id]: { label: '-', base: replaces.value as Cue, recipe: own?.recipe ?? { pitch: 1, gain: 1 }, parts } };
     const made = new SoundPlayer(() => true, room.settings?.audio, bank, Math.random, { profile: AUDIO_PROFILES.standard, files: room.settings?.soundFiles });
     player = made;
-    if (!ref) {
+    if (montage) {
       play.ariaLabel = 'Arrêter la lecture';
       play.title = play.ariaLabel;
       play.innerHTML = icon('stop');
@@ -291,16 +331,16 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     }
     const seconds = span();
     const began = performance.now();
-    head.hidden = ref !== undefined;
+    head.hidden = !montage;
     const step = () => {
       if (player !== made || !dialog.open) return;
       const at = (performance.now() - began) / 1000;
       if (made.effectsPlaying === 0) { stop(); return; }
-      if (!ref) head.style.left = `${Math.min(100, at * (own?.recipe.speed ?? 1) / seconds * 100)}%`;
+      if (montage) head.style.left = `${Math.min(100, at * (own?.recipe.speed ?? 1) / seconds * 100)}%`;
       frame = requestAnimationFrame(step);
     };
     step();
-    if (!ref) dialog.dataset.timelinePlayed = String(Number(dialog.dataset.timelinePlayed ?? 0) + 1);
+    if (montage) dialog.dataset.timelinePlayed = String(Number(dialog.dataset.timelinePlayed ?? 0) + 1);
   }
   const play = button('', () => { if (play.ariaLabel === 'Arrêter la lecture') stop(); else void audition(); });
   play.dataset.timelineListen = '';
@@ -332,10 +372,18 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     event.preventDefault();
     const room = host.room();
     const label = name.value.trim();
+    if (edited?.()) { warning.textContent = 'Appliquez le réglage ZzFX au bloc ou revenez en arrière avant d’enregistrer.'; return; }
     if (!room || !label || tracks.reduce((sum, track) => sum + track.repeat, 0) > MAX_SOUND_HITS) return;
     const id: VariantId = key ?? `son-${crypto.randomUUID()}`;
     const before = room.settings?.soundLibrary?.[id];
-    const soundLibrary = { ...room.settings?.soundLibrary, [id]: { ...before, label, base: replaces.value as Cue, recipe: before?.recipe ?? { pitch: 1, gain: 1 }, parts: tracks.map(compactPart) } };
+    const soundLibrary: Library = { ...room.settings?.soundLibrary, [id]: { ...before, label, base: replaces.value as Cue, recipe: before?.recipe ?? { pitch: 1, gain: 1 }, parts: tracks.map(compactPart) } };
+    for (const { ref } of tracks) {
+      if (!isEngineCue(ref) && drafts[ref]) soundLibrary[ref] = drafts[ref];
+    }
+    if (Object.keys(soundLibrary).length > MAX_SOUND_VARIANTS) {
+      warning.textContent = `Au plus ${MAX_SOUND_VARIANTS} sons dans le niveau. Ce montage avec ses copies ne tient pas dans la bibliothèque.`;
+      return;
+    }
     if (host.commit({ ...room, settings: { ...room.settings, soundLibrary } })) dialog.close();
   };
   dialog.onclose = stop;

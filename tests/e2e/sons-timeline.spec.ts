@@ -74,3 +74,42 @@ test('Sons : catalogue et inspecteur du modal reprennent les volets du Lab', asy
   await form.getByRole('button', { name: 'Fermer le compositeur' }).click();
   await expect(form).toBeHidden();
 });
+
+test('Sons : le réglage ZzFX du compositeur enregistre une copie native et laisse le témoin intact', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  const left = page.locator('[data-panel="left"] .sound-left');
+  const dialog = page.locator('dialog[open].sound-recipe');
+  const save = dialog.getByRole('button', { name: 'Enregistrer dans le niveau' });
+  await left.getByRole('tab', { name: 'Création' }).click({ timeout: 25_000 });
+  await left.locator('[data-new-zzfx]').click();
+  await dialog.getByLabel('Nom du son').fill('Bip témoin');
+  const original = await dialog.locator('[data-zzfx-code]').inputValue();
+  await save.click();
+
+  await left.locator('[data-new-composite]').click();
+  await dialog.getByRole('button', { name: 'Bip témoin', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Régler le son ZzFX' }).click();
+  const designer = dialog.locator('[data-zzfx-designer]');
+  await expect(designer.locator('[data-zzfx-param="slide"]')).toBeVisible();
+  await expect(designer.locator('[data-zzfx-param="attack"]')).toBeHidden();
+  const frequency = designer.getByLabel('Fréquence (valeur)', { exact: true });
+  await frequency.fill('1234');
+  await frequency.dispatchEvent('change');
+  await dialog.getByRole('button', { name: 'Appliquer à ce bloc' }).click();
+  await expect(dialog.locator('[data-timeline-sound="1"] option:checked')).toHaveText('Bip témoin · réglé');
+  await dialog.locator('[data-timeline-listen]').click();
+  await expect(dialog).toHaveAttribute('data-timeline-played', '1');
+  await dialog.getByLabel('Nom du son').fill('Montage du bip');
+  await save.click();
+  await expect(dialog).toBeHidden();
+
+  await left.getByRole('tab', { name: 'Bibliothèque' }).click();
+  await left.getByRole('button', { name: 'Montage du bip', exact: true }).click();
+  await dialog.locator('[data-timeline-block="1:0"]').focus();
+  await dialog.getByRole('button', { name: 'Régler le son ZzFX' }).click();
+  await expect(frequency).toHaveValue('1234');
+  await dialog.getByRole('button', { name: 'Fermer le compositeur' }).click();
+  await left.getByRole('button', { name: 'Bip témoin', exact: true }).click();
+  await expect(dialog.locator('[data-zzfx-code]')).toHaveValue(original);
+});
