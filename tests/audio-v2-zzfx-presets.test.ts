@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { adjustEnvelope } from '../src/apps/sound-editor/zzfx-envelope';
 import { ZZFX_DEFAULTS, ZZFX_PARAMS, zzfxSamples } from '../src/audio/zzfx';
 import {
   compactParams, fullParams, mutate, PARAM_INFO, parseZzfxCode, presetOf, PRESET_FAMILIES, readFavourites, saveFavourite, zzfxCode,
@@ -58,4 +59,20 @@ it('A3 : favoris de l’auteur gardés dans ce navigateur, sans doublon de nom',
   saveFavourite({ label: 'A', params: [3] }, storage);
   expect(readFavourites(storage)).toEqual([{ label: 'A', params: [3] }, { label: 'B', params: [2] }]);
   expect(readFavourites({ getItem: () => 'pas du json' })).toEqual([]);
+});
+
+it('Enveloppe : les poignées bornent le segment choisi sans étirer les autres', () => {
+  const values = fullParams(undefined);
+  const at = (data: readonly number[], key: typeof ZZFX_PARAMS[number]) => data[ZZFX_PARAMS.indexOf(key)];
+  const attack = adjustEnvelope(values, 'attack', 10, -1);
+  expect(at(attack, 'attack')).toBe(PARAM_INFO.attack.max);
+  expect(at(attack, 'release')).toBe(at(values, 'release'));
+  expect(at(attack, 'sustainVolume')).toBe(at(values, 'sustainVolume'));
+  const decline = adjustEnvelope(attack, 'decay', 0.071, -0.26);
+  expect(at(decline, 'decay')).toBe(0.07);
+  expect(at(decline, 'sustainVolume')).toBe(0.74);
+  const hold = adjustEnvelope(decline, 'sustain', -10);
+  expect(at(hold, 'sustain')).toBe(0);
+  expect(at(hold, 'decay')).toBe(0.07);
+  expect(values).toEqual(ZZFX_DEFAULTS);
 });

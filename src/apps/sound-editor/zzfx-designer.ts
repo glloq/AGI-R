@@ -1,6 +1,7 @@
 import { ZZFX_PARAMS, ZZFX_RATE, zzfxSamples, type ZzfxParam } from '../../audio/zzfx';
 import { audioContext, wake } from '../../audio/context';
 import { button, el, field } from '../dom';
+import { envelopeEditor } from './zzfx-envelope';
 import {
   compactParams, fullParams, mutate, MUTATIONS, PARAM_INFO, parseZzfxCode, presetOf, PRESET_FAMILIES, readFavourites,
   saveFavourite, SHAPE_LABELS, zzfxCode, type MutationStrength, type ZzfxValues,
@@ -87,6 +88,8 @@ export function zzfxDesigner(initial: readonly (number | null)[] | undefined, in
   const locked = new Set<ZzfxParam>();
   const canvas = el('canvas', { width: 540, height: 120, role: 'img', ariaLabel: 'Forme d’onde et enveloppe du son ZzFX' });
   canvas.dataset.zzfxWave = '';
+  const envelope = options.compact ? envelopeEditor(setValues) : undefined;
+  if (envelope) canvas.ariaLabel = 'Forme d’onde du son ZzFX';
   const facts = el('p', { className: 'sound-result-count', role: 'status' });
   const code = el('input', { type: 'text', ariaLabel: 'Code ZzFX', spellcheck: false });
   code.dataset.zzfxCode = '';
@@ -115,7 +118,8 @@ export function zzfxDesigner(initial: readonly (number | null)[] | undefined, in
 
   function render() {
     const samples = samplesOf(values);
-    drawWave(canvas, samples, values);
+    drawWave(canvas, samples, envelope ? undefined : values);
+    envelope?.render(values);
     const compact = compactParams(values);
     const json = JSON.stringify({ zzfx: compact, seed }).length;
     facts.textContent = `${(samples.length / ZZFX_RATE).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} s · ${kib(samples.length * 4)} en mémoire (${ZZFX_RATE / 1000} kHz, fabriqué une fois) · ${json} octets dans le niveau`;
@@ -170,8 +174,8 @@ export function zzfxDesigner(initial: readonly (number | null)[] | undefined, in
   });
   const listen = button('Écouter', () => play(values));
   listen.dataset.zzfxListen = '';
-  if (options.compact) {
-    const element = el('div', { className: 'zzfx-designer zzfx-designer-compact' }, canvas, facts, listen,
+  if (envelope) {
+    const element = el('div', { className: 'zzfx-designer zzfx-designer-compact' }, canvas, envelope.element, facts, listen,
       ...CHARACTER.map(row), el('details', { className: 'sound-synth-advanced' }, el('summary', {}, 'Réglages experts'), ...makeGroups()));
     element.dataset.zzfxDesigner = '';
     render();

@@ -405,3 +405,11 @@
 .zzfx-designer-compact .zzfx-param > :is(input, select) { box-sizing: border-box; width: 100%; min-width: 0; margin: 0; }
 .zzfx-designer-compact .zzfx-param > select { grid-column: 1 / -1; }
 .zzfx-designer-compact .zzfx-group { min-width: 0; }
+
+.zzfx-envelope-plot { position: relative; height: 7rem; background: #0f1a22; border: 1px solid var(--line); border-radius: 4px; }
+.zzfx-envelope-plot > svg { position: absolute; width: 100%; height: 100%; inset: 0; fill: none; pointer-events: none; }
+.zzfx-envelope-plot :is(polyline, path) { stroke: #efbe78; stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.zzfx-envelope-plot path { stroke-dasharray: 2 2; }
+.sound-recipe .zzfx-envelope-plot button { position: absolute; transform: translate(-50%, -50%); width: 20px; height: 20px; min-height: 0; padding: 0; border-radius: 50%; font-size: .73rem; font-weight: 700; color: #17252e; background: #efbe78; cursor: ew-resize; touch-action: none; }
+.sound-recipe .zzfx-envelope-plot button[data-envelope-handle='decay'] { cursor: move; }
+.zzfx-envelope-values, .zzfx-envelope .hint { margin: 4px 0 0; font-size: .73rem; }
