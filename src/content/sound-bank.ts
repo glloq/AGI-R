@@ -28,7 +28,7 @@ export const MAX_SOUND_DEPTH = 3;
  * atelier's compositor, greg 2026-12-13).
  */
 /** Optional non-destructive edit, in fractions: trim > 0 cuts the start, < 0 cuts the end. Fades
- * are fractions of the remaining sound. Only buffered sounds (ZzFX or imports) use these. */
+ * are fractions of the remaining sound. Not applied to nested compositions. */
 export interface SoundEdges { readonly trim?: number; readonly fadeIn?: number; readonly fadeOut?: number }
 export interface SoundPart extends SoundEdges { readonly ref: VariantId | Cue; readonly delay?: number; readonly gain?: number; readonly pitch?: number; readonly repeat?: number; readonly every?: number; /** Authoring row, omitted from player exports. */ readonly lane?: number }
 
@@ -81,9 +81,8 @@ export function soundBankIssues(library: Readonly<Partial<Record<VariantId, Bank
   for (const [id, variant] of Object.entries(library ?? {}) as [VariantId, BankVariant | undefined][]) {
     for (const part of variant?.parts ?? []) {
       if (!isEngineCue(part.ref) && !library?.[part.ref]) issues.push({ id, message: `${id} : composant introuvable ${part.ref}.` });
-      if (part.trim || part.fadeIn || part.fadeOut) {
-        const source = library?.[part.ref as VariantId];
-        if (!source || source.parts || (!source.zzfx && !source.sample)) issues.push({ id, message: `${id} : coupe et fondus nécessitent un son ZzFX ou importé (${part.ref}).` });
+      if (!isEngineCue(part.ref) && (part.trim || part.fadeIn || part.fadeOut) && library?.[part.ref]?.parts) {
+        issues.push({ id, message: `${id} : coupe et fondus non pris en charge sur une composition imbriquée (${part.ref}).` });
       }
     }
     const hits = (variant?.parts ?? []).reduce((sum, part) => sum + (part.repeat ?? 1), 0);

@@ -429,7 +429,7 @@
 .timeline-actions [aria-label="Revenir au début"] svg { width: 14px; height: 14px; vertical-align: middle; }
 
 .timeline-lanes[data-tool]:not([data-tool=""]) .timeline-block { cursor: not-allowed; }
-.timeline-lanes[data-tool]:not([data-tool=""]) .timeline-block[data-buffered-edit] { cursor: crosshair; }
+.timeline-lanes[data-tool]:not([data-tool=""]) .timeline-block[data-edge-edit] { cursor: crosshair; }
 .timeline-actions button[data-timeline-tool][aria-pressed="true"] { outline: 1px solid var(--accent, #d7a464); }
 .compo-edge { position: absolute; inset-block: 0; pointer-events: none; }
 .compo-edge-start { left: 0; }
@@ -525,3 +525,11 @@
 .sound-recipe .timeline-settings > label { grid-column: 1 / -1; margin: 0; justify-content: space-between; }
 .timeline-settings select { min-height: 25px; padding-block: 2px; }
 .timeline-settings input[type="number"] { height: 23px; box-sizing: border-box; }
+
+.compo-edge-trim, .compo-edge-fade { min-width: 2px; }
+
+.compo-zzfx-panel, .compo-inspector-note { margin-top: 12px; padding-top: 8px; border-top: 1px solid #405662; }
+.compo-zzfx-panel h4, .compo-inspector-note h4 { margin: 0 0 8px; font-size: .79rem; color: #efc384; }
+.compo-inspector .zzfx-designer-compact { gap: 7px; }
+.compo-zzfx-panel .compo-zzfx-actions { position: sticky; bottom: 0; z-index: 3; background: #16242d; margin: 6px 0 0; padding: 5px 0; }
+.compo-zzfx-panel [data-compo-apply] { color: #15212a; background: #deb176; border-color: #deb176; }

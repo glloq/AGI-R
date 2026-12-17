@@ -97,6 +97,43 @@ function envelope(param: AudioParam, start: number, seconds: number, peak: numbe
   }
 }
 
+/** Continue the original envelope from the crop, without scheduling negative audio times. */
+function layerEnvelope(param: AudioParam, start: number, seconds: number, peak: number, attack: number, decay: Decay, skip: number) {
+  if (!skip) { envelope(param, start, seconds, peak, attack, decay); return; }
+  const top = Math.min(attack, seconds * 0.9);
+  if (skip < top) {
+    param.setValueAtTime(peak * skip / top, start);
+    param.linearRampToValueAtTime(peak, start + top - skip);
+  } else if (decay === 'exp') {
+    param.setValueAtTime(peak * (0.0001 / peak) ** ((skip - top) / (seconds - top)), start);
+  }
+  const end = start + seconds - skip;
+  if (decay === 'exp') param.exponentialRampToValueAtTime(0.0001, end);
+  else {
+    const fall = decay === 'hold' ? Math.max(top, seconds - Math.min(0.06, seconds / 3)) : top;
+    if (skip <= fall && fall > top) param.setValueAtTime(peak, start + fall - skip);
+    else if (skip >= top) param.setValueAtTime(peak * (seconds - skip) / (seconds - fall), start);
+    param.linearRampToValueAtTime(0, end);
+  }
+}
+
+function edgeVolume(param: AudioParam, gain: number, start: number, duration: number, edges?: SoundEdges, soften = false) {
+  const fadeIn = edges?.fadeIn ?? 0;
+  const fadeOut = edges?.fadeOut ?? 0;
+  const softness = soften ? Math.min(0.002, duration / 4) : 0;
+  const attack = Math.max(softness, fadeIn * duration);
+  const release = Math.max(softness, fadeOut * duration);
+  if (!attack && !release) { param.value = gain; return; }
+  param.setValueAtTime(attack ? 0 : gain, start);
+  if (attack) param.linearRampToValueAtTime(gain, start + attack);
+  if (release) {
+    param.setValueAtTime(gain, start + duration - release);
+    param.linearRampToValueAtTime(0, start + duration);
+  }
+}
+
+type LayerWindow = { skip: number; duration: number; release: () => void };
+
 interface Voice {
   stop(): void;
 }
@@ -509,7 +546,7 @@ export class SoundPlayer {
         for (let hit = 0; hit < (part.repeat ?? 1); hit++) {
           const at = start + ((part.delay ?? 0) + hit * (part.every ?? 0.25)) / pace;
           if (inner) this.component(context, inner, at, level * (part.gain ?? 1), tone * (part.pitch ?? 1), pace, out, instance, depth + 1, inner.recipe, part);
-          else if (cue) this.layers(context, settings?.layers ?? CUE_ASSETS[cue], at, level * (part.gain ?? 1) * (settings?.gain ?? 1), tone * (part.pitch ?? 1) * (settings?.pitch ?? 1), pace * (settings?.speed ?? 1), out, instance);
+          else if (cue) this.layers(context, settings?.layers ?? CUE_ASSETS[cue], at, level * (part.gain ?? 1) * (settings?.gain ?? 1), tone * (part.pitch ?? 1) * (settings?.pitch ?? 1), pace * (settings?.speed ?? 1), out, instance, part);
         }
       }
       return;
@@ -528,26 +565,47 @@ export class SoundPlayer {
       else void this.decode(variant.sample, 'room');
       return;
     }
-    this.layers(context, own.layers ?? CUE_ASSETS[variant.base], start, level, tone, pace, out, instance);
+    this.layers(context, own.layers ?? CUE_ASSETS[variant.base], start, level, tone, pace, out, instance, edges);
   }
 
-  private layers(context: AudioContext, layers: SynthAsset, start: number, gain: number, pitch: number, speed: number, out: AudioNode, instance: Instance) {
+  private layers(context: AudioContext, layers: SynthAsset, start: number, gain: number, pitch: number, speed: number, out: AudioNode, instance: Instance, edges?: SoundEdges) {
+    if (gain <= 0) return;
+    const trim = edges?.trim ?? 0;
+    const editing = !!(trim || edges?.fadeIn || edges?.fadeOut);
+    const full = editing ? layers.reduce((max, layer) => Math.max(max, (layer.delay ?? 0) + layer.seconds), 0) / speed : 0;
+    const left = full * Math.max(0, trim);
+    const right = full * (1 + Math.min(0, trim));
+    const bus = editing && right > left ? context.createGain() : undefined;
+    let active = 0;
+    const release = () => { if (--active === 0) bus?.disconnect(); };
+    if (bus) {
+      edgeVolume(bus.gain, 1, start, right - left, edges, !!trim);
+      bus.connect(out);
+    }
     for (const layer of layers) {
       if (layer.gain === 0) continue;
-      const at = start + (layer.delay ?? 0) / speed;
+      const delay = (layer.delay ?? 0) / speed;
+      const skip = bus ? Math.max(0, left - delay) : 0;
+      const from = bus ? Math.max(delay, left) : delay;
+      const until = bus ? Math.min(right, delay + layer.seconds / speed) : 0;
+      if (bus && until <= from) continue;
+      const window = bus ? { skip, duration: until - from, release } : undefined;
+      if (window) active++;
+      const at = start + from - left;
       if ('wave' in layer) {
         const adjusted = pitch === 1 && speed === 1 ? layer : {
           ...layer, from: layer.from * pitch, to: layer.to * pitch,
           seconds: layer.seconds / speed, attack: (layer.attack ?? 0.008) / speed,
         };
-        this.tone(context, at, adjusted, gain, this.effects, out, undefined, undefined, instance);
+        this.tone(context, at, adjusted, gain, this.effects, bus ?? out, undefined, undefined, instance, window);
       } else {
         const adjusted = pitch === 1 && speed === 1 ? layer : {
           ...layer, cutoff: layer.cutoff * pitch, seconds: layer.seconds / speed, attack: layer.attack && layer.attack / speed,
         };
-        this.noise(context, at, adjusted, gain, out, instance);
+        this.noise(context, at, adjusted, gain, bus ?? out, instance, window);
       }
     }
+    if (!active) bus?.disconnect();
   }
 
   /** The samples of a ZzFX component, made once and kept in the cache (A3; none in a silent browser). */
@@ -576,17 +634,7 @@ export class SoundPlayer {
     const level = context.createGain();
     const trim = edges?.trim ?? 0;
     const length = buffer.duration * (1 - Math.abs(trim));
-    const fadeIn = edges?.fadeIn ?? 0;
-    const fadeOut = edges?.fadeOut ?? 0;
-    const duration = length / rate;
-    if (fadeIn || fadeOut) {
-      level.gain.setValueAtTime(fadeIn ? 0 : gain, start);
-      if (fadeIn) level.gain.linearRampToValueAtTime(gain, start + duration * fadeIn);
-      if (fadeOut) {
-        level.gain.setValueAtTime(gain, start + duration * (1 - fadeOut));
-        level.gain.linearRampToValueAtTime(0, start + duration);
-      }
-    } else level.gain.value = gain;
+    edgeVolume(level.gain, gain, start, length / rate, edges, !!trim);
     source.connect(level).connect(out);
     if (trim) source.start(start, buffer.duration * Math.max(0, trim), length);
     else source.start(start);
@@ -694,13 +742,14 @@ export class SoundPlayer {
     return depth;
   }
 
-  private tone(context: AudioContext, start: number, tone: ToneLayer, volume: number, voices: Set<Voice>, out: AudioNode, echo?: AudioNode, sway?: AudioNode, instance?: Instance) {
+  private tone(context: AudioContext, start: number, tone: ToneLayer, volume: number, voices: Set<Voice>, out: AudioNode, echo?: AudioNode, sway?: AudioNode, instance?: Instance, window?: LayerWindow) {
     const oscillator = context.createOscillator();
     const gain = context.createGain();
     oscillator.type = tone.wave;
-    oscillator.frequency.setValueAtTime(tone.from, start);
-    oscillator.frequency.linearRampToValueAtTime(tone.to, start + tone.seconds);
-    envelope(gain.gain, start, tone.seconds, tone.gain * volume, tone.attack ?? 0.008, tone.decay ?? 'exp');
+    const skip = window?.skip ?? 0;
+    oscillator.frequency.setValueAtTime(skip ? tone.from + (tone.to - tone.from) * (skip / tone.seconds) : tone.from, start);
+    oscillator.frequency.linearRampToValueAtTime(tone.to, start + tone.seconds - skip);
+    layerEnvelope(gain.gain, start, tone.seconds, tone.gain * volume, tone.attack ?? 0.008, tone.decay ?? 'exp', skip);
     oscillator.connect(gain).connect(out);
     if (echo) gain.connect(echo);
     if (sway) {
@@ -710,8 +759,8 @@ export class SoundPlayer {
       oscillator.addEventListener('ended', release, { once: true });
     }
     oscillator.start(start);
-    oscillator.stop(start + tone.seconds + 0.02);
-    this.track(voices, oscillator, [gain], instance);
+    oscillator.stop(start + (window?.duration ?? tone.seconds + 0.02));
+    this.track(voices, oscillator, [gain], instance, window?.release);
   }
 
   private noiseBuffer(context: AudioContext) {
@@ -728,7 +777,7 @@ export class SoundPlayer {
     return buffer;
   }
 
-  private noise(context: AudioContext, start: number, layer: NoiseLayer, volume: number, out: AudioNode, instance?: Instance) {
+  private noise(context: AudioContext, start: number, layer: NoiseLayer, volume: number, out: AudioNode, instance?: Instance, window?: LayerWindow) {
     const source = context.createBufferSource();
     source.buffer = this.noiseBuffer(context);
     source.loop = layer.seconds > source.buffer.duration;
@@ -737,11 +786,13 @@ export class SoundPlayer {
     filter.frequency.value = layer.cutoff;
     if (layer.q !== undefined) filter.Q.value = layer.q;
     const gain = context.createGain();
-    envelope(gain.gain, start, layer.seconds, layer.gain * volume, layer.attack ?? 0, layer.decay ?? 'linear');
+    const skip = window?.skip ?? 0;
+    layerEnvelope(gain.gain, start, layer.seconds, layer.gain * volume, layer.attack ?? 0, layer.decay ?? 'linear', skip);
     source.connect(filter).connect(gain).connect(out);
-    source.start(start);
-    source.stop(start + layer.seconds);
-    this.track(this.effects, source, [filter, gain], instance);
+    if (skip) source.start(start, skip % source.buffer.duration);
+    else source.start(start);
+    source.stop(start + (window?.duration ?? layer.seconds));
+    this.track(this.effects, source, [filter, gain], instance, window?.release);
   }
 
   /**

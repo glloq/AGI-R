@@ -139,5 +139,19 @@ it('Coupe sur une copie de lecture : même buffer, offset et longueur réduite, 
   expect(cut?.playFor).toBeCloseTo(seconds * 0.75, 6);
   expect(uncut?.offset).toBeUndefined();
   expect(soundBankIssues(bank)).toEqual([]);
-  expect(soundBankIssues({ 'son-montage': { parts: [{ ref: 'click', fadeIn: 0.2 }] } })[0]?.message).toContain('nécessitent un son ZzFX');
+  expect(soundBankIssues({ 'son-montage': { parts: [{ ref: 'click', fadeIn: 0.2 }] } })).toEqual([]);
+});
+
+it('Coupe sur une recette intégrée : reprend à la bonne fréquence et arrête les couches', () => {
+  const cue = { ...recipe, layers: [{ wave: 'sine' as const, gain: 0.2, from: 200, to: 600, seconds: 1 }] };
+  const bank = {
+    'son-montage': { base: 'click' as const, recipe, parts: [{ ref: 'click' as const, trim: 0.25, fadeOut: 0.25 }] },
+  };
+  const sounds = new SoundPlayer(() => true, { click: cue }, bank);
+  expect(sounds.play('son-montage')).toBe(true);
+  const oscillator = audio.sources[0]!;
+  expect(oscillator.frequency.value).toBe(300);
+  expect(oscillator.stopAt! - oscillator.startedAt!).toBeCloseTo(0.75, 6);
+  sounds.dispose();
+  expect(audio.counts.alive).toBe(1); // Only the destination survives.
 });

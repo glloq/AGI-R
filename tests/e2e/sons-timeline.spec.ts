@@ -98,7 +98,6 @@ test('Sons : le réglage ZzFX du compositeur enregistre une copie native et lais
 
   await left.locator('[data-new-composite]').click();
   await dialog.getByRole('button', { name: 'Bip témoin', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Régler le son ZzFX' }).click();
   const designer = dialog.locator('[data-zzfx-designer]');
   await expect(designer.locator('[data-zzfx-param="slide"]')).toBeVisible();
   await expect(designer.locator('[data-zzfx-param="attack"]')).toBeHidden();
@@ -124,6 +123,10 @@ test('Sons : le réglage ZzFX du compositeur enregistre une copie native et lais
   const frequency = designer.getByLabel('Fréquence (valeur)', { exact: true });
   await frequency.fill('1234');
   await frequency.dispatchEvent('change');
+  await dialog.locator('[data-timeline-block="0:0"]').focus();
+  await expect(designer).toBeHidden();
+  await dialog.locator('[data-timeline-block="1:0"]').focus();
+  await expect(frequency).toHaveValue('1234');
   await dialog.getByRole('button', { name: 'Appliquer à ce bloc' }).click();
   await expect(dialog.locator('[data-timeline-sound="1"] option:checked')).toHaveText('Bip témoin · réglé');
   const block = dialog.locator('[data-timeline-block="1:0"]');
@@ -145,7 +148,6 @@ test('Sons : le réglage ZzFX du compositeur enregistre une copie native et lais
   await left.getByRole('tab', { name: 'Bibliothèque' }).click();
   await left.getByRole('button', { name: 'Montage du bip', exact: true }).click();
   await dialog.locator('[data-timeline-block="1:0"]').focus();
-  await dialog.getByRole('button', { name: 'Régler le son ZzFX' }).click();
   await expect(block.locator('.compo-edge-start.compo-edge-trim')).toBeVisible();
   await expect(block.locator('.compo-edge-end.compo-edge-fade')).toBeVisible();
   await expect(frequency).toHaveValue('1234');
@@ -246,4 +248,33 @@ test('Sons : titre et commandes restent lisibles sur un écran étroit', async (
   await expect.poll(() => header.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThan(2);
   await dialog.getByRole('button', { name: 'Fermer le compositeur' }).click();
   await expect(dialog).toBeHidden();
+});
+
+test('Sons : rogner et fondre un son intégré sans le convertir', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  const catalogue = page.locator('[data-panel="left"] .sound-left');
+  await catalogue.getByRole('tab', { name: 'Création' }).click({ timeout: 25_000 });
+  await catalogue.locator('[data-new-composite]').click();
+  const dialog = page.getByRole('dialog', { name: 'Atelier ZzFX' });
+  await dialog.locator('[data-timeline-sound="0"]').selectOption('thud');
+  const clip = dialog.locator('[data-timeline-block="0:0"]');
+  const before = (await clip.boundingBox())!.width;
+  await dialog.getByRole('button', { name: 'Rogner', exact: true }).click();
+  await clip.press('Shift+ArrowLeft');
+  await expect(clip.locator('.compo-edge-start.compo-edge-trim')).toBeVisible();
+  expect((await clip.boundingBox())!.width).toBeLessThan(before);
+  await dialog.getByRole('button', { name: 'Fondu', exact: true }).click();
+  const { x, y, width, height } = (await clip.boundingBox())!;
+  await page.mouse.click(x + width * 0.75, y + height / 2);
+  await expect(clip.locator('.compo-edge-end.compo-edge-fade')).toBeVisible();
+  await expect(dialog.getByRole('status', { name: 'Messages du compositeur' })).toContainText('Fondu à la fin');
+  await dialog.locator('[data-timeline-listen]').click();
+  await expect(dialog).toHaveAttribute('data-timeline-played', '1');
+  await dialog.getByLabel('Nom du son').fill('Choc édité');
+  await dialog.getByRole('button', { name: 'Enregistrer dans le niveau' }).click();
+  await catalogue.getByRole('tab', { name: 'Bibliothèque' }).click();
+  await catalogue.getByRole('button', { name: 'Choc édité', exact: true }).click();
+  await expect(dialog.locator('[data-timeline-sound="0"]')).toHaveValue('thud');
+  await expect(clip.locator('.compo-edge-end.compo-edge-fade')).toBeVisible();
 });

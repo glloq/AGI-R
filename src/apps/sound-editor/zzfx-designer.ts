@@ -175,8 +175,8 @@ export function zzfxDesigner(initial: readonly (number | null)[] | undefined, in
   const listen = button('Écouter', () => play(values));
   listen.dataset.zzfxListen = '';
   if (envelope) {
-    const element = el('div', { className: 'zzfx-designer zzfx-designer-compact' }, canvas, envelope.element, facts, listen,
-      ...CHARACTER.map(row), el('details', { className: 'sound-synth-advanced' }, el('summary', {}, 'Réglages experts'), ...makeGroups()));
+    const element = el('div', { className: 'zzfx-designer zzfx-designer-compact' }, envelope.element, canvas, listen,
+      el('fieldset', { className: 'zzfx-group' }, el('legend', {}, 'Timbre'), ...CHARACTER.map(row)),  el('details', { className: 'sound-synth-advanced' }, el('summary', {}, 'Réglages experts'), facts, ...makeGroups()));
     element.dataset.zzfxDesigner = '';
     render();
     return { element, params: () => compactParams(values), seed: () => seed };

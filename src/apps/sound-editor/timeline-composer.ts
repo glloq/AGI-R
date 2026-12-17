@@ -136,11 +136,12 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   let frame = 0;
   let selected = 0;
   let tool: 'trim' | 'fade' | undefined;
-  const buffered = (ref: string) => {
-    const source = libraryOf(host.room())[ref as VariantId];
-    return !!source && !source.parts && (!!source.zzfx || !!source.sample);
+  const editableEdges = (ref: Track['ref']) => {
+    if (isEngineCue(ref)) return true;
+    const source = libraryOf(host.room())[ref];
+    return !!source && !source.parts;
   };
-  let edited: (() => boolean) | undefined;
+  const editors = new WeakMap<Clip, { element: HTMLElement; changed: () => boolean }>();
   const drafts: Library = {};
   // Keep only small SVG paths. The actual PCM is discarded after deriving peaks.
   const wavePaths = new Map<string, string>();
@@ -185,7 +186,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   const toolButton = (key: 'trim' | 'fade', title: string) => {
     const control = button(title, () => {
       setTool(tool === key ? undefined : key);
-      if (tool) warning.textContent = 'Cliquez vers la gauche ou la droite d’un bloc ZzFX ou importé. Au clavier : focus sur le bloc puis Maj + ← ou →.';
+      if (tool) warning.textContent = 'Cliquez à l’intérieur du bloc, du côté à modifier. Au clavier : focus sur le bloc puis Maj + ← ou →.';
     });
     control.dataset.timelineTool = key;
     control.setAttribute('aria-pressed', 'false');
@@ -298,7 +299,6 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   }
 
   function renderSelection() {
-    edited = undefined;
     const track = tracks[selected];
     repeatFill.disabled = !track;
     lanes.querySelectorAll<HTMLElement>('[data-timeline-lane]').forEach(row => row.toggleAttribute('data-selected', Number(row.dataset.timelineLane) === track?.lane));
@@ -316,12 +316,19 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     const variant = !isEngineCue(track.ref) ? libraryOf(host.room())[track.ref] : undefined;
     settings.replaceChildren(el('p', { className: 'compo-selected-name' }, variant?.label ?? refs.get(track.ref) ?? track.ref),
       el('p', { className: 'hint' }, `Piste ${laneNumber(track.lane)} · départ ${fixed(track.delay)}`), field('Hauteur (×)', pitch));
-    if (variant?.zzfx) settings.append(button('Régler le son ZzFX', () => editZzfx(track, variant)));
     if (track.trim || track.fadeIn || track.fadeOut) settings.append(button('Annuler coupe et fondus', () => {
       const restored = { ...track, trim: undefined, fadeIn: undefined, fadeOut: undefined };
       if (overlaps(restored, track)) { collision(); return; }
       Object.assign(track, restored); render();
     }));
+    if (variant?.zzfx) {
+      const current = editors.get(track) ?? editZzfx(track, variant);
+      settings.append(current.element);
+    } else {
+      settings.append(el('div', { className: 'compo-inspector-note' },
+        el('h4', {}, 'Synthèse ZzFX'),
+        el('p', { className: 'hint' }, 'Sélectionnez un bloc ZzFX pour modifier sa forme d’onde, son enveloppe et son timbre.')));
+    }
   }
 
   function editZzfx(track: Clip, source: Variant) {
@@ -330,8 +337,9 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
       compact: true, preview: (params, seed) => { void audition(undefined, make(params, seed)); },
     });
     const initial = JSON.stringify(designer.params());
-    edited = () => JSON.stringify(designer.params()) !== initial;
+    const changed = () => JSON.stringify(designer.params()) !== initial;
     const apply = button('Appliquer à ce bloc', () => {
+      if (!changed()) { warning.textContent = 'Aucun réglage ZzFX modifié.'; return; }
       const prior = track.ref;
       const reuse = !isEngineCue(prior) && drafts[prior] && tracks.filter(other => other.ref === prior).length === 1;
       const id: VariantId = reuse ? prior as VariantId : `son-${crypto.randomUUID()}`;
@@ -343,14 +351,25 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
         return;
       }
       track.ref = id;
+      editors.delete(track);
       stop();
       render();
-      settings.querySelector('button')?.focus();
+      settings.querySelector<HTMLElement>('[data-compo-apply]')?.focus();
     });
-    settings.replaceChildren(
-      el('p', { className: 'hint' }, 'Appliquer à ce bloc crée une copie. Le son original ne change pas.'),
-      el('div', { className: 'compo-zzfx-actions' }, apply, button('Retour', () => { stop(); renderSelection(); })),
-      designer.element);
+    apply.dataset.compoApply = '';
+    const resetParams = button('Annuler les réglages', () => {
+      stop();
+      editors.delete(track);
+      renderSelection();
+      settings.querySelector<HTMLElement>('[data-zzfx-listen]')?.focus();
+    });
+    const panel = el('div', { className: 'compo-zzfx-panel' },
+      el('h4', {}, 'Synthèse ZzFX'), designer.element,
+      el('div', { className: 'compo-zzfx-actions' }, apply, resetParams),
+      el('p', { className: 'hint' }, 'Appliquer modifie le bloc, pas le son du catalogue.'));
+    const editor = { element: panel, changed };
+    editors.set(track, editor);
+    return editor;
   }
 
   function lane(id: number, seconds: number, room: Room | undefined, minorStep: number) {
@@ -366,6 +385,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
       const ref = sound.value as Track['ref'];
       const replaced = { ...track, ref, trim: undefined, fadeIn: undefined, fadeOut: undefined };
       if (overlaps(replaced, track)) { sound.value = track.ref; collision(); return; }
+      editors.delete(track);
       Object.assign(track, replaced); selected = index; render();
       lanes.querySelector<HTMLElement>(`[data-timeline-sound="${index}"]`)?.focus();
     };
@@ -423,7 +443,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
 
   function blocks(track: Clip, index: number, seconds: number, rowNo: number, room: Room | undefined, strip: HTMLElement) {
     const length = clipSeconds(room, track);
-    const editable = buffered(track.ref);
+    const editable = editableEdges(track.ref);
     const wave = waveform(track.ref, track.trim);
     const shape = (ratio: number, side: 'start' | 'end', kind: 'trim' | 'fade') => {
       const edge = el('span', { className: `compo-edge compo-edge-${side} compo-edge-${kind}`, ariaHidden: 'true' });
@@ -436,20 +456,22 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
       block.style.left = `${(at / seconds) * 100}%`;
       block.style.width = `max(6px, ${(Math.max(0.02, length) / seconds) * 100}%)`;
       block.dataset.timelineBlock = `${index}:${hit}`;
-      block.toggleAttribute('data-buffered-edit', editable);
+      block.toggleAttribute('data-edge-edit', editable);
       if (wave) block.append(wave.cloneNode(true));
       if (track.trim) block.append(shape(Math.min(0.16, Math.abs(track.trim)), track.trim > 0 ? 'start' : 'end', 'trim'));
       if (track.fadeIn) block.append(shape(track.fadeIn, 'start', 'fade'));
       if (track.fadeOut) block.append(shape(track.fadeOut, 'end', 'fade'));
       const editEdge = (position: number) => {
-        if (!editable) { warning.textContent = 'Rognage et fondu : choisissez un bloc ZzFX ou un son importé.'; return; }
+        if (!editable) { warning.textContent = 'Ce bloc contient une autre composition. Ouvrez-la pour modifier ses sons.'; return; }
         const start = position <= 0.5;
         const ratio = Math.round(Math.max(0, Math.min(tool === 'trim' ? 0.49 : 0.5, start ? position : 1 - position)) * 100) / 100;
         // A new crop replaces the previous one; fades keep their other edge.
         const changes: SoundEdges = tool === 'trim' ? { trim: (start ? 1 : -1) * ratio } : start ? { fadeIn: ratio } : { fadeOut: ratio };
         if (overlaps({ ...track, ...changes }, track)) { collision(); return; }
         Object.assign(track, changes);
+        const operation = tool === 'trim' ? 'Rognage' : 'Fondu';
         setTool(undefined); selected = index; render();
+        warning.textContent = `${operation} ${start ? 'au début' : 'à la fin'} : ${Math.round(ratio * 100)} %.`;
         lanes.querySelector<HTMLElement>(`[data-timeline-block="${index}:${hit}"]`)?.focus();
       };
       block.style.opacity = String(0.35 + 0.65 * track.gain);
@@ -663,7 +685,13 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     event.preventDefault();
     const room = host.room();
     const label = name.value.trim();
-    if (edited?.()) { warning.textContent = 'Appliquez le réglage ZzFX au bloc ou revenez en arrière avant d’enregistrer.'; return; }
+    const pending = tracks.findIndex(track => editors.get(track)?.changed());
+    if (pending >= 0) {
+      selected = pending;
+      renderSelection();
+      warning.textContent = 'Appliquez ou annulez les réglages ZzFX du bloc avant d’enregistrer.';
+      return;
+    }
     if (!room || !label || tracks.reduce((sum, track) => sum + track.repeat, 0) > MAX_SOUND_HITS) return;
     const id: VariantId = key ?? `son-${crypto.randomUUID()}`;
     const before = room.settings?.soundLibrary?.[id];
