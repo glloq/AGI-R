@@ -6,6 +6,7 @@ import { TRAP_AWAY, TRAP_DEPTH, TRAP_DROP, TRAP_SHAKE, trapClip } from '../src/c
 import { familiesOf, registerFamily } from '../src/runtime/families';
 import { AnimationEngine } from '../src/runtime/animation/engine';
 import { World } from '../src/runtime/world';
+import { ROBOT_MODES } from '../src/runtime/robot-body';
 import type { Entity, Room } from '../src/content/room';
 
 beforeAll(() => registerFamily('animation', AnimationEngine));
@@ -155,6 +156,23 @@ describe('pièges (lot P-3)', () => {
     expect(world.disconnections).toBe(1);
     expect(world.falls).toBe(0);
     expect(world.player[0]).toBeCloseTo(-1.5, 3);
+  });
+
+  it('déconnexion au contact de la chenille ; la tête se replie en tombant (PLATEFORMES-1)', () => {
+    const world = new World(room([pit], [-1.5, 0, 0], { fall: 'disconnect' }));
+    run(world, 1.2);
+    // The middle 12 cm out of the hole, a track over its edge (x −0.6).
+    put(world, -0.72, 0, 0);
+    run(world, 0.1);
+    expect(world.body.head).toBe(ROBOT_MODES[world.body.mode].neck.min);
+    run(world, 0.9);
+    expect(world.disconnections).toBe(1);
+    // Without the rule « déconnexion », the same place is safe.
+    const plain = new World(room([pit]));
+    run(plain, 1.2);
+    put(plain, -0.72, 0, 0);
+    run(plain, 1);
+    expect(plain.falls).toBe(0);
   });
 
   it('sur signal : disparaît tant que l’interrupteur est en marche, revient sinon ; la sauvegarde garde l’état', () => {

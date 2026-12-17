@@ -948,6 +948,27 @@ export function startSession(
   capabilityHud.update(capabilities.views());
   // The player's corner at the upper right (HJ-2): battery, then the gear of the game settings.
   const profileSelect = () => host.ownerDocument.querySelector<HTMLSelectElement>('[data-profile]');
+  // « HOST DISCONNECT » (lot PLATEFORMES-1, note 40 of greg): a black screen for a moment when a
+  // hole into the dark cuts R-01's link, the style of the game over; then the level goes on from its start.
+  const hostLost = (() => {
+    const screen = Object.assign(document.createElement('div'), { className: 'player-over player-host-lost', hidden: true });
+    screen.dataset.hostDisconnect = '';
+    screen.setAttribute('role', 'alert');
+    const title = Object.assign(document.createElement('strong'), { className: 'player-over-title', textContent: 'HOST DISCONNECT' });
+    title.dataset.text = 'HOST DISCONNECT';
+    screen.append(title, Object.assign(document.createElement('span'), { className: 'player-over-line', textContent: '> link lost · R-01 reboots at start_' }));
+    // One per stage: the screen of a session left behind goes (a new session per room).
+    host.querySelectorAll(':scope > [data-host-disconnect]').forEach(old => old.remove());
+    host.append(screen);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    return {
+      show() {
+        screen.hidden = false;
+        clearTimeout(timer);
+        timer = setTimeout(() => { screen.hidden = true; }, 1600);
+      },
+    };
+  })();
   const corner = mountPlayerCorner(host, () => {
     const mode = ROBOT_MODES[world.body.mode];
     return { presence, modes: world.robotModes, neck: mode.neck.min !== mode.neck.max, turn: mode.aim.yaw > 0, lean: mode.aim.roll > 0, world, zia: usesZia };
@@ -1790,6 +1811,7 @@ export function startSession(
         disconnectedUntil = performance.now() + 3000;
         fellUntil = 0;
         expose('disconnections', String(disconnectionsSeen));
+        hostLost.show();
       }
       // A fall into a pit (lot P-3): back where R-01 last stood safely, said for 3 seconds.
       if (world.falls !== fallsSeen) {

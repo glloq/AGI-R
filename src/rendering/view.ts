@@ -60,7 +60,7 @@ function footless(entities: readonly Entity[]) {
 const ROBOT_INK = 'robot';
 const NO_DEBUG: DebugLayers = { colliders: false, lights: false, zones: false, optics: false, physics: false };
 import { TransformGizmo } from './transform-gizmo';
-import { checkpointMarker, pitMarker } from './floor-markers';
+import { checkpointMarker, PIT_SIGN, pitMarker } from './floor-markers';
 import { orbitLook, placeOrbit, roomInterior, type Interior, type Orbit } from '../runtime/orbit-camera';
 import { LowPolyRobot } from './robot-lowpoly';
 import type { RobotRig } from './robot-rig';
@@ -1047,6 +1047,17 @@ export class View {
       // The belt's surface scrolls by what the simulation ran (still in the editor).
       item.belt?.update(object.position, this.editable ? 0 : world.beltTravel(entity.id), object.visible);
       if (item.mount?.update(object.position, frontYaw(entity), object.visible)) this.changes++;
+      // The sign of a hole blinks while R-01 is within a metre of it (PLATEFORMES-1), in play.
+      if (!this.editable && pitOf(entity)) {
+        const sign = object.getObjectByName(PIT_SIGN);
+        const [px, , pz] = world.player;
+        const near = Math.abs(px - entity.position[0]) < entity.size[0] / 2 + 1 && Math.abs(pz - entity.position[2]) < entity.size[2] / 2 + 1;
+        const lit = !near || Math.floor(world.seconds * 4) % 2 === 0;
+        if (sign && sign.visible !== lit) {
+          sign.visible = lit;
+          this.changes++;
+        }
+      }
       const shown = this.editable || (entity.mechanism?.type === 'security-camera' && entity.mechanism.cone && world.inputValue(entity.id, 'in') !== false);
       if (item.cone?.update(object, object.visible && !!shown, !this.editable && world.cameraSees(entity.id))) {
         this.changes++;

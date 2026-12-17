@@ -265,6 +265,11 @@ const mechanisms = z.discriminatedUnion('type', [
     checkpoint: z.optional(z.literal(true)),
     /** Lot PF-2b (greg answer 728): this pit's own fall time, in place of the level's `fallHold`. */
     hold: z.optional(num(0, 3)),
+    /**
+     * Lot PLATEFORMES-1 (note 40 of greg): this pit's own rule, in place of the level's \`fall\`;
+     * \`disconnect\`: a track touching it cuts R-01's link. Optional, no migration.
+     */
+    fall: z.optional(z.enum(['checkpoint', 'disconnect'])),
   }),
   /**
    * Workshop capsule of R-01 (v74, ADR 0148, docs/66, content/capsule.ts): the crate R-01 starts

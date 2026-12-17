@@ -236,5 +236,23 @@ export function pitSection(entity: Entity, update: Update, room?: Room): HTMLEle
     section.append(el('label', { className: 'settings-slider form-param' }, 'Durée', range, shown));
   }
   section.append(el('p', { className: 'hint' }, 'R-01 tombe sous le noir, la caméra reste au-dessus, puis il repart (0 : aussitôt).'));
+  // Its rule (PLATEFORMES-1, note 40): the level's, or a disconnection on a track's touch.
+  const rule = (entity.mechanism as { fall?: 'checkpoint' | 'disconnect' }).fall;
+  const levelRule = room?.settings?.fall === 'disconnect' ? 'déconnexion' : 'point de reprise';
+  const writeRule = (fall: 'checkpoint' | 'disconnect' | undefined) => {
+    let made: Entity | undefined;
+    update(entity.id, item => {
+      const { fall: _old, ...rest } = item.mechanism as { type: 'zone'; fall?: string };
+      void _old;
+      return (made = { ...item, mechanism: { ...rest, ...(fall ? { fall } : {}) } } as Entity);
+    });
+    if (made) section.replaceWith(pitSection(made, update, room));
+  };
+  section.append(choices('Ensuite', 'fall', [
+    choice(`Du niveau (${levelRule})`, '', rule === undefined, () => writeRule(undefined), { pitFall: 'level' }),
+    choice('Point de reprise', '', rule === 'checkpoint', () => writeRule('checkpoint'), { pitFall: 'checkpoint' }),
+    choice('Déconnexion', '', rule === 'disconnect', () => writeRule('disconnect'), { pitFall: 'disconnect' }),
+  ]));
+  section.append(el('p', { className: 'hint' }, 'Déconnexion : dès qu’une chenille touche le trou, écran « HOST DISCONNECT », la tête se replie, R-01 repart du départ.'));
   return section;
 }

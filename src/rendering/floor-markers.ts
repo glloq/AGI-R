@@ -24,7 +24,7 @@ export const PIT_EDGE = 0.08;
 function markerTexture(): T.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 32;
-  canvas.height = 32;
+  canvas.height = 64;
   const g = canvas.getContext('2d')!;
   g.fillStyle = '#16161a';
   g.fillRect(0, 0, 32, 16);
@@ -38,6 +38,28 @@ function markerTexture(): T.CanvasTexture {
   g.fillRect(0, 16, 32, 16);
   g.fillStyle = '#35c9b0';
   g.fillRect(8, 20, 16, 8);
+  // The sign of a hole that cuts the link (PLATEFORMES-1, note 40): signal arcs struck out in red.
+  g.fillStyle = '#000000';
+  g.fillRect(0, 32, 32, 32);
+  g.lineCap = 'round';
+  g.strokeStyle = '#e8eef0';
+  g.lineWidth = 2.5;
+  for (const radius of [5, 10]) {
+    g.beginPath();
+    g.arc(16, 54, radius, Math.PI * 1.22, Math.PI * 1.78);
+    g.stroke();
+  }
+  g.fillStyle = '#e8eef0';
+  g.beginPath();
+  g.arc(16, 54, 2, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = '#ff3b30';
+  g.lineWidth = 3;
+  g.beginPath();
+  g.arc(16, 48, 13, 0, Math.PI * 2);
+  g.moveTo(7, 39);
+  g.lineTo(25, 57);
+  g.stroke();
   const texture = new T.CanvasTexture(canvas);
   texture.wrapS = T.RepeatWrapping;
   texture.colorSpace = T.SRGBColorSpace;
@@ -45,10 +67,14 @@ function markerTexture(): T.CanvasTexture {
 }
 
 /** Rows of the stripes in V (CanvasTexture flips Y): row 15's centre to the top, never the black below. */
-const STRIPES_V: readonly [number, number] = [1 - 15.5 / 32, 1];
+const STRIPES_V: readonly [number, number] = [1 - 15.5 / 64, 1];
 /** Pixels read by a hole's floor (black) and a checkpoint's ring (teal). */
-const BLACK_UV: readonly [number, number] = [0.5, 1 - 30.5 / 32];
-const TEAL_UV: readonly [number, number] = [0.5, 1 - 24 / 32];
+const BLACK_UV: readonly [number, number] = [0.5, 1 - 30.5 / 64];
+const TEAL_UV: readonly [number, number] = [0.5, 1 - 24 / 64];
+/** The sign of a hole (rows 32 to 63). */
+const SIGN_V: readonly [number, number] = [0, 0.5];
+/** Name of the sign's mesh in a hole's group: the view makes it blink while R-01 is near. */
+export const PIT_SIGN = 'pit-sign';
 
 /** The shared material, kept while a mark uses it (a view disposes its marks with the level). */
 let shared: { material: T.MeshBasicMaterial; texture: T.Texture; users: number } | undefined;
@@ -149,6 +175,20 @@ export function pitMarker(entity: Entity, editable: boolean): FloorMarker {
   const group = new T.Group();
   group.name = entity.id;
   group.add(new T.Mesh(geometry, material));
+  // Its sign in the middle, in the same material (no draw state of its own).
+  const side = Math.min(w, d) - 2 * Math.min(PIT_EDGE, w / 4, d / 4);
+  if (side > 0.2) {
+    const size = Math.min(0.8, side * 0.7);
+    const sign = new T.PlaneGeometry(size, size);
+    sign.rotateX(-Math.PI / 2);
+    sign.translate(0, -h / 2 + 0.005, 0);
+    const uv = sign.getAttribute('uv');
+    for (let i = 0; i < uv.count; i++) uv.setY(i, SIGN_V[0] + uv.getY(i) * (SIGN_V[1] - SIGN_V[0]));
+    resources.push(sign);
+    const mesh = new T.Mesh(sign, material);
+    mesh.name = PIT_SIGN;
+    group.add(mesh);
+  }
   if (editable) withEdges(group, resources, entity.size, 0x4cd9ff);
   group.position.set(...entity.position);
   return { object: group, resources };
