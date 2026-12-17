@@ -822,7 +822,10 @@ export class World {
     }
     if (previous !== this.charging) this.changes++;
     const start = this.capsules.start;
-    if (this.capsuleMode && start && !insideCapsule(start, this.player, 0.25)) {
+    // ROBOT-2 (note 46): a capsule that opens whole lets R-01 unfold inside it, in the opening's
+    // shot, as soon as its lid is up; one open only at the front waits until R-01 is out.
+    const unfolds = start?.mechanism?.type === 'capsule' && start.mechanism.opening === 'full' && this.capsules.state(start.id)?.phase === 'open';
+    if (this.capsuleMode && start && (unfolds || !insideCapsule(start, this.player, 0.25))) {
       const mode = this.capsuleMode;
       if (this.modeRefusal(mode) === undefined) {
         this.capsuleMode = undefined;

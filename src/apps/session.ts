@@ -40,6 +40,8 @@ import type { AnimationEngine, CameraPose } from '../runtime/animation/engine';
 import { capsuleIntroCamera, insideCapsule } from '../content/capsule';
 
 /** What the start capsule asks of the player (ADR 0148). */
+/** Seconds after leaving the start capsule while the view still glides slowly (ROBOT-2), in ms. */
+const CAPSULE_GLIDE_WINDOW = 5000;
 const CAPSULE_PROMPT = 'Cliquez pour commencer ou avancez avec les commandes de déplacement.';
 import { roomFingerprint, simulateTick, type ReplayEntry } from '../runtime/replay';
 import type { WorldAction } from '../runtime/world-snapshot';
@@ -1161,11 +1163,24 @@ export function startSession(
   }
   /** Control lock of the playing cinematic (`none` outside one). */
   const cinematicLock = () => (options.editable ? 'none' : world.animation?.cinematic?.lock ?? 'none');
+  /** When R-01 left its start capsule's shot or eyes (lot ROBOT-2): the glide is slow a while after. */
+  let introLeftAt: number | undefined;
+  /** Leaving the start capsule: the camera glides slowly to the game's view (note 47). */
+  function capsuleGlide() {
+    if (options.editable || !world.capsules.start) return false;
+    if (!introDone || world.capsuleView || world.capsules.starting) {
+      introLeftAt = undefined;
+      return true;
+    }
+    introLeftAt ??= performance.now();
+    return performance.now() - introLeftAt < CAPSULE_GLIDE_WINDOW;
+  }
   function look() {
     const [yaw, pitch, roll] = world.body.aim;
     const cinematic = cinematicCamera();
+    const slowTransition = capsuleGlide();
     // Seen from outside, the robot is drawn: the robot view waits for the end of the shot.
-    return { firstPerson: firstPerson && !cinematic, height: world.body.head, yaw, pitch, roll, projecting: projector.on, throwRatio: projector.throwRatio, charge: chargeSeconds(), adjust: { keystone: projector.keystone, flip: projector.flip }, mood: editPose ?? moodPose, cinematic };
+    return { firstPerson: firstPerson && !cinematic, height: world.body.head, yaw, pitch, roll, projecting: projector.on, throwRatio: projector.throwRatio, charge: chargeSeconds(), adjust: { keystone: projector.keystone, flip: projector.flip }, mood: editPose ?? moodPose, cinematic, slowTransition };
   }
 
   /** The head turning back straight slowly (humanoid, camera past its limits): rate per second. */
@@ -1214,6 +1229,18 @@ export function startSession(
     return firstPhotoSurface(world, eye, direction)?.entity;
   }
 
+  /** R-01's start sounds (lot ROBOT-2): what was last heard of the capsule and the robot's mode. */
+  let capsuleSeen: 'closed' | 'opening' | 'open' | undefined = 'closed';
+  let unfoldSeen: RobotModeId | undefined;
+  let readyHeard = false;
+  let startReady = false;
+  const startHeard: string[] = [];
+  function startSound(event: 'capsule-open' | 'robot-unfold' | 'robot-ready') {
+    startHeard.push(event);
+    // Read by the tests: the start's sounds in their order.
+    expose('startSounds', startHeard.join(' '));
+    if (sounds.play(resolvedActionSound(world.room, event))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
+  }
   /** The start capsule was asked to open by itself (lot BUGS-1): once per level. */
   let capsuleAutoOpened = false;
   function tickSimulation(seconds: number) {
@@ -1531,6 +1558,21 @@ export function startSession(
         : sounds.play('thud', now, 1, bumpSettings(family, turn, strength));
       if (played) expose(label, `${label === 'knock' ? world.bumps : world.landings}:${family}${own ? `:${own}` : ''}`);
     };
+    // ROBOT-2 (note 47): R-01's start heard: the capsule opens, R-01 unfolds, then is ready.
+    if (running && world.capsules.start && !startReady) {
+      const phase = world.capsules.starting;
+      if (phase === 'opening' && capsuleSeen === 'closed') startSound('capsule-open');
+      capsuleSeen = phase;
+      if (world.body.mode !== unfoldSeen) {
+        if (unfoldSeen !== undefined && !phase) startSound('robot-unfold');
+        unfoldSeen = world.body.mode;
+      }
+      if (introLeftAt !== undefined && !readyHeard) {
+        readyHeard = true;
+        startSound('robot-ready');
+      }
+      if (introLeftAt !== undefined && performance.now() - introLeftAt > CAPSULE_GLIDE_WINDOW) startReady = true;
+    }
     if (world.bumps !== knocksSeen) {
       knocksSeen = world.bumps;
       if (running) shock(world.bumpedEntity, world.bumpStrength, 'knock');

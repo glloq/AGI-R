@@ -104,6 +104,9 @@ const actionLabels: Record<ActionSound, string> = {
   'zia-network': 'Réseau de ZIA retrouvé',
   bump: 'Choc du robot contre un obstacle',
   landing: 'Atterrissage dur du robot',
+  'capsule-open': 'Ouverture de la capsule de départ',
+  'robot-unfold': 'R-01 se déplie au départ',
+  'robot-ready': 'R-01 prêt (fin du démarrage)',
 };
 
 function assignmentField(room: Room, label: string, original: Cue, current: CueAssignment | undefined, change: (value: CueAssignment | undefined) => void) {

@@ -23,6 +23,13 @@ export const ACTION_SOUNDS = {
    */
   bump: 'thud',
   landing: 'thud',
+  /**
+   * R-01's start (lot ROBOT-2, note 47): the start capsule opens, R-01 unfolds into its mode in
+   * it, the camera hands the controls over. Shown in Sons like the other sounds of the robot.
+   */
+  'capsule-open': 'lift',
+  'robot-unfold': 'insert',
+  'robot-ready': 'chime',
 } as const satisfies Record<string, Cue>;
 
 export type ActionSound = keyof typeof ACTION_SOUNDS;
