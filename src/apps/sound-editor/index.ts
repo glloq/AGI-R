@@ -474,7 +474,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
 
   /** A sound composed on the timeline (greg, 2026-12-13): tracks of sounds dragged in time. */
   function composeSound(key: VariantId | undefined) {
-    openTimeline({ dialog: recipe, room: () => editor.document, commit: next => editor.commit(next), level: () => level.valueAsNumber / 100, labels }, key);
+    openTimeline({ dialog: recipe, room: () => editor.document, commit: next => editor.commit(next), level: () => level.valueAsNumber / 100, labels, sections: librarySections }, key);
   }
 
   const importInput = soundFileInput(file => {
@@ -732,12 +732,20 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       return el('div', { className: 'sound-library-row' }, tune, preview, star);
     };
     const variants = (Object.keys(room?.settings?.soundLibrary ?? {}) as VariantId[]).filter(shown);
+    // SONS-2 (note 66): each section folds (remembered); a search opens them all.
+    const fold = (label: string, rows: HTMLElement[]) => {
+      const box = el('details', { className: 'sound-library-section' }, el('summary', {}, el('h3', {}, label), el('small', {}, String(rows.length))), ...rows);
+      const key = `fold-${label}`.slice(0, 40);
+      box.open = words.length > 0 || filter !== 'all' || !prefs.flag(key, false);
+      box.ontoggle = () => { if (!words.length && filter === 'all') prefs.set(key, !box.open); };
+      return box;
+    };
     const sections = librarySections.flatMap(section => {
       const cues = section.cues.filter(shown);
-      return cues.length ? [el('h3', {}, section.label), ...cues.map(cue => row(cue, section.glyph))] : [];
+      return cues.length ? [fold(section.label, cues.map(cue => row(cue, section.glyph)))] : [];
     });
     libraryList.replaceChildren(...sections);
-    if (variants.length) libraryList.append(el('h3', {}, 'Variantes du niveau'), ...variants.map(key => row(key, 'sliders')));
+    if (variants.length) libraryList.append(fold('Variantes du niveau', variants.map(key => row(key, 'sliders'))));
     if (!libraryList.childElementCount) libraryList.append(el('p', { className: 'sound-result-count' }, 'Aucun son ne correspond.'));
   }
 
@@ -766,6 +774,11 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       if (sound) listen(sound);
       else listen('thud', knockSettings(family));
     },
+    // SONS-2: an object of the list chosen on the plan (its storey, centred).
+    locate: entity => {
+      editor.select(entity.id);
+      locate.click();
+    },
     roll: (family, sound) => {
       if (!soundEnabled()) { status.textContent = 'Le son est coupé dans les réglages.'; return; }
       const room = editor.document;
@@ -780,10 +793,12 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   });
 
   /** « Diagnostic » (A8): what the sounds cost, what to look at, and « Optimiser le niveau ». */
-  const diagnostic = el('div', { className: 'sound-tab-pane sound-diagnostic' });
+  const diagnostic = el('div', { className: 'sound-diagnostic' });
+  // SONS-2 (greg's note 67): not a workspace, a panel opened from the bar above the plan.
+  const diagnosticPop = el('div', { className: 'sound-pop sound-diagnostic-pop', hidden: true, role: 'dialog', ariaLabel: 'Diagnostic des sons' }, diagnostic);
   function showDiagnostic() {
     const room = editor.document;
-    if (!room || diagnostic.hidden) return;
+    if (!room || diagnosticPop.hidden) return;
     const report = soundReport(room);
     const kinds = report.kinds;
     const line = (label: string, value: string, over = false) => {
@@ -998,6 +1013,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   // « Ajouter » : the points one can put on the plan, by their full names.
   const addPoint = (label: string, kind: typeof placingKind, title: string, noise = false) => {
     const control = glyphButton(label, soundKinds.find(part => part.id === kind)!.glyph, () => {
+      closePops();
       placingKind = kind;
       placingNoise = noise;
       robot = false;
@@ -1009,29 +1025,61 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     control.dataset.kind = kind;
     return control;
   };
-  const addPane = el('div', { className: 'sound-tab-pane sound-add' },
+  const addPane = el('div', { className: 'sound-pop sound-add', hidden: true, role: 'group', ariaLabel: 'Ajouter un point sonore' },
     el('p', { className: 'sound-result-count' }, 'Choisissez un point, puis cliquez sur le plan pour le poser sur l’étage affiché.'),
     addPoint('Haut-parleur de ZIA (annonce)', 'zia', 'Un haut-parleur qui lit une annonce et sa mélodie, sur son entrée ou à l’interaction'),
     addPoint('Son continu (boucle)', 'continuous', 'Un son de décor répété dès le démarrage du niveau ; la cadence se règle ensuite dans ses réglages'),
     addPoint('Point sonore (bruit de fond)', 'continuous', 'Un point invisible qui souffle ou ronronne sans arrêt (ventilation, machine, eau, vent, bourdon), entendu dans sa portée', true),
     addPoint('Haut-parleur d’ambiance', 'ambience', 'Un son de décor joué une fois : au démarrage, à l’entrée d’une zone ou sur commande'),
-    glyphButton('Point d’écoute', 'robot', () => setPlacement(true, undefined, false, true)));
+    glyphButton('Point d’écoute', 'robot', () => { closePops(); setPlacement(true, undefined, false, true); }));
+  // SONS-2 (notes 67 and 68): « Ajouter » and « Diagnostic » are tools of the bar, as in Construire.
+  const pops: { button: HTMLButtonElement; pop: HTMLElement }[] = [];
+  function closePops(except?: HTMLElement) {
+    for (const { button: opener, pop } of pops) {
+      if (pop === except) continue;
+      pop.hidden = true;
+      opener.setAttribute('aria-expanded', 'false');
+    }
+  }
+  const popTool = (label: string, glyph: IconName, pop: HTMLElement, data: string, opened?: () => void) => {
+    const opener = barButton(label, glyph, () => {
+      closePops(pop);
+      pop.hidden = !pop.hidden;
+      opener.setAttribute('aria-expanded', String(!pop.hidden));
+      if (!pop.hidden) opened?.();
+    });
+    opener.classList.add('sound-pop-tool');
+    opener.dataset[data] = '';
+    opener.setAttribute('aria-expanded', 'false');
+    pops.push({ button: opener, pop });
+    return el('span', { className: 'sound-pop-anchor' }, opener, pop);
+  };
+  const addTool = popTool('Ajouter un point sonore', 'plus', addPane, 'soundAdd');
+  const diagnosticTool = popTool('Diagnostic', 'sliders', diagnosticPop, 'soundDiagnostic', () => showDiagnostic());
+  // The diagnostic says what the sounds cost: its button sits on the line « Sons » of the budget.
+  diagnosticTool.classList.add('sound-diagnostic-anchor');
+  budgetLine.element.append(diagnosticTool);
+  host.ownerDocument.addEventListener('pointerdown', event => {
+    if (!(event.target instanceof Node) || pops.some(({ button: opener, pop }) => opener.contains(event.target as Node) || pop.contains(event.target as Node))) return;
+    // A dialog opened from a panel (« Optimiser le niveau ») keeps it open.
+    if ((event.target as Element).closest?.('dialog')) return;
+    closePops();
+  });
+  host.ownerDocument.addEventListener('keydown', event => { if (event.key === 'Escape' && pops.some(({ pop }) => !pop.hidden)) closePops(); });
   map.append(canvas, triggerArea, zones, reachPreview, speakerZone, listenerPin, origins, pins, speakerPreview, reachReadout, speakerReadout, el('div', { className: 'ground-layer' }, groundLayer.element, groundLegend), corner.element);
   // Centre: one row above the plan (types of points on the left, tools on the right), then the plan.
   dock.replaceChildren(
     el('div', { className: 'sound-bar' }, kindBar,
       el('div', { className: 'sound-plan-actions', role: 'group', ariaLabel: 'Outils du plan sonore' },
-        moveSpeaker, editSource, setReach, showZones, openDoors, setListener, clearListener)),
+        addTool, moveSpeaker, editSource, setReach, showZones, openDoors, setListener, clearListener)),
     placement, map, recipe, coverage);
   // Left panel of the Lab: the sources shown, the library and the points to add, one tab each.
   const tabs = [
     { id: 'sources', label: 'Sources', pane: el('div', { className: 'sound-tab-pane sound-sources' },
       search, el('div', { className: 'sound-filter-status' }, resultCount, clearFilters), robotNode, sources) },
     { id: 'library', label: 'Bibliothèque', pane: el('div', { className: 'sound-tab-pane' }, library) },
-    { id: 'add', label: 'Ajouter', pane: addPane },
     { id: 'create', label: 'Création', pane: creationPane() },
     { id: 'materials', label: 'Matières', pane: materials.pane },
-    { id: 'diagnostic', label: 'Diagnostic', pane: diagnostic },
   ].map(tab => ({ ...tab, button: el('button', { type: 'button', role: 'tab' }, tab.label) }));
   const chooseTab = (chosen: typeof tabs[number], keep = false) => {
     for (const tab of tabs) {
@@ -1039,7 +1087,6 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       tab.button.tabIndex = tab === chosen ? 0 : -1;
       tab.pane.hidden = tab !== chosen;
     }
-    if (chosen.id === 'diagnostic') showDiagnostic();
     if (chosen.id === 'materials') materials.refresh();
     if (keep) prefs.set('tab', tabs.indexOf(chosen));
   };
@@ -1059,7 +1106,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   });
   chooseTab(tabs[prefs.number('tab', 0, 0, tabs.length - 1)] ?? tabs[0]!);
   const leftPane = el('div', { className: 'sound-left', hidden: true },
-    el('div', { className: 'studio-left-tabs', role: 'tablist', ariaLabel: 'Sources, bibliothèque, ajout, création, matières et diagnostic des sons' }, ...tabs.map(tab => tab.button)),
+    el('div', { className: 'studio-left-tabs', role: 'tablist', ariaLabel: 'Sources, bibliothèque, création et matières des sons' }, ...tabs.map(tab => tab.button)),
     ...tabs.map(tab => tab.pane));
   // Right panel of the Lab: the inspector of the selected source, over the whole height.
   const rightPane = el('section', { className: 'sound-right sound-inspector', ariaLabel: 'Réglages de la source', hidden: true },

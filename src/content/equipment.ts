@@ -152,6 +152,8 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       // Lot P-4 (greg answer 134): thrown up, slid down, carried along.
       // Lot P-5: courses in one click, every part changed in its own sheet afterwards.
       { value: 'prefab:course-steps', label: 'Escalier de plateformes' },
+      // Lot PLATEFORMES-2 (note 41): a walkway by points, against the walls or on legs by itself.
+      { value: 'prefab:platform-path', label: 'Chemin de plateformes' },
       { value: 'prefab:course-bridge', label: 'Pont sur un trou' },
       { value: 'prefab:course-jumps', label: 'Salle de sauts' },
       { value: 'prefab:springboard', label: 'Tremplin' },

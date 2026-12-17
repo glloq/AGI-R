@@ -6,6 +6,7 @@
 import { createFormPiece, withFormChange } from './forms';
 import type { Entity } from './room';
 import type { Prefab } from './prefabs';
+import { pathParts } from './platform-path';
 
 /** A platform of the P-0 sheet: `style` 0 concrete … 4 industrial, `edge` 0 none, 1 rail, 2 band. */
 function deck(id: string, label: string, at: [number, number], params: { w: number; d: number; h: number; style: number; edge: number }, extra: Partial<Entity> = {}): Entity {
@@ -22,6 +23,11 @@ const checkpoint = (id: string, at: [number, number]): Entity => ({
 } as Entity);
 
 export const coursePrefabs: Record<string, Prefab> = {
+  // Lot PLATEFORMES-2 (note 41): a path of three parts at 60 cm on legs; its sheet makes it go on.
+  'platform-path': {
+    label: 'Chemin de plateformes',
+    entities: pathParts({ entities: [] }, [[-1.5, 0.6, 0], [0.5, 0.6, 0], [0.5, 0.6, -1.5], [2, 0.6, -1.5]], { width: 0.6, style: 4, edge: 2 }, { ids: ['p1', 'p2', 'p3'] }),
+  },
   // Four decks climbing 12 cm each (small hops), 20 cm apart, towards −z.
   'course-steps': {
     label: 'Escalier de plateformes',

@@ -65,9 +65,9 @@
 .sound-source-type[data-kind]::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--kind); }
 
 /* One row above the plan: the types of points (filters and legend), then the tools. */
-.sound-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
-.sound-workflows, .sound-plan-actions { display: flex; flex-wrap: wrap; gap: 4px; }
-.sound-bar-button { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 7px; }
+.sound-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; padding: 6px 6px; border-bottom: 1px solid var(--line); }
+.sound-workflows, .sound-plan-actions { display: flex; flex-wrap: wrap; gap: 3px; }
+.sound-bar-button { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 5px; }
 .sound-bar-button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .sound-workflows .sound-bar-button[data-kind] span { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
 .sound-workflows .sound-bar-button[data-kind] { gap: 5px; padding: 4px 6px; border-color: #3a4d58; color: #8fa3ad; font-size: .84rem; }
@@ -365,3 +365,54 @@
 .ground-legend[hidden] { display: none; }
 .ground-chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border-radius: 9px; background: #101418cc; color: #e8edf0; font-size: 11px; }
 .ground-chip::before { content: ''; width: 9px; height: 9px; border-radius: 2px; background: var(--family); }
+/* SONS-2 (notes 67, 68): « Ajouter » and « Diagnostic » open from the bar above the plan. */
+.sound-pop-anchor { position: relative; display: inline-flex; }
+.sound-pop-tool[aria-expanded="true"] { border-color: var(--accent, #d7a464); }
+.sound-pop { position: absolute; top: calc(100% + 4px); left: 0; z-index: 30; display: grid; gap: 4px; width: min(340px, 80vw); max-height: 70vh; overflow: auto; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel, #11181d); box-shadow: 0 8px 24px #0008; }
+.sound-pop[hidden] { display: none; }
+.sound-diagnostic-pop { left: auto; right: 0; width: min(380px, 85vw); }
+/* SONS-2 (note 66): one line per sound, the star narrow, the sections folded. */
+.sound-library-row { grid-template-columns: minmax(0, 1fr) auto auto; gap: 2px; }
+.sound-library-row button { padding: 2px 5px; font-size: .84rem; min-height: 26px; }
+.sound-library-row .sound-favourite { min-width: 22px; padding: 0 2px; }
+.sound-library details > summary { display: flex; align-items: baseline; gap: 6px; cursor: pointer; list-style: none; }
+.sound-library details > summary::-webkit-details-marker { display: none; }
+.sound-library details > summary::before { content: '▸'; color: #8fa3ad; }
+.sound-library details[open] > summary::before { content: '▾'; }
+.sound-library details > summary small { color: #8fa3ad; }
+.sound-library details { display: grid; gap: 2px; }
+.sound-cost-line .sound-diagnostic-anchor .sound-bar-button span { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+.sound-cost-line .sound-diagnostic-anchor .sound-bar-button { min-height: 22px; padding: 1px 6px; font-size: .8rem; }
+.sound-cost-line .sound-diagnostic-pop { top: calc(100% + 4px); }
+/* SONS-2 (note 65): the objects of a material, each with its own choc. */
+.material-objects { grid-column: 1 / -1; }
+.material-objects > summary { cursor: pointer; color: #8fa3ad; font-size: .84rem; }
+.material-object { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 9em) auto; gap: 3px; align-items: center; margin-top: 2px; }
+.material-object .material-object-name { overflow: hidden; padding: 2px 5px; text-align: left; text-overflow: ellipsis; white-space: nowrap; font-size: .84rem; }
+.material-object select { min-width: 0; font-size: .82rem; }
+.material-object.changed .material-object-name { color: #d7a464; }
+/* SONS-3 (note 70): one composing workshop, library | timeline | ZzFX (expert). */
+.sound-recipe:has(.timeline-form) { width: min(86rem, 97vw); }
+.timeline-columns { display: grid; grid-template-columns: 13rem minmax(0, 1fr) auto; gap: 8px; align-items: start; }
+.timeline-centre { display: grid; gap: 0.5rem; min-width: 0; }
+.timeline-library { display: grid; gap: 2px; max-height: 60vh; overflow: auto; padding: 4px 6px; border-radius: 6px; background: #0f1a22; font-size: 0.8rem; }
+.timeline-library h3 { margin: 0 0 2px; font-size: 0.85rem; }
+.timeline-library summary { cursor: pointer; color: #9fb7c6; }
+.timeline-library-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 2px; align-items: center; }
+.timeline-library-name { overflow: hidden; padding: 2px 4px; border-radius: 4px; text-overflow: ellipsis; white-space: nowrap; cursor: grab; }
+.timeline-library-name:hover { background: #1d2f3c; }
+.timeline-library-row button { padding: 0 5px; min-height: 22px; }
+.timeline-expert { max-width: 36rem; padding: 4px 6px; border-radius: 6px; background: #0f1a22; }
+.timeline-expert:not([open]) { writing-mode: vertical-rl; }
+.timeline-expert > summary { cursor: pointer; color: #9fb7c6; font-size: 0.85rem; }
+.timeline-expert canvas { max-width: 100%; }
+.timeline-actions { flex-wrap: wrap; }
+.timeline-actions label { display: inline-flex; align-items: center; gap: 4px; font-size: 0.8rem; }
+.timeline-actions input[type='number'] { width: 3.6rem; }
+/* Folded: one line, every track's blocks over each other, settings hidden. */
+.timeline-folded .timeline { --timeline-settings: 0px; }
+.timeline-folded .timeline-settings { display: none; }
+.timeline-folded .timeline-lanes { display: grid; }
+.timeline-folded .timeline-lane { grid-area: 1 / 1; border-top: 0; pointer-events: none; }
+.timeline-folded .timeline-lane + .timeline-lane .timeline-strip { background: transparent; }
+.timeline-folded .timeline-block { pointer-events: auto; }

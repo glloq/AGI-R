@@ -308,11 +308,12 @@ export class RoomLights {
   /**
    * Direction (unit vector) from `position` towards the closest lit room light within its range:
    * the robot's soft shadow stretches away from it in rooms without sun. Undefined in the dark.
+   * `anyLit`: every lit lamp counts, drawn this frame or not (the still shadows of RENDU-2).
    */
-  towardsNearestLit(position: readonly number[]) {
+  towardsNearestLit(position: readonly number[], anyLit = false) {
     let best: { light: T.Light; distance: number } | undefined;
     for (const { light, fixed } of this.lights) {
-      if (!(light.visible || fixed) || light.intensity <= 0) continue;
+      if (!(anyLit || light.visible || fixed) || light.intensity <= 0) continue;
       const distance = Math.hypot(light.position.x - position[0]!, light.position.y - position[1]!, light.position.z - position[2]!);
       const range = (light as T.PointLight).distance || Infinity;
       if (distance <= range && (!best || distance < best.distance)) best = { light, distance };
@@ -320,6 +321,11 @@ export class RoomLights {
     if (!best) return undefined;
     const { x, y, z } = best.light.position;
     return new T.Vector3(x - position[0]!, y - position[1]!, z - position[2]!).normalize();
+  }
+
+  /** The lamps lit now, as one key (the still shadows are stretched again when it changes). */
+  litKey() {
+    return this.lights.filter(item => item.light.intensity > 0).map(item => item.entity.id).join(',');
   }
 
   /** Gives the lamps of the fixed path, in their current state, to the shaders. */

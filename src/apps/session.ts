@@ -67,7 +67,7 @@ import { audioProfileOf } from '../content/audio-profiles';
 import { designProfileOf } from '../content/resources/profile';
 import { rollOf } from '../audio/rolling';
 import { KNOCK_FULL_SPEED, KNOCK_QUIET, KNOCK_REACH, LANDING_FULL_SPEED, bumpSettings, gagSettings, knockSettings } from '../audio/impacts';
-import { entityFamily, familySound } from '../content/material-sounds';
+import { entityFamily, familySound, objectImpact } from '../content/material-sounds';
 import { prepareEyesBoot } from './robot-eyes-boot';
 import { adaptiveResolution, comicMode, reducedAnimations, soundEnabled } from './layout';
 import { bodyOnly, EDGE_DROP, inclineOf, LOW_BATTERY, PERCHED_HEIGHT, reactionForAction, RobotMood, STARTLING, type MoodPose, type Reaction } from '../runtime/robot-mood';
@@ -1521,7 +1521,9 @@ export function startSession(
       // The robot's own sound in Sons (2026-12-17) first, then the level's sound for the family met.
       const assigned = world.room.settings?.actionSounds?.[label === 'knock' ? 'bump' : 'landing'];
       if (assigned === 'silent') return;
-      const own = assigned && assigned !== 'thud' ? assigned : familySound(world.room, family, 'impact');
+      // SONS-2: an object's own choc comes before its family's (« silent »: the robot's gag alone).
+      const object = objectImpact(entity);
+      const own = assigned && assigned !== 'thud' ? assigned : object === 'silent' ? undefined : object ?? familySound(world.room, family, 'impact');
       const now = performance.now();
       const turn = gagTurn++;
       const played = own
@@ -1542,7 +1544,9 @@ export function startSession(
       for (const { block, speed } of world.blockKnocks) {
         if (!running || options.editable || options.autopilot) break;
         const family = entityFamily(block);
-        const own = familySound(world.room, family, 'impact');
+        const object = objectImpact(block);
+        if (object === 'silent') continue;
+        const own = object ?? familySound(world.room, family, 'impact');
         const strength = Math.min(1, speed / KNOCK_FULL_SPEED);
         const source = block.soundReach === undefined ? { ...block, soundReach: KNOCK_REACH } : block;
         const { gain, muffled } = soundPath(source, world.player, audioBarriers, openForAudio, world.position(block));
