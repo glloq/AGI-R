@@ -54,7 +54,6 @@ test('onglet ZIA : la distribution compte les écrans de chacune et change qui u
   await expect(bar.locator('[data-cast-who="bleu"]')).toHaveAttribute('data-cast-shown', '0');
   await bar.locator('[data-cast-who="bleu"]').click();
   await expect(bar.locator('[data-cast-who="bleu"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(bar.locator('[data-cast-detail]')).toContainText('Maintenance (bleu)');
   await bar.locator('[data-cast-screens] summary').click();
   await bar.locator('[data-cast-screen="ecran-zia"]').selectOption('bleu');
   await expect(bar.locator('[data-cast-who="bleu"]')).toHaveAttribute('data-cast-shown', '1');

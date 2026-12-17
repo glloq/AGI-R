@@ -44,10 +44,9 @@ test('atelier ZIA : pleine largeur, trois colonnes, lieux sur le plan, réseau d
   // Undone with the room's history.
   await page.keyboard.press('Control+z');
   await expect(places.locator('[data-zia-place-room]').first()).toHaveAttribute('data-network', '3');
-  // « Salle 3D » brings the room back on the left.
-  await dock.locator('[data-term-wide]').click();
-  await expect(shell).toHaveAttribute('data-terminals', 'room');
-  expect((await dock.boundingBox())!.x).toBeGreaterThan(300);
+  // greg 2026-12-18: no « Salle 3D » button; the page keeps the whole width.
+  await expect(dock.locator('[data-term-wide]')).toHaveCount(0);
+  await expect(shell).toHaveAttribute('data-terminals', 'edit');
 });
 
 // Lot Z-10 (greg, réponse 483) : ses répliques types, réutilisables, réécrites ou ajoutées pour le

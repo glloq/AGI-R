@@ -95,8 +95,6 @@ export function mountCastBar(host: CastBarHost) {
       button.setAttribute('aria-pressed', String(id === chosen));
       button.dataset.castShown = String(shown);
     }
-    const member = aiCast[chosen];
-    const own = screens.filter(entity => castOf(entity.zia) === chosen);
     const list = h('ul', { className: 'cast-screens' });
     for (const entity of screens) {
       const select = h('select');
@@ -114,16 +112,8 @@ export function mountCastBar(host: CastBarHost) {
     const fold = h('details', { className: 'cast-screens-fold', open: listOpen }, h('summary', { textContent: `Écrans du niveau et qui ils montrent (${screens.length})` }), list);
     fold.dataset.castScreens = '';
     fold.ontoggle = () => { listOpen = fold.open; };
-    detail.replaceChildren(
-      h('p', {},
-        h('strong', { textContent: `${member.name} (${member.colour})` }),
-        ` · ${own.length ? `sur ${own.length} écran${own.length > 1 ? 's' : ''} du niveau` : 'sur aucun écran du niveau'}. `,
-        chosen === 'zia'
-          ? 'Les échanges, humeurs et le téléphone ci-dessous sont les siens.'
-          : `Elle prête son visage aux écrans choisis ; ce qu’elle dit et ses humeurs suivent encore la logique de ZIA (personnalités propres : lot IA-3).`),
-      screens.length
-        ? fold
-        : h('p', { className: 'hint', textContent: 'Aucun écran du niveau ne montre d’IA : dans Construire, cochez « ZIA peut s’afficher sur cet écran » sur un écran du kit.' }));
+    // greg 2026-12-18: no text under the cast; the chosen card says who is set, the fold lists the screens.
+    detail.replaceChildren(...(screens.length ? [fold] : []));
   }
 
   // Drawn by the page's own render (the room is not there yet when the page is built).
