@@ -1,3 +1,4 @@
+import { ductFillEntities } from './duct-fill';
 import { intersection, normalize, subtractAll, type Point, type Rect } from './plan-rects';
 import { frameFor } from './opening-frame';
 import type { Entity, FloorPlan } from './room';
@@ -996,6 +997,8 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
       } as Entity);
     });
   }
+  // Its insides (lot CONDUITS-2): cables, pipes, LED points, decor gathered by kind.
+  entities.push(...ductFillEntities(duct, sides, levels, height, HALF));
   entities.push(...openingEntities(duct, places, bottoms, around));
   // The volume: the inside of each side, from mouth to mouth; one zone for the whole duct whose
   // parts are the sides (v92, PL-29), by 12 sides at most.

@@ -172,3 +172,7 @@
 .room-side .room-free { display: flex; flex-wrap: wrap; gap: 4px; }
 .room-side .room-free button { flex: 1 1 auto; height: 28px; margin: 0; padding: 0 6px; font-size: 12px; white-space: nowrap; }
 .room-side .room-free button[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
+/* Lot CONDUITS-2: the two gauges of a duct. */
+.duct-gauges { display: flex; gap: 4px; }
+.duct-gauges button { flex: 1; height: 28px; margin: 0; padding: 0 6px; font-size: 12px; white-space: nowrap; }
+.duct-gauges button[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }

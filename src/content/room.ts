@@ -918,6 +918,13 @@ export const floorPlanSchema = z.strictObject({
     /** Strip lights under its roof, one per side (v68, PL-10c). */
     light: z.optional(z.boolean()),
     /**
+     * What runs inside it (lot CONDUITS-2, note 36 de greg): cables, pipes or both along its walls
+     * (decor, R-01 drives over them); absent, an empty air duct.
+     */
+    fill: z.optional(z.enum(['cables', 'pipes', 'both'])),
+    /** Small LED points under its roof, a soft glow without a light (lot CONDUITS-2). */
+    leds: z.optional(z.literal(true)),
+    /**
      * Height of its inside floor above the room's (v66, PL-10b-2), on a slab, with a ramp (up to
      * 30 cm) or stairs at each mouth; absent, on the floor.
      */

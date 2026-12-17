@@ -11,6 +11,7 @@ import { surfaceHit } from '../content/tube-route';
 import { alongAxis, onLevel } from '../content/tube-points';
 import { clampLevel, ductBase, ductCentre, ductHandles, ductMiddles, ductOutline, HANDLE_LIFT, movedPoints, sideAt, snapTo, squareCorner } from '../content/duct-edit';
 import { DUCT_PRESETS, type DuctPresetId } from '../content/duct-presets';
+import { DUCT_FILLS, DUCT_GAUGES, ductGauge, type DuctFill, type DuctGauge } from '../content/duct-fill';
 
 /*
  * « Conduits », a tool of the « Outils » tab (lot CD-1, docs/81; greg 2026-12-12): the ducts of the
@@ -83,6 +84,9 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
   let height: number = DUCT.height;
   let look: DuctLook = 'alu';
   let light = true;
+  /** What runs inside the next duct and its LED points (lot CONDUITS-2). */
+  let fill: DuctFill | 'none' = 'none';
+  let leds = false;
   /** Kind of the next duct (lot CD-2) and its settings. */
   let kind: DuctPresetId = 'simple';
   let hatchEnds: 'start' | 'end' | 'both' = 'end';
@@ -280,6 +284,9 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
           <svg class="route-tool-picture" viewBox="0 0 72 44" aria-hidden="true">${preset.picture}</svg><span>${escape(preset.name)}</span>${preset.ready ? '' : '<small>bientôt</small>'}</button>`).join('')}</div></section>
       <section class="duct-new"><h4>2 · Réglages du conduit : ${escape(DUCT_PRESETS.find(item => item.id === kind)!.name.toLowerCase())}</h4>
         ${kindSettings()}
+        <div class="duct-gauges" role="group" aria-label="Gabarit">${(Object.entries(DUCT_GAUGES) as [DuctGauge, (typeof DUCT_GAUGES)[DuctGauge]][]).map(([key, item]) => `<button type="button" data-duct-gauge="${key}" aria-pressed="${ductGauge(height) === key}" title="${escape(item.help)}">${escape(item.label)}</button>`).join('')}</div>
+        <label>Intérieur <select data-duct-fill>${Object.entries(DUCT_FILLS).map(([key, label]) => `<option value="${key}"${key === fill ? ' selected' : ''}>${escape(label)}</option>`).join('')}</select></label>
+        <label class="duct-check"><input type="checkbox" data-duct-leds${leds ? ' checked' : ''}> Points LED (lumière douce)</label>
         <label>Hauteur intérieure <select data-duct-height>${DUCT_HEIGHTS.map(value => `<option value="${value}"${Math.abs(value - height) < 1e-6 ? ' selected' : ''}>${Math.round(value * 100)} cm</option>`).join('')}</select></label>
         <small class="duct-fit">${fit}</small>
         <label>Habillage <select data-duct-look>${Object.entries(DUCT_LOOKS).map(([key, item]) => `<option value="${key}"${key === look ? ' selected' : ''}>${item.label}</option>`).join('')}</select></label>
@@ -297,6 +304,8 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
         <label class="duct-row">Habillage <select data-duct-chosen-look>${Object.entries(DUCT_LOOKS).map(([key, item]) => `<option value="${key}"${key === ductLook(duct) ? ' selected' : ''}>${item.label}</option>`).join('')}</select></label>
         <label class="duct-row">Hauteur intérieure <select data-duct-chosen-height>${[...new Set([...DUCT_HEIGHTS, ductHeight(duct)])].sort((a, b) => a - b).map(value => `<option value="${value}"${Math.abs(value - ductHeight(duct)) < 1e-6 ? ' selected' : ''}>${Math.round(value * 100)} cm</option>`).join('')}</select></label>
         <label class="duct-check"><input type="checkbox" data-duct-chosen-light${duct.light ? ' checked' : ''}> Lumière</label>
+        <label class="duct-row">Intérieur <select data-duct-chosen-fill>${Object.entries(DUCT_FILLS).map(([key, label]) => `<option value="${key}"${key === (duct.fill ?? 'none') ? ' selected' : ''}>${escape(label)}</option>`).join('')}</select></label>
+        <label class="duct-check"><input type="checkbox" data-duct-chosen-leds${duct.leds ? ' checked' : ''}> Points LED</label>
         ${point !== undefined ? `<label class="duct-row">Hauteur du point ${point + 1} <select data-duct-point-level>${levelChoices(ductLevels(duct)[point] ?? 0)}</select></label>` : ''}
         ${[0, 1].map(end => `<label class="duct-row">${end ? 'Arrivée' : 'Départ'} <select data-duct-end="${end}">${(['open', 'hatch', 'auto', 'key', 'cap'] as const).filter(value => value !== 'key' || endKind(duct, end as 0 | 1) === 'key').map(value => `<option value="${value}"${endKind(duct, end as 0 | 1) === value ? ' selected' : ''}>${({ open: 'Ouvert', hatch: 'Trappe commandée', auto: 'Trappe automatique', key: 'Trappe à clé ou disquette', cap: 'Fermé (cul-de-sac)' })[value]}</option>`).join('')}</select>${endKind(duct, end as 0 | 1) === 'key' ? `<select data-duct-key="${end}" title="L’objet que R-01 pose dans le lecteur, à côté de la trappe">${keyChoices(duct.hatchKey?.[end] ?? '')}</select>` : ''}${endKind(duct, end as 0 | 1) === 'hatch' && host.automate ? `<button type="button" class="duct-automate" data-duct-automate="${end}" title="Ouvre « Automatiser » sur une réaction qui commande cette trappe">⚡</button>` : ''}</label>`).join('')}
         ${fallsAndJumps(whole, duct)}
@@ -329,6 +338,15 @@ ${duct && whole && !drawing ? chosenCard : creation}
     if (heightSelect) heightSelect.onchange = event => { height = Number((event.target as HTMLSelectElement).value); render(); drawGuides(); };
     const lookSelect = q<HTMLSelectElement>('[data-duct-look]');
     if (lookSelect) lookSelect.onchange = event => { look = (event.target as HTMLSelectElement).value as DuctLook; };
+    for (const button of element.querySelectorAll<HTMLButtonElement>('[data-duct-gauge]')) button.onclick = () => {
+      height = DUCT_GAUGES[button.dataset.ductGauge as DuctGauge].height;
+      render();
+      drawGuides();
+    };
+    const fillSelect = q<HTMLSelectElement>('[data-duct-fill]');
+    if (fillSelect) fillSelect.onchange = () => { fill = fillSelect.value as DuctFill | 'none'; };
+    const ledsBox = q<HTMLInputElement>('[data-duct-leds]');
+    if (ledsBox) ledsBox.onchange = () => { leds = ledsBox.checked; };
     const lightBox = q<HTMLInputElement>('[data-duct-light]');
     if (lightBox) lightBox.onchange = event => { light = (event.target as HTMLInputElement).checked; };
     const drawButton = q<HTMLButtonElement>('[data-duct-draw]');
@@ -415,6 +433,10 @@ ${duct && whole && !drawing ? chosenCard : creation}
     if (chosenLook) chosenLook.onchange = () => restyle((storeyOnly, id) => ({ plan: restyleDuct(storeyOnly, id, { look: chosenLook.value as DuctLook }) }));
     const chosenLight = q<HTMLInputElement>('[data-duct-chosen-light]');
     if (chosenLight) chosenLight.onchange = () => restyle((storeyOnly, id) => ({ plan: restyleDuct(storeyOnly, id, { light: chosenLight.checked }) }));
+    const chosenFill = q<HTMLSelectElement>('[data-duct-chosen-fill]');
+    if (chosenFill) chosenFill.onchange = () => restyle((storeyOnly, id) => ({ plan: restyleDuct(storeyOnly, id, { fill: chosenFill.value as DuctFill | 'none' }) }));
+    const chosenLeds = q<HTMLInputElement>('[data-duct-chosen-leds]');
+    if (chosenLeds) chosenLeds.onchange = () => restyle((storeyOnly, id) => ({ plan: restyleDuct(storeyOnly, id, { leds: chosenLeds.checked }) }));
     const chosenHeight = q<HTMLSelectElement>('[data-duct-chosen-height]');
     if (chosenHeight) chosenHeight.onchange = () => restyle((storeyOnly, id) => setDuctHeight(storeyOnly, id, Number(chosenHeight.value)));
     for (const select of element.querySelectorAll<HTMLSelectElement>('[data-duct-key]')) select.onchange = () => setEnd(Number(select.dataset.ductKey) as 0 | 1, 'key', select.value);
@@ -695,7 +717,10 @@ ${duct && whole && !drawing ? chosenCard : creation}
       const made = interpretDuct(storeyOnly, points, hatches, height, 0, { look, light, ...(levels ? { levels } : {}), ...(capped ? { capped } : {}) });
       // Lot CD-3: the hatches of an « Ouverture automatique » open as R-01 comes.
       // Lot CD-4: the hatch of a « Clé ou disquette » takes the object chosen (none yet: commanded).
-      const extra = kind === 'auto' && hatches ? { hatchAuto: hatches } : kind === 'locked' && hatches && keyItem ? { hatchKey: hatches.map(on => (on ? keyItem : '')) as [string, string] } : undefined;
+      const hatchExtra = kind === 'auto' && hatches ? { hatchAuto: hatches } : kind === 'locked' && hatches && keyItem ? { hatchKey: hatches.map(on => (on ? keyItem : '')) as [string, string] } : undefined;
+      // Lot CONDUITS-2: its insides.
+      const inside = { ...(fill !== 'none' ? { fill } : {}), ...(leds ? { leds: true as const } : {}) };
+      const extra = hatchExtra || fill !== 'none' || leds ? { ...hatchExtra, ...inside } : undefined;
       if (made.kind === 'duct') return { plan: extra ? { ...made.plan, ducts: made.plan.ducts.map(item => (before.has(item.id) ? item : { ...item, ...extra })) } : made.plan };
       reason = made.kind === 'invalid' ? made.reason : 'Conduit impossible ainsi.';
       return { reason };
