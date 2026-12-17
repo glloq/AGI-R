@@ -61,8 +61,8 @@ test('réactions : liste par énigme, fiche lue en phrase, nouvelle réaction de
   await expect(sentence).toHaveText('Quand on actionne « Interrupteur libre » : Basculer « Porte libre ».');
   // « + action » opens the families of actions; « Attendre », then 2 s.
   await card.locator('[data-key="do.add"]').click();
-  // 31 entries since « ZIA écrit », « Réseau de ZIA » (lots Z-3 to Z-7) and « Afficher les scores » (Z-13).
-  await expect(card.locator('[data-rx-picker="do"] [data-rx-pick]')).toHaveCount(31);
+  // 32 entries since « ZIA écrit », « Réseau de ZIA » (lots Z-3 to Z-7), « Afficher les scores » (Z-13) and « Lancer un dialogue » (DG-1).
+  await expect(card.locator('[data-rx-picker="do"] [data-rx-pick]')).toHaveCount(32);
   await card.locator('[data-rx-pick="wait"]').click();
   await expect(card.locator('[data-rx-picker]')).toHaveCount(0);
   await card.locator('[data-key="do.1.seconds"]').fill('2');
