@@ -413,3 +413,4 @@
 .sound-recipe .zzfx-envelope-plot button { position: absolute; transform: translate(-50%, -50%); width: 20px; height: 20px; min-height: 0; padding: 0; border-radius: 50%; font-size: .73rem; font-weight: 700; color: #17252e; background: #efbe78; cursor: ew-resize; touch-action: none; }
 .sound-recipe .zzfx-envelope-plot button[data-envelope-handle='decay'] { cursor: move; }
 .zzfx-envelope-values, .zzfx-envelope .hint { margin: 4px 0 0; font-size: .73rem; }
+.timeline-block[data-selected] { outline: 1px solid #d7a464; }

@@ -6,7 +6,7 @@ import { soundBankIssues } from '../src/content/sound-bank';
 import { roomSchema } from '../src/content/room-migrations';
 import { acousticLabRoom } from '../src/content/maps/acoustic-lab';
 import { soundsForPlay } from '../src/content/sound-export';
-import { compactPart, partsSeconds, soundSeconds } from '../src/apps/sound-editor/timeline-composer';
+import { clipsOverlap, compactPart, partsSeconds, soundSeconds } from '../src/apps/sound-editor/timeline-composer';
 import { fakeAudioContext } from './fake-audio';
 
 let audio: ReturnType<typeof fakeAudioContext>;
@@ -73,4 +73,21 @@ it('Le catalogue conserve les familles du Lab et masque les dépendances circula
   const refs = groups.flatMap(group => group.entries.map(entry => entry.ref));
   expect(refs).not.toContain('son-a');
   expect(refs).not.toContain('son-b');
+});
+
+it('Compositeur : les silences entre répétitions peuvent recevoir un autre bloc', () => {
+  const pattern = { delay: 0, repeat: 3, every: 0.5 };
+  expect(clipsOverlap(pattern, 0.2, { delay: 0.2, repeat: 1, every: 0 }, 0.2)).toBe(false);
+  expect(clipsOverlap(pattern, 0.2, { delay: 0.45, repeat: 1, every: 0 }, 0.2)).toBe(true);
+  expect(clipsOverlap(pattern, 0.2, { delay: 1.15, repeat: 1, every: 0 }, 0.2)).toBe(true);
+});
+
+it('Compositeur : la piste est conservée dans le niveau et retirée de l’export joueur', () => {
+  const room = acousticLabRoom();
+  const parts = [{ ref: 'click', lane: 0 }, { ref: 'thud', delay: 0.5, lane: 0 }];
+  const parsed = roomSchema.parse({ ...room, settings: { ...room.settings, soundLibrary: { ...room.settings?.soundLibrary,
+    'son-piste': { label: '-', base: 'thud', recipe, parts },
+  }, actionSounds: { push: 'son-piste' } } });
+  expect(parsed.settings?.soundLibrary?.['son-piste']?.parts).toEqual(parts);
+  expect(soundsForPlay(parsed).room.settings?.soundLibrary?.['son-piste']?.parts).toEqual([{ ref: 'click' }, { ref: 'thud', delay: 0.5 }]);
 });

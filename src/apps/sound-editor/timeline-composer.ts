@@ -31,13 +31,14 @@ export interface TimelineHost {
 type Library = NonNullable<NonNullable<Room['settings']>['soundLibrary']>;
 type Variant = NonNullable<Library[VariantId]>;
 type Track = { ref: VariantId | Cue; delay: number; gain: number; pitch: number; repeat: number; every: number };
-const defaultTrack = (ref: Track['ref'] = 'click', delay = 0): Track => ({ ref, delay, gain: 1, pitch: 1, repeat: 1, every: 0.25 });
+type Clip = Track & { lane: number };
+const defaultTrack = (ref: Track['ref'] = 'click', delay = 0, lane = 0): Clip => ({ ref, delay, lane, gain: 1, pitch: 1, repeat: 1, every: 0.25 });
 
 /** Seconds a layered synth sound lasts. */
 const layersSeconds = (layers: SynthAsset, speed = 1) => layers.reduce((most, layer) => Math.max(most, (layer.delay ?? 0) + layer.seconds), 0) / speed;
 
 /** How long a sound of the engine or of the level lasts (for its block on the timeline). */
-export function soundSeconds(room: Room | undefined, ref: string, depth = 0): number {
+export function soundSeconds(room: Room | undefined, ref: string, depth = 0, pitch = 1): number {
   if (isEngineCue(ref)) {
     const own = room?.settings?.audio?.[ref];
     return layersSeconds(own?.layers ?? CUE_ASSETS[ref], own?.speed);
@@ -45,15 +46,16 @@ export function soundSeconds(room: Room | undefined, ref: string, depth = 0): nu
   const variant = room?.settings?.soundLibrary?.[ref as VariantId];
   if (!variant || depth > 3) return 0.2;
   const speed = variant.recipe.speed ?? 1;
-  if (variant.zzfx) return zzfxLength(variant.zzfx) / ZZFX_RATE;
-  if (variant.sample) return room?.settings?.soundFiles?.[variant.sample]?.seconds ?? 0.5;
-  if (variant.parts) return partsSeconds(room, variant.parts, depth + 1) / speed;
+  const tone = pitch * (variant.recipe.pitch ?? 1);
+  if (variant.zzfx) return zzfxLength(variant.zzfx) / (ZZFX_RATE * speed * tone);
+  if (variant.sample) return (room?.settings?.soundFiles?.[variant.sample]?.seconds ?? 0.5) / (speed * tone);
+  if (variant.parts) return partsSeconds(room, variant.parts, depth + 1, tone) / speed;
   return layersSeconds(variant.recipe.layers ?? CUE_ASSETS[variant.base], speed);
 }
 
 /** How long the tracks last together: the end of the last play of the longest. */
-export function partsSeconds(room: Room | undefined, parts: readonly SoundPart[], depth = 0) {
-  return parts.reduce((most, part) => Math.max(most, (part.delay ?? 0) + ((part.repeat ?? 1) - 1) * (part.every ?? 0.25) + soundSeconds(room, part.ref, depth) / (part.pitch ?? 1)), 0);
+export function partsSeconds(room: Room | undefined, parts: readonly SoundPart[], depth = 0, pitch = 1) {
+  return parts.reduce((most, part) => Math.max(most, (part.delay ?? 0) + ((part.repeat ?? 1) - 1) * (part.every ?? 0.25) + soundSeconds(room, part.ref, depth, pitch * (part.pitch ?? 1))), 0);
 }
 
 /** A track as the level keeps it: what equals the default is left out. */
@@ -68,6 +70,16 @@ export function compactPart(track: Track): SoundPart {
   };
 }
 
+/** Intersections of audible intervals, not of the empty gaps between repeats. */
+export function clipsOverlap(a: Pick<Track, 'delay' | 'repeat' | 'every'>, aLength: number, b: typeof a, bLength: number) {
+  for (let i = 0; i < a.repeat; i++) for (let j = 0; j < b.repeat; j++) {
+    const first = a.delay + i * a.every;
+    const second = b.delay + j * b.every;
+    if (first < second + bLength - 1e-6 && second < first + aLength - 1e-6) return true;
+  }
+  return false;
+}
+
 const GRID = 0.01;
 const snap = (seconds: number, fine: boolean) => Math.max(0, Math.round(seconds / (fine ? GRID : 0.05)) * (fine ? GRID : 0.05));
 const fixed = (seconds: number) => `${seconds.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} s`;
@@ -77,8 +89,8 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   const { dialog } = host;
   const start = host.room();
   const own = key ? start?.settings?.soundLibrary?.[key] : undefined;
-  const tracks: Track[] = (own?.parts ?? [{ ref: 'click' as Cue }]).map(part => ({
-    ref: part.ref, delay: part.delay ?? 0, gain: part.gain ?? 1, pitch: part.pitch ?? 1, repeat: part.repeat ?? 1, every: part.every ?? 0.25,
+  const tracks: Clip[] = (own?.parts ?? [{ ref: 'click' as Cue } as SoundPart]).map((part, index) => ({
+    lane: part.lane ?? index, ref: part.ref, delay: part.delay ?? 0, gain: part.gain ?? 1, pitch: part.pitch ?? 1, repeat: part.repeat ?? 1, every: part.every ?? 0.25,
   }));
   const name = el('input', { type: 'text', maxLength: 60, required: true, value: own?.label ?? 'Son composé', ariaLabel: 'Nom du son' });
   const volume = el('input', { type: 'range', min: '0', max: '100', step: '1', value: String(Math.round(host.level() * 100)), ariaLabel: 'Volume d’écoute' });
@@ -102,10 +114,20 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   const groups = composerGroups(start, host.labels, host.sections, key);
   const refs = new Map(groups.flatMap(group => group.entries.map(entry => [entry.ref, entry.label] as const)));
   const settings = el('div', { className: 'compo-selection' });
-  const addTrack = (ref: Track['ref'] = 'click', delay = 0) => {
-    if (tracks.length >= MAX_SOUND_PARTS) { warning.textContent = `Au plus ${MAX_SOUND_PARTS} pistes.`; return; }
+  const rowIds = () => [...new Set(tracks.map(clip => clip.lane))].sort((a, b) => a - b);
+  const laneNumber = (id: number) => rowIds().indexOf(id) + 1;
+  const overlaps = (candidate: Clip, prior?: Clip) => {
+    const room = withDrafts(host.room());
+    return tracks.some(other => other !== prior && other.lane === candidate.lane &&
+      clipsOverlap(candidate, soundSeconds(room, candidate.ref, 0, candidate.pitch), other, soundSeconds(room, other.ref, 0, other.pitch)));
+  };
+  const collision = () => { warning.textContent = 'Ce bloc chevauche un autre son de la piste.'; };
+  const addTrack = (ref: Track['ref'] = 'click') => {
+    if (tracks.length >= MAX_SOUND_PARTS) { warning.textContent = `Au plus ${MAX_SOUND_PARTS} blocs.`; return; }
+    // Keep newly added rows below old rows even when a row was removed earlier.
+    rowIds().forEach((id, next) => { if (next !== id) for (const clip of tracks) if (clip.lane === id) clip.lane = next; });
     selected = tracks.length;
-    tracks.push(defaultTrack(ref, delay));
+    tracks.push(defaultTrack(ref, 0, rowIds().length));
     render();
   };
   const add = button('+ Piste', () => addTrack());
@@ -123,7 +145,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     const seconds = span();
     const room = withDrafts(host.room());
     const hits = tracks.reduce((sum, track) => sum + track.repeat, 0);
-    total.textContent = `Durée ${fixed(partsSeconds(room, tracks.map(compactPart)))} · ${tracks.length} piste${tracks.length > 1 ? 's' : ''} · ${hits} son${hits > 1 ? 's' : ''} joué${hits > 1 ? 's' : ''}`;
+    total.textContent = `Durée ${fixed(partsSeconds(room, tracks.map(compactPart)))} · ${rowIds().length} piste${rowIds().length > 1 ? 's' : ''} · ${hits} son${hits > 1 ? 's' : ''} joué${hits > 1 ? 's' : ''}`;
     warning.textContent = hits > MAX_SOUND_HITS ? `Au plus ${MAX_SOUND_HITS} sons joués en tout : retirez des répétitions.` : '';
     add.disabled = tracks.length >= MAX_SOUND_PARTS;
     const minorStep = Math.max(0.25, 2 ** Math.ceil(Math.log2(seconds / 120)));
@@ -134,30 +156,32 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
       tick.style.left = `${(at / seconds) * 100}%`;
       return tick;
     }));
-    lanes.replaceChildren(...tracks.map((track, index) => lane(track, index, seconds, room)));
+    lanes.replaceChildren(...rowIds().map(id => lane(id, seconds, room)));
     renderSelection();
   }
 
   function renderSelection() {
     edited = undefined;
     const track = tracks[selected];
-    lanes.querySelectorAll<HTMLElement>('[data-timeline-lane]').forEach((row, index) => row.toggleAttribute('data-selected', index === selected));
+    lanes.querySelectorAll<HTMLElement>('[data-timeline-lane]').forEach(row => row.toggleAttribute('data-selected', Number(row.dataset.timelineLane) === track?.lane));
+    lanes.querySelectorAll<HTMLElement>('[data-timeline-block]').forEach(block => block.toggleAttribute('data-selected', block.dataset.timelineBlock?.split(':')[0] === String(selected)));
     if (!track) { settings.replaceChildren(el('p', { className: 'hint' }, 'Sélectionnez un bloc.')); return; }
     const pitch = el('input', { type: 'number', min: '0.25', max: '4', step: 'any', value: String(track.pitch), required: true });
     pitch.dataset.timelinePitch = String(selected);
     pitch.onchange = () => {
       if (!pitch.reportValidity()) { pitch.value = String(track.pitch); return; }
+      if (overlaps({ ...track, pitch: pitch.valueAsNumber }, track)) { pitch.value = String(track.pitch); collision(); return; }
       track.pitch = pitch.valueAsNumber;
       render();
       settings.querySelector('input')?.focus();
     };
     const variant = !isEngineCue(track.ref) ? libraryOf(host.room())[track.ref] : undefined;
     settings.replaceChildren(el('p', { className: 'compo-selected-name' }, variant?.label ?? refs.get(track.ref) ?? track.ref),
-      el('p', { className: 'hint' }, `Piste ${selected + 1} · départ ${fixed(track.delay)}`), field('Hauteur (×)', pitch));
+      el('p', { className: 'hint' }, `Piste ${laneNumber(track.lane)} · départ ${fixed(track.delay)}`), field('Hauteur (×)', pitch));
     if (variant?.zzfx) settings.append(button('Régler le son ZzFX', () => editZzfx(track, variant)));
   }
 
-  function editZzfx(track: Track, source: Variant) {
+  function editZzfx(track: Clip, source: Variant) {
     const make = (zzfx: (number | null)[], seed: number): Variant => ({ ...source, zzfx, seed });
     const designer = zzfxDesigner(source.zzfx, source.seed ?? 1, {
       compact: true, preview: (params, seed) => { void audition(undefined, make(params, seed)); },
@@ -165,13 +189,17 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     const initial = JSON.stringify(designer.params());
     edited = () => JSON.stringify(designer.params()) !== initial;
     const apply = button('Appliquer à ce bloc', () => {
-      if (!isEngineCue(track.ref) && drafts[track.ref] && tracks.filter(other => other.ref === track.ref).length === 1) {
-        drafts[track.ref] = make(designer.params(), designer.seed());
-      } else {
-        const id: VariantId = `son-${crypto.randomUUID()}`;
-        drafts[id] = { ...make(designer.params(), designer.seed()), label: `${source.label.slice(0, 51)} · réglé` };
-        track.ref = id;
+      const prior = track.ref;
+      const reuse = !isEngineCue(prior) && drafts[prior] && tracks.filter(other => other.ref === prior).length === 1;
+      const id: VariantId = reuse ? prior as VariantId : `son-${crypto.randomUUID()}`;
+      const before = drafts[id];
+      drafts[id] = { ...make(designer.params(), designer.seed()), label: reuse ? source.label : `${source.label.slice(0, 51)} · réglé` };
+      if (overlaps({ ...track, ref: id }, track)) {
+        if (before) drafts[id] = before; else delete drafts[id];
+        collision();
+        return;
       }
+      track.ref = id;
       stop();
       render();
       settings.querySelector('button')?.focus();
@@ -182,34 +210,42 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
       designer.element);
   }
 
-  function lane(track: Track, index: number, seconds: number, room: Room | undefined) {
+  function lane(id: number, seconds: number, room: Room | undefined) {
+    const indices = tracks.flatMap((clip, index) => clip.lane === id ? [index] : []);
+    const index = indices.includes(selected) ? selected : indices[0]!;
+    const track = tracks[index]!;
+    const rowNo = laneNumber(id);
     const sound = el('select', {}, ...choices());
     sound.value = track.ref;
     sound.dataset.timelineSound = String(index);
-    sound.setAttribute('aria-label', `Son de la piste ${index + 1}`);
-    sound.onchange = () => { track.ref = sound.value as Track['ref']; selected = index; render(); lanes.querySelector<HTMLElement>(`[data-timeline-sound="${index}"]`)?.focus(); };
-    const number = (label: string, value: number, min: number, max: number, step: number, set: (value: number) => void, data: string) => {
-      const input = el('input', { type: 'number', required: true, min: String(min), max: String(max), step: String(step), value: String(value) });
-      input.dataset[data] = String(index);
-      input.onchange = () => { if (input.reportValidity()) { set(input.valueAsNumber); render(); lanes.querySelector<HTMLElement>(`[data-timeline-repeat="${index}"]`)?.focus(); } };
-      return field(label, input);
+    sound.setAttribute('aria-label', `Son du bloc sélectionné, piste ${rowNo}`);
+    sound.onchange = () => {
+      const ref = sound.value as Track['ref'];
+      if (overlaps({ ...track, ref }, track)) { sound.value = track.ref; collision(); return; }
+      track.ref = ref; selected = index; render();
+      lanes.querySelector<HTMLElement>(`[data-timeline-sound="${index}"]`)?.focus();
+    };
+    const repeat = el('input', { type: 'number', required: true, min: '1', max: String(MAX_PART_REPEAT), step: '1', value: String(track.repeat) });
+    repeat.dataset.timelineRepeat = String(index);
+    repeat.onchange = () => {
+      if (!repeat.reportValidity()) return;
+      if (overlaps({ ...track, repeat: repeat.valueAsNumber }, track)) { repeat.value = String(track.repeat); collision(); return; }
+      track.repeat = repeat.valueAsNumber; selected = index; render();
+      lanes.querySelector<HTMLElement>(`[data-timeline-repeat="${index}"]`)?.focus();
     };
     const remove = button('✕', () => { tracks.splice(index, 1); if (!tracks.length) tracks.push(defaultTrack()); selected = Math.min(index, tracks.length - 1); render(); });
-    remove.setAttribute('aria-label', `Retirer la piste ${index + 1}`);
-    remove.title = 'Retirer la piste';
+    remove.setAttribute('aria-label', `Retirer le bloc sélectionné de la piste ${rowNo}`);
+    remove.title = 'Retirer le bloc sélectionné';
     const gain = el('input', { type: 'range', min: '0', max: '100', step: '1', value: String(Math.round(track.gain * 100)),
-      ariaLabel: `Volume de la piste ${index + 1}` });
+      ariaLabel: `Volume de la piste ${rowNo}` });
     gain.dataset.timelineGain = String(index);
-    const settings = el('div', { className: 'timeline-settings' }, sound,
-      number('Fois', track.repeat, 1, MAX_PART_REPEAT, 1, value => { track.repeat = value; selected = index; }, 'timelineRepeat'),
-      remove, gain);
+    const controls = el('div', { className: 'timeline-settings' }, sound, field('Fois', repeat), remove, gain);
     const strip = el('div', { className: 'timeline-strip' });
     gain.oninput = () => {
-      track.gain = gain.valueAsNumber / 100;
-      strip.style.setProperty('--compo-clip-opacity', String(0.35 + 0.65 * track.gain));
+      for (const clip of tracks) if (clip.lane === id) clip.gain = gain.valueAsNumber / 100;
+      strip.querySelectorAll<HTMLElement>('.timeline-block').forEach(block => { block.style.opacity = String(0.35 + 0.65 * gain.valueAsNumber / 100); });
     };
-    strip.style.setProperty('--compo-clip-opacity', String(0.35 + 0.65 * track.gain));
-    strip.title = 'Déposer un son du catalogue pour remplacer celui de cette piste.';
+    strip.title = 'Déposer un son du catalogue dans un espace libre de cette piste.';
     strip.ondragover = event => {
       if (!event.dataTransfer?.types.includes(COMPOSER_DRAG)) return;
       event.preventDefault();
@@ -219,26 +255,36 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
       const ref = event.dataTransfer?.getData(COMPOSER_DRAG) as Track['ref'] | undefined;
       if (!ref || !refs.has(ref)) return;
       event.preventDefault();
+      if (tracks.length >= MAX_SOUND_PARTS) { warning.textContent = `Au plus ${MAX_SOUND_PARTS} blocs dans la composition.`; return; }
       const bounds = strip.getBoundingClientRect();
       if (!bounds.width) return;
-      // One part per row in the existing model: dropping on a row sets its sound.
-      selected = index;
-      track.ref = ref;
-      track.delay = Math.min(4, snap((event.clientX - bounds.left) / bounds.width * seconds, event.altKey));
+      const clip = defaultTrack(ref, Math.min(4, snap((event.clientX - bounds.left) / bounds.width * seconds, event.altKey)), id);
+      clip.gain = track.gain;
+      if (overlaps(clip)) { collision(); return; }
+      selected = tracks.length;
+      tracks.push(clip);
       render();
     };
     // A line every quarter of a second, as on the ruler.
     strip.style.backgroundImage = `repeating-linear-gradient(90deg, #26404f 0 1px, transparent 1px ${100 / (seconds * 4)}%)`;
-    const length = soundSeconds(room, track.ref) / track.pitch;
+    for (const clipIndex of indices) blocks(tracks[clipIndex]!, clipIndex, seconds, rowNo, room, strip);
+    const row = el('div', { className: 'timeline-lane' }, controls, strip);
+    row.dataset.timelineLane = String(id);
+    return row;
+  }
+
+  function blocks(track: Clip, index: number, seconds: number, rowNo: number, room: Room | undefined, strip: HTMLElement) {
+    const length = soundSeconds(room, track.ref, 0, track.pitch);
     for (let hit = 0; hit < track.repeat; hit++) {
       const at = track.delay + hit * track.every;
       const block = el('div', { className: hit ? 'timeline-block timeline-repeat' : 'timeline-block', tabIndex: hit > 1 ? -1 : 0 });
       block.style.left = `${(at / seconds) * 100}%`;
       block.style.width = `max(6px, ${(Math.max(0.02, length) / seconds) * 100}%)`;
       block.dataset.timelineBlock = `${index}:${hit}`;
+      block.style.opacity = String(0.35 + 0.65 * track.gain);
       // The first block moves the track; the second sets the time between repeats.
       block.title = hit ? `Répétition ${hit + 1} · glisser la 2e règle l’écart (${fixed(track.every)})` : `Départ ${fixed(track.delay)} · glisser pour déplacer (Alt : au centième)`;
-      block.setAttribute('aria-label', hit ? `Écart des répétitions de la piste ${index + 1} : ${fixed(track.every)}` : `Départ de la piste ${index + 1} : ${fixed(track.delay)}`);
+      block.setAttribute('aria-label', hit ? `Écart des répétitions de la piste ${rowNo} : ${fixed(track.every)}` : `Départ de la piste ${rowNo} : ${fixed(track.delay)}`);
       block.onfocus = () => { if (selected !== index) { selected = index; renderSelection(); } };
       if (hit < 2) {
         const move = (seconds: number) => {
@@ -260,8 +306,10 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
           };
           const finish = (cancel = false) => {
             block.onpointermove = block.onpointerup = block.onpointercancel = null;
-            if (cancel) Object.assign(track, initial);
+            const blocked = !cancel && overlaps(track, track);
+            if (cancel || blocked) Object.assign(track, initial);
             render();
+            if (blocked) collision();
             lanes.querySelector<HTMLElement>(`[data-timeline-block="${index}:${hit}"]`)?.focus();
           };
           block.onpointerup = () => finish();
@@ -270,19 +318,20 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
         block.onkeydown = event => {
           const step = event.shiftKey ? 0.1 : GRID;
           const now = hit ? track.delay + track.every : track.delay;
+          const initial = { delay: track.delay, every: track.every };
           if (event.key === 'ArrowRight') move(now + step);
           else if (event.key === 'ArrowLeft') move(Math.max(0, now - step));
           else return;
           event.preventDefault();
+          const blocked = overlaps(track, track);
+          if (blocked) Object.assign(track, initial);
           render();
+          if (blocked) collision();
           lanes.querySelector<HTMLElement>(`[data-timeline-block="${index}:${hit}"]`)?.focus();
         };
       }
       strip.append(block);
     }
-    const row = el('div', { className: 'timeline-lane' }, settings, strip);
-    row.dataset.timelineLane = String(index);
-    return row;
   }
 
   function stop() {
@@ -376,7 +425,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     if (!room || !label || tracks.reduce((sum, track) => sum + track.repeat, 0) > MAX_SOUND_HITS) return;
     const id: VariantId = key ?? `son-${crypto.randomUUID()}`;
     const before = room.settings?.soundLibrary?.[id];
-    const soundLibrary: Library = { ...room.settings?.soundLibrary, [id]: { ...before, label, base: replaces.value as Cue, recipe: before?.recipe ?? { pitch: 1, gain: 1 }, parts: tracks.map(compactPart) } };
+    const soundLibrary: Library = { ...room.settings?.soundLibrary, [id]: { ...before, label, base: replaces.value as Cue, recipe: before?.recipe ?? { pitch: 1, gain: 1 }, parts: tracks.map((track, index) => ({ ...compactPart(track), ...(laneNumber(track.lane) - 1 !== index ? { lane: laneNumber(track.lane) - 1 } : {}) })) } };
     for (const { ref } of tracks) {
       if (!isEngineCue(ref) && drafts[ref]) soundLibrary[ref] = drafts[ref];
     }

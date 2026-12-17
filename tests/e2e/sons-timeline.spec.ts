@@ -67,12 +67,21 @@ test('Sons : catalogue et inspecteur du modal reprennent les volets du Lab', asy
 
   await search.fill('Choc');
   const strip = form.locator('[data-timeline-lane="1"] .timeline-strip');
-  await catalogue.locator('[data-compo-sound="thud"]').dragTo(strip, { targetPosition: { x: 90, y: 8 } });
-  await expect(form.locator('[data-timeline-sound="1"]')).toHaveValue('thud');
+  await catalogue.locator('[data-compo-sound="thud"]').dragTo(strip, { targetPosition: { x: 1, y: 8 } });
+  await expect(form.getByRole('status')).toContainText('chevauche');
+  await expect(strip.locator('.timeline-block')).toHaveCount(1);
+  await catalogue.locator('[data-compo-sound="thud"]').dragTo(strip, { targetPosition: { x: 165, y: 8 } });
+  await expect(form.locator('[data-timeline-sound="2"]')).toHaveValue('thud');
   await expect(inspector).toContainText('Choc');
+  await expect(strip.locator('.timeline-block')).toHaveCount(2);
   await expect(form.locator('[data-timeline-block="1:0"]')).toBeEmpty();
-  await form.getByRole('button', { name: 'Fermer le compositeur' }).click();
+  await form.getByLabel('Nom du son').fill('Piste avec deux sons');
+  await form.getByRole('button', { name: 'Enregistrer dans le niveau' }).click();
   await expect(form).toBeHidden();
+  await left.getByRole('tab', { name: 'Bibliothèque' }).click();
+  await left.getByRole('button', { name: 'Piste avec deux sons', exact: true }).click();
+  await expect(form.locator('[data-timeline-lane]')).toHaveCount(2);
+  await expect(strip.locator('.timeline-block')).toHaveCount(2);
 });
 
 test('Sons : le réglage ZzFX du compositeur enregistre une copie native et laisse le témoin intact', async ({ page }) => {

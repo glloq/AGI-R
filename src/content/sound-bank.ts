@@ -27,7 +27,7 @@ export const MAX_SOUND_DEPTH = 3;
  * and pitch; `repeat` times in all (1 by default), `every` seconds apart (the timeline of the
  * atelier's compositor, greg 2026-12-13).
  */
-export interface SoundPart { readonly ref: VariantId | Cue; readonly delay?: number; readonly gain?: number; readonly pitch?: number; readonly repeat?: number; readonly every?: number }
+export interface SoundPart { readonly ref: VariantId | Cue; readonly delay?: number; readonly gain?: number; readonly pitch?: number; readonly repeat?: number; readonly every?: number; /** Authoring row, omitted from player exports. */ readonly lane?: number }
 
 /** Whether a part names a sound of the engine rather than one of the bank. */
 export const isEngineCue = (ref: string): ref is Cue => (CUES as readonly string[]).includes(ref);

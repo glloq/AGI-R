@@ -1159,6 +1159,7 @@ export const roomDocumentSchema = z.strictObject({
       parts: z.optional(list(z.strictObject({
         ref: z.union([variantId, z.enum(CUES)]), delay: z.optional(num(0, 4)), gain: z.optional(num(0, 1)), pitch: z.optional(num(0.25, 4)),
         repeat: z.optional(z.int().check(z.minimum(1), z.maximum(MAX_PART_REPEAT))), every: z.optional(num(0.02, 2)),
+        lane: z.optional(z.int().check(z.minimum(0), z.maximum(MAX_SOUND_PARTS - 1))),
       }), 1, MAX_SOUND_PARTS)),
       /** Priority of the sound (A2, 0 a clue … 5 a decoration); absent, its base cue's. */
       priority: z.optional(z.int().check(z.minimum(0), z.maximum(5))),
