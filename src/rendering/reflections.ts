@@ -50,7 +50,9 @@ export function applyReflections(root: Object3D, environment: Texture | null, in
     for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
       if (!(material instanceof MeshStandardMaterial) || seen.has(material)) continue;
       seen.add(material);
-      const wanted = environment && reflective(material) ? environment : null;
+      // Surfaces carry their « Reflectivity » apart from Three.js' metalness (surfaces/reflectivity.ts).
+      const metalness = (material.userData.agiReflectivity as number | undefined) ?? material.metalness;
+      const wanted = environment && reflective({ roughness: material.roughness, metalness }) ? environment : null;
       if (material.envMap !== wanted) {
         material.envMap = wanted;
         material.needsUpdate = true;

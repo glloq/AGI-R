@@ -58,13 +58,13 @@ export const entityFieldsMarkup = `
     </div>
     <p class="uv-summary"><button type="button" data-uv-open title="Placer la texture sur la face : décalage, échelle, angle, miroir">Placer la texture…</button>
       <span class="hint" data-uv-summary></span></p>
-    <details class="finish-group" data-finish-group data-remember="finish"><summary>Finition (rugosité, émission, métal)</summary>
+    <details class="finish-group" data-finish-group data-remember="finish"><summary>Finition (rugosité, émission, reflectivity)</summary>
     <div class="finish-sliders">
       <label data-surface-grain-label hidden>Grain <select data-surface-grain></select></label>
       <label title="0 : brillant, reflets nets · 1 : mat, lumière diffuse.">Rugosité <input data-surface-roughness type="range" min="0" max="1" step="0.05"><output data-finish-out="roughness"></output></label>
       <label title="La face brille de sa propre texture (écran, néon, voyant), même dans le noir ; elle n’éclaire pas ses voisins.">Émission <input data-surface-emission type="range" min="0" max="2" step="0.1"><output data-finish-out="emission"></output></label>
-      <label title="Un métal renvoie son environnement au lieu de la lumière : il brille avec les reflets (profil Qualité) et paraît plus sombre ailleurs. 0 pour la peinture, le bois, le plastique.">Métal <input data-surface-metalness type="range" min="0" max="1" step="0.05"><output data-finish-out="metalness"></output></label>
-      <button type="button" data-finish-reset title="Rugosité et métal du matériau choisi, sans émission">Valeurs du matériau</button>
+      <label title="Reflectivity : combien la face renvoie la lumière des lampes en reflet. 0 : peinture, bois, plastique mat · 1 : surface polie, presque un miroir. La face garde sa couleur ; en Qualité, elle reflète aussi la pièce.">Reflectivity <input data-surface-metalness type="range" min="0" max="1" step="0.05"><output data-finish-out="metalness"></output></label>
+      <button type="button" data-finish-reset title="Rugosité et reflectivity du matériau choisi, sans émission">Valeurs du matériau</button>
     </div>
     </details>
   </fieldset>
