@@ -1,5 +1,6 @@
 import { checkFloorPlan, doorLook, doorMotionsFor, type DoorMotion, doorPlacement, lampProblem, mayLeadNowhere, OPENING_DEFAULTS, OPENING_FRAMES, partitionProblem, partitionRoom, planSegments, roomAt, roomRects, withRects, type DoorLook, type LampLook, type OpeningKind, type Segment } from './floor-plan';
 import { area, closePath, connected, contains, cut, intersection, narrowest, polygonProblem, polygonRects, regions, subtractAll, touching, type Barrier, type Point, type Rect } from './plan-rects';
+import type { DuctFill } from './duct-fill';
 import { DUCT, ductElevation, ductFootprint, ductHeight, ductSides, junctionAt, levelAlong, OUTER, type DuctLook } from './floor-plan-ducts';
 
 const grown = (rect: Rect, by: number): Rect => ({ x: rect.x - by, z: rect.z - by, width: rect.width + by * 2, depth: rect.depth + by * 2 });
@@ -570,7 +571,7 @@ export function linkedDucts(input: FloorPlanInput, id: string, falls = true): st
 }
 
 /** A duct's look or light (PL-10c), and the same for the ducts joined to it by a teleport. */
-export function restyleDuct(input: FloorPlanInput, id: string, patch: { readonly look?: DuctLook; readonly light?: boolean }): FloorPlan {
+export function restyleDuct(input: FloorPlanInput, id: string, patch: { readonly look?: DuctLook; readonly light?: boolean; readonly fill?: DuctFill | 'none'; readonly leds?: boolean }): FloorPlan {
   const plan = floorPlanSchema.parse(input);
   const ids = new Set(linkedDucts(plan, id));
   return { ...plan, ducts: plan.ducts.map(item => {
@@ -578,7 +579,9 @@ export function restyleDuct(input: FloorPlanInput, id: string, patch: { readonly
     const next = { ...item, ...patch };
     if (next.look === 'alu') delete next.look;
     if (!next.light) delete next.light;
-    return next;
+    if (next.fill === 'none') delete next.fill;
+    if (next.leds !== true) delete next.leds;
+    return next as typeof item;
   }) };
 }
 
