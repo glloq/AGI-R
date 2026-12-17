@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry } from 'three';
+import { BoxGeometry, BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, NotEqualStencilFunc, PlaneGeometry, ReplaceStencilOp } from 'three';
 import { expect, test } from 'vitest';
 import type { Entity } from '../src/content/room';
 import { KitLibrary } from '../src/rendering/kit/scene';
@@ -98,13 +98,13 @@ test('la coque de la salle n’a pas de contour, les objets en ont un', () => {
   expect(meshes.filter(mesh => mesh.userData[NO_OUTLINE])).toHaveLength(1);
   const outlines = new Outlines();
   const scene = new Group().add(...meshes);
-  const hull = outlines.decor(scene, meshes)!;
+  const [hull] = outlines.decor(scene, [{ key: 'caisse', batches: meshes }]);
   expect(outlines.hulls).toBe(1);
   // The hull holds the crate only, not the wall.
   const batch = meshes.find(mesh => !mesh.userData[NO_OUTLINE])!;
-  expect(hull.geometry.getAttribute('position').count).toBe(batch.geometry.getAttribute('position').count);
+  expect(hull!.geometry.getAttribute('position').count).toBe(batch.geometry.getAttribute('position').count);
   // A decor built again replaces its hull.
-  expect(outlines.decor(scene, meshes)).not.toBe(hull);
+  expect(outlines.decor(scene, [{ key: 'caisse', batches: meshes }])[0]).not.toBe(hull);
   expect(outlines.hulls).toBe(1);
   expect(hullsOf(scene as unknown as Mesh)).toHaveLength(1);
   outlines.dispose();
@@ -154,4 +154,43 @@ test('la coque commune soude deux matières d’une même boîte', () => {
   const normals = union.getAttribute(OUTLINE_NORMAL);
   expect(normals.count).toBe(36);
   for (let vertex = 0; vertex < normals.count; vertex++) expect(Math.abs(normals.getX(vertex))).toBeCloseTo(1 / Math.sqrt(3), 1);
+});
+
+test('RENDU-1 : un assemblage écrit son numéro dans le stencil, sa coque n’est tracée qu’ailleurs', () => {
+  const kit = new KitLibrary();
+  const crate = { id: 'caisse', label: 'Caisse', position: [0, 0.5, 0], size: [0.6, 0.6, 0.6], color: '#a07040', solid: true, model: 'cargo-crate' } as unknown as Entity;
+  const one = kit.instantiate(crate).object;
+  const two = kit.instantiate({ ...crate, id: 'caisse-2' }).object;
+  const other = kit.instantiate({ ...crate, id: 'caisse-3' }).object;
+  const outlines = new Outlines();
+  outlines.add(one, 'assembly:pile-1');
+  outlines.add(two, 'assembly:pile-1');
+  outlines.add(other, 'caisse-3');
+  const hullOf = (object: typeof one) => {
+    let found: Mesh | undefined;
+    object.traverse(node => { if (node.userData.agirOutlineHull) found = node as Mesh; });
+    return found!;
+  };
+  const idOf = (object: typeof one) => hullOf(object).userData.agirInkId as number;
+  // Same assembly, same number; another object, another one.
+  expect(idOf(one)).toBe(idOf(two));
+  expect(idOf(other)).not.toBe(idOf(one));
+  // A body draws its number (stencil set for its draw only: the material is shared).
+  let body!: Mesh;
+  one.traverse(node => { if ((node as Mesh).isMesh && !node.userData.agirOutlineHull && !body) body = node as Mesh; });
+  const material = body.material as MeshStandardMaterial;
+  body.onBeforeRender(null as never, null as never, null as never, body.geometry, material, null as never);
+  expect(material.stencilWrite).toBe(true);
+  expect(material.stencilRef).toBe(idOf(one));
+  expect(material.stencilZPass).toBe(ReplaceStencilOp);
+  body.onAfterRender(null as never, null as never, null as never, body.geometry, material, null as never);
+  expect(material.stencilWrite).toBe(false);
+  // The hull is drawn where the stencil differs from its number, and writes nothing.
+  const hull = hullOf(other);
+  hull.onBeforeRender(null as never, null as never, null as never, hull.geometry, outlines.material, null as never);
+  expect(outlines.material.stencilFunc).toBe(NotEqualStencilFunc);
+  expect(outlines.material.stencilRef).toBe(idOf(other));
+  expect(outlines.material.stencilWriteMask).toBe(0);
+  outlines.dispose();
+  kit.dispose();
 });

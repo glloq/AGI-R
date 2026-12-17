@@ -9,3 +9,7 @@
 ## Grain des matières (branche dot/lab-grain-meshs, 2026-12-16)
 
 Grain opt-in, préparé à la demande : quatre recettes RGBA 64² partagées par vue, soit au plus 85,3 Kio de texels (mipmaps comprises, hors mémoire du pilote). Une lecture logique en plus sur un fragment de matière activée et perturbation locale de la normale, aucun passage supplémentaire, aucune géométrie. Le GLB embarque les paramètres, pas les images de grain. Les autres matériaux gardent leur shader. Sans mesure matérielle, aucun gain ou objectif FPS n'est déclaré qualifié. Voir [le rapport](../status/2026-12-16-grain-lab.md).
+
+## Contour par assemblage (RENDU-1, 2026-12-16)
+
+Le contour lit le numéro d'assemblage dans le stencil (état des appels existants, aucune passe). Le décor fixe contouré reste fusionné en une classe d'encre (`rendering/ink-classes.ts`, chaque classe en plus coûte ses lots et une coque, +3 appels dans le hall de Complexe) ; capsule en une coque reposée, tête de R-01 et lueur en une. Budget « PC modeste » de Complexe inchangé (100 %). Mesures et options (1 à 4 classes) : [le rapport](../status/2026-12-16-rendu-1.md).

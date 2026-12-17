@@ -47,8 +47,10 @@ test('chaque objet de la galerie du kit porte un trait noir, que le réglage du 
   await page.waitForTimeout(400);
   const bare = await ink(page);
   // The line is several percent of the picture; without it only dark parts of objects remain.
+  // Since RENDU-1 only the contour of each object is inked, no line inside it: the line still
+  // adds several percent of the picture to its dark pixels.
   expect(drawn).toBeGreaterThan(0.03);
-  expect(drawn).toBeGreaterThan(bare * 2);
+  expect(drawn - bare).toBeGreaterThan(0.03);
   // Drawn again as soon as asked: nothing is rebuilt.
   await settings(page, dialog => dialog.getByLabel(/Mode BD/).check());
   await expect(canvas).toHaveAttribute('data-outline', String(hulls));
