@@ -43,3 +43,34 @@ test('Sons : composer un son sur la ligne de temps, pistes glissées et répét�
   await expect(form.locator('[data-timeline-sound="1"]')).toHaveValue('thud');
   await expect(form.locator('[data-timeline-lane="0"] .timeline-block')).toHaveCount(4);
 });
+
+test('Sons : catalogue et inspecteur du modal reprennent les volets du Lab', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  const left = page.locator('[data-panel="left"] .sound-left');
+  await left.getByRole('tab', { name: 'Création' }).click({ timeout: 25_000 });
+  await left.locator('[data-new-composite]').click();
+  const form = page.locator('dialog[open] [data-timeline-composer]');
+  const catalogue = form.getByRole('region', { name: 'Catalogue du compositeur' });
+  const inspector = form.getByRole('region', { name: 'Inspecteur du compositeur' });
+  const search = catalogue.getByRole('searchbox');
+  await search.fill('deverrouillage');
+  await expect(catalogue.locator('[data-compo-sound]')).toHaveCount(1);
+  await catalogue.getByRole('button', { name: 'Déverrouillage', exact: true }).click();
+  await expect(form.locator('[data-timeline-sound="1"]')).toHaveValue('unlock');
+  await expect(inspector).toContainText('Déverrouillage');
+  const toggle = form.locator('[data-cols-toggle="right"]');
+  await toggle.click();
+  await expect(inspector).toBeHidden();
+  await toggle.click();
+  await expect(inspector).toBeVisible();
+
+  await search.fill('Choc');
+  const strip = form.locator('[data-timeline-lane="1"] .timeline-strip');
+  await catalogue.locator('[data-compo-sound="thud"]').dragTo(strip, { targetPosition: { x: 90, y: 8 } });
+  await expect(form.locator('[data-timeline-sound="1"]')).toHaveValue('thud');
+  await expect(inspector).toContainText('Choc');
+  await expect(form.locator('[data-timeline-block="1:0"]')).toBeEmpty();
+  await form.getByRole('button', { name: 'Fermer le compositeur' }).click();
+  await expect(form).toBeHidden();
+});

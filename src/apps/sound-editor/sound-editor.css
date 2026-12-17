@@ -312,30 +312,62 @@
 .machine-phase canvas { width: 220px; height: 48px; border-radius: 4px; }
 
 /* Compositeur sur ligne de temps (greg, 2026-12-13) */
-.sound-recipe:has(.timeline-form) { max-width: 96vw; width: min(72rem, 96vw); }
-.timeline-form { display: grid; gap: 0.6rem; }
-.timeline { --timeline-settings: 19rem; position: relative; display: grid; gap: 4px; padding: 6px; border-radius: 6px; background: #0f1a22; }
-.timeline-top, .timeline-lane { display: grid; grid-template-columns: var(--timeline-settings) 1fr; align-items: center; gap: 0; }
+.sound-recipe:has(.timeline-form) { box-sizing: border-box; max-width: 98vw; width: min(94rem, 98vw); max-height: 94dvh; height: min(44rem, 94dvh); }
+.sound-recipe .timeline-form { height: 100%; min-height: 0; grid-template-rows: auto minmax(0, 1fr); gap: 8px; }
+.compo-header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.compo-header > input { flex: 1 1 13rem; min-width: 0; }
+.compo-header svg, .compo-catalogue-row svg { width: 17px; height: 17px; vertical-align: middle; }
+.compo-close { color: #ffb3a8; border-color: #9c554d; }
+.compo-volume input { width: clamp(4rem, 8vw, 8rem); }
+.compo-work.panel-columns { --cols-left: min(19vw, 210px); --cols-right: min(20vw, 225px); }
+.compo-catalogue, .compo-inspector { padding: 8px; }
+.compo-work h3 { margin: 0 0 8px; font-size: .88rem; }
+.compo-catalogue > input, .compo-selection input { box-sizing: border-box; width: 100%; min-width: 0; }
+.compo-catalogue-list details { margin-top: 6px; }
+.compo-catalogue-list summary, .compo-inspector summary { cursor: pointer; color: var(--muted); font-size: .8rem; }
+.compo-catalogue-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px; margin-top: 4px; }
+.compo-catalogue-row button:first-child { text-align: left; overflow-wrap: anywhere; cursor: grab; }
+.compo-selection { margin-bottom: 10px; }
+.compo-selected-name { margin: 0; overflow-wrap: anywhere; }
+.compo-inspector select { min-width: 0; width: 100%; }
+.compo-center { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; padding: 0 24px; }
+.compo-scroll { min-width: 0; overflow: auto; }
+.timeline { --timeline-settings: 9.5rem; min-width: 21rem; position: relative; display: grid; gap: 4px; padding: 6px; border-radius: 6px; background: #0f1a22; }
+.timeline-top, .timeline-lane { display: grid; grid-template-columns: var(--timeline-settings) minmax(0, 1fr); align-items: stretch; gap: 0; }
 .timeline-top > span { font-size: 0.8rem; opacity: 0.7; }
-.timeline-ruler, .timeline-strip { position: relative; height: 34px; }
+.timeline-ruler, .timeline-strip { position: relative; min-height: 42px; }
 .timeline-lane { padding: 3px 0; border-top: 1px solid #1d2f3c; }
-.timeline-ruler { height: 18px; border-bottom: 1px solid #2d4454; }
+.timeline-lane[data-selected] .timeline-strip { outline: 1px solid var(--accent, #d7a464); }
+.timeline-ruler { min-height: 18px; border-bottom: 1px solid #2d4454; }
 .timeline-tick { position: absolute; bottom: 0; height: 5px; border-left: 1px solid #2d4454; font-size: 0.7rem; }
 .timeline-second { height: 18px; padding-left: 3px; color: #9fb7c6; }
-.sound-recipe .timeline-settings { display: grid; grid-template-columns: auto auto auto auto; gap: 2px 6px; align-items: center; padding-right: 8px; font-size: 0.75rem; }
-.sound-recipe .timeline-settings label { display: grid; gap: 0; }
-.timeline-settings select { grid-column: 1 / -1; min-width: 0; }
-.timeline-settings button { align-self: end; }
-.timeline-settings input[type='number'] { width: 3.4rem; }
+.sound-recipe .timeline-settings { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 6px; align-items: center; padding-right: 8px; font-size: 0.75rem; }
+.sound-recipe .timeline-settings label { display: flex; gap: 4px; }
+.timeline-settings select, .timeline-settings input[type='range'] { grid-column: 1 / -1; width: 100%; min-width: 0; margin: 0; }
+.timeline-settings input[type='number'] { width: 3.2rem; }
 .timeline-settings button { padding: 2px 6px; }
 .timeline-strip { background-color: #14232e; border-radius: 4px; }
-.timeline-block { position: absolute; top: 3px; bottom: 3px; border-radius: 4px; background: #3fb68b; color: #06140e; font-size: 0.72rem; white-space: nowrap; overflow: hidden; padding: 0 4px; cursor: grab; touch-action: none; }
-.timeline-block:focus-visible { outline: 2px solid #ffd166; }
+.timeline-block { position: absolute; top: 2px; bottom: 2px; border-radius: 4px; background: #3fb68b; opacity: var(--compo-clip-opacity, 1); cursor: grab; touch-action: none; }
+.timeline-block:focus-visible { outline: 2px solid #ffd166; z-index: 1; }
 .timeline-repeat { background: #2c7f62; cursor: default; }
 .timeline-repeat[data-timeline-block$=':1'] { cursor: ew-resize; }
-.timeline-head { position: absolute; top: 0; bottom: 0; width: 2px; background: #ffd166; pointer-events: none; }
-.timeline-total { font-size: 0.85rem; opacity: 0.85; }
-.timeline-actions { display: flex; gap: 8px; align-items: center; }
+.compo-playhead-rail { position: absolute; inset: 6px 6px 6px calc(6px + var(--timeline-settings)); pointer-events: none; }
+.timeline-head { position: absolute; top: 0; bottom: 0; width: 2px; background: #ff6268; pointer-events: none; }
+.timeline-total { font-size: 0.8rem; opacity: 0.85; }
+.timeline-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding-bottom: 7px; }
+.timeline-actions [data-timeline-listen] { min-width: 44px; min-height: 38px; }
+.timeline-actions [data-timeline-listen] svg { width: 20px; height: 20px; vertical-align: middle; }
+.compo-center .sound-source-type:empty { display: none; }
+@media (max-width: 860px) {
+  .compo-work.panel-columns { --compo-overlay-left: min(var(--cols-left), 70vw); --compo-overlay-right: min(var(--cols-right), 70vw); grid-template-columns: 0 0 minmax(0, 1fr) 0 0 !important; position: relative; }
+  .compo-work > [data-cols-side] { position: absolute; z-index: 11; top: 0; bottom: 0; background: #14232e; }
+  .compo-work > [data-cols-side="left"] { left: 0; width: var(--compo-overlay-left); }
+  .compo-work > [data-cols-side="right"] { right: 0; width: var(--compo-overlay-right); }
+  .compo-work > .panel-columns-side { grid-column: 3; }
+  .compo-work > .panel-columns-splitter { display: none; }
+  .compo-work:not([data-cols-hide-left]) .studio-edge-left { left: var(--compo-overlay-left); }
+  .compo-work:not([data-cols-hide-right]) .studio-edge-right { right: var(--compo-overlay-right); }
+}
 
 /* Bibliothèque, Création, Diagnostic (audio v2, A8) */
 .sound-library-search { display: grid; grid-template-columns: 1fr; gap: 4px; margin-bottom: 6px; }

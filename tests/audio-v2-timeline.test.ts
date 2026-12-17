@@ -58,3 +58,19 @@ it('Ligne de temps : le joueur programme chaque répétition à son heure, sons 
   expect(starts.map(at => Math.round((at - first) * 1000))).toEqual(expect.arrayContaining([0, 125, 250, 375, 500]));
   sounds.dispose();
 });
+
+it('Le catalogue conserve les familles du Lab et masque les dépendances circulaires', async () => {
+  const { composerGroups } = await import('../src/apps/sound-editor/composer-catalogue');
+  const room = acousticLabRoom();
+  const next = roomSchema.parse({ ...room, settings: { ...room.settings, soundLibrary: { ...room.settings?.soundLibrary,
+    'son-a': { label: 'Montage', base: 'click', recipe, parts: [{ ref: 'click' }] },
+    'son-b': { label: 'Dépendant', base: 'click', recipe, parts: [{ ref: 'son-a' }] },
+    'son-c': { label: 'Autre', base: 'click', recipe, parts: [{ ref: 'click' }] },
+  } } });
+  const groups = composerGroups(next, { click: 'Clic' } as Record<import('../src/audio/cues').Cue, string>, [{ label: 'Robot', cues: ['click'] }], 'son-a');
+  expect(groups[0]).toEqual({ label: 'Robot', entries: [{ ref: 'click', label: 'Clic' }] });
+  expect(groups.find(group => group.label === 'Compositions')?.entries.map(entry => entry.ref)).toContain('son-c');
+  const refs = groups.flatMap(group => group.entries.map(entry => entry.ref));
+  expect(refs).not.toContain('son-a');
+  expect(refs).not.toContain('son-b');
+});
