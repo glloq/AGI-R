@@ -1,0 +1,35 @@
+# 97 · Automatiser : un seul graphe, capacités à gauche, inspecteur à droite
+
+Date : 2026-12-17. Fil « Améliorer l'onglet Automatiser », questions 920-939. Suite de la refonte de greg (PR 231, `docs/automatiser-orchestrateur/`).
+
+## Retour de greg (920, 2026-12-17)
+1. Logique cachée encore à faire.
+2. Volets gauche et droit pas utilisés comme partout ailleurs (Construire, Animer).
+3. Outils et UI/UX pas adaptés à la construction en nœuds, ni à comprendre comment un objet est relié à une logique.
+4. Mauvaise utilisation de l'espace et des fenêtres ; capacités pas comprises intuitivement.
+5. Trois fenêtres (Mixte, Réactions, Câblage avancé) qui font la même chose sous trois formes : incompréhensible au premier regard.
+
+Décision 921 (greg) : **un seul graphe**.
+
+## Constat sur Complexe (main 0989de2)
+- Les 23 réactions apparaissent trois fois : liste Logique à gauche, liste Réactions au centre, cartes de Mixte. Le câblage est un quatrième dessin (graphe des fils seuls).
+- Le volet droit montre le niveau et une miniature 3D, jamais le nœud choisi : il n'y a pas d'inspecteur.
+- Logique cachée (absente d'Automatiser) : `trap.on` des dalles (« Interrupteur de la dalle » → 2 dalles), `trap` effondrement, `route` des plateformes mobiles (mode `auto`/`signal` + `on`), `spring` du tremplin, convoyeur (`conveyor.on`), capsule (sortie au départ, recharge), 2e vantail d'une porte du plan, animations jouées dès le début.
+- Fausses alertes ZIA (choix et mots-clés) : corrigées par la PR 245.
+
+## Cible (maquette `docs/97-automatiser-graphe/maquette.html`)
+- **Gauche, onglets « Capacités | Arborescence | À vérifier »** : Capacités montre, pour l'objet choisi (graphe, vue 3D ou liste par pièce), ce qu'il *signale* (Quand…), ce qu'il *sait faire* (Faire…) et ce qu'il *fait seul* (⚙ intégré). On glisse une capacité dans le graphe pour créer une réaction déjà remplie. Plus une rangée « toujours disponibles » (niveau commence, minuterie, texte, son, ZIA écrit, mémoire).
+- **Centre, un seul graphe** filtré par pièce (la pièce de la caméra par défaut), avec la vue 3D repliable au-dessus comme dans Animer. Nœuds : objets (vert), réactions (orange, phrase Quand/Faire lisible dans le nœud), mémoires (violet), ZIA et ses personnages (vert vif), niveau (gris). Trois traits : *tant que* (plein), *quand* (tirets), *intégré* (pointillés). Tirer d'une sortie vers une entrée crée un fil ; on choisit alors « tant que » ou « quand ». Cliquer un nœud éclaire sa chaîne et grise le reste.
+- **Droite, inspecteur du nœud** : phrase éditable de la réaction (Quand / Seulement si / Faire, ▶ Essayer), ou pour un objet : ce qui le pilote, ce qu'il pilote, ses capacités, son comportement intégré avec « Régler dans Construire → » et « Remplacer par une réaction ».
+- La logique intégrée est **lue** depuis les champs existants (pas de nouveau format, pas de montée de schéma) ; on ne la déplace pas dans les réactions.
+
+## Lots proposés (après validation de la maquette)
+- **AUTO-1** Lecture de la logique intégrée dans `level-logic.ts` (trap, route, spring, conveyor, capsule, vantail, autoplay) + tests ; affichée dans la liste actuelle en attendant le graphe.
+- **AUTO-2** Volet droit = inspecteur du nœud/objet choisi (réutilise les fiches existantes de reactions-panel).
+- **AUTO-3** Volet gauche = Capacités (catalogue des déclencheurs/actions par objet, tiré du catalogue des ports `object-ports.ts`), glisser vers le graphe.
+- **AUTO-4** Graphe unique : GraphView étendu aux réactions, mémoires et intégré ; filtre par pièce ; Mixte/Réactions/Câblage retirés de la barre (gardés derrière un menu le temps de la transition).
+- **AUTO-5** Complexe adaptée pour tester chaque lot.
+
+## Questions ouvertes
+- 922 : la vue 3D au-dessus du graphe (comme Animer) ou dans le volet droit (comme aujourd'hui) ?
+- 923 : à l'ouverture, filtrer sur la pièce où est la caméra (reco) ou montrer tout le niveau ?

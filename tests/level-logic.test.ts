@@ -127,3 +127,21 @@ test('les noms recherchés sont communs aux deux vues et suivent le renommage pu
   expect(search(renamed).length).toBeGreaterThan(0);
   expect(search(first)).toHaveLength(0);
 });
+
+test('logique du niveau : les choix d’une étape ZIA et ses mots-clés envoient leurs messages', () => {
+  const room = base({
+    reactions: [
+      { id: 'q', label: 'Question', when: [{ on: 'level-starts' }], do: [{ do: 'zia', text: 'Oui ?', choices: [{ label: 'Oui', send: 'oui' }] }] },
+      { id: 'r', label: 'Réponse', when: [{ on: 'message', message: 'oui' }], do: [{ do: 'sound', cue: 'click' }] },
+      { id: 'c', label: 'Code', when: [{ on: 'message', message: 'code' }], do: [{ do: 'sound', cue: 'click' }] },
+    ],
+    ziaKeywords: { entries: [{ id: 'k', words: ['code'], text: 'Le code ?', send: 'code' }] },
+  });
+  const logic = levelLogic(room);
+  const messages = logic.sections.find(section => section.system === 'message')!;
+  expect(messages.lines.map(line => line.detail)).toEqual([
+    'envoyé par ZIA (mot-clé « k ») · reçu par réaction « Code »',
+    'envoyé par réaction « Question » · reçu par réaction « Réponse »',
+  ]);
+  expect(logic.warnings).toEqual([]);
+});
