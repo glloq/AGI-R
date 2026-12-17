@@ -1,3 +1,4 @@
+import { mountCastBar } from './cast-bar';
 import './terminal-editor.css';
 import { consoleFaces } from '../../content/console-faces';
 import type { Room } from '../../content/room';
@@ -263,6 +264,8 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     commit: candidate => commitRoom(candidate),
     report: text => report(text),
   });
+  // Lot IA-2 (docs/96): who is who, at the top of the page.
+  const castBar = mountCastBar({ room: () => room(), commit: candidate => commitRoom(candidate), report: text => report(text) });
   const columns = h('div', { className: 'term-columns' });
   // The Lab's three parts, the same controls as Construire and Animer (q. 800): widths and folds remembered.
   threeColumns(columns,
@@ -276,6 +279,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
       h('span', { className: 'term-spring' }),
       // Annuler / Rétablir and the way back are the Lab's header (docs/41 § 3.2): one history, the room's.
       wideButton, menu, importInput),
+    castBar.element,
     columns,
     h('p', { className: 'term-status' }, message), messageList);
 
@@ -759,6 +763,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     renderInspector(items);
     previewFold.hidden = tab === 'exchanges' || tab === 'templates' || tab === 'keywords' || tab === 'moods' || !target;
     places.render();
+    castBar.render();
     panel.scrollTop = scroll;
     inspector.scrollTop = settingsScroll;
     if (focused) dock.querySelector<HTMLElement>(`[data-term-key="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });

@@ -1,3 +1,4 @@
+import { aiCastIds, type AiCastId } from '../content/ai-cast';
 import * as z from 'zod/mini';
 import { capabilityIds } from '../content/level-settings';
 import { robotModeIds, type RobotModeId } from '../content/robot-modes';
@@ -21,6 +22,8 @@ const id = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/));
  * paths, visuals) are recomputed on restore, never stored.
  */
 /** One message of ZIA as the world keeps it. */
+/** Lot IA-3: the AIs of the cast other than ZIA. */
+const otherCast = aiCastIds.filter(id => id !== 'zia') as [Exclude<AiCastId, 'zia'>, ...Exclude<AiCastId, 'zia'>[]];
 const ziaMessage = {
   seq: z.int().check(z.gte(1)),
   text: z.optional(z.string().check(z.maxLength(200))),
@@ -30,6 +33,8 @@ const ziaMessage = {
   image: z.optional(z.enum(artworkIds)),
   /** What the player wrote to her, that this message answers (ZA-3). */
   asked: z.optional(z.string().check(z.maxLength(120))),
+  /** Lot IA-3: who of the cast wrote it (absent: ZIA). */
+  who: z.optional(z.enum(otherCast)),
 };
 
 export const worldSnapshotSchema = z.strictObject({
@@ -152,6 +157,8 @@ export const worldSnapshotSchema = z.strictObject({
   zia: z.optional(z.strictObject({
     seq: z.int().check(z.gte(0)),
     mood: z.enum(ziaMoods),
+    /** Lot IA-3: the moods of the other AIs of the cast. */
+    moods: z.optional(z.partialRecord(z.enum(otherCast), z.enum(ziaMoods))),
     affection: z.optional(z.int().check(z.gte(0), z.lte(100))),
     lastKeyword: z.optional(z.string().check(z.regex(/^[a-z][a-z0-9-]{0,39}$/))),
     heard: z.optional(z.record(z.string().check(z.regex(/^#?[a-z][a-z0-9-]{0,39}$/)), z.int().check(z.gte(0), z.lte(999)))),

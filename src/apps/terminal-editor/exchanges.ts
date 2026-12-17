@@ -1,3 +1,4 @@
+import { aiCast, aiCastIds, type AiCastId } from '../../content/ai-cast';
 import type { Room } from '../../content/room';
 import type { Reaction, Step, Trigger } from '../../content/reactions';
 import { conditionText, stepText, triggerText } from '../../content/reaction-words';
@@ -225,8 +226,19 @@ export function renderExchange(host: ExchangesHost, panel: HTMLElement, settings
       answers.append(button('+ réponse du joueur', () => putRoom(current => addAnswer(current, reaction.id, path, `Réponse ${(step.choices?.length ?? 0) + 1}`, 'D’accord.'), 'Réponse ajoutée, avec la réplique de ZIA qui suit.'),
         'Un bouton de plus pour le joueur, et ce que ZIA répond', { ziaAddAnswer: key }));
     }
-    return h('div', { className: 'zia-bubble', dataset: { mood: step.mood ?? 'neutral' } },
-      h('div', { className: 'zia-bubble-head' }, h('b', { textContent: 'ZIA' }), kind, mood, affection), ...body, answers);
+    // Lot IA-3 (docs/96): who of the cast writes; the affection stays ZIA's (greg's answer 902).
+    const who = step.who ?? 'zia';
+    const speaker = choice(aiCastIds.map(id => [id, aiCast[id].name] as const), who, value => {
+      const rest = omit(step, 'who', ...(value === 'zia' ? [] : ['affection'] as const));
+      set(value === 'zia' ? rest : { ...rest, who: value as AiCastId }, `${aiCast[value as AiCastId].name} parle.`);
+    }, 'Qui écrit', `who.${key}`);
+    speaker.dataset.ziaWho = key;
+    speaker.className = 'zia-who';
+    speaker.style.color = aiCast[who].ink;
+    const node = h('div', { className: 'zia-bubble', dataset: { mood: step.mood ?? 'neutral', who } },
+      h('div', { className: 'zia-bubble-head' }, speaker, kind, mood, ...(who === 'zia' ? [affection] : [])), ...body, answers);
+    node.style.setProperty('--cast-ink', aiCast[who].ink);
+    return node;
   };
   drawSteps(reaction.do, [], thread);
   const end = reaction.do.length;

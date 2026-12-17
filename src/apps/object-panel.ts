@@ -9,6 +9,7 @@ import { surfacePresetPicker } from './surface-preset-picker';
 import type { Face } from '../content/surface-materials';
 import { ceilingLightsPanel } from './ceiling-lights-panel';
 import { isZiaScreenModel, ziaColours, ziaTints, ziaTintWords } from '../content/zia-screens';
+import { aiCast, aiCastIds, castOf } from '../content/ai-cast';
 import { DEFAULT_SCORE_LINES, SCORE_ROWS, SCORE_WHEN_WORDS, scoreLineIds, scoreLineLabel, scoreWhen, type ScoreLineId, type ScoreSettings } from '../content/score-board';
 import { DEFAULT_SCORE_TITLE } from '../runtime/zia-screen';
 import type { Entity, FloorPlan, Mechanism, Room } from '../content/room';
@@ -451,6 +452,31 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     // Lot EC-1: showing her face, the screen is hers; otherwise she may still come on it.
     if (!forced) section.append(checkbox('ZIA peut s’afficher sur cet écran', zia !== undefined, on => set(on ? {} : undefined)));
     if (zia) {
+      // Lot IA-1 (docs/96): which AI of the cast this screen shows.
+      const who = castOf(zia);
+      const cast = el('div', { className: 'zia-tints zia-cast', role: 'group' });
+      cast.setAttribute('aria-label', 'Qui s’affiche sur cet écran');
+      for (const id of aiCastIds) {
+        const member = aiCast[id];
+        const button = el('button', { type: 'button', title: `${member.name} (${member.colour}) · ${member.role}` }, el('span', { className: 'zia-tint' }), member.name);
+        button.dataset.ziaWho = id;
+        (button.firstElementChild as HTMLElement).style.cssText = `background:${member.background};border:2px solid ${member.ink}`;
+        button.setAttribute('aria-pressed', String(who === id));
+        button.onclick = () => {
+          if (id === who) return;
+          update(entity.id, item => {
+            const { who: _who, ...kept } = { tint: 'green' as const, gaze: true, react: true, ...item.zia };
+            void _who;
+            return { ...item, zia: id === 'zia' ? kept : { ...kept, who: id } } as Entity;
+          });
+          const fresh = editor.document?.entities.find(item => item.id === entity.id);
+          if (fresh) section.replaceWith(ziaSection(fresh, forced));
+        };
+        cast.append(button);
+      }
+      section.append(el('h4', {}, 'Qui s’affiche'), cast);
+    }
+    if (zia && castOf(zia) === 'zia') {
       const tints = el('div', { className: 'zia-tints', role: 'group' });
       tints.setAttribute('aria-label', 'Teinte de l’écran');
       for (const tint of ziaTints) {
@@ -464,7 +490,10 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         };
         tints.append(button);
       }
-      section.append(tints,
+      section.append(tints);
+    }
+    if (zia) {
+      section.append(
         checkbox('Suit le robot des yeux', zia.gaze, on => set({ gaze: on })),
         checkbox('Réagit quand le robot s’approche (3 m)', zia.react, on => set({ react: on })),
         el('p', { className: 'hint' }, 'Son visage reste figé hors de portée : au plus 3 écrans de ZIA bougent à la fois, les plus proches du robot.'));

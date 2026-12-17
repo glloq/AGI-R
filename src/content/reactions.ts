@@ -1,3 +1,4 @@
+import { aiCastIds } from './ai-cast';
 import * as z from 'zod/mini';
 import { animationCues, robotCommandSchema, type RobotCommand } from './animation/schema';
 import { easings } from './animation/easing';
@@ -328,6 +329,8 @@ const simpleSteps = [
     direction: z.optional(z.enum(ziaDirections)),
     /** ZA-4 (greg's answer 488): how much this changes her affection for R-01 (−100 to +100). */
     affection: z.optional(int(-100, 100)),
+    /** Lot IA-3 (docs/96, optional): who of the cast writes (absent: ZIA); her own mood, no affection but ZIA's. */
+    who: z.optional(z.enum(aiCastIds)),
   }),
   /** Her network everywhere (0 to 3), or back to each room's own (`rooms`): a breakdown, a repair (Z-4). */
   step({ do: z.literal('zia-network'), value: z.union([int(0, 3), z.literal('rooms')]) }),

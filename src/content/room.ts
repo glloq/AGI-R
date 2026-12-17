@@ -7,6 +7,7 @@ import { artworkIds, faces, frameStyles, IMAGE_ID, isPictureId, POSTER_ID, isSur
 import { bundledImage } from './image-library';
 import { faceIds } from './console-faces';
 import { isZiaScreenModel, ziaTints } from './zia-screens';
+import { aiCastIds } from './ai-cast';
 import { scoreSettingsSchema } from './score-board';
 import { ziaRepliesSchema } from './zia';
 import { MINI_GAME_IDS, WINDOW_FRAMES, WINDOW_SIZES } from './mini-games';
@@ -1384,7 +1385,11 @@ export const roomDocumentSchema = z.strictObject({
      * v86 (lot Z-2, docs/72): ZIA may show her face on this screen of the kit (`zia-screens.ts`),
      * in one of three tints; by default her eyes follow the robot and she reacts when it comes near.
      */
-    zia: z.optional(z.strictObject({ tint: z._default(z.enum(ziaTints), 'green'), gaze: flag(true), react: flag(true) })),
+    zia: z.optional(z.strictObject({
+      tint: z._default(z.enum(ziaTints), 'green'), gaze: flag(true), react: flag(true),
+      /** Lot IA-1 (docs/96, optional, no schema bump): which AI of the cast the screen shows; absent: ZIA. */
+      who: z.optional(z.enum(aiCastIds)),
+    })),
     /**
      * Lot EC-1 (greg 2026-12-12), optional, no schema bump: what a flat screen of the kit shows by
      * itself — a still image, a few images in turn every `seconds` (a short video), or nothing
