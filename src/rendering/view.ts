@@ -1049,12 +1049,13 @@ export class View {
       if (item.mount?.update(object.position, frontYaw(entity), object.visible)) this.changes++;
       // The sign of a hole blinks while R-01 is within a metre of it (PLATEFORMES-1), in play.
       if (!this.editable && pitOf(entity)) {
-        const sign = object.getObjectByName(PIT_SIGN);
+        const sign = object.getObjectByName(PIT_SIGN) as T.Mesh | undefined;
         const [px, , pz] = world.player;
         const near = Math.abs(px - entity.position[0]) < entity.size[0] / 2 + 1 && Math.abs(pz - entity.position[2]) < entity.size[2] / 2 + 1;
         const lit = !near || Math.floor(world.seconds * 4) % 2 === 0;
-        if (sign && sign.visible !== lit) {
-          sign.visible = lit;
+        const count = lit ? Infinity : sign?.userData.signFrom as number;
+        if (sign && sign.geometry.drawRange.count !== count) {
+          sign.geometry.setDrawRange(0, count);
           this.changes++;
         }
       }

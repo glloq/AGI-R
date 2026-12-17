@@ -73,7 +73,7 @@ const BLACK_UV: readonly [number, number] = [0.5, 1 - 30.5 / 64];
 const TEAL_UV: readonly [number, number] = [0.5, 1 - 24 / 64];
 /** The sign of a hole (rows 32 to 63). */
 const SIGN_V: readonly [number, number] = [0, 0.5];
-/** Name of the sign's mesh in a hole's group: the view makes it blink while R-01 is near. */
+/** Name of a hole's mesh that ends with its sign (`userData.signFrom`: the index where the sign starts). */
 export const PIT_SIGN = 'pit-sign';
 
 /** The shared material, kept while a mark uses it (a view disposes its marks with the level). */
@@ -167,16 +167,13 @@ export function pitMarker(entity: Entity, editable: boolean): FloorMarker {
   plane.rotateX(-Math.PI / 2);
   plane.translate(0, -h / 2 + 0.003, 0);
   const edge = edgeGeometry(w, d, -h / 2 + 0.004);
-  const geometry = joined(painted(plane, BLACK_UV), edge);
+  let geometry = joined(painted(plane, BLACK_UV), edge);
   plane.dispose();
   edge.dispose();
-  const { material, release } = markerMaterial();
-  const resources: { dispose(): void }[] = [geometry, release];
-  const group = new T.Group();
-  group.name = entity.id;
-  group.add(new T.Mesh(geometry, material));
-  // Its sign in the middle, in the same material (no draw state of its own).
+  // Its sign in the middle, last in the same geometry (no mesh nor draw call of its own): the view
+  // makes it blink by drawing the geometry with or without its last triangles (\`PIT_SIGN\`).
   const side = Math.min(w, d) - 2 * Math.min(PIT_EDGE, w / 4, d / 4);
+  let signFrom: number | undefined;
   if (side > 0.2) {
     const size = Math.min(0.8, side * 0.7);
     const sign = new T.PlaneGeometry(size, size);
@@ -184,11 +181,22 @@ export function pitMarker(entity: Entity, editable: boolean): FloorMarker {
     sign.translate(0, -h / 2 + 0.005, 0);
     const uv = sign.getAttribute('uv');
     for (let i = 0; i < uv.count; i++) uv.setY(i, SIGN_V[0] + uv.getY(i) * (SIGN_V[1] - SIGN_V[0]));
-    resources.push(sign);
-    const mesh = new T.Mesh(sign, material);
-    mesh.name = PIT_SIGN;
-    group.add(mesh);
+    signFrom = geometry.getIndex()!.count;
+    const whole = joined(geometry, sign);
+    geometry.dispose();
+    sign.dispose();
+    geometry = whole;
   }
+  const { material, release } = markerMaterial();
+  const resources: { dispose(): void }[] = [geometry, release];
+  const group = new T.Group();
+  group.name = entity.id;
+  const mesh = new T.Mesh(geometry, material);
+  if (signFrom !== undefined) {
+    mesh.name = PIT_SIGN;
+    mesh.userData.signFrom = signFrom;
+  }
+  group.add(mesh);
   if (editable) withEdges(group, resources, entity.size, 0x4cd9ff);
   group.position.set(...entity.position);
   return { object: group, resources };

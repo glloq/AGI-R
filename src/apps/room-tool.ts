@@ -18,6 +18,7 @@ import { floorPlanSchema } from '../content/room';
 import { applyFloorPlan, applyRoomTheme, checkFloorPlan, moveRoom, movePillar, moveWall, partitionRoom, roomAt, ROOM_HEIGHTS, ROOM_THEMES, roomHeight, roomRects, wallAt, withRoomHeight, type RoomTheme, type WallRun } from '../content/floor-plan';
 import { interpretStroke, nextId } from '../content/floor-plan-ops';
 import { storeyCount, storeyElevation, storeyLabel, storeyPlan, withStorey } from '../content/floor-plan-storeys';
+import { hatchProblems } from '../content/floor-plan-hatches';
 import { pickHit } from '../runtime/editor-pick';
 
 type Vec3 = readonly [number, number, number];
@@ -37,7 +38,7 @@ export interface RoomHost {
   handles?(list: readonly { readonly at: Vec3; readonly color: readonly [number, number, number]; readonly size: number }[]): void;
 }
 
-export type RoomMode = 'pick' | 'room' | 'pillar';
+export type RoomMode = 'pick' | 'room' | 'pillar' | 'hatch';
 
 const CHOSEN = [0.95, 0.76, 0.19] as const;
 const DRAFT = [0.3, 0.85, 0.55] as const;
@@ -77,6 +78,19 @@ export function removeRoom(plan: FloorPlan, roomId: string): { plan: FloorPlan }
     doors: plan.doors.filter(door => plan.rooms.some(item => item !== gone && roomRects(item).some(part => door.x >= part.x - 0.05 && door.x <= part.x + part.width + 0.05 && door.z >= part.z - 0.05 && door.z <= part.z + part.depth + 0.05))) }) };
 }
 
+/**
+ * Adds a floor hatch at (x, z) of storey `storey` of the whole plan (lot PIECES-2): down to the
+ * storey below; refused on the ground storey, outside a room or over no room.
+ */
+export function addHatch(plan: FloorPlan, storey: number, x: number, z: number): { plan: FloorPlan; id: string } | { reason: string } {
+  if (storey < 1) return { reason: 'Une trappe de sol mène à l’étage du dessous : posez-la à un étage.' };
+  const hatches = plan.hatches ?? [];
+  const id = nextId('trappe', hatches);
+  const next = floorPlanSchema.parse({ ...plan, hatches: [...hatches, { id, storey, x: fixed(x), z: fixed(z) }] });
+  const issue = hatchProblems(next).find(item => item.startsWith(`Trappe ${id} `));
+  return issue ? { reason: issue } : { plan: next, id };
+}
+
 /** Adds a square pillar of `size` m at (x, z) of a storey's plan, refused outside a room. */
 export function addPillar(plan: FloorPlan, x: number, z: number, size = PILLAR): { plan: FloorPlan; id: string } | { reason: string } {
   if (!roomAt(plan, x, z)) return { reason: 'Un pilier se pose dans une pièce.' };
@@ -105,6 +119,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       <button type="button" data-room-mode="pick" title="Choisir, déplacer une pièce, un mur ou un pilier">✥ Choisir</button>
       <button type="button" data-room-mode="room" title="Glisser sur le sol : une pièce (depuis une pièce vers l’extérieur : elle s’agrandit ; d’un mur au mur d’en face : une cloison)">▭ Nouvelle pièce</button>
       <button type="button" data-room-mode="pillar" title="Un clic dans une pièce : un pilier de 30 cm">▪ Pilier</button>
+      <button type="button" data-room-mode="hatch" title="Un clic dans une pièce d’un étage : une trappe de sol vers la pièce du dessous">⊡ Trappe</button>
     </div>
     <label class="room-storey" data-room-storey-box hidden>Étage <select data-room-storey></select></label>
     <p class="route-message" data-room-message hidden></p>
@@ -116,7 +131,8 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       <p class="room-size" data-room-size></p>
       <div class="room-free"><button type="button" data-room-remove title="Supprimer la pièce, ses piliers, cloisons et lampes">Supprimer la pièce</button></div>
     </section>
-    <section class="route-list"><h4 data-room-title></h4><ul data-room-list></ul></section>`;
+    <section class="route-list"><h4 data-room-title></h4><ul data-room-list></ul></section>
+    <section class="route-list" data-room-hatches-box hidden><h4>Trappes vers l’étage du dessous</h4><ul data-room-hatches></ul></section>`;
   const q = <T extends Element>(selector: string) => element.querySelector<T>(selector)!;
 
   const plan = (): FloorPlan | undefined => {
@@ -161,6 +177,24 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       return false;
     }
     return true;
+  }
+
+  /** A change of the whole plan (floor hatches join two storeys), the room rebuilt and recorded. */
+  function editWhole(make: (whole: FloorPlan) => { plan: FloorPlan } | { reason: string }): boolean {
+    const whole = plan();
+    const room = host.room();
+    if (!whole || !room) return false;
+    const made = make(whole);
+    if ('reason' in made) {
+      say(made.reason);
+      return false;
+    }
+    try {
+      return host.commitPlan(applyFloorPlan(room, made.plan));
+    } catch (error) {
+      say(error instanceof Error ? error.message : String(error));
+      return false;
+    }
   }
 
   function ray(x: number, y: number) {
@@ -285,6 +319,16 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       say(undefined);
       refresh();
     };
+    // The floor hatches of the plan (PIECES-2), each with its way out.
+    const hatches = whole?.hatches ?? [];
+    q<HTMLElement>('[data-room-hatches-box]').hidden = !hatches.length;
+    const hatchList = q<HTMLUListElement>('[data-room-hatches]');
+    hatchList.innerHTML = hatches.map(item => `<li class="room-hatch"><span>${escape(item.id)} <small>${escape(storeyLabel(whole!, item.storey))} · ${String(item.x).replace('.', ',')} ; ${String(item.z).replace('.', ',')}</small></span> <button type="button" data-room-hatch-remove="${escape(item.id)}" title="Retirer la trappe">Retirer</button></li>`).join('');
+    for (const button of hatchList.querySelectorAll<HTMLButtonElement>('[data-room-hatch-remove]')) button.onclick = () => {
+      const id = button.dataset.roomHatchRemove;
+      if (editWhole(whole => ({ plan: floorPlanSchema.parse({ ...whole, hatches: (whole.hatches ?? []).filter(item => item.id !== id) }) }))) say('Trappe retirée (Ctrl+Z pour revenir).', 'info');
+      refresh();
+    };
     const view = canvas();
     if (view) {
       view.dataset.roomTool = open ? mode : '';
@@ -292,13 +336,15 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       // The storey's rooms for tests: « id x z largeur profondeur » (main rectangle).
       view.dataset.roomBoxes = open ? rooms.map(item => `${item.id} ${item.x} ${item.z} ${item.width} ${item.depth}`).join(';') : '';
       view.dataset.roomPillars = open ? (sp?.pillars ?? []).map(item => `${item.id} ${item.x} ${item.z}`).join(';') : '';
+      view.dataset.roomHatches = open ? (whole?.hatches ?? []).map(item => `${item.id} ${item.storey} ${item.x} ${item.z}`).join(';') : '';
     }
     guides();
   }
 
   for (const button of element.querySelectorAll<HTMLButtonElement>('[data-room-mode]')) button.onclick = () => {
     mode = button.dataset.roomMode as RoomMode;
-    say(mode === 'room' ? 'Glissez sur le sol de la vue : le rectangle devient une pièce (au moins 1 m de côté).' : mode === 'pillar' ? 'Cliquez dans une pièce : un pilier s’y pose.' : undefined, 'info');
+    say(mode === 'room' ? 'Glissez sur le sol de la vue : le rectangle devient une pièce (au moins 1 m de côté).' : mode === 'pillar' ? 'Cliquez dans une pièce : un pilier s’y pose.'
+      : mode === 'hatch' ? 'Cliquez dans une pièce d’un étage : une trappe s’y pose, elle s’ouvre quand R-01 reste dessus et le laisse tomber dans la pièce du dessous.' : undefined, 'info');
     refresh();
   };
   q<HTMLSelectElement>('[data-room-storey]').onchange = event => {
@@ -405,12 +451,19 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
         drag = { pointer: event.pointerId, what, y, start: at, to: at, moved: false, ...extra };
         (event.target as HTMLCanvasElement).setPointerCapture?.(event.pointerId);
       };
-      if (mode === 'room' || mode === 'pillar') {
+      if (mode === 'room' || mode === 'pillar' || mode === 'hatch') {
         const hit = hitAt(event.clientX, event.clientY);
         if (hit) storey = hit.storey;
         const y = storeyElevation(whole, storey);
         const at = onPlane(event.clientX, event.clientY, y);
         if (!at) return true;
+        if (mode === 'hatch') {
+          const [x, z] = snapped(at);
+          const level = storey;
+          if (editWhole(whole => addHatch(whole, level, x, z))) say('Trappe posée : R-01 qui reste 1 s dessus tombe à l’étage du dessous.', 'info');
+          refresh();
+          return true;
+        }
         if (mode === 'pillar') {
           const [x, z] = snapped(at);
           if (edit(sp => addPillar(sp, x, z))) say('Pilier posé : glissez-le avec « Choisir ».', 'info');

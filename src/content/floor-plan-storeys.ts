@@ -53,6 +53,8 @@ export function storeyPlan(plan: FloorPlan, storey: number): FloorPlan {
   const ids = new Set(ducts.map(duct => duct.id));
   const rest = { ...plan };
   delete rest.storeys;
+  // Floor hatches join two storeys (PIECES-2): built and checked on the whole plan.
+  delete rest.hatches;
   return {
     ...rest, rooms: mine(plan.rooms), pillars: mine(plan.pillars), lamps: mine(plan.lamps), partitions: mine(plan.partitions),
     ducts, doors: mine(plan.doors), portals: plan.portals.filter(portal => ids.has(portal.from) && ids.has(portal.to)), stairs: mine(plan.stairs),
@@ -365,7 +367,7 @@ export function cutSlab(entity: Entity, hole: Rect, idOf: (index: number) => str
 }
 
 /** Floors and ceilings between `bottom` and `top` cut around a hole (they stay whole elsewhere). */
-function cutSlabs(entities: readonly Entity[], hole: Rect, top: number, bottom: number): Entity[] {
+export function cutSlabs(entities: readonly Entity[], hole: Rect, top: number, bottom: number): Entity[] {
   const cut: Entity[] = [];
   for (const entity of entities) {
     const y = entity.position[1];
