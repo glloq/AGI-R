@@ -10,7 +10,7 @@ import { ceilingLightsPanel } from './ceiling-lights-panel';
 import { isZiaScreenModel, ziaColours, ziaTints, ziaTintWords } from '../content/zia-screens';
 import { DEFAULT_SCORE_LINES, SCORE_ROWS, SCORE_WHEN_WORDS, scoreLineIds, scoreLineLabel, scoreWhen, type ScoreLineId, type ScoreSettings } from '../content/score-board';
 import { DEFAULT_SCORE_TITLE } from '../runtime/zia-screen';
-import type { Entity, Mechanism, Room } from '../content/room';
+import type { Entity, FloorPlan, Mechanism, Room } from '../content/room';
 import { roomSize } from '../content/room-edit';
 import { artworkIds, artworkNames, type artworkIds as ArtworkIds } from '../content/surface-materials';
 import { inspectorProfile, mechanismNames } from '../content/inspector-profile';
@@ -35,7 +35,8 @@ const ROOM_MECHANISMS_OPEN = 24;
 let miniAdvancedOpen = false;
 import { cameraDiagrams } from './camera-panel';
 import { PUSH_SPEED, PUSH_STEP, PUSH_STEP_RANGE, PushBlocks } from '../runtime/push-blocks';
-import { applyFloorPlan, applyRoomTheme, editLamp, LAMP_LOOK_SPECS, leadsNowhere, planLamps, restyleDoor, roomHeight, roomRaise, ROOM_RAISES, withRoomHeight, withRoomRaise, type LampLook } from '../content/floor-plan';
+import { FRAME_STYLES } from '../content/opening-frame';
+import { applyFloorPlan, applyRoomTheme, editLamp, LAMP_LOOK_SPECS, leadsNowhere, OPENING_DEFAULTS, planLamps, restyleDoor, type DoorFrame, roomHeight, roomRaise, ROOM_RAISES, withRoomHeight, withRoomRaise, type LampLook } from '../content/floor-plan';
 import { PILLAR_LOOKS, ROOM_THEMES, type PillarShape, type RoomTheme } from '../content/floor-plan-data';
 import { clampDuctHeight, DUCT_ELEVATIONS, DUCT_FIT_TEXT, DUCT_HEIGHTS, DUCT_LOOKS, ductClimbs, ductElevation, ductFit, ductLevels, ductHeight, ductLook, type DuctLook } from '../content/floor-plan-ducts';
 import { planElementLabel, planElementOf, type PlanElement } from '../content/floor-plan-element';
@@ -57,6 +58,14 @@ type Artwork = (typeof ArtworkIds)[number];
  * `openLevel`: opens « Réglages niveau » (every setting of the level, docs/33).
  * `openTerminal`: opens the page « ZIA » on an object — its program, or the creation panel on it (docs/48, U1).
  */
+/** The opening of the plan a generated part belongs to (its leaf, frame, lintel, sill, steps or zone). */
+export function planDoorOf(plan: Pick<FloorPlan, 'doors'>, id: string) {
+  const match = /^plan-(door|leaf|frame|lintel|sill|zone|step)-(.+)$/.exec(id);
+  if (!match) return undefined;
+  // A step ends with its side (« plan-step-<door>-1 »); every other part with the door's id.
+  return match[1] === 'step' ? plan.doors.find(item => match[2]!.startsWith(`${item.id}-`)) : plan.doors.find(item => item.id === match[2]);
+}
+
 export function mountObjectPanel(container: HTMLElement, editor: Editor, actions: { openPlan?: (focus?: PlanElement) => void; planSlot?: HTMLElement; openLevel?: (tab?: LevelTab) => void; openTerminal?: (entity: string) => void; arm?: (tool: 'aim' | 'spawn') => void; reading?: HTMLElement; addStation?: () => void; animate?: (clip?: string) => void } = {}) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let shown = '';
@@ -1308,35 +1317,76 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     return section;
   }
 
+  /**
+   * An opening of the floor plan clicked in the 3D view of « Construire » (greg 2026-12-17): all its
+   * settings in the inspector — type and look, size, frame, opening at the approach, a trial of the
+   * opening, delete — whatever part was clicked (leaf, frame, lintel, sill, step, its zone).
+   */
   function planDoorSection(room: Room, entity: Entity) {
     const plan = room.floorPlan;
-    const door = plan?.doors.find(item => `plan-door-${item.id}` === entity.id || `plan-leaf-${item.id}` === entity.id);
+    const door = plan ? planDoorOf(plan, entity.id) : undefined;
     if (!plan || !door) return undefined;
     const nowhere = leadsNowhere(plan, door);
-    const picker = doorPicker(pick => {
+    const commit = (change: (current: FloorPlan) => FloorPlan, said: string) => {
       const current = editor.document;
       if (!current?.floorPlan) return;
       try {
-        if (editor.commitPlan(applyFloorPlan(current, restyleDoor(current.floorPlan, door.id, pick)))) editor.report('Porte du plan changée (Ctrl+Z pour revenir).');
+        if (editor.commitPlan(applyFloorPlan(current, change(current.floorPlan)))) editor.report(`${said} (Ctrl+Z pour revenir).`);
       } catch (error) {
         editor.report(error instanceof Error ? error.message : String(error));
       }
-    }, { captions: true });
+    };
+    const withDoor = (patch: (item: FloorPlan['doors'][number]) => FloorPlan['doors'][number], said: string) =>
+      commit(current => ({ ...current, doors: current.doors.map(item => (item.id === door.id ? patch(item) : item)) }), said);
+    const picker = doorPicker(pick => commit(current => restyleDoor(current, door.id, pick), 'Porte du plan changée'), { captions: true });
     picker.set({ kind: door.kind, look: door.look, motion: door.motion, flip: door.flip }, nowhere);
     picker.element.dataset.inspectorDoorPicker = '';
+    const size = (key: 'width' | 'height', label: string) => {
+      const input = el('input', { type: 'number', min: '0.4', max: key === 'width' ? '8' : '7.5', step: '0.05', value: String(door[key]) });
+      input.dataset.inspectorDoorField = key;
+      input.onchange = () => { if (Number.isFinite(input.valueAsNumber)) withDoor(item => ({ ...item, [key]: input.valueAsNumber }), `${label} de l’ouverture changée`); };
+      return field(label, input);
+    };
+    const frame = el('select', {});
+    frame.dataset.inspectorDoorFrame = '';
+    frame.append(new Option('Sans encadrement', 'none'), ...Object.entries(FRAME_STYLES).map(([value, spec]) => new Option(`Encadrement ${spec.label.toLowerCase()}`, value)));
+    frame.value = door.frame ?? 'none';
+    frame.onchange = () => withDoor(item => {
+      const next = { ...item, frame: frame.value as DoorFrame } as Partial<typeof item> & Omit<typeof item, 'frame'>;
+      if (next.frame === 'none') delete next.frame;
+      return next as typeof item;
+    }, 'Encadrement changé');
+    const leaf = door.kind === 'door' || door.kind === 'sliding';
+    const auto = leaf && !nowhere ? checkbox('S’ouvre à l’approche (décochée : attend un signal à câbler)', door.auto ?? false, value => withDoor(item => ({ ...item, auto: value }), value ? 'La porte s’ouvre à l’approche' : 'La porte attend un signal')) : undefined;
+    auto?.querySelector('input')?.setAttribute('data-inspector-door-auto', '');
     // AC-3b (docs/93): the door drawn part-way open in the view, both leaves, the document unchanged.
     const leaves = room.entities.filter(item => item.id === `plan-door-${door.id}` || item.id === `plan-leaf-${door.id}`).map(item => item.id);
     const trial = el('input', { type: 'range', min: '0', max: '1', step: '0.05', value: '0' });
     trial.dataset.doorTrial = '';
     trial.setAttribute('aria-label', 'Essayer l’ouverture');
     trial.oninput = () => editor.trial(leaves, Number(trial.value));
-    const tryRow = leaves.length && !nowhere && (door.kind === 'door' || door.kind === 'sliding')
-      ? el('label', { className: 'assembly-slider assembly-trial' }, 'Essayer l’ouverture', trial) : undefined;
-    return el('section', {}, el('h3', {}, 'Portes et ouvertures'),
+    const tryRow = leaves.length && !nowhere && leaf ? el('label', { className: 'assembly-slider assembly-trial' }, 'Essayer l’ouverture', trial) : undefined;
+    const remove = el('button', { type: 'button', className: 'danger' }, '🗑 Supprimer l’ouverture');
+    remove.dataset.inspectorDoorRemove = '';
+    remove.onclick = () => {
+      // A door that a reaction or a wire commands stays: the author removes that first (Automatiser).
+      const current = editor.document;
+      const parts = [`plan-door-${door.id}`, `plan-leaf-${door.id}`];
+      const used = current && JSON.stringify([current.reactions ?? [], current.links ?? []]);
+      if (used && parts.some(id => used.includes(`"${id}"`))) {
+        editor.report('Cette porte est commandée dans « Automatiser » (une réaction ou un fil) : retirez d’abord cette commande, puis supprimez la porte.');
+        return;
+      }
+      commit(plan => ({ ...plan, doors: plan.doors.filter(item => item.id !== door.id) }), 'Ouverture supprimée');
+    };
+    const section = el('section', {}, el('h3', {}, 'Portes et ouvertures'), el('p', { className: 'hint' }, `${OPENING_DEFAULTS[door.kind].label} « ${door.id} » : tous ses réglages ici.`),
       el('p', { className: 'hint' }, nowhere
         ? 'Aucune pièce derrière : la porte reste fermée (porte, porte murée, chatière, grille). Ajoutez une pièce derrière dans « Plan » pour l’ouvrir.'
         : 'Une pièce derrière : passage, arche, passage bas ou porte qui s’ouvre, dans l’aspect choisi.'),
-      picker.element, ...(tryRow ? [tryRow] : []));
+      el('h4', {}, 'Type et modèle'), picker.element, size('width', 'Largeur (m)'), size('height', 'Hauteur (m)'), field('Encadrement', frame),
+      ...(auto ? [auto] : []), ...(tryRow ? [tryRow] : []), remove);
+    section.dataset.inspectorDoor = door.id;
+    return section;
   }
 
   function doorSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'door' }>) {
@@ -1922,10 +1972,11 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         const current = editor.document;
         if (current) editor.commit(change(current), select ?? entity.id);
       }, actions.animate ? clip => actions.animate!(clip) : undefined);
+      // A door of the plan, whichever of its parts was clicked: its settings first (greg 2026-12-17).
+      const planDoor = planDoorSection(room, entity);
       const top = [planElement, form].filter(node => node !== undefined);
       if (actions.planSlot) actions.planSlot.replaceChildren(...top);
       else body.append(...top);
-      const planDoor = entity.structure === 'door' ? planDoorSection(room, entity) : undefined;
       if (planDoor) body.append(planDoor);
       let section: HTMLElement | undefined;
       if (mechanism?.type === 'decal') section = await superpositionSection(entity, mechanism);
