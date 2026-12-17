@@ -50,6 +50,8 @@ export interface AutomationEditorHost {
   animate(clip?: string): void;
   /** Leaves for the page « ZIA », on the terminal driven by this object (docs/62, PM-1). */
   terminal?(entity: string): void;
+  /** A dialogue of ZIA's tab (DG-1), opened there. */
+  dialogue?(id: string): void;
   /** Opens the objectives of the level (« Réglages du niveau »). */
   objectives?(): void;
 }
@@ -910,6 +912,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       else if (target.at === 'animation') lab.animate(target.clip);
       else if (target.at === 'terminal') lab.terminal?.(target.entity);
       else if (target.at === 'object') buildObject(target.entity);
+      else if (target.at === 'dialogue') lab.dialogue?.(target.id);
       else lab.objectives?.();
     },
   }, signal, objectSheet);

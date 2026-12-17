@@ -156,6 +156,7 @@ const pickGroups: readonly { readonly label: string; readonly picks: readonly Pi
     { id: 'terminal', label: 'Commander un terminal', hint: 'faire dire, dialogue, commande, indice…', icon: 'terminal', family: 'terminal' },
     { id: 'zia', label: 'ZIA écrit', hint: 'message, humeur, réponses, image', icon: 'message', family: 'terminal' },
     { id: 'zia-network', label: 'Réseau de ZIA', hint: 'coupure, retour', icon: 'terminal', family: 'terminal' },
+    { id: 'dialogue', label: 'Lancer un dialogue', hint: 'dessiné dans l’onglet ZIA', icon: 'message', family: 'terminal' },
     { id: 'clip', label: 'Une animation', hint: 'jouer, arrêter, attendre', icon: 'film', family: 'clip' },
   ] },
 ];
@@ -817,6 +818,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       case 'say': return { do: 'say', text: 'Message au joueur', seconds: 4 };
       case 'zia': return { do: 'zia', text: 'Bonjour R-01 !' };
       case 'zia-network': return { do: 'zia-network', value: 0 };
+      case 'dialogue': { const first = room?.dialogues?.[0]; return first ? { do: 'dialogue', dialogue: first.id } : undefined; }
       case 'scores': return { do: 'scores' };
       case 'capability': return subjectStep(`k:${capabilityCatalog[0]!.id}`);
       case 'send': return { do: 'send', message: knownMessages()[0] ?? 'signal' };
@@ -835,6 +837,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if (id === 'clip' && !room?.animations?.clips.length) return 'aucune animation dans la salle';
     if (id === 'object' && !objectStep()) return 'aucun objet à commander';
     if (id === 'terminal' && !terminals().length) return 'aucun terminal programmé (page « ZIA »)';
+    if (id === 'dialogue' && !room?.dialogues?.length) return 'aucun dialogue (onglet « ZIA », section « Dialogues »)';
     if ((id === 'wait-until' || id === 'if') && !defaultTerm()) return 'rien à lire dans la salle';
     return undefined;
   }
@@ -962,7 +965,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       { group: 'Sons et textes', options: [['sound', 'Jouer un son'], ['say', 'Afficher un message au joueur'], ['scores', 'Afficher les scores']] },
       { group: 'Capacités du robot', options: capabilityCatalog.map(item => [`k:${item.id}`, item.label] as const) },
       { group: 'Messages', options: [['send', 'Envoyer un message']] },
-      { group: 'ZIA', options: [['zia', 'ZIA écrit'], ['zia-network', 'Réseau de ZIA'], ...terminalOptions()] },
+      { group: 'ZIA', options: [['zia', 'ZIA écrit'], ['zia-network', 'Réseau de ZIA'], ...(room?.dialogues?.length || step.do === 'dialogue' ? [['dialogue', 'Lancer un dialogue'] as const] : []), ...terminalOptions()] },
       { group: 'Déroulement', options: [...control, ['stop-reaction', 'Arrêter une réaction']] },
     ], subject, value => {
       const next = subjectStep(value, 'entity' in step ? step.entity : host.selected());
@@ -1001,6 +1004,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
           value => put(value ? { do: 'scores', board: value } : { do: 'scores' }), 'Tableau'));
         break;
       }
+      case 'dialogue': line.append(select(`${key}.dialogue`, (room?.dialogues ?? []).map(item => [item.id, item.label] as const), step.dialogue, dialogue => put({ ...step, dialogue }), 'Dialogue')); break;
       case 'send': line.append(textField(`${key}.message`, step.message, text => put({ ...step, message: toId(text) }), { label: 'Nom du message', list: 'rx-messages', max: 60 })); break;
       case 'terminal': {
         const program = terminals().find(item => item.id === step.terminal);
