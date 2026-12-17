@@ -18,6 +18,13 @@ Ouvrir `AGI-R-Compositeur-ZzFX.html` dans un navigateur. Aucun serveur ni dépen
 - **Clavier :** flèches sur le bloc ou ses poignées (10 ms, Alt 1 ms, Maj 100 ms). Aucun changement ne se valide lors d’un geste tactile annulé.
 - **Inspecteur :** forme d’onde, fréquence en Hz, bruit, enveloppe en ms et comparaison de la recette originale avec la copie. Groupes experts pour timbre, modulation et effets de synthèse ; le Trémolo est indisponible tant que son Cycle interne est nul. Pas de nouveau nœud audio par effet ZzFX : les paramètres changent la génération de la recette.
 
+## Timeline longue (V3)
+
+- Rognage au clic ponctuel : après le clic, retour au déplacement. Les poignées restent disponibles pour corriger ou restaurer une coupe sans activer d’outil. Glisser le corps ne rogne jamais. Le gris plein marque l’atténuation des fondus ; les hachures identifient les portions rognées, hors lecture.
+- Le zoom −/+ change le temps affiché (0,5 à 30 s). La tête de lecture reste au même instant ; si le montage ne tient plus à l’écran, la timeline se parcourt horizontalement. L’en-tête n’affiche plus de durée.
+- **Remplir fenêtre** applique au bloc sélectionné des répétitions finies jusqu’au bord droit visible. L’intervalle est conservé si possible ; il est ajusté si nécessaire pour remplir dans la limite de 16 lectures par piste et 32 au total. Ce n’est ni une boucle infinie ni un nouveau PCM par répétition. Le résultat ne suit pas les prochains changements de zoom ; une seule action peut s’annuler.
+- Le placement jusqu’à 30 s et les intervalles étendus sont des capacités du **prototype**, pas une modification du schéma de niveau ou des budgets du jeu. Adapter ou valider les valeurs à l’intégration.
+
 ## Vérification
 
-`node docs/design/sons-zzfx/test-compositeur.mjs` (Node 22+). Tests de logique avec DOM et Web Audio simulés : quatorze scénarios, dont déplacement, clic de rognage de chaque côté, poignées de fondu, inspecteur, reprise dans un bloc et export. Aucune écoute ni mesure de coût réel dans ces tests. À vérifier ensuite sous Firefox/Chromium avec Web Audio réel, puis sur l’ancien PC avant de choisir les budgets.
+`node docs/design/sons-zzfx/test-compositeur.mjs` (Node 22+). Tests de logique avec DOM et Web Audio simulés : dix-huit scénarios, dont déplacement, clic de rognage de chaque côté, poignées de fondu, inspecteur, reprise dans un bloc et export. Aucune écoute ni mesure de coût réel dans ces tests. À vérifier ensuite sous Firefox/Chromium avec Web Audio réel, puis sur l’ancien PC avant de choisir les budgets.

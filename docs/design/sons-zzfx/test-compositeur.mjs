@@ -54,8 +54,8 @@ ok('rognage : conserve le bord opposé et peut être restauré',()=>{
 });
 ok('clic de rognage : gauche et droite sans supposer un glisser',()=>{
  const old=structuredClone(track());mode='trim';
- testPointer('body',80,80);assert(track().cutStart>old.cutStart);near(track().cutEnd,old.cutEnd);$('undo').click();
- testPointer('body',400,400);assert(track().cutEnd>old.cutEnd);near(track().cutStart,old.cutStart);$('undo').click();mode='move';
+ testPointer('body',80,80);assert(track().cutStart>old.cutStart);near(track().cutEnd,old.cutEnd);assert.equal(mode,'move');$('undo').click();mode='trim';
+ testPointer('body',400,400);assert(track().cutEnd>old.cutEnd);near(track().cutStart,old.cutStart);assert.equal(mode,'move');$('undo').click();
 });
 ok('les deux fondus ne peuvent ni se chevaucher ni raccourcir le clip',()=>{
  const t=track(),first=editGesture(t,'fade-in',50,0),second=editGesture(first,'fade-out',-50,0);
@@ -80,10 +80,34 @@ ok('inspecteur : modules réels, formes d’onde et paramètres dépendants',()=
  $('undo').click();
 });
 
+ok('zoom de 2 à 30 s sans changer la lecture ni les pistes',()=>{
+ const old=zoomIndex,savedCursor=cursor,before=duration(),t=track(),n=t.at;
+ for(let i=0;i<20;i++)zoomBy(1);near(visible(),30);near(span,30);near(cursor,savedCursor);near(t.at,n);near(duration(),before);
+ assert.equal(get('zoom-out').disabled,true);
+ near(zoomAnchor(2,8,4,6),4);
+ zoomIndex=old;render();
+});
+ok('placement au-delà de 10 s et interpolation avec la même grille',()=>{
+ const before={...track(),at:12.11};const next=editGesture(before,'move',3.31,.05);
+ near(next.at,15.4);near(next.cutEnd,before.cutEnd);near(next.fadeIn,before.fadeIn);
+});
+ok('remplissage : garde le rythme quand possible, sinon espace sans dépasser le budget',()=>{
+ const t={...tracks[0],at:0,every:.18};
+ const raw=fillPlan(t,2,16),plan=fillPlan(t,30,16);
+ assert.equal(raw.adjusted,false);near(raw.every,.18);assert.equal(plan.repeat,16);assert.equal(plan.adjusted,true);
+ near((plan.repeat-1)*plan.every+len(t),30);
+ assert.equal(fillPlan(t,30,1),null);
+});
+ok('bouton Remplir fenêtre sur une composition longue et annulation',()=>{
+ const old=zoomIndex,t=track(),before=t.repeat;zoomIndex=zoomLevels.length-1;scroller().scrollLeft=0;render();
+ get('fill-window').click();assert.equal(track().repeat,16);assert(count()<=32);near(duration(),30);
+ get('undo').click();assert.equal(track().repeat,before);zoomIndex=old;render();
+});
 cursor=.45;await play();
 ok('reprise au milieu : offset positif puis autres lectures normales',()=>{assert(playing);assert(starts.length>=2);assert(starts[0][1]>.10);assert.equal(starts.at(-1)[1],0);assert(gains.some(g=>g[0]==='ramp'&&g[1]===0))});
 pause();
 ok('export compact avec recettes et paramètres de montage',()=>{const data=documentData();assert.equal(data.tracks.length,3);assert.equal(data.tracks[0].repeat,3);assert(data.tracks[1].cutEnd>0);assert(data.tracks[1].fadeOut>0)});
 `;
 try{await import('data:text/javascript;base64,'+Buffer.from(js+'\n'+test).toString('base64'))}catch(error){console.error(error.name+': '+error.message);process.exitCode=1}
+
 

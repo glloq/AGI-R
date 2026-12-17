@@ -4,11 +4,24 @@
 #lib{grid-column:1}#lib-toggle{grid-column:2}main{grid-column:3}#ins-toggle{grid-column:4}#inspector{grid-column:5}@media(max-width:950px){.work{--left:190px;--right:245px}.param{grid-template-columns:70px 1fr}.param output{display:none}}@media(max-width:720px){body{padding:4px}.work{grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr);min-height:0}.work main{grid-column:1/-1;grid-row:1}.work aside{grid-row:2}.work #lib{grid-column:1}.work #inspector{grid-column:3}.work #lib-toggle{grid-row:2}.work #ins-toggle{display:none}}
 /* Direct manipulation. The played area remains legible even when the editor is open. */
 .clip{overflow:visible}.clip-face{position:absolute;inset:0;width:100%;height:100%;padding:0!important;border:0!important;border-radius:4px;background:transparent!important;cursor:grab;touch-action:none}.clip-face:active{cursor:grabbing}.clip-face .wave{border-radius:4px}.clip.hands{z-index:3;--handle:13px}.clip .edge,.clip .fader{position:absolute;padding:0;touch-action:none;z-index:3}.clip .edge{width:7px;top:17px;bottom:4px;background:#d9e7ea46;border:1px solid #d5e0e385;cursor:ew-resize}.clip .edge.in{left:-3px}.clip .edge.out{right:-3px}.clip .fader{width:var(--handle);height:var(--handle);top:3px;background:#143a42;border:1px solid #87e9e3;cursor:ew-resize}.clip .fader.in{left:clamp(4px,var(--fade-in),calc(100% - 31px))}.clip .fader.out{right:clamp(4px,var(--fade-out),calc(100% - 31px))}.clip.tiny .fader,.clip.tiny .edge{display:none}.clip .fade{top:0;bottom:0}.clip .inactive{display:none}.clip[data-tool=fade] .fader{background:#72ded8;border:2px solid #103940;box-shadow:0 0 0 1px #98efe9}.clip[data-tool=trim] .edge{background:#d7e0e5;border-color:#263944}.clip[data-tool=trim] .clip-face{cursor:crosshair}.cut-point{position:absolute;top:0;bottom:0;border-left:2px solid #e6eced;z-index:2;pointer-events:none}.gesture-value{position:absolute;bottom:3px;left:8px;white-space:nowrap;z-index:2;background:#111b23;padding:2px 4px;border-radius:3px;color:#e5efef;font-size:10px;pointer-events:none}.drag-help{display:block;color:var(--muted);margin:2px 0 5px}.param{grid-template-columns:94px minmax(40px,1fr) 67px}.param input[type=number]{width:100%;font-size:11px;padding:3px 4px}.param select{grid-column:2/-1;min-width:0;width:100%;padding:4px}.expert-group{border:0;border-top:1px solid var(--line);margin:9px 0 0;padding:3px 0 0}.expert-group legend{color:var(--accent);font-size:11px}.params-note{font-size:12px;color:var(--muted);line-height:1.45}.env text{fill:var(--muted);font:10px system-ui}.env .guide{stroke:#37515c;stroke-dasharray:3 3}.env .shape{stroke:#77d9d4;fill:#23494f;stroke-width:1.5}.env .shape-dot{fill:#8ee4df}.expert-mark{color:var(--accent)}@media(max-width:950px){.param{grid-template-columns:76px minmax(32px,1fr) 58px}}
+/* Fade = half-height neutral gain strip with a contrasting gray mask above the ramp. */
+.clip .fade{top:0;bottom:0;background:linear-gradient(to bottom,#b8c2c9 0 49%,#707e88 50%);opacity:.86;z-index:1}
+.clip .fade.in{clip-path:polygon(0 0,100% 0,0 100%)}
+.clip .fade.out{clip-path:polygon(0 0,100% 0,100% 100%)}
+.clip .edge{z-index:3}.clip .fader{z-index:4}.clip .cut-point,.clip .gesture-value{z-index:2}
+.fade-bed{position:absolute;bottom:0;height:30%;pointer-events:none;background:#77838c60;z-index:1}.fade-bed.in{left:0}.fade-bed.out{right:0}
+.ramp-line{position:absolute;inset-block:0;pointer-events:none;z-index:2;background:#e2e8eb}
+.ramp-line.in{left:0;clip-path:polygon(0 98%,100% 0,100% 5%,0 100%)}
+.ramp-line.out{right:0;clip-path:polygon(0 0,100% 98%,100% 100%,0 5%)}
+.zoom-group{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;margin-left:auto}
+.zoom-group output{min-width:76px;text-align:center;font-size:12px;color:var(--muted)}
+.timeline .track,.timeline .counter{position:sticky;left:0;z-index:6;background:#17252e}
+.timeline .track.selected{background:#243845}
 </style>
 <body><section class="modal" id="app" aria-label="Compositeur ZzFX">
-<header class="bar"><input id="name" maxlength="60" aria-label="Nom de la composition" value="Démarrage du convoyeur"><button id="save" class="primary">Enregistrer</button><button id="fresh">+ Nouvelle compo</button><output id="total" aria-label="Durée totale"></output><label class="listen">Écoute <input id="listen" aria-label="Volume d’écoute" type="range" min="0" max="1" step=".01" value=".65"></label><button id="close">Fermer</button></header>
+<header class="bar"><input id="name" maxlength="60" aria-label="Nom de la composition" value="Démarrage du convoyeur"><button id="save" class="primary">Enregistrer</button><button id="fresh">+ Nouvelle compo</button><label class="listen">Écoute <input id="listen" aria-label="Volume d’écoute" type="range" min="0" max="1" step=".01" value=".65"></label><button id="close">Fermer</button></header>
 <div id="work" class="work"><aside class="pane" id="lib"><h2>Catalogue</h2><div class="bank-tools"><input id="search" type="search" placeholder="Chercher un son…" aria-label="Chercher un son"><button id="import">+ Créer / coller du ZzFX</button></div><div id="catalog"></div></aside><div class="split" id="lib-toggle"><button aria-label="Replier le catalogue">‹</button><span class="grip" role="separator" aria-label="Largeur du catalogue" tabindex="0"></span></div>
-<main><div class="tools"><button id="play" class="primary">▶ Lire</button><button id="add">+ Piste</button><button id="undo">↶ Annuler</button><button id="trim" aria-pressed="false">✂ Rogner</button><button id="fade" aria-pressed="false">◢ Fondus</button><button id="duplicate">Dupliquer</button><button id="block" aria-expanded="false">Bloc ▾</button><label>Grille <select id="grid"><option value=".05">50 ms</option><option value=".01">10 ms</option><option value="0">Libre</option></select></label><label>Zoom <input id="zoom" type="range" min="1" max="4" step=".25" value="1"></label></div><div id="controls" class="controls" hidden></div><div class="scroll"><div id="timeline" class="timeline"></div></div><footer class="foot"><span id="counts"></span> · ▧ Rogné · ◢ Fondu <span id="gesture-help" class="drag-help"></span><div id="notice" role="status"></div></footer></main>
+<main><div class="tools"><button id="play" class="primary">▶ Lire</button><button id="add">+ Piste</button><button id="undo">↶ Annuler</button><button id="trim" aria-pressed="false">✂ Rogner</button><button id="fade" aria-pressed="false">◢ Fondus</button><button id="duplicate">Dupliquer</button><button id="block" aria-expanded="false">Bloc ▾</button><button id="fill-window" title="Répéter le bloc sélectionné jusqu’au bord droit de la vue">↻ Remplir fenêtre</button><label>Grille <select id="grid"><option value=".05">50 ms</option><option value=".01">10 ms</option><option value="0">Libre</option></select></label><div class="zoom-group" aria-label="Zoom de la timeline"><button id="zoom-out" aria-label="Voir plus de temps">−</button><output id="zoom-value" aria-label="Temps visible">2 s visibles</output><button id="zoom-in" aria-label="Voir moins de temps">+</button></div></div><div id="controls" class="controls" hidden></div><div class="scroll"><div id="timeline" class="timeline"></div></div><footer class="foot"><span id="counts"></span> · ▧ Rogné · ◢ Fondu <span id="gesture-help" class="drag-help"></span><div id="notice" role="status"></div></footer></main>
 <div class="split" id="ins-toggle"><button aria-label="Replier l’inspecteur">›</button><span class="grip" role="separator" aria-label="Largeur de l’inspecteur" tabindex="0"></span></div><aside class="pane" id="inspector"></aside></div></section><div id="closed" hidden><button id="reopen">Rouvrir le compositeur</button></div>
 <script type="module">
 /*
@@ -638,10 +651,10 @@ const ms=n=>Math.round(n*1000), fmt=n=>n.toFixed(2).replace('.',',')+' s', key=s
 const button=(txt,fn,tip)=>{const b=el('button',txt);b.onclick=fn;if(tip){b.title=tip;b.setAttribute('aria-label',tip)}return b};
 const names={relais:'Clic, relais',moteur:'Moteur, servo',impact:'Impact',souffle:'Souffle, vapeur'};
 const catalogue=PRESET_FAMILIES.map((f,i)=>({id:f.id,name:names[f.id]||f.label,params:presetOf(f,271+i),seed:271+i}));
-let own=[], tracks=[],selected=null,undo=[],cursor=0,startMark=0,mode='move', view=1,span=1, nextId=0, ctx,master,playing=false,origin=0,from=0,seq=0,raf=0,active=[],noticeTimer;
-const maxTracks=8,maxHits=32,maxDelay=4,bank=()=>[...own,...catalogue], track=()=>tracks.find(t=>t.id===selected), item=t=>bank().find(r=>r.id===t?.ref), params=t=>t.params||item(t)?.params, raw=t=>params(t)?zzfxLength(params(t))/ZZFX_RATE:0, speed=t=>2**(t.pitch/12);
+let own=[], tracks=[],selected=null,undo=[],cursor=0,startMark=0,mode='move', zoomIndex=3,span=2, nextId=0, ctx,master,playing=false,origin=0,from=0,seq=0,raf=0,active=[],noticeTimer;
+const maxTracks=8,maxHits=32,maxRepeat=16,maxDelay=30,maxDuration=64,maxInterval=30,zoomLevels=[.5,1,1.5,2,3,5,8,10,15,20,30],gutter=144,bank=()=>[...own,...catalogue], track=()=>tracks.find(t=>t.id===selected), item=t=>bank().find(r=>r.id===t?.ref), params=t=>t.params||item(t)?.params, raw=t=>params(t)?zzfxLength(params(t))/ZZFX_RATE:0, speed=t=>2**(t.pitch/12);
 const clipEnd=t=>Math.max(0,raw(t)-t.cutEnd), len=t=>Math.max(0,clipEnd(t)-t.cutStart)/speed(t), count=()=>tracks.reduce((n,t)=>n+(t.ref?t.repeat:0),0), duration=()=>Math.max(0,...tracks.filter(t=>t.ref).map(t=>t.at+(t.repeat-1)*t.every+len(t)));
-const model=(ref=null,at=0)=>({id:++nextId,ref,at,gain:0,pitch:0,repeat:1,every:.18,cutStart:0,cutEnd:0,fadeIn:0,fadeOut:0,solo:false,mute:false});
+const model=(ref=null,at=0)=>({id:++nextId,ref,at:limit(at,0,maxDelay),gain:0,pitch:0,repeat:1,every:.18,cutStart:0,cutEnd:0,fadeIn:0,fadeOut:0,solo:false,mute:false});
 function msg(v){clearTimeout(noticeTimer);$('notice').textContent=v;noticeTimer=setTimeout(()=>$('notice').textContent='',4500)}
 function remember(){undo.push(JSON.stringify({tracks,selected,name:$('name').value}));if(undo.length>24)undo.shift()}
 function select(t){selected=t.id;render()}
@@ -649,7 +662,7 @@ function edit(fn){pause();remember();fn();render()}
 function fixed(t){const d=raw(t);t.cutStart=limit(t.cutStart,0,Math.max(0,d-t.cutEnd-.005));t.cutEnd=limit(t.cutEnd,0,Math.max(0,d-t.cutStart-.005));const s=len(t);t.fadeIn=limit(t.fadeIn,0,s);t.fadeOut=limit(t.fadeOut,0,s-t.fadeIn)}
 function drop(tt){edit(()=>{tracks=tracks.filter(t=>t!==tt);if(selected===tt.id)selected=tracks[0]?.id})}
 function insert(r){const t=track();if(t&&!t.ref){edit(()=>{t.ref=r.id});return}if(tracks.length>=maxTracks||count()>=maxHits)return msg('Limite : 8 pistes ou 32 lectures.');edit(()=>{const n=model(r.id,cursor);tracks.push(n);selected=n.id})}
-function dup(){const t=track();if(!t)return;if(tracks.length>=maxTracks||count()+(t.ref?t.repeat:0)>maxHits)return msg('Limite : 8 pistes ou 32 lectures.');edit(()=>{const n=structuredClone(t);n.at=limit(n.at+.05,0,4);n.id=++nextId;tracks.splice(tracks.indexOf(t)+1,0,n);selected=n.id})}
+function dup(){const t=track();if(!t)return;if(tracks.length>=maxTracks||count()+(t.ref?t.repeat:0)>maxHits)return msg('Limite : 8 pistes ou 32 lectures.');edit(()=>{const n=structuredClone(t);n.at=limit(n.at+.05,0,Math.min(maxDelay,maxDuration-(n.repeat-1)*n.every-len(n)));n.id=++nextId;tracks.splice(tracks.indexOf(t)+1,0,n);selected=n.id})}
 const cache=new Map(), sample=(p,seed)=>{const k=JSON.stringify([p,seed]);if(cache.has(k)){const v=cache.get(k);cache.delete(k);cache.set(k,v);return v}const v={pcm:zzfxSamples(p,seed)};cache.set(k,v);if(cache.size>12)cache.delete(cache.keys().next().value);return v};
 async function audio(){ctx??=new AudioContext();if(!master){master=ctx.createGain();master.gain.value=+$('listen').value;master.connect(ctx.destination)}await ctx.resume()}
 function stopSources(){active.splice(0).forEach(n=>{try{n.s.stop()}catch{}n.s.disconnect();n.g.disconnect()})}
@@ -673,16 +686,49 @@ async function play(){if(playing){pause();return}if(!duration())return msg('Ajou
  for(const t of tracks){if(!t.ref||t.mute||(solo&&!t.solo))continue;
  for(let j=0;j<t.repeat;j++){const at=t.at+j*t.every,skip=Math.max(0,from-at),rate=speed(t),source=t.cutStart+skip*rate;const remaining=clipEnd(t)-source;
  schedule(params(t),item(t).seed,origin+Math.max(0,at-from),source,remaining,rate,10**(t.gain/20),t.fadeIn,t.fadeOut,skip)}}
- const frame=()=>{if(!playing)return;cursor=limit(from+ctx.currentTime-origin,0,max);drawCursor();if(cursor<max)raf=requestAnimationFrame(frame);else{playing=false;drawCursor()}};frame();
+ const frame=()=>{if(!playing)return;cursor=limit(from+ctx.currentTime-origin,0,max);const scroll=scroller();if(visibleEnd()<span&&cursor>visibleEnd()-.04)scroll.scrollLeft=Math.max(0,cursor-visible()*.18)*viewWidth()/visible();drawCursor();if(cursor<max)raf=requestAnimationFrame(frame);else{playing=false;drawCursor()}};frame();
 }
+const visible=()=>zoomLevels[zoomIndex];
+const scroller=()=>$('timeline').parentNode;
+const viewWidth=()=>Math.max(260,(scroller().clientWidth||500)-16-gutter);
+function visibleEnd(){return Math.min(span,(scroller().scrollLeft||0)*visible()/viewWidth()+visible())}
+function zoomAnchor(origin,before,after,anchor){const relative=limit((anchor-origin)/before,0,1);return Math.max(0,anchor-after*relative)}
+function zoomBy(delta){
+ const old=visible(),scroll=scroller(),width=viewWidth(),left=(scroll.scrollLeft||0)*old/width;
+ const i=limit(zoomIndex+delta,0,zoomLevels.length-1);if(i===zoomIndex)return;
+ const anchor=cursor>=left&&cursor<=left+old?cursor:left+old/2;
+ zoomIndex=i;renderTimeline();scroll.scrollLeft=zoomAnchor(left,old,visible(),anchor)*viewWidth()/visible();
+}
+function fillPlan(t,target,available){
+ if(!t?.ref||available<2)return null;const length=len(t),room=target-t.at-length;
+ if(room<.02)return null;
+ const n=1+Math.floor((room+1e-8)/t.every);
+ if(n<2){return room>maxInterval?null:{repeat:2,every:room,adjusted:true}}
+ if(n<=available)return {repeat:n,every:t.every,adjusted:false};
+ const every=room/(available-1);
+ return every>maxInterval?{repeat:available,every:maxInterval,adjusted:true,limited:true}:{repeat:available,every,adjusted:true};
+}
+function fillWindow(){
+ const t=track();if(!t?.ref)return;
+ const target=visibleEnd(),limitCount=Math.min(maxRepeat,maxHits-count()+t.repeat);
+ const plan=fillPlan(t,target,limitCount);
+ if(!plan)return msg('Pas de place pour une autre lecture. Dézoome ou libère une lecture.');
+ edit(()=>{t.repeat=plan.repeat;t.every=plan.every});
+ msg(plan.repeat+' lectures · '+ms(plan.every)+' ms entre départs'+(plan.adjusted?' (intervalle ajusté)':'')+(plan.limited?' · limite atteinte avant le bord.':'.'));
+}
+function setMode(next){mode=next;for(const m of ['trim','fade'])$(m).setAttribute('aria-pressed',String(m===mode))}
 function drawCursor(){const l=limit(cursor/span,0,1)*100+'%';document.querySelectorAll('.head').forEach(e=>e.style.left=l);document.querySelectorAll('.start').forEach(e=>e.style.left=limit(startMark/span,0,1)*100+'%');document.querySelector('.ruler')?.setAttribute('aria-valuenow',String(+cursor.toFixed(3)));$('current')&&($('current').textContent=fmt(cursor));$('play').textContent=playing?'Ⅱ Pause':'▶ Lire'}
 function wave(p,seed,start,end){const c=document.createElement('canvas');c.width=140;c.height=42;c.className='wave';c.setAttribute('aria-hidden','true');const x=c.getContext('2d'),v=sample(p,seed).pcm;const off=Math.floor(start*ZZFX_RATE),last=Math.min(v.length,Math.floor(end*ZZFX_RATE));x.strokeStyle='#8ce1d7';x.beginPath();for(let i=0;i<140;i++){let lo=0,hi=0;const a=off+Math.floor((last-off)*i/140),b=Math.max(a+1,off+Math.floor((last-off)*(i+1)/140));for(let j=a;j<b;j++){lo=Math.min(lo,v[j]||0);hi=Math.max(hi,v[j]||0)}x.moveTo(i+.5,21-hi*19);x.lineTo(i+.5,21-lo*19)}x.stroke();return c}
 function usesClip(t){return !!t.ref && len(t)>0}
 function ghost(l,p,w){if(w<=0)return;const e=el('span','','ghost');e.style.left=100*p/span+'%';e.style.width=100*w/span+'%';l.append(e)}
 function renderTimeline(){
- const tl=$('timeline');tl.replaceChildren();view=+$('zoom').value;
- span=Math.max(.5,Math.ceil(Math.max(duration()+.12,cursor+.01)*2)/2);tl.style.minWidth=(Math.max(450,$('timeline').parentNode.clientWidth-16)*view)+'px';
- const step=span>5?1:span>2?.5:.2;tl.style.setProperty('--grid',100*step/span+'%');
+ const tl=$('timeline'),windowSecs=visible();tl.replaceChildren();
+ span=Math.max(windowSecs,Math.ceil(Math.max(duration()+.06,cursor+.01)*2)/2);
+ tl.style.minWidth=(gutter+viewWidth()*span/windowSecs)+'px';
+ const step=windowSecs>=20?5:windowSecs>=8?2:windowSecs>=3?1:windowSecs>=1.5?.5:windowSecs>=1?.2:.1;
+ tl.style.setProperty('--grid',100*step/span+'%');
+ $('zoom-value').textContent=String(windowSecs).replace('.',',')+' s visibles';
+ $('zoom-out').disabled=zoomIndex===zoomLevels.length-1;$('zoom-in').disabled=zoomIndex===0;
  let row=el('div','','row'),r=el('div','','ruler');r.setAttribute('role','slider');r.tabIndex=0;r.setAttribute('aria-label','Position de lecture');r.setAttribute('aria-valuemin','0');r.setAttribute('aria-valuemax',String(span));r.setAttribute('aria-valuenow',String(cursor));
  for(let n=0;n<span-0.05;n+=step){const q=el('small',fmt(n));q.style.left=100*n/span+'%';r.append(q)}
  row.append(Object.assign(el('span',fmt(cursor),'counter'),{id:'current'}),r);tl.append(row);
@@ -708,7 +754,7 @@ function renderTimeline(){
      select(t);
    },label);
    face.className='clip-face';face.dataset.focus='face';face.append(wave(p,ref.seed,t.cutStart,clipEnd(t)));wrapper.append(face);
-   for(const side of ['in','out']){const f=el('span','','fade '+side);wrapper.append(f)}
+   for(const side of ['in','out'])wrapper.append(el('span','','fade-bed '+side),el('span','','fade '+side),el('span','','ramp-line '+side))
    if(j>0){face.onpointerdown=e=>beginGesture(e,wrapper,t,lane,'repeat');face.onkeydown=e=>keyGesture(e,t,'move','face')}
    if(j===0){
     wrapper.dataset.tool=mode;
@@ -746,7 +792,7 @@ function renderClipGeometry(b,t,j,lane){
  const d=len(t),at=t.at+j*t.every;b.style.left=100*at/span+'%';b.style.width=100*d/span+'%';
  const fraction=x=>100*x/Math.max(.001,d)+'%';
  b.style.setProperty('--fade-in',fraction(t.fadeIn));b.style.setProperty('--fade-out',fraction(t.fadeOut));
- for(const side of ['in','out']){const node=b.querySelector('.fade.'+side),v=side==='in'?t.fadeIn:t.fadeOut;node.style.width=fraction(v);node.hidden=!v}
+ for(const side of ['in','out']){const v=side==='in'?t.fadeIn:t.fadeOut;for(const cls of ['fade-bed','fade','ramp-line']){const node=b.querySelector('.'+cls+'.'+side);node.style.width=fraction(v);node.hidden=!v}}
  b.classList.toggle('tiny',d*lane.clientWidth/span<42);
 }
 const minSourceWindow=.005;
@@ -754,13 +800,14 @@ function changed(t,before){return ['at','cutStart','cutEnd','fadeIn','fadeOut'].
 function editGesture(before,type,delta,step=0){
  const t={...before}, v=len(before),rate=speed(before), sourceMin=Math.min(minSourceWindow,v*rate);
  const snap=n=>step?Math.round(n/step)*step:n;
- if(type==='move')t.at=limit(snap(before.at+delta),0,maxDelay);
+ const limitAt=Math.max(0,Math.min(maxDelay,maxDuration-(before.repeat-1)*before.every-v));
+ if(type==='move')t.at=limit(snap(before.at+delta),0,limitAt);
  if(type==='trim-in'){
   const move=limit(snap(before.at+delta)-before.at,-Math.min(before.at,before.cutStart/rate),Math.min(maxDelay-before.at,v-sourceMin/rate));
   t.at=before.at+move;t.cutStart=before.cutStart+move*rate;
  }
  if(type==='trim-out'){
-  const move=limit(snap(before.at+v+delta)-(before.at+v),sourceMin/rate-v,before.cutEnd/rate);
+  const move=limit(snap(before.at+v+delta)-(before.at+v),sourceMin/rate-v,Math.min(before.cutEnd/rate,maxDuration-before.at-(before.repeat-1)*before.every-v));
   t.cutEnd=before.cutEnd-move*rate;
  }
  if(type==='fade-in')t.fadeIn=limit(snap(before.fadeIn+delta),0,Math.max(0,v-before.fadeOut));
@@ -799,17 +846,19 @@ function beginGesture(e,b,t,lane,type){
  const clear=()=>{target.removeEventListener('pointermove',move);target.removeEventListener('pointerup',finish);target.removeEventListener('pointercancel',cancel);delete b.dataset.dragging;};
  const cancel=()=>{clear();render()};
  const finish=ev=>{
-  clear();
-  if(!moved&&type==='body'&&mode==='trim'){draft=cutAt(start,(ev.clientX-ref.left)/Math.max(1,ref.width),ev.altKey?0:+$('grid').value);moved=true}
+  clear();let oneShot=false;
+  if(!moved&&type==='body'&&mode==='trim'){oneShot=true;draft=cutAt(start,(ev.clientX-ref.left)/Math.max(1,ref.width),ev.altKey?0:+$('grid').value);moved=true}
   else if(!moved&&!explicit){if(selected!==t.id){b.dataset.blockClick='1';select(t);restoreClip(t.id,'face')}return}
-  if(changed(t,draft)){remember();Object.assign(t,draft)}
+  const didEdit=changed(t,draft);if(didEdit){remember();Object.assign(t,draft)}
+  if(mode==='trim'&&(oneShot||(didEdit&&action.startsWith('trim'))))setMode('move');
   selected=t.id;render();restoreClip(t.id,explicit?type:'face');
  };
  target.addEventListener('pointermove',move);target.addEventListener('pointerup',finish);target.addEventListener('pointercancel',cancel);
 }
 function renderBank(){const root=$('catalog'),query=key($('search').value.trim());root.replaceChildren();for(const [name,rows] of [['Mes créations',own],['Catalogue du Lab',catalogue]]){const match=rows.filter(r=>key(r.name).includes(query));if(!match.length)continue;root.append(el('h3',name));for(const r of match){const d=el('div','','bank-row'),label=el('span',r.name);label.title=r.name;d.append(button('▶',()=>preview(r.params,r.seed),'Écouter '+r.name),label,button('+',()=>insert(r),'Insérer '+r.name));root.append(d)}}if(!root.children.length)root.append(el('p','Aucun son.'))}
-function valueField(label,k,min,max,step,scale=1){const t=track(),labelEl=el('label',label+' '),i=el('input');Object.assign(i,{type:'number',min:String(min),max:String(max),step:String(step),value:String(+((t[k]||0)*scale).toFixed(2))});i.setAttribute('aria-label',label);i.onchange=()=>{if(!i.checkValidity()||i.value==='')return renderControls();const v=+i.value/scale;if(k==='repeat'&&count()-t.repeat+v>maxHits){msg('32 lectures maximum.');return renderControls()}edit(()=>{t[k]=v;fixed(t)})};labelEl.append(i);return labelEl}
-function renderControls(){const c=$('controls'),t=track();c.replaceChildren();if(!t?.ref)return;c.append(valueField('Départ (ms)','at',0,4000,1,1000),valueField('Grave / aigu','pitch',-24,24,1),valueField('Lectures','repeat',1,16,1),valueField('Intervalle (ms)','every',20,2000,1,1000),valueField('Coupe début (ms)','cutStart',0,4000,1,1000),valueField('Coupe fin (ms)','cutEnd',0,4000,1,1000),valueField('Fondu entrée (ms)','fadeIn',0,4000,1,1000),valueField('Fondu sortie (ms)','fadeOut',0,4000,1,1000))}
+function valueField(label,k,min,max,step,scale=1){const t=track(),labelEl=el('label',label+' '),i=el('input');Object.assign(i,{type:'number',min:String(min),max:String(max),step:String(step),value:String(+((t[k]||0)*scale).toFixed(2))});i.setAttribute('aria-label',label);i.onchange=()=>{if(!i.checkValidity()||i.value==='')return renderControls();const v=+i.value/scale;if(k==='repeat'&&count()-t.repeat+v>maxHits){msg('32 lectures maximum.');return renderControls()}
+ const next={...t,[k]:v};fixed(next);if(next.at+(next.repeat-1)*next.every+len(next)>maxDuration){msg('Ce réglage dépasserait les '+maxDuration+' s du prototype.');return renderControls()}edit(()=>Object.assign(t,next))};labelEl.append(i);return labelEl}
+function renderControls(){const c=$('controls'),t=track();c.replaceChildren();if(!t?.ref)return;c.append(valueField('Départ (ms)','at',0,maxDelay*1000,1,1000),valueField('Grave / aigu','pitch',-24,24,1),valueField('Lectures','repeat',1,16,1),valueField('Intervalle (ms)','every',20,maxInterval*1000,'any',1000),valueField('Coupe début (ms)','cutStart',0,4000,1,1000),valueField('Coupe fin (ms)','cutEnd',0,4000,1,1000),valueField('Fondu entrée (ms)','fadeIn',0,4000,1,1000),valueField('Fondu sortie (ms)','fadeOut',0,4000,1,1000))}
 const basicKeys=['shape','frequency','noise','attack','decay','sustain','release'];
 const expertGroups=[
  ['Enveloppe et niveau',['sustainVolume','volume']],
@@ -873,14 +922,14 @@ function renderInspector(){
  root.append(details,el('p','Ces réglages changent la recette ZzFX de ce bloc, pas son gain ni ses fondus de montage.','params-note'));
  if(t.params)root.append(button('Rétablir la recette',()=>edit(()=>{delete t.params;fixed(t)})));
 }
-function render(){const t=track();$('gesture-help').textContent=mode==='trim'?'Clique sur un point du premier bloc : moitié gauche = enlever le début, moitié droite = enlever la fin.':mode==='fade'?'Sélectionne un bloc, puis tire le carré turquoise du coin gauche ou droit. Le côté détermine le fondu.':'Glisse un bloc pour déplacer sa série. Poignées aux bords : rognage ; carrés aux coins : fondus.';$('total').textContent='Durée : '+fmt(duration());$('counts').textContent=tracks.length+' pistes · '+count()+' lectures';$('undo').disabled=!undo.length;$('add').disabled=tracks.length>=maxTracks;$('duplicate').disabled=!t;$('block').disabled=!t?.ref;if(!t?.ref){$('controls').hidden=true;$('block').setAttribute('aria-expanded','false')}renderTimeline();renderControls();renderInspector()}
+function render(){const t=track();$('gesture-help').textContent=mode==='trim'?'Clique une fois sur le premier bloc : côté gauche = couper le début, côté droit = couper la fin. Le déplacement reste disponible en glissant.':mode==='fade'?'Sélectionne un bloc, puis tire le carré turquoise du coin gauche ou droit. Le côté détermine le fondu.':'Glisse un bloc pour déplacer sa série. Poignées aux bords : rognage ; carrés aux coins : fondus.';$('counts').textContent=tracks.length+' pistes · '+count()+' lectures';$('fill-window').disabled=!t?.ref;$('undo').disabled=!undo.length;$('add').disabled=tracks.length>=maxTracks;$('duplicate').disabled=!t;$('block').disabled=!t?.ref;if(!t?.ref){$('controls').hidden=true;$('block').setAttribute('aria-expanded','false')}renderTimeline();renderControls();renderInspector()}
 $('play').onclick=play;$('search').oninput=renderBank;
 $('add').onclick=()=>edit(()=>{const t=model(null,cursor);tracks.push(t);selected=t.id});
 $('undo').onclick=()=>{if(!undo.length)return;pause();const d=JSON.parse(undo.pop());tracks=d.tracks;selected=d.selected;$('name').value=d.name;render()};
 $('duplicate').onclick=dup;
 $('block').onclick=()=>{const c=$('controls');c.hidden=!c.hidden;$('block').setAttribute('aria-expanded',String(!c.hidden))};
-for(const m of ['trim','fade'])$(m).onclick=()=>{mode=mode===m?'move':m;for(const k of ['trim','fade'])$(k).setAttribute('aria-pressed',String(mode===k));render()};
-$('zoom').oninput=renderTimeline;$('listen').oninput=()=>{if(master)master.gain.setTargetAtTime(+$('listen').value,ctx.currentTime,.015)};
+for(const m of ['trim','fade'])$(m).onclick=()=>{setMode(mode===m?'move':m);render()};
+$('zoom-out').onclick=()=>zoomBy(1);$('zoom-in').onclick=()=>zoomBy(-1);$('fill-window').onclick=fillWindow;$('listen').oninput=()=>{if(master)master.gain.setTargetAtTime(+$('listen').value,ctx.currentTime,.015)};
 function readRecipe(input){
  const text=input.trim();const wrapped=/^zzfx\s*\((.*)\)\s*;?$/s.exec(text);
  try{const values=JSON.parse(text);if(Array.isArray(values)&&values.length<=ZZFX_PARAMS.length&&values.every(x=>x===null||Number.isFinite(x)))return values}catch{}
@@ -905,5 +954,6 @@ Object.assign(relay,{repeat:3,gain:-4});Object.assign(motor,{gain:-7,cutEnd:.1,f
 fixed(motor);tracks=[relay,motor,impact];selected=motor.id;
 renderBank();render();document.documentElement.dataset.ready='true';
 </script></body></html>
+
 
 
