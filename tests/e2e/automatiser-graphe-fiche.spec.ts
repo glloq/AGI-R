@@ -38,4 +38,10 @@ test('graphe · la fiche d’une réaction s’ouvre et se modifie dans le volet
   await expect(page.locator('[data-auto-view="reactions"]')).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('[data-auto-reactions] [data-rx-card] .rx-title')).toHaveValue('Ouvrir le sas');
   await expect(slot).toBeHidden();
+  // Une mémoire aussi : sa fiche à droite, le graphe gardé.
+  await page.locator('[data-auto-view="mixed"]').click();
+  await page.locator('[data-logic-graph] [data-mixed-line="memory:presses"]').click();
+  await expect(slot).toBeVisible();
+  await expect(slot.locator('.auto-reaction-head strong')).toHaveText('Mémoire · Appuis');
+  await expect(page.locator('[data-auto-view="mixed"]')).toHaveAttribute('aria-selected', 'true');
 });

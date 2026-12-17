@@ -915,23 +915,28 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     reactionsPanel.dock(undefined);
     reactionSlot.hidden = true;
     rightBelow.removeAttribute('data-reaction');
+    docked = undefined;
   }
   /** In the graph: the card at the right, under the 3D view (false: the right panel is not shown). */
-  function dockReaction(id: string) {
+  let docked: { kind: 'reaction' | 'memory'; id: string } | undefined;
+  function dockReaction(id: string, kind: 'reaction' | 'memory' = 'reaction') {
     if (!rightBelow.isConnected) return false;
-    reactionsPanel.open(id);
+    if (kind === 'memory') reactionsPanel.openMemory(id); else reactionsPanel.open(id);
     reactionsPanel.dock(slotBody);
-    slotTitle.textContent = shownReaction?.id === id ? shownReaction.label : 'Réaction';
+    docked = { kind, id };
+    slotTitle.textContent = kind === 'memory' ? `Mémoire · ${editor.document?.memories?.find(item => item.id === id)?.label ?? id}`
+      : shownReaction?.id === id ? shownReaction.label : 'Réaction';
     reactionSlot.hidden = false;
     rightBelow.setAttribute('data-reaction', '');
     return true;
   }
   slotClose.onclick = undockReaction;
   slotWide.onclick = () => {
-    const id = shownReaction?.id;
+    const was = docked;
     undockReaction();
     showView('reactions');
-    if (id) { reactionsPanel.open(id); reactionsPanel.showList(false); }
+    if (was?.kind === 'memory') reactionsPanel.openMemory(was.id);
+    else if (was) { reactionsPanel.open(shownReaction?.id ?? was.id); reactionsPanel.showList(false); }
   };
   const logicIndex = mountLogicIndex(host.querySelector<HTMLElement>('[data-logic-index]')!, {
     index, room, wire,
@@ -960,7 +965,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
         if (shell.hasAttribute('data-auto-central')) reactionsPanel.showList(false);
         if (keyboard && shownReaction?.id === target.id) q('[data-rx-jump="label"]').focus();
       }
-      else if (target.at === 'memory') { showView('reactions'); reactionsPanel.openMemory(target.id); }
+      else if (target.at === 'memory') { if (!(currentView() === 'mixed' && dockReaction(target.id, 'memory'))) { showView('reactions'); reactionsPanel.openMemory(target.id); } }
       else if (target.at === 'rule') { showView('wiring'); openRule(target); }
       else if (target.at === 'animation') lab.animate(target.clip);
       else if (target.at === 'terminal') lab.terminal?.(target.entity);
