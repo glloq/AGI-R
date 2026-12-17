@@ -326,7 +326,8 @@ test('Complexe · seule la vue 3D suit la pièce, toutes les règles restent acc
   const canvas = page.locator('canvas[data-robot-model]');
   const rows = page.locator('[data-mixed-line]');
   await expect(rows.first()).toBeVisible();
-  const keys = () => rows.evaluateAll(items => items.map(item => item.getAttribute('data-mixed-line')));
+  // Every rule stays in the graph; choosing an object only brings its chain to the top of the columns.
+  const keys = () => rows.evaluateAll(items => items.map(item => item.getAttribute('data-mixed-line')).sort());
   const initial = await keys();
   const hidden = () => canvas.evaluate(el => Number(el.getAttribute('data-edit-hidden')));
   const before = await hidden();
