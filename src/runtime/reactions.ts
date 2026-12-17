@@ -46,6 +46,8 @@ export interface ReactionHost {
   /** « ZIA écrit » and her network (lots Z-3 to Z-7, docs/72 § 7). */
   zia?(step: Extract<Step, { do: 'zia' }>): void;
   ziaNetwork?(value: ZiaNetwork | 'rooms'): void;
+  /** Lot DG-1 (docs/98): starts a dialogue of the level's AIs. */
+  dialogue?(id: string): void;
   /** Lot Z-13: a score board (absent: every one) comes on. */
   scores?(board: string | undefined): void;
   /** Her mood, read by the condition « Humeur de ZIA » (Z-10). */
@@ -650,6 +652,7 @@ export class Reactions {
       case 'sound': this.host.sound(step.cue); break;
       case 'say': this.host.say(step.text, step.seconds, step.style); break;
       case 'zia': this.host.zia?.(step); break;
+      case 'dialogue': this.host.dialogue?.(step.dialogue); break;
       case 'zia-network': this.host.ziaNetwork?.(step.value as ZiaNetwork | 'rooms'); break;
       case 'scores': this.host.scores?.(step.board); break;
       case 'capability': this.host.capability(step.op, step.capability); break;

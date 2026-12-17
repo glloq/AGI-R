@@ -12,6 +12,7 @@ import { scoreSettingsSchema } from './score-board';
 import { ziaRepliesSchema } from './zia';
 import { MINI_GAME_IDS, WINDOW_FRAMES, WINDOW_SIZES } from './mini-games';
 import { ziaKeywordsSchema } from './zia-keywords';
+import { dialoguesSchema } from './dialogues';
 import { statsSettingsSchema } from './play-stats';
 import { tuneSchema } from './tune';
 import { SOUND_LOOPS } from './sound-loops';
@@ -1565,6 +1566,8 @@ export const roomDocumentSchema = z.strictObject({
   ziaReplies: z.optional(ziaRepliesSchema),
   /** What ZIA answers to words the player types on the phone (ZA-3): optional, no schema bump. */
   ziaKeywords: z.optional(ziaKeywordsSchema),
+  /** Dialogues of the level's AIs in nodes (lot DG-1, docs/98): optional, no schema bump. */
+  dialogues: z.optional(dialoguesSchema),
   /** Statistics recorded and shown at the end of the level (Z-12): optional, no schema bump. */
   stats: z.optional(statsSettingsSchema),
   /**

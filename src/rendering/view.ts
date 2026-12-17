@@ -1089,7 +1089,7 @@ export class View {
       let key = '';
       for (const item of this.ziaScreens.values()) {
         if (item.painted && !moving.has(item) && !changesAlone(item.entity)) continue;
-        const view = flatScreenView(item.entity, world.player, world.seconds, ZIA_MOODS[world.zia.moodOf(castOf(item.entity.zia))].face, item.entity.screen?.show === 'scores' ? world.scoreBoardRows(item.entity) : undefined);
+        const view = flatScreenView(item.entity, world.player, world.seconds, (world.dialogues.faceOf(castOf(item.entity.zia), world.seconds) ?? ZIA_MOODS[world.zia.moodOf(castOf(item.entity.zia))].face), item.entity.screen?.show === 'scores' ? world.scoreBoardRows(item.entity) : undefined);
         if (item.screen.update(view, world.seconds)) this.changes++;
         item.painted = true;
         key += `${item.entity.id}:${view.face ?? view.image ?? view.mode}${view.gaze ? `@${view.gaze.join(',')}` : ''};`;
@@ -2414,7 +2414,7 @@ export class View {
       const moving = animatedZiaScreens(this.ziaScreens.values(), world.player);
       for (const item of this.ziaScreens.values()) {
         if (item.painted && !moving.has(item) && !changesAlone(item.entity)) continue;
-        const view = flatScreenView(item.entity, world.player, world.seconds, ZIA_MOODS[world.zia.moodOf(castOf(item.entity.zia))].face, item.entity.screen?.show === 'scores' ? world.scoreBoardRows(item.entity) : undefined);
+        const view = flatScreenView(item.entity, world.player, world.seconds, (world.dialogues.faceOf(castOf(item.entity.zia), world.seconds) ?? ZIA_MOODS[world.zia.moodOf(castOf(item.entity.zia))].face), item.entity.screen?.show === 'scores' ? world.scoreBoardRows(item.entity) : undefined);
         key += item.painted ? screenKey(view) + item.screen.motionKey(view, world.seconds) + ';' : 'new;';
       }
     }

@@ -77,7 +77,7 @@ function storeyFloors(plan: PlanRooms) {
 
 /** Whether a level uses ZIA in play: a « ZIA écrit » action, or a room with a network setting. */
 export function levelUsesZia(room: { readonly floorPlan?: PlanRooms | undefined; readonly reactions?: readonly { readonly do: readonly Step[] }[] | undefined }) {
-  const has = (steps: readonly Step[]): boolean => steps.some(step => step.do === 'zia' || step.do === 'zia-network'
+  const has = (steps: readonly Step[]): boolean => steps.some(step => step.do === 'zia' || step.do === 'zia-network' || step.do === 'dialogue'
     || (step.do === 'repeat' && has(step.steps)) || (step.do === 'if' && (has(step.then) || has(step.else ?? []))));
   return (room.floorPlan?.rooms.some(item => item.ziaNetwork !== undefined) ?? false) || (room.reactions?.some(reaction => has(reaction.do)) ?? false);
 }
@@ -130,7 +130,7 @@ export class Zia {
   }
 
   /** « ZIA écrit »: a message (or only a mood) arrives where R-01 stands. Returns whether anything shows. */
-  post(step: ZiaStep, time: number, robot: Vec3, asked?: string) {
+  post(step: ZiaStep, time: number, robot: Vec3, asked?: string, channel?: 'phone' | 'notify' | 'speaker') {
     const seq = this.state.seq + 1;
     // Lot IA-3 (greg's answers 901, 902): another AI of the cast speaks with her own mood; the affection is ZIA's.
     const who = step.who && step.who !== 'zia' ? step.who : undefined;
@@ -149,8 +149,15 @@ export class Zia {
       ...(step.choices ? { choices: step.choices } : {}), ...(step.image ? { image: step.image } : {}),
       ...(asked ? { asked } : {}),
     };
+    // Lot DG-1 (docs/98): a dialogue names its channel. The speaker only speaks near R-01 (else the
+    // words are lost in an empty room). Without network (greg, answer 942) the phone waits; a
+    // notification floats by a nearby speaker in the 3D world, as her plain words do, or waits.
+    if (channel === 'speaker') {
+      const near = this.speakerFor(robot);
+      return near ? this.keep({ ...message, at: time, via: 'speaker', speaker: near }) : false;
+    }
     if (this.network(robot) > 0) return this.keep({ ...message, at: time, via: 'network' });
-    const speaker = this.speakerFor(robot);
+    const speaker = channel === 'phone' ? undefined : this.speakerFor(robot);
     // A question needs her network: without it, it waits (the speaker only says plain words).
     if (speaker && !step.choices) return this.keep({ ...message, at: time, via: 'speaker', speaker });
     this.state.pending.push(message);
@@ -174,6 +181,19 @@ export class Zia {
   /** Lot IA-3: the mood of an AI of the cast (ZIA's own for `zia`). */
   moodOf(who: AiCastId): ZiaMood {
     return who === 'zia' ? this.state.mood : this.state.moods?.[who] ?? 'neutral';
+  }
+
+  /** Lot DG-1: a node changes the mood of an AI of the cast (and ZIA's affection). */
+  setMood(who: AiCastId, mood: ZiaMood | undefined, affection: number | undefined) {
+    if (who === 'zia') {
+      if (mood) this.state.mood = mood;
+      if (affection) this.setAffection(this.affection + affection);
+    } else if (mood) this.state.moods = { ...this.state.moods, [who]: mood };
+  }
+
+  /** Lot DG-1: the answer picked for message `seq`, once the player answered it. */
+  answered(seq: number) {
+    return this.state.posts.find(item => item.seq === seq)?.answered;
   }
 
   /** Her affection for R-01, 0 to 100 (ZA-4). */
