@@ -301,7 +301,6 @@ export class BetaRobot implements RobotRig {
     this.group.add(scene);
     this.mode('tall');
     this.snap();
-    placeOnBack(this.led, this.pitch);
   }
 
   /**
@@ -647,15 +646,23 @@ export class BetaRobot implements RobotRig {
     return this.phases;
   }
 
-  /** The LED behind the head (lot ROBOT): lit while the lamp overheated, as the view blinks it. */
-  private readonly led = createOverheatLed();
+  /**
+   * The LED behind the head (lot ROBOT): lit while the lamp overheated, as the view blinks it.
+   * Made at the first overheat only: a level that never overheats draws no object more.
+   */
+  private led: Mesh | undefined;
 
   warn(lit: boolean) {
+    if (!lit && !this.led) return;
+    if (!this.led) {
+      this.led = createOverheatLed();
+      placeOnBack(this.led, this.pitch);
+    }
     this.led.visible = lit;
   }
 
   dispose() {
-    disposeLed(this.led);
+    if (this.led) disposeLed(this.led);
     for (const grousers of this.grousers) grousers.dispose();
     for (const geometry of this.geometries) geometry.dispose();
     for (const material of this.materials) material.dispose();

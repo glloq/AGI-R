@@ -285,8 +285,6 @@ export class LowPolyRobot {
     this.jaws.visible = false;
     this.triangles = triangles;
     if (triangles > LOWPOLY_ROBOT_BUDGET) throw new Error(`R-01 low poly hors budget : ${triangles} triangles.`);
-    this.led.position.set(0, 0.02, 0.078);
-    this.tilt.add(this.led);
     this.pointHead(0, 0, 0);
   }
 
@@ -471,15 +469,24 @@ export class LowPolyRobot {
     return this.phases;
   }
 
-  /** The LED behind the head (lot ROBOT): lit while the lamp overheated, as the view blinks it. */
-  private readonly led = createOverheatLed();
+  /**
+   * The LED behind the head (lot ROBOT): lit while the lamp overheated, as the view blinks it.
+   * Made at the first overheat only: a level that never overheats draws no object more.
+   */
+  private led: Mesh | undefined;
 
   warn(lit: boolean) {
+    if (!lit && !this.led) return;
+    if (!this.led) {
+      this.led = createOverheatLed();
+      this.led.position.set(0, 0.02, 0.078);
+      this.tilt.add(this.led);
+    }
     this.led.visible = lit;
   }
 
   dispose() {
-    disposeLed(this.led);
+    if (this.led) disposeLed(this.led);
     // An instanced mesh owns its matrices on the GPU: only its own `dispose` frees that buffer
     // (two of 1 KiB stayed per session, found by tools/engine-audit/room-cycles.mjs).
     for (const grousers of this.grousers) grousers.dispose();
