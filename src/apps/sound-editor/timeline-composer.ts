@@ -245,7 +245,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   add.dataset.timelineAdd = '';
   add.ariaLabel = 'Ajouter une piste vide';
   add.insertAdjacentHTML('afterbegin', icon('plus'));
-  const create = button('Nouveau ZzFX', createZzfx);
+  const create = button('Nouveau ZzFX', () => createZzfx());
   create.insertAdjacentHTML('afterbegin', icon('plus'));
   const choices = () => [
     ...groups.map(group => el('optgroup', { label: group.label }, ...group.entries.map(entry => el('option', { value: entry.ref }, entry.label)))),
@@ -304,7 +304,6 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     total.textContent = `Durée ${fixed(partsSeconds(room, tracks.map(compactPart)))} · ${rowIds().length} piste${rowIds().length > 1 ? 's' : ''} · ${hits} son${hits > 1 ? 's' : ''} joué${hits > 1 ? 's' : ''}`;
     warning.textContent = hits > MAX_SOUND_HITS ? `Au plus ${MAX_SOUND_HITS} sons joués en tout : retirez des répétitions.` : '';
     add.disabled = rows.size >= MAX_SOUND_PARTS;
-    create.disabled = tracks.length >= MAX_SOUND_PARTS;
     play.disabled = !tracks.length;
     const minorStep = seconds > 20 ? 1 : seconds > 5 ? 0.5 : 0.25;
     ruler.replaceChildren(...Array.from({ length: Math.floor(seconds / minorStep) + 1 }, (_, index) => {
@@ -324,9 +323,13 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     renderSelection();
   }
 
-  function createZzfx() {
+  function createZzfx(requestedLane?: number) {
     const room = host.room();
     if (!room) return;
+    const returnFocus = document.activeElement;
+    const laneId = requestedLane ?? activeEmpty ?? emptyRow() ?? nextRow();
+    const canInsert = tracks.length < MAX_SOUND_PARTS && (rows.has(laneId) || rows.size < MAX_SOUND_PARTS);
+    const target = rows.has(laneId) ? `Piste ${laneNumber(laneId)}` : `Nouvelle piste ${rows.size + 1}`;
     const ids = Object.keys(room.settings?.soundLibrary ?? {});
     const next = ids.reduce((max, id) => Math.max(max, Number(/^son-zzfx-(\d+)-/.exec(id)?.[1] ?? 0)), 0) + 1;
     const used = new Set(Object.values(room.settings?.soundLibrary ?? {}).flatMap(item => item ? [item.label.toLocaleLowerCase('fr-FR')] : []));
@@ -340,13 +343,19 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
       label, base: 'click', recipe: { gain: 1, pitch: 1 }, zzfx, seed,
     });
     const designer = zzfxDesigner(undefined, 1, { quick: true, preview: (params, seed) => { void audition(undefined, variant(params, seed)); } });
-    const submit = el('button', { type: 'submit' }, 'Enregistrer et ajouter');
+    const submit = el('button', { type: 'submit' }, canInsert ? 'Enregistrer et ajouter' : 'Enregistrer le son');
+    const addToTrack = el('input', { type: 'checkbox', checked: canInsert });
+    const destination = canInsert
+      ? el('label', { className: 'compo-create-destination' }, addToTrack, `Ajouter à la piste ${rows.has(laneId) ? laneNumber(laneId) : rows.size + 1}`)
+      : el('span', { className: 'compo-create-note' }, 'Montage plein · bibliothèque uniquement');
+    addToTrack.onchange = () => { submit.textContent = addToTrack.checked ? 'Enregistrer et ajouter' : 'Enregistrer le son'; };
+    let insertedIndex = -1;
     const miniForm = el('form', {},
       el('header', { className: 'compo-create-header' },
         el('div', {}, el('span', { className: 'compo-create-kicker' }, 'ATELIER ZzFX'), el('h2', {}, 'Nouveau son')),
         el('label', { className: 'compo-create-name' }, el('span', {}, 'Nom du son'), draftName)),
       el('div', { className: 'compo-create-body' }, designer.element),
-      el('footer', {}, result, el('span', { className: 'compo-create-note' }, 'Bibliothèque + piste'), button('Annuler', () => mini.close()), submit));
+      el('footer', {}, result, destination, button('Annuler', () => mini.close()), submit));
     miniForm.onsubmit = event => {
       event.preventDefault();
       const current = host.room();
@@ -364,10 +373,25 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
       groups.splice(0, groups.length, ...composerGroups(saved, host.labels, host.sections, key));
       refs.set(id, label);
       catalogue.querySelector('input')?.dispatchEvent(new Event('input'));
+      const added = canInsert && addToTrack.checked && insert(id, laneId);
+      if (added) {
+        insertedIndex = selected;
+        warning.textContent = `« ${label} » enregistré et ajouté · ${target}.`;
+      } else {
+        renderTimeline(); // Refresh the native sound selectors without altering another selection.
+        warning.textContent = `« ${label} » enregistré dans la bibliothèque.`;
+      }
       mini.close();
-      insert(id);
     };
-    mini.onclose = () => { stop(); mini.remove(); if (dialog.open) create.focus(); };
+    mini.onclose = () => {
+      stop();
+      mini.remove();
+      if (!dialog.open) return;
+      const inserted = insertedIndex >= 0
+        ? lanes.querySelector<HTMLElement>(`[data-timeline-block="${insertedIndex}:0"]`)
+        : undefined;
+      (inserted ?? (returnFocus instanceof HTMLElement && returnFocus.isConnected ? returnFocus : create)).focus();
+    };
     mini.append(miniForm);
     dialog.append(mini);
     stop();
@@ -503,7 +527,10 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     const controls = el('div', { className: 'timeline-settings' }, trackLabel, remove, sound, ...(track ? [field('Fois', repeat)] : []), gain);
     const strip = el('div', { className: 'timeline-strip' });
     if (!track) {
-      strip.append(button('Déposer ou choisir un son', () => sound.focus()));
+      const newSound = button('Créer un ZzFX', () => createZzfx(id));
+      newSound.ariaLabel = `Créer un ZzFX pour la piste ${rowNo}`;
+      strip.append(el('div', { className: 'timeline-empty-actions' },
+        button('Déposer ou choisir un son', () => sound.focus()), newSound));
       strip.classList.add('timeline-empty');
     }
     gain.oninput = () => {

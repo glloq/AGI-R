@@ -297,9 +297,10 @@ test('Sons : pistes silencieuses et création rapide ZzFX avec nom incrémenté'
   await dialog.getByRole('button', { name: 'Ajouter une piste vide' }).click();
   await expect(dialog.locator('[data-timeline-empty-choice]')).toHaveCount(2);
   await expect(dialog.locator('.timeline-block')).toHaveCount(0);
-  await dialog.getByRole('button', { name: 'Nouveau ZzFX', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Créer un ZzFX pour la piste 2' }).click();
   const mini = page.getByRole('dialog', { name: 'Nouveau son ZzFX' });
   await expect(mini.getByLabel('Nom du nouveau son')).toHaveValue('ZzFX 01');
+  await expect(mini.getByRole('checkbox', { name: 'Ajouter à la piste 2' })).toBeChecked();
   const presets = mini.getByRole('group', { name: 'Points de départ' });
   await expect(presets.getByRole('button', { name: 'Bip', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await presets.getByRole('button', { name: 'Impact', exact: true }).click();
@@ -319,7 +320,13 @@ test('Sons : pistes silencieuses et création rapide ZzFX avec nom incrémenté'
   await expect(dialog.getByRole('region', { name: 'Catalogue du compositeur' }).getByRole('button', { name: 'Bobine rapide', exact: true })).toBeVisible();
   await dialog.getByRole('button', { name: 'Nouveau ZzFX', exact: true }).click();
   await expect(mini.getByLabel('Nom du nouveau son')).toHaveValue('ZzFX 02');
-  await mini.getByRole('button', { name: 'Annuler' }).click();
+  await mini.getByRole('checkbox', { name: 'Ajouter à la piste 1' }).uncheck();
+  await mini.getByLabel('Nom du nouveau son').fill('Banque sans insertion');
+  await mini.getByRole('button', { name: 'Enregistrer le son', exact: true }).click();
+  await expect(mini).toBeHidden();
+  await expect(dialog.locator('.timeline-block')).toHaveCount(1);
+  await expect(dialog.getByRole('region', { name: 'Catalogue du compositeur' }).getByRole('button', { name: 'Banque sans insertion', exact: true })).toBeVisible();
+  await expect(dialog.getByRole('status', { name: 'Messages du compositeur' })).toContainText('enregistré dans la bibliothèque');
   await dialog.getByLabel('Nom du son').fill('Montage sans piste fantôme');
   await dialog.getByRole('button', { name: 'Enregistrer dans le niveau' }).click();
   await studio.getByRole('tab', { name: 'Bibliothèque' }).click();

@@ -537,8 +537,10 @@
 .compo-catalogue > button { width: 100%; margin-bottom: 8px; text-align: left; }
 .compo-catalogue > button svg { width: 14px; height: 14px; margin-inline-end: 4px; vertical-align: middle; }
 .timeline-strip.timeline-empty { display: grid; place-items: center; border: 1px dashed #46626e; }
-.timeline-empty > button { border: 0; background: transparent; color: #b6c8cf; font-size: .73rem; }
-.timeline-empty > button:hover { color: #f0c78d; }
+.timeline-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px 8px; padding: 3px; }
+.timeline-empty-actions button { min-width: 0; padding: 4px 7px; color: #c6d6dc; font-size: .73rem; }
+.timeline-empty-actions button:first-child { border-color: transparent; background: transparent; }
+.timeline-empty-actions button:hover, .timeline-empty-actions button:focus-visible { color: #f0c78d; }
 .compo-create-zzfx { width: min(390px, 94vw); max-height: 88dvh; border: 1px solid #45606c; border-radius: 9px; }
 .sound-recipe.compo-create-zzfx form { grid-template-rows: auto minmax(0, 1fr) auto; max-height: 78dvh; }
 .compo-create-zzfx h2 { font-size: 1rem; color: #efc384; margin: 0 0 8px; }
@@ -598,10 +600,12 @@
 .zzfx-quick-expert summary { color: #bbccd4; cursor: pointer; font-size: .79rem; }
 .zzfx-quick-expert[open] summary { margin-bottom: 8px; }
 .compo-create-zzfx footer { align-items: center; padding: 10px 18px; border-top: 1px solid #354c58; background: #172730; }
-.compo-create-note { color: #bbccd4; font-size: .71rem; margin-right: auto; }
+.compo-create-note, .compo-create-destination { color: #cbd9df; font-size: .75rem; margin-right: auto; }
+.compo-create-destination { display: inline-flex; gap: 5px; align-items: center; }
+.compo-create-destination input { accent-color: #deb176; }
 @media (max-width: 475px) {
   .compo-create-header { grid-template-columns: 1fr; gap: 6px; }
   .compo-create-header, .compo-create-body, .compo-create-zzfx footer { padding-inline: 10px; }
   .zzfx-quick-presets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .compo-create-note { display: none; }
+  .compo-create-note, .compo-create-destination { flex-basis: 100%; }
 }
