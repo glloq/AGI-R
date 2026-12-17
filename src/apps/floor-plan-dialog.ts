@@ -1363,18 +1363,20 @@ export function mountFloorPlan(host: HTMLElement, actions: {
      * Opens the dialog on the plan of the room being edited, or on a single room; with `focus`
      * (« Modifier dans le plan » from the 3D inspector, PL-12), that element chosen with the Main.
      */
-    open(focus?: PlanElement) {
-      const current = actions.current();
+    open(focus?: PlanElement, start?: { plan: FloorPlan; title: string }) {
+      // `start` (« Modifier ce plan… » of « Nouvelle scène », lot CONSTRUIRE-2): a new plan to shape,
+      // whatever room is being edited.
+      const current = start ? undefined : actions.current();
       const existing = current?.floorPlan;
       // A room without plan: its own shell, not a default room inside it (lot BUGS-1).
-      whole = existing ? structuredClone(existing) : (current && planFromShell(current)) ?? singleRoomPlan();
+      whole = start ? structuredClone(start.plan) : existing ? structuredClone(existing) : (current && planFromShell(current)) ?? singleRoomPlan();
       storey = 0;
       plan = storeyPlan(whole, 0);
       renderStoreys();
       // The room's lines and tubes over its own plan (docs/55 lot T2), read-only.
       routes = existing ? routesOf(current?.routes) : [];
       objects = existing ? (current?.entities ?? []).filter(item => !item.id.startsWith('plan-')) : [];
-      title.value = current?.title ?? 'Plan d’étage';
+      title.value = start?.title ?? current?.title ?? 'Plan d’étage';
       selection = undefined;
       stroke = undefined;
       refusal = '';

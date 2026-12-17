@@ -3,10 +3,11 @@
 import { expect, test } from '@playwright/test';
 
 test('déplacer le départ du robot garde la même vue et la caméra', async ({ page }) => {
-  await page.goto('./?page=studio');
+  await page.goto('./?page=studio&scene=noir');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Nouvelle scène' }).click();
+  await page.locator('[data-new-template]').evaluate(details => { (details as HTMLDetailsElement).open = true; });
   await page.getByLabel(/^Modèle de salle/).selectOption('optics-lab');
   await page.getByRole('button', { name: 'Créer et éditer' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Laboratoire optique');

@@ -308,6 +308,22 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .studio-center { position: relative; }
 /* Fold buttons on the edges of the view: panel-columns.css (one component for every atelier). */
 .studio-modal[data-new-room] .studio-dimensions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+/* « Nouvelle scène » compacte (CONSTRUIRE-2) : styles en boutons, aperçu du plan dessous. */
+.new-scene { width: min(520px, 94vw); }
+.new-styles { display: flex; flex-wrap: wrap; gap: 6px; }
+.new-styles button[aria-pressed="true"] { outline: 2px solid var(--accent, #6fd3ff); outline-offset: 1px; }
+.new-preview { margin: 10px 0 4px; background: #12171b; border-radius: 6px; padding: 6px; }
+.plan-preview { display: block; width: 100%; height: 210px; }
+.plan-preview-room { fill: #2b3a42; stroke: #9fb4bd; stroke-width: 0.08; }
+.plan-preview-room.upper { fill: none; stroke: #e0c068; stroke-dasharray: 0.3 0.2; }
+.plan-preview text { fill: #dfe8ec; font-size: 0.5px; text-anchor: middle; dominant-baseline: middle; }
+.plan-preview-door { stroke: #6fd3ff; stroke-width: 0.22; }
+.plan-preview-door.crawl { stroke: #f09a3e; }
+.plan-preview-duct { fill: none; stroke: #f09a3e; stroke-width: 0.12; stroke-dasharray: 0.25 0.15; }
+.plan-preview-pillar { fill: #9fb4bd; }
+.plan-preview-stairs { fill: #4b5a3a; stroke: #b8d07a; stroke-width: 0.06; }
+.new-template { margin-top: 8px; }
+.new-template > summary { cursor: pointer; color: var(--muted, #9aa); }
 .studio-body { --left: 260px; --right: 320px; display: grid; grid-template-columns: var(--left) 6px minmax(0, 1fr) 6px var(--right); gap: 0; align-items: start; }
 .studio-shell[data-hide-left] .studio-body { grid-template-columns: 0 0 minmax(0, 1fr) 6px var(--right); }
 .studio-shell[data-hide-right] .studio-body { grid-template-columns: var(--left) 6px minmax(0, 1fr) 0 0; }

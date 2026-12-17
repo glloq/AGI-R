@@ -89,19 +89,26 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
         ${files.export}
         <form method="dialog"><button>Fermer</button></form>
       </dialog>
-      <dialog class="studio-modal" data-new-room aria-label="Nouvelle scène">
+      <dialog class="studio-modal new-scene" data-new-room aria-label="Nouvelle scène">
         <h2>Nouvelle scène</h2>
-        <form data-new-room-form>
-          <label>Modèle de salle <select name="template">${templates}</select></label>
-          <div class="studio-dimensions">
-            <label>Largeur (m) <input name="width" type="number" min="2" max="12" step="0.1" value="6" required></label>
-            <label>Profondeur (m) <input name="depth" type="number" min="2" max="12" step="0.1" value="6" required></label>
-            <label>Hauteur (m) <input name="height" type="number" min="2" max="4" step="0.1" value="2.5" required></label>
-          </div>
-          <p class="actions"><button type="submit">Créer et éditer</button>
-            <button type="button" data-open-floor-plan title="Pièces, murs et portes sur un plan 2D, textures par pièce, toutes dimensions">Plan d’étage…</button>
-            <button type="button" data-new-room-close>Fermer</button></p>
-        </form>
+        <div class="new-styles" role="group" aria-label="Style de départ" data-new-styles></div>
+        <figure class="new-preview" data-new-preview></figure>
+        <p class="hint" data-new-summary></p>
+        <p class="actions"><button type="button" data-new-create>Créer ce plan</button>
+          <button type="button" data-open-floor-plan title="Le plan choisi ouvert dans le plan 2D : pièces, murs, portes, conduits, étages">Modifier ce plan…</button>
+          <button type="button" data-new-room-close>Fermer</button></p>
+        <details class="new-template" data-new-template>
+          <summary>Depuis un modèle de salle 3D…</summary>
+          <form data-new-room-form>
+            <label>Modèle de salle <select name="template">${templates}</select></label>
+            <div class="studio-dimensions">
+              <label>Largeur (m) <input name="width" type="number" min="2" max="12" step="0.1" value="6" required></label>
+              <label>Profondeur (m) <input name="depth" type="number" min="2" max="12" step="0.1" value="6" required></label>
+              <label>Hauteur (m) <input name="height" type="number" min="2" max="4" step="0.1" value="2.5" required></label>
+            </div>
+            <p class="actions"><button type="submit">Créer et éditer</button></p>
+          </form>
+        </details>
       </dialog>
 ${lightingPanelMarkup}
 ${floorPlanMarkup}
