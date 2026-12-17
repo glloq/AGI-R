@@ -40,7 +40,7 @@ const nodeSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('start'), id, at, ...exit }),
   z.strictObject({
     kind: z.literal('say'), id, at, ...exit, who, channel: z._default(z.enum(channels), 'notify'),
-    text: z.optional(line), say: z.optional(id), image: z.optional(z.enum(artworkIds)), direction: z.optional(z.enum(ziaDirections)),
+    text: z.optional(line), say: z.optional(id), mood: z.optional(z.enum(ziaMoods)), image: z.optional(z.enum(artworkIds)), direction: z.optional(z.enum(ziaDirections)),
   }),
   z.strictObject({
     kind: z.literal('choice'), id, at, who, text: line,

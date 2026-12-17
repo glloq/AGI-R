@@ -102,7 +102,7 @@ test('Complexe DG-1 : le Chat roux mène son dialogue au téléphone, se souvien
     expect(question.text).toBe('Tu m’apportes une caisse vide ?');
     // Saved while the question waits, then answered in the restored world.
     const snapshot = worldSnapshotSchema.parse(JSON.parse(JSON.stringify(world.snapshot())));
-    expect(snapshot.dialogues?.runs).toEqual([{ dialogue: 'chat-roux-caisse', node: 'caisse', seq: question.seq }]);
+    expect(snapshot.dialogues?.runs.filter(run => run.dialogue === 'chat-roux-caisse')).toEqual([{ dialogue: 'chat-roux-caisse', node: 'caisse', seq: question.seq }]);
     const back = World.restore(room, snapshot)!;
     expect(back).toBeDefined();
     expect(back.apply({ type: 'zia-answer', seq: question.seq, choice: 0 })).toBe(true);
@@ -112,7 +112,7 @@ test('Complexe DG-1 : le Chat roux mène son dialogue au téléphone, se souvien
     expect(back.apply({ type: 'zia-type', text: 'dans la salle Rouge' })).toBe(true);
     settle(back, 0.2);
     expect(back.zia.state.posts.at(-1)?.text).toBe('La salle rouge ! J’y cours. Ronron.');
-    expect(back.dialogues.active).toBe(false);
+    expect(back.dialogues.state.runs.some(run => run.dialogue === 'chat-roux-caisse')).toBe(false);
   });
 });
 

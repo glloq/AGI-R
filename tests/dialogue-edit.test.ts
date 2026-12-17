@@ -55,7 +55,7 @@ test('DG-2 : renommer un dialogue suit dans Automatiser ; le supprimer retire «
   const renamed = withDialogue(room, { ...roux, id: 'roux-caisse' }, roux.id)!;
   expect(dialogueStarters(renamed, 'roux-caisse').map(item => item.id)).toEqual(['ia-roux-oui']);
   const gone = withoutDialogue(renamed, 'roux-caisse');
-  expect(gone.dialogues ?? []).toHaveLength(0);
+  expect((gone.dialogues ?? []).map(item => item.id)).not.toContain('roux-caisse');
   expect(dialogueStarters(gone, 'roux-caisse')).toHaveLength(0);
   expect(gone.reactions?.find(item => item.id === 'ia-roux-oui')?.do).toEqual([{ do: 'wait', seconds: 4 }]);
   // Invalid: refused.

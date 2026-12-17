@@ -1398,7 +1398,9 @@ export class World {
   private readonly dialogueHost: DialogueHost = {
     post: (step, channel) => {
       const before = this.zia.state.seq;
-      this.zia.post(step, this.time, this.player, undefined, channel);
+      // Lot DG-4: a dialogue's words carry the speaker's mood (set by its « Humeur » nodes), as « ZIA écrit » did.
+      const mood = step.mood ?? (step.text ? this.zia.moodOf(step.who ?? 'zia') : undefined);
+      this.zia.post(mood && mood !== 'neutral' ? { ...step, mood } : step, this.time, this.player, undefined, channel);
       return this.zia.state.seq > before ? this.zia.state.seq : 0;
     },
     answered: seq => this.zia.answered(seq),
