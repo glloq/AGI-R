@@ -158,3 +158,6 @@
 .route-presets.route-model-tiles { grid-template-columns: repeat(3, 1fr); }
 .route-model-tiles button { flex-direction: column; justify-content: flex-start; gap: 2px; height: auto; min-height: 62px; padding: 4px 2px 3px; white-space: normal; overflow-wrap: anywhere; hyphens: auto; text-align: center; font-size: 10.5px; line-height: 1.1; cursor: grab; }
 .route-model-tiles img { width: 40px; height: 40px; border-radius: 3px; background: #20262b; object-fit: contain; }
+/* CONDUITS-1: the draw button is the step to take, shown first. */
+.duct-new h4 + .duct-draw-main, .duct-draw-main { width: 100%; padding: 6px 10px; font-weight: 600; background: #1f4a3a; border-color: #3c8f6c; }
+.duct-draw-main[aria-pressed="true"] { background: #6b4a12; border-color: #d8a23a; }

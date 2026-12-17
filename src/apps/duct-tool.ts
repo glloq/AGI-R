@@ -1,3 +1,5 @@
+import { AXIS_NAMES, grabAt as grabPoint, lockOf, nudgeOf, toggledLock, type Axis } from '../content/points-3d';
+import { POINT_COLORS } from './point-marks';
 import type { Entity, FloorPlan, Room } from '../content/room';
 import { floorPlanSchema } from '../content/room';
 import { applyFloorPlan } from '../content/floor-plan';
@@ -47,9 +49,10 @@ export interface DuctHost {
 export interface PointHandle { readonly at: Vec3; readonly color: readonly [number, number, number]; readonly size: number }
 
 const GRAB = 14;
-const WHITE = [1, 1, 1] as const;
-const HOT = [1, 0.55, 0.15] as const;
-const PLUS = [0.35, 0.7, 1] as const;
+// The Lab's one look of 3D points (lot POINTS-1).
+const WHITE = POINT_COLORS.point;
+const HOT = POINT_COLORS.hot;
+const PLUS = POINT_COLORS.plus;
 /** The whole duct's handle (lot CD-5). */
 const MOVE = [0.3, 0.9, 0.55] as const;
 const OUTLINE = [0.45, 0.86, 0.81] as const;
@@ -62,12 +65,19 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
   let open = false;
   let selected: string | undefined;
   let point: number | undefined;
+  /** The storey chosen for the next duct (lot CONDUITS-1); undefined: the storey of the first click. */
+  let drawStorey: number | undefined;
   let message: string | undefined;
   let messageKind: 'error' | 'info' = 'info';
   /** A point being dragged: its index (after the « + » adds it), where it goes, its height (Maj). */
-  let drag: { pointer: number; index: number; whole?: boolean; insert?: number; start: Point; to?: Point; level?: number; lifted: boolean; moved: boolean } | undefined;
+  let drag: { pointer: number; index: number; whole?: boolean; insert?: number; start: Point; to?: Point; level?: number; lifted: boolean; moved: boolean; lock?: Axis } | undefined;
   /** A duct being laid by clicks: its storey and points. */
-  let drawing: { storey: number; points: [number, number][] } | undefined;
+  /**
+   * The duct being drawn (lot CONDUITS-1): its points and their heights above its storey's floor;
+   * `level` is the height of the next point (Page↑ / Page↓ while drawing), `fixed` a storey chosen
+   * in the panel (else the first click's).
+   */
+  let drawing: { storey: number; fixed?: boolean; points: [number, number][]; levels: number[]; level: number } | undefined;
   let hover: Point | undefined;
   /** Settings of the next duct. */
   let height: number = DUCT.height;
@@ -152,15 +162,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     // The whole duct's handle (lot CD-5) first: it stands apart, over the middle.
     const [cx, cy] = host.project(ductCentre(ductHandles(whole, duct)));
     if (Math.hypot(cx - x, cy - y) <= GRAB) return { index: -1, whole: true };
-    let best: { index: number; insert?: number; distance: number } | undefined;
-    const consider = (at: Vec3, found: { index: number; insert?: number }) => {
-      const [sx, sy] = host.project(at);
-      const distance = Math.hypot(sx - x, sy - y);
-      if (distance <= GRAB && (!best || distance < best.distance)) best = { ...found, distance };
-    };
-    ductHandles(whole, duct).forEach((at, index) => consider(at, { index }));
-    if (!best && duct.points.length < 16) ductMiddles(whole, duct).forEach((at, side) => consider(at, { index: side + 1, insert: side }));
-    return best && (best.insert === undefined ? { index: best.index } : { index: best.index, insert: best.insert });
+    return grabPoint(ductHandles(whole, duct), duct.points.length < 16 ? ductMiddles(whole, duct) : undefined, host.project, x, y, GRAB);
   }
 
   /** The points and heights the chosen duct shows now (a drag under way included). */
@@ -220,9 +222,15 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     }
     if (open && whole && drawing) {
       const base = storeyElevation(whole, drawing.storey);
-      const shown = hover ? [...drawing.points, ...squareCorner(drawing.points.at(-1), hover)] : drawing.points;
-      if (shown.length >= 2) guides.push(...ductOutline(shown, shown.map(() => 0), base, height, DRAFT));
-      for (const item of shown) cross([item[0], base + height + DUCT.shell + HANDLE_LIFT, item[1]], 0.14, DRAFT, height + DUCT.shell + HANDLE_LIFT);
+      const next = hover ? squareCorner(drawing.points.at(-1), hover) : [];
+      const shown = [...drawing.points, ...next];
+      const levels = [...drawing.levels, ...next.map(() => drawing!.level)];
+      // A simple outline led by its points (notes 32): each at its own height.
+      if (shown.length >= 2) guides.push(...ductOutline(shown, levels, base, height, DRAFT));
+      shown.forEach((item, index) => {
+        const up = levels[index] ?? 0;
+        cross([item[0], base + up + height + DUCT.shell + HANDLE_LIFT, item[1]], index >= drawing!.points.length ? 0.18 : 0.14, index >= drawing!.points.length ? HOT : DRAFT, up + height + DUCT.shell + HANDLE_LIFT);
+      });
     } else if (open && whole && hover && !duct) {
       cross([hover[0], 0.05, hover[1]], 0.1, DRAFT);
     }
@@ -267,20 +275,23 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     const duct = chosen();
     const fit = DUCT_FIT_TEXT[ductFit(height)];
     const creation = `
-      <section class="duct-kinds"><h4>Type de conduit</h4><div class="duct-presets" role="group" aria-label="Type de conduit">${DUCT_PRESETS.map(preset => `
+      <section class="duct-kinds"><h4>1 · Type de conduit</h4><div class="duct-presets" role="group" aria-label="Type de conduit">${DUCT_PRESETS.map(preset => `
         <button type="button" class="duct-preset${preset.ready ? '' : ' tools-soon'}" data-duct-preset="${preset.id}" ${preset.ready ? `aria-pressed="${preset.id === kind}"` : 'disabled'} title="${escape(preset.ready ? `${preset.name} : ${preset.help}` : `Bientôt : ${preset.name}, ${preset.help}`)}">
           <svg class="route-tool-picture" viewBox="0 0 72 44" aria-hidden="true">${preset.picture}</svg><span>${escape(preset.name)}</span>${preset.ready ? '' : '<small>bientôt</small>'}</button>`).join('')}</div></section>
-      <section class="duct-new"><h4>Nouveau conduit : ${escape(DUCT_PRESETS.find(item => item.id === kind)!.name.toLowerCase())}</h4>
+      <section class="duct-new"><h4>2 · Réglages du conduit : ${escape(DUCT_PRESETS.find(item => item.id === kind)!.name.toLowerCase())}</h4>
         ${kindSettings()}
         <label>Hauteur intérieure <select data-duct-height>${DUCT_HEIGHTS.map(value => `<option value="${value}"${Math.abs(value - height) < 1e-6 ? ' selected' : ''}>${Math.round(value * 100)} cm</option>`).join('')}</select></label>
         <small class="duct-fit">${fit}</small>
         <label>Habillage <select data-duct-look>${Object.entries(DUCT_LOOKS).map(([key, item]) => `<option value="${key}"${key === look ? ' selected' : ''}>${item.label}</option>`).join('')}</select></label>
         <label class="duct-check"><input type="checkbox" data-duct-light${light ? ' checked' : ''}> Lumière</label>
-        <button type="button" data-duct-draw${whole ? '' : ' disabled'} aria-pressed="${drawing !== undefined}" title="Un clic par point au sol ; les coins à angle droit se posent seuls. Entrée ou double-clic : terminer ; Échap : annuler">✎ Tracer dans la vue</button>
+        ${whole && storeyCount(whole) > 1 ? `<label>Étage <select data-duct-storey${drawing?.points.length ? ' disabled' : ''}><option value=""${drawStorey === undefined ? ' selected' : ''}>Celui du premier clic</option>${Array.from({ length: storeyCount(whole) }, (_, index) => `<option value="${index}"${drawStorey === index ? ' selected' : ''}>${escape(storeyLabel(whole, index))}</option>`).join('')}</select></label>` : ''}
+        <h4>3 · Tracer</h4>
+        <button type="button" class="duct-draw-main" data-duct-draw${whole ? '' : ' disabled'} aria-pressed="${drawing !== undefined}" title="Un clic par point au sol ; les coins à angle droit se posent seuls. Page↑ Page↓ : hauteur du point suivant. Entrée ou double-clic : terminer ; Échap : annuler">✎ Tracer dans la vue</button>
+        ${drawing ? `<small class="duct-fit" data-duct-draw-level>Point suivant à ${metres(drawing.level)} du sol (Page↑ Page↓)</small>` : ''}
         ${drawing ? `<div class="duct-drawing"><button type="button" data-duct-finish${drawing.points.length < 2 ? ' disabled' : ''}>✓ Terminer</button><button type="button" data-duct-cancel>× Annuler</button></div>` : ''}
       </section>`;
     const chosenCard = `
-      ${duct && whole ? `<section class="duct-chosen" data-duct-chosen="${duct.id}"><h4>Conduit « ${escape(duct.id)} »</h4>
+      ${duct && whole ? `<section class="duct-chosen" data-duct-chosen="${duct.id}"><h4>Modifier le conduit « ${escape(duct.id)} »</h4>
         <button type="button" class="duct-new-button" data-duct-new title="Laisse ce conduit et revient aux types pour en tracer un nouveau">＋ Nouveau conduit</button>
         <p class="hint">${storeyCount(whole) > 1 ? `${escape(storeyLabel(whole, duct.storey ?? 0))} · ` : ''}${duct.points.length} points · ${Math.round(ductHeight(duct) * 100)} cm · ${DUCT_LOOKS[ductLook(duct)].label}${point !== undefined ? ` · point ${point + 1} à ${metres(ductLevels(duct)[point] ?? 0)} du sol` : ''}</p>
         <label class="duct-row">Habillage <select data-duct-chosen-look>${Object.entries(DUCT_LOOKS).map(([key, item]) => `<option value="${key}"${key === ductLook(duct) ? ' selected' : ''}>${item.label}</option>`).join('')}</select></label>
@@ -291,7 +302,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
         ${fallsAndJumps(whole, duct)}
         ${gratesAndFans(duct)}
         <div class="duct-actions">
-          <button type="button" data-duct-floor-point${point === undefined ? ' disabled' : ''} title="Remet le point choisi au sol (Ctrl+clic sur sa croix)">⤓ Point au sol</button>
+          <button type="button" data-duct-floor-point${point === undefined ? ' disabled' : ''} title="Remet le point choisi au sol (Ctrl+clic sur sa boule)">⤓ Point au sol</button>
           <button type="button" data-duct-remove-point${point === undefined ? ' disabled' : ''} title="Retire le point choisi (Suppr) : un bout, ou un point en ligne droite">− Point</button>
           <button type="button" class="duct-remove" data-duct-remove title="Supprime tout ce conduit (Suppr quand aucun point n’est choisi ; Ctrl+Z pour revenir)">🗑 Supprimer le conduit</button>
           ${host.openPlan ? '<button type="button" data-duct-open-plan title="Ouvre le plan 2D sur ce conduit (il y est seulement montré)">Voir dans le plan 2D ›</button>' : ''}
@@ -305,9 +316,10 @@ ${duct && whole && !drawing ? chosenCard : creation}
         <li${item.id === selected ? ' aria-current="true"' : ''}><button type="button" class="route-item" data-duct-item="${item.id}" title="Choisir ce conduit : ses points apparaissent dans la vue"><span class="route-item-name">Conduit « ${escape(item.id)} »${whole && storeyCount(whole) > 1 ? ` · ${escape(storeyLabel(whole, item.storey ?? 0))}` : ''}</span></button></li>`).join('')
         : '<li class="route-empty">Aucun conduit : « Tracer dans la vue », ou le plan 2D.</li>'}</ul></section>
       <details class="route-help"><summary>? Gestes</summary><ul class="duct-gestures">
-        <li>Glisser une croix : le point glisse à sa hauteur, ses voisins suivent (côtés droits).</li>
-        <li>Maj en glissant : il monte ou descend (0 à 2 m) ; une rampe ou des marches se posent.</li>
-        <li>Ctrl+clic sur une croix : il revient au sol.</li>
+        <li>En traçant : un clic par point, Page↑ Page↓ pour la hauteur du point suivant, Retour arrière pour retirer le dernier.</li>
+        <li>Glisser une boule blanche : le point glisse à sa hauteur, ses voisins suivent (côtés droits).</li>
+        <li>X ou Z en glissant : le point reste sur cet axe ; Y ou Maj : il monte ou descend (0 à 2 m), une rampe ou des marches se posent.</li>
+        <li>Ctrl+clic sur une boule : le point revient au sol.</li>
         <li>Page↑ Page↓ : monter ou descendre le point choisi de 5 cm (Alt : 1 cm), même vu de dessus ; flèches : le décaler.</li>
         <li>Glisser un petit « + » bleu : un point de plus au milieu du côté.</li>
         <li>Suppr : retire le point choisi. Échap : lâche le conduit.</li>
@@ -321,12 +333,22 @@ ${duct && whole && !drawing ? chosenCard : creation}
     if (lightBox) lightBox.onchange = event => { light = (event.target as HTMLInputElement).checked; };
     const drawButton = q<HTMLButtonElement>('[data-duct-draw]');
     if (drawButton) drawButton.onclick = () => {
-      drawing = drawing ? undefined : { storey: 0, points: [] };
+      drawing = drawing ? undefined : { storey: drawStorey ?? 0, ...(drawStorey !== undefined ? { fixed: true } : {}), points: [], levels: [], level: 0 };
       if (drawing) {
         selected = undefined;
         point = undefined;
         say('Cliquez au sol : c’est la première bouche du conduit.', 'info');
       } else say(undefined);
+      refresh();
+    };
+    const storeySelect = q<HTMLSelectElement>('[data-duct-storey]');
+    if (storeySelect) storeySelect.onchange = () => {
+      drawStorey = storeySelect.value === '' ? undefined : Number(storeySelect.value);
+      if (drawing && !drawing.points.length) {
+        drawing.storey = drawStorey ?? 0;
+        if (drawStorey === undefined) delete drawing.fixed;
+        else drawing.fixed = true;
+      }
       refresh();
     };
     const newButton = q<HTMLButtonElement>('[data-duct-new]');
@@ -667,7 +689,8 @@ ${duct && whole && !drawing ? chosenCard : creation}
     const next = edit(storey, storeyOnly => {
       const last = points.length - 1;
       const hatches: [boolean, boolean] | undefined = kind === 'hatch' || kind === 'auto' || kind === 'locked' ? [hatchEnds !== 'end', hatchEnds !== 'start'] : undefined;
-      const levels = kind === 'climb' ? points.map((_, index) => (rise > 0 ? (index === last ? rise : 0) : (index === last ? 0 : -rise))) : undefined;
+      const drawn = drawing!.levels.some(value => Math.abs(value) > 1e-6) ? [...drawing!.levels] : undefined;
+      const levels = kind === 'climb' ? points.map((_, index) => (rise > 0 ? (index === last ? rise : 0) : (index === last ? 0 : -rise))) : drawn;
       const capped: [boolean, boolean] | undefined = kind === 'dead-end' ? [capEnd === 0, capEnd === 1] : kind === 'teleport' ? [false, true] : undefined;
       const made = interpretDuct(storeyOnly, points, hatches, height, 0, { look, light, ...(levels ? { levels } : {}), ...(capped ? { capped } : {}) });
       // Lot CD-3: the hatches of an « Ouverture automatique » open as R-01 comes.
@@ -681,7 +704,7 @@ ${duct && whole && !drawing ? chosenCard : creation}
       drawing = undefined;
       selected = next.ducts.find(item => !before.has(item.id))?.id;
       point = undefined;
-      say('Conduit posé : glissez ses croix pour l’ajuster (Ctrl+Z pour revenir).', 'info');
+      say('Conduit posé : glissez ses boules pour l’ajuster (Ctrl+Z pour revenir).', 'info');
       // Lot CD-2b: a fall or a teleport asks at once for its click in the view.
       if (kind === 'fall') {
         picking = { what: 'fall' };
@@ -745,7 +768,7 @@ ${duct && whole && !drawing ? chosenCard : creation}
           refresh();
           return true;
         }
-        if (!drawing.points.length) drawing.storey = found.storey;
+        if (!drawing.points.length && !drawing.fixed) drawing.storey = found.storey;
         const added = squareCorner(drawing.points.at(-1), found.at);
         if (!added.length) return true;
         if (drawing.points.length + added.length > 16) {
@@ -754,7 +777,8 @@ ${duct && whole && !drawing ? chosenCard : creation}
           return true;
         }
         drawing.points.push(...added);
-        say(drawing.points.length < 2 ? 'Cliquez le point suivant : les coins se posent à angle droit.' : 'Entrée ou double-clic pour terminer, Échap pour annuler.', 'info');
+        drawing.levels.push(...added.map(() => drawing!.level));
+        say(drawing.points.length < 2 ? 'Cliquez le point suivant : les coins se posent à angle droit. Page↑ Page↓ : monter ou descendre le point suivant.' : 'Entrée ou double-clic pour terminer, Échap pour annuler. Page↑ Page↓ : hauteur du point suivant.', 'info');
         refresh();
         return true;
       }
@@ -834,7 +858,7 @@ ${duct && whole && !drawing ? chosenCard : creation}
         const { points, levels } = shownShape(duct);
         const handle = ductHandles(whole, duct, points, levels)[drag.index]!;
         const lift = ductBase(whole, duct) + ductHeight(duct) + DUCT.shell + HANDLE_LIFT;
-        if (event.shiftKey) {
+        if (event.shiftKey || drag.lock === 1) {
           const value = alongAxis(origin, direction, handle, 1, 0.05);
           if (value !== undefined) {
             drag.level = clampLevel(value - lift);
@@ -844,7 +868,9 @@ ${duct && whole && !drawing ? chosenCard : creation}
           drag.lifted = false;
           const level = onLevel(origin, direction, handle[1], step());
           if (level) {
-            drag.to = level;
+            // X or Z pressed while dragging (lot POINTS-1): the point keeps its other coordinate.
+            const from = drag.insert === undefined ? duct.points[drag.index]! : drag.start;
+            drag.to = drag.lock === 0 ? [level[0], from[1]] : drag.lock === 2 ? [from[0], level[1]] : level;
             drag.moved = true;
           }
         }
@@ -908,23 +934,38 @@ ${duct && whole && !drawing ? chosenCard : creation}
         else if (key === 'escape') cancel();
         else if (key === 'backspace') {
           drawing.points.pop();
+          drawing.levels.pop();
           refresh();
-        } else return false;
+        } else {
+          // Page↑ / Page↓: the next point higher or lower (lot CONDUITS-1, the Lab's keys of points).
+          const nudge = nudgeOf(event);
+          if (!nudge || nudge.axis !== 1) return false;
+          drawing.level = clampLevel(drawing.level + nudge.delta);
+          say(`Point suivant à ${metres(drawing.level)} du sol.`, 'info');
+          refresh();
+        }
+        return true;
+      }
+      // X, Y or Z while dragging a point (lot POINTS-1): it is held on that axis (again: free).
+      const lock = drag && !drag.whole && !event.ctrlKey && !event.metaKey ? lockOf(key) : undefined;
+      if (drag && lock !== undefined) {
+        drag.lock = toggledLock(drag.lock, lock);
+        say(drag.lock === undefined ? undefined : `Point tenu sur l’axe ${AXIS_NAMES[drag.lock]} (${AXIS_NAMES[drag.lock]} encore : libre).`, 'info');
+        drawGuides();
         return true;
       }
       // Page↑ / Page↓: the chosen point up or down 5 cm (Alt: 1 cm), seen from above too; arrows: X and Z.
       const duct = chosen();
-      if (duct && point !== undefined && !drag && !event.ctrlKey && !event.metaKey) {
-        const delta = event.altKey ? 0.01 : 0.05;
+      const nudge = nudgeOf(event);
+      if (duct && point !== undefined && nudge && !drag && !event.ctrlKey && !event.metaKey) {
         const index = point;
-        if (key === 'pageup' || key === 'pagedown') {
-          setLevel(index, (ductLevels(duct)[index] ?? 0) + (key === 'pageup' ? delta : -delta));
+        if (nudge.axis === 1) {
+          setLevel(index, (ductLevels(duct)[index] ?? 0) + nudge.delta);
           return true;
         }
-        const nudge = ({ arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] } as Record<string, [number, number]>)[key];
-        if (nudge) {
+        {
           const from = duct.points[index]!;
-          const to: Point = [Math.round((from[0] + nudge[0] * delta) * 1000) / 1000, Math.round((from[1] + nudge[1] * delta) * 1000) / 1000];
+          const to: Point = nudge.axis === 0 ? [Math.round((from[0] + nudge.delta) * 1000) / 1000, from[1]] : [from[0], Math.round((from[1] + nudge.delta) * 1000) / 1000];
           edit(duct.storey ?? 0, storey => moveDuctPoint(storey, duct.id, index, to));
           refresh();
           return true;

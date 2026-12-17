@@ -13,7 +13,7 @@ import { icon } from './icons';
 import { mountTubeTool, type TubeProfile } from './tube-tool';
 import { mountEquipmentSide, type EquipmentHost } from './equipment-side';
 import { EQUIPMENT, type EquipmentFamily } from '../content/equipment';
-import { mountDuctTool, type DuctHost } from './duct-tool';
+import { mountDuctTool, type DuctHost, type PointHandle } from './duct-tool';
 import { mountDoorTool } from './door-tool';
 import './route-window.css';
 
@@ -189,6 +189,11 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
   ];
   let ductGuides: readonly Guide[] = [];
   const guides = () => host.guides([...lineGuides, ...tubeGuides, ...connectGuides(), ...ductGuides]);
+  // The balls of the three point editors (lot POINTS-1): one list for the view.
+  let lineBalls: readonly PointHandle[] = [];
+  let tubeBalls: readonly PointHandle[] = [];
+  let ductBalls: readonly PointHandle[] = [];
+  const balls = () => host.handles?.([...lineBalls, ...tubeBalls, ...ductBalls]);
 
   /**
    * Lot TT-1 (greg 2026-12-12): no window over the view any more; the editing of the route lives in
@@ -275,7 +280,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     ray: host.ray,
     project: host.project,
     guides: segments => { ductGuides = segments; guides(); },
-    handles: list => host.handles?.(list),
+    ...(host.handles ? { handles: (list: readonly PointHandle[]) => { ductBalls = list; balls(); } } : {}),
     grid: host.grid,
     surfaces: host.surfaces,
     ...(host.openPlan ? { openPlan: host.openPlan } : {}),
@@ -372,6 +377,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     ...host,
     showRoutes: routes => { lineRoutes = routes; showRoutes(); },
     guides: segments => { lineGuides = segments; guides(); },
+    ...(host.handles ? { handles: (list: readonly PointHandle[]) => { lineBalls = list; balls(); } } : {}),
     chose: () => {
       tubes.select(undefined);
       if (active) setProfile('floor-line');
@@ -388,6 +394,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     leave: host.leave,
     showRoutes: routes => { tubeRoutes = routes; showRoutes(); },
     guides: segments => { tubeGuides = segments; guides(); },
+    ...(host.handles ? { handles: (list: readonly PointHandle[]) => { tubeBalls = list; balls(); } } : {}),
     chose: chosen => {
       lines.select(undefined);
       if (active) setProfile(chosen);

@@ -4,7 +4,7 @@
  * widths as « Construire ». The sound plan takes the place of the 3D view, under one row of
  * families and tools; its storey and its zoom lie over its bottom right corner.
  */
-.studio-shell[data-sounds] .studio-body { --sound-height: max(360px, calc(100vh - 104px)); align-items: stretch; }
+.studio-shell[data-sounds] .studio-body { --sound-height: max(360px, calc(100vh - 104px - var(--lab-bar, 0px))); align-items: stretch; }
 .studio-shell[data-sounds] .studio-left > :not(.sound-left),
 .studio-shell[data-sounds] .studio-right > :not(.sound-right) { display: none !important; }
 .studio-shell[data-sounds] .studio-left, .studio-shell[data-sounds] .studio-right { height: var(--sound-height); max-height: none; box-sizing: border-box; overflow: hidden; }
