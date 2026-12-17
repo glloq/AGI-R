@@ -3,6 +3,8 @@ import type { RobotModeId } from '../content/robot-modes';
 import { icon } from './icons';
 import { capsuleRecharges } from '../content/capsule';
 import type { World } from '../runtime/world';
+import { soundMuted } from '../audio/volume';
+import { playIcon } from './icons-play';
 import type { CornerActions, CornerSource } from './player-corner';
 
 /**
@@ -126,10 +128,21 @@ export function mountSettingsPanel(corner: HTMLElement, source: () => CornerSour
   };
   document.addEventListener('fullscreenchange', showScreen);
   showScreen();
+  // The sound cut (JOUEUR-1): one button, its icon and words say what a click does.
+  const sound = button('player-help-button player-sound', 'Couper le son');
+  sound.dataset.soundToggle = '';
+  const showSound = () => {
+    const off = soundMuted();
+    sound.innerHTML = `${playIcon(off ? 'sound' : 'muted')}<span>${off ? 'Remettre le son' : 'Couper le son'}</span>`;
+    sound.setAttribute('aria-label', off ? 'Remettre le son' : 'Couper le son');
+    sound.setAttribute('aria-pressed', String(off));
+  };
+  sound.onclick = () => { soundMuted(!soundMuted()); showSound(); };
+  showSound();
   const helpButton = button('player-help-button', 'Aide : commandes du robot');
   helpButton.dataset.commandsHelp = '';
   helpButton.innerHTML = `${icon('help')}<span>Aide : commandes du robot</span>`;
-  panel.append(Object.assign(document.createElement('h4'), { textContent: 'Qualité du jeu' }), qualities, screen, helpButton);
+  panel.append(Object.assign(document.createElement('h4'), { textContent: 'Qualité du jeu' }), qualities, sound, screen, helpButton);
   // The help: three columns of the commands R-01 has here, written when it opens.
   const help = Object.assign(document.createElement('dialog'), { className: 'studio-modal commands-help' });
   help.dataset.commandsDialog = '';
@@ -148,7 +161,7 @@ export function mountSettingsPanel(corner: HTMLElement, source: () => CornerSour
     panel,
     batteryLines,
     /** The panel opens: the quality the page uses now. */
-    show() { showQuality(actions.quality()); },
+    show() { showQuality(actions.quality()); showSound(); },
     dispose() {
       document.removeEventListener('fullscreenchange', showScreen);
       panel.remove();

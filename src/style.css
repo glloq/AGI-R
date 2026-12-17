@@ -457,6 +457,14 @@ main.is-studio { max-width: none; padding: 12px 16px; }
     linear-gradient(var(--frame-ink), var(--frame-ink)) bottom right / var(--frame-arm) 2px no-repeat, linear-gradient(var(--frame-ink), var(--frame-ink)) bottom right / 2px var(--frame-arm) no-repeat;
   filter: drop-shadow(0 0 2px #000); }
 .photo-frame[hidden] { display: none; }
+/*
+ * The robot's lens (JOUEUR-1, answer 842): the corners of the robot view shade off as through a
+ * round lens, a faint glass rim then a soft darkening. Drawn over the image by the page (no extra
+ * render pass), clear inside the ellipse through the photo frame's corners: the photo is untouched.
+ */
+.robot-lens { position: absolute; inset: 0; pointer-events: none; z-index: 1;
+  background: radial-gradient(var(--lens-rx, 70%) var(--lens-ry, 70%) at 50% 50%, transparent 99%, rgba(150, 215, 255, .09) 102%, rgba(0, 12, 18, .18) 112%, rgba(0, 6, 10, .4) 135%, rgba(0, 0, 0, .55) 160%); }
+.robot-lens[hidden] { display: none; }
 /* Play mode: the game view first; the editing panels only appear in edit mode. */
 .studio-shell[data-mode="play"] .studio-body { grid-template-columns: 0 0 minmax(0, 1fr) 0 0; }
 .studio-shell[data-mode="play"] [data-panel="left"], .studio-shell[data-mode="play"] [data-panel="right"],
@@ -563,7 +571,7 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .editor-topbar:not(.mesh-topbar) .editor-topbar-sep { margin: 0 2px; }
 /* Edit mode is not play: the game overlays of the view (interaction prompt « E · … », photo slots
    and exposure, robot view controls, aim, jump gauge, photo frame, touch button) are hidden. */
-.studio-shell[data-mode="edit"] .stage > :is([data-status], .photo-slots, .robot-view-controls, .robot-head, .robot-aim, .jump-charge, .photo-frame, .interact-button, .robot-hud, .player-corner, .overheat-led-hud) { display: none !important; }
+.studio-shell[data-mode="edit"] .stage > :is([data-status], .photo-slots, .robot-view-controls, .robot-head, .robot-aim, .jump-charge, .photo-frame, .robot-lens, .interact-button, .robot-hud, .player-corner, .overheat-led-hud) { display: none !important; }
 /* In edit mode the bar covers the top of the view: overlays there move under it. */
 .studio-shell[data-mode="edit"] [data-hud] { top: 50px; }
 /* Inspector: the name first, proportions kept on the chosen axes. */
@@ -1444,7 +1452,9 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 }
 .player-corner > button[hidden] { display: none; }
 .player-corner > button:hover, .player-corner > button[aria-expanded="true"] { box-shadow: inset 0 0 0 1px rgba(255, 179, 71, .7); color: var(--cap-active); }
-.player-gear { width: 40px; justify-content: center; padding: 0 !important; }
+.player-gear, .player-mute { width: 40px; justify-content: center; padding: 0 !important; }
+.player-mute { color: var(--cap-active) !important; }
+.player-mute svg { width: 20px; height: 20px; }
 .player-battery { padding: 0 8px !important; gap: 2px !important; }
 .player-battery > span:not(.player-battery-gauge):empty { display: none; }
 .player-gear svg { width: 22px; height: 22px; }

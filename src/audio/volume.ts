@@ -18,7 +18,7 @@ export function masterVolume(set?: number): number {
   if (set !== undefined) {
     current = clamp(set);
     try { localStorage.setItem(KEY, String(current)); } catch { /* this page only */ }
-    for (const listener of listeners) listener(current);
+    for (const listener of listeners) listener(playedVolume());
     return current;
   }
   if (current === undefined) {
@@ -29,7 +29,35 @@ export function masterVolume(set?: number): number {
   return current;
 }
 
-/** Follows the overall volume; returns the function that stops following it. */
+const MUTED_KEY = 'agi-r-muted';
+let muted: boolean | undefined;
+
+/**
+ * The sound cut (lot JOUEUR-1, greg 2026-12-16): « Couper le son » in the gear of the game. Kept
+ * apart from the volume, so that the sound comes back at the level the player chose.
+ */
+export function soundMuted(set?: boolean): boolean {
+  if (set !== undefined) {
+    muted = set;
+    try {
+      if (set) localStorage.setItem(MUTED_KEY, '1');
+      else localStorage.removeItem(MUTED_KEY);
+    } catch { /* this page only */ }
+    for (const listener of listeners) listener(playedVolume());
+    return muted;
+  }
+  if (muted === undefined) {
+    try { muted = localStorage.getItem(MUTED_KEY) === '1'; } catch { muted = false; }
+  }
+  return muted;
+}
+
+/** The volume the game plays at: the overall volume, or 0 while the sound is cut. */
+export function playedVolume(): number {
+  return soundMuted() ? 0 : masterVolume();
+}
+
+/** Follows the volume played (overall volume and sound cut); returns the function that stops following it. */
 export function onMasterVolume(listener: (volume: number) => void) {
   listeners.add(listener);
   return () => { listeners.delete(listener); };

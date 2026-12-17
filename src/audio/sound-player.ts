@@ -7,7 +7,7 @@ import { CUE_ASSETS, type Decay, type NoiseLayer, type SynthAsset, type ToneLaye
 import { isVariant, type Cue, type SoundKey, type VariantId } from './cues';
 import { climbPitch, ROLL_RECIPES, rollLevel } from './rolling';
 import type { RollSound } from '../content/surface-presets';
-import { masterVolume, onMasterVolume } from './volume';
+import { onMasterVolume, playedVolume } from './volume';
 import { AUDIO_PROFILES, type AudioProfile, type SoundPriority } from '../content/audio-profiles';
 import { audioContext, holdAudioContext, wake } from './context';
 import { CUE_GAP_MS, CUE_PRIORITY, SAME_CUE_BURST } from './priorities';
@@ -289,7 +289,7 @@ export class SoundPlayer {
     try {
       this.release ??= holdAudioContext();
       this.master = context.createGain();
-      this.master.gain.value = MASTER_GAIN * masterVolume();
+      this.master.gain.value = MASTER_GAIN * playedVolume();
       // A limiter after the master: louder sounds without clipping when several play at once.
       if (typeof context.createDynamicsCompressor === 'function') {
         this.limiter = context.createDynamicsCompressor();
