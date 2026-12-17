@@ -77,6 +77,8 @@ export interface ZzfxDesigner {
 interface DesignerOptions {
   readonly compact?: boolean;
   readonly quick?: boolean;
+  readonly draft?: readonly (number | null)[];
+  readonly onEdit?: () => void;
   readonly preview?: (params: (number | null)[], seed: number) => void;
 }
 
@@ -88,9 +90,11 @@ const QUICK_STARTS = [
 
 const CHARACTER: readonly ZzfxParam[] = ['shape', 'frequency', 'noise', 'filter'];
 
+export const zzfxDesignerOriginal = (params: readonly (number | null)[] | undefined) => compactParams(fullParams(params ?? presetOf(PRESET_FAMILIES[0]!, 1)));
+
 export function zzfxDesigner(initial: readonly (number | null)[] | undefined, initialSeed = 1, options: DesignerOptions = {}): ZzfxDesigner {
-  let values: ZzfxValues = fullParams(initial ?? presetOf(PRESET_FAMILIES[0]!, 1));
-  const baseline = [...values];
+  const baseline = fullParams(initial ?? presetOf(PRESET_FAMILIES[0]!, 1));
+  let values = options.draft ? fullParams(options.draft) : [...baseline];
   const seed = initialSeed;
   let draws = initialSeed;
   const locked = new Set<ZzfxParam>();
@@ -152,6 +156,7 @@ export function zzfxDesigner(initial: readonly (number | null)[] | undefined, in
     activeStart = '';
     values = next;
     render();
+    options.onEdit?.();
   }
 
   // Parameters by group, each with its lock (A3: verrouillage individuel).

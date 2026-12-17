@@ -9,7 +9,7 @@ import { button, el, field } from '../dom';
 import { icon } from '../icons';
 import { threeColumns } from '../panel-columns';
 import { COMPOSER_DRAG, composerCatalogue, composerGroups, type CueSection } from './composer-catalogue';
-import { zzfxDesigner } from './zzfx-designer';
+import { zzfxDesigner, zzfxDesignerOriginal } from './zzfx-designer';
 
 /**
  * The compositor of the atelier Sons (greg, 2026-12-13): a timeline where tracks of sounds, from
@@ -32,6 +32,32 @@ type Library = NonNullable<NonNullable<Room['settings']>['soundLibrary']>;
 type Variant = NonNullable<Library[VariantId]>;
 type Track = SoundEdges & { ref: VariantId | Cue; delay: number; gain: number; pitch: number; repeat: number; every: number };
 type Clip = Track & { lane: number };
+type Params = (number | null)[];
+type LocalDraft = { basis: string; name: string; cue: Cue; rows: number[]; tracks: Clip[]; variants: Library; pending: (Params | null)[] };
+const DRAFT_LIMIT = 24_000;
+const validParams = (value: unknown) => Array.isArray(value) && value.length <= 24 && value.every(n => n === null || Number.isFinite(n));
+function readDraft(storageKey: string): LocalDraft | undefined {
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (!raw || raw.length > DRAFT_LIMIT) return;
+    const value = JSON.parse(raw) as LocalDraft;
+    if (typeof value.basis !== 'string' || typeof value.name !== 'string' || value.name.length > 60 || !isEngineCue(value.cue) ||
+        !Array.isArray(value.rows) || !value.rows.length || value.rows.length > MAX_SOUND_PARTS || !value.rows.every(Number.isSafeInteger) ||
+        !Array.isArray(value.tracks) || value.tracks.length > MAX_SOUND_PARTS ||
+        !value.tracks.every(track => track && typeof track.ref === 'string' && value.rows.includes(track.lane) &&
+          [track.delay, track.repeat, track.every, track.gain, track.pitch].every(Number.isFinite) &&
+          Number.isInteger(track.repeat) && track.repeat >= 1 && track.repeat <= MAX_PART_REPEAT &&
+          track.delay >= 0 && track.delay <= MAX_START && track.pitch > 0) ||
+        !value.variants || typeof value.variants !== 'object' || Array.isArray(value.variants) ||
+        Object.entries(value.variants).some(([ref, variant]) => !ref.startsWith('son-') || !variant ||
+          typeof variant.label !== 'string' || !isEngineCue(variant.base) || !validParams(variant.zzfx) ||
+          !variant.recipe || typeof variant.recipe !== 'object') ||
+        !Array.isArray(value.pending) || value.pending.length !== value.tracks.length ||
+        !value.pending.every(params => params === null || validParams(params))) return;
+    return value;
+  } catch { return undefined; }
+}
+
 const defaultTrack = (ref: Track['ref'], delay = 0, lane = 0): Clip => ({ ref, delay, lane, gain: 1, pitch: 1, repeat: 1, every: 0.25 });
 
 /** Seconds a layered synth sound lasts. */
@@ -112,14 +138,22 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   const { dialog } = host;
   const start = host.room();
   const own = key ? start?.settings?.soundLibrary?.[key] : undefined;
-  const tracks: Clip[] = (own?.parts ?? []).map((part, index) => ({
+  const cleanTracks: Clip[] = (own?.parts ?? []).map((part, index) => ({
     lane: part.lane ?? index, ref: part.ref, delay: part.delay ?? 0, gain: part.gain ?? 1, pitch: part.pitch ?? 1, trim: part.trim, fadeIn: part.fadeIn, fadeOut: part.fadeOut, repeat: part.repeat ?? 1, every: part.every ?? 0.25,
   }));
-  const name = el('input', { type: 'text', maxLength: 60, required: true, value: own?.label ?? 'Son composé', ariaLabel: 'Nom du son' });
+  const basis = JSON.stringify(own ?? null);
+  const storageKey = start ? `agi-r:zzfx-draft:v1:${encodeURIComponent(start.id)}:${key ?? 'new'}` : undefined;
+  const stored = storageKey ? readDraft(storageKey) : undefined;
+  const recover = stored?.basis === basis && stored.tracks.every(track => isEngineCue(track.ref) ||
+    !!start?.settings?.soundLibrary?.[track.ref] || !!stored.variants[track.ref]) ? stored : undefined;
+  const tracks = recover?.tracks ?? cleanTracks;
+  const cleanName = own?.label ?? 'Son composé';
+  const dirtyState = el('span', { className: 'compo-dirty-state', role: 'status', hidden: true }, 'Modifications non enregistrées');
+  const name = el('input', { type: 'text', maxLength: 60, required: true, value: recover?.name ?? cleanName, ariaLabel: 'Nom du son' });
   const volume = el('input', { type: 'range', min: '0', max: '100', step: '1', value: String(Math.round(host.level() * 100)), ariaLabel: 'Volume d’écoute' });
   const volumeControl = el('label', { className: 'compo-volume', title: 'Volume d’écoute (sans effet sur la composition)' }, volume);
   volumeControl.insertAdjacentHTML('afterbegin', icon('sound'));
-  const replaces = el('select', {}, ...(Object.keys(host.labels) as Cue[]).map(cue => el('option', { value: cue, selected: cue === (own?.base ?? 'thud') }, host.labels[cue])));
+  const replaces = el('select', {}, ...(Object.keys(host.labels) as Cue[]).map(cue => el('option', { value: cue, selected: cue === (recover?.cue ?? own?.base ?? 'thud') }, host.labels[cue])));
   const lanes = el('div', { className: 'timeline-lanes' });
   const ruler = el('div', { className: 'timeline-ruler', ariaHidden: 'true' });
   const seek = el('input', { className: 'timeline-seek', type: 'range', min: '0', max: '2', step: '0.01', value: '0', ariaLabel: 'Point de départ de lecture',
@@ -134,7 +168,8 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   const warning = el('p', { className: 'sound-source-type', role: 'status', ariaLabel: 'Messages du compositeur' });
   let player: SoundPlayer | undefined;
   let frame = 0;
-  const rows = new Set(tracks.length ? tracks.map(track => track.lane) : [0]);
+  const cleanRows = cleanTracks.length ? [...new Set(cleanTracks.map(track => track.lane))] : [0];
+  const rows = new Set(recover?.rows ?? cleanRows);
   let selected = tracks.length ? 0 : -1;
   let activeEmpty: number | undefined = tracks.length ? undefined : 0;
   type EdgeTool = 'trim' | 'fade';
@@ -169,8 +204,26 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     const source = libraryOf(host.room())[ref];
     return !!source && !source.parts;
   };
-  const editors = new WeakMap<Clip, { element: HTMLElement; changed: () => boolean }>();
-  const drafts: Library = {};
+  const editors = new WeakMap<Clip, { element: HTMLElement; changed: () => boolean; params: () => Params }>();
+  const pendingDrafts = new WeakMap<Clip, Params>();
+  recover?.pending.forEach((params, index) => { if (params && tracks[index]) pendingDrafts.set(tracks[index]!, params); });
+  const drafts: Library = Object.assign(Object.create(null), recover?.variants);
+  const initial = JSON.stringify({ basis, name: cleanName, cue: own?.base ?? 'thud', rows: [...cleanRows].sort((a, b) => a - b), tracks: cleanTracks, variants: {}, pending: cleanTracks.map(() => null) });
+  function snapshot(): LocalDraft {
+    return { basis, name: name.value, cue: replaces.value as Cue, rows: rowIds(), tracks,
+      variants: Object.fromEntries(tracks.flatMap(({ ref }) => !isEngineCue(ref) && drafts[ref] ? [[ref, drafts[ref]]] : [])),
+      pending: tracks.map(track => {
+        const editor = editors.get(track);
+        return editor ? editor.changed() ? editor.params() : null : pendingDrafts.get(track) ?? null;
+      }),
+    };
+  }
+  const dirty = () => JSON.stringify(snapshot()) !== initial;
+  const updateDirty = () => { dirtyState.hidden = !dirty(); };
+  function discardLocal() {
+    if (!storageKey) return;
+    try { localStorage.removeItem(storageKey); } catch { /* browser denied storage */ }
+  }
   // Keep only small SVG paths. The actual PCM is discarded after deriving peaks.
   const wavePaths = new Map<string, string>();
   function waveform(ref: Track['ref'], trim = 0) {
@@ -502,6 +555,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   }
 
   function renderSelection() {
+    updateDirty();
     const track = tracks[selected];
     repeatFill.disabled = duplicate.disabled = !track;
     lanes.querySelectorAll<HTMLElement>('[data-timeline-lane]').forEach(row => row.toggleAttribute('data-selected', Number(row.dataset.timelineLane) === (track?.lane ?? activeEmpty)));
@@ -537,9 +591,9 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   function editZzfx(track: Clip, source: Variant) {
     const make = (zzfx: (number | null)[], seed: number): Variant => ({ ...source, zzfx, seed });
     const designer = zzfxDesigner(source.zzfx, source.seed ?? 1, {
-      compact: true, preview: (params, seed) => { void audition(undefined, make(params, seed), track); },
+      compact: true, draft: pendingDrafts.get(track), onEdit: updateDirty, preview: (params, seed) => { void audition(undefined, make(params, seed), track); },
     });
-    const initial = JSON.stringify(designer.params());
+    const initial = JSON.stringify(zzfxDesignerOriginal(source.zzfx));
     const changed = () => JSON.stringify(designer.params()) !== initial;
     const apply = button('Appliquer à ce bloc', () => {
       if (!changed()) { warning.textContent = 'Aucun réglage ZzFX modifié.'; return; }
@@ -564,13 +618,14 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
       stop();
       editors.delete(track);
       renderSelection();
-      settings.querySelector<HTMLElement>('[data-zzfx-listen]')?.focus();
+      settings.querySelector<HTMLElement>('[data-zzfx-compare=after]')?.focus();
     });
     const panel = el('div', { className: 'compo-zzfx-panel' },
       el('h4', {}, 'Synthèse ZzFX'), designer.element,
       el('div', { className: 'compo-zzfx-actions' }, apply, resetParams),
       el('p', { className: 'hint' }, 'Appliquer modifie le bloc, pas le son du catalogue.'));
-    const editor = { element: panel, changed };
+    pendingDrafts.delete(track);
+    const editor = { element: panel, changed, params: designer.params };
     editors.set(track, editor);
     return editor;
   }
@@ -593,7 +648,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
       if (!track) { insert(ref, id); lanes.querySelector<HTMLElement>(`[data-timeline-sound="${selected}"]`)?.focus(); return; }
       const replaced = { ...track, ref, trim: undefined, fadeIn: undefined, fadeOut: undefined };
       if (overlaps(replaced, track)) { sound.value = track.ref; collision(); return; }
-      editors.delete(track);
+      editors.delete(track); pendingDrafts.delete(track);
       Object.assign(track, replaced); rememberSound(ref); selected = index; render();
       lanes.querySelector<HTMLElement>(`[data-timeline-sound="${index}"]`)?.focus();
     };
@@ -638,6 +693,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     gain.oninput = () => {
       stop();
       for (const clip of tracks) if (clip.lane === id) clip.gain = gain.valueAsNumber / 100;
+      updateDirty();
       strip.querySelectorAll<HTMLElement>('.timeline-block').forEach(block => { block.style.opacity = String(0.35 + 0.65 * gain.valueAsNumber / 100); });
     };
     strip.title = 'Déposer un son du catalogue dans un espace libre, avant 4 s.';
@@ -964,7 +1020,8 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   reset.ariaLabel = 'Revenir au début';
   reset.innerHTML = icon('toStart');
   seek.oninput = () => { stop(); cueFrom = seek.valueAsNumber; showStart(); };
-  replaces.onchange = stop;
+  replaces.onchange = () => { stop(); updateDirty(); };
+  name.oninput = updateDirty;
   stop();
   delete dialog.dataset.timelineTrialPlayed;
 
@@ -984,13 +1041,13 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     left: { label: 'Catalogue', min: 160, max: 320, initiallyCollapsed },
     right: { label: 'Inspecteur', min: 165, max: 320, initiallyCollapsed },
   });
-  const close = button('', () => dialog.close(), 'Fermer le compositeur');
+  const close = button('', requestClose, 'Fermer le compositeur');
   close.dataset.modalCross = '';
   close.className = 'compo-close';
   close.ariaLabel = 'Fermer le compositeur';
   close.insertAdjacentHTML('afterbegin', icon('close'));
   const title = el('h2', { id: 'compo-title' }, 'Atelier ZzFX');
-  const label = el('label', { className: 'compo-name' }, el('span', {}, 'Composition'), name);
+  const label = el('label', { className: 'compo-name' }, el('span', {}, 'Composition'), name, dirtyState);
   const form = el('form', { className: 'timeline-form' },
     el('header', { className: 'compo-header' }, title, label,
       el('button', { type: 'submit', className: 'compo-save', ariaLabel: 'Enregistrer dans le niveau' }, 'Enregistrer'), volumeControl, close), work);
@@ -1007,7 +1064,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     event.preventDefault();
     const room = host.room();
     const label = name.value.trim();
-    const pending = tracks.findIndex(track => editors.get(track)?.changed());
+    const pending = tracks.findIndex(track => editors.get(track)?.changed() || pendingDrafts.has(track));
     if (pending >= 0) {
       selected = pending;
       renderSelection();
@@ -1027,12 +1084,47 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
       warning.textContent = `Au plus ${MAX_SOUND_VARIANTS} sons dans le niveau. Ce montage avec ses copies ne tient pas dans la bibliothèque.`;
       return;
     }
-    if (host.commit({ ...room, settings: { ...room.settings, soundLibrary } })) dialog.close();
+    if (host.commit({ ...room, settings: { ...room.settings, soundLibrary } })) { discardLocal(); dialog.close(); }
+    else warning.textContent = 'Le niveau n’a pas pu être enregistré. Vous pouvez garder un brouillon.';
   };
+  function requestClose() {
+    if (!dirty()) { dialog.close(); return; }
+    stop();
+    const confirm = el('dialog', { className: 'sound-recipe compo-leave', ariaLabel: 'Composition non enregistrée' });
+    const error = el('p', { className: 'sound-source-type', role: 'status' });
+    const back = button('Continuer à éditer', () => confirm.close());
+    const save = button('Enregistrer', () => { confirm.close(); form.requestSubmit(); });
+    const keep = button('Garder en brouillon', () => {
+      const data = JSON.stringify(snapshot());
+      try {
+        if (!storageKey || data.length > DRAFT_LIMIT) throw new Error();
+        localStorage.setItem(storageKey, data);
+      } catch {
+        error.textContent = 'Le navigateur n’a pas pu garder ce brouillon. La composition reste ouverte.';
+        return;
+      }
+      confirm.close(); dialog.close();
+    });
+    const abandon = button('Abandonner', () => { discardLocal(); confirm.close(); dialog.close(); });
+    confirm.append(el('h3', {}, 'Composition non enregistrée'),
+      el('p', {}, 'Enregistrez dans le niveau ou gardez le travail dans ce navigateur pour le reprendre plus tard.'), error,
+      el('div', { className: 'compo-leave-actions' }, back, save, keep, abandon));
+    dialog.append(confirm);
+    confirm.onclose = () => { confirm.remove(); if (dialog.open && !dialog.contains(document.activeElement)) close.focus(); };
+    confirm.showModal();
+    back.focus();
+  }
+  const cancel = (event: Event) => {
+    if (event.target !== dialog) return;
+    event.preventDefault();
+    requestClose();
+  };
+  dialog.addEventListener('cancel', cancel);
   const previousLabel = dialog.getAttribute('aria-label');
   const previousLabelledby = dialog.getAttribute('aria-labelledby');
   dialog.setAttribute('aria-labelledby', title.id);
   dialog.onclose = () => {
+    dialog.removeEventListener('cancel', cancel);
     endCatalogueDrag();
     stop();
     if (previousLabelledby !== null) dialog.setAttribute('aria-labelledby', previousLabelledby);
@@ -1040,6 +1132,8 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     if (previousLabel !== null) dialog.setAttribute('aria-label', previousLabel);
   };
   render();
+  if (recover) warning.textContent = 'Brouillon local repris. Rien n’a été ajouté au niveau.';
+  else if (stored) warning.textContent = 'Le niveau a changé depuis ce brouillon. Il n’a pas été appliqué.';
   dialog.replaceChildren(form);
   dialog.showModal();
 }

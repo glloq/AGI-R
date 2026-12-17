@@ -455,6 +455,7 @@ test('Sons : banque de 375 recettes, écoute sans écriture et montage récupér
   await bank.getByRole('button', { name: relay, exact: true }).click();
   await expect(dialog.locator('.timeline-block')).toHaveCount(1);
   await dialog.getByRole('button', { name: 'Fermer le compositeur' }).click();
+  await page.getByRole('dialog', { name: 'Composition non enregistrée' }).getByRole('button', { name: 'Abandonner' }).click();
   await studio.getByRole('tab', { name: 'Bibliothèque' }).click();
   await expect(studio.getByRole('button', { name: relay, exact: true })).toHaveCount(0);
 
@@ -528,4 +529,53 @@ test('Sons : le fantôme annonce le chevauchement et Dupliquer garde les réglag
   await copy.getByRole('button', { name: 'Fondu au début' }).press('Home');
   await expect(copy.locator('.compo-edge-fade')).toHaveCount(0);
   await expect(block.locator('.compo-edge-start.compo-edge-fade')).toBeVisible();
+});
+
+test('Sons : Échap protège le montage et le brouillon survit au rechargement', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  const url = './studio/?page=studio&scene=noir&atelier=sons';
+  await page.goto(url);
+  const studio = page.locator('[data-panel="left"] .sound-left');
+  async function open() {
+    await studio.getByRole('tab', { name: 'Création' }).click({ timeout: 25_000 });
+    await studio.locator('[data-new-composite]').click();
+  }
+  await open();
+  const dialog = page.getByRole('dialog', { name: 'Atelier ZzFX' });
+  const confirm = page.getByRole('dialog', { name: 'Composition non enregistrée' });
+  await expect(dialog.getByText('Modifications non enregistrées', { exact: true })).toBeHidden();
+  await dialog.getByLabel('Nom du son').fill('Brouillon relais');
+  const catalogue = dialog.getByRole('region', { name: 'Catalogue du compositeur' });
+  await catalogue.getByRole('searchbox').fill('Relais attraction');
+  await catalogue.getByRole('button', { name: 'Relais attraction', exact: true }).click();
+  await expect(dialog.getByText('Modifications non enregistrées', { exact: true })).toBeVisible();
+  const frequency = dialog.locator('[data-zzfx-designer]').getByLabel('Fréquence (valeur)', { exact: true });
+  await frequency.fill('1234');
+  await frequency.dispatchEvent('change');
+  await page.keyboard.press('Escape');
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole('button', { name: 'Continuer à éditer' }).click();
+  await expect(dialog.getByLabel('Nom du son')).toHaveValue('Brouillon relais');
+  await dialog.getByRole('button', { name: 'Fermer le compositeur' }).click();
+  await confirm.getByRole('button', { name: 'Garder en brouillon' }).click();
+  await expect(dialog).toBeHidden();
+  await studio.getByRole('tab', { name: 'Bibliothèque' }).click();
+  await expect(studio.getByRole('button', { name: 'Brouillon relais', exact: true })).toHaveCount(0);
+  await expect(studio.getByRole('button', { name: 'Relais attraction', exact: true })).toHaveCount(0);
+
+  await page.reload();
+  await open();
+  await expect(dialog.getByLabel('Nom du son')).toHaveValue('Brouillon relais');
+  await expect(dialog.locator('.timeline-block')).toHaveCount(1);
+  await expect(frequency).toHaveValue('1234');
+  await dialog.getByRole('button', { name: 'Appliquer à ce bloc' }).click();
+  await dialog.getByRole('button', { name: 'Fermer le compositeur' }).click();
+  await confirm.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await studio.getByRole('tab', { name: 'Bibliothèque' }).click();
+  await expect(studio.getByRole('button', { name: 'Brouillon relais', exact: true })).toBeVisible();
+  await open();
+  await expect(dialog.getByLabel('Nom du son')).toHaveValue('Son composé');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
 });

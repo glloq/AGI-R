@@ -660,3 +660,11 @@
   white-space: nowrap; font-size: .72rem; background: #101e28;
 }
 .timeline-drop-ghost.is-right > span { left: auto; right: 2px; }
+
+.compo-name .compo-dirty-state { color: #efc384; letter-spacing: 0; text-transform: none; }
+.sound-recipe.compo-leave { width: min(440px, calc(100vw - 24px)); box-sizing: border-box; background: #14222b; color: #e5eef1; border: 1px solid #536a74; border-radius: 9px; }
+.compo-leave h3 { margin: 0; color: #efc384; }
+.compo-leave p { font-size: .86rem; }
+.compo-leave p:empty { display: none; }
+.compo-leave::backdrop { background: #070e15a6; }
+.compo-leave-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
