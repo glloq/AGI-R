@@ -6,7 +6,7 @@ import { soundBankIssues } from '../src/content/sound-bank';
 import { roomSchema } from '../src/content/room-migrations';
 import { acousticLabRoom } from '../src/content/maps/acoustic-lab';
 import { soundsForPlay } from '../src/content/sound-export';
-import { clipsOverlap, compactPart, partsSeconds, repeatToFit, soundSeconds } from '../src/apps/sound-editor/timeline-composer';
+import { clipsOverlap, compactPart, partsFrom, partsSeconds, repeatToFit, soundSeconds } from '../src/apps/sound-editor/timeline-composer';
 import { fakeAudioContext } from './fake-audio';
 
 let audio: ReturnType<typeof fakeAudioContext>;
@@ -98,4 +98,27 @@ it('Répéter dans la fenêtre : borne sur la fin réelle, pas seulement sur le 
   expect(repeatToFit(0, 0.1, 0.03, 30, 32)).toBe(16);
   expect(repeatToFit(0, 0.1, 0.03, 30, 4)).toBe(4);
   expect(repeatToFit(3, 0.5, 0.1, 2, 32)).toBe(0);
+});
+
+it('Départ d’écoute : saute les attaques antérieures et conserve les silences restants', () => {
+  const parts = [{ ref: 'click' as const, repeat: 6, every: 0.25 }, { ref: 'thud' as const, delay: 0.75 }];
+  const shifted = partsFrom(parts, 0.6);
+  expect(shifted.map(hit => [hit.ref, hit.repeat, hit.delay?.toFixed(2)])).toEqual([['click', 3, '0.15'], ['thud', 1, '0.15']]);
+  expect(partsFrom(parts, 0.75)).toEqual([{ ref: 'click', repeat: 3, every: 0.25, delay: 0 }, { ref: 'thud', delay: 0, repeat: 1 }]);
+  expect(partsFrom(parts, 2)).toEqual([]);
+});
+
+it('Transport Lab : le lecteur ne ferme ni le contexte emprunté ni le contexte partagé', async () => {
+  const audition = new AudioContext();
+  const game = new SoundPlayer(() => true);
+  expect(game.play('click')).toBe(true);
+  const transport = new SoundPlayer(() => true, undefined, undefined, undefined, { transportContext: audition });
+  expect(transport.play('click')).toBe(true);
+  expect(audio.counts.contexts).toBe(2);
+  transport.dispose();
+  expect(audio.counts.closed).toBe(0);
+  await audition.close();
+  expect(audio.counts.closed).toBe(1);
+  game.dispose();
+  expect(audio.counts.closed).toBe(2);
 });

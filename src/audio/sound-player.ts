@@ -76,6 +76,8 @@ export interface PlayerOptions {
   readonly gapMs?: Partial<Record<SoundPriority, number>>;
   /** The level's imported files (A4), played by its `sample` variants. */
   readonly files?: Readonly<Partial<Record<string, DecodableFile>>>;
+  /** Optional Lab transport context, owned and closed by the caller. Gameplay stays shared. */
+  readonly transportContext?: AudioContext;
 }
 
 /** Shapes a layer's loudness: a linear attack to `peak`, then its decay until `seconds` (SO-V5). */
@@ -200,6 +202,7 @@ const outranks = (a: LoopLevel, b: LoopLevel, held: ReadonlyMap<string, unknown>
  */
 export class SoundPlayer {
   private context: AudioContext | undefined;
+  private readonly transportContext?: AudioContext;
   /** Lets the shared context go (A1: one context per page). */
   private release: (() => void) | undefined;
   private master: GainNode | undefined;
@@ -258,6 +261,7 @@ export class SoundPlayer {
     private readonly random: () => number = Math.random,
     options: PlayerOptions = {},
   ) {
+    this.transportContext = options.transportContext;
     this.profile = options.profile ?? AUDIO_PROFILES['low-spec'];
     this.cache = new PcmCache(this.profile.pcmBytes);
     this.files = options.files ?? {};
@@ -284,10 +288,10 @@ export class SoundPlayer {
 
   private ensure() {
     if (this.context && this.context.state !== 'closed') return this.context;
-    const context = audioContext();
+    const context = this.transportContext ?? audioContext();
     if (!context) return undefined;
     try {
-      this.release ??= holdAudioContext();
+      if (!this.transportContext) this.release ??= holdAudioContext();
       this.master = context.createGain();
       this.master.gain.value = MASTER_GAIN * playedVolume();
       // A limiter after the master: louder sounds without clipping when several play at once.

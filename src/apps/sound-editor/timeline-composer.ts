@@ -80,6 +80,17 @@ export function clipsOverlap(a: Pick<Track, 'delay' | 'repeat' | 'every'>, aLeng
   return false;
 }
 
+/** Keeps attacks at and after the requested mark, on the same spacing and relative delays. */
+export function partsFrom(parts: readonly SoundPart[], time: number): SoundPart[] {
+  return parts.flatMap(part => {
+    const delay = part.delay ?? 0;
+    const every = part.every ?? 0.25;
+    const skipped = Math.max(0, Math.ceil((time - delay - 1e-8) / every));
+    const repeat = (part.repeat ?? 1) - skipped;
+    return repeat <= 0 ? [] : [{ ...part, delay: Math.max(0, delay + skipped * every - time), repeat }];
+  });
+}
+
 const GRID = 0.01;
 // The format accepts a first hit at 4 s; later hits are stored as native repeats.
 const MAX_START = 4;
@@ -106,6 +117,13 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   const replaces = el('select', {}, ...(Object.keys(host.labels) as Cue[]).map(cue => el('option', { value: cue, selected: cue === (own?.base ?? 'thud') }, host.labels[cue])));
   const lanes = el('div', { className: 'timeline-lanes' });
   const ruler = el('div', { className: 'timeline-ruler', ariaHidden: 'true' });
+  const seek = el('input', { className: 'timeline-seek', type: 'range', min: '0', max: '2', step: '0.01', value: '0', ariaLabel: 'Point de départ de lecture',
+    title: 'Départ d’écoute : les blocs commencés avant ce point ne sont pas rejoués.' });
+  seek.dataset.timelineSeek = '';
+  const marker = el('div', { className: 'timeline-start-marker', ariaHidden: 'true' });
+  let cueFrom = 0;
+  let transport: AudioContext | undefined;
+  let resumeFrame: (() => void) | undefined;
   const head = el('div', { className: 'timeline-head', ariaHidden: 'true' });
   const total = el('span', { className: 'timeline-total' });
   const warning = el('p', { className: 'sound-source-type', role: 'status', ariaLabel: 'Messages du compositeur' });
@@ -181,6 +199,10 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   function renderTimeline() {
     const seconds = visibleSeconds = span();
     extent.textContent = fixed(seconds);
+    cueFrom = Math.min(cueFrom, seconds);
+    seek.max = String(seconds);
+    seek.value = String(cueFrom);
+    showStart();
     zoomIn.disabled = zoom === 0;
     zoomOut.disabled = zoom === ZOOM_SPANS.length - 1;
     const room = withDrafts(host.room());
@@ -201,6 +223,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   }
 
   function render() {
+    stop();
     renderTimeline();
     renderSelection();
   }
@@ -288,6 +311,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     const controls = el('div', { className: 'timeline-settings' }, sound, field('Fois', repeat), remove, gain);
     const strip = el('div', { className: 'timeline-strip' });
     gain.oninput = () => {
+      stop();
       for (const clip of tracks) if (clip.lane === id) clip.gain = gain.valueAsNumber / 100;
       strip.querySelectorAll<HTMLElement>('.timeline-block').forEach(block => { block.style.opacity = String(0.35 + 0.65 * gain.valueAsNumber / 100); });
     };
@@ -382,14 +406,30 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     }
   }
 
+  function showStart() {
+    seek.setAttribute('aria-valuetext', fixed(cueFrom));
+    marker.style.left = `${cueFrom / visibleSeconds * 100}%`;
+  }
+
+  function transportButton(state: 'idle' | 'loading' | 'playing' | 'paused') {
+    play.dataset.transport = state;
+    play.ariaLabel = {
+      idle: 'Écouter la composition', loading: 'Annuler la préparation', playing: 'Mettre en pause', paused: 'Reprendre la lecture',
+    }[state];
+    play.title = play.ariaLabel;
+    play.innerHTML = icon(state === 'playing' ? 'pause' : state === 'loading' ? 'stop' : 'play');
+  }
+
   function stop() {
     cancelAnimationFrame(frame);
     player?.dispose();
     player = undefined;
+    const context = transport;
+    transport = undefined;
+    resumeFrame = undefined;
+    if (context && context.state !== 'closed') void context.close().catch(() => undefined);
     head.hidden = true;
-    play.ariaLabel = 'Écouter la composition';
-    play.title = play.ariaLabel;
-    play.innerHTML = icon('play');
+    transportButton('idle');
   }
 
   /** Both isolated sounds and compositions use the very same player as the game. */
@@ -399,22 +439,26 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     stop();
     const library = libraryOf(room);
     const id: VariantId = `son-${crypto.randomUUID()}`;
-    const parts = tracks.map(compactPart);
+    const allParts = tracks.map(compactPart);
     const montage = ref === undefined && trial === undefined;
-    if (montage && parts.reduce((sum, part) => sum + (part.repeat ?? 1), 0) > MAX_SOUND_HITS) return;
+    if (montage && allParts.reduce((sum, part) => sum + (part.repeat ?? 1), 0) > MAX_SOUND_HITS) return;
+    const mark = montage ? cueFrom : 0;
+    const parts = montage && mark > 0 ? partsFrom(allParts, mark) : allParts;
+    if (montage && !parts.length) { warning.textContent = 'Aucun départ de bloc après ce repère.'; return; }
+    let clock: AudioContext | undefined;
+    if (montage) {
+      try { clock = new AudioContext(); } catch { warning.textContent = 'La préécoute est indisponible sur ce navigateur.'; return; }
+      transport = clock;
+      transportButton('loading');
+    }
     const deps = soundDependencies(library, ref ? [ref] : parts.map(part => part.ref));
     const needed: NonNullable<NonNullable<Room['settings']>['soundLibrary']> = {};
     for (const dep of deps) { const variant = library?.[dep]; if (variant) needed[dep] = variant; }
     const bank = trial ? { [id]: trial } : ref ? needed : { ...needed, [id]: { label: '-', base: replaces.value as Cue, recipe: own?.recipe ?? { pitch: 1, gain: 1 }, parts } };
-    const made = new SoundPlayer(() => true, room.settings?.audio, bank, Math.random, { profile: AUDIO_PROFILES.standard, files: room.settings?.soundFiles });
+    const made = new SoundPlayer(() => true, room.settings?.audio, bank, Math.random, { profile: AUDIO_PROFILES.standard, files: room.settings?.soundFiles, transportContext: clock });
     player = made;
-    if (montage) {
-      play.ariaLabel = 'Arrêter la lecture';
-      play.title = play.ariaLabel;
-      play.innerHTML = icon('stop');
-    }
     try {
-      await made.prepare();
+      await Promise.all([clock?.resume(), made.prepare()]);
     } catch {
       if (player === made) { stop(); warning.textContent = 'Ce son ne peut pas être préparé pour l’écoute.'; }
       return;
@@ -426,27 +470,54 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
       warning.textContent = 'Le lecteur ne peut pas jouer cette sélection dans le budget de voix actuel.';
       return;
     }
-    const began = performance.now();
+    const began = (clock?.currentTime ?? 0) + 0.005;
     head.hidden = !montage;
     const step = () => {
       if (player !== made || !dialog.open) return;
-      const at = (performance.now() - began) / 1000;
       if (made.effectsPlaying === 0) { stop(); return; }
-      if (montage) head.style.left = `${Math.min(100, at * (own?.recipe.speed ?? 1) / visibleSeconds * 100)}%`;
+      if (clock) {
+        const at = mark + Math.max(0, clock.currentTime - began) * (own?.recipe.speed ?? 1);
+        head.style.left = `${Math.min(100, at / visibleSeconds * 100)}%`;
+      }
       frame = requestAnimationFrame(step);
     };
+    if (clock) {
+      resumeFrame = step;
+      transportButton('playing');
+      dialog.dataset.timelinePlayed = String(Number(dialog.dataset.timelinePlayed ?? 0) + 1);
+    }
     step();
-    if (montage) dialog.dataset.timelinePlayed = String(Number(dialog.dataset.timelinePlayed ?? 0) + 1);
   }
-  const play = button('', () => { if (play.ariaLabel === 'Arrêter la lecture') stop(); else void audition(); });
+
+  async function toggleTransport() {
+    const clock = transport;
+    if (play.dataset.transport === 'loading') { stop(); return; }
+    if (!clock) { void audition(); return; }
+    const resume = play.dataset.transport === 'paused';
+    play.disabled = true;
+    try {
+      await (resume ? clock.resume() : clock.suspend());
+      if (transport !== clock) return;
+      if (resume) resumeFrame?.(); else cancelAnimationFrame(frame);
+      if (transport === clock) transportButton(resume ? 'playing' : 'paused');
+    } catch { if (transport === clock) stop(); }
+    finally { play.disabled = false; }
+  }
+
+  const play = button('', () => { void toggleTransport(); });
   play.dataset.timelineListen = '';
+  const reset = button('', () => { stop(); cueFrom = 0; seek.value = '0'; showStart(); }, 'Revenir au début');
+  reset.ariaLabel = 'Revenir au début';
+  reset.innerHTML = icon('toStart');
+  seek.oninput = () => { stop(); cueFrom = seek.valueAsNumber; showStart(); };
+  replaces.onchange = stop;
   stop();
 
   const inspector = el('section', { className: 'compo-inspector', ariaLabel: 'Inspecteur du compositeur' },
     el('h3', {}, 'Inspecteur'), settings, el('details', {}, el('summary', {}, 'Affectation'), field('Joue à la place de', replaces)));
-  const timeline = el('div', { className: 'timeline' }, el('div', { className: 'timeline-top' }, el('span', {}, 'Pistes'), ruler), lanes, el('div', { className: 'compo-playhead-rail', ariaHidden: 'true' }, head));
+  const timeline = el('div', { className: 'timeline' }, el('div', { className: 'timeline-top' }, el('span', {}, 'Pistes'), el('div', { className: 'timeline-timebar' }, ruler, seek)), lanes, el('div', { className: 'compo-playhead-rail', ariaHidden: 'true' }, marker, head));
   const center = el('div', { className: 'compo-center' },
-    el('div', { className: 'timeline-actions' }, play, add, repeatFill, el('div', { className: 'timeline-zoom', role: 'group', ariaLabel: 'Zoom de la timeline' }, zoomOut, extent, zoomIn), total), el('div', { className: 'compo-scroll' }, timeline), warning);
+    el('div', { className: 'timeline-actions' }, play, reset, add, repeatFill, el('div', { className: 'timeline-zoom', role: 'group', ariaLabel: 'Zoom de la timeline' }, zoomOut, extent, zoomIn), total), el('div', { className: 'compo-scroll' }, timeline), warning);
   const work = el('div', { className: 'compo-work' });
   const initiallyCollapsed = matchMedia('(max-width: 860px)').matches;
   threeColumns(work, catalogue, center, inspector, {

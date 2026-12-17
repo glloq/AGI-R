@@ -421,3 +421,9 @@
   background-image: linear-gradient(90deg, transparent var(--compo-start-limit, 100%), #090e154d 0),
     repeating-linear-gradient(90deg, #26404f 0 1px, transparent 1px var(--compo-grid-step, 12.5%));
 }
+
+.timeline-timebar { position: relative; }
+.timeline-seek { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: crosshair; }
+.timeline-timebar:focus-within { outline: 1px solid var(--accent, #d7a464); }
+.timeline-start-marker { position: absolute; height: 100%; border-left: 1px dashed #d7a464; }
+.timeline-actions [aria-label="Revenir au début"] svg { width: 14px; height: 14px; vertical-align: middle; }

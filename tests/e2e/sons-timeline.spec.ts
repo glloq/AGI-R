@@ -177,3 +177,37 @@ test('Sons : dézoomer jusqu’à 30 s, répéter dans le budget et retrouver le
   await expect(strip.locator('.timeline-block')).toHaveCount(16);
   await expect(extent).not.toHaveText('20,00 s');
 });
+
+test('Sons : repère d’écoute, pause réelle et reprise sans relancer le montage', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  const left = page.locator('[data-panel="left"] .sound-left');
+  await left.getByRole('tab', { name: 'Création' }).click({ timeout: 25_000 });
+  await left.locator('[data-new-composite]').click();
+  const dialog = page.locator('dialog[open]');
+  const repeat = dialog.locator('[data-timeline-repeat="0"]');
+  await repeat.fill('16');
+  await repeat.dispatchEvent('change');
+  const seek = dialog.getByRole('slider', { name: 'Point de départ de lecture' });
+  await seek.fill('0.4');
+  await expect(seek).toHaveAttribute('aria-valuetext', '0,40 s');
+  const play = dialog.locator('[data-timeline-listen]');
+  await play.click();
+  await expect(play).toHaveAccessibleName('Mettre en pause');
+  await expect(dialog).toHaveAttribute('data-timeline-played', '1');
+  await play.click();
+  await expect(play).toHaveAccessibleName('Reprendre la lecture');
+  const head = dialog.locator('.timeline-head');
+  const before = await head.evaluate(node => node.style.left);
+  // A paused Web Audio clock does not advance across subsequent animation frames.
+  const held = await head.evaluate(node => new Promise(resolve => setTimeout(() => resolve(node.style.left), 170)));
+  expect(held).toBe(before);
+  await play.click();
+  await expect(play).toHaveAccessibleName('Mettre en pause');
+  await expect.poll(() => head.evaluate(node => parseFloat(node.style.left))).toBeGreaterThan(parseFloat(before));
+  await expect(dialog).toHaveAttribute('data-timeline-played', '1');
+  await dialog.getByRole('button', { name: 'Revenir au début' }).click();
+  await expect(play).toHaveAccessibleName('Écouter la composition');
+  await expect(head).toBeHidden();
+  await expect(seek).toHaveValue('0');
+});
