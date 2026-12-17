@@ -97,21 +97,22 @@ const soon = (key: string, name: string, help: string, body: string): ToolEntry 
  * the same order in the home tiles and in the rail. The tools to come stay greyed (« bientôt »).
  */
 export const TOOL_GROUPS: readonly { readonly label: string; readonly tools: readonly ToolEntry[] }[] = [
-  // Order of greg (2026-12-13, lot AC-4, docs/93): from what leads out of the room to the lines drawn.
-  { label: 'Passages', tools: [
+  // The 4 families of greg (lot OUTILS-1, notes 18, 22, 24 to 27, 2026-12-16): the building, what
+  // shows and plays, what the robot uses, the decor. Only the tiles move; the tools stay the same.
+  { label: 'Architecture', tools: [
     // Lot AC-3 (docs/93): doors and hatches, laid by a click on a wall in the view.
     { kind: 'doors', key: 'doors', name: 'Portes et trappes', help: 'portes, passages et trappes : choisis en images, posés d’un clic sur un mur de la vue (ils restent réglables dans le plan 2D)',
       picture: g('<rect x="24" y="6" width="24" height="34"/><path d="M24 6 L38 10 V44 L24 40" fill="#c9d1d6" fill-opacity=".25"/><circle cx="34" cy="24" r="1.5"/>') },
     // Lot CD-1 (docs/81): the ducts of the floor plan, their points moved in the view.
     { kind: 'duct', key: 'ducts', name: 'Conduits', help: 'passages du robot replié : points posés et déplacés dans la vue (les mêmes que dans le plan 2D)',
-      picture: g('<path d="M6 32 H34 V14 H66"/><path d="M6 24 H26 V6" stroke-opacity=".4"/>') }] },
-  { label: 'Afficher et diffuser', tools: [family('display'), family('machine'), family('speaker'), family('camera'),
+      picture: g('<path d="M6 32 H34 V14 H66"/><path d="M6 24 H26 V6" stroke-opacity=".4"/>') },
+    // The lights of the room (LUMIERE-1 will make it the tool of every lamp, note 28).
+    route('glow')] },
+  { label: 'Affichage et médias', tools: [family('display'), family('machine'), family('speaker'), family('camera'),
     soon('ambiences', 'Ambiances sonores', 'zones de son d’ambiance de la salle (atelier Sons)', '<path d="M8 22 Q18 6 28 22 T48 22 T68 22"/>')] },
-  { label: 'Actionner', tools: [family('actuator')] },
-  { label: 'Parcours', tools: [family('platform'), family('industry')] },
-  // Lots E-7, MJ-1, MJ-2 (docs/86): the mini-games.
-  { label: 'Jeux', tools: [family('minigame')] },
-  { label: 'Tracer', tools: (['cable', 'pipe', 'marking', 'glow', 'barrier'] as const).map(route) },
+  // Lots AC-4, PF, E-7, MJ-1, MJ-2: actuators, platforms and lifts, mini-games.
+  { label: 'Interactions', tools: [family('actuator'), family('platform'), family('minigame')] },
+  { label: 'Déco et construction', tools: [family('industry'), ...(['cable', 'pipe', 'barrier', 'marking'] as const).map(route)] },
 ];
 
 /** The rail button of a tool: what the home tile of « Outils » clicks. */
