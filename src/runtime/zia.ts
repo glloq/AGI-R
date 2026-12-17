@@ -5,6 +5,7 @@ import { affectionTone, clampAffection, ZIA_AFFECTION_START, ZIA_ANSWER_NETWORK,
 import { ziaSays } from '../content/zia-lines';
 import { answerTyped, remember, ZIA_KEYWORD_LIMITS, type ZiaKeywords } from '../content/zia-keywords';
 import type { TermReader } from '../content/reactions';
+import type { AiCastId } from '../content/ai-cast';
 
 type Vec3 = readonly [number, number, number];
 type ZiaStep = Extract<Step, { do: 'zia' }>;
@@ -42,11 +43,15 @@ export interface ZiaPost {
   answered?: number | undefined;
   /** What the player wrote to her, that this message answers (ZA-3). */
   readonly asked?: string | undefined;
+  /** Lot IA-3: who of the cast wrote it (absent: ZIA). */
+  readonly who?: Exclude<AiCastId, 'zia'> | undefined;
 }
 
 export interface ZiaState {
   seq: number;
   mood: ZiaMood;
+  /** Lot IA-3: the mood of each other AI of the cast that changed it (absent: neutral). */
+  moods?: Partial<Record<Exclude<AiCastId, 'zia'>, ZiaMood>> | undefined;
   /** ZA-4: her affection for R-01 (absent: `ZIA_AFFECTION_START`). */
   affection?: number | undefined;
   /** ZA-6: how often each keyword answered and each family was heard (`#id`). */
@@ -127,16 +132,20 @@ export class Zia {
   /** « ZIA écrit »: a message (or only a mood) arrives where R-01 stands. Returns whether anything shows. */
   post(step: ZiaStep, time: number, robot: Vec3, asked?: string) {
     const seq = this.state.seq + 1;
-    if (step.affection) this.setAffection(this.affection + step.affection);
+    // Lot IA-3 (greg's answers 901, 902): another AI of the cast speaks with her own mood; the affection is ZIA's.
+    const who = step.who && step.who !== 'zia' ? step.who : undefined;
+    if (step.affection && !who) this.setAffection(this.affection + step.affection);
     // Her lines take the tone of her affection when the message names no mood (ZA-4).
-    const said = !step.text && step.say ? ziaSays(step.say, step.mood ?? affectionTone(this.affection, this.state.mood), seq, this.replies, step.direction) : undefined;
+    const tone = who ? this.moodOf(who) : affectionTone(this.affection, this.state.mood);
+    const said = !step.text && step.say ? ziaSays(step.say, step.mood ?? tone, seq, this.replies, step.direction) : undefined;
     const mood = step.mood ?? said?.mood;
-    if (mood) this.state.mood = mood;
+    if (mood && who) this.state.moods = { ...this.state.moods, [who]: mood };
+    else if (mood) this.state.mood = mood;
     const words = step.text ?? said?.text;
     if (!words) return false;
     this.state.seq = seq;
     const message = {
-      seq, text: words, ...(said?.symbol ? { symbol: said.symbol } : {}), ...(mood ? { mood } : {}),
+      seq, text: words, ...(said?.symbol ? { symbol: said.symbol } : {}), ...(mood ? { mood } : {}), ...(who ? { who } : {}),
       ...(step.choices ? { choices: step.choices } : {}), ...(step.image ? { image: step.image } : {}),
       ...(asked ? { asked } : {}),
     };
@@ -160,6 +169,11 @@ export class Zia {
     if (!this.state.pending.length || this.network(robot) === 0) return false;
     for (const message of this.state.pending.splice(0)) this.keep({ ...message, at: time, via: 'network' });
     return true;
+  }
+
+  /** Lot IA-3: the mood of an AI of the cast (ZIA's own for `zia`). */
+  moodOf(who: AiCastId): ZiaMood {
+    return who === 'zia' ? this.state.mood : this.state.moods?.[who] ?? 'neutral';
   }
 
   /** Her affection for R-01, 0 to 100 (ZA-4). */
@@ -225,7 +239,7 @@ export class Zia {
 
   snapshot(): ZiaState | undefined {
     const state = this.state;
-    if (!state.seq && state.mood === 'neutral' && state.override === undefined && !state.pending.length && state.affection === undefined && state.heard === undefined && state.lastKeyword === undefined) return undefined;
+    if (!state.seq && state.mood === 'neutral' && state.moods === undefined && state.override === undefined && !state.pending.length && state.affection === undefined && state.heard === undefined && state.lastKeyword === undefined) return undefined;
     return { ...state, posts: state.posts.map(post => ({ ...post })), pending: state.pending.map(item => ({ ...item })) };
   }
 

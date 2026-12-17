@@ -84,3 +84,47 @@ test('en jeu : le Chef et ZIA sur deux écrans, chacune avec son visage', async 
   await page.screenshot({ path: test.info().outputPath('ia-en-jeu.png') });
   expect(errors).toEqual([]);
 });
+
+test('IA-3 : dans un échange, le Chef écrit à la place de ZIA (sans affection, qui reste à ZIA)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openTestRoom(page, fixtureRoom('salles/bureaux'), { start: 'sandbox' });
+  await page.locator('[data-edit-mode]').click();
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'ZIA' }).click();
+  const dock = page.locator('[data-term-dock]');
+  await dock.locator('[data-zia-add-exchange]').click();
+  const thread = dock.locator('[data-zia-thread]');
+  const who = thread.locator('select[data-zia-who]').first();
+  await expect(who).toHaveValue('zia');
+  await expect(thread.locator('[data-zia-affection]')).toHaveCount(1);
+  await who.selectOption('noir');
+  await expect(thread.locator('select[data-zia-who]').first()).toHaveValue('noir');
+  await expect(thread.locator('.zia-bubble[data-who="noir"]')).toHaveCount(1);
+  await expect(thread.locator('[data-zia-affection]')).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath('ia-echange-chef.png') });
+});
+
+test('IA-3 en jeu : la notification du Chat roux porte son nom et sa couleur, puis ZIA reprend la sienne', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const { readFileSync } = await import('node:fs');
+  const fixture = JSON.parse(readFileSync('tests/e2e/fixtures/veilleuse.json', 'utf8'));
+  const room = {
+    ...fixture, title: 'Le Chat roux écrit',
+    entities: [...fixture.entities,
+      { id: 'ecran-roux', label: 'Écran', position: [0.7, 0.9, 0.6], size: [0.5, 0.4, 0.2], color: '#2c343a', solid: true, model: 'monitor', zia: { tint: 'green', who: 'roux' } },
+    ],
+    reactions: [
+      { id: 'roux', label: 'Le chat', when: [{ on: 'level-starts' }], rerun: 'ignore',
+        do: [{ do: 'zia', who: 'roux', text: 'Miaou. Je surveille la station.', mood: 'mischief' }, { do: 'wait', seconds: 12 }, { do: 'zia', text: 'C’était le chat. Ici ZIA.' }] },
+    ],
+  };
+  await openTestRoom(page, room, { start: 'sandbox' });
+  const notify = page.locator('[data-zia-notify]');
+  await expect(notify).toContainText('Miaou');
+  await expect(notify).toHaveAttribute('data-who', 'roux');
+  await expect(notify.locator('.zia-notify-name')).toHaveText('Chat roux');
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: test.info().outputPath('ia-notification-roux.png') });
+  await expect(notify).toContainText('Ici ZIA', { timeout: 20_000 });
+  await expect(notify).toHaveAttribute('data-who', 'zia');
+});

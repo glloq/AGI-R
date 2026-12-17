@@ -93,6 +93,7 @@ import { localSize } from '../content/room-edit';
 import { consoleScreen, insertedDisk, screenKey } from '../runtime/console-screen';
 import { animatedZiaScreens, changesAlone, flatScreenView } from '../runtime/zia-screen';
 import { ZIA_MOODS } from '../content/zia';
+import { castOf } from '../content/ai-cast';
 import { isZiaScreenModel, screenColours, ziaCanvasSize, ziaScreenRect } from '../content/zia-screens';
 import { ConsoleScreen } from './console/screen';
 type ArcadeFaces = import('./kit/arcade-faces').ArcadeFaces;
@@ -1088,7 +1089,7 @@ export class View {
       let key = '';
       for (const item of this.ziaScreens.values()) {
         if (item.painted && !moving.has(item) && !changesAlone(item.entity)) continue;
-        const view = flatScreenView(item.entity, world.player, world.seconds, ZIA_MOODS[world.zia.state.mood].face, item.entity.screen?.show === 'scores' ? world.scoreBoardRows(item.entity) : undefined);
+        const view = flatScreenView(item.entity, world.player, world.seconds, ZIA_MOODS[world.zia.moodOf(castOf(item.entity.zia))].face, item.entity.screen?.show === 'scores' ? world.scoreBoardRows(item.entity) : undefined);
         if (item.screen.update(view, world.seconds)) this.changes++;
         item.painted = true;
         key += `${item.entity.id}:${view.face ?? view.image ?? view.mode}${view.gaze ? `@${view.gaze.join(',')}` : ''};`;
@@ -2413,7 +2414,7 @@ export class View {
       const moving = animatedZiaScreens(this.ziaScreens.values(), world.player);
       for (const item of this.ziaScreens.values()) {
         if (item.painted && !moving.has(item) && !changesAlone(item.entity)) continue;
-        const view = flatScreenView(item.entity, world.player, world.seconds, ZIA_MOODS[world.zia.state.mood].face, item.entity.screen?.show === 'scores' ? world.scoreBoardRows(item.entity) : undefined);
+        const view = flatScreenView(item.entity, world.player, world.seconds, ZIA_MOODS[world.zia.moodOf(castOf(item.entity.zia))].face, item.entity.screen?.show === 'scores' ? world.scoreBoardRows(item.entity) : undefined);
         key += item.painted ? screenKey(view) + item.screen.motionKey(view, world.seconds) + ';' : 'new;';
       }
     }

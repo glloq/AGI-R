@@ -19,7 +19,12 @@
 .zia-notify[hidden], .zia-phone[hidden], .zia-bubble[hidden], .zia-notify [hidden] { display: none !important; }
 @keyframes zia-drop { from { transform: translate(-50%, -16px); opacity: 0; } }
 .zia-notify-body { flex: 1; min-width: 0; }
-.zia-notify-name { display: block; font-size: .78rem; letter-spacing: .08em; color: #a6ff3a; }
+.zia-notify-name { display: block; font-size: .78rem; letter-spacing: .08em; color: var(--zia-ink, #a6ff3a); }
+/* Lot IA-3: another AI of the cast writes: her colour on the frame and the avatar. */
+.zia-notify[data-who]:not([data-who="zia"]) { border-color: var(--zia-ink); }
+.zia-notify[data-who]:not([data-who="zia"]) .zia-avatar { border-color: var(--zia-ink); }
+.zia-phone-who { display: block; font-size: .72rem; letter-spacing: .06em; }
+.zia-bubble[data-who] .zia-bubble-name { color: var(--zia-ink); }
 .zia-notify-text { margin: 2px 0 0; white-space: pre-line; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
 .zia-notify-reply { flex: none; padding: 6px 10px; border: 0; border-radius: 12px; background: #2f8cff; color: #fff; font-weight: 700; cursor: pointer; }
 .zia-notify-net { flex: none; color: #a6ff3a; display: grid; place-items: center; }

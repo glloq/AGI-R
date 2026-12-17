@@ -337,3 +337,6 @@
 .cast-screens li.cast-own { font-weight: 700; }
 .cast-screens .zia-tint { width: 14px; height: 10px; border-radius: 2px; }
 @media (max-width: 900px) { .cast-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* Lot IA-3: a message of another AI of the cast, in her colour. */
+.zia-bubble[data-who]:not([data-who="zia"]) { border-color: var(--cast-ink); }
+.zia-bubble-head select.zia-who { width: auto; font-weight: 700; }
