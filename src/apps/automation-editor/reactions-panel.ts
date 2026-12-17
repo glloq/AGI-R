@@ -623,6 +623,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if ('memory' in trigger) return `m:${trigger.memory}`;
     if ('clip' in trigger) return `c:${trigger.clip}`;
     if (trigger.on === 'terminal') return `t:${trigger.terminal}`;
+    if (trigger.on === 'stat-reaches') return `s:${trigger.stat}`;
     return trigger.on === 'message' ? 'msg' : trigger.on === 'every' ? 'time' : 'level';
   }
   function memoryTriggers(memory: Memory): [string, string, () => Trigger][] {
@@ -640,6 +641,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if (kind === 't') return terminalEvents.map(event => [event, terminalEventWords[event], () => ({ on: 'terminal', terminal: id, event })]);
     if (kind === 'msg') return [['message', 'est envoyé', () => ({ on: 'message', message: knownMessages()[0] ?? 'signal' })]];
     if (kind === 'time') return [['every', 'toutes les…', () => ({ on: 'every', seconds: 2 })]];
+    if (kind === 's') return [['stat-reaches', 'atteint…', () => ({ on: 'stat-reaches', stat: id as StatId, compare: 'at-least', value: 1 })]];
     return [['level-starts', 'commence', () => ({ on: 'level-starts' })], ['objectives-done', 'est résolu (tous les objectifs)', () => ({ on: 'objectives-done' })]];
   }
   function triggerRow(trigger: Trigger, index: number, count: number) {
@@ -654,13 +656,14 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       { group: 'Mémoires', options: memoryOptions() },
       { group: 'Animations', options: clipOptions() },
       { group: 'ZIA', options: terminalOptions() },
+      { group: 'Statistiques de la partie', options: statIds.map(stat => [`s:${stat}`, PLAY_STATS[stat].label] as [string, string]) },
       { group: 'Autres', options: [['level', 'le niveau'], ['msg', 'un message'], ['time', 'le temps qui passe']] },
     ], subject, value => { const first = triggerEvents(value)[0]; if (first) set(first[2]()); }, 'Ce qui déclenche'));
     if ('entity' in trigger) row.append(pipetteButton(`${key}.subject`, id => { const entity = entityOf(id); const made = entity ? objectTriggers(entity).find(choice => choice.value === triggerChoice(trigger)) ?? objectTriggers(entity)[0] : undefined; if (!made) return false; set(made.make()); return true; }));
     const events = triggerEvents(subject);
     row.append(select(`${key}.event`, events.map(([value, text]) => [value, text] as const), triggerChoice(trigger), value => { const made = events.find(([item]) => item === value); if (made) set(made[2]()); }, 'Ce qui arrive'));
     if (trigger.on === 'held' || trigger.on === 'every') row.append(numberField(`${key}.seconds`, trigger.seconds, seconds => set({ ...trigger, seconds }), { min: 0.1, max: REACTION_LIMITS.wait, step: 0.1, label: 'Secondes' }), ' s');
-    if (trigger.on === 'reaches' || trigger.on === 'memory-reaches') {
+    if (trigger.on === 'reaches' || trigger.on === 'memory-reaches' || trigger.on === 'stat-reaches') {
       row.append(select(`${key}.compare`, comparisons.map(mode => [mode, mode === 'equal' ? 'exactement' : comparisonWords[mode].replace('vaut ', '')] as const), trigger.compare, compare => set({ ...trigger, compare: compare as Comparison }), 'Comparaison'));
       row.append(numberField(`${key}.value`, trigger.value, value => set({ ...trigger, value }), { label: 'Valeur' }));
     }

@@ -474,6 +474,13 @@ export class Reactions {
       case 'objectives-done': return completed;
       case 'message': return messages.has(trigger.message);
       case 'terminal': return activated.has(`terminal:${trigger.terminal}:${trigger.event}:${trigger.detail ?? '*'}`);
+      case 'stat-reaches': {
+        const value = this.host.stat?.(trigger.stat) ?? 0;
+        const prior = last[`stat:${key}`];
+        last[`stat:${key}`] = value;
+        const meets = (item: unknown) => typeof item === 'number' && compareValue(trigger.compare, item, trigger.value);
+        return meets(value) && !meets(prior);
+      }
       case 'every': {
         const phase = (this.state.clocks[key] ?? 0) + seconds;
         const hit = phase + 1e-9 >= trigger.seconds;

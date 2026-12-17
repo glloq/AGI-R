@@ -156,16 +156,17 @@ export function triggerText(room: ReactionRoom, trigger: Trigger): string {
     case 'turns-off': return `${entityName(room, trigger.entity)} ${detects(entityOf(room, trigger.entity)) ? 'ne détecte plus' : 'passe à non'}`;
     case 'held': return `${entityName(room, trigger.entity)} ${detects(entityOf(room, trigger.entity)) ? 'détecte' : 'est à oui'} depuis ${seconds(trigger.seconds)}`;
     case 'changes': return `${entityName(room, trigger.entity)} change`;
-    case 'reaches': return `${entityName(room, trigger.entity)} ${trigger.compare === 'equal' ? `atteint ${plainNumber(trigger.value)}` : `passe à ${compared(trigger.compare, trigger.value)}`}`;
+    case 'reaches': return `${entityName(room, trigger.entity)} ${trigger.compare === 'equal' ? `atteint ${plainNumber(trigger.value)}` : compared(trigger.compare, trigger.value)}`;
     case 'clip-starts': return `${clipName(room, trigger.clip)} commence`;
     case 'clip-ends': return `${clipName(room, trigger.clip)} se termine`;
     case 'level-starts': return 'le niveau commence';
     case 'objectives-done': return 'tous les objectifs sont atteints';
     case 'memory-changes': return `${memoryName(room, trigger.memory)} change`;
-    case 'memory-reaches': return `${memoryName(room, trigger.memory)} ${trigger.compare === 'equal' ? `atteint ${plainNumber(trigger.value)}` : `passe à ${compared(trigger.compare, trigger.value)}`}`;
+    case 'memory-reaches': return `${memoryName(room, trigger.memory)} ${trigger.compare === 'equal' ? `atteint ${plainNumber(trigger.value)}` : compared(trigger.compare, trigger.value)}`;
     case 'memory-step': return `${memoryName(room, trigger.memory)} passe à ${quoted(trigger.step)}`;
     case 'message': return `le message ${quoted(trigger.message)} est envoyé`;
     case 'every': return `toutes les ${seconds(trigger.seconds)}`;
+    case 'stat-reaches': return `« ${PLAY_STATS[trigger.stat].label} » (partie) ${trigger.compare === 'equal' ? `atteint ${plainNumber(trigger.value)}` : compared(trigger.compare, trigger.value)}`;
     case 'terminal': return `${terminalName(room, trigger.terminal)} ${terminalEventWords[trigger.event]}${trigger.detail ? ` ${quoted(trigger.detail)}` : ''}`;
     case 'capsule': return `${entityName(room, trigger.entity)} ${capsuleEventWords[trigger.event]}`;
   }
