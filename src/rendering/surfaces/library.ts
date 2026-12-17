@@ -8,6 +8,7 @@ import { patchTones } from '../bd-tones';
 import { patchFeet } from '../ink-feet';
 import { patchMapRelief, pilotReliefApplies } from './relief-pilot';
 import { previewSurfaceDepth, previewSurfaceGrain } from './surface-preview';
+import { applyReflectivity } from './reflectivity';
 
 /** Bump strength of a full relief (MS-5): the pattern's light and dark read as raised and sunk. */
 export const RELIEF_DEPTH = 3;
@@ -44,7 +45,6 @@ export class SurfaceLibrary {
     material = new MeshStandardMaterial({
       map: texture, vertexColors: true,
       roughness: rough ?? defaults.roughness,
-      metalness: metal ?? defaults.metalness,
       ...(emission ? { emissive: 0xffffff, emissiveMap: texture, emissiveIntensity: emission } : {}),
     });
     const level = previewSurfaceGrain(grain, this.preview.grain);
@@ -59,6 +59,8 @@ export class SurfaceLibrary {
       this.reliefs.set(material, relief);
       this.shapeRelief(material, relief);
     }
+    // « Reflectivity » (saved as `metalness`): the face keeps its colour, its highlight grows.
+    applyReflectivity(material, metal ?? defaults.metalness);
     material.name = `surface:${key}`;
     // Flat tones of the comic look on walls, floors and ceilings, like on the objects (ADR 0135).
     if (!(this.preview.smoothLight && !emission && Object.hasOwn(surfaceMaterials, id))) patchTones(material);

@@ -171,7 +171,7 @@ export function openSurfaceFinish(use: SurfaceUse, start: PlanFinish, change: (n
     block('Finition',
       ...(grainForSurface(finish.material) ? [el('label', {}, 'Grain ', grain)] : []),
       slider('roughness', 'Rugosité', 1, defaults.roughness, '0 : lisse et brillant, 1 : mat'),
-      slider('metalness', 'Réflexion', 1, defaults.metalness, 'Reflets de la pièce sur la surface (ancien réglage « Métal »)'),
+      slider('metalness', 'Reflectivity', 1, defaults.metalness, 'Combien la surface renvoie la lumière des lampes en reflet (0 : mat, 1 : poli). Elle garde sa couleur.'),
       slider('emission', 'Émission', 2, 0, 'La surface brille de sa propre couleur, sans éclairer la pièce')),
     // Relief (MS-5), its own block: drawn from the pattern itself, in Normal and Qualité only.
     block('Relief',

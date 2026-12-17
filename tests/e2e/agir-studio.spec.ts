@@ -1388,7 +1388,7 @@ test('panneaux séparés : choisir et ajouter à gauche, l’inspecteur à droit
   await expect(material).toBeVisible();
   // Finish is folded: the material gives right values already.
   await expect(material.getByLabel('Rugosité')).toBeHidden();
-  await material.getByText('Finition (rugosité, émission, métal)').click();
+  await material.getByText('Finition (rugosité, émission, reflectivity)').click();
   await expect(material.getByLabel('Rugosité')).toBeVisible();
   await expect(material.getByLabel('Émission')).toBeVisible();
   // A wall block has nothing to set in « Fonctionnement »: not shown. Its reading view (E) is

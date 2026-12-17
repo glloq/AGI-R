@@ -32,7 +32,8 @@ test('émission et réflexion ne désactivent pas le grain des revêtements int�
     expect(floor.userData.agiGrainPatch).toBe(true);
     expect(floor.emissiveMap).toBe(texture);
     expect(floor.emissiveIntensity).toBe(0.4);
-    expect(floor.metalness).toBe(0.8);
+    expect(floor.metalness).toBe(0);
+    expect(floor.userData.agiReflectivity).toBe(0.8);
     expect(library.material(materialKey({ material: 'img-indice', ...finish })).userData.agiGrainPatch).toBeUndefined();
     expect(library.material(materialKey({ material: 'resin', emission: 0.4 })).userData.agiGrainPatch).toBeUndefined();
   } finally { library.dispose(); texture.dispose(); }

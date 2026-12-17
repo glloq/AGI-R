@@ -41,6 +41,8 @@ test('plan : la hauteur sous plafond d’une pièce, dans le plan puis dans l’
   expect(ceilingEntity.position[1]).toBeGreaterThan(4);
   // From the inspector: back to 3 m.
   await selectEntity(page, `plan-floor-${id}`);
+  // The room's settings are under « Toute la pièce » (q. 891), « Face visée » shows the floor's textures.
+  await page.locator(`[data-plan-element="room:${id}"] [data-surface-tab="room"]`).click();
   const field = page.locator(`[data-plan-element="room:${id}"] [data-plan-room-height="${id}"]`);
   await expect(field).toHaveValue('4');
   await field.fill('3');
