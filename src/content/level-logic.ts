@@ -3,6 +3,7 @@ import type { Reaction } from './reactions';
 import { reactionSummary } from './reaction-words';
 import { isLogic, quoted, ruleSentences, type Sentence } from './wiring-reading';
 import { clipUsage, type ClipUsage } from './animation/usage';
+import { builtinBehaviours } from './builtin-logic';
 
 /**
  * « Logique du niveau » (docs/62, lot PM-1): everything that programs a level, whatever atelier
@@ -12,7 +13,7 @@ import { clipUsage, type ClipUsage } from './animation/usage';
  * is edited. Editor code only: the game never imports it.
  */
 
-export type LogicSystem = 'reaction' | 'rule' | 'animation' | 'terminal' | 'memory' | 'message' | 'objective';
+export type LogicSystem = 'builtin' | 'reaction' | 'rule' | 'animation' | 'terminal' | 'memory' | 'message' | 'objective';
 
 /** Where a line opens: the atelier that edits it, and what to show there. */
 export type LogicOpen =
@@ -21,7 +22,9 @@ export type LogicOpen =
   | { readonly at: 'rule'; readonly to: string; readonly input: string }
   | { readonly at: 'animation'; readonly clip: string }
   | { readonly at: 'terminal'; readonly entity: string }
-  | { readonly at: 'objectives' };
+  | { readonly at: 'objectives' }
+  /** A behaviour of the object itself (docs/97): its sheet in « Construire ». */
+  | { readonly at: 'object'; readonly entity: string };
 
 /** What a line does with an object it names. */
 export type LogicRole = 'commands' | 'listens' | 'reads';
@@ -49,7 +52,7 @@ export interface LogicWarning { readonly text: string; readonly open?: LogicOpen
 export interface LevelLogic { readonly sections: readonly LogicSection[]; readonly warnings: readonly LogicWarning[]; readonly total: number }
 
 export const logicSystemTitles: Readonly<Record<LogicSystem, string>> = {
-  reaction: 'Réactions', rule: 'Liens d’état (câblage)', animation: 'Animations', terminal: 'Terminal',
+  builtin: 'Intégré aux objets', reaction: 'Réactions', rule: 'Liens d’état (câblage)', animation: 'Animations', terminal: 'Terminal',
   memory: 'Mémoires', message: 'Messages', objective: 'Objectifs',
 };
 
@@ -129,6 +132,7 @@ export function levelLogic(room: LogicRoom): LevelLogic {
   const programs = room.terminals ?? [];
   const steps = room.objectives?.steps ?? [];
   const memoryIds = new Set(memories.map(memory => memory.id));
+  const builtins = builtinBehaviours(room.entities, name);
 
   const refsOf = new Map<Reaction, Refs>();
   const reactionLines: LogicLine[] = reactions.map(reaction => {
@@ -231,6 +235,7 @@ export function levelLogic(room: LogicRoom): LevelLogic {
   for (const entry of room.ziaKeywords?.entries ?? []) if (entry.send) add(senders, entry.send, `ZIA (mot-clé ${quoted(entry.id)})`);
   for (const step of steps) if (memoryIds.has(step.signal)) add(readers, step.signal, 'les objectifs');
   for (const link of room.links) if (memoryIds.has(link.from)) add(readers, link.from, 'un fil du câblage');
+  for (const item of builtins) if (item.source && memoryIds.has(item.source)) add(readers, item.source, `${quoted(name(item.entity))} (intégré)`);
   const memoryLines: LogicLine[] = memories.map(memory => {
     const w = writers.get(memory.id) ?? [];
     const r = readers.get(memory.id) ?? [];
@@ -292,8 +297,23 @@ export function levelLogic(room: LogicRoom): LevelLogic {
     }
   }
 
+  // What placed objects do by themselves (docs/97, AUTO-1): read from their own fields.
+  const builtinLines: LogicLine[] = builtins.map(item => {
+    const objects = new Map<string, Set<LogicRole>>([[item.entity, new Set<LogicRole>(['commands'])]]);
+    if (item.source) objects.set(item.source, new Set<LogicRole>(['listens']));
+    return {
+      system: 'builtin', key: item.entity, label: name(item.entity), detail: item.sentences.join(' · '), group: item.kind,
+      objects, memories: item.source && memoryIds.has(item.source) ? new Set([item.source]) : new Set(), messages: new Set(), open: { at: 'object', entity: item.entity },
+    };
+  });
+  for (const item of builtins) {
+    if (item.source && !memoryIds.has(item.source) && !room.entities.some(entity => entity.id === item.source)) {
+      warnings.push({ text: `${quoted(name(item.entity))} suit ${quoted(item.source)}, qui n’existe plus.`, open: { at: 'object', entity: item.entity } });
+    }
+  }
+
   const sections: LogicSection[] = ([
-    ['reaction', reactionLines], ['rule', ruleLines], ['animation', animationLines], ['terminal', terminalLines],
+    ['reaction', reactionLines], ['rule', ruleLines], ['builtin', builtinLines], ['animation', animationLines], ['terminal', terminalLines],
     ['memory', memoryLines], ['message', messageLines], ['objective', objectiveLines],
   ] as const).filter(([, lines]) => lines.length).map(([system, lines]) => ({ system, title: logicSystemTitles[system], lines }));
   return { sections, warnings, total: sections.reduce((sum, section) => sum + section.lines.length, 0) };
