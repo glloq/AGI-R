@@ -252,9 +252,37 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     render();
     lanes.querySelector<HTMLElement>(`[data-timeline-empty-choice="${id}"]`)?.focus();
   };
+  const dragLabel = el('span');
+  const dragGhost = el('div', { className: 'timeline-drop-ghost', ariaHidden: 'true' }, dragLabel);
+  let catalogueDrag: { ref: Track['ref']; seconds: number } | undefined;
+  function beginCatalogueDrag(ref: Track['ref']) {
+    const current = withDrafts(host.room());
+    catalogueDrag = { ref, seconds: catalogueLength(ref, current) };
+  }
+  function endCatalogueDrag() {
+    catalogueDrag = undefined;
+    dragGhost.remove();
+  }
+  const bankCapacity = (ref: Track['ref'], room = host.room()) => {
+    if (isEngineCue(ref) || room?.settings?.soundLibrary?.[ref] || !catalogueApi.recipe(ref)) return true;
+    const used = new Set(tracks.map(clip => clip.ref).filter(item => !isEngineCue(item) && drafts[item]));
+    used.add(ref);
+    return Object.keys(room?.settings?.soundLibrary ?? {}).length + used.size + (key ? 0 : 1) <= MAX_SOUND_VARIANTS;
+  };
+  function dropProblem(ref: Track['ref'], lane: number, at: number, length: number, room: Room | undefined) {
+    if (at > MAX_START) return 'Départ après 4 s';
+    if (tracks.length >= MAX_SOUND_PARTS || tracks.reduce((n, clip) => n + clip.repeat, 0) >= MAX_SOUND_HITS) return 'Montage plein';
+    if (!bankCapacity(ref)) return 'Bibliothèque pleine';
+    if (tracks.some(clip => clip.lane === lane && clipsOverlap({ delay: at, repeat: 1, every: .25 }, length, clip, clipSeconds(room, clip)))) return 'Chevauchement';
+    return '';
+  }
   const insert = (ref: Track['ref'], id = activeEmpty ?? emptyRow() ?? nextRow(), at = 0, gain = 1) => {
     if (tracks.length >= MAX_SOUND_PARTS || (!rows.has(id) && rows.size >= MAX_SOUND_PARTS)) {
       warning.textContent = `Au plus ${MAX_SOUND_PARTS} blocs et pistes.`;
+      return false;
+    }
+    if (tracks.reduce((hits, item) => hits + item.repeat, 0) >= MAX_SOUND_HITS) {
+      warning.textContent = 'Limite de sons joués atteinte.';
       return false;
     }
     const clip = defaultTrack(ref, at, id);
@@ -268,6 +296,39 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     render();
     return true;
   };
+  function insertCatalogue(ref: Track['ref'], lane?: number, at?: number, gain?: number) {
+    if (!bankCapacity(ref)) { warning.textContent = 'Bibliothèque pleine : pas de place pour cette recette et le montage.'; return false; }
+    if (isEngineCue(ref) || libraryOf(host.room())[ref]) return insert(ref, lane, at, gain);
+    const recipe = catalogueApi.makeVariant(ref);
+    if (!recipe) return false;
+    drafts[ref] = recipe;
+    if (insert(ref, lane, at, gain)) return true;
+    delete drafts[ref];
+    return false;
+  }
+  const duplicate = button('Dupliquer', () => {
+    const source = tracks[selected];
+    if (!source) return;
+    if (editors.get(source)?.changed()) { warning.textContent = 'Appliquez ou annulez les réglages ZzFX avant de dupliquer ce bloc.'; return; }
+    if (tracks.length >= MAX_SOUND_PARTS || tracks.reduce((sum, item) => sum + item.repeat, source.repeat) > MAX_SOUND_HITS) {
+      warning.textContent = 'Duplication impossible : limite de blocs ou de sons joués atteinte.'; return;
+    }
+    const end = source.delay + (source.repeat - 1) * source.every + clipSeconds(withDrafts(host.room()), source);
+    const copy: Clip = { ...source, delay: Math.ceil((end - 1e-8) / GRID) * GRID };
+    if (copy.delay > MAX_START || overlaps(copy)) {
+      const lane = emptyRow() ?? (rows.size < MAX_SOUND_PARTS ? nextRow() : undefined);
+      if (lane === undefined) { warning.textContent = 'Pas de place pour dupliquer ce bloc.'; return; }
+      copy.lane = lane;
+      copy.delay = source.delay;
+    }
+    rows.add(copy.lane);
+    selected = tracks.push(copy) - 1;
+    activeEmpty = undefined;
+    render();
+    warning.textContent = `Bloc dupliqué · piste ${laneNumber(copy.lane)} à ${fixed(copy.delay)}.`;
+    lanes.querySelector<HTMLElement>(`[data-timeline-block="${selected}:0"]`)?.focus();
+  }, 'Copier le bloc et ses réglages');
+  duplicate.insertAdjacentHTML('afterbegin', icon('plus'));
   const add = button('Piste', addTrack);
   add.dataset.timelineAdd = '';
   add.ariaLabel = 'Ajouter une piste vide';
@@ -278,7 +339,21 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     ...groups.map(group => el('optgroup', { label: group.label }, ...group.entries.map(entry => el('option', { value: entry.ref }, entry.label)))),
     ...Object.entries(drafts).flatMap(([ref, draft]) => draft ? [el('option', { value: ref }, draft.label)] : []),
   ];
-  const { pane: catalogue, remember: rememberSound } = composerCatalogue(groups, { add: ref => { insert(ref); }, preview: ref => { void audition(ref); } });
+  const catalogueApi = composerCatalogue(groups, {
+    add: ref => { insertCatalogue(ref); },
+    preview: ref => {
+      const recipe = refs.has(ref) ? undefined : catalogueApi.makeVariant(ref);
+      if (recipe) void audition(undefined, recipe);
+      else void audition(ref);
+    },
+    dragStart: beginCatalogueDrag, dragEnd: endCatalogueDrag,
+  });
+  const { pane: catalogue, remember: rememberSound } = catalogueApi;
+  function catalogueLength(ref: Track['ref'], current: Room | undefined) {
+    return isEngineCue(ref) || current?.settings?.soundLibrary?.[ref]
+      ? soundSeconds(current, ref)
+      : catalogueApi.recipe(ref)?.seconds ?? soundSeconds(current, ref);
+  }
 
   catalogue.querySelector('h3')?.after(create);
   let zoom = 0;
@@ -428,7 +503,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
 
   function renderSelection() {
     const track = tracks[selected];
-    repeatFill.disabled = !track;
+    repeatFill.disabled = duplicate.disabled = !track;
     lanes.querySelectorAll<HTMLElement>('[data-timeline-lane]').forEach(row => row.toggleAttribute('data-selected', Number(row.dataset.timelineLane) === (track?.lane ?? activeEmpty)));
     lanes.querySelectorAll<HTMLElement>('[data-timeline-block]').forEach(block => block.toggleAttribute('data-selected', block.dataset.timelineBlock?.split(':')[0] === String(selected)));
     if (!track) { settings.replaceChildren(el('p', { className: 'hint' }, 'Choisissez un son dans le catalogue ou créez un nouveau ZzFX.')); return; }
@@ -469,7 +544,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     const apply = button('Appliquer à ce bloc', () => {
       if (!changed()) { warning.textContent = 'Aucun réglage ZzFX modifié.'; return; }
       const prior = track.ref;
-      const reuse = !isEngineCue(prior) && drafts[prior] && tracks.filter(other => other.ref === prior).length === 1;
+      const reuse = !isEngineCue(prior) && !prior.startsWith('son-ucs-') && drafts[prior] && tracks.filter(other => other.ref === prior).length === 1;
       const id: VariantId = reuse ? prior as VariantId : `son-${crypto.randomUUID()}`;
       const before = drafts[id];
       drafts[id] = { ...make(designer.params(), designer.seed()), label: reuse ? source.label : `${source.label.slice(0, 51)} · réglé` };
@@ -567,20 +642,43 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     };
     strip.title = 'Déposer un son du catalogue dans un espace libre, avant 4 s.';
     if (seconds > MAX_START) strip.style.setProperty('--compo-start-limit', `${MAX_START / seconds * 100}%`);
+    const dropTime = (event: DragEvent) => {
+      const bounds = strip.getBoundingClientRect();
+      return bounds.width ? snap((event.clientX - bounds.left) / bounds.width * seconds, event.altKey) : undefined;
+    };
     strip.ondragover = event => {
       if (!event.dataTransfer?.types.includes(COMPOSER_DRAG)) return;
       event.preventDefault();
-      event.dataTransfer.dropEffect = 'copy';
+      event.dataTransfer.dropEffect = 'copy'; // receive the drop so keyboard and pointer users get the same explanation
+      const at = dropTime(event);
+      if (at === undefined || !catalogueDrag) return;
+      const { ref, seconds: length } = catalogueDrag;
+      const issue = dropProblem(ref, id, at, length, room);
+      const left = Math.min(98, at / seconds * 100);
+      dragGhost.style.left = `${left}%`;
+      dragGhost.style.width = `${Math.max(0, Math.min(100 - left, length / seconds * 100))}%`;
+      dragGhost.classList.toggle('is-right', left > 58);
+      dragGhost.toggleAttribute('data-invalid', !!issue);
+      dragLabel.textContent = `Piste ${rowNo} · ${fixed(at)}${issue ? ` · ${issue}` : ''}`;
+      if (dragGhost.parentElement !== strip) strip.append(dragGhost);
+    };
+    strip.ondragleave = event => {
+      if (event.relatedTarget instanceof Node && strip.contains(event.relatedTarget)) return;
+      if (dragGhost.parentElement === strip) dragGhost.remove();
     };
     strip.ondrop = event => {
       const ref = event.dataTransfer?.getData(COMPOSER_DRAG) as Track['ref'] | undefined;
-      if (!ref || !refs.has(ref)) return;
+      if (!ref || (!refs.has(ref) && !catalogueApi.recipe(ref))) return;
       event.preventDefault();
-      const bounds = strip.getBoundingClientRect();
-      if (!bounds.width) return;
-      const at = snap((event.clientX - bounds.left) / bounds.width * seconds, event.altKey);
+      const current = withDrafts(host.room());
+      const length = catalogueDrag?.ref === ref ? catalogueDrag.seconds : catalogueLength(ref, current);
+      endCatalogueDrag();
+      const at = dropTime(event);
+      if (at === undefined) return;
       if (at > MAX_START) { warning.textContent = 'Le premier passage d’un bloc doit commencer dans les 4 premières secondes. Les répétitions peuvent aller au-delà.'; return; }
-      insert(ref, id, at, track?.gain ?? 1);
+      const issue = dropProblem(ref, id, at, length, current);
+      if (issue) { warning.textContent = `Dépôt impossible : ${issue.toLocaleLowerCase('fr-FR')}.`; return; }
+      insertCatalogue(ref, id, at, track?.gain ?? 1);
     };
     strip.style.setProperty('--compo-grid-step', `${100 * minorStep / seconds}%`);
     for (const clipIndex of indices) blocks(tracks[clipIndex]!, clipIndex, seconds, rowNo, room, strip);
@@ -875,7 +973,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   const timeline = el('div', { className: 'timeline' }, el('div', { className: 'timeline-top' }, el('span', {}, 'Pistes'), el('div', { className: 'timeline-timebar' }, ruler, seek)), lanes, el('div', { className: 'compo-playhead-rail', ariaHidden: 'true' }, marker, head));
   const toolbar = el('div', { className: 'timeline-actions' },
     el('div', { className: 'compo-tools', role: 'group', ariaLabel: 'Lecture de la composition' }, play, reset),
-    el('div', { className: 'compo-tools compo-edit-tools', role: 'group', ariaLabel: 'Outils de montage' }, add, repeatFill, trimButton, fadeButton),
+    el('div', { className: 'compo-tools compo-edit-tools', role: 'group', ariaLabel: 'Outils de montage' }, add, duplicate, repeatFill, trimButton, fadeButton),
     el('div', { className: 'compo-tools timeline-zoom', role: 'group', ariaLabel: 'Zoom de la timeline' }, zoomOut, extent, zoomIn));
   const center = el('div', { className: 'compo-center' },
     toolbar, el('div', { className: 'compo-scroll' }, timeline), el('footer', { className: 'compo-status' }, total, warning));
@@ -935,6 +1033,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   const previousLabelledby = dialog.getAttribute('aria-labelledby');
   dialog.setAttribute('aria-labelledby', title.id);
   dialog.onclose = () => {
+    endCatalogueDrag();
     stop();
     if (previousLabelledby !== null) dialog.setAttribute('aria-labelledby', previousLabelledby);
     else dialog.removeAttribute('aria-labelledby');

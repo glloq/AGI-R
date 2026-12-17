@@ -645,3 +645,18 @@
 }
 .zzfx-envelope-point-value.is-below { transform: translate(-50%, 13px); }
 .zzfx-compare button { flex: 1; }
+
+.compo-bank-entry button { width: 100%; }
+.compo-bank { margin-top: 8px; padding-top: 7px; border-top: 1px solid #405662; }
+.compo-bank h4 { margin: 0 0 4px; color: #efc384; font-size: .79rem; }
+.compo-bank-pages { display: flex; justify-content: space-between; align-items: center; gap: 5px; margin-top: 6px; font-size: .73rem; }
+.timeline-drop-ghost {
+  position: absolute; z-index: 12; top: 3px; bottom: 3px; min-width: 2px; pointer-events: none;
+  border: 1px dashed #7ce4bc; border-radius: 4px; background: #55d5a333; color: #b3ffe2;
+}
+.timeline-drop-ghost[data-invalid] { color: #ffd2cc; border-color: #ff8c83; background: #e55d5133; }
+.timeline-drop-ghost > span {
+  position: absolute; top: 2px; left: 2px; padding: 2px 4px; border-radius: 3px;
+  white-space: nowrap; font-size: .72rem; background: #101e28;
+}
+.timeline-drop-ghost.is-right > span { left: auto; right: 2px; }
