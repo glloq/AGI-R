@@ -1685,7 +1685,9 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       event.stopPropagation();
     }, { signal });
   }
-  root.addEventListener('keydown', event => {
+  // The card can be docked outside `root` (AUTO-4b): its keys are heard on the card itself.
+  const work = q('.rx-work');
+  const keys = (event: KeyboardEvent) => {
     const target = event.target as HTMLElement;
     const ctrl = event.ctrlKey || event.metaKey;
     const key = event.key.toLowerCase();
@@ -1706,7 +1708,9 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       picker = undefined;
       renderCard();
     }
-  }, { signal });
+  };
+  work.addEventListener('keydown', keys, { signal });
+  root.addEventListener('keydown', event => { if (!work.contains(event.target as Node)) keys(event); }, { signal });
 
   return {
     /** The room changed (or the mode): the list again, and the card when what it shows changed elsewhere. */
@@ -1775,6 +1779,15 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     /** Leaving the view or the atelier: no more keys posed, the view shows the room again. */
     showList,
     release() { showList(); posing.stop(true); posing.show(false); },
+    /**
+     * AUTO-4b (docs/97): the card shown in another place (the right panel, next to the graph),
+     * or back in its own view (`undefined`). The same element: its listeners stay.
+     */
+    dock(target: HTMLElement | undefined) {
+      if (target) { if (work.parentElement !== target) target.append(work); }
+      else if (work.parentElement !== root) root.insertBefore(work, journal);
+      work.toggleAttribute('data-docked', !!target);
+    },
     /** Opens the card of a reaction (from elsewhere: an inspector, a sentence). */
     open(id: string) { if (reactions().some(item => item.id === id)) choose({ kind: 'reaction', id }); },
     /** Opens the card of a memory (from « Logique du niveau »). */

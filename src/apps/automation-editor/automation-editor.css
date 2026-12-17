@@ -779,3 +779,13 @@
 .auto-abilities [data-ability-group="do"] button { border-color: #e0a35c; }
 .auto-abilities .ability-builtin { margin: 2px 0; padding: 4px 8px; border-left: 3px dashed #8894a0; font-style: italic; font-size: .84rem; }
 .auto-abilities :is(button):focus-visible { outline: 2px solid #9de8db; outline-offset: -2px; }
+
+/* AUTO-4b (docs/97): a reaction of the graph edited in the right panel, under the 3D view. */
+.auto-reaction-slot { border: 1px solid var(--line, #2c3a44); border-radius: 8px; margin: 8px 0; background: var(--panel-2, #16222b); }
+.auto-reaction-slot[hidden], .auto-below[data-reaction] > .auto-object { display: none; }
+.auto-reaction-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 6px 8px; border-bottom: 1px solid var(--line, #2c3a44); }
+.auto-reaction-head strong { flex: 1 1 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #f0b45a; }
+.auto-reaction-head button { padding: 2px 8px; font-size: 0.85em; }
+.rx-work[data-docked] { display: block; flex: none; min-height: auto; }
+.rx-work[data-docked] .rx-card { padding-inline: 6px; overflow: visible; flex: none; }
+.rx-work[data-docked] [data-rx-list-toggle] { display: none; }

@@ -884,6 +884,60 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   const objectSheet = document.createElement('section');
   objectSheet.className = 'auto-object';
   objectSheet.setAttribute('aria-label', 'Logique de l’objet choisi');
+  // AUTO-4b (docs/97): a reaction chosen in the graph is edited here, under the 3D view, the graph kept in the centre.
+  const reactionSlot = document.createElement('section');
+  reactionSlot.className = 'auto-reaction-slot';
+  reactionSlot.setAttribute('aria-label', 'Fiche de la réaction choisie');
+  reactionSlot.hidden = true;
+  const slotHead = document.createElement('div');
+  slotHead.className = 'auto-reaction-head';
+  const slotTitle = document.createElement('strong');
+  slotTitle.textContent = 'Réaction';
+  const slotWide = document.createElement('button');
+  slotWide.type = 'button';
+  slotWide.dataset.autoReactionWide = '';
+  slotWide.textContent = 'En grand';
+  slotWide.title = 'La même fiche en grand, avec la liste des réactions';
+  const slotClose = document.createElement('button');
+  slotClose.type = 'button';
+  slotClose.dataset.autoReactionClose = '';
+  slotClose.textContent = 'Fermer';
+  slotClose.title = 'Revenir à l’objet choisi';
+  slotHead.append(slotTitle, slotWide, slotClose);
+  const slotBody = document.createElement('div');
+  slotBody.className = 'auto-reaction-body';
+  reactionSlot.append(slotHead, slotBody);
+  const rightBelow = document.createElement('div');
+  rightBelow.className = 'auto-below';
+  rightBelow.append(reactionSlot, objectSheet);
+  function undockReaction() {
+    if (reactionSlot.hidden) return;
+    reactionsPanel.dock(undefined);
+    reactionSlot.hidden = true;
+    rightBelow.removeAttribute('data-reaction');
+    docked = undefined;
+  }
+  /** In the graph: the card at the right, under the 3D view (false: the right panel is not shown). */
+  let docked: { kind: 'reaction' | 'memory'; id: string } | undefined;
+  function dockReaction(id: string, kind: 'reaction' | 'memory' = 'reaction') {
+    if (!rightBelow.isConnected) return false;
+    if (kind === 'memory') reactionsPanel.openMemory(id); else reactionsPanel.open(id);
+    reactionsPanel.dock(slotBody);
+    docked = { kind, id };
+    slotTitle.textContent = kind === 'memory' ? `Mémoire · ${editor.document?.memories?.find(item => item.id === id)?.label ?? id}`
+      : shownReaction?.id === id ? shownReaction.label : 'Réaction';
+    reactionSlot.hidden = false;
+    rightBelow.setAttribute('data-reaction', '');
+    return true;
+  }
+  slotClose.onclick = undockReaction;
+  slotWide.onclick = () => {
+    const was = docked;
+    undockReaction();
+    showView('reactions');
+    if (was?.kind === 'memory') reactionsPanel.openMemory(was.id);
+    else if (was) { reactionsPanel.open(shownReaction?.id ?? was.id); reactionsPanel.showList(false); }
+  };
   const logicIndex = mountLogicIndex(host.querySelector<HTMLElement>('[data-logic-index]')!, {
     index, room, wire,
     selected: () => editor.selection?.id,
@@ -902,12 +956,16 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     },
     open(target: LogicOpen, keyboard) {
       if (target.at === 'reaction') {
+        if (currentView() === 'mixed' && dockReaction(target.id)) {
+          if (keyboard) reactionSlot.querySelector<HTMLElement>('[data-rx-jump="label"]')?.focus();
+          return;
+        }
         showView('reactions');
         reactionsPanel.open(target.id);
         if (shell.hasAttribute('data-auto-central')) reactionsPanel.showList(false);
         if (keyboard && shownReaction?.id === target.id) q('[data-rx-jump="label"]').focus();
       }
-      else if (target.at === 'memory') { showView('reactions'); reactionsPanel.openMemory(target.id); }
+      else if (target.at === 'memory') { if (!(currentView() === 'mixed' && dockReaction(target.id, 'memory'))) { showView('reactions'); reactionsPanel.openMemory(target.id); } }
       else if (target.at === 'rule') { showView('wiring'); openRule(target); }
       else if (target.at === 'animation') lab.animate(target.clip);
       else if (target.at === 'terminal') lab.terminal?.(target.entity);
@@ -1008,6 +1066,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       overview = next === 'mixed';
       if (next !== 'mixed') { prefs.view = next; savePrefs(); }
       if (next !== 'wiring') { setRead(false); stackPanel.close(); closeWhy(); closeMenu(); }
+      undockReaction();
       if (next !== 'reactions') reactionsPanel.release();
       applyView();
       applyLayout();
@@ -1149,7 +1208,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   }, { signal });
 
   const camera = q<HTMLButtonElement>('[data-auto-camera]');
-  const preview = roomPreview(shell, camera, lab, signal, objectSheet);
+  const preview = roomPreview(shell, camera, lab, signal, rightBelow);
   const grip = q('[data-auto-resize]');
   let visibleShare = 0;
   const maxShare = () => editor.editing ? SHARE.max : 0.38;
@@ -1162,6 +1221,8 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     const focused = editor.editing && shell.hasAttribute('data-auto-focus');
     const central = editor.editing && !planOn && !dockFolded();
     shell.toggleAttribute('data-auto-central', central);
+    // The right panel goes away (plan, dock folded, test): the card goes back to its view.
+    if (!central) undockReaction();
     preview(central);
     camera.hidden = !central;
     const large = !central && prefs.big;
@@ -1588,6 +1649,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     syncPlan();
     clearInterval(poll);
     poll = 0;
+    undockReaction();
     reactionsPanel.release();
     const session = lab.session();
     if (editor.editing) editor.setPose(undefined);
