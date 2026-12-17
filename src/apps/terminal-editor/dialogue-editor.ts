@@ -382,6 +382,7 @@ function renderNode(dialogue: Dialogue, node: DialogueNode, state: DialogueEdito
       box.append(
         field('Canal', choice(Object.entries(DIALOGUE_CHANNELS), node.channel, value => patch('channel', value), 'Canal', 'dlg-channel')),
         field('Texte', area(node.text ?? '', value => patch('text', value.trim().slice(0, 200) || undefined), 3, 'Texte', 'dlg-text')),
+        field('Humeur', choice([['', 'inchangée'], ...ziaMoods.map(id => [id, ZIA_MOODS[id].label] as const)], node.mood ?? '', value => patch('mood', value || undefined), 'Humeur du message', 'dlg-say-mood')),
         field('Image', choice([['', 'aucune'], ...artworkIds.map(id => [id, artworkNames[id]] as const)], node.image ?? '', value => patch('image', value || undefined), 'Image', 'dlg-image')),
         field('Direction', choice([['', 'aucune'], ...ziaDirections.map(id => [id, `${ZIA_DIRECTIONS[id].symbol} ${ZIA_DIRECTIONS[id].words}`] as const)], node.direction ?? '', value => patch('direction', value || undefined), 'Direction', 'dlg-direction')),
         h('p', { className: 'term-hint', textContent: node.channel === 'speaker' ? 'Une bulle près du haut-parleur de la pièce de R-01, sans réponse.' : node.channel === 'phone' ? 'Sur le téléphone ; sans réseau, il attend.' : 'En notification ; sans réseau, près d’un haut-parleur proche, sinon elle attend.' }));

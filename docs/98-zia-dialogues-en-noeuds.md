@@ -19,7 +19,7 @@ Un dialogue : `{ id, label, who?, nodes }` ; `who` = l'IA qui parle par défaut 
 | Nœud | Réglages | Sorties |
 |------|----------|---------|
 | Départ | nom | 1 |
-| Message | canal, qui, texte ou réplique type, image, symbole de direction | 1 |
+| Message | canal, qui, texte ou réplique type, humeur, image, symbole de direction | 1 |
 | Question à choix | canal téléphone, texte, 2 à 4 réponses | une par réponse |
 | Question texte | texte, mots ou familles par sortie (ceux de « Mots-clés ») | une par groupe de mots + « autre chose » |
 | Attente | secondes, ce que fait l'IA pendant (réfléchit, cherche, rien) | 1 |

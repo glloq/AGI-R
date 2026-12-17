@@ -712,7 +712,8 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     panel.dataset.termView = tab;
     const target = program();
     library.replaceChildren();
-    const exchanges = { room: () => room(), commit: (candidate: Room) => commitRoom(candidate), report: (text: string) => report(text), chosen: () => exchange, choose: (id: string | undefined) => { exchange = id; render(); } };
+    const exchanges = { room: () => room(), commit: (candidate: Room) => commitRoom(candidate), report: (text: string) => report(text), chosen: () => exchange, choose: (id: string | undefined) => { exchange = id; render(); },
+      openDialogue: (id: string) => { if (!dialogueState.open.includes(id)) dialogueState.open = [...dialogueState.open, id]; dialogueState.current = id; dialogueState.node = undefined; tab = 'ia-dialogues'; render(); } };
     if (tab === 'ia-dialogues') { test.hide(); renderDialogueEditor({ room: () => room(), commit: candidate => commitRoom(candidate), report: text => report(text), refresh: () => render() }, dialogueState, library, panel, settings); return; }
     if (tab === 'exchanges') { test.hide(); renderExchangeList(exchanges, library); renderExchange(exchanges, panel, settings); return; }
     if (tab === 'moods') { test.hide(); renderMoods({ ...exchanges, open: id => { exchange = id; tab = 'exchanges'; render(); } }, panel, settings); return; }

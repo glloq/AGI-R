@@ -9,6 +9,7 @@ import {
   type SimpleTrigger, type StepPath,
 } from '../../content/zia-exchanges';
 import { button, check, choice, field, h, input } from './dom';
+import { convertible, exchangeToDialogue } from '../../content/dialogue-convert';
 import { ZIA_TEMPLATES } from '../../content/zia-templates';
 import { PLAY_STATS, statIds, type StatId } from '../../content/play-stats';
 
@@ -26,6 +27,8 @@ export interface ExchangesHost {
   report(text: string): void;
   chosen(): string | undefined;
   choose(id: string | undefined): void;
+  /** Lot DG-4: shows a dialogue in « Dialogues » (after a conversion). */
+  openDialogue?(id: string): void;
 }
 
 type ZiaStep = Extract<Step, { do: 'zia' }>;
@@ -46,16 +49,13 @@ export function renderExchangeList(host: ExchangesHost, list: HTMLElement) {
   if (!room) return;
   const all = ziaExchanges(room);
   const chosen = host.chosen() ?? all[0]?.reaction.id;
-  const kind = h('select');
-  kind.setAttribute('aria-label', 'Quand commence le nouvel échange');
-  kind.dataset.ziaNewWhen = '';
-  for (const [value, words] of Object.entries(SIMPLE_TRIGGER_WORDS)) kind.append(new Option(`Quand ${words}`, value));
+  // Lot DG-4 (greg 2026-12-17): when ZIA speaks is Automatiser's; a new exchange starts with the level.
   const add = button('+ Échange', () => {
     const current = host.room();
     if (!current) return;
-    const made = newExchange(current, `Échange ${all.length + 1}`, defaultTrigger(current, kind.value as SimpleTrigger));
-    if (host.commit(made.room)) { host.choose(made.id); host.report('Nouvel échange : ZIA dit une phrase. Changez-la au centre, le moment à droite.'); }
-  }, 'Un nouvel échange de ZIA, qui commence au moment choisi', { ziaAddExchange: '' });
+    const made = newExchange(current, `Échange ${all.length + 1}`, defaultTrigger(current, 'level-starts'));
+    if (host.commit(made.room)) { host.choose(made.id); host.report('Nouvel échange : ZIA dit une phrase au début du niveau. Le moment se change dans Automatiser.'); }
+  }, 'Un nouvel échange de ZIA (au début du niveau ; le moment se règle dans Automatiser)', { ziaAddExchange: '' });
   const items = h('ul', { className: 'zia-exchange-list' });
   items.dataset.ziaExchanges = '';
   items.setAttribute('aria-label', 'Échanges de ZIA (flèches haut et bas pour passer de l’un à l’autre)');
@@ -90,8 +90,8 @@ export function renderExchangeList(host: ExchangesHost, list: HTMLElement) {
   };
   for (const item of all) if (!item.answerOf) entry(item.reaction, 0);
   for (const item of all) entry(item.reaction, 0);
-  list.append(h('div', { className: 'zia-exchange-add' }, kind, add), items);
-  if (!all.length) list.append(h('p', { className: 'term-hint', textContent: 'ZIA ne dit encore rien dans ce niveau. « + Échange » : elle parle au moment choisi.' }));
+  list.append(h('div', { className: 'zia-exchange-add' }, add), items);
+  if (!all.length) list.append(h('p', { className: 'term-hint', textContent: 'ZIA ne dit encore rien dans ce niveau. « + Échange » : elle parle au début du niveau (Automatiser règle le moment), ou créez un dialogue dans « Dialogues ».' }));
 }
 
 /** The chosen exchange as a conversation (centre) and its settings with the phone (right). */
@@ -256,7 +256,21 @@ export function renderExchange(host: ExchangesHost, panel: HTMLElement, settings
   panel.append(h('div', { className: 'zia-thread-head' }, title, h('p', { className: 'term-hint', textContent: `Quand ${whenWords(room, reaction)}${reaction.if ? `, si ${conditionText(room, reaction.if)}` : ''}.` })), thread, addBar);
 
   // ---- Right: when, how often, then the phone ----------------------------------------------------
-  settings.append(h('h3', { textContent: 'Réglages de l’échange' }), ...whenFields(room, reaction, put),
+  // Lot DG-4: an exchange that only speaks becomes a dialogue (nodes in « Dialogues »).
+  if (convertible(reaction)) {
+    settings.append(h('section', { className: 'zia-convert' },
+      h('p', { className: 'term-hint', textContent: 'Cet échange ne fait que parler : il peut devenir un dialogue en nœuds. Automatiser garde son moment et le lance.' }),
+      button('Convertir en dialogue', () => {
+        const current = host.room();
+        const made = current ? exchangeToDialogue(current, reaction.id) : undefined;
+        if (!made) { host.report('Cet échange ne peut pas devenir un dialogue.'); return; }
+        if (host.commit(made.room)) {
+          host.report(`Dialogue « ${made.dialogue.label} » créé${made.absorbed.length ? ` (avec ${made.absorbed.length} suite${made.absorbed.length > 1 ? 's' : ''})` : ''} ; Ctrl+Z pour revenir.`);
+          host.openDialogue?.(made.dialogue.id);
+        }
+      }, 'Transformer cet échange (et les suites de ses réponses qui ne font que parler) en dialogue', { ziaConvert: '' })));
+  }
+  settings.append(h('h3', { textContent: 'Réglages de l’échange' }), ...whenFields(room, reaction),
     field('Une seule fois par partie', check(reaction.once === true, value => { const rest = omit(reaction, 'once'); put(value ? { ...rest, once: true } : rest); }, 'Une seule fois par partie', `once.${reaction.id}`)),
     field('Activé', check(reaction.enabled !== false, value => { const rest = omit(reaction, 'enabled'); put(value ? rest : { ...rest, enabled: false }); }, 'Activé', `on.${reaction.id}`)),
     button('Supprimer l’échange', () => { putRoom(current => removeExchange(current, reaction.id), 'Échange supprimé (avec les suites de ses réponses) ; Ctrl+Z pour revenir.'); host.choose(undefined); }, 'Retire l’échange et les suites de ses réponses', { ziaRemoveExchange: '' }),
@@ -278,7 +292,15 @@ function defaultTrigger(room: Room, kind: SimpleTrigger): Trigger {
 }
 
 /** The first trigger edited simply; a trigger of another kind is read here and set in « Automatiser ». */
-function whenFields(room: Room, reaction: Reaction, put: (next: Reaction, done?: string) => boolean): Node[] {
+function whenFields(room: Room, reaction: Reaction): Node[] {
+  // Lot DG-4 (greg 2026-12-17, docs/98): the ZIA tab no longer sets when she speaks.
+  const line = h('p', { className: 'term-hint', textContent: `Quand ${whenWords(room, reaction)}. Ce moment se règle dans « Automatiser » (même réaction).` });
+  line.dataset.ziaWhenRead = '';
+  return [line];
+}
+
+/** Lot ZA-1, kept for the record: the trigger edited from the ZIA tab, before DG-4. */
+export function whenEditor(room: Room, reaction: Reaction, put: (next: Reaction, done?: string) => boolean): Node[] {
   const trigger = reaction.when[0]!;
   const simple = (trigger.on in SIMPLE_TRIGGER_WORDS) && reaction.when.length === 1;
   if (!simple) return [h('p', { className: 'term-hint', textContent: `Quand ${whenWords(room, reaction)}. Ce moment se règle dans « Automatiser » (même réaction).` })];

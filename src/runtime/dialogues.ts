@@ -130,7 +130,7 @@ export class Dialogues {
         case 'start': this.follow(run, node, host); break;
         case 'say': {
           const words = node.text !== undefined ? { text: node.text } : node.say ? { say: node.say } : {};
-          host.post({ do: 'zia', ...words, ...as, ...(node.image ? { image: node.image } : {}), ...(node.direction ? { direction: node.direction } : {}) }, node.channel);
+          host.post({ do: 'zia', ...words, ...as, ...(node.mood ? { mood: node.mood } : {}), ...(node.image ? { image: node.image } : {}), ...(node.direction ? { direction: node.direction } : {}) }, node.channel);
           this.follow(run, node, host);
           break;
         }

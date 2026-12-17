@@ -1,6 +1,10 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadStudioDecor } from '../src/apps/studio-decor';
 import { complexeRoom } from '../src/content/maps/complexe';
+// The exchanges written as reactions: Complexe's welcome became a dialogue (lot DG-4); its ZIA part still writes them so.
+import ziaPart from '../src/content/maps/complexe/parties/50-zia';
+import { reactionsSchema } from '../src/content/reactions';
+const complexeV1 = () => ({ reactions: reactionsSchema.parse(ziaPart.reactions) });
 import { roomDocumentSchema } from '../src/content/room';
 import { addAnswer, addQuestion, insertStep, moveStep, newExchange, removeExchange, removeStep, replaceStep, stepAt, ziaExchanges } from '../src/content/zia-exchanges';
 
@@ -8,7 +12,7 @@ beforeAll(loadStudioDecor);
 
 describe('échanges de ZIA (lot ZA-1)', () => {
   it('lit les réactions où ZIA parle, les suites des réponses sous leur question', () => {
-    const room = complexeRoom();
+    const room = complexeV1();
     const all = ziaExchanges(room);
     const ids = all.map(item => item.reaction.id);
     expect(ids).toContain('zia-bonjour');
@@ -34,7 +38,7 @@ describe('échanges de ZIA (lot ZA-1)', () => {
   });
 
   it('modifie les étapes par chemin, même imbriquées', () => {
-    const steps = complexeRoom().reactions!.find(item => item.id === 'zia-bonjour')!.do;
+    const steps = complexeV1().reactions!.find(item => item.id === 'zia-bonjour')!.do;
     expect(stepAt(steps, [1, 'then', 0])).toMatchObject({ do: 'zia', mood: 'concerned' });
     const changed = replaceStep(steps, [1, 'then', 0], { do: 'zia', text: 'Autre.' });
     expect(stepAt(changed, [1, 'then', 0])).toEqual({ do: 'zia', text: 'Autre.' });

@@ -161,7 +161,13 @@ describe('ZIA dans le jeu (lots Z-3 à Z-7, docs/72 § 7)', () => {
     const world = new World(complexeRoom());
     settle(world, 10);
     const post = (message: string) => (world as unknown as { reactions: { post(message: string): void } }).reactions.post(message);
-    post('zia-pas-de-photo');
+    // Lot DG-4: her photo of the red room is a dialogue; « Non merci » is answered in it.
+    at(world, 4, 3);
+    expect(world.dialogues.start('zia-rouge')).toBe(true);
+    settle(world, 3.5);
+    const asked = world.zia.state.posts.at(-1)!;
+    expect(asked.text).toContain('Tu veux une photo ?');
+    expect(world.apply({ type: 'zia-answer', seq: asked.seq, choice: 1 })).toBe(true);
     settle(world, 3);
     expect(world.zia.state.mood).toBe('sulky');
     post('zia-photo');

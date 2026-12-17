@@ -101,3 +101,34 @@ test('DG-4a : un nœud Condition se règle dans l’inspecteur et l’essai suit
   await expect(page.locator('[data-dlg-inspector="test"] [data-dlg-condition]')).toContainText('Si');
   await expect(page.locator('[data-dlg-inspector="test"] [data-term-key="dlg-if-0-mood"]')).toBeVisible();
 });
+
+test('DG-4 : un échange devient un dialogue en un clic ; l’onglet ZIA ne règle plus le « Quand »', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const { readFileSync } = await import('node:fs');
+  const fixture = JSON.parse(readFileSync('tests/e2e/fixtures/veilleuse.json', 'utf8'));
+  const reactions = [
+    { id: 'salut', label: 'Salut', group: 'ZIA', when: [{ on: 'level-starts' }], do: [
+      { do: 'zia', text: 'Salut !', mood: 'happy' }, { do: 'wait', seconds: 2 },
+      { do: 'zia', text: 'Ça va ?', choices: [{ label: 'Oui', send: 'salut-oui' }, { label: 'Non', send: 'salut-non' }] }] },
+    { id: 'salut-oui', label: 'Salut : oui', group: 'ZIA', when: [{ on: 'message', message: 'salut-oui' }], do: [{ do: 'zia', text: 'Tant mieux.' }] },
+  ];
+  await openTestRoom(page, { ...fixture, title: 'Conversion', reactions }, { atelier: 'terminaux' });
+  const dock = page.locator('[data-term-dock]');
+  await dock.locator('[data-term-tab="exchanges"]').click();
+  await dock.locator('[data-zia-exchange="salut"]').click();
+  await expect(dock.locator('[data-zia-when-read]')).toContainText('Automatiser');
+  await dock.locator('[data-zia-convert]').click();
+  // The dialogue opens in « Dialogues »; « oui » and its follow-up are inside it.
+  await expect(dock.locator('[data-term-tab="ia-dialogues"]')).toHaveAttribute('aria-current', 'true');
+  await expect(dock.locator('[data-dlg-graph="salut"] [data-dlg-node]')).not.toHaveCount(0);
+  const essai = dock.locator('[data-dlg-test="salut"]');
+  await expect(essai.locator('[data-dlg-test-log]')).toContainText('Salut !', { timeout: 10_000 });
+  await essai.locator('[data-dlg-test-skip]').click();
+  await essai.locator('[data-dlg-test-choice="0"]').click();
+  await expect(essai.locator('[data-dlg-test-log]')).toContainText('Tant mieux.');
+  // « Non » still sends its message to the logic (nothing spoke after it).
+  await essai.locator('[data-dlg-test-restart]').click();
+  await essai.locator('[data-dlg-test-skip]').click();
+  await essai.locator('[data-dlg-test-choice="1"]').click();
+  await expect(essai.locator('[data-dlg-test-log]')).toContainText('salut-non');
+});
