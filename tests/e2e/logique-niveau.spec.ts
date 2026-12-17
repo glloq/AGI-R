@@ -40,13 +40,13 @@ test('logique du niveau : liste de tout ce qui programme le niveau, filtre par o
 
   // Un objet choisi : « Le commandent », « Il déclenche », et la liste filtrée sur lui.
   await selectEntity(page, 'hall-switch');
-  const summary = index.locator('[data-logic-summary]');
+  const summary = page.locator('[data-logic-summary]');
   await expect(summary).toBeVisible();
   await expect(summary.locator('[data-logic-role="listens"] [data-logic-line]')).toHaveText([/Ouvrir le sas/]);
   await expect(index.locator('[data-logic-sections] [data-logic-line]')).toHaveCount(1);
-  // Décocher « Seulement… » rend la vue d'ensemble.
+  // Décocher « Seulement… » rend la vue d'ensemble ; la fiche de l'objet reste à droite (AUTO-2).
   await index.locator('[data-logic-only]').uncheck();
-  await expect(summary).toBeHidden();
+  await expect(summary).toBeVisible();
   await expect(index.locator('[data-logic-sections] [data-logic-line]')).toHaveCount(13);
   await index.locator('[data-logic-only]').check();
 
@@ -264,12 +264,13 @@ test('recherche au clavier, sections repliées et extension au niveau sans perdr
   await search.press('Escape');
   await expect(section).not.toHaveAttribute('open', '');
   await selectEntity(page, 'hall-switch');
-  const shortcut = index.locator('[data-logic-summary] [data-logic-new]').first();
+  const shortcut = page.locator('[data-logic-summary] [data-logic-new]').first();
   const original = await shortcut.elementHandle();
   await expect(index.locator('[data-logic-only-label]')).toHaveCSS('display', 'flex');
   await search.fill('introuvable');
   await expect(index.locator('[data-logic-total]')).toHaveText('0 / 13');
-  await expect(shortcut).toBeHidden();
+  // La fiche de l'objet est dans le volet droit (AUTO-2) : la recherche de gauche ne la cache plus.
+  await expect(shortcut).toBeVisible();
   await search.press('Escape');
   expect(await shortcut.evaluate((node, before) => node === before, original)).toBe(true);
   await search.fill('alarme');

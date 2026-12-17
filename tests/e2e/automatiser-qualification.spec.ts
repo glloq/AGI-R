@@ -248,7 +248,7 @@ test('hauteur du panneau, annulation du glisser et retour par les onglets', asyn
   await expect(dock.locator('[data-auto-graph]')).toBeVisible();
 });
 
-test('centre entier, inspecteur et fenêtre 3D mobile partagent une seule scène', async ({ page }, info) => {
+test('centre entier, inspecteur et vue 3D agrandie dans le volet partagent une seule scène', async ({ page }, info) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await openTestRoom(page, fixtureRoom('salles/reactions'), { atelier: 'automatiser', start: 'sandbox' });
   const dock = page.locator('[data-auto-dock]');
@@ -263,39 +263,29 @@ test('centre entier, inspecteur et fenêtre 3D mobile partagent une seule scène
   expect(box.height).toBeGreaterThan(640);
   expect(box.x + box.width).toBeLessThanOrEqual((await right.boundingBox())!.x);
   await page.screenshot({ path: info.outputPath('centre.jpg') });
+  // AUTO-2 (greg, 2026-12-17): no floating window, the view grows in the right panel.
+  const small = (await right.locator('.stage').boundingBox())!.height;
   const open = dock.locator('[data-auto-camera]');
   await open.click();
-  const dialog = page.getByRole('dialog', { name: 'Vue 3D de la salle' });
-  await expect(dialog.locator('.stage')).toBeVisible();
-  await expect(dialog.locator('.editor-topbar')).toBeHidden();
-  await expect(dialog.locator('.editor-camera')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Cadrer' }).click();
-  const handle = dialog.getByRole('button', { name: 'Déplacer la fenêtre' });
-  const position = async () => (await dialog.boundingBox())!.x;
-  const x = await position();
-  await handle.press('ArrowRight');
-  expect(await position()).toBe(x + 24);
-  const bar = (await handle.boundingBox())!;
-  await page.mouse.move(bar.x + 10, bar.y + 10);
-  await page.mouse.down();
-  await page.mouse.move(bar.x - 70, bar.y + 30);
-  await page.mouse.up();
-  expect(await position()).toBe(x - 56);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  const enlarge = right.getByRole('button', { name: 'Réduire la vue 3D' });
+  await expect(enlarge).toBeFocused();
+  await expect(enlarge).toHaveAttribute('aria-pressed', 'true');
+  expect((await right.locator('.stage').boundingBox())!.height).toBeGreaterThan(small + 60);
+  await expect(right.locator('.editor-topbar')).toBeHidden();
+  await right.getByRole('button', { name: 'Cadrer' }).click();
   await page.screenshot({ path: info.outputPath('camera.jpg') });
-  await page.keyboard.press('Escape');
-  await expect(open).toBeFocused();
-  await expect(right.locator('.stage')).toBeVisible();
   expect(await canvas.evaluate((el, before) => el === before, original)).toBe(true);
   await expect(dock.locator('.rx-title')).toHaveValue('Ouvrir le sas');
-  await right.getByRole('button', { name: 'Agrandir la vue 3D' }).click();
-  await dialog.getByRole('button', { name: 'Fermer' }).click();
-  await expect(right.locator('.stage')).toBeVisible();
+  await enlarge.click();
+  await expect(right.getByRole('button', { name: 'Agrandir la vue 3D' })).toHaveAttribute('aria-pressed', 'false');
+  expect((await right.locator('.stage').boundingBox())!.height).toBeLessThan(small + 2);
   await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Construire' }).click();
   await expect(page.locator('.studio-center .stage')).toBeVisible();
   await expect(page.locator('.editor-topbar')).toBeVisible();
 });
 
-test('la fenêtre 3D sélectionne une porte sans la modifier et restaure les outils', async ({ page }) => {
+test('la vue 3D agrandie sélectionne une porte sans la modifier et restaure les outils', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await openTestRoom(page, fixtureRoom('salles/reactions'), { edit: true, start: 'sandbox' });
   const canvas = page.locator('canvas[data-robot-model]');
@@ -304,10 +294,12 @@ test('la fenêtre 3D sélectionne une porte sans la modifier et restaure les out
   await expect(canvas).toHaveAttribute('data-edit-tool', 'select');
   await page.locator('[data-left-tab="tree"]').click();
   await selectEntity(page, 'free-door');
+  // The object's sheet sits under the view, in the right panel, even behind « Arborescence ».
+  await expect(page.locator('.studio-right [data-logic-summary]')).toContainText('Porte libre');
   const open = page.locator('[data-auto-camera]');
   await open.click();
-  const dialog = page.locator('.auto-camera');
-  await dialog.getByRole('button', { name: 'Cadrer' }).click();
+  const preview = page.locator('.auto-preview');
+  await preview.getByRole('button', { name: 'Cadrer' }).click();
   let anchor = '';
   await expect.poll(async () => {
     const next = await canvas.getAttribute('data-edit-anchor') ?? '';
@@ -315,17 +307,13 @@ test('la fenêtre 3D sélectionne une porte sans la modifier et restaure les out
     anchor = next;
     return stable;
   }, { intervals: [700], timeout: 15000 }).toBe(true);
-  await dialog.getByRole('button', { name: 'Fermer' }).click();
-  await expect(page.locator('.auto-preview .stage')).toBeVisible();
   await selectEntity(page, '');
-  await open.click();
+  await expect(page.locator('.studio-right [data-logic-summary]')).toBeHidden();
   const [x, y] = anchor.split(',').map(Number) as [number, number];
   await page.mouse.click(x, y);
   await expect(canvas).toHaveAttribute('data-edit-selection', 'free-door');
   await canvas.press('Delete');
   await expect(canvas).toHaveAttribute('data-edit-selection', 'free-door');
-  await page.keyboard.press('Escape');
-  await expect(dialog).toBeHidden();
   await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Construire' }).click();
   await expect(canvas).toHaveAttribute('data-edit-tool', 'move');
 });
@@ -362,9 +350,8 @@ test('Complexe · seule la vue 3D suit la pièce, toutes les règles restent acc
   expect(await targets()).toEqual(allTargets);
   await page.locator('[data-auto-view="mixed"]').click();
   await page.locator('[data-auto-camera]').click();
-  await page.locator('.auto-camera .auto-scope').click();
+  await scope.click();
   await expect.poll(hidden).toBe(before);
-  await page.keyboard.press('Escape');
   await scope.click();
   await expect.poll(hidden).toBeGreaterThan(before);
   await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Construire' }).click();
@@ -399,14 +386,16 @@ test('inspecteur compact · replier sans perdre la sélection ni la fenêtre 3D'
     info.annotations.push({ type: 'gain', description: height + ' px de haut, gain de ' + gain + ' px' });
     expect(gain).toBeGreaterThan(120);
     await page.screenshot({ path: info.outputPath('replie-' + height + '.jpg') });
+    // « Agrandir » unfolds the view in the panel itself (AUTO-2): no window, the same canvas.
     await open.click();
-    const dialog = page.getByRole('dialog', { name: 'Vue 3D de la salle' });
-    await expect(dialog.locator('.stage')).toBeVisible();
-    await expect(dialog.locator('.auto-scope')).toContainText('Accueil');
-    await expect(dialog.getByRole('button', { name: 'Fermer' })).toBeInViewport({ ratio: 1 });
-    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(canvas).toBeVisible();
+    await expect(preview.locator('.auto-scope')).toContainText('Accueil');
+    const shrink = preview.getByRole('button', { name: 'Réduire la vue 3D' });
+    await shrink.click();
     await expect(open).toBeFocused();
     await expect(preview.locator('.stage')).toHaveCount(1);
+    await collapse.click();
     await expect(canvas).toBeHidden();
     await expand.click();
     await expect(canvas).toBeVisible();
@@ -418,12 +407,8 @@ test('inspecteur compact · replier sans perdre la sélection ni la fenêtre 3D'
   await selectEntity(page, 'zia-interrupteur-piege');
   await expect(canvas).toBeHidden();
   await open.click();
-  const dialog = page.getByRole('dialog', { name: 'Vue 3D de la salle' });
-  await expect(dialog.locator('.auto-scope')).toContainText('Étage de ZIA');
-  await dialog.getByRole('button', { name: 'Fermer' }).click();
-  await expect(preview.locator('.stage')).toHaveCount(1);
-  await expect(canvas).toBeHidden();
-  await expand.press('Enter');
   await expect(preview.locator('.auto-scope')).toContainText('Étage de ZIA');
+  await expect(preview.locator('.stage')).toHaveCount(1);
+  await expect(canvas).toBeVisible();
   await expect(canvas).toHaveAttribute('data-edit-selection', 'zia-interrupteur-piege');
 });

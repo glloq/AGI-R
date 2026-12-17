@@ -150,6 +150,7 @@ ${floorPlanMarkup}
             <button type="button" role="tab" data-left-tab="catalog" aria-selected="true" data-animate-hide>Catalogue</button>
             <button type="button" role="tab" data-left-tab="tree" aria-selected="false">Arborescence</button>
             <button type="button" role="tab" data-left-tab="animations" aria-selected="false" data-animate-only>Animations</button>
+            <button type="button" role="tab" data-left-tab="abilities" aria-selected="false" data-automate-only title="Capacités de l’objet choisi : ce qu’il signale, ce qu’il sait faire, ce qu’il fait seul">Capacités</button>
             <button type="button" role="tab" data-left-tab="logic" aria-selected="false" data-automate-only title="Logique du niveau : réactions, câblage, animations, terminal, mémoires, messages et objectifs, en une liste">Logique</button>
           </div>
           <div data-left-catalog>
@@ -159,6 +160,7 @@ ${floorPlanMarkup}
           ${sceneTreeMarkup}
           <div class="anim-library" data-anim-library hidden></div>
           <div data-logic-index hidden></div>
+          <div data-auto-abilities hidden></div>
         </aside>
         <div class="studio-splitter" data-splitter="left" role="separator" aria-orientation="vertical" aria-label="Largeur du catalogue" tabindex="0"></div>
         <div class="studio-center">
@@ -213,6 +215,7 @@ ${floorPlanMarkup}
     host.querySelector<HTMLElement>('[data-scene-tree]')!.hidden = chosen !== 'tree';
     host.querySelector<HTMLElement>('[data-anim-library]')!.hidden = chosen !== 'animations';
     host.querySelector<HTMLElement>('[data-logic-index]')!.hidden = chosen !== 'logic';
+    host.querySelector<HTMLElement>('[data-auto-abilities]')!.hidden = chosen !== 'abilities';
   };
   // « Outils » on the first launch, then the tab the author last chose (lot OU-1, question 306):
   // only an author's own click is remembered, not an atelier that shows its tab.
