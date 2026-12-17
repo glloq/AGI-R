@@ -45,7 +45,7 @@ const openWords: Readonly<Record<LogicOpen['at'], string>> = {
  * the view (« qu'est-ce qui le commande ? »), with the checks only seen across ateliers. Read only:
  * each line opens where it is edited.
  */
-export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal: AbortSignal) {
+export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal: AbortSignal, inspector?: HTMLElement) {
   root.classList.add('logic-index');
   const search = el('input', { type: 'search', placeholder: 'Chercher dans la logique…', title: 'Flèches pour parcourir les résultats, Entrée pour ouvrir, Échap pour revenir', 'aria-label': 'Chercher dans la logique du niveau', 'data-logic-search': '' });
   const only = el('input', { type: 'checkbox', 'data-logic-only': '' });
@@ -58,7 +58,9 @@ export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal:
   const warnings = el('details', { class: 'logic-warnings', 'data-logic-warnings': '' });
   const list = el('div', { class: 'logic-sections', 'data-logic-sections': '' });
   const tabs = el('nav', { class: 'logic-tabs', 'aria-label': 'Accès temporaires de cette révision', hidden: '' });
-  root.replaceChildren(head, tabs, summary, warnings, list);
+  // AUTO-2 (docs/97): the selected object's sheet lives in the right panel when one is given.
+  if (inspector) inspector.replaceChildren(summary);
+  root.replaceChildren(head, tabs, ...(inspector ? [] : [summary]), warnings, list);
 
   // Strictly temporary: no stale closures when a draft is replaced, even with the same room id.
   const recent = new Map<string, LogicLine>();
@@ -105,7 +107,7 @@ export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal:
   function renderSummary() {
     summary.replaceChildren();
     summary.hidden = true;
-    if (!logic || selected === undefined || !only.checked) return;
+    if (!logic || selected === undefined || (!only.checked && !inspector)) return;
     const mine = objectLogic(logic, selected);
     const rows: [string, readonly LogicLine[], string][] = [
       ['Le commandent', mine.commanded, 'commands'], ['Il déclenche', mine.starts, 'listens'], ['Le lisent', mine.read, 'reads'],
@@ -257,7 +259,8 @@ export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal:
     /** The room or the selection changed: drawn again only when one of them did. */
     fill(force = false) {
       // Hidden behind « Arborescence »: computed again when its tab is chosen (`force`).
-      if (root.hidden && !force) return;
+      // The object's sheet in the right panel follows the selection whatever the left tab (AUTO-2).
+      if (root.hidden && !force && !inspector) return;
       if (!force && host.room() === room && host.selected() === selected) return;
       render();
     },

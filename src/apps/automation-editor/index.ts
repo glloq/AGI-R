@@ -86,7 +86,7 @@ const markup = `
     </span>
     <span class="auto-spring"></span>
     <button type="button" data-auto-snapshot hidden title="Lire les objectifs, commandes, capacités et forçages du test">Bilan</button>
-    <button type="button" data-auto-camera aria-haspopup="dialog" title="Naviguer et sélectionner dans la salle">Vue 3D</button>
+    <button type="button" data-auto-camera title="Agrandir la vue 3D du volet de droite">Vue 3D</button>
     <button type="button" data-auto-focus aria-pressed="false" title="Focus · agrandir la zone de travail et masquer les colonnes temporairement">Focus</button>
     <button type="button" class="has-icon" data-auto-plan-toggle aria-label="Plan 2D" aria-pressed="false" title="Plan : le plan 2D du niveau à la place de la vue 3D, avec les objets reliés et leurs fils ; un clic choisit un objet. La vue 3D revient pendant le test">${icon('plan')}<span>Plan 2D</span></button>
     <button type="button" class="has-icon" data-auto-wide aria-pressed="false" aria-label="Élargir le panneau" title="Élargir : le panneau passe aussi sous les réglages (les réglages raccourcissent). Sinon, trois colonnes : liste, travail, réglages sur toute la hauteur">${icon('panelRight')}</button>
@@ -876,6 +876,10 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   const showView = (wanted: View) => { if (currentView() !== wanted || (editor.editing && prefs.collapsed)) dock.querySelector<HTMLButtonElement>(`[data-auto-view="${wanted}"]`)!.click(); };
   const index = presentationIndex();
   const createReaction = (mode: 'when' | 'do') => { showView('reactions'); reactionsPanel.create(mode); };
+  // AUTO-2 (docs/97): the right panel shows the 3D view, then what the selected object does.
+  const objectSheet = document.createElement('section');
+  objectSheet.className = 'auto-object';
+  objectSheet.setAttribute('aria-label', 'Logique de l’objet choisi');
   const logicIndex = mountLogicIndex(host.querySelector<HTMLElement>('[data-logic-index]')!, {
     index, room, wire,
     selected: () => editor.selection?.id,
@@ -906,14 +910,14 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       else if (target.at === 'object') { editor.select(target.entity); (lab.host.querySelector<HTMLElement>('[data-atelier-build]') ?? document.querySelector<HTMLElement>('[data-atelier-build]'))?.click(); }
       else lab.objectives?.();
     },
-  }, signal);
+  }, signal, objectSheet);
   const mixedRoot = q('[data-auto-mixed]');
   let mixed: ReturnType<typeof mountMixed> | undefined;
   let documentSession = editor.documentSession;
   let overview = false;
   // A right click on an object of the view: what can be programmed with it (docs/62, PM-6).
   mountViewMenu(host, {
-    active: () => on && editor.editing && !shell.querySelector('.auto-camera[open]'),
+    active: () => on && editor.editing,
     room,
     ray: (x, y) => lab.session().edit.ray(x, y),
     pickable: id => !editor.previewMasked(id) && !editor.isHidden(id) && !editor.isLocked(id) && !lab.session().edit.cutaway.has(id),
@@ -1132,7 +1136,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   }, { signal });
 
   const camera = q<HTMLButtonElement>('[data-auto-camera]');
-  const preview = roomPreview(shell, camera, lab, signal);
+  const preview = roomPreview(shell, camera, lab, signal, objectSheet);
   const grip = q('[data-auto-resize]');
   let visibleShare = 0;
   const maxShare = () => editor.editing ? SHARE.max : 0.38;

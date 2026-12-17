@@ -2,14 +2,18 @@ import type { AutomationEditorHost } from './index';
 import { previewScope } from './preview-scope';
 
 /** The Lab keeps a single stage and camera. Only their DOM parent changes. */
-export function roomPreview(shell: HTMLElement, open: HTMLButtonElement, lab: AutomationEditorHost, signal: AbortSignal) {
+/**
+ * `below`: shown under the view in the right panel while it is there (AUTO-2, docs/97): what the
+ * selected object does, what drives it and what it drives — the inspector of « Automatiser ».
+ */
+export function roomPreview(shell: HTMLElement, open: HTMLButtonElement, lab: AutomationEditorHost, signal: AbortSignal, below?: HTMLElement) {
   const stage = shell.querySelector<HTMLElement>('.studio-center .stage')!;
   const home = document.createComment('Vue du Lab');
   stage.before(home);
   const inspector = shell.querySelector<HTMLElement>('.studio-right')!;
   const preview = document.createElement('section');
   preview.className = 'auto-preview';
-  preview.innerHTML = '<button type="button" aria-haspopup="dialog">Agrandir la vue 3D</button><button type="button" data-frame>Cadrer</button>';
+  preview.innerHTML = '<button type="button">Agrandir la vue 3D</button><button type="button" data-frame>Cadrer</button>';
   const toggle = document.createElement('button');
   toggle.type = 'button';
   function fold(folded: boolean) {
@@ -21,20 +25,17 @@ export function roomPreview(shell: HTMLElement, open: HTMLButtonElement, lab: Au
   fold(false);
   toggle.onclick = () => fold(!preview.hasAttribute('data-folded'));
   preview.append(toggle);
-  const dialog = document.createElement('dialog');
-  dialog.className = 'auto-camera';
-  dialog.setAttribute('aria-label', 'Vue 3D de la salle');
-  dialog.innerHTML = `<header><button type="button" title="Glisser ou utiliser les flèches">Déplacer la fenêtre</button>
-    <button type="button" data-frame>Cadrer</button><button type="button">Fermer</button></header>
-    <p>Clic pour sélectionner · Glisser pour tourner · Clic droit pour déplacer · Molette pour zoomer</p>`;
-  for (const root of [preview, dialog]) {
-    const button = root.querySelector<HTMLButtonElement>('[data-frame]')!;
-    button.title = 'Cadrer la sélection ou recentrer la salle';
-    button.onclick = () => lab.editor.frame();
+  // AUTO-2 (greg, 2026-12-17): no floating window; « Agrandir » makes the view taller in place.
+  const big = preview.querySelector<HTMLButtonElement>('button:not([data-frame])')!;
+  function grow(on: boolean) {
+    preview.toggleAttribute('data-big', on);
+    big.textContent = on ? 'Réduire la vue 3D' : 'Agrandir la vue 3D';
+    big.setAttribute('aria-pressed', String(on));
   }
-  shell.append(dialog);
-  const handle = dialog.querySelector('button')!;
-  const close = dialog.querySelector('button:last-child') as HTMLButtonElement;
+  grow(false);
+  const frame = preview.querySelector<HTMLButtonElement>('[data-frame]')!;
+  frame.title = 'Cadrer la sélection ou recentrer la salle';
+  frame.onclick = () => lab.editor.frame();
   let active = false;
   const { editor } = lab;
   let follow = true;
@@ -43,14 +44,13 @@ export function roomPreview(shell: HTMLElement, open: HTMLButtonElement, lab: Au
   let lastSession = editor.documentSession;
   let scope: ReturnType<typeof previewScope>;
   let restore: (() => void) | undefined;
-  const switches = [preview, dialog].map(root => {
+  const switches = [preview].map(() => {
     const button = document.createElement('button');
     button.type = 'button';
     button.hidden = true;
     button.className = 'auto-scope';
     button.onclick = () => { follow = !follow; refresh(true); };
-    if (root === dialog) dialog.querySelector('header')!.after(button);
-    else preview.append(button);
+    preview.append(button);
     return button;
   });
   function refresh(force = false) {
@@ -100,44 +100,17 @@ export function roomPreview(shell: HTMLElement, open: HTMLButtonElement, lab: Au
     }
   }
   const stop = editor.onChange(() => refresh());
-  function place(x: number, y: number) {
-    dialog.style.left = Math.max(0, Math.min(innerWidth - dialog.offsetWidth, x)) + 'px';
-    dialog.style.top = Math.max(0, Math.min(innerHeight - dialog.offsetHeight, y)) + 'px';
-  }
-  let drag: { id: number; x: number; y: number; left: number; top: number } | undefined;
-  handle.onpointerdown = event => {
-    if (event.button !== 0 || drag) return;
-    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, left: dialog.offsetLeft, top: dialog.offsetTop };
-    handle.setPointerCapture(event.pointerId);
+  big.onclick = () => {
+    const folded = preview.hasAttribute('data-folded');
+    fold(false);
+    grow(folded || !preview.hasAttribute('data-big'));
   };
-  handle.onpointermove = event => {
-    if (drag?.id === event.pointerId) place(drag.left + event.clientX - drag.x, drag.top + event.clientY - drag.y);
-  };
-  handle.onpointercancel = event => {
-    if (drag?.id === event.pointerId) place(drag.left, drag.top);
-  };
-  handle.onlostpointercapture = () => { drag = undefined; };
-  handle.onkeydown = event => {
-    const dx = Number(event.key === 'ArrowRight') - Number(event.key === 'ArrowLeft');
-    const dy = Number(event.key === 'ArrowDown') - Number(event.key === 'ArrowUp');
-    if (!dx && !dy) return;
-    event.preventDefault();
-    event.stopPropagation();
-    place(dialog.offsetLeft + dx * 24, dialog.offsetTop + dy * 24);
-  };
-  window.addEventListener('resize', () => {
-    if (dialog.open) place(dialog.offsetLeft, dialog.offsetTop);
-  }, { signal });
-  open.onclick = preview.querySelector('button')!.onclick = () => {
-    dialog.append(stage);
-    dialog.showModal();
-    place((innerWidth - dialog.offsetWidth) / 2, (innerHeight - dialog.offsetHeight) / 2);
-    handle.focus();
-  };
-  close.onclick = () => dialog.close();
-  dialog.onclose = () => {
-    drag = undefined;
-    if (active && !dialog.open) preview.prepend(stage);
+  // The « Vue 3D » button of the dock: shows the view, in large, in the right panel.
+  open.onclick = () => {
+    fold(false);
+    grow(true);
+    preview.scrollIntoView({ block: 'nearest' });
+    big.focus();
   };
   function set(enabled: boolean) {
     if (enabled === active) return;
@@ -146,12 +119,13 @@ export function roomPreview(shell: HTMLElement, open: HTMLButtonElement, lab: Au
     if (active) {
       inspector.prepend(preview);
       preview.prepend(stage);
+      if (below) preview.after(below);
     } else {
-      dialog.close();
       home.after(stage);
       preview.remove();
+      below?.remove();
     }
   }
-  signal.addEventListener('abort', () => { stop(); set(false); dialog.remove(); home.remove(); }, { once: true });
+  signal.addEventListener('abort', () => { stop(); set(false); home.remove(); }, { once: true });
   return set;
 }
