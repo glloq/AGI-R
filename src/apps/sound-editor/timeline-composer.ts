@@ -170,34 +170,66 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   let frame = 0;
   const cleanRows = cleanTracks.length ? [...new Set(cleanTracks.map(track => track.lane))] : [0];
   const rows = new Set(recover?.rows ?? cleanRows);
+  const mutedLanes = new Set<number>();
+  let soloLane: number | undefined;
+  const hasSolo = () => soloLane !== undefined && tracks.some(track => track.lane === soloLane);
+  const isAudible = (lane: number) => !mutedLanes.has(lane) && (!hasSolo() || soloLane === lane);
   let selected = tracks.length ? 0 : -1;
   let activeEmpty: number | undefined = tracks.length ? undefined : 0;
   type EdgeTool = 'trim' | 'fade';
-  type EditValues = Partial<Pick<Clip, 'trim' | 'fadeIn' | 'fadeOut' | 'delay' | 'every'>>;
-  const history: { track: Clip; before: EditValues; after: EditValues; ref: Clip['ref'] }[] = [];
+  type EditValues = Partial<Pick<Clip, 'trim' | 'fadeIn' | 'fadeOut' | 'delay' | 'every' | 'lane' | 'repeat'>>;
+  type HistoryStep = (redo: boolean) => boolean;
+  const history: HistoryStep[] = [];
+  const future: HistoryStep[] = [];
   let tool: EdgeTool | undefined;
-  const rememberEdit = (track: Clip, before: EditValues, after: EditValues) => {
-    if ((Object.keys(before) as (keyof EditValues)[]).every(key => before[key] === after[key])) return;
+  function logEdit(step: HistoryStep) {
     if (history.length >= 24) history.shift();
-    history.push({ track, before, after, ref: track.ref });
+    history.push(step);
+    future.length = 0;
+  }
+  const rememberEdit = (track: Clip, before: EditValues, after: EditValues) => {
+    const keys = Object.keys(before) as (keyof EditValues)[];
+    if (keys.every(key => before[key] === after[key])) return;
+    logEdit(redo => {
+      const expected = redo ? before : after;
+      const next = redo ? after : before;
+      const index = tracks.indexOf(track);
+      if (index < 0 || keys.some(key => track[key] !== expected[key]) || overlaps({ ...track, ...next }, track)) return false;
+      Object.assign(track, next);
+      selected = index; activeEmpty = undefined;
+      return true;
+    });
   };
-  function undoEdit() {
-    while (history.length) {
-      const entry = history.pop()!;
-      const index = tracks.indexOf(entry.track);
-      if (index < 0 || entry.ref !== entry.track.ref ||
-          (Object.keys(entry.after) as (keyof EditValues)[]).some(key => entry.track[key] !== entry.after[key])) continue;
-      if (overlaps({ ...entry.track, ...entry.before }, entry.track)) {
-        history.push(entry);
-        warning.textContent = 'Impossible d’annuler : ce bloc chevaucherait un autre son.';
-        return;
-      }
-      Object.assign(entry.track, entry.before);
-      selected = index; activeEmpty = undefined; setTool(undefined); render();
-      warning.textContent = 'Dernier geste annulé.';
-      lanes.querySelector<HTMLElement>(`[data-timeline-block="${index}:0"]`)?.focus();
-      return;
-    }
+  const structure = () => ({ clips: [...tracks], rows: [...rows], selected, activeEmpty });
+  function rememberStructure(before: ReturnType<typeof structure>) {
+    const after = structure();
+    logEdit(redo => {
+      const expected = redo ? before : after;
+      const next = redo ? after : before;
+      if (expected.clips.length !== tracks.length || expected.clips.some((clip, i) => clip !== tracks[i]) ||
+          expected.rows.length !== rows.size || expected.rows.some(id => !rows.has(id))) return false;
+      const room = withDrafts(host.room());
+      if (next.clips.reduce((sum, clip) => sum + clip.repeat, 0) > MAX_SOUND_HITS ||
+          next.clips.some((clip, i) => next.clips.slice(0, i).some(other => other.lane === clip.lane &&
+            clipsOverlap(clip, clipSeconds(room, clip), other, clipSeconds(room, other))))) return false;
+      tracks.splice(0, tracks.length, ...next.clips);
+      rows.clear(); next.rows.forEach(id => rows.add(id));
+      for (const id of mutedLanes) if (!rows.has(id)) mutedLanes.delete(id);
+      if (soloLane !== undefined && !rows.has(soloLane)) soloLane = undefined;
+      selected = next.selected; activeEmpty = next.activeEmpty;
+      return true;
+    });
+  }
+  function undoEdit(redo: boolean) {
+    const from = redo ? future : history;
+    const step = from.at(-1);
+    if (!step) return;
+    if (!step(redo)) { warning.textContent = 'Ce geste ne peut plus être repris après les modifications suivantes.'; return; }
+    from.pop();
+    (redo ? history : future).push(step);
+    setTool(undefined); render();
+    warning.textContent = redo ? 'Dernier geste rétabli.' : 'Dernier geste annulé.';
+    (selected < 0 ? toolbar : lanes.querySelector<HTMLElement>(`[data-timeline-block="${selected}:0"]`))?.focus();
   }
   const editableEdges = (ref: Track['ref']) => {
     if (isEngineCue(ref)) return true;
@@ -299,14 +331,25 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   const selectEmpty = (id: number) => { activeEmpty = id; selected = -1; };
   const addTrack = () => {
     if (rows.size >= MAX_SOUND_PARTS) return;
+    const before = structure();
     const id = nextRow();
     rows.add(id);
     selectEmpty(id);
+    rememberStructure(before);
     render();
     lanes.querySelector<HTMLElement>(`[data-timeline-empty-choice="${id}"]`)?.focus();
   };
   const dragLabel = el('span');
   const dragGhost = el('div', { className: 'timeline-drop-ghost', ariaHidden: 'true' }, dragLabel);
+  function showDropGhost(strip: HTMLElement, seconds: number, rowNo: number, at: number, length: number, issue: string) {
+    const left = Math.min(98, at / seconds * 100);
+    dragGhost.style.left = `${left}%`;
+    dragGhost.style.width = `${Math.max(0, Math.min(100 - left, length / seconds * 100))}%`;
+    dragGhost.classList.toggle('is-right', left > 58);
+    dragGhost.toggleAttribute('data-invalid', !!issue);
+    dragLabel.textContent = `Piste ${rowNo} · ${fixed(at)}${issue ? ` · ${issue}` : ''}`;
+    if (dragGhost.parentElement !== strip) strip.append(dragGhost);
+  }
   let catalogueDrag: { ref: Track['ref']; seconds: number } | undefined;
   function beginCatalogueDrag(ref: Track['ref']) {
     const current = withDrafts(host.room());
@@ -341,10 +384,12 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     const clip = defaultTrack(ref, at, id);
     clip.gain = gain;
     if (overlaps(clip)) { collision(); return false; }
+    const before = structure();
     rows.add(id);
     selected = tracks.length;
     activeEmpty = undefined;
     tracks.push(clip);
+    rememberStructure(before);
     rememberSound(ref);
     render();
     return true;
@@ -374,9 +419,11 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
       copy.lane = lane;
       copy.delay = source.delay;
     }
+    const before = structure();
     rows.add(copy.lane);
     selected = tracks.push(copy) - 1;
     activeEmpty = undefined;
+    rememberStructure(before);
     render();
     warning.textContent = `Bloc dupliqué · piste ${laneNumber(copy.lane)} à ${fixed(copy.delay)}.`;
     lanes.querySelector<HTMLElement>(`[data-timeline-block="${selected}:0"]`)?.focus();
@@ -435,6 +482,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     let repeat = maximum;
     while (repeat > track.repeat && overlaps({ ...track, repeat, every }, track)) repeat--;
     if (repeat <= track.repeat) { warning.textContent = 'Pas de place pour ajouter une répétition dans la durée et les limites de cette piste.'; return; }
+    rememberEdit(track, { repeat: track.repeat, every: track.every }, { repeat, every });
     track.repeat = repeat;
     track.every = every;
     render();
@@ -657,10 +705,16 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     repeat.onchange = () => {
       if (!track || !repeat.reportValidity()) return;
       if (overlaps({ ...track, repeat: repeat.valueAsNumber }, track)) { repeat.value = String(track.repeat); collision(); return; }
-      track.repeat = repeat.valueAsNumber; selected = index; render();
+      const next = repeat.valueAsNumber;
+      if (tracks.reduce((sum, other) => sum + (other === track ? next : other.repeat), 0) > MAX_SOUND_HITS) {
+        repeat.value = String(track.repeat); warning.textContent = 'Limite de sons joués atteinte.'; return;
+      }
+      rememberEdit(track, { repeat: track.repeat }, { repeat: next });
+      track.repeat = next; selected = index; render();
       lanes.querySelector<HTMLElement>(`[data-timeline-repeat="${index}"]`)?.focus();
     };
     const remove = button('✕', () => {
+      const before = structure();
       if (track) {
         tracks.splice(index, 1);
         const remaining = tracks.findIndex(clip => clip.lane === id);
@@ -668,11 +722,13 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
         else { selected = remaining; activeEmpty = undefined; }
       } else {
         rows.delete(id);
+        mutedLanes.delete(id); if (soloLane === id) soloLane = undefined;
         if (!rows.size) rows.add(0);
         const next = emptyRow();
         if (next !== undefined) selectEmpty(next);
         else { selected = 0; activeEmpty = undefined; }
       }
+      rememberStructure(before);
       render();
     });
     remove.ariaLabel = track ? `Retirer le bloc sélectionné de la piste ${rowNo}` : `Supprimer la piste vide ${rowNo}`;
@@ -681,7 +737,25 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
       ariaLabel: `Volume de la piste ${rowNo}` });
     gain.dataset.timelineGain = String(index);
     const trackLabel = el('strong', { className: 'compo-track-label' }, `Piste ${String(rowNo).padStart(2, '0')}`);
-    const controls = el('div', { className: 'timeline-settings' }, trackLabel, remove, sound, ...(track ? [field('Fois', repeat)] : []), gain);
+    const mixButton = (kind: 'mute' | 'solo', active: boolean, text: string, label: string, toggle: () => void) => {
+      const control = button(text, () => {
+        toggle(); render();
+        lanes.querySelector<HTMLElement>(`[data-mix-${kind}="${id}"]`)?.focus();
+      }, `${label} · préécoute uniquement`);
+      control.setAttribute(`data-mix-${kind}`, String(id));
+      control.ariaLabel = label;
+      control.setAttribute('aria-pressed', String(active));
+      control.disabled = !track;
+      return control;
+    };
+    const mute = mixButton('mute', mutedLanes.has(id), 'M', `Muet piste ${rowNo}`, () => {
+      if (mutedLanes.has(id)) mutedLanes.delete(id); else mutedLanes.add(id);
+    });
+    const solo = mixButton('solo', hasSolo() && soloLane === id, 'S', `Solo piste ${rowNo}`, () => {
+      soloLane = soloLane === id ? undefined : id;
+    });
+    const controls = el('div', { className: 'timeline-settings' }, trackLabel, remove, sound, ...(track ? [field('Fois', repeat)] : []),
+      el('div', { className: 'timeline-mix' }, mute, solo), gain);
     const strip = el('div', { className: 'timeline-strip' });
     if (!track) {
       const newSound = button('Créer un ZzFX', () => createZzfx(id));
@@ -710,13 +784,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
       if (at === undefined || !catalogueDrag) return;
       const { ref, seconds: length } = catalogueDrag;
       const issue = dropProblem(ref, id, at, length, room);
-      const left = Math.min(98, at / seconds * 100);
-      dragGhost.style.left = `${left}%`;
-      dragGhost.style.width = `${Math.max(0, Math.min(100 - left, length / seconds * 100))}%`;
-      dragGhost.classList.toggle('is-right', left > 58);
-      dragGhost.toggleAttribute('data-invalid', !!issue);
-      dragLabel.textContent = `Piste ${rowNo} · ${fixed(at)}${issue ? ` · ${issue}` : ''}`;
-      if (dragGhost.parentElement !== strip) strip.append(dragGhost);
+      showDropGhost(strip, seconds, rowNo, at, length, issue);
     };
     strip.ondragleave = event => {
       if (event.relatedTarget instanceof Node && strip.contains(event.relatedTarget)) return;
@@ -740,6 +808,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     for (const clipIndex of indices) blocks(tracks[clipIndex]!, clipIndex, seconds, rowNo, room, strip);
     const row = el('div', { className: 'timeline-lane' }, controls, strip);
     row.dataset.timelineLane = String(id);
+    row.toggleAttribute('data-audition-muted', !isAudible(id));
     return row;
   }
 
@@ -833,7 +902,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
       }
       block.style.opacity = String(0.35 + 0.65 * track.gain);
       // The first block moves the track; the second sets the time between repeats.
-      block.title = hit ? `Répétition ${hit + 1} · glisser la 2e règle l’écart (${fixed(track.every)})` : `Départ ${fixed(track.delay)} · glisser pour déplacer (Alt : au centième)`;
+      block.title = hit ? `Répétition ${hit + 1} · glisser la 2e règle l’écart (${fixed(track.every)})` : `Départ ${fixed(track.delay)} · glisser pour déplacer · ↑/↓ change de piste · Alt au centième`;
       block.setAttribute('aria-label', hit ? `Écart des répétitions de la piste ${rowNo} : ${fixed(track.every)}` : `Départ de la piste ${rowNo} : ${fixed(track.delay)}`);
       block.onfocus = () => { if (selected !== index) { selected = index; activeEmpty = undefined; renderSelection(); } };
       block.onclick = () => block.focus();
@@ -847,34 +916,51 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
           event.preventDefault();
           const armed = tool;
           block.focus();
-          const initial = { delay: track.delay, every: track.every };
+          const initial = { lane: track.lane, delay: track.delay, every: track.every };
           let dragged = false;
-          block.setPointerCapture(event.pointerId);
-          const box = strip.getBoundingClientRect();
           const grab = event.clientX - block.getBoundingClientRect().left;
-          block.onpointermove = moved => {
-            dragged ||= Math.abs(moved.clientX - event.clientX) >= 4;
-            if (!dragged) return;
-            move(snap(((moved.clientX - grab - box.left) / box.width) * seconds, moved.altKey));
-            block.style.left = `${((hit ? track.delay + track.every : track.delay) / seconds) * 100}%`;
-            block.setAttribute('aria-label', fixed(hit ? track.every : track.delay));
+          block.setPointerCapture(event.pointerId);
+          const targetAt = (pointer: PointerEvent) => {
+            const other = hit ? strip : Array.from(lanes.querySelectorAll<HTMLElement>('.timeline-strip')).find(candidate => {
+              const bounds = candidate.getBoundingClientRect();
+              return pointer.clientY >= bounds.top && pointer.clientY < bounds.bottom &&
+                pointer.clientX >= bounds.left && pointer.clientX <= bounds.right;
+            });
+            if (!other) return undefined;
+            const lane = Number(other.closest<HTMLElement>('[data-timeline-lane]')?.dataset.timelineLane);
+            const rect = other.getBoundingClientRect();
+            if (!rows.has(lane) || !rect.width) return undefined;
+            const at = snap(((pointer.clientX - grab - rect.left) / rect.width) * seconds, pointer.altKey);
+            const candidate: Clip = hit ? { ...track, every: Math.min(2, Math.max(.02, at - initial.delay)) }
+              : { ...track, lane, delay: Math.min(MAX_START, at) };
+            return { other, candidate, blocked: overlaps(candidate, track) };
           };
-          const finish = (cancel = false) => {
-            block.onpointermove = block.onpointerup = block.onpointercancel = null;
-            const blocked = !cancel && overlaps(track, track);
-            if (cancel || blocked) Object.assign(track, initial);
-            else rememberEdit(track, initial, { delay: track.delay, every: track.every });
+          block.onpointermove = moved => {
+            dragged ||= Math.abs(moved.clientX - event.clientX) >= 4 || (!hit && Math.abs(moved.clientY - event.clientY) >= 4);
+            if (!dragged) return;
+            const target = targetAt(moved);
+            if (!target) { dragGhost.remove(); return; }
+            const { other, candidate, blocked } = target;
+            showDropGhost(other, seconds, laneNumber(candidate.lane), candidate.delay + hit * candidate.every, length, blocked ? 'Chevauchement' : '');
+          };
+          const clear = () => {
+            block.onpointermove = block.onpointerup = block.onpointercancel = block.onlostpointercapture = null;
+            dragGhost.remove();
+          };
+          block.onpointerup = up => {
+            clear();
+            if (armed && !dragged) { editAt(armed, grab / block.getBoundingClientRect().width); return; }
+            if (!dragged) return;
+            const target = targetAt(up);
+            if (!target) { warning.textContent = 'Déposez le bloc sur une piste.'; return; }
+            if (target.blocked) { collision(); return; }
+            const { lane, delay, every } = target.candidate;
+            rememberEdit(track, initial, { lane, delay, every });
+            Object.assign(track, { lane, delay, every });
             render();
-            if (blocked) collision();
             lanes.querySelector<HTMLElement>(`[data-timeline-block="${index}:${hit}"]`)?.focus();
           };
-          block.onpointerup = () => {
-            if (armed && !dragged) {
-              block.onpointermove = block.onpointerup = block.onpointercancel = null;
-              editAt(armed, grab / block.getBoundingClientRect().width);
-            } else finish();
-          };
-          block.onpointercancel = () => finish(true);
+          block.onpointercancel = block.onlostpointercapture = clear;
         };
         block.onkeydown = event => {
           if (tool) {
@@ -886,14 +972,19 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
           }
           const step = event.shiftKey ? 0.1 : GRID;
           const now = hit ? track.delay + track.every : track.delay;
-          const initial = { delay: track.delay, every: track.every };
+          const initial = { lane: track.lane, delay: track.delay, every: track.every };
           if (event.key === 'ArrowRight') move(now + step);
           else if (event.key === 'ArrowLeft') move(Math.max(0, now - step));
-          else return;
+          else if (!hit && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+            const ids = rowIds();
+            const target = ids[ids.indexOf(track.lane) + (event.key === 'ArrowUp' ? -1 : 1)];
+            if (target === undefined) return;
+            track.lane = target;
+          } else return;
           event.preventDefault();
           const blocked = overlaps(track, track);
           if (blocked) Object.assign(track, initial);
-          else rememberEdit(track, initial, { delay: track.delay, every: track.every });
+          else rememberEdit(track, initial, { lane: track.lane, delay: track.delay, every: track.every });
           render();
           if (blocked) collision();
           lanes.querySelector<HTMLElement>(`[data-timeline-block="${index}:${hit}"]`)?.focus();
@@ -942,8 +1033,9 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     stop();
     const library = libraryOf(room);
     const id: VariantId = `son-${crypto.randomUUID()}`;
-    const allParts = tracks.map(compactPart);
     const montage = ref === undefined && trial === undefined;
+    const allParts = (montage ? tracks.filter(track => isAudible(track.lane)) : tracks).map(compactPart);
+    if (montage && !allParts.length) { warning.textContent = 'Aucune piste audible. Vérifiez Muet et Solo.'; return; }
     if (montage && allParts.reduce((sum, part) => sum + (part.repeat ?? 1), 0) > MAX_SOUND_HITS) return;
     const mark = montage ? cueFrom : 0;
     const parts = montage && mark > 0 ? partsFrom(allParts, mark) : allParts;
@@ -1028,7 +1120,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   const inspector = el('section', { className: 'compo-inspector', ariaLabel: 'Inspecteur du compositeur' },
     el('h3', {}, 'Inspecteur'), settings, el('details', {}, el('summary', {}, 'Affectation'), field('Joue à la place de', replaces)));
   const timeline = el('div', { className: 'timeline' }, el('div', { className: 'timeline-top' }, el('span', {}, 'Pistes'), el('div', { className: 'timeline-timebar' }, ruler, seek)), lanes, el('div', { className: 'compo-playhead-rail', ariaHidden: 'true' }, marker, head));
-  const toolbar = el('div', { className: 'timeline-actions' },
+  const toolbar = el('div', { className: 'timeline-actions', tabIndex: -1 },
     el('div', { className: 'compo-tools', role: 'group', ariaLabel: 'Lecture de la composition' }, play, reset),
     el('div', { className: 'compo-tools compo-edit-tools', role: 'group', ariaLabel: 'Outils de montage' }, add, duplicate, repeatFill, trimButton, fadeButton),
     el('div', { className: 'compo-tools timeline-zoom', role: 'group', ariaLabel: 'Zoom de la timeline' }, zoomOut, extent, zoomIn));
@@ -1054,10 +1146,11 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   form.dataset.timelineComposer = '';
   form.onkeydown = event => {
     const target = event.target;
-    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'z' ||
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || !['y', 'z'].includes(event.key.toLowerCase()) ||
         !(target instanceof HTMLElement) || target.closest('input[type="text"], input[type="search"], input[type="number"], textarea, [contenteditable], .compo-create-zzfx')) return;
-    if (!history.length) return;
-    event.preventDefault(); undoEdit();
+    const redo = event.shiftKey || event.key.toLowerCase() === 'y';
+    if (!(redo ? future : history).length) return;
+    event.preventDefault(); undoEdit(redo);
   };
   head.hidden = true;
   form.onsubmit = event => {

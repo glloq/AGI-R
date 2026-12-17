@@ -668,3 +668,8 @@
 .compo-leave p:empty { display: none; }
 .compo-leave::backdrop { background: #070e15a6; }
 .compo-leave-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+
+.timeline-mix { grid-column: 1 / -1; display: flex; gap: 4px; }
+.timeline-mix button { min-width: 24px; min-height: 23px; font-size: .72rem; }
+.timeline-mix button[aria-pressed="true"] { background: #d3a469; color: #10202a; border-color: #edbe84; }
+.timeline-lane[data-audition-muted] .timeline-strip .timeline-block { filter: saturate(.25) brightness(.66); }
