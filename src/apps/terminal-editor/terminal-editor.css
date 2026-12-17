@@ -363,3 +363,10 @@
 .dlg-outs input { min-width: 0; flex: 1; }
 .dlg-sends { list-style: none; padding: 0; display: grid; gap: 4px; }
 .dlg-sends input { width: 9em; }
+.dlg-test { display: grid; gap: 6px; padding-bottom: 10px; border-bottom: 1px solid #263844; margin-bottom: 8px; }
+.dlg-test-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 260px; overflow: auto; }
+.dlg-test-log li { padding: 4px 8px; border-radius: 4px 10px 10px 10px; background: #13232c; border-left: 3px solid #3d5a68; }
+.dlg-test-log .dlg-test-player { justify-self: end; border-radius: 10px 4px 10px 10px; background: #24343d; border-left: 0; }
+.dlg-test-log .dlg-test-send, .dlg-test-log .dlg-test-end, .dlg-test-log .dlg-test-mood { background: none; color: #9fb6c0; font-size: 12px; }
+.dlg-test-answers { display: flex; flex-wrap: wrap; gap: 4px; }
+.dlg-test-answers input { flex: 1; }

@@ -8,6 +8,7 @@ import { DIALOGUE_CHANNELS, DIALOGUE_LIMITS, DIALOGUE_NODE_WORDS, DIALOGUE_WAIT_
 import type { Room } from '../../content/room';
 import { artworkIds, artworkNames } from '../../content/surface-materials';
 import { ZIA_DIRECTIONS, ZIA_MOODS, ziaDirections, ziaMoods } from '../../content/zia';
+import { mountDialogueTest } from './dialogue-test';
 import { area, button, choice, field, h, input, type Pair } from './dom';
 
 /**
@@ -177,6 +178,7 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
 type Commit = (next: Dialogue, previous?: string, words?: string) => boolean;
 
 function drawGraph(dialogue: Dialogue, state: DialogueEditorState, host: DialogueEditorHost, commit: Commit) {
+  const fresh = !views.has(dialogue.id);
   const view = views.get(dialogue.id) ?? { pan: [30, 30] as [number, number], scale: 1 };
   views.set(dialogue.id, view);
   const root = svg('svg', { class: 'term-graph dlg-graph', role: 'application', 'aria-label': 'Graphe du dialogue : glisser un nœud pour le déplacer, glisser une sortie sur un nœud pour les relier, molette pour zoomer, glisser le fond pour se déplacer' });
@@ -306,6 +308,19 @@ function drawGraph(dialogue: Dialogue, state: DialogueEditorState, host: Dialogu
     });
   }
 
+  // The first time a dialogue shows, the whole graph fits in view (at most full size).
+  if (fresh) requestAnimationFrame(() => {
+    const width = root.clientWidth;
+    const height = root.clientHeight;
+    if (!width || !height) return;
+    const xs = dialogue.nodes.map(node => places.get(node.id)![0]);
+    const ys = dialogue.nodes.map(node => places.get(node.id)![1]);
+    const bottoms = dialogue.nodes.map(node => places.get(node.id)![1] + nodeHeight(node));
+    const [left, top] = [Math.min(...xs), Math.min(...ys)];
+    view.scale = Math.max(0.3, Math.min(1, (width - 60) / (Math.max(...xs) + W - left), (height - 60) / (Math.max(...bottoms) - top)));
+    view.pan = [30 - left * view.scale, 30 - top * view.scale];
+    transform();
+  });
   // The background: pan, wheel zoom, a click un-chooses the node.
   let panning: { x: number; y: number; pan: [number, number]; moved: boolean } | undefined;
   root.addEventListener('pointerdown', event => {
@@ -427,6 +442,8 @@ function renderDialogueSettings(room: Room, dialogue: Dialogue, state: DialogueE
   box.dataset.dlgDialogue = dialogue.id;
   const starters = dialogueStarters(room, dialogue.id);
   const sends = dialogueLinks({ dialogues: [dialogue] })[0]?.sends ?? [];
+  // Lot DG-3: nothing chosen, the inspector plays the dialogue first.
+  box.append(mountDialogueTest(dialogue, room.ziaKeywords).element);
   box.append(
     h('h3', { textContent: `Dialogue « ${dialogue.label} »` }),
     field('Nom', input(dialogue.label, value => value.trim() && commit({ ...dialogue, label: value.trim().slice(0, 40) }, dialogue.id), 'text', 'Nom du dialogue', 'dlg-label')),

@@ -50,3 +50,29 @@ test('onglet ZIA, Dialogues : créer un dialogue, ajouter une question, relier, 
   await page.keyboard.press('Control+z');
   await expect(page.locator('[data-dlg-dialogue]')).not.toContainText('dit-oui');
 });
+
+test('DG-3 : rien de choisi, l’inspecteur joue la conversation (réponse, attente passée, mots écrits)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const { readFileSync } = await import('node:fs');
+  const fixture = JSON.parse(readFileSync('tests/e2e/fixtures/veilleuse.json', 'utf8'));
+  const dialogues = [{ id: 'essai', label: 'Essai', who: 'roux', nodes: [
+    { kind: 'start', id: 'depart', next: 'q' },
+    { kind: 'choice', id: 'q', text: 'Une caisse ?', choices: [{ label: 'Oui', next: 'w', send: 'oui-caisse' }, { label: 'Non' }] },
+    { kind: 'wait', id: 'w', seconds: 30, look: 'thinking', next: 't' },
+    { kind: 'typed', id: 't', text: 'Où ?', outs: [{ label: 'rouge', words: ['rouge'], next: 'merci' }], other: {} },
+    { kind: 'say', id: 'merci', channel: 'phone', text: 'J’y cours.' },
+  ] }];
+  await openTestRoom(page, { ...fixture, title: 'Essai', dialogues }, { atelier: 'terminaux' });
+  await page.locator('[data-term-tab="ia-dialogues"]').click();
+  const test_ = page.locator('[data-dlg-test="essai"]');
+  await expect(test_.locator('[data-dlg-test-log]')).toContainText('Une caisse ?', { timeout: 20_000 });
+  await test_.locator('[data-dlg-test-choice="0"]').click();
+  await expect(test_.locator('[data-dlg-test-log]')).toContainText('oui-caisse');
+  await test_.locator('[data-dlg-test-skip]').click();
+  await expect(test_.locator('[data-dlg-test-log]')).toContainText('Où ?');
+  await test_.locator('[data-dlg-test-type]').fill('la salle Rouge');
+  await test_.locator('[data-dlg-test-type]').press('Enter');
+  await expect(test_.locator('[data-dlg-test-log]')).toContainText('J’y cours.');
+  await expect(test_.locator('[data-dlg-test-log]')).toContainText('Fin du dialogue.');
+  await page.screenshot({ path: test.info().outputPath('zia-dialogue-essai.png') });
+});
