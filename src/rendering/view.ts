@@ -1148,7 +1148,11 @@ export class View {
       this.lamp.shadow.camera.updateProjectionMatrix();
       this.lampShadowKey = '';
     }
-    if (this.roomLights.update(world, this.editable && this.editLight === 'lit')) this.shadowsDirty = true;
+    if (this.roomLights.update(world, this.editable && this.editLight === 'lit')) {
+      this.shadowsDirty = true;
+      // The still shadows stretch away from the lamps that are lit (RENDU-2).
+      this.contactDirty = true;
+    }
     // Glows follow their lamps (switched, dimmed, tinted): a frame only when one changed.
     this.syncIndicatorGlows();
     if (this.lampGlows.update()) {
@@ -1178,7 +1182,9 @@ export class View {
       // Play: merged patches of the props that never move; editor: of every solid (rebuilt on edits).
       const entities = this.editable ? this.dynamic.map(item => item.entity).filter(entity => !this.hiddenIds.has(entity.id)) : world.room.entities.filter(drawnInPlay);
       // What moves in play has no merged patch (it would stay behind): carried, pushed, animated.
-      this.contact.setPatches(contactPatches(entities, entity => this.editable || (staysPut(entity) && !this.animated.has(entity.id))));
+      // Without sun, each standing object also stretches a light shadow away from its closest lit lamp (RENDU-2).
+      const towards = this.sunOn ? undefined : (at: readonly [number, number, number]) => this.roomLights.towardsNearestLit(at, true);
+      this.contact.setPatches(contactPatches(entities, entity => this.editable || (staysPut(entity) && !this.animated.has(entity.id)), towards));
       // Play: blocks, lifts and doors keep a soft shadow that follows them.
       this.contact.setMovers(this.editable ? [] : contactMovers(entities));
       this.contactDirty = false;
