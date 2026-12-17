@@ -201,6 +201,8 @@ const triggerSchema = z.discriminatedUnion('on', [
   z.strictObject({ on: z.literal('memory-step'), memory: id, step: text(1, 30) }),
   z.strictObject({ on: z.literal('message'), message: id }),
   z.strictObject({ on: z.literal('every'), seconds: num(0.1, REACTION_LIMITS.every) }),
+  /** AUTO (docs/97): a statistic of the play comes to satisfy a comparison (5 bumps, 1 fall of more than 2 m…). */
+  z.strictObject({ on: z.literal('stat-reaches'), stat: z.enum(statIds), compare: z.enum(comparisons), value: num(0, 1e6) }),
   /**
    * v41 (docs/47): something happened at a programmable terminal. `detail` narrows it: the
    * command, choice, dialogue, hint, mode or variable concerned (any when absent).

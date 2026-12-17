@@ -72,6 +72,8 @@ export function linesGraph(room: GraphRoom, lines: readonly LogicLine[], builtin
       if (roles.has('listens') || (roles.has('reads') && !roles.has('commands'))) edge(object(id), key, kind);
       if (roles.has('commands')) edge(key, object(id), kind === 'when' ? 'do' : kind);
     }
+    // « Lancer le dialogue » (DG-1): the reaction starts the dialogue's node.
+    for (const id of line.dialogues ?? []) if (shown.has('dialogue:' + id)) edge(key, 'dialogue:' + id, 'do');
     // Memories and messages shown as their own lines: the arrow goes the way the value flows.
     for (const id of [...line.memories, ...line.messages]) {
       const other = shown.has('memory:' + id) ? 'memory:' + id : shown.has('message:' + id) ? 'message:' + id : undefined;

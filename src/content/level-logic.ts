@@ -4,6 +4,7 @@ import { reactionSummary } from './reaction-words';
 import { isLogic, quoted, ruleSentences, type Sentence } from './wiring-reading';
 import { clipUsage, type ClipUsage } from './animation/usage';
 import { builtinBehaviours } from './builtin-logic';
+import { dialogueLinks } from './dialogues';
 
 /**
  * « Logique du niveau » (docs/62, lot PM-1): everything that programs a level, whatever atelier
@@ -13,7 +14,7 @@ import { builtinBehaviours } from './builtin-logic';
  * is edited. Editor code only: the game never imports it.
  */
 
-export type LogicSystem = 'builtin' | 'reaction' | 'rule' | 'animation' | 'terminal' | 'memory' | 'message' | 'objective';
+export type LogicSystem = 'builtin' | 'reaction' | 'rule' | 'animation' | 'terminal' | 'dialogue' | 'memory' | 'message' | 'objective';
 
 /** Where a line opens: the atelier that edits it, and what to show there. */
 export type LogicOpen =
@@ -23,6 +24,8 @@ export type LogicOpen =
   | { readonly at: 'animation'; readonly clip: string }
   | { readonly at: 'terminal'; readonly entity: string }
   | { readonly at: 'objectives' }
+  /** A dialogue of ZIA's tab (DG-1): drawn there, started from a reaction. */
+  | { readonly at: 'dialogue'; readonly id: string }
   /** A behaviour of the object itself (docs/97): its sheet in « Construire ». */
   | { readonly at: 'object'; readonly entity: string };
 
@@ -43,6 +46,8 @@ export interface LogicLine {
   readonly messages: ReadonlySet<string>;
   /** Of `memories` and `messages`, those it writes or sends (the graph draws the arrow its way). */
   readonly writes?: ReadonlySet<string> | undefined;
+  /** Dialogues of ZIA's tab it starts (« Lancer le dialogue »). */
+  readonly dialogues?: ReadonlySet<string> | undefined;
   readonly open: LogicOpen;
   /** The puzzle a reaction or a rule belongs to. */
   readonly group?: string | undefined;
@@ -54,11 +59,11 @@ export interface LogicWarning { readonly text: string; readonly open?: LogicOpen
 export interface LevelLogic { readonly sections: readonly LogicSection[]; readonly warnings: readonly LogicWarning[]; readonly total: number }
 
 export const logicSystemTitles: Readonly<Record<LogicSystem, string>> = {
-  builtin: 'Intégré aux objets', reaction: 'Réactions', rule: 'Liens d’état (câblage)', animation: 'Animations', terminal: 'Terminal',
+  builtin: 'Intégré aux objets', reaction: 'Réactions', rule: 'Liens d’état (câblage)', animation: 'Animations', terminal: 'Terminal', dialogue: 'Dialogues de ZIA',
   memory: 'Mémoires', message: 'Messages', objective: 'Objectifs',
 };
 
-export type LogicRoom = Pick<Room, 'entities' | 'links'> & Partial<Pick<Room, 'reactions' | 'memories' | 'animations' | 'terminals' | 'objectives' | 'ziaKeywords'>>;
+export type LogicRoom = Pick<Room, 'entities' | 'links'> & Partial<Pick<Room, 'reactions' | 'memories' | 'animations' | 'terminals' | 'objectives' | 'ziaKeywords' | 'dialogues'>>;
 
 // ---- What a piece of data names ----------------------------------------------------------------
 
@@ -68,10 +73,11 @@ interface Refs {
   readonly memoriesRead: Set<string>;
   readonly sent: Set<string>;
   readonly heard: Set<string>;
+  readonly dialogues: Set<string>;
   readonly clipsStarted: Set<string>;
   readonly clipsRead: Set<string>;
 }
-const emptyRefs = (): Refs => ({ objects: new Map(), memoriesWritten: new Set(), memoriesRead: new Set(), sent: new Set(), heard: new Set(), clipsStarted: new Set(), clipsRead: new Set() });
+const emptyRefs = (): Refs => ({ objects: new Map(), memoriesWritten: new Set(), memoriesRead: new Set(), sent: new Set(), heard: new Set(), dialogues: new Set(), clipsStarted: new Set(), clipsRead: new Set() });
 const memoryWrites = new Set(['set-memory', 'add-memory', 'toggle-memory']);
 const clipStarts = new Set(['play', 'resume', 'rewind']);
 
@@ -97,6 +103,7 @@ function collect(value: unknown, refs: Refs): void {
     role(refs, o.entity, 'commands');
     if (typeof o.memory === 'string') (memoryWrites.has(action) ? refs.memoriesWritten : refs.memoriesRead).add(o.memory);
     if (action === 'send' && typeof o.message === 'string') refs.sent.add(o.message);
+    if (action === 'dialogue' && typeof o.dialogue === 'string') refs.dialogues.add(o.dialogue);
     if (typeof o.clip === 'string') (clipStarts.has(action) ? refs.clipsStarted : refs.clipsRead).add(o.clip);
   } else if (event !== undefined) {
     role(refs, o.entity, 'listens');
@@ -146,7 +153,7 @@ export function levelLogic(room: LogicRoom): LevelLogic {
     return {
       system: 'reaction', key: reaction.id, label: reaction.label, detail: reactionSummary(room as Parameters<typeof reactionSummary>[0], reaction),
       objects: refs.objects, memories: new Set([...refs.memoriesWritten, ...refs.memoriesRead]), messages: new Set([...refs.sent, ...refs.heard]),
-      writes: new Set([...refs.memoriesWritten, ...refs.sent]),
+      writes: new Set([...refs.memoriesWritten, ...refs.sent]), dialogues: refs.dialogues,
       open: { at: 'reaction', id: reaction.id }, group: reaction.group, off: reaction.enabled === false,
     };
   });
@@ -236,6 +243,9 @@ export function levelLogic(room: LogicRoom): LevelLogic {
   }
   // ZIA's keywords (phone): a matched word can send a message to the logic.
   for (const entry of room.ziaKeywords?.entries ?? []) if (entry.send) add(senders, entry.send, `ZIA (mot-clé ${quoted(entry.id)})`);
+  // ZIA's dialogues (DG-1): their exits send messages to the logic; reactions start them.
+  const dialogues = dialogueLinks(room);
+  for (const dialogue of dialogues) for (const exit of dialogue.sends) add(senders, exit.message, `dialogue ${quoted(dialogue.name)}`);
   for (const step of steps) if (memoryIds.has(step.signal)) add(readers, step.signal, 'les objectifs');
   for (const link of room.links) if (memoryIds.has(link.from)) add(readers, link.from, 'un fil du câblage');
   for (const item of builtins) if (item.source && memoryIds.has(item.source)) add(readers, item.source, `${quoted(name(item.entity))} (intégré)`);
@@ -262,6 +272,18 @@ export function levelLogic(room: LogicRoom): LevelLogic {
     };
   });
 
+  const idle = new Set<string>();
+  const dialogueLines: LogicLine[] = dialogues.map(dialogue => {
+    const by = reactions.filter(reaction => refsOf.get(reaction)!.dialogues.has(dialogue.id)).map(reaction => `réaction ${quoted(reaction.label)}`);
+    if (!by.length) idle.add(dialogue.id);
+    const sends = [...new Set(dialogue.sends.map(exit => exit.message))];
+    return {
+      system: 'dialogue', key: dialogue.id, label: dialogue.name,
+      detail: [dialogue.whoName ? `par ${dialogue.whoName}` : '', `lancé par ${by.length ? by.join(', ') : 'rien'}`, sends.length ? `envoie ${sends.map(quoted).join(', ')}` : ''].filter(Boolean).join(' · '),
+      objects: new Map(), memories: new Set(), messages: new Set(sends), writes: new Set(sends), open: { at: 'dialogue', id: dialogue.id },
+    };
+  });
+
   const objectiveLines: LogicLine[] = steps.map((step, index) => {
     const isMemory = memoryIds.has(step.signal);
     const what = isMemory ? `mémoire ${quoted(memoryLabel(room, step.signal))}` : quoted(name(step.signal));
@@ -280,6 +302,7 @@ export function levelLogic(room: LogicRoom): LevelLogic {
     if (!hearers.has(id)) warnings.push({ text: `Le message ${quoted(id)} est envoyé, mais rien ne l’attend.`, open: line.open });
     else if (!senders.has(id)) warnings.push({ text: `Le message ${quoted(id)} est attendu, mais rien ne l’envoie.`, open: line.open });
   }
+  for (const line of dialogueLines) if (idle.has(line.key)) warnings.push({ text: `Le dialogue ${quoted(line.label)} n’est lancé par aucune réaction.`, open: line.open });
   for (const memory of memories) {
     const open: LogicOpen = { at: 'memory', id: memory.id };
     if (writers.has(memory.id) && !readers.has(memory.id)) warnings.push({ text: `La mémoire ${quoted(memory.label)} est écrite, mais rien ne la lit.`, open });
@@ -317,7 +340,7 @@ export function levelLogic(room: LogicRoom): LevelLogic {
 
   const sections: LogicSection[] = ([
     ['reaction', reactionLines], ['rule', ruleLines], ['builtin', builtinLines], ['animation', animationLines], ['terminal', terminalLines],
-    ['memory', memoryLines], ['message', messageLines], ['objective', objectiveLines],
+    ['dialogue', dialogueLines], ['memory', memoryLines], ['message', messageLines], ['objective', objectiveLines],
   ] as const).filter(([, lines]) => lines.length).map(([system, lines]) => ({ system, title: logicSystemTitles[system], lines }));
   return { sections, warnings, total: sections.reduce((sum, section) => sum + section.lines.length, 0) };
 }

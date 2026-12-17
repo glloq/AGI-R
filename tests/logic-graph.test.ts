@@ -24,3 +24,13 @@ test('graphe unique (AUTO-4, docs/97) : chaque ligne de la logique et chaque obj
   // Des pièces du plan pour filtrer.
   expect(node('object:zia-tremplin').piece).toBeDefined();
 });
+
+test('dialogue de ZIA (DG-1) : la réaction le lance, ses réponses envoient des messages', () => {
+  const graph = logicGraph(roomSchema.parse(complexeRoom()));
+  const node = graph.nodes.find(item => item.id === 'dialogue:chat-roux-caisse')!;
+  expect(node.label).toBe('Le Chat roux veut une caisse');
+  expect(node.detail).toContain('lancé par réaction');
+  expect(node.line?.open).toEqual({ at: 'dialogue', id: 'chat-roux-caisse' });
+  expect(graph.edges.some(item => item.from === 'reaction:ia-roux-oui' && item.to === node.id && item.kind === 'do')).toBe(true);
+  expect(graph.edges.some(item => item.from === node.id && item.to === 'message:roux-caisse-oui' && item.kind === 'do')).toBe(true);
+});

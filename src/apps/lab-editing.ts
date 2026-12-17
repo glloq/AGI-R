@@ -222,6 +222,11 @@ export function mountLabEditing(lab: LabEditingHost) {
     })(),
     // « Logique du niveau » (docs/62): a terminal opens in « ZIA », the objectives in the level's settings.
     terminal: entity => void terminalsMode().then(page => page?.open(entity)),
+    // A dialogue node of the graph (DG-1): « ZIA », section « Dialogues », on that dialogue (DG-2 adds `openDialogue`).
+    dialogue: id => void terminalsMode().then(page => {
+      if (page && 'openDialogue' in page && typeof page.openDialogue === 'function') (page.openDialogue as (id: string) => void)(id);
+      else void page?.setOn(true);
+    }),
     objectives: () => void openLevel('objectives'),
   })));
   async function automationMode() {

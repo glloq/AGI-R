@@ -11,7 +11,7 @@ import { drawLogicGraph } from './logic-graph-view';
 
 const origin: Record<LogicSystem, string> = {
   builtin: 'Intégré', reaction: 'Réaction', rule: 'Lien continu', animation: 'Animation',
-  terminal: 'ZIA', memory: 'Mémoire', message: 'Message', objective: 'Objectif',
+  terminal: 'ZIA', dialogue: 'Dialogue', memory: 'Mémoire', message: 'Message', objective: 'Objectif',
 };
 
 /** A projection of the native lines. The key is scoped to its family, never a new rule ID. */

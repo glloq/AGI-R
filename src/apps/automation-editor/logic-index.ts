@@ -21,7 +21,7 @@ export interface LogicIndexHost {
 }
 
 export const systemIcons: Readonly<Record<LogicSystem, IconName>> = {
-  builtin: 'sliders', reaction: 'bolt', rule: 'chain', animation: 'film', terminal: 'terminal', memory: 'memory', message: 'message', objective: 'flag',
+  builtin: 'sliders', reaction: 'bolt', rule: 'chain', animation: 'film', terminal: 'terminal', dialogue: 'message', memory: 'memory', message: 'message', objective: 'flag',
 };
 const systemHelp: Readonly<Record<LogicSystem, string>> = {
   builtin: 'Ce que les objets posés font seuls (pièges, plateformes, tremplins, convoyeurs, capsule). Réglé dans leur fiche de « Construire ».',
@@ -29,6 +29,7 @@ const systemHelp: Readonly<Record<LogicSystem, string>> = {
   rule: 'Tant qu’un état dure : un autre état. Le circuit des fils, dans « Câblage avancé ».',
   animation: 'Écrites dans « Animer » : ce qu’elles bougent, et ce qui les lance.',
   terminal: 'Le programme du terminal du niveau, dans « ZIA » : ce qu’il écrit et envoie.',
+  dialogue: 'Les dialogues dessinés dans « ZIA » : la réaction qui les lance, les messages que leurs réponses envoient.',
   memory: 'Les valeurs que réactions, terminal et objectifs se partagent.',
   message: 'Les signaux nommés : qui les envoie, qui les attend.',
   objective: 'Ce que le niveau attend du joueur (Réglages du niveau).',
@@ -36,7 +37,7 @@ const systemHelp: Readonly<Record<LogicSystem, string>> = {
 const openWords: Readonly<Record<LogicOpen['at'], string>> = {
   reaction: 'Ouvrir la fiche dans « Réactions »', memory: 'Ouvrir la fiche de la mémoire', rule: 'Ouvrir la règle dans « Câblage avancé »',
   animation: 'Ouvrir l’animation dans « Animer »', terminal: 'Ouvrir le terminal dans « ZIA »', objectives: 'Ouvrir les objectifs du niveau',
-  object: 'Régler l’objet dans « Construire »',
+  object: 'Régler l’objet dans « Construire »', dialogue: 'Ouvrir le dialogue dans « ZIA »',
 };
 
 /**
