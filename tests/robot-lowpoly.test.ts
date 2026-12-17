@@ -48,8 +48,14 @@ test('chenilles : les crampons avancent avec le robot, en sens contraires quand 
   const robot = new LowPolyRobot();
   let meshes = 0;
   robot.group.traverse(object => { if ((object as Mesh).isMesh) meshes++; });
-  // Same draw calls as before: hull, LEDs, 2 tracks, 2 grouser sets, neck, head, eyes, jaws.
+  // Same draw calls as before: hull, LEDs, 2 tracks, 2 grouser sets, neck, head, eyes, jaws. The
+  // overheat LED behind the head (lot ROBOT) is made at the first overheat only.
   expect(meshes).toBe(10);
+  expect(robot.group.getObjectByName('overheat-led')).toBeUndefined();
+  robot.warn(true);
+  expect(robot.group.getObjectByName('overheat-led')?.visible).toBe(true);
+  robot.warn(false);
+  expect(robot.group.getObjectByName('overheat-led')?.visible).toBe(false);
   expect(GROUSERS * 2).toBeGreaterThanOrEqual(32);
   robot.update([0, 0, 0], 0);
   robot.update([0, 0, -0.03], 0);

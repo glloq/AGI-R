@@ -571,7 +571,7 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .editor-topbar:not(.mesh-topbar) .editor-topbar-sep { margin: 0 2px; }
 /* Edit mode is not play: the game overlays of the view (interaction prompt « E · … », photo slots
    and exposure, robot view controls, aim, jump gauge, photo frame, touch button) are hidden. */
-.studio-shell[data-mode="edit"] .stage > :is([data-status], .photo-slots, .robot-view-controls, .robot-head, .robot-aim, .jump-charge, .photo-frame, .robot-lens, .interact-button, .robot-hud, .player-corner) { display: none !important; }
+.studio-shell[data-mode="edit"] .stage > :is([data-status], .photo-slots, .robot-view-controls, .robot-head, .robot-aim, .jump-charge, .photo-frame, .robot-lens, .interact-button, .robot-hud, .player-corner, .overheat-led-hud) { display: none !important; }
 /* In edit mode the bar covers the top of the view: overlays there move under it. */
 .studio-shell[data-mode="edit"] [data-hud] { top: 50px; }
 /* Inspector: the name first, proportions kept on the chosen axes. */
@@ -1628,3 +1628,9 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .eyes-boot-lid + .eyes-boot-lid { top: auto; bottom: 0; }
 [data-robot-booting] :is(.robot-aim, .photo-frame, .player-corner > *, .robot-head, .robot-view-controls, .photo-slots, .key-hints, .robot-modes, .capability-hud, .capability-hud > *, .announcement, .zia-notify, .zia-bubbles, [data-status], .interact-button, .jump-charge):not([data-boot-shown]) { visibility: hidden !important; }
 [data-robot-booting] [data-boot-shown] { visibility: visible; }
+
+/* The LED behind R-01's head seen from the robot view (lot ROBOT): blinks while the lamp overheated. */
+.overheat-led-hud { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); width: 10px; height: 10px; border-radius: 50%; background: #ff2414; box-shadow: 0 0 8px 2px rgb(255 36 20 / 0.7); pointer-events: none; animation: overheat-led 0.5s steps(1, end) infinite; z-index: 4; }
+.overheat-led-hud[hidden] { display: none; }
+@keyframes overheat-led { 50% { opacity: 0.15; box-shadow: none; } }
+@media (prefers-reduced-motion: reduce) { .overheat-led-hud { animation: none; } }

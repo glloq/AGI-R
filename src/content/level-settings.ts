@@ -4,7 +4,7 @@ import * as z from 'zod/mini';
  * Robot capabilities that a level or a campaign may give from the start, lock behind a floppy, or
  * forbid (docs/30-parametres-niveau.md § 3 bis). Pure data and functions: no DOM, no rendering.
  */
-export const capabilityIds = ['lamp', 'jump', 'camera', 'projector', 'zoom', 'gripper', 'photoMemory', 'notebook'] as const;
+export const capabilityIds = ['lamp', 'jump', 'camera', 'projector', 'zoom', 'gripper', 'photoMemory', 'notebook', 'boost'] as const;
 export type CapabilityId = typeof capabilityIds[number];
 
 /**
@@ -94,7 +94,7 @@ export function capabilityHudState(status: CapabilityStatus, known: boolean, act
  */
 export const DEFAULT_CAPABILITY_SOURCES: Readonly<Record<CapabilityId, CapabilitySource>> = {
   lamp: 'start', jump: 'start', camera: 'start', projector: 'start',
-  zoom: 'start', gripper: 'start', photoMemory: 'start', notebook: 'start',
+  zoom: 'start', gripper: 'start', photoMemory: 'start', notebook: 'start', boost: 'start',
 };
 
 /** The level wins over the campaign, the campaign over the engine default. */
@@ -140,7 +140,7 @@ export function capabilityStatus(id: CapabilityId, context: CapabilityContext): 
 /** Player-facing names (HUD, Studio). */
 export const capabilityLabels: Readonly<Record<CapabilityId, string>> = {
   lamp: 'Lampe', jump: 'Saut', camera: 'Appareil photo', projector: 'Projecteur',
-  zoom: 'Zoom', gripper: 'Pince', photoMemory: 'Mémoire photo', notebook: 'Carnet',
+  zoom: 'Zoom', gripper: 'Pince', photoMemory: 'Mémoire photo', notebook: 'Carnet', boost: 'Boost moteur',
 };
 
 /** Short reason shown when an action is refused for want of a capability. */

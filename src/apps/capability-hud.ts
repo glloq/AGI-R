@@ -19,6 +19,8 @@ export interface CapabilityHudActions {
   readonly lamp?: () => void;
   /** A tap on the button next to it: the boost on or off (as L, HJ-1). */
   readonly lampPower?: () => void;
+  /** The motor's boost icon pressed (true) or let go (false): as Maj held (lot ROBOT, answer 853). */
+  readonly boost?: (held: boolean) => void;
 }
 
 export function mountCapabilityHud(host: HTMLElement, actions: CapabilityHudActions = {}) {
@@ -58,6 +60,18 @@ export function mountCapabilityHud(host: HTMLElement, actions: CapabilityHudActi
     item.append(capabilityGlyph(descriptor.glyph, 'capability-glyph'), capabilityGlyph('lock', 'capability-lock', 14), tip);
     bar.append(item);
     items.set(descriptor.id, { item, state, note });
+    if (descriptor.id === 'boost' && actions.boost) {
+      // Held by touch (a phone has no Maj): the boost lasts while the finger stays on it.
+      item.classList.add('capability-tappable');
+      item.dataset.boostButton = '';
+      const release = () => actions.boost!(false);
+      item.addEventListener('pointerdown', event => {
+        event.preventDefault();
+        item.setPointerCapture?.(event.pointerId);
+        actions.boost!(true);
+      });
+      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) item.addEventListener(type, release);
+    }
     if (descriptor.id === 'lamp') {
       // Playable by touch (greg, 2026-12-10): the lamp switches on a tap, its power on the button next to it.
       if (actions.lamp) {

@@ -25,7 +25,7 @@ export interface KeyHintSource {
   readonly turn: boolean;
   /** The head can lean (the dial's buttons only, answer 340). */
   readonly lean: boolean;
-  readonly can: (capability: 'camera' | 'zoom' | 'projector' | 'lamp' | 'gripper' | 'notebook') => boolean;
+  readonly can: (capability: 'camera' | 'zoom' | 'projector' | 'lamp' | 'gripper' | 'notebook' | 'boost') => boolean;
   /** A photo to project (P). */
   readonly photo: boolean;
   /** The level uses ZIA: C opens her phone (lot Z-6). */
@@ -61,6 +61,7 @@ export function keyHints(source: KeyHintSource): { left: KeyHint[]; right: KeyHi
   if (source.can('notebook')) notes.push('M : carnet');
   if (source.zia) notes.push('C : téléphone de ZIA');
   if (source.can('lamp')) notes.push('F maintenu : boost');
+  if (source.can('boost')) notes.push('Maj maintenue : boost moteur');
   if (source.can('zoom')) notes.push('+ − ou molette : zoom (curseur à droite)');
   return { left, right, notes };
 }

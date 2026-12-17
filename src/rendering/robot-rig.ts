@@ -23,6 +23,8 @@ export interface RobotRig {
   readonly moving?: boolean;
   pointHead(lift: number, yaw: number, pitch: number, roll?: number): void;
   holdObject(held: boolean): void;
+  /** The LED behind the head lit or not (lot ROBOT: it blinks while the lamp overheated). */
+  warn?(lit: boolean): void;
   update(position: Vector3Tuple, heading: number, spin?: number): void;
   outline(points?: number[]): number[];
   readonly beltPhases: readonly number[];

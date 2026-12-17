@@ -1196,6 +1196,7 @@ export class View {
     const direction = new T.Vector3(...sight.direction);
     this.rig.crouch(look.charge ?? 0);
     this.rig.holdObject(Boolean(world.heldObject));
+    this.rig.warn?.(Boolean(world.body.overheated) && (!this.blinks || blinkOn(world.seconds)));
     // A mood adds to the aim, within the neck's travel and the head's limits.
     const express = (mood: MoodPose) => {
       this.rig.express(mood);
@@ -2395,7 +2396,9 @@ export class View {
    * frame signature, so a blink costs two frames a second and a room at rest stays at rest.
    */
   blinkKey(world: World) {
-    return this.blinks && world.countingDown ? blinkPhase(world.seconds) : '';
+    // The LED behind the head blinks while the lamp overheated (lot ROBOT): two frames a second.
+    const overheat = world.body.overheated && this.blinks ? `h${blinkPhase(world.seconds)}` : world.body.overheated ? 'h' : '';
+    return (this.blinks && world.countingDown ? blinkPhase(world.seconds) : '') + overheat;
   }
 
   /** What every console screen shows now: part of the frame signature (boot, blink, floppy). */
