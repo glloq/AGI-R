@@ -53,7 +53,7 @@ export const logicSystemTitles: Readonly<Record<LogicSystem, string>> = {
   memory: 'Mémoires', message: 'Messages', objective: 'Objectifs',
 };
 
-export type LogicRoom = Pick<Room, 'entities' | 'links'> & Partial<Pick<Room, 'reactions' | 'memories' | 'animations' | 'terminals' | 'objectives'>>;
+export type LogicRoom = Pick<Room, 'entities' | 'links'> & Partial<Pick<Room, 'reactions' | 'memories' | 'animations' | 'terminals' | 'objectives' | 'ziaKeywords'>>;
 
 // ---- What a piece of data names ----------------------------------------------------------------
 
@@ -104,6 +104,8 @@ function collect(value: unknown, refs: Refs): void {
     if (typeof o.clip === 'string') refs.clipsStarted.add(o.clip);
   } else {
     role(refs, o.entity, 'reads');
+    // A choice of a ZIA step (`{ label, send }`): the player's answer sends that message.
+    if (typeof o.send === 'string') refs.sent.add(o.send);
     if (typeof o.memory === 'string') refs.memoriesRead.add(o.memory);
     if (typeof o.clip === 'string') refs.clipsRead.add(o.clip);
   }
@@ -225,6 +227,8 @@ export function levelLogic(room: LogicRoom): LevelLogic {
     for (const id of refs.sent) add(senders, id, who);
     for (const id of refs.heard) add(hearers, id, who);
   }
+  // ZIA's keywords (phone): a matched word can send a message to the logic.
+  for (const entry of room.ziaKeywords?.entries ?? []) if (entry.send) add(senders, entry.send, `ZIA (mot-clé ${quoted(entry.id)})`);
   for (const step of steps) if (memoryIds.has(step.signal)) add(readers, step.signal, 'les objectifs');
   for (const link of room.links) if (memoryIds.has(link.from)) add(readers, link.from, 'un fil du câblage');
   const memoryLines: LogicLine[] = memories.map(memory => {
