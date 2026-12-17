@@ -340,3 +340,26 @@
 /* Lot IA-3: a message of another AI of the cast, in her colour. */
 .zia-bubble[data-who]:not([data-who="zia"]) { border-color: var(--cast-ink); }
 .zia-bubble-head select.zia-who { width: auto; font-weight: 700; }
+
+/* Lot DG-2 (docs/98): the dialogues of the AIs, in nodes. */
+.term-panel[data-term-view="ia-dialogues"] { display: flex; flex-direction: column; }
+.term-panel[data-term-view="ia-dialogues"] .dlg-graph-box { flex: 1; height: auto; min-height: 360px; resize: none; }
+.dlg-list button { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; }
+.dlg-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.dlg-palette { display: flex; flex-wrap: wrap; gap: 4px; }
+.dlg-tabs { display: flex; gap: 2px; flex-wrap: wrap; margin-bottom: 4px; }
+.dlg-tab { display: flex; border: 1px solid #263844; border-bottom: 0; border-radius: 5px 5px 0 0; background: #0f1b22; }
+.dlg-tab[aria-selected="true"] { background: #172833; border-color: var(--accent); }
+.dlg-tab button { background: none; border: 0; padding: 3px 7px; color: inherit; }
+.dlg-node.is-start rect:first-child { stroke: var(--accent); }
+.dlg-port { fill: #0a1218; stroke: #7fb8a0; stroke-width: 1.5; }
+.dlg-port.is-out { cursor: crosshair; }
+.dlg-port.is-linked { fill: #7fb8a0; }
+.dlg-out-label { fill: #9fb6c0; font-size: 11px; pointer-events: none; }
+.term-edge.dlg-sends { stroke-dasharray: 5 3; }
+.dlg-ghost { pointer-events: none; opacity: .7; }
+.dlg-outs { padding-left: 18px; display: grid; gap: 4px; }
+.dlg-outs li { display: flex; gap: 4px; }
+.dlg-outs input { min-width: 0; flex: 1; }
+.dlg-sends { list-style: none; padding: 0; display: grid; gap: 4px; }
+.dlg-sends input { width: 9em; }

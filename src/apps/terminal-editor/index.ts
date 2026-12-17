@@ -30,6 +30,7 @@ import { renderReplies } from './replies';
 import { renderExchange, renderExchangeList, renderTemplates } from './exchanges';
 import { renderKeywords } from './keywords';
 import { renderMoods } from './moods';
+import { renderDialogueEditor, type DialogueEditorState } from './dialogue-editor';
 import { threeColumns } from '../panel-columns';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
@@ -42,11 +43,12 @@ export interface TerminalEditorHost {
 }
 export type TerminalEditor = ReturnType<typeof mountTerminalEditor>;
 
-type Tab = 'exchanges' | 'templates' | 'keywords' | 'moods' | 'general' | ElementKind | 'conditions' | 'signals' | 'animations' | 'replies' | 'test';
+type Tab = 'ia-dialogues' | 'exchanges' | 'templates' | 'keywords' | 'moods' | 'general' | ElementKind | 'conditions' | 'signals' | 'animations' | 'replies' | 'test';
 interface Section { readonly id: Tab; readonly label: string; readonly count?: ElementKind; readonly hint: string }
 /** The sections of the level's terminal (docs/48 § 6.4, U3): what the author does often first. */
 /** ZIA herself (lot ZA-1, docs/85): what she says and when, her typical replies. */
 const ziaSections: readonly Section[] = [
+  { id: 'ia-dialogues', label: 'Dialogues', hint: 'Ce que disent ZIA et les autres IA, en nœuds : messages, questions, attentes, humeurs. Automatiser les lance' },
   { id: 'exchanges', label: 'Échanges', hint: 'Ce que ZIA dit et quand : phrases, questions et réponses du joueur, en conversation' },
   { id: 'keywords', label: 'Mots-clés', hint: 'Ce que ZIA répond aux mots que le joueur lui écrit sur le téléphone' },
   { id: 'moods', label: 'Humeurs et affection', hint: 'Ses humeurs, son visage, son ton ; son affection pour R-01 et ce qui la change' },
@@ -93,6 +95,8 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
   let node: string | undefined;
   let reply: string | undefined;
   let exchange: string | undefined;
+  /** Lot DG-2: the dialogues open in tabs, the one shown, its chosen node. */
+  const dialogueState: DialogueEditorState = { open: [] };
   /** Nodes picked together in the graph (Ctrl / Maj + clic): copied, pasted, removed, moved at once. */
   let picked = new Set<string>();
   let nodeClipboard: DialogueNode[] = [];
@@ -709,6 +713,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     const target = program();
     library.replaceChildren();
     const exchanges = { room: () => room(), commit: (candidate: Room) => commitRoom(candidate), report: (text: string) => report(text), chosen: () => exchange, choose: (id: string | undefined) => { exchange = id; render(); } };
+    if (tab === 'ia-dialogues') { test.hide(); renderDialogueEditor({ room: () => room(), commit: candidate => commitRoom(candidate), report: text => report(text), refresh: () => render() }, dialogueState, library, panel, settings); return; }
     if (tab === 'exchanges') { test.hide(); renderExchangeList(exchanges, library); renderExchange(exchanges, panel, settings); return; }
     if (tab === 'moods') { test.hide(); renderMoods({ ...exchanges, open: id => { exchange = id; tab = 'exchanges'; render(); } }, panel, settings); return; }
     if (tab === 'keywords') { test.hide(); renderKeywords(exchanges, panel, settings); return; }
@@ -761,7 +766,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     const settingsScroll = inspector.scrollTop;
     renderPanel();
     renderInspector(items);
-    previewFold.hidden = tab === 'exchanges' || tab === 'templates' || tab === 'keywords' || tab === 'moods' || !target;
+    previewFold.hidden = tab === 'ia-dialogues' || tab === 'exchanges' || tab === 'templates' || tab === 'keywords' || tab === 'moods' || !target;
     places.render();
     castBar.render();
     panel.scrollTop = scroll;
@@ -852,6 +857,15 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
       const target = entity ? room()?.terminals?.find(item => item.entity === entity) : undefined;
       if (target) { current = target.id; tab = 'general'; }
       else if (entity && freeTerminalEntities(room()!).some(item => item.id === entity)) { entitySelect.value = entity; tab = 'general'; }
+      render();
+    },
+    /** Lot DG-2: opens the ZIA tab on a dialogue of the level (Automatiser's « Dialogue » node). */
+    async openDialogue(id: string) {
+      await setOn(true);
+      if (!dialogueState.open.includes(id)) dialogueState.open = [...dialogueState.open, id];
+      dialogueState.current = id;
+      dialogueState.node = undefined;
+      tab = 'ia-dialogues';
       render();
     },
     dispose() {
