@@ -460,15 +460,16 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
    * sensor makes it act (`when`), or commanding it (`do`). Without a selection: a first trigger
    * and a first action found in the room.
    */
-  function newReaction(mode?: 'when' | 'do') {
+  /** `chosen` (AUTO-3, « Capacités »): the trigger or the action the author picked on the object. */
+  function newReaction(mode?: 'when' | 'do', chosen?: { readonly when?: Trigger; readonly step?: Step }) {
     if (!room || !editing()) return;
     if (reactions().length >= REACTION_LIMITS.reactions) return host.report(`Une salle compte au plus ${REACTION_LIMITS.reactions} réactions.`);
     const picked = objects().find(item => item.id === host.selected());
     const { starts, commands } = picked ? reactionShortcuts(room, picked) : {};
     const how = mode ?? (starts ? 'when' : commands ? 'do' : undefined);
-    const when: Trigger = (how === 'when' && starts?.make()) || defaultTrigger(picked?.id);
+    const when: Trigger = chosen?.when ?? ((how === 'when' && starts?.make()) || defaultTrigger(picked?.id));
     const target = objects().find(item => item.id !== picked?.id && objectActions(room!, item).length);
-    const first: Step = (how === 'do' && commands?.make()) || (target && objectActions(room, target)[0]?.make()) || { do: 'wait', seconds: 1 };
+    const first: Step = chosen?.step ?? ((how === 'do' && commands?.make()) || (target && objectActions(room, target)[0]?.make()) || { do: 'wait', seconds: 1 });
     const name = picked ? (how === 'do' ? `Commander ${picked.label}` : `Quand ${picked.label}`) : 'Nouvelle réaction';
     const id = freshId(name, roomIds(room));
     const reaction: Reaction = { id, label: name.slice(0, 80), when: [when], do: [first], rerun: 'ignore' };
@@ -1773,7 +1774,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     openMemory(id: string) { if (memories().some(item => item.id === id)) choose({ kind: 'memory', id }); },
     /** Starts a new reaction from the object selected: started by it, or commanding it. */
     insertReaction,
-    create: (mode?: 'when' | 'do') => newReaction(mode),
+    create: (mode?: 'when' | 'do', chosen?: { readonly when?: Trigger; readonly step?: Step }) => newReaction(mode, chosen),
   };
 }
 export type ReactionsPanel = ReturnType<typeof mountReactionsPanel>;

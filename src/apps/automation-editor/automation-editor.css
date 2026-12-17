@@ -759,3 +759,12 @@
   .auto-rule { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
   .auto-rule > *, .auto-rule .auto-term { flex: none; flex-wrap: nowrap; }
 }
+
+/* « Capacités » (AUTO-3, docs/97): chips of what the selected object signals and does. */
+.auto-abilities { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; min-height: 0; }
+.auto-abilities[hidden] { display: none; }
+.auto-abilities .logic-new button { border-radius: 14px; padding: 4px 10px; font-size: .82rem; }
+.auto-abilities [data-ability-group="when"] button { border-color: #3aa58e; }
+.auto-abilities [data-ability-group="do"] button { border-color: #e0a35c; }
+.auto-abilities .ability-builtin { margin: 2px 0; padding: 4px 8px; border-left: 3px dashed #8894a0; font-style: italic; font-size: .84rem; }
+.auto-abilities :is(button):focus-visible { outline: 2px solid #9de8db; outline-offset: -2px; }

@@ -34,6 +34,7 @@ import type { LogicOpen } from '../../content/level-logic';
 import { markAt, planMarks, planWires, reactionWires, type PlanMark, type PlanMarkRole } from '../../content/plan-wiring';
 import type { Reaction } from '../../content/reactions';
 import { roomPreview } from './room-preview';
+import { mountAbilities } from './abilities-panel';
 import { mountPlanPanel } from '../plan/plan-panel';
 import { viewLease } from '../plan/view-lease';
 
@@ -57,7 +58,7 @@ export type AutomationEditor = ReturnType<typeof mountAutomationEditor>;
 /** `view`: « Réactions » (docs/45) or « Câblage avancé » (the graph); absent until the author chose one. */
 type View = 'reactions' | 'wiring' | 'mixed';
 /** `share`: the panel's part of the height for the graph; `rxShare` for « Réactions », where the card needs more. */
-interface Prefs { share: number; rxShare: number; collapsed: boolean; wide: boolean; fit: boolean; all: boolean; big: boolean; zoom: number; view?: Exclude<View, 'mixed'>; left?: 'logic' | 'tree' }
+interface Prefs { share: number; rxShare: number; collapsed: boolean; wide: boolean; fit: boolean; all: boolean; big: boolean; zoom: number; view?: Exclude<View, 'mixed'>; left?: 'logic' | 'tree' | 'abilities' }
 const PREFS_KEY = 'agi-r.automation-editor.v1';
 /** Narrower than this, the dock takes the width under the settings whatever the choice (q. 580). */
 const WIDE_BELOW = 1280;
@@ -137,7 +138,7 @@ function loadPrefs(): Prefs {
     prefs.wide = stored.wide === true;
     if (typeof stored.zoom === 'number' && Number.isFinite(stored.zoom)) prefs.zoom = Math.max(ZOOM.min, Math.min(ZOOM.max, stored.zoom));
     if (stored.view === 'reactions' || stored.view === 'wiring') prefs.view = stored.view;
-    if (stored.left === 'logic' || stored.left === 'tree') prefs.left = stored.left;
+    if (stored.left === 'logic' || stored.left === 'tree' || stored.left === 'abilities') prefs.left = stored.left;
   } catch { /* Private browsing or a damaged entry: the default layout. */ }
   return prefs;
 }
@@ -875,7 +876,8 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
    */
   const showView = (wanted: View) => { if (currentView() !== wanted || (editor.editing && prefs.collapsed)) dock.querySelector<HTMLButtonElement>(`[data-auto-view="${wanted}"]`)!.click(); };
   const index = presentationIndex();
-  const createReaction = (mode: 'when' | 'do') => { showView('reactions'); reactionsPanel.create(mode); };
+  const createReaction = (mode: 'when' | 'do', chosen?: Parameters<typeof reactionsPanel.create>[1]) => { showView('reactions'); reactionsPanel.create(mode, chosen); };
+  const buildObject = (entity: string) => { editor.select(entity); (lab.host.querySelector<HTMLElement>('[data-atelier-build]') ?? document.querySelector<HTMLElement>('[data-atelier-build]'))?.click(); };
   // AUTO-2 (docs/97): the right panel shows the 3D view, then what the selected object does.
   const objectSheet = document.createElement('section');
   objectSheet.className = 'auto-object';
@@ -907,7 +909,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       else if (target.at === 'rule') { showView('wiring'); openRule(target); }
       else if (target.at === 'animation') lab.animate(target.clip);
       else if (target.at === 'terminal') lab.terminal?.(target.entity);
-      else if (target.at === 'object') { editor.select(target.entity); (lab.host.querySelector<HTMLElement>('[data-atelier-build]') ?? document.querySelector<HTMLElement>('[data-atelier-build]'))?.click(); }
+      else if (target.at === 'object') buildObject(target.entity);
       else lab.objectives?.();
     },
   }, signal, objectSheet);
@@ -925,12 +927,19 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     create: createReaction,
     logic: () => { host.querySelector<HTMLButtonElement>('[data-left-tab="logic"]')?.click(); logicIndex.focus(); },
   }, signal);
-  for (const tab of host.querySelectorAll<HTMLButtonElement>('[data-left-tab="logic"], [data-left-tab="tree"]')) {
+  // « Capacités » (AUTO-3, docs/97): what the selected object can signal and do, one click to a reaction.
+  const abilities = mountAbilities(host.querySelector<HTMLElement>('[data-auto-abilities]')!, {
+    room, selected: () => editor.selection?.id,
+    create: (mode, chosen) => createReaction(mode, chosen),
+    build: buildObject,
+  }, signal);
+  for (const tab of host.querySelectorAll<HTMLButtonElement>('[data-left-tab="logic"], [data-left-tab="tree"], [data-left-tab="abilities"]')) {
     tab.addEventListener('click', () => {
       if (!on) return;
-      prefs.left = tab.dataset.leftTab as 'logic' | 'tree';
+      prefs.left = tab.dataset.leftTab as 'logic' | 'tree' | 'abilities';
       savePrefs();
       logicIndex.fill(true);
+      if (prefs.left === 'abilities') abilities.fill(true);
     }, { signal });
   }
   /** The view shown: the author's choice; before any, the wiring for a room built with wires only. */
@@ -1085,6 +1094,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       return render();
     }
     logicIndex.fill();
+    abilities.fill();
     if (currentView() === 'mixed') {
       mixed ??= mountMixed(mixedRoot, logicIndex.visit, commit, createReaction);
       mixed.fill(current, index(current), chosen);
