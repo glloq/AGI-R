@@ -1,7 +1,7 @@
 import { CUE_ASSETS, type SynthAsset } from '../../audio/cue-assets';
 import { type Cue, type VariantId } from '../../audio/cues';
 import { SoundPlayer } from '../../audio/sound-player';
-import { zzfxLength, ZZFX_RATE } from '../../audio/zzfx';
+import { zzfxLength, zzfxSamples, ZZFX_RATE } from '../../audio/zzfx';
 import { AUDIO_PROFILES } from '../../content/audio-profiles';
 import { isEngineCue, MAX_PART_REPEAT, MAX_SOUND_HITS, MAX_SOUND_PARTS, soundDependencies, type SoundEdges, type SoundPart } from '../../content/sound-bank';
 import { MAX_SOUND_VARIANTS, type Room } from '../../content/room';
@@ -142,6 +142,42 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   };
   let edited: (() => boolean) | undefined;
   const drafts: Library = {};
+  // Keep only small SVG paths. The actual PCM is discarded after deriving peaks.
+  const wavePaths = new Map<string, string>();
+  function waveform(ref: Track['ref'], trim = 0) {
+    const variant = !isEngineCue(ref) ? libraryOf(host.room())[ref] : undefined;
+    if (!variant?.zzfx || variant.parts) return;
+    const key = JSON.stringify([variant.zzfx, variant.seed, trim]);
+    let path = wavePaths.get(key);
+    if (path === undefined) {
+      const samples = zzfxSamples(variant.zzfx, variant.seed ?? 1);
+      const first = Math.round(samples.length * Math.max(0, trim));
+      const last = samples.length - Math.round(samples.length * Math.max(0, -trim));
+      const bars = Array.from({ length: 28 }, (_, bar) => {
+        let peak = 0;
+        const from = Math.floor(first + (last - first) * bar / 28);
+        const to = Math.floor(first + (last - first) * (bar + 1) / 28);
+        for (let n = from; n < to; n++) peak = Math.max(peak, Math.abs(samples[n]!));
+        return peak;
+      });
+      const loudest = Math.max(...bars, 0.001);
+      path = bars.map((peak, i) => {
+        const half = Math.max(0.35, 7 * peak / loudest);
+        return `M${i + 0.5} ${(8 - half).toFixed(2)}V${(8 + half).toFixed(2)}`;
+      }).join('');
+      if (wavePaths.size >= 24) wavePaths.clear();
+      wavePaths.set(key, path);
+    }
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.classList.add('compo-wave');
+    svg.setAttribute('viewBox', '0 0 28 16');
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('aria-hidden', 'true');
+    const ink = document.createElementNS(svg.namespaceURI, 'path');
+    ink.setAttribute('d', path);
+    svg.append(ink);
+    return svg;
+  }
   const libraryOf = (room: Room | undefined): Library => ({ ...room?.settings?.soundLibrary, ...drafts });
   const withDrafts = (room: Room | undefined): Room | undefined => room
     ? { ...room, settings: { ...room.settings, soundLibrary: libraryOf(room) } }
@@ -186,6 +222,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   };
   const add = button('+ Piste', () => addTrack());
   add.dataset.timelineAdd = '';
+  add.insertAdjacentHTML('afterbegin', icon('plus'));
   const choices = () => [
     ...groups.map(group => el('optgroup', { label: group.label }, ...group.entries.map(entry => el('option', { value: entry.ref }, entry.label)))),
     ...Object.entries(drafts).flatMap(([ref, draft]) => draft ? [el('option', { value: ref }, draft.label)] : []),
@@ -224,6 +261,9 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     if (repeat < maximum || repeat === MAX_PART_REPEAT || repeat === available) warning.textContent = `${repeat} passages : limite de la piste ou du nombre de sons atteinte.`;
   }, 'Répéter le bloc sélectionné jusqu’à la fin de la zone affichée, sans chevauchement');
   repeatFill.dataset.timelineFill = '';
+  repeatFill.insertAdjacentHTML('afterbegin', icon('loop'));
+  trimButton.insertAdjacentHTML('afterbegin', icon('knife'));
+  fadeButton.insertAdjacentHTML('afterbegin', '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19 20 5v14z"/></svg>');
 
   function renderTimeline() {
     const seconds = visibleSeconds = span();
@@ -343,7 +383,8 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     const gain = el('input', { type: 'range', min: '0', max: '100', step: '1', value: String(Math.round(track.gain * 100)),
       ariaLabel: `Volume de la piste ${rowNo}` });
     gain.dataset.timelineGain = String(index);
-    const controls = el('div', { className: 'timeline-settings' }, sound, field('Fois', repeat), remove, gain);
+    const trackLabel = el('strong', { className: 'compo-track-label' }, `Piste ${String(rowNo).padStart(2, '0')}`);
+    const controls = el('div', { className: 'timeline-settings' }, trackLabel, remove, sound, field('Fois', repeat), gain);
     const strip = el('div', { className: 'timeline-strip' });
     gain.oninput = () => {
       stop();
@@ -383,6 +424,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   function blocks(track: Clip, index: number, seconds: number, rowNo: number, room: Room | undefined, strip: HTMLElement) {
     const length = clipSeconds(room, track);
     const editable = buffered(track.ref);
+    const wave = waveform(track.ref, track.trim);
     const shape = (ratio: number, side: 'start' | 'end', kind: 'trim' | 'fade') => {
       const edge = el('span', { className: `compo-edge compo-edge-${side} compo-edge-${kind}`, ariaHidden: 'true' });
       edge.style.width = `${ratio * 100}%`;
@@ -395,6 +437,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
       block.style.width = `max(6px, ${(Math.max(0.02, length) / seconds) * 100}%)`;
       block.dataset.timelineBlock = `${index}:${hit}`;
       block.toggleAttribute('data-buffered-edit', editable);
+      if (wave) block.append(wave.cloneNode(true));
       if (track.trim) block.append(shape(Math.min(0.16, Math.abs(track.trim)), track.trim > 0 ? 'start' : 'end', 'trim'));
       if (track.fadeIn) block.append(shape(track.fadeIn, 'start', 'fade'));
       if (track.fadeOut) block.append(shape(track.fadeOut, 'end', 'fade'));
@@ -591,8 +634,12 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   const inspector = el('section', { className: 'compo-inspector', ariaLabel: 'Inspecteur du compositeur' },
     el('h3', {}, 'Inspecteur'), settings, el('details', {}, el('summary', {}, 'Affectation'), field('Joue à la place de', replaces)));
   const timeline = el('div', { className: 'timeline' }, el('div', { className: 'timeline-top' }, el('span', {}, 'Pistes'), el('div', { className: 'timeline-timebar' }, ruler, seek)), lanes, el('div', { className: 'compo-playhead-rail', ariaHidden: 'true' }, marker, head));
+  const toolbar = el('div', { className: 'timeline-actions' },
+    el('div', { className: 'compo-tools', role: 'group', ariaLabel: 'Lecture de la composition' }, play, reset),
+    el('div', { className: 'compo-tools compo-edit-tools', role: 'group', ariaLabel: 'Outils de montage' }, add, repeatFill, trimButton, fadeButton),
+    el('div', { className: 'compo-tools timeline-zoom', role: 'group', ariaLabel: 'Zoom de la timeline' }, zoomOut, extent, zoomIn));
   const center = el('div', { className: 'compo-center' },
-    el('div', { className: 'timeline-actions' }, play, reset, add, repeatFill, trimButton, fadeButton, el('div', { className: 'timeline-zoom', role: 'group', ariaLabel: 'Zoom de la timeline' }, zoomOut, extent, zoomIn), total), el('div', { className: 'compo-scroll' }, timeline), warning);
+    toolbar, el('div', { className: 'compo-scroll' }, timeline), el('footer', { className: 'compo-status' }, total, warning));
   const work = el('div', { className: 'compo-work' });
   const initiallyCollapsed = matchMedia('(max-width: 860px)').matches;
   threeColumns(work, catalogue, center, inspector, {
@@ -605,9 +652,11 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   close.className = 'compo-close';
   close.ariaLabel = 'Fermer le compositeur';
   close.insertAdjacentHTML('afterbegin', icon('close'));
+  const title = el('h2', { id: 'compo-title' }, 'Atelier ZzFX');
+  const label = el('label', { className: 'compo-name' }, el('span', {}, 'Composition'), name);
   const form = el('form', { className: 'timeline-form' },
-    el('header', { className: 'compo-header' }, name,
-      el('button', { type: 'submit' }, 'Enregistrer dans le niveau'), volumeControl, close), work);
+    el('header', { className: 'compo-header' }, title, label,
+      el('button', { type: 'submit', className: 'compo-save', ariaLabel: 'Enregistrer dans le niveau' }, 'Enregistrer'), volumeControl, close), work);
   form.dataset.timelineComposer = '';
   head.hidden = true;
   form.onsubmit = event => {
@@ -628,7 +677,15 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     }
     if (host.commit({ ...room, settings: { ...room.settings, soundLibrary } })) dialog.close();
   };
-  dialog.onclose = stop;
+  const previousLabel = dialog.getAttribute('aria-label');
+  const previousLabelledby = dialog.getAttribute('aria-labelledby');
+  dialog.setAttribute('aria-labelledby', title.id);
+  dialog.onclose = () => {
+    stop();
+    if (previousLabelledby !== null) dialog.setAttribute('aria-labelledby', previousLabelledby);
+    else dialog.removeAttribute('aria-labelledby');
+    if (previousLabel !== null) dialog.setAttribute('aria-label', previousLabel);
+  };
   render();
   dialog.replaceChildren(form);
   dialog.showModal();

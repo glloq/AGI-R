@@ -127,6 +127,7 @@ test('Sons : le réglage ZzFX du compositeur enregistre une copie native et lais
   await dialog.getByRole('button', { name: 'Appliquer à ce bloc' }).click();
   await expect(dialog.locator('[data-timeline-sound="1"] option:checked')).toHaveText('Bip témoin · réglé');
   const block = dialog.locator('[data-timeline-block="1:0"]');
+  await expect(block.locator('svg.compo-wave path')).toHaveAttribute('d', /^M/);
   await dialog.getByRole('button', { name: 'Rogner', exact: true }).click();
   await block.press('Shift+ArrowLeft');
   await expect(block.locator('.compo-edge-start.compo-edge-trim')).toBeVisible();
@@ -221,4 +222,24 @@ test('Sons : repère d’écoute, pause réelle et reprise sans relancer le mont
   await expect(play).toHaveAccessibleName('Écouter la composition');
   await expect(head).toBeHidden();
   await expect(seek).toHaveValue('0');
+});
+
+test('Sons : titre et commandes restent lisibles sur un écran étroit', async ({ page }) => {
+  await page.setViewportSize({ width: 430, height: 820 });
+  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  const studio = page.getByRole('region', { name: 'Sons' });
+  await expect(studio).toBeVisible({ timeout: 25_000 });
+  const create = page.locator('[data-panel="left"] .sound-left').getByRole('tab', { name: 'Création' });
+  if (!await create.isVisible()) await page.getByRole('button', { name: 'Sources et bibliothèque' }).click();
+  await create.click();
+  await page.locator('[data-new-composite]').click();
+  const dialog = page.getByRole('dialog', { name: 'Atelier ZzFX' });
+  await expect(dialog.getByRole('heading', { name: 'Atelier ZzFX' })).toBeVisible();
+  await expect(dialog.getByLabel('Nom du son')).toBeVisible();
+  await expect(dialog.getByRole('group', { name: 'Outils de montage' })).toBeVisible();
+  await expect(dialog.getByRole('slider', { name: 'Volume de la piste 1' })).toBeVisible();
+  const header = dialog.locator('.compo-header');
+  await expect.poll(() => header.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThan(2);
+  await dialog.getByRole('button', { name: 'Fermer le compositeur' }).click();
+  await expect(dialog).toBeHidden();
 });
