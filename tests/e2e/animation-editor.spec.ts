@@ -108,7 +108,7 @@ test.describe('atelier d’animation', () => {
     for (const seconds of [1, 2]) {
       await seek(page, seconds);
       await canvas.focus();
-      await page.keyboard.press('r');
+      await page.keyboard.press('Shift+R');
       await expect(page.locator('[data-anim-key]')).toHaveClass(/is-waiting/);
       if (seconds === 1) await shot(page, testInfo, '02-pose-en-attente');
       await page.locator('[data-anim-key]').click();

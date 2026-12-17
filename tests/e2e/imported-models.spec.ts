@@ -16,10 +16,11 @@ async function importer(page: Page, name: string, bytes = fixture(name)) {
 }
 
 async function newEmptyRoom(page: Page) {
-  await page.goto('./?page=studio');
+  await page.goto('./?page=studio&scene=noir');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Nouvelle scène' }).click();
+  await page.locator('[data-new-template]').evaluate(details => { (details as HTMLDetailsElement).open = true; });
   await page.getByLabel(/^Modèle de salle/).selectOption('empty');
   await page.getByLabel('Largeur (m)').fill('4');
   await page.getByRole('button', { name: 'Créer et éditer' }).click();

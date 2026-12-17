@@ -82,7 +82,7 @@ test('mouvements : la fiche lit les mouvements, la chronologie les place, les cl
   const canvas = page.locator('canvas[data-robot-model]');
   await canvas.focus();
   for (let step = 0; step < 4; step++) await page.keyboard.press('PageUp');
-  await page.keyboard.press('r');
+  await page.keyboard.press('Shift+R');
   await expect(status).toContainText('Pose en attente');
   await page.keyboard.press('k');
   await expect(status).toContainText('clés posées');

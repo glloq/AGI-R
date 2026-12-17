@@ -15,6 +15,8 @@ import type { AutomationEditor } from './automation-editor';
 import type { TerminalEditor } from './terminal-editor';
 import type { SoundEditor } from './sound-editor';
 import type { MeshEditor } from './mesh-editor';
+import { NEW_SCENE_STYLES } from '../content/new-scene-styles';
+import { planPreviewSvg } from './plan-preview';
 import { buildTemplate, roomTemplates, type TemplateId } from '../content/room-templates';
 import { imagePicker } from './image-picker';
 import { describeError } from '../content/validation-messages';
@@ -432,9 +434,44 @@ export function mountLabEditing(lab: LabEditingHost) {
       editor.openDuct(id);
     },
   });
+  // « Nouvelle scène » compacte (lot CONSTRUIRE-2, notes 77-78) : un style de départ en un clic,
+  // son plan dessiné dessous ; « Créer ce plan » le construit, « Modifier ce plan… » l'ouvre en 2D.
+  const styles = host.querySelector<HTMLElement>('[data-new-styles]')!;
+  const preview = host.querySelector<HTMLElement>('[data-new-preview]')!;
+  const summary = host.querySelector<HTMLElement>('[data-new-summary]')!;
+  let style = NEW_SCENE_STYLES[0]!;
+  let stylePlan = style.make();
+  const showStyle = () => {
+    stylePlan = style.make();
+    preview.innerHTML = planPreviewSvg(stylePlan);
+    summary.textContent = style.summary;
+    for (const button of styles.querySelectorAll<HTMLButtonElement>('[data-new-style]')) button.setAttribute('aria-pressed', String(button.dataset.newStyle === style.id));
+    newRoomDialog.dataset.newStyle = style.id;
+  };
+  styles.replaceChildren(...NEW_SCENE_STYLES.map(item => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.newStyle = item.id;
+    button.textContent = item.label;
+    button.title = item.summary;
+    button.onclick = () => { style = item; showStyle(); };
+    return button;
+  }));
+  showStyle();
+  host.querySelector<HTMLButtonElement>('[data-new-create]')!.onclick = async () => {
+    try {
+      const room = floorPlanRoom(stylePlan, `salle-${style.id}`, style.label);
+      newRoomDialog.close();
+      guide.textContent = 'Nouvelle salle : glissez des éléments du catalogue dans la vue, réglez-les dans l’inspecteur, puis « Jouer ».';
+      lab.authored({ id: room.id, guide: `${room.title} : salle créée depuis un style de départ.` });
+      await edit(room);
+    } catch (error) {
+      summary.textContent = describeError(error);
+    }
+  };
   host.querySelector<HTMLButtonElement>('[data-open-floor-plan]')!.onclick = () => {
     newRoomDialog.close();
-    floorPlan.open();
+    floorPlan.open(undefined, { plan: stylePlan, title: style.label });
   };
   host.querySelector<HTMLButtonElement>('[data-new-room-close]')!.onclick = () => newRoomDialog.close();
   // Header « Plan » : edits the plan of the room being edited, or starts a new one.

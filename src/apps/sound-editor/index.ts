@@ -38,7 +38,7 @@ import { KeptPrefs, SOUND_PREFS_KEY } from '../kept-prefs';
 import { materialSoundsPane } from './material-sounds-pane';
 import { planLayers } from '../plan/plan-layers';
 import { drawGroundNoise, FAMILY_COLOURS, groundFamilies, groundObjects } from './ground-noise';
-import { knockSettings } from '../../audio/impacts';
+import { bumpSettings, knockSettings } from '../../audio/impacts';
 import { SOUND_FAMILY_LABELS } from '../../content/material-sounds';
 import { soundEnabled } from '../layout';
 import { drawPlan, type PlanObject } from '../plan/render';
@@ -102,6 +102,8 @@ const actionLabels: Record<ActionSound, string> = {
   'answer-error': 'Réponse incorrecte',
   'zia-message': 'Nouveau message de ZIA',
   'zia-network': 'Réseau de ZIA retrouvé',
+  bump: 'Choc du robot contre un obstacle',
+  landing: 'Atterrissage dur du robot',
 };
 
 function assignmentField(room: Room, label: string, original: Cue, current: CueAssignment | undefined, change: (value: CueAssignment | undefined) => void) {
@@ -986,7 +988,8 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   updateKinds();
   showLibrary();
   // « Robot » : the sounds of its actions belong to the level, not to a place of the plan.
-  const robotNode = glyphButton('Robot · sons des actions', 'robot', () => {
+  let gagTurn = 0;
+  const robotNode = glyphButton('Robot · actions, chocs, roulement', 'robot', () => {
     robot = true;
     setPlacement(false);
     draw();
@@ -1300,7 +1303,9 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
         for (const [event, original] of Object.entries(ACTION_SOUNDS)) {
           const key = event as ActionSound;
           const effective = resolvedActionSound(room, key);
-          const play = keyed(glyphButton('Écouter', 'sound', () => { if (effective) listen(effective); }), `action-play:${key}`);
+          // A shock of its own (2026-12-17): heard as in the game, a metal knock and the next gag of its tin body.
+          const gag = (key === 'bump' || key === 'landing') && effective === 'thud';
+          const play = keyed(glyphButton('Écouter', 'sound', () => { if (gag) listen('thud', bumpSettings('metal', gagTurn++)); else if (effective) listen(effective); }), `action-play:${key}`);
           play.disabled = !effective;
           const assignment = assignmentField(room, actionLabels[key], original, room.settings?.actionSounds?.[key], replacement => {
             const latest = editor.document;
@@ -1313,6 +1318,11 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
           keyed(assignment.querySelector('select')!, `action:${key}`);
           inspector.append(el('div', { className: 'sound-action-setting' }, assignment, play));
         }
+        // The rolling of its tracks and the knock of what it meets follow the floor and the obstacle.
+        const materialsTab = keyed(glyphButton('Roulement et chocs par matière', 'sliders', () => chooseTab(tabs.find(tab => tab.id === 'materials')!, true)), 'robot-materials');
+        materialsTab.dataset.robotMaterials = '';
+        inspector.append(el('div', { className: 'sound-action-setting' },
+          el('p', { className: 'sound-source-type' }, 'Le roulement des chenilles change avec le sol, le choc avec ce que le robot heurte : réglés dans Matières.'), materialsTab));
       }
       if (active) {
         const volume = keyed(el('input', { type: 'range', min: '0', max: '100', value: String(Math.round((active.soundGain ?? 1) * 100)) }), 'gain');

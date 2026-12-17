@@ -1476,9 +1476,12 @@ export function startSession(
     expose('rollClimb', climb.toFixed(2));
     // A9: a shock knocks like what it met (its family, or the level's sound for that family).
     // Gags (2026-12-15): R-01's tin body adds a cartoon effect, a new one each shock or hard landing.
-    const shock = (entity: Entity | undefined, strength: number, label: string) => {
+    const shock = (entity: Entity | undefined, strength: number, label: 'knock' | 'landing') => {
       const family = entityFamily(entity);
-      const own = familySound(world.room, family, 'impact');
+      // The robot's own sound in Sons (2026-12-17) first, then the level's sound for the family met.
+      const assigned = world.room.settings?.actionSounds?.[label === 'knock' ? 'bump' : 'landing'];
+      if (assigned === 'silent') return;
+      const own = assigned && assigned !== 'thud' ? assigned : familySound(world.room, family, 'impact');
       const now = performance.now();
       const turn = gagTurn++;
       const played = own
@@ -1488,7 +1491,7 @@ export function startSession(
     };
     if (world.bumps !== knocksSeen) {
       knocksSeen = world.bumps;
-      if (running) shock(world.bumpedEntity, 1, 'knock');
+      if (running) shock(world.bumpedEntity, world.bumpStrength, 'knock');
     }
     if (world.landings !== landingsSeen) {
       landingsSeen = world.landings;

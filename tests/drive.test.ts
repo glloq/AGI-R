@@ -98,10 +98,10 @@ it('compte un choc quand le robot lancé bute contre un mur, un seul tant qu’i
   expect(world.bumpedBackward).toBe(true);
 });
 
-it('ne compte pas de choc en longeant un mur en biais (un axe avance encore)', () => {
+it('un mur heurté en biais fait un choc, puis plus aucun en le longeant (un axe avance encore ; greg, 2026-12-17)', () => {
   const world = room();
   world.heading = -Math.PI / 2 + 0.4;
   for (let tick = 0; tick < 150; tick++) world.drive(1, 0, dt);
   expect(world.player[0]).toBeGreaterThan(1.6);
-  expect(world.bumps).toBe(0);
+  expect(world.bumps).toBe(1);
 });
