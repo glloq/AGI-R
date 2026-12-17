@@ -35,7 +35,7 @@ async function settled(page: Page, scene: string) {
 }
 
 test('Qualité : deux allers-retours de salles sans objet graphique de plus, reflets construits une fois', async ({ page }) => {
-  test.setTimeout(process.env.CI ? 360_000 : 180_000);
+  test.setTimeout(process.env.CI ? 480_000 : 240_000);
   await page.addInitScript(() => {
     const counts = { textures: 0, buffers: 0, programs: 0, shaders: 0, framebuffers: 0, renderbuffers: 0, vertexArrays: 0 };
     Object.defineProperty(window, '__live', { value: counts });
@@ -62,17 +62,24 @@ test('Qualité : deux allers-retours de salles sans objet graphique de plus, ref
   // The first « Qualité » view of the visit builds the environment (a time in milliseconds).
   await expect(canvas).toHaveAttribute('data-environment-ms', /^\d+$/);
 
-  const trip = async () => {
-    await chooseScene(page, 'noir');
-    await settled(page, 'noir');
-    // Every later view takes the environment of the renderer.
-    await expect(canvas).toHaveAttribute('data-environment-ms', 'shared');
-    await chooseScene(page, 'complexe');
-    return settled(page, 'complexe');
-  };
-  // The first trip fills the caches kept for the visit (programs of the second scene).
-  const first = await trip();
+  // Measured in « noir », after leaving Complexe: what Complexe made must be gone. In Complexe
+  // itself the count also holds what the camera happened to see while the room appeared (three.js
+  // sends a mesh to the GPU at its first draw in view), which changes with the timing of the frames.
+  await chooseScene(page, 'noir');
+  await settled(page, 'noir');
+  // Every later view takes the environment of the renderer.
   await expect(canvas).toHaveAttribute('data-environment-ms', 'shared');
+  const trip = async () => {
+    await chooseScene(page, 'complexe');
+    await settled(page, 'complexe');
+    await expect(canvas).toHaveAttribute('data-environment-ms', 'shared');
+    await chooseScene(page, 'noir');
+    return settled(page, 'noir');
+  };
+  // The first trip fills the caches kept for the visit (programs of the second scene); the
+  // measure starts after it.
+  await trip();
+  const first = await trip();
   // A warmed program keeps no shader of its own: none waits for the garbage collector
   // (docs/engine/11 § 18).
   expect(first.shaders).toBe(0);
