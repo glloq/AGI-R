@@ -1,3 +1,4 @@
+import { Dialogues, DIALOGUE_SILENT, type DialogueHost } from './dialogues';
 import { swingBodies } from '../content/door-swing';
 import { capsuleBodies, capsuleDock, capsuleExitHeading, insideCapsule, onCapsuleContacts, type CapsuleMechanism } from '../content/capsule';
 import { Capsules } from './capsules';
@@ -22,7 +23,7 @@ import { Sequence } from './sequence';
 import { mirrorTilt, SignalGraph, type Signal } from './signals';
 import { commandSource, isCommandSource, Reactions } from './reactions';
 import { commandedInputs, type Step } from '../content/reactions';
-import type { ZiaNetwork } from '../content/zia';
+import { ZIA_ANSWER_NETWORK, type ZiaNetwork } from '../content/zia';
 import type { HistoryReader, PlayerHistory } from '../content/player-history';
 import { recordedStats, type StatId } from '../content/play-stats';
 import { PlayStats } from './play-stats';
@@ -232,6 +233,8 @@ export class World {
   private readonly speakers: Speakers;
   /** ZIA (lots Z-3 to Z-7, docs/72 § 7): her messages, mood and network. */
   readonly zia: Zia;
+  /** Lot DG-1 (docs/98): the dialogues of the level's AIs. */
+  readonly dialogues: Dialogues;
   /** Statistics of the play (lot Z-12): counted each tick, saved with the world. */
   readonly stats: PlayStats;
   /**
@@ -565,6 +568,7 @@ export class World {
     this.printers = new Printers(this.room.entities);
     this.speakers = new Speakers(this.room.entities);
     this.zia = new Zia(this.room.floorPlan, this.room.entities, this.room.ziaReplies);
+    this.dialogues = new Dialogues(this.room.dialogues, this.room.ziaKeywords);
     this.stats = new PlayStats(new Set(recordedStats(this.room.stats)));
     this.grippables = this.room.entities.filter(entity => entity.grippable === true);
     // Mouvements, shots and actions of R-01 of the reactions (v35) are clips of the same engine (docs/46 § 8).
@@ -896,6 +900,7 @@ export class World {
       capability: (op: CapabilityOp, id: CapabilityId) => this.changeCapability(op, id),
       zia: (step: Extract<Step, { do: 'zia' }>) => { this.zia.post(step, this.time, this.player); this.changes++; },
       ziaNetwork: (value: ZiaNetwork | 'rooms') => { this.zia.setNetwork(value); this.changes++; },
+      dialogue: (id: string) => { if (this.dialogues.start(id)) this.changes++; },
       scores: (board: string | undefined) => this.showScores(board),
       ziaMood: () => this.zia.state.mood,
       ziaAffection: () => this.zia.affection, ziaHeard: (id: string) => this.zia.heard(id),
@@ -1110,6 +1115,7 @@ export class World {
       ...(this.terminals ? { terminals: { ...this.terminals.snapshot(), globals: this.terminalGlobals() } } : {}),
       ...(this.sayings.length ? { sayings: this.sayings.map(item => ({ ...item })) } : {}),
       ...(this.zia.snapshot() ? { zia: this.zia.snapshot() } : {}),
+      ...(this.dialogues.snapshot() ? { dialogues: this.dialogues.snapshot() } : {}),
       ...(this.stats.snapshot() ? { stats: this.stats.snapshot() } : {}),
     };
   }
@@ -1238,6 +1244,7 @@ export class World {
     for (const [id, value] of this.reactions?.outputs() ?? []) this.outputs.set(id, value);
     this.sayings.splice(0, this.sayings.length, ...(state.sayings ?? []));
     this.zia.restore(state.zia);
+    this.dialogues.restore(state.dialogues);
     this.stats.restore(state.stats);
     this.inventory.clear();
     for (const id of state.inventory) this.inventory.add(id);
@@ -1387,10 +1394,30 @@ export class World {
     return this.rotateGrip(action.direction);
   }
 
+  /** Lot DG-1: what the dialogues ask of the world. */
+  private readonly dialogueHost: DialogueHost = {
+    post: (step, channel) => {
+      const before = this.zia.state.seq;
+      this.zia.post(step, this.time, this.player, undefined, channel);
+      return this.zia.state.seq > before ? this.zia.state.seq : 0;
+    },
+    answered: seq => this.zia.answered(seq),
+    mood: (who, mood, affection) => this.zia.setMood(who, mood, affection),
+    send: message => {
+      this.reactions?.post(message);
+      this.events.emit({ kind: 'message', message, source: 'dialogue' });
+    },
+  };
+
   /** The player answers ZIA (lot Z-6): the answer's message reaches the reactions and the terminals. */
   private answerZia(seq: number, choice: number) {
     const message = this.zia.answer(seq, choice, this.player);
     if (!message) return false;
+    // Lot DG-1: a dialogue's question goes on by itself; a choice without its own message sends none.
+    if (message === DIALOGUE_SILENT) {
+      this.stats.add('zia-answers');
+      return this.changed(true);
+    }
     this.reactions?.post(message);
     this.stats.add('zia-answers');
     this.events.emit({ kind: 'message', message, source: 'zia' });
@@ -1399,6 +1426,14 @@ export class World {
 
   /** ZA-3: the player writes to ZIA; her keywords answer, and may send a message to the logic. */
   private typeZia(text: string) {
+    // Lot DG-1: a dialogue waiting on a typed question takes the words first.
+    if (this.zia.network(this.player) >= ZIA_ANSWER_NETWORK && this.dialogues.active) {
+      const clean = text.trim();
+      if (clean && this.dialogues.typed(clean, this.time, this.dialogueHost)) {
+        this.stats.add('zia-answers');
+        return this.changed(true);
+      }
+    }
     const message = this.zia.type(text, this.time, this.player, this.room.ziaKeywords, this.reactions?.reader);
     if (message === undefined) return false;
     this.stats.add('zia-answers');
@@ -3260,6 +3295,8 @@ export class World {
         this.changes++;
       }
     }
+    // Lot DG-1: the dialogues walk their graphs (after the reactions that start them).
+    if (this.dialogues.active && this.dialogues.step(this.time, this.dialogueHost)) this.changes++;
     // ZIA's messages that waited for her network come once R-01 has it.
     if (this.zia.state.pending.length && this.zia.deliver(this.time, this.player)) this.changes++;
     // Terminals after the reactions: what both sent this tick is heard at the next one (docs/47).

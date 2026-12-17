@@ -1,4 +1,5 @@
 import { aiCastIds, type AiCastId } from '../content/ai-cast';
+import { faceIds } from '../content/console-faces';
 import * as z from 'zod/mini';
 import { capabilityIds } from '../content/level-settings';
 import { robotModeIds, type RobotModeId } from '../content/robot-modes';
@@ -165,6 +166,11 @@ export const worldSnapshotSchema = z.strictObject({
     override: z.optional(z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)])),
     posts: z.array(z.strictObject({ ...ziaMessage, at: positive, via: z.enum(['network', 'speaker']), speaker: z.optional(id), answered: z.optional(z.int().check(z.gte(0), z.lt(ZIA_LIMITS.choices))) })).check(z.maxLength(ZIA_LIMITS.history)),
     pending: z.array(z.strictObject(ziaMessage)).check(z.maxLength(ZIA_LIMITS.pending)),
+  })),
+  /** Lot DG-1 (docs/98): the dialogues running, and the faces their nodes show; absent while none runs. */
+  dialogues: z.optional(z.strictObject({
+    runs: z.array(z.strictObject({ dialogue: id, node: id, until: z.optional(finite), seq: z.optional(z.int().check(z.gte(-1))) })).check(z.maxLength(32)),
+    faces: z.optional(z.partialRecord(z.enum(aiCastIds), z.strictObject({ face: z.enum(faceIds), until: finite }))),
   })),
   /** Statistics of the play (Z-12); absent while nothing was counted. */
   stats: z.optional(z.strictObject({

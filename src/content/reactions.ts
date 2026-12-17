@@ -336,6 +336,8 @@ const simpleSteps = [
   }),
   /** Her network everywhere (0 to 3), or back to each room's own (`rooms`): a breakdown, a repair (Z-4). */
   step({ do: z.literal('zia-network'), value: z.union([int(0, 3), z.literal('rooms')]) }),
+  /** Lot DG-1 (docs/98): starts a dialogue of the level's AIs (`room.dialogues`); ignored while it runs. */
+  step({ do: z.literal('dialogue'), dialogue: id }),
   /** Lot Z-13: a score board comes on (again: its random lines change); `board` absent: every one. */
   step({ do: z.literal('scores'), board: z.optional(id) }),
 ] as const;
@@ -448,6 +450,8 @@ export interface ReactionRoom {
   readonly terminals?: readonly ReactionTerminal[] | undefined;
   /** ZIA's typical replies written by the author (Z-10). */
   readonly ziaReplies?: readonly ZiaReply[] | undefined;
+  /** Lot DG-1: the dialogues an action may start. */
+  readonly dialogues?: readonly { readonly id: string }[] | undefined;
 }
 /** A terminal as Automatiser sees it: its id and the ids of what it holds. */
 export interface ReactionTerminal {
@@ -587,6 +591,7 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
           break;
         }
         case 'zia': if (step.say !== undefined && !ziaKnows(step.say, room.ziaReplies)) issue([...at, 'say'], 'ZIA ne connaît pas cette réplique type : elle a été retirée de la bibliothèque.'); break;
+        case 'dialogue': if (!(room.dialogues ?? []).some(item => item.id === step.dialogue)) issue([...at, 'dialogue'], 'Cette action lance un dialogue qui n’existe pas.'); break;
         case 'scores': if (step.board !== undefined && !entities.has(step.board)) issue([...at, 'board'], 'Cette action allume un tableau des scores absent de la salle.'); break;
         case 'stop-reaction': if (step.reaction !== undefined && !(room.reactions ?? []).some(item => item.id === step.reaction)) issue(at, 'Cette action arrête une réaction qui n’existe pas.'); break;
         case 'animate': case 'behave': case 'stop-motion': case 'motion':
