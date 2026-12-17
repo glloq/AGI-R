@@ -1,6 +1,7 @@
 import type { Entity, Room } from '../content/room';
 import { hooked, platformAtTop, RAMP_SIDES, RAMP_STEEPNESS, rampFor, rampsOf, runAxis, sideOfSlope, steepnessOf, withRampShape, withSlope, type RampSide } from '../content/platform-ramps';
 import { beltLine, extendBelt, flowOf, sideOfFlow, withLineSpeed } from '../content/belt-chain';
+import { extendedPath, holdsOn, MAX_PARTS, PATH_RISE, PATH_STEP, pathLine, pathPoints, withPathPoints } from '../content/platform-path';
 import { el } from './dom';
 
 type Update = (id: string, change: (entity: Entity) => Entity, live?: boolean) => void;
@@ -255,4 +256,45 @@ export function pitSection(entity: Entity, update: Update, room?: Room): HTMLEle
   ]));
   section.append(el('p', { className: 'hint' }, 'Déconnexion : dès qu’une chenille touche le trou, écran « HOST DISCONNECT », la tête se replie, R-01 repart du départ.'));
   return section;
+}
+
+/** A platform laid as part of a path (its card, or tied to another platform). */
+export const isPathPart = (entity: Entity, room: Room) => entity.label.startsWith('Chemin') || pathLine(room, entity).length > 1;
+
+/**
+ * « Chemin » of a platform's sheet (lot PLATEFORMES-2, note 41): the path goes on from its last
+ * point towards a side (level, a hop higher or lower), loses its last point, and says how each
+ * part holds (brackets against a wall, else legs: chosen by itself).
+ */
+export function platformPathGroup(entity: Entity, room: Room | undefined, edit: RoomEdit | undefined): HTMLElement | undefined {
+  if (!room || !edit || entity.route || !isPathPart(entity, room)) return undefined;
+  const line = pathLine(room, entity);
+  const points = pathPoints(line);
+  const box = el('div', { className: 'platform-path' });
+  box.dataset.platformPath = String(line.length);
+  box.append(el('h4', {}, 'Chemin'));
+  const walls = line.filter(item => holdsOn(item) === 'wall').length;
+  box.append(el('p', { className: 'hint' }, `${points.length} points, ${line.length} partie${line.length > 1 ? 's' : ''} : ${walls ? `${walls} contre un mur (équerres), ` : ''}${line.length - walls} sur pieds. La liaison se choisit seule.`));
+  // The last part gets chosen: the sheet shows the path as it is now.
+  const lay = (next: readonly (readonly [number, number, number])[]) => {
+    const made = withPathPoints(room, entity, next);
+    const parts = pathLine(made, made.entities.find(item => item.id === line[0]!.id) ?? line[0]!);
+    edit(current => withPathPoints(current, current.entities.find(item => item.id === entity.id) ?? entity, next), parts[parts.length - 1]?.id ?? line[0]!.id);
+  };
+  for (const [label, rise, name] of [['Prolonger vers', 0, 'level'], ['Plus haut (+30 cm)', PATH_RISE, 'up'], ['Plus bas (−30 cm)', -PATH_RISE, 'down']] as const) {
+    const sides = (Object.keys(RAMP_SIDES) as RampSide[]).map(side => {
+      const next = extendedPath(points, side, PATH_STEP, rise);
+      const b = choice(RAMP_SIDES[side].label, arrow(side), false, () => { if (next) lay(next); }, { pathSide: side, pathRise: name });
+      b.disabled = !next;
+      b.title = next ? `Un point de plus, 1,5 m vers ${RAMP_SIDES[side].label.toLowerCase()}${rise ? (rise > 0 ? ', 30 cm plus haut' : ', 30 cm plus bas') : ''}` : points.length > MAX_PARTS ? `${MAX_PARTS} parties au plus` : 'Le chemin ne revient pas sur lui-même';
+      return b;
+    });
+    box.append(choices(label, `path-${name}`, sides));
+  }
+  const remove = el('button', { type: 'button', className: 'secondary' }, 'Retirer le dernier point');
+  remove.dataset.pathRemove = '';
+  remove.disabled = points.length <= 2;
+  remove.onclick = () => lay(points.slice(0, -1));
+  box.append(remove);
+  return box;
 }

@@ -161,7 +161,7 @@ export const catalogFamilies: readonly CatalogFamily[] = [
       // Lot MJ-2 (docs/86): the arcade mini-games, easiest first.
       { id: 'mini-jeux', label: 'Borne d’arcade', items: [...prefab('arcade-cabinet')] },
       { id: 'optique', label: 'Optique et indices visuels', items: [...prefab('filter', 'photo-lock', 'moire', 'cipher', 'uv-clue')] },
-      { id: 'divers', label: 'Ateliers et parcours', items: [...prefab('robot-arm-cell', 'bench', 'ramp', 'springboard', 'slide', 'course-steps', 'course-bridge', 'course-jumps')] },
+      { id: 'divers', label: 'Ateliers et parcours', items: [...prefab('robot-arm-cell', 'bench', 'ramp', 'springboard', 'slide', 'course-steps', 'course-bridge', 'course-jumps', 'platform-path')] },
     ],
   },
 ];
