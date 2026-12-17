@@ -8,7 +8,7 @@ import { ziaTintWords, type ZiaTint } from './zia-screens';
 import { aiCast, type AiCastId } from './ai-cast';
 import { puzzleWords } from './puzzles';
 
-export type EquipmentFamily = 'speaker' | 'camera' | 'actuator' | 'display' | 'machine' | 'industry' | 'platform' | 'minigame';
+export type EquipmentFamily = 'light' | 'speaker' | 'camera' | 'actuator' | 'display' | 'machine' | 'industry' | 'platform' | 'minigame';
 
 export interface EquipmentModel { readonly value: string; readonly label: string }
 
@@ -25,6 +25,21 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   readonly next?: 'do' | 'when';
   readonly unlinked?: string;
 }>> = {
+  // Lot LUMIERE-1b (greg's notes 23 and 28): every lamp of the level in one tool, next to the
+  // glowing lines; posed like the catalogue's (ceiling, wall, floor, on an object).
+  light: {
+    name: 'Lampes',
+    help: 'Plafonniers, spots, lampe UV et voyants : posés sur le plafond, un mur, le sol ou un objet ; leur couleur, leur portée et leur état de départ se règlent dans l’inspecteur.',
+    types: ['light', 'lamp'],
+    models: [
+      { value: 'ceiling-light', label: 'Plafonnier' },
+      { value: 'spot-light', label: 'Spot orientable' },
+      { value: 'kit:uv-lamp', label: 'Lampe UV' },
+      { value: 'lamp', label: 'Voyant' },
+    ],
+    next: 'do',
+    unlinked: 'Reste dans son état de départ',
+  },
   speaker: {
     name: 'Haut-parleurs',
     help: 'Une annonce, une mélodie ou un indice dit à voix haute quand on le déclenche.',

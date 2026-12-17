@@ -49,7 +49,7 @@ const EDIT_MINUS = '<svg class="icon" viewBox="0 0 24 24" width="16" height="16"
 /** Sockets and boxes beside « Électrique » (greg 2026-12-10, point 74: decor only, nothing to wire). */
 const WALL_DECOR = [['kit:wall-outlet', 'Prise murale'], ['kit:industrial-socket', 'Prises industrielles'], ['kit:power-strip', 'Multiprise'],
   ['kit:junction-box', 'Boîte de dérivation'], ['kit:breaker-panel', 'Tableau électrique']] as const;
-const TOOL_NAMES: Record<RouteAsset, string> = { marking: 'Marquage', cable: 'Électrique', pipe: 'Tuyaux', barrier: 'Bordures et rambardes', glow: 'Balisage lumineux' };
+const TOOL_NAMES: Record<RouteAsset, string> = { marking: 'Marquage', cable: 'Électrique', pipe: 'Tuyaux', barrier: 'Bordures et rambardes', glow: 'Tracés lumineux' };
 const TOOL_HELP: Record<RouteAsset, string> = {
   marking: 'Lignes peintes au sol : allées, zones, flèches',
   cable: 'Câbles, gaines et canalisations électriques',
@@ -69,6 +69,8 @@ const TOOL_PICTURES: Record<RouteAsset, string> = {
 const g = (body: string) => svg(`<g fill="none" stroke="#c9d1d6" stroke-width="3" stroke-linejoin="round">${body}</g>`);
 /** The pictures of the equipment families and of the tools to come (greyed, « bientôt »). */
 const EQUIPMENT_PICTURES: Record<EquipmentFamily, string> = {
+  // LUMIERE-1b: a ceiling lamp and its light.
+  light: g('<path d="M36 4 V12"/><path d="M24 22 Q36 8 48 22 Z"/><path d="M26 30 L20 40 M36 30 V42 M46 30 L52 40" stroke-opacity=".5"/>'),
   display: g('<rect x="22" y="4" width="28" height="36"/><path d="M28 14 H44 M28 22 H44 M28 30 H38"/>'),
   machine: g('<rect x="14" y="6" width="44" height="26" rx="2"/><path d="M28 38 H44 M36 32 V38"/>'),
   speaker: g('<path d="M16 16 H26 L38 6 V38 L26 28 H16 Z"/><path d="M46 14 Q54 22 46 30"/>'),
@@ -106,8 +108,8 @@ export const TOOL_GROUPS: readonly { readonly label: string; readonly tools: rea
     // Lot CD-1 (docs/81): the ducts of the floor plan, their points moved in the view.
     { kind: 'duct', key: 'ducts', name: 'Conduits', help: 'passages du robot replié : points posés et déplacés dans la vue (les mêmes que dans le plan 2D)',
       picture: g('<path d="M6 32 H34 V14 H66"/><path d="M6 24 H26 V6" stroke-opacity=".4"/>') },
-    // The lights of the room (LUMIERE-1 will make it the tool of every lamp, note 28).
-    route('glow')] },
+    // LUMIERE-1b (notes 23, 28, 29): the lamps, then the glowing lines (night-lights, LED strip).
+    family('light'), route('glow')] },
   { label: 'Affichage et médias', tools: [family('display'), family('machine'), family('speaker'), family('camera'),
     soon('ambiences', 'Ambiances sonores', 'zones de son d’ambiance de la salle (atelier Sons)', '<path d="M8 22 Q18 6 28 22 T48 22 T68 22"/>')] },
   // Lots AC-4, PF, E-7, MJ-1, MJ-2: actuators, platforms and lifts, mini-games.
@@ -266,6 +268,13 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
   let equipment: EquipmentFamily | undefined;
   const equipmentSide = mountEquipmentSide(host);
   sq<HTMLElement>('.route-side-main').append(equipmentSide.element);
+  // « Lampes » (LUMIERE-1b): its two glowing lines open the tool of the lines on that model.
+  equipmentSide.element.addEventListener('click', event => {
+    const glow = (event.target as HTMLElement).closest<HTMLElement>('[data-equipment-glow]');
+    if (!glow) return;
+    side.querySelector<HTMLButtonElement>('[data-route-tool="glow"]')?.click();
+    side.querySelector<HTMLButtonElement>(`[data-catalog-route="glow:${glow.dataset.equipmentGlow}"]`)?.click();
+  });
   for (const button of side.querySelectorAll<HTMLButtonElement>('[data-route-equipment]')) button.onclick = () => {
     equipment = button.dataset.routeEquipment as EquipmentFamily;
     ductsOpen = false;
