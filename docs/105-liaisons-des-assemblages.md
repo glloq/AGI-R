@@ -103,3 +103,31 @@ au lieu du point ; pour les translations, un curseur littéralement sur la pièc
 - Translation : le rail passe par le centre de la pièce, du min au max, avec deux butées ; le rond
   blanc glisse dessus avec la pièce.
 - Prise : 10 px du tracé, 16 px autour du rond.
+
+## 9. Outils du mode Mouvement, accroches et pivot d'un clic (lot AR-6, retour de greg 2026-12-18 22 h 46)
+
+« En créant depuis zéro, il manque : un moyen de bloquer le déplacement relatif à une autre pièce
+et de suivre le déplacement de la pièce parente ; une façon plus simple d'indiquer le centre de
+rotation (j'ai un souci avec le point d'origine de chaque objet) ; des outils d'animation dans la
+barre de gauche. »
+
+- **Accrocher à n'importe quel élément** (`attachTo`, `wrapInJoint`, mesh-asset-edit.ts) : seul un
+  groupe pouvait porter des éléments, donc un mesh rendu mobile ne pouvait rien porter. Accrocher
+  B à un mesh A met d'abord une **liaison** autour de A (groupe « Liaison · A » à l'origine et à
+  la rotation de A ; l'échelle reste sur A pour ne pas étirer ce qui est accroché) ; la pièce
+  mobile de A passe à la liaison, qui tourne autour du même pivot ; rien ne bouge à l'écran.
+  « Accrochée à » de l'inspecteur propose maintenant toutes les pièces mobiles.
+- **Un clic en Mouvement choisit la liaison** avec laquelle l'élément bouge (`jointOf` : sa
+  pièce, ou celle qui le porte) ; Alt + clic choisit l'élément lui-même. Ainsi le pivot qu'on
+  règle est toujours celui autour duquel la pièce tourne (le souci d'origine venait de là : on
+  déplaçait l'origine du mesh, pas celle de la liaison).
+- **Pivot d'un clic** : avec l'outil Pivot (G, ou « D'un clic » dans le volet), un clic sur
+  l'asset pose le pivot de l'élément choisi au coin le plus proche (14 px), Alt : au point exact ;
+  les flèches l'ajustent ensuite. Un clic à côté de l'asset désélectionne, comme avant.
+- **Volet gauche, onglet Outils, mode Mouvement** : Rendre mobile (Tourne / Glisse), puis pour une
+  pièce mobile Tourne/Glisse et Axe X/Y/Z ; « Accrochée à » (tous les éléments sauf ce qu'il
+  porte et les boîtes de collision) ; Pivot (côté de la boîte + Placer, ou D'un clic) ; Tout au
+  repos ; Origine. Les réglages fins (min/max, commande, crans, clips) restent dans l'inspecteur.
+- Test : `tests/e2e/meshs-mouvement-outils.spec.ts` ; unitaires dans `tests/mesh-asset-liaisons.test.ts`.
+- Pas fait : un pivot de translation « sur une distance » tracé à la souris (la course se règle
+  toujours par Min/Max ou en glissant le rail dans la vue).
