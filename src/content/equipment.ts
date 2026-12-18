@@ -8,7 +8,7 @@ import { ziaTintWords, type ZiaTint } from './zia-screens';
 import { aiCast, type AiCastId } from './ai-cast';
 import { puzzleWords } from './puzzles';
 
-export type EquipmentFamily = 'light' | 'speaker' | 'camera' | 'actuator' | 'display' | 'machine' | 'industry' | 'platform' | 'minigame';
+export type EquipmentFamily = 'light' | 'ambience' | 'speaker' | 'camera' | 'actuator' | 'display' | 'machine' | 'industry' | 'platform' | 'minigame';
 
 export interface EquipmentModel { readonly value: string; readonly label: string }
 
@@ -39,6 +39,21 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
     ],
     next: 'do',
     unlinked: 'Reste dans son état de départ',
+  },
+  // Lot AMBIANCES-1 (note 25): the room's continuous sounds, one point each, heard within its reach.
+  ambience: {
+    name: 'Ambiances sonores',
+    help: 'Un son continu de la salle (ventilation, machines, eau, serveurs…) : un point invisible posé sur un mur ou un objet, entendu dans sa portée, assourdi derrière les murs. Portée, volume et son se règlent dans l’inspecteur ou l’atelier Sons.',
+    types: [],
+    models: [
+      { value: 'ambience:ventilation', label: 'Ventilation' },
+      { value: 'ambience:machine', label: 'Machine' },
+      { value: 'ambience:serveurs', label: 'Salle de serveurs' },
+      { value: 'ambience:eau', label: 'Eau qui coule' },
+      { value: 'ambience:vent', label: 'Vent' },
+      { value: 'ambience:bourdon', label: 'Bourdon grave' },
+      { value: 'ambience:tapis', label: 'Tapis roulant' },
+    ],
   },
   speaker: {
     name: 'Haut-parleurs',
@@ -224,7 +239,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
 };
 
 interface EquipmentRoom {
-  readonly entities: readonly { readonly id: string; readonly label?: string; readonly model?: string; readonly structure?: string; readonly zia?: { readonly tint: string; readonly who?: AiCastId | undefined } | undefined; readonly screen?: { readonly show: string; readonly images?: readonly string[] | undefined } | undefined; readonly form?: { readonly shape: string; readonly params?: Readonly<Record<string, number>> } | undefined; readonly route?: { readonly mode: 'cycle' | 'signal' | 'auto' } | undefined; readonly trap?: { readonly kind: 'collapse' | 'signal' | 'appear' } | undefined; readonly spring?: { readonly height: number } | undefined; readonly size?: readonly number[]; readonly mechanism?: { readonly type: string; readonly message?: string; readonly item?: string; readonly disk?: unknown; readonly content?: string; readonly text?: string; readonly document?: { readonly title: string }; readonly artwork?: string; readonly texture?: string; readonly symbol?: string; readonly clue?: boolean; readonly reveal?: string; readonly textStyle?: { readonly background?: string }; readonly speed?: number; readonly axis?: string; readonly on?: boolean; readonly travel?: unknown; readonly mode?: string; readonly grid?: unknown } | undefined }[];
+  readonly entities: readonly { readonly id: string; readonly label?: string; readonly soundPurpose?: string; readonly soundLoop?: { readonly kind: string; readonly gain?: number | undefined } | undefined; readonly soundReach?: number; readonly model?: string; readonly structure?: string; readonly zia?: { readonly tint: string; readonly who?: AiCastId | undefined } | undefined; readonly screen?: { readonly show: string; readonly images?: readonly string[] | undefined } | undefined; readonly form?: { readonly shape: string; readonly params?: Readonly<Record<string, number>> } | undefined; readonly route?: { readonly mode: 'cycle' | 'signal' | 'auto' } | undefined; readonly trap?: { readonly kind: 'collapse' | 'signal' | 'appear' } | undefined; readonly spring?: { readonly height: number } | undefined; readonly size?: readonly number[]; readonly mechanism?: { readonly type: string; readonly message?: string; readonly item?: string; readonly disk?: unknown; readonly content?: string; readonly text?: string; readonly document?: { readonly title: string }; readonly artwork?: string; readonly texture?: string; readonly symbol?: string; readonly clue?: boolean; readonly reveal?: string; readonly textStyle?: { readonly background?: string }; readonly speed?: number; readonly axis?: string; readonly on?: boolean; readonly travel?: unknown; readonly mode?: string; readonly grid?: unknown } | undefined }[];
   readonly links?: readonly { readonly from: string; readonly to: string }[] | undefined;
   readonly reactions?: readonly Pick<Reaction, 'when' | 'if' | 'do'>[] | undefined;
 }
@@ -269,8 +284,11 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
   // AC-4: the volumes the plan and the tools make (a door's approach, a duct, a pit, a checkpoint) are no actuators.
   const plumbing = (entity: EquipmentRoom['entities'][number]) => entity.structure !== undefined || (entity.mechanism?.type === 'zone'
     && ['duct', 'fold', 'pit', 'checkpoint'].some(key => (entity.mechanism as Record<string, unknown>)[key] !== undefined));
+  // AMBIANCES-1: an ambience point (a continuous sound of the room) is no speaker.
+  const ambient = (entity: EquipmentRoom['entities'][number]) => entity.soundPurpose === 'ambience' && entity.soundLoop !== undefined;
   const belongs = (entity: EquipmentRoom['entities'][number]) => (family === 'minigame' && game(entity))
-    || (entity.mechanism && types.includes(entity.mechanism.type) && !(family === 'display' && screen(entity)) && !(family === 'actuator' && (plumbing(entity) || game(entity))))
+    || (family === 'ambience' && ambient(entity))
+    || (entity.mechanism && types.includes(entity.mechanism.type) && !(family === 'speaker' && ambient(entity)) && !(family === 'display' && screen(entity)) && !(family === 'actuator' && (plumbing(entity) || game(entity))))
     || (entity.model !== undefined && assets?.includes(entity.model)) || (background !== undefined && screen(entity))
     || (family === 'platform' && (entity.form?.shape === 'platform' || (entity.mechanism?.type === 'zone' && ((entity.mechanism as { pit?: boolean }).pit === true || (entity.mechanism as { checkpoint?: boolean }).checkpoint === true))))
       // Lot P-4: springboards, and the belts laid on the floor.
@@ -290,7 +308,9 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
     const platform = entity.form?.shape === 'platform' ? `${platformWords(entity.form.params ?? {})}${moves}` : undefined;
     const puzzle = family === 'actuator' || family === 'minigame' ? puzzleWords(entity as Parameters<typeof puzzleWords>[0]) : undefined;
     const spring = entity.spring ? `Lance R-01 à ${String(entity.spring.height).replace('.', ',')} m` : undefined;
-    const message = (puzzle ?? mechanism.message ?? shown ?? motion ?? platform ?? spring)?.trim();
+    // AMBIANCES-1: a continuous sound, its reach and volume.
+    const ambience = family === 'ambience' && entity.soundLoop ? `Portée ${String(entity.soundReach ?? 8).replace('.', ',')} m · volume ${Math.round((entity.soundLoop.gain ?? 1) * 100)} %` : undefined;
+    const message = (ambience ?? puzzle ?? mechanism.message ?? shown ?? motion ?? platform ?? spring)?.trim();
     const label = (id: string) => { const found = room.entities.find(other => other.id === id); return found ? `« ${found.label || found.id} »` : undefined; };
     const kind = entity.mechanism?.type === 'item' ? 'item' as const : entity.mechanism?.type === 'socket' ? 'socket' as const : undefined;
     const sockets = kind === 'item' ? room.entities.filter(other => other.mechanism?.type === 'socket' && other.mechanism.item === entity.id).map(other => label(other.id)!) : [];
