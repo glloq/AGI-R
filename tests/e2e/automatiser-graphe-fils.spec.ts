@@ -163,3 +163,26 @@ test('l’atelier s’ouvre sur le Graphe, puis sur la dernière vue choisie (AU
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('agi-r.automation-editor.v1') ?? '{}'));
   expect(stored).toMatchObject({ graph: false, view: 'reactions' });
 });
+
+test('graphe · montage : Maj+clic choisit plusieurs objets, Isoler, puis Dupliquer avec leurs fils (AUTO-4e.6)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openTestRoom(page, fixtureRoom('salles/reactions'), { atelier: 'automatiser', start: 'sandbox' });
+  await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
+  const graph = page.locator('[data-logic-graph]');
+  await graph.locator('[data-graph-object="hall-switch"]').click();
+  await graph.locator('[data-graph-object="hall-door"]').click({ modifiers: ['Shift'] });
+  const bar = page.locator('[data-mixed-montage]');
+  await expect(bar).toContainText('2 objets choisis');
+  await expect(graph.locator('[data-graph-object][data-picked]')).toHaveCount(2);
+  const all = await graph.locator('[data-graph-node]').count();
+  await bar.locator('[data-mixed-isolate]').click();
+  await expect(bar).toContainText('Montage isolé');
+  expect(await graph.locator('[data-graph-node]').count()).toBeLessThanOrEqual(all);
+  await bar.locator('[data-mixed-isolate]').click();
+  await expect(graph.locator('[data-graph-node]')).toHaveCount(all);
+  const entities = () => page.evaluate(() => document.querySelectorAll('[data-tree-item]').length);
+  const before = await entities();
+  await bar.locator('[data-mixed-duplicate]').click();
+  await expect(page.locator('[data-auto-message]')).not.toBeEmpty();
+  await expect.poll(entities).toBeGreaterThan(before);
+});

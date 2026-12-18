@@ -1208,8 +1208,15 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
         else if (what === 'memory') { const id = reactionsPanel.newMemory(); if (id) dockReaction(id, 'memory'); }
         else if (what === 'link') { if (reactionsPanel.newLink()) dockReaction(undefined, 'link'); }
         else if (what.startsWith('model:')) { const id = reactionsPanel.useModel(Number(what.slice(6))); if (id) dockReaction(id); }
+      }, {
+        // AUTO-4e.6 (docs/97): Maj+clic adds or removes an object of the montage; the room's selection holds it.
+        pick(id) {
+          const ids = editor.selectedIds;
+          editor.selectGroup(ids.includes(id) ? ids.filter(item => item !== id) : [...ids, id]);
+        },
+        duplicate: ids => duplicate(ids),
       });
-      mixed.fill(current, index(current), chosen);
+      mixed.fill(current, index(current), chosen, editing ? editor.selectedIds : []);
     }
     if (editing) {
       reactionsPanel.selection(chosen);

@@ -27,7 +27,8 @@ const origin: Record<LogicSystem, string> = {
  */
 /** `wire`: a « tant que » wire pulled in the graph (AUTO-4c), through the wiring's own rules. */
 export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, commit: (room: Room) => boolean, create: LogicIndexHost['create'], select?: (id: string) => void,
-  wire?: (from: string, to: string, input: string) => void, addBlock?: (block: string) => void, make?: (what: string) => void) {
+  wire?: (from: string, to: string, input: string) => void, addBlock?: (block: string) => void, make?: (what: string) => void,
+  montage?: { readonly pick: (id: string) => void; readonly duplicate: (ids: readonly string[]) => void }) {
   const search = el('input', { type: 'search', placeholder: 'Objet, action, signal…', 'aria-label': 'Chercher dans la synthèse' });
   const result = el('div', { class: 'mixed-lines', 'data-logic-graph': '' });
   let room: Room | undefined;
@@ -62,7 +63,18 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
   add.onchange = () => { const what = add.value; add.value = ''; if (what) make?.(what); };
   add.hidden = !make;
   families.before(add);
-  root.append(filters, context, result);
+  // AUTO-4e.6 (docs/97): a montage in the graph. Maj+clic picks several objects (the selection of
+  // the room, as in « Câblage »); they are duplicated with their wires (Ctrl+D) or isolated.
+  let group: readonly string[] = [];
+  let isolated: ReadonlySet<string> | undefined;
+  const groupName = el('strong');
+  const copy = button('Dupliquer avec leurs fils', { 'data-mixed-duplicate': '', title: 'Une copie des objets choisis, reliée comme eux (Ctrl+D)' }, () => montage?.duplicate(group));
+  const isolate = button('Isoler', { 'data-mixed-isolate': '', 'aria-pressed': 'false', title: 'Ne montrer que la logique des objets choisis' }, () => {
+    isolated = isolated ? undefined : new Set(group);
+    draw();
+  });
+  const groupBar = el('div', { class: 'mixed-context mixed-montage', 'data-mixed-montage': '', hidden: '' }, groupName, copy, isolate);
+  root.append(filters, context, groupBar, result);
   const sheets = mountSheets(root, commit, draw);
   sheets.bar.append(search);
   let names: ReadonlyMap<string, string>;
@@ -90,19 +102,31 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     const matching = roles && (role === 'commanded' || role === 'starts' || role === 'read') ? new Set(roles[role]) : undefined;
     const sections = filterLogic(current, { names, words: search.value, object: role === 'all' ? selected : undefined });
     const lines = sections.filter(section => !family || section.system === family).flatMap(section => section.lines)
-      .filter(line => (!matching || matching.has(line)) && sheets.includes(line) && scope.includes(line));
+      .filter(line => (!matching || matching.has(line)) && sheets.includes(line) && scope.includes(line))
+      .filter(line => !isolated || [...line.objects.keys()].some(id => isolated!.has(id)));
+    groupBar.hidden = group.length < 2 && !isolated;
+    groupName.textContent = isolated ? `Montage isolé · ${isolated.size} objets` : `${group.length} objets choisis`;
+    isolate.textContent = isolated ? 'Tout montrer' : 'Isoler';
+    isolate.setAttribute('aria-pressed', String(!!isolated));
+    copy.hidden = group.length < 2;
     reset.hidden = !family && !role && !scope.active() && !search.value;
     count.textContent = lines.length + ' / ' + current.total;
     const byId = new Map(lines.map(line => [line.system + ':' + line.key, line]));
     const builtins = current.sections.find(section => section.system === 'builtin')?.lines ?? [];
-    const graph = linesGraph(room ?? { entities: [] }, lines, builtins, selected ? [selected] : []);
+    const graph = linesGraph(room ?? { entities: [] }, lines, builtins, [...new Set([...(selected ? [selected] : []), ...group])]);
     // The keyboard stays on its node when the graph is drawn again (a selection, an edit).
     const focused = result.contains(document.activeElement) ? (document.activeElement as HTMLElement).closest<HTMLElement>('[data-graph-node]')?.dataset.graphNode : undefined;
     drawLogicGraph(result, graph, id => {
       const line = byId.get(id);
       if (line && line.system !== 'builtin') return buttonFor(line);
       const node = graph.nodes.find(item => item.id === id)!;
-      const box = button('', { 'data-graph-object': node.entity ?? '', ...(line ? { 'data-mixed-line': id } : {}), title: 'Choisir l’objet dans la vue' }, () => node.entity && select?.(node.entity));
+      const box = button('', { 'data-graph-object': node.entity ?? '', ...(line ? { 'data-mixed-line': id } : {}), title: 'Choisir l’objet dans la vue (Maj+clic : en choisir plusieurs)' }, () => node.entity && select?.(node.entity));
+      box.addEventListener('click', event => {
+        if (!event.shiftKey || !node.entity || !montage) return;
+        event.stopImmediatePropagation();
+        montage.pick(node.entity);
+      }, { capture: true });
+      if (node.entity && group.includes(node.entity)) box.dataset.picked = '';
       box.append(el('small', { text: 'Objet' + (node.builtin.length ? ' · ' + node.detail : '') }), el('strong', { text: node.label }),
         ...node.builtin.map(text => el('span', { class: 'logic-node-builtin', text })));
       // AUTO-4c: its output, to pull a wire or a reaction to another object of the graph.
@@ -228,6 +252,12 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     pulling = undefined;
   }
   result.addEventListener('keydown', event => {
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'd' && group.length && montage) {
+      event.preventDefault();
+      event.stopPropagation();
+      montage.duplicate(group);
+      return;
+    }
     const node = (event.target as HTMLElement).closest<HTMLElement>('[data-graph-node]');
     if (!node || event.ctrlKey || event.metaKey || event.altKey) return;
     const object = node.dataset.graphObject;
@@ -269,10 +299,13 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
   search.oninput = related.onchange = draw;
   return {
     search,
-    fill(next: Room, logic: LevelLogic, id?: string) {
+    fill(next: Room, logic: LevelLogic, id?: string, picked: readonly string[] = []) {
       room = next;
       const changed = current !== logic;
-      if (!changed && selected === id) return;
+      const nextGroup = picked.length > 1 ? picked : [];
+      const regroup = nextGroup.join(' ') !== group.join(' ');
+      group = nextGroup;
+      if (!changed && selected === id && !regroup) return;
       selected = id;
       current = logic;
       const entity = id && next.entities.find(item => item.id === id);
