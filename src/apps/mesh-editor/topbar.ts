@@ -4,6 +4,7 @@ import type { DisplayMode } from '../../rendering/mesh-asset/viewport-scene';
 import { button, h } from '../terminal-editor/dom';
 import { icon } from '../icons';
 import { editPivotShown, setEditPivotShown } from '../edit-pivot-pref';
+import { pivotPresets, type PivotPreset } from '../../content/mesh-asset-parts';
 import { meshModes, type ElementMode, type MeshEditorModel } from './model';
 import type { PaletteSwatch } from '../../content/mesh-palette';
 import type { MeshViewport } from './viewport';
@@ -20,7 +21,7 @@ import type { MeshViewport } from './viewport';
 type Priority = 1 | 2 | 3;
 interface Entry { readonly element: HTMLElement; readonly priority: Priority }
 
-export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
+export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport, hooks: { separateToTab(): void } = { separateToTab() { /* no tabs */ } }) {
   const bar = h('div', { className: 'editor-topbar mesh-topbar', role: 'toolbar', ariaLabel: 'Réglages de la vue' });
   bar.dataset.meshViewBar = '';
   // The tools of the mode: a pane of their own (tab « Outils » of the left column, docs/106), all
@@ -302,6 +303,15 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
             act('Aligner Z', () => model.align(2, 'center'), 'Centrer sur l’élément actif en Z', 'align-z')));
         }
         add(2, group(act('Miroir X', () => model.mirrorCopy(0), 'Copie miroir liée en X', 'mirror-copy')));
+        if (nodes === 1) {
+          // The element's reference point (origin), where a moving part turns: on a side of its box.
+          const where = h('select', { title: 'Où placer le point de référence' });
+          where.setAttribute('aria-label', 'Point de référence');
+          where.dataset.meshTool = 'pivot-preset';
+          for (const item of pivotPresets) where.append(h('option', { value: item.id, textContent: item.label }));
+          add(2, group(h('span', { className: 'mesh-note', textContent: 'Pivot' }), where,
+            act('Placer', () => model.placePivot(model.selection.active, where.value as PivotPreset), 'Le point de référence de l’élément sur ce côté de sa boîte, sans le déplacer (outil « Pivot » de la vue, Maj + G : à la main)', 'pivot-place')));
+        }
         add(3, group(arrayCount, arrayStep, act('Répéter', () => model.array('linear', value(arrayCount, 3), [value(arrayStep, 0.5), 0, 0]), 'Copies liées en ligne (X)', 'array-linear'),
           act('Cercle', () => model.array('circular', value(arrayCount, 3) + 1), 'Copies liées en cercle autour de Y', 'array-circular')));
         add(3, group(act('Appliquer', () => model.applyTransform(), 'Écrire la transformation dans les sommets', 'apply-transform'), act('Origine', () => model.originToBase(), 'Origine de l’asset au centre de sa base', 'origin')));
@@ -324,8 +334,7 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
         if (model.element === 'face' && faces) {
           add(1, group(extrudeDistance, act('Extruder', () => model.extrude(value(extrudeDistance, 0.05)), 'Extruder les faces (E)', 'extrude'),
             insetAmount, act('Inset', () => model.inset(value(insetAmount, 0.02)), 'Inset des faces (I)', 'inset')));
-          add(1, group(act('Supprimer', () => model.deleteElements(), 'Supprimer les faces (Suppr)', 'delete-elements'), act('Retourner', () => model.flip(), 'Retourner les faces (inverser leurs normales)', 'flip'),
-            act('Séparer', () => model.separate(), 'Les faces choisies deviennent un élément', 'separate')));
+          add(1, group(act('Supprimer', () => model.deleteElements(), 'Supprimer les faces (Suppr)', 'delete-elements'), act('Retourner', () => model.flip(), 'Retourner les faces (inverser leurs normales)', 'flip')));
           add(2, group(act('Aplatir Y', () => model.flatten(1), 'Aligner les sommets choisis en Y', 'flatten-y')));
         } else if (model.element === 'edge' && edges) {
           add(1, group(act('Boucle', () => model.selectLoop('loop'), 'La boucle d’arêtes passant par la dernière choisie (Alt + clic)', 'select-loop'),
@@ -347,6 +356,12 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
             edge: 'Clic près d’une arête (Maj : ajouter ; Alt : sa boucle) pour couper, biseauter, subdiviser, dissoudre…',
             vertex: 'Clic sur un point (Maj : ajouter) pour le déplacer, le souder, relier deux points…',
           }[model.element]));
+        }
+        // Prepare an assembly that moves (docs/106): a piece cut off, its reference point placed.
+        if (elements) {
+          add(1, group(act('Séparer', () => model.separate(), 'Les faces choisies (ou celles que ferment les points, les arêtes) deviennent un élément', 'separate'),
+            act('Séparer › onglet', () => hooks.separateToTab(), 'Séparer (P), puis modifier la pièce seule dans un onglet (« Rendre à l’assemblage » la remet)', 'separate-tab')));
+          add(2, group(act('Pivot ici', () => model.placePivot(model.selection.active, 'selection'), 'Le point de référence (origine) de l’élément au centre de ce qui est choisi, sans le déplacer', 'pivot-here')));
         }
         add(2, group(act('Boucher', () => model.fill(), 'Boucher les trous', 'fill'), act('Miroir X', () => model.mirrorGeometry(0), 'Symétrie de la géométrie en X (soudée)', 'mirror-x'),
           act('Symétriser', () => model.symmetrize(), `Symétriser : les points d’un côté du plan ${model.mirrorName} = 0 prennent la place miroir de ceux de l’autre (à 1 cm près ; le côté des points choisis mène, +${model.mirrorName} sans choix) ; ceux à 1 mm du plan y vont`, 'symmetrize')));

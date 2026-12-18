@@ -71,13 +71,20 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   mirrorCut.dataset.meshKnifeMirror = '';
   mirrorCut.style.display = 'none';
   blade.append(bladeLine, bladeStart, bladeEnd, loopLine, pathLine, mirrorCut);
-  host.append(layer, box, blade);
+  /** « Sélection au cercle » (C, docs/106): the circle under the pointer; the wheel sets its radius. */
+  const circle = document.createElement('div');
+  circle.className = 'mesh-select-circle';
+  circle.dataset.meshCircle = '';
+  circle.hidden = true;
+  let circleRadius = 30;
+  host.append(layer, box, circle, blade);
   const tools = mountViewTools(model, scene, () => invalidate());
   host.append(tools.palette);
   tools.onTool(tool => {
     host.dataset.meshTool = tool;
     if (tool !== 'knife') { showSnaps(undefined, undefined); dropPath(); }
     if (tool !== 'loopcut') showLoop(undefined);
+    if (tool !== 'circle') circle.hidden = true;
   });
   host.dataset.meshTool = tools.tool;
   /** The rooms' navigation cube, zoom and height, driving this view's orbit camera. */
@@ -384,20 +391,37 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   function rectangle(a: { x: number; y: number }, b: { x: number; y: number }, add: boolean) {
     const [x0, x1] = [Math.min(a.x, b.x), Math.max(a.x, b.x)];
     const [y0, y1] = [Math.min(a.y, b.y), Math.max(a.y, b.y)];
-    const inside = (p: { x: number; y: number; behind: boolean }) => !p.behind && p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1;
+    area(p => !p.behind && p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1, add ? 'add' : 'replace');
+  }
+
+  /** The circle at local (x, y): what it covers is added to the choice (`remove`: taken out). */
+  function circleAt(x: number, y: number, remove: boolean) {
+    const r2 = circleRadius * circleRadius;
+    area(p => !p.behind && (p.x - x) ** 2 + (p.y - y) ** 2 <= r2, remove ? 'remove' : 'add', true);
+  }
+
+  /**
+   * What `inside` takes on the screen: nodes (Assemblage), or the seen faces, edges or points of the
+   * active mesh; `how` replaces the choice, adds to it or takes out of it. `elementsOnly`: never
+   * nodes (the circle works on the active mesh).
+   */
+  function area(inside: (p: { x: number; y: number; behind: boolean }) => boolean, how: 'replace' | 'add' | 'remove', elementsOnly = false) {
+    const merge = (current: readonly number[], found: readonly number[]) => how === 'replace' ? [...found]
+      : how === 'add' ? [...new Set([...current, ...found])] : (() => { const out = new Set(found); return current.filter(item => !out.has(item)); })();
     const view = size();
     const active = model.selection.active;
     const whole = active ? model.meshOf(active) : undefined;
     // Hidden faces (« Cacher ») are not chosen: the rectangle works on what the view shows.
     const mesh = whole && active ? shownMesh(whole, model.hiddenFaces.get(active)) : undefined;
     if (model.mode === 'assemble' || model.mode === 'game' || !active || !mesh) {
+      if (elementsOnly) return;
       const ids = model.asset.nodes.filter(node => !node.parent && !node.hidden).filter(node => {
         const bounds = nodesBounds(model.asset, [node.id]);
         if (!bounds) return false;
         const centre = transformPoint(invert(worldMatrix(model.asset, node.id)), bounds.min.map((value, k) => (value + bounds.max[k]!) / 2) as Vec3);
         return inside(scene.project(node.id, centre, view));
       }).map(node => node.id);
-      model.select(ids, add);
+      model.select(ids, how === 'add');
       return;
     }
     if (model.element === 'vertex') {
@@ -406,7 +430,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
         const p = [mesh.positions[v * 3]!, mesh.positions[v * 3 + 1]!, mesh.positions[v * 3 + 2]!];
         return inside(scene.project(active, p, view)) && scene.visible(active, p, view);
       });
-      model.selectElements(active, [], add ? [...new Set([...model.selection.vertices, ...vertices])] : vertices, false);
+      model.selectElements(active, [], merge(model.selection.vertices, vertices), false);
       return;
     }
     if (model.element === 'edge') {
@@ -422,7 +446,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
         return value;
       };
       const edges = edgesOfFaces(mesh, mesh.faces.map(face => face.id)).filter(key => edgeEnds(key).every(ok));
-      model.selectElements(active, [], [], false, add ? [...new Set([...model.edges, ...edges])] : edges);
+      model.selectElements(active, [], [], false, merge(model.edges, edges));
       return;
     }
     const faces = mesh.faces.filter(face => {
@@ -432,11 +456,11 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       const probe = [centre[0] + normal[0] * 1e-3, centre[1] + normal[1] * 1e-3, centre[2] + normal[2] * 1e-3];
       return inside(scene.project(active, centre, view)) && scene.visible(active, probe, view);
     }).map(face => face.id);
-    model.selectElements(active, add ? [...new Set([...model.selection.faces, ...faces])] : faces, [], false);
+    model.selectElements(active, merge(model.selection.faces, faces), [], false);
   }
 
   // ——— Pointer ———
-  type Drag = { kind: 'orbit' | 'pan' | 'box' | 'move' | 'push' | 'tool' | 'brush' | 'knife' | 'loopcut' | 'pose' | 'slide' | 'joint'; joint?: JointGizmo; x: number; y: number; moved: boolean; add: boolean; middle?: boolean; part?: string; base?: number; along?: Vector2; perPixel?: number; start?: Snap; plane?: Plane; from?: Vector3; key: string; ground?: boolean; normal?: Vec3; screen?: Vector2; tool?: ToolDrag };
+  type Drag = { kind: 'orbit' | 'pan' | 'box' | 'circle' | 'move' | 'push' | 'tool' | 'brush' | 'knife' | 'loopcut' | 'pose' | 'slide' | 'joint'; joint?: JointGizmo; x: number; y: number; moved: boolean; add: boolean; middle?: boolean; part?: string; base?: number; along?: Vector2; perPixel?: number; start?: Snap; plane?: Plane; from?: Vector3; key: string; ground?: boolean; normal?: Vec3; screen?: Vector2; tool?: ToolDrag };
   let drag: Drag | undefined;
   /** One touch of the brush under the pointer (a stroke shares one step of history). */
   function brushAt(x: number, y: number, key: string) {
@@ -938,6 +962,21 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       drag = { kind: 'tool', x: event.clientX, y: event.clientY, moved: true, add, key, tool: handle };
       return;
     }
+    // « Sélection au cercle »: what the circle covers is added (Maj or Ctrl: taken out), then along the drag.
+    if (tools.tool === 'circle' && (model.mode === 'model' || model.mode === 'paint')) {
+      if (!model.selection.active || !model.activeMesh) {
+        const found = hit(event.clientX, event.clientY);
+        if (found && model.meshOf(found.node)) model.select([selectable(found.node)]);
+        else model.report('Sélection au cercle : choisissez d’abord l’élément (clic dessus).');
+        return;
+      }
+      interacting = true;
+      drag = { kind: 'circle', x: event.clientX, y: event.clientY, moved: true, add, key };
+      const here = local(event.clientX, event.clientY);
+      showCircle(here.x, here.y);
+      circleAt(here.x, here.y, add);
+      return;
+    }
     // « Pinceau »: paints at once, then along the drag.
     if (tools.tool === 'brush' && model.mode === 'paint' && !event.shiftKey) {
       interacting = true;
@@ -1015,13 +1054,25 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     }
     drag = { kind: 'orbit', x: event.clientX, y: event.clientY, moved: false, add, key };
   });
+  /** The circle around local (x, y), at its radius. */
+  function showCircle(x: number, y: number) {
+    Object.assign(circle.style, { left: `${x - circleRadius}px`, top: `${y - circleRadius}px`, width: `${circleRadius * 2}px`, height: `${circleRadius * 2}px` });
+    circle.dataset.meshCircle = String(circleRadius);
+    circle.hidden = false;
+  }
   layer.addEventListener('pointerleave', () => {
+    if (tools.tool === 'circle' && !drag) circle.hidden = true;
     if (drag) return;
     hoverEdge();
     showSnaps(undefined, undefined);
     showLoop(undefined);
   });
   layer.addEventListener('pointermove', event => {
+    if (tools.tool === 'circle' && (model.mode === 'model' || model.mode === 'paint')) {
+      const here = local(event.clientX, event.clientY);
+      showCircle(here.x, here.y);
+      if (drag?.kind === 'circle') { circleAt(here.x, here.y, drag.add); return; }
+    }
     if (!drag) {
       // A resting pointer over a handle lights it up (as in the rooms).
       if (event.buttons === 0 && scene.gizmo.group.visible && tools.hover(scene.ray(ndc(event.clientX, event.clientY)))) {
@@ -1195,6 +1246,13 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   layer.addEventListener('pointercancel', end);
   layer.addEventListener('wheel', event => {
     event.preventDefault();
+    // « Sélection au cercle »: the wheel grows or shrinks the circle (Ctrl: zooms as usual).
+    if (tools.tool === 'circle' && (model.mode === 'model' || model.mode === 'paint') && event.deltaY !== 0 && !event.ctrlKey) {
+      circleRadius = Math.max(6, Math.min(240, Math.round(circleRadius * (event.deltaY < 0 ? 1.15 : 1 / 1.15))));
+      const here = local(event.clientX, event.clientY);
+      showCircle(here.x, here.y);
+      return;
+    }
     // « Coupe en boucle » over a loop: the wheel sets how many loops (as in the usual modellers).
     if (loop && tools.tool === 'loopcut' && model.mode === 'model' && event.deltaY !== 0) {
       model.setLoopCutCount(model.loopCutCount + (event.deltaY < 0 ? 1 : -1));

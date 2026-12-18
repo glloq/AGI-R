@@ -292,3 +292,53 @@ test('Meshs : Isoler montre les seuls éléments choisis ; Rayons X fait prendre
   await sweep();
   await expect(status).toContainText('8 sommet(s)');
 });
+
+test('Meshs : sélection au cercle (C, molette = rayon, Maj retire), P sépare dans un onglet, pivot en Assemblage', async ({ page }) => {
+  await openMeshs(page, 1366, 768);
+  await page.locator('[data-mesh-primitive="box"]').dblclick();
+  // Assemblage: the « Pivot » tool and the reference point placed on a side of the box.
+  await expect(page.locator('[data-mesh-view-tool="pivot"]')).toBeVisible();
+  await page.locator('[data-mesh-left-tab="tools"]').click();
+  await page.locator('[data-mesh-tool="pivot-preset"]').selectOption('bottom');
+  await page.locator('[data-mesh-action="pivot-place"]').click();
+  await expect(page.locator('[data-mesh-message]')).toContainText('pivot');
+  // Modélisation, points: C takes the circle; the wheel grows it.
+  await page.locator('[data-mesh-mode="model"]').click();
+  await page.locator('[data-mesh-tools] [data-mesh-action="element-vertex"]').click();
+  const view = page.locator('[data-mesh-view]');
+  await view.focus();
+  await page.keyboard.press('f');
+  await page.keyboard.press('c');
+  await expect(viewport(page)).toHaveAttribute('data-mesh-tool', 'circle');
+  const box = (await view.boundingBox())!;
+  const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await page.mouse.move(centre.x, centre.y);
+  const circle = page.locator('[data-mesh-circle]');
+  await expect(circle).toBeVisible();
+  const before = Number(await circle.getAttribute('data-mesh-circle'));
+  for (let k = 0; k < 12; k++) await page.mouse.wheel(0, -100);
+  await expect.poll(async () => Number(await circle.getAttribute('data-mesh-circle'))).toBeGreaterThan(before * 3);
+  // A drag over the whole cube takes its seen points; Maj + drag takes them out.
+  const status = page.locator('[data-mesh-status]');
+  await page.mouse.down();
+  await page.mouse.move(centre.x + 10, centre.y + 5, { steps: 3 });
+  await page.mouse.up();
+  await expect(status).not.toContainText(' 0 sommet(s)');
+  await page.keyboard.down('Shift');
+  await page.mouse.down();
+  await page.mouse.move(centre.x - 10, centre.y - 5, { steps: 3 });
+  await page.mouse.up();
+  await page.keyboard.up('Shift');
+  await expect(status).toContainText(' 0 sommet(s)');
+  // Échap: back to Sélection. A face chosen, then P: a new element, alone in a tab of its own.
+  await page.keyboard.press('Escape');
+  await expect(viewport(page)).toHaveAttribute('data-mesh-tool', 'select');
+  await page.locator('[data-mesh-tools] [data-mesh-action="element-face"]').click();
+  await page.mouse.click(centre.x, centre.y);
+  await expect(status).toContainText('1 face(s)');
+  await view.focus();
+  await page.keyboard.press('p');
+  await expect(page.locator('[data-mesh-tab]')).toHaveCount(2);
+  await expect(page.locator('[data-mesh-title]')).toContainText('(séparé)');
+  await expect(page.locator('[data-mesh-apply-piece]')).toBeVisible();
+});

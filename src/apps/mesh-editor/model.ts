@@ -1540,12 +1540,26 @@ export class MeshEditorModel {
     return ok;
   }
 
-  separate() {
-    return this.apply('Séparer', asset => {
-      const { id, faces } = this.needFaces();
-      const made = separateFaces(asset, id, faces);
-      return { asset: made.asset, select: { nodes: [made.id], active: made.id, faces: [], vertices: [] } };
+  /**
+   * « Séparer » (P, docs/106): the chosen faces — or those the chosen points or edges close —
+   * become an element of their own, chosen. Returns its id (undefined: refused).
+   */
+  separate(): string | undefined {
+    let made: string | undefined;
+    const ok = this.apply('Séparer', asset => {
+      const id = this.needMesh();
+      const mesh = this.activeMesh!;
+      const edges = this.selection.edges ?? [];
+      const chosen = new Set(this.element === 'edge' ? verticesOfEdges(edges) : this.selection.vertices);
+      const faces = this.element === 'face' ? this.selection.faces
+        : this.element === 'edge' ? facesOfEdges(mesh, edges) : mesh.faces.filter(face => face.verts.every(v => chosen.has(v))).map(face => face.id);
+      if (!faces.length) throw new Error('Choisissez les faces à séparer (ou des points, des arêtes qui ferment des faces).');
+      if (faces.length === mesh.faces.length) throw new Error('Toutes les faces sont choisies : l’élément est déjà seul.');
+      const result = separateFaces(asset, id, faces);
+      made = result.id;
+      return { asset: result.asset, select: { nodes: [result.id], active: result.id, faces: [], vertices: [] }, message: 'Faces séparées en un élément ; son pivot se place avec l’outil « Pivot » (G).' };
     });
+    return ok ? made : undefined;
   }
 
   // ——— Peinture et matériaux ———

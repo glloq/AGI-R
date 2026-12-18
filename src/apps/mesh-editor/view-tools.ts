@@ -16,7 +16,7 @@ import type { MeshEditorModel } from './model';
  * cuts the active mesh along a line drawn across the view (`viewport.ts`, docs/53 § 7.3 ter) and
  * « Coupe en boucle » shows the loop through the edge under the pointer, placed by a drag (§ 7.3 quater).
  */
-export type ViewTool = 'view' | 'select' | 'move' | 'rotate' | 'scale' | 'knife' | 'loopcut' | 'brush' | 'fill' | 'pipette' | 'pivot';
+export type ViewTool = 'view' | 'select' | 'circle' | 'move' | 'rotate' | 'scale' | 'knife' | 'loopcut' | 'brush' | 'fill' | 'pipette' | 'pivot';
 
 const AXIS_INDEX = { x: 0, y: 1, z: 2 } as const;
 const UNIT: Record<Axis, Vec3> = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
@@ -28,15 +28,16 @@ export const SCALE_STEP = 0.05;
 const TOOLS: readonly { id: ViewTool; icon: Parameters<typeof icon>[0]; label: string; title: string }[] = [
   { id: 'view', icon: 'hand', label: 'Vue', title: 'Vue (H) : glisser (ou clic molette) pour tourner autour, clic droit pour glisser, sans rien choisir' },
   { id: 'select', icon: 'pointer', label: 'Sélection', title: 'Sélection (V) : clic pour choisir, Maj + glisser pour un rectangle ; glisser ce qui est choisi le déplace' },
+  { id: 'circle', icon: 'circle-select', label: 'Sélection au cercle', title: 'Sélection au cercle (C) : glisser le cercle sur les points, arêtes ou faces les ajoute (Maj ou Ctrl : les retire) ; molette : rayon du cercle ; Échap : retour à Sélection' },
   { id: 'move', icon: 'move', label: 'Déplacer', title: 'Déplacer (G) : flèches X (rouge), Y (vert), Z (bleu), par pas de 1 cm (Ctrl : libre)' },
   { id: 'rotate', icon: 'rotate', label: 'Tourner', title: 'Tourner (R) : glisser un anneau, par pas de 15° (Ctrl : libre)' },
   { id: 'scale', icon: 'scale', label: 'Échelle', title: 'Échelle (S) : glisser une poignée X, Y ou Z, par pas de 5 % (Ctrl : libre ; Maj ou « Garder les proportions » : les trois axes)' },
   { id: 'knife', icon: 'knife', label: 'Couteau', title: 'Couteau (K) : tracer un trait sur le mesh ; les faces traversées d’un bord à l’autre entre ses deux bouts sont coupées le long du trait (Alt : le trait prolongé, de part en part ; sans Rayons X, seulement ce qui est vu ; en mode Face, seulement les faces choisies ; Maj pendant le tracé : le trait par pas de 15°)' },
-  { id: 'loopcut', icon: 'loopcut', label: 'Coupe en boucle', title: 'Coupe en boucle (C) : survoler une arête montre la boucle qui la traverse ; cliquer coupe au milieu, glisser le long de l’arête place la boucle (pas de 5 % ; Ctrl : libre) ; Échap pendant le glisser annule' },
+  { id: 'loopcut', icon: 'loopcut', label: 'Coupe en boucle', title: 'Coupe en boucle (Ctrl + R) : survoler une arête montre la boucle qui la traverse ; cliquer coupe au milieu, glisser le long de l’arête place la boucle (pas de 5 % ; Ctrl : libre) ; Échap pendant le glisser annule' },
   { id: 'brush', icon: 'brush', label: 'Pinceau', title: 'Pinceau (B) : clic ou glisser sur les faces, les points ou l’élément (selon Point / Face / Élément) ; un trait = une étape' },
   { id: 'fill', icon: 'bucket', label: 'Remplir', title: 'Remplir (K) : les faces de même couleur reliées à celle cliquée' },
   { id: 'pipette', icon: 'pipette', label: 'Pipette', title: 'Pipette (I) : prendre la couleur sous le pointeur, puis revenir à l’outil précédent' },
-  { id: 'pivot', icon: 'pivot', label: 'Pivot', title: 'Pivot (G) : les flèches déplacent l’origine de l’élément choisi — le point autour duquel une pièce mobile tourne — sans déplacer l’élément ; pas de 1 cm (Ctrl : libre)' },
+  { id: 'pivot', icon: 'pivot', label: 'Pivot', title: 'Pivot (Maj + G ; G en Mouvement) : les flèches déplacent le point de référence (origine) de l’élément choisi — le point autour duquel une pièce mobile tourne — sans déplacer l’élément ; pas de 1 cm (Ctrl : libre)' },
 ];
 
 /** Whether the transform tools apply in a mode (elsewhere the view only navigates and chooses). */
@@ -45,9 +46,9 @@ const TRANSFORM: readonly ViewTool[] = ['move', 'rotate', 'scale'];
 const PAINT: readonly ViewTool[] = ['brush', 'fill', 'pipette'];
 /** The tools of the palette in a mode: transform tools to build, paint tools to paint. */
 export function toolsOf(mode: MeshEditorModel['mode']): readonly ViewTool[] {
-  if (mode === 'model') return ['view', 'select', ...TRANSFORM, 'knife', 'loopcut'];
-  if (transformsIn(mode)) return ['view', 'select', ...TRANSFORM];
-  if (mode === 'paint') return ['view', 'select', ...PAINT];
+  if (mode === 'model') return ['view', 'select', 'circle', ...TRANSFORM, 'pivot', 'knife', 'loopcut'];
+  if (transformsIn(mode)) return ['view', 'select', ...TRANSFORM, 'pivot'];
+  if (mode === 'paint') return ['view', 'select', 'circle', ...PAINT];
   if (mode === 'configure') return ['view', 'select', 'pivot'];
   return ['view', 'select'];
 }
@@ -79,7 +80,8 @@ export function mountViewTools(model: MeshEditorModel, scene: AssetViewportScene
     if (tool === 'pivot') return 'move';
     return tool === 'move' || tool === 'rotate' || tool === 'scale' ? tool : undefined;
   }
-  const pivoting = () => tool === 'pivot' && model.mode === 'configure';
+  /** « Pivot » (the element's reference point) in Assemblage, Modélisation and Mouvement (docs/106). */
+  const pivoting = () => tool === 'pivot' && (model.mode === 'configure' || model.mode === 'assemble' || model.mode === 'model');
 
   /** Places the gizmo on what is chosen (none: hidden). Returns whether it is shown. */
   function update() {
@@ -107,7 +109,7 @@ export function mountViewTools(model: MeshEditorModel, scene: AssetViewportScene
   let before: ViewTool = 'brush';
   function setTool(next: ViewTool) {
     if (!toolsOf(model.mode).includes(next)) {
-      model.report(TRANSFORM.includes(next) ? 'Déplacer, Tourner et Échelle servent en Assemblage et en Modélisation.' : next === 'pivot' ? 'Pivot sert en Mouvement.' : next === 'knife' ? 'Le couteau sert en Modélisation.' : 'Pinceau, Remplir et Pipette servent en Peinture.');
+      model.report(TRANSFORM.includes(next) ? 'Déplacer, Tourner et Échelle servent en Assemblage et en Modélisation.' : next === 'pivot' ? 'Pivot sert en Assemblage, Modélisation et Mouvement.' : next === 'circle' ? 'La sélection au cercle sert en Modélisation et en Apparence.' : next === 'knife' ? 'Le couteau sert en Modélisation.' : 'Pinceau, Remplir et Pipette servent en Peinture.');
       return;
     }
     if (next === 'pipette' && tool !== 'pipette') before = tool;
