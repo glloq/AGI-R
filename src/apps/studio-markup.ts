@@ -162,13 +162,14 @@ export const sandboxEditorMarkup = `
         <details class="edit-group" open data-interactions data-remember="interactions"><summary>Fonctionnement</summary>
         <div class="object-settings" data-object-settings></div>
         ${displayBehaviourMarkup}
-        <fieldset class="sandbox-links" data-signal-fields>
-          <legend>Connexions</legend>
+        </details>
+        <details class="edit-group" open data-links data-remember="links" hidden><summary>Liens</summary>
+        <div class="sandbox-links" data-signal-fields>
           <div data-connections></div>
           <div class="object-reactions" data-object-reactions hidden></div>
           <details class="why-start" data-why hidden><summary>Pourquoi ? (au départ du niveau)</summary><div data-why-body></div></details>
           <button type="button" data-tool-link title="Relier le signal de la sélection à l’objet cliqué dans la vue">Relier dans la vue</button>
-        </fieldset>
+        </div>
         </details>
         <details class="edit-group" open data-appearance data-remember="appearance"><summary>Apparence</summary>
         <label data-color-label>Couleur <input data-edit-color type="color"></label>

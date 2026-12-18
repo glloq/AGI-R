@@ -259,6 +259,10 @@ canvas[data-view-mode="robot"] ~ .robot-aim { display: block; }
 .sandbox-editor form, .sandbox-editor fieldset { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }
 /* Norme d’usage (docs/103) : rien ne déborde en largeur ; un contenu trop large se replie ou défile seul. */
 .sandbox-editor form > *, .sandbox-editor fieldset > * { min-width: 0; }
+/* « Liens » (docs/103, bloc 3) : les signaux de la sélection, dans leur propre volet. */
+.sandbox-editor .sandbox-links { display: grid; gap: 6px; min-width: 0; }
+/* R-01 choisi : ses réglages seulement, pas les liens du niveau. */
+.sandbox-editor:has([data-robot-settings]) [data-room-wiring] { display: none; }
 .sandbox-editor fieldset { margin: 4px 0; padding: 8px; border: 1px solid var(--line); border-radius: 5px; }
 .sandbox-editor legend { padding: 0 4px; font-size: 0.85rem; }
 .sandbox-editor label { display: grid; gap: 3px; font-size: 0.85rem; }
