@@ -223,6 +223,9 @@ export const DIM_AMBIENT = 0.6;
 type SafePlace = { position: Position; heading: number };
 const copyPlace = (place: SafePlace): SafePlace => ({ position: [...place.position] as Position, heading: place.heading });
 
+/** Controls R-01 presses with its head (ACTIONS-1): buttons, switches, counters. */
+const PRESSED_WITH_HEAD = new Set(['switch', 'timed-button', 'step-button', 'counter']);
+
 export class World {
   readonly room: Room;
   /** Animation players of the room (docs/39); undefined when the room has no animation at all. */
@@ -420,6 +423,15 @@ export class World {
    * saved nor replayed.
    */
   bumps = 0;
+  /**
+   * Lot ACTIONS-1 (greg's note 53): R-01 presses its controls with its head. Each press counts
+   * here with how many taps it takes (a code: one per digit, 4 or 5), for the drawn robot only:
+   * nothing of the play depends on it.
+   */
+  strikes = 0;
+  strikeTaps = 1;
+  /** The control pressed last (its id). */
+  strikeTarget: string | undefined;
   /** The last shock was the rear of the robot (reversing into the obstacle). */
   bumpedBackward = false;
   /**
@@ -532,7 +544,7 @@ export class World {
     this.globals = options.globals ?? new Map();
     this.acquired = options.acquired ?? new Set();
     this.capabilities = new RobotCapabilities({
-      sources: this.room.settings?.capabilities, start: this.room.settings?.capabilityStates, campaign: options.campaign, acquired: this.acquired,
+      sources: this.room.settings?.trainee ? { ...this.room.settings.capabilities, gripper: 'off' } : this.room.settings?.capabilities, start: this.room.settings?.capabilityStates, campaign: options.campaign, acquired: this.acquired,
     });
     this.player = [...this.room.spawn];
     this.body = new RobotBody(this.room.battery);
@@ -810,7 +822,10 @@ export class World {
     }
     if (previous !== this.charging) this.changes++;
     const start = this.capsules.start;
-    if (this.capsuleMode && start && !insideCapsule(start, this.player, 0.25)) {
+    // ROBOT-2 (note 46): a capsule that opens whole lets R-01 unfold inside it, in the opening's
+    // shot, as soon as its lid is up; one open only at the front waits until R-01 is out.
+    const unfolds = start?.mechanism?.type === 'capsule' && start.mechanism.opening === 'full' && this.capsules.state(start.id)?.phase === 'open';
+    if (this.capsuleMode && start && (unfolds || !insideCapsule(start, this.player, 0.25))) {
       const mode = this.capsuleMode;
       if (this.modeRefusal(mode) === undefined) {
         this.capsuleMode = undefined;
@@ -1368,9 +1383,21 @@ export class World {
       this.changes++;
       return true;
     }
-    if (action.type === 'interact') { const done = this.interact(action.entity); if (done) this.stats.add('interactions'); return done; }
+    if (action.type === 'interact') {
+      const done = this.interact(action.entity);
+      if (done) {
+        this.stats.add('interactions');
+        if (PRESSED_WITH_HEAD.has(this.room.entities.find(entity => entity.id === action.entity)?.mechanism?.type ?? '')) this.struck(1, action.entity);
+      }
+      return done;
+    }
     if (action.type === 'set-step') return this.operated(action.entity, this.setStep(action.entity, action.index));
-    if (action.type === 'enter-number') return this.operated(action.entity, this.enterNumber(action.entity, action.value));
+    if (action.type === 'enter-number') {
+      const done = this.operated(action.entity, this.enterNumber(action.entity, action.value));
+      // A code is typed with the head, a tap per key (4 or 5 for the usual codes).
+      if (done) this.struck(Math.max(4, Math.min(5, String(action.value).length)), action.entity);
+      return done;
+    }
     if (action.type === 'console') return this.operateConsole(action.entity, action.op, action.item);
     if (action.type === 'terminal') return this.terminalAction(action);
     if (action.type === 'answer') { const result = this.submitAnswer(action.entity, action.text); if (result === 'accepted') this.reactions?.activate(action.entity); return result; }
@@ -3797,6 +3824,14 @@ export class World {
    * A number typed on a keypad and confirmed (v18): an integer from 0 with at most `digits`
    * digits, within reach. Refused otherwise; the same number again changes nothing.
    */
+  /** A press of the head on a control (ACTIONS-1): counted for the drawn robot. */
+  private struck(taps: number, target: string) {
+    this.strikes++;
+    this.strikeTaps = taps;
+    this.strikeTarget = target;
+    this.changes++;
+  }
+
   private enterNumber(id: string, value: number): boolean {
     const mechanism = this.reachable(id)?.mechanism;
     if (mechanism?.type !== 'keypad' || !Number.isInteger(value) || value < 0 || value >= 10 ** mechanism.digits) return false;

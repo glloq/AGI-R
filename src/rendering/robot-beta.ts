@@ -1,4 +1,4 @@
-import { Box3, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3, type BufferGeometry, type Object3D, type Vector3Tuple } from 'three';
+import { Box3, BoxGeometry, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3, type BufferGeometry, type Object3D, type Vector3Tuple } from 'three';
 import { createOverheatLed, disposeLed, placeOnBack } from './overheat-led';
 import type { RobotModeId } from '../content/robot-modes';
 import { robotDimensions } from '../runtime/robot';
@@ -52,6 +52,14 @@ const TALL_SHIN = 0.01;
 /** A tall tank's jump charge: the neck's piston comes down its stroke (m) in this many seconds. */
 const TALL_JUMP_DOWN = 0.8;
 const TALL_JUMP_STROKE = 0.03;
+/**
+ * Lot ACTIONS-1 (greg's note 53): R-01 presses a control with its head. The neck's telescopic
+ * piston thrusts the head out this far (m), the neck leans forward this much in the tall tank
+ * (rad); one tap lasts STRIKE_SECONDS, a code is typed with several.
+ */
+export const STRIKE_REACH = 0.07;
+const STRIKE_LEAN = 0.55;
+export const STRIKE_SECONDS = 0.32;
 /** The pose of the joints a mode drives (radians, metres), blended from one mode to the next. */
 interface ModePose {
   /** Neck cylinder raised from the deck, hull stood up (nose up), thighs from the hull: radians. */
@@ -79,6 +87,12 @@ const LEG_KEYS = ['tilt', 'hip', 'shin', 'lift', 'ahead', 'lean'] as const;
  * until the mode clips exist, question 781). Parts that do not move yet (arms, fingers) are merged
  * with the hinge that moves them now: a dozen draw calls for the whole robot.
  */
+/** The nodes of the arms and the gripper's fingers in the export (tools/robot-beta/convert.mjs). */
+const ARM_NODE = /^(PIVOT_(shoulder|elbow|wrist|finger)_|SLIDE_ram_|arm_|finger_)/;
+/** The trainee's box: a margin round the arms, the colour of cardboard. */
+const TRAINEE_MARGIN = 0.012;
+const TRAINEE_CARDBOARD = 0xb48a58;
+
 export class BetaRobot implements RobotRig {
   readonly group = new Group();
   readonly triangles: number;
@@ -118,6 +132,12 @@ export class BetaRobot implements RobotRig {
   /** Shins mesh: the lower part (grey cube) stays on the foot; vertices from `upperStart` (the upper
    * shin, under the knee) slide along the leaning shin. */
   private upperStart = 0;
+  /** Indices of the hull before its arms (lot ROBOT-3); 0: no arms in the model. */
+  private hullCount = 0;
+  /** The arms' bounds, in the hull's frame. */
+  private readonly armBox = new Box3();
+  /** The trainee's cardboard box over the arms (lot ROBOT-3), made the first time. */
+  private box: Mesh | undefined;
   private upperBase = new Float32Array(0);
   private lowerBase = new Float32Array(0);
   private readonly upperTop = new Vector3();
@@ -198,7 +218,11 @@ export class BetaRobot implements RobotRig {
       const isGlow = !geometry.getAttribute('color');
       geometry.applyMatrix4(new Matrix4().copy(owner.matrixWorld).invert().multiply(mesh.matrixWorld));
       let upper = false;
-      for (let node: Object3D | null = mesh.parent; node && node !== owner; node = node.parent) if (knees.includes(node)) upper = true;
+      for (let node: Object3D | null = mesh.parent; node && node !== owner; node = node.parent) {
+        if (knees.includes(node)) upper = true;
+        // The arms and their fingers (merged with the hull): last in its mesh, so a trainee drops them.
+        if (owner === this.chassis && !isGlow && ARM_NODE.test(node.name)) upper = true;
+      }
       const key = `${owner.name}|${isGlow}|${upper}`;
       const bin = bins.get(key) ?? { owner, glow: isGlow, geometries: [], name: isGlow ? `${owner.name}_glow` : `${owner.name}_mesh` };
       bin.geometries.push(toFloat(geometry));
@@ -214,6 +238,20 @@ export class BetaRobot implements RobotRig {
     } else if (upperBin) {
       bins.delete('SLIDE_shins|false|true');
       bins.set('SLIDE_shins|false|false', upperBin);
+    }
+    // The arms, after the rest of the hull in one mesh: a trainee's box hides them (lot ROBOT-3).
+    const hull = bins.get(`${this.chassis.name}|false|false`);
+    const arms = bins.get(`${this.chassis.name}|false|true`);
+    if (arms) {
+      bins.delete(`${this.chassis.name}|false|true`);
+      for (const geometry of arms.geometries) {
+        geometry.computeBoundingBox();
+        this.armBox.union(geometry.boundingBox!);
+      }
+      if (hull) {
+        this.hullCount = hull.geometries.reduce((sum, geometry) => sum + (geometry.index ? geometry.index.count : geometry.getAttribute('position').count), 0);
+        hull.geometries.push(...arms.geometries);
+      } else bins.set(`${this.chassis.name}|false|false`, arms);
     }
     let eyes: Mesh | undefined;
     for (const bin of bins.values()) {
@@ -263,6 +301,10 @@ export class BetaRobot implements RobotRig {
       if (this.upperBase.length) this.upperTop.set(0, top.max.y, (top.min.z + top.max.z) / 2);
     }
     this.rod = this.piston.getObjectByName('SLIDE_neck_mesh');
+    const rodMesh = this.rod as Mesh | undefined;
+    rodMesh?.geometry?.computeBoundingBox?.();
+    const box = rodMesh?.geometry?.boundingBox;
+    if (box) this.rodLength = Math.max(0.01, box.max.z - box.min.z);
     this.eyesScale = 1;
 
     // The belt loop of each track, from its mesh: a stadium around the belt seen from the side.
@@ -397,7 +439,31 @@ export class BetaRobot implements RobotRig {
 
   get moving() {
     const { pose, target } = this;
-    return POSE_KEYS.some(key => Math.abs(pose[key] - target[key]) > 1e-3);
+    return this.striking() > 0 || performance.now() < this.strikeEnd || POSE_KEYS.some(key => Math.abs(pose[key] - target[key]) > 1e-3);
+  }
+
+  /** When the taps of the head on a control began, and when they end (performance.now, ms). */
+  private strikeStart = 0;
+  private strikeEnd = 0;
+  /** The rod's length along its axis (m), for the telescopic stage that comes out with a strike. */
+  private rodLength = 0;
+  /** Where the control is, from the robot's heading (rad): the head turns to it while it taps. */
+  private strikeYaw = 0;
+
+  /** The head taps a control `taps` times (ACTIONS-1): the piston thrusts it out and back. */
+  strike(taps = 1, yaw = 0) {
+    const now = performance.now();
+    this.strikeYaw = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, yaw));
+    this.strikeStart = now;
+    this.strikeEnd = now + Math.max(1, Math.min(6, taps)) * STRIKE_SECONDS * 1000;
+  }
+
+  /** How far out the head is in its tap now, 0..1 (fast out, slower back). */
+  private striking() {
+    const now = performance.now();
+    if (now >= this.strikeEnd) return 0;
+    const phase = (((now - this.strikeStart) / 1000) % STRIKE_SECONDS) / STRIKE_SECONDS;
+    return phase < 0.35 ? Math.sin((phase / 0.35) * Math.PI / 2) : Math.cos(((phase - 0.35) / 0.65) * Math.PI / 2);
   }
 
   mode(mode: RobotModeId) {
@@ -552,6 +618,23 @@ export class BetaRobot implements RobotRig {
     // The round piston rod with its flat top turns with the head (about its own axis, −Z).
     if (this.rod) this.rod.rotation.z = -turn;
     this.pitch.rotation.set(pitch, 0, -roll, 'XYZ');
+    // ACTIONS-1: a tap of the head. The neck leans forward in the tall tank, the piston thrusts
+    // the head out and its rod stretches like a telescopic stage (no part more to draw).
+    // Each image starts from the mode's pose (applyMode, by `update`): the tap is added to it.
+    const tap = this.striking();
+    if (performance.now() < this.strikeEnd && this.current !== 'compact') {
+      this.yaw.rotation.y = this.strikeYaw;
+      if (this.rod) this.rod.rotation.z = -this.strikeYaw;
+    }
+    if (tap > 0) {
+      if (this.current === 'tall') {
+        this.neck.rotation.x -= STRIKE_LEAN * tap;
+        this.level.rotation.x = -this.neck.rotation.x - this.pose.tilt;
+      }
+      this.piston.position.z -= STRIKE_REACH * tap;
+      if (this.current === 'humanoid') this.pitch.rotation.x += 0.3 * tap;
+    }
+    if (this.rod) this.rod.scale.z = 1 + (this.rodLength > 0 ? STRIKE_REACH * tap / this.rodLength : 0);
     // The last call of an image: the tracks have their pose (suspension and mood) by now.
     this.placeGrousers();
   }
@@ -662,6 +745,34 @@ export class BetaRobot implements RobotRig {
       placeOnBack(this.led, this.pitch);
     }
     this.led.visible = lit;
+  }
+
+  /**
+   * A trainee (lot ROBOT-3, note 43): a low-poly cardboard box over the arms, which are no longer
+   * drawn (their part of the hull mesh is cut off); only the gripper is refused by the World.
+   */
+  trainee(on: boolean) {
+    const hull = this.chassis.getObjectByName(`${this.chassis.name}_mesh`) as Mesh | undefined;
+    if (hull && this.hullCount) hull.geometry.setDrawRange(0, on ? this.hullCount : Infinity);
+    if (!on && !this.box) return;
+    if (!this.box && !this.armBox.isEmpty()) {
+      const size = this.armBox.getSize(new Vector3()).addScalar(TRAINEE_MARGIN * 2);
+      const geometry = new BoxGeometry(size.x, size.y, size.z);
+      this.geometries.add(geometry);
+      const cardboard = new MeshStandardMaterial({ color: TRAINEE_CARDBOARD, roughness: 0.95, metalness: 0 });
+      this.materials.push(cardboard);
+      this.box = new Mesh(geometry, cardboard);
+      this.box.name = 'trainee_box';
+      this.box.castShadow = true;
+      this.box.receiveShadow = true;
+      this.armBox.getCenter(this.box.position);
+      this.chassis.add(this.box);
+    }
+    if (this.box) this.box.visible = on;
+  }
+
+  get isTrainee() {
+    return this.box?.visible === true;
   }
 
   dispose() {

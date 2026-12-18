@@ -120,10 +120,17 @@ export interface RobotLook extends PhotoAim {
   mood?: MoodPose;
   /** A cinematic camera frames the picture instead of the orbit or the robot's eye. */
   cinematic?: CameraPose | undefined;
+  /**
+   * Leaving the start capsule (lot ROBOT-2, note 47): the camera glides slowly from the capsule's
+   * shot, or from the robot's eye, to the game's view (INTRO_TRANSITION instead of VIEW_TRANSITION).
+   */
+  slowTransition?: boolean;
 }
 
 /** Duration of the camera glide between the third-person view and the robot's eye (ms). */
 const VIEW_TRANSITION = 450;
+/** The same glide out of the start capsule's shot or eyes, slowed (lot ROBOT-2). */
+export const INTRO_TRANSITION = 1600;
 
 /** Surfaced boxes and markings keep their authored look: a kit pack never replaces them. */
 const packable = (entity: Entity) => !entity.surface && entity.mechanism?.type !== 'decal';
@@ -282,6 +289,9 @@ export class View {
   private readonly fill = new T.LightProbe();
   private readonly contact = new ContactShadows();
   private contactDirty = true;
+  /** Presses of the head already shown (ACTIONS-1). */
+  private strikesSeen = 0;
+  private strikeWorld: World | undefined;
   /** The lamps lit when the still shadows were last stretched (RENDU-2). */
   private contactLit = '';
   /** Debug layers of the Studio (collision boxes, lights, zones); off by default. */
@@ -381,7 +391,9 @@ export class View {
   private readonly zoneResources: { dispose(): void }[] = [];
   private cameraReady = false;
   /** Camera move between the third-person view and the robot's eye (or back), and its start pose. */
-  private transition?: { start: number; position: T.Vector3; quaternion: T.Quaternion; toRobot: boolean };
+  private transition?: { start: number; position: T.Vector3; quaternion: T.Quaternion; toRobot: boolean; ms: number };
+  /** The last picture was a cinematic shot (the next one may glide from it, lot ROBOT-2). */
+  private wasShot = false;
   private robotView = false;
 
   /** True while the camera glides between views (a photo waits for the robot's own eye). */
@@ -1228,6 +1240,25 @@ export class View {
     this.rig.crouch(look.charge ?? 0);
     this.rig.holdObject(Boolean(world.heldObject));
     this.rig.warn?.(Boolean(world.body.overheated) && (!this.blinks || blinkOn(world.seconds)));
+    // ROBOT-3: a trainee level hides the arms under a cardboard box (the gripper is refused).
+    const trainee = Boolean(world.room.settings?.trainee);
+    this.rig.trainee?.(trainee);
+    if (this.renderer.domElement.dataset.robotTrainee !== String(trainee)) this.renderer.domElement.dataset.robotTrainee = String(trainee);
+    // ACTIONS-1: a control pressed with the head, a tap per key of a code (a new world starts at 0).
+    if (world !== this.strikeWorld) {
+      this.strikeWorld = world;
+      this.strikesSeen = world.strikes;
+    }
+    if (world.strikes !== this.strikesSeen) {
+      this.strikesSeen = world.strikes;
+      // The head turns to the control as it taps (E « aligne » R-01 on it): its yaw from the heading.
+      const target = world.strikeTarget ? world.room.entities.find(entity => entity.id === world.strikeTarget) : undefined;
+      const at = target ? world.position(target) : undefined;
+      const yaw = at ? Math.atan2(Math.sin(Math.atan2(-(at[0] - world.player[0]), -(at[2] - world.player[2])) - world.heading), Math.cos(Math.atan2(-(at[0] - world.player[0]), -(at[2] - world.player[2])) - world.heading)) : 0;
+      this.rig.strike?.(world.strikeTaps, yaw);
+      this.renderer.domElement.dataset.robotStrikes = String(world.strikes);
+      this.changes++;
+    }
     // A mood adds to the aim, within the neck's travel and the head's limits.
     const express = (mood: MoodPose) => {
       this.rig.express(mood);
@@ -1281,13 +1312,19 @@ export class View {
     this.lamp.visible = lamp;
     // Switching views: the camera glides from where it was to its new place (VIEW_TRANSITION ms).
     const now = performance.now();
+    const glide = look.slowTransition ? INTRO_TRANSITION : VIEW_TRANSITION;
     if (look.firstPerson !== this.robotView) {
       this.robotView = look.firstPerson;
       this.transition = this.cameraReady && !this.editable
-        ? { start: now, position: this.camera.position.clone(), quaternion: this.camera.quaternion.clone(), toRobot: look.firstPerson }
+        ? { start: now, position: this.camera.position.clone(), quaternion: this.camera.quaternion.clone(), toRobot: look.firstPerson, ms: glide }
         : undefined;
     }
-    const progress = this.transition ? Math.min(1, (now - this.transition.start) / VIEW_TRANSITION) : 1;
+    // ROBOT-2: the capsule's shot over, the camera glides from it instead of cutting.
+    if (this.wasShot && !look.cinematic && look.slowTransition && !this.editable) {
+      this.transition = { start: now, position: this.camera.position.clone(), quaternion: this.camera.quaternion.clone(), toRobot: look.firstPerson, ms: glide };
+    }
+    this.wasShot = Boolean(look.cinematic);
+    const progress = this.transition ? Math.min(1, (now - this.transition.start) / this.transition.ms) : 1;
     // The robot body hides once the camera is almost in its head (and shows at once on the way out).
     const hideRobot = look.firstPerson && progress > 0.8;
     // The spotlight is parented to the robot. In first person its housing is hidden independently.
