@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { selectEntity } from './helpers';
 
 /** The blocks of the norm, top to bottom (docs/103 § 2). */
-const ORDER = ['interactions', 'appearance', 'object-ambiance', 'reading-group', 'mesh-config', 'transform'] as const;
+const ORDER = ['interactions', 'links', 'appearance', 'object-ambiance', 'reading-group', 'mesh-config', 'transform'] as const;
 
 async function shownBlocks(page: Page) {
   return page.locator('[data-panel="right"] [data-edit-form]').evaluate((form, order) => {
@@ -30,6 +30,17 @@ test('inspecteur : même ordre pour chaque sorte d’objet, physique repliée en
     expect(overflow, id).toBeLessThanOrEqual(0);
     await expect(page.locator('[data-mesh-config]'), id).not.toHaveAttribute('open', '');
   }
+  // INSPECTEUR-2 : a switch's signals in their own « Liens » fold, right after what it does.
+  await selectEntity(page, 'bouton-rouge');
+  expect((await shownBlocks(page)).names.slice(0, 2)).toEqual(['interactions', 'links']);
+  await expect(page.locator('[data-links] [data-signal-fields]')).toBeVisible();
+  // A chair has no signal: no « Liens ».
+  await selectEntity(page, 'accueil-chaise-1');
+  await expect(page.locator('[data-links]')).toBeHidden();
+  // R-01: its settings only, not the level's links.
+  await page.locator('[data-tree-item="robot"] > .scene-tree-row').evaluate((row: HTMLElement) => row.click());
+  await expect(page.locator('[data-robot-settings]')).toBeVisible();
+  await expect(page.locator('[data-room-wiring]')).toBeHidden();
 });
 
 test('inspecteur : volets retenus par sorte d’objet', async ({ page }) => {

@@ -784,6 +784,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     for (const control of panel.querySelectorAll<HTMLInputElement | HTMLButtonElement>('[data-transform] input, [data-transform] button')) control.disabled = !current || still;
     tools<HTMLButtonElement>('[data-edit-delete]').disabled = !current || fixed;
     panel.querySelector<HTMLElement>('[data-signal-fields]')!.hidden = !current || !profile?.signals;
+    // « Liens » (docs/103, bloc 3): its own fold, after what the object does.
+    q<HTMLElement>('[data-links]').hidden = !current || !profile?.signals;
     transformSummary.textContent = current
       ? `· ${current.size.map(metres).join(' × ')} m${fixed ? ' (plan d’étage)' : still ? ' (bloqué)' : ''}` : '';
     syncFunction();
@@ -798,8 +800,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
    */
   function syncFunction() {
     const settings = q<HTMLElement>('[data-object-settings]');
-    const used = [q<HTMLElement>('[data-decal-behaviour]'), q<HTMLElement>('[data-signal-fields]')]
-      .some(element => !element.hidden);
+    const used = !q<HTMLElement>('[data-decal-behaviour]').hidden;
     q<HTMLElement>('[data-interactions]').hidden = !entity() || (!used && !settings.childElementCount);
     // The reading view (object-panel.ts) fills its slot after the selection: shown once it is there.
     const current = entity();
