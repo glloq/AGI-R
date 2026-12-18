@@ -289,6 +289,8 @@ test('Meshs : frise d’un clip — glisser une clé, voir un instant, double-cl
   await expect(strip.locator('[data-mesh-clip-mark]')).toHaveCount(2);
   await expect(strip.locator('[data-mesh-clip-mark="clip:0"]')).toHaveAttribute('data-fixed', '');
   await expect(clip.locator('[data-mesh-clip-head]')).toBeHidden();
+  // The strip may be under the fold of the inspector: brought into view before measuring it.
+  await strip.scrollIntoViewIfNeeded();
   const box = (await strip.boundingBox())!;
   // The second key dragged by 0.2 s: written on release, one undo step.
   const mark = (await strip.locator('[data-mesh-clip-mark="clip:1"]').boundingBox())!;

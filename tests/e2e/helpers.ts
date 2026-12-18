@@ -581,10 +581,15 @@ export async function serveCampaignFixture(page: Page) {
  * that holds it, or opens « ⋯ ».
  */
 export async function showMeshControl(page: Page, control: ReturnType<Page['locator']>) {
-  if (await control.first().isVisible()) return;
-  const where = await control.first().evaluate(element => element.closest('[data-mesh-more]') ? 'more'
-    : element.closest('.mesh-library') ? 'library' : element.closest('.mesh-tree-box') ? 'tree' : element.closest('.mesh-tools-box') ? 'tools' : '');
-  if (where === 'more') await page.locator('[data-mesh-view-bar] [data-mesh-more] > summary').click();
-  else if (where) await page.locator(`[data-mesh-left-tab="${where}"]`).click();
+  const first = control.first();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (await first.isVisible()) return;
+    const where = await first.evaluate(element => element.closest('[data-mesh-more]') ? 'more'
+      : element.closest('.mesh-library') ? 'library' : element.closest('.mesh-tree-box') ? 'tree' : element.closest('.mesh-tools-box') ? 'tools' : '');
+    if (!where) return;
+    if (where === 'more') await page.locator('[data-mesh-view-bar] [data-mesh-more] > summary').click();
+    else await page.locator(`[data-mesh-left-tab="${where}"]`).click();
+    // A redraw of the panels may land between the check and the click: checked again.
+    await first.waitFor({ state: 'visible', timeout: 2_000 }).catch(() => undefined);
+  }
 }
-
