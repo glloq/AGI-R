@@ -1,0 +1,134 @@
+// Lot ESC-1 et CONSTRUIRE-4 (greg 2026-12-18 : « prévoir une pièce spécifique en hauteur qui permet de relier
+// facilement les étages […] dans la partie escalier des outils ») ; PIECES-17 et 18 (« afficher les points des
+// angles déjà dessinés », « on ne voit pas l'emplacement final du mur avant de relâcher »).
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { fixtureRoom, openTestRoom, openTool } from './helpers';
+
+test.use({ viewport: { width: 1680, height: 960 } });
+
+async function screen(view: Locator, points: readonly (readonly [number, number, number])[]) {
+  await view.evaluate((canvas, value) => {
+    delete (canvas as HTMLCanvasElement).dataset.tubeProbeScreen;
+    canvas.parentElement!.dataset.tubeProbe = value;
+  }, points.map(point => point.join(',')).join(';'));
+  await expect(view).toHaveAttribute('data-tube-probe-screen', /,/);
+  return (await view.getAttribute('data-tube-probe-screen'))!.split(';').map(pair => pair.split(',').map(Number) as [number, number]);
+}
+
+async function drag(page: Page, [ax, ay]: readonly [number, number], [bx, by]: readonly [number, number], release = true) {
+  await page.mouse.move(ax, ay);
+  await page.mouse.down();
+  await page.mouse.move((ax + bx) / 2, (ay + by) / 2, { steps: 4 });
+  await page.mouse.move(bx, by, { steps: 4 });
+  if (release) await page.mouse.up();
+}
+
+test('Escaliers et ascenseurs : cages sur plusieurs étages, humain ou robot, retirées', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 120_000);
+  // Hall (x −3..3, z 0..6) and Local technique (x −3..3, z −4..0), 2,6 m high.
+  await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('tab', { name: 'Outils' }).click();
+  await openTool(left, 'stairs');
+  const side = left.locator('[data-room-side]');
+  await expect(side).toBeVisible();
+  // Only the ways between storeys: no room drawing here, the catalogue's ramps and lifts below.
+  await expect(side.locator('[data-room-mode="room"]')).toBeHidden();
+  await expect(side.locator('[data-room-mode="core"]')).toBeVisible();
+  await expect(left.locator('[data-equipment-model="lift"]')).toBeVisible();
+
+  // A human lift from the ground floor to « Étage 2 » (storeys added), beside the technical room.
+  await side.locator('[data-room-mode="core"]').click();
+  await side.locator('[data-room-core-kind]').selectOption('lift');
+  await side.locator('[data-room-core-climber]').selectOption('human');
+  await side.locator('[data-room-core-to]').selectOption('2');
+  await expect(side.locator('[data-room-core-need]')).toContainText('2,24 × 2,24 m');
+  const [a, b] = await screen(view, [[3.1, 0, -3.6], [5.6, 0, -1]]) as [[number, number], [number, number]];
+  await drag(page, a, b);
+  await expect(view).toHaveAttribute('data-room-cores', /^cage-1 lift human 0 2$/);
+  await expect(side.locator('[data-room-storey-pick]')).toHaveCount(3);
+  await expect(side.locator('[data-room-message]')).toContainText('Ascenseur (humain) créé');
+
+  // A robot stairwell round a square core, ground floor to « Étage 1 », beside the hall.
+  await side.locator('[data-room-core-kind]').selectOption('around');
+  await side.locator('[data-room-core-climber]').selectOption('robot');
+  await side.locator('[data-room-core-to]').selectOption('1');
+  const [c, d] = await screen(view, [[3.1, 0, 0.5], [6.4, 0, 5.2]]) as [[number, number], [number, number]];
+  await drag(page, c, d);
+  await expect(view).toHaveAttribute('data-room-cores', /cage-2 around robot 0 1/);
+  await expect(view).toHaveAttribute('data-room-stairs', /escalier-\d+ 0/);
+
+  // Too small: refused, and why.
+  await side.locator('[data-room-core-kind]').selectOption('landing');
+  const [e, f] = await screen(view, [[-6, 0, 1], [-4, 0, 2]]) as [[number, number], [number, number]];
+  await drag(page, e, f);
+  await expect(side.locator('[data-room-message]')).toContainText('il faut au moins');
+
+  // The lift's core removed with its rooms.
+  await side.locator('[data-room-core-remove="cage-1"]').click();
+  await expect(view).toHaveAttribute('data-room-cores', /^cage-2 around robot 0 1$/);
+  await page.screenshot({ path: test.info().outputPath('cages-escalier.png') });
+});
+
+test('Pièces : angles et lignes au sol de l’étage, accroche, mur fantôme pendant le glissé (PIECES-17, 18)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 120_000);
+  await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('tab', { name: 'Outils' }).click();
+  await openTool(left, 'rooms');
+  const side = left.locator('[data-room-side]');
+  await side.locator('[data-room-mode="room"]').click();
+  // The two rooms' corners: 6 points at the floor.
+  await expect(view).toHaveAttribute('data-room-corners', '6');
+  // The pointer near the hall's north-east corner (3, 6): it snaps there.
+  const [[hx, hy]] = await screen(view, [[3.15, 0, 5.9]]) as [[number, number]];
+  await page.mouse.move(hx, hy);
+  await expect(view).toHaveAttribute('data-room-snap', '3 6');
+  await page.mouse.move(hx + 200, hy);
+  await expect(view).toHaveAttribute('data-room-snap', '');
+
+  // A wall dragged in « Choisir »: before release, where it goes (accepted), then gone on release.
+  await side.locator('[data-room-mode="pick"]').click();
+  const [w, x] = await screen(view, [[3, 1.2, 3], [4, 1.2, 3]]) as [[number, number], [number, number]];
+  await drag(page, w, x, false);
+  await expect(view).toHaveAttribute('data-room-wall-preview', /^(3\.[6-9]\d*|4(\.[0-4]\d*)?) ok$/);
+  await expect(view).toHaveAttribute('data-room-corners', '6');
+  await page.screenshot({ path: test.info().outputPath('mur-fantome.png') });
+  await page.mouse.up();
+  await expect(view).toHaveAttribute('data-room-wall-preview', '');
+  await expect(view).toHaveAttribute('data-room-boxes', /hall -3 0 (6\.[6-9]\d*|7(\.[0-4]\d*)?) 6/);
+});
+
+test('Pièces : hauteur d’étage fixe, une grande pièce traverse l’étage du dessus (PIECES-19)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 120_000);
+  await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('tab', { name: 'Outils' }).click();
+  await openTool(left, 'rooms');
+  const side = left.locator('[data-room-side]');
+  // A storey over the technical room only.
+  await side.locator('[data-room-item="local"]').click();
+  await side.locator('[data-room-storey-add]').click();
+  await side.locator('[data-room-storey-pick="0"]').click();
+  const field = side.locator('[data-room-storey-height]');
+  await expect(field).toHaveAttribute('placeholder', 'auto (2,6)');
+  await field.fill('2.6');
+  await field.press('Enter');
+  await expect(side.locator('[data-room-message]')).toContainText('Hauteur de l’étage : 2,6 m');
+  // The hall at 5 m: it goes up through « Étage 1 », nothing over it.
+  await side.locator('[data-room-item="hall"]').click();
+  await side.locator('[data-room-height-value]').fill('5');
+  await side.locator('[data-room-height-value]').press('Enter');
+  await expect(view).toHaveAttribute('data-room-heights', /hall 5 0/);
+  await expect(side.locator('[data-room-size]')).toContainText('elle traverse');
+  // The technical room has a room over it: refused, and why.
+  await side.locator('[data-room-item="local"]').click();
+  await side.locator('[data-room-height-value]').fill('5');
+  await side.locator('[data-room-height-value]').press('Enter');
+  await expect(side.locator('[data-room-message]')).toContainText('traverse');
+  await expect(view).toHaveAttribute('data-room-heights', /local 2\.6 0/);
+  await page.screenshot({ path: test.info().outputPath('hauteur-etage.png') });
+});

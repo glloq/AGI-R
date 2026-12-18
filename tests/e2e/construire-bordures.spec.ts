@@ -1,7 +1,7 @@
 // Lot TR-2 (docs/60 § 6) : bordures posées depuis « Tracés » du catalogue — rambarde, cordon,
 // plinthe, main courante — dans le maillage des tubes ; une rambarde solide arrête le robot.
 import { expect, test, type Locator } from '@playwright/test';
-import { fixtureRoom, openTestRoom } from './helpers';
+import { fixtureRoom, openTestRoom, openTool } from './helpers';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -22,11 +22,13 @@ test('bordures : rambarde et cordon posés depuis le catalogue, dans le maillage
   await expect(view).toHaveAttribute('data-tubes', '828');
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
+  // OUTILS-2: the family « Déco et construction » on the left shows its tools on top.
+  await left.locator('[data-tool-family="deco"]').click();
   await expect(left.getByRole('button', { name: 'Bordures et rambardes' })).toBeVisible();
   const tubes = async () => Number(await view.getAttribute('data-tubes'));
 
   // A railing across the room: its points are on the floor (no radius off it), it is solid.
-  await left.locator('[data-tool-tile="barrier"]').click();
+  await openTool(left, 'barrier');
   await left.locator('[data-catalog-route="barrier:rambarde"]').click();
   for (const [x, y] of await screen(view, [[-1.8, 0, 0.2], [0, 0, 0.2]])) await page.mouse.click(x, y);
   await page.keyboard.press('Enter');
@@ -53,7 +55,7 @@ test('bordures : rambarde et cordon posés depuis le catalogue, dans le maillage
   await expect(window.getByLabel('Sorte de bordure')).toHaveValue('railing');
   // A rope barrier.
   await page.keyboard.press('Escape');
-  await left.locator('[data-route-tool="barrier"]').click();
+  await openTool(page.locator('[data-panel="left"]'), 'barrier');
   await left.locator('[data-catalog-route="barrier:cordon"]').click();
   for (const [x, y] of await screen(view, [[-1.8, 0, -0.8], [-0.9, 0, -0.8], [0, 0, -0.8]])) await page.mouse.click(x, y);
   await page.keyboard.press('Enter');
@@ -73,7 +75,10 @@ test('balisage lumineux : veilleuses au sol et bandeau, un seul maillage non éc
   await expect(view).toHaveAttribute('data-glow', '0');
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
-  await left.locator('[data-tool-tile="glow"]').click();
+  // OUTILS-2: the glowing lines are reached from « Lampes », which stays lit in its row.
+  await openTool(left, 'Lampes');
+  await left.locator('[data-equipment-glow="veilleuses"]').click();
+  await expect(left.locator('[data-tool-tile="light"]')).toHaveAttribute('aria-pressed', 'true');
   await left.locator('[data-catalog-route="glow:veilleuses"]').click();
   for (const [x, y] of await screen(view, [[-1.8, 0, 0.2], [0, 0, 0.2]])) await page.mouse.click(x, y);
   await page.keyboard.press('Enter');

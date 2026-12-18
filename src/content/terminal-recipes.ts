@@ -7,8 +7,8 @@ import type { TerminalResponse } from './terminals';
 /**
  * Recipes that link the level's terminal to the room (docs/48 § 6.6, U6). « Et faire : ouvrir la
  * porte » in a response writes, in one step (one undo), what ADR 0088 asks for: the terminal sends
- * a request, a reaction of Automatiser acts and confirms, the terminal waits for the confirmation
- * before saying it is done. The reaction stays an ordinary reaction of Automatiser (its group
+ * a request, a reaction of Orchestrer acts and confirms, the terminal waits for the confirmation
+ * before saying it is done. The reaction stays an ordinary reaction of Orchestrer (its group
  * says where it comes from): it can be read, changed or removed there.
  */
 
@@ -39,7 +39,7 @@ export function recipeChoices(room: Room, programEntity?: string): RecipeChoice[
 
 /**
  * Adds the recipe to the response at `path` (in the program `programId`): a request sent, a
- * reaction of Automatiser that acts then confirms, the response waiting for the confirmation.
+ * reaction of Orchestrer that acts then confirms, the response waiting for the confirmation.
  */
 export function addRecipe(room: Room, programId: string, path: readonly (string | number)[], choice: string): { room: Room; message: string; reaction: string } {
   const program = room.terminals?.find(item => item.id === programId);

@@ -7,9 +7,10 @@ const FILES = ['affiche.png', 'brique.png', 'cafe.png', 'logo.png', 'texte.png',
 
 test('les images importées sont allégées sans changer un seul pixel', async ({ page }) => {
   test.setTimeout(90_000);
-  await page.goto('./?page=studio');
+  await page.goto('./?page=studio&scene=noir');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Nouvelle scène' }).click();
+  await page.locator('[data-new-template]').evaluate(details => { (details as HTMLDetailsElement).open = true; });
   await page.getByLabel(/^Modèle de salle/).selectOption('empty');
   await page.getByRole('button', { name: 'Créer et éditer' }).click();
   await openFiles(page, 'Ressources');
@@ -69,9 +70,10 @@ test('les images importées sont allégées sans changer un seul pixel', async (
 
 test('le fichier pour le jeu réduit une image trop grande à 1024 px en gardant ses proportions', async ({ page }) => {
   test.setTimeout(90_000);
-  await page.goto('./?page=studio');
+  await page.goto('./?page=studio&scene=noir');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Nouvelle scène' }).click();
+  await page.locator('[data-new-template]').evaluate(details => { (details as HTMLDetailsElement).open = true; });
   await page.getByLabel(/^Modèle de salle/).selectOption('empty');
   await page.getByRole('button', { name: 'Créer et éditer' }).click();
   const resources = await openFiles(page, 'Ressources');

@@ -3,7 +3,10 @@
 // lecture 5 s plus loin, le déplacer et le tourner dans la vue, ◆ Clé — le mouvement est écrit.
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { fixtureRoom, openTestRoom, selectEntity } from './helpers';
+import { automationWithoutGraph, fixtureRoom, openTestRoom, selectEntity } from './helpers';
+
+// « Orchestrer » opens here on « Réactions » or « Câblage » as these tests expect (it opens on « Graphe » otherwise).
+test.beforeEach(({ page }) => automationWithoutGraph(page));
 
 const shots = process.env.AGI_R_AUTO_SHOTS;
 async function shot(page: Page, testInfo: { outputPath: (name: string) => string }, name: string) {
@@ -16,7 +19,7 @@ async function openReactions(page: Page, size = { width: 1440, height: 900 }) {
   await openTestRoom(page, fixtureRoom('salles/mouvements'), { start: 'sandbox' });
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.locator('[data-edit-mode]').click();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Automatiser' }).click();
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Orchestrer' }).click();
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
 }
 
@@ -82,7 +85,7 @@ test('mouvements : la fiche lit les mouvements, la chronologie les place, les cl
   const canvas = page.locator('canvas[data-robot-model]');
   await canvas.focus();
   for (let step = 0; step < 4; step++) await page.keyboard.press('PageUp');
-  await page.keyboard.press('r');
+  await page.keyboard.press('Shift+R');
   await expect(status).toContainText('Pose en attente');
   await page.keyboard.press('k');
   await expect(status).toContainText('clés posées');

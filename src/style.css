@@ -256,7 +256,13 @@ canvas[data-view-mode="robot"] ~ .robot-aim { display: block; }
 .jump-charge[hidden] { display: none; }
 .jump-charge i { display: block; height: 100%; background: linear-gradient(90deg, #f2b632, #ffe08a); }
 
-.sandbox-editor form, .sandbox-editor fieldset { display: grid; gap: 6px; min-width: 0; }
+.sandbox-editor form, .sandbox-editor fieldset { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }
+/* Norme d’usage (docs/103) : rien ne déborde en largeur ; un contenu trop large se replie ou défile seul. */
+.sandbox-editor form > *, .sandbox-editor fieldset > * { min-width: 0; }
+/* « Liens » (docs/103, bloc 3) : les signaux de la sélection, dans leur propre volet. */
+.sandbox-editor .sandbox-links { display: grid; gap: 6px; min-width: 0; }
+/* R-01 choisi : ses réglages seulement, pas les liens du niveau. */
+.sandbox-editor:has([data-robot-settings]) [data-room-wiring] { display: none; }
 .sandbox-editor fieldset { margin: 4px 0; padding: 8px; border: 1px solid var(--line); border-radius: 5px; }
 .sandbox-editor legend { padding: 0 4px; font-size: 0.85rem; }
 .sandbox-editor label { display: grid; gap: 3px; font-size: 0.85rem; }
@@ -308,6 +314,22 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .studio-center { position: relative; }
 /* Fold buttons on the edges of the view: panel-columns.css (one component for every atelier). */
 .studio-modal[data-new-room] .studio-dimensions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+/* « Nouvelle scène » compacte (CONSTRUIRE-2) : styles en boutons, aperçu du plan dessous. */
+.new-scene { width: min(520px, 94vw); }
+.new-styles { display: flex; flex-wrap: wrap; gap: 6px; }
+.new-styles button[aria-pressed="true"] { outline: 2px solid var(--accent, #6fd3ff); outline-offset: 1px; }
+.new-preview { margin: 10px 0 4px; background: #12171b; border-radius: 6px; padding: 6px; }
+.plan-preview { display: block; width: 100%; height: 210px; }
+.plan-preview-room { fill: #2b3a42; stroke: #9fb4bd; stroke-width: 0.08; }
+.plan-preview-room.upper { fill: none; stroke: #e0c068; stroke-dasharray: 0.3 0.2; }
+.plan-preview text { fill: #dfe8ec; font-size: 0.5px; text-anchor: middle; dominant-baseline: middle; }
+.plan-preview-door { stroke: #6fd3ff; stroke-width: 0.22; }
+.plan-preview-door.crawl { stroke: #f09a3e; }
+.plan-preview-duct { fill: none; stroke: #f09a3e; stroke-width: 0.12; stroke-dasharray: 0.25 0.15; }
+.plan-preview-pillar { fill: #9fb4bd; }
+.plan-preview-stairs { fill: #4b5a3a; stroke: #b8d07a; stroke-width: 0.06; }
+.new-template { margin-top: 8px; }
+.new-template > summary { cursor: pointer; color: var(--muted, #9aa); }
 .studio-body { --left: 260px; --right: 320px; display: grid; grid-template-columns: var(--left) 6px minmax(0, 1fr) 6px var(--right); gap: 0; align-items: start; }
 .studio-shell[data-hide-left] .studio-body { grid-template-columns: 0 0 minmax(0, 1fr) 6px var(--right); }
 .studio-shell[data-hide-right] .studio-body { grid-template-columns: var(--left) 6px minmax(0, 1fr) 0 0; }
@@ -1534,6 +1556,8 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 @keyframes player-over-flicker { 0%, 100% { opacity: 1; } 7% { opacity: .35; } 9% { opacity: 1; } 52% { opacity: .7; transform: translateX(-2px); } 54% { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .player-over, .player-over::before, .player-over-title, .player-over-go { animation: none; } }
 .studio-shell[data-mode="edit"] .stage > :is(.player-charge, .player-glitch, .player-lag, .player-over) { display: none !important; }
+/* PLATEFORMES-1: the cut link of a hole into the dark, short and quick to come in. */
+.player-host-lost { animation-duration: .25s; pointer-events: none; }
 .studio-shell[data-mode="edit"] .stage > canvas { filter: none !important; animation: none !important; }
 /* The robot's commands (HJ-2): three short columns, only what R-01 has here; greyed: not yet usable. */
 .commands-help { width: min(860px, 94vw); }
@@ -1572,16 +1596,26 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .floor-plan .floor-plan-grid { flex-direction: row; display: inline-flex; margin-right: 4px; align-items: center; gap: 4px; margin: 0; padding: 3px 6px; border: 1px solid #2c3f4a; border-radius: 8px; background: rgba(13, 20, 24, .88); font-size: .76rem; }
 .floor-plan-grid select { padding: 2px 4px; font-size: .76rem; }
 
-/* « Outils » tab of the left panel (lot OU-1): named tiles by group, then the tool's panel. */
+/* « Outils » tab of the left panel (lots OU-1, OUTILS-2): the 4 families always on the left, the tools
+   of the family chosen in a row on top, what the tool creates below. */
 .tools-tab [hidden] { display: none !important; }
+.tools-layout { display: flex; gap: 6px; align-items: flex-start; }
+.tools-families { position: sticky; top: 0; flex: none; display: flex; flex-direction: column; gap: 4px; padding-right: 5px; border-right: 1px solid rgba(255, 255, 255, .1); }
+.tools-family { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 50px; margin: 0; padding: 5px 1px 4px; font-size: 10px; line-height: 1.1; }
+.tools-family .route-tool-picture { width: 32px; height: 20px; }
+.tools-family[aria-pressed="true"] { border-color: #d7a464; box-shadow: inset 0 0 0 1px #d7a464; background: rgba(215, 164, 100, .18); color: #f3d6a8; }
+.tools-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .tools-help { margin: 2px 0 6px; font-size: 12px; color: var(--muted); }
-.tools-group h4 { margin: 10px 0 4px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
-.tools-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
-.tools-tile { display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 58px; margin: 0; padding: 6px 2px; font-size: 11.5px; line-height: 1.15; text-align: center; }
-.tools-tile .route-tool-picture { width: 40px; height: 26px; }
+.tools-group h4 { margin: 0 0 4px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.tools-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 4px; }
+.tools-tile { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 44px; margin: 0; padding: 4px 2px; font-size: 10.5px; line-height: 1.1; text-align: center; }
+.tools-tile .route-tool-picture { width: 30px; height: 18px; }
+.tools-tile[aria-pressed="true"] { border-color: #d7a464; box-shadow: inset 0 0 0 1px #d7a464; background: rgba(215, 164, 100, .18); }
 .tools-tile small { font-size: 10px; color: var(--muted); }
 .tools-soon { opacity: .45; cursor: default; }
-.tools-back { width: 100%; margin: 0 0 8px; font-size: 12px; text-align: left; }
+.tools-open { padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, .1); }
+/* The tools' panel keeps its own rail (what the row above clicks), hidden in this tab. */
+.tools-open .route-rail { display: none; }
 
 /* « Assemblage » in the inspector (lot OU-3): the actions of its moving pieces, then its pieces. */
 .assembly-panel { display: grid; gap: 6px; margin: 0 0 8px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; }
@@ -1591,6 +1625,7 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .assembly-action { display: grid; gap: 4px; padding-top: 6px; border-top: 1px solid var(--line); }
 .assembly-action header { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12.5px; }
 .assembly-meshes { padding: 2px 8px; font-size: 12px; }
+.assembly-meshes-all { display: block; width: 100%; margin: 2px 0 8px; padding: 4px 8px; font-size: 12px; text-align: left; }
 .assembly-slider { display: grid; grid-template-columns: 62px 1fr 62px; align-items: center; gap: 6px; font-size: 12px; }
 .assembly-slider output { text-align: right; color: var(--muted); }
 .assembly-members { display: flex; flex-wrap: wrap; gap: 4px; padding-top: 6px; border-top: 1px solid var(--line); }
@@ -1628,9 +1663,34 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .eyes-boot-lid + .eyes-boot-lid { top: auto; bottom: 0; }
 [data-robot-booting] :is(.robot-aim, .photo-frame, .player-corner > *, .robot-head, .robot-view-controls, .photo-slots, .key-hints, .robot-modes, .capability-hud, .capability-hud > *, .announcement, .zia-notify, .zia-bubbles, [data-status], .interact-button, .jump-charge):not([data-boot-shown]) { visibility: hidden !important; }
 [data-robot-booting] [data-boot-shown] { visibility: visible; }
+/* Tabs over a wall, floor or ceiling (q. 891): the aimed face, or the whole room. */
+.surface-tabs { display: flex; gap: 4px; }
+.surface-tabs button { flex: 1; padding: 5px; font-size: .82rem; }
+.surface-tabs button[aria-selected="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
+.surface-pane { display: grid; gap: 6px; }
+.surface-pane[hidden] { display: none; }
 
 /* The LED behind R-01's head seen from the robot view (lot ROBOT): blinks while the lamp overheated. */
 .overheat-led-hud { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); width: 10px; height: 10px; border-radius: 50%; background: #ff2414; box-shadow: 0 0 8px 2px rgb(255 36 20 / 0.7); pointer-events: none; animation: overheat-led 0.5s steps(1, end) infinite; z-index: 4; }
 .overheat-led-hud[hidden] { display: none; }
 @keyframes overheat-led { 50% { opacity: 0.15; box-shadow: none; } }
 @media (prefers-reduced-motion: reduce) { .overheat-led-hud { animation: none; } }
+/* « Charger » condensed (lot OUTILS-2): the levels as one-click names. */
+.load-levels { display: grid; gap: 8px; max-height: min(52vh, 460px); overflow: auto; }
+.load-levels h3 { margin: 4px 0 2px; font-size: .78rem; color: var(--muted, #9fb0b8); text-transform: uppercase; letter-spacing: .04em; }
+.load-levels ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 4px; }
+.load-levels button { width: 100%; text-align: left; padding: 5px 8px; }
+.load-levels button[aria-current="true"] { border-color: #d8a23a; color: #ffd98a; }
+.load-file summary { cursor: pointer; color: var(--muted, #9fb0b8); font-size: .85rem; }
+/* CONSTRUIRE-1 (note 10): the world axes on the view cube — X red, Y green (up), Z blue — beside
+   the typed transforms (« g x 10 »). They turn with the cube; they take no click. */
+.view-cube-axis { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; font: 700 10px/1 system-ui, sans-serif; }
+.view-cube-axis::before { content: ''; position: absolute; left: 0; top: -1px; width: calc(var(--cube-half) + 12px); height: 2px; background: currentColor; transform-origin: 0 50%; }
+.view-cube-axis[data-view-axis="x"] { color: #f2564b; transform: translateX(calc(var(--cube-half) + 14px)); }
+.view-cube-axis[data-view-axis="x"]::before { left: calc(-1 * var(--cube-half) - 14px); }
+.view-cube-axis[data-view-axis="y"] { color: #5fd16a; transform: translateY(calc(-1 * var(--cube-half) - 14px)); }
+.view-cube-axis[data-view-axis="y"]::before { transform: rotate(90deg); }
+.view-cube-axis[data-view-axis="z"] { color: #5b8cff; transform: translateZ(calc(var(--cube-half) + 14px)); }
+.view-cube-axis[data-view-axis="z"]::before { transform: rotateY(90deg); }
+/* Renaming in the tree (right click, CONSTRUIRE-3). */
+.scene-tree-rename { width: 100%; min-width: 0; font: inherit; padding: 0 3px; }

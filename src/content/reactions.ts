@@ -1,3 +1,4 @@
+import { aiCastIds } from './ai-cast';
 import * as z from 'zod/mini';
 import { animationCues, robotCommandSchema, type RobotCommand } from './animation/schema';
 import { easings } from './animation/easing';
@@ -10,7 +11,7 @@ import { ZIA_AFFECTION_START, ZIA_LIMITS, ziaDirections, ziaKnows, ziaMoods, typ
 
 /**
  * Reactions of a room (schema v33, docs/45, ADR 0078): what the author writes in the atelier
- * « Automatiser » is stored as written — « Quand » an event, « Seulement si » some states,
+ * « Orchestrer » is stored as written — « Quand » an event, « Seulement si » some states,
  * « Faire » a list of actions — and played by `runtime/reactions.ts`, a small deterministic runner
  * stepped with the simulation. Nothing is compiled into hidden blocks, nothing is read back from
  * the wiring. Closed lists only: no expression, no code.
@@ -110,7 +111,7 @@ export interface TermReader {
 }
 
 /**
- * Whether one state holds: the single evaluation of a term, shared by Automatiser and the
+ * Whether one state holds: the single evaluation of a term, shared by Orchestrer and the
  * terminals (docs/47 § 9: no second implementation of the conditions).
  */
 export function termHolds(term: Term, read: TermReader): boolean {
@@ -133,7 +134,7 @@ export function termHolds(term: Term, read: TermReader): boolean {
   return typeof value === 'number' && compareValue(term.compare, value, term.value);
 }
 
-const conditionSchema = z.strictObject({
+export const conditionSchema = z.strictObject({
   /** `all`: every term; `any`: one at least; `at-least`: `count` of them. */
   mode: z._default(z.enum(['all', 'any', 'at-least']), 'all'),
   count: z.optional(int(1, REACTION_LIMITS.terms)),
@@ -144,7 +145,7 @@ export type Condition = z.infer<typeof conditionSchema>;
 // ---- Triggers -----------------------------------------------------------------------------------
 
 /**
- * Events a programmable terminal publishes (v41, docs/47), as Automatiser and the bus name them.
+ * Events a programmable terminal publishes (v41, docs/47), as Orchestrer and the bus name them.
  * Instants, never states: `accepted` says an answer was accepted, not that a door is open.
  */
 export const terminalEvents = [
@@ -162,7 +163,7 @@ export const terminalEventWords: Readonly<Record<TerminalEvent, string>> = {
   mode: 'change de mode', received: 'reçoit un signal', topic: 'raconte un fil de discussion',
 };
 
-/** What Automatiser may ask of a terminal (v41): messages, dialogues, modes, commands, hints… */
+/** What Orchestrer may ask of a terminal (v41): messages, dialogues, modes, commands, hints… */
 export const terminalOps = [
   'say', 'append', 'dialogue', 'mode', 'enable-command', 'disable-command', 'unlock-hint', 'face', 'image',
   'power-on', 'power-off', 'lock', 'unlock', 'reset', 'close', 'set-var',
@@ -200,6 +201,8 @@ const triggerSchema = z.discriminatedUnion('on', [
   z.strictObject({ on: z.literal('memory-step'), memory: id, step: text(1, 30) }),
   z.strictObject({ on: z.literal('message'), message: id }),
   z.strictObject({ on: z.literal('every'), seconds: num(0.1, REACTION_LIMITS.every) }),
+  /** AUTO (docs/97): a statistic of the play comes to satisfy a comparison (5 bumps, 1 fall of more than 2 m…). */
+  z.strictObject({ on: z.literal('stat-reaches'), stat: z.enum(statIds), compare: z.enum(comparisons), value: num(0, 1e6) }),
   /**
    * v41 (docs/47): something happened at a programmable terminal. `detail` narrows it: the
    * command, choice, dialogue, hint, mode or variable concerned (any when absent).
@@ -328,9 +331,13 @@ const simpleSteps = [
     direction: z.optional(z.enum(ziaDirections)),
     /** ZA-4 (greg's answer 488): how much this changes her affection for R-01 (−100 to +100). */
     affection: z.optional(int(-100, 100)),
+    /** Lot IA-3 (docs/96, optional): who of the cast writes (absent: ZIA); her own mood, no affection but ZIA's. */
+    who: z.optional(z.enum(aiCastIds)),
   }),
   /** Her network everywhere (0 to 3), or back to each room's own (`rooms`): a breakdown, a repair (Z-4). */
   step({ do: z.literal('zia-network'), value: z.union([int(0, 3), z.literal('rooms')]) }),
+  /** Lot DG-1 (docs/98): starts a dialogue of the level's AIs (`room.dialogues`); ignored while it runs. */
+  step({ do: z.literal('dialogue'), dialogue: id }),
   /** Lot Z-13: a score board comes on (again: its random lines change); `board` absent: every one. */
   step({ do: z.literal('scores'), board: z.optional(id) }),
 ] as const;
@@ -443,8 +450,10 @@ export interface ReactionRoom {
   readonly terminals?: readonly ReactionTerminal[] | undefined;
   /** ZIA's typical replies written by the author (Z-10). */
   readonly ziaReplies?: readonly ZiaReply[] | undefined;
+  /** Lot DG-1: the dialogues an action may start. */
+  readonly dialogues?: readonly { readonly id: string }[] | undefined;
 }
-/** A terminal as Automatiser sees it: its id and the ids of what it holds. */
+/** A terminal as Orchestrer sees it: its id and the ids of what it holds. */
 export interface ReactionTerminal {
   readonly id: string;
   readonly label?: string;
@@ -582,6 +591,7 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
           break;
         }
         case 'zia': if (step.say !== undefined && !ziaKnows(step.say, room.ziaReplies)) issue([...at, 'say'], 'ZIA ne connaît pas cette réplique type : elle a été retirée de la bibliothèque.'); break;
+        case 'dialogue': if (!(room.dialogues ?? []).some(item => item.id === step.dialogue)) issue([...at, 'dialogue'], 'Cette action lance un dialogue qui n’existe pas.'); break;
         case 'scores': if (step.board !== undefined && !entities.has(step.board)) issue([...at, 'board'], 'Cette action allume un tableau des scores absent de la salle.'); break;
         case 'stop-reaction': if (step.reaction !== undefined && !(room.reactions ?? []).some(item => item.id === step.reaction)) issue(at, 'Cette action arrête une réaction qui n’existe pas.'); break;
         case 'animate': case 'behave': case 'stop-motion': case 'motion':

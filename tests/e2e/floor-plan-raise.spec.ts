@@ -23,6 +23,8 @@ test('plan : une pièce au sol surélevé, ses marches et son seuil ; l’inspec
   // The stage's floor, from the inspector: 30 → 50 cm, the ramp becomes stairs.
   await selectEntity(page, 'plan-floor-estrade');
   const floor = page.locator('[data-plan-element="room:estrade"]');
+  // The room's settings are under « Toute la pièce » (q. 891).
+  await floor.locator('[data-surface-tab="room"]').click();
   await expect(floor.locator('[data-plan-room-raise="estrade"]')).toHaveValue('0.3');
   if (process.env.AGI_R_SAVE_PHOTOS) await page.locator('[data-sandbox-editor]').screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/raised-inspector.png` });
   await floor.locator('[data-plan-room-raise="estrade"]').selectOption('0.5');

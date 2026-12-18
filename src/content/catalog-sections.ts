@@ -72,7 +72,9 @@ export const catalogFamilies: readonly CatalogFamily[] = [
   },
   {
     id: 'light', label: 'Lumière, optique', sections: [
-      { id: 'eclairage', label: 'Éclairage', items: ['ceiling-light', 'spot-light', 'kit:uv-lamp', 'light-sensor'] },
+      { id: 'eclairage', label: 'Éclairage', items: [
+        group('ceiling-light', 'kit:led-panel', 'kit:downlight', 'kit:cage-lamp'), kits('neon-tube', 'twin-tube', 'lamp-strip'),
+        kits('lamp-bulb', 'pendant-cone', 'pendant-globe', 'pendant-dish', 'pendant-batten'), 'kit:lamp-wall', 'kit:lamp-floor', 'spot-light', 'kit:uv-lamp', 'light-sensor'] },
       { id: 'miroirs', label: 'Miroirs', items: [group('mirror', 'mirror-concave', 'mirror-convex'), 'gimbal-mirror', 'portable-mirror'] },
       { id: 'lentilles', label: 'Lentilles, filtres et prismes', items: [group('lens-convex', 'lens-concave', 'lens-cylinder'), 'portable-lens', 'optical-filter', 'diaphragm', 'beam-splitter', 'prism'] },
       { id: 'banc', label: 'Banc optique', items: ['optical-carriage', ...kit('optical-rail', 'optical-table', 'lens-mount')] },
@@ -161,7 +163,7 @@ export const catalogFamilies: readonly CatalogFamily[] = [
       // Lot MJ-2 (docs/86): the arcade mini-games, easiest first.
       { id: 'mini-jeux', label: 'Borne d’arcade', items: [...prefab('arcade-cabinet')] },
       { id: 'optique', label: 'Optique et indices visuels', items: [...prefab('filter', 'photo-lock', 'moire', 'cipher', 'uv-clue')] },
-      { id: 'divers', label: 'Ateliers et parcours', items: [...prefab('robot-arm-cell', 'bench', 'ramp', 'springboard', 'slide', 'course-steps', 'course-bridge', 'course-jumps')] },
+      { id: 'divers', label: 'Ateliers et parcours', items: [...prefab('robot-arm-cell', 'bench', 'ramp', 'springboard', 'slide', 'course-steps', 'course-bridge', 'course-jumps', 'platform-path')] },
     ],
   },
 ];
@@ -224,6 +226,20 @@ export function decorFunction(asset: KitAssetId): Exclude<DecorFunction, 'mur' |
  * an indicator stays decor: the author gives it that role in the inspector.
  */
 type Default = (size: readonly [number, number, number]) => Mechanism;
+type LightStyle = 'bulb' | 'ceiling' | 'wall' | 'floor' | 'spot' | 'strip';
+/**
+ * The kit's lamps (lot LAMPES-1): how each one lights once posed: style (where its light leaves
+ * the fitting), power, reach in metres, and its own colour when it is not warm white.
+ */
+const KIT_LIGHTS: Readonly<Partial<Record<KitAssetId, readonly [LightStyle, number, number, string?]>>> = {
+  'led-panel': ['ceiling', 4, 4], downlight: ['ceiling', 3, 3.5], 'cage-lamp': ['ceiling', 3, 3.5],
+  'neon-tube': ['strip', 4, 4, '#eef4ff'], 'twin-tube': ['strip', 4.5, 4.5, '#eef4ff'], 'lamp-strip': ['strip', 4, 4],
+  'lamp-bulb': ['bulb', 3, 3.5], 'pendant-cone': ['bulb', 4, 4], 'pendant-globe': ['bulb', 3.5, 4], 'pendant-dish': ['bulb', 4, 4],
+  'pendant-batten': ['strip', 4, 4.5], 'grow-lamp': ['strip', 3, 3, '#ff8ad8'], 'hanging-neon': ['strip', 1.5, 2.5, '#eef4ff'],
+  'lamp-wall': ['wall', 3, 3.5], safelight: ['wall', 1.5, 2.5, '#ff4a3a'],
+  'lamp-floor': ['floor', 4, 4], 'exam-lamp': ['floor', 4, 3.5, '#f4f8ff'], 'desk-lamp': ['floor', 2, 2.5], 'architect-lamp': ['floor', 2, 2.5],
+  'magnifier-lamp': ['floor', 2, 2, '#f4f8ff'], 'floor-nightlight': ['floor', 1, 1.5, '#7fd3e6'], 'rotating-beacon': ['bulb', 2, 3, '#ff9a3c'],
+};
 const swing = (hinge: string, toward: string): Default => () => ({ type: 'door', travel: [0, 0, 0], swing: { hinge, toward } } as unknown as Mechanism);
 const slide = (sign: 1 | -1): Default => size => ({ type: 'door', travel: [sign * size[0], 0, 0] } as unknown as Mechanism);
 const rise: Default = size => ({ type: 'door', travel: [0, size[1], 0] } as unknown as Mechanism);
@@ -242,7 +258,14 @@ export const functionalKit: Readonly<Partial<Record<KitAssetId, Default>>> = {
   digicode: fixed({ type: 'terminal', prompt: 'Code ?', answers: ['1234'] }), keypad: fixed({ type: 'keypad', digits: 3 }),
   intercom: announcement, 'pa-horn': announcement, 'wall-speaker': announcement, 'ceiling-speaker': announcement,
   'uv-lamp': fixed({ type: 'light', kind: 'point', style: 'wall', intensity: 2, range: 1.6, angle: 0.6, yaw: 0, pitch: -Math.PI / 2, on: false, shadows: false }),
+  // Lot LAMPES-1 (greg 2026-12-18): every lamp of the kit lights as soon as it is posed (tool « Lampes »).
+  ...Object.fromEntries(Object.entries(KIT_LIGHTS).map(([asset, [style, intensity, range]]) => [asset, fixed({ type: 'light', kind: 'point', style, intensity, range, angle: 0.6, yaw: 0, pitch: -Math.PI / 2, on: true, shadows: false })])),
 };
+
+/** Colour of the light of a kit lamp (its entity colour): warm white unless the lamp says otherwise. */
+export function kitLightColor(asset: KitAssetId): string {
+  return KIT_LIGHTS[asset]?.[3] ?? '#fff1db';
+}
 
 /** Default mechanism of a kit model that works as soon as it is added, or undefined (decor). */
 export function functionalDefault(asset: KitAssetId): Mechanism | undefined {

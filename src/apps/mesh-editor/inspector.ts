@@ -1,6 +1,6 @@
 import { defaultGrain, grainLabels, grainLevelLabels, grainLevels, grainPatterns, type GrainLevel, type GrainPattern } from '../../content/material-grain';
-import { ASSET_CLIP_LIMIT, ASSET_PART_LIMIT, assetFamilies, industrialPalette, type AssetClip, type AssetFamily, type AssetMaterial, type AssetNode, type AssetPart } from '../../content/mesh-asset';
-import { clipDuration, clipPoints, partOfNode, pivotPresets, type PivotPreset } from '../../content/mesh-asset-parts';
+import { ASSET_CLIP_LIMIT, ASSET_PART_LIMIT, assetFamilies, industrialPalette, type AssetClip, type AssetFamily, type AssetMaterial, type AssetNode, type AssetPart, subtree } from '../../content/mesh-asset';
+import { clipDuration, clipPoints, modelledShare, partAmount, partOfNode, pivotPresets, type PivotPreset } from '../../content/mesh-asset-parts';
 import { eased, MODEL_LIMITS, modelRoleLabels, modelRoles, type ModelRole } from '../../content/model-manifest';
 import { positionAt, positionsText, readNotches, type Positions } from '../../content/positions';
 import type { Vec3 } from '../../geometry/mesh';
@@ -98,7 +98,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
   /**
    * « Ouvrir » / « Fermer » of a part moved by the yes/no input: the pose goes to the other end over
    * the part's duration, by the curve of the rooms' rig (`eased`), 20 poses a second at most.
-   * View only, like « Essayer »; stops when Configuration is left or another motion starts.
+   * View only, like « Essayer »; stops when Mouvement is left or another motion starts.
    */
   let motion: ReturnType<typeof setInterval> | undefined;
   /** Panels' pictures of the asset as last measured by « Apparence » (lot MR-6). */
@@ -478,7 +478,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
       };
       // Industrial colours are styles of a zone (colour and finish together), not assets.
       const styles = h('div', { className: 'mesh-swatches' }, ...industrialPalette.map(entry => {
-        const swatch = button('', () => model.updateMaterial(index, { color: entry.color, roughness: entry.roughness, metalness: entry.metalness, ...(material.emissive !== undefined ? { emissive: entry.color } : {}) }), `${entry.label} : couleur et finition (rugosité ${entry.roughness}, métal ${entry.metalness})`, { meshZoneStyle: hex(entry.color) });
+        const swatch = button('', () => model.updateMaterial(index, { color: entry.color, roughness: entry.roughness, metalness: entry.metalness, ...(material.emissive !== undefined ? { emissive: entry.color } : {}) }), `${entry.label} : couleur et finition (rugosité ${entry.roughness}, reflectivity ${entry.metalness})`, { meshZoneStyle: hex(entry.color) });
         swatch.className = 'mesh-swatch';
         swatch.style.background = hex(entry.color);
         return swatch;
@@ -513,7 +513,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
         h('label', { className: 'mesh-field' }, h('span', { textContent: 'Deux faces' }), check(!!material.doubleSided, on => model.updateMaterial(index, { doubleSided: on ? true : undefined }), 'Visible des deux côtés (plaque fine, grillage) : coûte plus au rendu')),
         h('details', { className: 'mesh-fine' }, h('summary', { textContent: 'Réglages fins' }),
           numberField('Rugosité', material.roughness, value => model.updateMaterial(index, { roughness: Math.min(1, Math.max(0, value)) }), { step: 0.05, min: 0, max: 1 }),
-          numberField('Métal', material.metalness, value => model.updateMaterial(index, { metalness: Math.min(1, Math.max(0, value)) }), { step: 0.05, min: 0, max: 1 })),
+          numberField('Reflectivity', material.metalness, value => model.updateMaterial(index, { metalness: Math.min(1, Math.max(0, value)) }), { step: 0.05, min: 0, max: 1 })),
         h('div', { className: 'mesh-row' },
           button('Affecter', () => model.assignMaterial(index), 'Mettre les faces choisies dans cette zone', { meshZoneAssign: String(index) }),
           button('Choisir ses faces', () => model.selectMaterial(index), 'Sélectionner les faces de cette zone'),
@@ -652,13 +652,13 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
     const published = asset.published.slice(-4).reverse().map(entry => h('li', { textContent: `r${entry.revision} → ${entry.model} · ${entry.at.slice(0, 16).replace('T', ' ')}` }));
     const publish = button('Publier dans le catalogue', () => context.publish(), 'Compiler (un appel de dessin par matériau) et ajouter au catalogue « Mes modèles »', { meshPublishSide: '' });
     publish.className = 'primary';
-    return box('Configuration',
+    return box('En jeu',
       h('label', { className: 'mesh-field' }, h('span', { textContent: 'Rôle en jeu' }), choice(roles, asset.config.role, value => model.configure({ config: { role: value as ModelRole } }), 'Rôle de l’objet en jeu')),
       h('label', { className: 'mesh-field' }, h('span', { textContent: 'Solide' }), check(asset.config.solid, value => model.configure({ config: { solid: value } }), 'Le joueur et le robot le heurtent')),
       h('label', { className: 'mesh-field' }, h('span', { textContent: 'Axe (levier, manivelle)' }), choice([['x', 'X'], ['y', 'Y'], ['z', 'Z']], asset.config.axis, value => model.configure({ config: { axis: value as 'x' | 'y' | 'z' } }), 'Axe de rotation')),
       h('label', { className: 'mesh-field' }, h('span', { textContent: 'Étiquettes' }), tags),
       h('label', { className: 'mesh-field' }, h('span', { textContent: 'Statut' }), choice([['draft', 'Brouillon'], ['validated', 'Validé']], asset.status, value => model.configure({ status: value as 'draft' | 'validated' }), 'Statut')),
-      h('p', { className: 'mesh-note', textContent: 'Les pièces mobiles (ci-dessous) rendent l’asset articulé : l’atelier Animer et les salles les font bouger.' }),
+      h('p', { className: 'mesh-note', textContent: 'Ce qui bouge (pièces mobiles, clips) se règle dans Mouvement : l’atelier Animer et les salles le font bouger.' }),
       h('div', { className: 'mesh-row' }, button('Enregistrer', () => context.save(), 'Enregistrer une révision dans « Mes créations » (Ctrl+S)'), publish),
       ...(published.length ? [h('h5', { textContent: 'Publications' }), h('ul', { className: 'mesh-published' }, ...published)] : []));
   }
@@ -721,7 +721,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
   function partEditor(part: AssetPart) {
     const node = model.asset.nodes.find(item => item.id === part.node);
     const field = (name: string) => `part-${part.id}-${name}`;
-    const kind = choice([['turn', 'Tourne'], ['slide', 'Glisse']], part.kind, value => model.updatePart(part.id, value === part.kind ? {} : { kind: value as AssetPart['kind'], travel: value === 'slide' ? 0.3 : 90 }), 'Mouvement');
+    const kind = choice([['turn', 'Tourne'], ['slide', 'Glisse']], part.kind, value => model.updatePart(part.id, value === part.kind ? {} : { kind: value as AssetPart['kind'], travel: value === 'slide' ? 0.3 : 90, min: undefined }), 'Mouvement');
     kind.dataset.meshField = field('kind');
     const axis = choice([['x', 'X'], ['y', 'Y'], ['z', 'Z']], part.axis, value => model.updatePart(part.id, { axis: value as AssetPart['axis'] }), 'Axe (repère de l’élément)');
     axis.dataset.meshField = field('axis');
@@ -749,23 +749,41 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
       })));
     }
     if (part.input === 'in') {
-      // While it moves, the way it goes decides; at rest, where it stands (left Configuration: closed).
+      // While it moves, the way it goes decides; at rest, where it stands (left Mouvement: closed).
       const open = ((element.dataset.meshPartMoving === part.id ? heading.get(part.id) : undefined) ?? model.preview.get(part.id) ?? 0) < 0.5;
       notchRows.push(h('div', { className: 'mesh-row' }, button(open ? 'Ouvrir' : 'Fermer', () => { movePart(part, open); draw(); },
         `${open ? 'Ouvre' : 'Ferme'} la pièce en ${String(part.seconds).replace('.', ',')} s, comme l’entrée de la salle (vue seulement)`, { meshPartRun: part.id })));
     }
-    const tryout = h('input', { type: 'range', min: '0', max: '1', step: '0.01', value: String(model.preview.get(part.id) ?? 0) });
+    // Liaisons (lot AR-1, docs/105): what the part hangs on, its two ends, its value while tried.
+    const unit = part.kind === 'turn' ? '°' : 'm';
+    const amountText = (share: number) => `${String(Math.round(partAmount(part, share) * (part.kind === 'turn' ? 1 : 100)) / (part.kind === 'turn' ? 1 : 100)).replace('.', ',')} ${unit}`;
+    const tryout = h('input', { type: 'range', min: '0', max: '1', step: '0.01', value: String(model.preview.get(part.id) ?? modelledShare(part)) });
     tryout.setAttribute('aria-label', `Essayer ${part.id}`);
     tryout.dataset.meshPartTry = part.id;
-    tryout.oninput = () => { stopMotion(); heading.delete(part.id); model.setPreview(part.id, Number(tryout.value)); };
+    const reading = h('output', { className: 'mesh-part-value', textContent: amountText(Number(tryout.value)) });
+    reading.dataset.meshPartValue = part.id;
+    tryout.oninput = () => { stopMotion(); heading.delete(part.id); model.setPreview(part.id, Number(tryout.value)); reading.textContent = amountText(Number(tryout.value)); };
+    const carrier = node?.parent !== undefined ? partOfNode(model.asset, node.parent) : undefined;
+    const inside = new Set(subtree(model.asset, part.node));
+    const carriers = model.asset.config.parts.filter(other => other.id !== part.id && !inside.has(other.node) && model.node(other.node)?.kind === 'group');
+    const hung = choice([['', 'Le corps (fixe)'], ...carriers.map(other => [other.id, `${other.id} · ${model.node(other.node)?.label ?? ''}`] as Pair)], carrier?.id ?? '', value => {
+      const target = model.asset.config.parts.find(other => other.id === value);
+      model.parent(part.node, target?.node);
+    }, 'Accrochée à : la pièce qui la porte, elle suit ses mouvements (un avant-bras suit le bras)');
+    hung.dataset.meshField = field('carrier');
+    const limits = part.kind === 'turn' ? { step: 5, min: -3600, max: 3600 } : { step: 0.05, min: -10, max: 10 };
     const section = h('div', { className: 'mesh-part' },
       h('h5', { textContent: `${part.id} · ${node?.label ?? '?'}` }),
+      h('label', { className: 'mesh-field' }, h('span', { textContent: 'Accrochée à' }), hung),
       h('div', { className: 'mesh-row' }, h('label', { className: 'mesh-field' }, h('span', { textContent: 'Mouvement' }), kind), h('label', { className: 'mesh-field' }, h('span', { textContent: 'Axe' }), axis)),
-      numberField(part.kind === 'turn' ? 'Course (°)' : 'Course (m)', part.travel, value => model.updatePart(part.id, { travel: value }), part.kind === 'turn' ? { step: 5, min: -3600, max: 3600, data: field('travel') } : { step: 0.05, min: -10, max: 10, data: field('travel') }),
+      h('div', { className: 'mesh-row' },
+        numberField(`Min (${unit})`, part.min ?? 0, value => model.updatePart(part.id, { min: value || undefined }), { ...limits, data: field('min') }),
+        numberField(`Max (${unit})`, part.travel, value => model.updatePart(part.id, { travel: value }), { ...limits, data: field('travel') })),
+      h('p', { className: 'mesh-note', textContent: `Au repos (curseur à 0) : ${amountText(0)} ; à fond : ${amountText(1)}. 0 ${unit} = la pose modelée.` }),
       h('label', { className: 'mesh-field' }, h('span', { textContent: 'Commandée par' }), input),
       numberField('Durée (s)', part.seconds, value => model.updatePart(part.id, { seconds: value }), { step: 0.1, min: 0, max: 10, data: field('seconds') }),
       ...notchRows,
-      h('label', { className: 'mesh-field' }, h('span', { textContent: 'Essayer' }), tryout),
+      h('label', { className: 'mesh-field' }, h('span', { textContent: 'Essayer' }), tryout, reading),
       h('div', { className: 'mesh-row' },
         button('Choisir', () => model.select([part.node]), 'Sélectionner l’élément de cette pièce', { meshPartSelect: part.id }),
         button('Retirer', () => model.removePart(part.id), 'L’élément redevient fixe (il reste dans l’asset)', { meshPartRemove: part.id })));
@@ -865,9 +883,39 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
     return section;
   }
 
+  /**
+   * Articulations (lot AR-4, greg 2026-12-18): with nothing chosen, every moving part of the
+   * assembly as one slider, from its min to its max, its value read beside it. The view's circles
+   * and segments do the same by hand; « Choisir » goes to the part's own settings.
+   */
+  function jointsBox() {
+    const { parts } = model.asset.config;
+    const rows = parts.map(part => {
+      const unit = part.kind === 'turn' ? '°' : 'm';
+      const read = (share: number) => `${String(Math.round(partAmount(part, share) * (unit === 'm' ? 1000 : 1)) / (unit === 'm' ? 1000 : 1)).replace('.', ',')} ${unit}`;
+      const slider = h('input', { type: 'range', min: '0', max: '1', step: '0.01', value: String(model.preview.get(part.id) ?? modelledShare(part)) });
+      slider.setAttribute('aria-label', `${part.id} : de ${part.min ?? 0} à ${part.travel} ${unit}`);
+      slider.dataset.meshJointTry = part.id;
+      const value = h('output', { className: 'mesh-part-value', textContent: read(Number(slider.value)) });
+      value.dataset.meshJointValue = part.id;
+      slider.oninput = () => {
+        stopMotion();
+        heading.delete(part.id);
+        model.posePart(part.id, Number(slider.value));
+        value.textContent = read(Number(slider.value));
+      };
+      const name = button(`${part.id}`, () => model.select([part.node]), `Choisir « ${model.node(part.node)?.label ?? part.id} » et régler sa liaison`, { meshJointSelect: part.id });
+      name.className = 'mesh-joint-name';
+      return h('div', { className: 'mesh-joint' }, name, slider, value);
+    });
+    return box(`Articulations (${parts.length})`, ...rows,
+      h('p', { className: 'mesh-note', textContent: 'Dans la vue : glissez un cercle (rotation) ou un trait (translation) pour bouger la pièce.' }));
+  }
+
   function draw() {
     const node = model.active;
     const parts: HTMLElement[] = [assetBox()];
+    if (!node && (model.mode === 'assemble' || model.mode === 'configure') && model.asset.config.parts.length) parts.push(jointsBox());
     switch (model.mode) {
       case 'assemble':
         if (node) parts.push(nodeBox(node));
@@ -889,11 +937,14 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
         break;
       case 'optimize':
         parts.push(costBox(), diagnosticsBox());
-        break;
-      case 'configure':
-        parts.push(configureBox(), collidersBox(), partsBox(), clipsBox());
         if (node && model.activeMesh) parts.push(box('Faces protégées', h('p', { className: 'mesh-note', textContent: 'Les faces d’indice (symboles, codes, repères) protégées ne sont jamais retirées, fusionnées ni simplifiées.' }),
           h('div', { className: 'mesh-row' }, button('Protéger la sélection', () => model.protect(true)), button('Libérer', () => model.protect(false)))));
+        break;
+      case 'configure':
+        parts.push(partsBox(), clipsBox());
+        break;
+      case 'game':
+        parts.push(configureBox(), collidersBox());
         break;
     }
     // Inputs keep their focus when the panel is drawn again by their own change.
@@ -909,9 +960,18 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
 
   /** The « Essayer » sliders follow a pose set elsewhere (a part posed by hand in the view). */
   function syncPreview() {
-    for (const slider of element.querySelectorAll<HTMLInputElement>('[data-mesh-part-try]')) {
-      const value = String(model.preview.get(slider.dataset.meshPartTry!) ?? 0);
+    for (const slider of element.querySelectorAll<HTMLInputElement>('[data-mesh-part-try], [data-mesh-joint-try]')) {
+      const id = slider.dataset.meshPartTry ?? slider.dataset.meshJointTry!;
+      const part = model.asset.config.parts.find(item => item.id === id);
+      const value = String(model.preview.get(id) ?? (part ? modelledShare(part) : 0));
       if (slider.value !== value) slider.value = value;
+      // The value read beside it follows too (a part posed by hand in the view).
+      const reading = slider.parentElement?.querySelector<HTMLOutputElement>('output.mesh-part-value');
+      if (part && reading) {
+        const unit = part.kind === 'turn' ? '°' : 'm';
+        const fine = unit === 'm' ? 1000 : 1;
+        reading.textContent = `${String(Math.round(partAmount(part, Number(value)) * fine) / fine).replace('.', ',')} ${unit}`;
+      }
     }
   }
 

@@ -1,5 +1,5 @@
 /** Shared Playwright helpers: robot orientation, approach and waypoint navigation. */
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
 /**
@@ -303,8 +303,18 @@ export async function selectStation(page: Page, key: string) {
 export async function chooseScene(page: Page, scene: string, station?: string) {
   const dialog = page.getByRole('dialog', { name: 'Charger une scène' });
   if (!await dialog.isVisible()) await page.getByRole('button', { name: 'Charger', exact: true }).click();
-  await dialog.getByLabel('Scène', { exact: true }).selectOption(scene);
-  if (station) await dialog.getByLabel('Station', { exact: true }).selectOption(station);
+  // « Charger » condensed (lot OUTILS-2): a click on the level's name opens it and closes the window.
+  if (!station) {
+    await dialog.locator(`[data-load-level="${scene}"]`).click();
+    await expect(dialog).toBeHidden();
+    return;
+  }
+  // A station of a presentation room: the scene chosen, then its station, then « Fermer ».
+  await dialog.locator('[data-scene]').evaluate((select, value) => {
+    (select as HTMLSelectElement).value = value;
+    select.dispatchEvent(new Event('change'));
+  }, scene);
+  await dialog.getByLabel('Station', { exact: true }).selectOption(station);
   await dialog.getByRole('button', { name: 'Fermer' }).click();
 }
 
@@ -447,7 +457,7 @@ export function readLevelFile(path: string) {
 }
 
 /**
- * « Éditer » / « Tester ». While the level plays, the docks of « Animer » and « Automatiser » start
+ * « Éditer » / « Tester ». While the level plays, the docks of « Animer » and « Orchestrer » start
  * folded (the game first); the tests that use their test tools unfold them, as an author would.
  */
 export async function switchMode(page: Page) {
@@ -522,7 +532,7 @@ export async function openTestRoom(page: Page, room: { readonly title: string } 
   await until(() => page.evaluate(() => (document.querySelector('[data-edit-status]')?.textContent ?? '').includes('ouverte en édition')));
   if (await dialog.isVisible()) await dialog.getByRole('button', { name: 'Fermer' }).click();
   if (atelier) {
-    const name = { construire: 'Construire', animer: 'Animer', automatiser: 'Automatiser', terminaux: 'ZIA', meshs: 'Meshs', sons: 'Sons' }[atelier];
+    const name = { construire: 'Construire', animer: 'Animer', automatiser: 'Orchestrer', terminaux: 'ZIA', meshs: 'Meshs', sons: 'Sons' }[atelier];
     const button = page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name });
     // The bar is rebuilt with the loaded room: click again until the atelier is the pressed one.
     await expect(async () => {
@@ -582,4 +592,49 @@ export async function serveCampaignFixture(page: Page) {
     const name = new URL(route.request().url()).pathname.split('/game/')[1]!;
     return route.fulfill({ body: readFileSync(`tests/fixtures/campagne-r01/${name}`), contentType: 'application/json' });
   });
+}
+
+/**
+ * Meshs (docs/106): the left column shows one of « Bibliothèque », « Éléments », « Outils »; the
+ * view's settings fold into « ⋯ » when the bar is narrow. Makes `control` visible: chooses the tab
+ * that holds it, or opens « ⋯ ».
+ */
+export async function showMeshControl(page: Page, control: ReturnType<Page['locator']>) {
+  const first = control.first();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (await first.isVisible()) return;
+    const where = await first.evaluate(element => element.closest('[data-mesh-more]') ? 'more'
+      : element.closest('.mesh-library') ? 'library' : element.closest('.mesh-tree-box') ? 'tree' : element.closest('.mesh-tools-box') ? 'tools' : '');
+    if (!where) return;
+    if (where === 'more') await page.locator('[data-mesh-view-bar] [data-mesh-more] > summary').click();
+    else await page.locator(`[data-mesh-left-tab="${where}"]`).click();
+    // A redraw of the panels may land between the check and the click: checked again.
+    await first.waitFor({ state: 'visible', timeout: 2_000 }).catch(() => undefined);
+  }
+}
+
+/**
+ * AUTO-4e.5 (docs/97): « Orchestrer » opens on the graph. A test of the « Réactions » or
+ * « Câblage avancé » views starts on them as before (the view the room calls for), unless it
+ * chose a view itself.
+ */
+export async function automationWithoutGraph(page: Page) {
+  await page.addInitScript(() => {
+    const key = 'agi-r.automation-editor.v1';
+    try {
+      const stored = JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, unknown>;
+      if (!('classic' in stored)) localStorage.setItem(key, JSON.stringify({ ...stored, classic: true }));
+    } catch { /* The default layout. */ }
+  });
+}
+
+/**
+ * « Outils » of Construire (lot OUTILS-2): the tool's family on the left, then the tool in its row
+ * (by its key, `data-tool-tile`, or by its name).
+ */
+export async function openTool(left: Locator, tool: string) {
+  const byName = left.locator('[data-tool-tile] > span').getByText(tool, { exact: true }).locator('xpath=..');
+  const tile = left.locator(`[data-tool-tile="${tool}"]`).or(byName).first();
+  await left.locator(`[data-tool-family="${await tile.getAttribute('data-tool-of')}"]`).click();
+  await tile.click();
 }

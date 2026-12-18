@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Automatiser · graphe unique (maquette docs/97)</title>
+<meta name="claude:search" content="Maquette cliquable d’un éditeur de logique de niveau en graphe de nœuds. On choisit une pièce, clique un objet pour voir ce qu’il pilote, glisse une capacité pour créer une réaction et relie des ports. Interface sombre à trois colonnes : capacités, graphe, inspecteur.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#0c151d;--panel:#14202b;--panel2:#1a2835;--line:#2a3a4a;--txt:#dce6ee;--mut:#8ea2b3;--acc:#e0a35c;--teal:#3aa58e;--obj:#2f6f62;--rx:#9a5a28;--mem:#6b4fa0;--msg:#2f5f9a;--zia:#3f8a3a;--int:#5b6773}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:13px/1.35 system-ui,sans-serif;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line)}
+header b{font-size:18px;margin-right:12px}.tabs button,button{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:5px 10px;font:inherit;cursor:pointer}
+.tabs{display:flex}.tabs button{border-radius:0}.tabs button:first-child{border-radius:6px 0 0 6px}.tabs button:last-child{border-radius:0 6px 6px 0}
+button.on{background:var(--acc);color:#1b1206;border-color:var(--acc);font-weight:600}
+main{flex:1;display:grid;grid-template-columns:270px 1fr 300px;gap:8px;padding:8px;min-height:0}
+aside,section{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:0;display:flex;flex-direction:column}
+.pad{padding:10px;overflow:auto;flex:1}
+h3{margin:12px 0 6px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.chip{display:inline-block;margin:2px;padding:3px 8px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);cursor:grab;user-select:none}
+.chip.q{border-color:var(--teal)}.chip.f{border-color:var(--acc)}.chip.i{border-style:dashed;color:var(--mut);cursor:default}
+.objrow{padding:4px 6px;border-radius:5px;cursor:pointer;display:flex;justify-content:space-between}.objrow:hover,.objrow.sel{background:var(--panel2)}
+.objrow small{color:var(--mut)}
+.tool{display:flex;gap:6px;align-items:center;padding:6px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tool select,.tool input{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:4px 6px;font:inherit}
+.tool label{color:var(--mut);display:flex;gap:3px;align-items:center}
+#stage{position:relative;flex:1;overflow:hidden;background:radial-gradient(circle,#1a2733 1px,transparent 1px) 0 0/22px 22px}
+#world{position:absolute;left:0;top:0;transform-origin:0 0}
+svg#wires{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.node{position:absolute;width:210px;background:var(--panel2);border:1px solid var(--line);border-radius:7px;box-shadow:0 2px 6px #0006;cursor:move}
+.node .hd{padding:4px 8px;border-radius:6px 6px 0 0;font-weight:600;display:flex;justify-content:space-between;gap:6px}
+.node .hd small{font-weight:400;opacity:.8}
+.node.obj .hd{background:var(--obj)}.node.rx .hd{background:var(--rx)}.node.mem .hd{background:var(--mem)}.node.msg .hd{background:var(--msg)}.node.zia .hd{background:var(--zia)}.node.lvl .hd{background:#46525e}
+.node .row{padding:2px 8px;position:relative;font-size:12px}
+.node .row.int{color:#b9c4cc;border-top:1px dashed #44505b;font-style:italic}
+.node .row.int::before{content:"⚙ ";font-style:normal}
+.node .row.warn{color:#f0c060}
+.port{position:absolute;top:50%;width:10px;height:10px;margin-top:-5px;border-radius:50%;background:var(--teal);border:2px solid var(--bg);cursor:crosshair}
+.port.in{left:-6px}.port.out{right:-6px}.port.num{border-radius:2px;background:#5b8fd0}
+.node.sel{outline:2px solid var(--acc)}.node.dim{opacity:.25}.node.hi{outline:2px solid #7fd8c2}
+.legend{display:flex;gap:14px;padding:5px 10px;border-top:1px solid var(--line);color:var(--mut);font-size:12px;flex-wrap:wrap}
+.legend i{display:inline-block;width:22px;height:0;border-top:2px solid;vertical-align:middle;margin-right:4px}
+.mini3d{height:0;overflow:hidden;transition:height .2s;background:linear-gradient(160deg,#24323e,#101820);display:flex;align-items:center;justify-content:center;color:var(--mut);border-bottom:1px solid var(--line)}
+.mini3d.open{height:140px}
+.insp .field{margin:6px 0}.insp .field span{display:block;color:var(--mut);font-size:11px}
+.insp select,.insp input{width:100%;background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:4px 6px;font:inherit}
+.phrase{background:var(--panel2);border-left:3px solid var(--acc);padding:6px 8px;border-radius:4px;margin:6px 0}
+.note{color:var(--mut);font-size:12px}
+.warnbox{background:#3a2f14;border:1px solid #6b5520;border-radius:6px;padding:6px 8px;margin:6px 0}
+.tip{position:absolute;left:50%;top:8px;transform:translateX(-50%);background:#000c;padding:5px 10px;border-radius:6px;display:none}
+</style></head><body>
+<header><b>Complexe</b><div class="tabs"><button>Construire</button><button>Animer</button><button class="on">Automatiser</button><button>ZIA</button><button>Meshs</button><button>Sons</button></div>
+<span class="note" style="margin-left:auto">Maquette docs/97 : un seul graphe, capacités à gauche, inspecteur à droite. Données : Complexe (extrait).</span></header>
+<main>
+<aside><div class="tool tabs" id="ltabs"><button data-t="cap" class="on">Capacités</button><button data-t="arb">Arborescence</button><button data-t="log">À vérifier <span id="nwarn"></span></button></div><div class="pad" id="left"></div></aside>
+<section>
+ <div class="tool">
+  <select id="room"><option value="">Toutes les pièces</option></select>
+  <label><input type="checkbox" data-k="link" checked>Fils « tant que »</label>
+  <label><input type="checkbox" data-k="rx" checked>Réactions</label>
+  <label><input type="checkbox" data-k="int" checked>Intégré</label>
+  <input id="q" placeholder="Chercher un objet, une action…" style="flex:1;min-width:120px">
+  <button id="fit">Ajuster</button><button id="b3d">Vue 3D</button>
+ </div>
+ <div class="mini3d" id="mini3d">Vue 3D de la pièce (la sélection du graphe y est cadrée)</div>
+ <div id="stage"><div id="world"><svg id="wires"></svg></div><div class="tip" id="tip"></div></div>
+ <div class="legend"><span><i style="border-color:#3aa58e"></i>tant que (lien d'état)</span><span><i style="border-color:#e0a35c;border-top-style:dashed"></i>quand… (réaction)</span><span><i style="border-color:#8894a0;border-top-style:dotted"></i>intégré à l'objet (réglé dans Construire)</span><span>● oui/non ■ nombre</span><span>Glisser une capacité de gauche ici = nouvelle réaction. Tirer d'un ● de sortie vers un ● d'entrée = nouveau fil.</span></div>
+</section>
+<aside><div class="pad insp" id="insp"></div></aside>
+</main>
+<script>
+const ROOMS=['Accueil','Salle rouge','Pièce sombre','Étage de ZIA'];
+// Objects: q = what it signals (Quand), f = what it obeys (Faire), i = integrated behaviour (hidden today)
+const N=[
+ {id:'lvl',k:'lvl',t:'Niveau',room:'',out:['commence'],q:['le niveau commence','toutes les N s']},
+ {id:'capsule',k:'obj',t:'Capsule de départ',type:'Capsule',room:'Accueil',out:['R-01 dedans'],q:['R-01 entre','R-01 sort'],f:['ouvrir','fermer'],i:['Au début : s’ouvre, R-01 en sort','Tant que R-01 est dedans : recharge la batterie']},
+ {id:'convoyeur',k:'obj',t:'Convoyeur',type:'Convoyeur',room:'Accueil',in:['marche'],f:['mettre en marche','arrêter'],i:['Toujours en marche : entraîne vers +x à 1 m/s']},
+ {id:'btnR',k:'obj',t:'Bouton de la salle rouge',type:'Interrupteur',room:'Accueil',out:['actif'],q:['on l’actionne','passe à oui','passe à non']},
+ {id:'porteR',k:'obj',t:'Porte industrielle',type:'Porte (2 vantaux)',room:'Accueil',in:['ouvrir'],out:['ouverte'],f:['ouvrir','fermer','verrouiller'],q:['s’ouvre','se ferme']},
+ {id:'vantail',k:'obj',t:'Porte industrielle (2e vantail)',type:'Vantail',room:'Accueil',in:['ouvrir'],i:['Suit le 1er vantail (créé par la porte du plan)']},
+ {id:'plaque',k:'obj',t:'Plaque de la salle rouge',type:'Plaque',room:'Salle rouge',out:['détecte'],q:['détecte','ne détecte plus']},
+ {id:'lumR',k:'obj',t:'Lumière · Salle rouge',type:'Lumière',room:'Salle rouge',in:['allumer'],f:['allumer','éteindre','changer la couleur'],i:['Animation « Urgence » : pulse dès le début']},
+ {id:'btnS',k:'obj',t:'Bouton de la pièce sombre',type:'Interrupteur',room:'Pièce sombre',out:['actif'],q:['on l’actionne']},
+ {id:'porteS',k:'obj',t:'Porte coupe-feu',type:'Porte battante',room:'Pièce sombre',in:['ouvrir'],f:['ouvrir','fermer']},
+ {id:'term',k:'obj',t:'Terminal de sortie',type:'Terminal',room:'Pièce sombre',out:['code accepté'],q:['code accepté','code refusé']},
+ {id:'trappe',k:'obj',t:'Trappe de sortie',type:'Sortie',room:'Pièce sombre',in:['déverrouiller'],f:['déverrouiller']},
+ {id:'scores',k:'obj',t:'Tableau des scores',type:'Écran',room:'Pièce sombre',in:['afficher'],f:['afficher les scores']},
+ {id:'taquin',k:'obj',t:'Écran Taquin',type:'Mini-jeu',room:'Pièce sombre',out:['réussi'],q:['est réussi','est perdu']},
+ {id:'voyant',k:'obj',t:'Voyant des fusibles',type:'Voyant',room:'Pièce sombre',in:['allumer'],f:['allumer','éteindre']},
+ {id:'interD',k:'obj',t:'Interrupteur de la dalle',type:'Interrupteur',room:'Étage de ZIA',out:['actif'],q:['on l’actionne']},
+ {id:'dalleS',k:'obj',t:'Dalle sur interrupteur',type:'Plateforme piège',room:'Étage de ZIA',in:['tombe'],i:['Tombe tant que l’interrupteur est actif, revient après 4 s']},
+ {id:'dalleA',k:'obj',t:'Dalle qui apparaît',type:'Plateforme piège',room:'Étage de ZIA',in:['présente'],i:['Présente seulement tant que l’interrupteur est actif']},
+ {id:'dalleE',k:'obj',t:'Dalle qui s’effondre',type:'Plateforme piège',room:'Étage de ZIA',i:['Quand R-01 reste 1 s dessus : tombe, revient après 4 s']},
+ {id:'plat',k:'obj',t:'Plateforme mobile',type:'Plateforme',room:'Étage de ZIA',f:['aller au point 2','revenir'],i:['Quand R-01 monte dessus : monte de 0,3 m, revient 2 s après']},
+ {id:'tremplin',k:'obj',t:'Tremplin',type:'Plateforme',room:'Étage de ZIA',i:['Quand R-01 arrive dessus : le projette à 1 m']},
+ {id:'hp',k:'obj',t:'Haut-parleur de ZIA',type:'Haut-parleur',room:'Étage de ZIA',out:['actionné'],q:['on l’actionne'],f:['jouer un son']},
+ {id:'zia',k:'zia',t:'ZIA',type:'Personnage',room:'',in:['écrire'],out:['réponse'],q:['le joueur répond','un mot-clé est dit'],f:['écrire','changer d’humeur','envoyer une photo']},
+ {id:'m-oui',k:'mem',t:'Oui dits à ZIA',type:'Compteur',room:'',in:['+1'],out:['valeur'],num:true},
+ {id:'m-taq',k:'mem',t:'Réussi : Écran Taquin',type:'Drapeau',room:'Pièce sombre',in:['oui'],out:['valeur'],warn:'Écrite, mais rien ne la lit'},
+ // reactions
+ {id:'r-acc',k:'rx',t:'Accueil',room:'Accueil',in:['quand'],rows:['Quand le niveau commence','→ Afficher « Station technique… »']},
+ {id:'r-btn',k:'rx',t:'Bouton de la salle rouge',room:'Accueil',in:['quand'],rows:['Quand on actionne « Bouton… »','→ Afficher « La salle rouge s’ouvre »']},
+ {id:'r-plaque',k:'rx',t:'Plaque de la salle rouge',room:'Salle rouge',in:['quand'],out:['faire'],rows:['Quand « Plaque » détecte','→ ZIA envoie la photo','→ Son « réussite »']},
+ {id:'r-salue',k:'rx',t:'ZIA salue R-01',room:'',in:['quand'],out:['faire'],rows:['Quand le niveau commence','→ ZIA écrit « Tu me réponds ? »','   choix Oui / Non']},
+ {id:'r-oui',k:'rx',t:'ZIA : réponse oui',room:'',in:['quand'],out:['faire'],rows:['Quand le joueur répond « Oui »','→ +1 « Oui dits à ZIA »','→ ZIA écrit…']},
+ {id:'r-coup',k:'rx',t:'ZIA : coupure du réseau',room:'Étage de ZIA',in:['quand'],out:['faire'],rows:['Quand on actionne « Haut-parleur »','→ 9 actions (ouvrir)']},
+ {id:'r-score',k:'rx',t:'Code accepté : les scores',room:'Pièce sombre',in:['quand'],out:['faire'],rows:['Quand « Terminal » passe à oui','→ Afficher les scores']},
+ {id:'r-taq',k:'rx',t:'Écran Taquin réussi',room:'Pièce sombre',in:['quand'],out:['faire'],rows:['Quand « Écran Taquin » est réussi','→ « Réussi : Écran Taquin » à oui']},
+];
+// edges: kind link (tant que) | rx (quand → réaction, réaction → cible) | int (intégré)
+const E=[
+ ['btnR','porteR','link','Ouvrir « Porte industrielle » tant que « Bouton » est actif'],
+ ['porteR','vantail','int','Le 2e vantail suit le 1er'],
+ ['btnS','porteS','link','Ouvrir « Porte coupe-feu » tant que « Bouton de la pièce sombre » est actif'],
+ ['term','trappe','link','Déverrouiller « Trappe de sortie » tant que « Terminal » est actif'],
+ ['taquin','voyant','link','Allumer « Voyant des fusibles » tant que « Écran Taquin » est actif'],
+ ['interD','dalleS','int','La dalle tombe tant que l’interrupteur est actif'],
+ ['interD','dalleA','int','La dalle est là tant que l’interrupteur est actif'],
+ ['lvl','r-acc','rx'],['btnR','r-btn','rx'],['plaque','r-plaque','rx'],['r-plaque','zia','rx'],
+ ['lvl','r-salue','rx'],['r-salue','zia','rx'],['zia','r-oui','rx','Le joueur répond « Oui » (message zia-oui)'],['r-oui','m-oui','rx'],
+ ['hp','r-coup','rx'],['r-coup','zia','rx'],['term','r-score','rx'],['r-score','scores','rx'],['taquin','r-taq','rx'],['r-taq','m-taq','rx'],
+];
+const byId=Object.fromEntries(N.map(n=>[n.id,n]));
+let relayout=true,sel=null,shown={link:true,rx:true,int:true},room='Accueil',q='',scale=1,pan={x:20,y:20};
+const world=document.getElementById('world'),svg=document.getElementById('wires'),stage=document.getElementById('stage');
+// layered layout: longest path from sources, grouped by room
+function layout(){const vs=N.filter(visible),ids=new Set(vs.map(n=>n.id)),lvl={};vs.forEach(n=>lvl[n.id]=0);
+ const es=E.filter(e=>ids.has(e[0])&&ids.has(e[1])&&shown[e[2]]);for(let k=0;k<8;k++)es.forEach(([a,b])=>{lvl[b]=Math.max(lvl[b],lvl[a]+1)});
+ const cols={},order=[''].concat(ROOMS);vs.slice().sort((a,b)=>order.indexOf(a.room)-order.indexOf(b.room)).forEach(n=>{(cols[lvl[n.id]]=cols[lvl[n.id]]||[]).push(n)});
+ Object.entries(cols).forEach(([c,list])=>{let y=0;list.forEach(n=>{if(!n.pinned){n.x=+c*250;n.y=y}y+=(n.h||60)+16})})}
+function height(n){return 26+18*Math.max(1,(n.rows||[]).length+(n.i||[]).length+(n.warn?1:0)+((n.in||n.out)?1:0))}
+function visible(n){if(room&&n.room&&n.room!==room)return false;if(room&&!n.room){return E.some(([a,b])=>(a===n.id&&byId[b].room===room)||(b===n.id&&byId[a].room===room))}
+ if(q&&!(n.t+' '+(n.type||'')+' '+(n.rows||[]).join(' ')+(n.i||[]).join(' ')).toLowerCase().includes(q))return false;if(!shown.rx&&n.k==='rx')return false;return true}
+function render(){world.querySelectorAll('.node').forEach(e=>e.remove());
+ const chain=sel?new Set([sel,...E.filter(e=>e[0]===sel||e[1]===sel).flatMap(e=>[e[0],e[1]])]):null;
+ N.forEach(n=>{if(!visible(n))return;const d=document.createElement('div');d.className='node '+n.k+(sel===n.id?' sel':'')+(chain&&!chain.has(n.id)?' dim':'');d.style.left=n.x+'px';d.style.top=n.y+'px';d.dataset.id=n.id;
+  const lab={obj:n.type,rx:'Réaction',mem:n.type,zia:'Personnage',lvl:''}[n.k]||'';
+  let h=`<div class="hd"><span>${n.t}</span><small>${lab}</small></div>`;
+  if(n.in||n.out)h+=`<div class="row" style="display:flex;justify-content:space-between;color:var(--mut)"><span>${(n.in||[]).join(', ')}</span><span>${(n.out||[]).join(', ')}</span>${n.in?`<i class="port in${n.num?' num':''}"></i>`:''}${n.out?`<i class="port out${n.num?' num':''}"></i>`:''}</div>`;
+  (n.rows||[]).forEach(r=>h+=`<div class="row">${r}</div>`);(n.i||[]).forEach(r=>h+=shown.int?`<div class="row int">${r}</div>`:'');if(n.warn)h+=`<div class="row warn">⚠ ${n.warn}</div>`;
+  d.innerHTML=h;world.appendChild(d);n.h=d.offsetHeight;n.el=d;drag(d,n)});
+ if(relayout){relayout=false;layout();N.forEach(n=>{if(n.el){n.el.style.left=n.x+'px';n.el.style.top=n.y+'px'}})}
+ wires()}
+function wires(){let s='';E.forEach(([a,b,k])=>{const A=byId[a],B=byId[b];if(!visible(A)||!visible(B)||!shown[k])return;
+  const x1=A.x+210,y1=A.y+38,x2=B.x,y2=B.y+38,dx=Math.max(40,(x2-x1)/2);const col={link:'#3aa58e',rx:'#e0a35c',int:'#8894a0'}[k],dash={link:'',rx:'6 4',int:'2 4'}[k];
+  const dim=sel&&a!==sel&&b!==sel?.2:1;s+=`<path d="M${x1} ${y1} C${x1+dx} ${y1},${x2-dx} ${y2},${x2} ${y2}" fill="none" stroke="${col}" stroke-width="2" stroke-dasharray="${dash}" opacity="${dim}"/>`});svg.innerHTML=s}
+function drag(d,n){d.onpointerdown=ev=>{if(ev.target.classList.contains('port'))return port(ev,n);ev.stopPropagation();const sx=ev.clientX,sy=ev.clientY,ox=n.x,oy=n.y;let moved=false;
+  d.setPointerCapture(ev.pointerId);d.onpointermove=m=>{moved=true;n.pinned=true;n.x=ox+(m.clientX-sx)/scale;n.y=oy+(m.clientY-sy)/scale;d.style.left=n.x+'px';d.style.top=n.y+'px';wires()};
+  d.onpointerup=()=>{d.onpointermove=null;if(!moved)select(n.id)}}}
+function port(ev,n){ev.stopPropagation();tip(`Fil depuis « ${n.t} » : relâchez sur l’entrée d’un objet. Vous choisirez « tant que » ou « quand ».`);
+  const up=u=>{document.removeEventListener('pointerup',up);const t=document.elementFromPoint(u.clientX,u.clientY)?.closest('.node');if(t&&t.dataset.id!==n.id){E.push([n.id,t.dataset.id,'link','Nouveau fil : '+byId[t.dataset.id].t+' tant que '+n.t]);select(t.dataset.id,true)}};document.addEventListener('pointerup',up)}
+function tip(t){const e=document.getElementById('tip');e.textContent=t;e.style.display='block';clearTimeout(tip.h);tip.h=setTimeout(()=>e.style.display='none',3500)}
+function select(id,newWire){sel=id;render();inspector(newWire);left()}
+function inspector(newWire){const n=byId[sel],el=document.getElementById('insp');
+ if(!n){el.innerHTML=`<h3>Inspecteur</h3><p>Choisissez un nœud du graphe ou un objet dans la vue 3D : ce qu’il fait, ce qui le pilote et ce qu’il pilote s’affichent ici.</p><h3>Le niveau en bref</h3><p>${N.filter(n=>n.k==='rx').length} réactions, ${E.filter(e=>e[2]==='link').length} fils, ${N.filter(n=>n.i).length} objets avec un comportement intégré.</p><div class="warnbox">⚠ ${N.filter(n=>n.warn).length} point à vérifier (onglet « À vérifier » à gauche).</div>`;return}
+ const ins=E.filter(e=>e[1]===n.id),outs=E.filter(e=>e[0]===n.id);const phr=e=>`<div class="phrase" style="border-color:${{link:'#3aa58e',rx:'#e0a35c',int:'#8894a0'}[e[2]]}">${e[3]||(byId[e[0]].t+' → '+byId[e[1]].t)}</div>`;
+ let h=`<h3>${{obj:'Objet',rx:'Réaction',mem:'Mémoire',zia:'Personnage',lvl:'Niveau'}[n.k]}${n.room?' · '+n.room:''}</h3><div style="font-size:16px;font-weight:600">${n.t}</div>`;
+ if(newWire)h+=`<div class="warnbox">Nouveau fil. Comment doit-il agir ?<br><button class="on">Tant que (suit l’état)</button> <button>Quand (une fois → réaction)</button></div>`;
+ if(n.k==='rx'){h+=`<div class="field"><span>Quand</span><select><option>${n.rows[0].replace(/^Quand /,'')}</option><option>…autre déclencheur</option></select></div><div class="field"><span>Seulement si</span><select><option>(toujours)</option><option>une mémoire vaut…</option><option>un objet est actif…</option></select></div><div class="field"><span>Faire</span>${n.rows.slice(1).map(r=>`<div class="phrase">${r.replace('→ ','')}</div>`).join('')}<button>+ Action</button></div><button class="on">▶ Essayer</button> <button>Dupliquer</button>`}
+ if(n.i){h+=`<h3>Ce qu’il fait seul (intégré)</h3>${n.i.map(r=>`<div class="phrase" style="border-color:#8894a0">⚙ ${r}</div>`).join('')}<button>Régler dans Construire →</button> <button>Remplacer par une réaction</button>`}
+ if(n.q)h+=`<h3>Ce qu’il signale (Quand…)</h3>${n.q.map(c=>`<span class="chip q">${c}</span>`).join('')}`;
+ if(n.f)h+=`<h3>Ce qu’il sait faire (Faire…)</h3>${n.f.map(c=>`<span class="chip f">${c}</span>`).join('')}`;
+ if(ins.length)h+=`<h3>Ce qui le pilote</h3>${ins.map(phr).join('')}`;if(outs.length)h+=`<h3>Ce qu’il pilote</h3>${outs.map(phr).join('')}`;
+ if(n.warn)h+=`<div class="warnbox">⚠ ${n.warn}. <button>Ajouter une réaction qui la lit</button></div>`;
+ if(n.k==='obj')h+=`<p class="note">Cliquez l’objet dans la vue 3D pour l’y retrouver.</p>`;el.innerHTML=h}
+let ltab='cap';
+function left(){const el=document.getElementById('left');document.getElementById('nwarn').textContent='('+N.filter(n=>n.warn).length+')';
+ if(ltab==='cap'){const n=byId[sel];let h='';
+  if(n&&(n.q||n.f)){h+=`<h3>${n.t}</h3><p class="note">Glissez une capacité dans le graphe.</p>${(n.q||[]).map(c=>`<span class="chip q" draggable="true" data-c="Quand « ${n.t} » ${c}">Quand ${c}</span>`).join('')}${(n.f||[]).map(c=>`<span class="chip f" draggable="true" data-c="Faire : ${c} « ${n.t} »">${c}</span>`).join('')}${(n.i||[]).map(c=>`<span class="chip i">⚙ ${c}</span>`).join('')}`}
+  else h+=`<p class="note">Choisissez un objet (graphe, vue 3D ou liste) : ses capacités s’affichent ici.</p>`;
+  h+=`<h3>Toujours disponibles</h3><span class="chip q" draggable="true" data-c="Quand le niveau commence">Quand le niveau commence</span><span class="chip q" draggable="true" data-c="Quand toutes les N s">Toutes les N s</span><span class="chip f" draggable="true" data-c="Afficher un texte">Afficher un texte</span><span class="chip f" draggable="true" data-c="Jouer un son">Jouer un son</span><span class="chip f" draggable="true" data-c="ZIA écrit">ZIA écrit</span><span class="chip f" draggable="true" data-c="+ Mémoire">+ Mémoire</span>`;
+  h+=`<h3>Objets par pièce</h3>`;ROOMS.forEach(r=>{h+=`<div class="note" style="margin-top:6px">${r}</div>`;N.filter(o=>o.room===r&&o.k==='obj').forEach(o=>h+=`<div class="objrow${sel===o.id?' sel':''}" data-id="${o.id}"><span>${o.t}</span><small>${o.i?'⚙':''}${o.q?' Q':''}${o.f?' F':''}</small></div>`)});
+  el.innerHTML=h}
+ else if(ltab==='arb'){el.innerHTML='<p class="note">Arborescence de la salle, identique à Construire et Animer (inchangée).</p>'}
+ else el.innerHTML=N.filter(n=>n.warn).map(n=>`<div class="warnbox objrow" data-id="${n.id}">⚠ « ${n.t} » : ${n.warn}</div>`).join('')+'<div class="warnbox">⚠ Le message « zia-code-demande » est envoyé, mais rien ne l’attend.</div>';
+ el.querySelectorAll('[data-id]').forEach(r=>r.onclick=()=>{const n=byId[r.dataset.id];pan={x:-n.x*scale+200,y:-n.y*scale+120};apply();select(n.id)});
+ el.querySelectorAll('[draggable]').forEach(c=>c.ondragstart=e=>e.dataTransfer.setData('text',c.dataset.c))}
+stage.ondragover=e=>e.preventDefault();
+stage.ondrop=e=>{e.preventDefault();const c=e.dataTransfer.getData('text');const r=stage.getBoundingClientRect();const id='r-new'+N.length;
+ N.push({id,k:'rx',t:'Nouvelle réaction',room:room||'',in:['quand'],out:['faire'],rows:[c.startsWith('Quand')?c:'Quand … (à choisir)',c.startsWith('Quand')?'→ … (à choisir)':'→ '+c],x:(e.clientX-r.left-pan.x)/scale,y:(e.clientY-r.top-pan.y)/scale});
+ if(sel&&c.includes(byId[sel]?.t))E.push(c.startsWith('Quand')?[sel,id,'rx']:[id,sel,'rx']);select(id)};
+function apply(){world.style.transform=`translate(${pan.x}px,${pan.y}px) scale(${scale})`}
+stage.onwheel=e=>{e.preventDefault();const f=e.deltaY<0?1.1:1/1.1;const r=stage.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;pan.x=mx-(mx-pan.x)*f;pan.y=my-(my-pan.y)*f;scale*=f;apply()};
+stage.onpointerdown=e=>{if(e.target.closest('.node'))return;const sx=e.clientX,sy=e.clientY,o={...pan};let moved=false;stage.onpointermove=m=>{moved=true;pan={x:o.x+m.clientX-sx,y:o.y+m.clientY-sy};apply()};stage.onpointerup=()=>{stage.onpointermove=null;if(!moved){sel=null;render();inspector();left()}}};
+document.getElementById('fit').onclick=()=>{const vs=N.filter(visible);const minx=Math.min(...vs.map(n=>n.x)),miny=Math.min(...vs.map(n=>n.y)),maxx=Math.max(...vs.map(n=>n.x+210)),maxy=Math.max(...vs.map(n=>n.y+(n.h||60)));
+ scale=Math.min(stage.clientWidth/(maxx-minx+40),stage.clientHeight/(maxy-miny+40),1.2);pan={x:20-minx*scale,y:20-miny*scale};apply()};
+document.getElementById('b3d').onclick=e=>{document.getElementById('mini3d').classList.toggle('open');e.target.classList.toggle('on')};
+document.querySelectorAll('[data-k]').forEach(c=>c.onchange=()=>{shown[c.dataset.k]=c.checked;relayout=true;render();document.getElementById('fit').click()});
+document.getElementById('q').oninput=e=>{q=e.target.value.toLowerCase();relayout=true;render()};
+const rs=document.getElementById('room');ROOMS.forEach(r=>rs.add(new Option(r,r)));rs.value=room;rs.onchange=()=>{room=rs.value;relayout=true;render();document.getElementById('fit').click()};
+document.querySelectorAll('#ltabs button').forEach(b=>b.onclick=()=>{ltab=b.dataset.t;document.querySelectorAll('#ltabs button').forEach(x=>x.classList.toggle('on',x===b));left()});
+apply();render();inspector();left();setTimeout(()=>document.getElementById('fit').click(),0);
+</script></body></html>

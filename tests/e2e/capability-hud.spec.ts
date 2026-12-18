@@ -1,7 +1,10 @@
 // Barre des capacités du robot (ADR 0087) : états, infobulle, changements en jeu, synchronisation
-// avec « Réglages niveau » du Lab et l'atelier « Automatiser ».
+// avec « Réglages niveau » du Lab et l'atelier « Orchestrer ».
 import { expect, test, type Page } from '@playwright/test';
-import { fixtureRoom, openRobotSettings, openTestRoom } from './helpers';
+import { automationWithoutGraph, fixtureRoom, openRobotSettings, openTestRoom } from './helpers';
+
+// « Orchestrer » opens here on « Réactions » or « Câblage » as these tests expect (it opens on « Graphe » otherwise).
+test.beforeEach(({ page }) => automationWithoutGraph(page));
 
 async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');
@@ -110,8 +113,8 @@ test('Lab : les réglages du robot (inspecteur) règlent les états de départ, 
   const room = await downloadRoom(page);
   expect(room.settings.capabilityStates).toEqual({ zoom: { hidden: true }, gripper: { hidden: true } });
 
-  // The reaction that repairs the lamp reads as a sentence in « Automatiser ».
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Automatiser' }).click();
+  // The reaction that repairs the lamp reads as a sentence in « Orchestrer ».
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Orchestrer' }).click();
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
   await page.locator('[data-rx-reaction="repair-lamp"]').click();
   await expect(page.locator('[data-rx-card] [data-rx-sentence]')).toContainText('Réparer la capacité « Lampe »');

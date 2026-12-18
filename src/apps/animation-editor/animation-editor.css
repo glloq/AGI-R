@@ -267,3 +267,7 @@ select.is-forced { border-color: #ff9f43; color: #ff9f43; }
 .anim-track-curves { display: grid; gap: 3px; margin: 2px 10px 6px; }
 /* The level palette under a surface colour (docs/53 § 7.5 quater): a line of its own. */
 .anim-prop > .level-palette-swatches, .anim-field > .level-palette-swatches { grid-row: 2; grid-column: 1 / -1; margin: 0 0 2px; }
+/* Curseurs d'articulations (lot AR-3, docs/105): one slider per joint of the selected model. */
+.anim-joints { display: grid; gap: 4px; margin-top: 4px; }
+.anim-joint input[type='range'] { width: 100%; min-width: 0; }
+.anim-joint-value { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }

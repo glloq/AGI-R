@@ -2,12 +2,14 @@
 // bibliothèque ; des faces choisies dans la vue deviennent une zone (lumineuse) ; finition et
 // styles industriels d'une zone ; ce que le jeu dessine.
 import { expect, test } from '@playwright/test';
+import { showMeshControl } from './helpers';
 
 test('Meshs › Apparence : une face choisie devient une zone lumineuse, style industriel d’une zone', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./?page=studio&scene=noir&edit=1&atelier=meshs');
   await expect(page.locator('[data-mesh-welcome]')).toBeVisible();
   await expect(page.locator('[data-mesh-section="materials"]')).toHaveCount(0);
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   await page.locator('[data-mesh-mode="paint"]').click();
   await expect(page.locator('[data-mesh-mode="paint"]')).toHaveText('Apparence');

@@ -1,10 +1,12 @@
 // Réglages de l'atelier Meshs gardés d'une visite à l'autre (docs/53 § 7.8) : une quantité de la
 // barre du haut et « Palette du niveau » retrouvées après un rechargement ; Symétrie X repart éteinte.
 import { expect, test, type Page } from '@playwright/test';
+import { showMeshControl } from './helpers';
 
 async function open(page: Page) {
   await page.goto('./?page=sandbox&atelier=meshs');
   await expect(page.locator('[data-mesh-dock]')).toBeVisible({ timeout: 20_000 });
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   await page.locator('[data-mesh-mode="model"]').click();
   await page.locator('[data-mesh-view]').focus();
@@ -13,7 +15,7 @@ async function open(page: Page) {
 
 const shown = async (page: Page, selector: string) => {
   const control = page.locator(selector);
-  if (!await control.isVisible()) await page.locator('[data-mesh-more] summary').click();
+  await showMeshControl(page, control);
   return control;
 };
 

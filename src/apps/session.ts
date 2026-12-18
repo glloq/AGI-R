@@ -1,4 +1,7 @@
+import { HeadMotor, robotPoseSound } from '../audio/robot-mechanics';
 import { actionSoundEvent, resolvedActionSound } from '../audio/action-sounds';
+import { DoorMotion, doorSeconds } from '../rendering/door-motion';
+import { trackSpeeds } from '../audio/track-motors';
 import { soundBarriers, soundPath } from '../audio/occlusion';
 import { PerspectiveCamera, Vector2, Vector3, type WebGLRenderer } from 'three';
 import { levelNeeds } from '../content/level-needs';
@@ -38,6 +41,8 @@ import type { AnimationEngine, CameraPose } from '../runtime/animation/engine';
 import { capsuleIntroCamera, insideCapsule } from '../content/capsule';
 
 /** What the start capsule asks of the player (ADR 0148). */
+/** Seconds after leaving the start capsule while the view still glides slowly (ROBOT-2), in ms. */
+const CAPSULE_GLIDE_WINDOW = 5000;
 const CAPSULE_PROMPT = 'Cliquez pour commencer ou avancez avec les commandes de déplacement.';
 import { roomFingerprint, simulateTick, type ReplayEntry } from '../runtime/replay';
 import type { WorldAction } from '../runtime/world-snapshot';
@@ -65,7 +70,7 @@ import { audioProfileOf } from '../content/audio-profiles';
 import { designProfileOf } from '../content/resources/profile';
 import { rollOf } from '../audio/rolling';
 import { KNOCK_FULL_SPEED, KNOCK_QUIET, KNOCK_REACH, LANDING_FULL_SPEED, bumpSettings, gagSettings, knockSettings } from '../audio/impacts';
-import { entityFamily, familySound } from '../content/material-sounds';
+import { entityFamily, familySound, objectImpact } from '../content/material-sounds';
 import { prepareEyesBoot } from './robot-eyes-boot';
 import { adaptiveResolution, comicMode, reducedAnimations, soundEnabled } from './layout';
 import { bodyOnly, EDGE_DROP, inclineOf, LOW_BATTERY, PERCHED_HEIGHT, reactionForAction, RobotMood, STARTLING, type MoodPose, type Reaction } from '../runtime/robot-mood';
@@ -351,14 +356,25 @@ export function startSession(
   // The level's generated sounds (ZzFX, A3) made once at its start, not at their first play.
   if (!options.editable && !options.autopilot) void sounds.prepare();
   const audioBarriers = soundBarriers(world.room.entities);
-  const openForAudio = (door: Entity) => world.active(door.id);
+  // SONS-1 (note 61): a door lets the sound through as far as its leaf is drawn open, eased like
+  // the view's (the next room rises with the opening, and falls to its least once it is shut).
+  const doorHearing = new Map<string, DoorMotion>();
+  const openForAudio = (door: Entity) => {
+    const open = world.active(door.id);
+    const seconds = doorSeconds(door);
+    if (seconds <= 0) return open;
+    let motion = doorHearing.get(door.id);
+    if (!motion) doorHearing.set(door.id, motion = new DoorMotion(open, world.seconds));
+    return motion.update(open, world.seconds, seconds).progress;
+  };
   // The continuous sounds of the objects (SO-U6), followed a few times a second.
   // A machine's « run » phase (A5) is one too, heard while the machine runs.
-  const loopSources = world.room.entities.filter(entity => entity.soundLoop || (entity.mechanism && entity.soundEvents?.run));
+  // SONS-1 (note 64): a conveyor without a sound of its own hums and rubs softly while it runs.
+  const loopSources = world.room.entities.filter(entity => entity.soundLoop || (entity.mechanism && entity.soundEvents?.run) || entity.mechanism?.type === 'conveyor');
   // One level per source, kept from one update to the next (A1: no allocation per update).
   // Their paths, worked out again only when R-01 moves or a door changes (A7).
   const hearingLoops = new LoopHearing(loopSources, audioBarriers, openForAudio);
-  const loopLevels = loopSources.map(entity => ({ id: entity.id, kind: entity.soundLoop?.kind ?? 'machine', gain: 0, muffled: false, priority: loopPriority(entity), sound: entity.soundEvents?.run, rate: 1 }));
+  const loopLevels = loopSources.map(entity => ({ id: entity.id, kind: entity.soundLoop?.kind ?? (entity.mechanism?.type === 'conveyor' && !entity.soundEvents?.run ? 'tapis' as const : 'machine' as const), gain: 0, muffled: false, priority: loopPriority(entity), sound: entity.soundEvents?.run, rate: 1 }));
   // Conveyors with phases (A5): their start and stop follow their speed, not a signal.
   const belts = world.room.entities.filter(entity => entity.mechanism?.type === 'conveyor' && entity.soundEvents);
   const beltRunning = new Map(belts.map(entity => [entity.id, false]));
@@ -935,6 +951,27 @@ export function startSession(
   capabilityHud.update(capabilities.views());
   // The player's corner at the upper right (HJ-2): battery, then the gear of the game settings.
   const profileSelect = () => host.ownerDocument.querySelector<HTMLSelectElement>('[data-profile]');
+  // « HOST DISCONNECT » (lot PLATEFORMES-1, note 40 of greg): a black screen for a moment when a
+  // hole into the dark cuts R-01's link, the style of the game over; then the level goes on from its start.
+  const hostLost = (() => {
+    const screen = Object.assign(document.createElement('div'), { className: 'player-over player-host-lost', hidden: true });
+    screen.dataset.hostDisconnect = '';
+    screen.setAttribute('role', 'alert');
+    const title = Object.assign(document.createElement('strong'), { className: 'player-over-title', textContent: 'HOST DISCONNECT' });
+    title.dataset.text = 'HOST DISCONNECT';
+    screen.append(title, Object.assign(document.createElement('span'), { className: 'player-over-line', textContent: '> link lost · R-01 reboots at start_' }));
+    // One per stage: the screen of a session left behind goes (a new session per room).
+    host.querySelectorAll(':scope > [data-host-disconnect]').forEach(old => old.remove());
+    host.append(screen);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    return {
+      show() {
+        screen.hidden = false;
+        clearTimeout(timer);
+        timer = setTimeout(() => { screen.hidden = true; }, 1600);
+      },
+    };
+  })();
   const corner = mountPlayerCorner(host, () => {
     const mode = ROBOT_MODES[world.body.mode];
     return { presence, modes: world.robotModes, neck: mode.neck.min !== mode.neck.max, turn: mode.aim.yaw > 0, lean: mode.aim.roll > 0, world, zia: usesZia };
@@ -1030,6 +1067,7 @@ export function startSession(
   function run() {
     if (document.hidden || unavailable || lent) {
       sounds.roll(undefined, 0);
+      sounds.motors(0, 0);
       return;
     }
     clearTimeout(sleeper);
@@ -1126,11 +1164,24 @@ export function startSession(
   }
   /** Control lock of the playing cinematic (`none` outside one). */
   const cinematicLock = () => (options.editable ? 'none' : world.animation?.cinematic?.lock ?? 'none');
+  /** When R-01 left its start capsule's shot or eyes (lot ROBOT-2): the glide is slow a while after. */
+  let introLeftAt: number | undefined;
+  /** Leaving the start capsule: the camera glides slowly to the game's view (note 47). */
+  function capsuleGlide() {
+    if (options.editable || !world.capsules.start) return false;
+    if (!introDone || world.capsuleView || world.capsules.starting) {
+      introLeftAt = undefined;
+      return true;
+    }
+    introLeftAt ??= performance.now();
+    return performance.now() - introLeftAt < CAPSULE_GLIDE_WINDOW;
+  }
   function look() {
     const [yaw, pitch, roll] = world.body.aim;
     const cinematic = cinematicCamera();
+    const slowTransition = capsuleGlide();
     // Seen from outside, the robot is drawn: the robot view waits for the end of the shot.
-    return { firstPerson: firstPerson && !cinematic, height: world.body.head, yaw, pitch, roll, projecting: projector.on, throwRatio: projector.throwRatio, charge: chargeSeconds(), adjust: { keystone: projector.keystone, flip: projector.flip }, mood: editPose ?? moodPose, cinematic };
+    return { firstPerson: firstPerson && !cinematic, height: world.body.head, yaw, pitch, roll, projecting: projector.on, throwRatio: projector.throwRatio, charge: chargeSeconds(), adjust: { keystone: projector.keystone, flip: projector.flip }, mood: editPose ?? moodPose, cinematic, slowTransition };
   }
 
   /** The head turning back straight slowly (humanoid, camera past its limits): rate per second. */
@@ -1179,9 +1230,32 @@ export function startSession(
     return firstPhotoSurface(world, eye, direction)?.entity;
   }
 
+  /** R-01's start sounds (lot ROBOT-2): what was last heard of the capsule and the robot's mode. */
+  let capsuleSeen: 'closed' | 'opening' | 'open' | undefined = 'closed';
+  let unfoldSeen: RobotModeId | undefined;
+  let readyHeard = false;
+  let startReady = false;
+  const startHeard: string[] = [];
+  function startSound(event: 'capsule-open' | 'robot-unfold' | 'robot-ready') {
+    startHeard.push(event);
+    // Read by the tests: the start's sounds in their order.
+    expose('startSounds', startHeard.join(' '));
+    if (sounds.play(resolvedActionSound(world.room, event))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
+  }
   /** The start capsule was asked to open by itself (lot BUGS-1): once per level. */
   let capsuleAutoOpened = false;
+  const headMotor = new HeadMotor();
+  let mechanicalCount = 0;
+  function playRobotMechanic(sound: Parameters<typeof sounds.robotMechanic>[0], rate?: number) {
+    const played = sounds.robotMechanic(sound, rate);
+    if (played) expose('robotMechanics', `${++mechanicalCount}:${sound}`);
+    return played;
+  }
   function tickSimulation(seconds: number) {
+    sounds.prepareRobotMechanics();
+    const beforeMode = world.body.mode;
+    const beforeNeck = world.body.head;
+    const beforeYaw = world.body.aim[0];
     // The start capsule opens by itself at the first tick the level plays, the robot's boot over
     // (lot BUGS-1, greg 2026-12-16): no click to wait for, its door ends its move in the game's view.
     if (!capsuleAutoOpened && world.capsules.starting === 'closed') {
@@ -1253,7 +1327,10 @@ export function startSession(
       }
       const acted = 'entity' in action ? entityById.get(action.entity) : undefined;
       const soundEvent = actionSoundEvent(action, result, acted);
-      if (soundEvent && sounds.play(resolvedActionSound(world.room, soundEvent))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
+      // Leave custom or explicitly muted jumps alone. The older built-in cue is the decoding fallback.
+      const mechanicalJump = action.type === 'jump' && result === true && !world.room.settings?.actionSounds?.jump
+        && playRobotMechanic('jump', 0.96 + 0.20 * (action.power ?? 0));
+      if (!mechanicalJump && soundEvent && sounds.play(resolvedActionSound(world.room, soundEvent))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
       react(reactionForAction(action, result, acted?.mechanism?.type));
       // A refusal for want of a capability explains itself; any action that works clears it.
       const needs: CapabilityId | undefined = action.type === 'lamp' ? 'lamp' : action.type === 'jump' ? 'jump'
@@ -1280,6 +1357,10 @@ export function startSession(
         if (floppy) note(diskNote(world.room.id, floppy));
       }
     });
+    const poseSound = robotPoseSound(beforeMode, world.body.mode, world.body.head - beforeNeck);
+    if (poseSound) playRobotMechanic(poseSound);
+    if (beforeMode !== world.body.mode) headMotor.reset();
+    else if (headMotor.step(world.body.aim[0] - beforeYaw, seconds)) playRobotMechanic('turn');
     // Sounds and moods the animations asked for during this tick (presentation only).
     const animation = world.animation;
     if (animation?.cues.length) {
@@ -1471,14 +1552,26 @@ export function startSession(
       rollFrom[0] = world.player[0]; rollFrom[1] = world.player[1]; rollFrom[2] = world.player[2];
     } else if (pace < 0.05) climb = 0;
     sounds.roll(rollKind, pace, climb, rollKind && familySound(world.room, rollKind, 'roll'));
+    // SONS-1 (note 59): the electric motors of the two tracks, heard before the rub on the floor.
+    const tracked = running && world.body.mode !== 'humanoid';
+    const [leftTrack, rightTrack] = tracked ? trackSpeeds(world.motion.wheel, world.motion.turn) : [0, 0];
+    sounds.motors(leftTrack, rightTrack, tracked && world.motion.boost);
+    if (sounds.robotMechanicsReady) expose('robotMechanicsReady', 'true');
+    if (running) expose('recordedTrackMotor', sounds.recordedTrackMotorActive ? 'true' : 'false');
+    expose('motors', `${sounds.motorGains[0].toFixed(2)},${sounds.motorGains[1].toFixed(2)}`);
     expose('rolling', sounds.rollingKind ?? 'none');
     expose('rollingSound', sounds.rollingSound ?? 'none');
     expose('rollClimb', climb.toFixed(2));
     // A9: a shock knocks like what it met (its family, or the level's sound for that family).
     // Gags (2026-12-15): R-01's tin body adds a cartoon effect, a new one each shock or hard landing.
-    const shock = (entity: Entity | undefined, strength: number, label: string) => {
+    const shock = (entity: Entity | undefined, strength: number, label: 'knock' | 'landing') => {
       const family = entityFamily(entity);
-      const own = familySound(world.room, family, 'impact');
+      // The robot's own sound in Sons (2026-12-17) first, then the level's sound for the family met.
+      const assigned = world.room.settings?.actionSounds?.[label === 'knock' ? 'bump' : 'landing'];
+      if (assigned === 'silent') return;
+      // SONS-2: an object's own choc comes before its family's (« silent »: the robot's gag alone).
+      const object = objectImpact(entity);
+      const own = assigned && assigned !== 'thud' ? assigned : object === 'silent' ? undefined : object ?? familySound(world.room, family, 'impact');
       const now = performance.now();
       const turn = gagTurn++;
       const played = own
@@ -1486,9 +1579,24 @@ export function startSession(
         : sounds.play('thud', now, 1, bumpSettings(family, turn, strength));
       if (played) expose(label, `${label === 'knock' ? world.bumps : world.landings}:${family}${own ? `:${own}` : ''}`);
     };
+    // ROBOT-2 (note 47): R-01's start heard: the capsule opens, R-01 unfolds, then is ready.
+    if (running && world.capsules.start && !startReady) {
+      const phase = world.capsules.starting;
+      if (phase === 'opening' && capsuleSeen === 'closed') startSound('capsule-open');
+      capsuleSeen = phase;
+      if (world.body.mode !== unfoldSeen) {
+        if (unfoldSeen !== undefined && !phase) startSound('robot-unfold');
+        unfoldSeen = world.body.mode;
+      }
+      if (introLeftAt !== undefined && !readyHeard) {
+        readyHeard = true;
+        startSound('robot-ready');
+      }
+      if (introLeftAt !== undefined && performance.now() - introLeftAt > CAPSULE_GLIDE_WINDOW) startReady = true;
+    }
     if (world.bumps !== knocksSeen) {
       knocksSeen = world.bumps;
-      if (running) shock(world.bumpedEntity, 1, 'knock');
+      if (running) shock(world.bumpedEntity, world.bumpStrength, 'knock');
     }
     if (world.landings !== landingsSeen) {
       landingsSeen = world.landings;
@@ -1499,7 +1607,9 @@ export function startSession(
       for (const { block, speed } of world.blockKnocks) {
         if (!running || options.editable || options.autopilot) break;
         const family = entityFamily(block);
-        const own = familySound(world.room, family, 'impact');
+        const object = objectImpact(block);
+        if (object === 'silent') continue;
+        const own = object ?? familySound(world.room, family, 'impact');
         const strength = Math.min(1, speed / KNOCK_FULL_SPEED);
         const source = block.soundReach === undefined ? { ...block, soundReach: KNOCK_REACH } : block;
         const { gain, muffled } = soundPath(source, world.player, audioBarriers, openForAudio, world.position(block));
@@ -1522,9 +1632,11 @@ export function startSession(
         const belt = entity.mechanism?.type === 'conveyor' ? Math.abs(world.beltSpeed(entity.id)) : -1;
         // A machine's run phase sounds while it runs: a conveyor while its belt moves (its pitch
         // following the speed), another mechanism while it is on.
-        const running = !level.sound || (belt >= 0 ? belt > 0.05 : world.active(entity.id));
-        level.gain = running ? gain * (entity.soundLoop?.gain ?? 1) : 0;
-        level.rate = belt > 0 && entity.mechanism?.type === 'conveyor' ? 0.6 + 0.4 * Math.min(1, belt / Math.max(0.1, Math.abs(entity.mechanism.speed))) : 1;
+        // A conveyor sounds while its belt moves (SONS-1: its synthesised hum too, never when stopped).
+        const running = belt >= 0 ? belt > 0.05 : !level.sound || world.active(entity.id);
+        const pace = belt > 0 && entity.mechanism?.type === 'conveyor' ? Math.min(1, belt / Math.max(0.1, Math.abs(entity.mechanism.speed))) : 1;
+        level.gain = running ? gain * (entity.soundLoop?.gain ?? 1) * (level.sound ? 1 : 0.6 + 0.4 * pace) : 0;
+        level.rate = belt > 0 ? 0.6 + 0.4 * pace : 1;
         level.muffled = muffled;
       });
       if (hearing) for (const entity of belts) {
@@ -1766,6 +1878,7 @@ export function startSession(
         disconnectedUntil = performance.now() + 3000;
         fellUntil = 0;
         expose('disconnections', String(disconnectionsSeen));
+        hostLost.show();
       }
       // A fall into a pit (lot P-3): back where R-01 last stood safely, said for 3 seconds.
       if (world.falls !== fallsSeen) {
@@ -2152,6 +2265,16 @@ export function startSession(
         drawnSignature = undefined;
         wake();
         return true;
+      },
+      /** Lamps added, removed or set otherwise (lot LAMPES-1): false when a new view is needed. */
+      editLights(room: Parameters<View['editLights']>[0]) {
+        const done = view.editLights(room, () => {
+          drawnSignature = undefined;
+          wake();
+        });
+        drawnSignature = undefined;
+        wake();
+        return done;
       },
       /** Lamps (or a capsule's light) moved, nothing else (lot BUGS-1): false when a new view is needed. */
       moveLights(entities: Parameters<View['moveLights']>[0]) {

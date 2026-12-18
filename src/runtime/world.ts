@@ -1,3 +1,4 @@
+import { Dialogues, DIALOGUE_SILENT, type DialogueHost } from './dialogues';
 import { swingBodies } from '../content/door-swing';
 import { capsuleBodies, capsuleDock, capsuleExitHeading, insideCapsule, onCapsuleContacts, type CapsuleMechanism } from '../content/capsule';
 import { Capsules } from './capsules';
@@ -22,7 +23,7 @@ import { Sequence } from './sequence';
 import { mirrorTilt, SignalGraph, type Signal } from './signals';
 import { commandSource, isCommandSource, Reactions } from './reactions';
 import { commandedInputs, type Step } from '../content/reactions';
-import type { ZiaNetwork } from '../content/zia';
+import { ZIA_ANSWER_NETWORK, type ZiaNetwork } from '../content/zia';
 import type { HistoryReader, PlayerHistory } from '../content/player-history';
 import { recordedStats, type StatId } from '../content/play-stats';
 import { PlayStats } from './play-stats';
@@ -160,12 +161,16 @@ const FREE_ACTIONS: ReadonlySet<WorldAction['type']> = new Set(['head', 'lamp', 
 
 /** Free way between two shocks of the robot against an obstacle (m, docs/36 § 6.3). */
 const BUMP_TRAVEL = 0.25;
+/** Share of its way the robot must lose at once to the obstacle for a shock (about 12° off the wall). */
+const BUMP_SHARE = 0.2;
 /** Coming down faster than this (m/s, a drop of about 30 cm) is a hard landing that knocks. */
 const LANDING_SPEED = 2.5;
 /** How far ahead a shock looks for what it met (m, A9): past the step short of it collisions stop at. */
 const BUMP_PROBE = 0.08;
 /** Knocks of blocks kept for the page at most (A9): more in one frame would not be heard apart. */
 const MAX_KNOCKS = 8;
+/** Share of R-01's radius that reaches a hole that disconnects: its tracks, not its middle (PLATEFORMES-1). */
+export const PIT_CONTACT = 0.8;
 /** Seconds R-01 is seen falling into a pit before it comes back (lot PF-2, greg 2026-12-13). */
 export const FALL_HOLD = 0.8;
 /** T7: pressing against something that does not move, at least this fast (m/s), for longer than this (s). */
@@ -218,6 +223,9 @@ export const DIM_AMBIENT = 0.6;
 type SafePlace = { position: Position; heading: number };
 const copyPlace = (place: SafePlace): SafePlace => ({ position: [...place.position] as Position, heading: place.heading });
 
+/** Controls R-01 presses with its head (ACTIONS-1): buttons, switches, counters. */
+const PRESSED_WITH_HEAD = new Set(['switch', 'timed-button', 'step-button', 'counter']);
+
 export class World {
   readonly room: Room;
   /** Animation players of the room (docs/39); undefined when the room has no animation at all. */
@@ -230,6 +238,8 @@ export class World {
   private readonly speakers: Speakers;
   /** ZIA (lots Z-3 to Z-7, docs/72 § 7): her messages, mood and network. */
   readonly zia: Zia;
+  /** Lot DG-1 (docs/98): the dialogues of the level's AIs. */
+  readonly dialogues: Dialogues;
   /** Statistics of the play (lot Z-12): counted each tick, saved with the world. */
   readonly stats: PlayStats;
   /**
@@ -336,7 +346,7 @@ export class World {
    * R-01 falling into a pit (lot PF-2, docs/92): where it went in (the camera stays over it), the
    * floor of the hole and how long it has been falling. Nothing else moves it meanwhile.
    */
-  sinking?: { readonly at: Position; readonly floor: number; readonly hold: number; time: number };
+  sinking?: { readonly at: Position; readonly floor: number; readonly hold: number; time: number; readonly pit?: Entity };
   /** Falls into a pit that sent R-01 back to its safe place. */
   falls = 0;
   private readonly facingSensors: Entity[];
@@ -413,6 +423,15 @@ export class World {
    * saved nor replayed.
    */
   bumps = 0;
+  /**
+   * Lot ACTIONS-1 (greg's note 53): R-01 presses its controls with its head. Each press counts
+   * here with how many taps it takes (a code: one per digit, 4 or 5), for the drawn robot only:
+   * nothing of the play depends on it.
+   */
+  strikes = 0;
+  strikeTaps = 1;
+  /** The control pressed last (its id). */
+  strikeTarget: string | undefined;
   /** The last shock was the rear of the robot (reversing into the obstacle). */
   bumpedBackward = false;
   /**
@@ -422,6 +441,8 @@ export class World {
   readonly blockKnocks: { readonly block: Entity; readonly speed: number; readonly landed: boolean }[] = [];
   /** What the last shock met (A9: its knock sounds like its material), undefined for none found. */
   bumpedEntity: Entity | undefined;
+  /** How hard the last shock was (0.3 grazing … 1 head-on): the share of its way the robot lost. */
+  bumpStrength = 1;
   /**
    * Hard landings of R-01 since the world was made (gag knocks): coming down faster than
    * LANDING_SPEED. Presentation only, like `bumps`.
@@ -432,6 +453,8 @@ export class World {
   landedEntity: Entity | undefined;
   /** Share of its way the last tick of travel covered (0 when standing). */
   private stride = 0;
+  /** Share of its way the last tick of travel lost against an obstacle (0 when standing). */
+  private lost = 0;
   /** Way covered since the last shock (m). */
   private sinceBump = Infinity;
   /**
@@ -521,7 +544,7 @@ export class World {
     this.globals = options.globals ?? new Map();
     this.acquired = options.acquired ?? new Set();
     this.capabilities = new RobotCapabilities({
-      sources: this.room.settings?.capabilities, start: this.room.settings?.capabilityStates, campaign: options.campaign, acquired: this.acquired,
+      sources: this.room.settings?.trainee ? { ...this.room.settings.capabilities, gripper: 'off' } : this.room.settings?.capabilities, start: this.room.settings?.capabilityStates, campaign: options.campaign, acquired: this.acquired,
     });
     this.player = [...this.room.spawn];
     this.body = new RobotBody(this.room.battery);
@@ -559,6 +582,7 @@ export class World {
     this.printers = new Printers(this.room.entities);
     this.speakers = new Speakers(this.room.entities);
     this.zia = new Zia(this.room.floorPlan, this.room.entities, this.room.ziaReplies);
+    this.dialogues = new Dialogues(this.room.dialogues, this.room.ziaKeywords);
     this.stats = new PlayStats(new Set(recordedStats(this.room.stats)));
     this.grippables = this.room.entities.filter(entity => entity.grippable === true);
     // Mouvements, shots and actions of R-01 of the reactions (v35) are clips of the same engine (docs/46 § 8).
@@ -798,7 +822,10 @@ export class World {
     }
     if (previous !== this.charging) this.changes++;
     const start = this.capsules.start;
-    if (this.capsuleMode && start && !insideCapsule(start, this.player, 0.25)) {
+    // ROBOT-2 (note 46): a capsule that opens whole lets R-01 unfold inside it, in the opening's
+    // shot, as soon as its lid is up; one open only at the front waits until R-01 is out.
+    const unfolds = start?.mechanism?.type === 'capsule' && start.mechanism.opening === 'full' && this.capsules.state(start.id)?.phase === 'open';
+    if (this.capsuleMode && start && (unfolds || !insideCapsule(start, this.player, 0.25))) {
       const mode = this.capsuleMode;
       if (this.modeRefusal(mode) === undefined) {
         this.capsuleMode = undefined;
@@ -890,6 +917,7 @@ export class World {
       capability: (op: CapabilityOp, id: CapabilityId) => this.changeCapability(op, id),
       zia: (step: Extract<Step, { do: 'zia' }>) => { this.zia.post(step, this.time, this.player); this.changes++; },
       ziaNetwork: (value: ZiaNetwork | 'rooms') => { this.zia.setNetwork(value); this.changes++; },
+      dialogue: (id: string) => { if (this.dialogues.start(id)) this.changes++; },
       scores: (board: string | undefined) => this.showScores(board),
       ziaMood: () => this.zia.state.mood,
       ziaAffection: () => this.zia.affection, ziaHeard: (id: string) => this.zia.heard(id),
@@ -1104,6 +1132,7 @@ export class World {
       ...(this.terminals ? { terminals: { ...this.terminals.snapshot(), globals: this.terminalGlobals() } } : {}),
       ...(this.sayings.length ? { sayings: this.sayings.map(item => ({ ...item })) } : {}),
       ...(this.zia.snapshot() ? { zia: this.zia.snapshot() } : {}),
+      ...(this.dialogues.snapshot() ? { dialogues: this.dialogues.snapshot() } : {}),
       ...(this.stats.snapshot() ? { stats: this.stats.snapshot() } : {}),
     };
   }
@@ -1232,6 +1261,7 @@ export class World {
     for (const [id, value] of this.reactions?.outputs() ?? []) this.outputs.set(id, value);
     this.sayings.splice(0, this.sayings.length, ...(state.sayings ?? []));
     this.zia.restore(state.zia);
+    this.dialogues.restore(state.dialogues);
     this.stats.restore(state.stats);
     this.inventory.clear();
     for (const id of state.inventory) this.inventory.add(id);
@@ -1353,9 +1383,21 @@ export class World {
       this.changes++;
       return true;
     }
-    if (action.type === 'interact') { const done = this.interact(action.entity); if (done) this.stats.add('interactions'); return done; }
+    if (action.type === 'interact') {
+      const done = this.interact(action.entity);
+      if (done) {
+        this.stats.add('interactions');
+        if (PRESSED_WITH_HEAD.has(this.room.entities.find(entity => entity.id === action.entity)?.mechanism?.type ?? '')) this.struck(1, action.entity);
+      }
+      return done;
+    }
     if (action.type === 'set-step') return this.operated(action.entity, this.setStep(action.entity, action.index));
-    if (action.type === 'enter-number') return this.operated(action.entity, this.enterNumber(action.entity, action.value));
+    if (action.type === 'enter-number') {
+      const done = this.operated(action.entity, this.enterNumber(action.entity, action.value));
+      // A code is typed with the head, a tap per key (4 or 5 for the usual codes).
+      if (done) this.struck(Math.max(4, Math.min(5, String(action.value).length)), action.entity);
+      return done;
+    }
     if (action.type === 'console') return this.operateConsole(action.entity, action.op, action.item);
     if (action.type === 'terminal') return this.terminalAction(action);
     if (action.type === 'answer') { const result = this.submitAnswer(action.entity, action.text); if (result === 'accepted') this.reactions?.activate(action.entity); return result; }
@@ -1381,10 +1423,33 @@ export class World {
     return this.rotateGrip(action.direction);
   }
 
+  /** Lot DG-1: what the dialogues ask of the world. */
+  private readonly dialogueHost: DialogueHost = {
+    post: (step, channel) => {
+      const before = this.zia.state.seq;
+      // Lot DG-4: a dialogue's words carry the speaker's mood (set by its « Humeur » nodes), as « ZIA écrit » did.
+      const mood = step.mood ?? (step.text ? this.zia.moodOf(step.who ?? 'zia') : undefined);
+      this.zia.post(mood && mood !== 'neutral' ? { ...step, mood } : step, this.time, this.player, undefined, channel);
+      return this.zia.state.seq > before ? this.zia.state.seq : 0;
+    },
+    answered: seq => this.zia.answered(seq),
+    mood: (who, mood, affection) => this.zia.setMood(who, mood, affection),
+    send: message => {
+      this.reactions?.post(message);
+      this.events.emit({ kind: 'message', message, source: 'dialogue' });
+    },
+    holds: condition => this.reactions?.condition(condition) ?? false,
+  };
+
   /** The player answers ZIA (lot Z-6): the answer's message reaches the reactions and the terminals. */
   private answerZia(seq: number, choice: number) {
     const message = this.zia.answer(seq, choice, this.player);
     if (!message) return false;
+    // Lot DG-1: a dialogue's question goes on by itself; a choice without its own message sends none.
+    if (message === DIALOGUE_SILENT) {
+      this.stats.add('zia-answers');
+      return this.changed(true);
+    }
     this.reactions?.post(message);
     this.stats.add('zia-answers');
     this.events.emit({ kind: 'message', message, source: 'zia' });
@@ -1393,6 +1458,14 @@ export class World {
 
   /** ZA-3: the player writes to ZIA; her keywords answer, and may send a message to the logic. */
   private typeZia(text: string) {
+    // Lot DG-1: a dialogue waiting on a typed question takes the words first.
+    if (this.zia.network(this.player) >= ZIA_ANSWER_NETWORK && this.dialogues.active) {
+      const clean = text.trim();
+      if (clean && this.dialogues.typed(clean, this.time, this.dialogueHost)) {
+        this.stats.add('zia-answers');
+        return this.changed(true);
+      }
+    }
     const message = this.zia.type(text, this.time, this.player, this.room.ziaKeywords, this.reactions?.reader);
     if (message === undefined) return false;
     this.stats.add('zia-answers');
@@ -2091,10 +2164,17 @@ export class World {
   }
 
   /** R-01 landed in a hole into the dark (lot P-3): its centre over it, its tracks on its floor. */
+  /** What a fall into this pit does: its own rule (PLATEFORMES-1), else the level's. */
+  private pitRule(pit: Entity) {
+    return (pit.mechanism?.type === 'zone' ? pit.mechanism.fall : undefined) ?? this.room.settings?.fall;
+  }
+
   private inPit(pit: Entity) {
     const [x, y, z] = this.player;
     const [px, py, pz] = pit.position;
-    return this.fall === 0 && Math.abs(y - (py - pit.size[1] / 2)) <= 0.03 && Math.abs(x - px) <= pit.size[0] / 2 && Math.abs(z - pz) <= pit.size[2] / 2;
+    // A hole that disconnects (PLATEFORMES-1, note 40 of greg) takes R-01 as soon as a track touches it.
+    const touch = this.pitRule(pit) === 'disconnect' ? robotDimensions.radius * PIT_CONTACT : 0;
+    return this.fall === 0 && Math.abs(y - (py - pit.size[1] / 2)) <= 0.03 && Math.abs(x - px) <= pit.size[0] / 2 + touch && Math.abs(z - pz) <= pit.size[2] / 2 + touch;
   }
 
   /**
@@ -2146,6 +2226,8 @@ export class World {
   /** « Déconnexion » (PL-21, lot P-3): R-01 starts again where the level began. */
   private disconnect() {
     this.putBack(this.start ?? { position: this.room.spawn, heading: 0 });
+    // Rebooted at the start: the head as it stands after a start.
+    this.body.head = ROBOT_MODES[this.body.mode].neck.rest;
     this.disconnections++;
     this.stats.add('disconnections');
     this.disconnectedAt = this.time;
@@ -2177,8 +2259,10 @@ export class World {
     // The pit's own time (answer 728) first, else the level's.
     const own = pit.mechanism?.type === 'zone' ? pit.mechanism.hold : undefined;
     const hold = own ?? this.room.settings?.fallHold ?? FALL_HOLD;
-    if (hold <= 0) return this.fallen();
-    this.sinking = { at: [...this.player], floor: this.player[1], hold, time: 0 };
+    if (hold <= 0) return this.fallen(pit);
+    this.sinking = { at: [...this.player], floor: this.player[1], hold, time: 0, pit };
+    // Disconnected, the head folds as it goes down (PLATEFORMES-1).
+    if (this.pitRule(pit) === 'disconnect') this.body.head = ROBOT_MODES[this.body.mode].neck.min;
     this.moving = false;
     this.traction.restore({ speed: 0, angularSpeed: 0 });
     this.changes++;
@@ -2194,15 +2278,15 @@ export class World {
     this.changes++;
     if (sinking.time + 1e-9 < sinking.hold) return;
     this.sinking = undefined;
-    this.fallen();
+    this.fallen(sinking.pit);
   }
 
   /**
    * A fall into a pit (lot P-3, greg answers 131, 214): the level's rule says where R-01 goes on,
    * the last checkpoint it went through first, else the last safe place.
    */
-  private fallen() {
-    if (this.room.settings?.fall === 'disconnect') return this.disconnect();
+  private fallen(pit?: Entity) {
+    if ((pit ? this.pitRule(pit) : this.room.settings?.fall) === 'disconnect') return this.disconnect();
     this.putBack(this.checkpoint ?? this.safe ?? this.start ?? { position: this.room.spawn, heading: 0 });
     this.safeNow = this.safe;
     this.falls++;
@@ -3162,15 +3246,28 @@ export class World {
       const covered = Math.hypot(this.player[0] - fromX, this.player[2] - fromZ);
       const stride = way > 0 ? covered / way : 0;
       this.sinceBump += covered;
-      if (stride < 0.1 && this.stride >= 0.5 && speed >= robotDimensions.speed / 2 && this.sinceBump >= BUMP_TRAVEL) {
+      // The way lost against something, axis by axis (greg, 2026-12-17): a wall met at an angle
+      // stops one axis only and the robot slides along it, so the share lost on the stopped axis
+      // makes the shock, from any side and reversing alike. Sliding on stays at the same share.
+      const wantX = nextX - fromX;
+      const wantZ = nextZ - fromZ;
+      const lostX = Math.max(0, Math.abs(wantX) - Math.abs(this.player[0] - fromX));
+      const lostZ = Math.max(0, Math.abs(wantZ) - Math.abs(this.player[2] - fromZ));
+      const lost = way > 0 ? Math.min(1, Math.hypot(lostX, lostZ) / way) : 0;
+      if (lost - this.lost >= BUMP_SHARE && this.stride >= 0.5 && speed >= robotDimensions.speed / 2 && this.sinceBump >= BUMP_TRAVEL) {
         this.bumps++;
         this.stats.add('bumps');
         this.sinceBump = 0;
-        this.bumpedEntity = this.obstacleAhead(x / length, z / length);
+        this.bumpStrength = Math.min(1, 0.3 + 0.7 * lost);
+        const px = Math.sign(wantX) * lostX;
+        const pz = Math.sign(wantZ) * lostZ;
+        const probe = Math.hypot(px, pz);
+        this.bumpedEntity = (probe > 0 ? this.obstacleAhead(px / probe, pz / probe) : undefined) ?? this.obstacleAhead(x / length, z / length);
       }
+      this.lost = lost;
       this.stride = stride;
       this.pressing = stride < 0.1 && speed >= STRAIN_SPEED ? this.pressing + seconds : 0;
-    } else this.stride = this.pressing = 0;
+    } else this.stride = this.lost = this.pressing = 0;
     this.straining = this.pushed || this.pressing > STRAIN_DELAY;
     // Let go of a block: it keeps the share of its speed its inertia gives it.
     const ahead = this.pushedNow as World['pushing'];
@@ -3241,6 +3338,8 @@ export class World {
         this.changes++;
       }
     }
+    // Lot DG-1: the dialogues walk their graphs (after the reactions that start them).
+    if (this.dialogues.active && this.dialogues.step(this.time, this.dialogueHost)) this.changes++;
     // ZIA's messages that waited for her network come once R-01 has it.
     if (this.zia.state.pending.length && this.zia.deliver(this.time, this.player)) this.changes++;
     // Terminals after the reactions: what both sent this tick is heard at the next one (docs/47).
@@ -3725,6 +3824,14 @@ export class World {
    * A number typed on a keypad and confirmed (v18): an integer from 0 with at most `digits`
    * digits, within reach. Refused otherwise; the same number again changes nothing.
    */
+  /** A press of the head on a control (ACTIONS-1): counted for the drawn robot. */
+  private struck(taps: number, target: string) {
+    this.strikes++;
+    this.strikeTaps = taps;
+    this.strikeTarget = target;
+    this.changes++;
+  }
+
   private enterNumber(id: string, value: number): boolean {
     const mechanism = this.reachable(id)?.mechanism;
     if (mechanism?.type !== 'keypad' || !Number.isInteger(value) || value < 0 || value >= 10 ** mechanism.digits) return false;

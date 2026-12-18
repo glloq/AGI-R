@@ -2,10 +2,15 @@ import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace }
 import { screenKey, type ScreenView } from '../../runtime/console-screen';
 import { consoleScreenRect } from '../kit/console-layout';
 import { drawMark } from './face-painter';
-import { paintConsoleScreen } from './paint';
+import { paintConsoleScreen, type FacePainter } from './paint';
+import type { AiCastId } from '../../content/ai-cast';
 
 type Motion = typeof import('./motion');
 let motionModule: Promise<Motion> | undefined;
+type Cast = typeof import('./cast-painter');
+let castModule: Promise<Cast> | undefined;
+type Digital = typeof import('./digital-eyes');
+let digitalModule: Promise<Digital> | undefined;
 
 /**
  * The CRT picture of one AGI-R console: a small canvas (256 × 176) on an unlit plane in front of
@@ -22,14 +27,20 @@ export class ConsoleScreen {
   private motionApi: Motion | undefined;
   private motion: InstanceType<Motion['FaceMotion']> | undefined;
   private readonly colours: { readonly ink: string; readonly background: string } | undefined;
+  /** Lot IA-1: the cast member this screen shows (absent: ZIA, her own painter). */
+  private readonly who: Exclude<AiCastId, 'zia'> | undefined;
+  private castApi: Cast | undefined;
+  /** Lot IA-4: ZIA's digital eyes on this screen, once their module is there. */
+  private digital: InstanceType<Digital['DigitalEyes']> | undefined;
 
   /**
    * `size`: the console's box. Lot Z-2: or the glass of another screen of the kit, its canvas
    * fitted to the format, painted in the ink of ZIA's tint.
    */
-  constructor(size: readonly [number, number, number], glass?: { readonly rect: { readonly center: readonly [number, number, number]; readonly width: number; readonly height: number }; readonly canvas: readonly [number, number]; readonly colours: { readonly ink: string; readonly background: string } }) {
+  constructor(size: readonly [number, number, number], glass?: { readonly rect: { readonly center: readonly [number, number, number]; readonly width: number; readonly height: number }; readonly canvas: readonly [number, number]; readonly colours: { readonly ink: string; readonly background: string }; readonly who?: AiCastId | undefined; readonly eyes?: 'digital' | undefined }) {
     const rect = glass?.rect ?? consoleScreenRect(size);
     this.colours = glass?.colours;
+    this.who = glass?.who && glass.who !== 'zia' ? glass.who : undefined;
     this.canvas.width = glass?.canvas[0] ?? 256;
     this.canvas.height = glass?.canvas[1] ?? 176;
     this.texture = new CanvasTexture(this.canvas);
@@ -45,6 +56,22 @@ export class ConsoleScreen {
       this.motionApi = api;
       this.motion = new api.FaceMotion();
     }, () => undefined);
+    if (!this.who && glass?.eyes === 'digital') {
+      // Lot IA-4: ZIA's digital eyes come with the first screen that shows them.
+      digitalModule ??= import('./digital-eyes');
+      digitalModule.then(api => {
+        this.digital = new api.DigitalEyes();
+        this.key = '';
+      }, () => undefined);
+    }
+    if (this.who) {
+      // Lot IA-1: the other faces of the cast come with the first screen that shows one of them.
+      castModule ??= import('./cast-painter');
+      castModule.then(api => {
+        this.castApi = api;
+        this.key = '';
+      }, () => undefined);
+    }
   }
 
   /**
@@ -54,7 +81,9 @@ export class ConsoleScreen {
   motionKey(view: ScreenView, seconds: number) {
     if (!this.motion || !this.motionApi) return '';
     this.motionApi.track(this.motion, view, seconds);
-    return `m${this.motion.key(seconds)}`;
+    const face = faceOf(view);
+    if (this.digital && face) this.digital.show(face, seconds);
+    return `m${this.motion.key(seconds)}${this.digital && face ? `d${this.digital.key(seconds)}` : ''}`;
   }
 
   /** Repaints when the view or the animation step changed; returns whether a new frame is needed. */
@@ -68,7 +97,13 @@ export class ConsoleScreen {
     this.key = screenKey(view) + this.motionKey(view, seconds);
     const { motion, motionApi } = this;
     const frame = motion && motionApi && faceOf(view) ? motion.frame(seconds) : undefined;
-    paintConsoleScreen(this.canvas, view, true, frame && motionApi ? (g, cx, cy, size, color) => motionApi.paintFaceFrame(g, frame, cx, cy, size, color, drawMark) : undefined, this.colours);
+    const { who, castApi } = this;
+    // Lot IA-1: a screen of another cast member draws no face until her painter is there.
+    const painter: FacePainter | undefined = who
+      ? (frame && castApi ? (g, cx, cy, size, color) => castApi.paintCastFrame(g, who, frame, cx, cy, size, color, this.colours?.background ?? '#000', drawMark) : () => undefined)
+      : frame && this.digital ? (g, cx, cy, size, color) => this.digital!.paint(g, frame, seconds, cx, cy, size, color, this.colours?.background ?? '#000', drawMark)
+        : frame && motionApi ? (g, cx, cy, size, color) => motionApi.paintFaceFrame(g, frame, cx, cy, size, color, drawMark) : undefined;
+    paintConsoleScreen(this.canvas, view, true, painter, this.colours);
     this.texture.needsUpdate = true;
   }
 

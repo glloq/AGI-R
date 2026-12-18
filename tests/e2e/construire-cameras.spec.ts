@@ -12,6 +12,8 @@ test('caméra : arcs dans la vue, schémas de l’inspecteur, poignées qui règ
   await selectEntity(page, 'camera-corridor-1-camera');
   // Its field, sweep and tilt drawn in the view.
   await expect.poll(async () => Number(await view.getAttribute('data-camera-aims'))).toBeGreaterThan(20);
+  // Its cone is drawn in the Lab, down to the floor and the walls (OUTILS-3, note 39).
+  await expect.poll(async () => Number(await view.getAttribute('data-view-cones'))).toBeGreaterThan(0);
   const section = page.locator('[data-camera-section]');
   await expect(section.locator('[data-camera-top]')).toBeVisible();
   await expect(section.locator('[data-camera-side]')).toBeVisible();

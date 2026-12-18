@@ -2,7 +2,7 @@
 // Assemblages, AC-4 : plus dans les Outils) pose son digicode, listé dans « Actionneurs » ; changer
 // le code du clavier change la note posée à côté (réponse 136).
 import { expect, test } from '@playwright/test';
-import { fixtureRoom, openTestRoom } from './helpers';
+import { fixtureRoom, openTestRoom, openTool } from './helpers';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -15,7 +15,7 @@ test('énigmes : le code se pose en un clic, la note près du clavier suit le no
   await left.locator('[data-catalog-section="assemblies/portes"] > summary').click();
   await left.locator('[data-catalog-item="prefab:door-vault"]').click();
   await left.getByRole('tab', { name: 'Outils' }).click();
-  await left.getByRole('button', { name: 'Actionneurs', exact: true }).click();
+  await openTool(left, 'Actionneurs');
   await expect(left.locator('[data-route-family]')).toHaveText('Actionneurs');
   const side = left.locator('[data-equipment-side]');
   const keypad = side.locator('[data-equipment-item]').filter({ hasText: 'Code 0451' });
@@ -33,7 +33,7 @@ test('énigmes : le code se pose en un clic, la note près du clavier suit le no
   await expect(page.getByRole('textbox', { name: /^Texte \(/ })).toHaveValue(/COFFRE\n7319/);
   // The ready puzzles are no longer cards of the tools (AC-4): the actuators are single pieces.
   await left.getByRole('tab', { name: 'Outils' }).click();
-  await left.getByRole('button', { name: 'Actionneurs', exact: true }).click();
+  await openTool(left, 'Actionneurs');
   await expect(side.locator('[data-equipment-model^="prefab:door-pattern"]')).toHaveCount(0);
   await expect(side.locator('[data-equipment-model="kit:digicode"]')).toHaveCount(1);
 });
@@ -46,7 +46,7 @@ test('énigmes : la récompense se choisit dans la fiche, la réussite se note d
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
   // The mini-games have their own family since lot MJ-1 (docs/86).
-  await left.getByRole('button', { name: 'Mini-jeux', exact: true }).click();
+  await openTool(left, 'Mini-jeux');
   const side = left.locator('[data-equipment-side]');
   // MJ-12: one arcade cabinet; its game is chosen by icon in the sheet.
   await side.locator('[data-equipment-model="prefab:arcade-cabinet"]').click();

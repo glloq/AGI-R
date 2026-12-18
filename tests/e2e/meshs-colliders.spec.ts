@@ -1,7 +1,8 @@
 // Boîtes de collision de l'atelier Meshs (docs/53 § 7.7, lot M10) : une boîte autour de
-// l'élément choisi en Configuration, dessinée en transparence et jamais comptée ; la case de
+// l'élément choisi en « En jeu », dessinée en transparence et jamais comptée ; la case de
 // l'élément la rend visible ou boîte ; publiée, le manifeste porte la boîte.
 import { expect, test } from '@playwright/test';
+import { showMeshControl } from './helpers';
 
 test('Meshs : boîte de collision autour d’un élément, case de l’élément, publication', async ({ page }) => {
   test.setTimeout(90_000);
@@ -15,9 +16,10 @@ test('Meshs : boîte de collision autour d’un élément, case de l’élément
   const status = page.locator('[data-mesh-status]');
   const inspector = page.locator('[data-mesh-inspector]');
 
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   await expect(status).toHaveAttribute('data-triangles', '12');
-  await page.locator('[data-mesh-mode="configure"]').click();
+  await page.locator('[data-mesh-mode="game"]').click();
   await expect(inspector).toContainText('Collisions (0/12)');
   await expect(page.locator('[data-mesh-colliders-status]')).toHaveAttribute('data-mesh-colliders-status', 'none');
 
@@ -41,7 +43,7 @@ test('Meshs : boîte de collision autour d’un élément, case de l’élément
   await expect(page.locator('[data-mesh-collider]')).toBeChecked();
 
   // A solid decor: the role « Interrupteur » keeps the boxes in the asset but says they are unused.
-  await page.locator('[data-mesh-mode="configure"]').click();
+  await page.locator('[data-mesh-mode="game"]').click();
   await inspector.getByRole('combobox', { name: 'Rôle de l’objet en jeu' }).selectOption('switch');
   await expect(page.locator('[data-mesh-colliders-status]')).toHaveAttribute('data-mesh-colliders-status', 'unused');
   await inspector.getByRole('combobox', { name: 'Rôle de l’objet en jeu' }).selectOption('decor');

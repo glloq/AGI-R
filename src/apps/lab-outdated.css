@@ -1,0 +1,20 @@
+/* A new version published while the Lab is open (lab-outdated.ts): above everything, at the top. */
+.lab-outdated {
+  position: fixed;
+  top: 96px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+  max-width: min(720px, calc(100vw - 24px));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid #d9a13b;
+  border-radius: 6px;
+  background: #2a2112;
+  color: #f4e6c8;
+  font-size: 13px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 40%);
+}
+.lab-outdated button { flex: none; }

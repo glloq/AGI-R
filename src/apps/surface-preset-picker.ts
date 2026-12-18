@@ -151,7 +151,7 @@ export function openSurfaceFinish(use: SurfaceUse, start: PlanFinish, change: (n
       : el('p', { className: 'hint' }, 'Image importée : ses couleurs et sa place se règlent dans l’inspecteur.');
   const grain = el('select', { ariaLabel: 'Grain' });
   grain.dataset.finishGrain = '';
-  grain.append(new Option('Par défaut', ''), ...grainLevels.map(level => new Option(grainLevelLabels[level], level)));
+  grain.append(new Option('Par défaut (léger)', ''), ...grainLevels.map(level => new Option(grainLevelLabels[level], level)));
   grain.value = finish.grain ?? '';
   grain.onchange = () => grain.value ? send({ grain: grain.value as GrainLevel }) : send({}, ['grain']);
   const reset = el('button', { type: 'button', title: 'Teinte, motif et finition du preset' }, 'Valeurs du preset');
@@ -171,7 +171,7 @@ export function openSurfaceFinish(use: SurfaceUse, start: PlanFinish, change: (n
     block('Finition',
       ...(grainForSurface(finish.material) ? [el('label', {}, 'Grain ', grain)] : []),
       slider('roughness', 'Rugosité', 1, defaults.roughness, '0 : lisse et brillant, 1 : mat'),
-      slider('metalness', 'Réflexion', 1, defaults.metalness, 'Reflets de la pièce sur la surface (ancien réglage « Métal »)'),
+      slider('metalness', 'Reflectivity', 1, defaults.metalness, 'Combien la surface renvoie la lumière des lampes en reflet (0 : mat, 1 : poli). Elle garde sa couleur.'),
       slider('emission', 'Émission', 2, 0, 'La surface brille de sa propre couleur, sans éclairer la pièce')),
     // Relief (MS-5), its own block: drawn from the pattern itself, in Normal and Qualité only.
     block('Relief',

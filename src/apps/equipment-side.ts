@@ -1,7 +1,7 @@
 /**
  * Speakers, cameras, objects and sockets in the rail of « Tracés » (lots CO-7 to CO-9, docs/67; greg 2026-12-10:
  * the families to come share the rail). Their models add the object as the catalogue does; the
- * list shows each one in the room, how it is tied to the logic, and opens « Automatiser » on it.
+ * list shows each one in the room, how it is tied to the logic, and opens « Orchestrer » on it.
  */
 import { EQUIPMENT, equipmentOf, equipmentTie, type EquipmentFamily } from '../content/equipment';
 
@@ -13,7 +13,7 @@ export interface EquipmentHost {
   dragEnd?(): void;
   /** Chooses an object of the room in the view and the inspector. */
   select?(id: string): void;
-  /** Chooses it, then starts a reaction in « Automatiser »: what commands it, or what it commands. */
+  /** Chooses it, then starts a reaction in « Orchestrer »: what commands it, or what it commands. */
   automate?(id: string, next: 'do' | 'when'): void;
 }
 
@@ -25,6 +25,10 @@ const PICTURE_SIZE = 40;
 /** Markers drawn flat on the floor, whose 3D thumbnail would say nothing: a drawn picture instead. */
 const svgPicture = (body: string) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">${body}</svg>`)}`;
 pictures.set('pit', svgPicture('<path d="M4 26 20 18 36 26 20 34z" fill="#000" stroke="#f2c31b" stroke-width="2" stroke-dasharray="3 2"/>'));
+// AMBIANCES-1: an invisible sound point, a wave (no 3D thumbnail would show it).
+for (const kind of ['ventilation', 'machine', 'serveurs', 'eau', 'vent', 'bourdon', 'tapis']) {
+  pictures.set(`ambience:${kind}`, svgPicture('<circle cx="10" cy="20" r="4" fill="#7fd4ff"/><path d="M17 13 Q22 20 17 27 M23 9 Q31 20 23 31 M29 5 Q40 20 29 35" fill="none" stroke="#7fd4ff" stroke-width="2.5" stroke-linecap="round"/>'));
+}
 pictures.set('checkpoint', svgPicture('<ellipse cx="20" cy="26" rx="15" ry="7" fill="none" stroke="#35c9b0" stroke-width="4"/><path d="M20 6v18M20 6l9 4-9 4" stroke="#35c9b0" stroke-width="2" fill="#35c9b0"/>'));
 
 export function mountEquipmentSide(host: EquipmentHost) {
@@ -38,13 +42,17 @@ export function mountEquipmentSide(host: EquipmentHost) {
     const items = equipmentOf(room, family);
     element.innerHTML = `
       <p class="route-equipment-help">${spec.help}</p>
-      <section class="route-models"><h4>Modèles</h4><div class="route-presets route-model-tiles" role="group" aria-label="Modèle">${spec.models.map(model =>
-        `<button type="button" draggable="true" data-equipment-model="${model.value}" title="${escape(model.label)} : glisser dans la vue, ou cliquer pour ajouter au centre"><img alt="" width="${PICTURE_SIZE}" height="${PICTURE_SIZE}" draggable="false"${pictures.has(model.value) ? ` src="${pictures.get(model.value)}"` : ''}><span>${escape(model.label)}</span></button>`).join('')}</div></section>${family === 'display' ? `
+      ${[...new Set(spec.models.map(model => model.group ?? 'Modèles'))].map(group => `<section class="route-models"${group === 'Modèles' ? '' : ` data-equipment-group="${escape(group)}"`}><h4>${escape(group)}</h4><div class="route-presets route-model-tiles" role="group" aria-label="${escape(group)}">${spec.models.filter(model => (model.group ?? 'Modèles') === group).map(model =>
+        `<button type="button" draggable="true" data-equipment-model="${model.value}" title="${escape(model.label)} : glisser dans la vue, ou cliquer pour ajouter au centre"><img alt="" width="${PICTURE_SIZE}" height="${PICTURE_SIZE}" draggable="false"${pictures.has(model.value) ? ` src="${pictures.get(model.value)}"` : ''}><span>${escape(model.label)}</span></button>`).join('')}</div></section>`).join('')}${family === 'display' ? `
       <details class="route-posters" data-equipment-posters${postersOpen ? ' open' : ''}><summary>Affiches du jeu</summary><div class="route-poster-grid" role="group" aria-label="Affiches du jeu"></div></details>` : ''}
+${family === 'light' ? `
+      <section class="route-models"><h4>Tracés lumineux</h4><div class="route-presets" role="group" aria-label="Tracés lumineux">
+        <button type="button" data-equipment-glow="veilleuses" title="Points lumineux le long d’un tracé, au sol ou sur un mur : brillent sans éclairer">Veilleuses</button>
+        <button type="button" data-equipment-glow="bandeau" title="Bande lumineuse continue le long d’un tracé : brille sans éclairer">Bandeau LED</button></div></section>` : ''}
       <section class="route-list"><h4 data-equipment-title>${spec.name} de la salle (${items.length})</h4><ul>${items.length ? items.map(item => `<li class="route-equipment-item">
         <button type="button" class="route-item" data-equipment-item="${item.id}" title="Choisir « ${escape(item.label)} » dans la vue">
           <span class="route-item-name">${escape(item.label)}${item.detail ? `<small>${escape(item.detail)}</small>` : ''}${item.pair ? `<small data-equipment-pair${item.lonely ? ' data-warn' : ''}>${escape(item.pair)}</small>` : ''}${item.tags?.length ? `<small data-equipment-tags>${item.tags.join(' · ')}</small>` : ''}${item.kind === 'item' || !spec.next ? '' : `<small data-equipment-tie${item.wires + item.reactions ? '' : ' data-warn'}>${equipmentTie(item, family)}</small>`}</span></button>
-        ${spec.next ? `<button type="button" class="route-equipment-automate" data-equipment-automate="${item.id}" title="${spec.next === 'do' ? 'Ouvrir « Automatiser » : ce qui le déclenche' : 'Ouvrir « Automatiser » : ce qu’il déclenche'}">⚡</button>` : ''}</li>`).join('')
+        ${spec.next ? `<button type="button" class="route-equipment-automate" data-equipment-automate="${item.id}" title="${spec.next === 'do' ? 'Ouvrir « Orchestrer » : ce qui le déclenche' : 'Ouvrir « Orchestrer » : ce qu’il déclenche'}">⚡</button>` : ''}</li>`).join('')
         : `<li class="route-empty">Aucun encore : ajoutez un modèle ci-dessus.</li>`}</ul></section>`;
     // The posters already in the game (greg 2026-12-10), loaded only once the list is opened.
     const library = element.querySelector<HTMLDetailsElement>('[data-equipment-posters]');

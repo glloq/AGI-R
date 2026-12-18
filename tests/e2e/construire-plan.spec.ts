@@ -44,9 +44,9 @@ test('Construire sur le plan 2D : choisir, glisser, annuler, tourner, vue 3D pr√
   // The keys of the view work from the plan: Ctrl+Z puts it back.
   await page.keyboard.press('Control+z');
   await expect.poll(async () => (await spots()).manivelle).toEqual(before);
-  // R turns it, from the plan too.
+  // Maj+R (q. 841) turns it, from the plan too.
   const angle = await plan.getAttribute('data-plan-angle');
-  await page.keyboard.press('r');
+  await page.keyboard.press('Shift+R');
   await expect(plan).not.toHaveAttribute('data-plan-angle', angle!);
   await page.keyboard.press('Control+z');
   await expect(plan).toHaveAttribute('data-plan-angle', angle!);
@@ -104,7 +104,7 @@ test('Construire sur le plan 2D : choisir, glisser, annuler, tourner, vue 3D pr√
   // An atelier with its own view sets the plan aside; back in Construire it comes back.
   await aid.click();
   await expect(plan).toBeVisible();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Automatiser' }).click();
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Orchestrer' }).click();
   await expect(shell).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
   await expect(plan).toBeHidden();
   await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Construire' }).click();

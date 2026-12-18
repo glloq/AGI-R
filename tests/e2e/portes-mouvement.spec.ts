@@ -2,7 +2,7 @@
 // va avec son aspect (une porte en bois bat, jamais ne monte), en double vantail ; elle se déplace
 // le long de son mur depuis la vue (elle n'est plus bloquée « appartient au plan d'étage »).
 import { expect, test, type Page } from '@playwright/test';
-import { entityCount, fixtureRoom, frameSelection, openTestRoom, selectEntity } from './helpers';
+import { entityCount, fixtureRoom, frameSelection, openTestRoom, selectEntity, openTool } from './helpers';
 
 async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');
@@ -76,9 +76,9 @@ test('outil Portes et trappes : une porte vitrée à deux vantaux posée d’un 
   await selectEntity(page, '');
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
-  // The first tool of the list (greg's order): doors and hatches.
-  await expect(left.locator('[data-tools-home] button').first()).toHaveAccessibleName(/Portes et trappes/);
-  await left.getByRole('button', { name: 'Portes et trappes', exact: true }).click();
+  // greg's order (2026-12-18): rooms, lights, ducts, then doors and hatches.
+  await expect(left.locator('[data-tools-home] button:visible').nth(3)).toHaveAccessibleName(/Portes et trappes/);
+  await openTool(left, 'Portes et trappes');
   const side = left.locator('[data-door-side]');
   await expect(side).toBeVisible();
   if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/outil-portes-avant.png` });

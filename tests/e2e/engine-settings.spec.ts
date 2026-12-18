@@ -54,7 +54,7 @@ test('Lab : « Moteur & performances » règle le filtrage des ombres sans compi
   await expect(canvas).toHaveAttribute('data-shadow-lights', /^\d+,0,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
   await expect(canvas).toHaveAttribute('data-shadow-filter', 'fast');
-  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  await page.getByRole('button', { name: 'Réglages du niveau', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: /^Réglages du niveau/ });
   await dialog.getByRole('tab', { name: 'Moteur & performances' }).click();
   // Computed per profile from the level data.
@@ -69,7 +69,7 @@ test('Lab : « Moteur & performances » règle le filtrage des ombres sans compi
   const fast = await canvas.screenshot();
 
   // Soft shadows required: same shaders, another uniform; the level check warns about the cost.
-  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  await page.getByRole('button', { name: 'Réglages du niveau', exact: true }).click();
   // The edit view still compiles the two marking materials of the scene a second or two after it
   // is drawn (without any setting change): count once the number of programs has stopped moving,
   // so that only what the setting compiles is measured.
@@ -98,7 +98,7 @@ test('Lab : « Moteur & performances » règle le filtrage des ombres sans compi
   expect((await downloadRoom(page)).settings).toEqual({ engine: { softShadows: 'required' } });
 
   // Back to automatic: the key disappears, and the picture is the first one again.
-  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  await page.getByRole('button', { name: 'Réglages du niveau', exact: true }).click();
   await dialog.locator('[data-engine-setting="softShadows"]').selectOption('auto');
   await expect(canvas).toHaveAttribute('data-shadow-filter', 'fast');
   await dialog.getByRole('button', { name: 'Fermer' }).click();
@@ -117,7 +117,7 @@ test('Lab : l’ombre de la lampe du robot suit la politique du niveau dans tous
   // Eco in a lit room: no shadow nobody asked for.
   await expect(canvas).toHaveAttribute('data-shadow-lights', '0,0,0');
   await page.getByRole('button', { name: 'Éditer' }).click();
-  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  await page.getByRole('button', { name: 'Réglages du niveau', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: /^Réglages du niveau/ });
   await dialog.getByRole('tab', { name: 'Moteur & performances' }).click();
   await dialog.locator('[data-engine-setting="lampShadow"]').selectOption('required');
@@ -141,7 +141,7 @@ test('Lab : l’ombre d’indice garde sa forme avec une lecture comme avec cinq
   await expect(canvas).toHaveAttribute('data-shadow-filter', 'fast');
   await page.getByRole('button', { name: 'Éditer' }).click();
   // The edit view's work light shows no shadow: light every lamp, so the clue's shadow is drawn.
-  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  await page.getByRole('button', { name: 'Réglages du niveau', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: /^Réglages du niveau/ });
   await dialog.getByRole('tab', { name: 'Ambiance' }).click();
   await dialog.locator('select', { has: page.locator('option[value="lit"]') }).selectOption('lit');
@@ -149,7 +149,7 @@ test('Lab : l’ombre d’indice garde sa forme avec une lecture comme avec cinq
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   await page.waitForTimeout(600);
   const fast = await canvas.screenshot();
-  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  await page.getByRole('button', { name: 'Réglages du niveau', exact: true }).click();
   await dialog.getByRole('tab', { name: 'Moteur & performances' }).click();
   await expect(dialog.getByText('Cette salle a un spot d’indice')).toBeVisible();
   await dialog.locator('[data-engine-setting="softShadows"]').selectOption('required');
@@ -186,7 +186,7 @@ test('reflets dans l’éditeur : aucun sous la lumière de travail (OP-9), bât
   // The work light is a working view with the light budget (OP-9): no reflections, few shaders.
   await expect(canvas).toHaveAttribute('data-edit-light', 'work');
   await expect(canvas).toHaveAttribute('data-reflective-materials', '0', { timeout: 20_000 });
-  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  await page.getByRole('button', { name: 'Réglages du niveau', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: /^Réglages du niveau/ });
   await dialog.getByRole('tab', { name: 'Ambiance' }).click();
   await dialog.locator('select', { has: page.locator('option[value="lit"]') }).selectOption('lit');

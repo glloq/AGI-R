@@ -46,6 +46,8 @@ test('physique : « Propriétés physiques » règle un sol et un bloc, s’annu
 
   // A floor tile: the section sits in « Config Mesh », with its preset and no block setting.
   await selectEntity(page, 'sol-huile');
+  // « Physique et collisions » is folded by default (docs/103); opened, it stays open for floors.
+  await page.locator('[data-mesh-config] > summary').click();
   const section = page.locator('[data-mesh-config] [data-physics]');
   await expect(section).toBeVisible();
   // Folded by default, with the material in its title; it stays open once opened.
@@ -80,6 +82,8 @@ test('physique : « Propriétés physiques » règle un sol et un bloc, s’annu
 
   // A pushed block: its mass and dynamics; concrete is not stored.
   await selectEntity(page, 'masse-30');
+  // Another kind of object: its folds are its own (docs/103).
+  await page.locator('[data-mesh-config] > summary').click();
   await expect(section.locator('[data-physics-setting="mass"]')).toHaveValue('30');
   await section.locator('[data-physics-setting="mass"]').fill('12');
   await section.locator('[data-physics-setting="mass"]').blur();

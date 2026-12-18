@@ -1,7 +1,7 @@
 // Lot TR-8 (docs/67) : rambardes, cordons, mains courantes et rail anti-choc choisis en images ;
 // le style d'une bordure posée se change dans la fenêtre Tracés, en une étape d'annulation.
 import { expect, test, type Locator } from '@playwright/test';
-import { fixtureRoom, openTestRoom } from './helpers';
+import { fixtureRoom, openTestRoom, openTool } from './helpers';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -21,7 +21,7 @@ test('rambardes en images : modèles dessinés, style changé sur place, rail an
   await expect(view).toHaveAttribute('data-tubes', '828');
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
-  await left.locator('[data-tool-tile="barrier"]').click();
+  await openTool(left, 'barrier');
 
   // Every model is a drawing: 9 railings, 4 cords, 3 handrails and the bumper rail.
   const models = left.locator('[data-route-presets] [data-catalog-route^="barrier:"]');

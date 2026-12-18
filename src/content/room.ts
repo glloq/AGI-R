@@ -7,10 +7,12 @@ import { artworkIds, faces, frameStyles, IMAGE_ID, isPictureId, POSTER_ID, isSur
 import { bundledImage } from './image-library';
 import { faceIds } from './console-faces';
 import { isZiaScreenModel, ziaTints } from './zia-screens';
+import { aiCastIds } from './ai-cast';
 import { scoreSettingsSchema } from './score-board';
 import { ziaRepliesSchema } from './zia';
 import { MINI_GAME_IDS, WINDOW_FRAMES, WINDOW_SIZES } from './mini-games';
 import { ziaKeywordsSchema } from './zia-keywords';
+import { dialoguesSchema } from './dialogues';
 import { statsSettingsSchema } from './play-stats';
 import { tuneSchema } from './tune';
 import { SOUND_LOOPS } from './sound-loops';
@@ -37,6 +39,12 @@ import { terminalScenariosSchema, terminalsSchema, validateTerminals } from './t
 import { MIGRATION_ORDER, SCHEMA_BASE_VERSION } from './schema-version';
 
 /** Font families of a text display: system fonts only, nothing downloaded (v94 adds `condensed` and `hand`). */
+/**
+ * Highest storey of a floor plan above the ground floor (greg 2026-12-18, PIECES-16: « je me
+ * demande si on a vraiment besoin de mettre une limite comme ça sur le nombre d'étages ? »): 7,
+ * so 8 storeys in all; a check relaxed, no conversion (it was 2).
+ */
+export const MAX_STOREY = 7;
 export const TEXT_FONTS = ['sans', 'serif', 'mono', 'condensed', 'hand'] as const;
 /**
  * Layouts of a paper (document display): `note` and `panel` (dark control board) since v15; v94
@@ -263,6 +271,11 @@ const mechanisms = z.discriminatedUnion('type', [
     checkpoint: z.optional(z.literal(true)),
     /** Lot PF-2b (greg answer 728): this pit's own fall time, in place of the level's `fallHold`. */
     hold: z.optional(num(0, 3)),
+    /**
+     * Lot PLATEFORMES-1 (note 40 of greg): this pit's own rule, in place of the level's \`fall\`;
+     * \`disconnect\`: a track touching it cuts R-01's link. Optional, no migration.
+     */
+    fall: z.optional(z.enum(['checkpoint', 'disconnect'])),
   }),
   /**
    * Workshop capsule of R-01 (v74, ADR 0148, docs/66, content/capsule.ts): the crate R-01 starts
@@ -793,12 +806,19 @@ export const floorPlanSchema = z.strictObject({
    * 3 in one file; absent, one storey. Rooms, walls, pillars, lamps, openings and ducts name theirs
    * (`storey`); each storey stands on the one under it.
    */
-  storeys: z.optional(z.array(z.strictObject({ label: text(1, 40) })).check(z.minLength(1), z.maxLength(3))),
+  storeys: z.optional(z.array(z.strictObject({
+    label: text(1, 40),
+    /**
+     * Height of the storey (m, PIECES-19): where the storey above stands, whatever its rooms. Absent:
+     * its tallest room. A room taller than it goes up through the storey above (nothing over it there).
+     */
+    height: z.optional(num(2, 8)),
+  })).check(z.minLength(1), z.maxLength(MAX_STOREY + 1))),
   wall: z._default(num(0.05, 0.5), 0.15),
   rooms: z.array(z.strictObject({
     id, label: text(1, 40),
     /** Storey (v83, PL-5): 1 or 2 above the ground storey; absent, the ground storey. */
-    storey: z.optional(z.int().check(z.minimum(1), z.maximum(2))), 
+    storey: z.optional(z.int().check(z.minimum(1), z.maximum(MAX_STOREY))), 
     x: coordinate, z: coordinate, width: num(1, 100), depth: num(1, 100),
     floor: planFinish, ceiling: planFinish, walls: planFinish,
     /** Style preset the finishes came from (`ROOM_THEMES`); the finishes stay editable. */
@@ -838,6 +858,13 @@ export const floorPlanSchema = z.strictObject({
      */
     ziaNetwork: z.optional(z.int().check(z.gte(0), z.lte(3))),
     /**
+     * Open onto the storey below (lot PIECES-14, optional field: no new version): no floor, the
+     * ceiling under it cut too; rooms stacked open make one volume over several storeys.
+     */
+    open: z.optional(z.literal(true)),
+    /** The stair core it belongs to (lot ESC-1): one of its rooms, a storey each. */
+    core: z.optional(id),
+    /**
      * Ceiling lighting of the room by preset (lot MS-3, optional field: no new version, docs/78), in place of `lights`:
      * `none`, ceiling fittings (`ceiling`), hanging lamps (`pendant`) or the whole ceiling as a
      * LED panel (`glow`: no lamp, the ceiling glows and the room's ambience rises a notch).
@@ -862,7 +889,7 @@ export const floorPlanSchema = z.strictObject({
    * column), `industrial` (round on square plates, hazard band).
    */
   pillars: z._default(z.array(z.strictObject({
-    id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(2))), x: coordinate, z: coordinate, size: z._default(num(0.1, 2), 0.3),
+    id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(MAX_STOREY))), x: coordinate, z: coordinate, size: z._default(num(0.1, 2), 0.3),
     shape: z.optional(z.enum(PILLAR_SHAPES)),
   })).check(z.maxLength(32)), []),
   /**
@@ -871,7 +898,7 @@ export const floorPlanSchema = z.strictObject({
    * the long ones (a strip along Z).
    */
   lamps: z._default(z.array(z.strictObject({
-    id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(2))), x: coordinate, z: coordinate,
+    id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(MAX_STOREY))), x: coordinate, z: coordinate,
     look: z.optional(z.enum(LAMP_LOOKS)),
     turn: z.optional(z.boolean()),
   })).check(z.maxLength(48)), []),
@@ -881,7 +908,7 @@ export const floorPlanSchema = z.strictObject({
    * to 16 corners whose sides run along X or Z.
    */
   partitions: z._default(z.array(z.strictObject({
-    id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(2))),
+    id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(MAX_STOREY))),
     points: z.array(z.tuple([coordinate, coordinate])).check(z.minLength(2), z.maxLength(16)),
   })).check(z.maxLength(32)), []),
   /**
@@ -891,7 +918,7 @@ export const floorPlanSchema = z.strictObject({
    * Each end opens on its room, or is shut by a hatch that opens on a signal (`hatch`).
    */
   ducts: z._default(z.array(z.strictObject({
-    id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(2))),
+    id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(MAX_STOREY))),
     points: z.array(z.tuple([coordinate, coordinate])).check(z.minLength(2), z.maxLength(16)),
     hatch: z.optional(z.tuple([z.boolean(), z.boolean()])),
     /**
@@ -915,6 +942,13 @@ export const floorPlanSchema = z.strictObject({
     look: z.optional(z.enum(['alu', 'galva', 'painted', 'inox', 'rust', 'stone', 'brick'])),
     /** Strip lights under its roof, one per side (v68, PL-10c). */
     light: z.optional(z.boolean()),
+    /**
+     * What runs inside it (lot CONDUITS-2, note 36 de greg): cables, pipes or both along its walls
+     * (decor, R-01 drives over them); absent, an empty air duct.
+     */
+    fill: z.optional(z.enum(['cables', 'pipes', 'both'])),
+    /** Small LED points under its roof, a soft glow without a light (lot CONDUITS-2). */
+    leds: z.optional(z.literal(true)),
     /**
      * Height of its inside floor above the room's (v66, PL-10b-2), on a slab, with a ramp (up to
      * 30 cm) or stairs at each mouth; absent, on the floor.
@@ -970,10 +1004,46 @@ export const floorPlanSchema = z.strictObject({
    * the ground storey) up to the floor of the one above, their first step centred on (x, z), rising
    * towards `direction`; the slab above is opened over them (a stairwell) and railed on its sides.
    */
+  /**
+   * Floor hatches down to the storey below (lot PIECES-2, note 21 of greg), optional, no migration:
+   * a square of the floor of \`storey\` (1 or 2) centred on (x, z), over a room of the storey below;
+   * the slabs under it are cut and its leaf falls away (a trap of the platforms, P-3): after R-01
+   * stood on it \`after\` seconds, or while the object \`on\` sends yes, then comes back. R-01 drops
+   * into the room below.
+   */
+  hatches: z.optional(z.array(z.strictObject({
+    id, storey: z.int().check(z.minimum(1), z.maximum(MAX_STOREY)), x: coordinate, z: coordinate,
+    width: z._default(num(0.6, 2), 0.9), depth: z._default(num(0.6, 2), 0.9),
+    after: z.optional(num(0.2, 10)), back: z.optional(num(1, 60)), on: z.optional(id),
+  })).check(z.maxLength(8))),
+  /**
+   * Lifts between two storeys (lot PIECES-8, greg 2026-12-18), optional, no migration: a platform
+   * on the floor of the storey under `storey` (1 or 2), centred on (x, z), that travels up through
+   * the cut slabs to the floor of `storey`: by itself (`cycle`, waiting `dwell` seconds at each
+   * floor) or while R-01 stands on it (`auto`).
+   */
+  /**
+   * Open holes in the floor of a storey (lot PIECES-15, greg 2026-12-18 « avec des trous entre les
+   * étages »), optional, no migration: a rectangle of `storey` (1 or 2) centred on (x, z) with no
+   * floor and no ceiling under it, a guard rail round it when `rail`. R-01 that walks in falls.
+   */
+  wells: z.optional(z.array(z.strictObject({
+    id, storey: z.int().check(z.minimum(1), z.maximum(MAX_STOREY)), x: coordinate, z: coordinate,
+    width: z._default(num(0.6, 12), 2), depth: z._default(num(0.6, 12), 2), rail: z.optional(z.literal(true)),
+  })).check(z.maxLength(12))),
+  lifts: z.optional(z.array(z.strictObject({
+    id, storey: z.int().check(z.minimum(1), z.maximum(MAX_STOREY)), x: coordinate, z: coordinate,
+    width: z._default(num(0.8, 2), 1.2), depth: z._default(num(0.8, 2), 1.2),
+    mode: z.optional(z.enum(['cycle', 'auto'])), dwell: z.optional(num(0.5, 20)),
+    /** The storey it starts from (lot ESC-1, optional): absent, the one under `storey`; lower, it rises through several. */
+    from: z.optional(z.int().check(z.minimum(0), z.maximum(MAX_STOREY - 1))),
+    /** The stair core it belongs to (lot ESC-1). */
+    core: z.optional(id),
+  })).check(z.maxLength(12))),
   stairs: z._default(z.array(z.strictObject({
-    id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(1))), x: coordinate, z: coordinate,
+    id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(MAX_STOREY - 1))), x: coordinate, z: coordinate,
     direction: z.enum(['+x', '-x', '+z', '-z']),
-    width: z._default(num(0.8, 2), 1),
+    width: z._default(num(0.8, 4), 1),
     /**
      * Steps (v87, lot ES-2, greg 2026-12-10): `human` (17 cm, only the humanoid climbs them; a
      * human slope, shorter) or `robot` (6 cm, every mode). Absent: robot, as before.
@@ -998,7 +1068,14 @@ export const floorPlanSchema = z.strictObject({
     sides: z.optional(z.tuple([z.enum(['auto', 'none', 'rail', 'wall']), z.enum(['auto', 'none', 'rail', 'wall'])])),
     closet: z.optional(z.literal(true)),
     camera: z.optional(z.literal(false)),
-  })).check(z.maxLength(4)), []),
+    /**
+     * A stairwell for people (lot ESC-1, greg 2026-12-18, optional): `spiral` or `switchback` with
+     * human steps (17 cm) and a 1 m lane, in place of the tank's steps and its 60 cm lane.
+     */
+    climber: z.optional(z.literal('human')),
+    /** The stair core it belongs to (lot ESC-1): the tool « Escaliers et ascenseurs » sets and removes them together. */
+    core: z.optional(id),
+  })).check(z.maxLength(24)), []),
   /** Light of the whole level: ambient level, and whether the generated lights cast shadows. */
   ambience: z.optional(z.strictObject({ level: z._default(num(0, 2), 0.9), shadows: z._default(z.boolean(), false) })),
   /**
@@ -1007,7 +1084,7 @@ export const floorPlanSchema = z.strictObject({
    * lintel), `crawl` (low passage for the robot).
    */
   doors: z.array(z.strictObject({
-    id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(2))), x: coordinate, z: coordinate,
+    id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(MAX_STOREY))), x: coordinate, z: coordinate,
     kind: z._default(z.enum(['passage', 'door', 'sliding', 'arch', 'crawl']), 'passage'),
     width: z._default(num(0.4, 8), 0.9), height: z._default(num(0.3, 7.5), 2.1),
     /** A door or sliding door opens by itself while the robot is near (true) or on a signal. */
@@ -1198,6 +1275,11 @@ export const roomDocumentSchema = z.strictObject({
      */
     capabilityStates: z.optional(capabilityStartSchema),
     /**
+     * A trainee R-01 (lot ROBOT-3, note 43): its arms under a cardboard box, the gripper refused
+     * (as `capabilities.gripper: 'off'`); the rest works. Absent: the arms are free.
+     */
+    trainee: z.optional(z.literal(true)),
+    /**
      * Robot modes (v44, ADR 0092): the shapes the player may take here and the one at the start.
      * Absent: the tall tank only, as before v44.
      */
@@ -1386,7 +1468,13 @@ export const roomDocumentSchema = z.strictObject({
      * v86 (lot Z-2, docs/72): ZIA may show her face on this screen of the kit (`zia-screens.ts`),
      * in one of three tints; by default her eyes follow the robot and she reacts when it comes near.
      */
-    zia: z.optional(z.strictObject({ tint: z._default(z.enum(ziaTints), 'green'), gaze: flag(true), react: flag(true) })),
+    zia: z.optional(z.strictObject({
+      tint: z._default(z.enum(ziaTints), 'green'), gaze: flag(true), react: flag(true),
+      /** Lot IA-1 (docs/96, optional, no schema bump): which AI of the cast the screen shows; absent: ZIA. */
+      who: z.optional(z.enum(aiCastIds)),
+      /** Lot IA-4 (optional): ZIA's digital eyes (glyphs of the bench V18) instead of her round ones. */
+      eyes: z.optional(z.literal('digital')),
+    })),
     /**
      * Lot EC-1 (greg 2026-12-12), optional, no schema bump: what a flat screen of the kit shows by
      * itself — a still image, a few images in turn every `seconds` (a short video), or nothing
@@ -1560,6 +1648,8 @@ export const roomDocumentSchema = z.strictObject({
   ziaReplies: z.optional(ziaRepliesSchema),
   /** What ZIA answers to words the player types on the phone (ZA-3): optional, no schema bump. */
   ziaKeywords: z.optional(ziaKeywordsSchema),
+  /** Dialogues of the level's AIs in nodes (lot DG-1, docs/98): optional, no schema bump. */
+  dialogues: z.optional(dialoguesSchema),
   /** Statistics recorded and shown at the end of the level (Z-12): optional, no schema bump. */
   stats: z.optional(statsSettingsSchema),
   /**
@@ -1657,7 +1747,7 @@ export const roomDocumentSchema = z.strictObject({
     }
     if (mechanism?.type !== 'game-state') return;
     if (mechanism.read === 'objective' && !room.objectives?.steps.some(step => step.id === mechanism.step)) {
-      context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'step'], message: 'État du jeu : choisissez une étape des objectifs du niveau (Réglages niveau › Objectifs).' });
+      context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'step'], message: 'État du jeu : choisissez une étape des objectifs du niveau (Réglages du niveau › Objectifs).' });
     }
     if (mechanism.read !== 'objective' && mechanism.step !== undefined) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'step'], message: 'État du jeu : une étape ne se choisit que pour « objectif atteint ».' });

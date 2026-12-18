@@ -1,5 +1,5 @@
 // Terminaux programmables côté joueur (docs/47, docs/50) : approche automatique, écran partagé,
-// messagerie (visage et ✕ seuls en tête, bulles, 💡 et envoyer en bas), demande à Automatiser
+// messagerie (visage et ✕ seuls en tête, bulles, 💡 et envoyer en bas), demande à Orchestrer
 // puis confirmation, sortie par un clic à côté ou par Échap.
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
@@ -95,7 +95,7 @@ test('console de maintenance : approche, écran partagé, commandes, demande con
   await until(page, async () => (await overlay.getAttribute('data-terminal-waiting')) === 'confirmation');
   await expect(overlay.locator('.terminal-waiting')).toHaveText('En attente de confirmation…');
   await shot(page, testInfo, 'terminal-attente');
-  // Automatiser opens the door, then confirms: only then does the terminal say so.
+  // Orchestrer opens the door, then confirms: only then does the terminal say so.
   await until(page, async () => (await history.textContent())?.includes('Confirmation : la porte est ouverte') ?? false);
   await expect(overlay.locator('.terminal-waiting')).toBeHidden();
   await page.clock.runFor(2000);

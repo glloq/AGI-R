@@ -34,12 +34,19 @@ export function storeyLabel(plan: Pick<FloorPlan, 'storeys'>, storey: number) {
  */
 export function storeyElevation(plan: Pick<FloorPlan, 'height' | 'rooms'> & Partial<Pick<FloorPlan, 'storeys'>>, storey: number): number {
   let elevation = 0;
-  for (let below = 0; below < storey; below++) {
-    const rooms = plan.rooms.filter(room => storeyOf(room) === below);
-    const tallest = Math.max(plan.height, ...rooms.map(room => (room.height ?? plan.height) + (room.raise ?? 0)));
-    elevation += tallest + SLAB + GAP;
-  }
+  for (let below = 0; below < storey; below++) elevation += storeyHeight(plan, below) + SLAB + GAP;
   return round(elevation);
+}
+
+/**
+ * Height of a storey, floor to ceiling (PIECES-19): the one the author fixed, else its tallest room
+ * (raised floor included). The storey above stands on it.
+ */
+export function storeyHeight(plan: Pick<FloorPlan, 'height' | 'rooms'> & Partial<Pick<FloorPlan, 'storeys'>>, storey: number): number {
+  const fixed = plan.storeys?.[storey]?.height;
+  if (fixed !== undefined) return fixed;
+  const rooms = plan.rooms.filter(room => storeyOf(room) === storey);
+  return Math.max(plan.height, ...rooms.map(room => (room.height ?? plan.height) + (room.raise ?? 0)));
 }
 
 /** The plan of one storey: its own rooms, walls, pillars, lamps, openings, ducts, and the teleports between its ducts. */
@@ -53,6 +60,10 @@ export function storeyPlan(plan: FloorPlan, storey: number): FloorPlan {
   const ids = new Set(ducts.map(duct => duct.id));
   const rest = { ...plan };
   delete rest.storeys;
+  // Floor hatches join two storeys (PIECES-2): built and checked on the whole plan.
+  delete rest.hatches;
+  delete rest.lifts;
+  delete rest.wells;
   return {
     ...rest, rooms: mine(plan.rooms), pillars: mine(plan.pillars), lamps: mine(plan.lamps), partitions: mine(plan.partitions),
     ducts, doors: mine(plan.doors), portals: plan.portals.filter(portal => ids.has(portal.from) && ids.has(portal.to)), stairs: mine(plan.stairs),
@@ -365,7 +376,7 @@ export function cutSlab(entity: Entity, hole: Rect, idOf: (index: number) => str
 }
 
 /** Floors and ceilings between `bottom` and `top` cut around a hole (they stay whole elsewhere). */
-function cutSlabs(entities: readonly Entity[], hole: Rect, top: number, bottom: number): Entity[] {
+export function cutSlabs(entities: readonly Entity[], hole: Rect, top: number, bottom: number): Entity[] {
   const cut: Entity[] = [];
   for (const entity of entities) {
     const y = entity.position[1];

@@ -33,7 +33,7 @@ test('Réglages du niveau : l’onglet Statistiques choisit ce qui est enregistr
   const { readFileSync } = await import('node:fs');
   const fixture = JSON.parse(readFileSync('tests/e2e/fixtures/veilleuse.json', 'utf8'));
   await openTestRoom(page, { ...fixture, title: 'Statistiques' }, { edit: true });
-  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  await page.getByRole('button', { name: 'Réglages du niveau', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: /^Réglages du niveau/ });
   await dialog.getByRole('tab', { name: 'Statistiques' }).click();
   const shown = dialog.locator('[data-stat-show="high-drops"]');

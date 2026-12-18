@@ -1,3 +1,5 @@
+import { stuckPosition } from '../content/stick-to-surface';
+import { describeTransform, parseTransform, type TransformCommand } from '../content/transform-command';
 import { renderAssemblyPanel } from './assembly-panel';
 import { withCapsuleBattery } from '../content/capsule';
 import { levelPalette, type LevelPalette } from '../content/mesh-palette';
@@ -10,8 +12,8 @@ import { detects, isInteractive, objectActions, objectTriggers, reactionObjects,
 import { ports, type Entity, type Room } from '../content/room';
 import { fitPhysics } from '../content/physics-materials';
 import { roomSchema } from '../content/room-migrations';
-import { createPiece } from '../content/pieces';
-import { entityKind, inspectorProfile, isConstruction, materialRefusal } from '../content/inspector-profile';
+import { createPiece, isAmbiencePoint } from '../content/pieces';
+import { entityKind, foldKind, inspectorProfile, isConstruction, materialRefusal } from '../content/inspector-profile';
 import { entityConnections, signalName } from '../content/connections';
 import { applyFloorPlan, isPlanDoorLeaf, planWithMovedDoors, structureChange } from '../content/floor-plan';
 import { icon, iconSvg } from './icons';
@@ -74,31 +76,46 @@ const topBarMarkup = `
   <span class="editor-topbar-sep" aria-hidden="true"></span>
   <button class="has-icon" type="button" data-edit-hide aria-label="Cacher" title="Cacher dans l’éditeur (Ctrl+H)">${icon('eyeOff')}</button>
   <button class="has-icon" type="button" data-edit-show-all aria-label="Tout montrer" title="Montrer tout ce qui est caché (Alt+H)">${icon('eye')}</button>
-  <button class="has-icon" type="button" data-edit-pin aria-label="Bloquer le déplacement" aria-pressed="false" title="Bloquer le déplacement : la sélection ne bouge plus (flèches, glisser, rotation, échelle) ; encore un clic pour la libérer">${icon('lock')}</button>`;
+  <button class="has-icon" type="button" data-edit-pin aria-label="Bloquer le déplacement" aria-pressed="false" title="Bloquer le déplacement : la sélection ne bouge plus (flèches, glisser, rotation, échelle) ; encore un clic pour la libérer">${icon('lock')}</button>
+  <button type="button" class="edit-stick" data-edit-stick aria-label="Coller à la surface" title="Coller à la surface : pose la sélection sur ce qui est dessous (sol ou objet), puis contre le mur le plus proche (60 cm au plus)">⤓▕</button>`;
 
 /** Metres as an author reads them (« 0,16 »). */
 const metres = (value: number) => String(Number(value.toFixed(3))).replace('.', ',');
 
 /**
- * Folded or open sections marked `data-remember` keep their state in this browser (a viewer
- * convenience: never required, and silently ignored where storage is unavailable).
+ * Folded or open sections marked `data-remember` keep their state in this browser, by kind of
+ * object (norme d'usage, docs/103 : a wall keeps its own folds, a screen its own). A viewer
+ * convenience: never required, and silently ignored where storage is unavailable.
  */
-function rememberFolds(root: HTMLElement) {
+const foldKey = (fold: HTMLDetailsElement, kind: string) => `agi-r.inspector.${fold.dataset.remember}.${kind}`;
+function rememberFolds(root: HTMLElement, kind: () => string) {
   for (const fold of root.querySelectorAll<HTMLDetailsElement>('details[data-remember]')) {
-    const key = `agi-r.inspector.${fold.dataset.remember}`;
-    try {
-      const saved = localStorage.getItem(key);
-      if (saved !== null) fold.open = saved === 'open';
-    } catch {
-      // Private window or blocked storage: the default state stays.
-    }
+    fold.dataset.defaultOpen = String(fold.open);
     fold.addEventListener('toggle', () => {
+      // A fold set by `applyFolds` (its toggle event comes later) is not the author's choice.
+      if (fold.dataset.applied === String(fold.open)) return;
+      fold.dataset.applied = String(fold.open);
       try {
-        localStorage.setItem(key, fold.open ? 'open' : 'closed');
+        localStorage.setItem(foldKey(fold, kind()), fold.open ? 'open' : 'closed');
       } catch {
         // Not remembered: nothing else depends on it.
       }
     });
+  }
+  // The first selection shown (`showSections`) applies the folds of its kind.
+}
+/** The folds of one kind of object: as the author left them, or their default. */
+function applyFolds(root: HTMLElement, kind: string) {
+  for (const fold of root.querySelectorAll<HTMLDetailsElement>('details[data-remember]')) {
+    let open = fold.dataset.defaultOpen === 'true';
+    try {
+      const saved = localStorage.getItem(foldKey(fold, kind));
+      if (saved !== null) open = saved === 'open';
+    } catch {
+      // Private window or blocked storage: the default state stays.
+    }
+    fold.dataset.applied = String(open);
+    if (fold.open !== open) fold.open = open;
   }
 }
 
@@ -128,10 +145,12 @@ export interface EditorHost {
   session(): Session;
   /** Replaces the session with this room; `editable` builds the edit view, paused. */
   rebuild(room: Room, editable: boolean): void;
-  /** Opens « Automatiser » on a reaction, or starts one from the selection (docs/45). */
+  /** Opens « Orchestrer » on a reaction, or starts one from the selection (docs/45). */
   reactions?(request: { readonly open: string } | { readonly create: 'when' | 'do' }): void;
   /** Opens the atelier Meshs on the model that draws this entity (lot C1). */
   openMeshes?(entity: Entity): void;
+  /** Opens the atelier Meshs on a whole assembly of the level, as one mechanism (lot MA-1). */
+  openMeshesAssembly?(instance: string, members: readonly Entity[]): void;
   /** The route tool was turned on: the catalogue shows « Tracés » (its tools, models and list; lot TR-5). */
   routesOpened?(): void;
   /** Adds a catalogue item at the view centre (the rail's speakers and cameras, lots CO-7 and CO-8). */
@@ -185,12 +204,20 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   assemblyPanel.hidden = true;
   q<HTMLElement>('[data-entity-kind]').before(assemblyPanel);
   const transformSummary = q<HTMLElement>('[data-transform-summary]');
-  rememberFolds(panel);
+  rememberFolds(panel, () => foldKind(entity()));
   let textures: Choice[] = [];
   const fields = mountEntityFields(form, () => textures, () => (draft?.entities ?? [])
     .filter(entity => entity.mechanism?.type === 'light').map(entity => ({ id: entity.id, label: entity.label })));
   /** Shows the material of one face of the selection and outlines it in the view. */
+  /** The face last clicked in the view, whatever the object (walls of the plan too, greg q. 891). */
+  let aimed: { id: string; face: Face } | undefined;
+  const aimedListeners = new Set<() => void>();
   function chooseFace(face: Face | undefined) {
+    const next = face && selected ? { id: selected, face } : undefined;
+    if (next?.id !== aimed?.id || next?.face !== aimed?.face) {
+      aimed = next;
+      for (const listener of aimedListeners) listener();
+    }
     const current = entity();
     const shown = current && face && inspectorProfile(current).material ? face : '';
     fields.selectFace(shown);
@@ -309,6 +336,20 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     automate: (id, next) => { setTool('select'); select(id); host.reactions?.({ create: next }); },
     // « Conduits » (lot CD-1): the room rebuilt from its plan, as the inspector's plan section does.
     commitPlan: room => commit(room, undefined, true),
+    // « Pièces » (PIECES-4): the storeys above the one shaped, hidden while it works; only what it hid comes back.
+    hideForTool: ids => {
+      const next = new Set(ids.filter(id => toolHidden.has(id) || !hidden.has(id)));
+      for (const id of toolHidden) if (!next.has(id)) hidden.delete(id);
+      for (const id of next) hidden.add(id);
+      toolHidden = next;
+      if (selected && hidden.has(selected)) select(undefined);
+      applyVisibility();
+    },
+    viewHeight: y => {
+      const edit = host.session().edit;
+      const at = edit.focused ?? [0, 0, 0];
+      edit.focus([at[0], y, at[2]]);
+    },
     ...(host.openPlanDuct ? { openPlan: (id: string) => host.openPlanDuct!(id) } : {}),
   });
   function drawRoute(asset: 'marking' | 'cable' | 'pipe' | 'barrier' | 'glow', presetId: string) {
@@ -471,6 +512,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   const extra = new Set<string>();
   /** Editor-only visibility and locking (never saved in the room, as in classic level editors). */
   const hidden = new Set<string>();
+  /** What a tool of the rail hid (« Pièces », PIECES-4): given back when it closes. */
+  let toolHidden = new Set<string>();
   /**
    * Walls, floors and ceilings of a floor plan unlocked in the scene tree: the author may move or
    * resize them by hand (a ceiling height…). Editor-only, never saved; the plan rebuilds them.
@@ -486,7 +529,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   /** Refuses a move of the selection when part of it is blocked, and says why. */
   const blocked = () => {
     const item = group().find(immovable);
-    if (item) message.textContent = isFixed(item) ? `« ${item.label} » appartient au plan d’étage : déplacez-le dans « Plan d’étage… ».` : `« ${item.label} » est bloqué : « Bloquer le déplacement » le libère.`;
+    if (item) message.textContent = isFixed(item) ? `« ${item.label} » appartient au plan d’étage : déplacez-le avec l’outil « Pièces ».` : `« ${item.label} » est bloqué : « Bloquer le déplacement » le libère.`;
     return Boolean(item);
   };
   const locked = new Set<string>();
@@ -666,6 +709,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
    */
   function showSections(current: Entity | undefined) {
     const profile = current ? inspectorProfile(current) : undefined;
+    const kindOfFolds = foldKind(current);
+    if (panel.dataset.foldKind !== kindOfFolds) {
+      panel.dataset.foldKind = kindOfFolds;
+      applyFolds(panel, kindOfFolds);
+    }
     const appearance = q<HTMLElement>('[data-appearance]');
     q<HTMLElement>('[data-color-label]').hidden = !profile?.color;
     // Why there is no textured material: a tooltip on the section title, not a paragraph.
@@ -709,7 +757,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const kindText = current ? entityKind(current) : '';
     kind.textContent = kindText;
     // A parametric form (lot FP-1) is edited by its parameters, in « Fonctionnement › Forme ».
-    openMeshes.hidden = !current || construction || current.mechanism?.type === 'decal' || Boolean(current.form) || !host.openMeshes;
+    // An ambience point (AMBIANCES-1) has no model to open: nothing is drawn of it.
+    openMeshes.hidden = !current || construction || current.mechanism?.type === 'decal' || Boolean(current.form) || isAmbiencePoint(current) || !host.openMeshes;
     kind.hidden = !current || !openMeshes.hidden;
     q<HTMLElement>('[data-open-meshes-kind]').textContent = kindText;
     openMeshes.title = current ? `Ouvrir le modèle de « ${current.label} » dans l’atelier Meshs : forme, couleurs, matériaux` : '';
@@ -724,7 +773,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       else home.append(settings);
     }
     // Actions on the selection (bar over the view): greyed out while nothing is selected.
-    for (const control of topBar.querySelectorAll<HTMLButtonElement>('[data-edit-copy], [data-edit-link-parent], [data-edit-unlink-parent], [data-edit-hide], [data-edit-pin]')) control.disabled = !current;
+    for (const control of topBar.querySelectorAll<HTMLButtonElement>('[data-edit-copy], [data-edit-link-parent], [data-edit-unlink-parent], [data-edit-hide], [data-edit-pin], [data-edit-stick]')) control.disabled = !current;
     tools<HTMLButtonElement>('[data-edit-paste]').disabled = !clipboard;
     tools<HTMLButtonElement>('[data-edit-pin]').setAttribute('aria-pressed', String(Boolean(current) && group().every(item => pinned.has(item.id))));
     // Structure: position, size and the actions that move or remove it belong to the plan.
@@ -735,6 +784,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     for (const control of panel.querySelectorAll<HTMLInputElement | HTMLButtonElement>('[data-transform] input, [data-transform] button')) control.disabled = !current || still;
     tools<HTMLButtonElement>('[data-edit-delete]').disabled = !current || fixed;
     panel.querySelector<HTMLElement>('[data-signal-fields]')!.hidden = !current || !profile?.signals;
+    // « Liens » (docs/103, bloc 3): its own fold, after what the object does.
+    q<HTMLElement>('[data-links]').hidden = !current || !profile?.signals;
     transformSummary.textContent = current
       ? `· ${current.size.map(metres).join(' × ')} m${fixed ? ' (plan d’étage)' : still ? ' (bloqué)' : ''}` : '';
     syncFunction();
@@ -749,8 +800,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
    */
   function syncFunction() {
     const settings = q<HTMLElement>('[data-object-settings]');
-    const used = [q<HTMLElement>('[data-decal-behaviour]'), q<HTMLElement>('[data-signal-fields]')]
-      .some(element => !element.hidden);
+    const used = !q<HTMLElement>('[data-decal-behaviour]').hidden;
     q<HTMLElement>('[data-interactions]').hidden = !entity() || (!used && !settings.childElementCount);
     // The reading view (object-panel.ts) fills its slot after the selection: shown once it is there.
     const current = entity();
@@ -805,16 +855,16 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   }
   why.ontoggle = () => { void showWhy(); };
 
-  /** A reaction named in the inspector: a click opens its card in « Automatiser ». */
+  /** A reaction named in the inspector: a click opens its card in « Orchestrer ». */
   const openReaction = (id: string, text: string) => {
-    const link = button(text, `Ouvrir « ${text} » dans « Automatiser »`, () => host.reactions?.({ open: id }));
+    const link = button(text, `Ouvrir « ${text} » dans « Orchestrer »`, () => host.reactions?.({ open: id }));
     link.className = 'connection-target';
     link.dataset.openReaction = id;
     return link;
   };
   /**
    * The reactions that name the selection (docs/45): what each does with it, a click to open it,
-   * and a new one started by it or commanding it, written in « Automatiser ».
+   * and a new one started by it or commanding it, written in « Orchestrer ».
    */
   /**
    * « Ambiance » of the selection (docs/46 § 6.6): a preset in a loop that plays with the level,
@@ -1012,7 +1062,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       none.textContent = 'Aucune liaison : choisissez un objet pour relier son signal.';
       roomLinks.append(none);
     }
-    q<HTMLElement>('[data-room-wiring]').querySelector('summary')!.textContent = `Câblage de la salle (${draft?.links.length ?? 0})`;
+    q<HTMLElement>('[data-room-wiring]').querySelector('summary')!.textContent = `Liens du niveau (${draft?.links.length ?? 0})`;
     // Wires in the view, from source to destination (hidden objects hide their wires).
     if (draft) {
       const at = new Map(draft.entities.map(item => [item.id, item.position]));
@@ -1044,15 +1094,14 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   /** Those lights as the view builds them, their place and size apart: a moved lamp keeps its look. */
   const lightLooks = (room: Room) => room.entities.filter(lit).map(item => JSON.stringify({ ...item, position: undefined, size: undefined })).join();
   /**
-   * Lighting, battery and level settings are built once per view: those changes need a new edit
-   * view. A lamp or the start that only moved does not (lot BUGS-1, greg 2026-12-16): the view
-   * moves them in place, the camera stays where the author works.
+   * Battery and level settings are built once per view: those changes need a new edit view. A
+   * lamp or the start that moved does not (lot BUGS-1, greg 2026-12-16), nor a lamp added, removed
+   * or set otherwise (lot LAMPES-1): the view changes them in place, the camera stays put.
    */
   function needsRebuild(before: Room, after: Room) {
     return JSON.stringify(before.battery) !== JSON.stringify(after.battery) ||
       // Engine settings are applied live (shadow filter, lamp shadow): no new view for them.
-      JSON.stringify({ ...before.settings, engine: undefined }) !== JSON.stringify({ ...after.settings, engine: undefined }) ||
-      lightLooks(before) !== lightLooks(after);
+      JSON.stringify({ ...before.settings, engine: undefined }) !== JSON.stringify({ ...after.settings, engine: undefined });
   }
 
   /** A new edit view for `next`, the camera kept where it looked. */
@@ -1072,9 +1121,15 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       const capsule = next.entities.find(item => item.mechanism?.type === 'capsule' && item.mechanism.start);
       if (!edit.start(next.spawn, capsule)) return rebuildView(next);
     }
-    const lamps = new Map(previous.entities.filter(lit).map(item => [item.id, JSON.stringify(item)]));
-    const moved = next.entities.filter(item => lit(item) && lamps.get(item.id) !== JSON.stringify(item));
-    if (moved.length && !edit.moveLights(moved)) return rebuildView(next);
+    // Lamps added, removed or set otherwise (lot LAMPES-1, greg 2026-12-18): their lights change in
+    // this view, the Lab is not held by a new one. Only moved (BUGS-1): they follow in place.
+    if (lightLooks(previous) !== lightLooks(next)) {
+      if (!edit.editLights(next)) return rebuildView(next);
+    } else {
+      const lamps = new Map(previous.entities.filter(lit).map(item => [item.id, JSON.stringify(item)]));
+      const moved = next.entities.filter(item => lit(item) && lamps.get(item.id) !== JSON.stringify(item));
+      if (moved.length && !edit.moveLights(moved)) return rebuildView(next);
+    }
     // Room light is applied live: sliders preview without rebuilding the view.
     if (JSON.stringify(previous.lighting) !== JSON.stringify(next.lighting)) edit.lighting(next.lighting);
     if (JSON.stringify(previous.settings?.engine) !== JSON.stringify(next.settings?.engine)) edit.engine(next.settings?.engine);
@@ -1192,6 +1247,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     documentSession++;
     past.length = future.length = 0;
     hidden.clear();
+    toolHidden = new Set();
     // Backstage logic blocks are not part of the picture: hidden until the author asks for them
     // (eye of the scene tree, « Tout montrer »).
     for (const item of room.entities) if (item.backstage) hidden.add(item.id);
@@ -1638,6 +1694,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const current = entity();
     let handled = true;
     const ctrl = event.ctrlKey || event.metaKey;
+    // A typed transform under way (« g x 10 », lot CONSTRUIRE-1): its keys go to it.
+    if (typed !== undefined && typedKey(event)) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     if (ctrl && key === 'z') travel(past, future);
     else if (ctrl && key === 'y') travel(future, past);
     else if (ctrl && key === 'c' && current) copySelection();
@@ -1648,7 +1710,9 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     else if (key === 'escape') select(undefined);
     else if (current && (key === 'delete' || key === 'backspace')) removeSelected();
     else if (key === 'f' && !ctrl && !event.altKey) frameSelection();
-    else if (current && key === 'r' && !event.repeat) turnSelection('y', event.shiftKey ? -1 : 1);
+    // Maj+R: the quarter turn (q. 841); G, R, S: a typed transform, as in Blender.
+    else if (current && key === 'r' && event.shiftKey && !event.repeat && !ctrl && !event.altKey) turnSelection('y', 1);
+    else if (current && ['g', 'r', 's'].includes(key) && !event.shiftKey && !ctrl && !event.altKey && !event.repeat && !blocked()) startTyped(key);
     else if (current && (key.startsWith('arrow') || key === 'pageup' || key === 'pagedown') && blocked()) {
       // Blocked: the message says why.
     } else if (current && key.startsWith('arrow')) {
@@ -1712,6 +1776,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
         host.session().edit.trial(id, share > 0 ? share : undefined);
       },
       ...(host.openMeshes ? { meshes: (item: Entity) => host.openMeshes!(item) } : {}),
+      ...(host.openMeshesAssembly ? { meshesAssembly: (instance: string, list: readonly Entity[]) => host.openMeshesAssembly!(instance, list) } : {}),
     });
   }
 
@@ -1760,6 +1825,99 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   }
 
   /** Applies a change to every selected entity in one undo step. */
+  /** « Coller à la surface » (lot CONSTRUIRE-1, note 9): down on what is under, then against a wall. */
+  function stickSelection() {
+    if (!draft || blocked()) return;
+    const members = new Set(group().map(item => item.id));
+    const others = draft.entities.filter(item => !members.has(item.id));
+    const moved = new Map<string, [number, number, number]>();
+    for (const item of group()) {
+      const position = stuckPosition(item, others);
+      if (position) moved.set(item.id, position);
+    }
+    if (!moved.size) {
+      message.textContent = 'Déjà posé : rien dessous ni mur à moins de 60 cm.';
+      return;
+    }
+    if (commitGroup({ ...draft, entities: draft.entities.map(item => (moved.has(item.id) ? { ...item, position: moved.get(item.id)! } : item)) })) {
+      message.textContent = 'Collé à la surface (Ctrl+Z pour revenir).';
+    }
+  }
+
+  /** The transform being typed (« g x 10 »), shown under the view until Entrée or Échap. */
+  let typed: string | undefined;
+  function showTyped() {
+    if (typed === undefined) return;
+    const read = parseTransform(typed);
+    message.textContent = `⌨ ${typed.toUpperCase()} · ${read.command ? `${describeTransform(read.command)} — Entrée pour appliquer, Échap pour annuler` : read.problem}`;
+    message.dataset.typedTransform = typed;
+  }
+  function startTyped(key: string) {
+    typed = key;
+    showTyped();
+  }
+  function stopTyped(text?: string) {
+    typed = undefined;
+    delete message.dataset.typedTransform;
+    if (text !== undefined) message.textContent = text;
+  }
+  /** A key of the typed transform: letters of axes, digits, Entrée, Échap, Retour arrière. */
+  function typedKey(event: KeyboardEvent) {
+    if (typed === undefined) return false;
+    const key = event.key;
+    if (key === 'Escape') stopTyped('Saisie annulée.');
+    else if (key === 'Enter') {
+      const read = parseTransform(typed);
+      if (!read.command) {
+        showTyped();
+        return true;
+      }
+      stopTyped();
+      applyTyped(read.command);
+    } else if (key === 'Backspace') {
+      typed = typed.length > 1 ? typed.slice(0, -1) : typed;
+      showTyped();
+    } else if (/^[xyzXYZ0-9.,\- ]$/.test(key) && !event.ctrlKey && !event.metaKey) {
+      typed += key.toLowerCase();
+      showTyped();
+    } else if (/^[grsGRS]$/.test(key) && !event.ctrlKey && !event.metaKey) {
+      // Another of G, R, S starts over with it.
+      typed = key.toLowerCase();
+      showTyped();
+    } else return false;
+    return true;
+  }
+  function applyTyped(command: TransformCommand) {
+    const said = describeTransform(command);
+    if (command.op === 'move') {
+      const delta = command.value / 100;
+      changeGroup(item => {
+        const position: [number, number, number] = [item.position[0], item.position[1], item.position[2]];
+        position[command.axis!] = snap(position[command.axis!] + delta, 0.001);
+        return { ...item, position };
+      });
+    } else if (command.op === 'scale') {
+      changeGroup(item => ({ ...item, size: item.size.map((value, axis) => (command.axis === undefined || command.axis === axis ? snap(value * command.value, 0.001) : value)) as [number, number, number] }));
+    } else {
+      const axis = (['x', 'y', 'z'] as const)[command.axis ?? 1];
+      if (axis !== 'y' && command.value % 90 !== 0) {
+        message.textContent = `Autour de ${axis.toUpperCase()}, un objet se couche par quarts de tour : tapez 90, 180 ou -90.`;
+        return;
+      }
+      if (axis === 'y') {
+        if (!draft) return;
+        try {
+          const ids = new Set(group().map(item => item.id));
+          commitGroup({ ...draft, entities: draft.entities.map(item => (ids.has(item.id) ? (freelyTurnable(item) || command.value % 90 === 0 ? turnEntity(item, command.value) : turnEntity(item, Math.round(command.value / 90) * 90)) : item)) });
+        } catch (error) {
+          message.textContent = describeError(error);
+          return;
+        }
+      } else turnSelection(axis, Math.round(command.value / 90));
+    }
+    if (!message.textContent || message.textContent.startsWith('Salle modifiée')) message.textContent = `${said} : appliqué (Ctrl+Z pour revenir).`;
+  }
+
   function changeGroup(change: (item: Entity) => Entity) {
     if (!draft) return;
     const ids = new Set(group().map(item => item.id));
@@ -1789,13 +1947,13 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     }
     const watched = members.find(current => draft!.objectives?.steps.some(step => step.signal === current.id));
     if (watched) {
-      message.textContent = `« ${watched.label} » est observé par un objectif du niveau (Réglages niveau, Objectifs) : retirez d’abord cette étape.`;
+      message.textContent = `« ${watched.label} » est observé par un objectif du niveau (Réglages du niveau › Objectifs) : retirez d’abord cette étape.`;
       return;
     }
     const reacting = members.find(current => draft!.reactions?.some(reaction => reactionEntities(reaction).has(current.id)));
     if (reacting) {
       const names = draft.reactions!.filter(reaction => reactionEntities(reaction).has(reacting.id)).map(reaction => `« ${reaction.label} »`);
-      message.textContent = `« ${reacting.label} » est utilisé par ${names.length > 1 ? 'les réactions' : 'la réaction'} ${names.slice(0, 3).join(', ')}${names.length > 3 ? '…' : ''} (onglet Automatiser) : retirez-le d’abord de ces réactions.`;
+      message.textContent = `« ${reacting.label} » est utilisé par ${names.length > 1 ? 'les réactions' : 'la réaction'} ${names.slice(0, 3).join(', ')}${names.length > 3 ? '…' : ''} (onglet Orchestrer) : retirez-le d’abord de ces réactions.`;
       return;
     }
     // Animated objects: their tracks go with them, once the author has agreed (docs/39).
@@ -1905,6 +2063,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   }
   function showAll() {
     hidden.clear();
+    toolHidden = new Set();
     applyVisibility();
     message.textContent = 'Tout est montré.';
     showSelection();
@@ -1940,6 +2099,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   tools<HTMLButtonElement>('[data-edit-hide]').onclick = hideGroup;
   tools<HTMLButtonElement>('[data-edit-show-all]').onclick = showAll;
   tools<HTMLButtonElement>('[data-edit-pin]').onclick = pinSelection;
+  tools<HTMLButtonElement>('[data-edit-stick]').onclick = stickSelection;
   undoButton.onclick = () => { if (historyOwner) historyOwner.undo(); else travel(past, future); };
   redoButton.onclick = () => { if (historyOwner) historyOwner.redo(); else travel(future, past); };
 
@@ -2071,6 +2231,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     /** Shows a room light without recording it (live slider preview). */
     previewLighting(lighting: Room['lighting']) { host.session().edit.lighting(lighting); },
     get selection() { return entity(); },
+    /** The face of the selection clicked in the view (undefined: chosen another way). */
+    get aimedFace() { return aimed && aimed.id === selected ? aimed.face : undefined; },
+    onAimedFace(listener: () => void) {
+      aimedListeners.add(listener);
+      return () => aimedListeners.delete(listener);
+    },
     /** Mode « Animer »: displayed poses and pose recording (undefined: the editor edits the room alone). */
     setPose(hooks: PoseHooks | undefined) {
       pose = hooks;

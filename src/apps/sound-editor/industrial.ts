@@ -85,21 +85,24 @@ export const INDUSTRIAL_FAMILIES = {
   },
   convoyeur: {
     label: 'Convoyeur',
-    hint: 'Moteur et rouleaux ; la hauteur de la marche suit la vitesse du tapis en jeu.',
+    hint: 'Un doux frottement de la bande sur ses rouleaux ; la hauteur suit la vitesse du tapis en jeu.',
     controls: [
       range('vitesse', 'Vitesse', 'lent', 'rapide'),
       range('charge', 'Charge', 'à vide', 'chargé', 0.3),
-      range('rouleaux', 'Rouleaux', 'silencieux', 'claquent', 0.4),
+      range('rouleaux', 'Rouleaux', 'silencieux', 'marqués', 0.4),
     ],
+    // SONS-2 (greg, 2026-12-18): a soft rub, no more buzzing tone. Filtered noise (shape 4), a
+    // gentle low-pass, the rollers only a slow breath of the loudness.
     make: values => {
       const speed = num(values.vitesse);
       const load = num(values.charge, 0.3);
       const rollers = num(values.rouleaux, 0.4);
-      const frequency = lerp(70, 120, speed) * lerp(1, 0.8, load);
+      const frequency = lerp(50, 80, speed);
+      const filter = -lerp(500, 350, load);
       return {
-        start: sound({ volume: 0.5, frequency: frequency * 0.5, attack: 0.02, sustain: 0.3, release: 0.1, shape: 3, pitchJump: frequency * 0.5, pitchJumpTime: 0.2, noise: 0.3 + load * 0.4, filter: -1200 }),
-        run: loop({ volume: 0.45, frequency, shape: 3, noise: 0.3 + load * 0.5, repeatTime: 1 / lerp(5, 16, speed), tremolo: rollers * 0.8, filter: -1400 + rollers * 600 }),
-        stop: sound({ volume: 0.45, frequency, attack: 0.005, sustain: 0.05, release: 0.4, shape: 3, slide: -0.5, noise: 0.3 + load * 0.4, filter: -1100 }),
+        start: sound({ volume: 0.3, frequency, attack: 0.25, sustain: 0.2, release: 0.15, shape: 4, noise: 1, filter }),
+        run: loop({ volume: 0.28, frequency, shape: 4, noise: 1, repeatTime: 1 / lerp(1.5, 4, speed), tremolo: rollers * 0.3, filter }),
+        stop: sound({ volume: 0.28, frequency, attack: 0.005, sustain: 0.05, release: 0.5, shape: 4, noise: 1, slide: -0.2, filter }),
       };
     },
   },

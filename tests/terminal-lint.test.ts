@@ -51,7 +51,7 @@ describe('validateur des terminaux', () => {
     const found = messages(edited);
     expect(found).toContain('warning: « status » désigne déjà la commande « status » : la plus prioritaire (puis la première) l’emporte.');
     expect(found).toContain('warning: « two » n’est jamais choisie : « one » (même priorité, sans condition) passe avant.');
-    expect(found).toContain('warning: « twice » est désactivée et rien ne l’active (ni effet, ni Automatiser).');
+    expect(found).toContain('warning: « twice » est désactivée et rien ne l’active (ni effet, ni Orchestrer).');
     expect(found).toContain('warning: « cond » : aucune réponse de secours quand aucune condition ne tient.');
     expect(found).toContain('warning: « aide » est un mot de l’aide : la commande n’est jamais appelée.');
   });

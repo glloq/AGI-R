@@ -25,7 +25,7 @@ export interface DuctPreset {
 export const DUCT_PRESETS: readonly DuctPreset[] = [
   { id: 'simple', name: 'Conduit simple', help: 'ouvert aux deux bouts, R-01 replié y passe', ready: true, fields: ['points', 'height', 'look', 'light'],
     picture: '<path d="M6 30 H40 V12 H66" fill="none" stroke="#a7b0b5" stroke-width="9" stroke-linejoin="round"/>' },
-  { id: 'hatch', name: 'Trappe commandée', help: 'un bout fermé par une trappe qui s’ouvre sur un signal (reliez-la dans Automatiser)', ready: true, fields: ['hatch'],
+  { id: 'hatch', name: 'Trappe commandée', help: 'un bout fermé par une trappe qui s’ouvre sur un signal (reliez-la dans Orchestrer)', ready: true, fields: ['hatch'],
     picture: '<path d="M6 22 H50" stroke="#a7b0b5" stroke-width="9"/><rect x="50" y="12" width="6" height="20" fill="#f2c230"/>' },
   { id: 'auto', name: 'Ouverture automatique', help: 'la trappe s’ouvre quand R-01 approche, se referme derrière', ready: true, fields: ['hatch', 'hatchAuto'],
     picture: '<path d="M6 22 H44" stroke="#a7b0b5" stroke-width="9"/><path d="M50 12 L58 6 M50 32 L58 38" stroke="#f2c230" stroke-width="4"/><circle cx="30" cy="22" r="3" fill="#4fb36c"/>' },

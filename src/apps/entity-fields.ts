@@ -7,7 +7,8 @@ import { type UvPlacement } from '../content/uv';
 import { openUvDialog } from './uv-dialog';
 import { kitColliders, kitColors, type KitAssetId } from '../content/asset-kit';
 import { kitAssets } from '../content/kit-catalog';
-import { appearanceChoices } from '../content/catalog-sections';
+import { appearanceChoices, functionalDefault } from '../content/catalog-sections';
+import { pieceMount } from '../content/pieces';
 import { paintArtwork } from '../rendering/surfaces/artworks';
 import { paintMarking } from '../rendering/surfaces/marking';
 import { paintSurface } from '../rendering/surfaces/procedural';
@@ -153,7 +154,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
   }
   const surfaceGrain = q<HTMLSelectElement>('[data-surface-grain]');
   const surfaceGrainLabel = q<HTMLLabelElement>('[data-surface-grain-label]');
-  for (const [select, inherited] of [[modelGrain, 'Comme dans Meshs'], [surfaceGrain, 'Par défaut']] as const) {
+  for (const [select, inherited] of [[modelGrain, 'Comme dans Meshs'], [surfaceGrain, 'Par défaut (léger)']] as const) {
     select.append(new Option(inherited, ''), ...grainLevels.map(level => new Option(grainLevelLabels[level], level)));
   }
   // « Plateau et pieds » (2D atelier only): the Lab chooses collisions in « Config Mesh » (mesh-panel.ts).
@@ -548,6 +549,24 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
         const to = appearance.value as KitAssetId;
         if (next.color.toLowerCase() === (kitColors[from] ?? '').toLowerCase()) next.color = kitColors[to] ?? next.color;
         next.model = to;
+        // Its own proportions (greg 2026-12-18): the new model at its size, as much enlarged as the
+        // old one was, its top kept under a ceiling, its base kept on the floor. A door keeps its
+        // box: it fills its opening.
+        const was = kitAssets[from]?.size;
+        const own = kitAssets[to]?.size;
+        if (was && own && next.mechanism?.type !== 'door') {
+          const factor = Math.min(4, Math.max(0.25, Math.cbrt(next.size.reduce((product, value, axis) => product * value / was[axis]!, 1))));
+          const size = own.map(value => Math.round(value * factor * 1000) / 1000) as [number, number, number];
+          const mount = pieceMount(`kit:${to}`);
+          const light = next.mechanism?.type === 'light' ? next.mechanism : undefined;
+          const top = mount === 'ceiling' || (light && ['ceiling', 'bulb', 'strip'].includes(light.style) && mount !== 'floor');
+          const y = top ? next.position[1] + next.size[1] / 2 - size[1] / 2 : mount === 'wall' ? next.position[1] : next.position[1] - next.size[1] / 2 + size[1] / 2;
+          next.position = [next.position[0], Math.round(y * 1000) / 1000, next.position[2]];
+          next.size = size;
+          // A lamp's light leaves the new fitting where it should (a pendant below, a strip along).
+          const style = functionalDefault(to);
+          if (light && style?.type === 'light') next.mechanism = { ...light, style: style.style };
+        }
         // Same collision LOD, its boxes computed for the new model (a locked LOD may refuse it).
         try {
           const refit = refitColliders(next);

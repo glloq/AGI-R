@@ -77,6 +77,6 @@ export function refitColliders(entity: Entity): Entity {
     else delete next.colliders;
     return next;
   }
-  if (entity.mesh?.lock) throw new Error(`LOD verrouillé « ${lodLabels[lod]} » : ce modèle ne le permet pas. Déverrouillez-le dans « Config Mesh ».`);
+  if (entity.mesh?.lock) throw new Error(`LOD verrouillé « ${lodLabels[lod]} » : ce modèle ne le permet pas. Déverrouillez-le dans « Physique et collisions ».`);
   return kind === 'geometric' ? toKind(entity, 'simple', compoundBoxes(entity)) : toLod(entity, 'auto', compoundBoxes(entity));
 }

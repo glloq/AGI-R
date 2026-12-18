@@ -65,9 +65,9 @@
 .sound-source-type[data-kind]::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--kind); }
 
 /* One row above the plan: the types of points (filters and legend), then the tools. */
-.sound-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
-.sound-workflows, .sound-plan-actions { display: flex; flex-wrap: wrap; gap: 4px; }
-.sound-bar-button { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 7px; }
+.sound-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; padding: 6px 6px; border-bottom: 1px solid var(--line); }
+.sound-workflows, .sound-plan-actions { display: flex; flex-wrap: wrap; gap: 3px; }
+.sound-bar-button { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 5px; }
 .sound-bar-button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .sound-workflows .sound-bar-button[data-kind] span { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
 .sound-workflows .sound-bar-button[data-kind] { gap: 5px; padding: 4px 6px; border-color: #3a4d58; color: #8fa3ad; font-size: .84rem; }

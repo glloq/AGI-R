@@ -30,7 +30,7 @@ function camera(x: number, y: number, mechanism: Record<string, unknown>): Entit
     part({
       id: 'camera', label: 'Caméra de surveillance', position: [x, y + BRACKET[1] / 2 + HEAD[1] / 2, Number((z + 0.35 * BRACKET[2]).toFixed(4))], size: HEAD,
       color: '#e8eef0', solid: false, model: 'security-camera',
-      mechanism: { type: 'security-camera', track: true, cone: true, ...mechanism },
+      mechanism: { type: 'security-camera', track: true, cone: false, ...mechanism },
     }),
   ];
 }

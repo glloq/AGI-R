@@ -1,6 +1,7 @@
 // Bibliothèque de l'atelier Meshs (docs/59 § 7) : une recherche classée sur toute la bibliothèque,
 // Entrée prend le premier résultat, le kit rangé comme le catalogue de « Construire », les récents.
 import { expect, test } from '@playwright/test';
+import { showMeshControl } from './helpers';
 
 test('Meshs › bibliothèque : chercher, Entrée ajoute le premier résultat, récents, kit par sections', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
@@ -19,6 +20,7 @@ test('Meshs › bibliothèque : chercher, Entrée ajoute le premier résultat, r
   await search.fill('');
   await expect(page.locator('[data-mesh-section="recent"] [data-mesh-recent="kit:desk"]')).toBeVisible();
   // « Kit »: only the kit, sorted by the catalogue's sections.
+  await showMeshControl(page, page.locator('[data-mesh-filter="kit"]'));
   await page.locator('[data-mesh-filter="kit"]').click();
   await expect(page.locator('[data-mesh-section="primitives"]')).toHaveCount(0);
   const kit = page.locator('[data-mesh-section="kit"]');
@@ -29,6 +31,7 @@ test('Meshs › bibliothèque : chercher, Entrée ajoute le premier résultat, r
   // Searching within « Kit » never shows a shape.
   await search.fill('cube');
   await expect(results).toHaveAttribute('data-mesh-results', '0');
+  await showMeshControl(page, page.locator('[data-mesh-filter="all"]'));
   await page.locator('[data-mesh-filter="all"]').click();
   await expect(results.locator('[data-mesh-primitive="box"]')).toBeVisible();
 });

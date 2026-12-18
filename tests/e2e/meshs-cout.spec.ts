@@ -1,6 +1,7 @@
 // Coût de l'asset dans l'atelier Meshs (docs/59 § 8) : la ligne des ressources du niveau montre le
 // coût de l'asset ouvert ; le type visé change le budget du diagnostic.
 import { expect, test } from '@playwright/test';
+import { showMeshControl } from './helpers';
 
 test('Meshs › coût : la ligne des ressources montre l’asset, le type visé change le diagnostic', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
@@ -11,6 +12,7 @@ test('Meshs › coût : la ligne des ressources montre l’asset, le type visé 
   const cost = page.locator('[data-mesh-cost]');
   await expect(cost).toBeVisible();
   await expect(page.locator('[data-resource-bar]')).toBeHidden();
+  await showMeshControl(page, page.locator('[data-mesh-primitive="sphere"]'));
   await page.locator('[data-mesh-primitive="sphere"]').dblclick();
   await expect(page.locator('[data-mesh-status]')).toHaveAttribute('data-triangles', /^[1-9]/);
   const decor = Number(await cost.getAttribute('data-share'));

@@ -5,11 +5,24 @@
 import { reactionEntities, type Reaction } from './reactions';
 import { artworkNames } from './surface-materials';
 import { ziaTintWords, type ZiaTint } from './zia-screens';
+import { aiCast, type AiCastId } from './ai-cast';
 import { puzzleWords } from './puzzles';
+import { kitAssets } from './kit-catalog';
+import type { KitAssetId } from './asset-kit';
 
-export type EquipmentFamily = 'speaker' | 'camera' | 'actuator' | 'display' | 'machine' | 'industry' | 'platform' | 'minigame';
+export type EquipmentFamily = 'light' | 'stairs' | 'ambience' | 'speaker' | 'camera' | 'actuator' | 'display' | 'machine' | 'industry' | 'platform' | 'minigame';
 
-export interface EquipmentModel { readonly value: string; readonly label: string }
+export interface EquipmentModel {
+  readonly value: string;
+  readonly label: string;
+  /** Heading the model is shown under (lot LAMPES-1: where the lamp goes). */
+  readonly group?: string;
+}
+
+/** Lamps of one place: a kit model takes its catalogue name unless one is given. */
+const lamps = (group: string, entries: readonly (readonly [string, string?])[]): EquipmentModel[] => entries.map(([value, label]) => ({
+  value, group, label: label ?? kitAssets[value.slice(4) as KitAssetId]?.label ?? value,
+}));
 
 export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   readonly name: string;
@@ -20,10 +33,57 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   /** A display belongs here when it shows text on this background (the screen of lot CO-2). */
   readonly background?: string;
   readonly models: readonly EquipmentModel[];
-  /** What the author does next in « Automatiser »: what commands a speaker, what a camera commands. */
+  /** What the author does next in « Orchestrer »: what commands a speaker, what a camera commands. */
   readonly next?: 'do' | 'when';
   readonly unlinked?: string;
 }>> = {
+  // Lot LUMIERE-1b (greg's notes 23 and 28): every lamp of the level in one tool, next to the
+  // glowing lines; posed like the catalogue's (ceiling, wall, floor, on an object).
+  light: {
+    name: 'Lampes',
+    help: 'Toutes les lampes du jeu, rangées par endroit : un clic les pose au centre de la vue (celles du plafond au plafond au-dessus), ou glissez-les. Couleur, puissance, portée et état de départ se règlent dans l’inspecteur, sans recharger la vue.',
+    types: ['light', 'lamp'],
+    // Lot LAMPES-1 (greg 2026-12-18): every lamp of the kit, by where it goes.
+    models: [
+      ...lamps('Au plafond', [['ceiling-light', 'Plafonnier'], ['kit:led-panel'], ['kit:downlight'], ['kit:cage-lamp'], ['kit:neon-tube'], ['kit:twin-tube'], ['kit:lamp-strip']]),
+      ...lamps('Suspendues', [['kit:lamp-bulb'], ['kit:pendant-cone'], ['kit:pendant-globe'], ['kit:pendant-dish'], ['kit:pendant-batten'], ['kit:grow-lamp'], ['kit:hanging-neon']]),
+      ...lamps('Aux murs', [['kit:lamp-wall'], ['kit:uv-lamp', 'Lampe UV'], ['kit:safelight']]),
+      ...lamps('Au sol et sur les meubles', [['kit:lamp-floor'], ['kit:exam-lamp'], ['kit:desk-lamp'], ['kit:architect-lamp'], ['kit:magnifier-lamp'], ['kit:floor-nightlight']]),
+      ...lamps('Spots et signaux', [['spot-light', 'Spot orientable'], ['lamp', 'Voyant'], ['kit:rotating-beacon']]),
+    ],
+    next: 'do',
+    unlinked: 'Reste dans son état de départ',
+  },
+  // Lot OUTILS-2 (greg 2026-12-18): changing height, in « Architecture » next to the rooms and doors;
+  // the ways between storeys (stair cores, stairs, lifts) drawn above by the room tool (ESC-1).
+  stairs: {
+    name: 'Escaliers et ascenseurs',
+    help: 'Escaliers, rampes et ascenseurs posés dans une pièce pour changer de hauteur. Les cages d’escalier et ascenseurs entre étages se tracent au-dessus, dans la vue.',
+    types: ['elevator'],
+    models: [
+      { value: 'stairs', label: 'Escalier' },
+      { value: 'kit:stairs', label: 'Escalier du kit' },
+      { value: 'prefab:ramp', label: 'Rampe' },
+      { value: 'lift', label: 'Ascenseur' },
+    ],
+    next: 'do',
+    unlinked: 'Va et vient seul',
+  },
+  // Lot AMBIANCES-1 (note 25): the room's continuous sounds, one point each, heard within its reach.
+  ambience: {
+    name: 'Ambiances sonores',
+    help: 'Un son continu de la salle (ventilation, machines, eau, serveurs…) : un point invisible posé sur un mur ou un objet, entendu dans sa portée, assourdi derrière les murs. Portée, volume et son se règlent dans l’inspecteur ou l’atelier Sons.',
+    types: [],
+    models: [
+      { value: 'ambience:ventilation', label: 'Ventilation' },
+      { value: 'ambience:machine', label: 'Machine' },
+      { value: 'ambience:serveurs', label: 'Salle de serveurs' },
+      { value: 'ambience:eau', label: 'Eau qui coule' },
+      { value: 'ambience:vent', label: 'Vent' },
+      { value: 'ambience:bourdon', label: 'Bourdon grave' },
+      { value: 'ambience:tapis', label: 'Tapis roulant' },
+    ],
+  },
   speaker: {
     name: 'Haut-parleurs',
     help: 'Une annonce, une mélodie ou un indice dit à voix haute quand on le déclenche.',
@@ -123,19 +183,19 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   // Lot CO-4 (first part): what carries R-01 up and down, from the engine's elevator and ramps.
   platform: {
     name: 'Plateformes',
-    help: 'Plateformes, ascenseurs, rampes, pièges et trous noirs : changer de niveau dans une salle, ou tomber.',
-    types: ['elevator'],
+    help: 'Plateformes, parcours, tremplins, pièges et trous noirs : sauter, glisser, ou tomber. Les ascenseurs et rampes sont dans « Escaliers et ascenseurs ».',
+    types: [],
     assets: ['floor-grating', 'roof-walkway'],
     models: [
       // Lot P-0: the parametric platform first (size, form, style and edges in the inspector).
       // Lot PF-1 (docs/92): for R-01 and for a person, two cards.
       { value: 'form:platform', label: 'Plateforme robot' },
       { value: 'form:platform:human', label: 'Plateforme humaine' },
-      { value: 'lift', label: 'Ascenseur' },
-      { value: 'prefab:ramp', label: 'Rampe' },
       // Lot P-4 (greg answer 134): thrown up, slid down, carried along.
       // Lot P-5: courses in one click, every part changed in its own sheet afterwards.
       { value: 'prefab:course-steps', label: 'Escalier de plateformes' },
+      // Lot PLATEFORMES-2 (note 41): a walkway by points, against the walls or on legs by itself.
+      { value: 'prefab:platform-path', label: 'Chemin de plateformes' },
       { value: 'prefab:course-bridge', label: 'Pont sur un trou' },
       { value: 'prefab:course-jumps', label: 'Salle de sauts' },
       { value: 'prefab:springboard', label: 'Tremplin' },
@@ -152,11 +212,11 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
     unlinked: 'Va et vient seul',
   },
   // Lot AC-4 (docs/93, greg 2026-12-13): everything R-01 uses to set something going, one piece at a
-  // time (what ties them is made in « Automatiser » and the Logic). Replaces « Énigmes » (its ready
+  // time (what ties them is made in « Orchestrer » and the Logic). Replaces « Énigmes » (its ready
   // puzzles stay in the catalogue) and « Objets et socles ».
   actuator: {
     name: 'Actionneurs',
-    help: 'Ce que R-01 utilise pour actionner quelque chose : objets à ramasser et socles, boutons, interrupteurs, leviers, digicode, zones de détection, caisses à pousser. Ce qu’ils commandent se règle dans « Automatiser ».',
+    help: 'Ce que R-01 utilise pour actionner quelque chose : objets à ramasser et socles, boutons, interrupteurs, leviers, digicode, zones de détection, caisses à pousser. Ce qu’ils commandent se règle dans « Orchestrer ».',
     types: ['item', 'socket', 'switch', 'timed-button', 'step-button', 'lever', 'crank', 'selector', 'keypad', 'terminal', 'zone', 'plate', 'weight-plate', 'light-sensor', 'facing-sensor', 'push-block'],
     models: [
       // Collectables (greg: floppy, card; key and fuse will go to the humanoid mode later).
@@ -206,7 +266,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
 };
 
 interface EquipmentRoom {
-  readonly entities: readonly { readonly id: string; readonly label?: string; readonly model?: string; readonly structure?: string; readonly zia?: { readonly tint: string } | undefined; readonly screen?: { readonly show: string; readonly images?: readonly string[] | undefined } | undefined; readonly form?: { readonly shape: string; readonly params?: Readonly<Record<string, number>> } | undefined; readonly route?: { readonly mode: 'cycle' | 'signal' | 'auto' } | undefined; readonly trap?: { readonly kind: 'collapse' | 'signal' | 'appear' } | undefined; readonly spring?: { readonly height: number } | undefined; readonly size?: readonly number[]; readonly mechanism?: { readonly type: string; readonly message?: string; readonly item?: string; readonly disk?: unknown; readonly content?: string; readonly text?: string; readonly document?: { readonly title: string }; readonly artwork?: string; readonly texture?: string; readonly symbol?: string; readonly clue?: boolean; readonly reveal?: string; readonly textStyle?: { readonly background?: string }; readonly speed?: number; readonly axis?: string; readonly on?: boolean; readonly travel?: unknown; readonly mode?: string; readonly grid?: unknown } | undefined }[];
+  readonly entities: readonly { readonly id: string; readonly label?: string; readonly shape?: string; readonly soundPurpose?: string; readonly soundLoop?: { readonly kind: string; readonly gain?: number | undefined } | undefined; readonly soundReach?: number; readonly model?: string; readonly structure?: string; readonly zia?: { readonly tint: string; readonly who?: AiCastId | undefined } | undefined; readonly screen?: { readonly show: string; readonly images?: readonly string[] | undefined } | undefined; readonly form?: { readonly shape: string; readonly params?: Readonly<Record<string, number>> } | undefined; readonly route?: { readonly mode: 'cycle' | 'signal' | 'auto' } | undefined; readonly trap?: { readonly kind: 'collapse' | 'signal' | 'appear' } | undefined; readonly spring?: { readonly height: number } | undefined; readonly size?: readonly number[]; readonly mechanism?: { readonly type: string; readonly message?: string; readonly item?: string; readonly disk?: unknown; readonly content?: string; readonly text?: string; readonly document?: { readonly title: string }; readonly artwork?: string; readonly texture?: string; readonly symbol?: string; readonly clue?: boolean; readonly reveal?: string; readonly textStyle?: { readonly background?: string }; readonly speed?: number; readonly axis?: string; readonly on?: boolean; readonly travel?: unknown; readonly mode?: string; readonly grid?: unknown } | undefined }[];
   readonly links?: readonly { readonly from: string; readonly to: string }[] | undefined;
   readonly reactions?: readonly Pick<Reaction, 'when' | 'if' | 'do'>[] | undefined;
 }
@@ -251,10 +311,15 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
   // AC-4: the volumes the plan and the tools make (a door's approach, a duct, a pit, a checkpoint) are no actuators.
   const plumbing = (entity: EquipmentRoom['entities'][number]) => entity.structure !== undefined || (entity.mechanism?.type === 'zone'
     && ['duct', 'fold', 'pit', 'checkpoint'].some(key => (entity.mechanism as Record<string, unknown>)[key] !== undefined));
+  // AMBIANCES-1: an ambience point (a continuous sound of the room) is no speaker.
+  const ambient = (entity: EquipmentRoom['entities'][number]) => entity.soundPurpose === 'ambience' && entity.soundLoop !== undefined;
   const belongs = (entity: EquipmentRoom['entities'][number]) => (family === 'minigame' && game(entity))
-    || (entity.mechanism && types.includes(entity.mechanism.type) && !(family === 'display' && screen(entity)) && !(family === 'actuator' && (plumbing(entity) || game(entity))))
+    || (family === 'ambience' && ambient(entity))
+    || (entity.mechanism && types.includes(entity.mechanism.type) && !(family === 'speaker' && ambient(entity)) && !(family === 'display' && screen(entity)) && !(family === 'actuator' && (plumbing(entity) || game(entity))))
     || (entity.model !== undefined && assets?.includes(entity.model)) || (background !== undefined && screen(entity))
     || (family === 'platform' && (entity.form?.shape === 'platform' || (entity.mechanism?.type === 'zone' && ((entity.mechanism as { pit?: boolean }).pit === true || (entity.mechanism as { checkpoint?: boolean }).checkpoint === true))))
+      // OUTILS-2: a stair or a ramp posed in the room (not those the plan builds).
+      || (family === 'stairs' && entity.structure === undefined && (entity.shape === 'stairs' || entity.shape === 'ramp'))
       // Lot P-4: springboards, and the belts laid on the floor.
       || (family === 'platform' && (entity.spring !== undefined || (entity.mechanism?.type === 'conveyor' && (entity.size?.[1] ?? 1) <= 0.1)));
   return room.entities.filter(belongs).map(entity => {
@@ -272,7 +337,9 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
     const platform = entity.form?.shape === 'platform' ? `${platformWords(entity.form.params ?? {})}${moves}` : undefined;
     const puzzle = family === 'actuator' || family === 'minigame' ? puzzleWords(entity as Parameters<typeof puzzleWords>[0]) : undefined;
     const spring = entity.spring ? `Lance R-01 à ${String(entity.spring.height).replace('.', ',')} m` : undefined;
-    const message = (puzzle ?? mechanism.message ?? shown ?? motion ?? platform ?? spring)?.trim();
+    // AMBIANCES-1: a continuous sound, its reach and volume.
+    const ambience = family === 'ambience' && entity.soundLoop ? `Portée ${String(entity.soundReach ?? 8).replace('.', ',')} m · volume ${Math.round((entity.soundLoop.gain ?? 1) * 100)} %` : undefined;
+    const message = (ambience ?? puzzle ?? mechanism.message ?? shown ?? motion ?? platform ?? spring)?.trim();
     const label = (id: string) => { const found = room.entities.find(other => other.id === id); return found ? `« ${found.label || found.id} »` : undefined; };
     const kind = entity.mechanism?.type === 'item' ? 'item' as const : entity.mechanism?.type === 'socket' ? 'socket' as const : undefined;
     const sockets = kind === 'item' ? room.entities.filter(other => other.mechanism?.type === 'socket' && other.mechanism.item === entity.id).map(other => label(other.id)!) : [];
@@ -288,7 +355,8 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
       ...(kind ? { kind, pair: pair!, lonely: kind === 'item' ? !disk && !sockets.length : !wanted } : {}),
       ...(entity.zia || entity.screen ? { tags: [
         ...(entity.screen ? [entity.screen.show === 'off' ? 'Éteint' : entity.screen.show === 'scores' ? 'Tableau des scores' : entity.screen.show === 'image' ? 'Image fixe' : `Vidéo : ${entity.screen.images?.length ?? 0} images`] : []),
-        ...(entity.zia ? [`ZIA · ${ziaTintWords[entity.zia.tint as ZiaTint] ?? ''}`] : []),
+        // Lot IA-1: a screen of another AI of the cast says whom it shows.
+        ...(entity.zia ? [entity.zia.who && entity.zia.who !== 'zia' ? `IA · ${aiCast[entity.zia.who].name}` : `ZIA · ${ziaTintWords[entity.zia.tint as ZiaTint] ?? ''}`] : []),
       ] } : {}),
       ...(mechanism.type === 'decal' ? { tags: [mechanism.clue ? 'Indice' : '', mechanism.reveal === 'robot-lamp' ? 'Lampe de R-01' : mechanism.reveal === 'light' ? 'Éclairé seulement' : ''].filter(Boolean) } : {}),
       ...(platform || spring ? { fixed: true as const } : {}),

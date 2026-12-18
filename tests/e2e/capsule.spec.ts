@@ -75,3 +75,27 @@ test('capsule ouverte en façade, « Se relever à la sortie » décoché : R-01
   await expect(canvas).toHaveAttribute('data-robot-modes', 'compact:active tall');
   await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
 });
+
+test('ROBOT-2 : capsule ouverte en grand, R-01 se déplie dedans, sons de démarrage, caméra qui glisse lentement', async ({ page }) => {
+  // The capsule at its size of today (CA-4): the tall tank does not fit closed, R-01 starts folded.
+  const room = fixtureRoom('salles/capsule') as { title: string; entities: { id: string; position: number[]; size: number[] }[]; settings?: Record<string, unknown> };
+  const capsule = room.entities.find(item => item.id === 'capsule-depart')!;
+  capsule.size = [0.57, 0.48, 0.6];
+  capsule.position = [capsule.position[0]!, 0.24, capsule.position[2]!];
+  room.settings = { ...room.settings, robotModes: { allowed: ['compact', 'tall'], start: 'tall' } };
+  await openTestRoom(page, room);
+  const canvas = page.locator('canvas[data-robot-model]');
+  const start = await position(page);
+  // The lid up, R-01 stands into its start mode while still in the capsule, in the opening's shot.
+  await expect(canvas).toHaveAttribute('data-robot-modes', 'compact tall:active', { timeout: 20_000 });
+  await expect(canvas).toHaveAttribute('data-start-sounds', 'capsule-open robot-unfold');
+  expect(Math.abs((await position(page))[2]! - start[2]!)).toBeLessThan(0.05);
+  await expect(canvas).toHaveAttribute('data-view-mode', 'cinematic');
+  if (process.env.AGI_R_SHOTS) await page.screenshot({ path: `${process.env.AGI_R_SHOTS}/capsule-deplie.png` });
+  // Out of the capsule: the camera glides from the shot to behind R-01, then it is ready.
+  await page.keyboard.down('ArrowUp');
+  await expect.poll(async () => (await position(page))[2]!, { timeout: 20_000 }).toBeGreaterThan(start[2]! + 0.9);
+  await page.keyboard.up('ArrowUp');
+  await expect(canvas).toHaveAttribute('data-start-sounds', 'capsule-open robot-unfold robot-ready');
+  await expect(canvas).toHaveAttribute('data-view-mode', 'orbit');
+});

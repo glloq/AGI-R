@@ -139,7 +139,7 @@ export function mountTestPanel(container: HTMLElement, context: TestContext) {
     button('Sauver l’état', () => { if (simulator) { saved = simulator.save(); context.report(`État du test sauvé à ${simulator.time.toFixed(1)} s.`); } }),
     button('Restaurer', () => { if (simulator && saved) { simulator.load(saved); render(); context.report('État du test restauré.'); } }),
     button('Rejouer', () => { simulator = make(simulator?.recorded ?? []); built = JSON.stringify(program()); stale = false; render(); context.report('Session rejouée sur la version actuelle du programme.'); }, 'termSimReplay', 'Rejoue les actions enregistrées sur la version actuelle du programme'),
-    h('label', { className: 'term-check' }, reactionsBox, ' Automatiser'),
+    h('label', { className: 'term-check' }, reactionsBox, ' Orchestrer'),
     clock);
   const form = h('form', { className: 'term-sim-input' }, input, h('button', { type: 'submit', textContent: 'Envoyer' }));
   form.onsubmit = event => {

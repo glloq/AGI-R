@@ -1,9 +1,10 @@
 // Booléens de l'atelier Meshs (docs/53 § 7.3 septies) : deux éléments choisis en Assemblage,
 // l'actif creusé, augmenté ou réduit par l'autre ; une étape d'historique ; « Garder l'outil ».
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { showMeshControl } from './helpers';
 
 async function press(page: Page, control: Locator) {
-  if (!await control.isVisible()) await page.locator('[data-mesh-tools] [data-mesh-more] summary').click();
+  await showMeshControl(page, control);
   await control.click();
 }
 
@@ -21,8 +22,10 @@ test('Meshs : Différence, Intersection en gardant l’outil, refus d’un seul 
   const difference = page.locator('[data-mesh-action="boolean-difference"]');
 
   // A box, then a cylinder pushed half out of it (tangent sides would leave a non-volume).
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   await expect(status).toHaveAttribute('data-triangles', '12');
+  await showMeshControl(page, page.locator('[data-mesh-primitive="cylinder"]'));
   await page.locator('[data-mesh-primitive="cylinder"]').dblclick();
   await expect(nodes).toHaveCount(2);
   const both = Number(await status.getAttribute('data-triangles'));
@@ -34,6 +37,7 @@ test('Meshs : Différence, Intersection en gardant l’outil, refus d’un seul 
   await expect(x).toHaveValue('0.25');
 
   // The box chosen last with Maj: it is the one kept (active), the cylinder is the tool.
+  await showMeshControl(page, nodes.first().locator('.mesh-tree-name'));
   await nodes.first().locator('.mesh-tree-name').click({ modifiers: ['Shift'] });
   await press(page, difference);
   await expect(message).toContainText('Différence');
@@ -49,7 +53,9 @@ test('Meshs : Différence, Intersection en gardant l’outil, refus d’un seul 
   await expect(status).toHaveAttribute('data-triangles', String(both));
 
   // « Garder l'outil »: the intersection leaves the cylinder in place.
+  await showMeshControl(page, nodes.last().locator('.mesh-tree-name'));
   await nodes.last().locator('.mesh-tree-name').click();
+  await showMeshControl(page, nodes.first().locator('.mesh-tree-name'));
   await nodes.first().locator('.mesh-tree-name').click({ modifiers: ['Shift'] });
   const keep = page.locator('[data-mesh-boolean-keep]');
   await press(page, keep);

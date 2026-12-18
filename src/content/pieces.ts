@@ -1,10 +1,20 @@
 import { kitColliders, kitColors, type KitAssetId } from './asset-kit';
 import { kitPhysics } from './physics-authoring';
 import { kitAssets } from './kit-catalog';
-import { functionalDefault } from './catalog-sections';
+import { functionalDefault, kitLightColor } from './catalog-sections';
 import type { Entity, Room } from './room';
 import { createModelPiece, knownModel } from './model-pieces';
 import { createFormPiece, withFormChange } from './forms';
+import { SOUND_LOOPS, type SoundLoopKind } from './sound-loops';
+
+/** Names of the continuous sounds (the atelier Sons gives them the same). */
+export const AMBIENCE_LABELS: Record<SoundLoopKind, string> = {
+  ventilation: 'Ventilation', machine: 'Machine', eau: 'Eau qui coule', vent: 'Vent', bourdon: 'Bourdon grave', serveurs: 'Salle de serveurs', tapis: 'Tapis roulant',
+};
+/** An ambience point (lot AMBIANCES-1, or one placed in the atelier Sons): a continuous sound, nothing to see. */
+export const isAmbiencePoint = (entity: Pick<Entity, 'soundPurpose' | 'soundLoop'>) => entity.soundPurpose === 'ambience' && entity.soundLoop !== undefined;
+/** Reach of a new ambience point (m): about a room. */
+const AMBIENCE_REACH = 6;
 
 /**
  * Element palette shared by the Studio plan and the Sandbox 3D editor: same defaults, same ids,
@@ -185,7 +195,7 @@ const pieces = {
   receiver: { label: 'Détecteur optique', solid: false, size: [0.17, 0.21, 0.18], y: 0.4, mechanism: { type: 'receiver' } },
   'optical-filter': { label: 'Filtre coloré', solid: false, size: [0.22, 0.22, 0.04], y: 0.4, mechanism: { type: 'optical-filter', spectrum: 'red', controlled: false } },
   'security-camera': { label: 'Caméra de surveillance', solid: false, size: [0.14, 0.12, 0.3], y: 1.6, model: 'security-camera',
-    mechanism: { type: 'security-camera', range: 4, halfAngle: 0.35, yaw: 0, pitch: 0.5, sweep: 0.8, period: 8, track: true, cone: true } },
+    mechanism: { type: 'security-camera', range: 4, halfAngle: 0.35, yaw: 0, pitch: 0.5, sweep: 0.8, period: 8, track: true, cone: false } },
   speaker: { label: 'Haut-parleur (annonce)', solid: false, size: [0.2, 0.3, 0.14], y: 1.6, model: 'wall-speaker',
     mechanism: { type: 'speaker', message: 'Annonce : à écrire.', tones: '', seconds: 4 } },
   'facing-sensor': { label: 'Capteur d’orientation', solid: false, size: [0.25, 0.2, 0.12], y: 0.3, mechanism: { type: 'facing-sensor', range: 3, halfAngle: 0.3 } },
@@ -254,6 +264,17 @@ export function createPiece(room: Pick<Room, 'entities'>, choice: string, x = 0.
       mechanism: { type: 'decal', facing: '+z', content: 'texture', texture: `img-poster-${poster[1]}`, frame: 'none', clue: false, reveal: 'always' },
     } as Entity;
   }
+  // Lot AMBIANCES-1 (note 25): a sound point of the room's ambience, nothing to see, a continuous
+  // sound heard within its reach (SO-U6), set in the atelier Sons like the ones placed there.
+  const ambience = /^ambience:([a-z]+)$/.exec(choice);
+  if (ambience && (SOUND_LOOPS as readonly string[]).includes(ambience[1]!)) {
+    const kind = ambience[1] as SoundLoopKind;
+    return {
+      id: freeId(room, `ambiance-${kind}`), label: `Ambiance : ${AMBIENCE_LABELS[kind]}`, position: [x, 1.2, z], size: [0.2, 0.2, 0.2], color: '#556677',
+      solid: false, backstage: true, soundPurpose: 'ambience', soundDecor: true, soundReach: AMBIENCE_REACH, soundLoop: { kind, gain: 0.6 },
+      mechanism: { type: 'speaker', message: AMBIENCE_LABELS[kind], tones: '', seconds: 2 },
+    } as Entity;
+  }
   // A screen of the kit where ZIA shows her face (lot Z-2, docs/72).
   if (choice.startsWith('zia:')) return { ...createPiece(room, `kit:${choice.slice(4)}`, x, z), zia: { tint: 'green', gaze: true, react: true } } as Entity;
   // Lot Z-13: a flat screen set as the score board (dark until R-01 comes near).
@@ -275,7 +296,8 @@ export function createPiece(room: Pick<Room, 'entities'>, choice: string, x = 0.
     if (mechanism) {
       return {
         id: freeId(room, asset), label: info.label, position: [x, raised[asset] ?? info.size[1] / 2, z], size: [...info.size],
-        color: kitColors[asset] ?? '#7d8f99', solid: mechanism.type === 'door', model: asset, mechanism,
+        // A lamp's colour is its light's (lot LAMPES-1); the UV lamp keeps its violet.
+        color: mechanism.type === 'light' && asset !== 'uv-lamp' ? kitLightColor(asset) : kitColors[asset] ?? '#7d8f99', solid: mechanism.type === 'door', model: asset, mechanism,
       } as Entity;
     }
     // Raised decor (vents, girders) and flat floor covers (rugs) never block the robot.
@@ -319,6 +341,7 @@ export function pieceOptions(): [value: string, label: string][] {
 
 /** Where a palette entry is placed by drag and drop (see runtime/placement). */
 export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any' {
+  if (choice.startsWith('ambience:')) return 'any';
   if (choice === 'ceiling-light') return 'ceiling';
   if (['switch', 'lamp', 'decal', 'text-plain', 'spot-light', 'light-sensor', 'document', 'photo', 'lever', 'crank', 'gear', 'timed-button', 'counter', 'selector', 'step-button', 'keypad',
     'receiver', 'facing-sensor', 'security-camera', 'speaker', 'and', 'or', 'xor', 'not', 'latch', 'signal-timer', 'sequence', 'compare', 'sum', 'number-select', 'to-number', 'count', 'game-state'].includes(choice)) return 'any';
@@ -346,8 +369,9 @@ export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any'
     'kit:mimic-board', 'kit:patrol-clipboard', 'kit:cctv-camera', 'kit:hotline-phone', 'kit:fire-alarm-panel', 'kit:strobe-siren',
     'kit:solar-inverter', 'kit:downpipe',
     'kit:mechanical-counter', 'kit:uv-lamp', 'kit:wall-switch', 'kit:wall-button', 'kit:digicode', 'kit:screw-socket',
-    'kit:vent-cover'].includes(choice)) return 'wall';
+    'kit:vent-cover', 'kit:lamp-wall'].includes(choice)) return 'wall';
   if (['kit:cable-tray', 'kit:girder', 'kit:hanging-cables', 'kit:truss-beam', 'kit:duct-straight', 'kit:duct-elbow', 'kit:hanging-neon', 'kit:ceiling-projector', 'kit:grow-lamp', 'kit:dome-camera',
-    'kit:chain-hoist'].includes(choice)) return 'ceiling';
+    'kit:chain-hoist', 'kit:led-panel', 'kit:downlight', 'kit:cage-lamp', 'kit:neon-tube', 'kit:twin-tube', 'kit:lamp-strip', 'kit:lamp-bulb',
+    'kit:pendant-cone', 'kit:pendant-globe', 'kit:pendant-dish', 'kit:pendant-batten'].includes(choice)) return 'ceiling';
   return 'floor';
 }

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test('Sons : onglet « Matières » (une ligne par famille, changée seulement si voulu) et couche « Bruit au sol » du plan (A9)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 120_000 : 90_000);
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./studio/?page=studio&scene=complexe&atelier=sons');
   const dock = page.getByRole('region', { name: 'Sons' });
@@ -20,6 +21,17 @@ test('Sons : onglet « Matières » (une ligne par famille, changée seulement s
   await expect(pane.locator('[data-material-family="metal"]')).toHaveClass(/changed/);
   await page.locator('[data-edit-undo]').click();
   await expect(pane.locator('.material-row.changed')).toHaveCount(0);
+  // SONS-2 (note 65): the objects of a family, each its own choc; its name shows it on the plan.
+  const objects = pane.locator('[data-material-objects]').first();
+  await objects.locator('summary').click();
+  const first = objects.locator('.material-object').first();
+  const id = await first.locator('[data-object-impact]').getAttribute('data-object-impact');
+  await first.locator('[data-object-impact]').selectOption('silent');
+  await expect(pane.locator(`.material-object.changed [data-object-impact="${id}"]`)).toHaveCount(1);
+  await pane.locator(`[data-object-locate="${id}"]`).click();
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-selection', id!);
+  await page.locator('[data-edit-undo]').click();
+  await expect(pane.locator('.material-object.changed')).toHaveCount(0);
 
   // The plan: « Bruit au sol » paints the rooms and the objects by family, with its legend.
   const ground = dock.locator('button[data-ground-noise]');

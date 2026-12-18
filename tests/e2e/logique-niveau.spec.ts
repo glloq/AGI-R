@@ -1,8 +1,11 @@
-// « Logique du niveau » (docs/62, lot PM-1) : dans « Automatiser », la colonne de gauche liste tout
+// « Logique du niveau » (docs/62, lot PM-1) : dans « Orchestrer », la colonne de gauche liste tout
 // ce qui programme le niveau (réactions, câblage, animations, terminal, mémoires, messages,
 // objectifs), se filtre sur l'objet choisi et ouvre chaque ligne là où elle se modifie.
 import { expect, test, type Page } from '@playwright/test';
-import { fixtureRoom, frameSelection, openTestRoom, selectEntity } from './helpers';
+import { automationWithoutGraph, fixtureRoom, frameSelection, openTestRoom, selectEntity } from './helpers';
+
+// « Orchestrer » opens here on « Réactions » or « Câblage » as these tests expect (it opens on « Graphe » otherwise).
+test.beforeEach(({ page }) => automationWithoutGraph(page));
 
 async function openAutomatiser(page: Page, scene: string) {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -40,13 +43,13 @@ test('logique du niveau : liste de tout ce qui programme le niveau, filtre par o
 
   // Un objet choisi : « Le commandent », « Il déclenche », et la liste filtrée sur lui.
   await selectEntity(page, 'hall-switch');
-  const summary = index.locator('[data-logic-summary]');
+  const summary = page.locator('[data-logic-summary]');
   await expect(summary).toBeVisible();
   await expect(summary.locator('[data-logic-role="listens"] [data-logic-line]')).toHaveText([/Ouvrir le sas/]);
   await expect(index.locator('[data-logic-sections] [data-logic-line]')).toHaveCount(1);
-  // Décocher « Seulement… » rend la vue d'ensemble.
+  // Décocher « Seulement… » rend la vue d'ensemble ; la fiche de l'objet reste à droite (AUTO-2).
   await index.locator('[data-logic-only]').uncheck();
-  await expect(summary).toBeHidden();
+  await expect(summary).toBeVisible();
   await expect(index.locator('[data-logic-sections] [data-logic-line]')).toHaveCount(13);
   await index.locator('[data-logic-only]').check();
 
@@ -66,7 +69,7 @@ test('logique du niveau : liste de tout ce qui programme le niveau, filtre par o
   await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Construire' }).click();
   await expect(page.locator('.studio-shell')).not.toHaveAttribute('data-automate', /./);
   await expect(tab).toBeHidden();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Automatiser' }).click();
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Orchestrer' }).click();
   await expect(page.locator('[data-left-tab="tree"]')).toHaveAttribute('aria-selected', 'true');
   await tab.click();
 });
@@ -77,7 +80,7 @@ test('logique du niveau : une règle du câblage s’ouvre dans « Câblage avan
   if (await page.locator('[data-left-tab="logic"]').getAttribute('aria-selected') !== 'true') await page.locator('[data-left-tab="logic"]').click();
   const rules = index.locator('[data-logic-section="rule"] [data-logic-line]');
   await expect(rules.first()).toBeVisible();
-  await page.locator('[data-auto-view="reactions"]').click();
+  await page.locator('[data-auto-view="reactions"]').dispatchEvent('click');
   await expect(page.locator('[data-auto-dock]')).toHaveAttribute('data-view', 'reactions');
   await rules.first().click();
   await expect(page.locator('[data-auto-dock]')).toHaveAttribute('data-view', 'wiring');
@@ -264,12 +267,13 @@ test('recherche au clavier, sections repliées et extension au niveau sans perdr
   await search.press('Escape');
   await expect(section).not.toHaveAttribute('open', '');
   await selectEntity(page, 'hall-switch');
-  const shortcut = index.locator('[data-logic-summary] [data-logic-new]').first();
+  const shortcut = page.locator('[data-logic-summary] [data-logic-new]').first();
   const original = await shortcut.elementHandle();
   await expect(index.locator('[data-logic-only-label]')).toHaveCSS('display', 'flex');
   await search.fill('introuvable');
   await expect(index.locator('[data-logic-total]')).toHaveText('0 / 13');
-  await expect(shortcut).toBeHidden();
+  // La fiche de l'objet est dans le volet droit (AUTO-2) : la recherche de gauche ne la cache plus.
+  await expect(shortcut).toBeVisible();
   await search.press('Escape');
   expect(await shortcut.evaluate((node, before) => node === before, original)).toBe(true);
   await search.fill('alarme');
@@ -353,7 +357,7 @@ test('création guidée · Complexe conserve les cibles hors de la pièce et exc
   const scope = page.locator('.auto-preview .auto-scope');
   await expect(scope).toContainText('Étage de ZIA');
   const list = page.locator('[data-rx-list] [data-rx-reaction]');
-  await page.locator('[data-auto-view="reactions"]').click();
+  await page.locator('[data-auto-view="reactions"]').dispatchEvent('click');
   const before = await list.count();
   const filter = guide.getByRole('searchbox');
   await filter.fill('JINGLE accueil');

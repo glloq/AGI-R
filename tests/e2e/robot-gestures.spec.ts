@@ -2,7 +2,10 @@
 // sur le robot dès qu'on bouge un curseur), joués par l'action « Geste » d'une animation : dans
 // l'aperçu de l'atelier, puis en jeu.
 import { expect, test } from '@playwright/test';
-import { fixtureRoom, openTestRoom, switchMode } from './helpers';
+import { automationWithoutGraph, fixtureRoom, openTestRoom, switchMode } from './helpers';
+
+// « Orchestrer » opens here on « Réactions » or « Câblage » as these tests expect (it opens on « Graphe » otherwise).
+test.beforeEach(({ page }) => automationWithoutGraph(page));
 
 test('Animer : composer un geste de R-01, le voir sur le robot, le jouer dans une animation et en jeu', async ({ page }) => {
   test.setTimeout(120_000);
@@ -99,7 +102,7 @@ test('Animer : composer un geste de R-01, le voir sur le robot, le jouer dans un
   await expect(canvas).not.toHaveAttribute('data-robot-mood', 'gesture', { timeout: 15_000 });
 });
 
-test('Automatiser : une réaction fait faire un geste de R-01, et « Essayer » le joue en jeu', async ({ page }) => {
+test('Orchestrer : une réaction fait faire un geste de R-01, et « Essayer » le joue en jeu', async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   page.on('dialog', dialog => void dialog.accept());
@@ -118,8 +121,8 @@ test('Automatiser : une réaction fait faire un geste de R-01, et « Essayer » 
   // The template chosen stays chosen for the next gesture.
   await expect(template).toHaveValue('s-incline');
 
-  // « Automatiser »: the action « Faire agir R-01 » offers the verb « geste », with the room's gestures.
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Automatiser' }).click();
+  // « Orchestrer »: the action « Faire agir R-01 » offers the verb « geste », with the room's gestures.
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Orchestrer' }).click();
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
   await page.locator('[data-rx-reaction="present"]').click();
   const card = page.locator('[data-rx-card]');

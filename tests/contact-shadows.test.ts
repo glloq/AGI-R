@@ -194,3 +194,36 @@ test('un objet non solide posé projette une ombre ; ni une lampe, ni un décor 
   expect(castsShadow({ ...vent, castShadow: true })).toBe(true);
   expect(castsShadow(table)).toBe(true);
 });
+
+test('linteau (RENDU-1b) : aucune ombre de contact sur la porte au-dessous', () => {
+  const entities = [
+    { id: 'porte', structure: 'door', solid: true, position: [9, 1.05, 1.5], size: [0.06, 2.1, 1], mechanism: { type: 'door' } },
+    { id: 'linteau', structure: 'lintel', solid: true, position: [9, 2.45, 1.5], size: [0.15, 0.7, 1.1] },
+  ] as unknown as Entity[];
+  expect(contactPatches(entities).filter(patch => patch.y > 2)).toEqual([]);
+});
+
+test('RENDU-2 : un objet haut étire une ombre légère à l’opposé de la lampe la plus proche ; rien sous une lampe au zénith', () => {
+  const locker = box('locker', [1, 0.9, 0], [0.5, 1.8, 0.5]);
+  const crate = box('crate', [-1, 0.1, 0], [0.4, 0.2, 0.4]);
+  const lamp = { x: 0, y: 2.4, z: 0 };
+  const towards = (at: readonly [number, number, number]) => {
+    const v = { x: lamp.x - at[0], y: lamp.y - at[1], z: lamp.z - at[2] };
+    const n = Math.hypot(v.x, v.y, v.z);
+    return { x: v.x / n, y: v.y / n, z: v.z / n };
+  };
+  const without = contactPatches([...shell, locker, crate]);
+  const patches = contactPatches([...shell, locker, crate], undefined, towards);
+  // One more patch: the locker's cast; the low crate and the walls get none.
+  expect(patches).toHaveLength(without.length + 1);
+  const cast = patches.find(patch => patch.x > 1 && patch.x < 2)!;
+  expect(cast).toBeDefined();
+  // Away from the lamp (towards +X), longer than the footprint, lighter than the contact patch.
+  expect(cast.x).toBeGreaterThan(1);
+  expect(cast.depth).toBeGreaterThan(0.5);
+  expect(cast.opacity).toBeLessThan(without.find(patch => patch.x === 1)!.opacity);
+  expect(Math.abs(Math.sin(cast.angle))).toBeCloseTo(1, 5);
+  // A lamp right above: no stretch.
+  const above = contactPatches([...shell, locker], undefined, () => ({ x: 0, y: 1, z: 0 }));
+  expect(above).toHaveLength(contactPatches([...shell, locker]).length);
+});

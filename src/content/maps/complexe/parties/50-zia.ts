@@ -61,11 +61,9 @@ export default {
         { do: 'zia', say: 'wait' }, { do: 'wait', seconds: 5 }, { do: 'zia-network', value: 'rooms' }] },
     { id: 'zia-peur', label: 'ZIA : peur', group: 'ZIA', when: [{ on: 'message', message: 'zia-peur' }], do: [{ do: 'zia', text: 'Moi aussi. Ne me laisse plus jamais sans réseau.', mood: 'sleepy' }] },
     // Z-12: ZIA reads the counters of the play (« Statistique de la partie »).
-    { id: 'zia-chocs', label: 'ZIA : trop de chocs', group: 'ZIA', once: true, when: [{ on: 'every', seconds: 2 }],
-      if: { mode: 'all', terms: [{ stat: 'bumps', compare: 'at-least', value: 5 }] },
+    { id: 'zia-chocs', label: 'ZIA : trop de chocs', group: 'ZIA', once: true, when: [{ on: 'stat-reaches', stat: 'bumps', compare: 'at-least', value: 5 }],
       do: [{ do: 'zia', text: 'Cinq chocs contre les murs… Tu conduis les yeux fermés ?', mood: 'mischief' }] },
-    { id: 'zia-grande-chute', label: 'ZIA : chute de plus de 2 m', group: 'ZIA', once: true, when: [{ on: 'every', seconds: 2 }],
-      if: { mode: 'all', terms: [{ stat: 'high-drops', compare: 'at-least', value: 1 }] },
+    { id: 'zia-grande-chute', label: 'ZIA : chute de plus de 2 m', group: 'ZIA', once: true, when: [{ on: 'stat-reaches', stat: 'high-drops', compare: 'at-least', value: 1 }],
       do: [{ do: 'zia', text: 'Plus de deux mètres de chute ! Tes amortisseurs ont tenu ?', mood: 'concerned' }] },
     // ZA-4: her affection for R-01 (kept between plays) changes what she says.
     { id: 'zia-affection', label: 'ZIA : elle s’attache', group: 'ZIA', once: true, when: [{ on: 'every', seconds: 2 }],

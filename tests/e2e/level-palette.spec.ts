@@ -2,7 +2,10 @@
 // du niveau ; un clic colore l'objet (une étape d'historique) ; une palette fixée dans Meshs (v52)
 // remplace les couleurs les plus utilisées.
 import { expect, test } from '@playwright/test';
-import { fixtureRoom, openTestRoom, selectEntity } from './helpers';
+import { automationWithoutGraph, fixtureRoom, openTestRoom, selectEntity, showMeshControl } from './helpers';
+
+// « Orchestrer » opens here on « Réactions » or « Câblage » as these tests expect (it opens on « Graphe » otherwise).
+test.beforeEach(({ page }) => automationWithoutGraph(page));
 
 test('Construire : la palette du niveau sous la couleur ; un clic colore l’objet ; la palette fixée dans Meshs la remplace', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
@@ -33,7 +36,7 @@ test('Construire : la palette du niveau sous la couleur ; un clic colore l’obj
   const bar = page.locator('[data-mesh-tools]');
   const reveal = async (selector: string) => {
     const control = bar.locator(selector);
-    if (!await control.isVisible()) await bar.locator('[data-mesh-more] summary').click();
+    await showMeshControl(page, control);
     return control;
   };
   await (await reveal('[data-mesh-tool="paint-color"]')).fill('#123456');
@@ -61,7 +64,7 @@ test('palette fixée tenue : « hors palette » sous la couleur, « Vérificatio
   const bar = page.locator('[data-mesh-tools]');
   const reveal = async (selector: string) => {
     const control = bar.locator(selector);
-    if (!await control.isVisible()) await bar.locator('[data-mesh-more] summary').click();
+    await showMeshControl(page, control);
     return control;
   };
   await (await reveal('[data-mesh-tool="paint-color"]')).fill('#123456');
@@ -82,7 +85,7 @@ test('palette fixée tenue : « hors palette » sous la couleur, « Vérificatio
   await expect(row.locator('.level-palette-off')).toBeVisible();
 
   // « Vérification »: the crate is listed; « Tout ramener à la palette » in one step.
-  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  await page.getByRole('button', { name: 'Réglages du niveau', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: /^Réglages du niveau/ });
   await dialog.getByRole('tab', { name: /^Vérification/ }).click();
   const issue = dialog.locator('.level-issues li', { hasText: /#ff00ff.* hors de la palette fixée/ });
@@ -137,7 +140,7 @@ test('Réagir : « Changer la couleur » d’un objet propose la palette du nive
   await openTestRoom(page, fixtureRoom('salles/mouvements'), { start: 'sandbox' });
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.locator('[data-edit-mode]').click();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Automatiser' }).click();
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Orchestrer' }).click();
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
   const card = page.locator('[data-rx-card]');
   await page.locator('[data-rx-reaction="open-gate"]').click();

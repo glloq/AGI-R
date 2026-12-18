@@ -2,6 +2,7 @@
 // panneau image ajoutés depuis la bibliothèque, réglés dans Apparence (texte, netteté), puis
 // publiés : les images sont dessinées à leur taille en jeu et écrites dans le GLB (WebP, PNG).
 import { expect, test } from '@playwright/test';
+import { showMeshControl } from './helpers';
 import { fileURLToPath } from 'node:url';
 
 const poster = fileURLToPath(new URL('../fixtures/images/affiche.png', import.meta.url));
@@ -11,8 +12,10 @@ test('Meshs › Panneaux : texte et image à la taille en jeu, publiés dans le 
   await page.goto('./?page=studio&scene=noir&edit=1&atelier=meshs');
   await expect(page.locator('[data-mesh-welcome]')).toBeVisible();
   await page.locator('[data-mesh-welcome-close]').click();
+  await showMeshControl(page, page.locator('[data-mesh-search]'));
   await page.locator('[data-mesh-search]').fill('panneau');
   await expect(page.locator('[data-mesh-results] [data-mesh-panel="text"]')).toBeVisible();
+  await showMeshControl(page, page.locator('[data-mesh-results] [data-mesh-panel="text"]'));
   await page.locator('[data-mesh-results] [data-mesh-panel="text"]').click();
   await expect(page.locator('[data-mesh-message]')).toContainText('Panneau texte');
 
@@ -30,7 +33,9 @@ test('Meshs › Panneaux : texte et image à la taille en jeu, publiés dans le 
 
   // An image panel: imported into the Lab's images, placed at its proportions (one metre).
   await page.locator('[data-mesh-mode="assemble"]').click();
+  await showMeshControl(page, page.locator('[data-mesh-search]'));
   await page.locator('[data-mesh-search]').fill('panneau image');
+  await showMeshControl(page, page.locator('[data-mesh-results] [data-mesh-panel="image"]'));
   await page.locator('[data-mesh-results] [data-mesh-panel="image"]').click();
   await expect(page.locator('[data-mesh-pick-image]')).toBeVisible();
   await page.locator('[data-mesh-pick-file]').setInputFiles(poster);
@@ -70,7 +75,9 @@ test('Meshs › Panneaux : une affiche du jeu, sans import, à sa taille en jeu'
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./?page=studio&scene=noir&edit=1&atelier=meshs');
   await page.locator('[data-mesh-welcome-close]').click();
+  await showMeshControl(page, page.locator('[data-mesh-search]'));
   await page.locator('[data-mesh-search]').fill('panneau image');
+  await showMeshControl(page, page.locator('[data-mesh-results] [data-mesh-panel="image"]'));
   await page.locator('[data-mesh-results] [data-mesh-panel="image"]').click();
   const poster = page.locator('[data-mesh-pick-posters] [data-mesh-pick-texture="img-poster-agir-logique"]');
   await expect(poster).toBeVisible();

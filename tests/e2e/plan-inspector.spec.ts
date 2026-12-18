@@ -29,6 +29,8 @@ test('inspecteur : un conduit et une pièce du plan se règlent en 3D ; « Modif
   // The hall's floor: renamed from the inspector; its lock opens and stays open.
   await selectEntity(page, 'plan-floor-hall');
   const floor = page.locator('[data-plan-element="room:hall"]');
+  // The room's settings are under « Toute la pièce » (q. 891).
+  await floor.locator('[data-surface-tab="room"]').click();
   await floor.locator('[data-plan-room-name="hall"]').fill('Grand hall');
   await floor.locator('[data-plan-room-name="hall"]').press('Enter');
   await expect(page.locator('[data-tree-item="plan-floor-hall"]')).toContainText('Grand hall');

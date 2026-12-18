@@ -1,7 +1,7 @@
 // Lot C4 (onglet Construire) : points de passage d'un câble ou d'un tuyau tapés, ajoutés et retirés
 // depuis la fenêtre « Tracés » ; un tuyau qui finit sur un autre s'y raccorde en té.
 import { expect, test, type Locator } from '@playwright/test';
-import { fixtureRoom, openTestRoom } from './helpers';
+import { fixtureRoom, openTestRoom, openTool } from './helpers';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -24,7 +24,7 @@ test('tracés : points de passage tapés, ajoutés, retirés ; un tuyau raccord�
   await left.getByRole('tab', { name: 'Outils' }).click();
 
   // A fire pipe: from the floor to the north wall.
-  await left.locator('[data-tool-tile="pipe"]').click();
+  await openTool(left, 'pipe');
   await left.locator('[data-catalog-route="pipe:incendie"]').click();
   for (const [x, y] of await screen(view, [[-0.5, 0, 0.5], [2.2, 1.2, -2.925]])) await page.mouse.click(x, y);
   await page.keyboard.press('Enter');
@@ -53,7 +53,7 @@ test('tracés : points de passage tapés, ajoutés, retirés ; un tuyau raccord�
 
   // A water pipe ending on the fire pipe's vertical part: a tee, joined square to it.
   await page.keyboard.press('Escape');
-  await left.locator('[data-route-tool="pipe"]').click();
+  await openTool(page.locator('[data-panel="left"]'), 'pipe');
   await left.locator('[data-catalog-route="pipe:eau"]').click();
   const top = host.at(-1)!;
   const [start, joint] = await screen(view, [[1.2, 0, -1.5], [top[0]!, 0.6, top[2]!]]);
@@ -80,7 +80,7 @@ test('tracés : point levé à Maj, glissé à sa hauteur, décalé aux flèches
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
   // A cable on the floor, two points.
-  await left.locator('[data-tool-tile="cable"]').click();
+  await openTool(left, 'cable');
   await left.locator('[data-catalog-route="cable:cable-sol"]').click();
   for (const [x, y] of await screen(view, [[-1, 0, 0.5], [1, 0, 0.5]])) await page.mouse.click(x, y);
   await page.keyboard.press('Enter');

@@ -5,6 +5,13 @@ import { soundGainAt } from './reach';
 type Point = Entity['position'];
 
 /**
+ * Whether a door is open: true or false, or the share of its opening (0 closed, 1 open) while its
+ * leaf moves (SONS-1, note 61: the next room's sound rises as fast as the door opens, and only
+ * falls to its least once the door is shut).
+ */
+export type DoorOpenness = (door: Entity) => boolean | number;
+
+/**
  * What a wall or a closed door lets through when the source says nothing (greg, answer 151,
  * docs/76): 20 %, the next room is still faintly heard; an open door lets everything through.
  */
@@ -84,7 +91,7 @@ function crosses(origin: Point, direction: Point, barrier: Entity) {
  * once, when they lie between the two heights and the path does not go through an opening (a stairwell).
  */
 export function spatialSoundGain(
-  source: Entity, listener: Point, barriers: readonly Entity[], isOpen: (door: Entity) => boolean, position = source.position,
+  source: Entity, listener: Point, barriers: readonly Entity[], isOpen: DoorOpenness, position = source.position,
   onBarrier?: (entity: Entity, transmission: number, open: boolean) => void,
 ) {
   let gain = soundGainAt(position, listener, source.soundGain ?? 1, source.soundReach);
@@ -112,8 +119,9 @@ export function spatialSoundGain(
       continue;
     }
     if (!crosses(position, direction, barrier)) continue;
-    const open = barrier.mechanism?.type === 'door' && isOpen(barrier);
-    const transmission = open ? openDoor : wall;
+    const share = barrier.mechanism?.type === 'door' ? Math.max(0, Math.min(1, Number(isOpen(barrier)))) : 0;
+    const open = share >= 1;
+    const transmission = wall + (openDoor - wall) * share;
     onBarrier?.(barrier, transmission, open);
     gain *= transmission;
     if (gain === 0) return 0;
@@ -126,7 +134,7 @@ export function spatialSoundGain(
  * a wall or a closed door that holds part of it back (a barrier that lets everything through does
  * not muffle). Once per trigger, as `spatialSoundGain`.
  */
-export function soundPath(source: Entity, listener: Point, barriers: readonly Entity[], isOpen: (door: Entity) => boolean, position = source.position) {
+export function soundPath(source: Entity, listener: Point, barriers: readonly Entity[], isOpen: DoorOpenness, position = source.position) {
   let muffled = false;
   const gain = spatialSoundGain(source, listener, barriers, isOpen, position, (_barrier, transmission) => {
     if (transmission < 1) muffled = true;

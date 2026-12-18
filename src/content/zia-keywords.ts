@@ -7,7 +7,7 @@ import { ZIA_INTENTS, ZIA_MOODS, type ZiaMood } from './zia';
  * good enough, the player writes to her freely on the phone and she answers like a small
  * pseudo-AI. Each entry listens for words, word families (insults, thanks…), a sequence of words or
  * an exact code; it may hold only under a condition (her affection, her mood, how often she heard it
- * — any « Seulement si » of Automatiser) and varies its answer (in turn, the last one kept: an
+ * — any « Seulement si » of Orchestrer) and varies its answer (in turn, the last one kept: an
  * escalation; or at random). The most precise entry wins: a code, then all words or a sequence,
  * then a single word; between equals, the first in the list. Optional fields, no schema bump.
  */
@@ -220,7 +220,7 @@ const pickIndex = (seed: number, count: number) => ((Math.imul(seed + 1, 2654435
 
 /**
  * ZA-6: her whole answer to what the player wrote, read from the level's keywords, her conversation
- * so far and the states (`reader`, the one Automatiser reads; `ziaHeard` is answered from `memory`).
+ * so far and the states (`reader`, the one Orchestrer reads; `ziaHeard` is answered from `memory`).
  * Pure: the game and the atelier's « Essayer » both call it.
  */
 export function answerTyped(keywords: ZiaKeywords | undefined, typed: string, memory: KeywordMemory, reader?: TermReader): KeywordAnswer {

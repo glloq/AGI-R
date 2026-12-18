@@ -20,7 +20,7 @@ export function announcementAddress(room: Room, source: Entity, commit: (candida
   const linked = room.links.some(link => link.to === source.id && link.input === 'in');
   const commanded = commandedInputs(reactions.filter(reaction => reaction !== existing)).has(`${source.id}/in`);
   if (linked || commanded) {
-    info.textContent = 'L’entrée suit déjà un fil ou une réaction. Modifiez son déclencheur dans Automatiser.';
+    info.textContent = 'L’entrée suit déjà un fil ou une réaction. Modifiez son déclencheur dans Orchestrer.';
     section.append(info);
     return section;
   }

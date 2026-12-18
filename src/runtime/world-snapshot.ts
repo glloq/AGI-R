@@ -1,3 +1,5 @@
+import { aiCastIds, type AiCastId } from '../content/ai-cast';
+import { faceIds } from '../content/console-faces';
 import * as z from 'zod/mini';
 import { capabilityIds } from '../content/level-settings';
 import { robotModeIds, type RobotModeId } from '../content/robot-modes';
@@ -21,6 +23,8 @@ const id = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/));
  * paths, visuals) are recomputed on restore, never stored.
  */
 /** One message of ZIA as the world keeps it. */
+/** Lot IA-3: the AIs of the cast other than ZIA. */
+const otherCast = aiCastIds.filter(id => id !== 'zia') as [Exclude<AiCastId, 'zia'>, ...Exclude<AiCastId, 'zia'>[]];
 const ziaMessage = {
   seq: z.int().check(z.gte(1)),
   text: z.optional(z.string().check(z.maxLength(200))),
@@ -30,6 +34,8 @@ const ziaMessage = {
   image: z.optional(z.enum(artworkIds)),
   /** What the player wrote to her, that this message answers (ZA-3). */
   asked: z.optional(z.string().check(z.maxLength(120))),
+  /** Lot IA-3: who of the cast wrote it (absent: ZIA). */
+  who: z.optional(z.enum(otherCast)),
 };
 
 export const worldSnapshotSchema = z.strictObject({
@@ -152,12 +158,19 @@ export const worldSnapshotSchema = z.strictObject({
   zia: z.optional(z.strictObject({
     seq: z.int().check(z.gte(0)),
     mood: z.enum(ziaMoods),
+    /** Lot IA-3: the moods of the other AIs of the cast. */
+    moods: z.optional(z.partialRecord(z.enum(otherCast), z.enum(ziaMoods))),
     affection: z.optional(z.int().check(z.gte(0), z.lte(100))),
     lastKeyword: z.optional(z.string().check(z.regex(/^[a-z][a-z0-9-]{0,39}$/))),
     heard: z.optional(z.record(z.string().check(z.regex(/^#?[a-z][a-z0-9-]{0,39}$/)), z.int().check(z.gte(0), z.lte(999)))),
     override: z.optional(z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)])),
     posts: z.array(z.strictObject({ ...ziaMessage, at: positive, via: z.enum(['network', 'speaker']), speaker: z.optional(id), answered: z.optional(z.int().check(z.gte(0), z.lt(ZIA_LIMITS.choices))) })).check(z.maxLength(ZIA_LIMITS.history)),
     pending: z.array(z.strictObject(ziaMessage)).check(z.maxLength(ZIA_LIMITS.pending)),
+  })),
+  /** Lot DG-1 (docs/98): the dialogues running, and the faces their nodes show; absent while none runs. */
+  dialogues: z.optional(z.strictObject({
+    runs: z.array(z.strictObject({ dialogue: id, node: id, until: z.optional(finite), seq: z.optional(z.int().check(z.gte(-1))) })).check(z.maxLength(32)),
+    faces: z.optional(z.partialRecord(z.enum(aiCastIds), z.strictObject({ face: z.enum(faceIds), until: finite }))),
   })),
   /** Statistics of the play (Z-12); absent while nothing was counted. */
   stats: z.optional(z.strictObject({

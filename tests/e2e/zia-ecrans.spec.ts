@@ -1,7 +1,7 @@
 // Lot Z-2 (docs/72 ; greg 2026-12-10, réponses 104, 105, 111) : le visage de ZIA sur un écran du kit,
 // posé depuis le rail, réglé dans l'inspecteur (teinte, regard, réaction), animé dans la vue.
 import { expect, test } from '@playwright/test';
-import { fixtureRoom, openTestRoom } from './helpers';
+import { fixtureRoom, openTestRoom, openTool } from './helpers';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -11,7 +11,7 @@ test('écran de ZIA : posé depuis le rail, teinte réglée, son visage dans la 
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
-  await left.getByRole('button', { name: 'Écrans', exact: true }).click();
+  await openTool(left, 'Écrans');
   const side = left.locator('[data-equipment-side]');
   await side.locator('[data-equipment-model="zia:monitor"]').click();
   await expect(view).toHaveAttribute('data-edit-selection', /^monitor-\d+$/);

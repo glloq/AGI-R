@@ -31,7 +31,7 @@ installSpecularReflections();
 import { contactMovers, ContactShadows, contactPatches, standingDecor, staysPut } from './contact-shadows';
 import { AnimationBinder } from './animation/binder';
 import { BeltVisual } from './animation/belt';
-import { ViewCone } from './animation/view-cone';
+import { coneBox, ViewCone } from './animation/view-cone';
 import { CameraMount, cameraMountMaterial } from './animation/camera-mount';
 import { coneColour, hasBracket } from '../content/camera-aim';
 import { frontYaw } from '../runtime/surveillance';
@@ -60,7 +60,7 @@ function footless(entities: readonly Entity[]) {
 const ROBOT_INK = 'robot';
 const NO_DEBUG: DebugLayers = { colliders: false, lights: false, zones: false, optics: false, physics: false };
 import { TransformGizmo } from './transform-gizmo';
-import { checkpointMarker, pitMarker } from './floor-markers';
+import { checkpointMarker, PIT_SIGN, pitMarker } from './floor-markers';
 import { orbitLook, placeOrbit, roomInterior, type Interior, type Orbit } from '../runtime/orbit-camera';
 import { LowPolyRobot } from './robot-lowpoly';
 import type { RobotRig } from './robot-rig';
@@ -93,7 +93,8 @@ import { localSize } from '../content/room-edit';
 import { consoleScreen, insertedDisk, screenKey } from '../runtime/console-screen';
 import { animatedZiaScreens, changesAlone, flatScreenView } from '../runtime/zia-screen';
 import { ZIA_MOODS } from '../content/zia';
-import { isZiaScreenModel, ziaCanvasSize, ziaColours, ziaScreenRect } from '../content/zia-screens';
+import { castOf } from '../content/ai-cast';
+import { isZiaScreenModel, screenColours, ziaCanvasSize, ziaScreenRect } from '../content/zia-screens';
 import { ConsoleScreen } from './console/screen';
 type ArcadeFaces = import('./kit/arcade-faces').ArcadeFaces;
 import { acrossDark, RoomLightMask, roomMaskUniforms } from './room-mask';
@@ -119,10 +120,17 @@ export interface RobotLook extends PhotoAim {
   mood?: MoodPose;
   /** A cinematic camera frames the picture instead of the orbit or the robot's eye. */
   cinematic?: CameraPose | undefined;
+  /**
+   * Leaving the start capsule (lot ROBOT-2, note 47): the camera glides slowly from the capsule's
+   * shot, or from the robot's eye, to the game's view (INTRO_TRANSITION instead of VIEW_TRANSITION).
+   */
+  slowTransition?: boolean;
 }
 
 /** Duration of the camera glide between the third-person view and the robot's eye (ms). */
 const VIEW_TRANSITION = 450;
+/** The same glide out of the start capsule's shot or eyes, slowed (lot ROBOT-2). */
+export const INTRO_TRANSITION = 1600;
 
 /** Surfaced boxes and markings keep their authored look: a kit pack never replaces them. */
 const packable = (entity: Entity) => !entity.surface && entity.mechanism?.type !== 'decal';
@@ -213,9 +221,14 @@ export class View {
   /** Soft glows round the lit lamps (GR-13): one draw call. */
   private lampGlows: LampGlows;
   /** The glows of the lamps and of the head lamp; those of the indicators are added to them (GR-15). */
-  private readonly baseGlows: readonly GlowLamp[];
+  private baseGlows: readonly GlowLamp[];
+  /** Which rooms of the plan are dark, as the view was built (lot LAMPES-1). */
+  private darkKey = '';
+  /** The programs of lights changed in the editor are being built: the view keeps its picture. */
+  private lightsHeld = false;
+  private lightsRun = 0;
   /** The objects whose indicator glows now, in the order of their glows. */
-  private glowing: readonly object[] = [];
+  private glowing: readonly Parameters<typeof indicatorGlow>[0][] = [];
   /** The visible beam of the head lamp, seen from outside (GR-14): one draw call, loaded when the lamp is first lit. */
   private lampBeam?: LampBeam;
   private beamLoading = false;
@@ -281,6 +294,11 @@ export class View {
   private readonly fill = new T.LightProbe();
   private readonly contact = new ContactShadows();
   private contactDirty = true;
+  /** Presses of the head already shown (ACTIONS-1). */
+  private strikesSeen = 0;
+  private strikeWorld: World | undefined;
+  /** The lamps lit when the still shadows were last stretched (RENDU-2). */
+  private contactLit = '';
   /** Debug layers of the Studio (collision boxes, lights, zones); off by default. */
   private debug?: { module: DebugModule; overlay: InstanceType<DebugModule['DebugOverlay']> };
   private debugLayers: DebugLayers = NO_DEBUG;
@@ -378,7 +396,9 @@ export class View {
   private readonly zoneResources: { dispose(): void }[] = [];
   private cameraReady = false;
   /** Camera move between the third-person view and the robot's eye (or back), and its start pose. */
-  private transition?: { start: number; position: T.Vector3; quaternion: T.Quaternion; toRobot: boolean };
+  private transition?: { start: number; position: T.Vector3; quaternion: T.Quaternion; toRobot: boolean; ms: number };
+  /** The last picture was a cinematic shot (the next one may glide from it, lot ROBOT-2). */
+  private wasShot = false;
   private robotView = false;
 
   /** True while the camera glides between views (a photo waits for the robot's own eye). */
@@ -529,6 +549,7 @@ export class View {
     this.animated = animatedEntities(world.room);
     const dark = world.room.floorPlan ? darkRooms(world.room.floorPlan, world.room.entities) : [];
     this.darkPlan = dark.includes(true);
+    this.darkKey = JSON.stringify(dark);
     this.roomMask = new RoomLightMask(world.room.floorPlan, dark, editable, world.room.entities);
     // A plan of several storeys: the storey above the robot is cut away while it is under it (GR-12).
     this.renderer.clippingPlanes = this.roomMask.storeyed && !editable ? [this.storeyCut] : [];
@@ -717,6 +738,8 @@ export class View {
   }
 
   draw(world: World, orbit: Orbit, zoom: number, scale: number, ticks: number, lamp: boolean, look: RobotLook) {
+    // Lamps edited (LAMPES-1): their programs are built first, the last picture stays meanwhile.
+    if (this.lightsHeld) return;
     // Edits since the last frame rebuild the lines once, never more often than frames are drawn.
     if (this.linesDirty) this.buildLines([...this.lineEntities.values()]);
     this.stage(world, orbit, zoom, scale, ticks, lamp, look);
@@ -1046,7 +1069,24 @@ export class View {
       // The belt's surface scrolls by what the simulation ran (still in the editor).
       item.belt?.update(object.position, this.editable ? 0 : world.beltTravel(entity.id), object.visible);
       if (item.mount?.update(object.position, frontYaw(entity), object.visible)) this.changes++;
-      if (item.cone?.update(object, object.visible && !this.editable && world.inputValue(entity.id, 'in') !== false, !this.editable && world.cameraSees(entity.id))) this.changes++;
+      // The sign of a hole blinks while R-01 is within a metre of it (PLATEFORMES-1), in play.
+      if (!this.editable && pitOf(entity)) {
+        const sign = object.getObjectByName(PIT_SIGN) as T.Mesh | undefined;
+        const [px, , pz] = world.player;
+        const near = Math.abs(px - entity.position[0]) < entity.size[0] / 2 + 1 && Math.abs(pz - entity.position[2]) < entity.size[2] / 2 + 1;
+        const lit = !near || Math.floor(world.seconds * 4) % 2 === 0;
+        const count = lit ? Infinity : sign?.userData.signFrom as number;
+        if (sign && sign.geometry.drawRange.count !== count) {
+          sign.geometry.setDrawRange(0, count);
+          this.changes++;
+        }
+      }
+      const shown = this.editable || (entity.mechanism?.type === 'security-camera' && entity.mechanism.cone && world.inputValue(entity.id, 'in') !== false);
+      if (item.cone?.update(object, object.visible && !!shown, !this.editable && world.cameraSees(entity.id))) {
+        this.changes++;
+        // Diagnostic for tests (OUTILS-3): the cameras whose cone is drawn.
+        this.renderer.domElement.dataset.viewCones = String(this.dynamic.filter(other => other.cone?.mesh.visible).length);
+      }
       if (item.rig && !item.posed) {
         // Parts and clips follow the inputs over simulation time (deterministic, visual only).
         const value = world.inputValue(entity.id, 'value');
@@ -1088,7 +1128,7 @@ export class View {
       let key = '';
       for (const item of this.ziaScreens.values()) {
         if (item.painted && !moving.has(item) && !changesAlone(item.entity)) continue;
-        const view = flatScreenView(item.entity, world.player, world.seconds, ZIA_MOODS[world.zia.state.mood].face, item.entity.screen?.show === 'scores' ? world.scoreBoardRows(item.entity) : undefined);
+        const view = flatScreenView(item.entity, world.player, world.seconds, (world.dialogues.faceOf(castOf(item.entity.zia), world.seconds) ?? ZIA_MOODS[world.zia.moodOf(castOf(item.entity.zia))].face), item.entity.screen?.show === 'scores' ? world.scoreBoardRows(item.entity) : undefined);
         if (item.screen.update(view, world.seconds)) this.changes++;
         item.painted = true;
         key += `${item.entity.id}:${view.face ?? view.image ?? view.mode}${view.gaze ? `@${view.gaze.join(',')}` : ''};`;
@@ -1130,7 +1170,16 @@ export class View {
       this.lamp.shadow.camera.updateProjectionMatrix();
       this.lampShadowKey = '';
     }
-    if (this.roomLights.update(world, this.editable && this.editLight === 'lit')) this.shadowsDirty = true;
+    if (this.roomLights.update(world, this.editable && this.editLight === 'lit')) {
+      this.shadowsDirty = true;
+      // The still shadows stretch away from the lamps that are lit (RENDU-2): rebuilt when one is
+      // switched on or off, not while a capsule's glow brightens.
+      const lit = this.roomLights.litKey();
+      if (lit !== this.contactLit) {
+        this.contactLit = lit;
+        this.contactDirty = true;
+      }
+    }
     // Glows follow their lamps (switched, dimmed, tinted): a frame only when one changed.
     this.syncIndicatorGlows();
     if (this.lampGlows.update()) {
@@ -1160,7 +1209,9 @@ export class View {
       // Play: merged patches of the props that never move; editor: of every solid (rebuilt on edits).
       const entities = this.editable ? this.dynamic.map(item => item.entity).filter(entity => !this.hiddenIds.has(entity.id)) : world.room.entities.filter(drawnInPlay);
       // What moves in play has no merged patch (it would stay behind): carried, pushed, animated.
-      this.contact.setPatches(contactPatches(entities, entity => this.editable || (staysPut(entity) && !this.animated.has(entity.id))));
+      // Without sun, each standing object also stretches a light shadow away from its closest lit lamp (RENDU-2).
+      const towards = this.sunOn ? undefined : (at: readonly [number, number, number]) => this.roomLights.towardsNearestLit(at, true);
+      this.contact.setPatches(contactPatches(entities, entity => this.editable || (staysPut(entity) && !this.animated.has(entity.id)), towards));
       // Play: blocks, lifts and doors keep a soft shadow that follows them.
       this.contact.setMovers(this.editable ? [] : contactMovers(entities));
       this.contactDirty = false;
@@ -1197,6 +1248,25 @@ export class View {
     this.rig.crouch(look.charge ?? 0);
     this.rig.holdObject(Boolean(world.heldObject));
     this.rig.warn?.(Boolean(world.body.overheated) && (!this.blinks || blinkOn(world.seconds)));
+    // ROBOT-3: a trainee level hides the arms under a cardboard box (the gripper is refused).
+    const trainee = Boolean(world.room.settings?.trainee);
+    this.rig.trainee?.(trainee);
+    if (this.renderer.domElement.dataset.robotTrainee !== String(trainee)) this.renderer.domElement.dataset.robotTrainee = String(trainee);
+    // ACTIONS-1: a control pressed with the head, a tap per key of a code (a new world starts at 0).
+    if (world !== this.strikeWorld) {
+      this.strikeWorld = world;
+      this.strikesSeen = world.strikes;
+    }
+    if (world.strikes !== this.strikesSeen) {
+      this.strikesSeen = world.strikes;
+      // The head turns to the control as it taps (E « aligne » R-01 on it): its yaw from the heading.
+      const target = world.strikeTarget ? world.room.entities.find(entity => entity.id === world.strikeTarget) : undefined;
+      const at = target ? world.position(target) : undefined;
+      const yaw = at ? Math.atan2(Math.sin(Math.atan2(-(at[0] - world.player[0]), -(at[2] - world.player[2])) - world.heading), Math.cos(Math.atan2(-(at[0] - world.player[0]), -(at[2] - world.player[2])) - world.heading)) : 0;
+      this.rig.strike?.(world.strikeTaps, yaw);
+      this.renderer.domElement.dataset.robotStrikes = String(world.strikes);
+      this.changes++;
+    }
     // A mood adds to the aim, within the neck's travel and the head's limits.
     const express = (mood: MoodPose) => {
       this.rig.express(mood);
@@ -1250,13 +1320,19 @@ export class View {
     this.lamp.visible = lamp;
     // Switching views: the camera glides from where it was to its new place (VIEW_TRANSITION ms).
     const now = performance.now();
+    const glide = look.slowTransition ? INTRO_TRANSITION : VIEW_TRANSITION;
     if (look.firstPerson !== this.robotView) {
       this.robotView = look.firstPerson;
       this.transition = this.cameraReady && !this.editable
-        ? { start: now, position: this.camera.position.clone(), quaternion: this.camera.quaternion.clone(), toRobot: look.firstPerson }
+        ? { start: now, position: this.camera.position.clone(), quaternion: this.camera.quaternion.clone(), toRobot: look.firstPerson, ms: glide }
         : undefined;
     }
-    const progress = this.transition ? Math.min(1, (now - this.transition.start) / VIEW_TRANSITION) : 1;
+    // ROBOT-2: the capsule's shot over, the camera glides from it instead of cutting.
+    if (this.wasShot && !look.cinematic && look.slowTransition && !this.editable) {
+      this.transition = { start: now, position: this.camera.position.clone(), quaternion: this.camera.quaternion.clone(), toRobot: look.firstPerson, ms: glide };
+    }
+    this.wasShot = Boolean(look.cinematic);
+    const progress = this.transition ? Math.min(1, (now - this.transition.start) / this.transition.ms) : 1;
     // The robot body hides once the camera is almost in its head (and shows at once on the way out).
     const hideRobot = look.firstPerson && progress > 0.8;
     // The spotlight is parented to the robot. In first person its housing is hidden independently.
@@ -1398,6 +1474,8 @@ export class View {
     const { changed, shadows } = this.binder.update(this.editable ? 0 : world.seconds);
     if (changed) this.changes++;
     if (shadows) this.shadowsDirty = true;
+    // Diagnostic for tests (lot AR-3): the pose of articulated models the animations hold.
+    if (changed && this.dynamic.some(item => item.rig && item.posed)) this.renderer.domElement.dataset.modelParts = this.dynamic.filter(item => item.rig).map(item => `${item.entity.id}: ${item.rig!.describe()}`).join('; ');
   }
 
   /** Edit mode: the engine whose values the visuals show (Studio preview), or none to show the document. */
@@ -1870,7 +1948,7 @@ export class View {
       const size = localSize(entity);
       const rect = ziaScreenRect(entity.model, size);
       // Lot Z-13: a score board draws its rows on a canvas twice as high.
-      const screen = new ConsoleScreen(size, { rect, canvas: ziaCanvasSize(rect, entity.screen?.show === 'scores' ? 2 : 1), colours: ziaColours[entity.zia?.tint ?? 'green'] });
+      const screen = new ConsoleScreen(size, { rect, canvas: ziaCanvasSize(rect, entity.screen?.show === 'scores' ? 2 : 1), colours: screenColours(entity.zia), who: entity.zia?.who, eyes: entity.zia?.eyes });
       object.add(screen.mesh);
       this.ziaScreens.set(entity.id, { entity, screen, painted: false });
     }
@@ -1880,8 +1958,9 @@ export class View {
       this.scene.add(belt.mesh);
     }
     let cone: ViewCone | undefined;
-    if (entity.mechanism?.type === 'security-camera' && entity.mechanism.cone) {
-      cone = new ViewCone(entity.mechanism.range, entity.mechanism.halfAngle, parseInt(coneColour(entity.mechanism).slice(1), 16));
+    // Every camera has its cone (lot OUTILS-3): always drawn in the Lab, in the game only when the author shows it.
+    if (entity.mechanism?.type === 'security-camera') {
+      cone = new ViewCone(entity.mechanism.range, entity.mechanism.halfAngle, parseInt(coneColour(entity.mechanism).slice(1), 16), coneBox(this.world?.room.floorPlan, entity.position));
       this.scene.add(cone.mesh);
     }
     let mount: CameraMount | undefined;
@@ -1954,6 +2033,92 @@ export class View {
     for (const entity of entities) moved = this.roomLights.moveLight(entity) && moved;
     this.invalidateShadows();
     return moved;
+  }
+
+  /**
+   * Editor (lot LAMPES-1, greg 2026-12-18): lamps added, removed or set otherwise (colour, power,
+   * reach, kind, shadow, state at the start). Their lights change in this view, the budget is
+   * shared again and the glows follow: no new view, the Lab is not held. False when the change
+   * needs a new view (a room of the plan becomes dark or lit, a capsule's light).
+   */
+  editLights(room: Pick<World['room'], 'entities' | 'floorPlan'>, ready?: () => void) {
+    if (!this.editable) throw new Error('La vue n’est pas en mode édition.');
+    const dark = room.floorPlan ? darkRooms(room.floorPlan, room.entities) : [];
+    if (JSON.stringify(dark) !== this.darkKey) return false;
+    const counts = this.lightCounts();
+    if (!this.roomLights.sync(room.entities)) return false;
+    // Diagnostics: lamp edits made in this view (no new one).
+    const canvas = this.renderer.domElement;
+    canvas.dataset.lightEdits = String(Number(canvas.dataset.lightEdits ?? 0) + 1);
+    this.applyShadowPlan();
+    this.baseGlows = this.roomLights.glowLamps();
+    this.lampGlows.dispose();
+    this.lampGlows = new LampGlows([...this.baseGlows, ...this.glowing.map(item => indicatorGlow(item))]);
+    this.scene.add(this.lampGlows.mesh);
+    this.invalidateShadows();
+    this.changes++;
+    // Same lights per kind (a colour, a power, a reach, a lamp past the budget): no program changes.
+    if (this.lightCounts() !== counts) this.compileLights(ready);
+    return true;
+  }
+
+  /** The lights the shaders count (kind, shadow): another count builds every lit program again. */
+  private lightCounts() {
+    const counts: Record<string, number> = {};
+    this.scene.traverseVisible(object => {
+      if (!(object as T.Light).isLight) return;
+      const key = `${object.type}${object.castShadow ? '+' : ''}`;
+      counts[key] = (counts[key] ?? 0) + 1;
+    });
+    return JSON.stringify(Object.entries(counts).sort());
+  }
+
+  /**
+   * The programs of the new lights (another count of lamps per kind changes every lit material's
+   * shader) are built while the view keeps its last picture: one object at a time, the page
+   * answering between two (lot LAMPES-1). `ready` asks for the next frame once they are linked.
+   */
+  private compileLights(ready?: () => void) {
+    const run = ++this.lightsRun;
+    this.lightsHeld = true;
+    const before = this.renderer.info.programs?.length ?? 0;
+    const release = () => {
+      if (run !== this.lightsRun) return;
+      this.lightsHeld = false;
+      // Diagnostics: the programs the last lamp edit built.
+      this.renderer.domElement.dataset.lightPrograms = String((this.renderer.info.programs?.length ?? 0) - before);
+      this.changes++;
+      ready?.();
+    };
+    void (async () => {
+      if (this.disposed || this.renderer.getContext().isContextLost()) return;
+      this.camera.updateMatrixWorld();
+      this.roomMask.prepare(this.scene, this.camera, this.lamp, this.led());
+      this.roomLights.prepare(this.scene);
+      if (this.renderer.extensions.has('KHR_parallel_shader_compile')) {
+        await this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
+        return;
+      }
+      const firsts = new Map<string, T.Object3D>();
+      this.scene.traverseVisible(object => {
+        const material = (object as T.Mesh).material as T.Material | T.Material[] | undefined;
+        if (!material || !(object instanceof T.Mesh || object instanceof T.Points || object instanceof T.Line || object instanceof T.Sprite)) return;
+        for (const one of Array.isArray(material) ? material : [material]) {
+          const kind = `${one.uuid}:${(object as T.InstancedMesh).isInstancedMesh ? 'i' : ''}${(object as T.SkinnedMesh).isSkinnedMesh ? 's' : ''}${object.type}`;
+          if (!firsts.has(kind)) firsts.set(kind, object);
+        }
+      });
+      let since = performance.now();
+      for (const object of firsts.values()) {
+        if (run !== this.lightsRun || this.disposed || this.renderer.getContext().isContextLost()) return;
+        const materials = this.renderer.compile(object, this.camera, this.scene);
+        for (const material of materials) (this.renderer.properties.get(material) as { currentProgram?: { getUniforms(): unknown } }).currentProgram?.getUniforms();
+        if (performance.now() - since > BOOT_SLICE_MS) {
+          await new Promise(resolve => setTimeout(resolve, 0));
+          since = performance.now();
+        }
+      }
+    })().finally(release);
   }
 
   /** Replaces the routes of the level (an edit, or their module just loaded): drawn at the next frame. */
@@ -2413,7 +2578,7 @@ export class View {
       const moving = animatedZiaScreens(this.ziaScreens.values(), world.player);
       for (const item of this.ziaScreens.values()) {
         if (item.painted && !moving.has(item) && !changesAlone(item.entity)) continue;
-        const view = flatScreenView(item.entity, world.player, world.seconds, ZIA_MOODS[world.zia.state.mood].face, item.entity.screen?.show === 'scores' ? world.scoreBoardRows(item.entity) : undefined);
+        const view = flatScreenView(item.entity, world.player, world.seconds, (world.dialogues.faceOf(castOf(item.entity.zia), world.seconds) ?? ZIA_MOODS[world.zia.moodOf(castOf(item.entity.zia))].face), item.entity.screen?.show === 'scores' ? world.scoreBoardRows(item.entity) : undefined);
         key += item.painted ? screenKey(view) + item.screen.motionKey(view, world.seconds) + ';' : 'new;';
       }
     }

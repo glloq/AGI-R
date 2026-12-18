@@ -3,7 +3,7 @@ import {
   ASSET_CLIP_KEYS, ASSET_CLIP_LIMIT, ASSET_PART_LIMIT, assetFamilies, budgetAdvice, checkMeshAsset, keepClipParts, meshOf, migrateMeshAsset, newMeshAsset, summarize, subtree, worldMatrix, type AssetClip, type AssetMaterial, type AssetNode, type AssetPart, type AssetResolver, type MeshAsset,
   withoutNegativeZero,
 } from '../../content/mesh-asset';
-import { clipDuration, clipShares, pivotPoint, type PivotPreset } from '../../content/mesh-asset-parts';
+import { clipDuration, clipShares, modelledShare, pivotPoint, type PivotPreset } from '../../content/mesh-asset-parts';
 import {
   addMaterial, addMeshNode, applyTransform, arrayCircular, arrayLinear, dropToGround, duplicateNodes, editMesh, groupNodes, makeIndependent, materialUses,
   booleanNodes, mergeNodes, mirrorNode, nodesBounds, originToBase, removeMaterial, removeNodes, reparent, rotateNodes, scaleNodes, separateFaces, setProtected, shareMaterials,
@@ -43,8 +43,10 @@ export const meshModes = [
   { id: 'paint', label: 'Apparence', key: '3', hint: 'Couleurs par face ou par sommet, zones (finition, lumineuse), rendu en jeu' },
   { id: 'uv', label: 'UV', key: '4', hint: 'Projections boîte, plane, cylindrique ; damier de contrôle' },
   { id: 'textures', label: 'Textures', key: '5', hint: 'Lot M08 : non disponible dans cette version' },
-  { id: 'optimize', label: 'Optimisation', key: '6', hint: 'Diagnostic, budget, nettoyage, matériaux partagés' },
-  { id: 'configure', label: 'Configuration', key: '7', hint: 'Rôle, solidité, famille, faces protégées, publication' },
+  { id: 'optimize', label: 'Optimisation', key: '6', hint: 'Diagnostic, budget, nettoyage, matériaux partagés, faces protégées' },
+  // The id stays « configure » (documents, tests, other lots): the work is making parts move.
+  { id: 'configure', label: 'Mouvement', key: '7', hint: 'Pièces mobiles, pivots, liaisons, clips : ce qui tourne ou coulisse, essayé dans la vue' },
+  { id: 'game', label: 'En jeu', key: '8', hint: 'Rôle, solidité, collisions, étiquettes, statut, publication' },
 ] as const;
 export type MeshMode = typeof meshModes[number]['id'];
 /** What a click chooses in Modélisation and Peinture: points, edges (vertex pairs) or faces. */
@@ -267,7 +269,7 @@ export class MeshEditorModel {
 
   setMode(mode: MeshMode) {
     if (mode === this.mode) return;
-    // The « Essayer » pose belongs to Configuration: elsewhere the asset is shown at rest.
+    // The « Essayer » pose belongs to Mouvement: elsewhere the asset is shown at rest.
     this.preview.clear();
     this.clipShown = undefined;
     // Edges are a modelling choice: elsewhere the chosen edges become the faces they close.
@@ -379,7 +381,7 @@ export class MeshEditorModel {
   hideFaces() {
     const id = this.selection.active;
     const mesh = this.activeMesh;
-    if (this.mode === 'assemble' || !id || !mesh) {
+    if (this.mode === 'assemble' || this.mode === 'game' || !id || !mesh) {
       this.report('Cacher : choisissez des faces d’un élément (Modélisation, Peinture).');
       return false;
     }
@@ -408,7 +410,7 @@ export class MeshEditorModel {
   }
 
   selectAll() {
-    if (this.mode === 'assemble' || this.mode === 'configure' && !this.activeMesh) {
+    if (this.mode === 'assemble' || this.mode === 'game' || this.mode === 'configure' && !this.activeMesh) {
       this.select(this.asset.nodes.filter(node => !node.parent).map(node => node.id));
       return;
     }
@@ -438,7 +440,7 @@ export class MeshEditorModel {
    * asset's top elements in Assemblage.
    */
   invertSelection() {
-    if (this.mode === 'assemble' || this.mode === 'configure' && !this.activeMesh) {
+    if (this.mode === 'assemble' || this.mode === 'game' || this.mode === 'configure' && !this.activeMesh) {
       const chosen = new Set(this.selection.nodes);
       this.select(this.asset.nodes.filter(node => !node.parent && !chosen.has(node.id)).map(node => node.id));
       return;
@@ -1538,12 +1540,26 @@ export class MeshEditorModel {
     return ok;
   }
 
-  separate() {
-    return this.apply('Séparer', asset => {
-      const { id, faces } = this.needFaces();
-      const made = separateFaces(asset, id, faces);
-      return { asset: made.asset, select: { nodes: [made.id], active: made.id, faces: [], vertices: [] } };
+  /**
+   * « Séparer » (P, docs/106): the chosen faces — or those the chosen points or edges close —
+   * become an element of their own, chosen. Returns its id (undefined: refused).
+   */
+  separate(): string | undefined {
+    let made: string | undefined;
+    const ok = this.apply('Séparer', asset => {
+      const id = this.needMesh();
+      const mesh = this.activeMesh!;
+      const edges = this.selection.edges ?? [];
+      const chosen = new Set(this.element === 'edge' ? verticesOfEdges(edges) : this.selection.vertices);
+      const faces = this.element === 'face' ? this.selection.faces
+        : this.element === 'edge' ? facesOfEdges(mesh, edges) : mesh.faces.filter(face => face.verts.every(v => chosen.has(v))).map(face => face.id);
+      if (!faces.length) throw new Error('Choisissez les faces à séparer (ou des points, des arêtes qui ferment des faces).');
+      if (faces.length === mesh.faces.length) throw new Error('Toutes les faces sont choisies : l’élément est déjà seul.');
+      const result = separateFaces(asset, id, faces);
+      made = result.id;
+      return { asset: result.asset, select: { nodes: [result.id], active: result.id, faces: [], vertices: [] }, message: 'Faces séparées en un élément ; son pivot se place avec l’outil « Pivot » (G).' };
     });
+    return ok ? made : undefined;
   }
 
   // ——— Peinture et matériaux ———
@@ -2308,7 +2324,7 @@ export class MeshEditorModel {
   }
 
   /**
-   * A part posed by hand in the view (Configuration, docs/53 § 7.6 quater): `share` of its travel
+   * A part posed by hand in the view (Mouvement, docs/53 § 7.6 quater): `share` of its travel
    * (0..1). A part of a clip is posed in the key at the time the clip shows — a key is added there
    * when there is none, with the pose the clip shows — and the steps sharing `key` are one step of
    * history (a drag). A part in no clip is only tried (« Essayer »: the view, nothing written).
@@ -2410,7 +2426,9 @@ export class MeshEditorModel {
   /** Shows a part at a share of its travel (0: rest) in the view. Never saved, never in the history. */
   setPreview(id: string, share: number) {
     if (this.clipShown && this.clip(this.clipShown.id)?.parts.includes(id)) this.clipShown = undefined;
-    if (share === 0) this.preview.delete(id); else this.preview.set(id, Math.max(-1, Math.min(1, share)));
+    // At its modelled pose (0 without a `min`, lot AR-4) the part needs no pose of its own.
+    const part = this.asset.config.parts.find(item => item.id === id);
+    if (share === (part ? modelledShare(part) : 0)) this.preview.delete(id); else this.preview.set(id, Math.max(-1, Math.min(1, share)));
     this.emit('preview');
   }
 

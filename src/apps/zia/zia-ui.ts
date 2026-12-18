@@ -3,6 +3,7 @@ import { consoleFaces, type FaceId } from '../../content/console-faces';
 import { ZIA_ANSWER_NETWORK, ZIA_MOODS, ZIA_NETWORK_WORDS, type ZiaNetwork } from '../../content/zia';
 import { paintFace } from '../../rendering/console/face-painter';
 import type { ZiaPost } from '../../runtime/zia';
+import { aiCast, type AiCastId } from '../../content/ai-cast';
 import type { World } from '../../runtime/world';
 
 /**
@@ -80,6 +81,30 @@ function paint(target: HTMLCanvasElement, id: FaceId) {
   g.fillStyle = '#041a0b';
   g.fillRect(0, 0, s, s);
   paintFace(g, consoleFaces[id], s / 2, s / 2 + 1, s * 0.34, '#a6ff3a');
+}
+
+type CastPainters = readonly [typeof import('../../rendering/console/cast-painter'), typeof import('../../runtime/face-motion'), typeof import('../../rendering/console/face-painter')['drawMark']];
+let castPainters: Promise<CastPainters> | undefined;
+
+/**
+ * Lot IA-3: the avatar of another AI of the cast, painted with her own face and colours (the painter
+ * comes on demand with her first message). `done` is called once painted.
+ */
+function paintCast(target: HTMLCanvasElement, who: Exclude<AiCastId, 'zia'>, id: FaceId, done: () => void) {
+  castPainters ??= Promise.all([import('../../rendering/console/cast-painter'), import('../../runtime/face-motion'), import('../../rendering/console/face-painter')])
+    .then(([cast, motion, faces]) => [cast, motion, faces.drawMark] as const);
+  void castPainters.then(([cast, motion, marks]) => {
+    const g = target.getContext('2d');
+    if (!g) return;
+    const s = target.width;
+    const member = aiCast[who];
+    g.fillStyle = member.background;
+    g.fillRect(0, 0, s, s);
+    const face = new motion.FaceMotion();
+    face.show(id, 0);
+    cast.paintCastFrame(g, who, face.frame(1), s / 2, s / 2 + 2, s * 0.42, member.ink, member.background, marks, 'socket');
+    done();
+  });
 }
 
 /** The network icon: four bars, lit as her network is. */
@@ -167,12 +192,15 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
   let notifyShown = '-';
   let phoneShown = '-';
   let painted = '';
+  let notifyPainted = '';
   const floating: { post: ZiaPost; node: HTMLElement; at: readonly [number, number, number]; until: number }[] = [];
   /** Pictures painted once per message, kept while the phone lists them. */
   const pictures = new Map<number, HTMLCanvasElement>();
   let paintArtwork: typeof import('../../rendering/surfaces/artworks').paintArtwork | undefined;
 
   const mood = () => zia.state.mood;
+  /** Lot IA-3: the AI whose message the notification shows. */
+  let speaking: AiCastId = 'zia';
   const typed = (post: ZiaPost, text: string) => (network === 2 && post.via === 'network' ? text.slice(0, Math.max(1, Math.floor((world.seconds - post.at) * TYPING))) : text);
 
   /** Shows or puts away the phone; it does not open without her network (greg, answer 481). */
@@ -226,6 +254,13 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
       const items: HTMLElement[] = [];
       const item = el('li', 'zia-phone-message');
       item.dataset.seq = String(post.seq);
+      // Lot IA-3: a message of another AI says who wrote it.
+      if (post.who) {
+        const who = el('strong', 'zia-phone-who', aiCast[post.who].name);
+        who.style.color = aiCast[post.who].ink;
+        item.append(who);
+        item.dataset.who = post.who;
+      }
       item.append(words('zia-phone-text', post, post === last ? typed(post, ziaText(post)) : ziaText(post)));
       if (post.image) {
         const canvas = network >= ZIA_ANSWER_NETWORK ? picture(post) : undefined;
@@ -264,6 +299,11 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
     if (key === notifyShown) return false;
     notifyShown = key;
     notify.hidden = !post && !waiting;
+    // Lot IA-3: the notification takes the colours of the AI that writes.
+    const member = aiCast[post?.who ?? 'zia'];
+    if (post?.who) notify.style.setProperty('--zia-ink', member.ink);
+    else notify.style.removeProperty('--zia-ink');
+    notify.dataset.who = member.id;
     notify.dataset.compact = String(!post);
     notifyNet.innerHTML = bars(network);
     notifyNet.dataset.level = String(network);
@@ -272,10 +312,13 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
       notifyText.textContent = text;
       if (post.symbol) notifyText.dataset.symbol = post.symbol;
       else delete notifyText.dataset.symbol;
-      notifyName.textContent = unread > 1 ? `ZIA · ${unread} messages` : 'ZIA';
+      const name = aiCast[post.who ?? 'zia'].name;
+      notifyName.textContent = unread > 1 ? `${name} · ${unread} messages` : name;
+      speaking = post.who ?? 'zia';
       notifyReply.hidden = !post.choices || post.answered !== undefined;
     } else if (waiting) {
       notifyName.textContent = 'ZIA';
+      speaking = 'zia';
       delete notifyText.dataset.symbol;
       notifyText.textContent = waiting > 1 ? `${waiting} messages en attente du réseau` : 'Un message en attente du réseau';
       notifyReply.hidden = true;
@@ -290,7 +333,11 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
     const node = el('div', 'zia-bubble');
     node.dataset.ziaBubble = String(post.seq);
     node.setAttribute('role', 'status');
-    node.append(el('strong', 'zia-bubble-name', 'ZIA'), words('zia-bubble-text', post, text));
+    node.append(el('strong', 'zia-bubble-name', aiCast[post.who ?? 'zia'].name), words('zia-bubble-text', post, text));
+    if (post.who) {
+      node.style.setProperty('--zia-ink', aiCast[post.who].ink);
+      node.dataset.who = post.who;
+    }
     bubbles.append(node);
     options.sound('zia-message', speaker.id);
     const [x, y, z] = speaker.position;
@@ -365,8 +412,15 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
       const face: FaceId = network === 0 ? 'offline' : ZIA_MOODS[mood()].face;
       if (face !== painted) {
         painted = face;
-        paint(notifyFace, face);
         paint(phoneFace, face);
+      }
+      // Lot IA-3: the notification shows the face of the AI that writes, in her own mood.
+      const who = speaking;
+      const notifyKey = `${who}|${who === 'zia' ? face : ZIA_MOODS[zia.moodOf(who)].face}`;
+      if (notifyKey !== notifyPainted) {
+        notifyPainted = notifyKey;
+        if (who === 'zia') paint(notifyFace, face);
+        else paintCast(notifyFace, who, ZIA_MOODS[zia.moodOf(who)].face, () => options.wake());
       }
       if (renderNotify()) changed = true;
       if (!phone.hidden && renderPhone()) changed = true;

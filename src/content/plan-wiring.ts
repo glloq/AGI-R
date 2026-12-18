@@ -7,7 +7,7 @@ import type { WiringGraph } from './wiring-graph';
  * The wiring of a level seen on its plan (lot PV-1, docs/91): the objects of the room as their
  * footprint from above, and the wires between them as lines. A logic block has no place in the
  * room (it stands « en coulisses »): a wire through blocks is drawn from the object it starts from
- * to each object it ends at, dashed. Pure: the atelier « Automatiser » draws it, tests read it.
+ * to each object it ends at, dashed. Pure: the atelier « Orchestrer » draws it, tests read it.
  */
 
 /** The storey whose floor is under a height of the world (15 cm of margin for its slab). */

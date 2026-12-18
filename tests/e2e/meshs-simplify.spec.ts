@@ -1,9 +1,10 @@
 // « Simplifier » de l'atelier Meshs (docs/53 § 7.3 octies) : en Optimisation, part des triangles
 // gardés et écart permis, une étape ; trop serré, rien n'est fait et c'est dit.
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { showMeshControl } from './helpers';
 
 async function reveal(page: Page, control: Locator) {
-  if (!await control.isVisible()) await page.locator('[data-mesh-tools] [data-mesh-more] summary').click();
+  await showMeshControl(page, control);
   return control;
 }
 
@@ -18,6 +19,7 @@ test('Meshs : Simplifier une icosphère, annuler, écart trop serré', async ({ 
   const message = page.locator('[data-mesh-message]');
   const status = page.locator('[data-mesh-status]');
 
+  await showMeshControl(page, page.locator('[data-mesh-primitive="icosphere"]'));
   await page.locator('[data-mesh-primitive="icosphere"]').dblclick();
   await expect(status).toHaveAttribute('data-triangles', '80');
   await page.locator('[data-mesh-mode="optimize"]').click();

@@ -39,7 +39,7 @@ import { capabilityCatalog } from '../../content/capability-catalog';
 import { capabilityOpLabels, capabilityOps } from '../../content/level-settings';
 
 /**
- * The reactions of the room in the atelier « Automatiser » (docs/45 § 9, § 11): on the left what
+ * The reactions of the room in the atelier « Orchestrer » (docs/45 § 9, § 11): on the left what
  * the author wrote — reactions grouped by puzzle, memories, in two tabs — and on the right the
  * card of the one chosen: « Quand », « Seulement si », « Faire », as stored, in three coloured
  * blocks. Every change is one ordinary change of the room (one undo step), validated by the
@@ -156,6 +156,7 @@ const pickGroups: readonly { readonly label: string; readonly picks: readonly Pi
     { id: 'terminal', label: 'Commander un terminal', hint: 'faire dire, dialogue, commande, indice…', icon: 'terminal', family: 'terminal' },
     { id: 'zia', label: 'ZIA écrit', hint: 'message, humeur, réponses, image', icon: 'message', family: 'terminal' },
     { id: 'zia-network', label: 'Réseau de ZIA', hint: 'coupure, retour', icon: 'terminal', family: 'terminal' },
+    { id: 'dialogue', label: 'Lancer un dialogue', hint: 'dessiné dans l’onglet ZIA', icon: 'message', family: 'terminal' },
     { id: 'clip', label: 'Une animation', hint: 'jouer, arrêter, attendre', icon: 'film', family: 'clip' },
   ] },
 ];
@@ -460,15 +461,16 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
    * sensor makes it act (`when`), or commanding it (`do`). Without a selection: a first trigger
    * and a first action found in the room.
    */
-  function newReaction(mode?: 'when' | 'do') {
+  /** `chosen` (AUTO-3, « Capacités »): the trigger or the action the author picked on the object. */
+  function newReaction(mode?: 'when' | 'do', chosen?: { readonly when?: Trigger; readonly step?: Step }) {
     if (!room || !editing()) return;
     if (reactions().length >= REACTION_LIMITS.reactions) return host.report(`Une salle compte au plus ${REACTION_LIMITS.reactions} réactions.`);
     const picked = objects().find(item => item.id === host.selected());
     const { starts, commands } = picked ? reactionShortcuts(room, picked) : {};
     const how = mode ?? (starts ? 'when' : commands ? 'do' : undefined);
-    const when: Trigger = (how === 'when' && starts?.make()) || defaultTrigger(picked?.id);
+    const when: Trigger = chosen?.when ?? ((how === 'when' && starts?.make()) || defaultTrigger(picked?.id));
     const target = objects().find(item => item.id !== picked?.id && objectActions(room!, item).length);
-    const first: Step = (how === 'do' && commands?.make()) || (target && objectActions(room, target)[0]?.make()) || { do: 'wait', seconds: 1 };
+    const first: Step = chosen?.step ?? ((how === 'do' && commands?.make()) || (target && objectActions(room, target)[0]?.make()) || { do: 'wait', seconds: 1 });
     const name = picked ? (how === 'do' ? `Commander ${picked.label}` : `Quand ${picked.label}`) : 'Nouvelle réaction';
     const id = freshId(name, roomIds(room));
     const reaction: Reaction = { id, label: name.slice(0, 80), when: [when], do: [first], rerun: 'ignore' };
@@ -622,6 +624,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if ('memory' in trigger) return `m:${trigger.memory}`;
     if ('clip' in trigger) return `c:${trigger.clip}`;
     if (trigger.on === 'terminal') return `t:${trigger.terminal}`;
+    if (trigger.on === 'stat-reaches') return `s:${trigger.stat}`;
     return trigger.on === 'message' ? 'msg' : trigger.on === 'every' ? 'time' : 'level';
   }
   function memoryTriggers(memory: Memory): [string, string, () => Trigger][] {
@@ -639,6 +642,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if (kind === 't') return terminalEvents.map(event => [event, terminalEventWords[event], () => ({ on: 'terminal', terminal: id, event })]);
     if (kind === 'msg') return [['message', 'est envoyé', () => ({ on: 'message', message: knownMessages()[0] ?? 'signal' })]];
     if (kind === 'time') return [['every', 'toutes les…', () => ({ on: 'every', seconds: 2 })]];
+    if (kind === 's') return [['stat-reaches', 'atteint…', () => ({ on: 'stat-reaches', stat: id as StatId, compare: 'at-least', value: 1 })]];
     return [['level-starts', 'commence', () => ({ on: 'level-starts' })], ['objectives-done', 'est résolu (tous les objectifs)', () => ({ on: 'objectives-done' })]];
   }
   function triggerRow(trigger: Trigger, index: number, count: number) {
@@ -653,13 +657,14 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       { group: 'Mémoires', options: memoryOptions() },
       { group: 'Animations', options: clipOptions() },
       { group: 'ZIA', options: terminalOptions() },
+      { group: 'Statistiques de la partie', options: statIds.map(stat => [`s:${stat}`, PLAY_STATS[stat].label] as [string, string]) },
       { group: 'Autres', options: [['level', 'le niveau'], ['msg', 'un message'], ['time', 'le temps qui passe']] },
     ], subject, value => { const first = triggerEvents(value)[0]; if (first) set(first[2]()); }, 'Ce qui déclenche'));
     if ('entity' in trigger) row.append(pipetteButton(`${key}.subject`, id => { const entity = entityOf(id); const made = entity ? objectTriggers(entity).find(choice => choice.value === triggerChoice(trigger)) ?? objectTriggers(entity)[0] : undefined; if (!made) return false; set(made.make()); return true; }));
     const events = triggerEvents(subject);
     row.append(select(`${key}.event`, events.map(([value, text]) => [value, text] as const), triggerChoice(trigger), value => { const made = events.find(([item]) => item === value); if (made) set(made[2]()); }, 'Ce qui arrive'));
     if (trigger.on === 'held' || trigger.on === 'every') row.append(numberField(`${key}.seconds`, trigger.seconds, seconds => set({ ...trigger, seconds }), { min: 0.1, max: REACTION_LIMITS.wait, step: 0.1, label: 'Secondes' }), ' s');
-    if (trigger.on === 'reaches' || trigger.on === 'memory-reaches') {
+    if (trigger.on === 'reaches' || trigger.on === 'memory-reaches' || trigger.on === 'stat-reaches') {
       row.append(select(`${key}.compare`, comparisons.map(mode => [mode, mode === 'equal' ? 'exactement' : comparisonWords[mode].replace('vaut ', '')] as const), trigger.compare, compare => set({ ...trigger, compare: compare as Comparison }), 'Comparaison'));
       row.append(numberField(`${key}.value`, trigger.value, value => set({ ...trigger, value }), { label: 'Valeur' }));
     }
@@ -813,6 +818,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       case 'say': return { do: 'say', text: 'Message au joueur', seconds: 4 };
       case 'zia': return { do: 'zia', text: 'Bonjour R-01 !' };
       case 'zia-network': return { do: 'zia-network', value: 0 };
+      case 'dialogue': { const first = room?.dialogues?.[0]; return first ? { do: 'dialogue', dialogue: first.id } : undefined; }
       case 'scores': return { do: 'scores' };
       case 'capability': return subjectStep(`k:${capabilityCatalog[0]!.id}`);
       case 'send': return { do: 'send', message: knownMessages()[0] ?? 'signal' };
@@ -831,6 +837,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if (id === 'clip' && !room?.animations?.clips.length) return 'aucune animation dans la salle';
     if (id === 'object' && !objectStep()) return 'aucun objet à commander';
     if (id === 'terminal' && !terminals().length) return 'aucun terminal programmé (page « ZIA »)';
+    if (id === 'dialogue' && !room?.dialogues?.length) return 'aucun dialogue (onglet « ZIA », section « Dialogues »)';
     if ((id === 'wait-until' || id === 'if') && !defaultTerm()) return 'rien à lire dans la salle';
     return undefined;
   }
@@ -958,7 +965,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       { group: 'Sons et textes', options: [['sound', 'Jouer un son'], ['say', 'Afficher un message au joueur'], ['scores', 'Afficher les scores']] },
       { group: 'Capacités du robot', options: capabilityCatalog.map(item => [`k:${item.id}`, item.label] as const) },
       { group: 'Messages', options: [['send', 'Envoyer un message']] },
-      { group: 'ZIA', options: [['zia', 'ZIA écrit'], ['zia-network', 'Réseau de ZIA'], ...terminalOptions()] },
+      { group: 'ZIA', options: [['zia', 'ZIA écrit'], ['zia-network', 'Réseau de ZIA'], ...(room?.dialogues?.length || step.do === 'dialogue' ? [['dialogue', 'Lancer un dialogue'] as const] : []), ...terminalOptions()] },
       { group: 'Déroulement', options: [...control, ['stop-reaction', 'Arrêter une réaction']] },
     ], subject, value => {
       const next = subjectStep(value, 'entity' in step ? step.entity : host.selected());
@@ -997,6 +1004,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
           value => put(value ? { do: 'scores', board: value } : { do: 'scores' }), 'Tableau'));
         break;
       }
+      case 'dialogue': line.append(select(`${key}.dialogue`, (room?.dialogues ?? []).map(item => [item.id, item.label] as const), step.dialogue, dialogue => put({ ...step, dialogue }), 'Dialogue')); break;
       case 'send': line.append(textField(`${key}.message`, step.message, text => put({ ...step, message: toId(text) }), { label: 'Nom du message', list: 'rx-messages', max: 60 })); break;
       case 'terminal': {
         const program = terminals().find(item => item.id === step.terminal);
@@ -1677,7 +1685,9 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       event.stopPropagation();
     }, { signal });
   }
-  root.addEventListener('keydown', event => {
+  // The card can be docked outside `root` (AUTO-4b): its keys are heard on the card itself.
+  const work = q('.rx-work');
+  const keys = (event: KeyboardEvent) => {
     const target = event.target as HTMLElement;
     const ctrl = event.ctrlKey || event.metaKey;
     const key = event.key.toLowerCase();
@@ -1698,7 +1708,9 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       picker = undefined;
       renderCard();
     }
-  }, { signal });
+  };
+  work.addEventListener('keydown', keys, { signal });
+  root.addEventListener('keydown', event => { if (!work.contains(event.target as Node)) keys(event); }, { signal });
 
   return {
     /** The room changed (or the mode): the list again, and the card when what it shows changed elsewhere. */
@@ -1767,13 +1779,26 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     /** Leaving the view or the atelier: no more keys posed, the view shows the room again. */
     showList,
     release() { showList(); posing.stop(true); posing.show(false); },
+    /**
+     * AUTO-4b (docs/97): the card shown in another place (the right panel, next to the graph),
+     * or back in its own view (`undefined`). The same element: its listeners stay.
+     */
+    dock(target: HTMLElement | undefined) {
+      if (target) { if (work.parentElement !== target) target.append(work); }
+      else if (work.parentElement !== root) root.insertBefore(work, journal);
+      work.toggleAttribute('data-docked', !!target);
+    },
     /** Opens the card of a reaction (from elsewhere: an inspector, a sentence). */
     open(id: string) { if (reactions().some(item => item.id === id)) choose({ kind: 'reaction', id }); },
     /** Opens the card of a memory (from « Logique du niveau »). */
     openMemory(id: string) { if (memories().some(item => item.id === id)) choose({ kind: 'memory', id }); },
     /** Starts a new reaction from the object selected: started by it, or commanding it. */
     insertReaction,
-    create: (mode?: 'when' | 'do') => newReaction(mode),
+    create: (mode?: 'when' | 'do', chosen?: { readonly when?: Trigger; readonly step?: Step }) => newReaction(mode, chosen),
+    /** AUTO-4e.3 (docs/97): what the graph creates, the card chosen (the id, or undefined when refused). */
+    newMemory() { const before = chosen; newMemory(); return chosen !== before && chosen?.kind === 'memory' ? chosen.id : undefined; },
+    newLink() { linkHost.choose('new'); return chosen?.kind === 'link'; },
+    useModel(index: number) { const before = chosen; useModel(index); return chosen !== before && chosen?.kind === 'reaction' ? chosen.id : undefined; },
   };
 }
 export type ReactionsPanel = ReturnType<typeof mountReactionsPanel>;
