@@ -334,7 +334,7 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     const settings = branch('level:settings', 'Réglages du niveau', 'Réglages', {
       mark: iconMark('sliders', 'Réglages'),
       children: () => LEVEL_SETTINGS.map(tab => branch(`level:tab:${tab.id}`, tab.label, tab.id === 'objectives' && objectives ? `${objectives} étape(s)` : '', {
-        title: `${tab.hint} : ouvrir « Réglages niveau », onglet « ${tab.label} »`,
+        title: `${tab.hint} : ouvrir « Réglages du niveau », onglet « ${tab.label} »`,
         onClick: () => level?.openTab(tab.id),
       })),
     });

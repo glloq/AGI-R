@@ -71,7 +71,7 @@ test('Réglages niveau : onglets au clavier, chargement et Browser Protocol édi
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
-  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  await page.getByRole('button', { name: 'Réglages du niveau', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: /^Réglages du niveau/ });
   await expect(dialog).toBeVisible();
   // At least three quarters of the page.
@@ -127,7 +127,7 @@ test('Réglages niveau : onglets au clavier, chargement et Browser Protocol édi
   expect(room.settings.browserProtocol.cookies).toEqual([{ id: 'cookie-1', on: { type: 'enter' }, name: 'agi-r-cookie-1', value: 'R01-B2-ALPHA' }]);
   expect(room.settings.browserProtocol.console).toHaveLength(1);
   // Ctrl+Z in the modal undoes the last change (the cookie value).
-  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  await page.getByRole('button', { name: 'Réglages du niveau', exact: true }).click();
   await dialog.getByRole('tab', { name: 'Browser Protocol' }).focus();
   await page.keyboard.press('Control+z');
   await expect(dialog.locator('[data-browser-cookie="cookie-1"]').getByLabel('Valeur')).toHaveValue('R01-ARCHIVE');
@@ -137,7 +137,7 @@ test('Réglages niveau : onglets au clavier, chargement et Browser Protocol édi
   await page.getByRole('dialog', { name: 'Exporter la scène' }).getByRole('button', { name: 'Fermer' }).click();
   room = await downloadRoom(page);
   expect(room.settings.browserProtocol.cookies[0].value).toBe('R01-ARCHIVE');
-  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  await page.getByRole('button', { name: 'Réglages du niveau', exact: true }).click();
   await dialog.getByRole('button', { name: 'Tester le niveau' }).click();
   await expect(page.getByRole('button', { name: 'Éditer' })).toBeVisible();
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
@@ -147,7 +147,7 @@ test('Réglages niveau, Chargement : couleurs et animation de la boule du Neural
   await openTestRoom(page, fixtureRoom('salles/archives'));
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
-  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  await page.getByRole('button', { name: 'Réglages du niveau', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: /^Réglages du niveau/ });
   await dialog.getByRole('tab', { name: 'Chargement' }).click();
   await expect(dialog.getByRole('heading', { name: 'Neural Boot du jeu' })).toBeVisible();

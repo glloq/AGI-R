@@ -37,7 +37,7 @@ test('Studio : les réglages du robot (inspecteur) règlent une capacité, expor
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
   // « Réglages niveau » no longer has a Robot tab: the robot is set in the inspector.
-  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  await page.getByRole('button', { name: 'Réglages du niveau', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: /^Réglages du niveau/ });
   await expect(dialog.getByRole('tab', { name: 'Robot' })).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Fermer' }).click();
@@ -49,7 +49,7 @@ test('Studio : les réglages du robot (inspecteur) règlent une capacité, expor
   await block.getByLabel(/^Saut/).selectOption('disk');
   await expect(block.locator('[data-capability-state="jump"]')).toHaveText('Au départ : à installer');
   // The check tab warns: no floppy of the room grants the jump; its button comes back to the robot.
-  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  await page.getByRole('button', { name: 'Réglages du niveau', exact: true }).click();
   await expect(dialog.getByRole('tab', { name: /^Vérification \(\d+\)$/ })).toBeVisible();
   await dialog.getByRole('tab', { name: /^Vérification/ }).click();
   const issue = dialog.locator('.level-issues li', { hasText: 'Saut « par disquette » : aucune disquette de la salle ne l’accorde' });
@@ -62,7 +62,7 @@ test('Studio : les réglages du robot (inspecteur) règlent une capacité, expor
   await block.getByLabel(/^Saut/).selectOption('');
   expect((await downloadRoom(page)).settings).toEqual({ capabilities: { lamp: 'off' } });
   // The modal reopens on the last tab used (« Vérification »).
-  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  await page.getByRole('button', { name: 'Réglages du niveau', exact: true }).click();
   await expect(dialog.getByRole('tab', { name: /^Vérification/ })).toHaveAttribute('aria-selected', 'true');
   // Play from the modal: the edited room forbids the lamp.
   await dialog.getByRole('button', { name: 'Tester le niveau' }).click();

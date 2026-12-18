@@ -218,7 +218,7 @@ export function mountLightingPanel(host: HTMLElement, editor: Editor) {
       return item;
     }));
     body.replaceChildren(
-      el('p', { className: 'hint' }, `${lights.length} lumière(s) dans la salle. Chaque réglage s’applique aussitôt et s’annule avec Ctrl+Z. L’ambiance et la vue en édition sont dans « Réglages niveau ».`),
+      el('p', { className: 'hint' }, `${lights.length} lumière(s) dans la salle. Chaque réglage s’applique aussitôt et s’annule avec Ctrl+Z. L’ambiance et la vue en édition sont dans « Réglages du niveau ».`),
       el('h3', {}, 'Ombres portées par profil'), summary,
       el('h3', {}, 'Lumières de la salle'),
       ...(lights.length ? lights.map(entity => lightRow(entity, entity.mechanism as LightMechanism))
