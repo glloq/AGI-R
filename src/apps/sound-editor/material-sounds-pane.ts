@@ -3,6 +3,7 @@ import { el } from '../dom';
 const tagged = <T extends HTMLElement>(node: T, data: Record<string, string>) => { Object.assign(node.dataset, data); return node; };
 import type { Room } from '../../content/room';
 import type { VariantId } from '../../audio/cues';
+import type { ActionSound } from '../../content/sound-cues';
 import { entityFamily, knockable, objectImpact, SOUND_FAMILIES, SOUND_FAMILY_LABELS, type FamilySounds, type SoundFamily } from '../../content/material-sounds';
 import type { Entity } from '../../content/room';
 
@@ -21,7 +22,16 @@ export interface MaterialPaneHost {
   roll(family: SoundFamily, sound: VariantId | undefined): void;
   /** Shows an object on the plan (SONS-2): the plan goes to its storey and marks it. */
   locate?(entity: Entity): void;
+  /** The rows of sounds of the robot or of the system (note 69): their choice and « Écouter ». */
+  actions?(room: Room, keys: readonly ActionSound[]): HTMLElement[];
 }
+
+/**
+ * Note 69 (greg): the noises of R-01 and of the system's interactions, in « Matières » too (they
+ * are also in the robot's settings): what the robot's body makes, then what the machines answer.
+ */
+export const ROBOT_NOISES: readonly ActionSound[] = ['bump', 'landing', 'jump', 'capsule-open', 'robot-unfold', 'robot-ready', 'grip-ok', 'grip-error', 'push', 'pickup', 'photo'];
+export const SYSTEM_NOISES: readonly ActionSound[] = ['console-ok', 'console-error', 'console-disk', 'control-error', 'answer-error', 'zia-message', 'zia-network'];
 
 /** The level with one object's own choc set (undefined: its family's again; « silent »: none). */
 export function withObjectImpact(room: Room, id: string, sound: VariantId | 'silent' | undefined): Room {
@@ -63,15 +73,26 @@ export function withFamilySound(room: Room, family: SoundFamily, use: keyof Fami
 
 export function materialSoundsPane(host: MaterialPaneHost) {
   const rows = el('div', { className: 'material-sounds-rows' });
+  const robot = el('div', { className: 'material-sounds-rows material-robot-rows' });
   const pane = tagged(el('div', { className: 'sound-tab-pane material-sounds' },
+    robot,
     el('p', { className: 'sound-result-count' }, 'Chaque matière a déjà un son de choc et de roulement. Changez une ligne seulement si le niveau veut le sien.'),
     rows), { materialSounds: '' });
 
   // The lists of objects opened stay open when the pane is drawn again (an edit, an undo).
   const opened = new Set<SoundFamily>();
+  const robotOpen = new Set<string>(['robot']);
   function refresh() {
     const room = host.room();
-    if (!room) { rows.replaceChildren(); return; }
+    if (!room) { rows.replaceChildren(); robot.replaceChildren(); return; }
+    // Note 69: R-01 and the system first, folded lists (kept open or shut through a redraw).
+    robot.replaceChildren(...(host.actions ? ([['robot', 'Bruits de R-01', ROBOT_NOISES], ['system', 'Interactions du système', SYSTEM_NOISES]] as const).map(([id, label, keys]) => {
+      const group = tagged(el('details', { className: 'material-row material-robot', open: robotOpen.has(id) },
+        el('summary', {}, el('strong', {}, label), el('span', { className: 'sound-source-type' }, `${keys.length} sons`)),
+        ...host.actions!(room, keys)), { materialRobot: id }) as HTMLDetailsElement;
+      group.ontoggle = () => { if (group.open) robotOpen.add(id); else robotOpen.delete(id); };
+      return group;
+    }) : []));
     const counts = familyCounts(room);
     const library = Object.entries(room.settings?.soundLibrary ?? {}) as [VariantId, { label: string } | undefined][];
     rows.replaceChildren(...SOUND_FAMILIES.map(family => {

@@ -17,3 +17,14 @@ describe('AMBIANCES-1 : points de son continu posés depuis Outils', () => {
     expect(() => createPiece(room, 'ambience:inconnu')).toThrow();
   });
 });
+
+import { ACTION_SOUNDS } from '../src/content/sound-cues';
+import { ROBOT_NOISES, SYSTEM_NOISES } from '../src/apps/sound-editor/material-sounds-pane';
+
+describe('note 69 : bruits du robot et du système dans Matières', () => {
+  it('chaque son du robot et du système est dans une des deux listes, une seule fois', () => {
+    const listed = [...ROBOT_NOISES, ...SYSTEM_NOISES];
+    expect(new Set(listed).size).toBe(listed.length);
+    expect([...listed].sort()).toEqual(Object.keys(ACTION_SOUNDS).sort());
+  });
+});
