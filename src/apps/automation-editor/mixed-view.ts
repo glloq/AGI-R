@@ -11,6 +11,7 @@ import { drawLogicGraph } from './logic-graph-view';
 import { graphConnection } from '../../content/graph-connect';
 import { ABILITY_DRAG } from './abilities-panel';
 import { palette } from '../../content/wiring-palette';
+import { reactionModels } from '../../content/reaction-models';
 import type { Step, Trigger } from '../../content/reactions';
 
 const origin: Record<LogicSystem, string> = {
@@ -26,7 +27,7 @@ const origin: Record<LogicSystem, string> = {
  */
 /** `wire`: a « tant que » wire pulled in the graph (AUTO-4c), through the wiring's own rules. */
 export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, commit: (room: Room) => boolean, create: LogicIndexHost['create'], select?: (id: string) => void,
-  wire?: (from: string, to: string, input: string) => void, addBlock?: (block: string) => void) {
+  wire?: (from: string, to: string, input: string) => void, addBlock?: (block: string) => void, make?: (what: string) => void) {
   const search = el('input', { type: 'search', placeholder: 'Objet, action, signal…', 'aria-label': 'Chercher dans la synthèse' });
   const result = el('div', { class: 'mixed-lines', 'data-logic-graph': '' });
   let room: Room | undefined;
@@ -50,6 +51,17 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
   block.onchange = () => { const id = block.value; block.value = ''; if (id) addBlock?.(id); };
   block.hidden = !addBlock;
   const context = el('div', { class: 'mixed-context', hidden: '' }, name, related, when, command, block);
+  // AUTO-4e.3 (docs/97): what « Réactions » created on its own (memory, state link, puzzle model),
+  // created here; its card opens at the right, the graph kept.
+  const add = el('select', { 'aria-label': 'Créer', 'data-mixed-new': '', title: 'Créer une réaction, une mémoire, un lien d’état ou une énigme toute prête' });
+  add.append(new Option('+ Nouveau…', ''), new Option('Réaction', 'reaction'), new Option('Mémoire', 'memory'), new Option('Lien d’état', 'link'));
+  const models = document.createElement('optgroup');
+  models.label = 'Énigmes toutes prêtes';
+  reactionModels.forEach((model, index) => models.append(new Option(model.label, `model:${index}`)));
+  add.append(models);
+  add.onchange = () => { const what = add.value; add.value = ''; if (what) make?.(what); };
+  add.hidden = !make;
+  families.before(add);
   root.append(filters, context, result);
   const sheets = mountSheets(root, commit, draw);
   sheets.bar.append(search);

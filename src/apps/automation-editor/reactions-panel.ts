@@ -1795,6 +1795,10 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     /** Starts a new reaction from the object selected: started by it, or commanding it. */
     insertReaction,
     create: (mode?: 'when' | 'do', chosen?: { readonly when?: Trigger; readonly step?: Step }) => newReaction(mode, chosen),
+    /** AUTO-4e.3 (docs/97): what the graph creates, the card chosen (the id, or undefined when refused). */
+    newMemory() { const before = chosen; newMemory(); return chosen !== before && chosen?.kind === 'memory' ? chosen.id : undefined; },
+    newLink() { linkHost.choose('new'); return chosen?.kind === 'link'; },
+    useModel(index: number) { const before = chosen; useModel(index); return chosen !== before && chosen?.kind === 'reaction' ? chosen.id : undefined; },
   };
 }
 export type ReactionsPanel = ReturnType<typeof mountReactionsPanel>;

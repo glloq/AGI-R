@@ -97,3 +97,29 @@ test('graphe · un bloc logique branché sur l’objet choisi, puis tiré vers c
   await expect(rule).toBeVisible();
   await expect(rule).toContainText('Interrupteur libre');
 });
+
+test('graphe · « + Nouveau » crée mémoire, lien d’état et énigme toute prête, fiche à droite (AUTO-4e.3)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openTestRoom(page, fixtureRoom('salles/reactions'), { atelier: 'automatiser', start: 'sandbox' });
+  await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
+  await page.locator('[data-auto-view="mixed"]').click();
+  const add = page.locator('[data-mixed-new]');
+  const slot = page.locator('.studio-right .auto-reaction-slot');
+  // Une mémoire : sa fiche à droite, le graphe reste.
+  await add.selectOption('memory');
+  await expect(slot).toBeVisible();
+  await expect(slot).toContainText('Mémoire ·');
+  await expect(slot.locator('[data-rx-memory-keep]')).toBeVisible();
+  await expect(page.locator('[data-auto-view="mixed"]')).toHaveAttribute('aria-selected', 'true');
+  // Un lien d'état : sa fiche (« Faire … tant que … »).
+  await add.selectOption('link');
+  await expect(slot).toContainText('Lien d’état');
+  await expect(slot.locator('[data-rx-link-card]')).toBeVisible();
+  // Une énigme toute prête : la réaction écrite, sa fiche à droite.
+  const reactions = () => page.evaluate(() => document.querySelectorAll('[data-rx-list] [data-rx-reaction]').length);
+  const before = await reactions();
+  await add.selectOption({ label: 'Un bouton ouvre une porte' });
+  await expect.poll(reactions).toBeGreaterThan(before);
+  await expect(slot.locator('[data-rx-card]')).toContainText('Ouvrir');
+  await expect(page.locator('[data-auto-view="mixed"]')).toHaveAttribute('aria-selected', 'true');
+});

@@ -928,16 +928,17 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     docked = undefined;
   }
   /** In the graph: the card at the right, under the 3D view (false: the right panel is not shown). */
-  let docked: { kind: 'reaction' | 'memory' | 'rule'; id: string; input?: string } | undefined;
-  /** `id` undefined: the card shown now (a reaction just created). */
-  function dockReaction(id: string | undefined, kind: 'reaction' | 'memory' = 'reaction') {
+  let docked: { kind: 'reaction' | 'memory' | 'link' | 'rule'; id: string; input?: string } | undefined;
+  /** `id` undefined: the card shown now (a reaction just created; a state link chosen in the panel). */
+  function dockReaction(id: string | undefined, kind: 'reaction' | 'memory' | 'link' = 'reaction') {
     if (!rightBelow.isConnected) return false;
     if (docked?.kind === 'rule') undockReaction();
-    if (id === undefined) id = shownReaction?.id ?? '';
-    else if (kind === 'memory') reactionsPanel.openMemory(id); else reactionsPanel.open(id);
+    if (id === undefined) id = kind === 'reaction' ? shownReaction?.id ?? '' : '';
+    else if (kind === 'memory') reactionsPanel.openMemory(id); else if (kind === 'reaction') reactionsPanel.open(id);
     reactionsPanel.dock(slotBody);
     docked = { kind, id };
     slotTitle.textContent = kind === 'memory' ? `Mémoire · ${editor.document?.memories?.find(item => item.id === id)?.label ?? id}`
+      : kind === 'link' ? 'Lien d’état'
       : shownReaction?.id === id ? shownReaction.label : 'Réaction';
     reactionSlot.hidden = false;
     rightBelow.setAttribute('data-reaction', '');
@@ -963,6 +964,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     if (was?.kind === 'rule') { showView('wiring'); openRule({ to: was.id, input: was.input ?? 'in' }); return; }
     showView('reactions');
     if (was?.kind === 'memory') reactionsPanel.openMemory(was.id);
+    else if (was?.kind === 'link') reactionsPanel.showList(true);
     else if (was) { reactionsPanel.open(shownReaction?.id ?? was.id); reactionsPanel.showList(false); }
   };
   const logicIndex = mountLogicIndex(host.querySelector<HTMLElement>('[data-logic-index]')!, {
@@ -1192,6 +1194,14 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
         // Chosen in the room too: the graph shows it as a node, with its port to pull from.
         const made = editor.selection?.id;
         if (made) editor.select(made);
+      }, what => {
+        // AUTO-4e.3 (docs/97): created from the graph, its card at the right.
+        if (!editor.editing) return;
+        reactionsPanel.fill(editor.document!);
+        if (what === 'reaction') createReaction('when');
+        else if (what === 'memory') { const id = reactionsPanel.newMemory(); if (id) dockReaction(id, 'memory'); }
+        else if (what === 'link') { if (reactionsPanel.newLink()) dockReaction(undefined, 'link'); }
+        else if (what.startsWith('model:')) { const id = reactionsPanel.useModel(Number(what.slice(6))); if (id) dockReaction(id); }
       });
       mixed.fill(current, index(current), chosen);
     }
