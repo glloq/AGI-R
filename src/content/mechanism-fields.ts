@@ -138,7 +138,7 @@ export const mechanismFields: MechanismFields = {
   },
   'game-state': {
     read: { kind: 'choice', label: 'Actif quand', options: [['started', 'Le niveau a commencé'], ['complete', 'Tous les objectifs sont atteints'], ['objective', 'Une étape des objectifs est atteinte']] },
-    step: { kind: 'text', label: 'Identifiant de l’étape', maxLength: 64, identifier: true, suggest: 'objective-steps', when: mechanism => mechanism.type === 'game-state' && mechanism.read === 'objective', help: 'L’identifiant d’une étape des objectifs (Réglages niveau › Objectifs) : la liste propose celles de la salle.' },
+    step: { kind: 'text', label: 'Identifiant de l’étape', maxLength: 64, identifier: true, suggest: 'objective-steps', when: mechanism => mechanism.type === 'game-state' && mechanism.read === 'objective', help: 'L’identifiant d’une étape des objectifs (Réglages du niveau › Objectifs) : la liste propose celles de la salle.' },
   },
   latch: { initial: startsOn('Active au départ') },
   'tick-delay': { initial: startsOn('Active au départ') },

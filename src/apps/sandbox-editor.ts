@@ -1061,7 +1061,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       none.textContent = 'Aucune liaison : choisissez un objet pour relier son signal.';
       roomLinks.append(none);
     }
-    q<HTMLElement>('[data-room-wiring]').querySelector('summary')!.textContent = `Câblage de la salle (${draft?.links.length ?? 0})`;
+    q<HTMLElement>('[data-room-wiring]').querySelector('summary')!.textContent = `Liens du niveau (${draft?.links.length ?? 0})`;
     // Wires in the view, from source to destination (hidden objects hide their wires).
     if (draft) {
       const at = new Map(draft.entities.map(item => [item.id, item.position]));
@@ -1946,7 +1946,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     }
     const watched = members.find(current => draft!.objectives?.steps.some(step => step.signal === current.id));
     if (watched) {
-      message.textContent = `« ${watched.label} » est observé par un objectif du niveau (Réglages niveau, Objectifs) : retirez d’abord cette étape.`;
+      message.textContent = `« ${watched.label} » est observé par un objectif du niveau (Réglages du niveau › Objectifs) : retirez d’abord cette étape.`;
       return;
     }
     const reacting = members.find(current => draft!.reactions?.some(reaction => reactionEntities(reaction).has(current.id)));

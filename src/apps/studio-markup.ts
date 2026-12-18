@@ -11,7 +11,7 @@ export const sceneTreeMarkup = `
       <button type="button" data-tree-expand>Tout déplier</button>
       <button type="button" data-tree-collapse>Tout replier</button>
     </div>
-    <label class="scene-tree-filter" data-tree-filter-label hidden>Rechercher dans la salle <input type="search" data-tree-filter placeholder="nom ou identifiant"></label>
+    <label class="scene-tree-filter" data-tree-filter-label hidden>Rechercher dans le niveau <input type="search" data-tree-filter placeholder="nom ou identifiant"></label>
     <p class="hint" data-tree-help hidden>Clic : choisir · Maj+clic : ajouter · <kbd>K</kbd> lie la sélection à l’objet actif (le dernier choisi), <kbd>Maj</kbd>+<kbd>K</kbd> la délie.</p>
     <ul role="tree" aria-label="Arborescence de la salle" data-tree-root></ul>
   </div>`;
@@ -156,7 +156,7 @@ export const sandboxEditorMarkup = `
         <div class="inspector-plan" data-plan-element-slot></div>
         <p class="resource-cost" data-resource-cost aria-live="polite" hidden></p>
         <div data-room-settings></div>
-        <details class="edit-group" data-room-wiring data-remember="room-wiring" hidden><summary>Câblage de la salle</summary>
+        <details class="edit-group" data-room-wiring data-remember="room-wiring" hidden><summary>Liens du niveau</summary>
           <ul class="connection-list" data-room-links></ul>
         </details>
         <details class="edit-group" open data-interactions data-remember="interactions"><summary>Fonctionnement</summary>

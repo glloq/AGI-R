@@ -34,7 +34,7 @@ for (const [width, height] of [[1024, 600], [1366, 768], [1440, 900]] as const) 
     const animate = ateliers.getByRole('button', { name: 'Animer' });
     await expect(build).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('button', { name: 'Plan', exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Réglages niveau', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Réglages du niveau', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Pourquoi ?' })).toBeHidden();
     await oneLine();
 
@@ -44,7 +44,7 @@ for (const [width, height] of [[1024, 600], [1366, 768], [1440, 900]] as const) 
     await expect(animate).toHaveAttribute('aria-pressed', 'true');
     await expect(build).toHaveAttribute('aria-pressed', 'false');
     await expect(page.getByRole('button', { name: 'Plan', exact: true })).toBeHidden();
-    await expect(page.getByRole('button', { name: 'Réglages niveau', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Réglages du niveau', exact: true })).toBeVisible();
     await oneLine();
 
     // « Construire » gives the editor back.

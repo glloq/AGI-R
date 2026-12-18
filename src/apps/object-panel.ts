@@ -197,7 +197,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   }
 
   function lightSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'light' }>) {
-    const section = el('section', {}, el('h3', {}, 'Éclairage'), el('p', { className: 'hint' }, 'Aperçu immédiat dans la vue. Un spot à ombre est fonctionnel (un par salle, actif dans tous les profils) ; une lampe ponctuelle à ombre dépend du budget du profil. Toutes les lumières : bouton « Éclairage ».'));
+    const section = el('section', {}, el('h3', {}, 'Éclairage'), el('p', { className: 'hint' }, 'Aperçu immédiat dans la vue. Un spot à ombre est fonctionnel (un par salle, actif dans tous les profils) ; une lampe ponctuelle à ombre dépend du budget du profil. Toutes les lampes : Outils › Architecture › Lampes.'));
     const looks = lampLookPicker(entity, mechanism);
     if (looks) section.append(looks);
     const slider = (label: string, min: number, max: number, step: number, value: number, unit: (v: number) => string, change: (v: number) => Entity) => {
@@ -731,7 +731,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const enabled = editor.document?.settings?.ghostProtocol?.enabled === true;
     const ghost = el('details', { className: 'settings-advanced', open: Boolean(mechanism.ghost) },
       el('summary', {}, 'Ghost Protocol : anciens codes'),
-      el('p', { className: 'hint' }, `Codes d’une ancienne installation fictive : le terminal répond par un message sans rien ouvrir. ${enabled ? 'Activé pour ce niveau.' : 'Inactif tant que le niveau ne l’active pas (« Réglages niveau », onglet Ghost Protocol).'}`),
+      el('p', { className: 'hint' }, `Codes d’une ancienne installation fictive : le terminal répond par un message sans rien ouvrir. ${enabled ? 'Activé pour ce niveau.' : 'Inactif tant que le niveau ne l’active pas (« Réglages du niveau », onglet Ghost Protocol).'}`),
       field('Anciens codes (un par ligne, 4 au plus)', decoys), field('Message (sinon celui du niveau)', decoyMessage));
     const card = levelTerminalCard(entity);
     // A programmed terminal plays its program: its question and answers stay in the file but do
@@ -1052,16 +1052,16 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
    * « Réglages niveau » (docs/33).
    */
   function roomSection(room: Room) {
-    const section = el('section', { className: 'room-overview' }, el('h3', {}, 'Niveau'));
+    const section = el('section', { className: 'room-overview' });
     section.dataset.roomSummary = '';
     const size = roomSize(room);
     const mechanisms = room.entities.filter(entity => entity.mechanism).length;
     section.append(el('p', { className: 'hint' }, [
-      size ? `Salle de ${size.width} × ${size.depth} m, ${size.height} m de haut.` : room.floorPlan ? `Plan d’étage : ${room.floorPlan.rooms.length} pièce(s).` : '',
+      size ? `Pièce de ${size.width} × ${size.depth} m, ${size.height} m de haut.` : room.floorPlan ? `Plan d’étage : ${room.floorPlan.rooms.length} pièce(s).` : '',
       `${room.entities.length} objet(s), dont ${mechanisms} mécanisme(s).`,
     ].filter(Boolean).join(' ')));
     if (actions.openLevel) {
-      const open = el('button', { type: 'button', title: 'Général, ambiance, Ghost Protocol, Browser Protocol, chargement, vérification' }, 'Réglages niveau…');
+      const open = el('button', { type: 'button', title: 'Général, ambiance, Ghost Protocol, Browser Protocol, chargement, vérification' }, 'Réglages du niveau…');
       open.onclick = () => actions.openLevel!();
       section.append(open);
     }
@@ -1121,7 +1121,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const part = el('details', { className: 'room-mechanisms' });
     part.dataset.roomMechanisms = '';
     part.open = shown.length > 0 && shown.length <= ROOM_MECHANISMS_OPEN;
-    part.append(el('summary', {}, `Mécanismes de la salle (${shown.length})`));
+    part.append(el('summary', {}, `Mécanismes du niveau (${shown.length})`));
     if (!shown.length) {
       part.append(el('p', { className: 'hint' }, 'Aucun encore : portes, commandes et capteurs sont dans le catalogue.'));
       return part;
@@ -2087,7 +2087,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       }));
       actions.planSlot?.replaceChildren();
     } else if (!entity) {
-      body.append(el('h2', {}, `Salle « ${room.title} »`), roomSection(room));
+      body.append(el('h2', {}, `Niveau « ${room.title} »`), roomSection(room));
       actions.planSlot?.replaceChildren();
     } else {
       // The name and the type are at the top of the inspector (sandbox-editor.ts); a display's

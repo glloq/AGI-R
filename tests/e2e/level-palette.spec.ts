@@ -85,7 +85,7 @@ test('palette fixée tenue : « hors palette » sous la couleur, « Vérificatio
   await expect(row.locator('.level-palette-off')).toBeVisible();
 
   // « Vérification »: the crate is listed; « Tout ramener à la palette » in one step.
-  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  await page.getByRole('button', { name: 'Réglages du niveau', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: /^Réglages du niveau/ });
   await dialog.getByRole('tab', { name: /^Vérification/ }).click();
   const issue = dialog.locator('.level-issues li', { hasText: /#ff00ff.* hors de la palette fixée/ });

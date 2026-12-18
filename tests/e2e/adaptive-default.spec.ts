@@ -56,7 +56,7 @@ test('un niveau qui interdit la résolution adaptative garde tous ses pixels sou
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-shader-warmup', 'done', { timeout: 20_000 });
   await page.getByRole('button', { name: 'Éditer' }).click();
-  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  await page.getByRole('button', { name: 'Réglages du niveau', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: /^Réglages du niveau/ });
   await dialog.getByRole('tab', { name: 'Moteur & performances' }).click();
   await dialog.locator('[data-engine-setting="adaptiveResolution"]').selectOption('off');

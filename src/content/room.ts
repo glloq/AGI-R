@@ -1705,7 +1705,7 @@ export const roomDocumentSchema = z.strictObject({
     }
     if (mechanism?.type !== 'game-state') return;
     if (mechanism.read === 'objective' && !room.objectives?.steps.some(step => step.id === mechanism.step)) {
-      context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'step'], message: 'État du jeu : choisissez une étape des objectifs du niveau (Réglages niveau › Objectifs).' });
+      context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'step'], message: 'État du jeu : choisissez une étape des objectifs du niveau (Réglages du niveau › Objectifs).' });
     }
     if (mechanism.read !== 'objective' && mechanism.step !== undefined) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'step'], message: 'État du jeu : une étape ne se choisit que pour « objectif atteint ».' });

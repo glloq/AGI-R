@@ -17,7 +17,7 @@ test('Lab : un objectif écrit dans les réglages est suivi en essai et expliqu�
 
   // Written in the level settings: one step, the door of the first cell must open.
   await page.getByRole('button', { name: 'Éditer' }).click();
-  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  await page.getByRole('button', { name: 'Réglages du niveau', exact: true }).click();
   const settings = page.locator('dialog.level-dialog');
   await settings.getByRole('tab', { name: 'Objectifs' }).click();
   await settings.locator('[data-objective-add]').click();
